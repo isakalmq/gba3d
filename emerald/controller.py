@@ -110,7 +110,6 @@ class Controller:
         self.current: Intent | None = None
         self.queue: list[Intent] = []
         self.finished: list[Intent] = []   # drained by the host each frame
-        self._tap_release = False          # force one released frame between taps
 
     # -- queue management -----------------------------------------------
     def submit(self, intent: Intent, replace: bool = True) -> Intent:
@@ -174,12 +173,18 @@ class Controller:
         return Status.ABORTED, reason
 
     # -- taps ---------------------------------------------------------------
+    @property
+    def _tap_release(self) -> bool:
+        return bool(self.current and self.current.state.get("tap_release"))
+
     def _tap(self, keys: int) -> int:
-        """One frame pressed, then (next call) one frame released, so the game sees a new press."""
-        if self._tap_release:
-            self._tap_release = False
+        """One frame pressed, then (next call) one frame released, so the game sees a new press.
+        The state lives on the current intent, so a new intent never inherits a pending release."""
+        st = self.current.state
+        if st.get("tap_release"):
+            st["tap_release"] = False
             return 0
-        self._tap_release = True
+        st["tap_release"] = True
         return keys
 
     # -- goto -------------------------------------------------------------
@@ -418,8 +423,9 @@ class Controller:
         st = it.state
         m = snap.menu
         if st.get("pressed"):
-            if m is None or not self._tap_release:
-                self._finish(it, Status.DONE, "chosen")
+            if self._tap_release:
+                return self._tap(0)   # release the confirming button
+            self._finish(it, Status.DONE, "chosen")
             return 0
         if m is None:
             st["no_menu"] = st.get("no_menu", 0) + 1
@@ -428,8 +434,10 @@ class Controller:
             return 0
         idx = it.args["index"]
         if idx < 0:
-            st["pressed"] = True
-            return self._tap(KEY_B)
+            keys = self._tap(KEY_B)
+            if keys:
+                st["pressed"] = True
+            return keys
         idx = max(m.min, min(m.max, idx))
         if m.cursor == idx:
             keys = self._tap(KEY_A)

@@ -1,0 +1,14 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- The Emerald bridge: no Godot dependency, so it can be unit tested and reused. -->
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <AllowUnsafeBlocks>true</AllowUnsafeBlocks>
+    <RootNamespace>Emerald.Bridge</RootNamespace>
+    <LangVersion>12</LangVersion>
+  </PropertyGroup>
+  <ItemGroup>
+    <!-- single source of truth, shared with the Python package -->
+    <EmbeddedResource Include="../emerald/data/bpee.json" LogicalName="bpee.json" />
+  </ItemGroup>
+</Project>

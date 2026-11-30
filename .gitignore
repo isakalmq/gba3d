@@ -12,3 +12,7 @@ host/libgbahost.so
 *.gba.ss1
 *.ss1
 *.sav
+bridge/bin/
+bridge/obj/
+bridge.tests/bin/
+bridge.tests/obj/

@@ -96,6 +96,20 @@ while True:
 The ROM isn't included. Tests that need it run when `EMERALD_ROM` is set
 (`tests/test_emerald_rom.py`); everything else is tested against `emerald/fake.py`.
 
+## Godot client (C#)
+
+The game client: a simple 2D view of the Emerald bridge, with an optional 3D layer on
+top (F3), in Godot 4.4 with C#. The bridge is ported to C# (`bridge/`, xUnit tests in
+`bridge.tests/`) and runs in-process. See [docs/godot-client.md](docs/godot-client.md).
+
+![3D layer with the 2D view as a minimap](docs/godot-3d.png)
+
+```bash
+make host && make csharp-test
+godot --path godot                                   # demo, no ROM
+godot --path godot -- --rom emerald.gba --save emerald.sav
+```
+
 ## Making replacement graphics
 
 1. Play the game with dumping on:
@@ -235,6 +249,9 @@ tools/gen_emerald_data.py regenerates emerald/data/bpee.json
 testrom/                homebrew test ROM (C)
 harness/                headless libmgba runner (C)
 host/                   libgbahost.so: flat C API over libmgba
+bridge/                 C# port of emerald/ (Emerald.Bridge library)
+bridge.tests/           xUnit tests for the C# bridge
+godot/                  Godot 4.4 C# client (2D view + optional 3D layer)
 tests/                  pytest suite + mGBA capture fixtures
 ```
 

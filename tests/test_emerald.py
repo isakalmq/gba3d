@@ -146,6 +146,15 @@ def test_interact_dialogue_and_yes_no():
     assert fake.menu_result == 1 and host.snapshot.mode == Mode.OVERWORLD
 
 
+def test_choose_cancel_presses_b():
+    fake, host = make(npcs=[FakeNPC(1, 1, 0, text="Sure?", yesno=True)])
+    host.run_intent(interact(local_id=1))
+    host.run_intent(advance_text(until_closed=True))
+    it = host.run_intent(choose(-1))
+    assert it.status == Status.DONE
+    assert fake.menu_result == 1
+
+
 def test_interact_across_water_and_missing_npc():
     fake, host = make(npcs=[FakeNPC(2, 4, 6)])                  # standing in the water
     it = host.run_intent(interact(local_id=2))

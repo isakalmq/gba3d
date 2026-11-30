@@ -22,10 +22,18 @@ selftest: all
 test:
 	$(PYTHON) -m pytest -q
 
+# C# bridge tests (needs dotnet-sdk-8.0); run `make host` first for the real-core tests
+csharp-test:
+	dotnet test bridge.tests -nologo
+
+# Build the Godot client's C# (Godot itself builds it too when you open the project)
+godot:
+	dotnet build godot -nologo
+
 clean:
 	$(MAKE) -C testrom clean
 	$(MAKE) -C harness clean
 	$(MAKE) -C host clean
 	rm -rf build
 
-.PHONY: all rom harness host selftest test clean
+.PHONY: all rom harness host selftest test csharp-test godot clean
