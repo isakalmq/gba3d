@@ -67,6 +67,8 @@ public class BridgeTests
         Assert.Equal("LITTLEROOT_TOWN", s.MapName);
         Assert.Equal((0, 0, Dir.South), (s.Player!.X, s.Player.Y, s.Player.Facing));
         Assert.True(s.Player.HasRunningShoes);
+        Assert.Equal(0, s.Player.Gender);
+        Assert.Equal(1, new EmeraldHost(FakeEmerald.Demo(gender: 1)).Snapshot.Player!.Gender);
         var npc = s.ObjectByLocalId(3)!;
         Assert.Equal((8, 1, 7), (npc.X, npc.Y, npc.GfxId));
         Assert.Equal((10, 8), host.Grid!.MapBounds);

@@ -25,6 +25,11 @@ public partial class World3D : Node3D
     static readonly Vector3 CameraOffset = new(0, 9, 6.5f);
     /// <summary>Camera distance multiplier (mouse wheel), 0.6 .. 4.</summary>
     public float Zoom { get; set; } = 1f;
+    /// <summary>Force a player model (file name in assets/quaternius_characters); null = by the save's gender.</summary>
+    public string? PlayerModelOverride { get; set; }
+    PlayerModel? _playerModel;
+    public string PlayerAnimation => _playerModel?.CurrentAnimation ?? "";
+    int _playerGender = -1;
 
     static StandardMaterial3D Mat(Color c) => new() { AlbedoColor = c, Roughness = 0.9f };
 
@@ -235,6 +240,7 @@ public partial class World3D : Node3D
         var seen = new HashSet<int>();
         foreach (var t in pres.Tracks)
         {
+            if (t.IsPlayer && UpdatePlayer(t, frame, delta)) continue;
             seen.Add(t.Slot);
             if (!_people.TryGetValue(t.Slot, out var p))
             {
@@ -253,6 +259,7 @@ public partial class World3D : Node3D
         foreach (var slot in new List<int>(_people.Keys))
             if (!seen.Contains(slot)) { _people[slot].root.QueueFree(); _people.Remove(slot); }
 
+        if (pres.Player == null && _playerModel != null) _playerModel.Visible = false;
         if (pres.Player is { } pl)
         {
             var at = pl.At(frame);
@@ -260,6 +267,27 @@ public partial class World3D : Node3D
             _camera.Position = target + CameraOffset * Zoom;
             _camera.LookAt(target, Vector3.Up);
         }
+    }
+
+    /// <summary>Draw the player with the animated character model. False if no model is available
+    /// (the player then gets a capsule like everyone else).</summary>
+    bool UpdatePlayer(Presentation.Track t, double frame, double delta)
+    {
+        int gender = Session.Snapshot.Player?.Gender ?? 0;
+        string want = PlayerModelOverride ?? PlayerModel.ModelsByGender[gender == 1 ? 1 : 0];
+        if (_playerModel == null)
+        {
+            _playerModel = new PlayerModel { Name = "Player" };
+            AddChild(_playerModel);
+        }
+        if ((_playerModel.ModelName != want || _playerGender != gender) && !_playerModel.Load(want, gender)) return false;
+        _playerGender = gender;
+        var pos = t.At(frame);
+        float h = Session.Host.Grid is { } g ? FloorHeight(g.ElevationAt(Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y))) : 0;
+        _playerModel.Visible = true;
+        _playerModel.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * 0.6f, pos.Y + 0.5f);
+        _playerModel.UpdateFrom(t, frame, delta);
+        return true;
     }
 
     public override void _UnhandledInput(InputEvent ev)

@@ -61,12 +61,13 @@ public sealed class FakeEmerald : ICore
     public List<int> Talked { get; } = new();
     public int Encounters { get; private set; }
 
-    public FakeEmerald(FakeMapSpec spec, (int x, int y) start, bool runningShoes = true)
+    public FakeEmerald(FakeMapSpec spec, (int x, int y) start, bool runningShoes = true, int gender = 0)
     {
         _d = EmeraldData.Load();
         S = _d.Sym;
         WriteStatic(runningShoes);
         LoadMap(spec, start);
+        W8(S["gPlayerAvatar"] + 7, gender);
     }
 
     // -- memory ---------------------------------------------------------------
@@ -433,7 +434,7 @@ public sealed class FakeEmerald : ICore
     /// <summary>A small Littleroot-like playground for the demo (hand-drawn, not the game's map):
     /// forest edges with a gap north to Route 101, two houses with signs, a lab, flower beds and
     /// a pond. Route 101 has tall grass with wild encounters.</summary>
-    public static FakeEmerald Demo()
+    public static FakeEmerald Demo(int gender = 0)
     {
         var route = new FakeMapSpec
         {
@@ -484,6 +485,6 @@ public sealed class FakeEmerald : ICore
             Triggers = { [(12, 14)] = "Hey! You stepped on a trigger tile." },
             North = route,
         };
-        return new FakeEmerald(town, (8, 9));
+        return new FakeEmerald(town, (8, 9), gender: gender);
     }
 }

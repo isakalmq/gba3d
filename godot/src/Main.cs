@@ -7,6 +7,8 @@
 // Command line (after `--`):
 //   --rom PATH [--save PATH] [--state PATH]   run a ROM (without --rom: the built-in demo)
 //   --3d [--zoom F]                           start in the 3D view (zoom: camera distance, mouse wheel)
+//   --player-model NAME                       force a player model from assets/quaternius_characters
+//   --gender 0|1                              demo only: play as the boy (0) or the girl (1)
 //   --intents "hold:right,40;interact:1;text;choose:0;wait:60"   scripted input (tests, screenshots)
 //   --frames N  --screenshot PATH             quit after N frames, saving a screenshot
 using System;
@@ -28,6 +30,7 @@ public partial class Main : Node
     SubViewportContainer? _view3d;
     bool _use3d;
     float _zoom = 1f;
+    string? _playerModel;
 
     readonly Queue<string> _script = new();
     Intent? _scriptIntent;
@@ -36,6 +39,7 @@ public partial class Main : Node
     string? _screenshot;
 
     public string ViewName => _use3d ? "3d" : "2d";
+    public string PlayerAnimation => _use3d ? _view3d?.GetNode<World3D>("Viewport/World3D").PlayerAnimation ?? "" : "";
 
     public override void _Ready()
     {
@@ -44,7 +48,8 @@ public partial class Main : Node
         AddChild(_session);
         try
         {
-            _session.Open(args.GetValueOrDefault("rom"), args.GetValueOrDefault("save"), args.GetValueOrDefault("state"));
+            _session.Open(args.GetValueOrDefault("rom"), args.GetValueOrDefault("save"), args.GetValueOrDefault("state"),
+                          args.TryGetValue("gender", out var gs) ? int.Parse(gs, CultureInfo.InvariantCulture) : 0);
         }
         catch (Exception e) when (e is CoreException or InvalidOperationException or System.IO.IOException)
         {
@@ -63,6 +68,7 @@ public partial class Main : Node
         if (args.TryGetValue("frames", out var f)) _framesLeft = int.Parse(f, CultureInfo.InvariantCulture);
         _screenshot = args.GetValueOrDefault("screenshot");
         if (args.TryGetValue("zoom", out var z)) _zoom = float.Parse(z, CultureInfo.InvariantCulture);
+        _playerModel = args.GetValueOrDefault("player-model");
 
         var root = new HBoxContainer { Name = "UI" };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -115,7 +121,7 @@ public partial class Main : Node
             _view3d = new SubViewportContainer { Name = "View3D", Stretch = true };
             _view3d.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var vp = new SubViewport { Name = "Viewport", HandleInputLocally = true, Msaa3D = Viewport.Msaa.Msaa2X };
-            vp.AddChild(new World3D { Name = "World3D", Session = _session, Zoom = _zoom });
+            vp.AddChild(new World3D { Name = "World3D", Session = _session, Zoom = _zoom, PlayerModelOverride = _playerModel });
             _view3d.AddChild(vp);
             _stage.AddChild(_view3d);
             _stage.MoveChild(_view3d, 0);   // behind the 2D minimap and the big GBA screen

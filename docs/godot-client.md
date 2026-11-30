@@ -26,7 +26,9 @@ godot/           the Godot project
   src/Presentation.cs  shared visual state: interpolated positions between tiles
   src/MapView2D.cs     the simple 2D view (also used as the minimap)
   src/World3D.cs       the optional 3D layer
+  src/PlayerModel.cs   the animated player character (Idle / Walk / Run)
   assets/kenney_nature/  Kenney Nature Kit models (CC0): trees, flowers, bushes, grass, sign
+  assets/quaternius_characters/  Quaternius animated characters (CC0): the player
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line
@@ -52,6 +54,25 @@ tracks, so all views always agree.
 To add 3D content, work in `World3D`: tiles come from `MapGrid` (rebuilt when
 `Host.GridVersion` changes, i.e. on map load or a runtime tile change), and people come
 from `Presentation.Tracks` (`GfxId` says which character).
+
+## Player model
+
+In 3D the player is a rigged, animated character from Quaternius's
+[Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
+(CC0, `assets/quaternius_characters/`): `Casual2_Male` for the boy and `Casual_Female`
+for the girl, picked from `gPlayerAvatar.gender` in the save. Colours are overridden
+per material in `PlayerModel.cs` (the pack's skin is near-black in this export; the
+outfits get red tops in the spirit of the GBA sprites). NPCs are still capsules.
+
+The animation follows the real movement, not the keyboard. The player's `Presentation`
+track says when a step started and how long it lasts, so `PlayerModel` plays `Walk`
+during a 16-frame step, `Run` during an 8-frame step and `Jump` during a ledge hop, with
+playback speed matched to the step length. It returns to `Idle` once the player has
+stood still for 4 frames, so back-to-back steps don't flicker. The body turns smoothly
+toward the facing direction. The status panel shows the current animation (`anim Walk`).
+
+`--player-model NAME` forces another model from that folder, and `--gender 1` starts the
+demo as the girl.
 
 ## Nature props
 
@@ -98,6 +119,8 @@ Arguments after `--`:
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
 | `--3d` | start in the 3D view |
 | `--zoom F` | 3D camera distance (1 = default; the mouse wheel changes it too) |
+| `--player-model NAME` | use another character from `assets/quaternius_characters/` |
+| `--gender 0\|1` | demo only: play as the boy (0) or the girl (1) |
 | `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds buttons like the keyboard, the rest are intents (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot |
 
@@ -121,4 +144,4 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
-- Not done: audio, native battle/menu UI, models for buildings and people.
+- Not done: audio, native battle/menu UI, models for buildings and NPCs.

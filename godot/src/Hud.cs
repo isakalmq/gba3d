@@ -34,7 +34,9 @@ public partial class Hud : RichTextLabel
         sb.Append($"[b][color={ModeColor(s.Mode)}]{s.Mode.ToString().ToUpperInvariant()}[/color][/b]  screen {s.Screen}");
         if (Session.Speed > 1) sb.Append($"  [color=#f0c850][{Session.Speed}x][/color]");
         if (Session.IsDemo) sb.Append("  [color=#888888](demo: fake game, no ROM)[/color]");
-        sb.Append($"\nmap {s.MapName} ({s.MapGroup}.{s.MapNum})   frame {s.Frame}   view {Main?.ViewName ?? "2d"} (F3)\n");
+        sb.Append($"\nmap {s.MapName} ({s.MapGroup}.{s.MapNum})   frame {s.Frame}   view {Main?.ViewName ?? "2d"} (F3)");
+        if (Main?.PlayerAnimation is { Length: > 0 } anim) sb.Append($"   anim {anim}");
+        sb.Append('\n');
         if (s.Player is { } p)
             sb.Append($"player ({p.X},{p.Y}) elev {p.Elevation} facing {p.Facing.ToString().ToLowerInvariant()}" +
                       $"{(p.Moving ? " moving" : "")}{(p.Surfing ? " surf" : "")}{(p.OnBike ? " bike" : "")}\n");

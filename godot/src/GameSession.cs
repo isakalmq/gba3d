@@ -25,11 +25,11 @@ public partial class GameSession : Node
 
     public event Action<FrameResult>? Stepped;
 
-    public void Open(string? rom, string? save, string? state)
+    public void Open(string? rom, string? save, string? state, int demoGender = 0)
     {
         if (rom == null)
         {
-            Host = new EmeraldHost(FakeEmerald.Demo());
+            Host = new EmeraldHost(FakeEmerald.Demo(demoGender));
             IsDemo = true;
         }
         else

@@ -28,7 +28,8 @@ public sealed record PlayerInfo(
     bool Moving,           // mid-step between tiles (tileTransitionState != 0)
     bool Turning,          // turning in place (runningState == TURN_DIRECTION)
     int Behavior,          // metatile behavior under the player
-    bool HasRunningShoes, int ObjectSlot);
+    bool HasRunningShoes, int ObjectSlot,
+    int Gender = 0);       // gPlayerAvatar.gender: 0 = MALE (Brendan), 1 = FEMALE (May)
 
 public sealed record TextInfo(string Full, string Shown, bool Printing, bool Waiting);
 
@@ -136,7 +137,8 @@ public static class SnapshotReader
                     Moving: mem.U8(pa + 3) != 0,
                     Turning: mem.U8(pa + 2) == 1,
                     Behavior: mem.U8(ob + 0x1E),
-                    HasRunningShoes: shoes, ObjectSlot: pslot);
+                    HasRunningShoes: shoes, ObjectSlot: pslot,
+                    Gender: mem.U8(pa + 7));
             }
         }
 
