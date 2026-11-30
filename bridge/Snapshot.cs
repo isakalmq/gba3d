@@ -9,7 +9,7 @@ namespace Emerald.Bridge;
 /// <summary>Who may act, and which intents make sense. Exactly one per frame.</summary>
 public enum Mode
 {
-    Overworld,   // player has control; goto/face/interact accepted
+    Overworld,   // player has control (moves with raw input); face/interact accepted
     Script,      // dialogue or cutscene; only text/menu intents accepted
     Direct,      // bikes etc.: raw d-pad passthrough, client mirrors
     Screen,      // battle, menus, title...: show the GBA screen, raw buttons

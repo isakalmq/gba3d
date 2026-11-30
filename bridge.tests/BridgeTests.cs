@@ -1,4 +1,6 @@
-// Port of tests/test_emerald.py: the bridge against FakeEmerald (no ROM needed).
+// The bridge against FakeEmerald (no ROM needed). The player moves by holding keys
+// (raw input), the way a person plays; intents cover talking, text and menus.
+using System.Collections.Generic;
 using System.Linq;
 using Emerald.Bridge;
 using Xunit;
@@ -26,6 +28,15 @@ public class BridgeTests
         if (trigger is { } t) spec.Triggers[(t.x, t.y)] = t.text;
         var fake = new FakeEmerald(spec, start ?? (0, 0));
         return (fake, new EmeraldHost(fake));
+    }
+
+    /// <summary>Hold keys for some frames, then release; returns every event seen.</summary>
+    static List<GameEvent> Hold(EmeraldHost host, uint keys, int frames)
+    {
+        var events = new List<GameEvent>();
+        for (int i = 0; i < frames; i++) events.AddRange(host.Step(keys).Events);
+        for (int i = 0; i < 20; i++) events.AddRange(host.Step(0).Events);   // let the last step finish
+        return events;
     }
 
     [Fact]
@@ -62,93 +73,58 @@ public class BridgeTests
     }
 
     [Fact]
-    public void LedgesAreOneWay()
-    {
-        var (_, host) = Make(start: (1, 7));
-        var g = host.Grid!;
-        var down = g.FindPath((1, 0), 3, (1, 7))!;
-        Assert.Contains(down, s => s.Jump);
-        var up = g.FindPath((1, 7), 3, (1, 0))!;
-        Assert.All(up.Where(s => s.Y == 4), s => Assert.True(s.X >= 6));
-    }
-
-    [Fact]
-    public void WaterNeedsSurfAndApproximateTargetSnaps()
+    public void GridReadsCollisionElevationAndBehavior()
     {
         var (_, host) = Make();
         var g = host.Grid!;
-        Assert.Null(g.FindPath((0, 0), 3, (4, 6)));
-        Assert.Equal((3, 2), g.NearestReachable((0, 0), 3, (3, 2)));
-        Assert.Contains(g.NearestReachable((0, 0), 3, (4, 6))!.Value, new[] { (4, 5), (4, 7), (3, 6) });
+        var d = host.Data;
+        Assert.Equal(0, g.CollisionAt(0, 0));
+        Assert.Equal(1, g.CollisionAt(2, 1));                       // wall
+        Assert.Equal(d.Mb["MB_JUMP_SOUTH"], g.BehaviorAtMap(0, 4));  // ledge
+        Assert.Equal(1, g.ElevationAt(4, 6));                       // water
+        Assert.Contains(g.BehaviorAtMap(4, 6), d.Surfable);
+        Assert.Equal(1, g.CollisionAt(-1, 0));                      // edge with no connection
     }
 
     [Fact]
-    public void GotoWalksAndRuns()
+    public void RawInputWalksAndReportsSteps()
     {
         var (fake, host) = Make();
-        var it = host.RunIntent(Intent.GoTo(9, 7));
-        Assert.Equal(IntentStatus.Done, it.Status);
-        Assert.Equal((9, 7), fake.PlayerPos);
-        uint runFrames = fake.Frame;
-        var (fake2, host2) = Make();
-        Assert.Equal(IntentStatus.Done, host2.RunIntent(Intent.GoTo(9, 7, run: false)).Status);
-        Assert.True(fake2.Frame > runFrames * 1.5);
+        var events = Hold(host, Keys.Right, 40);
+        Assert.True(fake.PlayerPos.x >= 2, $"{fake.PlayerPos}");
+        Assert.Equal(0, fake.PlayerPos.y);
+        Assert.Contains(events, e => e.Kind == "player_step");
+        Assert.Equal(Dir.East, host.Snapshot.Player!.Facing);
     }
 
     [Fact]
-    public void GotoApproximateLocation()
+    public void TriggerSwitchesToScriptMode()
     {
-        var (fake, host) = Make();
-        var it = host.RunIntent(Intent.GoTo(4, 6));
-        Assert.Equal(IntentStatus.Done, it.Status);
-        Assert.Equal(it.SnappedTo, fake.PlayerPos);
-        (fake, host) = Make();
-        it = host.RunIntent(Intent.GoTo(4, 6, exact: true));
-        Assert.Equal((IntentStatus.Aborted, "unreachable"), (it.Status, it.Reason));
-    }
-
-    [Fact]
-    public void GotoReplansAroundNpcThatStepsIn()
-    {
-        var (fake, host) = Make(npcs: new[] { new FakeNpc(5, 9, 0) });
-        var it = host.Submit(Intent.GoTo(9, 3));
-        for (int i = 0; i < 20; i++) host.Step();
-        fake.MoveNpc(5, 9, 2);
-        for (int i = 0; i < 2000 && !it.Finished; i++) host.Step();
-        Assert.Equal(IntentStatus.Done, it.Status);
-        Assert.Equal((9, 3), fake.PlayerPos);
-    }
-
-    [Fact]
-    public void TriggerAbortsGotoWithScriptReason()
-    {
-        var (_, host) = Make(trigger: (5, 0, "Trainer spotted you!"));
-        var it = host.RunIntent(Intent.GoTo(9, 0));
-        Assert.Equal((IntentStatus.Aborted, "script"), (it.Status, it.Reason));
+        var (_, host) = Make(trigger: (3, 0, "Trainer spotted you!"));
+        var events = Hold(host, Keys.Right, 80);
+        Assert.Equal(Mode.Script, host.Snapshot.Mode);
         Assert.Equal("Trainer spotted you!", host.Snapshot.Text!.Full);
+        Assert.Contains(events, e => e.Kind == "text_opened");
     }
 
     [Fact]
-    public void EncounterAbortsThenResumes()
+    public void EncounterSwitchesToScreenModeAndBack()
     {
         var rows = Rows.ToArray();
         rows[0] = "...E......";
         var (_, host) = Make(rows);
-        var it = host.RunIntent(Intent.GoTo(9, 0));
-        Assert.Equal(IntentStatus.Aborted, it.Status);
-        Assert.StartsWith("screen:BattleMainCB2", it.Reason);
+        var events = Hold(host, Keys.Right, 80);
+        Assert.Contains(events, e => e.Kind == "battle_started");
         Assert.NotNull(host.RunUntil(r => r.Snapshot.Mode == Mode.Overworld, 200));
-        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.GoTo(9, 0)).Status);
     }
 
     [Fact]
-    public void InteractDialogueAndYesNo()
+    public void InteractTalksToAdjacentNpcAndYesNo()
     {
-        var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 8, 1, Text: "Want a potion?", YesNo: true) });
-        var it = host.RunIntent(Intent.Interact(1));
-        Assert.Equal(IntentStatus.Done, it.Status);
+        var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Want a potion?", YesNo: true) });
+        var it = host.RunIntent(Intent.Interact(1));                 // turns east first, then A
+        Assert.Equal((IntentStatus.Done, "started:script"), (it.Status, it.Reason));
         Assert.Equal(new[] { 1 }, fake.Talked);
-        Assert.Equal(Mode.Script, host.Snapshot.Mode);
         Assert.Equal("Want a potion?", host.Snapshot.Text!.Full);
         Assert.Equal("menu", host.RunIntent(Intent.AdvanceText(untilClosed: true)).Reason);
         Assert.Equal("yesno", host.Snapshot.Menu!.Kind);
@@ -158,29 +134,28 @@ public class BridgeTests
     }
 
     [Fact]
+    public void InteractNeedsAnAdjacentTarget()
+    {
+        var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 8, 1) });
+        var it = host.RunIntent(Intent.Interact(1));
+        Assert.Equal((IntentStatus.Aborted, "not_adjacent"), (it.Status, it.Reason));
+        Assert.Equal((0, 0), fake.PlayerPos);                        // it never walks
+        it = host.RunIntent(Intent.Interact(99));
+        Assert.Equal((IntentStatus.Aborted, "no_such_object"), (it.Status, it.Reason));
+    }
+
+    [Fact]
     public void ChooseCancelPressesB()
     {
         var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Sure?", YesNo: true) });
         host.RunIntent(Intent.Interact(1));
         host.RunIntent(Intent.AdvanceText(untilClosed: true));
-        var it = host.RunIntent(Intent.Choose(-1));
-        Assert.Equal(IntentStatus.Done, it.Status);
+        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Choose(-1)).Status);
         Assert.Equal(1, fake.MenuResult);
     }
 
     [Fact]
-    public void InteractAcrossWaterAndMissingNpc()
-    {
-        var (fake, host) = Make(npcs: new[] { new FakeNpc(2, 4, 6) });
-        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Interact(2)).Status);
-        Assert.Equal(new[] { 2 }, fake.Talked);
-        (_, host) = Make(npcs: new[] { new FakeNpc(2, 0, 0) }, start: (9, 7));
-        var it = host.RunIntent(Intent.Interact(99));
-        Assert.Equal((IntentStatus.Aborted, "no_such_object"), (it.Status, it.Reason));
-    }
-
-    [Fact]
-    public void FaceAndIntentsRejectedInWrongMode()
+    public void FaceTurnsWithoutWalkingAndModesAreEnforced()
     {
         var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Hi") });
         Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Face(Dir.East)).Status);
@@ -189,44 +164,43 @@ public class BridgeTests
         var it = host.RunIntent(Intent.AdvanceText());
         Assert.Equal((IntentStatus.Aborted, "overworld"), (it.Status, it.Reason));
         host.RunIntent(Intent.Interact(1));
-        it = host.RunIntent(Intent.GoTo(5, 5));
+        it = host.RunIntent(Intent.Face(Dir.South));
         Assert.Equal((IntentStatus.Aborted, "script"), (it.Status, it.Reason));
     }
 
     [Fact]
-    public void MapConnectionTranslatesGoal()
+    public void WalkingNorthCrossesTheMapConnection()
     {
         var north = new FakeMapSpec { Rows = Enumerable.Repeat("..........", 9).ToArray(), Num = 16 };
         var (fake, host) = Make(start: (2, 1), north: north);
-        var it = host.RunIntent(Intent.GoTo(2, -3));
-        Assert.Equal(IntentStatus.Done, it.Status);
+        var events = Hold(host, Keys.Up, 50);
+        Assert.Contains(events, e => e.Kind == "map_changed");
         Assert.Equal("ROUTE101", host.Snapshot.MapName);
-        Assert.Equal((2, 6), fake.PlayerPos);
+        Assert.True(fake.PlayerPos.y < 9);
     }
 
     [Fact]
-    public void EventsAndReplacement()
+    public void ReplacementAndEvents()
     {
-        var (_, host) = Make(npcs: new[] { new FakeNpc(1, 8, 1, Text: "Yo") });
-        var first = host.Submit(Intent.GoTo(9, 7));
+        var (_, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Yo") });
+        var first = host.Submit(Intent.Press(Keys.Select, 30));
         host.Step();
-        host.Submit(Intent.GoTo(0, 3));
+        host.Submit(Intent.Face(Dir.East));
         host.Step();
         Assert.Equal((IntentStatus.Aborted, "replaced"), (first.Status, first.Reason));
-        var kinds = new System.Collections.Generic.List<string>();
+        var kinds = new List<string>();
         host.Submit(Intent.Interact(1));
-        for (int i = 0; i < 600 && host.Snapshot.Mode != Mode.Script; i++)
+        for (int i = 0; i < 200 && host.Snapshot.Mode != Mode.Script; i++)
             kinds.AddRange(host.Step().Events.Select(e => e.Kind));
-        Assert.Contains("player_step", kinds);
         Assert.Contains("text_opened", kinds);
         Assert.Contains("mode_changed", kinds);
     }
 
     [Fact]
-    public void RawInputCancelsWalk()
+    public void RawInputCancelsARunningIntent()
     {
         var (_, host) = Make();
-        var it = host.Submit(Intent.GoTo(9, 7));
+        var it = host.Submit(Intent.Press(Keys.Select, 30));
         host.Step();
         host.Step(Keys.Start);
         Assert.Equal((IntentStatus.Aborted, "user_input"), (it.Status, it.Reason));
@@ -247,7 +221,5 @@ public class BridgeTests
             moved |= (o.X, o.Y) != (start.X, start.Y);
         }
         Assert.True(moved);
-        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.GoTo(5, -4)).Status);
-        Assert.Equal("ROUTE101", host.Snapshot.MapName);
     }
 }

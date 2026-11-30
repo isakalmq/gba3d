@@ -7,7 +7,7 @@
 // Command line (after `--`):
 //   --rom PATH [--save PATH] [--state PATH]   run a ROM (without --rom: the built-in demo)
 //   --3d                                      start in the 3D view
-//   --intents "goto:18,12;interact:1;text;choose:0;wait:60"   queue intents (scripting/tests)
+//   --intents "hold:right,40;interact:1;text;choose:0;wait:60"   scripted input (tests, screenshots)
 //   --frames N  --screenshot PATH             quit after N frames, saving a screenshot
 using System;
 using System.Collections.Generic;
@@ -30,7 +30,7 @@ public partial class Main : Node
 
     readonly Queue<string> _script = new();
     Intent? _scriptIntent;
-    int _scriptWait;
+    int _scriptWait, _scriptHold;
     int _framesLeft = -1;
     string? _screenshot;
 
@@ -160,16 +160,32 @@ public partial class Main : Node
 
     void RunScript()
     {
+        if (_scriptHold > 0 && --_scriptHold == 0) _session.ScriptKeys = 0;
         if (_scriptWait > 0) { _scriptWait--; return; }
         if (_scriptIntent is { Finished: false }) return;
         if (_scriptIntent != null) { GD.Print($"[script] {_scriptIntent}"); _scriptIntent = null; }
         if (_script.Count == 0) return;
         var cmd = _script.Dequeue();
         var parts = cmd.Split(':', 2);
+        if (parts[0] == "hold")
+        {
+            // hold:BUTTONS,FRAMES  e.g. hold:right,40  hold:up+b,24  (raw input, like the keyboard)
+            var hp = parts[1].Split(',');
+            uint keys = 0;
+            foreach (var b in hp[0].Split('+'))
+                keys |= b.ToLowerInvariant() switch
+                {
+                    "up" => Keys.Up, "down" => Keys.Down, "left" => Keys.Left, "right" => Keys.Right,
+                    "a" => Keys.A, "b" => Keys.B, "start" => Keys.Start, "select" => Keys.Select,
+                    _ => throw new ArgumentException($"unknown button {b}"),
+                };
+            _session.ScriptKeys = keys;
+            _scriptHold = _scriptWait = int.Parse(hp[1], CultureInfo.InvariantCulture);
+            return;
+        }
         int[] nums = parts.Length > 1 ? Array.ConvertAll(parts[1].Split(','), s => int.Parse(s, CultureInfo.InvariantCulture)) : Array.Empty<int>();
         Intent? it = parts[0] switch
         {
-            "goto" => Intent.GoTo(nums[0], nums[1]),
             "interact" => nums.Length == 1 ? Intent.Interact(nums[0]) : Intent.InteractAt(nums[0], nums[1]),
             "text" => Intent.AdvanceText(untilClosed: true),
             "choose" => Intent.Choose(nums[0]),

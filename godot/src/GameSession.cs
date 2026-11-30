@@ -56,6 +56,9 @@ public partial class GameSession : Node
         (Key.A, Keys.L), (Key.S, Keys.R),
     };
 
+    /// <summary>Buttons held by a script (see Main --intents "hold:..."), on top of the keyboard.</summary>
+    public uint ScriptKeys { get; set; }
+
     /// <summary>Raw buttons from the keyboard, passed straight to the game.</summary>
     static uint ReadRawKeys()
     {
@@ -68,7 +71,7 @@ public partial class GameSession : Node
     public override void _PhysicsProcess(double delta)
     {
         if (Host == null) return;
-        uint raw = GetWindow().HasFocus() ? ReadRawKeys() : 0;
+        uint raw = (GetWindow().HasFocus() ? ReadRawKeys() : 0) | ScriptKeys;
         for (int i = 0; i < Speed; i++)
         {
             var r = Host.Step(raw);

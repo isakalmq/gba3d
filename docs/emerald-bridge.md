@@ -13,7 +13,8 @@ snaps to the GBA.
 
 | Direction | What | Shape |
 |---|---|---|
-| client → GBA | **Intents**: what the player wants | `goto(x, y)`, `face(dir)`, `interact(local_id \| x, y)`, `advance_text()`, `choose(i)`, `press(buttons)` |
+| client → GBA | **Raw input**: the player moving and pressing buttons, as on a GBA | `RawKeys` (held every frame) |
+| client → GBA | **Intents**: actions the client wants carried out | `Face(dir)`, `Interact(localId)` / `InteractAt(x, y)`, `AdvanceText()`, `Choose(i)`, `Press(buttons)` |
 | GBA → client | **Snapshot**: what is true now | map, player, 16 NPCs, mode, text, menu, battle cursors, plus each intent's status |
 
 Events (`map_changed`, `text_opened`, `battle_started`, …) aren't sent. They're
@@ -26,7 +27,7 @@ or arrive out of order.
 inside the client's process:
 
 ```
-keys = controller.step(last_snapshot, grid) | raw_keys   # intent -> buttons
+keys = controller.step(last_snapshot) | raw_keys         # intent -> buttons, plus direct input
 core.set_keys(keys); core.run_frame()                     # libmgba, in-process
 snapshot = read_snapshot(core)                            # via pokeemerald symbols
 events = diff(previous, snapshot)
@@ -36,7 +37,7 @@ The emulator is libmgba behind a small C API (`host/gbahost.c`, loaded with P/In
 `bridge/Core.cs`). Memory is read straight from mGBA's own buffers. The
 loop has no sockets, threads or dropped frames, and both sides always agree on which
 frame it is. To hold the game, e.g. while a 3D door animation finishes, the client
-simply doesn't call `step()`.
+simply doesn't call `Step()`.
 
 ## Modes
 
@@ -45,41 +46,39 @@ mode change ends any intent that can't continue:
 
 | Mode | When (from memory) | Accepted |
 |---|---|---|
-| `OVERWORLD` | `gMain.callback2 == CB2_Overworld`, field controls unlocked, on foot or surfing | `goto`, `face`, `interact` |
+| `OVERWORLD` | `gMain.callback2 == CB2_Overworld`, field controls unlocked, on foot or surfing | `face`, `interact` |
 | `SCRIPT` | field controls locked and a script, message box or yes/no/multichoice menu is active | `advance_text`, `choose` |
 | `DIRECT` | on the Mach or Acro bike | raw input only (client mirrors) |
 | `SCREEN` | battle, start menu, bag, title, intro… (any other `callback2`) | raw input only; show the GBA screen |
 | `TRANSITION` | palette fade, map load, locked with nothing running | nothing; wait |
 
-`press()` and raw input work in every mode. Raw d-pad input in `OVERWORLD` cancels
-the running intent (`aborted: user_input`).
+`Press()` and raw input work in every mode. The player is moved with raw input (the
+d-pad, B to run), never by the bridge. Raw input in `OVERWORLD` cancels the running
+intent (`aborted: user_input`).
 
 ## Intents and how they end
 
 Each intent ends `done` or `aborted` with a reason:
 
-- `goto(x, y)` snaps an unreachable target to the nearest reachable tile (`args.snapped_to`)
-  unless `exact=True`. It runs if the player has the Running Shoes, replans around NPCs,
-  and follows map connections (the goal is shifted by the game's coordinate change).
-  Reasons: `arrived`, `warped` (the last step was a door), `script` (trainer or step
-  trigger), `screen:BattleMainCB2` (wild encounter), `blocked`, `unreachable`, `replaced`.
-- `interact(local_id=…)` / `interact(x=…, y=…)`: walks next to the target, re-picks the
-  approach if the NPC wanders, turns, presses A. `done: started:script` once the game
-  reacts.
-- `advance_text(until_closed=False)` presses A once. With `until_closed=True` it keeps
+- `Interact(localId)` / `InteractAt(x, y)`: for a target next to the player. Turns to
+  it and presses A; `done: started:script` once the game reacts. It never walks:
+  `aborted: not_adjacent` if the target isn't on a neighbouring tile.
+- `Face(dir)` turns in place without stepping.
+- `AdvanceText(untilClosed: false)` presses A once. With `untilClosed: true` it keeps
   going, but stops when a menu appears so it never answers one by accident.
-- `choose(i)` moves the yes/no or multichoice cursor and confirms; `choose(-1)` presses B.
+- `Choose(i)` moves the yes/no or multichoice cursor and confirms; `Choose(-1)` presses B.
+- `Press(buttons, frames)` holds buttons for a number of frames.
 
-## Pathfinding
+Other reasons: `script`, `screen:BattleMainCB2`, `transition` (the game took control),
+`replaced` (a newer intent), `user_input` (raw input), `nothing_happened`.
+
+## Map grid
 
 `bridge/MapGrid.cs` reads `gBackupMapLayout` every frame: the current map plus a
-7-tile margin that holds the connected maps. Runtime changes (opened doors, cut trees,
-`setmetatile`) are therefore always current. Passability follows the game's
-`GetCollisionAtCoords` and `CheckForObjectEventCollision`: collision bits, elevation
-(including stepping off water while surfing), one-way walls (`MB_IMPASSABLE_*`), ledges
-(jump only in their direction, landing two tiles on), and the map edge where there's
-no connection. A* searches over (x, y, elevation, direction) and penalises turns a
-little, so of the equally short paths it picks the straightest.
+7-tile margin that holds the connected maps. For each tile it gives the collision bits,
+elevation and metatile behavior (grass, water, ledge, door…), which the views use to
+build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are always
+current, and `EmeraldHost.GridVersion` changes whenever the grid does.
 
 ## Data
 
@@ -96,9 +95,8 @@ Verified here:
 - The in-process core steps, reads memory and saves/loads state correctly on the
   homebrew test ROM (`bridge.tests/CoreTests.cs`). An earlier renderer-based check
   matched mGBA's framebuffer exactly on 122/122 test-ROM frames.
-- The controller's closed loop (walking, running, ledges, water, NPC replanning,
-  turning, dialogue, yes/no, trigger and encounter interrupts, map connections) works
-  against `bridge/FakeEmerald.cs`. The fake uses the real symbol addresses and struct
+- Raw-input movement (walking, running, triggers, encounters, map connections) and the
+  intents (turning, talking, dialogue, yes/no) work against `bridge/FakeEmerald.cs`. The fake uses the real symbol addresses and struct
   layouts, and models the game's input rules (turn in place only from a standstill, A
   ignored mid-turn, one new press per release).
 
@@ -107,9 +105,7 @@ have one. Every struct offset comes from the decomp, but these assumptions need
 checking first:
 
 1. `gPaletteFade.active` is bit 7 of byte 7 (follows from GCC bitfield packing).
-2. The map-connection goal shift: whether the game changes maps on the frame a step
-   starts or the frame it ends.
-3. Mode heuristics around warps, the start menu and scripted cutscenes, e.g. whether
+2. Mode heuristics around warps, the start menu and scripted cutscenes, e.g. whether
    any field effect leaves controls locked with no script running for a long time.
 
 Run `bridge.tests` with `EMERALD_ROM` (and `EMERALD_STATE`) set (`RomTests.cs`), and
@@ -121,4 +117,4 @@ compare the Godot client's status panel with the GBA screen beside it.
 - Multichoice option labels (only the cursor and count are read).
 - Sprite-level interpolation data for NPCs (the client gets tiles plus a `moving` flag).
 - Audio in the host.
-- Step 5: the 3D client.
+- Real art for the 3D layer (`godot/src/World3D.cs` uses placeholder shapes).

@@ -3,20 +3,21 @@
 A client that plays Pokémon Emerald (US) through its own view (a simple 2D view now,
 3D on top) while the real game runs underneath. The client embeds mGBA and steps it one
 frame at a time. Each frame it reads a **snapshot** of what is true in the game (map,
-player, NPCs, control mode, dialogue, menus) and sends **intents** ("go to this tile",
-"talk to NPC 3", "pick option 1"), which a controller next to the emulator turns into
-button presses. Battles and menus fall back to showing the GBA screen.
+player, NPCs, control mode, dialogue, menus). You move the player directly with the
+keyboard, as on a GBA; for actions around that the client sends **intents** ("talk to
+the NPC next to me", "pick option 1"), which a controller next to the emulator turns
+into button presses. Battles and menus fall back to showing the GBA screen.
 
 ![3D layer with the 2D view as a minimap](docs/godot-3d.png)
 
 ```
 Godot client (C#)                         Emerald.Bridge (C#)                       libmgba
- 2D view / 3D layer  ── intents ──►  Controller -> keys ─────────────────────►  one frame
+ 2D view / 3D layer  ── raw keys + intents ──►  Controller -> keys ──────────►  one frame
         ▲                                                                          │
         └──── Presentation ◄── events ◄── Snapshot ◄── memory (pokeemerald symbols) ┘
 ```
 
-- Design of the bridge (contract, modes, intents, pathfinding):
+- Design of the bridge (contract, modes, intents, map grid):
   [docs/emerald-bridge.md](docs/emerald-bridge.md)
 - The Godot client (views, running, extending the 3D layer):
   [docs/godot-client.md](docs/godot-client.md)
@@ -33,8 +34,8 @@ godot --path godot                           # the demo (a built-in fake game, n
 godot --path godot -- --rom emerald.gba --save emerald.sav
 ```
 
-Left-click a tile to walk there (Shift = exact tile), right-click an NPC to talk, press
-Space to advance text and 0–9 to answer a menu. Arrows/Z/X/Enter go straight to the game.
+Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
+game. Right-click an NPC next to you to talk, Space advances text and 0–9 answers a menu.
 F3 switches between 2D and 3D, F5/F9 save/load a state, and Tab toggles 4× speed.
 
 Using the bridge directly:
@@ -43,12 +44,10 @@ Using the bridge directly:
 using Emerald.Bridge;
 
 using var host = EmeraldHost.Open("emerald.gba");
-host.Submit(Intent.GoTo(10, 8));       // approximate targets snap to the nearest reachable tile
-while (true)
-{
-    var r = host.Step();               // exactly one GBA frame
-    // r.Snapshot.Player, r.Snapshot.Objects, r.Snapshot.Text, r.Events, r.Finished
-}
+for (int i = 0; i < 32; i++)
+    host.Step(Keys.Right);                       // each Step is one GBA frame; holding Right walks
+var talk = host.RunIntent(Intent.Interact(3));   // NPC 3 must be next to the player: turn, press A
+var s = host.Snapshot;                           // s.Player, s.Objects, s.Text, s.Menu, s.Mode ...
 ```
 
 The ROM isn't included. Without one, everything runs against `FakeEmerald`, which lays
@@ -59,7 +58,7 @@ bridge.
 
 ```
 host/                   libgbahost.so: flat C API over libmgba (stepping, memory, savestates)
-bridge/                 Emerald.Bridge: snapshot reader, grid + A*, controller, events, host, fake game
+bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, events, host, fake game
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.4 C# client: 2D view, optional 3D layer, GBA-screen fallback

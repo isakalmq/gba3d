@@ -14,7 +14,7 @@ bridge/          Emerald.Bridge (no Godot dependency)
   Core.cs          P/Invoke over host/libgbahost.so (libmgba), ICore interface
   EmeraldData.cs   symbols/constants (embeds data/bpee.json)
   Snapshot.cs      memory -> Snapshot (mode, player, NPCs, text, menu, battle)
-  MapGrid.cs       live collision grid + A*
+  MapGrid.cs       live map grid (collision, elevation, behavior)
   Controller.cs    intents -> buttons (closed loop)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
@@ -38,7 +38,7 @@ GameSession._PhysicsProcess (60 Hz)
     Presentation.Update(result)    -> per-object tracks: from/to tile, start frame, duration
 views (_Process, any frame rate)
     MapView2D / World3D read Presentation.Tracks[i].At(RenderFrame) and Host.Grid
-    clicks -> Session.Submit(Intent.GoTo / Intent.Interact)
+    keyboard -> raw GBA input (movement); right-click on an adjacent NPC -> Intent.Interact
 ```
 
 Views never touch the emulator or keep game state. `Presentation` is the only
@@ -70,25 +70,26 @@ Arguments after `--`:
 | `--save PATH` | battery save (created if missing) |
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
 | `--3d` | start in the 3D view |
-| `--intents "goto:18,12;interact:1;text;choose:0;wait:60;view3d"` | run intents in order (scripting, tests) |
+| `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds buttons like the keyboard, the rest are intents (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot |
 
-Controls: left-click walks (Shift = exact tile), right-click talks / interacts, Space
-advances text, 0–9 answers a menu, arrows/Z/X/Enter/Backspace/A/S are raw GBA input,
-Tab toggles 4× speed, F3 switches 2D/3D.
+Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
+Select, A/S are L/R, all passed straight to the game. Right-click an NPC or tile next to
+the player to talk to it, Space advances text, 0–9 answers a menu, Tab toggles 4× speed,
+F3 switches 2D/3D.
 
 Headless screenshot (as used for the images above):
 
 ```bash
 xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
-    --intents "interact:1" --screenshot out.png
+    --intents "hold:right,40" --screenshot out.png
 ```
 
 ## Status
 
 - Verified here: the bridge tests (fake game plus libmgba on the homebrew ROM), and the
-  client running against the demo, in 2D and 3D, with walking, dialogue, the battle
-  fallback and map connections. The client also loads libgbahost and rejects a
+  client running against the demo, in 2D and 3D, with keyboard-style movement,
+  dialogue, the battle fallback and map connections. The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.

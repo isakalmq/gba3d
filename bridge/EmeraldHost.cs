@@ -1,5 +1,5 @@
-// The frame-locked host loop: intents -> keys -> one emulated frame -> snapshot -> events.
-// Mirrors emerald/host.py. The client calls Step() and the emulator advances by exactly
+// The frame-locked host loop: raw keys + intents -> one emulated frame -> snapshot -> events.
+// The client calls Step() and the emulator advances by exactly
 // one frame; holding the game (e.g. for a 3D door animation) is simply not calling Step().
 using System;
 using System.Collections.Generic;
@@ -62,10 +62,10 @@ public sealed class EmeraldHost : IDisposable
     {
         if (rawKeys is uint rk) RawKeys = rk;
         var prev = Snapshot;
-        // Manual input in the overworld overrides a running walk.
+        // Manual input in the overworld overrides a running intent.
         if (RawKeys != 0 && Controller.Current != null && prev.Mode == Mode.Overworld)
             Controller.Cancel("user_input");
-        uint keys = Controller.Step(prev, Grid) | RawKeys;
+        uint keys = Controller.Step(prev) | RawKeys;
         Core.SetKeys(keys);
         Core.RunFrame();
         Refresh();

@@ -1,11 +1,10 @@
-// Turns intents ("go here", "talk to NPC 3", "pick option 1") into button presses.
-// Mirrors emerald/controller.py. The client says *what*; the controller works out *how*,
-// one frame at a time: plan a path, press the d-pad, check the result every frame,
-// replan when blocked, and give up cleanly when the game takes control away.
+// Turns intents ("talk to the NPC in front of me", "pick option 1") into button presses.
+// The player moves with direct input (raw keys, see EmeraldHost.RawKeys); intents cover
+// the actions around that. Each runs one frame at a time, checks the result every frame,
+// and gives up cleanly when the game takes control away.
 //
-// Every intent ends Done or Aborted with a reason, e.g. "arrived", "script" (trainer
-// spotted you), "screen:BattleMainCB2" (wild encounter), "blocked", "unreachable",
-// "replaced", "user_input".
+// Every intent ends Done or Aborted with a reason, e.g. "started:script", "not_adjacent",
+// "script", "screen:BattleMainCB2", "replaced", "user_input".
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -15,7 +14,7 @@ namespace Emerald.Bridge;
 
 public enum IntentStatus { Queued, Running, Done, Aborted }
 
-public enum IntentKind { Goto, Face, Interact, AdvanceText, Choose, Press }
+public enum IntentKind { Face, Interact, AdvanceText, Choose, Press }
 
 public sealed class Intent
 {
@@ -31,39 +30,25 @@ public sealed class Intent
     public int X { get; init; }
     public int Y { get; init; }
     public int? LocalId { get; init; }
-    public bool Run { get; init; } = true;
-    public bool Exact { get; init; }
     public Dir Direction { get; init; }
     public bool UntilClosed { get; init; }
     public int Index { get; init; }
     public uint Buttons { get; init; }
     public int Frames { get; init; } = 1;
-    /// <summary>For goto: where an approximate target was snapped to.</summary>
-    public (int x, int y)? SnappedTo { get; internal set; }
 
-    // working state (read-only for clients; views may draw Path and Goal)
-    public List<Step>? Path { get; internal set; }
-    public (int x, int y)? Goal { get; internal set; }
-    internal int FramesRun, Stuck, Replans, Wait, TurnWait, SincePress, NoMenu, Moves, Held;
-    internal bool Pressed, FinalStep, TapRelease, GoalResolved;
-    internal (int x, int y)? LastPos, Expect, Target, Approach;
-    internal (int g, int n)? MapId;
-    internal HashSet<(int x, int y)> TempBlocked = new();
+    // working state
+    internal int FramesRun, TurnWait, SincePress, NoMenu, Moves, Held;
+    internal bool Pressed, TapRelease;
 
     Intent(IntentKind kind) => Kind = kind;
 
-    /// <summary>Walk to (x, y) in map coordinates. Unless exact, an unreachable target is snapped
-    /// to the nearest reachable tile (an "approximate location").</summary>
-    public static Intent GoTo(int x, int y, bool run = true, bool exact = false) =>
-        new(IntentKind.Goto) { X = x, Y = y, Run = run, Exact = exact };
-
     public static Intent Face(Dir direction) => new(IntentKind.Face) { Direction = direction };
 
-    /// <summary>Walk next to an NPC (by local id), face it, press A.</summary>
-    public static Intent Interact(int localId, bool run = true) => new(IntentKind.Interact) { LocalId = localId, Run = run };
+    /// <summary>Talk to an NPC (by local id) standing next to the player: turn to it, press A.</summary>
+    public static Intent Interact(int localId) => new(IntentKind.Interact) { LocalId = localId };
 
-    /// <summary>Walk next to a tile (sign, PC, item ball...), face it, press A.</summary>
-    public static Intent InteractAt(int x, int y, bool run = true) => new(IntentKind.Interact) { X = x, Y = y, Run = run };
+    /// <summary>Interact with the tile next to the player (sign, PC, item ball...): turn to it, press A.</summary>
+    public static Intent InteractAt(int x, int y) => new(IntentKind.Interact) { X = x, Y = y };
 
     /// <summary>Press A once the text box is ready. With untilClosed, keep going until the box
     /// closes, a menu appears or the script ends (never answers menus).</summary>
@@ -77,7 +62,6 @@ public sealed class Intent
 
     public override string ToString() => Kind switch
     {
-        IntentKind.Goto => $"#{Id} goto ({X},{Y}){(Exact ? " exact" : "")}",
         IntentKind.Face => $"#{Id} face {Direction}",
         IntentKind.Interact => LocalId is int l ? $"#{Id} interact npc {l}" : $"#{Id} interact ({X},{Y})",
         IntentKind.AdvanceText => $"#{Id} advance_text{(UntilClosed ? " until_closed" : "")}",
@@ -88,8 +72,6 @@ public sealed class Intent
 
 public sealed class Controller
 {
-    public const int StuckFrames = 40;          // holding a direction this long without moving = blocked
-    public const int MaxReplans = 4;
     public const int ScriptStartTimeout = 40;   // frames to wait for a script after pressing A
     public const int MenuStepTimeout = 30;
 
@@ -100,7 +82,7 @@ public sealed class Controller
 
     static bool Allowed(IntentKind k, Mode m) => k switch
     {
-        IntentKind.Goto or IntentKind.Face or IntentKind.Interact => m == Mode.Overworld,
+        IntentKind.Face or IntentKind.Interact => m == Mode.Overworld,
         IntentKind.AdvanceText or IntentKind.Choose => m == Mode.Script,
         _ => true,
     };
@@ -144,7 +126,7 @@ public sealed class Controller
     }
 
     /// <summary>Keys to hold for the next frame.</summary>
-    public uint Step(Snapshot? snap, MapGrid? grid)
+    public uint Step(Snapshot? snap)
     {
         if (snap == null) return 0;
         if (Current == null && _queue.Count > 0)
@@ -165,9 +147,8 @@ public sealed class Controller
         }
         return it.Kind switch
         {
-            IntentKind.Goto => StepGoto(it, snap, grid),
             IntentKind.Face => StepFace(it, snap),
-            IntentKind.Interact => StepInteract(it, snap, grid),
+            IntentKind.Interact => StepInteract(it, snap),
             IntentKind.AdvanceText => StepAdvanceText(it, snap),
             IntentKind.Choose => StepChoose(it, snap),
             _ => StepPress(it),
@@ -176,15 +157,13 @@ public sealed class Controller
 
     static string ModeName(Mode m) => m.ToString().ToLowerInvariant();
 
-    (IntentStatus status, string reason)? OnModeLeft(Intent it, Snapshot snap)
+    static (IntentStatus status, string reason)? OnModeLeft(Intent it, Snapshot snap)
     {
         if (it.Kind == IntentKind.Interact && it.Pressed && snap.Mode is Mode.Script or Mode.Screen or Mode.Transition)
             return (IntentStatus.Done, $"started:{ModeName(snap.Mode)}");
-        if (it.Kind == IntentKind.Goto && snap.Mode == Mode.Transition && it.FinalStep)
-            return (IntentStatus.Done, "warped");
         if (it.Kind is IntentKind.AdvanceText or IntentKind.Choose && it.Pressed)
             return (IntentStatus.Done, $"closed:{ModeName(snap.Mode)}");
-        if (snap.Mode == Mode.Transition && it.FramesRun < 2 && it.Kind != IntentKind.Goto)
+        if (snap.Mode == Mode.Transition && it.FramesRun < 2)
             return null;   // let it settle for a frame
         return (IntentStatus.Aborted, snap.Mode == Mode.Screen ? $"screen:{snap.Screen}" : ModeName(snap.Mode));
     }
@@ -197,125 +176,7 @@ public sealed class Controller
         return keys;
     }
 
-    // -- walking ------------------------------------------------------------------
-    static HashSet<(int x, int y)> BlockedTiles(Snapshot snap, IEnumerable<(int x, int y)>? extra = null)
-    {
-        var tiles = new HashSet<(int x, int y)>(extra ?? Enumerable.Empty<(int, int)>());
-        foreach (var o in snap.Objects)
-        {
-            if (o.IsPlayer) continue;
-            tiles.Add((o.X, o.Y));
-            if (o.Moving) tiles.Add((o.PrevX, o.PrevY));
-        }
-        return tiles;
-    }
-
-    static bool Plan(Intent it, Snapshot snap, MapGrid grid, (int x, int y) goal)
-    {
-        var p = snap.Player!;
-        var path = grid.FindPath((p.X, p.Y), p.Elevation, goal, p.Surfing, BlockedTiles(snap, it.TempBlocked))
-                   // NPCs may stand in a corridor: plan through them and let replanning sort it out
-                   ?? grid.FindPath((p.X, p.Y), p.Elevation, goal, p.Surfing, it.TempBlocked);
-        it.Path = path;
-        it.Stuck = 0;
-        return path != null;
-    }
-
-    abstract record WalkResult;
-    sealed record Keys_(uint Keys) : WalkResult;
-    sealed record Arrived : WalkResult;
-    sealed record Failed(string Reason) : WalkResult;
-
-    WalkResult Walk(Intent it, Snapshot snap, MapGrid grid, (int x, int y) goal)
-    {
-        var p = snap.Player!;
-        var pos = (p.X, p.Y);
-
-        // Crossed into a connected map: the game shifted coordinates. Shift the goal too.
-        var mapId = (snap.MapGroup, snap.MapNum);
-        if (it.MapId is { } prevMap && prevMap != mapId)
-        {
-            if (it.Expect is { } exp)
-            {
-                goal = (goal.x + pos.Item1 - exp.x, goal.y + pos.Item2 - exp.y);
-                if (it.Kind == IntentKind.Goto) it.Goal = goal; else it.Approach = goal;
-            }
-            it.Path = null;
-        }
-        it.MapId = mapId;
-
-        // The game moves currentCoords to the destination when a step *starts*, so a position
-        // change means "a step began". Consume the path up to the new tile, or replan if we
-        // ended up somewhere unexpected (forced movement, shoves).
-        if (it.LastPos != pos)
-        {
-            if (it.Path != null)
-            {
-                int idx = it.Path.FindIndex(s => (s.X, s.Y) == pos);
-                if (idx >= 0) it.Path.RemoveRange(0, idx + 1);
-                else if (it.LastPos != null) it.Path = null;
-            }
-            it.Stuck = 0;
-            it.LastPos = pos;
-        }
-        if (pos == goal) return p.Moving ? new Keys_(0) : new Arrived();
-        if (it.Path == null && !Plan(it, snap, grid, goal)) return new Failed("unreachable");
-        if (it.Path!.Count == 0) return ReplanOrFail(it, snap, grid, goal, "lost");
-
-        var next = it.Path[0];
-        if (BlockedTiles(snap).Contains((next.X, next.Y)) && !p.Moving)
-        {
-            if ((next.X, next.Y) == goal)
-                return ++it.Wait > 120 ? new Failed("goal_occupied") : new Keys_(0);
-            return ReplanOrFail(it, snap, grid, goal, "npc", (next.X, next.Y));
-        }
-        if (!p.Moving && ++it.Stuck > StuckFrames)
-            return ReplanOrFail(it, snap, grid, goal, "blocked", (next.X, next.Y));
-        it.Expect = (next.X, next.Y);
-        it.FinalStep = it.Path.Count == 1;
-        uint keys = DirKeys[next.Direction];
-        if (it.Run && p.HasRunningShoes && !p.Surfing && !next.Jump) keys |= Keys.B;
-        return new Keys_(keys);
-    }
-
-    static WalkResult ReplanOrFail(Intent it, Snapshot snap, MapGrid grid, (int x, int y) goal, string why,
-                                   (int x, int y)? bump = null)
-    {
-        if (++it.Replans > MaxReplans) return new Failed(why == "lost" ? "lost" : "blocked");
-        if (bump is { } b && why == "blocked") it.TempBlocked.Add(b);
-        return Plan(it, snap, grid, goal) ? new Keys_(0) : new Failed("unreachable");
-    }
-
-    uint StepGoto(Intent it, Snapshot snap, MapGrid? grid)
-    {
-        if (grid == null || snap.Player is not { } p) return 0;
-        if (!it.GoalResolved)
-        {
-            it.GoalResolved = true;
-            if (it.Exact) it.Goal = (it.X, it.Y);
-            else
-            {
-                var blocked = BlockedTiles(snap);
-                blocked.Remove((it.X, it.Y));
-                it.Goal = grid.NearestReachable((p.X, p.Y), p.Elevation, (it.X, it.Y), p.Surfing, blocked);
-                it.SnappedTo = it.Goal;
-            }
-        }
-        if (it.Goal is not { } goal)
-        {
-            Finish(it, IntentStatus.Aborted, "unreachable");
-            return 0;
-        }
-        switch (Walk(it, snap, grid, goal))
-        {
-            case Arrived: Finish(it, IntentStatus.Done, "arrived"); return 0;
-            case Failed f: Finish(it, IntentStatus.Aborted, f.Reason); return 0;
-            case Keys_ k: return k.Keys;
-        }
-        return 0;
-    }
-
-    // -- face -------------------------------------------------------------------
+    // -- face / interact ------------------------------------------------------------
     /// <summary>Keys to turn toward direction, or null when already facing it.</summary>
     static uint? Turn(Intent it, PlayerInfo p, Dir direction)
     {
@@ -334,10 +195,9 @@ public sealed class Controller
         return keys ?? 0;
     }
 
-    // -- interact ---------------------------------------------------------------
-    uint StepInteract(Intent it, Snapshot snap, MapGrid? grid)
+    uint StepInteract(Intent it, Snapshot snap)
     {
-        if (grid == null || snap.Player is not { } p) return 0;
+        if (snap.Player is not { } p) return 0;
         if (it.Pressed)
         {
             // Wait for the script to start; re-press A in case the press landed on a frame
@@ -345,6 +205,7 @@ public sealed class Controller
             if (++it.SincePress > ScriptStartTimeout) { Finish(it, IntentStatus.Aborted, "nothing_happened"); return 0; }
             return it.SincePress % 10 == 0 ? Keys.A : 0;
         }
+        if (p.Moving) return 0;   // let the current step finish
 
         (int x, int y) target;
         if (it.LocalId is int id)
@@ -355,44 +216,11 @@ public sealed class Controller
         else target = (it.X, it.Y);
 
         int dx = target.x - p.X, dy = target.y - p.Y;
-        if (Math.Abs(dx) + Math.Abs(dy) == 1 && !p.Moving)
-        {
-            var keys = Turn(it, p, G.FromVec(dx, dy));
-            if (keys != null) return keys.Value;
-            it.Pressed = true;
-            return Keys.A;
-        }
-
-        // Walk to the best tile next to the target; re-pick if the target moves.
-        if (it.Target != target || it.Approach == null)
-        {
-            it.Target = target;
-            var blocked = BlockedTiles(snap);
-            blocked.Remove((p.X, p.Y));
-            (int len, (int x, int y) t)? best = null;
-            foreach (var d in G.Dirs)
-            {
-                var (vx, vy) = G.Vec(d);
-                var t = (target.x + vx, target.y + vy);
-                if (blocked.Contains(t)) continue;
-                var path = grid.FindPath((p.X, p.Y), p.Elevation, t, p.Surfing, blocked);
-                if (path != null && (best == null || path.Count < best.Value.len)) best = (path.Count, t);
-            }
-            if (best == null) { Finish(it, IntentStatus.Aborted, "unreachable"); return 0; }
-            it.Approach = best.Value.t;
-            it.Goal = it.Approach;
-            it.Path = null;
-            it.Replans = 0;
-        }
-        switch (Walk(it, snap, grid, it.Approach!.Value))
-        {
-            case Arrived:
-                if (Math.Abs(target.x - p.X) + Math.Abs(target.y - p.Y) != 1) it.Approach = null;
-                return 0;
-            case Failed f: Finish(it, IntentStatus.Aborted, f.Reason); return 0;
-            case Keys_ k: return k.Keys;
-        }
-        return 0;
+        if (Math.Abs(dx) + Math.Abs(dy) != 1) { Finish(it, IntentStatus.Aborted, "not_adjacent"); return 0; }
+        var keys = Turn(it, p, G.FromVec(dx, dy));
+        if (keys != null) return keys.Value;
+        it.Pressed = true;
+        return Keys.A;
     }
 
     // -- text and menus -----------------------------------------------------------

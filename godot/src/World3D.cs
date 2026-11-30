@@ -1,7 +1,7 @@
 // Optional 3D layer: a primitive 3D mirror of the overworld built from the same collision
 // grid and Presentation as the 2D view (boxes for walls, coloured floor, capsules for
-// people, a follow camera). It's a starting point to swap real models into: tiles come
-// from MapGrid (rebuilt when Host.GridVersion changes), people from Presentation tracks.
+// people, a follow camera). Right-click an adjacent NPC or tile to interact. It's a
+// starting point to swap real models into: tiles come from MapGrid (rebuilt when Host.GridVersion changes), people from Presentation tracks.
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
 using System.Collections.Generic;
@@ -148,17 +148,15 @@ public partial class World3D : Node3D
 
     public override void _UnhandledInput(InputEvent ev)
     {
-        if (ev is not InputEventMouseButton { Pressed: true } mb || Session.Snapshot.Mode == Mode.Screen) return;
-        if (mb.ButtonIndex is not (MouseButton.Left or MouseButton.Right)) return;
+        if (ev is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } mb) return;
+        if (Session.Snapshot.Mode == Mode.Screen) return;
         var from = _camera.ProjectRayOrigin(mb.Position);
         var dir = _camera.ProjectRayNormal(mb.Position);
         if (Mathf.Abs(dir.Y) < 1e-4f) return;
         float t = -from.Y / dir.Y;   // intersect the ground plane y = 0
         if (t <= 0) return;
         var hit = from + dir * t;
-        int x = Mathf.FloorToInt(hit.X), y = Mathf.FloorToInt(hit.Z);
-        if (mb.ButtonIndex == MouseButton.Left) Session.Submit(Intent.GoTo(x, y, exact: mb.ShiftPressed));
-        else Session.Submit(MapView2D.ObjectAt(Session.Snapshot, x, y) is { } o ? Intent.Interact(o.LocalId) : Intent.InteractAt(x, y));
+        Session.Submit(MapView2D.InteractIntent(Session.Snapshot, Mathf.FloorToInt(hit.X), Mathf.FloorToInt(hit.Z)));
         GetViewport().SetInputAsHandled();
     }
 }

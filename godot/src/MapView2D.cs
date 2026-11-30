@@ -1,9 +1,7 @@
 // The simple 2D view: a top-down mirror of the overworld drawn from the snapshot and the
-// collision grid (no game graphics). It's a Control, so the same node works full-size or
-// as a minimap on top of the 3D view.
-//
-// Left click: walk there (snapped to the nearest reachable tile; Shift = exact tile).
-// Right click: talk to the NPC there, or interact with that tile.
+// map grid (no game graphics). It's a Control, so the same node works full-size or as a
+// minimap on top of the 3D view. The player is moved with the keyboard; right-clicking
+// an NPC or tile next to the player interacts with it.
 using System;
 using Emerald.Bridge;
 using Godot;
@@ -23,8 +21,6 @@ public partial class MapView2D : Control
     static readonly Color Grass = new(0.16f, 0.47f, 0.2f);
     static readonly Color Door = new(0.6f, 0.36f, 0.16f);
     static readonly Color Ledge = new(0.9f, 0.63f, 0.24f);
-    static readonly Color PathDot = new(0.94f, 0.86f, 0.31f);
-    static readonly Color GoalX = new(1f, 0.31f, 0.31f);
 
     float _tile = 20;
     Vector2 _centre;   // tile coords at the control's centre
@@ -79,21 +75,6 @@ public partial class MapView2D : Control
             DrawRect(new Rect2(ToScreen(new Vector2(x, y)), new Vector2(_tile - 1, _tile - 1)), c);
         }
 
-        // current path and goal
-        if (Session.Host.Controller.Current is { } it)
-        {
-            if (it.Path != null)
-                foreach (var s in it.Path)
-                    DrawCircle(ToScreen(new Vector2(s.X + 0.5f, s.Y + 0.5f)), Mathf.Max(2, _tile * 0.12f), PathDot);
-            if (it.Goal is { } g)
-            {
-                var a = ToScreen(new Vector2(g.x, g.y)) + new Vector2(3, 3);
-                var b = a + new Vector2(_tile - 7, _tile - 7);
-                DrawLine(a, b, GoalX, 2);
-                DrawLine(new Vector2(b.X, a.Y), new Vector2(a.X, b.Y), GoalX, 2);
-            }
-        }
-
         // objects at their interpolated positions
         foreach (var t in pres.Tracks)
         {
@@ -111,14 +92,10 @@ public partial class MapView2D : Control
 
     public override void _GuiInput(InputEvent ev)
     {
-        if (!Interactive || ev is not InputEventMouseButton { Pressed: true } mb) return;
+        if (!Interactive || ev is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } mb) return;
         if (Session.Snapshot.Mode == Mode.Screen) return;
         var t = ToTile(mb.Position);
-        int x = Mathf.FloorToInt(t.X), y = Mathf.FloorToInt(t.Y);
-        if (mb.ButtonIndex == MouseButton.Left)
-            Session.Submit(Intent.GoTo(x, y, exact: mb.ShiftPressed));
-        else if (mb.ButtonIndex == MouseButton.Right)
-            Session.Submit(ObjectAt(Session.Snapshot, x, y) is { } o ? Intent.Interact(o.LocalId) : Intent.InteractAt(x, y));
+        Session.Submit(InteractIntent(Session.Snapshot, Mathf.FloorToInt(t.X), Mathf.FloorToInt(t.Y)));
         AcceptEvent();
     }
 
@@ -128,4 +105,8 @@ public partial class MapView2D : Control
             if (!o.IsPlayer && o.X == x && o.Y == y) return o;
         return null;
     }
+
+    /// <summary>Interact with the NPC on (x, y), or with the tile itself; must be next to the player.</summary>
+    public static Intent InteractIntent(Snapshot s, int x, int y) =>
+        ObjectAt(s, x, y) is { } o ? Intent.Interact(o.LocalId) : Intent.InteractAt(x, y);
 }

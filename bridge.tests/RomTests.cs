@@ -57,19 +57,22 @@ public class RomTests
     }
 
     [Fact]
-    public void WalksToAReachableTile()
+    public void RawInputMovesThePlayer()
     {
         using var host = Overworld();
         if (host == null) return;
-        var p = host.Snapshot.Player!;
-        var g = host.Grid!;
-        var (w, h) = g.MapBounds;
-        var target = g.Reachable((p.X, p.Y), p.Elevation, p.Surfing)
-            .Where(t => t.x >= 0 && t.y >= 0 && t.x < w && t.y < h && Math.Abs(t.x - p.X) + Math.Abs(t.y - p.Y) <= 8)
-            .OrderByDescending(t => Math.Abs(t.x - p.X) + Math.Abs(t.y - p.Y)).First();
-        var it = host.RunIntent(Intent.GoTo(target.x, target.y, exact: true), 1200);
-        Assert.True(it.Status == IntentStatus.Done || it.Reason is "script" or "screen:BattleMainCB2", it.ToString());
-        if (it.Status == IntentStatus.Done)
-            Assert.Equal(target, (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+        var start = host.Snapshot.Player!;
+        bool moved = false;
+        foreach (var key in new[] { Keys.Down, Keys.Up, Keys.Left, Keys.Right })
+        {
+            for (int i = 0; i < 24; i++) host.Step(key);
+            for (int i = 0; i < 20; i++) host.Step(0);
+            if (host.Snapshot.Mode != Mode.Overworld) return;   // a script or encounter took over: fine
+            var p = host.Snapshot.Player!;
+            moved |= (p.X, p.Y) != (start.X, start.Y);
+            uint sb1 = host.Core.U32(host.Data.Sym["gSaveBlock1Ptr"]);
+            Assert.Equal((p.X, p.Y), ((int)host.Core.S16(sb1), (int)host.Core.S16(sb1 + 2)));
+        }
+        Assert.True(moved, "the player never moved in any direction");
     }
 }

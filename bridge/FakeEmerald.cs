@@ -456,7 +456,7 @@ public sealed class FakeEmerald : ICore
             },
             Npcs =
             {
-                new FakeNpc(1, 3, 5, Gfx: 40, Text: "Click me to talk.\fDo you like this demo?", YesNo: true),
+                new FakeNpc(1, 3, 5, Gfx: 40, Text: "Stand next to me and press Z to talk.\fDo you like this demo?", YesNo: true),
                 new FakeNpc(2, 15, 10, Gfx: 12, Text: "Tall grass has wild POKEMON!", Wander: true),
                 new FakeNpc(3, 17, 1, Gfx: 30, Text: "Walk north to cross into ROUTE 101."),
             },
