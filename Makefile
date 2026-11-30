@@ -1,4 +1,6 @@
-# Needs: libmgba-dev, gcc-arm-none-eabi (test ROM), dotnet-sdk-8.0
+# Needs: libmgba-dev, gcc-arm-none-eabi (test ROM), dotnet-sdk-8.0, Godot 4.4+ (.NET edition)
+GODOT ?= godot
+
 all: host rom
 
 # host/libgbahost.so: flat C API over libmgba, loaded by the C# bridge
@@ -13,8 +15,11 @@ rom:
 test csharp-test:
 	dotnet test bridge.tests -nologo
 
-# Build the Godot client's C# (Godot itself builds it too when you open the project)
+# Import the client's assets and build its C#. Needed once (and after pulling changes)
+# before running from the command line; opening the project in the editor does the same.
+#   make godot GODOT=godot-4
 godot:
+	$(GODOT) --headless --path godot --import
 	dotnet build godot -nologo
 
 clean:

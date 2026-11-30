@@ -29,10 +29,16 @@ Requirements: `libmgba-dev` (mGBA 0.10+), .NET 8 SDK, and Godot 4.4 (.NET build)
 ```bash
 sudo apt install libmgba-dev dotnet-sdk-8.0
 make host                                    # host/libgbahost.so
+make godot GODOT=godot                       # import assets + build the C# (once, and after pulling)
 make test                                    # C# bridge tests
 godot --path godot                           # the demo (a built-in fake game, no ROM)
-godot --path godot -- --rom emerald.gba --save emerald.sav
+godot --path godot -- --rom emerald.gba --save emerald.sav --3d
 ```
+
+Use your Godot command for `GODOT=` (e.g. `godot-4`). Without the `make godot` step,
+running from the terminal fails with "Cannot instantiate C# script ... Main.cs", because
+Godot only builds C# and imports models from the editor or when asked to. Tested with
+Godot 4.4.1 and 4.7.2.
 
 Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
 game. Right-click an NPC next to you to talk, Space advances text and 0–9 answers a menu.
