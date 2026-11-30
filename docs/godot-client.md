@@ -10,16 +10,16 @@ C#, Compatibility (OpenGL) renderer.
 ## Layout
 
 ```
-bridge/          Emerald.Bridge: C# port of emerald/ (no Godot dependency)
+bridge/          Emerald.Bridge (no Godot dependency)
   Core.cs          P/Invoke over host/libgbahost.so (libmgba), ICore interface
-  EmeraldData.cs   symbols/constants (embeds emerald/data/bpee.json)
+  EmeraldData.cs   symbols/constants (embeds data/bpee.json)
   Snapshot.cs      memory -> Snapshot (mode, player, NPCs, text, menu, battle)
   MapGrid.cs       live collision grid + A*
   Controller.cs    intents -> buttons (closed loop)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
   FakeEmerald.cs   ROM-free stand-in (tests, demo)
-bridge.tests/    xUnit tests (port of tests/test_emerald.py + real-core tests)
+bridge.tests/    xUnit tests (fake game, real core on the test ROM, real-ROM checks)
 godot/           the Godot project
   src/GameSession.cs   owns the emulator; one GBA frame per physics tick (60 Hz)
   src/Presentation.cs  shared visual state: interpolated positions between tiles
@@ -29,10 +29,6 @@ godot/           the Godot project
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line
 ```
-
-The Python package (`emerald/`) stays as the reference implementation and test bed.
-The C# bridge mirrors it file by file, and the tests mirror each other, so a behaviour
-change should land in both.
 
 ## How the views fit together
 
@@ -94,6 +90,6 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   client running against the demo, in 2D and 3D, with walking, dialogue, the battle
   fallback and map connections. The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.
-- Not verified: the client with a real Emerald ROM. It uses the same bridge as the
-  Python debug view, which you have run, but the C# port itself hasn't met the real game.
+- Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
+  bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
 - Not done: audio, native battle/menu UI, real art.
