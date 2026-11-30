@@ -6,7 +6,7 @@
 //
 // Command line (after `--`):
 //   --rom PATH [--save PATH] [--state PATH]   run a ROM (without --rom: the built-in demo)
-//   --3d                                      start in the 3D view
+//   --3d [--zoom F]                           start in the 3D view (zoom: camera distance, mouse wheel)
 //   --intents "hold:right,40;interact:1;text;choose:0;wait:60"   scripted input (tests, screenshots)
 //   --frames N  --screenshot PATH             quit after N frames, saving a screenshot
 using System;
@@ -27,6 +27,7 @@ public partial class Main : Node
     GbaScreen _gba = null!;
     SubViewportContainer? _view3d;
     bool _use3d;
+    float _zoom = 1f;
 
     readonly Queue<string> _script = new();
     Intent? _scriptIntent;
@@ -61,6 +62,7 @@ public partial class Main : Node
             foreach (var s in intents.Split(';', StringSplitOptions.RemoveEmptyEntries)) _script.Enqueue(s.Trim());
         if (args.TryGetValue("frames", out var f)) _framesLeft = int.Parse(f, CultureInfo.InvariantCulture);
         _screenshot = args.GetValueOrDefault("screenshot");
+        if (args.TryGetValue("zoom", out var z)) _zoom = float.Parse(z, CultureInfo.InvariantCulture);
 
         var root = new HBoxContainer { Name = "UI" };
         root.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -113,7 +115,7 @@ public partial class Main : Node
             _view3d = new SubViewportContainer { Name = "View3D", Stretch = true };
             _view3d.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var vp = new SubViewport { Name = "Viewport", HandleInputLocally = true, Msaa3D = Viewport.Msaa.Msaa2X };
-            vp.AddChild(new World3D { Name = "World3D", Session = _session });
+            vp.AddChild(new World3D { Name = "World3D", Session = _session, Zoom = _zoom });
             _view3d.AddChild(vp);
             _stage.AddChild(_view3d);
             _stage.MoveChild(_view3d, 0);   // behind the 2D minimap and the big GBA screen

@@ -14,7 +14,8 @@ bridge/          Emerald.Bridge (no Godot dependency)
   Core.cs          P/Invoke over host/libgbahost.so (libmgba), ICore interface
   EmeraldData.cs   symbols/constants (embeds data/bpee.json)
   Snapshot.cs      memory -> Snapshot (mode, player, NPCs, text, menu, battle)
-  MapGrid.cs       live map grid (collision, elevation, behavior)
+  MapGrid.cs       live map grid (collision, elevation, behavior, border block)
+  MapFeatures.cs   trees, flowers, signs and tall grass found in the grid
   Controller.cs    intents -> buttons (closed loop)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
@@ -25,6 +26,7 @@ godot/           the Godot project
   src/Presentation.cs  shared visual state: interpolated positions between tiles
   src/MapView2D.cs     the simple 2D view (also used as the minimap)
   src/World3D.cs       the optional 3D layer
+  assets/kenney_nature/  Kenney Nature Kit models (CC0): trees, flowers, bushes, grass, sign
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line
@@ -49,8 +51,33 @@ tracks, so all views always agree.
 
 To add 3D content, work in `World3D`: tiles come from `MapGrid` (rebuilt when
 `Host.GridVersion` changes, i.e. on map load or a runtime tile change), and people come
-from `Presentation.Tracks` (`GfxId` says which character). The current boxes and
-capsules are placeholders for real meshes.
+from `Presentation.Tracks` (`GfxId` says which character).
+
+## Nature props
+
+`MapFeatures.Find` (bridge) says where trees, flower beds, signs and tall grass are, from
+the metatile ids of the General tileset (the primary tileset of Littleroot and most
+outdoor maps; ids were read off the decomp's tileset data) and from tile behaviors.
+Outside the map the game draws the layout's 2x2 border block, which for most towns is
+forest, so trees are placed there too and the town sits in a forest rather than a void.
+
+`World3D` dresses those features with models from the
+[Kenney Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, `assets/kenney_nature/`):
+
+| Feature | Models |
+|---|---|
+| tree (2x2 tiles) | `tree_oak`, `tree_default`, `tree_detailed`, `tree_fat`, scaled ~2.5x |
+| flower bed | `flower_red*`, `flower_yellow*`, `flower_purpleA`, `plant_bushSmall` |
+| sign | `sign` |
+| tall grass | `grass_large`, `plant_bush` |
+| plain grass | occasional `grass` tufts |
+
+Each model's mesh goes into one MultiMesh, so hundreds of trees and flowers are a few
+draw calls. Model choice, rotation, scale and offset come from a hash of the tile, so
+the town looks the same every time. Buildings are still boxes and people capsules.
+
+To try another pack, drop GLB files into `assets/` and change the model names at the
+top of the prop section in `World3D.cs`.
 
 ## Running
 
@@ -70,13 +97,14 @@ Arguments after `--`:
 | `--save PATH` | battery save (created if missing) |
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
 | `--3d` | start in the 3D view |
+| `--zoom F` | 3D camera distance (1 = default; the mouse wheel changes it too) |
 | `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds buttons like the keyboard, the rest are intents (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot |
 
 Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
 Select, A/S are L/R, all passed straight to the game. Right-click an NPC or tile next to
 the player to talk to it, Space advances text, 0–9 answers a menu, Tab toggles 4× speed,
-F3 switches 2D/3D.
+F3 switches 2D/3D, and the mouse wheel zooms the 3D camera.
 
 Headless screenshot (as used for the images above):
 
@@ -93,4 +121,4 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
-- Not done: audio, native battle/menu UI, real art.
+- Not done: audio, native battle/menu UI, models for buildings and people.

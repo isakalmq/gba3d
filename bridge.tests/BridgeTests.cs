@@ -209,6 +209,36 @@ public class BridgeTests
     }
 
     [Fact]
+    public void MapFeaturesFindTreesFlowersSignsAndGrass()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var g = host.Grid!;
+        var f = MapFeatures.Find(g);
+        var trees = f.Where(x => x.Kind == FeatureKind.Tree).Select(x => (x.X, x.Y)).ToHashSet();
+        Assert.Contains((0, 1), trees);                    // north-west corner tree, trunk on row 1
+        Assert.Contains((18, 17), trees);                  // south edge
+        Assert.DoesNotContain((1, 1), trees);              // one tree per trunk pair
+        Assert.Contains(f, x => x.Kind == FeatureKind.Flowers && (x.X, x.Y) == (0, 7));
+        Assert.Contains(f, x => x.Kind == FeatureKind.Sign && (x.X, x.Y) == (9, 6));
+        Assert.Contains(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (5, -7));   // Route 101, in the margin
+        Assert.DoesNotContain(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (14, 11));   // pond: surf encounters, not grass
+        Assert.True(MapFeatures.IsTreeTile(g, 0, 0));
+        Assert.False(MapFeatures.IsTreeTile(g, 4, 4));      // a house wall is not a tree
+        // the border block (forest) surrounds the map where the buffer is undefined
+        var withBorder = MapFeatures.Find(g, margin: 6).Count(x => x.Kind == FeatureKind.Tree);
+        Assert.True(withBorder > trees.Count + 20, $"{withBorder} vs {trees.Count}");
+    }
+
+    [Fact]
+    public void FeaturesNeedTheGeneralTileset()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var g = host.Grid!;
+        var indoor = new MapGrid(g.Blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, primaryTileset: 0x08123456, border: g.Border);
+        Assert.DoesNotContain(MapFeatures.Find(indoor), x => x.Kind is FeatureKind.Tree or FeatureKind.Flowers or FeatureKind.Sign);
+    }
+
+    [Fact]
     public void DemoRunsAndNpcsWander()
     {
         var host = new EmeraldHost(FakeEmerald.Demo());

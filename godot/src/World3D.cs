@@ -1,7 +1,9 @@
-// Optional 3D layer: a primitive 3D mirror of the overworld built from the same collision
-// grid and Presentation as the 2D view (boxes for walls, coloured floor, capsules for
-// people, a follow camera). Right-click an adjacent NPC or tile to interact. It's a
-// starting point to swap real models into: tiles come from MapGrid (rebuilt when Host.GridVersion changes), people from Presentation tracks.
+// Optional 3D layer: a 3D mirror of the overworld built from the same map grid and
+// Presentation as the 2D view. Trees, flowers, signs and tall grass are dressed with
+// Kenney Nature Kit models (CC0) at the places MapFeatures finds them; buildings are
+// still boxes and people capsules. Right-click an adjacent NPC or tile to interact.
+// Tiles come from MapGrid (rebuilt when Host.GridVersion changes), people from
+// Presentation tracks.
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
 using System.Collections.Generic;
@@ -21,6 +23,8 @@ public partial class World3D : Node3D
     (int, int) _builtMap = (-1, -1);
 
     static readonly Vector3 CameraOffset = new(0, 9, 6.5f);
+    /// <summary>Camera distance multiplier (mouse wheel), 0.6 .. 4.</summary>
+    public float Zoom { get; set; } = 1f;
 
     static StandardMaterial3D Mat(Color c) => new() { AlbedoColor = c, Roughness = 0.9f };
 
@@ -45,26 +49,88 @@ public partial class World3D : Node3D
 
     static float FloorHeight(int elev) => elev is 0 or 15 ? 0 : (elev - 3) * 0.5f;
 
+    // -- props: Kenney Nature Kit (CC0), see assets/kenney_nature/License.txt ----------
+    const string Assets = "res://assets/kenney_nature/";
+    static readonly string[] TreeModels = { "tree_oak", "tree_default", "tree_detailed", "tree_fat", "tree_oak" };
+    static readonly string[] FlowerModels = { "flower_redA", "flower_redB", "flower_yellowA", "flower_yellowB", "flower_purpleA" };
+    readonly Dictionary<string, (Mesh mesh, Transform3D local)?> _models = new();
+
+    /// <summary>The mesh inside a GLB (Kenney models are one mesh with embedded materials).</summary>
+    (Mesh mesh, Transform3D local)? Model(string name)
+    {
+        if (_models.TryGetValue(name, out var m)) return m;
+        m = null;
+        if (ResourceLoader.Exists(Assets + name + ".glb") && GD.Load<PackedScene>(Assets + name + ".glb") is { } scene)
+        {
+            var root = scene.Instantiate<Node3D>();
+            if (FindMesh(root, Transform3D.Identity) is { } found) m = found;
+            root.Free();
+        }
+        if (m == null) GD.PushWarning($"model {name} not found");
+        return _models[name] = m;
+    }
+
+    static (Mesh, Transform3D)? FindMesh(Node node, Transform3D parent)
+    {
+        var xf = node is Node3D n3 ? parent * n3.Transform : parent;
+        if (node is MeshInstance3D { Mesh: { } mesh }) return (mesh, xf);
+        foreach (var c in node.GetChildren())
+            if (FindMesh(c, xf) is { } r) return r;
+        return null;
+    }
+
+    /// <summary>Stable pseudo-random value in [0, 1) per tile and salt, so props don't reshuffle on rebuild.</summary>
+    static float Hash(int x, int y, int salt)
+    {
+        uint h = (uint)(x * 73856093) ^ (uint)(y * 19349663) ^ (uint)(salt * 83492791);
+        h ^= h >> 13; h *= 0x5bd1e995; h ^= h >> 15;
+        return (h & 0xFFFFFF) / (float)0x1000000;
+    }
+
+    static Transform3D Place(Vector3 at, float yaw, float scale) =>
+        new(new Basis(Vector3.Up, yaw).Scaled(new Vector3(scale, scale, scale)), at);
+
     void Rebuild(MapGrid grid)
     {
         foreach (var c in _tiles.GetChildren()) c.QueueFree();
         var d = Session.Host.Data;
-        // one MultiMesh per kind of block, so even large maps are a handful of draw calls
-        var batches = new Dictionary<string, (Mesh mesh, Material mat, List<Transform3D> xf)>
+        // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
+        var batches = new Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)>
         {
-            ["floor"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.55f, 0.6f, 0.45f)), new()),
-            ["floor_dark"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.3f, 0.33f, 0.28f)), new()),
+            ["floor"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.33f, 0.5f, 0.26f)), new()),
+            ["floor_dark"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.24f, 0.38f, 0.2f)), new()),
             ["wall"] = (new BoxMesh { Size = new Vector3(1, 1.2f, 1) }, Mat(new Color(0.5f, 0.48f, 0.46f)), new()),
-            ["grass"] = (new BoxMesh { Size = new Vector3(0.92f, 0.22f, 0.92f) }, Mat(new Color(0.22f, 0.55f, 0.24f)), new()),
             ["water"] = (new BoxMesh { Size = new Vector3(1, 0.1f, 1) }, Mat(new Color(0.2f, 0.42f, 0.8f)), new()),
             ["ledge"] = (new BoxMesh { Size = new Vector3(1, 0.35f, 1) }, Mat(new Color(0.85f, 0.6f, 0.3f)), new()),
             ["door"] = (new BoxMesh { Size = new Vector3(0.9f, 1.0f, 0.2f) }, Mat(new Color(0.55f, 0.32f, 0.15f)), new()),
         };
-        var (mw, mh) = grid.MapBounds;
-        for (int y = -G.MapOffset; y < mh + G.MapOffset; y++)
-        for (int x = -G.MapOffset; x < mw + G.MapOffset + 1; x++)
+        void Prop(string model, Transform3D xf)
         {
-            if (!grid.InBuffer(x, y) || grid.Block(x + G.MapOffset, y + G.MapOffset) == G.GridUndefined) continue;
+            if (!batches.TryGetValue(model, out var b))
+            {
+                if (Model(model) is not { } m) return;
+                b = (m.mesh, null, new List<Transform3D>());
+                batches[model] = b;
+                _propLocal[model] = m.local;
+            }
+            b.xf.Add(xf * _propLocal[model]);
+        }
+
+        var (mw, mh) = grid.MapBounds;
+        const int Margin = 6;   // border forest drawn beyond the map buffer
+        int x0 = -G.MapOffset - Margin, y0 = -G.MapOffset - Margin;
+        int x1 = mw + G.MapOffset + 1 + Margin, y1 = mh + G.MapOffset + Margin;
+        for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            bool defined = grid.DefinedAt(x, y);
+            bool tree = MapFeatures.IsTreeTile(grid, x, y);
+            if (!defined)
+            {
+                // outside the buffer the game draws the border block; give border trees ground to stand on
+                if (tree) batches["floor_dark"].xf.Add(new Transform3D(Basis.Identity, new Vector3(x + 0.5f, -0.1f, y + 0.5f)));
+                continue;
+            }
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
             int beh = grid.BehaviorAtMap(x, y);
             string name = d.MbNames.TryGetValue(beh, out var n) ? n : "";
@@ -72,19 +138,69 @@ public partial class World3D : Node3D
             var at = new Vector3(x + 0.5f, h, y + 0.5f);
             if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.05f, 0))); continue; }
             batches[inside ? "floor" : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
+            if (tree || grid.DrawnMetatileAt(x, y) == MapFeatures.Sign) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
             else if (name.StartsWith("MB_JUMP_")) batches["ledge"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.17f, 0)));
             else if (grid.CollisionAt(x, y) != 0) batches["wall"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.6f, 0)));
-            else if (d.Encounter.Contains(beh)) batches["grass"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.11f, 0)));
+            else if (grid.DrawnMetatileAt(x, y) == 1 && Hash(x, y, 7) < 0.12f)
+            {
+                // a little greenery on plain grass
+                var p = at + new Vector3(Hash(x, y, 8) - 0.5f, 0, Hash(x, y, 9) - 0.5f) * 0.6f;
+                Prop("grass", Place(p, Hash(x, y, 11) * Mathf.Tau, 1.4f));
+            }
         }
+
+        foreach (var f in MapFeatures.Find(grid, Margin))
+        {
+            int x = f.X, y = f.Y;
+            float h = grid.DefinedAt(x, y) ? FloorHeight(grid.ElevationAt(x, y)) : 0;
+            var centre = new Vector3(x + 0.5f, h, y + 0.5f);
+            switch (f.Kind)
+            {
+                case FeatureKind.Tree:
+                {
+                    // a GBA tree is 2x2 tiles; stand it between the two trunk tiles, slightly back
+                    var at = new Vector3(x + 1f + (Hash(x, y, 1) - 0.5f) * 0.2f, h, y + 0.35f);
+                    string model = TreeModels[(int)(Hash(x, y, 2) * TreeModels.Length)];
+                    Prop(model, Place(at, Hash(x, y, 3) * Mathf.Tau, 2.3f + Hash(x, y, 4) * 0.5f));
+                    break;
+                }
+                case FeatureKind.Flowers:
+                    for (int i = 0; i < 4; i++)
+                    {
+                        // a 2x2 cluster per tile, jittered, so beds read as patches rather than rows
+                        var p = centre + new Vector3((i % 2 - 0.5f) * 0.5f + (Hash(x, y, 20 + i) - 0.5f) * 0.2f, 0,
+                                                     (i / 2 - 0.5f) * 0.5f + (Hash(x, y, 30 + i) - 0.5f) * 0.2f);
+                        string model = i == 3 && Hash(x, y, 5) < 0.25f ? "plant_bushSmall"
+                            : FlowerModels[(int)(Hash(x, y, 40 + i) * FlowerModels.Length)];
+                        Prop(model, Place(p, Hash(x, y, 50 + i) * Mathf.Tau, 2.2f));
+                    }
+                    break;
+                case FeatureKind.Sign:
+                    Prop("sign", Place(centre, 0, 2.2f));
+                    break;
+                case FeatureKind.TallGrass:
+                    for (int i = 0; i < 3; i++)
+                    {
+                        var p = centre + new Vector3(Hash(x, y, 60 + i) - 0.5f, 0, Hash(x, y, 70 + i) - 0.5f) * 0.6f;
+                        Prop(i == 0 ? "plant_bush" : "grass_large", Place(p, Hash(x, y, 80 + i) * Mathf.Tau, 2.0f));
+                    }
+                    break;
+            }
+        }
+
         foreach (var (kind, (mesh, mat, xf)) in batches)
         {
             if (xf.Count == 0) continue;
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xf.Count };
             for (int i = 0; i < xf.Count; i++) mm.SetInstanceTransform(i, xf[i]);
-            _tiles.AddChild(new MultiMeshInstance3D { Name = kind, Multimesh = mm, MaterialOverride = mat });
+            var mmi = new MultiMeshInstance3D { Name = kind, Multimesh = mm };
+            if (mat != null) mmi.MaterialOverride = mat;
+            _tiles.AddChild(mmi);
         }
     }
+
+    readonly Dictionary<string, Transform3D> _propLocal = new();
 
     (Node3D, MeshInstance3D, MeshInstance3D, Label3D) MakePerson()
     {
@@ -141,13 +257,19 @@ public partial class World3D : Node3D
         {
             var at = pl.At(frame);
             var target = new Vector3(at.X + 0.5f, 0.5f, at.Y + 0.5f);
-            _camera.Position = target + CameraOffset;
+            _camera.Position = target + CameraOffset * Zoom;
             _camera.LookAt(target, Vector3.Up);
         }
     }
 
     public override void _UnhandledInput(InputEvent ev)
     {
+        if (ev is InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.WheelUp or MouseButton.WheelDown } wheel)
+        {
+            Zoom = Mathf.Clamp(Zoom * (wheel.ButtonIndex == MouseButton.WheelUp ? 0.9f : 1.1f), 0.6f, 4f);
+            GetViewport().SetInputAsHandled();
+            return;
+        }
         if (ev is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Right } mb) return;
         if (Session.Snapshot.Mode == Mode.Screen) return;
         var from = _camera.ProjectRayOrigin(mb.Position);

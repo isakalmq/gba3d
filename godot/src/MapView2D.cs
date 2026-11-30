@@ -21,6 +21,8 @@ public partial class MapView2D : Control
     static readonly Color Grass = new(0.16f, 0.47f, 0.2f);
     static readonly Color Door = new(0.6f, 0.36f, 0.16f);
     static readonly Color Ledge = new(0.9f, 0.63f, 0.24f);
+    static readonly Color Tree = new(0.1f, 0.3f, 0.16f);
+    static readonly Color FlowerBed = new(0.55f, 0.3f, 0.45f);
 
     float _tile = 20;
     Vector2 _centre;   // tile coords at the control's centre
@@ -41,9 +43,11 @@ public partial class MapView2D : Control
         int beh = grid.BehaviorAtMap(x, y);
         string name = d.MbNames.TryGetValue(beh, out var n) ? n : "";
         if (name.Contains("DOOR") || name.Contains("WARP") || name.EndsWith("_STAIRS")) return Door;
+        if (MapFeatures.IsTreeTile(grid, x, y)) return Tree;
+        if (MapFeatures.IsFlowerTile(grid, x, y)) return FlowerBed;
         if (grid.CollisionAt(x, y) != 0) return name.StartsWith("MB_JUMP_") ? Ledge : Wall;
         if (d.Surfable.Contains(beh)) return Water;
-        if (d.Encounter.Contains(beh)) return Grass;
+        if (MapFeatures.IsGrass(d, beh)) return Grass;
         float e = grid.ElevationAt(x, y) * 0.025f;
         return new Color(0.13f + e, 0.14f + e, 0.17f + e);
     }

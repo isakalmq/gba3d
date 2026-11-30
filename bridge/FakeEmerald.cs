@@ -27,16 +27,24 @@ public sealed class FakeEmerald : ICore
 {
     const uint Ewram = 0x02000000, Iwram = 0x03000000, Rom = 0x08000000;
     const uint Sb1 = 0x02025A00, MapBuf = 0x02032000;
-    const uint RomLayout = 0x08100000, RomTilesetP = 0x08100100, RomTilesetS = 0x08100200, RomAttrP = 0x08101000, RomAttrS = 0x08102000;
-    public const int MtFloor = 1, MtWall = 2, MtGrass = 3, MtLedgeS = 4, MtWater = 5;
+    const uint RomLayout = 0x08100000, RomTilesetS = 0x08100200, RomAttrP = 0x08101000, RomAttrS = 0x08102000;
+    const uint RomBorder = 0x08100400;
+    // Metatile ids as in the General tileset (the real primary tileset of outdoor maps), so
+    // MapFeatures sees trees, flowers and signs exactly as it would in the real game.
+    public const int MtFloor = 0x001, MtSign = 0x003, MtFlowers = 0x004, MtGrass = 0x00D, MtLedgeS = 0x030, MtWater = 0x012;
+    public const int MtWall = 0x210;   // a secondary-tileset id (buildings)
 
+    // Map legend. Trees are 2x2: canopy "tu" over trunk "TU"; "PQ" is a trunk with the next
+    // tree's canopy drawn over it (packed forest); "nm" is canopy the player walks behind.
     static readonly Dictionary<char, (int mt, int col, int elev)> Legend = new()
     {
         ['.'] = (MtFloor, 0, 3), ['#'] = (MtWall, 1, 3), ['g'] = (MtGrass, 0, 3), ['E'] = (MtGrass, 0, 3),
-        ['v'] = (MtLedgeS, 1, 3), ['~'] = (MtWater, 0, 1),
+        ['v'] = (MtLedgeS, 1, 3), ['~'] = (MtWater, 0, 1), ['f'] = (MtFlowers, 0, 3), ['s'] = (MtSign, 1, 3),
+        ['t'] = (0x1D4, 1, 3), ['u'] = (0x1D5, 1, 3), ['T'] = (0x1DC, 1, 3), ['U'] = (0x1DD, 1, 3),
+        ['P'] = (0x1E4, 1, 3), ['Q'] = (0x1E5, 1, 3), ['n'] = (0x1CE, 0, 3), ['m'] = (0x1CF, 0, 3),
     };
 
-    readonly byte[] _ewram = new byte[0x40000], _iwram = new byte[0x8000], _rom = new byte[0x200000];
+    readonly byte[] _ewram = new byte[0x40000], _iwram = new byte[0x8000], _rom = new byte[0x400000];
     readonly EmeraldData _d;
     readonly IReadOnlyDictionary<string, uint> S;
     uint _keys, _prevKeys;
@@ -101,10 +109,15 @@ public sealed class FakeEmerald : ICore
             [MtLedgeS] = mb["MB_JUMP_SOUTH"], [MtWater] = mb["MB_POND_WATER"],
         };
         foreach (var (mt, beh) in attrs) W16(RomAttrP + (uint)mt * 2, beh);
-        W32(RomTilesetP + 0x10, RomAttrP);
+        uint general = S["gTileset_General"];   // the primary tileset lives where the real one does
+        W32(general + 0x10, RomAttrP);
         W32(RomTilesetS + 0x10, RomAttrS);
-        W32(RomLayout + 0x10, RomTilesetP);
+        W32(RomLayout + 0x08, RomBorder);
+        W32(RomLayout + 0x10, general);
         W32(RomLayout + 0x14, RomTilesetS);
+        // border block: a forest, like Littleroot's (canopy over trunks)
+        int[] border = { 0x1D4, 0x1D5, 0x1DC, 0x1DD };
+        for (int i = 0; i < 4; i++) W16(RomBorder + (uint)i * 2, border[i] | 1 << 10 | 3 << 12);
         W32(S["gMapHeader"], RomLayout);
     }
 
@@ -116,7 +129,8 @@ public sealed class FakeEmerald : ICore
         int h = spec.Rows.Length, w = spec.Rows[0].Length, O = G.MapOffset;
         _bw = w + 2 * O + 1;
         _bh = h + 2 * O;
-        var blocks = Enumerable.Repeat(Pack((MtWall, 1, 3)), _bw * _bh).ToArray();
+        // outside the map (and its connections) the buffer is undefined; the game draws the border block there
+        var blocks = Enumerable.Repeat(G.GridUndefined, _bw * _bh).ToArray();
         _encounterTiles = new();
         for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
@@ -179,7 +193,8 @@ public sealed class FakeEmerald : ICore
     {
         int bx = x + G.MapOffset, by = y + G.MapOffset;
         if (bx < 0 || bx >= _bw || by < 0 || by >= _bh) return Pack((MtWall, 1, 3));
-        return U16(MapBuf + (uint)((by * _bw + bx) * 2));
+        int b = U16(MapBuf + (uint)((by * _bw + bx) * 2));
+        return b == G.GridUndefined ? Pack((MtWall, 1, 3)) : b;
     }
 
     (int slot, FakeNpc npc)? NpcAt(int x, int y)
@@ -415,22 +430,24 @@ public sealed class FakeEmerald : ICore
         return false;
     }
 
-    /// <summary>A small playground map for the demo.</summary>
+    /// <summary>A small Littleroot-like playground for the demo (hand-drawn, not the game's map):
+    /// forest edges with a gap north to Route 101, two houses with signs, a lab, flower beds and
+    /// a pond. Route 101 has tall grass with wild encounters.</summary>
     public static FakeEmerald Demo()
     {
         var route = new FakeMapSpec
         {
             Rows = new[]
             {
-                "....................",
-                "..gggg........gggg..",
-                "..gEEg........gEEg..",
-                "..gggg..####..gggg..",
-                "........#..#........",
-                "........#..#........",
-                "....................",
-                "....................",
-                "....................",
+                "tu..gggg....gggg..tu",
+                "TU..gEEg....gEEg..TU",
+                "tu..gggg....gggg..tu",
+                "TU................TU",
+                "tu..f...####...f..tu",
+                "TU......####......TU",
+                "tu................tu",
+                "TU................TU",
+                "tu........f.......tu",
             },
             Group = 0, Num = 16,
             Npcs = { new FakeNpc(1, 10, 6, Gfx: 12, Text: "This is ROUTE 101.", Wander: true) },
@@ -439,30 +456,34 @@ public sealed class FakeEmerald : ICore
         {
             Rows = new[]
             {
+                "tutututu....tutututu",
+                "TUTUTUTU....TUTUTUTU",
+                "tu................tu",
+                "TU................TU",
+                "...######....######.",
+                "...######....######.",
+                "...######s..s######.",
+                "ff.................f",
+                "f.f...............ff",
                 "....................",
-                "....................",
-                ".####......~~~~~....",
-                ".#..#......~~~~~....",
-                ".#..#......~~~~~....",
-                "....................",
-                "vvvvvvvvvv..........",
-                "........gggggg......",
-                "........gEEEEg......",
-                "........gggggg......",
-                "....................",
-                "......###....###....",
-                "......#.#....#.#....",
-                "....................",
+                "....#######.........",
+                "....#######...~~~...",
+                "....#######...~~~...",
+                "....fff..s..........",
+                "tu..fff...........tu",
+                "TU................TU",
+                "tutututututututututu",
+                "TUTUTUTUTUTUTUTUTUTU",
             },
             Npcs =
             {
-                new FakeNpc(1, 3, 5, Gfx: 40, Text: "Stand next to me and press Z to talk.\fDo you like this demo?", YesNo: true),
-                new FakeNpc(2, 15, 10, Gfx: 12, Text: "Tall grass has wild POKEMON!", Wander: true),
-                new FakeNpc(3, 17, 1, Gfx: 30, Text: "Walk north to cross into ROUTE 101."),
+                new FakeNpc(1, 10, 8, Gfx: 40, Text: "Stand next to me and press Z to talk.\fDo you like this demo?", YesNo: true),
+                new FakeNpc(2, 15, 9, Gfx: 12, Text: "Flowers grow all over LITTLEROOT.", Wander: true),
+                new FakeNpc(3, 11, 2, Gfx: 30, Text: "Walk north to cross into ROUTE 101."),
             },
-            Triggers = { [(12, 12)] = "Hey! You stepped on a trigger tile." },
+            Triggers = { [(12, 14)] = "Hey! You stepped on a trigger tile." },
             North = route,
         };
-        return new FakeEmerald(town, (5, 9));
+        return new FakeEmerald(town, (8, 9));
     }
 }

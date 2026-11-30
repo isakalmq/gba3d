@@ -36,7 +36,8 @@ godot --path godot -- --rom emerald.gba --save emerald.sav
 
 Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
 game. Right-click an NPC next to you to talk, Space advances text and 0–9 answers a menu.
-F3 switches between 2D and 3D, F5/F9 save/load a state, and Tab toggles 4× speed.
+F3 switches between 2D and 3D (mouse wheel zooms), F5/F9 save/load a state, and Tab
+toggles 4× speed.
 
 Using the bridge directly:
 
@@ -78,6 +79,12 @@ git clone --depth 1 https://github.com/pret/pokeemerald
 git -C pokeemerald fetch --depth 1 origin symbols && git -C pokeemerald show FETCH_HEAD:pokeemerald.sym > pokeemerald.sym
 python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 ```
+
+## Credits
+
+3D nature models (trees, flowers, bushes, grass, sign) are from the
+[Kenney Nature Kit](https://kenney.nl/assets/nature-kit) by Kenney, CC0
+(`godot/assets/kenney_nature/License.txt`).
 
 ## Test ROM
 

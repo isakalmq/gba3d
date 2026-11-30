@@ -13,11 +13,19 @@ public sealed class MapGrid
     public int Width { get; }
     public int Height { get; }
     public int Connections { get; }     // bit0 south, bit1 north, bit2 west, bit3 east
+    /// <summary>ROM address of the map's primary tileset (metatile ids below 512 come from it).</summary>
+    public uint PrimaryTileset { get; }
+    /// <summary>The layout's 2x2 border block, drawn by the game wherever the buffer has no map
+    /// (GetBorderBlockAt); for most towns that's forest.</summary>
+    public ushort[] Border { get; }
     readonly EmeraldData _d;
 
-    public MapGrid(ushort[] blocks, byte[] behaviors, int width, int height, int connections, EmeraldData d)
+    public MapGrid(ushort[] blocks, byte[] behaviors, int width, int height, int connections, EmeraldData d,
+                   uint primaryTileset = 0, ushort[]? border = null)
     {
         Blocks = blocks; Behaviors = behaviors; Width = width; Height = height; Connections = connections; _d = d;
+        PrimaryTileset = primaryTileset;
+        Border = border ?? new ushort[] { G.GridUndefined, G.GridUndefined, G.GridUndefined, G.GridUndefined };
     }
 
     public EmeraldData Data => _d;
@@ -42,6 +50,23 @@ public sealed class MapGrid
 
     public int BehaviorAt(int bx, int by) => Inside(bx, by) ? Behaviors[by * Width + bx] : 0;
 
+    public int Metatile(int bx, int by)
+    {
+        if (!Inside(bx, by)) return G.GridUndefined;
+        return Block(bx, by) & G.GridMetatileMask;
+    }
+
+    /// <summary>The metatile the game draws at (bx, by): the map buffer, or the border block
+    /// outside it (GetMapGridBlockAt / GetBorderBlockAt in fieldmap.c).</summary>
+    public int DrawnMetatile(int bx, int by)
+    {
+        int b = Inside(bx, by) ? Block(bx, by) : G.GridUndefined;
+        if (b == G.GridUndefined) b = Border[((bx + 1) & 1) + (((by + 1) & 1) << 1)];
+        return b & G.GridMetatileMask;
+    }
+
+    public bool Defined(int bx, int by) => Inside(bx, by) && Block(bx, by) != G.GridUndefined;
+
     /// <summary>(width, height) of the map proper, in map coordinates.</summary>
     public (int w, int h) MapBounds => (Width - 2 * G.MapOffset - 1, Height - 2 * G.MapOffset);
 
@@ -49,6 +74,9 @@ public sealed class MapGrid
     public int CollisionAt(int x, int y) => Collision(x + G.MapOffset, y + G.MapOffset);
     public int ElevationAt(int x, int y) => Elevation(x + G.MapOffset, y + G.MapOffset);
     public int BehaviorAtMap(int x, int y) => BehaviorAt(x + G.MapOffset, y + G.MapOffset);
+    public int MetatileAt(int x, int y) => Metatile(x + G.MapOffset, y + G.MapOffset);
+    public int DrawnMetatileAt(int x, int y) => DrawnMetatile(x + G.MapOffset, y + G.MapOffset);
+    public bool DefinedAt(int x, int y) => Defined(x + G.MapOffset, y + G.MapOffset);
     public bool InBuffer(int x, int y) => Inside(x + G.MapOffset, y + G.MapOffset);
 }
 
@@ -82,12 +110,21 @@ public sealed class GridReader(EmeraldData d)
         var raw = mem.Read(ptr, (int)(w * h * 2));
         var blocks = new ushort[w * h];
         var behaviors = new byte[w * h];
-        var lut = Attributes(mem, mem.U32(S["gMapHeader"]));
+        uint layout = mem.U32(S["gMapHeader"]);
+        var lut = Attributes(mem, layout);
         for (int i = 0; i < blocks.Length; i++)
         {
             blocks[i] = (ushort)(raw[2 * i] | raw[2 * i + 1] << 8);
             behaviors[i] = (byte)(lut[Math.Min(blocks[i] & G.GridMetatileMask, G.MetatilesTotal - 1)] & 0xFF);
         }
-        return new MapGrid(blocks, behaviors, (int)w, (int)h, mem.U8(S["sMapConnectionFlags"]), d);
+        uint borderPtr = mem.U32(layout + 0x08);
+        ushort[]? border = null;
+        if (borderPtr is >= 0x08000000 and < 0x0A000000)
+        {
+            var rb = mem.Read(borderPtr, 8);
+            border = new ushort[4];
+            for (int i = 0; i < 4; i++) border[i] = (ushort)(rb[2 * i] | rb[2 * i + 1] << 8);
+        }
+        return new MapGrid(blocks, behaviors, (int)w, (int)h, mem.U8(S["sMapConnectionFlags"]), d, mem.U32(layout + 0x10), border);
     }
 }

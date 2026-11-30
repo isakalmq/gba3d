@@ -23,7 +23,7 @@ SYMBOLS = [
     ("sMenu", 0xC), "sLockFieldControls", "sGlobalScriptContextStatus", "sFieldMessageBoxMode",
     "gPaletteFade", "gBattleTypeFlags", "gBattleOutcome", "gSpecialVar_Result", "gSpecialVar_LastTalked",
     "gSelectedObjectEvent", "gCamera", "gActionSelectionCursor", "gMoveSelectionCursor",
-    "gPlayerPartyCount", "sMapConnectionFlags",
+    "gPlayerPartyCount", "sMapConnectionFlags", "gTileset_General",
     # code addresses compared against gMain.callback1/2 and task funcs
     "CB1_Overworld", "CB2_Overworld", "BattleMainCB2", "CB2_InitBattle", "CB2_LoadMap",
     "CB2_DoChangeMap", "CB2_MainMenu", "CB2_InitTitleScreen",

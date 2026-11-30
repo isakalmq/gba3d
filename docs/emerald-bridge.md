@@ -78,7 +78,10 @@ Other reasons: `script`, `screen:BattleMainCB2`, `transition` (the game took con
 7-tile margin that holds the connected maps. For each tile it gives the collision bits,
 elevation and metatile behavior (grass, water, ledge, door…), which the views use to
 build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are always
-current, and `EmeraldHost.GridVersion` changes whenever the grid does.
+current, and `EmeraldHost.GridVersion` changes whenever the grid does. It also carries
+the layout's border block (what the game draws outside the map) and the primary
+tileset, which `bridge/MapFeatures.cs` uses to find trees, flower beds, signs and tall
+grass for the views to dress.
 
 ## Data
 

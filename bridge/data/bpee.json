@@ -102,6 +102,10 @@
    "addr": 33780544,
    "size": 4
   },
+  "gTileset_General": {
+   "addr": 138278660,
+   "size": 24
+  },
   "CB1_Overworld": {
    "addr": 134766084,
    "size": 32
