@@ -478,9 +478,13 @@ public sealed class FakeEmerald : ICore
             },
             Npcs =
             {
-                new FakeNpc(1, 10, 8, Gfx: 40, Text: "Stand next to me and press Z to talk.\fDo you like this demo?", YesNo: true),
-                new FakeNpc(2, 15, 9, Gfx: 12, Text: "Flowers grow all over LITTLEROOT.", Wander: true),
-                new FakeNpc(3, 11, 2, Gfx: 30, Text: "Walk north to cross into ROUTE 101."),
+                // Littleroot's own sprites (MOM, TWIN, BOY_2, FAT_MAN, PROF_BIRCH), so the 3D layer
+                // shows their character models
+                new FakeNpc(1, 10, 8, Gfx: 215, Text: "Stand next to me and press Z to talk.\fDo you like this demo?", YesNo: true),
+                new FakeNpc(2, 15, 9, Gfx: 6, Text: "Flowers grow all over LITTLEROOT.", Wander: true),
+                new FakeNpc(3, 11, 2, Gfx: 9, Text: "Walk north to cross into ROUTE 101."),
+                new FakeNpc(4, 13, 13, Gfx: 17, Text: "The PROF's lab is the big building.", Facing: Dir.West),
+                new FakeNpc(5, 8, 13, Gfx: 64, Text: "I study wild creatures out in the tall grass."),
             },
             Triggers = { [(12, 14)] = "Hey! You stepped on a trigger tile." },
             North = route,

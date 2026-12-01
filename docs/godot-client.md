@@ -26,9 +26,10 @@ godot/           the Godot project
   src/Presentation.cs  shared visual state: interpolated positions between tiles
   src/MapView2D.cs     the simple 2D view (also used as the minimap)
   src/World3D.cs       the optional 3D layer
-  src/PlayerModel.cs   the animated player character (Idle / Walk / Run)
+  src/CharacterModel.cs  an animated character (Idle / Walk / Run): the player and NPCs
+  src/Characters.cs    which character model and colours stand in for which GBA sprite
   assets/kenney_nature/  Kenney Nature Kit models (CC0): trees, flowers, bushes, grass, sign
-  assets/quaternius_characters/  Quaternius animated characters (CC0): the player
+  assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line
@@ -55,24 +56,51 @@ To add 3D content, work in `World3D`: tiles come from `MapGrid` (rebuilt when
 `Host.GridVersion` changes, i.e. on map load or a runtime tile change), and people come
 from `Presentation.Tracks` (`GfxId` says which character).
 
-## Player model
+## Characters
 
-In 3D the player is a rigged, animated character from Quaternius's
+In 3D the player and the people of Littleroot are rigged, animated characters from
+Quaternius's
 [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
-(CC0, `assets/quaternius_characters/`): `Casual2_Male` for the boy and `Casual_Female`
-for the girl, picked from `gPlayerAvatar.gender` in the save. Colours are overridden
-per material in `PlayerModel.cs` (the pack's skin is near-black in this export; the
-outfits get red tops in the spirit of the GBA sprites). NPCs are still capsules.
+(CC0, `assets/quaternius_characters/`). The player is `Casual2_Male` for the boy and
+`Casual_Female` for the girl, picked from `gPlayerAvatar.gender` in the save.
 
-The animation follows the real movement, not the keyboard. The player's `Presentation`
-track says when a step started and how long it lasts, so `PlayerModel` plays `Walk`
+NPCs get a model by their sprite (`OBJ_EVENT_GFX_*`), so a character looks the same
+wherever the game uses that sprite. `Characters.cs` holds the table; each entry names a
+model file, colours per material (the pack's skin is near-black in this export, so every
+entry sets it), a height in tiles (the player is 1.5, adults ~1.65-1.75, children ~1.1)
+and an optional sideways stretch for a heavier build. It covers everyone who appears in
+Littleroot Town, both houses and Professor Birch's lab:
+
+| Sprite | Who | Model |
+|---|---|---|
+| `RIVAL_BRENDAN_NORMAL`, `BRENDAN_NORMAL` | the rival (or player) Brendan | `Casual2_Male` |
+| `RIVAL_MAY_NORMAL`, `MAY_NORMAL` | the rival (or player) May | `Casual_Female` |
+| `MOM` | the player's mom | `Casual2_Female` |
+| `WOMAN_4` | the rival's mom | `Casual3_Female` |
+| `NORMAN` | Dad | `Suit_Male` |
+| `NINJA_BOY` | the rival's sibling | `Ninja_Male` (child height) |
+| `PROF_BIRCH` | Professor Birch | `Doctor_Male_Old` |
+| `SCIENTIST_1` | Birch's aide | `Doctor_Male_Young` |
+| `TWIN` | the little girl in town | `Casual3_Female` (child height) |
+| `FAT_MAN` | the man in town | `Casual_Bald` (wider) |
+| `BOY_2` | the boy in town | `Casual_Male` (child height) |
+
+Other sprites (Pokémon such as the movers' Vigoroth, item balls, dolls, the truck, and
+people from later towns) are still capsules: purple for NPCs, orange for trainers. To give
+another sprite a look, add a line to `Characters.ByGfx`; the GLBs are binary conversions
+of the pack's glTF files, and any other model from the pack can be dropped in the same way.
+
+The animation follows the real movement, not the keyboard. Each object's `Presentation`
+track says when a step started and how long it lasts, so `CharacterModel` plays `Walk`
 during a 16-frame step, `Run` during an 8-frame step and `Jump` during a ledge hop, with
-playback speed matched to the step length. It returns to `Idle` once the player has
-stood still for 4 frames, so back-to-back steps don't flicker. The body turns smoothly
-toward the facing direction. The status panel shows the current animation (`anim Walk`).
+playback speed matched to the step length. It returns to `Idle` once the character has
+stood still for 4 frames, so back-to-back steps don't flicker, and NPCs start their idle
+loop at random points so a crowd doesn't breathe in unison. The body turns smoothly
+toward the facing direction. The status panel shows the player's animation (`anim Walk`).
 
-`--player-model NAME` forces another model from that folder, and `--gender 1` starts the
-demo as the girl.
+`--player-model NAME` forces another model from that folder for the player, and
+`--gender 1` starts the demo as the girl. The demo town uses Littleroot's own sprites
+(Mom, the twin, the boy, the man and Professor Birch), so it shows their models.
 
 ## Nature props
 
@@ -95,7 +123,7 @@ forest, so trees are placed there too and the town sits in a forest rather than 
 
 Each model's mesh goes into one MultiMesh, so hundreds of trees and flowers are a few
 draw calls. Model choice, rotation, scale and offset come from a hash of the tile, so
-the town looks the same every time. Buildings are still boxes and people capsules.
+the town looks the same every time. Buildings are still boxes.
 
 To try another pack, drop GLB files into `assets/` and change the model names at the
 top of the prop section in `World3D.cs`.
@@ -144,4 +172,5 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
-- Not done: audio, native battle/menu UI, models for buildings and NPCs.
+- Not done: audio, native battle/menu UI, models for buildings, and models for NPCs
+  outside Littleroot (they are capsules).

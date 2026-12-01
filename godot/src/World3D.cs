@@ -1,7 +1,8 @@
 // Optional 3D layer: a 3D mirror of the overworld built from the same map grid and
 // Presentation as the 2D view. Trees, flowers, signs and tall grass are dressed with
 // Kenney Nature Kit models (CC0) at the places MapFeatures finds them; buildings are
-// still boxes and people capsules. Right-click an adjacent NPC or tile to interact.
+// still boxes. People are animated Quaternius characters (CC0) chosen by sprite in
+// Characters.cs, or capsules for sprites without one. Right-click an adjacent NPC or tile to interact.
 // Tiles come from MapGrid (rebuilt when Host.GridVersion changes), people from
 // Presentation tracks.
 //
@@ -18,7 +19,7 @@ public partial class World3D : Node3D
 
     Camera3D _camera = null!;
     Node3D _tiles = null!;
-    readonly Dictionary<int, (Node3D root, MeshInstance3D body, MeshInstance3D nose, Label3D label)> _people = new();
+    readonly Dictionary<int, Person> _people = new();
     int _builtVersion = -1;
     (int, int) _builtMap = (-1, -1);
 
@@ -27,9 +28,8 @@ public partial class World3D : Node3D
     public float Zoom { get; set; } = 1f;
     /// <summary>Force a player model (file name in assets/quaternius_characters); null = by the save's gender.</summary>
     public string? PlayerModelOverride { get; set; }
-    PlayerModel? _playerModel;
-    public string PlayerAnimation => _playerModel?.CurrentAnimation ?? "";
-    int _playerGender = -1;
+    /// <summary>The player's current animation (for the HUD); empty when drawn as a capsule.</summary>
+    public string PlayerAnimation { get; private set; } = "";
 
     static StandardMaterial3D Mat(Color c) => new() { AlbedoColor = c, Roughness = 0.9f };
 
@@ -207,24 +207,54 @@ public partial class World3D : Node3D
 
     readonly Dictionary<string, Transform3D> _propLocal = new();
 
-    (Node3D, MeshInstance3D, MeshInstance3D, Label3D) MakePerson()
+    /// <summary>One drawn person: an animated character when their sprite has a look in
+    /// Characters, else a capsule with a nose. The label shows an NPC's local id.</summary>
+    sealed class Person
     {
-        var root = new Node3D();
-        var body = new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.3f, Height = 1.0f }, Position = new Vector3(0, 0.5f, 0) };
-        var nose = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.15f, 0.15f, 0.25f) }, Position = new Vector3(0, 0.75f, 0.3f) };
-        nose.MaterialOverride = Mat(Colors.Black);
-        var label = new Label3D { Position = new Vector3(0, 1.35f, 0), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 48, PixelSize = 0.006f };
-        root.AddChild(body);
-        root.AddChild(nose);
-        root.AddChild(label);
-        AddChild(root);
-        return (root, body, nose, label);
+        public Node3D Root = null!;
+        public CharacterModel? Model;
+        public MeshInstance3D? Body;
+        public Label3D Label = null!;
+        public CharacterLook? Look;
     }
 
-    static float Yaw(Dir d) => d switch
+    Person MakePerson(CharacterLook? look)
+    {
+        var p = new Person { Root = new Node3D(), Look = look };
+        if (look != null)
+        {
+            var model = new CharacterModel();
+            if (model.Load(look)) { p.Model = model; p.Root.AddChild(model); }
+            else model.Free();
+        }
+        if (p.Model == null)
+        {
+            p.Body = new MeshInstance3D { Mesh = new CapsuleMesh { Radius = 0.3f, Height = 1.0f }, Position = new Vector3(0, 0.5f, 0) };
+            var nose = new MeshInstance3D { Mesh = new BoxMesh { Size = new Vector3(0.15f, 0.15f, 0.25f) }, Position = new Vector3(0, 0.75f, 0.3f) };
+            nose.MaterialOverride = Mat(Colors.Black);
+            p.Root.AddChild(p.Body);
+            p.Root.AddChild(nose);
+        }
+        float top = p.Model != null ? look!.Height : 1.0f;
+        p.Label = new Label3D { Position = new Vector3(0, top + 0.3f, 0), Billboard = BaseMaterial3D.BillboardModeEnum.Enabled, FontSize = 48, PixelSize = 0.006f };
+        p.Root.AddChild(p.Label);
+        AddChild(p.Root);
+        return p;
+    }
+
+    internal static float Yaw(Dir d) => d switch
     {
         Dir.South => 0, Dir.North => Mathf.Pi, Dir.East => Mathf.Pi / 2, Dir.West => -Mathf.Pi / 2, _ => 0,
     };
+
+    /// <summary>The look for a track: the player's by gender (or --player-model), an NPC's by sprite.</summary>
+    CharacterLook? LookFor(Presentation.Track t)
+    {
+        if (!t.IsPlayer)
+            return Session.Host.Data.GfxNames.TryGetValue(t.GfxId, out var gfx) ? Characters.ForGfx(gfx) : null;
+        var look = Characters.ForPlayer(Session.Snapshot.Player?.Gender ?? 0);
+        return PlayerModelOverride is { } m ? Characters.WithModel(look, m) : look;
+    }
 
     public override void _Process(double delta)
     {
@@ -238,28 +268,35 @@ public partial class World3D : Node3D
         var pres = Session.Presentation;
         double frame = pres.RenderFrame;
         var seen = new HashSet<int>();
+        PlayerAnimation = "";
         foreach (var t in pres.Tracks)
         {
-            if (t.IsPlayer && UpdatePlayer(t, frame, delta)) continue;
             seen.Add(t.Slot);
-            if (!_people.TryGetValue(t.Slot, out var p))
+            var look = LookFor(t);
+            if (_people.TryGetValue(t.Slot, out var p) && p.Look != look)
             {
-                var made = MakePerson();
-                p = made;
-                _people[t.Slot] = p;
+                p.Root.QueueFree();   // sprite changed (or the player's gender): rebuild
+                _people.Remove(t.Slot);
             }
+            if (!_people.TryGetValue(t.Slot, out p)) _people[t.Slot] = p = MakePerson(look);
+
             var pos = t.At(frame);
             float h = host.Grid is { } g ? FloorHeight(g.ElevationAt(Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y))) : 0;
-            p.root.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * 0.6f, pos.Y + 0.5f);
-            p.root.Rotation = new Vector3(0, Yaw(t.Facing), 0);
+            p.Root.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * 0.6f, pos.Y + 0.5f);
+            p.Label.Text = t.IsPlayer ? "" : t.LocalId.ToString();
+            if (p.Model != null)
+            {
+                p.Model.UpdateFrom(t, frame, delta);
+                if (t.IsPlayer) PlayerAnimation = p.Model.CurrentAnimation;
+                continue;
+            }
+            p.Root.Rotation = new Vector3(0, Yaw(t.Facing), 0);
             var color = t.IsPlayer ? Colors.White : t.TrainerType != 0 ? new Color(0.9f, 0.47f, 0.35f) : new Color(0.75f, 0.55f, 0.95f);
-            if (p.body.MaterialOverride is not StandardMaterial3D m || m.AlbedoColor != color) p.body.MaterialOverride = Mat(color);
-            p.label.Text = t.IsPlayer ? "" : t.LocalId.ToString();
+            if (p.Body!.MaterialOverride is not StandardMaterial3D m || m.AlbedoColor != color) p.Body.MaterialOverride = Mat(color);
         }
         foreach (var slot in new List<int>(_people.Keys))
-            if (!seen.Contains(slot)) { _people[slot].root.QueueFree(); _people.Remove(slot); }
+            if (!seen.Contains(slot)) { _people[slot].Root.QueueFree(); _people.Remove(slot); }
 
-        if (pres.Player == null && _playerModel != null) _playerModel.Visible = false;
         if (pres.Player is { } pl)
         {
             var at = pl.At(frame);
@@ -267,27 +304,6 @@ public partial class World3D : Node3D
             _camera.Position = target + CameraOffset * Zoom;
             _camera.LookAt(target, Vector3.Up);
         }
-    }
-
-    /// <summary>Draw the player with the animated character model. False if no model is available
-    /// (the player then gets a capsule like everyone else).</summary>
-    bool UpdatePlayer(Presentation.Track t, double frame, double delta)
-    {
-        int gender = Session.Snapshot.Player?.Gender ?? 0;
-        string want = PlayerModelOverride ?? PlayerModel.ModelsByGender[gender == 1 ? 1 : 0];
-        if (_playerModel == null)
-        {
-            _playerModel = new PlayerModel { Name = "Player" };
-            AddChild(_playerModel);
-        }
-        if ((_playerModel.ModelName != want || _playerGender != gender) && !_playerModel.Load(want, gender)) return false;
-        _playerGender = gender;
-        var pos = t.At(frame);
-        float h = Session.Host.Grid is { } g ? FloorHeight(g.ElevationAt(Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y))) : 0;
-        _playerModel.Visible = true;
-        _playerModel.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * 0.6f, pos.Y + 0.5f);
-        _playerModel.UpdateFrom(t, frame, delta);
-        return true;
     }
 
     public override void _UnhandledInput(InputEvent ev)

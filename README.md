@@ -90,6 +90,6 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 - 3D nature models (trees, flowers, bushes, grass, sign): the
   [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) by Kenney, CC0
   (`godot/assets/kenney_nature/License.txt`).
-- Animated player characters: the
+- Animated characters (the player and NPCs): the
   [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
   by Quaternius, CC0 (`godot/assets/quaternius_characters/License.txt`).
