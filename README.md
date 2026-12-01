@@ -69,7 +69,6 @@ bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, e
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.4 C# client: 2D view, optional 3D layer, GBA-screen fallback
-testrom/                homebrew GBA ROM used by the real-core tests (prebuilt copy included)
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 docs/                   design notes and screenshots
 ```
@@ -94,9 +93,3 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 - Animated player characters: the
   [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
   by Quaternius, CC0 (`godot/assets/quaternius_characters/License.txt`).
-
-## Test ROM
-
-`testrom/` is a small homebrew ROM (C, built with `gcc-arm-none-eabi`; `make rom`). The
-C# tests use it to check the real core: stepping, memory reads, savestates, and that a
-non-Emerald ROM is rejected.

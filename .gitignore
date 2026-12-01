@@ -1,7 +1,4 @@
-testrom/*.o
-testrom/*.elf
 host/libgbahost.so
-build/
 *.ss1
 *.sav
 bridge/bin/

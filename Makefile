@@ -1,17 +1,13 @@
-# Needs: libmgba-dev, gcc-arm-none-eabi (test ROM), dotnet-sdk-8.0, Godot 4.4+ (.NET edition)
+# Needs: libmgba-dev, dotnet-sdk-8.0, Godot 4.4+ (.NET edition)
 GODOT ?= godot
 
-all: host rom
+all: host
 
 # host/libgbahost.so: flat C API over libmgba, loaded by the C# bridge
 host:
 	$(MAKE) -C host
 
-# testrom/shadowtest.gba: homebrew ROM used by the real-core tests (a prebuilt copy is committed)
-rom:
-	$(MAKE) -C testrom
-
-# C# bridge tests; the real-core tests need `make host` first
+# C# bridge tests (the real-ROM checks run when EMERALD_ROM is set; they need `make host`)
 test csharp-test:
 	dotnet test bridge.tests -nologo
 
@@ -24,6 +20,5 @@ godot:
 
 clean:
 	$(MAKE) -C host clean
-	$(MAKE) -C testrom clean
 
-.PHONY: all host rom test csharp-test godot clean
+.PHONY: all host test csharp-test godot clean

@@ -138,7 +138,7 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
 
 ## Status
 
-- Verified here: the bridge tests (fake game plus libmgba on the homebrew ROM), and the
+- Verified here: the bridge tests (against the fake game), and the
   client running against the demo, in 2D and 3D, with keyboard-style movement,
   dialogue, the battle fallback and map connections. The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.

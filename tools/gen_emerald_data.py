@@ -18,17 +18,16 @@ from pathlib import Path
 # Symbols the snapshot reader needs. A (name, size) pair picks one of several
 # statics that share a name.
 SYMBOLS = [
-    "gSaveBlock1Ptr", "gSaveBlock2Ptr", "gObjectEvents", "gPlayerAvatar", "gMain",
+    "gSaveBlock1Ptr", "gObjectEvents", "gPlayerAvatar", "gMain",
     "gMapHeader", "gBackupMapLayout", "gStringVar4", "sTextPrinters", "gTasks",
     ("sMenu", 0xC), "sLockFieldControls", "sGlobalScriptContextStatus", "sFieldMessageBoxMode",
-    "gPaletteFade", "gBattleTypeFlags", "gBattleOutcome", "gSpecialVar_Result", "gSpecialVar_LastTalked",
-    "gSelectedObjectEvent", "gCamera", "gActionSelectionCursor", "gMoveSelectionCursor",
-    "gPlayerPartyCount", "sMapConnectionFlags", "gTileset_General",
-    # code addresses compared against gMain.callback1/2 and task funcs
+    "gPaletteFade", "gBattleTypeFlags", "gBattleOutcome", "gActionSelectionCursor", "gMoveSelectionCursor",
+    "sMapConnectionFlags", "gTileset_General", "RomHeaderGameCode",
+    # code addresses compared against gMain.callback2 and task funcs; the rest also name
+    # the current screen in snapshots (Snapshot.Screen, the client's status panel)
     "CB1_Overworld", "CB2_Overworld", "BattleMainCB2", "CB2_InitBattle", "CB2_LoadMap",
     "CB2_DoChangeMap", "CB2_MainMenu", "CB2_InitTitleScreen",
     "Task_HandleYesNoInput", "Task_HandleMultichoiceInput", "StartMenuTask", "Task_DrawFieldMessage",
-    "RomHeaderGameCode", "RomHeaderSoftwareVersion",
 ]
 
 CONSTANTS = {

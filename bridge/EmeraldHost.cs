@@ -12,8 +12,6 @@ public sealed record FrameResult(Snapshot Snapshot, IReadOnlyList<GameEvent> Eve
 
 public sealed class EmeraldHost : IDisposable
 {
-    const uint GameCodeAddr = 0x080000AC;
-
     public ICore Core { get; }
     public EmeraldData Data { get; }
     public Controller Controller { get; } = new();
@@ -31,7 +29,7 @@ public sealed class EmeraldHost : IDisposable
         Data = data ?? EmeraldData.Load();
         if (checkRom)
         {
-            var code = Encoding.ASCII.GetString(core.Read(GameCodeAddr, 4));
+            var code = Encoding.ASCII.GetString(core.Read(Data.Sym["RomHeaderGameCode"], 4));
             if (code != Data.GameCode)
                 throw new InvalidOperationException($"ROM game code is '{code}'; this needs Pokémon Emerald (US), game code {Data.GameCode}");
         }

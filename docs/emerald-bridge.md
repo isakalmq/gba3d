@@ -95,9 +95,9 @@ come from.
 
 Verified here:
 
-- The in-process core steps, reads memory and saves/loads state correctly on the
-  homebrew test ROM (`bridge.tests/CoreTests.cs`). An earlier renderer-based check
-  matched mGBA's framebuffer exactly on 122/122 test-ROM frames.
+- The in-process core (libmgba via `host/libgbahost.so`) was checked on a homebrew test
+  ROM during development: stepping, memory reads and savestates, and a renderer-based
+  check matched mGBA's framebuffer exactly on 122/122 frames.
 - Raw-input movement (walking, running, triggers, encounters, map connections) and the
   intents (turning, talking, dialogue, yes/no) work against `bridge/FakeEmerald.cs`. The fake uses the real symbol addresses and struct
   layouts, and models the game's input rules (turn in place only from a standstill, A

@@ -1,5 +1,5 @@
-// gbahost: a flat C API over libmgba so a host program (Python via ctypes,
-// later a 3D engine) can own the emulator and step it one frame at a time.
+// gbahost: a flat C API over libmgba so a host program (the C# bridge, via P/Invoke)
+// can own the emulator and step it one frame at a time.
 //
 // The host calls gh_set_keys() then gh_run_frame() and reads memory between
 // frames, synchronously, with no sockets or threads involved. Memory is
@@ -79,8 +79,6 @@ void gh_close(struct gh* h) {
     free(h);
 }
 
-void gh_reset(struct gh* h) { h->core->reset(h->core); }
-
 // GBA key bits: A=0 B=1 Select=2 Start=3 Right=4 Left=5 Up=6 Down=7 R=8 L=9.
 void gh_set_keys(struct gh* h, uint32_t keys) { h->core->setKeys(h->core, keys); }
 
@@ -110,11 +108,6 @@ void* gh_block(struct gh* h, const char* name, size_t* size, uint32_t* start) {
     }
     return NULL;
 }
-
-// Side-effect-free reads (debugger view of memory), for I/O registers.
-uint32_t gh_raw_read16(struct gh* h, uint32_t address) { return h->core->rawRead16(h->core, address, -1); }
-
-void gh_raw_write8(struct gh* h, uint32_t address, uint8_t value) { h->core->rawWrite8(h->core, address, -1, value); }
 
 size_t gh_state_size(struct gh* h) { return h->core->stateSize(h->core); }
 
