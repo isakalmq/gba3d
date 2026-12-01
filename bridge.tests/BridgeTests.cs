@@ -192,15 +192,40 @@ public class BridgeTests
         Assert.Fail($"timed out holding {keys:x}: {host.Snapshot.Mode} {host.Snapshot.Screen} at {host.Snapshot.Player}");
     }
 
-    /// <summary>From the demo's start, walk to below Brendan's door, then up into it.</summary>
-    static List<FrameResult> EnterBrendansHouse(EmeraldHost host)
+    /// <summary>From the demo's start, walk to below Brendan's door and up into it, which
+    /// starts the warp.</summary>
+    static List<FrameResult> WalkIntoBrendansDoor(EmeraldHost host)
     {
         var seen = new List<FrameResult>();
         Until(host, Keys.Left, s => s.Player is { X: 5 }, seen);
         Until(host, 0, s => s.Player is { Moving: false }, seen);
         Until(host, Keys.Up, s => s.Mode != Mode.Overworld, seen);
+        return seen;
+    }
+
+    static List<FrameResult> EnterBrendansHouse(EmeraldHost host)
+    {
+        var seen = WalkIntoBrendansDoor(host);
         Until(host, 0, s => s.Mode == Mode.Overworld, seen);   // the warp plays out by itself
         return seen;
+    }
+
+    [Fact]
+    public void GridFollowsTheMapAsSoonAsItIsLoaded()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var seen = WalkIntoBrendansDoor(host);
+        var town = host.Grid!;
+        // the map id changes first (WarpIntoMap), before the map is loaded: keep the old grid
+        Until(host, 0, s => s.MapName.EndsWith("HOUSE_1F"), seen);
+        Assert.False(host.Snapshot.MapLoaded);
+        Assert.Same(town, host.Grid);
+        // the first frame the house is loaded it is still fading in, with controls locked,
+        // and the grid is already the house's
+        Until(host, 0, s => s.MapLoaded, seen);
+        Assert.Equal(Mode.Transition, host.Snapshot.Mode);
+        Assert.Equal((11, 8), host.Grid!.MapBounds);
+        Assert.Equal(host.Data.Mb["MB_SOUTH_ARROW_WARP"], host.Grid.BehaviorAtMap(4, 7));
     }
 
     [Fact]

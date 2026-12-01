@@ -42,7 +42,10 @@ public sealed class EmeraldHost : IDisposable
     void Refresh()
     {
         Snapshot = SnapshotReader.Read(Core, Data, Core.Frame);
-        if (Snapshot.Mode is Mode.Overworld or Mode.Script or Mode.Direct && _grids.Read(Core) is { } g)
+        // Whenever the map is loaded, not only when the player can act: after a warp the new
+        // map fades in and the player walks out of the door with controls locked (TRANSITION),
+        // and the views must already show the new map then.
+        if (Snapshot.MapLoaded && _grids.Read(Core) is { } g)
         {
             if (Grid == null || Grid.Width != g.Width || Grid.Height != g.Height ||
                 !Grid.Blocks.AsSpan().SequenceEqual(g.Blocks) || Grid.Connections != g.Connections)

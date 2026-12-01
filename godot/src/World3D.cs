@@ -23,7 +23,6 @@ public partial class World3D : Node3D
     Node3D _tiles = null!;
     readonly Dictionary<int, Person> _people = new();
     int _builtVersion = -1;
-    (int, int) _builtMap = (-1, -1);
 
     /// <summary>Camera tilt below the horizon; the GBA is top-down, so fairly steep.</summary>
     const float CameraPitchDeg = 60f;
@@ -306,11 +305,12 @@ public partial class World3D : Node3D
     public override void _Process(double delta)
     {
         var host = Session.Host;
-        if (host.Grid is { } grid && (host.GridVersion != _builtVersion || (Session.Snapshot.MapGroup, Session.Snapshot.MapNum) != _builtMap))
+        // The grid is re-read whenever the map is loaded, so its version alone says when to
+        // rebuild. (The snapshot's map id changes before the new map is loaded, during a warp.)
+        if (host.Grid is { } grid && host.GridVersion != _builtVersion)
         {
             Rebuild(grid);
             _builtVersion = host.GridVersion;
-            _builtMap = (Session.Snapshot.MapGroup, Session.Snapshot.MapNum);
         }
         var pres = Session.Presentation;
         double frame = pres.RenderFrame;

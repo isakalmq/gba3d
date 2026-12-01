@@ -43,7 +43,12 @@ public sealed record Snapshot(
     PlayerInfo? Player, IReadOnlyList<ObjectInfo> Objects,
     TextInfo? Text, MenuInfo? Menu, BattleInfo? Battle,
     bool FieldLocked, bool ScriptRunning, bool Fading, int MapLayoutId,
-    IReadOnlyList<string> Tasks)
+    IReadOnlyList<string> Tasks,
+    // The overworld is loaded and running (gMain.callback2 == CB2_Overworld), whatever the
+    // mode: the map buffer and the objects belong to MapGroup/MapNum. False while a map
+    // loads after a warp (although MapGroup/MapNum already name the new map), in battles
+    // and in full-screen menus.
+    bool MapLoaded = false)
 {
     public ObjectInfo? ObjectByLocalId(int localId) =>
         Objects.FirstOrDefault(o => o.LocalId == localId && !o.IsPlayer);
@@ -176,6 +181,6 @@ public static class SnapshotReader
 
         return new Snapshot(frame, mode, screen, group, num, d.MapName(group, num), player, objects,
             text, menu, battle, fieldLocked, scriptRunning, fading, mem.U16(S["gMapHeader"] + 0x12),
-            tasks.Select(d.CodeName).ToList());
+            tasks.Select(d.CodeName).ToList(), MapLoaded: inOverworld);
     }
 }
