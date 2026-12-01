@@ -1,4 +1,5 @@
-// What stands on the map, in terms a 3D view can dress: trees, flowers, signs, tall grass.
+// What stands on the map, in terms a 3D view can dress: trees, flowers, signs, tall grass,
+// and Littleroot's two houses with their mailboxes.
 //
 // The GBA map only has metatile ids, so this knows which ids of the General tileset (the
 // primary tileset of Littleroot and most outdoor maps) draw trees, flowers and signs.
@@ -10,15 +11,25 @@
 //   signs   0x003
 // Tall grass comes from the metatile behavior instead (MB_*GRASS with encounters), so it
 // works in any tileset.
+//
+// Littleroot's houses are matched by their whole 5x5 block of metatiles (HouseDoorRight /
+// HouseDoorLeft, from data/layouts/LittlerootTown/map.bin). The ids are in the Petalburg
+// secondary tileset, which Littleroot shares with Oldale, Petalburg and Routes 101-103,
+// none of which has these blocks; a whole-block match on a General-tileset map is specific
+// enough without knowing the secondary tileset. A sign (0x003) on the door side of a
+// house's front row is its mailbox.
 using System.Collections.Generic;
 
 namespace Emerald.Bridge;
 
-public enum FeatureKind { Tree, Flowers, Sign, TallGrass }
+public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House, Mailbox }
 
 /// <summary>A feature at map coordinates. Trees are anchored at their trunk's left tile and
-/// cover (X..X+1, Y-1..Y); everything else covers one tile.</summary>
-public readonly record struct MapFeature(FeatureKind Kind, int X, int Y);
+/// cover (X..X+1, Y-1..Y). Houses are anchored at the top-left of their 5x5 block and cover
+/// (X..X+4, Y..Y+4): the top row is roof the player walks behind, the other four are the
+/// building, with the door in the bottom row. A house is <paramref name="Mirrored"/> when its
+/// door is on the left (May's house), the mirror image of Brendan's. Everything else covers one tile.</summary>
+public readonly record struct MapFeature(FeatureKind Kind, int X, int Y, bool Mirrored = false);
 
 public static class MapFeatures
 {
@@ -29,6 +40,34 @@ public static class MapFeatures
     {
         0x1CE, 0x1CF, 0x1D4, 0x1D5, 0x1D6, 0x1D7, 0x1DC, 0x1DD, 0x1E4, 0x1E5, 0x1E6, 0x1E7,
     };
+
+    /// <summary>Brendan's house in Littleroot (door in column 3 of the bottom row, mailbox
+    /// to the right), by row; HouseDoorLeft is May's, its mirror image.</summary>
+    public static readonly int[,] HouseDoorRight =
+    {
+        { 0x208, 0x209, 0x209, 0x209, 0x20A },
+        { 0x210, 0x211, 0x211, 0x211, 0x212 },
+        { 0x218, 0x219, 0x219, 0x219, 0x21A },
+        { 0x222, 0x232, 0x230, 0x240, 0x221 },
+        { 0x22A, 0x23A, 0x238, 0x248, 0x229 },
+    };
+    public static readonly int[,] HouseDoorLeft =
+    {
+        { 0x208, 0x209, 0x209, 0x209, 0x20A },
+        { 0x210, 0x211, 0x211, 0x211, 0x212 },
+        { 0x218, 0x219, 0x219, 0x219, 0x21A },
+        { 0x220, 0x240, 0x231, 0x232, 0x223 },
+        { 0x228, 0x248, 0x239, 0x23A, 0x22B },
+    };
+    public const int HouseSize = 5;
+
+    static bool Matches(MapGrid g, int bx, int by, int[,] block)
+    {
+        for (int j = 0; j < HouseSize; j++)
+        for (int i = 0; i < HouseSize; i++)
+            if (!g.Defined(bx + i, by + j) || g.Metatile(bx + i, by + j) != block[j, i]) return false;
+        return true;
+    }
 
     /// <summary>Tall/long grass (encounter tiles that aren't water or cave floor).</summary>
     public static bool IsGrass(EmeraldData d, int behavior) =>
@@ -50,6 +89,18 @@ public static class MapFeatures
         var outp = new List<MapFeature>();
         bool general = General(g);
         int O = G.MapOffset;
+        // houses first, so the signs beside their doors can be told apart as mailboxes
+        var mailboxes = new HashSet<(int, int)>();
+        if (general)
+            for (int by = 0; by + HouseSize <= g.Height; by++)
+            for (int bx = 0; bx + HouseSize <= g.Width; bx++)
+            {
+                if (g.Metatile(bx, by) != HouseDoorRight[0, 0]) continue;
+                bool right = Matches(g, bx, by, HouseDoorRight);
+                if (!right && !Matches(g, bx, by, HouseDoorLeft)) continue;
+                outp.Add(new MapFeature(FeatureKind.House, bx - O, by - O, Mirrored: !right));
+                mailboxes.Add((right ? bx - O + HouseSize : bx - O - 1, by - O + HouseSize - 1));
+            }
         for (int by = -margin; by < g.Height + margin; by++)
         for (int bx = -margin; bx < g.Width + margin; bx++)
         {
@@ -63,7 +114,11 @@ public static class MapFeatures
                     continue;
                 }
                 if (mt == Flowers) { outp.Add(new MapFeature(FeatureKind.Flowers, x, y)); continue; }
-                if (mt == Sign) { outp.Add(new MapFeature(FeatureKind.Sign, x, y)); continue; }
+                if (mt == Sign)
+                {
+                    outp.Add(new MapFeature(mailboxes.Contains((x, y)) ? FeatureKind.Mailbox : FeatureKind.Sign, x, y));
+                    continue;
+                }
             }
             if (g.Defined(bx, by) && g.Collision(bx, by) == 0 && IsGrass(g.Data, g.BehaviorAt(bx, by)))
                 outp.Add(new MapFeature(FeatureKind.TallGrass, x, y));
