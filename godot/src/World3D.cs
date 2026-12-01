@@ -43,13 +43,16 @@ public partial class World3D : Node3D
         AddChild(_camera);
         AddChild(new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-55, 35, 0), ShadowEnabled = true, LightEnergy = 1.1f,
+            // Softer sun: a little dimmer and warmer, with lighter, blurred shadows.
+            RotationDegrees = new Vector3(-55, 35, 0), LightEnergy = 0.85f, LightColor = new Color(1f, 0.97f, 0.9f),
+            ShadowEnabled = true, ShadowOpacity = 0.6f, ShadowBlur = 2f,
         });
         var env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.55f, 0.72f, 0.9f),
             AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(0.6f, 0.62f, 0.7f),
-            AmbientLightEnergy = 0.7f,
+            AmbientLightEnergy = 0.9f,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic,
         };
         AddChild(new WorldEnvironment { Environment = env });
         _tiles = new Node3D { Name = "Tiles" };
