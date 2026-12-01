@@ -268,6 +268,28 @@ public class BridgeTests
     }
 
     [Fact]
+    public void ScreenFadeCoversTheWholeWarp()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        Assert.Equal(0, host.Snapshot.Fade.Amount);
+        var seen = EnterBrendansHouse(host);
+        var fades = seen.Select(r => r.Snapshot.Fade.Amount).ToList();
+        int changed = seen.FindIndex(r => r.Events.Any(e => e.Kind == "map_changed"));
+        int loaded = seen.FindIndex(changed, r => r.Snapshot.MapLoaded);
+        // fades out in steps, black from before the map changes until the new map is loaded ...
+        var outFrames = fades.Take(changed).SkipWhile(a => a == 0).ToList();
+        Assert.Equal(outFrames.OrderBy(a => a), outFrames);
+        Assert.Contains(outFrames, a => a is > 0 and < 1);
+        Assert.All(fades.Skip(changed - 3).Take(loaded - changed + 4), a => Assert.Equal(1f, a));
+        // ... and back in on the new map
+        var inFrames = fades.Skip(loaded).ToList();
+        Assert.Equal(inFrames.OrderByDescending(a => a), inFrames);
+        Assert.Contains(inFrames, a => a is > 0 and < 1);
+        Assert.Equal(default, host.Snapshot.Fade);
+        Assert.Equal((0, 0, 0), (seen[loaded].Snapshot.Fade.R, seen[loaded].Snapshot.Fade.G, seen[loaded].Snapshot.Fade.B));
+    }
+
+    [Fact]
     public void ReplacementAndEvents()
     {
         var (_, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Yo") });

@@ -1,6 +1,7 @@
 // A semantic snapshot of Emerald's state, read from memory once per frame.
 // Mirrors emerald/snapshot.py; struct offsets come from the pokeemerald decomp.
 // Coordinates are map coordinates (as in the decomp's map.json), not +7 buffer coords.
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -41,6 +42,10 @@ public sealed record BattleInfo(uint TypeFlags, int Outcome, int ActionCursor, i
 /// coordinates are the old map's plus (Dx, Dy).</summary>
 public readonly record struct MapShift(int Dx, int Dy);
 
+/// <summary>How far the game has faded its screen to a colour (warps, scripted fades):
+/// 0 = not at all, 1 = the screen is that colour. R, G, B are 0-255.</summary>
+public readonly record struct ScreenFade(float Amount, byte R, byte G, byte B);
+
 public sealed record Snapshot(
     uint Frame, Mode Mode, string Screen,
     int MapGroup, int MapNum, string MapName,
@@ -56,7 +61,9 @@ public sealed record Snapshot(
     // Set on the frame the player walked across a map connection into another map: add it
     // to a position on the old map to get the same place on the new one. Null otherwise,
     // including when a warp changes the map.
-    MapShift? MapShift = null)
+    MapShift? MapShift = null,
+    // The game's screen fade, for views to mirror over their own picture.
+    ScreenFade Fade = default)
 {
     public ObjectInfo? ObjectByLocalId(int localId) =>
         Objects.FirstOrDefault(o => o.LocalId == localId && !o.IsPlayer);
@@ -135,6 +142,25 @@ public static class SnapshotReader
         return new MapShift(-(int)mem.U32(cam + 4), -(int)mem.U32(cam + 8));
     }
 
+    /// <summary>The screen fade from gPaletteFade (struct PaletteFadeControl: u32 selected
+    /// palettes; at +4 a u16 of delayCounter:6, y:5, targetY:5; at +6 blendColor:15, active:1;
+    /// at +8 mode in bits 8-9). A normal fade blends the selected palettes y/16 of the way to
+    /// blendColor. A fade of the whole screen selects every background palette; when it reaches
+    /// its target the game clears the selection but leaves the palettes at y until the next
+    /// fade, so an empty selection still counts. While a map loads the screen is blank.</summary>
+    static ScreenFade ReadFade(IMemory mem, EmeraldData d, bool loaded, bool loadingMap, Snapshot? prev)
+    {
+        if (loadingMap)
+            return prev?.Fade is { Amount: > 0 } f ? f with { Amount = 1 } : new ScreenFade(1, 0, 0, 0);
+        if (!loaded) return default;   // battles and menus: the client shows the GBA screen
+        uint a = d.Sym["gPaletteFade"];
+        uint selected = mem.U32(a);
+        int y = (mem.U16(a + 4) >> 6) & 31, color = mem.U16(a + 6) & 0x7FFF, mode = (mem.U16(a + 8) >> 8) & 3;
+        if (mode != 0 || y == 0 || (selected != 0 && (selected & 0xFFFF) != 0xFFFF)) return default;
+        static byte C(int v) => (byte)(v * 255 / 31);
+        return new ScreenFade(Math.Min(y, 16) / 16f, C(color & 31), C((color >> 5) & 31), C((color >> 10) & 31));
+    }
+
     /// <param name="prev">The previous snapshot, if any; fields that describe a change
     /// (<see cref="Snapshot.MapShift"/>) need it.</param>
     public static Snapshot Read(IMemory mem, EmeraldData d, uint frame = 0, Snapshot? prev = null)
@@ -149,6 +175,7 @@ public static class SnapshotReader
         bool scriptRunning = mem.U8(S["sGlobalScriptContextStatus"]) != G.ScriptContextShutdown;
         bool fading = Bit(mem.U8(S["gPaletteFade"] + 7), 7);
         bool inOverworld = cb2 == S["CB2_Overworld"];
+        bool loadingMap = MapLoadCallbacks.Any(n => S[n] == cb2);
 
         PlayerInfo? player = null;
         var objects = new List<ObjectInfo>();
@@ -200,12 +227,13 @@ public static class SnapshotReader
             else if (scriptRunning || text != null || menu != null) mode = Mode.Script;
             else mode = Mode.Transition;
         }
-        else if (MapLoadCallbacks.Any(n => S[n] == cb2)) mode = Mode.Transition;
+        else if (loadingMap) mode = Mode.Transition;
         else mode = Mode.Screen;
 
         return new Snapshot(frame, mode, screen, group, num, d.MapName(group, num), player, objects,
             text, menu, battle, fieldLocked, scriptRunning, fading, mem.U16(S["gMapHeader"] + 0x12),
             tasks.Select(d.CodeName).ToList(), MapLoaded: inOverworld,
-            MapShift: ReadMapShift(mem, d, prev, inOverworld, group, num));
+            MapShift: ReadMapShift(mem, d, prev, inOverworld, group, num),
+            Fade: ReadFade(mem, d, inOverworld, loadingMap, prev));
     }
 }
