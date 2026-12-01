@@ -23,8 +23,12 @@ public partial class World3D : Node3D
     int _builtVersion = -1;
     (int, int) _builtMap = (-1, -1);
 
-    static readonly Vector3 CameraOffset = new(0, 9, 6.5f);
-    /// <summary>Camera distance multiplier (mouse wheel), 0.6 .. 4.</summary>
+    /// <summary>Camera tilt below the horizon; the GBA is top-down, so fairly steep.</summary>
+    const float CameraPitchDeg = 60f;
+    const float CameraFovDeg = 40f;
+    /// <summary>The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.</summary>
+    const float GbaTilesAcross = 15f, GbaTilesDown = 10f;
+    /// <summary>Camera distance multiplier on top of the GBA-sized framing (mouse wheel), 0.6 .. 4.</summary>
     public float Zoom { get; set; } = 1f;
     /// <summary>Force a player model (file name in assets/quaternius_characters); null = by the save's gender.</summary>
     public string? PlayerModelOverride { get; set; }
@@ -35,17 +39,20 @@ public partial class World3D : Node3D
 
     public override void _Ready()
     {
-        _camera = new Camera3D { Fov = 40, Current = true };
+        _camera = new Camera3D { Fov = CameraFovDeg, Current = true };
         AddChild(_camera);
         AddChild(new DirectionalLight3D
         {
-            RotationDegrees = new Vector3(-55, 35, 0), ShadowEnabled = true, LightEnergy = 1.1f,
+            // Softer sun: a little dimmer and warmer, with lighter, blurred shadows.
+            RotationDegrees = new Vector3(-55, 35, 0), LightEnergy = 0.85f, LightColor = new Color(1f, 0.97f, 0.9f),
+            ShadowEnabled = true, ShadowOpacity = 0.6f, ShadowBlur = 2f,
         });
         var env = new Godot.Environment
         {
             BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.55f, 0.72f, 0.9f),
             AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(0.6f, 0.62f, 0.7f),
-            AmbientLightEnergy = 0.7f,
+            AmbientLightEnergy = 0.9f,
+            TonemapMode = Godot.Environment.ToneMapper.Filmic,
         };
         AddChild(new WorldEnvironment { Environment = env });
         _tiles = new Node3D { Name = "Tiles" };
@@ -182,7 +189,7 @@ public partial class World3D : Node3D
                     }
                     break;
                 case FeatureKind.Sign:
-                    Prop("sign", Place(centre, 0, 2.2f));
+                    Prop("sign", Place(centre, Mathf.Pi, 2.2f));   // face the camera (south, +Z)
                     break;
                 case FeatureKind.TallGrass:
                     for (int i = 0; i < 3; i++)
@@ -301,9 +308,24 @@ public partial class World3D : Node3D
         {
             var at = pl.At(frame);
             var target = new Vector3(at.X + 0.5f, 0.5f, at.Y + 0.5f);
-            _camera.Position = target + CameraOffset * Zoom;
+            _camera.Position = target + CameraOffset() * Zoom;
             _camera.LookAt(target, Vector3.Up);
         }
+    }
+
+    /// <summary>
+    /// Offset from the player that frames the same 15x10 tiles as the GBA screen (at least
+    /// that much in both directions, whatever the window's shape). Fov is vertical; seen at a
+    /// pitch, the ground's depth is foreshortened by sin(pitch).
+    /// </summary>
+    Vector3 CameraOffset()
+    {
+        var size = GetViewport().GetVisibleRect().Size;
+        float aspect = size.Y > 0 ? size.X / size.Y : 1.5f;
+        float pitch = Mathf.DegToRad(CameraPitchDeg);
+        float halfHeight = Mathf.Max(GbaTilesDown / 2 * Mathf.Sin(pitch), GbaTilesAcross / 2 / aspect);
+        float distance = halfHeight / Mathf.Tan(Mathf.DegToRad(CameraFovDeg) / 2);
+        return new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch)) * distance;
     }
 
     public override void _UnhandledInput(InputEvent ev)
