@@ -7,7 +7,8 @@ all: host
 host:
 	$(MAKE) -C host
 
-# C# bridge tests (the real-ROM checks run when EMERALD_ROM is set; they need `make host`)
+# C# bridge tests (the real-ROM checks run when EMERALD_ROM is set; they and the core
+# checks on a built-in test ROM need `make host`, and pass trivially without it)
 test csharp-test:
 	dotnet test bridge.tests -nologo
 

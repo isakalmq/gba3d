@@ -49,9 +49,20 @@ views (_Process, any frame rate)
 
 Views never touch the emulator or keep game state. `Presentation` is the only
 client-side state and it's purely visual: it turns tile changes into smooth movement
-timed to the game's step lengths (16 frames walking, 8 running, 32 for a ledge jump),
-and snaps on warps and map changes. Any new view, such as real 3D models, reads the same
-tracks, so all views always agree.
+timed to the game's step lengths (16 frames walking, 8 running, 32 for a ledge jump).
+Any new view, such as real 3D models, reads the same tracks, so all views always agree.
+
+Changing maps is drawn the way the GBA shows it:
+
+- Walking across a connection keeps going: the snapshot says how the coordinates moved
+  (`MapShift`), `Presentation` moves its tracks by as much, and the step that crossed
+  carries on while the world is rebuilt around the player.
+- A warp fades out and in: `Main` mirrors the game's screen fade (`Snapshot.Fade`) with an
+  overlay over the stage, the views and the minimap. While the new map loads,
+  `Presentation` keeps the last tracks (the screen is black), and snaps to the new map's
+  people once it runs; the grid arrives in the same frame, so the world is rebuilt behind
+  the black and fades in.
+- People the game hides (the player in a doorway) are hidden (`Track.Visible`).
 
 To add 3D content, work in `World3D`: tiles come from `MapGrid` (rebuilt when
 `Host.GridVersion` changes, i.e. on map load or a runtime tile change), and people come
@@ -198,7 +209,8 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
 
 - Verified here: the bridge tests (against the fake game), and the
   client running against the demo, in 2D and 3D, with keyboard-style movement,
-  dialogue, the battle fallback and map connections. The client also loads libgbahost and rejects a
+  dialogue, the battle fallback, map connections and the door into Brendan's house (walk
+  up into it; inside, walk down on the mat to leave). The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
