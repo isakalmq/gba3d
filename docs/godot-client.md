@@ -146,7 +146,7 @@ Arguments after `--`:
 | `--save PATH` | battery save (created if missing) |
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
 | `--3d` | start in the 3D view |
-| `--zoom F` | 3D camera distance (1 = default; the mouse wheel changes it too) |
+| `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
 | `--gender 0\|1` | demo only: play as the boy (0) or the girl (1) |
 | `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds buttons like the keyboard, the rest are intents (scripting, tests) |
