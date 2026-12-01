@@ -1,10 +1,7 @@
-__pycache__/
-*.pyc
-.pytest_cache/
-testrom/*.o
-testrom/*.elf
-harness/shadow-run
-build/
-dumps/
-captures/
-shadow_*.png
+host/libgbahost.so
+*.ss1
+*.sav
+bridge/bin/
+bridge/obj/
+bridge.tests/bin/
+bridge.tests/obj/

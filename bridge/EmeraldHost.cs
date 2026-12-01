@@ -1,0 +1,100 @@
+// The frame-locked host loop: raw keys + intents -> one emulated frame -> snapshot -> events.
+// The client calls Step() and the emulator advances by exactly
+// one frame; holding the game (e.g. for a 3D door animation) is simply not calling Step().
+using System;
+using System.Collections.Generic;
+using System.Text;
+
+namespace Emerald.Bridge;
+
+public sealed record FrameResult(Snapshot Snapshot, IReadOnlyList<GameEvent> Events,
+                                 IReadOnlyList<Intent> Finished, Intent? Current, uint Keys);
+
+public sealed class EmeraldHost : IDisposable
+{
+    public ICore Core { get; }
+    public EmeraldData Data { get; }
+    public Controller Controller { get; } = new();
+    public Snapshot Snapshot { get; private set; } = null!;
+    public MapGrid? Grid { get; private set; }
+    /// <summary>Incremented whenever Grid is replaced with different contents (for views that build meshes).</summary>
+    public int GridVersion { get; private set; }
+    /// <summary>Passthrough buttons from the client (DIRECT/SCREEN modes, manual play).</summary>
+    public uint RawKeys { get; set; }
+    readonly GridReader _grids;
+
+    public EmeraldHost(ICore core, EmeraldData? data = null, bool checkRom = true)
+    {
+        Core = core;
+        Data = data ?? EmeraldData.Load();
+        if (checkRom)
+        {
+            var code = Encoding.ASCII.GetString(core.Read(Data.Sym["RomHeaderGameCode"], 4));
+            if (code != Data.GameCode)
+                throw new InvalidOperationException($"ROM game code is '{code}'; this needs Pokémon Emerald (US), game code {Data.GameCode}");
+        }
+        _grids = new GridReader(Data);
+        Refresh();
+    }
+
+    public static EmeraldHost Open(string rom, string? save = null) => new(new GbaCore(rom, save));
+
+    void Refresh()
+    {
+        Snapshot = SnapshotReader.Read(Core, Data, Core.Frame);
+        if (Snapshot.Mode is Mode.Overworld or Mode.Script or Mode.Direct && _grids.Read(Core) is { } g)
+        {
+            if (Grid == null || Grid.Width != g.Width || Grid.Height != g.Height ||
+                !Grid.Blocks.AsSpan().SequenceEqual(g.Blocks) || Grid.Connections != g.Connections)
+            {
+                Grid = g;
+                GridVersion++;
+            }
+        }
+    }
+
+    public Intent Submit(Intent intent, bool replace = true) => Controller.Submit(intent, replace);
+    public void Cancel(string reason = "cancelled") => Controller.Cancel(reason);
+
+    public FrameResult Step(uint? rawKeys = null)
+    {
+        if (rawKeys is uint rk) RawKeys = rk;
+        var prev = Snapshot;
+        // Manual input in the overworld overrides a running intent.
+        if (RawKeys != 0 && Controller.Current != null && prev.Mode == Mode.Overworld)
+            Controller.Cancel("user_input");
+        uint keys = Controller.Step(prev) | RawKeys;
+        Core.SetKeys(keys);
+        Core.RunFrame();
+        Refresh();
+        return new FrameResult(Snapshot, Events.Diff(prev, Snapshot), Controller.DrainFinished(), Controller.Current, keys);
+    }
+
+    /// <summary>Submit and step until the intent finishes (blocking helper for tools/tests).</summary>
+    public Intent RunIntent(Intent intent, int maxFrames = 3000)
+    {
+        Submit(intent);
+        for (int i = 0; i < maxFrames && !intent.Finished; i++) Step();
+        if (!intent.Finished) Cancel("timeout");
+        return intent;
+    }
+
+    public FrameResult? RunUntil(Func<FrameResult, bool> predicate, int maxFrames = 600)
+    {
+        for (int i = 0; i < maxFrames; i++)
+        {
+            var r = Step();
+            if (predicate(r)) return r;
+        }
+        return null;
+    }
+
+    public void LoadState(byte[] state)
+    {
+        Core.LoadState(state);
+        Cancel("state_loaded");
+        Refresh();
+    }
+
+    public void Dispose() => Core.Dispose();
+}

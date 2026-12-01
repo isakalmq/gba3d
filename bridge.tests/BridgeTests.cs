@@ -1,0 +1,257 @@
+// The bridge against FakeEmerald (no ROM needed). The player moves by holding keys
+// (raw input), the way a person plays; intents cover talking, text and menus.
+using System.Collections.Generic;
+using System.Linq;
+using Emerald.Bridge;
+using Xunit;
+
+namespace Emerald.Bridge.Tests;
+
+public class BridgeTests
+{
+    static readonly string[] Rows =
+    {
+        "..........",
+        "..####....",
+        "..#..#....",
+        "..........",
+        "vvvvvv....",
+        "..........",
+        "....~~....",
+        "..........",
+    };
+
+    static (FakeEmerald fake, EmeraldHost host) Make(string[]? rows = null, (int, int)? start = null,
+        FakeNpc[]? npcs = null, (int x, int y, string text)? trigger = null, FakeMapSpec? north = null)
+    {
+        var spec = new FakeMapSpec { Rows = rows ?? Rows, Npcs = npcs?.ToList() ?? new(), North = north };
+        if (trigger is { } t) spec.Triggers[(t.x, t.y)] = t.text;
+        var fake = new FakeEmerald(spec, start ?? (0, 0));
+        return (fake, new EmeraldHost(fake));
+    }
+
+    /// <summary>Hold keys for some frames, then release; returns every event seen.</summary>
+    static List<GameEvent> Hold(EmeraldHost host, uint keys, int frames)
+    {
+        var events = new List<GameEvent>();
+        for (int i = 0; i < frames; i++) events.AddRange(host.Step(keys).Events);
+        for (int i = 0; i < 20; i++) events.AddRange(host.Step(0).Events);   // let the last step finish
+        return events;
+    }
+
+    [Fact]
+    public void DataHasExpectedSymbols()
+    {
+        var d = EmeraldData.Load();
+        Assert.Equal(0x02037350u, d.Sym["gObjectEvents"]);
+        Assert.Equal(0x03005D8Cu, d.Sym["gSaveBlock1Ptr"]);
+        Assert.Equal("LITTLEROOT_TOWN", d.MapName(0, 9));
+    }
+
+    [Fact]
+    public void TextRoundtripAndControlCodes()
+    {
+        var d = EmeraldData.Load();
+        var a = GameText.Encode("Hi PROF.", d);
+        var raw = a.Take(a.Length - 1).Concat(new byte[] { 0xFC, 0x01, 0x02, 0xFB }).Concat(GameText.Encode("Bye", d)).ToArray();
+        Assert.Equal("Hi PROF.\n\nBye", GameText.Decode(raw, d.Charmap));
+        Assert.Equal("Hi", GameText.Decode(raw, d.Charmap, 2));
+    }
+
+    [Fact]
+    public void SnapshotReadsPlayerNpcsAndMap()
+    {
+        var (_, host) = Make(npcs: new[] { new FakeNpc(3, 8, 1, Gfx: 7) });
+        var s = host.Snapshot;
+        Assert.Equal(Mode.Overworld, s.Mode);
+        Assert.Equal("LITTLEROOT_TOWN", s.MapName);
+        Assert.Equal((0, 0, Dir.South), (s.Player!.X, s.Player.Y, s.Player.Facing));
+        Assert.True(s.Player.HasRunningShoes);
+        Assert.Equal(0, s.Player.Gender);
+        Assert.Equal(1, new EmeraldHost(FakeEmerald.Demo(gender: 1)).Snapshot.Player!.Gender);
+        var npc = s.ObjectByLocalId(3)!;
+        Assert.Equal((8, 1, 7), (npc.X, npc.Y, npc.GfxId));
+        Assert.Equal((10, 8), host.Grid!.MapBounds);
+    }
+
+    [Fact]
+    public void GridReadsCollisionElevationAndBehavior()
+    {
+        var (_, host) = Make();
+        var g = host.Grid!;
+        var d = host.Data;
+        Assert.Equal(0, g.CollisionAt(0, 0));
+        Assert.Equal(1, g.CollisionAt(2, 1));                       // wall
+        Assert.Equal(d.Mb["MB_JUMP_SOUTH"], g.BehaviorAtMap(0, 4));  // ledge
+        Assert.Equal(1, g.ElevationAt(4, 6));                       // water
+        Assert.Contains(g.BehaviorAtMap(4, 6), d.Surfable);
+        Assert.Equal(1, g.CollisionAt(-1, 0));                      // edge with no connection
+    }
+
+    [Fact]
+    public void RawInputWalksAndReportsSteps()
+    {
+        var (fake, host) = Make();
+        var events = Hold(host, Keys.Right, 40);
+        Assert.True(fake.PlayerPos.x >= 2, $"{fake.PlayerPos}");
+        Assert.Equal(0, fake.PlayerPos.y);
+        Assert.Contains(events, e => e.Kind == "player_step");
+        Assert.Equal(Dir.East, host.Snapshot.Player!.Facing);
+    }
+
+    [Fact]
+    public void TriggerSwitchesToScriptMode()
+    {
+        var (_, host) = Make(trigger: (3, 0, "Trainer spotted you!"));
+        var events = Hold(host, Keys.Right, 80);
+        Assert.Equal(Mode.Script, host.Snapshot.Mode);
+        Assert.Equal("Trainer spotted you!", host.Snapshot.Text!.Full);
+        Assert.Contains(events, e => e.Kind == "text_opened");
+    }
+
+    [Fact]
+    public void EncounterSwitchesToScreenModeAndBack()
+    {
+        var rows = Rows.ToArray();
+        rows[0] = "...E......";
+        var (_, host) = Make(rows);
+        var events = Hold(host, Keys.Right, 80);
+        Assert.Contains(events, e => e.Kind == "battle_started");
+        Assert.NotNull(host.RunUntil(r => r.Snapshot.Mode == Mode.Overworld, 200));
+    }
+
+    [Fact]
+    public void InteractTalksToAdjacentNpcAndYesNo()
+    {
+        var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Want a potion?", YesNo: true) });
+        var it = host.RunIntent(Intent.Interact(1));                 // turns east first, then A
+        Assert.Equal((IntentStatus.Done, "started:script"), (it.Status, it.Reason));
+        Assert.Equal(new[] { 1 }, fake.Talked);
+        Assert.Equal("Want a potion?", host.Snapshot.Text!.Full);
+        Assert.Equal("menu", host.RunIntent(Intent.AdvanceText(untilClosed: true)).Reason);
+        Assert.Equal("yesno", host.Snapshot.Menu!.Kind);
+        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Choose(1)).Status);
+        Assert.Equal(1, fake.MenuResult);
+        Assert.Equal(Mode.Overworld, host.Snapshot.Mode);
+    }
+
+    [Fact]
+    public void InteractNeedsAnAdjacentTarget()
+    {
+        var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 8, 1) });
+        var it = host.RunIntent(Intent.Interact(1));
+        Assert.Equal((IntentStatus.Aborted, "not_adjacent"), (it.Status, it.Reason));
+        Assert.Equal((0, 0), fake.PlayerPos);                        // it never walks
+        it = host.RunIntent(Intent.Interact(99));
+        Assert.Equal((IntentStatus.Aborted, "no_such_object"), (it.Status, it.Reason));
+    }
+
+    [Fact]
+    public void ChooseCancelPressesB()
+    {
+        var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Sure?", YesNo: true) });
+        host.RunIntent(Intent.Interact(1));
+        host.RunIntent(Intent.AdvanceText(untilClosed: true));
+        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Choose(-1)).Status);
+        Assert.Equal(1, fake.MenuResult);
+    }
+
+    [Fact]
+    public void FaceTurnsWithoutWalkingAndModesAreEnforced()
+    {
+        var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Hi") });
+        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Face(Dir.East)).Status);
+        Assert.Equal(Dir.East, host.Snapshot.Player!.Facing);
+        Assert.Equal((0, 0), fake.PlayerPos);
+        var it = host.RunIntent(Intent.AdvanceText());
+        Assert.Equal((IntentStatus.Aborted, "overworld"), (it.Status, it.Reason));
+        host.RunIntent(Intent.Interact(1));
+        it = host.RunIntent(Intent.Face(Dir.South));
+        Assert.Equal((IntentStatus.Aborted, "script"), (it.Status, it.Reason));
+    }
+
+    [Fact]
+    public void WalkingNorthCrossesTheMapConnection()
+    {
+        var north = new FakeMapSpec { Rows = Enumerable.Repeat("..........", 9).ToArray(), Num = 16 };
+        var (fake, host) = Make(start: (2, 1), north: north);
+        var events = Hold(host, Keys.Up, 50);
+        Assert.Contains(events, e => e.Kind == "map_changed");
+        Assert.Equal("ROUTE101", host.Snapshot.MapName);
+        Assert.True(fake.PlayerPos.y < 9);
+    }
+
+    [Fact]
+    public void ReplacementAndEvents()
+    {
+        var (_, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Yo") });
+        var first = host.Submit(Intent.Press(Keys.Select, 30));
+        host.Step();
+        host.Submit(Intent.Face(Dir.East));
+        host.Step();
+        Assert.Equal((IntentStatus.Aborted, "replaced"), (first.Status, first.Reason));
+        var kinds = new List<string>();
+        host.Submit(Intent.Interact(1));
+        for (int i = 0; i < 200 && host.Snapshot.Mode != Mode.Script; i++)
+            kinds.AddRange(host.Step().Events.Select(e => e.Kind));
+        Assert.Contains("text_opened", kinds);
+        Assert.Contains("mode_changed", kinds);
+    }
+
+    [Fact]
+    public void RawInputCancelsARunningIntent()
+    {
+        var (_, host) = Make();
+        var it = host.Submit(Intent.Press(Keys.Select, 30));
+        host.Step();
+        host.Step(Keys.Start);
+        Assert.Equal((IntentStatus.Aborted, "user_input"), (it.Status, it.Reason));
+        host.RawKeys = 0;
+        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Press(Keys.Start, 2)).Status);
+    }
+
+    [Fact]
+    public void MapFeaturesFindTreesFlowersSignsAndGrass()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var g = host.Grid!;
+        var f = MapFeatures.Find(g);
+        var trees = f.Where(x => x.Kind == FeatureKind.Tree).Select(x => (x.X, x.Y)).ToHashSet();
+        Assert.Contains((0, 1), trees);                    // north-west corner tree, trunk on row 1
+        Assert.Contains((18, 17), trees);                  // south edge
+        Assert.DoesNotContain((1, 1), trees);              // one tree per trunk pair
+        Assert.Contains(f, x => x.Kind == FeatureKind.Flowers && (x.X, x.Y) == (0, 7));
+        Assert.Contains(f, x => x.Kind == FeatureKind.Sign && (x.X, x.Y) == (9, 6));
+        Assert.Contains(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (5, -7));   // Route 101, in the margin
+        Assert.DoesNotContain(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (14, 11));   // pond: surf encounters, not grass
+        Assert.True(MapFeatures.IsTreeTile(g, 0, 0));
+        Assert.False(MapFeatures.IsTreeTile(g, 4, 4));      // a house wall is not a tree
+        // the border block (forest) surrounds the map where the buffer is undefined
+        var withBorder = MapFeatures.Find(g, margin: 6).Count(x => x.Kind == FeatureKind.Tree);
+        Assert.True(withBorder > trees.Count + 20, $"{withBorder} vs {trees.Count}");
+    }
+
+    [Fact]
+    public void FeaturesNeedTheGeneralTileset()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var g = host.Grid!;
+        var indoor = new MapGrid(g.Blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, primaryTileset: 0x08123456, border: g.Border);
+        Assert.DoesNotContain(MapFeatures.Find(indoor), x => x.Kind is FeatureKind.Tree or FeatureKind.Flowers or FeatureKind.Sign);
+    }
+
+    [Fact]
+    public void DemoRunsAndNpcsWander()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var start = host.Snapshot.ObjectByLocalId(2)!;
+        bool moved = false;
+        for (int i = 0; i < 1200; i++)
+        {
+            host.Step();
+            var o = host.Snapshot.ObjectByLocalId(2)!;
+            moved |= (o.X, o.Y) != (start.X, start.Y);
+        }
+        Assert.True(moved);
+    }
+}

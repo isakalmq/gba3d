@@ -1,0 +1,175 @@
+// A semantic snapshot of Emerald's state, read from memory once per frame.
+// Mirrors emerald/snapshot.py; struct offsets come from the pokeemerald decomp.
+// Coordinates are map coordinates (as in the decomp's map.json), not +7 buffer coords.
+using System.Collections.Generic;
+using System.Linq;
+
+namespace Emerald.Bridge;
+
+/// <summary>Who may act, and which intents make sense. Exactly one per frame.</summary>
+public enum Mode
+{
+    Overworld,   // player has control (moves with raw input); face/interact accepted
+    Script,      // dialogue or cutscene; only text/menu intents accepted
+    Direct,      // bikes etc.: raw d-pad passthrough, client mirrors
+    Screen,      // battle, menus, title...: show the GBA screen, raw buttons
+    Transition,  // warps, fades, map loads: nothing accepted, wait
+}
+
+public sealed record ObjectInfo(
+    int Slot, int LocalId, int GfxId, string Gfx,
+    int X, int Y, int PrevX, int PrevY, int Elevation,
+    Dir Facing, Dir MovementDir, int MovementType, int TrainerType,
+    bool Moving, bool Invisible, bool Offscreen, bool IsPlayer);
+
+public sealed record PlayerInfo(
+    int X, int Y, int Elevation, Dir Facing, int Flags,
+    bool OnBike, bool Surfing,
+    bool Moving,           // mid-step between tiles (tileTransitionState != 0)
+    bool Turning,          // turning in place (runningState == TURN_DIRECTION)
+    int Behavior,          // metatile behavior under the player
+    bool HasRunningShoes, int ObjectSlot,
+    int Gender = 0);       // gPlayerAvatar.gender: 0 = MALE (Brendan), 1 = FEMALE (May)
+
+public sealed record TextInfo(string Full, string Shown, bool Printing, bool Waiting);
+
+public sealed record MenuInfo(string Kind, int Cursor, int Min, int Max);
+
+public sealed record BattleInfo(uint TypeFlags, int Outcome, int ActionCursor, int MoveCursor);
+
+public sealed record Snapshot(
+    uint Frame, Mode Mode, string Screen,
+    int MapGroup, int MapNum, string MapName,
+    PlayerInfo? Player, IReadOnlyList<ObjectInfo> Objects,
+    TextInfo? Text, MenuInfo? Menu, BattleInfo? Battle,
+    bool FieldLocked, bool ScriptRunning, bool Fading, int MapLayoutId,
+    IReadOnlyList<string> Tasks)
+{
+    public ObjectInfo? ObjectByLocalId(int localId) =>
+        Objects.FirstOrDefault(o => o.LocalId == localId && !o.IsPlayer);
+}
+
+public static class SnapshotReader
+{
+    static bool Bit(int v, int n) => ((v >> n) & 1) != 0;
+
+    public static ObjectInfo? ReadObject(IMemory mem, EmeraldData d, int slot)
+    {
+        uint b = d.Sym["gObjectEvents"] + (uint)(slot * G.ObjectEventSize);
+        int b0 = mem.U8(b);
+        if ((b0 & 1) == 0) return null;
+        int b1 = mem.U8(b + 1), b2 = mem.U8(b + 2);
+        int dirs = mem.U16(b + 0x18);
+        int gfx = mem.U8(b + 5);
+        bool heldActive = Bit(b0, 6), heldFinished = Bit(b0, 7), singleActive = Bit(b0, 1);
+        return new ObjectInfo(
+            Slot: slot, LocalId: mem.U8(b + 8), GfxId: gfx,
+            Gfx: d.GfxNames.TryGetValue(gfx, out var gn) ? gn : gfx.ToString(),
+            X: mem.S16(b + 0x10) - G.MapOffset, Y: mem.S16(b + 0x12) - G.MapOffset,
+            PrevX: mem.S16(b + 0x14) - G.MapOffset, PrevY: mem.S16(b + 0x16) - G.MapOffset,
+            Elevation: mem.U8(b + 0xB) & 0xF,
+            Facing: G.DirFromByte(dirs & 0xF), MovementDir: G.DirFromByte((dirs >> 4) & 0xF),
+            MovementType: mem.U8(b + 6), TrainerType: mem.U8(b + 7),
+            Moving: (heldActive && !heldFinished) || singleActive,
+            Invisible: Bit(b1, 5), Offscreen: Bit(b1, 6), IsPlayer: Bit(b2, 0));
+    }
+
+    public static List<uint> ActiveTasks(IMemory mem, EmeraldData d)
+    {
+        var outp = new List<uint>();
+        for (int i = 0; i < G.NumTasks; i++)
+        {
+            uint b = d.Sym["gTasks"] + (uint)(i * G.TaskSize);
+            if (mem.U8(b + 4) != 0) outp.Add(mem.U32(b) & ~1u);
+        }
+        return outp;
+    }
+
+    public static TextInfo? ReadText(IMemory mem, EmeraldData d)
+    {
+        if (mem.U8(d.Sym["sFieldMessageBoxMode"]) == 0) return null;
+        uint buf = d.Sym["gStringVar4"];
+        var raw = mem.Read(buf, 0x3E8);
+        uint printer = d.Sym["sTextPrinters"];   // field messages print in window 0 = printer 0
+        bool active = mem.U8(printer + 0x1B) != 0;
+        int state = mem.U8(printer + 0x1C);
+        uint cur = mem.U32(printer);
+        string full = GameText.Decode(raw, d.Charmap);
+        string shown = active && cur >= buf && cur < buf + raw.Length
+            ? GameText.Decode(raw, d.Charmap, (int)(cur - buf))
+            : full;
+        // RENDER_STATE_WAIT = 1: waiting for A/B before the next page
+        return new TextInfo(full, shown, active, active && state == 1);
+    }
+
+    public static Snapshot Read(IMemory mem, EmeraldData d, uint frame = 0)
+    {
+        var S = d.Sym;
+        uint cb2 = mem.U32(S["gMain"] + 4) & ~1u;
+        var tasks = ActiveTasks(mem, d);
+        uint sb1 = mem.U32(S["gSaveBlock1Ptr"]);
+        bool inWram = sb1 is >= 0x02000000 and < 0x02040000;
+        int group = inWram ? mem.U8(sb1 + 4) : 0, num = inWram ? mem.U8(sb1 + 5) : 0;
+        bool fieldLocked = mem.U8(S["sLockFieldControls"]) != 0;
+        bool scriptRunning = mem.U8(S["sGlobalScriptContextStatus"]) != G.ScriptContextShutdown;
+        bool fading = Bit(mem.U8(S["gPaletteFade"] + 7), 7);
+        bool inOverworld = cb2 == S["CB2_Overworld"];
+
+        PlayerInfo? player = null;
+        var objects = new List<ObjectInfo>();
+        if (inOverworld || cb2 == S["BattleMainCB2"])
+        {
+            for (int slot = 0; slot < G.ObjectEventsCount; slot++)
+                if (ReadObject(mem, d, slot) is { } o) objects.Add(o);
+            uint pa = S["gPlayerAvatar"];
+            int pslot = mem.U8(pa + 5);
+            var po = objects.FirstOrDefault(o => o.Slot == pslot);
+            if (po is { IsPlayer: true })
+            {
+                int flags = mem.U8(pa);
+                uint ob = S["gObjectEvents"] + (uint)(pslot * G.ObjectEventSize);
+                int dash = d.Const["FLAG_SYS_B_DASH"];
+                bool shoes = inWram && Bit(mem.U8(sb1 + (uint)d.Const["SAVEBLOCK1_FLAGS"] + (uint)(dash >> 3)), dash & 7);
+                player = new PlayerInfo(
+                    po.X, po.Y, po.Elevation, po.Facing, flags,
+                    OnBike: (flags & (G.AvatarMachBike | G.AvatarAcroBike)) != 0,
+                    Surfing: (flags & G.AvatarSurfing) != 0,
+                    Moving: mem.U8(pa + 3) != 0,
+                    Turning: mem.U8(pa + 2) == 1,
+                    Behavior: mem.U8(ob + 0x1E),
+                    HasRunningShoes: shoes, ObjectSlot: pslot,
+                    Gender: mem.U8(pa + 7));
+            }
+        }
+
+        var text = inOverworld ? ReadText(mem, d) : null;
+        MenuInfo? menu = null;
+        foreach (var (kind, fn) in new[] { ("yesno", "Task_HandleYesNoInput"), ("multichoice", "Task_HandleMultichoiceInput") })
+        {
+            if (!tasks.Contains(S[fn])) continue;
+            uint m = S["sMenu"];
+            menu = new MenuInfo(kind, (sbyte)mem.U8(m + 2), (sbyte)mem.U8(m + 3), (sbyte)mem.U8(m + 4));
+        }
+        BattleInfo? battle = cb2 == S["BattleMainCB2"]
+            ? new BattleInfo(mem.U32(S["gBattleTypeFlags"]), mem.U8(S["gBattleOutcome"]),
+                             mem.U8(S["gActionSelectionCursor"]), mem.U8(S["gMoveSelectionCursor"]))
+            : null;
+
+        string screen = d.CodeName(cb2);
+        Mode mode;
+        if (inOverworld)
+        {
+            if (tasks.Contains(S["StartMenuTask"])) { mode = Mode.Screen; screen = "start_menu"; }
+            else if (fading) mode = Mode.Transition;
+            else if (!fieldLocked) mode = player is { OnBike: true } ? Mode.Direct : Mode.Overworld;
+            else if (scriptRunning || text != null || menu != null) mode = Mode.Script;
+            else mode = Mode.Transition;
+        }
+        else if (cb2 == S["CB2_LoadMap"] || cb2 == S["CB2_DoChangeMap"]) mode = Mode.Transition;
+        else mode = Mode.Screen;
+
+        return new Snapshot(frame, mode, screen, group, num, d.MapName(group, num), player, objects,
+            text, menu, battle, fieldLocked, scriptRunning, fading, mem.U16(S["gMapHeader"] + 0x12),
+            tasks.Select(d.CodeName).ToList());
+    }
+}

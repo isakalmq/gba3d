@@ -1,27 +1,24 @@
-PYTHON ?= python3
-CAPTURES ?= build/captures
+# Needs: libmgba-dev, dotnet-sdk-8.0, Godot 4.4+ (.NET edition)
+GODOT ?= godot
 
-all: rom harness
+all: host
 
-rom:
-	$(MAKE) -C testrom
+# host/libgbahost.so: flat C API over libmgba, loaded by the C# bridge
+host:
+	$(MAKE) -C host
 
-harness:
-	$(MAKE) -C harness
+# C# bridge tests (the real-ROM checks run when EMERALD_ROM is set; they need `make host`)
+test csharp-test:
+	dotnet test bridge.tests -nologo
 
-# Capture ~120 frames of the test ROM headlessly, then compare the renderer against mGBA.
-selftest: all
-	rm -rf $(CAPTURES) && mkdir -p $(CAPTURES)
-	SHADOW_STREAM=0 SHADOW_CAPTURE_DIR=$(CAPTURES) SHADOW_CAPTURE_EVERY=23 SHADOW_CAPTURE_COUNT=0 \
-		harness/shadow-run testrom/shadowtest.gba lua/shadow_bridge.lua 2800
-	$(PYTHON) -m shadow verify $(CAPTURES)
-
-test:
-	$(PYTHON) -m pytest -q
+# Import the client's assets and build its C#. Needed once (and after pulling changes)
+# before running from the command line; opening the project in the editor does the same.
+#   make godot GODOT=godot-4
+godot:
+	$(GODOT) --headless --path godot --import
+	dotnet build godot -nologo
 
 clean:
-	$(MAKE) -C testrom clean
-	$(MAKE) -C harness clean
-	rm -rf build
+	$(MAKE) -C host clean
 
-.PHONY: all rom harness selftest test clean
+.PHONY: all host test csharp-test godot clean

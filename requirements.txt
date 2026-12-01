@@ -1,4 +1,0 @@
-numpy>=1.24
-pillow>=9.0
-pygame>=2.1
-pytest>=7.0
