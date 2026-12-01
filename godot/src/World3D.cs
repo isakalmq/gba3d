@@ -189,7 +189,7 @@ public partial class World3D : Node3D
                     }
                     break;
                 case FeatureKind.Sign:
-                    Prop("sign", Place(centre, 0, 2.2f));
+                    Prop("sign", Place(centre, Mathf.Pi, 2.2f));   // face the camera (south, +Z)
                     break;
                 case FeatureKind.TallGrass:
                     for (int i = 0; i < 3; i++)
