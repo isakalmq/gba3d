@@ -22,7 +22,7 @@ SYMBOLS = [
     "gMapHeader", "gBackupMapLayout", "gStringVar4", "sTextPrinters", "gTasks",
     ("sMenu", 0xC), "sLockFieldControls", "sGlobalScriptContextStatus", "sFieldMessageBoxMode",
     "gPaletteFade", "gBattleTypeFlags", "gBattleOutcome", "gActionSelectionCursor", "gMoveSelectionCursor",
-    "sMapConnectionFlags", "gTileset_General", "RomHeaderGameCode",
+    "sMapConnectionFlags", "gCamera", "gTileset_General", "RomHeaderGameCode",
     # code addresses compared against gMain.callback2 and task funcs; the rest also name
     # the current screen in snapshots (Snapshot.Screen, the client's status panel)
     "CB1_Overworld", "CB2_Overworld", "BattleMainCB2", "CB2_InitBattle", "CB2_LoadMap",

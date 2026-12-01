@@ -327,6 +327,7 @@ public partial class World3D : Node3D
             }
             if (!_people.TryGetValue(t.Slot, out p)) _people[t.Slot] = p = MakePerson(look);
 
+            p.Root.Visible = t.Visible;
             var pos = t.At(frame);
             float h = host.Grid is { } g ? FloorHeight(g.ElevationAt(Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y))) : 0;
             p.Root.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * 0.6f, pos.Y + 0.5f);

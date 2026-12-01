@@ -175,10 +175,22 @@ public class BridgeTests
     {
         var north = new FakeMapSpec { Rows = Enumerable.Repeat("..........", 9).ToArray(), Num = 16 };
         var (fake, host) = Make(start: (2, 1), north: north);
-        var events = Hold(host, Keys.Up, 50);
-        Assert.Contains(events, e => e.Kind == "map_changed");
+        var frames = new List<(Snapshot before, FrameResult r)>();
+        for (int i = 0; i < 50; i++) { var before = host.Snapshot; frames.Add((before, host.Step(Keys.Up))); }
         Assert.Equal("ROUTE101", host.Snapshot.MapName);
         Assert.True(fake.PlayerPos.y < 9);
+
+        // the frame the map changed: coordinates moved down by Route 101's height, and the
+        // step out of the old map (from y=0 to y=-1 there) is the step from y=9 to y=8 here
+        var (prev, cross) = Assert.Single(frames, f => f.r.Events.Any(e => e.Kind == "map_changed"));
+        var changed = cross.Events.Single(e => e.Kind == "map_changed");
+        Assert.Equal(("connection", 0, 9), ((string)changed.Data["via"], (int)changed.Data["dx"], (int)changed.Data["dy"]));
+        Assert.Equal(new MapShift(0, 9), cross.Snapshot.MapShift);
+        var p = cross.Snapshot.Objects.Single(o => o.IsPlayer);
+        Assert.Equal((2, 0 + 9, 2, -1 + 9), (p.PrevX, p.PrevY, p.X, p.Y));
+        Assert.Equal((2, 0), (prev.Player!.X, prev.Player.Y));
+        Assert.Equal(Dir.North, p.Facing);
+        Assert.All(frames.Where(f => f.r != cross), f => Assert.Null(f.r.Snapshot.MapShift));
     }
 
     /// <summary>Hold keys until the snapshot satisfies <paramref name="done"/>, recording every frame.</summary>
@@ -239,7 +251,12 @@ public class BridgeTests
         var screens = seen.Select(r => r.Snapshot.Screen).ToHashSet();
         Assert.Superset(new HashSet<string> { "CB2_LoadMap", "CB2_DoChangeMap", "CB2_LoadMap2" }, screens);
         Assert.DoesNotContain(seen, r => r.Snapshot.Mode == Mode.Screen);
-        Assert.Contains(seen, r => r.Events.Any(e => e.Kind == "map_changed"));
+        var changed = seen.SelectMany(r => r.Events).Single(e => e.Kind == "map_changed");
+        Assert.Equal("warp", changed.Data["via"]);
+        Assert.All(seen, r => Assert.Null(r.Snapshot.MapShift));
+        // the game hides the player in the doorway (entering) and while fading in (leaving)
+        Assert.Contains(seen, r => r.Snapshot.Objects.Any(o => o.IsPlayer && o.Invisible));
+        Assert.False(host.Snapshot.Objects.Single(o => o.IsPlayer).Invisible);
 
         // back out: walk down on the mat (turning first), arrive in the doorway and step out of it
         seen.Clear();

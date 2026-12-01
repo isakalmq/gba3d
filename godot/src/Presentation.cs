@@ -4,7 +4,13 @@
 // later) read positions from here, so they always agree with each other.
 //
 // This is the only state the client keeps, and it is purely visual: if it ever disagrees
-// with the snapshot, the snapshot wins (tracks snap on map changes and long jumps).
+// with the snapshot, the snapshot wins (tracks snap after warps and on long jumps).
+//
+// Map changes: walking across a connection only renumbers the coordinates, so the tracks
+// move with them (Snapshot.MapShift) and the step that crossed carries on. While no map is
+// loaded (a warp's map load, a battle, a full-screen menu) the snapshot's objects aren't the
+// map's, so the tracks keep showing the last ones (the screen fade or the GBA screen covers
+// them) and snap to the game once the map is back.
 using System;
 using System.Collections.Generic;
 using Emerald.Bridge;
@@ -18,6 +24,8 @@ public sealed class Presentation
     {
         public int Slot, LocalId, GfxId, TrainerType;
         public bool IsPlayer;
+        /// <summary>False while the game hides the object (e.g. the player in a doorway).</summary>
+        public bool Visible = true;
         public Dir Facing;
         public Vector2 From, To;       // tile coordinates (tile centre = x + 0.5)
         public uint StartFrame;
@@ -42,6 +50,7 @@ public sealed class Presentation
 
     readonly Dictionary<int, Track> _tracks = new();
     (int, int) _map = (-1, -1);
+    bool _stale = true;   // the tracks are from before a gap with no map loaded: snap on its return
     public uint Frame { get; private set; }
 
     public IEnumerable<Track> Tracks => _tracks.Values;
@@ -50,18 +59,33 @@ public sealed class Presentation
     public void Reset(Snapshot s)
     {
         _tracks.Clear();
-        _map = (s.MapGroup, s.MapNum);
+        Player = null;
         Frame = s.Frame;
-        Sync(s, keys: 0, snap: true);
+        _stale = true;
+        Update(s, keys: 0);
     }
 
-    public void Update(FrameResult r, MapGrid? grid)
+    public void Update(FrameResult r, MapGrid? grid) => Update(r.Snapshot, r.Keys);
+
+    void Update(Snapshot s, uint keys)
     {
-        var s = r.Snapshot;
         Frame = s.Frame;
-        bool mapChanged = (s.MapGroup, s.MapNum) != _map;
+        if (!s.MapLoaded)
+        {
+            _stale = true;   // hold the last picture
+            return;
+        }
+        bool snap = _stale || (s.MapGroup, s.MapNum) != _map;
+        if (!_stale && s.MapShift is { } shift)
+        {
+            // same world, new coordinates: move the tracks along so steps in progress carry on
+            var d = new Vector2(shift.Dx, shift.Dy);
+            foreach (var t in _tracks.Values) { t.From += d; t.To += d; }
+            snap = false;
+        }
+        _stale = false;
         _map = (s.MapGroup, s.MapNum);
-        Sync(s, r.Keys, snap: mapChanged);
+        Sync(s, keys, snap);
     }
 
     void Sync(Snapshot s, uint keys, bool snap)
@@ -77,7 +101,7 @@ public sealed class Presentation
                 _tracks[o.Slot] = t;
             }
             t.Slot = o.Slot; t.LocalId = o.LocalId; t.GfxId = o.GfxId; t.TrainerType = o.TrainerType;
-            t.IsPlayer = o.IsPlayer; t.Facing = o.Facing;
+            t.IsPlayer = o.IsPlayer; t.Facing = o.Facing; t.Visible = !o.Invisible;
             if (t.To != tile)
             {
                 float dist = Math.Abs(tile.X - t.To.X) + Math.Abs(tile.Y - t.To.Y);

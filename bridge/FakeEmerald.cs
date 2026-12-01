@@ -418,10 +418,15 @@ public sealed class FakeEmerald : ICore
         int mt = t & 0x3FF, col = (t >> 10) & 3, elev = t >> 12;
         if (mt == MtLedgeS && dir == Dir.South) { tx += vx; ty += vy; }
         else if (col != 0 || NpcAt(tx, ty) != null || (elev is not (0 or 15) && elev != 3)) return;   // bump
+        SetCamera(false, 0, 0);   // CameraMove, on every tile the camera moves
         if (ty < 0 && _spec.North is { } north)
         {
+            // the step out of the map loads the connected map and moves every coordinate by
+            // the map's height: gCamera holds old minus new
             int nh = north.Rows.Length;
-            LoadMap(north, (tx, ty + nh));
+            LoadMap(north, (tx, ty + nh), dir);
+            SetCamera(true, 0, -nh);
+            y += nh;
             ty += nh;
             b = Obj(0);
         }
@@ -530,12 +535,14 @@ public sealed class FakeEmerald : ICore
         SetCoords(b + 0x14, x, y);
         SetCoords(b + 0x10, tx, ty);
         W8(pa + 3, 1);
+        SetCamera(false, 0, 0);
         foreach (var f in Frames(16)) yield return f;
         SetCoords(b + 0x14, tx, ty);
         W8(pa + 3, 0);
     }
 
     void LockControls(bool on) => W8(S["sLockFieldControls"], on ? 1 : 0);
+    void SetCamera(bool active, int x, int y) { W8(S["gCamera"], active ? 1 : 0); W32(S["gCamera"] + 4, (uint)x); W32(S["gCamera"] + 8, (uint)y); }
     void SetCallback2(string name) => W32(S["gMain"] + 4, S[name] | 1);
     void SetInvisible(uint b, bool on) => W8(b + 1, on ? U8(b + 1) | 0x20 : U8(b + 1) & ~0x20);
 

@@ -82,6 +82,7 @@ public partial class MapView2D : Control
         // objects at their interpolated positions
         foreach (var t in pres.Tracks)
         {
+            if (!t.Visible) continue;
             var c = ToScreen(t.At(frame) + new Vector2(0.5f, 0.5f)) - new Vector2(0, t.Hop(frame) * _tile * 0.5f);
             var color = t.IsPlayer ? Colors.White : t.TrainerType != 0 ? new Color(0.9f, 0.47f, 0.35f) : new Color(0.86f, 0.67f, 1f);
             float r = _tile * 0.4f;

@@ -39,9 +39,11 @@ public sealed class EmeraldHost : IDisposable
 
     public static EmeraldHost Open(string rom, string? save = null) => new(new GbaCore(rom, save));
 
-    void Refresh()
+    /// <param name="continued">The game ran on from the current snapshot (a frame), rather than
+    /// starting fresh (opening, loading a state).</param>
+    void Refresh(bool continued = true)
     {
-        Snapshot = SnapshotReader.Read(Core, Data, Core.Frame);
+        Snapshot = SnapshotReader.Read(Core, Data, Core.Frame, prev: continued ? Snapshot : null);
         // Whenever the map is loaded, not only when the player can act: after a warp the new
         // map fades in and the player walks out of the door with controls locked (TRANSITION),
         // and the views must already show the new map then.
@@ -96,7 +98,7 @@ public sealed class EmeraldHost : IDisposable
     {
         Core.LoadState(state);
         Cancel("state_loaded");
-        Refresh();
+        Refresh(continued: false);
     }
 
     public void Dispose() => Core.Dispose();

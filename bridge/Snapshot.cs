@@ -37,6 +37,10 @@ public sealed record MenuInfo(string Kind, int Cursor, int Min, int Max);
 
 public sealed record BattleInfo(uint TypeFlags, int Outcome, int ActionCursor, int MoveCursor);
 
+/// <summary>How map coordinates moved when the map changed by a connection: the new map's
+/// coordinates are the old map's plus (Dx, Dy).</summary>
+public readonly record struct MapShift(int Dx, int Dy);
+
 public sealed record Snapshot(
     uint Frame, Mode Mode, string Screen,
     int MapGroup, int MapNum, string MapName,
@@ -48,7 +52,11 @@ public sealed record Snapshot(
     // mode: the map buffer and the objects belong to MapGroup/MapNum. False while a map
     // loads after a warp (although MapGroup/MapNum already name the new map), in battles
     // and in full-screen menus.
-    bool MapLoaded = false)
+    bool MapLoaded = false,
+    // Set on the frame the player walked across a map connection into another map: add it
+    // to a position on the old map to get the same place on the new one. Null otherwise,
+    // including when a warp changes the map.
+    MapShift? MapShift = null)
 {
     public ObjectInfo? ObjectByLocalId(int localId) =>
         Objects.FirstOrDefault(o => o.LocalId == localId && !o.IsPlayer);
@@ -113,7 +121,23 @@ public static class SnapshotReader
         return new TextInfo(full, shown, active, active && state == 1);
     }
 
-    public static Snapshot Read(IMemory mem, EmeraldData d, uint frame = 0)
+    /// <summary>Walking across a connection loads the next map in the middle of the
+    /// overworld loop (CameraMove -> LoadMapFromCameraTransition) and moves every object by
+    /// the same amount; gCamera (struct Camera: active:1, s32 x at +4, s32 y at +8) holds
+    /// old minus new. Only a map change between two loaded snapshots is a connection: a warp
+    /// always goes through the map-load callbacks, and gCamera.active stays set until the
+    /// player next moves a tile.</summary>
+    static MapShift? ReadMapShift(IMemory mem, EmeraldData d, Snapshot? prev, bool loaded, int group, int num)
+    {
+        if (prev is not { MapLoaded: true } || !loaded || (prev.MapGroup, prev.MapNum) == (group, num)) return null;
+        uint cam = d.Sym["gCamera"];
+        if ((mem.U8(cam) & 1) == 0) return null;
+        return new MapShift(-(int)mem.U32(cam + 4), -(int)mem.U32(cam + 8));
+    }
+
+    /// <param name="prev">The previous snapshot, if any; fields that describe a change
+    /// (<see cref="Snapshot.MapShift"/>) need it.</param>
+    public static Snapshot Read(IMemory mem, EmeraldData d, uint frame = 0, Snapshot? prev = null)
     {
         var S = d.Sym;
         uint cb2 = mem.U32(S["gMain"] + 4) & ~1u;
@@ -181,6 +205,7 @@ public static class SnapshotReader
 
         return new Snapshot(frame, mode, screen, group, num, d.MapName(group, num), player, objects,
             text, menu, battle, fieldLocked, scriptRunning, fading, mem.U16(S["gMapHeader"] + 0x12),
-            tasks.Select(d.CodeName).ToList(), MapLoaded: inOverworld);
+            tasks.Select(d.CodeName).ToList(), MapLoaded: inOverworld,
+            MapShift: ReadMapShift(mem, d, prev, inOverworld, group, num));
     }
 }

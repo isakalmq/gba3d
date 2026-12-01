@@ -25,7 +25,9 @@ public static class Events
             return ev;
         }
         if ((prev.MapGroup, prev.MapNum) != (cur.MapGroup, cur.MapNum))
-            ev.Add(E("map_changed", ("from", prev.MapName), ("to", cur.MapName)));
+            ev.Add(cur.MapShift is { } shift
+                ? E("map_changed", ("from", prev.MapName), ("to", cur.MapName), ("via", "connection"), ("dx", shift.Dx), ("dy", shift.Dy))
+                : E("map_changed", ("from", prev.MapName), ("to", cur.MapName), ("via", "warp")));
         if (prev.Mode != cur.Mode)
             ev.Add(E("mode_changed", ("from", M(prev.Mode)), ("to", M(cur.Mode)), ("screen", cur.Screen)));
         else if (prev.Screen != cur.Screen)

@@ -78,6 +78,10 @@
    "addr": 33780544,
    "size": 4
   },
+  "gCamera": {
+   "addr": 33780532,
+   "size": 12
+  },
   "gTileset_General": {
    "addr": 138278660,
    "size": 24
