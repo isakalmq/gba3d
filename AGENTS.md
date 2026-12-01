@@ -7,9 +7,7 @@ client) before making larger changes.
 
 ## Versions
 
-- **Godot 4.7.2, .NET build.** This is the version in use; write code and scenes
-  against it. (`godot/project.godot`, `godot/Gba3d.csproj` and the README still say
-  4.4 / 4.4.1. Don't rely on 4.4-era behaviour.)
+- **Godot 4.7.2, .NET build.** Write code and scenes against this version.
 - .NET 8, C# 12, Compatibility (OpenGL) renderer.
 - mGBA 0.10+ (`libmgba-dev`).
 

@@ -1,7 +1,7 @@
 # Godot client (C#)
 
 The game client for the Emerald bridge. It runs the real game in-process and shows it
-as a simple 2D top-down view, with an optional 3D layer on top. Godot 4.4 (.NET build),
+as a simple 2D top-down view, with an optional 3D layer on top. Godot 4.7.2 (.NET build),
 C#, Compatibility (OpenGL) renderer.
 
 ![2D view](godot-2d.png)
@@ -161,7 +161,7 @@ light the mirrored house correctly.
 ## Running
 
 ```bash
-sudo apt install libmgba-dev dotnet-sdk-8.0     # plus Godot 4.4 .NET from godotengine.org
+sudo apt install libmgba-dev dotnet-sdk-8.0     # plus Godot 4.7.2 .NET from godotengine.org
 make host                                       # host/libgbahost.so
 make csharp-test                                # xUnit
 godot --path godot                              # the demo (fake game, no ROM)

@@ -1,4 +1,4 @@
-# Needs: libmgba-dev, dotnet-sdk-8.0, Godot 4.4+ (.NET edition)
+# Needs: libmgba-dev, dotnet-sdk-8.0, Godot 4.7.2 (.NET edition)
 GODOT ?= godot
 
 all: host

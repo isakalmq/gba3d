@@ -24,7 +24,7 @@ Godot client (C#)                         Emerald.Bridge (C#)                   
 
 ## Quick start
 
-Requirements: `libmgba-dev` (mGBA 0.10+), .NET 8 SDK, and Godot 4.4 (.NET build).
+Requirements: `libmgba-dev` (mGBA 0.10+), .NET 8 SDK, and Godot 4.7.2 (.NET build).
 
 ```bash
 sudo apt install libmgba-dev dotnet-sdk-8.0
@@ -38,7 +38,7 @@ godot --path godot -- --rom emerald.gba --save emerald.sav --3d
 Use your Godot command for `GODOT=` (e.g. `godot-4`). Without the `make godot` step,
 running from the terminal fails with "Cannot instantiate C# script ... Main.cs", because
 Godot only builds C# and imports models from the editor or when asked to. Tested with
-Godot 4.4.1 and 4.7.2.
+Godot 4.7.2.
 
 Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
 game. Right-click an NPC next to you to talk, Space advances text and 0–9 answers a menu.
@@ -68,7 +68,7 @@ host/                   libgbahost.so: flat C API over libmgba (stepping, memory
 bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, events, host, fake game
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
-godot/                  Godot 4.4 C# client: 2D view, optional 3D layer, GBA-screen fallback
+godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/blender/          builds (and previews) the Littleroot house model in Blender
 docs/                   design notes and screenshots
