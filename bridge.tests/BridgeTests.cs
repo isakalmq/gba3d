@@ -239,6 +239,13 @@ public class BridgeTests
         var indoor = new MapGrid(g.Blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, primaryTileset: 0x08123456, border: g.Border);
         Assert.DoesNotContain(MapFeatures.Find(indoor), x => x.Kind is FeatureKind.Tree or FeatureKind.Flowers
             or FeatureKind.Sign or FeatureKind.House or FeatureKind.Mailbox);
+        // the same metatile ids mean something else in another tileset: no grass tufts on an
+        // indoor floor, and no wall left out for a "sign"
+        Assert.True(MapFeatures.IsPlainGrass(g, 8, 9));      // the demo's start tile
+        Assert.False(MapFeatures.IsPlainGrass(g, 2, 5));     // a house wall
+        Assert.False(MapFeatures.IsPlainGrass(indoor, 8, 9));
+        Assert.True(MapFeatures.IsSignTile(g, 9, 13));
+        Assert.False(MapFeatures.IsSignTile(indoor, 9, 13));
     }
 
     [Fact]
