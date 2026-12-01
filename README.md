@@ -70,6 +70,7 @@ bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, e
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.4 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
+tools/blender/          builds (and previews) the Littleroot house model in Blender
 docs/                   design notes and screenshots
 ```
 
@@ -93,3 +94,5 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 - Animated characters (the player and NPCs): the
   [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
   by Quaternius, CC0 (`godot/assets/quaternius_characters/License.txt`).
+- Littleroot's house and mailbox: modelled for this project after the GBA originals,
+  built from code by `tools/blender/littleroot_house.py` (`godot/assets/littleroot/`).

@@ -21,6 +21,10 @@ public sealed class FakeMapSpec
     public List<FakeNpc> Npcs { get; init; } = new();
     public Dictionary<(int x, int y), string> Triggers { get; init; } = new();
     public FakeMapSpec? North { get; init; }
+    /// <summary>Littleroot houses, stamped over the rows with the real metatile ids
+    /// (MapFeatures.HouseDoorRight, or HouseDoorLeft when mirrored) at their top-left tile.
+    /// The rows still give each tile's collision.</summary>
+    public List<(int x, int y, bool mirrored)> Houses { get; init; } = new();
 }
 
 public sealed class FakeEmerald : ICore
@@ -35,10 +39,11 @@ public sealed class FakeEmerald : ICore
     public const int MtWall = 0x210;   // a secondary-tileset id (buildings)
 
     // Map legend. Trees are 2x2: canopy "tu" over trunk "TU"; "PQ" is a trunk with the next
-    // tree's canopy drawn over it (packed forest); "nm" is canopy the player walks behind.
+    // tree's canopy drawn over it (packed forest); "nm" is canopy the player walks behind;
+    // "h" is a building's roof the player walks behind (the top row of a house).
     static readonly Dictionary<char, (int mt, int col, int elev)> Legend = new()
     {
-        ['.'] = (MtFloor, 0, 3), ['#'] = (MtWall, 1, 3), ['g'] = (MtGrass, 0, 3), ['E'] = (MtGrass, 0, 3),
+        ['.'] = (MtFloor, 0, 3), ['#'] = (MtWall, 1, 3), ['h'] = (MtWall, 0, 3), ['g'] = (MtGrass, 0, 3), ['E'] = (MtGrass, 0, 3),
         ['v'] = (MtLedgeS, 1, 3), ['~'] = (MtWater, 0, 1), ['f'] = (MtFlowers, 0, 3), ['s'] = (MtSign, 1, 3),
         ['t'] = (0x1D4, 1, 3), ['u'] = (0x1D5, 1, 3), ['T'] = (0x1DC, 1, 3), ['U'] = (0x1DD, 1, 3),
         ['P'] = (0x1E4, 1, 3), ['Q'] = (0x1E5, 1, 3), ['n'] = (0x1CE, 0, 3), ['m'] = (0x1CF, 0, 3),
@@ -139,6 +144,16 @@ public sealed class FakeEmerald : ICore
             char ch = spec.Rows[y][x];
             blocks[(y + O) * _bw + x + O] = Pack(Legend[ch]);
             if (ch == 'E') _encounterTiles.Add((x, y));
+        }
+        foreach (var (hx, hy, mirrored) in spec.Houses)
+        {
+            var block = mirrored ? MapFeatures.HouseDoorLeft : MapFeatures.HouseDoorRight;
+            for (int j = 0; j < MapFeatures.HouseSize; j++)
+            for (int i = 0; i < MapFeatures.HouseSize; i++)
+            {
+                int k = (hy + j + O) * _bw + hx + i + O;
+                blocks[k] = blocks[k] & ~G.GridMetatileMask | block[j, i];
+            }
         }
         int conn = 0;
         if (spec.North is { } north)
@@ -432,8 +447,9 @@ public sealed class FakeEmerald : ICore
     }
 
     /// <summary>A small Littleroot-like playground for the demo (hand-drawn, not the game's map):
-    /// forest edges with a gap north to Route 101, two houses with signs, a lab, flower beds and
-    /// a pond. Route 101 has tall grass with wild encounters.</summary>
+    /// forest edges with a gap north to Route 101, Littleroot's two houses where the real town
+    /// has them (with their real metatiles and mailboxes), a lab, flower beds and a pond.
+    /// Route 101 has tall grass with wild encounters.</summary>
     public static FakeEmerald Demo(int gender = 0)
     {
         var route = new FakeMapSpec
@@ -461,11 +477,11 @@ public sealed class FakeEmerald : ICore
                 "TUTUTUTU....TUTUTUTU",
                 "tu................tu",
                 "TU................TU",
-                "...######....######.",
-                "...######....######.",
-                "...######s..s######.",
-                "ff.................f",
-                "f.f...............ff",
+                "..hhhhh......hhhhh..",
+                "..#####......#####..",
+                "..#####......#####..",
+                "ff#####......#####.f",
+                "f.#####s....s#####ff",
                 "....................",
                 "....#######.........",
                 "....#######...~~~...",
@@ -487,6 +503,7 @@ public sealed class FakeEmerald : ICore
                 new FakeNpc(5, 8, 13, Gfx: 64, Text: "I study wild creatures out in the tall grass."),
             },
             Triggers = { [(12, 14)] = "Hey! You stepped on a trigger tile." },
+            Houses = { (2, 4, false), (13, 4, true) },   // Brendan's and May's, as in the real town
             North = route,
         };
         return new FakeEmerald(town, (8, 9), gender: gender);

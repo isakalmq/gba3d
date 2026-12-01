@@ -15,7 +15,7 @@ bridge/          Emerald.Bridge (no Godot dependency)
   EmeraldData.cs   symbols/constants (embeds data/bpee.json)
   Snapshot.cs      memory -> Snapshot (mode, player, NPCs, text, menu, battle)
   MapGrid.cs       live map grid (collision, elevation, behavior, border block)
-  MapFeatures.cs   trees, flowers, signs and tall grass found in the grid
+  MapFeatures.cs   trees, flowers, signs, tall grass and Littleroot's houses found in the grid
   Controller.cs    intents -> buttons (closed loop)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
@@ -30,6 +30,7 @@ godot/           the Godot project
   src/Characters.cs    which character model and colours stand in for which GBA sprite
   assets/kenney_nature/  Kenney Nature Kit models (CC0): trees, flowers, bushes, grass, sign
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
+  assets/littleroot/   Littleroot's house and mailbox (built by tools/blender/littleroot_house.py)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line
@@ -123,10 +124,39 @@ forest, so trees are placed there too and the town sits in a forest rather than 
 
 Each model's mesh goes into one MultiMesh, so hundreds of trees and flowers are a few
 draw calls. Model choice, rotation, scale and offset come from a hash of the tile, so
-the town looks the same every time. Buildings are still boxes.
+the town looks the same every time.
 
 To try another pack, drop GLB files into `assets/` and change the model names at the
 top of the prop section in `World3D.cs`.
+
+## Buildings
+
+Littleroot's two houses are a model of their own (`assets/littleroot/littleroot_house.glb`,
+with `littleroot_mailbox.glb`); other buildings are still boxes. `MapFeatures` finds a
+house by its whole 5x5 block of metatiles, copied from the decomp's Littleroot layout
+(`HouseDoorRight` for Brendan's, `HouseDoorLeft` for May's, its mirror image), and calls
+the sign beside its door a mailbox. `World3D` stands the model on the four building rows
+(the row above is roof the player walks behind, as on the GBA), mirrors it for May's
+house, and draws no boxes on the house's tiles. The demo town stamps the same metatiles,
+so it shows both houses where the real town has them.
+
+The models are built entirely from code in Blender (4.5 LTS), so they can be changed and
+rebuilt without editing meshes by hand:
+
+```bash
+blender -b --factory-startup -P tools/blender/littleroot_house.py     # writes assets/littleroot/*.glb
+blender -b --factory-startup -P tools/blender/preview.py -- /tmp/preview   # renders them for review
+make godot GODOT=godot                                                 # import into the project
+```
+
+One unit is one tile; the house's origin is the middle of its footprint at ground level
+and its front faces south (+Z). `preview.py` renders the game's camera angle, a front
+elevation and three other views on a tile grid with the player model for scale.
+`World3D`'s light makes surfaces much brighter than their base colour, so the script
+scales the exported colours by `GAME_EXPOSURE` (0.5, in linear space) to make the house
+look in the game as it does in the preview, and `preview.py` divides its light by the
+same factor. Materials are single-sided: the meshes are closed, and Godot needs that to
+light the mirrored house correctly.
 
 ## Running
 

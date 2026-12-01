@@ -1,7 +1,9 @@
 // Optional 3D layer: a 3D mirror of the overworld built from the same map grid and
 // Presentation as the 2D view. Trees, flowers, signs and tall grass are dressed with
-// Kenney Nature Kit models (CC0) at the places MapFeatures finds them; buildings are
-// still boxes. People are animated Quaternius characters (CC0) chosen by sprite in
+// Kenney Nature Kit models (CC0) at the places MapFeatures finds them. Littleroot's two
+// houses and their mailboxes are our own models (assets/littleroot, built in Blender by
+// tools/blender/littleroot_house.py); other buildings are still boxes. People are
+// animated Quaternius characters (CC0) chosen by sprite in
 // Characters.cs, or capsules for sprites without one. Right-click an adjacent NPC or tile to interact.
 // Tiles come from MapGrid (rebuilt when Host.GridVersion changes), people from
 // Presentation tracks.
@@ -95,6 +97,23 @@ public partial class World3D : Node3D
     static Transform3D Place(Vector3 at, float yaw, float scale) =>
         new(new Basis(Vector3.Up, yaw).Scaled(new Vector3(scale, scale, scale)), at);
 
+    // -- buildings: whole scenes, few per map (a mirrored house needs its own instance) --
+    const string LittlerootAssets = "res://assets/littleroot/";
+    readonly Dictionary<string, PackedScene?> _scenes = new();
+
+    void PlaceScene(string name, Transform3D xf)
+    {
+        if (!_scenes.TryGetValue(name, out var scene))
+        {
+            string path = LittlerootAssets + name + ".glb";
+            scene = _scenes[name] = ResourceLoader.Exists(path) ? GD.Load<PackedScene>(path) : null;
+            if (scene == null) GD.PushWarning($"model {name} not found");
+        }
+        if (scene?.Instantiate<Node3D>() is not { } node) return;
+        node.Transform = xf;
+        _tiles.AddChild(node);
+    }
+
     void Rebuild(MapGrid grid)
     {
         foreach (var c in _tiles.GetChildren()) c.QueueFree();
@@ -125,6 +144,14 @@ public partial class World3D : Node3D
         const int Margin = 6;   // border forest drawn beyond the map buffer
         int x0 = -G.MapOffset - Margin, y0 = -G.MapOffset - Margin;
         int x1 = mw + G.MapOffset + 1 + Margin, y1 = mh + G.MapOffset + Margin;
+        var features = MapFeatures.Find(grid, Margin);
+        // tiles a house model stands on, its roof row included: no boxes or tufts there
+        var underHouse = new HashSet<(int, int)>();
+        foreach (var f in features)
+            if (f.Kind == FeatureKind.House)
+                for (int j = 0; j < MapFeatures.HouseSize; j++)
+                for (int i = 0; i < MapFeatures.HouseSize; i++)
+                    underHouse.Add((f.X + i, f.Y + j));
         for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++)
         {
@@ -143,7 +170,7 @@ public partial class World3D : Node3D
             var at = new Vector3(x + 0.5f, h, y + 0.5f);
             if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.05f, 0))); continue; }
             batches[inside ? "floor" : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
-            if (tree || grid.DrawnMetatileAt(x, y) == MapFeatures.Sign) continue;   // dressed below
+            if (tree || grid.DrawnMetatileAt(x, y) == MapFeatures.Sign || underHouse.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
             else if (name.StartsWith("MB_JUMP_")) batches["ledge"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.17f, 0)));
             else if (grid.CollisionAt(x, y) != 0) batches["wall"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.6f, 0)));
@@ -155,7 +182,7 @@ public partial class World3D : Node3D
             }
         }
 
-        foreach (var f in MapFeatures.Find(grid, Margin))
+        foreach (var f in features)
         {
             int x = f.X, y = f.Y;
             float h = grid.DefinedAt(x, y) ? FloorHeight(grid.ElevationAt(x, y)) : 0;
@@ -183,6 +210,19 @@ public partial class World3D : Node3D
                     break;
                 case FeatureKind.Sign:
                     Prop("sign", Place(centre, 0, 2.2f));
+                    break;
+                case FeatureKind.House:
+                {
+                    // the model's origin is the middle of the four building rows, below the roof
+                    // row; May's house is Brendan's mirrored (Godot flips culling for that)
+                    int front = y + MapFeatures.HouseSize - 1;
+                    float fh = grid.DefinedAt(x + 2, front) ? FloorHeight(grid.ElevationAt(x + 2, front)) : 0;
+                    var basis = f.Mirrored ? Basis.FromScale(new Vector3(-1, 1, 1)) : Basis.Identity;
+                    PlaceScene("littleroot_house", new Transform3D(basis, new Vector3(x + MapFeatures.HouseSize / 2f, fh, y + 3)));
+                    break;
+                }
+                case FeatureKind.Mailbox:
+                    PlaceScene("littleroot_mailbox", new Transform3D(Basis.Identity, centre));
                     break;
                 case FeatureKind.TallGrass:
                     for (int i = 0; i < 3; i++)

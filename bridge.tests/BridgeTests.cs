@@ -221,11 +221,11 @@ public class BridgeTests
         Assert.Contains((18, 17), trees);                  // south edge
         Assert.DoesNotContain((1, 1), trees);              // one tree per trunk pair
         Assert.Contains(f, x => x.Kind == FeatureKind.Flowers && (x.X, x.Y) == (0, 7));
-        Assert.Contains(f, x => x.Kind == FeatureKind.Sign && (x.X, x.Y) == (9, 6));
+        Assert.Contains(f, x => x.Kind == FeatureKind.Sign && (x.X, x.Y) == (9, 13));
         Assert.Contains(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (5, -7));   // Route 101, in the margin
         Assert.DoesNotContain(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (14, 11));   // pond: surf encounters, not grass
         Assert.True(MapFeatures.IsTreeTile(g, 0, 0));
-        Assert.False(MapFeatures.IsTreeTile(g, 4, 4));      // a house wall is not a tree
+        Assert.False(MapFeatures.IsTreeTile(g, 4, 5));      // a house wall is not a tree
         // the border block (forest) surrounds the map where the buffer is undefined
         var withBorder = MapFeatures.Find(g, margin: 6).Count(x => x.Kind == FeatureKind.Tree);
         Assert.True(withBorder > trees.Count + 20, $"{withBorder} vs {trees.Count}");
@@ -237,7 +237,32 @@ public class BridgeTests
         var host = new EmeraldHost(FakeEmerald.Demo());
         var g = host.Grid!;
         var indoor = new MapGrid(g.Blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, primaryTileset: 0x08123456, border: g.Border);
-        Assert.DoesNotContain(MapFeatures.Find(indoor), x => x.Kind is FeatureKind.Tree or FeatureKind.Flowers or FeatureKind.Sign);
+        Assert.DoesNotContain(MapFeatures.Find(indoor), x => x.Kind is FeatureKind.Tree or FeatureKind.Flowers
+            or FeatureKind.Sign or FeatureKind.House or FeatureKind.Mailbox);
+    }
+
+    [Fact]
+    public void MapFeaturesFindLittlerootHousesAndMailboxes()
+    {
+        var g = new EmeraldHost(FakeEmerald.Demo()).Grid!;
+        var f = MapFeatures.Find(g, margin: 6);
+        // Brendan's house (door on the right, mailbox right of it) and May's, its mirror image
+        Assert.Equal(new[] { new MapFeature(FeatureKind.House, 2, 4), new MapFeature(FeatureKind.House, 13, 4, Mirrored: true) },
+                     f.Where(x => x.Kind == FeatureKind.House).OrderBy(x => x.X));
+        Assert.Equal(new[] { (7, 8), (12, 8) },
+                     f.Where(x => x.Kind == FeatureKind.Mailbox).Select(x => (x.X, x.Y)).OrderBy(p => p));
+        Assert.DoesNotContain(f, x => x.Kind == FeatureKind.Sign && x.Y == 8);
+        Assert.Equal(0, g.CollisionAt(4, 4));                // the roof row is walkable
+        Assert.Equal(1, g.CollisionAt(5, 8));                // the door, as in the real map
+
+        // one tile off and it's no longer that house
+        var blocks = (ushort[])g.Blocks.Clone();
+        int k = (8 + G.MapOffset) * g.Width + 4 + G.MapOffset;
+        blocks[k] = (ushort)(blocks[k] & ~G.GridMetatileMask | 0x210);
+        var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
+        var houses = MapFeatures.Find(changed).Where(x => x.Kind == FeatureKind.House).ToList();
+        Assert.Equal(new[] { new MapFeature(FeatureKind.House, 13, 4, Mirrored: true) }, houses);
+        Assert.Contains(MapFeatures.Find(changed), x => x.Kind == FeatureKind.Sign && (x.X, x.Y) == (7, 8));
     }
 
     [Fact]
