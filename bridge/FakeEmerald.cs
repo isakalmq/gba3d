@@ -78,6 +78,7 @@ public sealed class FakeEmerald : ICore
     HashSet<(int, int)> _encounterTiles = new();
     uint _rng = 12345;
     IEnumerator<bool>? _sequence;   // a multi-frame game sequence (a warp), stepped once per frame
+    bool _finished;                 // the game finished this frame's work (see RunFrame)
     bool _fadeToggle;
     int _fadeFinishing;
 
@@ -266,7 +267,11 @@ public sealed class FakeEmerald : ICore
     public void RunFrame()
     {
         uint fresh = _keys & ~_prevKeys;
+        _finished = true;
         Simulate(fresh, _keys);
+        // WaitForVBlank clears INTR_FLAG_VBLANK in gMain.intrCheck; a frame whose work runs
+        // over leaves it set from the VBlank before
+        W16(S["gMain"] + 0x1C, _finished ? 0 : 1);
         _prevKeys = _keys;
         Frame++;
     }
@@ -337,7 +342,7 @@ public sealed class FakeEmerald : ICore
         uint pa = S["gPlayerAvatar"];
         if (_sequence != null)
         {
-            if (_sequence.MoveNext()) return;
+            if (_sequence.MoveNext()) { _finished = _sequence.Current; return; }
             _sequence = null;
         }
         if (_encounterFrames > 0)
@@ -419,21 +424,40 @@ public sealed class FakeEmerald : ICore
         if (mt == MtLedgeS && dir == Dir.South) { tx += vx; ty += vy; }
         else if (col != 0 || NpcAt(tx, ty) != null || (elev is not (0 or 15) && elev != 3)) return;   // bump
         SetCamera(false, 0, 0);   // CameraMove, on every tile the camera moves
-        if (ty < 0 && _spec.North is { } north)
-        {
-            // the step out of the map loads the connected map and moves every coordinate by
-            // the map's height: gCamera holds old minus new
-            int nh = north.Rows.Length;
-            LoadMap(north, (tx, ty + nh), dir);
-            SetCamera(true, 0, -nh);
-            y += nh;
-            ty += nh;
-            b = Obj(0);
-        }
         SetCoords(b + 0x14, x, y);
         SetCoords(b + 0x10, tx, ty);
         W8(pa + 3, 1);
         _stepFrames = (held & Keys.B) != 0 ? 8 : 16;
+        if (ty < 0 && _spec.North is { } north) Start(CrossNorth(north));
+    }
+
+    /// <summary>The step out of the map loads the connected map (CameraMove ->
+    /// LoadMapFromCameraTransition), which takes longer than a frame: the frame ends with the
+    /// new map named and its buffer being filled, but the player still on the old map's
+    /// coordinates. The next frame the load is done and every coordinate has moved by the
+    /// new map's height; gCamera holds old minus new.</summary>
+    IEnumerable<bool> CrossNorth(FakeMapSpec north)
+    {
+        int nh = north.Rows.Length, nw = north.Rows[0].Length, O = G.MapOffset;
+        W8(Sb1 + 4, north.Group);
+        W8(Sb1 + 5, north.Num);
+        // InitMapLayoutData: the new size and a cleared buffer, the map not copied in yet
+        uint bml = S["gBackupMapLayout"];
+        W32(bml, (uint)(nw + 2 * O + 1));
+        W32(bml + 4, (uint)(nh + 2 * O));
+        var cleared = new byte[(nw + 2 * O + 1) * (nh + 2 * O) * 2];
+        for (int i = 0; i < cleared.Length; i += 2) { cleared[i] = G.GridUndefined & 0xFF; cleared[i + 1] = G.GridUndefined >> 8; }
+        Write(MapBuf, cleared);
+        yield return false;
+        uint b = Obj(0);
+        var (x, y) = Coords(b + 0x14);
+        var (tx, ty) = PlayerPos;
+        var facing = Facing;
+        LoadMap(north, (tx, ty + nh), facing);
+        SetCamera(true, 0, -nh);
+        SetCoords(b + 0x14, x, y + nh);
+        W8(S["gPlayerAvatar"] + 3, 1);
+        yield return true;
     }
 
     /// <summary>Metatile behavior at map (x, y), from the current layout's tileset attributes.</summary>
@@ -467,7 +491,8 @@ public sealed class FakeEmerald : ICore
     bool Start(IEnumerable<bool> sequence)
     {
         _sequence = sequence.GetEnumerator();
-        if (!_sequence.MoveNext()) _sequence = null;
+        if (_sequence.MoveNext()) _finished = _sequence.Current;
+        else _sequence = null;
         return true;
     }
 

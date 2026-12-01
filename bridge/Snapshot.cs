@@ -128,6 +128,14 @@ public static class SnapshotReader
         return new TextInfo(full, shown, active, active && state == 1);
     }
 
+    /// <summary>Whether the game had finished its work for the frame when the frame ended.
+    /// Its main loop ends in WaitForVBlank, which clears INTR_FLAG_VBLANK in gMain.intrCheck
+    /// (+0x1C) and spins until the VBlank interrupt sets it again; a frame ends as VBlank
+    /// starts, before that interrupt is handled. So the bit is clear when the game was waiting
+    /// for the frame to end, and still set from the frame before when it was busy, e.g.
+    /// loading the next map, with its memory half updated.</summary>
+    public static bool FrameFinished(IMemory mem, EmeraldData d) => (mem.U16(d.Sym["gMain"] + 0x1C) & 1) == 0;
+
     /// <summary>Walking across a connection loads the next map in the middle of the
     /// overworld loop (CameraMove -> LoadMapFromCameraTransition) and moves every object by
     /// the same amount; gCamera (struct Camera: active:1, s32 x at +4, s32 y at +8) holds

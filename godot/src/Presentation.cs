@@ -75,8 +75,9 @@ public sealed class Presentation
             _stale = true;   // hold the last picture
             return;
         }
-        bool snap = _stale || (s.MapGroup, s.MapNum) != _map;
-        if (!_stale && s.MapShift is { } shift)
+        bool mapChanged = (s.MapGroup, s.MapNum) != _map;
+        bool snap = _stale || mapChanged;
+        if (!_stale && mapChanged && s.MapShift is { } shift)
         {
             // same world, new coordinates: move the tracks along so steps in progress carry on
             var d = new Vector2(shift.Dx, shift.Dy);

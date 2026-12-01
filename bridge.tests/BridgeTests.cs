@@ -290,6 +290,63 @@ public class BridgeTests
     }
 
     [Fact]
+    public void HalfLoadedMapsAreNeverSeen()
+    {
+        var north = new FakeMapSpec { Rows = Enumerable.Repeat("..........", 9).ToArray(), Num = 16 };
+        var (fake, host) = Make(start: (2, 1), north: north);
+        bool held = false;
+        for (int i = 0; i < 60; i++)
+        {
+            var before = host.Snapshot;
+            var s = host.Step(Keys.Up).Snapshot;
+            // the step out of Littleroot loads Route 101 over two frames; the first ends with
+            // memory half updated: Route 101 named, the player still at y=-1 on Littleroot's
+            // coordinates, the map buffer cleared
+            if (SnapshotReader.Read(fake, host.Data) is { MapName: "ROUTE101", Player.Y: -1 } raw)
+            {
+                Assert.Equal("LITTLEROOT_TOWN", s.MapName);       // the host kept the last snapshot
+                Assert.Same(before.Objects, s.Objects);
+                Assert.Equal(fake.Frame, s.Frame);                // only the frame number moves on
+                held = true;
+            }
+            var (w, h) = host.Grid!.MapBounds;
+            Assert.Equal(s.MapName == "ROUTE101" ? (10, 9) : (10, 8), (w, h));
+            Assert.InRange(s.Player!.Y, 0, h - 1);
+        }
+        Assert.True(held, "the fake never left a frame unfinished");
+        Assert.Equal("ROUTE101", host.Snapshot.MapName);
+    }
+
+    /// <summary>A core whose game never looks finished with a frame.</summary>
+    sealed class NeverFinished(FakeEmerald fake, uint intrCheck) : ICore
+    {
+        public byte U8(uint a) => fake.U8(a);
+        public ushort U16(uint a) => a == intrCheck ? (ushort)1 : fake.U16(a);
+        public uint U32(uint a) => fake.U32(a);
+        public byte[] Read(uint a, int n) => fake.Read(a, n);
+        public void SetKeys(uint keys) => fake.SetKeys(keys);
+        public void RunFrame() => fake.RunFrame();
+        public uint Frame => fake.Frame;
+        public byte[]? VideoRgba() => fake.VideoRgba();
+        public void Dispose() => fake.Dispose();
+    }
+
+    [Fact]
+    public void AGameThatNeverFinishesAFrameIsReadAnyway()
+    {
+        var fake = new FakeEmerald(new FakeMapSpec { Rows = Rows }, (0, 0));
+        var host = new EmeraldHost(new NeverFinished(fake, EmeraldData.Load().Sym["gMain"] + 0x1C));
+        var first = host.Snapshot;
+        for (int i = 0; i < EmeraldHost.MaxUnfinishedFrames; i++) host.Step(Keys.Right);
+        Assert.Same(first.Objects, host.Snapshot.Objects);
+        Assert.Equal(first.Frame + EmeraldHost.MaxUnfinishedFrames, host.Snapshot.Frame);
+        host.Step(Keys.Right);
+        Assert.NotSame(first.Objects, host.Snapshot.Objects);
+        Hold(host, Keys.Right, 40);
+        Assert.True(host.Snapshot.Player!.X >= 2, $"{host.Snapshot.Player}");
+    }
+
+    [Fact]
     public void ReplacementAndEvents()
     {
         var (_, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Yo") });
