@@ -53,6 +53,12 @@ public static class SnapshotReader
 {
     static bool Bit(int v, int n) => ((v >> n) & 1) != 0;
 
+    /// <summary>Main callbacks that run while a map loads after a warp, with the screen
+    /// blacked out: CB2_LoadMap -> CB2_DoChangeMap -> CB2_LoadMap2 (the load itself, one long
+    /// call that runs over several frames) -> CB2_Overworld. Cave warps that change the Flash
+    /// level go through CB2_ChangeMapMain instead of straight to CB2_LoadMap2.</summary>
+    static readonly string[] MapLoadCallbacks = { "CB2_LoadMap", "CB2_DoChangeMap", "CB2_LoadMap2", "CB2_ChangeMapMain" };
+
     public static ObjectInfo? ReadObject(IMemory mem, EmeraldData d, int slot)
     {
         uint b = d.Sym["gObjectEvents"] + (uint)(slot * G.ObjectEventSize);
@@ -165,7 +171,7 @@ public static class SnapshotReader
             else if (scriptRunning || text != null || menu != null) mode = Mode.Script;
             else mode = Mode.Transition;
         }
-        else if (cb2 == S["CB2_LoadMap"] || cb2 == S["CB2_DoChangeMap"]) mode = Mode.Transition;
+        else if (MapLoadCallbacks.Any(n => S[n] == cb2)) mode = Mode.Transition;
         else mode = Mode.Screen;
 
         return new Snapshot(frame, mode, screen, group, num, d.MapName(group, num), player, objects,

@@ -3,7 +3,8 @@
 // (symbol addresses and struct layouts from bpee.json and the decomp) and simulates just
 // enough of the overworld: grid walking with turn-in-place, running, ledges, elevation,
 // NPCs (optionally wandering), message boxes, a yes/no menu, a step trigger, a wild
-// encounter tile and a north map connection.
+// encounter tile, a north map connection, and door and exit-mat warps that go through the
+// game's fades and map-load callbacks.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -12,6 +13,9 @@ namespace Emerald.Bridge;
 
 public sealed record FakeNpc(int LocalId, int X, int Y, int Gfx = 7, string Text = "Hello there!",
                              bool YesNo = false, Dir Facing = Dir.South, bool Wander = false);
+
+/// <summary>A warp event: it takes the player to (X, Y) on <paramref name="To"/>.</summary>
+public sealed record FakeWarp(FakeMapSpec To, int X, int Y);
 
 public sealed class FakeMapSpec
 {
@@ -25,6 +29,13 @@ public sealed class FakeMapSpec
     /// (MapFeatures.HouseDoorRight, or HouseDoorLeft when mirrored) at their top-left tile.
     /// The rows still give each tile's collision.</summary>
     public List<(int x, int y, bool mirrored)> Houses { get; init; } = new();
+    /// <summary>Warps by tile, as in the real game: a door (MB_ANIMATED_DOOR) is entered by
+    /// walking up into it from the tile below, an exit mat (MB_SOUTH_ARROW_WARP) by standing on
+    /// it and walking down.</summary>
+    public Dictionary<(int x, int y), FakeWarp> Warps { get; init; } = new();
+    /// <summary>A building's inside: the Building tileset is the primary tileset (so there are
+    /// no trees or flowers) and the border is dark and impassable instead of forest.</summary>
+    public bool Indoor { get; init; }
 }
 
 public sealed class FakeEmerald : ICore
@@ -33,20 +44,26 @@ public sealed class FakeEmerald : ICore
     const uint Sb1 = 0x02025A00, MapBuf = 0x02032000;
     const uint RomLayout = 0x08100000, RomTilesetS = 0x08100200, RomAttrP = 0x08101000, RomAttrS = 0x08102000;
     const uint RomBorder = 0x08100400;
+    const uint RomLayoutIndoor = 0x08100800, RomBorderIndoor = 0x08100880, RomTilesetB = 0x08100900, RomAttrB = 0x08103000;
     // Metatile ids as in the General tileset (the real primary tileset of outdoor maps), so
     // MapFeatures sees trees, flowers and signs exactly as it would in the real game.
     public const int MtFloor = 0x001, MtSign = 0x003, MtFlowers = 0x004, MtGrass = 0x00D, MtLedgeS = 0x030, MtWater = 0x012;
     public const int MtWall = 0x210;   // a secondary-tileset id (buildings)
+    public const int MtDoor = 0x248;   // the door of Littleroot's houses (secondary tileset)
+    // Indoor maps use the Building tileset as primary: floor, wall, and the exit mat.
+    public const int MtIndoorFloor = 0x00A, MtIndoorWall = 0x00B, MtMat = 0x00C;
 
     // Map legend. Trees are 2x2: canopy "tu" over trunk "TU"; "PQ" is a trunk with the next
     // tree's canopy drawn over it (packed forest); "nm" is canopy the player walks behind;
-    // "h" is a building's roof the player walks behind (the top row of a house).
+    // "h" is a building's roof the player walks behind (the top row of a house). Indoors,
+    // "_" is floor, "=" wall and "W" the exit mat.
     static readonly Dictionary<char, (int mt, int col, int elev)> Legend = new()
     {
         ['.'] = (MtFloor, 0, 3), ['#'] = (MtWall, 1, 3), ['h'] = (MtWall, 0, 3), ['g'] = (MtGrass, 0, 3), ['E'] = (MtGrass, 0, 3),
         ['v'] = (MtLedgeS, 1, 3), ['~'] = (MtWater, 0, 1), ['f'] = (MtFlowers, 0, 3), ['s'] = (MtSign, 1, 3),
         ['t'] = (0x1D4, 1, 3), ['u'] = (0x1D5, 1, 3), ['T'] = (0x1DC, 1, 3), ['U'] = (0x1DD, 1, 3),
         ['P'] = (0x1E4, 1, 3), ['Q'] = (0x1E5, 1, 3), ['n'] = (0x1CE, 0, 3), ['m'] = (0x1CF, 0, 3),
+        ['_'] = (MtIndoorFloor, 0, 3), ['='] = (MtIndoorWall, 1, 3), ['W'] = (MtMat, 0, 3),
     };
 
     readonly byte[] _ewram = new byte[0x40000], _iwram = new byte[0x8000], _rom = new byte[0x400000];
@@ -60,6 +77,9 @@ public sealed class FakeEmerald : ICore
     bool _menuPending;
     HashSet<(int, int)> _encounterTiles = new();
     uint _rng = 12345;
+    IEnumerator<bool>? _sequence;   // a multi-frame game sequence (a warp), stepped once per frame
+    bool _fadeToggle;
+    int _fadeFinishing;
 
     public uint Frame { get; private set; }
     public int? MenuResult { get; private set; }
@@ -115,23 +135,30 @@ public sealed class FakeEmerald : ICore
             [MtLedgeS] = mb["MB_JUMP_SOUTH"], [MtWater] = mb["MB_POND_WATER"],
         };
         foreach (var (mt, beh) in attrs) W16(RomAttrP + (uint)mt * 2, beh);
+        W16(RomAttrS + (MtDoor - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
+        W16(RomAttrB + MtMat * 2, mb["MB_SOUTH_ARROW_WARP"]);
         uint general = S["gTileset_General"];   // the primary tileset lives where the real one does
         W32(general + 0x10, RomAttrP);
         W32(RomTilesetS + 0x10, RomAttrS);
+        W32(RomTilesetB + 0x10, RomAttrB);
         W32(RomLayout + 0x08, RomBorder);
         W32(RomLayout + 0x10, general);
         W32(RomLayout + 0x14, RomTilesetS);
-        // border block: a forest, like Littleroot's (canopy over trunks)
+        W32(RomLayoutIndoor + 0x08, RomBorderIndoor);
+        W32(RomLayoutIndoor + 0x10, RomTilesetB);
+        W32(RomLayoutIndoor + 0x14, RomTilesetS);
+        // border block: a forest, like Littleroot's (canopy over trunks); indoors, dark and impassable
         int[] border = { 0x1D4, 0x1D5, 0x1DC, 0x1DD };
         for (int i = 0; i < 4; i++) W16(RomBorder + (uint)i * 2, border[i] | 1 << 10 | 3 << 12);
-        W32(S["gMapHeader"], RomLayout);
+        for (int i = 0; i < 4; i++) W16(RomBorderIndoor + (uint)i * 2, 1 << 10 | 3 << 12);
     }
 
     static int Pack((int mt, int col, int elev) t) => t.mt | t.col << 10 | t.elev << 12;
 
-    void LoadMap(FakeMapSpec spec, (int x, int y) start)
+    void LoadMap(FakeMapSpec spec, (int x, int y) start, Dir facing = Dir.South)
     {
         _spec = spec;
+        W32(S["gMapHeader"], spec.Indoor ? RomLayoutIndoor : RomLayout);
         int h = spec.Rows.Length, w = spec.Rows[0].Length, O = G.MapOffset;
         _bw = w + 2 * O + 1;
         _bh = h + 2 * O;
@@ -176,7 +203,7 @@ public sealed class FakeEmerald : ICore
         W8(Sb1 + 4, spec.Group);
         W8(Sb1 + 5, spec.Num);
         for (int slot = 0; slot < G.ObjectEventsCount; slot++) Write(Obj(slot), new byte[G.ObjectEventSize]);
-        SetObj(0, 0xFF, 0, start.x, start.y, Dir.South, player: true);
+        SetObj(0, 0xFF, 0, start.x, start.y, facing, player: true);
         for (int i = 0; i < spec.Npcs.Count; i++)
             SetObj(i + 1, spec.Npcs[i].LocalId, spec.Npcs[i].Gfx, spec.Npcs[i].X, spec.Npcs[i].Y, spec.Npcs[i].Facing);
         Array.Clear(_npcStep);
@@ -308,6 +335,11 @@ public sealed class FakeEmerald : ICore
     void Simulate(uint fresh, uint held)
     {
         uint pa = S["gPlayerAvatar"];
+        if (_sequence != null)
+        {
+            if (_sequence.MoveNext()) return;
+            _sequence = null;
+        }
         if (_encounterFrames > 0)
         {
             if (--_encounterFrames == 0) W32(S["gMain"] + 4, S["CB2_Overworld"] | 1);
@@ -370,6 +402,7 @@ public sealed class FakeEmerald : ICore
         var dirs = KeyDirs.Where(k => (held & k.key) != 0).Select(k => k.dir).ToList();
         if (dirs.Count == 0) return;
         var dir = dirs[0];
+        if (Facing == dir && TryWarp(x, y, dir)) return;
         if (Facing != dir && !wasMoving)
         {
             // turn in place only from a standstill; mid-walk the player just changes direction
@@ -397,6 +430,157 @@ public sealed class FakeEmerald : ICore
         W8(pa + 3, 1);
         _stepFrames = (held & Keys.B) != 0 ? 8 : 16;
     }
+
+    /// <summary>Metatile behavior at map (x, y), from the current layout's tileset attributes.</summary>
+    int Behavior(int x, int y)
+    {
+        int mt = Tile(x, y) & G.GridMetatileMask;
+        uint layout = U32(S["gMapHeader"]);
+        uint tileset = U32(layout + (mt < G.MetatilesInPrimary ? 0x10u : 0x14u));
+        return U16(U32(tileset + 0x10) + (uint)(mt % G.MetatilesInPrimary) * 2) & 0xFF;
+    }
+
+    // -- warps ----------------------------------------------------------------------
+    // As in field_control_avatar.c / field_screen_effect.c: walking up into a door runs
+    // DoDoorWarp (the door opens, the player walks into the doorway and is hidden), walking
+    // down on an exit mat runs DoWarp. Both fade to black, wait for the music, then
+    // WarpIntoMap and the map load (CB2_LoadMap -> CB2_DoChangeMap -> CB2_LoadMap2 ->
+    // CB2_Overworld), and arrive with FieldCB_DefaultWarpExit: a fade in from black, then
+    // Task_ExitDoor (walk out of the door) or Task_ExitNonDoor. Field controls are locked,
+    // with no script running, the whole time. Each yield ends one frame; the value says
+    // whether the game finished that frame's work (map loads run over several frames).
+
+    bool TryWarp(int x, int y, Dir dir)
+    {
+        if (dir == Dir.North && _spec.Warps.TryGetValue((x, y - 1), out var door) && Behavior(x, y - 1) == _d.Mb["MB_ANIMATED_DOOR"])
+            return Start(EnterDoor(door, x, y - 1));
+        if (dir == Dir.South && _spec.Warps.TryGetValue((x, y), out var mat) && Behavior(x, y) == _d.Mb["MB_SOUTH_ARROW_WARP"])
+            return Start(Warp(mat));
+        return false;
+    }
+
+    bool Start(IEnumerable<bool> sequence)
+    {
+        _sequence = sequence.GetEnumerator();
+        if (!_sequence.MoveNext()) _sequence = null;
+        return true;
+    }
+
+    static IEnumerable<bool> Frames(int n)
+    {
+        for (int i = 0; i < n; i++) yield return true;
+    }
+
+    IEnumerable<bool> EnterDoor(FakeWarp warp, int doorX, int doorY)
+    {
+        LockControls(true);
+        foreach (var f in Frames(8)) yield return f;                    // the door opens
+        foreach (var f in WalkPlayer(doorX, doorY)) yield return f;     // into the doorway
+        SetInvisible(Obj(0), true);                                     // hidden as the door closes
+        foreach (var f in Frames(8)) yield return f;
+        foreach (var f in Warp(warp)) yield return f;
+    }
+
+    IEnumerable<bool> Warp(FakeWarp warp)
+    {
+        LockControls(true);
+        BeginFade(0, 16);
+        yield return true;
+        while (StepFade()) yield return true;
+        foreach (var f in Frames(6)) yield return f;                    // the old map's music fades out
+        // WarpIntoMap: the save block and the map header name the new map, but the map buffer
+        // and the objects stay the old map's until CB2_LoadMap2 loads it
+        var facing = Facing;
+        W8(Sb1 + 4, warp.To.Group);
+        W8(Sb1 + 5, warp.To.Num);
+        W32(S["gMapHeader"], warp.To.Indoor ? RomLayoutIndoor : RomLayout);
+        SetCallback2("CB2_LoadMap");
+        yield return true;
+        LockControls(false);                                            // CB2_LoadMap unlocks
+        SetCallback2("CB2_DoChangeMap");
+        yield return true;
+        ResetFade();                                                    // CB2_DoChangeMap: ResetPaletteFade
+        SetCallback2("CB2_LoadMap2");
+        yield return true;
+        LoadMap(warp.To, (warp.X, warp.Y), facing);                     // DoMapLoadLoop: one long call ...
+        yield return false;                                             // ... that runs over the next frames
+        yield return false;
+        bool door = Behavior(warp.X, warp.Y) == _d.Mb["MB_ANIMATED_DOOR"];
+        BeginFade(16, 0);                                               // FieldCB_DefaultWarpExit
+        LockControls(true);
+        SetCallback2("CB2_Overworld");
+        yield return true;
+        if (door) SetInvisible(Obj(0), true);                           // Task_ExitDoor: hidden while fading in
+        while (StepFade()) yield return true;
+        if (door)
+        {
+            SetInvisible(Obj(0), false);
+            foreach (var f in WalkPlayer(warp.X, warp.Y + 1)) yield return f;   // out of the door
+            foreach (var f in Frames(8)) yield return f;                // the door closes
+        }
+        LockControls(false);
+    }
+
+    /// <summary>A scripted one-tile walk (a held WALK_NORMAL movement), which ignores collision.</summary>
+    IEnumerable<bool> WalkPlayer(int tx, int ty)
+    {
+        uint b = Obj(0), pa = S["gPlayerAvatar"];
+        var (x, y) = PlayerPos;
+        SetFacing(b, G.FromVec(tx - x, ty - y));
+        SetCoords(b + 0x14, x, y);
+        SetCoords(b + 0x10, tx, ty);
+        W8(pa + 3, 1);
+        foreach (var f in Frames(16)) yield return f;
+        SetCoords(b + 0x14, tx, ty);
+        W8(pa + 3, 0);
+    }
+
+    void LockControls(bool on) => W8(S["sLockFieldControls"], on ? 1 : 0);
+    void SetCallback2(string name) => W32(S["gMain"] + 4, S[name] | 1);
+    void SetInvisible(uint b, bool on) => W8(b + 1, on ? U8(b + 1) | 0x20 : U8(b + 1) & ~0x20);
+
+    // gPaletteFade (struct PaletteFadeControl): u32 selected palettes; at +4 a u16 holding
+    // delayCounter:6, y:5, targetY:5; at +6 blendColor:15, active:1; at +8 yDec (bit 6) and mode.
+    uint FadeAddr => S["gPaletteFade"];
+
+    /// <summary>BeginNormalPaletteFade(PALETTES_ALL, 0, from, to, RGB_BLACK).</summary>
+    void BeginFade(int from, int to)
+    {
+        W32(FadeAddr, 0xFFFFFFFF);
+        W16(FadeAddr + 4, from << 6 | to << 11);
+        W16(FadeAddr + 6, 0x8000);
+        W16(FadeAddr + 8, from > to ? 1 << 6 : 0);
+        _fadeToggle = false;
+        _fadeFinishing = 0;
+    }
+
+    /// <summary>One UpdateNormalPaletteFade: y moves by 2 every other frame (BG and OBJ
+    /// palettes take turns); at the target it clears the palette mask, keeps y, and stays
+    /// active for 5 more frames. Returns whether the fade is still active.</summary>
+    bool StepFade()
+    {
+        int w = U16(FadeAddr + 4), c = U16(FadeAddr + 6);
+        if ((c & 0x8000) == 0) return false;
+        if (U32(FadeAddr) == 0)
+        {
+            if (_fadeFinishing++ < 4) return true;
+            W16(FadeAddr + 6, c & 0x7FFF);
+            return false;
+        }
+        _fadeToggle = !_fadeToggle;
+        if (_fadeToggle) return true;
+        int y = (w >> 6) & 31, target = (w >> 11) & 31;
+        if (y == target)
+        {
+            W32(FadeAddr, 0);
+            return true;
+        }
+        y = y < target ? Math.Min(y + 2, target) : Math.Max(y - 2, target);
+        W16(FadeAddr + 4, w & 0x3F | y << 6 | target << 11);
+        return true;
+    }
+
+    void ResetFade() => Write(FadeAddr, new byte[12]);
 
     uint Rand() { _rng = _rng * 1103515245 + 12345; return (_rng >> 16) & 0x7FFF; }
 
@@ -449,9 +633,26 @@ public sealed class FakeEmerald : ICore
     /// <summary>A small Littleroot-like playground for the demo (hand-drawn, not the game's map):
     /// forest edges with a gap north to Route 101, Littleroot's two houses where the real town
     /// has them (with their real metatiles and mailboxes), a lab, flower beds and a pond.
-    /// Route 101 has tall grass with wild encounters.</summary>
+    /// Route 101 has tall grass with wild encounters. Brendan's house (the left one) has a
+    /// door: walk up into it to go inside, and down on the mat to come back out.</summary>
     public static FakeEmerald Demo(int gender = 0)
     {
+        var house = new FakeMapSpec
+        {
+            Rows = new[]
+            {
+                "===========",
+                "=_________=",
+                "=_________=",
+                "=_________=",
+                "=_________=",
+                "=_________=",
+                "=_________=",
+                "====W======",
+            },
+            Group = 1, Num = 0, Indoor = true,   // LITTLEROOT_TOWN_BRENDANS_HOUSE_1F
+            Npcs = { new FakeNpc(1, 6, 3, Gfx: 129, Text: "Welcome home!\fStand on the mat and walk down to go back out.") },
+        };
         var route = new FakeMapSpec
         {
             Rows = new[]
@@ -506,6 +707,8 @@ public sealed class FakeEmerald : ICore
             Houses = { (2, 4, false), (13, 4, true) },   // Brendan's and May's, as in the real town
             North = route,
         };
+        town.Warps[(5, 8)] = new FakeWarp(house, 4, 7);   // Brendan's front door -> the mat inside
+        house.Warps[(4, 7)] = new FakeWarp(town, 5, 8);   // the mat -> out of the front door
         return new FakeEmerald(town, (8, 9), gender: gender);
     }
 }

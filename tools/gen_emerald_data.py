@@ -26,7 +26,7 @@ SYMBOLS = [
     # code addresses compared against gMain.callback2 and task funcs; the rest also name
     # the current screen in snapshots (Snapshot.Screen, the client's status panel)
     "CB1_Overworld", "CB2_Overworld", "BattleMainCB2", "CB2_InitBattle", "CB2_LoadMap",
-    "CB2_DoChangeMap", "CB2_MainMenu", "CB2_InitTitleScreen",
+    "CB2_DoChangeMap", "CB2_LoadMap2", "CB2_ChangeMapMain", "CB2_MainMenu", "CB2_InitTitleScreen",
     "Task_HandleYesNoInput", "Task_HandleMultichoiceInput", "StartMenuTask", "Task_DrawFieldMessage",
 ]
 

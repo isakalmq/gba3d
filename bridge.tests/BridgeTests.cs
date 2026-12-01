@@ -181,6 +181,50 @@ public class BridgeTests
         Assert.True(fake.PlayerPos.y < 9);
     }
 
+    /// <summary>Hold keys until the snapshot satisfies <paramref name="done"/>, recording every frame.</summary>
+    static void Until(EmeraldHost host, uint keys, System.Func<Snapshot, bool> done, List<FrameResult> seen, int max = 400)
+    {
+        for (int i = 0; i < max; i++)
+        {
+            seen.Add(host.Step(keys));
+            if (done(host.Snapshot)) return;
+        }
+        Assert.Fail($"timed out holding {keys:x}: {host.Snapshot.Mode} {host.Snapshot.Screen} at {host.Snapshot.Player}");
+    }
+
+    /// <summary>From the demo's start, walk to below Brendan's door, then up into it.</summary>
+    static List<FrameResult> EnterBrendansHouse(EmeraldHost host)
+    {
+        var seen = new List<FrameResult>();
+        Until(host, Keys.Left, s => s.Player is { X: 5 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.Mode != Mode.Overworld, seen);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);   // the warp plays out by itself
+        return seen;
+    }
+
+    [Fact]
+    public void DoorWarpLoadsTheMapInTransitionModeAndComesBackOut()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var seen = EnterBrendansHouse(host);
+        Assert.Equal("LITTLEROOT_TOWN_BRENDANS_HOUSE_1F", host.Snapshot.MapName);
+        Assert.Equal((4, 7, Dir.North), (host.Snapshot.Player!.X, host.Snapshot.Player.Y, host.Snapshot.Player.Facing));
+        // the game's map load runs through these callbacks; none of them is a SCREEN
+        var screens = seen.Select(r => r.Snapshot.Screen).ToHashSet();
+        Assert.Superset(new HashSet<string> { "CB2_LoadMap", "CB2_DoChangeMap", "CB2_LoadMap2" }, screens);
+        Assert.DoesNotContain(seen, r => r.Snapshot.Mode == Mode.Screen);
+        Assert.Contains(seen, r => r.Events.Any(e => e.Kind == "map_changed"));
+
+        // back out: walk down on the mat (turning first), arrive in the doorway and step out of it
+        seen.Clear();
+        Until(host, Keys.Down, s => s.Mode != Mode.Overworld, seen);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);
+        Assert.Equal("LITTLEROOT_TOWN", host.Snapshot.MapName);
+        Assert.Equal((5, 9, Dir.South), (host.Snapshot.Player!.X, host.Snapshot.Player.Y, host.Snapshot.Player.Facing));
+        Assert.DoesNotContain(seen, r => r.Snapshot.Mode == Mode.Screen);
+    }
+
     [Fact]
     public void ReplacementAndEvents()
     {

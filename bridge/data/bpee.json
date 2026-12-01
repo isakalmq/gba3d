@@ -110,6 +110,14 @@
    "addr": 135492096,
    "size": 260
   },
+  "CB2_LoadMap2": {
+   "addr": 134766588,
+   "size": 40
+  },
+  "CB2_ChangeMapMain": {
+   "addr": 135492052,
+   "size": 22
+  },
   "CB2_MainMenu": {
    "addr": 134411952,
    "size": 22
