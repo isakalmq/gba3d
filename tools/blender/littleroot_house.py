@@ -1,11 +1,11 @@
-# Littleroot Town's house (Brendan's; May's is its mirror image) and mailbox as low-poly
-# models for the 3D layer, built entirely from code so they can be tweaked and rebuilt:
+# Littleroot Town's house (Brendan's; May's is its mirror image) as a low-poly model for
+# the 3D layer, built entirely from code so it can be tweaked and rebuilt:
 #
 #   blender -b --factory-startup -P tools/blender/littleroot_house.py
 #
-# writes godot/assets/littleroot/littleroot_house.glb and littleroot_mailbox.glb (then run
-# `make godot` to import them). Options after `--`: an output directory, and
-# `--blend FILE` to also save the scene. tools/blender/preview.py renders them for review.
+# writes godot/assets/littleroot/littleroot_house.glb (then run `make godot` to import
+# it). Options after `--`: an output directory, and
+# `--blend FILE` to also save the scene. tools/blender/preview.py renders it for review.
 # Tested with Blender 4.5 LTS.
 #
 # Units are map tiles (1 Blender unit = 1 tile = 1 Godot unit). Blender is Z-up and the
@@ -14,7 +14,6 @@
 #   X [-2.5, 2.5]  (map columns x0 .. x0+4; the door is column x0+3, X [0.5, 1.5])
 #   Y [-2, 2]      (map rows y0+1 .. y0+4; the row above, y0, is roof you walk behind)
 # where (x0, y0) is the top-left of the house's 5x5 block (MapFeatures.HouseDoorRight).
-# The mailbox's origin is the centre of its tile, at ground level.
 import bpy
 import math
 import os
@@ -50,10 +49,6 @@ PALETTE = {
     "fascia":     ((78, 82, 108), 0.7),
     "stone":      ((142, 144, 154), 0.9),
     "step":       ((176, 176, 180), 0.9),
-    "mb_body":    ((214, 226, 240), 0.5),
-    "mb_blue":    ((71, 115, 174), 0.5),
-    "mb_red":     ((206, 64, 60), 0.5),
-    "mb_post":    ((129, 132, 140), 0.7),
 }
 
 
@@ -407,43 +402,17 @@ def house():
     return b
 
 
-def mailbox():
-    """The mailbox beside the door (tile x0+5, y0+4): origin at the centre of its tile."""
-    b = Builder("LittlerootMailbox")
-    b.aabb((-0.08, -0.08, 0), (0.08, 0.08, 0.5), "mb_post")
-    b.aabb((-0.16, -0.16, 0), (0.16, 0.16, 0.06), "mb_post")
-    # body: a box with a rounded top, seen front-on in the sprite
-    w, d, h0 = 0.56, 0.42, 0.5
-    prof = [(-w / 2, -d / 2, h0), (w / 2, -d / 2, h0), (w / 2, -d / 2, h0 + 0.3)]
-    for k in range(1, 8):
-        a = math.pi * k / 8
-        prof.append((w / 2 * math.cos(a), -d / 2, h0 + 0.3 + w / 2 * math.sin(a) * 0.6))
-    prof.append((-w / 2, -d / 2, h0 + 0.3))
-    b.prism(prof, (0, 1, 0), d, "mb_body")
-    # front: blue arched slot plate and a red band
-    b.aabb((-0.17, -d / 2 - 0.02, h0 + 0.26), (0.17, -d / 2, h0 + 0.42), "mb_blue")
-    b.aabb((-0.12, -d / 2 - 0.035, h0 + 0.31), (0.12, -d / 2 - 0.01, h0 + 0.35), "frame")
-    b.aabb((-0.2, -d / 2 - 0.02, h0 + 0.1), (0.2, -d / 2, h0 + 0.16), "mb_red")
-    # red flag on the side
-    b.aabb((w / 2, 0.02, h0 + 0.2), (w / 2 + 0.03, 0.06, h0 + 0.55), "mb_red")
-    b.aabb((w / 2, 0.02, h0 + 0.45), (w / 2 + 0.03, 0.2, h0 + 0.55), "mb_red")
-    return b
-
-
 def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     materials = {k: make_material(k, rgb, r) for k, (rgb, r) in PALETTE.items()}
     h = house().build(materials)
-    m = mailbox().build(materials)
-    for ob, name in ((h, "littleroot_house"), (m, "littleroot_mailbox")):
-        print(f"{ob.name}: {len(ob.data.vertices)} verts, {len(ob.data.polygons)} faces, "
-              f"{sum(len(p.vertices) - 2 for p in ob.data.polygons)} tris, dims {tuple(round(x, 2) for x in ob.dimensions)}")
-        bpy.ops.object.select_all(action="DESELECT")
-        ob.select_set(True)
-        bpy.ops.export_scene.gltf(filepath=os.path.abspath(os.path.join(OUT, name + ".glb")), use_selection=True,
-                                  export_format="GLB", export_yup=True, export_apply=True)
+    print(f"{h.name}: {len(h.data.vertices)} verts, {len(h.data.polygons)} faces, "
+          f"{sum(len(p.vertices) - 2 for p in h.data.polygons)} tris, dims {tuple(round(x, 2) for x in h.dimensions)}")
+    bpy.ops.object.select_all(action="DESELECT")
+    h.select_set(True)
+    bpy.ops.export_scene.gltf(filepath=os.path.abspath(os.path.join(OUT, "littleroot_house.glb")), use_selection=True,
+                              export_format="GLB", export_yup=True, export_apply=True)
     if BLEND:
-        m.location = (3.0, -1.5, 0)     # beside the door, as in the town
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(BLEND))
 
 

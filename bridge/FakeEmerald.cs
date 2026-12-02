@@ -664,7 +664,7 @@ public sealed class FakeEmerald : ICore
 
     /// <summary>A small Littleroot-like playground for the demo (hand-drawn, not the game's map):
     /// forest edges with a gap north to Route 101, Littleroot's two houses where the real town
-    /// has them (with their real metatiles and mailboxes), a lab, flower beds and a pond.
+    /// has them (with their real metatiles and the signs beside their doors), a lab, flower beds and a pond.
     /// Route 101 has tall grass with wild encounters. Brendan's house (the left one) has a
     /// door: walk up into it to go inside, and down on the mat to come back out.</summary>
     public static FakeEmerald Demo(int gender = 0)

@@ -1,7 +1,7 @@
 // Optional 3D layer: a 3D mirror of the overworld built from the same map grid and
 // Presentation as the 2D view. Trees, flowers, signs and tall grass are dressed with
 // Kenney Nature Kit models (CC0) at the places MapFeatures finds them. Littleroot's two
-// houses and their mailboxes are our own models (assets/littleroot, built in Blender by
+// houses are our own model (assets/littleroot, built in Blender by
 // tools/blender/littleroot_house.py); other buildings are still boxes. People are
 // animated Quaternius characters (CC0) chosen by sprite in
 // Characters.cs, or capsules for sprites without one. Right-click an adjacent NPC or tile to interact.
@@ -227,9 +227,6 @@ public partial class World3D : Node3D
                     PlaceScene("littleroot_house", new Transform3D(basis, new Vector3(x + MapFeatures.HouseSize / 2f, fh, y + 3)));
                     break;
                 }
-                case FeatureKind.Mailbox:
-                    PlaceScene("littleroot_mailbox", new Transform3D(Basis.Identity, centre));
-                    break;
                 case FeatureKind.TallGrass:
                     for (int i = 0; i < 3; i++)
                     {
