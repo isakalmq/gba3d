@@ -7,11 +7,12 @@
 # tools/blender/interior/preview.py renders it for review (with --wall).
 #
 # The GBA sprite is a 15x10 px frame: a dark navy moulding, a mid-blue inner lip and an
-# 11x6 px pale-blue picture of a gold shape with pink and white accents. Here that is a
-# rounded, painted-wood moulding with a bevelled blue slip round a varnished painting: an
-# original illustration (textures/picture_art.jpg, see its .json) of a round golden bird
-# with a pink wing, trailing a long stem that ends in a white and pink blossom, which reads
-# like the sprite at a glance.
+# 11x6 px picture: a map of Hoenn, olive-gold land on a pale-blue sea with pink towns. Here
+# that is a rounded, painted-wood moulding with a bevelled blue slip round a varnished
+# poster (textures/picture_art.jpg, see its .json): an illustrated town map of Hoenn in the
+# sprite's colours: the western mainland with Mt. Chimney smoking in the north and its arm
+# reaching east, the islands of the eastern sea (Mossdeep, Sootopolis's crater, Ever
+# Grande) and Dewford off the south-west; no text.
 #
 # Units are tiles. The origin is on the wall's surface (local Y = 0; the picture sticks out
 # towards -Y, at most DEPTH), at floor level, centred in X; the picture's middle hangs at
