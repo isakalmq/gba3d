@@ -142,8 +142,8 @@ def main():
     # pink studs in the four diagonal notches
     for k, a in enumerate((45, 135, 225, 315)):
         t = math.radians(a)
-        r = rim_radius(t) + 0.008
-        parts.append(kit.sphere(f"stud{k}", 0.034, (r * math.cos(t), RIM_BACK - 0.55 * RIM_DEPTH, Z_CENTRE + r * math.sin(t)),
+        r = rim_radius(t) - 0.002
+        parts.append(kit.sphere(f"stud{k}", 0.034, (r * math.cos(t), RIM_BACK - 0.62 * RIM_DEPTH, Z_CENTRE + r * math.sin(t)),
                                 pink_m, segments=18, rings=10, scale=(1, 0.8, 1)))
     ob = kit.join(parts, "wall_clock")
     kit.export([ob], "wall_clock", out, blend)

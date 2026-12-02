@@ -14,7 +14,9 @@
 # the room is towards -Y), at floor level, in the middle of the doorway. The room shell
 # leaves a 1.4 x 2.0 hole through its 0.2-thick wall: X [-0.7, 0.7], Z [0, 2.0],
 # Y [0, 0.2]. The casing sticks out of the wall by at most 0.05; the stairwell runs from
-# Y = 0.2 to Y = 2.45 and down to Z = -1.3, all closed so nothing shows through.
+# Y = 0.2 to Y = 2.35 and down to Z = -1.55, all closed so nothing shows through. Its
+# outside (the top of the ceiling, the outer faces) is near-black, like the GBA's void
+# beyond the map, since the game's camera can look over the wall onto it.
 #
 # On the GBA the doorway is a dark slate rectangle with the top two steps showing. The
 # game's ambient light would light the inside of the well as brightly as the room, so the
@@ -237,6 +239,12 @@ wood(kit.box_minmax("head", (-HW - CW - 0.015, -0.042, OH), (HW + CW + 0.015, Y_
                     frame_m, bevel=0.008))
 wood(kit.box_minmax("cap", (-HW - CW - 0.04, -0.05, OH + CW + 0.01), (HW + CW + 0.04, Y_IN, OH + CW + 0.045),
                     frame_m, bevel=0.012, segments=4))
+# a slim bead along the inside edge of the casing (the sprite's inner highlight line)
+BEAD = 0.011
+for sx in (-1, 1):
+    wood(kit.cylinder(f"bead{sx}", BEAD, OH - 0.17 + BEAD, (sx * (HW + BEAD * 0.6), -0.036, 0.17 + (OH - 0.17 + BEAD) / 2),
+                      frame_m, segments=10))
+wood(kit.cylinder("bead_head", BEAD, 2 * HW + 2.2 * BEAD, (0, -0.036, OH + BEAD * 0.6), frame_m, segments=10, axis="X"))
 wood(kit.box_minmax("head_jamb", (-HW, -0.004, OH - LINE), (HW, WALL_T + 0.01, OH), frame_m, bevel=0.003))
 # threshold: a low saddle across the doorway
 wood(kit.box_minmax("threshold", (-HW + 0.004, -0.045, -0.02), (HW - 0.004, Y1 + 0.025, 0.015),

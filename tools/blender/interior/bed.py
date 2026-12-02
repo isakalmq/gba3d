@@ -43,9 +43,10 @@ DRAPE_R = MAT_R + DUVET_T             # radius the duvet bends with over the mat
 DUVET_Z = MAT_Z1 + DUVET_T            # top of the duvet
 FOOT_FLAT = MAT_Y0 + MAT_R            # where the duvet starts to bend down at the foot
 FOLD_Y = 0.40                         # the turned-back top edge
-FOLD_R = 0.038                        # radius of the fold
 RETURN = 0.22                         # how far the turned-back band reaches down the bed
 HANG = 0.20                           # how far the duvet hangs below the mattress edge
+HANG_BAND = 0.15                      # ... and the turned-back band
+CORNER_P = 6                          # foot corners: superellipse exponent (2 = round, hangs low)
 FLARE = 0.04                          # outward flare of the hanging part (per unit down)
 BEND = math.pi * DRAPE_R / 2
 REACH = BEND + HANG                   # cloth beyond the flat top, measured on the cloth
@@ -59,7 +60,7 @@ M = {
     "white": kit.material("duvet", tex=COTTON, tint="#fcfaff", rough=0.88, bump=1.6),
     "side": kit.material("duvet_side", tex=COTTON, tint="#e3d9f6", rough=0.88, bump=1.6),
     "stripe": kit.material("stripe", tex=COTTON, tint="#ffc24a", rough=0.85, bump=1.6),
-    "sheet": kit.material("sheet", tex=COTTON, tint="#eef3fd", rough=0.9, bump=1.2),
+    "sheet": kit.material("sheet", tex=COTTON, tint="#f3f6fd", rough=0.9, bump=1.2),
     "pillow": kit.material("pillow", tex=COTTON, tint="#f7faff", rough=0.88, bump=1.2),
     "piping": kit.material("piping", tex=COTTON, tint="#a9cdf2", rough=0.8, bump=1.0),
     "metal": kit.material("frame", base="#a2a5c3", rough=0.32),
@@ -80,22 +81,22 @@ def bend(d, r):
 
 
 def layer(t):
-    """(y on the bed, height above the duvet top, cloth past the foot edge) at t along the
-    cloth's length: t < 0 hangs over the foot, 0..LEN_FLAT lies on top, then the cloth
-    folds back (FOLD_R) and runs back down the bed on top of itself for RETURN."""
+    """(y on the bed, height above the duvet's top surface, cloth past the foot edge, hang)
+    at t along the cloth's length. The duvet: t < 0 hangs over the foot, 0..LEN_FLAT lies
+    on top. The turned-back band: t in LEN_FLAT..ROLL_END rolls round the duvet's cut edge
+    (from its underside, radius DUVET_T), then runs back down the bed on top of it."""
     if t < 0:
-        return FOOT_FLAT, 0.0, -t
+        return FOOT_FLAT, 0.0, -t, HANG
     if t <= LEN_FLAT:
-        return FOOT_FLAT + t, 0.0, 0.0
-    if t <= LEN_FLAT + math.pi * FOLD_R:
-        ph = (t - LEN_FLAT) / FOLD_R
-        return FOLD_Y + FOLD_R * math.sin(ph), FOLD_R * (1 - math.cos(ph)), 0.0
-    s = t - LEN_FLAT - math.pi * FOLD_R
-    # the band settles from the fold's height onto the duvet beneath it
-    return FOLD_Y - s, DUVET_T + (2 * FOLD_R - DUVET_T) * math.exp(-s / 0.05), 0.0
+        return FOOT_FLAT + t, 0.0, 0.0, HANG
+    if t <= ROLL_END:
+        ph = (t - LEN_FLAT) / DUVET_T
+        return FOLD_Y + DUVET_T * math.sin(ph), -DUVET_T * math.cos(ph), 0.0, HANG_BAND
+    return FOLD_Y - (t - ROLL_END), DUVET_T, 0.0, HANG_BAND
 
 
 LEN_FLAT = FOLD_Y - FOOT_FLAT
+ROLL_END = LEN_FLAT + math.pi * DUVET_T
 
 
 def puff(x, y):
@@ -105,23 +106,36 @@ def puff(x, y):
     return k * e * (0.028 + 0.004 * math.sin(7.0 * y + 2.0 * x) + 0.002 * math.sin(13.0 * x - 5.0 * y))
 
 
+def past_edge(u, t):
+    """How far past the flat top (u, t) is, on the parameter grid, and which way."""
+    dx = max(0.0, abs(u) - FLAT_W)
+    dy = max(0.0, -t)
+    sx = 1.0 if u >= 0 else -1.0
+    if dx > 0 and dy > 0:
+        # a foot corner: a superellipse rather than a circle, so the corner hangs only a
+        # little lower than the sides instead of dropping like a cone
+        d = (dx ** CORNER_P + dy ** CORNER_P) ** (1 / CORNER_P)
+        n = math.hypot(dx, dy)
+        return d, sx * dx / n, -dy / n
+    if dy > 0:
+        return dy, 0.0, -1.0
+    return dx, sx, 0.0
+
+
 def cloth_point(u, t):
-    y0, lift, dy = layer(t)
+    y0, lift, _, hang = layer(t)
     r, top = DRAPE_R + lift, DUVET_Z + lift
     sx = 1.0 if u >= 0 else -1.0
     ax = min(abs(u), FLAT_W)
-    dx = max(0.0, abs(u) - FLAT_W)
     top += puff(sx * ax, y0)
-    if dy > 0:
-        d = math.hypot(dx, dy)                      # round the foot corners like a cone
-        ox, oy = (sx * dx / d, -dy / d) if d > 0 else (0.0, -1.0)
-    else:
-        d, ox, oy = dx, sx, 0.0
+    d, ox, oy = past_edge(u, min(t, 0.0) if t < 0 else 1.0)
+    # every layer's hem ends `hang` below its bend, wherever the grid ends
+    d *= (math.pi * r / 2 + hang) / REACH
     out, down = bend(d, r)
     x, y, z = sx * ax + ox * out, y0 + oy * out, top - down
-    hang = max(0.0, d - math.pi * r / 2)
-    if hang > 0:                                    # soft vertical folds in the hanging part
-        w = 0.008 * (hang / HANG) * math.sin(2 * math.pi * (x + y) / 0.24 + 0.7)
+    below = max(0.0, d - math.pi * r / 2)
+    if below > 0:                                   # soft vertical folds in the hanging part
+        w = 0.008 * (below / HANG) * math.sin(2 * math.pi * (x + y) / 0.24 + 0.7)
         x, y = x + ox * w, y + oy * w
     return (x, y, z), d
 
@@ -171,12 +185,11 @@ def cloth(name, us, ts, flip=False):
 
 def cloth_kind(u, t):
     if t > LEN_FLAT:
-        s = t - LEN_FLAT - math.pi * FOLD_R
+        s = t - ROLL_END
         if s < 0 or any(a <= s < b for a, b in STRIPES):
             return "stripe"
-    dx = max(0.0, abs(u) - FLAT_W)
-    dy = max(0.0, -t)
-    return "side" if math.hypot(dx, dy) > SIDE_FROM else "white"
+    d, _, _ = past_edge(u, t)
+    return "side" if d > SIDE_FROM else "white"
 
 
 def ramp(a, b, n):
@@ -194,10 +207,9 @@ def merged(*lists):
 past_edge = merged(ramp(0, BEND, 7)[1:], ramp(BEND, REACH, 6)[1:], [SIDE_FROM])
 us = [-(FLAT_W + d) for d in reversed(past_edge)] + ramp(-FLAT_W, FLAT_W, 14) + [FLAT_W + d for d in past_edge]
 duvet = cloth("duvet", us, [-d for d in reversed(past_edge)] + ramp(0, LEN_FLAT, 18))
-f0 = LEN_FLAT + math.pi * FOLD_R
-band = cloth("duvet_fold", us, merged(ramp(LEN_FLAT, f0, 7),
-                                      [f0 + s for s in ramp(0, RETURN, 9)],
-                                      [f0 + v for st in STRIPES for v in st]), flip=True)
+band = cloth("duvet_fold", us, merged(ramp(LEN_FLAT, ROLL_END, 8),
+                                      [ROLL_END + s for s in ramp(0, RETURN, 9)],
+                                      [ROLL_END + v for st in STRIPES for v in st]), flip=True)
 
 # -- mattress (in its fitted sheet) and pillow --------------------------------------------
 mattress = kit.box_minmax("mattress", (-MAT_X, MAT_Y0, MAT_Z0), (MAT_X, MAT_Y1, MAT_Z1), M["sheet"],
