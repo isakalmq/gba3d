@@ -166,7 +166,7 @@ for i, p in enumerate(PORTS):
                                (PORT_R + 0.004, 0.003), (PORT_R, 0.003), (PORT_R, -0.003)],
                   loc=(p.x, P_FACE, p.z), mat=M["grey"], segments=32, axis="Y"), uv=0)
     # the hole goes through the panel to the body's face: dark at the bottom
-    add(kit.cylinder("port_floor", PORT_R + 0.001, 0.002, (p.x, front - 0.001, p.z), M["hole"], segments=32,
+    add(kit.cylinder("port_floor", PORT_R + 0.001, 0.002, (p.x, front - 0.001, p.z), M["hole"], segments=20,
                      axis="Y"), uv=0)
     for k in range(i + 1):
         add(kit.cylinder("dot", 0.0028, 0.002, (p.x + (k - i / 2) * 0.009, P_FACE - 0.0005, p.z + 0.036),
@@ -209,7 +209,7 @@ def pad_body():
     """The pad's shell at life size around its own middle (+y = the cable end, the grips
     point to -y): a wide body, two bulbs under the stick and the buttons, two grips."""
     mb = bpy.data.metaballs.new("pad")
-    mb.resolution = mb.render_resolution = 0.0042
+    mb.resolution = mb.render_resolution = 0.005     # Blender's finest
     mb.threshold = 0.6
 
     def el(kind, co, r, size=(1, 1, 1), ang=0.0):
@@ -235,6 +235,8 @@ def pad_body():
     shell = bpy.data.objects.new("pad", me)
     bpy.context.collection.objects.link(shell)
     me.materials.append(M["body"])
+    dec = shell.modifiers.new("lighter", "DECIMATE")     # the grid is finer than the shape needs
+    dec.ratio = 0.55
     kit.smooth(shell, angle=60)
     return shell
 
