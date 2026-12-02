@@ -11,7 +11,8 @@
 # corner of the 9x8-tile map at floor level, so tile (c, r) is centred on
 # (c + 0.5, -(r + 0.5)). On the GBA, rows 0-1 are the back wall seen face-on; here:
 #   floor      X [0, 9], Y [-8, -2], top at Z = 0: boards running east-west, two per tile
-#              row as on the GBA, with staggered joints, dark gaps and a row of nail heads
+#              row as on the GBA, each one board from wall to wall (no joints, no nails),
+#              with brown-stained chamfered grooves between rows
 #   back wall  inner face at Y = -2, 0.2 thick, 2.5 high, with a 1.4 x 2.0 hole centred on
 #              X = 7.5 for the stairs (stairs.py builds the frame and stairwell)
 #   side walls inner faces at X = 0 and X = 9, 0.2 thick outwards
@@ -47,8 +48,8 @@ VOID_NORTH = 3.0   # how far north (room Y) the black panel behind the back wall
 
 # -- colours: sampled from the GBA screen ----------------------------------------------------
 FLOOR = (206, 198, 82)       # #cec65a board top (a touch less blue: lit wood reads paler)
-GAP = (130, 100, 40)         # #947329 the brown strip between board rows, darkened (shadow)
-NAIL = (82, 82, 107)         # #52526b
+EDGE = (148, 115, 41)        # #947329 the brown strip between board rows
+GAP = (110, 84, 34)          # the same, darker: the bottom of the groove
 WALL = (214, 214, 181)       # #d6d6b5
 WAINSCOT = (181, 181, 165)   # #b5b5a5
 KICK = (82, 82, 107)         # #52526b the dark line at the floor
@@ -75,9 +76,10 @@ WOOD_TEX = "room_floor_wood.jpg"
 # three tones so neighbouring boards differ a little, as real boards do
 wood = [kit.material(f"floor_board_{i}", tex=WOOD_TEX, tint=matched_tint(WOOD_TEX, FLOOR, g),
                      rough=0.55, bump=2.5)
-        for i, g in enumerate([(1.0, 1.0, 1.0), (1.07, 1.06, 1.05), (0.92, 0.93, 0.88)])]
+        for i, g in enumerate([(1.0, 1.0, 1.0), (1.04, 1.035, 1.03), (0.955, 0.96, 0.94)])]
+# the stained chamfers along the boards' edges: the GBA's brown strip between rows
+edge = kit.material("floor_edge", tex=WOOD_TEX, tint=matched_tint(WOOD_TEX, EDGE), rough=0.6, bump=2.5)
 gap = kit.material("floor_gap", GAP, rough=0.9)
-nail = kit.material("nail", NAIL, rough=0.35, metal=0.6)
 plaster = kit.material("wall", tex="room_wall_plaster.jpg", tint=matched_tint("room_wall_plaster.jpg", WALL),
                        rough=0.85, bump=1.5)
 wainscot = kit.material("wainscot", WAINSCOT, rough=0.45)
@@ -88,59 +90,55 @@ void = kit.material("void", VOID, rough=1.0)
 
 
 # -- floor --------------------------------------------------------------------------------------
+# The GBA draws the floor as rows of boards half a tile wide, each running the full width of
+# the room with no joints or nails: a yellow face and a bold two-pixel brown strip below it
+# (8 px per board). Here each row is one board from wall to wall; the strip is a narrow
+# groove between rows whose edges are chamfered and stained brown, wider on the south edge
+# (which faces the camera), so it reads as the GBA's strip without flat colour.
 BOARD_W = 0.5      # two board rows per tile row, as on the GBA
-ROW_GAP = 0.024     # between board rows: the GBA draws these as bold brown strips
-JOINT_GAP = 0.012   # between board ends: the GBA shows none, so keep them fine
+ROW_GAP = 0.02     # the open gap at the bottom of the groove
 BOARD_T = 0.03
-LENGTHS = [3.0, 3.5, 4.0, 4.5]
-NAIL_X = (0.125, 0.75)   # nail heads per tile along each board's south edge (GBA: px 2 and 12)
+CHAMFER_S = (0.06, 0.014)    # run and drop of the chamfer on a board's south edge
+CHAMFER_N = (0.03, 0.014)    # ... and on its north edge
+GRAIN = 3.0        # the wood texture repeats every GRAIN units along a board, 2 across it
 
 
-def row_joints(rng, prev):
-    """Board joints for one row: long boards, the first starting hidden under the west wall,
-    no joint within 0.45 of one in the row before."""
-    for _ in range(200):
-        x = -rng.uniform(0.0, 3.5)
-        joints = []
-        while True:
-            x += rng.choice(LENGTHS)
-            if x >= W - 0.3:
-                break
-            if x > 0.3:
-                joints.append(x)
-        if all(abs(j - p) >= 0.45 for j in joints for p in prev):
-            return joints
-    return joints
-
-
-def nail_head(name, x, y):
-    return kit.lathe(name, [(0, -0.003), (0.021, -0.003), (0.02, 0.0015), (0.014, 0.004), (0, 0.005)],
-                     loc=(x, y, 0), mat=nail, segments=10)
+def board(name, y_s, y_n, mat_top, mat_edge, rng):
+    """One board from wall to wall between Y = y_s and y_n, its top at Z = 0."""
+    (cs, ds), (cn, dn) = CHAMFER_S, CHAMFER_N
+    prof = [(y_s, -BOARD_T), (y_s, -ds), (y_s + cs, 0), (y_n - cn, 0), (y_n, -dn), (y_n, -BOARD_T)]
+    n = len(prof)
+    x0, x1 = -0.1, W + 0.1          # the ends hide inside the side walls
+    verts = [(x0, y, z) for y, z in prof] + [(x1, y, z) for y, z in prof]
+    faces = [list(range(n - 1, -1, -1)), list(range(n, 2 * n))]
+    faces += [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+    ob = kit.from_pydata(name, verts, faces, mat_top)
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+    # everything but the flat top is the stained edge
+    kit.set_material(ob, mat_edge, kit.faces_where(ob, lambda c, nn: nn.z < 0.999))
+    kit.smooth(ob, angle=20)        # the shallow chamfers blend into the top
+    kit.uv_box(ob, scale=2.0)
+    uv = ob.data.uv_layers.active.data
+    du, dv = rng.random(), rng.random()
+    for d in uv:                     # grain stretched along the board, a fresh patch per row
+        d.uv = (d.uv[0] * 2.0 / GRAIN + du, d.uv[1] + dv)
+    return ob
 
 
 def floor():
     rng = random.Random(2)
     parts = []
-    prev = []
     rows = int(round((Y_BACK - Y_FRONT) / BOARD_W))
+    tone = None
     for i in range(rows):
-        y_top = Y_BACK - i * BOARD_W
-        y_bot = y_top - BOARD_W
-        joints = row_joints(rng, prev)
-        prev = joints
-        edges = [-0.1] + joints + [W + 0.1]
-        for k in range(len(edges) - 1):
-            x0 = edges[k] + (JOINT_GAP / 2 if k > 0 else 0)
-            x1 = edges[k + 1] - (JOINT_GAP / 2 if k < len(edges) - 2 else 0)
-            b = kit.box_minmax(f"board_{i}_{k}", (x0, y_bot + ROW_GAP / 2, -BOARD_T), (x1, y_top - ROW_GAP / 2, 0),
-                               rng.choice(wood), bevel=0.008, segments=2)
-            kit.uv_box(b, scale=2.0, offset=(rng.random(), rng.random()))
-            parts.append(b)
-        for c in range(int(W)):
-            for dx in NAIL_X:
-                x = c + dx
-                if all(abs(x - j) > 0.07 for j in joints):
-                    parts.append(nail_head(f"nail_{i}_{c}_{dx}", x, y_bot + 0.05))
+        y_n = Y_BACK - i * BOARD_W - ROW_GAP / 2
+        y_s = Y_BACK - (i + 1) * BOARD_W + ROW_GAP / 2
+        tone = rng.choice([t for t in range(len(wood)) if t != tone])   # neighbours differ
+        parts.append(board(f"board_{i}", y_s, y_n, wood[tone], edge, rng))
     # the slab under the boards shows dark brown through the gaps; its front is a cut edge
     slab = kit.box_minmax("slab", (-T, Y_FRONT, -SLAB), (W + T, Y_BACK + T, -0.022), gap)
     kit.set_material(slab, section, kit.faces_where(slab, lambda c, n: n.y < -0.9))
