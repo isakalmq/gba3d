@@ -38,7 +38,7 @@ def levels(name, lo, hi):
     src = kit.load_image(name)
     w, h = src.size
     px = np.array(src.pixels[:], dtype=np.float32).reshape(h, w, 4)
-    px[..., :3] = np.clip((px[..., :3] - lo) / (hi - lo), 0, 1) ** 1.4
+    px[..., :3] = np.clip((px[..., :3] - lo) / (hi - lo), 0, 1) ** 1.2
     img = bpy.data.images.new(name + "_glow", w, h)
     img.pixels = px.ravel()
     img.filepath_raw = os.path.join(kit._TMP, "pc_screen_glow.jpg")
@@ -48,7 +48,7 @@ def levels(name, lo, hi):
 
 
 screen = kit.material("pc_screen", tex="pc_screen.jpg", tint="#c4c4cc", rough=0.15,
-                      emission_tex=levels("pc_screen.jpg", 0.5, 0.95), emission_strength=0.7)
+                      emission_tex=levels("pc_screen.jpg", 0.47, 0.72), emission_strength=0.8)
 
 parts = []
 

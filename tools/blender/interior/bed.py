@@ -47,7 +47,7 @@ RETURN = 0.22                         # how far the turned-back band reaches dow
 HANG = 0.20                           # how far the duvet hangs below the mattress edge
 HANG_BAND = 0.15                      # ... and the turned-back band
 CORNER_P = 6                          # foot corners: superellipse exponent (2 = round, hangs low)
-FLARE = 0.04                          # outward flare of the hanging part (per unit down)
+FLARE = 0.07                          # outward flare of the hanging part (per unit down)
 BEND = math.pi * DRAPE_R / 2
 REACH = BEND + HANG                   # cloth beyond the flat top, measured on the cloth
 # the turned-back band, measured from the fold: a wide stripe, white, a narrow stripe
@@ -103,7 +103,7 @@ def puff(x, y):
     """The duvet is a little fuller in the middle, and not quite flat."""
     k = 1 - (x / FLAT_W) ** 2
     e = min(max((y - FOOT_FLAT) / 0.25, 0.0), 1.0)
-    return k * e * (0.028 + 0.004 * math.sin(7.0 * y + 2.0 * x) + 0.002 * math.sin(13.0 * x - 5.0 * y))
+    return k * e * (0.028 + 0.006 * math.sin(7.0 * y + 2.0 * x) + 0.004 * math.sin(11.0 * x - 4.0 * y + 1.3))
 
 
 def past_edge(u, t):
@@ -135,7 +135,8 @@ def cloth_point(u, t):
     x, y, z = sx * ax + ox * out, y0 + oy * out, top - down
     below = max(0.0, d - math.pi * r / 2)
     if below > 0:                                   # soft vertical folds in the hanging part
-        w = 0.008 * (below / HANG) * math.sin(2 * math.pi * (x + y) / 0.24 + 0.7)
+        q = 2 * math.pi * (x + y)
+        w = (below / HANG) * (0.010 * math.sin(q / 0.24 + 0.7) + 0.005 * math.sin(q / 0.11 + 2.1))
         x, y = x + ox * w, y + oy * w
     return (x, y, z), d
 
@@ -177,7 +178,7 @@ def cloth(name, us, ts, flip=False):
     so.use_quality_normals = True
     bv = ob.modifiers.new("Bevel", "BEVEL")
     bv.width = 0.014
-    bv.segments = 3
+    bv.segments = 2
     bv.limit_method = "ANGLE"
     bv.angle_limit = math.radians(50)
     return ob
@@ -206,7 +207,7 @@ def merged(*lists):
 
 beyond = merged(ramp(0, BEND, 7)[1:], ramp(BEND, REACH, 6)[1:], [SIDE_FROM])
 us = [-(FLAT_W + d) for d in reversed(beyond)] + ramp(-FLAT_W, FLAT_W, 14) + [FLAT_W + d for d in beyond]
-duvet = cloth("duvet", us, [-d for d in reversed(beyond)] + ramp(0, LEN_FLAT, 18))
+duvet = cloth("duvet", us, [-d for d in reversed(beyond)] + ramp(0, LEN_FLAT, 16))
 band = cloth("duvet_fold", us, merged(ramp(LEN_FLAT, ROLL_END, 8),
                                       [ROLL_END + s for s in ramp(0, RETURN, 9)],
                                       [ROLL_END + v for st in STRIPES for v in st]), flip=True)

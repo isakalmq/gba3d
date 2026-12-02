@@ -85,7 +85,8 @@ section = kit.material("section", SECTION, rough=0.65)
 
 # -- floor --------------------------------------------------------------------------------------
 BOARD_W = 0.5      # two board rows per tile row, as on the GBA
-GAP_W = 0.018
+ROW_GAP = 0.024     # between board rows: the GBA draws these as bold brown strips
+JOINT_GAP = 0.012   # between board ends: the GBA shows none, so keep them fine
 BOARD_T = 0.03
 LENGTHS = [3.0, 3.5, 4.0, 4.5]
 NAIL_X = (0.125, 0.75)   # nail heads per tile along each board's south edge (GBA: px 2 and 12)
@@ -125,9 +126,9 @@ def floor():
         prev = joints
         edges = [-0.1] + joints + [W + 0.1]
         for k in range(len(edges) - 1):
-            x0 = edges[k] + (GAP_W / 2 if k > 0 else 0)
-            x1 = edges[k + 1] - (GAP_W / 2 if k < len(edges) - 2 else 0)
-            b = kit.box_minmax(f"board_{i}_{k}", (x0, y_bot + GAP_W / 2, -BOARD_T), (x1, y_top - GAP_W / 2, 0),
+            x0 = edges[k] + (JOINT_GAP / 2 if k > 0 else 0)
+            x1 = edges[k + 1] - (JOINT_GAP / 2 if k < len(edges) - 2 else 0)
+            b = kit.box_minmax(f"board_{i}_{k}", (x0, y_bot + ROW_GAP / 2, -BOARD_T), (x1, y_top - ROW_GAP / 2, 0),
                                rng.choice(wood), bevel=0.008, segments=2)
             kit.uv_box(b, scale=2.0, offset=(rng.random(), rng.random()))
             parts.append(b)
