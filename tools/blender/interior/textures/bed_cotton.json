@@ -1,0 +1,13 @@
+{
+  "prompt": "Seamless tileable texture, straight-on close-up of soft white brushed cotton bed linen: a fine even plain weave with tiny thread irregularities and the faintest soft creases. Almost pure white with very low contrast, no folds, no shadows, no pattern, no objects, flat even lighting, fills the whole frame.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 0,
+  "revised_prompt": null,
+  "created": "2026-12-02",
+  "post": "desaturated to grey (materials tint it)"
+}

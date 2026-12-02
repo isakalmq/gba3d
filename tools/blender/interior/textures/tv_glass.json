@@ -1,0 +1,12 @@
+{
+  "prompt": "Front view of a single frosted glass cabinet door panel filling the entire image edge to edge (no frame): pale sky blue (#bddeff) frosted glass with fine satin grain, a soft white vertical reflection streak near the left edge, slightly deeper blue (#8cbdf7) shading toward the right edge. Clean stylised game texture, even lighting.",
+  "model": "gpt-image-2",
+  "size": "1024x1536",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": false,
+  "resize": 512,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}

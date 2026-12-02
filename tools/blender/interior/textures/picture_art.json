@@ -1,0 +1,15 @@
+{
+  "prompt": "A charming modern painted illustration for a framed picture in a child's bedroom. Follow the reference pixel art's composition and colours closely: a pale sky-blue background (#bddeff) filling the whole canvas; on the left-centre a round golden-olive songbird (#b5a54a) with a soft pink (#f7ceef) wing and cheek, flying to the left; behind it a long golden branch stretches to the right, ending in a small white and pink blossom at the right. Soft gouache and watercolour texture, clean simple shapes, gentle shading. No text, no border, no frame, no mat: the painting fills the canvas edge to edge.",
+  "model": "gpt-image-2",
+  "size": "1536x1024",
+  "quality": "high",
+  "refs": [
+    "the picture area of the GBA sprite (11x6 px), scaled up 96x"
+  ],
+  "transparent": false,
+  "tileable": false,
+  "resize": 0,
+  "revised_prompt": null,
+  "created": "2026-12-02",
+  "post": "cropped round the motif to 11:6 (box 104,104,1513,872 of the 1536x1024 original) and resized to 1024x559"
+}

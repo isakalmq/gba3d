@@ -1,0 +1,12 @@
+{
+  "prompt": "Seamless tileable texture of varnished light oak floorboard wood seen straight from above, for a stylised modern game: soft olive-yellow wood (overall colour close to #cec65a), clearly visible but gentle grain running horizontally left to right, long flowing grain lines with a few elongated cathedral arches, darker grain lines around #a8983f, subtle tone variation. One continuous wood surface: no board seams, no gaps, no dark separating lines, no knots, no nails. Orthographic, flat even lighting, no shadows, no reflections.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "high",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 0,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}

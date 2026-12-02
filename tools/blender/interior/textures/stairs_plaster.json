@@ -1,0 +1,12 @@
+{
+  "prompt": "Seamless tileable texture of a smooth matte painted plaster interior wall, very subtle soft trowel marks and fine paint grain, uniform warm cream colour #d6d6b5, flat even lighting, no shadows, no objects, orthographic close-up.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 512,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}

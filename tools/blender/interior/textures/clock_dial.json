@@ -1,0 +1,13 @@
+{
+  "prompt": "Flat, perfectly frontal orthographic view of a clean modern clock dial, a single white circle exactly centered that fills the whole square image edge to edge, on a white background. Twelve short rounded hour marks in dark slate navy (#52526b) evenly spaced just inside the rim, the marks at 12, 3, 6 and 9 slightly longer and thicker, small dots for the minutes between them. NO numbers, NO hands, NO text, NO logo. Soft matte enamel/paper surface with very subtle fine grain, a faint soft ambient shadow ring along the very outer edge, even studio lighting, no perspective, no reflections. Cute, clean, toy-like game asset texture.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": false,
+  "resize": 0,
+  "revised_prompt": null,
+  "created": "2026-12-02",
+  "post": "cropped to the dial circle (17, 11, 1003, 997) of the 1024x1024 result, resized to 512x512, levels scaled so the paper (median [248.0, 248.0, 248.0]) is 252"
+}

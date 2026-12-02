@@ -1,0 +1,12 @@
+{
+  "prompt": "Seamless tileable texture of a smooth painted interior wall: pale cream wallpaper (#d6d6b5) with a very subtle fine linen weave, almost uniform, very low contrast, matte. Straight-on view, flat even lighting, no shadows, no objects, no seams.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 0,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}

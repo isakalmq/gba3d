@@ -5,3 +5,4 @@ bridge/bin/
 bridge/obj/
 bridge.tests/bin/
 bridge.tests/obj/
+__pycache__/

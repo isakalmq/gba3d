@@ -1,0 +1,13 @@
+{
+  "prompt": "Seamless tileable texture: extreme close-up of warm marigold yellow-orange upholstery fabric (around #F2B440), fine tight basket weave with soft fuzzy fibres, perfectly flat and evenly lit, no folds, no seams, no shadows, uniform colour over the whole image, viewed straight on.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 512,
+  "revised_prompt": null,
+  "created": "2026-12-02",
+  "post": "recoloured to mean sRGB (238, 178, 74), keeping the weave brightness, to match the sprite"
+}

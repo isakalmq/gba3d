@@ -1,0 +1,12 @@
+{
+  "prompt": "Seamless tileable close-up texture of light warm off-white beige ABS plastic, like a 1990s computer case: very fine matte grain and tiny speckle, extremely subtle, almost uniform colour (around #e2dfcc), flat even lighting, no shadows, no objects, no seams, fills the whole frame.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 512,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}

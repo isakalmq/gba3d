@@ -1,0 +1,12 @@
+{
+  "prompt": "Seamless tileable texture of fine matte textured ABS plastic, like the casing of a 1990s television: very light neutral grey, subtle fine speckled grain, no features, no seams, no shadows, flat even lighting, top-down.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 512,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}

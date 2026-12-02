@@ -1,0 +1,13 @@
+{
+  "prompt": "Seamless tileable close-up texture of very fine satin-finish moulded plastic, light neutral grey (almost white), extremely subtle fine grain and soft speckle as on injection-moulded electronics casing, completely uniform and flat, no shapes, no seams, no shadows, no text, even studio lighting, fills the whole image.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 512,
+  "revised_prompt": null,
+  "created": "2026-12-02",
+  "post": "greyscale, mean levelled to 238 with grain x1.6 so the material tint gives the colour"
+}

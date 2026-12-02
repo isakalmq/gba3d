@@ -1,0 +1,14 @@
+{
+  "prompt": "Front view of the glass screen of a switched-off CRT television, filling the entire image edge to edge (no bezel, no frame, no TV body, no room). Follow the reference pixel art: light-medium neutral grey glass (#949494), a bright soft white glare highlight in the upper-left corner (a rounded window-like reflection), and a small white glint near the lower-right corner. Slight darker vignette at the very edges, very faint scanlines, smooth glossy glass. Modern, clean, stylised game texture, even lighting.",
+  "model": "gpt-image-2",
+  "size": "1536x1024",
+  "quality": "high",
+  "refs": [
+    "tv screen pixels (cols 5-16, rows 12-19 of the GBA crop), x64 nearest"
+  ],
+  "transparent": false,
+  "tileable": false,
+  "resize": 768,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}

@@ -1,0 +1,12 @@
+{
+  "prompt": "Flat top-down scan of an open notebook's two-page spread: two white lined pages side by side with light blue horizontal rule lines and a thin red margin line on each page, a few lines of faint grey pencil handwriting (illegible scribbles) and a small pencil doodle of a little house with a tree. The two pages fill the whole image edge to edge with only a thin soft crease down the vertical centre. No spiral binding, no cover, no background, no shadows, even lighting.",
+  "model": "gpt-image-2",
+  "size": "1536x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": false,
+  "resize": 1024,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}
