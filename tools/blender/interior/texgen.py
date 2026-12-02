@@ -1,0 +1,119 @@
+#!/usr/bin/env python3
+# Generate a texture with OpenAI's image API for the interior models:
+#
+#   python3 tools/blender/interior/texgen.py OUT.jpg "prompt" [--ref IMG]... \
+#       [--model gpt-image-2] [--size 1024x1024] [--quality medium] [--n 1] \
+#       [--transparent] [--tileable] [--resize 512]
+#
+# OUT's extension picks the format (.jpg, .png, .webp). Next to OUT it writes OUT.json with
+# the prompt and settings, so a texture can be regenerated or varied later. --ref sends
+# images along (the edits endpoint), e.g. an upscaled crop of the GBA sprite to follow.
+# --n N writes OUT_1 .. OUT_N to choose from. --tileable cross-fades the edges so the image
+# repeats without a seam, --resize scales it down (both need Pillow and numpy).
+#
+# The key comes from OPENAI_API_KEY; in a Claude Code cloud session the network proxy adds
+# it, so no key is needed there.
+import argparse
+import base64
+import datetime
+import json
+import mimetypes
+import os
+import sys
+import urllib.error
+import urllib.request
+import uuid
+
+API = "https://api.openai.com/v1/images/"
+
+p = argparse.ArgumentParser()
+p.add_argument("out")
+p.add_argument("prompt")
+p.add_argument("--ref", action="append", default=[])
+p.add_argument("--model", default="gpt-image-2")
+p.add_argument("--size", default="1024x1024")
+p.add_argument("--quality", default="medium", choices=["low", "medium", "high", "auto"])
+p.add_argument("--n", type=int, default=1)
+p.add_argument("--transparent", action="store_true")
+p.add_argument("--tileable", action="store_true")
+p.add_argument("--resize", type=int, default=0)
+args = p.parse_args()
+
+ext = os.path.splitext(args.out)[1].lower().lstrip(".")
+fmt = {"jpg": "jpeg", "jpeg": "jpeg", "png": "png", "webp": "webp"}[ext]
+if args.transparent and fmt == "jpeg":
+    sys.exit("a transparent background needs .png or .webp")
+fields = {"model": args.model, "prompt": args.prompt, "size": args.size, "quality": args.quality,
+          "n": str(args.n), "output_format": fmt}
+if args.transparent:
+    fields["background"] = "transparent"
+headers = {"Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "sk-from-proxy")}
+
+if args.ref:
+    boundary = uuid.uuid4().hex
+    body = b""
+    for k, v in fields.items():
+        body += f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode()
+    for path in args.ref:
+        mime = mimetypes.guess_type(path)[0] or "image/png"
+        with open(path, "rb") as f:
+            data = f.read()
+        body += (f'--{boundary}\r\nContent-Disposition: form-data; name="image[]"; '
+                 f'filename="{os.path.basename(path)}"\r\nContent-Type: {mime}\r\n\r\n').encode() + data + b"\r\n"
+    body += f"--{boundary}--\r\n".encode()
+    headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
+    req = urllib.request.Request(API + "edits", data=body, headers=headers, method="POST")
+else:
+    payload = dict(fields, n=args.n)
+    headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(API + "generations", data=json.dumps(payload).encode(), headers=headers, method="POST")
+
+try:
+    with urllib.request.urlopen(req, timeout=600) as r:
+        resp = json.load(r)
+except urllib.error.HTTPError as e:
+    sys.exit(f"HTTP {e.code}: {e.read().decode(errors='replace')[:2000]}")
+
+
+def post(path):
+    if not (args.tileable or args.resize):
+        return
+    import numpy as np
+    from PIL import Image
+    im = Image.open(path)
+    mode = im.mode
+    a = np.asarray(im.convert("RGBA" if "A" in mode else "RGB")).astype(np.float32)
+    if args.tileable:
+        h, w = a.shape[:2]
+        rolled = np.roll(np.roll(a, h // 2, 0), w // 2, 1)
+        # weight 1 in the middle, 0 at the edges (where the rolled copy wraps seamlessly)
+        band = 0.25
+        wx = np.clip(np.minimum(np.arange(w), w - 1 - np.arange(w)) / (w * band), 0, 1)
+        wy = np.clip(np.minimum(np.arange(h), h - 1 - np.arange(h)) / (h * band), 0, 1)
+        m = np.minimum.outer(wy, wx)[..., None]
+        m = m * m * (3 - 2 * m)
+        a = a * m + rolled * (1 - m)
+    im = Image.fromarray(np.clip(a, 0, 255).astype(np.uint8))
+    if args.resize:
+        im = im.resize((args.resize, round(args.resize * im.height / im.width)), Image.LANCZOS)
+    im.save(path, quality=92) if fmt == "jpeg" else im.save(path)
+
+
+stem, _ = os.path.splitext(args.out)
+os.makedirs(os.path.dirname(os.path.abspath(args.out)), exist_ok=True)
+written = []
+for i, d in enumerate(resp["data"]):
+    path = args.out if args.n == 1 else f"{stem}_{i + 1}.{ext}"
+    with open(path, "wb") as f:
+        f.write(base64.b64decode(d["b64_json"]))
+    post(path)
+    meta = {"prompt": args.prompt, "model": args.model, "size": args.size, "quality": args.quality,
+            "refs": [os.path.basename(r) for r in args.ref], "transparent": args.transparent,
+            "tileable": args.tileable, "resize": args.resize,
+            "revised_prompt": d.get("revised_prompt"),
+            "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")}
+    with open(os.path.splitext(path)[0] + ".json", "w") as f:
+        json.dump(meta, f, indent=2)
+        f.write("\n")
+    written.append(path)
+print("wrote", " ".join(written), "| usage", json.dumps(resp.get("usage")))
