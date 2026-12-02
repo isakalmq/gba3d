@@ -162,7 +162,7 @@ add(panel)
 for i, p in enumerate(PORTS):
     # a slim raised rim round each port, and i + 1 dots above it
     add(kit.lathe("port_rim", [(PORT_R, -0.003), (PORT_R + 0.006, -0.003), (PORT_R + 0.006, 0.0015),
-                               (PORT_R + 0.004, 0.003), (PORT_R, 0.003)],
+                               (PORT_R + 0.004, 0.003), (PORT_R, 0.003), (PORT_R, -0.003)],
                   loc=(p.x, P_FACE, p.z), mat=M["grey"], segments=40, axis="Y"), uv=0)
     for k in range(i + 1):
         add(kit.cylinder("dot", 0.0028, 0.002, (p.x + (k - i / 2) * 0.009, P_FACE - 0.0005, p.z + 0.036),
@@ -256,8 +256,8 @@ pad = [shell]
 
 
 def on_pad(ob, x, y, lift=0.0):
-    """Stand a part (built around z = 0) on the shell at (x, y)."""
-    ob.location = (x, y, surface(x, y) + lift)
+    """Stand a part on the shell at (x, y): its own z becomes a height above the surface."""
+    ob.location = (x, y, surface(x, y) + lift + ob.location.z)
     pad.append(ob)
     return ob
 
@@ -273,7 +273,7 @@ STICK = (-0.048, 0.010)
 on_pad(octagon("stick_gate", 0.021, 0.006, M["seam"]), *STICK, lift=-0.0025)
 on_pad(kit.cylinder("stick_shaft", 0.0055, 0.014, (0, 0, 0.007), M["grey"], segments=16), *STICK)
 on_pad(kit.cylinder("stick_cap", 0.0145, 0.0065, (0, 0, 0.0145), M["grey"], segments=40, bevel=0.0025), *STICK)
-on_pad(kit.lathe("stick_ring", [(0.0085, 0.0175), (0.011, 0.0175), (0.011, 0.0195), (0.0085, 0.0195)],
+on_pad(kit.lathe("stick_ring", [(0.0085, 0.0175), (0.011, 0.0175), (0.011, 0.0195), (0.0085, 0.0195), (0.0085, 0.0175)],
                  mat=M["grey"], segments=32), *STICK)
 DPAD = (-0.025, -0.024)
 for size in ((0.026, 0.0085, 0.006), (0.0085, 0.026, 0.006)):
@@ -298,8 +298,7 @@ for sx in (-1, 1):
     sh.rotation_euler = (math.radians(-18), 0, math.radians(sx * -8))
     on_pad(sh, sx * 0.047, 0.031, lift=-0.004)
 on_pad(kit.box("btn_z", (0.026, 0.0075, 0.005), (0, 0, 0), M["z"], bevel=0.0022), 0.046, 0.021, lift=0.0005)
-on_pad(kit.cylinder("pad_plug", 0.005, 0.012, (0, 0, 0), M["body"], segments=16, axis="Y"), 0.0, 0.034,
-       lift=-0.012)
+pad.append(kit.cylinder("pad_plug", 0.0055, 0.014, (0, 0.036, 0.011), M["body"], segments=16, axis="Y"))
 
 PS = 1.25                                        # bigger than life, as the sprite draws it
 PX, PY, PA = 0.075, front - 0.165, math.radians(-12)
