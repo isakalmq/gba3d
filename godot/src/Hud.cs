@@ -32,6 +32,7 @@ public partial class Hud : RichTextLabel
         var s = Session.Snapshot;
         var sb = new StringBuilder();
         sb.Append($"[b][color={ModeColor(s.Mode)}]{s.Mode.ToString().ToUpperInvariant()}[/color][/b]  screen {s.Screen}");
+        if (s.Fade.Amount > 0) sb.Append($"  fade {s.Fade.Amount:0.00}");
         if (Session.Speed > 1) sb.Append($"  [color=#f0c850][{Session.Speed}x][/color]");
         if (Session.IsDemo) sb.Append("  [color=#888888](demo: fake game, no ROM)[/color]");
         sb.Append($"\nmap {s.MapName} ({s.MapGroup}.{s.MapNum})   frame {s.Frame}   view {Main?.ViewName ?? "2d"} (F3)");

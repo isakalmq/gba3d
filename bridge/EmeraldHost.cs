@@ -1,6 +1,8 @@
 // The frame-locked host loop: raw keys + intents -> one emulated frame -> snapshot -> events.
 // The client calls Step() and the emulator advances by exactly
 // one frame; holding the game (e.g. for a 3D door animation) is simply not calling Step().
+// Snapshots are only taken from frames the game finished: when its work runs over the end of
+// a frame (a map load), the last snapshot stands until it has caught up.
 using System;
 using System.Collections.Generic;
 using System.Text;
@@ -21,7 +23,11 @@ public sealed class EmeraldHost : IDisposable
     public int GridVersion { get; private set; }
     /// <summary>Passthrough buttons from the client (DIRECT/SCREEN modes, manual play).</summary>
     public uint RawKeys { get; set; }
+    /// <summary>Frames in a row the game may leave unfinished before snapshots are taken anyway,
+    /// so a game that never looks finished can't freeze the client.</summary>
+    public const int MaxUnfinishedFrames = 30;
     readonly GridReader _grids;
+    int _unfinished;
 
     public EmeraldHost(ICore core, EmeraldData? data = null, bool checkRom = true)
     {
@@ -34,15 +40,29 @@ public sealed class EmeraldHost : IDisposable
                 throw new InvalidOperationException($"ROM game code is '{code}'; this needs Pokémon Emerald (US), game code {Data.GameCode}");
         }
         _grids = new GridReader(Data);
-        Refresh();
+        Refresh(continued: false);
     }
 
     public static EmeraldHost Open(string rom, string? save = null) => new(new GbaCore(rom, save));
 
-    void Refresh()
+    /// <param name="continued">The game ran on from the current snapshot (a frame), rather than
+    /// starting fresh (opening, loading a state).</param>
+    void Refresh(bool continued = true)
     {
-        Snapshot = SnapshotReader.Read(Core, Data, Core.Frame);
-        if (Snapshot.Mode is Mode.Overworld or Mode.Script or Mode.Direct && _grids.Read(Core) is { } g)
+        // A long piece of work, like loading the next map when the player walks across a
+        // connection, runs over the end of the frame and leaves memory half updated (new map
+        // id, objects not moved yet, map buffer half filled). Keep the last snapshot then.
+        if (SnapshotReader.FrameFinished(Core, Data)) _unfinished = 0;
+        else if (continued && ++_unfinished <= MaxUnfinishedFrames)
+        {
+            Snapshot = Snapshot with { Frame = Core.Frame, MapShift = null };
+            return;
+        }
+        Snapshot = SnapshotReader.Read(Core, Data, Core.Frame, prev: continued ? Snapshot : null);
+        // Whenever the map is loaded, not only when the player can act: after a warp the new
+        // map fades in and the player walks out of the door with controls locked (TRANSITION),
+        // and the views must already show the new map then.
+        if (Snapshot.MapLoaded && _grids.Read(Core) is { } g)
         {
             if (Grid == null || Grid.Width != g.Width || Grid.Height != g.Height ||
                 !Grid.Blocks.AsSpan().SequenceEqual(g.Blocks) || Grid.Connections != g.Connections)
@@ -93,7 +113,7 @@ public sealed class EmeraldHost : IDisposable
     {
         Core.LoadState(state);
         Cancel("state_loaded");
-        Refresh();
+        Refresh(continued: false);
     }
 
     public void Dispose() => Core.Dispose();

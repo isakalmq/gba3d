@@ -78,6 +78,10 @@
    "addr": 33780544,
    "size": 4
   },
+  "gCamera": {
+   "addr": 33780532,
+   "size": 12
+  },
   "gTileset_General": {
    "addr": 138278660,
    "size": 24
@@ -109,6 +113,14 @@
   "CB2_DoChangeMap": {
    "addr": 135492096,
    "size": 260
+  },
+  "CB2_LoadMap2": {
+   "addr": 134766588,
+   "size": 40
+  },
+  "CB2_ChangeMapMain": {
+   "addr": 135492052,
+   "size": 22
   },
   "CB2_MainMenu": {
    "addr": 134411952,

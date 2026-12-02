@@ -1,6 +1,7 @@
 // A semantic snapshot of Emerald's state, read from memory once per frame.
 // Mirrors emerald/snapshot.py; struct offsets come from the pokeemerald decomp.
 // Coordinates are map coordinates (as in the decomp's map.json), not +7 buffer coords.
+using System;
 using System.Collections.Generic;
 using System.Linq;
 
@@ -37,13 +38,32 @@ public sealed record MenuInfo(string Kind, int Cursor, int Min, int Max);
 
 public sealed record BattleInfo(uint TypeFlags, int Outcome, int ActionCursor, int MoveCursor);
 
+/// <summary>How map coordinates moved when the map changed by a connection: the new map's
+/// coordinates are the old map's plus (Dx, Dy).</summary>
+public readonly record struct MapShift(int Dx, int Dy);
+
+/// <summary>How far the game has faded its screen to a colour (warps, scripted fades):
+/// 0 = not at all, 1 = the screen is that colour. R, G, B are 0-255.</summary>
+public readonly record struct ScreenFade(float Amount, byte R, byte G, byte B);
+
 public sealed record Snapshot(
     uint Frame, Mode Mode, string Screen,
     int MapGroup, int MapNum, string MapName,
     PlayerInfo? Player, IReadOnlyList<ObjectInfo> Objects,
     TextInfo? Text, MenuInfo? Menu, BattleInfo? Battle,
     bool FieldLocked, bool ScriptRunning, bool Fading, int MapLayoutId,
-    IReadOnlyList<string> Tasks)
+    IReadOnlyList<string> Tasks,
+    // The overworld is loaded and running (gMain.callback2 == CB2_Overworld), whatever the
+    // mode: the map buffer and the objects belong to MapGroup/MapNum. False while a map
+    // loads after a warp (although MapGroup/MapNum already name the new map), in battles
+    // and in full-screen menus.
+    bool MapLoaded = false,
+    // Set on the frame the player walked across a map connection into another map: add it
+    // to a position on the old map to get the same place on the new one. Null otherwise,
+    // including when a warp changes the map.
+    MapShift? MapShift = null,
+    // The game's screen fade, for views to mirror over their own picture.
+    ScreenFade Fade = default)
 {
     public ObjectInfo? ObjectByLocalId(int localId) =>
         Objects.FirstOrDefault(o => o.LocalId == localId && !o.IsPlayer);
@@ -52,6 +72,12 @@ public sealed record Snapshot(
 public static class SnapshotReader
 {
     static bool Bit(int v, int n) => ((v >> n) & 1) != 0;
+
+    /// <summary>Main callbacks that run while a map loads after a warp, with the screen
+    /// blacked out: CB2_LoadMap -> CB2_DoChangeMap -> CB2_LoadMap2 (the load itself, one long
+    /// call that runs over several frames) -> CB2_Overworld. Cave warps that change the Flash
+    /// level go through CB2_ChangeMapMain instead of straight to CB2_LoadMap2.</summary>
+    static readonly string[] MapLoadCallbacks = { "CB2_LoadMap", "CB2_DoChangeMap", "CB2_LoadMap2", "CB2_ChangeMapMain" };
 
     public static ObjectInfo? ReadObject(IMemory mem, EmeraldData d, int slot)
     {
@@ -102,7 +128,50 @@ public static class SnapshotReader
         return new TextInfo(full, shown, active, active && state == 1);
     }
 
-    public static Snapshot Read(IMemory mem, EmeraldData d, uint frame = 0)
+    /// <summary>Whether the game had finished its work for the frame when the frame ended.
+    /// Its main loop ends in WaitForVBlank, which clears INTR_FLAG_VBLANK in gMain.intrCheck
+    /// (+0x1C) and spins until the VBlank interrupt sets it again; a frame ends as VBlank
+    /// starts, before that interrupt is handled. So the bit is clear when the game was waiting
+    /// for the frame to end, and still set from the frame before when it was busy, e.g.
+    /// loading the next map, with its memory half updated.</summary>
+    public static bool FrameFinished(IMemory mem, EmeraldData d) => (mem.U16(d.Sym["gMain"] + 0x1C) & 1) == 0;
+
+    /// <summary>Walking across a connection loads the next map in the middle of the
+    /// overworld loop (CameraMove -> LoadMapFromCameraTransition) and moves every object by
+    /// the same amount; gCamera (struct Camera: active:1, s32 x at +4, s32 y at +8) holds
+    /// old minus new. Only a map change between two loaded snapshots is a connection: a warp
+    /// always goes through the map-load callbacks, and gCamera.active stays set until the
+    /// player next moves a tile.</summary>
+    static MapShift? ReadMapShift(IMemory mem, EmeraldData d, Snapshot? prev, bool loaded, int group, int num)
+    {
+        if (prev is not { MapLoaded: true } || !loaded || (prev.MapGroup, prev.MapNum) == (group, num)) return null;
+        uint cam = d.Sym["gCamera"];
+        if ((mem.U8(cam) & 1) == 0) return null;
+        return new MapShift(-(int)mem.U32(cam + 4), -(int)mem.U32(cam + 8));
+    }
+
+    /// <summary>The screen fade from gPaletteFade (struct PaletteFadeControl: u32 selected
+    /// palettes; at +4 a u16 of delayCounter:6, y:5, targetY:5; at +6 blendColor:15, active:1;
+    /// at +8 mode in bits 8-9). A normal fade blends the selected palettes y/16 of the way to
+    /// blendColor. A fade of the whole screen selects every background palette; when it reaches
+    /// its target the game clears the selection but leaves the palettes at y until the next
+    /// fade, so an empty selection still counts. While a map loads the screen is blank.</summary>
+    static ScreenFade ReadFade(IMemory mem, EmeraldData d, bool loaded, bool loadingMap, Snapshot? prev)
+    {
+        if (loadingMap)
+            return prev?.Fade is { Amount: > 0 } f ? f with { Amount = 1 } : new ScreenFade(1, 0, 0, 0);
+        if (!loaded) return default;   // battles and menus: the client shows the GBA screen
+        uint a = d.Sym["gPaletteFade"];
+        uint selected = mem.U32(a);
+        int y = (mem.U16(a + 4) >> 6) & 31, color = mem.U16(a + 6) & 0x7FFF, mode = (mem.U16(a + 8) >> 8) & 3;
+        if (mode != 0 || y == 0 || (selected != 0 && (selected & 0xFFFF) != 0xFFFF)) return default;
+        static byte C(int v) => (byte)(v * 255 / 31);
+        return new ScreenFade(Math.Min(y, 16) / 16f, C(color & 31), C((color >> 5) & 31), C((color >> 10) & 31));
+    }
+
+    /// <param name="prev">The previous snapshot, if any; fields that describe a change
+    /// (<see cref="Snapshot.MapShift"/>) need it.</param>
+    public static Snapshot Read(IMemory mem, EmeraldData d, uint frame = 0, Snapshot? prev = null)
     {
         var S = d.Sym;
         uint cb2 = mem.U32(S["gMain"] + 4) & ~1u;
@@ -114,6 +183,7 @@ public static class SnapshotReader
         bool scriptRunning = mem.U8(S["sGlobalScriptContextStatus"]) != G.ScriptContextShutdown;
         bool fading = Bit(mem.U8(S["gPaletteFade"] + 7), 7);
         bool inOverworld = cb2 == S["CB2_Overworld"];
+        bool loadingMap = MapLoadCallbacks.Any(n => S[n] == cb2);
 
         PlayerInfo? player = null;
         var objects = new List<ObjectInfo>();
@@ -165,11 +235,13 @@ public static class SnapshotReader
             else if (scriptRunning || text != null || menu != null) mode = Mode.Script;
             else mode = Mode.Transition;
         }
-        else if (cb2 == S["CB2_LoadMap"] || cb2 == S["CB2_DoChangeMap"]) mode = Mode.Transition;
+        else if (loadingMap) mode = Mode.Transition;
         else mode = Mode.Screen;
 
         return new Snapshot(frame, mode, screen, group, num, d.MapName(group, num), player, objects,
             text, menu, battle, fieldLocked, scriptRunning, fading, mem.U16(S["gMapHeader"] + 0x12),
-            tasks.Select(d.CodeName).ToList());
+            tasks.Select(d.CodeName).ToList(), MapLoaded: inOverworld,
+            MapShift: ReadMapShift(mem, d, prev, inOverworld, group, num),
+            Fade: ReadFade(mem, d, inOverworld, loadingMap, prev));
     }
 }

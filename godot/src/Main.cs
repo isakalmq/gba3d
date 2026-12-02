@@ -3,6 +3,7 @@
 //   2d (default): the simple top-down view fills the stage.
 //   3d:           the 3D layer fills the stage and the 2D view becomes a minimap on top.
 //   In SCREEN mode (battles, menus, title) the GBA screen covers the stage in either view.
+//   The game's screen fades (warps, scripts) are mirrored over the stage.
 //
 // Command line (after `--`):
 //   --rom PATH [--save PATH] [--state PATH]   run a ROM (without --rom: the built-in demo)
@@ -26,6 +27,7 @@ public partial class Main : Node
     MapView2D _map = null!;
     TextureRect _bigScreen = null!;
     ColorRect _backdrop = null!;
+    ColorRect _fade = null!;
     GbaScreen _gba = null!;
     SubViewportContainer? _view3d;
     bool _use3d;
@@ -78,6 +80,10 @@ public partial class Main : Node
         root.AddChild(_stage);
         _map = new MapView2D { Name = "Map2D", Session = _session };
         _stage.AddChild(_map);
+        // the game's screen fades (warps, scripts), over the 2D and 3D views and the minimap
+        _fade = new ColorRect { Name = "Fade", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
+        _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
+        _stage.AddChild(_fade);
         _backdrop = new ColorRect { Name = "Backdrop", Color = new Color(0.05f, 0.05f, 0.07f), Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
         _backdrop.SetAnchorsPreset(Control.LayoutPreset.FullRect);
         _stage.AddChild(_backdrop);
@@ -158,6 +164,9 @@ public partial class Main : Node
         _bigScreen.Visible = _backdrop.Visible = screen;
         if (screen && _bigScreen.Texture == null) _bigScreen.Texture = _gba.Screen;
         _map.Visible = !screen;
+        var fade = _session.Snapshot.Fade;
+        _fade.Visible = fade.Amount > 0 && !screen;
+        _fade.Color = new Color(fade.R / 255f, fade.G / 255f, fade.B / 255f, fade.Amount);
     }
 
     public override void _PhysicsProcess(double delta)

@@ -15,11 +15,30 @@ snaps to the GBA.
 |---|---|---|
 | client → GBA | **Raw input**: the player moving and pressing buttons, as on a GBA | `RawKeys` (held every frame) |
 | client → GBA | **Intents**: actions the client wants carried out | `Face(dir)`, `Interact(localId)` / `InteractAt(x, y)`, `AdvanceText()`, `Choose(i)`, `Press(buttons)` |
-| GBA → client | **Snapshot**: what is true now | map, player, 16 NPCs, mode, text, menu, battle cursors, plus each intent's status |
+| GBA → client | **Snapshot**: what is true now | map, player, 16 NPCs, mode, text, menu, battle cursors, whether the map is loaded, the screen fade, plus each intent's status |
 
 Events (`map_changed`, `text_opened`, `battle_started`, …) aren't sent. They're
 derived by comparing consecutive snapshots (`bridge/Events.cs`), so none can be lost
 or arrive out of order.
+
+## Changing maps
+
+The map changes in two ways, and the snapshot says which:
+
+- **Walking across a connection** (Littleroot to Route 101): the game loads the next map
+  in the middle of a step and renumbers every coordinate. The snapshot of that frame has
+  `MapShift` (from `gCamera`): add it to a position on the old map to get the same place on
+  the new one, so a view can carry a step on instead of jumping. `map_changed` says
+  `via=connection` with `dx`/`dy`.
+- **Warps** (doors, stairs, mats, flying): the screen fades out, the snapshot's map id
+  changes, then the map loads over several frames (`TRANSITION`) and fades back in.
+  `MapLoaded` is false from the map id change until the new map runs, so in between the
+  objects and the grid are not the new map's yet; once it's true they are, even while the
+  game is still fading in with controls locked. `map_changed` says `via=warp`.
+
+`Fade` is the game's screen fade (how far `gPaletteFade` has blended the screen toward its
+colour, and fully faded while a map loads), for views to mirror over their own picture.
+Objects the game hides (the player in a doorway) have `Invisible` set.
 
 ## The loop
 
@@ -39,6 +58,17 @@ loop has no sockets, threads or dropped frames, and both sides always agree on w
 frame it is. To hold the game, e.g. while a 3D door animation finishes, the client
 simply doesn't call `Step()`.
 
+A frame ends when the GBA reaches VBlank, not when the game finishes its work. Usually
+the game is long done and waiting, but some work runs over: loading the next map when the
+player walks across a connection leaves memory half updated at the end of the frame (the
+new map named, the objects not moved yet, the map buffer half copied). So the host only
+reads frames the game finished: Emerald's `WaitForVBlank` clears the VBlank bit of
+`gMain.intrCheck` and spins until the VBlank interrupt sets it, and the frame ends before
+that interrupt is handled, so a set bit means the game was still busy. On such a frame the
+last snapshot stands (with the new frame number). After 30 unfinished frames in a row the
+host reads anyway, so a game that never looks finished can't freeze the client.
+`CoreTests` checks the mGBA timing this relies on with a tiny hand-assembled ROM.
+
 ## Modes
 
 Every snapshot has exactly one mode. It decides which intents are accepted, and a
@@ -50,7 +80,7 @@ mode change ends any intent that can't continue:
 | `SCRIPT` | field controls locked and a script, message box or yes/no/multichoice menu is active | `advance_text`, `choose` |
 | `DIRECT` | on the Mach or Acro bike | raw input only (client mirrors) |
 | `SCREEN` | battle, start menu, bag, title, intro… (any other `callback2`) | raw input only; show the GBA screen |
-| `TRANSITION` | palette fade, map load, locked with nothing running | nothing; wait |
+| `TRANSITION` | palette fade, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, or `CB2_ChangeMapMain` for cave warps), locked with nothing running | nothing; wait |
 
 `Press()` and raw input work in every mode. The player is moved with raw input (the
 d-pad, B to run), never by the bridge. Raw input in `OVERWORLD` cancels the running
@@ -74,8 +104,8 @@ Other reasons: `script`, `screen:BattleMainCB2`, `transition` (the game took con
 
 ## Map grid
 
-`bridge/MapGrid.cs` reads `gBackupMapLayout` every frame: the current map plus a
-7-tile margin that holds the connected maps. For each tile it gives the collision bits,
+`bridge/MapGrid.cs` reads `gBackupMapLayout` every frame the map is loaded: the current
+map plus a 7-tile margin that holds the connected maps. For each tile it gives the collision bits,
 elevation and metatile behavior (grass, water, ledge, door…), which the views use to
 build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are always
 current, and `EmeraldHost.GridVersion` changes whenever the grid does. It also carries
@@ -98,18 +128,27 @@ Verified here:
 - The in-process core (libmgba via `host/libgbahost.so`) was checked on a homebrew test
   ROM during development: stepping, memory reads and savestates, and a renderer-based
   check matched mGBA's framebuffer exactly on 122/122 frames.
-- Raw-input movement (walking, running, triggers, encounters, map connections) and the
+- Raw-input movement (walking, running, triggers, encounters, map connections, door and
+  mat warps) and the
   intents (turning, talking, dialogue, yes/no) work against `bridge/FakeEmerald.cs`. The fake uses the real symbol addresses and struct
   layouts, and models the game's input rules (turn in place only from a standstill, A
-  ignored mid-turn, one new press per release).
+  ignored mid-turn, one new press per release) and its warp sequence (fades, the
+  map-load callbacks, walking out of the door), following the decomp.
+- The mGBA timing the unfinished-frame check relies on (`CoreTests`, on a hand-assembled ROM).
 
 **Not yet verified:** nothing has been run against a real Emerald ROM, because I don't
 have one. Every struct offset comes from the decomp, but these assumptions need
 checking first:
 
-1. `gPaletteFade.active` is bit 7 of byte 7 (follows from GCC bitfield packing).
+1. `gPaletteFade.active` is bit 7 of byte 7, and `y` is bits 6-10 of the halfword at
+   +4 (both follow from GCC bitfield packing).
 2. Mode heuristics around warps, the start menu and scripted cutscenes, e.g. whether
    any field effect leaves controls locked with no script running for a long time.
+3. That walking across a connection really leaves a frame unfinished, as the fake does.
+   If it doesn't, nothing is held and nothing changes.
+4. Maps with weather that tints the palettes (rain, fog, …) fade in through the weather
+   code rather than `gPaletteFade`, so `Fade` reads 0 there while the GBA screen is
+   still dark.
 
 Run `bridge.tests` with `EMERALD_ROM` (and `EMERALD_STATE`) set (`RomTests.cs`), and
 compare the Godot client's status panel with the GBA screen beside it.
