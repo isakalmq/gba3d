@@ -7,20 +7,27 @@
 # Options after `--`: an output directory, and `--blend FILE` to also save the scene.
 # tools/blender/interior/preview.py renders it for review. Tested with Blender 4.5 LTS.
 #
-# A generic design after the sprite, no logos: a light-purple cube with soft edges and a
-# dark round disc lid on top, a cream front strip with two card slots and a power button,
-# two controller ports below it, vents on the sides, and a pad with two grips lying on the
-# floor to its front right, its cable running back to a port.
+# The sprite's purple cube with a dark disc on top is the GameCube of its day, so this
+# follows that console's shapes, without any branding: an indigo cube on an inset base,
+# a disc lid with a plain black window, the round open button at the back left and
+# power/reset at the front corners, a black carry handle folded against the back, a
+# silver panel on the lower front with four deep controller ports and two memory-card
+# flaps, a square-grid vent on each side; and its pad on the floor in front (two grips,
+# grey stick in an octagonal gate, d-pad, big green A, red B, grey X/Y, yellow C-stick),
+# its cable plugged into port 1.
 #
-# Units are map tiles (1 Blender unit = 1 tile); the front faces -Y. The origin is the
-# middle of the footprint (console and pad together) at floor level; the console's back
-# is the +Y side, which goes against the wall. Textures (tools/blender/interior/textures):
-# console_plastic.jpg (a fine satin grain, tinted per part) and console_lid.jpg.
+# Units are map tiles (1 Blender unit = 1 tile, about a metre); the front faces -Y. The
+# console is 0.46 wide, a little bigger than life so it reads from the game camera, and
+# the pad 1.25x life. The origin is the middle of the footprint (console and pad
+# together) at floor level; the back (+Y, the folded handle) goes against the wall.
+# Texture (tools/blender/interior/textures): console_plastic.jpg, a fine satin grain used
+# as a normal map on the plastics (the colours are plain material colours).
 import math
 import os
 import sys
 
-from mathutils import Matrix, Vector
+import bpy
+from mathutils import Matrix, Quaternion, Vector
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit  # noqa: E402
@@ -28,36 +35,34 @@ import kit  # noqa: E402
 kit.reset()
 OUT, BLEND = kit.cli()
 
-# -- materials: colours from the sprite ---------------------------------------------------
+# -- materials -------------------------------------------------------------------------------
 PLASTIC = "console_plastic.jpg"
-grain = kit.derived_normal(PLASTIC, strength=1.2)     # shared by every plastic part
+grain = kit.derived_normal(PLASTIC, strength=1.0)     # shared by every plastic part
 
 
-def plastic(name, colour, rough=0.38):
+def plastic(name, colour, rough=0.36):
     return kit.material(name, tex=PLASTIC, tint=colour, normal=grain.filepath_raw, rough=rough)
 
 
 M = {
-    "body":   plastic("console_body", "#9c8cef", 0.36),      # the sprite's light purple
-    "band":   plastic("console_band", "#6a64c8", 0.4),       # the darker purple of its front
-    "plate":  plastic("console_plate", "#dcdac0", 0.42),     # cream front strip
-    "port":   plastic("console_port", "#b5b5a5", 0.45),      # grey port surround
-    "lid":    kit.material("console_lid", tex="console_lid.jpg", rough=0.3, bump=0.6),
-    "dark":   kit.material("console_dark", base="#2c2c3e", rough=0.55),   # slots, port holes
-    "rubber": kit.material("console_rubber", base="#3a3a48", rough=0.85),
-    "cable":  kit.material("console_cable", base="#4a4a62", rough=0.5),
-    "pad":    plastic("pad_body", "#9c8cef", 0.34),
-    "stick":  plastic("pad_stick", "#52526b", 0.5),
-    "white":  plastic("pad_white", "#f4f4ee", 0.3),
-    "green":  plastic("pad_green", "#8fe05a", 0.3),
-    "yellow": plastic("pad_yellow", "#e7d64a", 0.3),
-    "blue":   plastic("pad_blue", "#a8cff8", 0.3),
-    "led":    kit.material("console_led", base="#7dff6b", rough=0.3, emission="#7dff6b", emission_strength=2.0),
+    "body":   plastic("console_indigo", "#6a5ec8", 0.34),     # between the photo's indigo and the sprite's lilac
+    "base":   plastic("console_base", "#4b4199", 0.45),
+    "seam":   kit.material("console_seam", base="#2e2866", rough=0.6),
+    "panel":  plastic("console_panel", "#dcdce2", 0.3),       # the silver front panel
+    "grey":   plastic("console_grey", "#c8c8d0", 0.35),       # buttons, stick, d-pad
+    "disc":   kit.material("console_disc", base="#17171c", rough=0.12),   # the lid's black window
+    "black":  kit.material("console_black", base="#1d1d23", rough=0.5),   # handle, feet, card
+    "hole":   kit.material("console_hole", base="#121216", rough=0.8),    # port insides
+    "cable":  kit.material("console_cable", base="#1f1f26", rough=0.45),
+    "green":  plastic("pad_green", "#24a35a", 0.25),
+    "red":    plastic("pad_red", "#dc2c33", 0.25),
+    "yellow": plastic("pad_yellow", "#f2c41c", 0.3),
+    "z":      plastic("pad_z", "#8a7ee4", 0.25),
 }
 parts = []
 
 
-def add(ob, uv=0.35):
+def add(ob, uv=0.3):
     """Keep a part; parts with the plastic grain get box-projected UVs."""
     if uv:
         kit.uv_box(ob, scale=uv)
@@ -65,123 +70,247 @@ def add(ob, uv=0.35):
     return ob
 
 
-# -- the console ----------------------------------------------------------------------------
-W, D, H = 0.46, 0.46, 0.40          # a little bigger than real, to read from the game camera
-FEET = 0.016
-cx, cy = -0.06, 0.12                # its centre, before the whole piece is centred
-z0, z1 = FEET, FEET + H
-front = cy - D / 2
+def slab(name, w, d, h, r, loc, mat, bevel=0.0):
+    """A rounded-rectangle slab seen from above (w x d, corner radius r), from loc.z up."""
+    return kit.extrude(name, kit.rounded_rect(w, d, r, 8), h, plane="XY", loc=loc, mat=mat,
+                       bevel=bevel, segments=2)
 
-add(kit.box("body", (W, D, H), (cx, cy, (z0 + z1) / 2), M["body"], bevel=0.045, segments=5))
 
-# feet
+def plate(name, w, h, r, depth, loc, mat, bevel=0.0):
+    """A rounded-rectangle plate seen from the front (w x h), depth along Y, centred on loc."""
+    return kit.extrude(name, kit.rounded_rect(w, h, r, 8), depth, plane="XZ", loc=loc, mat=mat,
+                       bevel=bevel, segments=2)
+
+
+# -- the console ------------------------------------------------------------------------------
+W, D, H = 0.46, 0.47, 0.35          # body; real proportions are a little lower, but the sprite is boxy
+FOOT, BASE = 0.008, 0.022
+z0 = FOOT + BASE                    # bottom of the body
+z1 = z0 + H                         # its top
+front, back = -D / 2, D / 2
+EDGE = 0.026                        # the body's rounded edges
+
+add(kit.box("body", (W, D, H), (0, 0, (z0 + z1) / 2), M["body"], bevel=EDGE, segments=5))
+add(slab("base", W - 0.03, D - 0.03, BASE + 0.004, 0.03, (0, 0, FOOT), M["base"], bevel=0.004))
 for sx in (-1, 1):
     for sy in (-1, 1):
-        add(kit.cylinder("foot", 0.028, FEET + 0.004, (cx + sx * 0.15, cy + sy * 0.15, (FEET + 0.004) / 2),
-                         M["rubber"], segments=20, bevel=0.004), uv=0)
+        add(kit.cylinder("foot", 0.022, FOOT + 0.002, (sx * 0.17, sy * 0.17, (FOOT + 0.002) / 2),
+                         M["black"], segments=20), uv=0)
 
-# disc lid on top: a dark disc in a thin dark groove ring, the push button in the middle
-LID_R = 0.152
-add(kit.cylinder("lid_groove", LID_R + 0.008, 0.006, (cx, cy + 0.01, z1 + 0.001), M["dark"], segments=64), uv=0)
-lid = kit.cylinder("lid", LID_R, 0.012, (cx, cy + 0.01, z1 + 0.004), M["lid"], segments=64, bevel=0.004)
-kit.uv_fit(lid, axis="+Z")
-parts.append(lid)
-add(kit.cylinder("lid_button", 0.03, 0.008, (cx, cy + 0.01, z1 + 0.012), M["band"], segments=32, bevel=0.003))
-
-# front: a darker purple fascia (the sprite's front colour) framed by the light bevel, a
-# cream strip with two card slots and the power button, two controller ports below
-fy = front - 0.006                  # the fascia's face, proud of the body's front
-FW, FH = W - 0.08, H - 0.085
-add(kit.box("fascia", (FW, 0.03, FH), (cx, fy + 0.015, z0 + 0.04 + FH / 2), M["band"], bevel=0.01))
-PZ = z0 + 0.268                     # height of the cream strip
-add(kit.box("plate", (FW - 0.04, 0.012, 0.075), (cx, fy - 0.002, PZ), M["plate"], bevel=0.008))
-for sx in (-1, 1):                  # two card slots
-    add(kit.box("slot", (0.1, 0.006, 0.014), (cx - 0.035 + sx * 0.07, fy - 0.008, PZ + 0.006), M["dark"],
-                bevel=0.003), uv=0)
-add(kit.cylinder("power", 0.017, 0.012, (cx + 0.135, fy - 0.009, PZ + 0.004), M["white"], segments=24,
-                 axis="Y", bevel=0.003))
-add(kit.cylinder("led", 0.0055, 0.006, (cx + 0.135, fy - 0.007, PZ - 0.026), M["led"], segments=12, axis="Y"), uv=0)
-PORTS = []
-for i in range(2):                  # controller ports: grey ring, dark hole
-    px = cx - 0.11 + i * 0.08
-    pz = z0 + 0.115
-    add(kit.cylinder("port", 0.029, 0.01, (px, fy - 0.003, pz), M["port"], segments=32, axis="Y", bevel=0.003))
-    add(kit.cylinder("port_hole", 0.017, 0.006, (px, fy - 0.007, pz), M["dark"], segments=24, axis="Y"), uv=0)
-    PORTS.append(Vector((px, fy - 0.01, pz)))
-
-# vents on both sides
+# top: the disc lid behind a front strip, outlined by a dark seam, with the black window
+LID_W, LID_F, LID_B = W - 0.075, front + 0.085, back - 0.035
+lid_cy, lid_d = (LID_F + LID_B) / 2, LID_B - LID_F
+add(slab("lid_seam", LID_W + 0.009, lid_d + 0.009, 0.004, 0.032, (0, lid_cy, z1 - 0.001), M["seam"]), uv=0)
+add(slab("lid", LID_W, lid_d, 0.0065, 0.028, (0, lid_cy, z1 - 0.001), M["body"], bevel=0.0025))
+LID_TOP = z1 + 0.0055
+add(kit.cylinder("window", 0.118, 0.004, (0, lid_cy + 0.01, LID_TOP + 0.0012), M["disc"], segments=96,
+                 bevel=0.0015), uv=0)
+# the big round open button at the back left, sitting in a seam ring
+OB = Vector((-(W / 2 - 0.07), back - 0.075))
+add(kit.cylinder("open_ring", 0.036, 0.003, (OB.x, OB.y, LID_TOP + 0.0005), M["seam"], segments=48), uv=0)
+add(kit.cylinder("open_button", 0.032, 0.009, (OB.x, OB.y, LID_TOP + 0.004), M["grey"], segments=48,
+                 bevel=0.004))
+# power and reset: round buttons in seam rings at the front corners of the top
 for sx in (-1, 1):
-    for k in range(5):
-        add(kit.box("vent", (0.006, 0.24, 0.012), (cx + sx * (W / 2 + 0.001), cy + 0.02, z0 + 0.13 + k * 0.035),
-                    M["dark"], bevel=0.002), uv=0)
+    p = (sx * (W / 2 - 0.062), front + 0.048)
+    add(kit.cylinder("corner_ring", 0.022, 0.003, (p[0], p[1], z1 + 0.0005), M["seam"], segments=40), uv=0)
+    add(kit.cylinder("corner_button", 0.018, 0.005, (p[0], p[1], z1 + 0.002), M["body"], segments=40,
+                     bevel=0.002))
 
-
-# -- the pad: built around its own middle, then scaled, turned and laid in front -------------
-def pad_outline(n=96):
-    """The pad seen from above: a body blended with two grips (a smooth union of a rounded
-    box and two discs), found along rays from the middle; +y is the cable end."""
-    def sdf(x, y):
-        bx, by, r = 0.085, 0.032, 0.03
-        qx, qy = abs(x) - bx + r, abs(y - 0.012) - by + r
-        box = math.hypot(max(qx, 0), max(qy, 0)) + min(max(qx, qy), 0) - r
-        grips = min(math.hypot(x - sx * 0.072, y + 0.034) - 0.042 for sx in (-1, 1))
-        k = 0.03
-        h = max(k - abs(box - grips), 0) / k
-        return min(box, grips) - h * h * k / 4
-    pts = []
-    for i in range(n):
-        a = 2 * math.pi * i / n
-        dx, dy = math.cos(a), math.sin(a)
-        lo, hi = 0.0, 0.3
-        for _ in range(40):
-            mid = (lo + hi) / 2
-            lo, hi = (mid, hi) if sdf(dx * mid, dy * mid) < 0 else (lo, mid)
-        pts.append((dx * lo, dy * lo))
+# back: the carry handle folded down flat against the back, its bar just over the top
+def handle_outline():
+    """The handle seen from behind: a U from hinges low on the sides up over the top."""
+    ow, iw = W / 2 - 0.022, W / 2 - 0.062          # outer and inner half widths
+    zb, zt, band = z0 + 0.13, z1 + 0.03, 0.04       # hinge height, top of the bar, its width
+    ro, ri = 0.06, 0.022
+    pts = [(-ow, zb)]
+    pts += [(-ow + ro - ro * math.cos(a), zt - ro + ro * math.sin(a))
+            for a in (math.radians(t) for t in range(0, 91, 10))]
+    pts += [(ow - ro + ro * math.sin(a), zt - ro + ro * math.cos(a))
+            for a in (math.radians(t) for t in range(0, 91, 10))]
+    pts += [(ow, zb), (iw, zb)]
+    pts += [(iw - ri + ri * math.cos(a), zt - band - ri + ri * math.sin(a))
+            for a in (math.radians(t) for t in range(0, 91, 10))]
+    pts += [(-iw + ri - ri * math.sin(a), zt - band - ri + ri * math.cos(a))
+            for a in (math.radians(t) for t in range(0, 91, 10))]
+    pts += [(-iw, zb)]
     return pts
 
 
-PS = 1.25                                        # bigger than life, as the sprite draws it
-PX, PY, PA = cx + 0.13, front - 0.15, math.radians(-10)
-PT = 0.036                                       # thickness (before scaling)
-PAD = Matrix.Translation((PX, PY, 0)) @ Matrix.Rotation(PA, 4, "Z") @ Matrix.Scale(PS, 4)
-pad_parts = []
+add(kit.extrude("handle", handle_outline(), 0.018, plane="XZ", loc=(0, back + 0.011, 0), mat=M["black"],
+                bevel=0.005), uv=0)
+for sx in (-1, 1):                  # hinge blocks
+    add(kit.box("hinge", (0.03, 0.016, 0.03), (sx * (W / 2 - 0.042), back + 0.006, z0 + 0.13),
+                M["black"], bevel=0.005), uv=0)
+
+# front: the silver panel over the lower 60%, four deep ports, two memory-card flaps
+PANEL_T = 0.03                      # thick, half sunk into the body, so the ports can be deep
+P_FACE = front - 0.011              # the panel's face
+pz0, pz1 = z0 + 0.026, z0 + 0.6 * H
+panel = plate("panel", W - 0.05, pz1 - pz0, 0.016, PANEL_T, (0, P_FACE + PANEL_T / 2, (pz0 + pz1) / 2),
+              M["panel"], bevel=0.004)
+PORT_R, PORT_Z, PORT_DX = 0.021, pz1 - 0.058, 0.09
+PORTS = [Vector(((i - 1.5) * PORT_DX, P_FACE, PORT_Z)) for i in range(4)]
+cutters = [kit.cylinder("port_cut", PORT_R, 0.044, (p.x, P_FACE, p.z), M["hole"], segments=40, axis="Y")
+           for p in PORTS]
+cutter = kit.join(cutters, "port_cutter")
+cutter.hide_render = True
+cut = panel.modifiers.new("ports", "BOOLEAN")
+cut.operation, cut.solver, cut.object = "DIFFERENCE", "EXACT", cutter
+cut.material_mode = "TRANSFER"      # the holes take the cutter's dark material
+add(panel)
+for i, p in enumerate(PORTS):
+    # a slim raised rim round each port, and i + 1 dots above it
+    add(kit.lathe("port_rim", [(PORT_R, -0.003), (PORT_R + 0.006, -0.003), (PORT_R + 0.006, 0.0015),
+                               (PORT_R + 0.004, 0.003), (PORT_R, 0.003)],
+                  loc=(p.x, P_FACE, p.z), mat=M["grey"], segments=40, axis="Y"), uv=0)
+    for k in range(i + 1):
+        add(kit.cylinder("dot", 0.0028, 0.002, (p.x + (k - i / 2) * 0.009, P_FACE - 0.0005, p.z + 0.036),
+                         M["seam"], segments=10, axis="Y"), uv=0)
+FLAP_Z = pz0 + 0.048
+for k, sx in enumerate((-1, 1)):
+    fx = sx * PORT_DX
+    add(plate("flap_seam", 0.152, 0.058, 0.008, 0.003, (fx, P_FACE - 0.0005, FLAP_Z), M["seam"]), uv=0)
+    add(plate("flap", 0.146, 0.052, 0.006, 0.003, (fx, P_FACE - 0.0015, FLAP_Z), M["panel"], bevel=0.001))
+    add(kit.box("flap_slot", (0.05, 0.003, 0.004), (fx, P_FACE - 0.003, FLAP_Z + 0.017), M["seam"],
+                bevel=0.0008), uv=0)
+# a memory card in slot A, as in the photo
+add(kit.box("card", (0.044, 0.02, 0.009), (-PORT_DX, P_FACE - 0.012, FLAP_Z + 0.017), M["black"], bevel=0.002),
+    uv=0)
+
+# sides: a square-grid vent, dark behind purple ribs
+GRID_Y, GRID_Z, GRID_W, GRID_H, NY, NZ = 0.015, z0 + 0.165, 0.27, 0.22, 9, 8
+for sx in (-1, 1):
+    xs = sx * W / 2
+    add(kit.box("vent_back", (0.004, GRID_W, GRID_H), (xs + sx * 0.0005, GRID_Y, GRID_Z), M["seam"]), uv=0)
+    RIB, OUTP = 0.0075, 0.0055
+    for i in range(NY + 1):
+        y = GRID_Y - GRID_W / 2 + i * GRID_W / NY
+        add(kit.box("rib_v", (OUTP + 0.002, RIB, GRID_H + RIB), (xs + sx * OUTP / 2, y, GRID_Z), M["body"]))
+    for j in range(NZ + 1):
+        z = GRID_Z - GRID_H / 2 + j * GRID_H / NZ
+        add(kit.box("rib_h", (OUTP + 0.002, GRID_W + RIB, RIB), (xs + sx * OUTP / 2, GRID_Y, z), M["body"]))
 
 
-def pad_part(ob, x=0.0, y=0.0):
-    ob.location = (x, y, ob.location.z)
-    pad_parts.append(ob)
+# -- the pad: a smooth body from metaballs, buttons placed on its surface ------------------------
+def pad_body():
+    """The pad's shell at life size around its own middle (+y = the cable end, the grips
+    point to -y): a wide body, two bulbs under the stick and the buttons, two grips."""
+    mb = bpy.data.metaballs.new("pad")
+    mb.resolution = mb.render_resolution = 0.0035
+    mb.threshold = 0.6
+
+    def el(kind, co, r, size=(1, 1, 1), ang=0.0):
+        e = mb.elements.new(type=kind)
+        e.co, e.radius = co, r
+        e.size_x, e.size_y, e.size_z = size
+        e.rotation = Quaternion((0, 0, 1), ang)
+
+    el("ELLIPSOID", (0, 0.006, 0.017), 0.06, (1.25, 0.55, 0.36))
+    for sx in (-1, 1):
+        el("BALL", (sx * 0.046, 0.004, 0.017), 0.05)
+        a, b = Vector((sx * 0.056, -0.012)), Vector((sx * 0.074, -0.058))
+        m, d = (a + b) / 2, b - a
+        el("CAPSULE", (m.x, m.y, 0.014), 0.044, (d.length / 2, 1, 1), math.atan2(d.y, d.x))
+    ob = bpy.data.objects.new("pad", mb)
+    bpy.context.collection.objects.link(ob)
+    bpy.context.view_layer.update()
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    bpy.data.objects.remove(ob)
+    bpy.data.metaballs.remove(mb)
+    for v in me.vertices:            # it lies on the floor: flatten what's below it
+        v.co.z = max(v.co.z, 0.0)
+    shell = bpy.data.objects.new("pad", me)
+    bpy.context.collection.objects.link(shell)
+    me.materials.append(M["body"])
+    kit.smooth(shell, angle=60)
+    return shell
+
+
+shell = pad_body()
+
+
+def surface(x, y):
+    """The shell's top at (x, y), in pad space."""
+    ok, loc, _n, _i = shell.ray_cast(Vector((x, y, 0.2)), Vector((0, 0, -1)))
+    return loc.z if ok else 0.03
+
+
+def kidney(cx, cy, r0, r1, a0, a1, n=12):
+    """Outline of a curved (kidney) button: a ring sector round (cx, cy) with round ends."""
+    a0, a1 = math.radians(a0), math.radians(a1)
+    rm, rc = (r0 + r1) / 2, (r1 - r0) / 2
+    pts = [(cx + r1 * math.cos(a0 + (a1 - a0) * i / n), cy + r1 * math.sin(a0 + (a1 - a0) * i / n))
+           for i in range(n + 1)]
+    ex, ey = cx + rm * math.cos(a1), cy + rm * math.sin(a1)
+    pts += [(ex + rc * math.cos(a1 + math.pi * i / 6), ey + rc * math.sin(a1 + math.pi * i / 6)) for i in range(1, 6)]
+    pts += [(cx + r0 * math.cos(a1 - (a1 - a0) * i / n), cy + r0 * math.sin(a1 - (a1 - a0) * i / n))
+            for i in range(n + 1)]
+    sx, sy = cx + rm * math.cos(a0), cy + rm * math.sin(a0)
+    pts += [(sx + rc * math.cos(a0 + math.pi + math.pi * i / 6), sy + rc * math.sin(a0 + math.pi + math.pi * i / 6))
+            for i in range(1, 6)]
+    return pts
+
+
+pad = [shell]
+
+
+def on_pad(ob, x, y, lift=0.0):
+    """Stand a part (built around z = 0) on the shell at (x, y)."""
+    ob.location = (x, y, surface(x, y) + lift)
+    pad.append(ob)
     return ob
 
 
-def pad_at(x, y, z):
-    return PAD @ Vector((x, y, z))
+def octagon(name, r, h, mat):
+    ob = kit.cylinder(name, r, h, (0, 0, 0), mat, segments=8)
+    ob.data.transform(Matrix.Rotation(math.pi / 8, 4, "Z"))
+    return ob
 
 
-pad_part(kit.extrude("pad", pad_outline(), PT, plane="XY", mat=M["pad"], bevel=0.012, segments=4))
-top = PT
-# left: a d-pad, with the analogue stick above it
-pad_part(kit.box("dpad_h", (0.042, 0.014, 0.008), (0, 0, top + 0.003), M["stick"], bevel=0.003), -0.07, -0.03)
-pad_part(kit.box("dpad_v", (0.014, 0.042, 0.008), (0, 0, top + 0.003), M["stick"], bevel=0.003), -0.07, -0.03)
-pad_part(kit.cylinder("stick_well", 0.026, 0.006, (0, 0, top + 0.001), M["stick"], segments=32), -0.045, 0.022)
-pad_part(kit.cylinder("stick", 0.009, 0.02, (0, 0, top + 0.01), M["stick"], segments=16), -0.045, 0.022)
-pad_part(kit.cylinder("stick_cap", 0.02, 0.009, (0, 0, top + 0.022), M["white"], segments=32, bevel=0.004),
-         -0.045, 0.022)
-# right: a big green button with small yellow, blue and white ones round it
-pad_part(kit.cylinder("btn_a", 0.017, 0.012, (0, 0, top + 0.004), M["green"], segments=32, bevel=0.004),
-         0.072, -0.012)
-for name, mat, x, y in (("btn_b", "yellow", 0.04, -0.04), ("btn_x", "blue", 0.105, 0.012),
-                        ("btn_y", "white", 0.066, 0.03)):
-    pad_part(kit.cylinder(name, 0.0095, 0.01, (0, 0, top + 0.003), M[mat], segments=24, bevel=0.003), x, y)
-pad_part(kit.cylinder("start", 0.007, 0.006, (0, 0, top + 0.002), M["stick"], segments=16), 0.0, 0.0)
-for sx in (-1, 1):                               # shoulder buttons on the cable edge
-    pad_part(kit.box("shoulder", (0.05, 0.014, 0.02), (0, 0, top * 0.6), M["band"], bevel=0.006), sx * 0.062, 0.046)
-pad_part(kit.box("pad_plug", (0.026, 0.02, 0.014), (0, 0, top * 0.5), M["band"], bevel=0.004), 0.0, 0.052)
-for ob in pad_parts:
+# left: the analogue stick in its octagonal gate, the d-pad below and to the right
+STICK = (-0.048, 0.010)
+on_pad(octagon("stick_gate", 0.021, 0.006, M["seam"]), *STICK, lift=-0.0025)
+on_pad(kit.cylinder("stick_shaft", 0.0055, 0.014, (0, 0, 0.007), M["grey"], segments=16), *STICK)
+on_pad(kit.cylinder("stick_cap", 0.0145, 0.0065, (0, 0, 0.0145), M["grey"], segments=40, bevel=0.0025), *STICK)
+on_pad(kit.lathe("stick_ring", [(0.0085, 0.0175), (0.011, 0.0175), (0.011, 0.0195), (0.0085, 0.0195)],
+                 mat=M["grey"], segments=32), *STICK)
+DPAD = (-0.025, -0.024)
+for size in ((0.026, 0.0085, 0.006), (0.0085, 0.026, 0.006)):
+    on_pad(kit.box("dpad", size, (0, 0, 0.001), M["grey"], bevel=0.0015), *DPAD)
+# middle: start
+on_pad(kit.cylinder("start", 0.0042, 0.004, (0, 0, 0.0005), M["grey"], segments=16, bevel=0.001), 0.0, 0.003)
+# right: big green A, small red B, grey X and Y curving round A, the yellow C-stick below
+A = (0.047, 0.007)
+on_pad(kit.cylinder("btn_a", 0.0115, 0.008, (0, 0, 0.002), M["green"], segments=40, bevel=0.003), *A)
+on_pad(kit.cylinder("btn_b", 0.0065, 0.007, (0, 0, 0.0015), M["red"], segments=28, bevel=0.0025), 0.028, -0.006)
+for name, a0, a1 in (("btn_x", -38, 32), ("btn_y", 72, 138)):
+    ob = kit.extrude(name, kidney(0, 0, 0.0165, 0.0245, a0, a1), 0.006, plane="XY", mat=M["grey"],
+                     bevel=0.0018, segments=2)
+    on_pad(ob, *A, lift=-0.001)
+CSTICK = (0.025, -0.026)
+on_pad(octagon("c_gate", 0.0155, 0.005, M["seam"]), *CSTICK, lift=-0.002)
+on_pad(kit.cylinder("c_shaft", 0.004, 0.01, (0, 0, 0.005), M["grey"], segments=12), *CSTICK)
+on_pad(octagon("c_cap", 0.0105, 0.006, M["yellow"]), *CSTICK, lift=0.0085)
+# shoulders on the cable edge: grey L and R, a purple Z in front of R
+for sx in (-1, 1):
+    sh = kit.box("shoulder", (0.036, 0.012, 0.011), (0, 0, 0), M["grey"], bevel=0.004)
+    sh.rotation_euler = (math.radians(-18), 0, math.radians(sx * -8))
+    on_pad(sh, sx * 0.047, 0.031, lift=-0.004)
+on_pad(kit.box("btn_z", (0.026, 0.0075, 0.005), (0, 0, 0), M["z"], bevel=0.0022), 0.046, 0.021, lift=0.0005)
+on_pad(kit.cylinder("pad_plug", 0.005, 0.012, (0, 0, 0), M["body"], segments=16, axis="Y"), 0.0, 0.034,
+       lift=-0.012)
+
+PS = 1.25                                        # bigger than life, as the sprite draws it
+PX, PY, PA = 0.075, front - 0.165, math.radians(-12)
+PAD = Matrix.Translation((PX, PY, 0)) @ Matrix.Rotation(PA, 4, "Z") @ Matrix.Scale(PS, 4)
+for ob in pad:
+    bpy.context.view_layer.update()
     ob.matrix_basis = PAD @ ob.matrix_basis
-    add(ob, uv=0 if ob.name.startswith(("start", "pad_plug")) else 0.3)
+    add(ob, uv=0 if ob.name.startswith(("pad_plug", "stick_gate", "c_gate")) else 0.25)
 
 
-# -- the cable: from the pad's top edge, a loose bend on the floor, up into the left port ------
+# -- the cable: from the pad's top edge, a loose loop on the floor, up into port 1 --------------
 def catmull(points, steps=10):
     pts = [points[0]] + points + [points[-1]]
     out = []
@@ -195,18 +324,25 @@ def catmull(points, steps=10):
     return out
 
 
-R = 0.0075
+R = 0.0055
 port = PORTS[0]
-ctrl = [pad_at(0.0, 0.06, top * 0.5), pad_at(0.0, 0.085, R / PS), pad_at(-0.06, 0.1, R / PS),
-        Vector((port.x + 0.07, front - 0.075, R)), Vector((port.x + 0.01, front - 0.06, R)),
-        Vector((port.x, front - 0.04, port.z * 0.45)), port + Vector((0, -0.015, 0)), port]
-path = [Vector((p.x, p.y, max(p.z, R))) for p in catmull(ctrl, 8)]     # no dipping into the floor
+plug_len = 0.032
+add(kit.cylinder("plug", 0.0155, plug_len, port + Vector((0, -plug_len / 2 + 0.006, 0)), M["body"],
+                 segments=24, axis="Y", bevel=0.004))
+add(kit.cylinder("plug_boot", 0.008, 0.014, port + Vector((0, -plug_len - 0.001, 0)), M["cable"],
+                 segments=16, axis="Y", bevel=0.002), uv=0)
+pad_end = PAD @ Vector((0.0, 0.040, 0.008))
+tail = PAD @ Vector((0.0, 0.07, R / PS))
+start = port + Vector((0, -plug_len - 0.008, 0))
+ctrl = [pad_end, tail, Vector((tail.x - 0.04, tail.y + 0.02, R)),
+        Vector((port.x + 0.03, front - 0.10, R)), Vector((port.x - 0.01, front - 0.075, R)),
+        Vector((port.x - 0.005, start.y - 0.02, port.z * 0.4)), start]
+path = [Vector((p.x, p.y, max(p.z, R))) for p in catmull(ctrl, 10)]
 add(kit.tube("cable", [tuple(p) for p in path], R, M["cable"], segments=12), uv=0)
-add(kit.cylinder("plug", 0.016, 0.03, port + Vector((0, -0.012, 0)), M["cable"], segments=20, axis="Y",
-                 bevel=0.004), uv=0)
 
-# -- join, centre the footprint on the origin, export -------------------------------------
+# -- join, centre the footprint on the origin, export -------------------------------------------
 ob = kit.join(parts, "game_console")
+bpy.data.objects.remove(cutter)
 kit.apply_transforms(ob)
 xs = [v.co.x for v in ob.data.vertices]
 ys = [v.co.y for v in ob.data.vertices]
