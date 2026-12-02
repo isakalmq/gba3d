@@ -47,7 +47,7 @@ def levels(name, lo, hi):
     return img.filepath_raw
 
 
-screen = kit.material("pc_screen", tex="pc_screen.jpg", tint="#c4c4cc", rough=0.15,
+screen = kit.material("pc_screen", tex="pc_screen.jpg", tint="#ffffff", rough=0.15,
                       emission_tex=levels("pc_screen.jpg", 0.47, 0.72), emission_strength=0.8)
 
 parts = []
@@ -105,7 +105,7 @@ def tapered(name, front, back, mat, bevel=0.0):
 # -- the case --------------------------------------------------------------------------------
 CW, CD = 0.72, 0.52
 FOOT = 0.014
-CZ0, CZ1 = FOOT - 0.002, 0.25
+CZ0, CZ1 = FOOT - 0.002, 0.26
 YF = -CD / 2                                      # case front
 part(kit.box("case", (CW, CD, CZ1 - CZ0), (0, 0, (CZ0 + CZ1) / 2), plastic, bevel=0.02, segments=4))
 for x in (-0.29, 0.29):
@@ -113,21 +113,21 @@ for x in (-0.29, 0.29):
         part(kit.cylinder("foot", 0.026, FOOT, (x, y, FOOT / 2), rubber, segments=20), False)
 
 # the front panel, a shade darker, standing a little proud
-panel = part(kit.box("front_panel", (0.665, 0.014, 0.19), (0, YF - 0.003, 0.133), shade, bevel=0.006))
+panel = part(kit.box("front_panel", (0.665, 0.014, 0.20), (0, YF - 0.003, 0.138), shade, bevel=0.006))
 PF = YF - 0.010                                   # the panel's front face
 # floppy drive: a light bezel strip with a dark slot and an eject button
-part(kit.box("drive", (0.56, 0.012, 0.054), (0.0, PF - 0.004, 0.190), plastic, bevel=0.005))
-part(kit.box("slot", (0.26, 0.010, 0.011), (0.0, PF - 0.0058, 0.198), slot, bevel=0.002, segments=2), False)
-part(kit.box("eject", (0.034, 0.010, 0.012), (0.205, PF - 0.0075, 0.183), trim, bevel=0.003, segments=2), False)
-part(kit.box("drive_light", (0.016, 0.006, 0.006), (0.205, PF - 0.0085, 0.202), slot, bevel=0.001, segments=1), False)
+part(kit.box("drive", (0.56, 0.012, 0.054), (0.0, PF - 0.004, 0.200), plastic, bevel=0.005))
+part(kit.box("slot", (0.26, 0.010, 0.011), (0.0, PF - 0.0058, 0.208), slot, bevel=0.002, segments=2), False)
+part(kit.box("eject", (0.034, 0.010, 0.012), (0.205, PF - 0.0075, 0.193), trim, bevel=0.003, segments=2), False)
+part(kit.box("drive_light", (0.016, 0.006, 0.006), (0.205, PF - 0.0085, 0.212), slot, bevel=0.001, segments=1), False)
 # two square buttons on the left, the orange power light on the right
 for x in (-0.265, -0.205):
-    part(kit.box("button", (0.036, 0.014, 0.036), (x, PF - 0.003, 0.085), trim, bevel=0.006, segments=3), False)
-part(kit.cylinder("led_rim", 0.016, 0.008, (0.265, PF - 0.001, 0.085), trim, segments=24, axis="Y"), False)
-part(kit.cylinder("led", 0.010, 0.010, (0.265, PF - 0.004, 0.085), led, segments=20, axis="Y"), False)
+    part(kit.box("button", (0.036, 0.014, 0.036), (x, PF - 0.003, 0.09), trim, bevel=0.006, segments=3), False)
+part(kit.cylinder("led_rim", 0.016, 0.008, (0.265, PF - 0.001, 0.09), trim, segments=24, axis="Y"), False)
+part(kit.cylinder("led", 0.010, 0.010, (0.265, PF - 0.004, 0.09), led, segments=20, axis="Y"), False)
 # a few vent slots low on the panel, between the buttons and the light
 for i in range(5):
-    part(kit.box("vent", (0.012, 0.006, 0.05), (-0.09 + i * 0.045, PF - 0.0012, 0.085), slot,
+    part(kit.box("vent", (0.012, 0.006, 0.05), (-0.09 + i * 0.045, PF - 0.0012, 0.09), slot,
                  bevel=0.003, segments=2), False)
 
 # -- the monitor -----------------------------------------------------------------------------
@@ -142,7 +142,7 @@ kit.smooth(base, angle=60)
 part(base)
 
 MZ0 = CZ1 + 0.018                                 # bottom of the monitor
-MW, MH = 0.68, 0.43
+MW, MH = 0.68, 0.42
 MZC = MZ0 + MH / 2
 MYF = -0.23                                       # front of the bezel
 # the housing behind the bezel, a hair smaller so the part line shows
