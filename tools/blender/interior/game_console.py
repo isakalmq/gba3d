@@ -90,7 +90,8 @@ z1 = z0 + H                         # its top
 front, back = -D / 2, D / 2
 EDGE = 0.026                        # the body's rounded edges
 
-add(kit.box("body", (W, D, H), (0, 0, (z0 + z1) / 2), M["body"], bevel=EDGE, segments=5))
+body = kit.box("body", (W, D, H), (0, 0, (z0 + z1) / 2), M["body"], bevel=EDGE, segments=5)
+add(body)
 add(slab("base", W - 0.03, D - 0.03, BASE + 0.004, 0.03, (0, 0, FOOT), M["base"], bevel=0.004))
 for sx in (-1, 1):
     for sy in (-1, 1):
@@ -103,18 +104,18 @@ lid_cy, lid_d = (LID_F + LID_B) / 2, LID_B - LID_F
 add(slab("lid_seam", LID_W + 0.009, lid_d + 0.009, 0.004, 0.032, (0, lid_cy, z1 - 0.001), M["seam"]), uv=0)
 add(slab("lid", LID_W, lid_d, 0.0065, 0.028, (0, lid_cy, z1 - 0.001), M["body"], bevel=0.0025))
 LID_TOP = z1 + 0.0055
-add(kit.cylinder("window", 0.118, 0.004, (0, lid_cy + 0.01, LID_TOP + 0.0012), M["disc"], segments=96,
+add(kit.cylinder("window", 0.118, 0.004, (0, lid_cy + 0.01, LID_TOP + 0.0012), M["disc"], segments=72,
                  bevel=0.0015), uv=0)
 # the big round open button at the back left, sitting in a seam ring
 OB = Vector((-(W / 2 - 0.07), back - 0.075))
 add(kit.cylinder("open_ring", 0.036, 0.003, (OB.x, OB.y, LID_TOP + 0.0005), M["seam"], segments=48), uv=0)
-add(kit.cylinder("open_button", 0.032, 0.009, (OB.x, OB.y, LID_TOP + 0.004), M["grey"], segments=48,
+add(kit.cylinder("open_button", 0.032, 0.009, (OB.x, OB.y, LID_TOP + 0.004), M["grey"], segments=40,
                  bevel=0.004))
 # power and reset: round buttons in seam rings at the front corners of the top
 for sx in (-1, 1):
     p = (sx * (W / 2 - 0.062), front + 0.048)
-    add(kit.cylinder("corner_ring", 0.022, 0.003, (p[0], p[1], z1 + 0.0005), M["seam"], segments=40), uv=0)
-    add(kit.cylinder("corner_button", 0.018, 0.005, (p[0], p[1], z1 + 0.002), M["body"], segments=40,
+    add(kit.cylinder("corner_ring", 0.022, 0.003, (p[0], p[1], z1 + 0.0005), M["seam"], segments=32), uv=0)
+    add(kit.cylinder("corner_button", 0.018, 0.005, (p[0], p[1], z1 + 0.002), M["body"], segments=32,
                      bevel=0.002))
 
 # back: the carry handle folded down flat against the back, its bar just over the top
@@ -163,10 +164,13 @@ for i, p in enumerate(PORTS):
     # a slim raised rim round each port, and i + 1 dots above it
     add(kit.lathe("port_rim", [(PORT_R, -0.003), (PORT_R + 0.006, -0.003), (PORT_R + 0.006, 0.0015),
                                (PORT_R + 0.004, 0.003), (PORT_R, 0.003), (PORT_R, -0.003)],
-                  loc=(p.x, P_FACE, p.z), mat=M["grey"], segments=40, axis="Y"), uv=0)
+                  loc=(p.x, P_FACE, p.z), mat=M["grey"], segments=32, axis="Y"), uv=0)
+    # the hole goes through the panel to the body's face: dark at the bottom
+    add(kit.cylinder("port_floor", PORT_R + 0.001, 0.002, (p.x, front - 0.001, p.z), M["hole"], segments=32,
+                     axis="Y"), uv=0)
     for k in range(i + 1):
         add(kit.cylinder("dot", 0.0028, 0.002, (p.x + (k - i / 2) * 0.009, P_FACE - 0.0005, p.z + 0.036),
-                         M["seam"], segments=10, axis="Y"), uv=0)
+                         M["seam"], segments=8, axis="Y"), uv=0)
 FLAP_Z = pz0 + 0.048
 for k, sx in enumerate((-1, 1)):
     fx = sx * PORT_DX
@@ -178,18 +182,26 @@ for k, sx in enumerate((-1, 1)):
 add(kit.box("card", (0.044, 0.02, 0.009), (-PORT_DX, P_FACE - 0.012, FLAP_Z + 0.017), M["black"], bevel=0.002),
     uv=0)
 
-# sides: a square-grid vent, dark behind purple ribs
+# sides: a square-grid vent sunk into each side, dark behind purple ribs flush with the side
 GRID_Y, GRID_Z, GRID_W, GRID_H, NY, NZ = 0.015, z0 + 0.165, 0.27, 0.22, 9, 8
+RIB, POCKET = 0.0075, 0.009
+pockets = [kit.box("vent_cut", (2 * POCKET, GRID_W + RIB, GRID_H + RIB), (sx * W / 2, GRID_Y, GRID_Z),
+                   M["body"]) for sx in (-1, 1)]
+pocket = kit.join(pockets, "vent_cutter")
+pocket.hide_render = True
+cut = body.modifiers.new("vents", "BOOLEAN")
+cut.operation, cut.solver, cut.object = "DIFFERENCE", "EXACT", pocket
 for sx in (-1, 1):
     xs = sx * W / 2
-    add(kit.box("vent_back", (0.004, GRID_W, GRID_H), (xs + sx * 0.0005, GRID_Y, GRID_Z), M["seam"]), uv=0)
-    RIB, OUTP = 0.0075, 0.0055
+    add(kit.box("vent_back", (0.002, GRID_W, GRID_H), (sx * (W / 2 - POCKET + 0.001), GRID_Y, GRID_Z), M["seam"]),
+        uv=0)
+    xr = sx * (W / 2 - POCKET / 2 - 0.0002)      # ribs from the pocket's floor to the side's face
     for i in range(NY + 1):
         y = GRID_Y - GRID_W / 2 + i * GRID_W / NY
-        add(kit.box("rib_v", (OUTP + 0.002, RIB, GRID_H + RIB), (xs + sx * OUTP / 2, y, GRID_Z), M["body"]))
+        add(kit.box("rib_v", (POCKET - 0.0004, RIB, GRID_H + RIB), (xr, y, GRID_Z), M["body"]))
     for j in range(NZ + 1):
         z = GRID_Z - GRID_H / 2 + j * GRID_H / NZ
-        add(kit.box("rib_h", (OUTP + 0.002, GRID_W + RIB, RIB), (xs + sx * OUTP / 2, GRID_Y, z), M["body"]))
+        add(kit.box("rib_h", (POCKET - 0.0004, GRID_W + RIB, RIB), (xr, GRID_Y, z), M["body"]))
 
 
 # -- the pad: a smooth body from metaballs, buttons placed on its surface ------------------------
@@ -197,7 +209,7 @@ def pad_body():
     """The pad's shell at life size around its own middle (+y = the cable end, the grips
     point to -y): a wide body, two bulbs under the stick and the buttons, two grips."""
     mb = bpy.data.metaballs.new("pad")
-    mb.resolution = mb.render_resolution = 0.0035
+    mb.resolution = mb.render_resolution = 0.0042
     mb.threshold = 0.6
 
     def el(kind, co, r, size=(1, 1, 1), ang=0.0):
@@ -342,6 +354,7 @@ add(kit.tube("cable", [tuple(p) for p in path], R, M["cable"], segments=12), uv=
 # -- join, centre the footprint on the origin, export -------------------------------------------
 ob = kit.join(parts, "game_console")
 bpy.data.objects.remove(cutter)
+bpy.data.objects.remove(pocket)
 kit.apply_transforms(ob)
 xs = [v.co.x for v in ob.data.vertices]
 ys = [v.co.y for v in ob.data.vertices]
