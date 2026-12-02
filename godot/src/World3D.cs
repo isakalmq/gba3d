@@ -176,11 +176,11 @@ public partial class World3D : Node3D
             var at = new Vector3(x + 0.5f, h, y + 0.5f);
             if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.05f, 0))); continue; }
             batches[inside ? "floor" : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
-            if (tree || grid.DrawnMetatileAt(x, y) == MapFeatures.Sign || underHouse.Contains((x, y))) continue;   // dressed below
+            if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
             else if (name.StartsWith("MB_JUMP_")) batches["ledge"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.17f, 0)));
             else if (grid.CollisionAt(x, y) != 0) batches["wall"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.6f, 0)));
-            else if (grid.DrawnMetatileAt(x, y) == 1 && Hash(x, y, 7) < 0.12f)
+            else if (MapFeatures.IsPlainGrass(grid, x, y) && Hash(x, y, 7) < 0.12f)
             {
                 // a little greenery on plain grass
                 var p = at + new Vector3(Hash(x, y, 8) - 0.5f, 0, Hash(x, y, 9) - 0.5f) * 0.6f;

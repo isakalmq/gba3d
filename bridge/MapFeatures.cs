@@ -9,6 +9,7 @@
 //           with the next tree's canopy drawn over them, as in packed forests)
 //   flowers 0x004
 //   signs   0x003
+//   plain grass 0x001 (for the views' tufts)
 // Tall grass comes from the metatile behavior instead (MB_*GRASS with encounters), so it
 // works in any tileset.
 //
@@ -33,7 +34,7 @@ public readonly record struct MapFeature(FeatureKind Kind, int X, int Y, bool Mi
 
 public static class MapFeatures
 {
-    public const int Flowers = 0x004, Sign = 0x003;
+    public const int PlainGrass = 0x001, Flowers = 0x004, Sign = 0x003;
     static readonly HashSet<int> TrunkLeft = new() { 0x1DC, 0x1E4, 0x1E6 };
     static readonly HashSet<int> TrunkRight = new() { 0x1DD, 0x1E5, 0x1E7 };
     static readonly HashSet<int> TreeTiles = new()
@@ -80,6 +81,13 @@ public static class MapFeatures
     public static bool IsTreeTile(MapGrid g, int x, int y) => General(g) && TreeTiles.Contains(g.DrawnMetatileAt(x, y));
 
     public static bool IsFlowerTile(MapGrid g, int x, int y) => General(g) && g.DrawnMetatileAt(x, y) == Flowers;
+
+    /// <summary>True if (x, y) is a sign (or mailbox), which a view dresses rather than drawing a wall.</summary>
+    public static bool IsSignTile(MapGrid g, int x, int y) => General(g) && g.DrawnMetatileAt(x, y) == Sign;
+
+    /// <summary>True if (x, y) is plain short grass, the General tileset's ground. Other
+    /// tilesets (indoor maps) use the same metatile id for something else.</summary>
+    public static bool IsPlainGrass(MapGrid g, int x, int y) => General(g) && g.DrawnMetatileAt(x, y) == PlainGrass;
 
     /// <summary>All features in the map buffer (the map plus the 7-tile margin of connected
     /// maps) and, outside it, in the border block the game draws there, out to
