@@ -8,7 +8,7 @@
 #
 # The GBA sprite is a 15x10 px frame: a dark navy moulding, a mid-blue inner lip and an
 # 11x6 px pale-blue picture of a gold shape with pink and white accents. Here that is a
-# rounded, painted-wood moulding with a bevelled blue slip round a glazed painting: an
+# rounded, painted-wood moulding with a bevelled blue slip round a varnished painting: an
 # original illustration (textures/picture_art.jpg, see its .json) of a round golden bird
 # with a pink wing, trailing a long stem that ends in a white and pink blossom, which reads
 # like the sprite at a glance.

@@ -204,9 +204,9 @@ def merged(*lists):
     return out
 
 
-past_edge = merged(ramp(0, BEND, 7)[1:], ramp(BEND, REACH, 6)[1:], [SIDE_FROM])
-us = [-(FLAT_W + d) for d in reversed(past_edge)] + ramp(-FLAT_W, FLAT_W, 14) + [FLAT_W + d for d in past_edge]
-duvet = cloth("duvet", us, [-d for d in reversed(past_edge)] + ramp(0, LEN_FLAT, 18))
+beyond = merged(ramp(0, BEND, 7)[1:], ramp(BEND, REACH, 6)[1:], [SIDE_FROM])
+us = [-(FLAT_W + d) for d in reversed(beyond)] + ramp(-FLAT_W, FLAT_W, 14) + [FLAT_W + d for d in beyond]
+duvet = cloth("duvet", us, [-d for d in reversed(beyond)] + ramp(0, LEN_FLAT, 18))
 band = cloth("duvet_fold", us, merged(ramp(LEN_FLAT, ROLL_END, 8),
                                       [ROLL_END + s for s in ramp(0, RETURN, 9)],
                                       [ROLL_END + v for st in STRIPES for v in st]), flip=True)
