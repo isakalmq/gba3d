@@ -7,7 +7,7 @@
 # writes godot/assets/interior/pc.glb (see README.md in this folder for the conventions).
 # Origin: the middle of the base, at the bottom of the feet; it stands on the desk top
 # (z = 0.75) over the desk's left half, back to the wall. Front faces -Y.
-# Footprint 0.72 x 0.54, 0.70 tall.
+# Footprint 0.66 x 0.54, 0.74 tall; the screen is 4:3 (0.46 x 0.345).
 # Textures: textures/pc_plastic.jpg (tileable plastic grain), textures/pc_screen.jpg
 # (the switched-off CRT glass with its glare, after the sprite).
 import os
@@ -103,28 +103,28 @@ def tapered(name, front, back, mat, bevel=0.0):
 
 
 # -- the case --------------------------------------------------------------------------------
-CW, CD = 0.72, 0.52
+CW, CD = 0.66, 0.52
 FOOT = 0.014
 CZ0, CZ1 = FOOT - 0.002, 0.26
 YF = -CD / 2                                      # case front
 part(kit.box("case", (CW, CD, CZ1 - CZ0), (0, 0, (CZ0 + CZ1) / 2), plastic, bevel=0.02, segments=4))
-for x in (-0.29, 0.29):
+for x in (-0.26, 0.26):
     for y in (-0.19, 0.19):
         part(kit.cylinder("foot", 0.026, FOOT, (x, y, FOOT / 2), rubber, segments=20), False)
 
 # the front panel, a shade darker, standing a little proud
-panel = part(kit.box("front_panel", (0.665, 0.014, 0.20), (0, YF - 0.003, 0.138), shade, bevel=0.006))
+panel = part(kit.box("front_panel", (0.605, 0.014, 0.20), (0, YF - 0.003, 0.138), shade, bevel=0.006))
 PF = YF - 0.010                                   # the panel's front face
 # floppy drive: a light bezel strip with a dark slot and an eject button
-part(kit.box("drive", (0.56, 0.012, 0.054), (0.0, PF - 0.004, 0.200), plastic, bevel=0.005))
-part(kit.box("slot", (0.26, 0.010, 0.011), (0.0, PF - 0.0058, 0.208), slot, bevel=0.002, segments=2), False)
-part(kit.box("eject", (0.034, 0.010, 0.012), (0.205, PF - 0.0075, 0.193), trim, bevel=0.003, segments=2), False)
-part(kit.box("drive_light", (0.016, 0.006, 0.006), (0.205, PF - 0.0085, 0.212), slot, bevel=0.001, segments=1), False)
+part(kit.box("drive", (0.50, 0.012, 0.054), (0.0, PF - 0.004, 0.200), plastic, bevel=0.005))
+part(kit.box("slot", (0.24, 0.010, 0.011), (-0.01, PF - 0.0058, 0.208), slot, bevel=0.002, segments=2), False)
+part(kit.box("eject", (0.034, 0.010, 0.012), (0.18, PF - 0.0075, 0.193), trim, bevel=0.003, segments=2), False)
+part(kit.box("drive_light", (0.016, 0.006, 0.006), (0.18, PF - 0.0085, 0.212), slot, bevel=0.001, segments=1), False)
 # two square buttons on the left, the orange power light on the right
-for x in (-0.265, -0.205):
+for x in (-0.235, -0.18):
     part(kit.box("button", (0.036, 0.014, 0.036), (x, PF - 0.003, 0.09), trim, bevel=0.006, segments=3), False)
-part(kit.cylinder("led_rim", 0.016, 0.008, (0.265, PF - 0.001, 0.09), trim, segments=24, axis="Y"), False)
-part(kit.cylinder("led", 0.010, 0.010, (0.265, PF - 0.004, 0.09), led, segments=20, axis="Y"), False)
+part(kit.cylinder("led_rim", 0.016, 0.008, (0.235, PF - 0.001, 0.09), trim, segments=24, axis="Y"), False)
+part(kit.cylinder("led", 0.010, 0.010, (0.235, PF - 0.004, 0.09), led, segments=20, axis="Y"), False)
 # a few vent slots low on the panel, between the buttons and the light
 for i in range(5):
     part(kit.box("vent", (0.012, 0.006, 0.05), (-0.09 + i * 0.045, PF - 0.0012, 0.09), slot,
@@ -132,8 +132,8 @@ for i in range(5):
 
 # -- the monitor -----------------------------------------------------------------------------
 # a low swivel base on the case
-base = kit.lathe("swivel", [(0, CZ1 - 0.004), (0.15, CZ1 - 0.004), (0.166, CZ1 + 0.002),
-                            (0.17, CZ1 + 0.009), (0.163, CZ1 + 0.016), (0.145, CZ1 + 0.02),
+base = kit.lathe("swivel", [(0, CZ1 - 0.004), (0.13, CZ1 - 0.004), (0.146, CZ1 + 0.002),
+                            (0.15, CZ1 + 0.009), (0.143, CZ1 + 0.016), (0.125, CZ1 + 0.02),
                             (0, CZ1 + 0.02)], mat=plastic, segments=48)
 base.scale = (1, 0.72, 1)
 base.location = (0, -0.02, 0)
@@ -142,16 +142,16 @@ kit.smooth(base, angle=60)
 part(base)
 
 MZ0 = CZ1 + 0.018                                 # bottom of the monitor
-MW, MH = 0.68, 0.42
+MW, MH = 0.57, 0.461
 MZC = MZ0 + MH / 2
 MYF = -0.23                                       # front of the bezel
 # the housing behind the bezel, a hair smaller so the part line shows
 part(kit.box("housing", (MW - 0.012, 0.17, MH - 0.012), (0, MYF + 0.05 + 0.085, MZC), plastic,
              bevel=0.035, segments=5))
-# the bezel: outer edge rounded over, the screen set into a sloped recess. Screen 0.54 x 0.34,
-# thin top bezel, a slightly deeper bottom one (as in the sprite)
-SW, SH = 0.56, 0.32
-SZC = MZ0 + 0.06 + SH / 2                          # screen centre (bottom bezel 0.06)
+# the bezel: outer edge rounded over, the screen set into a sloped recess. A 4:3 screen,
+# 0.46 x 0.345, with a thin top bezel and a slightly deeper bottom one
+SW, SH = 0.46, 0.345
+SZC = MZ0 + 0.068 + SH / 2                         # screen centre (bottom bezel 0.068)
 R = 0.055
 
 
@@ -192,21 +192,26 @@ for j in range(nz):
 glass = kit.from_pydata("glass", verts, faces, screen)
 kit.smooth(glass, angle=180)
 kit.uv_fit(glass, axis="-Y")
+# the screen texture is square: use its full width and the top part of its height, so the
+# glare stays square and in the top-right corner
+crop = (GW / GH) ** -1
+for d in glass.data.uv_layers.active.data:
+    d.uv = (d.uv.x, 1 - crop + d.uv.y * crop)
 part(glass, False)
 
 # the tube's tapered back
-part(tapered("crt_back", (-0.30, 0.30, MZC - 0.185, MZC + 0.185, MYF + 0.20),
-             (-0.20, 0.20, MZC - 0.125, MZC + 0.115, MYF + 0.48), plastic, bevel=0.04))
+part(tapered("crt_back", (-0.25, 0.25, MZC - 0.20, MZC + 0.20, MYF + 0.20),
+             (-0.165, 0.165, MZC - 0.135, MZC + 0.125, MYF + 0.48), plastic, bevel=0.04))
 # vent grille across the top of the housing (the grey line on the sprite's top)
-for i in range(9):
-    part(kit.box("top_vent", (0.014, 0.075, 0.006), (-0.16 + i * 0.04, MYF + 0.135, MZ0 + MH - 0.0025),
+for i in range(7):
+    part(kit.box("top_vent", (0.014, 0.075, 0.006), (-0.12 + i * 0.04, MYF + 0.135, MZ0 + MH - 0.0025),
                  slot, bevel=0.003, segments=2), False)
 # badge and power button on the bottom bezel
-part(kit.box("badge", (0.07, 0.006, 0.016), (-0.215, MYF - 0.0015, MZ0 + 0.03), trim, bevel=0.003,
+part(kit.box("badge", (0.07, 0.006, 0.016), (-0.17, MYF - 0.0015, MZ0 + 0.034), trim, bevel=0.003,
              segments=2), False)
-part(kit.cylinder("power", 0.012, 0.008, (0.235, MYF - 0.002, MZ0 + 0.03), shade, segments=24, axis="Y",
+part(kit.cylinder("power", 0.012, 0.008, (0.19, MYF - 0.002, MZ0 + 0.034), shade, segments=24, axis="Y",
                   bevel=0.003, bevel_segments=2), False)
-part(kit.cylinder("power_led", 0.004, 0.006, (0.205, MYF - 0.0015, MZ0 + 0.03), led, segments=12, axis="Y"),
+part(kit.cylinder("power_led", 0.004, 0.006, (0.162, MYF - 0.0015, MZ0 + 0.034), led, segments=12, axis="Y"),
      False)
 
 pc = kit.join(parts, "pc")

@@ -11,10 +11,12 @@
 # of grey cabinet top in front of the set, and a cabinet of two pale-blue glass doors
 # (white glare on the left edge, deeper blue on the right) in a thin dark frame.
 #
-# Footprint 1.02 x 0.66 (cabinet top and door pulls), 1.29 tall. Origin: middle of the footprint at
-# floor level; the front faces -Y, the back (+Y) goes against the wall.
+# A 4:3 set: the screen opening is 0.60 x 0.45, the body nearly square (0.80 x 0.74) with a
+# deep tube housing behind, on a cabinet as wide as the set (as in the sprite).
+# Footprint 0.88 x 0.68 (cabinet top, door pulls, tube), 1.30 tall. Origin: middle of the
+# footprint at floor level; the front faces -Y, the back (+Y) goes against the wall.
 #   cabinet  z 0 .. 0.51 (feet, dark carcass, glass doors, grey top slab)
-#   TV       z 0.51 .. 1.29 (grey swivel plinth, slate body and rear tube housing,
+#   TV       z 0.51 .. 1.30 (grey swivel plinth, slate body and rear tube housing,
 #            light grey top cover with vent slots, raised bezel, bulging glass screen)
 import math
 import os
@@ -121,52 +123,54 @@ def add(ob, grained=True):
     return ob
 
 
-# -- cabinet ------------------------------------------------------------------------------
+# -- cabinet: as wide as the set, as in the sprite ------------------------------------------
 CAB_TOP = 0.51
-for x in (-0.42, 0.42):
-    for y in (-0.24, 0.24):
+for x in (-0.36, 0.36):
+    for y in (-0.25, 0.25):
         add(kit.cylinder("foot", 0.035, 0.045, (x, y, 0.0225), foot, segments=16, bevel=0.008), False)
-add(kit.box_minmax("carcass", (-0.5, -0.30, 0.04), (0.5, 0.30, CAB_TOP - 0.036), frame, bevel=0.018))
-add(kit.box_minmax("cab_top", (-0.51, -0.32, CAB_TOP - 0.036), (0.51, 0.32, CAB_TOP), grey, bevel=0.014))
+add(kit.box_minmax("carcass", (-0.43, -0.31, 0.04), (0.43, 0.31, CAB_TOP - 0.036), frame, bevel=0.018))
+add(kit.box_minmax("cab_top", (-0.44, -0.33, CAB_TOP - 0.036), (0.44, 0.33, CAB_TOP), grey, bevel=0.014))
 for sx in (-1, 1):
     # a glass door: a thin slab standing just proud of the carcass front, framed by it
-    x0, x1 = (0.016, 0.468) if sx > 0 else (-0.468, -0.016)
-    door = kit.box_minmax("door", (x0, -0.316, 0.068), (x1, -0.296, CAB_TOP - 0.062), glass, bevel=0.006)
+    x0, x1 = (0.016, 0.40) if sx > 0 else (-0.40, -0.016)
+    door = kit.box_minmax("door", (x0, -0.326, 0.068), (x1, -0.306, CAB_TOP - 0.062), glass, bevel=0.006)
     kit.uv_fit(door, axis="-Y", faces=kit.faces_where(door, lambda c, n: n.y < -0.5))
     parts.append(door)
     # a slim chrome pull next to the middle divider
     hx = 0.05 * sx
-    add(kit.box("pull", (0.014, 0.016, 0.1), (hx, -0.326, 0.31), chrome, bevel=0.005), False)
-    add(kit.box("pull_post", (0.01, 0.014, 0.012), (hx, -0.318, 0.355), chrome), False)
-    add(kit.box("pull_post", (0.01, 0.014, 0.012), (hx, -0.318, 0.265), chrome), False)
+    add(kit.box("pull", (0.014, 0.016, 0.1), (hx, -0.336, 0.31), chrome, bevel=0.005), False)
+    add(kit.box("pull_post", (0.01, 0.014, 0.012), (hx, -0.328, 0.355), chrome), False)
+    add(kit.box("pull_post", (0.01, 0.014, 0.012), (hx, -0.328, 0.265), chrome), False)
 
-# -- television -----------------------------------------------------------------------------
-add(kit.box_minmax("plinth", (-0.31, -0.2, CAB_TOP - 0.005), (0.31, 0.2, CAB_TOP + 0.03), grey, bevel=0.012))
-B0, B1 = CAB_TOP + 0.03, 1.27            # front body, bottom and top
-FRONT = -0.26
-add(kit.box_minmax("body", (-0.47, FRONT, B0), (0.47, 0.08, B1), slate, bevel=0.05))
-add(loft("tube", 0.07, (-0.43, 0.43, B0 + 0.05, B1 - 0.05), 0.29, (-0.27, 0.27, B0 + 0.15, B1 - 0.17),
+# -- television: a 4:3 set, its body nearly square, a deep tube housing behind ----------------
+add(kit.box_minmax("plinth", (-0.27, -0.19, CAB_TOP - 0.005), (0.27, 0.2, CAB_TOP + 0.03), grey, bevel=0.012))
+B0, B1 = CAB_TOP + 0.03, 1.28            # front body, bottom and top: 0.80 wide, 0.74 tall
+FRONT = -0.25
+add(kit.box_minmax("body", (-0.40, FRONT, B0), (0.40, 0.04, B1), slate, bevel=0.05))
+add(loft("tube", 0.03, (-0.36, 0.36, B0 + 0.05, B1 - 0.05), 0.34, (-0.21, 0.21, B0 + 0.16, B1 - 0.20),
          slate, bevel=0.03))
 # the light grey top: a cover over the flat of the top, with vent slots
-add(kit.box_minmax("top_cover", (-0.43, -0.225, B1 - 0.012), (0.43, 0.045, B1 + 0.016), top_light, bevel=0.01))
+add(kit.box_minmax("top_cover", (-0.35, -0.205, B1 - 0.012), (0.35, -0.005, B1 + 0.016), top_light, bevel=0.01))
 for k in range(6):
-    y = -0.16 + k * 0.03
-    add(kit.box("vent", (0.46, 0.009, 0.004), (0, y, B1 + 0.0165), slot), False)
+    y = -0.17 + k * 0.03
+    add(kit.box("vent", (0.38, 0.009, 0.004), (0, y, B1 + 0.0165), slot), False)
 
-# the screen in a raised bezel
-SZ = 0.94                                # screen centre height
-add(ring("bezel", (0.80, 0.54, 0.065), (0.72, 0.485, 0.05), 0.025, frame, FRONT - 0.0005, SZ), False)
-parts.append(bulge("screen", 0.745, 0.51, FRONT - 0.002, 0.03, SZ, screen_m))
+# the screen in a raised bezel: the opening is exactly 4:3 (0.60 x 0.45), the glass behind
+# it 4:3 too so the texture isn't stretched
+SZ = 0.96                                # screen centre height
+SCREEN_W, SCREEN_H = 0.60, 0.45
+add(ring("bezel", (0.68, 0.53, 0.06), (SCREEN_W, SCREEN_H, 0.04), 0.025, frame, FRONT - 0.0005, SZ), False)
+parts.append(bulge("screen", 0.624, 0.468, FRONT - 0.002, 0.028, SZ, screen_m))
 
 # controls under the screen: a power button with its LED, two channel buttons, speaker slots
-BZ = 0.625
+BZ = 0.643
 add(kit.cylinder("power", 0.019, 0.02, (-0.07, FRONT - 0.006, BZ), button, segments=20, axis="Y", bevel=0.005), False)
 add(kit.cylinder("led", 0.006, 0.01, (-0.115, FRONT - 0.002, BZ), led, segments=12, axis="Y"), False)
 for x in (0.02, 0.065):
     add(kit.cylinder("button", 0.015, 0.018, (x, FRONT - 0.005, BZ), button, segments=20, axis="Y", bevel=0.004), False)
 for sx in (-1, 1):
     for k in range(3):
-        add(kit.box("speaker", (0.15, 0.006, 0.008), (sx * 0.31, FRONT - 0.001, BZ - 0.016 + k * 0.016), vent), False)
+        add(kit.box("speaker", (0.13, 0.006, 0.008), (sx * 0.25, FRONT - 0.001, BZ - 0.016 + k * 0.016), vent), False)
 
 for ob in plastic:
     kit.uv_box(ob, scale=0.5)

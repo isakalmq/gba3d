@@ -34,6 +34,8 @@ REF = opt("--ref")
 SAMPLES = int(opt("--samples", "32"))
 VIEWS = opt("--views", "game,hero").split(",")
 BLEND = opt("--blend")
+LIGHT = float(opt("--light", "1.0"))      # scales every light, for calibrating
+SCALE = int(opt("--percent", "100"))      # render size in percent, for quick tests
 ASSETS = os.path.join(kit.ROOT, "godot", "assets", "interior")
 os.makedirs(OUT, exist_ok=True)
 E = kit.GAME_EXPOSURE
@@ -122,21 +124,30 @@ if os.path.exists(PLAYER_GLB):
 # -- light: World3D's sun (from the south-east, 55 degrees up) and ambient, plus a soft
 #    ceiling light so the room doesn't depend on the sun alone ---------------------------------
 sun_d = bpy.data.lights.new("sun", "SUN")
-sun_d.energy = 2.2 / E
+sun_d.energy = 1.2 * LIGHT / E
 sun_d.angle = math.radians(8)
 sun = bpy.data.objects.new("sun", sun_d)
-sun.rotation_euler = (math.radians(35), 0, math.radians(-35))
+sun.rotation_euler = (math.radians(55), 0, math.radians(-20))
 bpy.context.collection.objects.link(sun)
 ceil_d = bpy.data.lights.new("ceiling", "AREA")
-ceil_d.energy = 450 / E
+ceil_d.energy = 40 * LIGHT / E
 ceil_d.size = 4
 ceil = bpy.data.objects.new("ceiling", ceil_d)
 ceil.location = (4.5, -5.0, 3.2)
 bpy.context.collection.objects.link(ceil)
+# a broad fill from behind the camera, so the walls and the fronts of the furniture read as
+# evenly as on the GBA
+fill_d = bpy.data.lights.new("fill", "AREA")
+fill_d.energy = 1200 * LIGHT / E
+fill_d.size = 8
+fill = bpy.data.objects.new("fill", fill_d)
+fill.location = (4.5, -15.0, 5.0)
+fill.rotation_euler = (Vector((4.5, -3.0, 1.0)) - fill.location).to_track_quat("-Z", "Y").to_euler()
+bpy.context.collection.objects.link(fill)
 world = bpy.data.worlds.new("w")
 world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb("#d8d4c8"), 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.35 / E
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.65 * LIGHT / E
 scene.world = world
 
 scene.render.engine = "CYCLES"
@@ -149,6 +160,7 @@ scene.view_settings.view_transform = "Standard"
 scene.render.image_settings.file_format = "PNG"
 RES = (1200, 800)
 scene.render.resolution_x, scene.render.resolution_y = RES
+scene.render.resolution_percentage = SCALE
 
 
 def camera(name, loc, target, fov_v=None, ortho=None):
