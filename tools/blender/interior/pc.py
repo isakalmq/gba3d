@@ -14,7 +14,8 @@ import os
 import sys
 
 import bmesh
-from mathutils import Vector
+import bpy
+import numpy as np
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit  # noqa: E402
@@ -29,8 +30,25 @@ trim = kit.material("pc_trim", base="#56566e", rough=0.5)
 slot = kit.material("pc_slot", base="#23232c", rough=0.8)
 rubber = kit.material("pc_rubber", base="#3a3a42", rough=0.9)
 led = kit.material("pc_led", base="#e79421", rough=0.3, emission="#ff9426", emission_strength=4.0)
-screen = kit.material("pc_screen", tex="pc_screen.jpg", rough=0.08, emission_tex="pc_screen.jpg",
-                      emission_strength=0.35)
+
+
+def levels(name, lo, hi):
+    """A copy of a texture with its levels stretched (lo -> black, hi -> white), written to a
+    temp file: the screen's glare as an emission map, so it reads as on the sprite."""
+    src = kit.load_image(name)
+    w, h = src.size
+    px = np.array(src.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    px[..., :3] = np.clip((px[..., :3] - lo) / (hi - lo), 0, 1) ** 1.4
+    img = bpy.data.images.new(name + "_glow", w, h)
+    img.pixels = px.ravel()
+    img.filepath_raw = os.path.join(kit._TMP, "pc_screen_glow.jpg")
+    img.file_format = "JPEG"
+    img.save(quality=90)
+    return img.filepath_raw
+
+
+screen = kit.material("pc_screen", tex="pc_screen.jpg", tint="#c4c4cc", rough=0.15,
+                      emission_tex=levels("pc_screen.jpg", 0.5, 0.95), emission_strength=0.7)
 
 parts = []
 
