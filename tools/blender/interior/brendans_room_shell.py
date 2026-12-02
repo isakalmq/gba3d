@@ -18,8 +18,9 @@
 # The walls carry the sprite's bands: white crown trim with a grey groove at the top, cream
 # wall, a grey-green wainscot and a dark kick strip at the floor. There is no front wall
 # (the camera looks from the south); the cut edges (wall tops, the front ends of the side
-# walls, the floor's front edge) are capped in dark slate like a dollhouse cutaway, and the
-# back wall's cap runs north over rows 0-1, where the GBA shows black above the wall.
+# walls, the floor's front edge) are capped in dark slate like a dollhouse cutaway. Behind
+# the back wall a matt black panel level with the wall top covers rows 0-1 and the
+# stairwell (Y up to VOID_NORTH), where the GBA shows black above the wall.
 import os
 import random
 import sys
@@ -41,6 +42,7 @@ T = 0.2            # wall thickness
 HOLE = (6.8, 8.2, 2.0)   # stairs opening: x from, x to, height
 CAP = 0.06         # thickness of the dark caps on the cut edges
 SLAB = 0.16        # depth of the floor slab under the boards
+VOID_NORTH = 3.0   # how far north (room Y) the black panel behind the back wall reaches
 
 
 # -- colours: sampled from the GBA screen ----------------------------------------------------
@@ -52,6 +54,7 @@ WAINSCOT = (181, 181, 165)   # #b5b5a5
 KICK = (82, 82, 107)         # #52526b the dark line at the floor
 TRIM = (250, 250, 244)       # #ffffff, a touch off-white so it still shades
 SECTION = (58, 58, 78)       # dark slate for the cut edges (the GBA's black border)
+VOID = (10, 10, 14)          # behind the back wall: the GBA's black void over rows 0-1
 
 
 def _inv_lin(f):
@@ -81,6 +84,7 @@ wainscot = kit.material("wainscot", WAINSCOT, rough=0.45)
 kick = kit.material("kick", KICK, rough=0.5)
 trim = kit.material("trim", TRIM, rough=0.35)
 section = kit.material("section", SECTION, rough=0.65)
+void = kit.material("void", VOID, rough=1.0)
 
 
 # -- floor --------------------------------------------------------------------------------------
@@ -207,10 +211,10 @@ def walls():
     parts += mouldings("back", 0, x0) + mouldings("back", x1, W)
     parts += mouldings("back", x0, x1, top_only=True)
     parts += mouldings("west", Y_FRONT, Y_BACK) + mouldings("east", Y_FRONT, Y_BACK)
-    # dark caps on the cut edges: wall tops (the back one runs north over rows 0-1), the
-    # front ends of the side walls and the floor's front edge
+    # dark caps on the cut edges: wall tops, the front ends of the side walls and the
+    # floor's front edge
     m = 0.06   # caps reach past the mouldings
-    caps = [("cap_back", (-T - 0.04, Y_BACK - m, H), (W + T + 0.04, 0.2, H + CAP)),
+    caps = [("cap_back", (-T - 0.04, Y_BACK - m, H), (W + T + 0.04, Y_BACK + T + 0.06, H + CAP)),
             ("cap_west", (-T - 0.04, Y_FRONT - 0.02, H), (m, Y_BACK - m, H + CAP)),
             ("cap_east", (W - m, Y_FRONT - 0.02, H), (W + T + 0.04, Y_BACK - m, H + CAP)),
             ("end_west", (-T - 0.04, Y_FRONT - 0.02, -SLAB), (m, Y_FRONT, H)),
@@ -218,6 +222,10 @@ def walls():
             ("edge_floor", (m, Y_FRONT - 0.02, -SLAB), (W - m, Y_FRONT, -BOARD_T))]
     for name, lo, hi in caps:
         parts.append(kit.box_minmax(name, lo, hi, section, bevel=0.008, segments=2))
+    # the game camera sees over the back wall onto rows 0-1 (and the stairwell behind it),
+    # where the GBA shows black: close that off with a matt black panel level with the
+    # wall top, reaching far enough north for World3D's camera at its default distance
+    parts.append(kit.box_minmax("void", (-T - 0.04, Y_BACK + T, H - 0.06), (W + T + 0.04, VOID_NORTH, H), void))
     return kit.join(parts, "walls")
 
 
