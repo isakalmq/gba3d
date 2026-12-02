@@ -68,7 +68,7 @@ def gingham_texture():
     t = (np.arange(h * ss) + 0.5) / (h * ss) * n % 1.0
     sy = (t >= 0.5).astype(np.float32).reshape(h, ss).mean(1)[:, None]
     srgb = lambda c: np.array([int(c[i:i + 2], 16) / 255 for i in (1, 3, 5)], np.float32)
-    white, single, both = srgb("#fffdf0"), srgb("#f1ed9a"), srgb("#d8d184")
+    white, single, both = srgb("#fffdf0"), srgb("#f4ef9c"), srgb("#e0d886")
     col = (white * ((1 - sx) * (1 - sy))[..., None] + single * (sx * (1 - sy) + sy * (1 - sx))[..., None]
            + both * (sx * sy)[..., None]) * weave[..., None]
     img = bpy.data.images.new("desk_gingham", w, h)
