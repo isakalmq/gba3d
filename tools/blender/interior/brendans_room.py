@@ -40,19 +40,20 @@ E = kit.GAME_EXPOSURE
 
 WALL_Y = -2.0
 DESK_TOP = 0.75
-# name, x, y (None: back against the wall), z
+# name, x, y (None: back against the wall), z, turn about Z in degrees
 PIECES = [
-    ("brendans_room_shell", 0.0, 0.0, 0.0),
-    ("desk", 1.0, None, 0.0),
-    ("pc", 0.5, None, DESK_TOP),
-    ("desk_chair", 0.5, -2.85, 0.0),
-    ("picture", 2.5, WALL_Y, 0.0),
-    ("game_console", 3.5, None, 0.0),
-    ("tv", 4.5, None, 0.0),
-    ("wall_clock", 5.5, WALL_Y, 0.0),
-    ("stairs", 7.5, WALL_Y, 0.0),
-    ("bed", 1.5, -5.0, 0.0),
-    ("rug", 6.0, -5.0, 0.0),
+    ("brendans_room_shell", 0.0, 0.0, 0.0, 0),
+    ("desk", 1.0, None, 0.0, 0),
+    ("pc", 0.5, None, DESK_TOP, 0),
+    # the sprite shows the chair side-on, facing east (backrest to the west)
+    ("desk_chair", 0.5, -2.75, 0.0, -90),
+    ("picture", 2.5, WALL_Y, 0.0, 0),
+    ("game_console", 3.5, None, 0.0, 0),
+    ("tv", 4.5, None, 0.0, 0),
+    ("wall_clock", 5.5, WALL_Y, 0.0, 0),
+    ("stairs", 7.5, WALL_Y, 0.0, 0),
+    ("bed", 1.5, -5.0, 0.0, 0),
+    ("rug", 6.0, -5.0, 0.0, 0),
 ]
 GAP = 0.03          # between a piece's back and the wall
 
@@ -74,7 +75,7 @@ def bounds(objs):
 
 
 placed = []
-for name, x, y, z in PIECES:
+for name, x, y, z, turn in PIECES:
     path = os.path.join(ASSETS, name + ".glb")
     if not os.path.exists(path):
         print("missing", name)
@@ -85,6 +86,8 @@ for name, x, y, z in PIECES:
     if y is None:
         y = WALL_Y - GAP - hi.y
     for r in roots:
+        r.rotation_mode = "XYZ"
+        r.rotation_euler.z += math.radians(turn)
         r.location = Vector((x, y, z)) + r.location
     placed.append(name)
     print(f"placed {name} at ({x:.2f}, {y:.2f}, {z:.2f})")
