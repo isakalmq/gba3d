@@ -1,5 +1,5 @@
 // What stands on the map, in terms a 3D view can dress: trees, flowers, signs, tall grass,
-// and Littleroot's two houses with their mailboxes.
+// and Littleroot's two houses.
 //
 // The GBA map only has metatile ids, so this knows which ids of the General tileset (the
 // primary tileset of Littleroot and most outdoor maps) draw trees, flowers and signs.
@@ -17,13 +17,12 @@
 // HouseDoorLeft, from data/layouts/LittlerootTown/map.bin). The ids are in the Petalburg
 // secondary tileset, which Littleroot shares with Oldale, Petalburg and Routes 101-103,
 // none of which has these blocks; a whole-block match on a General-tileset map is specific
-// enough without knowing the secondary tileset. A sign (0x003) on the door side of a
-// house's front row is its mailbox.
+// enough without knowing the secondary tileset.
 using System.Collections.Generic;
 
 namespace Emerald.Bridge;
 
-public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House, Mailbox }
+public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House }
 
 /// <summary>A feature at map coordinates. Trees are anchored at their trunk's left tile and
 /// cover (X..X+1, Y-1..Y). Houses are anchored at the top-left of their 5x5 block and cover
@@ -42,8 +41,8 @@ public static class MapFeatures
         0x1CE, 0x1CF, 0x1D4, 0x1D5, 0x1D6, 0x1D7, 0x1DC, 0x1DD, 0x1E4, 0x1E5, 0x1E6, 0x1E7,
     };
 
-    /// <summary>Brendan's house in Littleroot (door in column 3 of the bottom row, mailbox
-    /// to the right), by row; HouseDoorLeft is May's, its mirror image.</summary>
+    /// <summary>Brendan's house in Littleroot (door in column 3 of the bottom row), by row;
+    /// HouseDoorLeft is May's, its mirror image.</summary>
     public static readonly int[,] HouseDoorRight =
     {
         { 0x208, 0x209, 0x209, 0x209, 0x20A },
@@ -82,7 +81,7 @@ public static class MapFeatures
 
     public static bool IsFlowerTile(MapGrid g, int x, int y) => General(g) && g.DrawnMetatileAt(x, y) == Flowers;
 
-    /// <summary>True if (x, y) is a sign (or mailbox), which a view dresses rather than drawing a wall.</summary>
+    /// <summary>True if (x, y) is a sign, which a view dresses rather than drawing a wall.</summary>
     public static bool IsSignTile(MapGrid g, int x, int y) => General(g) && g.DrawnMetatileAt(x, y) == Sign;
 
     /// <summary>True if (x, y) is plain short grass, the General tileset's ground. Other
@@ -97,8 +96,6 @@ public static class MapFeatures
         var outp = new List<MapFeature>();
         bool general = General(g);
         int O = G.MapOffset;
-        // houses first, so the signs beside their doors can be told apart as mailboxes
-        var mailboxes = new HashSet<(int, int)>();
         if (general)
             for (int by = 0; by + HouseSize <= g.Height; by++)
             for (int bx = 0; bx + HouseSize <= g.Width; bx++)
@@ -107,7 +104,6 @@ public static class MapFeatures
                 bool right = Matches(g, bx, by, HouseDoorRight);
                 if (!right && !Matches(g, bx, by, HouseDoorLeft)) continue;
                 outp.Add(new MapFeature(FeatureKind.House, bx - O, by - O, Mirrored: !right));
-                mailboxes.Add((right ? bx - O + HouseSize : bx - O - 1, by - O + HouseSize - 1));
             }
         for (int by = -margin; by < g.Height + margin; by++)
         for (int bx = -margin; bx < g.Width + margin; bx++)
@@ -122,11 +118,7 @@ public static class MapFeatures
                     continue;
                 }
                 if (mt == Flowers) { outp.Add(new MapFeature(FeatureKind.Flowers, x, y)); continue; }
-                if (mt == Sign)
-                {
-                    outp.Add(new MapFeature(mailboxes.Contains((x, y)) ? FeatureKind.Mailbox : FeatureKind.Sign, x, y));
-                    continue;
-                }
+                if (mt == Sign) { outp.Add(new MapFeature(FeatureKind.Sign, x, y)); continue; }
             }
             if (g.Defined(bx, by) && g.Collision(bx, by) == 0 && IsGrass(g.Data, g.BehaviorAt(bx, by)))
                 outp.Add(new MapFeature(FeatureKind.TallGrass, x, y));

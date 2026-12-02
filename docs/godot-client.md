@@ -30,7 +30,7 @@ godot/           the Godot project
   src/Characters.cs    which character model and colours stand in for which GBA sprite
   assets/kenney_nature/  Kenney Nature Kit models (CC0): trees, flowers, bushes, grass, sign
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
-  assets/littleroot/   Littleroot's house and mailbox (built by tools/blender/littleroot_house.py)
+  assets/littleroot/   Littleroot's house (built by tools/blender/littleroot_house.py)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line
@@ -142,21 +142,21 @@ top of the prop section in `World3D.cs`.
 
 ## Buildings
 
-Littleroot's two houses are a model of their own (`assets/littleroot/littleroot_house.glb`,
-with `littleroot_mailbox.glb`); other buildings are still boxes. `MapFeatures` finds a
-house by its whole 5x5 block of metatiles, copied from the decomp's Littleroot layout
-(`HouseDoorRight` for Brendan's, `HouseDoorLeft` for May's, its mirror image), and calls
-the sign beside its door a mailbox. `World3D` stands the model on the four building rows
+Littleroot's two houses are a model of their own (`assets/littleroot/littleroot_house.glb`);
+other buildings are still boxes. `MapFeatures` finds a house by its whole 5x5 block of
+metatiles, copied from the decomp's Littleroot layout (`HouseDoorRight` for Brendan's,
+`HouseDoorLeft` for May's, its mirror image). The sign beside each door is an ordinary
+sign, as in the game, so it gets the Kenney sign like any other. `World3D` stands the model on the four building rows
 (the row above is roof the player walks behind, as on the GBA), mirrors it for May's
 house, and draws no boxes on the house's tiles. The demo town stamps the same metatiles,
 so it shows both houses where the real town has them.
 
-The models are built entirely from code in Blender (4.5 LTS), so they can be changed and
+The model is built entirely from code in Blender (4.5 LTS), so they can be changed and
 rebuilt without editing meshes by hand:
 
 ```bash
-blender -b --factory-startup -P tools/blender/littleroot_house.py     # writes assets/littleroot/*.glb
-blender -b --factory-startup -P tools/blender/preview.py -- /tmp/preview   # renders them for review
+blender -b --factory-startup -P tools/blender/littleroot_house.py     # writes assets/littleroot/littleroot_house.glb
+blender -b --factory-startup -P tools/blender/preview.py -- /tmp/preview   # renders it for review
 make godot GODOT=godot                                                 # import into the project
 ```
 

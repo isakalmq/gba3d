@@ -94,5 +94,5 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 - Animated characters (the player and NPCs): the
   [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
   by Quaternius, CC0 (`godot/assets/quaternius_characters/License.txt`).
-- Littleroot's house and mailbox: modelled for this project after the GBA originals,
+- Littleroot's house: modelled for this project after the GBA original,
   built from code by `tools/blender/littleroot_house.py` (`godot/assets/littleroot/`).
