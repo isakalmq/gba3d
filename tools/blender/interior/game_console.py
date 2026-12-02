@@ -207,7 +207,8 @@ for sx in (-1, 1):
 # -- the pad: a smooth body from metaballs, buttons placed on its surface ------------------------
 def pad_body():
     """The pad's shell at life size around its own middle (+y = the cable end, the grips
-    point to -y): a wide body, two bulbs under the stick and the buttons, two grips."""
+    point to -y): a flat, wide face with broad lobes under the stick and the buttons, a
+    lower lip carrying the d-pad and C-stick, and two grips. About 156 x 115 x 38 mm."""
     mb = bpy.data.metaballs.new("pad")
     mb.resolution = mb.render_resolution = 0.005     # Blender's finest
     mb.threshold = 0.6
@@ -218,12 +219,13 @@ def pad_body():
         e.size_x, e.size_y, e.size_z = size
         e.rotation = Quaternion((0, 0, 1), ang)
 
-    el("ELLIPSOID", (0, 0.006, 0.017), 0.06, (1.25, 0.55, 0.36))
+    el("ELLIPSOID", (0, 0.004, 0.014), 0.06, (1.1, 0.6, 0.45))
+    el("ELLIPSOID", (0, -0.018, 0.012), 0.055, (1.15, 0.55, 0.4))
     for sx in (-1, 1):
-        el("BALL", (sx * 0.046, 0.004, 0.017), 0.05)
-        a, b = Vector((sx * 0.056, -0.012)), Vector((sx * 0.074, -0.058))
+        el("ELLIPSOID", (sx * 0.042, 0.008, 0.014), 0.06, (1, 1, 0.6))
+        a, b = Vector((sx * 0.048, -0.015)), Vector((sx * 0.055, -0.05))
         m, d = (a + b) / 2, b - a
-        el("CAPSULE", (m.x, m.y, 0.014), 0.044, (d.length / 2, 1, 1), math.atan2(d.y, d.x))
+        el("CAPSULE", (m.x, m.y, 0.013), 0.04, (d.length / 2, 1, 1), math.atan2(d.y, d.x))
     ob = bpy.data.objects.new("pad", mb)
     bpy.context.collection.objects.link(ob)
     bpy.context.view_layer.update()
@@ -236,7 +238,7 @@ def pad_body():
     bpy.context.collection.objects.link(shell)
     me.materials.append(M["body"])
     dec = shell.modifiers.new("lighter", "DECIMATE")     # the grid is finer than the shape needs
-    dec.ratio = 0.55
+    dec.ratio = 0.5
     kit.smooth(shell, angle=60)
     return shell
 
@@ -269,9 +271,12 @@ def kidney(cx, cy, r0, r1, a0, a1, n=12):
 pad = [shell]
 
 
-def on_pad(ob, x, y, lift=0.0):
-    """Stand a part on the shell at (x, y): its own z becomes a height above the surface."""
-    ob.location = (x, y, surface(x, y) + lift + ob.location.z)
+def on_pad(ob, x, y, lift=0.0, r=0.0):
+    """Stand a part on the shell at (x, y): its own z becomes a height above the surface
+    (the highest point within r of (x, y), so a wide part doesn't sink into a slope)."""
+    base = max([surface(x, y)] + [surface(x + r * math.cos(k * math.pi / 4), y + r * math.sin(k * math.pi / 4))
+                                  for k in range(8)] if r else [surface(x, y)])
+    ob.location = (x, y, base + lift + ob.location.z)
     pad.append(ob)
     return ob
 
@@ -283,36 +288,47 @@ def octagon(name, r, h, mat):
 
 
 # left: the analogue stick in its octagonal gate, the d-pad below and to the right
-STICK = (-0.048, 0.010)
-on_pad(octagon("stick_gate", 0.021, 0.006, M["seam"]), *STICK, lift=-0.0025)
-on_pad(kit.cylinder("stick_shaft", 0.0055, 0.014, (0, 0, 0.007), M["grey"], segments=16), *STICK)
-on_pad(kit.cylinder("stick_cap", 0.0145, 0.0065, (0, 0, 0.0145), M["grey"], segments=40, bevel=0.0025), *STICK)
+def collar(name, xy, r, gate_r, h=0.016):
+    """A round purple collar rising just over the shell (tall, so a slope can't show its foot)
+    with a dark octagonal gate let into its top; returns the shell height it stands on."""
+    on_pad(kit.cylinder(name, r, h, (0, 0, 0.002 - h / 2), M["body"], segments=32, bevel=0.003), *xy, r=r)
+    on_pad(octagon(name + "_gate", gate_r, 0.002, M["seam"]), *xy, lift=0.0015, r=r)
+
+
+STICK = (-0.046, 0.007)
+collar("stick_collar", STICK, 0.022, 0.0175)
+on_pad(kit.cylinder("stick_shaft", 0.0055, 0.014, (0, 0, 0.007), M["grey"], segments=16), *STICK, r=0.022)
+on_pad(kit.cylinder("stick_cap", 0.0145, 0.0065, (0, 0, 0.0145), M["grey"], segments=32, bevel=0.0025), *STICK,
+       r=0.022)
 on_pad(kit.lathe("stick_ring", [(0.0085, 0.0175), (0.011, 0.0175), (0.011, 0.0195), (0.0085, 0.0195), (0.0085, 0.0175)],
-                 mat=M["grey"], segments=32), *STICK)
+                 mat=M["grey"], segments=32), *STICK, r=0.022)
 DPAD = (-0.025, -0.024)
-for size in ((0.026, 0.0085, 0.006), (0.0085, 0.026, 0.006)):
-    on_pad(kit.box("dpad", size, (0, 0, 0.001), M["grey"], bevel=0.0015), *DPAD)
+for size in ((0.026, 0.0085, 0.011), (0.0085, 0.026, 0.011)):
+    on_pad(kit.box("dpad", size, (0, 0, -0.0015), M["grey"], bevel=0.0015), *DPAD, r=0.013)
 # middle: start
 on_pad(kit.cylinder("start", 0.0042, 0.004, (0, 0, 0.0005), M["grey"], segments=16, bevel=0.001), 0.0, 0.003)
 # right: big green A, small red B, grey X and Y curving round A, the yellow C-stick below
 A = (0.047, 0.007)
-on_pad(kit.cylinder("btn_a", 0.0115, 0.008, (0, 0, 0.002), M["green"], segments=40, bevel=0.003), *A)
-on_pad(kit.cylinder("btn_b", 0.0065, 0.007, (0, 0, 0.0015), M["red"], segments=28, bevel=0.0025), 0.028, -0.006)
+on_pad(kit.cylinder("btn_a", 0.0115, 0.012, (0, 0, 0.0), M["green"], segments=32, bevel=0.003), *A, r=0.0115)
+on_pad(kit.cylinder("btn_b", 0.0065, 0.01, (0, 0, 0.0), M["red"], segments=28, bevel=0.0025), 0.028, -0.006,
+       r=0.0065)
 for name, a0, a1 in (("btn_x", -38, 32), ("btn_y", 72, 138)):
     ob = kit.extrude(name, kidney(0, 0, 0.0165, 0.0245, a0, a1), 0.006, plane="XY", mat=M["grey"],
                      bevel=0.0018, segments=2)
     on_pad(ob, *A, lift=-0.001)
 CSTICK = (0.025, -0.026)
-on_pad(octagon("c_gate", 0.0155, 0.005, M["seam"]), *CSTICK, lift=-0.002)
-on_pad(kit.cylinder("c_shaft", 0.004, 0.01, (0, 0, 0.005), M["grey"], segments=12), *CSTICK)
-on_pad(octagon("c_cap", 0.0105, 0.006, M["yellow"]), *CSTICK, lift=0.0085)
-# shoulders on the cable edge: grey L and R, a purple Z in front of R
+collar("c_collar", CSTICK, 0.0155, 0.0125)
+on_pad(kit.cylinder("c_shaft", 0.004, 0.01, (0, 0, 0.005), M["grey"], segments=12), *CSTICK, r=0.0155)
+on_pad(octagon("c_cap", 0.0105, 0.006, M["yellow"]), *CSTICK, lift=0.0085, r=0.0155)
+# shoulders on the cable edge: grey L and R, a purple Z behind R
 for sx in (-1, 1):
     sh = kit.box("shoulder", (0.036, 0.012, 0.011), (0, 0, 0), M["grey"], bevel=0.004)
     sh.rotation_euler = (math.radians(-18), 0, math.radians(sx * -8))
-    on_pad(sh, sx * 0.047, 0.031, lift=-0.004)
-on_pad(kit.box("btn_z", (0.026, 0.0075, 0.005), (0, 0, 0), M["z"], bevel=0.0022), 0.046, 0.021, lift=0.0005)
-pad.append(kit.cylinder("pad_plug", 0.0055, 0.014, (0, 0.036, 0.011), M["body"], segments=16, axis="Y"))
+    on_pad(sh, sx * 0.046, 0.029, lift=-0.004)
+z_btn = kit.box("btn_z", (0.024, 0.007, 0.006), (0, 0, 0), M["z"], bevel=0.0022)
+z_btn.rotation_euler = (math.radians(-35), 0, math.radians(8))
+on_pad(z_btn, 0.044, 0.037, lift=-0.004)
+pad.append(kit.cylinder("pad_plug", 0.0055, 0.014, (0, 0.03, 0.012), M["body"], segments=16, axis="Y"))
 
 PS = 1.25                                        # bigger than life, as the sprite draws it
 PX, PY, PA = 0.075, front - 0.165, math.radians(-12)
@@ -320,7 +336,7 @@ PAD = Matrix.Translation((PX, PY, 0)) @ Matrix.Rotation(PA, 4, "Z") @ Matrix.Sca
 for ob in pad:
     bpy.context.view_layer.update()
     ob.matrix_basis = PAD @ ob.matrix_basis
-    add(ob, uv=0 if ob.name.startswith(("pad_plug", "stick_gate", "c_gate")) else 0.25)
+    add(ob, uv=0 if ob.name.startswith(("pad_plug", "stick_collar_gate", "c_collar_gate")) else 0.25)
 
 
 # -- the cable: from the pad's top edge, a loose loop on the floor, up into port 1 --------------
@@ -344,7 +360,7 @@ add(kit.cylinder("plug", 0.0155, plug_len, port + Vector((0, -plug_len / 2 + 0.0
                  segments=24, axis="Y", bevel=0.004))
 add(kit.cylinder("plug_boot", 0.008, 0.014, port + Vector((0, -plug_len - 0.001, 0)), M["cable"],
                  segments=16, axis="Y", bevel=0.002), uv=0)
-pad_end = PAD @ Vector((0.0, 0.040, 0.008))
+pad_end = PAD @ Vector((0.0, 0.036, 0.011))
 tail = PAD @ Vector((0.0, 0.07, R / PS))
 start = port + Vector((0, -plug_len - 0.008, 0))
 ctrl = [pad_end, tail, Vector((tail.x - 0.04, tail.y + 0.02, R)),
