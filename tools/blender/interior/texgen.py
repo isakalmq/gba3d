@@ -2,7 +2,7 @@
 # Generate a texture with OpenAI's image API for the interior models:
 #
 #   python3 tools/blender/interior/texgen.py OUT.jpg "prompt" [--ref IMG]... \
-#       [--model gpt-image-2] [--size 1024x1024] [--quality medium] [--n 1] \
+#       [--model gpt-image-2.6-flare] [--size 1024x1024] [--quality medium] [--n 1] \
 #       [--transparent] [--tileable] [--resize 512]
 #
 # OUT's extension picks the format (.jpg, .png, .webp). Next to OUT it writes OUT.json with
@@ -30,7 +30,7 @@ p = argparse.ArgumentParser()
 p.add_argument("out")
 p.add_argument("prompt")
 p.add_argument("--ref", action="append", default=[])
-p.add_argument("--model", default="gpt-image-2")
+p.add_argument("--model", default="gpt-image-2.6-flare")
 p.add_argument("--size", default="1024x1024")
 p.add_argument("--quality", default="medium", choices=["low", "medium", "high", "auto"])
 p.add_argument("--n", type=int, default=1)
