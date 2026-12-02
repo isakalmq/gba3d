@@ -10,13 +10,14 @@
 # at the head, a low one at the foot), a white pillow, and a white duvet that drapes over
 # the sides (lavender there, as the sprite shades them) and is turned back at the top
 # over a band with the sprite's two orange-yellow stripes. The duvet is a cloth sheet
-# laid over the rounded mattress (`drape`), so it bends over the edges, flares a little
+# laid over the rounded mattress (`cloth_point`), so it bends over the edges, flares a little
 # and waves at the hem; its UVs follow the cloth, so the weave runs on over the edges.
 #
 # Units are tiles (1 Blender unit = 1 tile, the player is 1.5 tall). The origin is the
 # middle of the footprint at floor level, the head is to the north (+Y). The frame is
 # 1.30 wide (the bed's tile is 1 wide: like the sprite, it overhangs the walkable tiles
-# beside it a little) and 1.95 long; the mattress top is at 0.48, the duvet at ~0.53.
+# beside it a little) and 1.98 long; the mattress top is at 0.48, the duvet at ~0.54-0.57,
+# the headboard 1.03 and the footboard 0.69 high.
 import math
 import os
 import sys
