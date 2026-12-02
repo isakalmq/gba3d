@@ -72,9 +72,10 @@ size = hi - lo
 centre = (lo + hi) / 2
 print(f"piece bounds {tuple(round(c, 3) for c in lo)} .. {tuple(round(c, 3) for c in hi)}")
 
-# -- floor: one slab per tile, the gaps show the tile grid ----------------------------------
+# -- floor: one slab per tile, the gaps show the tile grid; its top is 1 cm below z = 0 so
+#    a piece with its own floor at z = 0 (a room shell) does not coincide with it ------------
 floor_m, gap_m = mat("floor", "#cfc4a4"), mat("gap", "#8f8670")
-bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, -0.02))
+bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, -0.035))
 bpy.context.object.data.materials.append(gap_m)
 bpy.ops.mesh.primitive_cube_add(size=1)
 tile = bpy.context.object
@@ -83,7 +84,7 @@ tile.data.materials.append(floor_m)
 for ty in range(-7, 6):
     for tx in range(-7, 8):
         t = tile.copy()
-        t.location = (math.floor(centre.x) + tx + 0.5, math.floor(centre.y) + ty + 0.5, -0.01)
+        t.location = (math.floor(centre.x) + tx + 0.5, math.floor(centre.y) + ty + 0.5, -0.02)
         bpy.context.collection.objects.link(t)
 bpy.data.objects.remove(tile)
 
