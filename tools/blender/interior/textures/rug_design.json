@@ -1,0 +1,15 @@
+{
+  "prompt": "Perfectly flat, top-down, straight-on scan of a square modern hand-tufted wool area rug that fills the entire image edge to edge: no floor, no shadow, no perspective, no fringe. Follow the reference pixel-art layout exactly and keep it perfectly symmetric: a medium cornflower-blue field (#6b94c6); a narrow strip of field blue at the very outer edge; then a border of two thin parallel light-blue lines (#8cbdf7) running along all four sides with a thin gap of field blue between them; at each of the four corners, where the double lines meet, a small square pale ice-blue tile (#bddeff). The large centre is plain field blue. Dense soft wool pile with fine fibre texture and very gentle tone variation, slightly raised tufted border lines, even diffuse lighting, no text, no logo.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "high",
+  "refs": [
+    "rug_only_ref.png"
+  ],
+  "transparent": false,
+  "tileable": false,
+  "resize": 0,
+  "revised_prompt": null,
+  "created": "2026-12-02",
+  "note": "design_1 of 2 (--n 2); rug.py mirrors the top border onto the bottom, remaps the colours to the GBA palette and lightens the corner tiles at build time"
+}
