@@ -14,16 +14,23 @@
 # splayed roots. The dark green on the grass round its base (#18a56b) is the drawn-in shadow,
 # left to the lighting.
 #
-# The model: a dome of rounded leaf clumps (flattened ellipsoids, a little lumpy) pushed
-# part-way out of a dark core, so the core shows between them as the sprite's dark gaps.
-# Clumps on top are light green, the lower ones and the core darker. The normals are the
-# clumps' analytic ones, so the shading is smooth with few triangles, and the faces of each
-# clump hidden inside the core or another clump are dropped to spend the budget on what
-# shows. The tree is round in plan and looks the same from every side, because World3D
-# turns every tree by a random angle. A short flared trunk with three roots stands under it.
+# The model: a dome of 28 rounded leaf clumps pushed part-way out of a core. Each clump is a
+# cap (flattened, a little lumpy) whose axis leans up from the canopy's surface, so the disc
+# round its pole is its upper side: on the clumps of the upper canopy that crown is light
+# green (the sprite's light scallop tops); the rest of every clump and the core are mid green
+# (the colour that dominates the sprite). The core shows between the clumps and as the
+# underside; its normals point down, so it stays in shade from every side, as the sprite's
+# dark olive gaps and underside.
 #
-# Size: canopy about 1.95 across (trees in a forest stand 2 tiles apart, so neighbouring
-# canopies just touch), its underside about 0.7 up, the top about 2.6 (the player is 1.5).
+# The normals are set, not computed from the few triangles: each clump's own, turned further
+# out and down towards its rim (a lit top, a shaded edge) and blended with the canopy's, so
+# the crown shades as one soft mass. The faces of each part hidden inside another are
+# dropped, which spends the budget on what shows. The tree is round in plan and looks the
+# same from every side, because World3D turns every tree by a random angle. A short, thick,
+# flared trunk with three roots stands under it.
+#
+# Size: canopy 2.0 across (trees in a forest stand 2 tiles apart, so neighbouring canopies
+# just touch), its underside about 0.65-0.75 up, the top about 2.55 (the player is 1.5).
 #
 # Origin: the base of the trunk, centred, at ground level. The roots reach a little below
 # the ground so the tree stays planted on a slightly lower floor.
@@ -34,7 +41,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Matrix, Vector, noise
+from mathutils import Vector, noise
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
 import kit  # noqa: E402
@@ -43,9 +50,9 @@ SEED = 5
 
 # the canopy's envelope: an ellipsoid through the clumps' outer surfaces, its top half
 # taller than its bottom half (a domed top, a flatter underside)
-HALF_W = 0.98        # half the canopy's width
+HALF_W = 1.01        # half the canopy's width (the clumps reach ~0.99 of it)
 CENTRE_Z = 1.42      # height of its widest point
-UP_Z = 1.18          # widest point -> top     (top at 2.6)
+UP_Z = 1.18          # widest point -> top     (top at 2.6, the clumps reach ~2.55)
 DOWN_Z = 0.78        # widest point -> underside (underside at 0.64)
 DEPTH = 0.15         # how far the clumps stand out of the core
 
@@ -56,17 +63,20 @@ CLUMP_R_LOW = 0.37
 CLUMP_FLAT = 0.88    # vertical squash of a clump's top half
 CLUMP_FLAT_LOW = 0.6  # and of its bottom half
 LUMPS = 0.05         # radial noise on the clumps
-CAP_SEGMENTS = 14    # a clump is a cap: a pole facing out, rings at these polar angles
-CAP_RINGS = (40, 82)  # the last ring lies inside the core
+CAP_SEGMENTS = 12    # a clump is a cap round an axis, with rings at these polar angles; the
+CAP_RINGS = (44, 78, 112)  # last ring lies inside the core, the disc inside the first is the crown
+CAP_TILT = 0.5       # a cap's axis leans from the canopy's normal towards straight up by this
 CAP_PUFF = 1.03      # cap vertices sit this far out, so its faces straddle the true surface
 CAP_SAG = 0.07
-CORE_SUBDIV = int(os.environ.get("CORE_SUBDIV", 2))
+CORE_SUBDIV = 2      # Blender counts the bare icosahedron as 1: 2 is 80 faces (a finer core
+                     # is hardly culled, the clumps being smaller than its faces)
 ROUNDER = 0.7        # clump normals turn this much further from the cap's axis towards its rim
 RIM_SHADE = 0.9      # and down, so each clump darkens towards its lower edge (see clump_normal)
-AS_ONE = 0.6  # then blend towards the envelope's normal, so the crown shades as one mass
+AS_ONE = 0.6         # then blend towards the envelope's normal, so the crown shades as one mass
 CORE_SHADE = 1.6     # how far the core's normals tilt down (see core_normal)
-LIGHT_LOW, LIGHT_HIGH = -20, 50   # elevations (degrees) between which clumps turn from all
-LIGHT_TOP = 0.9                   # dark to mostly (this share) light green
+CROWN_EL = 10        # clumps above this elevation (degrees, +-CROWN_JITTER) have light crowns
+CROWN_JITTER = 12
+TOP_R = 1.15         # the clump on top is this much bigger, to close the top
 
 TRUNK = [            # (height, radius, root flare) rings from below the ground up into the core
     (-0.12, 0.23, 0.17),
@@ -78,13 +88,9 @@ TRUNK = [            # (height, radius, root flare) rings from below the ground 
 TRUNK_SIDES = 12
 ROOTS = 3
 
-LEAF_LIGHT = "#a0e45c"
-LEAF_DARK = "#367e1e"
+LEAF_LIGHT = "#98dc5c"    # the clumps' crowns
+LEAF_DARK = "#3a8a2c"     # the rest of the clumps, and the core
 BARK = "#6b5a5a"
-
-for _k, _v in os.environ.items():   # TEMP: experiment overrides
-    if _k.startswith("TREE_"):
-        globals()[_k[5:]] = eval(_v)
 
 # -- solids --------------------------------------------------------------------------------
 def frame(axis):
@@ -131,11 +137,11 @@ class Solid:
     directions (a cap or a whole sphere) that are scaled onto it with a little radial noise.
     Knows whether a point is surely inside its mesh, and its normal at a point."""
 
-    def __init__(self, centre, r, rz_up, rz_down, mesh, mat, sag, lumps=0.0, seed=0.0, bend=None):
+    def __init__(self, centre, r, rz_up, rz_down, mesh, mats, sag, lumps=0.0, seed=0.0, bend=None):
         self.c = Vector(centre)
         self.r, self.up, self.down = r, rz_up, rz_down
-        self.mat = mat
         dirs, self.faces = mesh
+        self.mats = mats if isinstance(mats, list) else [mats] * len(self.faces)
         self.verts, self.normals = [], []
         off = Vector((seed, seed * 0.37, seed * 0.71))
         for d in dirs:
@@ -178,24 +184,31 @@ def envelope_normal(p):
 
 
 def clumps(rng):
-    """Leaf clumps spread evenly over the envelope (a Fibonacci spiral in elevation), each a
-    cap facing out of the canopy."""
+    """Leaf clumps spread evenly over the envelope: one on top, the rest on a Fibonacci
+    spiral down to LOWEST_EL. Each is a cap whose axis leans from the canopy's normal towards
+    straight up, so the disc round its pole (the crown) is the clump's upper side: light green
+    on the upper clumps, like the light tops of the sprite's scallops; the rest is mid green."""
     out = []
     lo = math.sin(math.radians(LOWEST_EL))
+    hi = math.sin(math.radians(70))                       # below the top clump
     golden = math.pi * (3 - math.sqrt(5))
     for i in range(N_CLUMPS):
-        t = (i + 0.5) / N_CLUMPS
-        el = math.asin(1 - t * (1 - lo)) + math.radians(rng.uniform(-4, 4))
-        az = i * golden + rng.uniform(-0.15, 0.15)
+        if i == 0:
+            el, az = math.pi / 2, 0.0
+        else:
+            t = (i - 0.5) / (N_CLUMPS - 1)
+            el = math.asin(hi - t * (hi - lo)) + math.radians(rng.uniform(-3, 3))
+            az = i * golden + rng.uniform(-0.15, 0.15)
         f = max(0.0, -math.sin(el)) / max(1e-6, -lo)     # 0 at the equator and above, 1 at the bottom
-        r = (CLUMP_R + (CLUMP_R_LOW - CLUMP_R) * f) * rng.uniform(0.9, 1.1)
+        r = (CLUMP_R + (CLUMP_R_LOW - CLUMP_R) * f) * rng.uniform(0.9, 1.1) * (TOP_R if i == 0 else 1.0)
         p, n = envelope_point(az, el)
         centre = p - n * r * rng.uniform(0.95, 1.05)
-        k = min(1.0, max(0.0, (math.degrees(el) - LIGHT_LOW) / (LIGHT_HIGH - LIGHT_LOW)))
-        light = rng.random() < k * LIGHT_TOP
-        mesh = cap_mesh(n, CAP_SEGMENTS, CAP_RINGS, turn=rng.uniform(0, math.tau))
-        out.append(Solid(centre, r, r * CLUMP_FLAT, r * CLUMP_FLAT_LOW, mesh, 0 if light else 1,
-                         sag=CAP_SAG, lumps=LUMPS, seed=rng.uniform(0, 100), bend=clump_normal(n)))
+        axis = (n + Vector((0, 0, CAP_TILT))).normalized()
+        crown = 0 if math.degrees(el) > CROWN_EL + rng.uniform(-CROWN_JITTER, CROWN_JITTER) else 1
+        mesh = cap_mesh(axis, CAP_SEGMENTS, CAP_RINGS, turn=rng.uniform(0, math.tau))
+        mats = [crown] * CAP_SEGMENTS + [1] * (len(mesh[1]) - CAP_SEGMENTS)
+        out.append(Solid(centre, r, r * CLUMP_FLAT, r * CLUMP_FLAT_LOW, mesh, mats,
+                         sag=CAP_SAG, lumps=LUMPS, seed=rng.uniform(0, 100), bend=clump_normal(axis)))
     return out
 
 
@@ -258,29 +271,36 @@ def build():
     solids = clumps(rng)
     core = Solid((0, 0, CENTRE_Z), HALF_W - DEPTH, UP_Z - DEPTH, DOWN_Z - DEPTH * 0.6, ico_mesh(CORE_SUBDIV), 1,
                  sag=0.03, bend=core_normal)
-    parts = [(s, s.verts, s.faces, s.normals, s.mat) for s in solids]
-    parts.append((core, core.verts, core.faces, core.normals, core.mat))
+    parts = [(s, s.verts, s.faces, s.normals, s.mats) for s in solids]
+    parts.append((core, core.verts, core.faces, core.normals, core.mats))
     tv, tf, tn = trunk_mesh()
-    parts.append((None, tv, tf, tn, 2))
+    parts.append((None, tv, tf, tn, [2] * len(tf)))
     blockers = solids + [core]
 
     verts, normals, faces, mats = [], [], [], []
     for owner, vs, fs, ns, mat in parts:
         others = [b for b in blockers if b is not owner]
-        keep = []
-        for f in fs:
+        keep, kmats = [], []
+        for f, m in zip(fs, mat):
             hidden = any(all(b.inside(vs[i]) for i in f) for b in others)
             if not hidden:
                 keep.append(f)
+                kmats.append(m)
         used = sorted({i for f in keep for i in f})
         remap = {old: len(verts) + k for k, old in enumerate(used)}
         verts += [vs[i] for i in used]
         normals += [ns[i] for i in used]
         faces += [[remap[i] for i in f] for f in keep]
-        mats += [mat] * len(keep)
-        if os.environ.get("TREE_DEBUG"):
-            tri = lambda fs_: sum(len(f) - 2 for f in fs_)
-            print(f"part {mat}: {tri(keep)} / {tri(fs)} triangles kept")
+        mats += kmats
+
+    # a cap is open below its last ring, so that ring must lie inside the core everywhere
+    bad = sum(1 for s in solids for p in s.verts[-CAP_SEGMENTS:] if not core.inside(p))
+    if bad:
+        raise SystemExit(f"tree.py: {bad} cap rim vertices outside the core would leave holes")
+    leaves = [p for s in solids for p in s.verts] + core.verts
+    width = 2 * max(math.hypot(p.x, p.y) for p in leaves)
+    print(f"canopy: {width:.2f} across, underside {min(p.z for p in leaves):.2f} "
+          f"({core.c.z - core.down:.2f} at the trunk), top {max(p.z for p in leaves):.2f}")
     return verts, normals, faces, mats
 
 
