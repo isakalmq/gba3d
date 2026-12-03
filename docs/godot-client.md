@@ -85,7 +85,8 @@ scrolled lines move up. It uses Nunito (a rounded sans, `assets/fonts/`, weight 
 size that follows the window, with the GBA's light drop shadow. The arrow bobs while the
 game waits for A at a prompt and after the last page. A yes/no menu gets its own box above
 it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;
-the keyboard (Z, Space, 0-9) works as before. Multichoice menus don't have their options in
+the keyboard (Z, Space, 0-9) works as before. The yes/no box uses the dialogue box's frame
+(a styling choice: in Emerald it would follow the FRAME option), so the two match. Multichoice menus don't have their options in
 the snapshot yet, so they stay on the GBA screen.
 
 ### Window styles
@@ -105,6 +106,8 @@ decomp's `graphics/text_window/`:
   (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);
   a game whose choice styles its dialogue box says `"dialogue": "frame"`.
 
+For now the client draws only the dialogue and its yes/no box, both in the dialogue style,
+so the FRAME option has no visible effect until native menus use the `Menu` kind.
 `WindowStyles.For(kind, frame)` picks the style; the frame is `Snapshot.WindowFrame` (read
 from the save's options), or `--window-frame N` to force one. `WindowStyle.Draw` paints any
 style into a rectangle, so native menus can reuse it. To support another game, generate
