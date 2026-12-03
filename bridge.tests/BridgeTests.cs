@@ -560,6 +560,26 @@ public class BridgeTests
     }
 
     [Fact]
+    public void DemoOldaleHouseHasItsOwnRoom()
+    {
+        // as to the Mart, then on east along row 6 to below the Oldale house's door
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var seen = new List<FrameResult>();
+        Until(host, Keys.Up, s => s.MapName == "ROUTE101" && s.Player is { Y: 14, Moving: false }, seen, max: 800);
+        Until(host, Keys.Left, s => s.Player is { X: 7 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.Player is { Y: 6 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Right, s => s.Player is { X: 14 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.MapName == "OLDALE_TOWN_HOUSE1", seen, max: 600);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);
+        Assert.Equal((10, 9), host.Grid!.MapBounds);
+        Assert.Equal((3, 8), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+        Assert.Equal(1, host.Grid.CollisionAt(2, 4));          // the table
+    }
+
+    [Fact]
     public void MapFeaturesFindBirchsLab()
     {
         var g = new EmeraldHost(FakeEmerald.Demo()).Grid!;

@@ -11,6 +11,8 @@
 #   birchs_lab_shell          LittlerootTown_ProfessorBirchsLab 13 x 13, a tiled floor
 #   pokemon_center_1f_shell   every town's PokemonCenter_1F layout, 14 x 9: orange panelled
 #                             walls and the dotted floor with the Poké Ball in dots
+#   house1_shell, house2_shell  the houses most towns share (LAYOUT_HOUSE1 10 x 9, HOUSE2
+#                             11 x 8): the Littleroot houses' boards and walls
 #   mart_shell                every town's Mart layout, 11 x 8: white walls with teal and
 #                             orange bands, green octagon tiles
 #
@@ -68,6 +70,10 @@ VARIANTS = {
     "pokemon_center_1f_shell": dict(size=(14, 9), back=[(0, 14, -1.5)], stairs=[], floor="pc_dots",
                                     wall=(246, 180, 115), wainscot=(222, 123, 49), kick=(189, 82, 32),
                                     panels=(222, 123, 49)),
+    # the houses most towns share (LAYOUT_HOUSE1, LAYOUT_HOUSE2): the Littleroot houses' boards
+    # and walls, a plain back wall
+    "house1_shell": dict(size=(10, 9), back=[(0, 10, -1.5)], stairs=[], floor="boards"),
+    "house2_shell": dict(size=(11, 8), back=[(0, 11, -1.5)], stairs=[], floor="boards"),
     # the Poké Mart (LAYOUT_MART): white walls, a teal band under the crown over a navy line,
     # an orange stripe at waist height and a teal wainscot; green octagon floor tiles
     "mart_shell": dict(size=(11, 8), back=[(0, 11, -1.5)], stairs=[], floor="octagons",

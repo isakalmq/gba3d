@@ -35,6 +35,8 @@ import kit  # noqa: E402
 #   rug_house_pink   May's 1F (90 x 50 px): pink, with a border of 2 px squares 4 px apart,
 #                    pale and mid pink in turn
 #   rug_pink         May's room (58 x 58 px): the same pink rug, square
+#   rug_house_orange the peach rug in the shared HOUSE1 layout (106 x 60 px): two cream lines
+#                    round its border
 #   door_mat         the orange mat inside the houses' front doors (30 x 15 px): an orange
 #                    edge, a rust line inside it, long orange bars along the top and bottom
 #                    and a dotted pattern at each end on a marigold field
@@ -50,6 +52,7 @@ NAME, V = kit.variant({
     "door_mat": dict(px=(30, 15), style="mat", field="#ffc64a", line="#c67b52", corner="#e79421", thick=0.02),
     "door_mat_red": dict(px=(32, 13), style="frame", field="#ce6b6b", line="#ffc6c6", thick=0.02),
     "door_mat_orange": dict(px=(30, 14), style="frame", field="#de7b31", line="#f6b473", thick=0.02),
+    "rug_house_orange": dict(px=(106, 60), style="lines", field="#ffcd8b", line="#fff6b0", corner="#fff6b0"),
     "door_mat_mart": dict(px=(30, 14), style="frame", field="#f05a30", line="#f0c890", thick=0.02),
 })
 # a touch bigger than the sprite (58 px = 3.625 tiles -> 3.7) so it fills its tiles

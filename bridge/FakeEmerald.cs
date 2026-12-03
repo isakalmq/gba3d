@@ -794,6 +794,23 @@ public sealed class FakeEmerald : ICore
             Group = 2, Num = 4, Indoor = true,   // OLDALE_TOWN_MART
             Npcs = { new FakeNpc(1, 1, 3, Gfx: 83, Text: "Welcome! How may I serve you?", Facing: Dir.East) },
         };
+        // Oldale's first house (LAYOUT_HOUSE1, collision as in the real map)
+        var oldaleHouse = new FakeMapSpec
+        {
+            Rows = new[]
+            {
+                "==========",
+                "========__",
+                "________==",
+                "__________",
+                "__==______",
+                "__==______",
+                "__________",
+                "__________",
+                "___WW____=",
+            },
+            Group = 2, Num = 0, Indoor = true,   // OLDALE_TOWN_HOUSE1
+        };
         var town = new FakeMapSpec
         {
             Rows = new[]
@@ -847,6 +864,9 @@ public sealed class FakeEmerald : ICore
         route.Warps[(9, 5)] = new FakeWarp(mart, 3, 7);             // the demo Mart's door
         mart.Warps[(3, 7)] = new FakeWarp(route, 9, 6);
         mart.Warps[(4, 7)] = new FakeWarp(route, 9, 6);
+        route.Warps[(14, 5)] = new FakeWarp(oldaleHouse, 3, 8);     // the Oldale house's door
+        oldaleHouse.Warps[(3, 8)] = new FakeWarp(route, 14, 6);
+        oldaleHouse.Warps[(4, 8)] = new FakeWarp(route, 14, 6);
         return new FakeEmerald(town, (8, 9), gender: gender);
     }
 }

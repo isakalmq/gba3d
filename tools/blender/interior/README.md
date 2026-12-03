@@ -274,6 +274,19 @@ All flat colours (the floor is a texture `house_shell.py` draws); no images gene
 Glass is opaque in the Compatibility renderer, so the goods in the cases are drawn on their
 glass, and the fridge's bottles stand in front of a pale blue back instead of behind doors.
 
+### The shared houses (LAYOUT_HOUSE1, LAYOUT_HOUSE2: Oldale's two and 19 others)
+
+The Littleroot houses' boards and walls (`house_shell.py` `house1_shell`, 10 x 9, and
+`house2_shell`, 11 x 8), back wall at Y = -1.5; `rooms/house1.json` and `rooms/house2.json`
+carry Oldale's `game_map` and the other maps with each layout in `also_maps`. Most pieces
+are the Littleroot houses': `dish_cabinet` (scale 1.2: the sprite's is two tiles wide),
+`window`, `tv`, `kitchen_counter`, `fridge`, `dining_table_yellow`, `mug`, `door_mat`, and
+`desk_chair` (orange, scale 1.2) round the tables. New: `chest_of_drawers.py` (the tall
+one in HOUSE1 column 2, `chest_of_drawers_low` in HOUSE2 column 7, in the desk's grain
+tinted olive), `potted_tree.py` (the round potted trees, scale 1.3) and `rug.py`
+`rug_house_orange` (HOUSE1's peach rug, columns 1-7, rows 3-6). HOUSE2's window has
+curtains on the GBA; it is the plain window here.
+
 ### Totals
 
 | Room | Placements | Triangles | Draw surfaces | Texture MP | GLBs |
