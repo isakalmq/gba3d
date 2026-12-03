@@ -150,6 +150,17 @@ public class BridgeTests
     }
 
     [Fact]
+    public void WindowFrameComesFromTheOptions()
+    {
+        var (fake, host) = Make();
+        Assert.Equal(0, host.Snapshot.WindowFrame);                  // "Type 1", a new game's default
+        fake.WindowFrame = 19;
+        host.Step(0);
+        Assert.Equal(19, host.Snapshot.WindowFrame);
+        Assert.Equal(19, fake.WindowFrame);
+    }
+
+    [Fact]
     public void TextPrintsPageByPage()
     {
         var (_, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Hello!\nNice day.\fBye.") });

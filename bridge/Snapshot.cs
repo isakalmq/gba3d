@@ -81,7 +81,11 @@ public sealed record Snapshot(
     // including when a warp changes the map.
     MapShift? MapShift = null,
     // The game's screen fade, for views to mirror over their own picture.
-    ScreenFade Fade = default)
+    ScreenFade Fade = default,
+    // The window frame the player chose in the options menu, from 0 (Emerald: "Type 1" to
+    // "Type 20"). Which of the game's windows it styles is up to the game: in Emerald, menus
+    // and yes/no boxes, but not the dialogue box.
+    int WindowFrame = 0)
 {
     public ObjectInfo? ObjectByLocalId(int localId) =>
         Objects.FirstOrDefault(o => o.LocalId == localId && !o.IsPlayer);
@@ -197,6 +201,9 @@ public static class SnapshotReader
         var tasks = ActiveTasks(mem, d);
         uint sb1 = mem.U32(S["gSaveBlock1Ptr"]);
         bool inWram = sb1 is >= 0x02000000 and < 0x02040000;
+        uint sb2 = mem.U32(S["gSaveBlock2Ptr"]);
+        int windowFrame = sb2 is >= 0x02000000 and < 0x02040000
+            ? (mem.U16(sb2 + (uint)d.Const["SAVEBLOCK2_OPTIONS"]) >> 3) & 0x1F : 0;
         int group = inWram ? mem.U8(sb1 + 4) : 0, num = inWram ? mem.U8(sb1 + 5) : 0;
         bool fieldLocked = mem.U8(S["sLockFieldControls"]) != 0;
         bool scriptRunning = mem.U8(S["sGlobalScriptContextStatus"]) != G.ScriptContextShutdown;
@@ -261,6 +268,7 @@ public static class SnapshotReader
             text, menu, battle, fieldLocked, scriptRunning, fading, mem.U16(S["gMapHeader"] + 0x12),
             tasks.Select(d.CodeName).ToList(), MapLoaded: inOverworld,
             MapShift: ReadMapShift(mem, d, prev, inOverworld, group, num),
-            Fade: ReadFade(mem, d, inOverworld, loadingMap, prev));
+            Fade: ReadFade(mem, d, inOverworld, loadingMap, prev),
+            WindowFrame: windowFrame);
     }
 }

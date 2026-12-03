@@ -10,6 +10,7 @@
 //   --3d [--zoom F]                           start in the 3D view (zoom: camera distance, mouse wheel)
 //   --player-model NAME                       force a player model from assets/quaternius_characters
 //   --gender 0|1                              demo only: play as the boy (0) or the girl (1)
+//   --window-frame N                          draw windows with frame N (1-20 in Emerald) instead of the game's option
 //   --intents "hold:right,40;interact:1;text;choose:0;wait:60"   scripted input (tests, screenshots)
 //   --frames N  --screenshot PATH             quit after N frames, saving a screenshot
 using System;
@@ -65,6 +66,8 @@ public partial class Main : Node
             if (args.ContainsKey("frames")) GetTree().CallDeferred(SceneTree.MethodName.Quit, 1);
             return;
         }
+        if (args.TryGetValue("window-frame", out var wf))
+            _session.WindowFrameOverride = int.Parse(wf, CultureInfo.InvariantCulture) - 1;
         if (args.TryGetValue("intents", out var intents))
             foreach (var s in intents.Split(';', StringSplitOptions.RemoveEmptyEntries)) _script.Enqueue(s.Trim());
         if (args.TryGetValue("frames", out var f)) _framesLeft = int.Parse(f, CultureInfo.InvariantCulture);

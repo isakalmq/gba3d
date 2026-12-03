@@ -1,0 +1,807 @@
+{
+ "_generated": "tools/gen_window_styles.py from pokeemerald graphics/text_window; do not edit",
+ "line_px": 16,
+ "dialogue": "message_box",
+ "menus": "frame",
+ "frames": 20,
+ "styles": {
+  "message_box": {
+   "bands": [
+    {
+     "color": "#00f898",
+     "side": 2,
+     "top": 2
+    },
+    {
+     "color": "#00c8b8",
+     "side": 4,
+     "top": 0
+    },
+    {
+     "color": "#e0e8e0",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_1": {
+   "bands": [
+    {
+     "color": "#293131",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#4a4a6a",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#8b8bcd",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#736a83",
+     "side": 2,
+     "top": 2
+    },
+    {
+     "color": "#ded5de",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#ffffff",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_2": {
+   "bands": [
+    {
+     "color": "#ffffff",
+     "side": 2,
+     "top": 2
+    },
+    {
+     "color": "#293131",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#ffffff",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#293131",
+     "side": 1,
+     "top": 2
+    }
+   ],
+   "page": "#ffffff",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_3": {
+   "bands": [
+    {
+     "color": "#4a4152",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#629cf6",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#ded5de",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#ffffff",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#629cf6",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#ded5de",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#ffffff",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_4": {
+   "bands": [
+    {
+     "color": "#4a4152",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#cddede",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#9cacac",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#6a7b7b",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#ded5de",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#ffffff",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_5": {
+   "bands": [
+    {
+     "color": "#0000b0",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#00d8f8",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#0068d0",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#0000b0",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#00d8f8",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#0000b0",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#783800",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#f8f828",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#e07800",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#783800",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#f8f828",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#783800",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d8",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_6": {
+   "bands": [
+    {
+     "color": "#002900",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#739483",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#5a736a",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#527373",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#739483",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#bdcdc5",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#ffffff",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_7": {
+   "bands": [
+    {
+     "color": "#883030",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#f85050",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#d0c0c0",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#f85050",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#d0c0c0",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#d8d0d0",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#c84040",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d0",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#f85050",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#883030",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d0",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_8": {
+   "bands": [
+    {
+     "color": "#293131",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#9c7329",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#293131",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#ded5de",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#ffffff",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_9": {
+   "bands": [
+    {
+     "color": "#283030",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#98c0f8",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#c0e8f8",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#e0f0f8",
+     "side": 3,
+     "top": 2
+    },
+    {
+     "color": "#c0e8f8",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#98c0f8",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#5880b8",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_10": {
+   "bands": [
+    {
+     "color": "#806018",
+     "side": 1,
+     "top": 3
+    },
+    {
+     "color": "#f8a008",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#806018",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#a88840",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#806018",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d8",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_11": {
+   "bands": [
+    {
+     "color": "#839cde",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#bdcdee",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#d594ee",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#b46abd",
+     "side": 0,
+     "top": 1
+    }
+   ],
+   "page": "#ffffff",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_12": {
+   "bands": [
+    {
+     "color": "#f8e090",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#283030",
+     "side": 4,
+     "top": 1
+    },
+    {
+     "color": "#c83038",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#283030",
+     "side": 0,
+     "top": 2
+    },
+    {
+     "color": "#e8d048",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#283030",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_13": {
+   "bands": [
+    {
+     "color": "#283030",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#4870c0",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#58c8d0",
+     "side": 2,
+     "top": 2
+    },
+    {
+     "color": "#2048a8",
+     "side": 2,
+     "top": 2
+    },
+    {
+     "color": "#d8d0d8",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_14": {
+   "bands": [
+    {
+     "color": "#684810",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#f8e0a0",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#e0b070",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#e8c880",
+     "side": 2,
+     "top": 2
+    },
+    {
+     "color": "#e0b870",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#c8a868",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d8",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_15": {
+   "bands": [
+    {
+     "color": "#a87898",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#f8f8f8",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#c8b0d8",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_16": {
+   "bands": [
+    {
+     "color": "#202870",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#3038c0",
+     "side": 2,
+     "top": 0
+    },
+    {
+     "color": "#787830",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#f0f030",
+     "side": 0,
+     "top": 2
+    },
+    {
+     "color": "#484050",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d8",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_17": {
+   "bands": [
+    {
+     "color": "#687070",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d0",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#f8f8f0",
+     "side": 1,
+     "top": 2
+    },
+    {
+     "color": "#b0b0b0",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#f8f8f0",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d0",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#283030",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#b0b0b0",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f0",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_18": {
+   "bands": [
+    {
+     "color": "#283030",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#f8f8a0",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#f8e000",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#f8b800",
+     "side": 2,
+     "top": 2
+    },
+    {
+     "color": "#f8e000",
+     "side": 0,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d8",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_19": {
+   "bands": [
+    {
+     "color": "#484050",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#608038",
+     "side": 3,
+     "top": 2
+    },
+    {
+     "color": "#c0f878",
+     "side": 2,
+     "top": 0
+    },
+    {
+     "color": "#a0d050",
+     "side": 0,
+     "top": 3
+    },
+    {
+     "color": "#608038",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d8",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  },
+  "frame_20": {
+   "bands": [
+    {
+     "color": "#484050",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#f88080",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#e84040",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#484050",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#d8d0d8",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#f8f8f8",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#606060"
+  }
+ }
+}

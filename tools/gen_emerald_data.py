@@ -18,7 +18,7 @@ from pathlib import Path
 # Symbols the snapshot reader needs. A (name, size) pair picks one of several
 # statics that share a name.
 SYMBOLS = [
-    "gSaveBlock1Ptr", "gObjectEvents", "gPlayerAvatar", "gMain",
+    "gSaveBlock1Ptr", "gSaveBlock2Ptr", "gObjectEvents", "gPlayerAvatar", "gMain",
     "gMapHeader", "gBackupMapLayout", "gStringVar4", "sTextPrinters", "gTasks",
     ("sMenu", 0xC), "sLockFieldControls", "sGlobalScriptContextStatus", "sFieldMessageBoxMode",
     "gPaletteFade", "gBattleTypeFlags", "gBattleOutcome", "gActionSelectionCursor", "gMoveSelectionCursor",
@@ -36,6 +36,9 @@ CONSTANTS = {
     # include/global.h: struct SaveBlock1
     "SAVEBLOCK1_FLAGS": 0x1270,
     "SAVEBLOCK1_VARS": 0x139C,
+    # struct SaveBlock2: the u16 of option bitfields (optionsTextSpeed:3,
+    # optionsWindowFrameType:5, ...)
+    "SAVEBLOCK2_OPTIONS": 0x14,
 }
 
 

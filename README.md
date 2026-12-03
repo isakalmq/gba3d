@@ -70,6 +70,7 @@ bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, e
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
+tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
@@ -87,6 +88,10 @@ git clone --depth 1 https://github.com/pret/pokeemerald
 git -C pokeemerald fetch --depth 1 origin symbols && git -C pokeemerald show FETCH_HEAD:pokeemerald.sym > pokeemerald.sym
 python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 ```
+
+The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the
+dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:
+`python3 tools/gen_window_styles.py pokeemerald` (needs Pillow).
 
 ## Credits
 

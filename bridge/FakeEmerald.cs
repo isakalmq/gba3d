@@ -41,7 +41,7 @@ public sealed class FakeMapSpec
 public sealed class FakeEmerald : ICore
 {
     const uint Ewram = 0x02000000, Iwram = 0x03000000, Rom = 0x08000000;
-    const uint Sb1 = 0x02025A00, MapBuf = 0x02032000;
+    const uint Sb1 = 0x02025A00, Sb2 = 0x02024A54, MapBuf = 0x02032000;
     const uint RomLayout = 0x08100000, RomTilesetS = 0x08100200, RomAttrP = 0x08101000, RomAttrS = 0x08102000;
     const uint RomBorder = 0x08100400;
     const uint RomLayoutIndoor = 0x08100800, RomBorderIndoor = 0x08100880, RomTilesetB = 0x08100900, RomAttrB = 0x08103000;
@@ -86,6 +86,18 @@ public sealed class FakeEmerald : ICore
     public List<int> Talked { get; } = new();
     public int Encounters { get; private set; }
 
+    /// <summary>The window frame chosen in the options menu (0-19: "Type 1" to "Type 20"),
+    /// in SaveBlock2's option bits as the game keeps it.</summary>
+    public int WindowFrame
+    {
+        get => (U16(Sb2 + (uint)_d.Const["SAVEBLOCK2_OPTIONS"]) >> 3) & 0x1F;
+        set
+        {
+            uint a = Sb2 + (uint)_d.Const["SAVEBLOCK2_OPTIONS"];
+            W16(a, (U16(a) & ~(0x1F << 3)) | (value & 0x1F) << 3);
+        }
+    }
+
     public FakeEmerald(FakeMapSpec spec, (int x, int y) start, bool runningShoes = true, int gender = 0)
     {
         _d = EmeraldData.Load();
@@ -119,6 +131,7 @@ public sealed class FakeEmerald : ICore
     {
         Write(0x080000AC, "BPEE"u8.ToArray());
         W32(S["gSaveBlock1Ptr"], Sb1);
+        W32(S["gSaveBlock2Ptr"], Sb2);
         W32(S["gMain"], S["CB1_Overworld"] | 1);
         W32(S["gMain"] + 4, S["CB2_Overworld"] | 1);
         W8(S["sGlobalScriptContextStatus"], G.ScriptContextShutdown);

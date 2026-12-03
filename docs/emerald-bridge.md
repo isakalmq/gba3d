@@ -96,6 +96,10 @@ at a time as the game prints. Page prompts (`\p`) decode as a blank line and scr
 `Text.Box()` is what the message box holds at that moment: the last two lines of the
 current page, which is what a client draws in place of the GBA's box.
 
+`Snapshot.WindowFrame` is the window frame the player chose in the options (0-based; in
+Emerald `optionsWindowFrameType`, "Type 1" to "Type 20", from `gSaveBlock2Ptr`). The client
+styles its windows with it.
+
 ## Intents and how they end
 
 Each intent ends `done` or `aborted` with a reason:

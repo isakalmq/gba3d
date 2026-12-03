@@ -35,7 +35,9 @@ godot/           the Godot project
   assets/interior/rooms/  where each map's pieces stand (written by tools/blender/interior/room.py)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
   src/DialogueBox.cs   the game's dialogue in the client's own message box
+  src/WindowStyle.cs   window frame styles per game, and drawing them
   assets/fonts/        Nunito (SIL OFL), the dialogue font
+  assets/ui/           window styles per game (written by tools/gen_window_styles.py)
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line
 ```
@@ -80,12 +82,39 @@ While the game shows a message, `DialogueBox` draws it over the stage (2D and 3D
 of leaving it to the small GBA screen: `Snapshot.Text.Box()`, the page the game is printing,
 so the text types out at the game's own speed, pages turn when the game turns them and
 scrolled lines move up. It uses Nunito (a rounded sans, `assets/fonts/`, weight 650) at a
-size that follows the window, with the GBA's light drop shadow, in a frame after the game's
-message window: a dark rounded outline, a light blue-grey band and a white page. The red
-arrow bobs while the game waits for A at a prompt and after the last page. A yes/no menu
-gets its own box above it with the cursor. Clicking the box sends `AdvanceText`, clicking
-YES or NO sends `Choose`; the keyboard (Z, Space, 0-9) works as before. Multichoice menus
-don't have their options in the snapshot yet, so they stay on the GBA screen.
+size that follows the window, with the GBA's light drop shadow. The arrow bobs while the
+game waits for A at a prompt and after the last page. A yes/no menu gets its own box above
+it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;
+the keyboard (Z, Space, 0-9) works as before. Multichoice menus don't have their options in
+the snapshot yet, so they stay on the GBA screen.
+
+### Window styles
+
+The frames are drawn smooth, as rounded bands, but their colours and band widths come from
+the game's own frame graphics, so each looks like its GBA original. Games let the player
+pick a frame (Emerald's Options: FRAME, Type 1-20; FireRed/LeafGreen have one too), and
+they differ in what it changes. So the styles are per-game data,
+`assets/ui/windows_<game code>.json`, written by `tools/gen_window_styles.py` from the
+decomp's `graphics/text_window/`:
+
+- `styles`: one per frame (`frame_1` ... `frame_20`) plus any fixed ones (`message_box`):
+  bands from the outside in with their colour and width in GBA pixels on the side and
+  top edges, the page colour, and the text, shadow and arrow colours.
+- `dialogue` and `menus`: which style each kind of window uses, a style name or `"frame"`
+  for the player's choice. In Emerald the dialogue box is always the message box frame
+  (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);
+  a game whose choice styles its dialogue box says `"dialogue": "frame"`.
+
+`WindowStyles.For(kind, frame)` picks the style; the frame is `Snapshot.WindowFrame` (read
+from the save's options), or `--window-frame N` to force one. `WindowStyle.Draw` paints any
+style into a rectangle, so native menus can reuse it. To support another game, generate
+its file the same way; without one, windows use a plain fallback frame.
+
+To regenerate (needs Pillow and a pokeemerald checkout):
+
+```bash
+python3 tools/gen_window_styles.py pokeemerald
+```
 
 ## Characters
 
@@ -230,6 +259,7 @@ Arguments after `--`:
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
 | `--3d` | start in the 3D view |
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
+| `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
 | `--gender 0\|1` | demo only: play as the boy (0) or the girl (1) |
 | `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds buttons like the keyboard, the rest are intents (scripting, tests) |

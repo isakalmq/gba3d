@@ -6,6 +6,10 @@
    "addr": 50355596,
    "size": 4
   },
+  "gSaveBlock2Ptr": {
+   "addr": 50355600,
+   "size": 4
+  },
   "gObjectEvents": {
    "addr": 33780560,
    "size": 576
@@ -150,7 +154,8 @@
  "constants": {
   "FLAG_SYS_B_DASH": 2240,
   "SAVEBLOCK1_FLAGS": 4720,
-  "SAVEBLOCK1_VARS": 5020
+  "SAVEBLOCK1_VARS": 5020,
+  "SAVEBLOCK2_OPTIONS": 20
  },
  "metatile_behaviors": {
   "MB_NORMAL": 0,
