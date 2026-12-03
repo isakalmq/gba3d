@@ -28,7 +28,22 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
-SIZE = 3.7           # GBA: 58 px = 3.625 tiles; a touch bigger so it fills its 4 x 4 tiles
+# rug: Brendan's (its design generated, see above); the others are drawn here from the
+# sprite, pixel by pixel (one sprite pixel = 1/16 tile), over a wool pile:
+#   rug_house_blue   the blue rug under the table in Brendan's 1F (90 x 50 px): the same
+#                    border as Brendan's rug, two light lines and pale corner squares
+#   rug_house_pink   May's 1F (90 x 50 px): pink, with a border of 2 px squares 4 px apart,
+#                    pale and mid pink in turn
+#   rug_pink         May's room (58 x 58 px): the same pink rug, square
+NAME, V = kit.variant({
+    "rug": dict(px=(58, 58), style=None),
+    "rug_house_blue": dict(px=(90, 50), style="lines", field="#6b94c6", line="#8cbdf7", corner="#bddeff"),
+    "rug_house_pink": dict(px=(90, 50), style="dots", field="#d67bad", line="#f7ceef", corner="#e7a5ce"),
+    "rug_pink": dict(px=(58, 58), style="dots", field="#d67bad", line="#f7ceef", corner="#e7a5ce"),
+})
+# a touch bigger than the sprite (58 px = 3.625 tiles -> 3.7) so it fills its tiles
+SX, SY = (round(n / 16 + 0.075, 3) for n in V["px"])
+SIZE = SX
 THICK = 0.03
 CORNER_R = 0.05      # plan-view corner radius
 EDGE_BEVEL = 0.013   # rounds the edge: nearly a half-round on the slab
@@ -107,21 +122,86 @@ def edge_uvs(ob):
         for li in p.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
             k = EDGE_UV * (1 - co.z / THICK)
-            uv.data[li].uv = (co.x / SIZE + 0.5 - nx * k, co.y / SIZE + 0.5 - ny * k)
+            uv.data[li].uv = (co.x / SX + 0.5 - nx * k * SY / SX, co.y / SY + 0.5 - ny * k)
+
+
+def drawn_design():
+    """A design drawn from the sprite's pixels (V["style"]), over the pile of a wool
+    texture (chair_fabric.jpg's weave, its colour taken out); returns a temp JPEG path."""
+    pw, ph = V["px"]
+    k = 16                                       # texels per sprite pixel
+    w, h = pw * k, ph * k
+    y, x = (np.mgrid[0:h, 0:w].astype(np.float32) + 0.5) / k     # sprite pixels, row 0 = north edge
+    lin = lambda c: np.array(kit.rgb(c), np.float32)
+    feather = 0.12
+
+    def box(x0, x1, y0, y1):
+        """Soft-edged mask of the sprite pixels [x0, x1) x [y0, y1)."""
+        fx = smoothstep(x0 - feather, x0 + feather, x) * (1 - smoothstep(x1 - feather, x1 + feather, x))
+        fy = smoothstep(y0 - feather, y0 + feather, y) * (1 - smoothstep(y1 - feather, y1 + feather, y))
+        return (fx * fy)[..., None]
+
+    img = np.broadcast_to(lin(V["field"]), (h, w, 3)).copy()
+
+    def paint(mask, colour):
+        nonlocal img
+        img = img * (1 - mask) + lin(colour) * mask
+
+    if V["style"] == "lines":
+        # pale 3 x 3 squares in the corners (px 1-3), two 1 px lines (px 1 and 3 in from
+        # the edge) along each side between them
+        for cx in (1, pw - 4):
+            for cy in (1, ph - 4):
+                paint(box(cx, cx + 3, cy, cy + 3), V["corner"])
+        for off in (1, 3):
+            paint(box(5, pw - 5, off, off + 1), V["line"])
+            paint(box(5, pw - 5, ph - 1 - off, ph - off), V["line"])
+            paint(box(off, off + 1, 5, ph - 5), V["line"])
+            paint(box(pw - 1 - off, pw - off, 5, ph - 5), V["line"])
+    else:
+        # 2 x 2 squares every 4 px, 1 px in from the edge, pale and mid pink in turn
+        for i, cx in enumerate(range(1, pw - 2, 4)):
+            for cy in (1, ph - 3):
+                paint(box(cx, cx + 2, cy, cy + 2), V["line"] if i % 2 == 0 else V["corner"])
+        for i, cy in enumerate(range(1, ph - 2, 4)):
+            for cx in (1, pw - 3):
+                paint(box(cx, cx + 2, cy, cy + 2), V["line"] if i % 2 == 0 else V["corner"])
+    # wool pile: the weave's brightness, a few repeats across the rug
+    grey = kit.load_image(kit.neutral_texture("chair_fabric.jpg"))
+    gw, gh = grey.size
+    g = np.array(grey.pixels[:], np.float32).reshape(gh, gw, 4)[..., 0]
+    rep = 256
+    g = g[(np.arange(h)[:, None] * gh // rep) % gh, (np.arange(w)[None, :] * gw // rep) % gw]
+    img = img * (0.88 + 0.24 * (g / g.mean() - 1) + 0.12)[..., None]
+    # the binding: the outermost pixels darker, which the rounded edge shows
+    edge = np.minimum(np.minimum(x, pw - x), np.minimum(y, ph - y))
+    img = img * (0.8 + 0.2 * smoothstep(0, 0.35, edge))[..., None]
+    img = np.where(img <= 0.0031308, img * 12.92, 1.055 * np.clip(img, 0, 1) ** (1 / 2.4) - 0.055)
+    out = np.concatenate([img[::-1], np.ones((h, w, 1), np.float32)], -1)   # Blender's rows run up
+    im = bpy.data.images.new(NAME, w, h)
+    im.pixels = out.ravel()
+    path = os.path.join(tempfile.mkdtemp(prefix="rug_"), NAME + ".jpg")
+    im.filepath_raw = path
+    im.file_format = "JPEG"
+    im.save(quality=92)
+    bpy.data.images.remove(im)
+    return path
 
 
 def main():
     out, blend = kit.cli()
     kit.reset()
-    design = prepare_design()
-    wool = kit.material("rug_wool", tex=design, bump=4.5, rough=0.95)
+    if V["style"] is None:
+        wool = kit.material("rug_wool", tex=prepare_design(), bump=4.5, rough=0.95)
+    else:
+        wool = kit.material("rug_wool", tex=drawn_design(), bump=3.0, rough=0.95)
 
-    rug = kit.extrude("rug", kit.rounded_rect(SIZE, SIZE, CORNER_R, segments=6), THICK, plane="XY", mat=wool)
+    rug = kit.extrude("rug", kit.rounded_rect(SX, SY, CORNER_R, segments=6), THICK, plane="XY", mat=wool)
     # the design spans the top exactly (and the underside, unseen)
-    kit.uv_fit(rug, axis="+Z", rect=(-SIZE / 2, -SIZE / 2, SIZE / 2, SIZE / 2))
+    kit.uv_fit(rug, axis="+Z", rect=(-SX / 2, -SY / 2, SX / 2, SY / 2))
     edge_uvs(rug)
     kit.add_bevel(rug, EDGE_BEVEL, segments=4, angle=30)
-    kit.export([rug], "rug", out, blend)
+    kit.export([rug], NAME, out, blend)
 
 
 main()
