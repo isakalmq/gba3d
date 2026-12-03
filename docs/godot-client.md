@@ -171,6 +171,16 @@ look in the game as it does in the preview, and `preview.py` divides its light b
 same factor. Materials are single-sided: the meshes are closed, and Godot needs that to
 light the mirrored house correctly.
 
+## Outlines (experimental)
+
+`--outline W[:EDGES]` (or F4 in the 3D view: off, 1, 2) draws GBA-style dark outlines W GBA
+pixels wide over the 3D layer (`shaders/outline.gdshader`). The Compatibility renderer has
+no compositor effects, so it is a full-screen quad in front of the camera that reads the
+depth buffer and blends a line over each object's border: `s` where the depth jumps away
+behind a pixel (silhouettes), `c` where the surface bends (creases), `k` at sharp colour
+steps (noisy on textures; off by default). The default is `sc`. It is off unless asked for.
+Small leafy things (grass tufts) come out as dark specks.
+
 ## Rooms
 
 Interiors with a room file are drawn as furniture models instead of tile boxes. A room file

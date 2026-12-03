@@ -54,7 +54,7 @@ public partial class Hud : RichTextLabel
         foreach (var e in Session.RecentEvents.Take(8))
             sb.Append($"[color=#96b4c8]{Escape(e)}[/color]\n");
         sb.Append("[color=#777777]arrows: move  X: run/B  Z: A  Enter: Start  right-click: talk to adjacent\n" +
-                  "space: text  0-9: menu  Tab: 4x  F3: 2d/3d  F5/F9: save/load state[/color]");
+                  "space: text  0-9: menu  Tab: 4x  F3: 2d/3d  F4: outlines  F5/F9: save/load state[/color]");
         Text = sb.ToString();
     }
 

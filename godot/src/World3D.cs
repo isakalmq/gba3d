@@ -43,6 +43,11 @@ public partial class World3D : Node3D
     public float Zoom { get; set; } = 1f;
     /// <summary>Force a player model (file name in assets/quaternius_characters); null = by the save's gender.</summary>
     public string? PlayerModelOverride { get; set; }
+    /// <summary>GBA-style outlines (shaders/outline.gdshader): line width in GBA pixels, 0 = off.</summary>
+    public float OutlineWidth { get; set; }
+    /// <summary>Which edges get a line: s = silhouettes, c = creases, k = colour steps.</summary>
+    public string OutlineEdges { get; set; } = "sc";
+    MeshInstance3D? _outline;
     /// <summary>The player's current animation (for the HUD); empty when drawn as a capsule.</summary>
     public string PlayerAnimation { get; private set; } = "";
 
@@ -68,6 +73,43 @@ public partial class World3D : Node3D
         AddChild(new WorldEnvironment { Environment = env });
         _tiles = new Node3D { Name = "Tiles" };
         AddChild(_tiles);
+    }
+
+    /// <summary>A full-screen quad in front of the camera that draws the outlines over the
+    /// rendered frame, made on first use and updated each frame.</summary>
+    void UpdateOutline()
+    {
+        if (OutlineWidth <= 0)
+        {
+            if (_outline != null) _outline.Visible = false;
+            return;
+        }
+        if (_outline == null)
+        {
+            _outline = new MeshInstance3D
+            {
+                Name = "Outline",
+                Mesh = new QuadMesh { Size = new Vector2(2, 2) },
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                ExtraCullMargin = 16384,
+                MaterialOverride = new ShaderMaterial
+                {
+                    Shader = GD.Load<Shader>("res://shaders/outline.gdshader"),
+                    RenderPriority = (int)Material.RenderPriorityMax,
+                },
+            };
+            _camera.AddChild(_outline);
+            _outline.Position = new Vector3(0, 0, -1);
+        }
+        var size = GetViewport().GetVisibleRect().Size;
+        // the camera frames at least the GBA's 240 x 160 pixels: the tighter way decides
+        float gbaPixel = Mathf.Min(size.X / 240f, size.Y / 160f) / Zoom;
+        var m = (ShaderMaterial)_outline.MaterialOverride;
+        m.SetShaderParameter("width_px", Mathf.Max(1f, OutlineWidth * gbaPixel));
+        m.SetShaderParameter("silhouettes", OutlineEdges.Contains('s') ? 1f : 0f);
+        m.SetShaderParameter("creases", OutlineEdges.Contains('c') ? 1f : 0f);
+        m.SetShaderParameter("colours", OutlineEdges.Contains('k') ? 1f : 0f);
+        _outline.Visible = true;
     }
 
     static float FloorHeight(int elev) => elev is 0 or 15 ? 0 : (elev - 3) * 0.5f;
@@ -436,6 +478,7 @@ public partial class World3D : Node3D
             _camera.Position = target + CameraOffset() * Zoom;
             _camera.LookAt(target, Vector3.Up);
         }
+        UpdateOutline();
     }
 
     /// <summary>
