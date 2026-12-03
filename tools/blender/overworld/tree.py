@@ -39,7 +39,7 @@ from mathutils import Matrix, Vector, noise
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
 import kit  # noqa: E402
 
-SEED = 11
+SEED = 5
 
 # the canopy's envelope: an ellipsoid through the clumps' outer surfaces, its top half
 # taller than its bottom half (a domed top, a flatter underside)
@@ -63,8 +63,8 @@ CAP_SAG = 0.07
 CORE_SUBDIV = int(os.environ.get("CORE_SUBDIV", 2))
 ROUNDER = 0.7        # clump normals turn this much further from the cap's axis towards its rim
 RIM_SHADE = 0.9      # and down, so each clump darkens towards its lower edge (see clump_normal)
-AS_ONE = float(os.environ.get("AS_ONE", 0.45))  # then blend towards the envelope's normal, so the crown shades as one mass
-CORE_SHADE = 2.5     # how far the core's normals tilt down (see core_normal)
+AS_ONE = 0.6  # then blend towards the envelope's normal, so the crown shades as one mass
+CORE_SHADE = 1.6     # how far the core's normals tilt down (see core_normal)
 LIGHT_LOW, LIGHT_HIGH = -20, 50   # elevations (degrees) between which clumps turn from all
 LIGHT_TOP = 0.9                   # dark to mostly (this share) light green
 
