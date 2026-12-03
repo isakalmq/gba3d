@@ -13,7 +13,8 @@
 # (c + 0.5, -(r + 0.5)), the back wall's face on Y = wall_y. Each piece is
 #   {"name": "tv", "at": [x, y, z], "turn": degrees about Z}
 # and y = null pushes it back until it touches the wall; y = "wall" puts a wall piece (a
-# picture, the stairs: origin on the wall's surface) on the wall. Missing pieces are skipped, so this
+# picture, the stairs: origin on the wall's surface) on the wall. A back wall in steps is
+# given as "back": [[x from, x to, Y of its face], ...], and pieces at x meet the run there. Missing pieces are skipped, so this
 # works while the room is being built.
 #   game   World3D's camera on the player standing on player_tile, as in the GBA screenshot
 #   hero   a three-quarter view from the front left
@@ -52,6 +53,15 @@ os.makedirs(OUT, exist_ok=True)
 E = kit.GAME_EXPOSURE
 
 WALL_Y = ROOM.get("wall_y", -2.0)
+# a back wall in steps: [[x from, x to, Y of the face], ...] (as house_shell.py builds it)
+BACK = ROOM.get("back", [[-1e9, 1e9, WALL_Y]])
+
+
+def wall_y_at(x):
+    """The Y of the back wall's face at x."""
+    return next((y for x0, x1, y in BACK if x0 <= x <= x1), WALL_Y)
+
+
 MAP_W, MAP_H = ROOM["size"]
 PIECES = [(p["name"], *p["at"], p.get("turn", 0)) for p in ROOM["pieces"]]
 GAP = 0.03          # between a piece's back and the wall
@@ -84,13 +94,22 @@ for name, x, y, z, turn in PIECES:
     objs = import_glb(path)
     roots = [o for o in objs if o.parent is None]
     lo, hi = bounds(objs)
+    if turn:                    # the depth that meets the wall is the turned piece's
+        for r in roots:
+            r.rotation_mode = "XYZ"
+            r.rotation_euler.z += math.radians(turn)
+        lo, hi = bounds(objs)
+        turn_done = True
+    else:
+        turn_done = False
     if y is None:               # stands against the wall: pushed back until it touches it
-        y = WALL_Y - GAP - hi.y
+        y = wall_y_at(x) - GAP - hi.y
     elif y == "wall":           # hangs on or is set into the wall (origin on its surface)
-        y = WALL_Y
+        y = wall_y_at(x)
     for r in roots:
-        r.rotation_mode = "XYZ"
-        r.rotation_euler.z += math.radians(turn)
+        if not turn_done:
+            r.rotation_mode = "XYZ"
+            r.rotation_euler.z += math.radians(turn)
         r.location = Vector((x, y, z)) + r.location
     placed.append(name)
     resolved.append((name, x, y, z, turn))

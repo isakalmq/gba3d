@@ -47,14 +47,37 @@ _TMP = tempfile.mkdtemp(prefix="interior_")
 
 
 # -- command line ------------------------------------------------------------------------
+def _args():
+    return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+
+
 def cli():
-    """(output directory, .blend path or None) from the arguments after `--`."""
-    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    """(output directory, .blend path or None) from the arguments after `--`. Options
+    (`--name value`, e.g. --blend, --variant) are skipped when looking for the directory."""
+    a = _args()
     blend = a[a.index("--blend") + 1] if "--blend" in a else None
-    pos = [x for i, x in enumerate(a) if x != "--blend" and (i == 0 or a[i - 1] != "--blend")]
+    pos = [x for i, x in enumerate(a) if not x.startswith("--") and (i == 0 or not a[i - 1].startswith("--"))]
     out = os.path.abspath(pos[0]) if pos else OUT_DEFAULT
     os.makedirs(out, exist_ok=True)
     return out, blend
+
+
+def variant(variants):
+    """Pick one of a piece's variants with `--variant NAME` (default: the first one).
+    `variants` maps each variant's name, which is also its GLB's name, to the settings
+    that differ (a dict). Returns (name, settings). `--variant list` prints the names.
+
+    A variant is the same model with other colours, a mirror image or a size: May's bed
+    is bed.py with lavender cotton. Build every variant of a piece with
+    `for v in $(blender ... -- --variant list); ...` or tools/blender/interior/build.sh."""
+    a = _args()
+    name = a[a.index("--variant") + 1] if "--variant" in a else next(iter(variants))
+    if name == "list":
+        print("variants:", " ".join(variants))
+        sys.exit(0)
+    if name not in variants:
+        sys.exit(f"unknown variant {name!r}; choose from {', '.join(variants)}")
+    return name, variants[name]
 
 
 def reset():

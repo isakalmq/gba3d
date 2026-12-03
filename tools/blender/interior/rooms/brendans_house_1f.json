@@ -1,0 +1,28 @@
+{
+  "map": "LittlerootTown_BrendansHouse_1F",
+  "game_map": "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F",
+  "size": [11, 9],
+  "wall_y": -1.5,
+  "back": [[0, 7, -1.5], [7, 11, -2.5]],
+  "player_tile": [5, 4],
+  "notes": "Rows 0-1 are the back wall seen face-on over the kitchen (columns 0-6); over the stairs (columns 7-10) the sprite's wall comes a row further forward, so the back wall steps from Y = -1.5 to -2.5 (each half a tile into its last wall row, as in Brendan's room). y = null pushes a piece back against the wall at its x, \"wall\" puts a wall piece on it; turn is degrees about Z.",
+  "pieces": [
+    {"name": "brendans_house_1f_shell", "at": [0.0, 0.0, 0.0]},
+    {"name": "fridge", "at": [0.5, null, 0.0]},
+    {"name": "kitchen_counter", "at": [2.0, null, 0.0], "note": "sink on the left, hob on the right"},
+    {"name": "dish_cabinet", "at": [3.77, null, 0.0], "note": "the sprite is 1.4 tiles wide and sits off the tile grid"},
+    {"name": "window", "at": [2.47, "wall", 0.0]},
+    {"name": "window", "at": [5.47, "wall", 0.0]},
+    {"name": "window", "at": [6.47, "wall", 0.0]},
+    {"name": "stairs_up", "at": [8.5, "wall", 0.0]},
+    {"name": "low_cabinet", "at": [3.0, -5.05, 0.0]},
+    {"name": "tv", "at": [4.5, -5.4, 0.0]},
+    {"name": "rug_house_blue", "at": [4.0, -7.25, 0.0]},
+    {"name": "dining_table_pink", "at": [4.0, -7.05, 0.0]},
+    {"name": "dining_chair", "at": [2.5, -6.5, 0.0], "turn": 90, "note": "facing east, towards the table"},
+    {"name": "dining_chair", "at": [2.5, -7.5, 0.0], "turn": 90},
+    {"name": "dining_chair", "at": [5.5, -6.5, 0.0], "turn": -90, "note": "facing west"},
+    {"name": "dining_chair", "at": [5.5, -7.5, 0.0], "turn": -90},
+    {"name": "door_mat", "at": [9.0, -8.5, 0.0]}
+  ]
+}
