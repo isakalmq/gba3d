@@ -34,15 +34,17 @@
 #     and right; dark inside.
 #
 # Proportions are set for World3D's camera (60 degrees down, 40 degree fov, framing 10
-# rows), compared with the GBA screen with the player on the door step: the GBA shows the
-# wall 1.75 tiles and the roof 3.2 tiles tall there. The 3D camera shows any wall short
-# and any roof deep (the house too), so the eaves are high (2.7) and barely overhang the
-# front wall, and the ridge is low and forward: the skylight's top ends at 5.6 tiles above
-# the player on screen (GBA 5.4, the house 5.8). The roof is not a symmetric gable: the
-# ridge stands 2.3 tiles behind the front wall and the back slope (about 39 degrees, its
-# eave lower than the front's) drops out of sight behind it, so the skylight is the top
-# of the building, as in the sprite, instead of a band of back-slope tiles as on the house.
-# The sides carry the asymmetric gable; the back, which the game never shows, is plain.
+# rows), compared with the GBA screen with the player on the door step: there the GBA
+# shows the wall 1.75 tiles and the roof 3.2 tiles tall (wall/roof 55%), the house 28%.
+# A 60 degree camera shows any wall short and any roof deep, so the eaves are high (2.7,
+# the house has 2.2) and overhang the front wall by only 0.09, and the ridge is low (3.85)
+# and forward: on screen the wall/roof is about 40% and the top ends 5.8 tiles above the
+# player (GBA 5.4, the house 5.8). The roof is not a symmetric gable: the front slope
+# (20.5 degrees) rises to a ridge 2.6 tiles behind the front wall (Y 0.75), and the back
+# slope (about 51 degrees, its eave at 2.3) falls steeper than the camera looks down, so
+# it stays out of sight and the skylight is the top of the building, as in the sprite,
+# instead of a band of back-slope tiles as on the house. The sides carry the asymmetric
+# gable; the back, which the game never shows, is plain.
 #
 # Units are tiles. Origin: the middle of the 7 x 4 building footprint (columns 3-9, rows
 # 13-16; row 12 is roof the player walks behind) at ground level; the front faces -Y.
@@ -67,9 +69,9 @@ UP = Vector((0, 0, 1))
 # -- materials (sRGB as the sprite has them, roughness) -------------------------------------
 PALETTE = {
     "plaster": ("#ced6ef", 0.85),     # walls, columns, the vent's rim
-    "khaki": ("#bdbd84", 0.8),        # bricks, wainscot boards
-    "tile": ("#b4b680", 0.75),        # roof tiles
-    "olive": ("#a5ad7b", 0.75),       # every third tile, skirting, skylight bars, door panel
+    "khaki": ("#bdbd84", 0.8),        # bricks, wainscot boards, the tiles' noses
+    "tile": ("#b0b47e", 0.75),        # every third roof tile, a shade lighter
+    "olive": ("#a5ad7b", 0.75),       # roof tiles, skirting, skylight bars, door panel
     "pillar": ("#9c9cb5", 0.7),       # corner pillars, sills, step, vent housing
     "slate": ("#636b7b", 0.7),        # band under the eave, fascia, porch, vent duct
     "navy": ("#424a6b", 0.6),         # frames, plinth, eave line, groove cores, vent inside
@@ -234,13 +236,15 @@ DOOR0, DOOR1 = 0.5, 1.5           # the door frame: column 7
 FOOT, PLINTH, SKIRT, WAIN = 0.05, 0.15, 0.28, 0.70
 SILL, WIN_TOP = 0.96, 1.92        # window frames
 DOOR_TOP = 2.00                   # outside of the door frame; the leaf is 1.86 tall
-LINTEL, BAND_TOP = 2.38, 2.66     # the slate band under the eave
+LINTEL, BAND_TOP = 2.38, 2.66     # the slate band under the eave (front and sides)
+BACK_LINTEL = 2.02                # the back eave is lower: its band starts here
 
-EAVE_Z, EAVE_ZB = 2.70, 2.60      # top of the roof deck at the front and back eaves
-Y_R = 0.40                        # the ridge, 2.3 behind the front wall
-TOP_Z = 3.90                      # top of the skylight at the ridge
+EAVE_Z, EAVE_ZB = 2.70, 2.30      # top of the roof deck at the front and back eaves
+Y_R = 0.75                        # the ridge, 2.6 behind the front wall
+TOP_Z = 3.85                      # top of the skylight at the ridge
 DECK = 0.08
 TILE_T = 0.035
+TILE_JOINT, TILE_LIP = 0.04, 0.055   # grey joint under each row, light nose at each tile's foot
 SKY_W = 0.12                      # how far the skylight stands off the roof plane
 PANEL_ROWS, PANEL_ROW = 3, 0.15
 COLS = 14                         # tiles and skylight panels across: two per map tile
@@ -275,10 +279,10 @@ B = Frame((0, EYB, EAVE_ZB), (0, 1, 0), Q)
 V_RB = (EYB - Y_R) / math.cos(QR)
 
 # the vent: a housing on the front slope over columns 4-5, the duct standing on it
-VX, VY = -1.53, -0.45              # duct axis
+VX, VY = -1.53, -0.20              # duct axis
 R_BODY, R_OUT, R_IN = 0.60, 0.68, 0.36
-HOUSE_W = 0.26                     # housing height off the roof plane
-HOUSE_K = 0.14                     # its sides slope in this much
+HOUSE_W = 0.34                     # housing height off the roof plane
+HOUSE_K = 0.12                     # its sides slope in this much
 
 
 def v_of(y):
@@ -286,9 +290,9 @@ def v_of(y):
 
 
 VH0, VH1 = v_of(VY - R_BODY) - 0.2, v_of(VY + R_BODY) + 0.2
-HU0, HU1 = VX - 0.84, VX + 0.84
+HU0, HU1 = VX - 0.92, VX + 0.92
 Z_HOUSE_BACK = F.at(0, v_of(VY + R_BODY), HOUSE_W).z      # housing top behind the duct
-Z_RIM = Z_HOUSE_BACK + 0.24                                # rim top
+Z_RIM = Z_HOUSE_BACK + 0.17                                # rim top: level with the ridge on screen
 Z_S = Z_RIM - 0.15                                         # rim bottom
 
 
@@ -326,9 +330,18 @@ m.box((-PX1 - 0.04, -PY1 - 0.04, 0), (PX1 + 0.04, PY1 + 0.04, FOOT), "grey")
 for w, a0, a1 in ((FRONT, -PX0, BAY0), (FRONT, BAY1, PX0), (BACK, -PX0, PX0), (RIGHT, -PY0, PY0), (LEFT, -PY0, PY0)):
     w.box(m, a0, a1, FOOT, PLINTH, -0.02, 0.025, "navy", open_back=True)
 FRONT.box(m, -SX, SX, LINTEL, BAND_TOP, -0.02, 0.025, "slate", open_back=True)
-BACK.box(m, -SX, SX, LINTEL, BAND_TOP, -0.02, 0.025, "slate", open_back=True)
-RIGHT.box(m, -FY, FY, LINTEL, BAND_TOP, -0.02, 0.025, "slate", open_back=True)
-LEFT.box(m, -FY, FY, LINTEL, BAND_TOP, -0.02, 0.025, "slate", open_back=True)
+BACK.box(m, -SX, SX, BACK_LINTEL, deck_under(FY) - 0.01, -0.02, 0.025, "slate", open_back=True)
+
+
+def y_under(z):
+    """Where the back slope's underside comes down to z."""
+    return min(FY, EYB - (z + DECK / math.cos(QR) - EAVE_ZB) / math.tan(QR) - 0.01)
+
+
+for sx in (-1, 1):    # side bands, cut by the back slope
+    x0, x1 = sorted((sx * (SX - 0.02), sx * (SX + 0.025)))
+    m.prism([(x0, -FY, LINTEL), (x0, y_under(LINTEL), LINTEL), (x0, y_under(BAND_TOP), BAND_TOP),
+             (x0, -FY, BAND_TOP)], (x1 - x0, 0, 0), "slate")
 
 
 # -- wainscot: khaki boards with a light line at each board's left edge, darker at the foot --
@@ -387,9 +400,10 @@ for sx in (-1, 1):
     for sy in (-1, 1):
         x0, x1 = sorted((sx * PX0, sx * PX1))
         y0, y1 = sorted((sy * PY0, sy * PY1))
-        m.box((x0 + 0.025, y0 + 0.025, 0), (x1 - 0.025, y1 - 0.025, BAND_TOP), "navy")
+        top = BAND_TOP if sy < 0 else deck_under(y1) - 0.01
+        m.box((x0 + 0.025, y0 + 0.025, 0), (x1 - 0.025, y1 - 0.025, top), "navy")
         z = 0.0
-        for g0, g1 in GROOVES + [(BAND_TOP, BAND_TOP)]:
+        for g0, g1 in [g for g in GROOVES if g[1] < top] + [(top, top)]:
             m.box((x0, y0, z), (x1, y1, g0), "pillar")
             z = g1
 
@@ -413,7 +427,7 @@ def window(w, a, awning, width=0.875, z0=SILL, z1=WIN_TOP):
         w.box(m, h0 - 0.04, h1 + 0.04, z1, z1 + 0.06, -0.01, 0.05, "slate", open_back=True)     # drip cap
         return
     # awning: slopes down and out from the wall, pale front edge
-    zw, zf, dd, th = z1 + 0.25, z1 + 0.14, 0.2, 0.05
+    zw, zf, dd, th = z1 + 0.25, z1 + 0.15, 0.16, 0.05
     c = []
     for i in range(8):
         aa = h1 + 0.02 if i & 1 else h0 - 0.02
@@ -463,34 +477,41 @@ m.fbox(F, -EX, EX, 0, V_R, -DECK, 0, "grey")
 m.fbox(B, -EX, EX, 0, V_RB, -DECK, 0, "grey")
 
 
-def tiles(f, rows, row, v_end, skip=None):
+def tiles(f, rows, row, v_end, skip=None, nose=True):
+    """Flat tiles in a straight grid (the joints line up row to row, as in the sprite) with
+    the grey deck showing between them; each has a raised light nose along its foot."""
     for i in range(rows):
-        v0 = i * row
-        v1 = min(v0 + row + 0.05, v_end)
+        v0 = i * row + TILE_JOINT
+        v1 = min((i + 1) * row, v_end)
         for j in range(COLS):
             u0 = -EX + 0.05 + j * COL_W + TILE_GAP / 2
             u1 = u0 + COL_W - TILE_GAP
             if skip and skip(u0, u1, v0, v1):
                 continue
-            mat = "olive" if (i + j) % 3 == 0 else "tile"
-            # each tile rests on the row below: lifted at its lower edge, which shows a lip
-            m.qhexa(f, u0, u1, u0, u1, v0, v1, (TILE_T * 0.9, 2 * TILE_T), (0.0, TILE_T), mat)
+            body = "tile" if (i + j) % 3 == 0 else "olive"
+            if nose:
+                m.fbox(f, u0, u1, v0 + TILE_LIP, v1, 0.0, TILE_T, body)
+                m.fbox(f, u0, u1, v0, v0 + TILE_LIP, 0.0, TILE_T + 0.012, "khaki")
+            else:
+                m.fbox(f, u0, u1, v0, v1, 0.0, TILE_T, body)
 
 
-tiles(F, ROWS, ROW, V_A + 0.04, under_housing)
+tiles(F, ROWS, ROW, V_A, under_housing)
 NB = max(1, round(V_RB / 0.26))
-tiles(B, NB, V_RB / NB, V_RB)
+tiles(B, NB, V_RB / NB, V_RB, nose=False)
 
 # eaves: slate fascia with a navy gutter line under it; slate barge boards on the verges
 for sy, ey, ez in ((-1, EYF, EAVE_Z), (1, EYB, EAVE_ZB)):
     y0, y1 = sorted((sy * (ey + 0.02), sy * (ey - 0.05)))
-    m.box((-EX - 0.03, y0, ez - 0.15), (EX + 0.03, y1, ez + 0.03), "slate")
+    m.box((-EX - 0.045, y0, ez - 0.15), (EX + 0.045, y1, ez + 0.03), "slate")
     y0, y1 = sorted((sy * (ey + 0.03), sy * (ey - 0.03)))
-    m.box((-EX - 0.03, y0, ez - 0.2), (EX + 0.03, y1, ez - 0.13), "navy")
-for su in (-1, 1):
+    m.box((-EX - 0.05, y0, ez - 0.18), (EX + 0.05, y1, ez - 0.13), "navy")
+for su in (-1, 1):    # (their faces are staggered: coplanar faces flicker in Godot)
     u0, u1 = sorted((su * (EX - 0.04), su * (EX + 0.03)))
     m.fbox(F, u0, u1, -0.04, V_R + 0.02, -DECK - 0.1, 0.09, "slate")
+    u0, u1 = sorted((su * (EX - 0.035), su * (EX + 0.025)))
     m.fbox(B, u0, u1, -0.04, V_RB + 0.02, -DECK - 0.1, 0.09, "slate")
+    u0, u1 = sorted((su * (EX - 0.06), su * (EX + 0.02)))
     m.fbox(F, u0, u1, V_S - 0.03, V_R + 0.02, 0.05, SKY_W + 0.05, "slate")   # skylight ends
 
 # flashing apron over the top row of tiles: a navy drip edge, olive with a row of vent slots
@@ -532,14 +553,14 @@ for i in range(PANEL_ROWS):
         m.fbox(F, u0 + 0.03, u1 - 0.03, v0 + 0.02, v0 + PANEL_ROW - 0.02, SKY_W, SKY_W + 0.02, "frosted")
         m.fbox(F, u0 + 0.03, u0 + 0.08, v0 + 0.02, v0 + PANEL_ROW - 0.02, SKY_W + 0.02, SKY_W + 0.028, "white")
 # ridge cap
-m.box((-EX - 0.03, Y_R - 0.09, Z_TOP - 0.07), (EX + 0.03, Y_R + 0.06, Z_TOP + 0.045), "slate")
+m.box((-EX - 0.045, Y_R - 0.09, Z_TOP - 0.07), (EX + 0.045, Y_R + 0.06, Z_TOP + 0.045), "slate")
 
 # gable vents
-for w, a in ((RIGHT, 0.2), (LEFT, -0.2)):
-    w.box(m, a - 0.26, a + 0.26, 2.92, 3.30, -0.01, 0.04, "slate", open_back=True)
-    w.box(m, a - 0.2, a + 0.2, 2.97, 3.25, 0.0, 0.045, "navy", open_back=True)
+for w, a in ((RIGHT, 0.4), (LEFT, -0.4)):
+    w.box(m, a - 0.26, a + 0.26, 2.95, 3.33, -0.01, 0.04, "slate", open_back=True)
+    w.box(m, a - 0.2, a + 0.2, 3.0, 3.28, 0.0, 0.045, "navy", open_back=True)
     for k in range(3):
-        z = 3.0 + k * 0.085
+        z = 3.03 + k * 0.085
         w.box(m, a - 0.2, a + 0.2, z, z + 0.04, 0.03, 0.07, "pillar", open_back=True)
 
 # -- the vent ------------------------------------------------------------------------------------
