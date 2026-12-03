@@ -2,7 +2,12 @@
 # (rooms/<map>.json) places them, and render it for review next to the GBA screen:
 #
 #   blender -b --factory-startup -P tools/blender/interior/room.py -- rooms/brendans_house_2f.json OUTDIR \
-#       [--ref SCREENSHOT.png] [--samples 32] [--views game,hero,top] [--blend FILE] [--percent 50]
+#       [--ref SCREENSHOT.png] [--samples 32] [--views game,hero,top] [--blend FILE] [--percent 50] [--game]
+#
+# --game also writes the placements for the game, godot/assets/interior/rooms/<game_map>.json
+# (game_map is the map's constant as the bridge names it, e.g. LITTLEROOT_TOWN_BRENDANS_HOUSE_2F),
+# with the wall-standing pieces already pushed back and in Godot's axes; World3D reads it
+# when the player is on that map. --views none skips the renders.
 #
 # Room coordinates have the origin at the map's north-west corner, tile (c, r) centred on
 # (c + 0.5, -(r + 0.5)), the back wall's face on Y = wall_y. Each piece is
@@ -36,7 +41,8 @@ with open(a[0]) as f:
 OUT = os.path.abspath(a[1])
 REF = opt("--ref")
 SAMPLES = int(opt("--samples", "32"))
-VIEWS = opt("--views", "game,hero").split(",")
+VIEWS = [v for v in opt("--views", "game,hero").split(",") if v != "none"]
+GAME = "--game" in a
 BLEND = opt("--blend")
 LIGHT = float(opt("--light", "1.0"))      # scales every light, for calibrating
 SCALE = int(opt("--percent", "100"))      # render size in percent, for quick tests
@@ -68,7 +74,7 @@ def bounds(objs):
             Vector([max(p[i] for p in pts) for i in range(3)]))
 
 
-placed = []
+placed, resolved = [], []
 for name, x, y, z, turn in PIECES:
     path = os.path.join(ASSETS, name + ".glb")
     if not os.path.exists(path):
@@ -84,7 +90,20 @@ for name, x, y, z, turn in PIECES:
         r.rotation_euler.z += math.radians(turn)
         r.location = Vector((x, y, z)) + r.location
     placed.append(name)
+    resolved.append((name, x, y, z, turn))
     print(f"placed {name} at ({x:.2f}, {y:.2f}, {z:.2f})")
+
+if GAME:
+    # Blender (x, y, z), Z up, is Godot (x, z, -y), Y up; a turn about Z is the same turn about Y
+    game = {"map": ROOM["game_map"], "source": "tools/blender/interior/rooms/" + os.path.basename(a[0]),
+            "pieces": [{"name": n, "position": [round(x, 4) + 0.0, round(z, 4) + 0.0, round(-y, 4) + 0.0], "yaw": t}
+                       for n, x, y, z, t in resolved]}
+    path = os.path.join(kit.ROOT, "godot", "assets", "interior", "rooms", ROOM["game_map"] + ".json")
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w") as f:      # one piece per line
+        body = ",\n".join("    " + json.dumps(p) for p in game.pop("pieces"))
+        f.write(json.dumps(game, indent=2)[:-2] + ',\n  "pieces": [\n' + body + "\n  ]\n}\n")
+    print("wrote", path)
 
 # the player on the tile the GBA screenshot centres on
 PLAYER_GLB = os.path.join(kit.ROOT, "godot", "assets", "quaternius_characters", "Casual2_Male.glb")
@@ -201,6 +220,8 @@ def pixels(path):
     return p
 
 
+if not done:
+    sys.exit(0)
 W, H = RES[0] * SCALE // 100, RES[1] * SCALE // 100
 tiles = []
 if REF and os.path.exists(REF):

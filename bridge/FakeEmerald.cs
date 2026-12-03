@@ -31,7 +31,7 @@ public sealed class FakeMapSpec
     public List<(int x, int y, bool mirrored)> Houses { get; init; } = new();
     /// <summary>Warps by tile, as in the real game: a door (MB_ANIMATED_DOOR) is entered by
     /// walking up into it from the tile below, an exit mat (MB_SOUTH_ARROW_WARP) by standing on
-    /// it and walking down.</summary>
+    /// it and walking down, stairs up (MB_NORTH_ARROW_WARP) by standing on them and walking up.</summary>
     public Dictionary<(int x, int y), FakeWarp> Warps { get; init; } = new();
     /// <summary>A building's inside: the Building tileset is the primary tileset (so there are
     /// no trees or flowers) and the border is dark and impassable instead of forest.</summary>
@@ -51,19 +51,19 @@ public sealed class FakeEmerald : ICore
     public const int MtWall = 0x210;   // a secondary-tileset id (buildings)
     public const int MtDoor = 0x248;   // the door of Littleroot's houses (secondary tileset)
     // Indoor maps use the Building tileset as primary: floor, wall, and the exit mat.
-    public const int MtIndoorFloor = 0x00A, MtIndoorWall = 0x00B, MtMat = 0x00C;
+    public const int MtIndoorFloor = 0x00A, MtIndoorWall = 0x00B, MtMat = 0x00C, MtStairs = 0x00D;
 
     // Map legend. Trees are 2x2: canopy "tu" over trunk "TU"; "PQ" is a trunk with the next
     // tree's canopy drawn over it (packed forest); "nm" is canopy the player walks behind;
     // "h" is a building's roof the player walks behind (the top row of a house). Indoors,
-    // "_" is floor, "=" wall and "W" the exit mat.
+    // "_" is floor, "=" wall (or furniture), "W" the exit mat and "S" stairs.
     static readonly Dictionary<char, (int mt, int col, int elev)> Legend = new()
     {
         ['.'] = (MtFloor, 0, 3), ['#'] = (MtWall, 1, 3), ['h'] = (MtWall, 0, 3), ['g'] = (MtGrass, 0, 3), ['E'] = (MtGrass, 0, 3),
         ['v'] = (MtLedgeS, 1, 3), ['~'] = (MtWater, 0, 1), ['f'] = (MtFlowers, 0, 3), ['s'] = (MtSign, 1, 3),
         ['t'] = (0x1D4, 1, 3), ['u'] = (0x1D5, 1, 3), ['T'] = (0x1DC, 1, 3), ['U'] = (0x1DD, 1, 3),
         ['P'] = (0x1E4, 1, 3), ['Q'] = (0x1E5, 1, 3), ['n'] = (0x1CE, 0, 3), ['m'] = (0x1CF, 0, 3),
-        ['_'] = (MtIndoorFloor, 0, 3), ['='] = (MtIndoorWall, 1, 3), ['W'] = (MtMat, 0, 3),
+        ['_'] = (MtIndoorFloor, 0, 3), ['='] = (MtIndoorWall, 1, 3), ['W'] = (MtMat, 0, 3), ['S'] = (MtStairs, 0, 3),
     };
 
     readonly byte[] _ewram = new byte[0x40000], _iwram = new byte[0x8000], _rom = new byte[0x400000];
@@ -138,6 +138,7 @@ public sealed class FakeEmerald : ICore
         foreach (var (mt, beh) in attrs) W16(RomAttrP + (uint)mt * 2, beh);
         W16(RomAttrS + (MtDoor - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
         W16(RomAttrB + MtMat * 2, mb["MB_SOUTH_ARROW_WARP"]);
+        W16(RomAttrB + MtStairs * 2, mb["MB_NORTH_ARROW_WARP"]);
         uint general = S["gTileset_General"];   // the primary tileset lives where the real one does
         W32(general + 0x10, RomAttrP);
         W32(RomTilesetS + 0x10, RomAttrS);
@@ -485,6 +486,8 @@ public sealed class FakeEmerald : ICore
             return Start(EnterDoor(door, x, y - 1));
         if (dir == Dir.South && _spec.Warps.TryGetValue((x, y), out var mat) && Behavior(x, y) == _d.Mb["MB_SOUTH_ARROW_WARP"])
             return Start(Warp(mat));
+        if (dir == Dir.North && _spec.Warps.TryGetValue((x, y), out var stairs) && Behavior(x, y) == _d.Mb["MB_NORTH_ARROW_WARP"])
+            return Start(Warp(stairs));
         return false;
     }
 
@@ -666,7 +669,9 @@ public sealed class FakeEmerald : ICore
     /// forest edges with a gap north to Route 101, Littleroot's two houses where the real town
     /// has them (with their real metatiles and the signs beside their doors), a lab, flower beds and a pond.
     /// Route 101 has tall grass with wild encounters. Brendan's house (the left one) has a
-    /// door: walk up into it to go inside, and down on the mat to come back out.</summary>
+    /// door: walk up into it to go inside, and down on the mat to come back out. The stairs
+    /// at the top right lead up to Brendan's room, laid out like the real one (9 x 8: the
+    /// desk, console and TV against the back wall, the bed, the stairs back down).</summary>
     public static FakeEmerald Demo(int gender = 0)
     {
         var house = new FakeMapSpec
@@ -674,7 +679,7 @@ public sealed class FakeEmerald : ICore
             Rows = new[]
             {
                 "===========",
-                "=_________=",
+                "=_______S_=",
                 "=_________=",
                 "=_________=",
                 "=_________=",
@@ -684,6 +689,22 @@ public sealed class FakeEmerald : ICore
             },
             Group = 1, Num = 0, Indoor = true,   // LITTLEROOT_TOWN_BRENDANS_HOUSE_1F
             Npcs = { new FakeNpc(1, 6, 3, Gfx: 129, Text: "Welcome home!\fStand on the mat and walk down to go back out.") },
+        };
+        var room = new FakeMapSpec
+        {
+            // collision as in the real map: rows 0-1 are the back wall, with the stairs in it
+            Rows = new[]
+            {
+                "=========",
+                "=======S=",
+                "==_==____",
+                "_________",
+                "_=_______",
+                "_=_______",
+                "_________",
+                "_________",
+            },
+            Group = 1, Num = 1, Indoor = true,   // LITTLEROOT_TOWN_BRENDANS_HOUSE_2F
         };
         var route = new FakeMapSpec
         {
@@ -741,6 +762,8 @@ public sealed class FakeEmerald : ICore
         };
         town.Warps[(5, 8)] = new FakeWarp(house, 4, 7);   // Brendan's front door -> the mat inside
         house.Warps[(4, 7)] = new FakeWarp(town, 5, 8);   // the mat -> out of the front door
+        house.Warps[(8, 1)] = new FakeWarp(room, 7, 2);   // the stairs up -> in front of the stairs down
+        room.Warps[(7, 1)] = new FakeWarp(house, 8, 2);   // the stairs down -> in front of the stairs up
         return new FakeEmerald(town, (8, 9), gender: gender);
     }
 }

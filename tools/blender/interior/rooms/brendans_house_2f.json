@@ -1,5 +1,6 @@
 {
   "map": "LittlerootTown_BrendansHouse_2F",
+  "game_map": "LITTLEROOT_TOWN_BRENDANS_HOUSE_2F",
   "size": [9, 8],
   "wall_y": -2.0,
   "player_tile": [4, 4],

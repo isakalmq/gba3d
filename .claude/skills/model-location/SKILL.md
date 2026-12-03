@@ -107,7 +107,23 @@ Check these against the screenshot:
 
 Fix the room file or the pieces, then send the user the sheet.
 
-### 6. Revisions
+### 6. Put it in the game
+
+1. Set `game_map` in the room file to the bridge's map name, as `bpee.json`'s map table
+   gives it (for example `LITTLEROOT_TOWN_BRENDANS_HOUSE_2F`).
+2. Run `room.py` with `--views none --game`, then `make godot GODOT=godot`.
+3. Check it in the client:
+   - With a ROM: `--rom emerald.gba --state <a savestate in the room> --3d`.
+   - Without one, `FakeEmerald`'s demo has Brendan's house. For a new room, add the map
+     to the demo (its collision rows and a warp to it) with a bridge test, as AGENTS.md
+     asks.
+   - Take a headless screenshot as in `docs/godot-client.md` and compare it with the GBA
+     screenshot. If the colours are off, check the materials first; `World3D.IndoorLight`
+     is shared by all rooms.
+
+If Godot or .NET is missing, install Godot 4.7.2 (.NET) and the .NET 8 SDK.
+
+### 7. Revisions
 
 The user reviews each piece. For each note:
 - change the piece's script, never the GLB;
@@ -119,7 +135,7 @@ If a note says a piece is wrong overall ("doesn't look like a GameCube"), rebuil
 scratch against the reference instead of patching it. Compare element by element, and
 render from the reference photo's angle.
 
-### 7. Finish
+### 8. Finish
 
 - Report the room's totals: triangles, draw surfaces, texture megapixels and GLB size.
   The `kit.export` lines have them, or sum them over the GLBs.

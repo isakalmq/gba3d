@@ -32,6 +32,7 @@ godot/           the Godot project
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
   assets/littleroot/   Littleroot's house (built by tools/blender/littleroot_house.py)
   assets/interior/     interior furniture and room shells (built by tools/blender/interior/pieces/)
+  assets/interior/rooms/  where each map's pieces stand (written by tools/blender/interior/room.py)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line
@@ -170,6 +171,29 @@ look in the game as it does in the preview, and `preview.py` divides its light b
 same factor. Materials are single-sided: the meshes are closed, and Godot needs that to
 light the mirrored house correctly.
 
+## Rooms
+
+Interiors with a room file are drawn as furniture models instead of tile boxes. A room file
+is `assets/interior/rooms/<MAP>.json`, named by the bridge's map name (for example
+`LITTLEROOT_TOWN_BRENDANS_HOUSE_2F`). It lists the pieces (`assets/interior/<name>.glb`)
+with their position in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], as for the
+tiles) and their turn about Y. When the grid is rebuilt, `World3D` looks for the map's
+room file. If there is one, it places the pieces, draws no tile boxes, makes the background
+black (the dark around a room) and dims the sun and ambient light to `IndoorLight`. At
+0.55, the floor and rug of Brendan's room come out close to the GBA's colours. The
+collision, warps and people still come from the game as everywhere else.
+
+The room files are written by the interior tooling, not by hand:
+
+```bash
+blender -b --factory-startup -P tools/blender/interior/room.py -- \
+    tools/blender/interior/rooms/brendans_house_2f.json /tmp/room --views none --game
+```
+
+See `tools/blender/interior/README.md`. The pieces' textures are embedded in the GLBs;
+Godot extracts copies next to them on import, which are not committed. In the demo, the
+stairs at the top right of Brendan's house (stand on them and walk up) lead to his room.
+
 ## Running
 
 ```bash
@@ -211,7 +235,8 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
 - Verified here: the bridge tests (against the fake game), and the
   client running against the demo, in 2D and 3D, with keyboard-style movement,
   dialogue, the battle fallback, map connections and the door into Brendan's house (walk
-  up into it; inside, walk down on the mat to leave). The client also loads libgbahost and rejects a
+  up into it; inside, walk down on the mat to leave), and the stairs up to Brendan's room,
+  drawn with its furniture models. The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.

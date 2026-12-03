@@ -76,9 +76,22 @@ segments and bevel segments are the cheapest saving.
 
 ## Rooms
 
-A room file (`rooms/<map>.json`) gives the map's size in tiles, the Y of the back wall's
-face, the tile the player stands on for the game view and each piece with its position
-(`"at": [x, y, z]`, `y: null` to push it back against the wall) and turn about Z.
+A room file (`rooms/<map>.json`) gives the map's size in tiles, the map's name as the
+bridge has it (`game_map`), the Y of the back wall's face, the tile the player stands on
+for the game view and each piece with its position (`"at": [x, y, z]`, `y: null` to push
+it back against the wall) and turn about Z.
+
+To put a room in the game, write its placements for Godot, then import:
+
+```bash
+blender -b --factory-startup -P tools/blender/interior/room.py -- tools/blender/interior/rooms/brendans_house_2f.json \
+    /tmp/room --views none --game      # -> godot/assets/interior/rooms/LITTLEROOT_TOWN_BRENDANS_HOUSE_2F.json
+make godot GODOT=godot
+```
+
+`World3D` then draws that map with its furniture instead of tile boxes (see
+`docs/godot-client.md`, "Rooms"). Run `--game` again whenever a piece's size changes,
+because pieces against the wall are placed by their depth.
 
 ### Brendan's room (LittlerootTown_BrendansHouse_2F)
 
