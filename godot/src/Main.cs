@@ -85,6 +85,7 @@ public partial class Main : Node
         _stage.AddChild(_map);
         // the game's dialogue, in the client's own message box
         _stage.AddChild(new DialogueBox { Name = "Dialogue", Session = _session });
+        _stage.AddChild(new StartMenu { Name = "StartMenu", Session = _session });
         // the game's screen fades (warps, scripts), over the 2D and 3D views and the minimap
         _fade = new ColorRect { Name = "Fade", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);

@@ -48,6 +48,10 @@ public sealed class EmeraldData
     public IReadOnlyDictionary<int, string> GfxNames { get; }
     public IReadOnlyDictionary<(int group, int num), string> Maps { get; }
     public IReadOnlyDictionary<int, string> Charmap { get; }
+    /// <summary>Start menu item labels by action id; "{PLAYER}" is the player's name.</summary>
+    public IReadOnlyList<string> StartMenuActions { get; }
+    /// <summary>The yes/no menu's two answers.</summary>
+    public IReadOnlyList<string> YesNo { get; }
     readonly Dictionary<uint, string> _codeNames;
 
     EmeraldData(JsonElement root)
@@ -69,6 +73,8 @@ public sealed class EmeraldData
         }, p => p.Value.GetString()!);
         Charmap = root.GetProperty("charmap").EnumerateObject()
             .ToDictionary(p => Convert.ToInt32(p.Name, 16), p => p.Value.GetString()!);
+        StartMenuActions = root.GetProperty("start_menu_actions").EnumerateArray().Select(e => e.GetString()!).ToList();
+        YesNo = root.GetProperty("yes_no").EnumerateArray().Select(e => e.GetString()!).ToList();
         _codeNames = Sym.Where(kv => kv.Value is >= 0x08000000 and < 0x0A000000)
             .GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);
     }

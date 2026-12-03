@@ -105,6 +105,59 @@ public sealed class FakeEmerald : ICore
         WriteStatic(runningShoes);
         LoadMap(spec, start);
         W8(S["gPlayerAvatar"] + 7, gender);
+        PlayerName = gender == 0 ? "BRENDAN" : "MAY";
+    }
+
+    /// <summary>The player's name, in SaveBlock2 as the game keeps it (up to 7 characters).</summary>
+    public string PlayerName
+    {
+        get => GameText.Decode(Read(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAYER_NAME"], 8), _d.Charmap);
+        set
+        {
+            var enc = GameText.Encode(value.Length > 7 ? value[..7] : value, _d);
+            var buf = new byte[8];
+            Array.Fill(buf, (byte)0xFF);
+            enc.AsSpan(0, enc.Length - 1).CopyTo(buf);
+            Write(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAYER_NAME"], buf);
+        }
+    }
+
+    // -- the start menu ---------------------------------------------------------------
+    // As the game runs it: Task_ShowStartMenu (here in task slot 1; slot 0 is the yes/no
+    // menu) calls gMenuCallback, HandleStartMenuInput while the list takes input. The items
+    // are action ids (MENU_ACTION_*): the fake's are an early game's, before the Pokédex
+    // and PokéNav. Up/Down move the cursor with wrap-around, B or Start close the menu, A on
+    // EXIT closes it; the fake has no screens behind the other items, so A on them does
+    // nothing.
+    static readonly byte[] StartMenuItems = { 1, 2, 4, 5, 6, 7 };   // POKéMON BAG {PLAYER} SAVE OPTION EXIT
+    const byte ActionExit = 7;
+    uint StartTask => S["gTasks"] + G.TaskSize;
+    public bool StartMenuOpen => U8(StartTask + 4) != 0;
+
+    void OpenStartMenu()
+    {
+        W8(S["sLockFieldControls"], 1);
+        W32(StartTask, S["Task_ShowStartMenu"] | 1);
+        W8(StartTask + 4, 1);
+        W32(S["gMenuCallback"], S["HandleStartMenuInput"] | 1);
+        Write(S["sCurrentStartMenuActions"], StartMenuItems);
+        W8(S["sNumStartMenuActions"], StartMenuItems.Length);
+        if (U8(S["sStartMenuCursorPos"]) >= StartMenuItems.Length) W8(S["sStartMenuCursorPos"], 0);
+    }
+
+    void CloseStartMenu()
+    {
+        W8(StartTask + 4, 0);
+        W8(S["sLockFieldControls"], 0);
+    }
+
+    void SimulateStartMenu(uint fresh)
+    {
+        int n = U8(S["sNumStartMenuActions"]), cur = U8(S["sStartMenuCursorPos"]);
+        if ((fresh & Keys.Up) != 0) W8(S["sStartMenuCursorPos"], (cur + n - 1) % n);
+        else if ((fresh & Keys.Down) != 0) W8(S["sStartMenuCursorPos"], (cur + 1) % n);
+        else if ((fresh & Keys.A) != 0) { if (U8(S["sCurrentStartMenuActions"] + (uint)cur) == ActionExit) CloseStartMenu(); }
+        else if ((fresh & (Keys.B | Keys.Start)) != 0) CloseStartMenu();
     }
 
     // -- memory ---------------------------------------------------------------
@@ -382,6 +435,7 @@ public sealed class FakeEmerald : ICore
             if (--_encounterFrames == 0) W32(S["gMain"] + 4, S["CB2_Overworld"] | 1);
             return;
         }
+        if (StartMenuOpen) { SimulateStartMenu(fresh); return; }
         if (U8(S["gTasks"] + 4) != 0)   // yes/no menu
         {
             uint m = S["sMenu"];
@@ -414,6 +468,7 @@ public sealed class FakeEmerald : ICore
             return;
         }
         if (U8(S["sLockFieldControls"]) != 0) return;
+        if ((fresh & Keys.Start) != 0 && _stepFrames == 0 && _turnFrames == 0) { OpenStartMenu(); return; }
         SimulateNpcs();
 
         uint b = Obj(0);

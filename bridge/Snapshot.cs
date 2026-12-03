@@ -12,6 +12,7 @@ public enum Mode
 {
     Overworld,   // player has control (moves with raw input); face/interact accepted
     Script,      // dialogue or cutscene; only text/menu intents accepted
+    Menu,        // a menu over the frozen overworld (the start menu): the world stays on screen; choose accepted
     Direct,      // bikes etc.: raw d-pad passthrough, client mirrors
     Screen,      // battle, menus, title...: show the GBA screen, raw buttons
     Transition,  // warps, fades, map loads: nothing accepted, wait
@@ -52,7 +53,13 @@ public sealed record TextInfo(string Full, string Shown, bool Printing, bool Wai
     }
 }
 
-public sealed record MenuInfo(string Kind, int Cursor, int Min, int Max);
+/// <summary>An open menu: <paramref name="Kind"/> is "yesno", "multichoice" or "start"; the
+/// cursor runs from <paramref name="Min"/> to <paramref name="Max"/>. <paramref name="Items"/> are
+/// the options' labels where the bridge knows them (empty for multichoice menus for now).</summary>
+public sealed record MenuInfo(string Kind, int Cursor, int Min, int Max)
+{
+    public IReadOnlyList<string> Items { get; init; } = Array.Empty<string>();
+}
 
 public sealed record BattleInfo(uint TypeFlags, int Outcome, int ActionCursor, int MoveCursor);
 
@@ -151,6 +158,19 @@ public static class SnapshotReader
         return new TextInfo(full, shown, active, active && state is 1 or 2 or 3);
     }
 
+    /// <summary>The start menu's items (sCurrentStartMenuActions, sNumStartMenuActions action
+    /// ids, labelled from the data) and its cursor (sStartMenuCursorPos).</summary>
+    static MenuInfo ReadStartMenu(IMemory mem, EmeraldData d, uint sb2)
+    {
+        int n = Math.Min((int)mem.U8(d.Sym["sNumStartMenuActions"]), 9);
+        var actions = mem.Read(d.Sym["sCurrentStartMenuActions"], n);
+        string name = sb2 is >= 0x02000000 and < 0x02040000
+            ? GameText.Decode(mem.Read(sb2 + (uint)d.Const["SAVEBLOCK2_PLAYER_NAME"], 8), d.Charmap) : "";
+        var items = actions.Select(a => a < d.StartMenuActions.Count
+            ? d.StartMenuActions[a].Replace("{PLAYER}", name) : $"#{a}").ToList();
+        return new MenuInfo("start", mem.U8(d.Sym["sStartMenuCursorPos"]), 0, Math.Max(0, n - 1)) { Items = items };
+    }
+
     /// <summary>Whether the game had finished its work for the frame when the frame ended.
     /// Its main loop ends in WaitForVBlank, which clears INTR_FLAG_VBLANK in gMain.intrCheck
     /// (+0x1C) and spins until the VBlank interrupt sets it again; a frame ends as VBlank
@@ -244,8 +264,14 @@ public static class SnapshotReader
         {
             if (!tasks.Contains(S[fn])) continue;
             uint m = S["sMenu"];
-            menu = new MenuInfo(kind, (sbyte)mem.U8(m + 2), (sbyte)mem.U8(m + 3), (sbyte)mem.U8(m + 4));
+            menu = new MenuInfo(kind, (sbyte)mem.U8(m + 2), (sbyte)mem.U8(m + 3), (sbyte)mem.U8(m + 4))
+                { Items = kind == "yesno" ? d.YesNo : Array.Empty<string>() };
         }
+        // The start menu: Task_ShowStartMenu runs gMenuCallback, which is HandleStartMenuInput
+        // while the list takes input (an item's callback, such as the save dialog, replaces it).
+        bool startMenuTask = inOverworld && tasks.Contains(S["Task_ShowStartMenu"]);
+        bool startMenuOpen = startMenuTask && (mem.U32(S["gMenuCallback"]) & ~1u) == S["HandleStartMenuInput"];
+        if (startMenuOpen) menu = ReadStartMenu(mem, d, inWram ? mem.U32(S["gSaveBlock2Ptr"]) : 0);
         BattleInfo? battle = cb2 == S["BattleMainCB2"]
             ? new BattleInfo(mem.U32(S["gBattleTypeFlags"]), mem.U8(S["gBattleOutcome"]),
                              mem.U8(S["gActionSelectionCursor"]), mem.U8(S["gMoveSelectionCursor"]))
@@ -255,8 +281,9 @@ public static class SnapshotReader
         Mode mode;
         if (inOverworld)
         {
-            if (tasks.Contains(S["StartMenuTask"])) { mode = Mode.Screen; screen = "start_menu"; }
+            if (startMenuOpen) { mode = Mode.Menu; screen = "start_menu"; }
             else if (fading) mode = Mode.Transition;
+            else if (startMenuTask) { mode = Mode.Screen; screen = "start_menu"; }   // save dialog etc.
             else if (!fieldLocked) mode = player is { OnBike: true } ? Mode.Direct : Mode.Overworld;
             else if (scriptRunning || text != null || menu != null) mode = Mode.Script;
             else mode = Mode.Transition;

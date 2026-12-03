@@ -28,6 +28,9 @@ SYMBOLS = [
     "CB1_Overworld", "CB2_Overworld", "BattleMainCB2", "CB2_InitBattle", "CB2_LoadMap",
     "CB2_DoChangeMap", "CB2_LoadMap2", "CB2_ChangeMapMain", "CB2_MainMenu", "CB2_InitTitleScreen",
     "Task_HandleYesNoInput", "Task_HandleMultichoiceInput", "StartMenuTask", "Task_DrawFieldMessage",
+    # the start menu (src/start_menu.c): open while Task_ShowStartMenu runs HandleStartMenuInput
+    "Task_ShowStartMenu", "gMenuCallback", "HandleStartMenuInput",
+    "sStartMenuCursorPos", "sNumStartMenuActions", "sCurrentStartMenuActions",
 ]
 
 CONSTANTS = {
@@ -39,6 +42,7 @@ CONSTANTS = {
     # struct SaveBlock2: the u16 of option bitfields (optionsTextSpeed:3,
     # optionsWindowFrameType:5, ...)
     "SAVEBLOCK2_OPTIONS": 0x14,
+    "SAVEBLOCK2_PLAYER_NAME": 0x00,
 }
 
 
@@ -111,6 +115,22 @@ def parse_charmap(path: Path) -> dict[int, str]:
     return out
 
 
+def parse_strings(path: Path) -> dict[str, str]:
+    """`const u8 gText_X[] = _("...");` from src/strings.c. Placeholders such as
+    {PLAYER} stay as they are; a newline (\\n) splits list items."""
+    return {m.group(1): m.group(2) for m in re.finditer(r'^const u8 (gText_\w+)\[\] = _\("(.*)"\);', path.read_text(encoding="utf-8"), re.M)}
+
+
+def parse_start_menu(root: Path, strings: dict[str, str]) -> list[str]:
+    """The start menu's item labels by action id (MENU_ACTION_* in src/start_menu.c and
+    the sStartMenuItems table). "{PLAYER}" is the player's name."""
+    text = (root / "src/start_menu.c").read_text()
+    m = re.search(r"enum\s*\{([^}]*MENU_ACTION_POKEDEX[^}]*)\}", text)
+    actions = [a.strip() for a in re.sub(r"//.*", "", m.group(1)).split(",") if a.strip()]
+    items = dict(re.findall(r"\[(MENU_ACTION_\w+)\]\s*=\s*\{(gText_\w+)", text))
+    return [strings[items[a]] for a in actions]
+
+
 def parse_maps(root: Path) -> dict[str, str]:
     groups = json.loads((root / "data/maps/map_groups.json").read_text())
     out = {}
@@ -131,6 +151,7 @@ def main() -> None:
 
     behaviors = parse_enum(root / "include/constants/metatile_behaviors.h", "MB_")
     gfx = parse_defines(root / "include/constants/event_objects.h", "OBJ_EVENT_GFX_")
+    strings = parse_strings(root / "src/strings.c")
     data = {
         "game": "pokeemerald (BPEE, US rev 0)",
         "game_code": "BPEE",
@@ -142,6 +163,8 @@ def main() -> None:
         "object_gfx": {name.removeprefix("OBJ_EVENT_GFX_"): v for name, v in gfx.items()
                        if not name.startswith("OBJ_EVENT_GFX_VAR_") and name != "OBJ_EVENT_GFX_VARS"},
         "maps": parse_maps(root),
+        "start_menu_actions": parse_start_menu(root, strings),
+        "yes_no": strings["gText_YesNo"].split("\\n"),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)

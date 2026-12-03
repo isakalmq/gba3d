@@ -79,7 +79,8 @@ mode change ends any intent that can't continue:
 | `OVERWORLD` | `gMain.callback2 == CB2_Overworld`, field controls unlocked, on foot or surfing | `face`, `interact` |
 | `SCRIPT` | field controls locked and a script, message box or yes/no/multichoice menu is active | `advance_text`, `choose` |
 | `DIRECT` | on the Mach or Acro bike | raw input only (client mirrors) |
-| `SCREEN` | battle, start menu, bag, title, intro… (any other `callback2`) | raw input only; show the GBA screen |
+| `MENU` | the start menu's list is open over the overworld (`Task_ShowStartMenu` running `HandleStartMenuInput`) | `choose` |
+| `SCREEN` | battle, bag, title, intro… (any other `callback2`), and the start menu's save dialog | raw input only; show the GBA screen |
 | `TRANSITION` | palette fade, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, or `CB2_ChangeMapMain` for cave warps), locked with nothing running | nothing; wait |
 
 `Press()` and raw input work in every mode. The player is moved with raw input (the
@@ -100,6 +101,17 @@ current page, which is what a client draws in place of the GBA's box.
 Emerald `optionsWindowFrameType`, "Type 1" to "Type 20", from `gSaveBlock2Ptr`). The client
 styles its windows with it.
 
+## Menus
+
+`Snapshot.Menu` is the open menu: its `Kind` (`yesno`, `multichoice`, `start`), the cursor
+and its range, and `Items`, the options' labels where the bridge knows them. Yes/no labels
+come from the data (`gText_YesNo`). The start menu's items are the action ids the game built
+(`sCurrentStartMenuActions`, `sNumStartMenuActions` of them), labelled from the data
+(`start_menu_actions`, from `sStartMenuItems` and `src/strings.c`), with `{PLAYER}` replaced by
+the player's name from the save; its cursor is `sStartMenuCursorPos`, which the game keeps
+between openings. The save dialog and the other things an item opens leave `MENU`: those
+with a screen of their own fade to it, and the save dialog falls back to `SCREEN` for now.
+
 ## Intents and how they end
 
 Each intent ends `done` or `aborted` with a reason:
@@ -110,7 +122,8 @@ Each intent ends `done` or `aborted` with a reason:
 - `Face(dir)` turns in place without stepping.
 - `AdvanceText(untilClosed: false)` presses A once. With `untilClosed: true` it keeps
   going, but stops when a menu appears so it never answers one by accident.
-- `Choose(i)` moves the yes/no or multichoice cursor and confirms; `Choose(-1)` presses B.
+- `Choose(i)` moves the yes/no, multichoice or start menu cursor and confirms;
+  `Choose(-1)` presses B (which also closes the start menu).
 - `Press(buttons, frames)` holds buttons for a number of frames.
 
 Other reasons: `script`, `screen:BattleMainCB2`, `transition` (the game took control),
@@ -163,13 +176,18 @@ checking first:
 4. Maps with weather that tints the palettes (rain, fog, …) fade in through the weather
    code rather than `gPaletteFade`, so `Fade` reads 0 there while the GBA screen is
    still dark.
+5. The start menu: that `gMenuCallback` holds `HandleStartMenuInput` (with the Thumb bit)
+   while the list is open, and that `sStartMenuCursorPos` follows the cursor. Before this,
+   the bridge looked for `StartMenuTask`, which only runs while the menu is being built, so
+   the open menu most likely read as `TRANSITION` on a real ROM.
 
 Run `bridge.tests` with `EMERALD_ROM` (and `EMERALD_STATE`) set (`RomTests.cs`), and
 compare the Godot client's status panel with the GBA screen beside it.
 
 ## Not done yet
 
-- Battle and menu intents. These screens currently use the SCREEN fallback.
+- Battle intents and the screens behind the start menu (bag, party, save dialog…). These
+  currently use the SCREEN fallback.
 - Multichoice option labels (only the cursor and count are read).
 - Sprite-level interpolation data for NPCs (the client gets tiles plus a `moving` flag).
 - Audio in the host.

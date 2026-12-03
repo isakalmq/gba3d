@@ -130,6 +130,7 @@ public class BridgeTests
         Assert.Equal("Want a potion?", host.Snapshot.Text!.Full);
         Assert.Equal("menu", host.RunIntent(Intent.AdvanceText(untilClosed: true)).Reason);
         Assert.Equal("yesno", host.Snapshot.Menu!.Kind);
+        Assert.Equal(new[] { "YES", "NO" }, host.Snapshot.Menu!.Items);
         Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Choose(1)).Status);
         Assert.Equal(1, fake.MenuResult);
         Assert.Equal(Mode.Overworld, host.Snapshot.Mode);
@@ -428,6 +429,36 @@ public class BridgeTests
             kinds.AddRange(host.Step().Events.Select(e => e.Kind));
         Assert.Contains("text_opened", kinds);
         Assert.Contains("mode_changed", kinds);
+    }
+
+    [Fact]
+    public void StartMenuIsReadAndChosenFrom()
+    {
+        var (fake, host) = Make();
+        host.Step(Keys.Start);
+        host.Step(0);
+        var s = host.Snapshot;
+        Assert.Equal((Mode.Menu, "start_menu"), (s.Mode, s.Screen));
+        Assert.Equal("start", s.Menu!.Kind);
+        Assert.Equal(new[] { "POKéMON", "BAG", "BRENDAN", "SAVE", "OPTION", "EXIT" }, s.Menu.Items);
+        Assert.Equal((0, 0, 5), (s.Menu.Cursor, s.Menu.Min, s.Menu.Max));
+        host.Step(Keys.Up);                                          // wraps around to EXIT
+        host.Step(0);
+        Assert.Equal(5, host.Snapshot.Menu!.Cursor);
+        host.Step(Keys.B);                                           // B closes it
+        host.Step(0);
+        Assert.Equal(Mode.Overworld, host.Snapshot.Mode);
+        Assert.Null(host.Snapshot.Menu);
+
+        fake.PlayerName = "ALEX";
+        host.Step(Keys.Start);
+        host.Step(0);
+        Assert.Equal(5, host.Snapshot.Menu!.Cursor);                 // the game remembers the cursor
+        Assert.Equal("ALEX", host.Snapshot.Menu.Items[2]);
+        var it = host.RunIntent(Intent.Choose(5));                   // EXIT
+        Assert.Equal((IntentStatus.Done, "closed:overworld"), (it.Status, it.Reason));
+        Assert.Equal(Mode.Overworld, host.Snapshot.Mode);
+        Assert.False(fake.StartMenuOpen);
     }
 
     [Fact]

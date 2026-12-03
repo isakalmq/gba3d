@@ -34,7 +34,9 @@ godot/           the Godot project
   assets/interior/     interior furniture and room shells (built by tools/blender/interior/pieces/)
   assets/interior/rooms/  where each map's pieces stand (written by tools/blender/interior/room.py)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
+  src/GameWindow.cs    shared by the game's windows: font, sizes, frame, a list of choices
   src/DialogueBox.cs   the game's dialogue in the client's own message box
+  src/StartMenu.cs     the game's start menu
   src/WindowStyle.cs   window frame styles per game, and drawing them
   assets/fonts/        Nunito (SIL OFL), the dialogue font
   assets/ui/           window styles per game (written by tools/gen_window_styles.py)
@@ -106,8 +108,9 @@ decomp's `graphics/text_window/`:
   (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);
   a game whose choice styles its dialogue box says `"dialogue": "frame"`.
 
-For now the client draws only the dialogue and its yes/no box, both in the dialogue style,
-so the FRAME option has no visible effect until native menus use the `Menu` kind.
+For now every window the client draws (the dialogue, its yes/no box, the start menu) uses
+the dialogue style so they match, so the FRAME option has no visible effect; a window that
+should follow it would ask for the `Menu` kind.
 `WindowStyles.For(kind, frame)` picks the style; the frame is `Snapshot.WindowFrame` (read
 from the save's options), or `--window-frame N` to force one. `WindowStyle.Draw` paints any
 style into a rectangle, so native menus can reuse it. To support another game, generate
@@ -118,6 +121,18 @@ To regenerate (needs Pillow and a pokeemerald checkout):
 ```bash
 python3 tools/gen_window_styles.py pokeemerald
 ```
+
+## Start menu
+
+![The start menu in 3D](godot-start-menu.png)
+
+In `MENU` mode (the start menu is open), the world stays on the stage, frozen as the game
+freezes it, and `StartMenu` draws the menu in the top-right corner where the GBA has it: the
+items the game built (`Snapshot.Menu.Items`, with the player's name) and its cursor, in the
+same frame as the dialogue box. The keyboard drives the game's own menu (Enter opens and
+closes it, arrows, Z, X); clicking an item sends `Choose`. What an item opens (bag, party,
+Pokédex, save dialog…) still shows on the GBA screen. In the demo, Enter opens the menu, and
+EXIT or X closes it; the fake has no screens behind the other items.
 
 ## Characters
 
@@ -286,10 +301,10 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   client running against the demo, in 2D and 3D, with keyboard-style movement,
   dialogue, the battle fallback, map connections and the door into Brendan's house (walk
   up into it; inside, walk down on the mat to leave), and the stairs up to Brendan's room,
-  drawn with its furniture models, and dialogue and yes/no menus in the client's own
-  message box. The client also loads libgbahost and rejects a
+  drawn with its furniture models, dialogue and yes/no menus in the client's own
+  message box, and the start menu. The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
-- Not done: audio, native battle/menu UI, models for buildings, and models for NPCs
+- Not done: audio, native battle UI and the screens behind the start menu, models for buildings, and models for NPCs
   outside Littleroot (they are capsules).
