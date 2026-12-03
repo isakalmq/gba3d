@@ -1,6 +1,16 @@
 {
   "map": "LITTLEROOT_TOWN_MAYS_HOUSE_2F",
   "source": "tools/blender/interior/rooms/mays_house_2f.json",
+  "floor_shade": {
+    "image": "LITTLEROOT_TOWN_MAYS_HOUSE_2F_floor.png",
+    "rect": [
+      0.0,
+      1.5,
+      9.0,
+      8.0
+    ],
+    "height": 0.004
+  },
   "pieces": [
     {"name": "mays_room_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
     {"name": "stairs", "position": [1.5, 0.0, 1.5], "yaw": 0},

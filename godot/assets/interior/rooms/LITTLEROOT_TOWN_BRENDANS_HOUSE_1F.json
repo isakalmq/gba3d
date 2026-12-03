@@ -1,6 +1,16 @@
 {
   "map": "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F",
   "source": "tools/blender/interior/rooms/brendans_house_1f.json",
+  "floor_shade": {
+    "image": "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F_floor.png",
+    "rect": [
+      0.0,
+      1.5,
+      11.0,
+      9.0
+    ],
+    "height": 0.004
+  },
   "pieces": [
     {"name": "brendans_house_1f_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
     {"name": "fridge", "position": [0.5, 0.0, 1.86], "yaw": 0},

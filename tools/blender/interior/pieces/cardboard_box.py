@@ -12,11 +12,12 @@
 # slate. Here: a closed carton, its top flaps meeting along the middle, a strip of brown
 # tape over the seam and down the front and back, slightly rounded edges. Plain colours.
 #
-# cardboard_box: a tall carton (0.75 high); cardboard_box_low: a flatter one (0.38 high),
-# stacked two or three high in the lab (z = 0.38 per box).
+# cardboard_box: a tall carton (0.85 high); cardboard_box_low: a flatter one (0.42 high),
+# stacked two or three high in the lab (z = 0.42 per box). Both nearly fill their tile, as
+# the sprites do.
 #
 # Units are tiles. Origin: middle of the footprint at floor level, the front towards -Y.
-# 0.82 wide, 0.66 deep.
+# 0.92 wide, 0.84 deep.
 import os
 import sys
 
@@ -24,14 +25,14 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import kit  # noqa: E402
 
 NAME, V = kit.variant({
-    "cardboard_box": dict(h=0.75),
-    "cardboard_box_low": dict(h=0.38),
+    "cardboard_box": dict(h=0.85),
+    "cardboard_box_low": dict(h=0.42),
 })
 OUT, BLEND = kit.cli()
 kit.reset()
 
-W, D, H = 0.82, 0.66, V["h"]
-TAPE_W = 0.09
+W, D, H = 0.92, 0.84, V["h"]
+TAPE_W = 0.1
 TAPE_DOWN = min(0.2, H * 0.4)       # how far the tape runs down the front and back
 
 PAL = kit.Palette(NAME, {"side": "#b39a32", "top": "#e9dc78", "seam": "#6e5f2a", "tape": "#8a7430"}, rough=0.8)

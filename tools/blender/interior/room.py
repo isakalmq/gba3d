@@ -11,7 +11,8 @@
 #
 # Room coordinates have the origin at the map's north-west corner, tile (c, r) centred on
 # (c + 0.5, -(r + 0.5)), the back wall's face on Y = wall_y. Each piece is
-#   {"name": "tv", "at": [x, y, z], "turn": degrees about Z}
+#   {"name": "tv", "at": [x, y, z], "turn": degrees about Z, "scale": 1.2}
+# (scale is optional, uniform, for a piece shared with a room that wants it bigger)
 # and y = null pushes it back until it touches the wall; y = "wall" puts a wall piece (a
 # picture, the stairs: origin on the wall's surface) on the wall. A back wall in steps is
 # given as "back": [[x from, x to, Y of its face], ...], and pieces at x meet the run there. Missing pieces are skipped, so this
@@ -63,7 +64,7 @@ def wall_y_at(x):
 
 
 MAP_W, MAP_H = ROOM["size"]
-PIECES = [(p["name"], *p["at"], p.get("turn", 0)) for p in ROOM["pieces"]]
+PIECES = [(p["name"], *p["at"], p.get("turn", 0), p.get("scale", 1.0)) for p in ROOM["pieces"]]
 GAP = 0.03          # between a piece's back and the wall
 CX, FY = MAP_W / 2, (WALL_Y - MAP_H) / 2     # the middle of the floor
 K = max(MAP_W, MAP_H) / 9                     # camera distances were set for a 9 x 8 room
@@ -86,13 +87,17 @@ def bounds(objs):
 
 
 placed, resolved = [], []
-for name, x, y, z, turn in PIECES:
+for name, x, y, z, turn, sc in PIECES:
     path = os.path.join(ASSETS, name + ".glb")
     if not os.path.exists(path):
         print("missing", name)
         continue
     objs = import_glb(path)
     roots = [o for o in objs if o.parent is None]
+    if sc != 1.0:               # about the piece's origin (the middle of its foot)
+        for r in roots:
+            r.location = r.location * sc
+            r.scale = r.scale * sc
     lo, hi = bounds(objs)
     if turn:                    # the depth that meets the wall is the turned piece's
         for r in roots:
@@ -112,20 +117,122 @@ for name, x, y, z, turn in PIECES:
             r.rotation_euler.z += math.radians(turn)
         r.location = Vector((x, y, z)) + r.location
     placed.append(name)
-    resolved.append((name, x, y, z, turn))
+    resolved.append((name, x, y, z, turn, sc))
     print(f"placed {name} at ({x:.2f}, {y:.2f}, {z:.2f})")
+
+# -- the floor's shading: contact shadows and wear, baked into a texture laid over the floor --
+# The GBA draws shadows into its floor tiles: grey bands along the walls and under the
+# furniture. Godot's Compatibility renderer has no ambient occlusion, so the room bakes its
+# own: ambient occlusion on the floor from everything placed (the player is added later),
+# softened, plus faint mottling and a few scuffs so the tiles don't repeat cleanly. The game
+# multiplies the floor by it (World3D); the renders here lay it over the floor the same way.
+SHADE_PX = 32                        # texels per tile
+SHADE_AO = 0.5                       # how dark full occlusion gets (0 = none)
+SHADE_GAIN = 2.4                     # occlusion is boosted by this, so the shadows reach out as the GBA's do
+SHADE_DIST = 1.5                     # the reach of the occlusion, in tiles
+SHADE_Y = 0.004                      # the overlay's height over the floor (rugs are thicker)
+SHADE = SHADE_AO > 0 and "--no-shade" not in a and (GAME or VIEWS)
+Y_N = max(y for _, _, y in BACK)     # the northernmost wall face: the floor reaches it
+shade_png = os.path.join(OUT, "floor_shade.png")
+
+
+def blur(img, r):
+    """A separable Gaussian blur (radius about 2 sigma), edges clamped."""
+    sig = max(r / 2, 0.5)
+    k = np.exp(-0.5 * (np.arange(-r, r + 1) / sig) ** 2)
+    k /= k.sum()
+    for ax in (0, 1):
+        pad = [(r, r) if i == ax else (0, 0) for i in range(2)]
+        p = np.pad(img, pad, mode="edge")
+        img = sum(k[i] * np.take(p, range(i, i + img.shape[ax]), axis=ax) for i in range(len(k)))
+    return img
+
+
+def bake_floor_shade():
+    w, h = int(MAP_W * SHADE_PX), int(round((Y_N + MAP_H) * SHADE_PX))
+    me = bpy.data.meshes.new("floor_shade")
+    me.from_pydata([(0, -MAP_H, SHADE_Y), (MAP_W, -MAP_H, SHADE_Y), (MAP_W, Y_N, SHADE_Y), (0, Y_N, SHADE_Y)], [],
+                   [(0, 1, 2, 3)])
+    uv = me.uv_layers.new()
+    for li, c in zip(range(4), ((0, 0), (1, 0), (1, 1), (0, 1))):
+        uv.data[li].uv = c
+    ob = bpy.data.objects.new("floor_shade", me)
+    bpy.context.collection.objects.link(ob)
+    img = bpy.data.images.new("floor_ao", w, h)
+    mat = bpy.data.materials.new("floor_bake")
+    mat.use_nodes = True
+    node = mat.node_tree.nodes.new("ShaderNodeTexImage")
+    node.image = img
+    mat.node_tree.nodes.active = node
+    me.materials.append(mat)
+    w_ = bpy.data.worlds.new("bake")
+    w_.light_settings.distance = SHADE_DIST
+    scene.world = w_
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = 128
+    bpy.ops.object.select_all(action="DESELECT")
+    ob.select_set(True)
+    bpy.context.view_layer.objects.active = ob
+    bpy.ops.object.bake(type="AO", margin=2)
+    ao = np.array(img.pixels[:], np.float32).reshape(h, w, 4)[..., 0]      # rows from the south
+    ao = blur(ao, 4)
+    shade = 1 - SHADE_AO * np.clip((1 - ao) * SHADE_GAIN, 0, 1) ** 1.2
+    # wear: soft mottling at two scales, and scuffs (short dark strokes) scattered over the
+    # floor, fewer near the walls where nobody walks
+    rng = np.random.default_rng(len(ROOM["map"]))
+    mott = sum(blur(rng.standard_normal((h, w)).astype(np.float32), r) * a for r, a in ((24, 0.6), (8, 0.25)))
+    shade *= 1 + 0.035 * mott / (np.abs(mott).max() + 1e-6)
+    scuff = np.zeros((h, w), np.float32)
+    yy, xx = np.mgrid[0:h, 0:w].astype(np.float32)
+    for _ in range(int(MAP_W * MAP_H * 0.3)):
+        cx, cy = rng.uniform(0, w), rng.uniform(0, h)
+        ang, ln, wd = rng.uniform(0, np.pi), rng.uniform(0.06, 0.2) * SHADE_PX, rng.uniform(0.02, 0.045) * SHADE_PX
+        x0, x1, y0, y1 = int(max(cx - ln, 0)), int(min(cx + ln + 1, w)), int(max(cy - ln, 0)), int(min(cy + ln + 1, h))
+        dx, dy = xx[y0:y1, x0:x1] - cx, yy[y0:y1, x0:x1] - cy
+        u, v = dx * np.cos(ang) + dy * np.sin(ang), -dx * np.sin(ang) + dy * np.cos(ang)
+        scuff[y0:y1, x0:x1] += rng.uniform(0.3, 1.0) * np.exp(-(u / ln) ** 4 * 4 - (v / wd) ** 2)
+    shade *= 1 - 0.06 * np.clip(scuff, 0, 1.5) * np.clip(ao * 1.4 - 0.4, 0, 1)
+    shade = np.clip(shade, 0, 1)
+    img.pixels = np.dstack([shade, shade, shade, np.ones_like(shade)]).ravel()
+    img.filepath_raw = shade_png
+    img.file_format = "PNG"
+    img.save()
+    # for the renders: seen by the camera only, multiplying what lies under it
+    mat.node_tree.nodes.clear()
+    nt = mat.node_tree
+    tex = nt.nodes.new("ShaderNodeTexImage")
+    tex.image = img
+    tr = nt.nodes.new("ShaderNodeBsdfTransparent")
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    nt.links.new(tex.outputs["Color"], tr.inputs["Color"])
+    nt.links.new(tr.outputs["BSDF"], out.inputs["Surface"])
+    for attr in ("visible_diffuse", "visible_glossy", "visible_shadow", "visible_transmission", "visible_volume_scatter"):
+        setattr(ob, attr, False)
+    print(f"baked the floor's shading ({w} x {h})")
+
+
+if SHADE:
+    bake_floor_shade()
 
 if GAME:
     # Blender (x, y, z), Z up, is Godot (x, z, -y), Y up; a turn about Z is the same turn about Y
     game = {"map": ROOM["game_map"], "source": "tools/blender/interior/rooms/" + os.path.basename(a[0]),
-            "pieces": [{"name": n, "position": [round(x, 4) + 0.0, round(z, 4) + 0.0, round(-y, 4) + 0.0], "yaw": t}
-                       for n, x, y, z, t in resolved]}
+            **({"floor_shade": {"image": ROOM["game_map"] + "_floor.png",
+                                "rect": [0.0, round(-Y_N, 4) + 0.0, float(MAP_W), float(MAP_H)], "height": SHADE_Y}}
+               if SHADE else {}),
+            "pieces": [{"name": n, "position": [round(x, 4) + 0.0, round(z, 4) + 0.0, round(-y, 4) + 0.0], "yaw": t,
+                        **({"scale": sc} if sc != 1.0 else {})}
+                       for n, x, y, z, t, sc in resolved]}
     path = os.path.join(kit.ROOT, "godot", "assets", "interior", "rooms", ROOM["game_map"] + ".json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:      # one piece per line
         body = ",\n".join("    " + json.dumps(p) for p in game.pop("pieces"))
         f.write(json.dumps(game, indent=2)[:-2] + ',\n  "pieces": [\n' + body + "\n  ]\n}\n")
     print("wrote", path)
+    if SHADE:
+        import shutil
+        shutil.copyfile(shade_png, os.path.join(os.path.dirname(path), ROOM["game_map"] + "_floor.png"))
 
 # the player on the tile the GBA screenshot centres on
 PLAYER_GLB = os.path.join(kit.ROOT, "godot", "assets", "quaternius_characters", "Casual2_Male.glb")

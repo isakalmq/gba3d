@@ -17,7 +17,8 @@
 # twice as deep, books on both faces (the lab's room dividers).
 #
 # Units are tiles. Origin: middle of the footprint at floor level, the back towards +Y.
-# 1.9 wide, 0.5 (double: 1.0) deep, 1.62 high.
+# 1.9 wide, 0.5 (double: 1.0) deep, 1.85 high (a little over the player, so it fills its
+# tiles from the game camera as the sprite does).
 import math
 import os
 import random
@@ -33,12 +34,12 @@ NAME, V = kit.variant({
 OUT, BLEND = kit.cli()
 kit.reset()
 
-W, D, H = 1.9, V["depth"], 1.62
+W, D, H = 1.9, V["depth"], 1.85
 SIDE = 0.04                 # side panel thickness
 TOP_T = 0.05
 PLINTH = 0.04
 BINS = (PLINTH, 0.40)       # the bins' section
-SHELVES = [(0.42, 0.95), (0.97, H - TOP_T)]   # the two book sections: board top .. next board
+SHELVES = [(0.42, 1.09), (1.11, H - TOP_T)]   # the two book sections: board top .. next board
 BOARD = 0.02
 
 # plain colours, all in one palette material (one draw surface)

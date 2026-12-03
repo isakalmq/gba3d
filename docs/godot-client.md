@@ -180,8 +180,12 @@ with their position in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], a
 tiles) and their turn about Y. When the grid is rebuilt, `World3D` looks for the map's
 room file. If there is one, it places the pieces, draws no tile boxes, makes the background
 black (the dark around a room) and dims the sun and ambient light to `IndoorLight`. At
-0.55, the floor and rug of Brendan's room come out close to the GBA's colours. The
-collision, warps and people still come from the game as everywhere else.
+0.55, the floor and rug of Brendan's room come out close to the GBA's colours. A piece may
+have a uniform `scale`. If the room file has a `floor_shade` (an image and the floor's
+rectangle), `World3D` multiplies the floor by it: contact shadows and wear baked in Blender,
+as the GBA draws shadows into its floor tiles, since the Compatibility renderer has no
+ambient occlusion. The collision, warps and people still come from the game as everywhere
+else.
 
 The room files are written by the interior tooling, not by hand:
 

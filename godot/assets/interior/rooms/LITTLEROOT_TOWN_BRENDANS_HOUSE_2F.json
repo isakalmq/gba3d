@@ -1,6 +1,16 @@
 {
   "map": "LITTLEROOT_TOWN_BRENDANS_HOUSE_2F",
   "source": "tools/blender/interior/rooms/brendans_house_2f.json",
+  "floor_shade": {
+    "image": "LITTLEROOT_TOWN_BRENDANS_HOUSE_2F_floor.png",
+    "rect": [
+      0.0,
+      1.5,
+      9.0,
+      8.0
+    ],
+    "height": 0.004
+  },
   "pieces": [
     {"name": "brendans_room_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
     {"name": "desk", "position": [1.0, 0.0, 1.83], "yaw": 0},

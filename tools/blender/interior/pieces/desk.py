@@ -34,13 +34,16 @@ import kit  # noqa: E402
 # the right); lab_desk: the same desk with nothing on it, for Birch's lab (its PC, books
 # and papers are separate pieces); lab_side_desk: a narrow one standing end-on to the room
 # (0.9 x 1.9, its long side along Y) with a white notebook on its stand at the far end, as
-# on the lab's side desks (columns 1 and 11, rows 10-11; their mugs are separate)
-D_STD = dict(mirror=False, notebook=True, size=(1.9, 0.6), drawer=True, nb=(0.5, 0.03), cover="#e2d559")
+# on the lab's side desks (columns 1 and 11, rows 10-11; their mugs are separate). The lab's
+# desks fill their tiles as the sprites do: deeper, with a deep apron, and the back desks
+# with the sprite's brown drawer unit hung under the right end (pedestal)
+D_STD = dict(mirror=False, notebook=True, size=(1.9, 0.6), drawer=True, nb=(0.5, 0.03), cover="#e2d559",
+             apron_lo=0.56, pedestal=False)
 NAME, V = kit.variant({
     "desk": D_STD,
     "desk_may": dict(D_STD, mirror=True),
-    "lab_desk": dict(D_STD, notebook=False),
-    "lab_side_desk": dict(D_STD, size=(0.9, 1.9), drawer=False, nb=(0.0, 0.6), cover="#e4e4ea"),
+    "lab_desk": dict(D_STD, notebook=False, size=(1.9, 0.85), drawer=False, apron_lo=0.47, pedestal=True),
+    "lab_side_desk": dict(D_STD, size=(0.9, 1.9), drawer=False, nb=(0.0, 0.6), cover="#e4e4ea", apron_lo=0.47),
 })
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -50,7 +53,7 @@ DESK_TOP = 0.75                 # top of the mat (what the PC stands on)
 MAT_T = 0.005                   # mat thickness
 TOP_Z = DESK_TOP - MAT_T        # top of the wooden slab
 SLAB = 0.045
-APRON_LO, APRON_T = 0.56, 0.025
+APRON_LO, APRON_T = V["apron_lo"], 0.025
 LEG_IN = 0.025                  # legs' outer faces inset from the top's edge
 LEG_TOP, LEG_BOT = 0.075, 0.058 # leg thickness, tapered
 WOOD_UV = 0.9                   # one repeat of the wood texture, in tiles
@@ -165,6 +168,27 @@ for s in (-1, 1):
 for a in apron:
     kit.uv_box(a, WOOD_UV)
 parts += apron
+
+# the lab desks' drawer unit: a brown cabinet hung under the right end, between the legs,
+# two drawers high, stopping a hand above the floor
+if V["pedestal"]:
+    drawer_wood = kit.material("drawer_wood", tex="desk_wood.jpg", tint=kit.matched_tint("desk_wood.jpg", "#9a6a3c"),
+                               normal=wood_normal, rough=0.5)
+    px1 = lx - LEG_TOP / 2 - 0.004
+    px0 = px1 - 0.62
+    py0, py1 = yf + 0.004, D / 2 - LEG_IN - 0.01
+    pz0 = 0.12
+    cab = kit.box_minmax("pedestal", (px0, py0, pz0), (px1, py1, az1), drawer_wood, bevel=0.006, segments=2)
+    kit.uv_box(cab, WOOD_UV)
+    parts.append(cab)
+    rows = ((pz0 + 0.02, (pz0 + az1) / 2 - 0.008), ((pz0 + az1) / 2 + 0.008, az1 - 0.02))
+    for i, (z0, z1) in enumerate(rows):
+        fr = kit.box_minmax(f"ped_drawer{i}", (px0 + 0.025, py0 - 0.012, z0), (px1 - 0.025, py0 + 0.002, z1), drawer_wood,
+                            bevel=0.005, segments=2)
+        kit.uv_box(fr, WOOD_UV)
+        pull = kit.box_minmax(f"ped_pull{i}", ((px0 + px1) / 2 - 0.08, py0 - 0.026, z1 - 0.05),
+                              ((px0 + px1) / 2 + 0.08, py0 - 0.012, z1 - 0.032), paint, bevel=0.004, segments=2)
+        parts += [fr, pull]
 
 # a shallow drawer in the right half of the front apron, with a wooden knob
 dx0, dx1 = 0.09, 0.80

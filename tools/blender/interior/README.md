@@ -90,7 +90,31 @@ roughness (glass, a glossy dome) or a texture.
 A room file (`rooms/<map>.json`) gives the map's size in tiles, the map's name as the
 bridge has it (`game_map`), the Y of the back wall's face, the tile the player stands on
 for the game view and each piece with its position (`"at": [x, y, z]`, `y: null` to push
-it back against the wall, `y: "wall"` for a piece hung on or set into the wall) and turn about Z.
+it back against the wall, `y: "wall"` for a piece hung on or set into the wall), its turn
+about Z and, optionally, a uniform `scale` (for a shared piece that one room wants bigger:
+the lab's chairs, plants and book piles fill their tiles as the sprites do).
+
+### Filling the tiles
+
+The GBA draws every object's top and front to fill its tiles. From the game camera (60
+degrees down) a piece's height shows at half its size, so pieces modelled at true scale
+cover about half the screen area their sprites do and a room looks empty. Make pieces fill
+their footprint: closed fronts instead of open legs where the sprite shows them (the lab
+desks' deep apron and drawer unit), boxes and cabinets nearly a tile across, shelves a
+little taller than the player.
+
+### Floor shading
+
+The GBA draws shadows into its floor tiles: grey bands along the walls and under the
+furniture. Godot's Compatibility renderer has no ambient occlusion, so `room.py` bakes it:
+ambient occlusion on the floor from everything placed (Cycles), softened and boosted so it
+reaches out about as far as the GBA's bands (about 0.85 of the floor's brightness by a
+wall, as on the GBA), with faint mottling and a few scuffs so the tile textures don't
+repeat cleanly. It is 32 px per tile, greyscale, and multiplied over the floor:
+`World3D` draws it as an unshaded multiply quad just above the floor (`floor_shade` in the
+game room file), and the renders here lay it over the floor the same way. `--game` writes
+it as `godot/assets/interior/rooms/<game_map>_floor.png`; `--no-shade` skips it. The
+tuning is at the top of the bake in `room.py` (`SHADE_*`).
 
 To put a room in the game, write its placements for Godot, then import:
 
@@ -101,8 +125,9 @@ make godot GODOT=godot
 ```
 
 `World3D` then draws that map with its furniture instead of tile boxes (see
-`docs/godot-client.md`, "Rooms"). Run `--game` again whenever a piece's size changes,
-because pieces against the wall are placed by their depth.
+`docs/godot-client.md`, "Rooms"). Run `--game` again whenever a piece's size or place
+changes, because pieces against the wall are placed by their depth and the floor shading
+is baked from the pieces.
 
 ### Brendan's room (LittlerootTown_BrendansHouse_2F)
 
@@ -178,13 +203,13 @@ tile each way. The screenshot is the whole map (240 x 224).
 | desk with the PC | `desk.py` (`lab_desk`), `pc.py` | 3-4, 2 | (4.0, wall - back, 0) |
 | desks with papers and books | `desk.py` (`lab_desk`), `books.py` (`desk_papers`, `desk_books`) | 6-7 and 8-9, 2 | (7.0 / 9.0, wall - back, 0) |
 | notes on the wall | `wall_notes.py` | on the wall over 7-8 | (8.0, wall, 0) |
-| piles of books | `books.py` (`book_pile`) | 11-12, 2-3 and 0, 10-11 | |
-| cardboard boxes | `cardboard_box.py` (`cardboard_box`, `cardboard_box_low` stacked 0.38 apart) | 0, 3; 9-10, 4; 12, 11 | |
+| piles of books | `books.py` (`book_pile`, scale 1.15) | 11-12, 2-3 and 0, 10-11 | |
+| cardboard boxes | `cardboard_box.py` (`cardboard_box`, `cardboard_box_low` stacked 0.42 apart) | 0, 3; 9-10, 4; 12, 11 | |
 | the red-domed machine | `lab_machine.py` | 10-11, 6-7 | (11.0, -7.0, 0) |
 | equipment cabinets | `lab_equipment.py` | 12, 7 | (12.5, -7.5, 0) |
 | side desks with a notebook and a mug | `desk.py` (`lab_side_desk`), `mug.py` | 1 and 11, 10-11 | (1.5 / 11.5, -11.0, 0) |
-| chairs | `desk_chair.py` (`dining_chair`) | 4, 3; 2, 10; 10, 10 | |
-| potted plants | `potted_plant.py` | 2, 2; 12, 9; 3, 12 | |
+| chairs | `desk_chair.py` (`dining_chair`, scale 1.2) | 4, 3; 2, 10; 10, 10 | |
+| potted plants | `potted_plant.py` (scale 1.25) | 2, 2; 12, 9; 3, 12 | |
 | exit mat | `rug.py` (`door_mat_red`) | 6-7, 12 | (7.0, -12.5, 0) |
 
 Not certain from the sprites: what the blue-topped piles are (modelled as books), what the
@@ -198,6 +223,6 @@ white box beside the TV (modelled as a low cabinet).
 | Brendan's room | 11 | 74k | 84 | 19.4 | 5.8 MB |
 | May's room | 11 | 74k | 84 | 19.0 | 5.3 MB |
 | Brendan's / May's ground floor | 17 | 73k | 84 | 20.1 | 4.2 MB |
-| Birch's lab | 39 | 98k | 106 | 10.4 | 3.3 MB |
+| Birch's lab | 39 | 98k | 110 | 10.5 | 3.3 MB |
 
 The texture and GLB columns count each model once, however often the room places it.
