@@ -74,8 +74,8 @@ public partial class DialogueBox : Control
 
     // The yes/no box's cursor sits close to the frame (closer than the text sits in the
     // dialogue box), and its answers just after the cursor. From the box's left edge:
-    float MenuCursorX => _style.Thickness.X * _px + _fontSize * 0.45f;
-    float MenuTextX => MenuCursorX + _fontSize * 0.55f;
+    float MenuCursorX => _style.Thickness.X * _px + _fontSize * 0.5f;
+    float MenuTextX => MenuCursorX + _fontSize * 0.75f;
 
     void Layout()
     {
@@ -102,7 +102,7 @@ public partial class DialogueBox : Control
         var mpad = Pad(_style);
         float mw = 0;
         foreach (var o in YesNo) mw = Math.Max(mw, _font.GetStringSize(o, HorizontalAlignment.Left, -1, (int)_fontSize).X);
-        mw += MenuTextX + mpad.X;
+        mw += MenuTextX + mpad.X + _fontSize * 0.6f;   // some room after the longest answer
         float mh = 2 * mpad.Y + YesNo.Length * _lineHeight;
         _menuBox = new Rect2(_box.End.X - mw, _box.Position.Y - mh - _px * 4, mw, mh);
     }
