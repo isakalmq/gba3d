@@ -128,7 +128,7 @@ public partial class DialogueBox : Control
             for (int i = 0; i < YesNo.Length; i++)
                 DrawText(YesNo[i], at + new Vector2(MenuTextX, i * _lineHeight), _style);
             int cur = Math.Clamp(m.Cursor, 0, YesNo.Length - 1);
-            DrawTriangle(at + new Vector2(MenuCursorX, (cur + 0.5f) * _lineHeight), _fontSize * 0.22f, down: false, _style.Ink);
+            DrawTriangle(at + new Vector2(MenuCursorX, (cur + 0.5f) * _lineHeight), _fontSize * 0.3f, down: false, _style.Ink);
         }
     }
 
