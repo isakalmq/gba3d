@@ -1,0 +1,17 @@
+{
+  "map": "LITTLEROOT_TOWN_MAYS_HOUSE_2F",
+  "source": "tools/blender/interior/rooms/mays_house_2f.json",
+  "pieces": [
+    {"name": "mays_room_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
+    {"name": "stairs", "position": [1.5, 0.0, 1.5], "yaw": 0},
+    {"name": "wall_clock_pink", "position": [3.5, 0.0, 1.5], "yaw": 0},
+    {"name": "tv", "position": [4.5, 0.0, 1.87], "yaw": 0},
+    {"name": "game_console_orange", "position": [5.5, 0.0, 1.9618], "yaw": 0},
+    {"name": "picture", "position": [6.5, 0.0, 1.5], "yaw": 0},
+    {"name": "desk_may", "position": [8.0, 0.0, 1.83], "yaw": 0},
+    {"name": "pc", "position": [8.5, 0.75, 1.79], "yaw": 0},
+    {"name": "desk_chair_purple", "position": [8.5, 0.0, 2.25], "yaw": 90},
+    {"name": "bed_may", "position": [7.5, 0.0, 5.0], "yaw": 0},
+    {"name": "rug_pink", "position": [3.0, 0.0, 5.0], "yaw": 0}
+  ]
+}
