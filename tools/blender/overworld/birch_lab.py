@@ -26,17 +26,16 @@
 #     line and a grey footing; under the eave a slate band in shadow.
 #   roof: a navy eave line on a slate fascia; nine rows of olive tiles (#a5ad7b / #bdbd84)
 #     in a straight grid, two per tile across, grey joints (#84848c); along the top edge a
-#     strip (navy line, olive with a row of navy dashes, pale, white) and a band of pale
-#     panels (#d6dead, a white edge on each, olive bars). The sprite draws the ridge on the
-#     front slope, as if seen from straight above; here the strip is the ridge's own tiles,
-#     lying on both slopes just under the peak as flat as the others, with a slim slate
+#     strip (navy line, olive, pale, white) and a pale band (#d6dead). The sprite draws the
+#     ridge on the front slope, as if seen from straight above; here the strip lies on both
+#     slopes just under the peak as solid bands, as flat as the tiles, with a slim slate
 #     line along the peak.
 #   vent over columns 4-5: a squat housing with sloped sides carrying a short, wide round
 #     duct; the duct's thick light rim is four segments with seams front, back, left and
 #     right. It is hollow: inside, the far wall catches the light and the bottom is dark.
 #
 # The roof is a plain gable, 33 degrees like the house's main roof, with its ridge over the
-# middle of the footprint, the same tiles on both slopes and ridge tiles at the top. The
+# middle of the footprint, the same tiles on both slopes and a flat, solid ridge. The
 # vent is a chimney astride the ridge, open down to the roof deck (0.56 deep), so the game
 # camera (60 degrees down) sees its far wall and a dark floor as the sprite draws them. It
 # is matte cement (roughness 1) with a tileable texture generated here (mottling, grain,
@@ -84,8 +83,8 @@ PALETTE = {
     "glass": ("#6bbdc6", 0.12),
     "glass_light": ("#a5d6e7", 0.15),
     "green": ("#73ad39", 0.6),        # awnings, door
-    "white": ("#efeff7", 0.5),        # ridge tiles' noses and edges, awning edges
-    "frosted": ("#d6dead", 0.7),      # ridge tiles, wainscot battens, lock plate
+    "white": ("#efeff7", 0.5),        # the ridge's white line, awning edges
+    "frosted": ("#d6dead", 0.7),      # the ridge, wainscot battens, lock plate
 }
 MAT = {k: kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
 
@@ -320,7 +319,7 @@ P = math.radians(PITCH)
 DECK = 0.08
 TILE_T = 0.035
 TILE_JOINT, TILE_LIP = 0.04, 0.055   # grey joint under each row, light nose at each tile's foot
-COLS = 14                         # tiles across, ridge tiles too: two per map tile
+COLS = 14                         # tiles across: two per map tile
 COL_W = 6.9 / COLS
 TILE_GAP = 0.036
 ROWS = 8                          # tile rows on each slope
@@ -339,11 +338,10 @@ Z_R = roof_z(0)                   # the deck at the ridge
 BAND_TOP = deck_under(FY) - 0.005
 V_R = EY / math.cos(P)            # eave to ridge along a slope
 
-# the ridge tiles: a band RIDGE wide on each slope, up to the peak
+# the ridge: a band RIDGE wide on each slope, up to the peak
 RIDGE = 0.56
 V_B = V_R - RIDGE                 # where the band starts, along a slope
 ROW = V_B / ROWS
-PANEL_ROWS = 3
 
 # the chimney astride the ridge over columns 4-5: a housing with leaning sides, a drum with a
 # thick rim on it, open down to just over the deck
@@ -554,39 +552,20 @@ for su in (-1, 1):    # (their faces are staggered: coplanar faces flicker in Go
     m.fbox(B, u0, u1, -0.04, V_R + 0.02, -DECK - 0.1, 0.09, "slate")
 
 
-# ridge tiles, the sprite's top strip, as flat as the tiles below them on both slopes: a
-# navy shadow line, a row of olive vent tiles with shallow navy slots, a pale and a white
-# nose, three rows of pale tiles with a white edge each (olive between them), and a slim
-# slate line along the peak. The chimney stands on them; they run up to its housing.
+# the ridge, the sprite's top strip, as solid bands as flat as the tiles below them on both
+# slopes: a navy shadow line, olive, a pale and a white nose, pale up to the peak, and a
+# slim slate line along the peak. The chimney stands on it; it runs up to the housing.
 SU0, SU1 = -EX + 0.05, EX - 0.05
 TRIM = ((SU0, HU0 + H_IN), (HU1 - H_IN, SU1))
-PANEL_ROW = (RIDGE - 0.27) / PANEL_ROWS
 T = TILE_T
 for f, sx in ((F, 1), (B, -1)):
     for x0, x1 in TRIM:
         a0, a1 = sorted((sx * x0, sx * x1))
         m.fbox(f, a0, a1, V_B - 0.01, V_B + 0.035, 0.0, T + 0.006, "navy")
-        m.fbox(f, a0, a1, V_B + 0.07, V_B + 0.125, 0.0, T - 0.012, "navy")          # behind the slots
-        m.fbox(f, a0, a1, V_B + 0.035, V_B + 0.075, 0.0, T, "olive")
-        m.fbox(f, a0, a1, V_B + 0.12, V_B + 0.16, 0.0, T, "olive")
-        for j in range(COLS + 1):
-            c = -EX + 0.05 + j * COL_W
-            b0, b1 = max(c - COL_W / 4, a0), min(c + COL_W / 4, a1)
-            if b1 - b0 > 0.02:
-                m.fbox(f, b0, b1, V_B + 0.07, V_B + 0.125, 0.0, T, "olive")
+        m.fbox(f, a0, a1, V_B + 0.035, V_B + 0.16, 0.0, T, "olive")
         m.fbox(f, a0, a1, V_B + 0.16, V_B + 0.19, 0.0, T + 0.008, "frosted")
         m.fbox(f, a0, a1, V_B + 0.19, V_B + 0.22, 0.0, T + 0.012, "white")
-        m.fbox(f, a0, a1, V_B + 0.22, V_R, 0.0, T - 0.01, "olive")                   # between the tiles
-        for i in range(PANEL_ROWS):
-            v0 = V_B + 0.22 + i * PANEL_ROW
-            for j in range(COLS):
-                u0 = -EX + 0.05 + j * COL_W
-                p0, p1 = max(u0 + 0.02, a0), min(u0 + COL_W - 0.02, a1)
-                if p1 - p0 < 0.08:
-                    continue
-                m.fbox(f, p0, p1, v0 + 0.012, v0 + PANEL_ROW - 0.012, 0.0, T + 0.004, "frosted")
-                if u0 + 0.02 >= a0:
-                    m.fbox(f, u0 + 0.02, u0 + 0.06, v0 + 0.012, v0 + PANEL_ROW - 0.012, 0.0, T + 0.008, "white")
+        m.fbox(f, a0, a1, V_B + 0.22, V_R, 0.0, T + 0.004, "frosted")
         m.fbox(f, a0, a1, V_R - 0.045, V_R + 0.005, 0.0, T + 0.02, "slate")          # the peak line
 
 # gable vents
@@ -624,6 +603,6 @@ for k in range(4):
 lab = m.build("BirchLab")
 chimney = ch.build("BirchLabChimney")
 kit.uv_box(chimney, scale=0.8)
-print(f"roof: gable {PITCH:.0f} deg, ridge deck Z {Z_R:.3f}, tile row {ROW:.3f}, ridge tile rows {PANEL_ROW:.3f}; "
+print(f"roof: gable {PITCH:.0f} deg, ridge deck Z {Z_R:.3f}, tile row {ROW:.3f}, ridge band {RIDGE}; "
       f"chimney axis ({VX}, 0), housing top {Z_HT:.2f}, rim top {Z_RIM:.2f}, depth {Z_RIM - Z_FLOOR:.2f}")
 kit.export([lab, chimney], "birch_lab", OUT, BLEND)
