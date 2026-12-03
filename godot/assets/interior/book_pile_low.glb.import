@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://oupoy4s05ep"
-path="res://.godot/imported/book_pile_twin.glb-d3072fc3e41d76fc96f01532922c3d71.scn"
+uid="uid://bbhyxaqfj5v27"
+path="res://.godot/imported/book_pile_low.glb-d21262351c30bdcf3cf3145e14da1b6c.scn"
 
 [deps]
 
-source_file="res://assets/interior/book_pile_twin.glb"
-dest_files=["res://.godot/imported/book_pile_twin.glb-d3072fc3e41d76fc96f01532922c3d71.scn"]
+source_file="res://assets/interior/book_pile_low.glb"
+dest_files=["res://.godot/imported/book_pile_low.glb-d21262351c30bdcf3cf3145e14da1b6c.scn"]
 
 [params]
 

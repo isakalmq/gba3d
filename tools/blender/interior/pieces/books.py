@@ -3,16 +3,15 @@
 #   blender -b --factory-startup -P tools/blender/interior/pieces/books.py -- --variant book_pile
 #
 # writes godot/assets/interior/<variant>.glb (book_pile by default). Tested with Blender
-# 4.5 LTS. The floor piles come in four variants so piles side by side don't repeat: book_pile
-# (four flat, a blue one stood up behind), book_pile_tall (six flat, two stood up),
-# book_pile_twin (two short stacks side by side, books stood up behind) and book_pile_spill
-# (a short stack with a book slid off it and leaning on it). All keep the sprite's blue book
-# standing at the back and its white and lavender page edges.
+# 4.5 LTS. The floor piles come in four variants so piles side by side don't repeat, all
+# books lying flat one on another with the blue one on top, as the sprite shows them:
+# book_pile (five), book_pile_tall (seven), book_pile_low (three) and book_pile_askew (five,
+# each turned well off the one below).
 #
-# The sprites: on the floor (columns 11-12, rows 2-3, and column 0, rows 10-11) a blue
-# book (#6363c6, a band of lighter squares across its top) standing up, its cover to the
-# room, at the back of a pile of books lying flat, their page edges white and lavender
-# (#e7def7) and one red (#c64a42) cover at the bottom. On the desks: a red book standing up
+# The sprites: on the floor (columns 11-12, rows 2-3, and column 0, rows 10-11) a pile of
+# books lying flat, a blue one (#6363c6, a band of lighter squares across the top of its
+# cover) on top, the page edges below it white and lavender (#e7def7) and one red (#c64a42)
+# cover at the bottom. On the desks: a red book standing up
 # beside a sheet of paper (desk_papers) and a red book lying askew beside a blue one
 # standing up (desk_books). Here: hardcovers with cream page blocks set into their covers,
 # a lighter label band near the top of each cover. Plain colours, no textures.
@@ -28,7 +27,7 @@ from mathutils import Matrix
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
-NAME, _ = kit.variant({"book_pile": {}, "book_pile_tall": {}, "book_pile_twin": {}, "book_pile_spill": {},
+NAME, _ = kit.variant({"book_pile": {}, "book_pile_tall": {}, "book_pile_low": {}, "book_pile_askew": {},
                        "desk_papers": {}, "desk_books": {}})
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -97,49 +96,21 @@ def stack(books, x, y):
     return out, z
 
 
-def leaning(name, w, h, t, colour, x_foot, y, rest_x, rest_z, yaw=0.0):
-    """A book lying on its back with its left edge on the floor at x_foot, tipped up until
-    its underside rests on the edge (rest_x, rest_z) of something to its right."""
-    a = math.atan2(rest_z, rest_x - x_foot)
-    m = (Matrix.Translation((x_foot, y, 0)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
-         @ Matrix.Rotation(-a, 4, "Y") @ Matrix.Translation((w / 2, 0, 0)))
-    return place(book(name, w, h, t, colour), m)
-
-
+# the floor piles, from the bottom up: (w, h, t, colour, yaw); the blue book always on top
+PILES = {
+    "book_pile": ((0.56, 0.42, 0.075, "red", 3), (0.52, 0.4, 0.065, "grey", -5), (0.54, 0.4, 0.07, "cream", 4),
+                  (0.5, 0.38, 0.06, "grey", -2), (0.54, 0.42, 0.07, "blue", 1)),
+    "book_pile_tall": ((0.58, 0.44, 0.07, "grey", -3), (0.54, 0.42, 0.075, "red", 5), (0.52, 0.4, 0.06, "cream", -4),
+                       (0.55, 0.41, 0.07, "green", 2), (0.5, 0.38, 0.055, "grey", 6), (0.53, 0.4, 0.065, "red", -3),
+                       (0.52, 0.4, 0.07, "blue", 2)),
+    "book_pile_low": ((0.58, 0.44, 0.08, "red", -2), (0.54, 0.4, 0.065, "cream", 4), (0.55, 0.42, 0.07, "blue", -3)),
+    "book_pile_askew": ((0.56, 0.42, 0.075, "grey", 0), (0.52, 0.4, 0.065, "red", 12), (0.54, 0.41, 0.07, "cream", -9),
+                        (0.5, 0.38, 0.06, "green", 15), (0.53, 0.41, 0.07, "blue", -6)),
+}
 parts = []
-if NAME == "book_pile":
-    # a pile of four lying flat, a little askew, and a big blue book stood up behind it
-    z = 0.0
-    for i, (w, h, t, c, yaw) in enumerate(((0.5, 0.38, 0.075, "red", 3), (0.46, 0.35, 0.065, "grey", -5),
-                                           (0.48, 0.34, 0.07, "cream", 4), (0.42, 0.31, 0.055, "grey", -2))):
-        parts += lying(f"pile{i}", w, h, t, c, 0.0, -0.06, z, yaw, pages2_m if i % 2 else pages_m)
-        z += t
-    parts += standing("blue", 0.42, 0.56, 0.07, "blue", 0.02, 0.2, lean=8)
-elif NAME == "book_pile_tall":
-    # six flat, more askew, a grey book leaning on the blue one stood up behind
-    p, _ = stack(((0.52, 0.38, 0.07, "grey", -4), (0.48, 0.36, 0.06, "red", 6), (0.46, 0.34, 0.075, "cream", -7),
-                  (0.44, 0.33, 0.055, "blue", 2), (0.47, 0.35, 0.065, "grey", 9), (0.4, 0.3, 0.05, "green", -3)),
-                 0.02, -0.07)
+if NAME in PILES:
+    p, _ = stack(PILES[NAME], 0.0, 0.0)
     parts += p
-    parts += standing("blue", 0.42, 0.56, 0.07, "blue", -0.06, 0.21, lean=6)
-    parts += standing("grey", 0.3, 0.46, 0.06, "grey", 0.2, 0.17, lean=14, pages=pages2_m)
-elif NAME == "book_pile_twin":
-    # two short stacks side by side, a blue book and a green one stood up behind them
-    p, _ = stack(((0.36, 0.3, 0.07, "red", 5), (0.34, 0.28, 0.06, "grey", -6), (0.3, 0.26, 0.06, "cream", 3)), -0.2, -0.08)
-    parts += p
-    p, _ = stack(((0.34, 0.3, 0.065, "blue", -8), (0.32, 0.27, 0.055, "grey", 4)), 0.2, -0.1)
-    parts += p
-    parts += standing("blue", 0.4, 0.54, 0.07, "blue", -0.12, 0.2, lean=9)
-    parts += standing("green", 0.3, 0.44, 0.06, "green", 0.22, 0.19, lean=4, pages=pages2_m)
-elif NAME == "book_pile_spill":
-    # a short stack with a book slid off its left side and leaning on it, the blue book
-    # stood up behind
-    p, hgt = stack(((0.5, 0.38, 0.075, "grey", 2), (0.46, 0.35, 0.07, "red", -5), (0.44, 0.33, 0.06, "cream", 7)),
-                   0.1, -0.06)
-    parts += p
-    parts += leaning("slid", 0.4, 0.32, 0.055, "blue", -0.42, -0.1, -0.13, hgt, yaw=-8)
-    parts += lying("flat", 0.36, 0.3, 0.05, "grey", 0.12, -0.08, hgt, yaw=-14, pages=pages2_m)
-    parts += standing("blue", 0.42, 0.56, 0.07, "blue", 0.08, 0.21, lean=8)
 elif NAME == "desk_papers":
     # a few sheets fanned out on the left, a magnifying glass on them, a red book stood up
     # on the right

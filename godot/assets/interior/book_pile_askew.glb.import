@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://dlmi144tn5x5m"
-path="res://.godot/imported/book_pile_spill.glb-d6744d5140549764e2fe2885686d4538.scn"
+uid="uid://cirofm4nn6pkc"
+path="res://.godot/imported/book_pile_askew.glb-15202d4eded06d2a6af6f85d30661881.scn"
 
 [deps]
 
-source_file="res://assets/interior/book_pile_spill.glb"
-dest_files=["res://.godot/imported/book_pile_spill.glb-d6744d5140549764e2fe2885686d4538.scn"]
+source_file="res://assets/interior/book_pile_askew.glb"
+dest_files=["res://.godot/imported/book_pile_askew.glb-15202d4eded06d2a6af6f85d30661881.scn"]
 
 [params]
 
