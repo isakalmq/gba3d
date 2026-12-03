@@ -1,0 +1,13 @@
+{
+  "map": "OldaleTown_PokemonCenter_1F",
+  "game_map": "OLDALE_TOWN_POKEMON_CENTER_1F",
+  "size": [14, 9],
+  "wall_y": -1.5,
+  "player_tile": [7, 6],
+  "notes": "LAYOUT_POKEMON_CENTER_1F, shared by every town's Pokémon Center (this file places it for Oldale; the others are the same with their own game_map). Rows 0-1 are the back wall seen face-on; the wall stands half a tile into row 1 (Y = -1.5). The counter fills columns 4-9 of rows 1-3 with the healing machine behind it (columns 5-6) and the nurse's station in between.",
+  "pieces": [
+    {"name": "pokemon_center_1f_shell", "at": [0.0, 0.0, 0.0]},
+    {"name": "potted_plant", "at": [1.5, null, 0.0], "scale": 1.25},
+    {"name": "door_mat_orange", "at": [7.0, -8.5, 0.0]}
+  ]
+}
