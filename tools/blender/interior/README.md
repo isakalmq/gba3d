@@ -203,7 +203,7 @@ tile each way. The screenshot is the whole map (240 x 224).
 | desk with the PC | `desk.py` (`lab_desk`), `pc.py` | 3-4, 2 | (4.0, wall - back, 0) |
 | desks with papers and books | `desk.py` (`lab_desk`), `books.py` (`desk_papers`, `desk_books`) | 6-7 and 8-9, 2 | (7.0 / 9.0, wall - back, 0) |
 | notes on the wall | `wall_notes.py` | on the wall over 7-8 | (8.0, wall, 0) |
-| piles of books | `books.py` (`book_pile`, scale 1.15) | 11-12, 2-3 and 0, 10-11 | |
+| piles of books | `books.py` (`book_pile`, `book_pile_tall`, `book_pile_twin`, `book_pile_spill`; scale 1.15) | 11-12, 2-3 and 0, 10-11 | |
 | cardboard boxes | `cardboard_box.py` (`cardboard_box`, `cardboard_box_low` stacked 0.42 apart) | 0, 3; 9-10, 4; 12, 11 | |
 | the red-domed machine | `lab_machine.py` | 10-11, 6-7 | (11.0, -7.0, 0) |
 | equipment cabinets | `lab_equipment.py` | 12, 7 | (12.5, -7.5, 0) |
