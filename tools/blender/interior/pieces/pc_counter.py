@@ -4,7 +4,9 @@
 #
 #   blender -b --factory-startup -P tools/blender/interior/pieces/pc_counter.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/interior/pc_counter.glb. Flat colours, no textures.
+# writes godot/assets/interior/pc_counter.glb. Flat colours, no textures. Variants
+# (--variant): counter_run_1, _2, _3, straight runs 1-3 tiles long, and counter_gate, the
+# low grey gate between them, for the first floor (LAYOUT_POKEMON_CENTER_2F).
 #
 # Read off the sprite (96 x 64 px): a U of cream counter (#ffffc5, a light orange edge line
 # #f6b473 under the top) running from the back wall down both ends (columns 4 and 9) and
@@ -23,6 +25,15 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
+NAME, V = kit.variant({
+    "pc_counter": dict(width=5.8, wings=True),
+    # straight runs of the same counter, 0.8 deep, for the first floor's Cable Club desks
+    # (LAYOUT_POKEMON_CENTER_2F row 3) and its low grey gates
+    "counter_run_1": dict(width=1.05, wings=False),
+    "counter_run_2": dict(width=2.0, wings=False),
+    "counter_run_3": dict(width=3.0, wings=False),
+    "counter_gate": dict(width=0.95, wings=False, gate=True),
+})
 OUT, BLEND = kit.cli()
 kit.reset()
 
@@ -40,8 +51,8 @@ M = {k: kit.material(k, base=c, rough=r) for k, (c, r) in {
     "pad_rim": ("#d8d8cc", 0.5),
 }.items()}
 
-X0, X1 = -2.9, 2.9
-YF, YB = -1.15, 1.15       # front and back
+X0, X1 = -V["width"] / 2, V["width"] / 2
+YF, YB = (-1.15, 1.15) if V["wings"] else (-0.4, 0.4)       # front and back
 BAR = 0.75                 # depth of the front bar, width of the side wings
 H = 0.95                   # top height
 TOP_T = 0.07               # the top's thickness, overhanging by OH
@@ -59,11 +70,22 @@ def block(name, x0, y0, x1, y1):
     return out
 
 
-parts += block("bar", X0, YF, X1, YF + BAR)
-parts += block("wing_l", X0, YF + BAR, X0 + BAR, YB)
-parts += block("wing_r", X1 - BAR, YF + BAR, X1, YB)
+if V.get("gate"):
+    # a low grey gate: a frame of two posts and a rail, closed by a panel
+    gate = kit.material("gate", base="#b4b4c4", rough=0.35, metal=0.3)
+    parts += [B("post_l", (X0, YF, 0), (X0 + 0.1, YB, 0.75), M["kick"]),
+              B("post_r", (X1 - 0.1, YF, 0), (X1, YB, 0.75), M["kick"]),
+              B("panel", (X0 + 0.1, -0.08, 0.1), (X1 - 0.1, 0.08, 0.62), gate),
+              B("rail", (X0, YF + 0.05, 0.62), (X1, YB - 0.05, 0.7), gate, bevel=0.02, segments=2)]
+    ob = kit.join(parts, NAME)
+    kit.export([ob], NAME, OUT, BLEND)
+    sys.exit(0)
+parts += block("bar", X0, YF, X1, min(YF + BAR, YB))
+if V["wings"]:
+    parts += block("wing_l", X0, YF + BAR, X0 + BAR, YB)
+    parts += block("wing_r", X1 - BAR, YF + BAR, X1, YB)
 # scallops: shallow dark recesses along the foot of the front, a tile apart
-n = 6
+n = max(1, round(V["width"]))
 for i in range(n):
     cx = X0 + (X1 - X0) * (i + 0.5) / n
     parts.append(kit.cylinder(f"scallop{i}", 0.13, 0.02, (cx, YF - 0.006, 0.21), M["scallop"], segments=16, axis="Y"))
@@ -72,7 +94,7 @@ for ob in parts[:4]:
     kit.set_material(ob, M["inner"], kit.faces_where(ob, lambda c, nn: nn.y > 0.9 and c.z < H - TOP_T - 0.01))
 
 # the Poké Balls on the front corners and the pad in the middle
-for sx in (-1, 1):
+for sx in ((-1, 1) if V["wings"] else ()):
     cx, cy = sx * (X1 - 0.4), YF + 0.32
     r = 0.25
     top = kit.sphere(f"ball_top{sx}", r, (cx, cy, H + r * 0.92), M["red"], segments=20, rings=10)
@@ -80,8 +102,9 @@ for sx in (-1, 1):
     parts.append(top)
     parts.append(kit.cylinder(f"ball_band{sx}", r * 1.01, 0.03, (cx, cy, H + r * 0.92), M["band"], segments=20))
     parts.append(kit.cylinder(f"ball_button{sx}", r * 0.3, 0.04, (cx, cy - r * 0.98, H + r * 0.92), M["white"], segments=12, axis="Y"))
-parts.append(B("pad_rim", (-0.36, YF + 0.18, H), (0.36, YF + 0.5, H + 0.015), M["pad_rim"], bevel=0.01, segments=2))
-parts.append(B("pad", (-0.32, YF + 0.21, H + 0.01), (0.32, YF + 0.47, H + 0.022), M["pad"], bevel=0.008, segments=2))
+if V["wings"]:
+  parts.append(B("pad_rim", (-0.36, YF + 0.18, H), (0.36, YF + 0.5, H + 0.015), M["pad_rim"], bevel=0.01, segments=2))
+  parts.append(B("pad", (-0.32, YF + 0.21, H + 0.01), (0.32, YF + 0.47, H + 0.022), M["pad"], bevel=0.008, segments=2))
 
-ob = kit.join(parts, "pc_counter")
-kit.export([ob], "pc_counter", OUT, BLEND)
+ob = kit.join(parts, NAME)
+kit.export([ob], NAME, OUT, BLEND)

@@ -287,6 +287,18 @@ tinted olive), `potted_tree.py` (the round potted trees, scale 1.3) and `rug.py`
 `rug_house_orange` (HOUSE1's peach rug, columns 1-7, rows 3-6). HOUSE2's window has
 curtains on the GBA; it is the plain window here.
 
+### The Pokémon Center's first floor (LAYOUT_POKEMON_CENTER_2F: the Cable Club, 16 maps)
+
+14 x 10 tiles; the ground floor's walls and dotted floor without the Poké Ball
+(`pokemon_center_2f_shell`), with two openings in the back wall (columns 5 and 9) that
+`glass_doorway.py` fills with closed sliding doors. Along row 3 the desks: `pc_counter.py`'s
+straight runs (`counter_run_1/2/3`) and low grey gates (`counter_gate`) at the doors, the
+Storage System PC (`pc_terminal`) at column 3 and a link machine (`link_machine.py`) at
+columns 8 and 12, each in front of a white pillar (`white_pillar.py`). The escalator down
+is the ground floor's; the potted plants and stools along row 9 are the lab's plant and the
+ground floor's stools. The GBA's faint Poké Ball and link-cable outlines on the floor are
+left out. Not in the demo (no warp to it yet).
+
 ### Totals
 
 | Room | Placements | Triangles | Draw surfaces | Texture MP | GLBs |
