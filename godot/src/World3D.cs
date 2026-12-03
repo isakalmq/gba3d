@@ -28,10 +28,10 @@ public partial class World3D : Node3D
     Node3D _tiles = null!;
     Godot.Environment _env = null!;
     DirectionalLight3D _sun = null!;
-    const float SunEnergy = 0.85f, AmbientEnergy = 0.9f;
-    /// <summary>Light scale in modelled rooms: indoors is dimmer than the outdoor sun. At 0.55
-    /// Brendan's floor and rug come out at about the GBA's colours.</summary>
-    const float IndoorLight = 0.55f;
+    /// <summary>Sun and ambient light, the same indoors and out. At this level surfaces come out at
+    /// about the GBA's colours (the models' colours are scaled by GAME_EXPOSURE for it): set on
+    /// the floor and rug of Brendan's room and checked on Littleroot's lab roof and trees.</summary>
+    const float SunEnergy = 0.47f, AmbientEnergy = 0.5f;
     static readonly Color Sky = new(0.55f, 0.72f, 0.9f);
     readonly Dictionary<int, Person> _people = new();
     int _builtVersion = -1;
@@ -56,7 +56,7 @@ public partial class World3D : Node3D
         AddChild(_camera);
         AddChild(_sun = new DirectionalLight3D
         {
-            // Softer sun: a little dimmer and warmer, with lighter, blurred shadows.
+            // Soft sun: dim and a little warm, with lighter, blurred shadows.
             RotationDegrees = new Vector3(-55, 35, 0), LightEnergy = SunEnergy, LightColor = new Color(1f, 0.97f, 0.9f),
             ShadowEnabled = true, ShadowOpacity = 0.6f, ShadowBlur = 2f,
         });
@@ -175,14 +175,10 @@ public partial class World3D : Node3D
         if (LoadRoom(Session.Snapshot.MapName) is { } room)
         {
             _env.BackgroundColor = Colors.Black;
-            _sun.LightEnergy = SunEnergy * IndoorLight;
-            _env.AmbientLightEnergy = AmbientEnergy * IndoorLight;
             BuildRoom(room);
             return;
         }
         _env.BackgroundColor = Sky;
-        _sun.LightEnergy = SunEnergy;
-        _env.AmbientLightEnergy = AmbientEnergy;
         var d = Session.Host.Data;
         // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
         var batches = new Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)>

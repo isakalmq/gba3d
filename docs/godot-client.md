@@ -185,10 +185,11 @@ is `assets/interior/rooms/<MAP>.json`, named by the bridge's map name (for examp
 `LITTLEROOT_TOWN_BRENDANS_HOUSE_2F`). It lists the pieces (`assets/interior/<name>.glb`)
 with their position in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], as for the
 tiles) and their turn about Y. When the grid is rebuilt, `World3D` looks for the map's
-room file. If there is one, it places the pieces, draws no tile boxes, makes the background
-black (the dark around a room) and dims the sun and ambient light to `IndoorLight`. At
-0.55, the floor and rug of Brendan's room come out close to the GBA's colours. The
-collision, warps and people still come from the game as everywhere else.
+room file. If there is one, it places the pieces, draws no tile boxes and makes the
+background black (the dark around a room). The light is the same indoors and out: at
+`World3D`'s sun and ambient levels, the floor and rug of Brendan's room and the lab's roof
+and trees outside come out close to the GBA's colours. The collision, warps and people
+still come from the game as everywhere else.
 
 The room files are written by the interior tooling, not by hand:
 
