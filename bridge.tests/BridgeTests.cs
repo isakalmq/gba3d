@@ -292,6 +292,32 @@ public class BridgeTests
     }
 
     [Fact]
+    public void MaysHouseIsBrendansMirroredWithItsOwnRoom()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var seen = new List<FrameResult>();
+        // from the start, right to below May's door and up into it
+        Until(host, Keys.Right, s => s.Player is { X: 14 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.Mode != Mode.Overworld, seen);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);
+        Assert.Equal("LITTLEROOT_TOWN_MAYS_HOUSE_1F", host.Snapshot.MapName);
+        Assert.Equal((6, 7), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+        Assert.Equal(host.Data.Mb["MB_SOUTH_ARROW_WARP"], host.Grid!.BehaviorAtMap(6, 7));
+        // the stairs are at the top left, mirroring Brendan's
+        Until(host, Keys.Up, s => s.Player is { Y: 1, Moving: false }, seen);
+        Until(host, Keys.Left, s => s.Player is { X: 2 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.Mode != Mode.Overworld, seen);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);
+        Assert.Equal("LITTLEROOT_TOWN_MAYS_HOUSE_2F", host.Snapshot.MapName);
+        Assert.Equal((9, 8), host.Grid!.MapBounds);
+        Assert.Equal((1, 2), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+        Assert.NotEqual(0, host.Grid.CollisionAt(4, 2));    // the TV, mirrored onto the same column
+        Assert.NotEqual(0, host.Grid.CollisionAt(7, 4));    // the bed
+    }
+
+    [Fact]
     public void ScreenFadeCoversTheWholeWarp()
     {
         var host = new EmeraldHost(FakeEmerald.Demo());
