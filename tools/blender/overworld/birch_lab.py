@@ -6,8 +6,9 @@
 # writes godot/assets/littleroot/birch_lab.glb (then run `make godot` to import it);
 # tools/blender/interior/preview.py renders it for review (use --outdoor). It stands in
 # the same town as tools/blender/littleroot_house.py and follows its style: flat colours
-# from the GBA palette, real roof tiles as geometry, no textures. Everything is joined into
-# one object (one surface per material).
+# from the GBA palette, real roof tiles as geometry, no image files. The building is one
+# object (one surface per material), the chimney another: only it is textured (cement, made
+# here) and so only it carries UVs.
 #
 # Read off the sprite (112 x 80 px; X below is the model's, 16 px per tile):
 #   front wall, from the left: a square slate corner pillar (X -3.38 .. -3.0, lit #9c9cb5)
@@ -24,38 +25,43 @@
 #     wainscot (boards 4 px wide, a light line on each, darker at the foot), a navy plinth
 #     line and a grey footing; under the eave a slate band in shadow.
 #   roof: a navy eave line on a slate fascia; nine rows of olive tiles (#a5ad7b / #bdbd84)
-#     in a straight grid, two per tile across, grey joints (#84848c); above them a strip
-#     (navy line, olive with a row of navy dashes, pale, white) and then a band of pale
-#     panels (#d6dead, a white edge on each, olive bars) right under the top edge. The
-#     dashes are vent slots in a flashing apron, the white line the skylight's sill and the
-#     pale band a frosted-glass skylight that runs the length of the ridge.
-#   vent over columns 4-5: a squat slate housing with sloped sides carrying a short, wide
-#     round duct; the duct's thick light rim is four segments with seams front, back, left
-#     and right; dark inside.
+#     in a straight grid, two per tile across, grey joints (#84848c); along the top edge a
+#     strip (navy line, olive with a row of navy dashes, pale, white) and a band of pale
+#     panels (#d6dead, a white edge on each, olive bars). The sprite draws this ridge on the
+#     front slope, as if seen from straight above; here it sits on the peak as a ridge vent:
+#     navy drip edges, vent slots in its olive sides, a pale kerb and white sill, and the
+#     frosted panels on its top, the same on both sides.
+#   vent over columns 4-5: a squat housing with sloped sides carrying a short, wide round
+#     duct; the duct's thick light rim is four segments with seams front, back, left and
+#     right. It is hollow: inside, the far wall catches the light and the bottom is dark.
+#
+# The roof is a plain gable, 33 degrees like the house's main roof, with its ridge over the
+# middle of the footprint and the same tiles on both slopes. The vent is a chimney astride
+# the ridge, open down to the roof deck (0.56 deep), so the game camera (60 degrees down)
+# sees its far wall and a dark floor as the sprite draws them. It is matte cement
+# (roughness 1) with a tileable texture generated here (mottling, grain, pores and specks),
+# so there is no image file to keep.
 #
 # Proportions are set for World3D's camera (60 degrees down, 40 degree fov, framing 10
 # rows), compared with the GBA screen with the player on the door step: there the GBA
-# shows the wall 1.75 tiles and the roof 3.2 tiles tall (wall/roof 55%), the house 28%.
-# A 60 degree camera shows any wall short and any roof deep, so the eaves are high (2.7,
-# the house has 2.2) and overhang the front wall by only 0.09, and the ridge is low (3.85)
-# and forward: on screen the wall/roof is about 40% and the top ends 5.8 tiles above the
-# player (GBA 5.4, the house 5.8). The roof is not a symmetric gable: the front slope
-# (20.5 degrees) rises to a ridge 2.6 tiles behind the front wall (Y 0.75), and the back
-# slope (about 51 degrees, its eave at 2.3) falls steeper than the camera looks down, so
-# it stays out of sight and the skylight is the top of the building, as in the sprite,
-# instead of a band of back-slope tiles as on the house. The sides carry the asymmetric
-# gable; the back, which the game never shows, is plain.
+# shows the wall 1.75 tiles and the roof 3.2 tiles tall. A 60 degree camera shows any
+# wall short and any roof deep, so the eaves are high (2.6, the house has 2.2) and barely
+# overhang the walls. A gable under 60 degrees shows its back slope too, so the back eave
+# is the top of the building on screen, about 5.4 rows above the foot of the front wall
+# (the sprite is 5).
 #
 # Units are tiles. Origin: the middle of the 7 x 4 building footprint (columns 3-9, rows
 # 13-16; row 12 is roof the player walks behind) at ground level; the front faces -Y.
 #   X [-3.5, 3.5], Y [-2, 2]; the door is column 7, X [0.5, 1.5], as on the house.
-#   walls at X +-3.33 and Y +-1.88, eaves and verges at the footprint's edges.
+#   walls at X +-3.33 and Y +-1.88, eaves and verges at the footprint's edges, the ridge
+#   at Y 0.
 import math
 import os
 import sys
 
 import bmesh
 import bpy
+import numpy as np
 from mathutils import Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
@@ -68,21 +74,70 @@ UP = Vector((0, 0, 1))
 
 # -- materials (sRGB as the sprite has them, roughness) -------------------------------------
 PALETTE = {
-    "plaster": ("#ced6ef", 0.85),     # walls, columns, the vent's rim
+    "plaster": ("#ced6ef", 0.85),     # walls, columns
     "khaki": ("#bdbd84", 0.8),        # bricks, wainscot boards, the tiles' noses
-    "tile": ("#b0b47e", 0.75),        # every third roof tile, a shade lighter
-    "olive": ("#a5ad7b", 0.75),       # roof tiles, skirting, skylight bars, door panel
-    "pillar": ("#9c9cb5", 0.7),       # corner pillars, sills, step, vent housing
-    "slate": ("#636b7b", 0.7),        # band under the eave, fascia, porch, vent duct
-    "navy": ("#424a6b", 0.6),         # frames, plinth, eave line, groove cores, vent inside
+    "olive": ("#a5ad7b", 0.75),       # roof tiles, skirting, the ridge vent, door panel
+    "pillar": ("#9c9cb5", 0.7),       # corner pillars, sills, step
+    "slate": ("#636b7b", 0.7),        # band under the eaves, fascia, barge boards, porch
+    "navy": ("#424a6b", 0.6),         # frames, plinth, eave line, vent slots, the chimney's bottom
     "grey": ("#84848c", 0.9),         # roof deck (the tile joints), footing, kick plate
     "glass": ("#6bbdc6", 0.12),
     "glass_light": ("#a5d6e7", 0.15),
     "green": ("#73ad39", 0.6),        # awnings, door
-    "white": ("#efeff7", 0.5),        # skylight sill and highlights, awning edges
-    "frosted": ("#d6dead", 0.35),     # skylight panels, wainscot battens, lock plate
+    "white": ("#efeff7", 0.5),        # ridge vent sill and panel edges, awning edges
+    "frosted": ("#d6dead", 0.35),     # ridge vent panels and kerb, wainscot battens, lock plate
 }
 MAT = {k: kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
+
+
+def cement_texture(path, n=256, seed=11):
+    """A tileable grey cement texture (sRGB): soft mottling, a fine sandy grain, small dark
+    pores and a few light specks. Saved as a JPEG; returns its mean in linear light."""
+    rng = np.random.default_rng(seed)
+    f = np.fft.fftfreq(n)
+    fr = np.hypot(*np.meshgrid(f, f))
+    fr[0, 0] = 1.0
+
+    def noise(beta):
+        """Unit-variance noise with a 1/f^beta power spectrum; periodic, so it tiles."""
+        spec = fr ** (-beta / 2)
+        spec[0, 0] = 0.0
+        x = np.real(np.fft.ifft2(np.fft.fft2(rng.standard_normal((n, n))) * spec))
+        return (x - x.mean()) / x.std()
+
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+
+    def dots(count, r0, r1):
+        out = np.zeros((n, n), np.float32)
+        for cx, cy, r in zip(rng.uniform(0, n, count), rng.uniform(0, n, count), rng.uniform(r0, r1, count)):
+            dx = (xx - cx + n / 2) % n - n / 2
+            dy = (yy - cy + n / 2) % n - n / 2
+            out = np.maximum(out, np.clip(1.0 - np.hypot(dx, dy) / r, 0.0, 1.0))
+        return out
+
+    v = 0.88 + 0.022 * noise(2.6) + 0.025 * noise(0.8)
+    v = v - 0.3 * dots(240, 0.8, 1.9) + 0.07 * dots(160, 0.6, 1.3)
+    v = np.clip(v, 0.0, 1.0).astype(np.float32)
+    img = bpy.data.images.new("cement", n, n)
+    img.pixels = np.dstack([v, v, v, np.ones_like(v)]).ravel()
+    img.filepath_raw = path
+    img.file_format = "JPEG"
+    img.save(quality=90)
+    return float(np.where(v <= 0.04045, v / 12.92, ((v + 0.055) / 1.055) ** 2.4).mean())
+
+
+def tint_for(target, mean_lin):
+    """The tint that brings a texture whose linear mean is mean_lin to the sRGB target."""
+    def srgb(v):
+        return 12.92 * v if v <= 0.0031308 else 1.055 * v ** (1 / 2.4) - 0.055
+    return tuple(round(255 * min(1.0, srgb(v / mean_lin))) for v in kit.rgb(target))
+
+
+# the chimney: matte cement, one generated texture tinted per part (bump: pores in relief)
+CEMENT_TEX = os.path.join(kit._TMP, "cement.jpg")
+CEMENT_MEAN = cement_texture(CEMENT_TEX)
+for k, (c, bump) in {"cement": ("#c6c9cf", 3.0), "cement_inner": ("#979aa3", 0.0)}.items():
+    MAT[k] = kit.material(k, tex=CEMENT_TEX, tint=tint_for(c, CEMENT_MEAN), rough=1.0, bump=bump)
 
 
 # -- mesh builder: everything goes into one bmesh ---------------------------------------------
@@ -180,6 +235,27 @@ class Mesh:
             f.material_index = mi
         bmesh.ops.recalc_face_normals(self.bm, faces=new)
 
+    def plate_with_hole(self, cx, cy, hx, hy, z, r, mat, segs=32):
+        """A horizontal rectangle (half sizes hx, hy) at height z, facing up, with a round
+        hole of radius r: each hole vertex is joined to its spoke's end on the rectangle,
+        and the corners go in between."""
+        mi = self._mi(mat)
+        corners = sorted((math.atan2(sy * hy, sx * hx) % math.tau, (sx, sy)) for sx in (-1, 1) for sy in (-1, 1))
+        inner, outer = [], []
+        for k in range(segs):
+            a = math.tau * k / segs
+            c, s = math.cos(a), math.sin(a)
+            t = min(hx / abs(c) if abs(c) > 1e-9 else 1e9, hy / abs(s) if abs(s) > 1e-9 else 1e9)
+            inner.append(self.bm.verts.new((cx + r * c, cy + r * s, z)))
+            outer.append(self.bm.verts.new((cx + t * c, cy + t * s, z)))
+        for k in range(segs):
+            a0, a1 = math.tau * k / segs, math.tau * (k + 1) / segs
+            mid = [self.bm.verts.new((cx + sx * hx, cy + sy * hy, z)) for a, (sx, sy) in corners if a0 < a < a1]
+            ring = [inner[k], outer[k]] + mid + [outer[(k + 1) % segs], inner[(k + 1) % segs]]
+            if newell([v.co for v in ring]).z < 0:
+                ring.reverse()
+            self.bm.faces.new(ring).material_index = mi
+
     def build(self, name):
         me = bpy.data.meshes.new(name)
         self.bm.normal_update()
@@ -227,7 +303,7 @@ class Wall:
 
 # -- dimensions ---------------------------------------------------------------------------------
 EX = 3.5                          # verges: the footprint's sides
-EYF, EYB = 1.97, 2.0              # front and back eaves (the front barely overhangs the wall)
+EY = 1.97                         # eaves, front and back: they barely overhang the walls
 SX, FY = 3.33, 1.88               # wall faces
 PX0, PX1 = 3.0, 3.38              # corner pillars (|X|); they stand 0.05 proud of both walls
 PY0, PY1 = FY - 0.33, FY + 0.05
@@ -236,75 +312,55 @@ DOOR0, DOOR1 = 0.5, 1.5           # the door frame: column 7
 FOOT, PLINTH, SKIRT, WAIN = 0.05, 0.15, 0.28, 0.70
 SILL, WIN_TOP = 0.96, 1.92        # window frames
 DOOR_TOP = 2.00                   # outside of the door frame; the leaf is 1.86 tall
-LINTEL, BAND_TOP = 2.38, 2.66     # the slate band under the eave (front and sides)
-BACK_LINTEL = 2.02                # the back eave is lower: its band starts here
+LINTEL = 2.30                     # the slate band under the eaves starts here
 
-EAVE_Z, EAVE_ZB = 2.70, 2.30      # top of the roof deck at the front and back eaves
-Y_R = 0.75                        # the ridge, 2.6 behind the front wall
-TOP_Z = 3.85                      # top of the skylight at the ridge
+EAVE_Z = 2.60                     # top of the roof deck at the eaves
+PITCH = 33.0                      # both slopes, as the house's main roof
+P = math.radians(PITCH)
 DECK = 0.08
 TILE_T = 0.035
 TILE_JOINT, TILE_LIP = 0.04, 0.055   # grey joint under each row, light nose at each tile's foot
-SKY_W = 0.12                      # how far the skylight stands off the roof plane
-PANEL_ROWS, PANEL_ROW = 3, 0.15
-COLS = 14                         # tiles and skylight panels across: two per map tile
+COLS = 14                         # tiles and ridge vent panels across: two per map tile
 COL_W = 6.9 / COLS
 TILE_GAP = 0.036
-ROWS = 9
+ROWS = 8                          # tile rows on each slope
 
 
-def _pitch():
-    """Front pitch that puts the skylight's top at TOP_Z over the ridge."""
-    lo, hi = 5.0, 45.0
-    for _ in range(50):
-        p = (lo + hi) / 2
-        r = math.radians(p)
-        z = EAVE_Z + (Y_R + EYF) * math.tan(r) + (SKY_W + 0.02) * math.cos(r)
-        lo, hi = (p, hi) if z < TOP_Z else (lo, p)
-    return (lo + hi) / 2
-
-
-PITCH = _pitch()
-P = math.radians(PITCH)
-F = Frame((0, -EYF, EAVE_Z), (0, -1, 0), PITCH)
-V_R = (Y_R + EYF) / math.cos(P)                    # ridge, along the front slope
-Z_TOP = F.at(0, V_R, SKY_W + 0.02).z
-V_P0 = V_R - 0.05 - PANEL_ROWS * PANEL_ROW        # bottom of the panels
-V_S = V_P0 - 0.17                                  # bottom of the skylight (pale kerb, white sill)
-V_A = V_S - 0.20                                   # flashing apron with the vent slots
-ROW = V_A / ROWS                                   # tiles below it
-Q = math.degrees(math.atan((Z_TOP - 0.02 - EAVE_ZB) / (EYB - Y_R)))   # back slope
-QR = math.radians(Q)
-B = Frame((0, EYB, EAVE_ZB), (0, 1, 0), Q)
-V_RB = (EYB - Y_R) / math.cos(QR)
-
-# the vent: a housing on the front slope over columns 4-5, the duct standing on it
-VX, VY = -1.53, -0.20              # duct axis
-R_BODY, R_OUT, R_IN = 0.60, 0.68, 0.36
-HOUSE_W = 0.34                     # housing height off the roof plane
-HOUSE_K = 0.12                     # its sides slope in this much
-
-
-def v_of(y):
-    return (y + EYF) / math.cos(P)
-
-
-VH0, VH1 = v_of(VY - R_BODY) - 0.2, v_of(VY + R_BODY) + 0.2
-HU0, HU1 = VX - 0.92, VX + 0.92
-Z_HOUSE_BACK = F.at(0, v_of(VY + R_BODY), HOUSE_W).z      # housing top behind the duct
-Z_RIM = Z_HOUSE_BACK + 0.17                                # rim top: level with the ridge on screen
-Z_S = Z_RIM - 0.15                                         # rim bottom
-
-
-def under_housing(u0, u1, v0, v1):
-    return u0 >= HU0 + 0.03 and u1 <= HU1 - 0.03 and v0 >= VH0 + 0.03 and v1 <= VH1 + 0.1
+def roof_z(y):
+    """Top of the roof deck over y."""
+    return EAVE_Z + (EY - abs(y)) * math.tan(P)
 
 
 def deck_under(y):
-    """Z of the underside of the roof deck at y (front slope up to the ridge, back slope after)."""
-    if y <= Y_R:
-        return EAVE_Z + (y + EYF) * math.tan(P) - DECK / math.cos(P)
-    return EAVE_ZB + (EYB - y) * math.tan(QR) - DECK / math.cos(QR)
+    return roof_z(y) - DECK / math.cos(P)
+
+
+Z_R = roof_z(0)                   # the deck at the ridge
+BAND_TOP = deck_under(FY) - 0.005
+V_R = EY / math.cos(P)            # eave to ridge along a slope
+
+# the ridge vent along the peak: CAP_A either side of the ridge, sides CAP_H over the deck
+CAP_A, CAP_H, CAP_PITCH = 0.42, 0.32, 12.0
+Z_CF = roof_z(CAP_A)              # the deck at its sides
+Z_CS = Z_CF + CAP_H               # top of its sides
+Z_CP = Z_CS + CAP_A * math.tan(math.radians(CAP_PITCH))   # its peak
+V_CAP = (EY - CAP_A) / math.cos(P)                         # its sides, along a slope
+ROW = V_CAP / ROWS
+PANEL_ROWS = 3
+
+# the chimney astride the ridge over columns 4-5: a housing with leaning sides, a drum with a
+# thick rim on it, open down to just over the deck
+VX = -1.53                         # its axis, on the ridge
+HX, HY, HK = 0.92, 0.80, 0.12      # housing half sizes at the roof, how far its sides lean in
+Z_HB = roof_z(HY) - 0.06           # housing bottom (buried in the roof)
+Z_HT = Z_R + 0.28                  # housing top
+HU0, HU1 = VX - HX, VX + HX
+H_IN = HK * (Z_CP - Z_HB) / (Z_HT - Z_HB)   # how far in its sides are at the ridge vent's peak
+R_TUBE, R_HOLE, R_BODY, R_IN, R_OUT = 0.37, 0.45, 0.60, 0.36, 0.68
+Z_S = Z_HT + 0.14                  # drum top, rim bottom
+Z_RIM = Z_S + 0.15
+Z_FLOOR = Z_R + 0.01
+Z_SOOT = Z_FLOOR + 0.22            # dark below this inside
 
 
 m = Mesh()
@@ -316,8 +372,8 @@ LEFT = Wall((-SX, 0, 0), (-1, 0, 0))      # a = -Y
 
 # -- body: plaster solids under the roof, the door bay set back ------------------------------
 def body(x0, x1, y0):
-    zf, zr, zb = deck_under(y0) - 0.01, deck_under(Y_R) - 0.02, deck_under(FY) - 0.01
-    m.prism([(x0, y0, 0), (x0, FY, 0), (x0, FY, zb), (x0, Y_R, zr), (x0, y0, zf)], (x1 - x0, 0, 0), "plaster")
+    zf, zr, zb = deck_under(y0) - 0.01, deck_under(0) - 0.02, deck_under(FY) - 0.01
+    m.prism([(x0, y0, 0), (x0, FY, 0), (x0, FY, zb), (x0, 0, zr), (x0, y0, zf)], (x1 - x0, 0, 0), "plaster")
 
 
 body(-SX, BAY0, -FY)
@@ -325,23 +381,12 @@ body(BAY0, BAY1, -FY + BAY_D)
 body(BAY1, SX, -FY)
 m.box((BAY0, -FY - 0.025, LINTEL), (BAY1, -FY + BAY_D, deck_under(-FY) - 0.01), "slate")    # over the bay
 
-# footing, plinth, the band under the eave
+# footing, plinth, the band under the eaves
 m.box((-PX1 - 0.04, -PY1 - 0.04, 0), (PX1 + 0.04, PY1 + 0.04, FOOT), "grey")
 for w, a0, a1 in ((FRONT, -PX0, BAY0), (FRONT, BAY1, PX0), (BACK, -PX0, PX0), (RIGHT, -PY0, PY0), (LEFT, -PY0, PY0)):
     w.box(m, a0, a1, FOOT, PLINTH, -0.02, 0.025, "navy", open_back=True)
-FRONT.box(m, -SX, SX, LINTEL, BAND_TOP, -0.02, 0.025, "slate", open_back=True)
-BACK.box(m, -SX, SX, BACK_LINTEL, deck_under(FY) - 0.01, -0.02, 0.025, "slate", open_back=True)
-
-
-def y_under(z):
-    """Where the back slope's underside comes down to z."""
-    return min(FY, EYB - (z + DECK / math.cos(QR) - EAVE_ZB) / math.tan(QR) - 0.01)
-
-
-for sx in (-1, 1):    # side bands, cut by the back slope
-    x0, x1 = sorted((sx * (SX - 0.02), sx * (SX + 0.025)))
-    m.prism([(x0, -FY, LINTEL), (x0, y_under(LINTEL), LINTEL), (x0, y_under(BAND_TOP), BAND_TOP),
-             (x0, -FY, BAND_TOP)], (x1 - x0, 0, 0), "slate")
+for w, a in ((FRONT, SX), (BACK, SX), (RIGHT, FY), (LEFT, FY)):
+    w.box(m, -a, a, LINTEL, BAND_TOP, -0.02, 0.025, "slate", open_back=True)
 
 
 # -- wainscot: khaki boards with a light line at each board's left edge, darker at the foot --
@@ -400,7 +445,7 @@ for sx in (-1, 1):
     for sy in (-1, 1):
         x0, x1 = sorted((sx * PX0, sx * PX1))
         y0, y1 = sorted((sy * PY0, sy * PY1))
-        top = BAND_TOP if sy < 0 else deck_under(y1) - 0.01
+        top = BAND_TOP
         m.box((x0 + 0.025, y0 + 0.025, 0), (x1 - 0.025, y1 - 0.025, top), "navy")
         z = 0.0
         for g0, g1 in [g for g in GROOVES if g[1] < top] + [(top, top)]:
@@ -454,7 +499,7 @@ m.box((BAY1 - 0.015, -FY - 0.02, FOOT), (BAY1, YB, LINTEL), "slate")
 for x in (0.125, 0.375, 1.625, 1.875):
     m.box((x - 0.065, -FY - 0.02, PLINTH), (x + 0.065, -FY + 0.11, LINTEL), "plaster")
     m.box((x - 0.075, -FY - 0.03, FOOT), (x + 0.075, -FY + 0.12, PLINTH), "navy")
-m.box((0.42, -EYF - 0.02, 0), (1.58, YB, 0.08), "pillar")                       # step
+m.box((0.42, -EY - 0.02, 0), (1.58, YB, 0.08), "pillar")                       # step
 # door: navy frame, green leaf with a grey lower panel, glass slit and pull bar on the right
 m.box((DOOR0, YB - 0.03, FOOT), (DOOR1, YB - 0.01, DOOR_TOP), "navy")
 for x0, x1, z0, z1 in ((DOOR0, DOOR0 + 0.0625, FOOT, DOOR_TOP), (DOOR1 - 0.0625, DOOR1, FOOT, DOOR_TOP),
@@ -471,122 +516,131 @@ m.box((0.585, YB - 0.07, 0.88), (0.705, YB - 0.06, 1.0), "navy")                
 m.box((0.6, YB - 0.095, 0.895), (0.69, YB - 0.07, 0.985), "frosted")
 m.box((DOOR0, YB - 0.05, DOOR_TOP), (DOOR1, YB - 0.01, LINTEL), "olive")            # panel above
 
-# -- roof ------------------------------------------------------------------------------------
-# decks: grey, showing between the tiles as the sprite's joints
-m.fbox(F, -EX, EX, 0, V_R, -DECK, 0, "grey")
-m.fbox(B, -EX, EX, 0, V_RB, -DECK, 0, "grey")
+
+# -- roof: a gable with the same tiles on both slopes ------------------------------------------
+F = Frame((0, -EY, EAVE_Z), (0, -1, 0), PITCH)     # u = X
+B = Frame((0, EY, EAVE_Z), (0, 1, 0), PITCH)       # u = -X
+m.fbox(F, -EX, EX, 0, V_R, -DECK, 0, "grey")       # decks: grey, showing between the tiles as joints
+m.fbox(B, -EX, EX, 0, V_R, -DECK, 0, "grey")
 
 
-def tiles(f, rows, row, v_end, skip=None, nose=True):
+def tiles(f, sx):
     """Flat tiles in a straight grid (the joints line up row to row, as in the sprite) with
-    the grey deck showing between them; each has a raised light nose along its foot."""
-    for i in range(rows):
-        v0 = i * row + TILE_JOINT
-        v1 = min((i + 1) * row, v_end)
+    the grey deck showing between them; each has a raised light nose along its foot. sx is
+    the sign of X along the slope's u. Tiles the chimney housing covers are left out."""
+    v_h = (EY - HY + 0.1) / math.cos(P)
+    for i in range(ROWS):
+        v0, v1 = i * ROW + TILE_JOINT, (i + 1) * ROW
         for j in range(COLS):
             u0 = -EX + 0.05 + j * COL_W + TILE_GAP / 2
             u1 = u0 + COL_W - TILE_GAP
-            if skip and skip(u0, u1, v0, v1):
+            x0, x1 = sorted((sx * u0, sx * u1))
+            if v0 >= v_h and x0 >= HU0 + 0.1 and x1 <= HU1 - 0.1:
                 continue
-            body = "tile" if (i + j) % 3 == 0 else "olive"
-            if nose:
-                m.fbox(f, u0, u1, v0 + TILE_LIP, v1, 0.0, TILE_T, body)
-                m.fbox(f, u0, u1, v0, v0 + TILE_LIP, 0.0, TILE_T + 0.012, "khaki")
-            else:
-                m.fbox(f, u0, u1, v0, v1, 0.0, TILE_T, body)
+            m.fbox(f, u0, u1, v0 + TILE_LIP, v1, 0.0, TILE_T, "olive")
+            m.fbox(f, u0, u1, v0, v0 + TILE_LIP, 0.0, TILE_T + 0.012, "khaki")
 
 
-tiles(F, ROWS, ROW, V_A, under_housing)
-NB = max(1, round(V_RB / 0.26))
-tiles(B, NB, V_RB / NB, V_RB, nose=False)
+tiles(F, 1)
+tiles(B, -1)
 
 # eaves: slate fascia with a navy gutter line under it; slate barge boards on the verges
-for sy, ey, ez in ((-1, EYF, EAVE_Z), (1, EYB, EAVE_ZB)):
-    y0, y1 = sorted((sy * (ey + 0.02), sy * (ey - 0.05)))
-    m.box((-EX - 0.045, y0, ez - 0.15), (EX + 0.045, y1, ez + 0.03), "slate")
-    y0, y1 = sorted((sy * (ey + 0.03), sy * (ey - 0.03)))
-    m.box((-EX - 0.05, y0, ez - 0.18), (EX + 0.05, y1, ez - 0.13), "navy")
+for sy in (-1, 1):
+    y0, y1 = sorted((sy * (EY + 0.02), sy * (EY - 0.05)))
+    m.box((-EX - 0.045, y0, EAVE_Z - 0.15), (EX + 0.045, y1, EAVE_Z + 0.03), "slate")
+    y0, y1 = sorted((sy * (EY + 0.03), sy * (EY - 0.03)))
+    m.box((-EX - 0.05, y0, EAVE_Z - 0.18), (EX + 0.05, y1, EAVE_Z - 0.13), "navy")
 for su in (-1, 1):    # (their faces are staggered: coplanar faces flicker in Godot)
     u0, u1 = sorted((su * (EX - 0.04), su * (EX + 0.03)))
     m.fbox(F, u0, u1, -0.04, V_R + 0.02, -DECK - 0.1, 0.09, "slate")
     u0, u1 = sorted((su * (EX - 0.035), su * (EX + 0.025)))
-    m.fbox(B, u0, u1, -0.04, V_RB + 0.02, -DECK - 0.1, 0.09, "slate")
-    u0, u1 = sorted((su * (EX - 0.06), su * (EX + 0.02)))
-    m.fbox(F, u0, u1, V_S - 0.03, V_R + 0.02, 0.05, SKY_W + 0.05, "slate")   # skylight ends
+    m.fbox(B, u0, u1, -0.04, V_R + 0.02, -DECK - 0.1, 0.09, "slate")
 
-# flashing apron over the top row of tiles: a navy drip edge, olive with a row of vent slots
+
+# ridge vent: an olive ridge along the peak, split by the chimney (its ends buried in the
+# housing), slate end blocks at the verges
+def cap_section(grow=0.0):
+    a = CAP_A + grow
+    return [(-a, Z_CF - 0.06), (-a, Z_CS + grow), (0, Z_CP + 1.5 * grow), (a, Z_CS + grow), (a, Z_CF - 0.06)]
+
+
 SU0, SU1 = -EX + 0.05, EX - 0.05
+for x0, x1 in ((SU0, HU0 + H_IN + 0.04), (HU1 - H_IN - 0.04, SU1)):
+    m.prism([(x0, y, z) for y, z in cap_section()], (x1 - x0, 0, 0), "olive")
+for sx in (-1, 1):
+    x0, x1 = sorted((sx * (EX - 0.07), sx * (EX + 0.04)))
+    m.prism([(x0, y, z) for y, z in cap_section(0.03)], (x1 - x0, 0, 0), "slate")
 
-
-def spans(u0, u1):
-    """[u0, u1] minus the vent housing."""
-    out = []
-    if u0 < HU0:
-        out.append((u0, min(u1, HU0)))
-    if u1 > HU1:
-        out.append((max(u0, HU1), u1))
-    return out
-
-
-for a0, a1 in spans(SU0, SU1):
-    m.fbox(F, a0, a1, V_A - 0.07, V_A + 0.0, 0.02, 0.095, "navy")              # drip edge
-    m.fbox(F, a0, a1, V_A, V_S, 0.02, 0.05, "navy")                          # slot backs
-    m.fbox(F, a0, a1, V_A, V_A + 0.06, 0.05, 0.075, "olive")
-    m.fbox(F, a0, a1, V_A + 0.14, V_S, 0.05, 0.075, "olive")
-for j in range(COLS + 1):                                                  # between the slots
-    c = -EX + 0.05 + j * COL_W
-    for a0, a1 in spans(max(c - COL_W / 4, SU0), min(c + COL_W / 4, SU1)):
-        m.fbox(F, a0, a1, V_A + 0.06, V_A + 0.14, 0.05, 0.075, "olive")
-
-# skylight: a frosted-glass strip along the ridge, raised on an olive body, white sill
-m.fbox(F, SU0, SU1, V_S, V_R + 0.02, -0.02, SKY_W, "olive")
-for a0, a1 in spans(SU0, SU1):
-    m.fbox(F, a0, a1, V_S - 0.02, V_S + 0.1, 0.06, SKY_W + 0.035, "frosted")      # pale kerb
-    m.fbox(F, a0, a1, V_S + 0.06, V_S + 0.13, SKY_W, SKY_W + 0.04, "white")       # sill
-for i in range(PANEL_ROWS):
-    v0 = V_P0 + i * PANEL_ROW
-    for j in range(COLS):
-        u0 = -EX + 0.05 + j * COL_W
-        u1 = u0 + COL_W
-        if u0 >= HU0 - 0.02 and u1 <= HU1 + 0.02 and v0 < VH1:
-            continue
-        m.fbox(F, u0 + 0.03, u1 - 0.03, v0 + 0.02, v0 + PANEL_ROW - 0.02, SKY_W, SKY_W + 0.02, "frosted")
-        m.fbox(F, u0 + 0.03, u0 + 0.08, v0 + 0.02, v0 + PANEL_ROW - 0.02, SKY_W + 0.02, SKY_W + 0.028, "white")
-# ridge cap
-m.box((-EX - 0.045, Y_R - 0.09, Z_TOP - 0.07), (EX + 0.045, Y_R + 0.06, Z_TOP + 0.045), "slate")
+TRIM = ((SU0, HU0 + H_IN), (HU1 - H_IN, SU1))     # its trim runs up to the housing
+V_TOP = CAP_A / math.cos(math.radians(CAP_PITCH))
+PANEL_ROW = (V_TOP - 0.105) / PANEL_ROWS
+for s, f in ((-1, F), (1, B)):
+    side = Wall((0, s * CAP_A, 0), (0, s, 0))                 # a = -s X, like u on the slope
+    top = Frame((0, s * CAP_A, Z_CS), (0, s, 0), CAP_PITCH)   # the vent's top, v up to the peak
+    for x0, x1 in TRIM:
+        a0, a1 = sorted((-s * x0, -s * x1))
+        # foot: a navy drip edge on the top row of tiles; sides: olive with a row of vent
+        # slots (navy behind olive bars), a pale kerb; a white sill along the top edge
+        m.fbox(f, a0, a1, V_CAP - 0.07, V_CAP + 0.01, 0.02, 0.07, "navy")
+        side.box(m, a0, a1, Z_CF + 0.12, Z_CF + 0.22, -0.01, 0.008, "navy", open_back=True)
+        side.box(m, a0, a1, Z_CF + 0.04, Z_CF + 0.13, -0.01, 0.03, "olive", open_back=True)
+        side.box(m, a0, a1, Z_CF + 0.21, Z_CF + 0.255, -0.01, 0.03, "olive", open_back=True)
+        for j in range(COLS + 1):
+            c = -EX + 0.05 + j * COL_W
+            b0, b1 = max(c - COL_W / 4, a0), min(c + COL_W / 4, a1)
+            if b1 - b0 > 0.02:
+                side.box(m, b0, b1, Z_CF + 0.13, Z_CF + 0.21, -0.01, 0.03, "olive", open_back=True)
+        side.box(m, a0, a1, Z_CF + 0.255, Z_CS + 0.005, -0.01, 0.035, "frosted", open_back=True)
+        m.fbox(top, a0, a1, -0.035, 0.06, -0.02, 0.025, "white")
+        # frosted panels, a white edge on each, the olive top showing between them as bars
+        for i in range(PANEL_ROWS):
+            v0 = 0.075 + i * PANEL_ROW
+            for j in range(COLS):
+                u0 = -EX + 0.05 + j * COL_W
+                p0, p1 = max(u0 + 0.03, a0), min(u0 + COL_W - 0.03, a1)
+                if p1 - p0 < 0.08:
+                    continue
+                m.fbox(top, p0, p1, v0 + 0.015, v0 + PANEL_ROW - 0.015, 0.0, 0.02, "frosted")
+                if u0 + 0.03 >= a0:
+                    m.fbox(top, u0 + 0.03, u0 + 0.08, v0 + 0.015, v0 + PANEL_ROW - 0.015, 0.02, 0.028, "white")
+for x0, x1 in TRIM:
+    m.box((x0, -0.06, Z_CP - 0.05), (x1, 0.06, Z_CP + 0.04), "slate")     # ridge line
 
 # gable vents
-for w, a in ((RIGHT, 0.4), (LEFT, -0.4)):
-    w.box(m, a - 0.26, a + 0.26, 2.95, 3.33, -0.01, 0.04, "slate", open_back=True)
-    w.box(m, a - 0.2, a + 0.2, 3.0, 3.28, 0.0, 0.045, "navy", open_back=True)
+for w in (RIGHT, LEFT):
+    w.box(m, -0.26, 0.26, 2.95, 3.33, -0.01, 0.04, "slate", open_back=True)
+    w.box(m, -0.2, 0.2, 3.0, 3.28, 0.0, 0.045, "navy", open_back=True)
     for k in range(3):
         z = 3.03 + k * 0.085
-        w.box(m, a - 0.2, a + 0.2, z, z + 0.04, 0.03, 0.07, "pillar", open_back=True)
+        w.box(m, -0.2, 0.2, z, z + 0.04, 0.03, 0.07, "pillar", open_back=True)
 
-# -- the vent ------------------------------------------------------------------------------------
-# housing: a frustum standing on the slope, its top parallel to the roof
-c = []
-for i in range(8):
-    top = i & 4
-    k = HOUSE_K if top else 0.0
-    u = (HU1 - k) if i & 1 else (HU0 + k)
-    v = (VH1 - k) if i & 2 else (VH0 + k)
-    c.append(F.at(u, v, HOUSE_W if top else -0.03))
-m.hexa(c, "pillar")
-# duct: a short wide drum, dark inside, its thick rounded rim in four segments
-z_base = F.at(0, v_of(VY - R_BODY), HOUSE_W).z - 0.05
-ZF = Z_RIM - 0.5
-m.lathe((VX, VY, 0), [(0.46, z_base), (R_BODY, z_base), (R_BODY, Z_S), (0.46, Z_S)], 0, 360, 32, "slate")
-m.lathe((VX, VY, 0), [(0.38, ZF), (0.46, ZF), (0.46, Z_S - 0.01), (0.38, Z_S - 0.01)], 0, 360, 32, "pillar")
-m.cylinder((VX, VY, ZF - 0.03), (VX, VY, ZF + 0.005), 0.39, "navy", segs=16)
+# -- the chimney: matte cement, hollow ------------------------------------------------------------
+# A mesh of its own, so only it carries UVs (for the cement texture).
+ch = Mesh()
+# housing: a frustum astride the ridge, open at the top; a plate with a round hole closes it
+c = [Vector((VX + (1 if i & 1 else -1) * (HX - (HK if i & 4 else 0)),
+             (1 if i & 2 else -1) * (HY - (HK if i & 4 else 0)), Z_HT if i & 4 else Z_HB)) for i in range(8)]
+ch.hexa(c, "cement", skip=(4, 5))
+ch.plate_with_hole(VX, 0.0, HX - HK, HY - HK, Z_HT, R_HOLE, "cement")
+# drum on the plate; inside it a tube down to just over the deck: cement, sooty (navy, the
+# sprite's dark) in its lower part and on its floor
+ch.lathe((VX, 0, 0), [(R_HOLE + 0.005, Z_HT - 0.03), (R_BODY, Z_HT - 0.03), (R_BODY, Z_S), (R_HOLE + 0.005, Z_S)],
+         0, 360, 32, "cement")
+ch.lathe((VX, 0, 0), [(R_TUBE, Z_SOOT), (R_HOLE - 0.005, Z_SOOT), (R_HOLE - 0.005, Z_S - 0.005), (R_TUBE, Z_S - 0.005)],
+         0, 360, 32, "cement_inner")
+ch.lathe((VX, 0, 0), [(R_TUBE, Z_FLOOR - 0.03), (R_HOLE - 0.005, Z_FLOOR - 0.03), (R_HOLE - 0.005, Z_SOOT),
+                      (R_TUBE, Z_SOOT)], 0, 360, 32, "navy")
+ch.cylinder((VX, 0, Z_FLOOR - 0.03), (VX, 0, Z_FLOOR), R_TUBE + 0.03, "navy", segs=16)
+# the thick rounded rim in four segments, seams front, back, left and right
 RIM = [(R_IN, Z_S + 0.02), (R_IN, Z_RIM - 0.06), (R_IN + 0.04, Z_RIM - 0.015), (0.46, Z_RIM), (0.58, Z_RIM),
        (R_OUT - 0.035, Z_RIM - 0.03), (R_OUT, Z_RIM - 0.09), (R_OUT - 0.005, Z_S + 0.03), (R_OUT - 0.045, Z_S),
        (0.42, Z_S)]
 for k in range(4):
-    m.lathe((VX, VY, 0), RIM, k * 90 + 2.2, (k + 1) * 90 - 2.2, 7, "plaster")
+    ch.lathe((VX, 0, 0), RIM, k * 90 + 2.2, (k + 1) * 90 - 2.2, 7, "cement")
 
 lab = m.build("BirchLab")
-print(f"roof: front pitch {PITCH:.1f} deg, ridge Y {Y_R}, skylight top Z {Z_TOP:.3f}, back pitch {Q:.1f} deg, "
-      f"tile row {ROW:.3f}; vent axis ({VX}, {VY}), rim top {Z_RIM:.2f}, housing v {VH0:.2f}..{VH1:.2f} "
-      f"(apron at {V_A:.2f}, ridge at {V_R:.2f})")
-kit.export([lab], "birch_lab", OUT, BLEND)
+chimney = ch.build("BirchLabChimney")
+kit.uv_box(chimney, scale=0.8)
+print(f"roof: gable {PITCH:.0f} deg, ridge deck Z {Z_R:.3f}, ridge vent peak {Z_CP:.3f}, tile row {ROW:.3f}; "
+      f"chimney axis ({VX}, 0), housing top {Z_HT:.2f}, rim top {Z_RIM:.2f}, depth {Z_RIM - Z_FLOOR:.2f}")
+kit.export([lab, chimney], "birch_lab", OUT, BLEND)

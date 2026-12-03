@@ -41,7 +41,8 @@ Not with a room file: `World3D` dresses the features `MapFeatures` finds in the 
 The props (tree, flowers, sign) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
 per material), with a strict triangle budget, since hundreds of trees are drawn at once.
-The lab is placed as a whole scene, like the house.
+The lab is placed as a whole scene, like the house: the building is one mesh and its chimney
+another, so only the chimney carries the UVs its cement texture needs.
 
 ## Budget
 
@@ -50,7 +51,7 @@ The lab is placed as a whole scene, like the house.
 | tree | at most 1,500 | 3 | none |
 | flowers | at most 1,200 | 4 | none |
 | sign | at most 1,500 | 6 | none |
-| building | at most ~15k | ~14 | none (the house has none either) |
+| building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney: a 256 px cement texture its script generates |
 
 ## Littleroot Town around the lab
 
