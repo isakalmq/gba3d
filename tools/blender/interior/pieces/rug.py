@@ -35,16 +35,23 @@ import kit  # noqa: E402
 #   rug_house_pink   May's 1F (90 x 50 px): pink, with a border of 2 px squares 4 px apart,
 #                    pale and mid pink in turn
 #   rug_pink         May's room (58 x 58 px): the same pink rug, square
+#   door_mat         the orange mat inside the houses' front doors (30 x 15 px): an orange
+#                    edge, a rust line inside it, long orange bars along the top and bottom
+#                    and a dotted pattern at each end on a marigold field
+#   door_mat_red     the red mat inside Birch's lab door (32 x 13 px), a pale pink line
+#                    just inside its edge
 NAME, V = kit.variant({
     "rug": dict(px=(58, 58), style=None),
     "rug_house_blue": dict(px=(90, 50), style="lines", field="#6b94c6", line="#8cbdf7", corner="#bddeff"),
     "rug_house_pink": dict(px=(90, 50), style="dots", field="#d67bad", line="#f7ceef", corner="#e7a5ce"),
     "rug_pink": dict(px=(58, 58), style="dots", field="#d67bad", line="#f7ceef", corner="#e7a5ce"),
+    "door_mat": dict(px=(30, 15), style="mat", field="#ffc64a", line="#c67b52", corner="#e79421", thick=0.02),
+    "door_mat_red": dict(px=(32, 13), style="frame", field="#ce6b6b", line="#ffc6c6", thick=0.02),
 })
 # a touch bigger than the sprite (58 px = 3.625 tiles -> 3.7) so it fills its tiles
 SX, SY = (round(n / 16 + 0.075, 3) for n in V["px"])
 SIZE = SX
-THICK = 0.03
+THICK = V.get("thick", 0.03)
 CORNER_R = 0.05      # plan-view corner radius
 EDGE_BEVEL = 0.013   # rounds the edge: nearly a half-round on the slab
 EDGE_UV = 0.008      # the edge shows the outermost 0.8% of the design: the dark binding
@@ -158,6 +165,22 @@ def drawn_design():
             paint(box(5, pw - 5, ph - 1 - off, ph - off), V["line"])
             paint(box(off, off + 1, 5, ph - 5), V["line"])
             paint(box(pw - 1 - off, pw - off, 5, ph - 5), V["line"])
+    elif V["style"] == "frame":
+        for a, b, c, d in ((1, pw - 1, 1, 2), (1, pw - 1, ph - 2, ph - 1), (1, 2, 1, ph - 1), (pw - 2, pw - 1, 1, ph - 1)):
+            paint(box(a, b, c, d), V["line"])
+    elif V["style"] == "mat":
+        # the orange edge and the rust line inside it
+        for o, col in ((0, V["corner"]), (1, V["line"])):
+            for a, b, c, d in ((o, pw - o, o, o + 1), (o, pw - o, ph - 1 - o, ph - o), (o, o + 1, o, ph - o),
+                               (pw - 1 - o, pw - o, o, ph - o)):
+                paint(box(a, b, c, d), col)
+        # long bars along the top and bottom, a dotted line and orange squares at each end
+        paint(box(9, pw - 9, 3, 4), V["corner"])
+        paint(box(9, pw - 9, ph - 4, ph - 3), V["corner"])
+        for cx, sq in ((3, 6), (pw - 4, pw - 8)):
+            for cy in range(3, ph - 3, 3):
+                paint(box(cx, cx + 1, cy, cy + 2), V["line"])
+                paint(box(sq, sq + 2, cy, cy + 2), V["corner"])
     else:
         # 2 x 2 squares every 4 px, 1 px in from the edge, pale and mid pink in turn
         for i, cx in enumerate(range(1, pw - 2, 4)):
