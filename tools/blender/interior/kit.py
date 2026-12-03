@@ -152,6 +152,26 @@ def matched_tint(tex, target, gain=(1.0, 1.0, 1.0)):
     return tuple(_inv_lin(w / m * g) for w, m, g in zip(want, lin, gain))
 
 
+def neutral_texture(name, level=0.8):
+    """A copy of a texture with its colour taken out (its brightness kept, scaled to a
+    mean of `level`), written to a temp file: a generated fabric or wood made for one
+    colour can then take any other through material(tint=...). Returns the path."""
+    src = load_image(name)
+    w, h = src.size
+    px = np.array(src.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    lum = px[..., :3] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    lum *= level / max(lum.mean(), 1e-6)
+    out = np.concatenate([np.repeat(np.clip(lum, 0, 1)[..., None], 3, -1), np.ones((h, w, 1), np.float32)], -1)
+    base = os.path.splitext(os.path.basename(tex_path(name)))[0] + "_neutral"
+    img = bpy.data.images.new(base, w, h)
+    img.pixels = out.ravel()
+    img.filepath_raw = os.path.join(_TMP, base + ".jpg")
+    img.file_format = "JPEG"
+    img.save(quality=92)
+    bpy.data.images.remove(img)
+    return os.path.join(_TMP, base + ".jpg")
+
+
 def material(name, base="#ffffff", rough=0.6, metal=0.0, tex=None, tint=None, normal=None,
              bump=0.0, rough_tex=None, emission=None, emission_strength=1.0, emission_tex=None,
              alpha_tex=False, double_sided=False):
