@@ -87,8 +87,8 @@ Use the "Brief for one piece" below. Each piece gets its own script in
 For each piece, the loop is:
 
 1. Build it with `kit.py` and export it.
-2. Generate its textures with `texgen.py` (`gpt-image-2.6-flare`; the flare and sunburst
-   variants are the only 2.6 models). Pass the sprite crop as `--ref`, use `--tileable`
+2. Reuse or generate its textures with `texgen.py` (`gpt-image-2.6-flare`; the flare and
+   sunburst variants are the only 2.6 models), following "Keeping texture costs down". Pass the sprite crop as `--ref`, use `--tileable`
    for repeating materials, and keep the `.json` beside each texture.
 3. Render it with `preview.py` (`--wall` for pieces against or on a wall), and look at the
    sheet next to the sprite crop.
@@ -144,6 +144,24 @@ render from the reference photo's angle.
   The `kit.export` lines have them, or sum them over the GLBs.
 - Compare the totals with the README's budget.
 - Update `README.md` Credits if new third-party assets were used.
+
+## Keeping texture costs down
+
+Image generation is paid per image, by quality and size; Brendan's house cost about $5,
+mostly in retries, variants and medium/high quality. For each room:
+
+- **Reuse textures first.** Look in `tools/blender/interior/textures/` (each has its
+  prompt beside it) before generating. Wood grain, plastic, fabric and plaster can be
+  shared between pieces and recoloured with `kit.material(..., tint=...)`.
+- **Generate generic materials once**, at `--quality low` (texgen's default) and 1024x1024,
+  under a generic name (`wood_light.jpg`, not `desk_wood.jpg`), so later rooms reuse them.
+- **Medium or high quality only for art the player looks at**: a painting, a poster, a
+  screen image. One image, no `--n` variants unless the user asks.
+- **Fix models, not textures.** When a piece looks wrong, change its shape and colours
+  before generating new images. Don't regenerate a texture more than once without asking.
+- **Use plain colours where a texture wouldn't show**: small parts, metal, glossy plastic.
+- **Report the spend.** At the end, sum the room's lines in `textures/usage.jsonl` and tell
+  the user how many images were generated, and at what quality.
 
 ## Sequence or parallel
 
