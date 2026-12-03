@@ -86,18 +86,7 @@ SECTION = (58, 58, 78)       # dark slate for the cut edges (the GBA's black bor
 VOID = (10, 10, 14)          # behind the back wall: the GBA's black void over rows 0-1
 
 
-def _inv_lin(f):
-    return 255 * (12.92 * f if f <= 0.0031308 else 1.055 * f ** (1 / 2.4) - 0.055)
-
-
-def matched_tint(tex, target, gain=(1.0, 1.0, 1.0)):
-    """The tint that makes a texture's average colour come out as `target` (sRGB), so a
-    regenerated texture keeps the GBA palette. Returned as sRGB for kit.material()."""
-    img = kit.load_image(tex)
-    px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)[:, :3]
-    lin = np.where(px <= 0.04045, px / 12.92, ((px + 0.055) / 1.055) ** 2.4).mean(0)
-    want = kit.rgb(target)
-    return tuple(_inv_lin(w / m * g) for w, m, g in zip(want, lin, gain))
+matched_tint = kit.matched_tint
 
 
 WOOD_TEX = "room_floor_wood.jpg"

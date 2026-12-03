@@ -137,6 +137,21 @@ def derived_normal(name, strength=4.0, blur=1, invert=False):
 
 
 # -- materials ---------------------------------------------------------------------------
+def _inv_lin(f):
+    return 255 * (12.92 * f if f <= 0.0031308 else 1.055 * f ** (1 / 2.4) - 0.055)
+
+
+def matched_tint(tex, target, gain=(1.0, 1.0, 1.0)):
+    """The tint that makes a texture's average colour come out as `target` (sRGB), so one
+    generated texture (wood, fabric, plastic) can take any of the GBA's colours. Returned
+    as sRGB for material(tint=...)."""
+    img = load_image(tex)
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)[:, :3]
+    lin = np.where(px <= 0.04045, px / 12.92, ((px + 0.055) / 1.055) ** 2.4).mean(0)
+    want = rgb(target)
+    return tuple(_inv_lin(w / m * g) for w, m, g in zip(want, lin, gain))
+
+
 def material(name, base="#ffffff", rough=0.6, metal=0.0, tex=None, tint=None, normal=None,
              bump=0.0, rough_tex=None, emission=None, emission_strength=1.0, emission_tex=None,
              alpha_tex=False, double_sided=False):
