@@ -1,0 +1,25 @@
+{
+  "prompt": "Seamless tileable texture of a rough rock face seen straight on, flat even lighting: chunky angular stone facets and short diagonal cracks, like weathered sandstone, in muted rose-brown and dusty mauve tones (mid #835a5a, dark #624152, light #9c7373, highlights #bd948b), small light flecks on the facet edges. Realistic and detailed. No grass, no sky, no cast shadows, no objects; the rock fills the whole frame edge to edge.",
+  "model": "gpt-image-2.6-flare",
+  "size": "1024x1024",
+  "quality": "low",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 512,
+  "revised_prompt": null,
+  "usage": {
+    "input_tokens": 112,
+    "input_tokens_details": {
+      "image_tokens": 0,
+      "text_tokens": 112
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+      "image_tokens": 824,
+      "text_tokens": 0
+    },
+    "total_tokens": 936
+  },
+  "created": "2026-12-03"
+}
