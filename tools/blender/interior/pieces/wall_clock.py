@@ -1,7 +1,7 @@
 # The wall clock in Brendan's room (over column 5 of LittlerootTown_BrendansHouse_2F) for
 # the 3D layer, built entirely from code:
 #
-#   blender -b --factory-startup -P tools/blender/interior/wall_clock.py [-- OUTDIR] [--blend FILE]
+#   blender -b --factory-startup -P tools/blender/interior/pieces/wall_clock.py [-- OUTDIR] [--blend FILE]
 #
 # writes godot/assets/interior/wall_clock.glb. Tested with Blender 4.5 LTS.
 #
@@ -19,7 +19,7 @@ import math
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
 Z_CENTRE = 1.65

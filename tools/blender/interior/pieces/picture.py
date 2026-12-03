@@ -1,7 +1,7 @@
 # The framed picture on the back wall of Brendan's room (over column 2), as a model for the
 # 3D layer, built from code so it can be tweaked and rebuilt:
 #
-#   blender -b --factory-startup -P tools/blender/interior/picture.py [-- OUTDIR] [--blend FILE]
+#   blender -b --factory-startup -P tools/blender/interior/pieces/picture.py [-- OUTDIR] [--blend FILE]
 #
 # writes godot/assets/interior/picture.glb (then run `make godot` to import it);
 # tools/blender/interior/preview.py renders it for review (with --wall).
@@ -20,7 +20,7 @@
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import bpy  # noqa: E402
 import numpy as np  # noqa: E402
 from mathutils import Vector  # noqa: E402

@@ -1,7 +1,7 @@
 # The orange desk chair in Brendan's room (pushed in at the desk on column 0, row 2), as a
 # model for the 3D layer, built entirely from code:
 #
-#   blender -b --factory-startup -P tools/blender/interior/desk_chair.py
+#   blender -b --factory-startup -P tools/blender/interior/pieces/desk_chair.py
 #
 # writes godot/assets/interior/desk_chair.glb (then run `make godot` to import it). Options
 # after `--`: an output directory, and `--blend FILE` to also save the scene. Render it for
@@ -24,7 +24,7 @@ import sys
 import bmesh
 from mathutils import Matrix, Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
 kit.reset()

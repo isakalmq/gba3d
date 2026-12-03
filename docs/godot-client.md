@@ -31,6 +31,7 @@ godot/           the Godot project
   assets/kenney_nature/  Kenney Nature Kit models (CC0): trees, flowers, bushes, grass, sign
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
   assets/littleroot/   Littleroot's house (built by tools/blender/littleroot_house.py)
+  assets/interior/     interior furniture and room shells (built by tools/blender/interior/pieces/)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line

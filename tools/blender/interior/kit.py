@@ -1,11 +1,11 @@
-# Shared helpers for the interior models (tools/blender/interior/*.py): one script per
-# piece of furniture, each writing godot/assets/interior/<piece>.glb.
+# Shared helpers for the interior models (tools/blender/interior/pieces/*.py): one script
+# per piece of furniture, each writing godot/assets/interior/<piece>.glb.
 #
-#   blender -b --factory-startup -P tools/blender/interior/bed.py [-- OUTDIR] [--blend FILE]
+#   blender -b --factory-startup -P tools/blender/interior/pieces/bed.py [-- OUTDIR] [--blend FILE]
 #
 # A piece script starts with
 #
-#   import os, sys; sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+#   import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 #   import kit
 #   kit.reset()
 #
@@ -516,10 +516,8 @@ def apply_transforms(ob):
 
 def export(objs, name, out=None, blend=None):
     """Write OUT/<name>.glb (modifiers applied, glTF Y-up) and print a summary."""
-    if out is None or blend is None:
-        o2, b2 = cli()
-        out = out or o2
-        blend = blend or b2
+    if out is None:             # a script that didn't call cli() itself
+        out, blend = cli()
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True)

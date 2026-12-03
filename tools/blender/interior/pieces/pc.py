@@ -2,7 +2,7 @@
 # monitor on a desktop case with a floppy drive, two buttons and an orange power light,
 # as the GBA sprite draws it, built from code so it can be tweaked and rebuilt:
 #
-#   blender -b --factory-startup -P tools/blender/interior/pc.py [-- OUTDIR] [--blend FILE]
+#   blender -b --factory-startup -P tools/blender/interior/pieces/pc.py [-- OUTDIR] [--blend FILE]
 #
 # writes godot/assets/interior/pc.glb (see README.md in this folder for the conventions).
 # Origin: the middle of the base, at the bottom of the feet; it stands on the desk top
@@ -17,7 +17,7 @@ import bmesh
 import bpy
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
 kit.reset()

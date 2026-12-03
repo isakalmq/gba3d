@@ -1,7 +1,7 @@
 # Brendan's bed (LittlerootTown_BrendansHouse_2F, column 1, rows 4-5) as a model for the
 # 3D layer, built entirely from code so it can be tweaked and rebuilt:
 #
-#   blender -b --factory-startup -P tools/blender/interior/bed.py
+#   blender -b --factory-startup -P tools/blender/interior/pieces/bed.py
 #
 # writes godot/assets/interior/bed.glb. Options after `--`: an output directory, and
 # `--blend FILE` to also save the scene. tools/blender/interior/preview.py renders it.
@@ -22,7 +22,7 @@ import math
 import os
 import sys
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
 kit.reset()

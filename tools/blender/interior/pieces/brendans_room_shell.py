@@ -1,7 +1,7 @@
 # The shell of Brendan's room (LittlerootTown_BrendansHouse_2F): the plank floor and the
 # walls, built from code so it can be tweaked and rebuilt:
 #
-#   blender -b --factory-startup -P tools/blender/interior/brendans_room_shell.py
+#   blender -b --factory-startup -P tools/blender/interior/pieces/brendans_room_shell.py
 #
 # writes godot/assets/interior/brendans_room_shell.glb (then run `make godot` to import it).
 # Options after `--`: an output directory, and `--blend FILE` to also save the scene.
@@ -29,7 +29,7 @@ import sys
 import bmesh
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
 OUT, BLEND = kit.cli()

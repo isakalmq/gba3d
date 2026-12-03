@@ -1,7 +1,7 @@
 # Brendan's desk (LittlerootTown_BrendansHouse_2F, columns 0-1 against the back wall) for
 # the 3D layer, built entirely from code:
 #
-#   blender -b --factory-startup -P tools/blender/interior/desk.py [-- OUTDIR] [--blend FILE]
+#   blender -b --factory-startup -P tools/blender/interior/pieces/desk.py [-- OUTDIR] [--blend FILE]
 #
 # writes godot/assets/interior/desk.glb. The GBA sprite is a pale wooden desk with a dark
 # apron, covered with a yellow gingham cloth, an open notebook standing on its right half
@@ -27,7 +27,7 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
 OUT, BLEND = kit.cli()

@@ -1,6 +1,6 @@
 # The blue rug in Brendan's room (LittlerootTown_BrendansHouse_2F), built from code:
 #
-#   blender -b --factory-startup -P tools/blender/interior/rug.py [-- OUTDIR] [--blend FILE]
+#   blender -b --factory-startup -P tools/blender/interior/pieces/rug.py [-- OUTDIR] [--blend FILE]
 #
 # writes godot/assets/interior/rug.glb. A soft, hand-tufted wool rug with a bound edge:
 # a 3.7 x 3.7 slab, 0.03 thick, with rounded corners and a rounded edge. The design
@@ -25,7 +25,7 @@ import tempfile
 import bpy
 import numpy as np
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
 SIZE = 3.7           # GBA: 58 px = 3.625 tiles; a touch bigger so it fills its 4 x 4 tiles

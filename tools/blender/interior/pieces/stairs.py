@@ -2,7 +2,7 @@
 # round a doorway in the back wall and, behind it, a stairwell going down to the north,
 # built entirely from code:
 #
-#   blender -b --factory-startup -P tools/blender/interior/stairs.py
+#   blender -b --factory-startup -P tools/blender/interior/pieces/stairs.py
 #
 # writes godot/assets/interior/stairs.glb. Options after `--`: an output directory,
 # `--blend FILE` to also save the scene, and `--preview-wall DIR` to write
@@ -32,7 +32,7 @@ import bpy
 import numpy as np
 from mathutils import Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
 PREVIEW = None

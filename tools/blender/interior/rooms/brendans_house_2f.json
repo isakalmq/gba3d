@@ -1,0 +1,20 @@
+{
+  "map": "LittlerootTown_BrendansHouse_2F",
+  "size": [9, 8],
+  "wall_y": -2.0,
+  "player_tile": [4, 4],
+  "notes": "Rows 0-1 are the back wall seen face-on, so the wall stands on Y = -2 and the floor is rows 2-7. Desk top 0.75. y = null pushes a piece back against the wall; turn is degrees about Z.",
+  "pieces": [
+    {"name": "brendans_room_shell", "at": [0.0, 0.0, 0.0]},
+    {"name": "desk", "at": [1.0, null, 0.0]},
+    {"name": "pc", "at": [0.5, null, 0.75]},
+    {"name": "desk_chair", "at": [0.5, -2.75, 0.0], "turn": -90, "note": "side-on in the sprite, facing east"},
+    {"name": "picture", "at": [2.5, -2.0, 0.0], "note": "a map of Hoenn"},
+    {"name": "game_console", "at": [3.5, null, 0.0]},
+    {"name": "tv", "at": [4.5, null, 0.0]},
+    {"name": "wall_clock", "at": [5.5, -2.0, 0.0]},
+    {"name": "stairs", "at": [7.5, -2.0, 0.0]},
+    {"name": "bed", "at": [1.5, -5.0, 0.0]},
+    {"name": "rug", "at": [6.0, -5.0, 0.0]}
+  ]
+}

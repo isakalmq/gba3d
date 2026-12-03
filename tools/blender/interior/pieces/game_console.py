@@ -1,7 +1,7 @@
 # The game console in Brendan's room (the purple cube left of the TV, with its pad on the
 # floor in front) as a model for the 3D layer, built entirely from code:
 #
-#   blender -b --factory-startup -P tools/blender/interior/game_console.py
+#   blender -b --factory-startup -P tools/blender/interior/pieces/game_console.py
 #
 # writes godot/assets/interior/game_console.glb (then run `make godot` to import it).
 # Options after `--`: an output directory, and `--blend FILE` to also save the scene.
@@ -38,7 +38,7 @@ import bmesh
 import bpy
 from mathutils import Matrix, Quaternion, Vector
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
 kit.reset()

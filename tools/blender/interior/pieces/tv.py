@@ -1,7 +1,7 @@
 # The TV in Brendan's room (and anywhere else the GBA draws this set): a 1990s CRT
 # television on a low cabinet with two frosted pale-blue glass doors, built from code:
 #
-#   blender -b --factory-startup -P tools/blender/interior/tv.py [-- OUTDIR] [--blend FILE]
+#   blender -b --factory-startup -P tools/blender/interior/pieces/tv.py [-- OUTDIR] [--blend FILE]
 #
 # writes godot/assets/interior/tv.glb. tools/blender/interior/preview.py renders it for
 # review (use --wall). Conventions are in tools/blender/interior/README.md.
@@ -24,7 +24,7 @@ import sys
 
 import bmesh
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
 kit.reset()
