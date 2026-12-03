@@ -30,6 +30,14 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
+# desk: Brendan's; desk_may: May's, its mirror image (the notebook on the left, the PC on
+# the right); lab_desk: the same desk with nothing on it, for Birch's lab (its PC, books
+# and papers are separate pieces)
+NAME, V = kit.variant({
+    "desk": dict(mirror=False, notebook=True),
+    "desk_may": dict(mirror=True, notebook=True),
+    "lab_desk": dict(mirror=False, notebook=False),
+})
 OUT, BLEND = kit.cli()
 kit.reset()
 
@@ -239,7 +247,11 @@ for a, b in ((0, 0), (1, 1), (3, 3), (4, 4)):
 # the lip: a bar along the front, a little in front of the pages' bottom edge
 lip_l, lip_r = W_(-0.25, -0.016, -0.006), W_(0.25, -0.016, -0.006)
 book.append(kit.tube("stand_lip", [tuple(lip_l), tuple(lip_r)], R, wire, segments=8))
-parts += book
+if V["notebook"]:
+    parts += book
+else:
+    for o in book:
+        bpy.data.objects.remove(o)
 
 # -- a pencil lying in front of the notebook ---------------------------------------------------
 PR = 0.0048
@@ -254,7 +266,15 @@ rot = Matrix.Translation((0.6, -0.17, DESK_TOP + PR * math.cos(math.pi / 6))) @ 
 for o in pen:
     o.matrix_world = rot @ o.matrix_world
     kit.smooth(o, 35)
-parts += pen
+if V["notebook"]:
+    parts += pen
+else:
+    for o in pen:
+        bpy.data.objects.remove(o)
 
-desk = kit.join(parts, "desk")
-kit.export([desk], "desk", OUT, BLEND)
+desk = kit.join(parts, NAME)
+if V["mirror"]:
+    kit.apply_transforms(desk)
+    desk.data.transform(Matrix.Scale(-1, 4, (1, 0, 0)))
+    desk.data.flip_normals()
+kit.export([desk], NAME, OUT, BLEND)

@@ -57,14 +57,20 @@ SIDE_FROM = 0.45 * BEND               # the lavender side starts this far round 
 
 # -- materials ---------------------------------------------------------------------------
 COTTON = "bed_cotton.jpg"             # generated, tileable, grey: tinted per material
+# bed: Brendan's; bed_may: May's, the same bed with lavender stripes and piping on the
+# turned-back band (the sprite's #bda5e7) instead of the orange ones
+NAME, C = kit.variant({
+    "bed": dict(side="#e3d9f6", stripe="#ffc24a", piping="#a9cdf2", metal="#a2a5c3"),
+    "bed_may": dict(side="#e7def7", stripe="#bda5e7", piping="#bdbdf7", metal="#a2a5c3"),
+})
 M = {
     "white": kit.material("duvet", tex=COTTON, tint="#fcfaff", rough=0.88, bump=1.6),
-    "side": kit.material("duvet_side", tex=COTTON, tint="#e3d9f6", rough=0.88, bump=1.6),
-    "stripe": kit.material("stripe", tex=COTTON, tint="#ffc24a", rough=0.85, bump=1.6),
+    "side": kit.material("duvet_side", tex=COTTON, tint=C["side"], rough=0.88, bump=1.6),
+    "stripe": kit.material("stripe", tex=COTTON, tint=C["stripe"], rough=0.85, bump=1.6),
     "sheet": kit.material("sheet", tex=COTTON, tint="#f3f6fd", rough=0.9, bump=1.2),
     "pillow": kit.material("pillow", tex=COTTON, tint="#f7faff", rough=0.88, bump=1.2),
-    "piping": kit.material("piping", tex=COTTON, tint="#a9cdf2", rough=0.8, bump=1.0),
-    "metal": kit.material("frame", base="#a2a5c3", rough=0.32),
+    "piping": kit.material("piping", tex=COTTON, tint=C["piping"], rough=0.8, bump=1.0),
+    "metal": kit.material("frame", base=C["metal"], rough=0.32),
     "rubber": kit.material("feet", base="#55556a", rough=0.75),
 }
 TEX_REPEAT = 0.45                     # the weave repeats every this many units of cloth
@@ -281,4 +287,4 @@ for x in (-0.44, 0.44):                                # side rails under the ma
                                 M["metal"], bevel=0.004, segments=2))
 
 bed = kit.join([duvet, band, mattress, pil, piping] + parts, "bed")
-kit.export([bed], "bed")
+kit.export([bed], NAME)

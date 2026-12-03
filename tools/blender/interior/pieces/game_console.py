@@ -53,11 +53,17 @@ def plastic(name, colour, rough=0.36):
     return kit.material(name, tex=PLASTIC, tint=colour, normal=grain.filepath_raw, rough=rough)
 
 
+# game_console: Brendan's indigo console; game_console_orange: May's, the sprite's orange
+# (#ffc64a lit, #c67b52 shaded), as the console came in orange too
+NAME, C = kit.variant({
+    "game_console": dict(body="#6a5ec8", base="#5f54bb", seam="#2b2560", vent="#1c1838"),
+    "game_console_orange": dict(body="#f4a93a", base="#e0952e", seam="#7a4216", vent="#3a2210"),
+})
 M = {
-    "body":   plastic("console_indigo", "#6a5ec8", 0.34),     # the photo's indigo, a touch lighter
-    "base":   plastic("console_base", "#5f54bb", 0.4),
-    "seam":   kit.material("console_seam", base="#2b2560", rough=0.6),
-    "vent":   kit.material("console_vent", base="#1c1838", rough=0.8),     # inside the vents
+    "body":   plastic("console_indigo", C["body"], 0.34),     # the photo's indigo, a touch lighter
+    "base":   plastic("console_base", C["base"], 0.4),
+    "seam":   kit.material("console_seam", base=C["seam"], rough=0.6),
+    "vent":   kit.material("console_vent", base=C["vent"], rough=0.8),     # inside the vents
     "panel":  plastic("console_panel", "#dddce6", 0.3),       # the light grey front panel
     "grey":   plastic("console_grey", "#c6c6ce", 0.35),       # stick, d-pad, X/Y, shoulders
     "white":  plastic("console_white", "#e8e8ec", 0.3),       # the open button, start
@@ -521,4 +527,4 @@ ys = [v.co.y for v in ob.data.vertices]
 shift = Vector((-(min(xs) + max(xs)) / 2, -(min(ys) + max(ys)) / 2, 0))
 for v in ob.data.vertices:
     v.co += shift
-kit.export([ob], "game_console", OUT, BLEND)
+kit.export([ob], NAME, OUT, BLEND)
