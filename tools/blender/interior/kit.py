@@ -483,7 +483,10 @@ def uv_box(ob, scale=1.0, world=True, offset=(0.0, 0.0), faces=None):
 def uv_fit(ob, axis="-Y", faces=None, rect=None, margin=0.0):
     """Planar UVs that fit the selected faces (or rect=(u0, v0, u1, v1) in object units)
     exactly to the 0..1 square: decals such as screens, pictures, clock faces, the rug.
-    axis is the direction the faces look towards: -Y (front), +Z (top), ..."""
+    axis is the direction the faces look towards: -Y (front), +Z (top), ...
+    The rect is in the mesh's own coordinates: a box made with box()/box_minmax() keeps
+    its centre in the object's location, so apply_transforms() it first to give a rect
+    in room units."""
     me = ob.data
     uv = _uv_layer(me)
     sign = -1 if axis[0] == "-" else 1
