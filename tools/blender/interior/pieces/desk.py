@@ -32,16 +32,20 @@ import kit  # noqa: E402
 
 # desk: Brendan's; desk_may: May's, its mirror image (the notebook on the left, the PC on
 # the right); lab_desk: the same desk with nothing on it, for Birch's lab (its PC, books
-# and papers are separate pieces)
+# and papers are separate pieces); lab_side_desk: a narrow one standing end-on to the room
+# (0.9 x 1.9, its long side along Y) with a white notebook on its stand at the far end, as
+# on the lab's side desks (columns 1 and 11, rows 10-11; their mugs are separate)
+D_STD = dict(mirror=False, notebook=True, size=(1.9, 0.6), drawer=True, nb=(0.5, 0.03), cover="#e2d559")
 NAME, V = kit.variant({
-    "desk": dict(mirror=False, notebook=True),
-    "desk_may": dict(mirror=True, notebook=True),
-    "lab_desk": dict(mirror=False, notebook=False),
+    "desk": D_STD,
+    "desk_may": dict(D_STD, mirror=True),
+    "lab_desk": dict(D_STD, notebook=False),
+    "lab_side_desk": dict(D_STD, size=(0.9, 1.9), drawer=False, nb=(0.0, 0.6), cover="#e4e4ea"),
 })
 OUT, BLEND = kit.cli()
 kit.reset()
 
-W, D = 1.9, 0.6                 # footprint
+W, D = V["size"]                # footprint
 DESK_TOP = 0.75                 # top of the mat (what the PC stands on)
 MAT_T = 0.005                   # mat thickness
 TOP_Z = DESK_TOP - MAT_T        # top of the wooden slab
@@ -96,7 +100,7 @@ pad = kit.material("pad", base="#3d3d4c", rough=0.7)
 paper = kit.material("paper", base="#e9e5d8", rough=0.9)
 # a little below white, so the rules and pencil marks survive the game's bright light
 pages = kit.material("pages", tex="desk_notebook.jpg", tint="#e6e4dc", rough=0.85)
-cover = kit.material("cover", base="#e2d559", rough=0.5)
+cover = kit.material("cover", base=V["cover"], rough=0.5)
 wire = kit.material("wire", base="#a4a6b0", rough=0.3, metal=0.9)
 pencil_paint = kit.material("pencil_paint", base="#f2c84b", rough=0.35)
 pencil_wood = kit.material("pencil_wood", base="#e7c59a", rough=0.7)
@@ -166,13 +170,19 @@ parts += apron
 dx0, dx1 = 0.09, 0.80
 drawer = kit.box_minmax("drawer", (dx0, yf - 0.007, az0 + 0.014), (dx1, yf + 0.004, az1 - 0.012), paint, bevel=0.0045)
 kit.uv_box(drawer, WOOD_UV)
-parts.append(drawer)
+if V["drawer"]:
+    parts.append(drawer)
+else:
+    bpy.data.objects.remove(drawer)
 knob = kit.lathe("knob", [(0, 0), (0.008, 0), (0.008, 0.007), (0.0165, 0.013), (0.018, 0.018),
                           (0.0155, 0.023), (0.009, 0.0255), (0, 0.026)], segments=24, mat=wood, axis="Y")
 knob.location = ((dx0 + dx1) / 2, yf - 0.007, (az0 + 0.014 + az1 - 0.012) / 2)
 kit.smooth(knob, 50)
 kit.uv_box(knob, WOOD_UV)
-parts.append(knob)
+if V["drawer"]:
+    parts.append(knob)
+else:
+    bpy.data.objects.remove(knob)
 
 # -- the gingham mat, with a yellow piped edge ---------------------------------------------
 mx0, mx1, my0, my1 = -W / 2 + 0.035, W / 2 - 0.035, -D / 2 + 0.04, D / 2 - 0.03
@@ -187,7 +197,7 @@ parts += [pipe, cloth]
 # -- the notebook on its wire stand ----------------------------------------------------------
 # Built upright in its own frame (pages facing -Y, bottom edge on z = 0, centred on x = 0)
 # and then leaned back by TILT onto the stand.
-NB_X, NB_Y, NB_Z, TILT = 0.5, 0.03, DESK_TOP + 0.025, 25.0
+(NB_X, NB_Y), NB_Z, TILT = V["nb"], DESK_TOP + 0.025, 25.0
 M = Matrix.Translation((NB_X, NB_Y, NB_Z)) @ Matrix.Rotation(math.radians(-TILT), 4, "X")
 Minv = M.inverted()
 PW, PH, GUT = 0.27, 0.36, 0.016           # page size, half the gap at the spiral
@@ -261,7 +271,7 @@ pen.append(kit.cylinder("pencil_tip", PR, 0.02, (0.085, 0, 0), pencil_wood, segm
 pen.append(kit.cylinder("pencil_lead", 0.0014, 0.005, (0.0975, 0, 0), graphite, segments=6, radius2=0.0002, axis="X"))
 pen.append(kit.cylinder("pencil_ferrule", PR * 1.04, 0.012, (-0.081, 0, 0), ferrule, segments=16, axis="X"))
 pen.append(kit.cylinder("pencil_eraser", PR, 0.011, (-0.0925, 0, 0), eraser, segments=16, axis="X", bevel=0.0015, bevel_segments=2))
-rot = Matrix.Translation((0.6, -0.17, DESK_TOP + PR * math.cos(math.pi / 6))) @ Matrix.Rotation(math.radians(28), 4, "Z") \
+rot = Matrix.Translation((NB_X + 0.1, NB_Y - 0.2, DESK_TOP + PR * math.cos(math.pi / 6))) @ Matrix.Rotation(math.radians(28), 4, "Z") \
     @ Matrix.Rotation(math.pi / 6, 4, "X")
 for o in pen:
     o.matrix_world = rot @ o.matrix_world
