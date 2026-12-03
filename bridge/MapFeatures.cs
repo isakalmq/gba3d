@@ -1,5 +1,5 @@
 // What stands on the map, in terms a 3D view can dress: trees, flowers, signs, tall grass,
-// and Littleroot's two houses.
+// Littleroot's two houses, and ledges (Ledges.cs).
 //
 // The GBA map only has metatile ids, so this knows which ids of the General tileset (the
 // primary tileset of Littleroot and most outdoor maps) draw trees, flowers and signs.
@@ -22,14 +22,17 @@ using System.Collections.Generic;
 
 namespace Emerald.Bridge;
 
-public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House }
+public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House, Ledge }
 
 /// <summary>A feature at map coordinates. Trees are anchored at their trunk's left tile and
 /// cover (X..X+1, Y-1..Y). Houses are anchored at the top-left of their 5x5 block and cover
 /// (X..X+4, Y..Y+4): the top row is roof the player walks behind, the other four are the
 /// building, with the door in the bottom row. A house is <paramref name="Mirrored"/> when its
-/// door is on the left (May's house), the mirror image of Brendan's. Everything else covers one tile.</summary>
-public readonly record struct MapFeature(FeatureKind Kind, int X, int Y, bool Mirrored = false);
+/// door is on the left (May's house), the mirror image of Brendan's. A ledge tile has the
+/// piece of the ridge it is (<paramref name="Ledge"/>) and its turn (<paramref name="Facing"/>:
+/// the way a run drops; see Ledges.Ports for corners). Everything else covers one tile.</summary>
+public readonly record struct MapFeature(FeatureKind Kind, int X, int Y, bool Mirrored = false,
+                                         Dir Facing = Dir.None, LedgeShape Ledge = LedgeShape.Straight);
 
 public static class MapFeatures
 {
@@ -123,6 +126,7 @@ public static class MapFeatures
             if (g.Defined(bx, by) && g.Collision(bx, by) == 0 && IsGrass(g.Data, g.BehaviorAt(bx, by)))
                 outp.Add(new MapFeature(FeatureKind.TallGrass, x, y));
         }
+        outp.AddRange(Ledges.Find(g));
         return outp;
     }
 }

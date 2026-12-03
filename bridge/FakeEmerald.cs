@@ -1,7 +1,7 @@
 // A tiny stand-in for Pokémon Emerald, for tests and the demo (no ROM needed).
 // Port of emerald/fake.py. It lays out memory exactly where and how the real game does
 // (symbol addresses and struct layouts from bpee.json and the decomp) and simulates just
-// enough of the overworld: grid walking with turn-in-place, running, ledges, elevation,
+// enough of the overworld: grid walking with turn-in-place, running, ledge jumps, elevation,
 // NPCs (optionally wandering), message boxes, a yes/no menu, a step trigger, a wild
 // encounter tile, a north map connection, and door and exit-mat warps that go through the
 // game's fades and map-load callbacks.
@@ -47,7 +47,12 @@ public sealed class FakeEmerald : ICore
     const uint RomLayoutIndoor = 0x08100800, RomBorderIndoor = 0x08100880, RomTilesetB = 0x08100900, RomAttrB = 0x08103000;
     // Metatile ids as in the General tileset (the real primary tileset of outdoor maps), so
     // MapFeatures sees trees, flowers and signs exactly as it would in the real game.
-    public const int MtFloor = 0x001, MtSign = 0x003, MtFlowers = 0x004, MtGrass = 0x00D, MtLedgeS = 0x030, MtWater = 0x012;
+    public const int MtFloor = 0x001, MtSign = 0x003, MtFlowers = 0x004, MtGrass = 0x00D, MtWater = 0x012;
+    // ledges, as in the General tileset (data/tilesets/primary/general): a south ledge and its
+    // left and right ends, west and east ledges, the outside corners (they can't be jumped)
+    // and the inside corners (plain blocked tiles)
+    public const int MtLedgeS = 0x087, MtLedgeSLeftEnd = 0x0D5, MtLedgeSRightEnd = 0x0D6, MtLedgeW = 0x085, MtLedgeE = 0x086;
+    public const int MtLedgeCornerSW = 0x08D, MtLedgeCornerSE = 0x08E, MtLedgeInnerSE = 0x06E, MtLedgeInnerSW = 0x06F;
     public const int MtWall = 0x210;   // a secondary-tileset id (buildings)
     public const int MtDoor = 0x248;   // the door of Littleroot's houses (secondary tileset)
     // Indoor maps use the Building tileset as primary: floor, wall, and the exit mat.
@@ -55,12 +60,16 @@ public sealed class FakeEmerald : ICore
 
     // Map legend. Trees are 2x2: canopy "tu" over trunk "TU"; "PQ" is a trunk with the next
     // tree's canopy drawn over it (packed forest); "nm" is canopy the player walks behind;
-    // "h" is a building's roof the player walks behind (the top row of a house). Indoors,
+    // "h" is a building's roof the player walks behind (the top row of a house). Ledges: "v" a
+    // south ledge, "[" and "]" its ends, "<" and ">" west and east ledges, "K" and "J" the
+    // outside corners (south-east, south-west), "k" and "j" the inside corners. Indoors,
     // "_" is floor, "=" wall (or furniture), "W" the exit mat and "S" stairs.
     static readonly Dictionary<char, (int mt, int col, int elev)> Legend = new()
     {
         ['.'] = (MtFloor, 0, 3), ['#'] = (MtWall, 1, 3), ['h'] = (MtWall, 0, 3), ['g'] = (MtGrass, 0, 3), ['E'] = (MtGrass, 0, 3),
-        ['v'] = (MtLedgeS, 1, 3), ['~'] = (MtWater, 0, 1), ['f'] = (MtFlowers, 0, 3), ['s'] = (MtSign, 1, 3),
+        ['v'] = (MtLedgeS, 1, 0), ['['] = (MtLedgeSLeftEnd, 1, 0), [']'] = (MtLedgeSRightEnd, 1, 0),
+        ['<'] = (MtLedgeW, 1, 0), ['>'] = (MtLedgeE, 1, 0), ['K'] = (MtLedgeCornerSE, 1, 0), ['J'] = (MtLedgeCornerSW, 1, 0),
+        ['k'] = (MtLedgeInnerSE, 1, 0), ['j'] = (MtLedgeInnerSW, 1, 0), ['~'] = (MtWater, 0, 1), ['f'] = (MtFlowers, 0, 3), ['s'] = (MtSign, 1, 3),
         ['t'] = (0x1D4, 1, 3), ['u'] = (0x1D5, 1, 3), ['T'] = (0x1DC, 1, 3), ['U'] = (0x1DD, 1, 3),
         ['P'] = (0x1E4, 1, 3), ['Q'] = (0x1E5, 1, 3), ['n'] = (0x1CE, 0, 3), ['m'] = (0x1CF, 0, 3),
         ['_'] = (MtIndoorFloor, 0, 3), ['='] = (MtIndoorWall, 1, 3), ['W'] = (MtMat, 0, 3), ['S'] = (MtStairs, 0, 3),
@@ -133,7 +142,10 @@ public sealed class FakeEmerald : ICore
         var attrs = new Dictionary<int, int>
         {
             [MtFloor] = mb["MB_NORMAL"], [MtWall] = mb["MB_NORMAL"], [MtGrass] = mb["MB_TALL_GRASS"],
-            [MtLedgeS] = mb["MB_JUMP_SOUTH"], [MtWater] = mb["MB_POND_WATER"],
+            [MtLedgeS] = mb["MB_JUMP_SOUTH"], [MtLedgeSLeftEnd] = mb["MB_JUMP_SOUTH"], [MtLedgeSRightEnd] = mb["MB_JUMP_SOUTH"],
+            [MtLedgeW] = mb["MB_JUMP_WEST"], [MtLedgeE] = mb["MB_JUMP_EAST"],
+            [MtLedgeCornerSE] = mb["MB_JUMP_SOUTHEAST"], [MtLedgeCornerSW] = mb["MB_JUMP_SOUTHWEST"],
+            [MtLedgeInnerSE] = mb["MB_NORMAL"], [MtLedgeInnerSW] = mb["MB_NORMAL"], [MtWater] = mb["MB_POND_WATER"],
         };
         foreach (var (mt, beh) in attrs) W16(RomAttrP + (uint)mt * 2, beh);
         W16(RomAttrS + (MtDoor - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
@@ -422,13 +434,14 @@ public sealed class FakeEmerald : ICore
         int tx = x + vx, ty = y + vy;
         int t = Tile(tx, ty);
         int mt = t & 0x3FF, col = (t >> 10) & 3, elev = t >> 12;
-        if (mt == MtLedgeS && dir == Dir.South) { tx += vx; ty += vy; }
+        bool jump = JumpDirection(Behavior(tx, ty)) == dir;
+        if (jump) { tx += vx; ty += vy; }   // a ledge: hop over it
         else if (col != 0 || NpcAt(tx, ty) != null || (elev is not (0 or 15) && elev != 3)) return;   // bump
         SetCamera(false, 0, 0);   // CameraMove, on every tile the camera moves
         SetCoords(b + 0x14, x, y);
         SetCoords(b + 0x10, tx, ty);
         W8(pa + 3, 1);
-        _stepFrames = (held & Keys.B) != 0 ? 8 : 16;
+        _stepFrames = jump ? 32 : (held & Keys.B) != 0 ? 8 : 16;   // a ledge jump takes 32 frames, running or not
         if (ty < 0 && _spec.North is { } north) Start(CrossNorth(north));
     }
 
@@ -459,6 +472,18 @@ public sealed class FakeEmerald : ICore
         SetCoords(b + 0x14, x, y + nh);
         W8(S["gPlayerAvatar"] + 3, 1);
         yield return true;
+    }
+
+    /// <summary>The way a ledge behavior can be jumped (GetLedgeJumpDirection): only the four
+    /// straight ones; the corners (MB_JUMP_SOUTHEAST, ...) can't be.</summary>
+    Dir JumpDirection(int behavior)
+    {
+        var n = _d.MbNames.TryGetValue(behavior, out var name) ? name : "";
+        return n switch
+        {
+            "MB_JUMP_SOUTH" => Dir.South, "MB_JUMP_NORTH" => Dir.North, "MB_JUMP_WEST" => Dir.West, "MB_JUMP_EAST" => Dir.East,
+            _ => Dir.None,
+        };
     }
 
     /// <summary>Metatile behavior at map (x, y), from the current layout's tileset attributes.</summary>
@@ -665,10 +690,42 @@ public sealed class FakeEmerald : ICore
         return false;
     }
 
+    /// <summary>The demo's Route 101: the real map's layout, with its trees, tall grass, sign and
+    /// both ledges (data/layouts/Route101/map.bin); the lighter patches of grass are plain grass.</summary>
+    public static FakeMapSpec Route101() => new()
+    {
+        Rows = new[]
+        {
+            "tutututu....tutututu",
+            "TUPQPQPQ....PQPQTUTU",
+            "tuggg........gggtutu",
+            "PQgggg......ggggPQTU",
+            "gggggg......ggggggtu",
+            "ggggg......nggggggPQ",
+            "tugg..kvvv]tugggg...",
+            "TU[vvvK....TUtu.....",
+            "tunm.......tuPQ.....",
+            "TUtu.s.....PQgg.....",
+            "tuTU.......ggEEg....",
+            "TUtu.......gggggg...",
+            "tuPQ.......gggggg...",
+            "PQgg....[vv]ggggg.nm",
+            "ggggg.......tugg..tu",
+            "gggggg......TUggnmTU",
+            "tugggg......tutututu",
+            "TUgggmnmnm..TUTUTUTU",
+            "tututututu..tutututu",
+            "TUTUTUTUTU..TUTUTUTU",
+        },
+        Group = 0, Num = 16,
+        Npcs = { new FakeNpc(1, 7, 10, Gfx: 12, Text: "This is ROUTE 101.\fJump down the ledges, but you can't climb back up!", Wander: true) },
+    };
+
     /// <summary>A small Littleroot-like playground for the demo (hand-drawn, not the game's map):
     /// forest edges with a gap north to Route 101, Littleroot's two houses where the real town
     /// has them (with their real metatiles and the signs beside their doors), a lab, flower beds and a pond.
-    /// Route 101 has tall grass with wild encounters. Brendan's house (the left one) has a
+    /// Route 101 is the real one, with its two ledges to jump down (a patch of its tall grass
+    /// has wild encounters). Brendan's house (the left one) has a
     /// door: walk up into it to go inside, and down on the mat to come back out. The stairs
     /// at the top right lead up to Brendan's room, laid out like the real one (9 x 8: the
     /// desk, console and TV against the back wall, the bed, the stairs back down).</summary>
@@ -706,29 +763,13 @@ public sealed class FakeEmerald : ICore
             },
             Group = 1, Num = 1, Indoor = true,   // LITTLEROOT_TOWN_BRENDANS_HOUSE_2F
         };
-        var route = new FakeMapSpec
-        {
-            Rows = new[]
-            {
-                "tu..gggg....gggg..tu",
-                "TU..gEEg....gEEg..TU",
-                "tu..gggg....gggg..tu",
-                "TU................TU",
-                "tu..f...####...f..tu",
-                "TU......####......TU",
-                "tu................tu",
-                "TU................TU",
-                "tu........f.......tu",
-            },
-            Group = 0, Num = 16,
-            Npcs = { new FakeNpc(1, 10, 6, Gfx: 12, Text: "This is ROUTE 101.", Wander: true) },
-        };
+        var route = Route101();
         var town = new FakeMapSpec
         {
             Rows = new[]
             {
-                "tutututu....tutututu",
-                "TUTUTUTU....TUTUTUTU",
+                "tututututu..tutututu",
+                "TUTUTUTUTU..TUTUTUTU",
                 "tu................tu",
                 "TU................TU",
                 "..hhhhh......hhhhh..",
