@@ -1,0 +1,1 @@
+{"out": "check.jpg", "model": "gpt-image-2.6-flare", "quality": "low", "size": "1024x1024", "n": 1, "refs": 0, "usage": {"input_tokens": 23, "input_tokens_details": {"image_tokens": 0, "text_tokens": 23}, "output_tokens": 824, "output_tokens_details": {"image_tokens": 824, "text_tokens": 0}, "total_tokens": 847}, "date": "2026-12-03"}
