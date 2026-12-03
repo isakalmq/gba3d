@@ -2,13 +2,17 @@
 # tiles with the player model for scale:
 #
 #   blender -b --factory-startup -P tools/blender/interior/preview.py -- GLB OUTDIR \
-#       [--ref CROP.png] [--wall] [--samples 24] [--res 800x600] [--views game,hero,front,top]
+#       [--ref CROP.png] [--wall] [--outdoor] [--grid X,Y] [--no-player] [--samples 24] [--res 800x600]
+#       [--views game,hero,front,top]
 #
 # Writes OUTDIR/<view>.png for each view and OUTDIR/sheet.png: the GBA reference crop
 # (scaled up, pixels kept sharp) next to the views. --wall puts a back wall right behind
 # the piece (for pieces that stand against or hang on a wall). --outdoor is for the overworld
 # models (tools/blender/overworld/): grass tiles in the GBA's colour, lit by a sun from where
-# World3D's comes from (south-south-east, 55 degrees up) and a sky, instead of a room. Views:
+# World3D's comes from (south-south-east, 55 degrees up) and a sky, instead of a room. --grid X,Y
+# puts a tile's centre at (X, Y), so the tiles line up with the piece's own (a one-tile piece
+# whose origin is its tile's centre: --grid 0,0); by default a tile corner is at the origin.
+# --no-player leaves the player out (he stands right of the piece, in front of the side view). Views:
 #   game   World3D's camera angle (60 degrees down, 40 degree fov), closer in
 #   hero   a three-quarter view from the front left
 #   front  an orthographic front elevation
@@ -37,6 +41,8 @@ GLB, OUT = os.path.abspath(a[0]), os.path.abspath(a[1])
 REF = opt("--ref")
 WALL = "--wall" in a
 OUTDOOR = "--outdoor" in a
+GRID = tuple(float(v) for v in opt("--grid").split(",")) if opt("--grid") else None
+PLAYER = "--no-player" not in a
 SAMPLES = int(opt("--samples", "24"))
 RES = tuple(int(v) for v in opt("--res", "800x600").split("x"))
 VIEWS = opt("--views", "game,hero,front,top").split(",")
@@ -87,10 +93,11 @@ bpy.ops.mesh.primitive_cube_add(size=1)
 tile = bpy.context.object
 tile.scale = (0.98, 0.98, 0.02)
 tile.data.materials.append(floor_m)
+gx, gy = (GRID[0] - 0.5, GRID[1] - 0.5) if GRID else (0.0, 0.0)     # a tile corner
 for ty in range(-7, 6):
     for tx in range(-7, 8):
         t = tile.copy()
-        t.location = (math.floor(centre.x) + tx + 0.5, math.floor(centre.y) + ty + 0.5, -0.02)
+        t.location = (math.floor(centre.x - gx) + gx + tx + 0.5, math.floor(centre.y - gy) + gy + ty + 0.5, -0.02)
         bpy.context.collection.objects.link(t)
 bpy.data.objects.remove(tile)
 
@@ -105,7 +112,7 @@ if WALL:
 # -- the player for scale: 1.5 tiles tall, to the right of the piece --------------------------
 PLAYER_GLB = os.path.join(kit.ROOT, "godot", "assets", "quaternius_characters", "Casual2_Male.glb")
 PLAYER_COLOURS = {"Skin": 0xEDBA99, "Hair": 0xE0E0DB, "Shirt": 0xC72921, "Pants": 0x292933, "Belt": 0x1F1F1F}
-if os.path.exists(PLAYER_GLB):
+if os.path.exists(PLAYER_GLB) and PLAYER:
     new = import_glb(PLAYER_GLB)
     root = next(o for o in new if o.parent is None)
     for m in {s.material for o in new for s in getattr(o, "material_slots", []) if s.material}:
