@@ -4,13 +4,14 @@
 #
 # writes godot/assets/interior/<variant>.glb (book_pile by default). Tested with Blender
 # 4.5 LTS. The floor piles come in four variants so piles side by side don't repeat, all
-# books lying flat one on another with the blue one on top, as the sprite shows them:
-# book_pile (five), book_pile_tall (seven), book_pile_low (three) and book_pile_askew (five,
-# each turned well off the one below).
+# books lying flat one on another as the sprite shows them, untidily (each turned and slid
+# off the one below) and a different colour on top of each: book_pile (five, blue on top),
+# book_pile_tall (seven, red), book_pile_low (three, green) and book_pile_askew (five, cream,
+# the most turned).
 #
 # The sprites: on the floor (columns 11-12, rows 2-3, and column 0, rows 10-11) a pile of
 # books lying flat, a blue one (#6363c6, a band of lighter squares across the top of its
-# cover) on top, the page edges below it white and lavender (#e7def7) and one red (#c64a42)
+# cover) on top (here only on some piles, so they differ), the page edges below it white and lavender (#e7def7) and one red (#c64a42)
 # cover at the bottom. On the desks: a red book standing up
 # beside a sheet of paper (desk_papers) and a red book lying askew beside a blue one
 # standing up (desk_books). Here: hardcovers with cream page blocks set into their covers,
@@ -87,25 +88,31 @@ def lying(name, w, h, t, colour, x, y, z, yaw=0.0, pages=pages_m):
 
 
 def stack(books, x, y):
-    """Books lying flat one on another: (w, h, t, colour, yaw) from the bottom up. Returns
-    the parts and the stack's height."""
+    """Books lying flat one on another: (w, h, t, colour, yaw[, dx, dy]) from the bottom up,
+    dx, dy sliding a book off the pile's middle. Returns the parts and the stack's height."""
     out, z = [], 0.0
-    for i, (w, h, t, c, yaw) in enumerate(books):
-        out += lying(f"stack{i}", w, h, t, c, x, y, z, yaw, pages2_m if i % 2 else pages_m)
+    for i, (w, h, t, c, yaw, *d) in enumerate(books):
+        dx, dy = d if d else (0.0, 0.0)
+        out += lying(f"stack{i}", w, h, t, c, x + dx, y + dy, z, yaw, pages2_m if i % 2 else pages_m)
         z += t
     return out, z
 
 
-# the floor piles, from the bottom up: (w, h, t, colour, yaw); the blue book always on top
+# the floor piles, from the bottom up: (w, h, t, colour, yaw, dx, dy); untidy, each book
+# turned and slid a little off the one below, a different colour on top of each
 PILES = {
-    "book_pile": ((0.56, 0.42, 0.075, "red", 3), (0.52, 0.4, 0.065, "grey", -5), (0.54, 0.4, 0.07, "cream", 4),
-                  (0.5, 0.38, 0.06, "grey", -2), (0.54, 0.42, 0.07, "blue", 1)),
-    "book_pile_tall": ((0.58, 0.44, 0.07, "grey", -3), (0.54, 0.42, 0.075, "red", 5), (0.52, 0.4, 0.06, "cream", -4),
-                       (0.55, 0.41, 0.07, "green", 2), (0.5, 0.38, 0.055, "grey", 6), (0.53, 0.4, 0.065, "red", -3),
-                       (0.52, 0.4, 0.07, "blue", 2)),
-    "book_pile_low": ((0.58, 0.44, 0.08, "red", -2), (0.54, 0.4, 0.065, "cream", 4), (0.55, 0.42, 0.07, "blue", -3)),
-    "book_pile_askew": ((0.56, 0.42, 0.075, "grey", 0), (0.52, 0.4, 0.065, "red", 12), (0.54, 0.41, 0.07, "cream", -9),
-                        (0.5, 0.38, 0.06, "green", 15), (0.53, 0.41, 0.07, "blue", -6)),
+    "book_pile": ((0.56, 0.42, 0.075, "red", 4, 0.0, 0.0), (0.5, 0.38, 0.065, "grey", -11, 0.03, -0.02),
+                  (0.54, 0.4, 0.07, "cream", 9, -0.04, 0.02), (0.46, 0.36, 0.06, "grey", -6, 0.05, 0.01),
+                  (0.54, 0.42, 0.07, "blue", 16, -0.02, -0.03)),
+    "book_pile_tall": ((0.58, 0.44, 0.07, "grey", -3, 0.0, 0.0), (0.54, 0.42, 0.075, "blue", 10, 0.04, 0.02),
+                       (0.5, 0.38, 0.06, "cream", -8, -0.03, -0.02), (0.56, 0.41, 0.07, "green", 5, 0.02, 0.03),
+                       (0.48, 0.36, 0.055, "grey", 19, -0.05, 0.0), (0.53, 0.4, 0.065, "blue", -7, 0.03, -0.03),
+                       (0.5, 0.38, 0.07, "red", -21, 0.0, 0.02)),
+    "book_pile_low": ((0.58, 0.44, 0.08, "blue", -2, 0.0, 0.0), (0.52, 0.4, 0.065, "cream", 13, 0.05, -0.02),
+                      (0.5, 0.4, 0.07, "green", -24, -0.06, 0.03)),
+    "book_pile_askew": ((0.56, 0.42, 0.075, "grey", 0, 0.0, 0.0), (0.52, 0.4, 0.065, "red", 18, 0.05, 0.02),
+                        (0.54, 0.41, 0.07, "blue", -14, -0.04, -0.03), (0.48, 0.37, 0.06, "green", 27, 0.03, 0.04),
+                        (0.5, 0.39, 0.07, "cream", -33, -0.05, -0.01)),
 }
 parts = []
 if NAME in PILES:
