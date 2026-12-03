@@ -1,0 +1,12 @@
+{
+  "prompt": "Seamless tileable texture of light natural maple wood, straight fine grain running horizontally across the image, warm pale tan colour around #c2a684, smooth satin-varnished finish, very subtle grain contrast, no knots, no planks or seams, flat even lighting, top-down orthographic, fills the whole frame",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 1024,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}

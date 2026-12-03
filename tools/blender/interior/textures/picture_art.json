@@ -1,0 +1,27 @@
+{
+  "prompt": "Recolour the first image (an illustrated map of the Hoenn region) into the palette of the second image (a tiny pixel-art picture of it), keeping the first image's coastline, islands, volcano, crater island, roads and layout exactly. The land becomes warm olive-gold (#b5a54a) with slightly darker and lighter gold shading for hills, forests and mountains instead of green; the sea stays pale sky blue (#bddeff) with soft white wave lines; towns and landmarks become soft pink (#f7ceef) patches; the snowy peak and sandy beaches stay white. A clean, modern illustrated poster map, gentle relief shading. No text, no labels, no logos, no border, no frame: edge to edge.",
+  "model": "gpt-image-2.6-flare",
+  "size": "1536x1024",
+  "quality": "high",
+  "refs": [
+    "map_a_2.png: the first pass (below), whose coastline read most like Hoenn",
+    "the picture area of the GBA sprite (11x6 px), scaled up 96x"
+  ],
+  "transparent": false,
+  "tileable": false,
+  "resize": 0,
+  "revised_prompt": null,
+  "created": "2026-12-02",
+  "first_pass": {
+    "prompt": "A modern illustrated town-map poster of the Hoenn region from Pok\u00e9mon Ruby, Sapphire and Emerald, seen from above, following the reference pixel art's layout and colours: a pale sky-blue sea (#bddeff) fills the whole canvas; olive-gold land (#b5a54a) for Hoenn's real coastline: the big mainland on the left (west) with the mountains and the smoking volcano Mt. Chimney in its north, its long arm reaching east across the middle to the east coast, and the group of islands in the eastern sea on the right (Mossdeep, the round crater island of Sootopolis, the Ever Grande islands to the south-east), small Dewford island off the south-west. Soft pink (#f7ceef) dots and patches mark towns and landmarks; a white highlight for a snowy peak or beach. Clean flat-shaded illustration with gentle relief, soft wave lines in the sea, a children's-bedroom poster. No text, no labels, no logos, no compass, no border, no frame: the map fills the canvas edge to edge.",
+    "model": "gpt-image-2.6-flare",
+    "size": "1536x1024",
+    "quality": "high",
+    "refs": [
+      "the picture area of the GBA sprite (11x6 px), scaled up 96x"
+    ],
+    "n": 2,
+    "picked": "the second of two"
+  },
+  "post": "cropped to 11:6 (rows 40-878 of the 1536x1024 original) and resized to 1024x559"
+}

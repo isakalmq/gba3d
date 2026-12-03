@@ -1,0 +1,17 @@
+{
+  "map": "LITTLEROOT_TOWN_BRENDANS_HOUSE_2F",
+  "source": "tools/blender/interior/rooms/brendans_house_2f.json",
+  "pieces": [
+    {"name": "brendans_room_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
+    {"name": "desk", "position": [1.0, 0.0, 1.83], "yaw": 0},
+    {"name": "pc", "position": [0.5, 0.75, 1.79], "yaw": 0},
+    {"name": "desk_chair", "position": [0.5, 0.0, 2.25], "yaw": -90},
+    {"name": "picture", "position": [2.5, 0.0, 1.5], "yaw": 0},
+    {"name": "game_console", "position": [3.5, 0.0, 1.9618], "yaw": 0},
+    {"name": "tv", "position": [4.5, 0.0, 1.87], "yaw": 0},
+    {"name": "wall_clock", "position": [5.5, 0.0, 1.5], "yaw": 0},
+    {"name": "stairs", "position": [7.5, 0.0, 1.5], "yaw": 0},
+    {"name": "bed", "position": [1.5, 0.0, 5.0], "yaw": 0},
+    {"name": "rug", "position": [6.0, 0.0, 5.0], "yaw": 0}
+  ]
+}

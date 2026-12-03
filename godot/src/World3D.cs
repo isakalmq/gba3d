@@ -2,7 +2,9 @@
 // Presentation as the 2D view. Trees, flowers, signs and tall grass are dressed with
 // Kenney Nature Kit models (CC0) at the places MapFeatures finds them. Littleroot's two
 // houses are our own model (assets/littleroot, built in Blender by
-// tools/blender/littleroot_house.py); other buildings are still boxes. People are
+// tools/blender/littleroot_house.py); other buildings are still boxes. Rooms with a room file
+// (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
+// furniture models instead of tile boxes. People are
 // animated Quaternius characters (CC0) chosen by sprite in
 // Characters.cs, or capsules for sprites without one. Right-click an adjacent NPC or tile to interact.
 // Tiles come from MapGrid (rebuilt when Host.GridVersion changes), people from
@@ -10,6 +12,7 @@
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
 using System.Collections.Generic;
+using System.Text.Json;
 using Emerald.Bridge;
 using Godot;
 
@@ -21,6 +24,13 @@ public partial class World3D : Node3D
 
     Camera3D _camera = null!;
     Node3D _tiles = null!;
+    Godot.Environment _env = null!;
+    DirectionalLight3D _sun = null!;
+    const float SunEnergy = 0.85f, AmbientEnergy = 0.9f;
+    /// <summary>Light scale in modelled rooms: indoors is dimmer than the outdoor sun. At 0.55
+    /// Brendan's floor and rug come out at about the GBA's colours.</summary>
+    const float IndoorLight = 0.55f;
+    static readonly Color Sky = new(0.55f, 0.72f, 0.9f);
     readonly Dictionary<int, Person> _people = new();
     int _builtVersion = -1;
 
@@ -42,17 +52,17 @@ public partial class World3D : Node3D
     {
         _camera = new Camera3D { Fov = CameraFovDeg, Current = true };
         AddChild(_camera);
-        AddChild(new DirectionalLight3D
+        AddChild(_sun = new DirectionalLight3D
         {
             // Softer sun: a little dimmer and warmer, with lighter, blurred shadows.
-            RotationDegrees = new Vector3(-55, 35, 0), LightEnergy = 0.85f, LightColor = new Color(1f, 0.97f, 0.9f),
+            RotationDegrees = new Vector3(-55, 35, 0), LightEnergy = SunEnergy, LightColor = new Color(1f, 0.97f, 0.9f),
             ShadowEnabled = true, ShadowOpacity = 0.6f, ShadowBlur = 2f,
         });
-        var env = new Godot.Environment
+        var env = _env = new Godot.Environment
         {
-            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = new Color(0.55f, 0.72f, 0.9f),
+            BackgroundMode = Godot.Environment.BGMode.Color, BackgroundColor = Sky,
             AmbientLightSource = Godot.Environment.AmbientSource.Color, AmbientLightColor = new Color(0.6f, 0.62f, 0.7f),
-            AmbientLightEnergy = 0.9f,
+            AmbientLightEnergy = AmbientEnergy,
             TonemapMode = Godot.Environment.ToneMapper.Filmic,
         };
         AddChild(new WorldEnvironment { Environment = env });
@@ -107,12 +117,12 @@ public partial class World3D : Node3D
     const string LittlerootAssets = "res://assets/littleroot/";
     readonly Dictionary<string, PackedScene?> _scenes = new();
 
-    void PlaceScene(string name, Transform3D xf)
+    void PlaceScene(string name, Transform3D xf, string dir = LittlerootAssets)
     {
-        if (!_scenes.TryGetValue(name, out var scene))
+        string path = dir + name + ".glb";
+        if (!_scenes.TryGetValue(path, out var scene))
         {
-            string path = LittlerootAssets + name + ".glb";
-            scene = _scenes[name] = ResourceLoader.Exists(path) ? GD.Load<PackedScene>(path) : null;
+            scene = _scenes[path] = ResourceLoader.Exists(path) ? GD.Load<PackedScene>(path) : null;
             if (scene == null) GD.PushWarning($"model {name} not found");
         }
         if (scene?.Instantiate<Node3D>() is not { } node) return;
@@ -120,9 +130,56 @@ public partial class World3D : Node3D
         _tiles.AddChild(node);
     }
 
+    // -- rooms: interiors modelled piece by piece (tools/blender/interior) -----------------
+    const string InteriorAssets = "res://assets/interior/";
+
+    sealed record RoomPiece(string Name, float[] Position, float Yaw);
+    sealed record RoomFile(string Map, RoomPiece[] Pieces);
+
+    /// <summary>The room file for a map (named by the bridge's map name), or null: most maps
+    /// have none and are drawn from their tiles.</summary>
+    static RoomFile? LoadRoom(string map)
+    {
+        string path = InteriorAssets + "rooms/" + map + ".json";
+        if (!FileAccess.FileExists(path)) return null;
+        try
+        {
+            return JsonSerializer.Deserialize<RoomFile>(FileAccess.GetFileAsString(path),
+                new JsonSerializerOptions { PropertyNameCaseInsensitive = true });
+        }
+        catch (JsonException e)
+        {
+            GD.PushWarning($"room file {path}: {e.Message}");
+            return null;
+        }
+    }
+
+    /// <summary>Places a room's models. Room coordinates are map coordinates: tile (x, y)
+    /// spans [x, x+1] x [y, y+1], as for the tiles, so the pieces need no offset.</summary>
+    void BuildRoom(RoomFile room)
+    {
+        foreach (var p in room.Pieces)
+        {
+            var at = new Vector3(p.Position[0], p.Position[1], p.Position[2]);
+            PlaceScene(p.Name, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(p.Yaw)), at), InteriorAssets);
+        }
+    }
+
     void Rebuild(MapGrid grid)
     {
         foreach (var c in _tiles.GetChildren()) c.QueueFree();
+        // a modelled room replaces the tiles; around it is the dark of the indoor border
+        if (LoadRoom(Session.Snapshot.MapName) is { } room)
+        {
+            _env.BackgroundColor = Colors.Black;
+            _sun.LightEnergy = SunEnergy * IndoorLight;
+            _env.AmbientLightEnergy = AmbientEnergy * IndoorLight;
+            BuildRoom(room);
+            return;
+        }
+        _env.BackgroundColor = Sky;
+        _sun.LightEnergy = SunEnergy;
+        _env.AmbientLightEnergy = AmbientEnergy;
         var d = Session.Host.Data;
         // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
         var batches = new Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)>

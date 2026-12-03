@@ -1,0 +1,549 @@
+# Shared helpers for the interior models (tools/blender/interior/pieces/*.py): one script
+# per piece of furniture, each writing godot/assets/interior/<piece>.glb.
+#
+#   blender -b --factory-startup -P tools/blender/interior/pieces/bed.py [-- OUTDIR] [--blend FILE]
+#
+# A piece script starts with
+#
+#   import os, sys; sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
+#   import kit
+#   kit.reset()
+#
+# builds its objects with the helpers below and ends with kit.export([...], "bed").
+#
+# Conventions (the same as tools/blender/littleroot_house.py):
+#   - 1 Blender unit = 1 map tile = 1 Godot unit (about a metre: the player is 1.5 tall).
+#   - Blender is Z-up; the front of a piece faces -Y (south in World3D, +Z in glTF), so a
+#     piece that stands against the back wall has its back towards +Y.
+#   - Floor pieces: origin = middle of the footprint, at floor level.
+#     Wall pieces (picture, clock): origin on the wall surface (local Y = 0, the piece
+#     sticks out towards -Y), at floor level, so the piece is modelled at its hanging height.
+#     Pieces that sit on another (the PC on the desk): origin at the middle of the base.
+#   - Colours are given in sRGB as the GBA shows them; materials scale them by
+#     GAME_EXPOSURE because World3D lights surfaces much brighter than their base colour.
+#     preview.py divides its lights by the same factor.
+#   - Materials are single-sided (backface culling) and meshes closed, like the house.
+import math
+import os
+import re
+import sys
+import tempfile
+
+import bmesh
+import bpy
+import numpy as np
+from mathutils import Matrix, Vector
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
+TEXTURES = os.path.join(HERE, "textures")
+OUT_DEFAULT = os.path.join(ROOT, "godot", "assets", "interior")
+
+# one source of truth for the game's exposure: littleroot_house.py
+with open(os.path.join(HERE, "..", "littleroot_house.py")) as _f:
+    GAME_EXPOSURE = float(re.search(r"^GAME_EXPOSURE = ([0-9.]+)", _f.read(), re.M).group(1))
+
+_TMP = tempfile.mkdtemp(prefix="interior_")
+
+
+# -- command line ------------------------------------------------------------------------
+def cli():
+    """(output directory, .blend path or None) from the arguments after `--`."""
+    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    blend = a[a.index("--blend") + 1] if "--blend" in a else None
+    pos = [x for i, x in enumerate(a) if x != "--blend" and (i == 0 or a[i - 1] != "--blend")]
+    out = os.path.abspath(pos[0]) if pos else OUT_DEFAULT
+    os.makedirs(out, exist_ok=True)
+    return out, blend
+
+
+def reset():
+    bpy.ops.wm.read_factory_settings(use_empty=True)
+
+
+# -- colour ------------------------------------------------------------------------------
+def _lin1(c):
+    c = c / 255.0
+    return c / 12.92 if c <= 0.04045 else ((c + 0.055) / 1.055) ** 2.4
+
+
+def rgb(c):
+    """'#rrggbb' or (r, g, b) in 0..255 sRGB -> linear (r, g, b)."""
+    if isinstance(c, str):
+        c = c.lstrip("#")
+        c = tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+    return tuple(_lin1(v) for v in c)
+
+
+def tex_path(name):
+    return name if os.path.isabs(name) else os.path.join(TEXTURES, name)
+
+
+def load_image(name, non_color=False):
+    img = bpy.data.images.load(tex_path(name), check_existing=True)
+    if non_color:
+        img.colorspace_settings.name = "Non-Color"
+    return img
+
+
+def derived_normal(name, strength=4.0, blur=1, invert=False):
+    """A tangent-space normal map from an image's brightness (bright = raised), for a bit
+    of relief on generated textures. Written to a temp file; the GLB embeds it."""
+    src = load_image(name)
+    w, h = src.size
+    px = np.array(src.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    lum = px[..., :3] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    for _ in range(blur):
+        lum = (lum * 4 + np.roll(lum, 1, 0) + np.roll(lum, -1, 0) + np.roll(lum, 1, 1) + np.roll(lum, -1, 1)) / 8
+    if invert:
+        lum = 1.0 - lum
+    s = strength * max(w, h) / 512.0
+    dx = (np.roll(lum, -1, 1) - np.roll(lum, 1, 1)) * 0.5 * s
+    dy = (np.roll(lum, -1, 0) - np.roll(lum, 1, 0)) * 0.5 * s     # rows run bottom-up: +V
+    n = np.stack([-dx, -dy, np.ones_like(lum)], -1)
+    n /= np.linalg.norm(n, axis=-1, keepdims=True)
+    out = np.concatenate([n * 0.5 + 0.5, np.ones((h, w, 1), np.float32)], -1)
+    base = os.path.splitext(os.path.basename(tex_path(name)))[0]
+    img = bpy.data.images.new(base + "_normal", w, h)
+    img.colorspace_settings.name = "Non-Color"
+    img.pixels = out.ravel()
+    img.filepath_raw = os.path.join(_TMP, base + "_normal.jpg")
+    img.file_format = "JPEG"
+    img.save(quality=92)
+    return img
+
+
+# -- materials ---------------------------------------------------------------------------
+def material(name, base="#ffffff", rough=0.6, metal=0.0, tex=None, tint=None, normal=None,
+             bump=0.0, rough_tex=None, emission=None, emission_strength=1.0, emission_tex=None,
+             alpha_tex=False, double_sided=False):
+    """A Principled material that survives the glTF export.
+
+    base      colour when there is no texture ('#rrggbb' or 0..255 tuple, sRGB)
+    tex       base-colour image (file name in textures/ or an absolute path)
+    tint      colour multiplied with tex (default white); GAME_EXPOSURE is applied either way
+    normal    a normal-map image, or bump > 0 to derive one from tex's brightness
+    rough_tex a greyscale roughness image (used as glTF metallic-roughness, green channel)
+    emission  an emissive colour (screens, lit faces); emission_tex an emissive image
+    alpha_tex use tex's alpha channel (alpha-clipped, e.g. a decal)
+    """
+    m = bpy.data.materials.new(name)
+    m.use_nodes = True
+    m.use_backface_culling = not double_sided
+    nt = m.node_tree
+    bsdf = nt.nodes["Principled BSDF"]
+    bsdf.inputs["Roughness"].default_value = rough
+    bsdf.inputs["Metallic"].default_value = metal
+    if tex:
+        img = load_image(tex)
+        tn = nt.nodes.new("ShaderNodeTexImage")
+        tn.image = img
+        tn.location = (-700, 300)
+        k = [c * GAME_EXPOSURE for c in (rgb(tint) if tint else (1.0, 1.0, 1.0))]
+        mix = nt.nodes.new("ShaderNodeMix")
+        mix.data_type = "RGBA"
+        mix.blend_type = "MULTIPLY"
+        mix.inputs["Factor"].default_value = 1.0
+        mix.inputs["B"].default_value = (*k, 1)
+        mix.location = (-350, 300)
+        nt.links.new(tn.outputs["Color"], mix.inputs["A"])
+        nt.links.new(mix.outputs["Result"], bsdf.inputs["Base Color"])
+        if alpha_tex:
+            # alpha -> Round is what the glTF exporter writes as alphaMode MASK (cut-out)
+            rnd = nt.nodes.new("ShaderNodeMath")
+            rnd.operation = "ROUND"
+            rnd.location = (-350, 0)
+            nt.links.new(tn.outputs["Alpha"], rnd.inputs[0])
+            nt.links.new(rnd.outputs[0], bsdf.inputs["Alpha"])
+        m.diffuse_color = (*k, 1)
+    else:
+        c = [v * GAME_EXPOSURE for v in rgb(base)]
+        bsdf.inputs["Base Color"].default_value = (*c, 1)
+        m.diffuse_color = (*c, 1)
+    nimg = None
+    if normal:
+        nimg = load_image(normal, non_color=True)
+    elif bump > 0 and tex:
+        nimg = derived_normal(tex, bump)
+    if nimg is not None:
+        nn = nt.nodes.new("ShaderNodeTexImage")
+        nn.image = nimg
+        nn.location = (-700, -300)
+        nm = nt.nodes.new("ShaderNodeNormalMap")
+        nm.location = (-350, -300)
+        nt.links.new(nn.outputs["Color"], nm.inputs["Color"])
+        nt.links.new(nm.outputs["Normal"], bsdf.inputs["Normal"])
+    if rough_tex:
+        rn = nt.nodes.new("ShaderNodeTexImage")
+        rn.image = load_image(rough_tex, non_color=True)
+        rn.location = (-700, 0)
+        sep = nt.nodes.new("ShaderNodeSeparateColor")
+        sep.location = (-350, 0)
+        nt.links.new(rn.outputs["Color"], sep.inputs["Color"])
+        nt.links.new(sep.outputs["Green"], bsdf.inputs["Roughness"])
+    if emission is not None or emission_tex:
+        bsdf.inputs["Emission Strength"].default_value = emission_strength
+        if emission_tex:
+            en = nt.nodes.new("ShaderNodeTexImage")
+            en.image = load_image(emission_tex)
+            en.location = (-700, -600)
+            nt.links.new(en.outputs["Color"], bsdf.inputs["Emission Color"])
+        else:
+            bsdf.inputs["Emission Color"].default_value = (*rgb(emission), 1)
+    return m
+
+
+# -- meshes ------------------------------------------------------------------------------
+def _link(name, me):
+    ob = bpy.data.objects.new(name, me)
+    bpy.context.collection.objects.link(ob)
+    return ob
+
+
+def from_bmesh(name, bm, mat=None, loc=(0, 0, 0)):
+    me = bpy.data.meshes.new(name)
+    bm.normal_update()
+    bm.to_mesh(me)
+    bm.free()
+    ob = _link(name, me)
+    if mat is not None:
+        me.materials.append(mat)
+    ob.location = loc
+    return ob
+
+
+def from_pydata(name, verts, faces, mat=None, loc=(0, 0, 0)):
+    me = bpy.data.meshes.new(name)
+    me.from_pydata([tuple(v) for v in verts], [], [tuple(f) for f in faces])
+    me.validate()
+    ob = _link(name, me)
+    if mat is not None:
+        me.materials.append(mat)
+    ob.location = loc
+    return ob
+
+
+def box(name, size, loc=(0, 0, 0), mat=None, bevel=0.0, segments=3):
+    """An axis-aligned box of `size` (x, y, z) centred on `loc`."""
+    bm = bmesh.new()
+    bmesh.ops.create_cube(bm, size=1.0)
+    bmesh.ops.scale(bm, vec=Vector(size), verts=bm.verts)
+    ob = from_bmesh(name, bm, mat, loc)
+    if bevel:
+        add_bevel(ob, bevel, segments)
+    return ob
+
+
+def box_minmax(name, lo, hi, mat=None, bevel=0.0, segments=3):
+    lo, hi = Vector(lo), Vector(hi)
+    return box(name, hi - lo, (lo + hi) / 2, mat, bevel, segments)
+
+
+def cylinder(name, radius, depth, loc=(0, 0, 0), mat=None, segments=32, radius2=None,
+             axis="Z", bevel=0.0, bevel_segments=3):
+    """A capped cylinder (or cone with radius2) centred on loc, along axis X, Y or Z."""
+    bm = bmesh.new()
+    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segments,
+                          radius1=radius, radius2=radius if radius2 is None else radius2, depth=depth)
+    if axis != "Z":
+        rot = Matrix.Rotation(math.pi / 2, 4, "Y" if axis == "X" else "X")
+        bmesh.ops.transform(bm, matrix=rot, verts=bm.verts)
+    ob = from_bmesh(name, bm, mat, loc)
+    if bevel:
+        add_bevel(ob, bevel, bevel_segments)
+    return ob
+
+
+def sphere(name, radius, loc=(0, 0, 0), mat=None, segments=32, rings=16, scale=(1, 1, 1)):
+    bm = bmesh.new()
+    bmesh.ops.create_uvsphere(bm, u_segments=segments, v_segments=rings, radius=radius)
+    bmesh.ops.scale(bm, vec=Vector(scale), verts=bm.verts)
+    ob = from_bmesh(name, bm, mat, loc)
+    smooth(ob, angle=180)
+    return ob
+
+
+def lathe(name, profile, loc=(0, 0, 0), mat=None, segments=48, axis="Z"):
+    """Spin a profile of (radius, height) points around the axis; give the points from
+    the bottom of the axis up and start/end on the axis (radius 0) for a closed solid."""
+    bm = bmesh.new()
+    vs = [bm.verts.new((r, 0, z)) for r, z in profile]
+    edges = [bm.edges.new((vs[i], vs[i + 1])) for i in range(len(vs) - 1)]
+    bmesh.ops.spin(bm, geom=vs + edges, cent=(0, 0, 0), axis=(0, 0, 1), angle=2 * math.pi,
+                   steps=segments, use_merge=True, use_duplicate=False)
+    bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    if axis != "Z":
+        rot = Matrix.Rotation(math.pi / 2, 4, "Y" if axis == "X" else "X")
+        bmesh.ops.transform(bm, matrix=rot, verts=bm.verts)
+    ob = from_bmesh(name, bm, mat, loc)
+    return ob
+
+
+def rounded_rect(w, h, r, segments=6):
+    """Counter-clockwise outline of a w x h rectangle with corner radius r, centred on 0."""
+    r = min(r, w / 2 - 1e-5, h / 2 - 1e-5)
+    pts = []
+    for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90),
+                       (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
+        for i in range(segments + 1):
+            a = math.radians(a0 + 90 * i / segments)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
+    return pts
+
+
+def extrude(name, outline, depth, plane="XZ", loc=(0, 0, 0), mat=None, bevel=0.0, segments=3):
+    """Extrude a counter-clockwise 2D outline by depth. plane 'XZ': the outline is drawn as
+    seen from the front (x right, z up) and extruded from y=-depth/2 to +depth/2;
+    'XY': seen from above, extruded along z from 0 to depth."""
+    n = len(outline)
+    verts = []
+    for side in (0, 1):
+        for (u, v) in outline:
+            if plane == "XZ":
+                verts.append((u, -depth / 2 + side * depth, v))
+            else:
+                verts.append((u, v, side * depth))
+    if plane == "XZ":
+        bottom = list(range(n))                     # front face (y = -depth/2) faces -Y
+        top = list(range(2 * n - 1, n - 1, -1))
+    else:
+        bottom = list(range(n - 1, -1, -1))         # bottom face faces -Z
+        top = list(range(n, 2 * n))
+    faces = [bottom, top]
+    for i in range(n):
+        j = (i + 1) % n
+        faces.append((i, n + i, n + j, j) if plane == "XZ" else (i, j, n + j, n + i))
+    ob = from_pydata(name, verts, faces, mat, loc)
+    _fix_normals(ob)
+    if bevel:
+        add_bevel(ob, bevel, segments)
+    return ob
+
+
+def tube(name, points, radius, mat=None, segments=12, closed=False, loc=(0, 0, 0)):
+    """A round tube along a polyline (bed frames, cables). Corners are not rounded: give
+    extra points for bends, or use `arc` to make them."""
+    cu = bpy.data.curves.new(name, "CURVE")
+    cu.dimensions = "3D"
+    cu.bevel_depth = radius
+    cu.bevel_resolution = max(1, segments // 4 - 1)
+    cu.use_fill_caps = True
+    sp = cu.splines.new("POLY")
+    sp.points.add(len(points) - 1)
+    for p, q in zip(sp.points, points):
+        p.co = (*q, 1)
+    sp.use_cyclic_u = closed
+    tmp = _link(name + "_curve", cu)
+    tmp.location = loc
+    bpy.context.view_layer.update()
+    dg = bpy.context.evaluated_depsgraph_get()
+    me = bpy.data.meshes.new_from_object(tmp.evaluated_get(dg))
+    bpy.data.objects.remove(tmp)
+    bpy.data.curves.remove(cu)
+    ob = _link(name, me)
+    ob.location = loc
+    if mat is not None:
+        me.materials.clear()
+        me.materials.append(mat)
+    smooth(ob, angle=60)
+    return ob
+
+
+def arc(center, radius, a0, a1, steps=8, plane="XZ"):
+    """Points on a circular arc (degrees), for tube paths with rounded bends."""
+    cx, cy, cz = center
+    pts = []
+    for i in range(steps + 1):
+        a = math.radians(a0 + (a1 - a0) * i / steps)
+        if plane == "XZ":
+            pts.append((cx + radius * math.cos(a), cy, cz + radius * math.sin(a)))
+        elif plane == "YZ":
+            pts.append((cx, cy + radius * math.cos(a), cz + radius * math.sin(a)))
+        else:
+            pts.append((cx + radius * math.cos(a), cy + radius * math.sin(a), cz))
+    return pts
+
+
+def _fix_normals(ob):
+    bm = bmesh.new()
+    bm.from_mesh(ob.data)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    bm.to_mesh(ob.data)
+    bm.free()
+
+
+# -- modifiers and shading ---------------------------------------------------------------
+def add_bevel(ob, width, segments=3, angle=40, harden=True):
+    """Rounded edges (applied on export). Keeps the shading flat on the faces."""
+    md = ob.modifiers.new("Bevel", "BEVEL")
+    md.width = width
+    md.segments = segments
+    md.limit_method = "ANGLE"
+    md.angle_limit = math.radians(angle)
+    md.harden_normals = harden
+    md.use_clamp_overlap = True
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    return md
+
+
+def subsurf(ob, levels=2):
+    """Catmull-Clark smoothing (applied on export): cushions, pillows, mattresses."""
+    md = ob.modifiers.new("Subsurf", "SUBSURF")
+    md.levels = levels
+    md.render_levels = levels
+    for p in ob.data.polygons:
+        p.use_smooth = True
+    return md
+
+
+def smooth(ob, angle=30):
+    """Smooth shading, with edges sharper than `angle` degrees kept sharp."""
+    me = ob.data
+    bm = bmesh.new()
+    bm.from_mesh(me)
+    lim = math.radians(angle)
+    for e in bm.edges:
+        e.smooth = not (len(e.link_faces) == 2 and e.calc_face_angle(0) > lim)
+    for f in bm.faces:
+        f.smooth = True
+    bm.to_mesh(me)
+    bm.free()
+
+
+def set_material(ob, mat, faces=None):
+    """Assign mat to the given polygon indices (all if None), adding a slot if needed."""
+    me = ob.data
+    if mat.name not in [m.name for m in me.materials if m]:
+        me.materials.append(mat)
+    idx = [m.name if m else None for m in me.materials].index(mat.name)
+    for p in me.polygons:
+        if faces is None or p.index in faces:
+            p.material_index = idx
+
+
+def faces_where(ob, pred):
+    """Polygon indices whose (centre, normal) in object space satisfy pred."""
+    return {p.index for p in ob.data.polygons if pred(Vector(p.center), Vector(p.normal))}
+
+
+# -- UVs ---------------------------------------------------------------------------------
+def _uv_layer(me):
+    return me.uv_layers.active or me.uv_layers.new(name="UVMap")
+
+
+def uv_box(ob, scale=1.0, world=True, offset=(0.0, 0.0), faces=None):
+    """Box-project UVs: each face is projected along its dominant axis, so a texture repeats
+    every `scale` units (world space by default, so wood grain runs on across parts)."""
+    bpy.context.view_layer.update()
+    me = ob.data
+    uv = _uv_layer(me)
+    mw = ob.matrix_world if world else Matrix.Identity(4)
+    rot = mw.to_3x3()
+    for p in me.polygons:
+        if faces is not None and p.index not in faces:
+            continue
+        n = rot @ p.normal
+        ax = max(range(3), key=lambda i: abs(n[i]))
+        for li in p.loop_indices:
+            co = mw @ me.vertices[me.loops[li].vertex_index].co
+            if ax == 2:
+                u, v = co.x * (1 if n.z > 0 else -1), co.y
+            elif ax == 1:
+                u, v = co.x * (-1 if n.y > 0 else 1), co.z
+            else:
+                u, v = co.y * (1 if n.x > 0 else -1), co.z
+            uv.data[li].uv = (u / scale + offset[0], v / scale + offset[1])
+
+
+def uv_fit(ob, axis="-Y", faces=None, rect=None, margin=0.0):
+    """Planar UVs that fit the selected faces (or rect=(u0, v0, u1, v1) in object units)
+    exactly to the 0..1 square: decals such as screens, pictures, clock faces, the rug.
+    axis is the direction the faces look towards: -Y (front), +Z (top), ..."""
+    me = ob.data
+    uv = _uv_layer(me)
+    sign = -1 if axis[0] == "-" else 1
+    a = "XYZ".index(axis[-1])
+
+    def proj(co):
+        if a == 2:
+            return co.x * sign, co.y
+        if a == 1:
+            return co.x * -sign, co.z
+        return co.y * sign, co.z
+
+    polys = [p for p in me.polygons if faces is None or p.index in faces]
+    pts = [proj(me.vertices[me.loops[li].vertex_index].co) for p in polys for li in p.loop_indices]
+    if rect is None:
+        us, vs = [p[0] for p in pts], [p[1] for p in pts]
+        rect = (min(us) - margin, min(vs) - margin, max(us) + margin, max(vs) + margin)
+    u0, v0, u1, v1 = rect
+    for p in polys:
+        for li in p.loop_indices:
+            u, v = proj(me.vertices[me.loops[li].vertex_index].co)
+            uv.data[li].uv = ((u - u0) / (u1 - u0), (v - v0) / (v1 - v0))
+
+
+# -- assembling and exporting --------------------------------------------------------------
+def join(objs, name):
+    """Join objects into one (one draw call per material in Godot). Modifiers are applied."""
+    objs = [o for o in objs if o is not None]
+    dg = bpy.context.evaluated_depsgraph_get()
+    for o in objs:
+        if o.modifiers:
+            me = bpy.data.meshes.new_from_object(o.evaluated_get(dg))
+            o.modifiers.clear()
+            old = o.data
+            o.data = me
+            if old.users == 0:
+                bpy.data.meshes.remove(old)
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.join()
+    ob = bpy.context.view_layer.objects.active
+    ob.name = ob.data.name = name
+    return ob
+
+
+def apply_transforms(ob):
+    """Bake location/rotation/scale into the mesh, leaving the object at the origin."""
+    ob.data.transform(ob.matrix_basis)
+    ob.matrix_basis = Matrix.Identity(4)
+
+
+def export(objs, name, out=None, blend=None):
+    """Write OUT/<name>.glb (modifiers applied, glTF Y-up) and print a summary."""
+    if out is None:             # a script that didn't call cli() itself
+        out, blend = cli()
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    path = os.path.join(out, name + ".glb")
+    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format="GLB",
+                              export_yup=True, export_apply=True, export_image_format="AUTO",
+                              export_jpeg_quality=90, export_cameras=False, export_lights=False)
+    dg = bpy.context.evaluated_depsgraph_get()
+    tris = 0
+    lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
+    for o in objs:
+        if o.type != "MESH":
+            continue
+        ev = o.evaluated_get(dg)
+        me = ev.to_mesh()
+        me.calc_loop_triangles()
+        tris += len(me.loop_triangles)
+        for v in me.vertices:
+            w = o.matrix_world @ v.co
+            lo = Vector(map(min, lo, w))
+            hi = Vector(map(max, hi, w))
+        ev.to_mesh_clear()
+    mats = sorted({s.material.name for o in objs for s in getattr(o, "material_slots", []) if s.material})
+    print(f"exported {path}: {os.path.getsize(path) / 1024:.0f} KiB, {tris} triangles, "
+          f"bounds {tuple(round(c, 3) for c in lo)} .. {tuple(round(c, 3) for c in hi)}, materials {mats}")
+    if blend:
+        bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(blend))
+    return path

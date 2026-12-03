@@ -1,0 +1,13 @@
+{
+  "prompt": "Seamless tileable texture of fine, close wood grain on smooth satin-painted hardwood, very pale neutral grey-white, subtle low-contrast grain lines running horizontally, flat even lighting, top-down, no knots, no planks, no seams.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 512,
+  "revised_prompt": null,
+  "created": "2026-12-02",
+  "post": "desaturated and levelled so the brightest grain is white"
+}

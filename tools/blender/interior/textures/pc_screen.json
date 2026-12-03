@@ -1,0 +1,14 @@
+{
+  "prompt": "Straight-on front view of a switched-off curved CRT computer monitor screen, the glass fills the entire image edge to edge (no bezel, no frame, no background). Medium muted blue-violet grey glass (around #848494), slightly darker towards the edges. In the top-right corner a clear, bright, soft-edged reflection of a window: a pale squarish glare patch like the light block in the reference pixel art, plus a faint thin diagonal streak. Very faint horizontal scanlines. Clean, stylized, modern game texture, not photographic noise.",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "high",
+  "refs": [
+    "pc_big.png"
+  ],
+  "transparent": false,
+  "tileable": false,
+  "resize": 512,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}

@@ -1,0 +1,12 @@
+{
+  "prompt": "Seamless tileable texture of light oak wood boards with an olive-gold satin stain, straight grain running vertically from top to bottom, fine pores and subtle growth rings, no knots, no visible board seams, flat even studio lighting, no shadows, orthographic close-up. Average colour about #b5a54a (olive gold).",
+  "model": "gpt-image-2",
+  "size": "1024x1024",
+  "quality": "medium",
+  "refs": [],
+  "transparent": false,
+  "tileable": true,
+  "resize": 0,
+  "revised_prompt": null,
+  "created": "2026-12-02"
+}

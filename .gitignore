@@ -5,3 +5,9 @@ bridge/bin/
 bridge/obj/
 bridge.tests/bin/
 bridge.tests/obj/
+__pycache__/
+# textures Godot extracts from the interior GLBs on import (they are embedded in the GLBs)
+godot/assets/interior/*.jpg
+godot/assets/interior/*.png
+godot/assets/interior/*.jpg.import
+godot/assets/interior/*.png.import

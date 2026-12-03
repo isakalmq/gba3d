@@ -268,6 +268,30 @@ public class BridgeTests
     }
 
     [Fact]
+    public void StairsLeadUpToBrendansRoomAndBack()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        EnterBrendansHouse(host);
+        var seen = new List<FrameResult>();
+        // up from the mat and across to the stairs at (8, 1), then up them
+        Until(host, Keys.Up, s => s.Player is { Y: 1, Moving: false }, seen);
+        Until(host, Keys.Right, s => s.Player is { X: 8 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.Mode != Mode.Overworld, seen);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);
+        Assert.Equal("LITTLEROOT_TOWN_BRENDANS_HOUSE_2F", host.Snapshot.MapName);
+        Assert.Equal((9, 8), host.Grid!.MapBounds);
+        Assert.Equal((7, 2), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+        Assert.NotEqual(0, host.Grid.CollisionAt(4, 2));    // the TV
+        Assert.Equal(0, host.Grid.CollisionAt(5, 4));       // the rug
+        // and back down: onto the stairs, then up into them again
+        Until(host, Keys.Up, s => s.Mode != Mode.Overworld, seen);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);
+        Assert.Equal("LITTLEROOT_TOWN_BRENDANS_HOUSE_1F", host.Snapshot.MapName);
+        Assert.Equal((8, 2), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+    }
+
+    [Fact]
     public void ScreenFadeCoversTheWholeWarp()
     {
         var host = new EmeraldHost(FakeEmerald.Demo());
