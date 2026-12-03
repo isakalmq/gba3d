@@ -28,8 +28,8 @@
 #     in a straight grid, two per tile across, grey joints (#84848c); along the top edge a
 #     strip (navy line, olive with a row of navy dashes, pale, white) and a pale band
 #     (#d6dead). The sprite draws the ridge on the front slope, as if seen from straight
-#     above; here the strip lies on both slopes just under the peak, as flat as the tiles,
-#     with a slim slate line along the peak.
+#     above; here it is a narrower strip on both slopes just under the peak, as flat as the
+#     tiles and darker than them (#8a8f6c), with a slim slate line along the peak.
 #   vent over columns 4-5: a squat housing with sloped sides carrying a short, wide round
 #     duct; the duct's thick light rim is four segments with seams front, back, left and
 #     right. It is hollow: inside, the far wall catches the light and the bottom is dark.
@@ -83,8 +83,9 @@ PALETTE = {
     "glass": ("#6bbdc6", 0.12),
     "glass_light": ("#a5d6e7", 0.15),
     "green": ("#73ad39", 0.6),        # awnings, door
-    "white": ("#efeff7", 0.5),        # the ridge's white line, awning edges
-    "frosted": ("#d6dead", 0.7),      # the ridge, wainscot battens, lock plate
+    "white": ("#efeff7", 0.5),        # awning edges
+    "frosted": ("#d6dead", 0.7),      # wainscot battens, lock plate
+    "ridge": ("#8a8f6c", 0.8),        # the ridge: the tiles' olive, darker
 }
 MAT = {k: kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
 
@@ -322,7 +323,7 @@ TILE_JOINT, TILE_LIP = 0.04, 0.055   # grey joint under each row, light nose at 
 COLS = 14                         # tiles across: two per map tile
 COL_W = 6.9 / COLS
 TILE_GAP = 0.036
-ROWS = 8                          # tile rows on each slope
+ROWS = 9                          # tile rows on each slope, as in the sprite
 
 
 def roof_z(y):
@@ -339,7 +340,7 @@ BAND_TOP = deck_under(FY) - 0.005
 V_R = EY / math.cos(P)            # eave to ridge along a slope
 
 # the ridge: a band RIDGE wide on each slope, up to the peak
-RIDGE = 0.56
+RIDGE = 0.34
 V_B = V_R - RIDGE                 # where the band starts, along a slope
 ROW = V_B / ROWS
 
@@ -552,28 +553,27 @@ for su in (-1, 1):    # (their faces are staggered: coplanar faces flicker in Go
     m.fbox(B, u0, u1, -0.04, V_R + 0.02, -DECK - 0.1, 0.09, "slate")
 
 
-# the ridge, the sprite's top strip, as flat as the tiles below them on both slopes: a navy
-# shadow line, olive with a row of shallow navy dashes (one per tile column), a pale and a
-# white nose, solid pale up to the peak, and a slim slate line along the peak. The chimney
-# stands on it; it runs up to the housing.
+# the ridge, the sprite's top strip, as flat as the tiles below them on both slopes and
+# darker than them: a navy shadow line, olive with a row of shallow navy dashes (one per
+# tile column), a khaki nose like the tiles', solid ridge colour up to the peak, and a slim
+# slate line along the peak. The chimney stands on it; it runs up to the housing.
 SU0, SU1 = -EX + 0.05, EX - 0.05
 TRIM = ((SU0, HU0 + H_IN), (HU1 - H_IN, SU1))
 T = TILE_T
 for f, sx in ((F, 1), (B, -1)):
     for x0, x1 in TRIM:
         a0, a1 = sorted((sx * x0, sx * x1))
-        m.fbox(f, a0, a1, V_B - 0.01, V_B + 0.035, 0.0, T + 0.006, "navy")
-        m.fbox(f, a0, a1, V_B + 0.07, V_B + 0.125, 0.0, T - 0.012, "navy")          # behind the dashes
-        m.fbox(f, a0, a1, V_B + 0.035, V_B + 0.075, 0.0, T, "olive")
-        m.fbox(f, a0, a1, V_B + 0.12, V_B + 0.16, 0.0, T, "olive")
+        m.fbox(f, a0, a1, V_B - 0.01, V_B + 0.03, 0.0, T + 0.006, "navy")
+        m.fbox(f, a0, a1, V_B + 0.06, V_B + 0.10, 0.0, T - 0.012, "navy")           # behind the dashes
+        m.fbox(f, a0, a1, V_B + 0.03, V_B + 0.065, 0.0, T, "olive")
+        m.fbox(f, a0, a1, V_B + 0.095, V_B + 0.13, 0.0, T, "olive")
         for j in range(COLS + 1):                                                   # between them
             c = -EX + 0.05 + j * COL_W
             b0, b1 = max(c - COL_W / 4, a0), min(c + COL_W / 4, a1)
             if b1 - b0 > 0.02:
-                m.fbox(f, b0, b1, V_B + 0.07, V_B + 0.125, 0.0, T, "olive")
-        m.fbox(f, a0, a1, V_B + 0.16, V_B + 0.19, 0.0, T + 0.008, "frosted")
-        m.fbox(f, a0, a1, V_B + 0.19, V_B + 0.22, 0.0, T + 0.012, "white")
-        m.fbox(f, a0, a1, V_B + 0.22, V_R, 0.0, T + 0.004, "frosted")
+                m.fbox(f, b0, b1, V_B + 0.06, V_B + 0.10, 0.0, T, "olive")
+        m.fbox(f, a0, a1, V_B + 0.13, V_B + 0.16, 0.0, T + 0.012, "khaki")
+        m.fbox(f, a0, a1, V_B + 0.16, V_R, 0.0, T + 0.006, "ridge")
         m.fbox(f, a0, a1, V_R - 0.045, V_R + 0.005, 0.0, T + 0.02, "slate")          # the peak line
 
 # gable vents
