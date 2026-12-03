@@ -517,6 +517,28 @@ public class BridgeTests
     }
 
     [Fact]
+    public void DemoPokemonCenterHasItsOwnRoom()
+    {
+        // up into Route 101, along to the demo Center's door at (4, 5) and in
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var seen = new List<FrameResult>();
+        Until(host, Keys.Up, s => s.MapName == "ROUTE101" && s.Player is { Y: 14, Moving: false }, seen, max: 800);
+        Until(host, Keys.Left, s => s.Player is { X: 4 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.MapName == "OLDALE_TOWN_POKEMON_CENTER_1F", seen, max: 600);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);
+        // the real layout's size and the nurse behind the counter; the mat leads back out
+        Assert.Equal((14, 9), host.Grid!.MapBounds);
+        Assert.Equal((7, 8), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+        Assert.Contains(host.Snapshot.Objects, o => !o.IsPlayer && (o.X, o.Y) == (7, 2));
+        Assert.Equal(host.Data.Mb["MB_SOUTH_ARROW_WARP"], host.Grid.BehaviorAtMap(6, 8));
+        Assert.Equal(1, host.Grid.CollisionAt(5, 3));          // the counter
+        Until(host, Keys.Down, s => s.MapName == "ROUTE101", seen, max: 600);
+        Until(host, 0, s => s.Mode == Mode.Overworld && s.Player is { Moving: false }, seen);
+        Assert.Equal((4, 6), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));   // out in front of its door
+    }
+
+    [Fact]
     public void MapFeaturesFindBirchsLab()
     {
         var g = new EmeraldHost(FakeEmerald.Demo()).Grid!;

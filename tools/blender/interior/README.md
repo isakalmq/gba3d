@@ -226,6 +226,34 @@ Not certain from the sprites: what the blue-topped piles are (modelled as books)
 two white units by the machine are (modelled as lab equipment), and the ground floor's
 white box beside the TV (modelled as a low cabinet).
 
+### The Pokémon Center (LAYOUT_POKEMON_CENTER_1F: Oldale's and 14 other towns')
+
+14 x 9 tiles, the same layout in every town but Lavaridge, so `rooms/pokemon_center_1f.json`
+has Oldale's `game_map` and the others in `also_maps`: `room.py --game` writes the same
+placements for each. The back wall is rows 0-1 (Y = -1.5). The GBA cuts the room's four
+corners off diagonally; the shell keeps them square.
+
+| Piece | Script | Tiles (column, row) | Origin |
+|---|---|---|---|
+| room shell: orange panelled walls, the dotted floor with its Poké Ball | `house_shell.py` (`pokemon_center_1f_shell`) | | (0, 0, 0) |
+| potted plant | `potted_plant.py` (scale 1.25) | 1, 1 | (1.5, wall - back, 0) |
+| magazine shelf | `bookshelf.py` (scale 0.85) | 2-3, 1 | (3.0, wall - back, 0) |
+| counter, two Poké Balls and a pad on it | `pc_counter.py` | 4-9, 1-3 (a U against the wall) | (7.0, wall - back, 0) |
+| healing machine | `healing_machine.py` | 5-6, 1-2, behind the counter | (6.0, wall - back, 0) |
+| cabinet with an orange cross | `first_aid_cabinet.py` | 8, 1-2, behind the counter | (8.5, wall - back, 0) |
+| wall monitor | `wall_monitor.py` | on the wall over 7-8 | (7.75, wall, 0) |
+| Storage System PC | `pc_terminal.py` | 10, 1-2 | (10.5, wall - back, 0) |
+| map of Hoenn | `picture.py` (scale 1.7, lowered 0.85) | on the wall over 11-12 | (12.0, wall, -0.85) |
+| stools | `stool.py` (`stool_pink`, `stool_yellow`) | 1 and 2, 3; 10, 6-7; 11 and 12, 8 | |
+| glass table | `glass_table.py` | 11-12, 6-7 | (12.0, -7.0, 0) |
+| escalator up | `escalator.py` | 0-1, 5-7, out of the west wall | (0.95, -6.3, 0) |
+| exit mat | `rug.py` (`door_mat_orange`) | 6-7, 8 | (7.0, -8.5, 0) |
+
+Everything is flat colours except the floor (a texture `house_shell.py` draws from the
+layout's cells) and the reused shelf, plant and picture: no images were generated for it.
+What the white box with the orange cross behind the counter is isn't certain (modelled as
+a cabinet on a grey base with a keypad).
+
 ### Totals
 
 | Room | Placements | Triangles | Draw surfaces | Texture MP | GLBs |

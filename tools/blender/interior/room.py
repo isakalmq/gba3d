@@ -5,7 +5,8 @@
 #       [--ref SCREENSHOT.png] [--samples 32] [--views game,hero,top,map] [--blend FILE] [--percent 50] [--game]
 #
 # --game also writes the placements for the game, godot/assets/interior/rooms/<game_map>.json
-# (game_map is the map's constant as the bridge names it, e.g. LITTLEROOT_TOWN_BRENDANS_HOUSE_2F),
+# (game_map is the map's constant as the bridge names it, e.g. LITTLEROOT_TOWN_BRENDANS_HOUSE_2F;
+# "also_maps" lists other maps with the same layout, which get the same file),
 # with the wall-standing pieces already pushed back and in Godot's axes; World3D reads it
 # when the player is on that map. --views none skips the renders.
 #
@@ -234,12 +235,18 @@ if GAME:
             "pieces": [{"name": n, "position": [round(x, 4) + 0.0, round(z, 4) + 0.0, round(-y, 4) + 0.0], "yaw": t,
                         **({"scale": sc} if sc != 1.0 else {})}
                        for n, x, y, z, t, sc in resolved]}
+    # a layout many maps share (every town's Pokémon Center) lists the others in "also_maps":
+    # each gets the same file, all pointing at the one floor shading image
+    pieces = game.pop("pieces")
+    for m in [ROOM["game_map"]] + ROOM.get("also_maps", []):
+        game["map"] = m
+        path = os.path.join(kit.ROOT, "godot", "assets", "interior", "rooms", m + ".json")
+        os.makedirs(os.path.dirname(path), exist_ok=True)
+        with open(path, "w") as f:      # one piece per line
+            body = ",\n".join("    " + json.dumps(p) for p in pieces)
+            f.write(json.dumps(game, indent=2)[:-2] + ',\n  "pieces": [\n' + body + "\n  ]\n}\n")
+        print("wrote", path)
     path = os.path.join(kit.ROOT, "godot", "assets", "interior", "rooms", ROOM["game_map"] + ".json")
-    os.makedirs(os.path.dirname(path), exist_ok=True)
-    with open(path, "w") as f:      # one piece per line
-        body = ",\n".join("    " + json.dumps(p) for p in game.pop("pieces"))
-        f.write(json.dumps(game, indent=2)[:-2] + ',\n  "pieces": [\n' + body + "\n  ]\n}\n")
-    print("wrote", path)
     if SHADE:
         import shutil
         shutil.copyfile(shade_png, os.path.join(os.path.dirname(path), ROOM["game_map"] + "_floor.png"))

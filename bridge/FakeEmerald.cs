@@ -53,7 +53,7 @@ public sealed class FakeEmerald : ICore
     const uint RomLayoutIndoor = 0x08100800, RomBorderIndoor = 0x08100880, RomTilesetB = 0x08100900, RomAttrB = 0x08103000;
     // Metatile ids as in the General tileset (the real primary tileset of outdoor maps), so
     // MapFeatures sees trees, flowers and signs exactly as it would in the real game.
-    public const int MtFloor = 0x001, MtSign = 0x003, MtFlowers = 0x004, MtGrass = 0x00D, MtLedgeS = 0x030, MtWater = 0x012;
+    public const int MtFloor = 0x001, MtSign = 0x003, MtFlowers = 0x004, MtGrass = 0x00D, MtLedgeS = 0x087, MtWater = 0x012;
     public const int MtWall = 0x210;   // a secondary-tileset id (buildings)
     public const int MtDoor = 0x248;   // the door of Littleroot's houses (secondary tileset)
     // Indoor maps use the Building tileset as primary: floor, wall, and the exit mat.
@@ -143,6 +143,10 @@ public sealed class FakeEmerald : ICore
         };
         foreach (var (mt, beh) in attrs) W16(RomAttrP + (uint)mt * 2, beh);
         W16(RomAttrS + (MtDoor - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
+        // the doors of the Pokémon Center and Mart (General tileset) and of Oldale's house
+        W16(RomAttrP + 0x061 * 2, mb["MB_ANIMATED_DOOR"]);
+        W16(RomAttrP + 0x041 * 2, mb["MB_ANIMATED_DOOR"]);
+        W16(RomAttrS + (0x287 - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
         W16(RomAttrB + MtMat * 2, mb["MB_SOUTH_ARROW_WARP"]);
         W16(RomAttrB + MtStairs * 2, mb["MB_NORTH_ARROW_WARP"]);
         uint general = S["gTileset_General"];   // the primary tileset lives where the real one does
@@ -755,6 +759,24 @@ public sealed class FakeEmerald : ICore
             Npcs = { new FakeNpc(1, 10, 14, Gfx: 12, Text: "This is ROUTE 101.", Wander: true) },
             Buildings = { (FeatureKind.PokemonCenter, 3, 2), (FeatureKind.Mart, 8, 2), (FeatureKind.OldaleHouse, 13, 2) },
         };
+        // the Pokémon Center's ground floor, every town's layout (collision as in the real map)
+        var pokemonCenter = new FakeMapSpec
+        {
+            Rows = new[]
+            {
+                "==============",
+                "==============",
+                "____===_==____",
+                "____======____",
+                "______________",
+                "______________",
+                "=__________==_",
+                "___________==_",
+                "=_____WW_____=",
+            },
+            Group = 2, Num = 2, Indoor = true,   // OLDALE_TOWN_POKEMON_CENTER_1F
+            Npcs = { new FakeNpc(1, 7, 2, Gfx: 58, Text: "Welcome to our POKéMON CENTER!\fStand on the mat and walk down to go back out.") },
+        };
         var town = new FakeMapSpec
         {
             Rows = new[]
@@ -802,6 +824,9 @@ public sealed class FakeEmerald : ICore
         maysHouse.Warps[(6, 7)] = new FakeWarp(town, 14, 8);
         maysHouse.Warps[(2, 1)] = new FakeWarp(maysRoom, 1, 2);
         maysRoom.Warps[(1, 1)] = new FakeWarp(maysHouse, 2, 2);
+        route.Warps[(4, 5)] = new FakeWarp(pokemonCenter, 7, 8);   // the demo Pokémon Center's door
+        pokemonCenter.Warps[(6, 8)] = new FakeWarp(route, 4, 6);
+        pokemonCenter.Warps[(7, 8)] = new FakeWarp(route, 4, 6);
         return new FakeEmerald(town, (8, 9), gender: gender);
     }
 }
