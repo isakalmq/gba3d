@@ -2,7 +2,7 @@
 # Generate a texture with OpenAI's image API for the interior models:
 #
 #   python3 tools/blender/interior/texgen.py OUT.jpg "prompt" [--ref IMG]... \
-#       [--model gpt-image-2.6-flare] [--size 1024x1024] [--quality medium] [--n 1] \
+#       [--model gpt-image-2.6-flare] [--size 1024x1024] [--quality low] [--n 1] \
 #       [--transparent] [--tileable] [--resize 512]
 #
 # OUT's extension picks the format (.jpg, .png, .webp). Next to OUT it writes OUT.json with
@@ -10,6 +10,13 @@
 # images along (the edits endpoint), e.g. an upscaled crop of the GBA sprite to follow.
 # --n N writes OUT_1 .. OUT_N to choose from. --tileable cross-fades the edges so the image
 # repeats without a seam, --resize scales it down (both need Pillow and numpy).
+#
+# Cost: the API charges per image by quality and size, and most of a room's bill is retries
+# and variants. The default is one low-quality 1024 image: enough for grain, fabric, plaster
+# and plastic, which end up at 512 px or less and are tinted per piece. Use --quality medium
+# or high only for pictures the player looks at (a painting, a poster, a screen), and --n
+# only when asked. Each call's token usage is saved in OUT.json and added to
+# textures/usage.jsonl, so a room's spend can be totalled.
 #
 # The key comes from OPENAI_API_KEY; in a Claude Code cloud session the network proxy adds
 # it, so no key is needed there.
@@ -32,12 +39,15 @@ p.add_argument("prompt")
 p.add_argument("--ref", action="append", default=[])
 p.add_argument("--model", default="gpt-image-2.6-flare")
 p.add_argument("--size", default="1024x1024")
-p.add_argument("--quality", default="medium", choices=["low", "medium", "high", "auto"])
+p.add_argument("--quality", default="low", choices=["low", "medium", "high", "auto"])
 p.add_argument("--n", type=int, default=1)
 p.add_argument("--transparent", action="store_true")
 p.add_argument("--tileable", action="store_true")
 p.add_argument("--resize", type=int, default=0)
 args = p.parse_args()
+if args.quality == "high" or args.n > 1:
+    print(f"note: --quality {args.quality} --n {args.n} costs several times a single low-quality image",
+          file=sys.stderr)
 
 ext = os.path.splitext(args.out)[1].lower().lstrip(".")
 fmt = {"jpg": "jpeg", "jpeg": "jpeg", "png": "png", "webp": "webp"}[ext]
@@ -110,10 +120,16 @@ for i, d in enumerate(resp["data"]):
     meta = {"prompt": args.prompt, "model": args.model, "size": args.size, "quality": args.quality,
             "refs": [os.path.basename(r) for r in args.ref], "transparent": args.transparent,
             "tileable": args.tileable, "resize": args.resize,
-            "revised_prompt": d.get("revised_prompt"),
+            "revised_prompt": d.get("revised_prompt"), "usage": resp.get("usage"),
             "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")}
     with open(os.path.splitext(path)[0] + ".json", "w") as f:
         json.dump(meta, f, indent=2)
         f.write("\n")
     written.append(path)
+# one line per call, so a room's spend can be totalled
+ledger = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures", "usage.jsonl")
+with open(ledger, "a") as f:
+    f.write(json.dumps({"out": os.path.basename(args.out), "model": args.model, "quality": args.quality,
+                        "size": args.size, "n": args.n, "refs": len(args.ref), "usage": resp.get("usage"),
+                        "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")}) + "\n")
 print("wrote", " ".join(written), "| usage", json.dumps(resp.get("usage")))
