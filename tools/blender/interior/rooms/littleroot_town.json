@@ -1,0 +1,43 @@
+{
+  "map": "LittlerootTown",
+  "outdoor": true,
+  "size": [
+    20,
+    22
+  ],
+  "wall_y": -10.0,
+  "player_tile": [
+    7,
+    16
+  ],
+  "show_player": false,
+  "notes": "Review scene for the GBA screenshot centred on the lab door (7, 16), with the player hidden in the doorway. Outdoor: the game places these models itself from MapFeatures; this file only puts them together for room.py's render. Trees stand where World3D puts them: between the two trunk tiles, 0.35 into the trunk row; the row-21 trees are Littleroot's border block (forest), drawn outside the 20 x 20 map. Flower turns are arbitrary, as World3D's are.",
+  "pieces": [
+    {"name": "littleroot/birch_lab", "at": [6.5, -15.0, 0.0], "note": "block (3, 12): columns 3-9, roof row 12, building rows 13-16, door (7, 16)"},
+    {"name": "overworld/sign", "at": [6.5, -17.5, 0.0], "note": "the lab's sign, (6, 17)"},
+    {"name": "overworld/flowers", "at": [3.5, -17.5, 0.0], "turn": 205},
+    {"name": "overworld/flowers", "at": [4.5, -17.5, 0.0], "turn": 95},
+    {"name": "overworld/flowers", "at": [5.5, -17.5, 0.0], "turn": 250},
+    {"name": "overworld/flowers", "at": [3.5, -18.5, 0.0], "turn": 30},
+    {"name": "overworld/flowers", "at": [4.5, -18.5, 0.0], "turn": 45},
+    {"name": "overworld/flowers", "at": [5.5, -18.5, 0.0], "turn": 340},
+    {"name": "overworld/flowers", "at": [0.5, -10.5, 0.0], "turn": 60},
+    {"name": "overworld/flowers", "at": [3.5, -10.5, 0.0], "turn": 230},
+    {"name": "overworld/tree", "at": [1.0, -19.35, 0.0], "turn": 35},
+    {"name": "overworld/tree", "at": [17.0, -19.35, 0.0], "turn": 320},
+    {"name": "overworld/tree", "at": [19.0, -19.35, 0.0], "turn": 135},
+    {"name": "overworld/tree", "at": [19.0, -17.35, 0.0], "turn": 20},
+    {"name": "overworld/tree", "at": [-1.0, -21.35, 0.0], "turn": 55},
+    {"name": "overworld/tree", "at": [1.0, -21.35, 0.0], "turn": 275},
+    {"name": "overworld/tree", "at": [3.0, -21.35, 0.0], "turn": 265},
+    {"name": "overworld/tree", "at": [5.0, -21.35, 0.0], "turn": 40},
+    {"name": "overworld/tree", "at": [7.0, -21.35, 0.0], "turn": 150},
+    {"name": "overworld/tree", "at": [9.0, -21.35, 0.0], "turn": 55},
+    {"name": "overworld/tree", "at": [11.0, -21.35, 0.0], "turn": 350},
+    {"name": "overworld/tree", "at": [13.0, -21.35, 0.0], "turn": 270},
+    {"name": "overworld/tree", "at": [15.0, -21.35, 0.0], "turn": 35},
+    {"name": "overworld/tree", "at": [17.0, -21.35, 0.0], "turn": 75},
+    {"name": "overworld/tree", "at": [19.0, -21.35, 0.0], "turn": 140},
+    {"name": "overworld/tree", "at": [21.0, -21.35, 0.0], "turn": 35}
+  ]
+}

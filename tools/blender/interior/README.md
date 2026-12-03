@@ -5,7 +5,9 @@ Furniture and rooms for the 3D layer, built from code in Blender like the Little
 loads the GLBs the scripts write to `godot/assets/interior/`.
 
 To model a new location from a screenshot, use the workflow in
-`.claude/skills/model-location/SKILL.md` (`/model-location` in Claude Code).
+`.claude/skills/model-location/SKILL.md` (`/model-location` in Claude Code). Outdoor models
+(trees, flowers, signs, Littleroot's lab) live in `../overworld/` and share this tooling;
+see its README.
 
 ```
 kit.py        shared helpers: materials (with generated textures), boxes, cylinders, lathes,
@@ -29,6 +31,7 @@ blender -b --factory-startup -P tools/blender/interior/pieces/bed.py            
 blender -b --factory-startup -P tools/blender/interior/pieces/bed.py -- /tmp/out --blend /tmp/bed.blend
 blender -b --factory-startup -P tools/blender/interior/preview.py -- godot/assets/interior/bed.glb /tmp/bed \
     --ref crop.png [--wall] [--views game,hero,front,top,side]               # -> /tmp/bed/sheet.png
+    # outdoor models: --outdoor (grass, sun and sky); any piece: --grid X,Y (a tile's centre), --no-player
 blender -b --factory-startup -P tools/blender/interior/room.py -- tools/blender/interior/rooms/brendans_house_2f.json \
     /tmp/room --ref screenshot.png [--views game,hero,top] [--percent 50]   # -> /tmp/room/sheet.png
     # (--views map: the game camera's angle pulled back to frame a map bigger than the screen)
@@ -128,6 +131,13 @@ make godot GODOT=godot
 `docs/godot-client.md`, "Rooms"). Run `--game` again whenever a piece's size or place
 changes, because pieces against the wall are placed by their depth and the floor shading
 is baked from the pieces.
+
+A room file with `"outdoor": true` is a review scene only: `room.py` stands it on grass, lit
+by World3D's sun and a sky, and writes no `--game` file, because the game places outdoor
+models itself from the map. Pieces from other folders are named by their path under
+`godot/assets` (`overworld/tree`, `littleroot/birch_lab`); `"show_player": false` leaves out
+the player, for a screenshot taken while the player is hidden in a doorway.
+`rooms/littleroot_town.json` is the lab's surroundings (see `../overworld/README.md`).
 
 ### Brendan's room (LittlerootTown_BrendansHouse_2F)
 

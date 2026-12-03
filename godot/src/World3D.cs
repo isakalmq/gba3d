@@ -1,8 +1,10 @@
 // Optional 3D layer: a 3D mirror of the overworld built from the same map grid and
-// Presentation as the 2D view. Trees, flowers, signs and tall grass are dressed with
-// Kenney Nature Kit models (CC0) at the places MapFeatures finds them. Littleroot's two
-// houses are our own model (assets/littleroot, built in Blender by
-// tools/blender/littleroot_house.py); other buildings are still boxes. Rooms with a room file
+// Presentation as the 2D view. Trees, flowers and signs are our own models (assets/overworld,
+// built in Blender by tools/blender/overworld/), and tall grass and grass tufts Kenney Nature
+// Kit models (CC0), at the places MapFeatures finds them. Littleroot's two houses and
+// Professor Birch's lab are our own models too (assets/littleroot, built by
+// tools/blender/littleroot_house.py and tools/blender/overworld/birch_lab.py); other
+// buildings are still boxes. Rooms with a room file
 // (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are
 // animated Quaternius characters (CC0) chosen by sprite in
@@ -26,10 +28,10 @@ public partial class World3D : Node3D
     Node3D _tiles = null!;
     Godot.Environment _env = null!;
     DirectionalLight3D _sun = null!;
-    const float SunEnergy = 0.85f, AmbientEnergy = 0.9f;
-    /// <summary>Light scale in modelled rooms: indoors is dimmer than the outdoor sun. At 0.55
-    /// Brendan's floor and rug come out at about the GBA's colours.</summary>
-    const float IndoorLight = 0.55f;
+    /// <summary>Sun and ambient light, the same indoors and out. At this level surfaces come out at
+    /// about the GBA's colours (the models' colours are scaled by GAME_EXPOSURE for it): set on
+    /// the floor and rug of Brendan's room and checked on Littleroot's lab roof and trees.</summary>
+    const float SunEnergy = 0.47f, AmbientEnergy = 0.5f;
     static readonly Color Sky = new(0.55f, 0.72f, 0.9f);
     readonly Dictionary<int, Person> _people = new();
     int _builtVersion = -1;
@@ -54,7 +56,7 @@ public partial class World3D : Node3D
         AddChild(_camera);
         AddChild(_sun = new DirectionalLight3D
         {
-            // Softer sun: a little dimmer and warmer, with lighter, blurred shadows.
+            // Soft sun: dim and a little warm, with lighter, blurred shadows.
             RotationDegrees = new Vector3(-55, 35, 0), LightEnergy = SunEnergy, LightColor = new Color(1f, 0.97f, 0.9f),
             ShadowEnabled = true, ShadowOpacity = 0.6f, ShadowBlur = 2f,
         });
@@ -72,13 +74,14 @@ public partial class World3D : Node3D
 
     static float FloorHeight(int elev) => elev is 0 or 15 ? 0 : (elev - 3) * 0.5f;
 
-    // -- props: Kenney Nature Kit (CC0), see assets/kenney_nature/License.txt ----------
-    const string Assets = "res://assets/kenney_nature/";
-    static readonly string[] TreeModels = { "tree_oak", "tree_default", "tree_detailed", "tree_fat", "tree_oak" };
-    static readonly string[] FlowerModels = { "flower_redA", "flower_redB", "flower_yellowA", "flower_yellowB", "flower_purpleA" };
+    // -- props: our overworld models (tools/blender/overworld) and, for grass, the Kenney
+    //    Nature Kit (CC0, see assets/kenney_nature/License.txt). Names are paths under assets/.
+    const string Assets = "res://assets/";
+    const string TreeModel = "overworld/tree", FlowerModel = "overworld/flowers", SignModel = "overworld/sign";
+    const string GrassTuft = "kenney_nature/grass", TallGrass = "kenney_nature/grass_large", TallGrassBush = "kenney_nature/plant_bush";
     readonly Dictionary<string, (Mesh mesh, Transform3D local)?> _models = new();
 
-    /// <summary>The mesh inside a GLB (Kenney models are one mesh with embedded materials).</summary>
+    /// <summary>The mesh inside a GLB (a prop is one mesh with embedded materials).</summary>
     (Mesh mesh, Transform3D local)? Model(string name)
     {
         if (_models.TryGetValue(name, out var m)) return m;
@@ -202,14 +205,10 @@ public partial class World3D : Node3D
         if (LoadRoom(Session.Snapshot.MapName) is { } room)
         {
             _env.BackgroundColor = Colors.Black;
-            _sun.LightEnergy = SunEnergy * IndoorLight;
-            _env.AmbientLightEnergy = AmbientEnergy * IndoorLight;
             BuildRoom(room);
             return;
         }
         _env.BackgroundColor = Sky;
-        _sun.LightEnergy = SunEnergy;
-        _env.AmbientLightEnergy = AmbientEnergy;
         var d = Session.Host.Data;
         // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
         var batches = new Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)>
@@ -238,13 +237,16 @@ public partial class World3D : Node3D
         int x0 = -G.MapOffset - Margin, y0 = -G.MapOffset - Margin;
         int x1 = mw + G.MapOffset + 1 + Margin, y1 = mh + G.MapOffset + Margin;
         var features = MapFeatures.Find(grid, Margin);
-        // tiles a house model stands on, its roof row included: no boxes or tufts there
+        // tiles a building model stands on, its roof row included: no boxes or tufts there
         var underHouse = new HashSet<(int, int)>();
         foreach (var f in features)
-            if (f.Kind == FeatureKind.House)
-                for (int j = 0; j < MapFeatures.HouseSize; j++)
-                for (int i = 0; i < MapFeatures.HouseSize; i++)
+            if (f.Kind is FeatureKind.House or FeatureKind.Lab)
+            {
+                var (bw, bh) = MapFeatures.BlockSize(f.Kind);
+                for (int j = 0; j < bh; j++)
+                for (int i = 0; i < bw; i++)
                     underHouse.Add((f.X + i, f.Y + j));
+            }
         for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++)
         {
@@ -271,7 +273,7 @@ public partial class World3D : Node3D
             {
                 // a little greenery on plain grass
                 var p = at + new Vector3(Hash(x, y, 8) - 0.5f, 0, Hash(x, y, 9) - 0.5f) * 0.6f;
-                Prop("grass", Place(p, Hash(x, y, 11) * Mathf.Tau, 1.4f));
+                Prop(GrassTuft, Place(p, Hash(x, y, 11) * Mathf.Tau, 1.4f));
             }
         }
 
@@ -284,41 +286,37 @@ public partial class World3D : Node3D
             {
                 case FeatureKind.Tree:
                 {
-                    // a GBA tree is 2x2 tiles; stand it between the two trunk tiles, slightly back
-                    var at = new Vector3(x + 1f + (Hash(x, y, 1) - 0.5f) * 0.2f, h, y + 0.35f);
-                    string model = TreeModels[(int)(Hash(x, y, 2) * TreeModels.Length)];
-                    Prop(model, Place(at, Hash(x, y, 3) * Mathf.Tau, 2.3f + Hash(x, y, 4) * 0.5f));
+                    // a GBA tree is 2x2 tiles; stand it between the two trunk tiles, slightly
+                    // back, at any turn (it is round) and a slightly varied size
+                    var at = new Vector3(x + 1f + (Hash(x, y, 1) - 0.5f) * 0.1f, h, y + 0.35f);
+                    Prop(TreeModel, Place(at, Hash(x, y, 3) * Mathf.Tau, TreeScale + (Hash(x, y, 4) - 0.5f) * TreeScaleJitter));
                     break;
                 }
                 case FeatureKind.Flowers:
-                    for (int i = 0; i < 4; i++)
-                    {
-                        // a 2x2 cluster per tile, jittered, so beds read as patches rather than rows
-                        var p = centre + new Vector3((i % 2 - 0.5f) * 0.5f + (Hash(x, y, 20 + i) - 0.5f) * 0.2f, 0,
-                                                     (i / 2 - 0.5f) * 0.5f + (Hash(x, y, 30 + i) - 0.5f) * 0.2f);
-                        string model = i == 3 && Hash(x, y, 5) < 0.25f ? "plant_bushSmall"
-                            : FlowerModels[(int)(Hash(x, y, 40 + i) * FlowerModels.Length)];
-                        Prop(model, Place(p, Hash(x, y, 50 + i) * Mathf.Tau, 2.2f));
-                    }
+                    // one clump per tile, turned at random so a bed doesn't repeat
+                    Prop(FlowerModel, Place(centre, Hash(x, y, 50) * Mathf.Tau, 1f + (Hash(x, y, 51) - 0.5f) * FlowerScaleJitter));
                     break;
                 case FeatureKind.Sign:
-                    Prop("sign", Place(centre, Mathf.Pi, 2.2f));   // face the camera (south, +Z)
+                    Prop(SignModel, Place(centre, 0, 1f));   // modelled facing south (+Z), towards the camera
                     break;
                 case FeatureKind.House:
+                case FeatureKind.Lab:
                 {
                     // the model's origin is the middle of the four building rows, below the roof
                     // row; May's house is Brendan's mirrored (Godot flips culling for that)
-                    int front = y + MapFeatures.HouseSize - 1;
-                    float fh = grid.DefinedAt(x + 2, front) ? FloorHeight(grid.ElevationAt(x + 2, front)) : 0;
+                    var (bw, bh) = MapFeatures.BlockSize(f.Kind);
+                    int front = y + bh - 1;
+                    float fh = grid.DefinedAt(x + bw / 2, front) ? FloorHeight(grid.ElevationAt(x + bw / 2, front)) : 0;
                     var basis = f.Mirrored ? Basis.FromScale(new Vector3(-1, 1, 1)) : Basis.Identity;
-                    PlaceScene("littleroot_house", new Transform3D(basis, new Vector3(x + MapFeatures.HouseSize / 2f, fh, y + 3)));
+                    string model = f.Kind == FeatureKind.Lab ? "birch_lab" : "littleroot_house";
+                    PlaceScene(model, new Transform3D(basis, new Vector3(x + bw / 2f, fh, y + bh - 2)));
                     break;
                 }
                 case FeatureKind.TallGrass:
                     for (int i = 0; i < 3; i++)
                     {
                         var p = centre + new Vector3(Hash(x, y, 60 + i) - 0.5f, 0, Hash(x, y, 70 + i) - 0.5f) * 0.6f;
-                        Prop(i == 0 ? "plant_bush" : "grass_large", Place(p, Hash(x, y, 80 + i) * Mathf.Tau, 2.0f));
+                        Prop(i == 0 ? TallGrassBush : TallGrass, Place(p, Hash(x, y, 80 + i) * Mathf.Tau, 2.0f));
                     }
                     break;
             }
@@ -329,13 +327,17 @@ public partial class World3D : Node3D
             if (xf.Count == 0) continue;
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xf.Count };
             for (int i = 0; i < xf.Count; i++) mm.SetInstanceTransform(i, xf[i]);
-            var mmi = new MultiMeshInstance3D { Name = kind, Multimesh = mm };
+            var mmi = new MultiMeshInstance3D { Name = kind.Replace('/', '_'), Multimesh = mm };
             if (mat != null) mmi.MaterialOverride = mat;
             _tiles.AddChild(mmi);
         }
     }
 
     readonly Dictionary<string, Transform3D> _propLocal = new();
+    /// <summary>Our tree is modelled at its size in tiles (a canopy 1.97 across); forests stand
+    /// 2 tiles apart, so it is drawn a touch bigger, with a small jitter (0.97-1.07), to keep
+    /// their canopies closed.</summary>
+    const float TreeScale = 1.02f, TreeScaleJitter = 0.1f, FlowerScaleJitter = 0.1f;
 
     /// <summary>One drawn person: an animated character when their sprite has a look in
     /// Characters, else a capsule with a nose. The label shows an NPC's local id.</summary>

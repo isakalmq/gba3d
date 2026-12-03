@@ -29,6 +29,8 @@ public sealed class FakeMapSpec
     /// (MapFeatures.HouseDoorRight, or HouseDoorLeft when mirrored) at their top-left tile.
     /// The rows still give each tile's collision.</summary>
     public List<(int x, int y, bool mirrored)> Houses { get; init; } = new();
+    /// <summary>Professor Birch's lab, stamped the same way (MapFeatures.BirchsLab) at its top-left tile.</summary>
+    public List<(int x, int y)> Labs { get; init; } = new();
     /// <summary>Warps by tile, as in the real game: a door (MB_ANIMATED_DOOR) is entered by
     /// walking up into it from the tile below, an exit mat (MB_SOUTH_ARROW_WARP) by standing on
     /// it and walking down, stairs up (MB_NORTH_ARROW_WARP) by standing on them and walking up.</summary>
@@ -174,16 +176,15 @@ public sealed class FakeEmerald : ICore
             blocks[(y + O) * _bw + x + O] = Pack(Legend[ch]);
             if (ch == 'E') _encounterTiles.Add((x, y));
         }
-        foreach (var (hx, hy, mirrored) in spec.Houses)
-        {
-            var block = mirrored ? MapFeatures.HouseDoorLeft : MapFeatures.HouseDoorRight;
-            for (int j = 0; j < MapFeatures.HouseSize; j++)
-            for (int i = 0; i < MapFeatures.HouseSize; i++)
+        var stamps = spec.Houses.Select(h => (h.x, h.y, block: h.mirrored ? MapFeatures.HouseDoorLeft : MapFeatures.HouseDoorRight))
+            .Concat(spec.Labs.Select(l => (l.x, l.y, block: MapFeatures.BirchsLab)));
+        foreach (var (bx, by, block) in stamps)
+            for (int j = 0; j < block.GetLength(0); j++)
+            for (int i = 0; i < block.GetLength(1); i++)
             {
-                int k = (hy + j + O) * _bw + hx + i + O;
+                int k = (by + j + O) * _bw + bx + i + O;
                 blocks[k] = blocks[k] & ~G.GridMetatileMask | block[j, i];
             }
-        }
         int conn = 0;
         if (spec.North is { } north)
         {
@@ -667,7 +668,8 @@ public sealed class FakeEmerald : ICore
 
     /// <summary>A small Littleroot-like playground for the demo (hand-drawn, not the game's map):
     /// forest edges with a gap north to Route 101, Littleroot's two houses where the real town
-    /// has them (with their real metatiles and the signs beside their doors), a lab, flower beds and a pond.
+    /// has them (with their real metatiles and the signs beside their doors), Professor Birch's lab
+    /// (its real metatiles, with its sign and flower bed in front as in the real town), flower beds and a pond.
     /// Route 101 has tall grass with wild encounters. Brendan's house (the left one) has a
     /// door: walk up into it to go inside, and down on the mat to come back out. The stairs
     /// at the top right lead up to Brendan's room, laid out like the real one (9 x 8: the
@@ -751,12 +753,13 @@ public sealed class FakeEmerald : ICore
                 "ff#####......#####.f",
                 "f.#####s....s#####ff",
                 "....................",
-                "....#######.........",
-                "....#######...~~~...",
-                "....#######...~~~...",
-                "....fff..s..........",
-                "tu..fff...........tu",
-                "TU................TU",
+                "...hhhhhhh..........",
+                "...#######....~~~...",
+                "...#######....~~~...",
+                "...#######..........",
+                "...#######..........",
+                "tu.fffs...........tu",
+                "TU.fff............TU",
                 "tutututututututututu",
                 "TUTUTUTUTUTUTUTUTUTU",
             },
@@ -768,10 +771,11 @@ public sealed class FakeEmerald : ICore
                 new FakeNpc(2, 15, 9, Gfx: 6, Text: "Flowers grow all over LITTLEROOT.", Wander: true),
                 new FakeNpc(3, 11, 2, Gfx: 9, Text: "Walk north to cross into ROUTE 101."),
                 new FakeNpc(4, 13, 13, Gfx: 17, Text: "The PROF's lab is the big building.", Facing: Dir.West),
-                new FakeNpc(5, 8, 13, Gfx: 64, Text: "I study wild creatures out in the tall grass."),
+                new FakeNpc(5, 8, 15, Gfx: 64, Text: "I study wild creatures out in the tall grass."),
             },
             Triggers = { [(12, 14)] = "Hey! You stepped on a trigger tile." },
             Houses = { (2, 4, false), (13, 4, true) },   // Brendan's and May's, as in the real town
+            Labs = { (3, 10) },                          // Birch's lab: columns 3-9 as in the real town, two rows higher
             North = route,
         };
         town.Warps[(5, 8)] = new FakeWarp(house, 4, 7);   // Brendan's front door -> the mat inside

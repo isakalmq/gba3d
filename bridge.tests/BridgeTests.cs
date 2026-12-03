@@ -433,10 +433,10 @@ public class BridgeTests
         var f = MapFeatures.Find(g);
         var trees = f.Where(x => x.Kind == FeatureKind.Tree).Select(x => (x.X, x.Y)).ToHashSet();
         Assert.Contains((0, 1), trees);                    // north-west corner tree, trunk on row 1
-        Assert.Contains((18, 17), trees);                  // south edge
+        Assert.Contains((18, 18), trees);                  // south edge
         Assert.DoesNotContain((1, 1), trees);              // one tree per trunk pair
         Assert.Contains(f, x => x.Kind == FeatureKind.Flowers && (x.X, x.Y) == (0, 7));
-        Assert.Contains(f, x => x.Kind == FeatureKind.Sign && (x.X, x.Y) == (9, 13));
+        Assert.Contains(f, x => x.Kind == FeatureKind.Sign && (x.X, x.Y) == (6, 15));    // the lab's
         Assert.Contains(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (5, -7));   // Route 101, in the margin
         Assert.DoesNotContain(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (14, 11));   // pond: surf encounters, not grass
         Assert.True(MapFeatures.IsTreeTile(g, 0, 0));
@@ -453,14 +453,14 @@ public class BridgeTests
         var g = host.Grid!;
         var indoor = new MapGrid(g.Blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, primaryTileset: 0x08123456, border: g.Border);
         Assert.DoesNotContain(MapFeatures.Find(indoor), x => x.Kind is FeatureKind.Tree or FeatureKind.Flowers
-            or FeatureKind.Sign or FeatureKind.House);
+            or FeatureKind.Sign or FeatureKind.House or FeatureKind.Lab);
         // the same metatile ids mean something else in another tileset: no grass tufts on an
         // indoor floor, and no wall left out for a "sign"
         Assert.True(MapFeatures.IsPlainGrass(g, 8, 9));      // the demo's start tile
         Assert.False(MapFeatures.IsPlainGrass(g, 2, 5));     // a house wall
         Assert.False(MapFeatures.IsPlainGrass(indoor, 8, 9));
-        Assert.True(MapFeatures.IsSignTile(g, 9, 13));
-        Assert.False(MapFeatures.IsSignTile(indoor, 9, 13));
+        Assert.True(MapFeatures.IsSignTile(g, 6, 15));
+        Assert.False(MapFeatures.IsSignTile(indoor, 6, 15));
     }
 
     [Fact]
@@ -484,6 +484,29 @@ public class BridgeTests
         var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
         var houses = MapFeatures.Find(changed).Where(x => x.Kind == FeatureKind.House).ToList();
         Assert.Equal(new[] { new MapFeature(FeatureKind.House, 13, 4, Mirrored: true) }, houses);
+    }
+
+    [Fact]
+    public void MapFeaturesFindBirchsLab()
+    {
+        var g = new EmeraldHost(FakeEmerald.Demo()).Grid!;
+        var f = MapFeatures.Find(g, margin: 6);
+        Assert.Equal(new[] { new MapFeature(FeatureKind.Lab, 3, 10) }, f.Where(x => x.Kind == FeatureKind.Lab));
+        Assert.Equal((7, 5), MapFeatures.BlockSize(FeatureKind.Lab));
+        Assert.Equal((5, 5), MapFeatures.BlockSize(FeatureKind.House));
+        Assert.Equal(0, g.CollisionAt(5, 10));               // the roof row is walkable
+        Assert.Equal(1, g.CollisionAt(7, 14));               // the door
+        // its sign and flower bed stay ordinary features
+        Assert.Contains(f, x => x.Kind == FeatureKind.Sign && (x.X, x.Y) == (6, 15));
+        Assert.Contains(f, x => x.Kind == FeatureKind.Flowers && (x.X, x.Y) == (3, 16));
+        Assert.DoesNotContain(f, x => x.Kind == FeatureKind.House && x.Y >= 10);
+
+        // one tile off (the door) and it's no longer the lab
+        var blocks = (ushort[])g.Blocks.Clone();
+        int k = (14 + G.MapOffset) * g.Width + 7 + G.MapOffset;
+        blocks[k] = (ushort)(blocks[k] & ~G.GridMetatileMask | 0x215);
+        var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
+        Assert.DoesNotContain(MapFeatures.Find(changed), x => x.Kind == FeatureKind.Lab);
     }
 
     [Fact]

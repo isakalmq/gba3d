@@ -15,7 +15,7 @@ bridge/          Emerald.Bridge (no Godot dependency)
   EmeraldData.cs   symbols/constants (embeds data/bpee.json)
   Snapshot.cs      memory -> Snapshot (mode, player, NPCs, text, menu, battle)
   MapGrid.cs       live map grid (collision, elevation, behavior, border block)
-  MapFeatures.cs   trees, flowers, signs, tall grass and Littleroot's houses found in the grid
+  MapFeatures.cs   trees, flowers, signs, tall grass and Littleroot's buildings found in the grid
   Controller.cs    intents -> buttons (closed loop)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
@@ -28,9 +28,11 @@ godot/           the Godot project
   src/World3D.cs       the optional 3D layer
   src/CharacterModel.cs  an animated character (Idle / Walk / Run): the player and NPCs
   src/Characters.cs    which character model and colours stand in for which GBA sprite
-  assets/kenney_nature/  Kenney Nature Kit models (CC0): trees, flowers, bushes, grass, sign
+  assets/overworld/    our trees, flower beds and signs (built by tools/blender/overworld/)
+  assets/kenney_nature/  Kenney Nature Kit models (CC0): tall grass and grass tufts
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
-  assets/littleroot/   Littleroot's house (built by tools/blender/littleroot_house.py)
+  assets/littleroot/   Littleroot's house and Professor Birch's lab (tools/blender/littleroot_house.py,
+                       tools/blender/overworld/birch_lab.py)
   assets/interior/     interior furniture and room shells (built by tools/blender/interior/pieces/)
   assets/interior/rooms/  where each map's pieces stand (written by tools/blender/interior/room.py)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
@@ -124,34 +126,37 @@ outdoor maps; ids were read off the decomp's tileset data) and from tile behavio
 Outside the map the game draws the layout's 2x2 border block, which for most towns is
 forest, so trees are placed there too and the town sits in a forest rather than a void.
 
-`World3D` dresses those features with models from the
-[Kenney Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, `assets/kenney_nature/`):
+`World3D` dresses those features with our own models of the General tileset's sprites
+(`assets/overworld/`, built from code by `tools/blender/overworld/`), and grass with models
+from the [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, `assets/kenney_nature/`):
 
-| Feature | Models |
+| Feature | Model |
 |---|---|
-| tree (2x2 tiles) | `tree_oak`, `tree_default`, `tree_detailed`, `tree_fat`, scaled ~2.5x |
-| flower bed | `flower_red*`, `flower_yellow*`, `flower_purpleA`, `plant_bushSmall` |
-| sign | `sign` |
-| tall grass | `grass_large`, `plant_bush` |
-| plain grass | occasional `grass` tufts |
+| tree (2x2 tiles) | `overworld/tree`, between its two trunk tiles, at 1.02 ± 0.05 of its modelled size and any turn |
+| flower bed | `overworld/flowers`, one clump per tile, any turn |
+| sign | `overworld/sign`, facing south |
+| tall grass | `kenney_nature/grass_large`, `kenney_nature/plant_bush` |
+| plain grass | occasional `kenney_nature/grass` tufts |
 
-Each model's mesh goes into one MultiMesh, so hundreds of trees and flowers are a few
-draw calls. Model choice, rotation, scale and offset come from a hash of the tile, so
-the town looks the same every time.
+Each model's mesh (the first mesh in its GLB) goes into one MultiMesh, so hundreds of trees
+and flowers are a few draw calls, one per material. Rotation, scale and offset come from a
+hash of the tile, so the town looks the same every time.
 
-To try another pack, drop GLB files into `assets/` and change the model names at the
-top of the prop section in `World3D.cs`.
+To try other models, drop GLB files into `assets/` and change the model names (paths under
+`assets/`) at the top of the prop section in `World3D.cs`.
 
 ## Buildings
 
-Littleroot's two houses are a model of their own (`assets/littleroot/littleroot_house.glb`);
-other buildings are still boxes. `MapFeatures` finds a house by its whole 5x5 block of
-metatiles, copied from the decomp's Littleroot layout (`HouseDoorRight` for Brendan's,
-`HouseDoorLeft` for May's, its mirror image). The sign beside each door is an ordinary
-sign, as in the game, so it gets the Kenney sign like any other. `World3D` stands the model on the four building rows
-(the row above is roof the player walks behind, as on the GBA), mirrors it for May's
-house, and draws no boxes on the house's tiles. The demo town stamps the same metatiles,
-so it shows both houses where the real town has them.
+Littleroot's two houses and Professor Birch's lab are models of their own
+(`assets/littleroot/littleroot_house.glb`, `assets/littleroot/birch_lab.glb`); other
+buildings are still boxes. `MapFeatures` finds a building by its whole block of metatiles,
+copied from the decomp's Littleroot layout: `MapFeatures.Buildings` lists the houses' 5x5
+blocks (`HouseDoorRight` for Brendan's, `HouseDoorLeft` for May's, its mirror image) and
+the lab's 7x5 `BirchsLab`. The sign beside each door is an ordinary sign, as in the game,
+so it gets the sign model like any other. `World3D` stands the model on the building rows
+(the top row is roof the player walks behind, as on the GBA), mirrors it for May's house,
+and draws no boxes on the building's tiles. The demo town stamps the same metatiles, so it
+shows both houses and the lab where the real town has them (the lab two rows higher).
 
 The model is built entirely from code in Blender (4.5 LTS), so they can be changed and
 rebuilt without editing meshes by hand:
@@ -163,7 +168,9 @@ make godot GODOT=godot                                                 # import 
 ```
 
 One unit is one tile; the house's origin is the middle of its footprint at ground level
-and its front faces south (+Z). `preview.py` renders the game's camera angle, a front
+and its front faces south (+Z). The lab is built the same way by
+`tools/blender/overworld/birch_lab.py` and previewed with `tools/blender/interior/preview.py
+--outdoor` (see `tools/blender/overworld/README.md`). `preview.py` renders the game's camera angle, a front
 elevation and three other views on a tile grid with the player model for scale.
 `World3D`'s light makes surfaces much brighter than their base colour, so the script
 scales the exported colours by `GAME_EXPOSURE` (0.5, in linear space) to make the house
@@ -178,14 +185,14 @@ is `assets/interior/rooms/<MAP>.json`, named by the bridge's map name (for examp
 `LITTLEROOT_TOWN_BRENDANS_HOUSE_2F`). It lists the pieces (`assets/interior/<name>.glb`)
 with their position in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], as for the
 tiles) and their turn about Y. When the grid is rebuilt, `World3D` looks for the map's
-room file. If there is one, it places the pieces, draws no tile boxes, makes the background
-black (the dark around a room) and dims the sun and ambient light to `IndoorLight`. At
-0.55, the floor and rug of Brendan's room come out close to the GBA's colours. A piece may
-have a uniform `scale`. If the room file has a `floor_shade` (an image and the floor's
-rectangle), `World3D` multiplies the floor by it: contact shadows and wear baked in Blender,
-as the GBA draws shadows into its floor tiles, since the Compatibility renderer has no
-ambient occlusion. The collision, warps and people still come from the game as everywhere
-else.
+room file. If there is one, it places the pieces, draws no tile boxes and makes the
+background black (the dark around a room). The light is the same indoors and out: at
+`World3D`'s sun and ambient levels, the floor and rug of Brendan's room and the lab's roof
+and trees outside come out close to the GBA's colours. A piece may have a uniform `scale`.
+If the room file has a `floor_shade` (an image and the floor's rectangle), `World3D`
+multiplies the floor by it: contact shadows and wear baked in Blender, as the GBA draws
+shadows into its floor tiles, since the Compatibility renderer has no ambient occlusion.
+The collision, warps and people still come from the game as everywhere else.
 
 The room files are written by the interior tooling, not by hand:
 
@@ -246,5 +253,5 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
-- Not done: audio, native battle/menu UI, models for buildings, and models for NPCs
-  outside Littleroot (they are capsules).
+- Not done: audio, native battle/menu UI, models for buildings outside Littleroot, and
+  models for NPCs outside Littleroot (they are capsules).
