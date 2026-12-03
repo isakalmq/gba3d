@@ -254,6 +254,26 @@ layout's cells) and the reused shelf, plant and picture: no images were generate
 What the white box with the orange cross behind the counter is isn't certain (modelled as
 a cabinet on a grey base with a keypad).
 
+### The Poké Mart (LAYOUT_MART: Oldale's and 12 other maps')
+
+11 x 8 tiles; `rooms/mart.json` has Oldale's `game_map` and the others in `also_maps`. The
+back wall is rows 0-1 (Y = -1.5); the GBA's cut-off corners are square here too.
+
+| Piece | Script | Tiles (column, row) | Origin |
+|---|---|---|---|
+| room shell: white walls, teal and orange bands, green octagon tiles | `house_shell.py` (`mart_shell`) | | (0, 0, 0) |
+| wall clock | `wall_clock.py` | on the wall over 1 | (1.5, wall, 0) |
+| drinks fridge, three glass doors | `drinks_fridge.py` | 3-5, 1 | (4.5, wall - back, 0) |
+| low shelves against the wall | `mart_shelf.py` (`mart_shelf_wall`) | 6-7 and 8-9, 1 | (7.0 / 9.0, wall - back, 0) |
+| potted plant | `potted_plant.py` (scale 1.25) | 10, 2-3 | (10.5, -3.4, 0) |
+| glass counter (an L) with the till | `mart_counter.py` | 0-1, 4 and 2, 2-4 | the L's corner, (2.5, -4.5, 0) |
+| free-standing shelves | `mart_shelf.py` (`mart_shelf_gondola`) | 6, 7 and 10, rows 4-6 | (6.5 / 7.5 / 10.5, -5.5, 0) |
+| exit mat | `rug.py` (`door_mat_mart`) | 3-4, 7 | (4.0, -7.5, 0) |
+
+All flat colours (the floor is a texture `house_shell.py` draws); no images generated.
+Glass is opaque in the Compatibility renderer, so the goods in the cases are drawn on their
+glass, and the fridge's bottles stand in front of a pale blue back instead of behind doors.
+
 ### Totals
 
 | Room | Placements | Triangles | Draw surfaces | Texture MP | GLBs |

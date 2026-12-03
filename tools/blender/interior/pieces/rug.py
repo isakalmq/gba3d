@@ -41,6 +41,7 @@ import kit  # noqa: E402
 #   door_mat_red     the red mat inside Birch's lab door (32 x 13 px), a pale pink line
 #                    just inside its edge
 #   door_mat_orange  the Pokémon Center's exit mat (30 x 14 px): orange, a light orange line
+#   door_mat_mart    the Poké Mart's (30 x 14 px): red-orange with a tan line
 NAME, V = kit.variant({
     "rug": dict(px=(58, 58), style=None),
     "rug_house_blue": dict(px=(90, 50), style="lines", field="#6b94c6", line="#8cbdf7", corner="#bddeff"),
@@ -49,6 +50,7 @@ NAME, V = kit.variant({
     "door_mat": dict(px=(30, 15), style="mat", field="#ffc64a", line="#c67b52", corner="#e79421", thick=0.02),
     "door_mat_red": dict(px=(32, 13), style="frame", field="#ce6b6b", line="#ffc6c6", thick=0.02),
     "door_mat_orange": dict(px=(30, 14), style="frame", field="#de7b31", line="#f6b473", thick=0.02),
+    "door_mat_mart": dict(px=(30, 14), style="frame", field="#f05a30", line="#f0c890", thick=0.02),
 })
 # a touch bigger than the sprite (58 px = 3.625 tiles -> 3.7) so it fills its tiles
 SX, SY = (round(n / 16 + 0.075, 3) for n in V["px"])

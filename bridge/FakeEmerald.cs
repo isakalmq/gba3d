@@ -777,6 +777,23 @@ public sealed class FakeEmerald : ICore
             Group = 2, Num = 2, Indoor = true,   // OLDALE_TOWN_POKEMON_CENTER_1F
             Npcs = { new FakeNpc(1, 7, 2, Gfx: 58, Text: "Welcome to our POKéMON CENTER!\fStand on the mat and walk down to go back out.") },
         };
+        // the Poké Mart, every town's layout (collision as in the real map)
+        var mart = new FakeMapSpec
+        {
+            Rows = new[]
+            {
+                "===========",
+                "===========",
+                "__=________",
+                "__=_______=",
+                "===___==__=",
+                "______==__=",
+                "______==__=",
+                "___WW______",
+            },
+            Group = 2, Num = 4, Indoor = true,   // OLDALE_TOWN_MART
+            Npcs = { new FakeNpc(1, 1, 3, Gfx: 83, Text: "Welcome! How may I serve you?", Facing: Dir.East) },
+        };
         var town = new FakeMapSpec
         {
             Rows = new[]
@@ -827,6 +844,9 @@ public sealed class FakeEmerald : ICore
         route.Warps[(4, 5)] = new FakeWarp(pokemonCenter, 7, 8);   // the demo Pokémon Center's door
         pokemonCenter.Warps[(6, 8)] = new FakeWarp(route, 4, 6);
         pokemonCenter.Warps[(7, 8)] = new FakeWarp(route, 4, 6);
+        route.Warps[(9, 5)] = new FakeWarp(mart, 3, 7);             // the demo Mart's door
+        mart.Warps[(3, 7)] = new FakeWarp(route, 9, 6);
+        mart.Warps[(4, 7)] = new FakeWarp(route, 9, 6);
         return new FakeEmerald(town, (8, 9), gender: gender);
     }
 }

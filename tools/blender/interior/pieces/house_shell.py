@@ -11,6 +11,8 @@
 #   birchs_lab_shell          LittlerootTown_ProfessorBirchsLab 13 x 13, a tiled floor
 #   pokemon_center_1f_shell   every town's PokemonCenter_1F layout, 14 x 9: orange panelled
 #                             walls and the dotted floor with the Poké Ball in dots
+#   mart_shell                every town's Mart layout, 11 x 8: white walls with teal and
+#                             orange bands, green octagon tiles
 #
 # writes godot/assets/interior/<variant>.glb (then run `make godot` to import it). Options
 # after `--`: an output directory, `--blend FILE` to also save the scene, `--variant`.
@@ -66,6 +68,12 @@ VARIANTS = {
     "pokemon_center_1f_shell": dict(size=(14, 9), back=[(0, 14, -1.5)], stairs=[], floor="pc_dots",
                                     wall=(246, 180, 115), wainscot=(222, 123, 49), kick=(189, 82, 32),
                                     panels=(222, 123, 49)),
+    # the Poké Mart (LAYOUT_MART): white walls, a teal band under the crown over a navy line,
+    # an orange stripe at waist height and a teal wainscot; green octagon floor tiles
+    "mart_shell": dict(size=(11, 8), back=[(0, 11, -1.5)], stairs=[], floor="octagons",
+                       wall=(250, 250, 250), wainscot=(131, 180, 180), kick=(82, 82, 106),
+                       stripes=[(1.95, 2.2, (139, 213, 222)), (1.87, 1.95, (82, 82, 106)),
+                                (0.78, 0.87, (255, 164, 123))]),
 }
 NAME, V = kit.variant(VARIANTS)
 
@@ -112,6 +120,7 @@ trim = kit.material("trim", TRIM, rough=0.35)
 section = kit.material("section", SECTION, rough=0.65)
 void = kit.material("void", VOID, rough=1.0)
 panel = kit.material("panel", V["panels"], rough=0.6) if V.get("panels") else None
+stripe_mats = [kit.material(f"stripe{k}", c, rough=0.5) for k, (_, _, c) in enumerate(V.get("stripes", []))]
 
 
 # -- floor --------------------------------------------------------------------------------------
@@ -273,6 +282,52 @@ def dots_floor():
     return slab
 
 
+# The Mart's floor: one octagon per map tile, light green (#a4eebd) with a pale top-left
+# highlight (#cdffd5), a white rim and a grey (#b4b4a4) outline, on darker green (#9cd57b)
+# where four octagons' corners meet. A texture
+# of 2 x 2 tiles, repeated.
+OCT_PX = 128
+
+
+def octagon_texture():
+    n = OCT_PX * 2
+    lin = lambda c: np.array(kit.rgb(c), np.float32)
+    yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
+    u = (xx % OCT_PX) / OCT_PX - 0.5          # -0.5 .. 0.5 within each tile
+    v = (yy % OCT_PX) / OCT_PX - 0.5
+    # octagon distance: max of the axis and diagonal distances
+    d = np.maximum(np.maximum(abs(u), abs(v)), (abs(u) + abs(v)) / 1.38)
+    img = np.empty((n, n, 3), np.float32)
+    img[:] = lin((156, 213, 123))
+    img[d < 0.47] = lin((180, 180, 164))
+    img[d < 0.455] = lin((255, 255, 255))
+    img[d < 0.425] = lin((164, 238, 189))
+    hl = (d < 0.425) & (d > 0.36) & (u + v < -0.15)
+    img[hl] = lin((205, 255, 213))
+    corner = (abs(u) > 0.44) & (abs(v) > 0.44)
+    img[corner] = lin((156, 213, 123))
+    rng = np.random.default_rng(3)
+    t = 1 + rng.uniform(-0.02, 0.02, (2, 2))
+    img *= t[(np.arange(n) // OCT_PX)][:, (np.arange(n) // OCT_PX)][..., None]
+    img = np.where(img <= 0.0031308, img * 12.92, 1.055 * np.clip(img, 0, 1) ** (1 / 2.4) - 0.055)
+    im = bpy.data.images.new("mart_floor", n, n)
+    im.pixels = np.concatenate([img, np.ones((n, n, 1), np.float32)], -1).ravel()
+    path = os.path.join(kit._TMP, "mart_floor.jpg")
+    im.filepath_raw = path
+    im.file_format = "JPEG"
+    im.save(quality=92)
+    return path
+
+
+def octagon_floor():
+    mat = kit.material("floor_octagons", tex=octagon_texture(), rough=0.25, bump=0.8)
+    slab = kit.box_minmax("floor", (-T, Y_FRONT, -SLAB), (W + T, Y_BACK + T, 0), mat)
+    kit.apply_transforms(slab)
+    kit.uv_box(slab, scale=2.0)
+    kit.set_material(slab, section, kit.faces_where(slab, lambda c, n: n.y < -0.9))
+    return slab
+
+
 # -- walls --------------------------------------------------------------------------------------
 class Run:
     """A straight stretch of wall: its face from p0 to p1 (XY), facing `normal` (into the
@@ -378,6 +433,10 @@ def walls():
             s = h1
         parts.append(plaster_box(f"{r.name}_p", r, s, r.len, 0, H, ext0 if s == 0 else 0, ext1))
         parts += mouldings(r, s - (r.ext0 if s == 0 else 0), r.len + r.ext1)
+        for k, (z0, z1, _) in enumerate(V.get("stripes", [])):
+            # painted bands along the wall, standing a hair proud of it
+            parts.append(prism(f"stripe{k}_{r.name}", [(0, z0), (0.006, z0), (0.006, z1), (0, z1)], r,
+                               s - (r.ext0 if s == 0 else 0), r.len + r.ext1, stripe_mats[k]))
         if V.get("panels"):
             # the joints between the wall's panels, a tile apart: slim darker battens
             for k in range(1, int(r.len)):
@@ -406,6 +465,6 @@ def walls():
     return kit.join(parts, "walls")
 
 
-FLOORS = {"boards": board_floor, "tiles": tile_floor, "pc_dots": dots_floor}
+FLOORS = {"boards": board_floor, "tiles": tile_floor, "pc_dots": dots_floor, "octagons": octagon_floor}
 objs = [FLOORS[V["floor"]](), walls()]
 kit.export(objs, NAME, OUT, BLEND)
