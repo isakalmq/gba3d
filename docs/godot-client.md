@@ -34,6 +34,8 @@ godot/           the Godot project
   assets/interior/     interior furniture and room shells (built by tools/blender/interior/pieces/)
   assets/interior/rooms/  where each map's pieces stand (written by tools/blender/interior/room.py)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
+  src/DialogueBox.cs   the game's dialogue in the client's own message box
+  assets/fonts/        Nunito (SIL OFL), the dialogue font
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line
 ```
@@ -69,6 +71,21 @@ Changing maps is drawn the way the GBA shows it:
 To add 3D content, work in `World3D`: tiles come from `MapGrid` (rebuilt when
 `Host.GridVersion` changes, i.e. on map load or a runtime tile change), and people come
 from `Presentation.Tracks` (`GfxId` says which character).
+
+## Dialogue
+
+![The dialogue box and a yes/no menu in 3D](godot-dialogue.png)
+
+While the game shows a message, `DialogueBox` draws it over the stage (2D and 3D) instead
+of leaving it to the small GBA screen: `Snapshot.Text.Box()`, the page the game is printing,
+so the text types out at the game's own speed, pages turn when the game turns them and
+scrolled lines move up. It uses Nunito (a rounded sans, `assets/fonts/`, weight 650) at a
+size that follows the window, with the GBA's light drop shadow, in a frame after the game's
+message window: a dark rounded outline, a light blue-grey band and a white page. The red
+arrow bobs while the game waits for A at a prompt and after the last page. A yes/no menu
+gets its own box above it with the cursor. Clicking the box sends `AdvanceText`, clicking
+YES or NO sends `Choose`; the keyboard (Z, Space, 0-9) works as before. Multichoice menus
+don't have their options in the snapshot yet, so they stay on the GBA screen.
 
 ## Characters
 
@@ -236,7 +253,8 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   client running against the demo, in 2D and 3D, with keyboard-style movement,
   dialogue, the battle fallback, map connections and the door into Brendan's house (walk
   up into it; inside, walk down on the mat to leave), and the stairs up to Brendan's room,
-  drawn with its furniture models. The client also loads libgbahost and rejects a
+  drawn with its furniture models, and dialogue and yes/no menus in the client's own
+  message box. The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.

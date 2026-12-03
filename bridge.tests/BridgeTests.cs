@@ -136,6 +136,38 @@ public class BridgeTests
     }
 
     [Fact]
+    public void TextBoxShowsTheCurrentPage()
+    {
+        TextInfo T(string shown, bool waiting = false) => new("", shown, true, waiting);
+        Assert.Equal("Hi the", T("Hi the").Box());
+        Assert.Equal("Line one\nLine two", T("Line one\nLine two").Box());
+        Assert.Equal("Line two\nLine th", T("Line one\nLine two\nLine th").Box());   // scrolled
+        Assert.Equal("", T("Page one\n\n").Box());                                  // cleared
+        Assert.Equal("Page one", T("Page one\n\n", waiting: true).Box());           // at the prompt
+        Assert.Equal("A\nB", T("A\nB\n", waiting: true).Box());                     // at a scroll prompt
+        Assert.Equal("Next", T("Page one\nmore\n\nNext").Box());
+        Assert.Equal("Line two", T("Line one\nLine two").Box(lines: 1));
+    }
+
+    [Fact]
+    public void TextPrintsPageByPage()
+    {
+        var (_, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Hello!\nNice day.\fBye.") });
+        host.RunIntent(Intent.Interact(1));
+        var t = host.Snapshot.Text!;
+        Assert.Equal("Hello!\nNice day.\n\nBye.", t.Full);
+        Assert.True(t.Printing);
+        Assert.True(t.Shown.Length < t.Full.Length);                 // a character a frame
+        Assert.NotNull(host.RunUntil(r => r.Snapshot.Text is { Waiting: true }, 60));
+        Assert.Equal("Hello!\nNice day.", host.Snapshot.Text!.Box());   // waiting at the page prompt
+        host.RunIntent(Intent.AdvanceText());
+        Assert.NotNull(host.RunUntil(r => r.Snapshot.Text is { Printing: false }, 60));
+        Assert.Equal("Bye.", host.Snapshot.Text!.Box());
+        Assert.StartsWith("closed", host.RunIntent(Intent.AdvanceText(untilClosed: true)).Reason);
+        Assert.Null(host.Snapshot.Text);
+    }
+
+    [Fact]
     public void InteractNeedsAnAdjacentTarget()
     {
         var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 8, 1) });

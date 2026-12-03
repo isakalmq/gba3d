@@ -73,7 +73,6 @@ public sealed class FakeEmerald : ICore
     FakeMapSpec _spec = null!;
     int _bw, _bh, _encounterFrames, _stepFrames, _turnFrames;
     readonly int[] _npcStep = new int[G.ObjectEventsCount];
-    List<string> _pages = new();
     bool _menuPending;
     HashSet<(int, int)> _encounterTiles = new();
     uint _rng = 12345;
@@ -304,23 +303,42 @@ public sealed class FakeEmerald : ICore
         W8(S["sGlobalScriptContextStatus"], on ? 0 : G.ScriptContextShutdown);
     }
 
+    /// <summary>Opens the message box on one message, as the game's msgbox does: the pages are
+    /// one string joined by page prompts (\p, 0xFB) and the text printer (window 0) prints it a
+    /// character per frame, stopping at each prompt in RENDER_STATE_CLEAR until A/B.</summary>
     void ShowText(IEnumerable<string> pages, bool yesNo = false)
     {
-        _pages = pages.ToList();
         _menuPending = yesNo;
         Lock(true);
-        DrawPage();
-    }
-
-    void DrawPage()
-    {
-        var enc = GameText.Encode(_pages[0], _d);
-        Write(S["gStringVar4"], enc);
+        var enc = new List<byte>();
+        foreach (var page in pages)
+        {
+            if (enc.Count > 0) enc.Add(0xFB);
+            var e = GameText.Encode(page, _d);
+            enc.AddRange(e.Take(e.Length - 1));
+        }
+        enc.Add(0xFF);
+        Write(S["gStringVar4"], enc.ToArray());
         W8(S["sFieldMessageBoxMode"], 2);
         uint p = S["sTextPrinters"];
-        W32(p, S["gStringVar4"] + (uint)enc.Length - 1);   // printed instantly
+        W32(p, S["gStringVar4"]);
         W8(p + 0x1B, 1);
-        W8(p + 0x1C, 1);   // RENDER_STATE_WAIT
+        W8(p + 0x1C, 0);   // RENDER_STATE_HANDLE_CHAR
+    }
+
+    /// <summary>One frame of the text printer: print a character, or with
+    /// <paramref name="fast"/> (A/B pressed while printing) the rest of the page.</summary>
+    void PrintText(bool fast)
+    {
+        uint p = S["sTextPrinters"];
+        do
+        {
+            uint cur = U32(p);
+            byte c = U8(cur);
+            if (c == 0xFF) { W8(p + 0x1B, 0); return; }   // the end: the printer finishes
+            W32(p, cur + 1);
+            if (c == 0xFB) { W8(p + 0x1C, 2); return; }   // RENDER_STATE_CLEAR: wait for A/B
+        } while (fast);
     }
 
     void CloseText() { W8(S["sFieldMessageBoxMode"], 0); W8(S["sTextPrinters"] + 0x1B, 0); }
@@ -368,11 +386,16 @@ public sealed class FakeEmerald : ICore
         }
         if (U8(S["sFieldMessageBoxMode"]) != 0)
         {
-            if ((fresh & (Keys.A | Keys.B)) != 0)
+            uint p = S["sTextPrinters"];
+            bool pressed = (fresh & (Keys.A | Keys.B)) != 0;
+            if (U8(p + 0x1B) != 0)
             {
-                _pages.RemoveAt(0);
-                if (_pages.Count > 0) DrawPage();
-                else if (_menuPending) { _menuPending = false; OpenMenu(); }
+                if (U8(p + 0x1C) == 0) PrintText(fast: pressed);
+                else if (pressed) W8(p + 0x1C, 0);         // next page
+            }
+            else if (pressed)
+            {
+                if (_menuPending) { _menuPending = false; OpenMenu(); }
                 else { CloseText(); Lock(false); }
             }
             return;

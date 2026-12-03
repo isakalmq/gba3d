@@ -96,6 +96,8 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 - Animated characters (the player and NPCs): the
   [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
   by Quaternius, CC0 (`godot/assets/quaternius_characters/License.txt`).
+- Dialogue font: [Nunito](https://github.com/googlefonts/nunito) by Vernon Adams and the
+  Nunito Project Authors, SIL Open Font License 1.1 (`godot/assets/fonts/OFL.txt`).
 - Littleroot's house: modelled for this project after the GBA original,
   built from code by `tools/blender/littleroot_house.py` (`godot/assets/littleroot/`).
 - Interior furniture (Brendan's room): modelled for this project after the GBA original,

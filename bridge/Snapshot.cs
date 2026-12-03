@@ -32,7 +32,25 @@ public sealed record PlayerInfo(
     bool HasRunningShoes, int ObjectSlot,
     int Gender = 0);       // gPlayerAvatar.gender: 0 = MALE (Brendan), 1 = FEMALE (May)
 
-public sealed record TextInfo(string Full, string Shown, bool Printing, bool Waiting);
+/// <summary>A field message. <paramref name="Full"/> is the whole message, <paramref name="Shown"/>
+/// what the game has printed of it so far (pages separated by a blank line, scrolled lines by a
+/// newline). <paramref name="Waiting"/>: the printer stopped for A/B at a page or scroll prompt
+/// (the game shows its down arrow).</summary>
+public sealed record TextInfo(string Full, string Shown, bool Printing, bool Waiting)
+{
+    /// <summary>What the message box holds now: the last <paramref name="lines"/> lines of the
+    /// page being printed. Gen 3 field message boxes hold two lines; a scroll prompt pushes the
+    /// top one out. While waiting at a prompt, the page before it.</summary>
+    public string Box(int lines = 2)
+    {
+        string s = Shown;
+        if (Waiting) s = s.EndsWith("\n\n") ? s[..^2] : s.EndsWith('\n') ? s[..^1] : s;
+        int page = s.LastIndexOf("\n\n", StringComparison.Ordinal);
+        if (page >= 0) s = s[(page + 2)..];
+        var all = s.Split('\n');
+        return string.Join('\n', all.Skip(Math.Max(0, all.Length - lines)));
+    }
+}
 
 public sealed record MenuInfo(string Kind, int Cursor, int Min, int Max);
 
@@ -124,8 +142,9 @@ public static class SnapshotReader
         string shown = active && cur >= buf && cur < buf + raw.Length
             ? GameText.Decode(raw, d.Charmap, (int)(cur - buf))
             : full;
-        // RENDER_STATE_WAIT = 1: waiting for A/B before the next page
-        return new TextInfo(full, shown, active, active && state == 1);
+        // RENDER_STATE_WAIT (1, a wait-for-button code), RENDER_STATE_CLEAR (2, after a page
+        // prompt) and RENDER_STATE_SCROLL_START (3, after a scroll prompt) all wait for A/B
+        return new TextInfo(full, shown, active, active && state is 1 or 2 or 3);
     }
 
     /// <summary>Whether the game had finished its work for the frame when the frame ended.

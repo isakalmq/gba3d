@@ -86,6 +86,16 @@ mode change ends any intent that can't continue:
 d-pad, B to run), never by the bridge. Raw input in `OVERWORLD` cancels the running
 intent (`aborted: user_input`).
 
+## Dialogue text
+
+`Snapshot.Text` is the field message box (window 0's text printer reading `gStringVar4`):
+`Full` is the whole message, `Shown` what has been printed so far, so it grows a character
+at a time as the game prints. Page prompts (`\p`) decode as a blank line and scroll prompts
+(`\l`) as a newline. `Waiting` is set while the printer stops for A/B at a prompt
+(`RENDER_STATE_WAIT`, `_CLEAR` or `_SCROLL_START`), when the game shows its down arrow.
+`Text.Box()` is what the message box holds at that moment: the last two lines of the
+current page, which is what a client draws in place of the GBA's box.
+
 ## Intents and how they end
 
 Each intent ends `done` or `aborted` with a reason:
