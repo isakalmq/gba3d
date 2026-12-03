@@ -2,7 +2,7 @@
 # (rooms/<map>.json) places them, and render it for review next to the GBA screen:
 #
 #   blender -b --factory-startup -P tools/blender/interior/room.py -- rooms/brendans_house_2f.json OUTDIR \
-#       [--ref SCREENSHOT.png] [--samples 32] [--views game,hero,top] [--blend FILE] [--percent 50] [--game]
+#       [--ref SCREENSHOT.png] [--samples 32] [--views game,hero,top,map] [--blend FILE] [--percent 50] [--game]
 #
 # --game also writes the placements for the game, godot/assets/interior/rooms/<game_map>.json
 # (game_map is the map's constant as the bridge names it, e.g. LITTLEROOT_TOWN_BRENDANS_HOUSE_2F),
@@ -223,8 +223,19 @@ def game():
     camera("game", target + Vector((0, -math.cos(pitch), math.sin(pitch))) * dist, target, fov_v=40)
 
 
+def whole_map():
+    # the game camera's angle, pulled back to frame the whole map (for rooms bigger than
+    # the GBA screen, to compare with a full-map capture)
+    pitch, fov = math.radians(60), math.radians(40)
+    half_h = max((MAP_H * math.sin(pitch) + 2.5 * math.cos(pitch)) / 2, MAP_W / 2 / (RES[0] / RES[1])) * 1.1
+    dist = half_h / math.tan(fov / 2)
+    target = Vector((MAP_W / 2, -MAP_H / 2 - 0.4, 0.6))
+    camera("map", target + Vector((0, -math.cos(pitch), math.sin(pitch))) * dist, target, fov_v=40)
+
+
 views = {
     "game": game,
+    "map": whole_map,
     "hero": lambda: camera("hero", (CX - 6.7 * K, FY - 6.5 * K, 6.4 * K), (CX + 0.1, FY + 0.6, 0.8), fov_v=38),
     "top": lambda: camera("top", (CX, -MAP_H / 2, 30), (CX, -MAP_H / 2 + 0.0001, 0), ortho=max(MAP_W, MAP_H * 1.5) * 1.07),
 }

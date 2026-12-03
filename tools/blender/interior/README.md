@@ -31,6 +31,7 @@ blender -b --factory-startup -P tools/blender/interior/preview.py -- godot/asset
     --ref crop.png [--wall] [--views game,hero,front,top,side]               # -> /tmp/bed/sheet.png
 blender -b --factory-startup -P tools/blender/interior/room.py -- tools/blender/interior/rooms/brendans_house_2f.json \
     /tmp/room --ref screenshot.png [--views game,hero,top] [--percent 50]   # -> /tmp/room/sheet.png
+    # (--views map: the game camera's angle pulled back to frame a map bigger than the screen)
 python3 tools/blender/interior/texgen.py tools/blender/interior/textures/bed_sheet.jpg "prompt" --ref crop.png
 blender -b --factory-startup -P tools/blender/interior/pieces/bed.py -- --variant list       # -> variants: bed bed_may
 blender -b --factory-startup -P tools/blender/interior/pieces/bed.py -- --variant bed_may    # -> bed_may.glb
