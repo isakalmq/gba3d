@@ -132,7 +132,7 @@ from the [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, `assets/
 
 | Feature | Model |
 |---|---|
-| tree (2x2 tiles) | `overworld/tree`, between its two trunk tiles, at its modelled size ±5% and any turn |
+| tree (2x2 tiles) | `overworld/tree`, between its two trunk tiles, at 1.02 ± 0.05 of its modelled size and any turn |
 | flower bed | `overworld/flowers`, one clump per tile, any turn |
 | sign | `overworld/sign`, facing south |
 | tall grass | `kenney_nature/grass_large`, `kenney_nature/plant_bush` |

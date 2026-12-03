@@ -33,7 +33,7 @@ Not with a room file: `World3D` dresses the features `MapFeatures` finds in the 
 
 | Model | Where | Origin |
 |---|---|---|
-| `tree` | one per 2x2 tree block, between its two trunk tiles, 0.35 into the trunk row; any turn, size 0.95-1.05 | the trunk's base |
+| `tree` | one per 2x2 tree block, between its two trunk tiles, 0.35 into the trunk row; any turn, size 0.97-1.07 (smaller opens gaps in a forest) | the trunk's base |
 | `flowers` | one per flower tile; any turn, size 0.95-1.05 | the tile's centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |

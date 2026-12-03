@@ -29,8 +29,8 @@
 # same from every side, because World3D turns every tree by a random angle. A short, thick,
 # flared trunk with three roots stands under it.
 #
-# Size: canopy 2.0 across (trees in a forest stand 2 tiles apart, so neighbouring canopies
-# just touch), its underside about 0.65-0.75 up, the top about 2.55 (the player is 1.5).
+# Size: canopy 1.97-2.03 across (trees in a forest stand 2 tiles apart, so neighbouring
+# canopies just touch), its underside 0.73 up, the top 2.55 (the player is 1.5).
 #
 # Origin: the base of the trunk, centred, at ground level. The roots reach a little below
 # the ground so the tree stays planted on a slightly lower floor.
@@ -50,10 +50,10 @@ SEED = 5
 
 # the canopy's envelope: an ellipsoid through the clumps' outer surfaces, its top half
 # taller than its bottom half (a domed top, a flatter underside)
-HALF_W = 1.01        # half the canopy's width (the clumps reach ~0.99 of it)
+HALF_W = 1.0         # half the canopy's width (the clumps reach 0.98-1.01)
 CENTRE_Z = 1.42      # height of its widest point
-UP_Z = 1.18          # widest point -> top     (top at 2.6, the clumps reach ~2.55)
-DOWN_Z = 0.78        # widest point -> underside (underside at 0.64)
+UP_Z = 1.18          # widest point -> top     (the clumps reach 2.55)
+DOWN_Z = 0.78        # widest point -> underside (the core's underside at 0.73)
 DEPTH = 0.15         # how far the clumps stand out of the core
 
 N_CLUMPS = 28        # clumps over the envelope from LOWEST_EL up to the top
