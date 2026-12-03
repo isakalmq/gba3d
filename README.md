@@ -98,7 +98,8 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
   by Quaternius, CC0 (`godot/assets/quaternius_characters/License.txt`).
 - Littleroot's house: modelled for this project after the GBA original,
   built from code by `tools/blender/littleroot_house.py` (`godot/assets/littleroot/`).
-- Interior furniture (Brendan's room): modelled for this project after the GBA original,
-  built from code in `tools/blender/interior/pieces/` (`godot/assets/interior/`); its
-  textures were generated with OpenAI's image API (`tools/blender/interior/textures/`, the
-  prompt for each beside it).
+- Interior furniture (Brendan's and May's houses, Professor Birch's lab): modelled for this
+  project after the GBA original, built from code in `tools/blender/interior/pieces/`
+  (`godot/assets/interior/`); the textures in `tools/blender/interior/textures/` were
+  generated with OpenAI's image API (the prompt for each beside it), the rest are drawn by
+  the scripts.

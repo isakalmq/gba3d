@@ -236,7 +236,9 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   client running against the demo, in 2D and 3D, with keyboard-style movement,
   dialogue, the battle fallback, map connections and the door into Brendan's house (walk
   up into it; inside, walk down on the mat to leave), and the stairs up to Brendan's room,
-  drawn with its furniture models. The client also loads libgbahost and rejects a
+  with May's house (its mirror image) behind her door, all drawn with their furniture
+  models. Birch's lab has its furniture too, but the demo town has no door into it; it was
+  checked by starting the demo inside it. The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
