@@ -23,10 +23,8 @@ import kit  # noqa: E402
 OUT, BLEND = kit.cli()
 kit.reset()
 
-paper_m = kit.material("note_paper", "#fafaf6", rough=0.9)
-ink_m = kit.material("note_ink", "#8fb8ae", rough=0.8)
-tape_m = kit.material("note_tape", "#c4c4b4", rough=0.5)
-tape_end_m = kit.material("note_tape_end", "#9a9aa0", rough=0.5)
+PAL = kit.Palette("wall_notes", {"paper": "#fafaf6", "ink": "#8fb8ae", "tape": "#c4c4b4", "tape_end": "#9a9aa0"}, rough=0.85)
+paper_m, ink_m, tape_m, tape_end_m = (PAL[k] for k in ("paper", "ink", "tape", "tape_end"))
 
 parts = []
 

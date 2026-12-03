@@ -251,6 +251,59 @@ def material(name, base="#ffffff", rough=0.6, metal=0.0, tex=None, tint=None, no
     return m
 
 
+class Palette:
+    """Many plain colours in one material: a small image with a cell per colour, each part's
+    UVs pointing at its colour's cell. A prop made of many plain-coloured parts (books,
+    boxes, a machine) then costs one draw surface instead of one per colour. All the
+    colours share the roughness and metalness; give a part that needs its own (glass, a
+    lamp) its own material.
+
+        pal = kit.Palette("books", {"blue": "#6363c6", "red": "#c64a42"}, rough=0.5)
+        pal.paint(kit.box(...), "blue")      # or kit.box(..., mat=pal["blue"])
+    """
+    CELL = 16       # pixels per colour: the cell's middle survives mipmapping at a distance
+
+    def __init__(self, name, colours, rough=0.6, metal=0.0, double_sided=False):
+        self.keys = list(colours)
+        n, c = len(self.keys), self.CELL
+        px = np.ones((c, n * c, 4), np.float32)
+        for i, k in enumerate(self.keys):
+            col = colours[k].lstrip("#")
+            px[:, i * c:(i + 1) * c, :3] = [int(col[j:j + 2], 16) / 255 for j in (0, 2, 4)]   # sRGB, as stored
+        img = bpy.data.images.new(name, n * c, c)
+        img.pixels = px.ravel()
+        path = os.path.join(_TMP, name + ".png")
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+        bpy.data.images.remove(img)
+        self.material = material(name, tex=path, rough=rough, metal=metal, double_sided=double_sided)
+        self._tagged = {}
+
+    def __getitem__(self, key):
+        """A stand-in to pass as `mat` to the mesh helpers: the part gets the palette's
+        material, and its UVs are pointed at `key`'s cell by paint() or join()."""
+        return _PaletteSlot(self, key)
+
+    def paint(self, ob, key):
+        """Give `ob` the palette's material, all its UVs on `key`'s cell. Returns ob."""
+        me = ob.data
+        me.materials.clear()
+        me.materials.append(self.material)
+        for p in me.polygons:
+            p.material_index = 0
+        uv = _uv_layer(me)
+        u = (self.keys.index(key) + 0.5) / len(self.keys)
+        for lp in uv.data:
+            lp.uv = (u, 0.5)
+        return ob
+
+
+class _PaletteSlot:
+    def __init__(self, pal, key):
+        self.pal, self.key = pal, key
+
+
 # -- meshes ------------------------------------------------------------------------------
 def _link(name, me):
     ob = bpy.data.objects.new(name, me)
@@ -264,7 +317,9 @@ def from_bmesh(name, bm, mat=None, loc=(0, 0, 0)):
     bm.to_mesh(me)
     bm.free()
     ob = _link(name, me)
-    if mat is not None:
+    if isinstance(mat, _PaletteSlot):
+        mat.pal.paint(ob, mat.key)
+    elif mat is not None:
         me.materials.append(mat)
     ob.location = loc
     return ob
@@ -275,7 +330,9 @@ def from_pydata(name, verts, faces, mat=None, loc=(0, 0, 0)):
     me.from_pydata([tuple(v) for v in verts], [], [tuple(f) for f in faces])
     me.validate()
     ob = _link(name, me)
-    if mat is not None:
+    if isinstance(mat, _PaletteSlot):
+        mat.pal.paint(ob, mat.key)
+    elif mat is not None:
         me.materials.append(mat)
     ob.location = loc
     return ob
@@ -401,7 +458,9 @@ def tube(name, points, radius, mat=None, segments=12, closed=False, loc=(0, 0, 0
     bpy.data.curves.remove(cu)
     ob = _link(name, me)
     ob.location = loc
-    if mat is not None:
+    if isinstance(mat, _PaletteSlot):
+        mat.pal.paint(ob, mat.key)
+    elif mat is not None:
         me.materials.clear()
         me.materials.append(mat)
     smooth(ob, angle=60)

@@ -28,13 +28,10 @@ R = 0.92                    # the base's outer radius (across the flats it is R 
 BASE_H = 0.56
 DOME_R = 0.52
 
-steel_m = kit.material("machine_steel", "#9a9aa2", rough=0.35, metal=0.6)
-dark_m = kit.material("machine_dark", "#5a5a66", rough=0.5, metal=0.4)
-slate_m = kit.material("machine_slate", "#424252", rough=0.6)
-white_m = kit.material("machine_white", "#f6f6f4", rough=0.25)
-light_m = kit.material("machine_light", "#c4c4c8", rough=0.3, metal=0.3)
+PAL = kit.Palette("lab_machine", {"steel": "#9a9aa2", "dark": "#5a5a66", "slate": "#424252", "white": "#f6f6f4",
+                                    "light": "#c4c4c8", "key": "#f4f4f4"}, rough=0.32, metal=0.25)
+steel_m, dark_m, slate_m, white_m, light_m, key_m = (PAL[k] for k in ("steel", "dark", "slate", "white", "light", "key"))
 dome_m = kit.material("machine_dome", "#c2463c", rough=0.08)
-key_m = kit.material("machine_key", "#f4f4f4", rough=0.4)
 lamp_m = kit.material("machine_lamp", "#e05a48", rough=0.3, emission="#ff6a50", emission_strength=1.5)
 
 parts = []

@@ -28,14 +28,14 @@ NAME, _ = kit.variant({"book_pile": {}, "desk_papers": {}, "desk_books": {}})
 OUT, BLEND = kit.cli()
 kit.reset()
 
-COVERS = {c: kit.material(f"cover_{c}", h, rough=0.5) for c, h in
-          (("blue", "#6363c6"), ("red", "#c64a42"), ("grey", "#8c8ca0"), ("cream", "#d8d2b8"), ("green", "#52a542"))}
-LABELS = {c: kit.material(f"label_{c}", h, rough=0.5) for c, h in
-          (("blue", "#6394c6"), ("red", "#e7744a"), ("grey", "#b4b4c4"), ("cream", "#f0ead4"), ("green", "#8cd673"))}
-pages_m = kit.material("pages", "#f1eee4", rough=0.85)
-pages2_m = kit.material("pages_lavender", "#e7def7", rough=0.85)
-paper_m = kit.material("paper", "#f6f6f2", rough=0.9)
-ink_m = kit.material("ink", "#9a9ab0", rough=0.8)
+# every plain colour in one palette material; only the magnifier's glass and rim have their own
+_COL = {"blue": ("#6363c6", "#6394c6"), "red": ("#c64a42", "#e7744a"), "grey": ("#8c8ca0", "#b4b4c4"),
+        "cream": ("#d8d2b8", "#f0ead4"), "green": ("#52a542", "#8cd673")}
+PAL = kit.Palette(NAME, {**{f"cover_{c}": v[0] for c, v in _COL.items()}, **{f"label_{c}": v[1] for c, v in _COL.items()},
+                         "pages": "#f1eee4", "pages_lavender": "#e7def7", "paper": "#f6f6f2", "ink": "#9a9ab0"}, rough=0.55)
+COVERS = {c: PAL[f"cover_{c}"] for c in _COL}
+LABELS = {c: PAL[f"label_{c}"] for c in _COL}
+pages_m, pages2_m, paper_m, ink_m = PAL["pages"], PAL["pages_lavender"], PAL["paper"], PAL["ink"]
 glass_m = kit.material("lens", "#cfd8ee", rough=0.05, metal=0.2)
 rim_m = kit.material("lens_rim", "#52526b", rough=0.4, metal=0.5)
 

@@ -25,10 +25,8 @@ kit.reset()
 UW, D, H = 0.43, 0.55, 0.78
 LID = 0.05
 
-white_m = kit.material("equip_white", "#f8f8f6", rough=0.25)
-grey_m = kit.material("equip_grey", "#bcbcac", rough=0.35)
-line_m = kit.material("equip_line", "#8c8c94", rough=0.5)
-slate_m = kit.material("equip_slate", "#424252", rough=0.6)
+PAL = kit.Palette("lab_equipment", {"white": "#f8f8f6", "grey": "#bcbcac", "line": "#8c8c94", "slate": "#424252"}, rough=0.35)
+white_m, grey_m, line_m, slate_m = (PAL[k] for k in ("white", "grey", "line", "slate"))
 lamp_m = kit.material("equip_lamp", "#e04a3a", rough=0.3, emission="#ff5040", emission_strength=1.5)
 
 parts = []

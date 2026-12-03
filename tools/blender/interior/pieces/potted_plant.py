@@ -26,11 +26,10 @@ kit.reset()
 
 POT_R, POT_H = 0.21, 0.22
 
-pot_m = kit.material("pot", "#a8423a", rough=0.35)
-rim_m = kit.material("pot_rim", "#c4573f", rough=0.3)
-soil_m = kit.material("soil", "#4a3a2c", rough=0.95)
-leaf_m = kit.material("leaf", "#52b542", rough=0.55, double_sided=True)
-leaf_light_m = kit.material("leaf_light", "#7fd863", rough=0.55, double_sided=True)
+# one palette material, double-sided for the leaves (the pot is closed, so it doesn't mind)
+PAL = kit.Palette("potted_plant", {"pot": "#a8423a", "rim": "#c4573f", "soil": "#4a3a2c", "leaf": "#52b542",
+                                   "leaf_light": "#7fd863"}, rough=0.5, double_sided=True)
+pot_m, rim_m, soil_m, leaf_m, leaf_light_m = (PAL[k] for k in ("pot", "rim", "soil", "leaf", "leaf_light"))
 
 parts = []
 # the pot: tapering in to its foot, a rolled rim, soil a little below the rim

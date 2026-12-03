@@ -41,20 +41,14 @@ BINS = (PLINTH, 0.40)       # the bins' section
 SHELVES = [(0.42, 0.95), (0.97, H - TOP_T)]   # the two book sections: board top .. next board
 BOARD = 0.02
 
-white_m = kit.material("shelf_top", "#fbfbf8", rough=0.3)
-steel_m = kit.material("shelf_steel", "#9a9aa4", rough=0.35, metal=0.5)
-back_m = kit.material("shelf_back", "#62627a", rough=0.7)
-bin_m = kit.material("shelf_bin", "#bcbcac", rough=0.4)
-hole_m = kit.material("shelf_hole", "#5a5a68", rough=0.8)
-screw_m = kit.material("shelf_screw", "#8c8c94", rough=0.3, metal=0.8)
-book_m = [kit.material("book_blue", "#6363c6", rough=0.5),
-          kit.material("book_lightblue", "#5284bd", rough=0.5),
-          kit.material("book_green", "#52b542", rough=0.5),
-          kit.material("book_red", "#ad4239", rough=0.5),
-          kit.material("book_scarlet", "#d65242", rough=0.5),
-          kit.material("book_cream", "#e7e2cf", rough=0.6)]
+# plain colours, all in one palette material (one draw surface)
+PAL = kit.Palette(NAME, {
+    "top": "#fbfbf8", "steel": "#9a9aa4", "back": "#62627a", "bin": "#bcbcac", "hole": "#5a5a68", "screw": "#8c8c94",
+    "blue": "#6363c6", "lightblue": "#5284bd", "green": "#52b542", "red": "#ad4239", "scarlet": "#d65242",
+    "cream": "#e7e2cf", "pages": "#f2efe2"}, rough=0.45)
+white_m, steel_m, back_m, bin_m, hole_m, screw_m, pages_m = (PAL[k] for k in ("top", "steel", "back", "bin", "hole", "screw", "pages"))
+book_m = [PAL[k] for k in ("blue", "lightblue", "green", "red", "scarlet", "cream")]
 weights = [5, 4, 3, 2, 2, 1]
-pages_m = kit.material("book_pages", "#f2efe2", rough=0.8)
 
 parts = []
 # -- the carcass ---------------------------------------------------------------------------------

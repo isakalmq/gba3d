@@ -34,10 +34,8 @@ W, D, H = 0.82, 0.66, V["h"]
 TAPE_W = 0.09
 TAPE_DOWN = min(0.2, H * 0.4)       # how far the tape runs down the front and back
 
-side_m = kit.material("box_side", "#b39a32", rough=0.85)
-top_m = kit.material("box_top", "#e9dc78", rough=0.85)
-seam_m = kit.material("box_seam", "#6e5f2a", rough=0.9)
-tape_m = kit.material("box_tape", "#8a7430", rough=0.35)
+PAL = kit.Palette(NAME, {"side": "#b39a32", "top": "#e9dc78", "seam": "#6e5f2a", "tape": "#8a7430"}, rough=0.8)
+side_m, top_m, seam_m, tape_m = (PAL[k] for k in ("side", "top", "seam", "tape"))
 
 parts = []
 body = kit.box_minmax("body", (-W / 2, -D / 2, 0), (W / 2, D / 2, H - 0.012), side_m, bevel=0.012, segments=2)
