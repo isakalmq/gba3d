@@ -255,6 +255,8 @@ if REF and os.path.exists(REF):
     r = pixels(os.path.abspath(REF))
     k = max(1, min(W // r.shape[1], H // r.shape[0]))
     r = np.repeat(np.repeat(r, k, 0), k, 1)
+    step = max(1, -(-r.shape[0] // H), -(-r.shape[1] // W))      # a reference bigger than a view: shrink it
+    r = r[::step, ::step]
     cell = np.zeros((H, W, 4), np.float32)
     cell[..., :3] = 0.12
     cell[..., 3] = 1
