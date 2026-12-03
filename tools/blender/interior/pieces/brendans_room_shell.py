@@ -10,10 +10,10 @@
 # Units are map tiles (see tools/blender/interior/README.md). The origin is the north-west
 # corner of the 9x8-tile map at floor level, so tile (c, r) is centred on
 # (c + 0.5, -(r + 0.5)). On the GBA, rows 0-1 are the back wall seen face-on; here:
-#   floor      X [0, 9], Y [-8, -2], top at Z = 0: boards running east-west, two per tile
+#   floor      X [0, 9], Y [-8, -1.5], top at Z = 0: boards running east-west, two per tile
 #              row as on the GBA, each one board from wall to wall (no joints, no nails),
 #              with brown-stained chamfered grooves between rows
-#   back wall  inner face at Y = -2, 0.2 thick, 2.5 high, with a 1.4 x 2.0 hole centred on
+#   back wall  inner face at Y = -1.5 (half a tile into row 1, room for the 3D player), 0.2 thick, 2.5 high, with a 1.4 x 2.0 hole centred on
 #              X = 7.5 for the stairs (stairs.py builds the frame and stairwell)
 #   side walls inner faces at X = 0 and X = 9, 0.2 thick outwards
 # The walls carry the sprite's bands: white crown trim with a grey groove at the top, cream
@@ -36,7 +36,8 @@ OUT, BLEND = kit.cli()
 kit.reset()
 
 W = 9.0            # room width (map columns 0..8)
-Y_BACK = -2.0      # inner face of the back wall
+Y_BACK = -1.5      # inner face of the back wall: half a tile into map row 1, so the 3D
+                  # player in row 3 stands clear of the furniture against it (see README)
 Y_FRONT = -8.0     # south edge of the floor (bottom of map row 7)
 H = 2.5            # wall height
 T = 0.2            # wall thickness

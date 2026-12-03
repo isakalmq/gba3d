@@ -12,7 +12,8 @@
 # Room coordinates have the origin at the map's north-west corner, tile (c, r) centred on
 # (c + 0.5, -(r + 0.5)), the back wall's face on Y = wall_y. Each piece is
 #   {"name": "tv", "at": [x, y, z], "turn": degrees about Z}
-# and y = null pushes it back until it touches the wall. Missing pieces are skipped, so this
+# and y = null pushes it back until it touches the wall; y = "wall" puts a wall piece (a
+# picture, the stairs: origin on the wall's surface) on the wall. Missing pieces are skipped, so this
 # works while the room is being built.
 #   game   World3D's camera on the player standing on player_tile, as in the GBA screenshot
 #   hero   a three-quarter view from the front left
@@ -83,8 +84,10 @@ for name, x, y, z, turn in PIECES:
     objs = import_glb(path)
     roots = [o for o in objs if o.parent is None]
     lo, hi = bounds(objs)
-    if y is None:
+    if y is None:               # stands against the wall: pushed back until it touches it
         y = WALL_Y - GAP - hi.y
+    elif y == "wall":           # hangs on or is set into the wall (origin on its surface)
+        y = WALL_Y
     for r in roots:
         r.rotation_mode = "XYZ"
         r.rotation_euler.z += math.radians(turn)

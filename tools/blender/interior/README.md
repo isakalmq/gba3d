@@ -79,7 +79,7 @@ segments and bevel segments are the cheapest saving.
 A room file (`rooms/<map>.json`) gives the map's size in tiles, the map's name as the
 bridge has it (`game_map`), the Y of the back wall's face, the tile the player stands on
 for the game view and each piece with its position (`"at": [x, y, z]`, `y: null` to push
-it back against the wall) and turn about Z.
+it back against the wall, `y: "wall"` for a piece hung on or set into the wall) and turn about Z.
 
 To put a room in the game, write its placements for Godot, then import:
 
@@ -96,20 +96,22 @@ because pieces against the wall are placed by their depth.
 ### Brendan's room (LittlerootTown_BrendansHouse_2F)
 
 The map is 9 tiles wide and 8 high. On the GBA, rows 0-1 are the back wall seen face-on,
-so in 3D the back wall stands on the line between rows 1 and 2 (Y = -2) and the floor is
-rows 2-7. Desk top 0.75 high; the wall is 2.5 high; pictures hang centred at about 1.6.
+so in 3D the back wall stands at the back and the floor is rows 2-7. The wall stands half
+a tile into row 1 (Y = -1.5), not on the row's edge: the 3D player is a solid figure, and
+seen from the game camera a player walking in row 3 overlapped the furniture against a wall
+at Y = -2 (the GBA simply draws the player over it). Do the same in other rooms. Desk top 0.75 high; the wall is 2.5 high; pictures hang centred at about 1.6.
 
 | Piece | Script | Tiles (column, row) | Origin in the room |
 |---|---|---|---|
 | room shell: floor, walls | `brendans_room_shell.py` | columns 0-8, rows 2-7 | (0, 0, 0) |
-| desk with its notebook | `desk.py` | 0-1, 2 (against the wall) | (1.0, -2 - back, 0) |
+| desk with its notebook | `desk.py` | 0-1, 2 (against the wall) | (1.0, wall - back, 0) |
 | PC | `pc.py` | on the desk over column 0 | (0.5, ..., 0.75) |
-| desk chair | `desk_chair.py` | 0, 2 (side-on, facing east) | (0.5, -2.75, 0) |
-| framed map of Hoenn | `picture.py` | on the wall over column 2 | (2.5, -2, 0) |
-| GameCube and pad | `game_console.py` | 3, 2 | (3.5, -2 - back, 0) |
-| TV on its stand | `tv.py` | 4, 2 | (4.5, -2 - back, 0) |
-| wall clock | `wall_clock.py` | on the wall over column 5 | (5.5, -2, 0) |
-| stairs down | `stairs.py` | 7, 1-2 (a doorway in the wall) | (7.5, -2, 0) |
+| desk chair | `desk_chair.py` | 0, 2 (side-on, facing east) | (0.5, -2.25, 0) |
+| framed map of Hoenn | `picture.py` | on the wall over column 2 | (2.5, wall, 0) |
+| GameCube and pad | `game_console.py` | 3, 2 | (3.5, wall - back, 0) |
+| TV on its stand | `tv.py` | 4, 2 | (4.5, wall - back, 0) |
+| wall clock | `wall_clock.py` | on the wall over column 5 | (5.5, wall, 0) |
+| stairs down | `stairs.py` | 7, 1-2 (a doorway in the wall) | (7.5, wall, 0) |
 | bed | `bed.py` | 1, 4-5 (head to the north) | (1.5, -5.0, 0) |
 | rug | `rug.py` | 4-7, 3-6 | (6.0, -5.0, 0) |
 

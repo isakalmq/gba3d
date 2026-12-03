@@ -63,6 +63,9 @@ From the arguments and the user's message:
   - On the GBA the top rows of an interior are the back wall seen face-on, so the 3D wall
     stands where the floor starts.
   - Heights: desk top 0.75, walls 2.5 high, pictures hung at about 1.6.
+  - Put the back wall half a tile into the last wall row (Brendan's room: Y = -1.5, not -2),
+    so the 3D player walking along the furniture stays clear of it. The GBA draws the player
+    over the furniture; a solid 3D figure seen from the game camera overlaps it instead.
 - **Reuse existing models first.** For each object, look through
   `tools/blender/interior/pieces/` and `godot/assets/interior/`, as well as
   `godot/assets/` for the Kenney and Quaternius models and the Littleroot house.
