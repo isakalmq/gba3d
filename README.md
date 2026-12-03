@@ -72,6 +72,7 @@ godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-s
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
+  overworld/            outdoor models: trees, flower beds, signs, Professor Birch's lab
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
 docs/                   design notes and screenshots
 ```
@@ -90,7 +91,7 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 
 ## Credits
 
-- 3D nature models (trees, flowers, bushes, grass, sign): the
+- 3D grass models (tall grass, bushes, tufts): the
   [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) by Kenney, CC0
   (`godot/assets/kenney_nature/License.txt`).
 - Animated characters (the player and NPCs): the
@@ -98,6 +99,9 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
   by Quaternius, CC0 (`godot/assets/quaternius_characters/License.txt`).
 - Littleroot's house: modelled for this project after the GBA original,
   built from code by `tools/blender/littleroot_house.py` (`godot/assets/littleroot/`).
+- Professor Birch's lab, trees, flower beds and signs: modelled for this project after the
+  GBA originals, built from code in `tools/blender/overworld/` (`godot/assets/littleroot/`,
+  `godot/assets/overworld/`).
 - Interior furniture (Brendan's room): modelled for this project after the GBA original,
   built from code in `tools/blender/interior/pieces/` (`godot/assets/interior/`); its
   textures were generated with OpenAI's image API (`tools/blender/interior/textures/`, the
