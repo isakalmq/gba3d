@@ -7,7 +7,7 @@
 # books lying flat one on another as the sprite shows them, untidily (each turned and slid
 # off the one below) and a different colour on top of each: book_pile (five, blue on top),
 # book_pile_tall (seven, red), book_pile_low (three, green) and book_pile_askew (five, cream,
-# the most turned).
+# the most turned, with a blue book leaning on its side).
 #
 # The sprites: on the floor (columns 11-12, rows 2-3, and column 0, rows 10-11) a pile of
 # books lying flat, a blue one (#6363c6, a band of lighter squares across the top of its
@@ -98,6 +98,21 @@ def stack(books, x, y):
     return out, z
 
 
+def leaning_on(books, x, y, name, w, h, t, colour, x_foot, yaw=0.0):
+    """A book with its left edge on the floor at x_foot, tipped up until its underside rests
+    on the pile `books` (as given to stack, at x, y) to its right."""
+    a, z = 0.0, 0.0
+    for (bw, bh, bt, _, byaw, *d) in books:
+        dx = d[0] if d else 0.0
+        r = math.radians(byaw)
+        left = x + dx - (bw / 2 * math.cos(r) + bh / 2 * abs(math.sin(r))) - 0.01
+        z += bt
+        a = max(a, math.atan2(z, left - x_foot))      # the book's top-left edge that holds it up
+    m = (Matrix.Translation((x_foot, y, 0)) @ Matrix.Rotation(math.radians(yaw), 4, "Z")
+         @ Matrix.Rotation(-a, 4, "Y") @ Matrix.Translation((w / 2, 0, 0)))
+    return place(book(name, w, h, t, colour), m)
+
+
 # the floor piles, from the bottom up: (w, h, t, colour, yaw, dx, dy); untidy, each book
 # turned and slid a little off the one below, a different colour on top of each
 PILES = {
@@ -118,6 +133,8 @@ parts = []
 if NAME in PILES:
     p, _ = stack(PILES[NAME], 0.0, 0.0)
     parts += p
+    if NAME == "book_pile_askew":       # and a blue book leaning on its left side
+        parts += leaning_on(PILES[NAME], 0.0, 0.0, "leaning", 0.46, 0.34, 0.06, "blue", -0.58, yaw=-6)
 elif NAME == "desk_papers":
     # a few sheets fanned out on the left, a magnifying glass on them, a red book stood up
     # on the right
