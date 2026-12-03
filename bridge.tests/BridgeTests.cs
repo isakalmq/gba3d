@@ -487,6 +487,36 @@ public class BridgeTests
     }
 
     [Fact]
+    public void MapFeaturesFindPokemonCenterMartAndOldaleHouse()
+    {
+        // the demo's Route 101 has them along its top, north of Littleroot
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        Until(host, Keys.Up, s => s.MapName == "ROUTE101", new List<FrameResult>(), max: 600);
+        var g = host.Grid!;
+        var f = MapFeatures.Find(g, margin: 6);
+        Assert.Equal(new[] { new MapFeature(FeatureKind.PokemonCenter, 3, 2) }, f.Where(x => x.Kind == FeatureKind.PokemonCenter));
+        Assert.Equal(new[] { new MapFeature(FeatureKind.Mart, 8, 2) }, f.Where(x => x.Kind == FeatureKind.Mart));
+        Assert.Equal(new[] { new MapFeature(FeatureKind.OldaleHouse, 13, 2) }, f.Where(x => x.Kind == FeatureKind.OldaleHouse));
+        Assert.All(new[] { FeatureKind.PokemonCenter, FeatureKind.Mart, FeatureKind.OldaleHouse },
+                   k => Assert.Equal((4, 4), MapFeatures.BlockSize(k)));
+        Assert.True(MapFeatures.IsBuilding(FeatureKind.Mart));
+        Assert.False(MapFeatures.IsBuilding(FeatureKind.Sign));
+
+        // the Center's roof row and bottom corners differ from town to town: any tile matches
+        // there; its middle has to match
+        var blocks = (ushort[])g.Blocks.Clone();
+        int O = G.MapOffset;
+        void Set(int x, int y, int mt) { int k = (y + O) * g.Width + x + O; blocks[k] = (ushort)(blocks[k] & ~G.GridMetatileMask | mt); }
+        Set(3, 2, 0x282);                                  // Oldale's roof corner, a Petalburg-tileset id
+        Set(3, 5, 0x266);                                  // Rustboro's bottom corner
+        var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
+        Assert.Contains(MapFeatures.Find(changed), x => x.Kind == FeatureKind.PokemonCenter && (x.X, x.Y) == (3, 2));
+        Set(4, 3, 0x210);                                  // but not with its wall changed
+        changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
+        Assert.DoesNotContain(MapFeatures.Find(changed), x => x.Kind == FeatureKind.PokemonCenter);
+    }
+
+    [Fact]
     public void MapFeaturesFindBirchsLab()
     {
         var g = new EmeraldHost(FakeEmerald.Demo()).Grid!;

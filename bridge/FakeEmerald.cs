@@ -31,6 +31,10 @@ public sealed class FakeMapSpec
     public List<(int x, int y, bool mirrored)> Houses { get; init; } = new();
     /// <summary>Professor Birch's lab, stamped the same way (MapFeatures.BirchsLab) at its top-left tile.</summary>
     public List<(int x, int y)> Labs { get; init; } = new();
+    /// <summary>Other buildings by kind (a Pokémon Center, a Mart, Oldale's house), stamped the
+    /// same way with their block from MapFeatures; cells the block leaves open (MapFeatures.Any)
+    /// keep the row's tile.</summary>
+    public List<(FeatureKind kind, int x, int y)> Buildings { get; init; } = new();
     /// <summary>Warps by tile, as in the real game: a door (MB_ANIMATED_DOOR) is entered by
     /// walking up into it from the tile below, an exit mat (MB_SOUTH_ARROW_WARP) by standing on
     /// it and walking down, stairs up (MB_NORTH_ARROW_WARP) by standing on them and walking up.</summary>
@@ -177,13 +181,14 @@ public sealed class FakeEmerald : ICore
             if (ch == 'E') _encounterTiles.Add((x, y));
         }
         var stamps = spec.Houses.Select(h => (h.x, h.y, block: h.mirrored ? MapFeatures.HouseDoorLeft : MapFeatures.HouseDoorRight))
-            .Concat(spec.Labs.Select(l => (l.x, l.y, block: MapFeatures.BirchsLab)));
+            .Concat(spec.Labs.Select(l => (l.x, l.y, block: MapFeatures.BirchsLab)))
+            .Concat(spec.Buildings.Select(b => (b.x, b.y, block: MapFeatures.Buildings.First(k => k.Kind == b.kind).Block)));
         foreach (var (bx, by, block) in stamps)
             for (int j = 0; j < block.GetLength(0); j++)
             for (int i = 0; i < block.GetLength(1); i++)
             {
                 int k = (by + j + O) * _bw + bx + i + O;
-                blocks[k] = blocks[k] & ~G.GridMetatileMask | block[j, i];
+                if (block[j, i] != MapFeatures.Any) blocks[k] = blocks[k] & ~G.GridMetatileMask | block[j, i];
             }
         int conn = 0;
         if (spec.North is { } north)
@@ -724,8 +729,18 @@ public sealed class FakeEmerald : ICore
         };
         var route = new FakeMapSpec
         {
+            // the top is an Oldale-like strip (not the real map): a Pokémon Center, a Mart and
+            // Oldale's house, with their real metatiles, so the 3D layer shows their models
             Rows = new[]
             {
+                "tu................tu",
+                "TU................TU",
+                "tu.hhhh.hhhh.hhhh.tu",
+                "TU.####.####.####.TU",
+                "tu.####.####.####.tu",
+                "TU.####.####.####.TU",
+                "tu................tu",
+                "TU................TU",
                 "tu..gggg....gggg..tu",
                 "TU..gEEg....gEEg..TU",
                 "tu..gggg....gggg..tu",
@@ -737,7 +752,8 @@ public sealed class FakeEmerald : ICore
                 "tu........f.......tu",
             },
             Group = 0, Num = 16,
-            Npcs = { new FakeNpc(1, 10, 6, Gfx: 12, Text: "This is ROUTE 101.", Wander: true) },
+            Npcs = { new FakeNpc(1, 10, 14, Gfx: 12, Text: "This is ROUTE 101.", Wander: true) },
+            Buildings = { (FeatureKind.PokemonCenter, 3, 2), (FeatureKind.Mart, 8, 2), (FeatureKind.OldaleHouse, 13, 2) },
         };
         var town = new FakeMapSpec
         {
