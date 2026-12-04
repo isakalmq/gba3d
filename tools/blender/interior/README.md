@@ -119,3 +119,33 @@ The floor is two boards per tile, each running unbroken from wall to wall with a
 seam under it. The stairs go down through a 1.4 x 2.0 opening in the back wall, centred on
 column 7: the shell leaves the hole, `stairs.py` builds the frame round it and the
 stairwell behind it.
+
+### Petalburg City (PetalburgCity)
+
+A town rather than a room, so there are no walls: the room file says `"outdoor": true`, and
+`room.py` lights it like World3D's outdoors. There was no screenshot to work from; the
+reference is the map drawn from the decomp's own tiles by `tools/decomp_map.py` (the whole
+30 x 30 map, and GBA-sized screens around any tile). The map is flat: land is elevation 3
+and the ponds 1. Buildings stand on the rows their collision blocks; on the GBA each
+building's roof also covers the row above, which the player walks behind. Trees stand on
+their trunk row, between the two trunk tiles. Pieces that repeat (trees, flowers, signs,
+the houses) are listed once with all their positions.
+
+| Piece | Script | Tiles (column, row) | Origin in the room |
+|---|---|---|---|
+| ground: grass, sand paths, two ponds | `petalburg_ground.py` | the whole map, 30 x 30 | (0, 0, 0) |
+| hedges | `petalburg_hedges.py` | round Wally's house, beside the Gym, round house 2 | (0, 0, 0) |
+| Gym | `petalburg_gym.py` | 12-17, 4-8 (front wall at row 8.4, porch to 8.9) | (15.0, -6.5, 0) |
+| Pokémon Center | `pokemon_center.py` | 19-22, 14-16 (roof in row 13) | (21.0, -15.5, 0) |
+| Poké Mart | `poke_mart.py` | 24-27, 10-12 (roof in row 9) | (26.0, -11.5, 0) |
+| Wally's house (window, door, window) | `house.py` (`house_5x4`) | 5-9, 3-5 (roof in row 2) | (7.5, -4.5, 0) |
+| houses 1 and 2 (door, window) | `house.py` (`house_4x4`) | 9-12, 17-19 and 19-22, 22-24 | (11.0, -18.5, 0), (21.0, -23.5, 0) |
+| tree (72 in the map, and the border forest) | `tree.py` | 2 x 2: canopy row over trunk row | between the trunk tiles |
+| sign | `sign.py` | 8, 9 and 17, 16 | tile centre |
+| GYM sign | `gym_sign.py` | 17, 10 (its top in row 9) | tile centre |
+| flowers | `flowers.py` | 16 tiles round Wally's house and house 2 | tile centre |
+| garden plot (two planters per tile) | `garden_plot.py` | 23-24, 22-23 | tile centre |
+
+The house, the Pokémon Center, the Mart, the Gym, the sign, the tree and the flowers are
+the General tileset's (the primary tileset of most Hoenn towns), so they serve other towns
+too; the ground and the hedges are Petalburg's own.
