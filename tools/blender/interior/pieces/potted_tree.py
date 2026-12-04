@@ -16,7 +16,8 @@
 # object, in two greens.
 #
 # Origin: the middle of the base at floor level. The pot is 0.56 across and 0.6 tall, the
-# crown 0.9 across; 1.5 tall in all (the sprite's two tiles from the game camera).
+# crown about 0.75 across on a stem that shows for half a tile above the pot, so that the game
+# camera sees it under the crown as the sprite does; 1.8 tall in all.
 import math
 import os
 import random
@@ -55,12 +56,13 @@ soil = kit.cylinder("soil", POT_R - 0.04, 0.02, (0, 0, SOIL_Z - 0.005), M["soil"
 parts.append(soil)
 
 # -- trunk: slim, with a kink and a stub of a branch ----------------------------------------------
-CROWN_C = Vector((0.0, 0.0, 1.12))
-CROWN_R = Vector((0.42, 0.42, 0.36))       # where the rosettes sit
+CROWN_C = Vector((0.0, 0.0, 1.45))         # high enough that the game camera (60 degrees down)
+CROWN_R = Vector((0.31, 0.31, 0.27))       # sees the stem under the crown; where the rosettes sit
+LEAF = 0.82                                # leaf size, relative to the photo-sized first build
 trunk_pts = [(0.0, 0.0, SOIL_Z - 0.02), (0.012, 0.0, SOIL_Z + 0.1), (-0.008, 0.005, SOIL_Z + 0.22),
              (0.006, 0.0, CROWN_C.z - 0.1)]
 parts.append(kit.tube("trunk", trunk_pts, 0.032, M["trunk"], segments=10))
-parts.append(kit.tube("stub", [(0.0, 0.0, SOIL_Z + 0.17), (0.045, 0.0, SOIL_Z + 0.21)], 0.016, M["trunk"], segments=8))
+parts.append(kit.tube("stub", [(0.0, 0.0, SOIL_Z + 0.2), (0.045, 0.0, SOIL_Z + 0.24)], 0.016, M["trunk"], segments=8))
 
 # -- crown core ------------------------------------------------------------------------------------
 core = kit.sphere("core", 1.0, tuple(CROWN_C), M["core"], segments=18, rings=10,
@@ -133,13 +135,13 @@ for i in range(N_SPIRAL):
         d = t1 * math.cos(phi) + t2 * math.sin(phi)
         lift = math.radians(rng.uniform(18, 32))
         direction = d * math.cos(lift) + n * math.sin(lift)
-        add_leaf(c + d * 0.02 + n * 0.012, direction, n, rng.uniform(0.11, 0.13), rng.uniform(0.07, 0.08), 0.07,
+        add_leaf(c + d * 0.02 + n * 0.012, direction, n, rng.uniform(0.11, 0.13) * LEAF, rng.uniform(0.07, 0.08) * LEAF, 0.07 * LEAF,
                  rng.random() < 0.35)
     for j in range(3):                                    # the small upright leaves in the middle
         phi = spin + 2 * math.pi * j / 3 + 0.5
         d = t1 * math.cos(phi) + t2 * math.sin(phi)
         direction = d * 0.5 + n * 0.87
-        add_leaf(c + n * 0.03, direction, d * -1 + n * 0.3, 0.08, 0.055, 0.06, True)
+        add_leaf(c + n * 0.03, direction, d * -1 + n * 0.3, 0.08 * LEAF, 0.055 * LEAF, 0.06 * LEAF, True)
 
 # strings of leaves hanging from round the crown's lower edge, longer at the sides
 for i in range(10):
@@ -149,12 +151,12 @@ for i in range(10):
     p, n = ellipsoid(u)
     out = Vector((math.cos(th), math.sin(th), 0.0))
     across = Vector((-math.sin(th), math.cos(th), 0.0))
-    steps = 1 + int(round(5 * side + rng.uniform(0, 1.2)))
+    steps = 1 + int(round(3.5 * side + rng.uniform(0, 1.0)))
     for s in range(steps):
-        q = p + out * (0.015 * s) + Vector((0, 0, -0.055 * s))
+        q = p + out * (0.015 * s) + Vector((0, 0, -0.05 * s))
         for sgn in (-1, 1):
             direction = Vector((0, 0, -0.75)) + across * (0.55 * sgn) + out * 0.25
-            add_leaf(q + across * (0.008 * sgn), direction, out, 0.08, 0.05, 0.07, rng.random() < 0.3)
+            add_leaf(q + across * (0.008 * sgn), direction, out, 0.08 * LEAF, 0.05 * LEAF, 0.07 * LEAF, rng.random() < 0.3)
 
 leaves = kit.from_bmesh("leaves", bm)
 leaves.data.materials.append(M["leaf"])

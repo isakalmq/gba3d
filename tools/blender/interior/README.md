@@ -297,7 +297,7 @@ carry Oldale's `game_map` and the other maps with each layout in `also_maps`.
 The display cabinet, the TV and the tall chest of drawers are all 1.62 tall: the sprites
 draw them the same height. The kitchen chest (1.2) sits between them and the counter, as in
 the sprite. The potted tree follows the user's reference photo (a white pot, a crown of
-rosettes of small clay-like leaves, strings of leaves at its sides).
+rosettes of small clay-like leaves, strings of leaves at its sides), its crown raised so the game camera sees the stem under it, as the sprite shows it.
 
 ### The Pokémon Center's first floor (LAYOUT_POKEMON_CENTER_2F: the Cable Club, 16 maps)
 
