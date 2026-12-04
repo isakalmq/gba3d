@@ -1,0 +1,10 @@
+{
+  "map": "PETALBURG_CITY",
+  "source": "tools/blender/interior/rooms/petalburg_city.json",
+  "outdoor": true,
+  "light": 0.55,
+  "water_level": -0.35,
+  "pieces": [
+    {"name": "petalburg_ground", "position": [0.0, 0.0, 0.0], "yaw": 0}
+  ]
+}

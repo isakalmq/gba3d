@@ -249,14 +249,18 @@ public partial class World3D : Node3D
         if (_room != null) BuildRoom(_room);
         var d = Session.Host.Data;
         // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
+        // the tile boxes keep their look in a town lit lower than the outdoors (the next map
+        // shows the same on both sides of a connection)
+        float k = 1f / _lightTarget;
+        StandardMaterial3D Box(float r, float g, float b) => Mat(new Color(Mathf.Min(r * k, 1), Mathf.Min(g * k, 1), Mathf.Min(b * k, 1)));
         var batches = new Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)>
         {
-            ["floor"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.33f, 0.5f, 0.26f)), new()),
-            ["floor_dark"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.24f, 0.38f, 0.2f)), new()),
-            ["wall"] = (new BoxMesh { Size = new Vector3(1, 1.2f, 1) }, Mat(new Color(0.5f, 0.48f, 0.46f)), new()),
-            ["water"] = (new BoxMesh { Size = new Vector3(1, 0.1f, 1) }, Mat(new Color(0.2f, 0.42f, 0.8f)), new()),
-            ["ledge"] = (new BoxMesh { Size = new Vector3(1, 0.35f, 1) }, Mat(new Color(0.85f, 0.6f, 0.3f)), new()),
-            ["door"] = (new BoxMesh { Size = new Vector3(0.9f, 1.0f, 0.2f) }, Mat(new Color(0.55f, 0.32f, 0.15f)), new()),
+            ["floor"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Box(0.33f, 0.5f, 0.26f), new()),
+            ["floor_dark"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Box(0.24f, 0.38f, 0.2f), new()),
+            ["wall"] = (new BoxMesh { Size = new Vector3(1, 1.2f, 1) }, Box(0.5f, 0.48f, 0.46f), new()),
+            ["water"] = (new BoxMesh { Size = new Vector3(1, 0.1f, 1) }, Box(0.2f, 0.42f, 0.8f), new()),
+            ["ledge"] = (new BoxMesh { Size = new Vector3(1, 0.35f, 1) }, Box(0.85f, 0.6f, 0.3f), new()),
+            ["door"] = (new BoxMesh { Size = new Vector3(0.9f, 1.0f, 0.2f) }, Box(0.55f, 0.32f, 0.15f), new()),
         };
         // a prop by model name (Kenney's) or resource path (ours), one batch per mesh of the model
         void Prop(string model, Transform3D xf)
