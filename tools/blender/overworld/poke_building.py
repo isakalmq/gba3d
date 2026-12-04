@@ -5,8 +5,8 @@
 #
 # writes godot/assets/overworld/<variant>.glb (then run `make godot` to import it);
 # tools/blender/interior/preview.py renders it for review (--outdoor --grid 0.5,0). The two
-# share one body and differ in the roof: the Center's is red with a raised barrel vault in
-# the middle, the Mart's blue and flat. Flat colours from the GBA palette; the only image is
+# share one body and differ in the roof: the Center's is red with a raised vault in the
+# middle, the Mart's blue and flat. Flat colours from the GBA palette; the only image is
 # the emblem on the Poké Ball disc, drawn here (nothing generated).
 #
 # Read off the sprite (64 x 64 px, 16 px per tile; the top row is roof the player walks behind):
@@ -16,7 +16,8 @@
 #     sprite's dark bands under the eaves are their shadow, left to the renderer.
 #   door: column 1 (X -1 .. 0), one pane of blue glass (#62acee) in a navy frame (#414a6a)
 #     over a kick panel, and a pale threshold.
-#   sign: columns 2.5-3.5 (X 0.5 .. 1.5), a white panel with a pale rim, the name in the
+#   sign: columns 2.5-3.5 (X 0.5 .. 1.5), a white panel with a pale rim under a little grey
+#     ledge, the name in the
 #     sprite's red pixel capitals ("P.C", "MART") and under it the small print as a row of
 #     red dashes, 2, 1, 2, 1 and 2 px long; both raised a little, pixel for pixel.
 #   roof: one colour and material throughout (red on the Center, blue on the Mart): the
@@ -24,8 +25,9 @@
 #     band rising from the octagon of the eaves to a rectangular top, with a groove pressed
 #     in round its middle (the Poké Ball's equator, carried on round the building), and the
 #     top corrugated: grooves every 4 sprite pixels running front to back, the same on both
-#     buildings. The Center's top has a barrel vault over the middle two columns, grooved
-#     the same way along its curve. On the front of the band a disc with the Poké Ball
+#     buildings. The Center's top has a vault over the middle two columns, an arc of a
+#     larger circle (flat-topped, its sides meeting the top at an angle), grooved the same
+#     way along its curve. On the front of the band a disc with the Poké Ball
 #     painted on it: a pale ball halved by a band of the roof's colour, its button ringed in
 #     the roof's colour and a lighter one (orange on the Center, light blue on the Mart).
 #
@@ -80,7 +82,7 @@ EAVE_Z, EAVE_T = 2.6, 0.07                   # the eave slab: bottom and thickne
 EAVE_OUT = 0.06                              # ... and how far it overhangs the footprint
 BAND_TOP, BAND_IN = 3.5, 0.5                 # the band rises to here, this far in from the footprint
 BACK_IN = V["back_in"]                       # ... and this far in at the back (the Mart's top is shallow)
-VAULT_W, VAULT_H = 0.85, 0.45                # half-width and rise of the Center's barrel vault
+VAULT_W, VAULT_H = 0.95, 0.55                # half-width and rise of the Center's vault
 # the corrugation: grooves pressed into the roof every 4 sprite pixels, front to back; the
 # line round the band (the Poké Ball's equator, carried on round the building) is one more
 GROOVE_STEP = 0.25
@@ -174,6 +176,10 @@ SX0, SX1, SZ0, SZ1 = 0.48, 1.52, 0.85, 1.92
 PX, PZ = (SX1 - SX0) / 16, (SZ1 - SZ0) / 12   # one sprite pixel on the sign
 parts.append(kit.box_minmax("sign_rim", (SX0, FY - 0.04, SZ0), (SX1, FY + 0.01, SZ1), MAT["pale"]))
 parts.append(kit.box_minmax("sign", (SX0 + 0.04, FY - 0.055, SZ0 + 0.04), (SX1 - 0.04, FY - 0.03, SZ1 - 0.04), MAT["white"]))
+# the little grey ledge over the sign (the sprite's rows 44-46: a lit top, a grey front and
+# its shadow), meeting the grey line round the body
+parts.append(kit.box_minmax("sign_ledge", (SX0 - 0.03, FY - 0.15, SZ1 - 0.03), (SX1 + 0.03, FY, SZ1 + 0.07),
+                            MAT["footing"], bevel=0.012, segments=2))
 
 
 def sign_z(row):
@@ -241,27 +247,24 @@ deck_prof = [(dx0 + s, BAND_TOP - d) for s, d in grooved(dx1 - dx0)]
 parts.append(extrude_profile("deck", deck_prof, dy0, dy1, MAT["roof"], BAND_TOP - 0.12))
 
 if V["barrel"]:
-    # the barrel vault over the middle: a half ellipse run front to back, grooved like the
-    # deck along its curve
-    N = 96
-    angles = [math.pi * i / N for i in range(N + 1)]
-    pts = [(-VAULT_W * math.cos(a), VAULT_H * math.sin(a)) for a in angles]
-    arc = [0.0]
-    for (u0, v0), (u1, v1) in zip(pts, pts[1:]):
-        arc.append(arc[-1] + math.hypot(u1 - u0, v1 - v0))
+    # the vault over the middle: an arc of a larger circle whose centre lies below the roof,
+    # so its sides meet the top at an angle (the sprite's arched front is flat-topped with
+    # sloping sides), run front to back and grooved like the deck along its curve
+    R_V = (VAULT_W ** 2 + VAULT_H ** 2) / (2 * VAULT_H)
+    ZC = VAULT_H - R_V                          # the circle's centre, below the top
+    A_V = math.asin(VAULT_W / R_V)              # half the arc's angle
+    length = 2 * A_V * R_V
 
     def on_arc(s):
-        """Point and outward normal at arc length s."""
-        i = max(1, min(N, next((k for k, a in enumerate(arc) if a >= s), N)))
-        f = (s - arc[i - 1]) / (arc[i] - arc[i - 1])
-        a = angles[i - 1] + (angles[i] - angles[i - 1]) * f
-        p = Vector((-VAULT_W * math.cos(a), VAULT_H * math.sin(a)))
-        nrm = Vector((-VAULT_H * math.cos(a), VAULT_W * math.sin(a))).normalized()
-        return p, nrm
+        """Point and outward normal at arc length s from the west foot."""
+        a = -A_V + s / R_V
+        nrm = Vector((math.sin(a), math.cos(a)))
+        return Vector((0.0, ZC)) + nrm * R_V, nrm
 
-    marks = grooved(arc[-1])
+    marks = grooved(length)
     spans = [(marks[1 + 4 * k][0], marks[4 + 4 * k][0]) for k in range((len(marks) - 2) // 4)]
-    samples = sorted(set([s for s, _ in marks] + [a for a in arc[::4] if not any(g0 <= a <= g1 for g0, g1 in spans)]))
+    even = [length * i / 48 for i in range(49)]
+    samples = sorted(set([s for s, _ in marks] + [e for e in even if not any(g0 <= e <= g1 for g0, g1 in spans)]))
     depth = dict(marks)
     prof = []
     for s in samples:
