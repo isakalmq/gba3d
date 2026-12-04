@@ -14,15 +14,22 @@
 #
 # Footprint 4 x 3 tiles: X [-2, 2], Y [-1.5, 1.5], origin in the middle at ground level,
 # the front (the door) towards -Y. The roof overhangs by 0.2 (X +-2.2, Y +-1.7).
-#   walls     z 0 .. 2.3     light slate; white corner pilasters; dark base; eave band 2.0 .. 2.3
-#   door      X [-1, 0], 1.9 high, set 0.14 into the front wall (dark frame, glass, threshold)
-#   sign      X [0.7, 1.68], z 0.7 .. 1.62, a white plate with red lettering and a dashed line
-#   roof      a hip roof from the eaves (z 2.42) up to a ridge 2 long; the coloured band covers
-#             the lower part of every slope, stripes the rest; the emblem sits on the front band
+#   walls     z 0 .. 2.3     light slate; white corner pilasters (outer corner cut off, the
+#             sprite's wedges); dark base; eave band 2.0 .. 2.3; light foot strip and a dark
+#             rail (z 0.62 .. 0.70, where the sprite has it: it ends under the sign) either
+#             side of the door
+#   door      X [-1, 0], 1.9 high, set 0.14 into the front wall: dark frame and divider
+#             (sliding leaves), glass over a lighter strip, a white threshold
+#   sign      X [0.7, 1.68], z 0.7 .. 1.62 (the pilasters stop it short of the brief's 1.85),
+#             a white plate with red lettering and a dashed line under a dark visor
+#   roof      a hip roof of stripes from the eaves (z 2.42) up to a ridge 2 long and roof_h
+#             high; across the lower front slope a band (to 1.14 up the slope) with the
+#             emblem; dark slate fascia, ridge, hip lines and band lines. The hips and the back
+#             keep their stripes down to the eaves, as in the sprite.
 #
 # Materials (4): `town_palette` (every flat colour of the building, one 64 x 64 swatch sheet
 # the faces are UV-mapped into, so the budget of 6 materials holds), `town_roof` (stripes),
-# `town_sign` (lettering), `town_glass`.
+# `town_sign` (lettering), `town_glass`. About 1.4k triangles.
 import json
 import math
 import os
@@ -36,7 +43,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 # -- colours: sampled from the decomp's tiles ----------------------------------------------
 PALETTE = {
     "wall": "#bdcde6", "wall_lo": "#9cb4de", "white": "#ffffff", "white2": "#dee6ee",
-    "dark": "#414a6a", "slate": "#62627b", "slate_lt": "#83838b",
+    "dark": "#414a6a", "slate": "#62627b",
     "red": "#cd4152", "pink": "#de6a62", "orange": "#ffbd83", "orange_m": "#ee9473",
     "blue_l": "#73bdf6", "blue_m": "#62a4de", "blue_d": "#4a73ac",
     "ring_hi": "#dee6ee", "ring_lo": "#bdcde6", "plate": "#f4f7fb",
