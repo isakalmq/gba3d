@@ -157,12 +157,17 @@ ledge one tile long, an outer or an inner corner), read from which neighbours it
 
 `World3D` places one piece of a kit per ledge tile (`assets/outdoor/ledges.glb`, one mesh
 per shape, batched like the props) and turns it to the drop. The pieces are one
-cross-section swept along the ridge line: a grassy back slope on the high side, a mauve
-rock crest and face, and a soft shadow on the ground below the face. As on the GBA, the
-ridge runs through the half of the tile it drops to. Each piece holds whole repeats of the
-rock's bumps and texture, so the pieces join without a seam. The shadow is a see-through
-black, so it darkens whatever ground it lies on and overlapping shadows at a corner don't
-fight. The kit is built from code:
+cross-section swept along the ridge line, shaped as the edge of a step down, the way the
+GBA draws a ledge: the grass of the high side runs level to a rock lip, a steep mauve rock
+face drops about half a tile, and a soft shadow lies on the ground below it. The game keeps
+both sides at one height, so behind the lip the high ground slopes back down to the ground
+over a tile, lit like flat ground so the game's camera can't see it. At the ends of a ledge
+the step comes down into the ground. As on the GBA, the ledge runs through the half of the
+tile it drops to. Each piece holds whole repeats of the rock's bumps and texture, so the
+pieces join without a seam. The shadow is a see-through black, so it darkens whatever
+ground it lies on and overlapping shadows at a corner don't fight. A ledge hop peaks at
+3/4 of a tile (`HopHeight`, as on the GBA), which clears the lip. The kit is built from
+code:
 
 ```bash
 blender -b --factory-startup -P tools/blender/outdoor/ledges.py      # writes assets/outdoor/ledges.glb

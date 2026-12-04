@@ -38,6 +38,7 @@ public partial class World3D : Node3D
 
     /// <summary>Camera tilt below the horizon; the GBA is top-down, so fairly steep.</summary>
     const float CameraPitchDeg = 60f;
+    const float HopHeight = 0.75f;
     const float CameraFovDeg = 40f;
     /// <summary>The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.</summary>
     const float GbaTilesAcross = 15f, GbaTilesDown = 10f;
@@ -405,7 +406,9 @@ public partial class World3D : Node3D
             p.Root.Visible = t.Visible;
             var pos = t.At(frame);
             float h = host.Grid is { } g ? FloorHeight(g.ElevationAt(Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y))) : 0;
-            p.Root.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * 0.6f, pos.Y + 0.5f);
+            // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
+            // models' lip (tools/blender/outdoor/ledges.py, HEIGHT) as it passes over it
+            p.Root.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * HopHeight, pos.Y + 0.5f);
             p.Label.Text = t.IsPlayer ? "" : t.LocalId.ToString();
             if (p.Model != null)
             {

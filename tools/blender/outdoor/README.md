@@ -23,14 +23,19 @@ make godot GODOT=godot                                                          
 
 Each piece is the same cross-section (`PROFILE` in `ledges.py`) swept along the tile's
 ridge line, so the pieces join into a ledge of any length and shape. They are modelled
-dropping south and turned by World3D. The cross-section has four parts, each with its own
-material:
+dropping south and turned by World3D. The cross-section is the edge of a step down, as the
+GBA draws a ledge (a band of rock with the grass right up to its top), in four parts, each
+with its own material:
 
-- a grassy back slope on the high side, World3D's ground colour, with normals pointing
-  straight up so it lights like the flat ground and runs into it without a line;
-- the rock's top (lighter) and its face (darker), both from `rock_cliff.jpg`, a generated
-  tileable texture in `../interior/textures/` (its prompt is beside it), tinted towards
-  the GBA's mauve;
+- the high ground: grass, World3D's ground colour, level from the lip back a little and
+  then easing down to the ground over a tile behind it (`HEIGHT`, `BACK`), since the game
+  keeps both sides at one height. Its normals point straight up, so it lights like the flat
+  ground and runs into it without a line: from the game's camera the lip looks like the edge
+  of higher ground. The slope reaches into the tile behind the ledge, but not to its centre,
+  where a person stands;
+- the rock's thin top (lighter) along the lip, and its steep face (darker), both from
+  `rock_cliff.jpg`, a generated tileable texture in `../interior/textures/` (its prompt is
+  beside it), tinted towards the GBA's mauve. Its bumps are rounded boulders;
 - the shadow on the ground at the foot of the face: black, fading out through its alpha.
   It is alpha blended, so it darkens whatever ground it lies on, and where two pieces'
   shadows overlap around a corner they darken together instead of fighting over which is
@@ -38,12 +43,17 @@ material:
 
 The rock's bumps (`lumps`) repeat every third of a tile and the texture every tile. Each
 piece holds whole repeats of both, stretched a little to fit (the inner corner's short
-bend most), so they carry on from piece to piece. Where a piece's ridge leaves the tile it
-gets a cross-section face, which hides inside the neighbour's ridge. The corners bend
-with a quarter-tile radius. Inside the bend the shadow is cut off at the bend's centre, so
-it doesn't fold over itself.
+bend most), so they carry on from piece to piece. The rock's normals are worked out with
+the ridge carried on past each port, so two pieces shade alike where they meet. Where a
+piece's ridge leaves the tile it gets a cross-section face, which hides inside the
+neighbour's ridge. The corners bend with a quarter-tile radius; where offsets inside a bend
+would fold over themselves (the shadow inside an inner corner, the high ground inside an
+outer one) they stop at a mitre instead. At the ends of a ledge (`ramp`) the step comes
+down into the ground over half a tile: the rock's height, its reach towards the drop and
+its shadow shrink together, to a point near the tile's edge.
 
-The kit (six pieces) is about 6,700 triangles in all (370 KiB), with one 512 px rock
+The face is `HEIGHT` (0.55) tall; World3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
+clears it. The kit (six pieces) is about 7,400 triangles in all (390 KiB), with one 512 px rock
 texture, its derived normal map and a 4x64 px shadow gradient.
 `godot/assets/outdoor/ledges.glb.import` turns off Godot's automatic LODs for it:
 simplifying the thin shadow strip punches holes in it.
