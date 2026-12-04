@@ -86,6 +86,10 @@
    "addr": 138278660,
    "size": 24
   },
+  "gTileset_Petalburg": {
+   "addr": 138278684,
+   "size": 24
+  },
   "RomHeaderGameCode": {
    "addr": 134217900,
    "size": 0

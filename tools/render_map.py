@@ -22,7 +22,9 @@ This script is a reader of the decomp, like gen_emerald_data.py is.
 
 --crop NAME=X0,Y0,X1,Y1@SCALE   saves tiles X0..X1 x Y0..Y1 (inclusive) at SCALE x as OUT/NAME.png
 --dump X,Y,W,H                  prints the metatile ids of that block as hex rows (to copy into
-                                bridge/MapFeatures.cs), each with its collision (c) and elevation (e)
+                                bridge/MapFeatures.cs), with the collision bits of each
+--layout-json PATH              writes the map as data for FakeEmerald's demo (bridge/data/): the
+                                layout's blocks and border, the metatile behaviors it uses and its people
 """
 import argparse
 import json
@@ -222,6 +224,22 @@ def render(m: Map, out: Path):
     print(f"{name}: {m.width}x{m.height} tiles, {len(cache)} metatiles -> {out}")
 
 
+def layout_json(m: Map, path: Path):
+    """The layout as FakeEmerald's demo reads it: blocks as in map.bin, the behaviors of the
+    metatiles used, and the people (where they stand, which sprite)."""
+    used = sorted({b & 0x3FF for b in m.blocks} | {b & 0x3FF for b in m.border})
+    people = [{"x": o["x"], "y": o["y"], "gfx": o["graphics_id"], "wander": "WANDER" in o["movement_type"],
+               "script": o["script"]} for o in m.info.get("object_events", [])]
+    path.write_text(json.dumps({
+        "map": m.info["id"], "width": m.width, "height": m.height,
+        "primary_tileset": m.primary.symbol, "secondary_tileset": m.secondary.symbol,
+        "blocks": list(m.blocks), "border": list(m.border),
+        "behaviors": {str(mt): m.metatile_info(mt)["behavior"] for mt in used if m.metatile_info(mt)["behavior"]},
+        "people": people,
+    }, separators=(",", ":")) + "\n")
+    print(f"wrote {path}")
+
+
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("decomp", type=Path, help="a pokeemerald checkout")
@@ -229,8 +247,11 @@ def main():
     ap.add_argument("out", type=Path)
     ap.add_argument("--crop", action="append", default=[], metavar="NAME=X0,Y0,X1,Y1@SCALE")
     ap.add_argument("--dump", action="append", default=[], metavar="X,Y,W,H")
+    ap.add_argument("--layout-json", type=Path, metavar="PATH")
     args = ap.parse_args()
     m = Map(args.decomp, args.map)
+    if args.layout_json:
+        layout_json(m, args.layout_json)
     render(m, args.out)
     full = Image.open(args.out / f"{args.map}_full.png")
     for spec in args.crop:

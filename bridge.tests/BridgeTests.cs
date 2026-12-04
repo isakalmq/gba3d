@@ -421,6 +421,107 @@ public class BridgeTests
     }
 
     [Fact]
+    public void PetalburgsBuildingsAreFoundInTheRealLayout()
+    {
+        // the real layout from the decomp: its buildings stand where data/maps/PetalburgCity has them
+        var host = new EmeraldHost(FakeEmerald.DemoPetalburg());
+        var g = host.Grid!;
+        Assert.Equal("PETALBURG_CITY", host.Snapshot.MapName);
+        var f = MapFeatures.Find(g);
+        var buildings = f.Where(x => x.Kind == FeatureKind.Building).Select(x => (x.Model, x.X, x.Y, x.Mirrored)).ToHashSet();
+        Assert.Equal(new HashSet<(string, int, int, bool)>
+        {
+            ("pokemon_center", 19, 13, false), ("poke_mart", 24, 10, false), ("petalburg_gym", 12, 4, false),
+            ("house_5", 5, 2, false),          // Wally's: window, door, window
+            ("house_4", 9, 16, false), ("house_4", 19, 21, false),
+        }, buildings);
+        Assert.Contains(f, x => x.Kind == FeatureKind.GymSign && (x.X, x.Y) == (17, 10));
+        Assert.Contains(f, x => x.Kind == FeatureKind.Planter && (x.X, x.Y) == (23, 22));
+        Assert.Equal(4, f.Count(x => x.Kind == FeatureKind.Planter));     // 2 x 2 tiles, two boxes in each
+        Assert.True(f.Count(x => x.Kind == FeatureKind.Hedge) > 30);
+        Assert.True(MapFeatures.IsHedgeTile(g, 11, 5));       // beside the gym
+        Assert.False(MapFeatures.IsHedgeTile(g, 12, 5));      // the gym itself
+        Assert.True(MapFeatures.IsPathTile(g, 15, 12));       // the sand path
+        Assert.False(MapFeatures.IsPathTile(g, 8, 9));        // grass
+        Assert.True(MapFeatures.IsPlanterTile(g, 24, 23));
+        Assert.True(MapFeatures.IsGymSignTile(g, 17, 9));     // both halves of the sign
+        // the trees in the hedge line at the north: one per trunk pair, as everywhere
+        var trees = f.Where(x => x.Kind == FeatureKind.Tree).Select(x => (x.X, x.Y)).ToHashSet();
+        Assert.Contains((4, 1), trees);                        // trunk over the hedge
+        Assert.Contains((12, 1), trees);
+        Assert.DoesNotContain((5, 1), trees);
+        Assert.True(MapFeatures.IsTreeTile(g, 9, 1));
+        // each building's block is solid: the player can't walk into it, except through its door
+        Assert.Equal(1, g.CollisionAt(20, 15));                // the Center
+        Assert.Equal(1, g.CollisionAt(25, 11));                // the Mart
+        Assert.Equal(1, g.CollisionAt(15, 7));                 // the gym hall
+        Assert.Equal(0, g.CollisionAt(16, 12));
+        // the door of each building is a door, in the bottom row of its block
+        Assert.Equal(host.Data.Mb["MB_ANIMATED_DOOR"], g.BehaviorAtMap(20, 16));
+        Assert.Equal(host.Data.Mb["MB_ANIMATED_DOOR"], g.BehaviorAtMap(15, 8));
+    }
+
+    [Fact]
+    public void PetalburgsHedgesNeedItsTileset()
+    {
+        var host = new EmeraldHost(FakeEmerald.DemoPetalburg());
+        var g = host.Grid!;
+        // ids of 512 and up mean something else in other secondary tilesets: no hedges (and no
+        // trunks in a hedge line) there; the General tileset's buildings are the same everywhere
+        var other = new MapGrid(g.Blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border,
+                                secondaryTileset: 0x08123456);
+        var f = MapFeatures.Find(other);
+        Assert.DoesNotContain(f, x => x.Kind == FeatureKind.Hedge);
+        Assert.False(MapFeatures.IsHedgeTile(other, 11, 5));
+        Assert.DoesNotContain(f, x => x.Kind == FeatureKind.Tree && (x.X, x.Y) == (4, 1));
+        Assert.Equal(6, f.Count(x => x.Kind == FeatureKind.Building));
+        var indoor = new MapGrid(g.Blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, primaryTileset: 0x08123456,
+                                 border: g.Border, secondaryTileset: g.SecondaryTileset);
+        Assert.DoesNotContain(MapFeatures.Find(indoor), x => x.Kind is FeatureKind.Building or FeatureKind.Hedge
+            or FeatureKind.Planter or FeatureKind.GymSign);
+        Assert.False(MapFeatures.IsPathTile(indoor, 15, 12));
+    }
+
+    [Fact]
+    public void PlainHousesNeedAWholeBlockAndAModel()
+    {
+        // a ridge row, roof row, wall row and facade row are a house only in a layout we have a
+        // model for: 4 wide with the door in column 1 or 2, or 5 wide with the door in the middle
+        var host = new EmeraldHost(FakeEmerald.DemoPetalburg());
+        var g = host.Grid!;
+        int O = G.MapOffset, w = g.Width;
+        // flip Wally's house (window, door, window) into window, window, door: not a house we model
+        var blocks = (ushort[])g.Blocks.Clone();
+        int Idx(int x, int y) => (y + O) * w + x + O;
+        (blocks[Idx(7, 4)], blocks[Idx(8, 4)]) = (blocks[Idx(8, 4)], blocks[Idx(7, 4)]);
+        (blocks[Idx(7, 5)], blocks[Idx(8, 5)]) = (blocks[Idx(8, 5)], blocks[Idx(7, 5)]);
+        var g2 = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border, g.SecondaryTileset);
+        Assert.DoesNotContain(MapFeatures.Find(g2), x => x.Kind == FeatureKind.Building && x.Model.StartsWith("house") && x.X == 5);
+        // swap the 4-wide house's door and window instead: the same house with its door on the right
+        blocks = (ushort[])g.Blocks.Clone();
+        (blocks[Idx(10, 18)], blocks[Idx(11, 18)]) = (blocks[Idx(11, 18)], blocks[Idx(10, 18)]);
+        (blocks[Idx(10, 19)], blocks[Idx(11, 19)]) = (blocks[Idx(11, 19)], blocks[Idx(10, 19)]);
+        var g3 = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border, g.SecondaryTileset);
+        Assert.Contains(MapFeatures.Find(g3), x => x.Kind == FeatureKind.Building && (x.Model, x.X, x.Y, x.Mirrored) == ("house_4", 9, 16, true));
+    }
+
+    [Fact]
+    public void WalkingPetalburgUsesTheRealCollision()
+    {
+        var host = new EmeraldHost(FakeEmerald.DemoPetalburg());
+        Assert.Equal((16, 11), (host.Snapshot.Player!.X, host.Snapshot.Player!.Y));
+        // walk north up the path towards the gym's entrance bay
+        for (int i = 0; i < 60; i++) host.Step(Keys.Up);
+        host.RawKeys = 0;
+        // stopped by the gym's wall: the bay's front is row 8, the player stands on row 9 at most
+        Assert.Equal(16, host.Snapshot.Player!.X);
+        Assert.True(host.Snapshot.Player!.Y >= 9, $"y = {host.Snapshot.Player!.Y}");
+        // pond water is at another elevation than the ground (from the real layout), so it can't be walked
+        Assert.Equal(host.Data.Mb["MB_POND_WATER"], host.Grid!.BehaviorAtMap(21, 5));
+        Assert.NotEqual(G.ElevationDefault, host.Grid!.ElevationAt(21, 5));
+    }
+
+    [Fact]
     public void FeaturesNeedTheGeneralTileset()
     {
         var host = new EmeraldHost(FakeEmerald.Demo());

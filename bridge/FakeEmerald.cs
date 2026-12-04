@@ -17,9 +17,43 @@ public sealed record FakeNpc(int LocalId, int X, int Y, int Gfx = 7, string Text
 /// <summary>A warp event: it takes the player to (X, Y) on <paramref name="To"/>.</summary>
 public sealed record FakeWarp(FakeMapSpec To, int X, int Y);
 
+/// <summary>A person on a real map (<see cref="FakeLayout"/>): where they stand, which sprite
+/// (the decomp's name, as in bpee.json's object_gfx, without the OBJ_EVENT_GFX_ prefix).</summary>
+public sealed record FakePerson(int X, int Y, string Gfx, bool Wander, string Script);
+
+/// <summary>A real map layout read from the decomp (bridge/data/demo_petalburg_city.json, written by
+/// tools/render_map.py --layout-json): the blocks as map.bin has them (metatile, collision and
+/// elevation), the layout's 2x2 border, the behavior of every metatile it uses, its secondary
+/// tileset (a symbol of bpee.json) and the people the map has.</summary>
+public sealed record FakeLayout(int Width, int Height, ushort[] Blocks, ushort[] Border,
+                                IReadOnlyDictionary<int, int> Behaviors, string SecondaryTileset,
+                                IReadOnlyList<FakePerson> People)
+{
+    public static FakeLayout Load(string resource)
+    {
+        using var s = typeof(FakeLayout).Assembly.GetManifestResourceStream(resource)
+                      ?? throw new InvalidOperationException($"{resource} resource missing");
+        using var doc = System.Text.Json.JsonDocument.Parse(s);
+        var r = doc.RootElement;
+        return new FakeLayout(
+            r.GetProperty("width").GetInt32(), r.GetProperty("height").GetInt32(),
+            r.GetProperty("blocks").EnumerateArray().Select(e => (ushort)e.GetInt32()).ToArray(),
+            r.GetProperty("border").EnumerateArray().Select(e => (ushort)e.GetInt32()).ToArray(),
+            r.GetProperty("behaviors").EnumerateObject().ToDictionary(p => int.Parse(p.Name), p => p.Value.GetInt32()),
+            r.GetProperty("secondary_tileset").GetString()!,
+            r.GetProperty("people").EnumerateArray().Select(e => new FakePerson(
+                e.GetProperty("x").GetInt32(), e.GetProperty("y").GetInt32(),
+                e.GetProperty("gfx").GetString()!.Replace("OBJ_EVENT_GFX_", ""),
+                e.GetProperty("wander").GetBoolean(), e.GetProperty("script").GetString()!)).ToList());
+    }
+}
+
 public sealed class FakeMapSpec
 {
-    public required string[] Rows { get; init; }
+    /// <summary>The map as characters (see the legend in FakeEmerald); empty when <see cref="Layout"/> is set.</summary>
+    public string[] Rows { get; init; } = Array.Empty<string>();
+    /// <summary>A real layout from the decomp, drawn instead of <see cref="Rows"/>.</summary>
+    public FakeLayout? Layout { get; init; }
     public int Group { get; init; }
     public int Num { get; init; } = 9;   // LITTLEROOT_TOWN
     public List<FakeNpc> Npcs { get; init; } = new();
@@ -129,14 +163,8 @@ public sealed class FakeEmerald : ICore
             uint a = Sb1 + (uint)_d.Const["SAVEBLOCK1_FLAGS"] + (uint)(flag >> 3);
             W8(a, U8(a) | 1 << (flag & 7));
         }
+        WriteDefaultAttributes();
         var mb = _d.Mb;
-        var attrs = new Dictionary<int, int>
-        {
-            [MtFloor] = mb["MB_NORMAL"], [MtWall] = mb["MB_NORMAL"], [MtGrass] = mb["MB_TALL_GRASS"],
-            [MtLedgeS] = mb["MB_JUMP_SOUTH"], [MtWater] = mb["MB_POND_WATER"],
-        };
-        foreach (var (mt, beh) in attrs) W16(RomAttrP + (uint)mt * 2, beh);
-        W16(RomAttrS + (MtDoor - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
         W16(RomAttrB + MtMat * 2, mb["MB_SOUTH_ARROW_WARP"]);
         W16(RomAttrB + MtStairs * 2, mb["MB_NORTH_ARROW_WARP"]);
         uint general = S["gTileset_General"];   // the primary tileset lives where the real one does
@@ -161,7 +189,8 @@ public sealed class FakeEmerald : ICore
     {
         _spec = spec;
         W32(S["gMapHeader"], spec.Indoor ? RomLayoutIndoor : RomLayout);
-        int h = spec.Rows.Length, w = spec.Rows[0].Length, O = G.MapOffset;
+        var layout = spec.Layout;
+        int h = layout?.Height ?? spec.Rows.Length, w = layout?.Width ?? spec.Rows[0].Length, O = G.MapOffset;
         _bw = w + 2 * O + 1;
         _bh = h + 2 * O;
         // outside the map (and its connections) the buffer is undefined; the game draws the border block there
@@ -170,10 +199,12 @@ public sealed class FakeEmerald : ICore
         for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
         {
+            if (layout != null) { blocks[(y + O) * _bw + x + O] = layout.Blocks[y * w + x]; continue; }
             char ch = spec.Rows[y][x];
             blocks[(y + O) * _bw + x + O] = Pack(Legend[ch]);
             if (ch == 'E') _encounterTiles.Add((x, y));
         }
+        WriteLayoutTileset(layout);
         foreach (var (hx, hy, mirrored) in spec.Houses)
         {
             var block = mirrored ? MapFeatures.HouseDoorLeft : MapFeatures.HouseDoorRight;
@@ -211,6 +242,44 @@ public sealed class FakeEmerald : ICore
         Array.Clear(_npcStep);
         W8(S["gPlayerAvatar"], G.AvatarOnFoot);
         W8(S["gPlayerAvatar"] + 5, 0);
+    }
+
+    /// <summary>The behaviors of the metatile ids the hand-drawn maps use.</summary>
+    void WriteDefaultAttributes()
+    {
+        var mb = _d.Mb;
+        Write(RomAttrP, new byte[G.MetatilesInPrimary * 2]);
+        Write(RomAttrS, new byte[G.MetatilesInPrimary * 2]);
+        var attrs = new Dictionary<int, int>
+        {
+            [MtFloor] = mb["MB_NORMAL"], [MtWall] = mb["MB_NORMAL"], [MtGrass] = mb["MB_TALL_GRASS"],
+            [MtLedgeS] = mb["MB_JUMP_SOUTH"], [MtWater] = mb["MB_POND_WATER"],
+        };
+        foreach (var (mt, beh) in attrs) W16(RomAttrP + (uint)mt * 2, beh);
+        W16(RomAttrS + (MtDoor - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
+    }
+
+    /// <summary>A real layout brings its own border and its own metatile behaviors, in the
+    /// tileset attribute tables of the fake ROM; the hand-drawn maps get the fake's defaults back.</summary>
+    void WriteLayoutTileset(FakeLayout? layout)
+    {
+        // RomBorder is the outdoor layout's border block: a forest, unless the real layout has its own
+        ushort[] border = layout?.Border ?? new ushort[] { 0x1D4 | 1 << 10 | 3 << 12, 0x1D5 | 1 << 10 | 3 << 12,
+                                                          0x1DC | 1 << 10 | 3 << 12, 0x1DD | 1 << 10 | 3 << 12 };
+        for (int i = 0; i < 4; i++) W16(RomBorder + (uint)i * 2, border[i]);
+        if (layout == null)
+        {
+            W32(RomLayout + 0x14, RomTilesetS);
+            WriteDefaultAttributes();
+            return;
+        }
+        Write(RomAttrP, new byte[G.MetatilesInPrimary * 2]);
+        Write(RomAttrS, new byte[G.MetatilesInPrimary * 2]);
+        foreach (var (mt, beh) in layout.Behaviors)
+            W16(mt < G.MetatilesInPrimary ? RomAttrP + (uint)mt * 2 : RomAttrS + (uint)(mt - G.MetatilesInPrimary) * 2, beh);
+        uint secondary = S[layout.SecondaryTileset];   // the real symbol, so MapFeatures can tell the tileset
+        W32(secondary + 0x10, RomAttrS);
+        W32(RomLayout + 0x14, secondary);
     }
 
     uint Obj(int slot) => S["gObjectEvents"] + (uint)(slot * G.ObjectEventSize);
@@ -765,5 +834,29 @@ public sealed class FakeEmerald : ICore
         house.Warps[(8, 1)] = new FakeWarp(room, 7, 2);   // the stairs up -> in front of the stairs down
         room.Warps[(7, 1)] = new FakeWarp(house, 8, 2);   // the stairs down -> in front of the stairs up
         return new FakeEmerald(town, (8, 9), gender: gender);
+    }
+
+    /// <summary>Petalburg City as the game has it: the real layout from the decomp (every metatile,
+    /// collision and elevation, the forest border) with the people who stand in it. A showcase for
+    /// the 3D layer (the Pokémon Center and Mart, the gym, three houses, hedges, ponds, paths); the
+    /// buildings' doors lead nowhere here.</summary>
+    public static FakeEmerald DemoPetalburg(int gender = 0)
+    {
+        var layout = FakeLayout.Load("demo_petalburg_city.json");
+        var d = EmeraldData.Load();
+        var gfx = d.GfxNames.ToDictionary(kv => kv.Value, kv => kv.Key);
+        var npcs = new List<FakeNpc>();
+        foreach (var p in layout.People)
+        {
+            // people the game hides until a story event (script 0x0) and item balls stay out of the demo
+            if (p.Script == "0x0" || p.Gfx == "ITEM_BALL" || !gfx.TryGetValue(p.Gfx, out int id)) continue;
+            npcs.Add(new FakeNpc(npcs.Count + 1, p.X, p.Y, id, "Welcome to PETALBURG CITY.", Wander: p.Wander));
+        }
+        var spec = new FakeMapSpec
+        {
+            Layout = layout, Group = 0, Num = 0,   // PETALBURG_CITY
+            Npcs = npcs,
+        };
+        return new FakeEmerald(spec, (16, 11), gender: gender);
     }
 }
