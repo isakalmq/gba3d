@@ -13,8 +13,16 @@
 # (c + 0.5, -(r + 0.5)), the back wall's face on Y = wall_y. Each piece is
 #   {"name": "tv", "at": [x, y, z], "turn": degrees about Z}
 # and y = null pushes it back until it touches the wall; y = "wall" puts a wall piece (a
-# picture, the stairs: origin on the wall's surface) on the wall. Missing pieces are skipped, so this
-# works while the room is being built.
+# picture, the stairs: origin on the wall's surface) on the wall. "at" may also be a list of
+# positions, for a piece that repeats (trees, flowers): it is imported once and copied.
+# Missing pieces are skipped, so this works while the room is being built.
+#
+# A town has "outdoor": true: no walls, World3D's outdoor light (the sun from the south-east
+# and the sky) instead of the room light, grass round the map, and optionally a "border"
+# forest drawn round it for the review, as the game draws the layout's border block there:
+#   "border": {"piece": "tree", "margin": 6, "open": [[x0, y0, x1, y1], ...]}
+# puts the piece on the 2x2 border block's trunks (even columns, odd rows) out to margin tiles
+# beyond the map, except in the open boxes (the exits to the next maps), in tiles.
 #   game   World3D's camera on the player standing on player_tile, as in the GBA screenshot
 #   hero   a three-quarter view from the front left
 #   top    an orthographic plan
@@ -51,9 +59,17 @@ ASSETS = os.path.join(kit.ROOT, "godot", "assets", "interior")
 os.makedirs(OUT, exist_ok=True)
 E = kit.GAME_EXPOSURE
 
-WALL_Y = ROOM.get("wall_y", -2.0)
+OUTDOOR = bool(ROOM.get("outdoor"))
+WALL_Y = 0.0 if OUTDOOR else ROOM.get("wall_y", -2.0)
 MAP_W, MAP_H = ROOM["size"]
-PIECES = [(p["name"], *p["at"], p.get("turn", 0)) for p in ROOM["pieces"]]
+
+
+def positions(at):
+    return at if isinstance(at[0], list) else [at]
+
+
+PIECES = [(p["name"], *xyz, p.get("turn", 0)) for p in ROOM["pieces"] for xyz in positions(p["at"])]
+BORDER = ROOM.get("border") if OUTDOOR else None
 GAP = 0.03          # between a piece's back and the wall
 CX, FY = MAP_W / 2, (WALL_Y - MAP_H) / 2     # the middle of the floor
 K = max(MAP_W, MAP_H) / 9                     # camera distances were set for a 9 x 8 room
@@ -75,15 +91,46 @@ def bounds(objs):
             Vector([max(p[i] for p in pts) for i in range(3)]))
 
 
+imported = {}       # name -> (objects, bounds) of its first copy
+
+
+def copy_of(objs):
+    """Another copy of an imported piece, sharing its meshes."""
+    new = {o: o.copy() for o in objs}
+    for o, c in new.items():
+        bpy.context.collection.objects.link(c)
+        if o.parent in new:
+            c.parent = new[o.parent]
+    return list(new.values())
+
+
 placed, resolved = [], []
-for name, x, y, z, turn in PIECES:
+border = []
+if BORDER:
+    def open_at(x, y):
+        return any(x0 <= x <= x1 and y0 <= y <= y1 for x0, y0, x1, y1 in BORDER.get("open", []))
+    m = BORDER.get("margin", 6)
+    for ty in range(-m + 1, MAP_H + m, 2):      # trunk rows: odd
+        for tx in range(-m, MAP_W + m, 2):      # left trunk tiles: even
+            inside = -1 <= tx < MAP_W and 0 <= ty <= MAP_H
+            if inside or any(open_at(tx + i, ty - j) for i in (0, 1) for j in (0, 1)):
+                continue
+            border.append((BORDER["piece"], tx + 1.0, -(ty + 0.5), 0.0, 0))
+for name, x, y, z, turn in PIECES + border:
     path = os.path.join(ASSETS, name + ".glb")
     if not os.path.exists(path):
-        print("missing", name)
+        if name not in imported:
+            print("missing", name)
+            imported[name] = None
         continue
-    objs = import_glb(path)
+    if imported.get(name):
+        objs = copy_of(imported[name][0])
+        lo, hi = imported[name][1]
+    else:
+        objs = import_glb(path)
+        lo, hi = bounds(objs)
+        imported[name] = (objs, (lo, hi))
     roots = [o for o in objs if o.parent is None]
-    lo, hi = bounds(objs)
     if y is None:               # stands against the wall: pushed back until it touches it
         y = WALL_Y - GAP - hi.y
     elif y == "wall":           # hangs on or is set into the wall (origin on its surface)
@@ -92,6 +139,8 @@ for name, x, y, z, turn in PIECES:
         r.rotation_mode = "XYZ"
         r.rotation_euler.z += math.radians(turn)
         r.location = Vector((x, y, z)) + r.location
+    if (name, x, y, z, turn) in border:
+        continue
     placed.append(name)
     resolved.append((name, x, y, z, turn))
     print(f"placed {name} at ({x:.2f}, {y:.2f}, {z:.2f})")
@@ -135,34 +184,65 @@ if os.path.exists(PLAYER_GLB):
     root.rotation_mode = "XYZ"
     root.rotation_euler.z += math.pi      # facing south, towards the camera
 
-# -- light: World3D's sun (from the south-east, 55 degrees up) and ambient, plus a soft
-#    ceiling light so the room doesn't depend on the sun alone ---------------------------------
-sun_d = bpy.data.lights.new("sun", "SUN")
-sun_d.energy = 1.2 * LIGHT / E
-sun_d.angle = math.radians(8)
-sun = bpy.data.objects.new("sun", sun_d)
-sun.rotation_euler = (math.radians(55), 0, math.radians(-20))
-bpy.context.collection.objects.link(sun)
-ceil_d = bpy.data.lights.new("ceiling", "AREA")
-ceil_d.energy = 40 * LIGHT / E
-ceil_d.size = 4
-ceil = bpy.data.objects.new("ceiling", ceil_d)
-ceil.location = (CX, FY, 3.2)
-bpy.context.collection.objects.link(ceil)
-# a broad fill from behind the camera, so the walls and the fronts of the furniture read as
-# evenly as on the GBA
-fill_d = bpy.data.lights.new("fill", "AREA")
-fill_d.energy = 1200 * LIGHT / E
-fill_d.size = 8
-fill = bpy.data.objects.new("fill", fill_d)
-fill.location = (CX, FY - 10 * K, 5.0)
-fill.rotation_euler = (Vector((CX, WALL_Y - 1, 1.0)) - fill.location).to_track_quat("-Z", "Y").to_euler()
-bpy.context.collection.objects.link(fill)
-world = bpy.data.worlds.new("w")
-world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb("#d8d4c8"), 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.65 * LIGHT / E
-scene.world = world
+if OUTDOOR:
+    # grass under everything round the map (the game draws its border and the next maps there)
+    g = bpy.data.materials.new("grass_round")
+    g.use_nodes = True
+    g.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*[c * E for c in kit.rgb("#73c5a4")], 1)
+    g.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
+    bpy.ops.mesh.primitive_plane_add(size=1, location=(MAP_W / 2, -MAP_H / 2, -0.02))
+    bpy.context.object.scale = (MAP_W + 40, MAP_H + 40, 1)
+    bpy.context.object.data.materials.append(g)
+
+
+def outdoor_light():
+    # World3D outdoors: the sun from the south-east, 55 degrees up, and the sky (the
+    # calibration of tools/blender/preview.py, which the Littleroot house was made with)
+    sd = bpy.data.lights.new("sun", "SUN")
+    sd.energy = 3.2 * LIGHT / E
+    sd.angle = math.radians(3)
+    so = bpy.data.objects.new("sun", sd)
+    so.rotation_euler = (math.radians(35), 0, math.radians(35))
+    bpy.context.collection.objects.link(so)
+    w = bpy.data.worlds.new("w")
+    w.use_nodes = True
+    w.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb((140, 184, 230)), 1)
+    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9 * LIGHT / E
+    scene.world = w
+
+
+def room_light():
+    # -- light: World3D's sun (from the south-east, 55 degrees up) and ambient, plus a soft
+    #    ceiling light so the room doesn't depend on the sun alone -------------------------------
+    sun_d = bpy.data.lights.new("sun", "SUN")
+    sun_d.energy = 1.2 * LIGHT / E
+    sun_d.angle = math.radians(8)
+    sun = bpy.data.objects.new("sun", sun_d)
+    sun.rotation_euler = (math.radians(55), 0, math.radians(-20))
+    bpy.context.collection.objects.link(sun)
+    ceil_d = bpy.data.lights.new("ceiling", "AREA")
+    ceil_d.energy = 40 * LIGHT / E
+    ceil_d.size = 4
+    ceil = bpy.data.objects.new("ceiling", ceil_d)
+    ceil.location = (CX, FY, 3.2)
+    bpy.context.collection.objects.link(ceil)
+    # a broad fill from behind the camera, so the walls and the fronts of the furniture read as
+    # evenly as on the GBA
+    fill_d = bpy.data.lights.new("fill", "AREA")
+    fill_d.energy = 1200 * LIGHT / E
+    fill_d.size = 8
+    fill = bpy.data.objects.new("fill", fill_d)
+    fill.location = (CX, FY - 10 * K, 5.0)
+    fill.rotation_euler = (Vector((CX, WALL_Y - 1, 1.0)) - fill.location).to_track_quat("-Z", "Y").to_euler()
+    bpy.context.collection.objects.link(fill)
+    world = bpy.data.worlds.new("w")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb("#d8d4c8"), 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.65 * LIGHT / E
+    scene.world = world
+
+
+(outdoor_light if OUTDOOR else room_light)()
 
 scene.render.engine = "CYCLES"
 scene.cycles.device = "CPU"

@@ -2,11 +2,14 @@
 # tiles with the player model for scale:
 #
 #   blender -b --factory-startup -P tools/blender/interior/preview.py -- GLB OUTDIR \
-#       [--ref CROP.png] [--wall] [--samples 24] [--res 800x600] [--views game,hero,front,top]
+#       [--ref CROP.png] [--wall] [--outdoor] [--samples 24] [--res 800x600] [--views game,hero,front,top]
 #
 # Writes OUTDIR/<view>.png for each view and OUTDIR/sheet.png: the GBA reference crop
 # (scaled up, pixels kept sharp) next to the views. --wall puts a back wall right behind
-# the piece (for pieces that stand against or hang on a wall). Views:
+# the piece (for pieces that stand against or hang on a wall). --outdoor is for town pieces
+# (buildings, trees, signs): grass tiles instead of the floor, and World3D's outdoor light,
+# a sun from the south-east and a sky (the calibration of tools/blender/preview.py, which
+# the Littleroot house was made with). Views:
 #   game   World3D's camera angle (60 degrees down, 40 degree fov), closer in
 #   hero   a three-quarter view from the front left
 #   front  an orthographic front elevation
@@ -34,6 +37,7 @@ def opt(name, default=None):
 GLB, OUT = os.path.abspath(a[0]), os.path.abspath(a[1])
 REF = opt("--ref")
 WALL = "--wall" in a
+OUTDOOR = "--outdoor" in a
 SAMPLES = int(opt("--samples", "24"))
 RES = tuple(int(v) for v in opt("--res", "800x600").split("x"))
 VIEWS = opt("--views", "game,hero,front,top").split(",")
@@ -74,7 +78,8 @@ print(f"piece bounds {tuple(round(c, 3) for c in lo)} .. {tuple(round(c, 3) for 
 
 # -- floor: one slab per tile, the gaps show the tile grid; its top is 1 cm below z = 0 so
 #    a piece with its own floor at z = 0 (a room shell) does not coincide with it ------------
-floor_m, gap_m = mat("floor", "#cfc4a4"), mat("gap", "#8f8670")
+floor_m, gap_m = (mat("floor", "#73c5a4", 0.9), mat("gap", "#41b483", 0.9)) if OUTDOOR else \
+    (mat("floor", "#cfc4a4"), mat("gap", "#8f8670"))
 bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, -0.035))
 bpy.context.object.data.materials.append(gap_m)
 bpy.ops.mesh.primitive_cube_add(size=1)
@@ -138,13 +143,27 @@ def area(name, loc, target, energy, size, colour):
     ob.rotation_euler = (Vector(target) - Vector(loc)).to_track_quat("-Z", "Y").to_euler()
 
 
-area("key", centre + Vector((-3, -4, 5)), centre, 380, 4, (1.0, 0.96, 0.9))
-area("fill", centre + Vector((4, -3, 2.5)), centre, 90, 4, (0.9, 0.95, 1.0))
-area("top", centre + Vector((0, 0, 6)), centre, 120, 6, (1, 1, 1))
-world = bpy.data.worlds.new("w")
-world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb("#d8d4c8"), 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.3 / E
+if OUTDOOR:
+    # World3D outdoors: the sun from the south-east, 55 degrees up, and the sky
+    sun_d = bpy.data.lights.new("sun", "SUN")
+    sun_d.energy = 3.2 / E
+    sun_d.angle = math.radians(3)
+    sun = bpy.data.objects.new("sun", sun_d)
+    sun.rotation_euler = (math.radians(35), 0, math.radians(35))
+    bpy.context.collection.objects.link(sun)
+    world = bpy.data.worlds.new("w")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb((140, 184, 230)), 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9 / E
+else:
+    area("key", centre + Vector((-3, -4, 5)), centre, 380, 4, (1.0, 0.96, 0.9))
+    area("fill", centre + Vector((4, -3, 2.5)), centre, 90, 4, (0.9, 0.95, 1.0))
+    area("top", centre + Vector((0, 0, 6)), centre, 120, 6, (1, 1, 1))
+    world = bpy.data.worlds.new("w")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb("#d8d4c8"), 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.3 / E
+
 scene.world = world
 
 scene.render.engine = "CYCLES"
