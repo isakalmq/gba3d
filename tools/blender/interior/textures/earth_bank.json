@@ -1,0 +1,27 @@
+{
+  "prompt": "Seamless tileable texture of damp packed earth on a pond bank seen straight from above, for a stylised modern 3D game (not pixel art): muted mauve-brown soil (overall colour close to #835a5a) with fine crumbly texture, darker plum-brown speckles and small hollows (#624152) and many small rounded pebbles and grit in lighter dusty rose-brown (#9c7373, #bd948b), each pebble about 1/40 of the image wide. Uniform over the whole image, medium contrast. No grass, no roots, no water, no large rocks, no cracks, no shadows, no vignette. Orthographic top view, flat even lighting. The reference shows the brown speckled bank colours round the pond to follow.",
+  "model": "gpt-image-2.6-flare",
+  "size": "1024x1024",
+  "quality": "low",
+  "refs": [
+    "bank_ref.png"
+  ],
+  "transparent": false,
+  "tileable": true,
+  "resize": 0,
+  "revised_prompt": null,
+  "usage": {
+    "input_tokens": 966,
+    "input_tokens_details": {
+      "image_tokens": 784,
+      "text_tokens": 182
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+      "image_tokens": 824,
+      "text_tokens": 0
+    },
+    "total_tokens": 1790
+  },
+  "created": "2026-12-04"
+}

@@ -1,0 +1,27 @@
+{
+  "prompt": "Seamless tileable texture of a packed fine sand footpath seen straight from above, for a stylised modern 3D game (not pixel art): pale warm sand (overall colour close to #decd83), very fine and smooth, with sparse small darker grains and tiny flat pebbles (#d5b46a and a few #cd9c52, each about 1/80 of the image wide) and occasional pale flecks (#eee6a4). Uniform over the whole image, low contrast, calm. No footprints, no tracks, no large stones, no grass, no cracks, no edges or borders, no shadows, no vignette. Orthographic top view, flat even lighting. The reference shows the colours and grain pattern to follow.",
+  "model": "gpt-image-2.6-flare",
+  "size": "1024x1024",
+  "quality": "low",
+  "refs": [
+    "sand_ref.png"
+  ],
+  "transparent": false,
+  "tileable": true,
+  "resize": 0,
+  "revised_prompt": null,
+  "usage": {
+    "input_tokens": 429,
+    "input_tokens_details": {
+      "image_tokens": 256,
+      "text_tokens": 173
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+      "image_tokens": 824,
+      "text_tokens": 0
+    },
+    "total_tokens": 1253
+  },
+  "created": "2026-12-04"
+}

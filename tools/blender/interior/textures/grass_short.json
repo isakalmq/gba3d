@@ -1,0 +1,27 @@
+{
+  "prompt": "Seamless tileable texture of a short, neatly mown lawn seen straight from above, for a stylised modern 3D game (not pixel art): an even, calm mint green (overall colour close to #73c5a4) made of fine short grass blades and tiny clover leaves, scattered with many small pale mint-white speckles (#a4d5c5, each about 1/60 of the image wide) where blade tips catch the light, and a few small darker green flecks (#41b483). Uniform density over the whole image, low contrast, soft. No clumps, no tufts, no flowers, no bare soil, no stones, no paths, no shadows, no large features, no vignette. Orthographic top view, flat even lighting. The reference shows the colours and speckle pattern to follow.",
+  "model": "gpt-image-2.6-flare",
+  "size": "1024x1024",
+  "quality": "low",
+  "refs": [
+    "grass_ref.png"
+  ],
+  "transparent": false,
+  "tileable": true,
+  "resize": 0,
+  "revised_prompt": null,
+  "usage": {
+    "input_tokens": 449,
+    "input_tokens_details": {
+      "image_tokens": 256,
+      "text_tokens": 193
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+      "image_tokens": 824,
+      "text_tokens": 0
+    },
+    "total_tokens": 1273
+  },
+  "created": "2026-12-04"
+}
