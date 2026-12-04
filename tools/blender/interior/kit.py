@@ -47,12 +47,13 @@ _TMP = tempfile.mkdtemp(prefix="interior_")
 
 
 # -- command line ------------------------------------------------------------------------
-def cli():
-    """(output directory, .blend path or None) from the arguments after `--`."""
+def cli(default=None):
+    """(output directory, .blend path or None) from the arguments after `--`; `default` is the
+    output directory when none is given (godot/assets/interior otherwise)."""
     a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
     blend = a[a.index("--blend") + 1] if "--blend" in a else None
     pos = [x for i, x in enumerate(a) if x != "--blend" and (i == 0 or a[i - 1] != "--blend")]
-    out = os.path.abspath(pos[0]) if pos else OUT_DEFAULT
+    out = os.path.abspath(pos[0]) if pos else default or OUT_DEFAULT
     os.makedirs(out, exist_ok=True)
     return out, blend
 

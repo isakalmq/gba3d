@@ -2,11 +2,12 @@
 # tiles with the player model for scale:
 #
 #   blender -b --factory-startup -P tools/blender/interior/preview.py -- GLB OUTDIR \
-#       [--ref CROP.png] [--wall] [--samples 24] [--res 800x600] [--views game,hero,front,top]
+#       [--ref CROP.png] [--wall] [--ground '#73b05c'] [--samples 24] [--res 800x600] [--views game,hero,front,top]
 #
 # Writes OUTDIR/<view>.png for each view and OUTDIR/sheet.png: the GBA reference crop
 # (scaled up, pixels kept sharp) next to the views. --wall puts a back wall right behind
-# the piece (for pieces that stand against or hang on a wall). Views:
+# the piece (for pieces that stand against or hang on a wall). --ground sets the colour of
+# the tile slabs (an outdoor model on grass: #73b05c). Views:
 #   game   World3D's camera angle (60 degrees down, 40 degree fov), closer in
 #   hero   a three-quarter view from the front left
 #   front  an orthographic front elevation
@@ -34,6 +35,7 @@ def opt(name, default=None):
 GLB, OUT = os.path.abspath(a[0]), os.path.abspath(a[1])
 REF = opt("--ref")
 WALL = "--wall" in a
+GROUND = opt("--ground", "#cfc4a4")
 SAMPLES = int(opt("--samples", "24"))
 RES = tuple(int(v) for v in opt("--res", "800x600").split("x"))
 VIEWS = opt("--views", "game,hero,front,top").split(",")
@@ -74,7 +76,8 @@ print(f"piece bounds {tuple(round(c, 3) for c in lo)} .. {tuple(round(c, 3) for 
 
 # -- floor: one slab per tile, the gaps show the tile grid; its top is 1 cm below z = 0 so
 #    a piece with its own floor at z = 0 (a room shell) does not coincide with it ------------
-floor_m, gap_m = mat("floor", "#cfc4a4"), mat("gap", "#8f8670")
+floor_m = mat("floor", GROUND)
+gap_m = mat("gap", "#" + "".join("%02x" % int(int(GROUND.lstrip("#")[i:i + 2], 16) * 0.72) for i in (0, 2, 4)))
 bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, -0.035))
 bpy.context.object.data.materials.append(gap_m)
 bpy.ops.mesh.primitive_cube_add(size=1)
