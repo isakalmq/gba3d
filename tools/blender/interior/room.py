@@ -147,9 +147,11 @@ for name, x, y, z, turn in PIECES + border:
 
 if GAME:
     # Blender (x, y, z), Z up, is Godot (x, z, -y), Y up; a turn about Z is the same turn about Y
-    game = {"map": ROOM["game_map"], "source": "tools/blender/interior/rooms/" + os.path.basename(a[0]),
-            "pieces": [{"name": n, "position": [round(x, 4) + 0.0, round(z, 4) + 0.0, round(-y, 4) + 0.0], "yaw": t}
-                       for n, x, y, z, t in resolved]}
+    game = {"map": ROOM["game_map"], "source": "tools/blender/interior/rooms/" + os.path.basename(a[0])}
+    if OUTDOOR:     # a town: the game lights it as outdoors, and draws people on water at water_level
+        game.update(outdoor=True, water_level=ROOM.get("water_level", 0.0))
+    game["pieces"] = [{"name": n, "position": [round(x, 4) + 0.0, round(z, 4) + 0.0, round(-y, 4) + 0.0], "yaw": t}
+                      for n, x, y, z, t in resolved]
     path = os.path.join(kit.ROOT, "godot", "assets", "interior", "rooms", ROOM["game_map"] + ".json")
     os.makedirs(os.path.dirname(path), exist_ok=True)
     with open(path, "w") as f:      # one piece per line

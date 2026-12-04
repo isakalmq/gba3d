@@ -3,8 +3,8 @@
 // (symbol addresses and struct layouts from bpee.json and the decomp) and simulates just
 // enough of the overworld: grid walking with turn-in-place, running, ledges, elevation,
 // NPCs (optionally wandering), message boxes, a yes/no menu, a step trigger, a wild
-// encounter tile, a north map connection, and door and exit-mat warps that go through the
-// game's fades and map-load callbacks.
+// encounter tile, map connections (north, west and east), and door and exit-mat warps that
+// go through the game's fades and map-load callbacks.
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -17,6 +17,10 @@ public sealed record FakeNpc(int LocalId, int X, int Y, int Gfx = 7, string Text
 /// <summary>A warp event: it takes the player to (X, Y) on <paramref name="To"/>.</summary>
 public sealed record FakeWarp(FakeMapSpec To, int X, int Y);
 
+/// <summary>A map connection to the west or east, as in the game's map headers: row 0 of
+/// <paramref name="To"/> lines up with row <paramref name="Offset"/> of this map.</summary>
+public sealed record FakeConnection(FakeMapSpec To, int Offset = 0);
+
 public sealed class FakeMapSpec
 {
     public required string[] Rows { get; init; }
@@ -25,6 +29,8 @@ public sealed class FakeMapSpec
     public List<FakeNpc> Npcs { get; init; } = new();
     public Dictionary<(int x, int y), string> Triggers { get; init; } = new();
     public FakeMapSpec? North { get; init; }
+    public FakeConnection? West { get; set; }
+    public FakeConnection? East { get; set; }
     /// <summary>Littleroot houses, stamped over the rows with the real metatile ids
     /// (MapFeatures.HouseDoorRight, or HouseDoorLeft when mirrored) at their top-left tile.
     /// The rows still give each tile's collision.</summary>
@@ -54,7 +60,8 @@ public sealed class FakeEmerald : ICore
     public const int MtIndoorFloor = 0x00A, MtIndoorWall = 0x00B, MtMat = 0x00C, MtStairs = 0x00D;
 
     // Map legend. Trees are 2x2: canopy "tu" over trunk "TU"; "PQ" is a trunk with the next
-    // tree's canopy drawn over it (packed forest); "nm" is canopy the player walks behind;
+    // tree's canopy drawn over it (packed forest), "YZ" another such pair (Petalburg's), and
+    // "yz" canopy over a pond's edge; "nm" is canopy the player walks behind;
     // "h" is a building's roof the player walks behind (the top row of a house). Indoors,
     // "_" is floor, "=" wall (or furniture), "W" the exit mat and "S" stairs.
     static readonly Dictionary<char, (int mt, int col, int elev)> Legend = new()
@@ -63,6 +70,7 @@ public sealed class FakeEmerald : ICore
         ['v'] = (MtLedgeS, 1, 3), ['~'] = (MtWater, 0, 1), ['f'] = (MtFlowers, 0, 3), ['s'] = (MtSign, 1, 3),
         ['t'] = (0x1D4, 1, 3), ['u'] = (0x1D5, 1, 3), ['T'] = (0x1DC, 1, 3), ['U'] = (0x1DD, 1, 3),
         ['P'] = (0x1E4, 1, 3), ['Q'] = (0x1E5, 1, 3), ['n'] = (0x1CE, 0, 3), ['m'] = (0x1CF, 0, 3),
+        ['Y'] = (0x1F3, 1, 3), ['Z'] = (0x1F2, 1, 3), ['y'] = (0x1FC, 1, 3), ['z'] = (0x1FD, 1, 3),
         ['_'] = (MtIndoorFloor, 0, 3), ['='] = (MtIndoorWall, 1, 3), ['W'] = (MtMat, 0, 3), ['S'] = (MtStairs, 0, 3),
     };
 
@@ -184,15 +192,35 @@ public sealed class FakeEmerald : ICore
                 blocks[k] = blocks[k] & ~G.GridMetatileMask | block[j, i];
             }
         }
+        // a connected map fills the buffer's margin on its side (FillNorthConnection and the
+        // others in fieldmap.c), clipped to the buffer
+        void Fill(FakeMapSpec from, int bx0, int by0, int sx0, int sy0, int cols, int rows)
+        {
+            for (int j = 0; j < rows; j++)
+            for (int i = 0; i < cols; i++)
+            {
+                int sx = sx0 + i, sy = sy0 + j, bx = bx0 + i, by = by0 + j;
+                if (sy < 0 || sy >= from.Rows.Length || sx < 0 || sx >= from.Rows[sy].Length) continue;
+                if (bx < 0 || bx >= _bw || by < 0 || by >= _bh) continue;
+                blocks[by * _bw + bx] = Pack(Legend[from.Rows[sy][sx]]);
+            }
+        }
         int conn = 0;
         if (spec.North is { } north)
         {
             conn |= 2;
-            for (int y = 0; y < O; y++)
-            {
-                var src = north.Rows[north.Rows.Length - O + y];
-                for (int x = 0; x < src.Length; x++) blocks[y * _bw + x + O] = Pack(Legend[src[x]]);
-            }
+            Fill(north, O, 0, 0, north.Rows.Length - O, north.Rows[0].Length, O);
+        }
+        if (spec.West is { } west)
+        {
+            conn |= 4;
+            int ww = west.To.Rows[0].Length;
+            Fill(west.To, 0, 0, ww - O, -west.Offset - O, O, _bh);
+        }
+        if (spec.East is { } east)
+        {
+            conn |= 8;
+            Fill(east.To, w + O, 0, 0, -east.Offset - O, O + 1, _bh);
         }
         var flat = new byte[blocks.Length * 2];
         for (int i = 0; i < blocks.Length; i++) { flat[2 * i] = (byte)blocks[i]; flat[2 * i + 1] = (byte)(blocks[i] >> 8); }
@@ -429,19 +457,24 @@ public sealed class FakeEmerald : ICore
         SetCoords(b + 0x10, tx, ty);
         W8(pa + 3, 1);
         _stepFrames = (held & Keys.B) != 0 ? 8 : 16;
-        if (ty < 0 && _spec.North is { } north) Start(CrossNorth(north));
+        int w = _spec.Rows[0].Length;
+        if (ty < 0 && _spec.North is { } north) Start(Cross(north, 0, north.Rows.Length));
+        else if (tx < 0 && _spec.West is { } west) Start(Cross(west.To, west.To.Rows[0].Length, -west.Offset));
+        else if (tx >= w && _spec.East is { } east) Start(Cross(east.To, -w, -east.Offset));
     }
 
     /// <summary>The step out of the map loads the connected map (CameraMove ->
     /// LoadMapFromCameraTransition), which takes longer than a frame: the frame ends with the
     /// new map named and its buffer being filled, but the player still on the old map's
-    /// coordinates. The next frame the load is done and every coordinate has moved by the
-    /// new map's height; gCamera holds old minus new.</summary>
-    IEnumerable<bool> CrossNorth(FakeMapSpec north)
+    /// coordinates. The next frame the load is done and every coordinate has moved by
+    /// (dx, dy) into the new map's; gCamera holds old minus new. Crossing north moves them
+    /// down by the new map's height; west, right by its width (and up by the offset); east,
+    /// left by the old map's width.</summary>
+    IEnumerable<bool> Cross(FakeMapSpec to, int dx, int dy)
     {
-        int nh = north.Rows.Length, nw = north.Rows[0].Length, O = G.MapOffset;
-        W8(Sb1 + 4, north.Group);
-        W8(Sb1 + 5, north.Num);
+        int nh = to.Rows.Length, nw = to.Rows[0].Length, O = G.MapOffset;
+        W8(Sb1 + 4, to.Group);
+        W8(Sb1 + 5, to.Num);
         // InitMapLayoutData: the new size and a cleared buffer, the map not copied in yet
         uint bml = S["gBackupMapLayout"];
         W32(bml, (uint)(nw + 2 * O + 1));
@@ -454,9 +487,9 @@ public sealed class FakeEmerald : ICore
         var (x, y) = Coords(b + 0x14);
         var (tx, ty) = PlayerPos;
         var facing = Facing;
-        LoadMap(north, (tx, ty + nh), facing);
-        SetCamera(true, 0, -nh);
-        SetCoords(b + 0x14, x, y + nh);
+        LoadMap(to, (tx + dx, ty + dy), facing);
+        SetCamera(true, -dx, -dy);
+        SetCoords(b + 0x14, x + dx, y + dy);
         W8(S["gPlayerAvatar"] + 3, 1);
         yield return true;
     }
@@ -668,7 +701,9 @@ public sealed class FakeEmerald : ICore
     /// <summary>A small Littleroot-like playground for the demo (hand-drawn, not the game's map):
     /// forest edges with a gap north to Route 101, Littleroot's two houses where the real town
     /// has them (with their real metatiles and the signs beside their doors), a lab, flower beds and a pond.
-    /// Route 101 has tall grass with wild encounters. Brendan's house (the left one) has a
+    /// Route 101 has tall grass with wild encounters, and to the west it leads into Petalburg
+    /// City, whose collision, trees, ponds, flowers and signs are the real map's (its buildings
+    /// and hedges are walls; World3D draws the town's models over it). Brendan's house (the left one) has a
     /// door: walk up into it to go inside, and down on the mat to come back out. The stairs
     /// at the top right lead up to Brendan's room, laid out like the real one (9 x 8: the
     /// desk, console and TV against the back wall, the bed, the stairs back down).</summary>
@@ -706,23 +741,66 @@ public sealed class FakeEmerald : ICore
             },
             Group = 1, Num = 1, Indoor = true,   // LITTLEROOT_TOWN_BRENDANS_HOUSE_2F
         };
+        var petalburg = new FakeMapSpec
+        {
+            // PETALBURG_CITY's collision from the decomp: buildings and hedges are walls, the
+            // trees, ponds, flowers and signs are the real ones; the exit east is rows 16-19
+            Rows = new[]
+            {
+                "tututututututututututututututu",
+                "TUTU#######UYZYZYZYQPQPQPQPTUTU",
+                "tutu#######tutututu...~~~~tutu",
+                "TUTU#######TUTUTUTU~~~~~~~TUTU",
+                "tutu###############~~~~~~~tutu",
+                "TUTUf##############~~~~~~~TUTU",
+                "tutuff..ff#########~~~~~~~tutu",
+                "TUTUff..ff#########~~~~~~~TUTU",
+                "tutu......##..###.#~~~~~~~tutu",
+                "TUTU....s###......#.......##TU",
+                "tu...............#......####tu",
+                "TU......................####TU",
+                "........................####tu",
+                "............................TU",
+                "tu~~~~~tu..........####.....tu",
+                "TU~~~~~TU..........####.....TU",
+                "tu~~~~~tu........s.####.......",
+                "TU~~~~~TU####.................",
+                "tu~~~~~tu####.................",
+                "TU~~~~~TU####.................",
+                "tu~~~~~...................tutu",
+                "TU~~~~~...........########TUTU",
+                "tu~~~~~...........########tutu",
+                "TU~~~~~~~~~~......########TUTU",
+                "tu~~~~~~~~~~tuf..f.####ff#tutu",
+                "TU~~~~~~~~~~TU.........ff#TUTU",
+                "tu~~~~~~~~~~tuf..........#tutu",
+                "TU~~~~~~~~~~TU............TUTU",
+                "tu...yzyzyz.tututututututututu",
+                "TU...YZYZYZ.TUTUTUTUTUTUTUTUTU",
+            },
+            Group = 0, Num = 0,   // PETALBURG_CITY
+            Npcs = { new FakeNpc(1, 16, 11, Gfx: 48, Text: "This is PETALBURG CITY.\fThe GYM LEADER here is NORMAN.", Wander: true) },
+        };
         var route = new FakeMapSpec
         {
             Rows = new[]
             {
                 "tu..gggg....gggg..tu",
                 "TU..gEEg....gEEg..TU",
-                "tu..gggg....gggg..tu",
-                "TU................TU",
-                "tu..f...####...f..tu",
-                "TU......####......TU",
-                "tu................tu",
-                "TU................TU",
+                "....gggg....gggg..tu",
+                "..................TU",
+                "....f...####...f..tu",
+                "........####......TU",
+                "..................tu",
+                "..................TU",
                 "tu........f.......tu",
             },
             Group = 0, Num = 16,
-            Npcs = { new FakeNpc(1, 10, 6, Gfx: 12, Text: "This is ROUTE 101.", Wander: true) },
+            Npcs = { new FakeNpc(1, 10, 6, Gfx: 12, Text: "This is ROUTE 101.\fPETALBURG CITY is to the west.", Wander: true) },
+            // Petalburg's rows 15-20 line up with the route's rows 2-7
+            West = new FakeConnection(petalburg, Offset: -13),
         };
+        petalburg.East = new FakeConnection(route, Offset: 13);
         var town = new FakeMapSpec
         {
             Rows = new[]

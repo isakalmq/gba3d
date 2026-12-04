@@ -461,6 +461,48 @@ public class BridgeTests
     }
 
     [Fact]
+    public void DemoRoute101LeadsWestIntoPetalburgAndBack()
+    {
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var seen = new List<FrameResult>();
+        // north out of town onto Route 101, then to its open west edge on row 3
+        Until(host, Keys.Up, s => s.MapName == "ROUTE101" && s.Player is { Moving: false }, seen);
+        Until(host, Keys.Left, s => s.Player is { X: 6 }, seen);
+        Until(host, Keys.Up, s => s.Player is { Y: 3 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        seen.Clear();
+        Until(host, Keys.Left, s => s.MapName == "PETALBURG_CITY", seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+
+        // Petalburg's row 16 lines up with the route's row 3 (connection offset -13), and the
+        // coordinates moved right by Petalburg's width
+        var cross = Assert.Single(seen, r => r.Events.Any(e => e.Kind == "map_changed"));
+        Assert.Equal(new MapShift(30, 13), cross.Snapshot.MapShift);
+        Assert.Equal((29, 16), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+        var g = host.Grid!;
+        Assert.Equal((30, 30), g.MapBounds);
+        Assert.NotEqual(0, g.CollisionAt(15, 6));                          // the Gym
+        Assert.Equal(0, g.CollisionAt(15, 12));                            // the crossroads
+        Assert.Contains(g.BehaviorAtMap(22, 5), host.Data.Surfable);        // the north-east pond
+        var features = MapFeatures.Find(g);
+        Assert.Contains(new MapFeature(FeatureKind.Tree, 7, 15), features);
+        Assert.Contains(new MapFeature(FeatureKind.Tree, 12, 1), features);  // trunks 0x1F3/0x1F2 under the next canopy
+        Assert.Contains(new MapFeature(FeatureKind.Tree, 5, 29), features);  // canopy 0x1FC/0x1FD over the pond's edge
+        // the route shows in the margin east of the town, shifted by the offset
+        Assert.True(g.DefinedAt(30, 16));
+        Assert.Equal(0, g.CollisionAt(30, 16));
+        Assert.NotEqual(0, g.CollisionAt(31, 21));                         // the route's trees on its row 8
+
+        // and back east onto the route
+        seen.Clear();
+        Until(host, Keys.Right, s => s.MapName == "ROUTE101", seen);
+        cross = Assert.Single(seen, r => r.Events.Any(e => e.Kind == "map_changed"));
+        Assert.Equal(new MapShift(-30, -13), cross.Snapshot.MapShift);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Assert.Equal((0, 3), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+    }
+
+    [Fact]
     public void DemoRunsAndNpcsWander()
     {
         var host = new EmeraldHost(FakeEmerald.Demo());

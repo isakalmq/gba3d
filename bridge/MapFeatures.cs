@@ -4,9 +4,10 @@
 // The GBA map only has metatile ids, so this knows which ids of the General tileset (the
 // primary tileset of Littleroot and most outdoor maps) draw trees, flowers and signs.
 // Ids were read off the decomp's tileset data:
-//   trees   2x2 metatiles: canopy 0x1D4-0x1D7 or overhanging canopy 0x1CE/0x1CF on top,
-//           trunk pairs 0x1DC/0x1DD, 0x1E4/0x1E5, 0x1E6/0x1E7 below (0x1E4-0x1E7 are trunks
-//           with the next tree's canopy drawn over them, as in packed forests)
+//   trees   2x2 metatiles: canopy 0x1D4-0x1D7 (0x1FC/0x1FD over a pond's edge) or overhanging
+//           canopy 0x1CE/0x1CF on top, trunk pairs 0x1DC/0x1DD, 0x1E4/0x1E5, 0x1E6/0x1E7,
+//           0x1F3/0x1F2 below (0x1E4-0x1E7 and 0x1F2/0x1F3 are trunks with the next tree's
+//           canopy drawn over them, as in packed forests; Petalburg has them)
 //   flowers 0x004
 //   signs   0x003
 //   plain grass 0x001 (for the views' tufts)
@@ -34,11 +35,12 @@ public readonly record struct MapFeature(FeatureKind Kind, int X, int Y, bool Mi
 public static class MapFeatures
 {
     public const int PlainGrass = 0x001, Flowers = 0x004, Sign = 0x003;
-    static readonly HashSet<int> TrunkLeft = new() { 0x1DC, 0x1E4, 0x1E6 };
-    static readonly HashSet<int> TrunkRight = new() { 0x1DD, 0x1E5, 0x1E7 };
+    static readonly HashSet<int> TrunkLeft = new() { 0x1DC, 0x1E4, 0x1E6, 0x1F3 };
+    static readonly HashSet<int> TrunkRight = new() { 0x1DD, 0x1E5, 0x1E7, 0x1F2 };
     static readonly HashSet<int> TreeTiles = new()
     {
         0x1CE, 0x1CF, 0x1D4, 0x1D5, 0x1D6, 0x1D7, 0x1DC, 0x1DD, 0x1E4, 0x1E5, 0x1E6, 0x1E7,
+        0x1F2, 0x1F3, 0x1FC, 0x1FD,
     };
 
     /// <summary>Brendan's house in Littleroot (door in column 3 of the bottom row), by row;

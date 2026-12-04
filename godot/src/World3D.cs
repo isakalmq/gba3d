@@ -1,10 +1,11 @@
 // Optional 3D layer: a 3D mirror of the overworld built from the same map grid and
-// Presentation as the 2D view. Trees, flowers, signs and tall grass are dressed with
-// Kenney Nature Kit models (CC0) at the places MapFeatures finds them. Littleroot's two
+// Presentation as the 2D view. Trees, flowers and signs are dressed with our models of the
+// General tileset's (assets/interior, built in Blender by tools/blender/interior), and tall
+// grass with Kenney Nature Kit models (CC0), at the places MapFeatures finds them. Littleroot's two
 // houses are our own model (assets/littleroot, built in Blender by
-// tools/blender/littleroot_house.py); other buildings are still boxes. Rooms with a room file
+// tools/blender/littleroot_house.py); other buildings are still boxes. Maps with a room file
 // (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
-// furniture models instead of tile boxes. People are
+// models instead of tile boxes: a room's furniture, or a whole town (Petalburg). People are
 // animated Quaternius characters (CC0) chosen by sprite in
 // Characters.cs, or capsules for sprites without one. Right-click an adjacent NPC or tile to interact.
 // Tiles come from MapGrid (rebuilt when Host.GridVersion changes), people from
@@ -12,7 +13,9 @@
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
+using System.Text.Json.Serialization;
 using Emerald.Bridge;
 using Godot;
 
@@ -72,35 +75,51 @@ public partial class World3D : Node3D
 
     static float FloorHeight(int elev) => elev is 0 or 15 ? 0 : (elev - 3) * 0.5f;
 
-    // -- props: Kenney Nature Kit (CC0), see assets/kenney_nature/License.txt ----------
+    /// <summary>Where a person on (x, y) stands: the floor for their elevation, or in a modelled
+    /// town, on its water surface when the tile is water (surfing).</summary>
+    float StandHeight(MapGrid g, int x, int y)
+    {
+        var (mw, mh) = g.MapBounds;
+        if (_room is { Outdoor: true } town && x >= 0 && y >= 0 && x < mw && y < mh &&
+            Session.Host.Data.Surfable.Contains(g.BehaviorAtMap(x, y)))
+            return town.WaterLevel;
+        return FloorHeight(g.ElevationAt(x, y));
+    }
+
+    // -- props: Kenney Nature Kit (CC0), see assets/kenney_nature/License.txt, and our own
+    //    models of the General tileset's trees, flowers and signs (assets/interior) ----------
     const string Assets = "res://assets/kenney_nature/";
     static readonly string[] TreeModels = { "tree_oak", "tree_default", "tree_detailed", "tree_fat", "tree_oak" };
     static readonly string[] FlowerModels = { "flower_redA", "flower_redB", "flower_yellowA", "flower_yellowB", "flower_purpleA" };
-    readonly Dictionary<string, (Mesh mesh, Transform3D local)?> _models = new();
+    readonly Dictionary<string, List<(Mesh mesh, Transform3D local)>> _models = new();
 
-    /// <summary>The mesh inside a GLB (Kenney models are one mesh with embedded materials).</summary>
-    (Mesh mesh, Transform3D local)? Model(string name)
+    /// <summary>The meshes inside a GLB, each with its transform in the model (Kenney models
+    /// are one mesh; ours can be several). Empty if the file is missing.</summary>
+    List<(Mesh mesh, Transform3D local)> Parts(string path)
     {
-        if (_models.TryGetValue(name, out var m)) return m;
-        m = null;
-        if (ResourceLoader.Exists(Assets + name + ".glb") && GD.Load<PackedScene>(Assets + name + ".glb") is { } scene)
+        if (_models.TryGetValue(path, out var parts)) return parts;
+        parts = new();
+        if (ResourceLoader.Exists(path) && GD.Load<PackedScene>(path) is { } scene)
         {
             var root = scene.Instantiate<Node3D>();
-            if (FindMesh(root, Transform3D.Identity) is { } found) m = found;
+            FindMeshes(root, Transform3D.Identity, parts);
             root.Free();
         }
-        if (m == null) GD.PushWarning($"model {name} not found");
-        return _models[name] = m;
+        if (parts.Count == 0) GD.PushWarning($"model {path} not found");
+        return _models[path] = parts;
     }
 
-    static (Mesh, Transform3D)? FindMesh(Node node, Transform3D parent)
+    static void FindMeshes(Node node, Transform3D parent, List<(Mesh, Transform3D)> into)
     {
         var xf = node is Node3D n3 ? parent * n3.Transform : parent;
-        if (node is MeshInstance3D { Mesh: { } mesh }) return (mesh, xf);
-        foreach (var c in node.GetChildren())
-            if (FindMesh(c, xf) is { } r) return r;
-        return null;
+        if (node is MeshInstance3D { Mesh: { } mesh }) into.Add((mesh, xf));
+        foreach (var c in node.GetChildren()) FindMeshes(c, xf, into);
     }
+
+    /// <summary>Our model of a General-tileset feature (tree, flowers, sign) if it has been
+    /// built, else null and the Kenney stand-in is used.</summary>
+    static string? Ours(string name) =>
+        ResourceLoader.Exists(InteriorAssets + name + ".glb") ? InteriorAssets + name + ".glb" : null;
 
     /// <summary>Stable pseudo-random value in [0, 1) per tile and salt, so props don't reshuffle on rebuild.</summary>
     static float Hash(int x, int y, int salt)
@@ -134,7 +153,16 @@ public partial class World3D : Node3D
     const string InteriorAssets = "res://assets/interior/";
 
     sealed record RoomPiece(string Name, float[] Position, float Yaw);
-    sealed record RoomFile(string Map, RoomPiece[] Pieces);
+    sealed record RoomFile(string Map, RoomPiece[] Pieces)
+    {
+        /// <summary>A town rather than a room: lit by the sun and sky, and only the map itself is
+        /// modelled; around it (the border block and the next maps) is drawn from the tiles.</summary>
+        public bool Outdoor { get; init; }
+        /// <summary>The height of a town's water surface, where people on water tiles are drawn.</summary>
+        [JsonPropertyName("water_level")] public float WaterLevel { get; init; }
+    }
+    /// <summary>The current map's room file, if it has one.</summary>
+    RoomFile? _room;
 
     /// <summary>The room file for a map (named by the bridge's map name), or null: most maps
     /// have none and are drawn from their tiles.</summary>
@@ -155,21 +183,36 @@ public partial class World3D : Node3D
     }
 
     /// <summary>Places a room's models. Room coordinates are map coordinates: tile (x, y)
-    /// spans [x, x+1] x [y, y+1], as for the tiles, so the pieces need no offset.</summary>
+    /// spans [x, x+1] x [y, y+1], as for the tiles, so the pieces need no offset. A piece that
+    /// stands in many places (a town's trees) is drawn as one MultiMesh per mesh.</summary>
     void BuildRoom(RoomFile room)
     {
-        foreach (var p in room.Pieces)
+        foreach (var group in room.Pieces.GroupBy(p => p.Name))
         {
-            var at = new Vector3(p.Position[0], p.Position[1], p.Position[2]);
-            PlaceScene(p.Name, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(p.Yaw)), at), InteriorAssets);
+            var xfs = group.Select(p => new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(p.Yaw)),
+                                                        new Vector3(p.Position[0], p.Position[1], p.Position[2]))).ToList();
+            if (xfs.Count == 1)
+            {
+                PlaceScene(group.Key, xfs[0], InteriorAssets);
+                continue;
+            }
+            var parts = Parts(InteriorAssets + group.Key + ".glb");
+            for (int i = 0; i < parts.Count; i++)
+            {
+                var (mesh, local) = parts[i];
+                var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xfs.Count };
+                for (int k = 0; k < xfs.Count; k++) mm.SetInstanceTransform(k, xfs[k] * local);
+                _tiles.AddChild(new MultiMeshInstance3D { Name = $"{group.Key}_{i}", Multimesh = mm });
+            }
         }
     }
 
     void Rebuild(MapGrid grid)
     {
         foreach (var c in _tiles.GetChildren()) c.QueueFree();
+        _room = LoadRoom(Session.Snapshot.MapName);
         // a modelled room replaces the tiles; around it is the dark of the indoor border
-        if (LoadRoom(Session.Snapshot.MapName) is { } room)
+        if (_room is { Outdoor: false } room)
         {
             _env.BackgroundColor = Colors.Black;
             _sun.LightEnergy = SunEnergy * IndoorLight;
@@ -180,6 +223,8 @@ public partial class World3D : Node3D
         _env.BackgroundColor = Sky;
         _sun.LightEnergy = SunEnergy;
         _env.AmbientLightEnergy = AmbientEnergy;
+        // a modelled town replaces the map's own tiles; around it, the tiles are drawn as anywhere else
+        if (_room != null) BuildRoom(_room);
         var d = Session.Host.Data;
         // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
         var batches = new Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)>
@@ -191,25 +236,31 @@ public partial class World3D : Node3D
             ["ledge"] = (new BoxMesh { Size = new Vector3(1, 0.35f, 1) }, Mat(new Color(0.85f, 0.6f, 0.3f)), new()),
             ["door"] = (new BoxMesh { Size = new Vector3(0.9f, 1.0f, 0.2f) }, Mat(new Color(0.55f, 0.32f, 0.15f)), new()),
         };
+        // a prop by model name (Kenney's) or resource path (ours), one batch per mesh of the model
         void Prop(string model, Transform3D xf)
         {
-            if (!batches.TryGetValue(model, out var b))
+            var parts = Parts(model.StartsWith("res://") ? model : Assets + model + ".glb");
+            for (int i = 0; i < parts.Count; i++)
             {
-                if (Model(model) is not { } m) return;
-                b = (m.mesh, null, new List<Transform3D>());
-                batches[model] = b;
-                _propLocal[model] = m.local;
+                string key = model + "#" + i;
+                if (!batches.TryGetValue(key, out var b)) batches[key] = b = (parts[i].mesh, null, new List<Transform3D>());
+                b.xf.Add(xf * parts[i].local);
             }
-            b.xf.Add(xf * _propLocal[model]);
         }
+        string? ourTree = Ours("tree"), ourFlowers = Ours("flowers"), ourSign = Ours("sign");
 
         var (mw, mh) = grid.MapBounds;
+        // in a modelled town the map's tiles are its models
+        bool Modelled(int x, int y) => _room != null && x >= 0 && y >= 0 && x < mw && y < mh;
         const int Margin = 6;   // border forest drawn beyond the map buffer
         int x0 = -G.MapOffset - Margin, y0 = -G.MapOffset - Margin;
         int x1 = mw + G.MapOffset + 1 + Margin, y1 = mh + G.MapOffset + Margin;
         var features = MapFeatures.Find(grid, Margin);
         // tiles a house model stands on, its roof row included: no boxes or tufts there
         var underHouse = new HashSet<(int, int)>();
+        features.RemoveAll(f => f.Kind == FeatureKind.Tree
+            ? Modelled(f.X, f.Y) || Modelled(f.X + 1, f.Y) || Modelled(f.X, f.Y - 1) || Modelled(f.X + 1, f.Y - 1)
+            : Modelled(f.X, f.Y));
         foreach (var f in features)
             if (f.Kind == FeatureKind.House)
                 for (int j = 0; j < MapFeatures.HouseSize; j++)
@@ -218,6 +269,7 @@ public partial class World3D : Node3D
         for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++)
         {
+            if (Modelled(x, y)) continue;
             bool defined = grid.DefinedAt(x, y);
             bool tree = MapFeatures.IsTreeTile(grid, x, y);
             if (!defined)
@@ -254,13 +306,16 @@ public partial class World3D : Node3D
             {
                 case FeatureKind.Tree:
                 {
-                    // a GBA tree is 2x2 tiles; stand it between the two trunk tiles, slightly back
+                    // a GBA tree is 2x2 tiles; stand it between the two trunk tiles (ours, as a
+                    // town's room file places it), or slightly back (Kenney's)
+                    if (ourTree != null) { Prop(ourTree, Place(new Vector3(x + 1f, h, y + 0.5f), 0, 1)); break; }
                     var at = new Vector3(x + 1f + (Hash(x, y, 1) - 0.5f) * 0.2f, h, y + 0.35f);
                     string model = TreeModels[(int)(Hash(x, y, 2) * TreeModels.Length)];
                     Prop(model, Place(at, Hash(x, y, 3) * Mathf.Tau, 2.3f + Hash(x, y, 4) * 0.5f));
                     break;
                 }
                 case FeatureKind.Flowers:
+                    if (ourFlowers != null) { Prop(ourFlowers, Place(centre, 0, 1)); break; }
                     for (int i = 0; i < 4; i++)
                     {
                         // a 2x2 cluster per tile, jittered, so beds read as patches rather than rows
@@ -272,7 +327,9 @@ public partial class World3D : Node3D
                     }
                     break;
                 case FeatureKind.Sign:
-                    Prop("sign", Place(centre, Mathf.Pi, 2.2f));   // face the camera (south, +Z)
+                    // face the camera (south, +Z): ours faces it already, Kenney's is turned round
+                    if (ourSign != null) Prop(ourSign, Place(centre, 0, 1));
+                    else Prop("sign", Place(centre, Mathf.Pi, 2.2f));
                     break;
                 case FeatureKind.House:
                 {
@@ -299,13 +356,11 @@ public partial class World3D : Node3D
             if (xf.Count == 0) continue;
             var mm = new MultiMesh { TransformFormat = MultiMesh.TransformFormatEnum.Transform3D, Mesh = mesh, InstanceCount = xf.Count };
             for (int i = 0; i < xf.Count; i++) mm.SetInstanceTransform(i, xf[i]);
-            var mmi = new MultiMeshInstance3D { Name = kind, Multimesh = mm };
+            var mmi = new MultiMeshInstance3D { Name = kind.Replace("/", "_").Replace(":", ""), Multimesh = mm };
             if (mat != null) mmi.MaterialOverride = mat;
             _tiles.AddChild(mmi);
         }
     }
-
-    readonly Dictionary<string, Transform3D> _propLocal = new();
 
     /// <summary>One drawn person: an animated character when their sprite has a look in
     /// Characters, else a capsule with a nose. The label shows an NPC's local id.</summary>
@@ -383,7 +438,7 @@ public partial class World3D : Node3D
 
             p.Root.Visible = t.Visible;
             var pos = t.At(frame);
-            float h = host.Grid is { } g ? FloorHeight(g.ElevationAt(Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y))) : 0;
+            float h = host.Grid is { } g ? StandHeight(g, Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y)) : 0;
             p.Root.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * 0.6f, pos.Y + 0.5f);
             p.Label.Text = t.IsPlayer ? "" : t.LocalId.ToString();
             if (p.Model != null)
