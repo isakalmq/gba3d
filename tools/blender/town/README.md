@@ -81,3 +81,12 @@ blender -b --factory-startup -P tools/blender/interior/preview.py -- godot/asset
 | hedge | `hedge.py` (`hedge_post.glb`, `hedge_arm.glb`) | one tile | middle of the tile |
 | vegetable bed | `vegetable_bed.py` | one tile | middle of the tile |
 | Gym sign | `gym_sign.py` | one tile | middle of the tile |
+
+## Drawing textures
+
+Every texture is drawn by the piece's own script, never copied from the game. Blender's
+bundled Python has no Pillow, so a script that needs it (the Gym's roof, sign and
+windows) re-runs itself under the system `python3 -I` to draw its PNGs into a temp
+folder, then builds the model from them. Scripts that only need numpy (the hedges) draw
+inside Blender. `ImageFont` falls back to Pillow's default font, so no font file is
+needed.
