@@ -173,7 +173,7 @@ light the mirrored house correctly.
 
 ## Rooms
 
-Interiors with a room file are drawn as furniture models instead of tile boxes. A room file
+Interiors (and towns) with a room file are drawn as models instead of tile boxes. A room file
 is `assets/interior/rooms/<MAP>.json`, named by the bridge's map name (for example
 `LITTLEROOT_TOWN_BRENDANS_HOUSE_2F`). It lists the pieces (`assets/interior/<name>.glb`)
 with their position in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], as for the
@@ -193,6 +193,16 @@ blender -b --factory-startup -P tools/blender/interior/room.py -- \
 See `tools/blender/interior/README.md`. The pieces' textures are embedded in the GLBs;
 Godot extracts copies next to them on import, which are not committed. In the demo, the
 stairs at the top right of Brendan's house (stand on them and walk up) lead to his room.
+
+A room file with `"outdoor": true` is a town (Petalburg City). `World3D` keeps the sun and
+the sky, draws the town's models over the map itself and draws only the tiles round it (the
+border forest and the next maps, as anywhere else). A piece placed many times, such as the
+trees, is one MultiMesh per mesh. A person on a water tile stands on the town's
+`water_level`, the height of its modelled water. Wherever our models of the General
+tileset's tree, flowers and sign exist (`assets/interior/tree.glb`, `flowers.glb`,
+`sign.glb`), `World3D` dresses those features with them on every map, so the forest round a
+town matches the trees in it; until then it uses Kenney's. In the demo, Route 101 (north of
+the town) leads west into Petalburg, laid out with the real map's collision.
 
 ## Running
 

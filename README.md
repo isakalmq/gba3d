@@ -70,8 +70,9 @@ bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, e
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
+tools/decomp_map.py     draws a map from the decomp's own tiles (the reference for modelling a town)
 tools/blender/          builds (and previews) the Littleroot house model in Blender
-  interior/             interior furniture and rooms: shared tooling, one script per piece, room files
+  interior/             rooms and towns: shared tooling, one script per piece, room files
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
 docs/                   design notes and screenshots
 ```
