@@ -1,0 +1,27 @@
+{
+  "prompt": "Seamless tileable texture of dense broadleaf tree foliage seen straight on, for a stylised modern 3D game (not pixel art): many small rounded leaves (like boxwood, beech or a privet hedge), each about 1/14 of the image wide, overlapping in loose clusters and filling the whole image evenly. Fresh green leaves (overall colour close to #5fa845) with pale yellow-green sunlit leaf tips and upper edges (#b4ff83), mid greens (#83c562, #398b31) and small dark olive-green gaps between the leaves (#395200). Soft, even daylight; uniform density and brightness over the whole image. No branches, no twigs, no sky, no flowers, no fruit, no large shadows, no vignette, no single large features. The reference shows the colours to follow; do not copy its pixel-art style.",
+  "model": "gpt-image-2.6-flare",
+  "size": "1024x1024",
+  "quality": "low",
+  "refs": [
+    "leaves_ref.png"
+  ],
+  "transparent": false,
+  "tileable": true,
+  "resize": 0,
+  "revised_prompt": null,
+  "usage": {
+    "input_tokens": 679,
+    "input_tokens_details": {
+      "image_tokens": 480,
+      "text_tokens": 199
+    },
+    "output_tokens": 824,
+    "output_tokens_details": {
+      "image_tokens": 824,
+      "text_tokens": 0
+    },
+    "total_tokens": 1503
+  },
+  "created": "2026-12-04"
+}
