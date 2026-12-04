@@ -11,3 +11,8 @@ godot/assets/interior/*.jpg
 godot/assets/interior/*.png
 godot/assets/interior/*.jpg.import
 godot/assets/interior/*.png.import
+# textures Godot extracts from the town GLBs on import (they are embedded in the GLBs)
+godot/assets/town/*.jpg
+godot/assets/town/*.png
+godot/assets/town/*.jpg.import
+godot/assets/town/*.png.import

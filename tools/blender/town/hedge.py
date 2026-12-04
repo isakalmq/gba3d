@@ -24,8 +24,11 @@
 #          where the post's walls stop being straight. Nothing overlaps (no coplanar faces to
 #          z-fight) and nothing pokes out: the arm's last ring of vertices is the post's ring.
 #
-# Everything is flat-shaded and detail lives in the profile, so the arm can be repeated and
-# rotated freely without a seam.
+# Everything is flat-shaded, and the leafy look is a small grain texture drawn below (leaf
+# shapes over darker gaps, 256 px, one repeat per tile) tinted by the three materials: top
+# #83c562, side #398b31, foot strip #395200. The UVs are box-projected in the local frame, so the
+# grain runs on from a post into a straight arm; where arms turn (rotated about Z) it simply
+# starts afresh, which a leaf pattern hides.
 import math
 import os
 import sys
@@ -68,19 +71,18 @@ C = HALF - RV                          # the corner arcs' centres are at (+-C, +
 ARM_END = -C                           # the arm runs from -0.5 to here
 
 
-
 # -- the leaf texture (drawn here, 256 px, tiles every tile): lens-shaped leaves in overlapping
 #    layers over darker gaps, light on one flank and with a faint midrib. It is only a grain of
 #    brightness: the three materials tint it with the sprite's hedge colours. ---------------------
 def leaf_texture(path, size=256, leaves=300, seed=11):
     rng = np.random.default_rng(seed)
-    img = np.full((size, size), 0.80, np.float32)
+    img = np.full((size, size), 0.86, np.float32)
     for _ in range(leaves):
         cx, cy = rng.uniform(0, size, 2)
         ang = rng.uniform(0, math.pi)
         a = rng.uniform(12, 19)                         # half length, px
         w = a * rng.uniform(0.38, 0.5)                  # half width
-        tone = rng.uniform(0.90, 1.0)
+        tone = rng.uniform(0.93, 1.0)
         R = int(a) + 2
         ix, iy = int(cx), int(cy)
         lx, ly = np.meshgrid(np.arange(-R, R + 1) - (cx - ix), np.arange(-R, R + 1) - (cy - iy))

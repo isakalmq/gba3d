@@ -10,6 +10,7 @@
 //   --3d [--zoom F]                           start in the 3D view (zoom: camera distance, mouse wheel)
 //   --player-model NAME                       force a player model from assets/quaternius_characters
 //   --gender 0|1                              demo only: play as the boy (0) or the girl (1)
+//   --demo littleroot|petalburg               demo only: which town (Petalburg is the decomp's real layout)
 //   --intents "hold:right,40;interact:1;text;choose:0;wait:60"   scripted input (tests, screenshots)
 //   --frames N  --screenshot PATH             quit after N frames, saving a screenshot
 using System;
@@ -51,7 +52,8 @@ public partial class Main : Node
         try
         {
             _session.Open(args.GetValueOrDefault("rom"), args.GetValueOrDefault("save"), args.GetValueOrDefault("state"),
-                          args.TryGetValue("gender", out var gs) ? int.Parse(gs, CultureInfo.InvariantCulture) : 0);
+                          args.TryGetValue("gender", out var gs) ? int.Parse(gs, CultureInfo.InvariantCulture) : 0,
+                          args.GetValueOrDefault("demo"));
         }
         catch (Exception e) when (e is CoreException or InvalidOperationException or System.IO.IOException)
         {

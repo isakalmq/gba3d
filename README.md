@@ -32,6 +32,7 @@ make host                                    # host/libgbahost.so
 make godot GODOT=godot                       # import assets + build the C# (once, and after pulling)
 make test                                    # C# bridge tests
 godot --path godot                           # the demo (a built-in fake game, no ROM)
+godot --path godot -- --demo petalburg --3d  # Petalburg City, laid out from the real decomp map
 godot --path godot -- --rom emerald.gba --save emerald.sav --3d
 ```
 
@@ -70,7 +71,9 @@ bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, e
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
+tools/render_map.py     renders a decomp map (and its metatiles) for reference, and writes demo layouts
 tools/blender/          builds (and previews) the Littleroot house model in Blender
+  town/                 Petalburg's buildings and props (Pokémon Center, Mart, Gym, houses, hedges, ...)
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
 docs/                   design notes and screenshots
@@ -102,3 +105,8 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
   built from code in `tools/blender/interior/pieces/` (`godot/assets/interior/`); its
   textures were generated with OpenAI's image API (`tools/blender/interior/textures/`, the
   prompt for each beside it).
+- Town buildings and props (Pokémon Center, Poké Mart, Petalburg Gym, plain houses,
+  hedges, planters, the Gym sign): modelled for this project after the GBA original,
+  built from code in `tools/blender/town/` (`godot/assets/town/`). The layout and the
+  colours were read from the pokeemerald decomp, but no Nintendo art is included: the
+  models and their textures are drawn by the scripts themselves.

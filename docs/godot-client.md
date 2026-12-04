@@ -15,7 +15,7 @@ bridge/          Emerald.Bridge (no Godot dependency)
   EmeraldData.cs   symbols/constants (embeds data/bpee.json)
   Snapshot.cs      memory -> Snapshot (mode, player, NPCs, text, menu, battle)
   MapGrid.cs       live map grid (collision, elevation, behavior, border block)
-  MapFeatures.cs   trees, flowers, signs, tall grass and Littleroot's houses found in the grid
+  MapFeatures.cs   trees, flowers, signs, tall grass, houses and shared town buildings found in the grid
   Controller.cs    intents -> buttons (closed loop)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
@@ -31,6 +31,8 @@ godot/           the Godot project
   assets/kenney_nature/  Kenney Nature Kit models (CC0): trees, flowers, bushes, grass, sign
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
   assets/littleroot/   Littleroot's house (built by tools/blender/littleroot_house.py)
+  assets/town/         the Pokémon Center, Mart, gym, plain houses, hedges and props shared by Hoenn's towns
+                       (built by tools/blender/town/)
   assets/interior/     interior furniture and room shells (built by tools/blender/interior/pieces/)
   assets/interior/rooms/  where each map's pieces stand (written by tools/blender/interior/room.py)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
@@ -171,6 +173,44 @@ look in the game as it does in the preview, and `preview.py` divides its light b
 same factor. Materials are single-sided: the meshes are closed, and Godot needs that to
 light the mirrored house correctly.
 
+## Towns
+
+The buildings that towns across Hoenn share are models of their own (`assets/town/`, built by
+`tools/blender/town/`, see its README). `MapFeatures` finds each by its whole block of
+metatiles on the General tileset, so every map that draws one gets the model, not only the map
+it was modelled from:
+
+| Building | Block | Model | Found in (checked against all layouts of the decomp) |
+|---|---|---|---|
+| Pokémon Center | 4 x 4 | `pokemon_center` | Petalburg, Slateport, Mauville, Fortree, Mossdeep, Ever Grande, the Battle Frontier |
+| Poké Mart | 4 x 3 | `poke_mart` | the same, plus Oldale, Lavaridge, Verdanturf |
+| the gym | 6 x 5 | `petalburg_gym` | Petalburg, Mauville, Mossdeep |
+| plain house, 4 wide | 4 x 4, door on either side | `house_4` (mirrored for a right-hand door) | Petalburg, Lavaridge, Routes 111, 117, 119, 123 ... |
+| plain house, 5 wide | 5 x 4, window door window | `house_5` | Petalburg, Routes 114, 116 |
+
+A building's model has its origin in the middle of the tiles the player can't walk through
+(`BuildingKind.OriginX/Y`, measured from the block's top-left); the block's other tiles, such as
+the row of roof the player walks behind, are covered by the model and draw no boxes.
+Petalburg's own tileset adds clipped hedges (`hedge_post` on each hedge tile, plus a
+`hedge_arm` towards each neighbouring hedge tile, so a hedge is one connected wall), and the
+General tileset has the vegetable beds (`vegetable_bed`) and the gym's roadside sign
+(`gym_sign`). Those ids are above 512 only for hedges, which is why `MapFeatures` also checks
+the map's secondary tileset (`MapGrid.SecondaryTileset`) before it trusts them.
+
+Ground: sand paths (`MapFeatures.IsPathTile`) are drawn sand-coloured, and water lies just
+below the ground with a bank of rocks along every side that meets land.
+
+The demo has a second town, Petalburg City, from the decomp's real layout (every metatile,
+collision and elevation; the people who stand in it): `godot --path godot -- --demo petalburg --3d`.
+`tools/render_map.py` reads a map from the decomp: it renders it the way the GBA draws it (for
+reference when modelling), crops buildings, prints metatile blocks, and writes the layout data
+the demo loads (`bridge/data/demo_petalburg_city.json`):
+
+```bash
+python3 tools/render_map.py /path/to/pokeemerald PetalburgCity /tmp/petalburg \
+    --crop gym=11,3,18,10@5 --dump 12,4,6,5 --layout-json bridge/data/demo_petalburg_city.json
+```
+
 ## Rooms
 
 Interiors with a room file are drawn as furniture models instead of tile boxes. A room file
@@ -215,6 +255,7 @@ Arguments after `--`:
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
 | `--gender 0\|1` | demo only: play as the boy (0) or the girl (1) |
+| `--demo littleroot\|petalburg` | demo only: which town (default Littleroot) |
 | `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds buttons like the keyboard, the rest are intents (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot |
 

@@ -25,11 +25,16 @@ public partial class GameSession : Node
 
     public event Action<FrameResult>? Stepped;
 
-    public void Open(string? rom, string? save, string? state, int demoGender = 0)
+    public void Open(string? rom, string? save, string? state, int demoGender = 0, string? demo = null)
     {
         if (rom == null)
         {
-            Host = new EmeraldHost(FakeEmerald.Demo(demoGender));
+            Host = new EmeraldHost(demo?.ToLowerInvariant() switch
+            {
+                null or "littleroot" => FakeEmerald.Demo(demoGender),
+                "petalburg" => FakeEmerald.DemoPetalburg(demoGender),
+                _ => throw new InvalidOperationException($"unknown demo '{demo}' (littleroot, petalburg)"),
+            });
             IsDemo = true;
         }
         else

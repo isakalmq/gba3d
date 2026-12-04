@@ -2,7 +2,8 @@
 // Presentation as the 2D view. Trees, flowers, signs and tall grass are dressed with
 // Kenney Nature Kit models (CC0) at the places MapFeatures finds them. Littleroot's two
 // houses are our own model (assets/littleroot, built in Blender by
-// tools/blender/littleroot_house.py); other buildings are still boxes. Rooms with a room file
+// tools/blender/littleroot_house.py); the Pokémon Center, Mart, gym, plain houses, hedges and a
+// few props are ours too (assets/town, tools/blender/town); other buildings are still boxes. Rooms with a room file
 // (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are
 // animated Quaternius characters (CC0) chosen by sprite in
@@ -115,6 +116,8 @@ public partial class World3D : Node3D
 
     // -- buildings: whole scenes, few per map (a mirrored house needs its own instance) --
     const string LittlerootAssets = "res://assets/littleroot/";
+    /// <summary>The shared town buildings and props (tools/blender/town).</summary>
+    const string TownAssets = "res://assets/town/";
     readonly Dictionary<string, PackedScene?> _scenes = new();
 
     void PlaceScene(string name, Transform3D xf, string dir = LittlerootAssets)
@@ -186,6 +189,8 @@ public partial class World3D : Node3D
         {
             ["floor"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.33f, 0.5f, 0.26f)), new()),
             ["floor_dark"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.24f, 0.38f, 0.2f)), new()),
+            ["path"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.78f, 0.66f, 0.38f)), new()),
+            ["pond_rim"] = (new BoxMesh { Size = new Vector3(1, 1, 1) }, Mat(new Color(0.46f, 0.33f, 0.31f)), new()),
             ["wall"] = (new BoxMesh { Size = new Vector3(1, 1.2f, 1) }, Mat(new Color(0.5f, 0.48f, 0.46f)), new()),
             ["water"] = (new BoxMesh { Size = new Vector3(1, 0.1f, 1) }, Mat(new Color(0.2f, 0.42f, 0.8f)), new()),
             ["ledge"] = (new BoxMesh { Size = new Vector3(1, 0.35f, 1) }, Mat(new Color(0.85f, 0.6f, 0.3f)), new()),
@@ -208,13 +213,22 @@ public partial class World3D : Node3D
         int x0 = -G.MapOffset - Margin, y0 = -G.MapOffset - Margin;
         int x1 = mw + G.MapOffset + 1 + Margin, y1 = mh + G.MapOffset + Margin;
         var features = MapFeatures.Find(grid, Margin);
-        // tiles a house model stands on, its roof row included: no boxes or tufts there
+        // tiles a model stands on (a house's roof row included): no boxes or tufts there
         var underHouse = new HashSet<(int, int)>();
+        var hedges = new HashSet<(int, int)>();
         foreach (var f in features)
+        {
             if (f.Kind == FeatureKind.House)
                 for (int j = 0; j < MapFeatures.HouseSize; j++)
                 for (int i = 0; i < MapFeatures.HouseSize; i++)
                     underHouse.Add((f.X + i, f.Y + j));
+            else if (MapFeatures.BuildingOf(f) is { } b)
+                for (int j = 0; j < b.Height; j++)
+                for (int i = 0; i < b.Width; i++)
+                    underHouse.Add((f.X + i, f.Y + j));
+            else if (f.Kind == FeatureKind.Hedge) { hedges.Add((f.X, f.Y)); underHouse.Add((f.X, f.Y)); }
+            else if (f.Kind is FeatureKind.Planter or FeatureKind.GymSign) underHouse.Add((f.X, f.Y));
+        }
         for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++)
         {
@@ -231,8 +245,24 @@ public partial class World3D : Node3D
             string name = d.MbNames.TryGetValue(beh, out var n) ? n : "";
             float h = FloorHeight(grid.ElevationAt(x, y));
             var at = new Vector3(x + 0.5f, h, y + 0.5f);
-            if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.05f, 0))); continue; }
-            batches[inside ? "floor" : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
+            if (d.Surfable.Contains(beh))
+            {
+                // water lies just below the ground, whatever the game's elevation says, with a bank of
+                // rocks along every side that meets land (the dirt rim of the GBA's ponds)
+                const float WaterTop = -0.12f;
+                batches["water"].xf.Add(new Transform3D(Basis.Identity, new Vector3(x + 0.5f, WaterTop - 0.05f, y + 0.5f)));
+                foreach (var (dx, dz) in new[] { (0, -1), (0, 1), (-1, 0), (1, 0) })
+                {
+                    int nx = x + dx, ny = y + dz;
+                    if (!grid.DefinedAt(nx, ny) || d.Surfable.Contains(grid.BehaviorAtMap(nx, ny))) continue;
+                    const float Rim = 0.26f, RimTop = 0.05f;
+                    float len = 1f, cx = x + 0.5f + dx * (0.5f - Rim / 2), cz = y + 0.5f + dz * (0.5f - Rim / 2);
+                    var size = dx != 0 ? new Vector3(Rim, RimTop - WaterTop, len) : new Vector3(len, RimTop - WaterTop, Rim);
+                    batches["pond_rim"].xf.Add(new Transform3D(Basis.FromScale(size), new Vector3(cx, (RimTop + WaterTop) / 2, cz)));
+                }
+                continue;
+            }
+            batches[inside ? (MapFeatures.IsPathTile(grid, x, y) ? "path" : "floor") : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
             if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
             else if (name.StartsWith("MB_JUMP_")) batches["ledge"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.17f, 0)));
@@ -284,6 +314,35 @@ public partial class World3D : Node3D
                     PlaceScene("littleroot_house", new Transform3D(basis, new Vector3(x + MapFeatures.HouseSize / 2f, fh, y + 3)));
                     break;
                 }
+                case FeatureKind.Building:
+                {
+                    // the model's origin is the middle of the part the player can't walk through, at the
+                    // ground in front of the building (its bottom row is the facade)
+                    var b = MapFeatures.BuildingOf(f)!;
+                    int front = y + b.Height;
+                    float fh = grid.DefinedAt(x + b.Width / 2, front) ? FloorHeight(grid.ElevationAt(x + b.Width / 2, front)) : 0;
+                    var basis = f.Mirrored ? Basis.FromScale(new Vector3(-1, 1, 1)) : Basis.Identity;
+                    PlaceScene(b.Model, new Transform3D(basis, new Vector3(x + b.OriginX, fh, y + b.OriginY)), TownAssets);
+                    break;
+                }
+                case FeatureKind.Hedge:
+                {
+                    // a post in the middle of the tile, and an arm to each neighbouring hedge tile
+                    PlaceScene("hedge_post", new Transform3D(Basis.Identity, centre), TownAssets);
+                    foreach (var dir in G.Dirs)
+                    {
+                        var (dx, dz) = G.Vec(dir);
+                        if (hedges.Contains((x + dx, y + dz)))
+                            PlaceScene("hedge_arm", new Transform3D(new Basis(Vector3.Up, Yaw(dir)), centre), TownAssets);
+                    }
+                    break;
+                }
+                case FeatureKind.Planter:
+                    PlaceScene("vegetable_bed", new Transform3D(Basis.Identity, centre), TownAssets);
+                    break;
+                case FeatureKind.GymSign:
+                    PlaceScene("gym_sign", new Transform3D(Basis.Identity, centre), TownAssets);
+                    break;
                 case FeatureKind.TallGrass:
                     for (int i = 0; i < 3; i++)
                     {
