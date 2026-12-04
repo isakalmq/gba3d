@@ -11,3 +11,6 @@ godot/assets/interior/*.jpg
 godot/assets/interior/*.png
 godot/assets/interior/*.jpg.import
 godot/assets/interior/*.png.import
+# textures Godot extracts from the tree GLB on import (they are embedded in the GLB)
+godot/assets/nature/*.png
+godot/assets/nature/*.png.import

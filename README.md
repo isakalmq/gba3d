@@ -72,6 +72,7 @@ godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-s
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
+  nature/               outdoor models built from code (the tree), with the interior tooling's helpers
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
 docs/                   design notes and screenshots
 ```
@@ -98,6 +99,8 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
   by Quaternius, CC0 (`godot/assets/quaternius_characters/License.txt`).
 - Littleroot's house: modelled for this project after the GBA original,
   built from code by `tools/blender/littleroot_house.py` (`godot/assets/littleroot/`).
+- Tree: modelled for this project after a reference image, built from code by
+  `tools/blender/nature/tree.py` (`godot/assets/nature/`); its textures are procedural.
 - Interior furniture (Brendan's room): modelled for this project after the GBA original,
   built from code in `tools/blender/interior/pieces/` (`godot/assets/interior/`); its
   textures were generated with OpenAI's image API (`tools/blender/interior/textures/`, the
