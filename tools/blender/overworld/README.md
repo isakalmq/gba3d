@@ -55,7 +55,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | tree | at most 1,500 | 3 | none |
 | flowers | at most 1,200 | 4 | none |
 | sign | at most 1,500 | 6 | none |
-| building | at most ~15k | ~14 (the Pokémon Center 17) | none (the house has none either), except the lab's chimney: a 256 px cement texture its script generates |
+| building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
 
@@ -86,7 +86,10 @@ Rustboro's and Fallarbor's their own). They are modelled shallower than their th
 building rows (Y -1.5 .. 1.0) with high eaves, like the lab, so that from the game camera
 the wall, roof band and top take the sprite's share of the block and the back eave ends
 about at its top. The Center's barrel vault rises a little above the block, as the lab's
-roof does.
+roof does. Each roof is one colour and material: the sprite's lighter tops and darker band
+are light, left to the renderer. Its corrugation is grooves pressed in every 4 sprite pixels,
+front to back, the same on both buildings and on the Center's vault, and the line round the
+band is one more groove; the Poké Ball is a disc on the band with the ball painted on.
 
 The demo (`FakeEmerald.Demo`) has a Center, a Mart and an Oldale house along the top of
 its Route 101, with their real metatiles.
