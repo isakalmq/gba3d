@@ -21,23 +21,29 @@
 #           staggered rows like scales. Each clump is a low dome (27 triangles, with the exact
 #           ellipsoid's normals so it shades round), slightly pointed at its lower lip and
 #           tilted up a little, so the lip stands out over the row below like a shingle; its
-#           upper rim is buried in a dark core (an egg 0.12 inside the envelope). No clumps on
-#           the underside facing steeply down: the dark core shows there, as under a real tree.
+#           upper rim is buried in a dark olive core (an egg 0.12 inside the envelope). Side
+#           by side the clumps only just overlap, so the core shows as dark lines between
+#           them, as the sprite's #395200 outlines round each scale (round the crown, where
+#           the rows are short, they are wider so no holes open). No clumps on the underside
+#           facing steeply down: the dark core shows there, as under a real tree.
 #   trunk   a short stub 0.4 across, flared to 0.6 at the ground, rising into the core; about
 #           0.55 of it shows under the leaves (from the game camera, mostly hidden).
 #
 # Colour: the GBA's light-to-dark leaves are in the texture, not in vertex colours (Godot's
 # glTF import doesn't use COLOR_0 as albedo on a textured material). The texture is an atlas
 # of 4 x 4 cells drawn here from textures/leaves_round.jpg (a shared, tileable foliage
-# texture generated once by texgen.py, ~3 leaves across a clump): 15 clump cells (five bands,
-# three variants each) with the leaves recoloured to the band's green, darkened towards the
-# rim and the lower lip (the crevices between clumps, where no ambient occlusion reaches in
-# Godot's Compatibility renderer) and lightened at the top, plus one cell split between the
-# core's dark leaves and the bark. Each clump maps its dome onto one cell, picked by which way
-# it faces (sky-facing clumps bright yellow-green, side ones mid green, downward ones dark
-# olive) with a little noise, so the bands blend as the sprite's colours do. The sun does the
-# rest. In Godot with World3D's light and camera, a lone tree's canopy comes out within ~15
-# levels of the sprite's, fifth by fifth from top to bottom.
+# texture generated once by texgen.py, ~2 leaves across a clump's cap): 15 clump cells (five
+# bands, three variants each) and one cell split between the core's dark leaves and the bark.
+# A clump's dome maps onto a circle in its cell, its cap (the part that shows) on the inner
+# 70%. The leaves are recoloured to the band's green, lightened at the top and darkened to
+# dark olive towards the cap's edge and the lower lip: a dark outline round each scale (and
+# the crevices, where no ambient occlusion reaches in Godot's Compatibility renderer). Each
+# clump's band is picked by which way it faces, with a little noise: sky-facing clumps bright
+# yellow-green (#b4ff83 / #83c562 highlights), then lighter and mid greens, the side and
+# lower ones mid green #398b31 (lit mostly by the ambient light, so their albedo is lighter).
+# The sun does the rest. Measured in Godot with World3D's light from the game's angle, fifth
+# by fifth from the top, the canopy is within about 10 points of the sprite's share of bright
+# (G > 190) and dark (G < 100) pixels, and of its mean colours.
 #
 # Origin: the base of the trunk, which stands between the two trunk tiles (the middle of the
 # 2-tile trunk row); front towards -Y. Rotationally symmetric enough to be turned by 90
@@ -65,8 +71,9 @@ CORE_SEG = 12
 CORE_ROWS = 11        # points on the core's profile
 ROW_STEP = 0.33       # rows of clumps, along the profile
 CLUMP_STEP = 0.47     # clumps along a row
-CLUMP_W = 0.70        # clump half-width / CLUMP_STEP (> 0.5: neighbours overlap)
-CLUMP_H = 0.80        # clump half-height above its centre / ROW_STEP
+CLUMP_W = 0.54        # clump half-width / CLUMP_STEP (just over 0.5: neighbours barely overlap)
+CLUMP_W_TOP = 0.74    # ... in the top rows round the crown, where the gaps would open widest
+CLUMP_H = 0.72        # clump half-height above its centre / ROW_STEP
 CLUMP_LOW = 1.25      # ... and below it, relative to above (a slightly pointed lower lip)
 CLUMP_T = 0.20        # clump thickness (half), along its axis
 TILT = math.radians(14)        # clumps face this much more upward than the envelope
@@ -79,24 +86,29 @@ TRUNK_SEG = 10
 SEED = 7
 
 # -- colours (sRGB as the GBA shows them; kit applies GAME_EXPOSURE) ----------------------------
-# the clump bands, top to underside: the sprite's canopy goes from (132, 201, 97) in its top
-# rows to (57, 106, 27) at the bottom; the sun shades the lower ones further
-BANDS = [(170, 244, 124), (136, 208, 98), (100, 166, 66), (70, 126, 36), (52, 92, 16)]
+# the clump bands, sky-facing to downward-facing; the lower ones get little sun, so they are
+# lighter than the mid green (#398b31) they come out at
+BANDS = [(170, 244, 124), (160, 238, 112), (100, 180, 74), (64, 160, 70), (84, 178, 78)]
 # a clump's band is picked by which way it faces: the elevation of the envelope's normal there
-BAND_E = [math.radians(e) for e in (70, 52, 34, 12)]
-CORE_TOP, CORE_BOT = (50, 94, 28), (36, 56, 10)
+BAND_E = [math.radians(e) for e in (60, 42, 24, 6)]
+CORE_TOP, CORE_BOT = (36, 54, 4), (28, 40, 4)   # dark olive, as the sprite's #395200
 BARK_DARK, BARK_LIGHT = (0x4c, 0x42, 0x3c), (0x96, 0x84, 0x80)   # round the sprite's #6a5a5a, #413931
 
 ATLAS = 512           # the texture: 4 x 4 cells of 128 px
 CELLS = 4
 CELL = ATLAS // CELLS
 MARGIN = 4 / CELL     # each cell's circle stays this far (in cell units) inside it
-SRC_REGION = 2        # a cell shows 2 x 128 px of the 1024 px leaf texture: ~3 leaves across
+SRC_REGION = 2        # a cell shows 2 x 128 px of the 1024 px leaf texture
 DETAIL = 0.55         # contrast of the leaf detail
 DETAIL_SAT = 0.6      # how much of the leaves' own hue variation is kept
-RIM_DARK = 0.60       # the clump's rim darkening (crevices)
-LOW_DARK = 0.30       # extra darkening towards the clump's lower lip
+RIM_DARK = 0.80       # the clump's rim darkening (crevices)
+# ... from and to these radii of the cell's circle, per band: the outlines are widest round
+# the sky-facing clumps, as the sprite's dark lines are on its upper half
+RIM = [(0.40, 0.62), (0.40, 0.62), (0.44, 0.66), (0.50, 0.72), (0.52, 0.74)]
+LOW_DARK = 0.25       # extra darkening towards the clump's lower lip
 TOP_LIGHT = 0.18      # and lightening of its top
+CAP_UV = 0.70         # the dome's cap (to its first ring) spans this much of its cell's circle
+RIM_FLOOR = 0.15      # the darkest the rim and lip get (dark olive, not black)
 
 
 # -- the envelope --------------------------------------------------------------------------
@@ -210,12 +222,15 @@ def build_atlas(rng):
     span = (CELL / 2) * (1 - 2 * MARGIN)
     dx, dy = (xx + 0.5 - CELL / 2) / span, (yy + 0.5 - CELL / 2) / span
     rho = np.minimum(np.hypot(dx, dy), 1.0)
-    shade = 1 - RIM_DARK * smoothstep(0.40, 1.0, rho) - LOW_DARK * smoothstep(0.0, 1.0, -dy)
-    shade = shade * (1 + TOP_LIGHT * smoothstep(0.0, 0.8, dy) * (1 - rho ** 2))
-    # the crevices go to dark olive: blue falls off faster than red and green
-    shade = np.stack([shade, shade, shade ** 1.6], -1)
+    def clump_shade(rim_in, rim_out):
+        shade = 1 - RIM_DARK * smoothstep(rim_in, rim_out, rho) - LOW_DARK * smoothstep(0.0, 1.0, -dy)
+        shade = np.maximum(shade, RIM_FLOOR) * (1 + TOP_LIGHT * smoothstep(0.0, 0.8, dy) * (1 - rho ** 2))
+        # the crevices go to dark olive: blue falls off faster than red and green
+        return np.stack([shade, shade, shade ** 1.6], -1)
+
     atlas = np.zeros((ATLAS, ATLAS, 3), np.float32)
     for band, colour in enumerate(BANDS):
+        shade = clump_shade(*RIM[band])
         for variant in range(3):
             col, row = clump_cell(band, variant)
             jitter = 1 + rng.uniform(-0.05, 0.05)
@@ -306,7 +321,7 @@ def dome(mesh, base, A, E, U, a, b_up, b_low, c, cell):
             nl /= np.linalg.norm(nl)
             verts.append(p)
             normals.append(E * nl[0] + U * nl[1] + A * nl[2])
-            r = 0.5 * math.sin(al) / math.sin(DOME_RINGS[-1]) if al < math.pi / 2 else 0.5
+            r = 0.5 * (0.0 if al == 0 else CAP_UV if al < math.pi / 2 else 1.0)
             uvs.append((u0 + (0.5 + r * math.cos(be)) * (u1 - u0), v0 + (0.5 + r * math.sin(be)) * (v1 - v0)))
     faces = []
     for j in range(DOME_SEG):
@@ -338,9 +353,9 @@ def canopy(mesh, rng):
             U2 = U * math.cos(tilt) - N * math.sin(tilt)
             size = rng.uniform(0.9, 1.12)
             if k == 0:
-                a = b_up = b_low = 0.36 * size
+                a = b_up = b_low = 0.40 * size
             else:
-                a = CLUMP_STEP * CLUMP_W * size * min(1.0, 2 * math.pi * r / n / CLUMP_STEP) ** 0.5
+                a = CLUMP_STEP * (CLUMP_W_TOP if k <= 2 else CLUMP_W) * size * min(1.0, 2 * math.pi * r / n / CLUMP_STEP) ** 0.5
                 b_up = ROW_STEP * CLUMP_H * size
                 b_low = b_up * CLUMP_LOW
             c = CLUMP_T * rng.uniform(0.9, 1.1)
