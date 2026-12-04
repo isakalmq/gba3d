@@ -11,3 +11,8 @@ godot/assets/interior/*.jpg
 godot/assets/interior/*.png
 godot/assets/interior/*.jpg.import
 godot/assets/interior/*.png.import
+# ... and from the ledge kit
+godot/assets/outdoor/*.jpg
+godot/assets/outdoor/*.png
+godot/assets/outdoor/*.jpg.import
+godot/assets/outdoor/*.png.import

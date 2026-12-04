@@ -2,7 +2,9 @@
 // Presentation as the 2D view. Trees, flowers, signs and tall grass are dressed with
 // Kenney Nature Kit models (CC0) at the places MapFeatures finds them. Littleroot's two
 // houses are our own model (assets/littleroot, built in Blender by
-// tools/blender/littleroot_house.py); other buildings are still boxes. Rooms with a room file
+// tools/blender/littleroot_house.py); other buildings are still boxes. Ledges are pieces of a
+// ridge kit (assets/outdoor/ledges.glb, tools/blender/outdoor/ledges.py), one per ledge tile as
+// MapFeatures/Ledges describe it. Rooms with a room file
 // (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are
 // animated Quaternius characters (CC0) chosen by sprite in
@@ -78,29 +80,42 @@ public partial class World3D : Node3D
     static readonly string[] FlowerModels = { "flower_redA", "flower_redB", "flower_yellowA", "flower_yellowB", "flower_purpleA" };
     readonly Dictionary<string, (Mesh mesh, Transform3D local)?> _models = new();
 
-    /// <summary>The mesh inside a GLB (Kenney models are one mesh with embedded materials).</summary>
-    (Mesh mesh, Transform3D local)? Model(string name)
+    /// <summary>The mesh inside GLB <paramref name="name"/> (Kenney models are one mesh with
+    /// embedded materials), or with <paramref name="file"/> the mesh node called
+    /// <paramref name="name"/> in that GLB, for files that hold several (the ledge kit).</summary>
+    (Mesh mesh, Transform3D local)? Model(string name, string file = "", string dir = Assets)
     {
         if (_models.TryGetValue(name, out var m)) return m;
         m = null;
-        if (ResourceLoader.Exists(Assets + name + ".glb") && GD.Load<PackedScene>(Assets + name + ".glb") is { } scene)
+        string path = dir + (file == "" ? name : file) + ".glb";
+        if (ResourceLoader.Exists(path) && GD.Load<PackedScene>(path) is { } scene)
         {
             var root = scene.Instantiate<Node3D>();
-            if (FindMesh(root, Transform3D.Identity) is { } found) m = found;
+            if (FindMesh(root, Transform3D.Identity, file == "" ? null : name) is { } found) m = found;
             root.Free();
         }
         if (m == null) GD.PushWarning($"model {name} not found");
         return _models[name] = m;
     }
 
-    static (Mesh, Transform3D)? FindMesh(Node node, Transform3D parent)
+    static (Mesh, Transform3D)? FindMesh(Node node, Transform3D parent, string? named = null)
     {
         var xf = node is Node3D n3 ? parent * n3.Transform : parent;
-        if (node is MeshInstance3D { Mesh: { } mesh }) return (mesh, xf);
+        if (node is MeshInstance3D { Mesh: { } mesh } && (named == null || node.Name == named)) return (mesh, xf);
         foreach (var c in node.GetChildren())
-            if (FindMesh(c, xf) is { } r) return r;
+            if (FindMesh(c, xf, named) is { } r) return r;
         return null;
     }
+
+    // -- ledges: a kit of ridge pieces, one per ledge tile (tools/blender/outdoor/ledges.py) ----
+    const string OutdoorAssets = "res://assets/outdoor/";
+
+    /// <summary>The kit's mesh for a ledge shape; each is modelled dropping south and turned by Yaw.</summary>
+    static string LedgePiece(LedgeShape shape) => shape switch
+    {
+        LedgeShape.EndLeft => "ledge_end_left", LedgeShape.EndRight => "ledge_end_right", LedgeShape.Single => "ledge_single",
+        LedgeShape.OuterCorner => "ledge_corner_outer", LedgeShape.InnerCorner => "ledge_corner_inner", _ => "ledge_straight",
+    };
 
     /// <summary>Stable pseudo-random value in [0, 1) per tile and salt, so props don't reshuffle on rebuild.</summary>
     static float Hash(int x, int y, int salt)
@@ -188,14 +203,13 @@ public partial class World3D : Node3D
             ["floor_dark"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.24f, 0.38f, 0.2f)), new()),
             ["wall"] = (new BoxMesh { Size = new Vector3(1, 1.2f, 1) }, Mat(new Color(0.5f, 0.48f, 0.46f)), new()),
             ["water"] = (new BoxMesh { Size = new Vector3(1, 0.1f, 1) }, Mat(new Color(0.2f, 0.42f, 0.8f)), new()),
-            ["ledge"] = (new BoxMesh { Size = new Vector3(1, 0.35f, 1) }, Mat(new Color(0.85f, 0.6f, 0.3f)), new()),
             ["door"] = (new BoxMesh { Size = new Vector3(0.9f, 1.0f, 0.2f) }, Mat(new Color(0.55f, 0.32f, 0.15f)), new()),
         };
-        void Prop(string model, Transform3D xf)
+        void Prop(string model, Transform3D xf, string file = "", string dir = Assets)
         {
             if (!batches.TryGetValue(model, out var b))
             {
-                if (Model(model) is not { } m) return;
+                if (Model(model, file, dir) is not { } m) return;
                 b = (m.mesh, null, new List<Transform3D>());
                 batches[model] = b;
                 _propLocal[model] = m.local;
@@ -210,6 +224,10 @@ public partial class World3D : Node3D
         var features = MapFeatures.Find(grid, Margin);
         // tiles a house model stands on, its roof row included: no boxes or tufts there
         var underHouse = new HashSet<(int, int)>();
+        // ledge tiles: a ridge piece instead of a wall box (dressed below)
+        var ledges = new HashSet<(int, int)>();
+        foreach (var f in features)
+            if (f.Kind == FeatureKind.Ledge) ledges.Add((f.X, f.Y));
         foreach (var f in features)
             if (f.Kind == FeatureKind.House)
                 for (int j = 0; j < MapFeatures.HouseSize; j++)
@@ -233,9 +251,8 @@ public partial class World3D : Node3D
             var at = new Vector3(x + 0.5f, h, y + 0.5f);
             if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.05f, 0))); continue; }
             batches[inside ? "floor" : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
-            if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y))) continue;   // dressed below
+            if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y)) || ledges.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
-            else if (name.StartsWith("MB_JUMP_")) batches["ledge"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.17f, 0)));
             else if (grid.CollisionAt(x, y) != 0) batches["wall"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.6f, 0)));
             else if (MapFeatures.IsPlainGrass(grid, x, y) && Hash(x, y, 7) < 0.12f)
             {
@@ -284,6 +301,10 @@ public partial class World3D : Node3D
                     PlaceScene("littleroot_house", new Transform3D(basis, new Vector3(x + MapFeatures.HouseSize / 2f, fh, y + 3)));
                     break;
                 }
+                case FeatureKind.Ledge:
+                    // the kit's pieces stand on the tile's centre and drop south; turn them to the ledge's drop
+                    Prop(LedgePiece(f.Ledge), new Transform3D(new Basis(Vector3.Up, Yaw(f.Facing)), centre), "ledges", OutdoorAssets);
+                    break;
                 case FeatureKind.TallGrass:
                     for (int i = 0; i < 3; i++)
                     {

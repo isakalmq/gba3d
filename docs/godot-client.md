@@ -31,6 +31,7 @@ godot/           the Godot project
   assets/kenney_nature/  Kenney Nature Kit models (CC0): trees, flowers, bushes, grass, sign
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
   assets/littleroot/   Littleroot's house (built by tools/blender/littleroot_house.py)
+  assets/outdoor/      the ledge kit (built by tools/blender/outdoor/ledges.py)
   assets/interior/     interior furniture and room shells (built by tools/blender/interior/pieces/)
   assets/interior/rooms/  where each map's pieces stand (written by tools/blender/interior/room.py)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
@@ -141,6 +142,36 @@ the town looks the same every time.
 
 To try another pack, drop GLB files into `assets/` and change the model names at the
 top of the prop section in `World3D.cs`.
+
+## Ledges
+
+Ledges (the one-way ridges you can jump down but not climb) come from `bridge/Ledges.cs`,
+which `MapFeatures.Find` calls. It needs only the tiles' behaviors, not a tileset's
+metatile ids: `MB_JUMP_SOUTH` and the other three are the ridge itself, and
+`MB_JUMP_SOUTHEAST` and the others are its outside corners (they can't be jumped). An
+inside corner, where a ridge turns back around the low ground (Route 101's `0x06E`), is a
+plain blocked tile, so it is recognised by the two ridges that run into it. Each ledge
+tile becomes a `FeatureKind.Ledge` with the way it drops (`Facing`) and which piece of
+the ridge it is (`LedgeShape`: a straight run, its left or right end seen from below, a
+ledge one tile long, an outer or an inner corner), read from which neighbours it joins.
+
+`World3D` places one piece of a kit per ledge tile (`assets/outdoor/ledges.glb`, one mesh
+per shape, batched like the props) and turns it to the drop. The pieces are one
+cross-section swept along the ridge line: a grassy back slope on the high side, a mauve
+rock crest and face, and a soft shadow on the ground below the face. As on the GBA, the
+ridge runs through the half of the tile it drops to. Each piece holds whole repeats of the
+rock's bumps and texture, so the pieces join without a seam. The shadow is a see-through
+black, so it darkens whatever ground it lies on and overlapping shadows at a corner don't
+fight. The kit is built from code:
+
+```bash
+blender -b --factory-startup -P tools/blender/outdoor/ledges.py      # writes assets/outdoor/ledges.glb
+blender -b --factory-startup -P tools/blender/outdoor/preview.py -- /tmp/ledges --layout route101
+make godot GODOT=godot
+```
+
+See `tools/blender/outdoor/README.md`. In the demo, Route 101 (north of the town) has the
+real route's two ledges: walk around the lower one and jump down it from above.
 
 ## Buildings
 

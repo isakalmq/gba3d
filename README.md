@@ -72,6 +72,7 @@ godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-s
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
+  outdoor/              the ledge kit (one-way ridges) and its preview
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
 docs/                   design notes and screenshots
 ```
@@ -102,3 +103,6 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
   built from code in `tools/blender/interior/pieces/` (`godot/assets/interior/`); its
   textures were generated with OpenAI's image API (`tools/blender/interior/textures/`, the
   prompt for each beside it).
+- Ledges: modelled for this project after the GBA original, built from code by
+  `tools/blender/outdoor/ledges.py` (`godot/assets/outdoor/`); the rock texture
+  (`tools/blender/interior/textures/rock_cliff.jpg`) was generated the same way.
