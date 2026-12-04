@@ -2,11 +2,12 @@
   "map": "PetalburgCity",
   "game_map": "PETALBURG_CITY",
   "outdoor": true,
+  "light": 0.55,
   "water_level": -0.35,
   "size": [30, 30],
   "player_tile": [15, 12],
   "reference": "python3 tools/decomp_map.py <pokeemerald> PetalburgCity OUTDIR --screen 15,12 (the map drawn from the decomp's tiles)",
-  "notes": "A town: no walls; tile (c, r) is centred on (c + 0.5, -(r + 0.5)). Buildings stand on the rows their collision blocks (their footprint's middle is 'at'); the roof's top row on the GBA is the row the player walks behind. Trees stand on their trunk row, between the two trunk tiles; the four whose trunks are hidden by the hedge stand just north of it, and the one above the Mart a little north of its row. The ponds' water is at water_level, where the game draws a surfing player. 'at' may be a list of positions for a piece that repeats. 'border' is for the review render only: the game draws the border forest itself.",
+  "notes": "A town: no walls; tile (c, r) is centred on (c + 0.5, -(r + 0.5)). Buildings stand on the rows their collision blocks (their footprint's middle is 'at'); the roof's top row on the GBA is the row the player walks behind. Trees stand on their trunk row, between the two trunk tiles; the four whose trunks are hidden by the hedge stand just north of it, and the one above the Mart a little north of its row. The game lights the town at 0.55 of its outdoor light, as rooms: at that level pieces made to the kit's colours come out at the GBA's. The ponds' water is at water_level, where the game draws a surfing player. 'at' may be a list of positions for a piece that repeats. 'border' is for the review render only: the game draws the border forest itself.",
   "border": {
     "piece": "tree",
     "margin": 6,

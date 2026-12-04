@@ -7,9 +7,8 @@
 # Writes OUTDIR/<view>.png for each view and OUTDIR/sheet.png: the GBA reference crop
 # (scaled up, pixels kept sharp) next to the views. --wall puts a back wall right behind
 # the piece (for pieces that stand against or hang on a wall). --outdoor is for town pieces
-# (buildings, trees, signs): grass tiles instead of the floor, and World3D's outdoor light,
-# a sun from the south-east and a sky (the calibration of tools/blender/preview.py, which
-# the Littleroot house was made with). Views:
+# (buildings, trees, signs): grass tiles instead of the floor, and a town's light in World3D
+# (room.py's outdoor light: a sun from the south-east and World3D's ambient). Views:
 #   game   World3D's camera angle (60 degrees down, 40 degree fov), closer in
 #   hero   a three-quarter view from the front left
 #   front  an orthographic front elevation
@@ -144,17 +143,19 @@ def area(name, loc, target, energy, size, colour):
 
 
 if OUTDOOR:
-    # World3D outdoors: the sun from the south-east, 55 degrees up, and the sky
+    # a town's light in World3D, as room.py's outdoor light: the sun from the south-east,
+    # 55 degrees up, and World3D's ambient colour (calibrated against Godot renders)
     sun_d = bpy.data.lights.new("sun", "SUN")
-    sun_d.energy = 3.2 / E
+    sun_d.energy = 2.55 / E
+    sun_d.color = (1.0, 0.96, 0.86)
     sun_d.angle = math.radians(3)
     sun = bpy.data.objects.new("sun", sun_d)
     sun.rotation_euler = (math.radians(35), 0, math.radians(35))
     bpy.context.collection.objects.link(sun)
     world = bpy.data.worlds.new("w")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb((140, 184, 230)), 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9 / E
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb((153, 158, 179)), 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.77 / E
 else:
     area("key", centre + Vector((-3, -4, 5)), centre, 380, 4, (1.0, 0.96, 0.9))
     area("fill", centre + Vector((4, -3, 2.5)), centre, 90, 4, (0.9, 0.95, 1.0))

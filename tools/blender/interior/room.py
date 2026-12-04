@@ -18,7 +18,8 @@
 # Missing pieces are skipped, so this works while the room is being built.
 #
 # A town has "outdoor": true: no walls, World3D's outdoor light (the sun from the south-east
-# and the sky) instead of the room light, grass round the map, and optionally a "border"
+# and its ambient, scaled in the game by the town's "light", which these renders assume is
+# 0.55) instead of the room light, grass round the map, and optionally a "border"
 # forest drawn round it for the review, as the game draws the layout's border block there:
 #   "border": {"piece": "tree", "margin": 6, "open": [[x0, y0, x1, y1], ...]}
 # puts the piece on the 2x2 border block's trunks (even columns, odd rows) out to margin tiles
@@ -148,8 +149,8 @@ for name, x, y, z, turn in PIECES + border:
 if GAME:
     # Blender (x, y, z), Z up, is Godot (x, z, -y), Y up; a turn about Z is the same turn about Y
     game = {"map": ROOM["game_map"], "source": "tools/blender/interior/rooms/" + os.path.basename(a[0])}
-    if OUTDOOR:     # a town: the game lights it as outdoors, and draws people on water at water_level
-        game.update(outdoor=True, water_level=ROOM.get("water_level", 0.0))
+    if OUTDOOR:     # a town: the game lights it as outdoors (scaled by light), and draws people on water at water_level
+        game.update(outdoor=True, light=ROOM.get("light", 1.0), water_level=ROOM.get("water_level", 0.0))
     game["pieces"] = [{"name": n, "position": [round(x, 4) + 0.0, round(z, 4) + 0.0, round(-y, 4) + 0.0], "yaw": t}
                       for n, x, y, z, t in resolved]
     path = os.path.join(kit.ROOT, "godot", "assets", "interior", "rooms", ROOM["game_map"] + ".json")
@@ -187,29 +188,35 @@ if os.path.exists(PLAYER_GLB):
     root.rotation_euler.z += math.pi      # facing south, towards the camera
 
 if OUTDOOR:
-    # grass under everything round the map (the game draws its border and the next maps there)
+    # grass round the map (the game draws its border and the next maps there): a frame, not a
+    # plane under the map, which would show through a town's sunken ponds
     g = bpy.data.materials.new("grass_round")
     g.use_nodes = True
     g.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*[c * E for c in kit.rgb("#73c5a4")], 1)
     g.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.95
-    bpy.ops.mesh.primitive_plane_add(size=1, location=(MAP_W / 2, -MAP_H / 2, -0.02))
-    bpy.context.object.scale = (MAP_W + 40, MAP_H + 40, 1)
-    bpy.context.object.data.materials.append(g)
+    R = 20
+    for x0, y0, x1, y1 in ((-R, -R, MAP_W + R, 0), (-R, MAP_H, MAP_W + R, MAP_H + R), (-R, 0, 0, MAP_H), (MAP_W, 0, MAP_W + R, MAP_H)):
+        bpy.ops.mesh.primitive_plane_add(size=1, location=((x0 + x1) / 2, -(y0 + y1) / 2, -0.002))
+        bpy.context.object.scale = (x1 - x0, y1 - y0, 1)
+        bpy.context.object.data.materials.append(g)
 
 
 def outdoor_light():
-    # World3D outdoors: the sun from the south-east, 55 degrees up, and the sky (the
-    # calibration of tools/blender/preview.py, which the Littleroot house was made with)
+    # World3D's town light (its sun and ambient scaled by the room file's "light", 0.55 for
+    # Petalburg): the sun from the south-east, 55 degrees up, and an ambient of World3D's
+    # colour. Calibrated against Godot renders of the Petalburg ground: grass, sand and water
+    # come out within a few levels of the game's (and of the GBA's).
     sd = bpy.data.lights.new("sun", "SUN")
-    sd.energy = 3.2 * LIGHT / E
+    sd.energy = 2.55 * LIGHT / E
+    sd.color = (1.0, 0.96, 0.86)
     sd.angle = math.radians(3)
     so = bpy.data.objects.new("sun", sd)
     so.rotation_euler = (math.radians(35), 0, math.radians(35))
     bpy.context.collection.objects.link(so)
     w = bpy.data.worlds.new("w")
     w.use_nodes = True
-    w.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb((140, 184, 230)), 1)
-    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9 * LIGHT / E
+    w.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb((153, 158, 179)), 1)
+    w.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.77 * LIGHT / E
     scene.world = w
 
 

@@ -33,6 +33,10 @@ public partial class World3D : Node3D
     /// <summary>Light scale in modelled rooms: indoors is dimmer than the outdoor sun. At 0.55
     /// Brendan's floor and rug come out at about the GBA's colours.</summary>
     const float IndoorLight = 0.55f;
+    /// <summary>The light scale the map asks for (IndoorLight in rooms, a town's own "light"),
+    /// and the one shown: it eases towards the target, so crossing into a town that is lit
+    /// differently (Petalburg is lit as rooms are) doesn't flash.</summary>
+    float _lightTarget = 1f, _light = 1f;
     static readonly Color Sky = new(0.55f, 0.72f, 0.9f);
     readonly Dictionary<int, Person> _people = new();
     int _builtVersion = -1;
@@ -160,6 +164,22 @@ public partial class World3D : Node3D
         public bool Outdoor { get; init; }
         /// <summary>The height of a town's water surface, where people on water tiles are drawn.</summary>
         [JsonPropertyName("water_level")] public float WaterLevel { get; init; }
+        /// <summary>A town's light, as a scale of the outdoor sun and ambient (rooms use IndoorLight).</summary>
+        public float Light { get; init; } = 1f;
+    }
+    bool _wasOutdoor;
+
+    void SetLight(float scale, bool now)
+    {
+        _lightTarget = scale;
+        if (now) _light = scale;
+        ApplyLight();
+    }
+
+    void ApplyLight()
+    {
+        _sun.LightEnergy = SunEnergy * _light;
+        _env.AmbientLightEnergy = AmbientEnergy * _light;
     }
     /// <summary>The current map's room file, if it has one.</summary>
     RoomFile? _room;
@@ -211,18 +231,20 @@ public partial class World3D : Node3D
     {
         foreach (var c in _tiles.GetChildren()) c.QueueFree();
         _room = LoadRoom(Session.Snapshot.MapName);
+        if (_room is { Outdoor: false }) _wasOutdoor = false;
         // a modelled room replaces the tiles; around it is the dark of the indoor border
         if (_room is { Outdoor: false } room)
         {
             _env.BackgroundColor = Colors.Black;
-            _sun.LightEnergy = SunEnergy * IndoorLight;
-            _env.AmbientLightEnergy = AmbientEnergy * IndoorLight;
+            SetLight(IndoorLight, now: true);   // behind the warp's fade
             BuildRoom(room);
             return;
         }
         _env.BackgroundColor = Sky;
-        _sun.LightEnergy = SunEnergy;
-        _env.AmbientLightEnergy = AmbientEnergy;
+        // a town can ask for its own light: Petalburg's models are made to the same colours as
+        // the rooms', so it is lit as they are; elsewhere the outdoor light is unchanged
+        SetLight(_room?.Light ?? 1f, now: !_wasOutdoor);
+        _wasOutdoor = true;
         // a modelled town replaces the map's own tiles; around it, the tiles are drawn as anywhere else
         if (_room != null) BuildRoom(_room);
         var d = Session.Host.Data;
@@ -413,6 +435,11 @@ public partial class World3D : Node3D
 
     public override void _Process(double delta)
     {
+        if (_light != _lightTarget)
+        {
+            _light = Mathf.MoveToward(_light, _lightTarget, (float)delta * 0.9f);   // about half a second
+            ApplyLight();
+        }
         var host = Session.Host;
         // The grid is re-read whenever the map is loaded, so its version alone says when to
         // rebuild. (The snapshot's map id changes before the new map is loaded, during a warp.)
