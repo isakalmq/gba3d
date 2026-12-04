@@ -42,7 +42,6 @@
 # Materials (4): `house_atlas` (a 512 px sheet: 16 px swatches for every flat colour the faces
 # are UV-mapped into, plus the door, the slatted post and the wide pillar), `house_roof_front`
 # and `house_roof_back` (one period of the lattice, tiling) and `house_ridge` (the cap's profile).
-import json
 import math
 import os
 import shutil
@@ -264,7 +263,7 @@ class Builder:
             return MAT_ATLAS, [(u0 + (u1 - u0) * s, v0 + (v1 - v0) * t) for s, t in st]
         return spec[1], [spec[2](p) for p in pts]
 
-    def face(self, pts, spec, st=UNIT_ST, centre=None, smooth=False, idx=None):
+    def face(self, pts, spec, st=UNIT_ST, centre=None, smooth=False):
         """One face; when `centre` is given the face is turned to look away from it."""
         pts = [Vector(p) for p in pts]
         st = list(st)
@@ -385,7 +384,7 @@ class Wall:
                 self.box(a0 + fr, a1 - fr, z + ph, z + ph + mh, d1, d2, {"*": "dark"})
             z += ph + mh
         if sill:
-            self.box(a0 - 0.08, a1 + 0.08, z0 - 0.11, z0 - 0.03, d0, d0 + 0.07, {"*": "tan_light"})
+            self.box(a0 - 0.06, a1 + 0.06, z0 - 0.11, z0 - 0.03, d0, d0 + 0.07, {"*": "tan_light"})
 
 
 # -- the house ------------------------------------------------------------------------------------
@@ -405,10 +404,10 @@ CAP_R = 0.17
 def build(W, name, out, blend=None):
     kit.reset()
     tex = make_textures()
-    mats = [kit.material("house_atlas", tex=tex["atlas"], rough=0.8),
-            kit.material("house_roof_front", tex=tex["roof_front"], rough=0.55),
-            kit.material("house_roof_back", tex=tex["roof_back"], rough=0.55),
-            kit.material("house_ridge", tex=tex["ridge"], rough=0.5)]
+    mats = [kit.material("house_atlas", tex=tex["atlas"], rough=0.85),
+            kit.material("house_roof_front", tex=tex["roof_front"], rough=0.9),
+            kit.material("house_roof_back", tex=tex["roof_back"], rough=0.9),
+            kit.material("house_ridge", tex=tex["ridge"], rough=0.8)]
     b = Builder()
     HX = W / 2                                     # the roof's half length, the footprint's
     CX = HX - 0.25                                 # the walls'
@@ -453,26 +452,24 @@ def build(W, name, out, blend=None):
         c0 = -HX + 1 + i
         c1 = c0 + 1
         if kind == "window":
-            f.box(c0, c1, 0, WAINSCOT, -0.02, 0.02, {"out": "tan_dark", "*": "tan_dark"})
-            f.box(c0, c1, 0.80, BAND_Z0, -0.02, 0.02, {"out": "tan", "*": "tan"})
+            f.box(c0, c1, 0, WAINSCOT + 0.02, -0.02, 0.02, {"out": "tan_dark", "*": "tan_dark"})
+            f.box(c0, c1, 0.78, BAND_Z0, -0.02, 0.02, {"out": "tan", "*": "tan"})
             f.window((c0 + c1) / 2, 0.84, 0.02)
-            # window()'s sill is 0.07 proud of the panel and sits at the sill line
         else:
             fw = 0.0625                              # the dark frame, one sprite pixel wide
             f.box(c0, c0 + fw, 0, 1.86, -0.02, 0.05, {"*": "dark"})
             f.box(c1 - fw, c1, 0, 1.86, -0.02, 0.05, {"*": "dark"})
             f.box(c0 + fw, c1 - fw, 1.80, 1.86, -0.02, 0.05, {"*": "dark"})
-            f.box(c0 + fw, c1 - fw, 0, 1.80, -0.05, -0.02 + 0.0, {"out": ("rect", "door"), "*": "red"})
+            f.box(c0 + fw, c1 - fw, 0, 1.80, -0.05, 0.02, {"out": ("rect", "door"), "*": "red"})
             f.box(c0 - 0.04, c1 + 0.04, 1.90, 1.99, 0, 0.19, {"out": "slate", "top": "grey", "*": "slate"})
             kx = c0 + fw + 0.075                    # the pale knob on its slate plate
-            kc = f.p(kx, 0.86, 0.0)
-            b.cylinder(kc + f.n * -0.03, 1, 0.045, 0.012, {"side": "slate", "cap": "slate"})
-            b.cylinder(kc + f.n * 0.0, 1, 0.032, 0.05, {"side": "pane_hi", "cap": "pane_hi"})
+            b.cylinder(f.p(kx, 0.86, 0.026), 1, 0.045, 0.012, {"side": "slate", "cap": "slate"})
+            b.cylinder(f.p(kx, 0.86, 0.043), 1, 0.03, 0.035, {"side": "pane_hi", "cap": "pane_hi"})
     # the front's pillars: a wide plain one and the slatted corner post, either side
     for sx in (-1, 1):
         xb = sx * (HX - 1)                           # the boundary of the middle columns
         w0, w1 = sorted((xb + sx * 0.05, xb + sx * 0.40))
-        f.box(w0 if sx > 0 else w0, w1, 0, BAND_Z0, -0.15, 0.05, {"out": ("rect", "wide"), "*": "tan"})
+        f.box(w0, w1, 0, BAND_Z0, -0.15, 0.05, {"out": ("rect", "wide"), "*": "tan"})
         x0, x1 = sorted((sx * (CX + 0.03), sx * (HX - 0.5)))
         side = "x-" if sx < 0 else "x+"
         b.box((x0, -1.5, 0), (x1, -1.2, POST_H), {"y-": ("rect", "slat"), side: ("rect", "slat"), "*": "tan"})
@@ -503,7 +500,7 @@ def build(W, name, out, blend=None):
     def on_slope(sy, x, s, h):
         """A point on a slope: x, s up from the eave's top edge, h out of the surface."""
         n = Vector((0, sy * SIN, COS))
-        return Vector((x, sy * (-YE + s * COS) * -1 if False else sy * (YE - s * COS), ZF + s * SIN)) + n * h
+        return Vector((x, sy * (YE - s * COS), ZF + s * SIN)) + n * h
 
     for sy in (-1, 1):
         for sx in (-1, 1):
@@ -544,7 +541,7 @@ def build(W, name, out, blend=None):
         b.smooth.append(True)
     for x in (-Lc, Lc):
         b.face([(x, y, z) for y, z in path], ("fn", MAT_RIDGE, lambda p: (0.5, 0.5)), [(0, 0)] * m,
-               centre=(0, 0, RIDGE_Z - 0.06) if False else (-x, 0, RIDGE_Z - 0.06))
+               centre=(0, 0, RIDGE_Z - 0.06))
 
     ob = b.build(name, mats)
     kit.export([ob], name, out=out, blend=blend)
