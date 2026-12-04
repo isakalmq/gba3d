@@ -11,7 +11,8 @@
 #
 # Read off the sprite (64 x 64 px, 16 px per tile; the top row is roof the player walks behind):
 #   body: an octagon, its four corners cut off diagonally (the sprite's lit corner strips),
-#     light blue-grey walls (#bdcde6) on a grey footing (#83838b). The sprite's dark bands
+#     light blue-grey walls (#bdcde6) on a grey footing (#83838b), with a grey line
+#     (#83838b) round the body at the height of the door's top. The sprite's dark bands
 #     under the eaves are their shadow, left to the renderer.
 #   door: column 1 (X -1 .. 0), one pane of blue glass (#62acee) in a navy frame (#414a6a)
 #     over a kick panel, and a pale threshold.
@@ -152,6 +153,10 @@ parts.append(loft("footing", [(outline(0.0), 0.0), (outline(0.0), FOOT_H)], MAT[
 parts.append(loft("wall", [(outline(WALL_IN), FOOT_H), (outline(WALL_IN), EAVE_Z)], MAT["wall"],
                   cap_bottom=False, cap_top=False))
 FY = Y0 + WALL_IN                              # the front wall's face
+# the grey line round the body at the height of the door's top (the sprite's row 44, which
+# carries on diagonally across the cut corners: it runs all the way round): a slim trim
+LINE_Z0, LINE_Z1 = 1.97, 2.04
+parts.append(loft("grey_line", [(outline(WALL_IN - 0.015), LINE_Z0), (outline(WALL_IN - 0.015), LINE_Z1)], MAT["footing"]))
 
 # -- door: X -1 .. 0, one pane of glass over a kick panel ---------------------------------------
 DX0, DX1, DZ1 = -0.98, -0.02, 1.95
