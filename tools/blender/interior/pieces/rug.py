@@ -35,8 +35,8 @@ import kit  # noqa: E402
 #   rug_house_pink   May's 1F (90 x 50 px): pink, with a border of 2 px squares 4 px apart,
 #                    pale and mid pink in turn
 #   rug_pink         May's room (58 x 58 px): the same pink rug, square
-#   rug_house_orange the peach rug in the shared HOUSE1 layout (106 x 60 px): two cream lines
-#                    round its border
+#   rug_house_orange the peach rug in the shared HOUSE1 layout (106 x 60 px): rounded corners
+#                    (5 px), two cream lines round its border following them
 #   door_mat         the orange mat inside the houses' front doors (30 x 15 px): an orange
 #                    edge, a rust line inside it, long orange bars along the top and bottom
 #                    and a dotted pattern at each end on a marigold field
@@ -52,14 +52,14 @@ NAME, V = kit.variant({
     "door_mat": dict(px=(30, 15), style="mat", field="#ffc64a", line="#c67b52", corner="#e79421", thick=0.02),
     "door_mat_red": dict(px=(32, 13), style="frame", field="#ce6b6b", line="#ffc6c6", thick=0.02),
     "door_mat_orange": dict(px=(30, 14), style="frame", field="#de7b31", line="#f6b473", thick=0.02),
-    "rug_house_orange": dict(px=(106, 60), style="lines", field="#ffcd8b", line="#fff6b0", corner="#fff6b0"),
+    "rug_house_orange": dict(px=(106, 60), style="lines_round", field="#ffcd8b", line="#fff6b0", radius=5),
     "door_mat_mart": dict(px=(30, 14), style="frame", field="#f05a30", line="#f0c890", thick=0.02),
 })
 # a touch bigger than the sprite (58 px = 3.625 tiles -> 3.7) so it fills its tiles
 SX, SY = (round(n / 16 + 0.075, 3) for n in V["px"])
 SIZE = SX
 THICK = V.get("thick", 0.03)
-CORNER_R = 0.05      # plan-view corner radius
+CORNER_R = V.get("radius", 0.8) / 16     # plan-view corner radius (sprite pixels; most rugs barely round)
 EDGE_BEVEL = 0.013   # rounds the edge: nearly a half-round on the slab
 EDGE_UV = 0.008      # the edge shows the outermost 0.8% of the design: the dark binding
 
@@ -172,6 +172,15 @@ def drawn_design():
             paint(box(5, pw - 5, ph - 1 - off, ph - off), V["line"])
             paint(box(off, off + 1, 5, ph - 5), V["line"])
             paint(box(pw - 1 - off, pw - off, 5, ph - 5), V["line"])
+    elif V["style"] == "lines_round":
+        # two 1 px lines, 1 and 3 px in from the edge, following the rug's rounded corners
+        r = V["radius"]
+        qx = np.abs(x - pw / 2) - (pw / 2 - r)
+        qy = np.abs(y - ph / 2) - (ph / 2 - r)
+        inside = -(np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r)
+        for off in (1, 3):
+            m = smoothstep(off - feather, off + feather, inside) * (1 - smoothstep(off + 1 - feather, off + 1 + feather, inside))
+            paint(m[..., None], V["line"])
     elif V["style"] == "frame":
         for a, b, c, d in ((1, pw - 1, 1, 2), (1, pw - 1, ph - 2, ph - 1), (1, 2, 1, ph - 1), (pw - 2, pw - 1, 1, ph - 1)):
             paint(box(a, b, c, d), V["line"])

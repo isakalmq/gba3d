@@ -23,7 +23,7 @@
     4,
     6
   ],
-  "notes": "LAYOUT_HOUSE2, shared by 12 houses (also_maps from the decomp's map.json files). Rows 0-1 are the back wall seen face-on; the wall stands half a tile into row 1 (Y = -1.5). The furniture is the Littleroot houses' wherever the GBA draws the same thing. The trees and chairs are scaled up (1.3, 1.2) to fill their tiles as the sprites do.",
+  "notes": "LAYOUT_HOUSE2, shared by 12 houses (also_maps from the decomp's map.json files). Rows 0-1 are the back wall seen face-on; the wall stands half a tile into row 1 (Y = -1.5). The furniture is the Littleroot houses' wherever the GBA draws the same thing. The display cabinet, the TV (tv_tall) and the tall chest of drawers are all 1.62 tall, as the sprites draw them the same height; the kitchen chest sits between the counter and them. The chairs are scaled up 1.2 to fill their tiles as the sprites do; the trees 0.95, so two side by side don't overlap.",
   "pieces": [
     {
       "name": "house2_shell",
@@ -34,16 +34,15 @@
       ]
     },
     {
-      "name": "dish_cabinet",
+      "name": "display_cabinet",
       "at": [
-        1.0,
+        0.98,
         null,
         0
-      ],
-      "scale": 1.2
+      ]
     },
     {
-      "name": "tv",
+      "name": "tv_tall",
       "at": [
         2.5,
         null,
@@ -51,7 +50,7 @@
       ]
     },
     {
-      "name": "window",
+      "name": "window_curtains",
       "at": [
         5.5,
         "wall",
@@ -83,7 +82,7 @@
       ]
     },
     {
-      "name": "dining_table_yellow",
+      "name": "dining_table_bare",
       "at": [
         6.0,
         -5.0,
@@ -91,7 +90,7 @@
       ]
     },
     {
-      "name": "desk_chair",
+      "name": "dining_chair_red",
       "at": [
         4.5,
         -4.5,
@@ -101,7 +100,7 @@
       "scale": 1.2
     },
     {
-      "name": "desk_chair",
+      "name": "dining_chair_red",
       "at": [
         4.5,
         -5.5,
@@ -111,7 +110,7 @@
       "scale": 1.2
     },
     {
-      "name": "desk_chair",
+      "name": "dining_chair_red",
       "at": [
         7.5,
         -4.5,
@@ -121,7 +120,7 @@
       "scale": 1.2
     },
     {
-      "name": "desk_chair",
+      "name": "dining_chair_red",
       "at": [
         7.5,
         -5.5,
@@ -137,7 +136,7 @@
         -6.5,
         0
       ],
-      "scale": 1.3
+      "scale": 0.95
     },
     {
       "name": "potted_tree",
@@ -146,7 +145,7 @@
         -6.5,
         0
       ],
-      "scale": 1.3
+      "scale": 0.95
     },
     {
       "name": "door_mat",

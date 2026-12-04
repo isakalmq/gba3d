@@ -278,14 +278,26 @@ glass, and the fridge's bottles stand in front of a pale blue back instead of be
 
 The Littleroot houses' boards and walls (`house_shell.py` `house1_shell`, 10 x 9, and
 `house2_shell`, 11 x 8), back wall at Y = -1.5; `rooms/house1.json` and `rooms/house2.json`
-carry Oldale's `game_map` and the other maps with each layout in `also_maps`. Most pieces
-are the Littleroot houses': `dish_cabinet` (scale 1.2: the sprite's is two tiles wide),
-`window`, `tv`, `kitchen_counter`, `fridge`, `dining_table_yellow`, `mug`, `door_mat`, and
-`desk_chair` (orange, scale 1.2) round the tables. New: `chest_of_drawers.py` (the tall
-one in HOUSE1 column 2, `chest_of_drawers_low` in HOUSE2 column 7, in the desk's grain
-tinted olive), `potted_tree.py` (the round potted trees, scale 1.3) and `rug.py`
-`rug_house_orange` (HOUSE1's peach rug, columns 1-7, rows 3-6). HOUSE2's window has
-curtains on the GBA; it is the plain window here.
+carry Oldale's `game_map` and the other maps with each layout in `also_maps`.
+
+| Piece | Script | HOUSE1 tiles | HOUSE2 tiles |
+|---|---|---|---|
+| display cabinet: rust-red case, glass doors over olive drawers | `dish_cabinet.py` (`display_cabinet`) | 0-1, 1 | 0-1, 1 |
+| chest of drawers, three small over two rows of two | `chest_of_drawers.py` | 2-3, 1 | |
+| TV on a taller cabinet | `tv.py` (`tv_tall`) | | 2, 1 |
+| window with a yellow valance / with peach curtains and a sheer | `window.py` (`window_valance` / `window_curtains`) | on the wall over 5 | on the wall over 5 |
+| kitchen chest, grey drawer fronts | `chest_of_drawers.py` (`chest_of_drawers_low`) | | 7, 1 |
+| kitchen counter, fridge | `kitchen_counter.py`, `fridge.py` | | 8-9 and 10, 1 |
+| peach rug, rounded corners | `rug.py` (`rug_house_orange`) | 1-7, 3-6 | |
+| table, no cloth | `dining_table.py` (`dining_table_bare`) | 2-3, 4-5 (a mug on it) | 5-6, 4-5 |
+| red chairs (scale 1.2) | `desk_chair.py` (`dining_chair_red`) | 4, rows 4-5 | 4 and 7, rows 4-5 |
+| potted trees (scale 0.95) | `potted_tree.py` | 8 and 9, 1; 9, 7 | 0 and 10, 6 |
+| exit mat | `rug.py` (`door_mat`) | 3-4, 8 | 3-4, 7 |
+
+The display cabinet, the TV and the tall chest of drawers are all 1.62 tall: the sprites
+draw them the same height. The kitchen chest (1.2) sits between them and the counter, as in
+the sprite. The potted tree follows the user's reference photo (a white pot, a crown of
+rosettes of small clay-like leaves, strings of leaves at its sides).
 
 ### The Pokémon Center's first floor (LAYOUT_POKEMON_CENTER_2F: the Cable Club, 16 maps)
 

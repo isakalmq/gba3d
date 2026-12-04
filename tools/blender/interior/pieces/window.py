@@ -4,7 +4,10 @@
 #
 #   blender -b --factory-startup -P tools/blender/interior/pieces/window.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/interior/window.glb. Tested with Blender 4.5 LTS.
+# writes godot/assets/interior/window.glb. Tested with Blender 4.5 LTS. Variants
+# (--variant): window_valance (LAYOUT_HOUSE1's window: a yellow pleated valance in scalloped
+# tabs under a white rail) and window_curtains (LAYOUT_HOUSE2's: peach curtains on a
+# terracotta rod, tied back at the sides, a white sheer gathered up between them).
 #
 # The sprite (15 x 11 px): a slate outline, light-blue glass shaded darker along the top
 # and left (the frame's shadow), a slate glazing bar a little left of the middle where two
@@ -17,15 +20,23 @@
 # Units are tiles. Origin: on the wall's surface (local Y = 0; the window stands out
 # towards -Y), at floor level, centred under the window, which is 0.94 wide and 0.72
 # tall, centred 1.45 up (the sprite's place on the 2.5-high wall).
+import math
 import os
 import sys
 
+import bmesh
 import bpy
 import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
+NAME, V = kit.variant({
+    "window": dict(dressing=None),
+    # the shared houses' windows (LAYOUT_HOUSE1 / HOUSE2 column 5): the same window dressed
+    "window_valance": dict(dressing="valance"),     # HOUSE1: a yellow pleated valance, white rail
+    "window_curtains": dict(dressing="curtains"),   # HOUSE2: peach curtains tied back, a sheer
+})
 OUT, BLEND = kit.cli()
 kit.reset()
 
@@ -97,5 +108,89 @@ for name, a, b, y in (("sash_l", ix0, SPLIT + SASH / 2, -0.034), ("sash_r", SPLI
 parts.append(kit.box_minmax("sill", (-SILL[0] / 2, -SILL[1], z0 - SILL[2]), (SILL[0] / 2, 0, z0 + 0.002),
                             sill_m, bevel=0.01, segments=2))
 
-window = kit.join(parts, "window")
-kit.export([window], "window", OUT, BLEND)
+
+
+# -- dressings ---------------------------------------------------------------------------------
+def fabric(name, nu, nv, point, mat):
+    """A pleated cloth surface facing -Y: point(u, v) for u, v in 0..1 (u across, v down)
+    gives each vertex; a grid of nu x nv quads, smooth shaded."""
+    bm = bmesh.new()
+    vs = [[bm.verts.new(point(i / nu, j / nv)) for i in range(nu + 1)] for j in range(nv + 1)]
+    for j in range(nv):
+        for i in range(nu):
+            bm.faces.new((vs[j][i], vs[j + 1][i], vs[j + 1][i + 1], vs[j][i + 1]))
+    bm.normal_update()
+    for f in bm.faces:                      # face the room (-Y)
+        if f.normal.y > 0:
+            f.normal_flip()
+    ob = kit.from_bmesh(name, bm, mat)
+    kit.smooth(ob, angle=80)
+    return ob
+
+
+if V["dressing"] == "valance":
+    # HOUSE1's sprite: a white rail along the top and under it a yellow valance (#ded552) in
+    # four scalloped tabs, grey fold lines between them, over the top of the window
+    yellow = kit.material("valance", "#ded552", rough=0.8, double_sided=True)
+    rail_m = kit.material("valance_rail", "#f6f6f2", rough=0.4)
+    VW, VT, VB, TABS = W + 0.1, z1 + 0.07, z1 - 0.16, 4
+    parts.append(kit.box_minmax("rail", (-VW / 2 - 0.02, -0.1, VT), (VW / 2 + 0.02, 0, VT + 0.045), rail_m,
+                                bevel=0.01, segments=2))
+
+    def valance(u, v):
+        x = -VW / 2 + VW * u
+        t = (u * TABS) % 1.0                                   # across one tab
+        hem = VB - 0.05 * math.sqrt(max(0.0, 1 - (2 * t - 1) ** 2))   # each tab's rounded hem
+        z = VT - (VT - hem) * v
+        y = -0.075 - 0.022 * math.cos(2 * math.pi * u * TABS * 2)    # two soft pleats a tab
+        return (x, y, z)
+
+    parts.append(fabric("valance", TABS * 16, 4, valance, yellow))
+
+elif V["dressing"] == "curtains":
+    # HOUSE2's sprite: a terracotta rod (#de835a) along the top; peach curtains (#ffcd8b) at
+    # each side, narrow where a tieback holds them and wider again below, hanging past the
+    # sill; between them a white sheer, gathered up in the middle so a triangle of glass
+    # shows at the bottom (light blue) and a slit at the top
+    peach = kit.material("curtain", "#ffcd8b", rough=0.85, double_sided=True)
+    sheer = kit.material("sheer", "#f6f6f2", rough=0.8, double_sided=True)
+    rod_m = kit.material("curtain_rod", "#de835a", rough=0.5)
+    CT, CB = z1 + 0.06, z0 - 0.14                              # top and bottom of the curtains
+    ZT = z0 + 0.22                                             # the tiebacks
+    parts.append(kit.box_minmax("rod", (-W / 2 - 0.12, -0.11, CT), (W / 2 + 0.12, -0.02, CT + 0.05), rod_m,
+                                bevel=0.012, segments=2))
+
+    def inner(z):
+        """How far in from the outside a curtain reaches at height z: wide at the top,
+        pulled in at the tieback, flaring below it."""
+        if z >= ZT:
+            return 0.12 + 0.2 * ((z - ZT) / (CT - ZT)) ** 0.8
+        return 0.12 + 0.12 * ((ZT - z) / (ZT - CB)) ** 0.7
+
+    for sx in (-1, 1):
+        def curtain(u, v, sx=sx):
+            z = CT - (CT - CB) * v
+            outer = W / 2 + 0.08
+            x = sx * (outer - (outer - (W / 2 + 0.08 - inner(z))) * u)
+            folds = 0.03 * math.cos(2 * math.pi * u * 3) * (0.4 + 0.6 * abs(z - ZT) / (CT - ZT))
+            return (x, -0.085 + folds, z)
+        parts.append(fabric(f"curtain{sx}", 18, 14, curtain, peach))
+        tx = sx * (W / 2 + 0.08 - inner(ZT) / 2)
+        parts.append(kit.box_minmax(f"tieback{sx}", (tx - inner(ZT) / 2 - 0.02, -0.13, ZT - 0.025),
+                                    (tx + inner(ZT) / 2 + 0.02, -0.04, ZT + 0.025), rod_m, bevel=0.012, segments=2))
+
+    SW = W / 2 + 0.02
+
+    def sheer_cloth(u, v):
+        x = -SW + 2 * SW * u
+        hem = z0 + 0.04 + 0.3 * (1 - abs(x) / SW) ** 1.3           # higher in the middle
+        top = CT - 0.02
+        z = top - (top - hem) * v
+        gap = 0.008 * math.exp(-((x / 0.05) ** 2)) * (1 - v)         # a slit at the top middle
+        y = -0.072 - 0.01 * math.cos(2 * math.pi * u * 10) + gap
+        return (x, y, z)
+
+    parts.append(fabric("sheer", 60, 10, sheer_cloth, sheer))
+
+window = kit.join(parts, NAME)
+kit.export([window], NAME, OUT, BLEND)
