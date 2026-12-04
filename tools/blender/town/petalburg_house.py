@@ -28,20 +28,24 @@
 #
 # Footprint 4 (5) x 3 tiles: X [-2, 2] ([-2.5, 2.5]), Y [-1.5, 1.5]; origin in the middle at
 # ground level, the door towards -Y. The GBA draws the roof 2.5D, so this is a re-reading of
-# it as a house: walls 2.2 high, 0.25 in from the footprint's ends (0.05 behind its front
-# edge, which the pillars and the window frames reach), under a gable roof of pitch 36.87 degrees
-# (3:4, so the slope is 2.1875 long and the sprite's 8 px lattice fits it) whose eaves stand
-# 0.3 out at the front and back and 0.25 at the gable ends. The eaves have a flat soffit at
-# z 2.2 and a 0.16 slate fascia: the game camera looks down at 60 degrees, and a boxed eave this
-# high keeps the door's little window (up to z 1.6) in view. The back is plain but closed.
+# it as a house: walls 2.2 high and 0.25 in from the footprint's ends (their front face is
+# 0.05 behind the footprint's edge, which the pillars and the window frames reach), under a
+# gable roof of pitch 36.87 degrees (3:4, so a slope is 2.1875 long and the sprite's 8 px
+# lattice period of half a tile fits it) with eaves 0.3 out at the front and back and 0.25
+# at the gable ends. The eaves have a flat soffit at z 2.2 and a 0.16 slate fascia: the game
+# camera looks down at 60 degrees, so an eave hides the wall under it up to 1.68 - 1.73 x the
+# set-back, and boxing it at the top of the wall keeps the door's little window (up to z 1.5)
+# in view. The back is plain but closed.
 #   walls       z 0 .. 2.0 wood, 2.0 .. 2.2 slate band (it juts out 0.07), base strip 0 .. 0.08
-#   door        column x 1 (2), 1.8 + frame 1.86 high, lintel at z 1.9 .. 1.99
-#   windows     0.85 x 0.8, z 0.84 .. 1.64 on a panel, one more in each gable wall
-#   roof        eave edge z 2.2 .. 2.36, ridge 3.67, cap to 3.84
+#   door        one column, leaf 0.875 x 1.8 with a 1.86 frame, lintel at z 1.9 .. 1.99
+#   windows     0.85 x 0.8, z 0.84 .. 1.64 on a panel; one more in each gable wall
+#   roof        eave edge z 2.2 .. 2.36, ridge 3.67, cap to 3.82 (and 0.05 past the gable ends)
 #
 # Materials (4): `house_atlas` (a 512 px sheet: 16 px swatches for every flat colour the faces
 # are UV-mapped into, plus the door, the slatted post and the wide pillar), `house_roof_front`
-# and `house_roof_back` (one period of the lattice, tiling) and `house_ridge` (the cap's profile).
+# and `house_roof_back` (one period of the lattice, tiling) and `house_ridge` (the cap's
+# profile). All are matte (specular level 0.1, exported as KHR_materials_specular): at the
+# default the white of the preview's lights washes the red roof out to salmon.
 import math
 import os
 import shutil
@@ -57,6 +61,7 @@ C = {
     "tan": "#d5b46a", "tan_dark": "#cd9c52", "tan_light": "#decd83", "cream": "#eee6a4",
     "red": "#cd4152", "pink": "#de6a62", "peach": "#ee9473", "orange": "#ffbd83",
     "blue": "#73bdf6", "blue_dark": "#62acee",
+    "back_a": "#f6a683", "back_b": "#e67d6b",              # the back slope, a step lighter (see draw_textures)
     "pane_hi": "#dee6ee", "pane_mid": "#bdcde6", "pane_lo": "#9cb4de", "white": "#ffffff",
 }
 SWATCH = 16                                   # swatch size in px; 32 per row of the atlas
@@ -118,10 +123,11 @@ def draw_textures(folder):
     finish(img, n).save(os.path.join(folder, "roof_front.png"))
 
     # -- back slope: the same lattice, flatter, red seams on pink and peach stripes ----------
-    img = Image.new("RGB", (n * SS, n * SS), C["peach"])
+    # (the sun only just reaches the north slope, so the stripes are a step lighter than the sprite's)
+    img = Image.new("RGB", (n * SS, n * SS), C["back_a"])
     d = ImageDraw.Draw(img)
     for row in range(8):
-        d.rectangle([0, row * k * SS, n * SS, (row + 1) * k * SS], fill=C["peach"] if row % 2 == 0 else C["pink"])
+        d.rectangle([0, row * k * SS, n * SS, (row + 1) * k * SS], fill=C["back_a"] if row % 2 == 0 else C["back_b"])
     for pts in ([(0.5, 5.5), (0.5, 9.5)],
                 [(0.5, 1.5), (1.5, 1.5), (3.5, 3.5), (5.5, 3.5), (7.5, 1.5), (8.5, 1.5)],
                 [(3.5, 3.5), (1.5, 5.5), (0.5, 5.5)], [(5.5, 3.5), (7.5, 5.5), (8.5, 5.5)]):
@@ -165,7 +171,7 @@ def draw_textures(folder):
         for c in range(0, w // cell + 1):
             ld.rectangle([c * cell, band_top + r * 10, c * cell + cell - 1, band_top + r * 10 + 9],
                          fill=C["red"] if (c + r) % 2 == 0 else C["pink"])
-    wx0, wy0, ww, wh = 16, 26, 80, 54                               # the window: a slate ring round blue
+    wx0, wy0, ww, wh = 16, 38, 80, 54                               # the window: a slate ring round blue
     ld.rectangle([wx0, wy0, wx0 + ww, wy0 + wh], fill=C["slate"])
     ld.rectangle([wx0 + 6, wy0 + 6, wx0 + ww - 6, wy0 + wh - 6], fill=C["blue"])
     ld.rectangle([wx0 + 6, wy0 + 6, wx0 + ww - 6, wy0 + 15], fill=C["blue_dark"])
@@ -196,6 +202,13 @@ def draw_textures(folder):
     pd.rectangle([0, 0, 7, top_h], fill=C["cream"])
     pd.rectangle([0, top_h, 7, h], fill=C["tan"])
     img.paste(pil, (x0, y0))
+
+    for x, y, w, h in REGIONS.values():         # repeat each region's edge pixels outwards, so mip maps
+        for box, size in (((0, 0, 1, h), (4, h)), ((w - 1, 0, w, h), (4, h))):     # never blend the
+            side = img.crop((x + box[0], y, x + box[2], y + h)).resize(size)      # neighbouring art in
+            img.paste(side, (x - 4 if box[0] == 0 else x + w, y))
+        for yy, box in ((y - 4, (x - 4, y, x + w + 4, y + 1)), (y + h, (x - 4, y + h - 1, x + w + 4, y + h))):
+            img.paste(img.crop(box).resize((w + 8, 4)), (x - 4, yy))
     img.save(os.path.join(folder, "atlas.png"))
 
 
@@ -398,7 +411,7 @@ SLOPE = YE / COS              # length of a slope from the eave to the ridge, 2.
 ZF = WALL_TOP + FASCIA        # the roof's top edge at the eaves
 RIDGE_Z = ZF + YE * PITCH
 RIDGE_UNDER = WALL_TOP + YE * PITCH
-CAP_R = 0.17
+CAP_R = 0.15
 
 
 def build(W, name, out, blend=None):
@@ -408,17 +421,23 @@ def build(W, name, out, blend=None):
             kit.material("house_roof_front", tex=tex["roof_front"], rough=0.9),
             kit.material("house_roof_back", tex=tex["roof_back"], rough=0.9),
             kit.material("house_ridge", tex=tex["ridge"], rough=0.8)]
+    for m in mats:      # matte: at the default the white of the lights washes the red roof out
+        m.node_tree.nodes["Principled BSDF"].inputs["Specular IOR Level"].default_value = 0.1
     b = Builder()
     HX = W / 2                                     # the roof's half length, the footprint's
     CX = HX - 0.25                                 # the walls'
-    Z = Vector((0, 0, 1))
 
     # -- walls ---------------------------------------------------------------------------------
     # the front is dark slate, the wood panels and pillars stand in front of it
     b.box((-CX, -FRONT, 0), (CX, FRONT, WAINSCOT), {"y-": "slate", "z+": None, "*": "tan_dark"})
     b.box((-CX, -FRONT, WAINSCOT), (CX, FRONT, BAND_Z0), {"y-": "slate", "z+": None, "z-": None, "*": "tan"})
     b.box((-CX - 0.05, -FRONT - 0.07, BAND_Z0), (CX + 0.05, FRONT + 0.07, WALL_TOP), {"*": "slate"})
-    b.box((-CX - 0.05, -FRONT - 0.03, 0), (CX + 0.05, FRONT + 0.03, 0.08), {"*": "dark"})
+    # the base strip: dark all round, grey along the front between the wide pillars (as in the sprite)
+    b.box((-CX - 0.05, -FRONT, 0), (CX + 0.05, FRONT + 0.03, 0.08), {"y-": None, "*": "dark"})
+    xb = HX - 1 + 0.05
+    b.box((-CX - 0.05, -FRONT - 0.03, 0), (-xb, -FRONT, 0.08), {"*": "dark"})
+    b.box((xb, -FRONT - 0.03, 0), (CX + 0.05, -FRONT, 0.08), {"*": "dark"})
+    b.box((-xb, -FRONT - 0.03, 0), (xb, -FRONT, 0.08), {"*": "grey"})
     # a pale rail along the sides and the back at the sill line
     rz0, rz1 = WAINSCOT - 0.02, WAINSCOT + 0.03
     b.box((-CX - 0.02, FRONT, rz0), (CX + 0.02, FRONT + 0.02, rz1), {"*": "tan_light"})
@@ -461,7 +480,7 @@ def build(W, name, out, blend=None):
             f.box(c1 - fw, c1, 0, 1.86, -0.02, 0.05, {"*": "dark"})
             f.box(c0 + fw, c1 - fw, 1.80, 1.86, -0.02, 0.05, {"*": "dark"})
             f.box(c0 + fw, c1 - fw, 0, 1.80, -0.05, 0.02, {"out": ("rect", "door"), "*": "red"})
-            f.box(c0 - 0.04, c1 + 0.04, 1.90, 1.99, 0, 0.19, {"out": "slate", "top": "grey", "*": "slate"})
+            f.box(c0 - 0.04, c1 + 0.04, 1.90, 1.99, 0, 0.19, {"out": "grey", "top": "grey", "*": "slate"})
             kx = c0 + fw + 0.075                    # the pale knob on its slate plate
             b.cylinder(f.p(kx, 0.86, 0.026), 1, 0.045, 0.012, {"side": "slate", "cap": "slate"})
             b.cylinder(f.p(kx, 0.86, 0.043), 1, 0.03, 0.035, {"side": "pane_hi", "cap": "pane_hi"})
@@ -477,10 +496,10 @@ def build(W, name, out, blend=None):
     # -- the roof --------------------------------------------------------------------------------
     def front_uv(p):                                  # u across (a tile = two periods), v up the slope
         s = (p.y + YE) / COS
-        return (p.x + HX) * 2, 0.625 + 2 * s
+        return (p.x + HX) * 2 - 0.0625, 0.625 + 2 * s
 
     def back_uv(p):
-        return (p.x + HX) * 2, 2 * (p.y / COS)
+        return (p.x + HX) * 2 - 0.0625, 2 * (p.y / COS)
 
     def shell(sy, top_spec):
         """Half the roof shell (the front for sy -1, the back for 1): a parallelogram section
@@ -506,7 +525,7 @@ def build(W, name, out, blend=None):
         for sx in (-1, 1):
             # the slate verge board along the slope's edge
             xs = sorted((sx * (HX - 0.08), sx * (HX + 0.01)))
-            c = [on_slope(sy, xs[i & 1], SLOPE if i & 2 else 0.0, 0.05 if i & 4 else -0.03) for i in range(8)]
+            c = [on_slope(sy, xs[i & 1], SLOPE if i & 2 else 0.04, 0.05 if i & 4 else -0.03) for i in range(8)]
             b.hexa(c, {"*": "slate"})
         # slate lines either side of the ridge cap: a flat strip on the slope
         s1, s2 = (YE - CAP_R - 0.07) / COS, (YE - CAP_R) / COS
@@ -515,33 +534,30 @@ def build(W, name, out, blend=None):
 
     # the ridge cap: a half-round with short legs, along the whole ridge and a little beyond
     n_arc = 10
-    zb = RIDGE_Z - PITCH * CAP_R - 0.02
-    path = [(-CAP_R, zb)] + [(CAP_R * math.cos(math.pi * (1 - i / n_arc)), RIDGE_Z + CAP_R * math.sin(math.pi * (1 - i / n_arc)))
-                             for i in range(n_arc + 1)] + [(CAP_R, zb)]
-    path[1] = (-CAP_R, RIDGE_Z)
-    path[-2] = (CAP_R, RIDGE_Z)
-    lens = [0.0]
+    zb = RIDGE_Z - PITCH * CAP_R - 0.02                # the legs end just inside the slopes
+    arc = [(CAP_R * math.cos(math.pi * (1 - i / n_arc)), RIDGE_Z + CAP_R * math.sin(math.pi * (1 - i / n_arc)))
+           for i in range(n_arc + 1)]
+    path = [(-CAP_R, zb)] + arc + [(CAP_R, zb)]        # (y, z), from the front foot over the top
+    dist = [0.0]
     for p, q in zip(path, path[1:]):
-        lens.append(lens[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
+        dist.append(dist[-1] + math.hypot(q[0] - p[0], q[1] - p[1]))
     Lc = HX + 0.05
-    centre = Vector((0, 0, RIDGE_Z - 0.06))
+    inside = (0, 0, RIDGE_Z - 0.06)
+    m = len(path)
     base = len(b.verts)
     for x in (-Lc, Lc):
-        for (y, z), t in zip(path, lens):
-            b.verts.append((x, y, z))
-    m = len(path)
-    for i in range(m - 1):
+        b.verts += [(x, y, z) for y, z in path]
+    for i in range(m - 1):                              # vertices shared along the path: smooth shading
         quad = [base + i, base + m + i, base + m + i + 1, base + i + 1]
         pts = [Vector(b.verts[k]) for k in quad]
-        if newell(pts).dot(sum(pts, Vector()) / 4 - Vector((pts[0].x, 0, RIDGE_Z - 0.06))) < 0:
+        if newell(pts).dot(sum(pts, Vector()) / 4 - Vector((pts[0].x, *inside[1:]))) < 0:
             quad.reverse()
         b.faces.append(tuple(quad))
-        b.uvs.append([((Vector(b.verts[k]).x + HX) * 2, lens[(k - base) % m] / lens[-1]) for k in quad])
+        b.uvs.append([((b.verts[k][0] + HX) * 2 - 0.0625, dist[(k - base) % m] / dist[-1]) for k in quad])
         b.mats.append(MAT_RIDGE)
         b.smooth.append(True)
-    for x in (-Lc, Lc):
-        b.face([(x, y, z) for y, z in path], ("fn", MAT_RIDGE, lambda p: (0.5, 0.5)), [(0, 0)] * m,
-               centre=(0, 0, RIDGE_Z - 0.06))
+    for x in (-Lc, Lc):                                 # the closed ends: the cap's orange
+        b.face([(x, y, z) for y, z in path], ("fn", MAT_RIDGE, lambda p: (0.5, 0.5)), [(0, 0)] * m, centre=inside)
 
     ob = b.build(name, mats)
     kit.export([ob], name, out=out, blend=blend)

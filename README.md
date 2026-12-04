@@ -10,6 +10,8 @@ into button presses. Battles and menus fall back to showing the GBA screen.
 
 ![3D layer with the 2D view as a minimap](docs/godot-3d.png)
 
+![Petalburg City in 3D, from the decomp's layout](docs/godot-petalburg.png)
+
 ```
 Godot client (C#)                         Emerald.Bridge (C#)                       libmgba
  2D view / 3D layer  ── raw keys + intents ──►  Controller -> keys ──────────►  one frame

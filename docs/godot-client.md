@@ -278,8 +278,13 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   dialogue, the battle fallback, map connections and the door into Brendan's house (walk
   up into it; inside, walk down on the mat to leave), and the stairs up to Brendan's room,
   drawn with its furniture models. The client also loads libgbahost and rejects a
-  non-Emerald ROM with a clear message.
+  non-Emerald ROM with a clear message. Petalburg City (`--demo petalburg`) runs in 3D with
+  the real decomp layout and collision; its buildings and props were checked against
+  renders of the decomp map (`docs/godot-petalburg.png`).
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
-- Not done: audio, native battle/menu UI, models for buildings, and models for NPCs
-  outside Littleroot (they are capsules).
+- Not done: audio, native battle/menu UI, models for buildings other than Littleroot's
+  house and the Petalburg set (Pokémon Center, Mart, gym, plain houses), and models for NPCs
+  outside Littleroot (they are capsules). Roofs and walls may want a colour tweak once seen
+  against a real ROM's lighting; the models' colours are scaled by `GAME_EXPOSURE` to match
+  the Littleroot house.
