@@ -17,8 +17,8 @@
 #     fascia (#414a6a).
 #   walls: tan (#cdb47b) with a darker wainscot (#ac8b7b) and a grey footing in the middle
 #     of the front, round the door and window; everywhere else thick vertical boards a third
-#     of a tile wide (the sprite's light board edges are the light on their bevels); under
-#     the eaves a dark band.
+#     of a tile wide (the sprite's light board edges are the light on their bevels), running
+#     up to the roof; under the eaves over the door and window a dark band.
 #   door: column 1 (X -1 .. 0), salmon (#cd8b6a) with a light frame (#f6a483), a navy
 #     outline, a pale blue glass panel high up and a small knob on the left.
 #   window: column 2 (X 0 .. 1), a salmon frame with 2 x 2 panes of one blue glass (the
@@ -79,30 +79,60 @@ parts.append(B("wainscot", (X0 + 0.04, FY - 0.01, 0.1), (X1 - 0.04, Y1 - 0.04, 0
 parts.append(B("eave_band", (X0 + 0.04, FY - 0.01, EAVE - 0.3), (X1 - 0.04, Y1 - 0.04, EAVE), MAT["shadow"]))
 # thick vertical boards over every wall but the middle of the front, where the door and
 # window are (the sprite's ends of the front: boards a third of a tile wide with light edges
-# and dark gaps); they stand on the footing and stop under the dark band below the eaves
+# and dark gaps); they stand on the footing and run up to the roof: to the eaves at the front
+# and back, following the slopes to the ridge on the gable ends
 BOARD_T, BOARD_GAP, BOARD_W = 0.07, 0.025, 0.32
 BACK_Y = Y1 - 0.05
 SIDE_X0, SIDE_X1 = X0 + 0.05, X1 - 0.05
 
 
+def under_roof(y):
+    """The height of the roof deck's underside over y (it is 0.12 thick)."""
+    if y <= RIDGE_Y:
+        return EAVE - 0.12 + (y - (Y0 - OVER)) * math.tan(PITCH)
+    return EAVE - 0.12 + ((Y1 + OVER) - y) * math.tan(BACK_PITCH)
+
+
+def prism(name, poly, to3d, t0, t1, mat):
+    """A slab from a 2D outline [(a, z)], t0..t1 thick; to3d(a, z, t) places a point."""
+    bm = bmesh.new()
+    f0 = [bm.verts.new(to3d(a_, z, t0)) for a_, z in poly]
+    f1 = [bm.verts.new(to3d(a_, z, t1)) for a_, z in poly]
+    n_ = len(poly)
+    bm.faces.new(f0)
+    bm.faces.new(list(reversed(f1)))
+    for i in range(n_):
+        j = (i + 1) % n_
+        bm.faces.new((f0[i], f1[i], f1[j], f0[j]))
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    return kit.from_bmesh(name, bm, mat)
+
+
 def boards(name, a0, a1, face):
     """Boards side by side from a0 to a1 along a wall face: 'front', 'back' (along X) or
-    'west', 'east' (along Y), standing BOARD_T proud of it."""
+    'west', 'east' (along Y), standing BOARD_T proud of it, up to the roof's underside."""
     n = max(1, round((a1 - a0) / BOARD_W))
     w = (a1 - a0 - (n - 1) * BOARD_GAP) / n
     out = []
     for i in range(n):
         u0 = a0 + i * (w + BOARD_GAP)
         u1 = u0 + w
-        if face == "front":
-            lo, hi = (u0, FY - BOARD_T, 0.1), (u1, FY, EAVE - 0.3)
-        elif face == "back":
-            lo, hi = (u0, BACK_Y, 0.1), (u1, BACK_Y + BOARD_T, EAVE - 0.3)
-        elif face == "west":
-            lo, hi = (SIDE_X0 - BOARD_T, u0, 0.1), (SIDE_X0, u1, EAVE - 0.3)
+        if face in ("front", "back"):
+            y_out = FY - BOARD_T if face == "front" else BACK_Y + BOARD_T
+            top = under_roof(y_out) - 0.005
+            poly = [(u0, 0.1), (u1, 0.1), (u1, top), (u0, top)]
+            t0, t1 = (FY - BOARD_T, FY) if face == "front" else (BACK_Y, BACK_Y + BOARD_T)
+            to3d = lambda a_, z, t: (a_, t, z)
         else:
-            lo, hi = (SIDE_X1, u0, 0.1), (SIDE_X1 + BOARD_T, u1, EAVE - 0.3)
-        out.append(B(f"{name}{i}", lo, hi, MAT["board"], bevel=0.016, segments=1))
+            poly = [(u0, 0.1), (u1, 0.1), (u1, under_roof(u1) - 0.005)]
+            if u0 < RIDGE_Y < u1:
+                poly.append((RIDGE_Y, under_roof(RIDGE_Y) - 0.005))
+            poly.append((u0, under_roof(u0) - 0.005))
+            t0, t1 = (SIDE_X0 - BOARD_T, SIDE_X0) if face == "west" else (SIDE_X1, SIDE_X1 + BOARD_T)
+            to3d = lambda a_, z, t: (t, a_, z)
+        ob = prism(f"{name}{i}", poly, to3d, t0, t1, MAT["board"])
+        kit.add_bevel(ob, 0.016, segments=1)
+        out.append(ob)
     return out
 
 
