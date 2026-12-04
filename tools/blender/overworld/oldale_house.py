@@ -12,8 +12,8 @@
 #   roof: a gable along the front, clay pantiles: courses a quarter of a tile deep, ridges
 #     and valleys running down the slope half a tile apart (the sprite's light tan edge on
 #     each tile is the lit side of a ridge), each course's lower edge standing proud of the
-#     one below. Red clay on the front slope (#bd8b73), yellow on the back (#ffe67b /
-#     #deac73), a half-round ridge of pale yellow tiles (#ffe67b) along the top; a dark
+#     one below, and half-round ridge tiles along the top: all one brownish red clay (the
+#     front slope's #bd8b73; the sprite's yellow back slope and ridge too); a dark
 #     fascia (#414a6a).
 #   walls: tan (#cdb47b) with a darker wainscot (#ac8b7b) and a grey footing in the middle
 #     of the front, round the door and window; everywhere else thick vertical boards a third
@@ -55,10 +55,7 @@ PALETTE = {
     "glass": ("#8ec4f4", 0.12),        # one glass: the sprite's lighter and deeper panes are light
     "sill": ("#d5cd94", 0.7),
     "knob": ("#eee6cd", 0.3),
-    "tile": ("#b87c5c", 0.7),          # red clay, the front slope
-    "tile_back": ("#ecc66c", 0.7),     # yellow clay, the back slope
-    "deck_back": ("#9c6a73", 0.9),
-    "ridge": ("#f4dc78", 0.6),
+    "tile": ("#b87c5c", 0.7),          # brownish red clay, the whole roof
     "board": ("#d2b87e", 0.75),        # the sprite's tan; the bevels' light sets the boards apart
 }
 MAT = {k: kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
@@ -163,7 +160,6 @@ bm.faces.new(list(reversed(L)))
 bm.faces.new(R)
 bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
 deck = kit.from_bmesh("deck", bm, MAT["shadow"])
-kit.set_material(deck, MAT["deck_back"], kit.faces_where(deck, lambda c, nn: nn.z > 0.3 and c.y > RIDGE_Y))
 parts.append(deck)
 # the gable walls under the roof's ends
 bm = bmesh.new()
@@ -236,10 +232,10 @@ for front in (True, False):
         e_n = Vector((0, math.sin(pitch), math.cos(pitch)))
     for c in range(k):
         parts.append(course(f"course{int(front)}_{c}", origin, e_s, e_n, c * step - 0.02,
-                            (c + 1) * step + 0.06, MAT["tile" if front else "tile_back"]))
+                            (c + 1) * step + 0.06, MAT["tile"]))
 
 # the ridge: half-round ridge tiles along the top
-ridge = kit.cylinder("ridge", 0.13, RX1 - RX0 + 0.04, ((RX0 + RX1) / 2, RIDGE_Y, RIDGE_Z + 0.03), MAT["ridge"],
+ridge = kit.cylinder("ridge", 0.13, RX1 - RX0 + 0.04, ((RX0 + RX1) / 2, RIDGE_Y, RIDGE_Z + 0.03), MAT["tile"],
                      segments=20, axis="X")
 kit.smooth(ridge, angle=40)
 parts.append(ridge)
