@@ -14,8 +14,8 @@
 #     light blue-grey walls (#bdcde6) on a grey footing (#83838b), with two grey lines
 #     round the body: at the height of the door's top and just under the sign. The
 #     sprite's dark bands under the eaves are their shadow, left to the renderer.
-#   door: column 1 (X -1 .. 0), one pane of blue glass (#62acee) in a navy frame (#414a6a)
-#     over a kick panel, and a pale threshold.
+#   door: column 1 (X -1 .. 0), one pane of blue glass (#62acee) from top to bottom in a
+#     navy frame (#414a6a), and a pale threshold.
 #   sign: columns 2.5-3.5 (X 0.5 .. 1.5), a white panel with a pale rim under a little grey
 #     ledge, the name in the
 #     sprite's red pixel capitals ("P.C", "MART") and under it the small print as a row of
@@ -161,11 +161,10 @@ FY = Y0 + WALL_IN                              # the front wall's face
 for k, (z0, z1) in enumerate(((1.97, 2.04), (0.78, 0.85))):
     parts.append(loft(f"grey_line{k}", [(outline(WALL_IN - 0.015), z0), (outline(WALL_IN - 0.015), z1)], MAT["footing"]))
 
-# -- door: X -1 .. 0, one pane of glass over a kick panel ---------------------------------------
+# -- door: X -1 .. 0, one pane of glass in its frame, top to bottom ------------------------------
 DX0, DX1, DZ1 = -0.98, -0.02, 1.95
 parts.append(kit.box_minmax("door_frame", (DX0, FY - 0.04, FOOT_H), (DX1, FY + 0.01, DZ1), MAT["navy"]))
-parts.append(kit.box_minmax("glass", (DX0 + 0.06, FY - 0.06, 0.38), (DX1 - 0.06, FY - 0.03, DZ1 - 0.06), MAT["glass"]))
-parts.append(kit.box_minmax("kick", (DX0 + 0.06, FY - 0.06, FOOT_H + 0.02), (DX1 - 0.06, FY - 0.03, 0.34), MAT["wall"]))
+parts.append(kit.box_minmax("glass", (DX0 + 0.06, FY - 0.06, FOOT_H + 0.04), (DX1 - 0.06, FY - 0.03, DZ1 - 0.06), MAT["glass"]))
 parts.append(kit.box_minmax("threshold", (DX0 - 0.04, FY - 0.22, 0.0), (DX1 + 0.04, FY, 0.035), MAT["pale"]))
 
 # -- sign: X 0.5 .. 1.5 ------------------------------------------------------------------------------
