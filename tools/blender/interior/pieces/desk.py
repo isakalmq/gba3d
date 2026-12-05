@@ -30,15 +30,30 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
+# desk: Brendan's; desk_may: May's, its mirror image (the notebook on the left, the PC on
+# the right); lab_desk: the same desk with nothing on it, for Birch's lab (its PC, books
+# and papers are separate pieces); lab_side_desk: a narrow one standing end-on to the room
+# (0.9 x 2.8, its long side along Y), bare, as on the lab's side desks (columns 1 and 11,
+# rows 9-11, all blocked; their PCs, turned to face the chair, and mugs are separate pieces). The lab's
+# desks fill their tiles as the sprites do: deeper, with a deep apron, and the back desks
+# with the sprite's brown drawer unit hung under the right end (pedestal)
+D_STD = dict(mirror=False, notebook=True, size=(1.9, 0.6), drawer=True, nb=(0.5, 0.03), cover="#e2d559",
+             apron_lo=0.56, pedestal=False)
+NAME, V = kit.variant({
+    "desk": D_STD,
+    "desk_may": dict(D_STD, mirror=True),
+    "lab_desk": dict(D_STD, notebook=False, size=(1.9, 0.85), drawer=False, apron_lo=0.47, pedestal=True),
+    "lab_side_desk": dict(D_STD, size=(0.9, 2.8), drawer=False, notebook=False, apron_lo=0.47),
+})
 OUT, BLEND = kit.cli()
 kit.reset()
 
-W, D = 1.9, 0.6                 # footprint
+W, D = V["size"]                # footprint
 DESK_TOP = 0.75                 # top of the mat (what the PC stands on)
 MAT_T = 0.005                   # mat thickness
 TOP_Z = DESK_TOP - MAT_T        # top of the wooden slab
 SLAB = 0.045
-APRON_LO, APRON_T = 0.56, 0.025
+APRON_LO, APRON_T = V["apron_lo"], 0.025
 LEG_IN = 0.025                  # legs' outer faces inset from the top's edge
 LEG_TOP, LEG_BOT = 0.075, 0.058 # leg thickness, tapered
 WOOD_UV = 0.9                   # one repeat of the wood texture, in tiles
@@ -88,7 +103,7 @@ pad = kit.material("pad", base="#3d3d4c", rough=0.7)
 paper = kit.material("paper", base="#e9e5d8", rough=0.9)
 # a little below white, so the rules and pencil marks survive the game's bright light
 pages = kit.material("pages", tex="desk_notebook.jpg", tint="#e6e4dc", rough=0.85)
-cover = kit.material("cover", base="#e2d559", rough=0.5)
+cover = kit.material("cover", base=V["cover"], rough=0.5)
 wire = kit.material("wire", base="#a4a6b0", rough=0.3, metal=0.9)
 pencil_paint = kit.material("pencil_paint", base="#f2c84b", rough=0.35)
 pencil_wood = kit.material("pencil_wood", base="#e7c59a", rough=0.7)
@@ -154,17 +169,44 @@ for a in apron:
     kit.uv_box(a, WOOD_UV)
 parts += apron
 
+# the lab desks' drawer unit: a brown cabinet hung under the right end, between the legs,
+# two drawers high, stopping a hand above the floor
+if V["pedestal"]:
+    drawer_wood = kit.material("drawer_wood", tex="desk_wood.jpg", tint=kit.matched_tint("desk_wood.jpg", "#9a6a3c"),
+                               normal=wood_normal, rough=0.5)
+    px1 = lx - LEG_TOP / 2 - 0.004
+    px0 = px1 - 0.62
+    py0, py1 = yf + 0.004, D / 2 - LEG_IN - 0.01
+    pz0 = 0.12
+    cab = kit.box_minmax("pedestal", (px0, py0, pz0), (px1, py1, az1), drawer_wood, bevel=0.006, segments=2)
+    kit.uv_box(cab, WOOD_UV)
+    parts.append(cab)
+    rows = ((pz0 + 0.02, (pz0 + az1) / 2 - 0.008), ((pz0 + az1) / 2 + 0.008, az1 - 0.02))
+    for i, (z0, z1) in enumerate(rows):
+        fr = kit.box_minmax(f"ped_drawer{i}", (px0 + 0.025, py0 - 0.012, z0), (px1 - 0.025, py0 + 0.002, z1), drawer_wood,
+                            bevel=0.005, segments=2)
+        kit.uv_box(fr, WOOD_UV)
+        pull = kit.box_minmax(f"ped_pull{i}", ((px0 + px1) / 2 - 0.08, py0 - 0.026, z1 - 0.05),
+                              ((px0 + px1) / 2 + 0.08, py0 - 0.012, z1 - 0.032), paint, bevel=0.004, segments=2)
+        parts += [fr, pull]
+
 # a shallow drawer in the right half of the front apron, with a wooden knob
 dx0, dx1 = 0.09, 0.80
 drawer = kit.box_minmax("drawer", (dx0, yf - 0.007, az0 + 0.014), (dx1, yf + 0.004, az1 - 0.012), paint, bevel=0.0045)
 kit.uv_box(drawer, WOOD_UV)
-parts.append(drawer)
+if V["drawer"]:
+    parts.append(drawer)
+else:
+    bpy.data.objects.remove(drawer)
 knob = kit.lathe("knob", [(0, 0), (0.008, 0), (0.008, 0.007), (0.0165, 0.013), (0.018, 0.018),
                           (0.0155, 0.023), (0.009, 0.0255), (0, 0.026)], segments=24, mat=wood, axis="Y")
 knob.location = ((dx0 + dx1) / 2, yf - 0.007, (az0 + 0.014 + az1 - 0.012) / 2)
 kit.smooth(knob, 50)
 kit.uv_box(knob, WOOD_UV)
-parts.append(knob)
+if V["drawer"]:
+    parts.append(knob)
+else:
+    bpy.data.objects.remove(knob)
 
 # -- the gingham mat, with a yellow piped edge ---------------------------------------------
 mx0, mx1, my0, my1 = -W / 2 + 0.035, W / 2 - 0.035, -D / 2 + 0.04, D / 2 - 0.03
@@ -179,7 +221,7 @@ parts += [pipe, cloth]
 # -- the notebook on its wire stand ----------------------------------------------------------
 # Built upright in its own frame (pages facing -Y, bottom edge on z = 0, centred on x = 0)
 # and then leaned back by TILT onto the stand.
-NB_X, NB_Y, NB_Z, TILT = 0.5, 0.03, DESK_TOP + 0.025, 25.0
+(NB_X, NB_Y), NB_Z, TILT = V["nb"], DESK_TOP + 0.025, 25.0
 M = Matrix.Translation((NB_X, NB_Y, NB_Z)) @ Matrix.Rotation(math.radians(-TILT), 4, "X")
 Minv = M.inverted()
 PW, PH, GUT = 0.27, 0.36, 0.016           # page size, half the gap at the spiral
@@ -239,7 +281,11 @@ for a, b in ((0, 0), (1, 1), (3, 3), (4, 4)):
 # the lip: a bar along the front, a little in front of the pages' bottom edge
 lip_l, lip_r = W_(-0.25, -0.016, -0.006), W_(0.25, -0.016, -0.006)
 book.append(kit.tube("stand_lip", [tuple(lip_l), tuple(lip_r)], R, wire, segments=8))
-parts += book
+if V["notebook"]:
+    parts += book
+else:
+    for o in book:
+        bpy.data.objects.remove(o)
 
 # -- a pencil lying in front of the notebook ---------------------------------------------------
 PR = 0.0048
@@ -249,12 +295,20 @@ pen.append(kit.cylinder("pencil_tip", PR, 0.02, (0.085, 0, 0), pencil_wood, segm
 pen.append(kit.cylinder("pencil_lead", 0.0014, 0.005, (0.0975, 0, 0), graphite, segments=6, radius2=0.0002, axis="X"))
 pen.append(kit.cylinder("pencil_ferrule", PR * 1.04, 0.012, (-0.081, 0, 0), ferrule, segments=16, axis="X"))
 pen.append(kit.cylinder("pencil_eraser", PR, 0.011, (-0.0925, 0, 0), eraser, segments=16, axis="X", bevel=0.0015, bevel_segments=2))
-rot = Matrix.Translation((0.6, -0.17, DESK_TOP + PR * math.cos(math.pi / 6))) @ Matrix.Rotation(math.radians(28), 4, "Z") \
+rot = Matrix.Translation((NB_X + 0.1, NB_Y - 0.2, DESK_TOP + PR * math.cos(math.pi / 6))) @ Matrix.Rotation(math.radians(28), 4, "Z") \
     @ Matrix.Rotation(math.pi / 6, 4, "X")
 for o in pen:
     o.matrix_world = rot @ o.matrix_world
     kit.smooth(o, 35)
-parts += pen
+if V["notebook"]:
+    parts += pen
+else:
+    for o in pen:
+        bpy.data.objects.remove(o)
 
-desk = kit.join(parts, "desk")
-kit.export([desk], "desk", OUT, BLEND)
+desk = kit.join(parts, NAME)
+if V["mirror"]:
+    kit.apply_transforms(desk)
+    desk.data.transform(Matrix.Scale(-1, 4, (1, 0, 0)))
+    desk.data.flip_normals()
+kit.export([desk], NAME, OUT, BLEND)

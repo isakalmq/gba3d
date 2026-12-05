@@ -50,15 +50,38 @@ _TMP = tempfile.mkdtemp(prefix="interior_")
 
 
 # -- command line ------------------------------------------------------------------------
+def _args():
+    return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+
+
 def cli(default=None):
-    """(output directory, .blend path or None) from the arguments after `--`. Without an
-    output directory, `default` (godot/assets/interior unless given)."""
-    a = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    """(output directory, .blend path or None) from the arguments after `--`. Options
+    (`--name value`, e.g. --blend, --variant) are skipped when looking for the directory.
+    Without an output directory, `default` (godot/assets/interior unless given)."""
+    a = _args()
     blend = a[a.index("--blend") + 1] if "--blend" in a else None
-    pos = [x for i, x in enumerate(a) if x != "--blend" and (i == 0 or a[i - 1] != "--blend")]
+    pos = [x for i, x in enumerate(a) if not x.startswith("--") and (i == 0 or not a[i - 1].startswith("--"))]
     out = os.path.abspath(pos[0]) if pos else (default or OUT_DEFAULT)
     os.makedirs(out, exist_ok=True)
     return out, blend
+
+
+def variant(variants):
+    """Pick one of a piece's variants with `--variant NAME` (default: the first one).
+    `variants` maps each variant's name, which is also its GLB's name, to the settings
+    that differ (a dict). Returns (name, settings). `--variant list` prints the names.
+
+    A variant is the same model with other colours, a mirror image or a size: May's bed
+    is bed.py with lavender cotton. Build every variant of a piece with
+    `for v in $(blender ... -- --variant list); ...` or tools/blender/interior/build.sh."""
+    a = _args()
+    name = a[a.index("--variant") + 1] if "--variant" in a else next(iter(variants))
+    if name == "list":
+        print("variants:", " ".join(variants))
+        sys.exit(0)
+    if name not in variants:
+        sys.exit(f"unknown variant {name!r}; choose from {', '.join(variants)}")
+    return name, variants[name]
 
 
 def reset():
@@ -118,6 +141,41 @@ def derived_normal(name, strength=4.0, blur=1, invert=False):
 
 
 # -- materials ---------------------------------------------------------------------------
+def _inv_lin(f):
+    return 255 * (12.92 * f if f <= 0.0031308 else 1.055 * f ** (1 / 2.4) - 0.055)
+
+
+def matched_tint(tex, target, gain=(1.0, 1.0, 1.0)):
+    """The tint that makes a texture's average colour come out as `target` (sRGB), so one
+    generated texture (wood, fabric, plastic) can take any of the GBA's colours. Returned
+    as sRGB for material(tint=...)."""
+    img = load_image(tex)
+    px = np.array(img.pixels[:], dtype=np.float32).reshape(-1, 4)[:, :3]
+    lin = np.where(px <= 0.04045, px / 12.92, ((px + 0.055) / 1.055) ** 2.4).mean(0)
+    want = rgb(target)
+    return tuple(_inv_lin(w / m * g) for w, m, g in zip(want, lin, gain))
+
+
+def neutral_texture(name, level=0.8):
+    """A copy of a texture with its colour taken out (its brightness kept, scaled to a
+    mean of `level`), written to a temp file: a generated fabric or wood made for one
+    colour can then take any other through material(tint=...). Returns the path."""
+    src = load_image(name)
+    w, h = src.size
+    px = np.array(src.pixels[:], dtype=np.float32).reshape(h, w, 4)
+    lum = px[..., :3] @ np.array([0.2126, 0.7152, 0.0722], dtype=np.float32)
+    lum *= level / max(lum.mean(), 1e-6)
+    out = np.concatenate([np.repeat(np.clip(lum, 0, 1)[..., None], 3, -1), np.ones((h, w, 1), np.float32)], -1)
+    base = os.path.splitext(os.path.basename(tex_path(name)))[0] + "_neutral"
+    img = bpy.data.images.new(base, w, h)
+    img.pixels = out.ravel()
+    img.filepath_raw = os.path.join(_TMP, base + ".jpg")
+    img.file_format = "JPEG"
+    img.save(quality=92)
+    bpy.data.images.remove(img)
+    return os.path.join(_TMP, base + ".jpg")
+
+
 def material(name, base="#ffffff", rough=0.6, metal=0.0, tex=None, tint=None, normal=None,
              bump=0.0, rough_tex=None, emission=None, emission_strength=1.0, emission_tex=None,
              alpha_tex=False, double_sided=False):
@@ -197,6 +255,59 @@ def material(name, base="#ffffff", rough=0.6, metal=0.0, tex=None, tint=None, no
     return m
 
 
+class Palette:
+    """Many plain colours in one material: a small image with a cell per colour, each part's
+    UVs pointing at its colour's cell. A prop made of many plain-coloured parts (books,
+    boxes, a machine) then costs one draw surface instead of one per colour. All the
+    colours share the roughness and metalness; give a part that needs its own (glass, a
+    lamp) its own material.
+
+        pal = kit.Palette("books", {"blue": "#6363c6", "red": "#c64a42"}, rough=0.5)
+        pal.paint(kit.box(...), "blue")      # or kit.box(..., mat=pal["blue"])
+    """
+    CELL = 16       # pixels per colour: the cell's middle survives mipmapping at a distance
+
+    def __init__(self, name, colours, rough=0.6, metal=0.0, double_sided=False):
+        self.keys = list(colours)
+        n, c = len(self.keys), self.CELL
+        px = np.ones((c, n * c, 4), np.float32)
+        for i, k in enumerate(self.keys):
+            col = colours[k].lstrip("#")
+            px[:, i * c:(i + 1) * c, :3] = [int(col[j:j + 2], 16) / 255 for j in (0, 2, 4)]   # sRGB, as stored
+        img = bpy.data.images.new(name, n * c, c)
+        img.pixels = px.ravel()
+        path = os.path.join(_TMP, name + ".png")
+        img.filepath_raw = path
+        img.file_format = "PNG"
+        img.save()
+        bpy.data.images.remove(img)
+        self.material = material(name, tex=path, rough=rough, metal=metal, double_sided=double_sided)
+        self._tagged = {}
+
+    def __getitem__(self, key):
+        """A stand-in to pass as `mat` to the mesh helpers: the part gets the palette's
+        material, and its UVs are pointed at `key`'s cell by paint() or join()."""
+        return _PaletteSlot(self, key)
+
+    def paint(self, ob, key):
+        """Give `ob` the palette's material, all its UVs on `key`'s cell. Returns ob."""
+        me = ob.data
+        me.materials.clear()
+        me.materials.append(self.material)
+        for p in me.polygons:
+            p.material_index = 0
+        uv = _uv_layer(me)
+        u = (self.keys.index(key) + 0.5) / len(self.keys)
+        for lp in uv.data:
+            lp.uv = (u, 0.5)
+        return ob
+
+
+class _PaletteSlot:
+    def __init__(self, pal, key):
+        self.pal, self.key = pal, key
+
+
 # -- meshes ------------------------------------------------------------------------------
 def _link(name, me):
     ob = bpy.data.objects.new(name, me)
@@ -210,7 +321,9 @@ def from_bmesh(name, bm, mat=None, loc=(0, 0, 0)):
     bm.to_mesh(me)
     bm.free()
     ob = _link(name, me)
-    if mat is not None:
+    if isinstance(mat, _PaletteSlot):
+        mat.pal.paint(ob, mat.key)
+    elif mat is not None:
         me.materials.append(mat)
     ob.location = loc
     return ob
@@ -221,7 +334,9 @@ def from_pydata(name, verts, faces, mat=None, loc=(0, 0, 0)):
     me.from_pydata([tuple(v) for v in verts], [], [tuple(f) for f in faces])
     me.validate()
     ob = _link(name, me)
-    if mat is not None:
+    if isinstance(mat, _PaletteSlot):
+        mat.pal.paint(ob, mat.key)
+    elif mat is not None:
         me.materials.append(mat)
     ob.location = loc
     return ob
@@ -347,7 +462,9 @@ def tube(name, points, radius, mat=None, segments=12, closed=False, loc=(0, 0, 0
     bpy.data.curves.remove(cu)
     ob = _link(name, me)
     ob.location = loc
-    if mat is not None:
+    if isinstance(mat, _PaletteSlot):
+        mat.pal.paint(ob, mat.key)
+    elif mat is not None:
         me.materials.clear()
         me.materials.append(mat)
     smooth(ob, angle=60)
@@ -464,7 +581,10 @@ def uv_box(ob, scale=1.0, world=True, offset=(0.0, 0.0), faces=None):
 def uv_fit(ob, axis="-Y", faces=None, rect=None, margin=0.0):
     """Planar UVs that fit the selected faces (or rect=(u0, v0, u1, v1) in object units)
     exactly to the 0..1 square: decals such as screens, pictures, clock faces, the rug.
-    axis is the direction the faces look towards: -Y (front), +Z (top), ..."""
+    axis is the direction the faces look towards: -Y (front), +Z (top), ...
+    The rect is in the mesh's own coordinates: a box made with box()/box_minmax() keeps
+    its centre in the object's location, so apply_transforms() it first to give a rect
+    in room units."""
     me = ob.data
     uv = _uv_layer(me)
     sign = -1 if axis[0] == "-" else 1

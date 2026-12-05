@@ -18,7 +18,7 @@ from pathlib import Path
 # Symbols the snapshot reader needs. A (name, size) pair picks one of several
 # statics that share a name.
 SYMBOLS = [
-    "gSaveBlock1Ptr", "gObjectEvents", "gPlayerAvatar", "gMain",
+    "gSaveBlock1Ptr", "gSaveBlock2Ptr", "gObjectEvents", "gPlayerAvatar", "gMain",
     "gMapHeader", "gBackupMapLayout", "gStringVar4", "sTextPrinters", "gTasks",
     ("sMenu", 0xC), "sLockFieldControls", "sGlobalScriptContextStatus", "sFieldMessageBoxMode",
     "gPaletteFade", "gBattleTypeFlags", "gBattleOutcome", "gActionSelectionCursor", "gMoveSelectionCursor",
@@ -28,6 +28,16 @@ SYMBOLS = [
     "CB1_Overworld", "CB2_Overworld", "BattleMainCB2", "CB2_InitBattle", "CB2_LoadMap",
     "CB2_DoChangeMap", "CB2_LoadMap2", "CB2_ChangeMapMain", "CB2_MainMenu", "CB2_InitTitleScreen",
     "Task_HandleYesNoInput", "Task_HandleMultichoiceInput", "StartMenuTask", "Task_DrawFieldMessage",
+    # the start menu (src/start_menu.c): open while Task_ShowStartMenu runs HandleStartMenuInput
+    "Task_ShowStartMenu", "gMenuCallback", "HandleStartMenuInput",
+    "sStartMenuCursorPos", "sNumStartMenuActions", "sCurrentStartMenuActions",
+    # coming back to the field from a full-screen menu or a battle: the field reloads behind
+    # a black screen (CB2_ReturnToField*), then fades in; the start menu reopens once the
+    # fade is done (Task_WaitForFadeShowStartMenu, then Task_ShowStartMenu)
+    "CB2_ReturnToField", "CB2_ReturnToFieldLocal", "CB2_ReturnToFieldLink", "CB2_ReturnToFieldWithOpenMenu",
+    "Task_WaitForFadeShowStartMenu", "CB2_BagMenuRun",
+    # BG tilemap buffers (src/bg.c struct BgConfig2: the buffer pointer at +4, 0x10 per BG)
+    "sGpuBgConfigs2",
 ]
 
 CONSTANTS = {
@@ -36,6 +46,18 @@ CONSTANTS = {
     # include/global.h: struct SaveBlock1
     "SAVEBLOCK1_FLAGS": 0x1270,
     "SAVEBLOCK1_VARS": 0x139C,
+    # struct SaveBlock2: the u16 of option bitfields (optionsTextSpeed:3,
+    # optionsWindowFrameType:5, ...)
+    "SAVEBLOCK2_OPTIONS": 0x14,
+    "SAVEBLOCK2_PLAYER_NAME": 0x00,
+    # src/menu.c: the dialogue frame's tiles (DLG_WINDOW_BASE_TILE_NUM up to the standard
+    # frame's STD_WINDOW_BASE_TILE_NUM), and where its top-left corner lies on BG0: window 0
+    # (sStandardTextBox_WindowTemplates) is at tile (2, 15), and WindowFunc_DrawDialogueFrame
+    # puts the corner 2 tiles left of it and 1 above
+    "DLG_FRAME_TILE_FIRST": 0x200,
+    "DLG_FRAME_TILE_END": 0x214,
+    "DLG_FRAME_CORNER_X": 0,
+    "DLG_FRAME_CORNER_Y": 14,
 }
 
 
@@ -108,6 +130,24 @@ def parse_charmap(path: Path) -> dict[int, str]:
     return out
 
 
+def parse_strings(path: Path) -> dict[str, str]:
+    """`const u8 gText_X[] = _("...");` from src/strings.c. Placeholders such as
+    {PLAYER} stay as they are; a newline (\\n) splits list items."""
+    return {m.group(1): m.group(2) for m in re.finditer(r'^const u8 (gText_\w+)\[\] = _\("(.*)"\);', path.read_text(encoding="utf-8"), re.M)}
+
+
+def parse_start_menu(root: Path, strings: dict[str, str]) -> tuple[list[str], list[str]]:
+    """The start menu's items by action id (MENU_ACTION_* in src/start_menu.c and the
+    sStartMenuItems table): their labels ("{PLAYER}" is the player's name) and the callbacks
+    HandleStartMenuInput puts in gMenuCallback when one is chosen."""
+    text = (root / "src/start_menu.c").read_text()
+    m = re.search(r"enum\s*\{([^}]*MENU_ACTION_POKEDEX[^}]*)\}", text)
+    actions = [a.strip() for a in re.sub(r"//.*", "", m.group(1)).split(",") if a.strip()]
+    items = {a: (label, fn) for a, label, fn in
+             re.findall(r"\[(MENU_ACTION_\w+)\]\s*=\s*\{(gText_\w+),\s*\{\.u8_void\s*=\s*(\w+)\}", text)}
+    return [strings[items[a][0]] for a in actions], [items[a][1] for a in actions]
+
+
 def parse_maps(root: Path) -> dict[str, str]:
     groups = json.loads((root / "data/maps/map_groups.json").read_text())
     out = {}
@@ -128,6 +168,9 @@ def main() -> None:
 
     behaviors = parse_enum(root / "include/constants/metatile_behaviors.h", "MB_")
     gfx = parse_defines(root / "include/constants/event_objects.h", "OBJ_EVENT_GFX_")
+    strings = parse_strings(root / "src/strings.c")
+    start_labels, start_callbacks = parse_start_menu(root, strings)
+    SYMBOLS.extend(dict.fromkeys(start_callbacks))   # their addresses, and names for the panel
     data = {
         "game": "pokeemerald (BPEE, US rev 0)",
         "game_code": "BPEE",
@@ -139,6 +182,9 @@ def main() -> None:
         "object_gfx": {name.removeprefix("OBJ_EVENT_GFX_"): v for name, v in gfx.items()
                        if not name.startswith("OBJ_EVENT_GFX_VAR_") and name != "OBJ_EVENT_GFX_VARS"},
         "maps": parse_maps(root),
+        "start_menu_actions": start_labels,
+        "start_menu_callbacks": start_callbacks,
+        "yes_no": strings["gText_YesNo"].split("\\n"),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)

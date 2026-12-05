@@ -13,7 +13,7 @@ public partial class Hud : RichTextLabel
 
     static string ModeColor(Mode m) => m switch
     {
-        Mode.Overworld => "#50c878", Mode.Script => "#f0c850", Mode.Direct => "#78aaff",
+        Mode.Overworld => "#50c878", Mode.Script => "#f0c850", Mode.Menu => "#f0a050", Mode.Direct => "#78aaff",
         Mode.Screen => "#e66ee6", _ => "#969696",
     };
 
@@ -48,7 +48,8 @@ public partial class Hud : RichTextLabel
         if (s.Text is { } t)
             sb.Append($"[color=white]text: {Escape(t.Shown)}[/color]\n");
         if (s.Menu is { } m)
-            sb.Append($"[color=#ffc878]menu {m.Kind}: cursor {m.Cursor} of {m.Min}..{m.Max}  (press 0-9)[/color]\n");
+            sb.Append($"[color=#ffc878]menu {m.Kind}: cursor {m.Cursor} of {m.Min}..{m.Max}  (press 0-9)" +
+                      $"{(m.Items.Count > 0 ? "  " + Escape(string.Join(" | ", m.Items)) : "")}[/color]\n");
         if (s.Battle is { } b)
             sb.Append($"[color=#ffa0dc]battle flags 0x{b.TypeFlags:x} action cursor {b.ActionCursor}[/color]\n");
         foreach (var e in Session.RecentEvents.Take(8))

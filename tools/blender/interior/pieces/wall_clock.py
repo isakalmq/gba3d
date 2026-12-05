@@ -36,11 +36,16 @@ PLATE_MARGIN = 0.023     # how far the dark back plate shows round the rim (the 
 RIM_BACK, RIM_DEPTH = -0.012, 0.062
 FACE_Y = -0.044          # the face's front surface
 
-PALETTE = {
-    "rim":   "#8cbdf7",  # sprite's light blue (its highlight is #bddeff)
-    "navy":  "#52526b",  # outline, inner ring, hands
-    "pink":  "#e48fc4",  # between the sprite's lit #f7ceef and shaded #d67bad
-}
+# wall_clock: Brendan's, blue with pink studs; wall_clock_pink: May's, the colours swapped
+# (a pink rim, #f7ceef lit and #d67bad shaded, with light-blue studs)
+NAME, PALETTE = kit.variant({
+    "wall_clock": {
+        "rim":   "#8cbdf7",  # sprite's light blue (its highlight is #bddeff)
+        "navy":  "#52526b",  # outline, inner ring, hands
+        "pink":  "#e48fc4",  # between the sprite's lit #f7ceef and shaded #d67bad
+    },
+    "wall_clock_pink": {"rim": "#eeaad6", "navy": "#52526b", "pink": "#8cbdf7"},
+})
 
 
 def rim_radius(t, extra=0.0):
@@ -146,7 +151,7 @@ def main():
         parts.append(kit.sphere(f"stud{k}", 0.034, (r * math.cos(t), RIM_BACK - 0.62 * RIM_DEPTH, Z_CENTRE + r * math.sin(t)),
                                 pink_m, segments=18, rings=10, scale=(1, 0.8, 1)))
     ob = kit.join(parts, "wall_clock")
-    kit.export([ob], "wall_clock", out, blend)
+    kit.export([ob], NAME, out, blend)
 
 
 main()

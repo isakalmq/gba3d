@@ -136,8 +136,19 @@ public partial class World3D : Node3D
     // -- rooms: interiors modelled piece by piece (tools/blender/interior) -----------------
     const string InteriorAssets = "res://assets/interior/";
 
-    sealed record RoomPiece(string Name, float[] Position, float Yaw);
-    sealed record RoomFile(string Map, RoomPiece[] Pieces);
+    sealed record RoomPiece(string Name, float[] Position, float Yaw)
+    {
+        /// <summary>Uniform scale about the piece's origin (optional; 1 when absent).</summary>
+        public float Scale { get; init; } = 1f;
+    }
+    /// <summary>The room's baked floor shading (room.py): a greyscale image multiplied over
+    /// the floor rectangle [x0, z0] .. [x1, z1], just above it.</summary>
+    sealed record FloorShade(string Image, float[] Rect, float Height);
+    sealed record RoomFile(string Map, RoomPiece[] Pieces)
+    {
+        [System.Text.Json.Serialization.JsonPropertyName("floor_shade")]
+        public FloorShade? FloorShade { get; init; }
+    }
 
     /// <summary>The room file for a map (named by the bridge's map name), or null: most maps
     /// have none and are drawn from their tiles.</summary>
@@ -164,7 +175,26 @@ public partial class World3D : Node3D
         foreach (var p in room.Pieces)
         {
             var at = new Vector3(p.Position[0], p.Position[1], p.Position[2]);
-            PlaceScene(p.Name, new Transform3D(new Basis(Vector3.Up, Mathf.DegToRad(p.Yaw)), at), InteriorAssets);
+            PlaceScene(p.Name, Place(at, Mathf.DegToRad(p.Yaw), p.Scale), InteriorAssets);
+        }
+        if (room.FloorShade is { Rect.Length: 4 } fs && ResourceLoader.Exists(InteriorAssets + "rooms/" + fs.Image))
+        {
+            // contact shadows and wear, as the GBA draws them into its floor tiles; Godot's
+            // Compatibility renderer has no ambient occlusion of its own
+            float x0 = fs.Rect[0], z0 = fs.Rect[1], x1 = fs.Rect[2], z1 = fs.Rect[3];
+            _tiles.AddChild(new MeshInstance3D
+            {
+                Name = "FloorShade",
+                Mesh = new PlaneMesh { Size = new Vector2(x1 - x0, z1 - z0) },
+                Position = new Vector3((x0 + x1) / 2, fs.Height, (z0 + z1) / 2),
+                CastShadow = GeometryInstance3D.ShadowCastingSetting.Off,
+                MaterialOverride = new StandardMaterial3D
+                {
+                    AlbedoTexture = GD.Load<Texture2D>(InteriorAssets + "rooms/" + fs.Image),
+                    ShadingMode = BaseMaterial3D.ShadingModeEnum.Unshaded,
+                    BlendMode = BaseMaterial3D.BlendModeEnum.Mul,
+                },
+            });
         }
     }
 
