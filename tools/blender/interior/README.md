@@ -94,6 +94,30 @@ it back against the wall, `y: "wall"` for a piece hung on or set into the wall),
 about Z and, optionally, a uniform `scale` (for a shared piece that one room wants bigger:
 the lab's chairs, plants and book piles fill their tiles as the sprites do).
 
+### Interaction tiles
+
+Be extra careful with any object the player can interact with. The game decides what
+happens by tile, not by what is drawn, so the 3D model has to stand on the same tile as
+the event or the player presses A at a book that is a tile away.
+
+- Before placing anything, read the map in the pokeemerald decomp:
+  - `data/maps/<Map>/map.json`: `bg_events` (signs, PCs, books, bookshelves, machines,
+    hidden items), `object_events` (people, item balls) and `coord_events` (step
+    triggers). Each has an `x`, `y` tile.
+  - `data/layouts/<Layout>/map.bin`: collision per tile, `(value >> 10) & 3`, nonzero is
+    blocked.
+- Centre the part of the piece that shows the interaction on its event tile: the book
+  you read, the PC screen, the machine. A piece spanning two tiles (the lab's desks)
+  carries its interactive item off-centre, on the event tile; decoration stays off
+  neighbouring event tiles so it isn't mistaken for the thing you interact with.
+- Write the tiles into the room file: an `interactions` note listing every event and its
+  tile, and a `note` on each placement that shows one (see `rooms/birchs_lab.json`).
+- Floor pieces go on blocked tiles and walkable tiles stay clear. Check with
+  `tilecheck.py <room.json> <map.bin> <width>` after `room.py --game`.
+- Mind the GBA's 3/4 view: a sprite's top is drawn a row above the tile it stands on,
+  and a whole-map capture with a grid can be offset by a tile. Trust the decomp's numbers
+  over the picture, and check the top (`map`) view against them.
+
 ### Filling the tiles
 
 The GBA draws every object's top and front to fill its tiles. From the game camera (60
