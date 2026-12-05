@@ -15,12 +15,12 @@
     10,
     9
   ],
-  "wall_y": -1.5,
+  "wall_y": -1.1,
   "player_tile": [
     4,
     7
   ],
-  "notes": "LAYOUT_HOUSE1, shared by 9 houses (also_maps from the decomp's map.json files). Rows 0-1 are the back wall seen face-on; the wall stands half a tile into row 1 (Y = -1.5). The furniture is the Littleroot houses' wherever the GBA draws the same thing. The display cabinet, the TV (tv_tall) and the tall chest of drawers are all 1.62 tall, as the sprites draw them the same height; the kitchen chest sits between the counter and them. The chairs are scaled up 1.2 to fill their tiles as the sprites do; the trees 0.95, so two side by side don't overlap.",
+  "notes": "LAYOUT_HOUSE1, shared by 9 houses (also_maps from the decomp's map.json files). Rows 0-1 are the back wall seen face-on; the wall stands half a tile into row 1 (Y = -1.5). The furniture is the Littleroot houses' wherever the GBA draws the same thing. The display cabinet, the TV (tv_tall) and the tall chest of drawers are all 1.62 tall, as the sprites draw them the same height; the kitchen chest sits between the counter and them. The chairs are scaled up 1.2 to fill their tiles as the sprites do; the trees 0.95, so two side by side don't overlap. The back wall stands at Y = -1.1, as in the bedrooms: row 2 is walkable, so the deepest pieces (the TV, the fridge) end on its edge. The trees stand on the blocked tiles of the map (HOUSE1 (8,2), (9,2) and (9,8); HOUSE2 (0,7) and (10,7)); tilecheck.py agrees.",
   "pieces": [
     {
       "name": "house1_shell",
@@ -58,7 +58,7 @@
       "name": "potted_tree",
       "at": [
         8.5,
-        null,
+        -2.5,
         0
       ],
       "scale": 0.95
@@ -67,7 +67,7 @@
       "name": "potted_tree",
       "at": [
         9.5,
-        null,
+        -2.5,
         0
       ],
       "scale": 0.95
@@ -121,7 +121,7 @@
       "name": "potted_tree",
       "at": [
         9.5,
-        -7.5,
+        -8.5,
         0
       ],
       "scale": 0.95

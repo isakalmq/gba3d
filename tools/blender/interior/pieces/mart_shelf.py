@@ -23,7 +23,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import kit  # noqa: E402
 
 NAME, V = kit.variant({
-    "mart_shelf_wall": dict(size=(1.9, 0.8, 1.35), tiers=2, sides=False, seed=1),
+    "mart_shelf_wall": dict(size=(1.9, 0.62, 1.35), tiers=2, sides=False, seed=1),
     "mart_shelf_gondola": dict(size=(0.92, 1.6, 1.7), tiers=3, sides=True, seed=2),
 })
 OUT, BLEND = kit.cli()

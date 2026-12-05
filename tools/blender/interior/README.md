@@ -316,7 +316,7 @@ glass, and the fridge's bottles stand in front of a pale blue back instead of be
 ### The shared houses (LAYOUT_HOUSE1, LAYOUT_HOUSE2: Oldale's two and 19 others)
 
 The Littleroot houses' boards and walls (`house_shell.py` `house1_shell`, 10 x 9, and
-`house2_shell`, 11 x 8), back wall at Y = -1.5; `rooms/house1.json` and `rooms/house2.json`
+`house2_shell`, 11 x 8), back wall at Y = -1.1 (row 2 is walkable, as in the bedrooms); `rooms/house1.json` and `rooms/house2.json`
 carry Oldale's `game_map` and the other maps with each layout in `also_maps`.
 
 | Piece | Script | HOUSE1 tiles | HOUSE2 tiles |
@@ -330,7 +330,7 @@ carry Oldale's `game_map` and the other maps with each layout in `also_maps`.
 | peach rug, rounded corners | `rug.py` (`rug_house_orange`) | 1-7, 3-6 | |
 | table, no cloth | `dining_table.py` (`dining_table_bare`) | 2-3, 4-5 (a mug on it) | 5-6, 4-5 |
 | red chairs (scale 1.2) | `desk_chair.py` (`dining_chair_red`) | 4, rows 4-5 | 4 and 7, rows 4-5 |
-| potted trees (scale 0.95) | `potted_tree.py` | 8 and 9, 1; 9, 7 | 0 and 10, 6 |
+| potted trees (scale 0.95) | `potted_tree.py` | 8 and 9, 2; 9, 8 | 0 and 10, 7 |
 | exit mat | `rug.py` (`door_mat`) | 3-4, 8 | 3-4, 7 |
 
 The display cabinet, the TV and the tall chest of drawers are all 1.62 tall: the sprites
@@ -360,3 +360,5 @@ left out. Not in the demo (no warp to it yet).
 | Birch's lab | 39 | 98k | 110 | 10.5 | 3.3 MB |
 
 The texture and GLB columns count each model once, however often the room places it.
+
+`tilecheck.py` was run on the Pokémon Center's two floors, the Mart and both houses: every interaction tile has a piece on it and no blocked tile is empty. What it still lists as floor pieces on walkable tiles is chairs, rugs and mats, the Center counter's wings and the Mart counter's L (both measured by their bounding box, so its empty corner counts).

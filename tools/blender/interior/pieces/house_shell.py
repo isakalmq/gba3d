@@ -79,9 +79,9 @@ VARIANTS = {
                                     wall=(246, 180, 115), wainscot=(222, 123, 49), kick=(189, 82, 32),
                                     panels=(222, 123, 49)),
     # the houses most towns share (LAYOUT_HOUSE1, LAYOUT_HOUSE2): the Littleroot houses' boards
-    # and walls, a plain back wall
-    "house1_shell": dict(size=(10, 9), back=[(0, 10, -1.5)], stairs=[], floor="boards"),
-    "house2_shell": dict(size=(11, 8), back=[(0, 11, -1.5)], stairs=[], floor="boards"),
+    # and walls, a plain back wall at Y = -1.1 (row 2 is walkable, as in the bedrooms)
+    "house1_shell": dict(size=(10, 9), back=[(0, 10, -1.1)], stairs=[], floor="boards"),
+    "house2_shell": dict(size=(11, 8), back=[(0, 11, -1.1)], stairs=[], floor="boards"),
     # the Pokémon Center's first floor (LAYOUT_POKEMON_CENTER_2F, the Cable Club): the ground
     # floor's walls and dots without the Poké Ball, openings for the two doors at the back
     "pokemon_center_2f_shell": dict(size=(14, 10), back=[(0, 14, -1.5)], stairs=[5.5, 9.5], floor="pc_dots",
