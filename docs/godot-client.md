@@ -84,8 +84,10 @@ While the game shows a message, `DialogueBox` draws it over the stage (2D and 3D
 of leaving it to the small GBA screen: `Snapshot.Text.Box()`, the page the game is printing,
 so the text types out at the game's own speed, pages turn when the game turns them and
 scrolled lines move up. It uses Nunito (a rounded sans, `assets/fonts/`, weight 650) at a
-size that follows the window, with the GBA's light drop shadow. The arrow bobs while the
-game waits for A at a prompt and after the last page. A yes/no menu gets its own box above
+size that follows the window, with the GBA's light drop shadow. When there's more text, the
+game's down arrow bobs in the corner while it waits for A: red with a dark outline, in the
+shape and colours of `graphics/fonts/down_arrow.png`. The last page waits without it, as on
+the GBA. A yes/no menu gets its own box above
 it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;
 the keyboard (Z, Space, 0-9) works as before. The yes/no box uses the dialogue box's frame
 (a styling choice: in Emerald it would follow the FRAME option), so the two match. Multichoice menus don't have their options in
@@ -102,7 +104,7 @@ decomp's `graphics/text_window/`:
 
 - `styles`: one per frame (`frame_1` ... `frame_20`) plus any fixed ones (`message_box`):
   bands from the outside in with their colour and width in GBA pixels on the side and
-  top edges, the page colour, and the text, shadow and arrow colours.
+  top edges, the page colour, and the text and shadow colours and the down arrow's fill and outline.
 - `dialogue` and `menus`: which style each kind of window uses, a style name or `"frame"`
   for the player's choice. In Emerald the dialogue box is always the message box frame
   (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);

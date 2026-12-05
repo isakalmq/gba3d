@@ -26,7 +26,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_1": {
    "bands": [
@@ -59,7 +60,8 @@
    "page": "#ffffff",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_2": {
    "bands": [
@@ -87,7 +89,8 @@
    "page": "#ffffff",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_3": {
    "bands": [
@@ -125,7 +128,8 @@
    "page": "#ffffff",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_4": {
    "bands": [
@@ -158,7 +162,8 @@
    "page": "#ffffff",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_5": {
    "bands": [
@@ -231,7 +236,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_6": {
    "bands": [
@@ -269,7 +275,8 @@
    "page": "#ffffff",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_7": {
    "bands": [
@@ -332,7 +339,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_8": {
    "bands": [
@@ -360,7 +368,8 @@
    "page": "#ffffff",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_9": {
    "bands": [
@@ -403,7 +412,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_10": {
    "bands": [
@@ -441,7 +451,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_11": {
    "bands": [
@@ -469,7 +480,8 @@
    "page": "#ffffff",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_12": {
    "bands": [
@@ -507,7 +519,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_13": {
    "bands": [
@@ -540,7 +553,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_14": {
    "bands": [
@@ -583,7 +597,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_15": {
    "bands": [
@@ -606,7 +621,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_16": {
    "bands": [
@@ -644,7 +660,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_17": {
    "bands": [
@@ -692,7 +709,8 @@
    "page": "#f8f8f0",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_18": {
    "bands": [
@@ -730,7 +748,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_19": {
    "bands": [
@@ -768,7 +787,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   },
   "frame_20": {
    "bands": [
@@ -801,7 +821,8 @@
    "page": "#f8f8f8",
    "ink": "#606060",
    "shadow": "#d0d0c8",
-   "arrow": "#606060"
+   "arrow": "#e00808",
+   "arrow_outline": "#606060"
   }
  }
 }

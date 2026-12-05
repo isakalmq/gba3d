@@ -25,7 +25,9 @@ public sealed class WindowStyle
     public Color Page { get; init; }
     public Color Ink { get; init; }
     public Color Shadow { get; init; }
+    /// <summary>The "more text" arrow at a page prompt: its fill and outline.</summary>
     public Color Arrow { get; init; }
+    public Color ArrowOutline { get; init; }
 
     /// <summary>The frame's thickness in GBA pixels (left/right, top/bottom).</summary>
     public Vector2 Thickness
@@ -43,7 +45,7 @@ public sealed class WindowStyle
     {
         Name = "plain",
         Bands = new[] { new Band(new Color("39414f"), 2, 2), new Band(new Color("d8dce0"), 1, 1) },
-        Page = new Color("fbfbf8"), Ink = new Color("3b3d45"), Shadow = new Color("d5d5cd"), Arrow = new Color("3b3d45"),
+        Page = new Color("fbfbf8"), Ink = new Color("3b3d45"), Shadow = new Color("d5d5cd"), Arrow = new Color("e00808"), ArrowOutline = new Color("3b3d45"),
     };
 
     /// <summary>Paint the frame and page into <paramref name="r"/>, <paramref name="px"/> screen
@@ -112,7 +114,7 @@ public sealed class WindowStyles
                 {
                     Name = name,
                     Bands = s.Bands.ConvertAll(b => new WindowStyle.Band(new Color(b.Color), b.Side, b.Top)),
-                    Page = new Color(s.Page), Ink = new Color(s.Ink), Shadow = new Color(s.Shadow), Arrow = new Color(s.Arrow),
+                    Page = new Color(s.Page), Ink = new Color(s.Ink), Shadow = new Color(s.Shadow), Arrow = new Color(s.Arrow), ArrowOutline = new Color(s.ArrowOutline),
                 };
         }
         catch (JsonException e) { GD.PushError($"{path}: {e.Message}"); }
@@ -134,7 +136,8 @@ public sealed class WindowStyles
         [JsonPropertyName("page")] public string Page { get; set; } = "ffffff";
         [JsonPropertyName("ink")] public string Ink { get; set; } = "404040";
         [JsonPropertyName("shadow")] public string Shadow { get; set; } = "d0d0d0";
-        [JsonPropertyName("arrow")] public string Arrow { get; set; } = "404040";
+        [JsonPropertyName("arrow")] public string Arrow { get; set; } = "e00808";
+        [JsonPropertyName("arrow_outline")] public string ArrowOutline { get; set; } = "404040";
     }
 
     sealed class BandJson

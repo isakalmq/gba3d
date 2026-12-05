@@ -64,7 +64,18 @@ def merge(side: list[tuple[int, int]], top: list[tuple[int, int]]) -> list[tuple
     return out
 
 
-def style(img: Image.Image, side_col: list[int], top_col: list[int], ink: str, shadow: str) -> dict:
+def arrow_colors(path: Path, pal: list[int]) -> tuple[str, str]:
+    """The text printer's down arrow (graphics/fonts/down_arrow.png): an outlined shape whose
+    pixels are indices into the text palette. Returns (fill, outline) in that palette."""
+    im = Image.open(path)
+    used = [im.getpixel((x, y)) for y in range(16) for x in range(im.width)]
+    outline = next(i for i in used if i != 0)              # the shape's first pixel is its edge
+    fill = max({i for i in used if i not in (0, outline)}, key=used.count)
+    return hexcolor(pal, fill), hexcolor(pal, outline)
+
+
+def style(img: Image.Image, side_col: list[int], top_col: list[int], ink: str, shadow: str,
+          arrow: tuple[str, str]) -> dict:
     pal = img.getpalette()
     side, top = runs(side_col), runs(top_col)
     page = side[-1][0]                 # the edge ends in the window's fill
@@ -75,7 +86,8 @@ def style(img: Image.Image, side_col: list[int], top_col: list[int], ink: str, s
         "page": hexcolor(pal, page),
         "ink": ink,
         "shadow": shadow,
-        "arrow": ink,                  # graphics/fonts/down_arrow.png is drawn in the text colours
+        "arrow": arrow[0],             # the "more text" arrow: fill and outline
+        "arrow_outline": arrow[1],
     }
 
 
@@ -92,16 +104,17 @@ def main() -> None:
     mb = Image.open(gfx / "message_box.png")
     px, pal = mb.load(), mb.getpalette()
     ink, shadow = hexcolor(pal, 2), hexcolor(pal, 3)
+    arrow = arrow_colors(args.pokeemerald / "graphics/fonts/down_arrow.png", pal)
     tile = lambda t: ((t % 7) * 8, (t // 7) * 8)
     (tx, ty), (lx, ly) = tile(4), tile(7)
     styles = {"message_box": style(mb, [px[lx + x, ly + 4] for x in range(8)] + [px[tx + 4, ty + 7]],
-                                   [px[tx + 4, ty + y] for y in range(8)], ink, shadow)}
+                                   [px[tx + 4, ty + y] for y in range(8)], ink, shadow, arrow)}
 
     # Frames 1-20 (sWindowFrames): 3x3 tiles, the middle tile is the window's inside.
     for n in range(1, FRAMES + 1):
         im = Image.open(gfx / f"{n}.png")
         px = im.load()
-        styles[f"frame_{n}"] = style(im, [px[x, 12] for x in range(12)], [px[12, y] for y in range(12)], ink, shadow)
+        styles[f"frame_{n}"] = style(im, [px[x, 12] for x in range(12)], [px[12, y] for y in range(12)], ink, shadow, arrow)
 
     out = {
         "_generated": "tools/gen_window_styles.py from pokeemerald graphics/text_window; do not edit",

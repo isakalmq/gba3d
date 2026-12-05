@@ -25,9 +25,9 @@ public partial class DialogueBox : GameWindow
         _page = text.Box();
         _menu = s.Menu is { Kind: "yesno", Items.Count: > 0 } m ? m : null;
         UpdateStyle();
-        // the game's down arrow at a page prompt; also once the last page is out, so it's
-        // clear the box is waiting to be closed
-        _arrow = text.Waiting || (!text.Printing && s.Menu == null);
+        // the game's down arrow, only at a page prompt (there's more text); the last page
+        // waits for A without one, as on the GBA
+        _arrow = text.Waiting;
         QueueRedraw();
     }
 
@@ -61,6 +61,25 @@ public partial class DialogueBox : GameWindow
         }
     }
 
+    /// <summary>The game's "more text" arrow (graphics/fonts/down_arrow.png): a block that
+    /// narrows to a point, filled and outlined in the style's arrow colours. <paramref name="w"/>
+    /// is its width, <paramref name="c"/> its centre.</summary>
+    void DrawMoreArrow(Vector2 c, float w)
+    {
+        Vector2[] Shape(float inset)
+        {
+            // the point's edges run at 45°, so the inner shape's shoulder rises to keep the outline even
+            float h = w / 2 - inset, top = -w / 2 + inset, shoulder = -inset * 0.414f, tip = w / 2 - inset * 1.414f;
+            return new[]
+            {
+                c + new Vector2(-h, top), c + new Vector2(h, top), c + new Vector2(h, shoulder),
+                c + new Vector2(0, tip), c + new Vector2(-h, shoulder),
+            };
+        }
+        DrawColoredPolygon(Shape(0), Style.ArrowOutline);
+        DrawColoredPolygon(Shape(w * 0.14f), Style.Arrow);
+    }
+
     public override void _Draw()
     {
         Layout();
@@ -71,8 +90,8 @@ public partial class DialogueBox : GameWindow
         if (_arrow)
         {
             float bob = MathF.Abs(MathF.Sin(Time.GetTicksMsec() / 1000f * 4.5f)) * Px * 2f;
-            var c = new Vector2(_box.End.X - Pad.X * 0.85f, _box.End.Y - Pad.Y - LineHeight * 0.35f + bob);
-            DrawTriangle(c, FontSize * 0.22f, down: true, Style.Arrow);
+            var c = new Vector2(_box.End.X - Pad.X * 0.85f, _box.End.Y - Pad.Y - LineHeight * 0.45f + bob);
+            DrawMoreArrow(c, FontSize * 0.8f);
         }
         if (_menu is { } m) DrawChoices(_menuBox, m.Items, m.Cursor);
     }
