@@ -134,7 +134,15 @@ public partial class CharacterModel : Node3D
         string anim;
         float speed;
         if (idle) { anim = "Idle"; speed = 1f; }
-        else if (t.Jump && _hasJump) { anim = "Jump"; speed = 1.6f; }
+        else if (t.Jump && _hasJump)
+        {
+            // the clip follows the jump itself, so it lands when the game does however long the
+            // clip is, and starts over for a jump straight after another
+            if (_player.CurrentAnimation != "Jump") _player.Play("Jump");
+            _player.SpeedScale = 0f;
+            _player.Seek(t.Progress(frame) * _player.CurrentAnimationLength, true);
+            return;
+        }
         else if (t.Duration <= 8) { anim = "Run"; speed = RunSpeed; }
         else { anim = "Walk"; speed = WalkSpeed; }
         if (_player.CurrentAnimation != anim) _player.Play(anim);

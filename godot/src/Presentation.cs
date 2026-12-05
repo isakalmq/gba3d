@@ -35,17 +35,29 @@ public sealed class Presentation
         /// <summary>Position in tiles at frame (fractional frames allowed).</summary>
         public Vector2 At(double frame)
         {
-            float t = Duration <= 0 ? 1f : Mathf.Clamp((float)((frame - StartFrame) / Duration), 0f, 1f);
-            return From.Lerp(To, t);
+            return From.Lerp(To, Progress(frame));
         }
 
-        /// <summary>0..1..0 arc during a ledge jump, for views that want a hop.</summary>
+        /// <summary>How far through its step the object is, 0..1.</summary>
+        public float Progress(double frame) =>
+            Duration <= 0 ? 1f : Mathf.Clamp((float)((frame - StartFrame) / Duration), 0f, 1f);
+
+        /// <summary>The height of a ledge jump, 0 on the ground and 1 at the top (12 px on the
+        /// GBA), for views that want a hop. It follows the GBA's own curve (sJumpY_High: one
+        /// entry per 2 frames of the 32), which rises fast, hangs, and lands a little early.</summary>
         public float Hop(double frame)
         {
             if (!Jump) return 0;
-            float t = Mathf.Clamp((float)((frame - StartFrame) / Duration), 0f, 1f);
-            return Mathf.Sin(t * Mathf.Pi);
+            float f = Progress(frame) * 32f;              // the game's sTimer
+            float k = (f - 1f) / 2f;                       // entry k is shown around frame 2k + 1
+            if (k < 0) return JumpY[0] * f;                // ease in from the ground over the first frame
+            int i = (int)k;
+            if (i >= JumpY.Length - 1) return JumpY[^1];
+            return Mathf.Lerp(JumpY[i], JumpY[i + 1], k - i);
         }
+
+        /// <summary>sJumpY_High (event_object_movement.c) over its 12 px peak.</summary>
+        static readonly float[] JumpY = Array.ConvertAll(new[] { 4, 6, 8, 10, 11, 12, 12, 12, 11, 10, 9, 8, 6, 4, 0, 0 }, v => v / 12f);
     }
 
     readonly Dictionary<int, Track> _tracks = new();
