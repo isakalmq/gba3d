@@ -265,6 +265,91 @@ Not certain from the sprites: what the blue-topped piles are (modelled as books)
 two white units by the machine are (modelled as lab equipment), and the ground floor's
 white box beside the TV (modelled as a low cabinet).
 
+### The Pokémon Center (LAYOUT_POKEMON_CENTER_1F: Oldale's and 14 other towns')
+
+14 x 9 tiles, the same layout in every town but Lavaridge, so `rooms/pokemon_center_1f.json`
+has Oldale's `game_map` and the others in `also_maps`: `room.py --game` writes the same
+placements for each. The back wall is rows 0-1 (Y = -1.5). The GBA cuts the room's four
+corners off diagonally; the shell keeps them square.
+
+| Piece | Script | Tiles (column, row) | Origin |
+|---|---|---|---|
+| room shell: orange panelled walls, the dotted floor with its Poké Ball | `house_shell.py` (`pokemon_center_1f_shell`) | | (0, 0, 0) |
+| potted plant | `potted_plant.py` (scale 1.25) | 1, 1 | (1.5, wall - back, 0) |
+| magazine shelf | `bookshelf.py` (scale 0.85) | 2-3, 1 | (3.0, wall - back, 0) |
+| counter, two Poké Balls and a pad on it | `pc_counter.py` | 4-9, 1-3 (a U against the wall) | (7.0, wall - back, 0) |
+| healing machine | `healing_machine.py` | 5-6, 1-2, behind the counter | (6.0, wall - back, 0) |
+| cabinet with an orange cross | `first_aid_cabinet.py` | 8, 1-2, behind the counter | (8.5, wall - back, 0) |
+| wall monitor | `wall_monitor.py` | on the wall over 7-8 | (7.75, wall, 0) |
+| Storage System PC | `pc_terminal.py` | 10, 1-2 | (10.5, wall - back, 0) |
+| map of Hoenn | `picture.py` (scale 1.7, lowered 0.85) | on the wall over 11-12 | (12.0, wall, -0.85) |
+| stools | `stool.py` (`stool_pink`, `stool_yellow`) | 1 and 2, 3; 10, 6-7; 11 and 12, 8 | |
+| glass table | `glass_table.py` | 11-12, 6-7 | (12.0, -7.0, 0) |
+| escalator up | `escalator.py` | 0-1, 5-7, out of the west wall | (0.95, -6.3, 0) |
+| exit mat | `rug.py` (`door_mat_orange`) | 6-7, 8 | (7.0, -8.5, 0) |
+
+Everything is flat colours except the floor (a texture `house_shell.py` draws from the
+layout's cells) and the reused shelf, plant and picture: no images were generated for it.
+What the white box with the orange cross behind the counter is isn't certain (modelled as
+a cabinet on a grey base with a keypad).
+
+### The Poké Mart (LAYOUT_MART: Oldale's and 12 other maps')
+
+11 x 8 tiles; `rooms/mart.json` has Oldale's `game_map` and the others in `also_maps`. The
+back wall is rows 0-1 (Y = -1.5); the GBA's cut-off corners are square here too.
+
+| Piece | Script | Tiles (column, row) | Origin |
+|---|---|---|---|
+| room shell: white walls, teal and orange bands, green octagon tiles | `house_shell.py` (`mart_shell`) | | (0, 0, 0) |
+| wall clock | `wall_clock.py` | on the wall over 1 | (1.5, wall, 0) |
+| drinks fridge, three glass doors | `drinks_fridge.py` | 3-5, 1 | (4.5, wall - back, 0) |
+| low shelves against the wall | `mart_shelf.py` (`mart_shelf_wall`) | 6-7 and 8-9, 1 | (7.0 / 9.0, wall - back, 0) |
+| potted plant | `potted_plant.py` (scale 1.25) | 10, 2-3 | (10.5, -3.4, 0) |
+| glass counter (an L) with the till | `mart_counter.py` | 0-1, 4 and 2, 2-4 | the L's corner, (2.5, -4.5, 0) |
+| free-standing shelves | `mart_shelf.py` (`mart_shelf_gondola`) | 6, 7 and 10, rows 4-6 | (6.5 / 7.5 / 10.5, -5.5, 0) |
+| exit mat | `rug.py` (`door_mat_mart`) | 3-4, 7 | (4.0, -7.5, 0) |
+
+All flat colours (the floor is a texture `house_shell.py` draws); no images generated.
+Glass is opaque in the Compatibility renderer, so the goods in the cases are drawn on their
+glass, and the fridge's bottles stand in front of a pale blue back instead of behind doors.
+
+### The shared houses (LAYOUT_HOUSE1, LAYOUT_HOUSE2: Oldale's two and 19 others)
+
+The Littleroot houses' boards and walls (`house_shell.py` `house1_shell`, 10 x 9, and
+`house2_shell`, 11 x 8), back wall at Y = -1.1 (row 2 is walkable, as in the bedrooms); `rooms/house1.json` and `rooms/house2.json`
+carry Oldale's `game_map` and the other maps with each layout in `also_maps`.
+
+| Piece | Script | HOUSE1 tiles | HOUSE2 tiles |
+|---|---|---|---|
+| display cabinet: rust-red case, glass doors over olive drawers | `dish_cabinet.py` (`display_cabinet`) | 0-1, 1 | 0-1, 1 |
+| chest of drawers, three small over two rows of two | `chest_of_drawers.py` | 2-3, 1 | |
+| TV on a taller cabinet | `tv.py` (`tv_tall`) | | 2, 1 |
+| window with a yellow valance / with peach curtains and a sheer | `window.py` (`window_valance` / `window_curtains`) | on the wall over 5 | on the wall over 5 |
+| kitchen chest, grey drawer fronts | `chest_of_drawers.py` (`chest_of_drawers_low`) | | 7, 1 |
+| kitchen counter, fridge | `kitchen_counter.py`, `fridge.py` | | 8-9 and 10, 1 |
+| peach rug, rounded corners | `rug.py` (`rug_house_orange`) | 1-7, 3-6 | |
+| table, no cloth | `dining_table.py` (`dining_table_bare`) | 2-3, 4-5 (a mug on it) | 5-6, 4-5 |
+| red chairs (scale 1.2) | `desk_chair.py` (`dining_chair_red`) | 4, rows 4-5 | 4 and 7, rows 4-5 |
+| potted trees (scale 0.95) | `potted_tree.py` | 8 and 9, 2; 9, 8 | 0 and 10, 7 |
+| exit mat | `rug.py` (`door_mat`) | 3-4, 8 | 3-4, 7 |
+
+The display cabinet, the TV and the tall chest of drawers are all 1.62 tall: the sprites
+draw them the same height. The kitchen chest (1.2) sits between them and the counter, as in
+the sprite. The potted tree follows the user's reference photo (a white pot, a crown of
+rosettes of small clay-like leaves, strings of leaves at its sides), its crown raised so the game camera sees the stem under it, as the sprite shows it.
+
+### The Pokémon Center's first floor (LAYOUT_POKEMON_CENTER_2F: the Cable Club, 16 maps)
+
+14 x 10 tiles; the ground floor's walls and dotted floor without the Poké Ball
+(`pokemon_center_2f_shell`), with two openings in the back wall (columns 5 and 9) that
+`glass_doorway.py` fills with closed sliding doors. Along row 3 the desks: `pc_counter.py`'s
+straight runs (`counter_run_1/2/3`) and low grey gates (`counter_gate`) at the doors, the
+Storage System PC (`pc_terminal`) at column 3 and a link machine (`link_machine.py`) at
+columns 8 and 12, each in front of a white pillar (`white_pillar.py`). The escalator down
+is the ground floor's; the potted plants and stools along row 9 are the lab's plant and the
+ground floor's stools. The GBA's faint Poké Ball and link-cable outlines on the floor are
+left out. Not in the demo (no warp to it yet).
+
 ### Totals
 
 | Room | Placements | Triangles | Draw surfaces | Texture MP | GLBs |
@@ -275,3 +360,5 @@ white box beside the TV (modelled as a low cabinet).
 | Birch's lab | 39 | 98k | 110 | 10.5 | 3.3 MB |
 
 The texture and GLB columns count each model once, however often the room places it.
+
+`tilecheck.py` was run on the Pokémon Center's two floors, the Mart and both houses: every interaction tile has a piece on it and no blocked tile is empty. What it still lists as floor pieces on walkable tiles is chairs, rugs and mats, the Center counter's wings and the Mart counter's L (both measured by their bounding box, so its empty corner counts).

@@ -1,0 +1,238 @@
+{
+  "map": "OldaleTown_PokemonCenter_2F",
+  "game_map": "OLDALE_TOWN_POKEMON_CENTER_2F",
+  "also_maps": [
+    "BATTLE_FRONTIER_POKEMON_CENTER_2F",
+    "DEWFORD_TOWN_POKEMON_CENTER_2F",
+    "EVER_GRANDE_CITY_POKEMON_CENTER_2F",
+    "FALLARBOR_TOWN_POKEMON_CENTER_2F",
+    "FORTREE_CITY_POKEMON_CENTER_2F",
+    "LAVARIDGE_TOWN_POKEMON_CENTER_2F",
+    "LILYCOVE_CITY_POKEMON_CENTER_2F",
+    "MAUVILLE_CITY_POKEMON_CENTER_2F",
+    "MOSSDEEP_CITY_POKEMON_CENTER_2F",
+    "PACIFIDLOG_TOWN_POKEMON_CENTER_2F",
+    "PETALBURG_CITY_POKEMON_CENTER_2F",
+    "RUSTBORO_CITY_POKEMON_CENTER_2F",
+    "SLATEPORT_CITY_POKEMON_CENTER_2F",
+    "SOOTOPOLIS_CITY_POKEMON_CENTER_2F",
+    "VERDANTURF_TOWN_POKEMON_CENTER_2F",
+    "EVER_GRANDE_CITY_POKEMON_LEAGUE_2F"
+  ],
+  "size": [
+    14,
+    10
+  ],
+  "wall_y": -1.5,
+  "player_tile": [
+    7,
+    6
+  ],
+  "notes": "LAYOUT_POKEMON_CENTER_2F, the Cable Club, shared by every Pokémon Center (also_maps from the decomp's map.json files). Rows 0-1 are the back wall seen face-on (Y = -1.5), with the doors to the Union Room and Trade Center at columns 5 and 9. The desks run along row 3; the attendants stand behind them in row 2.",
+  "pieces": [
+    {
+      "name": "pokemon_center_2f_shell",
+      "at": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "glass_doorway",
+      "at": [
+        5.5,
+        "wall",
+        0
+      ]
+    },
+    {
+      "name": "glass_doorway",
+      "at": [
+        9.5,
+        "wall",
+        0
+      ]
+    },
+    {
+      "name": "white_pillar",
+      "at": [
+        3.5,
+        -2.1,
+        0
+      ]
+    },
+    {
+      "name": "white_pillar",
+      "at": [
+        8.5,
+        -2.1,
+        0
+      ]
+    },
+    {
+      "name": "white_pillar",
+      "at": [
+        12.5,
+        -2.1,
+        0
+      ]
+    },
+    {
+      "name": "counter_run_3",
+      "at": [
+        1.5,
+        -3.45,
+        0
+      ]
+    },
+    {
+      "name": "pc_terminal",
+      "at": [
+        3.5,
+        -3.6,
+        0
+      ]
+    },
+    {
+      "name": "counter_run_1",
+      "at": [
+        4.48,
+        -3.45,
+        0
+      ]
+    },
+    {
+      "name": "counter_gate",
+      "at": [
+        5.5,
+        -3.45,
+        0
+      ]
+    },
+    {
+      "name": "counter_run_2",
+      "at": [
+        7.0,
+        -3.45,
+        0
+      ]
+    },
+    {
+      "name": "link_machine",
+      "at": [
+        8.5,
+        -3.9,
+        0
+      ]
+    },
+    {
+      "name": "counter_gate",
+      "at": [
+        9.5,
+        -3.45,
+        0
+      ]
+    },
+    {
+      "name": "counter_run_2",
+      "at": [
+        11.0,
+        -3.45,
+        0
+      ]
+    },
+    {
+      "name": "link_machine",
+      "at": [
+        12.5,
+        -3.9,
+        0
+      ]
+    },
+    {
+      "name": "escalator",
+      "at": [
+        0.95,
+        -6.4,
+        0
+      ]
+    },
+    {
+      "name": "stool_yellow",
+      "at": [
+        3.5,
+        -9.45,
+        0
+      ]
+    },
+    {
+      "name": "potted_plant",
+      "at": [
+        5.5,
+        -9.45,
+        0
+      ],
+      "scale": 1.25
+    },
+    {
+      "name": "potted_plant",
+      "at": [
+        6.5,
+        -9.45,
+        0
+      ],
+      "scale": 1.25
+    },
+    {
+      "name": "stool_yellow",
+      "at": [
+        7.5,
+        -9.45,
+        0
+      ]
+    },
+    {
+      "name": "stool_pink",
+      "at": [
+        8.5,
+        -9.45,
+        0
+      ]
+    },
+    {
+      "name": "potted_plant",
+      "at": [
+        9.5,
+        -9.45,
+        0
+      ],
+      "scale": 1.25
+    },
+    {
+      "name": "potted_plant",
+      "at": [
+        10.5,
+        -9.45,
+        0
+      ],
+      "scale": 1.25
+    },
+    {
+      "name": "stool_pink",
+      "at": [
+        11.5,
+        -9.45,
+        0
+      ]
+    },
+    {
+      "name": "stool_yellow",
+      "at": [
+        12.5,
+        -9.45,
+        0
+      ]
+    }
+  ]
+}

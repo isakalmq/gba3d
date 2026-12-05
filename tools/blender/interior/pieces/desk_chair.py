@@ -38,6 +38,7 @@ NAME, V = kit.variant({
     "desk_chair": dict(fabric=None, piping="#c9783f"),
     "desk_chair_purple": dict(fabric="#bda5e7", piping="#947bb5"),   # May's room
     "dining_chair": dict(fabric="#b5ff6b", piping="#8cc64a"),        # the 1F tables, the lab
+    "dining_chair_red": dict(fabric="#e25e4a", piping="#b8443a"),    # the shared houses' tables
 })
 if V["fabric"] is None:
     FABRIC = kit.material("chair_fabric", tex="chair_fabric.jpg", bump=1.2, rough=0.88)

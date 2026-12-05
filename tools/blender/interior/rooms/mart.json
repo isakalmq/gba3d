@@ -1,0 +1,119 @@
+{
+  "map": "OldaleTown_Mart",
+  "game_map": "OLDALE_TOWN_MART",
+  "also_maps": [
+    "BATTLE_FRONTIER_MART",
+    "FALLARBOR_TOWN_MART",
+    "FORTREE_CITY_MART",
+    "LAVARIDGE_TOWN_MART",
+    "LILYCOVE_CITY_UNUSED_MART",
+    "MAUVILLE_CITY_MART",
+    "MOSSDEEP_CITY_MART",
+    "PETALBURG_CITY_MART",
+    "RUSTBORO_CITY_MART",
+    "SLATEPORT_CITY_MART",
+    "SOOTOPOLIS_CITY_MART",
+    "VERDANTURF_TOWN_MART"
+  ],
+  "size": [
+    11,
+    8
+  ],
+  "wall_y": -1.5,
+  "player_tile": [
+    4,
+    6
+  ],
+  "notes": "LAYOUT_MART, shared by every town's Poké Mart: game_map is Oldale's, also_maps the other maps with this layout (from the decomp's map.json files). Rows 0-1 are the back wall seen face-on; the wall stands half a tile into row 1 (Y = -1.5). The counter's origin is the corner of its L, tile (2, 4).",
+  "pieces": [
+    {
+      "name": "mart_shell",
+      "at": [
+        0.0,
+        0.0,
+        0.0
+      ]
+    },
+    {
+      "name": "wall_clock",
+      "at": [
+        1.5,
+        "wall",
+        0.0
+      ]
+    },
+    {
+      "name": "drinks_fridge",
+      "at": [
+        4.5,
+        null,
+        0.0
+      ]
+    },
+    {
+      "name": "mart_shelf_wall",
+      "at": [
+        7.0,
+        null,
+        0.0
+      ]
+    },
+    {
+      "name": "mart_shelf_wall",
+      "at": [
+        9.0,
+        null,
+        0.0
+      ]
+    },
+    {
+      "name": "potted_plant",
+      "at": [
+        10.5,
+        -3.4,
+        0.0
+      ],
+      "scale": 1.25
+    },
+    {
+      "name": "mart_counter",
+      "at": [
+        2.5,
+        -4.5,
+        0.0
+      ]
+    },
+    {
+      "name": "mart_shelf_gondola",
+      "at": [
+        6.5,
+        -5.6,
+        0.0
+      ]
+    },
+    {
+      "name": "mart_shelf_gondola",
+      "at": [
+        7.5,
+        -5.6,
+        0.0
+      ]
+    },
+    {
+      "name": "mart_shelf_gondola",
+      "at": [
+        10.5,
+        -5.6,
+        0.0
+      ]
+    },
+    {
+      "name": "door_mat_mart",
+      "at": [
+        4.0,
+        -7.5,
+        0.0
+      ]
+    }
+  ]
+}

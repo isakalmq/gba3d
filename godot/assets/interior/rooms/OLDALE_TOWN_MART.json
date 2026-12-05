@@ -1,0 +1,27 @@
+{
+  "map": "OLDALE_TOWN_MART",
+  "source": "tools/blender/interior/rooms/mart.json",
+  "floor_shade": {
+    "image": "OLDALE_TOWN_MART_floor.png",
+    "rect": [
+      0.0,
+      1.5,
+      11.0,
+      8.0
+    ],
+    "height": 0.004
+  },
+  "pieces": [
+    {"name": "mart_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
+    {"name": "wall_clock", "position": [1.5, 0.0, 1.5], "yaw": 0},
+    {"name": "drinks_fridge", "position": [4.5, 0.0, 1.805], "yaw": 0},
+    {"name": "mart_shelf_wall", "position": [7.0, 0.0, 1.84], "yaw": 0},
+    {"name": "mart_shelf_wall", "position": [9.0, 0.0, 1.84], "yaw": 0},
+    {"name": "potted_plant", "position": [10.5, 0.0, 3.4], "yaw": 0, "scale": 1.25},
+    {"name": "mart_counter", "position": [2.5, 0.0, 4.5], "yaw": 0},
+    {"name": "mart_shelf_gondola", "position": [6.5, 0.0, 5.6], "yaw": 0},
+    {"name": "mart_shelf_gondola", "position": [7.5, 0.0, 5.6], "yaw": 0},
+    {"name": "mart_shelf_gondola", "position": [10.5, 0.0, 5.6], "yaw": 0},
+    {"name": "door_mat_mart", "position": [4.0, 0.0, 7.5], "yaw": 0}
+  ]
+}

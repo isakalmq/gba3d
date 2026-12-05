@@ -3,7 +3,8 @@
 #
 #   blender -b --factory-startup -P tools/blender/interior/pieces/tv.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/interior/tv.glb. tools/blender/interior/preview.py renders it for
+# writes godot/assets/interior/tv.glb (--variant tv_tall: on a taller cabinet, 1.1 times the
+# size, for the shared houses). tools/blender/interior/preview.py renders it for
 # review (use --wall). Conventions are in tools/blender/interior/README.md.
 #
 # Read off the sprite (16 x 27 px): a dark slate body with a light grey top, a grey screen
@@ -27,6 +28,12 @@ import bmesh
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
+NAME, V = kit.variant({
+    "tv": dict(cab_top=0.51, scale=1.0),
+    # the shared houses' TV (LAYOUT_HOUSE2 column 2): the same set on a taller cabinet, a
+    # little bigger, 1.62 tall like the display cabinet and chest of drawers beside it
+    "tv_tall": dict(cab_top=0.68, scale=1.1),
+})
 kit.reset()
 OUT, BLEND = kit.cli()
 
@@ -124,7 +131,7 @@ def add(ob, grained=True):
 
 
 # -- cabinet: as wide as the set, as in the sprite ------------------------------------------
-CAB_TOP = 0.51
+CAB_TOP = V["cab_top"]
 for x in (-0.36, 0.36):
     for y in (-0.25, 0.25):
         add(kit.cylinder("foot", 0.035, 0.045, (x, y, 0.0225), foot, segments=16, bevel=0.008), False)
@@ -138,13 +145,14 @@ for sx in (-1, 1):
     parts.append(door)
     # a slim chrome pull next to the middle divider
     hx = 0.05 * sx
-    add(kit.box("pull", (0.014, 0.016, 0.1), (hx, -0.336, 0.31), chrome, bevel=0.005), False)
-    add(kit.box("pull_post", (0.01, 0.014, 0.012), (hx, -0.328, 0.355), chrome), False)
-    add(kit.box("pull_post", (0.01, 0.014, 0.012), (hx, -0.328, 0.265), chrome), False)
+    pz = CAB_TOP - 0.2
+    add(kit.box("pull", (0.014, 0.016, 0.1), (hx, -0.336, pz), chrome, bevel=0.005), False)
+    add(kit.box("pull_post", (0.01, 0.014, 0.012), (hx, -0.328, pz + 0.045), chrome), False)
+    add(kit.box("pull_post", (0.01, 0.014, 0.012), (hx, -0.328, pz - 0.045), chrome), False)
 
 # -- television: a 4:3 set, its body nearly square, a deep tube housing behind ----------------
 add(kit.box_minmax("plinth", (-0.27, -0.19, CAB_TOP - 0.005), (0.27, 0.2, CAB_TOP + 0.03), grey, bevel=0.012))
-B0, B1 = CAB_TOP + 0.03, 1.28            # front body, bottom and top: 0.80 wide, 0.74 tall
+B0, B1 = CAB_TOP + 0.03, CAB_TOP + 0.77            # front body, bottom and top: 0.80 wide, 0.74 tall
 FRONT = -0.25
 add(kit.box_minmax("body", (-0.40, FRONT, B0), (0.40, 0.04, B1), slate, bevel=0.05))
 add(loft("tube", 0.03, (-0.36, 0.36, B0 + 0.05, B1 - 0.05), 0.34, (-0.21, 0.21, B0 + 0.16, B1 - 0.20),
@@ -157,13 +165,13 @@ for k in range(6):
 
 # the screen in a raised bezel: the opening is exactly 4:3 (0.60 x 0.45), the glass behind
 # it 4:3 too so the texture isn't stretched
-SZ = 0.96                                # screen centre height
+SZ = CAB_TOP + 0.45                      # screen centre height
 SCREEN_W, SCREEN_H = 0.60, 0.45
 add(ring("bezel", (0.68, 0.53, 0.06), (SCREEN_W, SCREEN_H, 0.04), 0.025, frame, FRONT - 0.0005, SZ), False)
 parts.append(bulge("screen", 0.624, 0.468, FRONT - 0.002, 0.028, SZ, screen_m))
 
 # controls under the screen: a power button with its LED, two channel buttons, speaker slots
-BZ = 0.643
+BZ = CAB_TOP + 0.133
 add(kit.cylinder("power", 0.019, 0.02, (-0.07, FRONT - 0.006, BZ), button, segments=20, axis="Y", bevel=0.005), False)
 add(kit.cylinder("led", 0.006, 0.01, (-0.115, FRONT - 0.002, BZ), led, segments=12, axis="Y"), False)
 for x in (0.02, 0.065):
@@ -175,5 +183,9 @@ for sx in (-1, 1):
 for ob in plastic:
     kit.uv_box(ob, scale=0.5)
 
-tv = kit.join(parts, "tv")
-kit.export([tv], "tv", OUT, BLEND)
+tv = kit.join(parts, NAME)
+if V["scale"] != 1.0:
+    kit.apply_transforms(tv)            # scale about the origin, not the joined object's
+    tv.scale = (V["scale"],) * 3
+    kit.apply_transforms(tv)
+kit.export([tv], NAME, OUT, BLEND)

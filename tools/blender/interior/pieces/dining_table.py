@@ -31,6 +31,9 @@ import kit  # noqa: E402
 NAME, V = kit.variant({
     "dining_table_pink": dict(cloth="#f7ceef", hang="#d67bad"),
     "dining_table_yellow": dict(cloth="#efef8c", hang="#cea542"),
+    # the shared houses' table (LAYOUT_HOUSE1 / HOUSE2): no cloth, its top painted the
+    # sprite's pale yellow (#f6f6a4) over the same olive legs
+    "dining_table_bare": dict(cloth=None, top="#ece6a0"),
 })
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -46,7 +49,7 @@ CLOTH_T = 0.006
 BORDER = 0.07               # where the lace runs, in from the cloth's edge (units)
 
 WOOD = "desk_wood.jpg"
-top_m = kit.material("table_top", tex=WOOD, tint=kit.matched_tint(WOOD, "#d8d2b2"), rough=0.45, bump=1.2)
+top_m = kit.material("table_top", tex=WOOD, tint=kit.matched_tint(WOOD, V.get("top", "#d8d2b2")), rough=0.45, bump=1.2)
 leg_m = kit.material("table_leg", tex=WOOD, tint=kit.matched_tint(WOOD, "#ad8c39"), rough=0.5, bump=1.2)
 
 
@@ -79,7 +82,7 @@ def cloth_texture():
     return path
 
 
-cloth_m = kit.material("table_cloth", tex=cloth_texture(), rough=0.9, bump=0.8)
+cloth_m = kit.material("table_cloth", tex=cloth_texture(), rough=0.9, bump=0.8) if V["cloth"] else None
 
 parts = []
 
@@ -107,6 +110,12 @@ for name, lo, hi in [("apron_f", (-TW / 2 + IN, -TD / 2 + IN, TOP - SLAB - APRON
                      ("apron_l", (-TW / 2 + IN, -TD / 2 + IN, TOP - SLAB - APRON), (-TW / 2 + IN + 0.025, TD / 2 - IN, TOP - SLAB)),
                      ("apron_r", (TW / 2 - IN - 0.025, -TD / 2 + IN, TOP - SLAB - APRON), (TW / 2 - IN, TD / 2 - IN, TOP - SLAB))]:
     wood(kit.box_minmax(name, lo, hi, leg_m))
+
+
+if V["cloth"] is None:                      # the bare table
+    table = kit.join(parts, NAME)
+    kit.export([table], NAME, OUT, BLEND)
+    sys.exit(0)
 
 
 # -- the cloth: a square laid diagonally, draped over the edges ---------------------------------
