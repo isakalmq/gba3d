@@ -19,6 +19,12 @@ public partial class GameSession : Node
     public string? StatePath { get; set; }
     public bool IsDemo { get; private set; }
 
+    /// <summary>How the game's windows look (from the game's data), and which frame they use:
+    /// the player's FRAME option, unless <see cref="WindowFrameOverride"/> forces one.</summary>
+    public WindowStyles Windows { get; private set; } = new();
+    public int? WindowFrameOverride { get; set; }
+    public int WindowFrame => WindowFrameOverride ?? Snapshot.WindowFrame;
+
     /// <summary>Recent intents (newest first) and events, for the HUD.</summary>
     public LinkedList<Intent> RecentIntents { get; } = new();
     public LinkedList<string> RecentEvents { get; } = new();
@@ -39,6 +45,7 @@ public partial class GameSession : Node
             if (state != null && File.Exists(state)) Host.LoadState(File.ReadAllBytes(state));
         }
         Presentation.Reset(Host.Snapshot);
+        Windows = WindowStyles.Load(Host.Data.GameCode);
     }
 
     public Intent Submit(Intent intent)

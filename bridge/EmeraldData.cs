@@ -14,7 +14,7 @@ public static class G
 {
     public const int MapOffset = 7;   // map buffer coords = map coords + 7
     public const int ObjectEventsCount = 16, ObjectEventSize = 0x24;
-    public const int NumTasks = 16, TaskSize = 0x28;
+    public const int NumTasks = 16, TaskSize = 0x28, TaskData = 8;   // struct Task: func, isActive, prev, next, priority, s16 data[16]
     public const int GridMetatileMask = 0x03FF, GridCollisionMask = 0x0C00, GridElevationShift = 12, GridUndefined = 0x03FF;
     public const int MetatilesInPrimary = 512, MetatilesTotal = 1024;
     public const int ElevationTransition = 0, ElevationDefault = 3, ElevationMultiLevel = 15;
@@ -48,6 +48,13 @@ public sealed class EmeraldData
     public IReadOnlyDictionary<int, string> GfxNames { get; }
     public IReadOnlyDictionary<(int group, int num), string> Maps { get; }
     public IReadOnlyDictionary<int, string> Charmap { get; }
+    /// <summary>Start menu item labels by action id; "{PLAYER}" is the player's name.</summary>
+    public IReadOnlyList<string> StartMenuActions { get; }
+    /// <summary>The addresses of the start menu items' callbacks (in gMenuCallback once an
+    /// item is chosen, until it opens what it opens or closes the menu).</summary>
+    public IReadOnlySet<uint> StartMenuCallbacks { get; }
+    /// <summary>The yes/no menu's two answers.</summary>
+    public IReadOnlyList<string> YesNo { get; }
     readonly Dictionary<uint, string> _codeNames;
 
     EmeraldData(JsonElement root)
@@ -69,6 +76,9 @@ public sealed class EmeraldData
         }, p => p.Value.GetString()!);
         Charmap = root.GetProperty("charmap").EnumerateObject()
             .ToDictionary(p => Convert.ToInt32(p.Name, 16), p => p.Value.GetString()!);
+        StartMenuActions = root.GetProperty("start_menu_actions").EnumerateArray().Select(e => e.GetString()!).ToList();
+        StartMenuCallbacks = root.GetProperty("start_menu_callbacks").EnumerateArray().Select(e => Sym[e.GetString()!]).ToHashSet();
+        YesNo = root.GetProperty("yes_no").EnumerateArray().Select(e => e.GetString()!).ToList();
         _codeNames = Sym.Where(kv => kv.Value is >= 0x08000000 and < 0x0A000000)
             .GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);
     }

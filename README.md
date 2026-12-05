@@ -70,6 +70,7 @@ bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, e
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
+tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
@@ -88,6 +89,10 @@ git -C pokeemerald fetch --depth 1 origin symbols && git -C pokeemerald show FET
 python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 ```
 
+The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the
+dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:
+`python3 tools/gen_window_styles.py pokeemerald` (needs Pillow).
+
 ## Credits
 
 - 3D nature models (trees, flowers, bushes, grass, sign): the
@@ -96,6 +101,8 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 - Animated characters (the player and NPCs): the
   [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
   by Quaternius, CC0 (`godot/assets/quaternius_characters/License.txt`).
+- Dialogue font: [Nunito](https://github.com/googlefonts/nunito) by Vernon Adams and the
+  Nunito Project Authors, SIL Open Font License 1.1 (`godot/assets/fonts/OFL.txt`).
 - Littleroot's house: modelled for this project after the GBA original,
   built from code by `tools/blender/littleroot_house.py` (`godot/assets/littleroot/`).
 - Interior furniture (Brendan's room): modelled for this project after the GBA original,
