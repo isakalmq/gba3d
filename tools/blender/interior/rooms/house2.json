@@ -1,0 +1,159 @@
+{
+  "map": "OldaleTown_House2",
+  "game_map": "OLDALE_TOWN_HOUSE2",
+  "also_maps": [
+    "FALLARBOR_TOWN_MOVE_RELEARNERS_HOUSE",
+    "LILYCOVE_CITY_HOUSE3",
+    "LILYCOVE_CITY_MOVE_DELETERS_HOUSE",
+    "MAUVILLE_CITY_HOUSE1",
+    "MOSSDEEP_CITY_HOUSE1",
+    "MOSSDEEP_CITY_HOUSE3",
+    "PETALBURG_CITY_WALLYS_HOUSE",
+    "ROUTE111_WINSTRATE_FAMILYS_HOUSE",
+    "ROUTE123_BERRY_MASTERS_HOUSE",
+    "SLATEPORT_CITY_HOUSE",
+    "VERDANTURF_TOWN_FRIENDSHIP_RATERS_HOUSE"
+  ],
+  "size": [
+    11,
+    8
+  ],
+  "wall_y": -1.1,
+  "player_tile": [
+    4,
+    6
+  ],
+  "notes": "LAYOUT_HOUSE2, shared by 12 houses (also_maps from the decomp's map.json files). Rows 0-1 are the back wall seen face-on; the wall stands half a tile into row 1 (Y = -1.5). The furniture is the Littleroot houses' wherever the GBA draws the same thing. The display cabinet, the TV (tv_tall) and the tall chest of drawers are all 1.62 tall, as the sprites draw them the same height; the kitchen chest sits between the counter and them. The chairs are scaled up 1.2 to fill their tiles as the sprites do; the trees 0.95, so two side by side don't overlap. The back wall stands at Y = -1.1, as in the bedrooms: row 2 is walkable, so the deepest pieces (the TV, the fridge) end on its edge. The trees stand on the blocked tiles of the map (HOUSE1 (8,2), (9,2) and (9,8); HOUSE2 (0,7) and (10,7)); tilecheck.py agrees.",
+  "pieces": [
+    {
+      "name": "house2_shell",
+      "at": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "display_cabinet",
+      "at": [
+        0.98,
+        null,
+        0
+      ]
+    },
+    {
+      "name": "tv_tall",
+      "at": [
+        2.5,
+        null,
+        0
+      ]
+    },
+    {
+      "name": "window_curtains",
+      "at": [
+        5.5,
+        "wall",
+        0
+      ]
+    },
+    {
+      "name": "chest_of_drawers_low",
+      "at": [
+        7.5,
+        null,
+        0
+      ]
+    },
+    {
+      "name": "kitchen_counter",
+      "at": [
+        9.0,
+        null,
+        0
+      ]
+    },
+    {
+      "name": "fridge",
+      "at": [
+        10.5,
+        null,
+        0
+      ]
+    },
+    {
+      "name": "dining_table_bare",
+      "at": [
+        6.0,
+        -5.0,
+        0
+      ]
+    },
+    {
+      "name": "dining_chair_red",
+      "at": [
+        4.5,
+        -4.5,
+        0
+      ],
+      "turn": -90,
+      "scale": 1.2
+    },
+    {
+      "name": "dining_chair_red",
+      "at": [
+        4.5,
+        -5.5,
+        0
+      ],
+      "turn": -90,
+      "scale": 1.2
+    },
+    {
+      "name": "dining_chair_red",
+      "at": [
+        7.5,
+        -4.5,
+        0
+      ],
+      "turn": 90,
+      "scale": 1.2
+    },
+    {
+      "name": "dining_chair_red",
+      "at": [
+        7.5,
+        -5.5,
+        0
+      ],
+      "turn": 90,
+      "scale": 1.2
+    },
+    {
+      "name": "potted_tree",
+      "at": [
+        0.5,
+        -7.5,
+        0
+      ],
+      "scale": 0.95
+    },
+    {
+      "name": "potted_tree",
+      "at": [
+        10.5,
+        -7.5,
+        0
+      ],
+      "scale": 0.95
+    },
+    {
+      "name": "door_mat",
+      "at": [
+        4.0,
+        -7.5,
+        0
+      ]
+    }
+  ]
+}

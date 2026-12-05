@@ -1,0 +1,95 @@
+# Overworld models
+
+Outdoor models for the 3D layer, built from code in Blender like the interior pieces: the
+props that stand all over Hoenn's towns and routes, and Littleroot's lab. They share
+`../interior/kit.py` and `../interior/preview.py`, and follow the style, conventions and
+colour rules in `../interior/README.md`. The Littleroot house (`../littleroot_house.py`)
+is the older model they stand beside: flat colours from the GBA palette and real roof
+tiles as geometry.
+
+```
+tree.py       the General tileset's round tree               -> godot/assets/overworld/tree.glb
+flowers.py    a flower bed tile (metatile 0x004)             -> godot/assets/overworld/flowers.glb
+sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
+birch_lab.py  Professor Birch's lab, Littleroot's 7x5 block  -> godot/assets/littleroot/birch_lab.glb
+poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 blocks (--variant pokemon_center|poke_mart)
+                                                             -> godot/assets/overworld/pokemon_center.glb, poke_mart.glb
+oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
+```
+
+```bash
+blender -b --factory-startup -P tools/blender/overworld/sign.py          # -> godot/assets/overworld/sign.glb
+blender -b --factory-startup -P tools/blender/interior/preview.py -- godot/assets/overworld/sign.glb /tmp/sign \
+    --outdoor --grid 0,0 --ref crop.png [--no-player] [--views game,hero,front,top,side]
+make godot GODOT=godot                                                   # import into the project
+```
+
+`--outdoor` renders on grass tiles in the GBA's grass colour (#73c6a5), lit by a sun from
+World3D's direction and a sky, so an unshaded horizontal surface comes out at about its
+sRGB colour. `--grid X,Y` lines the tiles up with the piece's own: `0,0` for a one-tile
+piece, `0,0.5` for the lab, `0.5,-0.15` for a tree.
+
+## How the game places them
+
+Not with a room file: `World3D` dresses the features `MapFeatures` finds in the map grid
+(`docs/godot-client.md`, "Nature props" and "Buildings").
+
+| Model | Where | Origin |
+|---|---|---|
+| `tree` | one per 2x2 tree block, between its two trunk tiles, 0.35 into the trunk row; any turn, size 0.97-1.07 (smaller opens gaps in a forest) | the trunk's base |
+| `flowers` | one per flower tile; any turn, size 0.95-1.05 | the tile's centre |
+| `sign` | one per sign tile, facing south | the tile's centre |
+| `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
+| `pokemon_center`, `poke_mart`, `oldale_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
+
+The props (tree, flowers, sign) are drawn as one MultiMesh per model, made from the first
+mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
+per material), with a strict triangle budget, since hundreds of trees are drawn at once.
+The lab is placed as a whole scene, like the house: the building is one mesh and its chimney
+another, so only the chimney carries the UVs its cement texture needs.
+
+## Budget
+
+| Model | Triangles | Materials | Textures |
+|---|---|---|---|
+| tree | at most 1,500 | 3 | none |
+| flowers | at most 1,200 | 4 | none |
+| sign | at most 1,500 | 6 | none |
+| building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
+
+## Littleroot Town around the lab
+
+`../interior/rooms/littleroot_town.json` puts the lab, its sign and flower bed, and the
+trees of the GBA screen around the lab door together for review. Trees include the row-21
+trees of the border forest. `room.py` renders it from the game camera next to the
+screenshot:
+
+```bash
+blender -b --factory-startup -P tools/blender/interior/room.py -- tools/blender/interior/rooms/littleroot_town.json \
+    /tmp/town --ref screenshot.png --views game,hero
+```
+
+The lab block is metatiles 0x20C-0x24B of the Petalburg secondary tileset (columns 3-9, rows
+12-16 of `data/layouts/LittlerootTown/map.bin`), with the door at (7, 16), the sign at
+(6, 17) and the flower bed at (3-5, 17-18). The sandy patch at (7, 17), in front of the
+door, is metatile 0x201, which the game also puts in front of both houses; it is not
+modelled yet.
+
+## Oldale Town
+
+Oldale's blocks (`data/layouts/OldaleTown/map.bin`): the Pokémon Center at columns 5-8,
+rows 13-16 (door (6, 16)), the Mart at 13-16, 3-6 (door (14, 6)), and two houses at 4-7,
+4-7 and 14-17, 13-16 (doors (5, 7) and (15, 16)). The Center and Mart blocks are the
+General tileset's, so `MapFeatures` finds them in every town by their middle rows (the
+roof row and bottom corners differ: Oldale's Center has Petalburg-tileset roof corners,
+Rustboro's and Fallarbor's their own). They are modelled shallower than their three
+building rows (Y -1.5 .. 1.0) with high eaves, like the lab, so that from the game camera
+the wall, roof band and top take the sprite's share of the block and the back eave ends
+about at its top. The Center's barrel vault rises a little above the block, as the lab's
+roof does. Each roof is one colour and material: the sprite's lighter tops and darker band
+are light, left to the renderer. Its corrugation is grooves pressed in every 4 sprite pixels,
+front to back, the same on both buildings and on the Center's vault, and the line round the
+band is one more groove; the Poké Ball is a disc on the band with the ball painted on.
+
+The demo (`FakeEmerald.Demo`) has a Center, a Mart and an Oldale house along the top of
+its Route 101, with their real metatiles.

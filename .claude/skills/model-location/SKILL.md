@@ -72,17 +72,32 @@ From the arguments and the user's message:
   - Check what really spans the room. In Brendan's room every board runs from wall to
     wall, and the dark dashes are board gaps, not nails.
   - Drawn-in shadows are left to the lighting.
+- **Find the interaction tiles before placing anything.** Be extra careful here: the game
+  acts by tile, so a book, PC, sign or machine modelled one tile off breaks the room.
+  Read the map's `bg_events`, `object_events` and `coord_events` in the decomp's
+  `data/maps/<Map>/map.json`, its collision in `data/layouts/<Layout>/map.bin` (bits
+  10-11) and its tiles' behaviours (TVs and the region map are behaviours, not events);
+  `tilecheck.py --fetch` lists them all. Don't place interactive objects from the
+  screenshot alone: its 3/4 view draws tops a row above their tiles, and grid overlays can
+  be off by one. Follow the README's "Interaction tiles".
 
 ### 3. Plan the room
 
 - Write `tools/blender/interior/rooms/<map_snake_case>.json`: size, `wall_y`,
   `player_tile` and one entry per piece, following the README's conventions.
+  - Add an `interactions` note listing each event and its tile, and centre the
+    interactive part of each piece on its tile (a note on that placement says so).
+  - Floor pieces cover the blocked tiles and leave walkable ones clear. Once the room is
+    exported, run `tilecheck.py rooms/<room>.json --fetch`: every interaction tile must
+    have its piece on it, and fix or explain each other line it prints.
   - On the GBA the top rows of an interior are the back wall seen face-on, so the 3D wall
     stands where the floor starts.
   - Heights: desk top 0.75, walls 2.5 high, pictures hung at about 1.6.
-  - Put the back wall half a tile into the last wall row (Brendan's room: Y = -1.5, not -2),
-    so the 3D player walking along the furniture stays clear of it. The GBA draws the player
-    over the furniture; a solid 3D figure seen from the game camera overlaps it instead.
+  - Put the back wall where the furniture against it ends on the edge of the first walkable
+    row (Brendan's room: Y = -1.1, so the TV ends at -2.0; the ground floors' kitchen: -2.0,
+    as row 2 is blocked there). The GBA draws the player over the furniture; a solid 3D
+    figure walking along it overlaps furniture that reaches into a walkable row, and floor
+    the map blocks looks walkable if nothing covers it.
 - **Reuse existing models first, but only if they look like the sprite.** For each object, look through
   `tools/blender/interior/pieces/` and `godot/assets/interior/`, as well as
   `godot/assets/` for the Kenney and Quaternius models and the Littleroot house.
@@ -164,8 +179,8 @@ Fix the room file yourself; for a piece that is wrong, send feedback to its sub-
      to the demo (its collision rows and a warp to it) with a bridge test, as AGENTS.md
      asks.
    - Take a headless screenshot as in `docs/godot-client.md` and compare it with the GBA
-     screenshot. If the colours are off, check the materials first; `World3D.IndoorLight`
-     is shared by all rooms.
+     screenshot. If the colours are off, check the materials first; `World3D`'s light
+     (`SunEnergy`, `AmbientEnergy`) is shared by all rooms and the outdoors.
 
 If Godot or .NET is missing, install Godot 4.7.2 (.NET) and the .NET 8 SDK.
 
@@ -258,6 +273,10 @@ conversation, so include every path and fact it needs:
 
 - **Look things up.** Check what an object really is before modelling it; the sprite alone
   can mislead.
+- **Interactive objects sit on their event tiles.** In Birch's lab the two readable books
+  were first put by eye, a third of a tile off (7,1) and (8,1), and the houses' ground-floor
+  TVs stood a row below their TV tile, because the sprite's top is drawn a row up. Take
+  tiles from the decomp.
 - **Real products:** follow a photo of the real thing (the user may give one), but with no
   logos or text. CRT screens are 4:3.
 - **Floors and walls:** follow the sprite's pattern exactly: board width, which way the

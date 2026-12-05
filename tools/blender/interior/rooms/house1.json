@@ -1,0 +1,138 @@
+{
+  "map": "OldaleTown_House1",
+  "game_map": "OLDALE_TOWN_HOUSE1",
+  "also_maps": [
+    "FALLARBOR_TOWN_COZMOS_HOUSE",
+    "LILYCOVE_CITY_HOUSE1",
+    "LILYCOVE_CITY_HOUSE4",
+    "MAUVILLE_CITY_HOUSE2",
+    "MOSSDEEP_CITY_HOUSE2",
+    "PETALBURG_CITY_HOUSE1",
+    "ROUTE119_HOUSE",
+    "VERDANTURF_TOWN_HOUSE"
+  ],
+  "size": [
+    10,
+    9
+  ],
+  "wall_y": -1.1,
+  "player_tile": [
+    4,
+    7
+  ],
+  "notes": "LAYOUT_HOUSE1, shared by 9 houses (also_maps from the decomp's map.json files). Rows 0-1 are the back wall seen face-on; the wall stands half a tile into row 1 (Y = -1.5). The furniture is the Littleroot houses' wherever the GBA draws the same thing. The display cabinet, the TV (tv_tall) and the tall chest of drawers are all 1.62 tall, as the sprites draw them the same height; the kitchen chest sits between the counter and them. The chairs are scaled up 1.2 to fill their tiles as the sprites do; the trees 0.95, so two side by side don't overlap. The back wall stands at Y = -1.1, as in the bedrooms: row 2 is walkable, so the deepest pieces (the TV, the fridge) end on its edge. The trees stand on the blocked tiles of the map (HOUSE1 (8,2), (9,2) and (9,8); HOUSE2 (0,7) and (10,7)); tilecheck.py agrees.",
+  "pieces": [
+    {
+      "name": "house1_shell",
+      "at": [
+        0,
+        0,
+        0
+      ]
+    },
+    {
+      "name": "display_cabinet",
+      "at": [
+        0.98,
+        null,
+        0
+      ]
+    },
+    {
+      "name": "chest_of_drawers",
+      "at": [
+        2.8,
+        null,
+        0
+      ]
+    },
+    {
+      "name": "window_valance",
+      "at": [
+        5.5,
+        "wall",
+        0
+      ]
+    },
+    {
+      "name": "potted_tree",
+      "at": [
+        8.5,
+        -2.5,
+        0
+      ],
+      "scale": 0.95
+    },
+    {
+      "name": "potted_tree",
+      "at": [
+        9.5,
+        -2.5,
+        0
+      ],
+      "scale": 0.95
+    },
+    {
+      "name": "rug_house_orange",
+      "at": [
+        4.5,
+        -5.0,
+        0
+      ]
+    },
+    {
+      "name": "dining_table_bare",
+      "at": [
+        3.0,
+        -5.0,
+        0
+      ]
+    },
+    {
+      "name": "mug",
+      "at": [
+        3.3,
+        -4.8,
+        0.72
+      ]
+    },
+    {
+      "name": "dining_chair_red",
+      "at": [
+        4.5,
+        -4.5,
+        0
+      ],
+      "turn": 90,
+      "note": "facing west, to the table",
+      "scale": 1.2
+    },
+    {
+      "name": "dining_chair_red",
+      "at": [
+        4.5,
+        -5.5,
+        0
+      ],
+      "turn": 90,
+      "scale": 1.2
+    },
+    {
+      "name": "potted_tree",
+      "at": [
+        9.5,
+        -8.5,
+        0
+      ],
+      "scale": 0.95
+    },
+    {
+      "name": "door_mat",
+      "at": [
+        4.0,
+        -8.5,
+        0
+      ]
+    }
+  ]
+}

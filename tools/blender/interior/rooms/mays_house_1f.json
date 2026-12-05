@@ -1,0 +1,28 @@
+{
+  "map": "LittlerootTown_MaysHouse_1F",
+  "game_map": "LITTLEROOT_TOWN_MAYS_HOUSE_1F",
+  "size": [11, 9],
+  "wall_y": -2.0,
+  "back": [[0, 4, -2.5], [4, 11, -2.0]],
+  "player_tile": [5, 4],
+  "notes": "The mirror image of Brendan's 1F (x -> 11 - x): the stairs and the forward step of the back wall are on the west (columns 0-3), the kitchen on the east. The table cloth is yellow and the rug pink. y = null pushes a piece back against the wall at its x, \"wall\" puts a wall piece on it; turn is degrees about Z.",
+  "pieces": [
+    {"name": "mays_house_1f_shell", "at": [0.0, 0.0, 0.0]},
+    {"name": "fridge", "at": [10.5, null, 0.0]},
+    {"name": "kitchen_counter", "at": [9.0, null, 0.0], "note": "the same counter as Brendan's (sink left, hob right)"},
+    {"name": "dish_cabinet", "at": [7.23, null, 0.0], "note": "the sprite is 1.4 tiles wide and sits off the tile grid"},
+    {"name": "window", "at": [8.53, "wall", 0.0]},
+    {"name": "window", "at": [5.53, "wall", 0.0]},
+    {"name": "window", "at": [4.53, "wall", 0.0]},
+    {"name": "stairs_up", "at": [2.5, "wall", 0.0]},
+    {"name": "low_cabinet", "at": [8.0, -4.5, 0.0], "note": "on row 4, which the map blocks, beside the TV"},
+    {"name": "tv", "at": [6.5, -4.5, 0.0], "note": "the TV interaction (MB_TELEVISION) is its tile on row 4; the player watches from row 5"},
+    {"name": "rug_house_pink", "at": [7.0, -7.25, 0.0]},
+    {"name": "dining_table_yellow", "at": [7.0, -7.05, 0.0]},
+    {"name": "dining_chair", "at": [8.5, -6.5, 0.0], "turn": 90, "note": "facing west, towards the table (the chair faces +Y)"},
+    {"name": "dining_chair", "at": [8.5, -7.5, 0.0], "turn": 90},
+    {"name": "dining_chair", "at": [5.5, -6.5, 0.0], "turn": -90, "note": "facing east, towards the table (the chair faces +Y)"},
+    {"name": "dining_chair", "at": [5.5, -7.5, 0.0], "turn": -90},
+    {"name": "door_mat", "at": [2.0, -8.5, 0.0]}
+  ]
+}

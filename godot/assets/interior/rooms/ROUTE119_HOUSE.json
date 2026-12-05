@@ -1,0 +1,29 @@
+{
+  "map": "ROUTE119_HOUSE",
+  "source": "tools/blender/interior/rooms/house1.json",
+  "floor_shade": {
+    "image": "OLDALE_TOWN_HOUSE1_floor.png",
+    "rect": [
+      0.0,
+      1.1,
+      10.0,
+      9.0
+    ],
+    "height": 0.004
+  },
+  "pieces": [
+    {"name": "house1_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
+    {"name": "display_cabinet", "position": [0.98, 0.0, 1.38], "yaw": 0},
+    {"name": "chest_of_drawers", "position": [2.8, 0.0, 1.38], "yaw": 0},
+    {"name": "window_valance", "position": [5.5, 0.0, 1.1], "yaw": 0},
+    {"name": "potted_tree", "position": [8.5, 0.0, 2.5], "yaw": 0, "scale": 0.95},
+    {"name": "potted_tree", "position": [9.5, 0.0, 2.5], "yaw": 0, "scale": 0.95},
+    {"name": "rug_house_orange", "position": [4.5, 0.0, 5.0], "yaw": 0},
+    {"name": "dining_table_bare", "position": [3.0, 0.0, 5.0], "yaw": 0},
+    {"name": "mug", "position": [3.3, 0.72, 4.8], "yaw": 0},
+    {"name": "dining_chair_red", "position": [4.5, 0.0, 4.5], "yaw": 90, "scale": 1.2},
+    {"name": "dining_chair_red", "position": [4.5, 0.0, 5.5], "yaw": 90, "scale": 1.2},
+    {"name": "potted_tree", "position": [9.5, 0.0, 8.5], "yaw": 0, "scale": 0.95},
+    {"name": "door_mat", "position": [4.0, 0.0, 8.5], "yaw": 0}
+  ]
+}
