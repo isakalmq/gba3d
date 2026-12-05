@@ -7,16 +7,24 @@
 #
 #   blender -b --factory-startup -P tools/blender/interior/preview.py -- godot/assets/nature/tree.glb /tmp/tree
 #
-# The look is a stylised, glossy tree: a bell-shaped dome of broad overlapping leaves laid
-# like shingles (yellow-green on top, deeper green low down and inside), over a dark core
-# so the gaps between leaves read as depth, on a short, thick trunk with flared roots that
-# stands on a patch of bare earth. Tested with Blender 4.5 LTS and Godot 4.7.
+# The look is a stylised, glossy tree: a round canopy of broad overlapping leaves laid like
+# shingles (yellow-green on top, deeper green low down), over a dark core so the gaps
+# between leaves read as depth, on a stout trunk with flared roots that stands on a patch of
+# bare earth. Tested with Blender 4.5 LTS and Godot 4.7.
+#
+# The canopy is widest high up and tucks in underneath on purpose: World3D looks down at 60
+# degrees, and a bell that is widest low down hides the whole trunk from there. The trunk
+# shows up to about 0.6 above the ground; tools/blender/nature/check_tree.py measures that
+# and the tidiness of the leaves.
 #
 # How it is made:
-#   - Leaves: 12 triangles each (folded along the midrib, drooping at the tip), scattered
-#     over two egg-shaped shells; about 5k triangles for the whole tree. The leaves follow
-#     the canopy's normal on the upper dome (a rosette at the crown) and hang on the lower
-#     half.
+#   - Leaves: 12 triangles each (folded along the midrib, drooping at the tip), laid on an
+#     egg-shaped shell in staggered rings like the scales of a pine cone, starting with a
+#     rosette at the crown; about 2.2k triangles for the whole tree. Every leaf points down
+#     the slope and is lifted off the shell by the same angle, so neighbours stay parallel,
+#     and every other leaf in a ring sits a little further out, so the ones that overlap
+#     sideways never touch. (Scattering leaves in random directions cut them through each
+#     other, and looked messy at the crown.)
 #   - Leaf colour comes from a texture atlas, not vertex colours: 16 tiles of the same leaf
 #     (midrib, veins, a darker rim, darker at the base), one per "light" level from deep
 #     green to lime. A leaf's light depends only on its height and depth in the canopy, never
@@ -32,7 +40,7 @@
 #
 # Units are map tiles (1 Blender unit = 1 tile = 1 Godot unit). Origin: the middle of the
 # trunk at ground level, so the model stands on y = 0. A GBA tree is 2 x 2 tiles: the
-# canopy is about 2.2 across and the tree about 2.6 tall; the trunk starts a little below
+# canopy is about 2.1 across and the tree about 2.8 tall; the trunk starts a little below
 # the ground so it never floats. Place it with scale 1 (World3D scales Kenney's trees, which
 # are much smaller, by 2.3 or more).
 import math
@@ -52,18 +60,26 @@ import kit  # noqa: E402
 OUT_DEFAULT = os.path.abspath(os.path.join(HERE, "..", "..", "..", "godot", "assets", "nature"))
 
 # -- shape -------------------------------------------------------------------------------
-# The canopy is an egg: wider and fuller below its middle, tapering to a rounded crown.
-ZC = 1.48          # height of the canopy's middle
-RX = 0.80          # horizontal radius of the outer shell (leaf bases; the tips reach ~0.25 further)
-RZ_TOP = 0.70      # vertical radius above the middle
-RZ_BOT = 0.62      # and below it
-TAPER = 0.42       # how much the crown narrows towards the top (a bell, not a ball)
+# The canopy is an egg whose widest part sits high and whose underside tucks in (see the
+# header for why). The shell's radius is where the leaves start; their tips reach further.
+ZC = 1.96          # height of the canopy's widest part
+RX = 0.70          # horizontal radius of the shell the leaf bases sit on (tips reach ~0.25 further)
+RZ_TOP = 0.74      # vertical radius above the widest part
+RZ_BOT = 0.90      # and below it
+TAPER_TOP = 0.30   # how much the crown narrows towards the top
+TAPER_BOT = 0.55   # and the underside towards the trunk
+LOW_CUT = 0.60     # no leaves below this (of the underside's depth): hidden by the rest
 
-N_OUTER = 300      # leaves on the outer shell
-N_MID = 110        # leaves on the inner shell, filling gaps
-N_CROWN = 7        # a rosette of leaves on top, covering the middle of the crown
-MID_SCALE = 0.80   # inner shell size relative to the outer
-LEAF_LEN = 0.45
+# Leaves lie on the shell in staggered rings: each ring is offset by half a leaf from the
+# one above it.
+ROW = 0.19         # distance between rings, along the shell
+SPACING = 0.19     # distance between leaves in a ring
+CROWN_LEAVES = 5   # leaves in the rosette at the very top, the first ring
+LIFT_TOP = 34.0    # degrees a leaf's tip is lifted off the shell, on the upper dome
+LIFT_BOT = 22.0    # and on the underside, where less lift keeps the leaves from flaring out over the trunk
+STACK = 0.08       # every other leaf in a ring sits this far out, so overlapping neighbours never touch
+TRUNK_R = 0.28     # the trunk's radius above its root flare: stout, about a quarter of the canopy's width
+LEAF_LEN = 0.47
 LEAF_ASPECT = 0.72      # width / length: broad leaves
 LEAF_CURL = 0.20        # tip droop, as a fraction of the length
 LEAF_FOLD = 0.14        # edges lifted above the midrib, as a fraction of half the width
@@ -223,14 +239,13 @@ def welded_normals(me):
 
 
 # -- canopy ------------------------------------------------------------------------------
-def egg(d, s):
-    """A point and outward normal on the egg-shaped shell of relative size s, for unit direction d."""
+def egg(d, s=1.0):
+    """A point on the egg-shaped shell of relative size s, for unit direction d."""
     x, y, z = d
     zr = RZ_TOP if z > 0 else RZ_BOT
-    taper = 1 - TAPER * (0.65 * max(z, 0.0) + 0.35 * max(z, 0.0) ** 2)
-    p = Vector((RX * taper * x * s, RX * taper * y * s, ZC + zr * z * s))
-    n = Vector((x / RX, y / RX, z / zr)).normalized()
-    return p, n
+    k = TAPER_TOP if z > 0 else TAPER_BOT
+    taper = 1 - k * (0.65 * abs(z) + 0.35 * z * z)
+    return Vector((RX * taper * x * s, RX * taper * y * s, ZC + zr * z * s))
 
 
 def canopy_normal(p):
@@ -275,54 +290,63 @@ def add_leaf(bm, uv_l, base, axis, face, length, width, tile):
     face_of(r3, tip, m3), face_of(m3, tip, l3)
 
 
+def direction(phi, theta):
+    return (math.sin(phi) * math.cos(theta), math.sin(phi) * math.sin(theta), math.cos(phi))
+
+
+def shell_frame(phi, theta):
+    """The shell at polar angle phi (0 = the top) and azimuth theta: its point, the unit
+    vector down the slope along the meridian, and the outward normal."""
+    e = 1e-3
+    m = (egg(direction(phi + e, theta)) - egg(direction(phi - e, theta))).normalized()
+    t = (egg(direction(phi, theta + e)) - egg(direction(phi, theta - e))).normalized()
+    return egg(direction(phi, theta)), m, m.cross(t)
+
+
 def build_leaves(mat):
     rng = random.Random(SEED)
     bm, uv_l = new_bm()
     z_lo, z_hi = ZC - RZ_BOT, ZC + RZ_TOP
-    golden = math.pi * (3 - math.sqrt(5))
-    for shell, (count, s) in enumerate(((N_OUTER, 1.0), (N_MID, MID_SCALE))):
-        for i in range(count):
-            # an even spread of directions over the sphere (golden spiral), nudged
-            zz = 1 - 2 * (i + 0.5) / count
-            if zz < -0.88:                       # the underside, hidden by the canopy itself
-                continue
-            r = math.sqrt(1 - zz * zz)
-            th = i * golden + shell * 1.3
-            d = Vector((r * math.cos(th), r * math.sin(th), zz))
-            d = (d + Vector((rng.gauss(0, 0.09), rng.gauss(0, 0.09), rng.gauss(0, 0.09)))).normalized()
-            p, n = egg(d, s)
-            # growth direction: leaves lie down the slope like shingles, lifted off the surface
-            # a little, so the camera (60 degrees down) sees their broad faces; at the flat
-            # crown they spread out in all directions
-            g = Vector((0, 0, -1))
-            slope = g - n * g.dot(n)
-            tang = n.cross(Vector((rng.gauss(0, 1), rng.gauss(0, 1), rng.gauss(0, 1)))).normalized()
-            flat = 1.0 - min(slope.length, 1.0)          # 1 at the crown, 0 on the sides
-            axis = n * 0.55 + slope * 0.85 + tang * (rng.uniform(0.08, 0.25) + 0.55 * flat)
-            # the upper face looks outward, rolled a little
-            ay = axis.normalized()
-            face = n - ay * n.dot(ay)
-            face = (Matrix.Rotation(rng.gauss(0, 0.12), 3, ay) @ face).normalized()
-            size = rng.uniform(0.9, 1.12) * (1.0 if shell == 0 else 0.95)
-            # light: from height, more on the outer shell, with scatter; no direction, so the
-            # tree reads the same whichever way World3D turns it
-            h = (p.z - z_lo) / (z_hi - z_lo)
-            light = 0.02 + 0.74 * max(h, 0) ** 1.1 + (0.16 if shell == 0 else -0.04) + rng.gauss(0, 0.08)
-            tile = int(round(min(max(light, 0.0), 1.0) * (N_TILES - 1)))
-            add_leaf(bm, uv_l, p, axis, face, LEAF_LEN * size, LEAF_LEN * LEAF_ASPECT * size, tile)
-    # the crown: the leaves above splay outward and would leave the core showing in the middle,
-    # so a rosette of leaves lies over it, rising a little towards their tips
-    z_top = ZC + RZ_TOP - 0.03
-    for k in range(N_CROWN):
-        a = math.tau * k / N_CROWN + rng.uniform(-0.2, 0.2)
-        tilt = math.radians(rng.uniform(18, 32))
-        axis = Vector((math.cos(a) * math.cos(tilt), math.sin(a) * math.cos(tilt), math.sin(tilt)))
-        base = Vector((0.06 * math.cos(a), 0.06 * math.sin(a), z_top))
-        up = Vector((0, 0, 1))
-        face = (up - axis * up.dot(axis)).normalized()
-        size = rng.uniform(0.95, 1.08)
-        tile = int(round(min(max(0.88 + rng.gauss(0, 0.05), 0.0), 1.0) * (N_TILES - 1)))
+
+    def leaf(base, m, n, lift, size, light, tilt_noise=0.0, raise_by=0.0):
+        base = base + n * raise_by
+        ang = math.radians(lift) + tilt_noise
+        axis = m * math.cos(ang) + n * math.sin(ang)
+        face = (Matrix.Rotation(rng.gauss(0, 0.05), 3, axis.normalized()) @ n).normalized()
+        h = (base.z - z_lo) / (z_hi - z_lo)
+        f = 0.02 + 0.74 * max(h, 0) ** 1.1 + light + rng.gauss(0, 0.07)
+        tile = int(round(min(max(f, 0.0), 1.0) * (N_TILES - 1)))
         add_leaf(bm, uv_l, base, axis, face, LEAF_LEN * size, LEAF_LEN * LEAF_ASPECT * size, tile)
+
+    # the first ring is the rosette at the very top: small leaves that start at the pole and
+    # spread outward; the rings below it follow at the usual spacing
+    top = egg((0, 0, 1))
+    off = rng.uniform(0, math.tau)
+    for k in range(CROWN_LEAVES):
+        th = off + math.tau * k / CROWN_LEAVES
+        m = Vector((math.cos(th), math.sin(th), 0))
+        leaf(top + m * 0.04 - Vector((0, 0, 0.02)), m, Vector((0, 0, 1)), LIFT_TOP, 0.8, 0.05)
+
+    # rings of leaves down the shell, evenly spaced along the meridian
+    phis = np.linspace(0, math.acos(-LOW_CUT), 800)
+    pts = [egg(direction(ph, 0.0)) for ph in phis]
+    arc = np.concatenate([[0], np.cumsum([(b - a).length for a, b in zip(pts, pts[1:])])])
+    j = 0
+    while ROW * (j + 1) < arc[-1]:
+        phi = float(np.interp(ROW * (j + 1), arc, phis))
+        r = egg(direction(phi, 0.0)).xy.length
+        count = max(CROWN_LEAVES, round(math.tau * r / SPACING))
+        count += count % 2                           # an even count, so the alternation closes up
+        for i in range(count):
+            th = math.tau * (i + 0.5 * (j % 2) + rng.gauss(0, 0.08)) / count
+            base, m, n = shell_frame(phi, th)
+            zrel = (base.z - ZC) / (RZ_TOP if base.z > ZC else RZ_BOT)
+            lift = LIFT_BOT + (LIFT_TOP - LIFT_BOT) * smooth01((zrel + 0.1) / 0.7)
+            size = rng.uniform(0.92, 1.1) * (0.85 if r < 0.3 else 1.0)
+            if zrel < 0:                             # the rings shrink towards the trunk: so do the leaves
+                size *= min(1.0, (r + 0.1) / 0.5)
+            leaf(base, m, n, lift, size, 0.0, rng.gauss(0, 0.04), STACK if i % 2 else 0.0)
+        j += 1
     # vertex normals: each leaf's own smooth normal, pulled towards the canopy's
     tmp = bpy.data.meshes.new("leaves_tmp")
     bm.to_mesh(tmp)
@@ -339,7 +363,7 @@ def build_core(mat):
     nu, nv = 14, 9
 
     def at(theta, phi):
-        return egg((math.sin(phi) * math.cos(theta), math.sin(phi) * math.sin(theta), math.cos(phi)), 0.70)[0]
+        return egg(direction(phi, theta), 0.70)
 
     top, bottom = bm.verts.new(at(0, 0)), bm.verts.new(at(0, math.pi))
     rings = [[bm.verts.new(at(math.tau * i / nu, math.pi * j / nv)) for i in range(nu)] for j in range(1, nv)]
@@ -354,14 +378,14 @@ def build_core(mat):
 
 # -- trunk and ground ----------------------------------------------------------------------
 def trunk_radius(theta, z, phase):
-    base = 0.20 + 0.10 * math.exp(-max(z, 0) / 0.18)
+    base = TRUNK_R + 0.10 * math.exp(-max(z, 0) / 0.18)
     lobes = (0.5 + 0.5 * math.cos(5 * (theta - phase))) ** 3
     return base * (1 + 0.75 * lobes * math.exp(-max(z, 0) / 0.22)) * (1 - 0.10 * smooth01((z - 0.7) / 0.6))
 
 
 def build_trunk(mat):
     bm, uv_l = new_bm()
-    heights = [-0.06, 0.0, 0.07, 0.16, 0.30, 0.48, 0.72, 1.0, 1.25]
+    heights = [-0.06, 0.0, 0.07, 0.16, 0.30, 0.48, 0.72, 1.0, 1.3, 1.6]
     segs, phase = 16, 0.4
     rings = []
     for z in heights:
