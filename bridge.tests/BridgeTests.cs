@@ -704,6 +704,25 @@ public class BridgeTests
         Assert.Equal((4, 0), fake.PlayerPos);   // west ledge at (5, 0): no jumping east over it
     }
 
+    [Fact]
+    public void LedgeJumpMovesLikeTheGame()
+    {
+        // As InitJump / UpdateJumpAnim do: the coordinates move onto the ledge tile when the
+        // jump starts and on to the landing tile halfway through its 32 frames, and the object's
+        // movement action (MOVEMENT_ACTION_JUMP_2_DOWN) says it is a jump the whole time.
+        var fake = new FakeEmerald(FakeEmerald.Route101(), (8, 5));
+        var host = new EmeraldHost(fake);
+        var d = EmeraldData.Load();
+        Assert.Equal(Dir.South, d.LedgeJumps[d.MovementActions["JUMP_2_DOWN"]]);
+        var seen = new List<(int X, int Y, bool Jumping)> { (8, 5, false) };
+        for (int i = 0; i < 50; i++)
+        {
+            var p = host.Step(i < 4 ? Keys.Down : 0).Snapshot.Objects.Single(o => o.IsPlayer);
+            if (seen[^1] != (p.X, p.Y, p.Jumping)) seen.Add((p.X, p.Y, p.Jumping));
+        }
+        Assert.Equal(new[] { (8, 5, false), (8, 6, true), (8, 7, true), (8, 7, false) }, seen);
+    }
+
     /// <summary>A map grid from rows: '.' open, '#' blocked, 'S'/'N'/'E'/'W' ledges dropping that
     /// way, 'a'/'b'/'c'/'d' the outside corners south-east, north-east, north-west, south-west.</summary>
     static MapGrid LedgeGrid(string[] rows)

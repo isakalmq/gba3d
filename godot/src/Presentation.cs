@@ -1,6 +1,6 @@
 // Presentation state shared by every view: where to *draw* the player and NPCs between
 // tiles. The game only knows tiles; this turns tile changes into smooth movement, timed
-// to the game's own step lengths (16 frames walking, 8 running). Views (2D, 3D, anything
+// to the game's own step lengths (16 frames walking, 8 running, 32 for a ledge jump). Views (2D, 3D, anything
 // later) read positions from here, so they always agree with each other.
 //
 // This is the only state the client keeps, and it is purely visual: if it ever disagrees
@@ -114,9 +114,12 @@ public sealed class Presentation
                 else
                 {
                     t.From = t.At(s.Frame);
-                    t.To = tile;
+                    // A ledge jump moves the game's coordinates onto the ledge tile first and on to
+                    // the landing tile halfway through, so it lands one more tile along. Its second
+                    // move then lands on To and changes nothing.
+                    t.Jump = o.Jumping && dist == 1;
+                    t.To = t.Jump ? tile + (tile - t.To) : tile;
                     t.StartFrame = s.Frame;
-                    t.Jump = dist == 2;
                     bool running = o.IsPlayer && (keys & Keys.B) != 0 && s.Player is { HasRunningShoes: true, Surfing: false };
                     t.Duration = t.Jump ? 32 : running ? 8 : 16;
                 }

@@ -60,6 +60,8 @@ views (_Process, any frame rate)
 Views never touch the emulator or keep game state. `Presentation` is the only
 client-side state and it's purely visual: it turns tile changes into smooth movement
 timed to the game's step lengths (16 frames walking, 8 running, 32 for a ledge jump).
+A ledge jump is the step an object takes while it reports `Jumping`: it goes on to the
+landing tile, a tile past the one the game moves it to first.
 Any new view, such as real 3D models, reads the same tracks, so all views always agree.
 
 Changing maps is drawn the way the GBA shows it:

@@ -168,6 +168,7 @@ def main() -> None:
 
     behaviors = parse_enum(root / "include/constants/metatile_behaviors.h", "MB_")
     gfx = parse_defines(root / "include/constants/event_objects.h", "OBJ_EVENT_GFX_")
+    actions = parse_defines(root / "include/constants/event_object_movement.h", "MOVEMENT_ACTION_")
     strings = parse_strings(root / "src/strings.c")
     start_labels, start_callbacks = parse_start_menu(root, strings)
     SYMBOLS.extend(dict.fromkeys(start_callbacks))   # their addresses, and names for the panel
@@ -181,6 +182,8 @@ def main() -> None:
         "encounter_behaviors": parse_tile_flags(root / "src/metatile_behavior.c", behaviors, "TILE_FLAG_HAS_ENCOUNTERS"),
         "object_gfx": {name.removeprefix("OBJ_EVENT_GFX_"): v for name, v in gfx.items()
                        if not name.startswith("OBJ_EVENT_GFX_VAR_") and name != "OBJ_EVENT_GFX_VARS"},
+        # ObjectEvent.movementActionId (e.g. MOVEMENT_ACTION_JUMP_2_DOWN, a ledge jump)
+        "movement_actions": {name.removeprefix("MOVEMENT_ACTION_"): v for name, v in actions.items()},
         "maps": parse_maps(root),
         "start_menu_actions": start_labels,
         "start_menu_callbacks": start_callbacks,

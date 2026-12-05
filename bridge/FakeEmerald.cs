@@ -84,6 +84,7 @@ public sealed class FakeEmerald : ICore
     uint _keys, _prevKeys;
     FakeMapSpec _spec = null!;
     int _bw, _bh, _encounterFrames, _stepFrames, _turnFrames;
+    Dir? _jump;   // the player is jumping down a ledge this way
     readonly int[] _npcStep = new int[G.ObjectEventsCount];
     bool _menuPending;
     HashSet<(int, int)> _encounterTiles = new();
@@ -583,9 +584,25 @@ public sealed class FakeEmerald : ICore
         bool wasMoving = _stepFrames > 0;
         if (_stepFrames > 0)
         {
-            if (--_stepFrames > 0) return;
+            if (--_stepFrames > 0)
+            {
+                if (_jump is { } over && _stepFrames == 16)
+                {
+                    // halfway through a ledge jump the game moves the player on to the landing tile
+                    var (jx, jy) = G.Vec(over);
+                    SetCoords(b + 0x14, x, y);
+                    SetCoords(b + 0x10, x + jx, y + jy);
+                    if (y + jy < 0 && _spec.North is { } n) Start(CrossNorth(n));
+                }
+                return;
+            }
             SetCoords(b + 0x14, x, y);
             W8(pa + 3, 0);
+            if (_jump != null)
+            {
+                _jump = null;
+                W8(b, (U8(b) & ~0x40) | 0x80);   // heldMovementActive=0, finished=1
+            }
             if (OnArrive(x, y)) return;
         }
         if (_turnFrames > 0)
@@ -621,7 +638,14 @@ public sealed class FakeEmerald : ICore
         int t = Tile(tx, ty);
         int mt = t & 0x3FF, col = (t >> 10) & 3, elev = t >> 12;
         bool jump = JumpDirection(Behavior(tx, ty)) == dir;
-        if (jump) { tx += vx; ty += vy; }   // a ledge: hop over it
+        if (jump)
+        {
+            // a ledge: hop over it (PlayerJumpLedge). As in the game, the coordinates move onto
+            // the ledge tile now and on to the landing tile halfway through the jump.
+            _jump = dir;
+            W8(b + 0x1C, _d.LedgeJumps.First(kv => kv.Value == dir).Key);   // movementActionId = MOVEMENT_ACTION_JUMP_2_*
+            W8(b, (U8(b) | 0x40) & ~0x80);   // heldMovementActive=1, finished=0
+        }
         else if (col != 0 || NpcAt(tx, ty) != null || (elev is not (0 or 15) && elev != 3)) return;   // bump
         SetCamera(false, 0, 0);   // CameraMove, on every tile the camera moves
         SetCoords(b + 0x14, x, y);
