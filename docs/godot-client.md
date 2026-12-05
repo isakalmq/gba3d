@@ -98,8 +98,8 @@ printer stopped, while it waits for A: red with a dark outline, in the
 shape and colours of `graphics/fonts/down_arrow.png`. The last page waits without it, as on
 the GBA. A yes/no menu gets its own box above
 it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;
-the keyboard (Z, Space, 0-9) works as before. The yes/no box uses the dialogue box's frame
-(a styling choice: in Emerald it would follow the FRAME option), so the two match. Multichoice menus don't have their options in
+the keyboard (Z, Space, 0-9) works as before. The yes/no box is a menu, so it has the menu
+frame, as on the GBA (see below). Multichoice menus don't have their options in
 the snapshot yet, so they stay on the GBA screen.
 
 ### Window styles
@@ -119,9 +119,9 @@ decomp's `graphics/text_window/`:
   (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);
   a game whose choice styles its dialogue box says `"dialogue": "frame"`.
 
-For now every window the client draws (the dialogue, its yes/no box, the start menu) uses
-the dialogue style so they match, so the FRAME option has no visible effect; a window that
-should follow it would ask for the `Menu` kind.
+Each window the client draws asks for the kind the game gives it (`GameWindow.Kind`): the
+dialogue box is `Dialogue`; its yes/no box, the start menu and the save info window are
+`Menu`, so in Emerald they follow the FRAME option as on the GBA.
 `WindowStyles.For(kind, frame)` picks the style; the frame is `Snapshot.WindowFrame` (read
 from the save's options), or `--window-frame N` to force one. `WindowStyle.Draw` paints any
 style into a rectangle, so native menus can reuse it. To support another game, generate

@@ -1,7 +1,7 @@
 // The game's dialogue, drawn by the client over the stage: the text the game is printing
 // (Snapshot.Text, page by page and character by character, as the GBA shows it) in a
-// modern font, in a frame styled after the game's own (GameWindow). A yes/no box gets the
-// same frame, so the two read as one dialogue. Clicking the box advances the text and
+// modern font, in a frame styled after the game's own (GameWindow). A yes/no box above it
+// is a menu, in the menu frame (the player's FRAME option in Emerald). Clicking the box advances the text and
 // clicking an answer chooses it; both go to the game as intents.
 using System;
 using Emerald.Bridge;
@@ -15,6 +15,8 @@ public partial class DialogueBox : GameWindow
     bool _arrow;
     MenuInfo? _menu;
     Rect2 _box, _menuBox;
+
+    protected override WindowKind Kind => WindowKind.Dialogue;
 
     public override void _Process(double delta)
     {
@@ -38,7 +40,11 @@ public partial class DialogueBox : GameWindow
     {
         if (ev is not InputEventMouseButton { Pressed: true, ButtonIndex: MouseButton.Left } mb) return;
         if (_menu is { } m && _menuBox.HasPoint(mb.Position))
-            Session.Submit(Intent.Choose(ChoiceAt(_menuBox, mb.Position, m.Items.Count)));
+        {
+            int choice = 0;
+            InStyle(MenuStyle, () => choice = ChoiceAt(_menuBox, mb.Position, m.Items.Count));
+            Session.Submit(Intent.Choose(choice));
+        }
         else Session.Submit(Intent.AdvanceText());
         AcceptEvent();
     }
@@ -56,7 +62,8 @@ public partial class DialogueBox : GameWindow
         _box = new Rect2((Size.X - w) / 2, Size.Y - h - Margin * 0.8f, w, h);
         if (_menu is { } m)
         {
-            var size = ChoiceBoxSize(m.Items);
+            var size = Vector2.Zero;
+            InStyle(MenuStyle, () => size = ChoiceBoxSize(m.Items));
             _menuBox = new Rect2(_box.End.X - size.X, _box.Position.Y - size.Y - Px * 4, size.X, size.Y);
         }
     }
@@ -97,6 +104,6 @@ public partial class DialogueBox : GameWindow
             var c = _box.Position + Pad + new Vector2(TextWidth(lines[last]) + FontSize * 0.2f + w / 2, (last + 0.5f) * LineHeight + bob);
             DrawMoreArrow(c, w);
         }
-        if (_menu is { } m) DrawChoices(_menuBox, m.Items, m.Cursor);
+        if (_menu is { } m) InStyle(MenuStyle, () => DrawChoices(_menuBox, m.Items, m.Cursor));
     }
 }

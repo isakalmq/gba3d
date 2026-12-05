@@ -1,7 +1,8 @@
 // The save dialog's info window, drawn by the client in the top-left corner of the stage
 // while the game asks whether to save (Snapshot.SaveInfo): where the player is, then a row
 // per entry (the player's name, badges, Pokédex, play time) with its value on the right, as
-// the GBA shows it, in the same frame as the dialogue box. It's only shown, never clicked.
+// the GBA shows it, in the menu frame (the player's FRAME option in Emerald). It's only
+// shown, never clicked.
 using System;
 using Emerald.Bridge;
 using Godot;
