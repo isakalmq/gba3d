@@ -76,6 +76,7 @@ internal static partial class Native
     [DllImport(Lib)] public static extern int gh_color_bits();
     [DllImport(Lib)] public static extern IntPtr gh_block(IntPtr h, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
                                                           out nuint size, out uint start);
+    [DllImport(Lib)] public static extern IntPtr gh_io(IntPtr h, out nuint size);
     [DllImport(Lib)] public static extern nuint gh_state_size(IntPtr h);
     [DllImport(Lib)] public static extern int gh_save_state(IntPtr h, byte[] buffer);
     [DllImport(Lib)] public static extern int gh_load_state(IntPtr h, byte[] buffer);
@@ -86,7 +87,7 @@ public sealed unsafe class GbaCore : ICore
     readonly record struct Block(IntPtr Ptr, int Size, uint Start);
 
     IntPtr _h;
-    readonly Block _ewram, _iwram, _rom;
+    readonly Block _ewram, _iwram, _rom, _io, _palette, _vram, _oam;
     readonly IntPtr _video;
     readonly int _videoStride;
 
@@ -98,6 +99,12 @@ public sealed unsafe class GbaCore : ICore
         _ewram = Map("wram");
         _iwram = Map("iwram");
         _rom = Map("cart0");
+        var io = Native.gh_io(_h, out var ioSize);   // the I/O registers as last written
+        if (io == IntPtr.Zero) throw new CoreException("I/O registers not available");
+        _io = new Block(io, (int)ioSize, 0x04000000);
+        _palette = Map("palette");
+        _vram = Map("vram");
+        _oam = Map("oam");
         _video = Native.gh_video(_h, out var w, out _);
         _videoStride = (int)w;
     }
@@ -115,6 +122,10 @@ public sealed unsafe class GbaCore : ICore
         {
             0x02 => _ewram,
             0x03 => _iwram,
+            0x04 => _io,
+            0x05 => _palette,
+            0x06 => _vram,
+            0x07 => _oam,
             >= 0x08 and < 0x0E => _rom,
             _ => throw new CoreException($"address {address:x8} is not in a readable region"),
         };

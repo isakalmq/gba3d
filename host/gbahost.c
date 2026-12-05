@@ -10,6 +10,7 @@
 #include <mgba/core/log.h>
 #include <mgba/core/interface.h>
 #include <mgba-util/vfs.h>
+#include <mgba/internal/gba/gba.h>
 
 #include <fcntl.h>
 #include <stdarg.h>
@@ -96,7 +97,8 @@ const color_t* gh_video(struct gh* h, unsigned* width, unsigned* height) {
 int gh_color_bits(void) { return (int) (sizeof(color_t) * 8); }
 
 // Pointer to one of mGBA's memory buffers by internal name ("wram", "iwram",
-// "palette", "vram", "oam", "cart0", ...). Returns NULL if unknown.
+// "palette", "vram", "oam", "cart0", ...). Returns NULL if unknown. (The I/O
+// registers aren't one: see gh_io.)
 void* gh_block(struct gh* h, const char* name, size_t* size, uint32_t* start) {
     const struct mCoreMemoryBlock* blocks;
     size_t n = h->core->listMemoryBlocks(h->core, &blocks);
@@ -107,6 +109,19 @@ void* gh_block(struct gh* h, const char* name, size_t* size, uint32_t* start) {
         }
     }
     return NULL;
+}
+
+// The GBA's I/O registers (0x04000000-0x040003FF) as the game last wrote them, write-only
+// ones included (scroll, windows, blending, DMA addresses): mGBA keeps them in its own
+// array, which it lists as no memory block, and reading them over the bus gives open bus
+// for the write-only ones. NULL if the core isn't a GBA.
+void* gh_io(struct gh* h, size_t* size) {
+    if (h->core->platform(h->core) != mPLATFORM_GBA) {
+        return NULL;
+    }
+    struct GBA* gba = h->core->board;
+    *size = sizeof(gba->memory.io);
+    return gba->memory.io;
 }
 
 size_t gh_state_size(struct gh* h) { return h->core->stateSize(h->core); }

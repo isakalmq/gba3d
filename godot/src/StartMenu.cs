@@ -1,6 +1,6 @@
 // The game's start menu, drawn by the client in the top-right corner of the stage over the
 // frozen world (Mode.Menu), as the GBA shows it: the items the game built (Snapshot.Menu,
-// kind "start") with its cursor, in the same frame as the dialogue box. The keyboard moves
+// kind "start") with its cursor, in the menu frame (the player's FRAME option in Emerald). The keyboard moves
 // the game's own cursor (raw input); clicking an item chooses it (Intent.Choose).
 using Emerald.Bridge;
 using Godot;

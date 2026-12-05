@@ -39,6 +39,8 @@ godot/           the Godot project
   src/GameWindow.cs    shared by the game's windows: font, sizes, frame, a list of choices
   src/DialogueBox.cs   the game's dialogue in the client's own message box
   src/StartMenu.cs     the game's start menu
+  src/SaveInfoWindow.cs the save dialog's info window (location, player, badges, Pokédex, time)
+  src/BattleTransitionOverlay.cs  a battle transition's main effect over the stage (shader)
   src/WindowStyle.cs   window frame styles per game, and drawing them
   assets/fonts/        Nunito (SIL OFL), the dialogue font
   assets/ui/           window styles per game (written by tools/gen_window_styles.py)
@@ -77,6 +79,14 @@ Changing maps is drawn the way the GBA shows it:
   `Presentation` keeps the last tracks (the screen is black), and snaps to the new map's
   people once it runs; the grid arrives in the same frame, so the world is rebuilt behind
   the black and fades in.
+- A battle starts in the client's own view: the bridge keeps the field through the
+  transition's grey flashes (drawn by the same fade overlay). Then, whatever the main
+  effect, `BattleTransitionOverlay` redoes what the game's screen does to the field
+  (`Snapshot.FieldComposite`) over the stage with a shader: each game pixel's piece of the
+  stage's picture moved to where the game takes it from (in flat blocks for mosaic),
+  brightened or faded as the game does, and the game's own pixels where it covers the field
+  (Pokéballs, mugshots, black). The game screen is stretched over the stage. So the 2D or 3D
+  view stays until the screen goes dark, and the GBA screen takes over for the battle.
 - People the game hides (the player in a doorway) are hidden (`Track.Visible`).
 
 To add 3D content, work in `World3D`: tiles come from `MapGrid` (rebuilt when
@@ -97,8 +107,8 @@ printer stopped, while it waits for A: red with a dark outline, in the
 shape and colours of `graphics/fonts/down_arrow.png`. The last page waits without it, as on
 the GBA. A yes/no menu gets its own box above
 it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;
-the keyboard (Z, Space, 0-9) works as before. The yes/no box uses the dialogue box's frame
-(a styling choice: in Emerald it would follow the FRAME option), so the two match. Multichoice menus don't have their options in
+the keyboard (Z, Space, 0-9) works as before. The yes/no box is a menu, so it has the menu
+frame, as on the GBA (see below). Multichoice menus don't have their options in
 the snapshot yet, so they stay on the GBA screen.
 
 ### Window styles
@@ -118,9 +128,9 @@ decomp's `graphics/text_window/`:
   (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);
   a game whose choice styles its dialogue box says `"dialogue": "frame"`.
 
-For now every window the client draws (the dialogue, its yes/no box, the start menu) uses
-the dialogue style so they match, so the FRAME option has no visible effect; a window that
-should follow it would ask for the `Menu` kind.
+Each window the client draws asks for the kind the game gives it (`GameWindow.Kind`): the
+dialogue box is `Dialogue`; its yes/no box, the start menu and the save info window are
+`Menu`, so in Emerald they follow the FRAME option as on the GBA.
 `WindowStyles.For(kind, frame)` picks the style; the frame is `Snapshot.WindowFrame` (read
 from the save's options), or `--window-frame N` to force one. `WindowStyle.Draw` paints any
 style into a rectangle, so native menus can reuse it. To support another game, generate
@@ -140,12 +150,15 @@ In `MENU` mode (the start menu is open), the world stays on the stage, frozen as
 freezes it, and `StartMenu` draws the menu in the top-right corner where the GBA has it: the
 items the game built (`Snapshot.Menu.Items`, with the player's name) and its cursor, in the
 same frame as the dialogue box. The keyboard drives the game's own menu (Enter opens and
-closes it, arrows, Z, X); clicking an item sends `Choose`. What an item opens (bag, party,
-Pokédex, save dialog…) still shows on the GBA screen. Coming back, the stage goes black
+closes it, arrows, Z, X); clicking an item sends `Choose`. SAVE stays on the stage: its
+question and messages are in `DialogueBox`, with the yes/no menu, and `SaveInfoWindow` draws
+the info window (`Snapshot.SaveInfo`) in the top-left corner, all in the same frame. What
+the other items open (bag, party, Pokédex…) still shows on the GBA screen. Coming back, the stage goes black
 while the field is rebuilt and then fades in with the menu already drawn (the snapshot keeps
 the menu through the fade), as on the GBA, rather than flashing the GBA screen and then the
 menu. In the demo, Enter opens the menu, BAG opens a stand-in bag screen (B to leave), and
-EXIT or X closes it; the fake has no screens behind the other items.
+SAVE runs the save dialog, and EXIT or X closes it; the fake has no screens behind the
+other items.
 
 ## Characters
 

@@ -148,9 +148,56 @@ public class BridgeTests
         var rows = Rows.ToArray();
         rows[0] = "...E......";
         var (_, host) = Make(rows);
-        var events = Hold(host, Keys.Right, 80);
-        Assert.Contains(events, e => e.Kind == "battle_started");
+        Hold(host, Keys.Right, 80);
+        Assert.NotNull(host.RunUntil(r => r.Events.Any(e => e.Kind == "battle_started"), 200));
+        Assert.Equal(Mode.Screen, host.Snapshot.Mode);
         Assert.NotNull(host.RunUntil(r => r.Snapshot.Mode == Mode.Overworld, 200));
+    }
+
+    static void Field(FieldComposite c, int y, int x, out int srcX, out float weight)
+    {
+        int i = (y * c.Width + x) * 4;
+        srcX = (int)c.Field[i];
+        weight = c.Field[i + 3];
+    }
+
+    [Fact]
+    public void BattleTransitionKeepsTheFieldThroughItsIntro()
+    {
+        var rows = Rows.ToArray();
+        rows[0] = "...E......";
+        var (_, host) = Make(rows);
+        var intro = new List<Snapshot>();
+        for (int i = 0; i < 120 && host.Snapshot.Screen != "CB2_OverworldBasic"; i++) host.Step(Keys.Right);
+        intro.Add(host.Snapshot);
+        // the intro's grey flashes: still the field, in TRANSITION, with the flash as the fade
+        for (int i = 1; i < FakeEmerald.BattleIntroFrames; i++) intro.Add(host.Step(0).Snapshot);
+        Assert.All(intro, s => Assert.Equal((Mode.Transition, true), (s.Mode, s.MapLoaded)));
+        Assert.All(intro, s => Assert.NotNull(s.Player));
+        Assert.Contains(intro, s => s.Fade is { Amount: 1f, R: 90, G: 90, B: 90 });
+        // the main effect, a slice: still the field, which the game's screen splits (from its
+        // video state) until it's dark; then the GBA screen takes over
+        var slice = new List<Snapshot>();
+        while (host.Step(0).Snapshot.FieldComposite != null && slice.Count < 100) slice.Add(host.Snapshot);
+        Assert.InRange(slice.Count, 10, 60);
+        Assert.All(slice, s => Assert.Equal((Mode.Transition, true), (s.Mode, s.MapLoaded)));
+        var mid = slice[slice.Count / 2].FieldComposite!;
+        // each line gets what the HBlank before it wrote: line 2 an odd line's (scrolled left by
+        // X, kept on [0, 240 - X)), line 1 an even line's (scrolled right, kept on [X, 240))
+        int X = (int)mid.Field[(2 * 240 + 0) * 4] - 0;
+        Assert.InRange(X, 1, 239);
+        Field(mid, 2, 0, out var sx, out var w); Assert.Equal((X, 1f), (sx, w));
+        Field(mid, 2, 239 - X, out sx, out w); Assert.Equal((239, 1f), (sx, w));
+        Field(mid, 2, 240 - X, out _, out w); Assert.Equal(0f, w);
+        Assert.Equal(255, mid.Overlay[(2 * 240 + 240 - X) * 4 + 3]);    // the game's own (black) pixel
+        Field(mid, 1, X, out sx, out w); Assert.Equal((0, 1f), (sx, w));
+        Field(mid, 1, X - 1, out _, out w); Assert.Equal(0f, w);
+        Assert.Equal(default, mid.FieldFade);
+        // the last frames: nothing of the field left, then the palettes black
+        Assert.False(slice[^2].FieldComposite!.FieldVisible);
+        Assert.Equal((1f, (byte)0, (byte)0, (byte)0), (slice[^1].FieldComposite!.FieldFade.Amount, slice[^1].FieldComposite!.FieldFade.R, slice[^1].FieldComposite!.FieldFade.G, slice[^1].FieldComposite!.FieldFade.B));
+        Assert.Equal((Mode.Screen, false), (host.Snapshot.Mode, host.Snapshot.MapLoaded));
+        Assert.NotNull(host.RunUntil(r => r.Snapshot.Battle != null, 100));
     }
 
     [Fact]
@@ -546,6 +593,60 @@ public class BridgeTests
         host.Step(0);
         Assert.Equal(Mode.Overworld, host.Snapshot.Mode);
         Assert.False(fake.StartMenuOpen);
+    }
+
+    [Fact]
+    public void SavingIsADialogueOverTheField()
+    {
+        var (fake, host) = Make();
+        var d = EmeraldData.Load();
+        fake.SetFlag(d.Const["FLAG_BADGE01_GET"]);
+        fake.SetFlag(d.Const["FLAG_BADGE01_GET"] + 2);
+        fake.SetFlag(d.Const["FLAG_SYS_POKEDEX_GET"]);
+        fake.SetCaught(252);                                          // TREECKO, in the Hoenn dex
+        fake.SetCaught(263);                                          // ZIGZAGOON
+        fake.SetCaught(1);                                            // BULBASAUR, national only
+        fake.PlayTime = (3, 7);
+        OpenStartMenu(host);
+        var seen = new List<Snapshot>();
+        host.Submit(Intent.Choose(3));                               // SAVE
+        for (int i = 0; i < 200 && host.Snapshot.Menu is not { Kind: "yesno" }; i++) seen.Add(host.Step().Snapshot);
+        var s = host.Snapshot;
+        Assert.Equal((Mode.Script, "save"), (s.Mode, s.Screen));
+        Assert.Equal("Would you like to save the game?", s.Text!.Full);
+        Assert.Equal(new[] { "YES", "NO" }, s.Menu!.Items);
+        Assert.Equal("LITTLEROOT TOWN", s.SaveInfo!.Location);
+        Assert.Equal(new SaveInfoRow[] { new("PLAYER", "BRENDAN"), new("BADGES", "2"), new("POKéDEX", "2"), new("TIME", "3:07") },
+                     s.SaveInfo.Rows);
+        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Choose(0)).Status);   // YES
+        for (int i = 0; i < 400 && host.Snapshot.Mode != Mode.Overworld; i++) seen.Add(host.Step().Snapshot);
+        Assert.Equal(Mode.Overworld, host.Snapshot.Mode);
+        Assert.Equal(1, fake.Saves);
+        Assert.False(fake.StartMenuOpen);
+        Assert.DoesNotContain(seen, x => x.Mode == Mode.Screen);
+        Assert.Contains(seen, x => x.Text?.Full == "BRENDAN saved the game.");
+
+        // reopened, the menu's first frame still has SaveCallback in gMenuCallback: the menu
+        var first = host.Step(Keys.Start).Snapshot;
+        for (int i = 0; i < 8 && host.Snapshot.Mode != Mode.Menu; i++) first = host.Step(0).Snapshot;
+        Assert.Equal((Mode.Menu, "start"), (first.Mode, first.Menu!.Kind));
+        Assert.Null(first.SaveInfo);
+    }
+
+    [Fact]
+    public void NotSavingGoesBackToTheStartMenu()
+    {
+        var (fake, host) = Make();
+        OpenStartMenu(host);
+        host.RunIntent(Intent.Choose(3));
+        Assert.NotNull(host.RunUntil(r => r.Snapshot.Menu is { Kind: "yesno" }, 200));
+        Assert.Equal(new[] { "PLAYER", "BADGES", "TIME" }, host.Snapshot.SaveInfo!.Rows.Select(r => r.Label));   // no Pokédex yet
+        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Choose(1)).Status);   // NO
+        host.Step(0);
+        Assert.Equal((Mode.Menu, "start"), (host.Snapshot.Mode, host.Snapshot.Menu!.Kind));
+        Assert.Null(host.Snapshot.SaveInfo);
+        Assert.Null(host.Snapshot.Text);
+        Assert.Equal(0, fake.Saves);
     }
 
     [Fact]

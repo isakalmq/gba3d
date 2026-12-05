@@ -86,6 +86,10 @@ public partial class Main : Node
         // the game's dialogue, in the client's own message box
         _stage.AddChild(new DialogueBox { Name = "Dialogue", Session = _session });
         _stage.AddChild(new StartMenu { Name = "StartMenu", Session = _session });
+        _stage.AddChild(new SaveInfoWindow { Name = "SaveInfo", Session = _session });
+        // a battle transition's main effect, reworking all of the above as the game's screen does
+        var transition = new BattleTransitionOverlay { Name = "BattleTransition", Session = _session };
+        _stage.AddChild(transition);
         // the game's screen fades (warps, scripts), over the 2D and 3D views and the minimap
         _fade = new ColorRect { Name = "Fade", Visible = false, MouseFilter = Control.MouseFilterEnum.Ignore };
         _fade.SetAnchorsPreset(Control.LayoutPreset.FullRect);
@@ -104,6 +108,7 @@ public partial class Main : Node
         var side = new VBoxContainer { Name = "Side", CustomMinimumSize = new Vector2(492, 0) };
         root.AddChild(side);
         _gba = new GbaScreen { Name = "GbaScreen", Session = _session, CustomMinimumSize = new Vector2(480, 320) };
+        transition.GameScreen = () => _gba.Screen;
         side.AddChild(_gba);
         side.AddChild(new Hud { Name = "Hud", Session = _session, Main = this, SizeFlagsVertical = Control.SizeFlags.ExpandFill });
 

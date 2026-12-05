@@ -45,8 +45,47 @@ The map changes in two ways, and the snapshot says which:
   objects and the grid are not the new map's yet; once it's true they are, even while the
   game is still fading in with controls locked. `map_changed` says `via=warp`.
 
+- **Battles** start on the field: `BattleTransition_StartOnField` switches `callback2` to
+  `CB2_OverworldBasic` and starts `Task_BattleTransition`. Its intro (task steps 0-1,
+  `Task_BattleTransition_Intro`) flashes the field grey three times. Through the intro the
+  snapshot still describes the field (`TRANSITION`, `MapLoaded` true), with the flash as
+  `Fade`, so the client keeps its own view. From step 2 the main effect (a wipe, swirl,
+  mugshot…) blacks the screen out, and the field still counts as shown until the battle
+  takes over: `FieldComposite` says how the game's screen shows the field, pixel by pixel
+  (see below). Without a reference to compare with (a state loaded mid-transition) the mode
+  is `SCREEN`.
+
+### The game's screen over the field (`FieldComposite`)
+
+The transitions rework the field's picture with the GBA's video hardware, and all of them
+with the same few tricks, so the bridge doesn't model each transition: it models the
+hardware (`GbaVideo.cs`, no Emerald knowledge) and the game layer only says which layers are
+the field (BG1-3, palettes 0-12: `FIELD_BGS`, `FIELD_BG_PALETTES`) and what its HBlank
+interrupt writes. On every overworld frame the reader keeps a `FieldReference`: the field
+backgrounds' scroll, the field's background palettes and the sprite tiles on screen. During
+a main effect it reads, line by line, the video registers each line was drawn with
+(`ScanlineRegisters`): the I/O registers as the frame left them (mGBA's own register array, which the host exposes as `gh_io`, keeps what
+was written), with what HBlank DMA (read from the DMA registers) and the HBlank handler
+(`gMain.hblankCallback`: the transitions' `HBlankCB_*`, from `gScanlineEffectRegBuffers[1]`
+or `sTransitionData`) wrote after the line before. Then, per pixel, it works out the topmost
+layer through the windows and priorities (`GbaCompositor`):
+
+- the field: where its picture comes from (the line's scroll against the reference, so lines
+  that slide, wave or ripple move it; in mosaic blocks for Blur), and its brightness from
+  `BLDCNT`/`BLDY` (White Bars);
+- BG0 graphics (decoded from VRAM: the Pokéball, grid squares, mugshot banners, the
+  legendary and Frontier patterns) or a sprite the field didn't have (the Pokéball trail, the
+  mugshot trainer and player): the game's own pixel there, or its colour blended over the
+  field with `BLDALPHA`;
+- nothing (outside every window, the backdrop): the game's own pixel, usually black.
+
+`FieldFade` is how far the field's palettes have been faded since the reference, and to what
+(a least-squares fit of every colour, for `FadeScreenBlack`, `BlendPalettes` and the like).
+Each line gets the registers the HBlank before it wrote, as mGBA draws it.
+
 `Fade` is the game's screen fade (how far `gPaletteFade` has blended the screen toward its
-colour, and fully faded while a map loads), for views to mirror over their own picture.
+colour, fully faded while a map loads, and a battle intro's grey flash), for views to
+mirror over their own picture.
 Objects the game hides (the player in a doorway) have `Invisible` set.
 
 ## The loop
@@ -86,11 +125,11 @@ mode change ends any intent that can't continue:
 | Mode | When (from memory) | Accepted |
 |---|---|---|
 | `OVERWORLD` | `gMain.callback2 == CB2_Overworld`, field controls unlocked, on foot or surfing | `face`, `interact` |
-| `SCRIPT` | field controls locked and a script, message box or yes/no/multichoice menu is active | `advance_text`, `choose` |
+| `SCRIPT` | field controls locked and a script, message box or yes/no/multichoice menu is active; the start menu's save dialog | `advance_text`, `choose` |
 | `DIRECT` | on the Mach or Acro bike | raw input only (client mirrors) |
 | `MENU` | the start menu's list is open over the overworld (`Task_ShowStartMenu` running `HandleStartMenuInput`, or on its first step, which sets it); while `StartMenuTask` builds the menu it's `TRANSITION` | `choose` |
-| `SCREEN` | battle, bag, title, intro… (any other `callback2`), and the start menu's save dialog | raw input only; show the GBA screen |
-| `TRANSITION` | palette fade, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, `CB2_ChangeMapMain` for cave warps, and the `CB2_ReturnToField*` callbacks that rebuild the field after the bag, party and other screens), locked with nothing running | nothing; wait |
+| `SCREEN` | battle, bag, title, intro… (any other `callback2`) | raw input only; show the GBA screen |
+| `TRANSITION` | palette fade, a battle transition's intro, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, `CB2_ChangeMapMain` for cave warps, and the `CB2_ReturnToField*` callbacks that rebuild the field after the bag, party and other screens), locked with nothing running | nothing; wait |
 
 `Press()` and raw input work in every mode. The player is moved with raw input (the
 d-pad, B to run), never by the bridge. Raw input in `OVERWORLD` cancels the running
@@ -130,8 +169,22 @@ the player's name from the save; its cursor is `sStartMenuCursorPos`, which the 
 between openings. Choosing an item puts its callback in `gMenuCallback` (the callbacks are in
 the data too, `start_menu_callbacks`), and the menu stays on the GBA screen until that runs:
 a frame later for EXIT, after the fade-out for items with a screen of their own. The snapshot
-keeps the menu through that (`TRANSITION`), so it doesn't vanish early. Then the save dialog
-falls back to `SCREEN` for now, and the other screens are full screens of their own.
+keeps the menu through that (`TRANSITION`), so it doesn't vanish early. The other screens
+are full screens of their own, except SAVE's dialog.
+
+The save dialog is a message box over the field. `gMenuCallback` goes
+`StartMenuSaveCallback` → `SaveStartCallback` → `SaveCallback`, which runs the dialog's
+current step from `sSaveDialogCallback`. The first step (`SaveConfirmSaveCallback`) takes the
+start menu down and shows the question, so the snapshot keeps the menu (`TRANSITION`) until
+then. From there the mode is `SCRIPT` with `Screen` "save": `Text` is the message (in
+`gStringVar4`, printer 0), and at the questions (`SaveConfirmInputCallback`,
+`SaveOverwriteInputCallback`) `Menu` is a yes/no menu read from `sMenu` (it has no task of
+its own). `Snapshot.SaveInfo` is the info window beside it (`ShowSaveInfoWindow`): the region
+map section's name (`gMapHeader.regionMapSectionId`, names in the data's `map_sections`),
+then label/value rows: the player's name, the badge flags set, the Pokédex's caught count
+once the player has one (Hoenn order from the data's `hoenn_dex`, national once it's
+enabled), and the play time. NO goes back to the start menu (`MENU`); after saving, the
+menu closes.
 
 Coming back from such a screen, the game rebuilds the field (`CB2_ReturnToFieldWithOpenMenu`,
 `TRANSITION`), redraws the menu, and fades in with it already open
@@ -218,17 +271,30 @@ checking first:
 8. Opening the start menu: `StartMenuTask` while it's built, then `Task_ShowStartMenu`, whose
    `data[0]` (at +8 in `struct Task`) is 0 on the frame it sets `gMenuCallback`. On that
    frame `gMenuCallback` still holds the last menu's callback, which used to read as the
-   save dialog (`SCREEN`) and flashed the GBA screen for a frame.
+   save dialog (`SCREEN`) and flashed the GBA screen for a frame. After a save it still holds
+   `SaveCallback` on that frame, which must read as the menu, not the dialog.
 9. Choosing an item: that `gMenuCallback` holds the item's callback from `sStartMenuItems`
    (with the Thumb bit) until it runs, e.g. one frame of `StartMenuExitCallback` for EXIT.
+10. Battle transitions: that `Task_BattleTransition`'s `data[0]` stays 0-1 through the grey
+    flashes and passes 2 the frame the main effect starts, and that the intro task's
+    `tBlend` (`data[7]`) follows the flash. Trainer battles start the same way
+    (`BattleSetup_StartTrainerBattle` → `CreateBattleStartTask`). That mGBA's `io` block
+    holds the DMA and video registers as written (its source says so; not yet seen on a
+    ROM), and that `FieldComposite` matches the GBA screen in each kind of transition: wild
+    (Slice, White Bars, Clockwise Wipe, Grid Squares, Blur, Wave, Ripple), trainer (Pokéball
+    trail, Angled Wipes, Shuffle, Big Pokéball, Swirl), mugshots (Elite Four, Champion),
+    Aqua/Magma, the legendaries and the Frontier.
+11. The save dialog: that `sSaveDialogCallback` holds the step functions with the Thumb bit,
+    that its text is printer 0 printing `gStringVar4` in the dialogue frame, and that the
+    info window's counts match the GBA's (badges, Pokédex, time).
 
 Run `bridge.tests` with `EMERALD_ROM` (and `EMERALD_STATE`) set (`RomTests.cs`), and
 compare the Godot client's status panel with the GBA screen beside it.
 
 ## Not done yet
 
-- Battle intents and the screens behind the start menu (bag, party, save dialog…). These
-  currently use the SCREEN fallback.
+- Battle intents and the screens behind the start menu (bag, party…). These currently use
+  the SCREEN fallback.
 - Multichoice option labels (only the cursor and count are read).
 - Sprite-level interpolation data for NPCs (the client gets tiles plus a `moving` flag).
 - Audio in the host.

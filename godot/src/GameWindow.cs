@@ -19,8 +19,13 @@ public partial class GameWindow : Control
         VariationOpentype = new Godot.Collections.Dictionary { { TextServerManager.GetPrimaryInterface().NameToTag("wght"), 650 } },
     };
 
-    /// <summary>Every window uses the dialogue box's style, so they all match.</summary>
-    protected WindowStyle Style = WindowStyle.Plain;
+    /// <summary>The style the window is drawn in, from its <see cref="Kind"/>; DialogueBox
+    /// also draws its yes/no box, a menu, in <see cref="MenuStyle"/>.</summary>
+    protected WindowStyle Style = WindowStyle.Plain, MenuStyle = WindowStyle.Plain;
+
+    /// <summary>What kind of window this is, as the game draws it: in Emerald the dialogue box
+    /// has a frame of its own and menus and other windows follow the player's FRAME option.</summary>
+    protected virtual WindowKind Kind => WindowKind.Menu;
     protected float FontSize, LineHeight, Px;   // Px: screen pixels per GBA pixel of frame
 
     public override void _Ready()
@@ -31,7 +36,19 @@ public partial class GameWindow : Control
         Visible = false;
     }
 
-    protected void UpdateStyle() => Style = Session.Windows.For(WindowKind.Dialogue, Session.WindowFrame);
+    protected void UpdateStyle()
+    {
+        Style = Session.Windows.For(Kind, Session.WindowFrame);
+        MenuStyle = Session.Windows.For(WindowKind.Menu, Session.WindowFrame);
+    }
+
+    /// <summary>Runs <paramref name="draw"/> (layout or drawing) with <paramref name="style"/> as the style.</summary>
+    protected void InStyle(WindowStyle style, Action draw)
+    {
+        var keep = Style;
+        Style = style;
+        try { draw(); } finally { Style = keep; }
+    }
 
     /// <summary>Text size from the stage's height, and the line height and frame scale with it.</summary>
     protected void Measure(float fontSize = 0)

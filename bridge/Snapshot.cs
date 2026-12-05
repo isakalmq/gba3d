@@ -64,6 +64,14 @@ public sealed record MenuInfo(string Kind, int Cursor, int Min, int Max)
     public IReadOnlyList<string> Items { get; init; } = Array.Empty<string>();
 }
 
+/// <summary>The info window a save dialog shows next to its question: where the player is
+/// (<paramref name="Location"/>), then rows of a label and a value (the player's name, badges,
+/// Pokédex, play time…). The game colours the values by the player's
+/// <paramref name="Gender"/> (0 male, 1 female).</summary>
+public sealed record SaveInfo(string Location, IReadOnlyList<SaveInfoRow> Rows, int Gender);
+
+public readonly record struct SaveInfoRow(string Label, string Value);
+
 public sealed record BattleInfo(uint TypeFlags, int Outcome, int ActionCursor, int MoveCursor);
 
 /// <summary>How map coordinates moved when the map changed by a connection: the new map's
@@ -82,7 +90,8 @@ public sealed record Snapshot(
     bool FieldLocked, bool ScriptRunning, bool Fading, int MapLayoutId,
     IReadOnlyList<string> Tasks,
     // The overworld is loaded and running (gMain.callback2 == CB2_Overworld), whatever the
-    // mode: the map buffer and the objects belong to MapGroup/MapNum. False while a map
+    // mode: the map buffer and the objects belong to MapGroup/MapNum. Also true during the
+    // intro of a battle's transition, while the field still shows. False while a map
     // loads after a warp (although MapGroup/MapNum already name the new map), in battles
     // and in full-screen menus.
     bool MapLoaded = false,
@@ -95,8 +104,18 @@ public sealed record Snapshot(
     // The window frame the player chose in the options menu, from 0 (Emerald: "Type 1" to
     // "Type 20"). Which of the game's windows it styles is up to the game: in Emerald, menus
     // and yes/no boxes, but not the dialogue box.
-    int WindowFrame = 0)
+    int WindowFrame = 0,
+    // The save dialog's info window, while it's shown.
+    SaveInfo? SaveInfo = null,
+    // While the game reworks the field's picture on its screen (a battle transition's main
+    // effect; MapLoaded, TRANSITION), how each screen pixel shows the field, for a client to
+    // redo over its own picture of it.
+    FieldComposite? FieldComposite = null)
 {
+    /// <summary>The field as the reader last saw it untouched (scroll, palettes, sprites), to
+    /// tell what a transition changed. Carried from snapshot to snapshot; not for clients.</summary>
+    internal FieldReference? FieldReference { get; init; }
+
     public ObjectInfo? ObjectByLocalId(int localId) =>
         Objects.FirstOrDefault(o => o.LocalId == localId && !o.IsPlayer);
 }
@@ -157,14 +176,18 @@ public static class SnapshotReader
 
     /// <summary>data[0] of the first active task running <paramref name="func"/> (by convention
     /// the task's step), or -1 if none is running.</summary>
-    public static int TaskStep(IMemory mem, EmeraldData d, uint func)
+    public static int TaskStep(IMemory mem, EmeraldData d, uint func) => TaskData(mem, d, func, 0) ?? -1;
+
+    /// <summary>data[<paramref name="index"/>] of the first active task running
+    /// <paramref name="func"/>, or null if none is running.</summary>
+    public static int? TaskData(IMemory mem, EmeraldData d, uint func, int index)
     {
         for (int i = 0; i < G.NumTasks; i++)
         {
             uint b = d.Sym["gTasks"] + (uint)(i * G.TaskSize);
-            if (mem.U8(b + 4) != 0 && (mem.U32(b) & ~1u) == func) return mem.S16(b + G.TaskData);
+            if (mem.U8(b + 4) != 0 && (mem.U32(b) & ~1u) == func) return mem.S16(b + G.TaskData + (uint)(index * 2));
         }
-        return -1;
+        return null;
     }
 
     /// <summary>Whether the dialogue frame is on BG0: its top-left corner tile in BG0's tilemap
@@ -214,6 +237,52 @@ public static class SnapshotReader
         return new MenuInfo("start", mem.U8(d.Sym["sStartMenuCursorPos"]), 0, Math.Max(0, n - 1)) { Items = items };
     }
 
+    static bool Flag(IMemory mem, EmeraldData d, uint sb1, int flag) =>
+        Bit(mem.U8(sb1 + (uint)d.Const["SAVEBLOCK1_FLAGS"] + (uint)(flag >> 3)), flag & 7);
+
+    /// <summary>The save dialog's info window, as ShowSaveInfoWindow and BufferSaveMenuText
+    /// fill it: the map's region map section name (GetMapNameGeneric), the player's name, the
+    /// badge flags set, the Pokédex's caught count once the player has one, and the play time.</summary>
+    static SaveInfo ReadSaveInfo(IMemory mem, EmeraldData d, uint sb1, uint sb2)
+    {
+        var C = d.Const;
+        var L = d.SaveInfoLabels;
+        int sec = mem.U8(d.Sym["gMapHeader"] + (uint)C["MAPHEADER_REGION_MAP_SECTION"]);
+        string location = sec < d.MapSections.Count ? d.MapSections[sec] : "";
+        var rows = new List<SaveInfoRow>
+        {
+            new(L["player"], GameText.Decode(mem.Read(sb2 + (uint)C["SAVEBLOCK2_PLAYER_NAME"], 8), d.Charmap)),
+            new(L["badges"], Enumerable.Range(C["FLAG_BADGE01_GET"], C["NUM_BADGES"]).Count(f => Flag(mem, d, sb1, f)).ToString()),
+        };
+        if (Flag(mem, d, sb1, C["FLAG_SYS_POKEDEX_GET"]))
+        {
+            // GetSetPokedexFlag(FLAG_GET_CAUGHT): the owned bit, which counts only while all
+            // three copies of the seen bit agree with it
+            uint dex = sb2 + (uint)C["SAVEBLOCK2_POKEDEX"];
+            int n = C["NUM_DEX_FLAG_BYTES"];
+            var owned = mem.Read(dex + 0x10, n);
+            var seen = mem.Read(dex + 0x44, n);
+            var seen1 = mem.Read(sb1 + (uint)C["SAVEBLOCK1_SEEN1"], n);
+            var seen2 = mem.Read(sb1 + (uint)C["SAVEBLOCK1_SEEN2"], n);
+            bool Caught(int national)
+            {
+                int i = (national - 1) >> 3, m = 1 << ((national - 1) & 7);
+                return (owned[i] & m) != 0 && (seen[i] & m) != 0 && (seen1[i] & m) != 0 && (seen2[i] & m) != 0;
+            }
+            int natVar = C["VAR_NATIONAL_DEX"] - 0x4000;
+            bool national = mem.U8(dex + 2) == C["NATIONAL_DEX_MAGIC"]
+                && mem.U16(sb1 + (uint)C["SAVEBLOCK1_VARS"] + (uint)(natVar * 2)) == C["NATIONAL_DEX_VAR_VALUE"]
+                && Flag(mem, d, sb1, C["FLAG_SYS_NATIONAL_DEX"]);
+            int caught = national
+                ? Enumerable.Range(1, C["NATIONAL_DEX_COUNT"]).Count(Caught)
+                : d.RegionalDex.Count(Caught);
+            rows.Add(new(L["pokedex"], caught.ToString()));
+        }
+        int hours = mem.U16(sb2 + (uint)C["SAVEBLOCK2_PLAY_TIME_HOURS"]), minutes = mem.U8(sb2 + (uint)C["SAVEBLOCK2_PLAY_TIME_MINUTES"]);
+        rows.Add(new(L["time"], $"{hours}:{minutes:00}"));
+        return new SaveInfo(location, rows, mem.U8(sb2 + (uint)C["SAVEBLOCK2_PLAYER_GENDER"]));
+    }
+
     /// <summary>Whether the game had finished its work for the frame when the frame ended.
     /// Its main loop ends in WaitForVBlank, which clears INTR_FLAG_VBLANK in gMain.intrCheck
     /// (+0x1C) and spins until the VBlank interrupt sets it again; a frame ends as VBlank
@@ -251,8 +320,47 @@ public static class SnapshotReader
         uint selected = mem.U32(a);
         int y = (mem.U16(a + 4) >> 6) & 31, color = mem.U16(a + 6) & 0x7FFF, mode = (mem.U16(a + 8) >> 8) & 3;
         if (mode != 0 || y == 0 || (selected != 0 && (selected & 0xFFFF) != 0xFFFF)) return default;
-        static byte C(int v) => (byte)(v * 255 / 31);
         return new ScreenFade(Math.Min(y, 16) / 16f, C(color & 31), C((color >> 5) & 31), C((color >> 10) & 31));
+    }
+
+    static byte C(int v) => (byte)(v * 255 / 31);
+
+    /// <summary>What the battle transitions' HBlank handlers (gMain.hblankCallback, src/
+    /// battle_transition.c) write after each line: BG1-3's horizontal (Swirl, Slice) or vertical
+    /// (Shuffle, Ripple) scroll, BLDY (WhiteBarsFade) or BG0's vertical scroll (FrontierLogoWave)
+    /// from gScanlineEffectRegBuffers[1][VCOUNT]; BG0's horizontal scroll from sTransitionData's
+    /// BG0HOFS_Lower (+0x18) above the middle line and BG0HOFS_Upper (+0x1A) below (Mugshots).
+    /// The rest of their work goes through HBlank DMA, which the video model reads itself.</summary>
+    static Func<int, IEnumerable<(int Reg, ushort Value)>>? HBlankWrites(IMemory mem, EmeraldData d)
+    {
+        var S = d.Sym;
+        uint cb = mem.U32(S["gMain"] + 0x10) & ~1u;
+        if (cb == 0) return null;
+        uint buf = S["gScanlineEffectRegBuffers"] + 0x3C0 * 2;   // [1]
+        ushort Buf(int line) => mem.U16(buf + (uint)(2 * line));
+        (int, ushort)[] All(int line, params int[] regs) => regs.Select(r => (r, Buf(line))).ToArray();
+        int[] hofs = { Gba.BgHofs(1), Gba.BgHofs(2), Gba.BgHofs(3) }, vofs = { Gba.BgVofs(1), Gba.BgVofs(2), Gba.BgVofs(3) };
+        if (cb == S["HBlankCB_Swirl"] || cb == S["HBlankCB_Slice"]) return line => All(line, hofs);
+        if (cb == S["HBlankCB_Shuffle"] || cb == S["HBlankCB_Ripple"]) return line => All(line, vofs);
+        if (cb == S["HBlankCB_WhiteBarsFade"]) return line => All(line, Gba.BLDY);
+        if (cb == S["HBlankCB_FrontierLogoWave"]) return line => All(line, Gba.BG0VOFS);
+        if (cb == S["HBlankCB_Mugshots"])
+        {
+            uint td = mem.U32(S["sTransitionData"]);
+            if (td is < 0x02000000 or >= 0x02040000) return null;
+            ushort lower = mem.U16(td + 0x18), upper = mem.U16(td + 0x1A);
+            return line => new[] { (Gba.BG0HOFS, line < Gba.Height / 2 ? lower : upper) };
+        }
+        return null;
+    }
+
+    /// <summary>The grey flashes that open a battle's transition: Task_BattleTransition_Intro
+    /// blends every palette tBlend/16 (data[7]) of the way to RGB(11, 11, 11) with BlendPalettes,
+    /// not through gPaletteFade.</summary>
+    static ScreenFade ReadBattleIntroFade(IMemory mem, EmeraldData d)
+    {
+        int blend = TaskData(mem, d, d.Sym["Task_BattleTransition_Intro"], 7) ?? 0;
+        return blend <= 0 ? default : new ScreenFade(Math.Min(blend, 16) / 16f, C(11), C(11), C(11));
     }
 
     /// <param name="prev">The previous snapshot, if any; fields that describe a change
@@ -273,10 +381,25 @@ public static class SnapshotReader
         bool fading = Bit(mem.U8(S["gPaletteFade"] + 7), 7);
         bool inOverworld = cb2 == S["CB2_Overworld"];
         bool loadingMap = MapLoadCallbacks.Any(n => S[n] == cb2);
+        // A battle starting: BattleTransition_StartOnField runs the field on CB2_OverworldBasic
+        // and starts Task_BattleTransition. Its steps 0-1 run the intro, which flashes the field
+        // grey; step 2 starts the main effect (a wipe, swirl, mugshot…) that ends in black.
+        // Through the intro the field still shows as it was, so it counts as the overworld
+        // (TRANSITION). So does the main effect, until the battle takes over: the snapshot says
+        // how the game's screen reworks the field (FieldComposite), from its video state
+        // against the field as it was last seen untouched (FieldReference, taken on every
+        // overworld frame). Without that reference (a state loaded mid-transition) it's SCREEN.
+        int transitionStep = cb2 == S["CB2_OverworldBasic"] ? TaskStep(mem, d, S["Task_BattleTransition"]) : -1;
+        bool battleIntro = transitionStep is 0 or 1;
+        var reference = inOverworld ? FieldReference.Capture(mem, d.Const["FIELD_BG_PALETTES"]) : prev?.FieldReference;
+        var composite = transitionStep >= 2 && reference != null
+            ? GbaCompositor.Compose(mem, ScanlineRegisters.Read(mem, HBlankWrites(mem, d)), reference, d.Const["FIELD_BGS"], d.Const["FIELD_BG_PALETTES"])
+            : null;
+        bool fieldShown = inOverworld || battleIntro || composite != null;
 
         PlayerInfo? player = null;
         var objects = new List<ObjectInfo>();
-        if (inOverworld || cb2 == S["BattleMainCB2"])
+        if (fieldShown || cb2 == S["BattleMainCB2"])
         {
             for (int slot = 0; slot < G.ObjectEventsCount; slot++)
                 if (ReadObject(mem, d, slot) is { } o) objects.Add(o);
@@ -302,7 +425,7 @@ public static class SnapshotReader
             }
         }
 
-        var text = inOverworld ? ReadText(mem, d) : null;
+        var text = fieldShown ? ReadText(mem, d) : null;
         MenuInfo? menu = null;
         foreach (var (kind, fn) in new[] { ("yesno", "Task_HandleYesNoInput"), ("multichoice", "Task_HandleMultichoiceInput") })
         {
@@ -325,10 +448,30 @@ public static class SnapshotReader
         // fades out for those with a screen of their own); the menu stays on the GBA screen
         // until that callback runs, a frame later for EXIT, after the fade for the others.
         bool startMenuChosen = startMenuTask && !startMenuOpen && d.StartMenuCallbacks.Contains(menuCallback);
+        // SAVE: StartMenuSaveCallback (the chosen item) -> SaveStartCallback -> SaveCallback,
+        // which runs the dialog's step in sSaveDialogCallback each frame. Its first step,
+        // SaveConfirmSaveCallback, takes the start menu down and puts up the info window and the
+        // question; the menu stays until then. The dialog is a message box over the field (with
+        // a yes/no menu at the questions) until SaveCallback ends: back to the start menu on
+        // NO (HandleStartMenuInput), or closing it once the game is saved.
+        // (On the start menu's first frame gMenuCallback may still hold SaveCallback from the
+        // last save: that's the menu.)
+        uint saveStep = mem.U32(S["sSaveDialogCallback"]) & ~1u;
+        bool saveStarting = startMenuTask && !startMenuOpen && (menuCallback == S["SaveStartCallback"]
+            || (menuCallback == S["SaveCallback"] && saveStep == S["SaveConfirmSaveCallback"]));
+        bool saveDialog = startMenuTask && !startMenuOpen && menuCallback == S["SaveCallback"] && !saveStarting;
+        startMenuChosen |= saveStarting;
         // back from a screen it opened (bag, party…), the start menu is drawn as the field fades
         // in, and takes input once the fade is done (TRANSITION until then)
         bool startMenuFading = inOverworld && tasks.Contains(S["Task_WaitForFadeShowStartMenu"]);
         if (startMenuOpen || startMenuFading || startMenuChosen) menu = ReadStartMenu(mem, d, inWram ? mem.U32(S["gSaveBlock2Ptr"]) : 0);
+        if (saveDialog && (saveStep == S["SaveConfirmInputCallback"] || saveStep == S["SaveOverwriteInputCallback"]))
+        {
+            // DisplayYesNoMenuDefaultYes / WithDefault: a yes/no menu without a task of its own
+            uint m = S["sMenu"];
+            menu = new MenuInfo("yesno", (sbyte)mem.U8(m + 2), (sbyte)mem.U8(m + 3), (sbyte)mem.U8(m + 4)) { Items = d.YesNo };
+        }
+        var saveInfo = saveDialog && inWram && sb2 is >= 0x02000000 and < 0x02040000 ? ReadSaveInfo(mem, d, sb1, sb2) : null;
         BattleInfo? battle = cb2 == S["BattleMainCB2"]
             ? new BattleInfo(mem.U32(S["gBattleTypeFlags"]), mem.U8(S["gBattleOutcome"]),
                              mem.U8(S["gActionSelectionCursor"]), mem.U8(S["gMoveSelectionCursor"]))
@@ -340,21 +483,23 @@ public static class SnapshotReader
         {
             if (startMenuOpen) { mode = Mode.Menu; screen = "start_menu"; }
             else if (startMenuFading || startMenuChosen) { mode = Mode.Transition; screen = "start_menu"; }
+            else if (saveDialog) { mode = Mode.Script; screen = "save"; }
             else if (fading) mode = Mode.Transition;
-            else if (startMenuTask) { mode = Mode.Screen; screen = "start_menu"; }   // save dialog etc.
+            else if (startMenuTask) { mode = Mode.Screen; screen = "start_menu"; }
             else if (startMenuBuilding) { mode = Mode.Transition; screen = "start_menu"; }
             else if (!fieldLocked) mode = player is { OnBike: true } ? Mode.Direct : Mode.Overworld;
             else if (scriptRunning || text != null || menu != null) mode = Mode.Script;
             else mode = Mode.Transition;
         }
-        else if (loadingMap) mode = Mode.Transition;
+        else if (loadingMap || battleIntro || composite != null) mode = Mode.Transition;
         else mode = Mode.Screen;
 
         return new Snapshot(frame, mode, screen, group, num, d.MapName(group, num), player, objects,
             text, menu, battle, fieldLocked, scriptRunning, fading, mem.U16(S["gMapHeader"] + 0x12),
-            tasks.Select(d.CodeName).ToList(), MapLoaded: inOverworld,
-            MapShift: ReadMapShift(mem, d, prev, inOverworld, group, num),
-            Fade: ReadFade(mem, d, inOverworld, loadingMap, prev),
-            WindowFrame: windowFrame);
+            tasks.Select(d.CodeName).ToList(), MapLoaded: fieldShown,
+            MapShift: ReadMapShift(mem, d, prev, fieldShown, group, num),
+            Fade: battleIntro ? ReadBattleIntroFade(mem, d) : ReadFade(mem, d, inOverworld, loadingMap, prev),
+            WindowFrame: windowFrame, SaveInfo: saveInfo, FieldComposite: composite)
+        { FieldReference = reference };
     }
 }

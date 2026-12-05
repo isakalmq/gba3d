@@ -36,6 +36,19 @@ SYMBOLS = [
     # fade is done (Task_WaitForFadeShowStartMenu, then Task_ShowStartMenu)
     "CB2_ReturnToField", "CB2_ReturnToFieldLocal", "CB2_ReturnToFieldLink", "CB2_ReturnToFieldWithOpenMenu",
     "Task_WaitForFadeShowStartMenu", "CB2_BagMenuRun",
+    # a battle's transition (src/battle_transition.c): BattleTransition_StartOnField switches
+    # the main callback to CB2_OverworldBasic and starts Task_BattleTransition, whose intro
+    # (Task_BattleTransition_Intro) flashes the field grey before the main effect blacks it out
+    "CB2_OverworldBasic", "Task_BattleTransition", "Task_BattleTransition_Intro",
+    # what the transitions' HBlank handlers (gMain.hblankCallback) write to the video
+    # registers line by line, from the scanline buffers or sTransitionData
+    "gScanlineEffectRegBuffers", "sTransitionData", "HBlankCB_Swirl", "HBlankCB_Shuffle",
+    "HBlankCB_Ripple", "HBlankCB_Slice", "HBlankCB_Mugshots", "HBlankCB_WhiteBarsFade",
+    "HBlankCB_FrontierLogoWave",
+    # the start menu's save dialog (src/start_menu.c): gMenuCallback goes StartMenuSaveCallback
+    # -> SaveStartCallback -> SaveCallback, which runs the dialog's steps in sSaveDialogCallback
+    "sSaveDialogCallback", "SaveStartCallback", "SaveCallback", "SaveConfirmSaveCallback",
+    "SaveConfirmInputCallback", "SaveOverwriteInputCallback",
     # BG tilemap buffers (src/bg.c struct BgConfig2: the buffer pointer at +4, 0x10 per BG)
     "sGpuBgConfigs2",
 ]
@@ -50,6 +63,31 @@ CONSTANTS = {
     # optionsWindowFrameType:5, ...)
     "SAVEBLOCK2_OPTIONS": 0x14,
     "SAVEBLOCK2_PLAYER_NAME": 0x00,
+    "SAVEBLOCK2_PLAYER_GENDER": 0x08,
+    "SAVEBLOCK2_PLAY_TIME_HOURS": 0x0E,
+    "SAVEBLOCK2_PLAY_TIME_MINUTES": 0x10,
+    # struct Pokedex at SaveBlock2 + 0x18: nationalMagic at +2, owned[] at +0x10, seen[] at
+    # +0x44; SaveBlock1 keeps two more copies of the seen flags (GetSetPokedexFlag checks all)
+    "SAVEBLOCK2_POKEDEX": 0x18,
+    "SAVEBLOCK1_SEEN1": 0x988,
+    "SAVEBLOCK1_SEEN2": 0x3B24,
+    "NUM_DEX_FLAG_BYTES": 52,
+    # include/constants/flags.h, vars.h: the save info window shows the badges, and the
+    # Pokédex once it's been given; IsNationalPokedexEnabled
+    "FLAG_SYS_POKEDEX_GET": 0x860 + 0x1,
+    "FLAG_BADGE01_GET": 0x860 + 0x7,
+    "NUM_BADGES": 8,
+    "FLAG_SYS_NATIONAL_DEX": 0x860 + 0x36,
+    "VAR_NATIONAL_DEX": 0x4046,
+    "NATIONAL_DEX_MAGIC": 0xDA,
+    "NATIONAL_DEX_VAR_VALUE": 0x302,
+    "NATIONAL_DEX_COUNT": 386,
+    # the field on the GBA screen: the map on BG1-3 (a bit mask), in background palettes
+    # 0 to NUM_PALS_TOTAL - 1 (include/fieldmap.h)
+    "FIELD_BGS": 0b1110,
+    "FIELD_BG_PALETTES": 13,
+    # include/global.fieldmap.h: struct MapHeader
+    "MAPHEADER_REGION_MAP_SECTION": 0x14,
     # src/menu.c: the dialogue frame's tiles (DLG_WINDOW_BASE_TILE_NUM up to the standard
     # frame's STD_WINDOW_BASE_TILE_NUM), and where its top-left corner lies on BG0: window 0
     # (sStandardTextBox_WindowTemplates) is at tile (2, 15), and WindowFunc_DrawDialogueFrame
@@ -148,6 +186,29 @@ def parse_start_menu(root: Path, strings: dict[str, str]) -> tuple[list[str], li
     return [strings[items[a][0]] for a in actions], [items[a][1] for a in actions]
 
 
+def parse_map_sections(root: Path, strings: dict[str, str]) -> list[str]:
+    """Region map section names by MAPSEC_ value, as GetMapNameGeneric gives them (the save
+    info window's location): the ferry (MAPSEC_DYNAMIC) and secret bases have names of their own."""
+    sections = json.loads((root / "src/data/region_map/region_map_sections.json").read_text())["map_sections"]
+    special = {"MAPSEC_DYNAMIC": strings["gText_Ferry"], "MAPSEC_SECRET_BASE": strings["gText_SecretBase"]}
+    return [special.get(s["id"], s.get("name", "")) for s in sections]
+
+
+def parse_hoenn_dex(root: Path) -> list[int]:
+    """National dex numbers in Hoenn dex order (sHoennToNationalOrder in src/pokemon.c), up to
+    HOENN_DEX_COUNT, the last Hoenn dex entry."""
+    text = re.sub(r"//.*", "", (root / "include/constants/pokedex.h").read_text())
+    def enum_of(prefix: str) -> list[str]:
+        start = text.index(f"{prefix}NONE")
+        body = text[start:text.index("};", start)]
+        return [n.strip().split("=")[0].strip() for n in body.split(",") if n.strip()]
+    national = {n.removeprefix("NATIONAL_DEX_"): i for i, n in enumerate(enum_of("NATIONAL_DEX_"))}
+    hoenn = enum_of("HOENN_DEX_")
+    count = re.search(r"#define HOENN_DEX_COUNT\s+HOENN_DEX_(\w+)", text).group(1)
+    names = [n.removeprefix("HOENN_DEX_") for n in hoenn[1:hoenn.index(f"HOENN_DEX_{count}") + 1]]
+    return [national[n] for n in names]
+
+
 def parse_maps(root: Path) -> dict[str, str]:
     groups = json.loads((root / "data/maps/map_groups.json").read_text())
     out = {}
@@ -188,6 +249,11 @@ def main() -> None:
         "start_menu_actions": start_labels,
         "start_menu_callbacks": start_callbacks,
         "yes_no": strings["gText_YesNo"].split("\\n"),
+        # the save dialog's info window (ShowSaveInfoWindow): its row labels
+        "save_info_labels": {"player": strings["gText_SavingPlayer"], "badges": strings["gText_SavingBadges"],
+                             "pokedex": strings["gText_SavingPokedex"], "time": strings["gText_SavingTime"]},
+        "map_sections": parse_map_sections(root, strings),
+        "hoenn_dex": parse_hoenn_dex(root),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)

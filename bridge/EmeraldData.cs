@@ -61,6 +61,12 @@ public sealed class EmeraldData
     public IReadOnlySet<uint> StartMenuCallbacks { get; }
     /// <summary>The yes/no menu's two answers.</summary>
     public IReadOnlyList<string> YesNo { get; }
+    /// <summary>The save dialog's info window row labels: "player", "badges", "pokedex", "time".</summary>
+    public IReadOnlyDictionary<string, string> SaveInfoLabels { get; }
+    /// <summary>Region map section names by MAPSEC_ value (a map header's regionMapSectionId).</summary>
+    public IReadOnlyList<string> MapSections { get; }
+    /// <summary>National dex numbers in regional (Hoenn) dex order.</summary>
+    public IReadOnlyList<int> RegionalDex { get; }
     readonly Dictionary<uint, string> _codeNames;
 
     EmeraldData(JsonElement root)
@@ -88,6 +94,9 @@ public sealed class EmeraldData
         StartMenuActions = root.GetProperty("start_menu_actions").EnumerateArray().Select(e => e.GetString()!).ToList();
         StartMenuCallbacks = root.GetProperty("start_menu_callbacks").EnumerateArray().Select(e => Sym[e.GetString()!]).ToHashSet();
         YesNo = root.GetProperty("yes_no").EnumerateArray().Select(e => e.GetString()!).ToList();
+        SaveInfoLabels = root.GetProperty("save_info_labels").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetString()!);
+        MapSections = root.GetProperty("map_sections").EnumerateArray().Select(e => e.GetString()!).ToList();
+        RegionalDex = root.GetProperty("hoenn_dex").EnumerateArray().Select(e => e.GetInt32()).ToList();
         _codeNames = Sym.Where(kv => kv.Value is >= 0x08000000 and < 0x0A000000)
             .GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);
     }

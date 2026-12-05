@@ -83,11 +83,12 @@ public sealed class FakeEmerald : ICore
     };
 
     readonly byte[] _ewram = new byte[0x40000], _iwram = new byte[0x8000], _rom = new byte[0x400000];
+    readonly byte[] _io = new byte[Gba.IoSize], _palette = new byte[0x400], _vram = new byte[0x18000], _oam = new byte[0x400];
     readonly EmeraldData _d;
     readonly IReadOnlyDictionary<string, uint> S;
     uint _keys, _prevKeys;
     FakeMapSpec _spec = null!;
-    int _bw, _bh, _encounterFrames, _stepFrames, _turnFrames;
+    int _bw, _bh, _stepFrames, _turnFrames;
     Dir? _jump;   // the player is jumping down a ledge this way
     readonly int[] _npcStep = new int[G.ObjectEventsCount];
     bool _menuPending;
@@ -122,6 +123,7 @@ public sealed class FakeEmerald : ICore
         WriteStatic(runningShoes);
         LoadMap(spec, start);
         W8(S["gPlayerAvatar"] + 7, gender);
+        W8(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAYER_GENDER"], gender);
         PlayerName = gender == 0 ? "BRENDAN" : "MAY";
     }
 
@@ -141,6 +143,38 @@ public sealed class FakeEmerald : ICore
 
     uint _fresh;   // buttons newly pressed this frame, for sequences that wait for one
 
+    /// <summary>Sets or clears an event flag in SaveBlock1.</summary>
+    public void SetFlag(int flag, bool on = true)
+    {
+        uint a = Sb1 + (uint)_d.Const["SAVEBLOCK1_FLAGS"] + (uint)(flag >> 3);
+        W8(a, on ? U8(a) | 1 << (flag & 7) : U8(a) & ~(1 << (flag & 7)));
+    }
+
+    /// <summary>The play time, in SaveBlock2 (the game counts it in the field each frame; the fake doesn't).</summary>
+    public (int Hours, int Minutes) PlayTime
+    {
+        get => (U16(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAY_TIME_HOURS"]), U8(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAY_TIME_MINUTES"]));
+        set
+        {
+            W16(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAY_TIME_HOURS"], value.Hours);
+            W8(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAY_TIME_MINUTES"], value.Minutes);
+        }
+    }
+
+    /// <summary>Marks a species (by national dex number) seen and caught, as
+    /// GetSetPokedexFlag(FLAG_SET_SEEN / FLAG_SET_CAUGHT) do.</summary>
+    public void SetCaught(int national)
+    {
+        uint i = (uint)((national - 1) >> 3);
+        int m = 1 << ((national - 1) & 7);
+        uint dex = Sb2 + (uint)_d.Const["SAVEBLOCK2_POKEDEX"];
+        foreach (uint a in new[] { dex + 0x10 + i, dex + 0x44 + i, Sb1 + (uint)_d.Const["SAVEBLOCK1_SEEN1"] + i, Sb1 + (uint)_d.Const["SAVEBLOCK1_SEEN2"] + i })
+            W8(a, U8(a) | m);
+    }
+
+    /// <summary>How many times the player saved.</summary>
+    public int Saves { get; private set; }
+
     // -- the start menu ---------------------------------------------------------------
     // As the game runs it: Task_ShowStartMenu (here in task slot 1; slot 0 is the yes/no
     // menu) calls gMenuCallback, HandleStartMenuInput while the list takes input. The items
@@ -150,7 +184,7 @@ public sealed class FakeEmerald : ICore
     // start menu the way the game comes back (OpenBag). The fake has no screens behind the
     // other items, so A on them does nothing.
     static readonly byte[] StartMenuItems = { 1, 2, 4, 5, 6, 7 };   // POKéMON BAG {PLAYER} SAVE OPTION EXIT
-    const byte ActionBag = 2, ActionExit = 7;
+    const byte ActionBag = 2, ActionSave = 5, ActionExit = 7;
     uint StartTask => S["gTasks"] + G.TaskSize;
     public bool StartMenuOpen => U8(StartTask + 4) != 0;
 
@@ -226,6 +260,72 @@ public sealed class FakeEmerald : ICore
         CloseStartMenu();
     }
 
+    /// <summary>SAVE, as the game runs its dialog (src/start_menu.c): gMenuCallback goes
+    /// StartMenuSaveCallback -> SaveStartCallback (InitSave) -> SaveCallback, which runs the
+    /// step in sSaveDialogCallback, one a frame once the text printer is done. The first takes
+    /// the start menu down and shows the info window and the question; the answer is a yes/no
+    /// menu without a task of its own. NO (or B) goes back to the start menu; YES saves (the
+    /// fake has no save file yet, so no overwrite question) and closes it. Steps the bridge
+    /// doesn't look at are left as 0 in sSaveDialogCallback.</summary>
+    IEnumerable<bool> ChooseSave()
+    {
+        uint step = S["sSaveDialogCallback"];
+        W32(S["gMenuCallback"], S["StartMenuSaveCallback"] | 1);
+        yield return true;
+        W32(S["gMenuCallback"], S["SaveStartCallback"] | 1);
+        yield return true;
+        W32(step, S["SaveConfirmSaveCallback"] | 1);                      // InitSave
+        W32(S["gMenuCallback"], S["SaveCallback"] | 1);
+        yield return true;
+        W32(step, 0);                                                    // SaveYesNoCallback once printed
+        foreach (var f in SaveMessage("Would you like to save the game?")) yield return f;
+        W32(step, S["SaveConfirmInputCallback"] | 1);
+        uint m = S["sMenu"];
+        W8(m + 2, 0); W8(m + 3, 0); W8(m + 4, 1);                        // DisplayYesNoMenuDefaultYes
+        yield return true;
+        int answer;
+        while (true)
+        {
+            if ((_fresh & Keys.Down) != 0) W8(m + 2, 1);
+            else if ((_fresh & Keys.Up) != 0) W8(m + 2, 0);
+            else if ((_fresh & Keys.A) != 0) { answer = U8(m + 2); break; }
+            else if ((_fresh & Keys.B) != 0) { answer = 1; break; }
+            yield return true;
+        }
+        if (answer == 1)
+        {
+            DrawDialogueFrame(false);                                    // HideSaveMessageWindow
+            W32(S["gMenuCallback"], S["HandleStartMenuInput"] | 1);      // back to the start menu,
+            yield return true;                                           // which takes input from the next frame
+            yield break;
+        }
+        W32(step, 0);
+        foreach (var f in SaveMessage("SAVING…\nDON’T TURN OFF THE POWER.")) yield return f;
+        Saves++;
+        foreach (var f in SaveMessage($"{PlayerName} saved the game.")) yield return f;
+        for (int i = 0; i < 60 && (_fresh & Keys.A) == 0; i++) yield return true;   // SaveSuccesTimer
+        DrawDialogueFrame(false);
+        CloseStartMenu();
+        yield return true;                                               // the field takes input from the next frame
+    }
+
+    /// <summary>ShowSaveMessage: the message in gStringVar4, printed in window 0 (text printer 0)
+    /// in the dialogue frame, a character a frame (the rest of it with A or B).</summary>
+    IEnumerable<bool> SaveMessage(string text)
+    {
+        Write(S["gStringVar4"], GameText.Encode(text, _d));
+        DrawDialogueFrame(true);
+        uint p = S["sTextPrinters"];
+        W32(p, S["gStringVar4"]);
+        W8(p + 0x1B, 1);
+        W8(p + 0x1C, 0);
+        while (U8(p + 0x1B) != 0)
+        {
+            yield return true;
+            PrintText(fast: (_fresh & (Keys.A | Keys.B)) != 0);
+        }
+    }
+
     void CloseStartMenu()
     {
         W8(StartTask + 4, 0);
@@ -242,6 +342,7 @@ public sealed class FakeEmerald : ICore
             byte action = U8(S["sCurrentStartMenuActions"] + (uint)cur);
             if (action == ActionExit) Start(ChooseExit());
             else if (action == ActionBag) Start(OpenBag());
+            else if (action == ActionSave) Start(ChooseSave());
         }
         else if ((fresh & (Keys.B | Keys.Start)) != 0) CloseStartMenu();
     }
@@ -251,6 +352,10 @@ public sealed class FakeEmerald : ICore
     {
         0x02 when a - Ewram < _ewram.Length => (_ewram, (int)(a - Ewram)),
         0x03 when a - Iwram < _iwram.Length => (_iwram, (int)(a - Iwram)),
+        0x04 when a - Gba.Io < _io.Length => (_io, (int)(a - Gba.Io)),
+        0x05 when a - Gba.Palette < _palette.Length => (_palette, (int)(a - Gba.Palette)),
+        0x06 when a - Gba.Vram < _vram.Length => (_vram, (int)(a - Gba.Vram)),
+        0x07 when a - Gba.Oam < _oam.Length => (_oam, (int)(a - Gba.Oam)),
         0x08 when a - Rom < _rom.Length => (_rom, (int)(a - Rom)),
         _ => throw new ArgumentOutOfRangeException(nameof(a), $"{a:x8}"),
     };
@@ -275,8 +380,34 @@ public sealed class FakeEmerald : ICore
     void Write(uint a, byte[] data) { var (b, o) = Loc(a); data.CopyTo(b, o); }
 
     // -- setup ----------------------------------------------------------------
+    /// <summary>The field's video state as the overworld sets it up: BG0 (text) over the map
+    /// on BG1-3, sprites with 1D tile mapping, the map scrolled to the camera; the field's
+    /// background palettes (a colour each, enough to tell a fade), a black backdrop; the player's
+    /// sprite in OAM slot 0 (tile 0) and the other slots hidden. No DMA or HBlank handler.</summary>
+    void FieldVideo()
+    {
+        Array.Clear(_io);
+        WIo(Gba.DISPCNT, 0x1F40);
+        for (int bg = 0; bg < 4; bg++)
+        {
+            WIo(Gba.BgCnt(bg), bg);                                     // priority = BG number
+            WIo(Gba.BgHofs(bg), bg == 0 ? 0 : FieldScrollX);
+            WIo(Gba.BgVofs(bg), bg == 0 ? 0 : FieldScrollY);
+        }
+        for (int i = 1; i < _d.Const["FIELD_BG_PALETTES"] * 16; i++)
+            W16(Gba.Palette + (uint)(2 * i), (i * 7 % 31) | (i * 13 % 31) << 5 | (i * 3 % 31) << 10);
+        W16(Gba.Palette, 0);
+        for (int i = 0; i < 128; i++) W16(Gba.Oam + (uint)(8 * i), 0x200);
+        W16(Gba.Oam, 72); W16(Gba.Oam + 2, 112 | 1 << 14); W16(Gba.Oam + 4, 0);   // 16×16 at the centre
+        W32(S["gMain"] + 0x10, 0);
+    }
+
+    public const int FieldScrollX = 8, FieldScrollY = 16;
+    void WIo(int reg, int v) => W16(Gba.Io + (uint)reg, v);
+
     void WriteStatic(bool runningShoes)
     {
+        FieldVideo();
         Write(0x080000AC, "BPEE"u8.ToArray());
         W32(S["gSaveBlock1Ptr"], Sb1);
         W32(S["gSaveBlock2Ptr"], Sb2);
@@ -323,12 +454,26 @@ public sealed class FakeEmerald : ICore
         for (int i = 0; i < 4; i++) W16(RomBorderIndoor + (uint)i * 2, 1 << 10 | 3 << 12);
     }
 
+    /// <summary>The region map section of a map: the one whose name begins the map's
+    /// (LITTLEROOT_TOWN_BRENDANS_HOUSE_1F is in LITTLEROOT TOWN).</summary>
+    int MapSection(string map)
+    {
+        int best = -1, len = 0;
+        for (int i = 0; i < _d.MapSections.Count; i++)
+        {
+            string n = _d.MapSections[i].Replace(' ', '_');
+            if (n.Length > len && map.StartsWith(n, StringComparison.Ordinal)) (best, len) = (i, n.Length);
+        }
+        return best < 0 ? 0 : best;
+    }
+
     static int Pack((int mt, int col, int elev) t) => t.mt | t.col << 10 | t.elev << 12;
 
     void LoadMap(FakeMapSpec spec, (int x, int y) start, Dir facing = Dir.South)
     {
         _spec = spec;
         W32(S["gMapHeader"], spec.Indoor ? RomLayoutIndoor : RomLayout);
+        W8(S["gMapHeader"] + (uint)_d.Const["MAPHEADER_REGION_MAP_SECTION"], MapSection(_d.MapName(spec.Group, spec.Num)));
         int h = spec.Rows.Length, w = spec.Rows[0].Length, O = G.MapOffset;
         _bw = w + 2 * O + 1;
         _bh = h + 2 * O;
@@ -447,7 +592,8 @@ public sealed class FakeEmerald : ICore
 
     public byte[]? VideoRgba()
     {
-        // placeholder screen: the fake has no graphics
+        // placeholder screen: the fake has no graphics; black while a battle transition plays
+        if ((U32(S["gMain"] + 4) & ~1u) == S["CB2_OverworldBasic"]) return new byte[240 * 160 * 4];
         bool battle = (U32(S["gMain"] + 4) & ~1u) == S["BattleMainCB2"];
         var img = new byte[240 * 160 * 4];
         for (int y = 0; y < 160; y++)
@@ -559,11 +705,6 @@ public sealed class FakeEmerald : ICore
         {
             if (_sequence.MoveNext()) { _finished = _sequence.Current; return; }
             _sequence = null;
-        }
-        if (_encounterFrames > 0)
-        {
-            if (--_encounterFrames == 0) W32(S["gMain"] + 4, S["CB2_Overworld"] | 1);
-            return;
         }
         if (StartMenuOpen) { SimulateStartMenu(fresh); return; }
         if (U8(S["gTasks"] + 4) != 0)   // yes/no menu
@@ -915,11 +1056,84 @@ public sealed class FakeEmerald : ICore
         if (_encounterTiles.Remove((x, y)))
         {
             Encounters++;
-            W32(S["gMain"] + 4, S["BattleMainCB2"] | 1);
-            _encounterFrames = 60;
-            return true;
+            return Start(Battle());
         }
         return false;
+    }
+
+    // the battle transition's tasks, in slots the yes/no and start menus don't use
+    uint TransitionTask => S["gTasks"] + 2 * G.TaskSize;
+    uint TransitionIntroTask => S["gTasks"] + 3 * G.TaskSize;
+    public const int BattleIntroFrames = 48;
+
+    void SetTask(uint task, string func, int step)
+    {
+        W32(task, S[func] | 1);
+        W8(task + 4, 1);
+        W16(task + G.TaskData, step);
+    }
+
+    /// <summary>A wild battle, as the game starts one (src/battle_transition.c):
+    /// BattleTransition_StartOnField switches to CB2_OverworldBasic and starts
+    /// Task_BattleTransition. Its intro, Task_BattleTransition_Intro, blends the palettes to
+    /// grey and back three times (tBlend in data[7], 2 a frame); then the main effect, here
+    /// B_TRANSITION_SLICE as for a wild battle in grass, blacks the screen out and the battle
+    /// runs on BattleMainCB2. The fake comes straight back to the field.</summary>
+    IEnumerable<bool> Battle()
+    {
+        LockControls(true);                                             // DoStandardWildBattle
+        SetCallback2("CB2_OverworldBasic");
+        SetTask(TransitionTask, "Task_BattleTransition", 1);
+        SetTask(TransitionIntroTask, "Task_BattleTransition_Intro", 0);
+        for (int i = 0; i < BattleIntroFrames; i++)
+        {
+            int t = i % 16;
+            W16(TransitionIntroTask + G.TaskData + 14, 2 * (t < 8 ? t + 1 : 15 - t));
+            yield return true;
+        }
+        W8(TransitionIntroTask + 4, 0);
+        W16(TransitionTask + G.TaskData, 3);                            // Transition_StartMain ...
+        foreach (var f in Slice()) yield return f;                      // ... and the main effect
+        yield return true;
+        W8(TransitionTask + 4, 0);
+        FieldVideo();
+        SetCallback2("BattleMainCB2");
+        foreach (var f in Frames(60)) yield return f;
+        SetCallback2("CB2_Overworld");
+        LockControls(false);
+    }
+
+    /// <summary>B_TRANSITION_SLICE through the video hardware, as the game runs it. Slice_Init
+    /// turns window 0 on (all layers inside, nothing outside), HBlank DMA from
+    /// gScanlineEffectRegBuffers[1][160..] into WIN0H and HBlankCB_Slice, which sets BG1-3's
+    /// horizontal scroll from [1][line]. Each frame Slice_Main moves tEffectX on by a speed that
+    /// grows, and odd lines scroll left by it and keep [0, 240 − X) while even lines scroll right
+    /// and keep [X, 240). Then Slice_End stops the DMA and fades the screen black.</summary>
+    IEnumerable<bool> Slice()
+    {
+        uint buf1 = S["gScanlineEffectRegBuffers"] + 0x780;
+        WIo(Gba.DISPCNT, 0x1F40 | 0x2000);
+        WIo(Gba.WININ, 0x3F); WIo(Gba.WINOUT, 0); WIo(Gba.WIN0V, 160);
+        uint dma = Gba.Io + Gba.DMA0SAD;
+        W32(dma, buf1 + 2 * 160); W32(dma + 4, Gba.Io + Gba.WIN0H); W16(dma + 8, 1); W16(dma + 10, 0xA240);
+        W32(S["gMain"] + 0x10, S["HBlankCB_Slice"] | 1);
+        int x = 0, speed = 1 << 8, accel = 1;
+        while (true)
+        {
+            x = Math.Min(x + (speed >> 8), 240);
+            if (speed <= 0xFFF) speed += accel;
+            if (accel < 128) accel <<= 1;
+            for (int i = 0; i < 160; i++)
+            {
+                bool odd = i % 2 == 1;
+                W16(buf1 + (uint)(2 * i), (FieldScrollX + (odd ? x : -x)) & 0xFFFF);
+                W16(buf1 + (uint)(2 * (160 + i)), odd ? 240 - x : x << 8 | 241);
+            }
+            yield return true;
+            if (x >= 240) break;
+        }
+        W16(dma + 10, 0);                                               // Slice_End
+        for (int i = 0; i < 0x200; i++) W16(Gba.Palette + (uint)(2 * i), 0);   // FadeScreenBlack
     }
 
     /// <summary>The demo's Route 101: the real map's layout, with its trees, tall grass, sign and
