@@ -106,14 +106,23 @@ the event or the player presses A at a book that is a tile away.
     triggers). Each has an `x`, `y` tile.
   - `data/layouts/<Layout>/map.bin`: collision per tile, `(value >> 10) & 3`, nonzero is
     blocked.
+  - The tiles' behaviours (the metatile's attributes in its tileset). Many interactions
+    are behaviours, not events: in the houses the TVs (`MB_TELEVISION`), the Hoenn map
+    (`MB_REGION_MAP`) and the stairs have no `bg_events` at all.
 - Centre the part of the piece that shows the interaction on its event tile: the book
   you read, the PC screen, the machine. A piece spanning two tiles (the lab's desks)
   carries its interactive item off-centre, on the event tile; decoration stays off
   neighbouring event tiles so it isn't mistaken for the thing you interact with.
 - Write the tiles into the room file: an `interactions` note listing every event and its
   tile, and a `note` on each placement that shows one (see `rooms/birchs_lab.json`).
-- Floor pieces go on blocked tiles and walkable tiles stay clear. Check with
-  `tilecheck.py <room.json> <map.bin> <width>` after `room.py --game`.
+- Floor pieces go on blocked tiles and walkable tiles stay clear.
+- Check it all with `tilecheck.py` after `room.py --game`:
+  `python3 tools/blender/interior/tilecheck.py tools/blender/interior/rooms/<room>.json --fetch`.
+  It reads the events, collision and behaviours from the decomp (a checkout given by
+  `--decomp` or `$POKEEMERALD`, or files `--fetch` downloads into a cache) and lists each
+  interaction tile with the pieces on it, floor pieces on walkable tiles and blocked tiles
+  with nothing on them. An interaction tile with nothing on it is a bug; the others are
+  for judgement (chairs, rugs and mats stand on walkable tiles).
 - Mind the GBA's 3/4 view: a sprite's top is drawn a row above the tile it stands on,
   and a whole-map capture with a grid can be offset by a tile. Trust the decomp's numbers
   over the picture, and check the top (`map`) view against them.
@@ -200,8 +209,8 @@ the wall at its own X (`"back"` in the room file). May's is Brendan's mirrored
 | glass-fronted dish cabinet | `dish_cabinet.py` | 3-4, 1-2 (off the grid) | (3.77, wall - back, 0) |
 | windows | `window.py` | on the wall over 2, 5 and 6 | (2.47 / 5.47 / 6.47, wall, 0) |
 | stairs up | `stairs.py` (`stairs_up`) | 8, 1-2 | (8.5, wall, 0) |
-| low white cabinet | `low_cabinet.py` | 2-3, 4-5 | (3.0, -5.05, 0) |
-| TV on its stand | `tv.py` | 4, 4-5 | (4.5, -5.4, 0) |
+| low white cabinet | `low_cabinet.py` | 2-3, 4 | (3.0, -4.5, 0) |
+| TV on its stand | `tv.py` | 4, 4 (the TV tile) | (4.5, -4.5, 0) |
 | rug | `rug.py` (`rug_house_blue`, May's `rug_house_pink`) | 1-6, 6-8 | (4.0, -7.25, 0) |
 | dining table and cloth | `dining_table.py` (`dining_table_pink`, May's `_yellow`) | 3-4, 6-7 | (4.0, -7.05, 0) |
 | four chairs | `desk_chair.py` (`dining_chair`) | 2 and 5, rows 6-7, facing the table | (2.5 / 5.5, -6.5 / -7.5, 0) |

@@ -58,8 +58,9 @@ From the arguments and the user's message:
 - **Find the interaction tiles before placing anything.** Be extra careful here: the game
   acts by tile, so a book, PC, sign or machine modelled one tile off breaks the room.
   Read the map's `bg_events`, `object_events` and `coord_events` in the decomp's
-  `data/maps/<Map>/map.json`, and its collision in `data/layouts/<Layout>/map.bin` (bits
-  10-11). Don't place interactive objects from the screenshot alone: its 3/4 view draws
+  `data/maps/<Map>/map.json`, its collision in `data/layouts/<Layout>/map.bin` (bits
+  10-11) and its tiles' behaviours (TVs and the region map are behaviours, not events);
+  `tilecheck.py --fetch` lists them all. Don't place interactive objects from the screenshot alone: its 3/4 view draws
   tops a row above their tiles, and grid overlays can be off by one. Follow the README's
   "Interaction tiles".
 
@@ -69,8 +70,9 @@ From the arguments and the user's message:
   `player_tile` and one entry per piece, following the README's conventions.
   - Add an `interactions` note listing each event and its tile, and centre the
     interactive part of each piece on its tile (a note on that placement says so).
-  - Floor pieces cover the blocked tiles and leave walkable ones clear; check with
-    `tilecheck.py` once the room is exported.
+  - Floor pieces cover the blocked tiles and leave walkable ones clear. Once the room is
+    exported, run `tilecheck.py rooms/<room>.json --fetch`: every interaction tile must
+    have its piece on it, and fix or explain each other line it prints.
   - On the GBA the top rows of an interior are the back wall seen face-on, so the 3D wall
     stands where the floor starts.
   - Heights: desk top 0.75, walls 2.5 high, pictures hung at about 1.6.
@@ -219,7 +221,9 @@ Fill this in for each piece, for yourself or for a sub-agent:
 - **Look things up.** Check what an object really is before modelling it; the sprite alone
   can mislead.
 - **Interactive objects sit on their event tiles.** In Birch's lab the two readable books
-  were first put by eye, a third of a tile off (7,1) and (8,1). Take tiles from the decomp.
+  were first put by eye, a third of a tile off (7,1) and (8,1), and the houses' ground-floor
+  TVs stood a row below their TV tile, because the sprite's top is drawn a row up. Take
+  tiles from the decomp.
 - **Real products:** follow a photo of the real thing (the user may give one), but with no
   logos or text. CRT screens are 4:3.
 - **Floors and walls:** follow the sprite's pattern exactly: board width, which way the
