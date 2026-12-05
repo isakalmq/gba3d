@@ -31,6 +31,10 @@ public sealed class FakeMapSpec
     public List<(int x, int y, bool mirrored)> Houses { get; init; } = new();
     /// <summary>Professor Birch's lab, stamped the same way (MapFeatures.BirchsLab) at its top-left tile.</summary>
     public List<(int x, int y)> Labs { get; init; } = new();
+    /// <summary>Other buildings by kind (a Pokémon Center, a Mart, Oldale's house), stamped the
+    /// same way with their block from MapFeatures; cells the block leaves open (MapFeatures.Any)
+    /// keep the row's tile.</summary>
+    public List<(FeatureKind kind, int x, int y)> Buildings { get; init; } = new();
     /// <summary>Warps by tile, as in the real game: a door (MB_ANIMATED_DOOR) is entered by
     /// walking up into it from the tile below, an exit mat (MB_SOUTH_ARROW_WARP) by standing on
     /// it and walking down, stairs up (MB_NORTH_ARROW_WARP) by standing on them and walking up.</summary>
@@ -288,6 +292,10 @@ public sealed class FakeEmerald : ICore
         };
         foreach (var (mt, beh) in attrs) W16(RomAttrP + (uint)mt * 2, beh);
         W16(RomAttrS + (MtDoor - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
+        // the doors of the Pokémon Center and Mart (General tileset) and of Oldale's house
+        W16(RomAttrP + 0x061 * 2, mb["MB_ANIMATED_DOOR"]);
+        W16(RomAttrP + 0x041 * 2, mb["MB_ANIMATED_DOOR"]);
+        W16(RomAttrS + (0x287 - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
         W16(RomAttrB + MtMat * 2, mb["MB_SOUTH_ARROW_WARP"]);
         W16(RomAttrB + MtStairs * 2, mb["MB_NORTH_ARROW_WARP"]);
         uint general = S["gTileset_General"];   // the primary tileset lives where the real one does
@@ -326,13 +334,14 @@ public sealed class FakeEmerald : ICore
             if (ch == 'E') _encounterTiles.Add((x, y));
         }
         var stamps = spec.Houses.Select(h => (h.x, h.y, block: h.mirrored ? MapFeatures.HouseDoorLeft : MapFeatures.HouseDoorRight))
-            .Concat(spec.Labs.Select(l => (l.x, l.y, block: MapFeatures.BirchsLab)));
+            .Concat(spec.Labs.Select(l => (l.x, l.y, block: MapFeatures.BirchsLab)))
+            .Concat(spec.Buildings.Select(b => (b.x, b.y, block: MapFeatures.Buildings.First(k => k.Kind == b.kind).Block)));
         foreach (var (bx, by, block) in stamps)
             for (int j = 0; j < block.GetLength(0); j++)
             for (int i = 0; i < block.GetLength(1); i++)
             {
                 int k = (by + j + O) * _bw + bx + i + O;
-                blocks[k] = blocks[k] & ~G.GridMetatileMask | block[j, i];
+                if (block[j, i] != MapFeatures.Any) blocks[k] = blocks[k] & ~G.GridMetatileMask | block[j, i];
             }
         int conn = 0;
         if (spec.North is { } north)
@@ -902,8 +911,9 @@ public sealed class FakeEmerald : ICore
 
     /// <summary>The demo's Route 101: the real map's layout, with its trees, tall grass, sign and
     /// both ledges (data/layouts/Route101/map.bin); the lighter patches of grass are plain grass.</summary>
-    public static FakeMapSpec Route101() => new()
+    public static FakeMapSpec Route101(FakeMapSpec? north = null) => new()
     {
+        North = north,
         Rows = new[]
         {
             "tutututu....tutututu",
@@ -936,7 +946,8 @@ public sealed class FakeEmerald : ICore
     /// has them (with their real metatiles and the signs beside their doors), Professor Birch's lab
     /// (its real metatiles, with its sign and flower bed in front as in the real town), flower beds and a pond.
     /// Route 101 is the real one, with its two ledges to jump down (a patch of its tall grass
-    /// has wild encounters). Brendan's house (the left one) has a
+    /// has wild encounters); north of it, an Oldale-like strip has a Pokémon Center, a Mart and
+    /// an Oldale house, each with its inside. Brendan's house (the left one) has a
     /// door: walk up into it to go inside, and down on the mat to come back out. The stairs
     /// at the top right lead up to Brendan's room, laid out like the real one (9 x 8: the
     /// desk, console and TV against the back wall, the bed, the stairs back down). May's house
@@ -988,7 +999,87 @@ public sealed class FakeEmerald : ICore
             Rows = Mirror(room.Rows),
             Group = 1, Num = 3, Indoor = true,   // LITTLEROOT_TOWN_MAYS_HOUSE_2F
         };
-        var route = Route101();
+        // north of Route 101, an Oldale-like strip (not the real map): a Pokémon Center, a Mart
+        // and Oldale's house, with their real metatiles, so the 3D layer shows their models
+        var oldale = new FakeMapSpec
+        {
+            Rows = new[]
+            {
+                "tu................tu",
+                "TU................TU",
+                "tu.hhhh.hhhh.hhhh.tu",
+                "TU.####.####.####.TU",
+                "tu.####.####.####.tu",
+                "TU.####.####.####.TU",
+                "tu................tu",
+                "TU................TU",
+                "tu..gggg....gggg..tu",
+                "TU..gEEg....gEEg..TU",
+                "tu..gggg....gggg..tu",
+                "TU................TU",
+                "tu..f...####...f..tu",
+                "TU......####......TU",
+                "tu................tu",
+                "TU................TU",
+                "tu........f.......tu",
+            },
+            Group = 0, Num = 10,   // OLDALE_TOWN
+            Npcs = { new FakeNpc(1, 11, 11, Gfx: 12, Text: "This is OLDALE TOWN.", Wander: true) },   // off the way in from Route 101
+            Buildings = { (FeatureKind.PokemonCenter, 3, 2), (FeatureKind.Mart, 8, 2), (FeatureKind.OldaleHouse, 13, 2) },
+        };
+        // the Pokémon Center's ground floor, every town's layout (collision as in the real map)
+        var pokemonCenter = new FakeMapSpec
+        {
+            Rows = new[]
+            {
+                "==============",
+                "==============",
+                "____===_==____",
+                "____======____",
+                "______________",
+                "______________",
+                "=__________==_",
+                "___________==_",
+                "=_____WW_____=",
+            },
+            Group = 2, Num = 2, Indoor = true,   // OLDALE_TOWN_POKEMON_CENTER_1F
+            Npcs = { new FakeNpc(1, 7, 2, Gfx: 58, Text: "Welcome to our POKéMON CENTER!\fStand on the mat and walk down to go back out.") },
+        };
+        // the Poké Mart, every town's layout (collision as in the real map)
+        var mart = new FakeMapSpec
+        {
+            Rows = new[]
+            {
+                "===========",
+                "===========",
+                "__=________",
+                "__=_______=",
+                "===___==__=",
+                "______==__=",
+                "______==__=",
+                "___WW______",
+            },
+            Group = 2, Num = 4, Indoor = true,   // OLDALE_TOWN_MART
+            Npcs = { new FakeNpc(1, 1, 3, Gfx: 83, Text: "Welcome! How may I serve you?", Facing: Dir.East) },
+        };
+        // Oldale's first house (LAYOUT_HOUSE1, collision as in the real map)
+        var oldaleHouse = new FakeMapSpec
+        {
+            Rows = new[]
+            {
+                "==========",
+                "========__",
+                "________==",
+                "__________",
+                "__==______",
+                "__==______",
+                "__________",
+                "__________",
+                "___WW____=",
+            },
+            Group = 2, Num = 0, Indoor = true,   // OLDALE_TOWN_HOUSE1
+        };
+        var route = Route101(north: oldale);
         var town = new FakeMapSpec
         {
             Rows = new[]
@@ -1036,6 +1127,15 @@ public sealed class FakeEmerald : ICore
         maysHouse.Warps[(6, 7)] = new FakeWarp(town, 14, 8);
         maysHouse.Warps[(2, 1)] = new FakeWarp(maysRoom, 1, 2);
         maysRoom.Warps[(1, 1)] = new FakeWarp(maysHouse, 2, 2);
+        oldale.Warps[(4, 5)] = new FakeWarp(pokemonCenter, 7, 8);   // the demo Pokémon Center's door
+        pokemonCenter.Warps[(6, 8)] = new FakeWarp(oldale, 4, 6);
+        pokemonCenter.Warps[(7, 8)] = new FakeWarp(oldale, 4, 6);
+        oldale.Warps[(9, 5)] = new FakeWarp(mart, 3, 7);             // the demo Mart's door
+        mart.Warps[(3, 7)] = new FakeWarp(oldale, 9, 6);
+        mart.Warps[(4, 7)] = new FakeWarp(oldale, 9, 6);
+        oldale.Warps[(14, 5)] = new FakeWarp(oldaleHouse, 3, 8);     // the Oldale house's door
+        oldaleHouse.Warps[(3, 8)] = new FakeWarp(oldale, 14, 6);
+        oldaleHouse.Warps[(4, 8)] = new FakeWarp(oldale, 14, 6);
         return new FakeEmerald(town, (8, 9), gender: gender);
     }
 }

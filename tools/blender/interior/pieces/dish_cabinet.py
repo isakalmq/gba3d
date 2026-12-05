@@ -3,7 +3,9 @@
 #
 #   blender -b --factory-startup -P tools/blender/interior/pieces/dish_cabinet.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/interior/dish_cabinet.glb. Tested with Blender 4.5 LTS.
+# writes godot/assets/interior/dish_cabinet.glb. Tested with Blender 4.5 LTS. Variant
+# display_cabinet (--variant): the houses most towns share (LAYOUT_HOUSE1 / HOUSE2), two tiles
+# wide, a rust-red case, the drawers down to the floor, as tall as the TV beside it.
 #
 # The sprite (23 px wide, 1.4 tiles: it sits off the tile grid): a pale yellow top
 # (#efef94), a light rosewood body (#b59c84) outlined in slate; two glazed doors showing
@@ -24,18 +26,29 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
+NAME, V = kit.variant({
+    "dish_cabinet": dict(size=(1.40, 0.46, 1.62), leg=0.22, drawer=(0.30, 0.48), glass=(0.56, 1.46),
+                         wood="#b59c84", drawer_wood=None),
+    # the display cabinet of the houses most towns share (LAYOUT_HOUSE1 / HOUSE2 columns 0-1):
+    # two tiles wide, a rust-red case, glass doors over two olive drawers that reach the floor,
+    # as tall as the TV and the chest of drawers beside it, as the sprites are
+    "display_cabinet": dict(size=(1.90, 0.5, 1.62), leg=0.06, drawer=(0.1, 0.62), glass=(0.68, 1.5),
+                            wood="#c8643a", drawer_wood="#b09040"),
+})
 OUT, BLEND = kit.cli()
 kit.reset()
 
-W, D, H = 1.40, 0.46, 1.62
-LEG_H = 0.22                # the open shelf's height under the drawers
-DRAWER = (0.30, 0.48)       # drawers: bottom and top
-GLASS = (0.56, 1.46)        # the glazed doors: bottom and top
+W, D, H = V["size"]
+LEG_H = V["leg"]            # the open shelf's height under the drawers
+DRAWER = V["drawer"]        # drawers: bottom and top
+GLASS = V["glass"]          # the glazed doors: bottom and top
 TOP_T = 0.05
 FR = 0.06                   # frame width round the doors
 WOOD = "desk_wood.jpg"
 
-wood_m = kit.material("cabinet_wood", tex=WOOD, tint=kit.matched_tint(WOOD, "#b59c84"), rough=0.45, bump=1.4)
+wood_m = kit.material("cabinet_wood", tex=WOOD, tint=kit.matched_tint(WOOD, V["wood"]), rough=0.45, bump=1.4)
+drawer_m = (kit.material("cabinet_drawer", tex=WOOD, tint=kit.matched_tint(WOOD, V["drawer_wood"]), rough=0.45, bump=1.4)
+            if V["drawer_wood"] else wood_m)
 top_m = kit.material("cabinet_top", "#efef94", rough=0.35)
 knob_m = kit.material("cabinet_knob", "#efef94", rough=0.25, metal=0.5)
 
@@ -104,7 +117,7 @@ for name, z0, z1 in (("rail_bottom", LEG_H, DRAWER[0]), ("rail_mid", DRAWER[1], 
 # the two drawers with yellow knobs
 gap = 0.01
 for i, (a, b) in enumerate(((-W / 2 + 0.04 + gap, -gap / 2), (gap / 2, W / 2 - 0.04 - gap))):
-    wood(kit.box_minmax(f"drawer{i}", (a, F - 0.012, DRAWER[0] + gap), (b, F + 0.02, DRAWER[1] - gap), wood_m,
+    wood(kit.box_minmax(f"drawer{i}", (a, F - 0.012, DRAWER[0] + gap), (b, F + 0.02, DRAWER[1] - gap), drawer_m,
                         bevel=0.008, segments=2))
     parts.append(kit.sphere(f"knob{i}", 0.022, ((a + b) / 2, F - 0.028, (DRAWER[0] + DRAWER[1]) / 2), knob_m,
                             segments=12, rings=6, scale=(1, 0.8, 1)))
@@ -130,5 +143,8 @@ wood(kit.box_minmax("inside", (-W / 2 + 0.04, F + 0.01, GLASS[0]), (W / 2 - 0.04
 # the yellow top, overhanging a little with a rounded edge
 parts.append(kit.box_minmax("top", (-W / 2 - 0.02, F - 0.02, H - TOP_T), (W / 2 + 0.02, D / 2, H), top_m,
                             bevel=0.014, segments=3))
-cabinet = kit.join(parts, "dish_cabinet")
-kit.export([cabinet], "dish_cabinet", OUT, BLEND)
+if LEG_H < 0.1:
+    # standing on the floor: a plinth under the drawers instead of the open shelf
+    wood(kit.box_minmax("plinth", (-W / 2 + 0.04, F + 0.02, 0.0), (W / 2 - 0.04, D / 2 - 0.03, LEG_H), wood_m))
+cabinet = kit.join(parts, NAME)
+kit.export([cabinet], NAME, OUT, BLEND)

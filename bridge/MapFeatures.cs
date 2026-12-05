@@ -1,5 +1,6 @@
 // What stands on the map, in terms a 3D view can dress: trees, flowers, signs, tall grass,
-// Littleroot's buildings (the two houses and Professor Birch's lab), and ledges (Ledges.cs).
+// buildings (Littleroot's two houses and Professor Birch's lab, Oldale's houses, and the
+// Pokémon Center and Poké Mart every town has), and ledges (Ledges.cs).
 //
 // The GBA map only has metatile ids, so this knows which ids of the General tileset (the
 // primary tileset of Littleroot and most outdoor maps) draw trees, flowers and signs.
@@ -13,17 +14,19 @@
 // Tall grass comes from the metatile behavior instead (MB_*GRASS with encounters), so it
 // works in any tileset.
 //
-// Littleroot's buildings are matched by their whole block of metatiles (Buildings: the
-// houses' 5x5 HouseDoorRight / HouseDoorLeft and the lab's 7x5 BirchsLab, from
-// data/layouts/LittlerootTown/map.bin). The ids are in the Petalburg secondary tileset,
-// which Littleroot shares with Oldale, Petalburg and Routes 101-103, none of which has these
-// blocks; a whole-block match on a General-tileset map is specific enough without knowing
-// the secondary tileset. These blocks are Emerald's; another game supplies its own table.
+// Buildings are matched by their whole block of metatiles (Buildings): Littleroot's 5x5 houses
+// (HouseDoorRight / HouseDoorLeft) and 7x5 lab (BirchsLab) and Oldale's 4x4 house
+// (OldaleHouse) are in the Petalburg secondary tileset, which Littleroot shares with Oldale,
+// Petalburg and Routes 101-103; a whole-block match on a General-tileset map is specific
+// enough without knowing the secondary tileset. The Pokémon Center and Mart are in the
+// General tileset itself, the same in every town except the roof row and the bottom corners
+// (another tileset's grass or a tree drawn over them), which match Any. These blocks are
+// Emerald's; another game supplies its own table.
 using System.Collections.Generic;
 
 namespace Emerald.Bridge;
 
-public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House, Lab, Ledge }
+public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House, Lab, PokemonCenter, Mart, OldaleHouse, Ledge }
 
 /// <summary>A feature at map coordinates. Trees are anchored at their trunk's left tile and
 /// cover (X..X+1, Y-1..Y). Buildings (a house, the lab) are anchored at the top-left of their
@@ -85,13 +88,52 @@ public static class MapFeatures
         { 0x226, 0x217, 0x217, 0x234, 0x249, 0x235, 0x227 },
     };
 
+    /// <summary>Any metatile: the roof row and corners of the Pokémon Center and Mart change
+    /// from town to town (trees overhanging them, another tileset's grass), their middle doesn't.</summary>
+    public const int Any = -1;
+
+    /// <summary>The Pokémon Center as every town has it (General tileset 0x048-0x063): roof row,
+    /// two rows of roof and wall, then the wall with the door in column 1.</summary>
+    public static readonly int[,] PokemonCenter =
+    {
+        { Any, Any, Any, Any },
+        { 0x050, 0x051, 0x052, 0x053 },
+        { 0x058, 0x059, 0x05A, 0x05B },
+        { Any, 0x061, 0x062, Any },
+    };
+
+    /// <summary>The Poké Mart (General tileset 0x028-0x043), laid out like the Pokémon Center.</summary>
+    public static readonly int[,] Mart =
+    {
+        { Any, Any, Any, Any },
+        { 0x030, 0x031, 0x032, 0x033 },
+        { 0x038, 0x039, 0x03A, 0x03B },
+        { Any, 0x041, 0x042, Any },
+    };
+
+    /// <summary>Oldale Town's two houses (Petalburg tileset 0x26C-0x28F, door 0x287 in column 1).</summary>
+    public static readonly int[,] OldaleHouse =
+    {
+        { 0x26C, 0x26D, 0x26D, 0x26E },
+        { 0x274, 0x275, 0x275, 0x276 },
+        { 0x27C, 0x27F, 0x27D, 0x27E },
+        { 0x284, 0x287, 0x28F, 0x286 },
+    };
+
     /// <summary>The buildings Find looks for.</summary>
     public static readonly BuildingBlock[] Buildings =
     {
         new(FeatureKind.House, HouseDoorRight),
         new(FeatureKind.House, HouseDoorLeft, Mirrored: true),
         new(FeatureKind.Lab, BirchsLab),
+        new(FeatureKind.PokemonCenter, PokemonCenter),
+        new(FeatureKind.Mart, Mart),
+        new(FeatureKind.OldaleHouse, OldaleHouse),
     };
+
+    /// <summary>True for the kinds that are a building's block (placed as one model).</summary>
+    public static bool IsBuilding(FeatureKind kind) =>
+        kind is FeatureKind.House or FeatureKind.Lab or FeatureKind.PokemonCenter or FeatureKind.Mart or FeatureKind.OldaleHouse;
 
     /// <summary>The tiles a feature covers from its anchor: a building's block, else one tile.</summary>
     public static (int Width, int Height) BlockSize(FeatureKind kind)
@@ -105,7 +147,7 @@ public static class MapFeatures
     {
         for (int j = 0; j < block.GetLength(0); j++)
         for (int i = 0; i < block.GetLength(1); i++)
-            if (!g.Defined(bx + i, by + j) || g.Metatile(bx + i, by + j) != block[j, i]) return false;
+            if (!g.Defined(bx + i, by + j) || block[j, i] != Any && g.Metatile(bx + i, by + j) != block[j, i]) return false;
         return true;
     }
 
@@ -140,7 +182,7 @@ public static class MapFeatures
             foreach (var b in Buildings)
                 for (int by = 0; by + b.Height <= g.Height; by++)
                 for (int bx = 0; bx + b.Width <= g.Width; bx++)
-                    if (g.Metatile(bx, by) == b.Block[0, 0] && Matches(g, bx, by, b.Block))
+                    if (Matches(g, bx, by, b.Block))
                         outp.Add(new MapFeature(b.Kind, bx - O, by - O, b.Mirrored));
         for (int by = -margin; by < g.Height + margin; by++)
         for (int bx = -margin; bx < g.Width + margin; bx++)

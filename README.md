@@ -73,6 +73,7 @@ tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemera
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
+  nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers
   overworld/            outdoor models: trees, flower beds, signs, Professor Birch's lab, ledges
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
 docs/                   design notes and screenshots
@@ -106,6 +107,8 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
   Nunito Project Authors, SIL Open Font License 1.1 (`godot/assets/fonts/OFL.txt`).
 - Littleroot's house: modelled for this project after the GBA original,
   built from code by `tools/blender/littleroot_house.py` (`godot/assets/littleroot/`).
+- Tree: modelled for this project after a reference image, built from code by
+  `tools/blender/nature/tree.py` (`godot/assets/nature/`); its textures are procedural.
 - Professor Birch's lab, trees, flower beds and signs: modelled for this project after the
   GBA originals, built from code in `tools/blender/overworld/` (`godot/assets/littleroot/`,
   `godot/assets/overworld/`).

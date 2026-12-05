@@ -5,7 +5,8 @@
 // (assets/overworld/ledges.glb, tools/blender/overworld/ledges.py), one per ledge tile as
 // MapFeatures/Ledges describe it. Littleroot's two houses and
 // Professor Birch's lab are our own models too (assets/littleroot, built by
-// tools/blender/littleroot_house.py and tools/blender/overworld/birch_lab.py); other
+// tools/blender/littleroot_house.py and tools/blender/overworld/birch_lab.py), and so are
+// Oldale's houses and every town's Pokémon Center and Poké Mart (assets/overworld); other
 // buildings are still boxes. Rooms with a room file
 // (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are
@@ -80,7 +81,10 @@ public partial class World3D : Node3D
     // -- props: our overworld models (tools/blender/overworld) and, for grass, the Kenney
     //    Nature Kit (CC0, see assets/kenney_nature/License.txt). Names are paths under assets/.
     const string Assets = "res://assets/";
-    const string TreeModel = "overworld/tree", FlowerModel = "overworld/flowers", SignModel = "overworld/sign";
+    // two looks of our tree (tools/blender/nature), mixed at random; overworld/tree, the older
+    // General-tileset tree, is no longer drawn
+    static readonly string[] TreeModels = { "nature/tree", "nature/tree_b" };
+    const string FlowerModel = "overworld/flowers", SignModel = "overworld/sign";
     const string GrassTuft = "kenney_nature/grass", TallGrass = "kenney_nature/grass_large", TallGrassBush = "kenney_nature/plant_bush";
     readonly Dictionary<string, (Mesh mesh, Transform3D local)?> _models = new();
 
@@ -132,7 +136,7 @@ public partial class World3D : Node3D
         new(new Basis(Vector3.Up, yaw).Scaled(new Vector3(scale, scale, scale)), at);
 
     // -- buildings: whole scenes, few per map (a mirrored house needs its own instance) --
-    const string LittlerootAssets = "res://assets/littleroot/";
+    const string LittlerootAssets = "res://assets/littleroot/", OverworldAssets = "res://assets/overworld/";
     readonly Dictionary<string, PackedScene?> _scenes = new();
 
     void PlaceScene(string name, Transform3D xf, string dir = LittlerootAssets)
@@ -258,7 +262,7 @@ public partial class World3D : Node3D
         foreach (var f in features)
             if (f.Kind == FeatureKind.Ledge) ledges.Add((f.X, f.Y));
         foreach (var f in features)
-            if (f.Kind is FeatureKind.House or FeatureKind.Lab)
+            if (MapFeatures.IsBuilding(f.Kind))
             {
                 var (bw, bh) = MapFeatures.BlockSize(f.Kind);
                 for (int j = 0; j < bh; j++)
@@ -304,9 +308,10 @@ public partial class World3D : Node3D
                 case FeatureKind.Tree:
                 {
                     // a GBA tree is 2x2 tiles; stand it between the two trunk tiles, slightly
-                    // back, at any turn (it is round) and a slightly varied size
+                    // back, one of the two looks, at any turn (it is round) and a slightly
+                    // varied size
                     var at = new Vector3(x + 1f + (Hash(x, y, 1) - 0.5f) * 0.1f, h, y + 0.35f);
-                    Prop(TreeModel, Place(at, Hash(x, y, 3) * Mathf.Tau, TreeScale + (Hash(x, y, 4) - 0.5f) * TreeScaleJitter));
+                    Prop(TreeModels[Hash(x, y, 2) < 0.5f ? 0 : 1], Place(at, Hash(x, y, 3) * Mathf.Tau, TreeScale + (Hash(x, y, 4) - 0.5f) * TreeScaleJitter));
                     break;
                 }
                 case FeatureKind.Flowers:
@@ -318,15 +323,25 @@ public partial class World3D : Node3D
                     break;
                 case FeatureKind.House:
                 case FeatureKind.Lab:
+                case FeatureKind.PokemonCenter:
+                case FeatureKind.Mart:
+                case FeatureKind.OldaleHouse:
                 {
-                    // the model's origin is the middle of the four building rows, below the roof
-                    // row; May's house is Brendan's mirrored (Godot flips culling for that)
+                    // the model's origin is the middle of the building rows, below the roof row;
+                    // May's house is Brendan's mirrored (Godot flips culling for that)
                     var (bw, bh) = MapFeatures.BlockSize(f.Kind);
                     int front = y + bh - 1;
                     float fh = grid.DefinedAt(x + bw / 2, front) ? FloorHeight(grid.ElevationAt(x + bw / 2, front)) : 0;
                     var basis = f.Mirrored ? Basis.FromScale(new Vector3(-1, 1, 1)) : Basis.Identity;
-                    string model = f.Kind == FeatureKind.Lab ? "birch_lab" : "littleroot_house";
-                    PlaceScene(model, new Transform3D(basis, new Vector3(x + bw / 2f, fh, y + bh - 2)));
+                    var (model, dir) = f.Kind switch
+                    {
+                        FeatureKind.Lab => ("birch_lab", LittlerootAssets),
+                        FeatureKind.PokemonCenter => ("pokemon_center", OverworldAssets),
+                        FeatureKind.Mart => ("poke_mart", OverworldAssets),
+                        FeatureKind.OldaleHouse => ("oldale_house", OverworldAssets),
+                        _ => ("littleroot_house", LittlerootAssets),
+                    };
+                    PlaceScene(model, new Transform3D(basis, new Vector3(x + bw / 2f, fh, y + (bh + 1) / 2f)), dir);
                     break;
                 }
                 case FeatureKind.Ledge:
@@ -355,10 +370,10 @@ public partial class World3D : Node3D
     }
 
     readonly Dictionary<string, Transform3D> _propLocal = new();
-    /// <summary>Our tree is modelled at its size in tiles (a canopy 1.97 across); forests stand
-    /// 2 tiles apart, so it is drawn a touch bigger, with a small jitter (0.97-1.07), to keep
-    /// their canopies closed.</summary>
-    const float TreeScale = 1.02f, TreeScaleJitter = 0.1f, FlowerScaleJitter = 0.1f;
+    /// <summary>Our trees are modelled at their size in tiles (a canopy 2.1 across); forests
+    /// stand 2 tiles apart, so they are drawn at about that size, with a small jitter
+    /// (0.92-1.02), which keeps their canopies closed.</summary>
+    const float TreeScale = 0.97f, TreeScaleJitter = 0.1f, FlowerScaleJitter = 0.1f;
 
     /// <summary>One drawn person: an animated character when their sprite has a look in
     /// Characters, else a capsule with a nose. The label shows an NPC's local id.</summary>

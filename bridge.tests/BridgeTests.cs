@@ -248,6 +248,26 @@ public class BridgeTests
         Assert.Fail($"timed out holding {keys:x}: {host.Snapshot.Mode} {host.Snapshot.Screen} at {host.Snapshot.Player}");
     }
 
+    /// <summary>From the demo's start, walk north out of Littleroot, up the real Route 101 (round
+    /// both its ledges, by its east side) and into the Oldale strip north of it.</summary>
+    static void WalkToOldale(EmeraldHost host, List<FrameResult> seen)
+    {
+        void Go(uint keys, System.Func<Snapshot, bool> done, int max = 400)
+        {
+            Until(host, keys, done, seen, max);
+            Until(host, 0, s => s.Player is { Moving: false }, seen);
+        }
+        Go(Keys.Up, s => s.Player is { Y: 2 });                          // town, column 8
+        Go(Keys.Right, s => s.Player is { X: 10 });                      // to the gap north
+        Go(Keys.Up, s => s.MapName == "ROUTE101" && s.Player is { Y: 14 });
+        Go(Keys.Left, s => s.Player is { X: 7 });                        // round the lower ledge
+        Go(Keys.Up, s => s.Player is { Y: 12 });
+        Go(Keys.Right, s => s.Player is { X: 17 });
+        Go(Keys.Up, s => s.Player is { Y: 5 });                          // past the upper ledge's end
+        Go(Keys.Left, s => s.Player is { X: 10 });
+        Go(Keys.Up, s => s.MapName == "OLDALE_TOWN", max: 600);
+    }
+
     /// <summary>From the demo's start, walk to below Brendan's door and up into it, which
     /// starts the warp.</summary>
     static List<FrameResult> WalkIntoBrendansDoor(EmeraldHost host)
@@ -793,6 +813,102 @@ public class BridgeTests
             rows = Turn(rows);
             (w, h) = (h, w);
         }
+    }
+
+    [Fact]
+    public void MapFeaturesFindPokemonCenterMartAndOldaleHouse()
+    {
+        // the demo's Oldale strip, north of Route 101, has them along its top
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        WalkToOldale(host, new List<FrameResult>());
+        var g = host.Grid!;
+        var f = MapFeatures.Find(g, margin: 6);
+        Assert.Equal(new[] { new MapFeature(FeatureKind.PokemonCenter, 3, 2) }, f.Where(x => x.Kind == FeatureKind.PokemonCenter));
+        Assert.Equal(new[] { new MapFeature(FeatureKind.Mart, 8, 2) }, f.Where(x => x.Kind == FeatureKind.Mart));
+        Assert.Equal(new[] { new MapFeature(FeatureKind.OldaleHouse, 13, 2) }, f.Where(x => x.Kind == FeatureKind.OldaleHouse));
+        Assert.All(new[] { FeatureKind.PokemonCenter, FeatureKind.Mart, FeatureKind.OldaleHouse },
+                   k => Assert.Equal((4, 4), MapFeatures.BlockSize(k)));
+        Assert.True(MapFeatures.IsBuilding(FeatureKind.Mart));
+        Assert.False(MapFeatures.IsBuilding(FeatureKind.Sign));
+
+        // the Center's roof row and bottom corners differ from town to town: any tile matches
+        // there; its middle has to match
+        var blocks = (ushort[])g.Blocks.Clone();
+        int O = G.MapOffset;
+        void Set(int x, int y, int mt) { int k = (y + O) * g.Width + x + O; blocks[k] = (ushort)(blocks[k] & ~G.GridMetatileMask | mt); }
+        Set(3, 2, 0x282);                                  // Oldale's roof corner, a Petalburg-tileset id
+        Set(3, 5, 0x266);                                  // Rustboro's bottom corner
+        var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
+        Assert.Contains(MapFeatures.Find(changed), x => x.Kind == FeatureKind.PokemonCenter && (x.X, x.Y) == (3, 2));
+        Set(4, 3, 0x210);                                  // but not with its wall changed
+        changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
+        Assert.DoesNotContain(MapFeatures.Find(changed), x => x.Kind == FeatureKind.PokemonCenter);
+    }
+
+    [Fact]
+    public void DemoPokemonCenterHasItsOwnRoom()
+    {
+        // up into the Oldale strip, along to the demo Center's door at (4, 5) and in
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var seen = new List<FrameResult>();
+        WalkToOldale(host, seen);
+        Until(host, Keys.Up, s => s.Player is { Y: 14, Moving: false }, seen);
+        Until(host, Keys.Left, s => s.Player is { X: 4 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.MapName == "OLDALE_TOWN_POKEMON_CENTER_1F", seen, max: 600);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);
+        // the real layout's size and the nurse behind the counter; the mat leads back out
+        Assert.Equal((14, 9), host.Grid!.MapBounds);
+        Assert.Equal((7, 8), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+        Assert.Contains(host.Snapshot.Objects, o => !o.IsPlayer && (o.X, o.Y) == (7, 2));
+        Assert.Equal(host.Data.Mb["MB_SOUTH_ARROW_WARP"], host.Grid.BehaviorAtMap(6, 8));
+        Assert.Equal(1, host.Grid.CollisionAt(5, 3));          // the counter
+        Until(host, Keys.Down, s => s.MapName == "OLDALE_TOWN", seen, max: 600);
+        Until(host, 0, s => s.Mode == Mode.Overworld && s.Player is { Moving: false }, seen);
+        Assert.Equal((4, 6), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));   // out in front of its door
+    }
+
+    [Fact]
+    public void DemoMartHasItsOwnRoom()
+    {
+        // up the Oldale strip along column 7 to row 6, east to below the demo Mart's door and in
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var seen = new List<FrameResult>();
+        WalkToOldale(host, seen);
+        Until(host, Keys.Up, s => s.Player is { Y: 14, Moving: false }, seen);
+        Until(host, Keys.Left, s => s.Player is { X: 7 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.Player is { Y: 6 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Right, s => s.Player is { X: 9 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.MapName == "OLDALE_TOWN_MART", seen, max: 600);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);
+        Assert.Equal((11, 8), host.Grid!.MapBounds);
+        Assert.Equal((3, 7), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+        Assert.Contains(host.Snapshot.Objects, o => !o.IsPlayer && (o.X, o.Y) == (1, 3));   // the clerk behind the counter
+        Assert.Equal(1, host.Grid.CollisionAt(2, 3));          // the counter
+    }
+
+    [Fact]
+    public void DemoOldaleHouseHasItsOwnRoom()
+    {
+        // as to the Mart, then on east along row 6 to below the Oldale house's door
+        var host = new EmeraldHost(FakeEmerald.Demo());
+        var seen = new List<FrameResult>();
+        WalkToOldale(host, seen);
+        Until(host, Keys.Up, s => s.Player is { Y: 14, Moving: false }, seen);
+        Until(host, Keys.Left, s => s.Player is { X: 7 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.Player is { Y: 6 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Right, s => s.Player is { X: 14 }, seen);
+        Until(host, 0, s => s.Player is { Moving: false }, seen);
+        Until(host, Keys.Up, s => s.MapName == "OLDALE_TOWN_HOUSE1", seen, max: 600);
+        Until(host, 0, s => s.Mode == Mode.Overworld, seen);
+        Assert.Equal((10, 9), host.Grid!.MapBounds);
+        Assert.Equal((3, 8), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));
+        Assert.Equal(1, host.Grid.CollisionAt(2, 4));          // the table
     }
 
     [Fact]
