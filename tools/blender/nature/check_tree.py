@@ -9,8 +9,9 @@
 #    camera, going up in 0.05 steps; the height reached before a leaf or the core blocks it
 #    is the part of the trunk the player sees. The trunk's own roots do not count.
 # 2. Tidiness. The number of pairs of leaves whose triangles cut through each other. Leaves
-#    that overlap are fine, those that interpenetrate look messy and z-fight. A tree built
-#    with random leaf directions has several hundred; the ring layout has a few dozen.
+#    that overlap are fine, those that interpenetrate z-fight. A tree whose leaves are
+#    scattered in random directions has several hundred; tree.py tests each leaf against the
+#    ones before it, so this should print 0.
 #
 # Prints a short report; nothing is written.
 import math

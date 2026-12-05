@@ -18,13 +18,13 @@
 # and the tidiness of the leaves.
 #
 # How it is made:
-#   - Leaves: 12 triangles each (folded along the midrib, drooping at the tip), laid on an
-#     egg-shaped shell in staggered rings like the scales of a pine cone, starting with a
-#     rosette at the crown; about 2.2k triangles for the whole tree. Every leaf points down
-#     the slope and is lifted off the shell by the same angle, so neighbours stay parallel,
-#     and every other leaf in a ring sits a little further out, so the ones that overlap
-#     sideways never touch. (Scattering leaves in random directions cut them through each
-#     other, and looked messy at the crown.)
+#   - Leaves: 12 triangles each (folded along the midrib, drooping at the tip), scattered over
+#     an egg-shaped shell in loose rings, with a cluster at the crown; about 2.3k triangles
+#     for the whole tree. Each leaf gets a random direction (turning furthest at the crown,
+#     where "down the slope" means little), lift, size, tilt and height above the shell,
+#     and is tested against the leaves already placed: one that would cut through or touch
+#     another is rolled again, calmer and smaller each time, and dropped if nothing fits.
+#     So the crown looks natural, not a regular rosette, and no two leaves intersect.
 #   - Leaf colour comes from a texture atlas, not vertex colours: 16 tiles of the same leaf
 #     (midrib, veins, a darker rim, darker at the base), one per "light" level from deep
 #     green to lime. A leaf's light depends only on its height and depth in the canopy, never
@@ -52,6 +52,7 @@ import bmesh
 import bpy
 import numpy as np
 from mathutils import Matrix, Vector
+from mathutils.bvhtree import BVHTree
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "interior"))
@@ -70,14 +71,27 @@ TAPER_TOP = 0.30   # how much the crown narrows towards the top
 TAPER_BOT = 0.55   # and the underside towards the trunk
 LOW_CUT = 0.60     # no leaves below this (of the underside's depth): hidden by the rest
 
-# Leaves lie on the shell in staggered rings: each ring is offset by half a leaf from the
-# one above it.
-ROW = 0.19         # distance between rings, along the shell
-SPACING = 0.19     # distance between leaves in a ring
-CROWN_LEAVES = 5   # leaves in the rosette at the very top, the first ring
+# Leaves are scattered over the shell in loose rings, then each one is rolled for a random
+# direction, lift, size and height above the shell. A leaf that would cut through one that is
+# already there is rolled again, calmer and smaller each time, and dropped if nothing fits.
+# More randomness (YAW_*, POS_JITTER, ...) looks more natural but drops more leaves; the
+# ROW / SPACING values leave enough of them to cover the core.
+ROW = 0.17         # distance between rings, along the shell
+SPACING = 0.17     # distance between leaves in a ring
+CROWN_MIN, CROWN_MAX = 5, 7   # leaves in the cluster at the very top
 LIFT_TOP = 34.0    # degrees a leaf's tip is lifted off the shell, on the upper dome
 LIFT_BOT = 22.0    # and on the underside, where less lift keeps the leaves from flaring out over the trunk
-STACK = 0.08       # every other leaf in a ring sits this far out, so overlapping neighbours never touch
+YAW_JITTER = 0.34  # radians (sd): how far a leaf may turn away from straight down the slope
+YAW_MAX = 0.75     # and the most it may turn
+YAW_TOP = 2.5      # near the crown "down the slope" means little, so leaves turn this many times further
+LIFT_JITTER = 6.0  # degrees (sd) added to the lift
+ROLL_JITTER = 0.22 # radians (sd): leaves tilt sideways a little
+POS_JITTER = 0.32  # sd of the position, as a fraction of the spacing, along and between rings
+RAISE_MAX = 0.13   # a leaf sits up to this far above the shell
+SIZE_RANGE = (0.82, 1.2)      # leaf size, relative to LEAF_LEN
+STRAY = 0.08       # chance that a leaf on the upper dome sticks out further than its neighbours
+GAP = 0.02         # overlapping leaves are kept at least this far apart (no z-fighting)
+TRIES = 30         # how many times a leaf is rolled before it is dropped
 TRUNK_R = 0.28     # the trunk's radius above its root flare: stout, about a quarter of the canopy's width
 LEAF_LEN = 0.47
 LEAF_ASPECT = 0.72      # width / length: broad leaves
@@ -259,35 +273,59 @@ def canopy_normal(p):
 STATIONS = [(0.0, 0.0), (0.20, 0.82), (0.48, 1.0), (0.77, 0.66), (1.0, 0.0)]
 
 
-def add_leaf(bm, uv_l, base, axis, face, length, width, tile):
-    """One leaf starting at `base`, growing along `axis`, its upper face towards `face`,
-    textured from atlas tile `tile`."""
+# the vertices of a leaf, in order: (side -1..1, t along the leaf, half-width fraction)
+LEAF_VERTS = [(side, t, wf) for t, wf in STATIONS for side in ((0,) if wf == 0 else (-1, 0, 1))]
+# and its faces (indices into LEAF_VERTS): 12 triangles, as 2 tris + 4 quads + 2 tris
+LEAF_FACES = [(0, 3, 2), (0, 2, 1), (3, 6, 5, 2), (2, 5, 4, 1), (6, 9, 8, 5), (5, 8, 7, 4), (9, 10, 8), (8, 10, 7)]
+
+
+def leaf_points(base, axis, face, length, width):
+    """The vertices of one leaf starting at `base`, growing along `axis`, its upper face towards
+    `face`; and the direction that upper face points in."""
     y = axis.normalized()
     z = (face - y * face.dot(y)).normalized()
     x = y.cross(z)
-    rows = []
-    for t, wf in STATIONS:
+    pts = []
+    for side, t, wf in LEAF_VERTS:
         hw = wf * width / 2
-        row = []
-        for s in ((0,) if wf == 0 else (-1, 0, 1)):
-            droop = -LEAF_CURL * length * t * t
-            lift = LEAF_FOLD * abs(s) * hw
-            vert = bm.verts.new(base + x * (s * hw) + y * (t * length) + z * (droop + lift))
-            row.append((vert, atlas_uv(tile, 0.5 + 0.5 * s, t)))
-        rows.append(row)
+        droop = -LEAF_CURL * length * t * t
+        lift = LEAF_FOLD * abs(side) * hw
+        pts.append(base + x * (side * hw) + y * (t * length) + z * (droop + lift))
+    return pts, z
 
-    def face_of(*items):
-        f = bm.faces.new([it[0] for it in items])
-        for loop, it in zip(f.loops, items):
-            loop[uv_l].uv = it[1]
+
+def add_leaf(bm, uv_l, pts, tile):
+    """Adds a leaf made by leaf_points, textured from atlas tile `tile`."""
+    verts = [bm.verts.new(p) for p in pts]
+    for idx in LEAF_FACES:
+        f = bm.faces.new([verts[i] for i in idx])
+        for loop, i in zip(f.loops, idx):
+            side, t, _ = LEAF_VERTS[i]
+            loop[uv_l].uv = atlas_uv(tile, 0.5 + 0.5 * side, t)
         f.smooth = True
 
-    b, (l1, m1, r1), (l2, m2, r2), (l3, m3, r3), tip = rows[0][0], rows[1], rows[2], rows[3], rows[4][0]
-    face_of(b, r1, m1), face_of(b, m1, l1)
-    for (la, ma, ra), (lb, mb, rb) in (((l1, m1, r1), (l2, m2, r2)), ((l2, m2, r2), (l3, m3, r3))):
-        face_of(ra, rb, mb, ma)
-        face_of(ma, mb, lb, la)
-    face_of(r3, tip, m3), face_of(m3, tip, l3)
+
+class LeafPacker:
+    """Remembers the leaves placed so far, to tell whether a new one would cut through them."""
+
+    def __init__(self):
+        self.verts, self.polys, self.bvh = [], [], None
+
+    def fits(self, pts, up):
+        """True if the leaf neither touches nor comes within GAP of any leaf placed so far."""
+        if self.bvh is None:
+            return True
+        for off in (0.0, GAP, -GAP):
+            moved = [p + up * off for p in pts]
+            if self.bvh.overlap(BVHTree.FromPolygons(moved, LEAF_FACES)):
+                return False
+        return True
+
+    def add(self, pts):
+        n = len(self.verts)
+        self.verts.extend(tuple(p) for p in pts)
+        self.polys.extend(tuple(n + i for i in f) for f in LEAF_FACES)
+        self.bvh = BVHTree.FromPolygons(self.verts, self.polys)
 
 
 def direction(phi, theta):
@@ -306,47 +344,75 @@ def shell_frame(phi, theta):
 def build_leaves(mat):
     rng = random.Random(SEED)
     bm, uv_l = new_bm()
+    packer = LeafPacker()
     z_lo, z_hi = ZC - RZ_BOT, ZC + RZ_TOP
+    stats = {"placed": 0, "retried": 0, "dropped": 0}
 
-    def leaf(base, m, n, lift, size, light, tilt_noise=0.0, raise_by=0.0):
-        base = base + n * raise_by
-        ang = math.radians(lift) + tilt_noise
-        axis = m * math.cos(ang) + n * math.sin(ang)
-        face = (Matrix.Rotation(rng.gauss(0, 0.05), 3, axis.normalized()) @ n).normalized()
-        h = (base.z - z_lo) / (z_hi - z_lo)
-        f = 0.02 + 0.74 * max(h, 0) ** 1.1 + light + rng.gauss(0, 0.07)
-        tile = int(round(min(max(f, 0.0), 1.0) * (N_TILES - 1)))
-        add_leaf(bm, uv_l, base, axis, face, LEAF_LEN * size, LEAF_LEN * LEAF_ASPECT * size, tile)
+    def place(make, light=0.0):
+        """Rolls a leaf until it fits. make(calm) gives (base, m, n, lift, size): a point on the
+        shell, the way down the slope, the way out, the lift in degrees and the size; calm goes
+        from 1 (anything goes) towards 0 (the plain, regular leaf) with every failed try."""
+        for attempt in range(TRIES):
+            calm = 1.0 - attempt / TRIES
+            base, m, n, lift, size = make(calm)
+            size *= 0.6 + 0.4 * calm                 # a leaf that is hard to fit gets smaller
+            wide = 1 + (YAW_TOP - 1) * smooth01((base.z - ZC) / RZ_TOP / 0.5 - 0.9)   # 1 below, YAW_TOP at the crown
+            yaw = max(-YAW_MAX * wide, min(YAW_MAX * wide, rng.gauss(0, YAW_JITTER * wide))) * calm
+            m = Matrix.Rotation(yaw, 3, n) @ m
+            ang = math.radians(lift + rng.gauss(0, LIFT_JITTER) * calm)
+            axis = m * math.cos(ang) + n * math.sin(ang)
+            face = (Matrix.Rotation(rng.gauss(0, ROLL_JITTER) * calm, 3, axis.normalized()) @ n).normalized()
+            base = base + n * rng.uniform(0, RAISE_MAX)
+            pts, up = leaf_points(base, axis, face, LEAF_LEN * size, LEAF_LEN * LEAF_ASPECT * size)
+            if not packer.fits(pts, up):
+                continue
+            h = (base.z - z_lo) / (z_hi - z_lo)
+            f = 0.02 + 0.74 * max(h, 0) ** 1.1 + light + rng.gauss(0, 0.09)
+            add_leaf(bm, uv_l, pts, int(round(min(max(f, 0.0), 1.0) * (N_TILES - 1))))
+            packer.add(pts)
+            stats["placed"] += 1
+            stats["retried"] += attempt > 0
+            return
+        stats["dropped"] += 1
 
-    # the first ring is the rosette at the very top: small leaves that start at the pole and
-    # spread outward; the rings below it follow at the usual spacing
+    # the cluster at the very top: small leaves that start around the pole and spread outward,
+    # in random directions, not an even rosette
     top = egg((0, 0, 1))
-    off = rng.uniform(0, math.tau)
-    for k in range(CROWN_LEAVES):
-        th = off + math.tau * k / CROWN_LEAVES
-        m = Vector((math.cos(th), math.sin(th), 0))
-        leaf(top + m * 0.04 - Vector((0, 0, 0.02)), m, Vector((0, 0, 1)), LIFT_TOP, 0.8, 0.05)
+    for _ in range(rng.randint(CROWN_MIN, CROWN_MAX)):
+        def crown(calm):
+            th = rng.uniform(0, math.tau)
+            m = Vector((math.cos(th), math.sin(th), 0))
+            return (top + m * rng.uniform(0.0, 0.10) - Vector((0, 0, 0.02)), m, Vector((0, 0, 1)),
+                    rng.uniform(18, 46), rng.uniform(0.62, 0.95))
+        place(crown, 0.05)
 
-    # rings of leaves down the shell, evenly spaced along the meridian
+    # loose rings of leaves down the shell, spaced along the meridian
     phis = np.linspace(0, math.acos(-LOW_CUT), 800)
     pts = [egg(direction(ph, 0.0)) for ph in phis]
     arc = np.concatenate([[0], np.cumsum([(b - a).length for a, b in zip(pts, pts[1:])])])
     j = 0
     while ROW * (j + 1) < arc[-1]:
-        phi = float(np.interp(ROW * (j + 1), arc, phis))
-        r = egg(direction(phi, 0.0)).xy.length
-        count = max(CROWN_LEAVES, round(math.tau * r / SPACING))
-        count += count % 2                           # an even count, so the alternation closes up
+        row_arc = ROW * (j + 1)
+        r = egg(direction(float(np.interp(row_arc, arc, phis)), 0.0)).xy.length
+        count = max(CROWN_MIN, round(math.tau * r / SPACING))
         for i in range(count):
-            th = math.tau * (i + 0.5 * (j % 2) + rng.gauss(0, 0.08)) / count
-            base, m, n = shell_frame(phi, th)
-            zrel = (base.z - ZC) / (RZ_TOP if base.z > ZC else RZ_BOT)
-            lift = LIFT_BOT + (LIFT_TOP - LIFT_BOT) * smooth01((zrel + 0.1) / 0.7)
-            size = rng.uniform(0.92, 1.1) * (0.85 if r < 0.3 else 1.0)
-            if zrel < 0:                             # the rings shrink towards the trunk: so do the leaves
-                size *= min(1.0, (r + 0.1) / 0.5)
-            leaf(base, m, n, lift, size, 0.0, rng.gauss(0, 0.04), STACK if i % 2 else 0.0)
+            def ring(calm):
+                a = min(max(row_arc + rng.gauss(0, POS_JITTER * ROW) * calm, 0.0), arc[-1])
+                th = math.tau * (i + 0.5 * (j % 2) + rng.gauss(0, POS_JITTER) * calm) / count
+                phi = float(np.interp(a, arc, phis))
+                base, m, n = shell_frame(phi, th)
+                zrel = (base.z - ZC) / (RZ_TOP if base.z > ZC else RZ_BOT)
+                lift = LIFT_BOT + (LIFT_TOP - LIFT_BOT) * smooth01((zrel + 0.1) / 0.7)
+                size = rng.uniform(*SIZE_RANGE) * (0.85 if base.xy.length < 0.3 else 1.0)
+                if zrel < 0:                         # the rings shrink towards the trunk: so do the leaves
+                    size *= min(1.0, (base.xy.length + 0.1) / 0.5)
+                elif zrel > 0.1 and rng.random() < STRAY * calm:
+                    lift += rng.uniform(10, 22)      # one that sticks out
+                    size *= 1.1
+                return base, m, n, lift, size
+            place(ring)
         j += 1
+    print(f"leaves: {stats['placed']} placed ({stats['retried']} after a re-roll), {stats['dropped']} dropped")
     # vertex normals: each leaf's own smooth normal, pulled towards the canopy's
     tmp = bpy.data.meshes.new("leaves_tmp")
     bm.to_mesh(tmp)
