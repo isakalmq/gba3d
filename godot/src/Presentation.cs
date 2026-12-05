@@ -1,6 +1,6 @@
 // Presentation state shared by every view: where to *draw* the player and NPCs between
 // tiles. The game only knows tiles; this turns tile changes into smooth movement, timed
-// to the game's own step lengths (16 frames walking, 8 running). Views (2D, 3D, anything
+// to the game's own step lengths (16 frames walking, 8 running, 32 for a ledge jump). Views (2D, 3D, anything
 // later) read positions from here, so they always agree with each other.
 //
 // This is the only state the client keeps, and it is purely visual: if it ever disagrees
@@ -28,6 +28,9 @@ public sealed class Presentation
         public bool Visible = true;
         public Dir Facing;
         public Vector2 From, To;       // tile coordinates (tile centre = x + 0.5)
+        /// <summary>The tile the game last put the object on. Usually To, but during a ledge
+        /// jump the game holds it on the ledge tile until halfway while To is the landing tile.</summary>
+        public Vector2 GameTile;
         public uint StartFrame;
         public int Duration = 16;
         public bool Jump;
@@ -35,17 +38,29 @@ public sealed class Presentation
         /// <summary>Position in tiles at frame (fractional frames allowed).</summary>
         public Vector2 At(double frame)
         {
-            float t = Duration <= 0 ? 1f : Mathf.Clamp((float)((frame - StartFrame) / Duration), 0f, 1f);
-            return From.Lerp(To, t);
+            return From.Lerp(To, Progress(frame));
         }
 
-        /// <summary>0..1..0 arc during a ledge jump, for views that want a hop.</summary>
+        /// <summary>How far through its step the object is, 0..1.</summary>
+        public float Progress(double frame) =>
+            Duration <= 0 ? 1f : Mathf.Clamp((float)((frame - StartFrame) / Duration), 0f, 1f);
+
+        /// <summary>The height of a ledge jump, 0 on the ground and 1 at the top (12 px on the
+        /// GBA), for views that want a hop. It follows the GBA's own curve (sJumpY_High: one
+        /// entry per 2 frames of the 32), which rises fast, hangs, and lands a little early.</summary>
         public float Hop(double frame)
         {
             if (!Jump) return 0;
-            float t = Mathf.Clamp((float)((frame - StartFrame) / Duration), 0f, 1f);
-            return Mathf.Sin(t * Mathf.Pi);
+            float f = Progress(frame) * 32f;              // the game's sTimer
+            float k = (f - 1f) / 2f;                       // entry k is shown around frame 2k + 1
+            if (k < 0) return JumpY[0] * f;                // ease in from the ground over the first frame
+            int i = (int)k;
+            if (i >= JumpY.Length - 1) return JumpY[^1];
+            return Mathf.Lerp(JumpY[i], JumpY[i + 1], k - i);
         }
+
+        /// <summary>sJumpY_High (event_object_movement.c) over its 12 px peak.</summary>
+        static readonly float[] JumpY = Array.ConvertAll(new[] { 4, 6, 8, 10, 11, 12, 12, 12, 11, 10, 9, 8, 6, 4, 0, 0 }, v => v / 12f);
     }
 
     readonly Dictionary<int, Track> _tracks = new();
@@ -81,7 +96,7 @@ public sealed class Presentation
         {
             // same world, new coordinates: move the tracks along so steps in progress carry on
             var d = new Vector2(shift.Dx, shift.Dy);
-            foreach (var t in _tracks.Values) { t.From += d; t.To += d; }
+            foreach (var t in _tracks.Values) { t.From += d; t.To += d; t.GameTile += d; }
             snap = false;
         }
         _stale = false;
@@ -98,25 +113,30 @@ public sealed class Presentation
             var tile = new Vector2(o.X, o.Y);
             if (!_tracks.TryGetValue(o.Slot, out var t) || t.GfxId != o.GfxId || t.LocalId != o.LocalId)
             {
-                t = new Track { From = tile, To = tile, StartFrame = s.Frame };
+                t = new Track { From = tile, To = tile, GameTile = tile, StartFrame = s.Frame };
                 _tracks[o.Slot] = t;
             }
             t.Slot = o.Slot; t.LocalId = o.LocalId; t.GfxId = o.GfxId; t.TrainerType = o.TrainerType;
             t.IsPlayer = o.IsPlayer; t.Facing = o.Facing; t.Visible = !o.Invisible;
-            if (t.To != tile)
+            if (t.GameTile != tile)
             {
-                float dist = Math.Abs(tile.X - t.To.X) + Math.Abs(tile.Y - t.To.Y);
+                float dist = Math.Abs(tile.X - t.GameTile.X) + Math.Abs(tile.Y - t.GameTile.Y);
+                var was = t.GameTile;
+                t.GameTile = tile;
                 if (snap || dist > 2)
                 {
                     t.From = t.To = tile;   // teleport / warp / map shift: snap, never animate
                     t.Jump = false;
                 }
-                else
+                else if (tile != t.To)
                 {
                     t.From = t.At(s.Frame);
-                    t.To = tile;
+                    // A ledge jump moves the game's coordinates onto the ledge tile first and on to
+                    // the landing tile halfway through, so the step goes one more tile along; the
+                    // second move lands on To and needs nothing.
+                    t.Jump = o.Jumping && dist == 1;
+                    t.To = t.Jump ? tile + (tile - was) : tile;
                     t.StartFrame = s.Frame;
-                    t.Jump = dist == 2;
                     bool running = o.IsPlayer && (keys & Keys.B) != 0 && s.Player is { HasRunningShoes: true, Surfing: false };
                     t.Duration = t.Jump ? 32 : running ? 8 : 16;
                 }

@@ -1,7 +1,9 @@
 // Optional 3D layer: a 3D mirror of the overworld built from the same map grid and
 // Presentation as the 2D view. Trees, flowers and signs are our own models (assets/overworld,
 // built in Blender by tools/blender/overworld/), and tall grass and grass tufts Kenney Nature
-// Kit models (CC0), at the places MapFeatures finds them. Littleroot's two houses and
+// Kit models (CC0), at the places MapFeatures finds them. Ledges are pieces of a kit
+// (assets/overworld/ledges.glb, tools/blender/overworld/ledges.py), one per ledge tile as
+// MapFeatures/Ledges describe it. Littleroot's two houses and
 // Professor Birch's lab are our own models too (assets/littleroot, built by
 // tools/blender/littleroot_house.py and tools/blender/overworld/birch_lab.py), and so are
 // Oldale's houses and every town's Pokémon Center and Poké Mart (assets/overworld); other
@@ -39,6 +41,7 @@ public partial class World3D : Node3D
 
     /// <summary>Camera tilt below the horizon; the GBA is top-down, so fairly steep.</summary>
     const float CameraPitchDeg = 60f;
+    const float HopHeight = 0.75f;
     const float CameraFovDeg = 40f;
     /// <summary>The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.</summary>
     const float GbaTilesAcross = 15f, GbaTilesDown = 10f;
@@ -85,29 +88,41 @@ public partial class World3D : Node3D
     const string GrassTuft = "kenney_nature/grass", TallGrass = "kenney_nature/grass_large", TallGrassBush = "kenney_nature/plant_bush";
     readonly Dictionary<string, (Mesh mesh, Transform3D local)?> _models = new();
 
-    /// <summary>The mesh inside a GLB (a prop is one mesh with embedded materials).</summary>
+    /// <summary>The mesh inside a GLB (a prop is one mesh with embedded materials). A name
+    /// "file#node" picks the mesh node of that name from a GLB that holds several (the ledge kit).</summary>
     (Mesh mesh, Transform3D local)? Model(string name)
     {
         if (_models.TryGetValue(name, out var m)) return m;
         m = null;
-        if (ResourceLoader.Exists(Assets + name + ".glb") && GD.Load<PackedScene>(Assets + name + ".glb") is { } scene)
+        int hash = name.IndexOf('#');
+        string path = Assets + (hash < 0 ? name : name[..hash]) + ".glb";
+        if (ResourceLoader.Exists(path) && GD.Load<PackedScene>(path) is { } scene)
         {
             var root = scene.Instantiate<Node3D>();
-            if (FindMesh(root, Transform3D.Identity) is { } found) m = found;
+            if (FindMesh(root, Transform3D.Identity, hash < 0 ? null : name[(hash + 1)..]) is { } found) m = found;
             root.Free();
         }
         if (m == null) GD.PushWarning($"model {name} not found");
         return _models[name] = m;
     }
 
-    static (Mesh, Transform3D)? FindMesh(Node node, Transform3D parent)
+    static (Mesh, Transform3D)? FindMesh(Node node, Transform3D parent, string? named = null)
     {
         var xf = node is Node3D n3 ? parent * n3.Transform : parent;
-        if (node is MeshInstance3D { Mesh: { } mesh }) return (mesh, xf);
+        if (node is MeshInstance3D { Mesh: { } mesh } && (named == null || node.Name == named)) return (mesh, xf);
         foreach (var c in node.GetChildren())
-            if (FindMesh(c, xf) is { } r) return r;
+            if (FindMesh(c, xf, named) is { } r) return r;
         return null;
     }
+
+    // -- ledges: a kit of pieces, one per ledge tile (tools/blender/overworld/ledges.py) ----------
+
+    /// <summary>The kit's mesh for a ledge shape; each is modelled dropping south and turned by Yaw.</summary>
+    static string LedgePiece(LedgeShape shape) => "overworld/ledges#" + shape switch
+    {
+        LedgeShape.EndLeft => "ledge_end_left", LedgeShape.EndRight => "ledge_end_right", LedgeShape.Single => "ledge_single",
+        LedgeShape.OuterCorner => "ledge_corner_outer", LedgeShape.InnerCorner => "ledge_corner_inner", _ => "ledge_straight",
+    };
 
     /// <summary>Stable pseudo-random value in [0, 1) per tile and salt, so props don't reshuffle on rebuild.</summary>
     static float Hash(int x, int y, int salt)
@@ -221,7 +236,6 @@ public partial class World3D : Node3D
             ["floor_dark"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.24f, 0.38f, 0.2f)), new()),
             ["wall"] = (new BoxMesh { Size = new Vector3(1, 1.2f, 1) }, Mat(new Color(0.5f, 0.48f, 0.46f)), new()),
             ["water"] = (new BoxMesh { Size = new Vector3(1, 0.1f, 1) }, Mat(new Color(0.2f, 0.42f, 0.8f)), new()),
-            ["ledge"] = (new BoxMesh { Size = new Vector3(1, 0.35f, 1) }, Mat(new Color(0.85f, 0.6f, 0.3f)), new()),
             ["door"] = (new BoxMesh { Size = new Vector3(0.9f, 1.0f, 0.2f) }, Mat(new Color(0.55f, 0.32f, 0.15f)), new()),
         };
         void Prop(string model, Transform3D xf)
@@ -243,6 +257,10 @@ public partial class World3D : Node3D
         var features = MapFeatures.Find(grid, Margin);
         // tiles a building model stands on, its roof row included: no boxes or tufts there
         var underHouse = new HashSet<(int, int)>();
+        // ledge tiles: a ridge piece instead of a wall box (dressed below)
+        var ledges = new HashSet<(int, int)>();
+        foreach (var f in features)
+            if (f.Kind == FeatureKind.Ledge) ledges.Add((f.X, f.Y));
         foreach (var f in features)
             if (MapFeatures.IsBuilding(f.Kind))
             {
@@ -269,9 +287,8 @@ public partial class World3D : Node3D
             var at = new Vector3(x + 0.5f, h, y + 0.5f);
             if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.05f, 0))); continue; }
             batches[inside ? "floor" : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
-            if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y))) continue;   // dressed below
+            if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y)) || ledges.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
-            else if (name.StartsWith("MB_JUMP_")) batches["ledge"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.17f, 0)));
             else if (grid.CollisionAt(x, y) != 0) batches["wall"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.6f, 0)));
             else if (MapFeatures.IsPlainGrass(grid, x, y) && Hash(x, y, 7) < 0.12f)
             {
@@ -327,6 +344,10 @@ public partial class World3D : Node3D
                     PlaceScene(model, new Transform3D(basis, new Vector3(x + bw / 2f, fh, y + (bh + 1) / 2f)), dir);
                     break;
                 }
+                case FeatureKind.Ledge:
+                    // the kit's pieces stand on the tile's centre and drop south; turn them to the ledge's drop
+                    Prop(LedgePiece(f.Ledge), new Transform3D(new Basis(Vector3.Up, Yaw(f.Facing)), centre));
+                    break;
                 case FeatureKind.TallGrass:
                     for (int i = 0; i < 3; i++)
                     {
@@ -431,7 +452,9 @@ public partial class World3D : Node3D
             p.Root.Visible = t.Visible;
             var pos = t.At(frame);
             float h = host.Grid is { } g ? FloorHeight(g.ElevationAt(Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y))) : 0;
-            p.Root.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * 0.6f, pos.Y + 0.5f);
+            // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
+            // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
+            p.Root.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * HopHeight, pos.Y + 0.5f);
             p.Label.Text = t.IsPlayer ? "" : t.LocalId.ToString();
             if (p.Model != null)
             {

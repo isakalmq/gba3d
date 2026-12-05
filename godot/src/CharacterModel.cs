@@ -8,6 +8,13 @@
 // with playback speed matched to the step length so the feet keep pace, and Idle once the
 // character has stood still for a few frames. The body turns smoothly toward the facing
 // direction.
+//
+// A ledge jump shows the pack's Jump clip, but only its pose: the clip is a jump of its own
+// (crouch, a leap of about its own height, a landing squash), while the hop itself is the
+// game's (World3D lifts the whole character along Presentation.Track.Hop). So the clip's
+// airborne part plays while the game's hop is in the air and its landing squash after, and
+// the model is lowered by however far the clip lifts the lower foot, so the feet follow the
+// game's hop and not the clip's.
 using System.Collections.Generic;
 using Godot;
 
@@ -32,6 +39,14 @@ public partial class CharacterModel : Node3D
     bool _yawSet;
     double _stillSince = -1;
     bool _hasJump;
+    Skeleton3D? _skeleton;
+    int _footL = -1, _footR = -1;
+    float _footRest;   // the lower foot's height standing (model space)
+
+    // The Jump clip, as fractions of its length: the leap leaves the ground at 0.18 and lands at
+    // 0.60, then the knees take the landing until about 0.85. The game's hop is in the air
+    // until frame 28 of its 32 (sJumpY_High), so that maps to the leap and the rest to the landing.
+    const float JumpClipTakeOff = 0.18f, JumpClipLand = 0.60f, JumpClipEnd = 0.85f, GameLand = 28f / 32f;
 
     // One loaded scene per model file, shared by every character that uses it.
     static readonly Dictionary<string, PackedScene?> Scenes = new();
@@ -71,8 +86,48 @@ public partial class CharacterModel : Node3D
             // NPCs standing side by side shouldn't breathe in unison
             _player.Seek(GD.Randf() * _player.CurrentAnimationLength, true);
         }
+        _skeleton = FindSkeleton(_model);
+        if (_skeleton != null)
+        {
+            _footL = Bone(_skeleton, "Foot.L", "Foot_L");
+            _footR = Bone(_skeleton, "Foot.R", "Foot_R");
+            if (_footL >= 0 && _footR >= 0) _footRest = LowerFoot();
+        }
         return true;
     }
+
+    static int Bone(Skeleton3D sk, params string[] names)
+    {
+        foreach (var n in names)
+            if (sk.FindBone(n) is var i and >= 0) return i;
+        return -1;
+    }
+
+    static Skeleton3D? FindSkeleton(Node node)
+    {
+        if (node is Skeleton3D sk) return sk;
+        foreach (var c in node.GetChildren())
+            if (FindSkeleton(c) is { } found) return found;
+        return null;
+    }
+
+    /// <summary>The height of the lower foot in the model's own space, as posed now.</summary>
+    float LowerFoot()
+    {
+        // the skeleton's place in the model from the local transforms in between (not the global
+        // ones: Load runs before the character is in the scene tree)
+        var toModel = Transform3D.Identity;
+        for (Node? n = _skeleton; n != null && n != _model; n = n.GetParent())
+            if (n is Node3D n3) toModel = n3.Transform * toModel;
+        float l = (toModel * _skeleton!.GetBoneGlobalPose(_footL)).Origin.Y;
+        float r = (toModel * _skeleton.GetBoneGlobalPose(_footR)).Origin.Y;
+        return Mathf.Min(l, r);
+    }
+
+    /// <summary>Where in the Jump clip to be, as a fraction, at a point of the game's hop.</summary>
+    static float JumpClipAt(float p) => p < GameLand
+        ? Mathf.Lerp(JumpClipTakeOff, JumpClipLand, p / GameLand)
+        : Mathf.Lerp(JumpClipLand, JumpClipEnd, (p - GameLand) / (1f - GameLand));
 
     static Aabb MeshBounds(Node node, Transform3D parent)
     {
@@ -133,8 +188,21 @@ public partial class CharacterModel : Node3D
 
         string anim;
         float speed;
+        if (_model != null) _model.Position = Vector3.Zero;
         if (idle) { anim = "Idle"; speed = 1f; }
-        else if (t.Jump && _hasJump) { anim = "Jump"; speed = 1.6f; }
+        else if (t.Jump && _hasJump)
+        {
+            // the clip follows the game's jump (see the top of the file)
+            if (_player.CurrentAnimation != "Jump") _player.Play("Jump");
+            _player.SpeedScale = 0f;
+            _player.Seek(JumpClipAt(t.Progress(frame)) * _player.CurrentAnimationLength, true);
+            if (_footL >= 0 && _footR >= 0)
+            {
+                float lift = Mathf.Max(0f, LowerFoot() - _footRest);
+                _model!.Position = new Vector3(0, -lift * _model.Scale.Y, 0);
+            }
+            return;
+        }
         else if (t.Duration <= 8) { anim = "Run"; speed = RunSpeed; }
         else { anim = "Walk"; speed = WalkSpeed; }
         if (_player.CurrentAnimation != anim) _player.Play(anim);

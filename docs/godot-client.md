@@ -28,7 +28,7 @@ godot/           the Godot project
   src/World3D.cs       the optional 3D layer
   src/CharacterModel.cs  an animated character (Idle / Walk / Run): the player and NPCs
   src/Characters.cs    which character model and colours stand in for which GBA sprite
-  assets/overworld/    our trees, flower beds and signs (built by tools/blender/overworld/)
+  assets/overworld/    our trees, flower beds, signs and ledges (built by tools/blender/overworld/)
   assets/kenney_nature/  Kenney Nature Kit models (CC0): tall grass and grass tufts
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
   assets/littleroot/   Littleroot's house and Professor Birch's lab (tools/blender/littleroot_house.py,
@@ -60,6 +60,8 @@ views (_Process, any frame rate)
 Views never touch the emulator or keep game state. `Presentation` is the only
 client-side state and it's purely visual: it turns tile changes into smooth movement
 timed to the game's step lengths (16 frames walking, 8 running, 32 for a ledge jump).
+A ledge jump is the step an object takes while it reports `Jumping`: it goes on to the
+landing tile, a tile past the one the game moves it to first.
 Any new view, such as real 3D models, reads the same tracks, so all views always agree.
 
 Changing maps is drawn the way the GBA shows it:
@@ -214,6 +216,41 @@ hash of the tile, so the town looks the same every time.
 
 To try other models, drop GLB files into `assets/` and change the model names (paths under
 `assets/`) at the top of the prop section in `World3D.cs`.
+
+## Ledges
+
+Ledges (the one-way ridges you can jump down but not climb) come from `bridge/Ledges.cs`,
+which `MapFeatures.Find` calls. It needs only the tiles' behaviors, not a tileset's
+metatile ids: `MB_JUMP_SOUTH` and the other three are the ridge itself, and
+`MB_JUMP_SOUTHEAST` and the others are its outside corners (they can't be jumped). An
+inside corner, where a ridge turns back around the low ground (Route 101's `0x06E`), is a
+plain blocked tile, so it is recognised by the two ridges that run into it. Each ledge
+tile becomes a `FeatureKind.Ledge` with the way it drops (`Facing`) and which piece of
+the ridge it is (`LedgeShape`: a straight run, its left or right end seen from below, a
+ledge one tile long, an outer or an inner corner), read from which neighbours it joins.
+
+`World3D` places one piece of a kit per ledge tile (`assets/overworld/ledges.glb`, one mesh
+per shape, batched like the props) and turns it to the drop. The pieces are one
+cross-section swept along the ridge line, shaped as the edge of a step down, the way the
+GBA draws a ledge: the grass of the high side runs level to a rock lip, a steep mauve rock
+face drops about half a tile, and a soft shadow lies on the ground below it. The game keeps
+both sides at one height, so behind the lip the high ground slopes back down to the ground
+over a tile, lit like flat ground so the game's camera can't see it. At the ends of a ledge
+the step comes down into the ground. As on the GBA, the ledge runs through the half of the
+tile it drops to. Each piece holds whole repeats of the rock's bumps and texture, so the
+pieces join without a seam. The shadow is a see-through black, so it darkens whatever
+ground it lies on and overlapping shadows at a corner don't fight. A ledge hop peaks at
+3/4 of a tile (`HopHeight`, as on the GBA), which clears the lip. The kit is built from
+code:
+
+```bash
+blender -b --factory-startup -P tools/blender/overworld/ledges.py    # writes assets/overworld/ledges.glb
+blender -b --factory-startup -P tools/blender/overworld/ledges_preview.py -- /tmp/ledges --layout route101
+make godot GODOT=godot
+```
+
+See `tools/blender/overworld/README.md`. In the demo, Route 101 (north of the town) has the
+real route's two ledges: walk around the lower one and jump down it from above.
 
 ## Buildings
 

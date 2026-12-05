@@ -1,7 +1,7 @@
 // A tiny stand-in for Pokémon Emerald, for tests and the demo (no ROM needed).
 // Port of emerald/fake.py. It lays out memory exactly where and how the real game does
 // (symbol addresses and struct layouts from bpee.json and the decomp) and simulates just
-// enough of the overworld: grid walking with turn-in-place, running, ledges, elevation,
+// enough of the overworld: grid walking with turn-in-place, running, ledge jumps, elevation,
 // NPCs (optionally wandering), message boxes, a yes/no menu, a step trigger, a wild
 // encounter tile, a north map connection, and door and exit-mat warps that go through the
 // game's fades and map-load callbacks.
@@ -54,7 +54,12 @@ public sealed class FakeEmerald : ICore
     const uint RomLayoutIndoor = 0x08100800, RomBorderIndoor = 0x08100880, RomTilesetB = 0x08100900, RomAttrB = 0x08103000;
     // Metatile ids as in the General tileset (the real primary tileset of outdoor maps), so
     // MapFeatures sees trees, flowers and signs exactly as it would in the real game.
-    public const int MtFloor = 0x001, MtSign = 0x003, MtFlowers = 0x004, MtGrass = 0x00D, MtLedgeS = 0x087, MtWater = 0x012;
+    public const int MtFloor = 0x001, MtSign = 0x003, MtFlowers = 0x004, MtGrass = 0x00D, MtWater = 0x012;
+    // ledges, as in the General tileset (data/tilesets/primary/general): a south ledge and its
+    // left and right ends, west and east ledges, the outside corners (they can't be jumped)
+    // and the inside corners (plain blocked tiles)
+    public const int MtLedgeS = 0x087, MtLedgeSLeftEnd = 0x0D5, MtLedgeSRightEnd = 0x0D6, MtLedgeW = 0x085, MtLedgeE = 0x086;
+    public const int MtLedgeCornerSW = 0x08D, MtLedgeCornerSE = 0x08E, MtLedgeInnerSE = 0x06E, MtLedgeInnerSW = 0x06F;
     public const int MtWall = 0x210;   // a secondary-tileset id (buildings)
     public const int MtDoor = 0x248;   // the door of Littleroot's houses (secondary tileset)
     // Indoor maps use the Building tileset as primary: floor, wall, and the exit mat.
@@ -62,12 +67,16 @@ public sealed class FakeEmerald : ICore
 
     // Map legend. Trees are 2x2: canopy "tu" over trunk "TU"; "PQ" is a trunk with the next
     // tree's canopy drawn over it (packed forest); "nm" is canopy the player walks behind;
-    // "h" is a building's roof the player walks behind (the top row of a house). Indoors,
+    // "h" is a building's roof the player walks behind (the top row of a house). Ledges: "v" a
+    // south ledge, "[" and "]" its ends, "<" and ">" west and east ledges, "K" and "J" the
+    // outside corners (south-east, south-west), "k" and "j" the inside corners. Indoors,
     // "_" is floor, "=" wall (or furniture), "W" the exit mat and "S" stairs.
     static readonly Dictionary<char, (int mt, int col, int elev)> Legend = new()
     {
         ['.'] = (MtFloor, 0, 3), ['#'] = (MtWall, 1, 3), ['h'] = (MtWall, 0, 3), ['g'] = (MtGrass, 0, 3), ['E'] = (MtGrass, 0, 3),
-        ['v'] = (MtLedgeS, 1, 3), ['~'] = (MtWater, 0, 1), ['f'] = (MtFlowers, 0, 3), ['s'] = (MtSign, 1, 3),
+        ['v'] = (MtLedgeS, 1, 0), ['['] = (MtLedgeSLeftEnd, 1, 0), [']'] = (MtLedgeSRightEnd, 1, 0),
+        ['<'] = (MtLedgeW, 1, 0), ['>'] = (MtLedgeE, 1, 0), ['K'] = (MtLedgeCornerSE, 1, 0), ['J'] = (MtLedgeCornerSW, 1, 0),
+        ['k'] = (MtLedgeInnerSE, 1, 0), ['j'] = (MtLedgeInnerSW, 1, 0), ['~'] = (MtWater, 0, 1), ['f'] = (MtFlowers, 0, 3), ['s'] = (MtSign, 1, 3),
         ['t'] = (0x1D4, 1, 3), ['u'] = (0x1D5, 1, 3), ['T'] = (0x1DC, 1, 3), ['U'] = (0x1DD, 1, 3),
         ['P'] = (0x1E4, 1, 3), ['Q'] = (0x1E5, 1, 3), ['n'] = (0x1CE, 0, 3), ['m'] = (0x1CF, 0, 3),
         ['_'] = (MtIndoorFloor, 0, 3), ['='] = (MtIndoorWall, 1, 3), ['W'] = (MtMat, 0, 3), ['S'] = (MtStairs, 0, 3),
@@ -79,6 +88,7 @@ public sealed class FakeEmerald : ICore
     uint _keys, _prevKeys;
     FakeMapSpec _spec = null!;
     int _bw, _bh, _encounterFrames, _stepFrames, _turnFrames;
+    Dir? _jump;   // the player is jumping down a ledge this way
     readonly int[] _npcStep = new int[G.ObjectEventsCount];
     bool _menuPending;
     HashSet<(int, int)> _encounterTiles = new();
@@ -275,7 +285,10 @@ public sealed class FakeEmerald : ICore
         var attrs = new Dictionary<int, int>
         {
             [MtFloor] = mb["MB_NORMAL"], [MtWall] = mb["MB_NORMAL"], [MtGrass] = mb["MB_TALL_GRASS"],
-            [MtLedgeS] = mb["MB_JUMP_SOUTH"], [MtWater] = mb["MB_POND_WATER"],
+            [MtLedgeS] = mb["MB_JUMP_SOUTH"], [MtLedgeSLeftEnd] = mb["MB_JUMP_SOUTH"], [MtLedgeSRightEnd] = mb["MB_JUMP_SOUTH"],
+            [MtLedgeW] = mb["MB_JUMP_WEST"], [MtLedgeE] = mb["MB_JUMP_EAST"],
+            [MtLedgeCornerSE] = mb["MB_JUMP_SOUTHEAST"], [MtLedgeCornerSW] = mb["MB_JUMP_SOUTHWEST"],
+            [MtLedgeInnerSE] = mb["MB_NORMAL"], [MtLedgeInnerSW] = mb["MB_NORMAL"], [MtWater] = mb["MB_POND_WATER"],
         };
         foreach (var (mt, beh) in attrs) W16(RomAttrP + (uint)mt * 2, beh);
         W16(RomAttrS + (MtDoor - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
@@ -580,9 +593,25 @@ public sealed class FakeEmerald : ICore
         bool wasMoving = _stepFrames > 0;
         if (_stepFrames > 0)
         {
-            if (--_stepFrames > 0) return;
+            if (--_stepFrames > 0)
+            {
+                if (_jump is { } over && _stepFrames == 16)
+                {
+                    // halfway through a ledge jump the game moves the player on to the landing tile
+                    var (jx, jy) = G.Vec(over);
+                    SetCoords(b + 0x14, x, y);
+                    SetCoords(b + 0x10, x + jx, y + jy);
+                    if (y + jy < 0 && _spec.North is { } n) Start(CrossNorth(n));
+                }
+                return;
+            }
             SetCoords(b + 0x14, x, y);
             W8(pa + 3, 0);
+            if (_jump != null)
+            {
+                _jump = null;
+                W8(b, (U8(b) & ~0x40) | 0x80);   // heldMovementActive=0, finished=1
+            }
             if (OnArrive(x, y)) return;
         }
         if (_turnFrames > 0)
@@ -617,13 +646,21 @@ public sealed class FakeEmerald : ICore
         int tx = x + vx, ty = y + vy;
         int t = Tile(tx, ty);
         int mt = t & 0x3FF, col = (t >> 10) & 3, elev = t >> 12;
-        if (mt == MtLedgeS && dir == Dir.South) { tx += vx; ty += vy; }
+        bool jump = JumpDirection(Behavior(tx, ty)) == dir;
+        if (jump)
+        {
+            // a ledge: hop over it (PlayerJumpLedge). As in the game, the coordinates move onto
+            // the ledge tile now and on to the landing tile halfway through the jump.
+            _jump = dir;
+            W8(b + 0x1C, _d.LedgeJumps.First(kv => kv.Value == dir).Key);   // movementActionId = MOVEMENT_ACTION_JUMP_2_*
+            W8(b, (U8(b) | 0x40) & ~0x80);   // heldMovementActive=1, finished=0
+        }
         else if (col != 0 || NpcAt(tx, ty) != null || (elev is not (0 or 15) && elev != 3)) return;   // bump
         SetCamera(false, 0, 0);   // CameraMove, on every tile the camera moves
         SetCoords(b + 0x14, x, y);
         SetCoords(b + 0x10, tx, ty);
         W8(pa + 3, 1);
-        _stepFrames = (held & Keys.B) != 0 ? 8 : 16;
+        _stepFrames = jump ? 32 : (held & Keys.B) != 0 ? 8 : 16;   // a ledge jump takes 32 frames, running or not
         if (ty < 0 && _spec.North is { } north) Start(CrossNorth(north));
     }
 
@@ -654,6 +691,18 @@ public sealed class FakeEmerald : ICore
         SetCoords(b + 0x14, x, y + nh);
         W8(S["gPlayerAvatar"] + 3, 1);
         yield return true;
+    }
+
+    /// <summary>The way a ledge behavior can be jumped (GetLedgeJumpDirection): only the four
+    /// straight ones; the corners (MB_JUMP_SOUTHEAST, ...) can't be.</summary>
+    Dir JumpDirection(int behavior)
+    {
+        var n = _d.MbNames.TryGetValue(behavior, out var name) ? name : "";
+        return n switch
+        {
+            "MB_JUMP_SOUTH" => Dir.South, "MB_JUMP_NORTH" => Dir.North, "MB_JUMP_WEST" => Dir.West, "MB_JUMP_EAST" => Dir.East,
+            _ => Dir.None,
+        };
     }
 
     /// <summary>Metatile behavior at map (x, y), from the current layout's tileset attributes.</summary>
@@ -860,11 +909,45 @@ public sealed class FakeEmerald : ICore
         return false;
     }
 
+    /// <summary>The demo's Route 101: the real map's layout, with its trees, tall grass, sign and
+    /// both ledges (data/layouts/Route101/map.bin); the lighter patches of grass are plain grass.</summary>
+    public static FakeMapSpec Route101(FakeMapSpec? north = null) => new()
+    {
+        North = north,
+        Rows = new[]
+        {
+            "tutututu....tutututu",
+            "TUPQPQPQ....PQPQTUTU",
+            "tuggg........gggtutu",
+            "PQgggg......ggggPQTU",
+            "gggggg......ggggggtu",
+            "ggggg......nggggggPQ",
+            "tugg..kvvv]tugggg...",
+            "TU[vvvK....TUtu.....",
+            "tunm.......tuPQ.....",
+            "TUtu.s.....PQgg.....",
+            "tuTU.......ggEEg....",
+            "TUtu.......gggggg...",
+            "tuPQ.......gggggg...",
+            "PQgg....[vv]ggggg.nm",
+            "ggggg.......tugg..tu",
+            "gggggg......TUggnmTU",
+            "tugggg......tutututu",
+            "TUgggmnmnm..TUTUTUTU",
+            "tututututu..tutututu",
+            "TUTUTUTUTU..TUTUTUTU",
+        },
+        Group = 0, Num = 16,
+        Npcs = { new FakeNpc(1, 7, 10, Gfx: 12, Text: "This is ROUTE 101.\fJump down the ledges, but you can't climb back up!", Wander: true) },
+    };
+
     /// <summary>A small Littleroot-like playground for the demo (hand-drawn, not the game's map):
     /// forest edges with a gap north to Route 101, Littleroot's two houses where the real town
     /// has them (with their real metatiles and the signs beside their doors), Professor Birch's lab
     /// (its real metatiles, with its sign and flower bed in front as in the real town), flower beds and a pond.
-    /// Route 101 has tall grass with wild encounters. Brendan's house (the left one) has a
+    /// Route 101 is the real one, with its two ledges to jump down (a patch of its tall grass
+    /// has wild encounters); north of it, an Oldale-like strip has a Pokémon Center, a Mart and
+    /// an Oldale house, each with its inside. Brendan's house (the left one) has a
     /// door: walk up into it to go inside, and down on the mat to come back out. The stairs
     /// at the top right lead up to Brendan's room, laid out like the real one (9 x 8: the
     /// desk, console and TV against the back wall, the bed, the stairs back down). May's house
@@ -916,10 +999,10 @@ public sealed class FakeEmerald : ICore
             Rows = Mirror(room.Rows),
             Group = 1, Num = 3, Indoor = true,   // LITTLEROOT_TOWN_MAYS_HOUSE_2F
         };
-        var route = new FakeMapSpec
+        // north of Route 101, an Oldale-like strip (not the real map): a Pokémon Center, a Mart
+        // and Oldale's house, with their real metatiles, so the 3D layer shows their models
+        var oldale = new FakeMapSpec
         {
-            // the top is an Oldale-like strip (not the real map): a Pokémon Center, a Mart and
-            // Oldale's house, with their real metatiles, so the 3D layer shows their models
             Rows = new[]
             {
                 "tu................tu",
@@ -940,8 +1023,8 @@ public sealed class FakeEmerald : ICore
                 "TU................TU",
                 "tu........f.......tu",
             },
-            Group = 0, Num = 16,
-            Npcs = { new FakeNpc(1, 10, 14, Gfx: 12, Text: "This is ROUTE 101.", Wander: true) },
+            Group = 0, Num = 10,   // OLDALE_TOWN
+            Npcs = { new FakeNpc(1, 11, 11, Gfx: 12, Text: "This is OLDALE TOWN.", Wander: true) },   // off the way in from Route 101
             Buildings = { (FeatureKind.PokemonCenter, 3, 2), (FeatureKind.Mart, 8, 2), (FeatureKind.OldaleHouse, 13, 2) },
         };
         // the Pokémon Center's ground floor, every town's layout (collision as in the real map)
@@ -996,12 +1079,13 @@ public sealed class FakeEmerald : ICore
             },
             Group = 2, Num = 0, Indoor = true,   // OLDALE_TOWN_HOUSE1
         };
+        var route = Route101(north: oldale);
         var town = new FakeMapSpec
         {
             Rows = new[]
             {
-                "tutututu....tutututu",
-                "TUTUTUTU....TUTUTUTU",
+                "tututututu..tutututu",
+                "TUTUTUTUTU..TUTUTUTU",
                 "tu................tu",
                 "TU................TU",
                 "..hhhhh......hhhhh..",
@@ -1043,15 +1127,15 @@ public sealed class FakeEmerald : ICore
         maysHouse.Warps[(6, 7)] = new FakeWarp(town, 14, 8);
         maysHouse.Warps[(2, 1)] = new FakeWarp(maysRoom, 1, 2);
         maysRoom.Warps[(1, 1)] = new FakeWarp(maysHouse, 2, 2);
-        route.Warps[(4, 5)] = new FakeWarp(pokemonCenter, 7, 8);   // the demo Pokémon Center's door
-        pokemonCenter.Warps[(6, 8)] = new FakeWarp(route, 4, 6);
-        pokemonCenter.Warps[(7, 8)] = new FakeWarp(route, 4, 6);
-        route.Warps[(9, 5)] = new FakeWarp(mart, 3, 7);             // the demo Mart's door
-        mart.Warps[(3, 7)] = new FakeWarp(route, 9, 6);
-        mart.Warps[(4, 7)] = new FakeWarp(route, 9, 6);
-        route.Warps[(14, 5)] = new FakeWarp(oldaleHouse, 3, 8);     // the Oldale house's door
-        oldaleHouse.Warps[(3, 8)] = new FakeWarp(route, 14, 6);
-        oldaleHouse.Warps[(4, 8)] = new FakeWarp(route, 14, 6);
+        oldale.Warps[(4, 5)] = new FakeWarp(pokemonCenter, 7, 8);   // the demo Pokémon Center's door
+        pokemonCenter.Warps[(6, 8)] = new FakeWarp(oldale, 4, 6);
+        pokemonCenter.Warps[(7, 8)] = new FakeWarp(oldale, 4, 6);
+        oldale.Warps[(9, 5)] = new FakeWarp(mart, 3, 7);             // the demo Mart's door
+        mart.Warps[(3, 7)] = new FakeWarp(oldale, 9, 6);
+        mart.Warps[(4, 7)] = new FakeWarp(oldale, 9, 6);
+        oldale.Warps[(14, 5)] = new FakeWarp(oldaleHouse, 3, 8);     // the Oldale house's door
+        oldaleHouse.Warps[(3, 8)] = new FakeWarp(oldale, 14, 6);
+        oldaleHouse.Warps[(4, 8)] = new FakeWarp(oldale, 14, 6);
         return new FakeEmerald(town, (8, 9), gender: gender);
     }
 }

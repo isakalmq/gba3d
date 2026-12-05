@@ -248,6 +248,26 @@ public class BridgeTests
         Assert.Fail($"timed out holding {keys:x}: {host.Snapshot.Mode} {host.Snapshot.Screen} at {host.Snapshot.Player}");
     }
 
+    /// <summary>From the demo's start, walk north out of Littleroot, up the real Route 101 (round
+    /// both its ledges, by its east side) and into the Oldale strip north of it.</summary>
+    static void WalkToOldale(EmeraldHost host, List<FrameResult> seen)
+    {
+        void Go(uint keys, System.Func<Snapshot, bool> done, int max = 400)
+        {
+            Until(host, keys, done, seen, max);
+            Until(host, 0, s => s.Player is { Moving: false }, seen);
+        }
+        Go(Keys.Up, s => s.Player is { Y: 2 });                          // town, column 8
+        Go(Keys.Right, s => s.Player is { X: 10 });                      // to the gap north
+        Go(Keys.Up, s => s.MapName == "ROUTE101" && s.Player is { Y: 14 });
+        Go(Keys.Left, s => s.Player is { X: 7 });                        // round the lower ledge
+        Go(Keys.Up, s => s.Player is { Y: 12 });
+        Go(Keys.Right, s => s.Player is { X: 17 });
+        Go(Keys.Up, s => s.Player is { Y: 5 });                          // past the upper ledge's end
+        Go(Keys.Left, s => s.Player is { X: 10 });
+        Go(Keys.Up, s => s.MapName == "OLDALE_TOWN", max: 600);
+    }
+
     /// <summary>From the demo's start, walk to below Brendan's door and up into it, which
     /// starts the warp.</summary>
     static List<FrameResult> WalkIntoBrendansDoor(EmeraldHost host)
@@ -600,7 +620,7 @@ public class BridgeTests
         Assert.DoesNotContain((1, 1), trees);              // one tree per trunk pair
         Assert.Contains(f, x => x.Kind == FeatureKind.Flowers && (x.X, x.Y) == (0, 7));
         Assert.Contains(f, x => x.Kind == FeatureKind.Sign && (x.X, x.Y) == (6, 15));    // the lab's
-        Assert.Contains(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (5, -7));   // Route 101, in the margin
+        Assert.Contains(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (2, -7));   // Route 101, in the margin
         Assert.DoesNotContain(f, x => x.Kind == FeatureKind.TallGrass && (x.X, x.Y) == (14, 11));   // pond: surf encounters, not grass
         Assert.True(MapFeatures.IsTreeTile(g, 0, 0));
         Assert.False(MapFeatures.IsTreeTile(g, 4, 5));      // a house wall is not a tree
@@ -649,12 +669,158 @@ public class BridgeTests
         Assert.Equal(new[] { new MapFeature(FeatureKind.House, 13, 4, Mirrored: true) }, houses);
     }
 
+    // -- ledges ------------------------------------------------------------------------------
+
+    [Fact]
+    public void LedgesOfRoute101()
+    {
+        var g = new EmeraldHost(new FakeEmerald(FakeEmerald.Route101(), (10, 19))).Grid!;
+        var ledges = MapFeatures.Find(g).Where(x => x.Kind == FeatureKind.Ledge).ToList();
+        var S = Dir.South;
+        var expected = new[]
+        {
+            // the upper ledge: east of x=6 on row 6, west of it on row 7, joined by two corners
+            Ledge(6, 6, S, LedgeShape.InnerCorner), Ledge(7, 6, S), Ledge(8, 6, S), Ledge(9, 6, S),
+            Ledge(10, 6, S, LedgeShape.EndRight),
+            Ledge(2, 7, S, LedgeShape.EndLeft), Ledge(3, 7, S), Ledge(4, 7, S), Ledge(5, 7, S),
+            Ledge(6, 7, S, LedgeShape.OuterCorner),
+            // the lower ledge
+            Ledge(8, 13, S, LedgeShape.EndLeft), Ledge(9, 13, S), Ledge(10, 13, S), Ledge(11, 13, S, LedgeShape.EndRight),
+        };
+        Assert.Equal(expected, ledges);
+        // seen from Littleroot, the lower ledge is in the margin above the town
+        var town = MapFeatures.Find(new EmeraldHost(FakeEmerald.Demo()).Grid!).Where(x => x.Kind == FeatureKind.Ledge);
+        Assert.Equal(new[] { (8, -7), (9, -7), (10, -7), (11, -7) }, town.Select(x => (x.X, x.Y)));
+    }
+
+    static MapFeature Ledge(int x, int y, Dir f, LedgeShape shape = LedgeShape.Straight) =>
+        new(FeatureKind.Ledge, x, y, Facing: f, Ledge: shape);
+
+    [Fact]
+    public void LedgesJumpOneWayAndCornersDont()
+    {
+        // down over the upper ledge (8, 6), from (8, 5) to (8, 7)
+        var fake = new FakeEmerald(FakeEmerald.Route101(), (8, 5));
+        var host = new EmeraldHost(fake);
+        Hold(host, Keys.Down, 20);
+        Assert.Equal((8, 7), fake.PlayerPos);
+        // and not back up
+        Hold(host, Keys.Up, 40);
+        Assert.Equal((8, 7), fake.PlayerPos);
+        // a corner can't be jumped: (6, 6) from above, (6, 7) from the east
+        fake = new FakeEmerald(FakeEmerald.Route101(), (6, 5));
+        host = new EmeraldHost(fake);
+        Hold(host, Keys.Down, 30);
+        Assert.Equal((6, 5), fake.PlayerPos);
+        fake = new FakeEmerald(FakeEmerald.Route101(), (7, 7));
+        host = new EmeraldHost(fake);
+        Hold(host, Keys.Left, 30);
+        Assert.Equal((7, 7), fake.PlayerPos);
+        // sideways ledges jump their own way only
+        (fake, host) = Make(new[] { "..>..<.." }, start: (1, 0));
+        Hold(host, Keys.Right, 20);
+        Assert.Equal((3, 0), fake.PlayerPos);
+        Hold(host, Keys.Right, 30);
+        Assert.Equal((4, 0), fake.PlayerPos);   // west ledge at (5, 0): no jumping east over it
+    }
+
+    [Fact]
+    public void LedgeJumpMovesLikeTheGame()
+    {
+        // As InitJump / UpdateJumpAnim do: the coordinates move onto the ledge tile when the
+        // jump starts and on to the landing tile halfway through its 32 frames, and the object's
+        // movement action (MOVEMENT_ACTION_JUMP_2_DOWN) says it is a jump the whole time.
+        var fake = new FakeEmerald(FakeEmerald.Route101(), (8, 5));
+        var host = new EmeraldHost(fake);
+        var d = EmeraldData.Load();
+        Assert.Equal(Dir.South, d.LedgeJumps[d.MovementActions["JUMP_2_DOWN"]]);
+        var seen = new List<(int X, int Y, bool Jumping)> { (8, 5, false) };
+        for (int i = 0; i < 50; i++)
+        {
+            var p = host.Step(i < 4 ? Keys.Down : 0).Snapshot.Objects.Single(o => o.IsPlayer);
+            if (seen[^1] != (p.X, p.Y, p.Jumping)) seen.Add((p.X, p.Y, p.Jumping));
+        }
+        Assert.Equal(new[] { (8, 5, false), (8, 6, true), (8, 7, true), (8, 7, false) }, seen);
+    }
+
+    /// <summary>A map grid from rows: '.' open, '#' blocked, 'S'/'N'/'E'/'W' ledges dropping that
+    /// way, 'a'/'b'/'c'/'d' the outside corners south-east, north-east, north-west, south-west.</summary>
+    static MapGrid LedgeGrid(string[] rows)
+    {
+        var d = EmeraldData.Load();
+        var beh = new Dictionary<char, string>
+        {
+            ['S'] = "MB_JUMP_SOUTH", ['N'] = "MB_JUMP_NORTH", ['E'] = "MB_JUMP_EAST", ['W'] = "MB_JUMP_WEST",
+            ['a'] = "MB_JUMP_SOUTHEAST", ['b'] = "MB_JUMP_NORTHEAST", ['c'] = "MB_JUMP_NORTHWEST", ['d'] = "MB_JUMP_SOUTHWEST",
+            ['#'] = "MB_NORMAL", ['.'] = "MB_NORMAL",
+        };
+        int h = rows.Length, w = rows[0].Length, O = G.MapOffset, bw = w + 2 * O + 1, bh = h + 2 * O;
+        var blocks = Enumerable.Repeat((ushort)G.GridUndefined, bw * bh).ToArray();
+        var behaviors = new byte[bw * bh];
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+        {
+            int k = (y + O) * bw + x + O;
+            char c = rows[y][x];
+            blocks[k] = (ushort)(0x001 | (c == '.' ? 0 : 1) << 10 | 3 << 12);
+            behaviors[k] = (byte)d.Mb[beh[c]];
+        }
+        return new MapGrid(blocks, behaviors, bw, bh, 0, d);
+    }
+
+    /// <summary>Rows turned a quarter counter-clockwise (south becomes east), ledges with them.</summary>
+    static string[] Turn(string[] rows)
+    {
+        var map = new Dictionary<char, char> { ['S'] = 'E', ['E'] = 'N', ['N'] = 'W', ['W'] = 'S', ['a'] = 'b', ['b'] = 'c', ['c'] = 'd', ['d'] = 'a' };
+        int h = rows.Length, w = rows[0].Length;
+        var outp = new char[w][];
+        for (int i = 0; i < w; i++) outp[i] = new char[h];
+        for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            outp[w - 1 - x][y] = map.TryGetValue(rows[y][x], out var c) ? c : rows[y][x];   // (x, y) -> (y, w-1-x)
+        return outp.Select(r => new string(r)).ToArray();
+    }
+
+    [Fact]
+    public void LedgeShapesTurnWithTheLedge()
+    {
+        // Route 101's upper ledge in small (an inside corner from a plain blocked tile), a ledge
+        // that turns around a blocked tile the other way, and a ledge one tile long
+        string[] rows =
+        {
+            ".........",
+            "...#SSS..",
+            ".SSa.....",
+            ".......E.",
+            "..S..SS#.",
+        };
+        var S = Dir.South;
+        var expected = new[]
+        {
+            Ledge(3, 1, S, LedgeShape.InnerCorner), Ledge(4, 1, S), Ledge(5, 1, S), Ledge(6, 1, S, LedgeShape.EndRight),
+            Ledge(1, 2, S, LedgeShape.EndLeft), Ledge(2, 2, S), Ledge(3, 2, S, LedgeShape.OuterCorner),
+            Ledge(7, 3, Dir.East, LedgeShape.EndRight),
+            Ledge(2, 4, S, LedgeShape.Single), Ledge(5, 4, S, LedgeShape.EndLeft), Ledge(6, 4, S),
+            Ledge(7, 4, S, LedgeShape.OuterCorner),
+        };
+        int w = rows[0].Length, h = rows.Length;
+        for (int turn = 0; turn < 4; turn++)
+        {
+            var found = Ledges.Find(LedgeGrid(rows)).OrderBy(f => (f.X, f.Y)).ToList();
+            Assert.Equal(expected.OrderBy(f => (f.X, f.Y)), found);
+            // the same ledges a quarter turn on: (x, y) -> (y, w-1-x), every facing turned with them
+            expected = expected.Select(f => f with { X = f.Y, Y = w - 1 - f.X, Facing = Ledges.Ccw(f.Facing) }).ToArray();
+            rows = Turn(rows);
+            (w, h) = (h, w);
+        }
+    }
+
     [Fact]
     public void MapFeaturesFindPokemonCenterMartAndOldaleHouse()
     {
-        // the demo's Route 101 has them along its top, north of Littleroot
+        // the demo's Oldale strip, north of Route 101, has them along its top
         var host = new EmeraldHost(FakeEmerald.Demo());
-        Until(host, Keys.Up, s => s.MapName == "ROUTE101", new List<FrameResult>(), max: 600);
+        WalkToOldale(host, new List<FrameResult>());
         var g = host.Grid!;
         var f = MapFeatures.Find(g, margin: 6);
         Assert.Equal(new[] { new MapFeature(FeatureKind.PokemonCenter, 3, 2) }, f.Where(x => x.Kind == FeatureKind.PokemonCenter));
@@ -682,10 +848,11 @@ public class BridgeTests
     [Fact]
     public void DemoPokemonCenterHasItsOwnRoom()
     {
-        // up into Route 101, along to the demo Center's door at (4, 5) and in
+        // up into the Oldale strip, along to the demo Center's door at (4, 5) and in
         var host = new EmeraldHost(FakeEmerald.Demo());
         var seen = new List<FrameResult>();
-        Until(host, Keys.Up, s => s.MapName == "ROUTE101" && s.Player is { Y: 14, Moving: false }, seen, max: 800);
+        WalkToOldale(host, seen);
+        Until(host, Keys.Up, s => s.Player is { Y: 14, Moving: false }, seen);
         Until(host, Keys.Left, s => s.Player is { X: 4 }, seen);
         Until(host, 0, s => s.Player is { Moving: false }, seen);
         Until(host, Keys.Up, s => s.MapName == "OLDALE_TOWN_POKEMON_CENTER_1F", seen, max: 600);
@@ -696,7 +863,7 @@ public class BridgeTests
         Assert.Contains(host.Snapshot.Objects, o => !o.IsPlayer && (o.X, o.Y) == (7, 2));
         Assert.Equal(host.Data.Mb["MB_SOUTH_ARROW_WARP"], host.Grid.BehaviorAtMap(6, 8));
         Assert.Equal(1, host.Grid.CollisionAt(5, 3));          // the counter
-        Until(host, Keys.Down, s => s.MapName == "ROUTE101", seen, max: 600);
+        Until(host, Keys.Down, s => s.MapName == "OLDALE_TOWN", seen, max: 600);
         Until(host, 0, s => s.Mode == Mode.Overworld && s.Player is { Moving: false }, seen);
         Assert.Equal((4, 6), (host.Snapshot.Player!.X, host.Snapshot.Player.Y));   // out in front of its door
     }
@@ -704,10 +871,11 @@ public class BridgeTests
     [Fact]
     public void DemoMartHasItsOwnRoom()
     {
-        // up Route 101 along column 7 to row 6, east to below the demo Mart's door and in
+        // up the Oldale strip along column 7 to row 6, east to below the demo Mart's door and in
         var host = new EmeraldHost(FakeEmerald.Demo());
         var seen = new List<FrameResult>();
-        Until(host, Keys.Up, s => s.MapName == "ROUTE101" && s.Player is { Y: 14, Moving: false }, seen, max: 800);
+        WalkToOldale(host, seen);
+        Until(host, Keys.Up, s => s.Player is { Y: 14, Moving: false }, seen);
         Until(host, Keys.Left, s => s.Player is { X: 7 }, seen);
         Until(host, 0, s => s.Player is { Moving: false }, seen);
         Until(host, Keys.Up, s => s.Player is { Y: 6 }, seen);
@@ -728,7 +896,8 @@ public class BridgeTests
         // as to the Mart, then on east along row 6 to below the Oldale house's door
         var host = new EmeraldHost(FakeEmerald.Demo());
         var seen = new List<FrameResult>();
-        Until(host, Keys.Up, s => s.MapName == "ROUTE101" && s.Player is { Y: 14, Moving: false }, seen, max: 800);
+        WalkToOldale(host, seen);
+        Until(host, Keys.Up, s => s.Player is { Y: 14, Moving: false }, seen);
         Until(host, Keys.Left, s => s.Player is { X: 7 }, seen);
         Until(host, 0, s => s.Player is { Moving: false }, seen);
         Until(host, Keys.Up, s => s.Player is { Y: 6 }, seen);

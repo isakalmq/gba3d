@@ -46,6 +46,11 @@ public sealed class EmeraldData
     public IReadOnlySet<int> Surfable { get; }
     public IReadOnlySet<int> Encounter { get; }
     public IReadOnlyDictionary<int, string> GfxNames { get; }
+    /// <summary>Movement action ids (ObjectEvent.movementActionId) by name, without the
+    /// MOVEMENT_ACTION_ prefix.</summary>
+    public IReadOnlyDictionary<string, int> MovementActions { get; }
+    /// <summary>The movement actions that jump two tiles (down a ledge), by the way they go.</summary>
+    public IReadOnlyDictionary<int, Dir> LedgeJumps { get; }
     public IReadOnlyDictionary<(int group, int num), string> Maps { get; }
     public IReadOnlyDictionary<int, string> Charmap { get; }
     /// <summary>Start menu item labels by action id; "{PLAYER}" is the player's name.</summary>
@@ -69,6 +74,9 @@ public sealed class EmeraldData
         Encounter = root.GetProperty("encounter_behaviors").EnumerateArray().Select(e => e.GetInt32()).ToHashSet();
         GfxNames = root.GetProperty("object_gfx").EnumerateObject()
             .GroupBy(p => p.Value.GetInt32()).ToDictionary(g => g.Key, g => g.First().Name);
+        MovementActions = root.GetProperty("movement_actions").EnumerateObject().ToDictionary(p => p.Name, p => p.Value.GetInt32());
+        LedgeJumps = new[] { ("JUMP_2_DOWN", Dir.South), ("JUMP_2_UP", Dir.North), ("JUMP_2_LEFT", Dir.West), ("JUMP_2_RIGHT", Dir.East) }
+            .ToDictionary(a => MovementActions[a.Item1], a => a.Item2);
         Maps = root.GetProperty("maps").EnumerateObject().ToDictionary(p =>
         {
             var parts = p.Name.Split('.');

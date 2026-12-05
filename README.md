@@ -74,7 +74,7 @@ tools/gen_window_styles.py  regenerates the client's window styles from the deco
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
   nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers
-  overworld/            outdoor models: trees, flower beds, signs, Professor Birch's lab
+  overworld/            outdoor models: trees, flower beds, signs, Professor Birch's lab, ledges
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
 docs/                   design notes and screenshots
 ```
@@ -117,3 +117,7 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
   (`godot/assets/interior/`); the textures in `tools/blender/interior/textures/` were
   generated with OpenAI's image API (the prompt for each beside it), the rest are drawn by
   the scripts.
+- Ledges: modelled for this project after the GBA original, built from code by
+  `tools/blender/overworld/ledges.py` (`godot/assets/overworld/`); the rock texture
+  (`tools/blender/interior/textures/rock_cliff.jpg`) was generated with OpenAI's image API
+  like the furniture's.

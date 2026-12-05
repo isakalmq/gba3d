@@ -21,6 +21,15 @@ Events (`map_changed`, `text_opened`, `battle_started`, …) aren't sent. They'r
 derived by comparing consecutive snapshots (`bridge/Events.cs`), so none can be lost
 or arrive out of order.
 
+## Ledge jumps
+
+A ledge jump takes 32 frames, but the game doesn't move the jumper's coordinates two tiles at
+once: they move onto the ledge tile when the jump starts and on to the landing tile halfway
+through (`InitJump`, `UpdateJumpAnim`). By the coordinates alone it looks like two steps, so
+an object also reports `Jumping` while its movement action (`movementActionId`) is a two-tile
+jump (`MOVEMENT_ACTION_JUMP_2_*`, read from `bpee.json`'s `movement_actions`). `FakeEmerald`
+jumps the same way.
+
 ## Changing maps
 
 The map changes in two ways, and the snapshot says which:
@@ -156,7 +165,9 @@ build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are 
 current, and `EmeraldHost.GridVersion` changes whenever the grid does. It also carries
 the layout's border block (what the game draws outside the map) and the primary
 tileset, which `bridge/MapFeatures.cs` uses to find trees, flower beds, signs and tall
-grass for the views to dress.
+grass for the views to dress. `bridge/Ledges.cs` finds ledges from the jump behaviors
+alone: which way each ledge tile drops, and which piece of the ridge it is (a straight
+run, an end, an outer or inner corner).
 
 ## Data
 

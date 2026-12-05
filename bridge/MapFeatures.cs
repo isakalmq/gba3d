@@ -1,6 +1,6 @@
 // What stands on the map, in terms a 3D view can dress: trees, flowers, signs, tall grass,
-// and buildings: Littleroot's two houses and Professor Birch's lab, Oldale's houses, and the
-// Pokémon Center and Poké Mart every town has.
+// buildings (Littleroot's two houses and Professor Birch's lab, Oldale's houses, and the
+// Pokémon Center and Poké Mart every town has), and ledges (Ledges.cs).
 //
 // The GBA map only has metatile ids, so this knows which ids of the General tileset (the
 // primary tileset of Littleroot and most outdoor maps) draw trees, flowers and signs.
@@ -26,15 +26,18 @@ using System.Collections.Generic;
 
 namespace Emerald.Bridge;
 
-public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House, Lab, PokemonCenter, Mart, OldaleHouse }
+public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House, Lab, PokemonCenter, Mart, OldaleHouse, Ledge }
 
 /// <summary>A feature at map coordinates. Trees are anchored at their trunk's left tile and
 /// cover (X..X+1, Y-1..Y). Buildings (a house, the lab) are anchored at the top-left of their
 /// block and cover <see cref="MapFeatures.BlockSize"/> tiles from there: the top row is roof the
 /// player walks behind, the rows below are the building, with the door in the bottom row. A
 /// house is <paramref name="Mirrored"/> when its door is on the left (May's house), the mirror
-/// image of Brendan's. Everything else covers one tile.</summary>
-public readonly record struct MapFeature(FeatureKind Kind, int X, int Y, bool Mirrored = false);
+/// image of Brendan's. A ledge tile has the piece of the ledge it is (<paramref name="Ledge"/>)
+/// and its turn (<paramref name="Facing"/>: the way a run drops; see Ledges.Ports for corners).
+/// Everything else covers one tile.</summary>
+public readonly record struct MapFeature(FeatureKind Kind, int X, int Y, bool Mirrored = false,
+                                         Dir Facing = Dir.None, LedgeShape Ledge = LedgeShape.Straight);
 
 /// <summary>A building found by its whole block of metatiles (by row, top row first).</summary>
 public sealed record BuildingBlock(FeatureKind Kind, int[,] Block, bool Mirrored = false)
@@ -199,6 +202,7 @@ public static class MapFeatures
             if (g.Defined(bx, by) && g.Collision(bx, by) == 0 && IsGrass(g.Data, g.BehaviorAt(bx, by)))
                 outp.Add(new MapFeature(FeatureKind.TallGrass, x, y));
         }
+        outp.AddRange(Ledges.Find(g));
         return outp;
     }
 }

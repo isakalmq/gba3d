@@ -15,6 +15,8 @@ birch_lab.py  Professor Birch's lab, Littleroot's 7x5 block  -> godot/assets/lit
 poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 blocks (--variant pokemon_center|poke_mart)
                                                              -> godot/assets/overworld/pokemon_center.glb, poke_mart.glb
 oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
+ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
+ledges_preview.py  lays the ledge kit out like World3D does and renders it for review
 ```
 
 ```bash
@@ -41,11 +43,14 @@ Not with a room file: `World3D` dresses the features `MapFeatures` finds in the 
 | `sign` | one per sign tile, facing south | the tile's centre |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
 | `pokemon_center`, `poke_mart`, `oldale_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
+| `ledges` | one piece per ledge tile (`bridge/Ledges.cs`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 
 The props (tree, flowers, sign) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
 per material), with a strict triangle budget, since hundreds of trees are drawn at once.
-The lab is placed as a whole scene, like the house: the building is one mesh and its chimney
+The ledge kit is one GLB with a mesh per piece, named after its `LedgeShape`; World3D asks
+for each by name (`"overworld/ledges#straight"`) and batches it like the props. The lab is
+placed as a whole scene, like the house: the building is one mesh and its chimney
 another, so only the chimney carries the UVs its cement texture needs.
 
 ## Budget
@@ -55,6 +60,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | tree | at most 1,500 | 3 | none |
 | flowers | at most 1,200 | 4 | none |
 | sign | at most 1,500 | 6 | none |
+| ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -91,5 +97,52 @@ are light, left to the renderer. Its corrugation is grooves pressed in every 4 s
 front to back, the same on both buildings and on the Center's vault, and the line round the
 band is one more groove; the Poké Ball is a disc on the band with the ball painted on.
 
-The demo (`FakeEmerald.Demo`) has a Center, a Mart and an Oldale house along the top of
-its Route 101, with their real metatiles.
+The demo (`FakeEmerald.Demo`) has a Center, a Mart and an Oldale house in an Oldale-like
+strip north of its Route 101, with their real metatiles.
+
+## The ledge kit
+
+```bash
+blender -b --factory-startup -P tools/blender/overworld/ledges.py                 # -> godot/assets/overworld/ledges.glb
+blender -b --factory-startup -P tools/blender/overworld/ledges.py -- /tmp/out --blend /tmp/ledges.blend
+blender -b --factory-startup -P tools/blender/overworld/ledges_preview.py -- /tmp/ledges \
+    --layout route101|corners|kit [--ref route101.png] [--views game,close,hero]  # -> /tmp/ledges/sheet.png
+```
+
+`ledges_preview.py` lays the pieces out as World3D does: Route 101's two ledges, the upper
+one's corners up close, or every piece side by side.
+
+Each piece is the same cross-section (`PROFILE` in `ledges.py`) swept along the tile's
+ridge line, so the pieces join into a ledge of any length and shape. They are modelled
+dropping south and turned by World3D. The cross-section is the edge of a step down, as the
+GBA draws a ledge (a band of rock with the grass right up to its top), in four parts, each
+with its own material:
+
+- the high ground: grass, World3D's ground colour, level from the lip back a little and
+  then easing down to the ground over a tile behind it (`HEIGHT`, `BACK`), since the game
+  keeps both sides at one height. Its normals point straight up, so it lights like the flat
+  ground and runs into it without a line: from the game's camera the lip looks like the edge
+  of higher ground. The slope reaches into the tile behind the ledge, but not to its centre,
+  where a person stands;
+- the rock's thin top (lighter) along the lip, and its steep face (darker), both from
+  `rock_cliff.jpg`, a generated tileable texture in `../interior/textures/` (its prompt is
+  beside it), tinted towards the GBA's mauve. Its bumps are rounded boulders;
+- the shadow on the ground at the foot of the face: black, fading out through its alpha.
+  It is alpha blended, so it darkens whatever ground it lies on, and where two pieces'
+  shadows overlap around a corner they darken together instead of fighting over which is
+  in front.
+
+The rock's bumps (`lumps`) repeat every third of a tile and the texture every tile. Each
+piece holds whole repeats of both, stretched a little to fit (the inner corner's short
+bend most), so they carry on from piece to piece. The rock's normals are worked out with
+the ridge carried on past each port, so two pieces shade alike where they meet. Where a
+piece's ridge leaves the tile it gets a cross-section face, which hides inside the
+neighbour's ridge. The corners bend with a quarter-tile radius; where offsets inside a bend
+would fold over themselves (the shadow inside an inner corner, the high ground inside an
+outer one) they stop at a mitre instead. At the ends of a ledge (`ramp`) the step comes
+down into the ground over half a tile: the rock's height, its reach towards the drop and
+its shadow shrink together, to a point near the tile's edge.
+
+The face is `HEIGHT` (0.55) tall; World3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
+clears it. `godot/assets/overworld/ledges.glb.import` turns off Godot's automatic LODs for
+it: simplifying the thin shadow strip punches holes in it.

@@ -22,7 +22,8 @@ public sealed record ObjectInfo(
     int Slot, int LocalId, int GfxId, string Gfx,
     int X, int Y, int PrevX, int PrevY, int Elevation,
     Dir Facing, Dir MovementDir, int MovementType, int TrainerType,
-    bool Moving, bool Invisible, bool Offscreen, bool IsPlayer);
+    bool Moving, bool Invisible, bool Offscreen, bool IsPlayer,
+    bool Jumping = false);   // mid ledge jump (see SnapshotReader.ReadObject)
 
 public sealed record PlayerInfo(
     int X, int Y, int Elevation, Dir Facing, int Flags,
@@ -115,6 +116,10 @@ public static class SnapshotReader
         "CB2_ReturnToField", "CB2_ReturnToFieldLocal", "CB2_ReturnToFieldLink", "CB2_ReturnToFieldWithOpenMenu",
     };
 
+    /// <summary>An object event. <c>Jumping</c>: its movement action is a two-tile jump (down a
+    /// ledge) still under way. The game moves such an object's coordinates one tile when the
+    /// jump starts and the second tile halfway through (InitJump, UpdateJumpAnim), so a view
+    /// can't tell a jump from two steps by the coordinates alone.</summary>
     public static ObjectInfo? ReadObject(IMemory mem, EmeraldData d, int slot)
     {
         uint b = d.Sym["gObjectEvents"] + (uint)(slot * G.ObjectEventSize);
@@ -133,7 +138,8 @@ public static class SnapshotReader
             Facing: G.DirFromByte(dirs & 0xF), MovementDir: G.DirFromByte((dirs >> 4) & 0xF),
             MovementType: mem.U8(b + 6), TrainerType: mem.U8(b + 7),
             Moving: (heldActive && !heldFinished) || singleActive,
-            Invisible: Bit(b1, 5), Offscreen: Bit(b1, 6), IsPlayer: Bit(b2, 0));
+            Invisible: Bit(b1, 5), Offscreen: Bit(b1, 6), IsPlayer: Bit(b2, 0),
+            Jumping: heldActive && !heldFinished && d.LedgeJumps.ContainsKey(mem.U8(b + 0x1C)));
     }
 
     public static List<uint> ActiveTasks(IMemory mem, EmeraldData d)
