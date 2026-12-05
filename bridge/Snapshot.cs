@@ -147,6 +147,18 @@ public static class SnapshotReader
         return outp;
     }
 
+    /// <summary>data[0] of the first active task running <paramref name="func"/> (by convention
+    /// the task's step), or -1 if none is running.</summary>
+    public static int TaskStep(IMemory mem, EmeraldData d, uint func)
+    {
+        for (int i = 0; i < G.NumTasks; i++)
+        {
+            uint b = d.Sym["gTasks"] + (uint)(i * G.TaskSize);
+            if (mem.U8(b + 4) != 0 && (mem.U32(b) & ~1u) == func) return mem.S16(b + G.TaskData);
+        }
+        return -1;
+    }
+
     /// <summary>Whether the dialogue frame is on BG0: its top-left corner tile in BG0's tilemap
     /// buffer (sGpuBgConfigs2[0].tilemap). DrawDialogueFrame puts it there and
     /// ClearDialogWindowAndFrame (HideFieldMessageBox: closemessage, release) clears it.</summary>
@@ -290,10 +302,16 @@ public static class SnapshotReader
             menu = new MenuInfo(kind, (sbyte)mem.U8(m + 2), (sbyte)mem.U8(m + 3), (sbyte)mem.U8(m + 4))
                 { Items = kind == "yesno" ? d.YesNo : Array.Empty<string>() };
         }
-        // The start menu: Task_ShowStartMenu runs gMenuCallback, which is HandleStartMenuInput
-        // while the list takes input (an item's callback, such as the save dialog, replaces it).
-        bool startMenuTask = inOverworld && tasks.Contains(S["Task_ShowStartMenu"]);
-        bool startMenuOpen = startMenuTask && (mem.U32(S["gMenuCallback"]) & ~1u) == S["HandleStartMenuInput"];
+        // The start menu: StartMenuTask builds and draws it, a step a frame, then switches to
+        // Task_ShowStartMenu. That sets gMenuCallback = HandleStartMenuInput on its first frame
+        // (step 0) and from then on runs it: HandleStartMenuInput while the list takes input,
+        // an item's callback (such as the save dialog's) once one is chosen. On step 0
+        // gMenuCallback still holds the last menu's callback, so that frame counts as open too.
+        bool startMenuBuilding = inOverworld && tasks.Contains(S["StartMenuTask"]);
+        int showStep = inOverworld ? TaskStep(mem, d, S["Task_ShowStartMenu"]) : -1;
+        bool startMenuTask = showStep >= 0;
+        bool startMenuOpen = startMenuTask
+            && (showStep == 0 || (mem.U32(S["gMenuCallback"]) & ~1u) == S["HandleStartMenuInput"]);
         // back from a screen it opened (bag, party…), the start menu is drawn as the field fades
         // in, and takes input once the fade is done (TRANSITION until then)
         bool startMenuFading = inOverworld && tasks.Contains(S["Task_WaitForFadeShowStartMenu"]);
@@ -311,6 +329,7 @@ public static class SnapshotReader
             else if (startMenuFading) { mode = Mode.Transition; screen = "start_menu"; }
             else if (fading) mode = Mode.Transition;
             else if (startMenuTask) { mode = Mode.Screen; screen = "start_menu"; }   // save dialog etc.
+            else if (startMenuBuilding) { mode = Mode.Transition; screen = "start_menu"; }
             else if (!fieldLocked) mode = player is { OnBike: true } ? Mode.Direct : Mode.Overworld;
             else if (scriptRunning || text != null || menu != null) mode = Mode.Script;
             else mode = Mode.Transition;

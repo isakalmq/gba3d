@@ -79,7 +79,7 @@ mode change ends any intent that can't continue:
 | `OVERWORLD` | `gMain.callback2 == CB2_Overworld`, field controls unlocked, on foot or surfing | `face`, `interact` |
 | `SCRIPT` | field controls locked and a script, message box or yes/no/multichoice menu is active | `advance_text`, `choose` |
 | `DIRECT` | on the Mach or Acro bike | raw input only (client mirrors) |
-| `MENU` | the start menu's list is open over the overworld (`Task_ShowStartMenu` running `HandleStartMenuInput`) | `choose` |
+| `MENU` | the start menu's list is open over the overworld (`Task_ShowStartMenu` running `HandleStartMenuInput`, or on its first step, which sets it); while `StartMenuTask` builds the menu it's `TRANSITION` | `choose` |
 | `SCREEN` | battle, bag, title, intro… (any other `callback2`), and the start menu's save dialog | raw input only; show the GBA screen |
 | `TRANSITION` | palette fade, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, `CB2_ChangeMapMain` for cave warps, and the `CB2_ReturnToField*` callbacks that rebuild the field after the bag, party and other screens), locked with nothing running | nothing; wait |
 
@@ -201,6 +201,10 @@ checking first:
 7. Returning from the bag or party: that the `CB2_ReturnToField*` callbacks and
    `Task_WaitForFadeShowStartMenu` run as described above, with no frame of `SCREEN` or
    `OVERWORLD` in between.
+8. Opening the start menu: `StartMenuTask` while it's built, then `Task_ShowStartMenu`, whose
+   `data[0]` (at +8 in `struct Task`) is 0 on the frame it sets `gMenuCallback`. On that
+   frame `gMenuCallback` still holds the last menu's callback, which used to read as the
+   save dialog (`SCREEN`) and flashed the GBA screen for a frame.
 
 Run `bridge.tests` with `EMERALD_ROM` (and `EMERALD_STATE`) set (`RomTests.cs`), and
 compare the Godot client's status panel with the GBA screen beside it.

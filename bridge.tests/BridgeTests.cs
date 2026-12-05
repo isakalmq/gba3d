@@ -431,12 +431,19 @@ public class BridgeTests
         Assert.Contains("mode_changed", kinds);
     }
 
+    /// <summary>Press Start and wait until the menu takes input.</summary>
+    static void OpenStartMenu(EmeraldHost host)
+    {
+        host.Step(Keys.Start);
+        Assert.NotNull(host.RunUntil(r => r.Snapshot.Mode == Mode.Menu, 30));
+        host.Step(0);
+    }
+
     [Fact]
     public void StartMenuIsReadAndChosenFrom()
     {
         var (fake, host) = Make();
-        host.Step(Keys.Start);
-        host.Step(0);
+        OpenStartMenu(host);
         var s = host.Snapshot;
         Assert.Equal((Mode.Menu, "start_menu"), (s.Mode, s.Screen));
         Assert.Equal("start", s.Menu!.Kind);
@@ -451,8 +458,7 @@ public class BridgeTests
         Assert.Null(host.Snapshot.Menu);
 
         fake.PlayerName = "ALEX";
-        host.Step(Keys.Start);
-        host.Step(0);
+        OpenStartMenu(host);
         Assert.Equal(5, host.Snapshot.Menu!.Cursor);                 // the game remembers the cursor
         Assert.Equal("ALEX", host.Snapshot.Menu.Items[2]);
         var it = host.RunIntent(Intent.Choose(5));                   // EXIT
@@ -484,11 +490,25 @@ public class BridgeTests
     }
 
     [Fact]
+    public void OpeningTheStartMenuNeverShowsTheScreen()
+    {
+        var (_, host) = Make();
+        var modes = new List<Mode> { host.Step(Keys.Start).Snapshot.Mode };
+        for (int i = 0; i < 20; i++) modes.Add(host.Step(0).Snapshot.Mode);
+        // the game builds the menu over a few frames (TRANSITION), then it's open; the frame
+        // where Task_ShowStartMenu sets gMenuCallback is open too, not the save dialog's SCREEN
+        Assert.DoesNotContain(Mode.Screen, modes);
+        int menuAt = modes.IndexOf(Mode.Menu);
+        Assert.True(menuAt > 0);
+        Assert.All(modes.Take(menuAt), m => Assert.Equal(Mode.Transition, m));
+        Assert.All(modes.Skip(menuAt), m => Assert.Equal(Mode.Menu, m));
+    }
+
+    [Fact]
     public void ComingBackFromTheBagReopensTheStartMenuWithoutFlicker()
     {
         var (_, host) = Make();
-        host.Step(Keys.Start);
-        host.Step(0);
+        OpenStartMenu(host);
         host.Step(Keys.Down);                                        // BAG
         host.Step(0);
         host.Step(Keys.A);

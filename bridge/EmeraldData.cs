@@ -14,7 +14,7 @@ public static class G
 {
     public const int MapOffset = 7;   // map buffer coords = map coords + 7
     public const int ObjectEventsCount = 16, ObjectEventSize = 0x24;
-    public const int NumTasks = 16, TaskSize = 0x28;
+    public const int NumTasks = 16, TaskSize = 0x28, TaskData = 8;   // struct Task: func, isActive, prev, next, priority, s16 data[16]
     public const int GridMetatileMask = 0x03FF, GridCollisionMask = 0x0C00, GridElevationShift = 12, GridUndefined = 0x03FF;
     public const int MetatilesInPrimary = 512, MetatilesTotal = 1024;
     public const int ElevationTransition = 0, ElevationDefault = 3, ElevationMultiLevel = 15;

@@ -138,15 +138,30 @@ public sealed class FakeEmerald : ICore
     uint StartTask => S["gTasks"] + G.TaskSize;
     public bool StartMenuOpen => U8(StartTask + 4) != 0;
 
-    void OpenStartMenu()
+    /// <summary>Start, as the game opens the menu: ShowStartMenu locks the field and creates
+    /// StartMenuTask, which builds the list and draws it a step a frame, then switches to
+    /// Task_ShowStartMenu. Its first frame (step 0) sets gMenuCallback = HandleStartMenuInput,
+    /// which until then still holds the last menu's callback; from the next it runs it.</summary>
+    IEnumerable<bool> OpenStartMenu()
     {
         W8(S["sLockFieldControls"], 1);
-        W32(StartTask, S["Task_ShowStartMenu"] | 1);
+        W32(StartTask, S["StartMenuTask"] | 1);
         W8(StartTask + 4, 1);
-        W32(S["gMenuCallback"], S["HandleStartMenuInput"] | 1);
+        W16(StartTask + G.TaskData, 0);
         Write(S["sCurrentStartMenuActions"], StartMenuItems);
         W8(S["sNumStartMenuActions"], StartMenuItems.Length);
         if (U8(S["sStartMenuCursorPos"]) >= StartMenuItems.Length) W8(S["sStartMenuCursorPos"], 0);
+        foreach (var f in Frames(4)) yield return f;
+        foreach (var f in ShowStartMenu()) yield return f;
+    }
+
+    /// <summary>Task_ShowStartMenu's step 0, then the menu takes input.</summary>
+    IEnumerable<bool> ShowStartMenu()
+    {
+        W32(StartTask, S["Task_ShowStartMenu"] | 1);
+        yield return true;
+        W32(S["gMenuCallback"], S["HandleStartMenuInput"] | 1);
+        W16(StartTask + G.TaskData, 1);
     }
 
     /// <summary>BAG and back, as the game does it. HandleStartMenuInput swaps gMenuCallback for
@@ -178,12 +193,12 @@ public sealed class FakeEmerald : ICore
         BeginFade(16, 0);                                               // ReturnToFieldOpenStartMenu
         W32(StartTask, S["Task_WaitForFadeShowStartMenu"] | 1);
         W8(StartTask + 4, 1);
+        W16(StartTask + G.TaskData, 0);
         LockControls(true);
         SetCallback2("CB2_Overworld");
         yield return true;
         while (StepFade()) yield return true;
-        W32(StartTask, S["Task_ShowStartMenu"] | 1);                    // the fade is done
-        W32(S["gMenuCallback"], S["HandleStartMenuInput"] | 1);
+        foreach (var f in ShowStartMenu()) yield return f;              // the fade is done
     }
 
     void CloseStartMenu()
@@ -538,7 +553,7 @@ public sealed class FakeEmerald : ICore
             return;
         }
         if (U8(S["sLockFieldControls"]) != 0) return;
-        if ((fresh & Keys.Start) != 0 && _stepFrames == 0 && _turnFrames == 0) { OpenStartMenu(); return; }
+        if ((fresh & Keys.Start) != 0 && _stepFrames == 0 && _turnFrames == 0) { Start(OpenStartMenu()); return; }
         SimulateNpcs();
 
         uint b = Obj(0);
