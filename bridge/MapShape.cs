@@ -20,6 +20,8 @@
 //     region of the rest, outward, cheapest evidence first: a cliff's
 //     known height beats a soft join, which beats a guessed height. Where the map disagrees
 //     with itself (a forest running from a plateau down past the cliff's end), the cliffs win.
+//  5. That is refined over the whole map (Refine): each main region in turn takes the level that
+//     best fits all its evidence at once, so one early guess can't outweigh measured cliffs.
 //
 // Face tiles take the height of their high side (the face rows become the plateau's front
 // edge in 3D; they are blocked, so the walkable tiles keep their places). Stairs have a top
@@ -85,6 +87,8 @@ public sealed class MapShape
     const int MaxRun = 8;   // longest face or stairs run followed
     const int SeaSize = 64; // water tiles that make a sea (level 0) rather than a pond
     const int SeaShare = 20; // …on a map at least 1/20 water
+    const double WeightKnown = 10, WeightGuess = 2, WeightSoft = 1;   // Refine's weights
+    const int RefineSweeps = 50;
 
     static readonly (Dirs d, int dx, int dy)[] Steps = { (Dirs.N, 0, -1), (Dirs.E, 1, 0), (Dirs.S, 0, 1), (Dirs.W, -1, 0) };
     static Dirs Opp(Dirs d) => d switch { Dirs.N => Dirs.S, Dirs.S => Dirs.N, Dirs.E => Dirs.W, Dirs.W => Dirs.E, _ => Dirs.None };
@@ -281,6 +285,8 @@ public sealed class MapShape
             pq.Enqueue((seed, 0), 0);
             Spread();
         }
+        Refine();
+
         // level 0 is the sea, or else the lowest walkable ground; nothing goes below it
         int floor = int.MaxValue;
         if (seas.Count > 0) floor = 0;
@@ -340,6 +346,106 @@ public sealed class MapShape
             }
         }
         return new MapShape(W, H, top, bottom, shape, conflicts);
+
+        // 5. the spread settles each region from the cheapest evidence that reaches it first, so a
+        // guess can beat a longer chain of measured cliffs. Weigh all of it at once instead: each
+        // main region (ground, water, plateaus: anything with cliffs of its own) moves to the level
+        // that best fits its neighbours, in turn, until none moves. Measured cliffs and stairs
+        // weigh most and want their exact height, a guessed cliff only wants "at least 1 higher",
+        // a soft join wants "level" and weighs least; a misfit costs its size times its weight, so
+        // one contradictory drawing can't drag a whole region away. Then the filler (trees,
+        // blocked tiles) is spread again from the main regions.
+        void Refine()
+        {
+            var main = new HashSet<int>(walkSize.Keys);
+            foreach (var r in waterSize.Keys) main.Add(r);
+            foreach (var (hi, lo, _, _, _) in cons) { main.Add(hi); main.Add(lo); }
+            var fixedSea = new HashSet<int>(seas);
+
+            // terms per pair of main regions, weight growing with the evidence (sqrt of its count)
+            var exact = new Dictionary<(int hi, int lo, int k), int>();
+            var atLeast = new Dictionary<(int hi, int lo), int>();
+            var same = new Dictionary<(int, int), int>();
+            foreach (var (hi, lo, k, known, _) in cons)
+            {
+                if (hi == lo) continue;
+                if (known) exact[(hi, lo, k)] = exact.GetValueOrDefault((hi, lo, k)) + 1;
+                else atLeast[(hi, lo)] = atLeast.GetValueOrDefault((hi, lo)) + 1;
+            }
+            foreach (var (a, b) in soft)
+            {
+                int ra = Find(a), rb = Find(b);
+                if (ra == rb || !main.Contains(ra) || !main.Contains(rb)) continue;
+                var key = ra < rb ? (ra, rb) : (rb, ra);
+                same[key] = same.GetValueOrDefault(key) + 1;
+            }
+            // per region: (other, offset wanted: mine = other + offset, kind, weight)
+            var terms = new Dictionary<int, List<(int other, int off, int kind, double w)>>();
+            void Term(int r, int other, int off, int kind, double w)
+            {
+                if (!terms.TryGetValue(r, out var l)) terms[r] = l = new();
+                l.Add((other, off, kind, w));
+            }
+            foreach (var ((hi, lo, k), n) in exact)
+            {
+                double w = WeightKnown * Math.Sqrt(n);
+                Term(hi, lo, k, 0, w); Term(lo, hi, -k, 0, w);
+            }
+            foreach (var ((hi, lo), n) in atLeast)
+            {
+                double w = WeightGuess * Math.Sqrt(n);
+                Term(hi, lo, 1, 1, w);      // hi >= lo + 1
+                Term(lo, hi, -1, 2, w);     // lo <= hi - 1
+            }
+            foreach (var ((a, b), n) in same)
+            {
+                double w = WeightSoft * Math.Sqrt(n);
+                Term(a, b, 0, 0, w); Term(b, a, 0, 0, w);
+            }
+            double Cost(int r, int v)
+            {
+                double c = 0;
+                foreach (var (other, off, kind, w) in terms[r])
+                {
+                    if (!level.TryGetValue(other, out int o)) continue;
+                    int d = v - (o + off);
+                    c += w * (kind == 0 ? Math.Abs(d) : kind == 1 ? Math.Max(0, -d) : Math.Max(0, d));
+                }
+                return c;
+            }
+            for (int sweep = 0; sweep < RefineSweeps; sweep++)
+            {
+                bool moved = false;
+                foreach (var r in terms.Keys)
+                {
+                    if (fixedSea.Contains(r) || !level.TryGetValue(r, out int cur)) continue;
+                    double best = Cost(r, cur);
+                    int bestV = cur;
+                    foreach (var (other, off, _, _) in terms[r])
+                    {
+                        if (!level.TryGetValue(other, out int o)) continue;
+                        int v = o + off;
+                        if (v == bestV) continue;
+                        double c = Cost(r, v);
+                        if (c < best - 1e-9) { best = c; bestV = v; }
+                    }
+                    if (bestV != cur) { level[r] = bestV; moved = true; }
+                }
+                if (!moved) break;
+            }
+
+            // the filler again, from the main regions as they now stand
+            var kept = level.Where(e => main.Contains(e.Key)).ToList();
+            level.Clear();
+            foreach (var (r, h) in kept) pq.Enqueue((r, h), 0);
+            Spread();
+            foreach (var seed in seeds)
+            {
+                if (level.ContainsKey(seed)) continue;
+                pq.Enqueue((seed, 0), 0);
+                Spread();
+            }
+        }
     }
 
     /// <summary>Can the game walk between two walkable tiles of these elevations (0 and 15 go with any)?</summary>

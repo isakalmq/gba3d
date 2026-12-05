@@ -187,7 +187,14 @@ takes up tile rows, so a face drawn k rows deep stands k levels high. The solver
    is level 0; a pond on a mostly-land route is not, since it may lie above ground that
    would then be squashed flat at 0), then from the
    largest region left, cheapest evidence first, so cliffs win where the map disagrees
-   with itself (a forest running from a plateau down past the cliff's end).
+   with itself (a forest running from a plateau down past the cliff's end);
+5. refines that over the whole map at once: each main region (ground, water, plateaus) in
+   turn moves to the level that best fits all its evidence, until none moves. A measured
+   cliff or stairs wants its exact height and weighs most, a guessed cliff only wants "at
+   least 1 higher", a soft join wants "level" and weighs least; a misfit costs its size
+   times its weight, so one contradictory drawing can't drag a region away. The spread alone
+   let one guess settle a plateau before a longer chain of measured cliffs got there (Route
+   111 east of the Winstrates' house). Trees and filler are then spread again.
 
 Face tiles take their top's level (in 3D the face rows are the plateau's front edge; they
 are blocked, so walkable tiles stay where the game has them), and stairs have a bottom and
