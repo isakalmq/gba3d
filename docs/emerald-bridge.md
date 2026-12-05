@@ -188,7 +188,9 @@ takes up tile rows, so a face drawn k rows deep stands k levels high. The solver
 
 Face tiles take their top's level (in 3D the face rows are the plateau's front edge; they
 are blocked, so walkable tiles stay where the game has them), and stairs have a bottom and
-a top level. `MapShape.ConflictTiles` lists faces whose height the result contradicts. On
+a top level. A face whose top is hidden (it runs up behind a building or a tree, and down
+into another rock) takes the highest face beside it, so it stands with the rest of its wall
+rather than leaving a notch in it. `MapShape.ConflictTiles` lists faces whose height the result contradicts. On
 the decomp's maps, Routes 101-104 come out right; mountain maps (Route 111, Mt. Pyre) and
 maps whose secondary tileset has no labels yet have conflicts, and are partly flat. Ledges
 stay flat for now, and bridges are level with what they cross.

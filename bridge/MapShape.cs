@@ -161,7 +161,10 @@ public sealed class MapShape
                 var run = s.Kind;   // follow the face (or stairs) through to both sides
                 int hiCell = Walk(x, y, d, d, run), loCell = Walk(x, y, Opp(d), d, run);
                 if (hiCell < 0) continue;
-                if (s.Kind == ShapeKind.Face) faceHigh[i] = faceHigh[i] < 0 ? hiCell : faceHigh[i];
+                // the face stands as high as its top, if the top is ground; a house or a tree it runs
+                // up behind only has a guessed level, unless the face itself sets it
+                if (s.Kind == ShapeKind.Face && faceHigh[i] < 0 && (loCell >= 0 || walk[hiCell] || Plateau(hiCell)))
+                    faceHigh[i] = hiCell;
                 if (loCell < 0) continue;
                 var (hx, hy) = (hiCell % W, hiCell / W);
                 var (lx, ly) = (loCell % W, loCell / W);
@@ -293,11 +296,11 @@ public sealed class MapShape
             }
         }
         // faces with no high side found, undefined tiles: the highest set neighbour, spread outward
-        var queue = new Queue<int>();
-        for (int i = 0; i < N; i++) if (set[i]) queue.Enqueue(i);
-        while (queue.Count > 0)
+        // (highest first, so a face in a rock wall stands with the wall, not with the ground below it)
+        var queue = new PriorityQueue<int, int>();
+        for (int i = 0; i < N; i++) if (set[i]) queue.Enqueue(i, -top[i]);
+        while (queue.TryDequeue(out int i, out _))
         {
-            int i = queue.Dequeue();
             int x = i % W, y = i / W;
             foreach (var (_, dx, dy) in Steps)
             {
@@ -306,7 +309,7 @@ public sealed class MapShape
                 if (set[j]) continue;
                 top[j] = bottom[j] = top[i];
                 set[j] = true;
-                queue.Enqueue(j);
+                queue.Enqueue(j, -top[j]);
             }
         }
         return new MapShape(W, H, top, bottom, shape, conflicts);
