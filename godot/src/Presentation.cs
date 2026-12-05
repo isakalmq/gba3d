@@ -77,12 +77,12 @@ public sealed class Presentation
         Player = null;
         Frame = s.Frame;
         _stale = true;
-        Update(s, keys: 0);
+        Update(s);
     }
 
-    public void Update(FrameResult r, MapGrid? grid) => Update(r.Snapshot, r.Keys);
+    public void Update(FrameResult r, MapGrid? grid) => Update(r.Snapshot);
 
-    void Update(Snapshot s, uint keys)
+    void Update(Snapshot s)
     {
         Frame = s.Frame;
         if (!s.MapLoaded)
@@ -101,10 +101,10 @@ public sealed class Presentation
         }
         _stale = false;
         _map = (s.MapGroup, s.MapNum);
-        Sync(s, keys, snap);
+        Sync(s, snap);
     }
 
-    void Sync(Snapshot s, uint keys, bool snap)
+    void Sync(Snapshot s, bool snap)
     {
         var seen = new HashSet<int>();
         foreach (var o in s.Objects)
@@ -137,7 +137,8 @@ public sealed class Presentation
                     t.Jump = o.Jumping && dist == 1;
                     t.To = t.Jump ? tile + (tile - was) : tile;
                     t.StartFrame = s.Frame;
-                    bool running = o.IsPlayer && (keys & Keys.B) != 0 && s.Player is { HasRunningShoes: true, Surfing: false };
+                    // the game's own word on running: holding B walks where running isn't allowed (indoors)
+                    bool running = o.IsPlayer && s.Player is { Running: true, Surfing: false };
                     t.Duration = t.Jump ? 32 : running ? 8 : 16;
                 }
             }

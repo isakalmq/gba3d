@@ -99,6 +99,39 @@ public class BridgeTests
         Assert.Equal(Dir.East, host.Snapshot.Player!.Facing);
     }
 
+    /// <summary>Holds Right plus <paramref name="extra"/> over two steps: the frames between the
+    /// steps' starts, and whether the snapshot called the second one a run.</summary>
+    static (int frames, bool running) TimeOneStep(FakeEmerald fake, EmeraldHost host, uint extra)
+    {
+        var starts = new List<(int frame, bool running)>();
+        int x = fake.PlayerPos.x;
+        for (int i = 0; i < 60 && starts.Count < 2; i++)
+        {
+            host.Step(Keys.Right | extra);
+            if (fake.PlayerPos.x != x) { x = fake.PlayerPos.x; starts.Add((i, host.Snapshot.Player!.Running)); }
+        }
+        Hold(host, 0, 0);   // let the step finish
+        Assert.Equal(2, starts.Count);
+        return (starts[1].frame - starts[0].frame, starts[1].running);
+    }
+
+    [Fact]
+    public void RunningOnlyWhereTheGameAllowsIt()
+    {
+        // outdoors with the shoes, B runs: 8 frames a tile, and the snapshot says so
+        var (fake, host) = Make(start: (0, 0));
+        Hold(host, Keys.Right, 1);   // turn to face east first
+        var run = TimeOneStep(fake, host, Keys.B);
+        Assert.Equal((8, true), run);
+        Assert.Equal((16, false), TimeOneStep(fake, host, 0));
+
+        // indoors B does nothing: the player walks and the snapshot doesn't claim a run
+        var inFake = new FakeEmerald(new FakeMapSpec { Rows = Rows, Indoor = true }, (0, 0));
+        var inHost = new EmeraldHost(inFake);
+        Hold(inHost, Keys.Right, 1);
+        Assert.Equal((16, false), TimeOneStep(inFake, inHost, Keys.B));
+    }
+
     [Fact]
     public void TriggerSwitchesToScriptMode()
     {
