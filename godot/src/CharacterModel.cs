@@ -114,8 +114,12 @@ public partial class CharacterModel : Node3D
     /// <summary>The height of the lower foot in the model's own space, as posed now.</summary>
     float LowerFoot()
     {
-        var toModel = _model!.GlobalTransform.AffineInverse() * _skeleton!.GlobalTransform;
-        float l = (toModel * _skeleton.GetBoneGlobalPose(_footL)).Origin.Y;
+        // the skeleton's place in the model from the local transforms in between (not the global
+        // ones: Load runs before the character is in the scene tree)
+        var toModel = Transform3D.Identity;
+        for (Node? n = _skeleton; n != null && n != _model; n = n.GetParent())
+            if (n is Node3D n3) toModel = n3.Transform * toModel;
+        float l = (toModel * _skeleton!.GetBoneGlobalPose(_footL)).Origin.Y;
         float r = (toModel * _skeleton.GetBoneGlobalPose(_footR)).Origin.Y;
         return Mathf.Min(l, r);
     }
