@@ -122,6 +122,7 @@ public sealed class FakeEmerald : ICore
         WriteStatic(runningShoes);
         LoadMap(spec, start);
         W8(S["gPlayerAvatar"] + 7, gender);
+        W8(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAYER_GENDER"], gender);
         PlayerName = gender == 0 ? "BRENDAN" : "MAY";
     }
 
@@ -141,6 +142,38 @@ public sealed class FakeEmerald : ICore
 
     uint _fresh;   // buttons newly pressed this frame, for sequences that wait for one
 
+    /// <summary>Sets or clears an event flag in SaveBlock1.</summary>
+    public void SetFlag(int flag, bool on = true)
+    {
+        uint a = Sb1 + (uint)_d.Const["SAVEBLOCK1_FLAGS"] + (uint)(flag >> 3);
+        W8(a, on ? U8(a) | 1 << (flag & 7) : U8(a) & ~(1 << (flag & 7)));
+    }
+
+    /// <summary>The play time, in SaveBlock2 (the game counts it in the field each frame; the fake doesn't).</summary>
+    public (int Hours, int Minutes) PlayTime
+    {
+        get => (U16(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAY_TIME_HOURS"]), U8(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAY_TIME_MINUTES"]));
+        set
+        {
+            W16(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAY_TIME_HOURS"], value.Hours);
+            W8(Sb2 + (uint)_d.Const["SAVEBLOCK2_PLAY_TIME_MINUTES"], value.Minutes);
+        }
+    }
+
+    /// <summary>Marks a species (by national dex number) seen and caught, as
+    /// GetSetPokedexFlag(FLAG_SET_SEEN / FLAG_SET_CAUGHT) do.</summary>
+    public void SetCaught(int national)
+    {
+        uint i = (uint)((national - 1) >> 3);
+        int m = 1 << ((national - 1) & 7);
+        uint dex = Sb2 + (uint)_d.Const["SAVEBLOCK2_POKEDEX"];
+        foreach (uint a in new[] { dex + 0x10 + i, dex + 0x44 + i, Sb1 + (uint)_d.Const["SAVEBLOCK1_SEEN1"] + i, Sb1 + (uint)_d.Const["SAVEBLOCK1_SEEN2"] + i })
+            W8(a, U8(a) | m);
+    }
+
+    /// <summary>How many times the player saved.</summary>
+    public int Saves { get; private set; }
+
     // -- the start menu ---------------------------------------------------------------
     // As the game runs it: Task_ShowStartMenu (here in task slot 1; slot 0 is the yes/no
     // menu) calls gMenuCallback, HandleStartMenuInput while the list takes input. The items
@@ -150,7 +183,7 @@ public sealed class FakeEmerald : ICore
     // start menu the way the game comes back (OpenBag). The fake has no screens behind the
     // other items, so A on them does nothing.
     static readonly byte[] StartMenuItems = { 1, 2, 4, 5, 6, 7 };   // POKéMON BAG {PLAYER} SAVE OPTION EXIT
-    const byte ActionBag = 2, ActionExit = 7;
+    const byte ActionBag = 2, ActionSave = 5, ActionExit = 7;
     uint StartTask => S["gTasks"] + G.TaskSize;
     public bool StartMenuOpen => U8(StartTask + 4) != 0;
 
@@ -226,6 +259,72 @@ public sealed class FakeEmerald : ICore
         CloseStartMenu();
     }
 
+    /// <summary>SAVE, as the game runs its dialog (src/start_menu.c): gMenuCallback goes
+    /// StartMenuSaveCallback -> SaveStartCallback (InitSave) -> SaveCallback, which runs the
+    /// step in sSaveDialogCallback, one a frame once the text printer is done. The first takes
+    /// the start menu down and shows the info window and the question; the answer is a yes/no
+    /// menu without a task of its own. NO (or B) goes back to the start menu; YES saves (the
+    /// fake has no save file yet, so no overwrite question) and closes it. Steps the bridge
+    /// doesn't look at are left as 0 in sSaveDialogCallback.</summary>
+    IEnumerable<bool> ChooseSave()
+    {
+        uint step = S["sSaveDialogCallback"];
+        W32(S["gMenuCallback"], S["StartMenuSaveCallback"] | 1);
+        yield return true;
+        W32(S["gMenuCallback"], S["SaveStartCallback"] | 1);
+        yield return true;
+        W32(step, S["SaveConfirmSaveCallback"] | 1);                      // InitSave
+        W32(S["gMenuCallback"], S["SaveCallback"] | 1);
+        yield return true;
+        W32(step, 0);                                                    // SaveYesNoCallback once printed
+        foreach (var f in SaveMessage("Would you like to save the game?")) yield return f;
+        W32(step, S["SaveConfirmInputCallback"] | 1);
+        uint m = S["sMenu"];
+        W8(m + 2, 0); W8(m + 3, 0); W8(m + 4, 1);                        // DisplayYesNoMenuDefaultYes
+        yield return true;
+        int answer;
+        while (true)
+        {
+            if ((_fresh & Keys.Down) != 0) W8(m + 2, 1);
+            else if ((_fresh & Keys.Up) != 0) W8(m + 2, 0);
+            else if ((_fresh & Keys.A) != 0) { answer = U8(m + 2); break; }
+            else if ((_fresh & Keys.B) != 0) { answer = 1; break; }
+            yield return true;
+        }
+        if (answer == 1)
+        {
+            DrawDialogueFrame(false);                                    // HideSaveMessageWindow
+            W32(S["gMenuCallback"], S["HandleStartMenuInput"] | 1);      // back to the start menu,
+            yield return true;                                           // which takes input from the next frame
+            yield break;
+        }
+        W32(step, 0);
+        foreach (var f in SaveMessage("SAVING…\nDON’T TURN OFF THE POWER.")) yield return f;
+        Saves++;
+        foreach (var f in SaveMessage($"{PlayerName} saved the game.")) yield return f;
+        for (int i = 0; i < 60 && (_fresh & Keys.A) == 0; i++) yield return true;   // SaveSuccesTimer
+        DrawDialogueFrame(false);
+        CloseStartMenu();
+        yield return true;                                               // the field takes input from the next frame
+    }
+
+    /// <summary>ShowSaveMessage: the message in gStringVar4, printed in window 0 (text printer 0)
+    /// in the dialogue frame, a character a frame (the rest of it with A or B).</summary>
+    IEnumerable<bool> SaveMessage(string text)
+    {
+        Write(S["gStringVar4"], GameText.Encode(text, _d));
+        DrawDialogueFrame(true);
+        uint p = S["sTextPrinters"];
+        W32(p, S["gStringVar4"]);
+        W8(p + 0x1B, 1);
+        W8(p + 0x1C, 0);
+        while (U8(p + 0x1B) != 0)
+        {
+            yield return true;
+            PrintText(fast: (_fresh & (Keys.A | Keys.B)) != 0);
+        }
+    }
+
     void CloseStartMenu()
     {
         W8(StartTask + 4, 0);
@@ -242,6 +341,7 @@ public sealed class FakeEmerald : ICore
             byte action = U8(S["sCurrentStartMenuActions"] + (uint)cur);
             if (action == ActionExit) Start(ChooseExit());
             else if (action == ActionBag) Start(OpenBag());
+            else if (action == ActionSave) Start(ChooseSave());
         }
         else if ((fresh & (Keys.B | Keys.Start)) != 0) CloseStartMenu();
     }
@@ -314,12 +414,26 @@ public sealed class FakeEmerald : ICore
         for (int i = 0; i < 4; i++) W16(RomBorderIndoor + (uint)i * 2, 1 << 10 | 3 << 12);
     }
 
+    /// <summary>The region map section of a map: the one whose name begins the map's
+    /// (LITTLEROOT_TOWN_BRENDANS_HOUSE_1F is in LITTLEROOT TOWN).</summary>
+    int MapSection(string map)
+    {
+        int best = -1, len = 0;
+        for (int i = 0; i < _d.MapSections.Count; i++)
+        {
+            string n = _d.MapSections[i].Replace(' ', '_');
+            if (n.Length > len && map.StartsWith(n, StringComparison.Ordinal)) (best, len) = (i, n.Length);
+        }
+        return best < 0 ? 0 : best;
+    }
+
     static int Pack((int mt, int col, int elev) t) => t.mt | t.col << 10 | t.elev << 12;
 
     void LoadMap(FakeMapSpec spec, (int x, int y) start, Dir facing = Dir.South)
     {
         _spec = spec;
         W32(S["gMapHeader"], spec.Indoor ? RomLayoutIndoor : RomLayout);
+        W8(S["gMapHeader"] + (uint)_d.Const["MAPHEADER_REGION_MAP_SECTION"], MapSection(_d.MapName(spec.Group, spec.Num)));
         int h = spec.Rows.Length, w = spec.Rows[0].Length, O = G.MapOffset;
         _bw = w + 2 * O + 1;
         _bh = h + 2 * O;

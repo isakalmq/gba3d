@@ -39,6 +39,7 @@ godot/           the Godot project
   src/GameWindow.cs    shared by the game's windows: font, sizes, frame, a list of choices
   src/DialogueBox.cs   the game's dialogue in the client's own message box
   src/StartMenu.cs     the game's start menu
+  src/SaveInfoWindow.cs the save dialog's info window (location, player, badges, Pokédex, time)
   src/WindowStyle.cs   window frame styles per game, and drawing them
   assets/fonts/        Nunito (SIL OFL), the dialogue font
   assets/ui/           window styles per game (written by tools/gen_window_styles.py)
@@ -140,12 +141,15 @@ In `MENU` mode (the start menu is open), the world stays on the stage, frozen as
 freezes it, and `StartMenu` draws the menu in the top-right corner where the GBA has it: the
 items the game built (`Snapshot.Menu.Items`, with the player's name) and its cursor, in the
 same frame as the dialogue box. The keyboard drives the game's own menu (Enter opens and
-closes it, arrows, Z, X); clicking an item sends `Choose`. What an item opens (bag, party,
-Pokédex, save dialog…) still shows on the GBA screen. Coming back, the stage goes black
+closes it, arrows, Z, X); clicking an item sends `Choose`. SAVE stays on the stage: its
+question and messages are in `DialogueBox`, with the yes/no menu, and `SaveInfoWindow` draws
+the info window (`Snapshot.SaveInfo`) in the top-left corner, all in the same frame. What
+the other items open (bag, party, Pokédex…) still shows on the GBA screen. Coming back, the stage goes black
 while the field is rebuilt and then fades in with the menu already drawn (the snapshot keeps
 the menu through the fade), as on the GBA, rather than flashing the GBA screen and then the
 menu. In the demo, Enter opens the menu, BAG opens a stand-in bag screen (B to leave), and
-EXIT or X closes it; the fake has no screens behind the other items.
+SAVE runs the save dialog, and EXIT or X closes it; the fake has no screens behind the
+other items.
 
 ## Characters
 

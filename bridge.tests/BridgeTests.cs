@@ -537,6 +537,60 @@ public class BridgeTests
     }
 
     [Fact]
+    public void SavingIsADialogueOverTheField()
+    {
+        var (fake, host) = Make();
+        var d = EmeraldData.Load();
+        fake.SetFlag(d.Const["FLAG_BADGE01_GET"]);
+        fake.SetFlag(d.Const["FLAG_BADGE01_GET"] + 2);
+        fake.SetFlag(d.Const["FLAG_SYS_POKEDEX_GET"]);
+        fake.SetCaught(252);                                          // TREECKO, in the Hoenn dex
+        fake.SetCaught(263);                                          // ZIGZAGOON
+        fake.SetCaught(1);                                            // BULBASAUR, national only
+        fake.PlayTime = (3, 7);
+        OpenStartMenu(host);
+        var seen = new List<Snapshot>();
+        host.Submit(Intent.Choose(3));                               // SAVE
+        for (int i = 0; i < 200 && host.Snapshot.Menu is not { Kind: "yesno" }; i++) seen.Add(host.Step().Snapshot);
+        var s = host.Snapshot;
+        Assert.Equal((Mode.Script, "save"), (s.Mode, s.Screen));
+        Assert.Equal("Would you like to save the game?", s.Text!.Full);
+        Assert.Equal(new[] { "YES", "NO" }, s.Menu!.Items);
+        Assert.Equal("LITTLEROOT TOWN", s.SaveInfo!.Location);
+        Assert.Equal(new SaveInfoRow[] { new("PLAYER", "BRENDAN"), new("BADGES", "2"), new("POKéDEX", "2"), new("TIME", "3:07") },
+                     s.SaveInfo.Rows);
+        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Choose(0)).Status);   // YES
+        for (int i = 0; i < 400 && host.Snapshot.Mode != Mode.Overworld; i++) seen.Add(host.Step().Snapshot);
+        Assert.Equal(Mode.Overworld, host.Snapshot.Mode);
+        Assert.Equal(1, fake.Saves);
+        Assert.False(fake.StartMenuOpen);
+        Assert.DoesNotContain(seen, x => x.Mode == Mode.Screen);
+        Assert.Contains(seen, x => x.Text?.Full == "BRENDAN saved the game.");
+
+        // reopened, the menu's first frame still has SaveCallback in gMenuCallback: the menu
+        var first = host.Step(Keys.Start).Snapshot;
+        for (int i = 0; i < 8 && host.Snapshot.Mode != Mode.Menu; i++) first = host.Step(0).Snapshot;
+        Assert.Equal((Mode.Menu, "start"), (first.Mode, first.Menu!.Kind));
+        Assert.Null(first.SaveInfo);
+    }
+
+    [Fact]
+    public void NotSavingGoesBackToTheStartMenu()
+    {
+        var (fake, host) = Make();
+        OpenStartMenu(host);
+        host.RunIntent(Intent.Choose(3));
+        Assert.NotNull(host.RunUntil(r => r.Snapshot.Menu is { Kind: "yesno" }, 200));
+        Assert.Equal(new[] { "PLAYER", "BADGES", "TIME" }, host.Snapshot.SaveInfo!.Rows.Select(r => r.Label));   // no Pokédex yet
+        Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Choose(1)).Status);   // NO
+        host.Step(0);
+        Assert.Equal((Mode.Menu, "start"), (host.Snapshot.Mode, host.Snapshot.Menu!.Kind));
+        Assert.Null(host.Snapshot.SaveInfo);
+        Assert.Null(host.Snapshot.Text);
+        Assert.Equal(0, fake.Saves);
+    }
+
+    [Fact]
     public void TextStaysUntilTheBoxCloses()
     {
         var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Hi there.") });
