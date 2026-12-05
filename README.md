@@ -73,6 +73,8 @@ tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemera
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/gen_tile_shapes.py    regenerates bridge/data/shapes_bpee.json (which tiles are cliffs) from the decomp's tilesets
   tile_shapes/bpee.json     its hand-checked labels
+tools/mapcheck/             checks the ground heights on every outdoor map (results_bpee.txt is committed)
+tools/map_report.py         draws where those checks fail, on the GBA's tiles, as one HTML page
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
   nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers

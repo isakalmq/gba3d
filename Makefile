@@ -19,7 +19,15 @@ godot:
 	$(GODOT) --headless --path godot --import
 	dotnet build godot -nologo
 
+# Check the ground heights on every outdoor map of a pokeemerald checkout: writes
+# tools/mapcheck/results_bpee.txt (committed) and a picture report, build/mapcheck/index.html
+#   make mapcheck DECOMP=../pokeemerald
+mapcheck:
+	@test -n "$(DECOMP)" || { echo "usage: make mapcheck DECOMP=path/to/pokeemerald"; exit 2; }
+	dotnet run --project tools/mapcheck -- $(DECOMP) --out build/mapcheck
+	python3 tools/map_report.py build/mapcheck
+
 clean:
 	$(MAKE) -C host clean
 
-.PHONY: all host test csharp-test godot clean
+.PHONY: all host test csharp-test godot mapcheck clean

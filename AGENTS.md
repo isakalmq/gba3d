@@ -41,7 +41,9 @@ Real-ROM tests run only when `EMERALD_ROM` is set. The ROM is never committed.
   the cliff shapes, `bridge/data/shapes_bpee.json` (`tools/gen_tile_shapes.py`; the
   hand-checked labels it starts from are in `tools/tile_shapes/bpee.json`).
 - A tile's elevation is a collision layer, not a height. Heights come from `MapShape`
-  (the cliffs the tiles draw); walkability always comes from the game.
+  (the cliffs the tiles draw); walkability always comes from the game. After changing the
+  solver or the shape labels, run `make mapcheck DECOMP=...` and commit the change to
+  `tools/mapcheck/results_bpee.txt`; say in the commit which maps got better or worse.
 - Window looks (dialogue box, menus) come from per-game style data, and which window
   follows the player's FRAME option is per game too. Don't hard-code frame colours in views.
 

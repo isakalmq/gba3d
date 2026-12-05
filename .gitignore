@@ -5,6 +5,9 @@ bridge/bin/
 bridge/obj/
 bridge.tests/bin/
 bridge.tests/obj/
+tools/mapcheck/bin/
+tools/mapcheck/obj/
+build/
 __pycache__/
 # textures Godot extracts from our GLBs on import (they are embedded in the GLBs)
 godot/assets/interior/*.jpg

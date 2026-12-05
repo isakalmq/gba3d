@@ -67,9 +67,17 @@ public sealed class MapShape
     /// <summary>The middle of the tile: Level, or halfway up stairs (for people standing there).</summary>
     public float CentreLevel(int x, int y) => (_top[Index(x, y)] + _bottom[Index(x, y)]) * 0.5f;
 
-    /// <summary>A flat map (no cliffs), for grids without shape data.</summary>
-    public static MapShape Flat(MapGrid g) =>
-        new(g.Width, g.Height, new int[g.Width * g.Height], new int[g.Width * g.Height], new TileShape[g.Width * g.Height], new());
+    /// <summary>A flat map, for grids without shape data; with shapes, the cliffs are still marked
+    /// (all at level 0: what MapShapeCheck flags as wrong).</summary>
+    public static MapShape Flat(MapGrid g, TileShapes? shapes = null)
+    {
+        var shape = new TileShape[g.Width * g.Height];
+        if (shapes != null)
+            for (int y = 0; y < g.Height; y++)
+            for (int x = 0; x < g.Width; x++)
+                if (g.Defined(x, y)) shape[y * g.Width + x] = shapes.Get(g, g.Metatile(x, y));
+        return new(g.Width, g.Height, new int[g.Width * g.Height], new int[g.Width * g.Height], shape, new());
+    }
 
     // -- solving ----------------------------------------------------------------------------
     const int CostKnown = 1, CostSoft = 3, CostGuess = 5;
@@ -316,6 +324,6 @@ public sealed class MapShape
     }
 
     /// <summary>Can the game walk between two walkable tiles of these elevations (0 and 15 go with any)?</summary>
-    static bool Compatible(int a, int b) =>
+    internal static bool Compatible(int a, int b) =>
         a == b || a == G.ElevationTransition || b == G.ElevationTransition || a == G.ElevationMultiLevel || b == G.ElevationMultiLevel;
 }

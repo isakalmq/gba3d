@@ -190,9 +190,10 @@ Face tiles take their top's level (in 3D the face rows are the plateau's front e
 are blocked, so walkable tiles stay where the game has them), and stairs have a bottom and
 a top level. A face whose top is hidden (it runs up behind a building or a tree, and down
 into another rock) takes the highest face beside it, so it stands with the rest of its wall
-rather than leaving a notch in it. `MapShape.ConflictTiles` lists faces whose height the result contradicts. On
-the decomp's maps, Routes 101-104 come out right; mountain maps (Route 111, Mt. Pyre) and
-maps whose secondary tileset has no labels yet have conflicts, and are partly flat. Ledges
+rather than leaving a notch in it. `MapShape.ConflictTiles` lists faces whose height the
+result contradicts. How each map comes out is in `tools/mapcheck/results_bpee.txt` (below):
+Routes 101-104 come out right; mountain maps (Route 111, Mt. Pyre) and maps whose secondary
+tileset has no labels yet have conflicts, and are partly flat. Ledges
 stay flat for now, and bridges are level with what they cross.
 
 Walkability is never taken from the shapes: collision always comes from the game.
@@ -211,6 +212,31 @@ python3 tools/gen_tile_shapes.py pokeemerald
 ```
 
 Another game brings its own label file and table; the solver needs nothing else.
+
+### Checking every map
+
+`MapShapeCheck` checks a solved map against what the game itself says, things that must
+hold whatever the solver does:
+
+| rule | fails where |
+|---|---|
+| `cliff` | a south-facing cliff the solved heights contradict (`ConflictTiles`) |
+| `step` | two tiles the game lets you walk between are at different heights |
+| `stairs` | stairs don't climb, or don't meet the ground at their bottom or top |
+| `face` | a cliff face is no higher than the walkable ground in front of it (a notch or pit in a wall) |
+| `ledge` | a ledge jump lands higher, or more than a level lower, than it starts |
+
+`tools/mapcheck` runs it on every outdoor map of a pokeemerald checkout (read from the
+decomp's layouts, no ROM needed) and writes one line per map to
+`tools/mapcheck/results_bpee.txt`, which is committed: after changing the solver or the
+labels, its diff says which maps got better or worse. `tools/map_report.py` then draws each
+failure on the GBA's own tiles, a screen's worth around it with the solved levels, on one
+page:
+
+```bash
+make mapcheck DECOMP=pokeemerald      # results_bpee.txt, and build/mapcheck/index.html
+dotnet run --project tools/mapcheck -- pokeemerald --map Route111_Layout 110 130   # one map's levels and failures
+```
 
 ## Data
 
