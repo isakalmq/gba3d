@@ -1019,7 +1019,7 @@ public sealed class FakeEmerald : ICore
     // the battle transition's tasks, in slots the yes/no and start menus don't use
     uint TransitionTask => S["gTasks"] + 2 * G.TaskSize;
     uint TransitionIntroTask => S["gTasks"] + 3 * G.TaskSize;
-    public const int BattleIntroFrames = 48, BattleMainFrames = 40;
+    public const int BattleIntroFrames = 48;
 
     void SetTask(uint task, string func, int step)
     {
@@ -1031,8 +1031,9 @@ public sealed class FakeEmerald : ICore
     /// <summary>A wild battle, as the game starts one (src/battle_transition.c):
     /// BattleTransition_StartOnField switches to CB2_OverworldBasic and starts
     /// Task_BattleTransition. Its intro, Task_BattleTransition_Intro, blends the palettes to
-    /// grey and back three times (tBlend in data[7], 2 a frame); then the main effect blacks the
-    /// screen out and the battle runs on BattleMainCB2. The fake comes straight back to the field.</summary>
+    /// grey and back three times (tBlend in data[7], 2 a frame); then the main effect, here
+    /// B_TRANSITION_SLICE as for a wild battle in grass, blacks the screen out and the battle
+    /// runs on BattleMainCB2. The fake comes straight back to the field.</summary>
     IEnumerable<bool> Battle()
     {
         LockControls(true);                                             // DoStandardWildBattle
@@ -1046,8 +1047,20 @@ public sealed class FakeEmerald : ICore
             yield return true;
         }
         W8(TransitionIntroTask + 4, 0);
-        W16(TransitionTask + G.TaskData, 3);                            // the main effect
-        foreach (var f in Frames(BattleMainFrames)) yield return f;
+        W16(TransitionTask + G.TaskData, 3);                            // Transition_StartMain ...
+        SetTask(TransitionIntroTask, "Task_Slice", 1);                  // ... and the main effect
+        int x = 0, speed = 1 << 8, accel = 1;                           // Slice_Init, then Slice_Main
+        while (true)
+        {
+            x = Math.Min(x + (speed >> 8), 240);
+            if (speed <= 0xFFF) speed += accel;
+            if (accel < 128) accel <<= 1;
+            W16(TransitionIntroTask + G.TaskData + 2, x);
+            yield return true;
+            if (x >= 240) break;
+        }
+        W8(TransitionIntroTask + 4, 0);                                 // Slice_End: black, the task ends
+        yield return true;
         W8(TransitionTask + 4, 0);
         SetCallback2("BattleMainCB2");
         foreach (var f in Frames(60)) yield return f;

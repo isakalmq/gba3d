@@ -40,6 +40,8 @@ SYMBOLS = [
     # the main callback to CB2_OverworldBasic and starts Task_BattleTransition, whose intro
     # (Task_BattleTransition_Intro) flashes the field grey before the main effect blacks it out
     "CB2_OverworldBasic", "Task_BattleTransition", "Task_BattleTransition_Intro",
+    # main effects a client can draw over its own view (Snapshot.BattleTransition)
+    "Task_Slice",
     # the start menu's save dialog (src/start_menu.c): gMenuCallback goes StartMenuSaveCallback
     # -> SaveStartCallback -> SaveCallback, which runs the dialog's steps in sSaveDialogCallback
     "sSaveDialogCallback", "SaveStartCallback", "SaveCallback", "SaveConfirmSaveCallback",

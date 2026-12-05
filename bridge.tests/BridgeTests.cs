@@ -135,8 +135,14 @@ public class BridgeTests
         Assert.All(intro, s => Assert.Equal((Mode.Transition, true), (s.Mode, s.MapLoaded)));
         Assert.All(intro, s => Assert.NotNull(s.Player));
         Assert.Contains(intro, s => s.Fade is { Amount: 1f, R: 90, G: 90, B: 90 });
-        // the main effect: the GBA screen takes over
-        host.Step(0);
+        // the main effect, a slice: still the field, with the effect's progress, until the
+        // screen is dark; then the GBA screen takes over
+        var slice = new List<Snapshot>();
+        while (host.Step(0).Snapshot.BattleTransition != null && slice.Count < 100) slice.Add(host.Snapshot);
+        Assert.InRange(slice.Count, 10, 60);
+        Assert.All(slice, s => Assert.Equal((Mode.Transition, true, "slice", 160), (s.Mode, s.MapLoaded, s.BattleTransition!.Effect, s.BattleTransition.Lines)));
+        Assert.Equal(slice.Select(s => s.BattleTransition!.Progress).Order(), slice.Select(s => s.BattleTransition!.Progress));
+        Assert.Equal(1f, slice[^1].BattleTransition!.Progress);
         Assert.Equal((Mode.Screen, false), (host.Snapshot.Mode, host.Snapshot.MapLoaded));
         Assert.NotNull(host.RunUntil(r => r.Snapshot.Battle != null, 100));
     }

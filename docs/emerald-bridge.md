@@ -50,7 +50,11 @@ The map changes in two ways, and the snapshot says which:
   `Task_BattleTransition_Intro`) flashes the field grey three times. Through the intro the
   snapshot still describes the field (`TRANSITION`, `MapLoaded` true), with the flash as
   `Fade`, so the client keeps its own view. From step 2 the main effect (a wipe, swirl,
-  mugshot…) blacks the screen out, and the mode is `SCREEN`.
+  mugshot…) blacks the screen out. If it's one a client can draw over its own view, the
+  field still counts as shown until it's done, and `BattleTransition` names it with its
+  progress (0 to 1) and the screen's height in scanlines; otherwise the mode is `SCREEN`.
+  So far that's Slice (`Task_Slice`, the usual wild battle in grass), `"slice"`: odd
+  scanlines slide left and even ones right, by `tEffectX` (`data[1]`) of the 240 pixels.
 
 `Fade` is the game's screen fade (how far `gPaletteFade` has blended the screen toward its
 colour, fully faded while a map loads, and a battle intro's grey flash), for views to
@@ -247,7 +251,8 @@ checking first:
 10. Battle transitions: that `Task_BattleTransition`'s `data[0]` stays 0-1 through the grey
     flashes and passes 2 the frame the main effect starts, and that the intro task's
     `tBlend` (`data[7]`) follows the flash. Trainer battles start the same way
-    (`BattleSetup_StartTrainerBattle` → `CreateBattleStartTask`).
+    (`BattleSetup_StartTrainerBattle` → `CreateBattleStartTask`). That Slice's `tEffectX`
+    reaches 240 before `Slice_End` ends the task, and the screen is black from then on.
 11. The save dialog: that `sSaveDialogCallback` holds the step functions with the Thumb bit,
     that its text is printer 0 printing `gStringVar4` in the dialogue frame, and that the
     info window's counts match the GBA's (badges, Pokédex, time).

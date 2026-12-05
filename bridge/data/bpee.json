@@ -210,6 +210,10 @@
    "addr": 135568892,
    "size": 56
   },
+  "Task_Slice": {
+   "addr": 135562448,
+   "size": 56
+  },
   "sSaveDialogCallback": {
    "addr": 33781276,
    "size": 4

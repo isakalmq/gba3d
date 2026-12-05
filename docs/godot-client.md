@@ -40,6 +40,7 @@ godot/           the Godot project
   src/DialogueBox.cs   the game's dialogue in the client's own message box
   src/StartMenu.cs     the game's start menu
   src/SaveInfoWindow.cs the save dialog's info window (location, player, badges, Pokédex, time)
+  src/BattleTransitionOverlay.cs  a battle transition's main effect over the stage (shader)
   src/WindowStyle.cs   window frame styles per game, and drawing them
   assets/fonts/        Nunito (SIL OFL), the dialogue font
   assets/ui/           window styles per game (written by tools/gen_window_styles.py)
@@ -76,8 +77,10 @@ Changing maps is drawn the way the GBA shows it:
   people once it runs; the grid arrives in the same frame, so the world is rebuilt behind
   the black and fades in.
 - A battle starts in the client's own view: the bridge keeps the field through the
-  transition's grey flashes (drawn by the same fade overlay), and the GBA screen takes
-  over once the game's wipe starts blacking the screen out.
+  transition's grey flashes (drawn by the same fade overlay). For main effects the client
+  knows (`Snapshot.BattleTransition`; so far the slice of a wild battle in grass),
+  `BattleTransitionOverlay` reworks the stage's picture with a shader the way the game
+  reworks its screen, until it's dark. Other effects still show on the GBA screen.
 - People the game hides (the player in a doorway) are hidden (`Track.Visible`).
 
 To add 3D content, work in `World3D`: tiles come from `MapGrid` (rebuilt when
