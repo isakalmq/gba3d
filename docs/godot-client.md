@@ -16,6 +16,8 @@ bridge/          Emerald.Bridge (no Godot dependency)
   Snapshot.cs      memory -> Snapshot (mode, player, NPCs, text, menu, battle)
   MapGrid.cs       live map grid (collision, elevation, behavior, border block)
   MapFeatures.cs   trees, flowers, signs, tall grass and Littleroot's buildings found in the grid
+  TileShapes.cs    which metatiles are cliffs and which way is up (data/shapes_bpee.json)
+  MapShape.cs      the ground's height levels, worked out from the cliffs in the grid
   Controller.cs    intents -> buttons (closed loop)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
@@ -187,6 +189,24 @@ toward the facing direction. The status panel shows the player's animation (`ani
 `--player-model NAME` forces another model from that folder for the player, and
 `--gender 1` starts the demo as the girl. The demo town uses Littleroot's own sprites
 (Mom, the twin, the boy, the man and Professor Birch), so it shows their models.
+
+## Terrain
+
+![The demo's clifftop, with the player on top](godot-clifftop.png)
+
+The ground stands at the heights `MapShape` works out from the cliffs the map draws
+(`Host.Shape`; see `docs/emerald-bridge.md`, "Ground heights"), not at the tiles'
+elevation, which is a collision layer. One level is 0.75 high: a cliff face drawn one row
+deep is half the player's sprite on the GBA, and the player model is 1.5 tall. Cliff tiles
+(faces, rims, plateau tops) get a rock top at their level, and wherever a tile stands above
+its neighbour a rock wall runs down the edge between them (one mesh, `CliffWalls`). Stairs
+are four steps up their tile. People stand on the ground between tiles, interpolated, so
+they walk up stairs; the camera follows their height. When the map is solved again
+(crossing a connection, where the next map's levels count from its own sea), the whole
+world moves so the player's ground stays where it was. Rooms are flat.
+
+The demo's Route 101 has a clifftop with stairs (the bottom right of the strip north of
+the town), built from the General tileset's real cliff tiles.
 
 ## Nature props
 

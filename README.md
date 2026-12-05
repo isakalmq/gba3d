@@ -65,12 +65,14 @@ bridge.
 
 ```
 host/                   libgbahost.so: flat C API over libmgba (stepping, memory, savestates)
-bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, events, host, fake game
+bridge/                 Emerald.Bridge: snapshot reader, map grid and heights, controller, events, host, fake game
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
+tools/gen_tile_shapes.py    regenerates bridge/data/shapes_bpee.json (which tiles are cliffs) from the decomp's tilesets
+  tile_shapes/bpee.json     its hand-checked labels
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
   nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers
@@ -93,7 +95,9 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 
 The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the
 dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:
-`python3 tools/gen_window_styles.py pokeemerald` (needs Pillow).
+`python3 tools/gen_window_styles.py pokeemerald` (needs Pillow). Which tiles draw cliffs
+(`bridge/data/shapes_bpee.json`) comes from its tilesets and the labels in
+`tools/tile_shapes/bpee.json`: `python3 tools/gen_tile_shapes.py pokeemerald` (needs Pillow).
 
 ## Credits
 

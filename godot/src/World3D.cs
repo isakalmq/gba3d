@@ -73,7 +73,32 @@ public partial class World3D : Node3D
         AddChild(_tiles);
     }
 
-    static float FloorHeight(int elev) => elev is 0 or 15 ? 0 : (elev - 3) * 0.5f;
+    // -- the ground's heights (MapShape: levels worked out from the cliffs the map draws) ---
+    /// <summary>How high one level is: a cliff face drawn one row deep. On the GBA that is half
+    /// the player's sprite, and the player model is 1.5 tall.</summary>
+    const float LevelHeight = 0.75f;
+    MapShape? _shape;
+    /// <summary>Added to every height so the player's ground doesn't jump when the map is solved
+    /// again (walking across a connection, the next map's levels count from its own sea). It
+    /// moves the whole world, so nothing else depends on its value.</summary>
+    float _heightOffset;
+    float? _playerGround;
+
+    /// <summary>The ground's height at the middle of tile (x, y), before the offset; halfway up stairs.</summary>
+    float Ground(int x, int y) => _shape is { } s ? s.CentreLevel(x, y) * LevelHeight : 0;
+    /// <summary>The top of tile (x, y): its level (for stairs, their bottom; the steps go on top).</summary>
+    float Top(int x, int y) => _shape is { } s ? s.BottomLevel(x, y) * LevelHeight : 0;
+
+    /// <summary>The ground under a person between tiles (positions are tile coordinates):
+    /// bilinear between the tiles around, so a step down stairs or a ledge is smooth.</summary>
+    float GroundAt(Vector2 p)
+    {
+        int x0 = Mathf.FloorToInt(p.X), y0 = Mathf.FloorToInt(p.Y);
+        float fx = p.X - x0, fy = p.Y - y0;
+        float top = Mathf.Lerp(Ground(x0, y0), Ground(x0 + 1, y0), fx);
+        float bottom = Mathf.Lerp(Ground(x0, y0 + 1), Ground(x0 + 1, y0 + 1), fx);
+        return Mathf.Lerp(top, bottom, fy);
+    }
 
     // -- props: our overworld models (tools/blender/overworld) and, for grass, the Kenney
     //    Nature Kit (CC0, see assets/kenney_nature/License.txt). Names are paths under assets/.
@@ -205,8 +230,14 @@ public partial class World3D : Node3D
     void Rebuild(MapGrid grid)
     {
         foreach (var c in _tiles.GetChildren()) c.QueueFree();
+        var room = LoadRoom(Session.Snapshot.MapName);
+        _shape = room == null ? Session.Host.Shape : MapShape.Flat(grid);
+        // keep the player's ground where it was (see _heightOffset)
+        if (_playerGround is { } was && Session.Presentation.Player is { } pl)
+            _heightOffset = was - GroundAt(pl.At(Session.Presentation.RenderFrame));
+        _tiles.Position = new Vector3(0, _heightOffset, 0);
         // a modelled room replaces the tiles; around it is the dark of the indoor border
-        if (LoadRoom(Session.Snapshot.MapName) is { } room)
+        if (room != null)
         {
             _env.BackgroundColor = Colors.Black;
             BuildRoom(room);
@@ -223,6 +254,9 @@ public partial class World3D : Node3D
             ["water"] = (new BoxMesh { Size = new Vector3(1, 0.1f, 1) }, Mat(new Color(0.2f, 0.42f, 0.8f)), new()),
             ["ledge"] = (new BoxMesh { Size = new Vector3(1, 0.35f, 1) }, Mat(new Color(0.85f, 0.6f, 0.3f)), new()),
             ["door"] = (new BoxMesh { Size = new Vector3(0.9f, 1.0f, 0.2f) }, Mat(new Color(0.55f, 0.32f, 0.15f)), new()),
+            // a cliff's rock: the top of its face rows and of plateaus, and the steps of stairs
+            ["rock_top"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(RockTop), new()),
+            ["step"] = (new BoxMesh { Size = new Vector3(1, 1, 1) }, Mat(new Color(0.62f, 0.6f, 0.58f)), new()),
         };
         void Prop(string model, Transform3D xf)
         {
@@ -256,19 +290,27 @@ public partial class World3D : Node3D
         {
             bool defined = grid.DefinedAt(x, y);
             bool tree = MapFeatures.IsTreeTile(grid, x, y);
+            float h = Top(x, y);
             if (!defined)
             {
                 // outside the buffer the game draws the border block; give border trees ground to stand on
-                if (tree) batches["floor_dark"].xf.Add(new Transform3D(Basis.Identity, new Vector3(x + 0.5f, -0.1f, y + 0.5f)));
+                if (tree) batches["floor_dark"].xf.Add(new Transform3D(Basis.Identity, new Vector3(x + 0.5f, h - 0.1f, y + 0.5f)));
                 continue;
             }
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
             int beh = grid.BehaviorAtMap(x, y);
             string name = d.MbNames.TryGetValue(beh, out var n) ? n : "";
-            float h = FloorHeight(grid.ElevationAt(x, y));
             var at = new Vector3(x + 0.5f, h, y + 0.5f);
-            if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.05f, 0))); continue; }
+            var shape = _shape?.ShapeAt(x, y) ?? TileShape.Ground;
+            if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.12f, 0))); continue; }
+            if (shape.Kind is ShapeKind.Face or ShapeKind.Rim or ShapeKind.Top)
+            {
+                // cliff rock: its top here, its sides from the walls below
+                batches["rock_top"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
+                continue;
+            }
             batches[inside ? "floor" : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
+            if (shape.Kind == ShapeKind.Stairs) { Steps(batches["step"].xf, x, y, shape.Up); continue; }
             if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
             else if (name.StartsWith("MB_JUMP_")) batches["ledge"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.17f, 0)));
@@ -281,10 +323,12 @@ public partial class World3D : Node3D
             }
         }
 
+        _tiles.AddChild(CliffWalls(x0, y0, x1, y1));
+
         foreach (var f in features)
         {
             int x = f.X, y = f.Y;
-            float h = grid.DefinedAt(x, y) ? FloorHeight(grid.ElevationAt(x, y)) : 0;
+            float h = Top(x, y);
             var centre = new Vector3(x + 0.5f, h, y + 0.5f);
             switch (f.Kind)
             {
@@ -314,7 +358,7 @@ public partial class World3D : Node3D
                     // May's house is Brendan's mirrored (Godot flips culling for that)
                     var (bw, bh) = MapFeatures.BlockSize(f.Kind);
                     int front = y + bh - 1;
-                    float fh = grid.DefinedAt(x + bw / 2, front) ? FloorHeight(grid.ElevationAt(x + bw / 2, front)) : 0;
+                    float fh = Top(x + bw / 2, front);
                     var basis = f.Mirrored ? Basis.FromScale(new Vector3(-1, 1, 1)) : Basis.Identity;
                     var (model, dir) = f.Kind switch
                     {
@@ -345,6 +389,69 @@ public partial class World3D : Node3D
             var mmi = new MultiMeshInstance3D { Name = kind.Replace('/', '_'), Multimesh = mm };
             if (mat != null) mmi.MaterialOverride = mat;
             _tiles.AddChild(mmi);
+        }
+    }
+
+    static readonly Color RockTop = new(0.6f, 0.47f, 0.42f), RockFace = new(0.4f, 0.28f, 0.27f);
+
+    /// <summary>The cliffs' sides: wherever a tile's top stands above its neighbour's, a wall of
+    /// rock from the neighbour's top up to it, on the edge between them. One mesh.</summary>
+    MeshInstance3D CliffWalls(int x0, int y0, int x1, int y1)
+    {
+        var st = new SurfaceTool();
+        st.Begin(Mesh.PrimitiveType.Triangles);
+        int quads = 0;
+        for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++)
+        {
+            float h = Top(x, y);
+            foreach (var (dx, dy) in new[] { (0, 1), (0, -1), (1, 0), (-1, 0) })
+            {
+                float below = Top(x + dx, y + dy);
+                if (below >= h - 0.01f) continue;
+                // the shared edge, seen from the neighbour: its two ends, left to right
+                Vector3 a, b;
+                if (dy == 1) { a = new(x, 0, y + 1); b = new(x + 1, 0, y + 1); }
+                else if (dy == -1) { a = new(x + 1, 0, y); b = new(x, 0, y); }
+                else if (dx == 1) { a = new(x + 1, 0, y + 1); b = new(x + 1, 0, y); }
+                else { a = new(x, 0, y); b = new(x, 0, y + 1); }
+                var normal = new Vector3(dx, 0, dy);
+                var up = new Vector3(0, h, 0);
+                var down = new Vector3(0, below - 0.2f, 0);   // down into the floor's thickness
+                foreach (var v in new[] { a + down, b + down, b + up, a + down, b + up, a + up })
+                {
+                    st.SetNormal(normal);
+                    st.AddVertex(v);
+                }
+                quads++;
+            }
+        }
+        var mi = new MeshInstance3D { Name = "CliffWalls" };
+        if (quads > 0)
+        {
+            mi.Mesh = st.Commit();
+            mi.MaterialOverride = new StandardMaterial3D { AlbedoColor = RockFace, Roughness = 0.95f, CullMode = BaseMaterial3D.CullModeEnum.Disabled };
+        }
+        return mi;
+    }
+
+    /// <summary>Stairs: four steps from the tile's bottom level up to its top, climbing towards up.</summary>
+    void Steps(List<Transform3D> into, int x, int y, Dirs up)
+    {
+        if (_shape is not { } s) return;
+        float bottom = s.BottomLevel(x, y) * LevelHeight, top = s.Level(x, y) * LevelHeight;
+        const int n = 4;
+        // step i rises (i + 1) / n of the way; laid out from the low edge towards the high one
+        float yaw = up switch { Dirs.S => Mathf.Pi, Dirs.E => -Mathf.Pi / 2, Dirs.W => Mathf.Pi / 2, _ => 0 };
+        var basis = new Basis(Vector3.Up, yaw);
+        for (int i = 0; i < n; i++)
+        {
+            float rise = (top - bottom) * (i + 1) / n;
+            if (rise <= 0) continue;
+            // in the tile's frame (north is -Z): the step's band of depth 1/n, from the south edge
+            var local = new Vector3(0, rise / 2, 0.5f - (i + 0.5f) / n);
+            var at = new Vector3(x + 0.5f, bottom, y + 0.5f) + basis * local;
+            into.Add(new Transform3D(basis * Basis.FromScale(new Vector3(1, rise, 1f / n)), at));
         }
     }
 
@@ -430,7 +537,8 @@ public partial class World3D : Node3D
 
             p.Root.Visible = t.Visible;
             var pos = t.At(frame);
-            float h = host.Grid is { } g ? FloorHeight(g.ElevationAt(Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y))) : 0;
+            float h = GroundAt(pos) + _heightOffset;
+            if (t.IsPlayer) _playerGround = h;
             p.Root.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * 0.6f, pos.Y + 0.5f);
             p.Label.Text = t.IsPlayer ? "" : t.LocalId.ToString();
             if (p.Model != null)
@@ -449,7 +557,7 @@ public partial class World3D : Node3D
         if (pres.Player is { } pl)
         {
             var at = pl.At(frame);
-            var target = new Vector3(at.X + 0.5f, 0.5f, at.Y + 0.5f);
+            var target = new Vector3(at.X + 0.5f, GroundAt(at) + _heightOffset + 0.5f, at.Y + 0.5f);
             _camera.Position = target + CameraOffset() * Zoom;
             _camera.LookAt(target, Vector3.Up);
         }
@@ -483,7 +591,9 @@ public partial class World3D : Node3D
         var from = _camera.ProjectRayOrigin(mb.Position);
         var dir = _camera.ProjectRayNormal(mb.Position);
         if (Mathf.Abs(dir.Y) < 1e-4f) return;
-        float t = -from.Y / dir.Y;   // intersect the ground plane y = 0
+        // intersect the plane of the player's ground
+        float ground = Session.Presentation.Player is { } pl ? GroundAt(pl.At(Session.Presentation.RenderFrame)) + _heightOffset : 0;
+        float t = (ground - from.Y) / dir.Y;
         if (t <= 0) return;
         var hit = from + dir * t;
         Session.Submit(MapView2D.InteractIntent(Session.Snapshot, Mathf.FloorToInt(hit.X), Mathf.FloorToInt(hit.Z)));

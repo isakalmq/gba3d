@@ -21,6 +21,13 @@ public sealed class EmeraldHost : IDisposable
     public MapGrid? Grid { get; private set; }
     /// <summary>Incremented whenever Grid is replaced with different contents (for views that build meshes).</summary>
     public int GridVersion { get; private set; }
+    /// <summary>The ground's heights on Grid, worked out from the cliffs it draws (solved when first
+    /// asked for after each new Grid).</summary>
+    public MapShape? Shape => Grid is not { } g ? null : _shape?.version == GridVersion ? _shape.Value.shape
+        : (_shape = (MapShape.Solve(g, Shapes), GridVersion)).Value.shape;
+    /// <summary>The game's cliff metatiles (TileShapes), for MapShape.</summary>
+    public TileShapes Shapes { get; }
+    (MapShape shape, int version)? _shape;
     /// <summary>Passthrough buttons from the client (DIRECT/SCREEN modes, manual play).</summary>
     public uint RawKeys { get; set; }
     /// <summary>Frames in a row the game may leave unfinished before snapshots are taken anyway,
@@ -40,6 +47,7 @@ public sealed class EmeraldHost : IDisposable
                 throw new InvalidOperationException($"ROM game code is '{code}'; this needs Pokémon Emerald (US), game code {Data.GameCode}");
         }
         _grids = new GridReader(Data);
+        Shapes = TileShapes.For(Data);
         Refresh(continued: false);
     }
 
