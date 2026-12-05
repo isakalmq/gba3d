@@ -115,9 +115,30 @@ public class BridgeTests
         var rows = Rows.ToArray();
         rows[0] = "...E......";
         var (_, host) = Make(rows);
-        var events = Hold(host, Keys.Right, 80);
-        Assert.Contains(events, e => e.Kind == "battle_started");
+        Hold(host, Keys.Right, 80);
+        Assert.NotNull(host.RunUntil(r => r.Events.Any(e => e.Kind == "battle_started"), 200));
+        Assert.Equal(Mode.Screen, host.Snapshot.Mode);
         Assert.NotNull(host.RunUntil(r => r.Snapshot.Mode == Mode.Overworld, 200));
+    }
+
+    [Fact]
+    public void BattleTransitionKeepsTheFieldThroughItsIntro()
+    {
+        var rows = Rows.ToArray();
+        rows[0] = "...E......";
+        var (_, host) = Make(rows);
+        var intro = new List<Snapshot>();
+        for (int i = 0; i < 120 && host.Snapshot.Screen != "CB2_OverworldBasic"; i++) host.Step(Keys.Right);
+        intro.Add(host.Snapshot);
+        // the intro's grey flashes: still the field, in TRANSITION, with the flash as the fade
+        for (int i = 1; i < FakeEmerald.BattleIntroFrames; i++) intro.Add(host.Step(0).Snapshot);
+        Assert.All(intro, s => Assert.Equal((Mode.Transition, true), (s.Mode, s.MapLoaded)));
+        Assert.All(intro, s => Assert.NotNull(s.Player));
+        Assert.Contains(intro, s => s.Fade is { Amount: 1f, R: 90, G: 90, B: 90 });
+        // the main effect: the GBA screen takes over
+        host.Step(0);
+        Assert.Equal((Mode.Screen, false), (host.Snapshot.Mode, host.Snapshot.MapLoaded));
+        Assert.NotNull(host.RunUntil(r => r.Snapshot.Battle != null, 100));
     }
 
     [Fact]

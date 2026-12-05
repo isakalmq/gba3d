@@ -36,6 +36,10 @@ SYMBOLS = [
     # fade is done (Task_WaitForFadeShowStartMenu, then Task_ShowStartMenu)
     "CB2_ReturnToField", "CB2_ReturnToFieldLocal", "CB2_ReturnToFieldLink", "CB2_ReturnToFieldWithOpenMenu",
     "Task_WaitForFadeShowStartMenu", "CB2_BagMenuRun",
+    # a battle's transition (src/battle_transition.c): BattleTransition_StartOnField switches
+    # the main callback to CB2_OverworldBasic and starts Task_BattleTransition, whose intro
+    # (Task_BattleTransition_Intro) flashes the field grey before the main effect blacks it out
+    "CB2_OverworldBasic", "Task_BattleTransition", "Task_BattleTransition_Intro",
     # BG tilemap buffers (src/bg.c struct BgConfig2: the buffer pointer at +4, 0x10 per BG)
     "sGpuBgConfigs2",
 ]

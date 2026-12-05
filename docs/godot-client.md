@@ -74,6 +74,9 @@ Changing maps is drawn the way the GBA shows it:
   `Presentation` keeps the last tracks (the screen is black), and snaps to the new map's
   people once it runs; the grid arrives in the same frame, so the world is rebuilt behind
   the black and fades in.
+- A battle starts in the client's own view: the bridge keeps the field through the
+  transition's grey flashes (drawn by the same fade overlay), and the GBA screen takes
+  over once the game's wipe starts blacking the screen out.
 - People the game hides (the player in a doorway) are hidden (`Track.Visible`).
 
 To add 3D content, work in `World3D`: tiles come from `MapGrid` (rebuilt when

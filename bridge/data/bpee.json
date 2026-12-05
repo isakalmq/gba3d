@@ -198,6 +198,18 @@
    "addr": 135966044,
    "size": 26
   },
+  "CB2_OverworldBasic": {
+   "addr": 134766160,
+   "size": 10
+  },
+  "Task_BattleTransition": {
+   "addr": 135552936,
+   "size": 56
+  },
+  "Task_BattleTransition_Intro": {
+   "addr": 135568892,
+   "size": 56
+  },
   "sGpuBgConfigs2": {
    "addr": 50333944,
    "size": 64

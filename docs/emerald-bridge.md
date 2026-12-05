@@ -45,8 +45,16 @@ The map changes in two ways, and the snapshot says which:
   objects and the grid are not the new map's yet; once it's true they are, even while the
   game is still fading in with controls locked. `map_changed` says `via=warp`.
 
+- **Battles** start on the field: `BattleTransition_StartOnField` switches `callback2` to
+  `CB2_OverworldBasic` and starts `Task_BattleTransition`. Its intro (task steps 0-1,
+  `Task_BattleTransition_Intro`) flashes the field grey three times. Through the intro the
+  snapshot still describes the field (`TRANSITION`, `MapLoaded` true), with the flash as
+  `Fade`, so the client keeps its own view. From step 2 the main effect (a wipe, swirl,
+  mugshot…) blacks the screen out, and the mode is `SCREEN`.
+
 `Fade` is the game's screen fade (how far `gPaletteFade` has blended the screen toward its
-colour, and fully faded while a map loads), for views to mirror over their own picture.
+colour, fully faded while a map loads, and a battle intro's grey flash), for views to
+mirror over their own picture.
 Objects the game hides (the player in a doorway) have `Invisible` set.
 
 ## The loop
@@ -90,7 +98,7 @@ mode change ends any intent that can't continue:
 | `DIRECT` | on the Mach or Acro bike | raw input only (client mirrors) |
 | `MENU` | the start menu's list is open over the overworld (`Task_ShowStartMenu` running `HandleStartMenuInput`, or on its first step, which sets it); while `StartMenuTask` builds the menu it's `TRANSITION` | `choose` |
 | `SCREEN` | battle, bag, title, intro… (any other `callback2`), and the start menu's save dialog | raw input only; show the GBA screen |
-| `TRANSITION` | palette fade, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, `CB2_ChangeMapMain` for cave warps, and the `CB2_ReturnToField*` callbacks that rebuild the field after the bag, party and other screens), locked with nothing running | nothing; wait |
+| `TRANSITION` | palette fade, a battle transition's intro, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, `CB2_ChangeMapMain` for cave warps, and the `CB2_ReturnToField*` callbacks that rebuild the field after the bag, party and other screens), locked with nothing running | nothing; wait |
 
 `Press()` and raw input work in every mode. The player is moved with raw input (the
 d-pad, B to run), never by the bridge. Raw input in `OVERWORLD` cancels the running
@@ -221,6 +229,10 @@ checking first:
    save dialog (`SCREEN`) and flashed the GBA screen for a frame.
 9. Choosing an item: that `gMenuCallback` holds the item's callback from `sStartMenuItems`
    (with the Thumb bit) until it runs, e.g. one frame of `StartMenuExitCallback` for EXIT.
+10. Battle transitions: that `Task_BattleTransition`'s `data[0]` stays 0-1 through the grey
+    flashes and passes 2 the frame the main effect starts, and that the intro task's
+    `tBlend` (`data[7]`) follows the flash. Trainer battles start the same way
+    (`BattleSetup_StartTrainerBattle` → `CreateBattleStartTask`).
 
 Run `bridge.tests` with `EMERALD_ROM` (and `EMERALD_STATE`) set (`RomTests.cs`), and
 compare the Godot client's status panel with the GBA screen beside it.

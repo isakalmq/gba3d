@@ -80,7 +80,8 @@ public sealed record Snapshot(
     bool FieldLocked, bool ScriptRunning, bool Fading, int MapLayoutId,
     IReadOnlyList<string> Tasks,
     // The overworld is loaded and running (gMain.callback2 == CB2_Overworld), whatever the
-    // mode: the map buffer and the objects belong to MapGroup/MapNum. False while a map
+    // mode: the map buffer and the objects belong to MapGroup/MapNum. Also true during the
+    // intro of a battle's transition, while the field still shows. False while a map
     // loads after a warp (although MapGroup/MapNum already name the new map), in battles
     // and in full-screen menus.
     bool MapLoaded = false,
@@ -155,14 +156,18 @@ public static class SnapshotReader
 
     /// <summary>data[0] of the first active task running <paramref name="func"/> (by convention
     /// the task's step), or -1 if none is running.</summary>
-    public static int TaskStep(IMemory mem, EmeraldData d, uint func)
+    public static int TaskStep(IMemory mem, EmeraldData d, uint func) => TaskData(mem, d, func, 0) ?? -1;
+
+    /// <summary>data[<paramref name="index"/>] of the first active task running
+    /// <paramref name="func"/>, or null if none is running.</summary>
+    public static int? TaskData(IMemory mem, EmeraldData d, uint func, int index)
     {
         for (int i = 0; i < G.NumTasks; i++)
         {
             uint b = d.Sym["gTasks"] + (uint)(i * G.TaskSize);
-            if (mem.U8(b + 4) != 0 && (mem.U32(b) & ~1u) == func) return mem.S16(b + G.TaskData);
+            if (mem.U8(b + 4) != 0 && (mem.U32(b) & ~1u) == func) return mem.S16(b + G.TaskData + (uint)(index * 2));
         }
-        return -1;
+        return null;
     }
 
     /// <summary>Whether the dialogue frame is on BG0: its top-left corner tile in BG0's tilemap
@@ -249,8 +254,18 @@ public static class SnapshotReader
         uint selected = mem.U32(a);
         int y = (mem.U16(a + 4) >> 6) & 31, color = mem.U16(a + 6) & 0x7FFF, mode = (mem.U16(a + 8) >> 8) & 3;
         if (mode != 0 || y == 0 || (selected != 0 && (selected & 0xFFFF) != 0xFFFF)) return default;
-        static byte C(int v) => (byte)(v * 255 / 31);
         return new ScreenFade(Math.Min(y, 16) / 16f, C(color & 31), C((color >> 5) & 31), C((color >> 10) & 31));
+    }
+
+    static byte C(int v) => (byte)(v * 255 / 31);
+
+    /// <summary>The grey flashes that open a battle's transition: Task_BattleTransition_Intro
+    /// blends every palette tBlend/16 (data[7]) of the way to RGB(11, 11, 11) with BlendPalettes,
+    /// not through gPaletteFade.</summary>
+    static ScreenFade ReadBattleIntroFade(IMemory mem, EmeraldData d)
+    {
+        int blend = TaskData(mem, d, d.Sym["Task_BattleTransition_Intro"], 7) ?? 0;
+        return blend <= 0 ? default : new ScreenFade(Math.Min(blend, 16) / 16f, C(11), C(11), C(11));
     }
 
     /// <param name="prev">The previous snapshot, if any; fields that describe a change
@@ -271,10 +286,17 @@ public static class SnapshotReader
         bool fading = Bit(mem.U8(S["gPaletteFade"] + 7), 7);
         bool inOverworld = cb2 == S["CB2_Overworld"];
         bool loadingMap = MapLoadCallbacks.Any(n => S[n] == cb2);
+        // A battle starting: BattleTransition_StartOnField runs the field on CB2_OverworldBasic
+        // and starts Task_BattleTransition. Its steps 0-1 run the intro, which flashes the field
+        // grey; step 2 starts the main effect (a wipe, swirl, mugshot…) that ends in black.
+        // Through the intro the field still shows as it was, so it counts as the overworld
+        // (TRANSITION); the GBA screen takes over for the main effect.
+        bool battleIntro = cb2 == S["CB2_OverworldBasic"] && TaskStep(mem, d, S["Task_BattleTransition"]) is 0 or 1;
+        bool fieldShown = inOverworld || battleIntro;
 
         PlayerInfo? player = null;
         var objects = new List<ObjectInfo>();
-        if (inOverworld || cb2 == S["BattleMainCB2"])
+        if (fieldShown || cb2 == S["BattleMainCB2"])
         {
             for (int slot = 0; slot < G.ObjectEventsCount; slot++)
                 if (ReadObject(mem, d, slot) is { } o) objects.Add(o);
@@ -299,7 +321,7 @@ public static class SnapshotReader
             }
         }
 
-        var text = inOverworld ? ReadText(mem, d) : null;
+        var text = fieldShown ? ReadText(mem, d) : null;
         MenuInfo? menu = null;
         foreach (var (kind, fn) in new[] { ("yesno", "Task_HandleYesNoInput"), ("multichoice", "Task_HandleMultichoiceInput") })
         {
@@ -344,14 +366,14 @@ public static class SnapshotReader
             else if (scriptRunning || text != null || menu != null) mode = Mode.Script;
             else mode = Mode.Transition;
         }
-        else if (loadingMap) mode = Mode.Transition;
+        else if (loadingMap || battleIntro) mode = Mode.Transition;
         else mode = Mode.Screen;
 
         return new Snapshot(frame, mode, screen, group, num, d.MapName(group, num), player, objects,
             text, menu, battle, fieldLocked, scriptRunning, fading, mem.U16(S["gMapHeader"] + 0x12),
-            tasks.Select(d.CodeName).ToList(), MapLoaded: inOverworld,
-            MapShift: ReadMapShift(mem, d, prev, inOverworld, group, num),
-            Fade: ReadFade(mem, d, inOverworld, loadingMap, prev),
+            tasks.Select(d.CodeName).ToList(), MapLoaded: fieldShown,
+            MapShift: ReadMapShift(mem, d, prev, fieldShown, group, num),
+            Fade: battleIntro ? ReadBattleIntroFade(mem, d) : ReadFade(mem, d, inOverworld, loadingMap, prev),
             WindowFrame: windowFrame);
     }
 }

@@ -87,7 +87,7 @@ public sealed class FakeEmerald : ICore
     readonly IReadOnlyDictionary<string, uint> S;
     uint _keys, _prevKeys;
     FakeMapSpec _spec = null!;
-    int _bw, _bh, _encounterFrames, _stepFrames, _turnFrames;
+    int _bw, _bh, _stepFrames, _turnFrames;
     Dir? _jump;   // the player is jumping down a ledge this way
     readonly int[] _npcStep = new int[G.ObjectEventsCount];
     bool _menuPending;
@@ -551,11 +551,6 @@ public sealed class FakeEmerald : ICore
             if (_sequence.MoveNext()) { _finished = _sequence.Current; return; }
             _sequence = null;
         }
-        if (_encounterFrames > 0)
-        {
-            if (--_encounterFrames == 0) W32(S["gMain"] + 4, S["CB2_Overworld"] | 1);
-            return;
-        }
         if (StartMenuOpen) { SimulateStartMenu(fresh); return; }
         if (U8(S["gTasks"] + 4) != 0)   // yes/no menu
         {
@@ -902,11 +897,48 @@ public sealed class FakeEmerald : ICore
         if (_encounterTiles.Remove((x, y)))
         {
             Encounters++;
-            W32(S["gMain"] + 4, S["BattleMainCB2"] | 1);
-            _encounterFrames = 60;
-            return true;
+            return Start(Battle());
         }
         return false;
+    }
+
+    // the battle transition's tasks, in slots the yes/no and start menus don't use
+    uint TransitionTask => S["gTasks"] + 2 * G.TaskSize;
+    uint TransitionIntroTask => S["gTasks"] + 3 * G.TaskSize;
+    public const int BattleIntroFrames = 48, BattleMainFrames = 40;
+
+    void SetTask(uint task, string func, int step)
+    {
+        W32(task, S[func] | 1);
+        W8(task + 4, 1);
+        W16(task + G.TaskData, step);
+    }
+
+    /// <summary>A wild battle, as the game starts one (src/battle_transition.c):
+    /// BattleTransition_StartOnField switches to CB2_OverworldBasic and starts
+    /// Task_BattleTransition. Its intro, Task_BattleTransition_Intro, blends the palettes to
+    /// grey and back three times (tBlend in data[7], 2 a frame); then the main effect blacks the
+    /// screen out and the battle runs on BattleMainCB2. The fake comes straight back to the field.</summary>
+    IEnumerable<bool> Battle()
+    {
+        LockControls(true);                                             // DoStandardWildBattle
+        SetCallback2("CB2_OverworldBasic");
+        SetTask(TransitionTask, "Task_BattleTransition", 1);
+        SetTask(TransitionIntroTask, "Task_BattleTransition_Intro", 0);
+        for (int i = 0; i < BattleIntroFrames; i++)
+        {
+            int t = i % 16;
+            W16(TransitionIntroTask + G.TaskData + 14, 2 * (t < 8 ? t + 1 : 15 - t));
+            yield return true;
+        }
+        W8(TransitionIntroTask + 4, 0);
+        W16(TransitionTask + G.TaskData, 3);                            // the main effect
+        foreach (var f in Frames(BattleMainFrames)) yield return f;
+        W8(TransitionTask + 4, 0);
+        SetCallback2("BattleMainCB2");
+        foreach (var f in Frames(60)) yield return f;
+        SetCallback2("CB2_Overworld");
+        LockControls(false);
     }
 
     /// <summary>The demo's Route 101: the real map's layout, with its trees, tall grass, sign and
