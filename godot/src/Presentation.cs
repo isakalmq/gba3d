@@ -28,6 +28,9 @@ public sealed class Presentation
         public bool Visible = true;
         public Dir Facing;
         public Vector2 From, To;       // tile coordinates (tile centre = x + 0.5)
+        /// <summary>The tile the game last put the object on. Usually To, but during a ledge
+        /// jump the game holds it on the ledge tile until halfway while To is the landing tile.</summary>
+        public Vector2 GameTile;
         public uint StartFrame;
         public int Duration = 16;
         public bool Jump;
@@ -93,7 +96,7 @@ public sealed class Presentation
         {
             // same world, new coordinates: move the tracks along so steps in progress carry on
             var d = new Vector2(shift.Dx, shift.Dy);
-            foreach (var t in _tracks.Values) { t.From += d; t.To += d; }
+            foreach (var t in _tracks.Values) { t.From += d; t.To += d; t.GameTile += d; }
             snap = false;
         }
         _stale = false;
@@ -110,27 +113,29 @@ public sealed class Presentation
             var tile = new Vector2(o.X, o.Y);
             if (!_tracks.TryGetValue(o.Slot, out var t) || t.GfxId != o.GfxId || t.LocalId != o.LocalId)
             {
-                t = new Track { From = tile, To = tile, StartFrame = s.Frame };
+                t = new Track { From = tile, To = tile, GameTile = tile, StartFrame = s.Frame };
                 _tracks[o.Slot] = t;
             }
             t.Slot = o.Slot; t.LocalId = o.LocalId; t.GfxId = o.GfxId; t.TrainerType = o.TrainerType;
             t.IsPlayer = o.IsPlayer; t.Facing = o.Facing; t.Visible = !o.Invisible;
-            if (t.To != tile)
+            if (t.GameTile != tile)
             {
-                float dist = Math.Abs(tile.X - t.To.X) + Math.Abs(tile.Y - t.To.Y);
+                float dist = Math.Abs(tile.X - t.GameTile.X) + Math.Abs(tile.Y - t.GameTile.Y);
+                var was = t.GameTile;
+                t.GameTile = tile;
                 if (snap || dist > 2)
                 {
                     t.From = t.To = tile;   // teleport / warp / map shift: snap, never animate
                     t.Jump = false;
                 }
-                else
+                else if (tile != t.To)
                 {
                     t.From = t.At(s.Frame);
                     // A ledge jump moves the game's coordinates onto the ledge tile first and on to
-                    // the landing tile halfway through, so it lands one more tile along. Its second
-                    // move then lands on To and changes nothing.
+                    // the landing tile halfway through, so the step goes one more tile along; the
+                    // second move lands on To and needs nothing.
                     t.Jump = o.Jumping && dist == 1;
-                    t.To = t.Jump ? tile + (tile - t.To) : tile;
+                    t.To = t.Jump ? tile + (tile - was) : tile;
                     t.StartFrame = s.Frame;
                     bool running = o.IsPlayer && (keys & Keys.B) != 0 && s.Player is { HasRunningShoes: true, Surfing: false };
                     t.Duration = t.Jump ? 32 : running ? 8 : 16;
