@@ -2,8 +2,8 @@
   "map": "LittlerootTown_MaysHouse_1F",
   "game_map": "LITTLEROOT_TOWN_MAYS_HOUSE_1F",
   "size": [11, 9],
-  "wall_y": -1.5,
-  "back": [[0, 4, -2.5], [4, 11, -1.5]],
+  "wall_y": -2.0,
+  "back": [[0, 4, -2.5], [4, 11, -2.0]],
   "player_tile": [5, 4],
   "notes": "The mirror image of Brendan's 1F (x -> 11 - x): the stairs and the forward step of the back wall are on the west (columns 0-3), the kitchen on the east. The table cloth is yellow and the rug pink. y = null pushes a piece back against the wall at its x, \"wall\" puts a wall piece on it; turn is degrees about Z.",
   "pieces": [

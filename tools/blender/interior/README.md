@@ -165,17 +165,19 @@ is baked from the pieces.
 ### Brendan's room (LittlerootTown_BrendansHouse_2F)
 
 The map is 9 tiles wide and 8 high. On the GBA, rows 0-1 are the back wall seen face-on,
-so in 3D the back wall stands at the back and the floor is rows 2-7. The wall stands half
-a tile into row 1 (Y = -1.5), not on the row's edge: the 3D player is a solid figure, and
-seen from the game camera a player walking in row 3 overlapped the furniture against a wall
-at Y = -2 (the GBA simply draws the player over it). Do the same in other rooms. Desk top 0.75 high; the wall is 2.5 high; pictures hang centred at about 1.6.
+so in 3D the back wall stands at the back and the floor is rows 2-7. Row 1 is blocked and
+row 2 walkable, so the wall stands at Y = -1.1: the deepest pieces against it (the TV and
+the GameCube) then end on row 2's edge, and the 3D player, a solid figure, walks along
+them without overlapping them (the GBA simply draws the player over the furniture). In
+other rooms, put the wall where the furniture against it ends on the edge of the first
+walkable row (`tilecheck.py` shows both mistakes). Desk top 0.75 high; the wall is 2.5 high; pictures hang centred at about 1.6.
 
 | Piece | Script | Tiles (column, row) | Origin in the room |
 |---|---|---|---|
 | room shell: floor, walls | `house_shell.py` (`brendans_room_shell`) | columns 0-8, rows 2-7 | (0, 0, 0) |
 | desk with its notebook | `desk.py` | 0-1, 2 (against the wall) | (1.0, wall - back, 0) |
 | PC | `pc.py` | on the desk over column 0 | (0.5, ..., 0.75) |
-| desk chair | `desk_chair.py` | 0, 2 (side-on, facing east) | (0.5, -2.25, 0) |
+| desk chair | `desk_chair.py` | 0, 2 (side-on, facing east) | (0.5, -2.1, 0) |
 | framed map of Hoenn | `picture.py` | on the wall over column 2 | (2.5, wall, 0) |
 | GameCube and pad | `game_console.py` | 3, 2 | (3.5, wall - back, 0) |
 | TV on its stand | `tv.py` | 4, 2 | (4.5, wall - back, 0) |
@@ -195,7 +197,8 @@ floor (boards or tiles).
 
 ### The Littleroot houses' ground floors (LittlerootTown_BrendansHouse_1F, MaysHouse_1F)
 
-11 x 9 tiles. Over the kitchen (columns 0-6) the back wall is rows 0-1 (Y = -1.5); over the
+11 x 9 tiles. Over the kitchen (columns 0-6) the back wall is rows 0-1 and row 2 is blocked
+too, so the wall stands at Y = -2.0 and the fridge, counter and cabinet reach into row 2; over the
 stairs (columns 7-10) the sprite's wall comes a row further forward, so the shell's wall
 steps to Y = -2.5 there, with a return wall between, and `room.py` puts each piece against
 the wall at its own X (`"back"` in the room file). May's is Brendan's mirrored

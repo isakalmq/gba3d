@@ -2,10 +2,10 @@
   "map": "LittlerootTown_BrendansHouse_1F",
   "game_map": "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F",
   "size": [11, 9],
-  "wall_y": -1.5,
-  "back": [[0, 7, -1.5], [7, 11, -2.5]],
+  "wall_y": -2.0,
+  "back": [[0, 7, -2.0], [7, 11, -2.5]],
   "player_tile": [5, 4],
-  "notes": "Rows 0-1 are the back wall seen face-on over the kitchen (columns 0-6); over the stairs (columns 7-10) the sprite's wall comes a row further forward, so the back wall steps from Y = -1.5 to -2.5 (each half a tile into its last wall row, as in Brendan's room). y = null pushes a piece back against the wall at its x, \"wall\" puts a wall piece on it; turn is degrees about Z.",
+  "notes": "Rows 0-1 are the back wall seen face-on over the kitchen (columns 0-6); over the stairs (columns 7-10) the sprite's wall comes a row further forward, so the back wall steps from Y = -2.0 to -2.5. Over the kitchen it stands on row 2's back edge so the fridge, counter and dish cabinet reach into row 2, which the map blocks (row 3 is the first walkable one). y = null pushes a piece back against the wall at its x, \"wall\" puts a wall piece on it; turn is degrees about Z.",
   "pieces": [
     {"name": "brendans_house_1f_shell", "at": [0.0, 0.0, 0.0]},
     {"name": "fridge", "at": [0.5, null, 0.0]},

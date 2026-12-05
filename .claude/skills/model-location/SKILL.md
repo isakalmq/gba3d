@@ -76,9 +76,11 @@ From the arguments and the user's message:
   - On the GBA the top rows of an interior are the back wall seen face-on, so the 3D wall
     stands where the floor starts.
   - Heights: desk top 0.75, walls 2.5 high, pictures hung at about 1.6.
-  - Put the back wall half a tile into the last wall row (Brendan's room: Y = -1.5, not -2),
-    so the 3D player walking along the furniture stays clear of it. The GBA draws the player
-    over the furniture; a solid 3D figure seen from the game camera overlaps it instead.
+  - Put the back wall where the furniture against it ends on the edge of the first walkable
+    row (Brendan's room: Y = -1.1, so the TV ends at -2.0; the ground floors' kitchen: -2.0,
+    as row 2 is blocked there). The GBA draws the player over the furniture; a solid 3D
+    figure walking along it overlaps furniture that reaches into a walkable row, and floor
+    the map blocks looks walkable if nothing covers it.
 - **Reuse existing models first.** For each object, look through
   `tools/blender/interior/pieces/` and `godot/assets/interior/`, as well as
   `godot/assets/` for the Kenney and Quaternius models and the Littleroot house.

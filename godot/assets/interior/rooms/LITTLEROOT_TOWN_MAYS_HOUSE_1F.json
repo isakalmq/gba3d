@@ -5,7 +5,7 @@
     "image": "LITTLEROOT_TOWN_MAYS_HOUSE_1F_floor.png",
     "rect": [
       0.0,
-      1.5,
+      2.0,
       11.0,
       9.0
     ],
@@ -13,12 +13,12 @@
   },
   "pieces": [
     {"name": "mays_house_1f_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
-    {"name": "fridge", "position": [10.5, 0.0, 1.86], "yaw": 0},
-    {"name": "kitchen_counter", "position": [9.0, 0.0, 1.84], "yaw": 0},
-    {"name": "dish_cabinet", "position": [7.23, 0.0, 1.76], "yaw": 0},
-    {"name": "window", "position": [8.53, 0.0, 1.5], "yaw": 0},
-    {"name": "window", "position": [5.53, 0.0, 1.5], "yaw": 0},
-    {"name": "window", "position": [4.53, 0.0, 1.5], "yaw": 0},
+    {"name": "fridge", "position": [10.5, 0.0, 2.36], "yaw": 0},
+    {"name": "kitchen_counter", "position": [9.0, 0.0, 2.34], "yaw": 0},
+    {"name": "dish_cabinet", "position": [7.23, 0.0, 2.26], "yaw": 0},
+    {"name": "window", "position": [8.53, 0.0, 2.0], "yaw": 0},
+    {"name": "window", "position": [5.53, 0.0, 2.0], "yaw": 0},
+    {"name": "window", "position": [4.53, 0.0, 2.0], "yaw": 0},
     {"name": "stairs_up", "position": [2.5, 0.0, 2.5], "yaw": 0},
     {"name": "low_cabinet", "position": [8.0, 0.0, 4.5], "yaw": 0},
     {"name": "tv", "position": [6.5, 0.0, 4.5], "yaw": 0},

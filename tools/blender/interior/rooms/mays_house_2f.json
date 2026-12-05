@@ -2,7 +2,7 @@
   "map": "LittlerootTown_MaysHouse_2F",
   "game_map": "LITTLEROOT_TOWN_MAYS_HOUSE_2F",
   "size": [9, 8],
-  "wall_y": -1.5,
+  "wall_y": -1.1,
   "player_tile": [4, 3],
   "notes": "Brendan's room mirrored (x' = 9 - x), with May's variants of the clock, console, bed, desk and chair and her pink rug. See brendans_house_2f.json for the conventions.",
   "pieces": [
@@ -14,7 +14,7 @@
     {"name": "picture", "at": [6.5, "wall", 0.0], "note": "a map of Hoenn"},
     {"name": "desk_may", "at": [8.0, null, 0.0]},
     {"name": "pc", "at": [8.5, null, 0.75]},
-    {"name": "desk_chair_purple", "at": [8.5, -2.25, 0.0], "turn": 90, "note": "side-on in the sprite, facing west"},
+    {"name": "desk_chair_purple", "at": [8.5, -2.1, 0.0], "turn": 90, "note": "side-on in the sprite, facing west"},
     {"name": "bed_may", "at": [7.5, -5.0, 0.0]},
     {"name": "rug_pink", "at": [3.0, -5.0, 0.0]}
   ]

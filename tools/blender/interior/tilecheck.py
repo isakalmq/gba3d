@@ -86,7 +86,7 @@ events = {}                              # tile -> what the game does there
 for e in M.get("bg_events") or []:
     events.setdefault((e["x"], e["y"]), []).append(f"bg {e.get('script', e.get('type'))}")
 for e in M.get("coord_events") or []:
-    events.setdefault((e["x"], e["y"]), []).append(f"step {e.get('script')}")
+    events.setdefault((e["x"], e["y"]), []).append(f"step {e.get('script')} (a trigger; nothing to model)")
 for e in M.get("warp_events") or []:
     events.setdefault((e["x"], e["y"]), []).append(f"warp {e.get('dest_map')}")
 # object_events (people, item balls) are drawn by the game itself, not modelled here
@@ -112,13 +112,13 @@ def bounds(name):
             mx = [a["max"][i] * sc[i] + t[i] for i in range(3)]
             lo = [min(x, y, z) for x, y, z in zip(lo, mn, mx)]
             hi = [max(x, y, z) for x, y, z in zip(hi, mn, mx)]
-    return (lo[0], -hi[2]), (hi[0], -lo[2])   # glTF (x, y up, z) -> Blender (x, -z, y)
+    return (lo[0], -hi[2]), (hi[0], -lo[2]), lo[1]   # glTF (x, y up, z) -> Blender (x, -z, y); bottom
 
 
 def tiles_of(p):
     """The tiles a placed piece covers (by more than OVERHANG, or by half of a thin piece's
     own size), and its centre (column, row) in tile units."""
-    (x0, y0), (x1, y1) = bounds(p["name"])
+    (x0, y0), (x1, y1), _ = bounds(p["name"])
     s, t = p.get("scale", 1.0), math.radians(p["yaw"])
     pts = [(x * s, y * s) for x in (x0, x1) for y in (y0, y1)]
     pts = [(x * math.cos(t) - y * math.sin(t), x * math.sin(t) + y * math.cos(t)) for x, y in pts]
@@ -132,25 +132,37 @@ def tiles_of(p):
             oz = min(max(zs), r + 1) - max(min(zs), r)
             if ox > need_x - 1e-6 and oz > need_z - 1e-6 and 0 <= c < W and 0 <= r < H:
                 out.add((c, r))
-    return out, ((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2)
+    return out, ((min(xs) + max(xs)) / 2, (min(zs) + max(zs)) / 2), (min(xs), max(xs), min(zs), max(zs))
 
 
 G = json.load(open(os.path.join(ROOT, "godot/assets/interior/rooms", f"{R['game_map']}.json")))
 pieces = [(p, *tiles_of(p)) for p in G["pieces"] if not p["name"].endswith("_shell")]
 
+
+def gap(box, t):
+    """How far a piece's footprint is from tile t (0 if they touch)."""
+    x0, x1, z0, z1 = box
+    return math.hypot(max(t[0] - x1, x0 - t[0] - 1, 0), max(t[1] - z1, z0 - t[1] - 1, 0))
+
 print(f"{R['map']}: {W} x {H}")
 print("\nInteraction tiles (the piece that shows each must stand on it):")
 for t in sorted(events, key=lambda t: (t[1], t[0])):
-    on = [f"{p['name']} (centre {cx:.2f}, {cz:.2f})" for p, tl, (cx, cz) in pieces if t in tl]
+    on = [f"{p['name']} (centre {cx:.2f}, {cz:.2f})" for p, tl, (cx, cz), _ in pieces if t in tl]
     state = "blocked" if t in blocked else "walkable"
     print(f"  {t} {state:8s} {'; '.join(events[t])}")
-    print(f"      on it: {', '.join(on) if on else '-- nothing --'}")
+    if on:
+        print(f"      on it: {', '.join(on)}")
+    elif all("nothing to model" in e for e in events[t]):
+        continue
+    else:
+        near = sorted((gap(box, t), p["name"]) for p, _, _, box in pieces if gap(box, t) < 0.5)
+        print("      on it: -- nothing --" + (f" (nearest: {near[0][1]}, {near[0][0]:.2f} away)" if near else ""))
 
 print("\nFloor pieces on walkable tiles (fine for rugs, mats and chairs):")
 covered = set()
-for p, tl, _ in pieces:
+for p, tl, _, _ in pieces:
     covered |= tl
-    if p["position"][1] > 0.5:           # on a desk or a shelf
+    if p["position"][1] + bounds(p["name"])[2] * p.get("scale", 1.0) > 0.3:   # on a desk, a shelf or a wall
         continue
     walk = sorted(t for t in tl if t not in blocked)
     if walk:
