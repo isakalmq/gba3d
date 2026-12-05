@@ -207,7 +207,7 @@ tile each way. The screenshot is the whole map (240 x 224).
 | cardboard boxes | `cardboard_box.py` (`cardboard_box`, `cardboard_box_low` stacked 0.42 apart) | 0, 3; 9-10, 4; 12, 11 | |
 | the red-domed machine | `lab_machine.py` | 10-11, 6-7 | (11.0, -7.0, 0) |
 | equipment cabinets | `lab_equipment.py` | 12, 7 | (12.5, -7.5, 0) |
-| side desks with a notebook and a mug | `desk.py` (`lab_side_desk`), `mug.py` | 1 and 11, 10-11 | (1.5 / 11.5, -11.0, 0) |
+| side desks with a PC (turned to the chair) and a mug | `desk.py` (`lab_side_desk`), `pc.py`, `mug.py` | 1 and 11, 10-11 | (1.5 / 11.5, -11.0, 0) |
 | chairs | `desk_chair.py` (`dining_chair`, scale 1.2) | 4, 3; 2, 10; 10, 10 | |
 | potted plants | `potted_plant.py` (scale 1.25) | 2, 2; 12, 9; 3, 12 | |
 | exit mat | `rug.py` (`door_mat_red`) | 6-7, 12 | (7.0, -12.5, 0) |

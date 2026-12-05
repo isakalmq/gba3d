@@ -33,8 +33,8 @@ import kit  # noqa: E402
 # desk: Brendan's; desk_may: May's, its mirror image (the notebook on the left, the PC on
 # the right); lab_desk: the same desk with nothing on it, for Birch's lab (its PC, books
 # and papers are separate pieces); lab_side_desk: a narrow one standing end-on to the room
-# (0.9 x 1.9, its long side along Y) with a white notebook on its stand at the far end, as
-# on the lab's side desks (columns 1 and 11, rows 10-11; their mugs are separate). The lab's
+# (0.9 x 1.9, its long side along Y), bare, as on the lab's side desks (columns 1 and 11,
+# rows 10-11; their PCs, turned to face the chair, and mugs are separate pieces). The lab's
 # desks fill their tiles as the sprites do: deeper, with a deep apron, and the back desks
 # with the sprite's brown drawer unit hung under the right end (pedestal)
 D_STD = dict(mirror=False, notebook=True, size=(1.9, 0.6), drawer=True, nb=(0.5, 0.03), cover="#e2d559",
@@ -43,7 +43,7 @@ NAME, V = kit.variant({
     "desk": D_STD,
     "desk_may": dict(D_STD, mirror=True),
     "lab_desk": dict(D_STD, notebook=False, size=(1.9, 0.85), drawer=False, apron_lo=0.47, pedestal=True),
-    "lab_side_desk": dict(D_STD, size=(0.9, 1.9), drawer=False, nb=(0.0, 0.6), cover="#e4e4ea", apron_lo=0.47),
+    "lab_side_desk": dict(D_STD, size=(0.9, 1.9), drawer=False, notebook=False, apron_lo=0.47),
 })
 OUT, BLEND = kit.cli()
 kit.reset()
