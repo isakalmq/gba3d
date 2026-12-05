@@ -109,10 +109,6 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
   built from code by `tools/blender/littleroot_house.py` (`godot/assets/littleroot/`).
 - Tree: modelled for this project after a reference image, built from code by
   `tools/blender/nature/tree.py` (`godot/assets/nature/`); its textures are procedural.
-- Interior furniture (Brendan's room): modelled for this project after the GBA original,
-  built from code in `tools/blender/interior/pieces/` (`godot/assets/interior/`); its
-  textures were generated with OpenAI's image API (`tools/blender/interior/textures/`, the
-  prompt for each beside it).
 - Professor Birch's lab, trees, flower beds and signs: modelled for this project after the
   GBA originals, built from code in `tools/blender/overworld/` (`godot/assets/littleroot/`,
   `godot/assets/overworld/`).
