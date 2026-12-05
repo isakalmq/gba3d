@@ -36,6 +36,12 @@ godot/           the Godot project
   assets/interior/     interior furniture and room shells (built by tools/blender/interior/pieces/)
   assets/interior/rooms/  where each map's pieces stand (written by tools/blender/interior/room.py)
   src/GbaScreen.cs     the GBA's own screen (side panel; full-size in SCREEN mode)
+  src/GameWindow.cs    shared by the game's windows: font, sizes, frame, a list of choices
+  src/DialogueBox.cs   the game's dialogue in the client's own message box
+  src/StartMenu.cs     the game's start menu
+  src/WindowStyle.cs   window frame styles per game, and drawing them
+  assets/fonts/        Nunito (SIL OFL), the dialogue font
+  assets/ui/           window styles per game (written by tools/gen_window_styles.py)
   src/Hud.cs           status text
   src/Main.cs          builds the UI, switches views, command line
 ```
@@ -71,6 +77,70 @@ Changing maps is drawn the way the GBA shows it:
 To add 3D content, work in `World3D`: tiles come from `MapGrid` (rebuilt when
 `Host.GridVersion` changes, i.e. on map load or a runtime tile change), and people come
 from `Presentation.Tracks` (`GfxId` says which character).
+
+## Dialogue
+
+![The dialogue box and a yes/no menu in 3D](godot-dialogue.png)
+
+While the game shows a message, `DialogueBox` draws it over the stage (2D and 3D) instead
+of leaving it to the small GBA screen: `Snapshot.Text.Box()`, the page the game is printing,
+so the text types out at the game's own speed, pages turn when the game turns them and
+scrolled lines move up. It uses Nunito (a rounded sans, `assets/fonts/`, weight 650) at a
+size that follows the window, with the GBA's light drop shadow. When there's more text, the
+game's down arrow bobs just after the last character on the page, where the game's text
+printer stopped, while it waits for A: red with a dark outline, in the
+shape and colours of `graphics/fonts/down_arrow.png`. The last page waits without it, as on
+the GBA. A yes/no menu gets its own box above
+it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;
+the keyboard (Z, Space, 0-9) works as before. The yes/no box uses the dialogue box's frame
+(a styling choice: in Emerald it would follow the FRAME option), so the two match. Multichoice menus don't have their options in
+the snapshot yet, so they stay on the GBA screen.
+
+### Window styles
+
+The frames are drawn smooth, as rounded bands, but their colours and band widths come from
+the game's own frame graphics, so each looks like its GBA original. Games let the player
+pick a frame (Emerald's Options: FRAME, Type 1-20; FireRed/LeafGreen have one too), and
+they differ in what it changes. So the styles are per-game data,
+`assets/ui/windows_<game code>.json`, written by `tools/gen_window_styles.py` from the
+decomp's `graphics/text_window/`:
+
+- `styles`: one per frame (`frame_1` ... `frame_20`) plus any fixed ones (`message_box`):
+  bands from the outside in with their colour and width in GBA pixels on the side and
+  top edges, the page colour, and the text and shadow colours and the down arrow's fill and outline.
+- `dialogue` and `menus`: which style each kind of window uses, a style name or `"frame"`
+  for the player's choice. In Emerald the dialogue box is always the message box frame
+  (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);
+  a game whose choice styles its dialogue box says `"dialogue": "frame"`.
+
+For now every window the client draws (the dialogue, its yes/no box, the start menu) uses
+the dialogue style so they match, so the FRAME option has no visible effect; a window that
+should follow it would ask for the `Menu` kind.
+`WindowStyles.For(kind, frame)` picks the style; the frame is `Snapshot.WindowFrame` (read
+from the save's options), or `--window-frame N` to force one. `WindowStyle.Draw` paints any
+style into a rectangle, so native menus can reuse it. To support another game, generate
+its file the same way; without one, windows use a plain fallback frame.
+
+To regenerate (needs Pillow and a pokeemerald checkout):
+
+```bash
+python3 tools/gen_window_styles.py pokeemerald
+```
+
+## Start menu
+
+![The start menu in 3D](godot-start-menu.png)
+
+In `MENU` mode (the start menu is open), the world stays on the stage, frozen as the game
+freezes it, and `StartMenu` draws the menu in the top-right corner where the GBA has it: the
+items the game built (`Snapshot.Menu.Items`, with the player's name) and its cursor, in the
+same frame as the dialogue box. The keyboard drives the game's own menu (Enter opens and
+closes it, arrows, Z, X); clicking an item sends `Choose`. What an item opens (bag, party,
+Pokédex, save dialog…) still shows on the GBA screen. Coming back, the stage goes black
+while the field is rebuilt and then fades in with the menu already drawn (the snapshot keeps
+the menu through the fade), as on the GBA, rather than flashing the GBA screen and then the
+menu. In the demo, Enter opens the menu, BAG opens a stand-in bag screen (B to leave), and
+EXIT or X closes it; the fake has no screens behind the other items.
 
 ## Characters
 
@@ -224,6 +294,7 @@ Arguments after `--`:
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
 | `--3d` | start in the 3D view |
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
+| `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
 | `--gender 0\|1` | demo only: play as the boy (0) or the girl (1) |
 | `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds buttons like the keyboard, the rest are intents (scripting, tests) |
@@ -248,10 +319,11 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   dialogue, the battle fallback, map connections and the door into Brendan's house (walk
   up into it; inside, walk down on the mat to leave), and the stairs up to Brendan's room,
   with May's house (its mirror image) behind her door, all drawn with their furniture
-  models. Birch's lab has its furniture too, but the demo town has no door into it; it was
-  checked by starting the demo inside it. The client also loads libgbahost and rejects a
+  models, dialogue and yes/no menus in the client's own message box, and the start menu.
+  Birch's lab has its furniture too, but the demo town has no door into it; it was checked
+  by starting the demo inside it. The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
-- Not done: audio, native battle/menu UI, models for buildings outside Littleroot, and
-  models for NPCs outside Littleroot (they are capsules).
+- Not done: audio, native battle UI and the screens behind the start menu, models for
+  buildings outside Littleroot, and models for NPCs outside Littleroot (they are capsules).

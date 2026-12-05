@@ -12,6 +12,7 @@ public enum Mode
 {
     Overworld,   // player has control (moves with raw input); face/interact accepted
     Script,      // dialogue or cutscene; only text/menu intents accepted
+    Menu,        // a menu over the frozen overworld (the start menu): the world stays on screen; choose accepted
     Direct,      // bikes etc.: raw d-pad passthrough, client mirrors
     Screen,      // battle, menus, title...: show the GBA screen, raw buttons
     Transition,  // warps, fades, map loads: nothing accepted, wait
@@ -32,9 +33,33 @@ public sealed record PlayerInfo(
     bool HasRunningShoes, int ObjectSlot,
     int Gender = 0);       // gPlayerAvatar.gender: 0 = MALE (Brendan), 1 = FEMALE (May)
 
-public sealed record TextInfo(string Full, string Shown, bool Printing, bool Waiting);
+/// <summary>A field message. <paramref name="Full"/> is the whole message, <paramref name="Shown"/>
+/// what the game has printed of it so far (pages separated by a blank line, scrolled lines by a
+/// newline). <paramref name="Waiting"/>: the printer stopped for A/B at a page or scroll prompt
+/// (the game shows its down arrow).</summary>
+public sealed record TextInfo(string Full, string Shown, bool Printing, bool Waiting)
+{
+    /// <summary>What the message box holds now: the last <paramref name="lines"/> lines of the
+    /// page being printed. Gen 3 field message boxes hold two lines; a scroll prompt pushes the
+    /// top one out. While waiting at a prompt, the page before it.</summary>
+    public string Box(int lines = 2)
+    {
+        string s = Shown;
+        if (Waiting) s = s.EndsWith("\n\n") ? s[..^2] : s.EndsWith('\n') ? s[..^1] : s;
+        int page = s.LastIndexOf("\n\n", StringComparison.Ordinal);
+        if (page >= 0) s = s[(page + 2)..];
+        var all = s.Split('\n');
+        return string.Join('\n', all.Skip(Math.Max(0, all.Length - lines)));
+    }
+}
 
-public sealed record MenuInfo(string Kind, int Cursor, int Min, int Max);
+/// <summary>An open menu: <paramref name="Kind"/> is "yesno", "multichoice" or "start"; the
+/// cursor runs from <paramref name="Min"/> to <paramref name="Max"/>. <paramref name="Items"/> are
+/// the options' labels where the bridge knows them (empty for multichoice menus for now).</summary>
+public sealed record MenuInfo(string Kind, int Cursor, int Min, int Max)
+{
+    public IReadOnlyList<string> Items { get; init; } = Array.Empty<string>();
+}
 
 public sealed record BattleInfo(uint TypeFlags, int Outcome, int ActionCursor, int MoveCursor);
 
@@ -63,7 +88,11 @@ public sealed record Snapshot(
     // including when a warp changes the map.
     MapShift? MapShift = null,
     // The game's screen fade, for views to mirror over their own picture.
-    ScreenFade Fade = default)
+    ScreenFade Fade = default,
+    // The window frame the player chose in the options menu, from 0 (Emerald: "Type 1" to
+    // "Type 20"). Which of the game's windows it styles is up to the game: in Emerald, menus
+    // and yes/no boxes, but not the dialogue box.
+    int WindowFrame = 0)
 {
     public ObjectInfo? ObjectByLocalId(int localId) =>
         Objects.FirstOrDefault(o => o.LocalId == localId && !o.IsPlayer);
@@ -73,11 +102,18 @@ public static class SnapshotReader
 {
     static bool Bit(int v, int n) => ((v >> n) & 1) != 0;
 
-    /// <summary>Main callbacks that run while a map loads after a warp, with the screen
-    /// blacked out: CB2_LoadMap -> CB2_DoChangeMap -> CB2_LoadMap2 (the load itself, one long
-    /// call that runs over several frames) -> CB2_Overworld. Cave warps that change the Flash
-    /// level go through CB2_ChangeMapMain instead of straight to CB2_LoadMap2.</summary>
-    static readonly string[] MapLoadCallbacks = { "CB2_LoadMap", "CB2_DoChangeMap", "CB2_LoadMap2", "CB2_ChangeMapMain" };
+    /// <summary>Main callbacks that run while a map loads, with the screen blacked out. After a
+    /// warp: CB2_LoadMap -> CB2_DoChangeMap -> CB2_LoadMap2 (the load itself, one long call that
+    /// runs over several frames) -> CB2_Overworld. Cave warps that change the Flash level go
+    /// through CB2_ChangeMapMain instead of straight to CB2_LoadMap2. Coming back from a
+    /// full-screen menu (bag, party…) or a battle, the field reloads in CB2_ReturnToFieldLocal
+    /// (CB2_ReturnToFieldLink when linked), reached through CB2_ReturnToField or, back to the
+    /// start menu, CB2_ReturnToFieldWithOpenMenu.</summary>
+    static readonly string[] MapLoadCallbacks =
+    {
+        "CB2_LoadMap", "CB2_DoChangeMap", "CB2_LoadMap2", "CB2_ChangeMapMain",
+        "CB2_ReturnToField", "CB2_ReturnToFieldLocal", "CB2_ReturnToFieldLink", "CB2_ReturnToFieldWithOpenMenu",
+    };
 
     public static ObjectInfo? ReadObject(IMemory mem, EmeraldData d, int slot)
     {
@@ -111,9 +147,37 @@ public static class SnapshotReader
         return outp;
     }
 
+    /// <summary>data[0] of the first active task running <paramref name="func"/> (by convention
+    /// the task's step), or -1 if none is running.</summary>
+    public static int TaskStep(IMemory mem, EmeraldData d, uint func)
+    {
+        for (int i = 0; i < G.NumTasks; i++)
+        {
+            uint b = d.Sym["gTasks"] + (uint)(i * G.TaskSize);
+            if (mem.U8(b + 4) != 0 && (mem.U32(b) & ~1u) == func) return mem.S16(b + G.TaskData);
+        }
+        return -1;
+    }
+
+    /// <summary>Whether the dialogue frame is on BG0: its top-left corner tile in BG0's tilemap
+    /// buffer (sGpuBgConfigs2[0].tilemap). DrawDialogueFrame puts it there and
+    /// ClearDialogWindowAndFrame (HideFieldMessageBox: closemessage, release) clears it.</summary>
+    public static bool DialogueFrameShown(IMemory mem, EmeraldData d)
+    {
+        uint map = mem.U32(d.Sym["sGpuBgConfigs2"] + 4);
+        if (map is < 0x02000000 or >= 0x02040000) return false;
+        uint at = map + (uint)((d.Const["DLG_FRAME_CORNER_Y"] * 32 + d.Const["DLG_FRAME_CORNER_X"]) * 2);
+        int tile = mem.U16(at) & 0x3FF;
+        return tile >= d.Const["DLG_FRAME_TILE_FIRST"] && tile < d.Const["DLG_FRAME_TILE_END"];
+    }
+
+    /// <summary>The field message, while its box is on screen. sFieldMessageBoxMode says a
+    /// message is printing, but the game sets it back to hidden as soon as the text is out
+    /// (that's what waitmessage waits for), while the box stays up until the script closes
+    /// it, often after waiting for A; so the box counts as open while its frame is drawn.</summary>
     public static TextInfo? ReadText(IMemory mem, EmeraldData d)
     {
-        if (mem.U8(d.Sym["sFieldMessageBoxMode"]) == 0) return null;
+        if (mem.U8(d.Sym["sFieldMessageBoxMode"]) == 0 && !DialogueFrameShown(mem, d)) return null;
         uint buf = d.Sym["gStringVar4"];
         var raw = mem.Read(buf, 0x3E8);
         uint printer = d.Sym["sTextPrinters"];   // field messages print in window 0 = printer 0
@@ -124,8 +188,22 @@ public static class SnapshotReader
         string shown = active && cur >= buf && cur < buf + raw.Length
             ? GameText.Decode(raw, d.Charmap, (int)(cur - buf))
             : full;
-        // RENDER_STATE_WAIT = 1: waiting for A/B before the next page
-        return new TextInfo(full, shown, active, active && state == 1);
+        // RENDER_STATE_WAIT (1, a wait-for-button code), RENDER_STATE_CLEAR (2, after a page
+        // prompt) and RENDER_STATE_SCROLL_START (3, after a scroll prompt) all wait for A/B
+        return new TextInfo(full, shown, active, active && state is 1 or 2 or 3);
+    }
+
+    /// <summary>The start menu's items (sCurrentStartMenuActions, sNumStartMenuActions action
+    /// ids, labelled from the data) and its cursor (sStartMenuCursorPos).</summary>
+    static MenuInfo ReadStartMenu(IMemory mem, EmeraldData d, uint sb2)
+    {
+        int n = Math.Min((int)mem.U8(d.Sym["sNumStartMenuActions"]), 9);
+        var actions = mem.Read(d.Sym["sCurrentStartMenuActions"], n);
+        string name = sb2 is >= 0x02000000 and < 0x02040000
+            ? GameText.Decode(mem.Read(sb2 + (uint)d.Const["SAVEBLOCK2_PLAYER_NAME"], 8), d.Charmap) : "";
+        var items = actions.Select(a => a < d.StartMenuActions.Count
+            ? d.StartMenuActions[a].Replace("{PLAYER}", name) : $"#{a}").ToList();
+        return new MenuInfo("start", mem.U8(d.Sym["sStartMenuCursorPos"]), 0, Math.Max(0, n - 1)) { Items = items };
     }
 
     /// <summary>Whether the game had finished its work for the frame when the frame ended.
@@ -178,6 +256,9 @@ public static class SnapshotReader
         var tasks = ActiveTasks(mem, d);
         uint sb1 = mem.U32(S["gSaveBlock1Ptr"]);
         bool inWram = sb1 is >= 0x02000000 and < 0x02040000;
+        uint sb2 = mem.U32(S["gSaveBlock2Ptr"]);
+        int windowFrame = sb2 is >= 0x02000000 and < 0x02040000
+            ? (mem.U16(sb2 + (uint)d.Const["SAVEBLOCK2_OPTIONS"]) >> 3) & 0x1F : 0;
         int group = inWram ? mem.U8(sb1 + 4) : 0, num = inWram ? mem.U8(sb1 + 5) : 0;
         bool fieldLocked = mem.U8(S["sLockFieldControls"]) != 0;
         bool scriptRunning = mem.U8(S["sGlobalScriptContextStatus"]) != G.ScriptContextShutdown;
@@ -218,8 +299,27 @@ public static class SnapshotReader
         {
             if (!tasks.Contains(S[fn])) continue;
             uint m = S["sMenu"];
-            menu = new MenuInfo(kind, (sbyte)mem.U8(m + 2), (sbyte)mem.U8(m + 3), (sbyte)mem.U8(m + 4));
+            menu = new MenuInfo(kind, (sbyte)mem.U8(m + 2), (sbyte)mem.U8(m + 3), (sbyte)mem.U8(m + 4))
+                { Items = kind == "yesno" ? d.YesNo : Array.Empty<string>() };
         }
+        // The start menu: StartMenuTask builds and draws it, a step a frame, then switches to
+        // Task_ShowStartMenu. That sets gMenuCallback = HandleStartMenuInput on its first frame
+        // (step 0) and from then on runs it: HandleStartMenuInput while the list takes input,
+        // an item's callback (such as the save dialog's) once one is chosen. On step 0
+        // gMenuCallback still holds the last menu's callback, so that frame counts as open too.
+        bool startMenuBuilding = inOverworld && tasks.Contains(S["StartMenuTask"]);
+        int showStep = inOverworld ? TaskStep(mem, d, S["Task_ShowStartMenu"]) : -1;
+        bool startMenuTask = showStep >= 0;
+        uint menuCallback = mem.U32(S["gMenuCallback"]) & ~1u;
+        bool startMenuOpen = startMenuTask && (showStep == 0 || menuCallback == S["HandleStartMenuInput"]);
+        // A chosen item: HandleStartMenuInput puts the item's callback in gMenuCallback (and
+        // fades out for those with a screen of their own); the menu stays on the GBA screen
+        // until that callback runs, a frame later for EXIT, after the fade for the others.
+        bool startMenuChosen = startMenuTask && !startMenuOpen && d.StartMenuCallbacks.Contains(menuCallback);
+        // back from a screen it opened (bag, party…), the start menu is drawn as the field fades
+        // in, and takes input once the fade is done (TRANSITION until then)
+        bool startMenuFading = inOverworld && tasks.Contains(S["Task_WaitForFadeShowStartMenu"]);
+        if (startMenuOpen || startMenuFading || startMenuChosen) menu = ReadStartMenu(mem, d, inWram ? mem.U32(S["gSaveBlock2Ptr"]) : 0);
         BattleInfo? battle = cb2 == S["BattleMainCB2"]
             ? new BattleInfo(mem.U32(S["gBattleTypeFlags"]), mem.U8(S["gBattleOutcome"]),
                              mem.U8(S["gActionSelectionCursor"]), mem.U8(S["gMoveSelectionCursor"]))
@@ -229,8 +329,11 @@ public static class SnapshotReader
         Mode mode;
         if (inOverworld)
         {
-            if (tasks.Contains(S["StartMenuTask"])) { mode = Mode.Screen; screen = "start_menu"; }
+            if (startMenuOpen) { mode = Mode.Menu; screen = "start_menu"; }
+            else if (startMenuFading || startMenuChosen) { mode = Mode.Transition; screen = "start_menu"; }
             else if (fading) mode = Mode.Transition;
+            else if (startMenuTask) { mode = Mode.Screen; screen = "start_menu"; }   // save dialog etc.
+            else if (startMenuBuilding) { mode = Mode.Transition; screen = "start_menu"; }
             else if (!fieldLocked) mode = player is { OnBike: true } ? Mode.Direct : Mode.Overworld;
             else if (scriptRunning || text != null || menu != null) mode = Mode.Script;
             else mode = Mode.Transition;
@@ -242,6 +345,7 @@ public static class SnapshotReader
             text, menu, battle, fieldLocked, scriptRunning, fading, mem.U16(S["gMapHeader"] + 0x12),
             tasks.Select(d.CodeName).ToList(), MapLoaded: inOverworld,
             MapShift: ReadMapShift(mem, d, prev, inOverworld, group, num),
-            Fade: ReadFade(mem, d, inOverworld, loadingMap, prev));
+            Fade: ReadFade(mem, d, inOverworld, loadingMap, prev),
+            WindowFrame: windowFrame);
     }
 }

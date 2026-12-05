@@ -79,12 +79,56 @@ mode change ends any intent that can't continue:
 | `OVERWORLD` | `gMain.callback2 == CB2_Overworld`, field controls unlocked, on foot or surfing | `face`, `interact` |
 | `SCRIPT` | field controls locked and a script, message box or yes/no/multichoice menu is active | `advance_text`, `choose` |
 | `DIRECT` | on the Mach or Acro bike | raw input only (client mirrors) |
-| `SCREEN` | battle, start menu, bag, title, intro… (any other `callback2`) | raw input only; show the GBA screen |
-| `TRANSITION` | palette fade, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, or `CB2_ChangeMapMain` for cave warps), locked with nothing running | nothing; wait |
+| `MENU` | the start menu's list is open over the overworld (`Task_ShowStartMenu` running `HandleStartMenuInput`, or on its first step, which sets it); while `StartMenuTask` builds the menu it's `TRANSITION` | `choose` |
+| `SCREEN` | battle, bag, title, intro… (any other `callback2`), and the start menu's save dialog | raw input only; show the GBA screen |
+| `TRANSITION` | palette fade, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, `CB2_ChangeMapMain` for cave warps, and the `CB2_ReturnToField*` callbacks that rebuild the field after the bag, party and other screens), locked with nothing running | nothing; wait |
 
 `Press()` and raw input work in every mode. The player is moved with raw input (the
 d-pad, B to run), never by the bridge. Raw input in `OVERWORLD` cancels the running
 intent (`aborted: user_input`).
+
+## Dialogue text
+
+`Snapshot.Text` is the field message box (window 0's text printer reading `gStringVar4`):
+`Full` is the whole message, `Shown` what has been printed so far, so it grows a character
+at a time as the game prints. Page prompts (`\p`) decode as a blank line and scroll prompts
+(`\l`) as a newline. `Waiting` is set while the printer stops for A/B at a prompt
+(`RENDER_STATE_WAIT`, `_CLEAR` or `_SCROLL_START`), when the game shows its down arrow.
+`Text.Box()` is what the message box holds at that moment: the last two lines of the
+current page, which is what a client draws in place of the GBA's box.
+
+The text stays in the snapshot for as long as the box is on the GBA screen, not just while
+it prints. Emerald sets `sFieldMessageBoxMode` back to hidden the moment printing ends
+(`waitmessage` waits for that), but the box and its frame stay up until the script runs
+`release`, `releaseall` or `closemessage`. So the bridge also counts the box as open while
+its frame is drawn: the frame's top-left tile (`DLG_FRAME_CORNER_X/Y`) in BG0's tilemap
+buffer (`sGpuBgConfigs2[0].tilemap`) is one of the dialogue frame's tiles
+(`DLG_FRAME_TILE_FIRST`..`_END`). Without this the client's box vanished while the game's
+box still waited for A.
+
+`Snapshot.WindowFrame` is the window frame the player chose in the options (0-based; in
+Emerald `optionsWindowFrameType`, "Type 1" to "Type 20", from `gSaveBlock2Ptr`). The client
+styles its windows with it.
+
+## Menus
+
+`Snapshot.Menu` is the open menu: its `Kind` (`yesno`, `multichoice`, `start`), the cursor
+and its range, and `Items`, the options' labels where the bridge knows them. Yes/no labels
+come from the data (`gText_YesNo`). The start menu's items are the action ids the game built
+(`sCurrentStartMenuActions`, `sNumStartMenuActions` of them), labelled from the data
+(`start_menu_actions`, from `sStartMenuItems` and `src/strings.c`), with `{PLAYER}` replaced by
+the player's name from the save; its cursor is `sStartMenuCursorPos`, which the game keeps
+between openings. Choosing an item puts its callback in `gMenuCallback` (the callbacks are in
+the data too, `start_menu_callbacks`), and the menu stays on the GBA screen until that runs:
+a frame later for EXIT, after the fade-out for items with a screen of their own. The snapshot
+keeps the menu through that (`TRANSITION`), so it doesn't vanish early. Then the save dialog
+falls back to `SCREEN` for now, and the other screens are full screens of their own.
+
+Coming back from such a screen, the game rebuilds the field (`CB2_ReturnToFieldWithOpenMenu`,
+`TRANSITION`), redraws the menu, and fades in with it already open
+(`Task_WaitForFadeShowStartMenu`). The snapshot carries the start menu through that fade-in
+(mode `TRANSITION`, `Menu.Kind` "start"), so a client can draw it under the fade and it
+doesn't blink out and back in once the fade ends.
 
 ## Intents and how they end
 
@@ -96,7 +140,8 @@ Each intent ends `done` or `aborted` with a reason:
 - `Face(dir)` turns in place without stepping.
 - `AdvanceText(untilClosed: false)` presses A once. With `untilClosed: true` it keeps
   going, but stops when a menu appears so it never answers one by accident.
-- `Choose(i)` moves the yes/no or multichoice cursor and confirms; `Choose(-1)` presses B.
+- `Choose(i)` moves the yes/no, multichoice or start menu cursor and confirms;
+  `Choose(-1)` presses B (which also closes the start menu).
 - `Press(buttons, frames)` holds buttons for a number of frames.
 
 Other reasons: `script`, `screen:BattleMainCB2`, `transition` (the game took control),
@@ -149,13 +194,30 @@ checking first:
 4. Maps with weather that tints the palettes (rain, fog, …) fade in through the weather
    code rather than `gPaletteFade`, so `Fade` reads 0 there while the GBA screen is
    still dark.
+5. The start menu: that `gMenuCallback` holds `HandleStartMenuInput` (with the Thumb bit)
+   while the list is open, and that `sStartMenuCursorPos` follows the cursor. Before this,
+   the bridge looked for `StartMenuTask`, which only runs while the menu is being built, so
+   the open menu most likely read as `TRANSITION` on a real ROM.
+6. The dialogue frame check: that `sGpuBgConfigs2[0].tilemap` points at BG0's buffer and
+   that tile (0,14) holds the frame's corner (tile 0x201) while the box is up, in every
+   window frame type, and is cleared when the box closes.
+7. Returning from the bag or party: that the `CB2_ReturnToField*` callbacks and
+   `Task_WaitForFadeShowStartMenu` run as described above, with no frame of `SCREEN` or
+   `OVERWORLD` in between.
+8. Opening the start menu: `StartMenuTask` while it's built, then `Task_ShowStartMenu`, whose
+   `data[0]` (at +8 in `struct Task`) is 0 on the frame it sets `gMenuCallback`. On that
+   frame `gMenuCallback` still holds the last menu's callback, which used to read as the
+   save dialog (`SCREEN`) and flashed the GBA screen for a frame.
+9. Choosing an item: that `gMenuCallback` holds the item's callback from `sStartMenuItems`
+   (with the Thumb bit) until it runs, e.g. one frame of `StartMenuExitCallback` for EXIT.
 
 Run `bridge.tests` with `EMERALD_ROM` (and `EMERALD_STATE`) set (`RomTests.cs`), and
 compare the Godot client's status panel with the GBA screen beside it.
 
 ## Not done yet
 
-- Battle and menu intents. These screens currently use the SCREEN fallback.
+- Battle intents and the screens behind the start menu (bag, party, save dialog…). These
+  currently use the SCREEN fallback.
 - Multichoice option labels (only the cursor and count are read).
 - Sprite-level interpolation data for NPCs (the client gets tiles plus a `moving` flag).
 - Audio in the host.

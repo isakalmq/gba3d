@@ -59,14 +59,20 @@ kit.reset()
 # variant -> map size (columns, rows), the back wall as runs (x from, x to, Y of its face)
 # from west to east, the X of each stairs opening (centred on its tile) and the floor
 VARIANTS = {
-    "brendans_room_shell": dict(size=(9, 8), back=[(0, 9, -1.5)], stairs=[7.5], floor="boards"),
-    "mays_room_shell": dict(size=(9, 8), back=[(0, 9, -1.5)], stairs=[1.5], floor="boards"),
+    # each wall stands where the furniture against it ends on the edge of the first walkable
+    # row: the bedrooms' at Y = -1.1, so the TV and the GameCube stay on row 1 (row 2 is
+    # walkable); the ground floors' kitchen wall at -2.0, so the counter, fridge and dish
+    # cabinet reach into row 2, which the map blocks
+    "brendans_room_shell": dict(size=(9, 8), back=[(0, 9, -1.1)], stairs=[7.5], floor="boards"),
+    "mays_room_shell": dict(size=(9, 8), back=[(0, 9, -1.1)], stairs=[1.5], floor="boards"),
     # the sprite's back wall comes a tile further forward over the stairs (columns 7-10)
-    "brendans_house_1f_shell": dict(size=(11, 9), back=[(0, 7, -1.5), (7, 11, -2.5)], stairs=[8.5],
+    "brendans_house_1f_shell": dict(size=(11, 9), back=[(0, 7, -2.0), (7, 11, -2.5)], stairs=[8.5],
                                     floor="boards"),
-    "mays_house_1f_shell": dict(size=(11, 9), back=[(0, 4, -2.5), (4, 11, -1.5)], stairs=[2.5],
+    "mays_house_1f_shell": dict(size=(11, 9), back=[(0, 4, -2.5), (4, 11, -2.0)], stairs=[2.5],
                                 floor="boards"),
-    "birchs_lab_shell": dict(size=(13, 13), back=[(0, 13, -1.5)], stairs=[], floor="tiles"),
+    # the lab's wall stands further back (Y = -1.1) so its 0.85-deep desks fit on row 1, where
+    # the map blocks them, and leave row 2 walkable
+    "birchs_lab_shell": dict(size=(13, 13), back=[(0, 13, -1.1)], stairs=[], floor="tiles"),
     # the Pokémon Center (LAYOUT_POKEMON_CENTER_1F, shared by every town): its walls are
     # orange wood panels, a tile wide, between a white crown and a darker orange skirting
     "pokemon_center_1f_shell": dict(size=(14, 9), back=[(0, 14, -1.5)], stairs=[], floor="pc_dots",

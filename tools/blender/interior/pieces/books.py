@@ -12,9 +12,9 @@
 # The sprites: on the floor (columns 11-12, rows 2-3, and column 0, rows 10-11) a pile of
 # books lying flat, a blue one (#6363c6, a band of lighter squares across the top of its
 # cover) on top (here only on some piles, so they differ), the page edges below it white and lavender (#e7def7) and one red (#c64a42)
-# cover at the bottom. On the desks: a red book standing up
-# beside a sheet of paper (desk_papers) and a red book lying askew beside a blue one
-# standing up (desk_books). Here: hardcovers with cream page blocks set into their covers,
+# cover at the bottom. On the desks: a red book lying flat
+# beside a sheet of paper (desk_papers) and a red book lying askew beside a short stack of
+# blue books (desk_books). Here: hardcovers with cream page blocks set into their covers,
 # a lighter label band near the top of each cover. Plain colours, no textures.
 #
 # Units are tiles. Origin: middle of the footprint at the bottom (the floor, or the desk
@@ -71,18 +71,6 @@ def place(objs, m):
     return objs
 
 
-def standing(name, w, h, t, colour, x, y, lean=0.0, pages=pages_m):
-    """A book stood up on its bottom edge, its front cover facing -Y (as the sprites show
-    them), leaning back by `lean` degrees."""
-    objs = book(name, w, h, t, colour, pages)
-    # lying: cover up (+Z), top of the cover towards +Y. Stand it: rotate +90 about X so
-    # the cover faces -Y and the top points up; then lift so the bottom edge sits on z = 0.
-    m = (Matrix.Translation((x, y, 0)) @ Matrix.Rotation(math.radians(-lean), 4, "X")
-         @ Matrix.Translation((0, 0, h / 2)) @ Matrix.Rotation(math.radians(90), 4, "X")
-         @ Matrix.Translation((0, 0, -t / 2)))
-    return place(objs, m)
-
-
 def lying(name, w, h, t, colour, x, y, z, yaw=0.0, pages=pages_m):
     return place(book(name, w, h, t, colour, pages), Matrix.Translation((x, y, z)) @ Matrix.Rotation(math.radians(yaw), 4, "Z"))
 
@@ -136,28 +124,36 @@ if NAME in PILES:
     if NAME == "book_pile_askew":       # and a blue book leaning on its left side
         parts += leaning_on(PILES[NAME], 0.0, 0.0, "leaning", 0.46, 0.34, 0.06, "blue", -0.58, yaw=-6)
 elif NAME == "desk_papers":
-    # a few sheets fanned out on the left, a magnifying glass on them, a red book stood up
-    # on the right
-    for i, (dx, dy, yaw) in enumerate(((-0.17, -0.02, 8), (-0.14, 0.0, -6), (-0.15, -0.01, 18))):
+    # On the desk over columns 6-7 (origin on the line between them). The red book is one of
+    # the map's two "book" interactions, tile (7, 1), so it lies in that tile's middle (+0.5);
+    # the papers and the magnifying glass stay on column 6.
+    PX = -0.45                                          # the papers' middle
+    for i, (dx, dy, yaw) in enumerate(((-0.02, -0.02, 8), (0.01, 0.0, -6), (0.0, -0.01, 18))):
         s = kit.box_minmax(f"sheet{i}", (-0.105, -0.15, i * 0.0012), (0.105, 0.15, i * 0.0012 + 0.001), paper_m)
-        place([s], Matrix.Translation((dx, dy, 0)) @ Matrix.Rotation(math.radians(yaw), 4, "Z"))
+        place([s], Matrix.Translation((PX + dx, dy, 0)) @ Matrix.Rotation(math.radians(yaw), 4, "Z"))
         parts.append(s)
     for k in range(5):                                  # lines of writing on the top sheet
         ln = kit.box_minmax(f"line{k}", (-0.08, 0.09 - k * 0.04, 0.0036), (0.05 - (k % 2) * 0.03, 0.098 - k * 0.04, 0.0042),
                             ink_m)
-        place([ln], Matrix.Translation((-0.15, -0.01, 0)) @ Matrix.Rotation(math.radians(18), 4, "Z"))
+        place([ln], Matrix.Translation((PX, -0.01, 0)) @ Matrix.Rotation(math.radians(18), 4, "Z"))
         parts.append(ln)
-    lens = kit.cylinder("lens", 0.045, 0.006, (-0.13, -0.06, 0.008), glass_m, segments=24)
-    ring = kit.lathe("lens_rim", [(0.044, 0.004), (0.052, 0.004), (0.052, 0.014), (0.044, 0.014)], (-0.13, -0.06, 0),
+    LX = PX + 0.02                                      # the lens, on the papers
+    lens = kit.cylinder("lens", 0.045, 0.006, (LX, -0.06, 0.008), glass_m, segments=24)
+    ring = kit.lathe("lens_rim", [(0.044, 0.004), (0.052, 0.004), (0.052, 0.014), (0.044, 0.014)], (LX, -0.06, 0),
                      rim_m, segments=24)
-    handle = kit.cylinder("lens_handle", 0.011, 0.11, (-0.13 + 0.1, -0.06 - 0.06, 0.012), rim_m, segments=10, axis="X")
+    handle = kit.cylinder("lens_handle", 0.011, 0.11, (LX + 0.1, -0.06 - 0.06, 0.012), rim_m, segments=10, axis="X")
     handle.rotation_euler.z = math.radians(-31)
     kit.apply_transforms(handle)
     parts += [lens, ring, handle]
-    parts += standing("red", 0.27, 0.36, 0.06, "red", 0.17, 0.02, lean=6)
+    parts += lying("red", 0.27, 0.36, 0.06, "red", 0.5, 0.0, 0.0, yaw=7)
 else:  # desk_books
-    parts += lying("red", 0.3, 0.36, 0.06, "red", -0.2, -0.02, 0.0, yaw=-34)
-    parts += standing("blue", 0.27, 0.38, 0.065, "blue", 0.25, 0.04, lean=5, pages=pages2_m)
+    # On the desk over columns 8-9 (origin on the line between them). The red book lying
+    # askew is the map's other "book" interaction, tile (8, 1), so it lies in that tile's
+    # middle (-0.5); the stack of blue books beside it is only decoration, on column 9.
+    parts += lying("red", 0.3, 0.36, 0.06, "red", -0.5, -0.02, 0.0, yaw=-34)
+    p, _ = stack(((0.3, 0.38, 0.065, "blue", -4, 0.0, 0.0), (0.27, 0.36, 0.06, "blue", 9, 0.02, -0.01),
+                  (0.28, 0.37, 0.06, "blue", -11, -0.015, 0.015)), 0.45, 0.02)
+    parts += p
 
 ob = kit.join(parts, NAME)
 kit.export([ob], NAME, OUT, BLEND)
