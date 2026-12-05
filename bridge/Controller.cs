@@ -83,7 +83,8 @@ public sealed class Controller
     static bool Allowed(IntentKind k, Mode m) => k switch
     {
         IntentKind.Face or IntentKind.Interact => m == Mode.Overworld,
-        IntentKind.AdvanceText or IntentKind.Choose => m == Mode.Script,
+        IntentKind.AdvanceText => m == Mode.Script,
+        IntentKind.Choose => m is Mode.Script or Mode.Menu,
         _ => true,
     };
 
