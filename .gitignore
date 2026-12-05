@@ -6,13 +6,16 @@ bridge/obj/
 bridge.tests/bin/
 bridge.tests/obj/
 __pycache__/
-# textures Godot extracts from the interior GLBs on import (they are embedded in the GLBs)
+# textures Godot extracts from our GLBs on import (they are embedded in the GLBs)
 godot/assets/interior/*.jpg
 godot/assets/interior/*.png
 godot/assets/interior/*.jpg.import
 godot/assets/interior/*.png.import
-# ... and from the ledge kit
-godot/assets/outdoor/*.jpg
-godot/assets/outdoor/*.png
-godot/assets/outdoor/*.jpg.import
-godot/assets/outdoor/*.png.import
+godot/assets/overworld/*.jpg
+godot/assets/overworld/*.png
+godot/assets/overworld/*.jpg.import
+godot/assets/overworld/*.png.import
+godot/assets/littleroot/*.jpg
+godot/assets/littleroot/*.png
+godot/assets/littleroot/*.jpg.import
+godot/assets/littleroot/*.png.import

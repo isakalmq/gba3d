@@ -1,0 +1,133 @@
+#!/usr/bin/env python3
+"""Generate godot/assets/ui/windows_bpee.json, the client's window styles, from a
+pokeemerald checkout's window graphics.
+
+    python tools/gen_window_styles.py POKEEMERALD_DIR [-o godot/assets/ui/windows_bpee.json]
+
+Needs Pillow. The client draws its own smooth windows (DialogueBox, WindowStyle.cs) rather
+than the GBA's tiles, but takes their look from the game: for each frame it reads the
+colours a slice through the middle of the top edge and of the left edge crosses, from the
+outside in, and how wide each band is in GBA pixels. Patterns in ornate frames come out as
+stripes of their colours. The output holds only colours and widths, no game graphics.
+
+Which window uses which style is part of the file too, because games differ: Emerald's
+dialogue box always uses its own message box frame, and the player's FRAME option
+(Type 1-20) styles the standard windows (menus, yes/no). A game whose option styles the
+dialogue box would write "dialogue": "frame".
+"""
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+
+from PIL import Image
+
+FRAMES = 20                 # include/text_window.h: WINDOW_FRAMES_COUNT
+LINE_PX = 16                # a line of text in a field message (and menu row), in GBA pixels
+
+
+def hexcolor(pal: list[int], i: int) -> str:
+    return "#%02x%02x%02x" % tuple(pal[i * 3:i * 3 + 3])
+
+
+def runs(column: list[int]) -> list[tuple[int, int]]:
+    """Palette index runs from the outside in, without the transparent outside."""
+    out: list[tuple[int, int]] = []
+    for c in column:
+        if c == 0 and not out:
+            continue
+        if out and out[-1][0] == c:
+            out[-1] = (c, out[-1][1] + 1)
+        else:
+            out.append((c, 1))
+    return out
+
+
+def merge(side: list[tuple[int, int]], top: list[tuple[int, int]]) -> list[tuple[int, int, int]]:
+    """One list of bands (index, side width, top width) for both edges: bands the edges share
+    (longest common subsequence of their colours) line up, the others have width 0 on the
+    edge that lacks them."""
+    n, m = len(side), len(top)
+    L = [[0] * (m + 1) for _ in range(n + 1)]
+    for i in range(n - 1, -1, -1):
+        for j in range(m - 1, -1, -1):
+            L[i][j] = L[i + 1][j + 1] + 1 if side[i][0] == top[j][0] else max(L[i + 1][j], L[i][j + 1])
+    out, i, j = [], 0, 0
+    while i < n or j < m:
+        if i < n and j < m and side[i][0] == top[j][0]:
+            out.append((side[i][0], side[i][1], top[j][1])); i += 1; j += 1
+        elif j >= m or (i < n and L[i + 1][j] >= L[i][j + 1]):
+            out.append((side[i][0], side[i][1], 0)); i += 1
+        else:
+            out.append((top[j][0], 0, top[j][1])); j += 1
+    return out
+
+
+def arrow_colors(path: Path, pal: list[int]) -> tuple[str, str]:
+    """The text printer's down arrow (graphics/fonts/down_arrow.png): an outlined shape whose
+    pixels are indices into the text palette. Returns (fill, outline) in that palette."""
+    im = Image.open(path)
+    used = [im.getpixel((x, y)) for y in range(16) for x in range(im.width)]
+    outline = next(i for i in used if i != 0)              # the shape's first pixel is its edge
+    fill = max({i for i in used if i not in (0, outline)}, key=used.count)
+    return hexcolor(pal, fill), hexcolor(pal, outline)
+
+
+def style(img: Image.Image, side_col: list[int], top_col: list[int], ink: str, shadow: str,
+          arrow: tuple[str, str]) -> dict:
+    pal = img.getpalette()
+    side, top = runs(side_col), runs(top_col)
+    page = side[-1][0]                 # the edge ends in the window's fill
+    assert top[-1][0] == page, (side, top)
+    bands = merge(side[:-1], top[:-1])
+    return {
+        "bands": [{"color": hexcolor(pal, c), "side": s, "top": t} for c, s, t in bands],
+        "page": hexcolor(pal, page),
+        "ink": ink,
+        "shadow": shadow,
+        "arrow": arrow[0],             # the "more text" arrow: fill and outline
+        "arrow_outline": arrow[1],
+    }
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("pokeemerald", type=Path)
+    ap.add_argument("-o", "--out", type=Path, default=Path(__file__).resolve().parent.parent / "godot/assets/ui/windows_bpee.json")
+    args = ap.parse_args()
+    gfx = args.pokeemerald / "graphics/text_window"
+
+    # The message box (gMessageBox_Gfx, 7x2 tiles): tile 4 is the top edge, tile 7 the left
+    # edge (src/menu.c WindowFunc_DrawDialogueFrame). Its palette is also the text palette
+    # of field messages: 1 fill, 2 dark grey text, 3 its shadow.
+    mb = Image.open(gfx / "message_box.png")
+    px, pal = mb.load(), mb.getpalette()
+    ink, shadow = hexcolor(pal, 2), hexcolor(pal, 3)
+    arrow = arrow_colors(args.pokeemerald / "graphics/fonts/down_arrow.png", pal)
+    tile = lambda t: ((t % 7) * 8, (t // 7) * 8)
+    (tx, ty), (lx, ly) = tile(4), tile(7)
+    styles = {"message_box": style(mb, [px[lx + x, ly + 4] for x in range(8)] + [px[tx + 4, ty + 7]],
+                                   [px[tx + 4, ty + y] for y in range(8)], ink, shadow, arrow)}
+
+    # Frames 1-20 (sWindowFrames): 3x3 tiles, the middle tile is the window's inside.
+    for n in range(1, FRAMES + 1):
+        im = Image.open(gfx / f"{n}.png")
+        px = im.load()
+        styles[f"frame_{n}"] = style(im, [px[x, 12] for x in range(12)], [px[12, y] for y in range(12)], ink, shadow, arrow)
+
+    out = {
+        "_generated": "tools/gen_window_styles.py from pokeemerald graphics/text_window; do not edit",
+        "line_px": LINE_PX,
+        "dialogue": "message_box",     # a style name, or "frame": the player's FRAME option
+        "menus": "frame",
+        "frames": FRAMES,
+        "styles": styles,
+    }
+    args.out.parent.mkdir(parents=True, exist_ok=True)
+    args.out.write_text(json.dumps(out, indent=1) + "\n")
+    print(f"wrote {args.out}: {len(styles)} styles")
+
+
+if __name__ == "__main__":
+    main()

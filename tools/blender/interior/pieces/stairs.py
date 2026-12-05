@@ -1,6 +1,6 @@
-# The stairs down in Brendan's room (and May's, mirrored): the olive-gold wooden casing
-# round a doorway in the back wall and, behind it, a stairwell going down to the north,
-# built entirely from code:
+# The stairs in the Littleroot houses: the olive-gold wooden casing round a doorway in the
+# back wall and, behind it, a stairwell going down (the 2F rooms, `stairs`) or up (the 1F
+# floors, `--variant stairs_up`) to the north, built entirely from code:
 #
 #   blender -b --factory-startup -P tools/blender/interior/pieces/stairs.py
 #
@@ -42,6 +42,11 @@ if "--preview-wall" in sys.argv:
     del sys.argv[i:i + 2]
     os.makedirs(PREVIEW, exist_ok=True)
 OUT, BLEND = kit.cli()
+# stairs: down to the north (the 2F rooms); stairs_up: up to the north (the 1F floors),
+# the same casing round the same hole with the steps rising into the well under a flat
+# ceiling (the well stays below the wall top, where the shell's black panel starts)
+NAME, V = kit.variant({"stairs": dict(up=False), "stairs_up": dict(up=True)})
+UP = V["up"]
 
 # -- dimensions ----------------------------------------------------------------------------
 HW, OH, WALL_T = 0.7, 2.0, 0.2       # half-width and height of the hole, wall thickness
@@ -52,16 +57,23 @@ RISE, RUN = 0.19, 0.24
 SLOPE = RISE / RUN
 Y1 = 0.25                             # the first step down, just behind the wall: from the
                                       # game's steep camera the stairs then drop out of sight
-N = 7                                 # steps down; the last one is the bottom landing
+N = 8 if UP else 7                    # steps; the last one is the landing
 Y_END = 2.3                           # far end of the well (inner face of the end wall)
-Z_BOT = -1.55                         # bottom of everything
+Z_BOT = -0.12 if UP else -1.55        # bottom of everything
 SKIN = 0.05                           # thickness of the well's walls and ceiling
 STR = 0.03                            # stringer (side board) thickness
 D = Y_END - WALL_T                    # depth range the well textures cover
 
 
 def ceiling_z(y):
+    if UP:
+        return OH
     return OH if y <= Y1 else OH - SLOPE * (y - Y1)
+
+
+def step_top(k):
+    """Top of step k (k = 1 is the first step behind the threshold)."""
+    return RISE * k if UP else -RISE * k
 
 
 # -- colours (sampled from the sprite) -------------------------------------------------------
@@ -141,8 +153,10 @@ def well_texture(base_lin, rep, u_range, name, tw=512, th=1024, fade=(0.1, 0.62)
 
 
 frame_tex = _save(_l2s(recolour("stairs_wood.jpg", FRAME, 1.15)), "stairs_frame_wood")
+# going down the steps drop out of sight at once; going up, the sprite shows three or
+# four lit treads before the dark, so the wood fades later
 well_wood_tex = well_texture(recolour("stairs_wood.jpg", STEP, 1.2), 0.7, (-HW, HW), "stairs_well_wood",
-                             fade=(0.1, 0.62))
+                             fade=(0.55, 1.6) if UP else (0.1, 0.62))
 well_plaster_tex = well_texture(recolour("stairs_plaster.jpg", WALL), 1.0, (Z_BOT, OH + SKIN),
                                 "stairs_well_plaster", fade=(0.05, 0.85), grain_u=False)
 
@@ -267,10 +281,13 @@ piece(kit.box_minmax("block0", (-TX, 0.0, Z_BOT), (TX, Y1, -0.02), well_wood_m),
 for k in range(1, N + 1):
     y0 = Y1 + RUN * (k - 1)
     y1 = Y1 + RUN * k if k < N else Y_END
-    zt = -RISE * k
+    zt = step_top(k)
     blk = kit.box_minmax(f"block{k}", (-TX, y0, Z_BOT), (TX, y1, zt - 0.03), well_wood_m)
     piece(blk, "wood")
-    tread = kit.box_minmax(f"tread{k}", (-TX, y0, zt - 0.03), (TX, y1 + (0.025 if k < N else 0), zt),
+    # the rounded nosing overhangs the step below: towards the room going up
+    ny0 = y0 - 0.025 if UP else y0
+    ny1 = y1 + (0.025 if k < N and not UP else 0)
+    tread = kit.box_minmax(f"tread{k}", (-TX, ny0, zt - 0.03), (TX, ny1, zt),
                            well_wood_m, bevel=0.012, segments=3)
     piece(tread, "wood")
 
@@ -279,6 +296,10 @@ line_h = 0.13
 
 
 def stringer_outline():
+    if UP:      # a board rising with the steps, a little above their nosings
+        z_end = min(RISE + 0.10 + SLOPE * (Y_END - Y1), OH - 0.02)
+        y_top = Y1 + (z_end - RISE - 0.10) / SLOPE
+        return [(WALL_T, Z_BOT), (Y_END, Z_BOT), (Y_END, z_end), (y_top, z_end), (Y1, RISE + 0.10), (WALL_T, 0.10)]
     y_a = Y1 + (line_h - 0.10) / SLOPE - 0.0
     z_low = -RISE * N + 0.10
     y_b = Y1 + (line_h - z_low) / SLOPE
@@ -314,12 +335,18 @@ outer_faces_void(ce, lambda c, n: n.z > 0.3 or abs(n.x) > 0.9 or n.y > 0.9)
 # a handrail on the right wall, on two brackets
 RAIL_H = 0.85
 rx = IW - 0.07
-rail_pts = [(rx, y, RAIL_H - SLOPE * (y - Y1)) for y in (WALL_T + 0.1, Y1 + RUN * (N - 1) + 0.05)]
-rail_pts.append((rx, Y_END - 0.08, rail_pts[-1][2]))
+if UP:      # rising until it nearly meets the ceiling
+    rail_z = lambda y: RAIL_H + SLOPE * (y - Y1)
+    y_hi = Y1 + (OH - 0.12 - RAIL_H) / SLOPE
+    rail_pts = [(rx, y, rail_z(y)) for y in (WALL_T + 0.1, y_hi)]
+else:
+    rail_z = lambda y: RAIL_H - SLOPE * (y - Y1)
+    rail_pts = [(rx, y, rail_z(y)) for y in (WALL_T + 0.1, Y1 + RUN * (N - 1) + 0.05)]
+    rail_pts.append((rx, Y_END - 0.08, rail_pts[-1][2]))
 rail = kit.tube("rail", rail_pts, 0.024, well_wood_m, segments=16)
 piece(rail, "wood")
-for y in (Y1 + 0.35, Y1 + RUN * (N - 2)):
-    z = RAIL_H - SLOPE * (y - Y1) - 0.03
+for y in ((Y1 + 0.35, Y1 + 1.0) if UP else (Y1 + 0.35, Y1 + RUN * (N - 2))):
+    z = rail_z(y) - 0.03
     br = kit.cylinder(f"bracket{y:.2f}", 0.008, 0.07, (IW - 0.035, y, z), well_wood_m, segments=8, axis="X")
     piece(br, "wood")
 
@@ -338,6 +365,6 @@ if PREVIEW:
     bits.append(kit.box_minmax("w", (-HW, 0, OH), (HW, WALL_T, 2.42), wall_m))
     bits.append(kit.box_minmax("t", (-HW, -0.02, 2.42), (HW, WALL_T, 2.5), trim_m))
     wall = kit.join(bits, "preview_wall")
-    kit.export([stairs, wall], "stairs_preview", out=PREVIEW, blend=BLEND or "")
+    kit.export([stairs, wall], NAME + "_preview", out=PREVIEW, blend=BLEND or "")
 else:
-    kit.export([stairs], "stairs", out=OUT, blend=BLEND or "")
+    kit.export([stairs], NAME, out=OUT, blend=BLEND or "")

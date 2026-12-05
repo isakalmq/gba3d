@@ -1,5 +1,5 @@
 // What stands on the map, in terms a 3D view can dress: trees, flowers, signs, tall grass,
-// Littleroot's two houses, and ledges (Ledges.cs).
+// Littleroot's buildings (the two houses and Professor Birch's lab), and ledges (Ledges.cs).
 //
 // The GBA map only has metatile ids, so this knows which ids of the General tileset (the
 // primary tileset of Littleroot and most outdoor maps) draw trees, flowers and signs.
@@ -13,26 +13,35 @@
 // Tall grass comes from the metatile behavior instead (MB_*GRASS with encounters), so it
 // works in any tileset.
 //
-// Littleroot's houses are matched by their whole 5x5 block of metatiles (HouseDoorRight /
-// HouseDoorLeft, from data/layouts/LittlerootTown/map.bin). The ids are in the Petalburg
-// secondary tileset, which Littleroot shares with Oldale, Petalburg and Routes 101-103,
-// none of which has these blocks; a whole-block match on a General-tileset map is specific
-// enough without knowing the secondary tileset.
+// Littleroot's buildings are matched by their whole block of metatiles (Buildings: the
+// houses' 5x5 HouseDoorRight / HouseDoorLeft and the lab's 7x5 BirchsLab, from
+// data/layouts/LittlerootTown/map.bin). The ids are in the Petalburg secondary tileset,
+// which Littleroot shares with Oldale, Petalburg and Routes 101-103, none of which has these
+// blocks; a whole-block match on a General-tileset map is specific enough without knowing
+// the secondary tileset. These blocks are Emerald's; another game supplies its own table.
 using System.Collections.Generic;
 
 namespace Emerald.Bridge;
 
-public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House, Ledge }
+public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House, Lab, Ledge }
 
 /// <summary>A feature at map coordinates. Trees are anchored at their trunk's left tile and
-/// cover (X..X+1, Y-1..Y). Houses are anchored at the top-left of their 5x5 block and cover
-/// (X..X+4, Y..Y+4): the top row is roof the player walks behind, the other four are the
-/// building, with the door in the bottom row. A house is <paramref name="Mirrored"/> when its
-/// door is on the left (May's house), the mirror image of Brendan's. A ledge tile has the
-/// piece of the ridge it is (<paramref name="Ledge"/>) and its turn (<paramref name="Facing"/>:
-/// the way a run drops; see Ledges.Ports for corners). Everything else covers one tile.</summary>
+/// cover (X..X+1, Y-1..Y). Buildings (a house, the lab) are anchored at the top-left of their
+/// block and cover <see cref="MapFeatures.BlockSize"/> tiles from there: the top row is roof the
+/// player walks behind, the rows below are the building, with the door in the bottom row. A
+/// house is <paramref name="Mirrored"/> when its door is on the left (May's house), the mirror
+/// image of Brendan's. A ledge tile has the piece of the ledge it is (<paramref name="Ledge"/>)
+/// and its turn (<paramref name="Facing"/>: the way a run drops; see Ledges.Ports for corners).
+/// Everything else covers one tile.</summary>
 public readonly record struct MapFeature(FeatureKind Kind, int X, int Y, bool Mirrored = false,
                                          Dir Facing = Dir.None, LedgeShape Ledge = LedgeShape.Straight);
+
+/// <summary>A building found by its whole block of metatiles (by row, top row first).</summary>
+public sealed record BuildingBlock(FeatureKind Kind, int[,] Block, bool Mirrored = false)
+{
+    public int Width => Block.GetLength(1);
+    public int Height => Block.GetLength(0);
+}
 
 public static class MapFeatures
 {
@@ -64,10 +73,38 @@ public static class MapFeatures
     };
     public const int HouseSize = 5;
 
+    /// <summary>Professor Birch's lab (columns 3-9, rows 12-16 of Littleroot): the roof row with
+    /// the top of its vent, two more rows of roof, then the wall with the door in column 4 of
+    /// the bottom row.</summary>
+    public static readonly int[,] BirchsLab =
+    {
+        { 0x20C, 0x242, 0x243, 0x20D, 0x20D, 0x20D, 0x20E },
+        { 0x214, 0x24A, 0x24B, 0x215, 0x215, 0x215, 0x216 },
+        { 0x214, 0x215, 0x215, 0x215, 0x215, 0x215, 0x216 },
+        { 0x21E, 0x20F, 0x20F, 0x22C, 0x241, 0x22D, 0x21F },
+        { 0x226, 0x217, 0x217, 0x234, 0x249, 0x235, 0x227 },
+    };
+
+    /// <summary>The buildings Find looks for.</summary>
+    public static readonly BuildingBlock[] Buildings =
+    {
+        new(FeatureKind.House, HouseDoorRight),
+        new(FeatureKind.House, HouseDoorLeft, Mirrored: true),
+        new(FeatureKind.Lab, BirchsLab),
+    };
+
+    /// <summary>The tiles a feature covers from its anchor: a building's block, else one tile.</summary>
+    public static (int Width, int Height) BlockSize(FeatureKind kind)
+    {
+        foreach (var b in Buildings)
+            if (b.Kind == kind) return (b.Width, b.Height);
+        return (1, 1);
+    }
+
     static bool Matches(MapGrid g, int bx, int by, int[,] block)
     {
-        for (int j = 0; j < HouseSize; j++)
-        for (int i = 0; i < HouseSize; i++)
+        for (int j = 0; j < block.GetLength(0); j++)
+        for (int i = 0; i < block.GetLength(1); i++)
             if (!g.Defined(bx + i, by + j) || g.Metatile(bx + i, by + j) != block[j, i]) return false;
         return true;
     }
@@ -100,14 +137,11 @@ public static class MapFeatures
         bool general = General(g);
         int O = G.MapOffset;
         if (general)
-            for (int by = 0; by + HouseSize <= g.Height; by++)
-            for (int bx = 0; bx + HouseSize <= g.Width; bx++)
-            {
-                if (g.Metatile(bx, by) != HouseDoorRight[0, 0]) continue;
-                bool right = Matches(g, bx, by, HouseDoorRight);
-                if (!right && !Matches(g, bx, by, HouseDoorLeft)) continue;
-                outp.Add(new MapFeature(FeatureKind.House, bx - O, by - O, Mirrored: !right));
-            }
+            foreach (var b in Buildings)
+                for (int by = 0; by + b.Height <= g.Height; by++)
+                for (int bx = 0; bx + b.Width <= g.Width; bx++)
+                    if (g.Metatile(bx, by) == b.Block[0, 0] && Matches(g, bx, by, b.Block))
+                        outp.Add(new MapFeature(b.Kind, bx - O, by - O, b.Mirrored));
         for (int by = -margin; by < g.Height + margin; by++)
         for (int bx = -margin; bx < g.Width + margin; bx++)
         {
