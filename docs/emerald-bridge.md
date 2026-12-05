@@ -178,7 +178,10 @@ takes up tile rows, so a face drawn k rows deep stands k levels high. The solver
 2. relates regions by their cliffs: a south-facing face k rows deep is k levels, stairs k
    rows long climb k levels, a side face or a rim only says "higher" (by 1, unless
    something else says more). Stairs are walked, so where stairs join two regions they
-   win over faces between the same two (a face run can carry on into a neighbouring rock);
+   win over faces between the same two (a face run can carry on into a neighbouring rock).
+   Where faces between the same two regions disagree on their depth, each column votes once
+   and the most common depth wins, the smaller on a tie: a column can stack one face's end
+   over the next one's start and read twice as deep;
 3. treats everything else that touches (trees, blocked filler) as probably level with it;
 4. spreads levels from the sea (on a map at least 1/20 water, any body of 64+ water tiles
    is level 0; a pond on a mostly-land route is not, since it may lie above ground that
@@ -191,7 +194,8 @@ are blocked, so walkable tiles stay where the game has them), and stairs have a 
 a top level. A face whose top is hidden (it runs up behind a building or a tree, and down
 into another rock) takes the highest face beside it, so it stands with the rest of its wall
 rather than leaving a notch in it. `MapShape.ConflictTiles` lists faces whose height the
-result contradicts. How each map comes out is in `tools/mapcheck/results_bpee.txt` (below):
+result contradicts, counted against every cliff the map draws, including those the steps
+above set aside (so setting a reading aside never hides a conflict). How each map comes out is in `tools/mapcheck/results_bpee.txt` (below):
 Routes 101-104 come out right; mountain maps (Route 111, Mt. Pyre) and maps whose secondary
 tileset has no labels yet have conflicts, and are partly flat. Ledges
 stay flat for now, and bridges are level with what they cross.

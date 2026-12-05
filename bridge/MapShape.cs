@@ -29,6 +29,7 @@
 // how high a level is. Nothing here is specific to one game beyond the TileShapes it is given.
 using System;
 using System.Collections.Generic;
+using System.Linq;
 
 namespace Emerald.Bridge;
 
@@ -200,10 +201,27 @@ public sealed class MapShape
 
         // stairs are walked, so they say exactly how far apart the two grounds are; where stairs join
         // two regions, faces between the same two (which may run on into a neighbouring rock) yield
+        var drawn = cons.ToList();   // every cliff as drawn, for the conflicts below
         var stairPairs = new HashSet<(int, int)>();
         foreach (var (hi, lo, _, _, cell) in cons)
             if (shape[cell].Kind == ShapeKind.Stairs) stairPairs.Add((hi, lo));
         cons.RemoveAll(c => shape[c.cell].Kind != ShapeKind.Stairs && stairPairs.Contains((c.hi, c.lo)));
+
+        // where faces between the same two regions disagree on their depth, each column votes once and
+        // the most common depth wins (the smaller on a tie): a column can stack two faces (one's end
+        // over the next one's start) and read twice as deep
+        var votes = new Dictionary<(int hi, int lo), Dictionary<int, HashSet<int>>>();
+        foreach (var (hi, lo, k, known, cell) in cons)
+        {
+            if (!known || shape[cell].Kind != ShapeKind.Face) continue;
+            if (!votes.TryGetValue((hi, lo), out var byK)) votes[(hi, lo)] = byK = new();
+            if (!byK.TryGetValue(k, out var cols)) byK[k] = cols = new();
+            cols.Add(cell % W);
+        }
+        var depth = new Dictionary<(int, int), int>();
+        foreach (var (pair, byK) in votes)
+            depth[pair] = byK.OrderByDescending(e => e.Value.Count).ThenBy(e => e.Key).First().Key;
+        cons.RemoveAll(c => c.known && shape[c.cell].Kind == ShapeKind.Face && depth[(c.hi, c.lo)] != c.k);
 
         // 3. graph over regions; 4. spread heights from the largest region, cheapest evidence first
         var adj = new Dictionary<int, List<(int to, int delta, int cost)>>();
@@ -271,8 +289,9 @@ public sealed class MapShape
                 if (walkSize.ContainsKey(r)) floor = Math.Min(floor, h);
         if (floor == int.MaxValue) floor = 0;
 
+        // (against every cliff the map draws, including those the steps above set aside)
         var conflicts = new List<(int, int)>();
-        foreach (var (hi, lo, k, known, cell) in cons)
+        foreach (var (hi, lo, k, known, cell) in drawn)
             if (known && level[hi] - level[lo] != k) conflicts.Add((cell % W - G.MapOffset, cell / W - G.MapOffset));
 
         // cell levels: regions, then faces from their high side, stairs from both, the rest filled in
