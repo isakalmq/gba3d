@@ -216,22 +216,25 @@ her variants: `wall_clock_pink`, `game_console_orange`, `bed_may` (lavender stri
 
 ### Professor Birch's lab (LittlerootTown_ProfessorBirchsLab)
 
-13 x 13 tiles; the back wall is rows 0-1 (Y = -1.5) and the floor is beige tiles, two per
-tile each way. The screenshot is the whole map (240 x 224).
+13 x 13 tiles; the back wall is rows 0-1 and the floor is beige tiles, two per
+tile each way. The screenshot is the whole map (240 x 224). The wall stands at Y = -1.1, not
+-1.5 as in the houses, so the 0.85-deep back desks stay on row 1, which the map blocks, and
+row 2 stays walkable. Every placement below was checked against the map's collision and
+event tiles with `tilecheck.py`.
 
 | Piece | Script | Tiles (column, row) | Origin |
 |---|---|---|---|
 | room shell | `house_shell.py` (`birchs_lab_shell`) | | (0, 0, 0) |
-| bookshelf | `bookshelf.py` | 0-1, 1-2 | (1.0, wall - back, 0) |
-| two double-sided bookshelves, a box on each | `bookshelf.py` (`bookshelf_double`), `cardboard_box.py` | 0-1 and 2-3, 6-7 | (1.0 / 3.0, -7.4, 0) |
-| desk with the PC | `desk.py` (`lab_desk`), `pc.py` | 3-4, 2 | (4.0, wall - back, 0) |
-| desks with papers and books | `desk.py` (`lab_desk`), `books.py` (`desk_papers`, `desk_books`) | 6-7 and 8-9, 2 | (7.0 / 9.0, wall - back, 0) |
+| bookshelf | `bookshelf.py` | 0-1, 1 | (1.0, wall - back, 0) |
+| two double-sided bookshelves, a box on each | `bookshelf.py` (`bookshelf_double`), `cardboard_box.py` | 0-1 and 2-3, 6-7 | (1.0 / 3.0, -7.0, 0) |
+| desk with the PC | `desk.py` (`lab_desk`), `pc.py` | 3-4, 1 | (4.0, wall - back, 0) |
+| desks with papers and books | `desk.py` (`lab_desk`), `books.py` (`desk_papers`, `desk_books`) | 6-7 and 8-9, 1 (the readable books on 7 and 8) | (7.0 / 9.0, wall - back, 0) |
 | notes on the wall | `wall_notes.py` | on the wall over 7-8 | (8.0, wall, 0) |
 | piles of books | `books.py` (`book_pile`, `book_pile_tall`, `book_pile_low`, `book_pile_askew`; scale 1.15) | 11-12, 2-3 and 0, 10-11 | |
-| cardboard boxes | `cardboard_box.py` (`cardboard_box`, `cardboard_box_low` stacked 0.42 apart) | 0, 3; 9-10, 4; 12, 11 | |
+| cardboard boxes | `cardboard_box.py` (`cardboard_box`, `cardboard_box_low` stacked 0.42 apart) | 0, 2-3; 9-10, 4; 12, 11 | |
 | the red-domed machine | `lab_machine.py` | 10-11, 6-7 | (11.0, -7.0, 0) |
 | equipment cabinets | `lab_equipment.py` | 12, 7 | (12.5, -7.5, 0) |
-| side desks with a PC (turned to the chair) and a mug | `desk.py` (`lab_side_desk`), `pc.py`, `mug.py` | 1 and 11, 10-11 | (1.5 / 11.5, -11.0, 0) |
+| side desks with a PC (turned to the chair) and a mug | `desk.py` (`lab_side_desk`), `pc.py`, `mug.py` | 1 and 11, 9-11 (the PCs on 9-10) | (1.5 / 11.5, -10.5, 0) |
 | chairs | `desk_chair.py` (`dining_chair`, scale 1.2) | 4, 3; 2, 10; 10, 10 | |
 | potted plants | `potted_plant.py` (scale 1.25) | 2, 2; 12, 9; 3, 12 | |
 | exit mat | `rug.py` (`door_mat_red`) | 6-7, 12 | (7.0, -12.5, 0) |

@@ -58,7 +58,9 @@ VARIANTS = {
                                     floor="boards"),
     "mays_house_1f_shell": dict(size=(11, 9), back=[(0, 4, -2.5), (4, 11, -1.5)], stairs=[2.5],
                                 floor="boards"),
-    "birchs_lab_shell": dict(size=(13, 13), back=[(0, 13, -1.5)], stairs=[], floor="tiles"),
+    # the lab's wall stands further back (Y = -1.1) so its 0.85-deep desks fit on row 1, where
+    # the map blocks them, and leave row 2 walkable
+    "birchs_lab_shell": dict(size=(13, 13), back=[(0, 13, -1.1)], stairs=[], floor="tiles"),
 }
 NAME, V = kit.variant(VARIANTS)
 
