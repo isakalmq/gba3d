@@ -41,6 +41,7 @@ public sealed class FakeMapSpec
 public sealed class FakeEmerald : ICore
 {
     const uint Ewram = 0x02000000, Iwram = 0x03000000, Rom = 0x08000000;
+    const uint Bg0Map = 0x02010000;   // BG0's tilemap buffer (the game allocates it on its heap)
     const uint Sb1 = 0x02025A00, Sb2 = 0x02024A54, MapBuf = 0x02032000;
     const uint RomLayout = 0x08100000, RomTilesetS = 0x08100200, RomAttrP = 0x08101000, RomAttrS = 0x08102000;
     const uint RomBorder = 0x08100400;
@@ -122,15 +123,18 @@ public sealed class FakeEmerald : ICore
         }
     }
 
+    uint _fresh;   // buttons newly pressed this frame, for sequences that wait for one
+
     // -- the start menu ---------------------------------------------------------------
     // As the game runs it: Task_ShowStartMenu (here in task slot 1; slot 0 is the yes/no
     // menu) calls gMenuCallback, HandleStartMenuInput while the list takes input. The items
     // are action ids (MENU_ACTION_*): the fake's are an early game's, before the Pokédex
     // and PokéNav. Up/Down move the cursor with wrap-around, B or Start close the menu, A on
-    // EXIT closes it; the fake has no screens behind the other items, so A on them does
-    // nothing.
+    // EXIT closes it, and A on BAG opens a stand-in bag screen that B leaves, back to the
+    // start menu the way the game comes back (OpenBag). The fake has no screens behind the
+    // other items, so A on them does nothing.
     static readonly byte[] StartMenuItems = { 1, 2, 4, 5, 6, 7 };   // POKéMON BAG {PLAYER} SAVE OPTION EXIT
-    const byte ActionExit = 7;
+    const byte ActionBag = 2, ActionExit = 7;
     uint StartTask => S["gTasks"] + G.TaskSize;
     public bool StartMenuOpen => U8(StartTask + 4) != 0;
 
@@ -145,6 +149,43 @@ public sealed class FakeEmerald : ICore
         if (U8(S["sStartMenuCursorPos"]) >= StartMenuItems.Length) W8(S["sStartMenuCursorPos"], 0);
     }
 
+    /// <summary>BAG and back, as the game does it. HandleStartMenuInput swaps gMenuCallback for
+    /// the item's callback and fades out; the bag runs on its own screen. Leaving it goes
+    /// through CB2_ReturnToFieldWithOpenMenu to CB2_ReturnToFieldLocal, which reloads the field
+    /// behind the black screen (one long frame) and runs the field callback that rebuilds the
+    /// start menu (InitStartMenuStep, a step per frame); then ReturnToFieldOpenStartMenu fades
+    /// in from black and Task_WaitForFadeShowStartMenu waits for the fade before it starts
+    /// Task_ShowStartMenu again.</summary>
+    IEnumerable<bool> OpenBag()
+    {
+        W32(S["gMenuCallback"], 0);                                     // StartMenuBagCallback
+        BeginFade(0, 16);
+        yield return true;
+        while (StepFade()) yield return true;
+        W8(StartTask + 4, 0);                                           // the bag resets the tasks
+        ResetFade();
+        SetCallback2("CB2_BagMenuRun");
+        yield return true;
+        while ((_fresh & Keys.B) == 0) yield return true;               // in the bag until B
+        SetCallback2("CB2_ReturnToFieldWithOpenMenu");
+        yield return true;
+        SetCallback2("CB2_ReturnToFieldLocal");
+        yield return true;
+        yield return false;                                             // InitViewGraphics runs over
+        Write(S["sCurrentStartMenuActions"], StartMenuItems);           // InitStartMenuStep: build ...
+        W8(S["sNumStartMenuActions"], StartMenuItems.Length);
+        foreach (var f in Frames(5)) yield return f;                    // ... and draw, a step a frame
+        BeginFade(16, 0);                                               // ReturnToFieldOpenStartMenu
+        W32(StartTask, S["Task_WaitForFadeShowStartMenu"] | 1);
+        W8(StartTask + 4, 1);
+        LockControls(true);
+        SetCallback2("CB2_Overworld");
+        yield return true;
+        while (StepFade()) yield return true;
+        W32(StartTask, S["Task_ShowStartMenu"] | 1);                    // the fade is done
+        W32(S["gMenuCallback"], S["HandleStartMenuInput"] | 1);
+    }
+
     void CloseStartMenu()
     {
         W8(StartTask + 4, 0);
@@ -156,7 +197,12 @@ public sealed class FakeEmerald : ICore
         int n = U8(S["sNumStartMenuActions"]), cur = U8(S["sStartMenuCursorPos"]);
         if ((fresh & Keys.Up) != 0) W8(S["sStartMenuCursorPos"], (cur + n - 1) % n);
         else if ((fresh & Keys.Down) != 0) W8(S["sStartMenuCursorPos"], (cur + 1) % n);
-        else if ((fresh & Keys.A) != 0) { if (U8(S["sCurrentStartMenuActions"] + (uint)cur) == ActionExit) CloseStartMenu(); }
+        else if ((fresh & Keys.A) != 0)
+        {
+            byte action = U8(S["sCurrentStartMenuActions"] + (uint)cur);
+            if (action == ActionExit) CloseStartMenu();
+            else if (action == ActionBag) Start(OpenBag());
+        }
         else if ((fresh & (Keys.B | Keys.Start)) != 0) CloseStartMenu();
     }
 
@@ -185,6 +231,7 @@ public sealed class FakeEmerald : ICore
         Write(0x080000AC, "BPEE"u8.ToArray());
         W32(S["gSaveBlock1Ptr"], Sb1);
         W32(S["gSaveBlock2Ptr"], Sb2);
+        W32(S["sGpuBgConfigs2"] + 4, Bg0Map);
         W32(S["gMain"], S["CB1_Overworld"] | 1);
         W32(S["gMain"] + 4, S["CB2_Overworld"] | 1);
         W8(S["sGlobalScriptContextStatus"], G.ScriptContextShutdown);
@@ -386,6 +433,7 @@ public sealed class FakeEmerald : ICore
         enc.Add(0xFF);
         Write(S["gStringVar4"], enc.ToArray());
         W8(S["sFieldMessageBoxMode"], 2);
+        DrawDialogueFrame(true);
         uint p = S["sTextPrinters"];
         W32(p, S["gStringVar4"]);
         W8(p + 0x1B, 1);
@@ -401,13 +449,38 @@ public sealed class FakeEmerald : ICore
         {
             uint cur = U32(p);
             byte c = U8(cur);
-            if (c == 0xFF) { W8(p + 0x1B, 0); return; }   // the end: the printer finishes
+            if (c == 0xFF)
+            {
+                // the end: the printer finishes, and Task_DrawFieldMessage sets the box mode
+                // back to hidden although the box stays up; a msgbox with a question shows its
+                // yes/no menu now (message, waitmessage, yesnobox)
+                W8(p + 0x1B, 0);
+                W8(S["sFieldMessageBoxMode"], 0);
+                if (_menuPending) { _menuPending = false; OpenMenu(); }
+                return;
+            }
             W32(p, cur + 1);
             if (c == 0xFB) { W8(p + 0x1C, 2); return; }   // RENDER_STATE_CLEAR: wait for A/B
         } while (fast);
     }
 
-    void CloseText() { W8(S["sFieldMessageBoxMode"], 0); W8(S["sTextPrinters"] + 0x1B, 0); }
+    /// <summary>HideFieldMessageBox (closemessage, release): the mode, the printer and the frame.</summary>
+    void CloseText()
+    {
+        W8(S["sFieldMessageBoxMode"], 0);
+        W8(S["sTextPrinters"] + 0x1B, 0);
+        DrawDialogueFrame(false);
+    }
+
+    /// <summary>DrawDialogueFrame / ClearDialogWindowAndFrame on BG0's tilemap buffer: only the
+    /// top-left corner tile (DLG_WINDOW_BASE_TILE_NUM + 1, palette 15), which is what the bridge reads.</summary>
+    void DrawDialogueFrame(bool on)
+    {
+        uint at = Bg0Map + (uint)((_d.Const["DLG_FRAME_CORNER_Y"] * 32 + _d.Const["DLG_FRAME_CORNER_X"]) * 2);
+        W16(at, on ? (_d.Const["DLG_FRAME_TILE_FIRST"] + 1) | 15 << 12 : 0);
+    }
+
+    public bool DialogueFrameShown => SnapshotReader.DialogueFrameShown(this, _d);
 
     void OpenMenu()
     {
@@ -425,6 +498,7 @@ public sealed class FakeEmerald : ICore
     void Simulate(uint fresh, uint held)
     {
         uint pa = S["gPlayerAvatar"];
+        _fresh = fresh;
         if (_sequence != null)
         {
             if (_sequence.MoveNext()) { _finished = _sequence.Current; return; }
@@ -451,7 +525,7 @@ public sealed class FakeEmerald : ICore
             }
             return;
         }
-        if (U8(S["sFieldMessageBoxMode"]) != 0)
+        if (DialogueFrameShown)
         {
             uint p = S["sTextPrinters"];
             bool pressed = (fresh & (Keys.A | Keys.B)) != 0;
@@ -460,11 +534,7 @@ public sealed class FakeEmerald : ICore
                 if (U8(p + 0x1C) == 0) PrintText(fast: pressed);
                 else if (pressed) W8(p + 0x1C, 0);         // next page
             }
-            else if (pressed)
-            {
-                if (_menuPending) { _menuPending = false; OpenMenu(); }
-                else { CloseText(); Lock(false); }
-            }
+            else if (pressed) { CloseText(); Lock(false); }   // waitbuttonpress, then release
             return;
         }
         if (U8(S["sLockFieldControls"]) != 0) return;

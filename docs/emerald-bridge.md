@@ -81,7 +81,7 @@ mode change ends any intent that can't continue:
 | `DIRECT` | on the Mach or Acro bike | raw input only (client mirrors) |
 | `MENU` | the start menu's list is open over the overworld (`Task_ShowStartMenu` running `HandleStartMenuInput`) | `choose` |
 | `SCREEN` | battle, bag, title, intro… (any other `callback2`), and the start menu's save dialog | raw input only; show the GBA screen |
-| `TRANSITION` | palette fade, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, or `CB2_ChangeMapMain` for cave warps), locked with nothing running | nothing; wait |
+| `TRANSITION` | palette fade, map load (`CB2_LoadMap` → `CB2_DoChangeMap` → `CB2_LoadMap2`, `CB2_ChangeMapMain` for cave warps, and the `CB2_ReturnToField*` callbacks that rebuild the field after the bag, party and other screens), locked with nothing running | nothing; wait |
 
 `Press()` and raw input work in every mode. The player is moved with raw input (the
 d-pad, B to run), never by the bridge. Raw input in `OVERWORLD` cancels the running
@@ -97,6 +97,15 @@ at a time as the game prints. Page prompts (`\p`) decode as a blank line and scr
 `Text.Box()` is what the message box holds at that moment: the last two lines of the
 current page, which is what a client draws in place of the GBA's box.
 
+The text stays in the snapshot for as long as the box is on the GBA screen, not just while
+it prints. Emerald sets `sFieldMessageBoxMode` back to hidden the moment printing ends
+(`waitmessage` waits for that), but the box and its frame stay up until the script runs
+`release`, `releaseall` or `closemessage`. So the bridge also counts the box as open while
+its frame is drawn: the frame's top-left tile (`DLG_FRAME_CORNER_X/Y`) in BG0's tilemap
+buffer (`sGpuBgConfigs2[0].tilemap`) is one of the dialogue frame's tiles
+(`DLG_FRAME_TILE_FIRST`..`_END`). Without this the client's box vanished while the game's
+box still waited for A.
+
 `Snapshot.WindowFrame` is the window frame the player chose in the options (0-based; in
 Emerald `optionsWindowFrameType`, "Type 1" to "Type 20", from `gSaveBlock2Ptr`). The client
 styles its windows with it.
@@ -111,6 +120,12 @@ come from the data (`gText_YesNo`). The start menu's items are the action ids th
 the player's name from the save; its cursor is `sStartMenuCursorPos`, which the game keeps
 between openings. The save dialog and the other things an item opens leave `MENU`: those
 with a screen of their own fade to it, and the save dialog falls back to `SCREEN` for now.
+
+Coming back from such a screen, the game rebuilds the field (`CB2_ReturnToFieldWithOpenMenu`,
+`TRANSITION`), redraws the menu, and fades in with it already open
+(`Task_WaitForFadeShowStartMenu`). The snapshot carries the start menu through that fade-in
+(mode `TRANSITION`, `Menu.Kind` "start"), so a client can draw it under the fade and it
+doesn't blink out and back in once the fade ends.
 
 ## Intents and how they end
 
@@ -180,6 +195,12 @@ checking first:
    while the list is open, and that `sStartMenuCursorPos` follows the cursor. Before this,
    the bridge looked for `StartMenuTask`, which only runs while the menu is being built, so
    the open menu most likely read as `TRANSITION` on a real ROM.
+6. The dialogue frame check: that `sGpuBgConfigs2[0].tilemap` points at BG0's buffer and
+   that tile (0,14) holds the frame's corner (tile 0x201) while the box is up, in every
+   window frame type, and is cleared when the box closes.
+7. Returning from the bag or party: that the `CB2_ReturnToField*` callbacks and
+   `Task_WaitForFadeShowStartMenu` run as described above, with no frame of `SCREEN` or
+   `OVERWORLD` in between.
 
 Run `bridge.tests` with `EMERALD_ROM` (and `EMERALD_STATE`) set (`RomTests.cs`), and
 compare the Godot client's status panel with the GBA screen beside it.

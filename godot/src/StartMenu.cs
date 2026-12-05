@@ -15,14 +15,16 @@ public partial class StartMenu : GameWindow
     public override void _Process(double delta)
     {
         var s = Session.Snapshot;
-        _menu = s.Mode == Mode.Menu && s.Menu is { Kind: "start", Items.Count: > 0 } m ? m : null;
+        // also while the field fades back in with the menu on it (TRANSITION): the fade
+        // overlay is drawn over this, so the menu fades in with the world as on the GBA
+        _menu = s.Mode is Mode.Menu or Mode.Transition && s.Menu is { Kind: "start", Items.Count: > 0 } m ? m : null;
         Visible = _menu != null;
         if (_menu == null) return;
         UpdateStyle();
         QueueRedraw();
     }
 
-    public override bool _HasPoint(Vector2 point) => Visible && _box.HasPoint(point);
+    public override bool _HasPoint(Vector2 point) => Visible && Session.Snapshot.Mode == Mode.Menu && _box.HasPoint(point);
 
     public override void _GuiInput(InputEvent ev)
     {

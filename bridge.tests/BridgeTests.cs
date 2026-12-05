@@ -462,6 +462,57 @@ public class BridgeTests
     }
 
     [Fact]
+    public void TextStaysUntilTheBoxCloses()
+    {
+        var (fake, host) = Make(npcs: new[] { new FakeNpc(1, 1, 0, Text: "Hi there.") });
+        host.RunIntent(Intent.Interact(1));
+        Assert.NotNull(host.RunUntil(r => r.Snapshot.Text is { Printing: false }, 60));
+        // as in the game: the box mode is back to hidden once the text is out, but the box
+        // stays up until A
+        Assert.Equal(0, fake.U8(EmeraldData.Load().Sym["sFieldMessageBoxMode"]));
+        Assert.True(fake.DialogueFrameShown);
+        for (int i = 0; i < 30; i++) host.Step(0);
+        var t = host.Snapshot.Text;
+        Assert.NotNull(t);
+        Assert.Equal("Hi there.", t!.Box());
+        Assert.Equal(Mode.Script, host.Snapshot.Mode);
+        host.RunIntent(Intent.AdvanceText());
+        host.Step(0);
+        Assert.Null(host.Snapshot.Text);
+        Assert.False(fake.DialogueFrameShown);
+        Assert.Equal(Mode.Overworld, host.Snapshot.Mode);
+    }
+
+    [Fact]
+    public void ComingBackFromTheBagReopensTheStartMenuWithoutFlicker()
+    {
+        var (_, host) = Make();
+        host.Step(Keys.Start);
+        host.Step(0);
+        host.Step(Keys.Down);                                        // BAG
+        host.Step(0);
+        host.Step(Keys.A);
+        Assert.NotNull(host.RunUntil(r => r.Snapshot.Screen == "CB2_BagMenuRun", 60));
+        Assert.Equal(Mode.Screen, host.Snapshot.Mode);
+
+        var seen = new List<Snapshot>();
+        seen.Add(host.Step(Keys.B).Snapshot);
+        for (int i = 0; i < 80; i++) seen.Add(host.Step(0).Snapshot);
+        // from the bag straight to a black load and a fade-in, then the menu: never the
+        // overworld, never back to a full screen, and no going back and forth
+        var modes = seen.Select(s => s.Mode).ToList();
+        Assert.DoesNotContain(Mode.Screen, modes.Skip(1));
+        Assert.DoesNotContain(Mode.Overworld, modes);
+        int menuAt = modes.IndexOf(Mode.Menu);
+        Assert.True(menuAt > 0);
+        Assert.All(modes.Skip(menuAt), m => Assert.Equal(Mode.Menu, m));
+        Assert.All(modes.Skip(1).Take(menuAt - 1), m => Assert.Equal(Mode.Transition, m));
+        // the menu is there as soon as anything of the field shows, as on the GBA
+        Assert.All(seen.Where(s => s.Fade.Amount < 1), s => Assert.Equal("start", s.Menu?.Kind));
+        Assert.Equal(1, host.Snapshot.Menu!.Cursor);                 // still on BAG
+    }
+
+    [Fact]
     public void RawInputCancelsARunningIntent()
     {
         var (_, host) = Make();

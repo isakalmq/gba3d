@@ -31,6 +31,13 @@ SYMBOLS = [
     # the start menu (src/start_menu.c): open while Task_ShowStartMenu runs HandleStartMenuInput
     "Task_ShowStartMenu", "gMenuCallback", "HandleStartMenuInput",
     "sStartMenuCursorPos", "sNumStartMenuActions", "sCurrentStartMenuActions",
+    # coming back to the field from a full-screen menu or a battle: the field reloads behind
+    # a black screen (CB2_ReturnToField*), then fades in; the start menu reopens once the
+    # fade is done (Task_WaitForFadeShowStartMenu, then Task_ShowStartMenu)
+    "CB2_ReturnToField", "CB2_ReturnToFieldLocal", "CB2_ReturnToFieldLink", "CB2_ReturnToFieldWithOpenMenu",
+    "Task_WaitForFadeShowStartMenu", "CB2_BagMenuRun",
+    # BG tilemap buffers (src/bg.c struct BgConfig2: the buffer pointer at +4, 0x10 per BG)
+    "sGpuBgConfigs2",
 ]
 
 CONSTANTS = {
@@ -43,6 +50,14 @@ CONSTANTS = {
     # optionsWindowFrameType:5, ...)
     "SAVEBLOCK2_OPTIONS": 0x14,
     "SAVEBLOCK2_PLAYER_NAME": 0x00,
+    # src/menu.c: the dialogue frame's tiles (DLG_WINDOW_BASE_TILE_NUM up to the standard
+    # frame's STD_WINDOW_BASE_TILE_NUM), and where its top-left corner lies on BG0: window 0
+    # (sStandardTextBox_WindowTemplates) is at tile (2, 15), and WindowFunc_DrawDialogueFrame
+    # puts the corner 2 tiles left of it and 1 above
+    "DLG_FRAME_TILE_FIRST": 0x200,
+    "DLG_FRAME_TILE_END": 0x214,
+    "DLG_FRAME_CORNER_X": 0,
+    "DLG_FRAME_CORNER_Y": 14,
 }
 
 

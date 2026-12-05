@@ -102,11 +102,18 @@ public static class SnapshotReader
 {
     static bool Bit(int v, int n) => ((v >> n) & 1) != 0;
 
-    /// <summary>Main callbacks that run while a map loads after a warp, with the screen
-    /// blacked out: CB2_LoadMap -> CB2_DoChangeMap -> CB2_LoadMap2 (the load itself, one long
-    /// call that runs over several frames) -> CB2_Overworld. Cave warps that change the Flash
-    /// level go through CB2_ChangeMapMain instead of straight to CB2_LoadMap2.</summary>
-    static readonly string[] MapLoadCallbacks = { "CB2_LoadMap", "CB2_DoChangeMap", "CB2_LoadMap2", "CB2_ChangeMapMain" };
+    /// <summary>Main callbacks that run while a map loads, with the screen blacked out. After a
+    /// warp: CB2_LoadMap -> CB2_DoChangeMap -> CB2_LoadMap2 (the load itself, one long call that
+    /// runs over several frames) -> CB2_Overworld. Cave warps that change the Flash level go
+    /// through CB2_ChangeMapMain instead of straight to CB2_LoadMap2. Coming back from a
+    /// full-screen menu (bag, party…) or a battle, the field reloads in CB2_ReturnToFieldLocal
+    /// (CB2_ReturnToFieldLink when linked), reached through CB2_ReturnToField or, back to the
+    /// start menu, CB2_ReturnToFieldWithOpenMenu.</summary>
+    static readonly string[] MapLoadCallbacks =
+    {
+        "CB2_LoadMap", "CB2_DoChangeMap", "CB2_LoadMap2", "CB2_ChangeMapMain",
+        "CB2_ReturnToField", "CB2_ReturnToFieldLocal", "CB2_ReturnToFieldLink", "CB2_ReturnToFieldWithOpenMenu",
+    };
 
     public static ObjectInfo? ReadObject(IMemory mem, EmeraldData d, int slot)
     {
@@ -140,9 +147,25 @@ public static class SnapshotReader
         return outp;
     }
 
+    /// <summary>Whether the dialogue frame is on BG0: its top-left corner tile in BG0's tilemap
+    /// buffer (sGpuBgConfigs2[0].tilemap). DrawDialogueFrame puts it there and
+    /// ClearDialogWindowAndFrame (HideFieldMessageBox: closemessage, release) clears it.</summary>
+    public static bool DialogueFrameShown(IMemory mem, EmeraldData d)
+    {
+        uint map = mem.U32(d.Sym["sGpuBgConfigs2"] + 4);
+        if (map is < 0x02000000 or >= 0x02040000) return false;
+        uint at = map + (uint)((d.Const["DLG_FRAME_CORNER_Y"] * 32 + d.Const["DLG_FRAME_CORNER_X"]) * 2);
+        int tile = mem.U16(at) & 0x3FF;
+        return tile >= d.Const["DLG_FRAME_TILE_FIRST"] && tile < d.Const["DLG_FRAME_TILE_END"];
+    }
+
+    /// <summary>The field message, while its box is on screen. sFieldMessageBoxMode says a
+    /// message is printing, but the game sets it back to hidden as soon as the text is out
+    /// (that's what waitmessage waits for), while the box stays up until the script closes
+    /// it, often after waiting for A; so the box counts as open while its frame is drawn.</summary>
     public static TextInfo? ReadText(IMemory mem, EmeraldData d)
     {
-        if (mem.U8(d.Sym["sFieldMessageBoxMode"]) == 0) return null;
+        if (mem.U8(d.Sym["sFieldMessageBoxMode"]) == 0 && !DialogueFrameShown(mem, d)) return null;
         uint buf = d.Sym["gStringVar4"];
         var raw = mem.Read(buf, 0x3E8);
         uint printer = d.Sym["sTextPrinters"];   // field messages print in window 0 = printer 0
@@ -271,7 +294,10 @@ public static class SnapshotReader
         // while the list takes input (an item's callback, such as the save dialog, replaces it).
         bool startMenuTask = inOverworld && tasks.Contains(S["Task_ShowStartMenu"]);
         bool startMenuOpen = startMenuTask && (mem.U32(S["gMenuCallback"]) & ~1u) == S["HandleStartMenuInput"];
-        if (startMenuOpen) menu = ReadStartMenu(mem, d, inWram ? mem.U32(S["gSaveBlock2Ptr"]) : 0);
+        // back from a screen it opened (bag, party…), the start menu is drawn as the field fades
+        // in, and takes input once the fade is done (TRANSITION until then)
+        bool startMenuFading = inOverworld && tasks.Contains(S["Task_WaitForFadeShowStartMenu"]);
+        if (startMenuOpen || startMenuFading) menu = ReadStartMenu(mem, d, inWram ? mem.U32(S["gSaveBlock2Ptr"]) : 0);
         BattleInfo? battle = cb2 == S["BattleMainCB2"]
             ? new BattleInfo(mem.U32(S["gBattleTypeFlags"]), mem.U8(S["gBattleOutcome"]),
                              mem.U8(S["gActionSelectionCursor"]), mem.U8(S["gMoveSelectionCursor"]))
@@ -282,6 +308,7 @@ public static class SnapshotReader
         if (inOverworld)
         {
             if (startMenuOpen) { mode = Mode.Menu; screen = "start_menu"; }
+            else if (startMenuFading) { mode = Mode.Transition; screen = "start_menu"; }
             else if (fading) mode = Mode.Transition;
             else if (startMenuTask) { mode = Mode.Screen; screen = "start_menu"; }   // save dialog etc.
             else if (!fieldLocked) mode = player is { OnBike: true } ? Mode.Direct : Mode.Overworld;

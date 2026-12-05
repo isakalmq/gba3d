@@ -131,7 +131,10 @@ freezes it, and `StartMenu` draws the menu in the top-right corner where the GBA
 items the game built (`Snapshot.Menu.Items`, with the player's name) and its cursor, in the
 same frame as the dialogue box. The keyboard drives the game's own menu (Enter opens and
 closes it, arrows, Z, X); clicking an item sends `Choose`. What an item opens (bag, party,
-Pokédex, save dialog…) still shows on the GBA screen. In the demo, Enter opens the menu, and
+Pokédex, save dialog…) still shows on the GBA screen. Coming back, the stage goes black
+while the field is rebuilt and then fades in with the menu already drawn (the snapshot keeps
+the menu through the fade), as on the GBA, rather than flashing the GBA screen and then the
+menu. In the demo, Enter opens the menu, BAG opens a stand-in bag screen (B to leave), and
 EXIT or X closes it; the fake has no screens behind the other items.
 
 ## Characters
