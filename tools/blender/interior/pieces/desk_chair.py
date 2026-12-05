@@ -1,5 +1,7 @@
 # The orange desk chair in Brendan's room (pushed in at the desk on column 0, row 2), as a
-# model for the 3D layer, built entirely from code:
+# model for the 3D layer, built entirely from code. Variants: desk_chair_purple (May's
+# room) and dining_chair (lime green: round the 1F tables and in Birch's lab), the same
+# chair the GBA draws in other colours (--variant NAME):
 #
 #   blender -b --factory-startup -P tools/blender/interior/pieces/desk_chair.py
 #
@@ -29,9 +31,21 @@ import kit  # noqa: E402
 
 kit.reset()
 
-# -- materials ---------------------------------------------------------------------------
-FABRIC = kit.material("chair_fabric", tex="chair_fabric.jpg", bump=1.2, rough=0.88)
-PIPING = kit.material("chair_piping", base="#c9783f", rough=0.7)
+# -- variants and materials ------------------------------------------------------------
+# desk_chair: Brendan's marigold chair (the fabric texture's own colour); the others are the
+# same chair in another colour (fabric: the sprite's lit top, piping: its shade)
+NAME, V = kit.variant({
+    "desk_chair": dict(fabric=None, piping="#c9783f"),
+    "desk_chair_purple": dict(fabric="#bda5e7", piping="#947bb5"),   # May's room
+    "dining_chair": dict(fabric="#b5ff6b", piping="#8cc64a"),        # the 1F tables, the lab
+})
+if V["fabric"] is None:
+    FABRIC = kit.material("chair_fabric", tex="chair_fabric.jpg", bump=1.2, rough=0.88)
+else:
+    _grey = kit.neutral_texture("chair_fabric.jpg")
+    FABRIC = kit.material("chair_fabric", tex=_grey, tint=kit.matched_tint(_grey, V["fabric"]), bump=1.2,
+                          rough=0.88)
+PIPING = kit.material("chair_piping", base=V["piping"], rough=0.7)
 FRAME = kit.material("chair_frame", base="#52526b", rough=0.42, metal=0.25)
 RUBBER = kit.material("chair_rubber", base="#2c2c36", rough=0.85)
 
@@ -180,4 +194,4 @@ deform(bp, back_shape)
 parts.append(bp)
 
 chair = kit.join(parts, "desk_chair")
-kit.export([chair], "desk_chair")
+kit.export([chair], NAME)

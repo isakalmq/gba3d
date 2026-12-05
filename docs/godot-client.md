@@ -250,8 +250,12 @@ with their position in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], a
 tiles) and their turn about Y. When the grid is rebuilt, `World3D` looks for the map's
 room file. If there is one, it places the pieces, draws no tile boxes, makes the background
 black (the dark around a room) and dims the sun and ambient light to `IndoorLight`. At
-0.55, the floor and rug of Brendan's room come out close to the GBA's colours. The
-collision, warps and people still come from the game as everywhere else.
+0.55, the floor and rug of Brendan's room come out close to the GBA's colours. A piece may
+have a uniform `scale`. If the room file has a `floor_shade` (an image and the floor's
+rectangle), `World3D` multiplies the floor by it: contact shadows and wear baked in Blender,
+as the GBA draws shadows into its floor tiles, since the Compatibility renderer has no
+ambient occlusion. The collision, warps and people still come from the game as everywhere
+else.
 
 The room files are written by the interior tooling, not by hand:
 
@@ -307,8 +311,10 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   client running against the demo, in 2D and 3D, with keyboard-style movement,
   dialogue, the battle fallback, map connections and the door into Brendan's house (walk
   up into it; inside, walk down on the mat to leave), and the stairs up to Brendan's room,
-  drawn with its furniture models, dialogue and yes/no menus in the client's own
-  message box, and the start menu. The client also loads libgbahost and rejects a
+  with May's house (its mirror image) behind her door, all drawn with their furniture
+  models, dialogue and yes/no menus in the client's own message box, and the start menu.
+  Birch's lab has its furniture too, but the demo town has no door into it; it was checked
+  by starting the demo inside it. The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.
 - Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
   bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.

@@ -856,7 +856,8 @@ public sealed class FakeEmerald : ICore
     /// Route 101 has tall grass with wild encounters. Brendan's house (the left one) has a
     /// door: walk up into it to go inside, and down on the mat to come back out. The stairs
     /// at the top right lead up to Brendan's room, laid out like the real one (9 x 8: the
-    /// desk, console and TV against the back wall, the bed, the stairs back down).</summary>
+    /// desk, console and TV against the back wall, the bed, the stairs back down). May's house
+    /// (the right one) is its mirror image, with its own door, stairs and room.</summary>
     public static FakeEmerald Demo(int gender = 0)
     {
         var house = new FakeMapSpec
@@ -890,6 +891,19 @@ public sealed class FakeEmerald : ICore
                 "_________",
             },
             Group = 1, Num = 1, Indoor = true,   // LITTLEROOT_TOWN_BRENDANS_HOUSE_2F
+        };
+        // May's house: Brendan's mirrored, as in the real game
+        static string[] Mirror(string[] rows) => rows.Select(r => new string(r.Reverse().ToArray())).ToArray();
+        var maysHouse = new FakeMapSpec
+        {
+            Rows = Mirror(house.Rows),
+            Group = 1, Num = 2, Indoor = true,   // LITTLEROOT_TOWN_MAYS_HOUSE_1F
+            Npcs = { new FakeNpc(1, 4, 3, Gfx: 129, Text: "Hello there!\fStand on the mat and walk down to go back out.") },
+        };
+        var maysRoom = new FakeMapSpec
+        {
+            Rows = Mirror(room.Rows),
+            Group = 1, Num = 3, Indoor = true,   // LITTLEROOT_TOWN_MAYS_HOUSE_2F
         };
         var route = new FakeMapSpec
         {
@@ -949,6 +963,10 @@ public sealed class FakeEmerald : ICore
         house.Warps[(4, 7)] = new FakeWarp(town, 5, 8);   // the mat -> out of the front door
         house.Warps[(8, 1)] = new FakeWarp(room, 7, 2);   // the stairs up -> in front of the stairs down
         room.Warps[(7, 1)] = new FakeWarp(house, 8, 2);   // the stairs down -> in front of the stairs up
+        town.Warps[(14, 8)] = new FakeWarp(maysHouse, 6, 7);    // May's front door and the same again, mirrored
+        maysHouse.Warps[(6, 7)] = new FakeWarp(town, 14, 8);
+        maysHouse.Warps[(2, 1)] = new FakeWarp(maysRoom, 1, 2);
+        maysRoom.Warps[(1, 1)] = new FakeWarp(maysHouse, 2, 2);
         return new FakeEmerald(town, (8, 9), gender: gender);
     }
 }

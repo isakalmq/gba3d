@@ -15,8 +15,11 @@ preview.py    renders one GLB for review: the game's camera, a three-quarter vie
 texgen.py     generates a texture with OpenAI's image API, optionally following reference
               images, and writes the prompt beside it (textures/<name>.json)
 room.py       puts a room together from a room file and renders it next to the GBA screen
+build.sh      rebuilds every piece (or the ones named) and all their variants
 pieces/       one script per model, each writing godot/assets/interior/<piece>.glb; pieces
-              are shared between rooms, so check here before modelling something new
+              are shared between rooms, so check here before modelling something new.
+              A script can build variants (kit.variant): May's bed is bed.py with
+              --variant bed_may, the lab's desks are desk.py's lab_desk and lab_side_desk
 rooms/        one file per map: its size and where each piece stands
 textures/     generated textures and their prompts; the GLBs embed them
 ```
@@ -28,7 +31,11 @@ blender -b --factory-startup -P tools/blender/interior/preview.py -- godot/asset
     --ref crop.png [--wall] [--views game,hero,front,top,side]               # -> /tmp/bed/sheet.png
 blender -b --factory-startup -P tools/blender/interior/room.py -- tools/blender/interior/rooms/brendans_house_2f.json \
     /tmp/room --ref screenshot.png [--views game,hero,top] [--percent 50]   # -> /tmp/room/sheet.png
+    # (--views map: the game camera's angle pulled back to frame a map bigger than the screen)
 python3 tools/blender/interior/texgen.py tools/blender/interior/textures/bed_sheet.jpg "prompt" --ref crop.png
+blender -b --factory-startup -P tools/blender/interior/pieces/bed.py -- --variant list       # -> variants: bed bed_may
+blender -b --factory-startup -P tools/blender/interior/pieces/bed.py -- --variant bed_may    # -> bed_may.glb
+tools/blender/interior/build.sh [bed desk ...]                                               # everything, every variant
 ```
 
 ## Style
@@ -55,7 +62,11 @@ across. Detail beyond that never shows, and only costs memory and download size.
 
 A whole room should stay under about 100k triangles and 100 draw surfaces (one per mesh
 and material). `kit.export` prints each piece's triangles and materials. Fewer curve
-segments and bevel segments are the cheapest saving.
+segments and bevel segments are the cheapest saving. Draw surfaces add up fastest in rooms
+full of small props, one per colour: give a prop's plain colours one `kit.Palette` (a
+tiny image with a cell per colour, each part's UVs on its colour's cell), as the lab's
+bookshelves, books and boxes do, and keep separate materials for what needs its own
+roughness (glass, a glossy dome) or a texture.
 
 ## Conventions
 
@@ -79,7 +90,64 @@ segments and bevel segments are the cheapest saving.
 A room file (`rooms/<map>.json`) gives the map's size in tiles, the map's name as the
 bridge has it (`game_map`), the Y of the back wall's face, the tile the player stands on
 for the game view and each piece with its position (`"at": [x, y, z]`, `y: null` to push
-it back against the wall, `y: "wall"` for a piece hung on or set into the wall) and turn about Z.
+it back against the wall, `y: "wall"` for a piece hung on or set into the wall), its turn
+about Z and, optionally, a uniform `scale` (for a shared piece that one room wants bigger:
+the lab's chairs, plants and book piles fill their tiles as the sprites do).
+
+### Interaction tiles
+
+Be extra careful with any object the player can interact with. The game decides what
+happens by tile, not by what is drawn, so the 3D model has to stand on the same tile as
+the event or the player presses A at a book that is a tile away.
+
+- Before placing anything, read the map in the pokeemerald decomp:
+  - `data/maps/<Map>/map.json`: `bg_events` (signs, PCs, books, bookshelves, machines,
+    hidden items), `object_events` (people, item balls) and `coord_events` (step
+    triggers). Each has an `x`, `y` tile.
+  - `data/layouts/<Layout>/map.bin`: collision per tile, `(value >> 10) & 3`, nonzero is
+    blocked.
+  - The tiles' behaviours (the metatile's attributes in its tileset). Many interactions
+    are behaviours, not events: in the houses the TVs (`MB_TELEVISION`), the Hoenn map
+    (`MB_REGION_MAP`) and the stairs have no `bg_events` at all.
+- Centre the part of the piece that shows the interaction on its event tile: the book
+  you read, the PC screen, the machine. A piece spanning two tiles (the lab's desks)
+  carries its interactive item off-centre, on the event tile; decoration stays off
+  neighbouring event tiles so it isn't mistaken for the thing you interact with.
+- Write the tiles into the room file: an `interactions` note listing every event and its
+  tile, and a `note` on each placement that shows one (see `rooms/birchs_lab.json`).
+- Floor pieces go on blocked tiles and walkable tiles stay clear.
+- Check it all with `tilecheck.py` after `room.py --game`:
+  `python3 tools/blender/interior/tilecheck.py tools/blender/interior/rooms/<room>.json --fetch`.
+  It reads the events, collision and behaviours from the decomp (a checkout given by
+  `--decomp` or `$POKEEMERALD`, or files `--fetch` downloads into a cache) and lists each
+  interaction tile with the pieces on it, floor pieces on walkable tiles and blocked tiles
+  with nothing on them. An interaction tile with nothing on it is a bug; the others are
+  for judgement (chairs, rugs and mats stand on walkable tiles).
+- Mind the GBA's 3/4 view: a sprite's top is drawn a row above the tile it stands on,
+  and a whole-map capture with a grid can be offset by a tile. Trust the decomp's numbers
+  over the picture, and check the top (`map`) view against them.
+
+### Filling the tiles
+
+The GBA draws every object's top and front to fill its tiles. From the game camera (60
+degrees down) a piece's height shows at half its size, so pieces modelled at true scale
+cover about half the screen area their sprites do and a room looks empty. Make pieces fill
+their footprint: closed fronts instead of open legs where the sprite shows them (the lab
+desks' deep apron and drawer unit), boxes and cabinets nearly a tile across, shelves a
+little taller than the player.
+
+### Floor shading
+
+The GBA draws shadows into its floor tiles: grey bands along the walls and under the
+furniture. Godot's Compatibility renderer has no ambient occlusion, so `room.py` bakes it:
+ambient occlusion on the floor from everything placed (Cycles), softened and boosted so it
+reaches out about as far as the GBA's bands (about 0.85 of the floor's brightness by a
+wall, as on the GBA), with faint mottling and a few scuffs so the tile textures don't
+repeat cleanly. It is 32 px per tile, greyscale, and multiplied over the floor:
+`World3D` draws it as an unshaded multiply quad just above the floor (`floor_shade` in the
+game room file), and the renders here lay it over the floor the same way. `--game` writes
+it as `godot/assets/interior/rooms/<game_map>_floor.png`; `--no-shade` skips it. The
+tuning is at the top of the bake in `room.py` (`SHADE_*`).
 
 To put a room in the game, write its placements for Godot, then import:
 
@@ -90,23 +158,26 @@ make godot GODOT=godot
 ```
 
 `World3D` then draws that map with its furniture instead of tile boxes (see
-`docs/godot-client.md`, "Rooms"). Run `--game` again whenever a piece's size changes,
-because pieces against the wall are placed by their depth.
+`docs/godot-client.md`, "Rooms"). Run `--game` again whenever a piece's size or place
+changes, because pieces against the wall are placed by their depth and the floor shading
+is baked from the pieces.
 
 ### Brendan's room (LittlerootTown_BrendansHouse_2F)
 
 The map is 9 tiles wide and 8 high. On the GBA, rows 0-1 are the back wall seen face-on,
-so in 3D the back wall stands at the back and the floor is rows 2-7. The wall stands half
-a tile into row 1 (Y = -1.5), not on the row's edge: the 3D player is a solid figure, and
-seen from the game camera a player walking in row 3 overlapped the furniture against a wall
-at Y = -2 (the GBA simply draws the player over it). Do the same in other rooms. Desk top 0.75 high; the wall is 2.5 high; pictures hang centred at about 1.6.
+so in 3D the back wall stands at the back and the floor is rows 2-7. Row 1 is blocked and
+row 2 walkable, so the wall stands at Y = -1.1: the deepest pieces against it (the TV and
+the GameCube) then end on row 2's edge, and the 3D player, a solid figure, walks along
+them without overlapping them (the GBA simply draws the player over the furniture). In
+other rooms, put the wall where the furniture against it ends on the edge of the first
+walkable row (`tilecheck.py` shows both mistakes). Desk top 0.75 high; the wall is 2.5 high; pictures hang centred at about 1.6.
 
 | Piece | Script | Tiles (column, row) | Origin in the room |
 |---|---|---|---|
-| room shell: floor, walls | `brendans_room_shell.py` | columns 0-8, rows 2-7 | (0, 0, 0) |
+| room shell: floor, walls | `house_shell.py` (`brendans_room_shell`) | columns 0-8, rows 2-7 | (0, 0, 0) |
 | desk with its notebook | `desk.py` | 0-1, 2 (against the wall) | (1.0, wall - back, 0) |
 | PC | `pc.py` | on the desk over column 0 | (0.5, ..., 0.75) |
-| desk chair | `desk_chair.py` | 0, 2 (side-on, facing east) | (0.5, -2.25, 0) |
+| desk chair | `desk_chair.py` | 0, 2 (side-on, facing east) | (0.5, -2.1, 0) |
 | framed map of Hoenn | `picture.py` | on the wall over column 2 | (2.5, wall, 0) |
 | GameCube and pad | `game_console.py` | 3, 2 | (3.5, wall - back, 0) |
 | TV on its stand | `tv.py` | 4, 2 | (4.5, wall - back, 0) |
@@ -119,3 +190,78 @@ The floor is two boards per tile, each running unbroken from wall to wall with a
 seam under it. The stairs go down through a 1.4 x 2.0 opening in the back wall, centred on
 column 7: the shell leaves the hole, `stairs.py` builds the frame round it and the
 stairwell behind it.
+
+The shells of all five rooms come from `house_shell.py`, one variant per room: its size,
+its back wall (one or more runs, each at its own Y) and the stair openings in it, and the
+floor (boards or tiles).
+
+### The Littleroot houses' ground floors (LittlerootTown_BrendansHouse_1F, MaysHouse_1F)
+
+11 x 9 tiles. Over the kitchen (columns 0-6) the back wall is rows 0-1 and row 2 is blocked
+too, so the wall stands at Y = -2.0 and the fridge, counter and cabinet reach into row 2; over the
+stairs (columns 7-10) the sprite's wall comes a row further forward, so the shell's wall
+steps to Y = -2.5 there, with a return wall between, and `room.py` puts each piece against
+the wall at its own X (`"back"` in the room file). May's is Brendan's mirrored
+(x' = 11 - x), with her yellow tablecloth and pink rug.
+
+| Piece | Script | Brendan's: tiles (column, row) | Origin |
+|---|---|---|---|
+| room shell | `house_shell.py` (`brendans_house_1f_shell`, `mays_house_1f_shell`) | | (0, 0, 0) |
+| fridge | `fridge.py` | 0, 1-2 | (0.5, wall - back, 0) |
+| kitchen counter: sink and hotplate | `kitchen_counter.py` | 1-2, 2 | (2.0, wall - back, 0) |
+| glass-fronted dish cabinet | `dish_cabinet.py` | 3-4, 1-2 (off the grid) | (3.77, wall - back, 0) |
+| windows | `window.py` | on the wall over 2, 5 and 6 | (2.47 / 5.47 / 6.47, wall, 0) |
+| stairs up | `stairs.py` (`stairs_up`) | 8, 1-2 | (8.5, wall, 0) |
+| low white cabinet | `low_cabinet.py` | 2-3, 4 | (3.0, -4.5, 0) |
+| TV on its stand | `tv.py` | 4, 4 (the TV tile) | (4.5, -4.5, 0) |
+| rug | `rug.py` (`rug_house_blue`, May's `rug_house_pink`) | 1-6, 6-8 | (4.0, -7.25, 0) |
+| dining table and cloth | `dining_table.py` (`dining_table_pink`, May's `_yellow`) | 3-4, 6-7 | (4.0, -7.05, 0) |
+| four chairs | `desk_chair.py` (`dining_chair`) | 2 and 5, rows 6-7, facing the table | (2.5 / 5.5, -6.5 / -7.5, 0) |
+| exit mat | `rug.py` (`door_mat`) | 8-9, 8 | (9.0, -8.5, 0) |
+
+### May's room (LittlerootTown_MaysHouse_2F)
+
+Brendan's room mirrored (x' = 9 - x): the same layout and shell (`mays_room_shell`), with
+her variants: `wall_clock_pink`, `game_console_orange`, `bed_may` (lavender stripes),
+`desk_may` (the desk mirrored, the notebook on the left), `desk_chair_purple` and
+`rug_pink`; the TV, PC, picture and stairs are Brendan's.
+
+### Professor Birch's lab (LittlerootTown_ProfessorBirchsLab)
+
+13 x 13 tiles; the back wall is rows 0-1 and the floor is beige tiles, two per
+tile each way. The screenshot is the whole map (240 x 224). The wall stands at Y = -1.1, not
+-1.5 as in the houses, so the 0.85-deep back desks stay on row 1, which the map blocks, and
+row 2 stays walkable. Every placement below was checked against the map's collision and
+event tiles with `tilecheck.py`.
+
+| Piece | Script | Tiles (column, row) | Origin |
+|---|---|---|---|
+| room shell | `house_shell.py` (`birchs_lab_shell`) | | (0, 0, 0) |
+| bookshelf | `bookshelf.py` | 0-1, 1 | (1.0, wall - back, 0) |
+| two double-sided bookshelves, a box on each | `bookshelf.py` (`bookshelf_double`), `cardboard_box.py` | 0-1 and 2-3, 6-7 | (1.0 / 3.0, -7.0, 0) |
+| desk with the PC | `desk.py` (`lab_desk`), `pc.py` | 3-4, 1 | (4.0, wall - back, 0) |
+| desks with papers and books (a red book lying flat; a red book askew and a stack of blue ones) | `desk.py` (`lab_desk`), `books.py` (`desk_papers`, `desk_books`) | 6-7 and 8-9, 1 (the readable books on 7 and 8) | (7.0 / 9.0, wall - back, 0) |
+| notes on the wall | `wall_notes.py` | on the wall over 7-8 | (8.0, wall, 0) |
+| piles of books | `books.py` (`book_pile`, `book_pile_tall`, `book_pile_low`, `book_pile_askew`; scale 1.15) | 11-12, 2-3 and 0, 10-11 | |
+| cardboard boxes | `cardboard_box.py` (`cardboard_box`, `cardboard_box_low` stacked 0.42 apart) | 0, 2-3; 9-10, 4; 12, 11 | |
+| the red-domed machine | `lab_machine.py` | 10-11, 6-7 | (11.0, -7.0, 0) |
+| equipment cabinets | `lab_equipment.py` | 12, 7 | (12.5, -7.5, 0) |
+| side desks with a PC (turned to the chair) and a mug | `desk.py` (`lab_side_desk`), `pc.py`, `mug.py` | 1 and 11, 9-11 (the PCs on 9-10) | (1.5 / 11.5, -10.5, 0) |
+| chairs | `desk_chair.py` (`dining_chair`, scale 1.2) | 4, 3; 2, 10; 10, 10 | |
+| potted plants | `potted_plant.py` (scale 1.25) | 2, 2; 12, 9; 3, 12 | |
+| exit mat | `rug.py` (`door_mat_red`) | 6-7, 12 | (7.0, -12.5, 0) |
+
+Not certain from the sprites: what the blue-topped piles are (modelled as books), what the
+two white units by the machine are (modelled as lab equipment), and the ground floor's
+white box beside the TV (modelled as a low cabinet).
+
+### Totals
+
+| Room | Placements | Triangles | Draw surfaces | Texture MP | GLBs |
+|---|---|---|---|---|---|
+| Brendan's room | 11 | 74k | 84 | 19.4 | 5.8 MB |
+| May's room | 11 | 74k | 84 | 19.0 | 5.3 MB |
+| Brendan's / May's ground floor | 17 | 73k | 84 | 20.1 | 4.2 MB |
+| Birch's lab | 39 | 98k | 110 | 10.5 | 3.3 MB |
+
+The texture and GLB columns count each model once, however often the room places it.

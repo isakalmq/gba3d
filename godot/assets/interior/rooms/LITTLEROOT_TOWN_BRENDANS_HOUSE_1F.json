@@ -1,0 +1,33 @@
+{
+  "map": "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F",
+  "source": "tools/blender/interior/rooms/brendans_house_1f.json",
+  "floor_shade": {
+    "image": "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F_floor.png",
+    "rect": [
+      0.0,
+      2.0,
+      11.0,
+      9.0
+    ],
+    "height": 0.004
+  },
+  "pieces": [
+    {"name": "brendans_house_1f_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
+    {"name": "fridge", "position": [0.5, 0.0, 2.36], "yaw": 0},
+    {"name": "kitchen_counter", "position": [2.0, 0.0, 2.34], "yaw": 0},
+    {"name": "dish_cabinet", "position": [3.77, 0.0, 2.26], "yaw": 0},
+    {"name": "window", "position": [2.47, 0.0, 2.0], "yaw": 0},
+    {"name": "window", "position": [5.47, 0.0, 2.0], "yaw": 0},
+    {"name": "window", "position": [6.47, 0.0, 2.0], "yaw": 0},
+    {"name": "stairs_up", "position": [8.5, 0.0, 2.5], "yaw": 0},
+    {"name": "low_cabinet", "position": [3.0, 0.0, 4.5], "yaw": 0},
+    {"name": "tv", "position": [4.5, 0.0, 4.5], "yaw": 0},
+    {"name": "rug_house_blue", "position": [4.0, 0.0, 7.25], "yaw": 0},
+    {"name": "dining_table_pink", "position": [4.0, 0.0, 7.05], "yaw": 0},
+    {"name": "dining_chair", "position": [2.5, 0.0, 6.5], "yaw": -90},
+    {"name": "dining_chair", "position": [2.5, 0.0, 7.5], "yaw": -90},
+    {"name": "dining_chair", "position": [5.5, 0.0, 6.5], "yaw": 90},
+    {"name": "dining_chair", "position": [5.5, 0.0, 7.5], "yaw": 90},
+    {"name": "door_mat", "position": [9.0, 0.0, 8.5], "yaw": 0}
+  ]
+}
