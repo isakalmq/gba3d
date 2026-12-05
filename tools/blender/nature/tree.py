@@ -15,7 +15,7 @@
 #
 # The canopy is widest high up and tucks in underneath on purpose: World3D looks down at 60
 # degrees, and a bell that is widest low down hides the whole trunk from there. The trunk
-# shows up to about 0.3 above the ground; tools/blender/nature/check_tree.py measures that
+# shows its flared base, up to about 0.15 above the ground; tools/blender/nature/check_tree.py measures that
 # and the tidiness of the leaves.
 #
 # How it is made:
@@ -45,7 +45,7 @@
 #
 # Units are map tiles (1 Blender unit = 1 tile = 1 Godot unit). Origin: the middle of the
 # trunk at ground level, so the model stands on y = 0. A GBA tree is 2 x 2 tiles: the
-# canopy is about 2.1 across and the tree about 2.6 tall; the trunk starts a little below
+# canopy is about 2.1 across and the tree about 2.4 tall; the trunk starts a little below
 # the ground so it never floats. Place it with scale 1 (World3D scales Kenney's trees, which
 # are much smaller, by 2.3 or more).
 import math
@@ -68,7 +68,7 @@ OUT_DEFAULT = os.path.abspath(os.path.join(HERE, "..", "..", "..", "godot", "ass
 # -- shape -------------------------------------------------------------------------------
 # The canopy is an egg whose widest part sits high and whose underside tucks in (see the
 # header for why). The shell's radius is where the leaves start; their tips reach further.
-ZC = 1.66          # height of the canopy's widest part
+ZC = 1.40          # height of the canopy's widest part
 RX = 0.70          # horizontal radius of the shell the leaf bases sit on (tips reach ~0.25 further)
 RZ_TOP = 0.74      # vertical radius above the widest part
 RZ_BOT = 0.90      # and below it
@@ -502,12 +502,12 @@ def build_core(mat):
 def trunk_radius(theta, z, phase):
     base = TRUNK_R + 0.10 * math.exp(-max(z, 0) / 0.18)
     lobes = (0.5 + 0.5 * math.cos(5 * (theta - phase))) ** 3
-    return base * (1 + 0.75 * lobes * math.exp(-max(z, 0) / 0.22)) * (1 - 0.10 * smooth01((z - 0.55) / 0.5))
+    return base * (1 + 0.75 * lobes * math.exp(-max(z, 0) / 0.22)) * (1 - 0.10 * smooth01((z - 0.45) / 0.45))
 
 
 def build_trunk(mat):
     bm, uv_l = new_bm()
-    heights = [-0.06, 0.0, 0.07, 0.16, 0.30, 0.46, 0.66, 0.88, 1.1, 1.3]
+    heights = [-0.06, 0.0, 0.07, 0.16, 0.28, 0.42, 0.58, 0.76, 0.94, 1.1]
     segs, phase = 16, 0.4
     rings = []
     for z in heights:
