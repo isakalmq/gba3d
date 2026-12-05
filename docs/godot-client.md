@@ -77,10 +77,13 @@ Changing maps is drawn the way the GBA shows it:
   people once it runs; the grid arrives in the same frame, so the world is rebuilt behind
   the black and fades in.
 - A battle starts in the client's own view: the bridge keeps the field through the
-  transition's grey flashes (drawn by the same fade overlay). For main effects the client
-  knows (`Snapshot.BattleTransition`; so far the slice of a wild battle in grass),
-  `BattleTransitionOverlay` reworks the stage's picture with a shader the way the game
-  reworks its screen, until it's dark. Other effects still show on the GBA screen.
+  transition's grey flashes (drawn by the same fade overlay). Then, whatever the main
+  effect, `BattleTransitionOverlay` redoes what the game's screen does to the field
+  (`Snapshot.FieldComposite`) over the stage with a shader: each game pixel's piece of the
+  stage's picture moved to where the game takes it from (in flat blocks for mosaic),
+  brightened or faded as the game does, and the game's own pixels where it covers the field
+  (Pokéballs, mugshots, black). The game screen is stretched over the stage. So the 2D or 3D
+  view stays until the screen goes dark, and the GBA screen takes over for the battle.
 - People the game hides (the player in a doorway) are hidden (`Track.Visible`).
 
 To add 3D content, work in `World3D`: tiles come from `MapGrid` (rebuilt when

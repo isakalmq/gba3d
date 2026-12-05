@@ -83,6 +83,7 @@ public sealed class FakeEmerald : ICore
     };
 
     readonly byte[] _ewram = new byte[0x40000], _iwram = new byte[0x8000], _rom = new byte[0x400000];
+    readonly byte[] _io = new byte[Gba.IoSize], _palette = new byte[0x400], _vram = new byte[0x18000], _oam = new byte[0x400];
     readonly EmeraldData _d;
     readonly IReadOnlyDictionary<string, uint> S;
     uint _keys, _prevKeys;
@@ -351,6 +352,10 @@ public sealed class FakeEmerald : ICore
     {
         0x02 when a - Ewram < _ewram.Length => (_ewram, (int)(a - Ewram)),
         0x03 when a - Iwram < _iwram.Length => (_iwram, (int)(a - Iwram)),
+        0x04 when a - Gba.Io < _io.Length => (_io, (int)(a - Gba.Io)),
+        0x05 when a - Gba.Palette < _palette.Length => (_palette, (int)(a - Gba.Palette)),
+        0x06 when a - Gba.Vram < _vram.Length => (_vram, (int)(a - Gba.Vram)),
+        0x07 when a - Gba.Oam < _oam.Length => (_oam, (int)(a - Gba.Oam)),
         0x08 when a - Rom < _rom.Length => (_rom, (int)(a - Rom)),
         _ => throw new ArgumentOutOfRangeException(nameof(a), $"{a:x8}"),
     };
@@ -366,8 +371,34 @@ public sealed class FakeEmerald : ICore
     void Write(uint a, byte[] data) { var (b, o) = Loc(a); data.CopyTo(b, o); }
 
     // -- setup ----------------------------------------------------------------
+    /// <summary>The field's video state as the overworld sets it up: BG0 (text) over the map
+    /// on BG1-3, sprites with 1D tile mapping, the map scrolled to the camera; the field's
+    /// background palettes (a colour each, enough to tell a fade), a black backdrop; the player's
+    /// sprite in OAM slot 0 (tile 0) and the other slots hidden. No DMA or HBlank handler.</summary>
+    void FieldVideo()
+    {
+        Array.Clear(_io);
+        WIo(Gba.DISPCNT, 0x1F40);
+        for (int bg = 0; bg < 4; bg++)
+        {
+            WIo(Gba.BgCnt(bg), bg);                                     // priority = BG number
+            WIo(Gba.BgHofs(bg), bg == 0 ? 0 : FieldScrollX);
+            WIo(Gba.BgVofs(bg), bg == 0 ? 0 : FieldScrollY);
+        }
+        for (int i = 1; i < _d.Const["FIELD_BG_PALETTES"] * 16; i++)
+            W16(Gba.Palette + (uint)(2 * i), (i * 7 % 31) | (i * 13 % 31) << 5 | (i * 3 % 31) << 10);
+        W16(Gba.Palette, 0);
+        for (int i = 0; i < 128; i++) W16(Gba.Oam + (uint)(8 * i), 0x200);
+        W16(Gba.Oam, 72); W16(Gba.Oam + 2, 112 | 1 << 14); W16(Gba.Oam + 4, 0);   // 16×16 at the centre
+        W32(S["gMain"] + 0x10, 0);
+    }
+
+    public const int FieldScrollX = 8, FieldScrollY = 16;
+    void WIo(int reg, int v) => W16(Gba.Io + (uint)reg, v);
+
     void WriteStatic(bool runningShoes)
     {
+        FieldVideo();
         Write(0x080000AC, "BPEE"u8.ToArray());
         W32(S["gSaveBlock1Ptr"], Sb1);
         W32(S["gSaveBlock2Ptr"], Sb2);
@@ -552,7 +583,8 @@ public sealed class FakeEmerald : ICore
 
     public byte[]? VideoRgba()
     {
-        // placeholder screen: the fake has no graphics
+        // placeholder screen: the fake has no graphics; black while a battle transition plays
+        if ((U32(S["gMain"] + 4) & ~1u) == S["CB2_OverworldBasic"]) return new byte[240 * 160 * 4];
         bool battle = (U32(S["gMain"] + 4) & ~1u) == S["BattleMainCB2"];
         var img = new byte[240 * 160 * 4];
         for (int y = 0; y < 160; y++)
@@ -1048,24 +1080,47 @@ public sealed class FakeEmerald : ICore
         }
         W8(TransitionIntroTask + 4, 0);
         W16(TransitionTask + G.TaskData, 3);                            // Transition_StartMain ...
-        SetTask(TransitionIntroTask, "Task_Slice", 1);                  // ... and the main effect
-        int x = 0, speed = 1 << 8, accel = 1;                           // Slice_Init, then Slice_Main
+        foreach (var f in Slice()) yield return f;                      // ... and the main effect
+        yield return true;
+        W8(TransitionTask + 4, 0);
+        FieldVideo();
+        SetCallback2("BattleMainCB2");
+        foreach (var f in Frames(60)) yield return f;
+        SetCallback2("CB2_Overworld");
+        LockControls(false);
+    }
+
+    /// <summary>B_TRANSITION_SLICE through the video hardware, as the game runs it. Slice_Init
+    /// turns window 0 on (all layers inside, nothing outside), HBlank DMA from
+    /// gScanlineEffectRegBuffers[1][160..] into WIN0H and HBlankCB_Slice, which sets BG1-3's
+    /// horizontal scroll from [1][line]. Each frame Slice_Main moves tEffectX on by a speed that
+    /// grows, and odd lines scroll left by it and keep [0, 240 − X) while even lines scroll right
+    /// and keep [X, 240). Then Slice_End stops the DMA and fades the screen black.</summary>
+    IEnumerable<bool> Slice()
+    {
+        uint buf1 = S["gScanlineEffectRegBuffers"] + 0x780;
+        WIo(Gba.DISPCNT, 0x1F40 | 0x2000);
+        WIo(Gba.WININ, 0x3F); WIo(Gba.WINOUT, 0); WIo(Gba.WIN0V, 160);
+        uint dma = Gba.Io + Gba.DMA0SAD;
+        W32(dma, buf1 + 2 * 160); W32(dma + 4, Gba.Io + Gba.WIN0H); W16(dma + 8, 1); W16(dma + 10, 0xA240);
+        W32(S["gMain"] + 0x10, S["HBlankCB_Slice"] | 1);
+        int x = 0, speed = 1 << 8, accel = 1;
         while (true)
         {
             x = Math.Min(x + (speed >> 8), 240);
             if (speed <= 0xFFF) speed += accel;
             if (accel < 128) accel <<= 1;
-            W16(TransitionIntroTask + G.TaskData + 2, x);
+            for (int i = 0; i < 160; i++)
+            {
+                bool odd = i % 2 == 1;
+                W16(buf1 + (uint)(2 * i), (FieldScrollX + (odd ? x : -x)) & 0xFFFF);
+                W16(buf1 + (uint)(2 * (160 + i)), odd ? 240 - x : x << 8 | 241);
+            }
             yield return true;
             if (x >= 240) break;
         }
-        W8(TransitionIntroTask + 4, 0);                                 // Slice_End: black, the task ends
-        yield return true;
-        W8(TransitionTask + 4, 0);
-        SetCallback2("BattleMainCB2");
-        foreach (var f in Frames(60)) yield return f;
-        SetCallback2("CB2_Overworld");
-        LockControls(false);
+        W16(dma + 10, 0);                                               // Slice_End
+        for (int i = 0; i < 0x200; i++) W16(Gba.Palette + (uint)(2 * i), 0);   // FadeScreenBlack
     }
 
     /// <summary>The demo's Route 101: the real map's layout, with its trees, tall grass, sign and

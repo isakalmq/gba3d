@@ -210,9 +210,41 @@
    "addr": 135568892,
    "size": 56
   },
-  "Task_Slice": {
-   "addr": 135562448,
+  "gScanlineEffectRegBuffers": {
+   "addr": 33786920,
+   "size": 3840
+  },
+  "sTransitionData": {
+   "addr": 33794976,
+   "size": 4
+  },
+  "HBlankCB_Swirl": {
+   "addr": 135553880,
+   "size": 44
+  },
+  "HBlankCB_Shuffle": {
+   "addr": 135554280,
+   "size": 44
+  },
+  "HBlankCB_Ripple": {
+   "addr": 135559360,
+   "size": 44
+  },
+  "HBlankCB_Slice": {
+   "addr": 135563048,
    "size": 56
+  },
+  "HBlankCB_Mugshots": {
+   "addr": 135561696,
+   "size": 56
+  },
+  "HBlankCB_WhiteBarsFade": {
+   "addr": 135567424,
+   "size": 36
+  },
+  "HBlankCB_FrontierLogoWave": {
+   "addr": 135571148,
+   "size": 36
   },
   "sSaveDialogCallback": {
    "addr": 33781276,
@@ -312,6 +344,8 @@
   "NATIONAL_DEX_MAGIC": 218,
   "NATIONAL_DEX_VAR_VALUE": 770,
   "NATIONAL_DEX_COUNT": 386,
+  "FIELD_BGS": 14,
+  "FIELD_BG_PALETTES": 13,
   "MAPHEADER_REGION_MAP_SECTION": 20,
   "DLG_FRAME_TILE_FIRST": 512,
   "DLG_FRAME_TILE_END": 532,

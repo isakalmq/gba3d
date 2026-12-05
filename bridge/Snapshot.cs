@@ -70,16 +70,6 @@ public sealed record SaveInfo(string Location, IReadOnlyList<SaveInfoRow> Rows, 
 
 public readonly record struct SaveInfoRow(string Label, string Value);
 
-/// <summary>A battle transition's main effect while the field still shows through it, for a
-/// client to draw over its own view. <paramref name="Effect"/> names it; <paramref name="Progress"/>
-/// runs from 0 (the field untouched) to 1 (the screen gone dark); <paramref name="Lines"/> is the
-/// game screen's height in scanlines, for effects drawn line by line. Effects:
-/// <list type="bullet">
-/// <item>"slice": the picture splits along scanlines, odd lines (from 0 at the top) sliding left
-/// and even lines right, each by Progress of the screen's width, black where they've left.</item>
-/// </list></summary>
-public sealed record BattleTransition(string Effect, float Progress, int Lines);
-
 public sealed record BattleInfo(uint TypeFlags, int Outcome, int ActionCursor, int MoveCursor);
 
 /// <summary>How map coordinates moved when the map changed by a connection: the new map's
@@ -115,10 +105,15 @@ public sealed record Snapshot(
     int WindowFrame = 0,
     // The save dialog's info window, while it's shown.
     SaveInfo? SaveInfo = null,
-    // A battle transition's main effect, while the field still shows through it (MapLoaded,
-    // TRANSITION). Effects a client can't draw this way read as SCREEN instead.
-    BattleTransition? BattleTransition = null)
+    // While the game reworks the field's picture on its screen (a battle transition's main
+    // effect; MapLoaded, TRANSITION), how each screen pixel shows the field, for a client to
+    // redo over its own picture of it.
+    FieldComposite? FieldComposite = null)
 {
+    /// <summary>The field as the reader last saw it untouched (scroll, palettes, sprites), to
+    /// tell what a transition changed. Carried from snapshot to snapshot; not for clients.</summary>
+    internal FieldReference? FieldReference { get; init; }
+
     public ObjectInfo? ObjectByLocalId(int localId) =>
         Objects.FirstOrDefault(o => o.LocalId == localId && !o.IsPlayer);
 }
@@ -328,18 +323,32 @@ public static class SnapshotReader
 
     static byte C(int v) => (byte)(v * 255 / 31);
 
-    /// <summary>The main effect of a battle transition, where it's one a client can draw over
-    /// its own view; null otherwise. B_TRANSITION_SLICE (Task_Slice): Slice_Main (step 1) moves
-    /// tEffectX (data[1]) up to DISPLAY_WIDTH, by a speed that grows each frame, and scrolls BG1-3
-    /// by it per scanline (odd lines left, even right) through a window that blanks what's left
-    /// behind; then Slice_End fades the screen black and ends the task. Its first step
-    /// (Slice_Init) runs in the same frame as the first Slice_Main.</summary>
-    static BattleTransition? ReadTransitionEffect(IMemory mem, EmeraldData d)
+    /// <summary>What the battle transitions' HBlank handlers (gMain.hblankCallback, src/
+    /// battle_transition.c) write after each line: BG1-3's horizontal (Swirl, Slice) or vertical
+    /// (Shuffle, Ripple) scroll, BLDY (WhiteBarsFade) or BG0's vertical scroll (FrontierLogoWave)
+    /// from gScanlineEffectRegBuffers[1][VCOUNT]; BG0's horizontal scroll from sTransitionData's
+    /// BG0HOFS_Lower (+0x18) above the middle line and BG0HOFS_Upper (+0x1A) below (Mugshots).
+    /// The rest of their work goes through HBlank DMA, which the video model reads itself.</summary>
+    static Func<int, IEnumerable<(int Reg, ushort Value)>>? HBlankWrites(IMemory mem, EmeraldData d)
     {
-        const int Width = 240, Height = 160;
-        uint slice = d.Sym["Task_Slice"];
-        if (TaskStep(mem, d, slice) is 0 or 1)
-            return new BattleTransition("slice", Math.Clamp((TaskData(mem, d, slice, 1) ?? 0) / (float)Width, 0, 1), Height);
+        var S = d.Sym;
+        uint cb = mem.U32(S["gMain"] + 0x10) & ~1u;
+        if (cb == 0) return null;
+        uint buf = S["gScanlineEffectRegBuffers"] + 0x3C0 * 2;   // [1]
+        ushort Buf(int line) => mem.U16(buf + (uint)(2 * line));
+        (int, ushort)[] All(int line, params int[] regs) => regs.Select(r => (r, Buf(line))).ToArray();
+        int[] hofs = { Gba.BgHofs(1), Gba.BgHofs(2), Gba.BgHofs(3) }, vofs = { Gba.BgVofs(1), Gba.BgVofs(2), Gba.BgVofs(3) };
+        if (cb == S["HBlankCB_Swirl"] || cb == S["HBlankCB_Slice"]) return line => All(line, hofs);
+        if (cb == S["HBlankCB_Shuffle"] || cb == S["HBlankCB_Ripple"]) return line => All(line, vofs);
+        if (cb == S["HBlankCB_WhiteBarsFade"]) return line => All(line, Gba.BLDY);
+        if (cb == S["HBlankCB_FrontierLogoWave"]) return line => All(line, Gba.BG0VOFS);
+        if (cb == S["HBlankCB_Mugshots"])
+        {
+            uint td = mem.U32(S["sTransitionData"]);
+            if (td is < 0x02000000 or >= 0x02040000) return null;
+            ushort lower = mem.U16(td + 0x18), upper = mem.U16(td + 0x1A);
+            return line => new[] { (Gba.BG0HOFS, line < Gba.Height / 2 ? lower : upper) };
+        }
         return null;
     }
 
@@ -374,13 +383,17 @@ public static class SnapshotReader
         // and starts Task_BattleTransition. Its steps 0-1 run the intro, which flashes the field
         // grey; step 2 starts the main effect (a wipe, swirl, mugshot…) that ends in black.
         // Through the intro the field still shows as it was, so it counts as the overworld
-        // (TRANSITION). So does a main effect a client can draw over its own view
-        // (Snapshot.BattleTransition) until it's done and the screen is dark; for other effects
-        // the GBA screen takes over.
+        // (TRANSITION). So does the main effect, until the battle takes over: the snapshot says
+        // how the game's screen reworks the field (FieldComposite), from its video state
+        // against the field as it was last seen untouched (FieldReference, taken on every
+        // overworld frame). Without that reference (a state loaded mid-transition) it's SCREEN.
         int transitionStep = cb2 == S["CB2_OverworldBasic"] ? TaskStep(mem, d, S["Task_BattleTransition"]) : -1;
         bool battleIntro = transitionStep is 0 or 1;
-        var transitionEffect = transitionStep >= 2 ? ReadTransitionEffect(mem, d) : null;
-        bool fieldShown = inOverworld || battleIntro || transitionEffect != null;
+        var reference = inOverworld ? FieldReference.Capture(mem, d.Const["FIELD_BG_PALETTES"]) : prev?.FieldReference;
+        var composite = transitionStep >= 2 && reference != null
+            ? GbaCompositor.Compose(mem, ScanlineRegisters.Read(mem, HBlankWrites(mem, d)), reference, d.Const["FIELD_BGS"], d.Const["FIELD_BG_PALETTES"])
+            : null;
+        bool fieldShown = inOverworld || battleIntro || composite != null;
 
         PlayerInfo? player = null;
         var objects = new List<ObjectInfo>();
@@ -475,7 +488,7 @@ public static class SnapshotReader
             else if (scriptRunning || text != null || menu != null) mode = Mode.Script;
             else mode = Mode.Transition;
         }
-        else if (loadingMap || battleIntro || transitionEffect != null) mode = Mode.Transition;
+        else if (loadingMap || battleIntro || composite != null) mode = Mode.Transition;
         else mode = Mode.Screen;
 
         return new Snapshot(frame, mode, screen, group, num, d.MapName(group, num), player, objects,
@@ -483,6 +496,7 @@ public static class SnapshotReader
             tasks.Select(d.CodeName).ToList(), MapLoaded: fieldShown,
             MapShift: ReadMapShift(mem, d, prev, fieldShown, group, num),
             Fade: battleIntro ? ReadBattleIntroFade(mem, d) : ReadFade(mem, d, inOverworld, loadingMap, prev),
-            WindowFrame: windowFrame, SaveInfo: saveInfo, BattleTransition: transitionEffect);
+            WindowFrame: windowFrame, SaveInfo: saveInfo, FieldComposite: composite)
+        { FieldReference = reference };
     }
 }

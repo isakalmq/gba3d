@@ -50,11 +50,38 @@ The map changes in two ways, and the snapshot says which:
   `Task_BattleTransition_Intro`) flashes the field grey three times. Through the intro the
   snapshot still describes the field (`TRANSITION`, `MapLoaded` true), with the flash as
   `Fade`, so the client keeps its own view. From step 2 the main effect (a wipe, swirl,
-  mugshot…) blacks the screen out. If it's one a client can draw over its own view, the
-  field still counts as shown until it's done, and `BattleTransition` names it with its
-  progress (0 to 1) and the screen's height in scanlines; otherwise the mode is `SCREEN`.
-  So far that's Slice (`Task_Slice`, the usual wild battle in grass), `"slice"`: odd
-  scanlines slide left and even ones right, by `tEffectX` (`data[1]`) of the 240 pixels.
+  mugshot…) blacks the screen out, and the field still counts as shown until the battle
+  takes over: `FieldComposite` says how the game's screen shows the field, pixel by pixel
+  (see below). Without a reference to compare with (a state loaded mid-transition) the mode
+  is `SCREEN`.
+
+### The game's screen over the field (`FieldComposite`)
+
+The transitions rework the field's picture with the GBA's video hardware, and all of them
+with the same few tricks, so the bridge doesn't model each transition: it models the
+hardware (`GbaVideo.cs`, no Emerald knowledge) and the game layer only says which layers are
+the field (BG1-3, palettes 0-12: `FIELD_BGS`, `FIELD_BG_PALETTES`) and what its HBlank
+interrupt writes. On every overworld frame the reader keeps a `FieldReference`: the field
+backgrounds' scroll, the field's background palettes and the sprite tiles on screen. During
+a main effect it reads, line by line, the video registers each line was drawn with
+(`ScanlineRegisters`): the I/O registers as the frame left them (mGBA's `io` block keeps what
+was written), with what HBlank DMA (read from the DMA registers) and the HBlank handler
+(`gMain.hblankCallback`: the transitions' `HBlankCB_*`, from `gScanlineEffectRegBuffers[1]`
+or `sTransitionData`) wrote after the line before. Then, per pixel, it works out the topmost
+layer through the windows and priorities (`GbaCompositor`):
+
+- the field: where its picture comes from (the line's scroll against the reference, so lines
+  that slide, wave or ripple move it; in mosaic blocks for Blur), and its brightness from
+  `BLDCNT`/`BLDY` (White Bars);
+- BG0 graphics (decoded from VRAM: the Pokéball, grid squares, mugshot banners, the
+  legendary and Frontier patterns) or a sprite the field didn't have (the Pokéball trail, the
+  mugshot trainer and player): the game's own pixel there, or its colour blended over the
+  field with `BLDALPHA`;
+- nothing (outside every window, the backdrop): the game's own pixel, usually black.
+
+`FieldFade` is how far the field's palettes have been faded since the reference, and to what
+(a least-squares fit of every colour, for `FadeScreenBlack`, `BlendPalettes` and the like).
+Each line gets the registers the HBlank before it wrote, as mGBA draws it.
 
 `Fade` is the game's screen fade (how far `gPaletteFade` has blended the screen toward its
 colour, fully faded while a map loads, and a battle intro's grey flash), for views to
@@ -251,8 +278,12 @@ checking first:
 10. Battle transitions: that `Task_BattleTransition`'s `data[0]` stays 0-1 through the grey
     flashes and passes 2 the frame the main effect starts, and that the intro task's
     `tBlend` (`data[7]`) follows the flash. Trainer battles start the same way
-    (`BattleSetup_StartTrainerBattle` → `CreateBattleStartTask`). That Slice's `tEffectX`
-    reaches 240 before `Slice_End` ends the task, and the screen is black from then on.
+    (`BattleSetup_StartTrainerBattle` → `CreateBattleStartTask`). That mGBA's `io` block
+    holds the DMA and video registers as written (its source says so; not yet seen on a
+    ROM), and that `FieldComposite` matches the GBA screen in each kind of transition: wild
+    (Slice, White Bars, Clockwise Wipe, Grid Squares, Blur, Wave, Ripple), trainer (Pokéball
+    trail, Angled Wipes, Shuffle, Big Pokéball, Swirl), mugshots (Elite Four, Champion),
+    Aqua/Magma, the legendaries and the Frontier.
 11. The save dialog: that `sSaveDialogCallback` holds the step functions with the Thumb bit,
     that its text is printer 0 printing `gStringVar4` in the dialogue frame, and that the
     info window's counts match the GBA's (badges, Pokédex, time).

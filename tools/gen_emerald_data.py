@@ -40,8 +40,11 @@ SYMBOLS = [
     # the main callback to CB2_OverworldBasic and starts Task_BattleTransition, whose intro
     # (Task_BattleTransition_Intro) flashes the field grey before the main effect blacks it out
     "CB2_OverworldBasic", "Task_BattleTransition", "Task_BattleTransition_Intro",
-    # main effects a client can draw over its own view (Snapshot.BattleTransition)
-    "Task_Slice",
+    # what the transitions' HBlank handlers (gMain.hblankCallback) write to the video
+    # registers line by line, from the scanline buffers or sTransitionData
+    "gScanlineEffectRegBuffers", "sTransitionData", "HBlankCB_Swirl", "HBlankCB_Shuffle",
+    "HBlankCB_Ripple", "HBlankCB_Slice", "HBlankCB_Mugshots", "HBlankCB_WhiteBarsFade",
+    "HBlankCB_FrontierLogoWave",
     # the start menu's save dialog (src/start_menu.c): gMenuCallback goes StartMenuSaveCallback
     # -> SaveStartCallback -> SaveCallback, which runs the dialog's steps in sSaveDialogCallback
     "sSaveDialogCallback", "SaveStartCallback", "SaveCallback", "SaveConfirmSaveCallback",
@@ -79,6 +82,10 @@ CONSTANTS = {
     "NATIONAL_DEX_MAGIC": 0xDA,
     "NATIONAL_DEX_VAR_VALUE": 0x302,
     "NATIONAL_DEX_COUNT": 386,
+    # the field on the GBA screen: the map on BG1-3 (a bit mask), in background palettes
+    # 0 to NUM_PALS_TOTAL - 1 (include/fieldmap.h)
+    "FIELD_BGS": 0b1110,
+    "FIELD_BG_PALETTES": 13,
     # include/global.fieldmap.h: struct MapHeader
     "MAPHEADER_REGION_MAP_SECTION": 0x14,
     # src/menu.c: the dialogue frame's tiles (DLG_WINDOW_BASE_TILE_NUM up to the standard

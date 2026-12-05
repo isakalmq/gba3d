@@ -121,6 +121,13 @@ public class BridgeTests
         Assert.NotNull(host.RunUntil(r => r.Snapshot.Mode == Mode.Overworld, 200));
     }
 
+    static void Field(FieldComposite c, int y, int x, out int srcX, out float weight)
+    {
+        int i = (y * c.Width + x) * 4;
+        srcX = (int)c.Field[i];
+        weight = c.Field[i + 3];
+    }
+
     [Fact]
     public void BattleTransitionKeepsTheFieldThroughItsIntro()
     {
@@ -135,14 +142,27 @@ public class BridgeTests
         Assert.All(intro, s => Assert.Equal((Mode.Transition, true), (s.Mode, s.MapLoaded)));
         Assert.All(intro, s => Assert.NotNull(s.Player));
         Assert.Contains(intro, s => s.Fade is { Amount: 1f, R: 90, G: 90, B: 90 });
-        // the main effect, a slice: still the field, with the effect's progress, until the
-        // screen is dark; then the GBA screen takes over
+        // the main effect, a slice: still the field, which the game's screen splits (from its
+        // video state) until it's dark; then the GBA screen takes over
         var slice = new List<Snapshot>();
-        while (host.Step(0).Snapshot.BattleTransition != null && slice.Count < 100) slice.Add(host.Snapshot);
+        while (host.Step(0).Snapshot.FieldComposite != null && slice.Count < 100) slice.Add(host.Snapshot);
         Assert.InRange(slice.Count, 10, 60);
-        Assert.All(slice, s => Assert.Equal((Mode.Transition, true, "slice", 160), (s.Mode, s.MapLoaded, s.BattleTransition!.Effect, s.BattleTransition.Lines)));
-        Assert.Equal(slice.Select(s => s.BattleTransition!.Progress).Order(), slice.Select(s => s.BattleTransition!.Progress));
-        Assert.Equal(1f, slice[^1].BattleTransition!.Progress);
+        Assert.All(slice, s => Assert.Equal((Mode.Transition, true), (s.Mode, s.MapLoaded)));
+        var mid = slice[slice.Count / 2].FieldComposite!;
+        // each line gets what the HBlank before it wrote: line 2 an odd line's (scrolled left by
+        // X, kept on [0, 240 - X)), line 1 an even line's (scrolled right, kept on [X, 240))
+        int X = (int)mid.Field[(2 * 240 + 0) * 4] - 0;
+        Assert.InRange(X, 1, 239);
+        Field(mid, 2, 0, out var sx, out var w); Assert.Equal((X, 1f), (sx, w));
+        Field(mid, 2, 239 - X, out sx, out w); Assert.Equal((239, 1f), (sx, w));
+        Field(mid, 2, 240 - X, out _, out w); Assert.Equal(0f, w);
+        Assert.Equal(255, mid.Overlay[(2 * 240 + 240 - X) * 4 + 3]);    // the game's own (black) pixel
+        Field(mid, 1, X, out sx, out w); Assert.Equal((0, 1f), (sx, w));
+        Field(mid, 1, X - 1, out _, out w); Assert.Equal(0f, w);
+        Assert.Equal(default, mid.FieldFade);
+        // the last frames: nothing of the field left, then the palettes black
+        Assert.False(slice[^2].FieldComposite!.FieldVisible);
+        Assert.Equal((1f, (byte)0, (byte)0, (byte)0), (slice[^1].FieldComposite!.FieldFade.Amount, slice[^1].FieldComposite!.FieldFade.R, slice[^1].FieldComposite!.FieldFade.G, slice[^1].FieldComposite!.FieldFade.B));
         Assert.Equal((Mode.Screen, false), (host.Snapshot.Mode, host.Snapshot.MapLoaded));
         Assert.NotNull(host.RunUntil(r => r.Snapshot.Battle != null, 100));
     }
