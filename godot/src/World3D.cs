@@ -78,7 +78,10 @@ public partial class World3D : Node3D
     // -- props: our overworld models (tools/blender/overworld) and, for grass, the Kenney
     //    Nature Kit (CC0, see assets/kenney_nature/License.txt). Names are paths under assets/.
     const string Assets = "res://assets/";
-    const string TreeModel = "overworld/tree", FlowerModel = "overworld/flowers", SignModel = "overworld/sign";
+    // two looks of our tree (tools/blender/nature), mixed at random; overworld/tree, the older
+    // General-tileset tree, is no longer drawn
+    static readonly string[] TreeModels = { "nature/tree", "nature/tree_b" };
+    const string FlowerModel = "overworld/flowers", SignModel = "overworld/sign";
     const string GrassTuft = "kenney_nature/grass", TallGrass = "kenney_nature/grass_large", TallGrassBush = "kenney_nature/plant_bush";
     readonly Dictionary<string, (Mesh mesh, Transform3D local)?> _models = new();
 
@@ -288,9 +291,10 @@ public partial class World3D : Node3D
                 case FeatureKind.Tree:
                 {
                     // a GBA tree is 2x2 tiles; stand it between the two trunk tiles, slightly
-                    // back, at any turn (it is round) and a slightly varied size
+                    // back, one of the two looks, at any turn (it is round) and a slightly
+                    // varied size
                     var at = new Vector3(x + 1f + (Hash(x, y, 1) - 0.5f) * 0.1f, h, y + 0.35f);
-                    Prop(TreeModel, Place(at, Hash(x, y, 3) * Mathf.Tau, TreeScale + (Hash(x, y, 4) - 0.5f) * TreeScaleJitter));
+                    Prop(TreeModels[Hash(x, y, 2) < 0.5f ? 0 : 1], Place(at, Hash(x, y, 3) * Mathf.Tau, TreeScale + (Hash(x, y, 4) - 0.5f) * TreeScaleJitter));
                     break;
                 }
                 case FeatureKind.Flowers:
@@ -345,10 +349,10 @@ public partial class World3D : Node3D
     }
 
     readonly Dictionary<string, Transform3D> _propLocal = new();
-    /// <summary>Our tree is modelled at its size in tiles (a canopy 1.97 across); forests stand
-    /// 2 tiles apart, so it is drawn a touch bigger, with a small jitter (0.97-1.07), to keep
-    /// their canopies closed.</summary>
-    const float TreeScale = 1.02f, TreeScaleJitter = 0.1f, FlowerScaleJitter = 0.1f;
+    /// <summary>Our trees are modelled at their size in tiles (a canopy 2.1 across); forests
+    /// stand 2 tiles apart, so they are drawn at about that size, with a small jitter
+    /// (0.92-1.02), which keeps their canopies closed.</summary>
+    const float TreeScale = 0.97f, TreeScaleJitter = 0.1f, FlowerScaleJitter = 0.1f;
 
     /// <summary>One drawn person: an animated character when their sprite has a look in
     /// Characters, else a capsule with a nose. The label shows an NPC's local id.</summary>
