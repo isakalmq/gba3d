@@ -179,8 +179,8 @@ Fix the room file yourself; for a piece that is wrong, send feedback to its sub-
      to the demo (its collision rows and a warp to it) with a bridge test, as AGENTS.md
      asks.
    - Take a headless screenshot as in `docs/godot-client.md` and compare it with the GBA
-     screenshot. If the colours are off, check the materials first; `World3D.IndoorLight`
-     is shared by all rooms.
+     screenshot. If the colours are off, check the materials first; `World3D`'s light
+     (`SunEnergy`, `AmbientEnergy`) is shared by all rooms and the outdoors.
 
 If Godot or .NET is missing, install Godot 4.7.2 (.NET) and the .NET 8 SDK.
 

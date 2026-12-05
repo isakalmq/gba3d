@@ -73,6 +73,7 @@ tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemera
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
+  overworld/            outdoor models: trees, flower beds, signs, Professor Birch's lab
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
 docs/                   design notes and screenshots
 ```
@@ -95,7 +96,7 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
 
 ## Credits
 
-- 3D nature models (trees, flowers, bushes, grass, sign): the
+- 3D grass models (tall grass, bushes, tufts): the
   [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) by Kenney, CC0
   (`godot/assets/kenney_nature/License.txt`).
 - Animated characters (the player and NPCs): the
@@ -105,6 +106,9 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
   Nunito Project Authors, SIL Open Font License 1.1 (`godot/assets/fonts/OFL.txt`).
 - Littleroot's house: modelled for this project after the GBA original,
   built from code by `tools/blender/littleroot_house.py` (`godot/assets/littleroot/`).
+- Professor Birch's lab, trees, flower beds and signs: modelled for this project after the
+  GBA originals, built from code in `tools/blender/overworld/` (`godot/assets/littleroot/`,
+  `godot/assets/overworld/`).
 - Interior furniture (Brendan's and May's houses, Professor Birch's lab): modelled for this
   project after the GBA original, built from code in `tools/blender/interior/pieces/`
   (`godot/assets/interior/`); the textures in `tools/blender/interior/textures/` were

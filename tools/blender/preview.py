@@ -52,13 +52,11 @@ def import_glb(path):
 
 
 import_glb(os.path.join(ASSETS, "littleroot", "littleroot_house.glb"))
-# the sign on the tile right of the door, dressed as World3D does: Kenney's, x2.2, facing south
-for o in import_glb(os.path.join(ASSETS, "kenney_nature", "sign.glb")):
+# the sign on the tile right of the door, dressed as World3D does: tools/blender/overworld/sign.py's,
+# modelled facing south at its size
+for o in import_glb(os.path.join(ASSETS, "overworld", "sign.glb")):
     if o.parent is None:
         o.location = (3.0, -1.5, 0)
-        o.scale = (2.2, 2.2, 2.2)
-        o.rotation_mode = "XYZ"
-        o.rotation_euler.z += math.pi
 
 # -- ground: one slab per tile, the gaps show the tile grid ---------------------------------
 grass, grid = mat("grass", (96, 150, 76)), mat("grid", (70, 112, 58))

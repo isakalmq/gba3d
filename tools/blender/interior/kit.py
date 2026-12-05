@@ -38,6 +38,9 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 TEXTURES = os.path.join(HERE, "textures")
 OUT_DEFAULT = os.path.join(ROOT, "godot", "assets", "interior")
+# outdoor models (tools/blender/overworld/): props used on every outdoor map, and Littleroot's buildings
+OVERWORLD_OUT = os.path.join(ROOT, "godot", "assets", "overworld")
+LITTLEROOT_OUT = os.path.join(ROOT, "godot", "assets", "littleroot")
 
 # one source of truth for the game's exposure: littleroot_house.py
 with open(os.path.join(HERE, "..", "littleroot_house.py")) as _f:
@@ -51,13 +54,14 @@ def _args():
     return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
 
 
-def cli():
+def cli(default=None):
     """(output directory, .blend path or None) from the arguments after `--`. Options
-    (`--name value`, e.g. --blend, --variant) are skipped when looking for the directory."""
+    (`--name value`, e.g. --blend, --variant) are skipped when looking for the directory.
+    Without an output directory, `default` (godot/assets/interior unless given)."""
     a = _args()
     blend = a[a.index("--blend") + 1] if "--blend" in a else None
     pos = [x for i, x in enumerate(a) if not x.startswith("--") and (i == 0 or not a[i - 1].startswith("--"))]
-    out = os.path.abspath(pos[0]) if pos else OUT_DEFAULT
+    out = os.path.abspath(pos[0]) if pos else (default or OUT_DEFAULT)
     os.makedirs(out, exist_ok=True)
     return out, blend
 
