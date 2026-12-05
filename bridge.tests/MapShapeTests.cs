@@ -82,6 +82,28 @@ public class MapShapeTests
     }
 
     [Fact]
+    public void StackedStairsClimbOneLevelEachEvenPastAPond()
+    {
+        // Route 111: two short staircases, one above the other, with a pond up top. On a map that
+        // is mostly land a pond is no sea, so it must not set level 0 and squash the ground below
+        // it flat.
+        var rows = Enumerable.Repeat("~~~~~~~~............", 8)
+            .Append("....................")
+            .Append("cccccccckccccccccccc")
+            .Append("....................")
+            .Append("cccccccckccccccccccc")
+            .Concat(Enumerable.Repeat("....................", 100)).ToArray();
+        var m = Solve(Grid(rows));
+        Assert.Equal(0, m.Conflicts);
+        Assert.Equal(0, m.Level(4, 20));                          // the bottom
+        Assert.Equal((0, 1), (m.BottomLevel(8, 11), m.Level(8, 11)));
+        Assert.Equal(1, m.Level(4, 10));                          // between the staircases
+        Assert.Equal((1, 2), (m.BottomLevel(8, 9), m.Level(8, 9)));
+        Assert.Equal(2, m.Level(12, 8));                          // the top, and its pond
+        Assert.Equal(2, m.Level(2, 2));
+    }
+
+    [Fact]
     public void WithoutShapesTheMapIsFlat()
     {
         var g = Grid("..(^^)....", "..[..]....", "..{ck}....", "..........");

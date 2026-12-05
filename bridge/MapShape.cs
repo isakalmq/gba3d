@@ -75,6 +75,7 @@ public sealed class MapShape
     const int CostKnown = 1, CostSoft = 3, CostGuess = 5;
     const int MaxRun = 8;   // longest face or stairs run followed
     const int SeaSize = 64; // water tiles that make a sea (level 0) rather than a pond
+    const int SeaShare = 20; // …on a map at least 1/20 water
 
     static readonly (Dirs d, int dx, int dy)[] Steps = { (Dirs.N, 0, -1), (Dirs.E, 1, 0), (Dirs.S, 0, 1), (Dirs.W, -1, 0) };
     static Dirs Opp(Dirs d) => d switch { Dirs.N => Dirs.S, Dirs.S => Dirs.N, Dirs.E => Dirs.W, Dirs.W => Dirs.E, _ => Dirs.None };
@@ -186,6 +187,13 @@ public sealed class MapShape
             return -1;
         }
 
+        // stairs are walked, so they say exactly how far apart the two grounds are; where stairs join
+        // two regions, faces between the same two (which may run on into a neighbouring rock) yield
+        var stairPairs = new HashSet<(int, int)>();
+        foreach (var (hi, lo, _, _, cell) in cons)
+            if (shape[cell].Kind == ShapeKind.Stairs) stairPairs.Add((hi, lo));
+        cons.RemoveAll(c => shape[c.cell].Kind != ShapeKind.Stairs && stairPairs.Contains((c.hi, c.lo)));
+
         // 3. graph over regions; 4. spread heights from the largest region, cheapest evidence first
         var adj = new Dictionary<int, List<(int to, int delta, int cost)>>();
         void Edge(int a, int b, int delta, int cost)
@@ -215,8 +223,12 @@ public sealed class MapShape
         var waterSize = new Dictionary<int, int>();
         for (int i = 0; i < N; i++)
             if (water[i]) waterSize[Find(i)] = waterSize.GetValueOrDefault(Find(i)) + 1;
+        // …on maps with a coast: one pond on a mountain route is no sea, whatever its size
+        int defined = 0, wet = 0;
+        for (int i = 0; i < N; i++) { if (def[i]) defined++; if (water[i]) wet++; }
         var seas = new List<int>();
-        foreach (var (r, n) in waterSize) if (n >= SeaSize) seas.Add(r);
+        if (wet * SeaShare >= defined)
+            foreach (var (r, n) in waterSize) if (n >= SeaSize) seas.Add(r);
         var seeds = new List<int>(size.Keys);
         seeds.Sort((a, b) => walkSize.GetValueOrDefault(b).CompareTo(walkSize.GetValueOrDefault(a)) is var c and not 0
                              ? c : size[b].CompareTo(size[a]));

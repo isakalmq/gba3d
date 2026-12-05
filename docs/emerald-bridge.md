@@ -177,9 +177,12 @@ takes up tile rows, so a face drawn k rows deep stands k levels high. The solver
    plateau tops along their edges;
 2. relates regions by their cliffs: a south-facing face k rows deep is k levels, stairs k
    rows long climb k levels, a side face or a rim only says "higher" (by 1, unless
-   something else says more);
+   something else says more). Stairs are walked, so where stairs join two regions they
+   win over faces between the same two (a face run can carry on into a neighbouring rock);
 3. treats everything else that touches (trees, blocked filler) as probably level with it;
-4. spreads levels from the sea (any body of 64+ water tiles is level 0), then from the
+4. spreads levels from the sea (on a map at least 1/20 water, any body of 64+ water tiles
+   is level 0; a pond on a mostly-land route is not, since it may lie above ground that
+   would then be squashed flat at 0), then from the
    largest region left, cheapest evidence first, so cliffs win where the map disagrees
    with itself (a forest running from a plateau down past the cliff's end).
 
