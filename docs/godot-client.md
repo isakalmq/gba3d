@@ -85,7 +85,8 @@ of leaving it to the small GBA screen: `Snapshot.Text.Box()`, the page the game 
 so the text types out at the game's own speed, pages turn when the game turns them and
 scrolled lines move up. It uses Nunito (a rounded sans, `assets/fonts/`, weight 650) at a
 size that follows the window, with the GBA's light drop shadow. When there's more text, the
-game's down arrow bobs in the corner while it waits for A: red with a dark outline, in the
+game's down arrow bobs just after the last character on the page, where the game's text
+printer stopped, while it waits for A: red with a dark outline, in the
 shape and colours of `graphics/fonts/down_arrow.png`. The last page waits without it, as on
 the GBA. A yes/no menu gets its own box above
 it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;

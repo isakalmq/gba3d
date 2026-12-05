@@ -89,9 +89,13 @@ public partial class DialogueBox : GameWindow
             DrawText(lines[i], _box.Position + Pad + new Vector2(0, i * LineHeight));
         if (_arrow)
         {
-            float bob = MathF.Abs(MathF.Sin(Time.GetTicksMsec() / 1000f * 4.5f)) * Px * 2f;
-            var c = new Vector2(_box.End.X - Pad.X * 0.85f, _box.End.Y - Pad.Y - LineHeight * 0.45f + bob);
-            DrawMoreArrow(c, FontSize * 0.8f);
+            float bob = (MathF.Abs(MathF.Sin(Time.GetTicksMsec() / 1000f * 4.5f)) - 0.5f) * Px * 2f;
+            // where the game draws it: at its text printer's position, just after the last
+            // character printed on the page
+            float w = FontSize * 0.8f;
+            int last = lines.Length - 1;
+            var c = _box.Position + Pad + new Vector2(TextWidth(lines[last]) + FontSize * 0.2f + w / 2, (last + 0.5f) * LineHeight + bob);
+            DrawMoreArrow(c, w);
         }
         if (_menu is { } m) DrawChoices(_menuBox, m.Items, m.Cursor);
     }
