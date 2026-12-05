@@ -1,0 +1,306 @@
+// The ground's heights, worked out from the cliffs the map draws.
+//
+// A GBA map has no heights. The per-tile "elevation" is a collision layer: a whole mountain
+// route can be elevation 3, and bridges, water and stairs use their own values (see
+// IsElevationMismatchAt in the decomp). The height is painted into the tiles instead: a cliff
+// is a band of rock faces, and since the GBA's view shows vertical surfaces as tile rows, a
+// face drawn k rows deep stands about k tiles high. TileShapes says which metatiles are faces,
+// rims, plateau tops and stairs, and on which side the higher ground lies; this works out a
+// height level per tile from that:
+//
+//  1. Tiles that must be at the same height are joined into regions: walkable neighbours the
+//     game lets you walk between (their elevations are compatible), water (surfable tiles,
+//     blocked or not), and plateau tops and rims along their edge. Faces and stairs join nothing.
+//  2. Cliffs relate regions: a south-facing face k rows deep puts the region above it k levels
+//     above the one below; a side face, a rim or a north edge only says "higher" (by 1 unless
+//     something else says how much); stairs k rows long climb k levels.
+//  3. Everything else that touches (trees, blocked filler, water next to the shore) is a soft
+//     "probably the same height".
+//  4. Heights are spread from the sea (any large body of water is level 0), then from the largest
+//     region of the rest, outward, cheapest evidence first: a cliff's
+//     known height beats a soft join, which beats a guessed height. Where the map disagrees
+//     with itself (a forest running from a plateau down past the cliff's end), the cliffs win.
+//
+// Face tiles take the height of their high side (the face rows become the plateau's front
+// edge in 3D; they are blocked, so the walkable tiles keep their places). Stairs have a top
+// and a bottom level.
+//
+// Levels are whole numbers of face rows above the map's lowest walkable ground; views choose
+// how high a level is. Nothing here is specific to one game beyond the TileShapes it is given.
+using System;
+using System.Collections.Generic;
+
+namespace Emerald.Bridge;
+
+public sealed class MapShape
+{
+    /// <summary>Buffer size, as MapGrid.</summary>
+    public int Width { get; }
+    public int Height { get; }
+    /// <summary>South-facing cliffs whose height the solved levels contradict (the map's own
+    /// drawing disagrees with itself there); 0 on a well-formed map.</summary>
+    public int Conflicts => ConflictTiles.Count;
+    /// <summary>Where those cliffs are (map coordinates of a face or stairs tile), to check a map's labels.</summary>
+    public IReadOnlyList<(int X, int Y)> ConflictTiles { get; }
+
+    readonly int[] _top, _bottom;
+    readonly TileShape[] _shape;
+
+    MapShape(int w, int h, int[] top, int[] bottom, TileShape[] shape, List<(int, int)> conflicts)
+    {
+        Width = w; Height = h; _top = top; _bottom = bottom; _shape = shape; ConflictTiles = conflicts;
+    }
+
+    int Index(int x, int y) =>
+        Math.Clamp(y + G.MapOffset, 0, Height - 1) * Width + Math.Clamp(x + G.MapOffset, 0, Width - 1);
+
+    /// <summary>The ground's level at map tile (x, y); outside the buffer, the nearest edge tile's.
+    /// For stairs, the level at their top.</summary>
+    public int Level(int x, int y) => _top[Index(x, y)];
+
+    /// <summary>The level at the bottom of stairs; anywhere else the same as Level.</summary>
+    public int BottomLevel(int x, int y) => _bottom[Index(x, y)];
+
+    /// <summary>The tile's cliff shape from TileShapes (Ground for most tiles).</summary>
+    public TileShape ShapeAt(int x, int y) => _shape[Index(x, y)];
+
+    /// <summary>The middle of the tile: Level, or halfway up stairs (for people standing there).</summary>
+    public float CentreLevel(int x, int y) => (_top[Index(x, y)] + _bottom[Index(x, y)]) * 0.5f;
+
+    /// <summary>A flat map (no cliffs), for grids without shape data.</summary>
+    public static MapShape Flat(MapGrid g) =>
+        new(g.Width, g.Height, new int[g.Width * g.Height], new int[g.Width * g.Height], new TileShape[g.Width * g.Height], new());
+
+    // -- solving ----------------------------------------------------------------------------
+    const int CostKnown = 1, CostSoft = 3, CostGuess = 5;
+    const int MaxRun = 8;   // longest face or stairs run followed
+    const int SeaSize = 64; // water tiles that make a sea (level 0) rather than a pond
+
+    static readonly (Dirs d, int dx, int dy)[] Steps = { (Dirs.N, 0, -1), (Dirs.E, 1, 0), (Dirs.S, 0, 1), (Dirs.W, -1, 0) };
+    static Dirs Opp(Dirs d) => d switch { Dirs.N => Dirs.S, Dirs.S => Dirs.N, Dirs.E => Dirs.W, Dirs.W => Dirs.E, _ => Dirs.None };
+    static (int dx, int dy) Delta(Dirs d) => d switch { Dirs.N => (0, -1), Dirs.S => (0, 1), Dirs.E => (1, 0), _ => (-1, 0) };
+
+    public static MapShape Solve(MapGrid g, TileShapes shapes)
+    {
+        int W = g.Width, H = g.Height, N = W * H;
+        var shape = new TileShape[N];
+        var def = new bool[N];
+        var walk = new bool[N];
+        var elev = new int[N];
+        var water = new bool[N];
+        for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++)
+        {
+            int i = y * W + x;
+            if (!(def[i] = g.Defined(x, y))) continue;
+            shape[i] = shapes.Get(g, g.Metatile(x, y));
+            // ledges are drawn with rock too, but the player hops them: not cliffs (yet)
+            if (g.Data.MbNames.GetValueOrDefault(g.BehaviorAt(x, y), "").StartsWith("MB_JUMP_")) shape[i] = TileShape.Ground;
+            walk[i] = g.Collision(x, y) == 0;
+            elev[i] = g.Elevation(x, y);
+            water[i] = g.Data.Surfable.Contains(g.BehaviorAt(x, y)) && !g.Data.MbNames.GetValueOrDefault(g.BehaviorAt(x, y), "").Contains("WATERFALL");
+        }
+        bool In(int x, int y) => x >= 0 && y >= 0 && x < W && y < H;
+        bool Cliff(int i) => shape[i].Kind is ShapeKind.Face or ShapeKind.Stairs;
+        bool Plateau(int i) => shape[i].Kind is ShapeKind.Top or ShapeKind.Rim;
+        // a rim's low side is opposite its higher ground
+        bool RimLowSide(int i, Dirs toward) => shape[i].Kind == ShapeKind.Rim && (Opp(toward) & shape[i].Up) != 0;
+        bool RimHighSide(int i, Dirs toward) => shape[i].Kind == ShapeKind.Rim && (toward & shape[i].Up) != 0;
+
+        // 1. regions (union-find) and soft joins
+        var parent = new int[N];
+        for (int i = 0; i < N; i++) parent[i] = i;
+        int Find(int i) { while (parent[i] != i) i = parent[i] = parent[parent[i]]; return i; }
+        void Union(int a, int b) { a = Find(a); b = Find(b); if (a != b) parent[a] = b; }
+        var soft = new List<(int a, int b)>();
+        for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++)
+        foreach (var (d, dx, dy) in Steps)
+        {
+            if (d is Dirs.N or Dirs.W) continue;   // each pair once (east and south)
+            int a = y * W + x, bx = x + dx, by = y + dy;
+            if (!In(bx, by)) continue;
+            int b = by * W + bx;
+            if (!def[a] || !def[b] || Cliff(a) || Cliff(b)) continue;
+            if (RimLowSide(a, d) || RimLowSide(b, Opp(d))) continue;
+            bool pa = Plateau(a), pb = Plateau(b);
+            if (pa && pb) Union(a, b);
+            // water is level, whatever its collision (the game walls off open sea with blocked water)
+            else if (water[a] && water[b]) Union(a, b);
+            else if (pa || pb)
+            {
+                // a rim's high side may be grass (a walkable plateau), not rock
+                if (RimHighSide(a, d) || RimHighSide(b, Opp(d))) Union(a, b);
+            }
+            else if (walk[a] && walk[b] && Compatible(elev[a], elev[b])) Union(a, b);
+            else soft.Add((a, b));
+        }
+
+        // 2. cliffs: (high region, low region, levels, known?)
+        var cons = new List<(int hi, int lo, int k, bool known, int cell)>();
+        var faceHigh = new int[N];
+        Array.Fill(faceHigh, -1);
+        for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++)
+        {
+            int i = y * W + x;
+            var s = shape[i];
+            if (s.Kind == ShapeKind.None || s.Kind == ShapeKind.Top || !def[i]) continue;
+            foreach (var (d, _, _) in Steps)
+            {
+                if ((s.Up & d) == 0) continue;
+                if (s.Kind == ShapeKind.Rim)
+                {
+                    var (ox, oy) = Delta(Opp(d));
+                    if (!In(x + ox, y + oy)) continue;
+                    int lo = (y + oy) * W + x + ox;
+                    if (def[lo] && !Cliff(lo) && !Plateau(lo)) cons.Add((Find(i), Find(lo), 1, false, i));
+                    continue;
+                }
+                var run = s.Kind;   // follow the face (or stairs) through to both sides
+                int hiCell = Walk(x, y, d, d, run), loCell = Walk(x, y, Opp(d), d, run);
+                if (hiCell < 0) continue;
+                if (s.Kind == ShapeKind.Face) faceHigh[i] = faceHigh[i] < 0 ? hiCell : faceHigh[i];
+                if (loCell < 0) continue;
+                var (hx, hy) = (hiCell % W, hiCell / W);
+                var (lx, ly) = (loCell % W, loCell / W);
+                int k = Math.Abs(hx - lx) + Math.Abs(hy - ly) - 1;   // rows of face (or stairs) between
+                bool known = s.Kind == ShapeKind.Stairs || d == Dirs.N;
+                cons.Add((Find(hiCell), Find(loCell), known ? k : 1, known, i));
+            }
+        }
+        // the first tile past a run of faces (or stairs) going up the same way, from (x, y) towards d;
+        // -1 if the run ends in another cliff tile (a side face next to a corner) or the map's edge
+        int Walk(int x, int y, Dirs d, Dirs up, ShapeKind kind)
+        {
+            var (dx, dy) = Delta(d);
+            for (int n = 1; n <= MaxRun; n++)
+            {
+                int cx = x + dx * n, cy = y + dy * n;
+                if (!In(cx, cy)) return -1;
+                int c = cy * W + cx;
+                if (!def[c]) return -1;
+                if (shape[c].Kind == kind && (shape[c].Up & up) != 0) continue;
+                return Cliff(c) ? -1 : c;
+            }
+            return -1;
+        }
+
+        // 3. graph over regions; 4. spread heights from the largest region, cheapest evidence first
+        var adj = new Dictionary<int, List<(int to, int delta, int cost)>>();
+        void Edge(int a, int b, int delta, int cost)
+        {
+            if (a == b) return;
+            if (!adj.TryGetValue(a, out var l)) adj[a] = l = new();
+            l.Add((b, delta, cost));
+            if (!adj.TryGetValue(b, out l)) adj[b] = l = new();
+            l.Add((a, -delta, cost));
+        }
+        foreach (var (hi, lo, k, known, _) in cons) Edge(lo, hi, k, known ? CostKnown : CostGuess);
+        foreach (var (a, b) in soft) Edge(Find(a), Find(b), 0, CostSoft);
+
+        var size = new Dictionary<int, int>();
+        var walkSize = new Dictionary<int, int>();
+        for (int i = 0; i < N; i++)
+        {
+            if (!def[i] || Cliff(i)) continue;
+            int r = Find(i);
+            size[r] = size.GetValueOrDefault(r) + 1;
+            if (walk[i]) walkSize[r] = walkSize.GetValueOrDefault(r) + 1;
+        }
+        var level = new Dictionary<int, int>();
+        // the sea is the one level every coast agrees on: large bodies of water start at level 0
+        // together (ponds may lie on a plateau, so small ones don't); then the rest of the map,
+        // largest walkable region first
+        var waterSize = new Dictionary<int, int>();
+        for (int i = 0; i < N; i++)
+            if (water[i]) waterSize[Find(i)] = waterSize.GetValueOrDefault(Find(i)) + 1;
+        var seas = new List<int>();
+        foreach (var (r, n) in waterSize) if (n >= SeaSize) seas.Add(r);
+        var seeds = new List<int>(size.Keys);
+        seeds.Sort((a, b) => walkSize.GetValueOrDefault(b).CompareTo(walkSize.GetValueOrDefault(a)) is var c and not 0
+                             ? c : size[b].CompareTo(size[a]));
+        var pq = new PriorityQueue<(int r, int h), int>();
+        void Spread()
+        {
+            while (pq.TryDequeue(out var item, out int cost))
+            {
+                if (level.ContainsKey(item.r)) continue;
+                level[item.r] = item.h;
+                if (!adj.TryGetValue(item.r, out var edges)) continue;
+                foreach (var (to, delta, c) in edges)
+                    if (!level.ContainsKey(to)) pq.Enqueue((to, item.h + delta), cost + c);
+            }
+        }
+        foreach (var sea in seas) pq.Enqueue((sea, 0), 0);
+        Spread();
+        foreach (var seed in seeds)
+        {
+            if (level.ContainsKey(seed)) continue;
+            pq.Enqueue((seed, 0), 0);
+            Spread();
+        }
+        // level 0 is the sea, or else the lowest walkable ground; nothing goes below it
+        int floor = int.MaxValue;
+        if (seas.Count > 0) floor = 0;
+        else
+            foreach (var (r, h) in level)
+                if (walkSize.ContainsKey(r)) floor = Math.Min(floor, h);
+        if (floor == int.MaxValue) floor = 0;
+
+        var conflicts = new List<(int, int)>();
+        foreach (var (hi, lo, k, known, cell) in cons)
+            if (known && level[hi] - level[lo] != k) conflicts.Add((cell % W - G.MapOffset, cell / W - G.MapOffset));
+
+        // cell levels: regions, then faces from their high side, stairs from both, the rest filled in
+        var top = new int[N];
+        var bottom = new int[N];
+        var set = new bool[N];
+        int Lv(int cell) => Math.Max(0, level[Find(cell)] - floor);
+        for (int i = 0; i < N; i++)
+            if (def[i] && !Cliff(i)) { top[i] = bottom[i] = Lv(i); set[i] = true; }
+        for (int y = 0; y < H; y++)
+        for (int x = 0; x < W; x++)
+        {
+            int i = y * W + x;
+            if (!def[i] || !Cliff(i)) continue;
+            if (shape[i].Kind == ShapeKind.Face && faceHigh[i] >= 0) { top[i] = bottom[i] = Lv(faceHigh[i]); set[i] = true; }
+            else if (shape[i].Kind == ShapeKind.Stairs)
+            {
+                var up = (shape[i].Up & Dirs.N) != 0 ? Dirs.N : shape[i].Up;
+                int hi = Walk(x, y, up, up, ShapeKind.Stairs), lo = Walk(x, y, Opp(up), up, ShapeKind.Stairs);
+                if (hi < 0 || lo < 0) continue;
+                // a run of stairs climbs evenly: this step's share
+                var (dx, dy) = Delta(up);
+                int steps = Math.Abs(hi % W - lo % W) + Math.Abs(hi / W - lo / W) - 1;
+                int from = Math.Abs(x - lo % W) + Math.Abs(y - lo / W) - 1;   // stairs below this one
+                int a = Lv(lo), b = Lv(hi);
+                bottom[i] = a + (b - a) * from / Math.Max(1, steps);
+                top[i] = a + (b - a) * (from + 1) / Math.Max(1, steps);
+                set[i] = true;
+            }
+        }
+        // faces with no high side found, undefined tiles: the highest set neighbour, spread outward
+        var queue = new Queue<int>();
+        for (int i = 0; i < N; i++) if (set[i]) queue.Enqueue(i);
+        while (queue.Count > 0)
+        {
+            int i = queue.Dequeue();
+            int x = i % W, y = i / W;
+            foreach (var (_, dx, dy) in Steps)
+            {
+                if (!In(x + dx, y + dy)) continue;
+                int j = (y + dy) * W + x + dx;
+                if (set[j]) continue;
+                top[j] = bottom[j] = top[i];
+                set[j] = true;
+                queue.Enqueue(j);
+            }
+        }
+        return new MapShape(W, H, top, bottom, shape, conflicts);
+    }
+
+    /// <summary>Can the game walk between two walkable tiles of these elevations (0 and 15 go with any)?</summary>
+    static bool Compatible(int a, int b) =>
+        a == b || a == G.ElevationTransition || b == G.ElevationTransition || a == G.ElevationMultiLevel || b == G.ElevationMultiLevel;
+}

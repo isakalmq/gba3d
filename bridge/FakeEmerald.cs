@@ -71,6 +71,11 @@ public sealed class FakeEmerald : ICore
         ['t'] = (0x1D4, 1, 3), ['u'] = (0x1D5, 1, 3), ['T'] = (0x1DC, 1, 3), ['U'] = (0x1DD, 1, 3),
         ['P'] = (0x1E4, 1, 3), ['Q'] = (0x1E5, 1, 3), ['n'] = (0x1CE, 0, 3), ['m'] = (0x1CF, 0, 3),
         ['_'] = (MtIndoorFloor, 0, 3), ['='] = (MtIndoorWall, 1, 3), ['W'] = (MtMat, 0, 3), ['S'] = (MtStairs, 0, 3),
+        // a clifftop, with the General tileset's rock (as on Route 104): rim "(^)" along its back,
+        // side faces "[" "]", the face "{c}" in front with stairs "k" up it; its top is ordinary
+        // grass at the same elevation as below, as in the real game (MapShape)
+        ['('] = (0x068, 1, 3), ['^'] = (0x069, 1, 3), [')'] = (0x06A, 1, 3), ['['] = (0x070, 1, 3), [']'] = (0x072, 1, 3),
+        ['{'] = (0x078, 1, 3), ['c'] = (0x079, 1, 3), ['}'] = (0x07A, 1, 3), ['k'] = (0x0AF, 0, 3),
     };
 
     readonly byte[] _ewram = new byte[0x40000], _iwram = new byte[0x8000], _rom = new byte[0x400000];
@@ -864,7 +869,7 @@ public sealed class FakeEmerald : ICore
     /// forest edges with a gap north to Route 101, Littleroot's two houses where the real town
     /// has them (with their real metatiles and the signs beside their doors), Professor Birch's lab
     /// (its real metatiles, with its sign and flower bed in front as in the real town), flower beds and a pond.
-    /// Route 101 has tall grass with wild encounters. Brendan's house (the left one) has a
+    /// Route 101 has tall grass with wild encounters, and a clifftop with stairs up to it. Brendan's house (the left one) has a
     /// door: walk up into it to go inside, and down on the mat to come back out. The stairs
     /// at the top right lead up to Brendan's room, laid out like the real one (9 x 8: the
     /// desk, console and TV against the back wall, the bed, the stairs back down). May's house
@@ -919,7 +924,8 @@ public sealed class FakeEmerald : ICore
         var route = new FakeMapSpec
         {
             // the top is an Oldale-like strip (not the real map): a Pokémon Center, a Mart and
-            // Oldale's house, with their real metatiles, so the 3D layer shows their models
+            // Oldale's house, with their real metatiles, so the 3D layer shows their models; at
+            // the bottom right a clifftop one level up, with stairs (columns 12-17, rows 11-14)
             Rows = new[]
             {
                 "tu................tu",
@@ -933,10 +939,10 @@ public sealed class FakeEmerald : ICore
                 "tu..gggg....gggg..tu",
                 "TU..gEEg....gEEg..TU",
                 "tu..gggg....gggg..tu",
-                "TU................TU",
-                "tu..f...####...f..tu",
-                "TU......####......TU",
-                "tu................tu",
+                "TU..........(^^^^)TU",
+                "tu..f...####[....]tu",
+                "TU......####[....]TU",
+                "tu..........{ckcc}tu",
                 "TU................TU",
                 "tu........f.......tu",
             },
