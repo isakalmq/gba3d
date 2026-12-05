@@ -32,7 +32,9 @@ public sealed record PlayerInfo(
     bool Turning,          // turning in place (runningState == TURN_DIRECTION)
     int Behavior,          // metatile behavior under the player
     bool HasRunningShoes, int ObjectSlot,
-    int Gender = 0);       // gPlayerAvatar.gender: 0 = MALE (Brendan), 1 = FEMALE (May)
+    int Gender = 0,        // gPlayerAvatar.gender: 0 = MALE (Brendan), 1 = FEMALE (May)
+    bool Running = false); // the step in progress (or the last one) is a run, not a walk. Holding B
+                           // isn't enough: the game walks where running isn't allowed (indoors, some tiles)
 
 /// <summary>A field message. <paramref name="Full"/> is the whole message, <paramref name="Shown"/>
 /// what the game has printed of it so far (pages separated by a blank line, scrolled lines by a
@@ -295,7 +297,8 @@ public static class SnapshotReader
                     Turning: mem.U8(pa + 2) == 1,
                     Behavior: mem.U8(ob + 0x1E),
                     HasRunningShoes: shoes, ObjectSlot: pslot,
-                    Gender: mem.U8(pa + 7));
+                    Gender: mem.U8(pa + 7),
+                    Running: (flags & G.AvatarDash) != 0);
             }
         }
 

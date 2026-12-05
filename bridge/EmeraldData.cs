@@ -19,7 +19,8 @@ public static class G
     public const int MetatilesInPrimary = 512, MetatilesTotal = 1024;
     public const int ElevationTransition = 0, ElevationDefault = 3, ElevationMultiLevel = 15;
     public const int ScriptContextShutdown = 2;
-    public const byte AvatarOnFoot = 1 << 0, AvatarMachBike = 1 << 1, AvatarAcroBike = 1 << 2, AvatarSurfing = 1 << 3;
+    public const byte AvatarOnFoot = 1 << 0, AvatarMachBike = 1 << 1, AvatarAcroBike = 1 << 2, AvatarSurfing = 1 << 3,
+        AvatarDash = 1 << 7;   // PLAYER_AVATAR_FLAG_DASH: the step in progress (or the last one) is a run
 
     public static readonly Dir[] Dirs = { Dir.South, Dir.North, Dir.West, Dir.East };
 

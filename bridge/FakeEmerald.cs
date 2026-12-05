@@ -261,6 +261,15 @@ public sealed class FakeEmerald : ICore
     public short S16(uint a) => unchecked((short)U16(a));
     public byte[] Read(uint a, int n) { var (b, o) = Loc(a); return b.AsSpan(o, n).ToArray(); }
     void W8(uint a, int v) { var (b, o) = Loc(a); b[o] = (byte)v; }
+
+    bool HasRunningShoes
+    {
+        get
+        {
+            int flag = _d.Const["FLAG_SYS_B_DASH"];
+            return (U8(Sb1 + (uint)_d.Const["SAVEBLOCK1_FLAGS"] + (uint)(flag >> 3)) >> (flag & 7) & 1) != 0;
+        }
+    }
     void W16(uint a, int v) { var (b, o) = Loc(a); b[o] = (byte)v; b[o + 1] = (byte)(v >> 8); }
     void W32(uint a, uint v) { var (b, o) = Loc(a); for (int i = 0; i < 4; i++) b[o + i] = (byte)(v >> (8 * i)); }
     void Write(uint a, byte[] data) { var (b, o) = Loc(a); data.CopyTo(b, o); }
@@ -660,7 +669,11 @@ public sealed class FakeEmerald : ICore
         SetCoords(b + 0x14, x, y);
         SetCoords(b + 0x10, tx, ty);
         W8(pa + 3, 1);
-        _stepFrames = jump ? 32 : (held & Keys.B) != 0 ? 8 : 16;   // a ledge jump takes 32 frames, running or not
+        // MovePlayerNotOnBike: B runs only with the running shoes and where the map allows it
+        // (IsRunningDisallowed: indoors, for one), and sets PLAYER_AVATAR_FLAG_DASH; otherwise it walks
+        bool run = !jump && (held & Keys.B) != 0 && HasRunningShoes && !_spec.Indoor;
+        W8(pa, run ? U8(pa) | G.AvatarDash : U8(pa) & ~G.AvatarDash);
+        _stepFrames = jump ? 32 : run ? 8 : 16;   // a ledge jump takes 32 frames, running or not
         if (ty < 0 && _spec.North is { } north) Start(CrossNorth(north));
     }
 
