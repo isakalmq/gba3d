@@ -228,7 +228,7 @@ event tiles with `tilecheck.py`.
 | bookshelf | `bookshelf.py` | 0-1, 1 | (1.0, wall - back, 0) |
 | two double-sided bookshelves, a box on each | `bookshelf.py` (`bookshelf_double`), `cardboard_box.py` | 0-1 and 2-3, 6-7 | (1.0 / 3.0, -7.0, 0) |
 | desk with the PC | `desk.py` (`lab_desk`), `pc.py` | 3-4, 1 | (4.0, wall - back, 0) |
-| desks with papers and books | `desk.py` (`lab_desk`), `books.py` (`desk_papers`, `desk_books`) | 6-7 and 8-9, 1 (the readable books on 7 and 8) | (7.0 / 9.0, wall - back, 0) |
+| desks with papers and books (a red book lying flat; a red book askew and a stack of blue ones) | `desk.py` (`lab_desk`), `books.py` (`desk_papers`, `desk_books`) | 6-7 and 8-9, 1 (the readable books on 7 and 8) | (7.0 / 9.0, wall - back, 0) |
 | notes on the wall | `wall_notes.py` | on the wall over 7-8 | (8.0, wall, 0) |
 | piles of books | `books.py` (`book_pile`, `book_pile_tall`, `book_pile_low`, `book_pile_askew`; scale 1.15) | 11-12, 2-3 and 0, 10-11 | |
 | cardboard boxes | `cardboard_box.py` (`cardboard_box`, `cardboard_box_low` stacked 0.42 apart) | 0, 2-3; 9-10, 4; 12, 11 | |
