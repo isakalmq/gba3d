@@ -106,4 +106,21 @@ public class CoreTests
         Assert.InRange(busy, 30, 90);         // about two busy frames in every nine
         Assert.InRange(waiting, 150, 210);
     }
+
+    /// <summary>The I/O registers read as the game last wrote them, write-only ones too:
+    /// the battle transitions are read from scroll, window and DMA registers.</summary>
+    [Fact]
+    public void WriteOnlyIoRegistersReadAsWritten()
+    {
+        //   ldr r0, =0x04000000
+        //   ldr r1, =0x123
+        //   strh r1, [r0, #0x14]   ; BG1HOFS
+        //   strh r1, [r0, #0x40]   ; WIN0H
+        //   b .
+        using var core = Open(new uint[] { 0xE59F000C, 0xE59F100C, 0xE1C011B4, 0xE1C014B0, 0xEAFFFFFE, 0x04000000, 0x00000123 });
+        if (core == null) return;
+        core.RunFrame();
+        Assert.Equal(0x123, core.U16(0x04000014));
+        Assert.Equal(0x123, core.U16(0x04000040));
+    }
 }

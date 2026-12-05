@@ -86,7 +86,6 @@ public class GbaVideoTests
         v.Reg(Gba.DISPCNT, 0x1F40 | 0x2000);
         v.Reg(Gba.WININ, 0x3F); v.Reg(Gba.WINOUT, 0); v.Reg(Gba.WIN0V, 160);
         for (int i = 0; i < 160; i++) Video.W16(v.Ewram, 2 * i, i < 80 ? 100 << 8 | 200 : 200 << 8 | 40);
-        uint dma = Gba.Io + Gba.DMA0SAD;
         Video.W16(v.Io, Gba.DMA0SAD, 0); Video.W16(v.Io, Gba.DMA0SAD + 2, 0x0200);   // 0x02000000
         Video.W16(v.Io, Gba.DMA0SAD + 4, Gba.WIN0H); Video.W16(v.Io, Gba.DMA0SAD + 6, 0x0400);
         Video.W16(v.Io, Gba.DMA0SAD + 8, 1); Video.W16(v.Io, Gba.DMA0SAD + 10, 0xA240);

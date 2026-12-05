@@ -76,6 +76,7 @@ internal static partial class Native
     [DllImport(Lib)] public static extern int gh_color_bits();
     [DllImport(Lib)] public static extern IntPtr gh_block(IntPtr h, [MarshalAs(UnmanagedType.LPUTF8Str)] string name,
                                                           out nuint size, out uint start);
+    [DllImport(Lib)] public static extern IntPtr gh_io(IntPtr h, out nuint size);
     [DllImport(Lib)] public static extern nuint gh_state_size(IntPtr h);
     [DllImport(Lib)] public static extern int gh_save_state(IntPtr h, byte[] buffer);
     [DllImport(Lib)] public static extern int gh_load_state(IntPtr h, byte[] buffer);
@@ -98,7 +99,9 @@ public sealed unsafe class GbaCore : ICore
         _ewram = Map("wram");
         _iwram = Map("iwram");
         _rom = Map("cart0");
-        _io = Map("io");                 // the I/O registers as last written
+        var io = Native.gh_io(_h, out var ioSize);   // the I/O registers as last written
+        if (io == IntPtr.Zero) throw new CoreException("I/O registers not available");
+        _io = new Block(io, (int)ioSize, 0x04000000);
         _palette = Map("palette");
         _vram = Map("vram");
         _oam = Map("oam");

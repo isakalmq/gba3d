@@ -64,7 +64,7 @@ the field (BG1-3, palettes 0-12: `FIELD_BGS`, `FIELD_BG_PALETTES`) and what its 
 interrupt writes. On every overworld frame the reader keeps a `FieldReference`: the field
 backgrounds' scroll, the field's background palettes and the sprite tiles on screen. During
 a main effect it reads, line by line, the video registers each line was drawn with
-(`ScanlineRegisters`): the I/O registers as the frame left them (mGBA's `io` block keeps what
+(`ScanlineRegisters`): the I/O registers as the frame left them (mGBA's own register array, which the host exposes as `gh_io`, keeps what
 was written), with what HBlank DMA (read from the DMA registers) and the HBlank handler
 (`gMain.hblankCallback`: the transitions' `HBlankCB_*`, from `gScanlineEffectRegBuffers[1]`
 or `sTransitionData`) wrote after the line before. Then, per pixel, it works out the topmost
