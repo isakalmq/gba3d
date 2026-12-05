@@ -72,7 +72,7 @@ godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-s
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
-  nature/               outdoor models built from code (the tree, plus check_tree.py that measures it), with the interior tooling's helpers
+  nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
 docs/                   design notes and screenshots
 ```

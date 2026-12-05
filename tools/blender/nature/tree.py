@@ -2,7 +2,8 @@
 #
 #   blender -b --factory-startup -P tools/blender/nature/tree.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/nature/tree.glb (then run `make godot` to import it).
+# writes godot/assets/nature/tree.glb and tree_b.glb (then run `make godot` to import them).
+# They are two looks of the same tree (see STYLES): A, and the calmer, more regular B.
 # tools/blender/interior/preview.py renders it for review:
 #
 #   blender -b --factory-startup -P tools/blender/interior/preview.py -- godot/assets/nature/tree.glb /tmp/tree
@@ -19,12 +20,16 @@
 #
 # How it is made:
 #   - Leaves: 12 triangles each (folded along the midrib, drooping at the tip), scattered over
-#     an egg-shaped shell in loose rings, with a cluster at the crown; about 2.3k triangles
-#     for the whole tree. Each leaf gets a random direction (turning furthest at the crown,
-#     where "down the slope" means little), lift, size, tilt and height above the shell,
-#     and is tested against the leaves already placed: one that would cut through or touch
-#     another is rolled again, calmer and smaller each time, and dropped if nothing fits.
-#     So the crown looks natural, not a regular rosette, and no two leaves intersect.
+#     an egg-shaped shell in loose rings, with a cluster at the crown. Each leaf gets a random
+#     direction (turning furthest at the crown, where "down the slope" means little), lift,
+#     size, tilt and height above the shell, and is tested against the leaves already placed:
+#     one that would cut through or touch another is rolled again, calmer and smaller each
+#     time, and dropped if nothing fits. So the crown looks natural, not a regular rosette,
+#     and no two leaves intersect.
+#   - Gaps: a last pass looks at the canopy by ray from the game camera and a ring of other
+#     views, and tucks extra leaves in under the outer ones wherever the dark core or the sky
+#     shows through (check_tree.py counts what is left: well under 1%). They sit a little
+#     deeper than the rest and are shaded darker, so they read as depth, not as clutter.
 #   - Leaf colour comes from a texture atlas, not vertex colours: 16 tiles of the same leaf
 #     (midrib, veins, a darker rim, darker at the base), one per "light" level from deep
 #     green to lime. A leaf's light depends only on its height and depth in the canopy, never
@@ -92,6 +97,10 @@ SIZE_RANGE = (0.82, 1.2)      # leaf size, relative to LEAF_LEN
 STRAY = 0.08       # chance that a leaf on the upper dome sticks out further than its neighbours
 GAP = 0.02         # overlapping leaves are kept at least this far apart (no z-fighting)
 TRIES = 30         # how many times a leaf is rolled before it is dropped
+CORE_SCALE = 0.82  # the dark core inside the leaves, relative to the shell
+FILL_PASSES = 4    # rounds of looking for uncovered spots and tucking leaves into them
+FILL_STEP = 0.11   # how finely the canopy is searched for them
+FILL_DEPTH = (0.84, 1.0)   # fill leaves sit this deep (relative to the shell), mostly out of sight
 TRUNK_R = 0.28     # the trunk's radius above its root flare: stout, about a quarter of the canopy's width
 LEAF_LEN = 0.47
 LEAF_ASPECT = 0.72      # width / length: broad leaves
@@ -100,6 +109,14 @@ LEAF_FOLD = 0.14        # edges lifted above the midrib, as a fraction of half t
 NORMAL_BLEND = 0.55     # 0 = each leaf's own normals, 1 = the canopy's
 
 SEED = 7
+
+# Named looks. "a" is the base settings above; each style overrides some of them. Both are
+# built by default: A to tree.glb, the calmer B to tree_b.glb. (--style a|b builds just one.)
+STYLES = {
+    "a": {},
+    "b": dict(YAW_JITTER=0.2, YAW_MAX=0.5, YAW_TOP=1.8, POS_JITTER=0.2, LIFT_JITTER=3.5,
+              ROLL_JITTER=0.12, RAISE_MAX=0.10, STRAY=0.03),
+}
 
 # leaf colour by "light" f in 0..1 (sRGB), dark to light. Leaves face the sun more squarely
 # than the house's walls, so in World3D they come out brighter than authored; LEAF_GAIN
@@ -341,14 +358,14 @@ def shell_frame(phi, theta):
     return egg(direction(phi, theta)), m, m.cross(t)
 
 
-def build_leaves(mat):
+def build_leaves(mat, core):
     rng = random.Random(SEED)
     bm, uv_l = new_bm()
     packer = LeafPacker()
     z_lo, z_hi = ZC - RZ_BOT, ZC + RZ_TOP
-    stats = {"placed": 0, "retried": 0, "dropped": 0}
+    stats = {"placed": 0, "retried": 0, "dropped": 0, "filled": 0, "unfilled": 0}
 
-    def place(make, light=0.0):
+    def place(make, light=0.0, raise_max=RAISE_MAX, tag=""):
         """Rolls a leaf until it fits. make(calm) gives (base, m, n, lift, size): a point on the
         shell, the way down the slope, the way out, the lift in degrees and the size; calm goes
         from 1 (anything goes) towards 0 (the plain, regular leaf) with every failed try."""
@@ -362,7 +379,7 @@ def build_leaves(mat):
             ang = math.radians(lift + rng.gauss(0, LIFT_JITTER) * calm)
             axis = m * math.cos(ang) + n * math.sin(ang)
             face = (Matrix.Rotation(rng.gauss(0, ROLL_JITTER) * calm, 3, axis.normalized()) @ n).normalized()
-            base = base + n * rng.uniform(0, RAISE_MAX)
+            base = base + n * rng.uniform(0, raise_max)
             pts, up = leaf_points(base, axis, face, LEAF_LEN * size, LEAF_LEN * LEAF_ASPECT * size)
             if not packer.fits(pts, up):
                 continue
@@ -370,10 +387,11 @@ def build_leaves(mat):
             f = 0.02 + 0.74 * max(h, 0) ** 1.1 + light + rng.gauss(0, 0.09)
             add_leaf(bm, uv_l, pts, int(round(min(max(f, 0.0), 1.0) * (N_TILES - 1))))
             packer.add(pts)
-            stats["placed"] += 1
-            stats["retried"] += attempt > 0
-            return
-        stats["dropped"] += 1
+            stats["filled" if tag else "placed"] += 1
+            stats["retried"] += attempt > 0 and not tag
+            return True
+        stats["unfilled" if tag else "dropped"] += 1
+        return False
 
     # the cluster at the very top: small leaves that start around the pole and spread outward,
     # in random directions, not an even rosette
@@ -412,7 +430,45 @@ def build_leaves(mat):
                 return base, m, n, lift, size
             place(ring)
         j += 1
-    print(f"leaves: {stats['placed']} placed ({stats['retried']} after a re-roll), {stats['dropped']} dropped")
+
+    # Look for spots where the core or the sky shows through, from the game camera and a ring of
+    # other views, and tuck an extra leaf in under the outer ones.
+    cme = core.data
+    core_bvh = BVHTree.FromPolygons([tuple(v.co) for v in cme.vertices], [tuple(q.vertices) for q in cme.polygons])
+    views = [Vector((math.sin(a) * math.cos(pt), -math.cos(a) * math.cos(pt), math.sin(pt)))
+             for pt in (math.radians(60), math.radians(35)) for a in np.linspace(0, math.tau, 8, endpoint=False)]
+    views.append(Vector((0, 0, 1)))
+
+    def uncovered(q, n):
+        for v in views:
+            if n.dot(v) < 0.3:
+                continue
+            o = q + v * 1.5
+            leaf_hit, core_hit = packer.bvh.ray_cast(o, -v), core_bvh.ray_cast(o, -v)
+            if leaf_hit[0] is None or (core_hit[0] is not None and core_hit[3] < leaf_hit[3]):
+                return True
+        return False
+
+    centre = Vector((0, 0, ZC))
+    for _ in range(FILL_PASSES):
+        before = stats["filled"]
+        for phi in [0.0] + list(np.arange(FILL_STEP, math.acos(-LOW_CUT), FILL_STEP)):
+            count = max(1, round(math.tau * egg(direction(phi, 0.0)).xy.length / FILL_STEP)) if phi else 1
+            for i in range(count):
+                th = math.tau * (i + rng.random()) / count
+                q, _, n = shell_frame(phi, th)
+                if not uncovered(q, n):
+                    continue
+
+                def fill(calm):
+                    base, m, n = shell_frame(phi + rng.gauss(0, 0.05), th + rng.gauss(0, 0.06))
+                    base = centre + (base - centre) * rng.uniform(*FILL_DEPTH) - m * rng.uniform(0.0, 0.2)
+                    return base, m, n, rng.uniform(LIFT_BOT, LIFT_TOP), rng.uniform(0.7, 1.0)
+                place(fill, -0.08, 0.0, "fill")
+        if stats["filled"] == before:
+            break
+    print(f"leaves: {stats['placed']} placed ({stats['retried']} after a re-roll), {stats['dropped']} dropped; "
+          f"{stats['filled']} more tucked into gaps ({stats['unfilled']} gaps left)")
     # vertex normals: each leaf's own smooth normal, pulled towards the canopy's
     tmp = bpy.data.meshes.new("leaves_tmp")
     bm.to_mesh(tmp)
@@ -429,7 +485,7 @@ def build_core(mat):
     nu, nv = 14, 9
 
     def at(theta, phi):
-        return egg(direction(phi, theta), 0.70)
+        return egg(direction(phi, theta), CORE_SCALE)
 
     top, bottom = bm.verts.new(at(0, 0)), bm.verts.new(at(0, math.pi))
     rings = [[bm.verts.new(at(math.tau * i / nu, math.pi * j / nv)) for i in range(nu)] for j in range(1, nv)]
@@ -493,11 +549,10 @@ def build_earth(mat):
 
 
 # -- build --------------------------------------------------------------------------------
-def main():
-    out, blend = kit.cli()
-    if not any(not a.startswith("--") for a in (sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else [])):
-        out = OUT_DEFAULT                              # no output directory given
-        os.makedirs(out, exist_ok=True)
+def build(style, out, blend):
+    for k in {k for st in STYLES.values() for k in st}:       # back to the base settings first
+        globals()[k] = BASE[k]
+    globals().update(STYLES[style])
     kit.reset()
 
     leaf_mat = kit.material("leaf", tex=leaf_atlas(), rough=0.7, double_sided=True)
@@ -505,9 +560,30 @@ def main():
     core_mat = kit.material("canopy_core", base=CORE_COLOUR, rough=0.95)
     earth_mat = kit.material("earth", base=EARTH_COLOUR, rough=1.0)
 
-    parts = [build_leaves(leaf_mat), build_trunk(bark_mat), build_core(core_mat), build_earth(earth_mat)]
-    tree = kit.join(parts, "tree")
-    kit.export([tree], "tree", out=out, blend=blend)
+    core = build_core(core_mat)
+    parts = [build_leaves(leaf_mat, core), build_trunk(bark_mat), core, build_earth(earth_mat)]
+    name = "tree" if style == "a" else "tree_" + style
+    tree = kit.join(parts, name)
+    kit.export([tree], name, out=out, blend=blend)
+
+
+BASE = {k: globals()[k] for st in STYLES.values() for k in st}
+
+
+def main():
+    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    style = "all"
+    if "--style" in args:
+        i = args.index("--style")
+        style = args[i + 1]
+        del sys.argv[sys.argv.index("--") + 1 + i:sys.argv.index("--") + 3 + i]
+        args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    out, blend = kit.cli()
+    if not any(not a.startswith("--") for a in args):
+        out = OUT_DEFAULT                              # no output directory given
+        os.makedirs(out, exist_ok=True)
+    for st in (STYLES if style == "all" else [style]):
+        build(st, out, blend if style != "all" else None)
 
 
 main()
