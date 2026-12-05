@@ -118,8 +118,11 @@ come from the data (`gText_YesNo`). The start menu's items are the action ids th
 (`sCurrentStartMenuActions`, `sNumStartMenuActions` of them), labelled from the data
 (`start_menu_actions`, from `sStartMenuItems` and `src/strings.c`), with `{PLAYER}` replaced by
 the player's name from the save; its cursor is `sStartMenuCursorPos`, which the game keeps
-between openings. The save dialog and the other things an item opens leave `MENU`: those
-with a screen of their own fade to it, and the save dialog falls back to `SCREEN` for now.
+between openings. Choosing an item puts its callback in `gMenuCallback` (the callbacks are in
+the data too, `start_menu_callbacks`), and the menu stays on the GBA screen until that runs:
+a frame later for EXIT, after the fade-out for items with a screen of their own. The snapshot
+keeps the menu through that (`TRANSITION`), so it doesn't vanish early. Then the save dialog
+falls back to `SCREEN` for now, and the other screens are full screens of their own.
 
 Coming back from such a screen, the game rebuilds the field (`CB2_ReturnToFieldWithOpenMenu`,
 `TRANSITION`), redraws the menu, and fades in with it already open
@@ -205,6 +208,8 @@ checking first:
    `data[0]` (at +8 in `struct Task`) is 0 on the frame it sets `gMenuCallback`. On that
    frame `gMenuCallback` still holds the last menu's callback, which used to read as the
    save dialog (`SCREEN`) and flashed the GBA screen for a frame.
+9. Choosing an item: that `gMenuCallback` holds the item's callback from `sStartMenuItems`
+   (with the Thumb bit) until it runs, e.g. one frame of `StartMenuExitCallback` for EXIT.
 
 Run `bridge.tests` with `EMERALD_ROM` (and `EMERALD_STATE`) set (`RomTests.cs`), and
 compare the Godot client's status panel with the GBA screen beside it.

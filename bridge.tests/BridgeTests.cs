@@ -462,7 +462,9 @@ public class BridgeTests
         Assert.Equal(5, host.Snapshot.Menu!.Cursor);                 // the game remembers the cursor
         Assert.Equal("ALEX", host.Snapshot.Menu.Items[2]);
         var it = host.RunIntent(Intent.Choose(5));                   // EXIT
-        Assert.Equal((IntentStatus.Done, "closed:overworld"), (it.Status, it.Reason));
+        // EXIT's callback closes the menu a frame later (TRANSITION, the menu still up)
+        Assert.Equal((IntentStatus.Done, "closed:transition"), (it.Status, it.Reason));
+        host.Step(0);
         Assert.Equal(Mode.Overworld, host.Snapshot.Mode);
         Assert.False(fake.StartMenuOpen);
     }
@@ -502,6 +504,22 @@ public class BridgeTests
         Assert.True(menuAt > 0);
         Assert.All(modes.Take(menuAt), m => Assert.Equal(Mode.Transition, m));
         Assert.All(modes.Skip(menuAt), m => Assert.Equal(Mode.Menu, m));
+    }
+
+    [Fact]
+    public void ExitClosesTheStartMenuWithoutShowingTheScreen()
+    {
+        var (_, host) = Make();
+        OpenStartMenu(host);
+        host.Step(Keys.Up);                                          // EXIT
+        host.Step(0);
+        var seen = new List<Snapshot> { host.Step(Keys.A).Snapshot };
+        for (int i = 0; i < 5; i++) seen.Add(host.Step(0).Snapshot);
+        // StartMenuExitCallback waits a frame in gMenuCallback with the menu still up: that's
+        // not the save dialog's SCREEN, and the menu stays until it closes
+        Assert.DoesNotContain(Mode.Screen, seen.Select(s => s.Mode));
+        Assert.Equal((Mode.Transition, "start"), (seen[0].Mode, seen[0].Menu?.Kind));
+        Assert.All(seen.Skip(1), s => Assert.Equal(Mode.Overworld, s.Mode));
     }
 
     [Fact]

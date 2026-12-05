@@ -201,6 +201,54 @@
   "sGpuBgConfigs2": {
    "addr": 50333944,
    "size": 64
+  },
+  "StartMenuPokedexCallback": {
+   "addr": 134871988,
+   "size": 60
+  },
+  "StartMenuPokemonCallback": {
+   "addr": 134872048,
+   "size": 52
+  },
+  "StartMenuBagCallback": {
+   "addr": 134872100,
+   "size": 52
+  },
+  "StartMenuPokeNavCallback": {
+   "addr": 134872152,
+   "size": 52
+  },
+  "StartMenuPlayerNameCallback": {
+   "addr": 134872204,
+   "size": 110
+  },
+  "StartMenuSaveCallback": {
+   "addr": 134872316,
+   "size": 36
+  },
+  "StartMenuOptionCallback": {
+   "addr": 134872352,
+   "size": 68
+  },
+  "StartMenuExitCallback": {
+   "addr": 134872420,
+   "size": 16
+  },
+  "StartMenuSafariZoneRetireCallback": {
+   "addr": 134872436,
+   "size": 20
+  },
+  "StartMenuLinkModePlayerNameCallback": {
+   "addr": 134872456,
+   "size": 56
+  },
+  "StartMenuBattlePyramidRetireCallback": {
+   "addr": 134872512,
+   "size": 20
+  },
+  "StartMenuBattlePyramidBagCallback": {
+   "addr": 134872564,
+   "size": 52
   }
  },
  "constants": {
@@ -1265,6 +1313,21 @@
   "REST",
   "RETIRE",
   "BAG"
+ ],
+ "start_menu_callbacks": [
+  "StartMenuPokedexCallback",
+  "StartMenuPokemonCallback",
+  "StartMenuBagCallback",
+  "StartMenuPokeNavCallback",
+  "StartMenuPlayerNameCallback",
+  "StartMenuSaveCallback",
+  "StartMenuOptionCallback",
+  "StartMenuExitCallback",
+  "StartMenuSafariZoneRetireCallback",
+  "StartMenuLinkModePlayerNameCallback",
+  "StartMenuSaveCallback",
+  "StartMenuBattlePyramidRetireCallback",
+  "StartMenuBattlePyramidBagCallback"
  ],
  "yes_no": [
   "YES",

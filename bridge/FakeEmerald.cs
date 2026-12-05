@@ -173,7 +173,7 @@ public sealed class FakeEmerald : ICore
     /// Task_ShowStartMenu again.</summary>
     IEnumerable<bool> OpenBag()
     {
-        W32(S["gMenuCallback"], 0);                                     // StartMenuBagCallback
+        W32(S["gMenuCallback"], S["StartMenuBagCallback"] | 1);
         BeginFade(0, 16);
         yield return true;
         while (StepFade()) yield return true;
@@ -201,6 +201,15 @@ public sealed class FakeEmerald : ICore
         foreach (var f in ShowStartMenu()) yield return f;              // the fade is done
     }
 
+    /// <summary>A on EXIT: HandleStartMenuInput puts StartMenuExitCallback in gMenuCallback,
+    /// and the menu closes when that runs, the next frame.</summary>
+    IEnumerable<bool> ChooseExit()
+    {
+        W32(S["gMenuCallback"], S["StartMenuExitCallback"] | 1);
+        yield return true;
+        CloseStartMenu();
+    }
+
     void CloseStartMenu()
     {
         W8(StartTask + 4, 0);
@@ -215,7 +224,7 @@ public sealed class FakeEmerald : ICore
         else if ((fresh & Keys.A) != 0)
         {
             byte action = U8(S["sCurrentStartMenuActions"] + (uint)cur);
-            if (action == ActionExit) CloseStartMenu();
+            if (action == ActionExit) Start(ChooseExit());
             else if (action == ActionBag) Start(OpenBag());
         }
         else if ((fresh & (Keys.B | Keys.Start)) != 0) CloseStartMenu();

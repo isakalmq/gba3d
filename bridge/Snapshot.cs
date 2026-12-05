@@ -310,12 +310,16 @@ public static class SnapshotReader
         bool startMenuBuilding = inOverworld && tasks.Contains(S["StartMenuTask"]);
         int showStep = inOverworld ? TaskStep(mem, d, S["Task_ShowStartMenu"]) : -1;
         bool startMenuTask = showStep >= 0;
-        bool startMenuOpen = startMenuTask
-            && (showStep == 0 || (mem.U32(S["gMenuCallback"]) & ~1u) == S["HandleStartMenuInput"]);
+        uint menuCallback = mem.U32(S["gMenuCallback"]) & ~1u;
+        bool startMenuOpen = startMenuTask && (showStep == 0 || menuCallback == S["HandleStartMenuInput"]);
+        // A chosen item: HandleStartMenuInput puts the item's callback in gMenuCallback (and
+        // fades out for those with a screen of their own); the menu stays on the GBA screen
+        // until that callback runs, a frame later for EXIT, after the fade for the others.
+        bool startMenuChosen = startMenuTask && !startMenuOpen && d.StartMenuCallbacks.Contains(menuCallback);
         // back from a screen it opened (bag, party…), the start menu is drawn as the field fades
         // in, and takes input once the fade is done (TRANSITION until then)
         bool startMenuFading = inOverworld && tasks.Contains(S["Task_WaitForFadeShowStartMenu"]);
-        if (startMenuOpen || startMenuFading) menu = ReadStartMenu(mem, d, inWram ? mem.U32(S["gSaveBlock2Ptr"]) : 0);
+        if (startMenuOpen || startMenuFading || startMenuChosen) menu = ReadStartMenu(mem, d, inWram ? mem.U32(S["gSaveBlock2Ptr"]) : 0);
         BattleInfo? battle = cb2 == S["BattleMainCB2"]
             ? new BattleInfo(mem.U32(S["gBattleTypeFlags"]), mem.U8(S["gBattleOutcome"]),
                              mem.U8(S["gActionSelectionCursor"]), mem.U8(S["gMoveSelectionCursor"]))
@@ -326,7 +330,7 @@ public static class SnapshotReader
         if (inOverworld)
         {
             if (startMenuOpen) { mode = Mode.Menu; screen = "start_menu"; }
-            else if (startMenuFading) { mode = Mode.Transition; screen = "start_menu"; }
+            else if (startMenuFading || startMenuChosen) { mode = Mode.Transition; screen = "start_menu"; }
             else if (fading) mode = Mode.Transition;
             else if (startMenuTask) { mode = Mode.Screen; screen = "start_menu"; }   // save dialog etc.
             else if (startMenuBuilding) { mode = Mode.Transition; screen = "start_menu"; }

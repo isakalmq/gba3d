@@ -136,14 +136,16 @@ def parse_strings(path: Path) -> dict[str, str]:
     return {m.group(1): m.group(2) for m in re.finditer(r'^const u8 (gText_\w+)\[\] = _\("(.*)"\);', path.read_text(encoding="utf-8"), re.M)}
 
 
-def parse_start_menu(root: Path, strings: dict[str, str]) -> list[str]:
-    """The start menu's item labels by action id (MENU_ACTION_* in src/start_menu.c and
-    the sStartMenuItems table). "{PLAYER}" is the player's name."""
+def parse_start_menu(root: Path, strings: dict[str, str]) -> tuple[list[str], list[str]]:
+    """The start menu's items by action id (MENU_ACTION_* in src/start_menu.c and the
+    sStartMenuItems table): their labels ("{PLAYER}" is the player's name) and the callbacks
+    HandleStartMenuInput puts in gMenuCallback when one is chosen."""
     text = (root / "src/start_menu.c").read_text()
     m = re.search(r"enum\s*\{([^}]*MENU_ACTION_POKEDEX[^}]*)\}", text)
     actions = [a.strip() for a in re.sub(r"//.*", "", m.group(1)).split(",") if a.strip()]
-    items = dict(re.findall(r"\[(MENU_ACTION_\w+)\]\s*=\s*\{(gText_\w+)", text))
-    return [strings[items[a]] for a in actions]
+    items = {a: (label, fn) for a, label, fn in
+             re.findall(r"\[(MENU_ACTION_\w+)\]\s*=\s*\{(gText_\w+),\s*\{\.u8_void\s*=\s*(\w+)\}", text)}
+    return [strings[items[a][0]] for a in actions], [items[a][1] for a in actions]
 
 
 def parse_maps(root: Path) -> dict[str, str]:
@@ -167,6 +169,8 @@ def main() -> None:
     behaviors = parse_enum(root / "include/constants/metatile_behaviors.h", "MB_")
     gfx = parse_defines(root / "include/constants/event_objects.h", "OBJ_EVENT_GFX_")
     strings = parse_strings(root / "src/strings.c")
+    start_labels, start_callbacks = parse_start_menu(root, strings)
+    SYMBOLS.extend(dict.fromkeys(start_callbacks))   # their addresses, and names for the panel
     data = {
         "game": "pokeemerald (BPEE, US rev 0)",
         "game_code": "BPEE",
@@ -178,7 +182,8 @@ def main() -> None:
         "object_gfx": {name.removeprefix("OBJ_EVENT_GFX_"): v for name, v in gfx.items()
                        if not name.startswith("OBJ_EVENT_GFX_VAR_") and name != "OBJ_EVENT_GFX_VARS"},
         "maps": parse_maps(root),
-        "start_menu_actions": parse_start_menu(root, strings),
+        "start_menu_actions": start_labels,
+        "start_menu_callbacks": start_callbacks,
         "yes_no": strings["gText_YesNo"].split("\\n"),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
     }

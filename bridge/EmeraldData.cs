@@ -50,6 +50,9 @@ public sealed class EmeraldData
     public IReadOnlyDictionary<int, string> Charmap { get; }
     /// <summary>Start menu item labels by action id; "{PLAYER}" is the player's name.</summary>
     public IReadOnlyList<string> StartMenuActions { get; }
+    /// <summary>The addresses of the start menu items' callbacks (in gMenuCallback once an
+    /// item is chosen, until it opens what it opens or closes the menu).</summary>
+    public IReadOnlySet<uint> StartMenuCallbacks { get; }
     /// <summary>The yes/no menu's two answers.</summary>
     public IReadOnlyList<string> YesNo { get; }
     readonly Dictionary<uint, string> _codeNames;
@@ -74,6 +77,7 @@ public sealed class EmeraldData
         Charmap = root.GetProperty("charmap").EnumerateObject()
             .ToDictionary(p => Convert.ToInt32(p.Name, 16), p => p.Value.GetString()!);
         StartMenuActions = root.GetProperty("start_menu_actions").EnumerateArray().Select(e => e.GetString()!).ToList();
+        StartMenuCallbacks = root.GetProperty("start_menu_callbacks").EnumerateArray().Select(e => Sym[e.GetString()!]).ToHashSet();
         YesNo = root.GetProperty("yes_no").EnumerateArray().Select(e => e.GetString()!).ToList();
         _codeNames = Sym.Where(kv => kv.Value is >= 0x08000000 and < 0x0A000000)
             .GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);
