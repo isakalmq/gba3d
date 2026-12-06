@@ -26,14 +26,13 @@ public sealed class FakeMapSpec
     public Dictionary<(int x, int y), string> Triggers { get; init; } = new();
     public FakeMapSpec? North { get; init; }
     /// <summary>Littleroot houses, stamped over the rows with the real metatile ids
-    /// (MapFeatures.HouseDoorRight, or HouseDoorLeft when mirrored) at their top-left tile.
+    /// (FakeBlocks.HouseDoorRight, or HouseDoorLeft when mirrored) at their top-left tile.
     /// The rows still give each tile's collision.</summary>
     public List<(int x, int y, bool mirrored)> Houses { get; init; } = new();
-    /// <summary>Professor Birch's lab, stamped the same way (MapFeatures.BirchsLab) at its top-left tile.</summary>
+    /// <summary>Professor Birch's lab, stamped the same way (FakeBlocks.BirchsLab) at its top-left tile.</summary>
     public List<(int x, int y)> Labs { get; init; } = new();
     /// <summary>Other buildings by kind (a Pokémon Center, a Mart, Oldale's house), stamped the
-    /// same way with their block from MapFeatures; cells the block leaves open (MapFeatures.Any)
-    /// keep the row's tile.</summary>
+    /// same way with their block (FakeBlocks.Of).</summary>
     public List<(FeatureKind kind, int x, int y)> Buildings { get; init; } = new();
     /// <summary>Warps by tile, as in the real game: a door (MB_ANIMATED_DOOR) is entered by
     /// walking up into it from the tile below, an exit mat (MB_SOUTH_ARROW_WARP) by standing on
@@ -42,6 +41,82 @@ public sealed class FakeMapSpec
     /// <summary>A building's inside: the Building tileset is the primary tileset (so there are
     /// no trees or flowers) and the border is dark and impassable instead of forest.</summary>
     public bool Indoor { get; init; }
+}
+
+/// <summary>The real metatiles of the buildings the fake maps have (Littleroot's, Oldale's and
+/// every town's Pokémon Center and Mart), by row, as the game's layouts lay them out. The fake
+/// stamps them over its rows, so the bridge finds these buildings as in the real game.</summary>
+public static class FakeBlocks
+{
+    /// <summary>Brendan's house in Littleroot (door in column 3 of the bottom row), by row;
+    /// HouseDoorLeft is May's, its mirror image.</summary>
+    public static readonly int[,] HouseDoorRight =
+    {
+        { 0x208, 0x209, 0x209, 0x209, 0x20A },
+        { 0x210, 0x211, 0x211, 0x211, 0x212 },
+        { 0x218, 0x219, 0x219, 0x219, 0x21A },
+        { 0x222, 0x232, 0x230, 0x240, 0x221 },
+        { 0x22A, 0x23A, 0x238, 0x248, 0x229 },
+    };
+    public static readonly int[,] HouseDoorLeft =
+    {
+        { 0x208, 0x209, 0x209, 0x209, 0x20A },
+        { 0x210, 0x211, 0x211, 0x211, 0x212 },
+        { 0x218, 0x219, 0x219, 0x219, 0x21A },
+        { 0x220, 0x240, 0x231, 0x232, 0x223 },
+        { 0x228, 0x248, 0x239, 0x23A, 0x22B },
+    };
+
+    /// <summary>Professor Birch's lab (columns 3-9, rows 12-16 of Littleroot): the roof row with
+    /// the top of its vent, two more rows of roof, then the wall with the door in column 4 of
+    /// the bottom row.</summary>
+    public static readonly int[,] BirchsLab =
+    {
+        { 0x20C, 0x242, 0x243, 0x20D, 0x20D, 0x20D, 0x20E },
+        { 0x214, 0x24A, 0x24B, 0x215, 0x215, 0x215, 0x216 },
+        { 0x214, 0x215, 0x215, 0x215, 0x215, 0x215, 0x216 },
+        { 0x21E, 0x20F, 0x20F, 0x22C, 0x241, 0x22D, 0x21F },
+        { 0x226, 0x217, 0x217, 0x234, 0x249, 0x235, 0x227 },
+    };
+
+    /// <summary>The Pokémon Center on grass (General tileset): roof row, two rows of roof and
+    /// wall, then the wall with the door in column 1.</summary>
+    public static readonly int[,] PokemonCenter =
+    {
+        { 0x048, 0x049, 0x04A, 0x04B },
+        { 0x050, 0x051, 0x052, 0x053 },
+        { 0x058, 0x059, 0x05A, 0x05B },
+        { 0x060, 0x061, 0x062, 0x063 },
+    };
+
+    /// <summary>The Poké Mart on grass, laid out like the Pokémon Center (its bottom-left
+    /// corner is the Pokémon Center's, as in Oldale).</summary>
+    public static readonly int[,] Mart =
+    {
+        { 0x028, 0x029, 0x029, 0x02B },
+        { 0x030, 0x031, 0x032, 0x033 },
+        { 0x038, 0x039, 0x03A, 0x03B },
+        { 0x060, 0x041, 0x042, 0x043 },
+    };
+
+    /// <summary>Oldale Town's two houses (Petalburg tileset 0x26C-0x28F, door 0x287 in column 1).</summary>
+    public static readonly int[,] OldaleHouse =
+    {
+        { 0x26C, 0x26D, 0x26D, 0x26E },
+        { 0x274, 0x275, 0x275, 0x276 },
+        { 0x27C, 0x27F, 0x27D, 0x27E },
+        { 0x284, 0x287, 0x28F, 0x286 },
+    };
+
+    public static int[,] Of(FeatureKind kind) => kind switch
+    {
+        FeatureKind.House => HouseDoorRight,
+        FeatureKind.Lab => BirchsLab,
+        FeatureKind.PokemonCenter => PokemonCenter,
+        FeatureKind.Mart => Mart,
+        FeatureKind.OldaleHouse => OldaleHouse,
+        _ => throw new ArgumentException($"no block for {kind}"),
+    };
 }
 
 public sealed class FakeEmerald : ICore
@@ -498,15 +573,15 @@ public sealed class FakeEmerald : ICore
             blocks[(y + O) * _bw + x + O] = Pack(Legend[ch]);
             if (ch == 'E') _encounterTiles.Add((x, y));
         }
-        var stamps = spec.Houses.Select(h => (h.x, h.y, block: h.mirrored ? MapFeatures.HouseDoorLeft : MapFeatures.HouseDoorRight))
-            .Concat(spec.Labs.Select(l => (l.x, l.y, block: MapFeatures.BirchsLab)))
-            .Concat(spec.Buildings.Select(b => (b.x, b.y, block: MapFeatures.Buildings.First(k => k.Kind == b.kind).Block)));
+        var stamps = spec.Houses.Select(h => (h.x, h.y, block: h.mirrored ? FakeBlocks.HouseDoorLeft : FakeBlocks.HouseDoorRight))
+            .Concat(spec.Labs.Select(l => (l.x, l.y, block: FakeBlocks.BirchsLab)))
+            .Concat(spec.Buildings.Select(b => (b.x, b.y, block: FakeBlocks.Of(b.kind))));
         foreach (var (bx, by, block) in stamps)
             for (int j = 0; j < block.GetLength(0); j++)
             for (int i = 0; i < block.GetLength(1); i++)
             {
                 int k = (by + j + O) * _bw + bx + i + O;
-                if (block[j, i] != MapFeatures.Any) blocks[k] = blocks[k] & ~G.GridMetatileMask | block[j, i];
+                blocks[k] = blocks[k] & ~G.GridMetatileMask | block[j, i];
             }
         int conn = 0;
         if (spec.North is { } north)

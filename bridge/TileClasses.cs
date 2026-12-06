@@ -4,8 +4,9 @@
 // tilesets, so the knowledge of what a tile looks like stays in data, per game and per tileset.
 // The classes themselves (GroundKind) describe Pokémon maps in general.
 //
-// Only the ground layer exists so far; things standing on it and heights will be layers of
-// the same table.
+// Two layers so far: the ground, and the objects standing on it (which object each 8x8 tile
+// of either GBA layer is part of; ObjectMap groups them into objects). Heights will be
+// another layer of the same table.
 using System;
 using System.Collections.Generic;
 using System.IO;
@@ -32,6 +33,17 @@ public enum GroundKind : byte
     Water,
 }
 
+/// <summary>What an 8x8 tile is part of: an object's kind ("tree", "mart", or a category
+/// like "building" for tiles several kinds share) and its role in it ("trunk", "door"), if any.</summary>
+public sealed record ObjectLabel(string Kind, string? Role);
+
+/// <summary>A kind of object (from the tile rules): its category (itself, or the one it
+/// "is", such as "building"); for things that come in touching runs (a forest), the unit
+/// of tiles each one covers and the role marking it, at tile AnchorAt of the unit; and for
+/// a building, the tiles a whole one covers (Size), its roof row included.</summary>
+public sealed record ObjectKind(string Name, string Category, (int W, int H)? Unit, string? Anchor,
+                                (int X, int Y) AnchorAt, (int W, int H)? Size);
+
 public sealed class TileClasses
 {
     /// <summary>Ground per tileset name (gTileset_General): 4 kinds per metatile, top-left,
@@ -39,6 +51,14 @@ public sealed class TileClasses
     readonly Dictionary<string, GroundKind[]> _ground = new();
 
     public IReadOnlyCollection<string> Tilesets => _ground.Keys;
+
+    /// <summary>Object labels per tileset name: 8 per metatile, the bottom layer's quadrants
+    /// (top-left, top-right, bottom-left, bottom-right), then the top layer's.</summary>
+    readonly Dictionary<string, ObjectLabel?[]> _objects = new();
+    readonly Dictionary<string, ObjectKind> _kinds = new();
+
+    /// <summary>The kinds of object, by name.</summary>
+    public IReadOnlyDictionary<string, ObjectKind> Kinds => _kinds;
 
     TileClasses(JsonElement root)
     {
@@ -55,7 +75,51 @@ public sealed class TileClasses
                     : throw new InvalidDataException($"{ts.Name}: unknown ground class '{rows[i][q]}'");
             _ground[ts.Name] = kinds;
         }
+        if (!root.TryGetProperty("objects", out var objects)) return;
+        foreach (var k in objects.GetProperty("kinds").EnumerateObject())
+        {
+            var v = k.Value;
+            static (int, int)? Pair(JsonElement e, string name) =>
+                e.TryGetProperty(name, out var a) ? (a[0].GetInt32(), a[1].GetInt32()) : null;
+            _kinds[k.Name] = new ObjectKind(k.Name,
+                v.TryGetProperty("is", out var c) ? c.GetString()! : k.Name,
+                Pair(v, "unit"), v.TryGetProperty("anchor", out var a) ? a.GetString() : null,
+                Pair(v, "anchor_at") ?? (0, 0), Pair(v, "size"));
+        }
+        var labels = new Dictionary<char, ObjectLabel>();
+        foreach (var l in objects.GetProperty("labels").EnumerateObject())
+        {
+            var parts = l.Value.GetString()!.Split(':');
+            if (!_kinds.ContainsKey(parts[0])) throw new InvalidDataException($"unknown object kind '{parts[0]}'");
+            labels[l.Name[0]] = new ObjectLabel(parts[0], parts.Length > 1 ? parts[1] : null);
+        }
+        foreach (var ts in objects.GetProperty("tilesets").EnumerateObject())
+        {
+            var rows = ts.Value.EnumerateArray().Select(e => e.GetString()!).ToList();
+            var cells = new ObjectLabel?[rows.Count * 8];
+            for (int i = 0; i < rows.Count; i++)
+            for (int n = 0; n < 8; n++)
+                cells[i * 8 + n] = rows[i][n] == '.' ? null : labels.TryGetValue(rows[i][n], out var lb) ? lb
+                    : throw new InvalidDataException($"{ts.Name}: unknown object label '{rows[i][n]}'");
+            _objects[ts.Name] = cells;
+        }
     }
+
+    /// <summary>True if <paramref name="tileset"/> has object labels.</summary>
+    public bool HasObjects(string? tileset) => tileset != null && _objects.ContainsKey(tileset);
+
+    /// <summary>What the 8x8 tile in quadrant <paramref name="q"/> of layer <paramref name="layer"/>
+    /// (0 bottom, 1 top) of a metatile is part of, or null for nothing.</summary>
+    public ObjectLabel? Object(string? primary, string? secondary, int metatile, int layer, int q)
+    {
+        bool sec = metatile >= G.MetatilesInPrimary;
+        if ((sec ? secondary : primary) is not { } ts || !_objects.TryGetValue(ts, out var cells)) return null;
+        int i = (metatile % G.MetatilesInPrimary) * 8 + layer * 4 + q;
+        return i < cells.Length ? cells[i] : null;
+    }
+
+    /// <summary>The category of an object kind ("building" for "mart").</summary>
+    public string Category(string kind) => _kinds.TryGetValue(kind, out var k) ? k.Category : kind;
 
     /// <summary>"grass" -> Grass (snake_case to the enum's names).</summary>
     public static GroundKind ParseKind(string name)

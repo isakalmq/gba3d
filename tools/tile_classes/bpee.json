@@ -66,5 +66,71 @@
    }
   },
   "metatiles": {}
+ },
+ "objects": {
+  "_doc": [
+   "What stands on the ground, by 8x8 tile, in either layer: 'kind' or 'kind:role'.",
+   "kinds: the kinds of object. 'is' puts a kind in a category: touching tiles of one category",
+   "  make one object, and its kind is the one most of its tiles name (the Pokemon Center and",
+   "  the Mart share their walls and doors, which are only 'building'). 'unit' splits a run of",
+   "  touching objects (a forest, a flower bed) into units of that many tiles; 'anchor' is the",
+   "  role that marks each unit, at tile 'anchor_at' of it (a tree's root: the left half of its",
+   "  trunk, in its bottom row). A unit doesn't take another unit's anchor tile.",
+   "  'size' is the tiles a whole object covers, its roof row included.",
+   "tiles: per tileset, the tiles of each kind (and role). A tile in no list is no object.",
+   "none: tiles that are deliberately no object (ledges: their shape comes from the behavior).",
+   "metatiles: whole metatiles set directly: 8 labels, the bottom layer's four quadrants",
+   "  (top-left, top-right, bottom-left, bottom-right), then the top layer's; '' for none.",
+   "Where an object stands is not in these rules: the bridge takes the tiles of it the player",
+   "can't walk on (the map's collision), but not those where it is only drawn in the top layer",
+   "over another object (the Mart's roof over a tree: the tree is what blocks it)."
+  ],
+  "kinds": {
+   "tree": { "unit": [2, 2], "anchor": "root", "anchor_at": [0, 1] },
+   "flowers": { "unit": [1, 1] },
+   "tall_grass": { "unit": [1, 1] },
+   "sign": { "unit": [1, 1] },
+   "building": {},
+   "littleroot_house": { "is": "building", "size": [5, 5] },
+   "lab": { "is": "building", "size": [7, 5] },
+   "pokemon_center": { "is": "building", "size": [4, 4] },
+   "mart": { "is": "building", "size": [4, 4] },
+   "oldale_house": { "is": "building", "size": [4, 4] }
+  },
+  "tiles": {
+   "gTileset_General": {
+    "tree:canopy": ["0x008-0x00B", "0x018-0x019", "0x01B", "0x180-0x181", "0x190-0x191"],
+    "tree:root": ["0x028", "0x038", "0x1A0", "0x1A2-0x1A3"],
+    "tree:trunk": ["0x029", "0x02B", "0x039", "0x03B", "0x1A1", "0x1A4-0x1A5"],
+    "tree:tip": ["0x0CC-0x0CD"],
+    "tall_grass": ["0x010-0x011", "0x020-0x021"],
+    "flowers": ["0x1FC-0x1FF"],
+    "sign": ["0x135-0x136/0", "0x145-0x146/1"],
+    "pokemon_center": ["0x103-0x104/1", "0x110-0x114/1", "0x120-0x121/1", "0x123-0x124/1", "0x130-0x131/1", "0x133-0x134/1", "0x140-0x141/1", "0x143-0x144/1", "0x147-0x148/1"],
+    "mart": ["0x110-0x112/0", "0x120-0x121/0", "0x130-0x131/0", "0x133-0x134/0", "0x140-0x141/0", "0x143-0x144/0", "0x149-0x14A/1"],
+    "building": ["0x0C8/1", "0x137-0x138/1", "0x150-0x151/1", "0x160-0x161/1", "0x170-0x171/1"],
+    "building:door": ["0x0D8/1", "0x0E8/1"],
+    "_doc": [
+     "tree: canopy over trunk, 2x2 metatiles; root is the left half of the trunk (one per tree);",
+     "its tip pokes into the row above, drawn in the top",
+     "layer of whatever is there (0x1CE, 0x1DC). The Pokemon Center (palette 1) and Mart",
+     "(palette 0) use the same tiles in different palettes, and share their lower walls and doors."
+    ]
+   },
+   "gTileset_Petalburg": {
+    "littleroot_house": ["0x242-0x244/6", "0x252-0x254/6", "0x263/6", "0x27B-0x27C/6", "0x282-0x284/6", "0x292-0x294/6", "0x202-0x204/10", "0x212-0x214/10", "0x222-0x224/10", "0x232-0x234/10", "0x262/10", "0x264/10", "0x272-0x274/10"],
+    "littleroot_house:door": ["0x28B-0x28C/6", "0x29B-0x29C/6"],
+    "lab": ["0x205-0x207/8", "0x20B-0x20E/8", "0x215-0x217/8", "0x21B-0x21E/8", "0x225-0x227/8", "0x22B-0x22E/8", "0x235-0x237/8", "0x23B-0x23C/8", "0x23E/8", "0x245-0x247/8", "0x255-0x257/8", "0x266/8", "0x27D-0x27E/8", "0x295-0x297/8", "0x320-0x323/14", "0x330-0x333/14"],
+    "lab:door": ["0x28D-0x28E/8", "0x29D-0x29E/8"],
+    "oldale_house": ["0x248-0x24A/9", "0x258-0x25A/9", "0x270-0x271/9", "0x288-0x289/9", "0x298-0x29A/9", "0x208-0x20A/10", "0x218-0x21A/10", "0x228-0x22A/10", "0x238-0x23A/10"],
+    "oldale_house:door": ["0x280-0x281/9", "0x290-0x291/9"],
+    "building": ["0x26A/9"],
+    "_doc": "building: the grey shadow down the right side of every house here"
+   }
+  },
+  "none": {
+   "gTileset_General": ["0x078-0x07A/3", "0x088-0x08A/3", "0x0A5/3"]
+  },
+  "metatiles": {}
  }
 }

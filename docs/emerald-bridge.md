@@ -216,9 +216,10 @@ map plus a 7-tile margin that holds the connected maps. For each tile it gives t
 elevation and metatile behavior (grass, water, ledge, door…), which the views use to
 build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are always
 current, and `EmeraldHost.GridVersion` changes whenever the grid does. It also carries
-the layout's border block (what the game draws outside the map) and the primary
-tileset, which `bridge/MapFeatures.cs` uses to find trees, flower beds, signs and tall
-grass for the views to dress. `bridge/Ledges.cs` finds ledges from the jump behaviors
+the layout's border block (what the game draws outside the map) and its two tilesets,
+from which the tile classes below find the ground and the objects on it (trees, flower
+beds, signs, buildings); `bridge/MapFeatures.cs` turns those into the features the views
+dress. `bridge/Ledges.cs` finds ledges from the jump behaviors
 alone: which way each ledge tile drops, and which piece of the ridge it is (a straight
 run, an end, an outer or inner corner).
 
@@ -270,9 +271,41 @@ filled as the bridge fills them, to check the rules against:
 python3 tools/gen_tile_classes.py pokeemerald --preview /tmp/ground --maps LittlerootTown,Route101,OldaleTown
 ```
 
-The ground is the first layer; what stands on it (trees, signs, buildings) and its height
-are planned as layers of the same rules and table. Another game supplies its own rules
-file and table (`tiles_<game code>.json`); the classes are general.
+### Objects
+
+The second layer is what stands on the ground. The GBA builds a tree, a sign or a house out
+of many 8x8 tiles over several metatiles, in both layers (a roof's edge drawn over grass, a
+tree's canopy tip drawn into the row above), so objects are tile combinations:
+
+- The rules' `objects.tiles` label each tile, in either layer, `kind` or `kind:role`
+  (`tree:root`, `littleroot_house:door`). The generated table keeps both layers, so one
+  spot can be part of two objects: Oldale's Mart roof corner is drawn over a tree.
+- `ObjectMap` (`bridge/ObjectMap.cs`) groups the live map's labelled half-tiles: touching
+  half-tiles of one category make one object. A kind can belong to a category (`"is":
+  "building"`); tiles several kinds share are labelled with the category only, and an
+  object's kind is the one most of its tiles name. That is how the Pokémon Center and the
+  Mart, which share their walls and doors, are told apart.
+- Kinds that come in touching runs have a `unit`: a forest splits into 2x2 trees, one per
+  `anchor` (a tree's root, the left half of its trunk), and a unit never takes another's
+  anchor (where the border forest's half tree meets the map's own); flowers, tall grass
+  and signs are one per tile.
+- Where an object stands comes from the map's collision, not the rules: its footprint is
+  its tiles the player can't walk on, except those it is only drawn on in the top layer
+  over another object (the Mart's roof corner is blocked by the tree under it). A house's
+  roof row, a tree's canopy tip and flowers are walked through; a building stands on its
+  walls. Walk-through objects (flowers, tall grass) stand on all their tiles.
+
+Each `MapObject` has its kind, category, tiles, footprint, roles (its door's half-tiles)
+and anchor. `MapFeatures.Find` turns them into the views' features: a building stands on
+its footprint, whole only if the footprint is as wide as its kind's `size` (a stray roof
+tile isn't a house), and May's house is Brendan's mirrored because its door is left of
+the middle. The generator's `--preview` draws each map's objects (tiles outlined,
+footprint filled, doors dotted), grouped the same way, and reports tiles that are
+neither ground nor any object.
+
+Heights are planned as the next layer of the same rules and table. Another game supplies
+its own rules file and table (`tiles_<game code>.json`); the classes and kinds' categories
+are general, and `MapFeatures.FeatureNames` says which kind is which feature.
 
 ## Data
 

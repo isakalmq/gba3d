@@ -15,7 +15,8 @@ bridge/          Emerald.Bridge (no Godot dependency)
   EmeraldData.cs   symbols/constants (embeds data/bpee.json)
   Snapshot.cs      memory -> Snapshot (mode, player, NPCs, text, menu, battle)
   MapGrid.cs       live map grid (collision, elevation, behavior, border block)
-  MapFeatures.cs   trees, flowers, signs, tall grass and Littleroot's buildings found in the grid
+  MapFeatures.cs   trees, flowers, signs, tall grass, buildings and ledges, as the views dress them
+  ObjectMap.cs     the objects on the map, from their tiles: kind, tiles, footprint (by collision), door
   TileClasses.cs   what each metatile shows, per 8x8 tile (embeds data/tiles_bpee.json)
   GroundMap.cs     the map's ground at half-tile resolution: grass, path, dirt, water...
   Controller.cs    intents -> buttons (closed loop)
@@ -219,9 +220,9 @@ tile gets the plain floor block as before.
 
 ## Nature props
 
-`MapFeatures.Find` (bridge) says where trees, flower beds, signs and tall grass are, from
-the metatile ids of the General tileset (the primary tileset of Littleroot and most
-outdoor maps; ids were read off the decomp's tileset data) and from tile behaviors.
+`MapFeatures.Find` (bridge) says where trees, flower beds, signs and tall grass are: the
+objects the tile classifier finds (`ObjectMap`, see the bridge doc's "Objects"), and tall
+grass from the tile behaviors.
 Outside the map the game draws the layout's 2x2 border block, which for most towns is
 forest, so trees are placed there too and the town sits in a forest rather than a void.
 
@@ -283,14 +284,14 @@ real route's two ledges: walk around the lower one and jump down it from above.
 
 Littleroot's two houses and Professor Birch's lab are models of their own
 (`assets/littleroot/littleroot_house.glb`, `assets/littleroot/birch_lab.glb`); other
-buildings are still boxes. `MapFeatures` finds a building by its whole block of metatiles,
-copied from the decomp's Littleroot layout: `MapFeatures.Buildings` lists the houses' 5x5
-blocks (`HouseDoorRight` for Brendan's, `HouseDoorLeft` for May's, its mirror image) and
-the lab's 7x5 `BirchsLab`. The sign beside each door is an ordinary sign, as in the game,
-so it gets the sign model like any other. `World3D` stands the model on the building rows
-(the top row is roof the player walks behind, as on the GBA), mirrors it for May's house,
-and draws no boxes on the building's tiles. The demo town stamps the same metatiles, so it
-shows both houses and the lab where the real town has them (the lab two rows higher).
+buildings are still boxes. `MapFeatures` gets a building from the object layer: its
+kind (a 5x5 Littleroot house, the 7x5 lab), the walls it stands on (its footprint, from the
+collision) and its door, which on the left makes it May's house, Brendan's mirror image.
+The sign beside each door is an ordinary sign, as in the game, so it gets the sign model
+like any other. `World3D` stands the model on the building rows (the top row is roof the
+player walks behind, as on the GBA), mirrors it for May's house, and draws no boxes on
+the building's tiles. The demo town stamps the real metatiles (`FakeBlocks`), so it shows
+both houses and the lab where the real town has them (the lab two rows higher).
 
 The model is built entirely from code in Blender (4.5 LTS), so they can be changed and
 rebuilt without editing meshes by hand:

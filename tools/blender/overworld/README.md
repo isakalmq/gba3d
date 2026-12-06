@@ -86,7 +86,7 @@ modelled yet.
 Oldale's blocks (`data/layouts/OldaleTown/map.bin`): the Pokémon Center at columns 5-8,
 rows 13-16 (door (6, 16)), the Mart at 13-16, 3-6 (door (14, 6)), and two houses at 4-7,
 4-7 and 14-17, 13-16 (doors (5, 7) and (15, 16)). The Center and Mart blocks are the
-General tileset's, so `MapFeatures` finds them in every town by their middle rows (the
+General tileset's, so the object layer finds them in every town by their tiles (the
 roof row and bottom corners differ: Oldale's Center has Petalburg-tileset roof corners,
 Rustboro's and Fallarbor's their own). They are modelled shallower than their three
 building rows (Y -1.5 .. 1.0) with high eaves, like the lab, so that from the game camera

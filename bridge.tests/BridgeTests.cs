@@ -330,7 +330,7 @@ public class BridgeTests
 
     /// <summary>From the demo's start, walk north out of Littleroot, up the real Route 101 (round
     /// both its ledges, by its east side) and into the Oldale strip north of it.</summary>
-    static void WalkToOldale(EmeraldHost host, List<FrameResult> seen)
+    internal static void WalkToOldale(EmeraldHost host, List<FrameResult> seen)
     {
         void Go(uint keys, System.Func<Snapshot, bool> done, int max = 400)
         {
@@ -794,11 +794,15 @@ public class BridgeTests
         Assert.Equal(0, g.CollisionAt(4, 4));                // the roof row is walkable
         Assert.Equal(1, g.CollisionAt(5, 8));                // the door, as in the real map
 
-        // one tile off and it's no longer that house
+        // a house is its tiles together, not one exact block: a tile drawn differently is still
+        // that house; but with a column of it gone (grass) it isn't a whole house any more
         var blocks = (ushort[])g.Blocks.Clone();
-        int k = (8 + G.MapOffset) * g.Width + 4 + G.MapOffset;
-        blocks[k] = (ushort)(blocks[k] & ~G.GridMetatileMask | 0x210);
-        var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
+        void Set(int x, int y, int mt) { int k = (y + G.MapOffset) * g.Width + x + G.MapOffset; blocks[k] = (ushort)(blocks[k] & ~G.GridMetatileMask | mt); }
+        Set(4, 8, 0x210);
+        var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border, g.SecondaryTileset);
+        Assert.Equal(2, MapFeatures.Find(changed).Count(x => x.Kind == FeatureKind.House));
+        for (int y = 4; y <= 8; y++) Set(2, y, FakeEmerald.MtFloor);
+        changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border, g.SecondaryTileset);
         var houses = MapFeatures.Find(changed).Where(x => x.Kind == FeatureKind.House).ToList();
         Assert.Equal(new[] { new MapFeature(FeatureKind.House, 13, 4, Mirrored: true) }, houses);
     }
@@ -965,17 +969,17 @@ public class BridgeTests
         Assert.True(MapFeatures.IsBuilding(FeatureKind.Mart));
         Assert.False(MapFeatures.IsBuilding(FeatureKind.Sign));
 
-        // the Center's roof row and bottom corners differ from town to town: any tile matches
-        // there; its middle has to match
+        // the Center's roof row and bottom corners differ from town to town (Oldale's roof is
+        // drawn over its path): it is still the Center
         var blocks = (ushort[])g.Blocks.Clone();
         int O = G.MapOffset;
         void Set(int x, int y, int mt) { int k = (y + O) * g.Width + x + O; blocks[k] = (ushort)(blocks[k] & ~G.GridMetatileMask | mt); }
         Set(3, 2, 0x282);                                  // Oldale's roof corner, a Petalburg-tileset id
         Set(3, 5, 0x266);                                  // Rustboro's bottom corner
-        var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
+        var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border, g.SecondaryTileset);
         Assert.Contains(MapFeatures.Find(changed), x => x.Kind == FeatureKind.PokemonCenter && (x.X, x.Y) == (3, 2));
-        Set(4, 3, 0x210);                                  // but not with its wall changed
-        changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
+        for (int y = 2; y <= 5; y++) Set(6, y, FakeEmerald.MtFloor);   // but not with a column of its walls gone
+        changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border, g.SecondaryTileset);
         Assert.DoesNotContain(MapFeatures.Find(changed), x => x.Kind == FeatureKind.PokemonCenter);
     }
 
@@ -1060,11 +1064,15 @@ public class BridgeTests
         Assert.Contains(f, x => x.Kind == FeatureKind.Flowers && (x.X, x.Y) == (3, 16));
         Assert.DoesNotContain(f, x => x.Kind == FeatureKind.House && x.Y >= 10);
 
-        // one tile off (the door) and it's no longer the lab
+        // the lab is its tiles together: with its door drawn as wall it is still the lab, but
+        // not once its last column is gone
         var blocks = (ushort[])g.Blocks.Clone();
-        int k = (14 + G.MapOffset) * g.Width + 7 + G.MapOffset;
-        blocks[k] = (ushort)(blocks[k] & ~G.GridMetatileMask | 0x215);
-        var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border);
+        void Set(int x, int y, int mt) { int k = (y + G.MapOffset) * g.Width + x + G.MapOffset; blocks[k] = (ushort)(blocks[k] & ~G.GridMetatileMask | mt); }
+        Set(7, 14, 0x215);
+        var changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border, g.SecondaryTileset);
+        Assert.Contains(MapFeatures.Find(changed), x => x.Kind == FeatureKind.Lab && (x.X, x.Y) == (3, 10));
+        for (int y = 10; y <= 14; y++) Set(9, y, FakeEmerald.MtFloor);
+        changed = new MapGrid(blocks, g.Behaviors, g.Width, g.Height, g.Connections, g.Data, g.PrimaryTileset, g.Border, g.SecondaryTileset);
         Assert.DoesNotContain(MapFeatures.Find(changed), x => x.Kind == FeatureKind.Lab);
     }
 
