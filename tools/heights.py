@@ -627,6 +627,21 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
         lx, ly = x - DIRS[rise][0], y - DIRS[rise][1]
         if lay.inside(hx, hy) and lay.inside(lx, ly) and comp[hy][hx] >= 0 and comp[ly][lx] >= 0:
             edges.append((comp[hy][hx], comp[ly][lx], (x, y), amount, 0 if amount == ROCK_ROW else 2))
+    # a mountain: rock joined to a terrace's top (not a boulder); the areas at its foot
+    # (below) have its terraces whole levels above them
+    def mountain_rock(x, y):
+        return (x, y) not in trans and (lay.rock_top(x, y) or (
+            lay.rock(x, y) and not lay.objects(x, y) & {"boulder", "big_boulder"}))
+    mountain: set[tuple[int, int]] = set()
+    q = deque((x, y) for y in range(lay.h) for x in range(lay.w) if lay.rock_top(x, y) and mountain_rock(x, y))
+    mountain.update(q)
+    while q:
+        x, y = q.popleft()
+        for dx, dy in DIRS.values():
+            n = (x + dx, y + dy)
+            if lay.inside(*n) and n not in mountain and mountain_rock(*n):
+                mountain.add(n)
+                q.append(n)
     cliffs: set[tuple[int, int]] = set()
     # a cliff one tile wide the rules give a rise (Route 115's coast, 0x088 rising east from
     # its beach) between ground that isn't rock: the high side a rock level above the low
@@ -655,52 +670,85 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
                 if lay.water(x, y) != lay.water(nx, ny):
                     wet, dry = ((x, y), (nx, ny)) if lay.water(x, y) else ((nx, ny), (x, y))
                     edges.append((comp[dry[1]][dry[0]], comp[wet[1]][wet[0]], dry, 0.0, 1))
-    height: dict[int, float] = {}
-    for (x, y), h in fixed.items():
-        if lay.inside(x, y) and comp[y][x] >= 0 and comp[y][x] not in height:
-            height[comp[y][x]] = h
     land = [k for k in range(len(members)) if not lay.water(*next(iter(members[k])))]
-    if not height and land:
-        height[max(land, key=lambda k: len(members[k]))] = 0.0
 
-    def propagate():
+    def solve(edges):
+        """Each area's height from the seams and the edges; with the conflicting edges."""
+        height: dict[int, float] = {}
+        for (x, y), h in fixed.items():
+            if lay.inside(x, y) and comp[y][x] >= 0 and comp[y][x] not in height:
+                height[comp[y][x]] = h
+        if not height and land:
+            height[max(land, key=lambda k: len(members[k]))] = 0.0
         # surest first: rock sides and stairs, then shores, then ledges, so that where the
         # map's drawing disagrees with itself a ledge gives way rather than water standing
         # above its beach
         ranked = sorted(edges, key=lambda e: e[4])
-        while True:
-            for hi, lo, at, amount, rank in ranked:
-                if hi in height and lo not in height and rank != 1:
-                    height[lo] = height[hi] - amount
+
+        def propagate():
+            while True:
+                for hi, lo, at, amount, rank in ranked:
+                    if hi in height and lo not in height and rank != 1:
+                        height[lo] = height[hi] - amount
+                        break
+                    if lo in height and hi not in height:
+                        height[hi] = height[lo] + amount
+                        break
+                else:
                     break
-                if lo in height and hi not in height:
-                    height[hi] = height[lo] + amount
-                    break
-            else:
-                break
-        for hi, lo, at, amount, rank in ranked:
-            if hi in height and lo in height and height[hi] != height[lo] + amount \
-                    and not (rank == 1 and height[lo] < height[hi]) and at not in conflicts:
-                conflicts.add(at)
-                notes.append(f"{lay.name} {at}: a step of {amount:g} between areas at {height[hi]:g} and {height[lo]:g}")
-    conflicts: set = set()
-    propagate()
-    # water lies at its lowest shore; areas reached only over water take its height
-    for _ in range(len(members)):
-        grew = False
-        for k, mem in enumerate(members):
-            wet = lay.water(*next(iter(mem)))
-            if k in height:
-                continue
-            shores = {height[comp[y + dy][x + dx]] for (x, y) in mem for dx, dy in DIRS.values()
-                      if lay.inside(x + dx, y + dy) and comp[y + dy][x + dx] in height
-                      and lay.water(x + dx, y + dy) != wet}
-            if shores:
-                height[k] = min(shores)
-                grew = True
         propagate()
-        if not grew:
+        # water lies at its lowest shore; areas reached only over water take its height
+        for _ in range(len(members)):
+            grew = False
+            for k, mem in enumerate(members):
+                wet = lay.water(*next(iter(mem)))
+                if k in height:
+                    continue
+                shores = {height[comp[y + dy][x + dx]] for (x, y) in mem for dx, dy in DIRS.values()
+                          if lay.inside(x + dx, y + dy) and comp[y + dy][x + dx] in height
+                          and lay.water(x + dx, y + dy) != wet}
+                if shores:
+                    height[k] = min(shores)
+                    grew = True
+            propagate()
+            if not grew:
+                break
+        conflicts = [(hi, lo, at, amount) for hi, lo, at, amount, rank in ranked
+                     if hi in height and lo in height and height[hi] != height[lo] + amount
+                     and not (rank == 1 and height[lo] < height[hi])]
+        return height, conflicts
+
+    foot = {comp[y][x] for y in range(lay.h) for x in range(lay.w)
+            if comp[y][x] >= 0 and any((x + dx, y + dy) in mountain for dx, dy in DIRS.values())}
+    # a ledge line that would leave such an area half a level off is local: the area keeps
+    # the height in front of it and the ground right behind the ledge is a mound (below).
+    # One line at a time, the one that leaves the fewest feet off, then the fewest tiles.
+    lines: dict[tuple[int, int], set] = {}
+    for hi, lo, at, amount, rank in edges:
+        if rank == 2 and at in straight:
+            lines.setdefault((min(hi, lo), max(hi, lo)), set()).add(at)
+    local: set[tuple[int, int]] = set()
+
+    def attempt(local):
+        height, conflicts = solve([(hi, lo, at, 0.0, 3) if at in local else (hi, lo, at, amount, rank)
+                                   for hi, lo, at, amount, rank in edges])
+        return height, conflicts, {k for k in foot if k in height and height[k] % 1}
+    height, conflicts, half = attempt(local)
+    while half:
+        best = None
+        for (a, b), tiles in lines.items():
+            if tiles <= local or not ({a, b} & half):
+                continue
+            h, c, f = attempt(local | tiles)
+            key = (len(f), len(tiles))
+            if key < (len(half), 0) and (best is None or key < best[0]):
+                best = (key, tiles, h, c, f)
+        if best is None:
             break
+        local |= best[1]
+        height, conflicts, half = best[2], best[3], best[4]
+    for hi, lo, at, amount in conflicts:
+        notes.append(f"{lay.name} {at}: a step of {amount:g} between areas at {height[hi]:g} and {height[lo]:g}")
     # areas reached from nowhere (a pocket between trees) are left to the fill below, which
     # gives them the height of the ground around them
     for k in range(len(members)):
@@ -738,21 +786,97 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
         for x, c in enumerate(row):
             if c is None:
                 row[x] = Cell(height=0.0)
-    # where the drawing disagrees with itself (a ledge that can't rise the way it is drawn): a
-    # slope carrying a ledge on turns round, or is flat between areas of one height, and the
-    # drawn ledge is flat (the check still names it)
+    # a ledge local, or that can't rise the way it is drawn (the drawing disagrees with
+    # itself): the ground right behind it is a mound LEDGE above the ground in front, sloping
+    # to its area around it; where that ground is another ledge's, the ground in front is a
+    # dip LEDGE below the ground behind instead; where both are, the ledge is flat (the check
+    # names it). A slope carrying a ledge on turns round where its areas came out the other
+    # way, or is flat between areas of one height.
+    def area_at(x, y):
+        return height.get(comp[y][x]) if lay.inside(x, y) and comp[y][x] >= 0 else None
+    # the ground in front of and behind each straight transition: which ones it serves
+    serves: dict[tuple[int, int], set] = {}
+    for p, r in list(straight.items()) + [(p, r) for p, (r, _a) in steps.items()]:
+        for sgn in (1, -1):
+            serves.setdefault((p[0] + sgn * DIRS[r][0], p[1] + sgn * DIRS[r][1]), set()).add(p)
+    bad: dict[tuple[int, int], list] = {}
     for (x, y), rise in straight.items():
         hx, hy = x + DIRS[rise][0], y + DIRS[rise][1]
         lx, ly = x - DIRS[rise][0], y - DIRS[rise][1]
         if not (lay.inside(hx, hy) and lay.inside(lx, ly)):
             continue
-        hi, lo = height.get(comp[hy][hx]), height.get(comp[ly][lx])
-        if hi is None or lo is None or hi > lo:
+        hi, lo = area_at(hx, hy), area_at(lx, ly)
+        if lo is None and hi is None:
             continue
-        if trans[(x, y)][0] == "slope" and hi < lo:
-            cells[y][x] = Cell(rise=OPPOSITE[rise])
+        if trans[(x, y)][0] == "slope":
+            if hi is not None and lo is not None and hi != lo + LEDGE:
+                cells[y][x] = Cell(rise=OPPOSITE[rise]) if hi < lo else Cell(rise=rise) if hi > lo else Cell(height=hi)
+            continue
+        if hi is not None and lo is not None and hi == lo + LEDGE:
+            continue
+        bad.setdefault((comp[hy][hx], comp[ly][lx]), []).append(((x, y), rise, hi, lo))
+    band: dict[tuple[int, int], float] = {}
+    for tiles in bad.values():
+        own = {p for p, *_ in tiles}
+
+        def fits(side):
+            for (x, y), rise, hi, lo in tiles:
+                sx, sy = (x + side * DIRS[rise][0], y + side * DIRS[rise][1])
+                if (sx, sy) in trans or (side == 1 and lo is None) or (side == -1 and hi is None):
+                    return False
+                if serves.get((sx, sy), set()) - own:
+                    return False
+            return True
+        side = 1 if fits(1) else -1 if fits(-1) else 0
+        for (x, y), rise, hi, lo in tiles:
+            if side:
+                p = (x + side * DIRS[rise][0], y + side * DIRS[rise][1])
+                band[p] = lo + LEDGE if side == 1 else hi - LEDGE
+            else:
+                cells[y][x] = Cell(height=max(h for h in (hi, lo) if h is not None))
+    for (x, y), h in band.items():
+        cells[y][x] = Cell(height=h)
+    DIAG = {"NE": (1, -1), "NW": (-1, -1), "SE": (1, 1), "SW": (-1, 1)}
+    around = {(x + dx, y + dy) for (x, y) in band if lay.walkable(x, y) for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+    for (x, y) in around:
+        if not lay.inside(x, y) or (x, y) in band or (x, y) in trans or comp[y][x] < 0 or not lay.walkable(x, y):
+            continue
+        area = height.get(comp[y][x])
+        if area is None:
+            continue
+        sides = [d for d, (dx, dy) in DIRS.items() if band.get((x + dx, y + dy), area) != area]
+        diag = [d for d, (dx, dy) in DIAG.items() if band.get((x + dx, y + dy), area) != area]
+        if not (sides or diag):
+            continue
+        up = max(band[n] for n in ((x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)) if n in band) > area
+
+        def corner(dirs):
+            return "".join(d for d in "NS" if d in dirs) + "".join(d for d in "EW" if d in dirs)
+        if len(sides) == 1:
+            cells[y][x] = Cell(rise=sides[0] if up else OPPOSITE[sides[0]])
+        elif len(sides) == 2 and sides[0] != OPPOSITE[sides[1]]:
+            # between the mound's two sides: high on both (inner), or a dip's low corner
+            cells[y][x] = Cell(rise=corner(sides), inner=True) if up else \
+                Cell(rise=corner([OPPOSITE[d] for d in sides]))
+        elif not sides and len(diag) == 1:
+            # off the mound's corner: only the diagonal high (outer), or a dip's
+            cells[y][x] = Cell(rise=diag[0]) if up else \
+                Cell(rise=corner([OPPOSITE[c] for c in diag[0]]), inner=True)
         else:
-            cells[y][x] = Cell(height=max(hi, lo))
+            cells[y][x] = Cell(height=max(band.get((x + dx, y + dy), area) for dx, dy in DIRS.values()))
+    # slopes (a ledge's carried on, a mound's) that end up rising nowhere are flat, at the
+    # height of the higher ground beside them
+    soft = {p for p, (k, _r) in trans.items() if k == "slope"} | (around - set(band) - set(trans))
+    for _ in range(4):
+        res = resolve(HeightFile([[c if c is not None else Cell(height=0.0) for c in row] for row in cells]))
+        flat = [(x, y) for (x, y) in soft if lay.inside(x, y) and cells[y][x] is not None and not cells[y][x].flat
+                and (res.get((x, y)) is None or res[(x, y)][1] <= res[(x, y)][0])]
+        if not flat:
+            break
+        for x, y in flat:
+            hs = [cells[y + dy][x + dx].height for dx, dy in DIRS.values()
+                  if lay.inside(x + dx, y + dy) and cells[y + dy][x + dx] is not None and cells[y + dy][x + dx].flat]
+            cells[y][x] = Cell(height=max(hs) if hs else 0.0)
     hf = HeightFile(cells)
     raise_rock(lay, hf, notes)
     return hf, notes

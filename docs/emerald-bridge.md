@@ -388,8 +388,16 @@ between ground that isn't rock (Route 115's coast, 0x088), puts its high side 1 
 low side, and a run of walkable tiles across a face row with faces at both ends and ground
 north and south (stairs down the cliff, 0x0AF/0x0CF) rises 1 the way those faces do. Those
 are solved first, then shores, then ledges, so where the map's drawing disagrees with itself
-a ledge gives way: a slope carrying it on turns round, the drawn ledge is flat, and the
-check names it. It's a first guess: Route 102's needed two tiles fixed by hand. Rock drawn as terraces seen from the south (Route 103's mountain) is
+a ledge gives way. A ledge line that would leave the foot of a mountain (an area beside rock
+joined to a terrace's top) half a level off is local too, one line at a time, the one that
+puts the most feet on whole levels: the area keeps the height in front of it, so the
+mountain's terraces stand on whole levels. A ledge that gives way, or is local, keeps its
+rise as a mound: the ground right behind it is 0.5 above the ground in front, sloping back
+down to its area around it (outer and inner corners at its ends). Where that ground is
+another ledge's (two ledges meeting in an L), the ground in front is a dip 0.5 below the
+ground behind instead, and where both are, the ledge is flat and the check names it. A slope
+carrying a ledge on turns round where its areas came out the other way, and slopes that end
+up rising nowhere are flat. It's a first guess: Route 102's needed two tiles fixed by hand. Rock drawn as terraces seen from the south (Route 103's mountain) is
 raised from the tile classes: a blocked tile that shows rock is a rock face, unless it is a
 terrace's level top (the rules' `heights.rock_top` tiles, in
 `tools/tile_classes/bpee.json`). Each connected top stands above the highest thing
@@ -432,11 +440,12 @@ ledges), and Route 104: its beach and the sea at 0 below a rock side 1 high, wit
 stairs up to the plateau, Petalburg's height (and the area behind the plateau's ledge
 0.5 above it), and Route 116 (seeded): its mountain's terraces up to 5 above the ground
 in front of it, its walked plateaus 1 and 2 up their stairs, a diagonal staircase of lips, the east side stepping down to
-the map's edge, and Route 115 (seeded): its mountain's terraces up to 7.5, its coast a
+the map's edge, and Route 115 (seeded): its mountain's terraces up to 7, its coast a
 cliff 1 above the sea with stairs down to the beach, the grass above the southern beach
 stepping up over two ledges to the route. There the drawing disagrees with itself (the
 northern cliff says the route is 1 above the sea, the southern beach's stairs and ledges
-say 2), so the short ledge at x=15 is flat and the check names it. The deck is read but
+say 2), so the short ledge at x=15 has a dip in front of it; the ledge at x=29 under the
+mountain's east side is a mound, so that side stands on the route's level. The deck is read but
 not drawn yet.
 
 ## Data
