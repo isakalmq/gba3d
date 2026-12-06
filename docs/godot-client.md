@@ -360,6 +360,11 @@ Select, A/S are L/R, all passed straight to the game. Right-click an NPC or tile
 the player to talk to it, Space advances text, 0–9 answers a menu, Tab toggles 4× speed,
 F3 switches 2D/3D, F2 hides the 3D view's minimap, F4 switches the portrait layout, and the mouse wheel zooms the 3D camera.
 
+To record vertical video with Godot's Movie Maker use `tools/record-portrait.sh OUT.avi [client args]`
+(`QUIT_AFTER=N` stops after N frames). Movie Maker takes its size from the project's window
+settings and ignores `--resolution`, so the script writes a temporary `godot/override.cfg` with the
+portrait size (540×720; `WIDTH=` changes it) and removes it afterwards.
+
 Headless screenshot (as used for the images above):
 
 ```bash
