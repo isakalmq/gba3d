@@ -360,12 +360,18 @@ where a ledge's two sides are still joined around it, its line carries on as a w
 slope through the next walkable tiles with ground in front and behind (past trees, to the
 map's edge, water or another transition); water lies at its lowest shore; everything else
 takes the height of the nearest walkable tile. It's a first guess: Route 102's needed two
-tiles fixed by hand. It doesn't know rock sides yet; `seed()` takes them as given
-transitions with their rise (Route 104's were given from its rock band's metatiles, and the
-heights around them solved).
+tiles fixed by hand. Rock drawn as terraces seen from the south (Route 103's mountain) is
+raised from the tile classes: a blocked tile that shows rock is a rock face, unless it is a
+terrace's level top (the rules' `heights.rock_top` tiles, in
+`tools/tile_classes/bpee.json`). Each connected top is 1 above the highest thing straight
+south of it through faces (the ground at the foot, or a lower top), and a column of faces
+between them becomes a run rising north; other faces (side faces, faces at the map's edge)
+are flat at the height of the top beside them. It doesn't know rock bands seen from the
+side; `seed()` takes those as given transitions with their rise (Route 104's were given
+from its rock band's metatiles, and the heights around them solved).
 
 Done so far: Littleroot, Route 101, Oldale, Route 102, Route 103 and Petalburg, which are
-flat apart from ledges (Route 101 climbs 1 from Littleroot to Oldale over its two lines of
+flat apart from ledges and Route 103's mountain (terraces 2 and 3 high, seeded) (Route 101 climbs 1 from Littleroot to Oldale over its two lines of
 ledges), and Route 104: its beach and the sea at 0 below a rock side 1 high, with two
 stairs up to the plateau, Petalburg's height (and the area behind the plateau's ledge
 0.5 above it). The deck is read but not drawn yet.

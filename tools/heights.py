@@ -31,7 +31,8 @@ elevations, and connected maps that meet at different heights. Exit status 1 if 
 together so they meet at the same height: ledges rise 0.5; where both sides of a ledge are
 still connected around it, the ledge's line carries on as a walkable slope to the next
 obstacle; water lies at its lowest shore; blocked tiles take the height of the nearest
-walkable one. Check the result in the preview and edit the file.
+walkable one, except rock drawn as terraces, which rises a rock side (1) per terrace (see
+raise_rock). Check the result in the preview and edit the file.
 
 --preview writes, per map, the game's rendering beside its heights (needs Pillow).
 """
@@ -47,7 +48,10 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 HEIGHTS = ROOT / "bridge/data/heights/bpee"
+TILES = ROOT / "bridge/data/tiles_bpee.json"            # the ground classes (gen_tile_classes.py)
+RULES = ROOT / "tools/tile_classes/bpee.json"           # their rules, with the rock tops
 LEDGE = 0.5
+ROCK_SIDE = 1.0
 METATILES_IN_PRIMARY = 512
 
 # rise directions as (dx, dy) towards the high side; corners are two of them
@@ -224,6 +228,32 @@ class Game:
             m = json.loads(p.read_text())
             self.maps[m["id"]] = m
         self._attrs = {}
+        tiles = json.loads(TILES.read_text())
+        letters = tiles["ground"]["classes"]
+        self.ground = {ts: [[letters[c] for c in row] for row in rows]
+                       for ts, rows in tiles["ground"]["tilesets"].items()}
+        self.rules = json.loads(RULES.read_text())
+        self._tops = {}
+
+    def rock_tops(self, primary: str, secondary: str) -> set[int]:
+        """The metatiles of the pair that are a rock side's level top: every quadrant of their
+        bottom layer one of the rules' heights.rock_top tiles, nothing in the top layer."""
+        key = (primary, secondary)
+        if key not in self._tops:
+            import gen_tile_classes as gtc
+            sets = {k: v for k, v in self.rules["tilesets"].items()}
+            for ts in key:
+                sets.setdefault(ts, {"path": self.tileset_dir(ts)} | ({"primary": primary} if ts == secondary else {}))
+            rule = self.rules.get("heights", {}).get("rock_top", {})
+            table = gtc.tile_table(self.rules, {ts: {"top": specs} for ts, specs in rule.items()}, sets)
+            pair = gtc.Pair(self.decomp, sets, primary, secondary)
+
+            def top(e):
+                t, p = e & 0x3FF, e >> 12
+                return (pair.owner(t), t, p) in table or (pair.owner(t), t, None) in table
+            self._tops[key] = {mt for mt, m in enumerate(pair.metatiles)
+                               if all(top(e) for e in m[:4]) and not any(e & 0x3FF for e in m[4:])}
+        return self._tops[key]
 
     def tileset_dir(self, name: str) -> str:
         base = snake(name.removeprefix("gTileset_"))
@@ -278,6 +308,24 @@ class Layout:
         self.behavior = [game.mb.get(attrs[b & 0x3FF] & 0xFF, "") if (b & 0x3FF) < len(attrs) else ""
                          for b in self.blocks]
         self.behavior_id = [attrs[b & 0x3FF] & 0xFF if (b & 0x3FF) < len(attrs) else 0 for b in self.blocks]
+        self.primary, self.secondary = lay["primary_tileset"], lay["secondary_tileset"]
+
+    def ground(self, x, y) -> list[str] | None:
+        """The ground classes of the tile's four quadrants (tiles_bpee.json), None where its
+        tileset has none."""
+        mt = self.blocks[y * self.w + x] & 0x3FF
+        ts, i = (self.primary, mt) if mt < METATILES_IN_PRIMARY else (self.secondary, mt - METATILES_IN_PRIMARY)
+        rows = self.game.ground.get(ts)
+        return list(rows[i]) if rows and i < len(rows) else None
+
+    def rock(self, x, y) -> bool:
+        """A blocked tile drawn as rock (most of its quadrants): part of a rock side."""
+        g = self.ground(x, y)
+        return bool(self.collision(x, y) and g and g.count("rock") >= 2 and not self.water(x, y))
+
+    def rock_top(self, x, y) -> bool:
+        """A rock tile drawn as a rock side's level top."""
+        return self.rock(x, y) and self.blocks[y * self.w + x] & 0x3FF in self.game.rock_tops(self.primary, self.secondary)
 
     def inside(self, x, y):
         return 0 <= x < self.w and 0 <= y < self.h
@@ -499,7 +547,103 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
         for x, c in enumerate(row):
             if c is None:
                 row[x] = Cell(height=0.0)
-    return HeightFile(cells), notes
+    hf = HeightFile(cells)
+    raise_rock(lay, hf, notes)
+    return hf, notes
+
+
+def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
+    """Rock sides drawn as terraces (Route 103's mountain): the game draws its rock seen from
+    the south, a terrace's level top (the rules' heights.rock_top) above the rock face below
+    it. Each connected top is ROCK_SIDE above the highest thing found straight south of it
+    through rock faces (the ground at the foot, or a lower top); a column of faces between a
+    top and what is below it becomes a run of transitions rising north. Faces that are no
+    such column (a side face, a face reaching the map's edge) are flat at the height of the
+    highest top next to them. Only blocked tiles change."""
+    rock = {(x, y) for y in range(lay.h) for x in range(lay.w) if lay.rock(x, y)}
+    tops = {p for p in rock if lay.rock_top(*p)}
+    if not tops:
+        return
+    region: dict[tuple[int, int], int] = {}
+    regions: list[list[tuple[int, int]]] = []
+    for p in sorted(tops, key=lambda p: (p[1], p[0])):
+        if p in region:
+            continue
+        k = len(regions)
+        regions.append([])
+        q = deque([p])
+        region[p] = k
+        while q:
+            x, y = q.popleft()
+            regions[k].append((x, y))
+            for dx, dy in DIRS.values():
+                n = (x + dx, y + dy)
+                if n in tops and n not in region:
+                    region[n] = k
+                    q.append(n)
+
+    def below(x, y):
+        """Walking south from a top through faces: (the tile reached, faces passed), or None."""
+        faces = []
+        y += 1
+        while lay.inside(x, y) and (x, y) in rock and (x, y) not in tops:
+            faces.append((x, y))
+            y += 1
+        if not faces or not lay.inside(x, y):
+            return None
+        return (x, y), faces
+
+    height: dict[int, float] = {}
+    for _ in range(len(regions) + 1):
+        changed = False
+        for k, mem in enumerate(regions):
+            bases = []
+            for x, y in mem:
+                b = below(x, y)
+                if b is None:
+                    continue
+                (bx, by), _ = b
+                if (bx, by) in region:
+                    if region[(bx, by)] in height:
+                        bases.append(height[region[(bx, by)]])
+                elif hf.cells[by][bx].flat:
+                    bases.append(hf.cells[by][bx].height)
+            if bases and height.get(k) != max(bases) + ROCK_SIDE:
+                height[k] = max(bases) + ROCK_SIDE
+                changed = True
+        if not changed:
+            break
+    for k, mem in enumerate(regions):
+        if k not in height:
+            notes.append(f"{lay.name}: a rock top at {mem[0]} has nothing below it")
+            continue
+        for x, y in mem:
+            hf.cells[y][x] = Cell(height=height[k])
+    # faces: runs rising north between a top and a lower flat, else flat beside the tops
+    done = set()
+    for k, mem in enumerate(regions):
+        if k not in height:
+            continue
+        for x, y in mem:
+            b = below(x, y)
+            if b is None:
+                continue
+            (bx, by), faces = b
+            base = hf.cells[by][bx]
+            if base.flat and base.height < height[k]:
+                for f in faces:
+                    hf.cells[f[1]][f[0]] = Cell(rise="N")
+                    done.add(f)
+    q = deque(sorted(((p for p in tops if region[p] in height)), key=lambda p: -hf.cells[p[1]][p[0]].height))
+    seen = set(q) | done
+    while q:
+        x, y = q.popleft()
+        for dx, dy in DIRS.values():
+            n = (x + dx, y + dy)
+            if n in rock and n not in seen:
+                seen.add(n)
+                hf.cells[n[1]][n[0]] = Cell(height=hf.cells[y][x].height)
+                q.append(n)
 
 
 def seam_tiles(lay: Layout, other: Layout, direction: str, offset: int):

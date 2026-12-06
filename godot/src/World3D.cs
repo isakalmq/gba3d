@@ -113,6 +113,14 @@ public partial class World3D : Node3D
         }
     }
 
+    /// <summary>True if most of tile (x, y) shows rock.</summary>
+    static bool IsRock(GroundMap ground, int x, int y)
+    {
+        int n = 0;
+        for (int q = 0; q < 4; q++) if (ground.At(x, y, q) == GroundKind.Rock) n++;
+        return n >= 2;
+    }
+
     /// <summary>The top of quadrant q of tile (x, y): its height at the quadrant's middle and
     /// how it slopes (dh/dx, dh/dz). A step (a ledge) is level on either side, high on its
     /// high side.</summary>
@@ -370,6 +378,10 @@ public partial class World3D : Node3D
             bool rockSide = blocked && !ledge && !heights.Cell(x, y).IsFlat;
             GroundFloor(batches, ground, heights, x, y, inside, step: ledge || blocked, rock: rockSide);
             if (rockSide) continue;
+            // blocked rock (a terrace's top): its ground block is the rock, no wall box; boulders
+            // keep theirs until they have a model
+            if (blocked && IsRock(ground, x, y) && !MapFeatures.HasObject(grid, x, y, "boulder")
+                && !MapFeatures.HasObject(grid, x, y, "big_boulder")) continue;
             if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y)) || ledges.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
             else if (grid.CollisionAt(x, y) != 0) batches["wall"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.6f, 0)));
