@@ -370,7 +370,7 @@ terrace's level top (the rules' `heights.rock_top` tiles, in
 south of it through faces (the ground at the foot, or a lower top), and above the foot of
 every run of faces the rules say rises towards it. Faces rise the way the rules'
 `heights.rock_face` says per metatile (west faces rise east, east faces west, and the
-corners between them and the south faces), else north. A face that doesn't
+outer and inner corners between them and the south faces), else north. A face that doesn't
 resolve to a rise is flat at the height of the flat beside it; where an edge face's run
 ends on a face inside the rock (a diagonal staircase of faces with no level tops between
 them), the inner one goes flat first, so the edge keeps its rise. It doesn't know rock bands seen from the

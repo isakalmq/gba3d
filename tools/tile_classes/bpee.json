@@ -220,21 +220,22 @@
    "Hints for tools/heights.py's seeding (not in the generated table).",
    "rock_top: tiles of a rock side's level top. A blocked metatile drawn only with them (bottom",
    "layer, nothing on top) is a terrace's top; other blocked rock is the rock face below one.",
-   "rock_face: per metatile, which way a rock face rises where it isn't north (seen from the",
-   "south, as 0x07C, 0x0A9, 0x091 and 0x079 do): a direction, or a corner (\"ne\" outer, \"NE\"",
-   "inner). West faces (0x073, 0x089; Route 104's band, 0x088) rise east, east faces (0x072,",
-   "0x074, 0x075) west; 0x07B (Route 104's 0x090) is a south-west corner, 0x07A and 0x07D",
-   "south-east ones."
+   "rock_face: per metatile, which way a rock face rises where it isn't north (a south face,",
+   "as 0x07C, 0x0A9, 0x091, 0x079 and 0x0CE are): a direction, or a corner (\"ne\" outer, \"NE\"",
+   "inner). West faces (0x073; Route 104's band, 0x088) rise east, east faces (0x072, 0x075)",
+   "west. 0x07B (Route 104's 0x090) is a south-west outer corner, 0x07A and 0x07D south-east",
+   "ones; 0x089 is a south-west inner corner, 0x074 a south-east one."
   ],
   "rock_top": {
    "gTileset_General": ["0x062-0x063/3", "0x072-0x073/3"]
   },
   "rock_face": {
    "gTileset_General": {
-    "E": ["0x073", "0x089", "0x088"],
-    "W": ["0x072", "0x074", "0x075"],
+    "E": ["0x073", "0x088"],
+    "W": ["0x072", "0x075"],
     "ne": ["0x07B", "0x090"],
-    "nw": ["0x07A", "0x07D"]
+    "nw": ["0x07A", "0x07D"],
+    "NE": ["0x089"], "NW": ["0x074"]
    }
   }
  }
