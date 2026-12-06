@@ -361,7 +361,14 @@ first guess for a layout with no file, never over one:
 ```bash
 python3 tools/heights.py pokeemerald                                     # check every height map
 python3 tools/heights.py pokeemerald Route104 --seed --preview /tmp/h    # a first guess, to edit
+python3 tools/map_html.py pokeemerald Route116 -o /tmp/m                # a page to inspect it in
 ```
+
+`tools/map_html.py` writes one self-contained HTML page per layout: the game's rendering under
+layers to turn on and off (the height map, metatile ids, coordinates, ground and object
+classes per quadrant, collision, elevation, behaviours, what the seeder makes of each tile,
+the check's errors, a grid), with an opacity slider, zoom, and everything about the tile under
+the mouse in a corner.
 
 The seed solves connected maps together so they meet at one height: ledges rise 0.5;
 where a ledge's two sides are still joined around it, its line carries on as a walkable

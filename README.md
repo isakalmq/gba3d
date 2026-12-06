@@ -75,6 +75,7 @@ tools/gen_window_styles.py  regenerates the client's window styles from the deco
 tools/gen_tile_classes.py   regenerates bridge/data/tiles_bpee.json (what each tile shows) from
   tile_classes/bpee.json      the hand-written rules, and the decomp's tilesets
 tools/heights.py            checks the height maps against the decomp, previews them, seeds new ones
+tools/map_html.py           an HTML page per map: its rendering with layers to toggle (heights, ids, ground, objects...)
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
   nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers

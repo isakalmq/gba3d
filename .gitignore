@@ -22,3 +22,5 @@ godot/assets/littleroot/*.jpg
 godot/assets/littleroot/*.png
 godot/assets/littleroot/*.jpg.import
 godot/assets/littleroot/*.png.import
+# pages tools/map_html.py writes by default
+map_html/
