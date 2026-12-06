@@ -202,38 +202,43 @@ public sealed class HeightMap
 
     /// <summary>Each transition's run, as tools/heights.py resolves it: along its rise to the
     /// first flat tile each way, through transitions rising the same way; a corner takes the
-    /// run beside it (or the lowest and highest flat tiles around it).</summary>
+    /// run beside it, else the lowest and highest flat tiles around it if they differ. Then,
+    /// until nothing changes: a run whose end meets another transition (a rock face meeting
+    /// one that turns, in a mountain) takes that tile's height at its middle once it is
+    /// resolved, and a corner left over takes a run beside it, else the lowest and highest
+    /// of the flat tiles and resolved transitions' middles around it.</summary>
     void Resolve()
     {
         bool InMap(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
-        (int n, float? h) Walk(int x, int y, Rise d, Rise rise)
+        (int n, float? h, int stop) Walk(int x, int y, Rise d, Rise rise)
         {
             var (dx, dy) = Vec(d);
             for (int n = 0; ; n++)
             {
                 x += dx; y += dy;
-                if (!InMap(x, y)) return (n, null);
+                if (!InMap(x, y)) return (n, null, -1);
                 var c = _cells[y * Width + x];
-                if (c.IsFlat) return (n, c.Height);
-                if (c.Rise != rise) return (n, null);
+                if (c.IsFlat) return (n, c.Height, -1);
+                if (c.Rise != rise) return (n, null, y * Width + x);
             }
         }
-        for (int y = 0; y < Height; y++)
-        for (int x = 0; x < Width; x++)
+        float? Middle(int k) => _spans.TryGetValue(k, out var s) ? s.lo + (s.hi - s.lo) * (s.a + s.b) / 2 : null;
+        (float, float, float, float)? Straight(int x, int y, bool late)
         {
             var c = _cells[y * Width + x];
-            if (c.IsFlat || c.IsCorner) continue;
-            var (up, hi) = Walk(x, y, c.Rise, c.Rise);
-            var (down, lo) = Walk(x, y, Opposite(c.Rise), c.Rise);
+            var (up, hi, atHi) = Walk(x, y, c.Rise, c.Rise);
+            var (down, lo, atLo) = Walk(x, y, Opposite(c.Rise), c.Rise);
+            if (late)
+            {
+                hi ??= atHi >= 0 ? Middle(atHi) : null;
+                lo ??= atLo >= 0 ? Middle(atLo) : null;
+            }
             float n = up + down + 1;
-            if (hi is { } h1 && lo is { } h0) _spans[y * Width + x] = (h0, h1, down / n, (down + 1) / n);
+            return hi is { } h1 && lo is { } h0 ? (h0, h1, down / n, (down + 1) / n) : null;
         }
-        for (int y = 0; y < Height; y++)
-        for (int x = 0; x < Width; x++)
+        (float, float, float, float)? Corner(int x, int y, bool late)
         {
             var c = _cells[y * Width + x];
-            if (!c.IsCorner) continue;
-            (float, float, float, float)? span = null;
             foreach (var d in new[] { c.Rise & (Rise.North | Rise.South), c.Rise & (Rise.West | Rise.East) })
             {
                 var other = c.Rise & ~d;
@@ -241,18 +246,36 @@ public sealed class HeightMap
                 {
                     var (dx, dy) = Vec(side);
                     int k = (y + dy) * Width + x + dx;
-                    if (span == null && InMap(x + dx, y + dy) && _cells[k].Rise == other && _spans.TryGetValue(k, out var s)) span = s;
+                    if (InMap(x + dx, y + dy) && _cells[k].Rise == other && _spans.TryGetValue(k, out var s)) return s;
                 }
             }
-            if (span == null)
+            var hs = new List<float>();
+            for (int j = -1; j <= 1; j++)
+            for (int i = -1; i <= 1; i++)
             {
-                var flats = new List<float>();
-                for (int j = -1; j <= 1; j++)
-                for (int i = -1; i <= 1; i++)
-                    if (InMap(x + i, y + j) && _cells[(y + j) * Width + x + i].IsFlat) flats.Add(_cells[(y + j) * Width + x + i].Height);
-                if (flats.Count > 0) span = (flats.Min(), flats.Max(), 0, 1);
+                if ((i, j) == (0, 0) || !InMap(x + i, y + j)) continue;
+                int k = (y + j) * Width + x + i;
+                if (_cells[k].IsFlat) hs.Add(_cells[k].Height);
+                else if (late && Middle(k) is { } m) hs.Add(m);
             }
-            if (span is { } sp) _spans[y * Width + x] = sp;
+            return hs.Count > 0 && hs.Max() > hs.Min() ? (hs.Min(), hs.Max(), 0, 1) : null;
+        }
+        var todo = new List<int>();
+        for (int k = 0; k < _cells.Length; k++)
+            if (!_cells[k].IsFlat) todo.Add(k);
+        foreach (int k in todo)
+            if (!_cells[k].IsCorner && Straight(k % Width, k / Width, false) is { } s) _spans[k] = s;
+        foreach (int k in todo)
+            if (_cells[k].IsCorner && Corner(k % Width, k / Width, false) is { } s) _spans[k] = s;
+        for (bool changed = true; changed;)
+        {
+            changed = false;
+            foreach (int k in todo)
+            {
+                if (_spans.ContainsKey(k)) continue;
+                var s = _cells[k].IsCorner ? Corner(k % Width, k / Width, true) : Straight(k % Width, k / Width, true);
+                if (s is { } sp) { _spans[k] = sp; changed = true; }
+            }
         }
     }
 }

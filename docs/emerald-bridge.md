@@ -333,7 +333,10 @@ NW NE SW SE      an inner corner: both sides next to the diagonal are high
 
 A transition's heights come from the flat tiles at its low and high ends, and a run of
 transitions shares one rise (a rock side three rows tall rising 1 climbs a third a row); a
-corner takes the run beside it. Lines starting with `#` are comments; a line `deck:` starts
+corner takes the run beside it. Where a run ends on another transition instead of a flat
+tile (in a mountain, a west face meeting a south face that turns), that end takes the
+other tile's height at its middle once it is resolved; a corner with no run beside it takes
+the lowest and highest flat tiles (or resolved transitions' middles) around it. Lines starting with `#` are comments; a line `deck:` starts
 a second grid, a surface over the ground (a bridge), with `.` where there is none.
 
 `HeightMap` (`bridge/HeightMap.cs`) loads the loaded layout's file (the layout is named
@@ -364,9 +367,10 @@ tiles fixed by hand. Rock drawn as terraces seen from the south (Route 103's mou
 raised from the tile classes: a blocked tile that shows rock is a rock face, unless it is a
 terrace's level top (the rules' `heights.rock_top` tiles, in
 `tools/tile_classes/bpee.json`). Each connected top is 1 above the highest thing straight
-south of it through faces (the ground at the foot, or a lower top). Faces then rise the
-way the rules' `heights.rock_face` says per metatile (Route 103's mountain's west edge:
-0x073 rises east, 0x07B is a south-west corner, `ne`), else north. A face that doesn't
+south of it through faces (the ground at the foot, or a lower top), and above the foot of
+every run of faces the rules say rises towards it. Faces rise the way the rules'
+`heights.rock_face` says per metatile (west faces rise east, east faces west, and the
+corners between them and the south faces), else north. A face that doesn't
 resolve to a rise is flat at the height of the flat beside it; where an edge face's run
 ends on a face inside the rock (a diagonal staircase of faces with no level tops between
 them), the inner one goes flat first, so the edge keeps its rise. It doesn't know rock bands seen from the

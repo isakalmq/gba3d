@@ -71,6 +71,16 @@ public class HeightTests
     }
 
     [Fact]
+    public void ARunEndingOnAnotherTransitionTakesItsMiddle()
+    {
+        // an east face (rising west) meeting a south face (rising north), as in a mountain
+        var m = Of("2 2 2\n2 < ^\n0 0 0\n");
+        Assert.Equal((0f, 2f), (m.Span(2, 1).Low, m.Span(2, 1).High));
+        Assert.Equal((1f, 2f), (m.Span(1, 1).Low, m.Span(1, 1).High));   // to the face's middle
+        Assert.Equal(1.5f, m.Tile(1, 1), 4);
+    }
+
+    [Fact]
     public void Route101HasItsHeightMap()
     {
         var g = new EmeraldHost(new FakeEmerald(FakeEmerald.Route101(), (10, 4))).Grid!;
@@ -111,7 +121,11 @@ public class HeightTests
             var m = HeightMap.FromFile(f, layout);
             for (int y = 0; y < f.Height; y++)
             for (int x = 0; x < f.Width; x++)
+            {
                 Assert.True(float.IsFinite(m.Tile(x, y)), $"{layout} ({x}, {y})");
+                if (!m.Cell(x, y).IsFlat)
+                    Assert.True(m.Span(x, y).High > m.Span(x, y).Low, $"{layout} ({x}, {y}) doesn't rise");
+            }
         }
     }
 }

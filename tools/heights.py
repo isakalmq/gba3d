@@ -18,6 +18,7 @@ game draws it with. One token per tile, rows as the map's:
 
 A transition's heights come from the flat tiles on its low and high sides; a run of
 transitions shares one rise (a rock side three rows tall rising 1 climbs a third per row).
+A run that ends on another transition takes that one's height at its middle (see resolve).
 Lines starting with # are comments. A line "deck:" starts a second grid of the same size,
 for a surface over the first (a bridge), with . where there is none.
 
@@ -160,7 +161,16 @@ class HeightFile:
 
 def resolve(hf: HeightFile) -> dict[tuple[int, int], tuple[float, float, float, float] | None]:
     """Per transition tile: (low, high, a, b), the run's heights and the part of the rise it
-    takes (a..b of 0..1); None where a side has no flat tile. Mirrors HeightMap.cs."""
+    takes (a..b of 0..1); None where it can't be resolved. Mirrors HeightMap.cs.
+
+    A straight run walks along its rise, through transitions rising the same way, to a flat
+    tile each way: those are its heights. A corner takes the run beside it (on either side
+    along one of its two ways, rising the other), else the lowest and highest flat tiles
+    around it, if they differ. Then, until nothing changes: a run whose end meets another
+    transition (a rock face meeting a face that turns, in a mountain) takes that tile's
+    height at its middle once it is resolved, and a corner left over takes a run beside it,
+    else the lowest and highest of the flat tiles and resolved transitions' middles around
+    it."""
     out: dict = {}
 
     def walk(x, y, d, rise):
@@ -170,41 +180,69 @@ def resolve(hf: HeightFile) -> dict[tuple[int, int], tuple[float, float, float, 
             x, y = x + dx, y + dy
             c = hf.at(x, y)
             if c is None:
-                return n, None
+                return n, None, None
             if c.flat:
-                return n, c.height
+                return n, c.height, None
             if c.rise != rise:
-                return n, None
+                return n, None, (x, y)
             n += 1
 
-    for y in range(hf.h):
-        for x in range(hf.w):
-            c = hf.cells[y][x]
-            if c.flat or c.corner:
-                continue
-            up, hi = walk(x, y, c.rise, c.rise)
-            down, lo = walk(x, y, OPPOSITE[c.rise], c.rise)
-            n = up + down + 1
-            out[(x, y)] = None if hi is None or lo is None else (lo, hi, down / n, (down + 1) / n)
-    for y in range(hf.h):
-        for x in range(hf.w):
-            c = hf.cells[y][x]
-            if c.flat or not c.corner:
-                continue
-            # a corner joins two runs: take the heights of the one beside it
-            r = None
-            for d in (c.rise[0], c.rise[1]):
-                # the run beside the corner, on either side along d, rises the pair's other way
-                other = c.rise[1] if d == c.rise[0] else c.rise[0]
-                for side in (d, OPPOSITE[d]):
-                    nx, ny = x + DIRS[side][0], y + DIRS[side][1]
-                    if (nx, ny) in out and out[(nx, ny)] and hf.at(nx, ny).rise == other:
-                        r = r or out[(nx, ny)]
-            if r is None:
-                hs = [hf.cells[y + j][x + i].height for j in (-1, 0, 1) for i in (-1, 0, 1)
-                      if 0 <= x + i < hf.w and 0 <= y + j < hf.h and hf.cells[y + j][x + i].flat]
-                r = (min(hs), max(hs), 0.0, 1.0) if hs else None
-            out[(x, y)] = r
+    def middle(p):
+        r = out.get(p)
+        return None if r is None else r[0] + (r[1] - r[0]) * (r[2] + r[3]) / 2
+
+    def straight(x, y, late):
+        c = hf.cells[y][x]
+        up, hi, at_hi = walk(x, y, c.rise, c.rise)
+        down, lo, at_lo = walk(x, y, OPPOSITE[c.rise], c.rise)
+        if late:
+            hi = hi if hi is not None else (middle(at_hi) if at_hi else None)
+            lo = lo if lo is not None else (middle(at_lo) if at_lo else None)
+        n = up + down + 1
+        return None if hi is None or lo is None else (lo, hi, down / n, (down + 1) / n)
+
+    def corner(x, y, late):
+        c = hf.cells[y][x]
+        r = None
+        for d in (c.rise[0], c.rise[1]):
+            # the run beside the corner, on either side along d, rises the pair's other way
+            other = c.rise[1] if d == c.rise[0] else c.rise[0]
+            for side in (d, OPPOSITE[d]):
+                nx, ny = x + DIRS[side][0], y + DIRS[side][1]
+                if out.get((nx, ny)) and hf.at(nx, ny).rise == other:
+                    r = r or out[(nx, ny)]
+        if r is None:
+            # the lowest and highest flat tiles around it (later, the middles of the
+            # transitions around it too)
+            hs = []
+            for j in (-1, 0, 1):
+                for i in (-1, 0, 1):
+                    n = hf.at(x + i, y + j)
+                    if n is None or (i, j) == (0, 0):
+                        continue
+                    if n.flat:
+                        hs.append(n.height)
+                    elif late and middle((x + i, y + j)) is not None:
+                        hs.append(middle((x + i, y + j)))
+            r = (min(hs), max(hs), 0.0, 1.0) if hs and max(hs) > min(hs) else None
+        return r
+
+    cells = [(x, y) for y in range(hf.h) for x in range(hf.w) if not hf.cells[y][x].flat]
+    for x, y in cells:
+        if not hf.cells[y][x].corner:
+            out[(x, y)] = straight(x, y, False)
+    for x, y in cells:
+        if hf.cells[y][x].corner:
+            out[(x, y)] = corner(x, y, False)
+    changed = True
+    while changed:
+        changed = False
+        for x, y in cells:
+            if out[(x, y)] is None:
+                r = corner(x, y, True) if hf.cells[y][x].corner else straight(x, y, True)
+                if r is not None:
+                    out[(x, y)] = r
+                    changed = True
     return out
 
 
@@ -606,25 +644,54 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
             y += 1
         return (x, y) if y > y0 + 1 and lay.inside(x, y) else None
 
+    def across(f, d):
+        """From face f along direction d over the faces of its run (rising the same way):
+        the first tile that is no face, or None (the map's edge, a face rising otherwise)."""
+        x, y = f
+        dx, dy = DIRS[d]
+        while True:
+            x, y = x + dx, y + dy
+            if not lay.inside(x, y):
+                return None
+            if (x, y) not in faces:
+                return (x, y)
+            if lay.rock_face(x, y) != lay.rock_face(*f):
+                return None
+
+    # what each top stands above: the thing straight south of it through faces, and the low
+    # side of every face rising towards it (a west face's foot, an east face's)
+    links: list[tuple[int, tuple[int, int]]] = []
+    for k, mem in enumerate(regions):
+        for x, y in mem:
+            b = below(x, y)
+            if b is not None:
+                links.append((k, b))
+    for f in sorted(faces):
+        r = lay.rock_face(*f)
+        if r and len(r) == 1:
+            hi, lo = across(f, r.upper()), across(f, OPPOSITE[r.upper()])
+            if hi in region and lo is not None:
+                links.append((region[hi], lo))
+
     height: dict[int, float] = {}
-    for _ in range(len(regions) + 1):
+    for _ in range(len(regions) + 2):
         changed = False
-        for k, mem in enumerate(regions):
-            bases = []
-            for x, y in mem:
-                b = below(x, y)
-                if b is None:
+        for k, lo in links:
+            if lo in region:
+                if region[lo] == k or region[lo] not in height:
                     continue
-                if b in region:
-                    if region[b] in height and region[b] != k:
-                        bases.append(height[region[b]])
-                elif hf.cells[b[1]][b[0]].flat:
-                    bases.append(hf.cells[b[1]][b[0]].height)
-            if bases and height.get(k) != max(bases) + ROCK_SIDE:
-                height[k] = max(bases) + ROCK_SIDE
+                base = height[region[lo]]
+            elif hf.cells[lo[1]][lo[0]].flat:
+                base = hf.cells[lo[1]][lo[0]].height
+            else:
+                continue
+            if height.get(k, -1e9) < base + ROCK_SIDE:
+                height[k] = base + ROCK_SIDE
                 changed = True
         if not changed:
             break
+    else:
+        notes.append(f"{lay.name}: rock tops that rise above each other in a loop")
     for k, mem in enumerate(regions):
         if k not in height:
             notes.append(f"{lay.name}: a rock top at {mem[0]} has nothing below it")
