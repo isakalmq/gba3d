@@ -262,8 +262,10 @@ Center at the edge of Oldale's path stands on whichever there is more of around 
 false`, and views draw their plain floor.
 
 Classified so far: the General and Petalburg tilesets, enough for Littleroot, Route 101
-and Oldale, and Rustboro's for Route 104 (no unknown tiles left in those four; Rustboro
-City's own tiles aren't done). Route 104 brought rock (rock sides, boulders, ponds' rocky
+and Oldale, and Rustboro's for Route 104 and Rustboro City (no unknown tiles left in
+those five). Rustboro City brought its paving and grey road (stone), Devon Corporation, its
+grey and tan houses, the gym (General's tiles in palette 5, Petalburg's gym too), the
+fountain, railings and lamps. Route 104 brought rock (rock sides, boulders, ponds' rocky
 rims), boards (the pier, the bridges over the pond) and stone (stairs, paving). Route 115
 uses Fallarbor's tileset, which draws General's rock tiles with its own palette (11, ash
 grey) besides 3, so the rock rules list both; its own tiles are classified only as far as
@@ -388,10 +390,20 @@ between ground that isn't rock (Route 115's coast, 0x088), puts its high side 1 
 low side, and a run of walkable tiles across a face row with faces at both ends and ground
 north and south (stairs down the cliff, 0x0AF/0x0CF) rises 1 the way those faces do. Those
 are solved first, then shores, then ledges, so where the map's drawing disagrees with itself
-a ledge gives way. A ledge line that would leave the foot of a mountain (an area beside rock
+a ledge gives way. Water on all sides of rocks standing in it is one water (boulders on a
+diagonal part Route 115's bay from the open sea though no tile of one touches the other).
+An area reached from nowhere (Rustboro's strips of grass between the town's railing and its
+sea cliff) takes the height of the nearest solved area across what blocks it (not across
+water, a cliff or a transition), one area at a time, nearest first, and its edges carry
+that on (the sea a level below the cliff). A cliff the rules give a rise that nothing else
+made a transition (a map without terraces) rises where the ground behind it is above the
+ground in front: Rustboro's coast, General's 0x17A rising east and 0x175 its outer corner,
+which Route 104 also draws as rocks in the sea. A ledge line that would leave the foot of a mountain (an area beside rock
 joined to a terrace's top) half a level off is local too, one line at a time, the one that
 puts the most feet on whole levels: the area keeps the height in front of it, so the
-mountain's terraces stand on whole levels. A ledge that gives way, or is local, keeps its
+mountain's terraces stand on whole levels. Ledge lines that leave areas missing their
+seams (two neighbours that disagree) are made local the same way, the one that misses
+least first. A ledge that gives way, or is local, keeps its
 rise as a mound: the ground right behind it is 0.5 above the ground in front, sloping back
 down to its area around it (outer and inner corners at its ends). Where that ground is
 another ledge's (two ledges meeting in an L), the ground in front is a dip 0.5 below the
@@ -449,7 +461,12 @@ cliff 1 above the sea with stairs down to the beach, the grass above the souther
 stepping up over two ledges to the route. There the drawing disagrees with itself (the
 northern cliff says the route is 1 above the sea, the southern beach's stairs and ledges
 say 2), so the short ledge at x=15 has a dip in front of it; the ledge at x=29 under the
-mountain's east side is a mound, so that side stands on the route's level. The deck is read but
+mountain's east side is a mound, so that side stands on the route's level. Rustboro City
+(seeded) is flat at 1, Route 104's north end, with its sea at 0 below the coast's cliff;
+Route 116 and Route 115 were moved up as a whole (1 and 2.5) to meet it. Route 115's sea
+doesn't yet: the seams say it is at Rustboro's sea level, 0, while Route 115's beach,
+which meets that sea, is 1.5 above where its ledges bring the path into town (the check
+names it). The deck is read but
 not drawn yet.
 
 ## Data

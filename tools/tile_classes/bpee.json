@@ -12,7 +12,7 @@
   "gTileset_Petalburg": { "path": "data/tilesets/secondary/petalburg", "primary": "gTileset_General",
                           "_doc": "Littleroot, Oldale, Petalburg and Routes 101-103" },
   "gTileset_Rustboro": { "path": "data/tilesets/secondary/rustboro", "primary": "gTileset_General",
-                         "_doc": "Rustboro and Route 104; only Route 104's tiles are classified so far" },
+                         "_doc": "Rustboro and Route 104" },
   "gTileset_Fallarbor": { "path": "data/tilesets/secondary/fallarbor", "primary": "gTileset_General",
                           "_doc": "Fallarbor and Routes 111-115; only Route 115's tiles are classified so far" }
  },
@@ -57,7 +57,7 @@
      "0x086/11", "0x08B/11", "0x096-0x097/11", "0x09A-0x09B/11", "0x09F/11", "0x046-0x047/11", "0x056/11", "0x04A-0x04B/11",
      "0x05B/11", "0x0D0-0x0D1/11", "0x0E0-0x0E1/11"
     ],
-    "stone": ["0x0B8-0x0B9/3"],
+    "stone": ["0x0B8-0x0B9/3", "0x0F5-0x0F6/1", "0x105-0x106/1", "0x115-0x116/1", "0x125-0x126/1"],
     "_doc": [
      "grass: plain grass, and tall grass (0x010-0x021), the dark grass by Petalburg Woods",
      "(0x1DA-0x1DD/2), and grass with a pond's rocky rim along its top (0x0AE-0x0AF/3);",
@@ -66,7 +66,7 @@
      "the sea (0x1D1-0x1D9/5); water: the sea (0x1C6-0x1C9/4) and the submerged rocks in it",
      "(0x1B0-0x1BF/4), pond water (0x10E/0, 0x11E/1); dirt: berry soil (0x0FB-0x12C/3); rock:",
      "rock sides, boulders and the rocky rims of ponds (palette 3; not the ledges, 0x078-0x08A);",
-     "stone: stone stairs"
+     "stone: stone stairs, and Rustboro's grey road (palette 1)"
     ]
    },
    "gTileset_Petalburg": {
@@ -75,11 +75,13 @@
    },
    "gTileset_Rustboro": {
     "water": ["0x280-0x29F"],
-    "stone": ["0x2AE-0x2AF/3"],
+    "stone": ["0x2AE-0x2AF/3", "0x2E0-0x2E6/8", "0x2F3-0x2F6/8", "0x2E0-0x2E2/11", "0x2E7-0x2E9/0", "0x2F7/0", "0x2F9-0x2FA/0",
+              "0x352/7", "0x363/7", "0x365/7"],
     "boards": ["0x230-0x231", "0x240-0x241", "0x250", "0x265-0x269/11"],
     "_doc": [
      "water: Route 104's big pond, with its ripples; stone: the paving in front of the flower",
-     "shop; boards: the pier (palette 5), its shadows on the sea (palette 2) and the bridges over",
+     "shop, Rustboro's paving (palette 8; 11 in a building's shadow, 7 the lamps' shadows) and the",
+     "pale stripes of its road (palette 0); boards: the pier (palette 5), its shadows on the sea (palette 2) and the bridges over",
      "the pond (palette 11)"
     ]
    }
@@ -95,7 +97,7 @@
     "covered": [
      "0x000",
      "0x0C8/1", "0x0D8/1", "0x0E8/1",
-     "0x121-0x124", "0x131-0x138", "0x141-0x14A", "0x150-0x151", "0x161", "0x171", "0x0BF/1"
+     "0x121-0x124", "0x131-0x138", "0x141-0x14A", "0x150-0x151", "0x160-0x162", "0x171", "0x0BF/1"
     ],
     "_doc": [
      "grass: trees (canopies 0x008-0x01B and 0x180-0x191, trunks 0x028-0x03B and 0x1A0-0x1A5),",
@@ -113,9 +115,19 @@
     "covered": [
      "0x218-0x21A/1", "0x228-0x22A/1", "0x239/1", "0x249/8", "0x2C8-0x2CA/8", "0x2D8-0x2DA/8",
      "0x370-0x371/11", "0x380-0x381/11",
+     "0x326-0x361/11",
+     "0x215-0x217/10", "0x225-0x227/10", "0x235-0x237/10", "0x242-0x246/10", "0x252-0x256/10", "0x2A4/10", "0x2B4/10",
+     "0x212-0x214/11", "0x222-0x224/11", "0x233/11", "0x242/11", "0x244/11", "0x252/11", "0x254/11",
+     "0x2A2-0x2A4/11", "0x2B2-0x2B4/11", "0x2C5-0x2C6/11",
+     "0x3D0-0x3F1/10", "0x3D0-0x3F1/11",
      "0x22B-0x22D/9", "0x23C/9", "0x24C/9", "0x25C/9", "0x2AC-0x2AD/9", "0x2BB-0x2BD/9", "0x2CB/9", "0x2DB/9"
     ],
-    "_doc": "covered: Route 104's flower shop (palettes 1, 8, 11) and Mr. Briney's cottage (palette 9)"
+    "grass": ["0x38D-0x38E/9"],
+    "_doc": [
+     "covered: Route 104's flower shop (palettes 1, 8, 11) and Mr. Briney's cottage (palette 9);",
+     "Rustboro's Devon Corporation (0x326-0x361/11), grey houses (palette 10) and tan houses",
+     "(palette 11) with their doors (0x3D0-0x3F1); grass: the foot of the railing south of town"
+    ]
    }
   },
   "metatiles": {}
@@ -156,7 +168,14 @@
    "rock": {},
    "secret_hole": { "unit": [1, 1] },
    "flower_shop": { "is": "building", "size": [6, 4] },
-   "briney_house": { "is": "building", "size": [5, 4] }
+   "briney_house": { "is": "building", "size": [5, 4] },
+   "gym": { "is": "building" },
+   "devon_corp": { "is": "building", "size": [11, 9] },
+   "grey_house": { "is": "building" },
+   "tan_house": { "is": "building" },
+   "fountain": { "is": "building", "size": [3, 3] },
+   "railing": { "unit": [1, 1] },
+   "lamp": { "unit": [1, 2], "anchor": "base", "anchor_at": [0, 1] }
   },
   "tiles": {
    "gTileset_General": {
@@ -166,16 +185,17 @@
     "tree:tip": ["0x0CC-0x0CD"],
     "tall_grass": ["0x010-0x011", "0x020-0x021"],
     "flowers": ["0x1FC-0x1FF"],
-    "sign": ["0x135-0x136/0", "0x145-0x146/1", "0x19E-0x19F/3", "0x1AE-0x1AF/3"],
+    "sign": ["0x135-0x136/0", "0x145-0x146/1", "0x19E-0x19F/3", "0x1AE-0x1AF/3", "0x0CE-0x0CF/1", "0x0DE-0x0DF/1", "0x0EE-0x0EF/1"],
     "forest": ["0x004/2", "0x006-0x007/2", "0x00E/2", "0x014/2", "0x016/2", "0x01E/2", "0x026/2", "0x036/2"],
     "fence": ["0x017/1", "0x12F/1", "0x13F/1", "0x0FF/1", "0x10F/1", "0x15E/1", "0x16E/1"],
     "boulder": ["0x1B1-0x1BF/4", "0x08D-0x08E/1", "0x09D-0x09E/1"],
     "secret_hole": ["0x0D0-0x0D1/3", "0x0E0-0x0E1/3", "0x0D0-0x0D1/11", "0x0E0-0x0E1/11"],
     "boulder:corner": ["0x1B0/4"],
     "pokemon_center": ["0x103-0x104/1", "0x110-0x114/1", "0x120-0x121/1", "0x123-0x124/1", "0x130-0x131/1", "0x133-0x134/1", "0x140-0x141/1", "0x143-0x144/1", "0x147-0x148/1"],
-    "mart": ["0x110-0x112/0", "0x120-0x121/0", "0x130-0x131/0", "0x133-0x134/0", "0x140-0x141/0", "0x143-0x144/0", "0x149-0x14A/1"],
+    "mart": ["0x110-0x112/0", "0x162/0", "0x120-0x121/0", "0x130-0x131/0", "0x133-0x134/0", "0x140-0x141/0", "0x143-0x144/0", "0x149-0x14A/1"],
     "building": ["0x0C8/1", "0x137-0x138/1", "0x150-0x151/1", "0x160-0x161/1", "0x170-0x171/1", "0x0BF/1"],
     "building:door": ["0x0D8/1", "0x0E8/1"],
+    "gym": ["0x0CA/5", "0x0DA/5", "0x0EA/5", "0x153-0x157/5", "0x163-0x167/5", "0x173-0x177/5", "0x183-0x187/5", "0x193-0x197/5", "0x157/1", "0x166/1"],
     "_doc": [
      "tree: canopy over trunk, 2x2 metatiles; root is the left half of the trunk (one per tree);",
      "its tip pokes into the row above, drawn in the top",
@@ -186,7 +206,8 @@
      "the rocks just under the sea, with their foam, 2x2 from the corner tile 0x1B0 (the rocks",
      "out of the sea share their tiles with rock sides, so they are set by metatile below: 2x2",
      "boulders and 3x3 big_boulders, whose middle column is plain rock side, metatiles 0x071 and 0x079);",
-     "sign: also the wide route sign;",
+     "sign: also the wide route sign and the gym's sign (0x0CE-0x0EF/1); gym: the gym (palette 5),",
+     "Rustboro's and Petalburg's;",
      "building: also the foot of a wall (0x0BF/1)"
     ]
    },
@@ -205,7 +226,21 @@
     "flower_shop:door": ["0x370-0x371/11", "0x380-0x381/11"],
     "briney_house": ["0x20B-0x20D/9", "0x21B-0x21D/9", "0x22B-0x22D/9", "0x23B-0x23D/9", "0x24C-0x24D/9", "0x25C-0x25D/9", "0x2AC-0x2AD/9", "0x2CB/9", "0x2DB/9"],
     "briney_house:door": ["0x2BB-0x2BD/9"],
-    "_doc": "Route 104's Pretty Petal flower shop and Mr. Briney's cottage; Rustboro's own buildings aren't classified yet"
+    "devon_corp": ["0x320-0x361/11"],
+    "grey_house": ["0x205-0x207/10", "0x215-0x217/10", "0x225-0x227/10", "0x235-0x237/10", "0x242-0x246/10", "0x252-0x256/10", "0x2A4/10", "0x2B4/10"],
+    "grey_house:door": ["0x3D0-0x3F1/10"],
+    "tan_house": ["0x202-0x204/11", "0x212-0x214/11", "0x222-0x224/11", "0x232-0x234/11", "0x242/11", "0x244/11", "0x252/11", "0x254/11",
+                  "0x2A2-0x2A7/11", "0x2B2-0x2B7/11", "0x2C5-0x2C7/11", "0x2D5-0x2D7/11"],
+    "tan_house:door": ["0x3D0-0x3F1/11"],
+    "fountain": ["0x300/0", "0x316/0", "0x301-0x318/10", "0x3C0-0x3C3/10"],
+    "railing": ["0x359-0x35E/9", "0x369-0x36E/9", "0x379-0x37C/9", "0x38A-0x38E/9"],
+    "lamp": ["0x2A0-0x2A1/5", "0x2B0-0x2B1/5", "0x2C1/5", "0x2D1/5"],
+    "lamp:base": ["0x2C0/5", "0x2D0/5"],
+    "_doc": [
+     "Route 104's Pretty Petal flower shop and Mr. Briney's cottage; Rustboro's Devon Corporation",
+     "(its doors are the flower shop's), grey houses (palette 10), tan flat-roofed houses (palette",
+     "11; the Trainer's School is one), the fountain, the railings, and the lamps (head over base)"
+    ]
    }
   },
   "none": {
@@ -305,9 +340,9 @@
   },
   "rock_face": {
    "gTileset_General": {
-    "E": ["0x073", "0x088", "0x070", "0x177"],
+    "E": ["0x073", "0x088", "0x070", "0x177", "0x17A"],
     "W": ["0x072", "0x075", "0x0A2"],
-    "ne": ["0x07B", "0x090", "0x078"],
+    "ne": ["0x07B", "0x090", "0x078", "0x175"],
     "nw": ["0x07A", "0x07D"],
     "sw": ["0x06B"],
     "se": ["0x068", "0x06D", "0x080"],

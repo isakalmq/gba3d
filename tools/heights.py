@@ -690,12 +690,40 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
                 if lay.water(x, y) != lay.water(nx, ny):
                     wet, dry = ((x, y), (nx, ny)) if lay.water(x, y) else ((nx, ny), (x, y))
                     edges.append((comp[dry[1]][dry[0]], comp[wet[1]][wet[0]], dry, 0.0, 1))
+    # water on all sides of rocks standing in it is one water (boulders on a diagonal part
+    # Route 115's bay from the open sea, though no tile of one touches the other)
+    def boulder(x, y):
+        return lay.inside(x, y) and lay.objects(x, y) & {"boulder", "big_boulder"}
+    seen: set[tuple[int, int]] = set()
+    for y in range(lay.h):
+        for x in range(lay.w):
+            if (x, y) in seen or not boulder(x, y):
+                continue
+            group, q, wet = {(x, y)}, deque([(x, y)]), set()
+            while q:
+                bx, by = q.popleft()
+                for dx in (-1, 0, 1):
+                    for dy in (-1, 0, 1):
+                        n = (bx + dx, by + dy)
+                        if n in group or not lay.inside(*n):
+                            continue
+                        if boulder(*n):
+                            group.add(n)
+                            q.append(n)
+                        elif lay.water(*n) and comp[n[1]][n[0]] >= 0:
+                            wet.add((comp[n[1]][n[0]], n))
+            seen |= group
+            ks = sorted({k for k, _ in wet})
+            for k in ks[1:]:
+                edges.append((ks[0], k, next(n for c, n in wet if c == k), 0.0, 0))
     land = [k for k in range(len(members)) if not lay.water(*next(iter(members[k])))]
+
+    seeds: dict[tuple[int, int], float] = {}
 
     def solve(edges):
         """Each area's height from the seams and the edges; with the conflicting edges."""
         height: dict[int, float] = {}
-        for (x, y), h in fixed.items():
+        for (x, y), h in list(fixed.items()) + list(seeds.items()):
             if lay.inside(x, y) and comp[y][x] >= 0 and comp[y][x] not in height:
                 height[comp[y][x]] = h
         if not height and land:
@@ -753,20 +781,60 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
         height, conflicts = solve([(hi, lo, at, 0.0, 3) if at in local else (hi, lo, at, amount, rank)
                                    for hi, lo, at, amount, rank in edges])
         return height, conflicts, {k for k in foot if k in height and height[k] % 1}
+
+    # how far the areas miss a seam: ledges between two seams that disagree (Route 115's
+    # three down to Rustboro, whose sea is a rock level below the town) are local too
+    def missed(height, conflicts):
+        return sum(abs(height[hi] - height[lo] - amount) for hi, lo, at, amount in conflicts
+                   if {hi, lo} & seamed)
+    seamed = {comp[y][x] for (x, y) in fixed if lay.inside(x, y) and comp[y][x] >= 0}
     height, conflicts, half = attempt(local)
-    while half:
+    while half or missed(height, conflicts):
         best = None
         for (a, b), tiles in lines.items():
-            if tiles <= local or not ({a, b} & half):
+            if tiles <= local or not ({a, b} & half or missed(height, conflicts)):
                 continue
             h, c, f = attempt(local | tiles)
-            key = (len(f), len(tiles))
-            if key < (len(half), 0) and (best is None or key < best[0]):
+            key = (missed(h, c), len(f), len(tiles))
+            if key < (missed(height, conflicts), len(half), 0) and (best is None or key < best[0]):
                 best = (key, tiles, h, c, f)
         if best is None:
             break
         local |= best[1]
         height, conflicts, half = best[2], best[3], best[4]
+    # an area reached from nowhere (a strip of grass between a railing and a sea cliff) takes
+    # the height of the nearest area across what blocks it (not across water, a cliff or a
+    # transition), and its edges carry that on (the sea a rock level below the cliff)
+    while True:
+        todo = {k for k in land if k not in height and len(members[k]) > 4}
+        near: dict[tuple[int, int], float] = {}
+        q = deque()
+        for y in range(lay.h):
+            for x in range(lay.w):
+                if comp[y][x] in height and not lay.water(x, y):
+                    near[(x, y)] = height[comp[y][x]]
+                    q.append((x, y))
+        found = {}
+        while q and todo and not found:
+            x, y = q.popleft()
+            for dx, dy in DIRS.values():
+                n = (x + dx, y + dy)
+                if (not lay.inside(*n) or n in near or n in trans or n in cliffs
+                        or lay.water(*n)):
+                    continue
+                k = comp[n[1]][n[0]]
+                if k in todo:
+                    # one at a time, nearest first: what its edges settle (the sea below a
+                    # cliff) can then reach the rest (a beach on that sea) before they guess
+                    if not found:
+                        found[k] = n
+                        seeds[n] = near[(x, y)]
+                elif k < 0:
+                    near[n] = near[(x, y)]
+                    q.append(n)
+        if not found:
+            break
+        height, conflicts, half = attempt(local)
     for hi, lo, at, amount in conflicts:
         notes.append(f"{lay.name} {at}: a step of {amount:g} between areas at {height[hi]:g} and {height[lo]:g}")
     # areas reached from nowhere (a pocket between trees) are left to the fill below, which
@@ -899,6 +967,23 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
             cells[y][x] = Cell(height=max(hs) if hs else 0.0)
     hf = HeightFile(cells)
     raise_rock(lay, hf, notes)
+    # a cliff the rules give a rise that is still flat (on a map without terraces, or one
+    # drawn as a boulder: Rustboro's coast, 0x17A, rising from the sea) rises where the ground
+    # behind it is higher than the ground in front
+    for (x, y) in sorted(cliffs):
+        r = lay.rock_face(x, y)
+        if not r or not hf.cells[y][x].flat:
+            continue
+        vx, vy = sum(DIRS[d][0] for d in r.upper()), sum(DIRS[d][1] for d in r.upper())
+        hi, lo = [], []
+        for dx in (-1, 0, 1):
+            for dy in (-1, 0, 1):
+                n = (x + dx, y + dy)
+                if (dx or dy) and lay.inside(*n) and n not in cliffs and hf.cells[n[1]][n[0]].flat:
+                    dot = dx * vx + dy * vy
+                    (hi if dot > 0 else lo if dot < 0 else []).append(hf.cells[n[1]][n[0]].height)
+        if hi and lo and max(hi) > min(lo):
+            hf.cells[y][x] = Cell(rise=r.upper(), inner=len(r) == 2 and r.isupper())
     return hf, notes
 
 
