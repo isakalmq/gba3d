@@ -323,6 +323,17 @@ class Layout:
         g = self.ground(x, y)
         return bool(self.collision(x, y) and g and g.count("rock") >= 2 and not self.water(x, y))
 
+    def rock_face(self, x, y) -> str | None:
+        """Which way a rock face rises, from the rules' heights.rock_face, if they say."""
+        mt = self.blocks[y * self.w + x] & 0x3FF
+        ts, i = (self.primary, mt) if mt < METATILES_IN_PRIMARY else (self.secondary, mt - METATILES_IN_PRIMARY)
+        rule = self.game.rules.get("heights", {}).get("rock_face", {}).get(ts, {})
+        local = i if ts == self.primary else i + METATILES_IN_PRIMARY
+        for rise, mts in rule.items():
+            if not rise.startswith("_") and any(int(m, 16) == local for m in mts):
+                return rise
+        return None
+
     def rock_top(self, x, y) -> bool:
         """A rock tile drawn as a rock side's level top."""
         return self.rock(x, y) and self.blocks[y * self.w + x] & 0x3FF in self.game.rock_tops(self.primary, self.secondary)
@@ -553,17 +564,22 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
 
 
 def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
-    """Rock sides drawn as terraces (Route 103's mountain): the game draws its rock seen from
-    the south, a terrace's level top (the rules' heights.rock_top) above the rock face below
-    it. Each connected top is ROCK_SIDE above the highest thing found straight south of it
-    through rock faces (the ground at the foot, or a lower top); a column of faces between a
-    top and what is below it becomes a run of transitions rising north. Faces that are no
-    such column (a side face, a face reaching the map's edge) are flat at the height of the
-    highest top next to them. Only blocked tiles change."""
-    rock = {(x, y) for y in range(lay.h) for x in range(lay.w) if lay.rock(x, y)}
+    """Rock drawn as terraces (Route 103's mountain), seen from the south. A blocked tile
+    showing rock is a rock face, unless it is a terrace's level top (the rules'
+    heights.rock_top). Each connected top is a rock side (1) above the highest thing found
+    straight south of it through faces (the ground at the foot, or a lower top). Faces then
+    become transitions: rising the way the rules' heights.rock_face says (a direction, "ne"
+    an outer corner, "NE" an inner one; a mountain's west edge rises east), else north (a
+    face seen from the south); one that resolves to no rise either way (a face between two
+    tops of one height, one at the map's edge) is flat, at the height of the highest flat
+    next to it. Only blocked tiles that aren't ledges change."""
+    ledges = lay.ledges()
+    rock = {(x, y) for y in range(lay.h) for x in range(lay.w)
+            if lay.rock(x, y) and (x, y) not in ledges and hf.cells[y][x].flat}
     tops = {p for p in rock if lay.rock_top(*p)}
     if not tops:
         return
+    faces = rock - tops
     region: dict[tuple[int, int], int] = {}
     regions: list[list[tuple[int, int]]] = []
     for p in sorted(tops, key=lambda p: (p[1], p[0])):
@@ -583,15 +599,12 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
                     q.append(n)
 
     def below(x, y):
-        """Walking south from a top through faces: (the tile reached, faces passed), or None."""
-        faces = []
+        """Walking south from a top over faces: the tile reached, if any faces were passed."""
+        y0 = y
         y += 1
-        while lay.inside(x, y) and (x, y) in rock and (x, y) not in tops:
-            faces.append((x, y))
+        while lay.inside(x, y) and (x, y) in faces:
             y += 1
-        if not faces or not lay.inside(x, y):
-            return None
-        return (x, y), faces
+        return (x, y) if y > y0 + 1 and lay.inside(x, y) else None
 
     height: dict[int, float] = {}
     for _ in range(len(regions) + 1):
@@ -602,12 +615,11 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
                 b = below(x, y)
                 if b is None:
                     continue
-                (bx, by), _ = b
-                if (bx, by) in region:
-                    if region[(bx, by)] in height:
-                        bases.append(height[region[(bx, by)]])
-                elif hf.cells[by][bx].flat:
-                    bases.append(hf.cells[by][bx].height)
+                if b in region:
+                    if region[b] in height and region[b] != k:
+                        bases.append(height[region[b]])
+                elif hf.cells[b[1]][b[0]].flat:
+                    bases.append(hf.cells[b[1]][b[0]].height)
             if bases and height.get(k) != max(bases) + ROCK_SIDE:
                 height[k] = max(bases) + ROCK_SIDE
                 changed = True
@@ -619,32 +631,100 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
             continue
         for x, y in mem:
             hf.cells[y][x] = Cell(height=height[k])
-    # faces: runs rising north between a top and a lower flat, else flat beside the tops
-    done = set()
-    for k, mem in enumerate(regions):
-        if k not in height:
-            continue
-        for x, y in mem:
-            b = below(x, y)
-            if b is None:
-                continue
-            (bx, by), faces = b
-            base = hf.cells[by][bx]
-            if base.flat and base.height < height[k]:
-                for f in faces:
-                    hf.cells[f[1]][f[0]] = Cell(rise="N")
-                    done.add(f)
-    q = deque(sorted(((p for p in tops if region[p] in height)), key=lambda p: -hf.cells[p[1]][p[0]].height))
-    seen = set(q) | done
-    while q:
-        x, y = q.popleft()
-        for dx, dy in DIRS.values():
-            n = (x + dx, y + dy)
-            if n in rock and n not in seen:
-                seen.add(n)
-                hf.cells[n[1]][n[0]] = Cell(height=hf.cells[y][x].height)
-                q.append(n)
 
+    # faces: the rules' way, else north, else flat
+    tries = {}
+    for x, y in faces:
+        r = lay.rock_face(x, y)
+        tries[(x, y)] = ([r] if r and r != "N" else []) + ["N"]
+
+    def as_cell(r):
+        return Cell(rise=r.upper(), inner=len(r) == 2 and r.isupper())
+    for (x, y), t in tries.items():
+        hf.cells[y][x] = as_cell(t.pop(0))
+    def stuck(x, y):
+        """Why a face doesn't resolve: ("hard", None) if it can't however its neighbours end
+        up (it reaches the map's edge, or ground that doesn't rise), ("wait", the face in the
+        way) if its run ends on another face still a transition (that one may yet turn flat)."""
+        c = hf.cells[y][x]
+        if c.corner:
+            for dx, dy in DIRS.values():
+                if lay.inside(x + dx, y + dy) and not hf.cells[y + dy][x + dx].flat:
+                    return "wait", None
+            return "hard", None
+        for d in (c.rise, OPPOSITE[c.rise]):
+            dx, dy = DIRS[d]
+            cx, cy = x + dx, y + dy
+            while lay.inside(cx, cy) and hf.cells[cy][cx].rise == c.rise:
+                cx, cy = cx + dx, cy + dy
+            if lay.inside(cx, cy) and not hf.cells[cy][cx].flat:
+                return "wait", (cx, cy)
+        return "hard", None
+
+    def edge(x, y):
+        """A face on the rock's outline, next to ground or water."""
+        return any(lay.inside(x + dx, y + dy) and (x + dx, y + dy) not in rock
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+
+    def flatten(x, y, far: bool = False) -> bool:
+        """Make a face flat at the highest flat next to it; with far, if there is none, at
+        the highest of the nearest flat rock."""
+        hs = [hf.cells[y + dy][x + dx].height for dx, dy in DIRS.values()
+              if lay.inside(x + dx, y + dy) and hf.cells[y + dy][x + dx].flat]
+        if not hs and far:
+            ring, seen = [(x, y)], {(x, y)}
+            while ring and not hs:
+                nxt = []
+                for cx, cy in ring:
+                    for dx, dy in DIRS.values():
+                        n = (cx + dx, cy + dy)
+                        if n in rock and n not in seen:
+                            seen.add(n)
+                            nxt.append(n)
+                hs = [hf.cells[ny][nx].height for nx, ny in nxt if hf.cells[ny][nx].flat]
+                ring = nxt
+        if hs:
+            hf.cells[y][x] = Cell(height=max(hs))
+        return bool(hs)
+
+    for _ in range(4 * len(faces) + 4):
+        res = resolve(hf)
+        bad = [(x, y) for (x, y) in faces if not hf.cells[y][x].flat
+               and (res.get((x, y)) is None or res[(x, y)][1] <= res[(x, y)][0])]
+        if not bad:
+            break
+        why = {p: stuck(*p) for p in bad}
+        hard = [p for p in bad if why[p][0] == "hard"]
+        changed = False
+        if not hard:
+            # an edge face waiting on one inside the rock (the next step of a diagonal
+            # staircase, all faces): that one gives way, flat, so the edge keeps its rise
+            inner = {b for p, (_, b) in why.items() if b and edge(*p) and b in faces and not edge(*b)}
+            for x, y in sorted(inner):
+                changed = flatten(x, y, far=True) or changed
+            if changed:
+                continue
+        for x, y in hard or bad:
+            if tries[(x, y)]:
+                hf.cells[y][x] = as_cell(tries[(x, y)].pop(0))
+                changed = True
+                continue
+            changed = flatten(x, y) or changed
+        if not changed:
+            # nothing flat beside them yet: the nearest flat's height
+            for x, y in bad:
+                hf.cells[y][x] = Cell(height=None)
+            q = deque(p for p in rock if hf.cells[p[1]][p[0]].flat and hf.cells[p[1]][p[0]].height is not None)
+            while q:
+                x, y = q.popleft()
+                for dx, dy in DIRS.values():
+                    n = (x + dx, y + dy)
+                    if n in rock and hf.cells[n[1]][n[0]].flat and hf.cells[n[1]][n[0]].height is None:
+                        hf.cells[n[1]][n[0]] = Cell(height=hf.cells[y][x].height)
+                        q.append(n)
+            for x, y in bad:
+                if hf.cells[y][x].height is None:
+                    hf.cells[y][x] = Cell(height=0.0)
 
 def seam_tiles(lay: Layout, other: Layout, direction: str, offset: int):
     """Pairs ((x, y) here, (x, y) there) of the tiles meeting across a connection."""

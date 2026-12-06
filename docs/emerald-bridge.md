@@ -364,9 +364,12 @@ tiles fixed by hand. Rock drawn as terraces seen from the south (Route 103's mou
 raised from the tile classes: a blocked tile that shows rock is a rock face, unless it is a
 terrace's level top (the rules' `heights.rock_top` tiles, in
 `tools/tile_classes/bpee.json`). Each connected top is 1 above the highest thing straight
-south of it through faces (the ground at the foot, or a lower top), and a column of faces
-between them becomes a run rising north; other faces (side faces, faces at the map's edge)
-are flat at the height of the top beside them. It doesn't know rock bands seen from the
+south of it through faces (the ground at the foot, or a lower top). Faces then rise the
+way the rules' `heights.rock_face` says per metatile (Route 103's mountain's west edge:
+0x073 rises east, 0x07B is a south-west corner, `ne`), else north. A face that doesn't
+resolve to a rise is flat at the height of the flat beside it; where an edge face's run
+ends on a face inside the rock (a diagonal staircase of faces with no level tops between
+them), the inner one goes flat first, so the edge keeps its rise. It doesn't know rock bands seen from the
 side; `seed()` takes those as given transitions with their rise (Route 104's were given
 from its rock band's metatiles, and the heights around them solved).
 

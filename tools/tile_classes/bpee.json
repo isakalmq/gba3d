@@ -219,10 +219,16 @@
   "_doc": [
    "Hints for tools/heights.py's seeding (not in the generated table).",
    "rock_top: tiles of a rock side's level top. A blocked metatile drawn only with them (bottom",
-   "layer, nothing on top) is a terrace's top; other blocked rock is the rock face below one."
+   "layer, nothing on top) is a terrace's top; other blocked rock is the rock face below one.",
+   "rock_face: per metatile, which way a rock face rises where it isn't north (seen from the",
+   "south): a direction, or a corner (\"ne\" outer, \"NE\" inner). Route 103's mountain's west",
+   "edge: 0x073 rises east, 0x07B is its south-west corner."
   ],
   "rock_top": {
    "gTileset_General": ["0x062-0x063/3", "0x072-0x073/3"]
+  },
+  "rock_face": {
+   "gTileset_General": { "E": ["0x073"], "ne": ["0x07B"] }
   }
  }
 }
