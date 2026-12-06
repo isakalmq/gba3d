@@ -9,6 +9,7 @@
 //   --rom PATH [--save PATH] [--state PATH]   run a ROM (without --rom: the built-in demo)
 //   --3d [--zoom F]                           start in the 3D view (zoom: camera distance, mouse wheel)
 //   --no-minimap                              hide the 2D minimap in the 3D view (F2 toggles)
+//   --stage-ratio F                           portrait only: the view's height as a multiple of the width (default 1)
 //   --portrait                                stack the view above the GBA screen, for vertical video (F4 toggles)
 //   --player-model NAME                       force a player model from assets/quaternius_characters
 //   --gender 0|1                              demo only: play as the boy (0) or the girl (1)
@@ -34,6 +35,7 @@ public partial class Main : Node
     GbaScreen _gba = null!;
     SubViewportContainer? _view3d;
     bool _use3d, _portrait, _hideMinimap;
+    float _stageRatio = 1f;
     BoxContainer _root = null!;
     VBoxContainer _side = null!;
     Hud _hud = null!;
@@ -120,6 +122,7 @@ public partial class Main : Node
         _hud = new Hud { Name = "Hud", Session = _session, Main = this, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         side.AddChild(_hud);
 
+        if (args.TryGetValue("stage-ratio", out var sr)) _stageRatio = float.Parse(sr, CultureInfo.InvariantCulture);
         _hideMinimap = args.ContainsKey("no-minimap");
         SetPortrait(args.ContainsKey("portrait"));
         SetView(args.ContainsKey("3d"));
@@ -148,14 +151,15 @@ public partial class Main : Node
         _hud.Visible = !portrait;
         _side.SizeFlagsHorizontal = portrait ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
         _stage.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
-        _stage.SizeFlagsVertical = portrait ? Control.SizeFlags.ExpandFill : Control.SizeFlags.Fill;
+        _stage.SizeFlagsVertical = portrait ? Control.SizeFlags.ShrinkBegin : Control.SizeFlags.Fill;
+        _stage.CustomMinimumSize = Vector2.Zero;
         _side.CustomMinimumSize = portrait ? Vector2.Zero : new Vector2(492, 0);
         _gba.CustomMinimumSize = portrait ? Vector2.Zero : new Vector2(480, 320);
         _gba.SizeFlagsHorizontal = Control.SizeFlags.ExpandFill;
         if (portrait && DisplayServer.GetName() != "headless")
         {
             var win = GetWindow();
-            if (win.Size.X > win.Size.Y) win.Size = new Vector2I(540, 960);
+            if (win.Size.X > win.Size.Y) win.Size = new Vector2I(540, (int)(540 * (_stageRatio + 1 / 1.5f)));
         }
     }
 
@@ -212,7 +216,11 @@ public partial class Main : Node
     public override void _Process(double delta)
     {
         // portrait: the GBA screen keeps its 3:2 shape across the full width
-        if (_portrait) _gba.CustomMinimumSize = new Vector2(0, _root.Size.X / 1.5f);
+        if (_portrait)
+        {
+            _gba.CustomMinimumSize = new Vector2(0, _root.Size.X / 1.5f);
+            _stage.CustomMinimumSize = new Vector2(0, _root.Size.X * _stageRatio);
+        }
         bool screen = _session.Snapshot.Mode == Mode.Screen;
         _bigScreen.Visible = _backdrop.Visible = screen;
         if (screen && _bigScreen.Texture == null) _bigScreen.Texture = _gba.Screen;

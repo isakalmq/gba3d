@@ -347,6 +347,7 @@ Arguments after `--`:
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
 | `--3d` | start in the 3D view |
 | `--no-minimap` | hide the 2D minimap over the 3D view; F2 toggles |
+| `--stage-ratio F` | with `--portrait`: the view's height as a multiple of the window width (default 1) |
 | `--portrait` | stack the view above the GBA screen (vertical video); F4 toggles |
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
