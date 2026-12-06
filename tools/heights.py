@@ -940,6 +940,16 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
             if ((x, y) not in rock and lay.walkable(x, y) and lay.rocky(x, y) and "DOOR" in lay.beh(x, y)
                     and (x, y + 1) in tops and hf.cells[y + 1][x].flat):
                 hf.cells[y][x] = Cell(height=hf.cells[y + 1][x].height)
+    # a thing standing on a top (Route 115's sign): blocked, not rock, with tops beside it
+    # and no ground off the rock, stands at the height of those tops
+    for y in range(lay.h):
+        for x in range(lay.w):
+            if (x, y) in rock or lay.walkable(x, y) or not hf.cells[y][x].flat:
+                continue
+            near = [(x + dx, y + dy) for dx, dy in DIRS.values() if lay.inside(x + dx, y + dy)]
+            on = [hf.cells[ny][nx].height for nx, ny in near if (nx, ny) in tops]
+            if len(on) >= 2 and not any(lay.walkable(nx, ny) and (nx, ny) not in rock for nx, ny in near):
+                hf.cells[y][x] = Cell(height=max(on))
 
     # faces: the rules' way, else north, else flat
     tries = {}

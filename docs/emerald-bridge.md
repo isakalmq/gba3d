@@ -409,7 +409,8 @@ Plateaus walked on (Route 116's) are tops like blocked ones, and a walkable gap 
 face (one tile wide or more) with a top north of it, or more stairs (a flight two rows
 long), climbs with the face (stairs, 0x0AF). Walkable tiles the rules give a face's rise
 are slopes up it (Route 115's 0x233), and a door into the rock (Route 115's cave) stands at
-the height of the top in front of it. Tops can also be given by
+the height of the top in front of it; a thing standing on a top (a sign) at the top's
+height. Tops can also be given by
 metatile (`heights.rock_top_metatiles`: tops edged with rock, or with a rock on them). A top
 drawn with a rock lip along its north edge (`heights.rock_lip`'s top-layer tiles: 0x0B6,
 0x0BE, 0x069) is a level above what is north of it: the drop there is hidden from the game's
