@@ -24,9 +24,11 @@ for a surface over the first (a bridge), with . where there is none.
 
 The check (always run, on the maps named or else every map with a file) reports where a file
 disagrees with the game: walkable flat neighbours at different heights with no transition
-between them (unless the game puts them at different elevations: a sheer drop), a ledge that isn't a transition rising 0.5 away from its drop, a transition
-with no flat tile at one of its ends, walkable neighbours the game puts at different
-elevations, and connected maps that meet at different heights. Exit status 1 if any.
+between them (unless the game puts them at different elevations, or one is drawn with an
+edge on that side: a sheer drop), a ledge that isn't a transition rising 0.5 away from its
+drop, a transition with no flat tile at one of its ends, walkable neighbours the game puts
+at different elevations, and connected maps that meet at different heights. Exit status 1
+if any.
 
 --seed writes a best-effort map for each named layout without one, solving connected maps
 together so they meet at the same height: ledges rise 0.5; where both sides of a ledge are
@@ -446,6 +448,23 @@ class Layout:
     def elevation(self, x, y):
         return self.blocks[y * self.w + x] >> 12
 
+    def edge(self, x, y) -> str | None:
+        """The way a walkable tile drawn with an edge along one side rises (the rules'
+        heights.edge): "S" for General's 0x002, grass with a rock rim along its north. The
+        tile is level ground; past that side the ground drops away, sheer."""
+        return self._hint(x, y, "edge")
+
+    def parted(self, x, y, nx, ny) -> bool:
+        """Neighbours with a sheer drop between them: the game's elevations keep them apart,
+        or one is drawn with an edge on the side facing the other."""
+        if self.apart(x, y, nx, ny):
+            return True
+        for (ax, ay), (bx, by) in (((x, y), (nx, ny)), ((nx, ny), (x, y))):
+            r = self.edge(ax, ay)
+            if r and (bx - ax, by - ay) == tuple(-v for v in DIRS[r]):
+                return True
+        return False
+
     def apart(self, x, y, nx, ny) -> bool:
         """Neighbours the game's elevations keep apart: both on a layer (2 to 14), not the same."""
         a, b = self.elevation(x, y), self.elevation(nx, ny)
@@ -520,8 +539,9 @@ class Layout:
 # -- seeding ------------------------------------------------------------------------------------
 
 def components(lay: Layout, barrier: set) -> tuple[list[list[int]], list[set]]:
-    """Connected walkable areas (land and water apart), split by the barrier tiles and where
-    the game's elevations keep neighbours apart (a sheer drop drawn without a face)."""
+    """Connected walkable areas (land and water apart), split by the barrier tiles and at
+    sheer drops: where the game's elevations keep neighbours apart, or along the drawn edge
+    of a tile with one (heights.edge)."""
     comp = [[-1] * lay.w for _ in range(lay.h)]
     members = []
     for y in range(lay.h):
@@ -540,7 +560,7 @@ def components(lay: Layout, barrier: set) -> tuple[list[list[int]], list[set]]:
                     nx, ny = cx + dx, cy + dy
                     if lay.inside(nx, ny) and comp[ny][nx] < 0 and (nx, ny) not in barrier \
                             and lay.walkable(nx, ny) and lay.water(nx, ny) == wet \
-                            and not lay.apart(cx, cy, nx, ny):
+                            and not lay.parted(cx, cy, nx, ny):
                         comp[ny][nx] = k
                         q.append((nx, ny))
     return comp, members
@@ -583,14 +603,6 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
                 for sx in range(x, end):
                     given[(sx, y)] = ("straight", face_rise(x - 1, y), ROCK_ROW)
             x = end + 1
-    # walkable tiles drawn with an edge on one side (General's 0x002, a rock rim along its
-    # north: the ground there is lower), per the rules' heights.edge: slopes rising the way
-    # it says, as far as the ground either side differs (flat, below, where it doesn't)
-    for y in range(lay.h):
-        for x in range(lay.w):
-            r = lay._hint(x, y, "edge")
-            if r and (x, y) not in pieces and (x, y) not in given and lay.walkable(x, y):
-                trans[(x, y)] = ("edge", r)
     for p, (k, r, amount) in given.items():
         trans[p] = (k, r)
         straight.pop(p, None)
@@ -614,7 +626,7 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
                 # in the line), to the map's edge, water, rock (a cliff) or another transition
                 cx, cy = x + dx, y + dy
                 while (lay.inside(cx, cy) and not lay.water(cx, cy) and (cx, cy) not in trans
-                       and not lay.rock(cx, cy) and not lay.apart(cx - dx, cy - dy, cx, cy)):
+                       and not lay.rock(cx, cy) and not lay.parted(cx - dx, cy - dy, cx, cy)):
                     fx, fy, bx, by = cx - DIRS[rise][0], cy - DIRS[rise][1], cx + DIRS[rise][0], cy + DIRS[rise][1]
                     if lay.walkable(cx, cy) and all(lay.inside(i, j) and lay.walkable(i, j) and not lay.water(i, j)
                                                     for i, j in ((fx, fy), (bx, by))):
@@ -874,7 +886,7 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
             cells[y][x] = Cell(height=max(band.get((x + dx, y + dy), area) for dx, dy in DIRS.values()))
     # slopes (a ledge's carried on, a mound's) that end up rising nowhere are flat, at the
     # height of the higher ground beside them
-    soft = {p for p, (k, _r) in trans.items() if k in ("slope", "edge")} | (around - set(band) - set(trans))
+    soft = {p for p, (k, _r) in trans.items() if k == "slope"} | (around - set(band) - set(trans))
     for _ in range(4):
         res = resolve(HeightFile([[c if c is not None else Cell(height=0.0) for c in row] for row in cells]))
         flat = [(x, y) for (x, y) in soft if lay.inside(x, y) and cells[y][x] is not None and not cells[y][x].flat
@@ -887,21 +899,6 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
             cells[y][x] = Cell(height=max(hs) if hs else 0.0)
     hf = HeightFile(cells)
     raise_rock(lay, hf, notes)
-    # edges whose ground came out level once the rock is raised (one ending on a cliff) are
-    # flat, at the height of the ground they rise to
-    edges_at = [p for p, (k, _r) in trans.items() if k == "edge"]
-    for _ in range(4):
-        res = resolve(hf)
-        flat = [(x, y) for (x, y) in edges_at if not hf.cells[y][x].flat
-                and (res.get((x, y)) is None or res[(x, y)][1] <= res[(x, y)][0])]
-        if not flat:
-            break
-        for x, y in flat:
-            hx, hy = x + DIRS[trans[(x, y)][1]][0], y + DIRS[trans[(x, y)][1]][1]
-            hs = [hf.cells[y + dy][x + dx].height for dx, dy in DIRS.values()
-                  if lay.inside(x + dx, y + dy) and hf.cells[y + dy][x + dx].flat]
-            up = hf.cells[hy][hx] if lay.inside(hx, hy) else None
-            hf.cells[y][x] = Cell(height=up.height if up is not None and up.flat else max(hs) if hs else 0.0)
     return hf, notes
 
 
@@ -1255,8 +1252,9 @@ def check(game: Game, lay: Layout, hf: HeightFile, files: dict[str, HeightFile])
                     continue
                 apart = lay.apart(x, y, nx, ny)
                 if c.height != n.height:
-                    # (a sheer drop the game's elevations keep the player from walking over)
-                    if not apart:
+                    # (a sheer drop the game's elevations keep the player from walking over,
+                    # or along a tile's drawn edge)
+                    if not lay.parted(x, y, nx, ny):
                         errs.append(((x, y), f"a step from {c.height:g} to {n.height:g} towards {(nx, ny)} with no transition"))
                 elif apart:
                     errs.append(((x, y), f"the game has elevations {lay.elevation(x, y)} and "

@@ -302,7 +302,10 @@ across transitions: they walk up a slope, and a ledge hop goes from the high sid
 the low one. A rock side (a blocked transition that isn't a ledge) gets no wall box: for
 now it is a step of rock-coloured blocks, until it has models of its own. Nor does other
 blocked rock (a terrace's top): its ground block, rock-coloured, is the rock; boulders and
-rocks lying on a top (`rock`) keep their wall box until they have models. `--pitch 35`
+rocks lying on a top (`rock`) keep their wall box until they have models. Level ground
+above a sheer drop of 0.5 or more to other ground (grass with a rock rim along its edge,
+General's 0x002; a terrace's lip) is a thin cap of its ground over a body of rock, so the
+drop shows as a rock face; a bank above water stays ground. `--pitch 35`
 tilts the camera lower, which shows the heights better than the game's view. Rock sides,
 stairs and bridges (the deck) are drawn properly next.
 

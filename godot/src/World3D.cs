@@ -71,23 +71,34 @@ public partial class World3D : Node3D
         [GroundKind.Stone] = new Color(0.62f, 0.62f, 0.64f),
     };
     const float MarginShade = 0.75f;
+    /// <summary>A drop from level ground at least this high is drawn as rock below a cap of
+    /// the ground, CliffCap thick.</summary>
+    const float CliffDrop = 0.5f, CliffCap = 0.15f;
 
     /// <summary>The floor of tile (x, y): one block per quadrant in the colour of its ground
     /// (or plain where the ground isn't known, or rock for a rock side), its top at the
     /// quadrant's height.</summary>
     static void GroundFloor(Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)> batches,
-                            GroundMap? ground, HeightMap heights, int x, int y, bool inside, bool step, bool rock = false)
+                            GroundMap? ground, HeightMap heights, int x, int y, bool inside, bool step, bool rock = false,
+                            System.Func<int, int, bool>? water = null)
     {
         bool known = ground != null && !rock;
         for (int q = 0; q < 4 && known; q++) known = GroundColours.ContainsKey(ground!.At(x, y, q));
         // the blocks reach down to the lowest ground around the tile, so no gap shows at a step
-        float bottom = heights.Span(x, y).Low;
+        float bottom = heights.Span(x, y).Low, land = bottom;
         foreach (var d in G.Dirs)
         {
             var (dx, dy) = G.Vec(d);
-            bottom = Mathf.Min(bottom, heights.Span(x + dx, y + dy).Low);
+            float low = heights.Span(x + dx, y + dy).Low;
+            bottom = Mathf.Min(bottom, low);
+            if (water == null || !water(x + dx, y + dy)) land = Mathf.Min(land, low);
         }
         bottom -= 0.2f;
+        // level ground above a sheer drop to other ground (grass with a rock rim along its
+        // edge, a terrace's lip): a cap of its ground over a body of rock, so the drop shows
+        // as a rock face (a bank above water stays ground)
+        var cell = heights.Cell(x, y);
+        bool cliff = !rock && cell.IsFlat && cell.Height - land >= CliffDrop;
         for (int q = 0; q < 4; q++)
         {
             string name;
@@ -107,6 +118,12 @@ public partial class World3D : Node3D
             float cx = x + (q & 1) * 0.5f + 0.25f, cz = y + (q >> 1) * 0.5f + 0.25f;
             var (top, gx, gz) = QuarterTop(heights, x, y, q, step);
             float t = Mathf.Max(top - bottom, 0.05f);
+            if (cliff && t > CliffCap)
+            {
+                batches["rock"].xf.Add(new Transform3D(Basis.Identity.Scaled(new Vector3(1, t - CliffCap, 1)),
+                                                       new Vector3(cx, bottom + (t - CliffCap) / 2, cz)));
+                t = CliffCap;
+            }
             // a sheared block: its top slopes with the ground, its sides stay upright
             var basis = new Basis(new Vector3(1, gx, 0), new Vector3(0, t, 0), new Vector3(0, gz, 1));
             batches[name].xf.Add(new Transform3D(basis, new Vector3(cx, top - t / 2, cz)));
@@ -376,7 +393,8 @@ public partial class World3D : Node3D
             bool blocked = grid.CollisionAt(x, y) != 0, ledge = ledges.Contains((x, y));
             // a blocked transition that isn't a ledge: a rock side (no wall box on it)
             bool rockSide = blocked && !ledge && !heights.Cell(x, y).IsFlat;
-            GroundFloor(batches, ground, heights, x, y, inside, step: ledge || blocked, rock: rockSide);
+            GroundFloor(batches, ground, heights, x, y, inside, step: ledge || blocked, rock: rockSide,
+                        water: (i, j) => grid.DefinedAt(i, j) && d.Surfable.Contains(grid.BehaviorAtMap(i, j)));
             if (rockSide) continue;
             // blocked rock (a terrace's top): its ground block is the rock, no wall box; boulders
             // and rocks lying on a top keep theirs until they have a model
