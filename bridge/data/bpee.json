@@ -321,6 +321,302 @@
   "StartMenuBattlePyramidBagCallback": {
    "addr": 134872564,
    "size": 52
+  },
+  "gTileset_BattleArena": {
+   "addr": 138280204,
+   "size": 24
+  },
+  "gTileset_BattleDome": {
+   "addr": 138280132,
+   "size": 24
+  },
+  "gTileset_BattleFactory": {
+   "addr": 138280156,
+   "size": 24
+  },
+  "gTileset_BattleFrontier": {
+   "addr": 138280084,
+   "size": 24
+  },
+  "gTileset_BattleFrontierOutsideEast": {
+   "addr": 138279020,
+   "size": 24
+  },
+  "gTileset_BattleFrontierOutsideWest": {
+   "addr": 138278996,
+   "size": 24
+  },
+  "gTileset_BattleFrontierRankingHall": {
+   "addr": 138280372,
+   "size": 24
+  },
+  "gTileset_BattlePalace": {
+   "addr": 138280108,
+   "size": 24
+  },
+  "gTileset_BattlePike": {
+   "addr": 138280180,
+   "size": 24
+  },
+  "gTileset_BattlePyramid": {
+   "addr": 138280228,
+   "size": 24
+  },
+  "gTileset_BattleTent": {
+   "addr": 138280396,
+   "size": 24
+  },
+  "gTileset_BikeShop": {
+   "addr": 138279380,
+   "size": 24
+  },
+  "gTileset_BrendansMaysHouse": {
+   "addr": 138279668,
+   "size": 24
+  },
+  "gTileset_Building": {
+   "addr": 138279044,
+   "size": 24
+  },
+  "gTileset_CableClub": {
+   "addr": 138279260,
+   "size": 24
+  },
+  "gTileset_Cave": {
+   "addr": 138279116,
+   "size": 24
+  },
+  "gTileset_Contest": {
+   "addr": 138279620,
+   "size": 24
+  },
+  "gTileset_Dewford": {
+   "addr": 138278732,
+   "size": 24
+  },
+  "gTileset_DewfordGym": {
+   "addr": 138279860,
+   "size": 24
+  },
+  "gTileset_EliteFour": {
+   "addr": 138280060,
+   "size": 24
+  },
+  "gTileset_EverGrande": {
+   "addr": 138278924,
+   "size": 24
+  },
+  "gTileset_Facility": {
+   "addr": 138279356,
+   "size": 24
+  },
+  "gTileset_Fallarbor": {
+   "addr": 138278828,
+   "size": 24
+  },
+  "gTileset_Fortree": {
+   "addr": 138278852,
+   "size": 24
+  },
+  "gTileset_FortreeGym": {
+   "addr": 138279956,
+   "size": 24
+  },
+  "gTileset_GenericBuilding": {
+   "addr": 138279788,
+   "size": 24
+  },
+  "gTileset_InsideOfTruck": {
+   "addr": 138279572,
+   "size": 24
+  },
+  "gTileset_InsideShip": {
+   "addr": 138280004,
+   "size": 24
+  },
+  "gTileset_IslandHarbor": {
+   "addr": 138280300,
+   "size": 24
+  },
+  "gTileset_Lab": {
+   "addr": 138279692,
+   "size": 24
+  },
+  "gTileset_Lavaridge": {
+   "addr": 138278804,
+   "size": 24
+  },
+  "gTileset_LavaridgeGym": {
+   "addr": 138279908,
+   "size": 24
+  },
+  "gTileset_Lilycove": {
+   "addr": 138278876,
+   "size": 24
+  },
+  "gTileset_LilycoveMuseum": {
+   "addr": 138279644,
+   "size": 24
+  },
+  "gTileset_Mauville": {
+   "addr": 138278780,
+   "size": 24
+  },
+  "gTileset_MauvilleGameCorner": {
+   "addr": 138279812,
+   "size": 24
+  },
+  "gTileset_MauvilleGym": {
+   "addr": 138279884,
+   "size": 24
+  },
+  "gTileset_MeteorFalls": {
+   "addr": 138279212,
+   "size": 24
+  },
+  "gTileset_MirageTower": {
+   "addr": 138280252,
+   "size": 24
+  },
+  "gTileset_Mossdeep": {
+   "addr": 138278900,
+   "size": 24
+  },
+  "gTileset_MossdeepGameCorner": {
+   "addr": 138280276,
+   "size": 24
+  },
+  "gTileset_MossdeepGym": {
+   "addr": 138279980,
+   "size": 24
+  },
+  "gTileset_MysteryEventsHouse": {
+   "addr": 138280420,
+   "size": 24
+  },
+  "gTileset_NavelRock": {
+   "addr": 138280348,
+   "size": 24
+  },
+  "gTileset_OceanicMuseum": {
+   "addr": 138279236,
+   "size": 24
+  },
+  "gTileset_Pacifidlog": {
+   "addr": 138278948,
+   "size": 24
+  },
+  "gTileset_Petalburg": {
+   "addr": 138278684,
+   "size": 24
+  },
+  "gTileset_PetalburgGym": {
+   "addr": 138279740,
+   "size": 24
+  },
+  "gTileset_PokemonCenter": {
+   "addr": 138279092,
+   "size": 24
+  },
+  "gTileset_PokemonDayCare": {
+   "addr": 138279332,
+   "size": 24
+  },
+  "gTileset_PokemonFanClub": {
+   "addr": 138279164,
+   "size": 24
+  },
+  "gTileset_PokemonSchool": {
+   "addr": 138279140,
+   "size": 24
+  },
+  "gTileset_PrettyPetalFlowerShop": {
+   "addr": 138279308,
+   "size": 24
+  },
+  "gTileset_Rustboro": {
+   "addr": 138278708,
+   "size": 24
+  },
+  "gTileset_RustboroGym": {
+   "addr": 138279836,
+   "size": 24
+  },
+  "gTileset_RusturfTunnel": {
+   "addr": 138279404,
+   "size": 24
+  },
+  "gTileset_SeashoreHouse": {
+   "addr": 138279284,
+   "size": 24
+  },
+  "gTileset_SecretBase": {
+   "addr": 138280028,
+   "size": 24
+  },
+  "gTileset_SecretBaseBlueCave": {
+   "addr": 138279500,
+   "size": 24
+  },
+  "gTileset_SecretBaseBrownCave": {
+   "addr": 138279428,
+   "size": 24
+  },
+  "gTileset_SecretBaseRedCave": {
+   "addr": 138279548,
+   "size": 24
+  },
+  "gTileset_SecretBaseShrub": {
+   "addr": 138279476,
+   "size": 24
+  },
+  "gTileset_SecretBaseTree": {
+   "addr": 138279452,
+   "size": 24
+  },
+  "gTileset_SecretBaseYellowCave": {
+   "addr": 138279524,
+   "size": 24
+  },
+  "gTileset_Shop": {
+   "addr": 138279068,
+   "size": 24
+  },
+  "gTileset_Slateport": {
+   "addr": 138278756,
+   "size": 24
+  },
+  "gTileset_Sootopolis": {
+   "addr": 138278972,
+   "size": 24
+  },
+  "gTileset_SootopolisGym": {
+   "addr": 138279764,
+   "size": 24
+  },
+  "gTileset_TrainerHill": {
+   "addr": 138280324,
+   "size": 24
+  },
+  "gTileset_TrickHousePuzzle": {
+   "addr": 138279932,
+   "size": 24
+  },
+  "gTileset_Underwater": {
+   "addr": 138279716,
+   "size": 24
+  },
+  "gTileset_UnionRoom": {
+   "addr": 138280444,
+   "size": 24
+  },
+  "gTileset_Unused1": {
+   "addr": 138279188,
+   "size": 24
+  },
+  "gTileset_Unused2": {
+   "addr": 138279596,
+   "size": 24
   }
  },
  "constants": {

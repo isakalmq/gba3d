@@ -68,6 +68,7 @@ public sealed class EmeraldData
     /// <summary>National dex numbers in regional (Hoenn) dex order.</summary>
     public IReadOnlyList<int> RegionalDex { get; }
     readonly Dictionary<uint, string> _codeNames;
+    readonly Dictionary<uint, string> _tilesets;
 
     EmeraldData(JsonElement root)
     {
@@ -99,7 +100,16 @@ public sealed class EmeraldData
         RegionalDex = root.GetProperty("hoenn_dex").EnumerateArray().Select(e => e.GetInt32()).ToList();
         _codeNames = Sym.Where(kv => kv.Value is >= 0x08000000 and < 0x0A000000)
             .GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);
+        _tilesets = Sym.Where(kv => kv.Key.StartsWith("gTileset_", StringComparison.Ordinal))
+            .GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);
     }
+
+    /// <summary>The name of the tileset (struct Tileset) at a ROM address, such as
+    /// "gTileset_General", or null if it isn't one.</summary>
+    public string? TilesetName(uint addr) => _tilesets.TryGetValue(addr, out var n) ? n : null;
+
+    /// <summary>What this game's metatiles show (data/tiles_bpee.json).</summary>
+    public TileClasses Tiles => TileClasses.Load(GameCode.ToLowerInvariant());
 
     public string MapName(int group, int num) => Maps.TryGetValue((group, num), out var n) ? n : $"MAP_{group}_{num}";
     public string CodeName(uint addr) => _codeNames.TryGetValue(addr & ~1u, out var n) ? n : $"0x{addr:x8}";

@@ -63,11 +63,17 @@ public sealed class FakeEmerald : ICore
     public const int MtWall = 0x210;   // a secondary-tileset id (buildings)
     public const int MtDoor = 0x248;   // the door of Littleroot's houses (secondary tileset)
     // Indoor maps use the Building tileset as primary: floor, wall, and the exit mat.
+    // Route 101's pale path (General tileset), its edges laid out like a numeric keypad: 7 the
+    // top-left corner, 5 the middle, 3 the bottom-right corner; and the dirt in front of
+    // Littleroot's doors (Petalburg tileset)
+    public const int MtPathTL = 0x1D0, MtPathT = 0x1D1, MtPathTR = 0x1D2, MtPathL = 0x1D8, MtPath = 0x1D9, MtPathR = 0x1DA,
+        MtPathBL = 0x1E0, MtPathB = 0x1E1, MtPathBR = 0x1E2, MtDoorstep = 0x201;
     public const int MtIndoorFloor = 0x00A, MtIndoorWall = 0x00B, MtMat = 0x00C, MtStairs = 0x00D;
 
     // Map legend. Trees are 2x2: canopy "tu" over trunk "TU"; "PQ" is a trunk with the next
     // tree's canopy drawn over it (packed forest); "nm" is canopy the player walks behind;
-    // "h" is a building's roof the player walks behind (the top row of a house). Ledges: "v" a
+    // "h" is a building's roof the player walks behind (the top row of a house). "1"-"9" are
+    // the path (as on a keypad: "5" its middle, "7" its top-left corner), "d" a doorstep. Ledges: "v" a
     // south ledge, "[" and "]" its ends, "<" and ">" west and east ledges, "K" and "J" the
     // outside corners (south-east, south-west), "k" and "j" the inside corners. Indoors,
     // "_" is floor, "=" wall (or furniture), "W" the exit mat and "S" stairs.
@@ -79,6 +85,9 @@ public sealed class FakeEmerald : ICore
         ['k'] = (MtLedgeInnerSE, 1, 0), ['j'] = (MtLedgeInnerSW, 1, 0), ['~'] = (MtWater, 0, 1), ['f'] = (MtFlowers, 0, 3), ['s'] = (MtSign, 1, 3),
         ['t'] = (0x1D4, 1, 3), ['u'] = (0x1D5, 1, 3), ['T'] = (0x1DC, 1, 3), ['U'] = (0x1DD, 1, 3),
         ['P'] = (0x1E4, 1, 3), ['Q'] = (0x1E5, 1, 3), ['n'] = (0x1CE, 0, 3), ['m'] = (0x1CF, 0, 3),
+        ['7'] = (MtPathTL, 0, 3), ['8'] = (MtPathT, 0, 3), ['9'] = (MtPathTR, 0, 3), ['4'] = (MtPathL, 0, 3),
+        ['5'] = (MtPath, 0, 3), ['6'] = (MtPathR, 0, 3), ['1'] = (MtPathBL, 0, 3), ['2'] = (MtPathB, 0, 3),
+        ['3'] = (MtPathBR, 0, 3), ['d'] = (MtDoorstep, 0, 3),
         ['_'] = (MtIndoorFloor, 0, 3), ['='] = (MtIndoorWall, 1, 3), ['W'] = (MtMat, 0, 3), ['S'] = (MtStairs, 0, 3),
     };
 
@@ -438,13 +447,15 @@ public sealed class FakeEmerald : ICore
         W16(RomAttrS + (0x287 - G.MetatilesInPrimary) * 2, mb["MB_ANIMATED_DOOR"]);
         W16(RomAttrB + MtMat * 2, mb["MB_SOUTH_ARROW_WARP"]);
         W16(RomAttrB + MtStairs * 2, mb["MB_NORTH_ARROW_WARP"]);
-        uint general = S["gTileset_General"];   // the primary tileset lives where the real one does
+        uint general = S["gTileset_General"];   // the tilesets live where the real ones do
+        uint petalburg = S["gTileset_Petalburg"];   // Littleroot's, Oldale's and Route 101's secondary
         W32(general + 0x10, RomAttrP);
+        W32(petalburg + 0x10, RomAttrS);
         W32(RomTilesetS + 0x10, RomAttrS);
         W32(RomTilesetB + 0x10, RomAttrB);
         W32(RomLayout + 0x08, RomBorder);
         W32(RomLayout + 0x10, general);
-        W32(RomLayout + 0x14, RomTilesetS);
+        W32(RomLayout + 0x14, petalburg);
         W32(RomLayoutIndoor + 0x08, RomBorderIndoor);
         W32(RomLayoutIndoor + 0x10, RomTilesetB);
         W32(RomLayoutIndoor + 0x14, RomTilesetS);
@@ -1137,25 +1148,25 @@ public sealed class FakeEmerald : ICore
     }
 
     /// <summary>The demo's Route 101: the real map's layout, with its trees, tall grass, sign and
-    /// both ledges (data/layouts/Route101/map.bin); the lighter patches of grass are plain grass.</summary>
+    /// both ledges, and its pale path (data/layouts/Route101/map.bin).</summary>
     public static FakeMapSpec Route101(FakeMapSpec? north = null) => new()
     {
         North = north,
         Rows = new[]
         {
-            "tutututu....tutututu",
-            "TUPQPQPQ....PQPQTUTU",
+            "tutututu456.tutututu",
+            "TUPQPQPQ123.PQPQTUTU",
             "tuggg........gggtutu",
             "PQgggg......ggggPQTU",
             "gggggg......ggggggtu",
             "ggggg......nggggggPQ",
             "tugg..kvvv]tugggg...",
-            "TU[vvvK....TUtu.....",
-            "tunm.......tuPQ.....",
-            "TUtu.s.....PQgg.....",
-            "tuTU.......ggEEg....",
-            "TUtu.......gggggg...",
-            "tuPQ.......gggggg...",
+            "TU[vvvK....TUtu..79.",
+            "tunm.......tuPQ.756.",
+            "TUtu.s.789.PQgg.1559",
+            "tuTU.78556.ggEEg.156",
+            "TUtu.15553.gggggg.13",
+            "tuPQ..123..gggggg...",
             "PQgg....[vv]ggggg.nm",
             "ggggg.......tugg..tu",
             "gggggg......TUggnmTU",
@@ -1320,13 +1331,13 @@ public sealed class FakeEmerald : ICore
                 "..#####......#####..",
                 "ff#####......#####.f",
                 "f.#####s....s#####ff",
-                "....................",
+                ".....d........d.....",
                 "...hhhhhhh..........",
                 "...#######....~~~...",
                 "...#######....~~~...",
                 "...#######..........",
                 "...#######..........",
-                "tu.fffs...........tu",
+                "tu.fffsd..........tu",
                 "TU.fff............TU",
                 "tutututututututututu",
                 "TUTUTUTUTUTUTUTUTUTU",

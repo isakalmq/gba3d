@@ -233,10 +233,14 @@ def main() -> None:
     strings = parse_strings(root / "src/strings.c")
     start_labels, start_callbacks = parse_start_menu(root, strings)
     SYMBOLS.extend(dict.fromkeys(start_callbacks))   # their addresses, and names for the panel
+    syms = parse_sym(args.sym)
+    # every map tileset (struct Tileset), so a layout's tileset pointers can be named: the
+    # tile classes (tools/gen_tile_classes.py) are keyed by tileset name
+    SYMBOLS.extend(n for n in sorted(syms) if n.startswith("gTileset_") and n not in SYMBOLS)
     data = {
         "game": "pokeemerald (BPEE, US rev 0)",
         "game_code": "BPEE",
-        "symbols": pick_symbols(parse_sym(args.sym)),
+        "symbols": pick_symbols(syms),
         "constants": CONSTANTS,
         "metatile_behaviors": behaviors,
         "surfable_behaviors": parse_tile_flags(root / "src/metatile_behavior.c", behaviors, "TILE_FLAG_SURFABLE"),

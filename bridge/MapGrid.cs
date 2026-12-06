@@ -15,16 +15,18 @@ public sealed class MapGrid
     public int Connections { get; }     // bit0 south, bit1 north, bit2 west, bit3 east
     /// <summary>ROM address of the map's primary tileset (metatile ids below 512 come from it).</summary>
     public uint PrimaryTileset { get; }
+    /// <summary>ROM address of the map's secondary tileset (metatile ids from 512).</summary>
+    public uint SecondaryTileset { get; }
     /// <summary>The layout's 2x2 border block, drawn by the game wherever the buffer has no map
     /// (GetBorderBlockAt); for most towns that's forest.</summary>
     public ushort[] Border { get; }
     readonly EmeraldData _d;
 
     public MapGrid(ushort[] blocks, byte[] behaviors, int width, int height, int connections, EmeraldData d,
-                   uint primaryTileset = 0, ushort[]? border = null)
+                   uint primaryTileset = 0, ushort[]? border = null, uint secondaryTileset = 0)
     {
         Blocks = blocks; Behaviors = behaviors; Width = width; Height = height; Connections = connections; _d = d;
-        PrimaryTileset = primaryTileset;
+        PrimaryTileset = primaryTileset; SecondaryTileset = secondaryTileset;
         Border = border ?? new ushort[] { G.GridUndefined, G.GridUndefined, G.GridUndefined, G.GridUndefined };
     }
 
@@ -125,6 +127,7 @@ public sealed class GridReader(EmeraldData d)
             border = new ushort[4];
             for (int i = 0; i < 4; i++) border[i] = (ushort)(rb[2 * i] | rb[2 * i + 1] << 8);
         }
-        return new MapGrid(blocks, behaviors, (int)w, (int)h, mem.U8(S["sMapConnectionFlags"]), d, mem.U32(layout + 0x10), border);
+        return new MapGrid(blocks, behaviors, (int)w, (int)h, mem.U8(S["sMapConnectionFlags"]), d, mem.U32(layout + 0x10), border,
+                           mem.U32(layout + 0x14));
     }
 }

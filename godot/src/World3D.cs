@@ -54,6 +54,45 @@ public partial class World3D : Node3D
 
     static StandardMaterial3D Mat(Color c) => new() { AlbedoColor = c, Roughness = 0.9f };
 
+    /// <summary>The colour of each kind of ground (GroundMap); the margin beyond the map is
+    /// drawn darker. Kinds without one (unknown, a tileset with no classes) get the plain floor.</summary>
+    static readonly Dictionary<GroundKind, Color> GroundColours = new()
+    {
+        [GroundKind.Grass] = new Color(0.33f, 0.5f, 0.26f),
+        [GroundKind.TallGrass] = new Color(0.24f, 0.42f, 0.2f),
+        [GroundKind.Path] = new Color(0.64f, 0.66f, 0.47f),
+        [GroundKind.Dirt] = new Color(0.66f, 0.52f, 0.32f),
+        [GroundKind.Sand] = new Color(0.84f, 0.78f, 0.56f),
+    };
+    const float MarginShade = 0.75f;
+
+    /// <summary>The floor of tile (x, y): one block per quadrant in the colour of its ground,
+    /// or one plain block where the ground isn't known.</summary>
+    static void GroundFloor(Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)> batches,
+                            GroundMap ground, int x, int y, Vector3 at, bool inside)
+    {
+        bool known = true;
+        for (int q = 0; q < 4 && known; q++) known = GroundColours.ContainsKey(ground.At(x, y, q));
+        if (!known)
+        {
+            batches[inside ? "floor" : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
+            return;
+        }
+        for (int q = 0; q < 4; q++)
+        {
+            var kind = ground.At(x, y, q);
+            string name = $"ground_{kind}{(inside ? "" : "_dark")}";
+            if (!batches.TryGetValue(name, out var b))
+            {
+                var c = GroundColours[kind];
+                if (!inside) c = new Color(c.R * MarginShade, c.G * MarginShade, c.B * MarginShade);
+                batches[name] = b = (new BoxMesh { Size = new Vector3(0.5f, 0.2f, 0.5f) }, Mat(c), new());
+            }
+            var off = new Vector3((q & 1) * 0.5f - 0.25f, -0.1f, (q >> 1) * 0.5f - 0.25f);
+            b.xf.Add(new Transform3D(Basis.Identity, at + off));
+        }
+    }
+
     public override void _Ready()
     {
         _camera = new Camera3D { Fov = CameraFovDeg, Current = true };
@@ -255,6 +294,8 @@ public partial class World3D : Node3D
         int x0 = -G.MapOffset - Margin, y0 = -G.MapOffset - Margin;
         int x1 = mw + G.MapOffset + 1 + Margin, y1 = mh + G.MapOffset + Margin;
         var features = MapFeatures.Find(grid, Margin);
+        // the ground per half-tile (the GBA's 8x8 tiles): grass, paths, tall grass, dirt...
+        var ground = GroundMap.Build(grid, Margin);
         // tiles a building model stands on, its roof row included: no boxes or tufts there
         var underHouse = new HashSet<(int, int)>();
         // ledge tiles: a ridge piece instead of a wall box (dressed below)
@@ -286,7 +327,7 @@ public partial class World3D : Node3D
             float h = FloorHeight(grid.ElevationAt(x, y));
             var at = new Vector3(x + 0.5f, h, y + 0.5f);
             if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.05f, 0))); continue; }
-            batches[inside ? "floor" : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
+            GroundFloor(batches, ground, x, y, at, inside);
             if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y)) || ledges.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
             else if (grid.CollisionAt(x, y) != 0) batches["wall"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.6f, 0)));

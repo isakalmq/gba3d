@@ -71,6 +71,8 @@ bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
+tools/gen_tile_classes.py   regenerates bridge/data/tiles_bpee.json (what each tile shows) from
+  tile_classes/bpee.json      the hand-written rules, and the decomp's tilesets
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
   nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers
@@ -94,6 +96,11 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the
 dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:
 `python3 tools/gen_window_styles.py pokeemerald` (needs Pillow).
+
+The ground classes (`bridge/data/tiles_bpee.json`: which 8x8 tiles show grass, path, tall
+grass…) come from the rules in `tools/tile_classes/bpee.json` and the same checkout's
+tilesets: `python3 tools/gen_tile_classes.py pokeemerald` (add `--preview DIR` to draw each
+map beside its classes; that needs Pillow).
 
 ## Credits
 
