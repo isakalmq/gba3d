@@ -385,8 +385,14 @@ the face. A top with nothing below it, at the foot of a side face rising to a kn
 mountain's east side stepping down to the map's edge), is one level below that top.
 Plateaus walked on (Route 116's) are tops like blocked ones, and a walkable gap in a south
 face with a top north of it (stairs, 0x0AF) climbs with the face. Tops can also be given by
-metatile (`heights.rock_top_metatiles`: tops edged with rock, or with a rock on them), and
-blocked metatiles drawn as ledges that the behaviors don't mark by `heights.ledge` (Route
+metatile (`heights.rock_top_metatiles`: tops edged with rock, or with a rock on them). A top
+drawn with a rock lip along its north edge (`heights.rock_lip`'s top-layer tiles: 0x0B6,
+0x0BE, 0x069) is a level above what is north of it: the drop there is hidden from the game's
+camera, so the height map has it as a sheer step between two flat tiles (allowed where they
+aren't walked on; the 3D view's ground blocks reach down to it, a rock wall). Route 116's
+diagonal staircase of terraces is lips. A walk south over a face rising south doesn't count.
+Blocked metatiles drawn as ledges that the behaviors don't mark are given by
+`heights.ledge` (Route
 116's west-facing ledge 0x085). A ledge carried on as a slope stops at rock. It doesn't know rock bands seen from the
 side; `seed()` takes those as given transitions with their rise (Route 104's were given
 from its rock band's metatiles, and the heights around them solved).
@@ -396,7 +402,7 @@ flat apart from ledges and Route 103's mountain (terraces 2 and 3 high, seeded) 
 ledges), and Route 104: its beach and the sea at 0 below a rock side 1 high, with two
 stairs up to the plateau, Petalburg's height (and the area behind the plateau's ledge
 0.5 above it), and Route 116 (seeded): its mountain's terraces up to 5 above the ground
-in front of it, its walked plateaus 1 and 2 up their stairs, the east side stepping down to
+in front of it, its walked plateaus 1 and 2 up their stairs, a diagonal staircase of lips, the east side stepping down to
 the map's edge. The deck is read but not drawn yet.
 
 ## Data

@@ -300,6 +300,26 @@ class Game:
                                if all(top(e) for e in m[:4]) and not any(e & 0x3FF for e in m[4:])}
         return self._tops[key]
 
+    def rock_lips(self, primary: str, secondary: str) -> set[int]:
+        """The metatiles of the pair drawn with a rock lip along their north edge (a top whose
+        ground drops to the north, out of the game's sight): every quadrant of their top
+        layer one of the rules' heights.rock_lip tiles."""
+        key = ("lip", primary, secondary)
+        if key not in self._tops:
+            import gen_tile_classes as gtc
+            sets = {k: v for k, v in self.rules["tilesets"].items()}
+            for ts in (primary, secondary):
+                sets.setdefault(ts, {"path": self.tileset_dir(ts)} | ({"primary": primary} if ts == secondary else {}))
+            rule = self.rules.get("heights", {}).get("rock_lip", {})
+            table = gtc.tile_table(self.rules, {ts: {"lip": specs} for ts, specs in rule.items()}, sets)
+            pair = gtc.Pair(self.decomp, sets, primary, secondary)
+
+            def lip(e):
+                t, p = e & 0x3FF, e >> 12
+                return (pair.owner(t), t, p) in table or (pair.owner(t), t, None) in table
+            self._tops[key] = {mt for mt, m in enumerate(pair.metatiles) if all(lip(e) for e in m[4:])}
+        return self._tops[key]
+
     def tileset_dir(self, name: str) -> str:
         base = snake(name.removeprefix("gTileset_"))
         for kind in ("primary", "secondary"):
@@ -394,6 +414,10 @@ class Layout:
         with the rules' heights.rock_top tiles, or one of their heights.rock_top_metatiles."""
         return self.rocky(x, y) and (self.blocks[y * self.w + x] & 0x3FF in self.game.rock_tops(self.primary, self.secondary)
                                     or bool(self._hint(x, y, "rock_top_metatiles")))
+
+    def rock_lip(self, x, y) -> bool:
+        """A top drawn with a rock lip along its north edge: the ground north of it is lower."""
+        return self.blocks[y * self.w + x] & 0x3FF in self.game.rock_lips(self.primary, self.secondary)
 
     def inside(self, x, y):
         return 0 <= x < self.w and 0 <= y < self.h
@@ -635,7 +659,8 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
     an outer corner, "NE" an inner one; a mountain's west edge rises east), else north (a
     face seen from the south); one that resolves to no rise either way (a face between two
     tops of one height, one at the map's edge) is flat, at the height of the highest flat
-    next to it. Plateaus walked on are tops like blocked ones, and a walkable gap in a south
+    next to it. A top drawn with a rock lip along its north edge (heights.rock_lip) is a level
+    above what is north of it, a sheer drop. Plateaus walked on are tops like blocked ones, and a walkable gap in a south
     face below a top is stairs, rising with the face. Ledges don't change."""
     ledges = lay.ledges()
     rock = {(x, y) for y in range(lay.h) for x in range(lay.w)
@@ -655,6 +680,7 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
                     and (x, y - 1) in tops and (x - 1, y) in faces and (x + 1, y) in faces):
                 rock.add((x, y))
                 faces.add((x, y))
+    lips = {p for p in tops if lay.rock_lip(*p)}
     region: dict[tuple[int, int], int] = {}
     regions: list[list[tuple[int, int]]] = []
     for p in sorted(tops, key=lambda p: (p[1], p[0])):
@@ -667,8 +693,11 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
         while q:
             x, y = q.popleft()
             regions[k].append((x, y))
-            for dx, dy in DIRS.values():
+            for d, (dx, dy) in DIRS.items():
                 n = (x + dx, y + dy)
+                # a lip's north edge is a drop: no way over it, either way
+                if (d == "N" and (x, y) in lips) or (d == "S" and n in lips):
+                    continue
                 if n in tops and n not in region:
                     region[n] = k
                     q.append(n)
@@ -677,14 +706,15 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
         """Walking south from a top over faces: the tile reached, if any faces were passed,
         and how many rows of south face it passed (at least one: corners, down the side of a
         gully, say nothing of how high the top is). None if it goes down along a west or east
-        face (two of them in a row): the top it reaches is beside that face, not below."""
+        face (two of them in a row), the top it reaches beside that face, not below, or over
+        a face rising south."""
         y0, rows, side = y, 0, 0
         y += 1
         while lay.inside(x, y) and (x, y) in faces:
             r = lay.rock_face(x, y)
             side = side + 1 if r in ("E", "W") else 0
-            if side == 2:
-                return None
+            if side == 2 or (r and "s" in r.lower()):
+                return None             # (a face rising south: what is south is higher)
             rows += r in (None, "N")
             y += 1
         return ((x, y), max(rows, 1)) if y > y0 + 1 and lay.inside(x, y) else None
@@ -722,6 +752,11 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
             if hi and hi[0] in region and lo is not None:
                 # a side face's width says nothing of its height: count it as one row
                 links.append((region[hi[0]], lo[0], 1))
+    # a lip stands a level above what is north of it (a top, or the ground), as a south face
+    # one row tall would, the face hidden behind it in the game's view
+    for x, y in sorted(lips):
+        if lay.inside(x, y - 1) and (x, y - 1) not in faces:
+            links.append((region[(x, y)], (x, y - 1), 1))
 
     height: dict[int, float] = {}
 

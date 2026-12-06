@@ -239,12 +239,17 @@
    "one; 0x09F, 0x1F0, 0x1F1 and 0x1B0 (a Secret Power hole in it) face south.",
    "rock_top_metatiles: more terrace tops, by metatile: tops edged with rock (0x0B6, 0x0BE,",
    "0x069) and tops with a rock on them (0x0E1; 0x093, 0x094, 0x09B, 0x09C, one rock).",
+   "rock_lip: top-layer tiles of the rock lip drawn along a top's north edge (0x0B6, 0x0BE,",
+   "0x069): the ground north of it is a level lower, the drop out of the game's sight.",
    "ledge: blocked metatiles drawn as ledges, which the behaviors don't mark: per rise, as",
    "rock_face (0x085 a west-facing ledge and 0x0FE its end rise east; 0x08D, its south-west",
    "outer corner, rises north-east)."
   ],
   "rock_top": {
    "gTileset_General": ["0x062-0x063/3", "0x072-0x073/3"]
+  },
+  "rock_lip": {
+   "gTileset_General": ["0x042-0x043/3", "0x052-0x053/3"]
   },
   "rock_top_metatiles": {
    "gTileset_General": ["0x0B6", "0x0BE", "0x069", "0x0E1", "0x093", "0x094", "0x09B", "0x09C"]
