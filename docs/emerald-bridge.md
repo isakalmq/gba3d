@@ -294,7 +294,9 @@ tree's canopy tip drawn into the row above), so objects are tile combinations:
   its fence one post per tile; its boulders are 2x2 (`boulder`) and 3x3 (`big_boulder`)
   from their top-left corner. The big rocks out of the sea are drawn with the same tiles
   as rock sides, so they are set by metatile (`objects.metatiles`). So are the rocks lying
-  on Route 116's mountain (`rock`: 0x0E1, and the 2x2 of 0x093, 0x094, 0x09B, 0x09C).
+  on Route 116's mountain (`rock`: 0x0E1, and the 2x2 of 0x093, 0x094, 0x09B, 0x09C). The
+  Secret Power holes in a rock face (0x1B0, and the red and yellow caves' 0x1A0 and 0x1A8)
+  are `secret_hole`, one per tile.
 - Where an object stands comes from the map's collision, not the rules: its footprint is
   its tiles the player can't walk on, except those it is only drawn on in the top layer
   over another object (the Mart's roof corner is blocked by the tree under it). A house's
@@ -393,7 +395,9 @@ Done so far: Littleroot, Route 101, Oldale, Route 102, Route 103 and Petalburg, 
 flat apart from ledges and Route 103's mountain (terraces 2 and 3 high, seeded) (Route 101 climbs 1 from Littleroot to Oldale over its two lines of
 ledges), and Route 104: its beach and the sea at 0 below a rock side 1 high, with two
 stairs up to the plateau, Petalburg's height (and the area behind the plateau's ledge
-0.5 above it). The deck is read but not drawn yet.
+0.5 above it), and Route 116 (seeded): its mountain's terraces up to 5 above the ground
+in front of it, its walked plateaus 1 and 2 up their stairs, the east side stepping down to
+the map's edge. The deck is read but not drawn yet.
 
 ## Data
 

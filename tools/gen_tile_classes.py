@@ -408,7 +408,7 @@ def draw_map(pair: Pair, blocks: list[int], w: int, h: int):
 OBJECT_COLOURS = {"tree": (40, 200, 60), "flowers": (255, 120, 200), "tall_grass": (20, 120, 40),
                   "sign": (60, 140, 255), "building": (255, 150, 40), "forest": (0, 90, 30),
                   "fence": (240, 240, 240), "boulder": (130, 80, 60), "big_boulder": (130, 80, 60),
-                  "rock": (150, 110, 90)}
+                  "rock": (150, 110, 90), "secret_hole": (40, 30, 30)}
 
 
 def preview_objects(decomp: Path, pair: Pair, lay: dict, objs: Objects, path: Path) -> None:
