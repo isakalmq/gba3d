@@ -215,7 +215,8 @@ toward the facing direction. The status panel shows the player's animation (`ani
 The floor under the props shows the map's ground (`GroundMap`, see the bridge doc's "Tile
 classes"): each tile is four half-tile blocks, coloured by what the GBA tile there shows,
 so Oldale's and Route 101's paths and the dirt before Littleroot's doors keep their shape.
-Tall grass and flowers stand on grass; their models are props. The colours are `World3D.GroundColours`; the margin beyond the map is drawn
+Tall grass and flowers stand on grass; their models are props. Rock, boards (piers,
+bridges) and stone (stairs, paving) have colours too. The colours are `World3D.GroundColours`; the margin beyond the map is drawn
 darker. Where the ground isn't known (a tileset without classes, such as indoor maps), the
 tile gets the plain floor block as before.
 
@@ -234,6 +235,10 @@ from the [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, `assets/
 | Feature | Model |
 |---|---|
 | tree (2x2 tiles) | `nature/tree` or `nature/tree_b` (picked per tree), between its two trunk tiles, at 0.97 ± 0.05 of its modelled size and any turn |
+| forest (Route 104's woods, a tree per tile) | the same tree models at 0.6 ± 0.05, on the tile |
+
+Route 104's other objects (its fence, boulders, the flower shop and Mr. Briney's cottage)
+are found but have no models yet: they are still wall boxes.
 | flower bed | `overworld/flowers`, one clump per tile, any turn |
 | sign | `overworld/sign`, facing south |
 | tall grass | `kenney_nature/grass_large`, `kenney_nature/plant_bush` |

@@ -99,8 +99,8 @@ The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of 
 dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:
 `python3 tools/gen_window_styles.py pokeemerald` (needs Pillow).
 
-The tile classes (`bridge/data/tiles_bpee.json`: which 8x8 tiles show grass, path or
-dirt, and which are part of a tree, a sign or a house) come from the rules in
+The tile classes (`bridge/data/tiles_bpee.json`: which 8x8 tiles show grass, path, sand,
+rock or boards, and which are part of a tree, a sign or a house) come from the rules in
 `tools/tile_classes/bpee.json` and the same checkout's tilesets:
 `python3 tools/gen_tile_classes.py pokeemerald` (add `--preview DIR` to draw each map beside
 its ground classes and its objects; that needs Pillow).

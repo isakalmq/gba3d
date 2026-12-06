@@ -66,6 +66,9 @@ public partial class World3D : Node3D
         [GroundKind.Path] = new Color(0.64f, 0.66f, 0.47f),
         [GroundKind.Dirt] = new Color(0.66f, 0.52f, 0.32f),
         [GroundKind.Sand] = new Color(0.84f, 0.78f, 0.56f),
+        [GroundKind.Rock] = new Color(0.56f, 0.42f, 0.4f),
+        [GroundKind.Boards] = new Color(0.55f, 0.38f, 0.2f),
+        [GroundKind.Stone] = new Color(0.62f, 0.62f, 0.64f),
     };
     const float MarginShade = 0.75f;
 
@@ -395,6 +398,13 @@ public partial class World3D : Node3D
                     Prop(TreeModels[Hash(x, y, 2) < 0.5f ? 0 : 1], Place(at, Hash(x, y, 3) * Mathf.Tau, TreeScale + (Hash(x, y, 4) - 0.5f) * TreeScaleJitter));
                     break;
                 }
+                case FeatureKind.ForestTree:
+                {
+                    // a forest (Route 104's woods) is a small tree per tile: the same models, smaller
+                    var at = centre + new Vector3(Hash(x, y, 1) - 0.5f, 0, Hash(x, y, 5) - 0.5f) * 0.15f;
+                    Prop(TreeModels[Hash(x, y, 2) < 0.5f ? 0 : 1], Place(at, Hash(x, y, 3) * Mathf.Tau, ForestTreeScale + (Hash(x, y, 4) - 0.5f) * TreeScaleJitter));
+                    break;
+                }
                 case FeatureKind.Flowers:
                     // one clump per tile, turned at random so a bed doesn't repeat
                     Prop(FlowerModel, Place(centre, Hash(x, y, 50) * Mathf.Tau, 1f + (Hash(x, y, 51) - 0.5f) * FlowerScaleJitter));
@@ -464,7 +474,7 @@ public partial class World3D : Node3D
     /// <summary>Our trees are modelled at their size in tiles (a canopy 2.1 across); forests
     /// stand 2 tiles apart, so they are drawn at about that size, with a small jitter
     /// (0.92-1.02), which keeps their canopies closed.</summary>
-    const float TreeScale = 0.97f, TreeScaleJitter = 0.1f, FlowerScaleJitter = 0.1f;
+    const float TreeScale = 0.97f, ForestTreeScale = 0.6f, TreeScaleJitter = 0.1f, FlowerScaleJitter = 0.1f;
 
     /// <summary>One drawn person: an animated character when their sprite has a look in
     /// Characters, else a capsule with a nose. The label shows an NPC's local id.</summary>

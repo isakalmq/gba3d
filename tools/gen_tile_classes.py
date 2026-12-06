@@ -34,6 +34,7 @@ PALS_IN_PRIMARY = 6
 COLOURS = {
     "unknown": (255, 0, 255), "covered": (90, 90, 90), "grass": (60, 170, 70),
     "path": (230, 220, 150), "dirt": (190, 120, 50), "sand": (250, 240, 180), "water": (40, 110, 230),
+    "rock": (150, 100, 90), "boards": (170, 115, 50), "stone": (165, 165, 170),
 }
 
 
@@ -405,7 +406,8 @@ def draw_map(pair: Pair, blocks: list[int], w: int, h: int):
 
 
 OBJECT_COLOURS = {"tree": (40, 200, 60), "flowers": (255, 120, 200), "tall_grass": (20, 120, 40),
-                  "sign": (60, 140, 255), "building": (255, 150, 40)}
+                  "sign": (60, 140, 255), "building": (255, 150, 40), "forest": (0, 90, 30),
+                  "fence": (240, 240, 240), "boulder": (130, 80, 60), "big_boulder": (130, 80, 60)}
 
 
 def preview_objects(decomp: Path, pair: Pair, lay: dict, objs: Objects, path: Path) -> None:

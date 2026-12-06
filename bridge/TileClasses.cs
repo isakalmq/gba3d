@@ -31,6 +31,12 @@ public enum GroundKind : byte
     Dirt,
     Sand,
     Water,
+    /// <summary>Bare rock: rock sides, boulders, a pond's rocky rim.</summary>
+    Rock,
+    /// <summary>Wooden boards: piers and bridges.</summary>
+    Boards,
+    /// <summary>Stone: stairs, paving.</summary>
+    Stone,
 }
 
 /// <summary>What an 8x8 tile is part of: an object's kind ("tree", "mart", or a category

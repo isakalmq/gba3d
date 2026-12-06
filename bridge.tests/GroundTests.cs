@@ -37,6 +37,26 @@ public class GroundTests
     }
 
     [Fact]
+    public void TheTileTableClassifiesRoute104sTilesets()
+    {
+        const string Rustboro = "gTileset_Rustboro";
+        GroundKind[] Q(int mt) => Enumerable.Range(0, 4).Select(q => D.Tiles.Ground(General, Rustboro, mt, q)).ToArray();
+        Assert.True(D.Tiles.HasGround(Rustboro));
+        Assert.Equal(All(GroundKind.Sand), Q(0x124));          // the beach
+        Assert.Equal(All(GroundKind.Rock), Q(0x089));          // a rock side
+        Assert.Equal(All(GroundKind.Rock), Q(0x088));          // and one drawn over sand
+        Assert.Equal(All(GroundKind.Stone), Q(0x0AF));         // stairs
+        Assert.Equal(All(GroundKind.Dirt), Q(0x10C));          // berry soil
+        Assert.Equal(All(GroundKind.Water), Q(0x170));         // the sea
+        Assert.Equal(All(GroundKind.Water), Q(0x208));         // the big pond
+        Assert.Equal(All(GroundKind.Boards), Q(0x26E));        // the pier, drawn over the sea
+        Assert.Equal(All(GroundKind.Boards), Q(0x34E));        // a bridge over the pond
+        Assert.Equal(All(GroundKind.Stone), Q(0x206));         // the flower shop's paving
+        Assert.Equal(All(GroundKind.Grass), Q(0x0C7));         // the woods: on grass
+        Assert.Equal(All(GroundKind.Covered), Q(0x262));       // the flower shop's door
+    }
+
+    [Fact]
     public void GroundClassNamesParse()
     {
         Assert.Equal(GroundKind.Grass, TileClasses.ParseKind("grass"));

@@ -252,7 +252,7 @@ door is classified where the game draws it, at half-tile resolution:
 
 `GroundMap` (`bridge/GroundMap.cs`) builds the ground of the whole buffer, and of the
 border block beyond it, from the live grid: four `GroundKind`s per tile (grass, path,
-dirt, sand, water). Tileset names come from the layout's tileset pointers
+dirt, sand, water, rock, boards, stone). Tileset names come from the layout's tileset pointers
 (`EmeraldData.TilesetName`, from the `gTileset_*` symbols). Water is decided by the
 metatile behavior instead, so it works in any tileset. Each connected covered area (a
 house, a sign) takes the ground most of its edge shows: the ground around it, and the
@@ -262,7 +262,9 @@ Center at the edge of Oldale's path stands on whichever there is more of around 
 false`, and views draw their plain floor.
 
 Classified so far: the General and Petalburg tilesets, enough for Littleroot, Route 101
-and Oldale (no unknown tiles left there). Running the generator prints, for every layout
+and Oldale, and Rustboro's for Route 104 (no unknown tiles left in those four; Rustboro
+City's own tiles aren't done). Route 104 brought rock (rock sides, boulders, ponds' rocky
+rims), boards (the pier, the bridges over the pond) and stone (stairs, paving). Running the generator prints, for every layout
 using classified tilesets, how many quadrants are still unknown and which tiles they are,
 and `--preview DIR` draws each map, its classes, and its ground once covered areas are
 filled as the bridge fills them, to check the rules against:
@@ -288,7 +290,10 @@ tree's canopy tip drawn into the row above), so objects are tile combinations:
 - Kinds that come in touching runs have a `unit`: a forest splits into 2x2 trees, one per
   `anchor` (a tree's root, the left half of its trunk), and a unit never takes another's
   anchor (where the border forest's half tree meets the map's own); flowers, tall grass
-  and signs are one per tile.
+  and signs are one per tile. Route 104's woods (`forest`) are a small tree per tile, and
+  its fence one post per tile; its boulders are 2x2 (`boulder`) and 3x3 (`big_boulder`)
+  from their top-left corner. The big rocks out of the sea are drawn with the same tiles
+  as rock sides, so they are set by metatile (`objects.metatiles`).
 - Where an object stands comes from the map's collision, not the rules: its footprint is
   its tiles the player can't walk on, except those it is only drawn on in the top layer
   over another object (the Mart's roof corner is blocked by the tree under it). A house's

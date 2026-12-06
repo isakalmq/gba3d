@@ -13,7 +13,7 @@ using System.Linq;
 
 namespace Emerald.Bridge;
 
-public enum FeatureKind { Tree, Flowers, Sign, TallGrass, House, Lab, PokemonCenter, Mart, OldaleHouse, Ledge }
+public enum FeatureKind { Tree, ForestTree, Flowers, Sign, TallGrass, House, Lab, PokemonCenter, Mart, OldaleHouse, Ledge }
 
 /// <summary>A feature at map coordinates. Trees are anchored at their trunk's left tile and
 /// cover (X..X+1, Y-1..Y). Buildings (a house, the lab) are anchored at the top-left of their
@@ -34,7 +34,7 @@ public static class MapFeatures
         ["tree"] = FeatureKind.Tree, ["flowers"] = FeatureKind.Flowers, ["sign"] = FeatureKind.Sign,
         ["littleroot_house"] = FeatureKind.House, ["lab"] = FeatureKind.Lab,
         ["pokemon_center"] = FeatureKind.PokemonCenter, ["mart"] = FeatureKind.Mart,
-        ["oldale_house"] = FeatureKind.OldaleHouse,
+        ["oldale_house"] = FeatureKind.OldaleHouse, ["forest"] = FeatureKind.ForestTree,
     };
 
     /// <summary>True for the kinds that are a building's block (placed as one model).</summary>
@@ -69,9 +69,9 @@ public static class MapFeatures
         return false;
     }
 
-    /// <summary>True if (x, y) is drawn as part of a tree, a canopy's tip included (so a view
-    /// shouldn't draw a wall there).</summary>
-    public static bool IsTreeTile(MapGrid g, int x, int y) => HasObject(g, x, y, "tree");
+    /// <summary>True if (x, y) is drawn as part of a tree, a canopy's tip included, or of a
+    /// forest (so a view shouldn't draw a wall there).</summary>
+    public static bool IsTreeTile(MapGrid g, int x, int y) => HasObject(g, x, y, "tree") || HasObject(g, x, y, "forest");
 
     public static bool IsFlowerTile(MapGrid g, int x, int y) => HasObject(g, x, y, "flowers");
 

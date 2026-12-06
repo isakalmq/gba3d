@@ -104,6 +104,44 @@ public class ObjectTests
     }
 
     [Fact]
+    public void Route104sWoodsBouldersAndBuildings()
+    {
+        var d0 = new EmeraldHost(FakeEmerald.Demo()).Grid!;
+        // the demo town with Route 104's tilesets, cleared to grass
+        var g = new MapGrid(d0.Blocks.Select(b => (ushort)(b & ~(G.GridMetatileMask | G.GridCollisionMask) | 0x001)).ToArray(),
+                            d0.Behaviors, d0.Width, d0.Height, d0.Connections, d0.Data, d0.PrimaryTileset, d0.Border,
+                            D.Sym["gTileset_Rustboro"]);
+        var tiles = new List<(int, int, int, int)>();
+        // a patch of woods, 3x2: a small tree per tile
+        for (int y = 1; y <= 2; y++)
+        for (int x = 1; x <= 3; x++)
+            tiles.Add((x, y, 0x0C7, 1));
+        // a boulder in the sea, 2x2
+        tiles.AddRange(new[] { (8, 1, 0x175, 1), (9, 1, 0x176, 1), (8, 2, 0x17D, 1), (9, 2, 0x17E, 1) });
+        // the flower shop, 6x4: its roof's top row is walked behind, its door is open
+        int[,] shop = { { 0x248, 0x249, 0x24A, 0x24B, 0x24C, 0x24D }, { 0x250, 0x251, 0x252, 0x253, 0x254, 0x255 },
+                        { 0x258, 0x259, 0x25A, 0x25B, 0x25C, 0x25D }, { 0x260, 0x261, 0x262, 0x263, 0x264, 0x265 } };
+        for (int j = 0; j < 4; j++)
+        for (int i = 0; i < 6; i++)
+            tiles.Add((2 + i, 6 + j, shop[j, i], (i, j) is (0, 0) or (2, 3) ? 0 : 1));
+        g = With(g, tiles.ToArray());
+
+        var objs = ObjectMap.Build(g).Objects;
+        var woods = objs.Where(o => o.Kind == "forest").ToList();
+        Assert.Equal(6, woods.Count);
+        Assert.All(woods, o => Assert.Single(o.Footprint));
+        Assert.Contains(MapFeatures.Find(g), f => f.Kind == FeatureKind.ForestTree && (f.X, f.Y) == (2, 2));
+        Assert.True(MapFeatures.IsTreeTile(g, 3, 1));
+        var boulder = Assert.Single(objs, o => o.Kind == "boulder");
+        Assert.Equal(new TileRect(8, 1, 2, 2), boulder.FootprintBounds);
+        Assert.Equal((8, 1), boulder.Anchor);
+        var shopObj = Assert.Single(objs, o => o.Kind == "flower_shop");
+        Assert.Equal("building", shopObj.Category);
+        Assert.Equal(new TileRect(2, 6, 6, 4), shopObj.Bounds);
+        Assert.All(shopObj.Role("door"), h => Assert.Equal(4, h.X / 2));
+    }
+
+    [Fact]
     public void NoObjectsWhereTheTilesetsArentClassified()
     {
         var g = new EmeraldHost(FakeEmerald.Demo()).Grid!;
