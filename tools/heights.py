@@ -419,6 +419,11 @@ class Layout:
         """A top drawn with a rock lip along its north edge: the ground north of it is lower."""
         return self.blocks[y * self.w + x] & 0x3FF in self.game.rock_lips(self.primary, self.secondary)
 
+    def lip_edges(self, x, y) -> str:
+        """Which edges of a lip drop: "N", or the directions the rules' heights.lip_edges give
+        its metatile ("NE": north and east, a corner)."""
+        return self._hint(x, y, "lip_edges") or "N"
+
     def inside(self, x, y):
         return 0 <= x < self.w and 0 <= y < self.h
 
@@ -680,7 +685,8 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
                     and (x, y - 1) in tops and (x - 1, y) in faces and (x + 1, y) in faces):
                 rock.add((x, y))
                 faces.add((x, y))
-    lips = {p for p in tops if lay.rock_lip(*p)}
+    # each lip's edges that drop: north, or as the rules' heights.lip_edges say (a corner)
+    lips = {p: lay.lip_edges(*p) for p in tops if lay.rock_lip(*p)}
     region: dict[tuple[int, int], int] = {}
     regions: list[list[tuple[int, int]]] = []
     for p in sorted(tops, key=lambda p: (p[1], p[0])):
@@ -695,8 +701,8 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
             regions[k].append((x, y))
             for d, (dx, dy) in DIRS.items():
                 n = (x + dx, y + dy)
-                # a lip's north edge is a drop: no way over it, either way
-                if (d == "N" and (x, y) in lips) or (d == "S" and n in lips):
+                # a lip's edge is a drop: no way over it, either way
+                if d in lips.get((x, y), "") or OPPOSITE[d] in lips.get(n, ""):
                     continue
                 if n in tops and n not in region:
                     region[n] = k
@@ -752,11 +758,13 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
             if hi and hi[0] in region and lo is not None:
                 # a side face's width says nothing of its height: count it as one row
                 links.append((region[hi[0]], lo[0], 1))
-    # a lip stands a level above what is north of it (a top, or the ground), as a south face
-    # one row tall would, the face hidden behind it in the game's view
-    for x, y in sorted(lips):
-        if lay.inside(x, y - 1) and (x, y - 1) not in faces:
-            links.append((region[(x, y)], (x, y - 1), 1))
+    # a lip stands a level above what is past its edge (a top, or the ground), as a face one
+    # row tall would, the face hidden behind it in the game's view
+    for (x, y), edges in sorted(lips.items()):
+        for d in edges:
+            n = (x + DIRS[d][0], y + DIRS[d][1])
+            if lay.inside(*n) and n not in faces:
+                links.append((region[(x, y)], n, 1))
 
     height: dict[int, float] = {}
 

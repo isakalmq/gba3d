@@ -396,7 +396,9 @@ metatile (`heights.rock_top_metatiles`: tops edged with rock, or with a rock on 
 drawn with a rock lip along its north edge (`heights.rock_lip`'s top-layer tiles: 0x0B6,
 0x0BE, 0x069) is a level above what is north of it: the drop there is hidden from the game's
 camera, so the height map has it as a sheer step between two flat tiles (allowed where they
-aren't walked on; the 3D view's ground blocks reach down to it, a rock wall). Route 116's
+aren't walked on; the 3D view's ground blocks reach down to it, a rock wall). A lip whose
+drop isn't only north names its edges in `heights.lip_edges` (0x0BF, a corner: north and
+east). Route 116's
 diagonal staircase of terraces is lips. A walk south over a face rising south doesn't count.
 Blocked metatiles drawn as ledges that the behaviors don't mark are given by
 `heights.ledge` (Route

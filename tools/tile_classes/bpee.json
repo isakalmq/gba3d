@@ -237,10 +237,11 @@
    "west face, 0x0A2 an east face, 0x078 and 0x33B south-west outer corners, 0x33C a south-east",
    "one, 0x068 and 0x06D north-west ones (their high side the south-east), 0x06B a north-east",
    "one; 0x09F, 0x1F0, 0x1F1 and 0x1B0 (a Secret Power hole in it) face south.",
-   "rock_top_metatiles: more terrace tops, by metatile: tops edged with rock (0x0B6, 0x0BE,",
+   "rock_top_metatiles: more terrace tops, by metatile: tops edged with rock (0x0B6, 0x0BE, 0x0BF,",
    "0x069) and tops with a rock on them (0x0E1; 0x093, 0x094, 0x09B, 0x09C, one rock).",
-   "rock_lip: top-layer tiles of the rock lip drawn along a top's north edge (0x0B6, 0x0BE,",
+   "rock_lip: top-layer tiles of the rock lip drawn along a top's north edge (0x0B6, 0x0BE, 0x0BF,",
    "0x069): the ground north of it is a level lower, the drop out of the game's sight.",
+   "lip_edges: lips whose drop isn't only north, per edges that drop (0x0BF: north and east).",
    "ledge: blocked metatiles drawn as ledges, which the behaviors don't mark: per rise, as",
    "rock_face (0x085 a west-facing ledge and 0x0FE its end rise east; 0x08D, its south-west",
    "outer corner, rises north-east)."
@@ -251,8 +252,11 @@
   "rock_lip": {
    "gTileset_General": ["0x042-0x043/3", "0x052-0x053/3"]
   },
+  "lip_edges": {
+   "gTileset_General": { "NE": ["0x0BF"] }
+  },
   "rock_top_metatiles": {
-   "gTileset_General": ["0x0B6", "0x0BE", "0x069", "0x0E1", "0x093", "0x094", "0x09B", "0x09C"]
+   "gTileset_General": ["0x0B6", "0x0BE", "0x069", "0x0BF", "0x0E1", "0x093", "0x094", "0x09B", "0x09C"]
   },
   "ledge": {
    "gTileset_General": { "E": ["0x085", "0x0FE"], "ne": ["0x08D"] }
