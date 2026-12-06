@@ -237,7 +237,16 @@
     "0x027": ["tree:trunk", "tree:trunk", "tree:root", "tree:trunk", "", "", "", ""]
    },
    "gTileset_Fallarbor": {
-    "0x255": ["", "", "", "", "rock", "rock", "rock", "rock"]
+    "0x255": ["", "", "", "", "rock", "rock", "rock", "rock"],
+    "0x208": ["secret_hole", "secret_hole", "secret_hole", "secret_hole", "", "", "", ""],
+    "0x348": ["", "", "", "", "", "boulder:corner", "boulder", "boulder"],
+    "0x349": ["", "", "", "", "boulder", "boulder", "boulder", "boulder"],
+    "0x350": ["", "", "", "", "boulder", "boulder", "boulder", "boulder"],
+    "0x351": ["", "", "", "", "boulder", "boulder", "boulder", "boulder"],
+    "0x253": ["", "", "", "", "", "boulder:corner", "boulder", "boulder"],
+    "0x254": ["", "", "", "", "boulder", "", "boulder", "boulder"],
+    "0x25b": ["", "", "", "", "boulder", "boulder", "boulder", "boulder"],
+    "0x25c": ["", "", "", "", "boulder", "boulder", "boulder", "boulder"]
    }
   }
  },
@@ -253,11 +262,17 @@
    "ones; 0x089 is a south-west inner corner, 0x074 a south-east one. Route 116's: 0x070 a",
    "west face, 0x0A2 an east face, 0x078 and 0x33B south-west outer corners, 0x33C a south-east",
    "one, 0x068 and 0x06D north-west ones (their high side the south-east), 0x06B a north-east",
-   "one; 0x09F, 0x1F0, 0x1F1 and 0x1B0 (a Secret Power hole in it) face south.",
+   "one; 0x09F, 0x1F0, 0x1F1 and 0x1B0 (a Secret Power hole in it) face south. Route 115's:",
+   "0x080 (a north-west outer corner) and 0x177 (a west face), and Fallarbor's own: west faces",
+   "0x240, 0x243; east 0x245, 0x24D; outer corners 0x24B, 0x248 (south-west), 0x23D",
+   "(north-east), 0x23B, 0x238 (north-west); inner corners 0x24C (south-west), 0x244",
+   "(south-east), 0x233 (north-west, steep); south faces 0x265, 0x264, 0x249, 0x263, 0x208 (a",
+   "Secret Power hole), 0x2D6, 0x2D7, 0x32A, 0x32B, 0x332, 0x333, 0x259.",
    "rock_top_metatiles: more terrace tops, by metatile: tops edged with rock (0x0B6, 0x0BE, 0x0BF,",
    "0x069) and tops with a rock on them (0x0E1; 0x093, 0x094, 0x09B, 0x09C, one rock).",
    "rock_lip: top-layer tiles of the rock lip drawn along a top's north edge (0x0B6, 0x0BE, 0x0BF,",
    "0x069): the ground north of it is a level lower, the drop out of the game's sight.",
+   "rock_lip_metatiles: lips drawn in the bottom layer, by metatile (Fallarbor's 0x23C).",
    "lip_edges: lips whose drop isn't only north, per edges that drop (0x0BF: north and east).",
    "ledge: blocked metatiles drawn as ledges, which the behaviors don't mark: per rise, as",
    "rock_face (0x085 a west-facing ledge and 0x0FE its end rise east; 0x08D, its south-west",
@@ -269,27 +284,38 @@
   "rock_lip": {
    "gTileset_General": ["0x042-0x043/3", "0x052-0x053/3", "0x042-0x043/11", "0x052-0x053/11"]
   },
+  "rock_lip_metatiles": {
+   "gTileset_Fallarbor": ["0x23C"]
+  },
   "lip_edges": {
    "gTileset_General": { "NE": ["0x0BF"] }
   },
   "rock_top_metatiles": {
    "gTileset_General": ["0x0B6", "0x0BE", "0x069", "0x0BF", "0x0E1", "0x093", "0x094", "0x09B", "0x09C"],
-   "gTileset_Fallarbor": ["0x23C", "0x255"]
+   "gTileset_Fallarbor": ["0x23C", "0x239", "0x255", "0x253", "0x254", "0x25B", "0x25C"]
   },
   "ledge": {
    "gTileset_General": { "E": ["0x085", "0x0FE"], "ne": ["0x08D"] }
   },
   "rock_face": {
    "gTileset_General": {
-    "E": ["0x073", "0x088", "0x070"],
+    "E": ["0x073", "0x088", "0x070", "0x177"],
     "W": ["0x072", "0x075", "0x0A2"],
     "ne": ["0x07B", "0x090", "0x078"],
     "nw": ["0x07A", "0x07D"],
     "sw": ["0x06B"],
-    "se": ["0x068", "0x06D"],
+    "se": ["0x068", "0x06D", "0x080"],
     "NE": ["0x089"], "NW": ["0x074"]
    },
-   "gTileset_Rustboro": { "ne": ["0x33B"], "nw": ["0x33C"] }
+   "gTileset_Rustboro": { "ne": ["0x33B"], "nw": ["0x33C"] },
+   "gTileset_Fallarbor": {
+    "E": ["0x240", "0x243"],
+    "W": ["0x245", "0x24D"],
+    "ne": ["0x24B", "0x248"],
+    "sw": ["0x23D"],
+    "se": ["0x23B", "0x238"],
+    "NE": ["0x24C"], "NW": ["0x244"], "SE": ["0x233"]
+   }
   }
  }
 }

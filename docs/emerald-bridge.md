@@ -359,7 +359,8 @@ elevations (`(elevation − 3) / 2`, 0 and 15 on the ground), as the views drew 
 neighbours at different heights with no transition between them, a ledge that isn't a
 transition rising 0.5 away from its drop, a transition with no flat tile at an end,
 walkable neighbours the game puts at different elevations, connected maps meeting at
-different heights) and draws a preview of the game beside its heights; `--seed` writes a
+different heights; a step between walkable neighbours the game puts at different elevations
+is a sheer drop, not an error) and draws a preview of the game beside its heights; `--seed` writes a
 first guess for a layout with no file, never over one:
 
 ```bash
@@ -377,9 +378,18 @@ the mouse in a corner.
 The seed solves connected maps together so they meet at one height: ledges rise 0.5;
 where a ledge's two sides are still joined around it, its line carries on as a walkable
 slope through the next walkable tiles with ground in front and behind (past trees, to the
-map's edge, water or another transition); water lies at its lowest shore; everything else
-takes the height of the nearest walkable tile. It's a first guess: Route 102's needed two
-tiles fixed by hand. Rock drawn as terraces seen from the south (Route 103's mountain) is
+map's edge, water, rock, another transition or ground the game's elevations keep apart);
+water lies at its lowest shore, and ground at its edge reached over it at the water's
+height; everything else takes the height of the nearest walkable tile (not across a cliff,
+below: trees on top of one take the height up there). Walkable areas are split where the
+game's elevations keep neighbours apart (both on a layer, 2 to 14, not the same: Route
+115's grass above its beach). A cliff one tile wide that the rules give a straight rise,
+between ground that isn't rock (Route 115's coast, 0x088), puts its high side 1 above its
+low side, and a run of walkable tiles across a face row with faces at both ends and ground
+north and south (stairs down the cliff, 0x0AF/0x0CF) rises 1 the way those faces do. Those
+are solved first, then shores, then ledges, so where the map's drawing disagrees with itself
+a ledge gives way: a slope carrying it on turns round, the drawn ledge is flat, and the
+check names it. It's a first guess: Route 102's needed two tiles fixed by hand. Rock drawn as terraces seen from the south (Route 103's mountain) is
 raised from the tile classes: a blocked tile that shows rock is a rock face, unless it is a
 terrace's level top (the rules' `heights.rock_top` tiles, in
 `tools/tile_classes/bpee.json`). Each connected top stands above the highest thing
@@ -396,14 +406,18 @@ down along a west or east face (two in a row) doesn't count: the top it reaches 
 the face. A top with nothing below it, at the foot of a side face rising to a known top (a
 mountain's east side stepping down to the map's edge), is one level below that top.
 Plateaus walked on (Route 116's) are tops like blocked ones, and a walkable gap in a south
-face with a top north of it (stairs, 0x0AF) climbs with the face. Tops can also be given by
+face (one tile wide or more) with a top north of it, or more stairs (a flight two rows
+long), climbs with the face (stairs, 0x0AF). Walkable tiles the rules give a face's rise
+are slopes up it (Route 115's 0x233), and a door into the rock (Route 115's cave) stands at
+the height of the top in front of it. Tops can also be given by
 metatile (`heights.rock_top_metatiles`: tops edged with rock, or with a rock on them). A top
 drawn with a rock lip along its north edge (`heights.rock_lip`'s top-layer tiles: 0x0B6,
 0x0BE, 0x069) is a level above what is north of it: the drop there is hidden from the game's
 camera, so the height map has it as a sheer step between two flat tiles (allowed where they
 aren't walked on; the 3D view's ground blocks reach down to it, a rock wall). A lip whose
 drop isn't only north names its edges in `heights.lip_edges` (0x0BF, a corner: north and
-east). Route 116's
+east), and `heights.rock_lip_metatiles` names lips drawn in the bottom layer (Fallarbor's
+0x23C, the north rim of Route 115's terraces). Route 116's
 diagonal staircase of terraces is lips. A walk south over a face rising south doesn't count.
 Blocked metatiles drawn as ledges that the behaviors don't mark are given by
 `heights.ledge` (Route
@@ -417,7 +431,12 @@ ledges), and Route 104: its beach and the sea at 0 below a rock side 1 high, wit
 stairs up to the plateau, Petalburg's height (and the area behind the plateau's ledge
 0.5 above it), and Route 116 (seeded): its mountain's terraces up to 5 above the ground
 in front of it, its walked plateaus 1 and 2 up their stairs, a diagonal staircase of lips, the east side stepping down to
-the map's edge. The deck is read but not drawn yet.
+the map's edge, and Route 115 (seeded): its mountain's terraces up to 7.5, its coast a
+cliff 1 above the sea with stairs down to the beach, the grass above the southern beach
+stepping up over two ledges to the route. There the drawing disagrees with itself (the
+northern cliff says the route is 1 above the sea, the southern beach's stairs and ledges
+say 2), so the short ledge at x=15 is flat and the check names it. The deck is read but
+not drawn yet.
 
 ## Data
 

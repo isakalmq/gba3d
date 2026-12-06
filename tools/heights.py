@@ -24,7 +24,7 @@ for a surface over the first (a bridge), with . where there is none.
 
 The check (always run, on the maps named or else every map with a file) reports where a file
 disagrees with the game: walkable flat neighbours at different heights with no transition
-between them, a ledge that isn't a transition rising 0.5 away from its drop, a transition
+between them (unless the game puts them at different elevations: a sheer drop), a ledge that isn't a transition rising 0.5 away from its drop, a transition
 with no flat tile at one of its ends, walkable neighbours the game puts at different
 elevations, and connected maps that meet at different heights. Exit status 1 if any.
 
@@ -426,8 +426,11 @@ class Layout:
                                     or bool(self._hint(x, y, "rock_top_metatiles")))
 
     def rock_lip(self, x, y) -> bool:
-        """A top drawn with a rock lip along its north edge: the ground north of it is lower."""
-        return self.blocks[y * self.w + x] & 0x3FF in self.game.rock_lips(self.primary, self.secondary)
+        """A top drawn with a rock lip along its north edge: the ground north of it is lower.
+        The lip is in the top layer (heights.rock_lip tiles), or the rules' heights.rock_lip_metatiles
+        name the metatile (a lip drawn in the bottom layer)."""
+        return (self.blocks[y * self.w + x] & 0x3FF in self.game.rock_lips(self.primary, self.secondary)
+                or bool(self._hint(x, y, "rock_lip_metatiles")))
 
     def lip_edges(self, x, y) -> str:
         """Which edges of a lip drop: "N", or the directions the rules' heights.lip_edges give
@@ -442,6 +445,11 @@ class Layout:
 
     def elevation(self, x, y):
         return self.blocks[y * self.w + x] >> 12
+
+    def apart(self, x, y, nx, ny) -> bool:
+        """Neighbours the game's elevations keep apart: both on a layer (2 to 14), not the same."""
+        a, b = self.elevation(x, y), self.elevation(nx, ny)
+        return a != b and 1 < a < 15 and 1 < b < 15
 
     def beh(self, x, y):
         return self.behavior[y * self.w + x]
@@ -512,7 +520,8 @@ class Layout:
 # -- seeding ------------------------------------------------------------------------------------
 
 def components(lay: Layout, barrier: set) -> tuple[list[list[int]], list[set]]:
-    """Connected walkable areas (land and water apart), split by the barrier tiles."""
+    """Connected walkable areas (land and water apart), split by the barrier tiles and where
+    the game's elevations keep neighbours apart (a sheer drop drawn without a face)."""
     comp = [[-1] * lay.w for _ in range(lay.h)]
     members = []
     for y in range(lay.h):
@@ -530,7 +539,8 @@ def components(lay: Layout, barrier: set) -> tuple[list[list[int]], list[set]]:
                 for dx, dy in DIRS.values():
                     nx, ny = cx + dx, cy + dy
                     if lay.inside(nx, ny) and comp[ny][nx] < 0 and (nx, ny) not in barrier \
-                            and lay.walkable(nx, ny) and lay.water(nx, ny) == wet:
+                            and lay.walkable(nx, ny) and lay.water(nx, ny) == wet \
+                            and not lay.apart(cx, cy, nx, ny):
                         comp[ny][nx] = k
                         q.append((nx, ny))
     return comp, members
@@ -547,7 +557,33 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
     trans: dict[tuple[int, int], tuple[str, str]] = dict(pieces)
     straight = {p: r for p, (k, r) in pieces.items() if k == "straight"}
     steps: dict[tuple[int, int], tuple[str, float]] = {}
-    for p, (k, r, amount) in (given or {}).items():
+    given = dict(given or {})
+    # stairs down a cliff between ground that isn't rock (Route 115's from its beach to the
+    # grass above; the mountain's, between rock tops, are raise_rock's): a run of walkable
+    # tiles with rock faces at either end, ground north and south, rises a rock level the way
+    # the faces do (north unless the rules make them rise south)
+    def face_rise(x, y):
+        if (x, y) in pieces:
+            return None
+        r = lay.rock_face(x, y) or "N"
+        return "N" if "n" in r.lower() else "S" if "s" in r.lower() else None
+
+    def stair(x, y):
+        return ((x, y) not in pieces and (x, y) not in given and 0 < y < lay.h - 1
+                and lay.walkable(x, y) and not lay.water(x, y) and not lay.rocky(x, y)
+                and all(lay.walkable(x, j) and not lay.water(x, j) and not lay.rocky(x, j) for j in (y - 1, y + 1)))
+    for y in range(1, lay.h - 1):
+        x = 1
+        while x < lay.w - 1:
+            end = x
+            while end < lay.w - 1 and stair(end, y):
+                end += 1
+            if end > x and lay.rock(x - 1, y) and lay.rock(end, y) \
+                    and face_rise(x - 1, y) and face_rise(x - 1, y) == face_rise(end, y):
+                for sx in range(x, end):
+                    given[(sx, y)] = ("straight", face_rise(x - 1, y), ROCK_ROW)
+            x = end + 1
+    for p, (k, r, amount) in given.items():
         trans[p] = (k, r)
         straight.pop(p, None)
         if k == "straight":
@@ -570,7 +606,7 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
                 # in the line), to the map's edge, water, rock (a cliff) or another transition
                 cx, cy = x + dx, y + dy
                 while (lay.inside(cx, cy) and not lay.water(cx, cy) and (cx, cy) not in trans
-                       and not lay.rock(cx, cy)):
+                       and not lay.rock(cx, cy) and not lay.apart(cx - dx, cy - dy, cx, cy)):
                     fx, fy, bx, by = cx - DIRS[rise][0], cy - DIRS[rise][1], cx + DIRS[rise][0], cy + DIRS[rise][1]
                     if lay.walkable(cx, cy) and all(lay.inside(i, j) and lay.walkable(i, j) and not lay.water(i, j)
                                                     for i, j in ((fx, fy), (bx, by))):
@@ -590,7 +626,35 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
         hx, hy = x + DIRS[rise][0], y + DIRS[rise][1]
         lx, ly = x - DIRS[rise][0], y - DIRS[rise][1]
         if lay.inside(hx, hy) and lay.inside(lx, ly) and comp[hy][hx] >= 0 and comp[ly][lx] >= 0:
-            edges.append((comp[hy][hx], comp[ly][lx], (x, y), amount))
+            edges.append((comp[hy][hx], comp[ly][lx], (x, y), amount, 0 if amount == ROCK_ROW else 2))
+    cliffs: set[tuple[int, int]] = set()
+    # a cliff one tile wide the rules give a rise (Route 115's coast, 0x088 rising east from
+    # its beach) between ground that isn't rock: the high side a rock level above the low
+    for y in range(lay.h):
+        for x in range(lay.w):
+            rise = lay.rock_face(x, y) if lay.rock(x, y) and (x, y) not in trans else None
+            # (a face of such a cliff, its corners too: the ground around it isn't rock)
+            if rise and all(lay.rock(x + dx, y + dy) or not lay.rocky(x + dx, y + dy)
+                            for dx, dy in DIRS.values() if lay.inside(x + dx, y + dy)):
+                cliffs.add((x, y))
+            if rise not in ("N", "S", "E", "W"):
+                continue
+            hx, hy = x + DIRS[rise][0], y + DIRS[rise][1]
+            lx, ly = x - DIRS[rise][0], y - DIRS[rise][1]
+            if (lay.inside(hx, hy) and lay.inside(lx, ly) and comp[hy][hx] >= 0 and comp[ly][lx] >= 0
+                    and comp[hy][hx] != comp[ly][lx] and not lay.rocky(hx, hy) and not lay.rocky(lx, ly)):
+                edges.append((comp[hy][hx], comp[ly][lx], (x, y), ROCK_ROW, 0))
+    # ground at the water's edge (no cliff between) lies at the water's height, once the
+    # water has one (water takes its lowest shore, below, not just any)
+    for y in range(lay.h):
+        for x in range(lay.w):
+            for dx, dy in ((1, 0), (0, 1)):
+                nx, ny = x + dx, y + dy
+                if not lay.inside(nx, ny) or comp[y][x] < 0 or comp[ny][nx] < 0 or comp[y][x] == comp[ny][nx]:
+                    continue
+                if lay.water(x, y) != lay.water(nx, ny):
+                    wet, dry = ((x, y), (nx, ny)) if lay.water(x, y) else ((nx, ny), (x, y))
+                    edges.append((comp[dry[1]][dry[0]], comp[wet[1]][wet[0]], dry, 0.0, 1))
     height: dict[int, float] = {}
     for (x, y), h in fixed.items():
         if lay.inside(x, y) and comp[y][x] >= 0 and comp[y][x] not in height:
@@ -600,18 +664,25 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
         height[max(land, key=lambda k: len(members[k]))] = 0.0
 
     def propagate():
-        changed = True
-        while changed:
-            changed = False
-            for hi, lo, at, amount in edges:
-                if hi in height and lo not in height:
-                    height[lo] = height[hi] - amount; changed = True
-                elif lo in height and hi not in height:
-                    height[hi] = height[lo] + amount; changed = True
-                elif hi in height and lo in height and height[hi] != height[lo] + amount:
-                    if at not in conflicts:
-                        conflicts.add(at)
-                        notes.append(f"{lay.name} {at}: a step of {amount:g} between areas at {height[hi]:g} and {height[lo]:g}")
+        # surest first: rock sides and stairs, then shores, then ledges, so that where the
+        # map's drawing disagrees with itself a ledge gives way rather than water standing
+        # above its beach
+        ranked = sorted(edges, key=lambda e: e[4])
+        while True:
+            for hi, lo, at, amount, rank in ranked:
+                if hi in height and lo not in height and rank != 1:
+                    height[lo] = height[hi] - amount
+                    break
+                if lo in height and hi not in height:
+                    height[hi] = height[lo] + amount
+                    break
+            else:
+                break
+        for hi, lo, at, amount, rank in ranked:
+            if hi in height and lo in height and height[hi] != height[lo] + amount \
+                    and not (rank == 1 and height[lo] < height[hi]) and at not in conflicts:
+                conflicts.add(at)
+                notes.append(f"{lay.name} {at}: a step of {amount:g} between areas at {height[hi]:g} and {height[lo]:g}")
     conflicts: set = set()
     propagate()
     # water lies at its lowest shore; areas reached only over water take its height
@@ -648,17 +719,40 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
             elif comp[y][x] in height:
                 cells[y][x] = Cell(height=height[comp[y][x]])
                 q.append((x, y))
-    while q:
-        x, y = q.popleft()
-        for dx, dy in DIRS.values():
-            nx, ny = x + dx, y + dy
-            if lay.inside(nx, ny) and cells[ny][nx] is None:
-                cells[ny][nx] = Cell(height=cells[y][x].height)
-                q.append((nx, ny))
+    # (first not past those cliffs, so what stands behind one, trees on top of it, takes the
+    # height of the ground up there and not of the ground at its foot)
+    for through_rock in (False, True):
+        if through_rock:
+            q = deque((x, y) for y in range(lay.h) for x in range(lay.w)
+                      if cells[y][x] is not None and cells[y][x].flat)
+        while q:
+            x, y = q.popleft()
+            if not through_rock and (x, y) in cliffs:
+                continue
+            for dx, dy in DIRS.values():
+                nx, ny = x + dx, y + dy
+                if lay.inside(nx, ny) and cells[ny][nx] is None:
+                    cells[ny][nx] = Cell(height=cells[y][x].height)
+                    q.append((nx, ny))
     for row in cells:
         for x, c in enumerate(row):
             if c is None:
                 row[x] = Cell(height=0.0)
+    # where the drawing disagrees with itself (a ledge that can't rise the way it is drawn): a
+    # slope carrying a ledge on turns round, or is flat between areas of one height, and the
+    # drawn ledge is flat (the check still names it)
+    for (x, y), rise in straight.items():
+        hx, hy = x + DIRS[rise][0], y + DIRS[rise][1]
+        lx, ly = x - DIRS[rise][0], y - DIRS[rise][1]
+        if not (lay.inside(hx, hy) and lay.inside(lx, ly)):
+            continue
+        hi, lo = height.get(comp[hy][hx]), height.get(comp[ly][lx])
+        if hi is None or lo is None or hi > lo:
+            continue
+        if trans[(x, y)][0] == "slope" and hi < lo:
+            cells[y][x] = Cell(rise=OPPOSITE[rise])
+        else:
+            cells[y][x] = Cell(height=max(hi, lo))
     hf = HeightFile(cells)
     raise_rock(lay, hf, notes)
     return hf, notes
@@ -681,22 +775,41 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
     # (a boulder is a thing on the ground, not the rock's shape)
     rock = {(x, y) for y in range(lay.h) for x in range(lay.w)
             if lay.rock(x, y) and (x, y) not in ledges and hf.cells[y][x].flat
-            and not lay.objects(x, y) & {"boulder", "big_boulder"}}
+            and (lay.rock_top(x, y) or not lay.objects(x, y) & {"boulder", "big_boulder"})}
     # plateaus walked on (Route 116's) are tops too
     rock |= {(x, y) for y in range(lay.h) for x in range(lay.w)
              if not lay.collision(x, y) and lay.rock_top(x, y) and (x, y) not in ledges and hf.cells[y][x].flat}
     tops = {p for p in rock if lay.rock_top(*p)}
     if not tops:
         return
+    # walkable tiles the rules give a rock face's rise are slopes up it (Route 115's 0x233)
+    rock |= {(x, y) for y in range(lay.h) for x in range(lay.w)
+             if not lay.collision(x, y) and (x, y) not in rock and lay.rocky(x, y)
+             and lay.rock_face(x, y) and (x, y) not in ledges and hf.cells[y][x].flat}
     faces = rock - tops
-    # stairs: a walkable gap in a south face, a top straight north of it, face either side;
-    # they climb with the face
+    # stairs: a walkable gap in a south face (one tile or more wide), a top (or more stairs:
+    # a flight two rows long) straight north of each tile, face either side; they climb with
+    # the face
+    stairs: set[tuple[int, int]] = set()
+
+    def gap(x, y):
+        return (not lay.collision(x, y) and (x, y) not in rock and hf.cells[y][x].flat
+                and ((x, y - 1) in tops or (x, y - 1) in stairs))
     for y in range(lay.h):
-        for x in range(lay.w):
-            if (not lay.collision(x, y) and (x, y) not in rock and hf.cells[y][x].flat
-                    and (x, y - 1) in tops and (x - 1, y) in faces and (x + 1, y) in faces):
-                rock.add((x, y))
-                faces.add((x, y))
+        x = 0
+        while x < lay.w:
+            if not gap(x, y):
+                x += 1
+                continue
+            end = x
+            while end + 1 < lay.w and gap(end + 1, y):
+                end += 1
+            if (x - 1, y) in faces and (end + 1, y) in faces:
+                for sx in range(x, end + 1):
+                    rock.add((sx, y))
+                    faces.add((sx, y))
+                    stairs.add((sx, y))
+            x = end + 1
     # each lip's edges that drop: north, or as the rules' heights.lip_edges say (a corner)
     lips = {p: lay.lip_edges(*p) for p in tops if lay.rock_lip(*p)}
     region: dict[tuple[int, int], int] = {}
@@ -821,6 +934,12 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
             continue
         for x, y in mem:
             hf.cells[y][x] = Cell(height=height[k])
+    # a door into the rock (Route 115's cave) stands at the height of the top in front of it
+    for y in range(lay.h - 1):
+        for x in range(lay.w):
+            if ((x, y) not in rock and lay.walkable(x, y) and lay.rocky(x, y) and "DOOR" in lay.beh(x, y)
+                    and (x, y + 1) in tops and hf.cells[y + 1][x].flat):
+                hf.cells[y][x] = Cell(height=hf.cells[y + 1][x].height)
 
     # faces: the rules' way, else north, else flat
     tries = {}
@@ -981,10 +1100,12 @@ def check(game: Game, lay: Layout, hf: HeightFile, files: dict[str, HeightFile])
                     if water.height > land.height:
                         errs.append(((x, y), f"water at {water.height:g} above its shore at {land.height:g}"))
                     continue
+                apart = lay.apart(x, y, nx, ny)
                 if c.height != n.height:
-                    errs.append(((x, y), f"a step from {c.height:g} to {n.height:g} towards {(nx, ny)} with no transition"))
-                elif lay.elevation(x, y) != lay.elevation(nx, ny) \
-                        and 1 < lay.elevation(x, y) < 15 and 1 < lay.elevation(nx, ny) < 15:
+                    # (a sheer drop the game's elevations keep the player from walking over)
+                    if not apart:
+                        errs.append(((x, y), f"a step from {c.height:g} to {n.height:g} towards {(nx, ny)} with no transition"))
+                elif apart:
                     errs.append(((x, y), f"the game has elevations {lay.elevation(x, y)} and "
                                          f"{lay.elevation(nx, ny)} towards {(nx, ny)}, the file one height"))
     for direction, offset, other_name in game.connections(lay.name):
