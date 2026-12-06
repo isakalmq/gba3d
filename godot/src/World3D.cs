@@ -59,7 +59,6 @@ public partial class World3D : Node3D
     static readonly Dictionary<GroundKind, Color> GroundColours = new()
     {
         [GroundKind.Grass] = new Color(0.33f, 0.5f, 0.26f),
-        [GroundKind.TallGrass] = new Color(0.24f, 0.42f, 0.2f),
         [GroundKind.Path] = new Color(0.64f, 0.66f, 0.47f),
         [GroundKind.Dirt] = new Color(0.66f, 0.52f, 0.32f),
         [GroundKind.Sand] = new Color(0.84f, 0.78f, 0.56f),
@@ -294,7 +293,7 @@ public partial class World3D : Node3D
         int x0 = -G.MapOffset - Margin, y0 = -G.MapOffset - Margin;
         int x1 = mw + G.MapOffset + 1 + Margin, y1 = mh + G.MapOffset + Margin;
         var features = MapFeatures.Find(grid, Margin);
-        // the ground per half-tile (the GBA's 8x8 tiles): grass, paths, tall grass, dirt...
+        // the ground per half-tile (the GBA's 8x8 tiles): grass, paths, dirt...
         var ground = GroundMap.Build(grid, Margin);
         // tiles a building model stands on, its roof row included: no boxes or tufts there
         var underHouse = new HashSet<(int, int)>();

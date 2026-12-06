@@ -19,12 +19,11 @@ public enum GroundKind : byte
 {
     /// <summary>No rule covers the tile (or the tileset isn't classified).</summary>
     Unknown,
-    /// <summary>Hidden under something that stands there (a building's wall): GroundMap fills it
-    /// from the ground around.</summary>
+    /// <summary>Hidden under something that stands there (a building's wall, a sign): GroundMap
+    /// gives it the ground around.</summary>
     Covered,
+    /// <summary>Grass, also under flowers and tall grass (things on the ground, not ground).</summary>
     Grass,
-    /// <summary>Tall grass, where wild Pokémon live.</summary>
-    TallGrass,
     /// <summary>A worn path (Oldale's and Route 101's pale paths).</summary>
     Path,
     /// <summary>Bare earth (the patch in front of Littleroot's doors).</summary>
@@ -58,7 +57,7 @@ public sealed class TileClasses
         }
     }
 
-    /// <summary>"tall_grass" -> TallGrass.</summary>
+    /// <summary>"grass" -> Grass (snake_case to the enum's names).</summary>
     public static GroundKind ParseKind(string name)
     {
         string pascal = string.Concat(name.Split('_').Select(w => w.Length == 0 ? w : char.ToUpperInvariant(w[0]) + w[1..]));

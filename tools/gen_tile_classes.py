@@ -10,8 +10,9 @@ metatile quadrant (an 8x8 tile of the metatile's 16x16), which the bridge reads 
 (Emerald.Bridge.TileClasses, GroundMap). It prints, for every layout that uses only
 classified tilesets, how many of its quadrants are still unknown, and the tiles behind them.
 
---preview writes, per map, the map as the game draws it beside the same map coloured by
-class (needs Pillow): the way to check and iterate on the rules.
+--preview writes, per map, the map as the game draws it, its classes, and its ground once
+the covered parts are filled as the bridge fills them (needs Pillow): the way to check and
+iterate on the rules.
 """
 from __future__ import annotations
 
@@ -27,7 +28,7 @@ TILES_IN_PRIMARY = METATILES_IN_PRIMARY = 512
 PALS_IN_PRIMARY = 6
 # preview colours per class name
 COLOURS = {
-    "unknown": (255, 0, 255), "covered": (90, 90, 90), "grass": (60, 170, 70), "tall_grass": (20, 100, 40),
+    "unknown": (255, 0, 255), "covered": (90, 90, 90), "grass": (60, 170, 70),
     "path": (230, 220, 150), "dirt": (190, 120, 50), "sand": (250, 240, 180), "water": (40, 110, 230),
 }
 
@@ -75,15 +76,41 @@ def load_metatiles(path: Path) -> list[tuple[int, ...]]:
     return [v[i:i + 8] for i in range(0, len(v), 8)]
 
 
+def load_palette(p: Path) -> list[tuple[int, int, int]]:
+    lines = p.read_text().split("\n")[3:19]
+    return [tuple(int(v) for v in x.split()) for x in lines]
+
+
+def load_tiles(p: Path) -> list[list[list[int]]]:
+    """The 8x8 tiles of a tileset's tiles.png, as colour indices."""
+    from PIL import Image
+    im = Image.open(p)
+    w, h = im.size
+    px = im.load()
+    return [[[px[tx * 8 + x, ty * 8 + y] & 15 for x in range(8)] for y in range(8)]
+            for ty in range(h // 8) for tx in range(w // 8)]
+
+
 class Pair:
     """A secondary tileset with its primary (or a primary alone), as the game loads them."""
 
     def __init__(self, decomp: Path, tilesets: dict, primary: str, secondary: str | None):
         self.names = (primary, secondary)
-        self.metatiles = load_metatiles(decomp / tilesets[primary]["path"] / "metatiles.bin")
+        self.dirs = [decomp / tilesets[n]["path"] for n in self.names if n]
+        self.metatiles = load_metatiles(self.dirs[0] / "metatiles.bin")
         self.metatiles += [(0,) * 8] * (METATILES_IN_PRIMARY - len(self.metatiles))
         if secondary:
-            self.metatiles += load_metatiles(decomp / tilesets[secondary]["path"] / "metatiles.bin")
+            self.metatiles += load_metatiles(self.dirs[1] / "metatiles.bin")
+
+    def graphics(self):
+        """The 8x8 tiles (colour indices) and palettes, for drawing (needs Pillow)."""
+        prim, sec = self.dirs[0], self.dirs[-1]
+        gfx = load_tiles(prim / "tiles.png")
+        pals = [load_palette(prim / f"palettes/{i:02}.pal") for i in range(PALS_IN_PRIMARY)]
+        if len(self.dirs) > 1:
+            gfx += [[[0] * 8] * 8] * (TILES_IN_PRIMARY - len(gfx)) + load_tiles(sec / "tiles.png")
+            pals += [load_palette(sec / f"palettes/{i:02}.pal") for i in range(PALS_IN_PRIMARY, 13)]
+        return gfx, pals
 
     def owner(self, tile: int) -> str | None:
         return self.names[0] if tile < TILES_IN_PRIMARY else self.names[1]
@@ -136,12 +163,14 @@ def main() -> None:
             raise SystemExit(f"class {cls} is not in ground.classes")
 
     pairs: dict[str, Pair] = {}
+    for name, ts in tilesets.items():
+        primary = ts.get("primary")
+        pairs[name] = Pair(args.decomp, tilesets, primary or name, name if primary else None)
     table: dict[str, list[str]] = {}
     unknown = Counter()
     for name, ts in tilesets.items():
         primary = ts.get("primary")
-        pair = Pair(args.decomp, tilesets, primary or name, name if primary else None)
-        pairs[name] = pair
+        pair = pairs[name]
         rng = range(METATILES_IN_PRIMARY, len(pair.metatiles)) if primary else range(len(pair.metatiles))
         rows = []
         for mt in rng:
@@ -182,8 +211,40 @@ def main() -> None:
         by_folder = {Path(l["blockdata_filepath"]).parent.name: l for l in layouts if l}
         for folder in args.maps.split(","):
             lay = by_folder[folder]
-            preview(args.decomp, tilesets, pairs[lay["secondary_tileset"]], lay, layer, shows, stands,
+            preview(args.decomp, pairs[lay["secondary_tileset"]], lay, layer, shows, stands,
                     args.preview / f"{folder}_ground.png")
+
+
+def fill_covered(cells: list, w: int, h: int) -> list:
+    """Each connected covered area (a house, a sign) takes the ground most of the cells on
+    its edge show, as GroundMap.FillCovered does in the bridge: a house on grass with a
+    doorstep of dirt stands on grass."""
+    out = list(cells)
+    seen = set()
+    for start, c in enumerate(cells):
+        if c != "covered" or start in seen:
+            continue
+        area, edge, stack = [], Counter(), [start]
+        seen.add(start)
+        while stack:
+            k = stack.pop()
+            area.append(k)
+            x, y = k % w, k // w
+            for nx, ny in ((x, y + 1), (x, y - 1), (x - 1, y), (x + 1, y)):
+                if not (0 <= nx < w and 0 <= ny < h):
+                    continue
+                n = ny * w + nx
+                if cells[n] == "covered":
+                    if n not in seen:
+                        seen.add(n)
+                        stack.append(n)
+                elif cells[n] != "unknown":
+                    edge[cells[n]] += 1
+        if edge:
+            ground = edge.most_common(1)[0][0]
+            for k in area:
+                out[k] = ground
+    return out
 
 
 def load_blocks(path: Path) -> list[int]:
@@ -191,26 +252,10 @@ def load_blocks(path: Path) -> list[int]:
     return list(struct.unpack(f"<{len(b) // 2}H", b))
 
 
-def preview(decomp: Path, tilesets: dict, pair: Pair, lay: dict, layer, shows, stands, path: Path) -> None:
+def preview(decomp: Path, pair: Pair, lay: dict, layer, shows, stands, path: Path) -> None:
     from PIL import Image, ImageDraw
 
-    def pal(p: Path):
-        lines = p.read_text().split("\n")[3:19]
-        return [tuple(int(v) for v in x.split()) for x in lines]
-
-    def tiles(p: Path):
-        im = Image.open(p)
-        w, h = im.size
-        px = im.load()
-        return [[[px[tx * 8 + x, ty * 8 + y] & 15 for x in range(8)] for y in range(8)]
-                for ty in range(h // 8) for tx in range(w // 8)]
-
-    prim, sec = (decomp / tilesets[n]["path"] for n in pair.names)
-    pals = [pal(prim / f"palettes/{i:02}.pal") for i in range(PALS_IN_PRIMARY)]
-    pals += [pal(sec / f"palettes/{i:02}.pal") for i in range(PALS_IN_PRIMARY, 13)]
-    gfx = tiles(prim / "tiles.png")
-    gfx += [[[0] * 8] * 8] * (TILES_IN_PRIMARY - len(gfx)) + tiles(sec / "tiles.png")
-
+    gfx, pals = pair.graphics()
     w, h = lay["width"], lay["height"]
     blocks = load_blocks(decomp / lay["blockdata_filepath"])
     S = 3
@@ -230,17 +275,31 @@ def preview(decomp: Path, tilesets: dict, pair: Pair, lay: dict, layer, shows, s
                         if layer_i and c == 0:
                             continue
                         px[i % w * 16 + (q & 1) * 8 + x, i // w * 16 + (q >> 1) * 8 + y] = pals[p][c]
-    classes = Image.new("RGB", (w * 16, h * 16))
-    d = ImageDraw.Draw(classes)
+    # the classes as generated, and the ground as the bridge ends up with it (GroundMap: each
+    # covered area takes the ground most of its edge shows)
+    W, H = 2 * w, 2 * h
+    cells = [None] * (W * H)
     for i, b in enumerate(blocks):
         for q, c in enumerate(classify(pair, b & 0x3FF, layer, shows, stands, Counter())):
-            x0, y0 = i % w * 16 + (q & 1) * 8, i // w * 16 + (q >> 1) * 8
+            cells[(i // w * 2 + (q >> 1)) * W + i % w * 2 + (q & 1)] = c
+    filled = fill_covered(cells, W, H)
+
+    def draw(cls_of):
+        im = Image.new("RGB", (w * 16, h * 16))
+        d = ImageDraw.Draw(im)
+        for k, c in enumerate(cls_of):
+            x0, y0 = k % W * 8, k // W * 8
             d.rectangle([x0, y0, x0 + 7, y0 + 7], fill=COLOURS.get(c, (255, 0, 255)))
-    blend = Image.blend(game, classes, 0.55)
-    out = Image.new("RGB", (w * 16 * S * 2 + 8, h * 16 * S + 24), (30, 30, 30))
-    out.paste(game.resize((w * 16 * S, h * 16 * S), Image.NEAREST), (0, 0))
-    out.paste(blend.resize((w * 16 * S, h * 16 * S), Image.NEAREST), (w * 16 * S + 8, 0))
+        return Image.blend(game, im, 0.6).resize((w * 16 * S, h * 16 * S), Image.NEAREST)
+
+    panels = [game.resize((w * 16 * S, h * 16 * S), Image.NEAREST), draw(cells), draw(filled)]
+    pw = w * 16 * S
+    out = Image.new("RGB", (pw * 3 + 16, h * 16 * S + 44), (30, 30, 30))
     d = ImageDraw.Draw(out)
+    for n, (im, title) in enumerate(zip(panels, ["game", "classes, as generated",
+                                                 "ground, covered areas filled from their edges"])):
+        out.paste(im, (n * (pw + 8), 0))
+        d.text((n * (pw + 8) + 4, h * 16 * S + 26), title, fill=(255, 255, 255))
     x = 4
     for name, col in COLOURS.items():
         d.rectangle([x, h * 16 * S + 6, x + 12, h * 16 * S + 18], fill=col)

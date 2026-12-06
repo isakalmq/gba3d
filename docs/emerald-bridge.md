@@ -241,7 +241,8 @@ rules are per tile (optionally per palette), so a path's edge or the dirt in fro
 door is classified where the game draws it, at half-tile resolution:
 
 - `shows`: tiles that show a ground. A top-layer tile that shows ground covers the bottom
-  layer's (Littleroot's doorstep patch is drawn over grass).
+  layer's (Littleroot's doorstep patch is drawn over grass). Tall grass and flowers are
+  things on the ground, for the object layer, so their tiles show grass.
 - `stands_on`: tiles of things standing on the ground (trees, buildings, signs, ledges), by
   the ground under them. In the bottom layer they give that ground, or `covered` when it
   is hidden; in the top layer they don't change it. Most of the GBA's roof edges, canopies
@@ -249,17 +250,21 @@ door is classified where the game draws it, at half-tile resolution:
 - `metatiles`: whole metatiles set directly, for tile combinations the tile rules get wrong.
 
 `GroundMap` (`bridge/GroundMap.cs`) builds the ground of the whole buffer, and of the
-border block beyond it, from the live grid: four `GroundKind`s per tile (grass, tall
-grass, path, dirt, sand, water). Tileset names come from the layout's tileset pointers
+border block beyond it, from the live grid: four `GroundKind`s per tile (grass, path,
+dirt, sand, water). Tileset names come from the layout's tileset pointers
 (`EmeraldData.TilesetName`, from the `gTileset_*` symbols). Water is decided by the
-metatile behavior instead, so it works in any tileset; covered ground takes the ground
-nearest it. A map whose tilesets have no classes yet (indoor maps) is `Classified ==
+metatile behavior instead, so it works in any tileset. Each connected covered area (a
+house, a sign) takes the ground most of its edge shows: the ground around it, and the
+building's own metatiles that show ground (a roof's corner, a wall's end drawn over
+grass). So a house on grass with a doorstep of dirt stands on grass, and the Pokémon
+Center at the edge of Oldale's path stands on whichever there is more of around it. A map whose tilesets have no classes yet (indoor maps) is `Classified ==
 false`, and views draw their plain floor.
 
 Classified so far: the General and Petalburg tilesets, enough for Littleroot, Route 101
 and Oldale (no unknown tiles left there). Running the generator prints, for every layout
 using classified tilesets, how many quadrants are still unknown and which tiles they are,
-and `--preview DIR` draws each map beside its classes, to check the rules against:
+and `--preview DIR` draws each map, its classes, and its ground once covered areas are
+filled as the bridge fills them, to check the rules against:
 
 ```bash
 python3 tools/gen_tile_classes.py pokeemerald --preview /tmp/ground --maps LittlerootTown,Route101,OldaleTown

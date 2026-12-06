@@ -17,7 +17,7 @@ bridge/          Emerald.Bridge (no Godot dependency)
   MapGrid.cs       live map grid (collision, elevation, behavior, border block)
   MapFeatures.cs   trees, flowers, signs, tall grass and Littleroot's buildings found in the grid
   TileClasses.cs   what each metatile shows, per 8x8 tile (embeds data/tiles_bpee.json)
-  GroundMap.cs     the map's ground at half-tile resolution: grass, tall grass, path, dirt, water...
+  GroundMap.cs     the map's ground at half-tile resolution: grass, path, dirt, water...
   Controller.cs    intents -> buttons (closed loop)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
@@ -212,8 +212,8 @@ toward the facing direction. The status panel shows the player's animation (`ani
 
 The floor under the props shows the map's ground (`GroundMap`, see the bridge doc's "Tile
 classes"): each tile is four half-tile blocks, coloured by what the GBA tile there shows,
-so Oldale's and Route 101's paths, tall grass and the dirt before Littleroot's doors keep
-their shape. The colours are `World3D.GroundColours`; the margin beyond the map is drawn
+so Oldale's and Route 101's paths and the dirt before Littleroot's doors keep their shape.
+Tall grass and flowers stand on grass; their models are props. The colours are `World3D.GroundColours`; the margin beyond the map is drawn
 darker. Where the ground isn't known (a tileset without classes, such as indoor maps), the
 tile gets the plain floor block as before.
 

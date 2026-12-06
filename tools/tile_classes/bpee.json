@@ -17,23 +17,26 @@
    "classes: the kinds of ground (letters are the generated table's).",
    "shows: tiles that show that ground. In a metatile's top layer they cover the bottom layer's",
    "  ground (the doorstep patch is drawn over grass).",
+   "  Flowers and tall grass are things on the ground (the object layer's), not ground: their",
+   "  tiles show grass.",
    "stands_on: tiles of things that stand on the ground (trees, buildings, signs, ledges), by the",
-   "  ground under them. In the bottom layer they give that ground; 'covered' means it is hidden",
-   "  and the bridge fills it from the ground around. In the top layer they don't change the ground.",
+   "  ground under them. In the bottom layer they give that ground. 'covered' means it is hidden:",
+   "  the bridge gives each connected covered area (a house, a sign) the ground most of its edge",
+   "  shows, its own metatiles' ground included (a roof's corner drawn over grass). In the top",
+   "  layer they don't change the ground.",
    "metatiles: whole metatiles whose quadrants are set directly (tile combinations the tile rules",
    "  get wrong), top-left, top-right, bottom-left, bottom-right.",
    "A bottom-layer tile in no list is 'unknown' (the generator reports it)."
   ],
   "classes": {
-   "?": "unknown", "#": "covered", "g": "grass", "G": "tall_grass", "p": "path", "d": "dirt",
+   "?": "unknown", "#": "covered", "g": "grass", "p": "path", "d": "dirt",
    "s": "sand", "w": "water"
   },
   "shows": {
    "gTileset_General": {
-    "grass": ["0x002-0x003"],
-    "tall_grass": ["0x010-0x011", "0x020-0x021"],
+    "grass": ["0x002-0x003", "0x010-0x011", "0x020-0x021"],
     "path": ["0x0F9-0x0FA", "0x109-0x10A", "0x119-0x11A", "0x129-0x12A"],
-    "_doc": "path: the pale worn path of Oldale and Route 101; its edge tiles have a 2px grass rim, so they count as path"
+    "_doc": "grass: plain grass, and tall grass (0x010-0x021); path: the pale worn path of Oldale and Route 101; its edge tiles have a 2px grass rim, so they count as path"
    },
    "gTileset_Petalburg": {
     "dirt": ["0x250-0x251", "0x260-0x261"],

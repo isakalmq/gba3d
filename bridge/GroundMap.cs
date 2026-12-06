@@ -7,7 +7,7 @@
 // - water comes from the metatile behavior (surfable), which every tileset sets, so water is
 //   water even in a tileset whose tiles aren't classified;
 // - ground hidden under something standing on it (GroundKind.Covered: a building's walls)
-//   takes the ground nearest to it, so a model standing there has ground to meet.
+//   takes the ground most of its edge shows, so a model standing there has ground to meet.
 using System;
 using System.Collections.Generic;
 
@@ -81,26 +81,45 @@ public sealed class GroundMap
         return gm;
     }
 
-    /// <summary>Covered half-tiles take the ground nearest to them (breadth first from all the
-    /// ground around at once). Covered ones no ground reaches stay Covered.</summary>
+    /// <summary>Each connected area of Covered half-tiles (a house, a sign) takes the ground
+    /// most of the half-tiles on its edge show, its own metatiles' ground included (a roof's
+    /// corner drawn over grass): a house on grass with a doorstep of dirt stands on grass. Of a
+    /// tie, the first kind in GroundKind's order. An area with no ground around stays Covered.</summary>
     void FillCovered()
     {
         int w = 2 * Width, h = 2 * Height;
-        var queue = new Queue<int>();
-        for (int i = 0; i < _cells.Length; i++)
-            if (_cells[i] is not (GroundKind.Covered or GroundKind.Unknown)) queue.Enqueue(i);
-        while (queue.Count > 0)
+        var seen = new bool[_cells.Length];
+        var area = new List<int>();
+        var stack = new Stack<int>();
+        Span<int> edge = stackalloc int[16];
+        for (int start = 0; start < _cells.Length; start++)
         {
-            int i = queue.Dequeue(), x = i % w, y = i / w;
-            foreach (var (dx, dy) in Neighbours)
+            if (_cells[start] != GroundKind.Covered || seen[start]) continue;
+            area.Clear();
+            edge.Clear();
+            seen[start] = true;
+            stack.Push(start);
+            while (stack.Count > 0)
             {
-                int nx = x + dx, ny = y + dy;
-                if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
-                int n = ny * w + nx;
-                if (_cells[n] != GroundKind.Covered) continue;
-                _cells[n] = _cells[i];
-                queue.Enqueue(n);
+                int i = stack.Pop(), x = i % w, y = i / w;
+                area.Add(i);
+                foreach (var (dx, dy) in Neighbours)
+                {
+                    int nx = x + dx, ny = y + dy;
+                    if (nx < 0 || ny < 0 || nx >= w || ny >= h) continue;
+                    int n = ny * w + nx;
+                    if (_cells[n] == GroundKind.Covered)
+                    {
+                        if (!seen[n]) { seen[n] = true; stack.Push(n); }
+                    }
+                    else if (_cells[n] != GroundKind.Unknown) edge[(int)_cells[n]]++;
+                }
             }
+            int best = 0;
+            for (int k = 1; k < edge.Length; k++)
+                if (edge[k] > edge[best]) best = k;
+            if (edge[best] == 0) continue;
+            foreach (int i in area) _cells[i] = (GroundKind)best;
         }
     }
 

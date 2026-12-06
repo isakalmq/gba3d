@@ -20,7 +20,7 @@ public class GroundTests
         Assert.True(D.Tiles.HasGround(General));
         Assert.True(D.Tiles.HasGround(Petalburg));
         Assert.Equal(All(GroundKind.Grass), Quads(0x001));
-        Assert.Equal(All(GroundKind.TallGrass), Quads(0x00D));
+        Assert.Equal(All(GroundKind.Grass), Quads(0x00D));       // tall grass: on grass (the object layer's)
         Assert.Equal(All(GroundKind.Path), Quads(0x1D9));
         Assert.Equal(All(GroundKind.Path), Quads(0x1D0));        // an edge of the path: a 2px rim of grass
         Assert.Equal(All(GroundKind.Grass), Quads(0x004));       // flowers: on grass
@@ -39,9 +39,10 @@ public class GroundTests
     [Fact]
     public void GroundClassNamesParse()
     {
-        Assert.Equal(GroundKind.TallGrass, TileClasses.ParseKind("tall_grass"));
         Assert.Equal(GroundKind.Grass, TileClasses.ParseKind("grass"));
+        Assert.Equal(GroundKind.Water, TileClasses.ParseKind("water"));
         Assert.Throws<System.IO.InvalidDataException>(() => TileClasses.ParseKind("lava"));
+        Assert.Throws<System.IO.InvalidDataException>(() => TileClasses.ParseKind("tall_grass"));   // not ground
         // every class the table uses is a GroundKind
         var t = TileClasses.Parse("{\"ground\":{\"classes\":{\"g\":\"grass\",\"p\":\"path\"},\"tilesets\":{\"X\":[\"gpgp\"]}}}");
         Assert.Equal(GroundKind.Path, t.Ground("X", null, 0, 3));
@@ -65,7 +66,7 @@ public class GroundTests
         Assert.True(gm.Classified);
         Assert.Equal(GroundKind.Path, gm.Main(7, 10));           // the path south-east of the sign
         Assert.Equal(GroundKind.Path, gm.Main(9, 0));            // and the one north to Oldale
-        Assert.Equal(GroundKind.TallGrass, gm.Main(13, 10));
+        Assert.Equal(GroundKind.Grass, gm.Main(13, 10));         // tall grass
         Assert.Equal(GroundKind.Grass, gm.Main(4, 10));
         Assert.Equal(GroundKind.Grass, gm.Main(0, 0));           // under a tree
         Assert.Equal(GroundKind.Grass, gm.Main(4, 7));           // under a ledge
@@ -85,7 +86,12 @@ public class GroundTests
         Assert.Equal(GroundKind.Dirt, gm.Main(5, 9));            // in front of Brendan's door
         Assert.Equal(GroundKind.Dirt, gm.Main(7, 15));           // and the lab's
         Assert.Equal(GroundKind.Water, gm.Main(14, 11));         // the pond, by its behavior
-        Assert.Equal(GroundKind.Grass, gm.Main(4, 6));           // under Brendan's house: the grass around it
+        // under Brendan's house: the grass around it, not the dirt in front of its door
+        for (int y = 5; y <= 8; y++)
+        for (int x = 2; x <= 6; x++)
+        for (int q = 0; q < 4; q++)
+            Assert.Equal(GroundKind.Grass, gm.At(x, y, q));
+        Assert.Equal(GroundKind.Grass, gm.Main(6, 15));          // the lab's sign, beside its doorstep
         Assert.Equal(GroundKind.Grass, gm.Main(-10, -10));       // the border forest, beyond the buffer
         Assert.Equal((-G.MapOffset - 6) * 2, 2 * gm.X0);
         Assert.Equal(GroundKind.Unknown, gm.AtHalf(2 * gm.X0 - 1, 0));   // outside the grid
