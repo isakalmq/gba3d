@@ -360,8 +360,7 @@ elevations (`(elevation − 3) / 2`, 0 and 15 on the ground), as the views drew 
 `tools/heights.py` keeps the files honest. It checks each one against the decomp (walkable
 neighbours at different heights with no transition between them, a ledge that isn't a
 transition rising 0.5 away from its drop, a transition with no flat tile at an end,
-walkable neighbours the game puts at different elevations, connected maps meeting at
-different heights; a step between walkable neighbours the game puts at different elevations
+walkable neighbours the game puts at different elevations; a step between walkable neighbours the game puts at different elevations
 is a sheer drop, not an error) and draws a preview of the game beside its heights; `--seed` writes a
 first guess for a layout with no file, never over one:
 
@@ -377,12 +376,15 @@ classes per quadrant, collision, elevation, behaviours, what the seeder makes of
 the check's errors, a grid), with an opacity slider, zoom, and everything about the tile under
 the mouse in a corner.
 
-The seed solves connected maps together so they meet at one height: ledges rise 0.5;
+Each map stands on its own: connected maps needn't meet at one height, and the check
+doesn't compare them. The seed puts a map's largest area at 0, or at 0.5 where that puts
+more of a mountain's feet on whole levels: ledges rise 0.5;
 where a ledge's two sides are still joined around it, its line carries on as a walkable
 slope through the next walkable tiles with ground in front and behind (past trees, to the
 map's edge, water, rock, another transition or ground the game's elevations keep apart);
 water lies at its lowest shore, and ground at its edge reached over it at the water's
-height; everything else takes the height of the nearest walkable tile (not across a cliff,
+height (but ground behind a ledge whose foot is on the same water waits for the ledge:
+Route 103's, so the water lies at the lower one and the ledge lifts the other above it); everything else takes the height of the nearest walkable tile (not across a cliff,
 below: trees on top of one take the height up there). Walkable areas are split where the
 game's elevations keep neighbours apart (both on a layer, 2 to 14, not the same: Route
 115's grass above its beach). A cliff one tile wide that the rules give a straight rise,
@@ -401,9 +403,7 @@ ground in front: Rustboro's coast, General's 0x17A rising east and 0x175 its out
 which Route 104 also draws as rocks in the sea. A ledge line that would leave the foot of a mountain (an area beside rock
 joined to a terrace's top) half a level off is local too, one line at a time, the one that
 puts the most feet on whole levels: the area keeps the height in front of it, so the
-mountain's terraces stand on whole levels. Ledge lines that leave areas missing their
-seams (two neighbours that disagree) are made local the same way, the one that misses
-least first. A ledge that gives way, or is local, keeps its
+mountain's terraces stand on whole levels. A ledge that gives way, or is local, keeps its
 rise as a mound: the ground right behind it is 0.5 above the ground in front, sloping back
 down to its area around it (outer and inner corners at its ends). Where that ground is
 another ledge's (two ledges meeting in an L), the ground in front is a dip 0.5 below the
@@ -461,12 +461,9 @@ cliff 1 above the sea with stairs down to the beach, the grass above the souther
 stepping up over two ledges to the route. There the drawing disagrees with itself (the
 northern cliff says the route is 1 above the sea, the southern beach's stairs and ledges
 say 2), so the short ledge at x=15 has a dip in front of it; the ledge at x=29 under the
-mountain's east side is a mound, so that side stands on the route's level. Rustboro City
-(seeded) is flat at 1, Route 104's north end, with its sea at 0 below the coast's cliff;
-Route 116 and Route 115 were moved up as a whole (1 and 2.5) to meet it. Route 115's sea
-doesn't yet: the seams say it is at Rustboro's sea level, 0, while Route 115's beach,
-which meets that sea, is 1.5 above where its ledges bring the path into town (the check
-names it). The deck is read but
+mountain's east side is a mound, so that side stands on the route's level; at its south
+end a cliff (0x17A) rises from the sea to a strip of grass. Rustboro City (seeded) is flat
+at 0 with its sea at -1 below the coast's cliff. The deck is read but
 not drawn yet.
 
 ## Data

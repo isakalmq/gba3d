@@ -26,12 +26,11 @@ The check (always run, on the maps named or else every map with a file) reports 
 disagrees with the game: walkable flat neighbours at different heights with no transition
 between them (unless the game puts them at different elevations, or one is drawn with an
 edge on that side: a sheer drop), a ledge that isn't a transition rising 0.5 away from its
-drop, a transition with no flat tile at one of its ends, walkable neighbours the game puts
-at different elevations, and connected maps that meet at different heights. Exit status 1
-if any.
+drop, a transition with no flat tile at one of its ends, and walkable neighbours the game
+puts at different elevations. Each map stands on its own: connected maps needn't meet at
+the same height. Exit status 1 if any.
 
---seed writes a best-effort map for each named layout without one, solving connected maps
-together so they meet at the same height: ledges rise 0.5; where both sides of a ledge are
+--seed writes a best-effort map for each named layout without one, on its own: ledges rise 0.5; where both sides of a ledge are
 still connected around it, the ledge's line carries on as a walkable slope to the next
 obstacle; water lies at its lowest shore; blocked tiles take the height of the nearest
 walkable one, except rock drawn as terraces, which rises a rock side (1) per terrace (see
@@ -355,16 +354,6 @@ class Game:
                 out.setdefault(self.layouts[m["layout"]]["name"].removesuffix("_Layout"), []).append(m)
         return out
 
-    def connections(self, name: str) -> list[tuple[str, int, str]]:
-        """(direction, offset, layout name) of each map connection of the layout's maps."""
-        out = []
-        for m in self.layouts_of_maps().get(name, []):
-            for c in m.get("connections") or []:
-                other = self.maps.get(c["map"])
-                if other and other["layout"] in self.layouts and c["direction"] in ("up", "down", "left", "right"):
-                    out.append((c["direction"], c["offset"], self.layouts[other["layout"]]["name"].removesuffix("_Layout")))
-        return out
-
 
 class Layout:
     def __init__(self, game: Game, lay: dict):
@@ -566,10 +555,9 @@ def components(lay: Layout, barrier: set) -> tuple[list[list[int]], list[set]]:
     return comp, members
 
 
-def seed(lay: Layout, fixed: dict[tuple[int, int], float],
+def seed(lay: Layout,
          given: dict[tuple[int, int], tuple[str, str, float]] | None = None) -> tuple[HeightFile, list[str]]:
-    """A best-effort height map for a layout; `fixed` holds heights along its seams with maps
-    already done. `given` adds transitions the game's behaviors don't show (rock sides,
+    """A best-effort height map for a layout, on its own (its largest area at 0). `given` adds transitions the game's behaviors don't show (rock sides,
     stairs): (x, y) -> (kind, rise, how much it rises), kind "straight", "outer" or "inner"
     as for ledges; the heights around them are solved with them."""
     notes = []
@@ -719,38 +707,57 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
     land = [k for k in range(len(members)) if not lay.water(*next(iter(members[k])))]
 
     seeds: dict[tuple[int, int], float] = {}
+    base = 0.0
 
     def solve(edges):
-        """Each area's height from the seams and the edges; with the conflicting edges."""
+        """Each area's height from the edges; with the conflicting edges."""
         height: dict[int, float] = {}
-        for (x, y), h in list(fixed.items()) + list(seeds.items()):
+        for (x, y), h in seeds.items():
             if lay.inside(x, y) and comp[y][x] >= 0 and comp[y][x] not in height:
                 height[comp[y][x]] = h
         if not height and land:
-            height[max(land, key=lambda k: len(members[k]))] = 0.0
+            height[max(land, key=lambda k: len(members[k]))] = base
         # surest first: rock sides and stairs, then shores, then ledges, so that where the
         # map's drawing disagrees with itself a ledge gives way rather than water standing
         # above its beach
         ranked = sorted(edges, key=lambda e: e[4])
 
+        # a shore behind a ledge whose foot is a shore of the same water waits for the
+        # ledge (Route 103's ground behind a ledge, on the same sea as the ground in front):
+        # the water lies at the lower one, and the ledge lifts the other above it
+        wet_of: dict[int, set] = {}
+        for hi, lo, at, amount, rank in ranked:
+            if rank == 1:
+                wet_of.setdefault(hi, set()).add(lo)
+        waits = {hi for hi, lo, at, amount, rank in ranked
+                 if rank >= 2 and wet_of.get(hi, set()) & wet_of.get(lo, set())}
+
         def propagate():
             while True:
+                held = None
                 for hi, lo, at, amount, rank in ranked:
                     if hi in height and lo not in height and rank != 1:
                         height[lo] = height[hi] - amount
                         break
                     if lo in height and hi not in height:
+                        if rank == 1 and hi in waits:
+                            held = held or (hi, lo)
+                            continue
                         height[hi] = height[lo] + amount
                         break
                 else:
-                    break
+                    if held is None:
+                        break
+                    height[held[0]] = height[held[1]]
         propagate()
         # water lies at its lowest shore; areas reached only over water take its height
-        for _ in range(len(members)):
+        # (a shore that waits for its ledge, above, only once nothing else grows)
+        hold = True
+        for _ in range(2 * len(members)):
             grew = False
             for k, mem in enumerate(members):
                 wet = lay.water(*next(iter(mem)))
-                if k in height:
+                if k in height or (hold and not wet and k in waits):
                     continue
                 shores = {height[comp[y + dy][x + dx]] for (x, y) in mem for dx, dy in DIRS.values()
                           if lay.inside(x + dx, y + dy) and comp[y + dy][x + dx] in height
@@ -760,7 +767,11 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
                     grew = True
             propagate()
             if not grew:
-                break
+                if not hold:
+                    break
+                hold = False
+            else:
+                hold = True
         conflicts = [(hi, lo, at, amount) for hi, lo, at, amount, rank in ranked
                      if hi in height and lo in height and height[hi] != height[lo] + amount
                      and not (rank == 1 and height[lo] < height[hi])]
@@ -782,21 +793,23 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
                                    for hi, lo, at, amount, rank in edges])
         return height, conflicts, {k for k in foot if k in height and height[k] % 1}
 
-    # how far the areas miss a seam: ledges between two seams that disagree (Route 115's
-    # three down to Rustboro, whose sea is a rock level below the town) are local too
-    def missed(height, conflicts):
-        return sum(abs(height[hi] - height[lo] - amount) for hi, lo, at, amount in conflicts
-                   if {hi, lo} & seamed)
-    seamed = {comp[y][x] for (x, y) in fixed if lay.inside(x, y) and comp[y][x] >= 0}
+    # the largest area at 0, or at 0.5 where that puts more of the mountain's feet on whole
+    # levels
     height, conflicts, half = attempt(local)
-    while half or missed(height, conflicts):
+    base = 0.5
+    other = attempt(local)
+    if len(other[2]) < len(half):
+        height, conflicts, half = other
+    else:
+        base = 0.0
+    while half:
         best = None
         for (a, b), tiles in lines.items():
-            if tiles <= local or not ({a, b} & half or missed(height, conflicts)):
+            if tiles <= local or not ({a, b} & half):
                 continue
             h, c, f = attempt(local | tiles)
-            key = (missed(h, c), len(f), len(tiles))
-            if key < (missed(height, conflicts), len(half), 0) and (best is None or key < best[0]):
+            key = (len(f), len(tiles))
+            if key < (len(half), 0) and (best is None or key < best[0]):
                 best = (key, tiles, h, c, f)
         if best is None:
             break
@@ -1270,20 +1283,6 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
                 if hf.cells[y][x].height is None:
                     hf.cells[y][x] = Cell(height=0.0)
 
-def seam_tiles(lay: Layout, other: Layout, direction: str, offset: int):
-    """Pairs ((x, y) here, (x, y) there) of the tiles meeting across a connection."""
-    if direction in ("up", "down"):
-        for x in range(lay.w):
-            ox = x - offset
-            if 0 <= ox < other.w:
-                yield ((x, 0), (ox, other.h - 1)) if direction == "up" else ((x, lay.h - 1), (ox, 0))
-    else:
-        for y in range(lay.h):
-            oy = y - offset
-            if 0 <= oy < other.h:
-                yield ((0, y), (other.w - 1, oy)) if direction == "left" else ((lay.w - 1, y), (0, oy))
-
-
 # -- checking -----------------------------------------------------------------------------------
 
 def surface(hf: HeightFile, res, x, y) -> float | None:
@@ -1297,7 +1296,7 @@ def surface(hf: HeightFile, res, x, y) -> float | None:
     return None if r is None else r[0] + (r[1] - r[0]) * (r[2] + r[3]) / 2
 
 
-def check(game: Game, lay: Layout, hf: HeightFile, files: dict[str, HeightFile]) -> list[tuple[tuple[int, int], str]]:
+def check(lay: Layout, hf: HeightFile) -> list[tuple[tuple[int, int], str]]:
     errs: list[tuple[tuple[int, int], str]] = []
     if (hf.w, hf.h) != (lay.w, lay.h):
         return [((0, 0), f"the file is {hf.w}x{hf.h}, the layout {lay.w}x{lay.h}")]
@@ -1344,19 +1343,6 @@ def check(game: Game, lay: Layout, hf: HeightFile, files: dict[str, HeightFile])
                 elif apart:
                     errs.append(((x, y), f"the game has elevations {lay.elevation(x, y)} and "
                                          f"{lay.elevation(nx, ny)} towards {(nx, ny)}, the file one height"))
-    for direction, offset, other_name in game.connections(lay.name):
-        other = files.get(other_name)
-        if other is None or other_name not in game.by_name:
-            continue
-        ol = game.layout(other_name)
-        if (other.w, other.h) != (ol.w, ol.h):
-            continue
-        ores = resolve(other)
-        for (a, b) in seam_tiles(lay, ol, direction, offset):
-            if lay.walkable(*a) and ol.walkable(*b):
-                ha, hb = surface(hf, res, *a), surface(other, ores, *b)
-                if ha is not None and hb is not None and ha != hb:
-                    errs.append((a, f"meets {other_name} {b} at {hb:g}, here {ha:g}"))
     return errs
 
 
@@ -1453,25 +1439,10 @@ def main() -> None:
             raise SystemExit(f"no layout {n}")
 
     if args.seed:
-        # in order, each next to the maps already done where it can be, so seams meet
-        todo = [n for n in names if n not in files]
-        while todo:
-            def known_neighbours(n):
-                return sum(1 for _, _, o in game.connections(n) if o in files)
-            todo.sort(key=lambda n: -known_neighbours(n))
-            n = todo.pop(0)
+        # each on its own: maps needn't meet their neighbours at the same height
+        for n in [n for n in names if n not in files]:
             lay = game.layout(n)
-            fixed = {}
-            for direction, offset, other in game.connections(n):
-                if other in files:
-                    ol = game.layout(other)
-                    ores = resolve(files[other])
-                    for a, b in seam_tiles(lay, ol, direction, offset):
-                        if lay.walkable(*a) and ol.walkable(*b):
-                            h = surface(files[other], ores, *b)
-                            if h is not None:
-                                fixed[a] = h
-            hf, notes = seed(lay, fixed)
+            hf, notes = seed(lay)
             files[n] = hf
             hf.write(args.dir / f"{n}.txt", n)
             print(f"seeded {n}")
@@ -1486,7 +1457,7 @@ def main() -> None:
             print(f"{n}: no height map")
             bad += 1
             continue
-        errs = check(game, lay, hf, files)
+        errs = check(lay, hf)
         for (x, y), msg in errs:
             print(f"{n} ({x}, {y}): {msg}")
         bad += len(errs)

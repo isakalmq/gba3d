@@ -279,7 +279,7 @@ def main() -> None:
             raise SystemExit(f"no layout {n}")
         lay = game.layout(n)
         hf = files.get(n)
-        errs = H.check(game, lay, hf, files) if hf else []
+        errs = H.check(lay, hf) if hf else []
         path = args.out / f"{n}.html"
         path.write_text(page(game, lay, hf, errs))
         print(f"wrote {path}" + ("" if hf else " (no height map)"))
