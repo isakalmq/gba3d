@@ -264,7 +264,10 @@ false`, and views draw their plain floor.
 Classified so far: the General and Petalburg tilesets, enough for Littleroot, Route 101
 and Oldale, and Rustboro's for Route 104 (no unknown tiles left in those four; Rustboro
 City's own tiles aren't done). Route 104 brought rock (rock sides, boulders, ponds' rocky
-rims), boards (the pier, the bridges over the pond) and stone (stairs, paving). Running the generator prints, for every layout
+rims), boards (the pier, the bridges over the pond) and stone (stairs, paving). Route 115
+uses Fallarbor's tileset, which draws General's rock tiles with its own palette (11, ash
+grey) besides 3, so the rock rules list both; its own tiles are classified only as far as
+Route 115 needs. Running the generator prints, for every layout
 using classified tilesets, how many quadrants are still unknown and which tiles they are,
 and `--preview DIR` draws each map, its classes, and its ground once covered areas are
 filled as the bridge fills them, to check the rules against:
@@ -295,6 +298,7 @@ tree's canopy tip drawn into the row above), so objects are tile combinations:
   from their top-left corner. The big rocks out of the sea are drawn with the same tiles
   as rock sides, so they are set by metatile (`objects.metatiles`). So are the rocks lying
   on Route 116's mountain (`rock`: 0x0E1, and the 2x2 of 0x093, 0x094, 0x09B, 0x09C). The
+  Secret Power tree on Route 115 (0x01E, 0x01F over 0x026, 0x027) is a tree, and the
   Secret Power holes in a rock face (0x1B0, and the red and yellow caves' 0x1A0 and 0x1A8)
   are `secret_hole`, one per tile.
 - Where an object stands comes from the map's collision, not the rules: its footprint is

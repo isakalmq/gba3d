@@ -274,6 +274,8 @@ class Game:
             self.maps[m["id"]] = m
         self._attrs = {}
         tiles = json.loads(TILES.read_text())
+        self.object_labels = tiles["objects"]["labels"]
+        self.object_rows = tiles["objects"]["tilesets"]
         letters = tiles["ground"]["classes"]
         self.ground = {ts: [[letters[c] for c in row] for row in rows]
                        for ts, rows in tiles["ground"]["tilesets"].items()}
@@ -382,6 +384,14 @@ class Layout:
         ts, i = (self.primary, mt) if mt < METATILES_IN_PRIMARY else (self.secondary, mt - METATILES_IN_PRIMARY)
         rows = self.game.ground.get(ts)
         return list(rows[i]) if rows and i < len(rows) else None
+
+    def objects(self, x, y) -> set[str]:
+        """The object kinds drawn on the tile, either layer (tiles_bpee.json)."""
+        mt = self.blocks[y * self.w + x] & 0x3FF
+        ts, i = (self.primary, mt) if mt < METATILES_IN_PRIMARY else (self.secondary, mt - METATILES_IN_PRIMARY)
+        rows = self.game.object_rows.get(ts)
+        row = rows[i] if rows and i < len(rows) else ""
+        return {self.game.object_labels[c].split(":")[0] for c in row if c != "."}
 
     def rocky(self, x, y) -> bool:
         """A tile drawn as rock (most of its quadrants), blocked or not."""
@@ -668,8 +678,10 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
     above what is north of it, a sheer drop. Plateaus walked on are tops like blocked ones, and a walkable gap in a south
     face below a top is stairs, rising with the face. Ledges don't change."""
     ledges = lay.ledges()
+    # (a boulder is a thing on the ground, not the rock's shape)
     rock = {(x, y) for y in range(lay.h) for x in range(lay.w)
-            if lay.rock(x, y) and (x, y) not in ledges and hf.cells[y][x].flat}
+            if lay.rock(x, y) and (x, y) not in ledges and hf.cells[y][x].flat
+            and not lay.objects(x, y) & {"boulder", "big_boulder"}}
     # plateaus walked on (Route 116's) are tops too
     rock |= {(x, y) for y in range(lay.h) for x in range(lay.w)
              if not lay.collision(x, y) and lay.rock_top(x, y) and (x, y) not in ledges and hf.cells[y][x].flat}
