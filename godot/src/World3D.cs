@@ -379,9 +379,9 @@ public partial class World3D : Node3D
             GroundFloor(batches, ground, heights, x, y, inside, step: ledge || blocked, rock: rockSide);
             if (rockSide) continue;
             // blocked rock (a terrace's top): its ground block is the rock, no wall box; boulders
-            // keep theirs until they have a model
+            // and rocks lying on a top keep theirs until they have a model
             if (blocked && IsRock(ground, x, y) && !MapFeatures.HasObject(grid, x, y, "boulder")
-                && !MapFeatures.HasObject(grid, x, y, "big_boulder")) continue;
+                && !MapFeatures.HasObject(grid, x, y, "big_boulder") && !MapFeatures.HasObject(grid, x, y, "rock")) continue;
             if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y)) || ledges.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
             else if (grid.CollisionAt(x, y) != 0) batches["wall"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.6f, 0)));

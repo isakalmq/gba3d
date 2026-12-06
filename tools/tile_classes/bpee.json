@@ -143,6 +143,7 @@
    "fence": { "unit": [1, 1] },
    "boulder": { "unit": [2, 2], "anchor": "corner" },
    "big_boulder": { "unit": [3, 3], "anchor": "corner" },
+   "rock": {},
    "flower_shop": { "is": "building", "size": [6, 4] },
    "briney_house": { "is": "building", "size": [5, 4] }
   },
@@ -211,7 +212,12 @@
     "0x17d": ["", "", "", "", "boulder", "boulder", "boulder", "boulder"],
     "0x17e": ["", "", "", "", "boulder", "boulder", "boulder", "boulder"],
     "0x182": ["", "", "", "", "big_boulder", "big_boulder", "big_boulder", "big_boulder"],
-    "0x184": ["", "", "", "", "big_boulder", "big_boulder", "big_boulder", "big_boulder"]
+    "0x184": ["", "", "", "", "big_boulder", "big_boulder", "big_boulder", "big_boulder"],
+    "0x0e1": ["", "", "", "", "rock", "rock", "rock", "rock"],
+    "0x093": ["", "", "", "", "", "rock", "rock", "rock"],
+    "0x094": ["", "", "", "", "rock", "", "rock", "rock"],
+    "0x09b": ["", "", "", "", "rock", "rock", "rock", "rock"],
+    "0x09c": ["", "", "", "", "rock", "rock", "rock", "rock"]
    }
   }
  },
@@ -224,19 +230,34 @@
    "as 0x07C, 0x0A9, 0x091, 0x079 and 0x0CE are): a direction, or a corner (\"ne\" outer, \"NE\"",
    "inner). West faces (0x073; Route 104's band, 0x088) rise east, east faces (0x072, 0x075)",
    "west. 0x07B (Route 104's 0x090) is a south-west outer corner, 0x07A and 0x07D south-east",
-   "ones; 0x089 is a south-west inner corner, 0x074 a south-east one."
+   "ones; 0x089 is a south-west inner corner, 0x074 a south-east one. Route 116's: 0x070 a",
+   "west face, 0x0A2 an east face, 0x078 and 0x33B south-west outer corners, 0x33C a south-east",
+   "one, 0x068 a north-west one (its high side the south-east); 0x09F, 0x1F0, 0x1F1 face south.",
+   "rock_top_metatiles: more terrace tops, by metatile: tops edged with rock (0x0B6, 0x0BE,",
+   "0x069) and tops with a rock on them (0x0E1; 0x093, 0x094, 0x09B, 0x09C, one rock).",
+   "ledge: blocked metatiles drawn as ledges, which the behaviors don't mark: per rise, as",
+   "rock_face (0x085 a west-facing ledge and 0x0FE its end rise east; 0x08D, its south-west",
+   "outer corner, rises north-east)."
   ],
   "rock_top": {
    "gTileset_General": ["0x062-0x063/3", "0x072-0x073/3"]
   },
+  "rock_top_metatiles": {
+   "gTileset_General": ["0x0B6", "0x0BE", "0x069", "0x0E1", "0x093", "0x094", "0x09B", "0x09C"]
+  },
+  "ledge": {
+   "gTileset_General": { "E": ["0x085", "0x0FE"], "ne": ["0x08D"] }
+  },
   "rock_face": {
    "gTileset_General": {
-    "E": ["0x073", "0x088"],
-    "W": ["0x072", "0x075"],
-    "ne": ["0x07B", "0x090"],
+    "E": ["0x073", "0x088", "0x070"],
+    "W": ["0x072", "0x075", "0x0A2"],
+    "ne": ["0x07B", "0x090", "0x078"],
     "nw": ["0x07A", "0x07D"],
+    "se": ["0x068"],
     "NE": ["0x089"], "NW": ["0x074"]
-   }
+   },
+   "gTileset_Rustboro": { "ne": ["0x33B"], "nw": ["0x33C"] }
   }
  }
 }

@@ -363,25 +363,37 @@ class Layout:
         rows = self.game.ground.get(ts)
         return list(rows[i]) if rows and i < len(rows) else None
 
-    def rock(self, x, y) -> bool:
-        """A blocked tile drawn as rock (most of its quadrants): part of a rock side."""
+    def rocky(self, x, y) -> bool:
+        """A tile drawn as rock (most of its quadrants), blocked or not."""
         g = self.ground(x, y)
-        return bool(self.collision(x, y) and g and g.count("rock") >= 2 and not self.water(x, y))
+        return bool(g and g.count("rock") >= 2 and not self.water(x, y))
+
+    def rock(self, x, y) -> bool:
+        """A blocked tile drawn as rock: part of a rock side."""
+        return bool(self.collision(x, y)) and self.rocky(x, y)
+
+    def _hint(self, x, y, section: str):
+        """The rules' heights.<section> entry for this tile's metatile: per tileset, either a
+        list of metatiles (True if listed) or {value: [metatiles]} (the value it is under)."""
+        mt = self.blocks[y * self.w + x] & 0x3FF
+        ts = self.primary if mt < METATILES_IN_PRIMARY else self.secondary
+        rule = self.game.rules.get("heights", {}).get(section, {}).get(ts)
+        if isinstance(rule, list):
+            return any(int(m, 16) == mt for m in rule)
+        for value, mts in (rule or {}).items():
+            if not value.startswith("_") and any(int(m, 16) == mt for m in mts):
+                return value
+        return None
 
     def rock_face(self, x, y) -> str | None:
         """Which way a rock face rises, from the rules' heights.rock_face, if they say."""
-        mt = self.blocks[y * self.w + x] & 0x3FF
-        ts, i = (self.primary, mt) if mt < METATILES_IN_PRIMARY else (self.secondary, mt - METATILES_IN_PRIMARY)
-        rule = self.game.rules.get("heights", {}).get("rock_face", {}).get(ts, {})
-        local = i if ts == self.primary else i + METATILES_IN_PRIMARY
-        for rise, mts in rule.items():
-            if not rise.startswith("_") and any(int(m, 16) == local for m in mts):
-                return rise
-        return None
+        return self._hint(x, y, "rock_face")
 
     def rock_top(self, x, y) -> bool:
-        """A rock tile drawn as a rock side's level top."""
-        return self.rock(x, y) and self.blocks[y * self.w + x] & 0x3FF in self.game.rock_tops(self.primary, self.secondary)
+        """A tile drawn as a rock side's level top (blocked, or a plateau walked on): drawn only
+        with the rules' heights.rock_top tiles, or one of their heights.rock_top_metatiles."""
+        return self.rocky(x, y) and (self.blocks[y * self.w + x] & 0x3FF in self.game.rock_tops(self.primary, self.secondary)
+                                    or bool(self._hint(x, y, "rock_top_metatiles")))
 
     def inside(self, x, y):
         return 0 <= x < self.w and 0 <= y < self.h
@@ -416,10 +428,14 @@ class Layout:
         for y in range(self.h):
             for x in range(self.w):
                 b = self.beh(x, y)
+                drawn = self._hint(x, y, "ledge")          # blocked, drawn as a ledge
                 if b in jump:
                     pieces[(x, y)] = ("straight", OPPOSITE[jump[b]])
                 elif b in outer:
                     pieces[(x, y)] = ("outer", outer[b])
+                elif drawn:
+                    pieces[(x, y)] = ("straight", drawn) if len(drawn) == 1 else \
+                        ("outer" if drawn.islower() else "inner", drawn.upper())
         # inside corners are plain blocked tiles where two runs meet at a right angle, the low
         # ground between them: a run beside it on one axis and one on the other, both rising
         # away from the corner's low side
@@ -512,9 +528,10 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
                 if (x + dx, y + dy) in trans:
                     continue                      # the line carries on as a ledge
                 # through walkable tiles (they become the slope) and past obstacles (a tree
-                # in the line), to the map's edge, water or another transition
+                # in the line), to the map's edge, water, rock (a cliff) or another transition
                 cx, cy = x + dx, y + dy
-                while lay.inside(cx, cy) and not lay.water(cx, cy) and (cx, cy) not in trans:
+                while (lay.inside(cx, cy) and not lay.water(cx, cy) and (cx, cy) not in trans
+                       and not lay.rock(cx, cy)):
                     fx, fy, bx, by = cx - DIRS[rise][0], cy - DIRS[rise][1], cx + DIRS[rise][0], cy + DIRS[rise][1]
                     if lay.walkable(cx, cy) and all(lay.inside(i, j) and lay.walkable(i, j) and not lay.water(i, j)
                                                     for i, j in ((fx, fy), (bx, by))):
@@ -618,14 +635,26 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
     an outer corner, "NE" an inner one; a mountain's west edge rises east), else north (a
     face seen from the south); one that resolves to no rise either way (a face between two
     tops of one height, one at the map's edge) is flat, at the height of the highest flat
-    next to it. Only blocked tiles that aren't ledges change."""
+    next to it. Plateaus walked on are tops like blocked ones, and a walkable gap in a south
+    face below a top is stairs, rising with the face. Ledges don't change."""
     ledges = lay.ledges()
     rock = {(x, y) for y in range(lay.h) for x in range(lay.w)
             if lay.rock(x, y) and (x, y) not in ledges and hf.cells[y][x].flat}
+    # plateaus walked on (Route 116's) are tops too
+    rock |= {(x, y) for y in range(lay.h) for x in range(lay.w)
+             if not lay.collision(x, y) and lay.rock_top(x, y) and (x, y) not in ledges and hf.cells[y][x].flat}
     tops = {p for p in rock if lay.rock_top(*p)}
     if not tops:
         return
     faces = rock - tops
+    # stairs: a walkable gap in a south face, a top straight north of it, face either side;
+    # they climb with the face
+    for y in range(lay.h):
+        for x in range(lay.w):
+            if (not lay.collision(x, y) and (x, y) not in rock and hf.cells[y][x].flat
+                    and (x, y - 1) in tops and (x - 1, y) in faces and (x + 1, y) in faces):
+                rock.add((x, y))
+                faces.add((x, y))
     region: dict[tuple[int, int], int] = {}
     regions: list[list[tuple[int, int]]] = []
     for p in sorted(tops, key=lambda p: (p[1], p[0])):
@@ -646,12 +675,17 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
 
     def below(x, y):
         """Walking south from a top over faces: the tile reached, if any faces were passed,
-        and how many rows of south face it passed (at least one: the side of a gully, its
-        corners and side faces, says nothing of how high the top is)."""
-        y0, rows = y, 0
+        and how many rows of south face it passed (at least one: corners, down the side of a
+        gully, say nothing of how high the top is). None if it goes down along a west or east
+        face (two of them in a row): the top it reaches is beside that face, not below."""
+        y0, rows, side = y, 0, 0
         y += 1
         while lay.inside(x, y) and (x, y) in faces:
-            rows += lay.rock_face(x, y) in (None, "N")
+            r = lay.rock_face(x, y)
+            side = side + 1 if r in ("E", "W") else 0
+            if side == 2:
+                return None
+            rows += r in (None, "N")
             y += 1
         return ((x, y), max(rows, 1)) if y > y0 + 1 and lay.inside(x, y) else None
 
@@ -690,23 +724,40 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
                 links.append((region[hi[0]], lo[0], 1))
 
     height: dict[int, float] = {}
-    for _ in range(len(regions) + 2):
-        changed = False
-        for k, lo, rows in links:
-            if lo in region:
-                if region[lo] == k or region[lo] not in height:
+
+    def lift() -> bool:
+        """Each top at least as high as what it stands above; False on a loop."""
+        for _ in range(len(regions) + 2):
+            changed = False
+            for k, lo, rows in links:
+                if lo in region:
+                    if region[lo] == k or region[lo] not in height:
+                        continue
+                    base = height[region[lo]]
+                elif hf.cells[lo[1]][lo[0]].flat:
+                    base = hf.cells[lo[1]][lo[0]].height
+                else:
                     continue
-                base = height[region[lo]]
-            elif hf.cells[lo[1]][lo[0]].flat:
-                base = hf.cells[lo[1]][lo[0]].height
-            else:
-                continue
-            if height.get(k, -1e9) < base + ROCK_ROW * rows:
-                height[k] = base + ROCK_ROW * rows
-                changed = True
-        if not changed:
+                if height.get(k, -1e9) < base + ROCK_ROW * rows:
+                    height[k] = base + ROCK_ROW * rows
+                    changed = True
+            if not changed:
+                return True
+        return False
+
+    looped = not lift()
+    # a top with nothing found below it, at the foot of a face rising to a top known (a
+    # mountain's east side, stepping down to the map's edge): one row below that top
+    for _ in range(len(regions)):
+        below_known = {}
+        for k, lo, rows in links:
+            if k in height and lo in region and region[lo] not in height:
+                below_known[region[lo]] = max(below_known.get(region[lo], -1e9), height[k] - ROCK_ROW * rows)
+        if not below_known:
             break
-    else:
+        height.update(below_known)
+        looped = not lift() or looped
+    if looped:
         notes.append(f"{lay.name}: rock tops that rise above each other in a loop")
     for k, mem in enumerate(regions):
         if k not in height:

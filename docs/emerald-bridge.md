@@ -293,7 +293,8 @@ tree's canopy tip drawn into the row above), so objects are tile combinations:
   and signs are one per tile. Route 104's woods (`forest`) are a small tree per tile, and
   its fence one post per tile; its boulders are 2x2 (`boulder`) and 3x3 (`big_boulder`)
   from their top-left corner. The big rocks out of the sea are drawn with the same tiles
-  as rock sides, so they are set by metatile (`objects.metatiles`).
+  as rock sides, so they are set by metatile (`objects.metatiles`). So are the rocks lying
+  on Route 116's mountain (`rock`: 0x0E1, and the 2x2 of 0x093, 0x094, 0x09B, 0x09C).
 - Where an object stands comes from the map's collision, not the rules: its footprint is
   its tiles the player can't walk on, except those it is only drawn on in the top layer
   over another object (the Mart's roof corner is blocked by the tree under it). A house's
@@ -376,7 +377,15 @@ faces don't count), and at least 1 above the foot of every side face rising towa
 outer and inner corners between them and the south faces), else north. A face that doesn't
 resolve to a rise is flat at the height of the flat beside it; where an edge face's run
 ends on a face inside the rock (a diagonal staircase of faces with no level tops between
-them), the inner one goes flat first, so the edge keeps its rise. It doesn't know rock bands seen from the
+them), the inner one goes flat first, so the edge keeps its rise. A walk south that goes
+down along a west or east face (two in a row) doesn't count: the top it reaches is beside
+the face. A top with nothing below it, at the foot of a side face rising to a known top (a
+mountain's east side stepping down to the map's edge), is one level below that top.
+Plateaus walked on (Route 116's) are tops like blocked ones, and a walkable gap in a south
+face with a top north of it (stairs, 0x0AF) climbs with the face. Tops can also be given by
+metatile (`heights.rock_top_metatiles`: tops edged with rock, or with a rock on them), and
+blocked metatiles drawn as ledges that the behaviors don't mark by `heights.ledge` (Route
+116's west-facing ledge 0x085). A ledge carried on as a slope stops at rock. It doesn't know rock bands seen from the
 side; `seed()` takes those as given transitions with their rise (Route 104's were given
 from its rock band's metatiles, and the heights around them solved).
 
