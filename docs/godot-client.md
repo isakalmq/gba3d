@@ -294,8 +294,10 @@ a blocked transition, a rock side) is a step instead, each half-tile level at th
 its side. Trees, flowers, signs and buildings stand on the height of their tile (a tree on
 the lower of its trunk tiles), and people on `HeightMap.At` under them, which is smooth
 across transitions: they walk up a slope, and a ledge hop goes from the high side down to
-the low one. `--pitch 35` tilts the camera lower, which shows the heights better than the
-game's view. Rock sides, stairs and bridges (the deck) are drawn properly next.
+the low one. A rock side (a blocked transition that isn't a ledge) gets no wall box: for
+now it is a step of rock-coloured blocks, until it has models of its own. `--pitch 35`
+tilts the camera lower, which shows the heights better than the game's view. Rock sides,
+stairs and bridges (the deck) are drawn properly next.
 
 ## Buildings
 

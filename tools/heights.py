@@ -377,13 +377,22 @@ def components(lay: Layout, barrier: set) -> tuple[list[list[int]], list[set]]:
     return comp, members
 
 
-def seed(lay: Layout, fixed: dict[tuple[int, int], float]) -> tuple[HeightFile, list[str]]:
+def seed(lay: Layout, fixed: dict[tuple[int, int], float],
+         given: dict[tuple[int, int], tuple[str, str, float]] | None = None) -> tuple[HeightFile, list[str]]:
     """A best-effort height map for a layout; `fixed` holds heights along its seams with maps
-    already done."""
+    already done. `given` adds transitions the game's behaviors don't show (rock sides,
+    stairs): (x, y) -> (kind, rise, how much it rises), kind "straight", "outer" or "inner"
+    as for ledges; the heights around them are solved with them."""
     notes = []
     pieces = lay.ledges()
     trans: dict[tuple[int, int], tuple[str, str]] = dict(pieces)
     straight = {p: r for p, (k, r) in pieces.items() if k == "straight"}
+    steps: dict[tuple[int, int], tuple[str, float]] = {}
+    for p, (k, r, amount) in (given or {}).items():
+        trans[p] = (k, r)
+        straight.pop(p, None)
+        if k == "straight":
+            steps[p] = (r, amount)
 
     # ledges whose two sides are still joined around them carry on as walkable slopes
     for _ in range(8):
@@ -414,13 +423,14 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float]) -> tuple[HeightFile, 
             break
 
     comp, members = components(lay, set(trans))
-    # each ledge or slope: the comp behind it is LEDGE above the one in front
+    # each ledge or slope: the comp behind it is LEDGE above the one in front (a given
+    # transition: its own rise)
     edges = []
-    for (x, y), rise in straight.items():
+    for (x, y), (rise, amount) in [(p, (r, LEDGE)) for p, r in straight.items()] + list(steps.items()):
         hx, hy = x + DIRS[rise][0], y + DIRS[rise][1]
         lx, ly = x - DIRS[rise][0], y - DIRS[rise][1]
         if lay.inside(hx, hy) and lay.inside(lx, ly) and comp[hy][hx] >= 0 and comp[ly][lx] >= 0:
-            edges.append((comp[hy][hx], comp[ly][lx], (x, y)))
+            edges.append((comp[hy][hx], comp[ly][lx], (x, y), amount))
     height: dict[int, float] = {}
     for (x, y), h in fixed.items():
         if lay.inside(x, y) and comp[y][x] >= 0 and comp[y][x] not in height:
@@ -433,15 +443,15 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float]) -> tuple[HeightFile, 
         changed = True
         while changed:
             changed = False
-            for hi, lo, at in edges:
+            for hi, lo, at, amount in edges:
                 if hi in height and lo not in height:
-                    height[lo] = height[hi] - LEDGE; changed = True
+                    height[lo] = height[hi] - amount; changed = True
                 elif lo in height and hi not in height:
-                    height[hi] = height[lo] + LEDGE; changed = True
-                elif hi in height and lo in height and height[hi] != height[lo] + LEDGE:
+                    height[hi] = height[lo] + amount; changed = True
+                elif hi in height and lo in height and height[hi] != height[lo] + amount:
                     if at not in conflicts:
                         conflicts.add(at)
-                        notes.append(f"{lay.name} {at}: ledge between areas at {height[hi]:g} and {height[lo]:g}")
+                        notes.append(f"{lay.name} {at}: a step of {amount:g} between areas at {height[hi]:g} and {height[lo]:g}")
     conflicts: set = set()
     propagate()
     # water lies at its lowest shore; areas reached only over water take its height

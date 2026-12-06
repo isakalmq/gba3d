@@ -355,11 +355,15 @@ where a ledge's two sides are still joined around it, its line carries on as a w
 slope through the next walkable tiles with ground in front and behind (past trees, to the
 map's edge, water or another transition); water lies at its lowest shore; everything else
 takes the height of the nearest walkable tile. It's a first guess: Route 102's needed two
-tiles fixed by hand.
+tiles fixed by hand. It doesn't know rock sides yet; `seed()` takes them as given
+transitions with their rise (Route 104's were given from its rock band's metatiles, and the
+heights around them solved).
 
 Done so far: Littleroot, Route 101, Oldale, Route 102, Route 103 and Petalburg, which are
 flat apart from ledges (Route 101 climbs 1 from Littleroot to Oldale over its two lines of
-ledges). Cliffs, stairs and bridges come next. The deck is read but not drawn yet.
+ledges), and Route 104: its beach and the sea at 0 below a rock side 1 high, with two
+stairs up to the plateau, Petalburg's height (and the area behind the plateau's ledge
+0.5 above it). The deck is read but not drawn yet.
 
 ## Data
 

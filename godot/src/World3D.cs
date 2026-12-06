@@ -70,11 +70,12 @@ public partial class World3D : Node3D
     const float MarginShade = 0.75f;
 
     /// <summary>The floor of tile (x, y): one block per quadrant in the colour of its ground
-    /// (or plain where the ground isn't known), its top at the quadrant's height.</summary>
+    /// (or plain where the ground isn't known, or rock for a rock side), its top at the
+    /// quadrant's height.</summary>
     static void GroundFloor(Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)> batches,
-                            GroundMap? ground, HeightMap heights, int x, int y, bool inside, bool step)
+                            GroundMap? ground, HeightMap heights, int x, int y, bool inside, bool step, bool rock = false)
     {
-        bool known = ground != null;
+        bool known = ground != null && !rock;
         for (int q = 0; q < 4 && known; q++) known = GroundColours.ContainsKey(ground!.At(x, y, q));
         // the blocks reach down to the lowest ground around the tile, so no gap shows at a step
         float bottom = heights.Span(x, y).Low;
@@ -87,7 +88,8 @@ public partial class World3D : Node3D
         for (int q = 0; q < 4; q++)
         {
             string name;
-            if (!known) name = inside ? "floor" : "floor_dark";
+            if (rock) name = "rock";
+            else if (!known) name = inside ? "floor" : "floor_dark";
             else
             {
                 var kind = ground!.At(x, y, q);
@@ -301,6 +303,8 @@ public partial class World3D : Node3D
         {
             ["floor"] = (new BoxMesh { Size = new Vector3(0.5f, 1, 0.5f) }, Mat(new Color(0.33f, 0.5f, 0.26f)), new()),
             ["floor_dark"] = (new BoxMesh { Size = new Vector3(0.5f, 1, 0.5f) }, Mat(new Color(0.24f, 0.38f, 0.2f)), new()),
+            // a rock side, until it has models of its own: a step of rock-coloured blocks
+            ["rock"] = (new BoxMesh { Size = new Vector3(0.5f, 1, 0.5f) }, Mat(new Color(0.56f, 0.42f, 0.4f)), new()),
             ["wall"] = (new BoxMesh { Size = new Vector3(1, 1.2f, 1) }, Mat(new Color(0.5f, 0.48f, 0.46f)), new()),
             ["water"] = (new BoxMesh { Size = new Vector3(1, 0.1f, 1) }, Mat(new Color(0.2f, 0.42f, 0.8f)), new()),
             ["door"] = (new BoxMesh { Size = new Vector3(0.9f, 1.0f, 0.2f) }, Mat(new Color(0.55f, 0.32f, 0.15f)), new()),
@@ -358,8 +362,11 @@ public partial class World3D : Node3D
             var at = new Vector3(x + 0.5f, h, y + 0.5f);
             if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.05f, 0))); continue; }
             // ledges (and rock sides) step; walkable transitions slope
-            bool step = ledges.Contains((x, y)) || grid.CollisionAt(x, y) != 0;
-            GroundFloor(batches, ground, heights, x, y, inside, step);
+            bool blocked = grid.CollisionAt(x, y) != 0, ledge = ledges.Contains((x, y));
+            // a blocked transition that isn't a ledge: a rock side (no wall box on it)
+            bool rockSide = blocked && !ledge && !heights.Cell(x, y).IsFlat;
+            GroundFloor(batches, ground, heights, x, y, inside, step: ledge || blocked, rock: rockSide);
+            if (rockSide) continue;
             if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y)) || ledges.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
             else if (grid.CollisionAt(x, y) != 0) batches["wall"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.6f, 0)));
