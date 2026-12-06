@@ -25,7 +25,8 @@ public enum GroundKind : byte
     Covered,
     /// <summary>Grass, also under flowers and tall grass (things on the ground, not ground).</summary>
     Grass,
-    /// <summary>A worn path (Oldale's and Route 101's pale paths).</summary>
+    /// <summary>A path or road, the way people walk: Oldale's and Route 101's worn paths,
+    /// Rustboro's grey road (its paving around is Stone).</summary>
     Path,
     /// <summary>Bare earth (the patch in front of Littleroot's doors).</summary>
     Dirt,

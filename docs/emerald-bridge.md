@@ -263,7 +263,7 @@ false`, and views draw their plain floor.
 
 Classified so far: the General and Petalburg tilesets, enough for Littleroot, Route 101
 and Oldale, and Rustboro's for Route 104 and Rustboro City (no unknown tiles left in
-those five). Rustboro City brought its paving and grey road (stone), Devon Corporation, its
+those five). Rustboro City brought its paving (stone) and its grey road (path), Devon Corporation, its
 grey and tan houses, the gym (General's tiles in palette 5, Petalburg's gym too), the
 fountain, railings and lamps. Route 104 brought rock (rock sides, boulders, ponds' rocky
 rims), boards (the pier, the bridges over the pond) and stone (stairs, paving). Route 115
