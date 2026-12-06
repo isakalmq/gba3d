@@ -380,8 +380,9 @@ raised from the tile classes: a blocked tile that shows rock is a rock face, unl
 terrace's level top (the rules' `heights.rock_top` tiles, in
 `tools/tile_classes/bpee.json`). Each connected top stands above the highest thing
 straight south of it through faces (the ground at the foot, or a lower top), one level per
-row of south face between them (a face two rows tall rises 2; a gully's corners and side
-faces don't count), and at least 1 above the foot of every side face rising towards it. Faces rise the way the rules'
+row of south face or outer corner rising north between them (a face two rows tall rises
+2; a diagonal staircase climbs one per outer corner; inner corners and side faces don't
+count), and at least 1 above the foot of every side face rising towards it. Faces rise the way the rules'
 `heights.rock_face` says per metatile (west faces rise east, east faces west, and the
 outer and inner corners between them and the south faces), else north. A face that doesn't
 resolve to a rise is flat at the height of the flat beside it; where an edge face's run

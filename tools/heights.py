@@ -710,8 +710,9 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
 
     def below(x, y):
         """Walking south from a top over faces: the tile reached, if any faces were passed,
-        and how many rows of south face it passed (at least one: corners, down the side of a
-        gully, say nothing of how high the top is). None if it goes down along a west or east
+        and how many rows of south face or outer corner rising north it passed (at least one:
+        inner corners, down the side of a gully, say nothing of how high the top is; an outer
+        corner is a step of a diagonal staircase). None if it goes down along a west or east
         face (two of them in a row), the top it reaches beside that face, not below, or over
         a face rising south."""
         y0, rows, side = y, 0, 0
@@ -721,7 +722,7 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
             side = side + 1 if r in ("E", "W") else 0
             if side == 2 or (r and "s" in r.lower()):
                 return None             # (a face rising south: what is south is higher)
-            rows += r in (None, "N")
+            rows += r in (None, "N", "ne", "nw")
             y += 1
         return ((x, y), max(rows, 1)) if y > y0 + 1 and lay.inside(x, y) else None
 
