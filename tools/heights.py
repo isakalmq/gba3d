@@ -7,8 +7,8 @@ A height map is a text file per map layout, bridge/data/heights/bpee/<Layout>.tx
 for Route101_Layout), kept by hand: this tool writes one only for a layout that has none
 (--seed), and never changes one that exists. The bridge embeds them (Emerald.Bridge.HeightMap).
 
-Heights are in tiles: a ledge is 0.5 high, a full rock side 1, however many rows of rock the
-game draws it with. One token per tile, rows as the map's:
+Heights are in tiles: a ledge is 0.5 high, a rock side 1 for each row of rock the game draws
+its face with. One token per tile, rows as the map's:
 
     0  1.5  -0.5     flat, at that height (ground, water, what trees and houses stand on)
     ^  v  <  >       a transition rising north, south, west, east: a ledge, a rock side,
@@ -52,6 +52,7 @@ HEIGHTS = ROOT / "bridge/data/heights/bpee"
 TILES = ROOT / "bridge/data/tiles_bpee.json"            # the ground classes (gen_tile_classes.py)
 RULES = ROOT / "tools/tile_classes/bpee.json"           # their rules, with the rock tops
 LEDGE = 0.5
+OFF_MAP_RISE = 1.0     # a run going off the map's edge: one rock level (mirrors HeightMap.cs)
 ROCK_ROW = 1.0
 METATILES_IN_PRIMARY = 512
 
@@ -164,7 +165,8 @@ def resolve(hf: HeightFile) -> dict[tuple[int, int], tuple[float, float, float, 
     takes (a..b of 0..1); None where it can't be resolved. Mirrors HeightMap.cs.
 
     A straight run walks along its rise, through transitions rising the same way, to a flat
-    tile each way: those are its heights. A corner takes the run beside it (on either side
+    tile each way: those are its heights; where it runs off the map's edge instead, that end
+    is one rock level (OFF_MAP_RISE) from the other. A corner takes the run beside it (on either side
     along one of its two ways, rising the other), else the lowest and highest flat tiles
     around it, if they differ. Then, until nothing changes: a run whose end meets another
     transition (a rock face meeting a face that turns, in a mountain) takes that tile's
@@ -198,6 +200,11 @@ def resolve(hf: HeightFile) -> dict[tuple[int, int], tuple[float, float, float, 
         if late:
             hi = hi if hi is not None else (middle(at_hi) if at_hi else None)
             lo = lo if lo is not None else (middle(at_lo) if at_lo else None)
+        # a run going off the map's edge (no flat beyond it) rises one rock level there
+        if hi is None and at_hi is None and lo is not None:
+            hi = lo + OFF_MAP_RISE
+        elif lo is None and at_lo is None and hi is not None:
+            lo = hi - OFF_MAP_RISE
         n = up + down + 1
         return None if hi is None or lo is None else (lo, hi, down / n, (down + 1) / n)
 

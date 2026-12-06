@@ -81,6 +81,15 @@ public class HeightTests
     }
 
     [Fact]
+    public void ARunGoingOffTheMapRisesOneLevel()
+    {
+        // a south face and its corner on the map's top row, the plateau above them off the map
+        var m = Of("^ nw 3\n3 3 3\n");
+        Assert.Equal((3f, 4f), (m.Span(0, 0).Low, m.Span(0, 0).High));
+        Assert.Equal((3f, 4f), (m.Span(1, 0).Low, m.Span(1, 0).High));
+    }
+
+    [Fact]
     public void Route101HasItsHeightMap()
     {
         var g = new EmeraldHost(new FakeEmerald(FakeEmerald.Route101(), (10, 4))).Grid!;

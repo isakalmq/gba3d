@@ -201,12 +201,15 @@ public sealed class HeightMap
     };
 
     /// <summary>Each transition's run, as tools/heights.py resolves it: along its rise to the
-    /// first flat tile each way, through transitions rising the same way; a corner takes the
+    /// first flat tile each way, through transitions rising the same way (where it runs off
+    /// the map's edge instead, that end is one rock level, OffMapRise, from the other); a corner takes the
     /// run beside it, else the lowest and highest flat tiles around it if they differ. Then,
     /// until nothing changes: a run whose end meets another transition (a rock face meeting
     /// one that turns, in a mountain) takes that tile's height at its middle once it is
     /// resolved, and a corner left over takes a run beside it, else the lowest and highest
     /// of the flat tiles and resolved transitions' middles around it.</summary>
+    const float OffMapRise = 1f;
+
     void Resolve()
     {
         bool InMap(int x, int y) => x >= 0 && y >= 0 && x < Width && y < Height;
@@ -233,6 +236,9 @@ public sealed class HeightMap
                 hi ??= atHi >= 0 ? Middle(atHi) : null;
                 lo ??= atLo >= 0 ? Middle(atLo) : null;
             }
+            // a run going off the map's edge (no flat beyond it) rises one rock level there
+            if (hi == null && atHi < 0 && lo is { } l0) hi = l0 + OffMapRise;
+            else if (lo == null && atLo < 0 && hi is { } h9) lo = h9 - OffMapRise;
             float n = up + down + 1;
             return hi is { } h1 && lo is { } h0 ? (h0, h1, down / n, (down + 1) / n) : null;
         }

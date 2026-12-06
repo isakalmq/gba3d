@@ -320,8 +320,8 @@ and the foot of most cliffs (all of Route 112's mountain is 3). So every map lay
 height map, a text file kept by hand: `bridge/data/heights/bpee/<Layout>.txt`
 (`Route101.txt` for `Route101_Layout`), embedded in the bridge.
 
-Heights are in tiles, in steps of 0.5: a ledge is 0.5 high, a full rock side 1, however
-many rows of rock the game draws it with. Each tile is one token:
+Heights are in tiles, in steps of 0.5: a ledge is 0.5 high, a rock side 1 for each row of
+rock the game draws its face with (the seeder's guess; adjust by hand where it looks wrong). Each tile is one token:
 
 ```
 0  1.5  -0.5     flat, at that height (ground, water, what trees and houses stand on)
@@ -331,7 +331,9 @@ nw ne sw se      an outer corner of a transition: only the diagonal side is high
 NW NE SW SE      an inner corner: both sides next to the diagonal are high
 ```
 
-A transition's heights come from the flat tiles at its low and high ends, and a run of
+A transition's heights come from the flat tiles at its low and high ends (where a run goes
+off the map's edge, that end is one level from the other: a rock face on the map's top row
+rises 1 beyond it), and a run of
 transitions shares one rise (a rock side three rows tall rising 1 climbs a third a row); a
 corner takes the run beside it. Where a run ends on another transition instead of a flat
 tile (in a mountain, a west face meeting a south face that turns), that end takes the
