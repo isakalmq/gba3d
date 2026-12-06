@@ -428,7 +428,10 @@ drop isn't only north names its edges in `heights.lip_edges` (0x0BF, a corner: n
 east), and `heights.rock_lip_metatiles` names lips drawn in the bottom layer (Fallarbor's
 0x23C, the north rim of Route 115's terraces). Route 116's
 diagonal staircase of terraces is lips. A walk south over a face rising south doesn't count.
-Blocked metatiles drawn as ledges that the behaviors don't mark are given by
+Walkable metatiles drawn with an edge along one side, the ground past it lower, are given
+by `heights.edge` per the way they rise (General's 0x002, grass with a rock rim along its
+north, and 0x0D3, the rim's west end: north-facing edges, rising south); the seeder makes
+them slopes as far as the ground either side differs, flat where it doesn't. Blocked metatiles drawn as ledges that the behaviors don't mark are given by
 `heights.ledge` (Route
 116's west-facing ledge 0x085). A ledge carried on as a slope stops at rock. It doesn't know rock bands seen from the
 side; `seed()` takes those as given transitions with their rise (Route 104's were given
