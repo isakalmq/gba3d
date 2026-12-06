@@ -52,7 +52,7 @@ HEIGHTS = ROOT / "bridge/data/heights/bpee"
 TILES = ROOT / "bridge/data/tiles_bpee.json"            # the ground classes (gen_tile_classes.py)
 RULES = ROOT / "tools/tile_classes/bpee.json"           # their rules, with the rock tops
 LEDGE = 0.5
-ROCK_SIDE = 1.0
+ROCK_ROW = 1.0
 METATILES_IN_PRIMARY = 512
 
 # rise directions as (dx, dy) towards the high side; corners are two of them
@@ -604,8 +604,9 @@ def seed(lay: Layout, fixed: dict[tuple[int, int], float],
 def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
     """Rock drawn as terraces (Route 103's mountain), seen from the south. A blocked tile
     showing rock is a rock face, unless it is a terrace's level top (the rules'
-    heights.rock_top). Each connected top is a rock side (1) above the highest thing found
-    straight south of it through faces (the ground at the foot, or a lower top). Faces then
+    heights.rock_top). Each connected top stands above the highest thing found straight
+    south of it through faces (the ground at the foot, or a lower top), one level per row of
+    face between them, and at least one above the foot of a side face rising to it. Faces then
     become transitions: rising the way the rules' heights.rock_face says (a direction, "ne"
     an outer corner, "NE" an inner one; a mountain's west edge rises east), else north (a
     face seen from the south); one that resolves to no rise either way (a face between two
@@ -637,46 +638,54 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
                     q.append(n)
 
     def below(x, y):
-        """Walking south from a top over faces: the tile reached, if any faces were passed."""
-        y0 = y
+        """Walking south from a top over faces: the tile reached, if any faces were passed,
+        and how many rows of south face it passed (at least one: the side of a gully, its
+        corners and side faces, says nothing of how high the top is)."""
+        y0, rows = y, 0
         y += 1
         while lay.inside(x, y) and (x, y) in faces:
+            rows += lay.rock_face(x, y) in (None, "N")
             y += 1
-        return (x, y) if y > y0 + 1 and lay.inside(x, y) else None
+        return ((x, y), max(rows, 1)) if y > y0 + 1 and lay.inside(x, y) else None
 
     def across(f, d):
         """From face f along direction d over the faces of its run (rising the same way):
-        the first tile that is no face, or None (the map's edge, a face rising otherwise)."""
+        the first tile that is no face and how many faces that passed (f's included), or
+        None (the map's edge, a face rising otherwise)."""
         x, y = f
         dx, dy = DIRS[d]
+        n = 1
         while True:
             x, y = x + dx, y + dy
             if not lay.inside(x, y):
                 return None
             if (x, y) not in faces:
-                return (x, y)
+                return (x, y), n
             if lay.rock_face(x, y) != lay.rock_face(*f):
                 return None
+            n += 1
 
     # what each top stands above: the thing straight south of it through faces, and the low
     # side of every face rising towards it (a west face's foot, an east face's)
-    links: list[tuple[int, tuple[int, int]]] = []
+    # (how many face rows between them: a rock face rises one level per row)
+    links: list[tuple[int, tuple[int, int], int]] = []
     for k, mem in enumerate(regions):
         for x, y in mem:
             b = below(x, y)
             if b is not None:
-                links.append((k, b))
+                links.append((k, *b))
     for f in sorted(faces):
         r = lay.rock_face(*f)
         if r and len(r) == 1:
             hi, lo = across(f, r.upper()), across(f, OPPOSITE[r.upper()])
-            if hi in region and lo is not None:
-                links.append((region[hi], lo))
+            if hi and hi[0] in region and lo is not None:
+                # a side face's width says nothing of its height: count it as one row
+                links.append((region[hi[0]], lo[0], 1))
 
     height: dict[int, float] = {}
     for _ in range(len(regions) + 2):
         changed = False
-        for k, lo in links:
+        for k, lo, rows in links:
             if lo in region:
                 if region[lo] == k or region[lo] not in height:
                     continue
@@ -685,8 +694,8 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
                 base = hf.cells[lo[1]][lo[0]].height
             else:
                 continue
-            if height.get(k, -1e9) < base + ROCK_SIDE:
-                height[k] = base + ROCK_SIDE
+            if height.get(k, -1e9) < base + ROCK_ROW * rows:
+                height[k] = base + ROCK_ROW * rows
                 changed = True
         if not changed:
             break
