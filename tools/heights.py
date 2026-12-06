@@ -782,10 +782,12 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
     tops = {p for p in rock if lay.rock_top(*p)}
     if not tops:
         return
-    # walkable tiles the rules give a rock face's rise are slopes up it (Route 115's 0x233)
+    # walkable tiles the rules give a rock face's rise are slopes up it (Route 115's 0x233),
+    # and a door into the rock is part of its face (Route 115's cave, in a south face)
     rock |= {(x, y) for y in range(lay.h) for x in range(lay.w)
              if not lay.collision(x, y) and (x, y) not in rock and lay.rocky(x, y)
-             and lay.rock_face(x, y) and (x, y) not in ledges and hf.cells[y][x].flat}
+             and (lay.rock_face(x, y) or "DOOR" in lay.beh(x, y))
+             and (x, y) not in ledges and hf.cells[y][x].flat}
     faces = rock - tops
     # stairs: a walkable gap in a south face (one tile or more wide), a top (or more stairs:
     # a flight two rows long) straight north of each tile, face either side; they climb with
@@ -934,12 +936,6 @@ def raise_rock(lay: Layout, hf: HeightFile, notes: list[str]) -> None:
             continue
         for x, y in mem:
             hf.cells[y][x] = Cell(height=height[k])
-    # a door into the rock (Route 115's cave) stands at the height of the top in front of it
-    for y in range(lay.h - 1):
-        for x in range(lay.w):
-            if ((x, y) not in rock and lay.walkable(x, y) and lay.rocky(x, y) and "DOOR" in lay.beh(x, y)
-                    and (x, y + 1) in tops and hf.cells[y + 1][x].flat):
-                hf.cells[y][x] = Cell(height=hf.cells[y + 1][x].height)
     # a thing standing on a top (Route 115's sign): blocked, not rock, with tops beside it
     # and no ground off the rock, stands at the height of those tops
     for y in range(lay.h):
