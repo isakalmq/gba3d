@@ -8,6 +8,7 @@
 // Command line (after `--`):
 //   --rom PATH [--save PATH] [--state PATH]   run a ROM (without --rom: the built-in demo)
 //   --3d [--zoom F]                           start in the 3D view (zoom: camera distance, mouse wheel)
+//   --no-minimap                              hide the 2D minimap in the 3D view (F2 toggles)
 //   --portrait                                stack the view above the GBA screen, for vertical video (F4 toggles)
 //   --player-model NAME                       force a player model from assets/quaternius_characters
 //   --gender 0|1                              demo only: play as the boy (0) or the girl (1)
@@ -32,7 +33,7 @@ public partial class Main : Node
     ColorRect _fade = null!;
     GbaScreen _gba = null!;
     SubViewportContainer? _view3d;
-    bool _use3d, _portrait;
+    bool _use3d, _portrait, _hideMinimap;
     BoxContainer _root = null!;
     VBoxContainer _side = null!;
     Hud _hud = null!;
@@ -119,6 +120,7 @@ public partial class Main : Node
         _hud = new Hud { Name = "Hud", Session = _session, Main = this, SizeFlagsVertical = Control.SizeFlags.ExpandFill };
         side.AddChild(_hud);
 
+        _hideMinimap = args.ContainsKey("no-minimap");
         SetPortrait(args.ContainsKey("portrait"));
         SetView(args.ContainsKey("3d"));
     }
@@ -195,6 +197,11 @@ public partial class Main : Node
             SetView(!_use3d);
             GetViewport().SetInputAsHandled();
         }
+        else if (ev is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F2 })
+        {
+            _hideMinimap = !_hideMinimap;
+            GetViewport().SetInputAsHandled();
+        }
         else if (ev is InputEventKey { Pressed: true, Echo: false, PhysicalKeycode: Key.F4 })
         {
             SetPortrait(!_portrait);
@@ -209,7 +216,7 @@ public partial class Main : Node
         bool screen = _session.Snapshot.Mode == Mode.Screen;
         _bigScreen.Visible = _backdrop.Visible = screen;
         if (screen && _bigScreen.Texture == null) _bigScreen.Texture = _gba.Screen;
-        _map.Visible = !screen;
+        _map.Visible = !screen && !(_use3d && _hideMinimap);   // in 2D the map is the view itself
         var fade = _session.Snapshot.Fade;
         _fade.Visible = fade.Amount > 0 && !screen;
         _fade.Color = new Color(fade.R / 255f, fade.G / 255f, fade.B / 255f, fade.Amount);
