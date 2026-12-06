@@ -346,6 +346,7 @@ Arguments after `--`:
 | `--save PATH` | battery save (created if missing) |
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
 | `--3d` | start in the 3D view |
+| `--portrait` | stack the view above the GBA screen (vertical video); F4 toggles |
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
@@ -356,7 +357,7 @@ Arguments after `--`:
 Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
 Select, A/S are L/R, all passed straight to the game. Right-click an NPC or tile next to
 the player to talk to it, Space advances text, 0–9 answers a menu, Tab toggles 4× speed,
-F3 switches 2D/3D, and the mouse wheel zooms the 3D camera.
+F3 switches 2D/3D, F4 switches the portrait layout, and the mouse wheel zooms the 3D camera.
 
 Headless screenshot (as used for the images above):
 
