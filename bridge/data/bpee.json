@@ -617,6 +617,1770 @@
   "gTileset_Unused2": {
    "addr": 138279596,
    "size": 24
+  },
+  "PetalburgCity_Layout": {
+   "addr": 138282276,
+   "size": 0
+  },
+  "SlateportCity_Layout": {
+   "addr": 138287108,
+   "size": 0
+  },
+  "MauvilleCity_Layout": {
+   "addr": 138288740,
+   "size": 0
+  },
+  "RustboroCity_Layout": {
+   "addr": 138293572,
+   "size": 0
+  },
+  "FortreeCity_Layout": {
+   "addr": 138295204,
+   "size": 0
+  },
+  "LilycoveCity_Layout": {
+   "addr": 138301636,
+   "size": 0
+  },
+  "MossdeepCity_Layout": {
+   "addr": 138308068,
+   "size": 0
+  },
+  "SootopolisCity_Layout": {
+   "addr": 138315300,
+   "size": 0
+  },
+  "EverGrandeCity_Layout": {
+   "addr": 138321732,
+   "size": 0
+  },
+  "LittlerootTown_Layout": {
+   "addr": 138322564,
+   "size": 0
+  },
+  "OldaleTown_Layout": {
+   "addr": 138323396,
+   "size": 0
+  },
+  "DewfordTown_Layout": {
+   "addr": 138324228,
+   "size": 0
+  },
+  "LavaridgeTown_Layout": {
+   "addr": 138325060,
+   "size": 0
+  },
+  "FallarborTown_Layout": {
+   "addr": 138325892,
+   "size": 0
+  },
+  "VerdanturfTown_Layout": {
+   "addr": 138326724,
+   "size": 0
+  },
+  "PacifidlogTown_Layout": {
+   "addr": 138328356,
+   "size": 0
+  },
+  "Route101_Layout": {
+   "addr": 138329188,
+   "size": 0
+  },
+  "Route102_Layout": {
+   "addr": 138331220,
+   "size": 0
+  },
+  "Route103_Layout": {
+   "addr": 138334772,
+   "size": 0
+  },
+  "Route104_Layout": {
+   "addr": 138341204,
+   "size": 0
+  },
+  "Route105_Layout": {
+   "addr": 138347636,
+   "size": 0
+  },
+  "Route106_Layout": {
+   "addr": 138350868,
+   "size": 0
+  },
+  "Route107_Layout": {
+   "addr": 138353300,
+   "size": 0
+  },
+  "Route108_Layout": {
+   "addr": 138355732,
+   "size": 0
+  },
+  "Route109_Layout": {
+   "addr": 138360804,
+   "size": 0
+  },
+  "Route110_Layout": {
+   "addr": 138368836,
+   "size": 0
+  },
+  "Route111_Layout": {
+   "addr": 138380068,
+   "size": 0
+  },
+  "Route112_Layout": {
+   "addr": 138384900,
+   "size": 0
+  },
+  "Route113_Layout": {
+   "addr": 138388932,
+   "size": 0
+  },
+  "Route114_Layout": {
+   "addr": 138395364,
+   "size": 0
+  },
+  "Route115_Layout": {
+   "addr": 138401796,
+   "size": 0
+  },
+  "Route116_Layout": {
+   "addr": 138405828,
+   "size": 0
+  },
+  "Route117_Layout": {
+   "addr": 138408260,
+   "size": 0
+  },
+  "Route118_Layout": {
+   "addr": 138411492,
+   "size": 0
+  },
+  "Route119_Layout": {
+   "addr": 138422724,
+   "size": 0
+  },
+  "Route120_Layout": {
+   "addr": 138430756,
+   "size": 0
+  },
+  "Route121_Layout": {
+   "addr": 138433988,
+   "size": 0
+  },
+  "Route122_Layout": {
+   "addr": 138437220,
+   "size": 0
+  },
+  "Route123_Layout": {
+   "addr": 138442852,
+   "size": 0
+  },
+  "Route124_Layout": {
+   "addr": 138455684,
+   "size": 0
+  },
+  "Route125_Layout": {
+   "addr": 138462116,
+   "size": 0
+  },
+  "Route126_Layout": {
+   "addr": 138474948,
+   "size": 0
+  },
+  "Route127_Layout": {
+   "addr": 138487780,
+   "size": 0
+  },
+  "Route128_Layout": {
+   "addr": 138497412,
+   "size": 0
+  },
+  "Route129_Layout": {
+   "addr": 138503844,
+   "size": 0
+  },
+  "Route130_MirageIsland_Layout": {
+   "addr": 138510276,
+   "size": 0
+  },
+  "Route131_Layout": {
+   "addr": 138515108,
+   "size": 0
+  },
+  "Route132_Layout": {
+   "addr": 138521540,
+   "size": 0
+  },
+  "Route133_Layout": {
+   "addr": 138527972,
+   "size": 0
+  },
+  "Route134_Layout": {
+   "addr": 138534404,
+   "size": 0
+  },
+  "Underwater_Route126_Layout": {
+   "addr": 138547236,
+   "size": 0
+  },
+  "Underwater_Route127_Layout": {
+   "addr": 138560068,
+   "size": 0
+  },
+  "Underwater_Route128_Layout": {
+   "addr": 138569700,
+   "size": 0
+  },
+  "LittlerootTown_BrendansHouse_1F_Layout": {
+   "addr": 138569932,
+   "size": 0
+  },
+  "LittlerootTown_BrendansHouse_2F_Layout": {
+   "addr": 138570108,
+   "size": 0
+  },
+  "LittlerootTown_MaysHouse_1F_Layout": {
+   "addr": 138570340,
+   "size": 0
+  },
+  "LittlerootTown_MaysHouse_2F_Layout": {
+   "addr": 138570516,
+   "size": 0
+  },
+  "LittlerootTown_ProfessorBirchsLab_Layout": {
+   "addr": 138570888,
+   "size": 0
+  },
+  "House1_Layout": {
+   "addr": 138571100,
+   "size": 0
+  },
+  "House2_Layout": {
+   "addr": 138571308,
+   "size": 0
+  },
+  "PokemonCenter_1F_Layout": {
+   "addr": 138571592,
+   "size": 0
+  },
+  "PokemonCenter_2F_Layout": {
+   "addr": 138571904,
+   "size": 0
+  },
+  "Mart_Layout": {
+   "addr": 138572112,
+   "size": 0
+  },
+  "House3_Layout": {
+   "addr": 138572304,
+   "size": 0
+  },
+  "DewfordTown_Gym_Layout": {
+   "addr": 138573344,
+   "size": 0
+  },
+  "DewfordTown_Hall_Layout": {
+   "addr": 138573684,
+   "size": 0
+  },
+  "House4_Layout": {
+   "addr": 138573896,
+   "size": 0
+  },
+  "LavaridgeTown_HerbShop_Layout": {
+   "addr": 138574104,
+   "size": 0
+  },
+  "LavaridgeTown_Gym_1F_Layout": {
+   "addr": 138574784,
+   "size": 0
+  },
+  "LavaridgeTown_Gym_B1F_Layout": {
+   "addr": 138575464,
+   "size": 0
+  },
+  "LavaridgeTown_PokemonCenter_1F_Layout": {
+   "addr": 138575748,
+   "size": 0
+  },
+  "FallarborTown_LeftoverRSContestLobby_Layout": {
+   "addr": 138575992,
+   "size": 0
+  },
+  "FallarborTown_LeftoverRSContestHall_Layout": {
+   "addr": 138576780,
+   "size": 0
+  },
+  "LilycoveCity_House2_Layout": {
+   "addr": 138576940,
+   "size": 0
+  },
+  "UnusedContestRoom1_Layout": {
+   "addr": 138576976,
+   "size": 0
+  },
+  "VerdanturfTown_WandasHouse_Layout": {
+   "addr": 138577280,
+   "size": 0
+  },
+  "PacifidlogTown_House1_Layout": {
+   "addr": 138577492,
+   "size": 0
+  },
+  "PacifidlogTown_House2_Layout": {
+   "addr": 138577704,
+   "size": 0
+  },
+  "PetalburgCity_Gym_Layout": {
+   "addr": 138579752,
+   "size": 0
+  },
+  "HouseWithBed_Layout": {
+   "addr": 138579944,
+   "size": 0
+  },
+  "SlateportCity_SternsShipyard_1F_Layout": {
+   "addr": 138580608,
+   "size": 0
+  },
+  "SlateportCity_SternsShipyard_2F_Layout": {
+   "addr": 138581152,
+   "size": 0
+  },
+  "UnusedContestRoom2_Layout": {
+   "addr": 138581188,
+   "size": 0
+  },
+  "UnusedContestRoom3_Layout": {
+   "addr": 138581224,
+   "size": 0
+  },
+  "SlateportCity_PokemonFanClub_Layout": {
+   "addr": 138581564,
+   "size": 0
+  },
+  "SlateportCity_OceanicMuseum_1F_Layout": {
+   "addr": 138581956,
+   "size": 0
+  },
+  "SlateportCity_OceanicMuseum_2F_Layout": {
+   "addr": 138582348,
+   "size": 0
+  },
+  "Harbor_Layout": {
+   "addr": 138583100,
+   "size": 0
+  },
+  "MauvilleCity_Gym_Layout": {
+   "addr": 138583552,
+   "size": 0
+  },
+  "MauvilleCity_BikeShop_Layout": {
+   "addr": 138583800,
+   "size": 0
+  },
+  "MauvilleCity_GameCorner_Layout": {
+   "addr": 138584316,
+   "size": 0
+  },
+  "RustboroCity_DevonCorp_1F_Layout": {
+   "addr": 138584692,
+   "size": 0
+  },
+  "RustboroCity_DevonCorp_2F_Layout": {
+   "addr": 138585068,
+   "size": 0
+  },
+  "RustboroCity_Gym_Layout": {
+   "addr": 138585540,
+   "size": 0
+  },
+  "RustboroCity_PokemonSchool_Layout": {
+   "addr": 138585836,
+   "size": 0
+  },
+  "RustboroCity_House_Layout": {
+   "addr": 138586084,
+   "size": 0
+  },
+  "RustboroCity_House1_Layout": {
+   "addr": 138586324,
+   "size": 0
+  },
+  "RustboroCity_CuttersHouse_Layout": {
+   "addr": 138586556,
+   "size": 0
+  },
+  "FortreeCity_House1_Layout": {
+   "addr": 138586684,
+   "size": 0
+  },
+  "FortreeCity_Gym_Layout": {
+   "addr": 138587716,
+   "size": 0
+  },
+  "FortreeCity_House2_Layout": {
+   "addr": 138587844,
+   "size": 0
+  },
+  "Route104_MrBrineysHouse_Layout": {
+   "addr": 138588092,
+   "size": 0
+  },
+  "LilycoveCity_LilycoveMuseum_1F_Layout": {
+   "addr": 138588712,
+   "size": 0
+  },
+  "LilycoveCity_LilycoveMuseum_2F_Layout": {
+   "addr": 138589316,
+   "size": 0
+  },
+  "LilycoveCity_ContestLobby_Layout": {
+   "addr": 138590092,
+   "size": 0
+  },
+  "LilycoveCity_ContestHall_Layout": {
+   "addr": 138593492,
+   "size": 0
+  },
+  "LilycoveCity_PokemonTrainerFanClub_Layout": {
+   "addr": 138593860,
+   "size": 0
+  },
+  "MossdeepCity_Gym_Layout": {
+   "addr": 138595764,
+   "size": 0
+  },
+  "SootopolisCity_Gym_1F_Layout": {
+   "addr": 138596680,
+   "size": 0
+  },
+  "SootopolisCity_Gym_B1F_Layout": {
+   "addr": 138597596,
+   "size": 0
+  },
+  "EverGrandeCity_SidneysRoom_Layout": {
+   "addr": 138597992,
+   "size": 0
+  },
+  "EverGrandeCity_PhoebesRoom_Layout": {
+   "addr": 138598388,
+   "size": 0
+  },
+  "EverGrandeCity_GlaciasRoom_Layout": {
+   "addr": 138598784,
+   "size": 0
+  },
+  "EverGrandeCity_DrakesRoom_Layout": {
+   "addr": 138599180,
+   "size": 0
+  },
+  "EverGrandeCity_ChampionsRoom_Layout": {
+   "addr": 138599552,
+   "size": 0
+  },
+  "EverGrandeCity_ShortHall_Layout": {
+   "addr": 138599872,
+   "size": 0
+  },
+  "Route104_PrettyPetalFlowerShop_Layout": {
+   "addr": 138600176,
+   "size": 0
+  },
+  "CableCarStation_Layout": {
+   "addr": 138600520,
+   "size": 0
+  },
+  "Route114_FossilManiacsHouse_Layout": {
+   "addr": 138600712,
+   "size": 0
+  },
+  "Route114_FossilManiacsTunnel_Layout": {
+   "addr": 138601420,
+   "size": 0
+  },
+  "Route114_LanettesHouse_Layout": {
+   "addr": 138601628,
+   "size": 0
+  },
+  "Route116_TunnelersRestHouse_Layout": {
+   "addr": 138601840,
+   "size": 0
+  },
+  "Route117_PokemonDayCare_Layout": {
+   "addr": 138602088,
+   "size": 0
+  },
+  "Route121_SafariZoneEntrance_Layout": {
+   "addr": 138602624,
+   "size": 0
+  },
+  "MeteorFalls_1F_1R_Layout": {
+   "addr": 138605176,
+   "size": 0
+  },
+  "MeteorFalls_1F_2R_Layout": {
+   "addr": 138607128,
+   "size": 0
+  },
+  "MeteorFalls_B1F_1R_Layout": {
+   "addr": 138609364,
+   "size": 0
+  },
+  "MeteorFalls_B1F_2R_Layout": {
+   "addr": 138609792,
+   "size": 0
+  },
+  "RusturfTunnel_Layout": {
+   "addr": 138611552,
+   "size": 0
+  },
+  "Underwater_SootopolisCity_Layout": {
+   "addr": 138611984,
+   "size": 0
+  },
+  "DesertRuins_Layout": {
+   "addr": 138613140,
+   "size": 0
+  },
+  "GraniteCave_1F_Layout": {
+   "addr": 138614432,
+   "size": 0
+  },
+  "GraniteCave_B1F_Layout": {
+   "addr": 138616128,
+   "size": 0
+  },
+  "GraniteCave_B2F_Layout": {
+   "addr": 138617824,
+   "size": 0
+  },
+  "PetalburgWoods_Layout": {
+   "addr": 138622080,
+   "size": 0
+  },
+  "MtChimney_Layout": {
+   "addr": 138625872,
+   "size": 0
+  },
+  "MtPyre_1F_Layout": {
+   "addr": 138626740,
+   "size": 0
+  },
+  "MtPyre_2F_Layout": {
+   "addr": 138627112,
+   "size": 0
+  },
+  "MtPyre_3F_Layout": {
+   "addr": 138627484,
+   "size": 0
+  },
+  "MtPyre_4F_Layout": {
+   "addr": 138627856,
+   "size": 0
+  },
+  "MtPyre_5F_Layout": {
+   "addr": 138628228,
+   "size": 0
+  },
+  "MtPyre_6F_Layout": {
+   "addr": 138628600,
+   "size": 0
+  },
+  "AquaHideout_1F_Layout": {
+   "addr": 138630312,
+   "size": 0
+  },
+  "AquaHideout_B1F_Layout": {
+   "addr": 138632792,
+   "size": 0
+  },
+  "AquaHideout_B2F_Layout": {
+   "addr": 138634456,
+   "size": 0
+  },
+  "Underwater_SeafloorCavern_Layout": {
+   "addr": 138634740,
+   "size": 0
+  },
+  "SeafloorCavern_Entrance_Layout": {
+   "addr": 138635572,
+   "size": 0
+  },
+  "SeafloorCavern_Room1_Layout": {
+   "addr": 138636444,
+   "size": 0
+  },
+  "SeafloorCavern_Room2_Layout": {
+   "addr": 138636908,
+   "size": 0
+  },
+  "SeafloorCavern_Room3_Layout": {
+   "addr": 138637484,
+   "size": 0
+  },
+  "SeafloorCavern_Room4_Layout": {
+   "addr": 138638200,
+   "size": 0
+  },
+  "SeafloorCavern_Room5_Layout": {
+   "addr": 138639032,
+   "size": 0
+  },
+  "SeafloorCavern_Room6_Layout": {
+   "addr": 138640168,
+   "size": 0
+  },
+  "SeafloorCavern_Room7_Layout": {
+   "addr": 138641352,
+   "size": 0
+  },
+  "SeafloorCavern_Room8_Layout": {
+   "addr": 138641692,
+   "size": 0
+  },
+  "SeafloorCavern_Room9_Layout": {
+   "addr": 138644208,
+   "size": 0
+  },
+  "CaveOfOrigin_Entrance_Layout": {
+   "addr": 138645228,
+   "size": 0
+  },
+  "CaveOfOrigin_1F_Layout": {
+   "addr": 138646320,
+   "size": 0
+  },
+  "CaveOfOrigin_UnusedRubySapphireMap1_Layout": {
+   "addr": 138647412,
+   "size": 0
+  },
+  "CaveOfOrigin_UnusedRubySapphireMap2_Layout": {
+   "addr": 138648328,
+   "size": 0
+  },
+  "CaveOfOrigin_UnusedRubySapphireMap3_Layout": {
+   "addr": 138649160,
+   "size": 0
+  },
+  "CaveOfOrigin_B1F_Layout": {
+   "addr": 138649916,
+   "size": 0
+  },
+  "VictoryRoad_1F_Layout": {
+   "addr": 138654088,
+   "size": 0
+  },
+  "ShoalCave_LowTideEntranceRoom_Layout": {
+   "addr": 138656572,
+   "size": 0
+  },
+  "ShoalCave_LowTideInnerRoom_Layout": {
+   "addr": 138660100,
+   "size": 0
+  },
+  "ShoalCave_LowTideStairsRoom_Layout": {
+   "addr": 138660764,
+   "size": 0
+  },
+  "ShoalCave_LowTideLowerRoom_Layout": {
+   "addr": 138661664,
+   "size": 0
+  },
+  "ShoalCave_HighTideEntranceRoom_Layout": {
+   "addr": 138664148,
+   "size": 0
+  },
+  "ShoalCave_HighTideInnerRoom_Layout": {
+   "addr": 138667676,
+   "size": 0
+  },
+  "UnusedCave1_Layout": {
+   "addr": 138667712,
+   "size": 0
+  },
+  "UnusedCave2_Layout": {
+   "addr": 138667748,
+   "size": 0
+  },
+  "UnusedCave3_Layout": {
+   "addr": 138667784,
+   "size": 0
+  },
+  "UnusedCave4_Layout": {
+   "addr": 138667820,
+   "size": 0
+  },
+  "UnusedCave5_Layout": {
+   "addr": 138667856,
+   "size": 0
+  },
+  "UnusedCave6_Layout": {
+   "addr": 138667892,
+   "size": 0
+  },
+  "UnusedCave7_Layout": {
+   "addr": 138667928,
+   "size": 0
+  },
+  "UnusedCave8_Layout": {
+   "addr": 138667964,
+   "size": 0
+  },
+  "UnusedCave9_Layout": {
+   "addr": 138668000,
+   "size": 0
+  },
+  "UnusedCave10_Layout": {
+   "addr": 138668036,
+   "size": 0
+  },
+  "UnusedCave11_Layout": {
+   "addr": 138668072,
+   "size": 0
+  },
+  "UnusedCave12_Layout": {
+   "addr": 138668108,
+   "size": 0
+  },
+  "UnusedCave13_Layout": {
+   "addr": 138668144,
+   "size": 0
+  },
+  "UnusedCave14_Layout": {
+   "addr": 138668180,
+   "size": 0
+  },
+  "NewMauville_Entrance_Layout": {
+   "addr": 138668376,
+   "size": 0
+  },
+  "NewMauville_Inside_Layout": {
+   "addr": 138671772,
+   "size": 0
+  },
+  "AbandonedShip_Deck_Layout": {
+   "addr": 138672772,
+   "size": 0
+  },
+  "AbandonedShip_Corridors_1F_Layout": {
+   "addr": 138673236,
+   "size": 0
+  },
+  "AbandonedShip_Rooms_1F_Layout": {
+   "addr": 138673880,
+   "size": 0
+  },
+  "AbandonedShip_Corridors_B1F_Layout": {
+   "addr": 138674172,
+   "size": 0
+  },
+  "AbandonedShip_Rooms_B1F_Layout": {
+   "addr": 138674636,
+   "size": 0
+  },
+  "AbandonedShip_Rooms2_B1F_Layout": {
+   "addr": 138674956,
+   "size": 0
+  },
+  "AbandonedShip_Underwater1_Layout": {
+   "addr": 138675116,
+   "size": 0
+  },
+  "AbandonedShip_Room_B1F_Layout": {
+   "addr": 138675292,
+   "size": 0
+  },
+  "AbandonedShip_Rooms2_1F_Layout": {
+   "addr": 138675632,
+   "size": 0
+  },
+  "AbandonedShip_CaptainsOffice_Layout": {
+   "addr": 138675792,
+   "size": 0
+  },
+  "AbandonedShip_Underwater2_Layout": {
+   "addr": 138676120,
+   "size": 0
+  },
+  "SecretBase_RedCave1_Layout": {
+   "addr": 138676352,
+   "size": 0
+  },
+  "SecretBase_BrownCave1_Layout": {
+   "addr": 138676584,
+   "size": 0
+  },
+  "SecretBase_BlueCave1_Layout": {
+   "addr": 138676816,
+   "size": 0
+  },
+  "SecretBase_YellowCave1_Layout": {
+   "addr": 138677048,
+   "size": 0
+  },
+  "SecretBase_Tree1_Layout": {
+   "addr": 138677280,
+   "size": 0
+  },
+  "SecretBase_Shrub1_Layout": {
+   "addr": 138677512,
+   "size": 0
+  },
+  "SecretBase_RedCave2_Layout": {
+   "addr": 138677768,
+   "size": 0
+  },
+  "SecretBase_BrownCave2_Layout": {
+   "addr": 138678052,
+   "size": 0
+  },
+  "SecretBase_BlueCave2_Layout": {
+   "addr": 138678296,
+   "size": 0
+  },
+  "SecretBase_YellowCave2_Layout": {
+   "addr": 138678580,
+   "size": 0
+  },
+  "SecretBase_Tree2_Layout": {
+   "addr": 138678836,
+   "size": 0
+  },
+  "SecretBase_Shrub2_Layout": {
+   "addr": 138679080,
+   "size": 0
+  },
+  "SecretBase_RedCave3_Layout": {
+   "addr": 138679352,
+   "size": 0
+  },
+  "SecretBase_BrownCave3_Layout": {
+   "addr": 138679716,
+   "size": 0
+  },
+  "SecretBase_BlueCave3_Layout": {
+   "addr": 138680088,
+   "size": 0
+  },
+  "SecretBase_YellowCave3_Layout": {
+   "addr": 138680384,
+   "size": 0
+  },
+  "SecretBase_Tree3_Layout": {
+   "addr": 138680688,
+   "size": 0
+  },
+  "SecretBase_Shrub3_Layout": {
+   "addr": 138681008,
+   "size": 0
+  },
+  "SecretBase_RedCave4_Layout": {
+   "addr": 138681312,
+   "size": 0
+  },
+  "SecretBase_BrownCave4_Layout": {
+   "addr": 138681680,
+   "size": 0
+  },
+  "SecretBase_BlueCave4_Layout": {
+   "addr": 138682020,
+   "size": 0
+  },
+  "SecretBase_YellowCave4_Layout": {
+   "addr": 138682416,
+   "size": 0
+  },
+  "SecretBase_Tree4_Layout": {
+   "addr": 138682840,
+   "size": 0
+  },
+  "SecretBase_Shrub4_Layout": {
+   "addr": 138683180,
+   "size": 0
+  },
+  "BattleColosseum_2P_Layout": {
+   "addr": 138683464,
+   "size": 0
+  },
+  "TradeCenter_Layout": {
+   "addr": 138683712,
+   "size": 0
+  },
+  "RecordCorner_Layout": {
+   "addr": 138684144,
+   "size": 0
+  },
+  "BattleColosseum_4P_Layout": {
+   "addr": 138684428,
+   "size": 0
+  },
+  "ContestHall_Layout": {
+   "addr": 138684792,
+   "size": 0
+  },
+  "UnusedContestHall1_Layout": {
+   "addr": 138684828,
+   "size": 0
+  },
+  "UnusedContestHall2_Layout": {
+   "addr": 138684864,
+   "size": 0
+  },
+  "UnusedContestHall3_Layout": {
+   "addr": 138684900,
+   "size": 0
+  },
+  "UnusedContestHall4_Layout": {
+   "addr": 138684936,
+   "size": 0
+  },
+  "UnusedContestHall5_Layout": {
+   "addr": 138684972,
+   "size": 0
+  },
+  "UnusedContestHall6_Layout": {
+   "addr": 138685008,
+   "size": 0
+  },
+  "ContestHallBeauty_Layout": {
+   "addr": 138685372,
+   "size": 0
+  },
+  "ContestHallTough_Layout": {
+   "addr": 138685736,
+   "size": 0
+  },
+  "ContestHallCool_Layout": {
+   "addr": 138686100,
+   "size": 0
+  },
+  "ContestHallSmart_Layout": {
+   "addr": 138686464,
+   "size": 0
+  },
+  "ContestHallCute_Layout": {
+   "addr": 138686828,
+   "size": 0
+  },
+  "InsideOfTruck_Layout": {
+   "addr": 138686912,
+   "size": 0
+  },
+  "SafariZone_Northwest_Layout": {
+   "addr": 138690144,
+   "size": 0
+  },
+  "SafariZone_North_Layout": {
+   "addr": 138693376,
+   "size": 0
+  },
+  "SafariZone_Southwest_Layout": {
+   "addr": 138696608,
+   "size": 0
+  },
+  "SafariZone_South_Layout": {
+   "addr": 138699840,
+   "size": 0
+  },
+  "UnusedOutdoorArea_Layout": {
+   "addr": 138702888,
+   "size": 0
+  },
+  "Route109_SeashoreHouse_Layout": {
+   "addr": 138703220,
+   "size": 0
+  },
+  "Route110_TrickHouseEntrance_Layout": {
+   "addr": 138703444,
+   "size": 0
+  },
+  "Route110_TrickHouseEnd_Layout": {
+   "addr": 138703668,
+   "size": 0
+  },
+  "Route110_TrickHouseCorridor_Layout": {
+   "addr": 138704420,
+   "size": 0
+  },
+  "Route110_TrickHousePuzzle1_Layout": {
+   "addr": 138705112,
+   "size": 0
+  },
+  "Route110_TrickHousePuzzle2_Layout": {
+   "addr": 138705804,
+   "size": 0
+  },
+  "Route110_TrickHousePuzzle3_Layout": {
+   "addr": 138706496,
+   "size": 0
+  },
+  "Route110_TrickHousePuzzle4_Layout": {
+   "addr": 138707188,
+   "size": 0
+  },
+  "Route110_TrickHousePuzzle5_Layout": {
+   "addr": 138707880,
+   "size": 0
+  },
+  "Route110_TrickHousePuzzle6_Layout": {
+   "addr": 138708572,
+   "size": 0
+  },
+  "Route110_TrickHousePuzzle7_Layout": {
+   "addr": 138709264,
+   "size": 0
+  },
+  "Route110_TrickHousePuzzle8_Layout": {
+   "addr": 138709956,
+   "size": 0
+  },
+  "FortreeCity_DecorationShop_Layout": {
+   "addr": 138710084,
+   "size": 0
+  },
+  "Route110_SeasideCyclingRoadEntrance_Layout": {
+   "addr": 138710296,
+   "size": 0
+  },
+  "LilycoveCity_DepartmentStore_1F_Layout": {
+   "addr": 138710616,
+   "size": 0
+  },
+  "LilycoveCity_DepartmentStore_2F_Layout": {
+   "addr": 138710936,
+   "size": 0
+  },
+  "LilycoveCity_DepartmentStore_3F_Layout": {
+   "addr": 138711256,
+   "size": 0
+  },
+  "LilycoveCity_DepartmentStore_4F_Layout": {
+   "addr": 138711576,
+   "size": 0
+  },
+  "LilycoveCity_DepartmentStore_5F_Layout": {
+   "addr": 138711896,
+   "size": 0
+  },
+  "LilycoveCity_DepartmentStoreRooftop_Layout": {
+   "addr": 138712360,
+   "size": 0
+  },
+  "Route130_Layout": {
+   "addr": 138718792,
+   "size": 0
+  },
+  "BattleFrontier_BattleTowerLobby_Layout": {
+   "addr": 138719324,
+   "size": 0
+  },
+  "BattleFrontier_OutsideWest_Layout": {
+   "addr": 138727420,
+   "size": 0
+  },
+  "BattleElevator_Layout": {
+   "addr": 138727524,
+   "size": 0
+  },
+  "BattleFrontier_BattleTowerCorridor_Layout": {
+   "addr": 138727728,
+   "size": 0
+  },
+  "BattleFrontier_BattleTowerBattleRoom_Layout": {
+   "addr": 138727940,
+   "size": 0
+  },
+  "RustboroCity_DevonCorp_3F_Layout": {
+   "addr": 138728316,
+   "size": 0
+  },
+  "EverGrandeCity_PokemonLeague_1F_Layout": {
+   "addr": 138728804,
+   "size": 0
+  },
+  "Route119_WeatherInstitute_1F_Layout": {
+   "addr": 138729356,
+   "size": 0
+  },
+  "Route119_WeatherInstitute_2F_Layout": {
+   "addr": 138729828,
+   "size": 0
+  },
+  "LilycoveCity_DepartmentStoreElevator_Layout": {
+   "addr": 138729920,
+   "size": 0
+  },
+  "Underwater_Route124_Layout": {
+   "addr": 138742752,
+   "size": 0
+  },
+  "MossdeepCity_SpaceCenter_1F_Layout": {
+   "addr": 138743104,
+   "size": 0
+  },
+  "MossdeepCity_SpaceCenter_2F_Layout": {
+   "addr": 138743456,
+   "size": 0
+  },
+  "SSTidalCorridor_Layout": {
+   "addr": 138743956,
+   "size": 0
+  },
+  "SSTidalLowerDeck_Layout": {
+   "addr": 138744432,
+   "size": 0
+  },
+  "SSTidalRooms_Layout": {
+   "addr": 138745760,
+   "size": 0
+  },
+  "IslandCave_Layout": {
+   "addr": 138746916,
+   "size": 0
+  },
+  "AncientTomb_Layout": {
+   "addr": 138748072,
+   "size": 0
+  },
+  "Underwater_Route134_Layout": {
+   "addr": 138748464,
+   "size": 0
+  },
+  "Underwater_SealedChamber_Layout": {
+   "addr": 138750608,
+   "size": 0
+  },
+  "SealedChamber_OuterRoom_Layout": {
+   "addr": 138751608,
+   "size": 0
+  },
+  "VictoryRoad_B1F_Layout": {
+   "addr": 138754492,
+   "size": 0
+  },
+  "VictoryRoad_B2F_Layout": {
+   "addr": 138757376,
+   "size": 0
+  },
+  "Route104_Prototype_Layout": {
+   "addr": 138757412,
+   "size": 0
+  },
+  "GraniteCave_StevensRoom_Layout": {
+   "addr": 138757864,
+   "size": 0
+  },
+  "AbandonedShip_HiddenFloorCorridors_Layout": {
+   "addr": 138758184,
+   "size": 0
+  },
+  "SouthernIsland_Exterior_Layout": {
+   "addr": 138760196,
+   "size": 0
+  },
+  "SouthernIsland_Interior_Layout": {
+   "addr": 138761524,
+   "size": 0
+  },
+  "JaggedPass_Layout": {
+   "addr": 138764316,
+   "size": 0
+  },
+  "FieryPath_Layout": {
+   "addr": 138767008,
+   "size": 0
+  },
+  "RustboroCity_Flat2_1F_Layout": {
+   "addr": 138767292,
+   "size": 0
+  },
+  "RustboroCity_Flat2_2F_Layout": {
+   "addr": 138767576,
+   "size": 0
+  },
+  "RustboroCity_Flat2_3F_Layout": {
+   "addr": 138767860,
+   "size": 0
+  },
+  "SootopolisCity_LotadAndSeedotHouse_Layout": {
+   "addr": 138768004,
+   "size": 0
+  },
+  "EverGrandeCity_HallOfFame_Layout": {
+   "addr": 138768548,
+   "size": 0
+  },
+  "LilycoveCity_CoveLilyMotel_1F_Layout": {
+   "addr": 138768796,
+   "size": 0
+  },
+  "LilycoveCity_CoveLilyMotel_2F_Layout": {
+   "addr": 138769044,
+   "size": 0
+  },
+  "Route124_DivingTreasureHuntersHouse_Layout": {
+   "addr": 138769256,
+   "size": 0
+  },
+  "MtPyre_Exterior_Layout": {
+   "addr": 138773164,
+   "size": 0
+  },
+  "MtPyre_Summit_Layout": {
+   "addr": 138776896,
+   "size": 0
+  },
+  "SealedChamber_InnerRoom_Layout": {
+   "addr": 138777896,
+   "size": 0
+  },
+  "MossdeepCity_GameCorner_1F_Layout": {
+   "addr": 138778168,
+   "size": 0
+  },
+  "MossdeepCity_GameCorner_B1F_Layout": {
+   "addr": 138778416,
+   "size": 0
+  },
+  "SootopolisCity_House1_Layout": {
+   "addr": 138778560,
+   "size": 0
+  },
+  "SootopolisCity_House2_Layout": {
+   "addr": 138778704,
+   "size": 0
+  },
+  "SootopolisCity_House3_Layout": {
+   "addr": 138778848,
+   "size": 0
+  },
+  "AbandonedShip_HiddenFloorRooms_Layout": {
+   "addr": 138780200,
+   "size": 0
+  },
+  "ScorchedSlab_Layout": {
+   "addr": 138780832,
+   "size": 0
+  },
+  "CaveOfOrigin_Unused_B4F_Lava_Layout": {
+   "addr": 138781588,
+   "size": 0
+  },
+  "RustboroCity_Flat1_1F_Layout": {
+   "addr": 138781844,
+   "size": 0
+  },
+  "RustboroCity_Flat1_2F_Layout": {
+   "addr": 138782100,
+   "size": 0
+  },
+  "EverGrandeCity_Hall4_Layout": {
+   "addr": 138782880,
+   "size": 0
+  },
+  "AquaHideout_UnusedRubyMap1_Layout": {
+   "addr": 138784592,
+   "size": 0
+  },
+  "AquaHideout_UnusedRubyMap2_Layout": {
+   "addr": 138787600,
+   "size": 0
+  },
+  "AquaHideout_UnusedRubyMap3_Layout": {
+   "addr": 138789264,
+   "size": 0
+  },
+  "Route131_SkyPillar_Layout": {
+   "addr": 138794096,
+   "size": 0
+  },
+  "SkyPillar_Entrance_Layout": {
+   "addr": 138794776,
+   "size": 0
+  },
+  "SkyPillar_Outside_Layout": {
+   "addr": 138796096,
+   "size": 0
+  },
+  "SkyPillar_1F_Layout": {
+   "addr": 138796520,
+   "size": 0
+  },
+  "SkyPillar_2F_Layout": {
+   "addr": 138796944,
+   "size": 0
+  },
+  "SkyPillar_3F_Layout": {
+   "addr": 138797368,
+   "size": 0
+  },
+  "SkyPillar_4F_Layout": {
+   "addr": 138797792,
+   "size": 0
+  },
+  "SeafloorCavern_Room9_Lava_Layout": {
+   "addr": 138800308,
+   "size": 0
+  },
+  "MossdeepCity_StevensHouse_Layout": {
+   "addr": 138800516,
+   "size": 0
+  },
+  "ShoalCave_LowTideIceRoom_Layout": {
+   "addr": 138801748,
+   "size": 0
+  },
+  "SafariZone_RestHouse_Layout": {
+   "addr": 138801960,
+   "size": 0
+  },
+  "SkyPillar_5F_Layout": {
+   "addr": 138802384,
+   "size": 0
+  },
+  "SkyPillar_Top_Layout": {
+   "addr": 138803712,
+   "size": 0
+  },
+  "BattleFrontier_BattleDomeLobby_Layout": {
+   "addr": 138804528,
+   "size": 0
+  },
+  "BattleFrontier_BattleDomeCorridor_Layout": {
+   "addr": 138805232,
+   "size": 0
+  },
+  "BattleFrontier_BattleDomePreBattleRoom_Layout": {
+   "addr": 138805408,
+   "size": 0
+  },
+  "BattleFrontier_BattleDomeBattleRoom_Layout": {
+   "addr": 138805840,
+   "size": 0
+  },
+  "MagmaHideout_1F_Layout": {
+   "addr": 138808684,
+   "size": 0
+  },
+  "MagmaHideout_2F_1R_Layout": {
+   "addr": 138811292,
+   "size": 0
+  },
+  "MagmaHideout_2F_2R_Layout": {
+   "addr": 138814068,
+   "size": 0
+  },
+  "MagmaHideout_3F_1R_Layout": {
+   "addr": 138815444,
+   "size": 0
+  },
+  "MagmaHideout_3F_2R_Layout": {
+   "addr": 138816292,
+   "size": 0
+  },
+  "MagmaHideout_4F_Layout": {
+   "addr": 138819628,
+   "size": 0
+  },
+  "BattleFrontier_BattlePalaceLobby_Layout": {
+   "addr": 138820260,
+   "size": 0
+  },
+  "BattleFrontier_BattlePalaceCorridor_Layout": {
+   "addr": 138820768,
+   "size": 0
+  },
+  "BattleFrontier_BattlePalaceBattleRoom_Layout": {
+   "addr": 138821100,
+   "size": 0
+  },
+  "BattleFrontier_OutsideEast_Layout": {
+   "addr": 138831500,
+   "size": 0
+  },
+  "BattleFrontier_BattleFactoryLobby_Layout": {
+   "addr": 138831988,
+   "size": 0
+  },
+  "BattleFrontier_BattleFactoryPreBattleRoom_Layout": {
+   "addr": 138832496,
+   "size": 0
+  },
+  "BattleFrontier_BattleFactoryBattleRoom_Layout": {
+   "addr": 138832840,
+   "size": 0
+  },
+  "BattleFrontier_BattlePikeLobby_Layout": {
+   "addr": 138833160,
+   "size": 0
+  },
+  "BattleFrontier_BattlePikeCorridor_Layout": {
+   "addr": 138833416,
+   "size": 0
+  },
+  "BattleFrontier_BattlePikeThreePathRoom_Layout": {
+   "addr": 138833736,
+   "size": 0
+  },
+  "BattleFrontier_BattlePikeRoomNormal_Layout": {
+   "addr": 138833912,
+   "size": 0
+  },
+  "BattleFrontier_BattlePikeRoomFinal_Layout": {
+   "addr": 138834024,
+   "size": 0
+  },
+  "BattleFrontier_BattleArenaLobby_Layout": {
+   "addr": 138834472,
+   "size": 0
+  },
+  "BattleFrontier_BattleArenaCorridor_Layout": {
+   "addr": 138835008,
+   "size": 0
+  },
+  "BattleFrontier_BattleArenaBattleRoom_Layout": {
+   "addr": 138835392,
+   "size": 0
+  },
+  "SootopolisCity_LegendsBattle_Layout": {
+   "addr": 138842624,
+   "size": 0
+  },
+  "BattleFrontier_BattlePikeRoomWildMons_Layout": {
+   "addr": 138843016,
+   "size": 0
+  },
+  "BattleFrontier_BattlePikeRoomUnused_Layout": {
+   "addr": 138843052,
+   "size": 0
+  },
+  "BattleFrontier_BattlePyramidLobby_Layout": {
+   "addr": 138843624,
+   "size": 0
+  },
+  "BattleFrontier_BattlePyramidFloor_Layout": {
+   "addr": 138843784,
+   "size": 0
+  },
+  "BattlePyramidSquare01_Layout": {
+   "addr": 138843944,
+   "size": 0
+  },
+  "BattlePyramidSquare02_Layout": {
+   "addr": 138844104,
+   "size": 0
+  },
+  "BattlePyramidSquare03_Layout": {
+   "addr": 138844264,
+   "size": 0
+  },
+  "BattlePyramidSquare04_Layout": {
+   "addr": 138844424,
+   "size": 0
+  },
+  "BattlePyramidSquare05_Layout": {
+   "addr": 138844584,
+   "size": 0
+  },
+  "BattlePyramidSquare06_Layout": {
+   "addr": 138844744,
+   "size": 0
+  },
+  "BattlePyramidSquare07_Layout": {
+   "addr": 138844904,
+   "size": 0
+  },
+  "BattlePyramidSquare08_Layout": {
+   "addr": 138845064,
+   "size": 0
+  },
+  "BattlePyramidSquare09_Layout": {
+   "addr": 138845224,
+   "size": 0
+  },
+  "BattlePyramidSquare10_Layout": {
+   "addr": 138845384,
+   "size": 0
+  },
+  "BattlePyramidSquare11_Layout": {
+   "addr": 138845544,
+   "size": 0
+  },
+  "BattlePyramidSquare12_Layout": {
+   "addr": 138845704,
+   "size": 0
+  },
+  "BattlePyramidSquare13_Layout": {
+   "addr": 138845864,
+   "size": 0
+  },
+  "BattlePyramidSquare14_Layout": {
+   "addr": 138846024,
+   "size": 0
+  },
+  "BattlePyramidSquare15_Layout": {
+   "addr": 138846184,
+   "size": 0
+  },
+  "BattlePyramidSquare16_Layout": {
+   "addr": 138846344,
+   "size": 0
+  },
+  "BattleFrontier_BattlePyramidTop_Layout": {
+   "addr": 138847940,
+   "size": 0
+  },
+  "MagmaHideout_3F_3R_Layout": {
+   "addr": 138849556,
+   "size": 0
+  },
+  "MagmaHideout_2F_3R_Layout": {
+   "addr": 138851868,
+   "size": 0
+  },
+  "MirageTower_1F_Layout": {
+   "addr": 138852616,
+   "size": 0
+  },
+  "MirageTower_2F_Layout": {
+   "addr": 138853364,
+   "size": 0
+  },
+  "MirageTower_3F_Layout": {
+   "addr": 138854112,
+   "size": 0
+  },
+  "BattleTentLobby_Layout": {
+   "addr": 138854404,
+   "size": 0
+  },
+  "BattleTentCorridor_Layout": {
+   "addr": 138854516,
+   "size": 0
+  },
+  "BattleTentBattleRoom_Layout": {
+   "addr": 138854728,
+   "size": 0
+  },
+  "VerdanturfTown_BattleTentBattleRoom_Layout": {
+   "addr": 138854996,
+   "size": 0
+  },
+  "MirageTower_4F_Layout": {
+   "addr": 138855288,
+   "size": 0
+  },
+  "DesertUnderpass_Layout": {
+   "addr": 138861716,
+   "size": 0
+  },
+  "BattleFrontier_BattleTowerMultiPartnerRoom_Layout": {
+   "addr": 138862380,
+   "size": 0
+  },
+  "BattleFrontier_BattleTowerMultiCorridor_Layout": {
+   "addr": 138862584,
+   "size": 0
+  },
+  "Route111_NoMirageTower_Layout": {
+   "addr": 138873816,
+   "size": 0
+  },
+  "UnionRoom_Layout": {
+   "addr": 138874208,
+   "size": 0
+  },
+  "SafariZone_Northeast_Layout": {
+   "addr": 138877440,
+   "size": 0
+  },
+  "SafariZone_Southeast_Layout": {
+   "addr": 138880672,
+   "size": 0
+  },
+  "BattleFrontier_RankingHall_Layout": {
+   "addr": 138882296,
+   "size": 0
+  },
+  "BattleFrontier_Lounge1_Layout": {
+   "addr": 138882536,
+   "size": 0
+  },
+  "BattleFrontier_ExchangeServiceCorner_Layout": {
+   "addr": 138882900,
+   "size": 0
+  },
+  "BattleFrontier_ReceptionGate_Layout": {
+   "addr": 138883184,
+   "size": 0
+  },
+  "ArtisanCave_B1F_Layout": {
+   "addr": 138888184,
+   "size": 0
+  },
+  "ArtisanCave_1F_Layout": {
+   "addr": 138889140,
+   "size": 0
+  },
+  "FarawayIsland_Entrance_Layout": {
+   "addr": 138892300,
+   "size": 0
+  },
+  "FarawayIsland_Interior_Layout": {
+   "addr": 138893840,
+   "size": 0
+  },
+  "BirthIsland_Exterior_Layout": {
+   "addr": 138895672,
+   "size": 0
+  },
+  "IslandHarbor_Layout": {
+   "addr": 138896148,
+   "size": 0
+  },
+  "Underwater_MarineCave_Layout": {
+   "addr": 138896580,
+   "size": 0
+  },
+  "MarineCave_Entrance_Layout": {
+   "addr": 138897412,
+   "size": 0
+  },
+  "TerraCave_Entrance_Layout": {
+   "addr": 138898244,
+   "size": 0
+  },
+  "TerraCave_End_Layout": {
+   "addr": 138899896,
+   "size": 0
+  },
+  "Underwater_Route105_Layout": {
+   "addr": 138906328,
+   "size": 0
+  },
+  "Underwater_Route125_Layout": {
+   "addr": 138912760,
+   "size": 0
+  },
+  "Underwater_Route129_Layout": {
+   "addr": 138919192,
+   "size": 0
+  },
+  "MarineCave_End_Layout": {
+   "addr": 138920844,
+   "size": 0
+  },
+  "TrainerHill_Entrance_Layout": {
+   "addr": 138921524,
+   "size": 0
+  },
+  "TrainerHill_1F_Layout": {
+   "addr": 138922228,
+   "size": 0
+  },
+  "TrainerHill_2F_Layout": {
+   "addr": 138922932,
+   "size": 0
+  },
+  "TrainerHill_3F_Layout": {
+   "addr": 138923636,
+   "size": 0
+  },
+  "TrainerHill_4F_Layout": {
+   "addr": 138924340,
+   "size": 0
+  },
+  "TrainerHill_Roof_Layout": {
+   "addr": 138925172,
+   "size": 0
+  },
+  "AlteringCave_Layout": {
+   "addr": 138926740,
+   "size": 0
+  },
+  "NavelRock_Exterior_Layout": {
+   "addr": 138927780,
+   "size": 0
+  },
+  "NavelRock_Entrance_Layout": {
+   "addr": 138929156,
+   "size": 0
+  },
+  "NavelRock_Top_Layout": {
+   "addr": 138930588,
+   "size": 0
+  },
+  "NavelRock_Bottom_Layout": {
+   "addr": 138931588,
+   "size": 0
+  },
+  "NavelRock_LadderRoom1_Layout": {
+   "addr": 138931764,
+   "size": 0
+  },
+  "NavelRock_LadderRoom2_Layout": {
+   "addr": 138931940,
+   "size": 0
+  },
+  "NavelRock_B1F_Layout": {
+   "addr": 138932480,
+   "size": 0
+  },
+  "NavelRock_Fork_Layout": {
+   "addr": 138937156,
+   "size": 0
+  },
+  "BattleFrontier_Lounge2_Layout": {
+   "addr": 138937368,
+   "size": 0
+  },
+  "BattleFrontier_ScottsHouse_Layout": {
+   "addr": 138937496,
+   "size": 0
+  },
+  "MeteorFalls_StevensCave_Layout": {
+   "addr": 138939448,
+   "size": 0
+  },
+  "LittlerootTown_ProfessorBirchsLabWithTable_Layout": {
+   "addr": 138939820,
+   "size": 0
+  },
+  "SkyPillar_1F_Clean_Layout": {
+   "addr": 138940244,
+   "size": 0
+  },
+  "SkyPillar_2F_Clean_Layout": {
+   "addr": 138940668,
+   "size": 0
+  },
+  "SkyPillar_3F_Clean_Layout": {
+   "addr": 138941092,
+   "size": 0
+  },
+  "SkyPillar_4F_Clean_Layout": {
+   "addr": 138941516,
+   "size": 0
+  },
+  "SkyPillar_5F_Clean_Layout": {
+   "addr": 138941940,
+   "size": 0
+  },
+  "SkyPillar_Top_Clean_Layout": {
+   "addr": 138943268,
+   "size": 0
+  },
+  "SootopolisCity_MysteryEventsHouse_1F_Layout": {
+   "addr": 138943476,
+   "size": 0
+  },
+  "SootopolisCity_MysteryEventsHouse_B1F_Layout": {
+   "addr": 138943724,
+   "size": 0
+  },
+  "SootopolisCity_MysteryEventsHouse_1F_StairsUnblocked_Layout": {
+   "addr": 138943932,
+   "size": 0
   }
  },
  "constants": {

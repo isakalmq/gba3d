@@ -13,7 +13,9 @@
 // animated Quaternius characters (CC0) chosen by sprite in
 // Characters.cs, or capsules for sprites without one. Right-click an adjacent NPC or tile to interact.
 // Tiles come from MapGrid (rebuilt when Host.GridVersion changes), people from
-// Presentation tracks.
+// Presentation tracks. Heights come from the map's height map (HeightMap, kept by hand per
+// layout in bridge/data/heights): the ground is drawn per half-tile at its height, sloping
+// over walkable transitions and stepping at ledges, and props and people stand on it.
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
 using System.Collections.Generic;
@@ -40,7 +42,9 @@ public partial class World3D : Node3D
     int _builtVersion = -1;
 
     /// <summary>Camera tilt below the horizon; the GBA is top-down, so fairly steep.</summary>
-    const float CameraPitchDeg = 60f;
+    public const float DefaultPitchDeg = 60f;
+    /// <summary>The camera's tilt (--pitch): lower shows heights better.</summary>
+    public float PitchDeg { get; set; } = DefaultPitchDeg;
     const float HopHeight = 0.75f;
     const float CameraFovDeg = 40f;
     /// <summary>The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.</summary>
@@ -65,31 +69,58 @@ public partial class World3D : Node3D
     };
     const float MarginShade = 0.75f;
 
-    /// <summary>The floor of tile (x, y): one block per quadrant in the colour of its ground,
-    /// or one plain block where the ground isn't known.</summary>
+    /// <summary>The floor of tile (x, y): one block per quadrant in the colour of its ground
+    /// (or plain where the ground isn't known), its top at the quadrant's height.</summary>
     static void GroundFloor(Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)> batches,
-                            GroundMap ground, int x, int y, Vector3 at, bool inside)
+                            GroundMap? ground, HeightMap heights, int x, int y, bool inside, bool step)
     {
-        bool known = true;
-        for (int q = 0; q < 4 && known; q++) known = GroundColours.ContainsKey(ground.At(x, y, q));
-        if (!known)
+        bool known = ground != null;
+        for (int q = 0; q < 4 && known; q++) known = GroundColours.ContainsKey(ground!.At(x, y, q));
+        // the blocks reach down to the lowest ground around the tile, so no gap shows at a step
+        float bottom = heights.Span(x, y).Low;
+        foreach (var d in G.Dirs)
         {
-            batches[inside ? "floor" : "floor_dark"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.1f, 0)));
-            return;
+            var (dx, dy) = G.Vec(d);
+            bottom = Mathf.Min(bottom, heights.Span(x + dx, y + dy).Low);
         }
+        bottom -= 0.2f;
         for (int q = 0; q < 4; q++)
         {
-            var kind = ground.At(x, y, q);
-            string name = $"ground_{kind}{(inside ? "" : "_dark")}";
-            if (!batches.TryGetValue(name, out var b))
+            string name;
+            if (!known) name = inside ? "floor" : "floor_dark";
+            else
             {
-                var c = GroundColours[kind];
-                if (!inside) c = new Color(c.R * MarginShade, c.G * MarginShade, c.B * MarginShade);
-                batches[name] = b = (new BoxMesh { Size = new Vector3(0.5f, 0.2f, 0.5f) }, Mat(c), new());
+                var kind = ground!.At(x, y, q);
+                name = $"ground_{kind}{(inside ? "" : "_dark")}";
+                if (!batches.ContainsKey(name))
+                {
+                    var c = GroundColours[kind];
+                    if (!inside) c = new Color(c.R * MarginShade, c.G * MarginShade, c.B * MarginShade);
+                    batches[name] = (new BoxMesh { Size = new Vector3(0.5f, 1, 0.5f) }, Mat(c), new());
+                }
             }
-            var off = new Vector3((q & 1) * 0.5f - 0.25f, -0.1f, (q >> 1) * 0.5f - 0.25f);
-            b.xf.Add(new Transform3D(Basis.Identity, at + off));
+            float cx = x + (q & 1) * 0.5f + 0.25f, cz = y + (q >> 1) * 0.5f + 0.25f;
+            var (top, gx, gz) = QuarterTop(heights, x, y, q, step);
+            float t = Mathf.Max(top - bottom, 0.05f);
+            // a sheared block: its top slopes with the ground, its sides stay upright
+            var basis = new Basis(new Vector3(1, gx, 0), new Vector3(0, t, 0), new Vector3(0, gz, 1));
+            batches[name].xf.Add(new Transform3D(basis, new Vector3(cx, top - t / 2, cz)));
         }
+    }
+
+    /// <summary>The top of quadrant q of tile (x, y): its height at the quadrant's middle and
+    /// how it slopes (dh/dx, dh/dz). A step (a ledge) is level on either side, high on its
+    /// high side.</summary>
+    static (float h, float gx, float gz) QuarterTop(HeightMap hm, int x, int y, int q, bool step)
+    {
+        var c = hm.Cell(x, y);
+        if (c.IsFlat) return (c.Height, 0, 0);
+        float fx = (q & 1) * 0.5f + 0.25f, fy = (q >> 1) * 0.5f + 0.25f;
+        var (lo, hi, a, b) = hm.Span(x, y);
+        if (step) return (lo + (hi - lo) * (HeightMap.Progress(c, fx, fy) > 0.5f ? b : a), 0, 0);
+        const float E = 0.05f;
+        float px = x + fx, pz = y + fy;
+        return (hm.At(px, pz), (hm.At(px + E, pz) - hm.At(px - E, pz)) / (2 * E), (hm.At(px, pz + E) - hm.At(px, pz - E)) / (2 * E));
     }
 
     public override void _Ready()
@@ -113,8 +144,6 @@ public partial class World3D : Node3D
         _tiles = new Node3D { Name = "Tiles" };
         AddChild(_tiles);
     }
-
-    static float FloorHeight(int elev) => elev is 0 or 15 ? 0 : (elev - 3) * 0.5f;
 
     // -- props: our overworld models (tools/blender/overworld) and, for grass, the Kenney
     //    Nature Kit (CC0, see assets/kenney_nature/License.txt). Names are paths under assets/.
@@ -270,8 +299,8 @@ public partial class World3D : Node3D
         // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
         var batches = new Dictionary<string, (Mesh mesh, Material? mat, List<Transform3D> xf)>
         {
-            ["floor"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.33f, 0.5f, 0.26f)), new()),
-            ["floor_dark"] = (new BoxMesh { Size = new Vector3(1, 0.2f, 1) }, Mat(new Color(0.24f, 0.38f, 0.2f)), new()),
+            ["floor"] = (new BoxMesh { Size = new Vector3(0.5f, 1, 0.5f) }, Mat(new Color(0.33f, 0.5f, 0.26f)), new()),
+            ["floor_dark"] = (new BoxMesh { Size = new Vector3(0.5f, 1, 0.5f) }, Mat(new Color(0.24f, 0.38f, 0.2f)), new()),
             ["wall"] = (new BoxMesh { Size = new Vector3(1, 1.2f, 1) }, Mat(new Color(0.5f, 0.48f, 0.46f)), new()),
             ["water"] = (new BoxMesh { Size = new Vector3(1, 0.1f, 1) }, Mat(new Color(0.2f, 0.42f, 0.8f)), new()),
             ["door"] = (new BoxMesh { Size = new Vector3(0.9f, 1.0f, 0.2f) }, Mat(new Color(0.55f, 0.32f, 0.15f)), new()),
@@ -295,6 +324,8 @@ public partial class World3D : Node3D
         var features = MapFeatures.Find(grid, Margin);
         // the ground per half-tile (the GBA's 8x8 tiles): grass, paths, dirt...
         var ground = GroundMap.Build(grid, Margin);
+        // how high it is (the map's height map, or the game's elevations)
+        var heights = _heights = HeightMap.Build(grid);
         // tiles a building model stands on, its roof row included: no boxes or tufts there
         var underHouse = new HashSet<(int, int)>();
         // ledge tiles: a ridge piece instead of a wall box (dressed below)
@@ -317,16 +348,18 @@ public partial class World3D : Node3D
             if (!defined)
             {
                 // outside the buffer the game draws the border block; give border trees ground to stand on
-                if (tree) batches["floor_dark"].xf.Add(new Transform3D(Basis.Identity, new Vector3(x + 0.5f, -0.1f, y + 0.5f)));
+                if (tree) GroundFloor(batches, null, heights, x, y, false, false);
                 continue;
             }
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
             int beh = grid.BehaviorAtMap(x, y);
             string name = d.MbNames.TryGetValue(beh, out var n) ? n : "";
-            float h = FloorHeight(grid.ElevationAt(x, y));
+            float h = heights.Tile(x, y);
             var at = new Vector3(x + 0.5f, h, y + 0.5f);
             if (d.Surfable.Contains(beh)) { batches["water"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, -0.05f, 0))); continue; }
-            GroundFloor(batches, ground, x, y, at, inside);
+            // ledges (and rock sides) step; walkable transitions slope
+            bool step = ledges.Contains((x, y)) || grid.CollisionAt(x, y) != 0;
+            GroundFloor(batches, ground, heights, x, y, inside, step);
             if (tree || MapFeatures.IsSignTile(grid, x, y) || underHouse.Contains((x, y)) || ledges.Contains((x, y))) continue;   // dressed below
             if (name.Contains("DOOR")) batches["door"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.5f, 0.4f)));
             else if (grid.CollisionAt(x, y) != 0) batches["wall"].xf.Add(new Transform3D(Basis.Identity, at + new Vector3(0, 0.6f, 0)));
@@ -341,7 +374,7 @@ public partial class World3D : Node3D
         foreach (var f in features)
         {
             int x = f.X, y = f.Y;
-            float h = grid.DefinedAt(x, y) ? FloorHeight(grid.ElevationAt(x, y)) : 0;
+            float h = heights.Tile(x, y);
             var centre = new Vector3(x + 0.5f, h, y + 0.5f);
             switch (f.Kind)
             {
@@ -350,7 +383,8 @@ public partial class World3D : Node3D
                     // a GBA tree is 2x2 tiles; stand it between the two trunk tiles, slightly
                     // back, one of the two looks, at any turn (it is round) and a slightly
                     // varied size
-                    var at = new Vector3(x + 1f + (Hash(x, y, 1) - 0.5f) * 0.1f, h, y + 0.35f);
+                    // on the lower of its two trunk tiles, so it doesn't float where they differ
+                    var at = new Vector3(x + 1f + (Hash(x, y, 1) - 0.5f) * 0.1f, Mathf.Min(h, heights.Tile(x + 1, y)), y + 0.35f);
                     Prop(TreeModels[Hash(x, y, 2) < 0.5f ? 0 : 1], Place(at, Hash(x, y, 3) * Mathf.Tau, TreeScale + (Hash(x, y, 4) - 0.5f) * TreeScaleJitter));
                     break;
                 }
@@ -371,7 +405,7 @@ public partial class World3D : Node3D
                     // May's house is Brendan's mirrored (Godot flips culling for that)
                     var (bw, bh) = MapFeatures.BlockSize(f.Kind);
                     int front = y + bh - 1;
-                    float fh = grid.DefinedAt(x + bw / 2, front) ? FloorHeight(grid.ElevationAt(x + bw / 2, front)) : 0;
+                    float fh = heights.Tile(x + bw / 2, front);
                     var basis = f.Mirrored ? Basis.FromScale(new Vector3(-1, 1, 1)) : Basis.Identity;
                     var (model, dir) = f.Kind switch
                     {
@@ -385,9 +419,15 @@ public partial class World3D : Node3D
                     break;
                 }
                 case FeatureKind.Ledge:
-                    // the kit's pieces stand on the tile's centre and drop south; turn them to the ledge's drop
-                    Prop(LedgePiece(f.Ledge), new Transform3D(new Basis(Vector3.Up, Yaw(f.Facing)), centre));
+                {
+                    // the kit's pieces stand on the tile's centre on the low side and drop south, a
+                    // step of half a tile; turn them to the ledge's drop and stretch them to its rise
+                    var (lo, hi, _, _) = heights.Span(x, y);
+                    float rise = hi > lo ? (hi - lo) / 0.5f : 1;
+                    var basis = new Basis(Vector3.Up, Yaw(f.Facing)).Scaled(new Vector3(1, rise, 1));
+                    Prop(LedgePiece(f.Ledge), new Transform3D(basis, new Vector3(x + 0.5f, lo, y + 0.5f)));
                     break;
+                }
                 case FeatureKind.TallGrass:
                     for (int i = 0; i < 3; i++)
                     {
@@ -410,6 +450,10 @@ public partial class World3D : Node3D
     }
 
     readonly Dictionary<string, Transform3D> _propLocal = new();
+    HeightMap? _heights;
+
+    /// <summary>The ground's height at map position (x, y), tile (x, y) spanning [x, x+1].</summary>
+    float GroundAt(float x, float y) => _heights?.At(x, y) ?? 0;
     /// <summary>Our trees are modelled at their size in tiles (a canopy 2.1 across); forests
     /// stand 2 tiles apart, so they are drawn at about that size, with a small jitter
     /// (0.92-1.02), which keeps their canopies closed.</summary>
@@ -491,7 +535,8 @@ public partial class World3D : Node3D
 
             p.Root.Visible = t.Visible;
             var pos = t.At(frame);
-            float h = host.Grid is { } g ? FloorHeight(g.ElevationAt(Mathf.RoundToInt(pos.X), Mathf.RoundToInt(pos.Y))) : 0;
+            // the ground under them: smooth over slopes, and down a ledge as they hop it
+            float h = GroundAt(pos.X + 0.5f, pos.Y + 0.5f);
             // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
             // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
             p.Root.Position = new Vector3(pos.X + 0.5f, h + t.Hop(frame) * HopHeight, pos.Y + 0.5f);
@@ -512,7 +557,7 @@ public partial class World3D : Node3D
         if (pres.Player is { } pl)
         {
             var at = pl.At(frame);
-            var target = new Vector3(at.X + 0.5f, 0.5f, at.Y + 0.5f);
+            var target = new Vector3(at.X + 0.5f, 0.5f + GroundAt(at.X + 0.5f, at.Y + 0.5f), at.Y + 0.5f);
             _camera.Position = target + CameraOffset() * Zoom;
             _camera.LookAt(target, Vector3.Up);
         }
@@ -527,7 +572,7 @@ public partial class World3D : Node3D
     {
         var size = GetViewport().GetVisibleRect().Size;
         float aspect = size.Y > 0 ? size.X / size.Y : 1.5f;
-        float pitch = Mathf.DegToRad(CameraPitchDeg);
+        float pitch = Mathf.DegToRad(PitchDeg);
         float halfHeight = Mathf.Max(GbaTilesDown / 2 * Mathf.Sin(pitch), GbaTilesAcross / 2 / aspect);
         float distance = halfHeight / Mathf.Tan(Mathf.DegToRad(CameraFovDeg) / 2);
         return new Vector3(0, Mathf.Sin(pitch), Mathf.Cos(pitch)) * distance;
@@ -546,7 +591,10 @@ public partial class World3D : Node3D
         var from = _camera.ProjectRayOrigin(mb.Position);
         var dir = _camera.ProjectRayNormal(mb.Position);
         if (Mathf.Abs(dir.Y) < 1e-4f) return;
-        float t = -from.Y / dir.Y;   // intersect the ground plane y = 0
+        // intersect the level of the ground under the player
+        var pl = Session.Presentation.Player?.At(Session.Presentation.RenderFrame);
+        float level = pl is { } p0 ? GroundAt(p0.X + 0.5f, p0.Y + 0.5f) : 0;
+        float t = (level - from.Y) / dir.Y;
         if (t <= 0) return;
         var hit = from + dir * t;
         Session.Submit(MapView2D.InteractIntent(Session.Snapshot, Mathf.FloorToInt(hit.X), Mathf.FloorToInt(hit.Z)));

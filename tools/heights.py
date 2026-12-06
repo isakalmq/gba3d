@@ -1,0 +1,723 @@
+#!/usr/bin/env python3
+"""Height maps: seed them, check them against the game, and preview them.
+
+    python tools/heights.py POKEEMERALD_DIR [MAP ...] [--seed] [--preview DIR]
+
+A height map is a text file per map layout, bridge/data/heights/bpee/<Layout>.txt (Route101
+for Route101_Layout), kept by hand: this tool writes one only for a layout that has none
+(--seed), and never changes one that exists. The bridge embeds them (Emerald.Bridge.HeightMap).
+
+Heights are in tiles: a ledge is 0.5 high, a full rock side 1, however many rows of rock the
+game draws it with. One token per tile, rows as the map's:
+
+    0  1.5  -0.5     flat, at that height (ground, water, what trees and houses stand on)
+    ^  v  <  >       a transition rising north, south, west, east: a ledge, a rock side,
+                     stairs or a slope (the game's collision says which can be walked)
+    nw ne sw se      an outer corner of a transition: only the diagonal side is high
+    NW NE SW SE      an inner corner: both sides next to the diagonal are high
+
+A transition's heights come from the flat tiles on its low and high sides; a run of
+transitions shares one rise (a rock side three rows tall rising 1 climbs a third per row).
+Lines starting with # are comments. A line "deck:" starts a second grid of the same size,
+for a surface over the first (a bridge), with . where there is none.
+
+The check (always run, on the maps named or else every map with a file) reports where a file
+disagrees with the game: walkable flat neighbours at different heights with no transition
+between them, a ledge that isn't a transition rising 0.5 away from its drop, a transition
+with no flat tile at one of its ends, walkable neighbours the game puts at different
+elevations, and connected maps that meet at different heights. Exit status 1 if any.
+
+--seed writes a best-effort map for each named layout without one, solving connected maps
+together so they meet at the same height: ledges rise 0.5; where both sides of a ledge are
+still connected around it, the ledge's line carries on as a walkable slope to the next
+obstacle; water lies at its lowest shore; blocked tiles take the height of the nearest
+walkable one. Check the result in the preview and edit the file.
+
+--preview writes, per map, the game's rendering beside its heights (needs Pillow).
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import re
+import struct
+import sys
+from collections import deque
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+HEIGHTS = ROOT / "bridge/data/heights/bpee"
+LEDGE = 0.5
+METATILES_IN_PRIMARY = 512
+
+# rise directions as (dx, dy) towards the high side; corners are two of them
+DIRS = {"N": (0, -1), "S": (0, 1), "W": (-1, 0), "E": (1, 0)}
+ARROWS = {"^": "N", "v": "S", "<": "W", ">": "E"}
+ARROW_OF = {v: k for k, v in ARROWS.items()}
+OPPOSITE = {"N": "S", "S": "N", "W": "E", "E": "W"}
+CORNERS = {"nw", "ne", "sw", "se"}
+HEADER = """\
+# {name}: heights in tiles (a ledge is 0.5, a rock side 1). One token per tile:
+#   a number: flat, at that height
+#   ^ v < >: a transition rising north, south, west, east (ledge, rock side, stairs, slope)
+#   nw ne sw se: an outer corner, only the diagonal side high; NW NE SW SE: an inner corner
+# Kept by hand; tools/heights.py checks it against the game and previews it.
+"""
+
+
+# -- the format ------------------------------------------------------------------------------
+
+class Cell:
+    """A tile of a height map: flat at `height`, or a transition rising towards `rise`
+    ("N", "S", "W", "E", or two of them for a corner, outer or not)."""
+
+    __slots__ = ("height", "rise", "inner")
+
+    def __init__(self, height: float | None = None, rise: str | None = None, inner: bool = False):
+        self.height, self.rise, self.inner = height, rise, inner
+
+    @property
+    def flat(self) -> bool:
+        return self.rise is None
+
+    @property
+    def corner(self) -> bool:
+        return self.rise is not None and len(self.rise) == 2
+
+    def token(self) -> str:
+        if self.flat:
+            return f"{self.height:g}"
+        if self.corner:
+            return self.rise.upper() if self.inner else self.rise.lower()
+        return ARROW_OF[self.rise]
+
+    @staticmethod
+    def parse(tok: str) -> "Cell":
+        if tok in ARROWS:
+            return Cell(rise=ARROWS[tok])
+        if tok.lower() in CORNERS:
+            return Cell(rise=tok.upper(), inner=tok.isupper())
+        try:
+            h = float(tok)
+        except ValueError:
+            raise ValueError(f"unknown token {tok!r}") from None
+        if h * 2 != int(h * 2):
+            raise ValueError(f"{tok}: heights go in steps of 0.5")
+        return Cell(height=h)
+
+
+class HeightFile:
+    def __init__(self, cells: list[list[Cell]], deck: list[list[float | None]] | None = None):
+        self.cells, self.deck = cells, deck
+        self.h, self.w = len(cells), len(cells[0]) if cells else 0
+
+    def at(self, x: int, y: int) -> Cell | None:
+        return self.cells[y][x] if 0 <= x < self.w and 0 <= y < self.h else None
+
+    @staticmethod
+    def read(path: Path) -> "HeightFile":
+        grids: list[list[list[str]]] = [[]]
+        for n, line in enumerate(path.read_text().splitlines(), 1):
+            line = line.split("#", 1)[0].strip()
+            if not line:
+                continue
+            if line == "deck:":
+                grids.append([])
+                continue
+            grids[-1].append(line.split())
+        rows = grids[0]
+        if not rows or any(len(r) != len(rows[0]) for r in rows):
+            raise ValueError(f"{path.name}: rows of different lengths")
+        cells = []
+        for y, r in enumerate(rows):
+            try:
+                cells.append([Cell.parse(t) for t in r])
+            except ValueError as e:
+                raise ValueError(f"{path.name} row {y}: {e}") from None
+        deck = None
+        if len(grids) > 1:
+            d = grids[1]
+            if len(d) != len(rows) or any(len(r) != len(rows[0]) for r in d):
+                raise ValueError(f"{path.name}: the deck isn't the size of the map")
+            deck = [[None if t == "." else float(t) for t in r] for r in d]
+        return HeightFile(cells, deck)
+
+    def write(self, path: Path, name: str) -> None:
+        toks = [[c.token() for c in row] for row in self.cells]
+        width = max(len(t) for r in toks for t in r)
+        out = HEADER.format(name=name)
+        out += "".join(" ".join(t.rjust(width) for t in r).rstrip() + "\n" for r in toks)
+        if self.deck:
+            out += "deck:\n"
+            out += "".join(" ".join(("." if v is None else f"{v:g}").rjust(width) for v in r) + "\n" for r in self.deck)
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(out)
+
+
+def resolve(hf: HeightFile) -> dict[tuple[int, int], tuple[float, float, float, float] | None]:
+    """Per transition tile: (low, high, a, b), the run's heights and the part of the rise it
+    takes (a..b of 0..1); None where a side has no flat tile. Mirrors HeightMap.cs."""
+    out: dict = {}
+
+    def walk(x, y, d, rise):
+        dx, dy = DIRS[d]
+        n = 0
+        while True:
+            x, y = x + dx, y + dy
+            c = hf.at(x, y)
+            if c is None:
+                return n, None
+            if c.flat:
+                return n, c.height
+            if c.rise != rise:
+                return n, None
+            n += 1
+
+    for y in range(hf.h):
+        for x in range(hf.w):
+            c = hf.cells[y][x]
+            if c.flat or c.corner:
+                continue
+            up, hi = walk(x, y, c.rise, c.rise)
+            down, lo = walk(x, y, OPPOSITE[c.rise], c.rise)
+            n = up + down + 1
+            out[(x, y)] = None if hi is None or lo is None else (lo, hi, down / n, (down + 1) / n)
+    for y in range(hf.h):
+        for x in range(hf.w):
+            c = hf.cells[y][x]
+            if c.flat or not c.corner:
+                continue
+            # a corner joins two runs: take the heights of the one beside it
+            r = None
+            for d in (c.rise[0], c.rise[1]):
+                # the run beside the corner, on either side along d, rises the pair's other way
+                other = c.rise[1] if d == c.rise[0] else c.rise[0]
+                for side in (d, OPPOSITE[d]):
+                    nx, ny = x + DIRS[side][0], y + DIRS[side][1]
+                    if (nx, ny) in out and out[(nx, ny)] and hf.at(nx, ny).rise == other:
+                        r = r or out[(nx, ny)]
+            if r is None:
+                hs = [hf.cells[y + j][x + i].height for j in (-1, 0, 1) for i in (-1, 0, 1)
+                      if 0 <= x + i < hf.w and 0 <= y + j < hf.h and hf.cells[y + j][x + i].flat]
+                r = (min(hs), max(hs), 0.0, 1.0) if hs else None
+            out[(x, y)] = r
+    return out
+
+
+# -- the game's maps --------------------------------------------------------------------------
+
+def snake(name: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+class Game:
+    def __init__(self, decomp: Path):
+        self.decomp = decomp
+        data = json.loads((ROOT / "bridge/data/bpee.json").read_text())
+        self.mb = {v: k for k, v in data["metatile_behaviors"].items()}
+        self.surfable = set(data["surfable_behaviors"])
+        self.layouts = {l["id"]: l for l in json.loads((decomp / "data/layouts/layouts.json").read_text())["layouts"]
+                        if "name" in l}
+        self.by_name = {l["name"].removesuffix("_Layout"): l for l in self.layouts.values()}
+        self.maps = {}
+        for p in sorted((decomp / "data/maps").glob("*/map.json")):
+            m = json.loads(p.read_text())
+            self.maps[m["id"]] = m
+        self._attrs = {}
+
+    def tileset_dir(self, name: str) -> str:
+        base = snake(name.removeprefix("gTileset_"))
+        for kind in ("primary", "secondary"):
+            if (self.decomp / "data/tilesets" / kind / base).is_dir():
+                return f"data/tilesets/{kind}/{base}"
+        raise SystemExit(f"no folder for {name}")
+
+    def attributes(self, primary: str, secondary: str) -> list[int]:
+        key = (primary, secondary)
+        if key not in self._attrs:
+            a = []
+            for i, ts in enumerate(key):
+                raw = (self.decomp / self.tileset_dir(ts) / "metatile_attributes.bin").read_bytes()
+                vals = list(struct.unpack(f"<{len(raw) // 2}H", raw))
+                if i == 0:
+                    vals += [0] * (METATILES_IN_PRIMARY - len(vals))
+                a += vals
+            self._attrs[key] = a
+        return self._attrs[key]
+
+    def layout(self, name: str) -> "Layout":
+        return Layout(self, self.by_name[name])
+
+    def layouts_of_maps(self) -> dict[str, list[dict]]:
+        """Layout name -> the maps using it."""
+        out: dict[str, list[dict]] = {}
+        for m in self.maps.values():
+            if m["layout"] in self.layouts:
+                out.setdefault(self.layouts[m["layout"]]["name"].removesuffix("_Layout"), []).append(m)
+        return out
+
+    def connections(self, name: str) -> list[tuple[str, int, str]]:
+        """(direction, offset, layout name) of each map connection of the layout's maps."""
+        out = []
+        for m in self.layouts_of_maps().get(name, []):
+            for c in m.get("connections") or []:
+                other = self.maps.get(c["map"])
+                if other and other["layout"] in self.layouts and c["direction"] in ("up", "down", "left", "right"):
+                    out.append((c["direction"], c["offset"], self.layouts[other["layout"]]["name"].removesuffix("_Layout")))
+        return out
+
+
+class Layout:
+    def __init__(self, game: Game, lay: dict):
+        self.game, self.lay = game, lay
+        self.name = lay["name"].removesuffix("_Layout")
+        self.w, self.h = lay["width"], lay["height"]
+        raw = (game.decomp / lay["blockdata_filepath"]).read_bytes()
+        self.blocks = list(struct.unpack(f"<{self.w * self.h}H", raw[: self.w * self.h * 2]))
+        attrs = game.attributes(lay["primary_tileset"], lay["secondary_tileset"])
+        self.behavior = [game.mb.get(attrs[b & 0x3FF] & 0xFF, "") if (b & 0x3FF) < len(attrs) else ""
+                         for b in self.blocks]
+        self.behavior_id = [attrs[b & 0x3FF] & 0xFF if (b & 0x3FF) < len(attrs) else 0 for b in self.blocks]
+
+    def inside(self, x, y):
+        return 0 <= x < self.w and 0 <= y < self.h
+
+    def collision(self, x, y):
+        return self.blocks[y * self.w + x] >> 10 & 3
+
+    def elevation(self, x, y):
+        return self.blocks[y * self.w + x] >> 12
+
+    def beh(self, x, y):
+        return self.behavior[y * self.w + x]
+
+    def water(self, x, y):
+        return self.behavior_id[y * self.w + x] in self.game.surfable
+
+    def walkable(self, x, y):
+        """Can be stood on (on foot or surfing); ledges can only be jumped over."""
+        return self.collision(x, y) == 0 and "JUMP" not in self.beh(x, y)
+
+    def tree(self, x, y):
+        return "TREE" in self.beh(x, y)
+
+    # ledges, as bridge/Ledges.cs reads them
+    def ledges(self) -> dict[tuple[int, int], tuple[str, str]]:
+        """(x, y) -> (kind, rise): kind "straight" (rise one of N S W E), "outer" or "inner"
+        (rise a corner, NW...)."""
+        jump = {"MB_JUMP_SOUTH": "S", "MB_JUMP_NORTH": "N", "MB_JUMP_EAST": "E", "MB_JUMP_WEST": "W"}
+        # an outside corner: the high ground's corner it is (MB_JUMP_SOUTHEAST is its south-east)
+        outer = {"MB_JUMP_SOUTHEAST": "NW", "MB_JUMP_SOUTHWEST": "NE", "MB_JUMP_NORTHEAST": "SW", "MB_JUMP_NORTHWEST": "SE"}
+        pieces = {}
+        for y in range(self.h):
+            for x in range(self.w):
+                b = self.beh(x, y)
+                if b in jump:
+                    pieces[(x, y)] = ("straight", OPPOSITE[jump[b]])
+                elif b in outer:
+                    pieces[(x, y)] = ("outer", outer[b])
+        # inside corners are plain blocked tiles where two runs meet at a right angle, the low
+        # ground between them: a run beside it on one axis and one on the other, both rising
+        # away from the corner's low side
+        for y in range(self.h):
+            for x in range(self.w):
+                if (x, y) in pieces or self.collision(x, y) == 0 or self.tree(x, y):
+                    continue
+                vert = horiz = None
+                for d, (dx, dy) in DIRS.items():
+                    p = pieces.get((x + dx, y + dy))
+                    if not p or p[0] != "straight":
+                        continue
+                    if d in "WE" and p[1] in "NS":
+                        vert = (d, p[1])    # a run along x carries on into this tile
+                    if d in "NS" and p[1] in "WE":
+                        horiz = (d, p[1])
+                if vert and horiz:
+                    (dv, rv), (dh, rh) = vert, horiz
+                    # the low ground lies opposite both rises; inner if the runs come from it
+                    if dv == OPPOSITE[rh] and dh == OPPOSITE[rv]:
+                        pieces[(x, y)] = ("inner", rv + rh)
+                # a run meeting an outer corner, turning: also an inside corner
+                if (x, y) not in pieces:
+                    for d, (dx, dy) in DIRS.items():
+                        p = pieces.get((x + dx, y + dy))
+                        if p and p[0] == "outer":
+                            for d2, (ex, ey) in DIRS.items():
+                                q = pieces.get((x + ex, y + ey))
+                                if q and q[0] == "straight" and d2 in ("WE" if d in "NS" else "NS") \
+                                        and q[1] in p[1] and d2 == OPPOSITE[next(c for c in p[1] if c != q[1])]:
+                                    pieces[(x, y)] = ("inner", p[1])
+        return pieces
+
+
+# -- seeding ------------------------------------------------------------------------------------
+
+def components(lay: Layout, barrier: set) -> tuple[list[list[int]], list[set]]:
+    """Connected walkable areas (land and water apart), split by the barrier tiles."""
+    comp = [[-1] * lay.w for _ in range(lay.h)]
+    members = []
+    for y in range(lay.h):
+        for x in range(lay.w):
+            if comp[y][x] >= 0 or (x, y) in barrier or not lay.walkable(x, y):
+                continue
+            wet = lay.water(x, y)
+            k = len(members)
+            members.append(set())
+            q = deque([(x, y)])
+            comp[y][x] = k
+            while q:
+                cx, cy = q.popleft()
+                members[k].add((cx, cy))
+                for dx, dy in DIRS.values():
+                    nx, ny = cx + dx, cy + dy
+                    if lay.inside(nx, ny) and comp[ny][nx] < 0 and (nx, ny) not in barrier \
+                            and lay.walkable(nx, ny) and lay.water(nx, ny) == wet:
+                        comp[ny][nx] = k
+                        q.append((nx, ny))
+    return comp, members
+
+
+def seed(lay: Layout, fixed: dict[tuple[int, int], float]) -> tuple[HeightFile, list[str]]:
+    """A best-effort height map for a layout; `fixed` holds heights along its seams with maps
+    already done."""
+    notes = []
+    pieces = lay.ledges()
+    trans: dict[tuple[int, int], tuple[str, str]] = dict(pieces)
+    straight = {p: r for p, (k, r) in pieces.items() if k == "straight"}
+
+    # ledges whose two sides are still joined around them carry on as walkable slopes
+    for _ in range(8):
+        comp, _m = components(lay, set(trans))
+        grew = False
+        for (x, y), rise in list(straight.items()):
+            hx, hy = x + DIRS[rise][0], y + DIRS[rise][1]
+            lx, ly = x - DIRS[rise][0], y - DIRS[rise][1]
+            if not (lay.inside(hx, hy) and lay.inside(lx, ly)) or comp[hy][hx] < 0 or comp[hy][hx] != comp[ly][lx]:
+                continue
+            for side in ("WE" if rise in "NS" else "NS"):
+                dx, dy = DIRS[side]
+                if (x + dx, y + dy) in trans:
+                    continue                      # the line carries on as a ledge
+                # through walkable tiles (they become the slope) and past obstacles (a tree
+                # in the line), to the map's edge, water or another transition
+                cx, cy = x + dx, y + dy
+                while lay.inside(cx, cy) and not lay.water(cx, cy) and (cx, cy) not in trans:
+                    fx, fy, bx, by = cx - DIRS[rise][0], cy - DIRS[rise][1], cx + DIRS[rise][0], cy + DIRS[rise][1]
+                    if lay.walkable(cx, cy) and all(lay.inside(i, j) and lay.walkable(i, j) and not lay.water(i, j)
+                                                    for i, j in ((fx, fy), (bx, by))):
+                        # ground in front and behind: a slope between them
+                        trans[(cx, cy)] = ("slope", rise)
+                        straight[(cx, cy)] = rise
+                        grew = True
+                    cx, cy = cx + dx, cy + dy
+        if not grew:
+            break
+
+    comp, members = components(lay, set(trans))
+    # each ledge or slope: the comp behind it is LEDGE above the one in front
+    edges = []
+    for (x, y), rise in straight.items():
+        hx, hy = x + DIRS[rise][0], y + DIRS[rise][1]
+        lx, ly = x - DIRS[rise][0], y - DIRS[rise][1]
+        if lay.inside(hx, hy) and lay.inside(lx, ly) and comp[hy][hx] >= 0 and comp[ly][lx] >= 0:
+            edges.append((comp[hy][hx], comp[ly][lx], (x, y)))
+    height: dict[int, float] = {}
+    for (x, y), h in fixed.items():
+        if lay.inside(x, y) and comp[y][x] >= 0 and comp[y][x] not in height:
+            height[comp[y][x]] = h
+    land = [k for k in range(len(members)) if not lay.water(*next(iter(members[k])))]
+    if not height and land:
+        height[max(land, key=lambda k: len(members[k]))] = 0.0
+
+    def propagate():
+        changed = True
+        while changed:
+            changed = False
+            for hi, lo, at in edges:
+                if hi in height and lo not in height:
+                    height[lo] = height[hi] - LEDGE; changed = True
+                elif lo in height and hi not in height:
+                    height[hi] = height[lo] + LEDGE; changed = True
+                elif hi in height and lo in height and height[hi] != height[lo] + LEDGE:
+                    if at not in conflicts:
+                        conflicts.add(at)
+                        notes.append(f"{lay.name} {at}: ledge between areas at {height[hi]:g} and {height[lo]:g}")
+    conflicts: set = set()
+    propagate()
+    # water lies at its lowest shore; areas reached only over water take its height
+    for _ in range(len(members)):
+        grew = False
+        for k, mem in enumerate(members):
+            wet = lay.water(*next(iter(mem)))
+            if k in height:
+                continue
+            shores = {height[comp[y + dy][x + dx]] for (x, y) in mem for dx, dy in DIRS.values()
+                      if lay.inside(x + dx, y + dy) and comp[y + dy][x + dx] in height
+                      and lay.water(x + dx, y + dy) != wet}
+            if shores:
+                height[k] = min(shores)
+                grew = True
+        propagate()
+        if not grew:
+            break
+    # areas reached from nowhere (a pocket between trees) are left to the fill below, which
+    # gives them the height of the ground around them
+    for k in range(len(members)):
+        if k not in height and len(members[k]) > 4:
+            notes.append(f"{lay.name}: an area at {sorted(members[k])[0]} is reached from nowhere")
+
+    # every tile: walkable ones their area's height, transitions their token, the rest the
+    # height of the nearest walkable tile
+    cells: list[list[Cell | None]] = [[None] * lay.w for _ in range(lay.h)]
+    q = deque()
+    for y in range(lay.h):
+        for x in range(lay.w):
+            if (x, y) in trans:
+                kind, rise = trans[(x, y)]
+                cells[y][x] = Cell(rise=rise, inner=kind == "inner")
+            elif comp[y][x] in height:
+                cells[y][x] = Cell(height=height[comp[y][x]])
+                q.append((x, y))
+    while q:
+        x, y = q.popleft()
+        for dx, dy in DIRS.values():
+            nx, ny = x + dx, y + dy
+            if lay.inside(nx, ny) and cells[ny][nx] is None:
+                cells[ny][nx] = Cell(height=cells[y][x].height)
+                q.append((nx, ny))
+    for row in cells:
+        for x, c in enumerate(row):
+            if c is None:
+                row[x] = Cell(height=0.0)
+    return HeightFile(cells), notes
+
+
+def seam_tiles(lay: Layout, other: Layout, direction: str, offset: int):
+    """Pairs ((x, y) here, (x, y) there) of the tiles meeting across a connection."""
+    if direction in ("up", "down"):
+        for x in range(lay.w):
+            ox = x - offset
+            if 0 <= ox < other.w:
+                yield ((x, 0), (ox, other.h - 1)) if direction == "up" else ((x, lay.h - 1), (ox, 0))
+    else:
+        for y in range(lay.h):
+            oy = y - offset
+            if 0 <= oy < other.h:
+                yield ((0, y), (other.w - 1, oy)) if direction == "left" else ((lay.w - 1, y), (0, oy))
+
+
+# -- checking -----------------------------------------------------------------------------------
+
+def surface(hf: HeightFile, res, x, y) -> float | None:
+    """A tile's height at its centre (a transition's middle)."""
+    c = hf.at(x, y)
+    if c is None:
+        return None
+    if c.flat:
+        return c.height
+    r = res.get((x, y))
+    return None if r is None else r[0] + (r[1] - r[0]) * (r[2] + r[3]) / 2
+
+
+def check(game: Game, lay: Layout, hf: HeightFile, files: dict[str, HeightFile]) -> list[tuple[tuple[int, int], str]]:
+    errs: list[tuple[tuple[int, int], str]] = []
+    if (hf.w, hf.h) != (lay.w, lay.h):
+        return [((0, 0), f"the file is {hf.w}x{hf.h}, the layout {lay.w}x{lay.h}")]
+    res = resolve(hf)
+    pieces = lay.ledges()
+    for y in range(lay.h):
+        for x in range(lay.w):
+            c = hf.cells[y][x]
+            if not c.flat and res.get((x, y)) is None:
+                errs.append(((x, y), f"transition {c.token()} has no flat tile at one of its ends"))
+            elif not c.flat and not c.corner:
+                lo, hi = res[(x, y)][:2]
+                if hi <= lo:
+                    errs.append(((x, y), f"transition {c.token()} doesn't rise ({lo:g} to {hi:g})"))
+            p = pieces.get((x, y))
+            if p and p[0] == "straight":
+                if c.flat or c.rise != p[1]:
+                    errs.append(((x, y), f"a ledge rising {p[1]}, marked {c.token()}"))
+                elif res.get((x, y)) and res[(x, y)][1] - res[(x, y)][0] != LEDGE:
+                    lo, hi = res[(x, y)][:2]
+                    errs.append(((x, y), f"a ledge rising {hi - lo:g}, not {LEDGE}"))
+            elif p and (c.flat or c.rise != p[1]):
+                errs.append(((x, y), f"a ledge's {p[0]} corner rising {p[1]}, marked {c.token()}"))
+            # walkable neighbours: the same height unless a transition is between them
+            for dx, dy in ((1, 0), (0, 1)):
+                nx, ny = x + dx, y + dy
+                if not lay.inside(nx, ny):
+                    continue
+                n = hf.cells[ny][nx]
+                if not (c.flat and n.flat and lay.walkable(x, y) and lay.walkable(nx, ny)):
+                    continue
+                wa, wb = lay.water(x, y), lay.water(nx, ny)
+                if wa != wb:
+                    land, water = (c, n) if wb else (n, c)
+                    if water.height > land.height:
+                        errs.append(((x, y), f"water at {water.height:g} above its shore at {land.height:g}"))
+                    continue
+                if c.height != n.height:
+                    errs.append(((x, y), f"a step from {c.height:g} to {n.height:g} towards {(nx, ny)} with no transition"))
+                elif lay.elevation(x, y) != lay.elevation(nx, ny) \
+                        and 1 < lay.elevation(x, y) < 15 and 1 < lay.elevation(nx, ny) < 15:
+                    errs.append(((x, y), f"the game has elevations {lay.elevation(x, y)} and "
+                                         f"{lay.elevation(nx, ny)} towards {(nx, ny)}, the file one height"))
+    for direction, offset, other_name in game.connections(lay.name):
+        other = files.get(other_name)
+        if other is None or other_name not in game.by_name:
+            continue
+        ol = game.layout(other_name)
+        if (other.w, other.h) != (ol.w, ol.h):
+            continue
+        ores = resolve(other)
+        for (a, b) in seam_tiles(lay, ol, direction, offset):
+            if lay.walkable(*a) and ol.walkable(*b):
+                ha, hb = surface(hf, res, *a), surface(other, ores, *b)
+                if ha is not None and hb is not None and ha != hb:
+                    errs.append((a, f"meets {other_name} {b} at {hb:g}, here {ha:g}"))
+    return errs
+
+
+# -- preview ------------------------------------------------------------------------------------
+
+def colour(h: float) -> tuple[int, int, int]:
+    """Low ground green, rising through yellow to brown and white; below 0 blue."""
+    stops = [(-1.0, (40, 80, 200)), (0.0, (60, 150, 70)), (1.0, (200, 200, 70)), (2.0, (170, 100, 50)),
+             (3.0, (230, 230, 230))]
+    if h <= stops[0][0]:
+        return stops[0][1]
+    for (h0, c0), (h1, c1) in zip(stops, stops[1:]):
+        if h <= h1:
+            t = (h - h0) / (h1 - h0)
+            return tuple(int(a + (b - a) * t) for a, b in zip(c0, c1))
+    return stops[-1][1]
+
+
+def preview(game: Game, lay: Layout, hf: HeightFile, errs, path: Path) -> None:
+    sys.path.insert(0, str(ROOT / "tools"))
+    from gen_tile_classes import Pair, draw_map
+    from PIL import Image, ImageDraw
+    p, s = lay.lay["primary_tileset"], lay.lay["secondary_tileset"]
+    pair = Pair(game.decomp, {p: {"path": game.tileset_dir(p)}, s: {"path": game.tileset_dir(s)}}, p, s)
+    Z = 2
+    T = 16 * Z
+    game_img = draw_map(pair, lay.blocks, lay.w, lay.h).resize((lay.w * T, lay.h * T), Image.NEAREST)
+    hm = Image.new("RGB", (lay.w * T, lay.h * T))
+    d = ImageDraw.Draw(hm)
+    res = resolve(hf)
+    for y in range(lay.h):
+        for x in range(lay.w):
+            c = hf.cells[y][x]
+            x0, y0 = x * T, y * T
+            if c.flat:
+                col = colour(c.height)
+                if not lay.walkable(x, y):
+                    col = tuple(int(v * 0.7) for v in col)
+                if lay.water(x, y):
+                    col = tuple((v + w) // 2 for v, w in zip(col, (40, 110, 230)))
+                d.rectangle([x0, y0, x0 + T - 1, y0 + T - 1], fill=col)
+                d.text((x0 + 3, y0 + 2), f"{c.height:g}", fill=(0, 0, 0))
+                continue
+            r = res.get((x, y))
+            lo, hi, a, b = r if r else (0, 0, 0, 1)
+            # shade by the rise: the high side light
+            for j in range(T):
+                for i in range(T):
+                    fx, fy = (i + 0.5) / T, (j + 0.5) / T
+                    u = progress(c, fx, fy)
+                    hm.putpixel((x0 + i, y0 + j), colour(lo + (hi - lo) * (a + (b - a) * u)))
+            d.text((x0 + T // 2 - 4, y0 + T // 2 - 6), c.token(), fill=(0, 0, 0) if r else (255, 0, 0))
+            if not lay.walkable(x, y):
+                d.rectangle([x0, y0, x0 + T - 1, y0 + T - 1], outline=(90, 60, 40))
+    if hf.deck:
+        for y in range(lay.h):
+            for x in range(lay.w):
+                if hf.deck[y][x] is not None:
+                    d.rectangle([x * T + 2, y * T + 2, x * T + T - 3, y * T + T - 3], outline=(255, 255, 255), width=2)
+    for (x, y), _ in errs:
+        for im in (game_img, hm):
+            ImageDraw.Draw(im).rectangle([x * T, y * T, x * T + T - 1, y * T + T - 1], outline=(255, 0, 0), width=3)
+    out = Image.new("RGB", (lay.w * T * 2 + 8, lay.h * T), (30, 30, 30))
+    out.paste(game_img, (0, 0))
+    out.paste(hm, (lay.w * T + 8, 0))
+    path.mkdir(parents=True, exist_ok=True)
+    out.save(path / f"{lay.name}_heights.png")
+
+
+def progress(c: Cell, fx: float, fy: float) -> float:
+    """How far up a transition tile's rise the point (fx, fy) of it is, 0..1."""
+    along = {"N": 1 - fy, "S": fy, "W": 1 - fx, "E": fx}
+    if not c.corner:
+        return along[c.rise]
+    u, v = along[c.rise[0]], along[c.rise[1]]
+    return max(u, v) if c.inner else min(u, v)
+
+
+# -- main ---------------------------------------------------------------------------------------
+
+def main() -> None:
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("decomp", type=Path)
+    ap.add_argument("maps", nargs="*", help="layout names (Route101); default: every one with a file")
+    ap.add_argument("--seed", action="store_true", help="write a height map for each named layout without one")
+    ap.add_argument("--preview", type=Path, help="write a preview image per map here (needs Pillow)")
+    ap.add_argument("--dir", type=Path, default=HEIGHTS, help="the height maps' folder")
+    args = ap.parse_args()
+    game = Game(args.decomp)
+    files = {p.stem: HeightFile.read(p) for p in sorted(args.dir.glob("*.txt"))}
+    names = args.maps or sorted(files)
+    for n in names:
+        if n not in game.by_name:
+            raise SystemExit(f"no layout {n}")
+
+    if args.seed:
+        # in order, each next to the maps already done where it can be, so seams meet
+        todo = [n for n in names if n not in files]
+        while todo:
+            def known_neighbours(n):
+                return sum(1 for _, _, o in game.connections(n) if o in files)
+            todo.sort(key=lambda n: -known_neighbours(n))
+            n = todo.pop(0)
+            lay = game.layout(n)
+            fixed = {}
+            for direction, offset, other in game.connections(n):
+                if other in files:
+                    ol = game.layout(other)
+                    ores = resolve(files[other])
+                    for a, b in seam_tiles(lay, ol, direction, offset):
+                        if lay.walkable(*a) and ol.walkable(*b):
+                            h = surface(files[other], ores, *b)
+                            if h is not None:
+                                fixed[a] = h
+            hf, notes = seed(lay, fixed)
+            files[n] = hf
+            hf.write(args.dir / f"{n}.txt", n)
+            print(f"seeded {n}")
+            for note in notes:
+                print("  " + note)
+
+    bad = 0
+    for n in names:
+        lay = game.layout(n)
+        hf = files.get(n)
+        if hf is None:
+            print(f"{n}: no height map")
+            bad += 1
+            continue
+        errs = check(game, lay, hf, files)
+        for (x, y), msg in errs:
+            print(f"{n} ({x}, {y}): {msg}")
+        bad += len(errs)
+        if args.preview:
+            preview(game, lay, hf, errs, args.preview)
+    outdoor = {l for l, ms in game.layouts_of_maps().items()
+               if any(m.get("map_type") in ("MAP_TYPE_TOWN", "MAP_TYPE_CITY", "MAP_TYPE_ROUTE", "MAP_TYPE_OCEAN_ROUTE")
+                      for m in ms)}
+    missing = sorted(outdoor - set(files))
+    print(f"{len(files)} height maps; {len(missing)} outdoor layouts without one")
+    sys.exit(1 if bad else 0)
+
+
+if __name__ == "__main__":
+    main()

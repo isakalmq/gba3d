@@ -19,6 +19,7 @@ bridge/          Emerald.Bridge (no Godot dependency)
   ObjectMap.cs     the objects on the map, from their tiles: kind, tiles, footprint (by collision), door
   TileClasses.cs   what each metatile shows, per 8x8 tile (embeds data/tiles_bpee.json)
   GroundMap.cs     the map's ground at half-tile resolution: grass, path, dirt, water...
+  HeightMap.cs     how high each tile is (embeds data/heights/, a hand-kept file per layout)
   Controller.cs    intents -> buttons (closed loop)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
@@ -258,14 +259,15 @@ the ridge it is (`LedgeShape`: a straight run, its left or right end seen from b
 ledge one tile long, an outer or an inner corner), read from which neighbours it joins.
 
 `World3D` places one piece of a kit per ledge tile (`assets/overworld/ledges.glb`, one mesh
-per shape, batched like the props) and turns it to the drop. The pieces are one
-cross-section swept along the ridge line, shaped as the edge of a step down, the way the
-GBA draws a ledge: the grass of the high side runs level to a rock lip, a steep mauve rock
-face drops about half a tile, and a soft shadow lies on the ground below it. The game keeps
-both sides at one height, so behind the lip the high ground slopes back down to the ground
-over a tile, lit like flat ground so the game's camera can't see it. At the ends of a ledge
-the step comes down into the ground. As on the GBA, the ledge runs through the half of the
-tile it drops to. Each piece holds whole repeats of the rock's bumps and texture, so the
+per shape, batched like the props) and turns it to the drop. A ledge is a step of half a
+tile in the height maps (see "Heights" below), so the high side's ground really is higher:
+the piece stands on the low side and is stretched to the ledge's rise. The pieces are one
+cross-section swept along the ridge line, shaped as the edge of the step, the way the GBA
+draws a ledge: the grass of the high side runs level to a rock lip, a steep mauve rock face
+drops to the low side, and a soft shadow lies on the ground below it. As on the GBA, the
+ledge runs through the half of the tile it drops to, so the piece's grass covers the high
+ground from its lip back to the tile's middle, where the raised ground takes over. A
+ledge's ends stop in a cut at the tile's edge. Each piece holds whole repeats of the rock's bumps and texture, so the
 pieces join without a seam. The shadow is a see-through black, so it darkens whatever
 ground it lies on and overlapping shadows at a corner don't fight. A ledge hop peaks at
 3/4 of a tile (`HopHeight`, as on the GBA), which clears the lip. The kit is built from
@@ -278,7 +280,22 @@ make godot GODOT=godot
 ```
 
 See `tools/blender/overworld/README.md`. In the demo, Route 101 (north of the town) has the
-real route's two ledges: walk around the lower one and jump down it from above.
+real route's two ledges and its height map: walk up the slope beside the lower one and
+jump down it from above.
+
+## Heights
+
+The ground's height comes from the map's height map (`HeightMap`, see the bridge doc's
+"Heights"): a hand-kept file per layout, or the game's elevations where there is none.
+`GroundFloor` draws each half-tile as a block whose top is at that height and which reaches
+down to the lowest ground around the tile, so a step shows no gap. Over a walkable
+transition (a slope, stairs) the block is sheared so its top follows the slope; a ledge (or
+a blocked transition, a rock side) is a step instead, each half-tile level at the height of
+its side. Trees, flowers, signs and buildings stand on the height of their tile (a tree on
+the lower of its trunk tiles), and people on `HeightMap.At` under them, which is smooth
+across transitions: they walk up a slope, and a ledge hop goes from the high side down to
+the low one. `--pitch 35` tilts the camera lower, which shows the heights better than the
+game's view. Rock sides, stairs and bridges (the deck) are drawn properly next.
 
 ## Buildings
 
@@ -359,6 +376,7 @@ Arguments after `--`:
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
 | `--3d` | start in the 3D view |
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
+| `--pitch DEG` | 3D camera tilt below the horizon (60 by default; lower shows the heights better) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
 | `--gender 0\|1` | demo only: play as the boy (0) or the girl (1) |

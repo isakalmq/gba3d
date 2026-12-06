@@ -41,6 +41,9 @@ public sealed class FakeMapSpec
     /// <summary>A building's inside: the Building tileset is the primary tileset (so there are
     /// no trees or flowers) and the border is dark and impassable instead of forest.</summary>
     public bool Indoor { get; init; }
+    /// <summary>The real layout this map is (its symbol without "_Layout", Route101), so its
+    /// height map (bridge/data/heights) is the real one's; null for a hand-drawn map.</summary>
+    public string? Layout { get; init; }
 }
 
 /// <summary>The real metatiles of the buildings the fake maps have (Littleroot's, Oldale's and
@@ -553,12 +556,22 @@ public sealed class FakeEmerald : ICore
         return best < 0 ? 0 : best;
     }
 
+    /// <summary>The layout (struct MapLayout) of a map: a real layout's own address when the map
+    /// names one, holding the same border and tilesets as the fake's outdoor layout.</summary>
+    uint LayoutOf(FakeMapSpec spec)
+    {
+        if (spec.Indoor) return RomLayoutIndoor;
+        if (spec.Layout == null || !S.TryGetValue(spec.Layout + "_Layout", out var at)) return RomLayout;
+        foreach (uint o in new uint[] { 0x08, 0x10, 0x14 }) W32(at + o, U32(RomLayout + o));
+        return at;
+    }
+
     static int Pack((int mt, int col, int elev) t) => t.mt | t.col << 10 | t.elev << 12;
 
     void LoadMap(FakeMapSpec spec, (int x, int y) start, Dir facing = Dir.South)
     {
         _spec = spec;
-        W32(S["gMapHeader"], spec.Indoor ? RomLayoutIndoor : RomLayout);
+        W32(S["gMapHeader"], LayoutOf(spec));
         W8(S["gMapHeader"] + (uint)_d.Const["MAPHEADER_REGION_MAP_SECTION"], MapSection(_d.MapName(spec.Group, spec.Num)));
         int h = spec.Rows.Length, w = spec.Rows[0].Length, O = G.MapOffset;
         _bw = w + 2 * O + 1;
@@ -1010,7 +1023,7 @@ public sealed class FakeEmerald : ICore
         var facing = Facing;
         W8(Sb1 + 4, warp.To.Group);
         W8(Sb1 + 5, warp.To.Num);
-        W32(S["gMapHeader"], warp.To.Indoor ? RomLayoutIndoor : RomLayout);
+        W32(S["gMapHeader"], LayoutOf(warp.To));
         SetCallback2("CB2_LoadMap");
         yield return true;
         LockControls(false);                                            // CB2_LoadMap unlocks
@@ -1250,7 +1263,7 @@ public sealed class FakeEmerald : ICore
             "tututututu..tutututu",
             "TUTUTUTUTU..TUTUTUTU",
         },
-        Group = 0, Num = 16,
+        Group = 0, Num = 16, Layout = "Route101",
         Npcs = { new FakeNpc(1, 7, 10, Gfx: 12, Text: "This is ROUTE 101.\fJump down the ledges, but you can't climb back up!", Wander: true) },
     };
 

@@ -69,6 +69,7 @@ public sealed class EmeraldData
     public IReadOnlyList<int> RegionalDex { get; }
     readonly Dictionary<uint, string> _codeNames;
     readonly Dictionary<uint, string> _tilesets;
+    readonly Dictionary<uint, string> _layouts;
 
     EmeraldData(JsonElement root)
     {
@@ -102,11 +103,17 @@ public sealed class EmeraldData
             .GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);
         _tilesets = Sym.Where(kv => kv.Key.StartsWith("gTileset_", StringComparison.Ordinal))
             .GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key);
+        _layouts = Sym.Where(kv => kv.Key.EndsWith("_Layout", StringComparison.Ordinal))
+            .GroupBy(kv => kv.Value).ToDictionary(g => g.Key, g => g.First().Key[..^"_Layout".Length]);
     }
 
     /// <summary>The name of the tileset (struct Tileset) at a ROM address, such as
     /// "gTileset_General", or null if it isn't one.</summary>
     public string? TilesetName(uint addr) => _tilesets.TryGetValue(addr, out var n) ? n : null;
+
+    /// <summary>The name of the map layout (struct MapLayout) at a ROM address, without its
+    /// "_Layout" ("Route101"), or null if it isn't one.</summary>
+    public string? LayoutName(uint addr) => _layouts.TryGetValue(addr, out var n) ? n : null;
 
     /// <summary>What this game's metatiles show (data/tiles_bpee.json).</summary>
     public TileClasses Tiles => TileClasses.Load(GameCode.ToLowerInvariant());

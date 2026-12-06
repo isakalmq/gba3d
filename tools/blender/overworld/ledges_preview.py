@@ -9,7 +9,8 @@
 # through an inner and an outer corner); corners frames that turn up close; kit is a raised square ringed by ledges dropping all
 # four ways, a run with both ends and a one-tile ledge. Each placement is (x, y, piece, facing)
 # in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], +y south), as in World3D.
-# The light imitates World3D's sun and ambient. Writes OUTDIR/<view>.png and OUTDIR/sheet.png
+# The ground is flat here, while in World3D a ledge's high side is raised half a tile (the
+# height maps), so behind each piece's grass the ground shows low. The light imitates World3D's sun and ambient. Writes OUTDIR/<view>.png and OUTDIR/sheet.png
 # with the reference image (e.g. the GBA's picture of the place) first.
 import math
 import os

@@ -67,12 +67,14 @@ bridge.
 host/                   libgbahost.so: flat C API over libmgba (stepping, memory, savestates)
 bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, events, host, fake game
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
+  data/heights/bpee/    a height map per map layout, kept by hand (tools/heights.py checks them)
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/gen_tile_classes.py   regenerates bridge/data/tiles_bpee.json (what each tile shows) from
   tile_classes/bpee.json      the hand-written rules, and the decomp's tilesets
+tools/heights.py            checks the height maps against the decomp, previews them, seeds new ones
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
   nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers
@@ -102,6 +104,11 @@ dirt, and which are part of a tree, a sign or a house) come from the rules in
 `tools/tile_classes/bpee.json` and the same checkout's tilesets:
 `python3 tools/gen_tile_classes.py pokeemerald` (add `--preview DIR` to draw each map beside
 its ground classes and its objects; that needs Pillow).
+
+The height maps (`bridge/data/heights/bpee/<Layout>.txt`: how high each tile is, in steps
+of half a tile) are edited by hand. `python3 tools/heights.py pokeemerald` checks them
+against the game, `--preview DIR` draws them beside the map, and `--seed` writes a first
+guess for a layout that has none (see `docs/emerald-bridge.md`, "Heights").
 
 ## Credits
 

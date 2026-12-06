@@ -237,6 +237,10 @@ def main() -> None:
     # every map tileset (struct Tileset), so a layout's tileset pointers can be named: the
     # tile classes (tools/gen_tile_classes.py) are keyed by tileset name
     SYMBOLS.extend(n for n in sorted(syms) if n.startswith("gTileset_") and n not in SYMBOLS)
+    # every map layout (struct MapLayout), so the loaded one can be named: height maps
+    # (bridge/data/heights/) are kept per layout
+    layouts = [l["name"] for l in json.loads((root / "data/layouts/layouts.json").read_text())["layouts"] if "name" in l]
+    SYMBOLS.extend(n for n in layouts if n in syms and n not in SYMBOLS)
     data = {
         "game": "pokeemerald (BPEE, US rev 0)",
         "game_code": "BPEE",

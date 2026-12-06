@@ -60,7 +60,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | tree | at most 1,500 | 3 | none |
 | flowers | at most 1,200 | 4 | none |
 | sign | at most 1,500 | 6 | none |
-| ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
+| ledges | about 4,600 for the six pieces (310 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -118,12 +118,10 @@ dropping south and turned by World3D. The cross-section is the edge of a step do
 GBA draws a ledge (a band of rock with the grass right up to its top), in four parts, each
 with its own material:
 
-- the high ground: grass, World3D's ground colour, level from the lip back a little and
-  then easing down to the ground over a tile behind it (`HEIGHT`, `BACK`), since the game
-  keeps both sides at one height. Its normals point straight up, so it lights like the flat
-  ground and runs into it without a line: from the game's camera the lip looks like the edge
-  of higher ground. The slope reaches into the tile behind the ledge, but not to its centre,
-  where a person stands;
+- the high ground: grass, World3D's ground colour, level at `HEIGHT` from the lip back to
+  the tile's middle (`HIGH`). Behind that World3D's ground is raised as high (a ledge is a
+  step of half a tile in the height maps), so the grass runs on into it. Its normals point
+  straight up, so it lights like the flat ground;
 - the rock's thin top (lighter) along the lip, and its steep face (darker), both from
   `rock_cliff.jpg`, a generated tileable texture in `../interior/textures/` (its prompt is
   beside it), tinted towards the GBA's mauve. Its bumps are rounded boulders;
@@ -139,10 +137,10 @@ the ridge carried on past each port, so two pieces shade alike where they meet. 
 piece's ridge leaves the tile it gets a cross-section face, which hides inside the
 neighbour's ridge. The corners bend with a quarter-tile radius; where offsets inside a bend
 would fold over themselves (the shadow inside an inner corner, the high ground inside an
-outer one) they stop at a mitre instead. At the ends of a ledge (`ramp`) the step comes
-down into the ground over half a tile: the rock's height, its reach towards the drop and
-its shadow shrink together, to a point near the tile's edge.
+outer one) they stop at a mitre instead. A ledge's ends (and a ledge one tile long) are the
+straight piece, cut off at the tile's edge: beside them the ground is high on both sides,
+or a slope up to the high side.
 
-The face is `HEIGHT` (0.55) tall; World3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
-clears it. `godot/assets/overworld/ledges.glb.import` turns off Godot's automatic LODs for
+The face is `HEIGHT` (0.5) tall, World3D stretches it to the ledge's rise in the height map,
+and stands it on the low side; its ledge hop (`HopHeight`, 0.75 as on the GBA) clears it. `godot/assets/overworld/ledges.glb.import` turns off Godot's automatic LODs for
 it: simplifying the thin shadow strip punches holes in it.

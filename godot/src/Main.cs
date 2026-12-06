@@ -7,7 +7,8 @@
 //
 // Command line (after `--`):
 //   --rom PATH [--save PATH] [--state PATH]   run a ROM (without --rom: the built-in demo)
-//   --3d [--zoom F]                           start in the 3D view (zoom: camera distance, mouse wheel)
+//   --3d [--zoom F] [--pitch DEG]             start in the 3D view (zoom: camera distance, mouse wheel;
+//                                             pitch: camera tilt below the horizon, 60 by default)
 //   --player-model NAME                       force a player model from assets/quaternius_characters
 //   --gender 0|1                              demo only: play as the boy (0) or the girl (1)
 //   --window-frame N                          draw windows with frame N (1-20 in Emerald) instead of the game's option
@@ -32,7 +33,7 @@ public partial class Main : Node
     GbaScreen _gba = null!;
     SubViewportContainer? _view3d;
     bool _use3d;
-    float _zoom = 1f;
+    float _zoom = 1f, _pitch = World3D.DefaultPitchDeg;
     string? _playerModel;
 
     readonly Queue<string> _script = new();
@@ -73,6 +74,7 @@ public partial class Main : Node
         if (args.TryGetValue("frames", out var f)) _framesLeft = int.Parse(f, CultureInfo.InvariantCulture);
         _screenshot = args.GetValueOrDefault("screenshot");
         if (args.TryGetValue("zoom", out var z)) _zoom = float.Parse(z, CultureInfo.InvariantCulture);
+        if (args.TryGetValue("pitch", out var pt)) _pitch = float.Parse(pt, CultureInfo.InvariantCulture);
         _playerModel = args.GetValueOrDefault("player-model");
 
         var root = new HBoxContainer { Name = "UI" };
@@ -138,7 +140,7 @@ public partial class Main : Node
             _view3d = new SubViewportContainer { Name = "View3D", Stretch = true };
             _view3d.SetAnchorsPreset(Control.LayoutPreset.FullRect);
             var vp = new SubViewport { Name = "Viewport", HandleInputLocally = true, Msaa3D = Viewport.Msaa.Msaa2X };
-            vp.AddChild(new World3D { Name = "World3D", Session = _session, Zoom = _zoom, PlayerModelOverride = _playerModel });
+            vp.AddChild(new World3D { Name = "World3D", Session = _session, Zoom = _zoom, PitchDeg = _pitch, PlayerModelOverride = _playerModel });
             _view3d.AddChild(vp);
             _stage.AddChild(_view3d);
             _stage.MoveChild(_view3d, 0);   // behind the 2D minimap and the big GBA screen

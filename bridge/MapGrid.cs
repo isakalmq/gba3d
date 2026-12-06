@@ -20,6 +20,8 @@ public sealed class MapGrid
     /// <summary>The layout's 2x2 border block, drawn by the game wherever the buffer has no map
     /// (GetBorderBlockAt); for most towns that's forest.</summary>
     public ushort[] Border { get; }
+    /// <summary>ROM address of the map's layout (struct MapLayout): EmeraldData.LayoutName names it.</summary>
+    public uint Layout { get; init; }
     readonly EmeraldData _d;
 
     public MapGrid(ushort[] blocks, byte[] behaviors, int width, int height, int connections, EmeraldData d,
@@ -128,6 +130,6 @@ public sealed class GridReader(EmeraldData d)
             for (int i = 0; i < 4; i++) border[i] = (ushort)(rb[2 * i] | rb[2 * i + 1] << 8);
         }
         return new MapGrid(blocks, behaviors, (int)w, (int)h, mem.U8(S["sMapConnectionFlags"]), d, mem.U32(layout + 0x10), border,
-                           mem.U32(layout + 0x14));
+                           mem.U32(layout + 0x14)) { Layout = layout };
     }
 }

@@ -11,12 +11,13 @@
 #
 # A ledge is the edge of a step down: the grass of the high side runs flat to a rock lip, and a
 # steep rock face drops to the low side, as the GBA draws it (a band of rock with grass right up
-# to its top). The game keeps both sides at one height, so behind the lip the high ground comes
-# down again in a long, gentle slope that is lit like flat ground and so can't be seen from the
-# game's camera. On the GBA the ledge runs through the half of the tile it drops to (the lower
+# to its top). The step is half a tile, as in the height maps (bridge/data/heights): World3D
+# draws the high side's ground HEIGHT above the low side's, and turns and stands each piece on
+# the low side. On the GBA the ledge runs through the half of the tile it drops to (the lower
 # half of a south ledge), so here the ridge line runs a quarter tile from the tile's centre
-# towards the drop. Every piece is the same cross-section swept along its ridge line, so
-# pieces meet without a seam:
+# towards the drop, and the piece's grass covers the high ground from there back to the
+# centre, where World3D's raised ground takes over. Every piece is the same cross-section swept
+# along its ridge line, so pieces meet without a seam:
 #   - Units are tiles (1 Blender unit = 1 tile = 1 Godot unit). The origin is the tile's centre
 #     at ground level; the tile spans [-0.5, 0.5] in X and Y.
 #   - Each piece is modelled dropping south (-Y, +Z in Godot) and turned by World3D. The ridge
@@ -24,8 +25,9 @@
 #     a straight run goes from the west port to the east port (y = -0.25); the outer corner
 #     (the high ground's south-east corner, MB_JUMP_SOUTHEAST) comes in from the west and turns
 #     north (x = +0.25); the inner corner (the low ground's north-west corner, Route 101's 0x06E)
-#     comes up from the south and turns east. At the ends of a ledge the step comes down into
-#     the ground, the way the GBA's rock band tapers to a point.
+#     comes up from the south and turns east. A ledge's ends run to the tile's edge and stop
+#     in a cut: beside them the ground is high on both sides, or a slope (the height maps'
+#     walkable transitions).
 #   - The rock's bumps repeat three times per tile along the ridge and its texture once; each
 #     piece holds whole repeats of both, so they carry on across pieces.
 # Colours follow the interior kit (tools/blender/interior/kit.py): sRGB as the GBA shows them,
@@ -45,17 +47,10 @@ import kit  # noqa: E402
 
 
 # -- the cross-section ---------------------------------------------------------------------
-HEIGHT = 0.55            # the step's height at the lip (the player's hop clears it: World3D)
-BACK = 1.10              # how far behind the ridge line the high ground is back at the ground
-
-
-def _high_ground(n=6, flat=0.20):
-    """The grass of the high side: up from the ground BACK behind the ridge line, easing in and
-    out (a half cosine), to HEIGHT at `flat`, then level to the lip. BACK reaches into the tile
-    behind the ledge, but not to its centre, where a person stands on the real ground."""
-    pts = [(BACK + (flat - BACK) * k / n, HEIGHT * (1 - math.cos(math.pi * k / n)) / 2) for k in range(n + 1)]
-    pts[0] = (BACK, -0.01)
-    return pts + [(0.02, HEIGHT)]
+HEIGHT = 0.5             # the step: a ledge in the height maps (the player's hop clears it: World3D)
+# the grass of the high side, level from the tile's centre (a quarter tile behind the ridge
+# line, where World3D's raised ground begins) to the lip
+HIGH = [(0.25, HEIGHT), (0.02, HEIGHT)]
 
 
 # (d, z): d is the distance from the ridge line towards the high side (negative: towards the
@@ -64,18 +59,19 @@ def _high_ground(n=6, flat=0.20):
 # GBA draws a shadow under a ledge. The slope dips 1 cm below the ground so no gap shows
 # against it; the face stands on the shade, which lies just above the ground, so no bare
 # ground shows between them.
-PROFILE = _high_ground() + [
+PROFILE = HIGH + [
     (-0.02, HEIGHT + 0.006), (-0.05, HEIGHT - 0.01),                              # rock: the lip
     (-0.075, 0.485), (-0.095, 0.40), (-0.11, 0.30), (-0.125, 0.20), (-0.14, 0.11),
     (-0.155, 0.045), (-0.165, 0.006),                                             # rock: the face
     (-0.175, 0.004), (-0.25, 0.004), (-0.34, 0.004), (-0.44, 0.004), (-0.56, 0.004),  # shade on the ground
 ]
 # what each band between two profile points is
-PARTS = ["grass"] * 7 + ["top"] * 2 + ["face"] * 7 + ["shade"] * 5
-ROCK = range(7, 17)      # the points on the rock, which get its bumps
-FOOT = 16
+LIP = len(HIGH) - 1      # the lip: the last point of the grass, the first of the rock
+PARTS = ["grass"] * LIP + ["top"] * 2 + ["face"] * 7 + ["shade"] * 5
+ROCK = range(LIP, LIP + 10)      # the points on the rock, which get its bumps
+FOOT = LIP + 9
 # how far each shade point is from the shadow at the foot: 0 in it, 1 none left
-SHADE = [1.0] * 16 + [0.0, 0.0, 0.25, 0.6, 0.85, 1.0]
+SHADE = [1.0] * FOOT + [0.0, 0.0, 0.25, 0.6, 0.85, 1.0]
 assert len(PARTS) == len(PROFILE) - 1 and len(SHADE) == len(PROFILE)
 MATERIALS = {"grass": 0, "top": 1, "face": 2, "shade": 3}
 
@@ -187,12 +183,6 @@ class Ridge:
         ang = math.atan2(v1.x * v2.y - v1.y * v2.x, v1.dot(v2)) * t
         v = Vector((v1.x * math.cos(ang) - v1.y * math.sin(ang), v1.x * math.sin(ang) + v1.y * math.cos(ang)))
         return self.centre + v * (r - e)
-
-
-def ramp(x, tip, length):
-    """0 at a ledge's tip, easing up to 1 at `length` from it."""
-    u = min(1.0, max(0.0, abs(x - tip) / length))
-    return u * u * (3 - 2 * u)
 
 
 # -- building a piece ----------------------------------------------------------------------
@@ -352,19 +342,10 @@ def build(mats):
     # a straight run: west port to east port
     pieces["straight"] = sweep("ledge_straight", Ridge(_v(W, y), _v(E, y)), ports=(0, -1), mats=mats)
 
-    # ends: the step comes down into the ground over half a tile, to a point near the edge
-    tip_l, tip_r, length = -0.44, 0.44, 0.5
-
-    def end(name, a, b, tip, port):
-        r = Ridge(_v(a, y), _v(b, y), per_tile=36)
-        return sweep(name, r, taper=lambda j: ramp(r.point(j, 0).x, tip, length), ports=port, mats=mats)
-
-    pieces["end_left"] = end("ledge_end_left", tip_l, E, tip_l, (-1,))      # the west end: the ridge carries on east
-    pieces["end_right"] = end("ledge_end_right", W, tip_r, tip_r, (0,))     # the east end: it carries on west
-    r1 = Ridge(_v(tip_l, y), _v(tip_r, y), per_tile=36)
-    pieces["single"] = sweep(
-        "ledge_single", r1, mats=mats,
-        taper=lambda j: min(ramp(r1.point(j, 0).x, tip_l, tip_r), ramp(r1.point(j, 0).x, tip_r, tip_r)))
+    # ends: a straight run cut off at the tile's edge (a cross-section face there too); the
+    # names stay so World3D needn't know
+    for name in ("end_left", "end_right", "single"):
+        pieces[name] = sweep("ledge_" + name, Ridge(_v(W, y), _v(E, y)), ports=(0, -1), mats=mats)
     # corners: the ridge turns at (0.25, -0.25)
     x = -RIDGE_Y
     pieces["corner_outer"] = sweep("ledge_corner_outer", Ridge(_v(W, y), _v(x, E), corner=_v(x, y)),
