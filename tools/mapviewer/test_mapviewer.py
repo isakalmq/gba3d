@@ -102,6 +102,14 @@ class MapViewerTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 mapviewer.write_site(fake(), out, ["NOWHERE"])
 
+    def test_outdoor_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.assertEqual(mapviewer.write_site(fake(), out, outdoor=True, heights=False), 1)
+            self.assertTrue((out / "maps/0_0.html").exists())          # the town (a city)
+            self.assertFalse((out / "maps/0_1.html").exists())         # the room (indoor)
+            self.assertEqual(mapviewer.write_site(fake(), out, heights=False), 2)
+
     def test_pages_carry_height_roles(self):
         import json
         with tempfile.TemporaryDirectory() as tmp:

@@ -1632,6 +1632,25 @@
   "32.2": "ROUTE119_HOUSE",
   "33.0": "ROUTE124_DIVING_TREASURE_HUNTERS_HOUSE"
  },
+ "map_types": {
+  "NONE": 0,
+  "TOWN": 1,
+  "CITY": 2,
+  "ROUTE": 3,
+  "UNDERGROUND": 4,
+  "UNDERWATER": 5,
+  "OCEAN_ROUTE": 6,
+  "UNKNOWN": 7,
+  "INDOOR": 8,
+  "SECRET_BASE": 9
+ },
+ "outdoor_map_types": [
+  1,
+  2,
+  3,
+  5,
+  6
+ ],
  "start_menu_actions": [
   "POKéDEX",
   "POKéMON",

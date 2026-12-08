@@ -20,9 +20,10 @@ godot:
 	dotnet build godot -nologo
 
 # Static map viewer site (no emulator): make maps ROM=emerald.gba  ->  build/maps/index.html
-# Without ROM= it builds a demo from a tiny fake ROM. MAPS=NAME,GROUP.NUM limits the maps.
+# Without ROM= it builds a demo from a tiny fake ROM. MAPS=NAME,GROUP.NUM limits the maps;
+# OUTDOOR=1 keeps only outdoor ones (towns, cities, routes, ocean routes, underwater).
 maps:
-	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) --out build/maps
+	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) $(if $(OUTDOOR),--outdoor) --out build/maps
 
 clean:
 	$(MAKE) -C host clean

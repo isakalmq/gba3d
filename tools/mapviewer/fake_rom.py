@@ -43,14 +43,14 @@ def build(data: GameData | None = None) -> bytes:
         w32(at, w); w32(at + 4, h); w32(at + 8, border); w32(at + 0xC, data_addr)
         w32(at + 0x10, tileset); w32(at + 0x14, 0)
 
-    def header(at, lay, section):
+    def header(at, lay, section, map_type):
         w32(at, lay)
         rom[at - BASE + 0x14] = section
-        rom[at - BASE + 0x17] = 2
+        rom[at - BASE + 0x17] = d.map_types[map_type]
 
     # map 0: 24x16 town: wall border, pond, path, tall grass, ledge, raised terrace
     w0, h0 = 24, 16
-    layout(layouts, w0, h0, map_data); header(headers, layouts, 0)
+    layout(layouts, w0, h0, map_data); header(headers, layouts, 0, "CITY")
     for y in range(h0):
         for x in range(w0):
             meta, coll, elev = 0, 0, 3
@@ -72,7 +72,7 @@ def build(data: GameData | None = None) -> bytes:
     # map 1: 10x8 room
     data1 = map_data + 2 * w0 * h0
     w1, h1 = 10, 8
-    layout(layouts + 0x20, w1, h1, data1); header(headers + 0x40, layouts + 0x20, 1)
+    layout(layouts + 0x20, w1, h1, data1); header(headers + 0x40, layouts + 0x20, 1, "INDOOR")
     for y in range(h1):
         for x in range(w1):
             wall = x in (0, w1 - 1) or y in (0, h1 - 1)

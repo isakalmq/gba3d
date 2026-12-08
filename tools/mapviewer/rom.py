@@ -34,6 +34,9 @@ class GameData:
         self.surfable = set(d["surfable_behaviors"])
         self.maps = {tuple(int(p) for p in k.split(".")): v for k, v in d["maps"].items()}
         self.map_sections: list[str] = d["map_sections"]
+        # MapHeader.mapType values the game counts as outdoors (IsMapTypeOutdoors)
+        self.outdoor_map_types = set(d.get("outdoor_map_types", []))
+        self.map_types: dict[str, int] = d.get("map_types", {})
         # struct Tileset addresses by symbol (gTileset_General); older bpee.json lacks them
         self._tileset_names = {addr: name for name, addr in d.get("tilesets", {}).items()}
 

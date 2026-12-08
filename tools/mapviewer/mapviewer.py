@@ -9,6 +9,8 @@
 
     --roles PATH height role table (default tools/heights/roles_bpee.json)
     --no-heights skip the height solver
+    --outdoor    only outdoor maps: towns, cities, routes, ocean routes and underwater
+                 maps (the map types the game's IsMapTypeOutdoors counts)
 
 Each map page also has a Metatiles mode listing every metatile of its tilesets, and a Tile
 types mode listing how each metatile was classified for heights (its role and where the
@@ -75,7 +77,7 @@ def height_data(maps, m, table) -> dict:
 
 
 def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, heights: bool = True,
-               roles: Path | None = None) -> int:
+               roles: Path | None = None, outdoor: bool = False) -> int:
     """Writes the site; returns the number of maps written."""
     selectors = selectors or []
     table = None
@@ -100,7 +102,7 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
         return tilesets.index(name)
     for g, n, name in chosen:
         m = maps.read(g, n)
-        if m is None:
+        if m is None or (outdoor and m.map_type not in maps.data.outdoor_map_types):
             continue
         w, h, rgba = maps.render(m)
         stem = f"{g}_{n}"
@@ -153,6 +155,7 @@ def main() -> int:
     ap.add_argument("--map", action="append", default=[])
     ap.add_argument("--roles", type=Path)
     ap.add_argument("--no-heights", action="store_true")
+    ap.add_argument("--outdoor", action="store_true")
     args = ap.parse_args()
     try:
         if args.rom:
@@ -161,9 +164,13 @@ def main() -> int:
             print("no --rom: using the built-in fake ROM (demo)")
             rom = fake_rom.build()
         sel = [s for part in args.map for s in part.split(",") if s]
-        n = write_site(RomMaps(rom), args.out, sel, heights=not args.no_heights, roles=args.roles)
+        n = write_site(RomMaps(rom), args.out, sel, heights=not args.no_heights, roles=args.roles,
+                       outdoor=args.outdoor)
     except (OSError, ValueError) as e:
         print(e, file=sys.stderr)
+        return 1
+    if not n and args.outdoor:
+        print("no outdoor maps among the maps chosen (--outdoor)", file=sys.stderr)
         return 1
     print(f"wrote {n} maps to {args.out.resolve()}; open {args.out.resolve() / 'index.html'}")
     return 0 if n else 1

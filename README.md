@@ -89,6 +89,7 @@ disk or serve anywhere, so coding agents can generate pages and take screenshots
 ```bash
 make maps ROM=emerald.gba                       # -> build/maps/index.html (all maps)
 make maps ROM=emerald.gba MAPS=LITTLEROOT_TOWN,0.1
+make maps ROM=emerald.gba OUTDOOR=1              # only outdoor maps (towns, cities, routes, sea, underwater)
 make maps                                       # demo from a tiny built-in fake ROM
 ```
 

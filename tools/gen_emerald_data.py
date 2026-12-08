@@ -161,6 +161,14 @@ def parse_defines(path: Path, prefix: str) -> dict[str, int]:
     return out
 
 
+def parse_outdoor_map_types(path: Path, types: dict[str, int]) -> list[int]:
+    """The map types IsMapTypeOutdoors (src/overworld.c) counts as outdoors."""
+    text = path.read_text()
+    body = text[text.index("bool8 IsMapTypeOutdoors("):]
+    body = body[:body.index("}")]
+    return sorted({types[name] for name in re.findall(r"\b(MAP_TYPE_\w+)\b", body)})
+
+
 def parse_tile_flags(path: Path, behaviors: dict[str, int], flag: str) -> list[int]:
     text = path.read_text()
     table = text[text.index("sTileBitAttributes["):]
@@ -245,6 +253,7 @@ def main() -> None:
     start_labels, start_callbacks = parse_start_menu(root, strings)
     SYMBOLS.extend(dict.fromkeys(start_callbacks))   # their addresses, and names for the panel
     syms = parse_sym(args.sym)
+    map_types = parse_defines(root / "include/constants/map_types.h", "MAP_TYPE_")
     data = {
         "game": "pokeemerald (BPEE, US rev 0)",
         "game_code": "BPEE",
@@ -259,6 +268,9 @@ def main() -> None:
         # ObjectEvent.movementActionId (e.g. MOVEMENT_ACTION_JUMP_2_DOWN, a ledge jump)
         "movement_actions": {name.removeprefix("MOVEMENT_ACTION_"): v for name, v in actions.items()},
         "maps": parse_maps(root),
+        # struct MapHeader.mapType values, and the ones the game counts as outdoors
+        "map_types": {name.removeprefix("MAP_TYPE_"): v for name, v in map_types.items()},
+        "outdoor_map_types": parse_outdoor_map_types(root / "src/overworld.c", map_types),
         "start_menu_actions": start_labels,
         "start_menu_callbacks": start_callbacks,
         "yes_no": strings["gText_YesNo"].split("\\n"),
