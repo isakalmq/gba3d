@@ -52,6 +52,15 @@ class MapViewerTests(unittest.TestCase):
         self.assertNotEqual(at(1, 1), at(16, 5))
         self.assertEqual(at(1, 1), at(2, 10))
 
+    def test_metatile_sheet(self):
+        maps = fake()
+        m = maps.read(0, 0)
+        ids = maps.metatile_ids(m)
+        self.assertEqual(ids, [0, 1, 2, 3, 4, 5])   # the fake tileset defines six metatiles
+        w, h, _ = maps.render_sheet(m, ids)
+        self.assertEqual((w, h), (16 * 16, 16))
+        self.assertEqual(maps.attribute(m, 4) & 0xFF, maps.data.behavior_ids["MB_TALL_GRASS"])
+
     def test_png(self):
         data = R.png(2, 2, bytes(16))
         self.assertTrue(data.startswith(b"\x89PNG"))
@@ -61,7 +70,7 @@ class MapViewerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             self.assertEqual(mapviewer.write_site(fake(), out, ["SLATEPORT_CITY"]), 1)
-            for f in ("index.html", "maps.js", "viewer.js", "viewer.css", "maps/0_1.html", "maps/0_1.png"):
+            for f in ("index.html", "maps.js", "viewer.js", "viewer.css", "maps/0_1.html", "maps/0_1.png", "maps/0_1_metatiles.png"):
                 self.assertTrue((out / f).exists(), f)
             self.assertFalse((out / "maps/0_0.html").exists())
             self.assertIn('"name":"SLATEPORT_CITY"', (out / "maps/0_1.html").read_text())

@@ -156,6 +156,37 @@ class RomMaps:
             return LEDGE
         return SURFABLE if b in self.data.surfable else WALKABLE
 
+    def metatile_ids(self, m: StaticMap) -> list[int]:
+        """Every metatile id the map's two tilesets define (plus any the map uses beyond
+        that), primary then secondary. A tileset's metatile count isn't stored; the
+        metatile table is followed by its attribute table, so the gap between them gives it."""
+        r = self.rom
+        ids: list[int] = []
+        for base, ts in ((0, m.primary), (METATILES_IN_PRIMARY, m.secondary)):
+            if not r.contains(ts, 0x18):
+                continue
+            metas, attrs = r.u32(ts + 0xC), r.u32(ts + 0x10)
+            n = (attrs - metas) // 16 if metas < attrs else METATILES_IN_PRIMARY
+            ids += range(base, base + min(METATILES_IN_PRIMARY, max(0, n)))
+        return sorted(set(ids) | {b & METATILE_MASK for b in m.blocks})
+
+    def attribute(self, m: StaticMap, mid: int) -> int:
+        return self._attributes(m.primary, m.secondary)[mid]
+
+    def render_sheet(self, m: StaticMap, ids: list[int], cols: int = 16) -> tuple[int, int, bytes]:
+        """The given metatiles in a grid, row-major, `cols` per row."""
+        pri, sec = self._tileset(m.primary), self._tileset(m.secondary)
+        rows = (len(ids) + cols - 1) // cols
+        blank = bytes((20, 20, 24, 255)) * (METATILE_PX * METATILE_PX)
+        out = bytearray()
+        stride = METATILE_PX * 4
+        for row in range(rows):
+            tiles = [self._metatile(pri, sec, i) if i is not None else blank
+                     for i in (ids[row * cols + c] if row * cols + c < len(ids) else None for c in range(cols))]
+            for y in range(METATILE_PX):
+                out += b"".join(t[y * stride:(y + 1) * stride] for t in tiles)
+        return cols * METATILE_PX, rows * METATILE_PX, bytes(out)
+
     # -- graphics -----------------------------------------------------------------
     def _lz77(self, addr: int) -> bytes:
         r = self.rom

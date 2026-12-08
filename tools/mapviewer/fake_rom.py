@@ -15,7 +15,7 @@ def build(data: GameData | None = None) -> bytes:
     code = d.sym["RomHeaderGameCode"] - BASE
     rom[code:code + 4] = d.game_code.encode()
     headers, layouts, map_data = 0x08491000, 0x08492000, 0x08493000
-    tileset, tiles, pal, metas, attrs, border = 0x08494000, 0x08494100, 0x08495000, 0x08495200, 0x08496000, 0x08497000
+    tileset, tiles, pal, metas, attrs, border = 0x08494000, 0x08494100, 0x08495000, 0x08495200, 0x08495260, 0x08497000
     w32(d.sym["gMapGroups"], headers + 0x100)        # gMapGroups[0] -> group 0's header pointers
     w32(headers + 0x100, headers)
     w32(headers + 0x104, headers + 0x40)

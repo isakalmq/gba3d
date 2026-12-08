@@ -7,6 +7,7 @@
     --map SEL    only these maps; SEL is NAME (e.g. LITTLEROOT_TOWN), GROUP.NUM or a comma
                  list; repeatable. Default: every map in the ROM
 
+Each map page also has a Metatiles mode listing every metatile of its tilesets.
 Each map page draws the real graphics with layers for walkable (incl. surfable), elevation,
 behaviours, metatile id, coordinates and a grid. Pure standard library.
 """
@@ -59,6 +60,13 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None) -> 
         w, h, rgba = maps.render(m)
         stem = f"{g}_{n}"
         (out / "maps" / f"{stem}.png").write_bytes(png(w, h, rgba))
+        ids = maps.metatile_ids(m)
+        sheet_w, sheet_h, sheet = maps.render_sheet(m, ids)
+        (out / "maps" / f"{stem}_metatiles.png").write_bytes(png(sheet_w, sheet_h, sheet))
+        used: dict[int, int] = {}
+        for b in m.blocks:
+            used[b & METATILE_MASK] = used.get(b & METATILE_MASK, 0) + 1
+        attrs = [maps.attribute(m, i) for i in ids]
         cells = [(x, y) for y in range(m.height) for x in range(m.width)]
         page = {
             "group": g, "num": n, "name": name, "section": m.section, "mapType": m.map_type,
@@ -67,6 +75,9 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None) -> 
             "elevation": [b >> ELEVATION_SHIFT for b in m.blocks],
             "collision": [(b & COLLISION_MASK) >> 10 for b in m.blocks],
             "behavior": m.behaviors,
+            "sheet": {"image": f"{stem}_metatiles.png", "cols": 16, "ids": ids,
+                      "behavior": [a & 0xFF for a in attrs], "layerType": [a >> 12 for a in attrs],
+                      "used": [used.get(i, 0) for i in ids]},
             "walk": [maps.classify(m, x, y) for x, y in cells],
         }
         (out / "maps" / f"{stem}.html").write_text(
