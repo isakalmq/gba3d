@@ -151,8 +151,11 @@ it). Each map page then has:
   dashed border. Clicking one shows it on the map. With the sidebar's hover toggle on,
   hovering one shows a tile that got that role from that source, with the 24 tiles around it.
 - a **Classify** mode, the quick way to give a map's metatiles roles. It goes through
-  the categories one at a time (south face, side face, inner corner, outer corner, lip):
-  click every metatile that is one. Metatiles taken by an earlier category drop out of
+  the categories one at a time (south face, side face, inner corner, outer corner, lip,
+  flat, unknown): click every metatile that is one. Flat writes `flat` (level with its
+  neighbours), unknown writes `""` (the solver infers it); blocked metatiles are unknown
+  and walkable ones flat without an entry, so these two are for the exceptions, or to
+  record that a metatile was looked at. Metatiles taken by an earlier category drop out of
   the later ones. Then it goes through the directions of the categories that have them
   (a side face looks east or west, a corner points north-east, …): click every one that
   has that direction; on a category's last direction, the ones left start picked. The

@@ -365,17 +365,20 @@
   //      goes into the role changes (the Tile types pane's bar), ready to download.
   const DIAG = { ne: 'north and east', nw: 'north and west', se: 'south and east', sw: 'south and west' };
   const CATS = [
-    { id: 'face_s', name: 'South face', help: 'a row of cliff wall facing the camera: going north through it climbs a step' },
-    { id: 'side', name: 'Side face', help: 'the left or right wall of a plateau, seen edge-on as a narrow column of rock',
+    { id: 'face_s', what: 'a south face', name: 'South face', role: 'face_s', help: 'a row of cliff wall facing the camera: going north through it climbs a step' },
+    { id: 'side', what: 'a side face', name: 'Side face', help: 'the left or right wall of a plateau, seen edge-on as a narrow column of rock',
       dirs: [['face_e', 'looks east: the high ground is to its west'], ['face_w', 'looks west: the high ground is to its east']] },
-    { id: 'corner_in', name: 'Inner corner', help: 'where the cliff bends around low ground: high ground beside it on two sides',
+    { id: 'corner_in', what: 'an inner corner', name: 'Inner corner', help: 'where the cliff bends around low ground: high ground beside it on two sides',
       dirs: Object.entries(DIAG).map(([d, t]) => [`corner_in_${d}`, `the high ground is beside it to the ${t}`]) },
-    { id: 'corner_out', name: 'Outer corner', help: "a plateau's own corner: the high ground is diagonally behind it",
+    { id: 'corner_out', what: 'an outer corner', name: 'Outer corner', help: "a plateau's own corner: the high ground is diagonally behind it",
       dirs: Object.entries(DIAG).map(([d, t]) => [`corner_out_${d}`, `the high ground is diagonally to the ${t.replace(' and ', '-')}`]) },
-    { id: 'lip', name: 'Lip', help: "the top edge of a drop whose wall you can't see: the ground beyond it is lower",
+    { id: 'lip', what: 'a lip', name: 'Lip', help: "the top edge of a drop whose wall you can't see: the ground beyond it is lower",
       dirs: [['lip_n', 'drops to the north'], ['lip_e', 'drops to the east'], ['lip_s', 'drops to the south'], ['lip_w', 'drops to the west']] },
+    { id: 'flat', what: 'flat', name: 'Flat', role: 'flat', help: 'level with the tiles around it (walkable ground is flat already)' },
+    { id: 'unknown', what: 'unknown', name: 'Unknown', role: '', help: 'no height of its own: the solver works it out from the tiles around it, as for trees and buildings (blocked metatiles are unknown already)' },
   ];
-  const catOf = r => !r || r.includes('+') ? null : r === 'face_s' ? 'face_s' : r === 'face_e' || r === 'face_w' ? 'side'
+  const catOf = r => r === '' ? 'unknown' : !r || r.includes('+') ? null : r === 'face_s' ? 'face_s' : r === 'flat' ? 'flat'
+    : r === 'face_e' || r === 'face_w' ? 'side'
     : r.startsWith('corner_in_') ? 'corner_in' : r.startsWith('corner_out_') ? 'corner_out' : r.startsWith('lip_') ? 'lip' : null;
   // a metatile's role as things stand: pending changes first, then the table (map, tileset)
   function currentRole(id) {
@@ -394,7 +397,7 @@
     WZ = { step: 0, walk: false, cat: {}, dir: {} };
     for (const id of usesOf.keys()) {     // start from what the metatiles already are
       const r = currentRole(id), c = catOf(r);
-      if (c) { WZ.cat[id] = c; if (c !== 'face_s') WZ.dir[id] = r; }
+      if (c) { WZ.cat[id] = c; if (CATS.find(x => x.id === c).dirs) WZ.dir[id] = r; }
     }
   }
   const wizSave = () => { try { localStorage.setItem(WKEY, JSON.stringify(WZ)); } catch { } };
@@ -414,7 +417,8 @@
     out.push({ kind: 'done' });
     return out;
   }
-  const finalRole = id => !WZ.cat[id] ? undefined : WZ.cat[id] === 'face_s' ? 'face_s' : WZ.dir[id];
+  const catById = c => CATS.find(x => x.id === c);
+  const finalRole = id => !WZ.cat[id] ? undefined : catById(WZ.cat[id]).dirs ? WZ.dir[id] : catById(WZ.cat[id]).role;
   function stepPool(st) {
     const ci = c => CATS.findIndex(x => x.id === c);
     if (st.kind === 'cat') return pool().filter(id => !WZ.cat[id] || ci(WZ.cat[id]) >= st.k);
@@ -452,10 +456,10 @@
       x.kind === 'cat' ? x.cat.name : x.kind === 'dir' ? x.cat.name + ': ' + x.dir[0].split('_').pop() : 'Summary'}</button>`).join('');
     let body;
     if (st.kind === 'done') {
-      const ch = wizChanges(), unresolved = pool().filter(id => WZ.cat[id] && WZ.cat[id] !== 'face_s' && !WZ.dir[id]);
-      const byRole = new Map(); for (const id of pool()) { const r = finalRole(id); if (r) (byRole.get(r) || byRole.set(r, []).get(r)).push(id); }
+      const ch = wizChanges(), unresolved = pool().filter(id => WZ.cat[id] && catById(WZ.cat[id]).dirs && !WZ.dir[id]);
+      const byRole = new Map(); for (const id of pool()) { const r = finalRole(id); if (r !== undefined) (byRole.get(r) || byRole.set(r, []).get(r)).push(id); }
       body = `<h2>Summary</h2>
-        ${[...byRole].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([r, ids]) => `<h3><span class="sw" style="background:${rgba(roleColor(r), 1)}"></span>${r}
+        ${[...byRole].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([r, ids]) => `<h3><span class="sw" style="background:${rgba(roleColor(r), 1)}"></span>${roleName(r)}
           <span class="n">· ${ids.length}</span></h3><div class="cards">${ids.map(id => wcard(id, false, '')).join('')}</div>`).join('') || '<p class="sub">Nothing classified.</p>'}
         ${unresolved.length ? `<h3>No direction yet <span class="n">· not saved</span></h3><div class="cards">${unresolved.map(id => wcard(id, false, CATS.find(c => c.id === WZ.cat[id]).name)).join('')}</div>` : ''}
         <div class="wsave"><b>${ch.length} change${ch.length === 1 ? '' : 's'}</b> to the role table
@@ -470,7 +474,7 @@
       const note = id => st.kind === 'cat' && WZ.cat[id] && WZ.cat[id] !== st.cat.id ? 'now: ' + CATS.find(c => c.id === WZ.cat[id]).name
         : st.kind === 'dir' && WZ.dir[id] && WZ.dir[id] !== st.dir[0] ? 'now: ' + WZ.dir[id] : '';
       body = `<h2>${st.kind === 'cat' ? `${st.cat.name}` : `${st.cat.name}: ${st.dir[0]}`}</h2>
-        <p>${st.kind === 'cat' ? `Click every metatile that is a <b>${st.cat.name.toLowerCase()}</b>${st.cat.dirs ? ', whatever its direction' : ''}: ${st.cat.help}.`
+        <p>${st.kind === 'cat' ? `Click every metatile that is <b>${st.cat.what}</b>${st.cat.dirs ? ', whatever its direction' : ''}: ${st.cat.help}.`
           : `Click every ${st.cat.name.toLowerCase()} that <b>${st.dir[1]}</b>.` + (st.k === st.cat.dirs.length - 1 ? ' The ones left are picked for you; unpick any that aren\'t.' : '')}
           <span class="n">${ids.filter(isOn).length} of ${ids.length} picked · hover with “show the metatile on the map” on to see each in place</span></p>
         ${st.kind === 'cat' ? `<label class="wwalk"><input type="checkbox" id="wwalk" ${WZ.walk ? 'checked' : ''}> include walkable metatiles</label>` : ''}
