@@ -104,6 +104,7 @@ class Grid:
     h: int
     roles: list[str | None]
     walk: list[bool]
+    sources: list[str] = field(default_factory=list)   # where each role came from (RoleTable)
 
     def at(self, x: int, y: int) -> int:
         return y * self.w + x
@@ -277,8 +278,12 @@ class RoleTable:
             yield from (v for v in m.get("metatiles", {}).values() if v)
             yield from (v for v in m.get("tiles", {}).values() if v)
 
+    # where a tile's role came from, most specific first (Grid.sources)
+    SOURCES = ("tile", "map", "tileset", "behavior", "walkable", "surfable", "blocked")
+
     def grid(self, maps, m) -> Grid:
-        """The solver's grid for a StaticMap read by tools/mapviewer/rom.py."""
+        """The solver's grid for a StaticMap read by tools/mapviewer/rom.py (or decomp.py),
+        with each tile's role source in Grid.sources."""
         import rom as R
         names = {addr: name for name, addr in maps.data.sym.items()}
         primary = self.tilesets.get(names.get(m.primary, f"0x{m.primary:08X}"), {})
@@ -286,25 +291,32 @@ class RoleTable:
         over = self.maps.get(m.name, {})
         over_meta = {int(k, 16): v for k, v in over.get("metatiles", {}).items()}
         over_tile = {tuple(int(p) for p in k.split(",")): v for k, v in over.get("tiles", {}).items()}
-        roles, walk = [], []
+        roles, walk, sources = [], [], []
         for y in range(m.height):
             for x in range(m.width):
                 mid, cls = m.metatile(x, y), maps.classify(m, x, y)
                 beh = maps.data.behavior_names.get(m.behavior(x, y), "")
-                missing = object()
-                role = over_tile.get((x, y), missing)
-                if role is missing:
-                    role = over_meta.get(mid, missing)
-                if role is missing:
-                    role = (primary if mid < R.METATILES_IN_PRIMARY else secondary).get(mid, missing)
-                if role is missing:
-                    role = self.behaviors.get(beh, missing)
-                if role is missing:
-                    role = {R.WALKABLE: "flat", R.SURFABLE: "water", R.LEDGE: "flat"}.get(cls)
+                ts = primary if mid < R.METATILES_IN_PRIMARY else secondary
+                if (x, y) in over_tile:
+                    role, src = over_tile[(x, y)], "tile"
+                elif mid in over_meta:
+                    role, src = over_meta[mid], "map"
+                elif mid in ts:
+                    role, src = ts[mid], "tileset"
+                elif beh in self.behaviors:
+                    role, src = self.behaviors[beh], "behavior"
+                elif cls == R.SURFABLE:
+                    role, src = "water", "surfable"
+                elif cls == R.BLOCKED:
+                    role, src = None, "blocked"
+                else:
+                    role, src = "flat", "walkable"
                 roles.append(role or None)      # "" in the table forces unknown
-                # ledge tiles carry the collision bit (Route 114), but the player crosses them
-                walk.append(cls != R.BLOCKED or beh.startswith("MB_JUMP_"))
-        return Grid(m.width, m.height, roles, walk)
+                sources.append(src)
+                walk.append(cls != R.BLOCKED)   # ledges count: the player crosses them
+        g = Grid(m.width, m.height, roles, walk)
+        g.sources = sources
+        return g
 
 
 def main() -> int:

@@ -35,6 +35,14 @@ class MapViewerTests(unittest.TestCase):
         self.assertEqual(maps.classify(m, 16, 5), R.SURFABLE)
         self.assertEqual(maps.classify(m, 11, 9), R.LEDGE)
 
+    def test_ledges_with_the_collision_bit_are_ledges(self):
+        # the real maps set the collision bit on ledge tiles (Route 114)
+        maps = fake()
+        m = maps.read(0, 0)
+        i = 9 * m.width + 11
+        m.blocks[i] |= R.COLLISION_MASK
+        self.assertEqual(maps.classify(m, 11, 9), R.LEDGE)
+
     def test_rejects_other_games(self):
         rom = bytearray(fake_rom.build())
         rom[R.GameData().sym["RomHeaderGameCode"] - R.BASE] = ord("X")
@@ -76,6 +84,28 @@ class MapViewerTests(unittest.TestCase):
             self.assertIn('"name":"SLATEPORT_CITY"', (out / "maps/0_1.html").read_text())
             with self.assertRaises(ValueError):
                 mapviewer.write_site(fake(), out, ["NOWHERE"])
+
+    def test_pages_carry_height_roles(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            mapviewer.write_site(fake(), out, ["PETALBURG_CITY"])
+            text = (out / "maps/0_0.html").read_text()
+            page = json.loads(text[text.index("window.MAP = ") + 13:text.index(";</script>\n<script src=\"../viewer.js")])
+            ht = page["height"]
+            self.assertEqual(len(ht["role"]), 24 * 16)
+            self.assertEqual(ht["roles"][ht["role"][9 * 24 + 11]], "ledge_s")
+            self.assertEqual(ht["sources"][ht["source"][9 * 24 + 11]], "behavior")
+            self.assertEqual(ht["roles"][ht["role"][0]], "")              # a wall: unknown
+            try:
+                import scipy  # noqa: F401
+            except ImportError:
+                self.assertIn("note", ht)
+                return
+            self.assertEqual(len(ht["h"]), 24 * 16)
+            self.assertEqual({b[4] for b in ht["bends"]}, {"ledge.prefer"})   # the ledge can be walked around
+            mapviewer.write_site(fake(), out, ["PETALBURG_CITY"], heights=False)
+            self.assertIn('"height":null', (out / "maps/0_0.html").read_text())
 
     @unittest.skipUnless(os.environ.get("EMERALD_ROM"), "EMERALD_ROM not set")
     def test_real_rom_maps_all_read(self):

@@ -145,15 +145,16 @@ class RomMaps:
 
     def classify(self, m: StaticMap, x: int, y: int) -> int:
         """What a tile means for walking: blocked, walkable, surfable, one-way ledge, or
-        blocked from some sides only."""
-        if m.collision(x, y):
-            return BLOCKED
+        blocked from some sides only. Ledge tiles carry the collision bit in the map data
+        (Route 114), so the behavior is checked first."""
         b = m.behavior(x, y)
         name = self.data.behavior_names.get(b, "")
-        if name.startswith("MB_IMPASSABLE_"):
-            return PARTIAL
         if name.startswith("MB_JUMP_"):
             return LEDGE
+        if m.collision(x, y):
+            return BLOCKED
+        if name.startswith("MB_IMPASSABLE_"):
+            return PARTIAL
         return SURFABLE if b in self.data.surfable else WALKABLE
 
     def metatile_ids(self, m: StaticMap) -> list[int]:

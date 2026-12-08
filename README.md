@@ -69,7 +69,7 @@ bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, e
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
-tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid)
+tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid, height roles, solved heights; a tile types pane)
 tools/heights/          height solver prototype: tile heights from metatile roles (docs/height-solver.md)
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
@@ -99,7 +99,15 @@ details, and a map switcher. A Metatiles mode shows every metatile of the map's 
 highlights where the map uses it. You can filter to the metatiles the map uses and sort by id, uses or
 behaviour (`?mode=metatiles&used=1&sort=uses&select=1A`). Layers and zoom can be set in the URL for screenshots:
 `maps/0_0.html?layers=tiles,walk,coord&zoom=32` (file name is `GROUP_NUM`). Output is derived
-from the ROM, so `build/` is git-ignored. Pure Python standard library; its tests:
+from the ROM, so `build/` is git-ignored.
+
+It also runs the height solver (`tools/heights`, [docs/height-solver.md](docs/height-solver.md))
+on every map: a Tile types mode (`?mode=types`) lists each metatile on the map by the height
+role it got and where that role came from, the Height role layer colours the map by role, and
+the Height layer shows the solved heights and every constraint the solver had to bend. The
+heights need scipy (`pip install scipy`); without it the roles still show. `--no-heights`
+skips the solver, `--roles` picks another role table. The viewer itself is pure Python
+standard library; its tests:
 `python3 -m unittest discover -s tools/mapviewer` (`EMERALD_ROM=` adds a real-ROM check).
 
 ## Regenerating the Emerald data

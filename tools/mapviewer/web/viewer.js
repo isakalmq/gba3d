@@ -1,5 +1,6 @@
 // Map viewer: draws the map's graphics and toggleable data layers on a canvas.
 // URL options (handy for screenshots): ?layers=tiles,walk,grid&zoom=24&mode=metatiles&select=1A
+// (mode: map, metatiles or types). Heights come from tools/heights (docs/height-solver.md).
 (() => {
   const M = window.MAP, S = window.SITE;
   const WALK = [
@@ -11,11 +12,26 @@
     { id: 'tiles', label: 'Graphics' }, { id: 'walk', label: 'Walkable (incl. surfable)' },
     { id: 'elev', label: 'Elevation' }, { id: 'behav', label: 'Behaviours' },
     { id: 'meta', label: 'Metatile ID' }, { id: 'coord', label: 'Coordinates' }, { id: 'grid', label: 'Grid' },
-    { id: 'height', label: 'Height (unused)' },   // placeholder: toggles, but nothing draws it yet
+    { id: 'role', label: 'Height role (tile type)' }, { id: 'height', label: 'Height (solved) + bends' },
   ];
+  const HT = M.height;           // the height solver's data, or null (built with --no-heights)
+  const solved = !!(HT && HT.h);
+  // a role's colour: by its first part (face_s+face_e is a face_s)
+  const ROLE_COLOR = { flat: [150, 160, 150], water: [70, 140, 235], face_s: [225, 70, 70], face_e: [240, 140, 50],
+    face_w: [240, 140, 50], lip: [175, 95, 225], ledge: [240, 210, 40], '': [40, 40, 48] };
+  const roleKey = r => { const p = r.split('+')[0]; return p.startsWith('lip_') ? 'lip' : p.startsWith('ledge_') ? 'ledge' : p; };
+  const roleColor = r => ROLE_COLOR[roleKey(r)] || [200, 200, 200];
+  const roleName = r => r || 'unknown';
+  const roleAbbr = r => !r ? '?' : r === 'flat' ? '' : r === 'water' ? '~' : r.split('+').map(p =>
+    p.replace('face_', 'F').replace('ledge_', 'L').replace('lip_', 'l')).join('+');
+  const SOURCE_TEXT = { tile: 'map tile override', map: 'map metatile override', tileset: 'tileset table',
+    behavior: 'behaviour default', walkable: 'walkable → flat', surfable: 'surfable → water', blocked: 'blocked, no role → unknown' };
+  const heightColor = h => { const t = solved ? h / Math.max(1, HT.max) : 0; return `hsl(${240 - 240 * t} 75% 52%)`; };
+  if (solved) HT.max = Math.max(0, ...HT.h);
+  const bendColor = k => k.endsWith('.prefer') ? '#ffd24a' : k === 'smooth.hidden' ? '#4ae0ff' : '#ff4a4a';
   const params = new URLSearchParams(location.search);
   const on = new Set((params.get('layers') || 'tiles,grid').split(',').filter(Boolean));
-  let mode = params.get('mode') === 'metatiles' ? 'metatiles' : 'map';
+  let mode = ['metatiles', 'types'].includes(params.get('mode')) ? params.get('mode') : 'map';
   let selected = params.has('select') ? parseInt(params.get('select'), 16) : -1;   // metatile id (hex in the URL)
   const SH = M.sheet, LAYER_NAMES = ['normal', 'covered', 'split'];
   const elevColor = e => `hsl(${(e * 47 + 200) % 360} 70% 55%)`;
@@ -29,19 +45,21 @@
   const stage = document.createElement('div'); stage.id = 'stage';
   const cv = document.createElement('canvas'); cv.id = 'cv';
   const hint = document.createElement('div'); hint.id = 'hint';
-  stage.append(cv, hint); document.body.append(side, stage);
+  const typesPane = document.createElement('div'); typesPane.id = 'types';
+  stage.append(cv, hint, typesPane); document.body.append(side, stage);
 
   const count = (arr, f) => { const c = new Map(); arr.forEach((v, i) => { const k = f(v, i); c.set(k, (c.get(k) || 0) + 1); }); return c; };
   const behCounts = count(M.behavior, b => b);
   const elevCounts = count(M.elevation, e => e);
   const walkCounts = count(M.walk, w => w);
+  const roleCounts = HT ? count(HT.role, r => r) : new Map();
   const legendRows = rows => `<div class="legend">${rows.map(r => `<span class="sw" style="background:${r[0]}"></span><span>${r[1]}</span><span class="n">${r[2]}</span>`).join('')}</div>`;
 
   side.innerHTML = `
     <div class="sub"><a href="../index.html">← all maps</a></div>
     <h1>${M.name}</h1>
     <div class="sub">${M.group}.${M.num} · ${M.w}×${M.h} tiles · ${M.section} · layout ${M.layoutId}</div>
-    <h2>Mode</h2><div><button data-mode="map">Map</button> <button data-mode="metatiles">Metatiles (${SH.ids.length})</button></div>
+    <h2>Mode</h2><div><button data-mode="map">Map</button> <button data-mode="metatiles">Metatiles (${SH.ids.length})</button> <button data-mode="types">Tile types</button></div>
     <div id="sheetctl">
       <label><input type="checkbox" id="onlyUsed" ${params.get('used') === '1' ? 'checked' : ''}>Only metatiles used on this map</label>
       <select id="sortBy"><option value="id">Sort: id</option><option value="uses">Sort: uses, most first</option><option value="usesAsc">Sort: uses, fewest first</option><option value="behavior">Sort: behaviour</option></select>
@@ -49,6 +67,10 @@
     <h2>Go to map</h2><input type="text" id="flt" placeholder="filter…"><select id="sel" size="1"></select>
     <h2>Layers</h2>${LAYERS.map(l => `<label><input type="checkbox" data-l="${l.id}" ${on.has(l.id) ? 'checked' : ''}>${l.label}</label>`).join('')}
     <h2>Under cursor</h2><div id="info">–</div>
+    ${HT ? `<h2>Height roles</h2>${legendRows([...roleCounts].sort((a, b) => b[1] - a[1]).map(([r, n]) => [rgba(roleColor(HT.roles[r]), 1), roleName(HT.roles[r]), n]))}
+    <h2>Heights</h2>${solved ? `<div class="sub">${HT.max / 2} steps high (${HT.max} half-steps) · cost ${HT.cost.toLocaleString()} · ${HT.bends.length} bent constraints</div>
+      <div id="bends">${HT.bends.map((b, k) => `<div class="bend" data-k="${k}"><span class="sw" style="background:${bendColor(b[4])}"></span>${b[4]} ${b[0]},${b[1]}→${b[2]},${b[3]} <span class="n">off ${b[6]}</span></div>`).join('')}</div>`
+      : `<div class="sub">${HT.note}</div>`}` : ''}
     <h2>Walkable</h2>${legendRows(WALK.map((w, i) => [rgba(w.color, 1), w.name, walkCounts.get(i) || 0]))}
     <h2>Elevation</h2>${legendRows([...elevCounts].sort((a, b) => a[0] - b[0]).map(([e, n]) => [elevColor(e), 'level ' + e + (e === 0 ? ' (transition)' : e === 15 ? ' (multi-level)' : ''), n]))}
     <h2>Behaviours</h2>${legendRows([...behCounts].sort((a, b) => b[1] - a[1]).map(([b, n]) => [behColor(b), `${behName(b)} (0x${hex(b, 2)})`, n]))}`;
@@ -66,16 +88,80 @@
   const syncMode = () => {
     side.querySelectorAll('button[data-mode]').forEach(b => b.style.borderColor = b.dataset.mode === mode ? 'var(--acc)' : '');
     side.querySelectorAll('input[data-l]').forEach(cb => {
-      const ok = mode === 'map' || ['tiles', 'behav', 'meta', 'grid'].includes(cb.dataset.l);
+      const ok = mode === 'map' || (mode === 'metatiles' && ['tiles', 'behav', 'meta', 'grid'].includes(cb.dataset.l));
       cb.disabled = !ok; cb.parentElement.style.opacity = ok ? 1 : .4;
     });
     side.querySelector('#sheetctl').style.display = mode === 'metatiles' ? '' : 'none';
+    typesPane.style.display = mode === 'types' ? '' : 'none';
+    cv.style.display = hint.style.display = mode === 'types' ? 'none' : '';
+    if (mode === 'types') buildTypes();
     hint.textContent = mode === 'map' ? 'drag to pan · wheel to zoom · double-click to fit · click selects a metatile'
       : 'drag to pan · wheel to zoom · click selects a metatile (highlighted on the map) · dim = unused on this map';
     showInfo();
   };
   side.querySelectorAll('button[data-mode]').forEach(b => b.onclick = () => {
-    mode = b.dataset.mode; params.set('mode', mode); history.replaceState(null, '', '?' + params); syncMode(); fit(); draw();
+    setMode(b.dataset.mode);
+  });
+  function setMode(m) {
+    mode = m; params.set('mode', mode); history.replaceState(null, '', '?' + params); syncMode();
+    if (mode !== 'types') { fit(); draw(); }
+  }
+  const showLayer = l => { on.add(l); const cb = side.querySelector(`input[data-l="${l}"]`); if (cb) cb.checked = true;
+    params.set('layers', [...on].join(',')); history.replaceState(null, '', '?' + params); };
+
+  // ---- tile types: every metatile on the map, grouped by the height role it got and where
+  //      that role came from (a metatile can be in several groups: a tile override, say)
+  const ROLE_ORDER = ['face_s', 'face_e', 'face_w', 'lip', 'ledge', 'water', 'flat', ''];
+  const thumb = (id, px) => {
+    const i = SH.ids.indexOf(id); if (i < 0) return `<span class="thumb" style="width:${px}px;height:${px}px"></span>`;
+    return `<span class="thumb" style="width:${px}px;height:${px}px;background-image:url(${SH.image});` +
+      `background-position:${-(i % SH.cols) * px}px ${-Math.floor(i / SH.cols) * px}px;background-size:${SH.cols * px}px auto"></span>`;
+  };
+  let typesBuilt = false;
+  function buildTypes() {
+    if (typesBuilt) return; typesBuilt = true;
+    if (!HT) { typesPane.innerHTML = '<p class="sub">This site was built without heights (--no-heights).</p>'; return; }
+    const groups = new Map(), where = new Map();
+    M.metatile.forEach((id, i) => {
+      const key = HT.role[i] + '|' + HT.source[i];
+      let g = groups.get(key); if (!g) groups.set(key, g = new Map());
+      const e = g.get(id) || { n: 0, walk: 0 }; e.n++; e.walk += HT.walk[i]; g.set(id, e);
+      (where.get(id) || where.set(id, new Set()).get(id)).add(key);
+    });
+    const rank = key => { const [r, src] = key.split('|').map(Number), k = ROLE_ORDER.indexOf(roleKey(HT.roles[r]));
+      return [k < 0 ? 5.5 : k, HT.roles[r], src]; };
+    const keys = [...groups.keys()].sort((a, b) => { const x = rank(a), y = rank(b);
+      return x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0) || x[2] - y[2]; });
+    typesPane.innerHTML = `<div class="tbar"><input type="text" id="tflt" placeholder="filter: role, source or metatile id…">
+      <span class="sub">click a metatile to see it on the map</span></div>` + keys.map(key => {
+      const [r, src] = key.split('|').map(Number), g = groups.get(key), role = HT.roles[r];
+      const tiles = [...g.values()].reduce((a, e) => a + e.n, 0);
+      const cards = [...g].sort((a, b) => b[1].n - a[1].n || a[0] - b[0]).map(([id, e]) =>
+        `<div class="card${where.get(id).size > 1 ? ' mixed' : ''}" data-id="${id}" title="${where.get(id).size > 1 ? 'this metatile also has other roles on this map' : ''}">` +
+        `${thumb(id, 48)}<b>${hex(id, 3)}</b><span>×${e.n}</span><span class="n">${e.walk ? (e.walk === e.n ? 'walkable' : e.walk + ' walkable') : 'blocked'}</span>` +
+        `<span class="n">${behName(M.behavior[M.metatile.indexOf(id)])}</span></div>`).join('');
+      return `<section data-f="${(roleName(role) + ' ' + HT.sources[src] + ' ' + [...g.keys()].map(id => hex(id, 3)).join(' ')).toLowerCase()}">
+        <h3><span class="sw" style="background:${rgba(roleColor(role), 1)}"></span>${roleName(role)}
+        <span class="n">· ${SOURCE_TEXT[HT.sources[src]] || HT.sources[src]} · ${tiles} tiles, ${g.size} metatiles</span></h3>
+        <div class="cards">${cards}</div></section>`;
+    }).join('');
+    typesPane.querySelector('#tflt').oninput = e => {
+      const f = e.target.value.trim().toLowerCase();
+      typesPane.querySelectorAll('section').forEach(sec => {
+        const words = f.split(/\s+/).filter(Boolean);
+        sec.style.display = words.every(w => sec.dataset.f.includes(w)) ? '' : 'none';
+      });
+    };
+    typesPane.querySelectorAll('.card').forEach(c => c.onclick = () => {
+      selected = +c.dataset.id; params.set('select', hex(selected)); showLayer('role'); setMode('map');
+    });
+  }
+  let focus = null;   // a bent constraint picked in the sidebar: [ax, ay, bx, by, ...]
+  side.querySelectorAll('.bend').forEach(el => el.onclick = () => {
+    focus = HT.bends[+el.dataset.k]; showLayer('height');
+    if (mode !== 'map') setMode('map');
+    view.zoom = Math.max(view.zoom, 32);
+    view.x = W / 2 - (focus[0] + focus[2] + 1) / 2 * view.zoom; view.y = H / 2 - (focus[1] + focus[3] + 1) / 2 * view.zoom; draw();
   });
   side.querySelectorAll('input[data-l]').forEach(cb => cb.onchange = () => {
     cb.checked ? on.add(cb.dataset.l) : on.delete(cb.dataset.l);
@@ -99,11 +185,13 @@
   buildOrder();
   side.querySelectorAll('#sheetctl input, #sheetctl select').forEach(el => el.onchange = () => { buildOrder(); if (mode === 'metatiles') { fit(); draw(); } });
   const views = { map: { zoom: 16, x: 0, y: 0 }, metatiles: { zoom: 3, x: 0, y: 0 } };
+  views.types = views.map;   // the tile types pane has no canvas; leaving it returns to the map as it was
   let view = views[mode];
   const ctx = cv.getContext('2d');
   let dpr = 1, W = 0, H = 0, hover = null;
   function fit() {
     view = views[mode];
+    if (mode === 'types') return;
     const cw = mode === 'map' ? M.w : SH.cols, ch = mode === 'map' ? M.h : SROWS;
     view.zoom = mode === 'map' ? Math.max(2, Math.min(96, Math.floor(Math.min((W - 20) / cw, (H - 20) / ch))))
       : Math.max(8, Math.min(64, Math.floor((W - 20) / cw)));   // sheet: fit the width, scroll down
@@ -153,6 +241,7 @@
   }
 
   function draw() {
+    if (mode === 'types') return;
     if (mode === 'metatiles') return drawSheet();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#0c0d10'; ctx.fillRect(0, 0, W, H);
@@ -163,12 +252,14 @@
     const x0 = Math.max(0, Math.floor(-view.x / z)), x1 = Math.min(M.w - 1, Math.floor((W - view.x) / z));
     const y0 = Math.max(0, Math.floor(-view.y / z)), y1 = Math.min(M.h - 1, Math.floor((H - view.y) / z));
     const a = tiles ? 0.45 : 0.85;
-    for (const layer of ['walk', 'elev', 'behav']) {
-      if (!on.has(layer)) continue;
+    for (const layer of ['walk', 'elev', 'behav', 'role', 'height']) {
+      if (!on.has(layer) || (layer === 'role' && !HT) || (layer === 'height' && !solved)) continue;
       for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
         const i = y * M.w + x;
         if (layer === 'walk') ctx.fillStyle = rgba(WALK[M.walk[i]].color, a);
         else if (layer === 'elev') ctx.fillStyle = elevColor(M.elevation[i]).replace(')', ` / ${a - 0.1})`);
+        else if (layer === 'role') ctx.fillStyle = rgba(roleColor(HT.roles[HT.role[i]]), a);
+        else if (layer === 'height') ctx.fillStyle = heightColor(HT.h[i]).replace(')', ` / ${a})`);
         else { if (!M.behavior[i]) continue; ctx.fillStyle = behColor(M.behavior[i]).replace(')', ` / ${a})`); }
         ctx.fillRect(view.x + x * z, view.y + y * z, z, z);
       }
@@ -179,8 +270,21 @@
       for (let y = y0; y <= y1 + 1; y++) { const py = Math.round(view.y + y * z) + .5; ctx.moveTo(view.x + x0 * z, py); ctx.lineTo(view.x + (x1 + 1) * z, py); }
       ctx.stroke();
     }
+    if (on.has('height') && solved) {   // bent constraints: a bar on the edge between the two tiles
+      ctx.lineCap = 'round';
+      for (const b of HT.bends) {
+        const [ax, ay, bx, by, kind] = b, ex = Math.max(ax, bx), ey = Math.max(ay, by);
+        ctx.strokeStyle = bendColor(kind); ctx.lineWidth = Math.max(2, z / 6) * (b === focus ? 2 : 1);
+        ctx.beginPath();
+        if (ax !== bx) { ctx.moveTo(view.x + ex * z, view.y + ay * z + 2); ctx.lineTo(view.x + ex * z, view.y + (ay + 1) * z - 2); }
+        else { ctx.moveTo(view.x + ax * z + 2, view.y + ey * z); ctx.lineTo(view.x + (ax + 1) * z - 2, view.y + ey * z); }
+        ctx.stroke();
+      }
+      if (focus) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; const fx = Math.min(focus[0], focus[2]), fy = Math.min(focus[1], focus[3]);
+        ctx.strokeRect(view.x + fx * z - 3, view.y + fy * z - 3, (Math.abs(focus[2] - focus[0]) + 1) * z + 6, (Math.abs(focus[3] - focus[1]) + 1) * z + 6); }
+    }
     // text layers share the cell: one line each, in this order
-    const text = ['coord', 'meta', 'elev', 'behav'].filter(l => on.has(l));
+    const text = ['coord', 'meta', 'elev', 'behav', 'role', 'height'].filter(l => on.has(l) && (l !== 'role' || HT) && (l !== 'height' || solved));
     if (text.length) {
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
       const lineH = z / text.length;
@@ -191,6 +295,8 @@
           if (l === 'coord') s = `${x},${y}`;
           else if (l === 'meta') s = hex(M.metatile[i], 3);
           else if (l === 'elev') s = 'e' + M.elevation[i];
+          else if (l === 'role') { const r = HT.roles[HT.role[i]]; s = !r ? '?' : r === 'flat' || r === 'water' ? '' : r; if (!s) return; if (fontFor(s, lineH) < 6) s = roleAbbr(r); }
+          else if (l === 'height') s = String(HT.h[i]);
           else { const b = M.behavior[i]; if (!b) return; s = behName(b); if (fontFor(s, lineH) < 6) s = hex(b, 2); }
           const fs = fontFor(s, lineH);
           if (fs < 6) return;
@@ -226,7 +332,9 @@
     }
     const i = hover.y * M.w + hover.x, b = M.behavior[i];
     info.textContent = `tile       ${hover.x}, ${hover.y}\nmetatile   0x${hex(M.metatile[i], 3)} (${M.metatile[i]})\n` +
-      `elevation  ${M.elevation[i]}\ncollision  ${M.collision[i]}\nbehaviour  ${behName(b)} (0x${hex(b, 2)})\nwalk       ${WALK[M.walk[i]].name}`;
+      `elevation  ${M.elevation[i]}\ncollision  ${M.collision[i]}\nbehaviour  ${behName(b)} (0x${hex(b, 2)})\nwalk       ${WALK[M.walk[i]].name}` +
+      (HT ? `\nrole       ${roleName(HT.roles[HT.role[i]])}\n  from     ${SOURCE_TEXT[HT.sources[HT.source[i]]]}` : '') +
+      (solved ? `\nheight     ${HT.h[i]} half-steps (${HT.h[i] / 2} steps)` : '');
   }
   let drag = null;
   cv.onmousedown = e => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; cv.classList.add('drag'); };
@@ -252,5 +360,5 @@
     view.x = mx - (mx - view.x) * nz / view.zoom; view.y = my - (my - view.y) * nz / view.zoom; view.zoom = nz; draw();
   }, { passive: false });
 
-  syncMode(); resize(); fit(); if (params.get('zoom')) { view.zoom = +params.get('zoom'); view.x = 20; view.y = 20; } draw();
+  syncMode(); resize(); if (mode === 'types') { mode = 'map'; fit(); mode = 'types'; draw(); } else fit(); if (params.get('zoom')) { view.zoom = +params.get('zoom'); view.x = 20; view.y = 20; } draw();
 })();

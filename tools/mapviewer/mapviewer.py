@@ -7,9 +7,15 @@
     --map SEL    only these maps; SEL is NAME (e.g. LITTLEROOT_TOWN), GROUP.NUM or a comma
                  list; repeatable. Default: every map in the ROM
 
-Each map page also has a Metatiles mode listing every metatile of its tilesets.
-Each map page draws the real graphics with layers for walkable (incl. surfable), elevation,
-behaviours, metatile id, coordinates and a grid. Pure standard library.
+    --roles PATH height role table (default tools/heights/roles_bpee.json)
+    --no-heights skip the height solver
+
+Each map page also has a Metatiles mode listing every metatile of its tilesets, and a Tile
+types mode listing how each metatile was classified for heights (its role and where the
+role came from). Each map page draws the real graphics with layers for walkable (incl.
+surfable), elevation, behaviours, metatile id, coordinates, a grid, height roles and solved
+heights. The viewer itself is pure standard library; the heights need scipy
+(tools/heights, docs/height-solver.md), and are left out without it.
 """
 from __future__ import annotations
 
@@ -21,6 +27,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "heights"))
 import fake_rom  # noqa: E402
 from rom import (ELEVATION_SHIFT, METATILE_MASK, COLLISION_MASK, WALK_CLASSES,  # noqa: E402
                  RomMaps, png)
@@ -43,9 +50,38 @@ def _matches(m: tuple[int, int, str], sel: str) -> bool:
     return m[2].lower() == sel.lower() or f"{m[0]}.{m[1]}" == sel
 
 
-def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None) -> int:
+def height_data(maps, m, table) -> dict:
+    """The height solver's view of a map for the page: per tile its role and the role's
+    source (indices into roles/sources), its solved height in half-steps, and the bent
+    constraints. Without scipy: only the roles, and a note."""
+    import heights as H
+    g = table.grid(maps, m)
+    roles = sorted({r for r in g.roles if r}) + [""]          # "" = unknown, last
+    out = {
+        "roles": roles, "role": [roles.index(r or "") for r in g.roles],
+        "sources": list(H.RoleTable.SOURCES), "source": [H.RoleTable.SOURCES.index(s) for s in g.sources],
+        "walk": [int(w) for w in g.walk],
+    }
+    try:
+        import scipy  # noqa: F401
+    except ImportError:
+        out["note"] = "heights not solved: the solver needs scipy (pip install scipy)"
+        return out
+    r = H.solve(g)
+    out["h"] = r.heights
+    out["cost"] = r.cost
+    out["bends"] = [[b.a[0], b.a[1], b.b[0], b.b[1], b.kind, b.diff, b.off, b.cost] for b in r.bends]
+    return out
+
+
+def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, heights: bool = True,
+               roles: Path | None = None) -> int:
     """Writes the site; returns the number of maps written."""
     selectors = selectors or []
+    table = None
+    if heights:
+        import heights as H
+        table = H.RoleTable(roles) if roles else H.RoleTable()
     available = maps.list()
     for s in selectors:
         if not any(_matches(m, s) for m in available):
@@ -79,6 +115,7 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None) -> 
                       "behavior": [a & 0xFF for a in attrs], "layerType": [a >> 12 for a in attrs],
                       "used": [used.get(i, 0) for i in ids]},
             "walk": [maps.classify(m, x, y) for x, y in cells],
+            "height": height_data(maps, m, table) if table else None,
         }
         (out / "maps" / f"{stem}.html").write_text(
             PAGE.format(title=html.escape(name), data=json.dumps(page, separators=(",", ":"))), encoding="utf-8")
@@ -99,6 +136,8 @@ def main() -> int:
     ap.add_argument("--rom", type=Path)
     ap.add_argument("--out", type=Path, default=Path("build/maps"))
     ap.add_argument("--map", action="append", default=[])
+    ap.add_argument("--roles", type=Path)
+    ap.add_argument("--no-heights", action="store_true")
     args = ap.parse_args()
     try:
         if args.rom:
@@ -107,7 +146,7 @@ def main() -> int:
             print("no --rom: using the built-in fake ROM (demo)")
             rom = fake_rom.build()
         sel = [s for part in args.map for s in part.split(",") if s]
-        n = write_site(RomMaps(rom), args.out, sel)
+        n = write_site(RomMaps(rom), args.out, sel, heights=not args.no_heights, roles=args.roles)
     except (OSError, ValueError) as e:
         print(e, file=sys.stderr)
         return 1
