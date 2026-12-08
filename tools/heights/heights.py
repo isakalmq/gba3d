@@ -65,8 +65,8 @@ def _face(_d): return Claim("face", 2, 2, 2)             # a south face row: the
 def _side(_d): return Claim("side", 2, INF, 2)           # an east/west face: one step up, more if it must
 def _lip(_d): return Claim("lip", -INF, -2, -2)          # a drop of at least one step
 def _ledge(_d): return Claim("ledge", -1, 0, -1)         # a ledge: half a step down, or none
-def _corner_high(_d): return Claim("corner", 0, 2, 2)    # toward the high ground: a step up (or level)
-def _corner_low(_d): return Claim("corner", -2, 0, 0)    # away from it: level, or up to a step down
+def _corner_high(prefer): return Claim("corner", 0, 2, prefer)   # toward the high ground: level, or a step up
+def _corner_low(): return Claim("corner", -2, 0, 0)                # away from it: level, or a step down
 
 
 def _build_roles() -> dict[str, dict[str, Claim]]:
@@ -79,15 +79,21 @@ def _build_roles() -> dict[str, dict[str, Claim]]:
     for d, name in ((N, "n"), (E, "e"), (S, "s"), (W, "w")):
         roles[f"lip_{name}"] = {d: _lip(d)}       # lip_<drops toward>
         roles[f"ledge_{name}"] = {d: _ledge(d)}   # ledge_<drops toward>
-    # corner_<where the high ground is>: where a south face meets a side face. An outer
-    # corner of a plateau (its south-east corner is corner_nw) and an inner corner (low
-    # ground to the south-west, high ground north and east: corner_ne) work the same way:
-    # each neighbour on the high side is level or up to a step higher, each one on the
-    # low side level or up to a step lower. Like a face, a corner prefers to stand at the
-    # foot: its high-side neighbours a step up. A corner several tiles big steps across.
+    # Corners, where a south face meets a side face, named for the diagonal that points
+    # into the high ground. Each neighbour on the high side is level or up to a step
+    # higher, each one on the low side level or up to a step lower; a corner several
+    # tiles big (faces two steps high) steps across its tiles. What they prefer differs:
+    #  - corner_in_<..>: an inner corner, the cliff bending around low ground. The high
+    #    ground is beside it on two sides, a step up (like the tile above a south face):
+    #    high ground north and east is corner_in_ne.
+    #  - corner_out_<..>: a plateau's own corner. Its neighbours are the feet of the two
+    #    faces and the low ground, all level; the plateau only touches it diagonally. A
+    #    plateau's south-east corner is corner_out_nw.
     for ns, ew in ((N, E), (N, W), (S, E), (S, W)):
-        roles[f"corner_{ns.lower()}{ew.lower()}"] = {
-            d: (_corner_high(d) if d in (ns, ew) else _corner_low(d)) for d in DIRS}
+        diag = f"{ns.lower()}{ew.lower()}"
+        for kind, prefer in (("in", 2), ("out", 0)):
+            roles[f"corner_{kind}_{diag}"] = {
+                d: (_corner_high(prefer) if d in (ns, ew) else _corner_low()) for d in DIRS}
     return roles
 
 

@@ -35,7 +35,8 @@ edge, what `h(neighbour) - h(tile)` is: a hard range plus a preferred value.
 | `face_e`, `face_w` | W, E | ≥ 2 | 2 | a side face looking east (high ground west) or west: one step, more if the map needs it |
 | `lip_n`, `lip_e`, `lip_s`, `lip_w` | that way | ≤ -2 | -2 | the top of a drop you can't see the face of: at least a step down |
 | `ledge_n`, `ledge_e`, `ledge_s`, `ledge_w` | that way | -1 to 0 | -1 | a ledge: half a step down, or none |
-| `corner_ne`, `corner_nw`, `corner_se`, `corner_sw` | all four | 0 to 2 toward the high ground, -2 to 0 away | 2 toward, 0 away | where a south face meets a side face; named for the diagonal the high ground lies on. Like a face, it stands at the foot |
+| `corner_in_ne`, `_nw`, `_se`, `_sw` | all four | 0 to 2 toward the high ground, -2 to 0 away | 2 toward, 0 away | an inner corner: the cliff bends around low ground, high ground beside it on two sides |
+| `corner_out_ne`, `_nw`, `_se`, `_sw` | all four | 0 to 2 toward the high ground, -2 to 0 away | 0 | a plateau's own corner: high ground only diagonally behind it |
 
 Roles combine with `+` (`ledge_s+ledge_e` for a ledge's corner). A tile with no role is
 **unknown**: its height is inferred from the tiles around it.
@@ -46,14 +47,19 @@ Decisions so far:
   rise two steps.
 - **Plateau edges are flat.** The walkable edge tile drawn above a face (Fallarbor
   0x31E) stays at the plateau's height; it gets no role and defaults to flat.
-- **Cliff corners have their own role.** Combining face roles would be wrong:
-  `face_s+face_e` says the tiles north *and* west are a step up, but a plateau's outer
-  corner stands beside the feet of both faces, with the high ground diagonally behind
-  it. A corner is named for that diagonal: a plateau's south-east corner is
-  `corner_nw`. An inner corner (low ground to the south-west, high ground north and
-  east: a south face running into a side face that looks west) is `corner_ne` and works
-  the same way. A corner several tiles big (where faces
-  two steps high meet) steps across its tiles; corner bends aren't reported.
+- **Cliff corners have their own roles.** Combining face roles would be wrong:
+  `face_s+face_e` says the tiles north *and* west are a step up. A corner is named for the
+  diagonal that points into the high ground, and is inner or outer:
+  - **Inner** (`corner_in_*`): the cliff bends around low ground, and the high ground is
+    beside the tile on two sides, a step up, as above a south face. High ground north
+    and east is `corner_in_ne`.
+  - **Outer** (`corner_out_*`): a plateau's own corner. Its neighbours are the feet of
+    the two faces and the low ground, all level with it; the plateau only touches it
+    diagonally. A plateau's south-east corner is `corner_out_nw`.
+
+  Neither sets the heights around it (the faces do); a corner allows its neighbours a
+  step at most and stands at the foot. A corner several tiles big (where faces two steps
+  high meet) steps across its tiles. Corner bends aren't reported.
 
 A face tile stands at the foot of its rise. A south face two rows tall over ground at 0
 is rows at 0 and 2, with the top at 4.

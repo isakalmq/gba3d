@@ -14,7 +14,7 @@ import heights as H  # noqa: E402
 LEGEND = {
     ".": ("flat", True), "~": ("water", True), "T": (None, False),
     "^": ("face_s", False), "]": ("face_w", False), "[": ("face_e", False),
-    "n": ("lip_n", False), "v": ("ledge_s", True), "c": ("corner_nw", False), "C": ("corner_ne", False),
+    "n": ("lip_n", False), "v": ("ledge_s", True), "c": ("corner_out_nw", False), "C": ("corner_in_ne", False),
 }
 
 
@@ -85,6 +85,12 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(r.rows(), ["444200"] * 3)
         self.assertEqual(r.bends, [])
 
+    def test_outer_corner(self):
+        # a plateau one step high: its south-east corner
+        r = solve("...[.", "...[.", "^^^c.", ".....")
+        self.assertEqual(r.rows(), ["22200", "22200", "00000", "00000"])
+        self.assertEqual(r.cost, 0)          # nothing bent, not even a preference
+
     def test_corner_joins_a_south_face_and_a_side_face(self):
         # a plateau two steps high: two rows of south face, two columns of side face, and
         # a 2x2 corner (high ground to its north-west) where they meet
@@ -108,8 +114,8 @@ class SolverTests(unittest.TestCase):
                   "^^^^^C..",
                   ".....]..",
                   ".....]..")
-        self.assertEqual(r.bends, [])
         self.assertEqual(r.rows(), ["22222222", "00000022", "00000022", "00000022"])
+        self.assertEqual(r.cost, 0)
 
     def test_contradiction_breaks_off_the_path(self):
         # a face whose top is the same walkable ring as its foot: the face gives way, not the ring
