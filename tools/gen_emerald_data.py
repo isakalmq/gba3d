@@ -124,6 +124,17 @@ def pick_symbols(syms: dict[str, list[tuple[int, int]]]) -> dict[str, dict[str, 
     return out
 
 
+def pick_tilesets(syms: dict[str, list[tuple[int, int]]]) -> dict[str, int]:
+    """Every struct Tileset (gTileset_*, 0x18 bytes), by name: tools that read maps from the
+    ROM name a layout's tilesets with these (the height role table, the map viewer)."""
+    out = {}
+    for name, cands in sorted(syms.items()):
+        hits = [a for a, size in cands if size == 0x18]
+        if name.startswith("gTileset_") and len(hits) == 1:
+            out[name] = hits[0]
+    return out
+
+
 def parse_enum(path: Path, prefix: str) -> dict[str, int]:
     """Values of a plain C enum (implicit numbering, `= N` overrides)."""
     text = re.sub(r"//.*", "", path.read_text())
@@ -233,10 +244,12 @@ def main() -> None:
     strings = parse_strings(root / "src/strings.c")
     start_labels, start_callbacks = parse_start_menu(root, strings)
     SYMBOLS.extend(dict.fromkeys(start_callbacks))   # their addresses, and names for the panel
+    syms = parse_sym(args.sym)
     data = {
         "game": "pokeemerald (BPEE, US rev 0)",
         "game_code": "BPEE",
-        "symbols": pick_symbols(parse_sym(args.sym)),
+        "symbols": pick_symbols(syms),
+        "tilesets": pick_tilesets(syms),
         "constants": CONSTANTS,
         "metatile_behaviors": behaviors,
         "surfable_behaviors": parse_tile_flags(root / "src/metatile_behavior.c", behaviors, "TILE_FLAG_SURFABLE"),
@@ -258,7 +271,7 @@ def main() -> None:
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {args.out}: {len(data['symbols'])} symbols, {len(behaviors)} behaviors, "
+    print(f"wrote {args.out}: {len(data['symbols'])} symbols, {len(data['tilesets'])} tilesets, {len(behaviors)} behaviors, "
           f"{len(data['maps'])} maps, {len(data['object_gfx'])} object gfx, {len(data['charmap'])} chars")
 
 

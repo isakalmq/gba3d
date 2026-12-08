@@ -34,6 +34,12 @@ class GameData:
         self.surfable = set(d["surfable_behaviors"])
         self.maps = {tuple(int(p) for p in k.split(".")): v for k, v in d["maps"].items()}
         self.map_sections: list[str] = d["map_sections"]
+        # struct Tileset addresses by symbol (gTileset_General); older bpee.json lacks them
+        self._tileset_names = {addr: name for name, addr in d.get("tilesets", {}).items()}
+
+    def tileset_name(self, addr: int) -> str:
+        """A tileset's symbol (gTileset_Fallarbor), or its address as 0x0833ABCD if unknown."""
+        return self._tileset_names.get(addr, f"0x{addr:08X}")
 
 
 class Rom:

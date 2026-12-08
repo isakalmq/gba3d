@@ -89,13 +89,12 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
     chosen = [m for m in available if not selectors or any(_matches(m, s) for s in selectors)]
     (out / "maps").mkdir(parents=True, exist_ok=True)
     entries = []
-    # tilesets by name where bpee.json has the symbol, else by address; the site's metatile
+    # tilesets by symbol (by address if bpee.json doesn't name one); the site's metatile
     # search uses them to find every map that uses a metatile
-    sym_names = {addr: name for name, addr in maps.data.sym.items()}
     tilesets: list[str] = []
 
     def tileset(addr: int) -> int:
-        name = sym_names.get(addr, f"0x{addr:08X}")
+        name = maps.data.tileset_name(addr)
         if name not in tilesets:
             tilesets.append(name)
         return tilesets.index(name)

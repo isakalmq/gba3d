@@ -38,6 +38,7 @@ INF = math.inf
 # one) so a contradictory map solves anyway and the report says where it broke.
 COST = {
     "smooth": 1,            # an unknown tile differs from a neighbour
+    "corner.prefer": 2,     # a corner tile is a step off a neighbour (it usually is: that's its job)
     "smooth.hidden": 5,     # two unknown tiles differ by a full step (a cliff hidden in trees)
     "ledge.prefer": 20,     # a ledge drops 0 instead of half a step (drawn as a mound)
     "lip.prefer": 50,       # a drop of unknown size is more than one step
@@ -64,6 +65,8 @@ def _face(_d): return Claim("face", 2, 2, 2)             # a south face row: the
 def _side(_d): return Claim("side", 2, INF, 2)           # an east/west face: one step up, more if it must
 def _lip(_d): return Claim("lip", -INF, -2, -2)          # a drop of at least one step
 def _ledge(_d): return Claim("ledge", -1, 0, -1)         # a ledge: half a step down, or none
+def _corner_high(_d): return Claim("corner", 0, 2, 0)    # toward the high ground: level, or up to a step up
+def _corner_low(_d): return Claim("corner", -2, 0, 0)    # away from it: level, or up to a step down
 
 
 def _build_roles() -> dict[str, dict[str, Claim]]:
@@ -76,6 +79,14 @@ def _build_roles() -> dict[str, dict[str, Claim]]:
     for d, name in ((N, "n"), (E, "e"), (S, "s"), (W, "w")):
         roles[f"lip_{name}"] = {d: _lip(d)}       # lip_<drops toward>
         roles[f"ledge_{name}"] = {d: _ledge(d)}   # ledge_<drops toward>
+    # corner_<where the high ground is>: where a south face meets a side face. An outer
+    # corner of a plateau (its south-east corner is corner_nw) and an inner corner (low
+    # ground to the south-west, high ground north and east: corner_ne) work the same way:
+    # each neighbour on the high side is level or up to a step higher, each one on the
+    # low side level or up to a step lower. A corner several tiles big steps across.
+    for ns, ew in ((N, E), (N, W), (S, E), (S, W)):
+        roles[f"corner_{ns.lower()}{ew.lower()}"] = {
+            d: (_corner_high(d) if d in (ns, ew) else _corner_low(d)) for d in DIRS}
     return roles
 
 
@@ -246,7 +257,7 @@ def solve(g: Grid) -> Result:
         off = max(t.lo - d, d - t.hi, 0)
         if off:
             out.cost += off * t.weight
-            if t.kind != "smooth":
+            if t.kind not in ("smooth", "corner.prefer"):
                 out.bends.append(Bend(t.kind, xy(t.a), xy(t.b), d, int(off), off * t.weight))
     out.bends.sort(key=lambda b: -b.cost)
     return out
@@ -285,9 +296,8 @@ class RoleTable:
         """The solver's grid for a StaticMap read by tools/mapviewer/rom.py (or decomp.py),
         with each tile's role source in Grid.sources."""
         import rom as R
-        names = {addr: name for name, addr in maps.data.sym.items()}
-        primary = self.tilesets.get(names.get(m.primary, f"0x{m.primary:08X}"), {})
-        secondary = self.tilesets.get(names.get(m.secondary, f"0x{m.secondary:08X}"), {})
+        primary = self.tilesets.get(maps.data.tileset_name(m.primary), {})
+        secondary = self.tilesets.get(maps.data.tileset_name(m.secondary), {})
         over = self.maps.get(m.name, {})
         over_meta = {int(k, 16): v for k, v in over.get("metatiles", {}).items()}
         over_tile = {tuple(int(p) for p in k.split(",")): v for k, v in over.get("tiles", {}).items()}

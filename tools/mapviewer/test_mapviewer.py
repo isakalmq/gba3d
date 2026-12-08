@@ -43,6 +43,12 @@ class MapViewerTests(unittest.TestCase):
         m.blocks[i] |= R.COLLISION_MASK
         self.assertEqual(maps.classify(m, 11, 9), R.LEDGE)
 
+    def test_names_tilesets(self):
+        d = R.GameData()
+        self.assertEqual(d.tileset_name(d.sym["gTileset_General"]), "gTileset_General")
+        self.assertGreater(len([n for n in d._tileset_names.values() if n.startswith("gTileset_")]), 50)
+        self.assertEqual(d.tileset_name(0x08494000), "0x08494000")    # the fake ROM's: no symbol
+
     def test_rejects_other_games(self):
         rom = bytearray(fake_rom.build())
         rom[R.GameData().sym["RomHeaderGameCode"] - R.BASE] = ord("X")

@@ -23,8 +23,11 @@ class _Data:
     def __init__(self, game: R.GameData, tilesets: list[str]):
         self.behavior_names = game.behavior_names
         self.surfable = game.surfable
-        # RoleTable looks a tileset's name up by its "address"; here the address is an index
-        self.sym = {name: i + 1 for i, name in enumerate(tilesets)}
+        # a StaticMap's tileset "address" is an index into this list (from 1)
+        self._tilesets = tilesets
+
+    def tileset_name(self, addr: int) -> str:
+        return self._tilesets[addr - 1] if 0 < addr <= len(self._tilesets) else f"0x{addr:08X}"
 
 
 class DecompMaps:
@@ -39,6 +42,7 @@ class DecompMaps:
             self._maps[m["id"].removeprefix("MAP_")] = m["layout"]
         self._attr_files = self._tileset_attributes()
         self.data = _Data(game, sorted(self._attr_files))
+        self._index = {name: i + 1 for i, name in enumerate(sorted(self._attr_files))}
         self._attrs: dict[str, list[int]] = {}
 
     def _tileset_attributes(self) -> dict[str, Path]:
@@ -75,7 +79,7 @@ class DecompMaps:
             return table[i] & 0xFF if i < len(table) else 0
 
         return R.StaticMap(0, 0, name, "", 0, 0, w, h, blocks, [behavior(b) for b in blocks],
-                           self.data.sym.get(lay["primary_tileset"], 0), self.data.sym.get(lay["secondary_tileset"], 0))
+                           self._index.get(lay["primary_tileset"], 0), self._index.get(lay["secondary_tileset"], 0))
 
     def classify(self, m: R.StaticMap, x: int, y: int) -> int:
         return R.RomMaps.classify(self, m, x, y)    # only uses self.data
