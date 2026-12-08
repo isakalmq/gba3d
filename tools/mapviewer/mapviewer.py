@@ -76,6 +76,22 @@ def height_data(maps, m, table) -> dict:
     return out
 
 
+def sample_places(m, ids: list[int]) -> list[int]:
+    """For each metatile id the map uses: one tile using it, the one furthest from the map's
+    edges (so a 5x5 around it fits), as tile index * 2 + 1 if the metatile is blocked
+    anywhere on the map. The viewer shows metatiles of a whole tileset in place with it."""
+    best: dict[int, tuple[int, int]] = {}
+    blocked: set[int] = set()
+    for i, b in enumerate(m.blocks):
+        mid, x, y = b & METATILE_MASK, i % m.width, i // m.width
+        if b & COLLISION_MASK:
+            blocked.add(mid)
+        score = min(x, y, m.width - 1 - x, m.height - 1 - y, 2)
+        if mid not in best or score > best[mid][0]:
+            best[mid] = (score, i)
+    return [best[mid][1] * 2 + (mid in blocked) for mid in ids]
+
+
 def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, heights: bool = True,
                roles: Path | None = None, outdoor: bool = False) -> int:
     """Writes the site; returns the number of maps written."""
@@ -131,7 +147,8 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
         (out / "maps" / f"{stem}.html").write_text(
             PAGE.format(title=html.escape(name), data=json.dumps(page, separators=(",", ":"))), encoding="utf-8")
         entries.append({"g": g, "n": n, "name": name, "w": m.width, "h": m.height, "section": m.section,
-                        "t": [tileset(m.primary), tileset(m.secondary)], "u": sorted(used)})
+                        "t": [tileset(m.primary), tileset(m.secondary)], "u": sorted(used),
+                        "at": sample_places(m, sorted(used))})
     site = {
         "behaviors": {str(k): v.removeprefix("MB_") for k, v in maps.data.behavior_names.items()},
         "walkClasses": WALK_CLASSES,

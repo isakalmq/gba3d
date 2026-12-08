@@ -93,6 +93,9 @@ class MapViewerTests(unittest.TestCase):
             site = json.loads((out / "maps.js").read_text().removeprefix("window.SITE = ").rstrip().rstrip(";"))
             (entry,) = site["maps"]
             self.assertEqual(entry["u"], [2, 3])                       # the room: walls and floor
+            # a sample place for each: a wall (blocked) and the floor furthest from the edges
+            self.assertEqual([a & 1 for a in entry["at"]], [1, 0])
+            self.assertEqual(divmod(entry["at"][1] >> 1, 10), (2, 2))
             self.assertEqual(len(entry["t"]), 2)
             self.assertTrue(all(0 <= t < len(site["tilesets"]) for t in entry["t"]))
             # for editing roles: the table as built and the role names

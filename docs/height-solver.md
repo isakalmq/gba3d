@@ -164,6 +164,14 @@ it). Each map page then has:
   pass is also a review. A summary lists the changes; "Add to role changes" puts them
   with the Tile types picks below, for the whole tileset or this map only. Progress is
   kept per map in the browser.
+
+  It can also classify a **whole tileset**: the map's primary or secondary one, every
+  metatile it has, not only those this map uses. Those used here come first, then those
+  other maps of the site use (the 5x5 hover preview shows them on one of those maps),
+  then those no map of the site uses. Blocked means blocked on some map of the site.
+  Picks go to the tileset, and progress is kept per tileset, so any map using it can
+  carry on. (`maps.js` has, for each map and each metatile it uses, one sample place and
+  whether it's blocked there.)
 - **role editing** in the Tile types mode: each metatile has a role picker, and the bar
   above the list chooses whether a pick goes to the whole tileset (`tilesets`) or to this
   map only (`maps.<MAP>.metatiles`). Picks are kept in the browser, shared by every page

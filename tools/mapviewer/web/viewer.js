@@ -389,26 +389,59 @@
   }
   const usesOf = new Map(); M.metatile.forEach(id => usesOf.set(id, (usesOf.get(id) || 0) + 1));
   const blockedIds = new Set(); M.metatile.forEach((id, i) => { if (M.collision[i]) blockedIds.add(id); });
-  const WKEY = 'gba3d.classify.' + M.name;
+  // what to classify: the metatiles this map uses, or all of one of its two tilesets
+  // (progress for a tileset is kept per tileset, so any map using it can carry on)
+  const POOLKEY = 'gba3d.classifyPool';
+  const hasIndex = !!(here && here.t && here.at);
+  let poolKind = (() => { try { return localStorage.getItem(POOLKEY); } catch { return null; } })() || 'map';
+  if (!hasIndex || !['map', 'primary', 'secondary'].includes(poolKind)) poolKind = 'map';
+  const poolSlot = () => poolKind === 'primary' ? 0 : 1;
+  const wkey = () => poolKind === 'map' ? 'gba3d.classify.' + M.name : 'gba3d.classify.ts.' + TS[here.t[poolSlot()]];
+  function universe() {
+    if (poolKind === 'map') return [...usesOf.keys()];
+    const slot = poolSlot();
+    return SH.ids.filter(id => (id < 512) === (slot === 0));
+  }
+  // the other maps of the site that use a metatile of this map's tilesets, with where
+  const elsewhere = new Map();
+  function mapsUsing(id) {
+    if (!elsewhere.has(id)) {
+      const slot = id < 512 ? 0 : 1, ts = here.t[slot], out = [];
+      for (const m of S.maps) {
+        if (m === here || !m.at || m.t[slot] !== ts) continue;
+        const k = (m.ui ||= new Map(m.u.map((v, j) => [v, j]))).get(id);
+        if (k !== undefined) out.push({ m, i: m.at[k] >> 1, blocked: m.at[k] & 1 });
+      }
+      elsewhere.set(id, out);
+    }
+    return elsewhere.get(id);
+  }
+  const shBehavior = id => { const k = SH.ids.indexOf(id); return k < 0 ? 0 : SH.behavior[k]; };
+  const blockedSomewhere = id => blockedIds.has(id) || mapsUsing(id).some(u => u.blocked);
+  const usedNowhere = id => !usesOf.has(id) && !mapsUsing(id).length;
   let WZ = null;
   function wizLoad() {
-    try { WZ = JSON.parse(localStorage.getItem(WKEY) || 'null'); } catch { WZ = null; }
+    try { WZ = JSON.parse(localStorage.getItem(wkey()) || 'null'); } catch { WZ = null; }
     if (WZ) return;
     WZ = { step: 0, walk: false, cat: {}, dir: {} };
-    for (const id of usesOf.keys()) {     // start from what the metatiles already are
+    for (const id of universe()) {     // start from what the metatiles already are
       const r = currentRole(id), c = catOf(r);
       if (c) { WZ.cat[id] = c; if (CATS.find(x => x.id === c).dirs) WZ.dir[id] = r; }
     }
   }
-  const wizSave = () => { try { localStorage.setItem(WKEY, JSON.stringify(WZ)); } catch { } };
-  // the metatiles to classify: the map's blocked ones (ledges excluded: their behaviour
-  // sets them), plus the walkable ones on request, plus any already in a category
+  const wizSave = () => { try { localStorage.setItem(wkey(), JSON.stringify(WZ)); } catch { } };
+  // the metatiles to classify: the blocked ones (ledges excluded: their behaviour sets
+  // them), plus the walkable ones on request, plus any already in a category. For a whole
+  // tileset, blocked means blocked on some map of the site; metatiles no map of the site
+  // uses are listed too (last), as nothing says whether they're blocked
   function pool() {
-    return [...usesOf.keys()].filter(id => {
+    const tileset = poolKind !== 'map';
+    const key = id => tileset ? (usesOf.has(id) ? 1e6 : 0) + mapsUsing(id).length * 1000 : usesOf.get(id);
+    return universe().filter(id => {
       if (WZ.cat[id]) return true;
-      const b = behName(M.behavior[M.metatile.indexOf(id)]);
-      return b.startsWith('JUMP_') ? false : WZ.walk || blockedIds.has(id);
-    }).sort((a, b) => usesOf.get(b) - usesOf.get(a) || a - b);
+      if (behName(shBehavior(id)).startsWith('JUMP_')) return false;
+      return WZ.walk || (tileset ? blockedSomewhere(id) || usedNowhere(id) : blockedIds.has(id));
+    }).sort((a, b) => key(b) - key(a) || a - b);
   }
   function steps() {
     const out = CATS.map((c, k) => ({ kind: 'cat', cat: c, k }));
@@ -439,15 +472,17 @@
   }
   function wizChanges() {
     const ch = [];
-    for (const id of usesOf.keys()) {
+    for (const id of universe()) {
       const was = currentRole(id), now = finalRole(id);
       if (now !== undefined && now !== was) ch.push({ id, was, now });
       else if (now === undefined && catOf(was) && !WZ.cat[id]) ch.push({ id, was, now: null });   // taken out of every category
     }
     return ch;
   }
-  const wcard = (id, on, note) => `<div class="card wcard${on ? ' on' : ''}" data-id="${id}">${thumb(id, 48)}<b>${hex(id, 3)}</b>` +
-    `<span>×${usesOf.get(id) || 0}</span><span class="n">${note || ''}</span></div>`;
+  const usesText = id => usesOf.has(id) ? `×${usesOf.get(id)}${poolKind === 'map' ? '' : ' here'}`
+    : mapsUsing(id).length ? `on ${mapsUsing(id).length} map${mapsUsing(id).length > 1 ? 's' : ''}` : 'no map';
+  const wcard = (id, on, note) => `<div class="card wcard${on ? ' on' : ''}${usedNowhere(id) ? ' unused' : ''}" data-id="${id}">${thumb(id, 48)}<b>${hex(id, 3)}</b>` +
+    `<span>${usesText(id)}</span><span class="n">${note || ''}</span></div>`;
   function renderWizard() {
     if (!RT) { wizPane.innerHTML = '<p class="sub">This site was built without heights (--no-heights).</p>'; return; }
     if (!WZ) wizLoad();
@@ -464,8 +499,8 @@
         ${unresolved.length ? `<h3>No direction yet <span class="n">· not saved</span></h3><div class="cards">${unresolved.map(id => wcard(id, false, CATS.find(c => c.id === WZ.cat[id]).name)).join('')}</div>` : ''}
         <div class="wsave"><b>${ch.length} change${ch.length === 1 ? '' : 's'}</b> to the role table
           ${ch.length ? `<div class="pend-list">${ch.map(c => `<div>0x${hex(c.id, 3)}: ${c.was === undefined || c.was === null ? 'default' : roleName(c.was)} → ${c.now === null ? 'default' : roleName(c.now)}</div>`).join('')}</div>` : ''}
-          <div>for <label><input type="radio" name="wscope" value="tileset" ${editScope() === 'tileset' ? 'checked' : ''}> ${tsShort(here.t[0])} / ${tsShort(here.t[1])} (the whole tileset)</label>
-          <label><input type="radio" name="wscope" value="map" ${editScope() === 'map' ? 'checked' : ''}> this map only</label></div>
+          <div>for <label><input type="radio" name="wscope" value="tileset" ${editScope() === 'tileset' || poolKind !== 'map' ? 'checked' : ''}> ${poolKind === 'map' ? `${tsShort(here.t[0])} / ${tsShort(here.t[1])}` : tsShort(here.t[poolSlot()])} (the whole tileset)</label>
+          ${poolKind === 'map' ? `<label><input type="radio" name="wscope" value="map" ${editScope() === 'map' ? 'checked' : ''}> this map only</label>` : ''}</div>
           <button id="wapply" ${ch.length ? '' : 'disabled'}>Add to role changes</button>
           <button id="wdl" ${Object.keys(edits).length ? '' : 'disabled'}>Download ${RT.file}</button>
           <span class="n">${Object.keys(edits).length} change(s) pending in all · then put the file in tools/heights/ and rebuild</span></div>`;
@@ -482,11 +517,20 @@
     }
     wizPane.innerHTML = `<div class="wnav"><button id="wback" ${WZ.step ? '' : 'disabled'}>← Back</button>
       <button id="wnext" ${st.kind === 'done' ? 'disabled' : ''}>${st.kind === 'done' ? 'Done' : 'Next →'}</button>
+      <span class="wpool">Classify <select id="wpool">
+        <option value="map" ${poolKind === 'map' ? 'selected' : ''}>the metatiles on this map</option>
+        ${hasIndex ? `<option value="primary" ${poolKind === 'primary' ? 'selected' : ''}>all of ${tsShort(here.t[0])} (primary tileset)</option>
+        <option value="secondary" ${poolKind === 'secondary' ? 'selected' : ''}>all of ${tsShort(here.t[1])} (secondary tileset)</option>` : ''}
+      </select></span>
       <span class="sep"></span><button id="wreset" title="start over from the role table">Start over</button></div>
       <div class="chips">${chips}</div>${body}`;
     wizPane.querySelector('#wback').onclick = () => goStep(WZ.step - 1);
     wizPane.querySelector('#wnext').onclick = () => goStep(WZ.step + 1);
-    wizPane.querySelector('#wreset').onclick = () => { if (confirm('Start over from the role table? Picks not added to the role changes are lost.')) { try { localStorage.removeItem(WKEY); } catch { } WZ = null; wizLoad(); wizSave(); renderWizard(); } };
+    wizPane.querySelector('#wreset').onclick = () => { if (confirm('Start over from the role table? Picks not added to the role changes are lost.')) { try { localStorage.removeItem(wkey()); } catch { } WZ = null; wizLoad(); wizSave(); renderWizard(); } };
+    wizPane.querySelector('#wpool').onchange = e => {
+      poolKind = e.target.value; try { localStorage.setItem(POOLKEY, poolKind); } catch { }
+      WZ = null; renderWizard();
+    };
     wizPane.querySelectorAll('.chip').forEach(b => b.onclick = () => goStep(+b.dataset.n));
     const ww = wizPane.querySelector('#wwalk'); if (ww) ww.onchange = () => { WZ.walk = ww.checked; wizSave(); renderWizard(); };
     if (st.kind !== 'done') wizPane.querySelectorAll('.wcard').forEach(c => c.onclick = () => {
@@ -529,11 +573,23 @@
   }
   function showCtx(id, keep, ev, what) {
     if (!ctxOn.checked) return hideCtx();
+    lastCtx = { id, args: [id, keep, { clientX: ev.clientX, clientY: ev.clientY }, what] };
     const { i, n } = instanceOf(id, keep), c = ctxCv.getContext('2d');
     c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false;
     c.fillStyle = '#0c0d10'; c.fillRect(0, 0, ctxSide, ctxSide);
-    if (i < 0) ctxCap.textContent = `0x${hex(id, 3)}: not used on this map${what ? ' ' + what : ''}`;
-    else {
+    if (i < 0) {   // not on this map: one place another map of the site uses it, if any
+      const u = hasIndex ? mapsUsing(id)[0] : null;
+      if (!u) ctxCap.textContent = `0x${hex(id, 3)}: not used on this map${hasIndex ? ' or any other' : ''}`;
+      else {
+        const im = otherImage(u.m, id), cx = u.i % u.m.w, cy = Math.floor(u.i / u.m.w);
+        if (im.complete && im.naturalWidth) for (let dy = -CTX; dy <= CTX; dy++) for (let dx = -CTX; dx <= CTX; dx++) {
+          const x = cx + dx, y = cy + dy;
+          if (x >= 0 && y >= 0 && x < u.m.w && y < u.m.h) c.drawImage(im, x * 16, y * 16, 16, 16, (dx + CTX) * CS, (dy + CTX) * CS, CS, CS);
+        }
+        c.strokeStyle = '#ffd24a'; c.lineWidth = 2; c.strokeRect(CTX * CS + 1, CTX * CS + 1, CS - 2, CS - 2);
+        ctxCap.textContent = `0x${hex(id, 3)} on ${u.m.name} at ${cx},${cy} · not on this map`;
+      }
+    } else {
       const cx = i % M.w, cy = Math.floor(i / M.w);
       for (let dy = -CTX; dy <= CTX; dy++) for (let dx = -CTX; dx <= CTX; dx++) {
         const x = cx + dx, y = cy + dy;
@@ -547,6 +603,19 @@
     const bw = ctxBox.offsetWidth, bh = ctxBox.offsetHeight;
     ctxBox.style.left = Math.min(ev.clientX + 18, innerWidth - bw - 6) + 'px';
     ctxBox.style.top = Math.min(ev.clientY + 18, innerHeight - bh - 6) + 'px';
+  }
+  // other maps' images, for the preview: loaded on first use; a hover that's still on the
+  // same metatile when one arrives is drawn again
+  const otherImages = new Map();
+  let lastCtx = null;
+  function otherImage(m, id) {
+    const key = `${m.g}_${m.n}`;
+    if (!otherImages.has(key)) {
+      const im = new Image();
+      im.onload = () => { if (lastCtx && lastCtx.id === id && ctxBox.style.display === 'block') showCtx(...lastCtx.args); };
+      im.src = `${key}.png`; otherImages.set(key, im);
+    }
+    return otherImages.get(key);
   }
   function updateCtx(e) {
     if (mode === 'metatiles' && e.target === cv && hover && !drag) return showCtx(SH.ids[hover.i], null, e, '');
