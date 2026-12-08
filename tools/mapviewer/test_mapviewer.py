@@ -1,0 +1,92 @@
+"""Run: python3 -m unittest discover -s tools/mapviewer   (EMERALD_ROM=... adds a real-ROM check)"""
+import os
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import fake_rom
+import mapviewer
+import rom as R
+
+
+def fake() -> R.RomMaps:
+    return R.RomMaps(fake_rom.build())
+
+
+class MapViewerTests(unittest.TestCase):
+    def test_lists_and_reads(self):
+        maps = fake()
+        self.assertEqual([m[2] for m in maps.list()], ["PETALBURG_CITY", "SLATEPORT_CITY"])
+        m = maps.read(0, 0)
+        self.assertEqual((m.width, m.height), (24, 16))
+        self.assertEqual(m.metatile(0, 0), 2)
+        self.assertEqual(m.collision(0, 0), 1)
+        self.assertEqual(m.elevation(11, 4), 4)
+        self.assertEqual(m.behavior(3, 3), maps.data.behavior_ids["MB_TALL_GRASS"])
+        self.assertIsNone(maps.read(1, 0))
+
+    def test_classifies_walkability(self):
+        maps = fake()
+        m = maps.read(0, 0)
+        self.assertEqual(maps.classify(m, 0, 0), R.BLOCKED)
+        self.assertEqual(maps.classify(m, 1, 1), R.WALKABLE)
+        self.assertEqual(maps.classify(m, 16, 5), R.SURFABLE)
+        self.assertEqual(maps.classify(m, 11, 9), R.LEDGE)
+
+    def test_rejects_other_games(self):
+        rom = bytearray(fake_rom.build())
+        rom[R.GameData().sym["RomHeaderGameCode"] - R.BASE] = ord("X")
+        with self.assertRaises(ValueError):
+            R.RomMaps(bytes(rom))
+
+    def test_renders_graphics(self):
+        maps = fake()
+        w, h, rgba = maps.render(maps.read(0, 0))
+        self.assertEqual((w, h), (24 * 16, 16 * 16))
+
+        def at(tx, ty):
+            o = (ty * 16 * w + tx * 16 + 8) * 4
+            return rgba[o:o + 3]
+        self.assertNotEqual(at(1, 1), at(16, 5))
+        self.assertEqual(at(1, 1), at(2, 10))
+
+    def test_metatile_sheet(self):
+        maps = fake()
+        m = maps.read(0, 0)
+        ids = maps.metatile_ids(m)
+        self.assertEqual(ids, [0, 1, 2, 3, 4, 5])   # the fake tileset defines six metatiles
+        w, h, _ = maps.render_sheet(m, ids)
+        self.assertEqual((w, h), (16 * 16, 16))
+        self.assertEqual(maps.attribute(m, 4) & 0xFF, maps.data.behavior_ids["MB_TALL_GRASS"])
+
+    def test_png(self):
+        data = R.png(2, 2, bytes(16))
+        self.assertTrue(data.startswith(b"\x89PNG"))
+        self.assertTrue(data.endswith(b"IEND\xaeB`\x82"))
+
+    def test_writes_a_static_site(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.assertEqual(mapviewer.write_site(fake(), out, ["SLATEPORT_CITY"]), 1)
+            for f in ("index.html", "maps.js", "viewer.js", "viewer.css", "maps/0_1.html", "maps/0_1.png", "maps/0_1_metatiles.png"):
+                self.assertTrue((out / f).exists(), f)
+            self.assertFalse((out / "maps/0_0.html").exists())
+            self.assertIn('"name":"SLATEPORT_CITY"', (out / "maps/0_1.html").read_text())
+            with self.assertRaises(ValueError):
+                mapviewer.write_site(fake(), out, ["NOWHERE"])
+
+    @unittest.skipUnless(os.environ.get("EMERALD_ROM"), "EMERALD_ROM not set")
+    def test_real_rom_maps_all_read(self):
+        maps = R.RomMaps(Path(os.environ["EMERALD_ROM"]).read_bytes())
+        listed = maps.list()
+        self.assertIn("LITTLEROOT_TOWN", [m[2] for m in listed])
+        for g, n, name in listed:
+            m = maps.read(g, n)
+            self.assertIsNotNone(m, name)
+            self.assertEqual(maps.render(m)[0], m.width * 16)
+
+
+if __name__ == "__main__":
+    unittest.main()
