@@ -65,7 +65,7 @@ def _face(_d): return Claim("face", 2, 2, 2)             # a south face row: the
 def _side(_d): return Claim("side", 2, INF, 2)           # an east/west face: one step up, more if it must
 def _lip(_d): return Claim("lip", -INF, -2, -2)          # a drop of at least one step
 def _ledge(_d): return Claim("ledge", -1, 0, -1)         # a ledge: half a step down, or none
-def _corner_high(_d): return Claim("corner", 0, 2, 0)    # toward the high ground: level, or up to a step up
+def _corner_high(_d): return Claim("corner", 0, 2, 2)    # toward the high ground: a step up (or level)
 def _corner_low(_d): return Claim("corner", -2, 0, 0)    # away from it: level, or up to a step down
 
 
@@ -83,7 +83,8 @@ def _build_roles() -> dict[str, dict[str, Claim]]:
     # corner of a plateau (its south-east corner is corner_nw) and an inner corner (low
     # ground to the south-west, high ground north and east: corner_ne) work the same way:
     # each neighbour on the high side is level or up to a step higher, each one on the
-    # low side level or up to a step lower. A corner several tiles big steps across.
+    # low side level or up to a step lower. Like a face, a corner prefers to stand at the
+    # foot: its high-side neighbours a step up. A corner several tiles big steps across.
     for ns, ew in ((N, E), (N, W), (S, E), (S, W)):
         roles[f"corner_{ns.lower()}{ew.lower()}"] = {
             d: (_corner_high(d) if d in (ns, ew) else _corner_low(d)) for d in DIRS}

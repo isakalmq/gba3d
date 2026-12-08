@@ -14,7 +14,7 @@ import heights as H  # noqa: E402
 LEGEND = {
     ".": ("flat", True), "~": ("water", True), "T": (None, False),
     "^": ("face_s", False), "]": ("face_w", False), "[": ("face_e", False),
-    "n": ("lip_n", False), "v": ("ledge_s", True), "c": ("corner_nw", False),
+    "n": ("lip_n", False), "v": ("ledge_s", True), "c": ("corner_nw", False), "C": ("corner_ne", False),
 }
 
 
@@ -100,6 +100,16 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(r.rows()[0], "4444200")
         self.assertEqual(r.height(5, 5), 0)
         self.assertEqual(r.height(5, 4), 0)
+
+    def test_inner_corner(self):
+        # high ground to the north and east wraps around low ground to the south-west: a
+        # south face runs east into the corner, a side face looking west runs south from it
+        r = solve("........",
+                  "^^^^^C..",
+                  ".....]..",
+                  ".....]..")
+        self.assertEqual(r.bends, [])
+        self.assertEqual(r.rows(), ["22222222", "00000022", "00000022", "00000022"])
 
     def test_contradiction_breaks_off_the_path(self):
         # a face whose top is the same walkable ring as its foot: the face gives way, not the ring

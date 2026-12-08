@@ -35,7 +35,7 @@ edge, what `h(neighbour) - h(tile)` is: a hard range plus a preferred value.
 | `face_e`, `face_w` | W, E | ≥ 2 | 2 | a side face looking east (high ground west) or west: one step, more if the map needs it |
 | `lip_n`, `lip_e`, `lip_s`, `lip_w` | that way | ≤ -2 | -2 | the top of a drop you can't see the face of: at least a step down |
 | `ledge_n`, `ledge_e`, `ledge_s`, `ledge_w` | that way | -1 to 0 | -1 | a ledge: half a step down, or none |
-| `corner_ne`, `corner_nw`, `corner_se`, `corner_sw` | all four | 0 to 2 toward the high ground, -2 to 0 away | 0 | where a south face meets a side face; named for the diagonal the high ground lies on |
+| `corner_ne`, `corner_nw`, `corner_se`, `corner_sw` | all four | 0 to 2 toward the high ground, -2 to 0 away | 2 toward, 0 away | where a south face meets a side face; named for the diagonal the high ground lies on. Like a face, it stands at the foot |
 
 Roles combine with `+` (`ledge_s+ledge_e` for a ledge's corner). A tile with no role is
 **unknown**: its height is inferred from the tiles around it.
@@ -51,7 +51,8 @@ Decisions so far:
   corner stands beside the feet of both faces, with the high ground diagonally behind
   it. A corner is named for that diagonal: a plateau's south-east corner is
   `corner_nw`. An inner corner (low ground to the south-west, high ground north and
-  east) is `corner_ne` and works the same way. A corner several tiles big (where faces
+  east: a south face running into a side face that looks west) is `corner_ne` and works
+  the same way. A corner several tiles big (where faces
   two steps high meet) steps across its tiles; corner bends aren't reported.
 
 A face tile stands at the foot of its rise. A south face two rows tall over ground at 0
