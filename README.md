@@ -105,7 +105,8 @@ It also runs the height solver (`tools/heights`, [docs/height-solver.md](docs/he
 on every map: a Tile types mode (`?mode=types`) lists each metatile on the map by the height
 role it got and where that role came from, the Height role layer colours the map by role, and
 the Height layer shows the solved heights and every constraint the solver had to bend.
-Roles can be picked in the Tile types mode and downloaded as an updated role table. The
+Roles can be picked in the Tile types mode, or category by category and then direction by
+direction in the Classify mode, and downloaded as an updated role table. The
 heights need scipy (`pip install scipy`); without it the roles still show. `--no-heights`
 skips the solver, `--roles` picks another role table. The viewer itself is pure Python
 standard library; its tests:

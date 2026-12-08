@@ -1,6 +1,6 @@
 // Map viewer: draws the map's graphics and toggleable data layers on a canvas.
 // URL options (handy for screenshots): ?layers=tiles,walk,grid&zoom=24&mode=metatiles&select=1A
-// (mode: map, metatiles or types; ctx=1 shows a metatile's place on the map on hover;
+// (mode: map, metatiles, types or classify; ctx=1 shows a metatile's place on the map on hover;
 // select=270,71 highlights metatiles; find=fallarbor 270 runs the metatile search). Heights come from tools/heights (docs/height-solver.md).
 (() => {
   const M = window.MAP, S = window.SITE;
@@ -33,7 +33,8 @@
   const bendColor = k => k.endsWith('.prefer') ? '#ffd24a' : k === 'smooth.hidden' ? '#4ae0ff' : '#ff4a4a';
   const params = new URLSearchParams(location.search);
   const on = new Set((params.get('layers') || 'tiles,grid').split(',').filter(Boolean));
-  let mode = ['metatiles', 'types'].includes(params.get('mode')) ? params.get('mode') : 'map';
+  let mode = ['metatiles', 'types', 'classify'].includes(params.get('mode')) ? params.get('mode') : 'map';
+  const paneMode = () => mode === 'types' || mode === 'classify';   // modes that show a pane, not the canvas
   // highlighted metatiles (hex ids in the URL): a click picks one, the search can pick several
   let picked = new Set((params.get('select') || '').split(',').filter(Boolean).map(v => parseInt(v, 16)).filter(v => v >= 0));
   const savePicked = () => { picked.size ? params.set('select', [...picked].map(v => hex(v)).join(',')) : params.delete('select');
@@ -51,7 +52,8 @@
   const cv = document.createElement('canvas'); cv.id = 'cv';
   const hint = document.createElement('div'); hint.id = 'hint';
   const typesPane = document.createElement('div'); typesPane.id = 'types';
-  stage.append(cv, hint, typesPane); document.body.append(side, stage);
+  const wizPane = document.createElement('div'); wizPane.id = 'wizard';
+  stage.append(cv, hint, typesPane, wizPane); document.body.append(side, stage);
 
   const count = (arr, f) => { const c = new Map(); arr.forEach((v, i) => { const k = f(v, i); c.set(k, (c.get(k) || 0) + 1); }); return c; };
   const behCounts = count(M.behavior, b => b);
@@ -64,7 +66,7 @@
     <div class="sub"><a href="../index.html">← all maps</a></div>
     <h1>${M.name}</h1>
     <div class="sub">${M.group}.${M.num} · ${M.w}×${M.h} tiles · ${M.section} · layout ${M.layoutId}</div>
-    <h2>Mode</h2><div><button data-mode="map">Map</button> <button data-mode="metatiles">Metatiles (${SH.ids.length})</button> <button data-mode="types">Tile types</button></div>
+    <h2>Mode</h2><div><button data-mode="map">Map</button> <button data-mode="metatiles">Metatiles (${SH.ids.length})</button> <button data-mode="types">Tile types</button> <button data-mode="classify">Classify</button></div>
     <label id="ctxlbl"><input type="checkbox" id="ctxOn" ${params.get('ctx') === '1' ? 'checked' : ''}>On hover, show the metatile on the map (5×5)</label>
     <div id="sheetctl">
       <label><input type="checkbox" id="onlyUsed" ${params.get('used') === '1' ? 'checked' : ''}>Only metatiles used on this map</label>
@@ -103,8 +105,10 @@
     side.querySelector('#ctxlbl').style.display = mode === 'map' ? 'none' : '';
     hideCtx();
     typesPane.style.display = mode === 'types' ? '' : 'none';
-    cv.style.display = hint.style.display = mode === 'types' ? 'none' : '';
+    wizPane.style.display = mode === 'classify' ? '' : 'none';
+    cv.style.display = hint.style.display = paneMode() ? 'none' : '';
     if (mode === 'types') buildTypes();
+    if (mode === 'classify') renderWizard();
     hint.textContent = mode === 'map' ? 'drag to pan · wheel to zoom · double-click to fit · click selects a metatile'
       : 'drag to pan · wheel to zoom · click selects a metatile (highlighted on the map) · dim = unused on this map';
     showInfo();
@@ -114,7 +118,7 @@
   });
   function setMode(m) {
     mode = m; params.set('mode', mode); history.replaceState(null, '', '?' + params); syncMode();
-    if (mode !== 'types') { fit(); draw(); }
+    if (!paneMode()) { fit(); draw(); }
   }
   const showLayer = l => { on.add(l); const cb = side.querySelector(`input[data-l="${l}"]`); if (cb) cb.checked = true;
     params.set('layers', [...on].join(',')); history.replaceState(null, '', '?' + params); };
@@ -355,6 +359,150 @@
   }
   function markCards() { typesPane.querySelectorAll('.card').forEach(c => c.classList.toggle('hit', picked.has(+c.dataset.id))); }
 
+  // ---- classify: a guided pass over the map's metatiles. First one step per category
+  //      (click every metatile that is one; metatiles taken by an earlier category drop
+  //      out), then one step per direction of the categories that have them. The result
+  //      goes into the role changes (the Tile types pane's bar), ready to download.
+  const DIAG = { ne: 'north and east', nw: 'north and west', se: 'south and east', sw: 'south and west' };
+  const CATS = [
+    { id: 'face_s', name: 'South face', help: 'a row of cliff wall facing the camera: going north through it climbs a step' },
+    { id: 'side', name: 'Side face', help: 'the left or right wall of a plateau, seen edge-on as a narrow column of rock',
+      dirs: [['face_e', 'looks east: the high ground is to its west'], ['face_w', 'looks west: the high ground is to its east']] },
+    { id: 'corner_in', name: 'Inner corner', help: 'where the cliff bends around low ground: high ground beside it on two sides',
+      dirs: Object.entries(DIAG).map(([d, t]) => [`corner_in_${d}`, `the high ground is beside it to the ${t}`]) },
+    { id: 'corner_out', name: 'Outer corner', help: "a plateau's own corner: the high ground is diagonally behind it",
+      dirs: Object.entries(DIAG).map(([d, t]) => [`corner_out_${d}`, `the high ground is diagonally to the ${t.replace(' and ', '-')}`]) },
+    { id: 'lip', name: 'Lip', help: "the top edge of a drop whose wall you can't see: the ground beyond it is lower",
+      dirs: [['lip_n', 'drops to the north'], ['lip_e', 'drops to the east'], ['lip_s', 'drops to the south'], ['lip_w', 'drops to the west']] },
+  ];
+  const catOf = r => !r || r.includes('+') ? null : r === 'face_s' ? 'face_s' : r === 'face_e' || r === 'face_w' ? 'side'
+    : r.startsWith('corner_in_') ? 'corner_in' : r.startsWith('corner_out_') ? 'corner_out' : r.startsWith('lip_') ? 'lip' : null;
+  // a metatile's role as things stand: pending changes first, then the table (map, tileset)
+  function currentRole(id) {
+    const e = edits[`map|${M.name}|${id}`] || edits[`tileset|${tsOf(id)}|${id}`];
+    if (e) return e.role;
+    const m = tableValue('map', M.name, id);
+    return m !== undefined ? m : tableValue('tileset', tsOf(id), id);
+  }
+  const usesOf = new Map(); M.metatile.forEach(id => usesOf.set(id, (usesOf.get(id) || 0) + 1));
+  const blockedIds = new Set(); M.metatile.forEach((id, i) => { if (M.collision[i]) blockedIds.add(id); });
+  const WKEY = 'gba3d.classify.' + M.name;
+  let WZ = null;
+  function wizLoad() {
+    try { WZ = JSON.parse(localStorage.getItem(WKEY) || 'null'); } catch { WZ = null; }
+    if (WZ) return;
+    WZ = { step: 0, walk: false, cat: {}, dir: {} };
+    for (const id of usesOf.keys()) {     // start from what the metatiles already are
+      const r = currentRole(id), c = catOf(r);
+      if (c) { WZ.cat[id] = c; if (c !== 'face_s') WZ.dir[id] = r; }
+    }
+  }
+  const wizSave = () => { try { localStorage.setItem(WKEY, JSON.stringify(WZ)); } catch { } };
+  // the metatiles to classify: the map's blocked ones (ledges excluded: their behaviour
+  // sets them), plus the walkable ones on request, plus any already in a category
+  function pool() {
+    return [...usesOf.keys()].filter(id => {
+      if (WZ.cat[id]) return true;
+      const b = behName(M.behavior[M.metatile.indexOf(id)]);
+      return b.startsWith('JUMP_') ? false : WZ.walk || blockedIds.has(id);
+    }).sort((a, b) => usesOf.get(b) - usesOf.get(a) || a - b);
+  }
+  function steps() {
+    const out = CATS.map((c, k) => ({ kind: 'cat', cat: c, k }));
+    for (const c of CATS) if (c.dirs && pool().some(id => WZ.cat[id] === c.id))
+      c.dirs.forEach((d, k) => out.push({ kind: 'dir', cat: c, dir: d, k }));
+    out.push({ kind: 'done' });
+    return out;
+  }
+  const finalRole = id => !WZ.cat[id] ? undefined : WZ.cat[id] === 'face_s' ? 'face_s' : WZ.dir[id];
+  function stepPool(st) {
+    const ci = c => CATS.findIndex(x => x.id === c);
+    if (st.kind === 'cat') return pool().filter(id => !WZ.cat[id] || ci(WZ.cat[id]) >= st.k);
+    const roles = st.cat.dirs.map(d => d[0]);
+    return pool().filter(id => WZ.cat[id] === st.cat.id && (!WZ.dir[id] || roles.indexOf(WZ.dir[id]) >= st.k));
+  }
+  function goStep(n) {
+    const all = steps(), way = n < WZ.step ? -1 : 1;
+    n = Math.max(0, Math.min(n, all.length - 1));
+    // a direction step with nothing left to pick (earlier directions took them all) is skipped
+    while (all[n].kind === 'dir' && !stepPool(all[n]).length && n + way >= 0 && n + way < all.length) n += way;
+    WZ.step = n;
+    const st = all[WZ.step];
+    // the last direction of a category: what's left is most likely it, so it starts picked
+    if (st.kind === 'dir' && st.k === st.cat.dirs.length - 1)
+      for (const id of stepPool(st)) if (!WZ.dir[id]) WZ.dir[id] = st.dir[0];
+    wizSave(); renderWizard();
+  }
+  function wizChanges() {
+    const ch = [];
+    for (const id of usesOf.keys()) {
+      const was = currentRole(id), now = finalRole(id);
+      if (now !== undefined && now !== was) ch.push({ id, was, now });
+      else if (now === undefined && catOf(was) && !WZ.cat[id]) ch.push({ id, was, now: null });   // taken out of every category
+    }
+    return ch;
+  }
+  const wcard = (id, on, note) => `<div class="card wcard${on ? ' on' : ''}" data-id="${id}">${thumb(id, 48)}<b>${hex(id, 3)}</b>` +
+    `<span>×${usesOf.get(id) || 0}</span><span class="n">${note || ''}</span></div>`;
+  function renderWizard() {
+    if (!RT) { wizPane.innerHTML = '<p class="sub">This site was built without heights (--no-heights).</p>'; return; }
+    if (!WZ) wizLoad();
+    const all = steps(), st = all[Math.min(WZ.step, all.length - 1)];
+    const chips = all.map((x, n) => `<button class="chip${n === WZ.step ? ' cur' : ''}" data-n="${n}">${
+      x.kind === 'cat' ? x.cat.name : x.kind === 'dir' ? x.cat.name + ': ' + x.dir[0].split('_').pop() : 'Summary'}</button>`).join('');
+    let body;
+    if (st.kind === 'done') {
+      const ch = wizChanges(), unresolved = pool().filter(id => WZ.cat[id] && WZ.cat[id] !== 'face_s' && !WZ.dir[id]);
+      const byRole = new Map(); for (const id of pool()) { const r = finalRole(id); if (r) (byRole.get(r) || byRole.set(r, []).get(r)).push(id); }
+      body = `<h2>Summary</h2>
+        ${[...byRole].sort((a, b) => a[0] < b[0] ? -1 : 1).map(([r, ids]) => `<h3><span class="sw" style="background:${rgba(roleColor(r), 1)}"></span>${r}
+          <span class="n">· ${ids.length}</span></h3><div class="cards">${ids.map(id => wcard(id, false, '')).join('')}</div>`).join('') || '<p class="sub">Nothing classified.</p>'}
+        ${unresolved.length ? `<h3>No direction yet <span class="n">· not saved</span></h3><div class="cards">${unresolved.map(id => wcard(id, false, CATS.find(c => c.id === WZ.cat[id]).name)).join('')}</div>` : ''}
+        <div class="wsave"><b>${ch.length} change${ch.length === 1 ? '' : 's'}</b> to the role table
+          ${ch.length ? `<div class="pend-list">${ch.map(c => `<div>0x${hex(c.id, 3)}: ${c.was === undefined || c.was === null ? 'default' : roleName(c.was)} → ${c.now === null ? 'default' : roleName(c.now)}</div>`).join('')}</div>` : ''}
+          <div>for <label><input type="radio" name="wscope" value="tileset" ${editScope() === 'tileset' ? 'checked' : ''}> ${tsShort(here.t[0])} / ${tsShort(here.t[1])} (the whole tileset)</label>
+          <label><input type="radio" name="wscope" value="map" ${editScope() === 'map' ? 'checked' : ''}> this map only</label></div>
+          <button id="wapply" ${ch.length ? '' : 'disabled'}>Add to role changes</button>
+          <button id="wdl" ${Object.keys(edits).length ? '' : 'disabled'}>Download ${RT.file}</button>
+          <span class="n">${Object.keys(edits).length} change(s) pending in all · then put the file in tools/heights/ and rebuild</span></div>`;
+    } else {
+      const ids = stepPool(st), isOn = id => st.kind === 'cat' ? WZ.cat[id] === st.cat.id : WZ.dir[id] === st.dir[0];
+      const note = id => st.kind === 'cat' && WZ.cat[id] && WZ.cat[id] !== st.cat.id ? 'now: ' + CATS.find(c => c.id === WZ.cat[id]).name
+        : st.kind === 'dir' && WZ.dir[id] && WZ.dir[id] !== st.dir[0] ? 'now: ' + WZ.dir[id] : '';
+      body = `<h2>${st.kind === 'cat' ? `${st.cat.name}` : `${st.cat.name}: ${st.dir[0]}`}</h2>
+        <p>${st.kind === 'cat' ? `Click every metatile that is a <b>${st.cat.name.toLowerCase()}</b>${st.cat.dirs ? ', whatever its direction' : ''}: ${st.cat.help}.`
+          : `Click every ${st.cat.name.toLowerCase()} that <b>${st.dir[1]}</b>.` + (st.k === st.cat.dirs.length - 1 ? ' The ones left are picked for you; unpick any that aren\'t.' : '')}
+          <span class="n">${ids.filter(isOn).length} of ${ids.length} picked · hover with “show the metatile on the map” on to see each in place</span></p>
+        ${st.kind === 'cat' ? `<label class="wwalk"><input type="checkbox" id="wwalk" ${WZ.walk ? 'checked' : ''}> include walkable metatiles</label>` : ''}
+        <div class="cards">${ids.map(id => wcard(id, isOn(id), note(id))).join('') || '<p class="sub">Nothing left to pick here.</p>'}</div>`;
+    }
+    wizPane.innerHTML = `<div class="wnav"><button id="wback" ${WZ.step ? '' : 'disabled'}>← Back</button>
+      <button id="wnext" ${st.kind === 'done' ? 'disabled' : ''}>${st.kind === 'done' ? 'Done' : 'Next →'}</button>
+      <span class="sep"></span><button id="wreset" title="start over from the role table">Start over</button></div>
+      <div class="chips">${chips}</div>${body}`;
+    wizPane.querySelector('#wback').onclick = () => goStep(WZ.step - 1);
+    wizPane.querySelector('#wnext').onclick = () => goStep(WZ.step + 1);
+    wizPane.querySelector('#wreset').onclick = () => { if (confirm('Start over from the role table? Picks not added to the role changes are lost.')) { try { localStorage.removeItem(WKEY); } catch { } WZ = null; wizLoad(); wizSave(); renderWizard(); } };
+    wizPane.querySelectorAll('.chip').forEach(b => b.onclick = () => goStep(+b.dataset.n));
+    const ww = wizPane.querySelector('#wwalk'); if (ww) ww.onchange = () => { WZ.walk = ww.checked; wizSave(); renderWizard(); };
+    if (st.kind !== 'done') wizPane.querySelectorAll('.wcard').forEach(c => c.onclick = () => {
+      const id = +c.dataset.id;
+      if (st.kind === 'cat') {
+        if (WZ.cat[id] === st.cat.id) { delete WZ.cat[id]; delete WZ.dir[id]; }
+        else { WZ.cat[id] = st.cat.id; if (!(st.cat.dirs || []).some(d => d[0] === WZ.dir[id])) delete WZ.dir[id]; }
+      } else if (WZ.dir[id] === st.dir[0]) delete WZ.dir[id]; else WZ.dir[id] = st.dir[0];
+      wizSave(); renderWizard();
+    });
+    const ap = wizPane.querySelector('#wapply');
+    if (ap) ap.onclick = () => {
+      const scope = wizPane.querySelector('input[name=wscope]:checked').value;
+      try { localStorage.setItem(SCOPE, scope); } catch { }
+      for (const c of wizChanges()) scope === 'tileset' ? setEdit('tileset', tsOf(c.id), c.id, c.now) : setEdit('map', M.name, c.id, c.now);
+      renderWizard();
+    };
+    const dl = wizPane.querySelector('#wdl'); if (dl) dl.onclick = download;
+  }
+
   // ---- context preview: one place a metatile is used, with the 24 tiles around it
   const CTX = 2, CS = 48, ctxSide = (2 * CTX + 1) * CS;   // 5x5 tiles, 48 px each
   const ctxBox = document.createElement('div'); ctxBox.id = 'ctxprev';
@@ -398,7 +546,8 @@
   }
   function updateCtx(e) {
     if (mode === 'metatiles' && e.target === cv && hover && !drag) return showCtx(SH.ids[hover.i], null, e, '');
-    const card = mode === 'types' && e.target.closest ? e.target.closest('.card') : null;
+    const card = paneMode() && e.target.closest ? e.target.closest('.card') : null;
+    if (card && !card.dataset.key) return showCtx(+card.dataset.id, null, e, '');
     if (card) {   // a card stands for its group: show a tile that got this role from this source
       const [r, src] = card.dataset.key.split('|').map(Number);
       return showCtx(+card.dataset.id, i => HT.role[i] === r && HT.source[i] === src, e, `with this role`);
@@ -420,13 +569,13 @@
   buildOrder();
   side.querySelectorAll('#sheetctl input, #sheetctl select').forEach(el => el.onchange = () => { buildOrder(); if (mode === 'metatiles') { fit(); draw(); } });
   const views = { map: { zoom: 16, x: 0, y: 0 }, metatiles: { zoom: 3, x: 0, y: 0 } };
-  views.types = views.map;   // the tile types pane has no canvas; leaving it returns to the map as it was
+  views.types = views.classify = views.map;   // the tile types pane has no canvas; leaving it returns to the map as it was
   let view = views[mode];
   const ctx = cv.getContext('2d');
   let dpr = 1, W = 0, H = 0, hover = null;
   function fit() {
     view = views[mode];
-    if (mode === 'types') return;
+    if (paneMode()) return;
     const cw = mode === 'map' ? M.w : SH.cols, ch = mode === 'map' ? M.h : SROWS;
     view.zoom = mode === 'map' ? Math.max(2, Math.min(96, Math.floor(Math.min((W - 20) / cw, (H - 20) / ch))))
       : Math.max(8, Math.min(64, Math.floor((W - 20) / cw)));   // sheet: fit the width, scroll down
@@ -476,7 +625,7 @@
   }
 
   function draw() {
-    if (mode === 'types') return;
+    if (paneMode()) return;
     if (mode === 'metatiles') return drawSheet();
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#0c0d10'; ctx.fillRect(0, 0, W, H);
@@ -595,6 +744,6 @@
     view.x = mx - (mx - view.x) * nz / view.zoom; view.y = my - (my - view.y) * nz / view.zoom; view.zoom = nz; draw();
   }, { passive: false });
 
-  syncMode(); resize(); if (mode === 'types') { mode = 'map'; fit(); mode = 'types'; draw(); } else fit();
+  syncMode(); resize(); if (paneMode()) { const m = mode; mode = 'map'; fit(); mode = m; draw(); } else fit();
   if (findIn.value.trim()) runFind(); if (params.get('zoom')) { view.zoom = +params.get('zoom'); view.x = 20; view.y = 20; } draw();
 })();

@@ -150,6 +150,17 @@ it). Each map page then has:
   walkable/surfable/blocked fallback). A metatile with more than one role on the map has a
   dashed border. Clicking one shows it on the map. With the sidebar's hover toggle on,
   hovering one shows a tile that got that role from that source, with the 24 tiles around it.
+- a **Classify** mode, the quick way to give a map's metatiles roles. It goes through
+  the categories one at a time (south face, side face, inner corner, outer corner, lip):
+  click every metatile that is one. Metatiles taken by an earlier category drop out of
+  the later ones. Then it goes through the directions of the categories that have them
+  (a side face looks east or west, a corner points north-east, …): click every one that
+  has that direction; on a category's last direction, the ones left start picked. The
+  pool is the map's blocked metatiles (walkable ones on request; ledges are left out,
+  their behaviour sets them), and metatiles that already have a role start picked, so a
+  pass is also a review. A summary lists the changes; "Add to role changes" puts them
+  with the Tile types picks below, for the whole tileset or this map only. Progress is
+  kept per map in the browser.
 - **role editing** in the Tile types mode: each metatile has a role picker, and the bar
   above the list chooses whether a pick goes to the whole tileset (`tilesets`) or to this
   map only (`maps.<MAP>.metatiles`). Picks are kept in the browser, shared by every page

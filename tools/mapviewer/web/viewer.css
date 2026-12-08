@@ -64,3 +64,25 @@ body.map-page { display: flex; height: 100vh; overflow: hidden; }
 #types .card.edited { border-color: var(--acc); }
 #types .card { grid-template-rows: none; }
 #types .card .thumb { grid-row: 1 / 5; }
+#wizard { position: absolute; inset: 0; overflow-y: auto; padding: 12px 16px; }
+#wizard h2 { font-size: 16px; margin: 12px 0 4px; }
+#wizard h3 { font-size: 13px; display: flex; align-items: center; gap: 8px; margin: 14px 0 6px; }
+#wizard p { margin: 4px 0 10px; max-width: 900px; }
+#wizard .n { color: var(--dim); }
+#wizard button { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 4px 10px; cursor: pointer; }
+#wizard button:disabled { opacity: .4; cursor: default; }
+#wizard .wnav { display: flex; gap: 8px; align-items: center; }
+#wizard .wnav .sep { flex: 1; }
+#wizard .chips { display: flex; flex-wrap: wrap; gap: 4px; margin: 10px 0 4px; }
+#wizard .chip { font-size: 11px; padding: 2px 8px; border-radius: 10px; }
+#wizard .chip.cur { border-color: var(--acc); color: var(--acc); }
+#wizard .cards { display: flex; flex-wrap: wrap; gap: 6px; }
+#wizard .card { display: grid; grid-template-columns: 48px auto; column-gap: 8px; align-items: center; min-width: 120px;
+  background: var(--panel); border: 2px solid var(--line); border-radius: 4px; padding: 3px 8px 3px 3px; cursor: pointer; font-size: 11px; user-select: none; }
+#wizard .card .thumb { grid-row: 1 / 4; }
+#wizard .card:hover { border-color: var(--dim); }
+#wizard .card.on { border-color: #ffd24a; background: #3a3420; }
+#wizard .wwalk { display: inline-flex; gap: 6px; align-items: center; margin-bottom: 8px; cursor: pointer; }
+#wizard .wsave { margin-top: 18px; padding: 10px; background: var(--panel); border: 1px solid var(--line); border-radius: 6px; display: grid; gap: 6px; max-width: 760px; }
+#wizard .wsave label { display: inline-flex; gap: 4px; align-items: center; margin-right: 12px; cursor: pointer; }
+#wizard .pend-list { font-family: ui-monospace, monospace; font-size: 11px; max-height: 160px; overflow-y: auto; }
