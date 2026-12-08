@@ -1,6 +1,7 @@
 // Map viewer: draws the map's graphics and toggleable data layers on a canvas.
 // URL options (handy for screenshots): ?layers=tiles,walk,grid&zoom=24&mode=metatiles&select=1A
-// (mode: map, metatiles or types; ctx=1 shows a metatile's place on the map on hover). Heights come from tools/heights (docs/height-solver.md).
+// (mode: map, metatiles or types; ctx=1 shows a metatile's place on the map on hover;
+// select=270,71 highlights metatiles; find=fallarbor 270 runs the metatile search). Heights come from tools/heights (docs/height-solver.md).
 (() => {
   const M = window.MAP, S = window.SITE;
   const WALK = [
@@ -32,7 +33,10 @@
   const params = new URLSearchParams(location.search);
   const on = new Set((params.get('layers') || 'tiles,grid').split(',').filter(Boolean));
   let mode = ['metatiles', 'types'].includes(params.get('mode')) ? params.get('mode') : 'map';
-  let selected = params.has('select') ? parseInt(params.get('select'), 16) : -1;   // metatile id (hex in the URL)
+  // highlighted metatiles (hex ids in the URL): a click picks one, the search can pick several
+  let picked = new Set((params.get('select') || '').split(',').filter(Boolean).map(v => parseInt(v, 16)).filter(v => v >= 0));
+  const savePicked = () => { picked.size ? params.set('select', [...picked].map(v => hex(v)).join(',')) : params.delete('select');
+    history.replaceState(null, '', '?' + params); };
   const SH = M.sheet, LAYER_NAMES = ['normal', 'covered', 'split'];
   const elevColor = e => `hsl(${(e * 47 + 200) % 360} 70% 55%)`;
   const behColor = b => `hsl(${(b * 137.5) % 360} 65% 55%)`;
@@ -65,6 +69,8 @@
       <label><input type="checkbox" id="onlyUsed" ${params.get('used') === '1' ? 'checked' : ''}>Only metatiles used on this map</label>
       <select id="sortBy"><option value="id">Sort: id</option><option value="uses">Sort: uses, most first</option><option value="usesAsc">Sort: uses, fewest first</option><option value="behavior">Sort: behaviour</option></select>
     </div>
+    <h2>Find metatile</h2><input type="text" id="find" placeholder="270 · 0x071-07D · fallarbor 270" value="${(params.get('find') || '').replace(/"/g, '&quot;')}">
+    <div id="findres"></div>
     <h2>Go to map</h2><input type="text" id="flt" placeholder="filter…"><select id="sel" size="1"></select>
     <h2>Layers</h2>${LAYERS.map(l => `<label><input type="checkbox" data-l="${l.id}" ${on.has(l.id) ? 'checked' : ''}>${l.label}</label>`).join('')}
     <h2>Under cursor</h2><div id="info">–</div>
@@ -155,8 +161,9 @@
         sec.style.display = words.every(w => sec.dataset.f.includes(w)) ? '' : 'none';
       });
     };
+    markCards();
     typesPane.querySelectorAll('.card').forEach(c => c.onclick = () => {
-      selected = +c.dataset.id; params.set('select', hex(selected)); showLayer('role'); setMode('map');
+      picked = new Set([+c.dataset.id]); savePicked(); showLayer('role'); setMode('map');
     });
   }
   let focus = null;   // a bent constraint picked in the sidebar: [ax, ay, bx, by, ...]
@@ -173,6 +180,84 @@
 
   // ---- view
   const img = new Image(); img.onload = () => draw(); img.src = M.image;
+
+  // ---- metatile search: ids (hex, 0x optional, ranges like 071-07D), optionally with words
+  //      naming a tileset (fallarbor 270). Without a tileset it means this map's tilesets:
+  //      ids below 0x200 the primary one, the rest the secondary one. Lists every map that
+  //      uses each metatile, and highlights the ones on this map.
+  const findIn = side.querySelector('#find'), findRes = side.querySelector('#findres');
+  const here = S.maps.find(m => m.g === M.group && m.n === M.num);
+  const TS = S.tilesets || [];
+  const tsShort = i => (TS[i] || '?').replace(/^gTileset_/, '');
+  const mapUses = (m, slot, ts, id) => m.t && m.t[slot] === ts && (m.us ||= new Set(m.u)).has(id);
+  function parseFind(q) {
+    const ids = [], words = [];
+    for (const t of q.trim().split(/[\s,]+/).filter(Boolean)) {
+      const r = t.match(/^(?:0x)?([0-9a-f]{1,3})(?:-(?:0x)?([0-9a-f]{1,3}))?$/i);
+      if (!r) { words.push(t.toLowerCase()); continue; }
+      const a = parseInt(r[1], 16), b = r[2] ? parseInt(r[2], 16) : a;
+      for (let i = Math.min(a, b); i <= Math.max(a, b) && ids.length < 1024; i++) ids.push(i);
+    }
+    return { ids: [...new Set(ids)], words };
+  }
+  function rolesHere(id) {
+    if (!HT) return '';
+    const rs = new Set(); M.metatile.forEach((v, i) => { if (v === id) rs.add(roleName(HT.roles[HT.role[i]])); });
+    return [...rs].join(', ');
+  }
+  function linkTo(m, id) {
+    const q = new URLSearchParams(params); q.set('select', hex(id)); q.set('find', findIn.value.trim());
+    return `<a href="${m.g}_${m.n}.html?${q}">${m.name}</a>`;
+  }
+  function runFind() {
+    const q = findIn.value.trim();
+    q ? params.set('find', q) : params.delete('find');
+    if (!q) { findRes.innerHTML = ''; history.replaceState(null, '', '?' + params); return; }
+    const { ids, words } = parseFind(q);
+    let tsHits = null;
+    if (words.length) {
+      tsHits = TS.map((_, i) => i).filter(i => words.every(w => TS[i].toLowerCase().includes(w)));
+      if (!tsHits.length) { findRes.innerHTML = `<div class="sub">no tileset matches “${words.join(' ')}”</div>`; return; }
+    }
+    if (!ids.length) {
+      findRes.innerHTML = `<div class="sub">tileset ${tsHits.map(tsShort).join(', ')}: add a metatile id</div>`; return;
+    }
+    picked = new Set();
+    const rows = [];
+    for (const id of ids) {
+      const slot = id < 512 ? 0 : 1;
+      for (const ts of tsHits || (here && here.t ? [here.t[slot]] : [])) {
+        const onHere = here && here.t && here.t[slot] === ts;
+        const n = onHere ? M.metatile.reduce((a, v) => a + (v === id), 0) : 0;
+        const others = S.maps.filter(m => m !== here && mapUses(m, slot, ts, id));
+        if (!n && !others.length && ids.length > 1) continue;     // a range: skip metatiles nobody uses
+        if (n) picked.add(id);
+        const si = onHere ? SH.ids.indexOf(id) : -1;
+        rows.push(`<div class="hit"><div>${onHere ? thumb(id, 24) : ''}<b>${tsShort(ts)} 0x${hex(id, 3)}</b>` +
+          (onHere ? ` <span class="n">×${n} here${n ? ' · ' + rolesHere(id) : ''}${si >= 0 ? ' · ' + behName(SH.behavior[si]) : ''}</span>` : '') + `</div>` +
+          (others.length ? `<details><summary>on ${others.length} other map${others.length > 1 ? 's' : ''}</summary>${others.map(m => linkTo(m, id)).join('<br>')}</details>`
+            : `<div class="n">on no other map</div>`) + `</div>`);
+      }
+    }
+    if (!TS.length) rows.unshift('<div class="sub">rebuild the site to search other maps</div>');
+    findRes.innerHTML = rows.length ? rows.slice(0, 64).join('') + (rows.length > 64 ? `<div class="sub">… ${rows.length - 64} more</div>` : '')
+      : '<div class="sub">no map uses these metatiles</div>';
+    savePicked(); markCards(); revealPicked(); draw();
+  }
+  findIn.oninput = runFind;
+  // bring the first highlighted metatile into view in the sheet or the tile types list
+  function revealPicked() {
+    const first = [...picked][0];
+    if (first === undefined) return;
+    if (mode === 'metatiles') {
+      const p = order.indexOf(SH.ids.indexOf(first)); if (p < 0) return;
+      const row = Math.floor(p / SH.cols), z = view.zoom;
+      if (view.y + row * z < 0 || view.y + (row + 1) * z > H) view.y = H / 2 - (row + .5) * z;
+    } else if (mode === 'types') {
+      const c = typesPane.querySelector('.card.hit'); if (c) c.scrollIntoView({ block: 'center' });
+    }
+  }
+  function markCards() { typesPane.querySelectorAll('.card').forEach(c => c.classList.toggle('hit', picked.has(+c.dataset.id))); }
 
   // ---- context preview: one place a metatile is used, with the 24 tiles around it
   const CTX = 2, CS = 48, ctxSide = (2 * CTX + 1) * CS;   // 5x5 tiles, 48 px each
@@ -289,7 +374,7 @@
     }
     const mark = (p, color) => { if (p < 0) return; ctx.strokeStyle = color; ctx.lineWidth = 2;
       ctx.strokeRect(view.x + (p % SH.cols) * z + 1, view.y + Math.floor(p / SH.cols) * z + 1, z - 2, z - 2); };
-    mark(order.indexOf(SH.ids.indexOf(selected)), '#ffd24a');
+    for (const id of picked) mark(order.indexOf(SH.ids.indexOf(id)), '#ffd24a');
     if (hover) mark(hover.p, '#fff');
     if (!n) { ctx.fillStyle = '#8b90a0'; ctx.font = '14px system-ui'; ctx.fillText('no metatiles', view.x + 100, view.y + 30); }
   }
@@ -361,9 +446,9 @@
         });
       }
     }
-    if (selected >= 0) {
+    if (picked.size) {
       ctx.strokeStyle = '#ffd24a'; ctx.fillStyle = 'rgba(255,210,74,.25)'; ctx.lineWidth = 2;
-      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (M.metatile[y * M.w + x] === selected) {
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) if (picked.has(M.metatile[y * M.w + x])) {
         ctx.fillRect(view.x + x * z, view.y + y * z, z, z); ctx.strokeRect(view.x + x * z + 1, view.y + y * z + 1, z - 2, z - 2);
       }
     }
@@ -395,8 +480,8 @@
   addEventListener('mouseup', e => {
     if (drag && !drag.moved && e.target === cv) {   // a click: select the metatile under the cursor (again: deselect)
       const c = cellAt(e), id = !c ? -1 : mode === 'map' ? M.metatile[c.y * M.w + c.x] : SH.ids[c.i];
-      selected = id === selected ? -1 : id;
-      selected >= 0 ? params.set('select', hex(selected)) : params.delete('select'); history.replaceState(null, '', '?' + params); draw();
+      picked = id < 0 || (picked.size === 1 && picked.has(id)) ? new Set() : new Set([id]);
+      savePicked(); markCards(); draw();
     }
     drag = null; cv.classList.remove('drag');
   });
@@ -414,5 +499,6 @@
     view.x = mx - (mx - view.x) * nz / view.zoom; view.y = my - (my - view.y) * nz / view.zoom; view.zoom = nz; draw();
   }, { passive: false });
 
-  syncMode(); resize(); if (mode === 'types') { mode = 'map'; fit(); mode = 'types'; draw(); } else fit(); if (params.get('zoom')) { view.zoom = +params.get('zoom'); view.x = 20; view.y = 20; } draw();
+  syncMode(); resize(); if (mode === 'types') { mode = 'map'; fit(); mode = 'types'; draw(); } else fit();
+  if (findIn.value.trim()) runFind(); if (params.get('zoom')) { view.zoom = +params.get('zoom'); view.x = 20; view.y = 20; } draw();
 })();

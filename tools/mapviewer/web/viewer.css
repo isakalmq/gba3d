@@ -44,3 +44,10 @@ body.map-page { display: flex; height: 100vh; overflow: hidden; }
 #ctxprev { position: fixed; display: none; z-index: 10; pointer-events: none; background: var(--panel); border: 1px solid var(--line);
   border-radius: 6px; padding: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.5); font: 11px ui-monospace, monospace; color: var(--dim); }
 #ctxprev canvas { display: block; image-rendering: pixelated; margin-bottom: 4px; }
+#findres { font-size: 12px; max-height: 260px; overflow-y: auto; }
+#findres .hit { padding: 3px 0; border-bottom: 1px solid var(--line); }
+#findres .hit > div:first-child { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+#findres .n, #findres summary { color: var(--dim); }
+#findres summary { cursor: pointer; }
+#findres details a { margin-left: 12px; }
+#types .card.hit { border-color: #ffd24a; box-shadow: 0 0 0 2px #ffd24a; }

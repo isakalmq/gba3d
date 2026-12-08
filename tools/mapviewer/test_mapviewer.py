@@ -82,6 +82,13 @@ class MapViewerTests(unittest.TestCase):
                 self.assertTrue((out / f).exists(), f)
             self.assertFalse((out / "maps/0_0.html").exists())
             self.assertIn('"name":"SLATEPORT_CITY"', (out / "maps/0_1.html").read_text())
+            # the metatile search's index: each map's tilesets and the metatiles it uses
+            import json
+            site = json.loads((out / "maps.js").read_text().removeprefix("window.SITE = ").rstrip().rstrip(";"))
+            (entry,) = site["maps"]
+            self.assertEqual(entry["u"], [2, 3])                       # the room: walls and floor
+            self.assertEqual(len(entry["t"]), 2)
+            self.assertTrue(all(0 <= t < len(site["tilesets"]) for t in entry["t"]))
             with self.assertRaises(ValueError):
                 mapviewer.write_site(fake(), out, ["NOWHERE"])
 

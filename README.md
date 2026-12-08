@@ -97,7 +97,7 @@ ledges), elevation, behaviours, metatile id, coordinates and grid; pan, zoom, ho
 details, and a map switcher. A Metatiles mode shows every metatile of the map's tilesets
 (id, behaviour, layer type, how often the map uses it; unused ones are dimmed), and clicking one
 highlights where the map uses it. You can filter to the metatiles the map uses and sort by id, uses or
-behaviour (`?mode=metatiles&used=1&sort=uses&select=1A`). A sidebar toggle (`ctx=1`) shows, while you hover a metatile there or in the Tile types mode, one place the map uses it with the 24 tiles around it. Layers and zoom can be set in the URL for screenshots:
+behaviour (`?mode=metatiles&used=1&sort=uses&select=1A`). The sidebar's metatile search takes ids (`270`, `0x071-07D`) and optionally a tileset name (`fallarbor 270`), highlights them on the map, sheet and tile types list, and lists every other map that uses them, with links (`?find=fallarbor+270`). Ids below 0x200 belong to a map's primary tileset, the rest to its secondary one. A sidebar toggle (`ctx=1`) shows, while you hover a metatile there or in the Tile types mode, one place the map uses it with the 24 tiles around it. Layers and zoom can be set in the URL for screenshots:
 `maps/0_0.html?layers=tiles,walk,coord&zoom=32` (file name is `GROUP_NUM`). Output is derived
 from the ROM, so `build/` is git-ignored.
 

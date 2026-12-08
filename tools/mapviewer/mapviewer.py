@@ -89,6 +89,16 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
     chosen = [m for m in available if not selectors or any(_matches(m, s) for s in selectors)]
     (out / "maps").mkdir(parents=True, exist_ok=True)
     entries = []
+    # tilesets by name where bpee.json has the symbol, else by address; the site's metatile
+    # search uses them to find every map that uses a metatile
+    sym_names = {addr: name for name, addr in maps.data.sym.items()}
+    tilesets: list[str] = []
+
+    def tileset(addr: int) -> int:
+        name = sym_names.get(addr, f"0x{addr:08X}")
+        if name not in tilesets:
+            tilesets.append(name)
+        return tilesets.index(name)
     for g, n, name in chosen:
         m = maps.read(g, n)
         if m is None:
@@ -119,10 +129,12 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
         }
         (out / "maps" / f"{stem}.html").write_text(
             PAGE.format(title=html.escape(name), data=json.dumps(page, separators=(",", ":"))), encoding="utf-8")
-        entries.append({"g": g, "n": n, "name": name, "w": m.width, "h": m.height, "section": m.section})
+        entries.append({"g": g, "n": n, "name": name, "w": m.width, "h": m.height, "section": m.section,
+                        "t": [tileset(m.primary), tileset(m.secondary)], "u": sorted(used)})
     site = {
         "behaviors": {str(k): v.removeprefix("MB_") for k, v in maps.data.behavior_names.items()},
         "walkClasses": WALK_CLASSES,
+        "tilesets": tilesets,
         "maps": entries,
     }
     (out / "maps.js").write_text("window.SITE = " + json.dumps(site, separators=(",", ":")) + ";\n", encoding="utf-8")
