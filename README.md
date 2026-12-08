@@ -95,7 +95,8 @@ Each map page draws the real graphics plus toggleable layers: walkable (incl. su
 ledges), elevation, behaviours, metatile id, coordinates and grid; pan, zoom, hover for tile
 details, and a map switcher. A Metatiles mode shows every metatile of the map's tilesets
 (id, behaviour, layer type, how often the map uses it; unused ones are dimmed), and clicking one
-highlights where the map uses it (`?mode=metatiles&select=1A`). Layers and zoom can be set in the URL for screenshots:
+highlights where the map uses it. You can filter to the metatiles the map uses and sort by id, uses or
+behaviour (`?mode=metatiles&used=1&sort=uses&select=1A`). Layers and zoom can be set in the URL for screenshots:
 `maps/0_0.html?layers=tiles,walk,coord&zoom=32` (file name is `GROUP_NUM`). Output is derived
 from the ROM, so `build/` is git-ignored. Pure Python standard library; its tests:
 `python3 -m unittest discover -s tools/mapviewer` (`EMERALD_ROM=` adds a real-ROM check).

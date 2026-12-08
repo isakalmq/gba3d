@@ -41,6 +41,10 @@
     <h1>${M.name}</h1>
     <div class="sub">${M.group}.${M.num} · ${M.w}×${M.h} tiles · ${M.section} · layout ${M.layoutId}</div>
     <h2>Mode</h2><div><button data-mode="map">Map</button> <button data-mode="metatiles">Metatiles (${SH.ids.length})</button></div>
+    <div id="sheetctl">
+      <label><input type="checkbox" id="onlyUsed" ${params.get('used') === '1' ? 'checked' : ''}>Only metatiles used on this map</label>
+      <select id="sortBy"><option value="id">Sort: id</option><option value="uses">Sort: uses, most first</option><option value="usesAsc">Sort: uses, fewest first</option><option value="behavior">Sort: behaviour</option></select>
+    </div>
     <h2>Go to map</h2><input type="text" id="flt" placeholder="filter…"><select id="sel" size="1"></select>
     <h2>Layers</h2>${LAYERS.map(l => `<label><input type="checkbox" data-l="${l.id}" ${on.has(l.id) ? 'checked' : ''}>${l.label}</label>`).join('')}
     <h2>Under cursor</h2><div id="info">–</div>
@@ -64,6 +68,7 @@
       const ok = mode === 'map' || ['tiles', 'behav', 'meta', 'grid'].includes(cb.dataset.l);
       cb.disabled = !ok; cb.parentElement.style.opacity = ok ? 1 : .4;
     });
+    side.querySelector('#sheetctl').style.display = mode === 'metatiles' ? '' : 'none';
     hint.textContent = mode === 'map' ? 'drag to pan · wheel to zoom · double-click to fit · click selects a metatile'
       : 'drag to pan · wheel to zoom · click selects a metatile (highlighted on the map) · dim = unused on this map';
     showInfo();
@@ -79,7 +84,19 @@
   // ---- view
   const img = new Image(); img.onload = () => draw(); img.src = M.image;
   const sheetImg = new Image(); sheetImg.onload = () => draw(); sheetImg.src = SH.image;
-  const SROWS = Math.ceil(SH.ids.length / SH.cols);
+  let order = [], SROWS = 1;   // order: source index (into SH arrays) of each cell, after filter and sort
+  function buildOrder() {
+    const only = side.querySelector('#onlyUsed').checked, by = side.querySelector('#sortBy').value;
+    order = SH.ids.map((_, i) => i).filter(i => !only || SH.used[i]);
+    const key = { id: i => SH.ids[i], uses: i => -SH.used[i], usesAsc: i => SH.used[i], behavior: i => SH.behavior[i] }[by];
+    order.sort((a, b) => key(a) - key(b) || SH.ids[a] - SH.ids[b]);
+    SROWS = Math.max(1, Math.ceil(order.length / SH.cols));
+    only ? params.set('used', '1') : params.delete('used'); by === 'id' ? params.delete('sort') : params.set('sort', by);
+    history.replaceState(null, '', '?' + params);
+  }
+  side.querySelector('#sortBy').value = ['uses', 'usesAsc', 'behavior'].includes(params.get('sort')) ? params.get('sort') : 'id';
+  buildOrder();
+  side.querySelectorAll('#sheetctl input, #sheetctl select').forEach(el => el.onchange = () => { buildOrder(); if (mode === 'metatiles') { fit(); draw(); } });
   const views = { map: { zoom: 16, x: 0, y: 0 }, metatiles: { zoom: 3, x: 0, y: 0 } };
   let view = views[mode];
   const ctx = cv.getContext('2d');
@@ -97,21 +114,22 @@
   function drawSheet() {
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
     ctx.fillStyle = '#0c0d10'; ctx.fillRect(0, 0, W, H);
-    const z = view.zoom, n = SH.ids.length;
+    const z = view.zoom, n = order.length;
     const tiles = on.has('tiles') && sheetImg.complete && sheetImg.naturalWidth;
     ctx.fillStyle = '#23252e'; ctx.fillRect(view.x, view.y, SH.cols * z, SROWS * z);
-    if (tiles) { ctx.imageSmoothingEnabled = false; ctx.drawImage(sheetImg, view.x, view.y, SH.cols * z, SROWS * z); }
+    ctx.imageSmoothingEnabled = false;
     const r0 = Math.max(0, Math.floor(-view.y / z)), r1 = Math.min(SROWS - 1, Math.floor((H - view.y) / z));
     const c1 = Math.min(SH.cols - 1, Math.floor((W - view.x) / z)), c0 = Math.max(0, Math.floor(-view.x / z));
-    const text = ['meta', 'behav'].filter(l => on.has(l)), lineH = z / Math.max(1, text.length);
+    const text = ['meta', 'behav'].filter(l => on.has(l)).concat(side.querySelector('#sortBy').value.startsWith('uses') ? ['uses'] : []), lineH = z / Math.max(1, text.length);
     ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
     for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) {
-      const i = r * SH.cols + c; if (i >= n) continue;
-      const px = view.x + c * z, py = view.y + r * z, id = SH.ids[i], b = SH.behavior[i];
+      const p = r * SH.cols + c; if (p >= n) continue;
+      const i = order[p], px = view.x + c * z, py = view.y + r * z, id = SH.ids[i], b = SH.behavior[i];
+      if (tiles) ctx.drawImage(sheetImg, i % SH.cols * 16, Math.floor(i / SH.cols) * 16, 16, 16, px, py, z, z);
       if (on.has('behav') && b) { ctx.fillStyle = behColor(b).replace(')', ` / ${tiles ? .45 : .85})`); ctx.fillRect(px, py, z, z); }
       if (!SH.used[i]) { ctx.fillStyle = 'rgba(0,0,0,.55)'; ctx.fillRect(px, py, z, z); }
       text.forEach((l, k) => {
-        let s = l === 'meta' ? hex(id, 3) : (b ? behName(b) : '');
+        let s = l === 'meta' ? hex(id, 3) : l === 'uses' ? '×' + SH.used[i] : (b ? behName(b) : '');
         if (l === 'behav' && s && fontFor(s, lineH) < 6) s = hex(b, 2);
         const fs = fontFor(s, lineH); if (!s || fs < 6) return;
         ctx.font = `${fs}px ui-monospace, monospace`;
@@ -126,10 +144,11 @@
       for (let r = r0; r <= r1 + 1; r++) { const py = Math.round(view.y + r * z) + .5; ctx.moveTo(view.x + c0 * z, py); ctx.lineTo(view.x + (c1 + 1) * z, py); }
       ctx.stroke();
     }
-    const mark = (i, color) => { if (i < 0) return; ctx.strokeStyle = color; ctx.lineWidth = 2;
-      ctx.strokeRect(view.x + (i % SH.cols) * z + 1, view.y + Math.floor(i / SH.cols) * z + 1, z - 2, z - 2); };
-    mark(SH.ids.indexOf(selected), '#ffd24a');
-    if (hover) mark(hover.i, '#fff');
+    const mark = (p, color) => { if (p < 0) return; ctx.strokeStyle = color; ctx.lineWidth = 2;
+      ctx.strokeRect(view.x + (p % SH.cols) * z + 1, view.y + Math.floor(p / SH.cols) * z + 1, z - 2, z - 2); };
+    mark(order.indexOf(SH.ids.indexOf(selected)), '#ffd24a');
+    if (hover) mark(hover.p, '#fff');
+    if (!n) { ctx.fillStyle = '#8b90a0'; ctx.font = '14px system-ui'; ctx.fillText('no metatiles', view.x + 100, view.y + 30); }
   }
 
   function draw() {
@@ -193,7 +212,7 @@
 
   function cellAt(ev) {
     const r = cv.getBoundingClientRect(), x = Math.floor((ev.clientX - r.left - view.x) / view.zoom), y = Math.floor((ev.clientY - r.top - view.y) / view.zoom);
-    if (mode === 'metatiles') { const i = y * SH.cols + x; return x >= 0 && y >= 0 && x < SH.cols && i < SH.ids.length ? { i } : null; }
+    if (mode === 'metatiles') { const p = y * SH.cols + x; return x >= 0 && y >= 0 && x < SH.cols && p < order.length ? { p, i: order[p] } : null; }
     return x >= 0 && y >= 0 && x < M.w && y < M.h ? { x, y } : null;
   }
   function showInfo() {
