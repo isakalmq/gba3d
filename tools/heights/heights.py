@@ -287,15 +287,16 @@ class RoleTable:
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.maps = d.get("maps", {})
         for role in self._all_roles():
-            role_claims(role)          # fail early on a typo
+            if role:                   # "" is unknown
+                role_claims(role)      # fail early on a typo
 
     def _all_roles(self):
         yield from self.behaviors.values()
         for t in self.tilesets.values():
             yield from t.values()
         for m in self.maps.values():
-            yield from (v for v in m.get("metatiles", {}).values() if v)
-            yield from (v for v in m.get("tiles", {}).values() if v)
+            yield from m.get("metatiles", {}).values()
+            yield from m.get("tiles", {}).values()
 
     # where a tile's role came from, most specific first (Grid.sources)
     SOURCES = ("tile", "map", "tileset", "behavior", "walkable", "surfable", "blocked")

@@ -143,7 +143,7 @@ class RoleTableTests(unittest.TestCase):
         maps = R.RomMaps(fake_rom.build())
         m = maps.read(0, 0)
         # the fake ROM's tileset has no symbol, so it's keyed by address
-        table = {"behaviors": {}, "tilesets": {f"0x{m.primary:08X}": {"0x002": "lip_n"}},
+        table = {"behaviors": {}, "tilesets": {f"0x{m.primary:08X}": {"0x002": "lip_n", "0x000": ""}},
                  "maps": {m.name: {"metatiles": {"0x005": "flat"}, "tiles": {"0,0": ""}}}}
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "roles.json"
@@ -152,6 +152,8 @@ class RoleTableTests(unittest.TestCase):
         self.assertEqual(g.roles[g.at(11, 9)], "flat")      # map metatile override
         self.assertEqual(g.roles[g.at(1, 0)], "lip_n")      # tileset entry
         self.assertIsNone(g.roles[g.at(0, 0)])              # tile override to unknown
+        self.assertIsNone(g.roles[g.at(1, 1)])              # grass: "" in the tileset table is unknown
+        self.assertEqual(g.sources[g.at(1, 1)], "tileset")
 
     def test_unknown_role_is_an_error(self):
         with self.assertRaises(ValueError):
