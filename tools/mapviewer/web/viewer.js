@@ -19,8 +19,9 @@
   const solved = !!(HT && HT.h);
   // a role's colour: by its first part (face_s+face_e is a face_s)
   const ROLE_COLOR = { flat: [150, 160, 150], water: [70, 140, 235], face_s: [225, 70, 70], face_e: [240, 140, 50],
-    face_w: [240, 140, 50], lip: [175, 95, 225], ledge: [240, 210, 40], '': [40, 40, 48] };
-  const roleKey = r => { const p = r.split('+')[0]; return p.startsWith('lip_') ? 'lip' : p.startsWith('ledge_') ? 'ledge' : p; };
+    face_w: [240, 140, 50], lip: [175, 95, 225], ledge: [240, 210, 40], corner: [60, 200, 180], '': [40, 40, 48] };
+  const roleKey = r => { const p = r.split('+')[0];
+    return p.startsWith('lip_') ? 'lip' : p.startsWith('ledge_') ? 'ledge' : p.startsWith('corner_') ? 'corner' : p; };
   const roleColor = r => ROLE_COLOR[roleKey(r)] || [200, 200, 200];
   const roleName = r => r || 'unknown';
   const roleAbbr = r => !r ? '?' : r === 'flat' ? '' : r === 'water' ? '~' : r.split('+').map(p =>
@@ -120,7 +121,7 @@
 
   // ---- tile types: every metatile on the map, grouped by the height role it got and where
   //      that role came from (a metatile can be in several groups: a tile override, say)
-  const ROLE_ORDER = ['face_s', 'face_e', 'face_w', 'lip', 'ledge', 'water', 'flat', ''];
+  const ROLE_ORDER = ['face_s', 'face_e', 'face_w', 'corner', 'lip', 'ledge', 'water', 'flat', ''];
   const thumb = (id, px) => {
     const i = SH.ids.indexOf(id); if (i < 0) return `<span class="thumb" style="width:${px}px;height:${px}px"></span>`;
     return `<span class="thumb" style="width:${px}px;height:${px}px;background-image:url(${SH.image});` +
@@ -142,13 +143,14 @@
     const keys = [...groups.keys()].sort((a, b) => { const x = rank(a), y = rank(b);
       return x[0] - y[0] || (x[1] < y[1] ? -1 : x[1] > y[1] ? 1 : 0) || x[2] - y[2]; });
     typesPane.innerHTML = `<div class="tbar"><input type="text" id="tflt" placeholder="filter: role, source or metatile id…">
-      <span class="sub">click a metatile to see it on the map</span></div>` + keys.map(key => {
+      <span class="sub">click a metatile to see it on the map</span></div>${RT ? `<div id="editbar"></div>` : ''}` + keys.map(key => {
       const [r, src] = key.split('|').map(Number), g = groups.get(key), role = HT.roles[r];
       const tiles = [...g.values()].reduce((a, e) => a + e.n, 0);
       const cards = [...g].sort((a, b) => b[1].n - a[1].n || a[0] - b[0]).map(([id, e]) =>
         `<div class="card${where.get(id).size > 1 ? ' mixed' : ''}" data-id="${id}" data-key="${key}" title="${where.get(id).size > 1 ? 'this metatile also has other roles on this map' : ''}">` +
         `${thumb(id, 48)}<b>${hex(id, 3)}</b><span>×${e.n}</span><span class="n">${e.walk ? (e.walk === e.n ? 'walkable' : e.walk + ' walkable') : 'blocked'}</span>` +
-        `<span class="n">${behName(M.behavior[M.metatile.indexOf(id)])}</span></div>`).join('');
+        `<span class="n">${behName(M.behavior[M.metatile.indexOf(id)])}</span>` +
+        (RT ? `<select class="setrole" title="give this metatile a role">${roleOptions}</select><span class="edit"></span>` : '') + `</div>`).join('');
       return `<section data-f="${(roleName(role) + ' ' + HT.sources[src] + ' ' + [...g.keys()].map(id => hex(id, 3)).join(' ')).toLowerCase()}">
         <h3><span class="sw" style="background:${rgba(roleColor(role), 1)}"></span>${roleName(role)}
         <span class="n">· ${SOURCE_TEXT[HT.sources[src]] || HT.sources[src]} · ${tiles} tiles, ${g.size} metatiles</span></h3>
@@ -162,8 +164,102 @@
       });
     };
     markCards();
-    typesPane.querySelectorAll('.card').forEach(c => c.onclick = () => {
+    typesPane.querySelectorAll('.card').forEach(c => c.onclick = e => {
+      if (e.target.closest('select')) return;
       picked = new Set([+c.dataset.id]); savePicked(); showLayer('role'); setMode('map');
+    });
+    typesPane.querySelectorAll('.setrole').forEach(el => el.onchange = () => {
+      let v = el.value; el.value = '';
+      if (!v) return;
+      if (v === '__other') {
+        v = prompt('Role, parts joined with + (for example ledge_s+ledge_e):', '');
+        if (v == null) return;
+        v = v.trim();
+        const bad = v.split('+').filter(p => !RT.names.includes(p));
+        if (v && bad.length) { alert('unknown role: ' + bad.join(', ')); return; }
+      }
+      const id = +el.closest('.card').dataset.id, role = v === '__default' ? null : v === '__unknown' ? '' : v;
+      if (editScope() === 'tileset') setEdit('tileset', tsOf(id), id, role); else setEdit('map', M.name, id, role);
+    });
+    refreshEdits();
+  }
+
+  // ---- role edits: picked in the tile types pane, kept in the browser (all pages of the
+  //      site share them), downloaded as an updated role table to put in tools/heights
+  const RT = S.roles;   // { file, table, names }, or undefined (built with --no-heights)
+  const EDITS = 'gba3d.roleEdits', SCOPE = 'gba3d.roleScope';
+  let edits = {};
+  try { edits = JSON.parse(localStorage.getItem(EDITS) || '{}') || {}; } catch { edits = {}; }
+  const saveEdits = () => { try { localStorage.setItem(EDITS, JSON.stringify(edits)); } catch { } };
+  const metaKey = id => '0x' + hex(id, 3);
+  const tsOf = id => TS[here.t[id < 512 ? 0 : 1]];
+  const editScope = () => (typesPane.querySelector('input[name=scope]:checked') || {}).value
+    || (() => { try { return localStorage.getItem(SCOPE); } catch { return null; } })() || 'tileset';
+  const roleRank = r => { const k = ROLE_ORDER.indexOf(roleKey(r)); return k < 0 ? 99 : k; };
+  const roleOptions = !RT ? '' : `<option value="">set role…</option>` +
+    [...RT.names].sort((a, b) => roleRank(a) - roleRank(b) || (a < b ? -1 : 1)).map(r => `<option value="${r}">${r}</option>`).join('') +
+    `<option value="__unknown">unknown (inferred)</option><option value="__default">default (remove the entry)</option><option value="__other">other…</option>`;
+  // a table entry's role ("" is unknown), or undefined if the table has none (keys may be
+  // written 0x26A or 0x26a)
+  function tableValue(scope, key, id) {
+    const t = RT.table;
+    const tab = scope === 'tileset' ? (t.tilesets || {})[key] : ((t.maps || {})[key] || {}).metatiles;
+    const k = tab && Object.keys(tab).find(x => parseInt(x, 16) === id);
+    return k === undefined ? undefined : tab[k];
+  }
+  if (RT) {   // edits the table already has (it was downloaded and the site rebuilt) are done
+    for (const [k, e] of Object.entries(edits)) if ((e.role === null ? undefined : e.role) === tableValue(e.scope, e.key, e.id)) delete edits[k];
+    saveEdits();
+  }
+  function setEdit(scope, key, id, role) {
+    const k = `${scope}|${key}|${id}`;
+    if ((role === null ? undefined : role) === tableValue(scope, key, id)) delete edits[k];
+    else edits[k] = { scope, key, id, role };
+    saveEdits(); refreshEdits();
+  }
+  function mergedTable() {
+    const t = JSON.parse(JSON.stringify(RT.table));
+    for (const e of Object.values(edits)) {
+      let owner, tab;
+      if (e.scope === 'tileset') { owner = t.tilesets ||= {}; tab = owner[e.key] ||= {}; }
+      else { const m = (t.maps ||= {})[e.key] ||= {}; owner = m; tab = m.metatiles ||= {}; }
+      for (const x of Object.keys(tab)) if (parseInt(x, 16) === e.id) delete tab[x];
+      if (e.role !== null) tab[metaKey(e.id)] = e.role;
+      const sorted = Object.fromEntries(Object.entries(tab).sort((a, b) => parseInt(a[0], 16) - parseInt(b[0], 16)));
+      if (e.scope === 'tileset') { if (Object.keys(sorted).length) owner[e.key] = sorted; else delete owner[e.key]; }
+      else { if (Object.keys(sorted).length) owner.metatiles = sorted; else delete owner.metatiles;
+        if (!Object.keys(owner).length) delete t.maps[e.key]; }
+    }
+    return t;
+  }
+  function download() {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([JSON.stringify(mergedTable(), null, 1) + '\n'], { type: 'application/json' }));
+    a.download = RT.file; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+  }
+  const editText = e => `${e.scope === 'tileset' ? e.key.replace(/^gTileset_/, '') : e.key + ' (map)'} 0x${hex(e.id, 3)} → ${e.role === null ? 'default' : roleName(e.role)}`;
+  function refreshEdits() {
+    const bar = typesPane.querySelector('#editbar');
+    if (!bar) return;
+    const list = Object.entries(edits), scope = editScope();
+    bar.innerHTML = `<span>Set roles for</span>
+      <label><input type="radio" name="scope" value="tileset" ${scope === 'tileset' ? 'checked' : ''}>the whole tileset</label>
+      <label><input type="radio" name="scope" value="map" ${scope === 'map' ? 'checked' : ''}>this map only</label>
+      <span class="sep"></span>
+      ${list.length ? `<details><summary>${list.length} change${list.length > 1 ? 's' : ''} not in ${RT.file} yet</summary>
+        ${list.map(([k, e]) => `<div class="pend">${editText(e)} <button data-k="${k}" title="undo">×</button></div>`).join('')}</details>
+        <button id="dl">Download ${RT.file}</button> <button id="discard">Discard</button>
+        <span class="n">put it in tools/heights/ and rebuild (make maps) to see the heights</span>`
+        : `<span class="n">no changes · ${RT.file} as built</span>`}`;
+    bar.querySelectorAll('input[name=scope]').forEach(r => r.onchange = () => { try { localStorage.setItem(SCOPE, r.value); } catch { } });
+    bar.querySelectorAll('.pend button').forEach(b => b.onclick = () => { delete edits[b.dataset.k]; saveEdits(); refreshEdits(); });
+    const dl = bar.querySelector('#dl'); if (dl) dl.onclick = download;
+    const ds = bar.querySelector('#discard'); if (ds) ds.onclick = () => { if (confirm('Discard all role changes?')) { edits = {}; saveEdits(); refreshEdits(); } };
+    // each card: the change that applies to it here (a map change wins over a tileset one)
+    typesPane.querySelectorAll('.card').forEach(c => {
+      const id = +c.dataset.id, e = edits[`map|${M.name}|${id}`] || edits[`tileset|${tsOf(id)}|${id}`];
+      c.classList.toggle('edited', !!e);
+      c.querySelector('.edit').textContent = e ? `→ ${e.role === null ? 'default' : roleName(e.role)} (${e.scope === 'map' ? 'map' : 'tileset'})` : '';
     });
   }
   let focus = null;   // a bent constraint picked in the sidebar: [ax, ay, bx, by, ...]

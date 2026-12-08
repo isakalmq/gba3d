@@ -274,7 +274,8 @@ class RoleTable:
     (walkable: flat, surfable: water, blocked: unknown)."""
 
     def __init__(self, path: Path = ROLES_JSON):
-        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        self.path = Path(path)
+        d = self.raw = json.loads(self.path.read_text(encoding="utf-8"))
         self.tilesets = {ts: {int(k, 16): v for k, v in t.items()} for ts, t in d.get("tilesets", {}).items()}
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.maps = d.get("maps", {})

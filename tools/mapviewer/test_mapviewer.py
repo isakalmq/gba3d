@@ -95,6 +95,10 @@ class MapViewerTests(unittest.TestCase):
             self.assertEqual(entry["u"], [2, 3])                       # the room: walls and floor
             self.assertEqual(len(entry["t"]), 2)
             self.assertTrue(all(0 <= t < len(site["tilesets"]) for t in entry["t"]))
+            # for editing roles: the table as built and the role names
+            self.assertEqual(site["roles"]["file"], "roles_bpee.json")
+            self.assertEqual(site["roles"]["table"]["behaviors"]["MB_JUMP_SOUTH"], "ledge_s")
+            self.assertIn("corner_nw", site["roles"]["names"])
             with self.assertRaises(ValueError):
                 mapviewer.write_site(fake(), out, ["NOWHERE"])
 

@@ -143,6 +143,13 @@ it). Each map page then has:
   walkable/surfable/blocked fallback). A metatile with more than one role on the map has a
   dashed border. Clicking one shows it on the map. With the sidebar's hover toggle on,
   hovering one shows a tile that got that role from that source, with the 24 tiles around it.
+- **role editing** in the Tile types mode: each metatile has a role picker, and the bar
+  above the list chooses whether a pick goes to the whole tileset (`tilesets`) or to this
+  map only (`maps.<MAP>.metatiles`). Picks are kept in the browser, shared by every page
+  of the site, and listed in the bar, where each can be undone. "Download
+  roles_bpee.json" gives the table with the picks merged in: put it in `tools/heights/`
+  and rebuild (`make maps`) to see the heights. Picks the rebuilt table already has drop
+  off the list. "default" removes an entry; "unknown" writes `""`.
 - a **Height role** layer: tiles coloured by role, with its name (`?` for unknown).
 - a **Height** layer: the solved heights in half-steps, coloured low (blue) to high (red),
   and every bent constraint as a bar on the edge it bends (red: hard, yellow: a

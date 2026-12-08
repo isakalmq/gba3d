@@ -136,6 +136,10 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
         "tilesets": tilesets,
         "maps": entries,
     }
+    if table:
+        # for editing roles in the Tile types pane: the table as it is, and the role names
+        import heights as H
+        site["roles"] = {"file": table.path.name, "table": table.raw, "names": list(H.ROLES)}
     (out / "maps.js").write_text("window.SITE = " + json.dumps(site, separators=(",", ":")) + ";\n", encoding="utf-8")
     for f in ("viewer.js", "viewer.css", "index.html"):
         shutil.copyfile(WEB / f, out / f)
