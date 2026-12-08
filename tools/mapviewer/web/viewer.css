@@ -41,3 +41,6 @@ body.map-page { display: flex; height: 100vh; overflow: hidden; }
 #types .card.mixed { border-style: dashed; border-color: #ffd24a; }
 #types .card .thumb { grid-row: 1 / 5; }
 .thumb { display: inline-block; image-rendering: pixelated; background-repeat: no-repeat; background-color: #23252e; }
+#ctxprev { position: fixed; display: none; z-index: 10; pointer-events: none; background: var(--panel); border: 1px solid var(--line);
+  border-radius: 6px; padding: 6px; box-shadow: 0 6px 20px rgba(0,0,0,.5); font: 11px ui-monospace, monospace; color: var(--dim); }
+#ctxprev canvas { display: block; image-rendering: pixelated; margin-bottom: 4px; }

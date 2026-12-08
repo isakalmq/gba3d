@@ -125,7 +125,8 @@ it). Each map page then has:
 - a **Tile types** mode: every metatile on the map, grouped by the role it got and where
   the role came from (tile or map override, tileset table, behavior default, or the
   walkable/surfable/blocked fallback). A metatile with more than one role on the map has a
-  dashed border. Clicking one shows it on the map.
+  dashed border. Clicking one shows it on the map. With the sidebar's hover toggle on,
+  hovering one shows a tile that got that role from that source, with the 24 tiles around it.
 - a **Height role** layer: tiles coloured by role, with its name (`?` for unknown).
 - a **Height** layer: the solved heights in half-steps, coloured low (blue) to high (red),
   and every bent constraint as a bar on the edge it bends (red: hard, yellow: a

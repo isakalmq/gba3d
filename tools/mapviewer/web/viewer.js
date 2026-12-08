@@ -1,6 +1,6 @@
 // Map viewer: draws the map's graphics and toggleable data layers on a canvas.
 // URL options (handy for screenshots): ?layers=tiles,walk,grid&zoom=24&mode=metatiles&select=1A
-// (mode: map, metatiles or types). Heights come from tools/heights (docs/height-solver.md).
+// (mode: map, metatiles or types; ctx=1 shows a metatile's place on the map on hover). Heights come from tools/heights (docs/height-solver.md).
 (() => {
   const M = window.MAP, S = window.SITE;
   const WALK = [
@@ -60,6 +60,7 @@
     <h1>${M.name}</h1>
     <div class="sub">${M.group}.${M.num} · ${M.w}×${M.h} tiles · ${M.section} · layout ${M.layoutId}</div>
     <h2>Mode</h2><div><button data-mode="map">Map</button> <button data-mode="metatiles">Metatiles (${SH.ids.length})</button> <button data-mode="types">Tile types</button></div>
+    <label id="ctxlbl"><input type="checkbox" id="ctxOn" ${params.get('ctx') === '1' ? 'checked' : ''}>On hover, show the metatile on the map (5×5)</label>
     <div id="sheetctl">
       <label><input type="checkbox" id="onlyUsed" ${params.get('used') === '1' ? 'checked' : ''}>Only metatiles used on this map</label>
       <select id="sortBy"><option value="id">Sort: id</option><option value="uses">Sort: uses, most first</option><option value="usesAsc">Sort: uses, fewest first</option><option value="behavior">Sort: behaviour</option></select>
@@ -92,6 +93,8 @@
       cb.disabled = !ok; cb.parentElement.style.opacity = ok ? 1 : .4;
     });
     side.querySelector('#sheetctl').style.display = mode === 'metatiles' ? '' : 'none';
+    side.querySelector('#ctxlbl').style.display = mode === 'map' ? 'none' : '';
+    hideCtx();
     typesPane.style.display = mode === 'types' ? '' : 'none';
     cv.style.display = hint.style.display = mode === 'types' ? 'none' : '';
     if (mode === 'types') buildTypes();
@@ -137,7 +140,7 @@
       const [r, src] = key.split('|').map(Number), g = groups.get(key), role = HT.roles[r];
       const tiles = [...g.values()].reduce((a, e) => a + e.n, 0);
       const cards = [...g].sort((a, b) => b[1].n - a[1].n || a[0] - b[0]).map(([id, e]) =>
-        `<div class="card${where.get(id).size > 1 ? ' mixed' : ''}" data-id="${id}" title="${where.get(id).size > 1 ? 'this metatile also has other roles on this map' : ''}">` +
+        `<div class="card${where.get(id).size > 1 ? ' mixed' : ''}" data-id="${id}" data-key="${key}" title="${where.get(id).size > 1 ? 'this metatile also has other roles on this map' : ''}">` +
         `${thumb(id, 48)}<b>${hex(id, 3)}</b><span>×${e.n}</span><span class="n">${e.walk ? (e.walk === e.n ? 'walkable' : e.walk + ' walkable') : 'blocked'}</span>` +
         `<span class="n">${behName(M.behavior[M.metatile.indexOf(id)])}</span></div>`).join('');
       return `<section data-f="${(roleName(role) + ' ' + HT.sources[src] + ' ' + [...g.keys()].map(id => hex(id, 3)).join(' ')).toLowerCase()}">
@@ -170,6 +173,57 @@
 
   // ---- view
   const img = new Image(); img.onload = () => draw(); img.src = M.image;
+
+  // ---- context preview: one place a metatile is used, with the 24 tiles around it
+  const CTX = 2, CS = 48, ctxSide = (2 * CTX + 1) * CS;   // 5x5 tiles, 48 px each
+  const ctxBox = document.createElement('div'); ctxBox.id = 'ctxprev';
+  const ctxCv = document.createElement('canvas'), ctxCap = document.createElement('div');
+  ctxCv.style.width = ctxCv.style.height = ctxSide + 'px'; ctxCv.width = ctxCv.height = ctxSide * 2;
+  ctxBox.append(ctxCv, ctxCap); document.body.append(ctxBox);
+  const ctxOn = side.querySelector('#ctxOn');
+  ctxOn.onchange = () => { ctxOn.checked ? params.set('ctx', '1') : params.delete('ctx'); history.replaceState(null, '', '?' + params); hideCtx(); };
+  function hideCtx() { ctxBox.style.display = 'none'; }
+  // the instance furthest from the map's edges (so the 5x5 fits), the first such in reading order
+  function instanceOf(id, keep) {
+    let best = -1, bestScore = -1, n = 0;
+    for (let i = 0; i < M.metatile.length; i++) {
+      if (M.metatile[i] !== id || (keep && !keep(i))) continue;
+      n++;
+      const x = i % M.w, y = Math.floor(i / M.w), sc = Math.min(x, y, M.w - 1 - x, M.h - 1 - y, CTX);
+      if (sc > bestScore) { best = i; bestScore = sc; }
+    }
+    return { i: best, n };
+  }
+  function showCtx(id, keep, ev, what) {
+    if (!ctxOn.checked) return hideCtx();
+    const { i, n } = instanceOf(id, keep), c = ctxCv.getContext('2d');
+    c.setTransform(2, 0, 0, 2, 0, 0); c.imageSmoothingEnabled = false;
+    c.fillStyle = '#0c0d10'; c.fillRect(0, 0, ctxSide, ctxSide);
+    if (i < 0) ctxCap.textContent = `0x${hex(id, 3)}: not used on this map${what ? ' ' + what : ''}`;
+    else {
+      const cx = i % M.w, cy = Math.floor(i / M.w);
+      for (let dy = -CTX; dy <= CTX; dy++) for (let dx = -CTX; dx <= CTX; dx++) {
+        const x = cx + dx, y = cy + dy;
+        if (x < 0 || y < 0 || x >= M.w || y >= M.h || !img.complete) continue;
+        c.drawImage(img, x * 16, y * 16, 16, 16, (dx + CTX) * CS, (dy + CTX) * CS, CS, CS);
+      }
+      c.strokeStyle = '#ffd24a'; c.lineWidth = 2; c.strokeRect(CTX * CS + 1, CTX * CS + 1, CS - 2, CS - 2);
+      ctxCap.textContent = `0x${hex(id, 3)} at ${cx},${cy} · used ${n}×${what ? ' ' + what : ''}`;
+    }
+    ctxBox.style.display = 'block';
+    const bw = ctxBox.offsetWidth, bh = ctxBox.offsetHeight;
+    ctxBox.style.left = Math.min(ev.clientX + 18, innerWidth - bw - 6) + 'px';
+    ctxBox.style.top = Math.min(ev.clientY + 18, innerHeight - bh - 6) + 'px';
+  }
+  function updateCtx(e) {
+    if (mode === 'metatiles' && e.target === cv && hover && !drag) return showCtx(SH.ids[hover.i], null, e, '');
+    const card = mode === 'types' && e.target.closest ? e.target.closest('.card') : null;
+    if (card) {   // a card stands for its group: show a tile that got this role from this source
+      const [r, src] = card.dataset.key.split('|').map(Number);
+      return showCtx(+card.dataset.id, i => HT.role[i] === r && HT.source[i] === src, e, `with this role`);
+    }
+    hideCtx();
+  }
   const sheetImg = new Image(); sheetImg.onload = () => draw(); sheetImg.src = SH.image;
   let order = [], SROWS = 1;   // order: source index (into SH arrays) of each cell, after filter and sort
   function buildOrder() {
@@ -349,9 +403,9 @@
   addEventListener('mousemove', e => {
     if (drag && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) > 3) drag.moved = true;
     if (drag) { view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; }
-    hover = e.target === cv ? cellAt(e) : null; showInfo(); draw();
+    hover = e.target === cv ? cellAt(e) : null; showInfo(); draw(); updateCtx(e);
   });
-  cv.onmouseleave = () => { hover = null; showInfo(); draw(); };
+  cv.onmouseleave = () => { hover = null; showInfo(); draw(); hideCtx(); };
   cv.ondblclick = () => { fit(); draw(); };
   cv.addEventListener('wheel', e => {
     e.preventDefault();
