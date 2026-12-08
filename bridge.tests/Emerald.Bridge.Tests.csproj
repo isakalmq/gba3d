@@ -12,5 +12,6 @@
   </ItemGroup>
   <ItemGroup>
     <ProjectReference Include="../bridge/Emerald.Bridge.csproj" />
+    <ProjectReference Include="../tools/mapviewer/MapViewer.csproj" />
   </ItemGroup>
 </Project>

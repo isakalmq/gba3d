@@ -1,0 +1,21 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><title>Map viewer</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="stylesheet" href="viewer.css"></head>
+<body>
+<div id="index"><h1>Maps</h1><input id="q" type="search" placeholder="filter by name, GROUP.NUM or region section" autofocus><div id="list"></div></div>
+<script src="maps.js"></script>
+<script>
+const list = document.getElementById('list'), q = document.getElementById('q');
+function render() {
+  const f = q.value.trim().toLowerCase(), groups = {};
+  for (const m of SITE.maps) {
+    if (f && !(m.name.toLowerCase().includes(f) || `${m.g}.${m.n}` === f || m.section.toLowerCase().includes(f))) continue;
+    (groups[m.g] ||= []).push(m);
+  }
+  list.innerHTML = Object.entries(groups).map(([g, ms]) => `<h2>Group ${g}</h2><ul>` +
+    ms.map(m => `<li><a href="maps/${m.g}_${m.n}.html">${m.name}</a> <span>${m.g}.${m.n} · ${m.w}×${m.h}</span></li>`).join('') + '</ul>').join('')
+    || '<p>No maps match.</p>';
+}
+q.oninput = render; render();
+</script></body></html>

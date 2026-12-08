@@ -19,7 +19,7 @@ from pathlib import Path
 # statics that share a name.
 SYMBOLS = [
     "gSaveBlock1Ptr", "gSaveBlock2Ptr", "gObjectEvents", "gPlayerAvatar", "gMain",
-    "gMapHeader", "gBackupMapLayout", "gStringVar4", "sTextPrinters", "gTasks",
+    "gMapHeader", "gBackupMapLayout", "gMapGroups", "gStringVar4", "sTextPrinters", "gTasks",
     ("sMenu", 0xC), "sLockFieldControls", "sGlobalScriptContextStatus", "sFieldMessageBoxMode",
     "gPaletteFade", "gBattleTypeFlags", "gBattleOutcome", "gActionSelectionCursor", "gMoveSelectionCursor",
     "sMapConnectionFlags", "gCamera", "gTileset_General", "RomHeaderGameCode",

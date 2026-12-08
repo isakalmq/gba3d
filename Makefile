@@ -19,7 +19,12 @@ godot:
 	$(GODOT) --headless --path godot --import
 	dotnet build godot -nologo
 
+# Static map viewer site (no emulator): make maps ROM=emerald.gba  ->  build/maps/index.html
+# Without ROM= it builds a demo from a tiny fake ROM. MAPS=NAME,GROUP.NUM limits the maps.
+maps:
+	dotnet run --project tools/mapviewer -- $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) --out build/maps
+
 clean:
 	$(MAKE) -C host clean
 
-.PHONY: all host test csharp-test godot clean
+.PHONY: all host test csharp-test godot maps clean

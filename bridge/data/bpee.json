@@ -30,6 +30,10 @@
    "addr": 50355648,
    "size": 12
   },
+  "gMapGroups": {
+   "addr": 138962296,
+   "size": 0
+  },
   "gStringVar4": {
    "addr": 33693636,
    "size": 1000

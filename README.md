@@ -69,6 +69,7 @@ bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, e
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
+tools/mapviewer/        static HTML map viewer generator (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid)
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/blender/          builds (and previews) the Littleroot house model in Blender
@@ -78,6 +79,23 @@ tools/blender/          builds (and previews) the Littleroot house model in Blen
 .claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
 docs/                   design notes and screenshots
 ```
+
+## Map viewer
+
+Reads maps straight from the ROM (no emulator) and writes a static site you can open from
+disk or serve anywhere, so coding agents can generate pages and take screenshots of them:
+
+```bash
+make maps ROM=emerald.gba                       # -> build/maps/index.html (all maps)
+make maps ROM=emerald.gba MAPS=LITTLEROOT_TOWN,0.1
+make maps                                       # demo from a tiny built-in fake ROM
+```
+
+Each map page draws the real graphics plus toggleable layers: walkable (incl. surfable,
+ledges), elevation, behaviours, metatile id, coordinates and grid; pan, zoom, hover for tile
+details, and a map switcher. Layers and zoom can be set in the URL for screenshots:
+`maps/0_0.html?layers=tiles,walk,coord&zoom=32` (file name is `GROUP_NUM`). Output is derived
+from the ROM, so `build/` is git-ignored.
 
 ## Regenerating the Emerald data
 

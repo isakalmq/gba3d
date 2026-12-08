@@ -85,7 +85,7 @@ public sealed class GridReader(EmeraldData d)
 {
     readonly Dictionary<(uint, uint), ushort[]> _attrCache = new();
 
-    ushort[] Attributes(IMemory mem, uint layout)
+    internal ushort[] Attributes(IMemory mem, uint layout)
     {
         uint primary = mem.U32(layout + 0x10), secondary = mem.U32(layout + 0x14);
         if (_attrCache.TryGetValue((primary, secondary), out var lut)) return lut;

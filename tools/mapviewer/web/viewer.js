@@ -1,0 +1,154 @@
+// Map viewer: draws the map's graphics and toggleable data layers on a canvas.
+// URL options (handy for screenshots): ?layers=tiles,walk,grid&zoom=24
+(() => {
+  const M = window.MAP, S = window.SITE;
+  const WALK = [
+    { name: 'Blocked', color: [225, 70, 70] }, { name: 'Walkable', color: [70, 200, 100] },
+    { name: 'Surfable', color: [70, 140, 235] }, { name: 'Ledge (one-way jump)', color: [240, 170, 40] },
+    { name: 'Partly blocked (directional)', color: [175, 95, 225] },
+  ];
+  const LAYERS = [
+    { id: 'tiles', label: 'Graphics' }, { id: 'walk', label: 'Walkable (incl. surfable)' },
+    { id: 'elev', label: 'Elevation' }, { id: 'behav', label: 'Behaviours' },
+    { id: 'meta', label: 'Metatile ID' }, { id: 'coord', label: 'Coordinates' }, { id: 'grid', label: 'Grid' },
+  ];
+  const params = new URLSearchParams(location.search);
+  const on = new Set((params.get('layers') || 'tiles,grid').split(',').filter(Boolean));
+  const elevColor = e => `hsl(${(e * 47 + 200) % 360} 70% 55%)`;
+  const behColor = b => `hsl(${(b * 137.5) % 360} 65% 55%)`;
+  const behName = b => S.behaviors[b] || 'UNKNOWN_' + b;
+  const hex = (n, w = 1) => n.toString(16).toUpperCase().padStart(w, '0');
+  const rgba = (c, a) => `rgba(${c[0]},${c[1]},${c[2]},${a})`;
+
+  // ---- sidebar
+  const side = document.createElement('div'); side.id = 'side';
+  const stage = document.createElement('div'); stage.id = 'stage';
+  const cv = document.createElement('canvas'); cv.id = 'cv';
+  const hint = document.createElement('div'); hint.id = 'hint';
+  hint.textContent = 'drag to pan · wheel to zoom · double-click to fit';
+  stage.append(cv, hint); document.body.append(side, stage);
+
+  const count = (arr, f) => { const c = new Map(); arr.forEach((v, i) => { const k = f(v, i); c.set(k, (c.get(k) || 0) + 1); }); return c; };
+  const behCounts = count(M.behavior, b => b);
+  const elevCounts = count(M.elevation, e => e);
+  const walkCounts = count(M.walk, w => w);
+  const legendRows = rows => `<div class="legend">${rows.map(r => `<span class="sw" style="background:${r[0]}"></span><span>${r[1]}</span><span class="n">${r[2]}</span>`).join('')}</div>`;
+
+  side.innerHTML = `
+    <div class="sub"><a href="../index.html">← all maps</a></div>
+    <h1>${M.name}</h1>
+    <div class="sub">${M.group}.${M.num} · ${M.w}×${M.h} tiles · ${M.section} · layout ${M.layoutId}</div>
+    <h2>Go to map</h2><input type="text" id="flt" placeholder="filter…"><select id="sel" size="1"></select>
+    <h2>Layers</h2>${LAYERS.map(l => `<label><input type="checkbox" data-l="${l.id}" ${on.has(l.id) ? 'checked' : ''}>${l.label}</label>`).join('')}
+    <h2>Under cursor</h2><div id="info">–</div>
+    <h2>Walkable</h2>${legendRows(WALK.map((w, i) => [rgba(w.color, 1), w.name, walkCounts.get(i) || 0]))}
+    <h2>Elevation</h2>${legendRows([...elevCounts].sort((a, b) => a[0] - b[0]).map(([e, n]) => [elevColor(e), 'level ' + e + (e === 0 ? ' (transition)' : e === 15 ? ' (multi-level)' : ''), n]))}
+    <h2>Behaviours</h2>${legendRows([...behCounts].sort((a, b) => b[1] - a[1]).map(([b, n]) => [behColor(b), `${behName(b)} (0x${hex(b, 2)})`, n]))}`;
+  const info = side.querySelector('#info'), sel = side.querySelector('#sel'), flt = side.querySelector('#flt');
+  function fillSel() {
+    const f = flt.value.trim().toLowerCase();
+    sel.size = 1;
+    sel.innerHTML = S.maps.filter(m => !f || m.name.toLowerCase().includes(f) || `${m.g}.${m.n}` === f)
+      .map(m => `<option value="${m.g}_${m.n}" ${m.g === M.group && m.n === M.num ? 'selected' : ''}>${m.name} (${m.g}.${m.n})</option>`).join('');
+    sel.size = Math.min(8, Math.max(1, sel.options.length));
+  }
+  flt.oninput = fillSel; fillSel();
+  const go = () => { if (sel.value) location.href = `${sel.value}.html${location.search}`; };
+  sel.onchange = go;
+  side.querySelectorAll('input[data-l]').forEach(cb => cb.onchange = () => {
+    cb.checked ? on.add(cb.dataset.l) : on.delete(cb.dataset.l);
+    params.set('layers', [...on].join(',')); history.replaceState(null, '', '?' + params); draw();
+  });
+
+  // ---- view
+  const img = new Image(); img.onload = () => draw(); img.src = M.image;
+  const view = { zoom: 16, x: 0, y: 0 };
+  const ctx = cv.getContext('2d');
+  let dpr = 1, W = 0, H = 0, hover = null;
+  function fit() {
+    view.zoom = Math.max(2, Math.min(96, Math.floor(Math.min((W - 20) / M.w, (H - 20) / M.h))));
+    view.x = (W - M.w * view.zoom) / 2; view.y = (H - M.h * view.zoom) / 2;
+  }
+  function resize() { dpr = window.devicePixelRatio || 1; W = stage.clientWidth; H = stage.clientHeight; cv.width = W * dpr; cv.height = H * dpr; draw(); }
+  addEventListener('resize', resize);
+
+  function draw() {
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    ctx.fillStyle = '#0c0d10'; ctx.fillRect(0, 0, W, H);
+    const z = view.zoom, mw = M.w * z, mh = M.h * z;
+    const tiles = on.has('tiles') && img.complete && img.naturalWidth;
+    if (tiles) { ctx.imageSmoothingEnabled = false; ctx.drawImage(img, view.x, view.y, mw, mh); }
+    else { ctx.fillStyle = '#23252e'; ctx.fillRect(view.x, view.y, mw, mh); }
+    const x0 = Math.max(0, Math.floor(-view.x / z)), x1 = Math.min(M.w - 1, Math.floor((W - view.x) / z));
+    const y0 = Math.max(0, Math.floor(-view.y / z)), y1 = Math.min(M.h - 1, Math.floor((H - view.y) / z));
+    const a = tiles ? 0.45 : 0.85;
+    for (const layer of ['walk', 'elev', 'behav']) {
+      if (!on.has(layer)) continue;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const i = y * M.w + x;
+        if (layer === 'walk') ctx.fillStyle = rgba(WALK[M.walk[i]].color, a);
+        else if (layer === 'elev') ctx.fillStyle = elevColor(M.elevation[i]).replace(')', ` / ${a - 0.1})`);
+        else { if (!M.behavior[i]) continue; ctx.fillStyle = behColor(M.behavior[i]).replace(')', ` / ${a})`); }
+        ctx.fillRect(view.x + x * z, view.y + y * z, z, z);
+      }
+    }
+    if (on.has('grid')) {
+      ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let x = x0; x <= x1 + 1; x++) { const px = Math.round(view.x + x * z) + .5; ctx.moveTo(px, view.y + y0 * z); ctx.lineTo(px, view.y + (y1 + 1) * z); }
+      for (let y = y0; y <= y1 + 1; y++) { const py = Math.round(view.y + y * z) + .5; ctx.moveTo(view.x + x0 * z, py); ctx.lineTo(view.x + (x1 + 1) * z, py); }
+      ctx.stroke();
+    }
+    // text layers share the cell: one line each, in this order
+    const text = ['coord', 'meta', 'elev', 'behav'].filter(l => on.has(l));
+    if (text.length) {
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.lineJoin = 'round';
+      const lineH = z / text.length;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+        const i = y * M.w + x;
+        text.forEach((l, k) => {
+          let s;
+          if (l === 'coord') s = `${x},${y}`;
+          else if (l === 'meta') s = hex(M.metatile[i], 3);
+          else if (l === 'elev') s = 'e' + M.elevation[i];
+          else { const b = M.behavior[i]; if (!b) return; s = behName(b); if (fontFor(s, lineH) < 6) s = hex(b, 2); }
+          const fs = fontFor(s, lineH);
+          if (fs < 6) return;
+          ctx.font = `${fs}px ui-monospace, monospace`;
+          const cx = view.x + (x + .5) * z, cy = view.y + y * z + (k + .5) * lineH;
+          ctx.lineWidth = Math.max(2, fs / 4); ctx.strokeStyle = 'rgba(0,0,0,.85)'; ctx.strokeText(s, cx, cy, z - 2);
+          ctx.fillStyle = '#fff'; ctx.fillText(s, cx, cy, z - 2);
+        });
+      }
+    }
+    if (hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 2; ctx.strokeRect(view.x + hover.x * z + 1, view.y + hover.y * z + 1, z - 2, z - 2); }
+  }
+  const fontFor = (s, lineH) => Math.floor(Math.min(lineH * 0.78, (view.zoom - 2) / (s.length * 0.62)));
+
+  function cellAt(ev) {
+    const r = cv.getBoundingClientRect(), x = Math.floor((ev.clientX - r.left - view.x) / view.zoom), y = Math.floor((ev.clientY - r.top - view.y) / view.zoom);
+    return x >= 0 && y >= 0 && x < M.w && y < M.h ? { x, y } : null;
+  }
+  function showInfo() {
+    if (!hover) { info.textContent = '–'; return; }
+    const i = hover.y * M.w + hover.x, b = M.behavior[i];
+    info.textContent = `tile       ${hover.x}, ${hover.y}\nmetatile   0x${hex(M.metatile[i], 3)} (${M.metatile[i]})\n` +
+      `elevation  ${M.elevation[i]}\ncollision  ${M.collision[i]}\nbehaviour  ${behName(b)} (0x${hex(b, 2)})\nwalk       ${WALK[M.walk[i]].name}`;
+  }
+  let drag = null;
+  cv.onmousedown = e => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y }; cv.classList.add('drag'); };
+  addEventListener('mouseup', () => { drag = null; cv.classList.remove('drag'); });
+  addEventListener('mousemove', e => {
+    if (drag) { view.x = drag.vx + e.clientX - drag.x; view.y = drag.vy + e.clientY - drag.y; }
+    hover = e.target === cv ? cellAt(e) : null; showInfo(); draw();
+  });
+  cv.onmouseleave = () => { hover = null; showInfo(); draw(); };
+  cv.ondblclick = () => { fit(); draw(); };
+  cv.addEventListener('wheel', e => {
+    e.preventDefault();
+    const r = cv.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top;
+    const nz = Math.max(2, Math.min(128, view.zoom * (e.deltaY < 0 ? 1.15 : 1 / 1.15)));
+    view.x = mx - (mx - view.x) * nz / view.zoom; view.y = my - (my - view.y) * nz / view.zoom; view.zoom = nz; draw();
+  }, { passive: false });
+
+  resize(); fit(); if (params.get('zoom')) { view.zoom = +params.get('zoom'); view.x = 20; view.y = 20; } draw();
+})();
