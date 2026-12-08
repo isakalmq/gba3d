@@ -365,6 +365,8 @@
   //      goes into the role changes (the Tile types pane's bar), ready to download.
   const DIAG = { ne: 'north and east', nw: 'north and west', se: 'south and east', sw: 'south and west' };
   const CATS = [
+    { id: 'flat', what: 'flat', name: 'Flat', role: 'flat', help: 'level with the tiles around it (walkable ground is flat already)' },
+    { id: 'unknown', what: 'unknown', name: 'Unknown', role: '', help: 'no height of its own: the solver works it out from the tiles around it, as for trees and buildings (blocked metatiles are unknown already)' },
     { id: 'face_s', what: 'a south face', name: 'South face', role: 'face_s', help: 'a row of cliff wall facing the camera: going north through it climbs a step' },
     { id: 'side', what: 'a side face', name: 'Side face', help: 'the left or right wall of a plateau, seen edge-on as a narrow column of rock',
       dirs: [['face_e', 'looks east: the high ground is to its west'], ['face_w', 'looks west: the high ground is to its east']] },
@@ -374,8 +376,6 @@
       dirs: Object.entries(DIAG).map(([d, t]) => [`corner_out_${d}`, `the high ground is diagonally to the ${t.replace(' and ', '-')}`]) },
     { id: 'lip', what: 'a lip', name: 'Lip', help: "the top edge of a drop whose wall you can't see: the ground beyond it is lower",
       dirs: [['lip_n', 'drops to the north'], ['lip_e', 'drops to the east'], ['lip_s', 'drops to the south'], ['lip_w', 'drops to the west']] },
-    { id: 'flat', what: 'flat', name: 'Flat', role: 'flat', help: 'level with the tiles around it (walkable ground is flat already)' },
-    { id: 'unknown', what: 'unknown', name: 'Unknown', role: '', help: 'no height of its own: the solver works it out from the tiles around it, as for trees and buildings (blocked metatiles are unknown already)' },
   ];
   const catOf = r => r === '' ? 'unknown' : !r || r.includes('+') ? null : r === 'face_s' ? 'face_s' : r === 'flat' ? 'flat'
     : r === 'face_e' || r === 'face_w' ? 'side'
