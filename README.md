@@ -69,7 +69,7 @@ bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, e
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
-tools/mapviewer/        static HTML map viewer generator (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid)
+tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid)
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/blender/          builds (and previews) the Littleroot house model in Blender
@@ -95,7 +95,8 @@ Each map page draws the real graphics plus toggleable layers: walkable (incl. su
 ledges), elevation, behaviours, metatile id, coordinates and grid; pan, zoom, hover for tile
 details, and a map switcher. Layers and zoom can be set in the URL for screenshots:
 `maps/0_0.html?layers=tiles,walk,coord&zoom=32` (file name is `GROUP_NUM`). Output is derived
-from the ROM, so `build/` is git-ignored.
+from the ROM, so `build/` is git-ignored. Pure Python standard library; its tests:
+`python3 -m unittest discover -s tools/mapviewer` (`EMERALD_ROM=` adds a real-ROM check).
 
 ## Regenerating the Emerald data
 

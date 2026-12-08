@@ -22,7 +22,7 @@ godot:
 # Static map viewer site (no emulator): make maps ROM=emerald.gba  ->  build/maps/index.html
 # Without ROM= it builds a demo from a tiny fake ROM. MAPS=NAME,GROUP.NUM limits the maps.
 maps:
-	dotnet run --project tools/mapviewer -- $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) --out build/maps
+	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) --out build/maps
 
 clean:
 	$(MAKE) -C host clean
