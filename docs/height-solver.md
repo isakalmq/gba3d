@@ -1,0 +1,145 @@
+# Height solver
+
+The 3D view needs to know how high every tile stands. The game doesn't say: its
+elevation layer is for collision, and a cliff drawn three tiles tall is often a single
+elevation step. What the GBA does show is drawn faces: rows of rock that rise as you go
+north, side faces, waterfalls, ledges. The solver reads those from the metatiles and
+works out heights that fit them, as one optimisation over the whole map.
+
+The prototype is in `tools/heights/` (Python, needs scipy). It isn't used by the client
+yet.
+
+```bash
+pip install scipy
+python3 tools/heights/heights.py --decomp ../pokeemerald --map ROUTE114   # a pret checkout
+python3 tools/heights/heights.py --rom emerald.gba --map ROUTE114
+python3 -m unittest discover -s tools/heights
+```
+
+It prints the heights in half-steps (0-9, then a-z) and every constraint it had to bend.
+
+## Units
+
+Heights are whole **half-steps**. One step (one row of cliff face) is 2; a ledge is at
+most 1. Height 0 is the lowest ground on the map.
+
+## Roles
+
+Each metatile gets a **role**, a statement about the tiles beside it. A role says, per
+edge, what `h(neighbour) - h(tile)` is: a hard range plus a preferred value.
+
+| Role | Edge | Hard range | Prefers | Meaning |
+|---|---|---|---|---|
+| `flat`, `water` | | | | no claim |
+| `face_s` | N | 2 | | a row of a south-facing cliff face: the tile north of it is one step up |
+| `face_e`, `face_w` | W, E | ≥ 2 | 2 | a side face looking east (high ground west) or west: one step, more if the map needs it |
+| `lip_n`, `lip_e`, `lip_s`, `lip_w` | that way | ≤ -2 | -2 | the top of a drop you can't see the face of: at least a step down |
+| `ledge_n`, `ledge_e`, `ledge_s`, `ledge_w` | that way | -1 to 0 | -1 | a ledge: half a step down, or none |
+
+Roles combine with `+` for corners (`face_s+face_e`, `ledge_s+ledge_e`). A tile with no
+role is **unknown**: its height is inferred from the tiles around it.
+
+A face tile stands at the foot of its rise. A south face two rows tall over ground at 0
+is rows at 0 and 2, with the top at 4.
+
+### The role table
+
+`tools/heights/roles_bpee.json`, written by hand. Lookup, most specific first:
+
+1. `maps.<MAP>.tiles["x,y"]`: one tile on one map.
+2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
+   different things on different maps).
+3. `tilesets.<tileset symbol>["0x269"]`: the tileset's meaning, keyed by the tileset's
+   symbol (`gTileset_Fallarbor`). Metatile ids are the game's: 0x200 and up are the
+   secondary tileset's.
+4. `behaviors.<MB_...>`: defaults by behavior (`MB_JUMP_SOUTH` is `ledge_s`,
+   `MB_WATERFALL` is `face_s`).
+5. Otherwise by collision: walkable is `flat`, surfable is `water`, blocked is unknown.
+
+A role of `""` forces unknown. Only blocked tiles that draw a face need entries; open
+ground is flat by default. The roles themselves (what `face_s` claims) are in code and
+are the same for every Pokémon game. Another game supplies its own table.
+
+## Terms
+
+Every pair of neighbouring tiles becomes terms: a wanted range for the difference, and a
+cost per half-step outside it.
+
+- If either tile has a claim on the shared edge, each claim becomes a hard term (its
+  range) and, unless the range is a single value, a soft term (its preferred value).
+- Otherwise, if both tiles have roles, they're equal (hard, `flat`).
+- Otherwise one is unknown: `smooth` (equal, cheap), `smooth.hidden` (two unknowns
+  more than half a step apart) and `smooth.max` (never more than a step, hard).
+
+Hard terms have a cost too, a large one, so a contradictory map still solves and the
+report says where it broke.
+
+## Costs
+
+Per half-step bent, cheapest first:
+
+| Term | Cost | Bending it means |
+|---|---|---|
+| `smooth` | 1 | an unknown tile differs from a neighbour (the slope under a tree) |
+| `smooth.hidden` | 5 | a full step between two unknowns (a cliff hidden in trees) |
+| `ledge.prefer` | 20 | a ledge drops 0 (drawn as a mound) |
+| `lip.prefer` | 50 | a drop of unknown size is more than one step |
+| `side.prefer` | 100 | a side face rises more than one step (a steeper hill) |
+| hard | 10 000 | a contradiction: a face, a flat, a ledge's or lip's range |
+
+Then each term's cost is multiplied by 4 for each of its two tiles the player can be on
+(walkable, surfable, or a ledge). Whatever has to give way does so where nobody walks if
+the map allows it. A tiny cost per half-step of height keeps unconstrained ground low.
+
+## Solving
+
+Minimising a sum of these costs is a linear program whose constraints are all
+differences between two heights. The optimum of such a program is a whole number of
+half-steps without integer solving (the constraint matrix is totally unimodular), so the
+prototype uses scipy's simplex (HiGHS) and checks the result is whole. A 40×80 route
+solves in well under a second. A port to the client would use a min-cost-flow solver
+instead.
+
+The result is a height per tile and a list of **bends**: every term that isn't met, with
+its tiles, how far off it is and what it cost (`smooth` bends aren't listed). Bends are
+the review list: each is a missing role, a wrong role, or a real contradiction that
+needs a map override.
+
+## Sources
+
+- **pret's decomp** (`decomp.py`): layouts, the maps using them and each tileset's
+  metatile attributes, read from a pokeemerald checkout. Tilesets are named by symbol.
+  Good for working on roles without a ROM.
+- **A ROM** (`tools/mapviewer/rom.py`): the same maps read from the ROM. Only
+  `gTileset_General` has a symbol in `bridge/data/bpee.json`; other tilesets are keyed
+  by address (`0x0833ABCD`) until the generator writes all `gTileset_*` symbols.
+
+Ledge tiles carry the collision bit in the map data (Route 114). The solver counts them
+as walkable anyway. The map viewer's `classify` calls them blocked.
+
+## First results
+
+`tilesets.gTileset_Fallarbor` has the five cliff metatiles of Route 114's north end
+(0x268-0x26A south face rows, 0x270 and 0x278 side faces). With them and the behavior
+defaults, the terraces, the waterfall (three rows, three steps) and the lake above it
+come out right. The bends that are left point at:
+
+- **Double-width side faces.** West of the upper lake the side face is two columns of
+  0x270, but the south faces around it allow one step. Either a two-column side face is
+  one step (and one column needs another role), or side faces aren't always one column
+  per step.
+- **Diagonal staircases** with metatiles that have no role yet (0x303, 0x314, 0x31C,
+  0x2ED…).
+
+## Next
+
+1. Add the height layer to the map viewer (it has a placeholder): solved heights,
+   bends, and unknown tiles, so roles can be written while looking at the map.
+2. Write all `gTileset_*` symbols to `bpee.json` (`tools/gen_emerald_data.py`), so ROM
+   and decomp maps use the same keys.
+3. Fill in the cliff roles of `gTileset_General` and the secondary tilesets, a route at
+   a time, until the bends left are real contradictions.
+4. Decide how the client gets heights: from a file generated by this tool per layout,
+   or by porting the solver to the bridge and solving at runtime.
+5. Solve connected maps together (or align them by their shared edges), so heights
+   match across map borders.

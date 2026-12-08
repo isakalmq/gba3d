@@ -1,0 +1,125 @@
+"""Run: python3 -m unittest discover -s tools/heights   (needs scipy)"""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "mapviewer"))
+import heights as H  # noqa: E402
+
+# character -> (role, walkable)
+LEGEND = {
+    ".": ("flat", True), "~": ("water", True), "T": (None, False),
+    "^": ("face_s", False), "]": ("face_w", False), "[": ("face_e", False),
+    "n": ("lip_n", False), "v": ("ledge_s", True),
+}
+
+
+def solve(*rows):
+    return H.solve(H.Grid.from_rows(list(rows), LEGEND))
+
+
+def kinds(res):
+    return sorted({b.kind for b in res.bends})
+
+
+class SolverTests(unittest.TestCase):
+    def test_flat(self):
+        r = solve("...", "~~~", "...")
+        self.assertEqual(set(r.heights), {0})
+        self.assertEqual(r.bends, [])
+
+    def test_south_face_rows_each_rise_one_step(self):
+        r = solve(".....", ".....", "^^^^^", "^^^^^", ".....")
+        self.assertEqual(r.rows(), ["44444", "44444", "22222", "00000", "00000"])
+        self.assertEqual(r.bends, [])
+
+    def test_ledge_drops_half_a_step_when_nothing_stops_it(self):
+        r = solve(".....", "vvvvv", ".....")
+        self.assertEqual(r.rows(), ["11111", "11111", "00000"])
+        self.assertEqual(r.bends, [])
+
+    def test_ledge_you_can_walk_around_becomes_a_mound(self):
+        r = solve(".......", ".vvvvv.", ".......")
+        self.assertEqual(set(r.heights), {0})
+        self.assertEqual(kinds(r), ["ledge.prefer"])
+
+    def test_trees_take_the_step_beside_a_ledge(self):
+        # the only way around the ledge is through trees: they slope, the ledge keeps its drop
+        r = solve(".....T", "vvvvvT", ".....T")
+        self.assertEqual(r.rows()[0][:5], "11111")
+        self.assertEqual(r.rows()[2][:5], "00000")
+        self.assertEqual(r.bends, [])
+
+    def test_tree_in_a_ledge_line_is_inferred(self):
+        r = solve("..T..", "vvTvv", ".....")
+        self.assertEqual(r.rows()[0], "11111")
+        self.assertEqual(r.height(2, 1), 1)
+        self.assertEqual(r.bends, [])
+
+    def test_lip_drop_is_at_least_a_step(self):
+        r = solve("......",
+                  ".TnnT.",
+                  ".]..[.",
+                  ".T^^T.",
+                  "......")
+        self.assertEqual(r.height(2, 2), 2)
+        self.assertEqual(r.height(2, 1), 2)
+        self.assertEqual(r.height(0, 0), 0)
+        self.assertEqual(r.bends, [])
+
+    def test_side_face_gets_steeper_when_it_must(self):
+        r = solve(".]...",
+                  ".]...",
+                  ".T^^^",
+                  ".T^^^",
+                  ".....")
+        self.assertEqual(r.height(3, 0), 4)
+        self.assertEqual(kinds(r), ["side.prefer"])
+
+    def test_contradiction_breaks_off_the_path(self):
+        # a face whose top is the same walkable ring as its foot: the face gives way, not the ring
+        r = solve("...", ".^.", "...")
+        self.assertEqual(set(r.heights), {0})
+        self.assertEqual(kinds(r), ["face"])
+
+
+class RoleTableTests(unittest.TestCase):
+    def test_fake_rom_ledge_is_a_mound(self):
+        import fake_rom
+        import rom as R
+        maps = R.RomMaps(fake_rom.build())
+        m = maps.read(0, 0)
+        g = H.RoleTable().grid(maps, m)
+        self.assertEqual(g.roles[g.at(11, 9)], "ledge_s")
+        self.assertIsNone(g.roles[g.at(0, 0)])          # blocked wall: unknown
+        self.assertEqual(g.roles[g.at(16, 5)], "water")
+        r = H.solve(g)
+        self.assertEqual(kinds(r), ["ledge.prefer"])
+
+    def test_overrides_win(self):
+        import fake_rom
+        import rom as R
+        maps = R.RomMaps(fake_rom.build())
+        m = maps.read(0, 0)
+        # the fake ROM's tileset has no symbol, so it's keyed by address
+        table = {"behaviors": {}, "tilesets": {f"0x{m.primary:08X}": {"0x002": "lip_n"}},
+                 "maps": {m.name: {"metatiles": {"0x005": "flat"}, "tiles": {"0,0": ""}}}}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            g = H.RoleTable(p).grid(maps, m)
+        self.assertEqual(g.roles[g.at(11, 9)], "flat")      # map metatile override
+        self.assertEqual(g.roles[g.at(1, 0)], "lip_n")      # tileset entry
+        self.assertIsNone(g.roles[g.at(0, 0)])              # tile override to unknown
+
+    def test_unknown_role_is_an_error(self):
+        with self.assertRaises(ValueError):
+            H.role_claims("face_q")
+
+
+if __name__ == "__main__":
+    unittest.main()

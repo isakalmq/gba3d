@@ -1,0 +1,24 @@
+{
+ "_doc": "Height roles of Emerald's metatiles (docs/height-solver.md). Hand-written. Lookup, most specific first: maps.<MAP>.tiles['x,y'], maps.<MAP>.metatiles, tilesets.<tileset symbol>, behaviors; then walkable -> flat, surfable -> water, blocked -> unknown. A role of \"\" forces unknown.",
+ "behaviors": {
+  "MB_JUMP_SOUTH": "ledge_s",
+  "MB_JUMP_NORTH": "ledge_n",
+  "MB_JUMP_EAST": "ledge_e",
+  "MB_JUMP_WEST": "ledge_w",
+  "MB_JUMP_SOUTHEAST": "ledge_s+ledge_e",
+  "MB_JUMP_SOUTHWEST": "ledge_s+ledge_w",
+  "MB_JUMP_NORTHEAST": "ledge_n+ledge_e",
+  "MB_JUMP_NORTHWEST": "ledge_n+ledge_w",
+  "MB_WATERFALL": "face_s"
+ },
+ "tilesets": {
+  "gTileset_Fallarbor": {
+   "0x268": "face_s",
+   "0x269": "face_s",
+   "0x26A": "face_s",
+   "0x270": "face_e",
+   "0x278": "face_w"
+  }
+ },
+ "maps": {}
+}

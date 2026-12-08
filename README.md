@@ -70,6 +70,7 @@ bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, e
 bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid)
+tools/heights/          height solver prototype: tile heights from metatile roles (docs/height-solver.md)
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/blender/          builds (and previews) the Littleroot house model in Blender

@@ -1,0 +1,346 @@
+#!/usr/bin/env python3
+"""Height solver prototype: works out how high every tile of a map stands from what its
+metatiles say about the tiles beside them. See docs/height-solver.md.
+
+  python3 tools/heights/heights.py --decomp ../pokeemerald --map ROUTE114
+  python3 tools/heights/heights.py --rom emerald.gba --map ROUTE114
+
+Prints the solved heights (in half-steps) and every constraint the solver had to bend.
+Maps come from a pokeemerald checkout, a ROM, or (with neither) the map viewer's fake ROM.
+Needs scipy (pip install scipy).
+
+How it works, in short:
+  - Each metatile has a *role* (roles_<game>.json). A role makes claims about the tile's edges:
+    "the tile north of me is 2 half-steps higher" (a south-facing cliff row), "the tile I
+    drop to is 0 or 1 lower, preferably 1" (a ledge), and so on.
+  - Every pair of neighbouring tiles becomes one or more *terms*: a wanted range for the
+    difference h(b) - h(a), and a cost per half-step outside it.
+  - The solver picks integer heights with the lowest total cost (a linear program; its
+    constraints are differences, so the optimum is whole half-steps without integer solving).
+  - Terms between walkable tiles cost more, so whatever has to give way does so off the path.
+"""
+from __future__ import annotations
+
+import argparse
+import json
+import math
+import sys
+from dataclasses import dataclass, field
+from pathlib import Path
+
+N, E, S, W = "N", "E", "S", "W"
+DIRS = (N, E, S, W)
+VEC = {N: (0, -1), E: (1, 0), S: (0, 1), W: (-1, 0)}
+OPP = {N: S, S: N, E: W, W: E}
+INF = math.inf
+
+# Cost per half-step a term is bent, cheapest first. A hard term still has a cost (a big
+# one) so a contradictory map solves anyway and the report says where it broke.
+COST = {
+    "smooth": 1,            # an unknown tile differs from a neighbour
+    "smooth.hidden": 5,     # two unknown tiles differ by a full step (a cliff hidden in trees)
+    "ledge.prefer": 20,     # a ledge drops 0 instead of half a step (drawn as a mound)
+    "lip.prefer": 50,       # a drop of unknown size is more than one step
+    "side.prefer": 100,     # an east/west face rises more than one step (a steeper hill)
+    "hard": 10_000,         # anything else: flats, south faces, the ranges of ledges and lips
+}
+WALK_FACTOR = 4             # cost x WALK_FACTOR per walkable tile the term joins
+EPSILON = 1e-3              # per half-step of height: keeps unconstrained ground low
+
+
+# -- roles -------------------------------------------------------------------------------
+
+@dataclass(frozen=True)
+class Claim:
+    """What a tile says about the neighbour across one edge: h(neighbour) - h(tile), in
+    half-steps, lies in [lo, hi] (hard) and is preferably `prefer` (soft, kind + '.prefer')."""
+    kind: str
+    lo: float
+    hi: float
+    prefer: int
+
+
+def _face(_d): return Claim("face", 2, 2, 2)             # a south face row: the tile behind is one step up
+def _side(_d): return Claim("side", 2, INF, 2)           # an east/west face: one step up, more if it must
+def _lip(_d): return Claim("lip", -INF, -2, -2)          # a drop of at least one step
+def _ledge(_d): return Claim("ledge", -1, 0, -1)         # a ledge: half a step down, or none
+
+
+def _build_roles() -> dict[str, dict[str, Claim]]:
+    roles: dict[str, dict[str, Claim]] = {"flat": {}, "water": {}}
+    # face_<looks>: a face looking south rises across its north edge, and so on. A face
+    # looking north can't be seen from the GBA's camera; its top is a lip.
+    roles["face_s"] = {N: _face(N)}
+    roles["face_e"] = {W: _side(W)}
+    roles["face_w"] = {E: _side(E)}
+    for d, name in ((N, "n"), (E, "e"), (S, "s"), (W, "w")):
+        roles[f"lip_{name}"] = {d: _lip(d)}       # lip_<drops toward>
+        roles[f"ledge_{name}"] = {d: _ledge(d)}   # ledge_<drops toward>
+    return roles
+
+
+ROLES = _build_roles()
+KNOWN_TILE_ROLES = set(ROLES)
+
+
+def role_claims(role: str) -> dict[str, list[Claim]]:
+    """Claims of a role; roles combine with '+' (a corner: 'face_s+face_e')."""
+    out: dict[str, list[Claim]] = {d: [] for d in DIRS}
+    for part in role.split("+"):
+        if part not in ROLES:
+            raise ValueError(f'unknown height role "{part}" (known: {", ".join(sorted(ROLES))})')
+        for d, c in ROLES[part].items():
+            out[d].append(c)
+    return out
+
+
+# -- the grid the solver works on ---------------------------------------------------------
+
+@dataclass
+class Grid:
+    """Per tile, row-major: its role (None: unknown, a blocked tile the solver infers) and
+    whether the player can be on it (walkable, surfable or a ledge)."""
+    w: int
+    h: int
+    roles: list[str | None]
+    walk: list[bool]
+
+    def at(self, x: int, y: int) -> int:
+        return y * self.w + x
+
+    @staticmethod
+    def from_rows(rows: list[str], legend: dict[str, tuple[str | None, bool]]) -> "Grid":
+        """A grid drawn in characters, for tests: legend maps a character to (role, walkable)."""
+        h, w = len(rows), len(rows[0])
+        roles, walk = [], []
+        for row in rows:
+            if len(row) != w:
+                raise ValueError("rows differ in length")
+            for ch in row:
+                r, wk = legend[ch]
+                roles.append(r)
+                walk.append(wk)
+        return Grid(w, h, roles, walk)
+
+
+@dataclass(frozen=True)
+class Term:
+    """Cost `weight` per half-step that h[b] - h[a] lies outside [lo, hi]."""
+    a: int
+    b: int
+    lo: float
+    hi: float
+    weight: float
+    kind: str
+
+
+def build_terms(g: Grid) -> list[Term]:
+    claims = [role_claims(r) if r is not None else None for r in g.roles]
+    terms: list[Term] = []
+    for y in range(g.h):
+        for x in range(g.w):
+            a = g.at(x, y)
+            for d in (E, S):                       # each edge once
+                dx, dy = VEC[d]
+                bx, by = x + dx, y + dy
+                if bx >= g.w or by >= g.h:
+                    continue
+                b = g.at(bx, by)
+                mult = WALK_FACTOR ** (g.walk[a] + g.walk[b])
+
+                def add(lo, hi, kind, cost_key=None):
+                    terms.append(Term(a, b, lo, hi, COST[cost_key or kind] * mult, kind))
+
+                def claim(c: Claim, flip: bool):
+                    # a claim from b about a is about h[a] - h[b]: flip it onto h[b] - h[a]
+                    lo, hi, pref = (-c.hi, -c.lo, -c.prefer) if flip else (c.lo, c.hi, c.prefer)
+                    add(lo, hi, c.kind, "hard")
+                    if lo != hi:
+                        add(pref, pref, c.kind + ".prefer")
+
+                strong = []
+                if claims[a] is not None:
+                    strong += [(c, False) for c in claims[a][d]]
+                if claims[b] is not None:
+                    strong += [(c, True) for c in claims[b][OPP[d]]]
+                if strong:
+                    for c, flip in strong:
+                        claim(c, flip)
+                elif claims[a] is not None and claims[b] is not None:
+                    add(0, 0, "flat", "hard")
+                else:                              # an unknown tile: as smooth as it can be
+                    add(0, 0, "smooth")
+                    if claims[a] is None and claims[b] is None:
+                        add(-1, 1, "smooth.hidden")   # a full step between two unknowns
+                    add(-2, 2, "smooth.max", "hard")
+    return terms
+
+
+# -- solving ---------------------------------------------------------------------------------
+
+@dataclass
+class Bend:
+    kind: str
+    a: tuple[int, int]
+    b: tuple[int, int]
+    diff: int          # h(b) - h(a), half-steps
+    off: int           # half-steps outside the term's range
+    cost: float
+
+    def __str__(self) -> str:
+        return f"{self.kind:14} {self.a} -> {self.b}: diff {self.diff:+d}, off by {self.off} (cost {self.cost:g})"
+
+
+@dataclass
+class Result:
+    grid: Grid
+    heights: list[int]                       # half-steps, row-major
+    bends: list[Bend] = field(default_factory=list)
+    cost: float = 0.0
+
+    def height(self, x: int, y: int) -> int:
+        return self.heights[self.grid.at(x, y)]
+
+    def rows(self) -> list[str]:
+        """The heights as text, one character per tile (0-9, then a-z)."""
+        digits = "0123456789abcdefghijklmnopqrstuvwxyz"
+        return ["".join(digits[min(self.height(x, y), 35)] for x in range(self.grid.w)) for y in range(self.grid.h)]
+
+
+def solve(g: Grid) -> Result:
+    try:
+        from scipy.optimize import linprog
+        from scipy.sparse import coo_matrix
+    except ImportError as e:  # pragma: no cover
+        raise SystemExit("the height solver needs scipy: pip install scipy") from e
+
+    terms = build_terms(g)
+    n = g.w * g.h
+    rows, cols, vals, rhs = [], [], [], []
+    cost = [EPSILON] * n
+
+    def slack(weight: float) -> int:
+        cost.append(weight)
+        return len(cost) - 1
+
+    for t in terms:
+        if t.hi < INF:      # h[b] - h[a] - s <= hi
+            s, r = slack(t.weight), len(rhs)
+            rows += [r, r, r]; cols += [t.b, t.a, s]; vals += [1, -1, -1]; rhs.append(t.hi)
+        if t.lo > -INF:     # h[a] - h[b] - s <= -lo
+            s, r = slack(t.weight), len(rhs)
+            rows += [r, r, r]; cols += [t.a, t.b, s]; vals += [1, -1, -1]; rhs.append(-t.lo)
+    a_ub = coo_matrix((vals, (rows, cols)), shape=(len(rhs), len(cost))).tocsr()
+    # simplex, so the answer is a vertex: with difference constraints that's whole half-steps
+    res = linprog(cost, A_ub=a_ub, b_ub=rhs, bounds=(0, None), method="highs-ds")
+    if res.status != 0:
+        raise RuntimeError(f"height solve failed: {res.message}")
+    heights = [round(v) for v in res.x[:n]]
+    assert all(abs(v - round(v)) < 1e-6 for v in res.x[:n]), "solver returned fractional heights"
+
+    out = Result(g, heights)
+    xy = lambda i: (i % g.w, i // g.w)  # noqa: E731
+    for t in terms:
+        d = heights[t.b] - heights[t.a]
+        off = max(t.lo - d, d - t.hi, 0)
+        if off:
+            out.cost += off * t.weight
+            if t.kind != "smooth":
+                out.bends.append(Bend(t.kind, xy(t.a), xy(t.b), d, int(off), off * t.weight))
+    out.bends.sort(key=lambda b: -b.cost)
+    return out
+
+
+# -- from a ROM map -------------------------------------------------------------------------
+
+ROLES_JSON = Path(__file__).resolve().parent / "roles_bpee.json"
+
+
+class RoleTable:
+    """Which role a metatile has, most specific first: a map's tile override, a map's
+    metatile override, the tileset's entry, the behavior's default, then by collision
+    (walkable: flat, surfable: water, blocked: unknown)."""
+
+    def __init__(self, path: Path = ROLES_JSON):
+        d = json.loads(Path(path).read_text(encoding="utf-8"))
+        self.tilesets = {ts: {int(k, 16): v for k, v in t.items()} for ts, t in d.get("tilesets", {}).items()}
+        self.behaviors: dict[str, str] = d.get("behaviors", {})
+        self.maps = d.get("maps", {})
+        for role in self._all_roles():
+            role_claims(role)          # fail early on a typo
+
+    def _all_roles(self):
+        yield from self.behaviors.values()
+        for t in self.tilesets.values():
+            yield from t.values()
+        for m in self.maps.values():
+            yield from (v for v in m.get("metatiles", {}).values() if v)
+            yield from (v for v in m.get("tiles", {}).values() if v)
+
+    def grid(self, maps, m) -> Grid:
+        """The solver's grid for a StaticMap read by tools/mapviewer/rom.py."""
+        import rom as R
+        names = {addr: name for name, addr in maps.data.sym.items()}
+        primary = self.tilesets.get(names.get(m.primary, f"0x{m.primary:08X}"), {})
+        secondary = self.tilesets.get(names.get(m.secondary, f"0x{m.secondary:08X}"), {})
+        over = self.maps.get(m.name, {})
+        over_meta = {int(k, 16): v for k, v in over.get("metatiles", {}).items()}
+        over_tile = {tuple(int(p) for p in k.split(",")): v for k, v in over.get("tiles", {}).items()}
+        roles, walk = [], []
+        for y in range(m.height):
+            for x in range(m.width):
+                mid, cls = m.metatile(x, y), maps.classify(m, x, y)
+                beh = maps.data.behavior_names.get(m.behavior(x, y), "")
+                missing = object()
+                role = over_tile.get((x, y), missing)
+                if role is missing:
+                    role = over_meta.get(mid, missing)
+                if role is missing:
+                    role = (primary if mid < R.METATILES_IN_PRIMARY else secondary).get(mid, missing)
+                if role is missing:
+                    role = self.behaviors.get(beh, missing)
+                if role is missing:
+                    role = {R.WALKABLE: "flat", R.SURFABLE: "water", R.LEDGE: "flat"}.get(cls)
+                roles.append(role or None)      # "" in the table forces unknown
+                # ledge tiles carry the collision bit (Route 114), but the player crosses them
+                walk.append(cls != R.BLOCKED or beh.startswith("MB_JUMP_"))
+        return Grid(m.width, m.height, roles, walk)
+
+
+def main() -> int:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))
+    import fake_rom
+    import rom as R
+
+    ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
+    ap.add_argument("--rom", type=Path)
+    ap.add_argument("--decomp", type=Path, help="a pokeemerald checkout")
+    ap.add_argument("--map", required=True, help="NAME (e.g. ROUTE114), or GROUP.NUM with a ROM")
+    ap.add_argument("--roles", type=Path, default=ROLES_JSON)
+    args = ap.parse_args()
+    if args.decomp:
+        import decomp
+        maps = decomp.DecompMaps(args.decomp)
+        name = args.map.upper().removeprefix("MAP_")
+        if name not in maps.list():
+            print(f'no map "{name}" in {args.decomp}', file=sys.stderr)
+            return 1
+        m = maps.read(name)
+    else:
+        maps = R.RomMaps(args.rom.read_bytes() if args.rom else fake_rom.build())
+        hit = [(g, n) for g, n, nm in maps.list() if nm.lower() == args.map.lower() or f"{g}.{n}" == args.map]
+        if not hit:
+            print(f'no map matches "{args.map}"', file=sys.stderr)
+            return 1
+        m = maps.read(*hit[0])
+    res = solve(RoleTable(args.roles).grid(maps, m))
+    print(f"{m.name}: {m.width}x{m.height}, heights in half-steps, total cost {res.cost:g}")
+    print("\n".join(res.rows()))
+    print(f"{len(res.bends)} bent constraints" + (":" if res.bends else ""))
+    for b in res.bends:
+        print("  " + str(b))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())
