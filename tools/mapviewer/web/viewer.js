@@ -11,6 +11,7 @@
     { id: 'tiles', label: 'Graphics' }, { id: 'walk', label: 'Walkable (incl. surfable)' },
     { id: 'elev', label: 'Elevation' }, { id: 'behav', label: 'Behaviours' },
     { id: 'meta', label: 'Metatile ID' }, { id: 'coord', label: 'Coordinates' }, { id: 'grid', label: 'Grid' },
+    { id: 'height', label: 'Height (unused)' },   // placeholder: toggles, but nothing draws it yet
   ];
   const params = new URLSearchParams(location.search);
   const on = new Set((params.get('layers') || 'tiles,grid').split(',').filter(Boolean));
