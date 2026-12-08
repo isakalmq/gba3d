@@ -419,6 +419,10 @@
   const shBehavior = id => { const k = SH.ids.indexOf(id); return k < 0 ? 0 : SH.behavior[k]; };
   const blockedSomewhere = id => blockedIds.has(id) || mapsUsing(id).some(u => u.blocked);
   const usedNowhere = id => !usesOf.has(id) && !mapsUsing(id).length;
+  // hide metatiles that already have a role (in the table, or a change not downloaded yet)
+  const HIDEKEY = 'gba3d.classifyHide';
+  let hideDone = (() => { try { return localStorage.getItem(HIDEKEY) === '1'; } catch { return false; } })();
+  const hasRole = id => { const r = currentRole(id); return r !== undefined && r !== null; };
   let WZ = null;
   function wizLoad() {
     try { WZ = JSON.parse(localStorage.getItem(wkey()) || 'null'); } catch { WZ = null; }
@@ -438,6 +442,7 @@
     const tileset = poolKind !== 'map';
     const key = id => tileset ? (usesOf.has(id) ? 1e6 : 0) + mapsUsing(id).length * 1000 : usesOf.get(id);
     return universe().filter(id => {
+      if (hideDone && hasRole(id)) return false;
       if (WZ.cat[id]) return true;
       if (behName(shBehavior(id)).startsWith('JUMP_')) return false;
       return WZ.walk || (tileset ? blockedSomewhere(id) || usedNowhere(id) : blockedIds.has(id));
@@ -522,11 +527,17 @@
         ${hasIndex ? `<option value="primary" ${poolKind === 'primary' ? 'selected' : ''}>all of ${tsShort(here.t[0])} (primary tileset)</option>
         <option value="secondary" ${poolKind === 'secondary' ? 'selected' : ''}>all of ${tsShort(here.t[1])} (secondary tileset)</option>` : ''}
       </select></span>
+      <label class="whide" title="metatiles with an entry in the role table, or a change not downloaded yet">
+        <input type="checkbox" id="whide" ${hideDone ? 'checked' : ''}> hide metatiles that already have a role${hideDone ? ` <span class="n">(${universe().filter(hasRole).length} hidden)</span>` : ''}</label>
       <span class="sep"></span><button id="wreset" title="start over from the role table">Start over</button></div>
       <div class="chips">${chips}</div>${body}`;
     wizPane.querySelector('#wback').onclick = () => goStep(WZ.step - 1);
     wizPane.querySelector('#wnext').onclick = () => goStep(WZ.step + 1);
     wizPane.querySelector('#wreset').onclick = () => { if (confirm('Start over from the role table? Picks not added to the role changes are lost.')) { try { localStorage.removeItem(wkey()); } catch { } WZ = null; wizLoad(); wizSave(); renderWizard(); } };
+    wizPane.querySelector('#whide').onchange = e => {
+      hideDone = e.target.checked; try { localStorage.setItem(HIDEKEY, hideDone ? '1' : '0'); } catch { }
+      renderWizard();
+    };
     wizPane.querySelector('#wpool').onchange = e => {
       poolKind = e.target.value; try { localStorage.setItem(POOLKEY, poolKind); } catch { }
       WZ = null; renderWizard();

@@ -172,6 +172,10 @@ it). Each map page then has:
   Picks go to the tileset, and progress is kept per tileset, so any map using it can
   carry on. (`maps.js` has, for each map and each metatile it uses, one sample place and
   whether it's blocked there.)
+
+  "Hide metatiles that already have a role" leaves out those with an entry in the table
+  (an unknown `""` included) or a change not downloaded yet, so a pass covers only the
+  new ones; their roles stay as they are. The choice is kept in the browser.
 - **role editing** in the Tile types mode: each metatile has a role picker, and the bar
   above the list chooses whether a pick goes to the whole tileset (`tilesets`) or to this
   map only (`maps.<MAP>.metatiles`). Picks are kept in the browser, shared by every page
