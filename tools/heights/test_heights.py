@@ -164,11 +164,20 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(r.height(2, 3), 2)
         self.assertEqual([b for b in r.bends if b.kind != "ridge"], [])
 
+    def test_door_rises_like_the_face_around_it(self):
+        # a house front: the door is walkable, and climbs a step like the wall beside it
+        g = H.Grid.from_rows(["TTTTT", "^^D^^", "....."],
+                             {"T": (None, False), "^": ("face_s", False), "D": ("door_s", True), ".": ("flat", True)})
+        r = H.solve(g)
+        self.assertEqual(r.rows(), ["22222", "00000", "00000"])
+        self.assertEqual(r.bends, [])
+
     def test_pairs_that_still_clash(self):
         # every two roles side by side solve without breaking a hard rule, except these
         # (a ledge and a face or lip that agree which side is high, not by how much)
         expect = {
             ("face_w", "E", "ledge_w"), ("ledge_e", "E", "face_e"), ("ledge_s", "S", "face_s"),
+            ("ledge_s", "S", "door_s"),
         }
         base = [r for r in H.ROLES if r not in ("flat", "water")]
         found = set()

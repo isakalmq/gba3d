@@ -32,6 +32,7 @@ edge, what `h(neighbour) - h(tile)` is: a hard range plus a preferred value.
 |---|---|---|---|---|
 | `flat`, `water` | | | | no claim |
 | `face_s` | N | 2 | | a row of a south-facing cliff face: the tile north of it is one step up |
+| `door_s` | N | 2 | | a door or cave mouth in a south face: heights treat it as `face_s`, but the player walks into it (the client will let them through) |
 | `face_e`, `face_w` | W, E | ≥ 2 | 2 | a side face looking east (high ground west) or west: one step, more if the map needs it |
 | `lip_n`, `lip_e`, `lip_s`, `lip_w` | that way | ≤ -2 | -2 | the top of a drop you can't see the face of: at least a step down |
 | `ledge_n`, `ledge_e`, `ledge_s`, `ledge_w` | that way | -1 to 0 | -1 | a ledge: half a step down, or none |
@@ -164,16 +165,16 @@ it). Each map page then has:
   dashed border. Clicking one shows it on the map. With the sidebar's hover toggle on,
   hovering one shows a tile that got that role from that source, with the 24 tiles around it.
 - a **Classify** mode, the quick way to give a map's metatiles roles. It goes through
-  the categories one at a time (flat, unknown, south face, side face, inner corner,
-  outer corner, lip): click every metatile that is one. Flat writes `flat` (level with its
+  the categories one at a time (flat, unknown, south face, door, side face, inner
+  corner, outer corner, lip): click every metatile that is one. Flat writes `flat` (level with its
   neighbours), unknown writes `""` (the solver infers it); blocked metatiles are unknown
   and walkable ones flat without an entry, so these two are for the exceptions, or to
   record that a metatile was looked at. Metatiles taken by an earlier category drop out of
   the later ones. Then it goes through the directions of the categories that have them
   (a side face looks east or west, a corner points north-east, …): click every one that
   has that direction; on a category's last direction, the ones left start picked. The
-  pool is the map's blocked metatiles (walkable ones on request; ledges are left out,
-  their behaviour sets them), and metatiles that already have a role start picked, so a
+  pool is the map's blocked metatiles, plus those with a door behaviour (walkable ones on
+  request; ledges are left out, their behaviour sets them), and metatiles that already have a role start picked, so a
   pass is also a review. A summary lists the changes; "Add to role changes" puts them
   with the Tile types picks below, for the whole tileset or this map only. Progress is
   kept per map in the browser.

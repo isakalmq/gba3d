@@ -18,7 +18,7 @@
   const HT = M.height;           // the height solver's data, or null (built with --no-heights)
   const solved = !!(HT && HT.h);
   // a role's colour: by its first part (face_s+face_e is a face_s)
-  const ROLE_COLOR = { flat: [150, 160, 150], water: [70, 140, 235], face_s: [225, 70, 70], face_e: [240, 140, 50],
+  const ROLE_COLOR = { flat: [150, 160, 150], water: [70, 140, 235], face_s: [225, 70, 70], door_s: [255, 150, 200], face_e: [240, 140, 50],
     face_w: [240, 140, 50], lip: [175, 95, 225], ledge: [240, 210, 40], corner: [60, 200, 180], '': [40, 40, 48] };
   const roleKey = r => { const p = r.split('+')[0];
     return p.startsWith('lip_') ? 'lip' : p.startsWith('ledge_') ? 'ledge' : p.startsWith('corner_') ? 'corner' : p; };
@@ -125,7 +125,7 @@
 
   // ---- tile types: every metatile on the map, grouped by the height role it got and where
   //      that role came from (a metatile can be in several groups: a tile override, say)
-  const ROLE_ORDER = ['face_s', 'face_e', 'face_w', 'corner', 'lip', 'ledge', 'water', 'flat', ''];
+  const ROLE_ORDER = ['face_s', 'door_s', 'face_e', 'face_w', 'corner', 'lip', 'ledge', 'water', 'flat', ''];
   const thumb = (id, px) => {
     const i = SH.ids.indexOf(id); if (i < 0) return `<span class="thumb" style="width:${px}px;height:${px}px"></span>`;
     return `<span class="thumb" style="width:${px}px;height:${px}px;background-image:url(${SH.image});` +
@@ -368,6 +368,7 @@
     { id: 'flat', what: 'flat', name: 'Flat', role: 'flat', help: 'level with the tiles around it (walkable ground is flat already)' },
     { id: 'unknown', what: 'unknown', name: 'Unknown', role: '', help: 'no height of its own: the solver works it out from the tiles around it, as for trees and buildings (blocked metatiles are unknown already)' },
     { id: 'face_s', what: 'a south face', name: 'South face', role: 'face_s', help: 'a row of cliff wall facing the camera: going north through it climbs a step' },
+    { id: 'door_s', what: 'a door', name: 'Door', role: 'door_s', help: 'a door or cave mouth in a south face: it climbs a step like the face, but the player walks into it' },
     { id: 'side', what: 'a side face', name: 'Side face', help: 'the left or right wall of a plateau, seen edge-on as a narrow column of rock',
       dirs: [['face_e', 'looks east: the high ground is to its west'], ['face_w', 'looks west: the high ground is to its east']] },
     { id: 'corner_in', what: 'an inner corner', name: 'Inner corner', help: 'where the cliff bends around low ground: high ground beside it on two sides',
@@ -377,7 +378,7 @@
     { id: 'lip', what: 'a lip', name: 'Lip', help: "the top edge of a drop whose wall you can't see: the ground beyond it is lower",
       dirs: [['lip_n', 'drops to the north'], ['lip_e', 'drops to the east'], ['lip_s', 'drops to the south'], ['lip_w', 'drops to the west']] },
   ];
-  const catOf = r => r === '' ? 'unknown' : !r || r.includes('+') ? null : r === 'face_s' ? 'face_s' : r === 'flat' ? 'flat'
+  const catOf = r => r === '' ? 'unknown' : !r || r.includes('+') ? null : r === 'face_s' ? 'face_s' : r === 'door_s' ? 'door_s' : r === 'flat' ? 'flat'
     : r === 'face_e' || r === 'face_w' ? 'side'
     : r.startsWith('corner_in_') ? 'corner_in' : r.startsWith('corner_out_') ? 'corner_out' : r.startsWith('lip_') ? 'lip' : null;
   // a metatile's role as things stand: pending changes first, then the table (map, tileset)
@@ -444,8 +445,9 @@
     return universe().filter(id => {
       if (hideDone && hasRole(id)) return false;
       if (WZ.cat[id]) return true;
-      if (behName(shBehavior(id)).startsWith('JUMP_')) return false;
-      return WZ.walk || (tileset ? blockedSomewhere(id) || usedNowhere(id) : blockedIds.has(id));
+      const beh = behName(shBehavior(id));
+      if (beh.startsWith('JUMP_')) return false;
+      return WZ.walk || beh.includes('DOOR') || (tileset ? blockedSomewhere(id) || usedNowhere(id) : blockedIds.has(id));
     }).sort((a, b) => key(b) - key(a) || a - b);
   }
   function steps() {

@@ -75,6 +75,10 @@ def _build_roles() -> dict[str, dict[str, Claim]]:
     # face_<looks>: a face looking south rises across its north edge, and so on. A face
     # looking north can't be seen from the GBA's camera; its top is a lip.
     roles["face_s"] = {N: _face(N)}
+    # a door in a south face (a building's front, a cave mouth): it rises like the face
+    # around it, but the player walks into it. Heights treat it as a face; the role is
+    # kept apart so the client can let the player through.
+    roles["door_s"] = {N: _face(N)}
     roles["face_e"] = {W: _side(W)}
     roles["face_w"] = {E: _side(E)}
     for d, name in ((N, "n"), (E, "e"), (S, "s"), (W, "w")):
