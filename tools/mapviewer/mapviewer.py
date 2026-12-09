@@ -174,6 +174,12 @@ def main() -> int:
     ap.add_argument("--no-heights", action="store_true")
     ap.add_argument("--outdoor", action="store_true")
     args = ap.parse_args()
+    if not args.no_heights:
+        try:
+            import scipy  # noqa: F401
+        except ImportError:
+            print(f"warning: heights not solved: {sys.executable} has no scipy (pip install scipy);"
+                  " the pages get height roles only", file=sys.stderr)
     try:
         if args.rom:
             rom = args.rom.read_bytes()
