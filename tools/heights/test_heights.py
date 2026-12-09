@@ -191,6 +191,22 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(r.rows(), ["22222", "00000", "00000"])
         self.assertEqual(r.bends, [])
 
+    def test_ledge_continuing_a_cliff_drops_a_full_step(self):
+        # Route 115 (21-22, 58-69): a side face runs south into a ledge along the same
+        # edge of one plateau; the ledge drops the face's full step there
+        g = H.Grid.from_rows(["..]....",
+                              "..]....",
+                              "...T...",
+                              "...<...",
+                              "...<...",
+                              "...+vvv",
+                              "......."],
+                             {".": ("flat", True), "]": ("face_w", False), "<": ("ledge_w", True),
+                              "v": ("ledge_s", True), "+": ("ledge_s+ledge_w", True), "T": (None, False)})
+        r = H.solve(g)
+        self.assertEqual(r.height(4, 1), r.height(0, 1) + 2)
+        self.assertEqual([b for b in r.bends if b.cost >= H.COST["hard"]], [])
+
     def test_ground_below_a_ledge_is_level(self):
         # Route 113 (59-60, 10-14): a ledge you can walk around (a mound), with a tree
         # at one of its feet; the tree stands level with the other feet
@@ -237,11 +253,7 @@ class SolverTests(unittest.TestCase):
 
     def test_pairs_that_still_clash(self):
         # every two roles side by side solve without breaking a hard rule, except these
-        # (a ledge and a face or lip that agree which side is high, not by how much)
-        expect = {
-            ("face_w", "E", "ledge_w"), ("ledge_e", "E", "face_e"), ("ledge_s", "S", "face_s"),
-            ("ledge_s", "S", "door_s"),
-        }
+        expect = set()
         base = [r for r in H.ROLES if r not in ("flat", "water")]
         found = set()
         for a in base:

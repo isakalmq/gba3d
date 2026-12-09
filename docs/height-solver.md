@@ -35,7 +35,7 @@ edge, what `h(neighbour) - h(tile)` is: a hard range plus a preferred value.
 | `door_s` | N | 2 | | a door or cave mouth in a south face: heights treat it as `face_s`, but the player walks into it (the client will let them through) |
 | `face_e`, `face_w` | W, E | ≥ 2 | 2 | a side face looking east (high ground west) or west: one step, more if the map needs it |
 | `lip_n`, `lip_e`, `lip_s`, `lip_w` | that way | ≤ -2 | -2 | the top of a drop you can't see the face of: at least a step down |
-| `ledge_n`, `ledge_e`, `ledge_s`, `ledge_w` | that way | -1 to 0 | -1 | a ledge: half a step down, or none |
+| `ledge_n`, `ledge_e`, `ledge_s`, `ledge_w` | that way | -2 to 0 | -1 | a ledge: half a step down; none (a mound), or a full step where it continues a cliff (Route 115) |
 | `corner_in_ne`, `_nw`, `_se`, `_sw` | all four | 0 or higher toward the high ground (more than 2 is `corner.steep`), 0 or lower away | 2 toward, 0 away | an inner corner: the cliff bends around low ground, high ground beside it on two sides |
 | `corner_out_ne`, `_nw`, `_se`, `_sw` | all four | 0 or higher toward the high ground (more than 2 is `corner.steep`), 0 or lower away | 0 | a plateau's own corner: high ground only diagonally behind it |
 
@@ -102,8 +102,7 @@ cost per half-step outside it.
     tops with the drop between them (`lip_e` then `lip_w`). Either way those claims go,
     and the two tiles prefer to be level (`ridge`, soft).
 
-  Pairs that still clash: a ledge beside a face that agrees which side is high, but not
-  by how much (`ledge_e` then `face_e`). (`test_heights.py` checks every pair.)
+  No pair of roles clashes on its own any more (`test_heights.py` checks every pair).
 - Otherwise, if both tiles have roles, they're equal (hard, `flat`).
 - Otherwise one is unknown: `smooth` (equal, cheap), `smooth.hidden` (two unknowns
   more than half a step apart) and `smooth.max` (never more than a step, hard).
@@ -129,7 +128,7 @@ Per half-step bent, cheapest first:
 |---|---|---|
 | `smooth` | 1 | an unknown tile differs from a neighbour (the slope under a tree) |
 | `smooth.hidden` | 5 | a full step between two unknowns (a cliff hidden in trees) |
-| `ledge.prefer` | 20 | a ledge drops 0 (drawn as a mound) |
+| `ledge.prefer` | 20 | a ledge drops 0 (drawn as a mound) or a full step |
 | `ledge.level` | 500 | the ground below one ledge isn't all level |
 | `lip.prefer` | 50 | a drop of unknown size is more than one step |
 | `side.prefer` | 100 | a side face rises more than one step (a steeper hill) |

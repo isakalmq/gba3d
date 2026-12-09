@@ -69,7 +69,7 @@ class Claim:
 def _face(_d): return Claim("face", 2, 2, 2)             # a south face row: the tile behind is one step up
 def _side(_d): return Claim("side", 2, INF, 2)           # an east/west face: one step up, more if it must
 def _lip(_d): return Claim("lip", -INF, -2, -2)          # a drop of at least one step
-def _ledge(_d): return Claim("ledge", -1, 0, -1)         # a ledge: half a step down, or none
+def _ledge(_d): return Claim("ledge", -2, 0, -1)         # a ledge: half a step down; none, or a full step, if it must
 def _corner_high(prefer): return Claim("corner", 0, INF, prefer, 2)   # toward the high ground: level, or up (more than a step only if it must)
 def _corner_low(): return Claim("corner", -INF, 0, 0)              # away from it: level, or down (any drop)
 
