@@ -11,7 +11,8 @@ decomp's own tables:
       .paletteTag -> event_object_movement.c (sObjectEventSpritePalettes) -> .pal
       .images     -> object_event_pic_tables.h -> object_event_graphics.h -> .png
 
-and writes the whole sheet as an RGBA PNG (index 0 transparent) plus `sheets.json`
+and writes the whole sheet as an RGBA PNG (index 0 transparent), laid out as a 3x3 grid
+per 9-frame gait: rows down/up/left, columns standing/step 1/step 2, plus `sheets.json`
 describing each sheet's frame size and frame count. Non-characters (trucks, item balls,
 dolls, berry trees) are skipped. OBJ_EVENT_GFX_VAR_0 on Littleroot maps is the rival, so
 both rivals are written; the player sheets are added too.
@@ -80,12 +81,29 @@ class Decomp:
                 "frames": [{"png": self.files[p], "index": int(i)} for p, i in frames]}
 
 
+# A standard overworld pic table holds 9 frames per gait: face down, up, left, then two
+# step frames each for down, up and left (right is left mirrored). In the grid each such
+# group is a 3x3 block, one row per direction (down, up, left) and the columns standing,
+# step 1, step 2; frame -> (column, row) within the block.
+BLOCK = [(0, 0), (0, 1), (0, 2), (1, 0), (2, 0), (1, 1), (2, 1), (1, 2), (2, 2)]
+
+
+def grid_cells(n: int) -> list[tuple[int, int]]:
+    """(column, row) of each of n frames: 3x3 blocks stacked downwards (the player's walk
+    block above its run block), or 3 to a row in table order when n isn't a multiple of 9."""
+    if n % 9 == 0:
+        return [(c, r + 3 * (i // 9)) for i in range(n) for c, r in [BLOCK[i % 9]]]
+    return [(i % 3, i // 3) for i in range(n)]
+
+
 def render(root: Path, s: dict) -> Image.Image:
-    """The sheet as the game's pic table orders it: one row, frame i at x = i * width."""
+    """The sheet laid out by grid_cells; the layout is recorded in s["grid"]."""
     pal = load_pal(root / s["pal"].replace(".gbapal", ".pal"))
     flat = [c for rgb in pal for c in rgb]
     w, h = s["width"], s["height"]
-    sheet = Image.new("RGBA", (w * len(s["frames"]), h), (0, 0, 0, 0))
+    cells = grid_cells(len(s["frames"]))
+    cols, rows = max(c for c, _ in cells) + 1, max(r for _, r in cells) + 1
+    sheet = Image.new("RGBA", (w * cols, h * rows), (0, 0, 0, 0))
     cache: dict[str, Image.Image] = {}
     for n, f in enumerate(s["frames"]):
         if f["png"] not in cache:
@@ -101,7 +119,9 @@ def render(root: Path, s: dict) -> Image.Image:
         src = cache[f["png"]]
         per_row = src.size[0] // w
         x, y = (f["index"] % per_row) * w, (f["index"] // per_row) * h
-        sheet.paste(src.crop((x, y, x + w, y + h)), (n * w, 0))
+        col, row = cells[n]
+        sheet.paste(src.crop((x, y, x + w, y + h)), (col * w, row * h))
+    s["grid"] = {"columns": cols, "rows": rows, "cells": [list(c) for c in cells]}
     return sheet
 
 
@@ -137,20 +157,24 @@ def main() -> None:
         img = render(root, s)
         img.save(args.out / f"{name}.png")
         s.update(name=name, file=f"{name}.png", maps=maps,
-                 sheet_size=list(img.size), frame_count=img.size[0] // s["width"])
+                 sheet_size=list(img.size), frame_count=len(s["frames"]))
         index.append(s)
-        print(f"{name:28} {img.size[0]:4}x{img.size[1]:<3} {s['frame_count']:2} frames  {', '.join(sorted({f['png'].rsplit('/', 1)[1] for f in s['frames']}))}")
+        print(f"{name:28} {img.size[0]:3}x{img.size[1]:<3} ({s['grid']['columns']}x{s['grid']['rows']}) {s['frame_count']:2} frames  {', '.join(sorted({f['png'].rsplit('/', 1)[1] for f in s['frames']}))}")
     (args.out / "sheets.json").write_text(json.dumps(index, indent=2) + "\n")
 
     # One overview: every sheet stacked, scaled 4x, for eyeballing.
     scale, gap = 4, 4
-    w = max(s["sheet_size"][0] for s in index)
-    h = sum(s["sheet_size"][1] + gap for s in index)
+    per_row = 5
+    cw = max(s["sheet_size"][0] for s in index) + gap
+    rows = [index[i:i + per_row] for i in range(0, len(index), per_row)]
+    heights = [max(s["sheet_size"][1] for s in r) + gap for r in rows]
+    w, h = cw * per_row, sum(heights)
     ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))
     y = 0
-    for s in index:
-        ov.paste(Image.open(args.out / s["file"]), (0, y))
-        y += s["sheet_size"][1] + gap
+    for r, rh in zip(rows, heights):
+        for i, s in enumerate(r):
+            ov.paste(Image.open(args.out / s["file"]), (i * cw, y))
+        y += rh
     ov.resize((w * scale, h * scale), Image.NEAREST).save(args.out / "_overview.png")
     print(f"wrote {len(index)} sheets to {args.out}")
 
