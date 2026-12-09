@@ -13,11 +13,48 @@
  },
  "tilesets": {
   "gTileset_Fallarbor": {
+   "0x201": "corner_out_se",
+   "0x202": "lip_n",
+   "0x203": "corner_out_sw",
+   "0x204": "",
+   "0x205": "",
+   "0x209": "face_w",
+   "0x20B": "face_e",
+   "0x20C": "flat",
+   "0x20D": "flat",
+   "0x20E": "flat",
+   "0x20F": "flat",
+   "0x211": "corner_out_ne",
+   "0x213": "corner_out_nw",
+   "0x216": "flat",
+   "0x219": "flat",
+   "0x21A": "flat",
    "0x268": "face_s",
    "0x269": "face_s",
    "0x26A": "face_s",
+   "0x26B": "flat",
+   "0x26C": "flat",
+   "0x26D": "flat",
+   "0x26E": "flat",
    "0x270": "face_e",
-   "0x278": "face_w"
+   "0x273": "flat",
+   "0x274": "flat",
+   "0x275": "flat",
+   "0x276": "flat",
+   "0x278": "corner_out_nw",
+   "0x279": "flat",
+   "0x2E6": "",
+   "0x2E7": "",
+   "0x2EE": "",
+   "0x2EF": "",
+   "0x2F6": "",
+   "0x2F7": "",
+   "0x2FE": "",
+   "0x306": "",
+   "0x307": "",
+   "0x30E": "",
+   "0x30F": "",
+   "0x315": "flat"
   },
   "gTileset_General": {
    "0x001": "flat",
@@ -134,6 +171,7 @@
    "0x0A2": "face_e",
    "0x0A3": "corner_out_se",
    "0x0A4": "corner_out_sw",
+   "0x0A7": "door_s",
    "0x0A8": "corner_out_ne",
    "0x0A9": "face_s",
    "0x0AA": "corner_out_nw",
@@ -155,7 +193,9 @@
    "0x0D3": "flat",
    "0x0DF": "flat",
    "0x0E0": "flat",
+   "0x0E1": "flat",
    "0x0E2": "flat",
+   "0x0E8": "face_s",
    "0x0EE": "face_w",
    "0x0EF": "face_e",
    "0x0F5": "flat",
@@ -287,7 +327,101 @@
    "0x1F5": "flat",
    "0x1FA": "corner_out_se",
    "0x1FB": "corner_out_sw"
+  },
+  "gTileset_Rustboro": {
+   "0x26D": "lip_s",
+   "0x26E": "lip_n",
+   "0x33D": "",
+   "0x345": ""
+  },
+  "gTileset_Dewford": {
+   "0x287": "lip_n",
+   "0x28F": "lip_n"
+  },
+  "gTileset_Lavaridge": {
+   "0x201": "flat",
+   "0x203": "",
+   "0x209": "flat",
+   "0x20B": "",
+   "0x210": "",
+   "0x211": "",
+   "0x218": "flat",
+   "0x21A": "",
+   "0x221": "",
+   "0x228": "",
+   "0x229": "",
+   "0x22B": "",
+   "0x230": "",
+   "0x231": "",
+   "0x233": "",
+   "0x234": "",
+   "0x238": "",
+   "0x239": "",
+   "0x23A": "",
+   "0x23B": "",
+   "0x23C": "",
+   "0x23D": "",
+   "0x240": "",
+   "0x241": "",
+   "0x242": "",
+   "0x243": "",
+   "0x244": "",
+   "0x245": "",
+   "0x250": "face_e",
+   "0x251": "face_e",
+   "0x252": "flat",
+   "0x253": "flat",
+   "0x254": "flat",
+   "0x255": "flat",
+   "0x256": "face_s",
+   "0x259": "face_e",
+   "0x25B": "flat",
+   "0x25C": "flat",
+   "0x25D": "flat",
+   "0x25E": "door_s",
+   "0x264": "flat",
+   "0x265": "flat",
+   "0x268": "corner_out_se",
+   "0x269": "lip_n",
+   "0x26A": "corner_out_sw",
+   "0x26B": "corner_out_se",
+   "0x26C": "lip_n",
+   "0x26D": "corner_out_sw",
+   "0x271": "flat",
+   "0x272": "face_e",
+   "0x273": "corner_out_ne",
+   "0x274": "face_s",
+   "0x275": "corner_out_nw",
+   "0x279": "face_s",
+   "0x27A": "corner_out_nw",
+   "0x27B": "corner_in_nw",
+   "0x27C": "corner_in_ne",
+   "0x27E": "lip_n",
+   "0x27F": "lip_n",
+   "0x296": "flat",
+   "0x316": "lip_n",
+   "0x31C": "face_e",
+   "0x3B1": "",
+   "0x3B8": ""
   }
  },
- "maps": {}
+ "maps": {
+  "ROUTE104": {
+   "metatiles": {
+    "0x33D": "corner_out_se",
+    "0x345": "corner_out_ne"
+   }
+  },
+  "ROUTE105": {
+   "metatiles": {
+    "0x0A7": "door_s"
+   }
+  },
+  "ROUTE106": {
+   "metatiles": {
+    "0x0A7": "door_s",
+    "0x28E": "lip_n"
+   }
+  }
+ }
 }
