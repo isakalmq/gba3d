@@ -187,6 +187,22 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(r.height(2, 4), r.height(2, 3))
         self.assertNotIn("ledge.level", kinds(r))
 
+    def test_ground_below_a_ledge_turning_a_corner_is_level(self):
+        # Route 113 (59, 15): a ledge column turns west along a row at a corner piece;
+        # the row's only foot, and the unknown ground beside it, stay level with the
+        # column's feet
+        g = H.Grid.from_rows(["......",
+                              "..>...",
+                              "..>...",
+                              ".v+...",
+                              ".T.T..",
+                              "..T...",
+                              "......"],
+                             {".": ("flat", True), "v": ("ledge_s", True), ">": ("ledge_e", True),
+                              "+": ("ledge_s+ledge_e", True), "T": (None, True)})
+        r = H.solve(g)
+        self.assertEqual({r.height(2, 4), r.height(3, 4), r.height(2, 5)}, {r.height(3, 3)})
+
     def test_ledges_turning_a_corner_onto_another_terrace(self):
         # Route 112: a staircase; a ledge_s run and a ledge_e column meet at a corner
         # piece but drop onto different terraces, so their feet aren't tied

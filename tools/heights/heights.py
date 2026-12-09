@@ -256,49 +256,53 @@ def _ledge_dirs(role: str | None) -> set[str]:
 
 
 def ledge_level_terms(g: Grid) -> list[Term]:
-    """The ground below one connected ledge is level. Ledge tiles that touch and drop the
-    same way make one ledge (a corner piece, ledge_s+ledge_e, is in both of its runs but
-    doesn't join them: a staircase of ledges turns corners onto different terraces), and
-    the tiles it drops onto are tied level, one after the next. Feet with roles are mostly
-    level already (two flats beside each other are); this ties the trees and water among
-    them, and makes a ledge drop half a step all along or nowhere. A tile that makes a
-    claim of its own about the ledge (the lip of a rock the ledge runs into) isn't ground
-    below it, and keeps out."""
+    """The ground below one connected ledge is level. Ledge tiles that touch and share a
+    drop direction make one ledge (a corner piece, ledge_s+ledge_e, joins its two runs);
+    the tiles it drops onto, its feet, are tied level one after the next where they
+    touch each other (diagonally too, as they do around a corner). Feet that don't touch
+    aren't tied: in a staircase (Route 112) a run turns a corner onto a terrace that the
+    next column of the same ledge drops from again. Feet with roles are mostly level
+    already (two flats beside each other are); this ties the trees and water among them,
+    and makes a ledge drop half a step all along or nowhere. A tile that makes a claim of
+    its own about the ledge (the lip of a rock the ledge runs into) isn't a foot."""
     n = g.w * g.h
     dirs = [_ledge_dirs(r) for r in g.roles]
-    terms = []
-    for d in DIRS:
-        parent = list(range(n))
+    parent = list(range(n))
 
-        def find(i):
-            while parent[i] != i:
-                parent[i] = parent[parent[i]]
-                i = parent[i]
-            return i
-        for y in range(g.h):
-            for x in range(g.w):
-                a = g.at(x, y)
-                if d not in dirs[a]:
-                    continue
-                for bx, by in ((x + 1, y), (x, y + 1)):
-                    if bx < g.w and by < g.h and d in dirs[g.at(bx, by)]:
-                        parent[find(a)] = find(g.at(bx, by))
-        feet: dict[int, set[int]] = {}
-        dx, dy = VEC[d]
-        for i in range(n):
-            if d not in dirs[i]:
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+    for y in range(g.h):
+        for x in range(g.w):
+            a = g.at(x, y)
+            if not dirs[a]:
                 continue
-            x, y = i % g.w + dx, i // g.w + dy
-            if not (0 <= x < g.w and 0 <= y < g.h):
-                continue
-            f = g.at(x, y)
-            if dirs[f] or (g.roles[f] and role_claims(g.roles[f])[OPP[d]]):
+            for bx, by in ((x + 1, y), (x, y + 1)):
+                if bx < g.w and by < g.h and dirs[a] & dirs[g.at(bx, by)]:
+                    parent[find(a)] = find(g.at(bx, by))
+
+    def beside(i, d):
+        x, y = i % g.w + VEC[d][0], i // g.w + VEC[d][1]
+        return g.at(x, y) if 0 <= x < g.w and 0 <= y < g.h else None
+    feet: dict[int, set[int]] = {}
+    for i in range(n):
+        for d in dirs[i]:
+            f = beside(i, d)
+            if f is None or dirs[f] or (g.roles[f] and role_claims(g.roles[f])[OPP[d]]):
                 continue
             feet.setdefault(find(i), set()).add(f)
-        for group in feet.values():
-            chain = sorted(group)
-            for a, b in zip(chain, chain[1:]):
-                terms.append(Term(a, b, 0, 0, COST["ledge.level"] * WALK_FACTOR ** (g.walk[a] + g.walk[b]), "ledge.level"))
+    terms = []
+    for group in feet.values():
+        # tie each foot to the feet it touches, once per pair
+        for a in sorted(group):
+            ax, ay = a % g.w, a // g.w
+            for bx, by in ((ax + 1, ay), (ax - 1, ay + 1), (ax, ay + 1), (ax + 1, ay + 1)):
+                if 0 <= bx < g.w and by < g.h and g.at(bx, by) in group:
+                    b = g.at(bx, by)
+                    terms.append(Term(a, b, 0, 0, COST["ledge.level"] * WALK_FACTOR ** (g.walk[a] + g.walk[b]),
+                                      "ledge.level"))
     return terms
 
 

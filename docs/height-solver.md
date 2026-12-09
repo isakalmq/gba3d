@@ -107,13 +107,14 @@ cost per half-step outside it.
   more than half a step apart) and `smooth.max` (never more than a step, hard).
 
 One more set of terms joins tiles that aren't neighbours: **the ground below a ledge is
-level** (`ledge.level`). Ledge tiles that touch and drop the same way are one ledge; the
-tiles it drops onto are tied level, one after the next. A corner piece
-(`ledge_s+ledge_e`) is in both of its runs but doesn't join them, as a staircase of
-ledges turns corners onto different terraces (Route 112). A foot that makes a claim of
-its own about the ledge (the lip of a rock the ledge runs into) is left out. Flat feet
-are level anyway; this ties trees and water among them (Route 113: a tree at a mound's
-foot), so a ledge drops half a step all along or nowhere.
+level** (`ledge.level`). Ledge tiles that touch and share a drop direction are one ledge,
+and a corner piece (`ledge_s+ledge_e`) joins its two runs. The tiles the ledge drops onto,
+its feet, are tied level where they touch each other, diagonally too, as they do around
+a corner (Route 113 at 59,15). Feet that don't touch aren't tied: in a staircase (Route
+112) a run turns a corner onto a terrace that the next column of the same ledge drops
+from again. A foot that makes a claim of its own about the ledge (the lip of a rock the
+ledge runs into) is left out. Flat feet are level anyway; this ties trees and water
+among them, so a ledge drops half a step all along or nowhere.
 
 Hard terms have a cost too, a large one, so a contradictory map still solves and the
 report says where it broke.
