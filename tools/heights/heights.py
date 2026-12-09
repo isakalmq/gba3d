@@ -68,7 +68,7 @@ def _side(_d): return Claim("side", 2, INF, 2)           # an east/west face: on
 def _lip(_d): return Claim("lip", -INF, -2, -2)          # a drop of at least one step
 def _ledge(_d): return Claim("ledge", -1, 0, -1)         # a ledge: half a step down, or none
 def _corner_high(prefer): return Claim("corner", 0, 2, prefer)   # toward the high ground: level, or a step up
-def _corner_low(): return Claim("corner", -2, 0, 0)                # away from it: level, or a step down
+def _corner_low(): return Claim("corner", -INF, 0, 0)              # away from it: level, or down (any drop)
 
 
 def _build_roles() -> dict[str, dict[str, Claim]]:
@@ -87,7 +87,8 @@ def _build_roles() -> dict[str, dict[str, Claim]]:
         roles[f"ledge_{name}"] = {d: _ledge(d)}   # ledge_<drops toward>
     # Corners, where a south face meets a side face, named for the diagonal that points
     # into the high ground. Each neighbour on the high side is level or up to a step
-    # higher, each one on the low side level or up to a step lower; a corner several
+    # higher, each one on the low side level or lower, by any amount (the diagonal edge
+    # of a plateau three steps high drops past it: Route 113 at 87,0); a corner several
     # tiles big (faces two steps high) steps across its tiles. What they prefer differs:
     #  - corner_in_<..>: an inner corner, the cliff bending around low ground. The high
     #    ground is beside it on two sides, a step up (like the tile above a south face):

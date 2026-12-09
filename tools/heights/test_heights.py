@@ -107,6 +107,25 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(r.height(5, 5), 0)
         self.assertEqual(r.height(5, 4), 0)
 
+    def test_plateau_edge_drops_past_a_corner(self):
+        # Route 113 (84-91, 0-7): a plateau three steps high whose diagonal edge is a
+        # staircase of outer corners; the ground beside the corners is the low ground
+        g = H.Grid.from_rows(["....cnnn",
+                              "...cn...",
+                              "..c]....",
+                              "Tc]k^^^^",
+                              ".]k^^^^^",
+                              ".k^^^^C.",
+                              "......k^",
+                              "........"],
+                             {".": ("flat", True), "T": (None, True), "n": ("lip_n", False),
+                              "c": ("corner_out_se", False), "k": ("corner_out_ne", False),
+                              "C": ("corner_in_ne", False), "]": ("face_w", False), "^": ("face_s", False)})
+        r = H.solve(g)
+        self.assertEqual(r.height(3, 0), 0)          # (87, 0)
+        self.assertEqual(r.height(5, 1), 6)          # the plateau
+        self.assertEqual([b for b in r.bends if b.cost >= H.COST["hard"]], [])
+
     def test_inner_corner(self):
         # high ground to the north and east wraps around low ground to the south-west: a
         # south face runs east into the corner, a side face looking west runs south from it
