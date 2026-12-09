@@ -43,6 +43,7 @@ COST = {
     "ledge.prefer": 20,     # a ledge drops 0 instead of half a step (drawn as a mound)
     "lip.prefer": 50,       # a drop of unknown size is more than one step
     "side.prefer": 100,     # an east/west face rises more than one step (a steeper hill)
+    "ridge": 100,           # the two sides of a ridge (faces or lips back to back) are not level
     "hard": 10_000,         # anything else: flats, south faces, the ranges of ledges and lips
 }
 WALK_FACTOR = 4             # cost x WALK_FACTOR per walkable tile the term joins
@@ -153,6 +154,40 @@ class Term:
     kind: str
 
 
+def _fits(ca: list[Claim], cb: list[Claim]) -> bool:
+    """Whether a's claims about b and b's claims about a (each from its own side) can
+    both hold."""
+    lo = max([c.lo for c in ca] + [-c.hi for c in cb], default=-INF)
+    hi = min([c.hi for c in ca] + [-c.lo for c in cb], default=INF)
+    return lo <= hi
+
+
+def _settle(ca: list[Claim], cb: list[Claim]) -> tuple[list[Claim], list[Claim], bool]:
+    """Two tiles' claims about their shared edge, with the pairs that only look like they
+    disagree sorted out. Returns the claims to keep, and whether the edge is a ridge.
+     - Side faces back to back (face_w then face_e) each say the other is higher: a
+       ridge whose top is the edge between them. Lips dropping toward each other (lip_e
+       then lip_w, lip_s then lip_n) each say the other is lower: two cliff tops with the
+       drop between them. Either way both claims go, and the two tiles prefer to be
+       level (soft, "ridge").
+     - A lip next to a corner's low side: the lip is the plateau's edge and says how the
+       ground drops there; the corner's guess of level-or-a-step-down gives way."""
+    if not ca or not cb:
+        return ca, cb, False
+    ka, kb = {c.kind for c in ca}, {c.kind for c in cb}
+    ridge = False
+    for kind in ("side", "lip"):
+        if kind in ka and kind in kb and not _fits([c for c in ca if c.kind == kind], [c for c in cb if c.kind == kind]):
+            ca = [c for c in ca if c.kind != kind]
+            cb = [c for c in cb if c.kind != kind]
+            ridge = True
+    if "lip" in ka and "corner" in kb and not _fits(ca, cb):
+        cb = [c for c in cb if c.kind != "corner"]
+    if "lip" in kb and "corner" in ka and not _fits(ca, cb):
+        ca = [c for c in ca if c.kind != "corner"]
+    return ca, cb, ridge
+
+
 def build_terms(g: Grid) -> list[Term]:
     claims = [role_claims(r) if r is not None else None for r in g.roles]
     terms: list[Term] = []
@@ -177,14 +212,17 @@ def build_terms(g: Grid) -> list[Term]:
                     if lo != hi:
                         add(pref, pref, c.kind + ".prefer")
 
-                strong = []
-                if claims[a] is not None:
-                    strong += [(c, False) for c in claims[a][d]]
-                if claims[b] is not None:
-                    strong += [(c, True) for c in claims[b][OPP[d]]]
+                ca = claims[a][d] if claims[a] is not None else []
+                cb = claims[b][OPP[d]] if claims[b] is not None else []
+                ca, cb, ridge = _settle(ca, cb)
+                if ridge:
+                    add(0, 0, "ridge")
+                strong = [(c, False) for c in ca] + [(c, True) for c in cb]
                 if strong:
                     for c, flip in strong:
                         claim(c, flip)
+                elif ridge:
+                    pass                           # the ridge term is the edge's only one
                 elif claims[a] is not None and claims[b] is not None:
                     add(0, 0, "flat", "hard")
                 else:                              # an unknown tile: as smooth as it can be

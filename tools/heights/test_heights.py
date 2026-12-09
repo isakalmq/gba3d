@@ -123,6 +123,48 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(set(r.heights), {0})
         self.assertEqual(kinds(r), ["face"])
 
+    def test_side_faces_back_to_back_are_a_ridge(self):
+        r = solve(".....", ".][..", ".....")
+        self.assertEqual(set(r.heights), {0})
+        self.assertEqual(r.bends, [])
+
+    def test_lips_dropping_toward_each_other_are_level(self):
+        g = H.Grid.from_rows(["TTTT", "TabT", "TTTT"], {"T": (None, False), "a": ("lip_e", False), "b": ("lip_w", False)})
+        r = H.solve(g)
+        self.assertEqual(r.height(1, 1), r.height(2, 1))
+        self.assertEqual(kinds(r), [])
+        g = H.Grid.from_rows(["T", "a", "b", "T"], {"T": (None, False), "a": ("lip_s", False), "b": ("lip_n", False)})
+        self.assertEqual(kinds(H.solve(g)), [])
+
+    def test_lip_beside_a_corners_low_side(self):
+        # lower ground (the corner's foot) north of a cliff top: the lip says how it drops
+        for corner in ("corner_out_ne", "corner_in_ne", "corner_out_nw", "corner_in_nw"):
+            g = H.Grid.from_rows(["c", "n"], {"c": (corner, False), "n": ("lip_n", False)})
+            r = H.solve(g)
+            self.assertEqual(r.height(0, 0), r.height(0, 1) - 2, corner)
+            self.assertEqual(kinds(r), [], corner)
+        g = H.Grid.from_rows(["nc"], {"c": ("corner_out_se", False), "n": ("lip_e", False)})
+        self.assertEqual(kinds(H.solve(g)), [])
+
+    def test_pairs_that_still_clash(self):
+        # every two roles side by side solve without breaking a hard rule, except these
+        expect = {
+            ("face_w", "E", "ledge_w"), ("lip_e", "E", "ledge_w"), ("ledge_e", "E", "face_e"),
+            ("ledge_e", "E", "lip_w"), ("lip_s", "S", "ledge_n"), ("ledge_s", "S", "face_s"),
+            ("ledge_s", "S", "lip_n"),
+        } | {("face_w", "E", f"corner_{k}_{d}") for k in ("in", "out") for d in ("nw", "sw")} \
+          | {(f"corner_{k}_{d}", "E", "face_e") for k in ("in", "out") for d in ("ne", "se")} \
+          | {(f"corner_{k}_{d}", "S", "face_s") for k in ("in", "out") for d in ("se", "sw")}
+        base = [r for r in H.ROLES if r not in ("flat", "water")]
+        found = set()
+        for a in base:
+            for b in base:
+                for d, rows in (("E", [a and "ab"]), ("S", ["a", "b"])):
+                    g = H.Grid.from_rows(rows, {"a": (a, False), "b": (b, False)})
+                    if any(not k.endswith(".prefer") and k != "ridge" for k in kinds(H.solve(g))):
+                        found.add((a, d, b))
+        self.assertEqual(found, expect)
+
 
 class RoleTableTests(unittest.TestCase):
     def test_fake_rom_ledge_is_a_mound(self):
