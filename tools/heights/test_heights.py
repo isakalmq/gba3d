@@ -172,6 +172,34 @@ class SolverTests(unittest.TestCase):
         self.assertEqual(r.rows(), ["22222", "00000", "00000"])
         self.assertEqual(r.bends, [])
 
+    def test_ground_below_a_ledge_is_level(self):
+        # Route 113 (59-60, 10-14): a ledge you can walk around (a mound), with a tree
+        # at one of its feet; the tree stands level with the other feet
+        g = H.Grid.from_rows(["......",
+                              ".vvv..",
+                              ".>....",
+                              ".>....",
+                              ".>T...",
+                              "......"],
+                             {".": ("flat", True), "v": ("ledge_s", True), ">": ("ledge_e", True),
+                              "T": (None, False)})
+        r = H.solve(g)
+        self.assertEqual(r.height(2, 4), r.height(2, 3))
+        self.assertNotIn("ledge.level", kinds(r))
+
+    def test_ledges_turning_a_corner_onto_another_terrace(self):
+        # Route 112: a staircase; a ledge_s run and a ledge_e column meet at a corner
+        # piece but drop onto different terraces, so their feet aren't tied
+        g = H.Grid.from_rows(["TTTT>>..",
+                              "TTvv+>..",
+                              "TT...>..",
+                              "TT...>..",
+                              "TTTTTTTT"],
+                             {".": ("flat", True), "v": ("ledge_s", True), ">": ("ledge_e", True),
+                              "+": ("ledge_s+ledge_e", True), "T": (None, False)})
+        r = H.solve(g)
+        self.assertNotIn("ledge.level", kinds(r))
+
     def test_pairs_that_still_clash(self):
         # every two roles side by side solve without breaking a hard rule, except these
         # (a ledge and a face or lip that agree which side is high, not by how much)

@@ -106,6 +106,15 @@ cost per half-step outside it.
 - Otherwise one is unknown: `smooth` (equal, cheap), `smooth.hidden` (two unknowns
   more than half a step apart) and `smooth.max` (never more than a step, hard).
 
+One more set of terms joins tiles that aren't neighbours: **the ground below a ledge is
+level** (`ledge.level`). Ledge tiles that touch and drop the same way are one ledge; the
+tiles it drops onto are tied level, one after the next. A corner piece
+(`ledge_s+ledge_e`) is in both of its runs but doesn't join them, as a staircase of
+ledges turns corners onto different terraces (Route 112). A foot that makes a claim of
+its own about the ledge (the lip of a rock the ledge runs into) is left out. Flat feet
+are level anyway; this ties trees and water among them (Route 113: a tree at a mound's
+foot), so a ledge drops half a step all along or nowhere.
+
 Hard terms have a cost too, a large one, so a contradictory map still solves and the
 report says where it broke.
 
@@ -118,6 +127,7 @@ Per half-step bent, cheapest first:
 | `smooth` | 1 | an unknown tile differs from a neighbour (the slope under a tree) |
 | `smooth.hidden` | 5 | a full step between two unknowns (a cliff hidden in trees) |
 | `ledge.prefer` | 20 | a ledge drops 0 (drawn as a mound) |
+| `ledge.level` | 500 | the ground below one ledge isn't all level |
 | `lip.prefer` | 50 | a drop of unknown size is more than one step |
 | `side.prefer` | 100 | a side face rises more than one step (a steeper hill) |
 | `ridge` | 100 | the two sides of a ridge (claims that each say the other side is up, or down) aren't level |

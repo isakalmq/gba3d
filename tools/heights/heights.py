@@ -41,6 +41,7 @@ COST = {
     "corner.prefer": 2,     # a corner tile is a step off a neighbour (it usually is: that's its job)
     "smooth.hidden": 5,     # two unknown tiles differ by a full step (a cliff hidden in trees)
     "ledge.prefer": 20,     # a ledge drops 0 instead of half a step (drawn as a mound)
+    "ledge.level": 500,     # the ground below one connected ledge isn't all level
     "lip.prefer": 50,       # a drop of unknown size is more than one step
     "side.prefer": 100,     # an east/west face rises more than one step (a steeper hill)
     "ridge": 100,           # the two sides of a ridge (faces or lips back to back) are not level
@@ -245,6 +246,59 @@ def build_terms(g: Grid) -> list[Term]:
                     if claims[a] is None and claims[b] is None:
                         add(-1, 1, "smooth.hidden")   # a full step between two unknowns
                     add(-2, 2, "smooth.max", "hard")
+    terms += ledge_level_terms(g)
+    return terms
+
+
+def _ledge_dirs(role: str | None) -> set[str]:
+    """The directions a role's ledges drop toward (ledge_s+ledge_w: S and W)."""
+    return {p[-1].upper() for p in (role or "").split("+") if p.startswith("ledge_")}
+
+
+def ledge_level_terms(g: Grid) -> list[Term]:
+    """The ground below one connected ledge is level. Ledge tiles that touch and drop the
+    same way make one ledge (a corner piece, ledge_s+ledge_e, is in both of its runs but
+    doesn't join them: a staircase of ledges turns corners onto different terraces), and
+    the tiles it drops onto are tied level, one after the next. Feet with roles are mostly
+    level already (two flats beside each other are); this ties the trees and water among
+    them, and makes a ledge drop half a step all along or nowhere. A tile that makes a
+    claim of its own about the ledge (the lip of a rock the ledge runs into) isn't ground
+    below it, and keeps out."""
+    n = g.w * g.h
+    dirs = [_ledge_dirs(r) for r in g.roles]
+    terms = []
+    for d in DIRS:
+        parent = list(range(n))
+
+        def find(i):
+            while parent[i] != i:
+                parent[i] = parent[parent[i]]
+                i = parent[i]
+            return i
+        for y in range(g.h):
+            for x in range(g.w):
+                a = g.at(x, y)
+                if d not in dirs[a]:
+                    continue
+                for bx, by in ((x + 1, y), (x, y + 1)):
+                    if bx < g.w and by < g.h and d in dirs[g.at(bx, by)]:
+                        parent[find(a)] = find(g.at(bx, by))
+        feet: dict[int, set[int]] = {}
+        dx, dy = VEC[d]
+        for i in range(n):
+            if d not in dirs[i]:
+                continue
+            x, y = i % g.w + dx, i // g.w + dy
+            if not (0 <= x < g.w and 0 <= y < g.h):
+                continue
+            f = g.at(x, y)
+            if dirs[f] or (g.roles[f] and role_claims(g.roles[f])[OPP[d]]):
+                continue
+            feet.setdefault(find(i), set()).add(f)
+        for group in feet.values():
+            chain = sorted(group)
+            for a, b in zip(chain, chain[1:]):
+                terms.append(Term(a, b, 0, 0, COST["ledge.level"] * WALK_FACTOR ** (g.walk[a] + g.walk[b]), "ledge.level"))
     return terms
 
 
