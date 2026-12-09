@@ -36,8 +36,8 @@ edge, what `h(neighbour) - h(tile)` is: a hard range plus a preferred value.
 | `face_e`, `face_w` | W, E | ≥ 2 | 2 | a side face looking east (high ground west) or west: one step, more if the map needs it |
 | `lip_n`, `lip_e`, `lip_s`, `lip_w` | that way | ≤ -2 | -2 | the top of a drop you can't see the face of: at least a step down |
 | `ledge_n`, `ledge_e`, `ledge_s`, `ledge_w` | that way | -1 to 0 | -1 | a ledge: half a step down, or none |
-| `corner_in_ne`, `_nw`, `_se`, `_sw` | all four | 0 to 2 toward the high ground, 0 or lower away | 2 toward, 0 away | an inner corner: the cliff bends around low ground, high ground beside it on two sides |
-| `corner_out_ne`, `_nw`, `_se`, `_sw` | all four | 0 to 2 toward the high ground, 0 or lower away | 0 | a plateau's own corner: high ground only diagonally behind it |
+| `corner_in_ne`, `_nw`, `_se`, `_sw` | all four | 0 or higher toward the high ground (more than 2 is `corner.steep`), 0 or lower away | 2 toward, 0 away | an inner corner: the cliff bends around low ground, high ground beside it on two sides |
+| `corner_out_ne`, `_nw`, `_se`, `_sw` | all four | 0 or higher toward the high ground (more than 2 is `corner.steep`), 0 or lower away | 0 | a plateau's own corner: high ground only diagonally behind it |
 
 Roles combine with `+` (`ledge_s+ledge_e` for a ledge's corner). A tile with no role is
 **unknown**: its height is inferred from the tiles around it.
@@ -59,7 +59,8 @@ Decisions so far:
     diagonally. A plateau's south-east corner is `corner_out_nw`.
 
   Neither sets the heights around it (the faces do); a corner allows the neighbours
-  on its high side a step up at most, those on its low side any drop (the diagonal edge
+  on its high side a step up (more only if it must, at a cost: `corner.steep`, a rock two
+  steps tall), those on its low side any drop (the diagonal edge
   of a plateau three steps high, Route 113 at 87,0), and stands at the foot. A corner several tiles big (where faces two steps
   high meet) steps across its tiles. Corner bends aren't reported.
 
@@ -132,6 +133,7 @@ Per half-step bent, cheapest first:
 | `ledge.level` | 500 | the ground below one ledge isn't all level |
 | `lip.prefer` | 50 | a drop of unknown size is more than one step |
 | `side.prefer` | 100 | a side face rises more than one step (a steeper hill) |
+| `corner.steep` | 100 | a corner's high side is more than one step up |
 | `ridge` | 100 | the two sides of a ridge (claims that each say the other side is up, or down) aren't level |
 | hard | 10 000 | a contradiction: a face, a flat, a ledge's or lip's range |
 

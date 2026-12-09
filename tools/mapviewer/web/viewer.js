@@ -30,7 +30,10 @@
     behavior: 'behaviour default', walkable: 'walkable → flat', surfable: 'surfable → water', blocked: 'blocked, no role → unknown' };
   const heightColor = h => { const t = solved ? h / Math.max(1, HT.max) : 0; return `hsl(${240 - 240 * t} 75% 52%)`; };
   if (solved) HT.max = Math.max(0, ...HT.h);
-  const bendColor = k => k.endsWith('.prefer') ? '#ffd24a' : k === 'smooth.hidden' ? '#4ae0ff' : '#ff4a4a';
+  // yellow: a preference given up; cyan: a cliff hidden among unknown tiles; red: a contradiction
+  const SOFT_BENDS = new Set(['ridge', 'ledge.level']);
+  const bendColor = k => k.endsWith('.prefer') || k.endsWith('.steep') || SOFT_BENDS.has(k) ? '#ffd24a'
+    : k === 'smooth.hidden' ? '#4ae0ff' : '#ff4a4a';
   const params = new URLSearchParams(location.search);
   const on = new Set((params.get('layers') || 'tiles,grid').split(',').filter(Boolean));
   let mode = ['metatiles', 'types', 'classify'].includes(params.get('mode')) ? params.get('mode') : 'map';

@@ -44,6 +44,7 @@ COST = {
     "ledge.level": 500,     # the ground below one connected ledge isn't all level
     "lip.prefer": 50,       # a drop of unknown size is more than one step
     "side.prefer": 100,     # an east/west face rises more than one step (a steeper hill)
+    "corner.steep": 100,    # a corner's high side is more than a step up (a taller cliff)
     "ridge": 100,           # the two sides of a ridge (faces or lips back to back) are not level
     "hard": 10_000,         # anything else: flats, south faces, the ranges of ledges and lips
 }
@@ -56,18 +57,20 @@ EPSILON = 1e-3              # per half-step of height: keeps unconstrained groun
 @dataclass(frozen=True)
 class Claim:
     """What a tile says about the neighbour across one edge: h(neighbour) - h(tile), in
-    half-steps, lies in [lo, hi] (hard) and is preferably `prefer` (soft, kind + '.prefer')."""
+    half-steps, lies in [lo, hi] (hard), preferably no more than `soft_hi` (soft, kind +
+    '.steep'), and preferably `prefer` (soft, kind + '.prefer')."""
     kind: str
     lo: float
     hi: float
     prefer: int
+    soft_hi: float | None = None
 
 
 def _face(_d): return Claim("face", 2, 2, 2)             # a south face row: the tile behind is one step up
 def _side(_d): return Claim("side", 2, INF, 2)           # an east/west face: one step up, more if it must
 def _lip(_d): return Claim("lip", -INF, -2, -2)          # a drop of at least one step
 def _ledge(_d): return Claim("ledge", -1, 0, -1)         # a ledge: half a step down, or none
-def _corner_high(prefer): return Claim("corner", 0, 2, prefer)   # toward the high ground: level, or a step up
+def _corner_high(prefer): return Claim("corner", 0, INF, prefer, 2)   # toward the high ground: level, or up (more than a step only if it must)
 def _corner_low(): return Claim("corner", -INF, 0, 0)              # away from it: level, or down (any drop)
 
 
@@ -86,8 +89,8 @@ def _build_roles() -> dict[str, dict[str, Claim]]:
         roles[f"lip_{name}"] = {d: _lip(d)}       # lip_<drops toward>
         roles[f"ledge_{name}"] = {d: _ledge(d)}   # ledge_<drops toward>
     # Corners, where a south face meets a side face, named for the diagonal that points
-    # into the high ground. Each neighbour on the high side is level or up to a step
-    # higher, each one on the low side level or lower, by any amount (the diagonal edge
+    # into the high ground. Each neighbour on the high side is level or higher, more
+    # than a step only if it must (corner.steep: a rock two steps tall), each one on the low side level or lower, by any amount (the diagonal edge
     # of a plateau three steps high drops past it: Route 113 at 87,0); a corner several
     # tiles big (faces two steps high) steps across its tiles. What they prefer differs:
     #  - corner_in_<..>: an inner corner, the cliff bending around low ground. The high
@@ -226,6 +229,8 @@ def build_terms(g: Grid) -> list[Term]:
                     # a claim from b about a is about h[a] - h[b]: flip it onto h[b] - h[a]
                     lo, hi, pref = (-c.hi, -c.lo, -c.prefer) if flip else (c.lo, c.hi, c.prefer)
                     add(lo, hi, c.kind, "hard")
+                    if c.soft_hi is not None:
+                        add(*((-c.soft_hi, -c.lo) if flip else (c.lo, c.soft_hi)), c.kind + ".steep")
                     if lo != hi:
                         add(pref, pref, c.kind + ".prefer")
 
