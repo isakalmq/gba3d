@@ -90,17 +90,17 @@ cost per half-step outside it.
 - If either tile has a claim on the shared edge, each claim becomes a hard term (its
   range) and, unless the range is a single value, a soft term (its preferred value).
   Some pairs of claims disagree but are fine on a map, and are sorted out first:
-  - side faces back to back (`face_w` then `face_e`) are a ridge, and lips dropping
-    toward each other (`lip_e` then `lip_w`, `lip_s` then `lip_n`) two cliff tops with
-    the drop between them. Both claims go, and the two tiles prefer to be level
-    (`ridge`, soft).
   - a lip beside a corner's low side (`lip_n` south of `corner_out_ne`: lower ground
     north of a cliff top): the lip's drop wins, and the corner's claim gives way.
+  - both say the other side is up and can't both hold: a ridge whose top is the edge
+    between them. Side faces back to back (`face_w` then `face_e`), or a face beside a
+    corner's high side (`face_w` then `corner_in_nw`: on Route 105, the top of an east
+    face starting right beside a west face). Both say the other side is down: two cliff
+    tops with the drop between them (`lip_e` then `lip_w`). Either way those claims go,
+    and the two tiles prefer to be level (`ridge`, soft).
 
-  Pairs that still clash: a face looking away from a corner's high side (`face_w` east
-  of `corner_*_nw`/`_sw`, `face_e` west of `corner_*_ne`/`_se`, `face_s` south of
-  `corner_*_se`/`_sw`), and a ledge dropping onto a lip or a face. (`test_heights.py`
-  checks every pair.)
+  Pairs that still clash: a ledge beside a face that agrees which side is high, but not
+  by how much (`ledge_e` then `face_e`). (`test_heights.py` checks every pair.)
 - Otherwise, if both tiles have roles, they're equal (hard, `flat`).
 - Otherwise one is unknown: `smooth` (equal, cheap), `smooth.hidden` (two unknowns
   more than half a step apart) and `smooth.max` (never more than a step, hard).
@@ -119,7 +119,7 @@ Per half-step bent, cheapest first:
 | `ledge.prefer` | 20 | a ledge drops 0 (drawn as a mound) |
 | `lip.prefer` | 50 | a drop of unknown size is more than one step |
 | `side.prefer` | 100 | a side face rises more than one step (a steeper hill) |
-| `ridge` | 100 | the two sides of a ridge (faces or lips back to back) aren't level |
+| `ridge` | 100 | the two sides of a ridge (claims that each say the other side is up, or down) aren't level |
 | hard | 10 000 | a contradiction: a face, a flat, a ledge's or lip's range |
 
 Then each term's cost is multiplied by 4 for each of its two tiles the player can be on

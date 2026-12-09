@@ -165,27 +165,38 @@ def _fits(ca: list[Claim], cb: list[Claim]) -> bool:
 def _settle(ca: list[Claim], cb: list[Claim]) -> tuple[list[Claim], list[Claim], bool]:
     """Two tiles' claims about their shared edge, with the pairs that only look like they
     disagree sorted out. Returns the claims to keep, and whether the edge is a ridge.
-     - Side faces back to back (face_w then face_e) each say the other is higher: a
-       ridge whose top is the edge between them. Lips dropping toward each other (lip_e
-       then lip_w, lip_s then lip_n) each say the other is lower: two cliff tops with the
-       drop between them. Either way both claims go, and the two tiles prefer to be
-       level (soft, "ridge").
      - A lip next to a corner's low side: the lip is the plateau's edge and says how the
-       ground drops there; the corner's guess of level-or-a-step-down gives way."""
+       ground drops there; the corner's guess of level-or-a-step-down gives way.
+     - Both say the other side is up (face_w then face_e; face_w then corner_in_nw, the
+       top of an east face starting beside a west face): a ridge, whose top is the edge
+       between them. Both say the other side is down (lip_e then lip_w): two cliff tops
+       with the drop between them. Either way, when they can't both hold, those claims
+       go and the two tiles prefer to be level (soft, "ridge")."""
     if not ca or not cb:
         return ca, cb, False
     ka, kb = {c.kind for c in ca}, {c.kind for c in cb}
-    ridge = False
-    for kind in ("side", "lip"):
-        if kind in ka and kind in kb and not _fits([c for c in ca if c.kind == kind], [c for c in cb if c.kind == kind]):
-            ca = [c for c in ca if c.kind != kind]
-            cb = [c for c in cb if c.kind != kind]
-            ridge = True
     if "lip" in ka and "corner" in kb and not _fits(ca, cb):
         cb = [c for c in cb if c.kind != "corner"]
     if "lip" in kb and "corner" in ka and not _fits(ca, cb):
         ca = [c for c in ca if c.kind != "corner"]
+    ridge = False
+    for way in (_up, _down):
+        ua, ub = [c for c in ca if way(c)], [c for c in cb if way(c)]
+        if ua and ub and not _fits(ua, ub):
+            ca = [c for c in ca if not way(c)]
+            cb = [c for c in cb if not way(c)]
+            ridge = True
     return ca, cb, ridge
+
+
+def _up(c: Claim) -> bool:
+    """The claim says the neighbour is level or higher, and may be higher."""
+    return c.lo >= 0 and c.hi > 0
+
+
+def _down(c: Claim) -> bool:
+    """The claim says the neighbour is level or lower, and may be lower."""
+    return c.hi <= 0 and c.lo < 0
 
 
 def build_terms(g: Grid) -> list[Term]:

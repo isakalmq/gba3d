@@ -146,15 +146,30 @@ class SolverTests(unittest.TestCase):
         g = H.Grid.from_rows(["nc"], {"c": ("corner_out_se", False), "n": ("lip_e", False)})
         self.assertEqual(kinds(H.solve(g)), [])
 
+    def test_east_face_starting_beside_a_west_face(self):
+        # Route 105 (29-31, 14-19): a rock one tile wide, its top ending in a corner where
+        # an east face starts beside the west face; below, the two faces back to back
+        g = H.Grid.from_rows(["~>n.[~",
+                              "~].CO~",
+                              "~].[~>",
+                              "~].[>n",
+                              "~]CO].",
+                              "~][~<^"],
+                             {"~": ("water", True), ".": ("flat", False), "]": ("face_w", False),
+                              "[": ("face_e", False), "C": ("corner_in_nw", False), "O": ("corner_out_nw", False),
+                              ">": ("corner_out_se", False), "<": ("corner_out_ne", False),
+                              "n": ("lip_n", False), "^": ("face_s", False)})
+        r = H.solve(g)
+        self.assertEqual(r.height(2, 4), 0)       # (30,17) on Route 105
+        self.assertEqual(r.height(2, 3), 2)
+        self.assertEqual([b for b in r.bends if b.kind != "ridge"], [])
+
     def test_pairs_that_still_clash(self):
         # every two roles side by side solve without breaking a hard rule, except these
+        # (a ledge and a face or lip that agree which side is high, not by how much)
         expect = {
-            ("face_w", "E", "ledge_w"), ("lip_e", "E", "ledge_w"), ("ledge_e", "E", "face_e"),
-            ("ledge_e", "E", "lip_w"), ("lip_s", "S", "ledge_n"), ("ledge_s", "S", "face_s"),
-            ("ledge_s", "S", "lip_n"),
-        } | {("face_w", "E", f"corner_{k}_{d}") for k in ("in", "out") for d in ("nw", "sw")} \
-          | {(f"corner_{k}_{d}", "E", "face_e") for k in ("in", "out") for d in ("ne", "se")} \
-          | {(f"corner_{k}_{d}", "S", "face_s") for k in ("in", "out") for d in ("se", "sw")}
+            ("face_w", "E", "ledge_w"), ("ledge_e", "E", "face_e"), ("ledge_s", "S", "face_s"),
+        }
         base = [r for r in H.ROLES if r not in ("flat", "water")]
         found = set()
         for a in base:
