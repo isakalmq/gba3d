@@ -494,6 +494,17 @@
     "0x0A7": "door_s",
     "0x28E": "lip_n"
    }
+  },
+  "ROUTE117": {
+   "metatiles": {
+    "0x235": "corner_out_se",
+    "0x236": "lip_n",
+    "0x237": "corner_out_sw",
+    "0x288": "flat",
+    "0x290": "flat",
+    "0x291": "flat",
+    "0x2BA": "flat"
+   }
   }
  }
 }
