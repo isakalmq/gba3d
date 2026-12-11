@@ -12,6 +12,17 @@ config/features=PackedStringArray("4.7", "GL Compatibility")
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
+; Movie Maker (--write-movie, tools/record.sh) records the portrait layout at 1080x1440, shown
+; in a 540x720 window: the movie size comes from these settings, not from the window
+window/size/viewport_width.movie=1080
+window/size/viewport_height.movie=1440
+window/size/window_width_override.movie=540
+window/size/window_height_override.movie=720
+window/stretch/mode.movie="viewport"
+
+[editor]
+
+movie_writer/video_quality=0.95
 
 [physics]
 

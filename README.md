@@ -58,6 +58,10 @@ game. Right-click an NPC next to you to talk, Space advances text and 0–9 answ
 F3 switches between 2D and 3D (mouse wheel zooms), F5/F9 save/load a state, and Tab
 toggles 4× speed.
 
+To record a vertical video (3D view over the GBA screen, 1080x1440 MP4, needs ffmpeg):
+`tools/record.sh clip.mp4 --save emerald.sav`, then play and close the window to stop.
+See `docs/godot-client.md`.
+
 Using the bridge directly (C++, linking the `bridge` library from `native/CMakeLists.txt`):
 
 ```cpp
