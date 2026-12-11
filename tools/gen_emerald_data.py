@@ -51,6 +51,9 @@ SYMBOLS = [
     "SaveConfirmInputCallback", "SaveOverwriteInputCallback",
     # BG tilemap buffers (src/bg.c struct BgConfig2: the buffer pointer at +4, 0x10 per BG)
     "sGpuBgConfigs2",
+    # a call on the PokéNav (src/match_call.c): ExecuteMatchCall slides its window in, prints
+    # sText_PokenavCallEllipsis, then the caller's message
+    "ExecuteMatchCall", "sText_PokenavCallEllipsis",
 ]
 
 CONSTANTS = {

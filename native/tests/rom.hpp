@@ -51,6 +51,11 @@ public:
     /// Step until pred holds for a frame's result; nothing if it never did.
     std::optional<FrameResult> run_until(const std::function<bool(const FrameResult&)>& pred, int max_frames = 600);
 
+    /// Set a flag in the save (SaveBlock1's flags). Only for setting up what playing to it
+    /// would take hours to reach (such as having the PokéNav's Match Call); the game then
+    /// does everything else itself.
+    void set_save_flag(int flag);
+
     std::vector<uint8_t> save_state();
     void load_state(const std::vector<uint8_t>& state);
 

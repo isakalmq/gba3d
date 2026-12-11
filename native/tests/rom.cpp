@@ -59,6 +59,15 @@ std::optional<FrameResult> GameHost::run_until(const std::function<bool(const Fr
     return std::nullopt;
 }
 
+void GameHost::set_save_flag(int flag) {
+    size_t size = 0;
+    uint32_t start = 0;
+    auto* wram = static_cast<uint8_t*>(gh_block(gh_, "wram", &size, &start));
+    uint32_t at = core_->u32(data().symbol("gSaveBlock1Ptr")) + static_cast<uint32_t>(data().constant("SAVEBLOCK1_FLAGS") + flag / 8);
+    if (!wram || at < start || at >= start + size) throw std::runtime_error("the save block isn't in EWRAM");
+    wram[at - start] |= static_cast<uint8_t>(1 << (flag % 8));
+}
+
 std::vector<uint8_t> GameHost::save_state() {
     std::vector<uint8_t> state(gh_state_size(gh_));
     if (state.empty() || !gh_save_state(gh_, state.data())) throw std::runtime_error("the core can't save states");

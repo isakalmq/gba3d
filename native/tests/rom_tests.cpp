@@ -776,6 +776,82 @@ TEST_CASE("a ledge jump moves like the game, and only one way") {
 
 // -- Oldale -------------------------------------------------------------------------------------
 
+TEST_CASE("a call on the PokéNav is read as a call") {
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    play.cross(keys::Up, "ROUTE101");
+    // Match Call comes with the PokéNav, hours into the game: give the player it and one
+    // registered trainer (include/constants/flags.h: FLAG_HAS_MATCH_CALL, and
+    // TRAINER_REGISTERED_FLAGS_START + REMATCH_ROSE, the rematch table's first entry). Then
+    // the game calls by itself (TryStartMatchCall): every tenth step, a third of the time.
+    host.set_save_flag(0x12F);
+    host.set_save_flag(0x15C + 0);
+
+    // walk back and forth between two tiles with no encounters
+    auto quiet = [&](int x, int y) {
+        return defined_at(host.grid(), x, y) && collision_at(host.grid(), x, y) == 0 &&
+               !host.data().encounter.contains(behavior_at(host.grid(), x, y));
+    };
+    Pos a = pos(host), b = a;
+    for (auto [dx, dy] : {Pos{-1, 0}, Pos{1, 0}, Pos{0, -1}})
+        if (quiet(a.first + dx, a.second + dy)) {
+            b = {a.first + dx, a.second + dy};
+            break;
+        }
+    REQUIRE(b != a);
+    // a step's check comes once per ten minutes on the game's clock, so try each from the
+    // same moment, some frames later each time (the game draws a random number every frame)
+    auto start = host.save_state();
+    std::vector<std::shared_ptr<const Snapshot>> call;
+    for (int attempt = 0; attempt < 60 && call.empty(); attempt++) {
+        host.load_state(start);
+        for (int f = 0; f < attempt * 3; f++) host.step(0);
+        for (int step = 0; step < 12 && call.empty(); step++) {
+            Pos target = pos(host) == a ? b : a;
+            uint32_t key = target.first > pos(host).first    ? keys::Right
+                           : target.first < pos(host).first  ? keys::Left
+                           : target.second > pos(host).second ? keys::Down
+                                                              : keys::Up;
+            for (int f = 0; f < 24; f++) {
+                auto r = host.step(host.s().mode == Mode::Overworld ? key : 0);
+                if (r.snapshot->text && r.snapshot->text->kind == "call") {
+                    call.push_back(r.snapshot);
+                    break;
+                }
+            }
+        }
+    }
+    REQUIRE_FALSE(call.empty());
+    host.step(0);
+    // the "………………" first (sText_PokenavCallEllipsis), a character at a time, then a page prompt
+    for (int i = 0; i < 600 && host.s().text && host.s().text->full.starts_with("…"); i++) {
+        call.push_back(host.snapshot());
+        if (host.s().text->waiting) host.step(keys::A), host.step(0);
+        else host.step(0);
+    }
+    for (auto& s : call) {
+        CHECK(s->mode == Mode::Script);
+        REQUIRE(s->text);
+        CHECK(s->text->kind == "call");
+        CHECK(s->text->full == "………………\n\n");
+        CHECK(s->text->full.starts_with(s->text->shown));
+    }
+    CHECK(call.front()->text->shown.empty());
+    CHECK(std::any_of(call.begin(), call.end(), [](auto& s) { return s->text->waiting; }));
+    // then the caller's message, which waits for A at the end and the call hangs up
+    REQUIRE(host.s().text);
+    CHECK(host.s().text->kind == "call");
+    // SelectMatchCallMessage's for the trainer that called (gTrainers' name for TRAINER_ROSE_1)
+    CHECK(host.s().text->full.find("ROSE") != std::string::npos);
+    CHECK(host.s().text->full != "………………\n\n");
+    CHECK(host.s().mode == Mode::Script);
+    auto hang_up = host.run_intent(Intent::advance_text(true), 3000);
+    CHECK(hang_up->status == IntentStatus::Done);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->mode == Mode::Overworld; }, 300));
+    CHECK_FALSE(host.s().text);
+}
+
 TEST_CASE("map features find Oldale's buildings") {
     auto hp = open(State::RunningShoes);
     auto& host = *hp;

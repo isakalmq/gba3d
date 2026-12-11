@@ -278,6 +278,14 @@
    "addr": 50333944,
    "size": 64
   },
+  "ExecuteMatchCall": {
+   "addr": 135880928,
+   "size": 76
+  },
+  "sText_PokenavCallEllipsis": {
+   "addr": 140570480,
+   "size": 8
+  },
   "StartMenuPokedexCallback": {
    "addr": 134871988,
    "size": 60

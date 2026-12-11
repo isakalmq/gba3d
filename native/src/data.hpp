@@ -59,6 +59,7 @@ public:
 
     std::string game_code;
     std::unordered_map<std::string, uint32_t> sym;
+    std::unordered_map<std::string, uint32_t> sym_sizes;
     std::unordered_map<std::string, int> constants;
     std::unordered_map<std::string, int> mb;
     std::map<int, std::string> mb_names;
@@ -77,6 +78,8 @@ public:
 
     /// sym[name]; throws std::out_of_range naming the symbol if missing.
     uint32_t symbol(const std::string& name) const;
+    /// The symbol's size in bytes; throws like symbol().
+    uint32_t sym_size(const std::string& name) const;
     int constant(const std::string& name) const;
     int behavior(const std::string& name) const;
     std::optional<std::string> char_of(int code) const;

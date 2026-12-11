@@ -92,11 +92,20 @@ int task_step(Memory& mem, const Data& d, uint32_t func) { return task_data(mem,
 /// printing, but the game sets it back to hidden as soon as the text is out (that's what
 /// waitmessage waits for), while the box stays up until the script closes it, often after
 /// waiting for A; so the box counts as open while its frame is drawn.
+std::optional<TextInfo> read_printer_text(Memory& mem, const Data& d, uint32_t buf, size_t size, int window);
+
 std::optional<TextInfo> read_text(Memory& mem, const Data& d) {
     if (mem.u8(d.symbol("sFieldMessageBoxMode")) == 0 && !dialogue_frame_shown(mem, d)) return std::nullopt;
-    uint32_t buf = d.symbol("gStringVar4");
-    auto raw = mem.bytes(buf, 0x3E8);
-    uint32_t printer = d.symbol("sTextPrinters");   // field messages print in window 0 = printer 0
+    // field messages print gStringVar4 in window 0
+    return read_printer_text(mem, d, d.symbol("gStringVar4"), 0x3E8, 0);
+}
+
+/// The text in buf as the window's text printer (struct TextPrinter, 0x24 bytes each in
+/// sTextPrinters: the current character at +0, active at +0x1B, the render state at +0x1C) has
+/// printed it so far.
+std::optional<TextInfo> read_printer_text(Memory& mem, const Data& d, uint32_t buf, size_t size, int window) {
+    auto raw = mem.bytes(buf, size);
+    uint32_t printer = d.symbol("sTextPrinters") + static_cast<uint32_t>(window * 0x24);
     bool active = mem.u8(printer + 0x1B) != 0;
     int state = mem.u8(printer + 0x1C);
     uint32_t cur = mem.u32(printer);
@@ -108,6 +117,27 @@ std::optional<TextInfo> read_text(Memory& mem, const Data& d) {
     // RENDER_STATE_WAIT (1, a wait-for-button code), RENDER_STATE_CLEAR (2, after a page
     // prompt) and RENDER_STATE_SCROLL_START (3, after a scroll prompt) all wait for A/B
     t.waiting = active && (state == 1 || state == 2 || state == 3);
+    return t;
+}
+
+/// A call on the PokéNav (src/match_call.c): ExecuteMatchCall slides its window up from the
+/// bottom (step 3), prints "………………" and a page prompt (step 4), then the caller's message
+/// from gStringVar4 (step 5), waits for A or B, and slides the window away (steps 6-7). Both
+/// print in the window tWindowId (data[2]), so with its own text printer.
+std::optional<TextInfo> read_match_call(Memory& mem, const Data& d) {
+    constexpr int SlideIn = 3, PrintMessage = 5;   // PrintIntro (4) between them
+    uint32_t task = d.symbol("ExecuteMatchCall");
+    int step = task_data(mem, d, task, 0).value_or(-1);
+    if (step < SlideIn || step > PrintMessage) return std::nullopt;
+    int window = task_data(mem, d, task, 2).value_or(0);
+    if (window < 0 || window >= 32) return std::nullopt;
+    std::optional<TextInfo> t =
+        step == PrintMessage ? read_printer_text(mem, d, d.symbol("gStringVar4"), 0x3E8, window)
+                             : read_printer_text(mem, d, d.symbol("sText_PokenavCallEllipsis"), d.sym_size("sText_PokenavCallEllipsis"), window);
+    if (t) {
+        t->kind = "call";
+        if (step == SlideIn) t->shown.clear();   // readied, not printed yet
+    }
     return t;
 }
 
@@ -381,6 +411,8 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
     }
 
     if (field_shown) s.text = read_text(mem, d);
+    if (in_overworld)
+        if (auto call = read_match_call(mem, d)) s.text = call;
     if (has_task("Task_HandleYesNoInput")) s.menu = read_menu(mem, d, "yesno", true);
     if (has_task("Task_HandleMultichoiceInput")) s.menu = read_menu(mem, d, "multichoice", false);
     // The start menu: StartMenuTask builds and draws it, a step a frame, then switches to
@@ -478,7 +510,7 @@ std::string snapshot_json(const Snapshot& s) {
     j["objects"] = Json::array();
     for (auto& o : s.objects) j["objects"].push_back(to_json(o));
     j["text"] = s.text ? Json{{"full", s.text->full}, {"shown", s.text->shown}, {"printing", s.text->printing},
-                              {"waiting", s.text->waiting}}
+                              {"waiting", s.text->waiting}, {"kind", s.text->kind}}
                        : Json(nullptr);
     j["menu"] = s.menu ? Json{{"kind", s.menu->kind}, {"cursor", s.menu->cursor}, {"min", s.menu->min},
                               {"max", s.menu->max}, {"items", s.menu->items}}

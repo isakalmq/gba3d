@@ -57,6 +57,9 @@ struct PlayerInfo {
 struct TextInfo {
     std::string full, shown;
     bool printing = false, waiting = false;
+    /// Which window the game shows it in: "message", the field's message box, or "call", a
+    /// phone call over the field (in Emerald the PokéNav's Match Call window).
+    std::string kind = "message";
 
     /// What the message box holds now: the last `lines` lines of the page being printed. Gen 3
     /// field message boxes hold two lines; a scroll prompt pushes the top one out. While
