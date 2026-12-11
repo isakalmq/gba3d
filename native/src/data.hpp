@@ -66,6 +66,7 @@ public:
     std::map<int, std::string> gfx_names;
     std::unordered_map<std::string, int> movement_actions;
     std::map<int, Dir> ledge_jumps;
+    std::map<int, int> step_frames;   // frames a step takes, by movement action id
     std::map<std::pair<int, int>, std::string> maps;
     std::unordered_map<int, std::string> charmap;
     std::vector<std::string> start_menu_actions;

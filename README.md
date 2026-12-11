@@ -177,3 +177,5 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
   `tools/blender/overworld/ledges.py` (`godot/assets/overworld/`); the rock texture
   (`tools/blender/interior/textures/rock_cliff.jpg`) was generated with OpenAI's image API
   like the furniture's.
+- Bike: modelled for this project, built from code by `tools/blender/overworld/bike.py`
+  (`godot/assets/overworld/`).

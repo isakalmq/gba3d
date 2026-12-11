@@ -378,6 +378,29 @@ TEST_CASE("running only where the game allows it") {
     CHECK(time_one_step(host, keys::B) == std::pair{16, false});
 }
 
+TEST_CASE("a step says how many frames it takes") {
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    play.walk_to(8, 11);
+    play.face(keys::Right);
+    // MOVEMENT_ACTION_PLAYER_RUN_* (MOVE_SPEED_FAST_1: sStepTimes 8), WALK_NORMAL_* (16)
+    for (auto [extra, frames] : {std::pair{keys::B, 8}, std::pair{0u, 16}}) {
+        std::vector<int> seen;
+        int x = pos(host).first;
+        for (int i = 0; i < 60 && seen.size() < 2; i++) {
+            host.step(keys::Right | extra);
+            if (pos(host).first != x) {
+                x = pos(host).first;
+                seen.push_back(player_object(host.s()).step_frames);
+            }
+        }
+        for (int i = 0; i < 30; i++) host.step(0);
+        CHECK(seen == std::vector<int>{frames, frames});
+        CHECK(player_object(host.s()).step_frames == 0);   // standing
+    }
+}
+
 TEST_CASE("walking north crosses the map connection") {
     auto hp = open(State::RunningShoes);
     auto& host = *hp;
