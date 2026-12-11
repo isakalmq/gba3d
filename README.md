@@ -24,16 +24,24 @@ Godot client (C#)                         Emerald.Bridge (C#)                   
 
 ## Quick start
 
-Requirements: `libmgba-dev` (mGBA 0.10+), .NET 8 SDK, and Godot 4.7.2 (.NET build).
+Requirements: `libmgba-dev` (mGBA 0.10+), .NET 8 SDK, and Godot 4.7.2 (.NET build). Building
+the ROM from the decomp also needs git, a C compiler, `libpng-dev` and `binutils-arm-none-eabi`.
 
 ```bash
-sudo apt install libmgba-dev dotnet-sdk-8.0
+sudo apt install libmgba-dev dotnet-sdk-8.0 build-essential libpng-dev binutils-arm-none-eabi
 make host                                    # host/libgbahost.so
+make rom                                     # build/emerald.gba, built from the pret decomp
 make godot GODOT=godot                       # import assets + build the C# (once, and after pulling)
-make test                                    # C# bridge tests
+make test                                    # C# bridge tests, on the fake game and the real ROM
 godot --path godot                           # the demo (a built-in fake game, no ROM)
-godot --path godot -- --rom emerald.gba --save emerald.sav --3d
+godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
 ```
+
+`make rom` (`tools/build_rom.sh`) clones the [pret decomp](https://github.com/pret/pokeemerald)
+and its compiler at pinned commits into `build/rom-src`, builds the game and checks it matches
+the retail Pokémon Emerald (US) ROM's SHA-1. The ROM is never committed (`build/` is ignored).
+The real-ROM tests (`bridge.tests/RomTests.cs`) use it, and fail without it; their first run plays a new game from
+boot to cache the states they start from in `build/rom-states`, which takes about a minute.
 
 Use your Godot command for `GODOT=` (e.g. `godot-4`). Without the `make godot` step,
 running from the terminal fails with "Cannot instantiate C# script ... Main.cs", because
@@ -57,9 +65,10 @@ var talk = host.RunIntent(Intent.Interact(3));   // NPC 3 must be next to the pl
 var s = host.Snapshot;                           // s.Player, s.Objects, s.Text, s.Menu, s.Mode ...
 ```
 
-The ROM isn't included. Without one, everything runs against `FakeEmerald`, which lays
-out memory exactly like the real game and simulates enough of the overworld to test the
-bridge.
+The ROM isn't included: build it with `make rom`, or bring your own. Without one, everything
+runs against `FakeEmerald`, which lays out memory exactly like the real game and simulates
+enough of the overworld to test the bridge. The fake is on its way out: new bridge tests run
+on the real ROM.
 
 ## Layout
 
@@ -67,9 +76,11 @@ bridge.
 host/                   libgbahost.so: flat C API over libmgba (stepping, memory, savestates)
 bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, events, host, fake game
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
-bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
+bridge.tests/           xUnit tests: the fake game, libmgba on a test ROM, and the real ROM (RomTests,
+                        from states RomStates reaches by playing a new game with RomPlay)
 godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
 tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid)
+tools/build_rom.sh      builds Pokémon Emerald (US) from the pokeemerald decomp (make rom)
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/extract_sprites.py    overworld sprite sheets of a map's characters from the decomp (build/sprites)

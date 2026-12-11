@@ -20,7 +20,7 @@ bridge/          Emerald.Bridge (no Godot dependency)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
   FakeEmerald.cs   ROM-free stand-in (tests, demo)
-bridge.tests/    xUnit tests (fake game, real core on the test ROM, real-ROM checks)
+bridge.tests/    xUnit tests (fake game, real core on the test ROM, real-ROM tests)
 godot/           the Godot project
   src/GameSession.cs   owns the emulator; one GBA frame per physics tick (60 Hz)
   src/Presentation.cs  shared visual state: interpolated positions between tiles
@@ -378,7 +378,7 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   Birch's lab has its furniture too, but the demo town has no door into it; it was checked
   by starting the demo inside it. The client also loads libgbahost and rejects a
   non-Emerald ROM with a clear message.
-- Not verified by me: the client with a real Emerald ROM. `RomTests.cs` runs the
-  bridge against one when `EMERALD_ROM` / `EMERALD_STATE` are set.
+- Not verified by me: the client with a real Emerald ROM. The bridge is: `RomTests.cs`
+  runs it against the ROM `make rom` builds.
 - Not done: audio, native battle UI and the screens behind the start menu, models for
   buildings outside Littleroot, and models for NPCs outside Littleroot (they are capsules).

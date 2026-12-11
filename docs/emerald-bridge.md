@@ -245,51 +245,62 @@ Verified here:
   map-load callbacks, walking out of the door), following the decomp.
 - The mGBA timing the unfinished-frame check relies on (`CoreTests`, on a hand-assembled ROM).
 
-**Not yet verified:** nothing has been run against a real Emerald ROM, because I don't
-have one. Every struct offset comes from the decomp, but these assumptions need
-checking first:
+Verified on the real ROM (`bridge.tests/RomTests.cs`, on Pokémon Emerald (US) built from
+the decomp with `make rom`, from states reached by playing a new game; expected values come
+from the decomp's map data and scripts):
 
-1. `gPaletteFade.active` is bit 7 of byte 7, and `y` is bits 6-10 of the halfword at
-   +4 (both follow from GCC bitfield packing).
-2. Mode heuristics around warps, the start menu and scripted cutscenes, e.g. whether
-   any field effect leaves controls locked with no script running for a long time.
+- The snapshot and grid in Littleroot, its houses, the lab, Route 101 and Oldale: positions
+  (against `gSaveBlock1Ptr`), map sizes, warp destinations, collision and behaviours, the
+  objects the game has loaded, running shoes, and the start menu's items as the story adds
+  them.
+- Map features: Littleroot's houses (May's mirrored), lab and signs, Oldale's Pokémon
+  Center and Mart (each with its door in its bottom row), and Route 101's ledges, seen from
+  the route and in Littleroot's margin.
+- Walking, running (8 frames a tile outdoors with B, 16 indoors), ledge jumps (coordinates
+  and the jumping flag frame by frame, one way only), crossing the connection north to
+  Route 101 (`MapShift`, the `map_changed` event, no snapshot with the player off its map),
+  door and mat warps (`TRANSITION` throughout, the map-load callbacks, the grid switching
+  the first frame the map is loaded), stairs, and the fade over a warp (so
+  `gPaletteFade`'s bitfields, assumption 1 below, hold).
+- Intents: interact (signs, an NPC), not_adjacent and no_such_object, face, advance text; the
+  text printing a character at a time and closing.
+- The start menu (assumptions 5, 7, 8 and 9 below): opening without a `SCREEN` frame, the
+  cursor wrapping and remembered, EXIT, coming back from the bag; and the save dialog's
+  location, rows and player name, both saving and not.
+- A wild battle: `SCREEN` with a battle once it starts, the slice transition's intro flashes
+  and main effect (`FieldComposite` sliding the field off line by line), and back to the
+  overworld.
+
+Two things the fake does differently from the real game: the fake's demo town and houses
+are laid out differently in places (Brendan's 1F is 11×8 with the mat at (4, 7) in the fake,
+11×9 with the mat at (8, 8) in the game), and at the end of the slice transition the fake
+shows a frame with no field and then black palettes, where the game goes from the last slice
+frame (the field almost all gone) straight to the battle screen.
+
+**Not yet verified on a real ROM:**
+
+1. ~~`gPaletteFade` bitfields~~ (verified by the warp fade).
+2. Mode heuristics in scripted cutscenes, e.g. whether any field effect leaves controls
+   locked with no script running for a long time. (The tests' route plays through the
+   intro's cutscenes by watching the mode, which is weak evidence that they hold.)
 3. That walking across a connection really leaves a frame unfinished, as the fake does.
-   If it doesn't, nothing is held and nothing changes.
+   The real-ROM test only checks that no snapshot is half loaded, not that a frame was held.
 4. Maps with weather that tints the palettes (rain, fog, …) fade in through the weather
    code rather than `gPaletteFade`, so `Fade` reads 0 there while the GBA screen is
    still dark.
-5. The start menu: that `gMenuCallback` holds `HandleStartMenuInput` (with the Thumb bit)
-   while the list is open, and that `sStartMenuCursorPos` follows the cursor. Before this,
-   the bridge looked for `StartMenuTask`, which only runs while the menu is being built, so
-   the open menu most likely read as `TRANSITION` on a real ROM.
-6. The dialogue frame check: that `sGpuBgConfigs2[0].tilemap` points at BG0's buffer and
-   that tile (0,14) holds the frame's corner (tile 0x201) while the box is up, in every
-   window frame type, and is cleared when the box closes.
-7. Returning from the bag or party: that the `CB2_ReturnToField*` callbacks and
-   `Task_WaitForFadeShowStartMenu` run as described above, with no frame of `SCREEN` or
-   `OVERWORLD` in between.
-8. Opening the start menu: `StartMenuTask` while it's built, then `Task_ShowStartMenu`, whose
-   `data[0]` (at +8 in `struct Task`) is 0 on the frame it sets `gMenuCallback`. On that
-   frame `gMenuCallback` still holds the last menu's callback, which used to read as the
-   save dialog (`SCREEN`) and flashed the GBA screen for a frame. After a save it still holds
-   `SaveCallback` on that frame, which must read as the menu, not the dialog.
-9. Choosing an item: that `gMenuCallback` holds the item's callback from `sStartMenuItems`
-   (with the Thumb bit) until it runs, e.g. one frame of `StartMenuExitCallback` for EXIT.
-10. Battle transitions: that `Task_BattleTransition`'s `data[0]` stays 0-1 through the grey
-    flashes and passes 2 the frame the main effect starts, and that the intro task's
-    `tBlend` (`data[7]`) follows the flash. Trainer battles start the same way
-    (`BattleSetup_StartTrainerBattle` → `CreateBattleStartTask`). That mGBA's `io` block
-    holds the DMA and video registers as written (its source says so; not yet seen on a
-    ROM), and that `FieldComposite` matches the GBA screen in each kind of transition: wild
-    (Slice, White Bars, Clockwise Wipe, Grid Squares, Blur, Wave, Ripple), trainer (Pokéball
-    trail, Angled Wipes, Shuffle, Big Pokéball, Swirl), mugshots (Elite Four, Champion),
-    Aqua/Magma, the legendaries and the Frontier.
-11. The save dialog: that `sSaveDialogCallback` holds the step functions with the Thumb bit,
-    that its text is printer 0 printing `gStringVar4` in the dialogue frame, and that the
-    info window's counts match the GBA's (badges, Pokédex, time).
+5. ~~The start menu's callback and cursor~~ (verified).
+6. The dialogue frame check in window frame types other than the default.
+7. ~~Returning from the bag~~ (verified; the party screen isn't tested).
+8. ~~Opening the start menu~~ (verified).
+9. ~~Choosing an item~~ (verified for EXIT and SAVE).
+10. Battle transitions other than the wild slice: White Bars, Clockwise Wipe, Grid Squares,
+    Blur, Wave, Ripple, the trainer ones (Pokéball trail, Angled Wipes, Shuffle, Big
+    Pokéball, Swirl), mugshots (Elite Four, Champion), Aqua/Magma, the legendaries and the
+    Frontier. That mGBA's `io` block holds the DMA and video registers as written.
+11. The save dialog's Pokédex count and play time against the GBA's.
 
-Run `bridge.tests` with `EMERALD_ROM` (and `EMERALD_STATE`) set (`RomTests.cs`), and
-compare the Godot client's status panel with the GBA screen beside it.
+Run `make rom && make test` for the bridge, and compare the Godot client's status panel with
+the GBA screen beside it.
 
 ## Not done yet
 
