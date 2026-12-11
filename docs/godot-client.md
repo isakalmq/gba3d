@@ -366,6 +366,19 @@ xvfb-run -a godot --fixed-fps 60 --path godot --rendering-driver opengl3 -- \
     --intents "hold:right,40" --screenshot out.png
 ```
 
+Vertical video. `tools/record.sh [OUT.mp4] [options]` plays in the portrait layout (3D view
+over the GBA screen, 3:4) and records it with Godot's Movie Maker at a steady 60 fps, then
+converts it to MP4 with ffmpeg (default `recordings/gba3d-DATE.mp4`). Close the window to
+stop. The video is 1080x1440 while the window is 540x720: Movie Maker takes its size from the
+`.movie` overrides in `project.godot`, not from the window, so any `--write-movie` run records
+at that size. Recording renders every frame, so play may run slower than real time; the video
+doesn't. There is no sound yet.
+
+```bash
+tools/record.sh clip.mp4 --save emerald.sav --no-minimap
+tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40"   # scripted, quits at the end
+```
+
 ## Status
 
 - Verified here, on the ROM `make rom` builds, by comparing headless screenshots of the C++
