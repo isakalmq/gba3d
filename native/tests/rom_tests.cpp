@@ -804,6 +804,78 @@ TEST_CASE("the Pokémon Center has its own room") {
     CHECK(collision_at(host.grid(), 7, 3) == 1);   // the counter
 }
 
+TEST_CASE("the PC's menus are read with their labels") {
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    play.cross(keys::Up, "ROUTE101");
+    play.cross(keys::Up, "OLDALE_TOWN");
+    play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
+    // the PC is the counter tile with MB_PC (the layout's metatile)
+    std::optional<Pos> pc;
+    for (int y = 0; y < 9 && !pc; y++)
+        for (int x = 0; x < 14 && !pc; x++)
+            if (behavior_at(host.grid(), x, y) == host.data().behavior("MB_PC")) pc = Pos{x, y};
+    REQUIRE(pc);
+    play.walk_to(pc->first, pc->second + 1);
+    auto use = host.run_intent(Intent::interact_at(pc->first, pc->second));
+    REQUIRE(use->status == IntentStatus::Done);
+    auto text_until_menu = [&](const std::string& kind) {
+        host.run_intent(Intent::advance_text(true));
+        REQUIRE(host.run_until([&](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == kind; }, 300));
+        for (int i = 0; i < 10; i++) host.step();   // let the menu take input
+        return *host.s().menu;
+    };
+    auto check_window = [](const MenuInfo& m) {
+        CHECK(m.left >= 0);
+        CHECK(m.top >= 0);
+        CHECK(m.left + m.width <= 30);
+        CHECK(m.top + m.height <= 20);
+        CHECK(m.height == 2 * static_cast<int>(m.items.size()));   // a line is 2 tiles
+    };
+    std::string player = player_name(host);
+
+    // "Which PC should be accessed?" (data/scripts/pc.inc), CreatePCMultichoice's list
+    auto which = text_until_menu("multichoice");
+    CHECK(which.items == std::vector<std::string>{"SOMEONE’S PC", player + "’s PC", "LOG OFF"});
+    CHECK(which.left == 1);   // CreateWindowFromRect(0, 0, ...): the inside starts a tile in
+    CHECK(which.top == 1);
+    REQUIRE(host.s().text);   // the question, though the menu put the player's PC's name in gStringVar4
+    CHECK(host.s().text->full == "Which PC should be accessed?");
+    check_window(which);
+
+    // the Pokémon Storage System: sMainMenuTexts, and the option under the cursor described
+    REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
+    auto storage = text_until_menu("pc_storage");
+    CHECK(storage.items ==
+          std::vector<std::string>{"WITHDRAW POKéMON", "DEPOSIT POKéMON", "MOVE POKéMON", "MOVE ITEMS", "SEE YA!"});
+    CHECK(storage.cursor == 0);
+    check_window(storage);
+    REQUIRE(host.s().text);
+    CHECK(host.s().text->full == "Move POKéMON stored in BOXES to\nyour party.");
+    CHECK(host.s().mode == Mode::Script);
+    for (int i = 0; i < 3; i++) host.step(keys::Down);
+    for (int i = 0; i < 10; i++) host.step(0);
+    CHECK(host.s().menu->cursor == 1);
+    CHECK(host.s().text->full == "Store POKéMON in your party in BOXES.");
+
+    // SEE YA! goes back to the PC list; the player's PC has its own menu, then item storage
+    REQUIRE(host.run_intent(Intent::choose(4))->status == IntentStatus::Done);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "multichoice"; }, 300));
+    for (int i = 0; i < 10; i++) host.step();
+    REQUIRE(host.run_intent(Intent::choose(1))->status == IntentStatus::Done);
+    auto player_pc = text_until_menu("player_pc");
+    CHECK(player_pc.items == std::vector<std::string>{"ITEM STORAGE", "MAILBOX", "TURN OFF"});   // sPlayerPC_OptionOrder
+    check_window(player_pc);
+    REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "item_storage"; }, 300));
+    auto items = *host.s().menu;
+    CHECK(items.items == std::vector<std::string>{"WITHDRAW ITEM", "DEPOSIT ITEM", "TOSS ITEM", "CANCEL"});
+    check_window(items);
+    REQUIRE(host.s().text);
+    CHECK(host.s().text->full == "Take out items from the PC.");
+}
+
 TEST_CASE("the Mart has its own room") {
     auto hp = open(State::RunningShoes);
     auto& host = *hp;

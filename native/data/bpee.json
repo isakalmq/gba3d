@@ -278,6 +278,62 @@
    "addr": 50333944,
    "size": 64
   },
+  "gWindows": {
+   "addr": 33685508,
+   "size": 384
+  },
+  "sMultichoiceLists": {
+   "addr": 140031840,
+   "size": 912
+  },
+  "sPCNameStrings": {
+   "addr": 140032880,
+   "size": 16
+  },
+  "gText_HallOfFame": {
+   "addr": 140423563,
+   "size": 13
+  },
+  "gText_WhichPCShouldBeAccessed": {
+   "addr": 136783471,
+   "size": 0
+  },
+  "Task_PCMainMenu": {
+   "addr": 135033448,
+   "size": 784
+  },
+  "sMainMenuTexts": {
+   "addr": 139925184,
+   "size": 40
+  },
+  "PlayerPCProcessMenuInput": {
+   "addr": 135704472,
+   "size": 200
+  },
+  "sPlayerPCMenuActions": {
+   "addr": 140377780,
+   "size": 32
+  },
+  "sTopMenuOptionOrder": {
+   "addr": 33799344,
+   "size": 4
+  },
+  "sTopMenuNumOptions": {
+   "addr": 33799348,
+   "size": 1
+  },
+  "ItemStorageMenuProcessInput": {
+   "addr": 135705160,
+   "size": 126
+  },
+  "sItemStorage_MenuActions": {
+   "addr": 140377820,
+   "size": 32
+  },
+  "sItemStorage_OptionDescriptions": {
+   "addr": 140377764,
+   "size": 16
+  },
   "StartMenuPokedexCallback": {
    "addr": 134871988,
    "size": 60
@@ -350,6 +406,9 @@
   "NATIONAL_DEX_COUNT": 386,
   "FIELD_BGS": 14,
   "FIELD_BG_PALETTES": 13,
+  "MULTI_PC": 1,
+  "FLAG_SYS_GAME_CLEAR": 2148,
+  "FLAG_SYS_PC_LANETTE": 2219,
   "MAPHEADER_REGION_MAP_SECTION": 20,
   "DLG_FRAME_TILE_FIRST": 512,
   "DLG_FRAME_TILE_END": 532,
