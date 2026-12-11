@@ -108,7 +108,11 @@ public sealed unsafe class GbaCore : ICore
         _oam = Map("oam");
         _video = Native.gh_video(_h, out var w, out _);
         _videoStride = (int)w;
+        NativeMemory = new MemoryHandle(Native.Check(Native.br_memory_mgba(_h)));
     }
+
+    /// <summary>The same memory for the native bridge.</summary>
+    internal MemoryHandle NativeMemory { get; }
 
     Block Map(string name)
     {
@@ -171,6 +175,7 @@ public sealed unsafe class GbaCore : ICore
 
     public void Dispose()
     {
+        NativeMemory.Dispose();
         if (_h != IntPtr.Zero) { Native.gh_close(_h); _h = IntPtr.Zero; }
     }
 }

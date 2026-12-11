@@ -10,10 +10,28 @@
 #include <string_view>
 
 #include "data.hpp"
+#include "ledges.hpp"
+#include "map_features.hpp"
+#include "map_grid.hpp"
+#include "memory.hpp"
 #include "text.hpp"
 
+using namespace emerald;
+
 struct br_data {
-    emerald::Data data;
+    Data data;
+};
+
+struct br_memory {
+    std::unique_ptr<Core> core;
+};
+
+struct br_grid {
+    MapGrid grid;
+};
+
+struct br_grid_reader {
+    GridReader reader;
 };
 
 namespace {
@@ -34,6 +52,16 @@ R guard(R failed, F&& f) {
         fail("unknown error");
     }
     return failed;
+}
+
+br_feature* feature_array(const std::vector<MapFeature>& fs, size_t* count) {
+    auto* out = static_cast<br_feature*>(std::malloc(sizeof(br_feature) * (fs.empty() ? 1 : fs.size())));
+    if (!out) throw std::bad_alloc();
+    for (size_t i = 0; i < fs.size(); i++)
+        out[i] = {static_cast<int32_t>(fs[i].kind), fs[i].x, fs[i].y, fs[i].mirrored ? 1 : 0,
+                  static_cast<int32_t>(fs[i].facing), static_cast<int32_t>(fs[i].ledge)};
+    *count = fs.size();
+    return out;
 }
 
 char* dup(const std::string& s) {
@@ -62,8 +90,123 @@ void br_data_free(br_data* d) { delete d; }
 char* br_text_decode(const br_data* d, const uint8_t* bytes, size_t len, int64_t stop) {
     return guard<char*>(nullptr, [&] {
         size_t s = stop < 0 ? SIZE_MAX : static_cast<size_t>(stop);
-        return dup(emerald::decode_text(bytes, len, d->data.charmap, s));
+        return dup(decode_text(bytes, len, d->data.charmap, s));
     });
+}
+
+// -- memory ---------------------------------------------------------------------------------
+
+br_memory* br_memory_mgba(struct gh* h) {
+    return guard<br_memory*>(nullptr, [&] { return new br_memory{std::make_unique<MgbaCore>(h)}; });
+}
+
+br_memory* br_memory_callbacks(const br_core_callbacks* cb) {
+    return guard<br_memory*>(nullptr, [&] {
+        CoreCallbacks c{cb->ctx, cb->read, cb->set_keys, cb->run_frame, cb->frame};
+        return new br_memory{std::make_unique<CallbackCore>(c)};
+    });
+}
+
+void br_memory_free(br_memory* m) { delete m; }
+
+// -- map grid -------------------------------------------------------------------------------
+
+br_grid* br_grid_new(const br_data* d, const uint16_t* blocks, const uint8_t* behaviors, int width, int height,
+                     int connections, uint32_t primary_tileset, const uint16_t* border) {
+    return guard<br_grid*>(nullptr, [&] {
+        if (width < 0 || height < 0) throw std::invalid_argument("negative grid size");
+        size_t n = static_cast<size_t>(width) * height;
+        auto* g = new br_grid{};
+        g->grid.data = &d->data;
+        g->grid.blocks.assign(blocks, blocks + n);
+        g->grid.behaviors.assign(behaviors, behaviors + n);
+        g->grid.width = width;
+        g->grid.height = height;
+        g->grid.connections = connections;
+        g->grid.primary_tileset = primary_tileset;
+        if (border) std::copy(border, border + 4, g->grid.border.begin());
+        return g;
+    });
+}
+
+void br_grid_free(br_grid* g) { delete g; }
+
+void br_grid_info(const br_grid* g, int* width, int* height, int* connections, uint32_t* primary_tileset,
+                  uint16_t* border4) {
+    *width = g->grid.width;
+    *height = g->grid.height;
+    *connections = g->grid.connections;
+    *primary_tileset = g->grid.primary_tileset;
+    std::copy(g->grid.border.begin(), g->grid.border.end(), border4);
+}
+
+const uint16_t* br_grid_blocks(const br_grid* g) { return g->grid.blocks.data(); }
+const uint8_t* br_grid_behaviors(const br_grid* g) { return g->grid.behaviors.data(); }
+int br_grid_collision(const br_grid* g, int bx, int by) { return g->grid.collision(bx, by); }
+int br_grid_elevation(const br_grid* g, int bx, int by) { return g->grid.elevation(bx, by); }
+int br_grid_behavior(const br_grid* g, int bx, int by) { return g->grid.behavior_at(bx, by); }
+int br_grid_metatile(const br_grid* g, int bx, int by) { return g->grid.metatile(bx, by); }
+int br_grid_drawn_metatile(const br_grid* g, int bx, int by) { return g->grid.drawn_metatile(bx, by); }
+int br_grid_defined(const br_grid* g, int bx, int by) { return g->grid.defined(bx, by) ? 1 : 0; }
+
+br_grid_reader* br_grid_reader_new(const br_data* d) {
+    return guard<br_grid_reader*>(nullptr, [&] { return new br_grid_reader{GridReader(d->data)}; });
+}
+
+void br_grid_reader_free(br_grid_reader* r) { delete r; }
+
+br_grid* br_grid_read(br_grid_reader* r, br_memory* m) {
+    return guard<br_grid*>(nullptr, [&]() -> br_grid* {
+        auto g = r->reader.read(*m->core);
+        return g ? new br_grid{std::move(*g)} : nullptr;
+    });
+}
+
+// -- map features ---------------------------------------------------------------------------
+
+br_feature* br_features_find(const br_grid* g, int margin, size_t* count) {
+    return guard<br_feature*>(nullptr, [&] { return feature_array(features::find(g->grid, margin), count); });
+}
+
+br_feature* br_ledges_find(const br_grid* g, size_t* count) {
+    return guard<br_feature*>(nullptr, [&] { return feature_array(ledges::find(g->grid), count); });
+}
+
+int br_feature_is_tree_tile(const br_grid* g, int x, int y) { return features::is_tree_tile(g->grid, x, y); }
+int br_feature_is_flower_tile(const br_grid* g, int x, int y) { return features::is_flower_tile(g->grid, x, y); }
+int br_feature_is_sign_tile(const br_grid* g, int x, int y) { return features::is_sign_tile(g->grid, x, y); }
+int br_feature_is_plain_grass(const br_grid* g, int x, int y) { return features::is_plain_grass(g->grid, x, y); }
+int br_feature_is_grass(const br_data* d, int behavior) { return features::is_grass(d->data, behavior); }
+int br_feature_is_building(int kind) { return features::is_building(static_cast<FeatureKind>(kind)); }
+
+void br_feature_block_size(int kind, int* width, int* height) {
+    auto [w, h] = features::block_size(static_cast<FeatureKind>(kind));
+    *width = w;
+    *height = h;
+}
+
+size_t br_building_count(void) { return features::buildings().size(); }
+
+int br_building(size_t i, int* kind, int* width, int* height, int* mirrored, const int** cells) {
+    auto bs = features::buildings();
+    if (i >= bs.size()) return 0;
+    *kind = static_cast<int>(bs[i].kind);
+    *width = bs[i].width;
+    *height = bs[i].height;
+    *mirrored = bs[i].mirrored;
+    *cells = bs[i].cells.data();
+    return 1;
+}
+
+int br_ledge_ccw(int dir) { return static_cast<int>(ledges::ccw(static_cast<Dir>(dir))); }
+
+size_t br_ledge_ports(int shape, int facing, int* out) {
+    auto ps = ledges::ports(static_cast<LedgeShape>(shape), static_cast<Dir>(facing));
+    for (size_t i = 0; i < ps.size() && i < 2; i++) {
+        out[2 * i] = static_cast<int>(ps[i].port);
+        out[2 * i + 1] = static_cast<int>(ps[i].drop);
+    }
+    return ps.size();
 }
 
 }  // extern "C"

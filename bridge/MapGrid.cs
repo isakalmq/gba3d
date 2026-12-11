@@ -1,8 +1,8 @@
 // Live map grid from the game's map buffer (gBackupMapLayout): per tile the metatile,
 // collision bits, elevation and metatile behavior. Views build their world from it; it is
 // re-read every frame, so runtime changes (doors, cut trees, setmetatile) show up at once.
+// The grid and its reader live in the native bridge (native/src/map_grid.cpp).
 using System;
-using System.Collections.Generic;
 
 namespace Emerald.Bridge;
 
@@ -19,53 +19,52 @@ public sealed class MapGrid
     /// (GetBorderBlockAt); for most towns that's forest.</summary>
     public ushort[] Border { get; }
     readonly EmeraldData _d;
+    internal GridHandle Handle { get; }
 
     public MapGrid(ushort[] blocks, byte[] behaviors, int width, int height, int connections, EmeraldData d,
                    uint primaryTileset = 0, ushort[]? border = null)
     {
+        if (width < 0 || height < 0 || blocks.Length < width * height || behaviors.Length < width * height)
+            throw new ArgumentException("blocks and behaviors must hold width x height tiles");
+        if (border != null && border.Length < 4) throw new ArgumentException("the border is 4 blocks");
         Blocks = blocks; Behaviors = behaviors; Width = width; Height = height; Connections = connections; _d = d;
         PrimaryTileset = primaryTileset;
         Border = border ?? new ushort[] { G.GridUndefined, G.GridUndefined, G.GridUndefined, G.GridUndefined };
+        Handle = new GridHandle(Native.Check(Native.br_grid_new(d.Native, blocks, behaviors, width, height, connections,
+                                                                primaryTileset, border)));
+    }
+
+    /// <summary>A grid the native reader made.</summary>
+    internal MapGrid(GridHandle h, EmeraldData d)
+    {
+        Handle = h;
+        _d = d;
+        Border = new ushort[4];
+        Native.br_grid_info(h, out var w, out var ht, out var conn, out var primary, Border);
+        Width = w; Height = ht; Connections = conn; PrimaryTileset = primary;
+        Blocks = new ushort[w * ht];
+        Behaviors = new byte[w * ht];
+        unsafe
+        {
+            new ReadOnlySpan<ushort>((void*)Native.br_grid_blocks(h), Blocks.Length).CopyTo(Blocks);
+            new ReadOnlySpan<byte>((void*)Native.br_grid_behaviors(h), Behaviors.Length).CopyTo(Behaviors);
+        }
     }
 
     public EmeraldData Data => _d;
 
     // -- cell queries (buffer coords) ------------------------------------------
-    bool Inside(int bx, int by) => bx >= 0 && bx < Width && by >= 0 && by < Height;
     public ushort Block(int bx, int by) => Blocks[by * Width + bx];
-
-    public int Collision(int bx, int by)
-    {
-        if (!Inside(bx, by)) return 1;
-        int b = Block(bx, by);
-        return b == G.GridUndefined ? 1 : (b & G.GridCollisionMask) >> 10;
-    }
-
-    public int Elevation(int bx, int by)
-    {
-        if (!Inside(bx, by)) return 0;
-        int b = Block(bx, by);
-        return b == G.GridUndefined ? 0 : b >> G.GridElevationShift;
-    }
-
-    public int BehaviorAt(int bx, int by) => Inside(bx, by) ? Behaviors[by * Width + bx] : 0;
-
-    public int Metatile(int bx, int by)
-    {
-        if (!Inside(bx, by)) return G.GridUndefined;
-        return Block(bx, by) & G.GridMetatileMask;
-    }
+    public int Collision(int bx, int by) => Native.br_grid_collision(Handle, bx, by);
+    public int Elevation(int bx, int by) => Native.br_grid_elevation(Handle, bx, by);
+    public int BehaviorAt(int bx, int by) => Native.br_grid_behavior(Handle, bx, by);
+    public int Metatile(int bx, int by) => Native.br_grid_metatile(Handle, bx, by);
 
     /// <summary>The metatile the game draws at (bx, by): the map buffer, or the border block
     /// outside it (GetMapGridBlockAt / GetBorderBlockAt in fieldmap.c).</summary>
-    public int DrawnMetatile(int bx, int by)
-    {
-        int b = Inside(bx, by) ? Block(bx, by) : G.GridUndefined;
-        if (b == G.GridUndefined) b = Border[((bx + 1) & 1) + (((by + 1) & 1) << 1)];
-        return b & G.GridMetatileMask;
-    }
+    public int DrawnMetatile(int bx, int by) => Native.br_grid_drawn_metatile(Handle, bx, by);
 
-    public bool Defined(int bx, int by) => Inside(bx, by) && Block(bx, by) != G.GridUndefined;
+    public bool Defined(int bx, int by) => Native.br_grid_defined(Handle, bx, by) != 0;
 
     /// <summary>(width, height) of the map proper, in map coordinates.</summary>
     public (int w, int h) MapBounds => (Width - 2 * G.MapOffset - 1, Height - 2 * G.MapOffset);
@@ -77,54 +76,28 @@ public sealed class MapGrid
     public int MetatileAt(int x, int y) => Metatile(x + G.MapOffset, y + G.MapOffset);
     public int DrawnMetatileAt(int x, int y) => DrawnMetatile(x + G.MapOffset, y + G.MapOffset);
     public bool DefinedAt(int x, int y) => Defined(x + G.MapOffset, y + G.MapOffset);
-    public bool InBuffer(int x, int y) => Inside(x + G.MapOffset, y + G.MapOffset);
+    public bool InBuffer(int x, int y)
+    {
+        int bx = x + G.MapOffset, by = y + G.MapOffset;
+        return bx >= 0 && bx < Width && by >= 0 && by < Height;
+    }
 }
 
 /// <summary>Reads MapGrid from memory, caching the metatile attribute table per tileset pair.</summary>
-public sealed class GridReader(EmeraldData d)
+public sealed class GridReader
 {
-    readonly Dictionary<(uint, uint), ushort[]> _attrCache = new();
+    readonly EmeraldData _d;
+    readonly GridReaderHandle _h;
 
-    ushort[] Attributes(IMemory mem, uint layout)
+    public GridReader(EmeraldData d)
     {
-        uint primary = mem.U32(layout + 0x10), secondary = mem.U32(layout + 0x14);
-        if (_attrCache.TryGetValue((primary, secondary), out var lut)) return lut;
-        lut = new ushort[G.MetatilesTotal];
-        foreach (var (baseIdx, ts) in new[] { (0, primary), (G.MetatilesInPrimary, secondary) })
-        {
-            if (ts == 0) continue;
-            uint attrs = mem.U32(ts + 0x10);
-            if (attrs == 0) continue;
-            var raw = mem.Read(attrs, G.MetatilesInPrimary * 2);
-            for (int i = 0; i < G.MetatilesInPrimary; i++) lut[baseIdx + i] = (ushort)(raw[2 * i] | raw[2 * i + 1] << 8);
-        }
-        return _attrCache[(primary, secondary)] = lut;
+        _d = d;
+        _h = new GridReaderHandle(Native.Check(Native.br_grid_reader_new(d.Native)));
     }
 
     public MapGrid? Read(IMemory mem)
     {
-        var S = d.Sym;
-        uint bml = S["gBackupMapLayout"];
-        uint w = mem.U32(bml), h = mem.U32(bml + 4), ptr = mem.U32(bml + 8);
-        if (w is 0 or > 0x200 || h is 0 or > 0x200 || ptr is < 0x02000000 or >= 0x02040000) return null;
-        var raw = mem.Read(ptr, (int)(w * h * 2));
-        var blocks = new ushort[w * h];
-        var behaviors = new byte[w * h];
-        uint layout = mem.U32(S["gMapHeader"]);
-        var lut = Attributes(mem, layout);
-        for (int i = 0; i < blocks.Length; i++)
-        {
-            blocks[i] = (ushort)(raw[2 * i] | raw[2 * i + 1] << 8);
-            behaviors[i] = (byte)(lut[Math.Min(blocks[i] & G.GridMetatileMask, G.MetatilesTotal - 1)] & 0xFF);
-        }
-        uint borderPtr = mem.U32(layout + 0x08);
-        ushort[]? border = null;
-        if (borderPtr is >= 0x08000000 and < 0x0A000000)
-        {
-            var rb = mem.Read(borderPtr, 8);
-            border = new ushort[4];
-            for (int i = 0; i < 4; i++) border[i] = (ushort)(rb[2 * i] | rb[2 * i + 1] << 8);
-        }
-        return new MapGrid(blocks, behaviors, (int)w, (int)h, mem.U8(S["sMapConnectionFlags"]), d, mem.U32(layout + 0x10), border);
+        var g = CallbackMemory.Use(mem, m => Native.CheckOrNull(Native.br_grid_read(_h, m)));
+        return g == IntPtr.Zero ? null : new MapGrid(new GridHandle(g), _d);
     }
 }
