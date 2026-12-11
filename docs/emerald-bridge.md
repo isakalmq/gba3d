@@ -229,6 +229,11 @@ only addresses, enum values, map and object names, and the text encoding. Struct
 offsets used by the reader are written next to each read, with the decomp struct they
 come from.
 
+`native/data/heights_bpee.json` holds every outdoor tile's height, solved ahead of time by
+`tools/heights/export.py` from the decomp and the height roles
+([height-solver.md](height-solver.md)). `emerald::Heights` (`heights.hpp`) parses it and
+answers how high a tile stands, reading across map connections past a map's edge.
+
 ## What has been verified, and what hasn't
 
 Verified here:
