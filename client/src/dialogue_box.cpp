@@ -49,8 +49,8 @@ void DialogueBox::_gui_input(const Ref<InputEvent>& event) {
     if (menu_ && menu_box_.has_point(mb->get_position())) {
         int choice = 0;
         in_style(*menu_style_, [&] { choice = choice_at(menu_box_, mb->get_position(), static_cast<int>(menu_->items.size())); });
-        session->submit(intents::choose(choice));
-    } else session->submit(intents::advance_text());
+        session->submit(emerald::Intent::choose(choice));
+    } else session->submit(emerald::Intent::advance_text());
     accept_event();
 }
 

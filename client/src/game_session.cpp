@@ -12,6 +12,7 @@
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/window.hpp>
 
+#include "game_data.hpp"
 #include "gbahost.h"
 #include "intents.hpp"
 
@@ -20,13 +21,11 @@ namespace keys = emerald::keys;
 
 namespace gba3d {
 
-extern const std::string_view bpee_json;
-
 namespace {
 
 /// The game's data, parsed once.
 const emerald::Data& game_data() {
-    static const emerald::Data data = emerald::Data::parse(bpee_json);
+    static const emerald::Data data = emerald::Data::parse(emerald::bpee_json);
     return data;
 }
 
@@ -149,8 +148,8 @@ void GameSession::_unhandled_input(const Ref<InputEvent>& event) {
     if (!host_ || k.is_null() || !k->is_pressed() || k->is_echo()) return;
     Key key = k->get_physical_keycode();
     std::string name = std::filesystem::path(state_path).filename().string();
-    if (key == KEY_SPACE) submit(intents::advance_text());
-    else if (key >= KEY_0 && key <= KEY_9) submit(intents::choose(key - KEY_0));
+    if (key == KEY_SPACE) submit(emerald::Intent::advance_text());
+    else if (key >= KEY_0 && key <= KEY_9) submit(emerald::Intent::choose(key - KEY_0));
     else if (key == KEY_TAB) speed = speed == 1 ? 4 : 1;
     else if (key == KEY_F5 && !state_path.empty()) {
         std::vector<uint8_t> buf(gh_state_size(gh_));

@@ -106,8 +106,8 @@ void MapView2D::_gui_input(const Ref<InputEvent>& event) {
 
 Intent MapView2D::interact_intent(const Snapshot& s, int x, int y) {
     for (const auto& o : s.objects)
-        if (!o.is_player && o.x == x && o.y == y) return intents::interact(o.local_id);
-    return intents::interact_at(x, y);
+        if (!o.is_player && o.x == x && o.y == y) return emerald::Intent::interact(o.local_id);
+    return emerald::Intent::interact_at(x, y);
 }
 
 }  // namespace gba3d

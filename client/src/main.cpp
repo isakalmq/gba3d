@@ -336,11 +336,11 @@ void Gba3dMain::run_script() {
     };
     if (name == "interact") {
         need(1);
-        script_intent_ = session_->submit(nums.size() == 1 ? intents::interact(nums[0]) : intents::interact_at(nums[0], nums[1]));
-    } else if (name == "text") script_intent_ = session_->submit(intents::advance_text(true));
+        script_intent_ = session_->submit(nums.size() == 1 ? emerald::Intent::interact(nums[0]) : emerald::Intent::interact_at(nums[0], nums[1]));
+    } else if (name == "text") script_intent_ = session_->submit(emerald::Intent::advance_text(true));
     else if (name == "choose") {
         need(1);
-        script_intent_ = session_->submit(intents::choose(nums[0]));
+        script_intent_ = session_->submit(emerald::Intent::choose(nums[0]));
     } else if (name == "wait") {
         need(1);
         script_wait_ = nums[0];

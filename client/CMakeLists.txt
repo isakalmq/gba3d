@@ -18,26 +18,11 @@ FetchContent_MakeAvailable(godot-cpp)
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
-# The bridge and the emulator host, as a static library.
-file(GLOB BRIDGE_SOURCES CONFIGURE_DEPENDS ${ROOT}/native/src/*.cpp)
-add_library(bridge STATIC ${BRIDGE_SOURCES} ${ROOT}/host/gbahost.c)
-target_include_directories(bridge PUBLIC ${ROOT}/native/src ${ROOT}/host ${ROOT}/native/third_party)
-set_target_properties(bridge PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON
-                                        CXX_VISIBILITY_PRESET hidden C_VISIBILITY_PRESET hidden)
-target_link_libraries(bridge PUBLIC mgba)
-
-# The game's data (bridge/data/bpee.json, generated from the decomp), compiled in.
-set(GAME_DATA ${ROOT}/bridge/data/bpee.json)
-set(GAME_DATA_CPP ${CMAKE_CURRENT_BINARY_DIR}/game_data.cpp)
-add_custom_command(
-    OUTPUT ${GAME_DATA_CPP}
-    COMMAND ${CMAKE_COMMAND} -DIN=${GAME_DATA} -DOUT=${GAME_DATA_CPP} -DNAME=bpee_json
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
-    DEPENDS ${GAME_DATA} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
-)
+# The bridge, the emulator host and the game data, as a static library.
+add_subdirectory(${ROOT}/native ${CMAKE_CURRENT_BINARY_DIR}/native)
 
 file(GLOB CLIENT_SOURCES CONFIGURE_DEPENDS src/*.cpp)
-add_library(gba3d_client SHARED ${CLIENT_SOURCES} ${GAME_DATA_CPP})
+add_library(gba3d_client SHARED ${CLIENT_SOURCES})
 target_include_directories(gba3d_client PRIVATE src)
 target_link_libraries(gba3d_client PRIVATE godot-cpp bridge)
 set_target_properties(gba3d_client PROPERTIES

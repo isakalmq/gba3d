@@ -1,0 +1,136 @@
+// The game data (native/data/bpee.json), text decoding and ledges on hand-made grids: no
+// ROM needed.
+#include <algorithm>
+#include <map>
+#include <string>
+#include <vector>
+
+#include "data.hpp"
+#include "ledges.hpp"
+#include "rom.hpp"
+#include "support.hpp"
+#include "text.hpp"
+
+using namespace emerald;
+using emerald::test::bpee;
+
+namespace {
+
+/// ASCII text in the game's encoding, ending in EOS.
+std::vector<uint8_t> encode(const std::string& text, const Data& d) {
+    std::vector<uint8_t> out;
+    for (char ch : text) {
+        int code = -1;
+        for (auto& [c, s] : d.charmap)
+            if (s == std::string(1, ch) && c < 0x100 && (code < 0 || c < code)) code = c;
+        REQUIRE_MESSAGE(code >= 0, "no code for '" << ch << "'");
+        out.push_back(static_cast<uint8_t>(code));
+    }
+    out.push_back(0xFF);
+    return out;
+}
+
+MapFeature ledge(int x, int y, Dir f, LedgeShape shape = LedgeShape::Straight) {
+    return {FeatureKind::Ledge, x, y, false, f, shape};
+}
+
+/// A map grid from rows: '.' open, '#' blocked, 'S'/'N'/'E'/'W' ledges dropping that way,
+/// 'a'/'b'/'c'/'d' the outside corners south-east, north-east, north-west, south-west.
+MapGrid ledge_grid(const std::vector<std::string>& rows) {
+    const Data& d = bpee();
+    std::map<char, std::string> beh = {
+        {'S', "MB_JUMP_SOUTH"},     {'N', "MB_JUMP_NORTH"},     {'E', "MB_JUMP_EAST"},      {'W', "MB_JUMP_WEST"},
+        {'a', "MB_JUMP_SOUTHEAST"}, {'b', "MB_JUMP_NORTHEAST"}, {'c', "MB_JUMP_NORTHWEST"}, {'d', "MB_JUMP_SOUTHWEST"},
+        {'#', "MB_NORMAL"},         {'.', "MB_NORMAL"},
+    };
+    int h = static_cast<int>(rows.size()), w = static_cast<int>(rows[0].size()), O = G::MapOffset;
+    MapGrid g;
+    g.width = w + 2 * O + 1;
+    g.height = h + 2 * O;
+    g.blocks.assign(static_cast<size_t>(g.width * g.height), G::GridUndefined);
+    g.behaviors.assign(g.blocks.size(), 0);
+    g.data = &d;
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            size_t k = static_cast<size_t>((y + O) * g.width + x + O);
+            char c = rows[y][x];
+            g.blocks[k] = static_cast<uint16_t>(0x001 | (c == '.' ? 0 : 1) << 10 | 3 << 12);
+            g.behaviors[k] = static_cast<uint8_t>(d.behavior(beh.at(c)));
+        }
+    return g;
+}
+
+/// Rows turned a quarter counter-clockwise (south becomes east), ledges with them.
+std::vector<std::string> turn(const std::vector<std::string>& rows) {
+    std::map<char, char> map = {{'S', 'E'}, {'E', 'N'}, {'N', 'W'}, {'W', 'S'}, {'a', 'b'}, {'b', 'c'}, {'c', 'd'}, {'d', 'a'}};
+    int h = static_cast<int>(rows.size()), w = static_cast<int>(rows[0].size());
+    std::vector<std::string> out(w, std::string(h, ' '));
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) {
+            char c = rows[y][x];
+            out[w - 1 - x][y] = map.contains(c) ? map[c] : c;   // (x, y) -> (y, w-1-x)
+        }
+    return out;
+}
+
+void sort_by_position(std::vector<MapFeature>& f) {
+    std::sort(f.begin(), f.end(), [](const MapFeature& a, const MapFeature& b) { return std::pair{a.x, a.y} < std::pair{b.x, b.y}; });
+}
+
+}  // namespace
+
+TEST_SUITE("data") {
+
+TEST_CASE("the data has the expected symbols") {
+    const Data& d = bpee();
+    CHECK(d.game_code == "BPEE");
+    CHECK(d.symbol("gObjectEvents") == 0x02037350u);
+    CHECK(d.symbol("gSaveBlock1Ptr") == 0x03005D8Cu);
+    CHECK(d.map_name(0, 9) == "LITTLEROOT_TOWN");
+    // a ledge jump is told by the object's movement action (MOVEMENT_ACTION_JUMP_2_DOWN)
+    CHECK(d.ledge_jumps.at(d.movement_actions.at("JUMP_2_DOWN")) == Dir::South);
+}
+
+TEST_CASE("text decodes with its control codes") {
+    const Data& d = bpee();
+    auto raw = encode("Hi PROF.", d);
+    raw.pop_back();   // EOS
+    for (uint8_t b : {0xFC, 0x01, 0x02, 0xFB}) raw.push_back(b);   // a colour, then a new page
+    for (uint8_t b : encode("Bye", d)) raw.push_back(b);
+    CHECK(decode_text(raw.data(), raw.size(), d.charmap) == "Hi PROF.\n\nBye");
+    CHECK(decode_text(raw.data(), raw.size(), d.charmap, 2) == "Hi");
+}
+
+TEST_CASE("ledge shapes turn with the ledge") {
+    // Route 101's upper ledge in small (an inside corner from a plain blocked tile), a ledge
+    // that turns around a blocked tile the other way, and a ledge one tile long
+    std::vector<std::string> rows = {
+        ".........",
+        "...#SSS..",
+        ".SSa.....",
+        ".......E.",
+        "..S..SS#.",
+    };
+    const Dir S = Dir::South;
+    std::vector<MapFeature> expected = {
+        ledge(3, 1, S, LedgeShape::InnerCorner), ledge(4, 1, S), ledge(5, 1, S), ledge(6, 1, S, LedgeShape::EndRight),
+        ledge(1, 2, S, LedgeShape::EndLeft), ledge(2, 2, S), ledge(3, 2, S, LedgeShape::OuterCorner),
+        ledge(7, 3, Dir::East, LedgeShape::EndRight),
+        ledge(2, 4, S, LedgeShape::Single), ledge(5, 4, S, LedgeShape::EndLeft), ledge(6, 4, S),
+        ledge(7, 4, S, LedgeShape::OuterCorner),
+    };
+    int w = static_cast<int>(rows[0].size()), h = static_cast<int>(rows.size());
+    for (int t = 0; t < 4; t++) {
+        CAPTURE(t);
+        auto found = ledges::find(ledge_grid(rows));
+        sort_by_position(found);
+        sort_by_position(expected);
+        CHECK(found == expected);
+        // the same ledges a quarter turn on: (x, y) -> (y, w-1-x), every facing turned with them
+        for (auto& f : expected) f = {f.kind, f.y, w - 1 - f.x, f.mirrored, ledges::ccw(f.facing), f.ledge};
+        rows = turn(rows);
+        std::swap(w, h);
+    }
+}
+
+}

@@ -7,35 +7,6 @@ using namespace emerald;
 
 namespace gba3d::intents {
 
-Intent interact(int local_id) {
-    Intent it;
-    it.kind = IntentKind::Interact;
-    it.local_id = local_id;
-    return it;
-}
-
-Intent interact_at(int x, int y) {
-    Intent it;
-    it.kind = IntentKind::Interact;
-    it.x = x;
-    it.y = y;
-    return it;
-}
-
-Intent advance_text(bool until_closed) {
-    Intent it;
-    it.kind = IntentKind::AdvanceText;
-    it.until_closed = until_closed;
-    return it;
-}
-
-Intent choose(int index) {
-    Intent it;
-    it.kind = IntentKind::Choose;
-    it.index = index;
-    return it;
-}
-
 const char* dir_name(Dir d) {
     switch (d) {
         case Dir::South: return "South";
