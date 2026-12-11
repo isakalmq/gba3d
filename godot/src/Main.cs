@@ -15,6 +15,7 @@
 //   --window-frame N                          draw windows with frame N (1-20 in Emerald) instead of the game's option
 //   --intents "hold:right,40;interact:1;text;choose:0;wait:60"   scripted input (tests, screenshots)
 //   --frames N  --screenshot PATH             quit after N frames, saving a screenshot
+//   --seed N                                  seed the random numbers (NPCs' idle animations), for repeatable screenshots
 using System;
 using System.Collections.Generic;
 using System.Globalization;
@@ -76,6 +77,7 @@ public partial class Main : Node
         if (args.TryGetValue("intents", out var intents))
             foreach (var s in intents.Split(';', StringSplitOptions.RemoveEmptyEntries)) _script.Enqueue(s.Trim());
         if (args.TryGetValue("frames", out var f)) _framesLeft = int.Parse(f, CultureInfo.InvariantCulture);
+        if (args.TryGetValue("seed", out var seed)) GD.Seed(ulong.Parse(seed, CultureInfo.InvariantCulture));
         _screenshot = args.GetValueOrDefault("screenshot");
         if (args.TryGetValue("zoom", out var z)) _zoom = float.Parse(z, CultureInfo.InvariantCulture);
         _playerModel = args.GetValueOrDefault("player-model");

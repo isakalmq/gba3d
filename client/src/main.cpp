@@ -9,6 +9,8 @@
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/sub_viewport.hpp>
+#include <godot_cpp/classes/sub_viewport_container.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/viewport_texture.hpp>
 #include <godot_cpp/classes/window.hpp>
@@ -24,6 +26,7 @@
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
 #include "start_menu.hpp"
+#include "world_view_3d.hpp"
 
 using namespace godot;
 namespace keys = emerald::keys;
@@ -99,6 +102,7 @@ void Gba3dMain::_ready() {
                 if (!trim(s).empty()) script_.push_back(trim(s));
         if (args.contains("frames")) frames_left_ = std::stoi(arg(args, "frames"));
         if (args.contains("zoom")) zoom_ = std::stof(arg(args, "zoom"));
+        if (args.contains("seed")) UtilityFunctions::seed(std::stoll(arg(args, "seed")));
     } catch (const std::exception&) {
         UtilityFunctions::printerr("bad command line value");
         get_tree()->call_deferred("quit", 1);
@@ -175,6 +179,7 @@ void Gba3dMain::_ready() {
     hud_->set_name("Hud");
     hud_->session = session_;
     hud_->view_name = [this] { return view_name(); };
+    hud_->player_animation = [this] { return player_animation(); };
     hud_->set_v_size_flags(Control::SIZE_EXPAND_FILL);
     side_->add_child(hud_);
 
@@ -200,13 +205,31 @@ void Gba3dMain::set_portrait(bool portrait) {
     }
 }
 
+std::string Gba3dMain::player_animation() const { return use3d_ && world_ ? world_->player_animation() : ""; }
+
 void Gba3dMain::set_view(bool use3d) {
-    if (use3d) {
-        // TODO(phase 2, step 4): the 3D layer
-        UtilityFunctions::push_warning("the C++ client has no 3D view yet");
-        use3d = false;
-    }
     use3d_ = use3d;
+    if (use3d && !view3d_) {
+        auto* container = memnew(SubViewportContainer);
+        container->set_name("View3D");
+        container->set_stretch(true);
+        container->set_anchors_preset(Control::PRESET_FULL_RECT);
+        auto* vp = memnew(SubViewport);
+        vp->set_name("Viewport");
+        vp->set_handle_input_locally(true);
+        vp->set_msaa_3d(Viewport::MSAA_2X);
+        world_ = memnew(WorldView3D);
+        world_->set_name("World3D");
+        world_->session = session_;
+        world_->zoom = zoom_;
+        world_->player_model_override = player_model_;
+        vp->add_child(world_);
+        container->add_child(vp);
+        stage_->add_child(container);
+        stage_->move_child(container, 0);   // behind the 2D minimap and the big GBA screen
+        view3d_ = container;
+    }
+    if (view3d_) view3d_->set_visible(use3d);
     if (use3d) {
         // 2D view becomes a minimap in the top-left corner
         map_->set_anchors_preset(Control::PRESET_TOP_LEFT);

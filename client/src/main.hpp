@@ -14,6 +14,7 @@
 //   --window-frame N                          draw windows with frame N (1-20 in Emerald) instead of the game's option
 //   --intents "hold:right,40;interact:1;text;choose:0;wait:60"   scripted input (tests, screenshots)
 //   --frames N  --screenshot PATH             quit after N frames, saving a screenshot
+//   --seed N                                  seed the random numbers (NPCs' idle animations), for repeatable screenshots
 #pragma once
 
 #include <deque>
@@ -24,6 +25,7 @@
 #include <godot_cpp/classes/box_container.hpp>
 #include <godot_cpp/classes/color_rect.hpp>
 #include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/sub_viewport_container.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/texture_rect.hpp>
@@ -37,12 +39,14 @@ class GameSession;
 class MapView2D;
 class GbaScreen;
 class Hud;
+class WorldView3D;
 
 class Gba3dMain : public godot::Node {
     GDCLASS(Gba3dMain, godot::Node)
 
 public:
     std::string view_name() const { return use3d_ ? "3d" : "2d"; }
+    std::string player_animation() const;
 
     void _ready() override;
     void _process(double delta) override;
@@ -73,6 +77,8 @@ private:
     godot::VBoxContainer* side_ = nullptr;
     GbaScreen* gba_ = nullptr;
     Hud* hud_ = nullptr;
+    godot::Control* view3d_ = nullptr;
+    WorldView3D* world_ = nullptr;
     bool use3d_ = false, portrait_ = false, hide_minimap_ = false;
     float zoom_ = 1.f;
     std::string player_model_;

@@ -1,0 +1,98 @@
+// Optional 3D layer: a 3D mirror of the overworld built from the same map grid and
+// Presentation as the 2D view. Trees, flowers and signs are our own models (assets/overworld,
+// built in Blender by tools/blender/overworld/), and tall grass and grass tufts Kenney Nature
+// Kit models (CC0), at the places features::find finds them. Ledges are pieces of a kit
+// (assets/overworld/ledges.glb, tools/blender/overworld/ledges.py), one per ledge tile as
+// map_features/ledges describe it. Littleroot's two houses and Professor Birch's lab are our
+// own models too (assets/littleroot, built by tools/blender/littleroot_house.py and
+// tools/blender/overworld/birch_lab.py), and so are Oldale's houses and every town's Pokémon
+// Center and Poké Mart (assets/overworld); other buildings are still boxes. Rooms with a room
+// file (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
+// furniture models instead of tile boxes. People are animated Quaternius characters (CC0)
+// chosen by sprite in characters.cpp, or capsules for sprites without one. Right-click an
+// adjacent NPC or tile to interact. Tiles come from the map grid (rebuilt when the host's
+// grid version changes), people from Presentation tracks.
+//
+// Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
+#pragma once
+
+#include <map>
+#include <optional>
+#include <string>
+
+#include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/directional_light3d.hpp>
+#include <godot_cpp/classes/environment.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/label3d.hpp>
+#include <godot_cpp/classes/mesh.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/node3d.hpp>
+#include <godot_cpp/classes/packed_scene.hpp>
+
+#include "characters.hpp"
+#include "data.hpp"
+#include "map_grid.hpp"
+#include "presentation.hpp"
+
+namespace gba3d {
+
+class GameSession;
+class CharacterModel;
+
+class WorldView3D : public godot::Node3D {
+    GDCLASS(WorldView3D, godot::Node3D)
+
+public:
+    GameSession* session = nullptr;
+    /// Camera distance multiplier on top of the GBA-sized framing (mouse wheel), 0.6 .. 4.
+    float zoom = 1.f;
+    /// Force a player model (file name in assets/quaternius_characters); empty = by the save's gender.
+    std::string player_model_override;
+    /// The player's current animation (for the HUD); empty when drawn as a capsule.
+    const std::string& player_animation() const { return player_animation_; }
+
+    static float yaw(emerald::Dir d);
+
+    void _ready() override;
+    void _process(double delta) override;
+    void _unhandled_input(const godot::Ref<godot::InputEvent>& event) override;
+
+protected:
+    static void _bind_methods() {}
+
+private:
+    struct Model {
+        godot::Ref<godot::Mesh> mesh;
+        godot::Transform3D local;
+    };
+    /// One drawn person: an animated character when their sprite has a look in characters,
+    /// else a capsule with a nose. The label shows an NPC's local id.
+    struct Person {
+        godot::Node3D* root = nullptr;
+        CharacterModel* model = nullptr;
+        godot::MeshInstance3D* body = nullptr;
+        godot::Label3D* label = nullptr;
+        std::optional<CharacterLook> look;
+    };
+
+    const Model* model(const std::string& name);
+    void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
+    void build_room(const struct RoomFile& room);
+    void rebuild(const emerald::MapGrid& grid);
+    Person make_person(const std::optional<CharacterLook>& look);
+    std::optional<CharacterLook> look_for(const Presentation::Track& t) const;
+    godot::Vector3 camera_offset() const;
+
+    godot::Camera3D* camera_ = nullptr;
+    godot::Node3D* tiles_ = nullptr;
+    godot::Ref<godot::Environment> env_;
+    godot::DirectionalLight3D* sun_ = nullptr;
+    std::map<int, Person> people_;
+    int built_version_ = -1;
+    std::string player_animation_;
+    std::map<std::string, std::optional<Model>> models_;
+    std::map<std::string, godot::Ref<godot::PackedScene>> scenes_;
+};
+
+}  // namespace gba3d

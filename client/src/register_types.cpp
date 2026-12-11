@@ -5,6 +5,7 @@
 #include <godot_cpp/godot.hpp>
 
 #include "battle_transition_overlay.hpp"
+#include "character_model.hpp"
 #include "dialogue_box.hpp"
 #include "game_session.hpp"
 #include "game_window.hpp"
@@ -14,6 +15,7 @@
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
 #include "start_menu.hpp"
+#include "world_view_3d.hpp"
 
 using namespace godot;
 
@@ -30,6 +32,8 @@ void initialize(ModuleInitializationLevel level) {
     GDREGISTER_RUNTIME_CLASS(gba3d::StartMenu);
     GDREGISTER_RUNTIME_CLASS(gba3d::SaveInfoWindow);
     GDREGISTER_RUNTIME_CLASS(gba3d::BattleTransitionOverlay);
+    GDREGISTER_RUNTIME_CLASS(gba3d::CharacterModel);
+    GDREGISTER_RUNTIME_CLASS(gba3d::WorldView3D);
     GDREGISTER_RUNTIME_CLASS(gba3d::Gba3dMain);
 }
 
