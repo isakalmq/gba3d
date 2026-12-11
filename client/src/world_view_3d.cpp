@@ -85,6 +85,8 @@ Ref<BoxMesh> box(Vector3 size) {
 
 float floor_height(int elev) { return elev == 0 || elev == 15 ? 0 : (elev - 3) * 0.5f; }
 
+constexpr float HalfStep = 0.5f;   // world units per half-step of solved height: a cliff is a tile tall
+
 /// The kit's mesh for a ledge shape; each is modelled dropping south and turned by yaw.
 std::string ledge_piece(LedgeShape shape) {
     const char* name = "ledge_straight";
@@ -295,6 +297,13 @@ void WorldView3D::rebuild(const MapGrid& grid) {
     }
     env_->set_bg_color(Sky);
     const Data& d = session->data();
+    {
+        // solved heights, if this map has them and they're for the layout the buffer holds
+        const std::string& name = session->snapshot().map_name;
+        const MapHeights* mh = session->heights().map(name);
+        auto [w, h] = grid.map_bounds();
+        heights_map_ = mh && mh->width == w && mh->height == h ? name : "";
+    }
     // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
     struct Batch {
         std::string name;
@@ -314,6 +323,7 @@ void WorldView3D::rebuild(const MapGrid& grid) {
     add_batch("wall", box(Vector3(1, 1.2f, 1)), mat(Color(0.5f, 0.48f, 0.46f)));
     add_batch("water", box(Vector3(1, 0.1f, 1)), mat(Color(0.2f, 0.42f, 0.8f)));
     add_batch("door", box(Vector3(0.9f, 1.0f, 0.2f)), mat(Color(0.55f, 0.32f, 0.15f)));
+    add_batch("cliff", box(Vector3(1, 1, 1)), mat(Color(0.55f, 0.45f, 0.35f)));
     auto at = [&](const char* name) -> std::vector<Transform3D>& { return batches[index[name]].xf; };
     auto prop = [&](const std::string& name, const Transform3D& xf) {
         auto it = index.find(name);
@@ -346,22 +356,30 @@ void WorldView3D::rebuild(const MapGrid& grid) {
                 for (int i = 0; i < bw; i++) under_house.insert({f.x + i, f.y + j});
         }
     auto defined_at = [&](int x, int y) { return grid.defined(x + G::MapOffset, y + G::MapOffset); };
-    auto elevation_at = [&](int x, int y) { return grid.elevation(x + G::MapOffset, y + G::MapOffset); };
+    auto ground_of = [&](int x, int y) { return ground(grid, x, y); };
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {
             bool defined = defined_at(x, y);
             bool tree = features::is_tree_tile(grid, x, y);
             if (!defined) {
                 // outside the buffer the game draws the border block; give border trees ground to stand on
-                if (tree) at("floor_dark").push_back(translate(Vector3(x + 0.5f, -0.1f, y + 0.5f)));
+                if (tree) at("floor_dark").push_back(translate(Vector3(x + 0.5f, ground_of(x, y) - 0.1f, y + 0.5f)));
                 continue;
             }
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
             int beh = grid.behavior_at(x + G::MapOffset, y + G::MapOffset);
             auto n = d.mb_names.find(beh);
             const std::string name = n != d.mb_names.end() ? n->second : "";
-            float h = floor_height(elevation_at(x, y));
+            float h = ground_of(x, y);
             Vector3 c(x + 0.5f, h, y + 0.5f);
+            // a cliff box down to the lowest neighbour: solved heights step up by whole tiles
+            float low = h;
+            for (Dir dir : G::Dirs) {
+                auto [dx, dy] = G::vec(dir);
+                if (defined_at(x + dx, y + dy)) low = std::min(low, ground_of(x + dx, y + dy));
+            }
+            if (h - low > 0.01f)
+                at("cliff").push_back(Transform3D(Basis().scaled(Vector3(1, h - low, 1)), Vector3(c.x, (h + low) / 2 - 0.2f, c.z)));
             if (d.surfable.contains(beh)) {
                 at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
                 continue;
@@ -380,7 +398,7 @@ void WorldView3D::rebuild(const MapGrid& grid) {
 
     for (const auto& f : found) {
         int x = f.x, y = f.y;
-        float h = defined_at(x, y) ? floor_height(elevation_at(x, y)) : 0;
+        float h = ground_of(x, y);
         Vector3 centre(x + 0.5f, h, y + 0.5f);
         switch (f.kind) {
             case FeatureKind::Tree: {
@@ -407,7 +425,7 @@ void WorldView3D::rebuild(const MapGrid& grid) {
                 // May's house is Brendan's mirrored (Godot flips culling for that)
                 auto [bw, bh] = features::block_size(f.kind);
                 int front = y + bh - 1;
-                float fh = defined_at(x + bw / 2, front) ? floor_height(elevation_at(x + bw / 2, front)) : 0;
+                float fh = ground_of(x + bw / 2, front);
                 Basis basis = f.mirrored ? Basis::from_scale(Vector3(-1, 1, 1)) : Basis();
                 const char *name = "littleroot_house", *dir = LittlerootAssets;
                 if (f.kind == FeatureKind::Lab) name = "birch_lab";
@@ -446,6 +464,29 @@ void WorldView3D::rebuild(const MapGrid& grid) {
         if (b.material.is_valid()) mmi->set_material_override(b.material);
         tiles_->add_child(mmi);
     }
+}
+
+float WorldView3D::ground(const MapGrid& grid, int x, int y) const {
+    if (!heights_map_.empty()) {
+        const Heights& hs = session->heights();
+        if (auto h = hs.at(heights_map_, x, y)) return *h * HalfStep;
+        // no map covers the tile (past a corner, or a side without a connection): as high as
+        // the nearest tile of the map
+        auto [w, hh] = grid.map_bounds();
+        return *hs.at(heights_map_, std::clamp(x, 0, w - 1), std::clamp(y, 0, hh - 1)) * HalfStep;
+    }
+    int bx = x + G::MapOffset, by = y + G::MapOffset;
+    return grid.defined(bx, by) ? floor_height(grid.elevation(bx, by)) : 0;
+}
+
+float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos) const {
+    int x0 = static_cast<int>(std::floor(pos.x)), y0 = static_cast<int>(std::floor(pos.y));
+    float fx = pos.x - x0, fy = pos.y - y0;
+    auto g = [&](int x, int y) { return ground(grid, x, y); };
+    float top = g(x0, y0) + (fx > 0 ? (g(x0 + 1, y0) - g(x0, y0)) * fx : 0);
+    if (fy <= 0) return top;
+    float bottom = g(x0, y0 + 1) + (fx > 0 ? (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * fx : 0);
+    return top + (bottom - top) * fy;
 }
 
 WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look) {
@@ -525,9 +566,7 @@ void WorldView3D::_process(double delta) {
         p.root->set_visible(t.visible);
         Vector2 pos = t.at(frame);
         // rounded half to even, as the C# client did (Mathf.RoundToInt)
-        float h = grid ? floor_height(grid->elevation(static_cast<int>(std::nearbyint(pos.x)) + G::MapOffset,
-                                                      static_cast<int>(std::nearbyint(pos.y)) + G::MapOffset))
-                       : 0;
+        float h = grid ? ground_at(*grid, pos) : 0;
         // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
         // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
         p.root->set_position(Vector3(pos.x + 0.5f, h + t.hop(frame) * HopHeight, pos.y + 0.5f));
@@ -552,7 +591,7 @@ void WorldView3D::_process(double delta) {
 
     if (const auto* pl = pres.player()) {
         Vector2 a = pl->at(frame);
-        Vector3 target(a.x + 0.5f, 0.5f, a.y + 0.5f);
+        Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a) : 0), a.y + 0.5f);
         camera_->set_position(target + camera_offset() * zoom);
         camera_->look_at(target, Vector3(0, 1, 0));
     }

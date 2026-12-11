@@ -82,6 +82,7 @@ native/                 the bridge in C++20, built with the host into a static l
   src/                  memory, game data, text, map grid, ledges, map features, GBA video,
                         snapshot reader, controller, events, host loop
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py), compiled in
+  data/heights_bpee.json  every outdoor tile's solved height (tools/heights/export.py), compiled in
   tests/                doctest tests (make test): libmgba on test ROMs, the GBA screen model, the data,
                         and the real ROM (rom_tests.cpp, from states rom_states reaches by playing
                         a new game with RomPlay)
@@ -89,7 +90,7 @@ native/                 the bridge in C++20, built with the host into a static l
 client/                 the Godot client in C++ (a GDExtension, make client): views, windows, 3D layer
 godot/                  the Godot 4.7.2 project: scenes, assets, the extension's manifest
 tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid, height roles, solved heights; a tile types pane)
-tools/heights/          height solver prototype: tile heights from metatile roles (docs/height-solver.md)
+tools/heights/          height solver: tile heights from metatile roles; export.py writes native/data/heights_bpee.json (docs/height-solver.md)
 tools/build_rom.sh      builds Pokémon Emerald (US) from the pokeemerald decomp (make rom)
 tools/gen_emerald_data.py   regenerates native/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
@@ -147,6 +148,10 @@ git clone --depth 1 https://github.com/pret/pokeemerald
 git -C pokeemerald fetch --depth 1 origin symbols && git -C pokeemerald show FETCH_HEAD:pokeemerald.sym > pokeemerald.sym
 python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 ```
+
+The tile heights (`native/data/heights_bpee.json`) come from the same checkout and
+`tools/heights/roles_bpee.json`: `python3 tools/heights/export.py pokeemerald` (needs
+scipy; see [docs/height-solver.md](docs/height-solver.md)).
 
 The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the
 dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:

@@ -301,5 +301,60 @@ class RoleTableTests(unittest.TestCase):
             H.role_claims("face_q")
 
 
+def grid(*rows):
+    return H.Grid.from_rows(list(rows), LEGEND)
+
+
+def seams_between(a, b, d, ga, gb):
+    """Seams along the whole shared edge of two grids, b lying `d` (S or E) of a."""
+    if d == H.S:
+        return [H.Seam(a, x, ga.h - 1, b, x, 0, H.S) for x in range(ga.w)]
+    return [H.Seam(a, ga.w - 1, y, b, 0, y, H.E) for y in range(ga.h)]
+
+
+class SeamTests(unittest.TestCase):
+    def test_a_face_rises_onto_the_next_map(self):
+        # the south face on the lower map's top row lifts the map above it a step
+        top, bottom = grid("...", "..."), grid("^^^", "...")
+        (rt, rb), bends = H.solve_joined([top, bottom], seams_between(0, 1, H.S, top, bottom))
+        self.assertEqual(rt.rows(), ["222", "222"])
+        self.assertEqual(rb.rows(), ["000", "000"])
+        self.assertEqual(bends, [])
+
+    def test_maps_reshape_to_close_a_loop(self):
+        # four maps in a ring; one has a ledge that only has to drop if the others say so.
+        # Each map on its own drops it half a step; together they're level all round, so the
+        # ledge gives way (a preference) instead of a seam between walkable tiles
+        a, b = grid("...", "..."), grid("...", "...")
+        c, d = grid("...", "vvv", "..."), grid("...", "...", "...")
+        seams = (seams_between(0, 1, H.E, a, b) + seams_between(0, 2, H.S, a, c)
+                 + seams_between(1, 3, H.S, b, d) + seams_between(2, 3, H.E, c, d))
+        rs, bends = H.solve_joined([a, b, c, d], seams)
+        self.assertEqual(bends, [])
+        self.assertEqual({h for r in rs for h in r.heights}, {0})
+
+    def test_a_map_does_not_break_its_own_rules_to_fit(self):
+        # the lower map's face says its top row is a step up; the map beside it says level.
+        # The seam bends, not the face
+        a, b = grid("...", "^^^", "..."), grid("...", "...", "...")
+        (ra, rb), bends = H.solve_joined([a, b], seams_between(0, 1, H.E, a, b))
+        self.assertEqual(ra.bends, [])
+        self.assertEqual(ra.rows()[0][0], "2")
+        self.assertTrue(bends)
+
+
+class ExportTests(unittest.TestCase):
+    def test_seams_follow_connection_offsets(self):
+        import export as X
+        sizes = {"A": (4, 3), "B": (2, 2), "C": (3, 5)}
+        conns = {"A": [{"direction": "down", "offset": 1, "map": "B"}, {"direction": "right", "offset": -2, "map": "C"}],
+                 "B": [{"direction": "up", "offset": -1, "map": "A"}],
+                 "C": [{"direction": "left", "offset": 2, "map": "A"}]}
+        got = {(s.a, s.ax, s.ay, s.b, s.bx, s.by, s.d) for s in X.seams(["A", "B", "C"], sizes, conns)}
+        # B starts at A's x 1, below A's bottom row; C starts 2 rows above A's top: A's y 0 is C's y 2
+        self.assertEqual(got, {(0, 1, 2, 1, 0, 0, "S"), (0, 2, 2, 1, 1, 0, "S"),
+                               (0, 3, 0, 2, 0, 2, "E"), (0, 3, 1, 2, 0, 3, "E"), (0, 3, 2, 2, 0, 4, "E")})
+
+
 if __name__ == "__main__":
     unittest.main()

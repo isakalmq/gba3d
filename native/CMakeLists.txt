@@ -7,15 +7,21 @@ project(gba3d_bridge LANGUAGES C CXX)
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
-# The game's data (data/bpee.json, generated from the decomp), compiled in.
-set(GAME_DATA ${CMAKE_CURRENT_SOURCE_DIR}/data/bpee.json)
-set(GAME_DATA_CPP ${CMAKE_CURRENT_BINARY_DIR}/game_data.cpp)
-add_custom_command(
-    OUTPUT ${GAME_DATA_CPP}
-    COMMAND ${CMAKE_COMMAND} -DIN=${GAME_DATA} -DOUT=${GAME_DATA_CPP} -DNAME=bpee_json
-            -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
-    DEPENDS ${GAME_DATA} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
-)
+# The game's data, compiled in: data/bpee.json (generated from the decomp by
+# tools/gen_emerald_data.py) and data/heights_bpee.json (tools/heights/export.py).
+set(GAME_DATA_CPP)
+function(embed_data name file)
+    set(out ${CMAKE_CURRENT_BINARY_DIR}/${name}.cpp)
+    add_custom_command(
+        OUTPUT ${out}
+        COMMAND ${CMAKE_COMMAND} -DIN=${CMAKE_CURRENT_SOURCE_DIR}/data/${file} -DOUT=${out} -DNAME=${name}
+                -P ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+        DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/data/${file} ${CMAKE_CURRENT_SOURCE_DIR}/cmake/embed.cmake
+    )
+    set(GAME_DATA_CPP ${GAME_DATA_CPP} ${out} PARENT_SCOPE)
+endfunction()
+embed_data(bpee_json bpee.json)
+embed_data(bpee_heights_json heights_bpee.json)
 
 file(GLOB BRIDGE_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 add_library(bridge STATIC ${BRIDGE_SOURCES} ${ROOT}/host/gbahost.c ${GAME_DATA_CPP})

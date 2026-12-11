@@ -208,8 +208,53 @@ def _down(c: Claim) -> bool:
     return c.hi <= 0 and c.lo < 0
 
 
+def edge_terms(ca_all: dict[str, list[Claim]] | None, cb_all: dict[str, list[Claim]] | None,
+               walk_a: bool, walk_b: bool, a: int, b: int, d: str) -> list[Term]:
+    """The terms on the edge between tile a and tile b, b lying `d` (E or S) of a, from the
+    two tiles' claims (role_claims; None: unknown) and whether the player can be on them.
+    Seams between maps use this too, so a face on one map rises onto the next."""
+    terms: list[Term] = []
+    mult = WALK_FACTOR ** (walk_a + walk_b)
+
+    def add(lo, hi, kind, cost_key=None):
+        terms.append(Term(a, b, lo, hi, COST[cost_key or kind] * mult, kind))
+
+    def claim(c: Claim, flip: bool):
+        # a claim from b about a is about h[a] - h[b]: flip it onto h[b] - h[a]
+        lo, hi, pref = (-c.hi, -c.lo, -c.prefer) if flip else (c.lo, c.hi, c.prefer)
+        add(lo, hi, c.kind, "hard")
+        if c.soft_hi is not None:
+            add(*((-c.soft_hi, -c.lo) if flip else (c.lo, c.soft_hi)), c.kind + ".steep")
+        if lo != hi:
+            add(pref, pref, c.kind + ".prefer")
+
+    ca = ca_all[d] if ca_all is not None else []
+    cb = cb_all[OPP[d]] if cb_all is not None else []
+    ca, cb, ridge = _settle(ca, cb)
+    if ridge:
+        add(0, 0, "ridge")
+    strong = [(c, False) for c in ca] + [(c, True) for c in cb]
+    if strong:
+        for c, flip in strong:
+            claim(c, flip)
+    elif ridge:
+        pass                           # the ridge term is the edge's only one
+    elif ca_all is not None and cb_all is not None:
+        add(0, 0, "flat", "hard")
+    else:                              # an unknown tile: as smooth as it can be
+        add(0, 0, "smooth")
+        if ca_all is None and cb_all is None:
+            add(-1, 1, "smooth.hidden")   # a full step between two unknowns
+        add(-2, 2, "smooth.max", "hard")
+    return terms
+
+
+def grid_claims(g: Grid) -> list[dict[str, list[Claim]] | None]:
+    return [role_claims(r) if r is not None else None for r in g.roles]
+
+
 def build_terms(g: Grid) -> list[Term]:
-    claims = [role_claims(r) if r is not None else None for r in g.roles]
+    claims = grid_claims(g)
     terms: list[Term] = []
     for y in range(g.h):
         for x in range(g.w):
@@ -220,38 +265,7 @@ def build_terms(g: Grid) -> list[Term]:
                 if bx >= g.w or by >= g.h:
                     continue
                 b = g.at(bx, by)
-                mult = WALK_FACTOR ** (g.walk[a] + g.walk[b])
-
-                def add(lo, hi, kind, cost_key=None):
-                    terms.append(Term(a, b, lo, hi, COST[cost_key or kind] * mult, kind))
-
-                def claim(c: Claim, flip: bool):
-                    # a claim from b about a is about h[a] - h[b]: flip it onto h[b] - h[a]
-                    lo, hi, pref = (-c.hi, -c.lo, -c.prefer) if flip else (c.lo, c.hi, c.prefer)
-                    add(lo, hi, c.kind, "hard")
-                    if c.soft_hi is not None:
-                        add(*((-c.soft_hi, -c.lo) if flip else (c.lo, c.soft_hi)), c.kind + ".steep")
-                    if lo != hi:
-                        add(pref, pref, c.kind + ".prefer")
-
-                ca = claims[a][d] if claims[a] is not None else []
-                cb = claims[b][OPP[d]] if claims[b] is not None else []
-                ca, cb, ridge = _settle(ca, cb)
-                if ridge:
-                    add(0, 0, "ridge")
-                strong = [(c, False) for c in ca] + [(c, True) for c in cb]
-                if strong:
-                    for c, flip in strong:
-                        claim(c, flip)
-                elif ridge:
-                    pass                           # the ridge term is the edge's only one
-                elif claims[a] is not None and claims[b] is not None:
-                    add(0, 0, "flat", "hard")
-                else:                              # an unknown tile: as smooth as it can be
-                    add(0, 0, "smooth")
-                    if claims[a] is None and claims[b] is None:
-                        add(-1, 1, "smooth.hidden")   # a full step between two unknowns
-                    add(-2, 2, "smooth.max", "hard")
+                terms += edge_terms(claims[a], claims[b], g.walk[a], g.walk[b], a, b, d)
     terms += ledge_level_terms(g)
     return terms
 
@@ -343,15 +357,14 @@ class Result:
         return ["".join(digits[min(self.height(x, y), 35)] for x in range(self.grid.w)) for y in range(self.grid.h)]
 
 
-def solve(g: Grid) -> Result:
+def solve_terms(n: int, terms: list[Term]) -> list[int]:
+    """Whole half-step heights for n tiles that cost the least under `terms`."""
     try:
         from scipy.optimize import linprog
         from scipy.sparse import coo_matrix
     except ImportError as e:  # pragma: no cover
         raise SystemExit("the height solver needs scipy: pip install scipy") from e
 
-    terms = build_terms(g)
-    n = g.w * g.h
     rows, cols, vals, rhs = [], [], [], []
     cost = [EPSILON] * n
 
@@ -371,9 +384,11 @@ def solve(g: Grid) -> Result:
     res = linprog(cost, A_ub=a_ub, b_ub=rhs, bounds=(0, None), method="highs-ds")
     if res.status != 0:
         raise RuntimeError(f"height solve failed: {res.message}")
-    heights = [round(v) for v in res.x[:n]]
     assert all(abs(v - round(v)) < 1e-6 for v in res.x[:n]), "solver returned fractional heights"
+    return [round(v) for v in res.x[:n]]
 
+
+def _result(g: Grid, terms: list[Term], heights: list[int]) -> Result:
     out = Result(g, heights)
     xy = lambda i: (i % g.w, i // g.w)  # noqa: E731
     for t in terms:
@@ -385,6 +400,101 @@ def solve(g: Grid) -> Result:
                 out.bends.append(Bend(t.kind, xy(t.a), xy(t.b), d, int(off), off * t.weight))
     out.bends.sort(key=lambda b: -b.cost)
     return out
+
+
+def solve(g: Grid) -> Result:
+    terms = build_terms(g)
+    return _result(g, terms, solve_terms(g.w * g.h, terms))
+
+
+@dataclass(frozen=True)
+class Seam:
+    """Two maps that touch: tile (ax, ay) of grids[a] has tile (bx, by) of grids[b] on its
+    side `d` (E or S)."""
+    a: int
+    ax: int
+    ay: int
+    b: int
+    bx: int
+    by: int
+    d: str
+
+
+def seam_terms(grids: list[Grid], seams: list[Seam]) -> list[tuple[Seam, Term]]:
+    """The terms on each seam edge, the same as an edge inside a map would get. A term's a
+    and b are tile indices within grids[seam.a] and grids[seam.b]."""
+    claims = [grid_claims(g) for g in grids]
+    out = []
+    for s in seams:
+        ga, gb = grids[s.a], grids[s.b]
+        ia, ib = ga.at(s.ax, s.ay), gb.at(s.bx, s.by)
+        for t in edge_terms(claims[s.a][ia], claims[s.b][ib], ga.walk[ia], gb.walk[ib], ia, ib, s.d):
+            out.append((s, t))
+    return out
+
+
+SEAM_CAP = COST["hard"] / 2   # solve_joined: the most a seam term costs while a map reshapes to fit
+
+
+def solve_joined(grids: list[Grid], seams: list[Seam], sweeps: int = 2) -> tuple[list[Result], list[tuple[Seam, Bend]]]:
+    """Solve maps that touch so their heights agree where they meet, as if they were one
+    map with the seam edges' terms joining them (the same terms an edge inside a map gets).
+    Solving them all as one linear program is far too slow for the whole overworld, so:
+     1. each map is solved on its own;
+     2. each is raised as a whole by the number of half-steps that bends the terms on its
+        seams least (a small solve with one height per map);
+     3. `sweeps` times, each map is solved again with the tiles beside it on the other
+        side of its seams held where they are, so it can reshape to fit them (a ledge
+        drops nothing, unknown ground rises) where maps form a loop whose heights don't add
+        up when each is shaped on its own. Seam terms cost at most SEAM_CAP here, less than
+        any hard term inside a map: a map gives way only where that's cheap, so a
+        neighbour that's wrong (badly classified) doesn't bend it.
+    Heights end with the lowest tile at 0. Returns each map's result and the bent seam
+    terms, each with its seam."""
+    own = [build_terms(g) for g in grids]
+    results = [_result(g, own[i], solve_terms(g.w * g.h, own[i])) for i, g in enumerate(grids)]
+    terms = seam_terms(grids, seams)
+    shift_terms = []
+    for s, t in terms:
+        # h_b + s_b - (h_a + s_a) in [lo, hi]  <=>  s_b - s_a in [lo - d, hi - d]
+        d = results[s.b].heights[t.b] - results[s.a].heights[t.a]
+        shift_terms.append(Term(s.a, s.b, t.lo - d, t.hi - d, t.weight, t.kind))
+    shift = solve_terms(len(grids), shift_terms) if shift_terms else [0] * len(grids)
+    for r, k in zip(results, shift):
+        r.heights = [h + k for h in r.heights]
+    for _ in range(sweeps if seams else 0):
+        for i, g in enumerate(grids):
+            n = g.w * g.h
+            ref, extra, local = n, {}, list(own[i])
+            for s, t in terms:
+                if s.a == i == s.b:
+                    continue
+                if s.a == i:
+                    k = (s.b, t.b)
+                    v = extra.setdefault(k, n + 1 + len(extra))
+                    local.append(Term(t.a, v, t.lo, t.hi, min(t.weight, SEAM_CAP), t.kind))
+                elif s.b == i:
+                    k = (s.a, t.a)
+                    v = extra.setdefault(k, n + 1 + len(extra))
+                    local.append(Term(v, t.b, t.lo, t.hi, min(t.weight, SEAM_CAP), t.kind))
+            if not extra:
+                continue
+            for (j, tile), v in extra.items():   # hold the neighbours' tiles: h[v] - h[ref] = their height
+                hj = results[j].heights[tile]
+                local.append(Term(ref, v, hj, hj, COST["hard"] * 1000, "pin"))
+            hs = solve_terms(n + 1 + len(extra), local)
+            results[i] = _result(g, own[i], [h - hs[ref] for h in hs[:n]])
+    low = min((min(r.heights) for r in results if r.heights), default=0)
+    for r in results:
+        r.heights = [h - low for h in r.heights]
+    bends = []
+    for s, t in terms:
+        d = results[s.b].heights[t.b] - results[s.a].heights[t.a]
+        off = max(t.lo - d, d - t.hi, 0)
+        if off and t.kind not in ("smooth", "corner.prefer"):
+            bends.append((s, Bend(t.kind, (s.ax, s.ay), (s.bx, s.by), d, int(off), off * t.weight)))
+    bends.sort(key=lambda sb: -sb[1].cost)
+    return results, bends
 
 
 # -- from a ROM map -------------------------------------------------------------------------

@@ -14,6 +14,9 @@
 // grid version changes), people from Presentation tracks.
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
+// The ground's height is the tile's solved height (emerald::Heights, half a unit per
+// half-step) on maps that have one, with a plain cliff box wherever a tile stands above a
+// neighbour; elsewhere it comes from the game's elevation.
 #pragma once
 
 #include <map>
@@ -83,6 +86,12 @@ private:
     Person make_person(const std::optional<CharacterLook>& look);
     std::optional<CharacterLook> look_for(const Presentation::Track& t) const;
     godot::Vector3 camera_offset() const;
+    /// How high the ground of tile (x, y) (map coordinates) stands: its solved height where
+    /// the map has them (heights_map_), else from the game's elevation.
+    float ground(const emerald::MapGrid& grid, int x, int y) const;
+    /// The ground under a point between tiles (tile coordinates, as tracks give them),
+    /// blended between the tiles around it, so people walk smoothly up and down.
+    float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos) const;
 
     godot::Camera3D* camera_ = nullptr;
     godot::Node3D* tiles_ = nullptr;
@@ -90,6 +99,8 @@ private:
     godot::DirectionalLight3D* sun_ = nullptr;
     std::map<int, Person> people_;
     int built_version_ = -1;
+    /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
+    std::string heights_map_;
     std::string player_animation_;
     std::map<std::string, std::optional<Model>> models_;
     std::map<std::string, godot::Ref<godot::PackedScene>> scenes_;

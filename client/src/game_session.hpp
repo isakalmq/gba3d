@@ -14,6 +14,7 @@
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/node.hpp>
 
+#include "heights.hpp"
 #include "host.hpp"
 #include "presentation.hpp"
 #include "window_style.hpp"
@@ -36,6 +37,8 @@ public:
 
     emerald::Host& host() { return *host_; }
     const emerald::Data& data() const;
+    /// Every outdoor tile's solved height (native/data/heights_bpee.json).
+    const emerald::Heights& heights() const;
     const emerald::Snapshot& snapshot() const { return *host_->snapshot(); }
     const emerald::MapGrid* grid() const { return host_->grid().get(); }
     const Presentation& presentation() const { return presentation_; }
