@@ -94,6 +94,9 @@ Changing maps is drawn the way the GBA shows it:
 To add 3D content, work in `WorldView3D` (`client/src/world_view_3d.cpp`): tiles come from
 the `MapGrid` (rebuilt when `Host::grid_version()` changes, i.e. on map load or a runtime
 tile change), and people come from the Presentation's tracks (`gfx_id` says which character).
+On maps with solved heights the ground, cliffs and mountains are one mesh the bridge's
+`build_terrain` makes from them, drawn with `assets/terrain/terrain.gdshader`
+([height-solver.md](height-solver.md#exported-heights)); other maps use boxes.
 
 ## Dialogue
 

@@ -16,6 +16,22 @@ Dir direction(const std::string& s) {
     throw std::runtime_error("bad connection direction " + s);
 }
 
+Colour colour(const std::string& hex) {
+    if (hex.size() != 7 || hex[0] != '#') throw std::runtime_error("bad colour " + hex);
+    auto byte = [&](int i) { return std::stoi(hex.substr(static_cast<size_t>(i), 2), nullptr, 16) / 255.f; };
+    return {byte(1), byte(3), byte(5)};
+}
+
+TerrainStyle::Shape shape(const std::string& s) {
+    using S = TerrainStyle::Shape;
+    if (s == "creased") return S::Creased;
+    if (s == "strata") return S::Strata;
+    if (s == "rounded") return S::Rounded;
+    if (s == "jagged") return S::Jagged;
+    if (s == "smooth") return S::Smooth;
+    throw std::runtime_error("bad terrain shape " + s);
+}
+
 int digit(char c) {
     if (c >= '0' && c <= '9') return c - '0';
     if (c >= 'a' && c <= 'z') return c - 'a' + 10;
@@ -29,18 +45,42 @@ Heights Heights::parse(std::string_view text) {
     auto root = nlohmann::json::parse(text.begin(), text.end());
     Heights out;
     out.game_code = root.at("game_code").get<std::string>();
+    for (const auto& v : root.at("styles")) {
+        TerrainStyle st;
+        st.name = v.at("name").get<std::string>();
+        st.shape = shape(v.at("shape").get<std::string>());
+        st.steepness = v.value("steepness", st.steepness);
+        st.relief = v.value("relief", st.relief);
+        st.detail = v.value("detail", st.detail);
+        st.bands = v.value("bands", st.bands);
+        const auto& c = v.at("colors");
+        st.top = colour(c.at("top").get<std::string>());
+        st.lip = colour(c.at("lip").get<std::string>());
+        st.face = colour(c.at("face").get<std::string>());
+        st.crease = colour(c.at("crease").get<std::string>());
+        out.styles.push_back(std::move(st));
+    }
     for (auto& [name, v] : root.at("maps").items()) {
         MapHeights m;
         m.width = v.at("width").get<int>();
         m.height = v.at("height").get<int>();
         const auto& rows = v.at("rows");
-        if (static_cast<int>(rows.size()) != m.height) throw std::runtime_error(name + ": wrong number of rows");
-        m.heights.reserve(static_cast<size_t>(m.width * m.height));
-        for (const auto& r : rows) {
-            auto row = r.get<std::string>();
-            if (static_cast<int>(row.size()) != m.width) throw std::runtime_error(name + ": a row of the wrong width");
-            for (char c : row) m.heights.push_back(static_cast<uint8_t>(digit(c)));
-        }
+        auto read_rows = [&](const nlohmann::json& rs, std::vector<uint8_t>& into, const char* what) {
+            if (static_cast<int>(rs.size()) != m.height) throw std::runtime_error(name + ": wrong number of " + what);
+            for (const auto& r : rs) {
+                auto row = r.get<std::string>();
+                if (static_cast<int>(row.size()) != m.width) throw std::runtime_error(name + ": a row of " + what + " of the wrong width");
+                for (char c : row) into.push_back(static_cast<uint8_t>(digit(c)));
+            }
+        };
+        read_rows(rows, m.heights, "rows");
+        read_rows(v.at("style_rows"), m.styles, "style_rows");
+        for (const auto& c : v.at("ground_colors")) m.ground_colours.push_back(colour(c.get<std::string>()));
+        read_rows(v.at("ground_rows"), m.ground, "ground_rows");
+        for (auto s : m.styles)
+            if (s >= out.styles.size()) throw std::runtime_error(name + ": a tile's style is out of range");
+        for (auto g : m.ground)
+            if (g >= m.ground_colours.size()) throw std::runtime_error(name + ": a tile's ground colour is out of range");
         for (const auto& c : v.at("connections"))
             m.connections.push_back({direction(c.at("direction").get<std::string>()), c.at("offset").get<int>(),
                                      c.at("map").get<std::string>()});
@@ -54,10 +94,10 @@ const MapHeights* Heights::map(const std::string& name) const {
     return it == maps.end() ? nullptr : &it->second;
 }
 
-std::optional<int> Heights::at(const std::string& name, int x, int y) const {
+std::optional<std::tuple<const MapHeights*, int, int>> Heights::resolve(const std::string& name, int x, int y) const {
     const MapHeights* m = map(name);
     if (!m) return std::nullopt;
-    if (m->inside(x, y)) return m->at(x, y);
+    if (m->inside(x, y)) return std::tuple{m, x, y};
     Dir side = y >= m->height ? Dir::South : y < 0 ? Dir::North : x >= m->width ? Dir::East : Dir::West;
     for (const auto& c : m->connections) {
         if (c.direction != side) continue;
@@ -71,9 +111,30 @@ std::optional<int> Heights::at(const std::string& name, int x, int y) const {
             case Dir::West: ox = x + o->width, oy = y - c.offset; break;
             default: break;
         }
-        if (o->inside(ox, oy)) return o->at(ox, oy);
+        if (o->inside(ox, oy)) return std::tuple{o, ox, oy};
     }
     return std::nullopt;
+}
+
+std::optional<int> Heights::at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    if (!r) return std::nullopt;
+    auto [m, mx, my] = *r;
+    return m->at(mx, my);
+}
+
+std::optional<int> Heights::style_at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    if (!r) return std::nullopt;
+    auto [m, mx, my] = *r;
+    return m->style(mx, my);
+}
+
+std::optional<Colour> Heights::ground_at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    if (!r) return std::nullopt;
+    auto [m, mx, my] = *r;
+    return m->ground_colours[static_cast<size_t>(m->ground_colour(mx, my))];
 }
 
 }  // namespace emerald

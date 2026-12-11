@@ -32,6 +32,7 @@
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 
 #include "characters.hpp"
 #include "data.hpp"
@@ -101,6 +102,7 @@ private:
     int built_version_ = -1;
     /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
     std::string heights_map_;
+    godot::Ref<godot::ShaderMaterial> terrain_material_;   // the terrain's (assets/terrain)
     std::string player_animation_;
     std::map<std::string, std::optional<Model>> models_;
     std::map<std::string, godot::Ref<godot::PackedScene>> scenes_;

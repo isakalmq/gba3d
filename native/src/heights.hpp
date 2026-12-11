@@ -2,18 +2,37 @@
 // docs/height-solver.md) and compiled in from native/data/heights_<game>.json. Heights are
 // in half-steps: a cliff (a south face row) is a step, two half-steps; a ledge is mostly half
 // a step. Maps that touch share one scale, so heights agree across their seams. Only maps
-// the generator covered (the outdoor ones) have heights.
+// the generator covered (the outdoor ones) have heights. Each tile also has a terrain style:
+// how its cliffs and rock look in 3D (terrain.hpp builds them), and a ground colour.
 #pragma once
 
 #include <map>
 #include <optional>
 #include <string>
 #include <string_view>
+#include <tuple>
 #include <vector>
 
 #include "data.hpp"
 
 namespace emerald {
+
+struct Colour {
+    float r = 0, g = 0, b = 0;
+};
+
+/// One look of cliffs and rock (tools/heights/styles_<game>.json; colours sampled from the
+/// game's graphics of the style's cliff metatiles).
+struct TerrainStyle {
+    enum class Shape { Creased, Strata, Rounded, Jagged, Smooth };
+    std::string name;
+    Shape shape = Shape::Creased;
+    float steepness = 1.5f;   // 1: a slope across the whole tile; higher: a steeper face with shelves above and below
+    float relief = 0.15f;     // how far the rock's creases, bands or lumps stand out, in tiles
+    float detail = 2.5f;      // their frequency, per tile
+    int bands = 0;            // strata per world unit of height
+    Colour top, lip, face, crease;
+};
 
 struct MapHeights {
     struct Connection {
@@ -23,10 +42,17 @@ struct MapHeights {
     };
     int width = 0, height = 0;
     std::vector<uint8_t> heights;    // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
+    std::vector<uint8_t> styles;     // row-major, an index into Heights::styles
+    std::vector<uint8_t> ground;     // row-major, an index into ground_colours
+    /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a
+    /// tree's or a flower's tile takes the ground's around it).
+    std::vector<Colour> ground_colours;
     std::vector<Connection> connections;
 
     bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < width && y < height; }
     int at(int x, int y) const { return heights[static_cast<size_t>(y) * width + x]; }
+    int style(int x, int y) const { return styles[static_cast<size_t>(y) * width + x]; }
+    int ground_colour(int x, int y) const { return ground[static_cast<size_t>(y) * width + x]; }
 };
 
 class Heights {
@@ -36,6 +62,7 @@ public:
     static Heights parse(std::string_view json);
 
     std::string game_code;
+    std::vector<TerrainStyle> styles;
     std::map<std::string, MapHeights> maps;   // by map name, as Data::maps names them
 
     const MapHeights* map(const std::string& name) const;
@@ -46,6 +73,14 @@ public:
     /// a tile no map covers (the corners past two edges, or beyond a side without a
     /// connection).
     std::optional<int> at(const std::string& map, int x, int y) const;
+    /// The terrain style of tile (x, y) (an index into styles), found the same way.
+    std::optional<int> style_at(const std::string& map, int x, int y) const;
+    /// The ground colour of tile (x, y), found the same way.
+    std::optional<Colour> ground_at(const std::string& map, int x, int y) const;
+
+private:
+    /// The map and tile that (x, y) of `map` is, across a connection if it's past the edge.
+    std::optional<std::tuple<const MapHeights*, int, int>> resolve(const std::string& map, int x, int y) const;
 };
 
 }  // namespace emerald

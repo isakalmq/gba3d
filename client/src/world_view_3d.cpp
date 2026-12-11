@@ -7,6 +7,7 @@
 
 #include <nlohmann/json.hpp>
 
+#include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/capsule_mesh.hpp>
 #include <godot_cpp/classes/file_access.hpp>
@@ -15,6 +16,8 @@
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 #include <godot_cpp/classes/plane_mesh.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
+#include <godot_cpp/classes/shader.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -26,6 +29,7 @@
 #include "game_session.hpp"
 #include "map_features.hpp"
 #include "map_view_2d.hpp"
+#include "terrain.hpp"
 
 using namespace godot;
 using namespace emerald;
@@ -68,12 +72,53 @@ const char *LittlerootAssets = "res://assets/littleroot/", *OverworldAssets = "r
 // -- rooms: interiors modelled piece by piece (tools/blender/interior)
 const char* InteriorAssets = "res://assets/interior/";
 
+const char* TerrainShader = "res://assets/terrain/terrain.gdshader";
+/// Ground colours (sRGB) where the heights have none: past the maps, in the border.
+const Colour Ground{0.45f, 0.62f, 0.38f}, BorderGround{0.3f, 0.45f, 0.26f};
+
 Ref<StandardMaterial3D> mat(Color c) {
     Ref<StandardMaterial3D> m;
     m.instantiate();
     m->set_albedo(c);
     m->set_roughness(0.9f);
     return m;
+}
+
+/// The terrain mesh as Godot's: its shader (assets/terrain) reads the rock's detail
+/// attributes from UV and UV2.
+Ref<ArrayMesh> terrain_mesh(const TerrainMesh& t) {
+    size_t n = t.vertex_count();
+    PackedVector3Array pos, nrm;
+    PackedColorArray col;
+    PackedVector2Array uv, uv2;
+    PackedInt32Array idx;
+    pos.resize(static_cast<int64_t>(n));
+    nrm.resize(static_cast<int64_t>(n));
+    col.resize(static_cast<int64_t>(n));
+    uv.resize(static_cast<int64_t>(n));
+    uv2.resize(static_cast<int64_t>(n));
+    for (size_t i = 0; i < n; i++) {
+        auto k = static_cast<int64_t>(i);
+        pos.set(k, Vector3(t.positions[i * 3], t.positions[i * 3 + 1], t.positions[i * 3 + 2]));
+        nrm.set(k, Vector3(t.normals[i * 3], t.normals[i * 3 + 1], t.normals[i * 3 + 2]));
+        col.set(k, Color(t.colours[i * 3], t.colours[i * 3 + 1], t.colours[i * 3 + 2]));
+        uv.set(k, Vector2(t.attributes[i * 4], t.attributes[i * 4 + 1]));
+        uv2.set(k, Vector2(t.attributes[i * 4 + 2], t.attributes[i * 4 + 3]));
+    }
+    idx.resize(static_cast<int64_t>(t.indices.size()));
+    for (size_t i = 0; i < t.indices.size(); i++) idx.set(static_cast<int64_t>(i), static_cast<int32_t>(t.indices[i]));
+    Array arrays;
+    arrays.resize(Mesh::ARRAY_MAX);
+    arrays[Mesh::ARRAY_VERTEX] = pos;
+    arrays[Mesh::ARRAY_NORMAL] = nrm;
+    arrays[Mesh::ARRAY_COLOR] = col;
+    arrays[Mesh::ARRAY_TEX_UV] = uv;
+    arrays[Mesh::ARRAY_TEX_UV2] = uv2;
+    arrays[Mesh::ARRAY_INDEX] = idx;
+    Ref<ArrayMesh> mesh;
+    mesh.instantiate();
+    if (n) mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+    return mesh;
 }
 
 Ref<BoxMesh> box(Vector3 size) {
@@ -357,13 +402,25 @@ void WorldView3D::rebuild(const MapGrid& grid) {
         }
     auto defined_at = [&](int x, int y) { return grid.defined(x + G::MapOffset, y + G::MapOffset); };
     auto ground_of = [&](int x, int y) { return ground(grid, x, y); };
+    // with solved heights the ground is one terrain mesh (terrain.hpp) instead of boxes
+    const bool terrain = !heights_map_.empty();
+    TerrainInput tin;
+    if (terrain) {
+        tin.x0 = x0, tin.y0 = y0, tin.width = x1 - x0, tin.height = y1 - y0;
+        tin.tiles.resize(static_cast<size_t>(tin.width) * tin.height);
+        tin.styles = &session->heights().styles;
+    }
+    auto terrain_tile = [&](int x, int y) -> TerrainTile& {
+        return tin.tiles[static_cast<size_t>(y - y0) * tin.width + (x - x0)];
+    };
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {
             bool defined = defined_at(x, y);
             bool tree = features::is_tree_tile(grid, x, y);
             if (!defined) {
                 // outside the buffer the game draws the border block; give border trees ground to stand on
-                if (tree) at("floor_dark").push_back(translate(Vector3(x + 0.5f, ground_of(x, y) - 0.1f, y + 0.5f)));
+                if (tree && terrain) terrain_tile(x, y) = {TerrainTile::Kind::Flat, ground_of(x, y), 0, BorderGround};
+                else if (tree) at("floor_dark").push_back(translate(Vector3(x + 0.5f, ground_of(x, y) - 0.1f, y + 0.5f)));
                 continue;
             }
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
@@ -372,6 +429,33 @@ void WorldView3D::rebuild(const MapGrid& grid) {
             const std::string name = n != d.mb_names.end() ? n->second : "";
             float h = ground_of(x, y);
             Vector3 c(x + 0.5f, h, y + 0.5f);
+            bool blocked = grid.collision(x + G::MapOffset, y + G::MapOffset) != 0;
+            bool modelled = tree || features::is_sign_tile(grid, x, y) || under_house.contains({x, y}) || ledges.contains({x, y});
+            if (terrain) {
+                // blocked ground (rock, trees, a waterfall) is the terrain's to shape; where
+                // people stand, signs, houses and ledges stay level
+                using K = TerrainTile::Kind;
+                const Heights& hs = session->heights();
+                TerrainTile& t = terrain_tile(x, y);
+                t.kind = d.surfable.contains(beh)                                        ? K::Water
+                         : name == "MB_WATERFALL" || (blocked && !modelled) || tree ? K::Free
+                                                                                          : K::Flat;
+                t.height = h;
+                t.style = hs.style_at(heights_map_, x, y).value_or(0);
+                Colour g = hs.ground_at(heights_map_, x, y).value_or(inside ? Ground : BorderGround);
+                t.top = g;
+                if (t.kind == K::Water) {
+                    at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
+                    continue;
+                }
+                if (modelled || t.kind == K::Free) continue;   // dressed below, or terrain
+                if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
+                else if (features::is_plain_grass(grid, x, y) && hash(x, y, 7) < 0.12f) {
+                    Vector3 p = c + Vector3(hash(x, y, 8) - 0.5f, 0, hash(x, y, 9) - 0.5f) * 0.6f;
+                    prop(GrassTuft, place(p, hash(x, y, 11) * Tau, 1.4f));
+                }
+                continue;
+            }
             // a cliff box down to the lowest neighbour: solved heights step up by whole tiles
             float low = h;
             for (Dir dir : G::Dirs) {
@@ -385,16 +469,27 @@ void WorldView3D::rebuild(const MapGrid& grid) {
                 continue;
             }
             at(inside ? "floor" : "floor_dark").push_back(translate(c + Vector3(0, -0.1f, 0)));
-            if (tree || features::is_sign_tile(grid, x, y) || under_house.contains({x, y}) || ledges.contains({x, y}))
-                continue;   // dressed below
+            if (modelled) continue;   // dressed below
             if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
-            else if (grid.collision(x + G::MapOffset, y + G::MapOffset) != 0) at("wall").push_back(translate(c + Vector3(0, 0.6f, 0)));
+            else if (blocked) at("wall").push_back(translate(c + Vector3(0, 0.6f, 0)));
             else if (features::is_plain_grass(grid, x, y) && hash(x, y, 7) < 0.12f) {
                 // a little greenery on plain grass
                 Vector3 p = c + Vector3(hash(x, y, 8) - 0.5f, 0, hash(x, y, 9) - 0.5f) * 0.6f;
                 prop(GrassTuft, place(p, hash(x, y, 11) * Tau, 1.4f));
             }
         }
+
+    if (terrain) {
+        if (terrain_material_.is_null()) {
+            terrain_material_.instantiate();
+            terrain_material_->set_shader(ResourceLoader::get_singleton()->load(TerrainShader));
+        }
+        auto* mi = memnew(MeshInstance3D);
+        mi->set_name("terrain");
+        mi->set_mesh(terrain_mesh(build_terrain(tin)));
+        mi->set_material_override(terrain_material_);
+        tiles_->add_child(mi);
+    }
 
     for (const auto& f : found) {
         int x = f.x, y = f.y;

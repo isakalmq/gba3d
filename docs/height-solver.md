@@ -195,12 +195,61 @@ row of digits per tile row (`0-9`, `a-z`, `A-Z`: up to 61 half-steps) and its
 connections, so a lookup past the map's edge can read the next map, as the game's map
 buffer does. `emerald::Heights::at(map, x, y)` does that lookup.
 
+**Terrain styles and colours.** The file also says how each tile's rock looks, so the 3D
+view can draw mountains of different kinds. `tools/heights/styles_bpee.json` (edited by
+hand) names the styles and gives each a shape and a few numbers:
+
+| shape | looks like | Emerald |
+|---|---|---|
+| `creased` | rock with crevices running down it | the general mountains (Routes 111, 112, 120, ...) |
+| `strata` | horizontal bands, a groove at the foot of each | Fallarbor's and Route 114's layered cliffs |
+| `rounded` | soft lumps | the ash-covered hills around Route 113 |
+| `jagged` | sharp ridges and deep crevices | Lavaridge and Mt Chimney |
+| `smooth` | streaks falling down it | waterfalls |
+
+`steepness` is how sharply a slope turns from its foot to its top, `relief` how far the
+shape pushes the surface, `detail` how fine its crevices are and `bands` how many strata
+a cliff has. Which style a tile gets: the map's own overrides (a tile, then a metatile),
+then the tile's behaviour (`MB_WATERFALL`), then its tileset's metatile ranges, then the
+tileset's default, then the table's default. A new kind of mountain is a new entry here;
+a second game gets its own table.
+
+Colours come from the game's graphics (`tilegfx.py` reads the decomp's tiles and
+palettes): for each style, the pixels of its cliff metatiles (the `face_`, `side_`,
+`corner_`, `lip_` and `door_` roles), grass and water left out, give its `crease` (the
+darkest), `face` (the upper middle), `lip` (the brightest) and `top` (the commonest lip
+colour); `colors` in the table overrides any of them. Every tile also gets a ground
+colour, its metatile's commonest pixel; blocked tiles without a cliff role (trees,
+rocks) take the commonest colour of the walkable ground around them, so the terrain under
+a forest reads as grass. A map stores its ground colours as a palette of up to 62 and a
+digit per tile. `Heights::style_at` and `Heights::ground_at` look them up, across
+connections as `at` does.
+
 **In the 3D view.** `WorldView3D` uses the solved heights when the current map has them
 (and its size matches the buffer's): a tile's ground stands half a unit per half-step,
-so a cliff is one tile tall, and a plain cliff box fills the drop to the lowest
-neighbour. People and the camera follow the ground, blended between tiles while they
-move. Maps without heights still use the game's elevation. This is a first version:
-ledge pieces still assume level ground on both sides, and faces aren't modelled.
+so a cliff is one tile tall. People and the camera follow the ground, blended between
+tiles while they move. Maps without heights still use the game's elevation and boxes.
+
+The ground is one mesh, made on the fly by `emerald::build_terrain` (`native/src/terrain.hpp`,
+no Godot in it) each time the view rebuilds the map:
+
+- tiles people stand on (and signs, ledges, houses' plots) are level quads at their height;
+- blocked tiles (rock, trees, waterfalls) are *free*: each corner takes the highest tile
+  meeting there, and the tile blends between its corners along its style's steepness, so
+  a cliff face rises across the blocked tile below the higher ground, where the GBA draws
+  its rock, and a mountain of many blocked tiles becomes one hill;
+- the slope is then roughened by the style's shape, pushed sideways along the downhill
+  direction so the cliff tops and feet stay where the heights put them;
+- where two tiles don't blend (level ground beside a free tile, water, another style)
+  the higher rim is rounded off and a wall closes the drop.
+
+Slopes are coloured with the style's face and crease colours, rims with its lip, and
+level parts with the tile's ground colour. `godot/assets/terrain/terrain.gdshader` adds
+each shape's fine detail per pixel (crevices, bands, blotches, falling streaks).
+
+Still to do: blocked tiles that aren't rock (fences, boulders) are drawn as level ground
+on these maps, ledge pieces still assume level ground on both sides, and Route 114's
+ash hills and other tilesets without roles come out flat.
 
 ## Sources
 

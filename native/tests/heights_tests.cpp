@@ -20,14 +20,17 @@ const Heights& shipped() {
 }
 
 /// A 3x2 map, MID, with a map on each side: digits are the tiles' heights.
-const char* Cross = R"({"game_code": "TEST", "maps": {
-  "MID":   {"width": 3, "height": 2, "rows": ["012", "345"], "connections": [
+const char* Cross = R"({"game_code": "TEST",
+  "styles": [{"name": "rock", "shape": "creased", "colors": {"top": "#ff0000", "lip": "#00ff00", "face": "#0000ff", "crease": "#000000"}},
+             {"name": "strata", "shape": "strata", "bands": 3, "colors": {"top": "#ffffff", "lip": "#ffffff", "face": "#ffffff", "crease": "#ffffff"}}],
+  "maps": {
+  "MID":   {"width": 3, "height": 2, "rows": ["012", "345"], "style_rows": ["000", "011"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["000", "011"], "connections": [
               {"direction": "up", "offset": 1, "map": "NORTH"}, {"direction": "down", "offset": -1, "map": "SOUTH"},
               {"direction": "left", "offset": 0, "map": "WEST"}, {"direction": "right", "offset": 1, "map": "EAST"}]},
-  "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "connections": []},
-  "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "connections": []},
-  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "connections": []},
-  "EAST":  {"width": 1, "height": 1, "rows": ["Z"], "connections": []}}})";
+  "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "connections": []},
+  "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "style_rows": ["0000"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["0000"], "connections": []},
+  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "connections": []},
+  "EAST":  {"width": 1, "height": 1, "rows": ["Z"], "style_rows": ["1"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["1"], "connections": []}}})";
 
 }  // namespace
 
@@ -51,6 +54,21 @@ TEST_CASE("heights are read across each connection") {
     CHECK(h.at("MID", 3, 0) == std::nullopt);
     CHECK(h.at("MID", -1, -1) == std::nullopt);   // past two edges
     CHECK(h.at("NOWHERE", 0, 0) == std::nullopt);
+    // styles are found the same way
+    CHECK(h.style_at("MID", 2, 1) == 1);
+    CHECK(h.style_at("MID", 3, 1) == 1);    // EAST's only tile
+    CHECK(h.style_at("MID", 2, -1) == 1);   // NORTH's (1, 1)
+    CHECK(h.style_at("MID", 1, -1) == 0);   // NORTH's (0, 1)
+    CHECK(h.style_at("MID", 3, 0) == std::nullopt);
+    REQUIRE(h.ground_at("MID", 2, 1));
+    CHECK(h.ground_at("MID", 2, 1)->r == 1.f);
+    CHECK(h.ground_at("MID", 2, 1)->g == doctest::Approx(0.5f).epsilon(0.01));
+    CHECK(h.ground_at("MID", 0, 0)->r == 0.f);
+    REQUIRE(h.styles.size() == 2);
+    CHECK(h.styles[0].top.r == 1.f);
+    CHECK(h.styles[0].face.b == 1.f);
+    CHECK(h.styles[1].shape == TerrainStyle::Shape::Strata);
+    CHECK(h.styles[1].bands == 3);
 }
 
 TEST_CASE("the shipped heights cover the outdoor maps") {
