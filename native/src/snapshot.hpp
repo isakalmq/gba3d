@@ -1,0 +1,141 @@
+// A semantic snapshot of Emerald's state, read from memory once per frame. Struct offsets
+// come from the pokeemerald decomp. Coordinates are map coordinates (as in the decomp's
+// map.json), not +7 buffer coords.
+#pragma once
+
+#include <cstdint>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include "data.hpp"
+#include "gba_video.hpp"
+#include "memory.hpp"
+
+namespace emerald {
+
+/// Who may act, and which intents make sense. Exactly one per frame.
+enum class Mode : int {
+    Overworld,   // player has control (moves with raw input); face/interact accepted
+    Script,      // dialogue or cutscene; only text/menu intents accepted
+    Menu,        // a menu over the frozen overworld (the start menu); choose accepted
+    Direct,      // bikes etc.: raw d-pad passthrough, client mirrors
+    Screen,      // battle, menus, title...: show the GBA screen, raw buttons
+    Transition,  // warps, fades, map loads: nothing accepted, wait
+};
+
+const char* mode_name(Mode m);
+
+struct ObjectInfo {
+    int slot, local_id, gfx_id;
+    std::string gfx;
+    int x, y, prev_x, prev_y, elevation;
+    Dir facing, movement_dir;
+    int movement_type, trainer_type;
+    bool moving, invisible, offscreen, is_player;
+    bool jumping = false;   // mid ledge jump (see read_object)
+};
+
+struct PlayerInfo {
+    int x, y, elevation;
+    Dir facing;
+    int flags;
+    bool on_bike, surfing;
+    bool moving;            // mid-step between tiles (tileTransitionState != 0)
+    bool turning;           // turning in place (runningState == TURN_DIRECTION)
+    int behavior;           // metatile behavior under the player
+    bool has_running_shoes;
+    int object_slot;
+    int gender = 0;         // gPlayerAvatar.gender: 0 = MALE (Brendan), 1 = FEMALE (May)
+    bool running = false;   // the step in progress (or the last one) is a run, not a walk
+};
+
+/// A field message: `full` is the whole message, `shown` what the game has printed of it so
+/// far (pages separated by a blank line, scrolled lines by a newline). `waiting`: the printer
+/// stopped for A/B at a page or scroll prompt.
+struct TextInfo {
+    std::string full, shown;
+    bool printing = false, waiting = false;
+
+    /// What the message box holds now: the last `lines` lines of the page being printed. Gen 3
+    /// field message boxes hold two lines; a scroll prompt pushes the top one out. While
+    /// waiting at a prompt, the page before it.
+    std::string box(int lines = 2) const { return text_box(shown, waiting, lines); }
+    static std::string text_box(const std::string& shown, bool waiting, int lines);
+};
+
+/// An open menu: kind is "yesno", "multichoice" or "start"; the cursor runs from min to max.
+/// Items are the options' labels where the bridge knows them.
+struct MenuInfo {
+    std::string kind;
+    int cursor = 0, min = 0, max = 0;
+    std::vector<std::string> items;
+};
+
+struct SaveInfoRow {
+    std::string label, value;
+};
+
+/// The info window a save dialog shows next to its question.
+struct SaveInfo {
+    std::string location;
+    std::vector<SaveInfoRow> rows;
+    int gender = 0;
+};
+
+struct BattleInfo {
+    uint32_t type_flags;
+    int outcome, action_cursor, move_cursor;
+};
+
+/// How map coordinates moved when the map changed by a connection: new = old + (dx, dy).
+struct MapShift {
+    int dx, dy;
+};
+
+struct Snapshot {
+    uint32_t frame = 0;
+    Mode mode = Mode::Screen;
+    std::string screen;
+    int map_group = 0, map_num = 0;
+    std::string map_name;
+    std::optional<PlayerInfo> player;
+    std::vector<ObjectInfo> objects;
+    std::optional<TextInfo> text;
+    std::optional<MenuInfo> menu;
+    std::optional<BattleInfo> battle;
+    bool field_locked = false, script_running = false, fading = false;
+    int map_layout_id = 0;
+    std::vector<std::string> tasks;
+    /// The overworld is loaded and running (or a battle's transition still shows the field):
+    /// the map buffer and the objects belong to map_group/map_num.
+    bool map_loaded = false;
+    /// Set on the frame the player walked across a map connection into another map.
+    std::optional<MapShift> map_shift;
+    /// The game's screen fade, for views to mirror over their own picture.
+    ScreenFade fade;
+    /// The window frame the player chose in the options menu, from 0.
+    int window_frame = 0;
+    /// The save dialog's info window, while it's shown.
+    std::optional<SaveInfo> save_info;
+    /// While the game reworks the field's picture (a battle transition's main effect).
+    std::shared_ptr<const FieldComposite> field_composite;
+    /// The field as the reader last saw it untouched; carried from snapshot to snapshot.
+    std::shared_ptr<const FieldReference> field_reference;
+};
+
+/// Whether the game had finished its work for the frame when the frame ended (gMain.intrCheck).
+bool frame_finished(Memory& mem, const Data& d);
+
+/// Whether the dialogue frame is on BG0.
+bool dialogue_frame_shown(Memory& mem, const Data& d);
+
+/// The snapshot of the game now. `prev`, the previous snapshot if the game ran on from it,
+/// is needed for what describes a change (map_shift) and what carries over.
+Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame = 0, const Snapshot* prev = nullptr);
+
+/// The snapshot as JSON (without the field composite and reference).
+std::string snapshot_json(const Snapshot& s);
+
+}  // namespace emerald

@@ -11,11 +11,15 @@ into button presses. Battles and menus fall back to showing the GBA screen.
 ![3D layer with the 2D view as a minimap](docs/godot-3d.png)
 
 ```
-Godot client (C#)                         Emerald.Bridge (C#)                       libmgba
+Godot client (C++)                   the bridge (C++)                              libmgba
  2D view / 3D layer  ── raw keys + intents ──►  Controller -> keys ──────────►  one frame
         ▲                                                                          │
         └──── Presentation ◄── events ◄── Snapshot ◄── memory (pokeemerald symbols) ┘
 ```
+
+The bridge is C++20 (`native/`), and so is the Godot client, a GDExtension (`client/`) that
+links the bridge and the emulator host in directly. It runs on Godot's standard build; there
+is no C# left.
 
 - Design of the bridge (contract, modes, intents, map grid):
   [docs/emerald-bridge.md](docs/emerald-bridge.md)
@@ -24,20 +28,29 @@ Godot client (C#)                         Emerald.Bridge (C#)                   
 
 ## Quick start
 
-Requirements: `libmgba-dev` (mGBA 0.10+), .NET 8 SDK, and Godot 4.7.2 (.NET build).
+Requirements: `libmgba-dev` (mGBA 0.10+), a C++20 compiler, CMake 3.24+ and Ninja, and
+Godot 4.7.2 (the standard build). Building the ROM from the decomp also needs git, a C
+compiler, `libpng-dev` and `binutils-arm-none-eabi`.
 
 ```bash
-sudo apt install libmgba-dev dotnet-sdk-8.0
-make host                                    # host/libgbahost.so
-make godot GODOT=godot                       # import assets + build the C# (once, and after pulling)
-make test                                    # C# bridge tests
-godot --path godot                           # the demo (a built-in fake game, no ROM)
-godot --path godot -- --rom emerald.gba --save emerald.sav --3d
+sudo apt install libmgba-dev build-essential cmake ninja-build libpng-dev binutils-arm-none-eabi
+make rom                                     # build/emerald.gba, built from the pret decomp
+make client                                  # godot/bin: the client (the first build fetches godot-cpp)
+make godot GODOT=godot                       # import assets (once, and after pulling)
+godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
+make test                                    # the bridge tests (doctest), most of them on the real ROM
 ```
 
+`make rom` (`tools/build_rom.sh`) clones the [pret decomp](https://github.com/pret/pokeemerald)
+and its compiler at pinned commits into `build/rom-src`, builds the game and checks it matches
+the retail Pokémon Emerald (US) ROM's SHA-1. The ROM is never committed (`build/` is ignored).
+The real-ROM tests (`native/tests/rom_tests.cpp`) use it, and fail without it; their first run plays a new game
+from boot to cache the states they start from in `build/rom-states`, which takes about half a
+minute. `make test TEST_ARGS=-ts=core,video,data` runs only the tests that need no ROM.
+
 Use your Godot command for `GODOT=` (e.g. `godot-4`). Without the `make godot` step,
-running from the terminal fails with "Cannot instantiate C# script ... Main.cs", because
-Godot only builds C# and imports models from the editor or when asked to. Tested with
+running from the terminal fails ("Cannot get class 'Gba3dMain'"), because Godot only
+registers the extension and imports models from the editor or when asked to. Tested with
 Godot 4.7.2.
 
 Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
@@ -45,34 +58,44 @@ game. Right-click an NPC next to you to talk, Space advances text and 0–9 answ
 F3 switches between 2D and 3D (mouse wheel zooms), F5/F9 save/load a state, and Tab
 toggles 4× speed.
 
-Using the bridge directly:
+Using the bridge directly (C++, linking the `bridge` library from `native/CMakeLists.txt`):
 
-```csharp
-using Emerald.Bridge;
-
-using var host = EmeraldHost.Open("emerald.gba");
+```cpp
+gh* emu = gh_open("emerald.gba", nullptr);               // host/gbahost.h
+emerald::MgbaCore core(emu);
+auto data = emerald::Data::parse(emerald::bpee_json);    // game_data.hpp
+emerald::Host host(core, data);
 for (int i = 0; i < 32; i++)
-    host.Step(Keys.Right);                       // each Step is one GBA frame; holding Right walks
-var talk = host.RunIntent(Intent.Interact(3));   // NPC 3 must be next to the player: turn, press A
-var s = host.Snapshot;                           // s.Player, s.Objects, s.Text, s.Menu, s.Mode ...
+    host.step(emerald::keys::Right);                     // each step is one GBA frame; holding Right walks
+auto talk = host.submit(emerald::Intent::interact(3));   // NPC 3 must be next to the player: turn, press A
+while (!talk->finished()) host.step();
+auto& s = *host.snapshot();                              // s.player, s.objects, s.text, s.menu, s.mode ...
 ```
 
-The ROM isn't included. Without one, everything runs against `FakeEmerald`, which lays
-out memory exactly like the real game and simulates enough of the overworld to test the
-bridge.
+The ROM isn't included: build it with `make rom`, or bring your own.
 
 ## Layout
 
 ```
-host/                   libgbahost.so: flat C API over libmgba (stepping, memory, savestates)
-bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, events, host, fake game
-  data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
-bridge.tests/           xUnit tests (fake game, plus libmgba on the test ROM)
-godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
+host/                   gbahost.c: flat C API over libmgba (stepping, memory, savestates)
+native/                 the bridge in C++20, built with the host into a static library (CMakeLists.txt)
+  src/                  memory, game data, text, map grid, ledges, map features, GBA video,
+                        snapshot reader, controller, events, host loop
+  data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py), compiled in
+  tests/                doctest tests (make test): libmgba on test ROMs, the GBA screen model, the data,
+                        and the real ROM (rom_tests.cpp, from states rom_states reaches by playing
+                        a new game with RomPlay)
+  third_party/          nlohmann/json, doctest
+client/                 the Godot client in C++ (a GDExtension, make client): views, windows, 3D layer
+godot/                  the Godot 4.7.2 project: scenes, assets, the extension's manifest
 tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid, height roles, solved heights; a tile types pane)
 tools/heights/          height solver prototype: tile heights from metatile roles (docs/height-solver.md)
-tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
+tools/build_rom.sh      builds Pokémon Emerald (US) from the pokeemerald decomp (make rom)
+tools/gen_emerald_data.py   regenerates native/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
+tools/extract_sprites.py    overworld sprite sheets of a map's characters from the decomp (build/sprites)
+tools/comfy_batch.py        sprites -> 3D models through a running ComfyUI and its "pixel art to 3d" workflow (build/comfy)
+tools/comfy_post.py         texture clean-up for those models in headless Blender (run by comfy_batch.py --post)
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
   nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers
@@ -115,7 +138,7 @@ standard library; its tests:
 
 ## Regenerating the Emerald data
 
-`bridge/data/bpee.json` holds only addresses, enum values, map and object names, and the
+`native/data/bpee.json` holds only addresses, enum values, map and object names, and the
 text encoding. It comes from the [pret/pokeemerald](https://github.com/pret/pokeemerald)
 decomp and the `pokeemerald.sym` pret publishes on that repository's `symbols` branch:
 
@@ -130,6 +153,13 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
 `python3 tools/gen_window_styles.py pokeemerald` (needs Pillow).
 
 ## Credits
+
+- JSON for the native bridge: [nlohmann/json](https://github.com/nlohmann/json) 3.11.3 by
+  Niels Lohmann, MIT (`native/third_party/nlohmann/json.hpp`).
+- The bridge's tests: [doctest](https://github.com/doctest/doctest) 2.4.11 by Viktor
+  Kirilov, MIT (`native/third_party/doctest/`).
+- The client's bindings: [godot-cpp](https://github.com/godotengine/godot-cpp), MIT, fetched
+  at build time.
 
 - 3D grass models (tall grass, bushes, tufts): the
   [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) by Kenney, CC0

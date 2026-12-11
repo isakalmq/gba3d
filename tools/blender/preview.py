@@ -22,7 +22,7 @@ PLAYER_GLB = os.path.join(ASSETS, "quaternius_characters", "Casual2_Male.glb")
 # the models' colours are scaled for the game's brighter light; undo that here
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "littleroot_house.py")) as f:
     GAME_EXPOSURE = float(re.search(r"^GAME_EXPOSURE = ([0-9.]+)", f.read(), re.M).group(1))
-# Brendan's colours from godot/src/Characters.cs
+# Brendan's colours from client/src/characters.cpp
 PLAYER_COLOURS = {"Skin": 0xEDBA99, "Hair": 0xE0E0DB, "Shirt": 0xC72921, "Pants": 0x292933, "Belt": 0x1F1F1F}
 
 

@@ -1,0 +1,93 @@
+// Builds the client and switches between views.
+//
+//   2d (default): the simple top-down view fills the stage.
+//   3d:           the 3D layer fills the stage and the 2D view becomes a minimap on top.
+//   In SCREEN mode (battles, menus, title) the GBA screen covers the stage in either view.
+//   The game's screen fades (warps, scripts) are mirrored over the stage.
+//
+// Command line (after `--`):
+//   --rom PATH [--save PATH] [--state PATH]   run a ROM
+//   --3d [--zoom F]                           start in the 3D view (zoom: camera distance, mouse wheel)
+//   --no-minimap                              hide the 2D minimap in the 3D view (F2 toggles)
+//   --portrait                                stack the view above the GBA screen, for vertical video (F4 toggles)
+//   --player-model NAME                       force a player model from assets/quaternius_characters
+//   --window-frame N                          draw windows with frame N (1-20 in Emerald) instead of the game's option
+//   --intents "hold:right,40;interact:1;text;choose:0;wait:60"   scripted input (tests, screenshots)
+//   --frames N  --screenshot PATH             quit after N frames, saving a screenshot
+//   --seed N                                  seed the random numbers (NPCs' idle animations), for repeatable screenshots
+#pragma once
+
+#include <deque>
+#include <map>
+#include <memory>
+#include <string>
+
+#include <godot_cpp/classes/box_container.hpp>
+#include <godot_cpp/classes/color_rect.hpp>
+#include <godot_cpp/classes/control.hpp>
+#include <godot_cpp/classes/sub_viewport_container.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/node.hpp>
+#include <godot_cpp/classes/texture_rect.hpp>
+#include <godot_cpp/classes/v_box_container.hpp>
+
+#include "controller.hpp"
+
+namespace gba3d {
+
+class GameSession;
+class MapView2D;
+class GbaScreen;
+class Hud;
+class WorldView3D;
+
+class Gba3dMain : public godot::Node {
+    GDCLASS(Gba3dMain, godot::Node)
+
+public:
+    std::string view_name() const { return use3d_ ? "3d" : "2d"; }
+    std::string player_animation() const;
+
+    void _ready() override;
+    void _process(double delta) override;
+    void _physics_process(double delta) override;
+    void _unhandled_input(const godot::Ref<godot::InputEvent>& event) override;
+
+    /// Landscape: the stage beside the GBA screen and the HUD. Portrait: the stage on top and
+    /// the GBA screen full-width underneath it (no HUD), for filming vertical video.
+    void set_portrait(bool portrait);
+    /// Switch between the 2D view and the 3D layer.
+    void set_view(bool use3d);
+
+protected:
+    static void _bind_methods();
+
+private:
+    void run_script();
+    void finish();
+    void save_screenshot();
+
+    GameSession* session_ = nullptr;
+    godot::BoxContainer* root_ = nullptr;
+    godot::Control* stage_ = nullptr;
+    MapView2D* map_ = nullptr;
+    godot::TextureRect* big_screen_ = nullptr;
+    godot::ColorRect* backdrop_ = nullptr;
+    godot::ColorRect* fade_ = nullptr;
+    godot::VBoxContainer* side_ = nullptr;
+    GbaScreen* gba_ = nullptr;
+    Hud* hud_ = nullptr;
+    godot::Control* view3d_ = nullptr;
+    WorldView3D* world_ = nullptr;
+    bool use3d_ = false, portrait_ = false, hide_minimap_ = false;
+    float zoom_ = 1.f;
+    std::string player_model_;
+
+    std::deque<std::string> script_;
+    std::shared_ptr<emerald::Intent> script_intent_;
+    int script_wait_ = 0, script_hold_ = 0;
+    int frames_left_ = -1;
+    std::string screenshot_;
+};
+
+}  // namespace gba3d

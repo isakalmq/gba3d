@@ -1,0 +1,593 @@
+#include "world_view_3d.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <set>
+#include <vector>
+
+#include <nlohmann/json.hpp>
+
+#include <godot_cpp/classes/box_mesh.hpp>
+#include <godot_cpp/classes/capsule_mesh.hpp>
+#include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/input_event_mouse_button.hpp>
+#include <godot_cpp/classes/multi_mesh.hpp>
+#include <godot_cpp/classes/multi_mesh_instance3d.hpp>
+#include <godot_cpp/classes/plane_mesh.hpp>
+#include <godot_cpp/classes/resource_loader.hpp>
+#include <godot_cpp/classes/standard_material3d.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/world_environment.hpp>
+#include <godot_cpp/core/math.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+
+#include "character_model.hpp"
+#include "game_session.hpp"
+#include "map_features.hpp"
+#include "map_view_2d.hpp"
+
+using namespace godot;
+using namespace emerald;
+
+namespace gba3d {
+
+namespace {
+
+/// Sun and ambient light, the same indoors and out. At this level surfaces come out at about
+/// the GBA's colours (the models' colours are scaled by GAME_EXPOSURE for it): set on the floor
+/// and rug of Brendan's room and checked on Littleroot's lab roof and trees.
+constexpr float Pi = static_cast<float>(Math::PI), Tau = static_cast<float>(Math::TAU);
+
+constexpr float SunEnergy = 0.47f, AmbientEnergy = 0.5f;
+const Color Sky(0.55f, 0.72f, 0.9f);
+
+/// Camera tilt below the horizon; the GBA is top-down, so fairly steep.
+constexpr float CameraPitchDeg = 60.f;
+constexpr float HopHeight = 0.75f;
+constexpr float CameraFovDeg = 40.f;
+/// The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.
+constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
+
+/// Our trees are modelled at their size in tiles (a canopy 2.1 across); forests stand 2 tiles
+/// apart, so they are drawn at about that size, with a small jitter (0.92-1.02), which keeps
+/// their canopies closed.
+constexpr float TreeScale = 0.97f, TreeScaleJitter = 0.1f, FlowerScaleJitter = 0.1f;
+
+// -- props: our overworld models (tools/blender/overworld) and, for grass, the Kenney Nature
+//    Kit (CC0, see assets/kenney_nature/License.txt). Names are paths under assets/.
+const char* Assets = "res://assets/";
+// two looks of our tree (tools/blender/nature), mixed at random; overworld/tree, the older
+// General-tileset tree, is no longer drawn
+const char* TreeModels[] = {"nature/tree", "nature/tree_b"};
+const char *FlowerModel = "overworld/flowers", *SignModel = "overworld/sign";
+const char *GrassTuft = "kenney_nature/grass", *TallGrass = "kenney_nature/grass_large", *TallGrassBush = "kenney_nature/plant_bush";
+
+// -- buildings: whole scenes, few per map (a mirrored house needs its own instance)
+const char *LittlerootAssets = "res://assets/littleroot/", *OverworldAssets = "res://assets/overworld/";
+// -- rooms: interiors modelled piece by piece (tools/blender/interior)
+const char* InteriorAssets = "res://assets/interior/";
+
+Ref<StandardMaterial3D> mat(Color c) {
+    Ref<StandardMaterial3D> m;
+    m.instantiate();
+    m->set_albedo(c);
+    m->set_roughness(0.9f);
+    return m;
+}
+
+Ref<BoxMesh> box(Vector3 size) {
+    Ref<BoxMesh> b;
+    b.instantiate();
+    b->set_size(size);
+    return b;
+}
+
+float floor_height(int elev) { return elev == 0 || elev == 15 ? 0 : (elev - 3) * 0.5f; }
+
+/// The kit's mesh for a ledge shape; each is modelled dropping south and turned by yaw.
+std::string ledge_piece(LedgeShape shape) {
+    const char* name = "ledge_straight";
+    switch (shape) {
+        case LedgeShape::EndLeft: name = "ledge_end_left"; break;
+        case LedgeShape::EndRight: name = "ledge_end_right"; break;
+        case LedgeShape::Single: name = "ledge_single"; break;
+        case LedgeShape::OuterCorner: name = "ledge_corner_outer"; break;
+        case LedgeShape::InnerCorner: name = "ledge_corner_inner"; break;
+        default: break;
+    }
+    return std::string("overworld/ledges#") + name;
+}
+
+/// Stable pseudo-random value in [0, 1) per tile and salt, so props don't reshuffle on rebuild.
+float hash(int x, int y, int salt) {
+    // unsigned, so the products wrap (as the C# client's unchecked ints did)
+    uint32_t h = static_cast<uint32_t>(x) * 73856093u ^ static_cast<uint32_t>(y) * 19349663u ^ static_cast<uint32_t>(salt) * 83492791u;
+    h ^= h >> 13;
+    h *= 0x5bd1e995;
+    h ^= h >> 15;
+    return (h & 0xFFFFFF) / static_cast<float>(0x1000000);
+}
+
+Transform3D place(Vector3 at, float yaw, float scale) {
+    return Transform3D(Basis(Vector3(0, 1, 0), yaw).scaled(Vector3(scale, scale, scale)), at);
+}
+
+std::optional<std::pair<Ref<Mesh>, Transform3D>> find_mesh(Node* node, const Transform3D& parent, const String& named) {
+    auto* n3 = Object::cast_to<Node3D>(node);
+    Transform3D xf = n3 ? parent * n3->get_transform() : parent;
+    if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid() && (named.is_empty() || node->get_name() == StringName(named)))
+        return std::pair(mi->get_mesh(), xf);
+    for (int i = 0; i < node->get_child_count(); i++)
+        if (auto r = find_mesh(node->get_child(i), xf, named)) return r;
+    return std::nullopt;
+}
+
+String gstr(const std::string& s) { return String::utf8(s.c_str()); }
+
+}  // namespace
+
+struct RoomPiece {
+    std::string name;
+    Vector3 position;
+    float yaw = 0;
+    /// Uniform scale about the piece's origin (optional; 1 when absent).
+    float scale = 1.f;
+};
+
+/// The room's baked floor shading (room.py): a greyscale image multiplied over the floor
+/// rectangle [x0, z0] .. [x1, z1], just above it.
+struct FloorShade {
+    std::string image;
+    std::vector<float> rect;
+    float height = 0;
+};
+
+struct RoomFile {
+    std::string map;
+    std::vector<RoomPiece> pieces;
+    std::optional<FloorShade> floor_shade;
+};
+
+namespace {
+
+/// The room file for a map (named by the bridge's map name), or none: most maps have none and
+/// are drawn from their tiles.
+std::optional<RoomFile> load_room(const std::string& map) {
+    String path = String(InteriorAssets) + "rooms/" + gstr(map) + ".json";
+    if (!FileAccess::file_exists(path)) return std::nullopt;
+    try {
+        auto j = nlohmann::json::parse(FileAccess::get_file_as_string(path).utf8().get_data());
+        RoomFile room;
+        room.map = j.value("map", "");
+        const auto pieces = j.value("pieces", nlohmann::json::array());
+        for (const auto& p : pieces) {
+            RoomPiece piece;
+            piece.name = p.at("name").get<std::string>();
+            const auto& pos = p.at("position");
+            piece.position = Vector3(pos.at(0).get<float>(), pos.at(1).get<float>(), pos.at(2).get<float>());
+            piece.yaw = p.value("yaw", 0.f);
+            piece.scale = p.value("scale", 1.f);
+            room.pieces.push_back(std::move(piece));
+        }
+        if (j.contains("floor_shade") && j["floor_shade"].is_object()) {
+            const auto& fs = j["floor_shade"];
+            room.floor_shade = FloorShade{fs.value("image", ""), fs.value("rect", std::vector<float>{}), fs.value("height", 0.f)};
+        }
+        return room;
+    } catch (const nlohmann::json::exception& e) {
+        UtilityFunctions::push_warning("room file ", path, ": ", e.what());
+        return std::nullopt;
+    }
+}
+
+}  // namespace
+
+float WorldView3D::yaw(Dir d) {
+    switch (d) {
+        case Dir::North: return Pi;
+        case Dir::East: return Pi / 2;
+        case Dir::West: return -Pi / 2;
+        default: return 0;
+    }
+}
+
+void WorldView3D::_ready() {
+    camera_ = memnew(Camera3D);
+    camera_->set_fov(CameraFovDeg);
+    camera_->set_current(true);
+    add_child(camera_);
+    sun_ = memnew(DirectionalLight3D);
+    // Soft sun: dim and a little warm, with lighter, blurred shadows.
+    sun_->set_rotation_degrees(Vector3(-55, 35, 0));
+    sun_->set_param(Light3D::PARAM_ENERGY, SunEnergy);
+    sun_->set_color(Color(1.f, 0.97f, 0.9f));
+    sun_->set_shadow(true);
+    sun_->set_param(Light3D::PARAM_SHADOW_OPACITY, 0.6f);
+    sun_->set_param(Light3D::PARAM_SHADOW_BLUR, 2.f);
+    add_child(sun_);
+    env_.instantiate();
+    env_->set_background(Environment::BG_COLOR);
+    env_->set_bg_color(Sky);
+    env_->set_ambient_source(Environment::AMBIENT_SOURCE_COLOR);
+    env_->set_ambient_light_color(Color(0.6f, 0.62f, 0.7f));
+    env_->set_ambient_light_energy(AmbientEnergy);
+    env_->set_tonemapper(Environment::TONE_MAPPER_FILMIC);
+    auto* we = memnew(WorldEnvironment);
+    we->set_environment(env_);
+    add_child(we);
+    tiles_ = memnew(Node3D);
+    tiles_->set_name("Tiles");
+    add_child(tiles_);
+}
+
+const WorldView3D::Model* WorldView3D::model(const std::string& name) {
+    if (auto it = models_.find(name); it != models_.end()) return it->second ? &*it->second : nullptr;
+    std::optional<Model> m;
+    auto hash_at = name.find('#');
+    String path = String(Assets) + gstr(hash_at == std::string::npos ? name : name.substr(0, hash_at)) + ".glb";
+    if (ResourceLoader::get_singleton()->exists(path)) {
+        Ref<PackedScene> scene = ResourceLoader::get_singleton()->load(path);
+        if (scene.is_valid()) {
+            Node* root = scene->instantiate();
+            String named = hash_at == std::string::npos ? String() : gstr(name.substr(hash_at + 1));
+            if (auto found = find_mesh(root, Transform3D(), named)) m = Model{found->first, found->second};
+            memdelete(root);
+        }
+    }
+    if (!m) UtilityFunctions::push_warning("model ", gstr(name), " not found");
+    auto& slot = models_[name] = m;
+    return slot ? &*slot : nullptr;
+}
+
+void WorldView3D::place_scene(const std::string& name, const Transform3D& xf, const char* dir) {
+    String path = String(dir) + gstr(name) + ".glb";
+    std::string key = path.utf8().get_data();
+    auto it = scenes_.find(key);
+    if (it == scenes_.end()) {
+        Ref<PackedScene> s;
+        if (ResourceLoader::get_singleton()->exists(path)) s = ResourceLoader::get_singleton()->load(path);
+        if (s.is_null()) UtilityFunctions::push_warning("model ", gstr(name), " not found");
+        it = scenes_.emplace(key, s).first;
+    }
+    if (it->second.is_null()) return;
+    auto* node = Object::cast_to<Node3D>(it->second->instantiate());
+    if (!node) return;
+    node->set_transform(xf);
+    tiles_->add_child(node);
+}
+
+void WorldView3D::build_room(const RoomFile& room) {
+    // Room coordinates are map coordinates: tile (x, y) spans [x, x+1] x [y, y+1], as for the
+    // tiles, so the pieces need no offset.
+    for (const auto& p : room.pieces) place_scene(p.name, place(p.position, Math::deg_to_rad(p.yaw), p.scale), InteriorAssets);
+    if (room.floor_shade && room.floor_shade->rect.size() == 4 &&
+        ResourceLoader::get_singleton()->exists(String(InteriorAssets) + "rooms/" + gstr(room.floor_shade->image))) {
+        // contact shadows and wear, as the GBA draws them into its floor tiles; Godot's
+        // Compatibility renderer has no ambient occlusion of its own
+        const auto& fs = *room.floor_shade;
+        float x0 = fs.rect[0], z0 = fs.rect[1], x1 = fs.rect[2], z1 = fs.rect[3];
+        Ref<PlaneMesh> plane;
+        plane.instantiate();
+        plane->set_size(Vector2(x1 - x0, z1 - z0));
+        Ref<StandardMaterial3D> m;
+        m.instantiate();
+        m->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, ResourceLoader::get_singleton()->load(String(InteriorAssets) + "rooms/" + gstr(fs.image)));
+        m->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
+        m->set_blend_mode(BaseMaterial3D::BLEND_MODE_MUL);
+        auto* mi = memnew(MeshInstance3D);
+        mi->set_name("FloorShade");
+        mi->set_mesh(plane);
+        mi->set_position(Vector3((x0 + x1) / 2, fs.height, (z0 + z1) / 2));
+        mi->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+        mi->set_material_override(m);
+        tiles_->add_child(mi);
+    }
+}
+
+void WorldView3D::rebuild(const MapGrid& grid) {
+    for (int i = 0; i < tiles_->get_child_count(); i++) tiles_->get_child(i)->queue_free();
+    // a modelled room replaces the tiles; around it is the dark of the indoor border
+    if (auto room = load_room(session->snapshot().map_name)) {
+        env_->set_bg_color(Color(0, 0, 0));
+        build_room(*room);
+        return;
+    }
+    env_->set_bg_color(Sky);
+    const Data& d = session->data();
+    // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
+    struct Batch {
+        std::string name;
+        Ref<Mesh> mesh;
+        Ref<Material> material;
+        Transform3D local;   // the prop's place within its model
+        std::vector<Transform3D> xf;
+    };
+    std::vector<Batch> batches;
+    std::map<std::string, size_t> index;
+    auto add_batch = [&](const std::string& name, Ref<Mesh> mesh, Ref<Material> material, Transform3D local = Transform3D()) {
+        index[name] = batches.size();
+        batches.push_back({name, mesh, material, local, {}});
+    };
+    add_batch("floor", box(Vector3(1, 0.2f, 1)), mat(Color(0.33f, 0.5f, 0.26f)));
+    add_batch("floor_dark", box(Vector3(1, 0.2f, 1)), mat(Color(0.24f, 0.38f, 0.2f)));
+    add_batch("wall", box(Vector3(1, 1.2f, 1)), mat(Color(0.5f, 0.48f, 0.46f)));
+    add_batch("water", box(Vector3(1, 0.1f, 1)), mat(Color(0.2f, 0.42f, 0.8f)));
+    add_batch("door", box(Vector3(0.9f, 1.0f, 0.2f)), mat(Color(0.55f, 0.32f, 0.15f)));
+    auto at = [&](const char* name) -> std::vector<Transform3D>& { return batches[index[name]].xf; };
+    auto prop = [&](const std::string& name, const Transform3D& xf) {
+        auto it = index.find(name);
+        if (it == index.end()) {
+            const Model* m = model(name);
+            if (!m) return;
+            add_batch(name, m->mesh, Ref<Material>(), m->local);
+            it = index.find(name);
+        }
+        Batch& b = batches[it->second];
+        b.xf.push_back(xf * b.local);
+    };
+    auto translate = [](Vector3 v) { return Transform3D(Basis(), v); };
+
+    auto [mw, mh] = grid.map_bounds();
+    constexpr int Margin = 6;   // border forest drawn beyond the map buffer
+    int x0 = -G::MapOffset - Margin, y0 = -G::MapOffset - Margin;
+    int x1 = mw + G::MapOffset + 1 + Margin, y1 = mh + G::MapOffset + Margin;
+    auto found = features::find(grid, Margin);
+    // tiles a building model stands on, its roof row included: no boxes or tufts there
+    std::set<std::pair<int, int>> under_house;
+    // ledge tiles: a ridge piece instead of a wall box (dressed below)
+    std::set<std::pair<int, int>> ledges;
+    for (const auto& f : found)
+        if (f.kind == FeatureKind::Ledge) ledges.insert({f.x, f.y});
+    for (const auto& f : found)
+        if (features::is_building(f.kind)) {
+            auto [bw, bh] = features::block_size(f.kind);
+            for (int j = 0; j < bh; j++)
+                for (int i = 0; i < bw; i++) under_house.insert({f.x + i, f.y + j});
+        }
+    auto defined_at = [&](int x, int y) { return grid.defined(x + G::MapOffset, y + G::MapOffset); };
+    auto elevation_at = [&](int x, int y) { return grid.elevation(x + G::MapOffset, y + G::MapOffset); };
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++) {
+            bool defined = defined_at(x, y);
+            bool tree = features::is_tree_tile(grid, x, y);
+            if (!defined) {
+                // outside the buffer the game draws the border block; give border trees ground to stand on
+                if (tree) at("floor_dark").push_back(translate(Vector3(x + 0.5f, -0.1f, y + 0.5f)));
+                continue;
+            }
+            bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
+            int beh = grid.behavior_at(x + G::MapOffset, y + G::MapOffset);
+            auto n = d.mb_names.find(beh);
+            const std::string name = n != d.mb_names.end() ? n->second : "";
+            float h = floor_height(elevation_at(x, y));
+            Vector3 c(x + 0.5f, h, y + 0.5f);
+            if (d.surfable.contains(beh)) {
+                at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
+                continue;
+            }
+            at(inside ? "floor" : "floor_dark").push_back(translate(c + Vector3(0, -0.1f, 0)));
+            if (tree || features::is_sign_tile(grid, x, y) || under_house.contains({x, y}) || ledges.contains({x, y}))
+                continue;   // dressed below
+            if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
+            else if (grid.collision(x + G::MapOffset, y + G::MapOffset) != 0) at("wall").push_back(translate(c + Vector3(0, 0.6f, 0)));
+            else if (features::is_plain_grass(grid, x, y) && hash(x, y, 7) < 0.12f) {
+                // a little greenery on plain grass
+                Vector3 p = c + Vector3(hash(x, y, 8) - 0.5f, 0, hash(x, y, 9) - 0.5f) * 0.6f;
+                prop(GrassTuft, place(p, hash(x, y, 11) * Tau, 1.4f));
+            }
+        }
+
+    for (const auto& f : found) {
+        int x = f.x, y = f.y;
+        float h = defined_at(x, y) ? floor_height(elevation_at(x, y)) : 0;
+        Vector3 centre(x + 0.5f, h, y + 0.5f);
+        switch (f.kind) {
+            case FeatureKind::Tree: {
+                // a GBA tree is 2x2 tiles; stand it between the two trunk tiles, slightly back,
+                // one of the two looks, at any turn (it is round) and a slightly varied size
+                Vector3 p(x + 1.f + (hash(x, y, 1) - 0.5f) * 0.1f, h, y + 0.35f);
+                prop(TreeModels[hash(x, y, 2) < 0.5f ? 0 : 1],
+                     place(p, hash(x, y, 3) * Tau, TreeScale + (hash(x, y, 4) - 0.5f) * TreeScaleJitter));
+                break;
+            }
+            case FeatureKind::Flowers:
+                // one clump per tile, turned at random so a bed doesn't repeat
+                prop(FlowerModel, place(centre, hash(x, y, 50) * Tau, 1.f + (hash(x, y, 51) - 0.5f) * FlowerScaleJitter));
+                break;
+            case FeatureKind::Sign:
+                prop(SignModel, place(centre, 0, 1.f));   // modelled facing south (+Z), towards the camera
+                break;
+            case FeatureKind::House:
+            case FeatureKind::Lab:
+            case FeatureKind::PokemonCenter:
+            case FeatureKind::Mart:
+            case FeatureKind::OldaleHouse: {
+                // the model's origin is the middle of the building rows, below the roof row;
+                // May's house is Brendan's mirrored (Godot flips culling for that)
+                auto [bw, bh] = features::block_size(f.kind);
+                int front = y + bh - 1;
+                float fh = defined_at(x + bw / 2, front) ? floor_height(elevation_at(x + bw / 2, front)) : 0;
+                Basis basis = f.mirrored ? Basis::from_scale(Vector3(-1, 1, 1)) : Basis();
+                const char *name = "littleroot_house", *dir = LittlerootAssets;
+                if (f.kind == FeatureKind::Lab) name = "birch_lab";
+                else if (f.kind == FeatureKind::PokemonCenter) name = "pokemon_center", dir = OverworldAssets;
+                else if (f.kind == FeatureKind::Mart) name = "poke_mart", dir = OverworldAssets;
+                else if (f.kind == FeatureKind::OldaleHouse) name = "oldale_house", dir = OverworldAssets;
+                place_scene(name, Transform3D(basis, Vector3(x + bw / 2.f, fh, y + (bh + 1) / 2.f)), dir);
+                break;
+            }
+            case FeatureKind::Ledge:
+                // the kit's pieces stand on the tile's centre and drop south; turn them to the ledge's drop
+                prop(ledge_piece(f.ledge), Transform3D(Basis(Vector3(0, 1, 0), yaw(f.facing)), centre));
+                break;
+            case FeatureKind::TallGrass:
+                for (int i = 0; i < 3; i++) {
+                    Vector3 p = centre + Vector3(hash(x, y, 60 + i) - 0.5f, 0, hash(x, y, 70 + i) - 0.5f) * 0.6f;
+                    prop(i == 0 ? TallGrassBush : TallGrass, place(p, hash(x, y, 80 + i) * Tau, 2.0f));
+                }
+                break;
+        }
+    }
+
+    for (const auto& b : batches) {
+        if (b.xf.empty()) continue;
+        Ref<MultiMesh> mm;
+        mm.instantiate();
+        mm->set_transform_format(MultiMesh::TRANSFORM_3D);
+        mm->set_mesh(b.mesh);
+        mm->set_instance_count(static_cast<int>(b.xf.size()));
+        for (size_t i = 0; i < b.xf.size(); i++) mm->set_instance_transform(static_cast<int>(i), b.xf[i]);
+        auto* mmi = memnew(MultiMeshInstance3D);
+        std::string name = b.name;
+        std::replace(name.begin(), name.end(), '/', '_');
+        mmi->set_name(gstr(name));
+        mmi->set_multimesh(mm);
+        if (b.material.is_valid()) mmi->set_material_override(b.material);
+        tiles_->add_child(mmi);
+    }
+}
+
+WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look) {
+    Person p;
+    p.root = memnew(Node3D);
+    p.look = look;
+    if (look) {
+        auto* m = memnew(CharacterModel);
+        if (m->load(*look)) {
+            p.model = m;
+            p.root->add_child(m);
+        } else memdelete(m);
+    }
+    if (!p.model) {
+        Ref<CapsuleMesh> capsule;
+        capsule.instantiate();
+        capsule->set_radius(0.3f);
+        capsule->set_height(1.0f);
+        p.body = memnew(MeshInstance3D);
+        p.body->set_mesh(capsule);
+        p.body->set_position(Vector3(0, 0.5f, 0));
+        auto* nose = memnew(MeshInstance3D);
+        nose->set_mesh(box(Vector3(0.15f, 0.15f, 0.25f)));
+        nose->set_position(Vector3(0, 0.75f, 0.3f));
+        nose->set_material_override(mat(Color(0, 0, 0)));
+        p.root->add_child(p.body);
+        p.root->add_child(nose);
+    }
+    float top = p.model ? look->height : 1.0f;
+    p.label = memnew(Label3D);
+    p.label->set_position(Vector3(0, top + 0.3f, 0));
+    p.label->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);
+    p.label->set_font_size(48);
+    p.label->set_pixel_size(0.006f);
+    p.root->add_child(p.label);
+    add_child(p.root);
+    return p;
+}
+
+std::optional<CharacterLook> WorldView3D::look_for(const Presentation::Track& t) const {
+    if (!t.is_player) {
+        const auto& names = session->data().gfx_names;
+        auto it = names.find(t.gfx_id);
+        if (it == names.end()) return std::nullopt;
+        if (const CharacterLook* l = characters::for_gfx(it->second)) return *l;
+        return std::nullopt;
+    }
+    const auto& player = session->snapshot().player;
+    CharacterLook look = characters::for_player(player ? player->gender : 0);
+    if (!player_model_override.empty()) look.model = player_model_override;
+    return look;
+}
+
+void WorldView3D::_process(double delta) {
+    // The grid is re-read whenever the map is loaded, so its version alone says when to
+    // rebuild. (The snapshot's map id changes before the new map is loaded, during a warp.)
+    const MapGrid* grid = session->grid();
+    if (grid && session->host().grid_version() != built_version_) {
+        rebuild(*grid);
+        built_version_ = session->host().grid_version();
+    }
+    const auto& pres = session->presentation();
+    double frame = session->render_frame();
+    std::set<int> seen;
+    player_animation_.clear();
+    for (const auto& [slot, t] : pres.tracks()) {
+        seen.insert(slot);
+        auto look = look_for(t);
+        if (auto it = people_.find(slot); it != people_.end() && it->second.look != look) {
+            it->second.root->queue_free();   // sprite changed (or the player's gender): rebuild
+            people_.erase(it);
+        }
+        auto it = people_.find(slot);
+        if (it == people_.end()) it = people_.emplace(slot, make_person(look)).first;
+        Person& p = it->second;
+
+        p.root->set_visible(t.visible);
+        Vector2 pos = t.at(frame);
+        // rounded half to even, as the C# client did (Mathf.RoundToInt)
+        float h = grid ? floor_height(grid->elevation(static_cast<int>(std::nearbyint(pos.x)) + G::MapOffset,
+                                                      static_cast<int>(std::nearbyint(pos.y)) + G::MapOffset))
+                       : 0;
+        // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
+        // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
+        p.root->set_position(Vector3(pos.x + 0.5f, h + t.hop(frame) * HopHeight, pos.y + 0.5f));
+        p.label->set_text(t.is_player ? String() : String::num_int64(t.local_id));
+        if (p.model) {
+            p.model->update_from(t, frame, delta);
+            if (t.is_player) player_animation_ = p.model->current_animation();
+            continue;
+        }
+        p.root->set_rotation(Vector3(0, yaw(t.facing), 0));
+        Color color = t.is_player ? Color(1, 1, 1) : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f) : Color(0.75f, 0.55f, 0.95f);
+        Ref<StandardMaterial3D> m = p.body->get_material_override();
+        if (m.is_null() || m->get_albedo() != color) p.body->set_material_override(mat(color));
+    }
+    for (auto it = people_.begin(); it != people_.end();) {
+        if (seen.contains(it->first)) ++it;
+        else {
+            it->second.root->queue_free();
+            it = people_.erase(it);
+        }
+    }
+
+    if (const auto* pl = pres.player()) {
+        Vector2 a = pl->at(frame);
+        Vector3 target(a.x + 0.5f, 0.5f, a.y + 0.5f);
+        camera_->set_position(target + camera_offset() * zoom);
+        camera_->look_at(target, Vector3(0, 1, 0));
+    }
+}
+
+Vector3 WorldView3D::camera_offset() const {
+    // Frames the same 15x10 tiles as the GBA screen (at least that much in both directions,
+    // whatever the window's shape). Fov is vertical; seen at a pitch, the ground's depth is
+    // foreshortened by sin(pitch).
+    Vector2 size = get_viewport()->get_visible_rect().size;
+    float aspect = size.y > 0 ? size.x / size.y : 1.5f;
+    float pitch = Math::deg_to_rad(CameraPitchDeg);
+    float half_height = std::max(GbaTilesDown / 2 * std::sin(pitch), GbaTilesAcross / 2 / aspect);
+    float distance = half_height / std::tan(Math::deg_to_rad(CameraFovDeg) / 2);
+    return Vector3(0, std::sin(pitch), std::cos(pitch)) * distance;
+}
+
+void WorldView3D::_unhandled_input(const Ref<InputEvent>& event) {
+    Ref<InputEventMouseButton> mb = event;
+    if (mb.is_null() || !mb->is_pressed()) return;
+    if (mb->get_button_index() == MOUSE_BUTTON_WHEEL_UP || mb->get_button_index() == MOUSE_BUTTON_WHEEL_DOWN) {
+        zoom = std::clamp(zoom * (mb->get_button_index() == MOUSE_BUTTON_WHEEL_UP ? 0.9f : 1.1f), 0.6f, 4.f);
+        get_viewport()->set_input_as_handled();
+        return;
+    }
+    if (mb->get_button_index() != MOUSE_BUTTON_RIGHT) return;
+    if (session->snapshot().mode == Mode::Screen) return;
+    Vector3 from = camera_->project_ray_origin(mb->get_position());
+    Vector3 dir = camera_->project_ray_normal(mb->get_position());
+    if (std::abs(dir.y) < 1e-4f) return;
+    float t = -from.y / dir.y;   // intersect the ground plane y = 0
+    if (t <= 0) return;
+    Vector3 hit = from + dir * t;
+    session->submit(MapView2D::interact_intent(session->snapshot(), static_cast<int>(std::floor(hit.x)), static_cast<int>(std::floor(hit.z))));
+    get_viewport()->set_input_as_handled();
+}
+
+}  // namespace gba3d

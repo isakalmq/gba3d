@@ -160,7 +160,7 @@ needs a map override.
   metatile attributes, read from a pokeemerald checkout. Tilesets are named by symbol.
   Good for working on roles without a ROM.
 - **A ROM** (`tools/mapviewer/rom.py`): the same maps read from the ROM. Tilesets are
-  named by the `tilesets` section of `bridge/data/bpee.json` (every `gTileset_*`, written
+  named by the `tilesets` section of `native/data/bpee.json` (every `gTileset_*`, written
   by `tools/gen_emerald_data.py`); a tileset it doesn't name is keyed by address
   (`0x0833ABCD`).
 
