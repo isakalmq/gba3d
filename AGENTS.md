@@ -22,9 +22,8 @@ godot --path godot             # demo against FakeEmerald, no ROM
 godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
 ```
 
-The real-ROM tests (`RomTests`) run on `build/emerald.gba` or `EMERALD_ROM`, and pass
-without checking anything when there is no ROM: build it before trusting a green run. They
-start from savestates `RomStates` reaches by playing a new game (`RomPlay`) and caches in
+The real-ROM tests (`RomTests`) run on `build/emerald.gba` or `EMERALD_ROM`, and fail
+when there is no ROM: run `make rom` first. They start from savestates `RomStates` reaches by playing a new game (`RomPlay`) and caches in
 `build/rom-states`; bump `RomStates.Version` when you change a route. The ROM and the
 states are never committed.
 

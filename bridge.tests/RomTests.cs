@@ -1,5 +1,5 @@
-// The bridge against the real Pokémon Emerald (US) ROM. They pass without checking anything
-// unless there is a ROM: EMERALD_ROM, or build/emerald.gba from tools/build_rom.sh.
+// The bridge against the real Pokémon Emerald (US) ROM: EMERALD_ROM, or build/emerald.gba
+// from `make rom`. Without one they fail.
 //
 // Each test starts from a state reached by playing a new game (RomStates; the first run
 // builds and caches them, which takes a minute or two). Expected positions, sizes and texts
@@ -96,7 +96,6 @@ public class RomTests
     public void BootReachesTitleScreen()
     {
         using var host = Boot();
-        if (host == null) return;
         // the intro movie runs until a button skips it
         var seen = new HashSet<string>();
         for (int i = 0; i < 60 * 30 && !seen.Contains("CB2_InitTitleScreen"); i++)
@@ -109,7 +108,6 @@ public class RomTests
     public void NewGameStartsInTheTruck()
     {
         using var host = Open(State.Truck);
-        if (host == null) return;
         var s = host.Snapshot;
         Assert.Equal((Mode.Overworld, "INSIDE_OF_TRUCK"), (s.Mode, s.MapName));
         Assert.Equal((2, 2), Pos(host));                               // where the new game puts you
@@ -125,7 +123,6 @@ public class RomTests
     public void SnapshotMatchesTheGameInLittleroot()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var s = host.Snapshot;
         Assert.Equal((Mode.Overworld, "LITTLEROOT_TOWN"), (s.Mode, s.MapName));
         Assert.True(s.MapLoaded);
@@ -148,7 +145,6 @@ public class RomTests
     public void GridMatchesLittleroot()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var g = host.Grid!;
         Assert.Equal(0, g.CollisionAt(5, 9));                          // where the player stands
         Assert.Equal(1, g.CollisionAt(5, 8));                          // Brendan's door
@@ -165,7 +161,6 @@ public class RomTests
     public void MapFeaturesFindLittlerootsHousesLabAndSigns()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var f = MapFeatures.Find(host.Grid!, margin: 6);
         // Brendan's house (door on the right) and May's, its mirror image
         var houses = f.Where(x => x.Kind == FeatureKind.House).OrderBy(x => x.X).ToList();
@@ -186,7 +181,6 @@ public class RomTests
     public void LedgesOfRoute101()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         // seen from Littleroot, Route 101's lower ledge is in the buffer's margin above the town
         var town = MapFeatures.Find(host.Grid!).Where(x => x.Kind == FeatureKind.Ledge);
         Assert.Equal(new[] { (8, -7), (9, -7), (10, -7), (11, -7) }, town.Select(x => (x.X, x.Y)));
@@ -213,7 +207,6 @@ public class RomTests
     public void ReadingTheTownSignPrintsItsText()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var play = new RomPlay(host);
         play.WalkTo(15, 14);                                           // below the sign at (15, 13)
         var it = host.RunIntent(Intent.InteractAt(15, 13));
@@ -236,7 +229,6 @@ public class RomTests
     public void HouseSignNamesThePlayer()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         new RomPlay(host).WalkTo(7, 9);
         Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.InteractAt(7, 8)).Status);
         Assert.NotNull(host.RunUntil(r => r.Snapshot.Text is { Printing: false }, 300));
@@ -247,7 +239,6 @@ public class RomTests
     public void TalkingToMomStartsAScript()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var play = new RomPlay(host);
         play.Warp(5, 8, Keys.Up, "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
         var mom = host.Snapshot.Objects.Single(o => o.Gfx == "MOM");
@@ -266,7 +257,6 @@ public class RomTests
     public void InteractNeedsAnAdjacentTarget()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var boy = host.Snapshot.Objects.Single(o => o.Gfx == "BOY_2");   // across town, at (14, 17)
         var it = host.RunIntent(Intent.Interact(boy.LocalId));
         Assert.Equal((IntentStatus.Aborted, "not_adjacent"), (it.Status, it.Reason));
@@ -279,7 +269,6 @@ public class RomTests
     public void FaceTurnsWithoutWalkingAndModesAreEnforced()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         Assert.Equal(IntentStatus.Done, host.RunIntent(Intent.Face(Dir.East)).Status);
         Assert.Equal(Dir.East, host.Snapshot.Player!.Facing);
         Assert.Equal((5, 9), Pos(host));
@@ -293,7 +282,6 @@ public class RomTests
     public void RawInputWalksAndReportsSteps()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var events = new List<GameEvent>();
         for (int i = 0; i < 40; i++) events.AddRange(host.Step(Keys.Down).Events);
         for (int i = 0; i < 20; i++) events.AddRange(host.Step(0).Events);
@@ -308,7 +296,6 @@ public class RomTests
     public void RunningOnlyWhereTheGameAllowsIt()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         Assert.True(host.Snapshot.Player!.HasRunningShoes);
         var play = new RomPlay(host);
         // outdoors with the shoes, B runs: 8 frames a tile, and the snapshot says so
@@ -328,7 +315,6 @@ public class RomTests
     public void WalkingNorthCrossesTheMapConnection()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         new RomPlay(host).WalkTo(10, 0);
         var frames = new List<(Snapshot before, FrameResult r)>();
         for (int i = 0; i < 60; i++) { var before = host.Snapshot; frames.Add((before, host.Step(Keys.Up))); }
@@ -354,7 +340,6 @@ public class RomTests
     public void DoorWarpLoadsTheMapInTransitionModeAndComesBackOut()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var seen = TakeWarp(host, Keys.Up);                            // into the door at (5, 8)
         Assert.Equal("LITTLEROOT_TOWN_BRENDANS_HOUSE_1F", host.Snapshot.MapName);
         // the door's warp leads to the house's warp 1, the mat at (8, 8)
@@ -382,7 +367,6 @@ public class RomTests
     public void GridFollowsTheMapAsSoonAsItIsLoaded()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var seen = new List<FrameResult>();
         Until(host, Keys.Up, s => s.Mode != Mode.Overworld, seen);
         var town = host.Grid!;
@@ -403,7 +387,6 @@ public class RomTests
     public void ScreenFadeCoversTheWholeWarp()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         Assert.Equal(0, host.Snapshot.Fade.Amount);
         var seen = TakeWarp(host, Keys.Up);
         var fades = seen.Select(r => r.Snapshot.Fade.Amount).ToList();
@@ -426,7 +409,6 @@ public class RomTests
     public void StairsLeadUpToBrendansRoomAndBack()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var play = new RomPlay(host);
         play.Warp(5, 8, Keys.Up, "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
         play.WalkTo(8, 3);                                              // below the stairs at (8, 2)
@@ -446,7 +428,6 @@ public class RomTests
     public void MaysHouseIsBrendansMirrored()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var play = new RomPlay(host);
         play.Warp(14, 8, Keys.Up, "LITTLEROOT_TOWN_MAYS_HOUSE_1F");
         // May's door leads to her house's warp 1, the mat at (2, 8): left where Brendan's is right
@@ -468,7 +449,6 @@ public class RomTests
     public void StartMenuIsReadAndChosenFrom()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         OpenStartMenu(host);
         var s = host.Snapshot;
         Assert.Equal((Mode.Menu, "start_menu"), (s.Mode, s.Screen));
@@ -496,7 +476,6 @@ public class RomTests
     public void StartMenuListsWhatThePlayerHas()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         OpenStartMenu(host);
         Assert.Equal(new[] { "POKéDEX", "POKéMON", "BAG", PlayerName(host), "SAVE", "OPTION", "EXIT" },
                      host.Snapshot.Menu!.Items);
@@ -506,7 +485,6 @@ public class RomTests
     public void OpeningTheStartMenuNeverShowsTheScreen()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         var modes = new List<Mode> { host.Step(Keys.Start).Snapshot.Mode };
         for (int i = 0; i < 20; i++) modes.Add(host.Step(0).Snapshot.Mode);
         Assert.DoesNotContain(Mode.Screen, modes);
@@ -520,7 +498,6 @@ public class RomTests
     public void ExitClosesTheStartMenuWithoutShowingTheScreen()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         OpenStartMenu(host);
         host.Step(Keys.Up);                                             // EXIT
         host.Step(0);
@@ -535,7 +512,6 @@ public class RomTests
     public void ComingBackFromTheBagReopensTheStartMenuWithoutFlicker()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         OpenStartMenu(host);
         host.Step(Keys.A);                                              // BAG, the first item here
         Assert.NotNull(host.RunUntil(r => r.Snapshot.Screen == "CB2_BagMenuRun", 120));
@@ -558,7 +534,6 @@ public class RomTests
     public void NotSavingGoesBackToTheStartMenu()
     {
         using var host = Open(State.Littleroot);
-        if (host == null) return;
         OpenStartMenu(host);
         host.RunIntent(Intent.Choose(2));                               // SAVE
         Assert.NotNull(host.RunUntil(r => r.Snapshot.Menu is { Kind: "yesno" }, 200));
@@ -581,7 +556,6 @@ public class RomTests
     public void SavingIsADialogueOverTheField()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         OpenStartMenu(host);
         var seen = new List<Snapshot>();
         host.Submit(Intent.Choose(4));                                  // SAVE
@@ -609,7 +583,6 @@ public class RomTests
     public void EncounterSwitchesToScreenModeAndBack()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         var play = new RomPlay(host);
         play.Cross(Keys.Up, "ROUTE101");
         var (a, b) = play.GrassPair();
@@ -635,7 +608,6 @@ public class RomTests
     public void BattleTransitionKeepsTheFieldThroughItsIntro()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         var play = new RomPlay(host);
         play.Cross(Keys.Up, "ROUTE101");
         var (a, b) = play.GrassPair();
@@ -684,7 +656,6 @@ public class RomTests
     public void LedgeJumpMovesLikeTheGameAndOnlyOneWay()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         var play = new RomPlay(host);
         play.Cross(Keys.Up, "ROUTE101");
         play.WalkTo(8, 5);                                              // above the upper ledge at (8, 6)
@@ -710,7 +681,6 @@ public class RomTests
     public void MapFeaturesFindOldalesBuildings()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         var play = new RomPlay(host);
         play.Cross(Keys.Up, "ROUTE101");
         play.Cross(Keys.Up, "OLDALE_TOWN");
@@ -725,7 +695,6 @@ public class RomTests
     public void PokemonCenterHasItsOwnRoom()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         var play = new RomPlay(host);
         play.Cross(Keys.Up, "ROUTE101");
         play.Cross(Keys.Up, "OLDALE_TOWN");
@@ -741,7 +710,6 @@ public class RomTests
     public void MartHasItsOwnRoom()
     {
         using var host = Open(State.RunningShoes);
-        if (host == null) return;
         var play = new RomPlay(host);
         play.Cross(Keys.Up, "ROUTE101");
         play.Cross(Keys.Up, "OLDALE_TOWN");

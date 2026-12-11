@@ -40,7 +40,7 @@ godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
 `make rom` (`tools/build_rom.sh`) clones the [pret decomp](https://github.com/pret/pokeemerald)
 and its compiler at pinned commits into `build/rom-src`, builds the game and checks it matches
 the retail Pokémon Emerald (US) ROM's SHA-1. The ROM is never committed (`build/` is ignored).
-The real-ROM tests (`bridge.tests/RomTests.cs`) use it; their first run plays a new game from
+The real-ROM tests (`bridge.tests/RomTests.cs`) use it, and fail without it; their first run plays a new game from
 boot to cache the states they start from in `build/rom-states`, which takes about a minute.
 
 Use your Godot command for `GODOT=` (e.g. `godot-4`). Without the `make godot` step,

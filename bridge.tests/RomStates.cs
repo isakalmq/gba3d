@@ -1,9 +1,8 @@
 // Game states for the real-ROM tests, reached by playing a new game from boot (RomPlay) and
 // kept as savestates so each test starts from one in a moment.
 //
-// The ROM is EMERALD_ROM, or build/emerald.gba (tools/build_rom.sh builds it from the
-// decomp). Without either, Open returns null and the real-ROM tests pass without checking
-// anything. States are cached in build/rom-states (EMERALD_STATES overrides it) per ROM and
+// The ROM is EMERALD_ROM, or build/emerald.gba (`make rom` builds it from the decomp).
+// Without either, Open and Boot fail the test that asked, saying how to get one. States are cached in build/rom-states (EMERALD_STATES overrides it) per ROM and
 // per Version: bump Version whenever a route below changes, so stale states are rebuilt.
 using System;
 using System.Collections.Generic;
@@ -58,20 +57,26 @@ public static class RomStates
         return Path.Combine(root, $"{sha}-v{Version}");
     }
 
+    /// <summary>The ROM's path; fails the test when there is none.</summary>
+    static string RequireRom() => Rom is { } rom && File.Exists(rom) ? rom : throw new InvalidOperationException(
+        (Rom == null ? "No Pokémon Emerald (US) ROM" : $"EMERALD_ROM={Rom} doesn't exist") +
+        " for the real-ROM tests: build build/emerald.gba with `make rom` " +
+        "(needs git, build-essential, libpng-dev, binutils-arm-none-eabi) or set EMERALD_ROM.");
+
     /// <summary>A host on the real ROM at <paramref name="state"/>, one frame on so the
-    /// snapshot and grid are current; null without a ROM.</summary>
-    public static EmeraldHost? Open(State state)
+    /// snapshot and grid are current.</summary>
+    public static EmeraldHost Open(State state)
     {
-        if (Rom == null) return null;
+        RequireRom();
         var bytes = Get(state);
-        var host = EmeraldHost.Open(Rom);
+        var host = EmeraldHost.Open(Rom!);
         host.LoadState(bytes);
         host.Step(0);
         return host;
     }
 
-    /// <summary>A host on the real ROM just booted; null without a ROM.</summary>
-    public static EmeraldHost? Boot() => Rom == null ? null : EmeraldHost.Open(Rom);
+    /// <summary>A host on the real ROM just booted.</summary>
+    public static EmeraldHost Boot() => EmeraldHost.Open(RequireRom());
 
     static byte[] Get(State state)
     {
@@ -94,7 +99,7 @@ public static class RomStates
 
     static byte[] Build(State state)
     {
-        using var host = state == State.Truck ? EmeraldHost.Open(Rom!) : Open(state - 1)!;
+        using var host = state == State.Truck ? EmeraldHost.Open(Rom!) : Open(state - 1);
         var play = new RomPlay(host);
         switch (state)
         {
