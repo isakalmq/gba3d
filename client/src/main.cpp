@@ -23,6 +23,7 @@
 #include "gba_screen.hpp"
 #include "hud.hpp"
 #include "intents.hpp"
+#include "map_name_popup.hpp"
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
 #include "start_menu.hpp"
@@ -138,6 +139,10 @@ void Gba3dMain::_ready() {
     save_info->set_name("SaveInfo");
     save_info->session = session_;
     stage_->add_child(save_info);
+    auto* map_popup = memnew(MapNamePopup);
+    map_popup->set_name("MapNamePopup");
+    map_popup->session = session_;
+    stage_->add_child(map_popup);
     // a battle transition's main effect, reworking all of the above as the game's screen does
     auto* transition = memnew(BattleTransitionOverlay);
     transition->set_name("BattleTransition");

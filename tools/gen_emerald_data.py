@@ -51,6 +51,9 @@ SYMBOLS = [
     "SaveConfirmInputCallback", "SaveOverwriteInputCallback",
     # BG tilemap buffers (src/bg.c struct BgConfig2: the buffer pointer at +4, 0x10 per BG)
     "sGpuBgConfigs2",
+    # the map name pop-up (src/map_name_popup.c): a task slides the location's name in at the
+    # top left when the player enters a map that shows it
+    "Task_MapNamePopUpWindow",
 ]
 
 CONSTANTS = {
@@ -194,6 +197,29 @@ def parse_map_sections(root: Path, strings: dict[str, str]) -> list[str]:
     return [special.get(s["id"], s.get("name", "")) for s in sections]
 
 
+def parse_map_popup_themes(root: Path) -> list[str]:
+    """The map name pop-up's look per MAPSEC_ value, as LoadMapNamePopUpWindowBg picks it from
+    sMapSectionToThemeId (src/map_name_popup.c): a theme name such as "wood" or "marble". That
+    table leaves out Kanto's sections; the game shows those (and anything past the table) with
+    entry 0's theme."""
+    ids = [s["id"] for s in json.loads((root / "src/data/region_map/region_map_sections.json").read_text())["map_sections"]]
+    text = (root / "src/map_name_popup.c").read_text()
+    table = text[text.index("sMapSectionToThemeId["):]
+    table = table[:table.index("};")]
+    kanto_start, kanto_end = ids.index("MAPSEC_PALLET_TOWN"), ids.index("MAPSEC_SPECIAL_AREA")
+    kanto_count = kanto_end - kanto_start + 1
+    by_index: dict[int, str] = {}
+    for m in re.finditer(r"\[(MAPSEC_\w+)(\s*-\s*KANTO_MAPSEC_COUNT)?\]\s*=\s*MAPPOPUP_THEME_(\w+)", table):
+        by_index[ids.index(m.group(1)) - (kanto_count if m.group(2) else 0)] = m.group(3).lower()
+    out = []
+    for sec in range(len(ids)):
+        i = sec
+        if sec >= kanto_start:
+            i = sec - kanto_count if sec > kanto_end else 0
+        out.append(by_index.get(i, by_index[0]))
+    return out
+
+
 def parse_hoenn_dex(root: Path) -> list[int]:
     """National dex numbers in Hoenn dex order (sHoennToNationalOrder in src/pokemon.c), up to
     HOENN_DEX_COUNT, the last Hoenn dex entry."""
@@ -253,6 +279,7 @@ def main() -> None:
         "save_info_labels": {"player": strings["gText_SavingPlayer"], "badges": strings["gText_SavingBadges"],
                              "pokedex": strings["gText_SavingPokedex"], "time": strings["gText_SavingTime"]},
         "map_sections": parse_map_sections(root, strings),
+        "map_popup_themes": parse_map_popup_themes(root),
         "hoenn_dex": parse_hoenn_dex(root),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
     }

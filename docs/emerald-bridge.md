@@ -157,6 +157,17 @@ box still waited for A.
 Emerald `optionsWindowFrameType`, "Type 1" to "Type 20", from `gSaveBlock2Ptr`). The client
 styles its windows with it.
 
+## Map name pop-up
+
+`Snapshot::map_popup` is the location's name the game slides in at the top left on entering a
+map whose header shows it (`Task_MapNamePopUpWindow`, `src/map_name_popup.c`): the region
+map section's name (`gMapHeader.regionMapSectionId`, the data's `map_sections`), its theme
+(the data's `map_popup_themes`, from `sMapSectionToThemeId`) and `shown`, from 0 (above the
+screen) to 1, from the task's `tYOffset` (40 pixels off, 2 a frame). It's there from the frame
+the window is printed until it has slid back out; a pop-up keeps the name it was printed with
+while it's hurried out for the next one. The Battle Pyramid's floor names and a secret base's
+owner aren't read: those show the section's name.
+
 ## Menus
 
 `Snapshot::menu` is the open menu: its `kind` (`yesno`, `multichoice`, `start`), the cursor
