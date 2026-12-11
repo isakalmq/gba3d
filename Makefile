@@ -15,7 +15,8 @@ rom:
 
 # C# bridge tests. The real-ROM tests run on build/emerald.gba (or EMERALD_ROM) and fail
 # without one (`make rom`); the first run plays a new game to cache their starting states in
-# build/rom-states. They and the core checks on a built-in test ROM need `make host`.
+# build/rom-states. They and the core checks on a built-in test ROM need `make host`, and
+# fail without it.
 test csharp-test:
 	dotnet test bridge.tests -nologo
 
