@@ -58,6 +58,21 @@ internal static partial class Native
     [DllImport(Lib)] public static extern int br_ledge_ccw(int dir);
     [DllImport(Lib)] public static extern nuint br_ledge_ports(int shape, int facing, [Out] int[] out4);
 
+    // GBA video
+    [DllImport(Lib)] public static extern int br_scanlines_read(MemoryHandle m, HBlankWrite[] writes, nuint n, [Out] ushort[] lines);
+    [DllImport(Lib)] public static extern IntPtr br_field_reference_capture(MemoryHandle m, int fieldPalettes);
+    [DllImport(Lib)] public static extern IntPtr br_field_reference_new(ushort[] scroll8, ushort[] palette, nuint paletteLen,
+                                                                        int[] objTiles, nuint objTilesLen);
+    [DllImport(Lib)] public static extern void br_field_reference_free(IntPtr r);
+    [DllImport(Lib)] public static extern void br_field_reference_get(FieldReferenceHandle r, [Out] ushort[] scroll8,
+                                                                      out IntPtr palette, out nuint paletteLen,
+                                                                      out IntPtr objTiles, out nuint objTilesLen);
+    [DllImport(Lib)] public static extern int br_compose(MemoryHandle m, ushort[] lines, FieldReferenceHandle r, int fieldBgs,
+                                                         int fieldPalettes, [Out] float[] field, [Out] byte[] overlay,
+                                                         out RawFade fade);
+    [DllImport(Lib)] public static extern void br_field_fade(ushort[] palette, nuint len, FieldReferenceHandle r,
+                                                             int fieldPalettes, out RawFade fade);
+
     public static string LastError => Marshal.PtrToStringUTF8(br_last_error()) ?? "";
 
     /// <summary>p, or a BridgeException with the native error if it is null.</summary>
@@ -105,6 +120,12 @@ internal sealed class GridHandle : NativeHandle
 {
     public GridHandle() : base(Native.br_grid_free) { }
     public GridHandle(IntPtr h) : this() => Set(h);
+}
+
+internal sealed class FieldReferenceHandle : NativeHandle
+{
+    public FieldReferenceHandle() : base(Native.br_field_reference_free) { }
+    public FieldReferenceHandle(IntPtr h) : this() => Set(h);
 }
 
 internal sealed class GridReaderHandle : NativeHandle
@@ -187,14 +208,14 @@ internal sealed unsafe class CallbackMemory : IDisposable
         catch (Exception e) { s._error ??= e; }
     }
 
-    /// <summary>Run a native call, rethrowing what the memory threw during it.</summary>
+    /// <summary>Run a native call, rethrowing what the memory threw during it if the call failed
+    /// (native code may also have handled a read it couldn't make).</summary>
     public T Call<T>(Func<MemoryHandle, T> f)
     {
         _error = null;
         T result;
         try { result = f(Handle); }
         catch (BridgeException) when (_error != null) { ExceptionDispatchInfo.Throw(_error); throw; }
-        if (_error != null) ExceptionDispatchInfo.Throw(_error);
         return result;
     }
 

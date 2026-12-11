@@ -10,6 +10,7 @@
 #include <string_view>
 
 #include "data.hpp"
+#include "gba_video.hpp"
 #include "ledges.hpp"
 #include "map_features.hpp"
 #include "map_grid.hpp"
@@ -32,6 +33,13 @@ struct br_grid {
 
 struct br_grid_reader {
     GridReader reader;
+};
+
+struct br_field_reference {
+    FieldReference ref;
+    std::vector<int32_t> tiles;   // ref.obj_tiles, in order
+
+    explicit br_field_reference(FieldReference r) : ref(std::move(r)), tiles(ref.obj_tiles.begin(), ref.obj_tiles.end()) {}
 };
 
 namespace {
@@ -63,6 +71,8 @@ br_feature* feature_array(const std::vector<MapFeature>& fs, size_t* count) {
     *count = fs.size();
     return out;
 }
+
+br_fade to_c(const ScreenFade& f) { return {f.amount, f.r, f.g, f.b, 0}; }
 
 char* dup(const std::string& s) {
     auto* p = static_cast<char*>(std::malloc(s.size() + 1));
@@ -207,6 +217,68 @@ size_t br_ledge_ports(int shape, int facing, int* out) {
         out[2 * i + 1] = static_cast<int>(ps[i].drop);
     }
     return ps.size();
+}
+
+}  // extern "C"
+
+// -- GBA video ------------------------------------------------------------------------------
+
+extern "C" {
+
+int br_scanlines_read(br_memory* m, const br_hblank_write* writes, size_t n, uint16_t* out) {
+    return guard<int>(0, [&] {
+        std::vector<HBlankWrite> w(n);
+        for (size_t i = 0; i < n; i++) w[i] = {writes[i].line, writes[i].reg, writes[i].value};
+        auto regs = ScanlineRegisters::read(*m->core, w);
+        for (int y = 0; y < gba::Height; y++) std::copy(regs.lines[y].begin(), regs.lines[y].end(), out + y * gba::VideoRegs);
+        return 1;
+    });
+}
+
+br_field_reference* br_field_reference_capture(br_memory* m, int field_palettes) {
+    return guard<br_field_reference*>(nullptr, [&] {
+        return new br_field_reference(FieldReference::capture(*m->core, field_palettes));
+    });
+}
+
+br_field_reference* br_field_reference_new(const uint16_t* scroll8, const uint16_t* palette, size_t palette_len,
+                                           const int32_t* obj_tiles, size_t obj_tiles_len) {
+    return guard<br_field_reference*>(nullptr, [&] {
+        FieldReference r;
+        std::copy(scroll8, scroll8 + 8, r.scroll.begin());
+        r.palette.assign(palette, palette + palette_len);
+        r.obj_tiles.insert(obj_tiles, obj_tiles + obj_tiles_len);
+        return new br_field_reference(std::move(r));
+    });
+}
+
+void br_field_reference_free(br_field_reference* r) { delete r; }
+
+void br_field_reference_get(const br_field_reference* r, uint16_t* scroll8, const uint16_t** palette,
+                            size_t* palette_len, const int32_t** obj_tiles, size_t* obj_tiles_len) {
+    std::copy(r->ref.scroll.begin(), r->ref.scroll.end(), scroll8);
+    *palette = r->ref.palette.data();
+    *palette_len = r->ref.palette.size();
+    *obj_tiles = r->tiles.data();
+    *obj_tiles_len = r->tiles.size();
+}
+
+int br_compose(br_memory* m, const uint16_t* scanlines, const br_field_reference* r, int field_bgs, int field_palettes,
+               float* field, uint8_t* overlay, br_fade* fade) {
+    return guard<int>(0, [&] {
+        ScanlineRegisters regs;
+        for (int y = 0; y < gba::Height; y++)
+            std::copy(scanlines + y * gba::VideoRegs, scanlines + (y + 1) * gba::VideoRegs, regs.lines[y].begin());
+        auto c = compose(*m->core, regs, r->ref, field_bgs, field_palettes);
+        std::copy(c.field.begin(), c.field.end(), field);
+        std::copy(c.overlay.begin(), c.overlay.end(), overlay);
+        *fade = to_c(c.field_fade);
+        return 1;
+    });
+}
+
+void br_field_fade(const uint16_t* palette, size_t len, const br_field_reference* r, int field_palettes, br_fade* out) {
+    *out = to_c(field_fade(palette, len, r->ref, field_palettes));
 }
 
 }  // extern "C"

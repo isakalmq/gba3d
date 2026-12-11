@@ -101,6 +101,42 @@ BR_API int br_ledge_ccw(int dir);
 /* A ledge piece's ports as (port, drop) pairs into out (room for 2 pairs); the number of ports. */
 BR_API size_t br_ledge_ports(int shape, int facing, int* out);
 
+/* -- GBA video ---------------------------------------------------------------------------
+ * How the screen shows the field while the game reworks it (gba_video.hpp). */
+typedef struct br_field_reference br_field_reference;
+
+typedef struct br_fade {
+    float amount;
+    uint8_t r, g, b, pad;
+} br_fade;
+
+/* A write the game's HBlank interrupt makes after `line` is drawn. */
+typedef struct br_hblank_write {
+    int32_t line, reg;
+    uint16_t value, pad;
+} br_hblank_write;
+
+#define BR_GBA_WIDTH 240
+#define BR_GBA_HEIGHT 160
+#define BR_VIDEO_REGS 0x30 /* halfwords of video registers a line keeps */
+
+/* The video registers of each line into out (BR_GBA_HEIGHT x BR_VIDEO_REGS); 0 on failure. */
+BR_API int br_scanlines_read(br_memory* m, const br_hblank_write* writes, size_t n, uint16_t* out);
+
+BR_API br_field_reference* br_field_reference_capture(br_memory* m, int field_palettes);
+BR_API br_field_reference* br_field_reference_new(const uint16_t* scroll8, const uint16_t* palette, size_t palette_len,
+                                                  const int32_t* obj_tiles, size_t obj_tiles_len);
+BR_API void br_field_reference_free(br_field_reference* r);
+/* The reference's parts, valid while it lives. */
+BR_API void br_field_reference_get(const br_field_reference* r, uint16_t* scroll8, const uint16_t** palette,
+                                   size_t* palette_len, const int32_t** obj_tiles, size_t* obj_tiles_len);
+
+/* field: BR_GBA_WIDTH x BR_GBA_HEIGHT x 4 floats, overlay: x 4 bytes. 0 on failure. */
+BR_API int br_compose(br_memory* m, const uint16_t* scanlines, const br_field_reference* r, int field_bgs,
+                      int field_palettes, float* field, uint8_t* overlay, br_fade* fade);
+BR_API void br_field_fade(const uint16_t* palette, size_t len, const br_field_reference* r, int field_palettes,
+                          br_fade* out);
+
 #ifdef __cplusplus
 }
 #endif
