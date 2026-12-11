@@ -1,6 +1,7 @@
 # Emerald bridge: snapshots up, intents down
 
-The bridge (`bridge/`, C#) is specific to Pokémon Emerald (US) and works from the
+The bridge (`native/`, C++20 behind the C API in `native/capi/gba3d.h`, with the C#
+wrapper `bridge/` over it for the current client) is specific to Pokémon Emerald (US) and works from the
 game's *meaning* rather than its pixels: where the player and NPCs are, which map you're on,
 whether a dialogue or a battle is running. The goal is a client, eventually 3D, that
 draws its own world and drives the real game underneath it.
@@ -18,7 +19,7 @@ snaps to the GBA.
 | GBA → client | **Snapshot**: what is true now | map, player, 16 NPCs, mode, text, menu, battle cursors, whether the map is loaded, the screen fade, plus each intent's status |
 
 Events (`map_changed`, `text_opened`, `battle_started`, …) aren't sent. They're
-derived by comparing consecutive snapshots (`bridge/Events.cs`), so none can be lost
+derived by comparing consecutive snapshots (`native/src/events.cpp`), so none can be lost
 or arrive out of order.
 
 ## Ledge jumps
@@ -59,7 +60,7 @@ The map changes in two ways, and the snapshot says which:
 
 The transitions rework the field's picture with the GBA's video hardware, and all of them
 with the same few tricks, so the bridge doesn't model each transition: it models the
-hardware (`GbaVideo.cs`, no Emerald knowledge) and the game layer only says which layers are
+hardware (`native/src/gba_video.cpp`, no Emerald knowledge) and the game layer only says which layers are
 the field (BG1-3, palettes 0-12: `FIELD_BGS`, `FIELD_BG_PALETTES`) and what its HBlank
 interrupt writes. On every overworld frame the reader keeps a `FieldReference`: the field
 backgrounds' scroll, the field's background palettes and the sprite tiles on screen. During
@@ -90,7 +91,7 @@ Objects the game hides (the player in a doorway) have `Invisible` set.
 
 ## The loop
 
-`EmeraldHost.Step()` (`bridge/EmeraldHost.cs`) runs exactly one GBA frame, synchronously,
+`Host::step()` (`native/src/host.cpp`; `EmeraldHost.Step()` in C#) runs exactly one GBA frame, synchronously,
 inside the client's process:
 
 ```
@@ -100,8 +101,10 @@ snapshot = read_snapshot(core)                            # via pokeemerald symb
 events = diff(previous, snapshot)
 ```
 
-The emulator is libmgba behind a small C API (`host/gbahost.c`, loaded with P/Invoke by
-`bridge/Core.cs`). Memory is read straight from mGBA's own buffers. The
+The emulator is libmgba behind a small C API (`host/gbahost.c`), built into
+`native/libgba3d.so` with the bridge, which reads memory straight from mGBA's own buffers.
+The C# wrapper loads the library with P/Invoke (`bridge/Core.cs`, `bridge/NativeBridge.cs`);
+a C# core such as `FakeEmerald` reaches the bridge through callbacks. The
 loop has no sockets, threads or dropped frames, and both sides always agree on which
 frame it is. To hold the game, e.g. while a 3D door animation finishes, the client
 simply doesn't call `Step()`.
@@ -211,14 +214,14 @@ Other reasons: `script`, `screen:BattleMainCB2`, `transition` (the game took con
 
 ## Map grid
 
-`bridge/MapGrid.cs` reads `gBackupMapLayout` every frame the map is loaded: the current
+`native/src/map_grid.cpp` reads `gBackupMapLayout` every frame the map is loaded: the current
 map plus a 7-tile margin that holds the connected maps. For each tile it gives the collision bits,
 elevation and metatile behavior (grass, water, ledge, door…), which the views use to
 build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are always
 current, and `EmeraldHost.GridVersion` changes whenever the grid does. It also carries
 the layout's border block (what the game draws outside the map) and the primary
-tileset, which `bridge/MapFeatures.cs` uses to find trees, flower beds, signs and tall
-grass for the views to dress. `bridge/Ledges.cs` finds ledges from the jump behaviors
+tileset, which `native/src/map_features.cpp` uses to find trees, flower beds, signs and tall
+grass for the views to dress. `native/src/ledges.cpp` finds ledges from the jump behaviors
 alone: which way each ledge tile drops, and which piece of the ridge it is (a straight
 run, an end, an outer or inner corner).
 
@@ -234,7 +237,7 @@ come from.
 
 Verified here:
 
-- The in-process core (libmgba via `host/libgbahost.so`) was checked on a homebrew test
+- The in-process core (libmgba via `host/gbahost.c`) was checked on a homebrew test
   ROM during development: stepping, memory reads and savestates, and a renderer-based
   check matched mGBA's framebuffer exactly on 122/122 frames.
 - Raw-input movement (walking, running, triggers, encounters, map connections, door and

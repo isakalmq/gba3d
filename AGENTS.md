@@ -9,12 +9,13 @@ client) before making larger changes.
 
 - **Godot 4.7.2, .NET build.** Write code and scenes against this version.
 - .NET 8, C# 12, Compatibility (OpenGL) renderer.
+- C++20 for the bridge (`native/`), built with g++ 13; the host (`host/`) is C.
 - mGBA 0.10+ (`libmgba-dev`).
 
 ## Build, run, test
 
 ```bash
-make host                      # host/libgbahost.so (C API over libmgba)
+make native                    # native/libgba3d.so: the C++ bridge + the libmgba host (`make host` too)
 make rom                       # build/emerald.gba from the pret decomp (tools/build_rom.sh)
 make godot GODOT=godot         # import assets + build the client's C#; rerun after pulling
 make test                      # xUnit bridge tests: fake game, and the real ROM if built
@@ -29,8 +30,11 @@ states are never committed.
 
 ## Architecture rules
 
-- `bridge/` (`Emerald.Bridge`) has **no Godot dependency**. Keep it that way so it
-  stays unit-testable and reusable.
+- The bridge is C++ in `native/src` (namespace `emerald`) behind the C API in
+  `native/capi/gba3d.h`. Write bridge logic there. `bridge/` (`Emerald.Bridge`) is a thin C#
+  wrapper over that API, kept until the client moves to C++: it marshals and keeps the C#
+  API the client and tests use, and shouldn't grow logic of its own. Neither has a Godot
+  dependency; keep it that way so the bridge stays testable and reusable.
 - Views (`MapView2D`, `World3D`) never touch the emulator or keep game state. They
   read `Presentation.Tracks` and `Host.Grid`. `Presentation` is the only client-side
   state, and it is purely visual.
