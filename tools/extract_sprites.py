@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import json
 import re
+import sys
 from pathlib import Path
 
 from PIL import Image
@@ -136,7 +137,7 @@ def main() -> None:
 
     gfx_maps: dict[str, list[str]] = {}
     for mapdir in sorted((root / "data/maps").iterdir()):
-        if not any(mapdir.name.startswith(p) for p in prefixes):
+        if not (mapdir / "map.json").is_file() or not any(mapdir.name.startswith(p) for p in prefixes):
             continue
         for o in json.loads((mapdir / "map.json").read_text()).get("object_events", []):
             g = o.get("graphics_id", "")
@@ -153,6 +154,9 @@ def main() -> None:
     index, seen_png = [], {}
     for gid, maps in sorted(gfx_maps.items()):
         s = d.sheet(gid)
+        if not s["frames"]:
+            print(f"skipping {gid}: no frames", file=sys.stderr)
+            continue
         name = gid.removeprefix("OBJ_EVENT_GFX_").lower()
         img = render(root, s)
         img.save(args.out / f"{name}.png")

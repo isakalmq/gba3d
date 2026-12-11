@@ -72,6 +72,9 @@ godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-s
 tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid)
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
+tools/extract_sprites.py    overworld sprite sheets of a map's characters from the decomp (build/sprites)
+tools/comfy_batch.py        sprites -> 3D models through a running ComfyUI and its "pixel art to 3d" workflow (build/comfy)
+tools/comfy_post.py         texture clean-up for those models in headless Blender (run by comfy_batch.py --post)
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
   nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers
