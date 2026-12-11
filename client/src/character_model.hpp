@@ -40,6 +40,8 @@ public:
     std::string current_animation() const;
 
     bool load(const CharacterLook& look);
+    /// Drops the loaded model scenes (when the extension unloads).
+    static void release_scenes();
     /// Called every rendered frame with the character's presentation track.
     void update_from(const Presentation::Track& t, double frame, double delta);
 

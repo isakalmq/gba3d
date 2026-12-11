@@ -7,20 +7,22 @@ client) before making larger changes.
 
 ## Versions
 
-- **Godot 4.7.2, .NET build.** Write code and scenes against this version.
-- .NET 8, C# 12, Compatibility (OpenGL) renderer.
-- C++20 for the bridge (`native/`), built with g++ 13; the host (`host/`) is C.
+- **Godot 4.7.2.** Write code and scenes against this version. Compatibility (OpenGL) renderer.
+- C++20 for the bridge (`native/`) and the client (`client/`, a GDExtension over godot-cpp,
+  built against the 4.7 API), with g++ 13, CMake and Ninja; the host (`host/`) is C.
+- .NET 8, C# 12 for the bridge tests and the old C# client (`godot/src`, `godot/MainCs.tscn`),
+  until phase 3 removes C#; that client needs Godot's .NET build.
 - mGBA 0.10+ (`libmgba-dev`).
 
 ## Build, run, test
 
 ```bash
-make native                    # native/libgba3d.so: the C++ bridge + the libmgba host (`make host` too)
 make rom                       # build/emerald.gba from the pret decomp (tools/build_rom.sh)
-make godot GODOT=godot         # import assets + build the client's C#; rerun after pulling
-make test                      # xUnit bridge tests: fake game, and the real ROM if built
-godot --path godot             # demo against FakeEmerald, no ROM
+make client                    # godot/bin/libgba3d_client.so: the client, with the bridge linked in
+make godot GODOT=godot         # import assets, register the extension (and build the old C#); rerun after pulling
 godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
+make native                    # native/libgba3d.so: the bridge + the libmgba host, for the C# tests (`make host` too)
+make test                      # xUnit bridge tests: fake game, and the real ROM if built
 ```
 
 The real-ROM tests (`RomTests`) run on `build/emerald.gba` or `EMERALD_ROM`, and fail
@@ -30,14 +32,17 @@ states are never committed.
 
 ## Architecture rules
 
-- The bridge is C++ in `native/src` (namespace `emerald`) behind the C API in
-  `native/capi/gba3d.h`. Write bridge logic there. `bridge/` (`Emerald.Bridge`) is a thin C#
-  wrapper over that API, kept until the client moves to C++: it marshals and keeps the C#
-  API the client and tests use, and shouldn't grow logic of its own. Neither has a Godot
-  dependency; keep it that way so the bridge stays testable and reusable.
-- Views (`MapView2D`, `World3D`) never touch the emulator or keep game state. They
-  read `Presentation.Tracks` and `Host.Grid`. `Presentation` is the only client-side
-  state, and it is purely visual.
+- The bridge is C++ in `native/src` (namespace `emerald`), also behind the C API in
+  `native/capi/gba3d.h`. Write bridge logic there. It has no Godot dependency; keep it that
+  way so the bridge stays testable and reusable. The client (`client/src`, namespace `gba3d`)
+  links it directly. `bridge/` (`Emerald.Bridge`) is a thin C# wrapper over the C API, kept
+  for the tests until they move to C++: it marshals, and shouldn't grow logic of its own.
+- Don't add features to the old C# client (`godot/src`); the C++ client replaced it.
+- Views (`MapView2D`, `WorldView3D`) never touch the emulator or keep game state. They
+  read the Presentation's tracks and the host's grid. `Presentation` is the only
+  client-side state, and it is purely visual.
+- Godot extension classes need names Godot doesn't use already (Godot has a `World3D`),
+  and register them with `GDREGISTER_RUNTIME_CLASS` so they don't run in the editor.
 - Game truth flows up as snapshots; requests go down as raw keys or intents that the
   `Controller` turns into button presses. Don't write to game memory to make things
   happen.

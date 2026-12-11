@@ -37,7 +37,9 @@ void initialize(ModuleInitializationLevel level) {
     GDREGISTER_RUNTIME_CLASS(gba3d::Gba3dMain);
 }
 
-void uninitialize(ModuleInitializationLevel) {}
+void uninitialize(ModuleInitializationLevel level) {
+    if (level == MODULE_INITIALIZATION_LEVEL_SCENE) gba3d::CharacterModel::release_scenes();
+}
 
 }  // namespace
 

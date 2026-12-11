@@ -30,9 +30,12 @@ constexpr int IdleAfterFrames = 4;   // steps are back to back; don't flicker to
 // frame 28 of its 32 (sJumpY_High), so that maps to the leap and the rest to the landing.
 constexpr float JumpClipTakeOff = 0.18f, JumpClipLand = 0.60f, JumpClipEnd = 0.85f, GameLand = 28.f / 32.f;
 
-/// One loaded scene per model file, shared by every character that uses it.
+/// One loaded scene per model file, shared by every character that uses it; released when
+/// the extension unloads (CharacterModel::release_scenes), before Godot checks for leaks.
+std::map<std::string, Ref<PackedScene>>* scenes = nullptr;
+
 Ref<PackedScene> scene(const std::string& name) {
-    static std::map<std::string, Ref<PackedScene>>* scenes = new std::map<std::string, Ref<PackedScene>>();
+    if (!scenes) scenes = new std::map<std::string, Ref<PackedScene>>();
     if (auto it = scenes->find(name); it != scenes->end()) return it->second;
     String path = String(CharacterModel::Folder) + name.c_str() + ".glb";
     Ref<PackedScene> s;
@@ -96,6 +99,11 @@ void recolour(Node* node, const std::map<std::string, Color>& colours) {
 }
 
 }  // namespace
+
+void CharacterModel::release_scenes() {
+    delete scenes;
+    scenes = nullptr;
+}
 
 std::string CharacterModel::current_animation() const {
     return player_ ? std::string(String(player_->get_current_animation()).utf8().get_data()) : "";

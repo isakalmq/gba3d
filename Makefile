@@ -1,4 +1,4 @@
-# Needs: libmgba-dev, a C++20 compiler, cmake and ninja (`make client`), dotnet-sdk-8.0, Godot 4.7.2 (.NET edition); for `make rom` also
+# Needs: libmgba-dev, a C++20 compiler, cmake and ninja, dotnet-sdk-8.0, Godot 4.7.2; for `make rom` also
 # git, build-essential, libpng-dev and binutils-arm-none-eabi
 GODOT ?= godot
 
@@ -27,11 +27,14 @@ client:
 	cmake -S client -B build/client -G Ninja -DCMAKE_BUILD_TYPE=Release
 	cmake --build build/client
 
-# Import the client's assets and build its C#. Needed once (and after pulling changes)
-# before running from the command line; opening the project in the editor does the same.
+# Import the client's assets and register its extension, and build the old C# client.
+# Needed once (and after pulling changes) before running from the command line; opening the
+# project in the editor does the same.
 #   make godot GODOT=godot-4
-godot:
-	$(GODOT) --headless --path godot --import
+# The first import that finds the extension can crash Godot on its way out, after it has
+# imported everything and listed the extension; the next one runs clean.
+godot: client
+	$(GODOT) --headless --path godot --import || $(GODOT) --headless --path godot --import
 	dotnet build godot -nologo
 
 # Static map viewer site (no emulator): make maps ROM=emerald.gba  ->  build/maps/index.html

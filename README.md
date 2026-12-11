@@ -11,15 +11,16 @@ into button presses. Battles and menus fall back to showing the GBA screen.
 ![3D layer with the 2D view as a minimap](docs/godot-3d.png)
 
 ```
-Godot client (C#)                    the bridge (C++, libgba3d)                    libmgba
+Godot client (C++)                   the bridge (C++)                              libmgba
  2D view / 3D layer  ── raw keys + intents ──►  Controller -> keys ──────────►  one frame
         ▲                                                                          │
         └──── Presentation ◄── events ◄── Snapshot ◄── memory (pokeemerald symbols) ┘
 ```
 
-The bridge is C++20 behind a C API (`native/`), built into one library with the emulator
-host. The client still reaches it through `Emerald.Bridge`, a thin C# wrapper with the
-same API as before; the client itself moves to C++ (a GDExtension) next.
+The bridge is C++20 (`native/`). The Godot client is C++ too, a GDExtension (`client/`) that
+links the bridge and the emulator host in directly. The bridge also builds into a library
+behind a C API (`libgba3d.so`) for `Emerald.Bridge`, a thin C# wrapper that the bridge tests
+and the old C# client (`godot/MainCs.tscn`) still use until they move to C++ too.
 
 - Design of the bridge (contract, modes, intents, map grid):
   [docs/emerald-bridge.md](docs/emerald-bridge.md)
@@ -28,17 +29,17 @@ same API as before; the client itself moves to C++ (a GDExtension) next.
 
 ## Quick start
 
-Requirements: `libmgba-dev` (mGBA 0.10+), a C++20 compiler, .NET 8 SDK, and Godot 4.7.2 (.NET build). Building
-the ROM from the decomp also needs git, a C compiler, `libpng-dev` and `binutils-arm-none-eabi`.
+Requirements: `libmgba-dev` (mGBA 0.10+), a C++20 compiler, CMake and Ninja, Godot 4.7.2, and the
+.NET 8 SDK for the tests. Building the ROM from the decomp also needs git, a C compiler,
+`libpng-dev` and `binutils-arm-none-eabi`.
 
 ```bash
-sudo apt install libmgba-dev dotnet-sdk-8.0 build-essential libpng-dev binutils-arm-none-eabi
-make native                                  # native/libgba3d.so: the C++ bridge and libmgba host
+sudo apt install libmgba-dev dotnet-sdk-8.0 build-essential cmake ninja-build libpng-dev binutils-arm-none-eabi
 make rom                                     # build/emerald.gba, built from the pret decomp
-make godot GODOT=godot                       # import assets + build the C# (once, and after pulling)
-make test                                    # C# bridge tests, on the fake game and the real ROM
-godot --path godot                           # the demo (a built-in fake game, no ROM)
+make client                                  # godot/bin: the client (the first build fetches godot-cpp)
+make godot GODOT=godot                       # import assets (once, and after pulling)
 godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
+make native test                             # the bridge tests (C#), on the fake game and the real ROM
 ```
 
 `make rom` (`tools/build_rom.sh`) clones the [pret decomp](https://github.com/pret/pokeemerald)
@@ -48,9 +49,10 @@ The real-ROM tests (`bridge.tests/RomTests.cs`) use it, and fail without it; the
 boot to cache the states they start from in `build/rom-states`, which takes about a minute.
 
 Use your Godot command for `GODOT=` (e.g. `godot-4`). Without the `make godot` step,
-running from the terminal fails with "Cannot instantiate C# script ... Main.cs", because
-Godot only builds C# and imports models from the editor or when asked to. Tested with
-Godot 4.7.2.
+running from the terminal fails ("Cannot get class 'Gba3dMain'"), because Godot only
+registers the extension and imports models from the editor or when asked to. Tested with
+Godot 4.7.2. The old C# client still runs, with Godot's .NET build after `make native` and
+`dotnet build godot`: `godot --path godot res://MainCs.tscn` is its no-ROM demo.
 
 Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
 game. Right-click an NPC next to you to talk, Space advances text and 0–9 answers a menu.
@@ -78,16 +80,17 @@ on the real ROM.
 
 ```
 host/                   gbahost.c: flat C API over libmgba (stepping, memory, savestates)
-native/                 the bridge in C++20, built with the host into libgba3d.so (make native)
+native/                 the bridge in C++20; with the host also built into libgba3d.so (make native)
   src/                  memory, game data, text, map grid, ledges, map features, GBA video,
                         snapshot reader, controller, events, host loop
   capi/gba3d.h          its C API (opaque handles; snapshots and events cross as JSON)
   third_party/          nlohmann/json
+client/                 the Godot client in C++ (a GDExtension, make client): views, windows, 3D layer
 bridge/                 Emerald.Bridge: the C# wrapper over libgba3d, and FakeEmerald
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
 bridge.tests/           xUnit tests: the fake game, libmgba on a test ROM, and the real ROM (RomTests,
                         from states RomStates reaches by playing a new game with RomPlay)
-godot/                  Godot 4.7.2 C# client: 2D view, optional 3D layer, GBA-screen fallback
+godot/                  the Godot 4.7.2 project: scenes, assets, and the old C# client (src/, MainCs.tscn)
 tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid)
 tools/build_rom.sh      builds Pokémon Emerald (US) from the pokeemerald decomp (make rom)
 tools/gen_emerald_data.py   regenerates bridge/data/bpee.json from the pokeemerald decomp
