@@ -43,7 +43,7 @@ Not with a room file: `World3D` dresses the features `MapFeatures` finds in the 
 | `sign` | one per sign tile, facing south | the tile's centre |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
 | `pokemon_center`, `poke_mart`, `oldale_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
-| `ledges` | one piece per ledge tile (`bridge/Ledges.cs`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
+| `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 
 The props (tree, flowers, sign) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
@@ -96,9 +96,6 @@ roof does. Each roof is one colour and material: the sprite's lighter tops and d
 are light, left to the renderer. Its corrugation is grooves pressed in every 4 sprite pixels,
 front to back, the same on both buildings and on the Center's vault, and the line round the
 band is one more groove; the Poké Ball is a disc on the band with the ball painted on.
-
-The demo (`FakeEmerald.Demo`) has a Center, a Mart and an Oldale house in an Oldale-like
-strip north of its Route 101, with their real metatiles.
 
 ## The ledge kit
 

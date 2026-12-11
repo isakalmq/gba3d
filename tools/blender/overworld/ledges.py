@@ -4,7 +4,7 @@
 #   blender -b --factory-startup -P tools/blender/overworld/ledges.py [-- OUTDIR] [--blend FILE]
 #
 # writes godot/assets/overworld/ledges.glb: one mesh per shape the bridge reports
-# (bridge/Ledges.cs, LedgeShape), named ledge_straight, ledge_end_left, ledge_end_right,
+# (native/src/ledges.cpp, LedgeShape), named ledge_straight, ledge_end_left, ledge_end_right,
 # ledge_single, ledge_corner_outer and ledge_corner_inner, sharing one rock texture. World3D
 # places one per ledge tile, turned to the way it drops. tools/blender/overworld/ledges_preview.py lays
 # them out like the game for review.

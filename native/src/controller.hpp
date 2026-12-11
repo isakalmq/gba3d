@@ -34,6 +34,17 @@ struct Intent {
     std::string reason;
     bool finished() const { return status == IntentStatus::Done || status == IntentStatus::Aborted; }
 
+    /// Turn to face a direction without walking.
+    static Intent face(Dir d);
+    /// Talk to the object with this local id, standing next to it.
+    static Intent interact(int local_id);
+    /// Press A facing (x, y), next to the player.
+    static Intent interact_at(int x, int y);
+    /// Advance the text a page, or until its box closes.
+    static Intent advance_text(bool until_closed = false);
+    /// Pick a menu option.
+    static Intent choose(int index);
+
     // arguments
     int x = 0, y = 0;
     std::optional<int> local_id;

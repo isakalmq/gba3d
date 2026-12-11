@@ -1,0 +1,89 @@
+// Owns the emulator and the bridge's host loop. Steps it exactly once per physics tick (60 Hz),
+// feeds the result to the shared Presentation, and tells the views. Views never touch the
+// emulator: they read snapshot() / presentation() and send intents through submit().
+#pragma once
+
+#include <cstdint>
+#include <deque>
+#include <memory>
+#include <optional>
+#include <string>
+#include <vector>
+
+#include <godot_cpp/classes/image_texture.hpp>
+#include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/node.hpp>
+
+#include "host.hpp"
+#include "presentation.hpp"
+#include "window_style.hpp"
+
+struct gh;
+
+namespace gba3d {
+
+class GameSession : public godot::Node {
+    GDCLASS(GameSession, godot::Node)
+
+public:
+    GameSession();
+    ~GameSession() override;
+
+    /// Open the ROM (and its battery save, and a savestate if the file exists). Returns an
+    /// error message, empty on success.
+    std::string open(const std::string& rom, const std::string& save, const std::string& state);
+    bool is_open() const { return host_ != nullptr; }
+
+    emerald::Host& host() { return *host_; }
+    const emerald::Data& data() const;
+    const emerald::Snapshot& snapshot() const { return *host_->snapshot(); }
+    const emerald::MapGrid* grid() const { return host_->grid().get(); }
+    const Presentation& presentation() const { return presentation_; }
+    /// The current frame plus the physics interpolation fraction, for smooth rendering above 60 fps.
+    double render_frame() const;
+    /// Whether the host has stepped at least once.
+    bool stepped() const { return stepped_; }
+
+    /// The game's screen, updated once per emulated frame (null before the first).
+    godot::Ref<godot::ImageTexture> screen();
+
+    std::shared_ptr<emerald::Intent> submit(emerald::Intent intent);
+
+    int speed = 1;
+    std::string state_path;
+    /// Buttons held by a script (see Main --intents "hold:..."), on top of the keyboard.
+    uint32_t script_keys = 0;
+    /// How the game's windows look (from the game's data).
+    WindowStyles windows;
+    /// The window frame to draw with instead of the player's FRAME option (from 0).
+    std::optional<int> window_frame_override;
+    int window_frame() const { return window_frame_override.value_or(snapshot().window_frame); }
+
+    /// Recent intents (newest first) and events, for the HUD.
+    const std::deque<std::shared_ptr<emerald::Intent>>& recent_intents() const { return recent_intents_; }
+    const std::deque<std::string>& recent_events() const { return recent_events_; }
+
+    void _physics_process(double delta) override;
+    void _unhandled_input(const godot::Ref<godot::InputEvent>& event) override;
+
+protected:
+    static void _bind_methods() {}
+
+private:
+    void add_event(std::string e);
+    void load_state(const std::string& path);
+
+    ::gh* gh_ = nullptr;
+    std::unique_ptr<emerald::Core> core_;
+    std::unique_ptr<emerald::Host> host_;
+    Presentation presentation_;
+    bool stepped_ = false;
+    int next_intent_id_ = 0;
+    std::deque<std::shared_ptr<emerald::Intent>> recent_intents_;
+    std::deque<std::string> recent_events_;
+
+    godot::Ref<godot::ImageTexture> screen_;
+    uint32_t screen_frame_ = UINT32_MAX;
+};
+
+}  // namespace gba3d

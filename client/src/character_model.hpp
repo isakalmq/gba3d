@@ -1,0 +1,67 @@
+// An animated 3D character (Quaternius "Ultimate Animated Character Pack", CC0) that plays
+// Idle / Walk / Run in step with the game. Used for the player and for every NPC that has
+// a look in characters.hpp.
+//
+// The game only moves objects tile by tile. Each object's Presentation track says when a
+// step started and how long it lasts (16 frames walking, 8 running, 32 for a ledge jump),
+// so the animation follows the real movement: Walk or Run while a step is in progress,
+// with playback speed matched to the step length so the feet keep pace, and Idle once the
+// character has stood still for a few frames. The body turns smoothly toward the facing
+// direction.
+//
+// A ledge jump shows the pack's Jump clip, but only its pose: the clip is a jump of its own
+// (crouch, a leap of about its own height, a landing squash), while the hop itself is the
+// game's (WorldView3D lifts the whole character along Presentation::Track::hop). So the clip's
+// airborne part plays while the game's hop is in the air and its landing squash after, and
+// the model is lowered by however far the clip lifts the lower foot, so the feet follow the
+// game's hop and not the clip's.
+#pragma once
+
+#include <optional>
+#include <string>
+
+#include <godot_cpp/classes/animation_player.hpp>
+#include <godot_cpp/classes/node3d.hpp>
+#include <godot_cpp/classes/skeleton3d.hpp>
+
+#include "characters.hpp"
+#include "presentation.hpp"
+
+namespace gba3d {
+
+class CharacterModel : public godot::Node3D {
+    GDCLASS(CharacterModel, godot::Node3D)
+
+public:
+    static constexpr const char* Folder = "res://assets/quaternius_characters/";
+
+    /// The look currently loaded (none before the first successful load).
+    const std::optional<CharacterLook>& look() const { return look_; }
+    std::string current_animation() const;
+
+    bool load(const CharacterLook& look);
+    /// Drops the loaded model scenes (when the extension unloads).
+    static void release_scenes();
+    /// Called every rendered frame with the character's presentation track.
+    void update_from(const Presentation::Track& t, double frame, double delta);
+
+protected:
+    static void _bind_methods() {}
+
+private:
+    /// The height of the lower foot in the model's own space, as posed now.
+    float lower_foot() const;
+
+    std::optional<CharacterLook> look_;
+    godot::AnimationPlayer* player_ = nullptr;
+    godot::Node3D* model_ = nullptr;
+    float yaw_ = 0;
+    bool yaw_set_ = false;
+    double still_since_ = -1;
+    bool has_jump_ = false;
+    godot::Skeleton3D* skeleton_ = nullptr;
+    int foot_l_ = -1, foot_r_ = -1;
+    float foot_rest_ = 0;   // the lower foot's height standing (model space)
+};
+
+}  // namespace gba3d

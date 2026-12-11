@@ -42,7 +42,7 @@ E = kit.GAME_EXPOSURE
 
 S, N, W_, E_ = "S", "N", "W", "E"
 LAYOUTS = {
-    # bridge.tests: LedgesOfRoute101
+    # native/tests/rom_tests.cpp: "the ledges of Route 101"
     "route101": dict(
         area=(0, 3, 15, 15), player=(8, 5), pieces=[
             (6, 6, "corner_inner", S), (7, 6, "straight", S), (8, 6, "straight", S), (9, 6, "straight", S),

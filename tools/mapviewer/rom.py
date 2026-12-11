@@ -1,6 +1,6 @@
 """Static Emerald map access: reads maps straight out of a ROM image (no emulator),
 renders their graphics, and classifies tiles for walking. Data comes from
-bridge/data/bpee.json (generated from the decomp), structs follow pokeemerald
+native/data/bpee.json (generated from the decomp), structs follow pokeemerald
 (struct MapHeader, MapLayout, Tileset)."""
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 BASE = 0x08000000
-DATA_JSON = Path(__file__).resolve().parents[2] / "bridge/data/bpee.json"
+DATA_JSON = Path(__file__).resolve().parents[2] / "native/data/bpee.json"
 
 METATILE_MASK, COLLISION_MASK, ELEVATION_SHIFT = 0x03FF, 0x0C00, 12
 METATILES_IN_PRIMARY = 512

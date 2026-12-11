@@ -1,0 +1,8 @@
+; The client (client/, C++), built by `make client` into bin/. Main.tscn is its main node.
+[configuration]
+entry_symbol = "gba3d_client_init"
+compatibility_minimum = "4.7"
+reloadable = false
+
+[libraries]
+linux.x86_64 = "res://bin/libgba3d_client.so"

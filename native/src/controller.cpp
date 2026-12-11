@@ -6,6 +6,42 @@
 
 namespace emerald {
 
+Intent Intent::face(Dir d) {
+    Intent it;
+    it.kind = IntentKind::Face;
+    it.direction = d;
+    return it;
+}
+
+Intent Intent::interact(int local_id) {
+    Intent it;
+    it.kind = IntentKind::Interact;
+    it.local_id = local_id;
+    return it;
+}
+
+Intent Intent::interact_at(int x, int y) {
+    Intent it;
+    it.kind = IntentKind::Interact;
+    it.x = x;
+    it.y = y;
+    return it;
+}
+
+Intent Intent::advance_text(bool until_closed) {
+    Intent it;
+    it.kind = IntentKind::AdvanceText;
+    it.until_closed = until_closed;
+    return it;
+}
+
+Intent Intent::choose(int index) {
+    Intent it;
+    it.kind = IntentKind::Choose;
+    it.index = index;
+    return it;
+}
+
 namespace {
 
 uint32_t dir_key(Dir d) {
