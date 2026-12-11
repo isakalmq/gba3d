@@ -1,5 +1,5 @@
-// The in-process core (host/libgbahost.so over libmgba) on a tiny hand-assembled ROM, so
-// no game is needed. They need libgbahost.so (`make host`) and fail without it.
+// The in-process core (native/libgba3d.so over libmgba) on a tiny hand-assembled ROM, so
+// no game is needed. They need libgba3d.so (`make native`) and fail without it.
 using System;
 using System.IO;
 using Emerald.Bridge;

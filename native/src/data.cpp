@@ -1,0 +1,87 @@
+#include "data.hpp"
+
+#include <cstdio>
+#include <stdexcept>
+
+#include "nlohmann/json.hpp"
+
+namespace emerald {
+
+using Json = nlohmann::ordered_json;   // document order: the first name for a value wins
+
+Data Data::parse(std::string_view text) {
+    Json root = Json::parse(text.begin(), text.end());
+    Data d;
+    d.game_code = root.at("game_code").get<std::string>();
+    for (auto& [name, v] : root.at("symbols").items()) d.sym[name] = v.at("addr").get<uint32_t>();
+    for (auto& [name, v] : root.at("constants").items()) d.constants[name] = v.get<int>();
+    for (auto& [name, v] : root.at("metatile_behaviors").items()) {
+        int value = v.get<int>();
+        d.mb[name] = value;
+        d.mb_names.try_emplace(value, name);
+    }
+    for (auto& v : root.at("surfable_behaviors")) d.surfable.insert(v.get<int>());
+    for (auto& v : root.at("encounter_behaviors")) d.encounter.insert(v.get<int>());
+    for (auto& [name, v] : root.at("object_gfx").items()) d.gfx_names.try_emplace(v.get<int>(), name);
+    for (auto& [name, v] : root.at("movement_actions").items()) d.movement_actions[name] = v.get<int>();
+    const std::pair<const char*, Dir> jumps[] = {
+        {"JUMP_2_DOWN", Dir::South}, {"JUMP_2_UP", Dir::North}, {"JUMP_2_LEFT", Dir::West}, {"JUMP_2_RIGHT", Dir::East}};
+    for (auto& [name, dir] : jumps) d.ledge_jumps[d.movement_actions.at(name)] = dir;
+    for (auto& [key, v] : root.at("maps").items()) {
+        auto dot = key.find('.');
+        if (dot == std::string::npos) throw std::runtime_error("bad map key " + key);
+        d.maps[{std::stoi(key.substr(0, dot)), std::stoi(key.substr(dot + 1))}] = v.get<std::string>();
+    }
+    for (auto& [key, v] : root.at("charmap").items()) d.charmap[std::stoi(key, nullptr, 16)] = v.get<std::string>();
+    for (auto& v : root.at("start_menu_actions")) d.start_menu_actions.push_back(v.get<std::string>());
+    for (auto& v : root.at("start_menu_callbacks")) d.start_menu_callbacks.insert(d.symbol(v.get<std::string>()));
+    for (auto& v : root.at("yes_no")) d.yes_no.push_back(v.get<std::string>());
+    for (auto& [name, v] : root.at("save_info_labels").items()) d.save_info_labels[name] = v.get<std::string>();
+    for (auto& v : root.at("map_sections")) d.map_sections.push_back(v.get<std::string>());
+    for (auto& v : root.at("hoenn_dex")) d.regional_dex.push_back(v.get<int>());
+    for (auto& [name, v] : root.at("symbols").items()) {
+        uint32_t addr = v.at("addr").get<uint32_t>();
+        if (addr >= 0x08000000 && addr < 0x0A000000) d.code_names_.try_emplace(addr, name);
+    }
+    return d;
+}
+
+uint32_t Data::symbol(const std::string& name) const {
+    auto it = sym.find(name);
+    if (it == sym.end()) throw std::out_of_range("no symbol " + name);
+    return it->second;
+}
+
+int Data::constant(const std::string& name) const {
+    auto it = constants.find(name);
+    if (it == constants.end()) throw std::out_of_range("no constant " + name);
+    return it->second;
+}
+
+int Data::behavior(const std::string& name) const {
+    auto it = mb.find(name);
+    if (it == mb.end()) throw std::out_of_range("no metatile behavior " + name);
+    return it->second;
+}
+
+std::optional<std::string> Data::char_of(int code) const {
+    auto it = charmap.find(code);
+    if (it == charmap.end()) return std::nullopt;
+    return it->second;
+}
+
+std::string Data::map_name(int group, int num) const {
+    auto it = maps.find({group, num});
+    if (it != maps.end()) return it->second;
+    return "MAP_" + std::to_string(group) + "_" + std::to_string(num);
+}
+
+std::string Data::code_name(uint32_t addr) const {
+    auto it = code_names_.find(addr & ~1u);
+    if (it != code_names_.end()) return it->second;
+    char buf[16];
+    std::snprintf(buf, sizeof buf, "0x%08x", addr);
+    return buf;
+}
+
+}  // namespace emerald

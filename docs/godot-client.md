@@ -10,13 +10,15 @@ C#, Compatibility (OpenGL) renderer.
 ## Layout
 
 ```
-bridge/          Emerald.Bridge (no Godot dependency)
-  Core.cs          P/Invoke over host/libgbahost.so (libmgba), ICore interface
+native/          the bridge in C++ (libgba3d.so, with the libmgba host); see the README
+bridge/          Emerald.Bridge: the C# wrapper over native/capi/gba3d.h (no Godot dependency)
+  Core.cs          P/Invoke over native/libgba3d.so (libmgba), ICore interface
+  NativeBridge.cs  the bridge's C API, handles, and callbacks for C# cores
   EmeraldData.cs   symbols/constants (embeds data/bpee.json)
-  Snapshot.cs      memory -> Snapshot (mode, player, NPCs, text, menu, battle)
+  Snapshot.cs      the Snapshot records, read natively
   MapGrid.cs       live map grid (collision, elevation, behavior, border block)
   MapFeatures.cs   trees, flowers, signs, tall grass and Littleroot's buildings found in the grid
-  Controller.cs    intents -> buttons (closed loop)
+  Controller.cs    intents (the native controller turns them into buttons)
   Events.cs        snapshot diff -> events
   EmeraldHost.cs   frame-locked loop
   FakeEmerald.cs   ROM-free stand-in (tests, demo)
@@ -331,8 +333,8 @@ stairs at the top right of Brendan's house (stand on them and walk up) lead to h
 ## Running
 
 ```bash
-sudo apt install libmgba-dev dotnet-sdk-8.0     # plus Godot 4.7.2 .NET from godotengine.org
-make host                                       # host/libgbahost.so
+sudo apt install libmgba-dev build-essential dotnet-sdk-8.0   # plus Godot 4.7.2 .NET from godotengine.org
+make native                                     # native/libgba3d.so
 make csharp-test                                # xUnit
 godot --path godot                              # the demo (fake game, no ROM)
 godot --path godot -- --rom /path/emerald.gba --save /path/emerald.sav
@@ -376,8 +378,10 @@ xvfb-run -a godot --path godot --rendering-driver opengl3 -- --3d --frames 330 \
   with May's house (its mirror image) behind her door, all drawn with their furniture
   models, dialogue and yes/no menus in the client's own message box, and the start menu.
   Birch's lab has its furniture too, but the demo town has no door into it; it was checked
-  by starting the demo inside it. The client also loads libgbahost and rejects a
+  by starting the demo inside it. The client also loads the host library and rejects a
   non-Emerald ROM with a clear message.
+- Since the bridge moved to C++ (`native/`), the client has only been built against it, not
+  run: the C# wrapper keeps the API, and the bridge tests pass through it.
 - Not verified by me: the client with a real Emerald ROM. The bridge is: `RomTests.cs`
   runs it against the ROM `make rom` builds.
 - Not done: audio, native battle UI and the screens behind the start menu, models for

@@ -5,6 +5,8 @@
 // frames, synchronously, with no sockets or threads involved. Memory is
 // exposed as raw pointers to mGBA's own buffers (gh_block), so reading the
 // game's state each frame costs nothing.
+#include "gbahost.h"
+
 #include <mgba/flags.h>
 #include <mgba/core/core.h>
 #include <mgba/core/log.h>
@@ -88,7 +90,7 @@ void gh_run_frame(struct gh* h) { h->core->runFrame(h->core); }
 uint32_t gh_frame(struct gh* h) { return h->core->frameCounter(h->core); }
 
 // The last rendered frame, width*height pixels of 32-bit XBGR (R in the low byte).
-const color_t* gh_video(struct gh* h, unsigned* width, unsigned* height) {
+const void* gh_video(struct gh* h, unsigned* width, unsigned* height) {
     *width = h->width;
     *height = h->height;
     return h->video;

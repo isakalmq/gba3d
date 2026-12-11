@@ -5,9 +5,14 @@
 //
 // Every intent ends Done or Aborted with a reason, e.g. "started:script", "not_adjacent",
 // "script", "screen:BattleMainCB2", "replaced", "user_input".
+//
+// The controller runs in the native bridge (native/src/controller.cpp), inside the host
+// loop; these classes mirror its intents.
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Runtime.InteropServices;
+using System.Text.Json;
 using System.Threading;
 
 namespace Emerald.Bridge;
@@ -36,10 +41,6 @@ public sealed class Intent
     public uint Buttons { get; init; }
     public int Frames { get; init; } = 1;
 
-    // working state
-    internal int FramesRun, TurnWait, SincePress, NoMenu, Moves, Held;
-    internal bool Pressed, TapRelease;
-
     Intent(IntentKind kind) => Kind = kind;
 
     public static Intent Face(Dir direction) => new(IntentKind.Face) { Direction = direction };
@@ -60,6 +61,12 @@ public sealed class Intent
     /// <summary>Raw buttons held for frames, then released.</summary>
     public static Intent Press(uint buttons, int frames = 1) => new(IntentKind.Press) { Buttons = buttons, Frames = frames };
 
+    internal IntentArgs Args => new()
+    {
+        Kind = (int)Kind, X = X, Y = Y, HasLocalId = LocalId.HasValue ? 1 : 0, LocalId = LocalId ?? 0,
+        Direction = (int)Direction, UntilClosed = UntilClosed ? 1 : 0, Index = Index, Buttons = Buttons, Frames = Frames,
+    };
+
     public override string ToString() => Kind switch
     {
         IntentKind.Face => $"#{Id} face {Direction}",
@@ -70,53 +77,43 @@ public sealed class Intent
     } + (Finished ? $" -> {Status.ToString().ToLowerInvariant()} {Reason}" : "");
 }
 
+[StructLayout(LayoutKind.Sequential)]
+internal struct IntentArgs
+{
+    public int Kind, X, Y, HasLocalId, LocalId, Direction, UntilClosed, Index;
+    public uint Buttons;
+    public int Frames;
+}
+
+/// <summary>The intents of a host: what runs, and what's queued and finished.</summary>
 public sealed class Controller
 {
     public const int ScriptStartTimeout = 40;   // frames to wait for a script after pressing A
     public const int MenuStepTimeout = 30;
 
-    static readonly Dictionary<Dir, uint> DirKeys = new()
-    {
-        [Dir.South] = Keys.Down, [Dir.North] = Keys.Up, [Dir.West] = Keys.Left, [Dir.East] = Keys.Right,
-    };
-
-    static bool Allowed(IntentKind k, Mode m) => k switch
-    {
-        IntentKind.Face or IntentKind.Interact => m == Mode.Overworld,
-        IntentKind.AdvanceText => m == Mode.Script,
-        IntentKind.Choose => m is Mode.Script or Mode.Menu,
-        _ => true,
-    };
-
-    public Intent? Current { get; private set; }
-    readonly List<Intent> _queue = new();
+    readonly HostHandle _host;
+    readonly Dictionary<int, Intent> _intents = new();   // submitted and not drained yet
     readonly List<Intent> _finished = new();
+
+    internal Controller(HostHandle host) => _host = host;
+
+    public Intent? Current => Native.br_host_current(_host, out var id) != 0 ? _intents.GetValueOrDefault(id) : null;
+
+    public bool Busy => Native.br_host_busy(_host) != 0;
 
     public Intent Submit(Intent intent, bool replace = true)
     {
-        if (replace)
-        {
-            Cancel("replaced");
-            foreach (var q in _queue) { q.Status = IntentStatus.Aborted; q.Reason = "replaced"; _finished.Add(q); }
-            _queue.Clear();
-        }
-        _queue.Add(intent);
+        var args = intent.Args;
+        if (Native.br_host_submit(_host, intent.Id, ref args, replace ? 1 : 0) == 0) throw new BridgeException(Native.LastError);
+        _intents[intent.Id] = intent;
+        TakeUpdates();
         return intent;
     }
 
     public void Cancel(string reason = "cancelled")
     {
-        if (Current is { Finished: false } c) Finish(c, IntentStatus.Aborted, reason);
-    }
-
-    public bool Busy => Current != null || _queue.Count > 0;
-
-    void Finish(Intent it, IntentStatus status, string reason = "")
-    {
-        it.Status = status;
-        it.Reason = reason;
-        _finished.Add(it);
-        if (ReferenceEquals(it, Current)) Current = null;
+        Native.br_host_cancel(_host, reason);
+        TakeUpdates();
     }
 
     public List<Intent> DrainFinished()
@@ -126,152 +123,21 @@ public sealed class Controller
         return outp;
     }
 
-    /// <summary>Keys to hold for the next frame.</summary>
-    public uint Step(Snapshot? snap)
+    internal void TakeUpdates() => Apply(JsonDocument.Parse(Native.TakeBytes(Native.br_host_take_updates(_host))).RootElement);
+
+    /// <summary>Mirror the native intents' status changes ([id, status, reason] each).</summary>
+    internal void Apply(JsonElement updates)
     {
-        if (snap == null) return 0;
-        if (Current == null && _queue.Count > 0)
+        foreach (var u in updates.EnumerateArray())
         {
-            Current = _queue[0];
-            _queue.RemoveAt(0);
-            Current.Status = IntentStatus.Running;
+            if (!_intents.TryGetValue(u[0].GetInt32(), out var it)) continue;
+            it.Status = (IntentStatus)u[1].GetInt32();
+            it.Reason = u[2].GetString()!;
+            if (it.Finished)
+            {
+                _finished.Add(it);
+                _intents.Remove(it.Id);
+            }
         }
-        var it = Current;
-        if (it == null) return 0;
-        it.FramesRun++;
-
-        // The game took control away (or never gave it): abort, unless that was the point.
-        if (!Allowed(it.Kind, snap.Mode) && OnModeLeft(it, snap) is { } outcome)
-        {
-            Finish(it, outcome.status, outcome.reason);
-            return 0;
-        }
-        return it.Kind switch
-        {
-            IntentKind.Face => StepFace(it, snap),
-            IntentKind.Interact => StepInteract(it, snap),
-            IntentKind.AdvanceText => StepAdvanceText(it, snap),
-            IntentKind.Choose => StepChoose(it, snap),
-            _ => StepPress(it),
-        };
-    }
-
-    static string ModeName(Mode m) => m.ToString().ToLowerInvariant();
-
-    static (IntentStatus status, string reason)? OnModeLeft(Intent it, Snapshot snap)
-    {
-        if (it.Kind == IntentKind.Interact && it.Pressed && snap.Mode is Mode.Script or Mode.Screen or Mode.Transition)
-            return (IntentStatus.Done, $"started:{ModeName(snap.Mode)}");
-        if (it.Kind is IntentKind.AdvanceText or IntentKind.Choose && it.Pressed)
-            return (IntentStatus.Done, $"closed:{ModeName(snap.Mode)}");
-        if (snap.Mode == Mode.Transition && it.FramesRun < 2)
-            return null;   // let it settle for a frame
-        return (IntentStatus.Aborted, snap.Mode == Mode.Screen ? $"screen:{snap.Screen}" : ModeName(snap.Mode));
-    }
-
-    /// <summary>One frame pressed, then one frame released, so the game sees a new press.</summary>
-    static uint Tap(Intent it, uint keys)
-    {
-        if (it.TapRelease) { it.TapRelease = false; return 0; }
-        it.TapRelease = true;
-        return keys;
-    }
-
-    // -- face / interact ------------------------------------------------------------
-    /// <summary>Keys to turn toward direction, or null when already facing it.</summary>
-    static uint? Turn(Intent it, PlayerInfo p, Dir direction)
-    {
-        if (p.Facing == direction) return p.Turning ? 0u : null;
-        if (p.Moving || p.Turning) return 0;
-        // A short tap turns in place; holding longer would walk.
-        return ++it.TurnWait % 12 == 1 ? DirKeys[direction] : 0;
-    }
-
-    uint StepFace(Intent it, Snapshot snap)
-    {
-        if (snap.Player is not { } p) return 0;
-        var keys = Turn(it, p, it.Direction);
-        if (keys == null && !p.Moving && !p.Turning) { Finish(it, IntentStatus.Done); return 0; }
-        if (it.TurnWait > 60) { Finish(it, IntentStatus.Aborted, "could_not_turn"); return 0; }
-        return keys ?? 0;
-    }
-
-    uint StepInteract(Intent it, Snapshot snap)
-    {
-        if (snap.Player is not { } p) return 0;
-        if (it.Pressed)
-        {
-            // Wait for the script to start; re-press A in case the press landed on a frame
-            // where the game wasn't reading field input.
-            if (++it.SincePress > ScriptStartTimeout) { Finish(it, IntentStatus.Aborted, "nothing_happened"); return 0; }
-            return it.SincePress % 10 == 0 ? Keys.A : 0;
-        }
-        if (p.Moving) return 0;   // let the current step finish
-
-        (int x, int y) target;
-        if (it.LocalId is int id)
-        {
-            if (snap.ObjectByLocalId(id) is not { } obj) { Finish(it, IntentStatus.Aborted, "no_such_object"); return 0; }
-            target = (obj.X, obj.Y);
-        }
-        else target = (it.X, it.Y);
-
-        int dx = target.x - p.X, dy = target.y - p.Y;
-        if (Math.Abs(dx) + Math.Abs(dy) != 1) { Finish(it, IntentStatus.Aborted, "not_adjacent"); return 0; }
-        var keys = Turn(it, p, G.FromVec(dx, dy));
-        if (keys != null) return keys.Value;
-        it.Pressed = true;
-        return Keys.A;
-    }
-
-    // -- text and menus -----------------------------------------------------------
-    uint StepAdvanceText(Intent it, Snapshot snap)
-    {
-        if (snap.Menu != null) { Finish(it, IntentStatus.Done, "menu"); return 0; }
-        if (!it.UntilClosed && it.Pressed && !it.TapRelease) { Finish(it, IntentStatus.Done, "pressed"); return 0; }
-        if (it.FramesRun > 60 * 60) { Finish(it, IntentStatus.Aborted, "timeout"); return 0; }
-        if (it.UntilClosed && it.Pressed && snap.Text == null && !snap.ScriptRunning) { Finish(it, IntentStatus.Done, "closed"); return 0; }
-        uint keys = Tap(it, Keys.A);
-        if (keys != 0) it.Pressed = true;
-        return keys;
-    }
-
-    uint StepChoose(Intent it, Snapshot snap)
-    {
-        var m = snap.Menu;
-        if (it.Pressed)
-        {
-            if (it.TapRelease) return Tap(it, 0);       // release the confirming button
-            Finish(it, IntentStatus.Done, "chosen");
-            return 0;
-        }
-        if (m == null)
-        {
-            if (++it.NoMenu > MenuStepTimeout) Finish(it, IntentStatus.Aborted, "no_menu");
-            return 0;
-        }
-        uint keys;
-        if (it.Index < 0)
-        {
-            keys = Tap(it, Keys.B);
-            if (keys != 0) it.Pressed = true;
-            return keys;
-        }
-        int idx = Math.Clamp(it.Index, m.Min, m.Max);
-        if (m.Cursor == idx)
-        {
-            keys = Tap(it, Keys.A);
-            if (keys != 0) it.Pressed = true;
-            return keys;
-        }
-        if (++it.Moves > 4 * (m.Max - m.Min + 2) + MenuStepTimeout) { Finish(it, IntentStatus.Aborted, "cursor_stuck"); return 0; }
-        return Tap(it, m.Cursor < idx ? Keys.Down : Keys.Up);
-    }
-
-    uint StepPress(Intent it)
-    {
-        if (it.Held < it.Frames) { it.Held++; return it.Buttons; }
-        Finish(it, IntentStatus.Done);
-        return 0;
     }
 }

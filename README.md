@@ -11,11 +11,15 @@ into button presses. Battles and menus fall back to showing the GBA screen.
 ![3D layer with the 2D view as a minimap](docs/godot-3d.png)
 
 ```
-Godot client (C#)                         Emerald.Bridge (C#)                       libmgba
+Godot client (C#)                    the bridge (C++, libgba3d)                    libmgba
  2D view / 3D layer  ── raw keys + intents ──►  Controller -> keys ──────────►  one frame
         ▲                                                                          │
         └──── Presentation ◄── events ◄── Snapshot ◄── memory (pokeemerald symbols) ┘
 ```
+
+The bridge is C++20 behind a C API (`native/`), built into one library with the emulator
+host. The client still reaches it through `Emerald.Bridge`, a thin C# wrapper with the
+same API as before; the client itself moves to C++ (a GDExtension) next.
 
 - Design of the bridge (contract, modes, intents, map grid):
   [docs/emerald-bridge.md](docs/emerald-bridge.md)
@@ -24,12 +28,12 @@ Godot client (C#)                         Emerald.Bridge (C#)                   
 
 ## Quick start
 
-Requirements: `libmgba-dev` (mGBA 0.10+), .NET 8 SDK, and Godot 4.7.2 (.NET build). Building
+Requirements: `libmgba-dev` (mGBA 0.10+), a C++20 compiler, .NET 8 SDK, and Godot 4.7.2 (.NET build). Building
 the ROM from the decomp also needs git, a C compiler, `libpng-dev` and `binutils-arm-none-eabi`.
 
 ```bash
 sudo apt install libmgba-dev dotnet-sdk-8.0 build-essential libpng-dev binutils-arm-none-eabi
-make host                                    # host/libgbahost.so
+make native                                  # native/libgba3d.so: the C++ bridge and libmgba host
 make rom                                     # build/emerald.gba, built from the pret decomp
 make godot GODOT=godot                       # import assets + build the C# (once, and after pulling)
 make test                                    # C# bridge tests, on the fake game and the real ROM
@@ -66,15 +70,20 @@ var s = host.Snapshot;                           // s.Player, s.Objects, s.Text,
 ```
 
 The ROM isn't included: build it with `make rom`, or bring your own. Without one, everything
-runs against `FakeEmerald`, which lays out memory exactly like the real game and simulates
+(still on `libgba3d.so`) runs against `FakeEmerald`, which lays out memory exactly like the real game and simulates
 enough of the overworld to test the bridge. The fake is on its way out: new bridge tests run
 on the real ROM.
 
 ## Layout
 
 ```
-host/                   libgbahost.so: flat C API over libmgba (stepping, memory, savestates)
-bridge/                 Emerald.Bridge: snapshot reader, map grid, controller, events, host, fake game
+host/                   gbahost.c: flat C API over libmgba (stepping, memory, savestates)
+native/                 the bridge in C++20, built with the host into libgba3d.so (make native)
+  src/                  memory, game data, text, map grid, ledges, map features, GBA video,
+                        snapshot reader, controller, events, host loop
+  capi/gba3d.h          its C API (opaque handles; snapshots and events cross as JSON)
+  third_party/          nlohmann/json
+bridge/                 Emerald.Bridge: the C# wrapper over libgba3d, and FakeEmerald
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py)
 bridge.tests/           xUnit tests: the fake game, libmgba on a test ROM, and the real ROM (RomTests,
                         from states RomStates reaches by playing a new game with RomPlay)
@@ -132,6 +141,9 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
 `python3 tools/gen_window_styles.py pokeemerald` (needs Pillow).
 
 ## Credits
+
+- JSON for the native bridge: [nlohmann/json](https://github.com/nlohmann/json) 3.11.3 by
+  Niels Lohmann, MIT (`native/third_party/nlohmann/json.hpp`).
 
 - 3D grass models (tall grass, bushes, tufts): the
   [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) by Kenney, CC0
