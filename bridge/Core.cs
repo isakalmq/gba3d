@@ -1,5 +1,5 @@
-// In-process mGBA core over host/libgbahost.so (see host/gbahost.c), stepped one frame
-// at a time. Memory regions are read straight from mGBA's own buffers.
+// In-process mGBA core over native/libgba3d.so (its emulator half, host/gbahost.c), stepped
+// one frame at a time. Memory regions are read straight from mGBA's own buffers.
 using System;
 using System.IO;
 using System.Reflection;
@@ -40,7 +40,8 @@ public class CoreException(string message) : Exception(message);
 
 internal static partial class Native
 {
-    public const string Lib = "gbahost";
+    public const string Lib = "gba3d";
+    const string File_ = "libgba3d.so";
 
     static Native() => NativeLibrary.SetDllImportResolver(typeof(Native).Assembly, Resolve);
 
@@ -50,19 +51,19 @@ internal static partial class Native
         foreach (var candidate in Candidates())
             if (File.Exists(candidate) && NativeLibrary.TryLoad(candidate, out var h))
                 return h;
-        throw new CoreException("libgbahost.so not found; build it with `make -C host` (needs libmgba-dev) " +
-                                "or set GBAHOST_LIB");
+        throw new CoreException($"{File_} not found; build it with `make native` (needs libmgba-dev and a " +
+                                "C++20 compiler) or set GBA3D_LIB");
     }
 
     static System.Collections.Generic.IEnumerable<string> Candidates()
     {
-        var env = Environment.GetEnvironmentVariable("GBAHOST_LIB");
+        var env = Environment.GetEnvironmentVariable("GBA3D_LIB");
         if (!string.IsNullOrEmpty(env)) yield return env;
         foreach (var start in new[] { AppContext.BaseDirectory, Directory.GetCurrentDirectory() })
         {
-            yield return Path.Combine(start, "libgbahost.so");
+            yield return Path.Combine(start, File_);
             for (var dir = new DirectoryInfo(start); dir != null; dir = dir.Parent)
-                yield return Path.Combine(dir.FullName, "host", "libgbahost.so");
+                yield return Path.Combine(dir.FullName, "native", File_);
         }
     }
 

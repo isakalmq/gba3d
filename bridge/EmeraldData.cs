@@ -53,7 +53,7 @@ public sealed class EmeraldData
     /// <summary>The movement actions that jump two tiles (down a ledge), by the way they go.</summary>
     public IReadOnlyDictionary<int, Dir> LedgeJumps { get; }
     public IReadOnlyDictionary<(int group, int num), string> Maps { get; }
-    public IReadOnlyDictionary<int, string> Charmap { get; }
+    public CharmapTable Charmap { get; }
     /// <summary>Start menu item labels by action id; "{PLAYER}" is the player's name.</summary>
     public IReadOnlyList<string> StartMenuActions { get; }
     /// <summary>The addresses of the start menu items' callbacks (in gMenuCallback once an
@@ -68,9 +68,42 @@ public sealed class EmeraldData
     /// <summary>National dex numbers in regional (Hoenn) dex order.</summary>
     public IReadOnlyList<int> RegionalDex { get; }
     readonly Dictionary<uint, string> _codeNames;
+    readonly byte[] _json;
+    DataHandle? _native;
 
-    EmeraldData(JsonElement root)
+    /// <summary>The same data in the native bridge, made on first use.</summary>
+    internal DataHandle Native
     {
+        get
+        {
+            lock (_json)
+                return _native ??= new DataHandle(Bridge.Native.Check(
+                    Bridge.Native.br_data_new(_json, (nuint)_json.Length)));
+        }
+    }
+
+    /// <summary>The game's character map (code to text). Decoding with it runs natively.</summary>
+    public sealed class CharmapTable : IReadOnlyDictionary<int, string>
+    {
+        readonly Dictionary<int, string> _map;
+        internal EmeraldData Owner { get; }
+        internal CharmapTable(Dictionary<int, string> map, EmeraldData owner) { _map = map; Owner = owner; }
+        public string this[int key] => _map[key];
+        public IEnumerable<int> Keys => _map.Keys;
+        public IEnumerable<string> Values => _map.Values;
+        public int Count => _map.Count;
+        public bool ContainsKey(int key) => _map.ContainsKey(key);
+        public bool TryGetValue(int key, [System.Diagnostics.CodeAnalysis.MaybeNullWhen(false)] out string value) =>
+            _map.TryGetValue(key, out value);
+        public IEnumerator<KeyValuePair<int, string>> GetEnumerator() => _map.GetEnumerator();
+        System.Collections.IEnumerator System.Collections.IEnumerable.GetEnumerator() => _map.GetEnumerator();
+    }
+
+    EmeraldData(byte[] json)
+    {
+        _json = json;
+        using var doc = JsonDocument.Parse(json);
+        var root = doc.RootElement;
         GameCode = root.GetProperty("game_code").GetString()!;
         Sym = root.GetProperty("symbols").EnumerateObject()
             .ToDictionary(p => p.Name, p => p.Value.GetProperty("addr").GetUInt32());
@@ -89,8 +122,8 @@ public sealed class EmeraldData
             var parts = p.Name.Split('.');
             return (int.Parse(parts[0]), int.Parse(parts[1]));
         }, p => p.Value.GetString()!);
-        Charmap = root.GetProperty("charmap").EnumerateObject()
-            .ToDictionary(p => Convert.ToInt32(p.Name, 16), p => p.Value.GetString()!);
+        Charmap = new CharmapTable(root.GetProperty("charmap").EnumerateObject()
+            .ToDictionary(p => Convert.ToInt32(p.Name, 16), p => p.Value.GetString()!), this);
         StartMenuActions = root.GetProperty("start_menu_actions").EnumerateArray().Select(e => e.GetString()!).ToList();
         StartMenuCallbacks = root.GetProperty("start_menu_callbacks").EnumerateArray().Select(e => Sym[e.GetString()!]).ToHashSet();
         YesNo = root.GetProperty("yes_no").EnumerateArray().Select(e => e.GetString()!).ToList();
@@ -111,13 +144,10 @@ public sealed class EmeraldData
         if (_default != null) return _default;
         using var s = typeof(EmeraldData).Assembly.GetManifestResourceStream("bpee.json")
                       ?? throw new InvalidOperationException("bpee.json resource missing");
-        using var doc = JsonDocument.Parse(s);
-        return _default = new EmeraldData(doc.RootElement);
+        using var buf = new MemoryStream();
+        s.CopyTo(buf);
+        return _default = new EmeraldData(buf.ToArray());
     }
 
-    public static EmeraldData Load(string path)
-    {
-        using var doc = JsonDocument.Parse(File.ReadAllText(path));
-        return new EmeraldData(doc.RootElement);
-    }
+    public static EmeraldData Load(string path) => new(File.ReadAllBytes(path));
 }

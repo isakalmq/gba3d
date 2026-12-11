@@ -1,12 +1,13 @@
-# Needs: libmgba-dev, dotnet-sdk-8.0, Godot 4.7.2 (.NET edition); for `make rom` also
+# Needs: libmgba-dev, a C++20 compiler, dotnet-sdk-8.0, Godot 4.7.2 (.NET edition); for `make rom` also
 # git, build-essential, libpng-dev and binutils-arm-none-eabi
 GODOT ?= godot
 
-all: host
+all: native
 
-# host/libgbahost.so: flat C API over libmgba, loaded by the C# bridge
-host:
-	$(MAKE) -C host
+# native/libgba3d.so: the emulator host (host/gbahost.c over libmgba) and the C++ bridge
+# behind one C API, loaded by the C# bridge. `host` is the old name.
+native host:
+	$(MAKE) -C native
 
 # Pokémon Emerald (US) built from the pret decomp, checked against the retail ROM's SHA-1:
 # build/emerald.gba (never committed). The first build takes a couple of minutes.
@@ -15,9 +16,9 @@ rom:
 
 # C# bridge tests. The real-ROM tests run on build/emerald.gba (or EMERALD_ROM) and fail
 # without one (`make rom`); the first run plays a new game to cache their starting states in
-# build/rom-states. They and the core checks on a built-in test ROM need `make host`, and
+# build/rom-states. They and the core checks on a built-in test ROM need `make native`, and
 # fail without it.
-test csharp-test:
+test csharp-test: native
 	dotnet test bridge.tests -nologo
 
 # Import the client's assets and build its C#. Needed once (and after pulling changes)
@@ -33,6 +34,6 @@ maps:
 	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) --out build/maps
 
 clean:
-	$(MAKE) -C host clean
+	$(MAKE) -C native clean
 
-.PHONY: all host rom test csharp-test godot maps clean
+.PHONY: all native host rom test csharp-test godot maps clean

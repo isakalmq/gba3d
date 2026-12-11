@@ -1,4 +1,5 @@
-host/libgbahost.so
+native/libgba3d.so
+native/build/
 *.ss1
 *.sav
 bridge/bin/
