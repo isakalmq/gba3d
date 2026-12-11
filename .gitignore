@@ -1,5 +1,7 @@
 native/libgba3d.so
 native/build/
+# the C++ client, built by `make client`
+godot/bin/
 *.ss1
 *.sav
 bridge/bin/

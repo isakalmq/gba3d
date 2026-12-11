@@ -1,4 +1,4 @@
-# Needs: libmgba-dev, a C++20 compiler, dotnet-sdk-8.0, Godot 4.7.2 (.NET edition); for `make rom` also
+# Needs: libmgba-dev, a C++20 compiler, cmake and ninja (`make client`), dotnet-sdk-8.0, Godot 4.7.2 (.NET edition); for `make rom` also
 # git, build-essential, libpng-dev and binutils-arm-none-eabi
 GODOT ?= godot
 
@@ -21,6 +21,12 @@ rom:
 test csharp-test: native
 	dotnet test bridge.tests -nologo
 
+# The C++ client (GDExtension, client/) into godot/bin; it links the bridge in directly. The
+# first build fetches and builds godot-cpp, which takes a few minutes. Needs cmake and ninja.
+client:
+	cmake -S client -B build/client -G Ninja -DCMAKE_BUILD_TYPE=Release
+	cmake --build build/client
+
 # Import the client's assets and build its C#. Needed once (and after pulling changes)
 # before running from the command line; opening the project in the editor does the same.
 #   make godot GODOT=godot-4
@@ -36,4 +42,4 @@ maps:
 clean:
 	$(MAKE) -C native clean
 
-.PHONY: all native host rom test csharp-test godot maps clean
+.PHONY: all native host rom test csharp-test client godot maps clean

@@ -1,0 +1,70 @@
+// Presentation state shared by every view: where to *draw* the player and NPCs between
+// tiles. The game only knows tiles; this turns tile changes into smooth movement, timed
+// to the game's own step lengths (16 frames walking, 8 running, 32 for a ledge jump). Views (2D, 3D, anything
+// later) read positions from here, so they always agree with each other.
+//
+// This is the only state the client keeps, and it is purely visual: if it ever disagrees
+// with the snapshot, the snapshot wins (tracks snap after warps and on long jumps).
+//
+// Map changes: walking across a connection only renumbers the coordinates, so the tracks
+// move with them (Snapshot::map_shift) and the step that crossed carries on. While no map is
+// loaded (a warp's map load, a battle, a full-screen menu) the snapshot's objects aren't the
+// map's, so the tracks keep showing the last ones (the screen fade or the GBA screen covers
+// them) and snap to the game once the map is back.
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <utility>
+
+#include <godot_cpp/variant/vector2.hpp>
+
+#include "snapshot.hpp"
+
+namespace gba3d {
+
+class Presentation {
+public:
+    struct Track {
+        int slot = 0, local_id = 0, gfx_id = 0, trainer_type = 0;
+        bool is_player = false;
+        /// False while the game hides the object (e.g. the player in a doorway).
+        bool visible = true;
+        emerald::Dir facing = emerald::Dir::South;
+        godot::Vector2 from, to;   // tile coordinates (tile centre = x + 0.5)
+        /// The tile the game last put the object on. Usually `to`, but during a ledge jump the
+        /// game holds it on the ledge tile until halfway while `to` is the landing tile.
+        godot::Vector2 game_tile;
+        uint32_t start_frame = 0;
+        int duration = 16;
+        bool jump = false;
+
+        /// Position in tiles at frame (fractional frames allowed).
+        godot::Vector2 at(double frame) const { return from.lerp(to, progress(frame)); }
+        /// How far through its step the object is, 0..1.
+        float progress(double frame) const;
+        /// The height of a ledge jump, 0 on the ground and 1 at the top (12 px on the GBA), for
+        /// views that want a hop. It follows the GBA's own curve (sJumpY_High: one entry per 2
+        /// frames of the 32), which rises fast, hangs, and lands a little early.
+        float hop(double frame) const;
+    };
+
+    /// Tracks by object slot.
+    const std::map<int, Track>& tracks() const { return tracks_; }
+    const Track* player() const { return player_; }
+    uint32_t frame() const { return frame_; }
+
+    void reset(const emerald::Snapshot& s);
+    void update(const emerald::Snapshot& s);
+
+private:
+    void sync(const emerald::Snapshot& s, bool snap);
+
+    std::map<int, Track> tracks_;
+    const Track* player_ = nullptr;
+    std::pair<int, int> map_{-1, -1};
+    bool stale_ = true;   // the tracks are from before a gap with no map loaded: snap on its return
+    uint32_t frame_ = 0;
+};
+
+}  // namespace gba3d

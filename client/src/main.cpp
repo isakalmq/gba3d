@@ -1,0 +1,316 @@
+#include "main.hpp"
+
+#include <stdexcept>
+
+#include <godot_cpp/classes/display_server.hpp>
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/label.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/rendering_server.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/viewport_texture.hpp>
+#include <godot_cpp/classes/window.hpp>
+#include <godot_cpp/core/class_db.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+
+#include "game_session.hpp"
+#include "gba_screen.hpp"
+#include "hud.hpp"
+#include "intents.hpp"
+#include "map_view_2d.hpp"
+
+using namespace godot;
+namespace keys = emerald::keys;
+
+namespace gba3d {
+
+namespace {
+
+std::string str(const String& s) { return s.utf8().get_data(); }
+
+std::map<std::string, std::string> parse_args(const PackedStringArray& argv) {
+    std::map<std::string, std::string> d;
+    for (int64_t i = 0; i < argv.size(); i++) {
+        std::string a = str(argv[i]);
+        if (!a.starts_with("--")) continue;
+        std::string key = a.substr(2);
+        if (auto eq = key.find('='); eq != std::string::npos) d[key.substr(0, eq)] = key.substr(eq + 1);
+        else if (i + 1 < argv.size() && !str(argv[i + 1]).starts_with("--")) d[key] = str(argv[++i]);
+        else d[key] = "";
+    }
+    return d;
+}
+
+std::vector<std::string> split(const std::string& s, char sep) {
+    std::vector<std::string> out;
+    size_t start = 0;
+    for (size_t i; (i = s.find(sep, start)) != std::string::npos; start = i + 1) out.push_back(s.substr(start, i - start));
+    out.push_back(s.substr(start));
+    return out;
+}
+
+std::string trim(const std::string& s) {
+    size_t a = s.find_first_not_of(" \t"), b = s.find_last_not_of(" \t");
+    return a == std::string::npos ? "" : s.substr(a, b - a + 1);
+}
+
+std::string arg(const std::map<std::string, std::string>& args, const std::string& key) {
+    auto it = args.find(key);
+    return it == args.end() ? "" : it->second;
+}
+
+}  // namespace
+
+void Gba3dMain::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("_finish"), &Gba3dMain::finish);
+    ClassDB::bind_method(D_METHOD("_save_screenshot"), &Gba3dMain::save_screenshot);
+}
+
+void Gba3dMain::_ready() {
+    auto args = parse_args(OS::get_singleton()->get_cmdline_user_args());
+    session_ = memnew(GameSession);
+    session_->set_name("Session");
+    add_child(session_);
+    std::string error = args.contains("rom") ? session_->open(arg(args, "rom"), arg(args, "save"), arg(args, "state"))
+                                              : "no ROM given (--rom PATH)";
+    if (!error.empty()) {
+        UtilityFunctions::printerr(String::utf8(error.c_str()));
+        auto* label = memnew(Label);
+        label->set_text(String::utf8(("Could not start:\n" + error).c_str()));
+        label->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
+        label->set_anchors_preset(Control::PRESET_FULL_RECT);
+        add_child(label);
+        set_process(false);
+        set_physics_process(false);
+        session_->set_physics_process(false);
+        if (args.contains("frames")) get_tree()->call_deferred("quit", 1);
+        return;
+    }
+    try {
+        if (args.contains("window-frame")) session_->window_frame_override = std::stoi(arg(args, "window-frame")) - 1;
+        if (args.contains("intents"))
+            for (auto& s : split(arg(args, "intents"), ';'))
+                if (!trim(s).empty()) script_.push_back(trim(s));
+        if (args.contains("frames")) frames_left_ = std::stoi(arg(args, "frames"));
+        if (args.contains("zoom")) zoom_ = std::stof(arg(args, "zoom"));
+    } catch (const std::exception&) {
+        UtilityFunctions::printerr("bad command line value");
+        get_tree()->call_deferred("quit", 1);
+        return;
+    }
+    screenshot_ = arg(args, "screenshot");
+    player_model_ = arg(args, "player-model");
+
+    root_ = memnew(BoxContainer);
+    root_->set_name("UI");
+    root_->set_anchors_preset(Control::PRESET_FULL_RECT);
+    add_child(root_);
+
+    stage_ = memnew(Control);
+    stage_->set_name("Stage");
+    stage_->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+    stage_->set_clip_contents(true);
+    root_->add_child(stage_);
+    map_ = memnew(MapView2D);
+    map_->set_name("Map2D");
+    map_->session = session_;
+    stage_->add_child(map_);
+    // the game's screen fades (warps, scripts), over the 2D and 3D views and the minimap
+    fade_ = memnew(ColorRect);
+    fade_->set_name("Fade");
+    fade_->set_visible(false);
+    fade_->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+    fade_->set_anchors_preset(Control::PRESET_FULL_RECT);
+    stage_->add_child(fade_);
+    backdrop_ = memnew(ColorRect);
+    backdrop_->set_name("Backdrop");
+    backdrop_->set_color(Color(0.05f, 0.05f, 0.07f));
+    backdrop_->set_visible(false);
+    backdrop_->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+    backdrop_->set_anchors_preset(Control::PRESET_FULL_RECT);
+    stage_->add_child(backdrop_);
+    big_screen_ = memnew(TextureRect);
+    big_screen_->set_name("BigScreen");
+    big_screen_->set_texture_filter(CanvasItem::TEXTURE_FILTER_NEAREST);
+    big_screen_->set_expand_mode(TextureRect::EXPAND_IGNORE_SIZE);
+    big_screen_->set_stretch_mode(TextureRect::STRETCH_KEEP_ASPECT_CENTERED);
+    big_screen_->set_visible(false);
+    big_screen_->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+    big_screen_->set_anchors_preset(Control::PRESET_FULL_RECT);
+    stage_->add_child(big_screen_);
+
+    side_ = memnew(VBoxContainer);
+    side_->set_name("Side");
+    root_->add_child(side_);
+    gba_ = memnew(GbaScreen);
+    gba_->set_name("GbaScreen");
+    gba_->session = session_;
+    gba_->set_custom_minimum_size(Vector2(480, 320));
+    side_->add_child(gba_);
+    hud_ = memnew(Hud);
+    hud_->set_name("Hud");
+    hud_->session = session_;
+    hud_->view_name = [this] { return view_name(); };
+    hud_->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+    side_->add_child(hud_);
+
+    hide_minimap_ = args.contains("no-minimap");
+    set_portrait(args.contains("portrait"));
+    set_view(args.contains("3d"));
+}
+
+void Gba3dMain::set_portrait(bool portrait) {
+    portrait_ = portrait;
+    root_->set_vertical(portrait);
+    hud_->set_visible(!portrait);
+    side_->set_h_size_flags(portrait ? Control::SIZE_EXPAND_FILL : Control::SIZE_FILL);
+    stage_->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+    stage_->set_v_size_flags(portrait ? Control::SIZE_SHRINK_BEGIN : Control::SIZE_FILL);
+    stage_->set_custom_minimum_size(Vector2());
+    side_->set_custom_minimum_size(portrait ? Vector2() : Vector2(492, 0));
+    gba_->set_custom_minimum_size(portrait ? Vector2() : Vector2(480, 320));
+    gba_->set_h_size_flags(Control::SIZE_EXPAND_FILL);
+    if (portrait && DisplayServer::get_singleton()->get_name() != "headless") {
+        Window* win = get_window();
+        if (win->get_size().x > win->get_size().y) win->set_size(Vector2i(540, 720));
+    }
+}
+
+void Gba3dMain::set_view(bool use3d) {
+    if (use3d) {
+        // TODO(phase 2, step 4): the 3D layer
+        UtilityFunctions::push_warning("the C++ client has no 3D view yet");
+        use3d = false;
+    }
+    use3d_ = use3d;
+    if (use3d) {
+        // 2D view becomes a minimap in the top-left corner
+        map_->set_anchors_preset(Control::PRESET_TOP_LEFT);
+        map_->set_position(Vector2(8, 8));
+        map_->set_size(Vector2(220, 180));
+        map_->tiles_across = 15;
+    } else {
+        map_->set_anchors_preset(Control::PRESET_FULL_RECT);
+        map_->set_offset(SIDE_LEFT, 0);
+        map_->set_offset(SIDE_TOP, 0);
+        map_->set_offset(SIDE_RIGHT, 0);
+        map_->set_offset(SIDE_BOTTOM, 0);
+        map_->tiles_across = 25;
+    }
+}
+
+void Gba3dMain::_unhandled_input(const Ref<InputEvent>& event) {
+    Ref<InputEventKey> k = event;
+    if (k.is_null() || !k->is_pressed() || k->is_echo()) return;
+    switch (k->get_physical_keycode()) {
+        case KEY_F3: set_view(!use3d_); break;
+        case KEY_F2: hide_minimap_ = !hide_minimap_; break;
+        case KEY_F4: set_portrait(!portrait_); break;
+        default: return;
+    }
+    get_viewport()->set_input_as_handled();
+}
+
+void Gba3dMain::_process(double) {
+    // portrait: the view and the GBA screen are the same height (3:2, like the GBA screen)
+    if (portrait_) {
+        float h = root_->get_size().x / 1.5f;
+        gba_->set_custom_minimum_size(Vector2(0, h));
+        stage_->set_custom_minimum_size(Vector2(0, h));
+    }
+    const auto& s = session_->snapshot();
+    bool screen = s.mode == emerald::Mode::Screen;
+    big_screen_->set_visible(screen);
+    backdrop_->set_visible(screen);
+    if (screen && big_screen_->get_texture().is_null()) big_screen_->set_texture(session_->screen());
+    map_->set_visible(!screen && !(use3d_ && hide_minimap_));   // in 2D the map is the view itself
+    fade_->set_visible(s.fade.amount > 0 && !screen);
+    fade_->set_color(Color(s.fade.r / 255.f, s.fade.g / 255.f, s.fade.b / 255.f, s.fade.amount));
+}
+
+void Gba3dMain::_physics_process(double) {
+    try {
+        run_script();
+    } catch (const std::exception& e) {
+        UtilityFunctions::printerr(String::utf8(e.what()));
+        get_tree()->quit(1);
+        return;
+    }
+    if (frames_left_ > 0 && --frames_left_ == 0) call_deferred("_finish");
+}
+
+void Gba3dMain::run_script() {
+    if (script_hold_ > 0 && --script_hold_ == 0) session_->script_keys = 0;
+    if (script_wait_ > 0) {
+        script_wait_--;
+        return;
+    }
+    if (script_intent_ && !script_intent_->finished()) return;
+    if (script_intent_) {
+        UtilityFunctions::print(String::utf8(("[script] " + intents::describe(*script_intent_)).c_str()));
+        script_intent_.reset();
+    }
+    if (script_.empty()) return;
+    std::string cmd = script_.front();
+    script_.pop_front();
+    auto colon = cmd.find(':');
+    std::string name = cmd.substr(0, colon), rest = colon == std::string::npos ? "" : cmd.substr(colon + 1);
+    if (name == "hold") {
+        // hold:BUTTONS,FRAMES  e.g. hold:right,40  hold:up+b,24  (raw input, like the keyboard)
+        auto hp = split(rest, ',');
+        if (hp.size() != 2) throw std::invalid_argument("bad script command " + cmd);
+        uint32_t k = 0;
+        for (auto b : split(hp[0], '+')) {
+            for (auto& c : b) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+            if (b == "up") k |= keys::Up;
+            else if (b == "down") k |= keys::Down;
+            else if (b == "left") k |= keys::Left;
+            else if (b == "right") k |= keys::Right;
+            else if (b == "a") k |= keys::A;
+            else if (b == "b") k |= keys::B;
+            else if (b == "start") k |= keys::Start;
+            else if (b == "select") k |= keys::Select;
+            else throw std::invalid_argument("unknown button " + b);
+        }
+        session_->script_keys = k;
+        script_hold_ = script_wait_ = std::stoi(hp[1]);
+        return;
+    }
+    std::vector<int> nums;
+    if (!rest.empty())
+        for (auto& n : split(rest, ',')) nums.push_back(std::stoi(n));
+    auto need = [&](size_t n) {
+        if (nums.size() < n) throw std::invalid_argument("bad script command " + cmd);
+    };
+    if (name == "interact") {
+        need(1);
+        script_intent_ = session_->submit(nums.size() == 1 ? intents::interact(nums[0]) : intents::interact_at(nums[0], nums[1]));
+    } else if (name == "text") script_intent_ = session_->submit(intents::advance_text(true));
+    else if (name == "choose") {
+        need(1);
+        script_intent_ = session_->submit(intents::choose(nums[0]));
+    } else if (name == "wait") {
+        need(1);
+        script_wait_ = nums[0];
+    } else if (name == "view3d") set_view(true);
+    else if (name == "view2d") set_view(false);
+    else throw std::invalid_argument("unknown script command " + cmd);
+}
+
+void Gba3dMain::finish() {
+    if (screenshot_.empty()) {
+        get_tree()->quit();
+        return;
+    }
+    RenderingServer::get_singleton()->connect("frame_post_draw", Callable(this, "_save_screenshot"), CONNECT_ONE_SHOT);
+}
+
+void Gba3dMain::save_screenshot() {
+    get_viewport()->get_texture()->get_image()->save_png(String::utf8(screenshot_.c_str()));
+    UtilityFunctions::print(String::utf8(("saved " + screenshot_).c_str()));
+    get_tree()->quit();
+}
+
+}  // namespace gba3d
