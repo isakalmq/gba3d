@@ -1,0 +1,498 @@
+#include "snapshot.hpp"
+
+#include <algorithm>
+#include <cstdio>
+
+#include "nlohmann/json.hpp"
+#include "text.hpp"
+
+namespace emerald {
+
+namespace {
+
+bool bit(int v, int n) { return ((v >> n) & 1) != 0; }
+bool in_wram(uint32_t a) { return a >= 0x02000000 && a < 0x02040000; }
+
+/// Main callbacks that run while a map loads, with the screen blacked out. After a warp:
+/// CB2_LoadMap -> CB2_DoChangeMap -> CB2_LoadMap2 (the load itself, one long call that runs
+/// over several frames) -> CB2_Overworld. Cave warps that change the Flash level go through
+/// CB2_ChangeMapMain instead of straight to CB2_LoadMap2. Coming back from a full-screen menu
+/// (bag, party...) or a battle, the field reloads in CB2_ReturnToFieldLocal
+/// (CB2_ReturnToFieldLink when linked), reached through CB2_ReturnToField or, back to the
+/// start menu, CB2_ReturnToFieldWithOpenMenu.
+const char* const MapLoadCallbacks[] = {
+    "CB2_LoadMap",       "CB2_DoChangeMap",        "CB2_LoadMap2",          "CB2_ChangeMapMain",
+    "CB2_ReturnToField", "CB2_ReturnToFieldLocal", "CB2_ReturnToFieldLink", "CB2_ReturnToFieldWithOpenMenu",
+};
+
+std::string decode(Memory& mem, const Data& d, uint32_t addr, size_t n, size_t stop = SIZE_MAX) {
+    auto raw = mem.bytes(addr, n);
+    return decode_text(raw.data(), raw.size(), d.charmap, stop);
+}
+
+/// An object event. Jumping: its movement action is a two-tile jump (down a ledge) still
+/// under way. The game moves such an object's coordinates one tile when the jump starts and
+/// the second tile halfway through (InitJump, UpdateJumpAnim), so a view can't tell a jump
+/// from two steps by the coordinates alone.
+std::optional<ObjectInfo> read_object(Memory& mem, const Data& d, int slot) {
+    uint32_t b = d.symbol("gObjectEvents") + static_cast<uint32_t>(slot * G::ObjectEventSize);
+    int b0 = mem.u8(b);
+    if ((b0 & 1) == 0) return std::nullopt;
+    int b1 = mem.u8(b + 1), b2 = mem.u8(b + 2);
+    int dirs = mem.u16(b + 0x18);
+    int gfx = mem.u8(b + 5);
+    bool held_active = bit(b0, 6), held_finished = bit(b0, 7), single_active = bit(b0, 1);
+    auto gn = d.gfx_names.find(gfx);
+    ObjectInfo o;
+    o.slot = slot;
+    o.local_id = mem.u8(b + 8);
+    o.gfx_id = gfx;
+    o.gfx = gn != d.gfx_names.end() ? gn->second : std::to_string(gfx);
+    o.x = mem.s16(b + 0x10) - G::MapOffset;
+    o.y = mem.s16(b + 0x12) - G::MapOffset;
+    o.prev_x = mem.s16(b + 0x14) - G::MapOffset;
+    o.prev_y = mem.s16(b + 0x16) - G::MapOffset;
+    o.elevation = mem.u8(b + 0xB) & 0xF;
+    o.facing = G::dir_from_byte(dirs & 0xF);
+    o.movement_dir = G::dir_from_byte((dirs >> 4) & 0xF);
+    o.movement_type = mem.u8(b + 6);
+    o.trainer_type = mem.u8(b + 7);
+    o.moving = (held_active && !held_finished) || single_active;
+    o.invisible = bit(b1, 5);
+    o.offscreen = bit(b1, 6);
+    o.is_player = bit(b2, 0);
+    o.jumping = held_active && !held_finished && d.ledge_jumps.contains(mem.u8(b + 0x1C));
+    return o;
+}
+
+std::vector<uint32_t> active_tasks(Memory& mem, const Data& d) {
+    std::vector<uint32_t> out;
+    uint32_t tasks = d.symbol("gTasks");
+    for (int i = 0; i < G::NumTasks; i++) {
+        uint32_t b = tasks + static_cast<uint32_t>(i * G::TaskSize);
+        if (mem.u8(b + 4) != 0) out.push_back(mem.u32(b) & ~1u);
+    }
+    return out;
+}
+
+/// data[index] of the first active task running func, or nothing if none is running.
+std::optional<int> task_data(Memory& mem, const Data& d, uint32_t func, int index) {
+    uint32_t tasks = d.symbol("gTasks");
+    for (int i = 0; i < G::NumTasks; i++) {
+        uint32_t b = tasks + static_cast<uint32_t>(i * G::TaskSize);
+        if (mem.u8(b + 4) != 0 && (mem.u32(b) & ~1u) == func) return mem.s16(b + G::TaskData + static_cast<uint32_t>(index * 2));
+    }
+    return std::nullopt;
+}
+
+/// data[0] of the first active task running func (by convention the task's step), or -1.
+int task_step(Memory& mem, const Data& d, uint32_t func) { return task_data(mem, d, func, 0).value_or(-1); }
+
+/// The field message, while its box is on screen. sFieldMessageBoxMode says a message is
+/// printing, but the game sets it back to hidden as soon as the text is out (that's what
+/// waitmessage waits for), while the box stays up until the script closes it, often after
+/// waiting for A; so the box counts as open while its frame is drawn.
+std::optional<TextInfo> read_text(Memory& mem, const Data& d) {
+    if (mem.u8(d.symbol("sFieldMessageBoxMode")) == 0 && !dialogue_frame_shown(mem, d)) return std::nullopt;
+    uint32_t buf = d.symbol("gStringVar4");
+    auto raw = mem.bytes(buf, 0x3E8);
+    uint32_t printer = d.symbol("sTextPrinters");   // field messages print in window 0 = printer 0
+    bool active = mem.u8(printer + 0x1B) != 0;
+    int state = mem.u8(printer + 0x1C);
+    uint32_t cur = mem.u32(printer);
+    TextInfo t;
+    t.full = decode_text(raw.data(), raw.size(), d.charmap);
+    t.shown = active && cur >= buf && cur < buf + raw.size() ? decode_text(raw.data(), raw.size(), d.charmap, cur - buf)
+                                                             : t.full;
+    t.printing = active;
+    // RENDER_STATE_WAIT (1, a wait-for-button code), RENDER_STATE_CLEAR (2, after a page
+    // prompt) and RENDER_STATE_SCROLL_START (3, after a scroll prompt) all wait for A/B
+    t.waiting = active && (state == 1 || state == 2 || state == 3);
+    return t;
+}
+
+std::string replace_all(std::string s, const std::string& from, const std::string& to) {
+    for (size_t at = s.find(from); at != std::string::npos; at = s.find(from, at + to.size())) s.replace(at, from.size(), to);
+    return s;
+}
+
+/// The start menu's items (sCurrentStartMenuActions, sNumStartMenuActions action ids,
+/// labelled from the data) and its cursor (sStartMenuCursorPos).
+MenuInfo read_start_menu(Memory& mem, const Data& d, uint32_t sb2) {
+    int n = std::min<int>(mem.u8(d.symbol("sNumStartMenuActions")), 9);
+    auto actions = mem.bytes(d.symbol("sCurrentStartMenuActions"), n);
+    std::string name = in_wram(sb2) ? decode(mem, d, sb2 + d.constant("SAVEBLOCK2_PLAYER_NAME"), 8) : "";
+    MenuInfo m{"start", mem.u8(d.symbol("sStartMenuCursorPos")), 0, std::max(0, n - 1), {}};
+    for (uint8_t a : actions)
+        m.items.push_back(a < d.start_menu_actions.size() ? replace_all(d.start_menu_actions[a], "{PLAYER}", name)
+                                                          : "#" + std::to_string(a));
+    return m;
+}
+
+bool flag(Memory& mem, const Data& d, uint32_t sb1, int f) {
+    return bit(mem.u8(sb1 + d.constant("SAVEBLOCK1_FLAGS") + static_cast<uint32_t>(f >> 3)), f & 7);
+}
+
+/// The save dialog's info window, as ShowSaveInfoWindow and BufferSaveMenuText fill it: the
+/// map's region map section name (GetMapNameGeneric), the player's name, the badge flags set,
+/// the Pokédex's caught count once the player has one, and the play time.
+SaveInfo read_save_info(Memory& mem, const Data& d, uint32_t sb1, uint32_t sb2) {
+    auto C = [&](const char* n) { return d.constant(n); };
+    auto L = [&](const char* n) { return d.save_info_labels.at(n); };
+    SaveInfo info;
+    int sec = mem.u8(d.symbol("gMapHeader") + C("MAPHEADER_REGION_MAP_SECTION"));
+    info.location = static_cast<size_t>(sec) < d.map_sections.size() ? d.map_sections[sec] : "";
+    info.rows.push_back({L("player"), decode(mem, d, sb2 + C("SAVEBLOCK2_PLAYER_NAME"), 8)});
+    int badges = 0;
+    for (int f = C("FLAG_BADGE01_GET"), end = f + C("NUM_BADGES"); f < end; f++) badges += flag(mem, d, sb1, f);
+    info.rows.push_back({L("badges"), std::to_string(badges)});
+    if (flag(mem, d, sb1, C("FLAG_SYS_POKEDEX_GET"))) {
+        // GetSetPokedexFlag(FLAG_GET_CAUGHT): the owned bit, which counts only while all three
+        // copies of the seen bit agree with it
+        uint32_t dex = sb2 + C("SAVEBLOCK2_POKEDEX");
+        int n = C("NUM_DEX_FLAG_BYTES");
+        auto owned = mem.bytes(dex + 0x10, n);
+        auto seen = mem.bytes(dex + 0x44, n);
+        auto seen1 = mem.bytes(sb1 + C("SAVEBLOCK1_SEEN1"), n);
+        auto seen2 = mem.bytes(sb1 + C("SAVEBLOCK1_SEEN2"), n);
+        auto caught = [&](int national) {
+            size_t i = (national - 1) >> 3;
+            int m = 1 << ((national - 1) & 7);
+            if (i >= owned.size()) return false;
+            return (owned[i] & m) && (seen[i] & m) && (seen1[i] & m) && (seen2[i] & m);
+        };
+        int nat_var = C("VAR_NATIONAL_DEX") - 0x4000;
+        bool national = mem.u8(dex + 2) == C("NATIONAL_DEX_MAGIC") &&
+                        mem.u16(sb1 + C("SAVEBLOCK1_VARS") + static_cast<uint32_t>(nat_var * 2)) == C("NATIONAL_DEX_VAR_VALUE") &&
+                        flag(mem, d, sb1, C("FLAG_SYS_NATIONAL_DEX"));
+        int count = 0;
+        if (national)
+            for (int s = 1; s <= C("NATIONAL_DEX_COUNT"); s++) count += caught(s);
+        else
+            for (int s : d.regional_dex) count += caught(s);
+        info.rows.push_back({L("pokedex"), std::to_string(count)});
+    }
+    int hours = mem.u16(sb2 + C("SAVEBLOCK2_PLAY_TIME_HOURS")), minutes = mem.u8(sb2 + C("SAVEBLOCK2_PLAY_TIME_MINUTES"));
+    char time[32];
+    std::snprintf(time, sizeof time, "%d:%02d", hours, minutes);
+    info.rows.push_back({L("time"), time});
+    info.gender = mem.u8(sb2 + C("SAVEBLOCK2_PLAYER_GENDER"));
+    return info;
+}
+
+/// Walking across a connection loads the next map in the middle of the overworld loop
+/// (CameraMove -> LoadMapFromCameraTransition) and moves every object by the same amount;
+/// gCamera (struct Camera: active:1, s32 x at +4, s32 y at +8) holds old minus new. Only a map
+/// change between two loaded snapshots is a connection: a warp always goes through the
+/// map-load callbacks, and gCamera.active stays set until the player next moves a tile.
+std::optional<MapShift> read_map_shift(Memory& mem, const Data& d, const Snapshot* prev, bool loaded, int group, int num) {
+    if (!prev || !prev->map_loaded || !loaded || (prev->map_group == group && prev->map_num == num)) return std::nullopt;
+    uint32_t cam = d.symbol("gCamera");
+    if ((mem.u8(cam) & 1) == 0) return std::nullopt;
+    return MapShift{static_cast<int32_t>(0u - mem.u32(cam + 4)), static_cast<int32_t>(0u - mem.u32(cam + 8))};
+}
+
+uint8_t channel(int v) { return static_cast<uint8_t>(v * 255 / 31); }
+
+/// The screen fade from gPaletteFade (struct PaletteFadeControl: u32 selected palettes; at +4
+/// a u16 of delayCounter:6, y:5, targetY:5; at +6 blendColor:15, active:1; at +8 mode in bits
+/// 8-9). A normal fade blends the selected palettes y/16 of the way to blendColor. A fade of
+/// the whole screen selects every background palette; when it reaches its target the game
+/// clears the selection but leaves the palettes at y until the next fade, so an empty
+/// selection still counts. While a map loads the screen is blank.
+ScreenFade read_fade(Memory& mem, const Data& d, bool loaded, bool loading_map, const Snapshot* prev) {
+    if (loading_map) {
+        if (prev && prev->fade.amount > 0) {
+            ScreenFade f = prev->fade;
+            f.amount = 1;
+            return f;
+        }
+        return {1, 0, 0, 0};
+    }
+    if (!loaded) return {};   // battles and menus: the client shows the GBA screen
+    uint32_t a = d.symbol("gPaletteFade");
+    uint32_t selected = mem.u32(a);
+    int y = (mem.u16(a + 4) >> 6) & 31, color = mem.u16(a + 6) & 0x7FFF, mode = (mem.u16(a + 8) >> 8) & 3;
+    if (mode != 0 || y == 0 || (selected != 0 && (selected & 0xFFFF) != 0xFFFF)) return {};
+    return {std::min(y, 16) / 16.0f, channel(color & 31), channel((color >> 5) & 31), channel((color >> 10) & 31)};
+}
+
+/// What the battle transitions' HBlank handlers (gMain.hblankCallback, src/battle_transition.c)
+/// write after each line: BG1-3's horizontal (Swirl, Slice) or vertical (Shuffle, Ripple)
+/// scroll, BLDY (WhiteBarsFade) or BG0's vertical scroll (FrontierLogoWave) from
+/// gScanlineEffectRegBuffers[1][VCOUNT]; BG0's horizontal scroll from sTransitionData's
+/// BG0HOFS_Lower (+0x18) above the middle line and BG0HOFS_Upper (+0x1A) below (Mugshots). The
+/// rest of their work goes through HBlank DMA, which the video model reads itself.
+std::vector<HBlankWrite> hblank_writes(Memory& mem, const Data& d) {
+    std::vector<HBlankWrite> out;
+    uint32_t cb = mem.u32(d.symbol("gMain") + 0x10) & ~1u;
+    if (cb == 0) return out;
+    uint32_t buf = d.symbol("gScanlineEffectRegBuffers") + 0x3C0 * 2;   // [1]
+    auto all = [&](std::initializer_list<int> regs) {
+        for (int line = 0; line < gba::Height - 1; line++) {
+            uint16_t v = mem.u16(buf + static_cast<uint32_t>(2 * line));
+            for (int r : regs) out.push_back({line, r, v});
+        }
+    };
+    using namespace gba;
+    if (cb == d.symbol("HBlankCB_Swirl") || cb == d.symbol("HBlankCB_Slice")) all({bg_hofs(1), bg_hofs(2), bg_hofs(3)});
+    else if (cb == d.symbol("HBlankCB_Shuffle") || cb == d.symbol("HBlankCB_Ripple")) all({bg_vofs(1), bg_vofs(2), bg_vofs(3)});
+    else if (cb == d.symbol("HBlankCB_WhiteBarsFade")) all({BLDY});
+    else if (cb == d.symbol("HBlankCB_FrontierLogoWave")) all({BG0VOFS});
+    else if (cb == d.symbol("HBlankCB_Mugshots")) {
+        uint32_t td = mem.u32(d.symbol("sTransitionData"));
+        if (!in_wram(td)) return out;
+        uint16_t lower = mem.u16(td + 0x18), upper = mem.u16(td + 0x1A);
+        for (int line = 0; line < Height - 1; line++) out.push_back({line, BG0HOFS, line < Height / 2 ? lower : upper});
+    }
+    return out;
+}
+
+/// The grey flashes that open a battle's transition: Task_BattleTransition_Intro blends every
+/// palette tBlend/16 (data[7]) of the way to RGB(11, 11, 11) with BlendPalettes, not through
+/// gPaletteFade.
+ScreenFade read_battle_intro_fade(Memory& mem, const Data& d) {
+    int blend = task_data(mem, d, d.symbol("Task_BattleTransition_Intro"), 7).value_or(0);
+    if (blend <= 0) return {};
+    return {std::min(blend, 16) / 16.0f, channel(11), channel(11), channel(11)};
+}
+
+MenuInfo read_menu(Memory& mem, const Data& d, const char* kind, bool yes_no_items) {
+    uint32_t m = d.symbol("sMenu");
+    MenuInfo info{kind, static_cast<int8_t>(mem.u8(m + 2)), static_cast<int8_t>(mem.u8(m + 3)),
+                  static_cast<int8_t>(mem.u8(m + 4)), {}};
+    if (yes_no_items) info.items = d.yes_no;
+    return info;
+}
+
+}  // namespace
+
+const char* mode_name(Mode m) {
+    switch (m) {
+        case Mode::Overworld: return "Overworld";
+        case Mode::Script: return "Script";
+        case Mode::Menu: return "Menu";
+        case Mode::Direct: return "Direct";
+        case Mode::Screen: return "Screen";
+        case Mode::Transition: return "Transition";
+    }
+    return "?";
+}
+
+std::string TextInfo::text_box(const std::string& shown, bool waiting, int lines) {
+    std::string s = shown;
+    auto ends = [&](const char* t) { size_t n = std::char_traits<char>::length(t); return s.size() >= n && s.compare(s.size() - n, n, t) == 0; };
+    if (waiting) {
+        if (ends("\n\n")) s.resize(s.size() - 2);
+        else if (ends("\n")) s.resize(s.size() - 1);
+    }
+    if (auto page = s.rfind("\n\n"); page != std::string::npos) s = s.substr(page + 2);
+    std::vector<std::string> all;
+    for (size_t start = 0;;) {
+        size_t nl = s.find('\n', start);
+        all.push_back(s.substr(start, nl == std::string::npos ? std::string::npos : nl - start));
+        if (nl == std::string::npos) break;
+        start = nl + 1;
+    }
+    size_t skip = lines >= static_cast<int>(all.size()) ? 0 : all.size() - std::max(lines, 0);
+    std::string out;
+    for (size_t i = skip; i < all.size(); i++) {
+        if (i > skip) out += '\n';
+        out += all[i];
+    }
+    return out;
+}
+
+bool frame_finished(Memory& mem, const Data& d) { return (mem.u16(d.symbol("gMain") + 0x1C) & 1) == 0; }
+
+bool dialogue_frame_shown(Memory& mem, const Data& d) {
+    uint32_t map = mem.u32(d.symbol("sGpuBgConfigs2") + 4);
+    if (!in_wram(map)) return false;
+    uint32_t at = map + static_cast<uint32_t>((d.constant("DLG_FRAME_CORNER_Y") * 32 + d.constant("DLG_FRAME_CORNER_X")) * 2);
+    int tile = mem.u16(at) & 0x3FF;
+    return tile >= d.constant("DLG_FRAME_TILE_FIRST") && tile < d.constant("DLG_FRAME_TILE_END");
+}
+
+Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapshot* prev) {
+    auto S = [&](const char* n) { return d.symbol(n); };
+    uint32_t cb2 = mem.u32(S("gMain") + 4) & ~1u;
+    auto tasks = active_tasks(mem, d);
+    auto has_task = [&](const char* fn) { return std::find(tasks.begin(), tasks.end(), S(fn)) != tasks.end(); };
+    uint32_t sb1 = mem.u32(S("gSaveBlock1Ptr"));
+    bool wram = in_wram(sb1);
+    uint32_t sb2 = mem.u32(S("gSaveBlock2Ptr"));
+
+    Snapshot s;
+    s.frame = frame;
+    s.window_frame = in_wram(sb2) ? (mem.u16(sb2 + d.constant("SAVEBLOCK2_OPTIONS")) >> 3) & 0x1F : 0;
+    s.map_group = wram ? mem.u8(sb1 + 4) : 0;
+    s.map_num = wram ? mem.u8(sb1 + 5) : 0;
+    s.field_locked = mem.u8(S("sLockFieldControls")) != 0;
+    s.script_running = mem.u8(S("sGlobalScriptContextStatus")) != G::ScriptContextShutdown;
+    s.fading = bit(mem.u8(S("gPaletteFade") + 7), 7);
+    bool in_overworld = cb2 == S("CB2_Overworld");
+    bool loading_map = std::any_of(std::begin(MapLoadCallbacks), std::end(MapLoadCallbacks),
+                                   [&](const char* n) { return S(n) == cb2; });
+    // A battle starting: BattleTransition_StartOnField runs the field on CB2_OverworldBasic and
+    // starts Task_BattleTransition. Its steps 0-1 run the intro, which flashes the field grey;
+    // step 2 starts the main effect (a wipe, swirl, mugshot...) that ends in black. Through the
+    // intro the field still shows as it was, so it counts as the overworld (TRANSITION). So
+    // does the main effect, until the battle takes over: the snapshot says how the game's
+    // screen reworks the field (field_composite), from its video state against the field as it
+    // was last seen untouched (field_reference, taken on every overworld frame). Without that
+    // reference (a state loaded mid-transition) it's SCREEN.
+    int transition_step = cb2 == S("CB2_OverworldBasic") ? task_step(mem, d, S("Task_BattleTransition")) : -1;
+    bool battle_intro = transition_step == 0 || transition_step == 1;
+    int field_palettes = d.constant("FIELD_BG_PALETTES");
+    if (in_overworld) s.field_reference = std::make_shared<FieldReference>(FieldReference::capture(mem, field_palettes));
+    else if (prev) s.field_reference = prev->field_reference;
+    if (transition_step >= 2 && s.field_reference)
+        s.field_composite = std::make_shared<FieldComposite>(compose(mem, ScanlineRegisters::read(mem, hblank_writes(mem, d)),
+                                                                     *s.field_reference, d.constant("FIELD_BGS"), field_palettes));
+    bool field_shown = in_overworld || battle_intro || s.field_composite;
+
+    if (field_shown || cb2 == S("BattleMainCB2")) {
+        for (int slot = 0; slot < G::ObjectEventsCount; slot++)
+            if (auto o = read_object(mem, d, slot)) s.objects.push_back(std::move(*o));
+        uint32_t pa = S("gPlayerAvatar");
+        int pslot = mem.u8(pa + 5);
+        auto po = std::find_if(s.objects.begin(), s.objects.end(), [&](const ObjectInfo& o) { return o.slot == pslot; });
+        if (po != s.objects.end() && po->is_player) {
+            int flags = mem.u8(pa);
+            uint32_t ob = S("gObjectEvents") + static_cast<uint32_t>(pslot * G::ObjectEventSize);
+            int dash = d.constant("FLAG_SYS_B_DASH");
+            PlayerInfo p;
+            p.x = po->x;
+            p.y = po->y;
+            p.elevation = po->elevation;
+            p.facing = po->facing;
+            p.flags = flags;
+            p.on_bike = (flags & (G::AvatarMachBike | G::AvatarAcroBike)) != 0;
+            p.surfing = (flags & G::AvatarSurfing) != 0;
+            p.moving = mem.u8(pa + 3) != 0;
+            p.turning = mem.u8(pa + 2) == 1;
+            p.behavior = mem.u8(ob + 0x1E);
+            p.has_running_shoes = wram && flag(mem, d, sb1, dash);
+            p.object_slot = pslot;
+            p.gender = mem.u8(pa + 7);
+            p.running = (flags & G::AvatarDash) != 0;
+            s.player = p;
+        }
+    }
+
+    if (field_shown) s.text = read_text(mem, d);
+    if (has_task("Task_HandleYesNoInput")) s.menu = read_menu(mem, d, "yesno", true);
+    if (has_task("Task_HandleMultichoiceInput")) s.menu = read_menu(mem, d, "multichoice", false);
+    // The start menu: StartMenuTask builds and draws it, a step a frame, then switches to
+    // Task_ShowStartMenu. That sets gMenuCallback = HandleStartMenuInput on its first frame
+    // (step 0) and from then on runs it: HandleStartMenuInput while the list takes input, an
+    // item's callback (such as the save dialog's) once one is chosen. On step 0 gMenuCallback
+    // still holds the last menu's callback, so that frame counts as open too.
+    bool start_menu_building = in_overworld && has_task("StartMenuTask");
+    int show_step = in_overworld ? task_step(mem, d, S("Task_ShowStartMenu")) : -1;
+    bool start_menu_task = show_step >= 0;
+    uint32_t menu_callback = mem.u32(S("gMenuCallback")) & ~1u;
+    bool start_menu_open = start_menu_task && (show_step == 0 || menu_callback == S("HandleStartMenuInput"));
+    // A chosen item: HandleStartMenuInput puts the item's callback in gMenuCallback (and fades
+    // out for those with a screen of their own); the menu stays on the GBA screen until that
+    // callback runs, a frame later for EXIT, after the fade for the others.
+    bool start_menu_chosen = start_menu_task && !start_menu_open && d.start_menu_callbacks.contains(menu_callback);
+    // SAVE: StartMenuSaveCallback (the chosen item) -> SaveStartCallback -> SaveCallback, which
+    // runs the dialog's step in sSaveDialogCallback each frame. Its first step,
+    // SaveConfirmSaveCallback, takes the start menu down and puts up the info window and the
+    // question; the menu stays until then. The dialog is a message box over the field (with a
+    // yes/no menu at the questions) until SaveCallback ends: back to the start menu on NO
+    // (HandleStartMenuInput), or closing it once the game is saved. (On the start menu's first
+    // frame gMenuCallback may still hold SaveCallback from the last save: that's the menu.)
+    uint32_t save_step = mem.u32(S("sSaveDialogCallback")) & ~1u;
+    bool save_starting = start_menu_task && !start_menu_open &&
+                         (menu_callback == S("SaveStartCallback") ||
+                          (menu_callback == S("SaveCallback") && save_step == S("SaveConfirmSaveCallback")));
+    bool save_dialog = start_menu_task && !start_menu_open && menu_callback == S("SaveCallback") && !save_starting;
+    start_menu_chosen |= save_starting;
+    // back from a screen it opened (bag, party...), the start menu is drawn as the field fades
+    // in, and takes input once the fade is done (TRANSITION until then)
+    bool start_menu_fading = in_overworld && has_task("Task_WaitForFadeShowStartMenu");
+    if (start_menu_open || start_menu_fading || start_menu_chosen)
+        s.menu = read_start_menu(mem, d, wram ? mem.u32(S("gSaveBlock2Ptr")) : 0);
+    if (save_dialog && (save_step == S("SaveConfirmInputCallback") || save_step == S("SaveOverwriteInputCallback")))
+        s.menu = read_menu(mem, d, "yesno", true);   // DisplayYesNoMenuDefaultYes / WithDefault: no task of its own
+    if (save_dialog && wram && in_wram(sb2)) s.save_info = read_save_info(mem, d, sb1, sb2);
+    if (cb2 == S("BattleMainCB2"))
+        s.battle = BattleInfo{mem.u32(S("gBattleTypeFlags")), mem.u8(S("gBattleOutcome")), mem.u8(S("gActionSelectionCursor")),
+                              mem.u8(S("gMoveSelectionCursor"))};
+
+    s.screen = d.code_name(cb2);
+    if (in_overworld) {
+        if (start_menu_open) { s.mode = Mode::Menu; s.screen = "start_menu"; }
+        else if (start_menu_fading || start_menu_chosen) { s.mode = Mode::Transition; s.screen = "start_menu"; }
+        else if (save_dialog) { s.mode = Mode::Script; s.screen = "save"; }
+        else if (s.fading) s.mode = Mode::Transition;
+        else if (start_menu_task) { s.mode = Mode::Screen; s.screen = "start_menu"; }
+        else if (start_menu_building) { s.mode = Mode::Transition; s.screen = "start_menu"; }
+        else if (!s.field_locked) s.mode = s.player && s.player->on_bike ? Mode::Direct : Mode::Overworld;
+        else if (s.script_running || s.text || s.menu) s.mode = Mode::Script;
+        else s.mode = Mode::Transition;
+    } else if (loading_map || battle_intro || s.field_composite) s.mode = Mode::Transition;
+    else s.mode = Mode::Screen;
+
+    s.map_name = d.map_name(s.map_group, s.map_num);
+    s.map_layout_id = mem.u16(S("gMapHeader") + 0x12);
+    for (uint32_t t : tasks) s.tasks.push_back(d.code_name(t));
+    s.map_loaded = field_shown;
+    s.map_shift = read_map_shift(mem, d, prev, field_shown, s.map_group, s.map_num);
+    s.fade = battle_intro ? read_battle_intro_fade(mem, d) : read_fade(mem, d, in_overworld, loading_map, prev);
+    return s;
+}
+
+// -- JSON -----------------------------------------------------------------------------------
+
+namespace {
+using Json = nlohmann::json;
+
+Json to_json(const ScreenFade& f) { return {{"amount", f.amount}, {"r", f.r}, {"g", f.g}, {"b", f.b}}; }
+
+Json to_json(const ObjectInfo& o) {
+    return {{"slot", o.slot}, {"localId", o.local_id}, {"gfxId", o.gfx_id}, {"gfx", o.gfx}, {"x", o.x}, {"y", o.y},
+            {"prevX", o.prev_x}, {"prevY", o.prev_y}, {"elevation", o.elevation},
+            {"facing", static_cast<int>(o.facing)}, {"movementDir", static_cast<int>(o.movement_dir)},
+            {"movementType", o.movement_type}, {"trainerType", o.trainer_type}, {"moving", o.moving},
+            {"invisible", o.invisible}, {"offscreen", o.offscreen}, {"isPlayer", o.is_player}, {"jumping", o.jumping}};
+}
+
+Json to_json(const PlayerInfo& p) {
+    return {{"x", p.x}, {"y", p.y}, {"elevation", p.elevation}, {"facing", static_cast<int>(p.facing)},
+            {"flags", p.flags}, {"onBike", p.on_bike}, {"surfing", p.surfing}, {"moving", p.moving},
+            {"turning", p.turning}, {"behavior", p.behavior}, {"hasRunningShoes", p.has_running_shoes},
+            {"objectSlot", p.object_slot}, {"gender", p.gender}, {"running", p.running}};
+}
+}  // namespace
+
+std::string snapshot_json(const Snapshot& s) {
+    Json j = {{"frame", s.frame}, {"mode", static_cast<int>(s.mode)}, {"screen", s.screen}, {"mapGroup", s.map_group},
+              {"mapNum", s.map_num}, {"mapName", s.map_name}, {"fieldLocked", s.field_locked},
+              {"scriptRunning", s.script_running}, {"fading", s.fading}, {"mapLayoutId", s.map_layout_id},
+              {"tasks", s.tasks}, {"mapLoaded", s.map_loaded}, {"fade", to_json(s.fade)},
+              {"windowFrame", s.window_frame}};
+    j["player"] = s.player ? to_json(*s.player) : Json(nullptr);
+    j["objects"] = Json::array();
+    for (auto& o : s.objects) j["objects"].push_back(to_json(o));
+    j["text"] = s.text ? Json{{"full", s.text->full}, {"shown", s.text->shown}, {"printing", s.text->printing},
+                              {"waiting", s.text->waiting}}
+                       : Json(nullptr);
+    j["menu"] = s.menu ? Json{{"kind", s.menu->kind}, {"cursor", s.menu->cursor}, {"min", s.menu->min},
+                              {"max", s.menu->max}, {"items", s.menu->items}}
+                       : Json(nullptr);
+    j["battle"] = s.battle ? Json{{"typeFlags", s.battle->type_flags}, {"outcome", s.battle->outcome},
+                                  {"actionCursor", s.battle->action_cursor}, {"moveCursor", s.battle->move_cursor}}
+                           : Json(nullptr);
+    j["mapShift"] = s.map_shift ? Json{{"dx", s.map_shift->dx}, {"dy", s.map_shift->dy}} : Json(nullptr);
+    if (s.save_info) {
+        Json rows = Json::array();
+        for (auto& r : s.save_info->rows) rows.push_back({{"label", r.label}, {"value", r.value}});
+        j["saveInfo"] = {{"location", s.save_info->location}, {"rows", rows}, {"gender", s.save_info->gender}};
+    } else j["saveInfo"] = nullptr;
+    return j.dump();
+}
+
+}  // namespace emerald

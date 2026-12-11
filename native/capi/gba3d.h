@@ -137,6 +137,23 @@ BR_API int br_compose(br_memory* m, const uint16_t* scanlines, const br_field_re
 BR_API void br_field_fade(const uint16_t* palette, size_t len, const br_field_reference* r, int field_palettes,
                           br_fade* out);
 
+/* -- snapshots ---------------------------------------------------------------------------
+ * The game's state on one frame (snapshot.hpp). */
+typedef struct br_snapshot br_snapshot;
+
+/* Read the snapshot now. prev: the previous snapshot if the game ran on from it, or NULL. */
+BR_API br_snapshot* br_snapshot_read(const br_data* d, br_memory* m, uint32_t frame, const br_snapshot* prev);
+BR_API void br_snapshot_free(br_snapshot* s);
+/* The snapshot as JSON (see snapshot_json), without its field composite. */
+BR_API char* br_snapshot_json(const br_snapshot* s);
+/* The snapshot's field composite, valid while it lives: 0 if it has none. */
+BR_API int br_snapshot_composite(const br_snapshot* s, const float** field, const uint8_t** overlay, br_fade* fade);
+/* 1 if the game finished its frame, 0 if not, -1 on failure. */
+BR_API int br_frame_finished(const br_data* d, br_memory* m);
+BR_API int br_dialogue_frame_shown(const br_data* d, br_memory* m);
+/* What a field message box holds: the last `lines` lines of the page being printed. */
+BR_API char* br_text_box(const char* shown, int waiting, int lines);
+
 #ifdef __cplusplus
 }
 #endif

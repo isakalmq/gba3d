@@ -15,6 +15,7 @@
 #include "map_features.hpp"
 #include "map_grid.hpp"
 #include "memory.hpp"
+#include "snapshot.hpp"
 #include "text.hpp"
 
 using namespace emerald;
@@ -36,10 +37,15 @@ struct br_grid_reader {
 };
 
 struct br_field_reference {
-    FieldReference ref;
-    std::vector<int32_t> tiles;   // ref.obj_tiles, in order
+    std::shared_ptr<const FieldReference> ref;
+    std::vector<int32_t> tiles;   // ref->obj_tiles, in order
 
-    explicit br_field_reference(FieldReference r) : ref(std::move(r)), tiles(ref.obj_tiles.begin(), ref.obj_tiles.end()) {}
+    explicit br_field_reference(FieldReference r)
+        : ref(std::make_shared<const FieldReference>(std::move(r))), tiles(ref->obj_tiles.begin(), ref->obj_tiles.end()) {}
+};
+
+struct br_snapshot {
+    Snapshot snapshot;
 };
 
 namespace {
@@ -256,9 +262,9 @@ void br_field_reference_free(br_field_reference* r) { delete r; }
 
 void br_field_reference_get(const br_field_reference* r, uint16_t* scroll8, const uint16_t** palette,
                             size_t* palette_len, const int32_t** obj_tiles, size_t* obj_tiles_len) {
-    std::copy(r->ref.scroll.begin(), r->ref.scroll.end(), scroll8);
-    *palette = r->ref.palette.data();
-    *palette_len = r->ref.palette.size();
+    std::copy(r->ref->scroll.begin(), r->ref->scroll.end(), scroll8);
+    *palette = r->ref->palette.data();
+    *palette_len = r->ref->palette.size();
     *obj_tiles = r->tiles.data();
     *obj_tiles_len = r->tiles.size();
 }
@@ -269,7 +275,7 @@ int br_compose(br_memory* m, const uint16_t* scanlines, const br_field_reference
         ScanlineRegisters regs;
         for (int y = 0; y < gba::Height; y++)
             std::copy(scanlines + y * gba::VideoRegs, scanlines + (y + 1) * gba::VideoRegs, regs.lines[y].begin());
-        auto c = compose(*m->core, regs, r->ref, field_bgs, field_palettes);
+        auto c = compose(*m->core, regs, *r->ref, field_bgs, field_palettes);
         std::copy(c.field.begin(), c.field.end(), field);
         std::copy(c.overlay.begin(), c.overlay.end(), overlay);
         *fade = to_c(c.field_fade);
@@ -277,8 +283,43 @@ int br_compose(br_memory* m, const uint16_t* scanlines, const br_field_reference
     });
 }
 
+// -- snapshots ------------------------------------------------------------------------------
+
+br_snapshot* br_snapshot_read(const br_data* d, br_memory* m, uint32_t frame, const br_snapshot* prev) {
+    return guard<br_snapshot*>(nullptr, [&] {
+        return new br_snapshot{read_snapshot(*m->core, d->data, frame, prev ? &prev->snapshot : nullptr)};
+    });
+}
+
+void br_snapshot_free(br_snapshot* s) { delete s; }
+
+char* br_snapshot_json(const br_snapshot* s) {
+    return guard<char*>(nullptr, [&] { return dup(snapshot_json(s->snapshot)); });
+}
+
+int br_snapshot_composite(const br_snapshot* s, const float** field, const uint8_t** overlay, br_fade* fade) {
+    auto& c = s->snapshot.field_composite;
+    if (!c) return 0;
+    *field = c->field.data();
+    *overlay = c->overlay.data();
+    *fade = to_c(c->field_fade);
+    return 1;
+}
+
+int br_frame_finished(const br_data* d, br_memory* m) {
+    return guard<int>(-1, [&] { return frame_finished(*m->core, d->data) ? 1 : 0; });
+}
+
+int br_dialogue_frame_shown(const br_data* d, br_memory* m) {
+    return guard<int>(-1, [&] { return dialogue_frame_shown(*m->core, d->data) ? 1 : 0; });
+}
+
+char* br_text_box(const char* shown, int waiting, int lines) {
+    return guard<char*>(nullptr, [&] { return dup(TextInfo::text_box(shown, waiting != 0, lines)); });
+}
+
 void br_field_fade(const uint16_t* palette, size_t len, const br_field_reference* r, int field_palettes, br_fade* out) {
-    *out = to_c(field_fade(palette, len, r->ref, field_palettes));
+    *out = to_c(field_fade(palette, len, *r->ref, field_palettes));
 }
 
 }  // extern "C"

@@ -73,6 +73,17 @@ internal static partial class Native
     [DllImport(Lib)] public static extern void br_field_fade(ushort[] palette, nuint len, FieldReferenceHandle r,
                                                              int fieldPalettes, out RawFade fade);
 
+    // snapshots
+    [DllImport(Lib)] public static extern IntPtr br_snapshot_read(DataHandle d, MemoryHandle m, uint frame, IntPtr prev);
+    [DllImport(Lib)] public static extern void br_snapshot_free(IntPtr s);
+    [DllImport(Lib)] public static extern IntPtr br_snapshot_json(SnapshotHandle s);
+    [DllImport(Lib)] public static extern int br_snapshot_composite(SnapshotHandle s, out IntPtr field, out IntPtr overlay,
+                                                                    out RawFade fade);
+    [DllImport(Lib)] public static extern int br_frame_finished(DataHandle d, MemoryHandle m);
+    [DllImport(Lib)] public static extern int br_dialogue_frame_shown(DataHandle d, MemoryHandle m);
+    [DllImport(Lib)] public static extern IntPtr br_text_box([MarshalAs(UnmanagedType.LPUTF8Str)] string shown, int waiting,
+                                                             int lines);
+
     public static string LastError => Marshal.PtrToStringUTF8(br_last_error()) ?? "";
 
     /// <summary>p, or a BridgeException with the native error if it is null.</summary>
@@ -84,6 +95,14 @@ internal static partial class Native
         if (p != IntPtr.Zero) return p;
         var e = LastError;
         return e.Length == 0 ? IntPtr.Zero : throw new BridgeException(e);
+    }
+
+    /// <summary>The bytes of a UTF-8 string the library returned, released.</summary>
+    public static unsafe byte[] TakeBytes(IntPtr p)
+    {
+        Check(p);
+        try { return MemoryMarshal.CreateReadOnlySpanFromNullTerminated((byte*)p).ToArray(); }
+        finally { br_free(p); }
     }
 
     /// <summary>A UTF-8 string the library returned, released.</summary>
@@ -126,6 +145,12 @@ internal sealed class FieldReferenceHandle : NativeHandle
 {
     public FieldReferenceHandle() : base(Native.br_field_reference_free) { }
     public FieldReferenceHandle(IntPtr h) : this() => Set(h);
+}
+
+internal sealed class SnapshotHandle : NativeHandle
+{
+    public SnapshotHandle() : base(Native.br_snapshot_free) { }
+    public SnapshotHandle(IntPtr h) : this() => Set(h);
 }
 
 internal sealed class GridReaderHandle : NativeHandle
@@ -175,7 +200,21 @@ internal sealed unsafe class CallbackMemory : IDisposable
         var self = Self(ctx);
         try
         {
-            var b = self._mem.Read(address, (int)n);
+            // the sizes of U8, U16 and U32 go through them, as the C# bridge read them (a
+            // memory may answer those on their own, as a test's stand-in does)
+            var mem = self._mem;
+            switch (n)
+            {
+                case 1: dst[0] = mem.U8(address); return 1;
+                case 2: { ushort v = mem.U16(address); dst[0] = (byte)v; dst[1] = (byte)(v >> 8); return 1; }
+                case 4:
+                {
+                    uint v = mem.U32(address);
+                    dst[0] = (byte)v; dst[1] = (byte)(v >> 8); dst[2] = (byte)(v >> 16); dst[3] = (byte)(v >> 24);
+                    return 1;
+                }
+            }
+            var b = mem.Read(address, (int)n);
             if (b.Length < n) return 0;
             b.AsSpan(0, (int)n).CopyTo(new Span<byte>(dst, (int)n));
             return 1;
