@@ -3,7 +3,7 @@
 #
 #   blender -b --factory-startup -P tools/blender/nature/check_tree.py [-- GLB ...]
 #
-# 1. Trunk visibility. World3D looks down at 60 degrees (CameraPitchDeg in World3D.cs), and
+# 1. Trunk visibility. World3D looks down at 60 degrees (CameraPitchDeg in client/src/world_view_3d.cpp), and
 #    a canopy that is widest low down hides the whole trunk from there. For three angles
 #    around the front (-30, 0, +30 degrees), a ray goes from the trunk's surface towards the
 #    camera, going up in 0.05 steps; the height reached before a leaf or the core blocks it

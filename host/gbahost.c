@@ -1,5 +1,4 @@
-// gbahost: a flat C API over libmgba so a host program (the C# bridge, via P/Invoke)
-// can own the emulator and step it one frame at a time.
+// gbahost: a flat C API over libmgba so a host program (the bridge's MgbaCore) can own the emulator and step it one frame at a time.
 //
 // The host calls gh_set_keys() then gh_run_frame() and reads memory between
 // frames, synchronously, with no sockets or threads involved. Memory is

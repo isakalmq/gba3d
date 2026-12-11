@@ -90,20 +90,4 @@ void MgbaCore::set_keys(uint32_t keys) { gh_set_keys(h_, keys); }
 void MgbaCore::run_frame() { gh_run_frame(h_); }
 uint32_t MgbaCore::frame() { return gh_frame(h_); }
 
-// -- callbacks ----------------------------------------------------------------------------
-
-bool CallbackCore::read(uint32_t address, void* dst, size_t n) {
-    return cb_.read && cb_.read(cb_.ctx, address, static_cast<uint32_t>(n), static_cast<uint8_t*>(dst)) != 0;
-}
-
-void CallbackCore::set_keys(uint32_t keys) {
-    if (cb_.set_keys) cb_.set_keys(cb_.ctx, keys);
-}
-
-void CallbackCore::run_frame() {
-    if (cb_.run_frame) cb_.run_frame(cb_.ctx);
-}
-
-uint32_t CallbackCore::frame() { return cb_.frame ? cb_.frame(cb_.ctx) : 0; }
-
 }  // namespace emerald

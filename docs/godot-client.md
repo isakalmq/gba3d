@@ -6,10 +6,9 @@ GDExtension (godot-cpp, built against the 4.7 API), Compatibility (OpenGL) rende
 links the bridge (`native/src`) and the emulator host in directly, so a snapshot is the
 bridge's own C++ struct.
 
-The client was C# until it was ported one to one; the C# version (`godot/src`, run from
-`godot/MainCs.tscn` with Godot's .NET build) is still there, with its no-ROM demo, until
-phase 3 removes it with the C# bridge wrapper. Screenshots of the two matched pixel for
-pixel on Emerald savestates (2D, 3D, the windows, a battle transition).
+The client was C# until it was ported one to one, and screenshots of the two matched pixel
+for pixel on Emerald savestates (2D, 3D, the windows, a battle transition). The C# version
+and its no-ROM demo are gone; the client runs on Godot's standard build.
 
 ![2D view](godot-2d.png)
 ![3D layer with the 2D view as a minimap](godot-3d.png)
@@ -17,9 +16,9 @@ pixel on Emerald savestates (2D, 3D, the windows, a battle transition).
 ## Layout
 
 ```
-native/          the bridge in C++ (and libgba3d.so, with the libmgba host); see the README
+native/          the bridge in C++, with the libmgba host and the game data: a static library; see the README
 client/          the client (C++, a GDExtension): make client builds godot/bin/libgba3d_client.so
-  CMakeLists.txt     fetches godot-cpp at a pinned commit; compiles bridge/data/bpee.json in
+  CMakeLists.txt     fetches godot-cpp at a pinned commit; adds native/ for the bridge
   src/game_session.*   owns the emulator and the bridge's Host; one GBA frame per physics tick (60 Hz)
   src/presentation.*   shared visual state: interpolated positions between tiles
   src/map_view_2d.*    the simple 2D view (also used as the minimap)
@@ -34,7 +33,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/battle_transition_overlay.*  a battle transition's main effect over the stage (shader)
   src/window_style.*   window frame styles per game, and drawing them
   src/hud.*            status text
-  src/intents.*        making intents, and describing them and events for the HUD
+  src/intents.*        describing intents and events for the HUD
   src/main.*           Gba3dMain: builds the UI, switches views, command line
   src/register_types.cpp  registers the classes with Godot
 godot/           the Godot project
@@ -49,10 +48,6 @@ godot/           the Godot project
   assets/interior/rooms/  where each map's pieces stand (written by tools/blender/interior/room.py)
   assets/fonts/        Nunito (SIL OFL), the dialogue font
   assets/ui/           window styles per game (written by tools/gen_window_styles.py)
-  src/, MainCs.tscn    the old C# client
-bridge/          Emerald.Bridge: the C# wrapper over native/capi/gba3d.h, and FakeEmerald (tests,
-                 the old client's demo)
-bridge.tests/    xUnit tests (fake game, real core on the test ROM, real-ROM tests)
 ```
 
 ## How the views fit together
@@ -163,9 +158,7 @@ the info window (`Snapshot.SaveInfo`) in the top-left corner, all in the same fr
 the other items open (bag, party, Pokédex…) still shows on the GBA screen. Coming back, the stage goes black
 while the field is rebuilt and then fades in with the menu already drawn (the snapshot keeps
 the menu through the fade), as on the GBA, rather than flashing the GBA screen and then the
-menu. In the demo, Enter opens the menu, BAG opens a stand-in bag screen (B to leave), and
-SAVE runs the save dialog, and EXIT or X closes it; the fake has no screens behind the
-other items.
+menu.
 
 ## Characters
 
@@ -209,9 +202,7 @@ stood still for 4 frames, so back-to-back steps don't flicker, and NPCs start th
 loop at random points so a crowd doesn't breathe in unison. The body turns smoothly
 toward the facing direction. The status panel shows the player's animation (`anim Walk`).
 
-`--player-model NAME` forces another model from that folder for the player, and
-`--gender 1` starts the demo as the girl. The demo town uses Littleroot's own sprites
-(Mom, the twin, the boy, the man and Professor Birch), so it shows their models.
+`--player-model NAME` forces another model from that folder for the player.
 
 ## Nature props
 
@@ -272,8 +263,8 @@ blender -b --factory-startup -P tools/blender/overworld/ledges_preview.py -- /tm
 make godot GODOT=godot
 ```
 
-See `tools/blender/overworld/README.md`. In the demo, Route 101 (north of the town) has the
-real route's two ledges: walk around the lower one and jump down it from above.
+See `tools/blender/overworld/README.md`. Route 101, north of Littleroot, has two ledges:
+walk around the lower one and jump down it from above.
 
 ## Buildings
 
@@ -285,8 +276,7 @@ blocks (`HouseDoorRight` for Brendan's, `HouseDoorLeft` for May's, its mirror im
 the lab's 7x5 `BirchsLab`. The sign beside each door is an ordinary sign, as in the game,
 so it gets the sign model like any other. `WorldView3D` stands the model on the building rows
 (the top row is roof the player walks behind, as on the GBA), mirrors it for May's house,
-and draws no boxes on the building's tiles. The demo town stamps the same metatiles, so it
-shows both houses and the lab where the real town has them (the lab two rows higher).
+and draws no boxes on the building's tiles.
 
 The model is built entirely from code in Blender (4.5 LTS), so they can be changed and
 rebuilt without editing meshes by hand:
@@ -332,8 +322,8 @@ blender -b --factory-startup -P tools/blender/interior/room.py -- \
 ```
 
 See `tools/blender/interior/README.md`. The pieces' textures are embedded in the GLBs;
-Godot extracts copies next to them on import, which are not committed. In the demo, the
-stairs at the top right of Brendan's house (stand on them and walk up) lead to his room.
+Godot extracts copies next to them on import, which are not committed. The stairs at the
+top right of Brendan's house (walk up into them) lead to his room.
 
 ## Running
 
@@ -344,9 +334,6 @@ make client                                     # godot/bin/libgba3d_client.so
 make godot GODOT=godot                          # import the assets, register the extension
 godot --path godot -- --rom /path/emerald.gba --save /path/emerald.sav
 ```
-
-The old C# client and its no-ROM demo run with Godot's .NET build:
-`make native && dotnet build godot`, then `godot --path godot res://MainCs.tscn`.
 
 Arguments after `--`:
 
@@ -361,7 +348,6 @@ Arguments after `--`:
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
-| `--gender 0\|1` | the old C# client's demo only: play as the boy (0) or the girl (1) |
 | `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds buttons like the keyboard, the rest are intents (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |
@@ -383,14 +369,13 @@ xvfb-run -a godot --fixed-fps 60 --path godot --rendering-driver opengl3 -- \
 ## Status
 
 - Verified here, on the ROM `make rom` builds, by comparing headless screenshots of the C++
-  and the C# client from savestates (identical unless noted): walking in Littleroot in 2D
+  client with the C# client it replaced, from savestates (identical unless noted): walking in Littleroot in 2D
   and 3D, inside Brendan's house in 3D, Route 101's grass, a ledge jump (a couple of shadow
   pixels apart), the start menu, a sign's text, the save dialog with its yes/no box and info
   window (also with `--window-frame`), a wild battle's flashes and slice transition, and the
   portrait, no-minimap, zoom and player-model options.
 - Not checked in the C++ client: the keyboard and mouse by hand (clicking the windows,
   right-click to talk, F2-F5/F9, Tab), which screenshots don't cover.
-- The old C# client was verified against its demo (the demo town and its houses, rooms and
-  menus); the real-ROM bridge tests (`RomTests.cs`) run the bridge against the ROM.
+- The bridge under it is tested against the ROM (`make test`, `native/tests/rom_tests.cpp`).
 - Not done: audio, native battle UI and the screens behind the start menu, models for
   buildings outside Littleroot, and models for NPCs outside Littleroot (they are capsules).

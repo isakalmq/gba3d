@@ -1,7 +1,6 @@
 # Emerald bridge: snapshots up, intents down
 
-The bridge (`native/`, C++20 behind the C API in `native/capi/gba3d.h`, with the C#
-wrapper `bridge/` over it for the current client) is specific to Pokémon Emerald (US) and works from the
+The bridge (`native/`, C++20, a static library the Godot client links) is specific to Pokémon Emerald (US) and works from the
 game's *meaning* rather than its pixels: where the player and NPCs are, which map you're on,
 whether a dialogue or a battle is running. The goal is a client, eventually 3D, that
 draws its own world and drives the real game underneath it.
@@ -14,7 +13,7 @@ snaps to the GBA.
 
 | Direction | What | Shape |
 |---|---|---|
-| client → GBA | **Raw input**: the player moving and pressing buttons, as on a GBA | `RawKeys` (held every frame) |
+| client → GBA | **Raw input**: the player moving and pressing buttons, as on a GBA | `raw_keys` (held every frame) |
 | client → GBA | **Intents**: actions the client wants carried out | `Face(dir)`, `Interact(localId)` / `InteractAt(x, y)`, `AdvanceText()`, `Choose(i)`, `Press(buttons)` |
 | GBA → client | **Snapshot**: what is true now | map, player, 16 NPCs, mode, text, menu, battle cursors, whether the map is loaded, the screen fade, plus each intent's status |
 
@@ -27,9 +26,8 @@ or arrive out of order.
 A ledge jump takes 32 frames, but the game doesn't move the jumper's coordinates two tiles at
 once: they move onto the ledge tile when the jump starts and on to the landing tile halfway
 through (`InitJump`, `UpdateJumpAnim`). By the coordinates alone it looks like two steps, so
-an object also reports `Jumping` while its movement action (`movementActionId`) is a two-tile
-jump (`MOVEMENT_ACTION_JUMP_2_*`, read from `bpee.json`'s `movement_actions`). `FakeEmerald`
-jumps the same way.
+an object also reports `jumping` while its movement action (`movementActionId`) is a two-tile
+jump (`MOVEMENT_ACTION_JUMP_2_*`, read from `bpee.json`'s `movement_actions`).
 
 ## Changing maps
 
@@ -37,26 +35,26 @@ The map changes in two ways, and the snapshot says which:
 
 - **Walking across a connection** (Littleroot to Route 101): the game loads the next map
   in the middle of a step and renumbers every coordinate. The snapshot of that frame has
-  `MapShift` (from `gCamera`): add it to a position on the old map to get the same place on
+  `map_shift` (from `gCamera`): add it to a position on the old map to get the same place on
   the new one, so a view can carry a step on instead of jumping. `map_changed` says
   `via=connection` with `dx`/`dy`.
 - **Warps** (doors, stairs, mats, flying): the screen fades out, the snapshot's map id
   changes, then the map loads over several frames (`TRANSITION`) and fades back in.
-  `MapLoaded` is false from the map id change until the new map runs, so in between the
+  `map_loaded` is false from the map id change until the new map runs, so in between the
   objects and the grid are not the new map's yet; once it's true they are, even while the
   game is still fading in with controls locked. `map_changed` says `via=warp`.
 
 - **Battles** start on the field: `BattleTransition_StartOnField` switches `callback2` to
   `CB2_OverworldBasic` and starts `Task_BattleTransition`. Its intro (task steps 0-1,
   `Task_BattleTransition_Intro`) flashes the field grey three times. Through the intro the
-  snapshot still describes the field (`TRANSITION`, `MapLoaded` true), with the flash as
-  `Fade`, so the client keeps its own view. From step 2 the main effect (a wipe, swirl,
+  snapshot still describes the field (`TRANSITION`, `map_loaded` true), with the flash as
+  `fade`, so the client keeps its own view. From step 2 the main effect (a wipe, swirl,
   mugshot…) blacks the screen out, and the field still counts as shown until the battle
-  takes over: `FieldComposite` says how the game's screen shows the field, pixel by pixel
+  takes over: `field_composite` says how the game's screen shows the field, pixel by pixel
   (see below). Without a reference to compare with (a state loaded mid-transition) the mode
   is `SCREEN`.
 
-### The game's screen over the field (`FieldComposite`)
+### The game's screen over the field (`field_composite`)
 
 The transitions rework the field's picture with the GBA's video hardware, and all of them
 with the same few tricks, so the bridge doesn't model each transition: it models the
@@ -69,7 +67,7 @@ a main effect it reads, line by line, the video registers each line was drawn wi
 was written), with what HBlank DMA (read from the DMA registers) and the HBlank handler
 (`gMain.hblankCallback`: the transitions' `HBlankCB_*`, from `gScanlineEffectRegBuffers[1]`
 or `sTransitionData`) wrote after the line before. Then, per pixel, it works out the topmost
-layer through the windows and priorities (`GbaCompositor`):
+layer through the windows and priorities (`compose()` in `gba_video.hpp`):
 
 - the field: where its picture comes from (the line's scroll against the reference, so lines
   that slide, wave or ripple move it; in mosaic blocks for Blur), and its brightness from
@@ -80,18 +78,18 @@ layer through the windows and priorities (`GbaCompositor`):
   field with `BLDALPHA`;
 - nothing (outside every window, the backdrop): the game's own pixel, usually black.
 
-`FieldFade` is how far the field's palettes have been faded since the reference, and to what
+`field_fade` is how far the field's palettes have been faded since the reference, and to what
 (a least-squares fit of every colour, for `FadeScreenBlack`, `BlendPalettes` and the like).
 Each line gets the registers the HBlank before it wrote, as mGBA draws it.
 
-`Fade` is the game's screen fade (how far `gPaletteFade` has blended the screen toward its
+`fade` is the game's screen fade (how far `gPaletteFade` has blended the screen toward its
 colour, fully faded while a map loads, and a battle intro's grey flash), for views to
 mirror over their own picture.
-Objects the game hides (the player in a doorway) have `Invisible` set.
+Objects the game hides (the player in a doorway) have `invisible` set.
 
 ## The loop
 
-`Host::step()` (`native/src/host.cpp`; `EmeraldHost.Step()` in C#) runs exactly one GBA frame, synchronously,
+`Host::step()` (`native/src/host.cpp`) runs exactly one GBA frame, synchronously,
 inside the client's process:
 
 ```
@@ -101,13 +99,11 @@ snapshot = read_snapshot(core)                            # via pokeemerald symb
 events = diff(previous, snapshot)
 ```
 
-The emulator is libmgba behind a small C API (`host/gbahost.c`), built into
-`native/libgba3d.so` with the bridge, which reads memory straight from mGBA's own buffers.
-The C# wrapper loads the library with P/Invoke (`bridge/Core.cs`, `bridge/NativeBridge.cs`);
-a C# core such as `FakeEmerald` reaches the bridge through callbacks. The
+The emulator is libmgba behind a small C API (`host/gbahost.c`), built into the bridge's
+library; the bridge's `MgbaCore` reads memory straight from mGBA's own buffers. The
 loop has no sockets, threads or dropped frames, and both sides always agree on which
 frame it is. To hold the game, e.g. while a 3D door animation finishes, the client
-simply doesn't call `Step()`.
+simply doesn't call `step()`.
 
 A frame ends when the GBA reaches VBlank, not when the game finishes its work. Usually
 the game is long done and waiting, but some work runs over: loading the next map when the
@@ -118,7 +114,7 @@ reads frames the game finished: Emerald's `WaitForVBlank` clears the VBlank bit 
 that interrupt is handled, so a set bit means the game was still busy. On such a frame the
 last snapshot stands (with the new frame number). After 30 unfinished frames in a row the
 host reads anyway, so a game that never looks finished can't freeze the client.
-`CoreTests` checks the mGBA timing this relies on with a tiny hand-assembled ROM.
+`native/tests/core_tests.cpp` checks the mGBA timing this relies on with a tiny hand-assembled ROM.
 
 ## Modes
 
@@ -140,7 +136,7 @@ intent (`aborted: user_input`).
 
 ## Dialogue text
 
-`Snapshot.Text` is the field message box (window 0's text printer reading `gStringVar4`):
+`Snapshot::text` is the field message box (window 0's text printer reading `gStringVar4`):
 `Full` is the whole message, `Shown` what has been printed so far, so it grows a character
 at a time as the game prints. Page prompts (`\p`) decode as a blank line and scroll prompts
 (`\l`) as a newline. `Waiting` is set while the printer stops for A/B at a prompt
@@ -157,13 +153,13 @@ buffer (`sGpuBgConfigs2[0].tilemap`) is one of the dialogue frame's tiles
 (`DLG_FRAME_TILE_FIRST`..`_END`). Without this the client's box vanished while the game's
 box still waited for A.
 
-`Snapshot.WindowFrame` is the window frame the player chose in the options (0-based; in
+`Snapshot::window_frame` is the window frame the player chose in the options (0-based; in
 Emerald `optionsWindowFrameType`, "Type 1" to "Type 20", from `gSaveBlock2Ptr`). The client
 styles its windows with it.
 
 ## Menus
 
-`Snapshot.Menu` is the open menu: its `Kind` (`yesno`, `multichoice`, `start`), the cursor
+`Snapshot::menu` is the open menu: its `kind` (`yesno`, `multichoice`, `start`), the cursor
 and its range, and `Items`, the options' labels where the bridge knows them. Yes/no labels
 come from the data (`gText_YesNo`). The start menu's items are the action ids the game built
 (`sCurrentStartMenuActions`, `sNumStartMenuActions` of them), labelled from the data
@@ -179,10 +175,10 @@ The save dialog is a message box over the field. `gMenuCallback` goes
 `StartMenuSaveCallback` → `SaveStartCallback` → `SaveCallback`, which runs the dialog's
 current step from `sSaveDialogCallback`. The first step (`SaveConfirmSaveCallback`) takes the
 start menu down and shows the question, so the snapshot keeps the menu (`TRANSITION`) until
-then. From there the mode is `SCRIPT` with `Screen` "save": `Text` is the message (in
+then. From there the mode is `SCRIPT` with `screen` "save": `text` is the message (in
 `gStringVar4`, printer 0), and at the questions (`SaveConfirmInputCallback`,
-`SaveOverwriteInputCallback`) `Menu` is a yes/no menu read from `sMenu` (it has no task of
-its own). `Snapshot.SaveInfo` is the info window beside it (`ShowSaveInfoWindow`): the region
+`SaveOverwriteInputCallback`) `menu` is a yes/no menu read from `sMenu` (it has no task of
+its own). `Snapshot::save_info` is the info window beside it (`ShowSaveInfoWindow`): the region
 map section's name (`gMapHeader.regionMapSectionId`, names in the data's `map_sections`),
 then label/value rows: the player's name, the badge flags set, the Pokédex's caught count
 once the player has one (Hoenn order from the data's `hoenn_dex`, national once it's
@@ -218,7 +214,7 @@ Other reasons: `script`, `screen:BattleMainCB2`, `transition` (the game took con
 map plus a 7-tile margin that holds the connected maps. For each tile it gives the collision bits,
 elevation and metatile behavior (grass, water, ledge, door…), which the views use to
 build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are always
-current, and `EmeraldHost.GridVersion` changes whenever the grid does. It also carries
+current, and `Host::grid_version()` changes whenever the grid does. It also carries
 the layout's border block (what the game draws outside the map) and the primary
 tileset, which `native/src/map_features.cpp` uses to find trees, flower beds, signs and tall
 grass for the views to dress. `native/src/ledges.cpp` finds ledges from the jump behaviors
@@ -227,7 +223,7 @@ run, an end, an outer or inner corner).
 
 ## Data
 
-`bridge/data/bpee.json` is generated by `tools/gen_emerald_data.py` from the pret
+`native/data/bpee.json` is generated by `tools/gen_emerald_data.py` from the pret
 decomp and the `pokeemerald.sym` that pret publishes on its `symbols` branch. It holds
 only addresses, enum values, map and object names, and the text encoding. Struct
 offsets used by the reader are written next to each read, with the decomp struct they
@@ -240,15 +236,12 @@ Verified here:
 - The in-process core (libmgba via `host/gbahost.c`) was checked on a homebrew test
   ROM during development: stepping, memory reads and savestates, and a renderer-based
   check matched mGBA's framebuffer exactly on 122/122 frames.
-- Raw-input movement (walking, running, triggers, encounters, map connections, door and
-  mat warps) and the
-  intents (turning, talking, dialogue, yes/no) work against `bridge/FakeEmerald.cs`. The fake uses the real symbol addresses and struct
-  layouts, and models the game's input rules (turn in place only from a standstill, A
-  ignored mid-turn, one new press per release) and its warp sequence (fades, the
-  map-load callbacks, walking out of the door), following the decomp.
-- The mGBA timing the unfinished-frame check relies on (`CoreTests`, on a hand-assembled ROM).
+- The mGBA timing the unfinished-frame check relies on, and I/O registers reading as
+  written (`core_tests.cpp`, on hand-assembled ROMs).
+- The GBA screen model on hand-made video states (`gba_video_tests.cpp`), and ledge shapes
+  on hand-made grids (`data_tests.cpp`).
 
-Verified on the real ROM (`bridge.tests/RomTests.cs`, on Pokémon Emerald (US) built from
+Verified on the real ROM (`native/tests/rom_tests.cpp`, on Pokémon Emerald (US) built from
 the decomp with `make rom`, from states reached by playing a new game; expected values come
 from the decomp's map data and scripts):
 
@@ -261,7 +254,7 @@ from the decomp's map data and scripts):
   the route and in Littleroot's margin.
 - Walking, running (8 frames a tile outdoors with B, 16 indoors), ledge jumps (coordinates
   and the jumping flag frame by frame, one way only), crossing the connection north to
-  Route 101 (`MapShift`, the `map_changed` event, no snapshot with the player off its map),
+  Route 101 (`map_shift`, the `map_changed` event, no snapshot with the player off its map),
   door and mat warps (`TRANSITION` throughout, the map-load callbacks, the grid switching
   the first frame the map is loaded), stairs, and the fade over a warp (so
   `gPaletteFade`'s bitfields, assumption 1 below, hold).
@@ -271,14 +264,8 @@ from the decomp's map data and scripts):
   cursor wrapping and remembered, EXIT, coming back from the bag; and the save dialog's
   location, rows and player name, both saving and not.
 - A wild battle: `SCREEN` with a battle once it starts, the slice transition's intro flashes
-  and main effect (`FieldComposite` sliding the field off line by line), and back to the
+  and main effect (`field_composite` sliding the field off line by line), and back to the
   overworld.
-
-Two things the fake does differently from the real game: the fake's demo town and houses
-are laid out differently in places (Brendan's 1F is 11×8 with the mat at (4, 7) in the fake,
-11×9 with the mat at (8, 8) in the game), and at the end of the slice transition the fake
-shows a frame with no field and then black palettes, where the game goes from the last slice
-frame (the field almost all gone) straight to the battle screen.
 
 **Not yet verified on a real ROM:**
 
@@ -289,7 +276,7 @@ frame (the field almost all gone) straight to the battle screen.
 3. That walking across a connection really leaves a frame unfinished, as the fake does.
    The real-ROM test only checks that no snapshot is half loaded, not that a frame was held.
 4. Maps with weather that tints the palettes (rain, fog, …) fade in through the weather
-   code rather than `gPaletteFade`, so `Fade` reads 0 there while the GBA screen is
+   code rather than `gPaletteFade`, so `fade` reads 0 there while the GBA screen is
    still dark.
 5. ~~The start menu's callback and cursor~~ (verified).
 6. The dialogue frame check in window frame types other than the default.
@@ -312,4 +299,4 @@ the GBA screen beside it.
 - Multichoice option labels (only the cursor and count are read).
 - Sprite-level interpolation data for NPCs (the client gets tiles plus a `moving` flag).
 - Audio in the host.
-- Real art for the 3D layer (`godot/src/World3D.cs` uses placeholder shapes).
+- Real art for more of the 3D layer: what `client/src/world_view_3d.cpp` has no model for is a plain shape.

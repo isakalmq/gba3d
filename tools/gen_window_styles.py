@@ -4,7 +4,7 @@ pokeemerald checkout's window graphics.
 
     python tools/gen_window_styles.py POKEEMERALD_DIR [-o godot/assets/ui/windows_bpee.json]
 
-Needs Pillow. The client draws its own smooth windows (DialogueBox, WindowStyle.cs) rather
+Needs Pillow. The client draws its own smooth windows (DialogueBox, client/src/window_style.cpp) rather
 than the GBA's tiles, but takes their look from the game: for each frame it reads the
 colours a slice through the middle of the top edge and of the left edge crosses, from the
 outside in, and how wide each band is in GBA pixels. Patterns in ornate frames come out as

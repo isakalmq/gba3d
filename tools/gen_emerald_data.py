@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Generate bridge/data/bpee.json from a pokeemerald checkout and its symbol file.
+"""Generate native/data/bpee.json from a pokeemerald checkout and its symbol file.
 
-    python tools/gen_emerald_data.py POKEEMERALD_DIR POKEEMERALD_SYM [-o bridge/data/bpee.json]
+    python tools/gen_emerald_data.py POKEEMERALD_DIR POKEEMERALD_SYM [-o native/data/bpee.json]
 
 The symbol file is the `pokeemerald.sym` that `make` produces, or the one pret
 publishes on the repository's `symbols` branch. The output holds only addresses,
@@ -223,7 +223,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("decomp", type=Path)
     ap.add_argument("sym", type=Path)
-    ap.add_argument("-o", "--out", type=Path, default=Path(__file__).resolve().parent.parent / "bridge/data/bpee.json")
+    ap.add_argument("-o", "--out", type=Path, default=Path(__file__).resolve().parent.parent / "native/data/bpee.json")
     args = ap.parse_args()
     root = args.decomp
 

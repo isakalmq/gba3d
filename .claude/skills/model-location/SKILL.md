@@ -174,15 +174,16 @@ Fix the room file yourself; for a piece that is wrong, send feedback to its sub-
    gives it (for example `LITTLEROOT_TOWN_BRENDANS_HOUSE_2F`).
 2. Run `room.py` with `--views none --game`, then `make godot GODOT=godot`.
 3. Check it in the client:
-   - With a ROM: `--rom emerald.gba --state <a savestate in the room> --3d`.
-   - Without one, `FakeEmerald`'s demo has Brendan's house. For a new room, add the map
-     to the demo (its collision rows and a warp to it) with a bridge test, as AGENTS.md
-     asks.
+   - `--rom build/emerald.gba --state <a savestate in the room> --3d` (`make rom` builds the
+     ROM). `make test` caches savestates in `build/rom-states` (Littleroot, after the
+     intro, and later ones); walk into the room from one with `--intents "hold:…"`, or play
+     there and press F5.
    - Take a headless screenshot as in `docs/godot-client.md` and compare it with the GBA
-     screenshot. If the colours are off, check the materials first; `World3D`'s light
-     (`SunEnergy`, `AmbientEnergy`) is shared by all rooms and the outdoors.
+     screenshot. If the colours are off, check the materials first; `WorldView3D`'s light
+     (`SunEnergy`, `AmbientEnergy` in `client/src/world_view_3d.cpp`) is shared by all rooms
+     and the outdoors.
 
-If Godot or .NET is missing, install Godot 4.7.2 (.NET) and the .NET 8 SDK.
+If Godot is missing, install Godot 4.7.2 (the standard build).
 
 ### 7. Revisions
 

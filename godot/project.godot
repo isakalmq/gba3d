@@ -6,16 +6,12 @@ config_version=5
 config/name="gba3d"
 config/description="Emerald client: a simple 2D view, with an optional 3D layer, driven by the Emerald bridge."
 run/main_scene="res://Main.tscn"
-config/features=PackedStringArray("4.7", "C#", "GL Compatibility")
+config/features=PackedStringArray("4.7", "GL Compatibility")
 
 [display]
 
 window/size/viewport_width=1280
 window/size/viewport_height=720
-
-[dotnet]
-
-project/assembly_name="Gba3d"
 
 [physics]
 
