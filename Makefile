@@ -1,4 +1,5 @@
-# Needs: libmgba-dev, dotnet-sdk-8.0, Godot 4.7.2 (.NET edition)
+# Needs: libmgba-dev, dotnet-sdk-8.0, Godot 4.7.2 (.NET edition); for `make rom` also
+# git, build-essential, libpng-dev and binutils-arm-none-eabi
 GODOT ?= godot
 
 all: host
@@ -7,8 +8,15 @@ all: host
 host:
 	$(MAKE) -C host
 
-# C# bridge tests (the real-ROM checks run when EMERALD_ROM is set; they and the core
-# checks on a built-in test ROM need `make host`, and pass trivially without it)
+# Pokémon Emerald (US) built from the pret decomp, checked against the retail ROM's SHA-1:
+# build/emerald.gba (never committed). The first build takes a couple of minutes.
+rom:
+	tools/build_rom.sh
+
+# C# bridge tests. The real-ROM tests run on build/emerald.gba (or EMERALD_ROM) and fail
+# without one (`make rom`); the first run plays a new game to cache their starting states in
+# build/rom-states. They and the core checks on a built-in test ROM need `make host`, and
+# fail without it.
 test csharp-test:
 	dotnet test bridge.tests -nologo
 
@@ -27,4 +35,4 @@ maps:
 clean:
 	$(MAKE) -C host clean
 
-.PHONY: all host test csharp-test godot maps clean
+.PHONY: all host rom test csharp-test godot maps clean

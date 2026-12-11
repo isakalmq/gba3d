@@ -1,5 +1,5 @@
 // The in-process core (host/libgbahost.so over libmgba) on a tiny hand-assembled ROM, so
-// no game is needed. Without libgbahost.so (`make host`) these pass trivially.
+// no game is needed. They need libgbahost.so (`make host`) and fail without it.
 using System;
 using System.IO;
 using Emerald.Bridge;
@@ -61,7 +61,7 @@ public class CoreTests
         0x04000004, 0x04000200, 0x00009C40,
     };
 
-    static GbaCore? Open(uint[] code)
+    static GbaCore Open(uint[] code)
     {
         var rom = new byte[0xC0 + code.Length * 4];
         BitConverter.GetBytes(0xEA00002Eu).CopyTo(rom, 0);   // b 0xC0
@@ -72,11 +72,6 @@ public class CoreTests
         try
         {
             return new GbaCore(path);
-        }
-        catch (Exception e) when (e is CoreException { Message: var m } && m.StartsWith("libgbahost.so not found")
-                                  || e is DllNotFoundException)
-        {
-            return null;
         }
         finally
         {
@@ -93,7 +88,6 @@ public class CoreTests
     public void FrameEndsBeforeTheVBlankInterruptIsHandled()
     {
         using var core = Open(LagLoop);
-        if (core == null) return;
         int busy = 0, waiting = 0;
         for (int i = 0; i < 240; i++)
         {
@@ -118,7 +112,6 @@ public class CoreTests
         //   strh r1, [r0, #0x40]   ; WIN0H
         //   b .
         using var core = Open(new uint[] { 0xE59F000C, 0xE59F100C, 0xE1C011B4, 0xE1C014B0, 0xEAFFFFFE, 0x04000000, 0x00000123 });
-        if (core == null) return;
         core.RunFrame();
         Assert.Equal(0x123, core.U16(0x04000014));
         Assert.Equal(0x123, core.U16(0x04000040));
