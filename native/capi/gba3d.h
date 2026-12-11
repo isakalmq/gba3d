@@ -154,6 +154,47 @@ BR_API int br_dialogue_frame_shown(const br_data* d, br_memory* m);
 /* What a field message box holds: the last `lines` lines of the page being printed. */
 BR_API char* br_text_box(const char* shown, int waiting, int lines);
 
+/* -- the host loop ----------------------------------------------------------------------
+ * Raw keys and intents in, one frame, snapshot and events out (host.hpp). A host borrows its
+ * data and its core (a memory from br_memory_mgba, or callbacks with set_keys, run_frame and
+ * frame), which must outlive it. */
+typedef struct br_host br_host;
+
+typedef struct br_intent_args {
+    int32_t kind; /* IntentKind */
+    int32_t x, y;
+    int32_t has_local_id, local_id;
+    int32_t direction;
+    int32_t until_closed;
+    int32_t index;
+    uint32_t buttons;
+    int32_t frames;
+} br_intent_args;
+
+BR_API br_host* br_host_new(const br_data* d, br_memory* core, int check_rom);
+BR_API void br_host_free(br_host* h);
+/* Queue an intent under the caller's id. 0 on failure. */
+BR_API int br_host_submit(br_host* h, int32_t id, const br_intent_args* args, int replace);
+BR_API void br_host_cancel(br_host* h, const char* reason);
+BR_API int br_host_busy(const br_host* h);
+/* 1 and the running intent's id, or 0 if none runs. */
+BR_API int br_host_current(const br_host* h, int32_t* id);
+BR_API void br_host_set_raw_keys(br_host* h, uint32_t keys);
+BR_API uint32_t br_host_raw_keys(const br_host* h);
+/* Run one frame. The result as JSON: {"held", "keys", "events", "finished": [ids],
+ * "current": id or null, "gridVersion", "updates": [[id, status, reason], ...]}. */
+BR_API char* br_host_step(br_host* h, int has_raw, uint32_t raw);
+/* The intents' status changes since the last call, as JSON [[id, status, reason], ...]. */
+BR_API char* br_host_take_updates(br_host* h);
+/* After the core's state was replaced: cancel what runs (reason) and read the game afresh. */
+BR_API int br_host_reset(br_host* h, const char* reason);
+BR_API br_snapshot* br_host_snapshot(const br_host* h);
+/* The current grid (a copy), or NULL with br_last_error() "" if there is none. */
+BR_API br_grid* br_host_grid(const br_host* h);
+BR_API int br_host_grid_version(const br_host* h);
+/* The events between two snapshots (prev may be NULL), as JSON (see events_json). */
+BR_API char* br_events_diff(const br_snapshot* prev, const br_snapshot* cur);
+
 #ifdef __cplusplus
 }
 #endif

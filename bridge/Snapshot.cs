@@ -153,6 +153,11 @@ public static class SnapshotReader
             }
             finally { if (added) p!.DangerousRelease(); }
         });
+        return FromNative(h, d);
+    }
+
+    internal static Snapshot FromNative(SnapshotHandle h, EmeraldData d)
+    {
         var json = Bridge.Native.TakeBytes(Bridge.Native.br_snapshot_json(h));
         using var doc = JsonDocument.Parse(json);
         return FromJson(doc.RootElement, h, d);

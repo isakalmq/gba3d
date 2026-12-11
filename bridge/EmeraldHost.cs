@@ -3,9 +3,10 @@
 // one frame; holding the game (e.g. for a 3D door animation) is simply not calling Step().
 // Snapshots are only taken from frames the game finished: when its work runs over the end of
 // a frame (a map load), the last snapshot stands until it has caught up.
+// The loop runs in the native bridge (native/src/host.cpp); this class drives it.
 using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Text.Json;
 
 namespace Emerald.Bridge;
 
@@ -16,60 +17,65 @@ public sealed class EmeraldHost : IDisposable
 {
     public ICore Core { get; }
     public EmeraldData Data { get; }
-    public Controller Controller { get; } = new();
+    public Controller Controller { get; }
     public Snapshot Snapshot { get; private set; } = null!;
     public MapGrid? Grid { get; private set; }
     /// <summary>Incremented whenever Grid is replaced with different contents (for views that build meshes).</summary>
     public int GridVersion { get; private set; }
     /// <summary>Passthrough buttons from the client (DIRECT/SCREEN modes, manual play).</summary>
-    public uint RawKeys { get; set; }
+    public uint RawKeys
+    {
+        get => Native.br_host_raw_keys(_host);
+        set => Native.br_host_set_raw_keys(_host, value);
+    }
     /// <summary>Frames in a row the game may leave unfinished before snapshots are taken anyway,
     /// so a game that never looks finished can't freeze the client.</summary>
     public const int MaxUnfinishedFrames = 30;
-    readonly GridReader _grids;
-    int _unfinished;
+
+    readonly CallbackMemory? _callbacks;   // a C# core's
+    readonly MemoryHandle _core;
+    readonly HostHandle _host;
 
     public EmeraldHost(ICore core, EmeraldData? data = null, bool checkRom = true)
     {
         Core = core;
         Data = data ?? EmeraldData.Load();
-        if (checkRom)
+        if (core is GbaCore g) _core = g.NativeMemory;
+        else
         {
-            var code = Encoding.ASCII.GetString(core.Read(Data.Sym["RomHeaderGameCode"], 4));
-            if (code != Data.GameCode)
-                throw new InvalidOperationException($"ROM game code is '{code}'; this needs Pokémon Emerald (US), game code {Data.GameCode}");
+            _callbacks = new CallbackMemory(core);
+            _core = _callbacks.Handle;
         }
-        _grids = new GridReader(Data);
-        Refresh(continued: false);
+        try
+        {
+            _host = new HostHandle(Call(() => Native.Check(Native.br_host_new(Data.Native, _core, checkRom ? 1 : 0))));
+        }
+        catch (BridgeException e) when (e.Message.StartsWith("ROM game code"))
+        {
+            _callbacks?.Dispose();
+            throw new InvalidOperationException(e.Message);
+        }
+        Controller = new Controller(_host);
+        Refresh(held: false);
     }
 
     public static EmeraldHost Open(string rom, string? save = null) => new(new GbaCore(rom, save));
 
-    /// <param name="continued">The game ran on from the current snapshot (a frame), rather than
-    /// starting fresh (opening, loading a state).</param>
-    void Refresh(bool continued = true)
+    /// <summary>A native call that runs the core, which throws a BridgeException when it fails:
+    /// what a C# core threw then, or the native error.</summary>
+    T Call<T>(Func<T> f) => _callbacks != null ? _callbacks.Call(_ => f()) : f();
+
+    void Refresh(bool held)
     {
-        // A long piece of work, like loading the next map when the player walks across a
-        // connection, runs over the end of the frame and leaves memory half updated (new map
-        // id, objects not moved yet, map buffer half filled). Keep the last snapshot then.
-        if (SnapshotReader.FrameFinished(Core, Data)) _unfinished = 0;
-        else if (continued && ++_unfinished <= MaxUnfinishedFrames)
+        if (held) return;
+        var h = new SnapshotHandle(Native.Check(Native.br_host_snapshot(_host)));
+        Snapshot = SnapshotReader.FromNative(h, Data);
+        int version = Native.br_host_grid_version(_host);
+        if (version != GridVersion || Grid == null)
         {
-            Snapshot = Snapshot with { Frame = Core.Frame, MapShift = null };
-            return;
-        }
-        Snapshot = SnapshotReader.Read(Core, Data, Core.Frame, prev: continued ? Snapshot : null);
-        // Whenever the map is loaded, not only when the player can act: after a warp the new
-        // map fades in and the player walks out of the door with controls locked (TRANSITION),
-        // and the views must already show the new map then.
-        if (Snapshot.MapLoaded && _grids.Read(Core) is { } g)
-        {
-            if (Grid == null || Grid.Width != g.Width || Grid.Height != g.Height ||
-                !Grid.Blocks.AsSpan().SequenceEqual(g.Blocks) || Grid.Connections != g.Connections)
-            {
-                Grid = g;
-                GridVersion++;
-            }
+            var g = Native.CheckOrNull(Native.br_host_grid(_host));
+            if (g != IntPtr.Zero) Grid = new MapGrid(new GridHandle(g), Data);
+            GridVersion = version;
         }
     }
 
@@ -78,16 +84,16 @@ public sealed class EmeraldHost : IDisposable
 
     public FrameResult Step(uint? rawKeys = null)
     {
-        if (rawKeys is uint rk) RawKeys = rk;
-        var prev = Snapshot;
-        // Manual input in the overworld overrides a running intent.
-        if (RawKeys != 0 && Controller.Current != null && prev.Mode == Mode.Overworld)
-            Controller.Cancel("user_input");
-        uint keys = Controller.Step(prev) | RawKeys;
-        Core.SetKeys(keys);
-        Core.RunFrame();
-        Refresh();
-        return new FrameResult(Snapshot, Events.Diff(prev, Snapshot), Controller.DrainFinished(), Controller.Current, keys);
+        var json = Call(() => Native.TakeBytes(Native.br_host_step(_host, rawKeys.HasValue ? 1 : 0, rawKeys ?? 0)));
+        using var doc = JsonDocument.Parse(json);
+        var r = doc.RootElement;
+        Controller.Apply(r.GetProperty("updates"));
+        if (r.GetProperty("held").GetBoolean())
+            Snapshot = Snapshot with { Frame = Core.Frame, MapShift = null };
+        else Refresh(held: false);
+        var finished = Controller.DrainFinished();
+        return new FrameResult(Snapshot, Events.Parse(r.GetProperty("events")), finished, Controller.Current,
+                               r.GetProperty("keys").GetUInt32());
     }
 
     /// <summary>Submit and step until the intent finishes (blocking helper for tools/tests).</summary>
@@ -112,9 +118,15 @@ public sealed class EmeraldHost : IDisposable
     public void LoadState(byte[] state)
     {
         Core.LoadState(state);
-        Cancel("state_loaded");
-        Refresh(continued: false);
+        Call(() => Native.br_host_reset(_host, "state_loaded") != 0 ? 0 : throw new BridgeException(Native.LastError));
+        Controller.TakeUpdates();
+        Refresh(held: false);
     }
 
-    public void Dispose() => Core.Dispose();
+    public void Dispose()
+    {
+        _host.Dispose();
+        _callbacks?.Dispose();
+        Core.Dispose();
+    }
 }

@@ -84,6 +84,23 @@ internal static partial class Native
     [DllImport(Lib)] public static extern IntPtr br_text_box([MarshalAs(UnmanagedType.LPUTF8Str)] string shown, int waiting,
                                                              int lines);
 
+    // the host loop
+    [DllImport(Lib)] public static extern IntPtr br_host_new(DataHandle d, MemoryHandle core, int checkRom);
+    [DllImport(Lib)] public static extern void br_host_free(IntPtr h);
+    [DllImport(Lib)] public static extern int br_host_submit(HostHandle h, int id, ref IntentArgs args, int replace);
+    [DllImport(Lib)] public static extern void br_host_cancel(HostHandle h, [MarshalAs(UnmanagedType.LPUTF8Str)] string reason);
+    [DllImport(Lib)] public static extern int br_host_busy(HostHandle h);
+    [DllImport(Lib)] public static extern int br_host_current(HostHandle h, out int id);
+    [DllImport(Lib)] public static extern void br_host_set_raw_keys(HostHandle h, uint keys);
+    [DllImport(Lib)] public static extern uint br_host_raw_keys(HostHandle h);
+    [DllImport(Lib)] public static extern IntPtr br_host_step(HostHandle h, int hasRaw, uint raw);
+    [DllImport(Lib)] public static extern IntPtr br_host_take_updates(HostHandle h);
+    [DllImport(Lib)] public static extern int br_host_reset(HostHandle h, [MarshalAs(UnmanagedType.LPUTF8Str)] string reason);
+    [DllImport(Lib)] public static extern IntPtr br_host_snapshot(HostHandle h);
+    [DllImport(Lib)] public static extern IntPtr br_host_grid(HostHandle h);
+    [DllImport(Lib)] public static extern int br_host_grid_version(HostHandle h);
+    [DllImport(Lib)] public static extern IntPtr br_events_diff(IntPtr prev, SnapshotHandle cur);
+
     public static string LastError => Marshal.PtrToStringUTF8(br_last_error()) ?? "";
 
     /// <summary>p, or a BridgeException with the native error if it is null.</summary>
@@ -151,6 +168,12 @@ internal sealed class SnapshotHandle : NativeHandle
 {
     public SnapshotHandle() : base(Native.br_snapshot_free) { }
     public SnapshotHandle(IntPtr h) : this() => Set(h);
+}
+
+internal sealed class HostHandle : NativeHandle
+{
+    public HostHandle() : base(Native.br_host_free) { }
+    public HostHandle(IntPtr h) : this() => Set(h);
 }
 
 internal sealed class GridReaderHandle : NativeHandle

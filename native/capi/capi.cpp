@@ -9,14 +9,18 @@
 #include <string>
 #include <string_view>
 
+#include "controller.hpp"
 #include "data.hpp"
+#include "events.hpp"
 #include "gba_video.hpp"
+#include "host.hpp"
 #include "ledges.hpp"
 #include "map_features.hpp"
 #include "map_grid.hpp"
 #include "memory.hpp"
 #include "snapshot.hpp"
 #include "text.hpp"
+#include "nlohmann/json.hpp"
 
 using namespace emerald;
 
@@ -45,7 +49,11 @@ struct br_field_reference {
 };
 
 struct br_snapshot {
-    Snapshot snapshot;
+    std::shared_ptr<const Snapshot> snapshot;
+};
+
+struct br_host {
+    Host host;
 };
 
 namespace {
@@ -287,18 +295,19 @@ int br_compose(br_memory* m, const uint16_t* scanlines, const br_field_reference
 
 br_snapshot* br_snapshot_read(const br_data* d, br_memory* m, uint32_t frame, const br_snapshot* prev) {
     return guard<br_snapshot*>(nullptr, [&] {
-        return new br_snapshot{read_snapshot(*m->core, d->data, frame, prev ? &prev->snapshot : nullptr)};
+        return new br_snapshot{std::make_shared<const Snapshot>(
+            read_snapshot(*m->core, d->data, frame, prev ? prev->snapshot.get() : nullptr))};
     });
 }
 
 void br_snapshot_free(br_snapshot* s) { delete s; }
 
 char* br_snapshot_json(const br_snapshot* s) {
-    return guard<char*>(nullptr, [&] { return dup(snapshot_json(s->snapshot)); });
+    return guard<char*>(nullptr, [&] { return dup(snapshot_json(*s->snapshot)); });
 }
 
 int br_snapshot_composite(const br_snapshot* s, const float** field, const uint8_t** overlay, br_fade* fade) {
-    auto& c = s->snapshot.field_composite;
+    auto& c = s->snapshot->field_composite;
     if (!c) return 0;
     *field = c->field.data();
     *overlay = c->overlay.data();
@@ -320,6 +329,105 @@ char* br_text_box(const char* shown, int waiting, int lines) {
 
 void br_field_fade(const uint16_t* palette, size_t len, const br_field_reference* r, int field_palettes, br_fade* out) {
     *out = to_c(field_fade(palette, len, *r->ref, field_palettes));
+}
+
+}  // extern "C"
+
+// -- the host loop --------------------------------------------------------------------------
+
+namespace {
+nlohmann::json updates_json(std::vector<IntentUpdate> updates) {
+    auto out = nlohmann::json::array();
+    for (auto& u : updates) out.push_back({u.id, static_cast<int>(u.status), u.reason});
+    return out;
+}
+}  // namespace
+
+extern "C" {
+
+br_host* br_host_new(const br_data* d, br_memory* core, int check_rom) {
+    return guard<br_host*>(nullptr, [&] { return new br_host{Host(*core->core, d->data, check_rom != 0)}; });
+}
+
+void br_host_free(br_host* h) { delete h; }
+
+int br_host_submit(br_host* h, int32_t id, const br_intent_args* a, int replace) {
+    return guard<int>(0, [&] {
+        Intent it;
+        it.id = id;
+        it.kind = static_cast<IntentKind>(a->kind);
+        it.x = a->x;
+        it.y = a->y;
+        if (a->has_local_id) it.local_id = a->local_id;
+        it.direction = static_cast<Dir>(a->direction);
+        it.until_closed = a->until_closed != 0;
+        it.index = a->index;
+        it.buttons = a->buttons;
+        it.frames = a->frames;
+        h->host.submit(std::move(it), replace != 0);
+        return 1;
+    });
+}
+
+void br_host_cancel(br_host* h, const char* reason) { h->host.cancel(reason ? reason : "cancelled"); }
+
+int br_host_busy(const br_host* h) { return const_cast<br_host*>(h)->host.controller().busy(); }
+
+int br_host_current(const br_host* h, int32_t* id) {
+    auto* c = const_cast<br_host*>(h)->host.controller().current();
+    if (!c) return 0;
+    *id = c->id;
+    return 1;
+}
+
+void br_host_set_raw_keys(br_host* h, uint32_t keys) { h->host.raw_keys = keys; }
+uint32_t br_host_raw_keys(const br_host* h) { return h->host.raw_keys; }
+
+char* br_host_step(br_host* h, int has_raw, uint32_t raw) {
+    return guard<char*>(nullptr, [&] {
+        auto r = h->host.step(has_raw ? std::optional<uint32_t>(raw) : std::nullopt);
+        nlohmann::json j;
+        j["held"] = r.held;
+        j["keys"] = r.keys;
+        j["events"] = nlohmann::json::parse(events_json(r.events));
+        auto finished = nlohmann::json::array();
+        for (auto& f : r.finished) finished.push_back(f->id);
+        j["finished"] = finished;
+        j["current"] = r.current ? nlohmann::json(r.current->id) : nlohmann::json(nullptr);
+        j["gridVersion"] = h->host.grid_version();
+        j["updates"] = updates_json(h->host.controller().take_updates());
+        return dup(j.dump());
+    });
+}
+
+char* br_host_take_updates(br_host* h) {
+    return guard<char*>(nullptr, [&] { return dup(updates_json(h->host.controller().take_updates()).dump()); });
+}
+
+int br_host_reset(br_host* h, const char* reason) {
+    return guard<int>(0, [&] {
+        h->host.reset(reason ? reason : "state_loaded");
+        return 1;
+    });
+}
+
+br_snapshot* br_host_snapshot(const br_host* h) {
+    return guard<br_snapshot*>(nullptr, [&] { return new br_snapshot{h->host.snapshot()}; });
+}
+
+br_grid* br_host_grid(const br_host* h) {
+    return guard<br_grid*>(nullptr, [&]() -> br_grid* {
+        auto& g = h->host.grid();
+        return g ? new br_grid{*g} : nullptr;
+    });
+}
+
+int br_host_grid_version(const br_host* h) { return h->host.grid_version(); }
+
+char* br_events_diff(const br_snapshot* prev, const br_snapshot* cur) {
+    return guard<char*>(nullptr, [&] {
+        return dup(events_json(diff(prev ? prev->snapshot.get() : nullptr, *cur->snapshot)));
+    });
 }
 
 }  // extern "C"
