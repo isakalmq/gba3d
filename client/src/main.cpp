@@ -15,11 +15,15 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include "battle_transition_overlay.hpp"
+#include "dialogue_box.hpp"
 #include "game_session.hpp"
 #include "gba_screen.hpp"
 #include "hud.hpp"
 #include "intents.hpp"
 #include "map_view_2d.hpp"
+#include "save_info_window.hpp"
+#include "start_menu.hpp"
 
 using namespace godot;
 namespace keys = emerald::keys;
@@ -117,6 +121,24 @@ void Gba3dMain::_ready() {
     map_->set_name("Map2D");
     map_->session = session_;
     stage_->add_child(map_);
+    // the game's dialogue, in the client's own message box
+    auto* dialogue = memnew(DialogueBox);
+    dialogue->set_name("Dialogue");
+    dialogue->session = session_;
+    stage_->add_child(dialogue);
+    auto* start_menu = memnew(StartMenu);
+    start_menu->set_name("StartMenu");
+    start_menu->session = session_;
+    stage_->add_child(start_menu);
+    auto* save_info = memnew(SaveInfoWindow);
+    save_info->set_name("SaveInfo");
+    save_info->session = session_;
+    stage_->add_child(save_info);
+    // a battle transition's main effect, reworking all of the above as the game's screen does
+    auto* transition = memnew(BattleTransitionOverlay);
+    transition->set_name("BattleTransition");
+    transition->session = session_;
+    stage_->add_child(transition);
     // the game's screen fades (warps, scripts), over the 2D and 3D views and the minimap
     fade_ = memnew(ColorRect);
     fade_->set_name("Fade");
@@ -238,7 +260,12 @@ void Gba3dMain::_physics_process(double) {
         get_tree()->quit(1);
         return;
     }
-    if (frames_left_ > 0 && --frames_left_ == 0) call_deferred("_finish");
+    if (frames_left_ > 0 && --frames_left_ == 0) {
+        // stop the game where it is: the screenshot waits for the next drawn frame, and a slow
+        // renderer runs several physics ticks per frame
+        session_->set_physics_process(false);
+        call_deferred("_finish");
+    }
 }
 
 void Gba3dMain::run_script() {

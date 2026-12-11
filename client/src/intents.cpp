@@ -1,5 +1,6 @@
 #include "intents.hpp"
 
+#include <algorithm>
 #include <cstdio>
 
 using namespace emerald;
@@ -68,7 +69,10 @@ std::string describe(const Intent& it) {
 
 std::string describe(const GameEvent& e) {
     std::string s = e.kind;
-    for (const auto& [key, value] : e.data) {
+    // by key, as the C# client showed them (they came to it as a JSON object)
+    auto data = e.data;
+    std::stable_sort(data.begin(), data.end(), [](const auto& a, const auto& b) { return a.first < b.first; });
+    for (const auto& [key, value] : data) {
         s += " " + key + "=";
         if (auto* i = std::get_if<int>(&value)) s += std::to_string(*i);
         else if (auto* str = std::get_if<std::string>(&value)) s += *str;

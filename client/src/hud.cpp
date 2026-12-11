@@ -1,6 +1,7 @@
 #include "hud.hpp"
 
 #include <cctype>
+#include <cmath>
 #include <cstdio>
 
 #include <godot_cpp/classes/font.hpp>
@@ -69,7 +70,8 @@ void Hud::_process(double) {
     char buf[64];
     sb += "[b][color=" + std::string(mode_color(s.mode)) + "]" + upper(mode_name(s.mode)) + "[/color][/b]  screen " + s.screen;
     if (s.fade.amount > 0) {
-        std::snprintf(buf, sizeof buf, "  fade %.2f", s.fade.amount);
+        // rounded half away from zero, as the C# client did
+        std::snprintf(buf, sizeof buf, "  fade %.2f", std::round(s.fade.amount * 100.0) / 100.0);
         sb += buf;
     }
     if (session->speed > 1) sb += "  [color=#f0c850][" + std::to_string(session->speed) + "x][/color]";

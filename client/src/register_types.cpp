@@ -4,11 +4,16 @@
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/godot.hpp>
 
+#include "battle_transition_overlay.hpp"
+#include "dialogue_box.hpp"
 #include "game_session.hpp"
+#include "game_window.hpp"
 #include "gba_screen.hpp"
 #include "hud.hpp"
 #include "main.hpp"
 #include "map_view_2d.hpp"
+#include "save_info_window.hpp"
+#include "start_menu.hpp"
 
 using namespace godot;
 
@@ -20,6 +25,11 @@ void initialize(ModuleInitializationLevel level) {
     GDREGISTER_RUNTIME_CLASS(gba3d::MapView2D);
     GDREGISTER_RUNTIME_CLASS(gba3d::GbaScreen);
     GDREGISTER_RUNTIME_CLASS(gba3d::Hud);
+    GDREGISTER_RUNTIME_CLASS(gba3d::GameWindow);
+    GDREGISTER_RUNTIME_CLASS(gba3d::DialogueBox);
+    GDREGISTER_RUNTIME_CLASS(gba3d::StartMenu);
+    GDREGISTER_RUNTIME_CLASS(gba3d::SaveInfoWindow);
+    GDREGISTER_RUNTIME_CLASS(gba3d::BattleTransitionOverlay);
     GDREGISTER_RUNTIME_CLASS(gba3d::Gba3dMain);
 }
 

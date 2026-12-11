@@ -232,7 +232,13 @@ public partial class Main : Node
     public override void _PhysicsProcess(double delta)
     {
         RunScript();
-        if (_framesLeft > 0 && --_framesLeft == 0) CallDeferred(MethodName.Finish);
+        if (_framesLeft > 0 && --_framesLeft == 0)
+        {
+            // stop the game where it is: the screenshot waits for the next drawn frame, and a slow
+            // renderer runs several physics ticks per frame
+            _session.SetPhysicsProcess(false);
+            CallDeferred(MethodName.Finish);
+        }
     }
 
     void RunScript()
