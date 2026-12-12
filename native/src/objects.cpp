@@ -159,7 +159,7 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
         return it == g.data->tileset_names.end() ? std::string() : it->second;
     };
     const std::string primary = tileset(g.primary_tileset), secondary = tileset(g.secondary_tileset);
-    const int O = G::MapOffset;
+    const int O = g.offset;
     const int x0 = -margin, y0 = -margin, w = g.width + 2 * margin, h = g.height + 2 * margin;
     std::vector<bool> covered(static_cast<size_t>(w) * h);
     auto cover = [&](int bx, int by) { covered[static_cast<size_t>(by - y0) * w + (bx - x0)] = true; };

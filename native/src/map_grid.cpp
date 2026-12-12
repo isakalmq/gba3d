@@ -1,6 +1,7 @@
 #include "map_grid.hpp"
 
 #include <algorithm>
+#include <functional>
 
 namespace emerald {
 
@@ -18,7 +19,11 @@ int MapGrid::elevation(int bx, int by) const {
 
 int MapGrid::drawn_metatile(int bx, int by) const {
     int b = inside(bx, by) ? block(bx, by) : G::GridUndefined;
-    if (b == G::GridUndefined) b = border[((bx + 1) & 1) + (((by + 1) & 1) << 1)];
+    // the border's 2x2 pattern is aligned to the game's buffer, whatever this grid's offset
+    if (b == G::GridUndefined) {
+        int gx = bx - offset + G::MapOffset, gy = by - offset + G::MapOffset;
+        b = border[((gx + 1) & 1) + (((gy + 1) & 1) << 1)];
+    }
     return b & G::GridMetatileMask;
 }
 
@@ -124,6 +129,8 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
             if (!other) continue;
             uint32_t ol = rom.u32(other);
             int cw = static_cast<int>(rom.u32(ol)), ch = static_cast<int>(rom.u32(ol + 4));
+            if (dir >= ConnectionSouth && dir <= ConnectionEast)
+                g.links.push_back({static_cast<Dir>(dir), offset, rom.u8(c + 8), rom.u8(c + 9), cw, ch});
             if (dir == ConnectionSouth || dir == ConnectionNorth) {
                 int x = offset + G::MapOffset, x2 = 0, cols;
                 if (x < 0) {
@@ -163,6 +170,96 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
     }
     g.primary_tileset = rom.u32(layout + 0x10);
     g.secondary_tileset = rom.u32(layout + 0x14);
+    return g;
+}
+
+std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int group, int num, int depth) {
+    // a map as widen walks them: its size, blocks and connections
+    struct Map {
+        int width = 0, height = 0;
+        uint32_t blocks = 0;
+        std::vector<MapGrid::Link> links;
+    };
+    std::map<std::pair<int, int>, std::optional<Map>> maps;
+    auto map = [&](int g, int n) -> const Map* {
+        auto [it, added] = maps.try_emplace({g, n});
+        if (added) {
+            uint32_t header = map_header(rom, g, n);
+            uint32_t layout = header ? rom.u32(header) : 0;
+            if (!rom_pointer(layout) || !rom_pointer(rom.u32(layout + 0x0C))) return nullptr;
+            Map m{static_cast<int>(rom.u32(layout)), static_cast<int>(rom.u32(layout + 4)), rom.u32(layout + 0x0C), {}};
+            uint32_t conns = rom.u32(header + 0x0C);
+            if (rom_pointer(conns)) {
+                int count = static_cast<int>(rom.u32(conns));
+                uint32_t list = rom.u32(conns + 4);
+                for (int k = 0; k < count && rom_pointer(list); k++) {
+                    uint32_t c = list + 12 * static_cast<uint32_t>(k);
+                    int dir = rom.u8(c);
+                    uint32_t other = map_header(rom, rom.u8(c + 8), rom.u8(c + 9));
+                    if (!other || dir < ConnectionSouth || dir > ConnectionEast || !rom_pointer(rom.u32(other))) continue;
+                    uint32_t ol = rom.u32(other);
+                    m.links.push_back({static_cast<Dir>(dir), static_cast<int>(rom.u32(c + 4)), rom.u8(c + 8), rom.u8(c + 9),
+                                       static_cast<int>(rom.u32(ol)), static_cast<int>(rom.u32(ol + 4))});
+                }
+            }
+            it->second = std::move(m);
+        }
+        return it->second ? &*it->second : nullptr;
+    };
+    // the block at (x, y) of map m (its coordinates), across up to `hops` connections
+    std::function<std::optional<uint16_t>(const Map&, int, int, int)> block = [&](const Map& m, int x, int y,
+                                                                                  int hops) -> std::optional<uint16_t> {
+        if (x >= 0 && y >= 0 && x < m.width && y < m.height)
+            return rom.u16(m.blocks + 2 * static_cast<uint32_t>(y * m.width + x));
+        if (hops == 0) return std::nullopt;
+        Dir side = y >= m.height ? Dir::South : y < 0 ? Dir::North : x >= m.width ? Dir::East : Dir::West;
+        for (const auto& l : m.links) {
+            if (l.direction != side) continue;
+            const Map* o = map(l.group, l.num);
+            if (!o) continue;
+            int ox = x, oy = y;
+            switch (side) {
+                case Dir::South: ox = x - l.offset, oy = y - m.height; break;
+                case Dir::North: ox = x - l.offset, oy = y + o->height; break;
+                case Dir::East: ox = x - m.width, oy = y - l.offset; break;
+                default: ox = x + o->width, oy = y - l.offset; break;
+            }
+            // along the edge, only where the other map reaches (the next one may carry on)
+            bool along = side == Dir::South || side == Dir::North ? ox >= 0 && ox < o->width : oy >= 0 && oy < o->height;
+            if (!along) continue;
+            if (auto b = block(*o, ox, oy, hops - 1)) return b;
+        }
+        return std::nullopt;
+    };
+
+    const Map* self = map(group, num);
+    auto [mw, mh] = live.map_bounds();
+    if (!self || depth < 0 || self->width != mw || self->height != mh) return std::nullopt;
+    uint32_t layout = rom.u32(map_header(rom, group, num));
+    // the connected maps' blocks mean what the live map's tilesets say, as in the buffer
+    const auto& lut = attributes(rom, layout);
+    MapGrid g = live;
+    g.width = live.width + 2 * depth;
+    g.height = live.height + 2 * depth;
+    g.offset = live.offset + depth;
+    g.links = self->links;
+    g.blocks.assign(static_cast<size_t>(g.width) * g.height, static_cast<uint16_t>(G::GridUndefined));
+    g.behaviors.assign(g.blocks.size(), 0);
+    for (int by = 0; by < g.height; by++)
+        for (int bx = 0; bx < g.width; bx++) {
+            size_t i = static_cast<size_t>(by) * g.width + bx;
+            int lx = bx - depth, ly = by - depth;
+            if (live.inside(lx, ly)) {
+                // inside the game's buffer, the buffer is the truth
+                size_t from = static_cast<size_t>(ly) * live.width + lx;
+                g.blocks[i] = live.blocks[from];
+                g.behaviors[i] = live.behaviors[from];
+            } else if (auto b = block(*self, bx - g.offset, by - g.offset, 2)) {
+                // past it, the maps connected to this one, and to those
+                g.blocks[i] = *b;
+                g.behaviors[i] = static_cast<uint8_t>(lut[std::min(*b & G::GridMetatileMask, G::MetatilesTotal - 1)] & 0xFF);
+            }
+        }
     return g;
 }
 

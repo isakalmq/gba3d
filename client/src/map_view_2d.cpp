@@ -40,7 +40,7 @@ void MapView2D::_ready() {
 void MapView2D::_process(double) { queue_redraw(); }
 
 Color MapView2D::tile_color(const MapGrid& grid, int x, int y, const Data& d) {
-    int bx = x + G::MapOffset, by = y + G::MapOffset;
+    int bx = x + grid.offset, by = y + grid.offset;
     int beh = grid.behavior_at(bx, by);
     auto it = d.mb_names.find(beh);
     const std::string name = it != d.mb_names.end() ? it->second : "";
@@ -76,7 +76,7 @@ void MapView2D::_draw() {
     int x1 = static_cast<int>(std::ceil(to_tile(size).x)) + 1, y1 = static_cast<int>(std::ceil(to_tile(size).y)) + 1;
     for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++) {
-            if (!grid->inside(x + G::MapOffset, y + G::MapOffset)) continue;
+            if (!grid->inside(x + grid->offset, y + grid->offset)) continue;
             Color c = tile_color(*grid, x, y, d);
             if (x < 0 || y < 0 || x >= mw || y >= mh) c = c.darkened(0.5f);   // connected maps
             draw_rect(Rect2(to_screen(Vector2(x, y)), Vector2(tile_ - 1, tile_ - 1)), c);
