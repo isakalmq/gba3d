@@ -2,7 +2,8 @@
 // (docs/ci.md). The ROM is never shipped, so the player picks their own ROM file (a file
 // dialog, or drag and drop onto the window). A copy is kept in user:// (in a browser, its
 // IndexedDB storage) with its battery save, so the next start can continue without picking
-// again.
+// again. The player may also bring a battery save (.sav) from another emulator or an earlier
+// browser, and download the save again, from this screen or with F6 while playing.
 //
 // In a browser, Godot writes user:// through to IndexedDB only when its own FileAccess closes
 // a file it wrote; the emulator writes the save with plain file calls, so this node stays
@@ -15,6 +16,7 @@
 
 #include <godot_cpp/classes/button.hpp>
 #include <godot_cpp/classes/file_dialog.hpp>
+#include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/java_script_object.hpp>
 #include <godot_cpp/classes/label.hpp>
 #include <godot_cpp/classes/v_box_container.hpp>
@@ -33,6 +35,7 @@ public:
 
     void _ready() override;
     void _process(double delta) override;
+    void _unhandled_input(const godot::Ref<godot::InputEvent>& event) override;
 
     /// Called once the ROM is in place; then the launcher hides and only flushes saves.
     std::function<void()> on_ready;
@@ -42,16 +45,28 @@ protected:
 
 private:
     void open_dialog();
+    void open_save_dialog();
+    void download_save();
     void continue_saved();
+    void pick_in_page(const char* kind, const char* accept);
     void on_js_file(const godot::Array& args);
     void on_files_dropped(const godot::PackedStringArray& files);
     void on_file_selected(const godot::String& path);
+    void on_save_selected(const godot::String& path);
+    void on_export_selected(const godot::String& path);
     void use_rom(const godot::PackedByteArray& bytes, const godot::String& name);
+    void use_save(const godot::PackedByteArray& bytes, const godot::String& name);
+    godot::String save_download_name() const;
     void start();
 
     godot::Label* status_ = nullptr;
     godot::Button* continue_ = nullptr;
-    godot::FileDialog* dialog_ = nullptr;  // on desktop; a browser uses the page's own
+    godot::Button* download_ = nullptr;
+    // On desktop; a browser uses the page's own file input and downloads.
+    godot::FileDialog* dialog_ = nullptr;
+    godot::FileDialog* save_dialog_ = nullptr;
+    godot::FileDialog* export_dialog_ = nullptr;
+    godot::PackedByteArray pending_save_;  // a picked save, written over rom.sav at the start
     godot::Ref<godot::JavaScriptObject> js_callback_;
     bool web_ = false;
     bool started_ = false;
