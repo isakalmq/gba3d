@@ -419,6 +419,23 @@ See `tools/blender/interior/README.md`. The pieces' textures are embedded in the
 Godot extracts copies next to them on import, which are not committed. The stairs at the
 top right of Brendan's house (walk up into them) lead to his room.
 
+## Sound
+
+`GameAudio` (`client/src/game_audio.cpp`) plays the game's sound through an
+`AudioStreamGenerator`, on the desktop and the web alike. After each physics tick the session
+reads the sound the emulator made (`gh_read_audio`, mGBA's blip buffer) and pushes it to the
+player.
+
+The game steps once per physics tick, 60 times a second, but the GBA makes 59.73 frames a
+second, so the game runs 0.46% fast, as any emulator synced to a 60 Hz display does. Its sound
+is resampled to match: mGBA makes `mix_rate × 59.73 / 60` samples per emulated second
+(`gh_set_audio_rate`), so one frame's sound fills one tick, about 8 cents sharp, which nobody
+hears. The physics clock still drifts from the sound card's, so every tick nudges that rate by
+up to 0.5% to keep the player's buffer half full (dynamic rate control): it neither runs dry
+(crackle) nor fills up (lag). When it does run dry (the computer stalled, the game was held),
+it is padded back to half full with silence at once. Fast-forward (Tab) is silent, and M or
+`--mute` mutes it.
+
 ## Running
 
 ```bash
@@ -441,6 +458,7 @@ Arguments after `--`:
 | `--portrait` | stack the view above the GBA screen (vertical video); F4 toggles |
 | `--touch` | show the on-screen buttons (they come on by themselves on a touch screen, or at the first touch) |
 | `--debug` | show the debug overlays: NPC id labels in both views and the status panel beside the GBA screen (landscape only); F1 toggles. Off by default, so screenshots and recordings stay clean |
+| `--mute` | start with the sound off; M toggles |
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
@@ -449,7 +467,8 @@ Arguments after `--`:
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |
 
 Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
-Select, A/S are L/R, all passed straight to the game. Space advances text, 0–9 answers a menu, Tab toggles 4× speed,
+Select, A/S are L/R, all passed straight to the game. Space advances text, 0–9 answers a menu, Tab toggles 4× speed
+(silent while it lasts), M mutes the sound,
 F3 switches 2D/3D, F2 hides the 3D view's minimap, F4 switches the portrait layout, F1 shows
 the debug overlays, and the mouse wheel zooms the 3D camera. There are no mouse controls.
 
@@ -494,7 +513,8 @@ converts it to MP4 with ffmpeg (default `recordings/gba3d-DATE.mp4`). Close the 
 stop. The video is 1080x1440 while the window is 540x720: Movie Maker takes its size from the
 `.movie` overrides in `project.godot`, not from the window, so any `--write-movie` run records
 at that size. Recording renders every frame, so play may run slower than real time; the video
-doesn't. There is no sound yet.
+doesn't. The game's sound is in the video too (AAC); Movie Maker mixes it frame by frame,
+so it stays in step with the picture. `--mute` records a silent track.
 
 ```bash
 tools/record.sh clip.mp4 --save emerald.sav --no-minimap
@@ -515,5 +535,5 @@ tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40
   2.625): the buttons show by themselves, taps on A advance the title and intro, and the D-pad
   and B held together light both. Not tried on a real phone, and gamepads not tried at all.
 - The bridge under it is tested against the ROM (`make test`, `native/tests/rom_tests.cpp`).
-- Not done: audio, native battle UI and the screens behind the start menu, models for
+- Not done: native battle UI and the screens behind the start menu, models for
   buildings outside Littleroot, and models for NPCs outside Littleroot (they are capsules).

@@ -393,5 +393,4 @@ the GBA screen beside it.
   (`CreateLilycoveSSTidalMultichoice`), reads its table entry, which may list options the
   game left out.
 - Sprite-level interpolation data for NPCs (the client gets tiles plus a `moving` flag).
-- Audio in the host.
 - Real art for more of the 3D layer: what `client/src/world_view_3d.cpp` has no model for is a plain shape.

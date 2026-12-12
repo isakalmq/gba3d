@@ -38,6 +38,8 @@ public:
 
     Host& host() { return *host_; }
     MgbaCore& core() { return *core_; }
+    /// The emulator itself, for what only gbahost offers (sound).
+    ::gh* gh() { return gh_; }
     const Data& data() const { return bpee(); }
     const Snapshot& s() const { return *host_->snapshot(); }
     std::shared_ptr<const Snapshot> snapshot() const { return host_->snapshot(); }

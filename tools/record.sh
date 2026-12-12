@@ -15,7 +15,8 @@
 # It uses Godot's Movie Maker: every frame is rendered and saved at a steady 60 fps, so the
 # video is smooth even when the game runs slower than real time while recording. The movie
 # size comes from the "movie" overrides in godot/project.godot (1080x1440, shown in a 540x720
-# window). There is no sound: the client doesn't play the game's audio yet.
+# window). The game's sound is recorded with it (Movie Maker mixes it frame by frame, in step
+# with the picture); pass --mute for a silent track.
 #
 # Needs Godot (GODOT=..., default godot), ffmpeg, and a built client (make client godot).
 set -euo pipefail
@@ -56,6 +57,6 @@ echo "Recording; close the window to stop."
 [ -s "$tmp/movie.avi" ] || { echo "nothing was recorded" >&2; exit 1; }
 
 mkdir -p "$(dirname "$out")"
-ffmpeg -loglevel error -stats -y -i "$tmp/movie.avi" -an \
-    -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart "$out"
+ffmpeg -loglevel error -stats -y -i "$tmp/movie.avi" \
+    -c:a aac -b:a 160k -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart "$out"
 echo "Saved $out"

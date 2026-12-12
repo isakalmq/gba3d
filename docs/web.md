@@ -92,6 +92,8 @@ preset's `html/head_include`). The launcher also shows each step of loading a RO
   textures or web-specific import settings would help most.
 - No way yet to download or upload the battery save, or to use savestates (F5/F9 write
   next to the ROM in `user://`, which is not flushed to IndexedDB).
-- No audio (the desktop client has none either).
+- Sound plays through Godot's mixer in Stream mode (Web Audio samples can't be fed by a
+  generator); with no audio thread it mixes between frames, so its buffer is 0.25 s rather
+  than the desktop's 0.1 s. A browser starts it only after the first click, touch or key press.
 - Not tested on Firefox, Safari or a real phone (touch was checked in Chromium's phone
   emulation only).
