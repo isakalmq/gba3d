@@ -43,12 +43,8 @@ namespace gba3d {
 
 namespace {
 
-/// Sun and ambient light, the same indoors and out. At this level surfaces come out at about
-/// the GBA's colours (the models' colours are scaled by GAME_EXPOSURE for it): set on the floor
-/// and rug of Brendan's room and checked on Littleroot's lab roof and trees.
 constexpr float Pi = static_cast<float>(Math::PI), Tau = static_cast<float>(Math::TAU);
 
-constexpr float SunEnergy = 0.47f, AmbientEnergy = 0.5f;
 const Color Sky(0.55f, 0.72f, 0.9f);
 
 /// Camera tilt below the horizon; the GBA is top-down, so fairly steep.
@@ -307,20 +303,12 @@ void WorldView3D::_ready() {
     camera_->set_current(true);
     add_child(camera_);
     sun_ = memnew(DirectionalLight3D);
-    // Soft sun: dim and a little warm, with lighter, blurred shadows.
-    sun_->set_rotation_degrees(Vector3(-55, 35, 0));
-    sun_->set_param(Light3D::PARAM_ENERGY, SunEnergy);
-    sun_->set_color(Color(1.f, 0.97f, 0.9f));
     sun_->set_shadow(true);
-    sun_->set_param(Light3D::PARAM_SHADOW_OPACITY, 0.6f);
-    sun_->set_param(Light3D::PARAM_SHADOW_BLUR, 2.f);
     add_child(sun_);
     env_.instantiate();
     env_->set_background(Environment::BG_COLOR);
     env_->set_bg_color(Sky);
     env_->set_ambient_source(Environment::AMBIENT_SOURCE_COLOR);
-    env_->set_ambient_light_color(Color(0.6f, 0.62f, 0.7f));
-    env_->set_ambient_light_energy(AmbientEnergy);
     env_->set_tonemapper(Environment::TONE_MAPPER_FILMIC);
     auto* we = memnew(WorldEnvironment);
     we->set_environment(env_);
@@ -349,23 +337,21 @@ const WorldView3D::Model* WorldView3D::model(const std::string& name) {
     return slot ? &*slot : nullptr;
 }
 
-Ref<Mesh> WorldView3D::grounded(const std::string& name, const Ref<Mesh>& mesh) {
-    if (auto it = grounded_.find(name); it != grounded_.end()) return it->second;
-    Ref<Mesh> out = mesh;
-    Ref<ArrayMesh> copy = mesh.is_valid() ? Ref<ArrayMesh>(mesh->duplicate()) : Ref<ArrayMesh>();
-    if (copy.is_valid()) {
-        bool any = false;
-        for (int i = 0; i < copy->get_surface_count(); i++) {
-            Ref<Material> m = copy->surface_get_material(i);
-            if (m.is_valid() && GroundSurfaces.contains(std::string(m->get_name().utf8().get_data()))) {
-                copy->surface_set_material(i, ground_material_);
-                any = true;
-            }
-        }
-        if (any) out = copy;
+Ref<Mesh> WorldView3D::painted(const std::string& name, const Ref<Mesh>& mesh) {
+    bool grounded = !heights_map_.empty() && ground_material_.is_valid();
+    auto& cache = painted_[grounded];
+    if (auto it = cache.find(name); it != cache.end()) return it->second;
+    Ref<ArrayMesh> copy = mesh->duplicate();
+    if (copy.is_null()) return mesh;
+    for (int i = 0; i < copy->get_surface_count(); i++) {
+        Ref<Material> m = copy->surface_get_material(i);
+        if (grounded && m.is_valid() && GroundSurfaces.contains(std::string(m->get_name().utf8().get_data())))
+            copy->surface_set_material(i, ground_material_);
+        else
+            copy->surface_set_material(i, lighting_.paint(mesh, m));
     }
-    grounded_[name] = out;
-    return out;
+    cache[name] = copy;
+    return copy;
 }
 
 void WorldView3D::place_scene(const std::string& name, const Transform3D& xf, const char* dir) {
@@ -381,6 +367,7 @@ void WorldView3D::place_scene(const std::string& name, const Transform3D& xf, co
     if (it->second.is_null()) return;
     auto* node = Object::cast_to<Node3D>(it->second->instantiate());
     if (!node) return;
+    lighting_.shade(node);
     node->set_transform(xf);
     tiles_->add_child(node);
 }
@@ -469,7 +456,14 @@ std::vector<float> WorldView3D::map_ground() const {
 void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     for (int i = 0; i < tiles_->get_child_count(); i++) tiles_->get_child(i)->queue_free();
     // a modelled room replaces the tiles; around it is the dark of the indoor border
-    if (auto room = load_room(map_name)) {
+    auto room = load_room(map_name);
+    // The height table covers outdoor maps. Use the same room lighting for
+    // interiors still drawn as tiles, and keep daylight for games without a table.
+    const Heights& heights = GameSession::heights();
+    const MapHeights* solved = heights.map(map_name);
+    lighting_.set_room(sun_, env_.ptr(), room.has_value() || (!heights.maps.empty() && !solved));
+    if (room) {
+        heights_map_.clear();
         env_->set_bg_color(Color(0, 0, 0));
         build_room(*room);
         return;
@@ -479,13 +473,6 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     // props' looks are seeded by where they stand in the world (origin_), not in this map, so
     // the same tree is the same tree when it's seen from the map next door
     auto wh = [&](int x, int y, int salt) { return hash(x + origin_.first, y + origin_.second, salt); };
-    {
-        // solved heights, if this map has them and they're for the layout the buffer holds
-        const std::string& name = map_name;
-        const MapHeights* mh = GameSession::heights().map(name);
-        auto [w, h] = grid.map_bounds();
-        heights_map_ = mh && mh->width == w && mh->height == h ? name : "";
-    }
     // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
     struct Batch {
         std::string name;
@@ -515,9 +502,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         if (it == index.end()) {
             const Model* m = model(name);
             if (!m) return;
-            // with terrain, its ground surfaces take the ground under them
-            add_batch(name, heights_map_.empty() || ground_material_.is_null() ? m->mesh : grounded(name, m->mesh),
-                      Ref<Material>(), m->local);
+            add_batch(name, painted(name, m->mesh), Ref<Material>(), m->local);
             it = index.find(name);
         }
         Batch& b = batches[it->second];
@@ -526,6 +511,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     auto translate = [](Vector3 v) { return Transform3D(Basis(), v); };
 
     auto [mw, mh] = grid.map_bounds();
+    // Use solved heights only for the layout the buffer holds.
+    heights_map_ = solved && solved->width == mw && solved->height == mh ? map_name : "";
     constexpr int Margin = 6;   // border forest drawn beyond the map buffer
     int x0 = -grid.offset - Margin, y0 = -grid.offset - Margin;
     int x1 = mw + grid.offset + 1 + Margin, y1 = mh + grid.offset + Margin;
@@ -692,6 +679,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         tiles_->add_child(mi);
     }
 
+    std::optional<GroundShade> shade;
+    if (terrain && !heights.ground_classes.empty()) shade.emplace(x0, y0, tin.width, tin.height);
     for (const auto& o : placed) {
         const ObjectType* type = objects.type(o.type);
         if (!type || (o.fragment && type->hide_fragments)) continue;
@@ -711,6 +700,16 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         Vector3 p(o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (wh(hx, hy, 1) - 0.5f) * m.nudge, fh, o.y + m.at_z);
         float turn = m.random_turn ? wh(hx, hy, 3) * Tau : 0.f;
         float scale = m.scale + (wh(hx, hy, 4) - 0.5f) * m.scale_jitter;
+        if (shade) {
+            if (m.scene.empty()) {
+                // Trunks and small props use their actual (jittered) anchor.
+                shade->stamp(p, 0, 0, scale * (type->free_ground ? 1.15f : 0.5f));
+            } else {
+                // Exclude the roof row behind a house. Its origin is centred
+                // between the back and the door, near the south edge.
+                shade->stamp(p, std::max(0.f, o.width * 0.5f - 0.17f), std::max(0.f, o.height - m.at_z - 0.17f), 0.73f);
+            }
+        }
         Transform3D xf = place(p, turn, scale);
         // a mirrored object (May's house is Brendan's) is its model mirrored; Godot flips culling for that
         if (o.mirrored) xf.basis = xf.basis * Basis::from_scale(Vector3(-1, 1, 1));
@@ -720,6 +719,12 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         } else {
             place_scene(m.scene, xf, Assets);
         }
+    }
+
+    if (shade) {
+        Ref<ImageTexture> mask = shade->texture();
+        terrain_material_->set_shader_parameter("contact_shade", mask);
+        ground_material_->set_shader_parameter("contact_shade", mask);
     }
 
     for (const auto& f : found) {
@@ -785,11 +790,13 @@ WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>&
                                               const std::string& mount) {
     Person p;
     p.root = memnew(Node3D);
+    p.shadow = lighting_.foot_shadow();
+    p.root->add_child(p.shadow);
     p.look = look;
     p.mount = mount;
     if (look) {
         auto* m = memnew(CharacterModel);
-        if (m->load(*look, mount)) {
+        if (m->load(*look, lighting_, mount)) {
             p.model = m;
             p.root->add_child(m);
         } else memdelete(m);
@@ -845,6 +852,7 @@ void WorldView3D::update_fly_bird(Person& player, Vector3 at, double delta) {
         if (s.is_null()) UtilityFunctions::push_warning("model ", path, " not found");
         else {
             bird_ = Object::cast_to<Node3D>(s->instantiate());
+            lighting_.shade(bird_);
             add_child(bird_);
         }
     }
@@ -911,7 +919,13 @@ void WorldView3D::_process(double delta) {
         float h = grid ? ground_at(*grid, pos) : 0;
         // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
         // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
-        p.root->set_position(Vector3(pos.x + 0.5f, h + t.hop(frame) * HopHeight, pos.y + 0.5f));
+        float hop = t.hop(frame) * HopHeight;
+        p.root->set_position(Vector3(pos.x + 0.5f, h + hop, pos.y + 0.5f));
+        // Stay just above the floor (including rugs), even during a jump.
+        p.shadow->set_visible(p.mount != FlyBirdModel);
+        p.shadow->set_position(Vector3(0, 0.025f - hop, 0));
+        float size = (p.mount == BikeModel ? 1.3f : 1.f) - 0.5f * hop;
+        p.shadow->set_scale(Vector3(size, 1, size));
         p.label->set_visible(session->debug_overlays && !t.is_player);
         if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
         if (t.is_player) update_fly_bird(p, p.root->get_position(), delta);

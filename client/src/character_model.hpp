@@ -34,6 +34,8 @@
 
 namespace gba3d {
 
+class WorldLighting;
+
 class CharacterModel : public godot::Node3D {
     GDCLASS(CharacterModel, godot::Node3D)
 
@@ -44,7 +46,7 @@ public:
     const std::optional<CharacterLook>& look() const { return look_; }
     std::string current_animation() const;
 
-    bool load(const CharacterLook& look, const std::string& mount = "");
+    bool load(const CharacterLook& look, WorldLighting& lighting, const std::string& mount = "");
     /// Drops the loaded model scenes (when the extension unloads).
     static void release_scenes();
     /// Called every rendered frame with the character's presentation track.

@@ -24,6 +24,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/presentation.*   shared visual state: interpolated positions between tiles
   src/map_view_2d.*    the simple 2D view (also used as the minimap)
   src/world_view_3d.*  the optional 3D layer (WorldView3D: Godot has a World3D of its own)
+  src/world_lighting.*  daylight, rooms, painted materials and contact shadows
   src/map_renderer.*   renders maps offline with WorldView3D for the map viewer (--render-maps)
   src/character_model.*  an animated character (Idle / Walk / Run): the player and NPCs
   src/characters.*     which character model and colours stand in for which GBA sprite
@@ -359,6 +360,34 @@ make godot GODOT=godot
 See `tools/blender/overworld/README.md`. Route 101, north of Littleroot, has two ledges:
 walk around the lower one and jump down it from above.
 
+## Lighting and shading
+
+`WorldLighting` selects daylight or room light when `WorldView3D` rebuilds a map.
+Daylight pairs a warm key with cool sky fill. Rooms have a higher light, warmer
+fill and shorter shadows. A room file selects indoor light. Emerald's height
+table covers its outdoor maps, so a map absent from that table also gets room
+light. Games without a height table default to daylight outside modelled rooms.
+
+- `assets/lighting/sun.gdshaderinc` gives terrain, ledges and painted models the
+  same three diffuse tones, with soft transitions and some continuous falloff.
+  It leaves a little cool light in shade. Only polished surfaces get glints.
+- `paint.gdshaderinc` uses each imported surface's colour, texture, normal map
+  and roughness. Tall static meshes darken towards their base. The character
+  palette gets the Blender kit's exposure and a soft rim after recolouring.
+  Decals, emissive materials and unlit surfaces keep their imported materials.
+  Surface overrides and copies of batched meshes keep the GLBs unchanged.
+- `GroundShade` bakes the mapped footprints into a single-channel mask at six
+  samples per tile edge on rebuild. It follows the terrain under trunks and
+  buildings. The mask and coverage use local map coordinates, while the
+  meadow and rock patterns use connected world coordinates.
+- Actors share a soft multiply patch underfoot. It stays on the ground during
+  a ledge hop, widens on the bike and hides while flying.
+
+To check a lighting change, capture the same state with `--seed 1` and the
+same frame count. Check the cap and house foundations in Littleroot, the tree
+line on Route 101 and the white floor motif in Oldale's Pokémon Center. Enter
+and leave a room in one session to check that daylight returns.
+
 ## Buildings
 
 Littleroot's two houses and Professor Birch's lab are models of their own
@@ -405,9 +434,8 @@ is `assets/interior/rooms/<MAP>.json`, named by the bridge's map name (for examp
 with their position in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], as for the
 tiles) and their turn about Y. When the grid is rebuilt, `WorldView3D` looks for the map's
 room file. If there is one, it places the pieces, draws no tile boxes and makes the
-background black (the dark around a room). The light is the same indoors and out: at
-`WorldView3D`'s sun and ambient levels, the floor and rug of Brendan's room and the lab's roof
-and trees outside come out close to the GBA's colours. A piece may have a uniform `scale`.
+background black (the dark around a room). The room light complements the floor shading
+described below. A piece may have a uniform `scale`.
 If the room file has a `floor_shade` (an image and the floor's rectangle), `WorldView3D`
 multiplies the floor by it: contact shadows and wear baked in Blender, as the GBA draws
 shadows into its floor tiles, since the Compatibility renderer has no ambient occlusion.

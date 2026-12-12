@@ -37,10 +37,16 @@ uniform vec2 ground_origin;   // world X and Z of the region's north-west corner
 uniform vec2 ground_size;     // the region's size, in tiles
 uniform sampler2D meadow : filter_linear_mipmap, repeat_disable;
 
+uniform sampler2D contact_shade : hint_default_black, filter_linear, repeat_disable;
 uniform sampler2D coverage : filter_linear, repeat_disable;
 
 vec2 ground_uv(vec3 p) {
 	return (p.xz - ground_origin) / ground_size;
+}
+
+// Shade the ground at the footprint, with a little cool skylight left in it.
+vec3 contact(vec3 p) {
+	return vec3(1.0) - texture(contact_shade, ground_uv(p)).r * vec3(0.46, 0.40, 0.30);
 }
 
 // The atlas holds grass and sand side by side. Keep a gutter for mip filtering.

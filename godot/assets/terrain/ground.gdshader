@@ -4,9 +4,9 @@
 // ground classes'), blended between quarters' centres as terrain.cpp blends them, with the
 // terrain's mottle and lighting (terrain.gdshader).
 shader_type spatial;
-render_mode diffuse_lambert, specular_disabled;
 
 #include "res://assets/terrain/ground.gdshaderinc"
+#include "res://assets/lighting/sun.gdshaderinc"
 
 varying vec3 world_pos;
 
@@ -16,6 +16,6 @@ void vertex() {
 
 void fragment() {
 	vec3 c = texture(ground_colours, ground_uv(world_pos)).rgb;
-	ALBEDO = to_linear(clamp(ground_detail(c, world_pos, NORMAL, mat3(VIEW_MATRIX)), 0.0, 1.0));
+	ALBEDO = to_linear(clamp(ground_detail(c, world_pos, NORMAL, mat3(VIEW_MATRIX)), 0.0, 1.0)) * contact(world_pos);
 	ROUGHNESS = 1.0;
 }
