@@ -92,6 +92,42 @@ TEST_CASE("ground classes are read per quarter tile, across connections too") {
     CHECK(h.ground_class_at("MID", 0, -1) == std::nullopt);   // no map there
 }
 
+TEST_CASE("unknown ground is filled from the ground around it") {
+    std::vector<GroundClass> classes = {{"sand", {}}, {"grass", {}}, {"water", {}, true}, {"none", {}, false, true}};
+    constexpr int S = 0, G = 1, W = 2, N = 3, U = -1;
+    SUBCASE("each cell takes its neighbours' commonest class, ring by ring") {
+        // 5 x 2: grass on the left, sand on the right, unknown between them
+        std::vector<int> cells = {G, U, U, U, S,
+                                  G, G, U, U, S};
+        fill_ground(cells, 5, 2, classes);
+        // ring 1: (1, 0) grass (two grass votes), (2, 1) grass, (3, 0) and (3, 1) sand;
+        // ring 2: (2, 0) has grass below and on the left, sand on the right
+        CHECK(cells == std::vector<int>{G, G, G, S, S,
+                                        G, G, G, S, S});
+    }
+    SUBCASE("ties go to the class whose name sorts first") {
+        std::vector<int> cells = {S, U, G};
+        fill_ground(cells, 3, 1, classes);
+        CHECK(cells[1] == G);   // "grass" < "sand"
+    }
+    SUBCASE("water fills only what the rest can't reach, and unknown classes are no ground") {
+        // a tree by a pond stands on the grass: the gap next to the water takes the grass
+        std::vector<int> cells = {W, U, U, G,
+                                  W, N, N, N};
+        fill_ground(cells, 4, 2, classes);
+        CHECK(cells == std::vector<int>{W, G, G, G,
+                                        W, G, G, G});
+        std::vector<int> pond = {W, U};
+        fill_ground(pond, 2, 1, classes);
+        CHECK(pond[1] == W);
+    }
+    SUBCASE("with nothing known, nothing is filled") {
+        std::vector<int> cells = {U, N};
+        fill_ground(cells, 2, 1, classes);
+        CHECK(cells == std::vector<int>{U, U});
+    }
+}
+
 TEST_CASE("the shipped heights cover the outdoor maps") {
     const Heights& h = shipped();
     CHECK(h.game_code == bpee().game_code);
@@ -129,6 +165,31 @@ TEST_CASE("every shipped map has a ground class for each quarter tile, none of t
         for (int x = 48; x < 52; x++) {
             INFO(x << "," << y);
             CHECK(h.ground_classes[r103->ground_class(x, 2 * y)].name == "grass");
+        }
+}
+
+TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
+    // Littleroot connects only to Route 101 (up); west, east and south its border block,
+    // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the
+    // town's ground, as the 3D view does, it's grass, not unknown.
+    const Heights& h = shipped();
+    constexpr int Margin = 8, W = 2 * (20 + 2 * Margin), H = 2 * (20 + 2 * Margin);
+    std::vector<int> cells(static_cast<size_t>(W * H));
+    for (int qy = 0; qy < H; qy++)
+        for (int qx = 0; qx < W; qx++)
+            cells[static_cast<size_t>(qy) * W + qx] = h.ground_class_at("LITTLEROOT_TOWN", qx - 2 * Margin, qy - 2 * Margin).value_or(-1);
+    REQUIRE(cells[static_cast<size_t>(2 * Margin) * W] == -1);   // west of the town: no map
+    for (const auto& c : h.ground_classes) {
+        INFO(c.name);
+        CHECK(c.fill_last == (c.name.starts_with("water") || c.name == "seabed"));   // grounds_bpee.json's fill_last
+        CHECK(c.unknown == (c.name == "covered" || c.name == "none"));
+    }
+    fill_ground(cells, W, H, h.ground_classes);
+    for (int qy = 2 * Margin; qy < H; qy++)
+        for (int qx : {0, 2 * Margin - 1, W - 1}) {
+            INFO(qx << "," << qy);
+            REQUIRE(cells[static_cast<size_t>(qy) * W + qx] >= 0);
+            CHECK(h.ground_classes[static_cast<size_t>(cells[static_cast<size_t>(qy) * W + qx])].name == "grass");
         }
 }
 

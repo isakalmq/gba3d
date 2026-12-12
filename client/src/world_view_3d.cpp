@@ -584,15 +584,22 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             terrain_material_.instantiate();
             terrain_material_->set_shader(ResourceLoader::get_singleton()->load(TerrainShader));
         }
-        // the ground's class per quarter tile (grounds_<game>.json), in its class's plain colour
+        // the ground's class per quarter tile (grounds_<game>.json), in its class's plain colour;
+        // past the map's edge where no map is connected (the border forest), the ground around it
         const Heights& hs = GameSession::heights();
         if (!hs.ground_classes.empty()) {
-            tin.ground.resize(static_cast<size_t>(4 * tin.width * tin.height));
-            for (int qy = 0; qy < 2 * tin.height; qy++)
-                for (int qx = 0; qx < 2 * tin.width; qx++) {
-                    auto cls = hs.ground_class_at(heights_map_, 2 * x0 + qx, 2 * y0 + qy);
-                    tin.ground[static_cast<size_t>(qy) * 2 * tin.width + qx] =
-                        cls ? hs.ground_classes[static_cast<size_t>(*cls)].colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
+            const int qw = 2 * tin.width, qh = 2 * tin.height;
+            std::vector<int> classes(static_cast<size_t>(qw * qh));
+            for (int qy = 0; qy < qh; qy++)
+                for (int qx = 0; qx < qw; qx++)
+                    classes[static_cast<size_t>(qy) * qw + qx] = hs.ground_class_at(heights_map_, 2 * x0 + qx, 2 * y0 + qy).value_or(-1);
+            fill_ground(classes, qw, qh, hs.ground_classes);
+            tin.ground.resize(classes.size());
+            for (int qy = 0; qy < qh; qy++)
+                for (int qx = 0; qx < qw; qx++) {
+                    int cls = classes[static_cast<size_t>(qy) * qw + qx];
+                    tin.ground[static_cast<size_t>(qy) * qw + qx] =
+                        cls >= 0 ? hs.ground_classes[static_cast<size_t>(cls)].colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
                 }
             // the same colours for models standing in the ground (a ledge's grass)
             PackedByteArray bytes;

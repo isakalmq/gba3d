@@ -264,7 +264,11 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
 
 The export writes each map's resolved classes in `ground_class_rows` (a digit per
 quarter, twice the map's size each way) and the classes in `ground_classes`;
-`Heights::ground_class_at` looks them up across connections, in quarter coordinates. The
+`Heights::ground_class_at` looks them up across connections, in quarter coordinates. Each
+class says whether it fills last (`fill_last`, water) or is no ground at all (`unknown`:
+`covered`, `none`), so the bridge's `fill_ground` can fill the same way past a map's edge,
+where no map is connected and the game draws its border block (Littleroot's border forest):
+the 3D view gives that the ground around it, the town's grass, with the trees on top. The
 map viewer's **Ground class** layer shows them (faint: filled in), and hovering a tile
 lists its four quarters'.
 

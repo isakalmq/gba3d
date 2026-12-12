@@ -41,7 +41,17 @@ struct TerrainStyle {
 struct GroundClass {
     std::string name;
     Colour colour;
+    bool fill_last = false;   // only fills ground the others can't reach (water: a tree by a pond stands on the grass)
+    bool unknown = false;     // not ground ("covered", "none"): filled in like a quarter with no class
 };
+
+/// Fill in unknown ground: `cells` is a w x h grid (row-major) of ground classes, indices
+/// into `classes`, -1 (or a class marked unknown) where the ground isn't known, such as past
+/// a map's edge where no map is connected. Like tools/heights/grounds.py's resolve(): in
+/// rings outward from the known cells, each takes the commonest class among its four
+/// neighbours (ties to the class whose name sorts first), the fill_last classes only where
+/// the others can't reach. Cells with no known ground anywhere stay -1.
+void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes);
 
 struct MapHeights {
     struct Connection {
