@@ -34,6 +34,7 @@
 #include "map_view_2d.hpp"
 #include "objects.hpp"
 #include "terrain.hpp"
+#include "tiles.hpp"
 
 using namespace godot;
 using namespace emerald;
@@ -535,6 +536,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         if (f.kind == FeatureKind::Ledge) ledges.insert({f.x, f.y});
     // objects (objects.hpp: trees, signs, buildings, ...), and which one stands on each tile
     const ObjectMap& objects = ObjectMap::of(d);
+    const Tiles& tiles = Tiles::of(d);
     const auto placed = objects.find(grid, map_name, Margin);
     std::map<std::pair<int, int>, const ObjectInstance*> object_on;
     for (const auto& o : placed)
@@ -572,8 +574,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
             int beh = grid.behavior_at(x + grid.offset, y + grid.offset);
-            auto n = d.mb_names.find(beh);
-            const std::string name = n != d.mb_names.end() ? n->second : "";
+            const TileClass cls = tiles.of_behavior(beh);
             float h = ground_of(x, y);
             Vector3 c(x + 0.5f, h, y + 0.5f);
             bool blocked = grid.collision(x + grid.offset, y + grid.offset) != 0;
@@ -586,7 +587,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 const Heights& hs = GameSession::heights();
                 TerrainTile& t = terrain_tile(x, y);
                 t.kind = d.surfable.contains(beh)                                                             ? K::Water
-                         : name == "MB_WATERFALL" || (blocked && !modelled) || (object && object->free_ground) ? K::Free
+                         : cls == TileClass::Waterfall || (blocked && !modelled) || (object && object->free_ground) ? K::Free
                                                                                                                : K::Flat;
                 t.height = h;
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
@@ -597,7 +598,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     continue;
                 }
                 if (modelled || t.kind == K::Free) continue;   // dressed below, or terrain
-                if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
+                if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
                 else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) {
                     Vector3 p = c + Vector3(wh(x, y, 8) - 0.5f, 0, wh(x, y, 9) - 0.5f) * 0.6f;
                     prop(GrassTuft, place(p, wh(x, y, 11) * Tau, 1.4f));
@@ -618,7 +619,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
             at(inside ? "floor" : "floor_dark").push_back(translate(c + Vector3(0, -0.1f, 0)));
             if (modelled) continue;   // dressed below
-            if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
+            if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
             else if (blocked) at("wall").push_back(translate(c + Vector3(0, 0.6f, 0)));
             else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) {
                 // a little greenery on plain grass
@@ -634,15 +635,22 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         }
         const Vector3 world_offset(static_cast<float>(origin_.first), origin_height_, static_cast<float>(origin_.second));
         terrain_material_->set_shader_parameter("world_offset", world_offset);
-        // the ground's class per quarter tile (grounds_<game>.json), in its class's plain colour
+        // the ground's class per quarter tile (grounds_<game>.json), in its class's plain colour;
+        // past the map's edge where no map is connected (the border forest), the ground around it
         const Heights& hs = GameSession::heights();
         if (!hs.ground_classes.empty()) {
-            tin.ground.resize(static_cast<size_t>(4 * tin.width * tin.height));
-            for (int qy = 0; qy < 2 * tin.height; qy++)
-                for (int qx = 0; qx < 2 * tin.width; qx++) {
-                    auto cls = hs.ground_class_at(heights_map_, 2 * x0 + qx, 2 * y0 + qy);
-                    tin.ground[static_cast<size_t>(qy) * 2 * tin.width + qx] =
-                        cls ? hs.ground_classes[static_cast<size_t>(*cls)].colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
+            const int qw = 2 * tin.width, qh = 2 * tin.height;
+            std::vector<int> classes(static_cast<size_t>(qw * qh));
+            for (int qy = 0; qy < qh; qy++)
+                for (int qx = 0; qx < qw; qx++)
+                    classes[static_cast<size_t>(qy) * qw + qx] = hs.ground_class_at(heights_map_, 2 * x0 + qx, 2 * y0 + qy).value_or(-1);
+            fill_ground(classes, qw, qh, hs.ground_classes);
+            tin.ground.resize(classes.size());
+            for (int qy = 0; qy < qh; qy++)
+                for (int qx = 0; qx < qw; qx++) {
+                    int cls = classes[static_cast<size_t>(qy) * qw + qx];
+                    tin.ground[static_cast<size_t>(qy) * qw + qx] =
+                        cls >= 0 ? hs.ground_classes[static_cast<size_t>(cls)].colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
                 }
             // the same colours for models standing in the ground (a ledge's grass)
             PackedByteArray bytes;

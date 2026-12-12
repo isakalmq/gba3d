@@ -1,7 +1,7 @@
 # gba3d
 
-A client that plays Pokémon Emerald (US) through its own view (a simple 2D view now,
-3D on top) while the real game runs underneath. The client embeds mGBA and steps it one
+A client that plays Pokémon Emerald (US) through its own view (3D by default, with a simple
+2D view too) while the real game runs underneath. The client embeds mGBA and steps it one
 frame at a time. Each frame it reads a **snapshot** of what is true in the game (map,
 player, NPCs, control mode, dialogue, menus). You move the player directly with the
 keyboard, as on a GBA; for actions around that the client sends **intents** ("talk to
@@ -40,7 +40,7 @@ sudo apt install libmgba-dev build-essential cmake ninja-build libpng-dev binuti
 make rom                                     # build/emerald.gba, built from the pret decomp
 make client                                  # godot/bin: the client (the first build fetches godot-cpp)
 make godot GODOT=godot                       # import assets (once, and after pulling)
-godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
+godot --path godot -- --rom build/emerald.gba --save emerald.sav
 make test                                    # the bridge tests (doctest), most of them on the real ROM
 ```
 
@@ -61,8 +61,10 @@ Godot 4.7.2.
 Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
 game. A gamepad works too, and on a phone or tablet (the browser build, `docs/web.md`) the
 buttons are on screen. Space advances text and 0–9 answers a menu.
-F3 switches between 2D and 3D (mouse wheel zooms), F5/F9 save/load a state, Tab
-toggles 4× speed, and F1 (or `--debug`) shows NPC ids and the status panel.
+It starts in 3D (`--2d` for the 2D view), in the portrait layout with the GBA screen under
+the view (`--landscape` puts it beside), without the minimap (`--minimap`). F3 switches
+between 2D and 3D (mouse wheel zooms), F4 between portrait and landscape, F5/F9 save/load a state, Tab
+toggles 4× speed (muted while it lasts), M (or `--mute`) mutes the sound, and F1 (or `--debug`) shows NPC ids and the status panel.
 
 To record a vertical video (3D view over the GBA screen, 1080x1440 MP4, needs ffmpeg):
 `tools/record.sh clip.mp4 --save emerald.sav`, then play and close the window to stop.
@@ -92,6 +94,7 @@ native/                 the bridge in C++20, built with the host into a static l
   src/                  memory, game data, text, map grid, ledges, map features, GBA video,
                         snapshot reader, controller, events, host loop
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py), compiled in
+  data/tiles_bpee.json  what Emerald's tiles mean: behaviour classes, grass tufts (by hand, docs/game-data.md)
   data/heights_bpee.json  every outdoor tile's solved height, terrain style and ground colour
                         (tools/heights/export.py), compiled in; terrain.cpp makes the 3D ground from it
   tests/                doctest tests (make test): libmgba on test ROMs, the GBA screen model, the data,
@@ -179,7 +182,9 @@ The tile heights (`native/data/heights_bpee.json`) come from the same checkout a
 `tools/heights/roles_bpee.json`, `styles_bpee.json` and `grounds_bpee.json`: `python3 tools/heights/export.py pokeemerald` (needs
 scipy; see [docs/height-solver.md](docs/height-solver.md)). What stands on the maps (trees,
 signs, buildings) and the model for each is hand-edited data, `native/data/object_types.json` and
-`native/data/objects_bpee.json` ([docs/objects.md](docs/objects.md)).
+`native/data/objects_bpee.json` ([docs/objects.md](docs/objects.md)), and so is what the
+tiles mean (doors, ledges, tall grass), `native/data/tiles_bpee.json`. Which file holds
+which game information: [docs/game-data.md](docs/game-data.md).
 
 The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the
 dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:

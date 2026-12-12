@@ -7,6 +7,7 @@
 #include "gbahost.h"
 
 #include <mgba/flags.h>
+#include <mgba/core/blip_buf.h>
 #include <mgba/core/core.h>
 #include <mgba/core/log.h>
 #include <mgba/core/interface.h>
@@ -54,7 +55,8 @@ struct gh* gh_open(const char* rom, const char* save) {
     core->desiredVideoDimensions(core, &h->width, &h->height);
     h->video = calloc((size_t) h->width * h->height, sizeof(color_t));
     core->setVideoBuffer(core, h->video, h->width);
-    core->setAudioBufferSize(core, 2048);
+    // room for several frames of sound at 96 kHz, mGBA's own rate, read every frame
+    core->setAudioBufferSize(core, 4096);
 
     if (!mCoreLoadFile(core, rom)) {
         core->deinit(core);
@@ -128,6 +130,29 @@ void* gh_io(struct gh* h, size_t* size) {
 void gh_set_clock(struct gh* h, int64_t unix_ms) {
     h->core->rtc.override = RTC_FAKE_EPOCH;
     h->core->rtc.value = unix_ms;
+}
+
+void gh_set_audio_rate(struct gh* h, double rate) {
+    for (int ch = 0; ch < 2; ++ch) {
+        blip_set_rates(h->core->getAudioChannel(h->core, ch), h->core->frequency(h->core), rate);
+    }
+}
+
+size_t gh_read_audio(struct gh* h, int16_t* out, size_t max) {
+    struct blip_t* left = h->core->getAudioChannel(h->core, 0);
+    struct blip_t* right = h->core->getAudioChannel(h->core, 1);
+    int n = blip_samples_avail(left);
+    if ((size_t) n > max) {
+        n = (int) max;
+    }
+    // blip_read_samples with stereo set writes every other sample: left then right
+    blip_read_samples(left, out, n, 1);
+    blip_read_samples(right, out + 1, n, 1);
+    return (size_t) n;
+}
+
+double gh_frame_rate(struct gh* h) {
+    return (double) h->core->frequency(h->core) / h->core->frameCycles(h->core);
 }
 
 size_t gh_state_size(struct gh* h) { return h->core->stateSize(h->core); }

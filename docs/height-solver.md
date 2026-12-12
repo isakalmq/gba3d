@@ -77,10 +77,13 @@ is rows at 0 and 2, with the top at 4.
 2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
    different things on different maps).
 3. `tilesets.<tileset symbol>["0x269"]`: the tileset's meaning, keyed by the tileset's
-   symbol (`gTileset_Fallarbor`). Metatile ids are the game's: 0x200 and up are the
-   secondary tileset's.
-4. `behaviors.<MB_...>`: defaults by behavior (`MB_JUMP_SOUTH` is `ledge_s`,
-   `MB_WATERFALL` is `face_s`).
+   symbol (`gTileset_Fallarbor`). Metatile ids are the game's: in Emerald 0x200 and up are
+   the secondary tileset's (the game's tile table, `native/data/tiles_bpee.json`, says
+   where).
+4. `behaviors.<MB_...>`: a role by behavior. Then the role of the behavior's class in the
+   game's tile table ([game-data.md](game-data.md)): a ledge class gives the ledge's role
+   (`MB_JUMP_SOUTH` is `ledge_s`), `waterfall` gives `face_s`. Emerald's table needs no
+   `behaviors` of its own.
 5. Otherwise by collision: walkable is `flat`, surfable is `water`, blocked is unknown.
 
 A role of `""` forces unknown. Only blocked tiles that draw a face need entries; open
@@ -264,7 +267,11 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
 
 The export writes each map's resolved classes in `ground_class_rows` (a digit per
 quarter, twice the map's size each way) and the classes in `ground_classes`;
-`Heights::ground_class_at` looks them up across connections, in quarter coordinates. The
+`Heights::ground_class_at` looks them up across connections, in quarter coordinates. Each
+class says whether it fills last (`fill_last`, water) or is no ground at all (`unknown`:
+`covered`, `none`), so the bridge's `fill_ground` can fill the same way past a map's edge,
+where no map is connected and the game draws its border block (Littleroot's border forest):
+the 3D view gives that the ground around it, the town's grass, with the trees on top. The
 map viewer's **Ground class** layer shows them (faint: filled in), and hovering a tile
 lists its four quarters'.
 

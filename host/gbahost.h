@@ -37,6 +37,17 @@ void* gh_io(struct gh* h, size_t* size);
 // Savestates keep the setting. By default the clock follows the computer's.
 void gh_set_clock(struct gh* h, int64_t unix_ms);
 
+// The game's sound: 16-bit stereo, resampled to `rate` samples per second of emulated time
+// (the default is mGBA's own). Change it at any time, e.g. a little every frame to keep a
+// player's buffer level.
+void gh_set_audio_rate(struct gh* h, double rate);
+// Move up to `max` stereo frames of the sound made since the last call into `out` (left and
+// right interleaved) and return how many were written. Read it every frame: a full buffer
+// drops what the game plays next.
+size_t gh_read_audio(struct gh* h, int16_t* out, size_t max);
+// Emulated frames per second of emulated time (about 59.73 for the GBA).
+double gh_frame_rate(struct gh* h);
+
 size_t gh_state_size(struct gh* h);
 int gh_save_state(struct gh* h, void* buffer);
 int gh_load_state(struct gh* h, const void* buffer);
