@@ -50,6 +50,21 @@ Data Data::parse(std::string_view text) {
         uint32_t addr = v.at("addr").get<uint32_t>();
         if (addr >= 0x08000000 && addr < 0x0A000000) d.code_names_.try_emplace(addr, name);
     }
+    // everything the bridge reads, so a gap shows now and not in the middle of a game
+    std::string missing;
+    auto need = [&](auto& map, const char* name, auto& field, const char* kind) {
+        if (auto it = map.find(name); it != map.end()) field = it->second;
+        else missing += std::string(missing.empty() ? "" : ", ") + kind + " " + name;
+    };
+#define EMERALD_RESOLVE(name) need(d.sym, #name, d.symbols.name, "symbol");
+    EMERALD_SYMBOLS(EMERALD_RESOLVE)
+#undef EMERALD_RESOLVE
+#define EMERALD_RESOLVE(name) need(d.constants, #name, d.consts.name, "constant");
+    EMERALD_CONSTANTS(EMERALD_RESOLVE)
+#undef EMERALD_RESOLVE
+    for (const char* label : {"player", "badges", "pokedex", "time"})
+        if (!d.save_info_labels.contains(label)) missing += std::string(missing.empty() ? "" : ", ") + "save info label " + label;
+    if (!missing.empty()) throw std::runtime_error("game data for " + d.game_code + " lacks " + missing);
     return d;
 }
 

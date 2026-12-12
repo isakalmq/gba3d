@@ -9,6 +9,7 @@
 //   --rom PATH [--save PATH] [--state PATH]   run a ROM
 //   --3d [--zoom F]                           start in the 3D view (zoom: camera distance, mouse wheel)
 //   --no-minimap                              hide the 2D minimap in the 3D view (F2 toggles)
+//   --debug                                   show NPC id labels and the status panel (F1 toggles; off by default)
 //   --portrait                                stack the view above the GBA screen, for vertical video (F4 toggles)
 //   --player-model NAME                       force a player model from assets/quaternius_characters
 //   --window-frame N                          draw windows with frame N (1-20 in Emerald) instead of the game's option
@@ -58,6 +59,8 @@ public:
     void set_portrait(bool portrait);
     /// Switch between the 2D view and the 3D layer.
     void set_view(bool use3d);
+    /// Show or hide the debug overlays (GameSession::debug_overlays and the HUD).
+    void set_debug(bool debug);
 
 protected:
     static void _bind_methods();
@@ -66,6 +69,7 @@ private:
     /// Opens the game from the command line's options (or the web launcher's ROM) and builds the UI.
     void start(std::map<std::string, std::string> args);
     void run_script();
+    void show_error(const std::string& error);
     void finish();
     void save_screenshot();
 
@@ -76,6 +80,7 @@ private:
     godot::TextureRect* big_screen_ = nullptr;
     godot::ColorRect* backdrop_ = nullptr;
     godot::ColorRect* fade_ = nullptr;
+    godot::Control* error_ = nullptr;
     godot::VBoxContainer* side_ = nullptr;
     GbaScreen* gba_ = nullptr;
     Hud* hud_ = nullptr;

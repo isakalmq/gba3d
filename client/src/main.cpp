@@ -7,6 +7,8 @@
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/label.hpp>
 #include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/panel_container.hpp>
+#include <godot_cpp/classes/style_box_flat.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/sub_viewport.hpp>
@@ -223,6 +225,7 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     side_->add_child(hud_);
 
     hide_minimap_ = args.contains("no-minimap");
+    session_->debug_overlays = args.contains("debug");
     set_portrait(args.contains("portrait"));
     set_view(args.contains("3d"));
 }
@@ -230,7 +233,7 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
 void Gba3dMain::set_portrait(bool portrait) {
     portrait_ = portrait;
     root_->set_vertical(portrait);
-    hud_->set_visible(!portrait);
+    hud_->set_visible(!portrait && session_->debug_overlays);
     side_->set_h_size_flags(portrait ? Control::SIZE_EXPAND_FILL : Control::SIZE_FILL);
     stage_->set_h_size_flags(Control::SIZE_EXPAND_FILL);
     stage_->set_v_size_flags(portrait ? Control::SIZE_SHRINK_BEGIN : Control::SIZE_FILL);
@@ -292,12 +295,43 @@ void Gba3dMain::_unhandled_input(const Ref<InputEvent>& event) {
         case KEY_F3: set_view(!use3d_); break;
         case KEY_F2: hide_minimap_ = !hide_minimap_; break;
         case KEY_F4: set_portrait(!portrait_); break;
+        case KEY_F1: set_debug(!session_->debug_overlays); break;
         default: return;
     }
     get_viewport()->set_input_as_handled();
 }
 
+void Gba3dMain::set_debug(bool debug) {
+    session_->debug_overlays = debug;
+    hud_->set_visible(debug && !portrait_);
+}
+
+void Gba3dMain::show_error(const std::string& error) {
+    // the game's screen as it was when it stopped, under a note saying why
+    big_screen_->set_texture(session_->screen());
+    auto* panel = memnew(PanelContainer);
+    panel->set_name("Error");
+    Ref<StyleBoxFlat> box;
+    box.instantiate();
+    box->set_bg_color(Color(0.45f, 0.08f, 0.08f, 0.92f));
+    box->set_content_margin_all(12);
+    panel->add_theme_stylebox_override("panel", box);
+    panel->set_anchors_preset(Control::PRESET_TOP_WIDE);
+    auto* label = memnew(Label);
+    label->set_text(String::utf8(("The game stopped: " + error + "\nRestart to play on.").c_str()));
+    label->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
+    panel->add_child(label);
+    stage_->add_child(panel);
+    error_ = panel;
+    // a scripted run (--frames) ends here, as a failure
+    if (frames_left_ > 0) {
+        frames_left_ = -1;
+        get_tree()->call_deferred("quit", 1);
+    }
+}
+
 void Gba3dMain::_process(double) {
+    if (!error_ && !session_->error().empty()) show_error(session_->error());
     // portrait: the view and the GBA screen are the same height (3:2, like the GBA screen)
     if (portrait_) {
         float h = root_->get_size().x / 1.5f;
@@ -305,7 +339,7 @@ void Gba3dMain::_process(double) {
         stage_->set_custom_minimum_size(Vector2(0, h));
     }
     const auto& s = session_->snapshot();
-    bool screen = s.mode == emerald::Mode::Screen;
+    bool screen = s.mode == emerald::Mode::Screen || error_;
     big_screen_->set_visible(screen);
     backdrop_->set_visible(screen);
     if (screen && big_screen_->get_texture().is_null()) big_screen_->set_texture(session_->screen());

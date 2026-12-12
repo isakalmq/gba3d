@@ -39,7 +39,7 @@ const std::vector<uint16_t>& GridReader::attributes(Memory& mem, uint32_t layout
 }
 
 std::optional<MapGrid> GridReader::read(Memory& mem) {
-    uint32_t bml = d_.symbol("gBackupMapLayout");
+    uint32_t bml = d_.symbols.gBackupMapLayout;
     uint32_t w = mem.u32(bml), h = mem.u32(bml + 4), ptr = mem.u32(bml + 8);
     if (w == 0 || w > 0x200 || h == 0 || h > 0x200 || ptr < 0x02000000 || ptr >= 0x02040000) return std::nullopt;
     auto raw = mem.bytes(ptr, w * h * 2);
@@ -49,7 +49,7 @@ std::optional<MapGrid> GridReader::read(Memory& mem) {
     g.height = static_cast<int>(h);
     g.blocks.resize(w * h);
     g.behaviors.resize(w * h);
-    uint32_t layout = mem.u32(d_.symbol("gMapHeader"));
+    uint32_t layout = mem.u32(d_.symbols.gMapHeader);
     const auto& lut = attributes(mem, layout);
     for (size_t i = 0; i < g.blocks.size(); i++) {
         g.blocks[i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
@@ -60,7 +60,7 @@ std::optional<MapGrid> GridReader::read(Memory& mem) {
         auto rb = mem.bytes(border_ptr, 8);
         for (int i = 0; i < 4; i++) g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
     }
-    g.connections = mem.u8(d_.symbol("sMapConnectionFlags"));
+    g.connections = mem.u8(d_.symbols.sMapConnectionFlags);
     g.primary_tileset = mem.u32(layout + 0x10);
     return g;
 }

@@ -314,6 +314,14 @@
    "addr": 139925184,
    "size": 40
   },
+  "gText_PartyFull": {
+   "addr": 140426413,
+   "size": 20
+  },
+  "gText_JustOnePkmn": {
+   "addr": 140426377,
+   "size": 36
+  },
   "PlayerPCProcessMenuInput": {
    "addr": 135704472,
    "size": 200
