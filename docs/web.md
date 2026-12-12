@@ -40,7 +40,7 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
 - `native/CMakeLists.txt` under Emscripten: there is no libmgba package, so it fetches
   mGBA 0.10.5 and builds only its core library (`LIBMGBA_ONLY`, GBA core only), with
   `DISABLE_THREADING`. The host (`host/gbahost.c`) and the bridge are unchanged.
-- `client/src/web_launcher.*` (WebLauncher): when the client runs in a browser
+- `client/src/rom_launcher.*` (RomLauncher, also the start screen of a desktop release): when the client runs in a browser
   (`OS.has_feature("web")`) and has no `--rom`, `Gba3dMain` shows it first. The ROM comes
   from an `<input type=file>` opened through `JavaScriptBridge` (sent back as base64) or
   from a file dropped on the page (`Window.files_dropped`). Its header's game code is
@@ -48,7 +48,7 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
   save is `user://rom.sav`. Picking a different ROM starts without the old save.
 - Saves persist because `user://` is IndexedDB-backed, but Godot only writes it through
   when its own `FileAccess` closes a written file. mGBA writes the save with plain file
-  calls, so WebLauncher checks the save's modification time every second and, when it
+  calls, so RomLauncher checks the save's modification time every second and, when it
   changes, writes and closes `user://.sync` to make Godot flush.
 
 ## Phones and tablets

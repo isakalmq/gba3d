@@ -32,7 +32,9 @@ The tests are in `native/tests`. The real-ROM tests (`rom_tests.cpp`, suite `rom
 `build/emerald.gba` or `EMERALD_ROM`, and fail when there is no ROM: run `make rom` first.
 They start from savestates `rom_states` reaches by playing a new game (`RomPlay`, in
 `rom.cpp`) and caches in `build/rom-states`; bump `rom_states::Version` when you change a
-route. The ROM and the states are never committed. Late-game tests (Match Call, Fly) start from a finished
+route. The cartridge clock runs on emulated time from a fixed moment (`gh_set_clock`;
+`EMERALD_TEST_CLOCK` overrides it, in Unix seconds), so time-based events (Match Call) don't
+depend on when the tests run. The ROM and the states are never committed. Late-game tests (Match Call, Fly) start from a finished
 game instead, `rom_states::finished()`: the battery save `native/tests/saves/emerald_finished.sav`,
 which is committed (`EMERALD_FINISHED_SAVE` overrides it). The suites `core`, `video` and `data`
 need no ROM.

@@ -24,18 +24,28 @@ set_target_properties(bridge PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF POSIT
                                         CXX_VISIBILITY_PRESET hidden C_VISIBILITY_PRESET hidden)
 target_compile_options(bridge PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra>)
 
+# mGBA from source instead of the system's libmgba (libmgba-dev): always for the web, which has
+# no libmgba package, and for desktop releases (make desktop), so the client carries the
+# emulator inside its own library and runs without libmgba installed.
 if(EMSCRIPTEN)
-    # The web build (client/, see docs/web.md) has no libmgba package to link: build mGBA's
-    # core from source as a static library, GBA only, without its frontends or dependencies.
+    set(GBA3D_BUNDLED_MGBA ON)
+else()
+    option(GBA3D_BUNDLED_MGBA "Build mGBA from source and link it statically" OFF)
+endif()
+if(GBA3D_BUNDLED_MGBA)
+    # Only mGBA's core, GBA only, as a static library without its frontends or dependencies.
     # Same version line as libmgba-dev (0.10); pinned, bump it deliberately.
     include(FetchContent)
     set(LIBMGBA_ONLY ON CACHE BOOL "" FORCE)
     set(M_CORE_GB OFF CACHE BOOL "" FORCE)
+    set(BUILD_STATIC ON CACHE BOOL "" FORCE)
+    set(BUILD_SHARED OFF CACHE BOOL "" FORCE)
     FetchContent_Declare(mgba GIT_REPOSITORY https://github.com/mgba-emu/mgba.git GIT_TAG 0.10.5 GIT_SHALLOW TRUE)
     FetchContent_MakeAvailable(mgba)
-    # mGBA builds as C99, where Emscripten's headers hide strdup and strlcpy. Threading off:
-    # the host steps the core itself, and mGBA's one thread-local variable puts TLS in the
-    # side module, which Godot's loader then places 16 bytes off (every string read wrong).
+    # Threading off: the host steps the core itself. On the web it matters: mGBA's one
+    # thread-local variable puts TLS in the side module, which Godot's loader then places 16
+    # bytes off (every string read wrong). mGBA builds as C99, where Emscripten's headers hide
+    # strdup and strlcpy.
     target_compile_definitions(mgba PRIVATE _GNU_SOURCE PUBLIC DISABLE_THREADING)
     set_target_properties(mgba PROPERTIES POSITION_INDEPENDENT_CODE ON)
 endif()

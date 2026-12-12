@@ -125,6 +125,11 @@ void* gh_io(struct gh* h, size_t* size) {
     return gba->memory.io;
 }
 
+void gh_set_clock(struct gh* h, int64_t unix_ms) {
+    h->core->rtc.override = RTC_FAKE_EPOCH;
+    h->core->rtc.value = unix_ms;
+}
+
 size_t gh_state_size(struct gh* h) { return h->core->stateSize(h->core); }
 
 int gh_save_state(struct gh* h, void* buffer) { return h->core->saveState(h->core, buffer); }

@@ -36,7 +36,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/window_style.*   window frame styles per game, and drawing them
   src/button_input.*   the player's buttons from every device (keyboard, gamepads, touch, scripts)
   src/touch_controls.*  the GBA's buttons on screen, for touch screens
-  src/web_launcher.*   the browser build's start screen: pick the ROM (docs/web.md)
+  src/rom_launcher.*   the start screen of the browser and exported builds: pick the ROM (docs/web.md)
   src/hud.*            status text
   src/intents.*        describing intents and events for the HUD
   src/main.*           Gba3dMain: builds the UI, switches views, command line
