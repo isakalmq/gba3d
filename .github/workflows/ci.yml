@@ -63,13 +63,8 @@ jobs:
       - name: Bridge tests (all suites)
         run: make test TEST_ARGS='--duration=true'
 
-      - name: Cache imported assets
-        uses: actions/cache@v4
-        with:
-          path: godot/.godot
-          key: import-${{ hashFiles('godot/project.godot', 'godot/assets/**') }}
-          restore-keys: import-
-
+      # No cache for godot/.godot: the import also extracts the models' textures next to them
+      # (ignored by git), and a restored .godot skips that, so the export would lose them.
       # The client with mGBA built in, the asset import, and Godot's Linux export into build/linux.
       - name: Build the desktop release
         run: make desktop GODOT=godot
@@ -121,13 +116,6 @@ jobs:
             build/web-client
           key: web-${{ hashFiles('native/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-${{ github.sha }}
           restore-keys: web-${{ hashFiles('native/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-
-
-      - name: Cache imported assets
-        uses: actions/cache@v4
-        with:
-          path: godot/.godot
-          key: import-${{ hashFiles('godot/project.godot', 'godot/assets/**') }}
-          restore-keys: import-
 
       # The Linux client too: the import registers the extension from it.
       - name: Build the client and import assets

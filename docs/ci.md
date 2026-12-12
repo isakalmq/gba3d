@@ -54,7 +54,10 @@ checks its SHA-1). It must never be published:
 | agbcc | `tools/build_rom.sh` | the decomp's compiler builds on one core |
 | `build/rom-states` | `native/tests/rom.*`, `tools/build_rom.sh` | the real-ROM tests' starting states; the first run without them plays a new game |
 | `build/native`, `build/desktop-client`, `build/client`, `build/web-client` | CMake files and the godot-cpp build profile, then the commit | godot-cpp and mGBA aren't rebuilt; our own sources are |
-| `godot/.godot` | `godot/project.godot` and `godot/assets/**` | imported assets |
+
+The asset import is not cached: it also extracts the models' textures next to them (ignored by
+git), and a restored `godot/.godot` makes Godot skip that, so the export would ship without
+them.
 
 GitHub drops caches unused for 7 days, so the first run after a quiet week is slower.
 
