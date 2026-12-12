@@ -12,23 +12,25 @@
 #include <utility>
 #include <vector>
 
+#include "text.hpp"
+
 namespace emerald {
 
 enum class Dir : int { None = 0, South = 1, North = 2, West = 3, East = 4 };
 
-namespace G {
+/// The map buffer's format, which every Gen 3 game shares (include/fieldmap.h, global.fieldmap.h):
+/// gBackupMapLayout holds the map with MAP_OFFSET tiles of its neighbours around it, a u16
+/// per tile of metatile id, collision and elevation.
+namespace gen3 {
 constexpr int MapOffset = 7;   // map buffer coords = map coords + 7
-constexpr int ObjectEventsCount = 16, ObjectEventSize = 0x24;
-constexpr int NumTasks = 16, TaskSize = 0x28, TaskData = 8;   // struct Task: func, isActive, prev, next, priority, s16 data[16]
-constexpr int GridMetatileMask = 0x03FF, GridCollisionMask = 0x0C00, GridElevationShift = 12, GridUndefined = 0x03FF;
-constexpr int ElevationTransition = 0, ElevationDefault = 3, ElevationMultiLevel = 15;
-constexpr int ScriptContextShutdown = 2;
-constexpr uint8_t AvatarOnFoot = 1 << 0, AvatarMachBike = 1 << 1, AvatarAcroBike = 1 << 2, AvatarSurfing = 1 << 3,
-                  AvatarDash = 1 << 7;   // PLAYER_AVATAR_FLAG_DASH: the step in progress (or the last one) is a run
+constexpr int GridMetatileMask = 0x03FF, GridCollisionMask = 0x0C00, GridCollisionShift = 10, GridElevationShift = 12,
+              GridUndefined = 0x03FF;
+}  // namespace gen3
 
 constexpr Dir Dirs[] = {Dir::South, Dir::North, Dir::West, Dir::East};
 
-constexpr std::pair<int, int> vec(Dir d) {
+/// The tile step a direction takes, y down.
+constexpr std::pair<int, int> dir_vec(Dir d) {
     switch (d) {
         case Dir::South: return {0, 1};
         case Dir::North: return {0, -1};
@@ -38,7 +40,7 @@ constexpr std::pair<int, int> vec(Dir d) {
     }
 }
 
-constexpr Dir from_vec(int dx, int dy) {
+constexpr Dir dir_from_vec(int dx, int dy) {
     if (dx == 0 && dy == 1) return Dir::South;
     if (dx == 0 && dy == -1) return Dir::North;
     if (dx == -1 && dy == 0) return Dir::West;
@@ -46,8 +48,8 @@ constexpr Dir from_vec(int dx, int dy) {
     return Dir::None;
 }
 
+/// A direction as the game stores it (DIR_SOUTH 1 .. DIR_EAST 4), anything else None.
 constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(v) : Dir::None; }
-}  // namespace G
 
 /// The symbols the bridge reads, by name in the game's symbol file (data and code; code
 /// is compared against main callbacks and task functions). Each is resolved once, when the data
@@ -76,7 +78,7 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(Task_FlyOut) X(Task_FlyIn) X(gSprites) X(SpriteCB_FlyBirdSwoopDown) \
     X(Task_FieldMoveShowMonOutdoors) X(Task_FieldMoveShowMonIndoors)
 
-/// The constants (offsets, flags, counts) the bridge reads, resolved the same way.
+/// The constants (struct layouts, offsets, flags, counts) the bridge reads, resolved the same way.
 #define EMERALD_CONSTANTS(X) \
     X(DLG_FRAME_CORNER_X) X(DLG_FRAME_CORNER_Y) X(DLG_FRAME_TILE_END) X(DLG_FRAME_TILE_FIRST) X(FIELD_BGS) \
     X(FIELD_BG_PALETTES) X(FLAG_BADGE01_GET) X(FLAG_SYS_B_DASH) X(FLAG_SYS_NATIONAL_DEX) \
@@ -86,7 +88,21 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(SAVEBLOCK2_PLAYER_NAME) X(SAVEBLOCK2_PLAY_TIME_HOURS) X(SAVEBLOCK2_PLAY_TIME_MINUTES) \
     X(SAVEBLOCK2_POKEDEX) X(VAR_NATIONAL_DEX) \
     X(FLAG_SYS_GAME_CLEAR) X(FLAG_SYS_PC_LANETTE) X(MULTI_PC) \
-    X(PLAYER_SCREEN_X) X(PLAYER_SCREEN_Y)
+    X(PLAYER_SCREEN_X) X(PLAYER_SCREEN_Y) \
+    X(OBJECT_EVENT_SIZE) X(OBJECT_EVENT_GRAPHICS_ID) X(OBJECT_EVENT_MOVEMENT_TYPE) X(OBJECT_EVENT_TRAINER_TYPE) \
+    X(OBJECT_EVENT_LOCAL_ID) X(OBJECT_EVENT_ELEVATION) X(OBJECT_EVENT_COORDS) X(OBJECT_EVENT_PREVIOUS_COORDS) \
+    X(OBJECT_EVENT_DIRECTIONS) X(OBJECT_EVENT_MOVEMENT_ACTION) X(OBJECT_EVENT_METATILE_BEHAVIOR) \
+    X(PLAYER_AVATAR_FLAGS) X(PLAYER_AVATAR_RUNNING_STATE) X(PLAYER_AVATAR_TILE_TRANSITION_STATE) \
+    X(PLAYER_AVATAR_OBJECT_EVENT_ID) X(PLAYER_AVATAR_GENDER) X(PLAYER_AVATAR_FLAG_MACH_BIKE) \
+    X(PLAYER_AVATAR_FLAG_ACRO_BIKE) X(PLAYER_AVATAR_FLAG_SURFING) X(PLAYER_AVATAR_FLAG_DASH) \
+    X(SAVEBLOCK1_LOCATION) X(MAPHEADER_MAP_LAYOUT_ID) X(TASK_SIZE) X(TASK_IS_ACTIVE) X(TASK_DATA) \
+    X(MAIN_CALLBACK2) X(MAIN_HBLANK_CALLBACK) X(MAIN_INTR_CHECK) X(CONTEXT_SHUTDOWN) \
+    X(TEXT_PRINTER_SIZE) X(TEXT_PRINTER_ACTIVE) X(TEXT_PRINTER_STATE) X(RENDER_STATE_WAIT) X(RENDER_STATE_CLEAR) \
+    X(RENDER_STATE_SCROLL_START) X(CAMERA_X) X(CAMERA_Y) X(PALETTE_FADE_COUNTERS) X(PALETTE_FADE_COLOR) \
+    X(PALETTE_FADE_MODE) X(TRANSITION_DATA_BG0HOFS_LOWER) X(TRANSITION_DATA_BG0HOFS_UPPER) X(SPRITE_SIZE) \
+    X(SPRITE_CALLBACK) X(SPRITE_POS) X(SPRITE_DATA) X(SPRITE_FLAGS) X(MAX_SPRITES) X(POKEDEX_NATIONAL_MAGIC) \
+    X(POKEDEX_OWNED) X(POKEDEX_SEEN) X(MENU_CURSOR_POS) X(WINDOW_SIZE) X(MENU_ACTION_SIZE) \
+    X(MULTICHOICE_LIST_SIZE) X(MULTICHOICE_LIST_COUNT) X(BG_CONFIG2_TILEMAP)
 
 /// Resolved symbol addresses (Data::symbols.gMain...).
 struct Symbols {
@@ -124,7 +140,7 @@ public:
     std::map<int, Dir> ledge_jumps;
     std::map<int, int> step_frames;   // frames a step takes, by movement action id
     std::map<std::pair<int, int>, std::string> maps;
-    std::unordered_map<int, std::string> charmap;
+    Charset charset;
     std::vector<std::string> start_menu_actions;
     std::set<uint32_t> start_menu_callbacks;
     std::vector<std::string> yes_no;
@@ -135,6 +151,8 @@ public:
     std::vector<int> regional_dex;
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
     Symbols symbols;
+    /// Their sizes in bytes (0 for code), for arrays whose length the bridge works out.
+    Symbols sizes;
     Constants consts;
 
     /// sym[name]; throws std::out_of_range naming the symbol if missing.

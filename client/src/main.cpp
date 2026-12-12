@@ -459,19 +459,41 @@ void Gba3dMain::run_script() {
     script_.pop_front();
     auto colon = cmd.find(':');
     std::string name = cmd.substr(0, colon), rest = colon == std::string::npos ? "" : cmd.substr(colon + 1);
-    if (name == "hold") {
-        // hold:BUTTONS,FRAMES  e.g. hold:right,40  hold:up+b,24  (raw input, like the keyboard)
-        auto hp = split(rest, ',');
-        if (hp.size() != 2) throw std::invalid_argument("bad script command " + cmd);
+    auto button_set = [&](const std::string& names) {
         uint32_t k = 0;
-        for (const auto& b : split(hp[0], '+')) {
-            uint32_t bit = buttons::from_name(b);
+        for (const auto& b : split(names, '+')) {
+            uint32_t bit = buttons::from_name(trim(b));
             if (!bit) throw std::invalid_argument("unknown button " + b);
             k |= bit;
         }
+        return k;
+    };
+    if (name == "hold" || name == "press") {
+        // hold:BUTTONS,FRAMES  e.g. hold:right,40  hold:up+b,24  (raw input, like the keyboard)
+        // press:BUTTONS[,FRAMES]  the same as an intent: e.g. press:l  press:a+r,4
+        auto hp = split(rest, ',');
+        if (hp.empty() || hp.size() > 2 || (name == "hold" && hp.size() != 2))
+            throw std::invalid_argument("bad script command " + cmd);
+        uint32_t k = button_set(hp[0]);
+        int frames = hp.size() == 2 ? std::stoi(hp[1]) : 1;
+        if (name == "press") {
+            script_intent_ = session_->submit(emerald::Intent::press(k, frames));
+            return;
+        }
         session_->input.script = k;
-        script_hold_ = script_wait_ = std::stoi(hp[1]);
+        script_hold_ = script_wait_ = frames;
         return;
+    }
+    if (name == "face") {
+        // face:up|down|left|right  turn without walking
+        const std::pair<const char*, emerald::Dir> dirs[] = {
+            {"up", emerald::Dir::North}, {"down", emerald::Dir::South}, {"left", emerald::Dir::West}, {"right", emerald::Dir::East}};
+        for (auto [n, d] : dirs)
+            if (trim(rest) == n) {
+                script_intent_ = session_->submit(emerald::Intent::face(d));
+                return;
+            }
+        throw std::invalid_argument("bad script command " + cmd);
     }
     std::vector<int> nums;
     if (!rest.empty())

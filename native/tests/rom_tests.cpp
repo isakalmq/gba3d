@@ -64,7 +64,7 @@ Pos saved_pos(GameHost& host) {
 
 std::string player_name(GameHost& host) {
     auto name = host.core().bytes(host.core().u32(host.data().symbol("gSaveBlock2Ptr")), 8);
-    return decode_text(name.data(), name.size(), host.data().charmap);
+    return decode_text(name.data(), name.size(), host.data().charset);
 }
 
 void open_start_menu(GameHost& host) {
@@ -322,10 +322,10 @@ TEST_CASE("a widened grid carries the connected maps on past the buffer") {
     auto wide = reader.widen(rom, live, host.s().map_group, host.s().map_num, 12);
     REQUIRE(wide);
     CHECK(wide->map_bounds() == live.map_bounds());
-    CHECK(wide->offset == G::MapOffset + 12);
+    CHECK(wide->offset == gen3::MapOffset + 12);
     // the buffer, unchanged, in the middle
-    for (int y = -G::MapOffset; y < 20 + G::MapOffset; y++)
-        for (int x = -G::MapOffset; x < 20 + G::MapOffset + 1; x++) {
+    for (int y = -gen3::MapOffset; y < 20 + gen3::MapOffset; y++)
+        for (int x = -gen3::MapOffset; x < 20 + gen3::MapOffset + 1; x++) {
             INFO(x << "," << y);
             REQUIRE(wide->drawn_metatile_at(x, y) == live.drawn_metatile_at(x, y));
             REQUIRE(defined_at(*wide, x, y) == defined_at(live, x, y));
@@ -333,7 +333,7 @@ TEST_CASE("a widened grid carries the connected maps on past the buffer") {
     // and past it Littleroot's rows 7 to 18, as the game's own Littleroot buffer has them
     auto town = reader.load(rom, 0, 9);   // LITTLEROOT_TOWN (include/constants/map_groups.h)
     REQUIRE(town);
-    for (int y = 20 + G::MapOffset; y < 20 + 19; y++)
+    for (int y = 20 + gen3::MapOffset; y < 20 + 19; y++)
         for (int x = 0; x < 20; x++) {
             INFO(x << "," << y);
             REQUIRE(defined_at(*wide, x, y));
@@ -348,7 +348,7 @@ TEST_CASE("a widened grid carries the connected maps on past the buffer") {
     // rows 1 to 12, above the buffer's 7
     auto oldale = reader.load(rom, 0, 10);   // OLDALE_TOWN (include/constants/map_groups.h)
     REQUIRE(oldale);
-    for (int y = -19; y < -G::MapOffset; y++)
+    for (int y = -19; y < -gen3::MapOffset; y++)
         for (int x = 0; x < 20; x++) {
             INFO(x << "," << y);
             CHECK(wide->drawn_metatile_at(x, y) == oldale->drawn_metatile_at(x, y + 20));

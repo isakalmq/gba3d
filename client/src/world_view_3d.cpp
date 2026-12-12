@@ -69,7 +69,7 @@ Vector3 fly_bird_at(Vector3 player, float x, float y) {
 }
 constexpr float CameraFovDeg = 40.f;
 /// How far past the game's map buffer the connected maps are drawn on (GridReader::widen),
-/// on top of its G::MapOffset tiles: enough that the camera doesn't see where they stop.
+/// on top of its gen3::MapOffset tiles: enough that the camera doesn't see where they stop.
 constexpr int WideDepth = 20;
 /// The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.
 constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
@@ -607,8 +607,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
             // a cliff box down to the lowest neighbour: solved heights step up by whole tiles
             float low = h;
-            for (Dir dir : G::Dirs) {
-                auto [dx, dy] = G::vec(dir);
+            for (Dir dir : Dirs) {
+                auto [dx, dy] = dir_vec(dir);
                 if (defined_at(x + dx, y + dy)) low = std::min(low, ground_of(x + dx, y + dy));
             }
             if (h - low > 0.01f)
@@ -893,7 +893,8 @@ void WorldView3D::_process(double delta) {
         Person& p = it->second;
 
         p.root->set_visible(t.visible);
-        Vector2 pos = t.at(frame);
+        TileVec at = t.at(frame);
+        Vector2 pos(at.x, at.y);
         // rounded half to even, as the C# client did (Mathf.RoundToInt)
         float h = grid ? ground_at(*grid, pos) : 0;
         // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
@@ -922,7 +923,8 @@ void WorldView3D::_process(double delta) {
     }
 
     if (const auto* pl = pres.player()) {
-        Vector2 a = pl->at(frame);
+        TileVec pa = pl->at(frame);
+        Vector2 a(pa.x, pa.y);
         Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a) : 0), a.y + 0.5f);
         camera_->set_position(target + camera_offset() * zoom);
         camera_->look_at(target, Vector3(0, 1, 0));

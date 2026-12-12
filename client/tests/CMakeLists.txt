@@ -1,0 +1,15 @@
+# The client's tests (doctest): the parts of the client that need no Godot (Presentation,
+# the text's keypad icons, intent descriptions), built over the bridge without godot-cpp.
+#   make client-test   (cmake -S client/tests -B build/client-tests -G Ninja && cmake --build ...)
+cmake_minimum_required(VERSION 3.24)
+project(gba3d_client_tests LANGUAGES C CXX)
+
+set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
+add_subdirectory(${ROOT}/native ${CMAKE_CURRENT_BINARY_DIR}/native EXCLUDE_FROM_ALL)
+
+file(GLOB TEST_SOURCES CONFIGURE_DEPENDS *.cpp)
+add_executable(client_tests ${TEST_SOURCES} ${ROOT}/client/src/presentation.cpp ${ROOT}/client/src/intents.cpp)
+target_include_directories(client_tests PRIVATE ${ROOT}/client/src)
+target_link_libraries(client_tests PRIVATE bridge)
+set_target_properties(client_tests PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
+target_compile_options(client_tests PRIVATE -Wall -Wextra)

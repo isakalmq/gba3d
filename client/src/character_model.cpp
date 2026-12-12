@@ -210,7 +210,8 @@ void CharacterModel::update_from(const Presentation::Track& t, double frame, dou
     set_rotation(Vector3(0, yaw_, 0));
     if (mount_) {
         // seated (see mount()); the wheels roll as far as the character moved
-        Vector2 at = t.at(frame);
+        TileVec tile = t.at(frame);
+        Vector2 at(tile.x, tile.y);
         float moved = last_at_set_ ? (at - last_at_).length() : 0.f;
         last_at_ = at;
         last_at_set_ = true;
