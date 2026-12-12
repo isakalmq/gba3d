@@ -29,90 +29,103 @@ change, so they are better built from parameters than from pictures.
 
 ## Style
 
-A soft vinyl toy, after reference images Isak picked (Dec 2026): a big round head a little
-wider than tall, a short round body, stubby limbs with mitten hands, glossy 3D eyes (white,
-a dark pupil, a catchlight) and no mouth at rest, chunky hair with a clean fringe, matte
-pastel colours. Every part is a coarse cage of primitives; one level of Catmull-Clark
-subdivision makes it soft.
+The thirteen recipes aim for soft vinyl figures with round cheeks, large inset eyes,
+short limbs and mitten hands. Neutral faces have no mouth. The five close-up references
+correspond to `FAT_MAN`, `WOMAN_4`, `SCIENTIST_1`, `MOM` and `TWIN`. The girl in the pink
+dress is `WOMAN_4`. `LASS` uses the same hairstyle with a different part and palette.
 
-## How the proof of concept works
+## Regenerate and review
 
-`tools/blender/characters/generate.py` reads `recipes_bpee.json` and writes one GLB per
-recipe to `godot/assets/characters/generated/<gfx>.glb`, in about a second each.
-
-A recipe is named after the sprite's object graphics name and says:
-
-```json
-"LASS": {
-  "build": "teen", "skin": "#F2C2A0",
-  "hair": {"style": "twintails", "colour": "#1f2a4a", "ties": true}, "accent": "#e03a3a",
-  "eyes": {"style": "lashes", "colour": "#2a3a8a"},
-  "top": {"style": "tshirt", "colour": "#f2f2f2"}, "bottom": {"style": "skirt", "colour": "#2a3a6a"},
-  "shoes": "#2a2a3a"
-}
-```
-
-| Parameter | Values in the POC |
-|---|---|
-| build | child, teen, adult, woman, stout, elder (head size, body width and depth, belly, limb thickness, leg length, cheeks, stoop) |
-| hair | short, spiky, swept, long, bob, ponytail, twintails, bun, afro, receding, bald; colour; part (left/right), dip (fringe point), sides, ties, clip |
-| hat | beanie, cap, sunhat, band, bow |
-| eyes | round, lashes, big, dot (3D); narrow, closed (drawn); pupil colour; glasses, blush, brows, beard |
-| top | tshirt, longsleeve, tank, dress; sleeves (none/short/long); hem stripes; a lab coat over it |
-| bottom | pants, shorts, skirt, longskirt |
-| colours | skin, hair, top, bottom, shoes, hat, accent (belt, ties), clip, coat, pupils, glasses, hem stripes |
-
-- **Rig and animations.** The body is skinned to the rig of Quaternius's Ultimate Animated
-  Character Pack, already in the project, and keeps its Idle, Walk, Run, Jump and SitDown
-  clips. So a generated character is a drop-in for `CharacterModel`: same bone names
-  (feet for ledge jumps, hips for the bike), same clip names, no client changes. Weights
-  are computed per part from the distance to the part's bones (two bones at most per
-  vertex), so they are deterministic and need no manual painting.
-- **Re-proportioned rig.** The pack's rig has long legs and narrow shoulders. Per build,
-  the generator shortens the legs (everything below the hips scaled by k towards the
-  ground, the upper body lowered to meet them) and moves the arm chains out, then scales
-  every location key in the clips by the same k, so the baked leg rotations still land the
-  feet where the clips put the foot bones. Walking and running look right in the renders;
-  the mesh is built on the pack's proportions and moved the same way.
-- **Hair and hats** are caps whose rim follows a hairline function (high over the
-  forehead, at the ears, low at the back, with a part or a point), and whose lip rolls in
-  under the rim, so the edge is a clean rounded line rather than an intersection.
-- **Budget.** 6,000 to 9,000 triangles after subdivision (1,500 to 2,100 for the cage,
-  `--subdiv 0`), up to 15 materials, one 512x128 face texture, about 390 KB per GLB (much
-  of it the animation clips). The pack's own models are 3,200 triangles; the image-to-3D
-  results were tens of thousands. The cage is a ready-made low LOD (for the web build or
-  crowds): same recipe, `--subdiv 0`.
-- **Materials** are named for what they are (Skin, Hair, Shirt, Pants, Shoes, Hat, Coat,
-  Accent, Face), so a look can still recolour a generated model, the way the client
-  recolours the pack's models now.
-- **Faces and expressions.** Round eyes are geometry. The front of the head carries an
-  opaque face texture in the skin colour: one cell each for neutral, happy, surprised and
-  angry, with the mouth, brows and blush (and the eyes, for the drawn styles). A client
-  switches expression by moving the Face material's UV offset by a quarter per step; the
-  game doesn't ask for expressions yet. Blinks and happy eyes for the 3D eyes would be
-  blend shapes (not done yet).
-- **In the game:** `--generated-characters` makes the 3D view use a generated model for
-  every sprite that has one (and for the player), at the height its hand-made look gives.
-  It is a switch for the proof of concept only.
+Run these commands from the repository root. Generation uses Blender's bundled Python.
+The unit test reads the exported GLBs directly. Run the Godot import after changing them
+so it also refreshes the extracted face textures.
 
 ```bash
-blender -b --factory-startup -P tools/blender/characters/generate.py            # all recipes
-blender -b --factory-startup -P tools/blender/characters/generate.py -- --only LASS,HIKER
-blender -b --factory-startup -P tools/blender/characters/lineup.py -- /tmp/lineup.png \
-    godot/assets/characters/generated/*.glb [--pose Walk --frame 8] [--view game] [--expression 1]
-make godot GODOT=godot                                                           # import
+chars=tools/blender/characters
+blender -b --factory-startup --python-exit-code 1 -P "$chars/generate.py"
+python3 -m unittest tools.blender.characters.test_generated
+make godot GODOT=godot
 godot --path godot -- --rom build/emerald.gba --3d --generated-characters
 ```
 
-## Known issues in the POC
+For a quick iteration, export a subset to a scratch directory. The lineup imports
+the GLBs again, including their rig, clips, face texture and vertex shading.
 
-- Hair is smooth blobs: no strands, waves or locks like the reference images have (those
-  would be extra shapes per style, or a normal map).
-- The game's camera looks steeply down, so in game the head and hair are most of what
-  shows; the hair colour and shape carry a character more than the face does.
-- A lab coat or skirt over walking legs can let the legs poke through at the sides.
-- Long hair doesn't sway, and nothing is cloth-simulated.
-- 3D eyes don't blink or change with expressions yet.
+```bash
+blender -b --factory-startup --python-exit-code 1 -P "$chars/generate.py" -- \
+    --only FAT_MAN,WOMAN_4,SCIENTIST_1,MOM,TWIN --out /tmp/figures
+blender -b --factory-startup --python-exit-code 1 -P "$chars/lineup.py" -- \
+    /tmp/front.png /tmp/figures/*.glb --studio --res 2460x690 --samples 24
+blender -b --factory-startup --python-exit-code 1 -P "$chars/lineup.py" -- \
+    /tmp/stride.png /tmp/figures/*.glb --view game --yaw 32 --pose Walk --frame 9 --res 2000x560
+```
+
+Denoising runs where OpenImageDenoise is available. Pass `--no-denoise` to skip it.
+The front camera sits 12° above
+eye level. The game view uses the client's 60° downward angle with an orthographic
+camera. Use `--yaw 90` for a profile or `--yaw 180` to check the back. The default
+lineup gives all models equal height. Pass `--heights twin=1.1,mom=1.6` to compare
+different heights. Review the silhouette, hairline, cuffs and hem at a few walk and
+run frames as well as in Idle.
+
+## Recipes
+
+`generate.py` reads `recipes_bpee.json` and writes one GLB per object graphics name
+to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fields.
+
+```json
+"LASS": {
+  "build": "teen", "skin": "#F7C59D",
+  "hair": {"style": "twintails", "colour": "#2A3456", "ties": true}, "accent": "#E04A4A",
+  "eyes": {"style": "lashes", "colour": "#2a3a7a"},
+  "top": {"style": "tshirt", "colour": "#F6F6F6"}, "bottom": {"style": "skirt", "colour": "#3A4A7A"},
+  "shoes": "#2E2E3A"
+}
+```
+
+| Parameter | Options |
+|---|---|
+| build | child, teen, adult, woman, stout, elder |
+| hair | short, spiky, swept, long, bob, ponytail, twintails, bun, afro, receding, bald |
+| hair details | colour, part (left/right), dip, sides, ties, clip |
+| hat | beanie, cap, sunhat, band, bow |
+| eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour |
+| top | tshirt, longsleeve, tank, dress, sleeves (none/short/long), hem colours, collar, cuffs |
+| bottom | pants, shorts, skirt, longskirt |
+| extras | glasses, blush, brows, beard, coat, belt, pouch, trainers, accent and trim colours |
+
+## How the models work
+
+- **Form.** `shapes.py` joins profiles and sweeps into closed control meshes. One
+  Catmull-Clark pass rounds the surfaces. `hair.py` layers tapered locks over a fitted
+  shell, follows the scalp at the part and adds extra samples along curls.
+- **Faces.** `faces.py` fits the eye whites, coloured irises and pupils to a shared
+  curved surface. Small highlights sit above it. The generator inclines the head
+  11° toward the overworld camera after mapping the face UVs. The 512×128 face atlas
+  has neutral, happy, surprised and angry cells. Use `--expression 0` through
+  `--expression 3` in the lineup. Each step shifts the Face material's U offset by 0.25.
+- **Clothing.** `wardrobe.py` builds sleeves and wrists on one continuous arm.
+  Stripes follow the same surface as the hem. Lab coats have a folded opening,
+  lapels and raised patch pockets.
+- **Rig.** The Quaternius armature retains Idle, Walk, Run, Jump and SitDown.
+  The generator scales leg length and clip translations together, then offsets
+  shoulders and stance per build. Sleeves blend across the elbow. Skirts and
+  coats blend between the hips and both thighs, using up to three weights.
+- **Shading.** `contact.py` samples nearby surfaces in Idle and stores short-range
+  occlusion in vertex colours. Materials use the same linear exposure as other
+  Blender assets. The lineup reverses that exposure for studio lights.
+  `CharacterModel` enables vertex colours, wrapped diffuse light and a faint rim
+  for generated models. `--generated-characters` remains opt-in.
+- **Cost.** The current set ranges from 23,928 to 44,680 triangles and about
+  1.0–1.8 MB per GLB including animation. For a cheaper mesh, use `--subdiv 0`
+  with a separate output directory. This keeps the rig and expressions.
+
+## Known limitations
+
+- The camera still favours hair and hats. The walking poses can bend the hems
+  sharply, and extreme strides may expose intersections between clothes and limbs.
+- Hair follows the head rigidly. Garments use skin weights without cloth simulation.
+- The client uses the neutral expression. Geometric eyes do not blink yet.
 
 ## Plan
 

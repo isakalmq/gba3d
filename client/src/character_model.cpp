@@ -85,20 +85,32 @@ AABB mesh_bounds(Node* node, const Transform3D& parent) {
     return box;
 }
 
-void recolour(Node* node, const std::map<std::string, Color>& colours) {
+void apply_materials(Node* node, const std::map<std::string, Color>& colours, bool generated) {
     if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid()) {
         Ref<Mesh> mesh = mi->get_mesh();
         for (int i = 0; i < mesh->get_surface_count(); i++) {
             Ref<BaseMaterial3D> m = mesh->surface_get_material(i);
             if (m.is_null()) continue;
             auto c = colours.find(m->get_name().utf8().get_data());
-            if (c == colours.end()) continue;
+            if (!generated && c == colours.end()) continue;
             Ref<BaseMaterial3D> copy = m->duplicate();
-            copy->set_albedo(c->second);
+            if (c != colours.end()) copy->set_albedo(c->second);
+            if (generated) {
+                // Generated meshes bake contact shade into COLOR_0. Enable it on
+                // every surface, including Skin, so the atlas has no visible edge.
+                copy->set_flag(BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
+                copy->set_flag(BaseMaterial3D::FLAG_SRGB_VERTEX_COLOR, true);
+                // Wrap the key light around the rounded cheeks and sleeves.
+                copy->set_diffuse_mode(BaseMaterial3D::DIFFUSE_LAMBERT_WRAP);
+                copy->set_roughness(std::max(copy->get_roughness(), 0.65f));
+                copy->set_feature(BaseMaterial3D::FEATURE_RIM, true);
+                copy->set_rim(0.25f);
+                copy->set_rim_tint(0.85f);
+            }
             mi->set_surface_override_material(i, copy);
         }
     }
-    for (int i = 0; i < node->get_child_count(); i++) recolour(node->get_child(i), colours);
+    for (int i = 0; i < node->get_child_count(); i++) apply_materials(node->get_child(i), colours, generated);
 }
 
 }  // namespace
@@ -126,7 +138,7 @@ bool CharacterModel::load(const CharacterLook& look, const std::string& mount_na
     float k = aabb.size.y > 0.01f ? look.height / aabb.size.y : 1.f;
     model_->set_scale(Vector3(k * look.width, k, k * look.width));
 
-    recolour(model_, look.colours);
+    apply_materials(model_, look.colours, look.model.starts_with("characters/generated/"));
     player_ = find_first<AnimationPlayer>(model_);
     if (player_) {
         for (const char* anim : {"Idle", "Walk", "Run"})

@@ -1,7 +1,7 @@
 """Renders generated characters side by side for review.
 
     blender -b --factory-startup -P tools/blender/characters/lineup.py -- OUT.png a.glb b.glb ... \
-        [--pose Idle|Walk|Run] [--frame 8] [--expression 0-3] [--view front|game] [--res 1600x700]
+        [--pose Idle|Walk|Run] [--frame 8] [--expression 0-3] [--view front|game] [--yaw degrees] [--studio] [--no-denoise] [--res 1600x700]
 
 Each character is posed at a frame of a clip and scaled to the height the game gives it
 (--heights NAME=tiles,...; default 1.5). --expression shifts the Face material's UV by a
@@ -13,7 +13,8 @@ import os
 import sys
 
 import bpy
-from mathutils import Vector
+import _cycles
+
 
 argv = sys.argv[sys.argv.index("--") + 1:]
 
@@ -31,6 +32,7 @@ POSE = opt("--pose", "Idle")
 FRAME = float(opt("--frame", "1"))
 EXPR = int(opt("--expression", "0"))
 VIEW = opt("--view", "front")
+YAW = math.radians(float(opt("--yaw", "0")))
 STUDIO = "--studio" in argv
 if STUDIO:
     argv.remove("--studio")
@@ -39,7 +41,7 @@ SAMPLES = int(opt("--samples", "32"))
 HEIGHTS = dict((k, float(v)) for k, v in (kv.split("=") for kv in opt("--heights", "").split(",") if kv))
 POSES = dict((k, v) for k, v in (kv.split("=") for kv in opt("--poses", "").split(",") if kv))
 EXPRS = dict((k, int(v)) for k, v in (kv.split("=") for kv in opt("--expressions", "").split(",") if kv))
-out, files = argv[0], argv[1:]
+out, files = argv[0], [p for p in argv[1:] if p != "--no-denoise"]
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 scene = bpy.context.scene
@@ -49,22 +51,35 @@ gap = 1.25
 for path in files:
     name = os.path.splitext(os.path.basename(path))[0]
     before = set(bpy.data.objects)
+    old_actions = set(bpy.data.actions)
     bpy.ops.import_scene.gltf(filepath=path)
     new = [o for o in bpy.data.objects if o not in before]
     arm = next(o for o in new if o.type == "ARMATURE")
     body = next(o for o in new if o.type == "MESH")
     root = next((o for o in new if o.parent is None), arm)
     pose = POSES.get(name, POSE)
-    act = next((a for a in bpy.data.actions if a.name.split(".")[0] == pose or a.name.endswith("|" + pose)), None)
-    # glTF import names actions after the clip, with a suffix when it repeats
-    cands = [a for a in bpy.data.actions if a.name == pose or a.name.startswith(pose + ".")]
-    act = cands[-1] if cands else act
+    # Each GLB has a different rest pose. Never borrow another model's action.
+    actions = set(bpy.data.actions) - old_actions
+    act = next(a for a in actions if a.name.split(".")[0].split("_")[0] == pose)
     arm.animation_data_create()
     arm.animation_data.action = act
-    try:
+    if hasattr(act, "slots"):
         arm.animation_data.action_slot = act.slots[0]
-    except Exception:
-        pass
+    # Match the other Blender previews. Remove only the export-time light
+    # compensation for the game, leaving vertex occlusion and textures intact.
+    exposure = body.get("game_exposure", 1.0)
+    if exposure != 1.0:
+        for m in body.data.materials:
+            nt = m.node_tree
+            base = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED").inputs["Base Color"]
+            if base.is_linked:
+                scale = nt.nodes.new("ShaderNodeVectorMath")
+                scale.operation = "SCALE"
+                scale.inputs["Scale"].default_value = 1/exposure
+                nt.links.new(base.links[0].from_socket, scale.inputs[0])
+                nt.links.new(scale.outputs[0], base)
+            else:
+                base.default_value = (*(c/exposure for c in base.default_value[:3]), 1)
     # face expression
     e = EXPRS.get(name, EXPR)
     for m in body.data.materials:
@@ -85,7 +100,9 @@ for path in files:
     h = max(zs) - min(zs)
     k = HEIGHTS.get(name, 1.5) / h
     root.scale = (k * root.scale[0], k * root.scale[1], k * root.scale[2])
-    root.location = (x, 0, 0)
+    root.location = (x, 0, -min(zs)*k)
+    root.rotation_mode = "XYZ"
+    root.rotation_euler.z += YAW
     x += gap
 
 # ground, light, camera
@@ -104,11 +121,16 @@ scene.collection.objects.link(sun)
 world = bpy.data.worlds.new("w")
 world.use_nodes = True
 world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.8, 0.8, 0.8, 1) if STUDIO else (0.75, 0.85, 1.0, 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.0 if STUDIO else 0.9
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.49 if STUDIO else 0.9
 if STUDIO:   # soft key light from the front left, like a product shot
-    sun.data.energy = 2.2
-    sun.data.angle = math.radians(25)
-    sun.rotation_euler = (math.radians(35), 0, math.radians(-30))
+    sun.data.energy = 2.0
+    sun.data.angle = math.radians(42)
+    sun.rotation_euler = (math.radians(56), 0, math.radians(-24))
+    rim = bpy.data.objects.new("Rim", bpy.data.lights.new("Rim", "SUN"))
+    rim.data.energy = 1.65
+    rim.data.angle = math.radians(36)
+    rim.rotation_euler = (math.radians(55), 0, math.radians(150))
+    scene.collection.objects.link(rim)
 scene.world = world
 
 cx = (x - gap) / 2
@@ -117,17 +139,20 @@ cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 cam.data.type = "ORTHO"
 if VIEW == "game":   # roughly World3D's angle: from the south, looking down
-    pitch = math.radians(50)
+    pitch = math.radians(30)
 else:
-    pitch = math.radians(84 if STUDIO else 78)
+    pitch = math.radians(78)
 cam.rotation_euler = (pitch, 0, 0)
 d = 20
-cam.location = (cx, -d * math.sin(pitch), max(0.8, (tallest + 0.1) / 2) + d * math.cos(pitch))
-cam.data.ortho_scale = max(x + 0.1, (tallest + 0.35) * RES[0] / RES[1])
+cam.location = (cx, -d * math.sin(pitch), tallest / 2 + d * math.cos(pitch))
+cam.data.ortho_scale = max(x + 0.1, (tallest + 0.25) * RES[0] / RES[1])
 scene.camera = cam
 
 scene.render.engine = "CYCLES"
 scene.cycles.samples = SAMPLES
+scene.cycles.max_bounces = 3
+scene.cycles.diffuse_bounces = 2
+scene.cycles.use_denoising = getattr(_cycles, "with_openimagedenoise", False) and "--no-denoise" not in sys.argv
 scene.cycles.device = "CPU"
 scene.render.resolution_x, scene.render.resolution_y = RES
 scene.render.film_transparent = False
