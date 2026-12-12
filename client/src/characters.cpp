@@ -18,8 +18,8 @@ const CharacterLook Brendan{"Casual2_Male",
 const CharacterLook May{"Casual_Female",
                         {{"Skin", Light}, {"Hair", C(0x734521)}, {"Shirt", C(0xD12629)}, {"Pants", C(0x3359BF)}, {"Belt", C(0xD9D9D9)}}};
 
-/// Looks by object graphics name: everyone who appears in Littleroot Town, the two houses
-/// and Professor Birch's lab.
+/// Object graphics are shared across maps. Keep the same look when an NPC
+/// moves or the player crosses a map boundary.
 const std::map<std::string, CharacterLook>& by_gfx() {
     static const std::map<std::string, CharacterLook> looks{
         // the rival is the other protagonist, drawn with the same model as the player would be
@@ -63,17 +63,15 @@ const std::map<std::string, CharacterLook>& by_gfx() {
           {{"Skin", Fair}, {"Hair", C(0x2B2B30)}, {"Main", C(0xF2F2EE)}, {"Black", C(0x3A4A6B)}, {"Brown", C(0x4A3524)}},
           1.7f}},
 
-        // townsfolk: the little girl by the sign, the man who talks about Birch, the boy in the south
-        {"TWIN",
-         {"Casual3_Female",
-          {{"Skin", Light}, {"Hair", C(0xC9862E)}, {"Shirt", C(0xF2A0C0)}, {"Pants", C(0xF2F2F2)}, {"Belt", C(0xE05A8A)}},
-          1.05f}},
-        {"FAT_MAN",
-         {"Casual_Bald", {{"Skin", Fair}, {"Shirt", C(0x4F8F4A)}, {"Pants", C(0x5A4A3A)}, {"Belt", C(0x2A2A2A)}}, 1.65f, 1.35f}},
-        {"BOY_2",
-         {"Casual_Male",
-          {{"Skin", Fair}, {"Hair", C(0x2B2420)}, {"Shirt", C(0x3E7CC9)}, {"Pants", C(0x2E2E38)}, {"Belt", C(0x1F1F1F)}},
-          1.15f}},
+        // Littleroot residents, including the girl at the Route 101 exit.
+        {"TWIN", {"characters/generated/twin", {}, 1.05f}},
+        {"FAT_MAN", {"characters/generated/fat_man", {}, 1.65f}},
+        {"BOY_2", {"characters/generated/boy_2", {}, 1.15f}},
+
+        // Oldale residents, Mart guide and the man looking for footprints.
+        {"GIRL_3", {"characters/generated/girl_3", {}, 1.35f}},
+        {"MART_EMPLOYEE", {"characters/generated/mart_employee", {}, 1.65f}},
+        {"MANIAC", {"characters/generated/maniac", {}, 1.65f}},
     };
     return looks;
 }

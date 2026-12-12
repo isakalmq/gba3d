@@ -191,6 +191,7 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     }
     screenshot_ = arg(args, "screenshot");
     player_model_ = arg(args, "player-model");
+    generated_characters_ = args.contains("generated-characters");
 
     // behind the UI: the bars beside the portrait column in a wide window
     auto* bars = memnew(ColorRect);
@@ -345,6 +346,7 @@ void Gba3dMain::set_view(bool use3d) {
         world_->session = session_;
         world_->zoom = zoom_;
         world_->player_model_override = player_model_;
+        world_->generated_characters = generated_characters_;
         vp->add_child(world_);
         container->add_child(vp);
         stage_->add_child(container);
