@@ -78,6 +78,11 @@ const WindowStyle& WindowStyles::style_for(WindowKind kind, int frame) const {
     return s != styles_.end() ? s->second : WindowStyle::plain();
 }
 
+const WindowStyle& WindowStyles::map_popup_style(const std::string& theme) const {
+    auto s = styles_.find(map_popup_prefix_ + theme);
+    return s != styles_.end() && !map_popup_prefix_.empty() ? s->second : style_for(WindowKind::Menu, 0);
+}
+
 WindowStyles WindowStyles::load(const std::string& game_code) {
     WindowStyles ws;
     std::string code = game_code;
@@ -94,6 +99,7 @@ WindowStyles WindowStyles::load(const std::string& game_code) {
         ws.rule_[WindowKind::Dialogue] = f.value("dialogue", "frame");
         ws.rule_[WindowKind::Menu] = f.value("menus", "frame");
         ws.rule_[WindowKind::Call] = f.value("calls", ws.rule_[WindowKind::Dialogue]);
+        ws.map_popup_prefix_ = f.value("map_popup", "");
         const auto styles = f.value("styles", nlohmann::json::object());
         for (const auto& [name, s] : styles.items()) {
             WindowStyle style;

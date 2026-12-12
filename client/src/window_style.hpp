@@ -57,11 +57,16 @@ public:
     /// (Snapshot::window_frame, from 0).
     const WindowStyle& style_for(WindowKind kind, int frame) const;
 
+    /// The map name pop-up's style in a theme (Snapshot::map_popup's), or the menu style if the
+    /// game has none for it.
+    const WindowStyle& map_popup_style(const std::string& theme) const;
+
     static WindowStyles load(const std::string& game_code);
 
 private:
     std::map<std::string, WindowStyle> styles_;
     std::map<WindowKind, std::string> rule_;
+    std::string map_popup_prefix_;
 };
 
 }  // namespace gba3d

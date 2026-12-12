@@ -74,6 +74,7 @@ public:
     std::vector<std::string> yes_no;
     std::unordered_map<std::string, std::string> save_info_labels;
     std::vector<std::string> map_sections;
+    std::vector<std::string> map_popup_themes;   // the map name pop-up's look, by map section
     std::vector<int> regional_dex;
 
     /// sym[name]; throws std::out_of_range naming the symbol if missing.
