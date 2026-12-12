@@ -80,7 +80,7 @@ jobs:
           state="$(ls build/rom-states/*/RunningShoes.ss1 | head -1)"
           cp "$state" "$RUNNER_TEMP/smoke.ss1"
           xvfb-run -a build/linux/gba3d.x86_64 --rendering-driver opengl3 -- \
-            --rom "$PWD/build/emerald.gba" --state "$RUNNER_TEMP/smoke.ss1" --3d \
+            --rom "$PWD/build/emerald.gba" --state "$RUNNER_TEMP/smoke.ss1" \
             --frames 300 --screenshot "$RUNNER_TEMP/smoke.png"
           python3 -I -c 'import sys; from PIL import Image
           lo, hi = zip(*Image.open(sys.argv[1]).convert("RGB").getextrema())

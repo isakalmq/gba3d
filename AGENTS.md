@@ -20,7 +20,7 @@ client) before making larger changes.
 make rom                       # build/emerald.gba from the pret decomp (tools/build_rom.sh)
 make client                    # godot/bin/libgba3d_client.so: the client, with the bridge linked in
 make godot GODOT=godot         # import assets and register the extension; rerun after pulling
-godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
+godot --path godot -- --rom build/emerald.gba --save emerald.sav
 make test                      # the bridge tests (build/native/tests/bridge_tests); TEST_ARGS= passes doctest options
 ```
 
