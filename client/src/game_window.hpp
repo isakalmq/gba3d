@@ -1,7 +1,7 @@
 // Shared by the client's own versions of the game's windows (DialogueBox, StartMenu): the
 // font, sizes that follow the stage, the window style, and drawing text, arrows and a list
-// of choices with a cursor. Each window is a full-stage overlay that only takes the mouse
-// inside its boxes (_has_point).
+// of choices with a cursor. Each window is a full-stage overlay that is only drawn: the
+// player answers it with the game's own buttons.
 #pragma once
 
 #include <functional>
@@ -45,7 +45,6 @@ protected:
     godot::Vector2 choice_box_size(const std::vector<std::string>& items) const;
     void draw_choices(godot::Rect2 box, const std::vector<std::string>& items, int cursor);
     /// Which of `count` choices in `box` is at `p`.
-    int choice_at(godot::Rect2 box, godot::Vector2 p, int count) const;
     /// A line of text whose top-left is `top_left`, with the GBA's light drop shadow below and
     /// to the right.
     void draw_text(const std::string& line, godot::Vector2 top_left);

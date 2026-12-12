@@ -8,8 +8,9 @@ project(gba3d_bridge LANGUAGES C CXX)
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
 # The game's data, compiled in: data/bpee.json (generated from the decomp by
-# tools/gen_emerald_data.py), data/heights_bpee.json (tools/heights/export.py) and the
-# object tables, data/object_types.json and data/objects_bpee.json (by hand, docs/objects.md).
+# tools/gen_emerald_data.py), data/heights_bpee.json (tools/heights/export.py), what its tiles
+# mean, data/tiles_bpee.json (by hand, docs/game-data.md), and the object tables,
+# data/object_types.json and data/objects_bpee.json (by hand, docs/objects.md).
 set(GAME_DATA_CPP)
 function(embed_data name file)
     set(out ${CMAKE_CURRENT_BINARY_DIR}/${name}.cpp)
@@ -25,6 +26,7 @@ embed_data(bpee_json bpee.json)
 embed_data(bpee_heights_json heights_bpee.json)
 embed_data(object_types_json object_types.json)
 embed_data(bpee_objects_json objects_bpee.json)
+embed_data(bpee_tiles_json tiles_bpee.json)
 
 file(GLOB BRIDGE_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 add_library(bridge STATIC ${BRIDGE_SOURCES} ${ROOT}/host/gbahost.c ${GAME_DATA_CPP})

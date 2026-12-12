@@ -8,14 +8,16 @@
 #   tools/record.sh clip.mp4 --state x.ss1 --frames 600 --intents "hold:right,40"   # scripted
 #
 # Play as usual and close the window to stop; the video is then converted to MP4 (H.264).
-# Client options are the usual ones (docs/godot-client.md); --portrait and --3d are always
-# passed (F3/F4 still switch while recording), and --rom defaults to build/emerald.gba.
+# Client options are the usual ones (docs/godot-client.md); the client starts in the portrait
+# layout and the 3D view (F3/F4 still switch while recording), and --rom defaults to
+# build/emerald.gba.
 # Paths may be relative to where you run this from.
 #
 # It uses Godot's Movie Maker: every frame is rendered and saved at a steady 60 fps, so the
 # video is smooth even when the game runs slower than real time while recording. The movie
 # size comes from the "movie" overrides in godot/project.godot (1080x1440, shown in a 540x720
-# window). There is no sound: the client doesn't play the game's audio yet.
+# window). The game's sound is recorded with it (Movie Maker mixes it frame by frame, in step
+# with the picture); pass --mute for a silent track.
 #
 # Needs Godot (GODOT=..., default godot), ffmpeg, and a built client (make client godot).
 set -euo pipefail
@@ -52,10 +54,10 @@ trap 'rm -rf "$tmp"' EXIT
 
 echo "Recording; close the window to stop."
 "${godot[@]}" --path "$root/godot" --write-movie "$tmp/movie.avi" --fixed-fps 60 -- \
-    --portrait --3d "${args[@]}" || echo "Godot exited with status $?; converting what was recorded"
+    "${args[@]}" || echo "Godot exited with status $?; converting what was recorded"
 [ -s "$tmp/movie.avi" ] || { echo "nothing was recorded" >&2; exit 1; }
 
 mkdir -p "$(dirname "$out")"
-ffmpeg -loglevel error -stats -y -i "$tmp/movie.avi" -an \
-    -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart "$out"
+ffmpeg -loglevel error -stats -y -i "$tmp/movie.avi" \
+    -c:a aac -b:a 160k -c:v libx264 -preset slow -crf 18 -pix_fmt yuv420p -movflags +faststart "$out"
 echo "Saved $out"

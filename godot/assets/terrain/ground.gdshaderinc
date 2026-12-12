@@ -32,6 +32,7 @@ float ground_mottle(vec3 p) {
 }
 // one texel per quarter tile, sRGB; texel (0, 0) is the quarter at ground_origin
 uniform sampler2D ground_colours : filter_linear, repeat_disable;
+uniform vec3 world_offset; // map origin in the connected world
 uniform vec2 ground_origin;   // world X and Z of the region's north-west corner
 uniform vec2 ground_size;     // the region's size, in tiles
 uniform sampler2D meadow : filter_linear_mipmap, repeat_disable;
@@ -58,6 +59,8 @@ float grass_height(vec2 point) {
 
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec2 weights = texture(coverage, ground_uv(p)).rg;
+	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
+	p += world_offset;
 	vec2 uv = meadow_uv(p.xz);
 	vec2 dx = vec2(0.045, 0.0);
 	vec2 slope = vec2(grass_height(p.xz - dx) - grass_height(p.xz + dx),

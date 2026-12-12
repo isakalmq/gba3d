@@ -1,8 +1,7 @@
 // The game's dialogue, drawn by the client over the stage: the text the game is printing
 // (Snapshot::text, page by page and character by character, as the GBA shows it) in a
 // modern font, in a frame styled after the game's own (GameWindow). A yes/no box above it
-// is a menu, in the menu frame (the player's FRAME option in Emerald). Clicking the box
-// advances the text and clicking an answer chooses it; both go to the game as intents. A
+// is a menu, in the menu frame (the player's FRAME option in Emerald). A
 // phone call (text of kind "call", the PokéNav's Match Call in Emerald) is the same box in the
 // call window's style, with the phone's icon turning at its left as on the GBA.
 #pragma once
@@ -20,8 +19,6 @@ class DialogueBox : public GameWindow {
 
 public:
     void _process(double delta) override;
-    bool _has_point(const godot::Vector2& point) const override;
-    void _gui_input(const godot::Ref<godot::InputEvent>& event) override;
     void _draw() override;
 
 protected:

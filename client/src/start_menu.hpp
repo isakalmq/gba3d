@@ -1,7 +1,7 @@
 // The game's start menu, drawn by the client in the top-right corner of the stage over the
 // frozen world (Mode::Menu), as the GBA shows it: the items the game built (Snapshot::menu,
 // kind "start") with its cursor, in the menu frame (the player's FRAME option in Emerald).
-// The keyboard moves the game's own cursor (raw input); clicking an item chooses it.
+// The player's buttons move the game's own cursor (raw input).
 #pragma once
 
 #include <optional>
@@ -16,8 +16,6 @@ class StartMenu : public GameWindow {
 
 public:
     void _process(double delta) override;
-    bool _has_point(const godot::Vector2& point) const override;
-    void _gui_input(const godot::Ref<godot::InputEvent>& event) override;
     void _draw() override;
 
 protected:

@@ -1,27 +1,24 @@
 #include "map_features.hpp"
 
 #include "ledges.hpp"
+#include "tiles.hpp"
 
 namespace emerald::features {
 
-namespace {
-bool general(const MapGrid& g) {
-    auto it = g.data->sym.find("gTileset_General");
-    return it != g.data->sym.end() && g.primary_tileset == it->second;
-}
-}  // namespace
+bool is_grass(const Data& d, int behavior) { return Tiles::of(d).of_behavior(behavior) == TileClass::TallGrass; }
 
-bool is_grass(const Data& d, int behavior) {
-    if (!d.encounter.contains(behavior) || d.surfable.contains(behavior)) return false;
-    auto it = d.mb_names.find(behavior);
-    return it != d.mb_names.end() && it->second.find("GRASS") != std::string::npos;
+bool is_plain_grass(const MapGrid& g, int x, int y) {
+    const Data& d = *g.data;
+    auto name = [&](uint32_t ts) {
+        auto it = d.tileset_names.find(ts);
+        return it != d.tileset_names.end() ? it->second : std::string();
+    };
+    return Tiles::of(d).grass_tuft(g.drawn_metatile_at(x, y), name(g.primary_tileset), name(g.secondary_tileset));
 }
-
-bool is_plain_grass(const MapGrid& g, int x, int y) { return general(g) && g.drawn_metatile_at(x, y) == PlainGrass; }
 
 std::vector<MapFeature> find(const MapGrid& g, int margin) {
     std::vector<MapFeature> out;
-    const int O = G::MapOffset;
+    const int O = g.offset;
     for (int by = -margin; by < g.height + margin; by++)
         for (int bx = -margin; bx < g.width + margin; bx++)
             if (g.defined(bx, by) && g.collision(bx, by) == 0 && is_grass(*g.data, g.behavior_at(bx, by)))

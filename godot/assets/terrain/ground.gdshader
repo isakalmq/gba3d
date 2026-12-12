@@ -8,7 +8,6 @@ render_mode diffuse_lambert, specular_disabled;
 
 #include "res://assets/terrain/ground.gdshaderinc"
 
-
 varying vec3 world_pos;
 
 void vertex() {

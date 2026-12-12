@@ -1,7 +1,8 @@
 # Godot client
 
 The game client for the Emerald bridge. It runs the real game in-process and shows it
-as a simple 2D top-down view, with an optional 3D layer on top. Godot 4.7.2, C++20 as a
+as a 3D view by default, with a simple 2D top-down view to switch to (`--2d`, F3). The
+GBA screen sits under the view (the portrait layout) unless `--landscape` puts it beside. Godot 4.7.2, C++20 as a
 GDExtension (godot-cpp, built against the 4.7 API), Compatibility (OpenGL) renderer. It
 links the bridge (`native/src`) and the emulator host in directly, so a snapshot is the
 bridge's own C++ struct.
@@ -35,6 +36,9 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/map_name_popup.*  the location's name, slid in at the top left on entering a map
   src/battle_transition_overlay.*  a battle transition's main effect over the stage (shader)
   src/window_style.*   window frame styles per game, and drawing them
+  src/button_input.*   the player's buttons from every device (keyboard, gamepads, touch, scripts)
+  src/touch_controls.*  the GBA's buttons on screen, for touch screens
+  src/rom_launcher.*   the start screen of the browser and exported builds: pick the ROM (docs/web.md)
   src/hud.*            status text
   src/intents.*        describing intents and events for the HUD
   src/main.*           Gba3dMain: builds the UI, switches views, command line
@@ -61,7 +65,8 @@ GameSession::_physics_process (60 Hz)
     Presentation::update(snapshot) -> per-object tracks: from/to tile, start frame, duration
 views (_process, any frame rate)
     MapView2D / WorldView3D read presentation().tracks()[slot].at(render_frame()) and grid()
-    keyboard -> raw GBA input (movement); right-click on an adjacent NPC -> an Interact intent
+    ButtonInput: keyboard, gamepads, touch buttons, scripts -> raw GBA input (every frame)
+    keyboard shortcuts (Space, 0-9) -> intents
 ```
 
 Views never touch the emulator or keep game state. `Presentation` is the only
@@ -92,7 +97,11 @@ Changing maps is drawn the way the GBA shows it:
 
 - Walking across a connection keeps going: the snapshot says how the coordinates moved
   (`MapShift`), `Presentation` moves its tracks by as much, and the step that crossed
-  carries on while the world is rebuilt around the player.
+  carries on while the world is rebuilt around the player. The 3D camera sees further than
+  the GBA's screen, past the 7 tiles of the next map the game's buffer holds, so
+  `WorldView3D` draws the connected maps on from the ROM (`GridReader::widen`, two maps
+  deep) and seeds its props (tree looks, grass tufts) in world coordinates that carry
+  across connections: what was drawn from the last map is drawn the same from this one.
 - A warp fades out and in: `Main` mirrors the game's screen fade (`Snapshot.Fade`) with an
   overlay over the stage, the views and the minimap. While the new map loads,
   `Presentation` keeps the last tracks (the screen is black), and snaps to the new map's
@@ -128,8 +137,8 @@ game's down arrow bobs just after the last character on the page, where the game
 printer stopped, while it waits for A: red with a dark outline, in the
 shape and colours of `graphics/fonts/down_arrow.png`. The last page waits without it, as on
 the GBA. A yes/no menu gets its own box above
-it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;
-the keyboard (Z, Space, 0-9) works as before. The yes/no box is a menu, so it has the menu
+it with the cursor. The player's buttons answer it as on the GBA; Space sends `AdvanceText`
+and 0-9 `Choose`. The yes/no box is a menu, so it has the menu
 frame, as on the GBA (see below). Other list menus get one too (see "Other menus" below).
 
 ### Calls
@@ -140,7 +149,7 @@ A call on the PokéNav (Match Call: a trainer phoning in while the player walks)
 kind `call` in the snapshot. `DialogueBox` draws it like a message, page by page as the game
 prints it, but in the call window's style (`calls` in the style file, `match_call` in Emerald:
 the PokéNav window's green frame), with the PokéNav's icon turning at its left where the GBA
-spins it. Clicking it or A advances it, and the last A hangs up.
+spins it. A advances it, and the last A hangs up.
 
 ### Window styles
 
@@ -181,7 +190,7 @@ In `MENU` mode (the start menu is open), the world stays on the stage, frozen as
 freezes it, and `StartMenu` draws the menu in the top-right corner where the GBA has it: the
 items the game built (`Snapshot.Menu.Items`, with the player's name) and its cursor, in the
 same frame as the dialogue box. The keyboard drives the game's own menu (Enter opens and
-closes it, arrows, Z, X); clicking an item sends `Choose`. SAVE stays on the stage: its
+closes it, arrows, Z, X). SAVE stays on the stage: its
 question and messages are in `DialogueBox`, with the yes/no menu, and `SaveInfoWindow` draws
 the info window (`Snapshot.SaveInfo`) in the top-left corner, all in the same frame. What
 the other items open (bag, party, Pokédex…) still shows on the GBA screen. Coming back, the stage goes black
@@ -201,7 +210,7 @@ labels the bridge read with the game's cursor, in the menu frame, and stands whe
 its window (`Menu.Left`/`Top`, in GBA tiles), against the nearer edge, so it sits above the
 dialogue box as on the GBA. Where the game describes the option under the cursor in the message
 box, the description is the snapshot's text, so `DialogueBox` shows it and it changes as the
-cursor moves. The keyboard drives the game's own menu; clicking an item sends `Choose`. What an
+cursor moves. The player's buttons drive the game's own menu. What an
 option opens (the storage boxes, the item list) is a screen of its own and still shows on the
 GBA screen.
 
@@ -415,6 +424,23 @@ See `tools/blender/interior/README.md`. The pieces' textures are embedded in the
 Godot extracts copies next to them on import, which are not committed. The stairs at the
 top right of Brendan's house (walk up into them) lead to his room.
 
+## Sound
+
+`GameAudio` (`client/src/game_audio.cpp`) plays the game's sound through an
+`AudioStreamGenerator`, on the desktop and the web alike. After each physics tick the session
+reads the sound the emulator made (`gh_read_audio`, mGBA's blip buffer) and pushes it to the
+player.
+
+The game steps once per physics tick, 60 times a second, but the GBA makes 59.73 frames a
+second, so the game runs 0.46% fast, as any emulator synced to a 60 Hz display does. Its sound
+is resampled to match: mGBA makes `mix_rate × 59.73 / 60` samples per emulated second
+(`gh_set_audio_rate`), so one frame's sound fills one tick, about 8 cents sharp, which nobody
+hears. The physics clock still drifts from the sound card's, so every tick nudges that rate by
+up to 0.5% to keep the player's buffer half full (dynamic rate control): it neither runs dry
+(crackle) nor fills up (lag). When it does run dry (the computer stalled, the game was held),
+it is padded back to half full with silence at once. Fast-forward (Tab) is silent, and M or
+`--mute` mutes it.
+
 ## Running
 
 ```bash
@@ -432,29 +458,57 @@ Arguments after `--`:
 | `--rom PATH` | Pokémon Emerald (US); required |
 | `--save PATH` | battery save (created if missing) |
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
-| `--3d` | start in the 3D view |
-| `--no-minimap` | hide the 2D minimap over the 3D view; F2 toggles |
-| `--portrait` | stack the view above the GBA screen (vertical video); F4 toggles |
+| `--2d` | start in the 2D view instead of the 3D one (the default); F3 toggles |
+| `--minimap` | show the 2D view as a minimap over the 3D view (off by default); F2 toggles |
+| `--landscape` | put the GBA screen beside the view, with room for the status panel, instead of under it (the portrait layout, the default); F4 toggles |
+| `--touch` | show the on-screen buttons (they come on by themselves on a touch screen, or at the first touch) |
 | `--debug` | show the debug overlays: NPC id labels in both views and the status panel beside the GBA screen (landscape only); F1 toggles. Off by default, so screenshots and recordings stay clean |
+| `--mute` | start with the sound off; M toggles |
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
-| `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds buttons like the keyboard, the rest are intents (scripting, tests) |
+| `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds GBA buttons (a, b, l, r, start, select, up, down, left, right), the rest are intents (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |
 
 Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
-Select, A/S are L/R, all passed straight to the game. Right-click an NPC or tile next to
-the player to talk to it, Space advances text, 0–9 answers a menu, Tab toggles 4× speed,
-F3 switches 2D/3D, F2 hides the 3D view's minimap, F4 switches the portrait layout, F1 shows
-the debug overlays, and the mouse wheel zooms the 3D camera.
+Select, A/S are L/R, all passed straight to the game. Space advances text, 0–9 answers a menu, Tab toggles 4× speed
+(silent while it lasts), M mutes the sound,
+F3 switches 2D/3D, F2 shows or hides the 3D view's minimap, F4 switches between the portrait and landscape layouts, F1 shows
+the debug overlays, and the mouse wheel zooms the 3D camera. There are no mouse controls.
+
+### Input
+
+`ButtonInput` (in `GameSession::input`) turns every device into the GBA's ten buttons and
+merges them each physics tick into the raw input the game gets: the keyboard (only while
+the window has focus), every connected gamepad, the touch buttons and a script's `hold:`.
+The bindings are tables in `button_input.cpp`:
+
+| GBA | Keyboard | Gamepad (Godot's SDL names) |
+|---|---|---|
+| D-pad | arrows | D-pad or left stick |
+| A / B | Z / X | bottom / right face button (A / B on an Xbox pad) |
+| L / R | A / S | shoulders or triggers |
+| Start / Select | Enter / Backspace | Start / Back |
+
+The buttons are the GBA's, so nothing in it is a particular game's.
+
+`TouchControls` draws a D-pad, A, B, L, R, Start and Select, and a 2D/3D button (there is no
+F3 on a phone). It shows by itself when Godot finds a touch screen (or at the first touch, or
+with `--touch`). It takes several fingers at once (walk and hold B to run); a finger on the
+D-pad steers by angle, with the diagonals in the 30° between two directions, and a finger on
+a button can slide to another one. With touch on, the layout follows the screen's shape: held
+upright, the portrait layout (the view over the GBA screen) with the buttons in a panel
+underneath, a third of the height at least; turned sideways, the view alone with the buttons
+over it, see-through and kept to the sides (no minimap in the 3D view there: the buttons need
+its corner). In battles and menus the GBA screen covers the view as usual.
 
 Headless screenshot. `--fixed-fps 60` gives one physics tick per drawn frame, and with
 `--seed` the same run gives the same picture:
 
 ```bash
 xvfb-run -a godot --fixed-fps 60 --path godot --rendering-driver opengl3 -- \
-    --rom build/emerald.gba --state STATE.ss1 --3d --frames 200 --seed 1 \
+    --rom build/emerald.gba --state STATE.ss1 --frames 200 --seed 1 \
     --intents "hold:right,40" --screenshot out.png
 ```
 
@@ -464,10 +518,11 @@ converts it to MP4 with ffmpeg (default `recordings/gba3d-DATE.mp4`). Close the 
 stop. The video is 1080x1440 while the window is 540x720: Movie Maker takes its size from the
 `.movie` overrides in `project.godot`, not from the window, so any `--write-movie` run records
 at that size. Recording renders every frame, so play may run slower than real time; the video
-doesn't. There is no sound yet.
+doesn't. The game's sound is in the video too (AAC); Movie Maker mixes it frame by frame,
+so it stays in step with the picture. `--mute` records a silent track.
 
 ```bash
-tools/record.sh clip.mp4 --save emerald.sav --no-minimap
+tools/record.sh clip.mp4 --save emerald.sav --minimap
 tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40"   # scripted, quits at the end
 ```
 
@@ -478,9 +533,13 @@ tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40
   and 3D, inside Brendan's house in 3D, Route 101's grass, a ledge jump (a couple of shadow
   pixels apart), the start menu, a sign's text, the save dialog with its yes/no box and info
   window (also with `--window-frame`), a wild battle's flashes and slice transition, and the
-  portrait, no-minimap, zoom and player-model options.
-- Not checked in the C++ client: the keyboard and mouse by hand (clicking the windows,
-  right-click to talk, F2-F5/F9, Tab), which screenshots don't cover.
+  portrait, no-minimap, zoom and player-model options (since then portrait, 3D and no minimap
+  became the defaults: `--landscape`, `--2d` and `--minimap` turn them off).
+- Not checked in the C++ client: the keyboard by hand (F2-F5/F9, Tab), which screenshots
+  don't cover.
+- Touch: checked in headless Chromium emulating a Pixel 7 (touch, devicePixelRatio 1 and
+  2.625): the buttons show by themselves, taps on A advance the title and intro, and the D-pad
+  and B held together light both. Not tried on a real phone, and gamepads not tried at all.
 - The bridge under it is tested against the ROM (`make test`, `native/tests/rom_tests.cpp`).
-- Not done: audio, native battle UI and the screens behind the start menu, models for
+- Not done: native battle UI and the screens behind the start menu, models for
   buildings outside Littleroot, and models for NPCs outside Littleroot (they are capsules).

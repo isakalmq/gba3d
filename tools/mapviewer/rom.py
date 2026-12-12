@@ -14,7 +14,9 @@ BASE = 0x08000000
 DATA_JSON = Path(__file__).resolve().parents[2] / "native/data/bpee.json"
 
 METATILE_MASK, COLLISION_MASK, ELEVATION_SHIFT = 0x03FF, 0x0C00, 12
-METATILES_IN_PRIMARY = 512
+# the game's tile table (native/data/tiles_<game>.json, docs/game-data.md): where a map's
+# metatile ids switch from the primary tileset to the secondary
+METATILES_IN_PRIMARY = json.loads((DATA_JSON.parent / "tiles_bpee.json").read_text(encoding="utf-8"))["metatiles"]["primary"]
 NUM_PALS_IN_PRIMARY = 6
 METATILE_PX = 16
 
@@ -39,6 +41,10 @@ class GameData:
         self.map_types: dict[str, int] = d.get("map_types", {})
         # struct Tileset addresses by symbol (gTileset_General); older bpee.json lacks them
         self._tileset_names = {addr: name for name, addr in d.get("tilesets", {}).items()}
+        # what the game's behaviors mean (tiles_<game>.json beside it): MB_JUMP_SOUTH -> ledge_s
+        tiles = Path(path).parent / f"tiles_{Path(path).stem}.json"
+        self.tile_classes: dict[str, str] = (json.loads(tiles.read_text(encoding="utf-8"))["behaviors"]
+                                             if tiles.exists() else {})
 
     def tileset_name(self, addr: int) -> str:
         """A tileset's symbol (gTileset_Fallarbor), or its address as 0x0833ABCD if unknown."""

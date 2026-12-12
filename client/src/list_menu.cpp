@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-#include <godot_cpp/classes/input_event_mouse_button.hpp>
 
 #include "game_session.hpp"
 
@@ -25,15 +24,6 @@ void ListMenu::_process(double) {
     if (!menu_) return;
     update_style();
     queue_redraw();
-}
-
-bool ListMenu::_has_point(const Vector2& point) const { return is_visible() && box_.has_point(point); }
-
-void ListMenu::_gui_input(const Ref<InputEvent>& event) {
-    Ref<InputEventMouseButton> mb = event;
-    if (!menu_ || mb.is_null() || !mb->is_pressed() || mb->get_button_index() != MOUSE_BUTTON_LEFT) return;
-    session->submit(emerald::Intent::choose(menu_->min + choice_at(box_, mb->get_position(), static_cast<int>(menu_->items.size()))));
-    accept_event();
 }
 
 void ListMenu::_draw() {

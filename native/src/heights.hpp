@@ -41,7 +41,17 @@ struct TerrainStyle {
 struct GroundClass {
     std::string name;
     Colour colour;
+    bool fill_last = false;   // only fills ground the others can't reach (water: a tree by a pond stands on the grass)
+    bool unknown = false;     // not ground ("covered", "none"): filled in like a quarter with no class
 };
+
+/// Fill in unknown ground: `cells` is a w x h grid (row-major) of ground classes, indices
+/// into `classes`, -1 (or a class marked unknown) where the ground isn't known, such as past
+/// a map's edge where no map is connected. Like tools/heights/grounds.py's resolve(): in
+/// rings outward from the known cells, each takes the commonest class among its four
+/// neighbours (ties to the class whose name sorts first), the fill_last classes only where
+/// the others can't reach. Cells with no known ground anywhere stay -1.
+void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes);
 
 struct MapHeights {
     struct Connection {
@@ -86,11 +96,11 @@ public:
     const MapHeights* map(const std::string& name) const;
 
     /// The height of tile (x, y), in map coordinates of `map` and in its scale. Past the
-    /// map's edge it reads the map connected on that side, as far as that map reaches (the
-    /// game copies its edge into the map buffer, G::MapOffset tiles deep), shifted into this
-    /// map's scale: each map has its own, and only neighbours agree (so it can be below 0). Nothing for a map without heights, or
-    /// a tile no map covers (the corners past two edges, or beyond a side without a
-    /// connection).
+    /// map's edge it reads the map connected on that side, and past that one the map
+    /// connected to it (the 3D view draws further than the game's map buffer reaches,
+    /// GridReader::widen), shifted into this map's scale: each map has its own, and only
+    /// neighbours agree (so it can be below 0). Nothing for a map without heights, or a tile
+    /// no map covers (beyond a side without a connection).
     std::optional<int> at(const std::string& map, int x, int y) const;
     /// The terrain style of tile (x, y) (an index into styles), found the same way.
     std::optional<int> style_at(const std::string& map, int x, int y) const;
@@ -108,6 +118,7 @@ private:
         int x, y, shift;
     };
     std::optional<Resolved> resolve(const std::string& map, int x, int y) const;
+    std::optional<Resolved> resolve(const MapHeights& map, int x, int y, int hops) const;
 };
 
 }  // namespace emerald

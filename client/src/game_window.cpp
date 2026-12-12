@@ -28,8 +28,7 @@ Ref<Font> window_font() {
 
 void GameWindow::_ready() {
     set_anchors_preset(PRESET_FULL_RECT);
-    set_mouse_filter(MOUSE_FILTER_STOP);
-    set_default_cursor_shape(CURSOR_POINTING_HAND);
+    set_mouse_filter(MOUSE_FILTER_IGNORE);
     set_visible(false);
     font_ = window_font();
 }
@@ -74,10 +73,6 @@ void GameWindow::draw_choices(Rect2 box, const std::vector<std::string>& items, 
     for (size_t i = 0; i < items.size(); i++) draw_text(items[i], at + Vector2(choice_text_x(), i * line_height_));
     if (cursor >= 0 && cursor < static_cast<int>(items.size()))
         draw_triangle(at + Vector2(cursor_x(), (cursor + 0.5f) * line_height_), font_size_ * 0.3f, false, style_->ink);
-}
-
-int GameWindow::choice_at(Rect2 box, Vector2 p, int count) const {
-    return std::clamp(static_cast<int>((p.y - box.position.y - pad().y) / line_height_), 0, std::max(0, count - 1));
 }
 
 void GameWindow::draw_text(const std::string& line, Vector2 top_left) {

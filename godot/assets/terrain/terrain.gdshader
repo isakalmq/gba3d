@@ -18,7 +18,7 @@ void vertex() {
 #include "res://assets/terrain/ground.gdshaderinc"
 
 void fragment() {
-	vec3 p = world_pos;
+	vec3 p = world_pos + world_offset;
 	float shape = attrs.x;
 	float detail = max(attrs.y, 0.5);
 	float bands = attrs.z > 0.0 ? attrs.z : 3.0;
@@ -27,7 +27,7 @@ void fragment() {
 	vec3 base = COLOR.rgb;
 	float k = 1.0;
 	if (shape < -0.5) {
-		base = ground_detail(base, p, NORMAL, mat3(VIEW_MATRIX));
+		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
 	} else if (shape < 0.5) {
 		// creased: crevices running down the rock, thin and dark, with grain between
 		float s = fbm(vec3(p.x * detail * 2.5, p.y * detail * 0.35, p.z * detail * 2.5));

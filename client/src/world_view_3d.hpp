@@ -10,8 +10,7 @@
 // Rooms with a room
 // file (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are animated Quaternius characters (CC0)
-// chosen by sprite in characters.cpp, or capsules for sprites without one. Right-click an
-// adjacent NPC or tile to interact. Tiles come from the map grid (rebuilt when the host's
+// chosen by sprite in characters.cpp, or capsules for sprites without one. Tiles come from the map grid (rebuilt when the host's
 // grid version changes), people from Presentation tracks.
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
@@ -96,6 +95,8 @@ private:
     const Model* model(const std::string& name);
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
     void build_room(const struct RoomFile& room);
+    /// Builds the world around the session's live grid (widened with the connected maps).
+    void build_world(const emerald::MapGrid& live);
     void rebuild(const emerald::MapGrid& grid, const std::string& map_name);
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount);
     /// What the object rides (a model under assets/: the player's bike), or nothing.
@@ -120,6 +121,14 @@ private:
     /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
     std::string heights_map_;
     std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
+    std::optional<emerald::GridReader> reader_;     // widens the live grid (build_world)
+    /// Where map coordinates (0, 0) of the map built last (built_map_: group, num) lie in a
+    /// world that carries on across connections; props are seeded in world coordinates.
+    std::pair<int, int> origin_{0, 0};
+    std::pair<int, int> built_map_{-1, -1};
+    std::string built_map_name_;
+    /// Where height 0 of the built map's heights lies in that world, in world units.
+    float origin_height_ = 0;
     godot::Ref<godot::ShaderMaterial> terrain_material_;   // the terrain's (assets/terrain)
     /// The ground's look for models standing in it (assets/terrain/ground.gdshader), and
     /// the ground colours it reads, one texel per quarter tile of the terrain's region.

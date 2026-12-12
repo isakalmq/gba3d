@@ -1,0 +1,123 @@
+#!/usr/bin/env python3
+"""Assembles the GitHub Pages site: main's web build at the root, each open PR's at pr-N/.
+
+    pages_site.py OUT [--main-build DIR] [--pr N [--pr-build DIR]]
+
+Pages (with "GitHub Actions" as its source) replaces the whole site on every deploy, so each
+deploy puts it together again from the builds the CI runs keep as artifacts:
+
+- the root: `gba3d-web` from the newest successful push run on main, or DIR when this run is
+  main's (it has passed its tests, or it wouldn't deploy);
+- pr-N/: `gba3d-web-preview` from the newest run on each open PR's branch (PRs from forks
+  have no previews), or DIR for the PR whose run this is (its artifact is in this run).
+
+A Pages site may hold 1 GB, and a build is about 100 MB, so the most recently updated PRs
+come first and the rest are left out. Writes `previews` and `left_out` (space-separated PR
+numbers) to $GITHUB_OUTPUT. Needs `gh` with GH_TOKEN and GITHUB_REPOSITORY.
+"""
+import argparse
+import io
+import json
+import os
+import shutil
+import subprocess
+import sys
+import zipfile
+from pathlib import Path
+
+BUDGET = 900 * 1024 * 1024  # leaves room under the 1 GB limit
+REPO = os.environ["GITHUB_REPOSITORY"]
+
+
+def api(path):
+    return json.loads(subprocess.run(["gh", "api", path], check=True, capture_output=True).stdout)
+
+
+def api_bytes(path):
+    return subprocess.run(["gh", "api", path], check=True, capture_output=True).stdout
+
+
+def artifacts(name):
+    """Unexpired artifacts with this name, newest first."""
+    out, page = [], 1
+    while True:
+        got = api(f"repos/{REPO}/actions/artifacts?name={name}&per_page=100&page={page}")["artifacts"]
+        out += [a for a in got if not a["expired"]]
+        if len(got) < 100:
+            break
+        page += 1
+    return sorted(out, key=lambda a: a["created_at"], reverse=True)
+
+
+def unpack(artifact, dest):
+    dest.mkdir(parents=True, exist_ok=True)
+    with zipfile.ZipFile(io.BytesIO(api_bytes(f"repos/{REPO}/actions/artifacts/{artifact['id']}/zip"))) as z:
+        z.extractall(dest)
+
+
+def size(path):
+    return sum(f.stat().st_size for f in path.rglob("*") if f.is_file())
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    ap.add_argument("out", type=Path)
+    ap.add_argument("--main-build", type=Path)
+    ap.add_argument("--pr", type=int)
+    ap.add_argument("--pr-build", type=Path)
+    args = ap.parse_args()
+    out = args.out
+    shutil.rmtree(out, ignore_errors=True)
+    out.mkdir(parents=True)
+
+    # main: the newest build whose run passed (the one main deployed)
+    if args.main_build:
+        shutil.copytree(args.main_build, out, dirs_exist_ok=True)
+        print("main: this run")
+    for a in [] if args.main_build else artifacts("gba3d-web"):
+        run = a["workflow_run"]
+        if run.get("head_branch") != "main":
+            continue
+        if api(f"repos/{REPO}/actions/runs/{run['id']}")["conclusion"] == "success":
+            print(f"main: run {run['id']} ({run['head_sha'][:7]})")
+            unpack(a, out)
+            break
+    else:
+        if not args.main_build:
+            sys.exit("pages_site: no build of main to put at the root (has a push run on main passed in the last 90 days?)")
+    used = size(out)
+
+    previews = artifacts("gba3d-web-preview")
+    prs = [p for p in api(f"repos/{REPO}/pulls?state=open&per_page=100")
+           if p["head"]["repo"] and p["head"]["repo"]["full_name"] == REPO]
+    prs.sort(key=lambda p: p["updated_at"], reverse=True)
+    if args.pr and not any(p["number"] == args.pr for p in prs):
+        prs.insert(0, {"number": args.pr, "head": {"ref": None}})
+    shown, left_out = [], []
+    for pr in prs:
+        n = pr["number"]
+        dest = out / f"pr-{n}"
+        if n == args.pr and args.pr_build:
+            shutil.copytree(args.pr_build, dest)
+        else:
+            a = next((a for a in previews if a["workflow_run"].get("head_branch") == pr["head"]["ref"]), None)
+            if not a:
+                print(f"pr-{n}: no preview build")
+                continue
+            unpack(a, dest)
+        if used + size(dest) > BUDGET:
+            shutil.rmtree(dest)
+            left_out.append(n)
+            print(f"pr-{n}: left out, the site would pass {BUDGET >> 20} MB")
+            continue
+        used += size(dest)
+        shown.append(n)
+        print(f"pr-{n}: added")
+    print(f"site: {used >> 20} MB")
+    if "GITHUB_OUTPUT" in os.environ:
+        with open(os.environ["GITHUB_OUTPUT"], "a") as f:
+            f.write(f"previews={' '.join(map(str, shown))}\nleft_out={' '.join(map(str, left_out))}\n")
+
+
+if __name__ == "__main__":
+    main()
