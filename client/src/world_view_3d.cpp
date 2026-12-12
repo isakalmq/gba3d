@@ -6,7 +6,6 @@
 #include <set>
 #include <vector>
 
-#include <nlohmann/json.hpp>
 
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/box_mesh.hpp>
@@ -29,6 +28,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "character_model.hpp"
+#include "json_read.hpp"
 #include "game_session.hpp"
 #include "map_features.hpp"
 #include "map_view_2d.hpp"
@@ -265,29 +265,30 @@ namespace {
 std::optional<RoomFile> load_room(const std::string& map) {
     String path = String(InteriorAssets) + "rooms/" + gstr(map) + ".json";
     if (!FileAccess::file_exists(path)) return std::nullopt;
-    try {
-        auto j = nlohmann::json::parse(FileAccess::get_file_as_string(path).utf8().get_data());
-        RoomFile room;
-        room.map = j.value("map", "");
-        const auto pieces = j.value("pieces", nlohmann::json::array());
-        for (const auto& p : pieces) {
-            RoomPiece piece;
-            piece.name = p.at("name").get<std::string>();
-            const auto& pos = p.at("position");
-            piece.position = Vector3(pos.at(0).get<float>(), pos.at(1).get<float>(), pos.at(2).get<float>());
-            piece.yaw = p.value("yaw", 0.f);
-            piece.scale = p.value("scale", 1.f);
-            room.pieces.push_back(std::move(piece));
-        }
-        if (j.contains("floor_shade") && j["floor_shade"].is_object()) {
-            const auto& fs = j["floor_shade"];
-            room.floor_shade = FloorShade{fs.value("image", ""), fs.value("rect", std::vector<float>{}), fs.value("height", 0.f)};
-        }
-        return room;
-    } catch (const nlohmann::json::exception& e) {
-        UtilityFunctions::push_warning("room file ", path, ": ", e.what());
+    namespace J = json_read;
+    auto j = J::parse(FileAccess::get_file_as_string(path).utf8().get_data());
+    if (!j.is_object()) {
+        UtilityFunctions::push_warning("room file ", path, ": not a JSON object");
         return std::nullopt;
     }
+    RoomFile room;
+    room.map = J::string(j, "map", "");
+    for (const auto& p : J::array(j, "pieces")) {
+        RoomPiece piece;
+        piece.name = J::string(p, "name", "");
+        auto pos = J::numbers(p, "position");
+        if (piece.name.empty() || pos.size() != 3) {
+            UtilityFunctions::push_warning("room file ", path, ": a piece needs a name and a position [x, y, z]");
+            return std::nullopt;
+        }
+        piece.position = Vector3(pos[0], pos[1], pos[2]);
+        piece.yaw = J::number(p, "yaw", 0.f);
+        piece.scale = J::number(p, "scale", 1.f);
+        room.pieces.push_back(std::move(piece));
+    }
+    if (const auto& fs = J::field(j, "floor_shade"); fs.is_object())
+        room.floor_shade = FloorShade{J::string(fs, "image", ""), J::numbers(fs, "rect"), J::number(fs, "height", 0.f)};
+    return room;
 }
 
 }  // namespace
@@ -422,7 +423,14 @@ void WorldView3D::build_world(const MapGrid& live) {
     const auto& s = session->snapshot();
     if (!reader_) reader_.emplace(GameSession::game_data());
     // the camera sees past the game's buffer: draw the connected maps on, from the ROM
-    auto wide = reader_->widen(session->host().core(), live, s.map_group, s.map_num, WideDepth);
+    auto& core = session->host().core();
+    auto wide = reader_->widen(core, live, s.map_group, s.map_num, WideDepth);
+    // a read the ROM couldn't serve: draw the game's buffer alone, and don't let the failed
+    // read (the view's, not the game's) stop the game
+    if (!core.error().empty()) {
+        core.clear_error();
+        wide.reset();
+    }
     const MapGrid& grid = wide ? *wide : live;
     // walked across a connection: the world's origin moves with the maps, so what was drawn
     // from the last map is drawn the same from this one (map coords + origin_ stay put)

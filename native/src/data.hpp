@@ -76,7 +76,7 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(sItemStorage_OptionDescriptions) X(sMainMenuTexts) X(sMultichoiceLists) X(sPCNameStrings) \
     X(sPlayerPCMenuActions) X(sText_PokenavCallEllipsis) X(sTopMenuNumOptions) X(sTopMenuOptionOrder) \
     X(Task_FlyOut) X(Task_FlyIn) X(gSprites) X(SpriteCB_FlyBirdSwoopDown) \
-    X(Task_FieldMoveShowMonOutdoors) X(Task_FieldMoveShowMonIndoors)
+    X(Task_FieldMoveShowMonOutdoors) X(Task_FieldMoveShowMonIndoors) X(gMapGroups)
 
 /// The constants (struct layouts, offsets, flags, counts) the bridge reads, resolved the same way.
 #define EMERALD_CONSTANTS(X) \

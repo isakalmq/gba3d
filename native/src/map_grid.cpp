@@ -91,9 +91,8 @@ bool rom_pointer(uint32_t p) { return p >= 0x08000000 && p < 0x0A000000; }
 
 uint32_t GridReader::map_header(Memory& rom, int group, int num) const {
     if (group < 0 || num < 0) return 0;
-    auto it = d_.sym_sizes.find("gMapGroups");
-    uint32_t groups = d_.symbol("gMapGroups");
-    if (it != d_.sym_sizes.end() && it->second && static_cast<uint32_t>(group) >= it->second / 4) return 0;
+    uint32_t groups = d_.symbols.gMapGroups, size = d_.sizes.gMapGroups;
+    if (size && static_cast<uint32_t>(group) >= size / 4) return 0;
     uint32_t list = rom.u32(groups + 4 * static_cast<uint32_t>(group));
     if (!rom_pointer(list) || !d_.maps.contains({group, num})) return 0;
     uint32_t header = rom.u32(list + 4 * static_cast<uint32_t>(num));

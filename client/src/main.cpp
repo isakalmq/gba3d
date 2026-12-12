@@ -2,7 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
+#include <charconv>
+#include <optional>
 
 #include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/image.hpp>
@@ -70,6 +71,23 @@ std::vector<std::string> split(const std::string& s, char sep) {
 std::string trim(const std::string& s) {
     size_t a = s.find_first_not_of(" \t"), b = s.find_last_not_of(" \t");
     return a == std::string::npos ? "" : s.substr(a, b - a + 1);
+}
+
+/// A whole number or nothing (std::from_chars: no exceptions, which the web build can't catch).
+std::optional<long long> parse_int(const std::string& s) {
+    std::string t = trim(s);
+    long long v = 0;
+    auto [end, ec] = std::from_chars(t.data(), t.data() + t.size(), v);
+    if (ec != std::errc() || end != t.data() + t.size() || t.empty()) return std::nullopt;
+    return v;
+}
+
+std::optional<float> parse_float(const std::string& s) {
+    std::string t = trim(s);
+    float v = 0;
+    auto [end, ec] = std::from_chars(t.data(), t.data() + t.size(), v);
+    if (ec != std::errc() || end != t.data() + t.size() || t.empty()) return std::nullopt;
+    return v;
 }
 
 std::string arg(const std::map<std::string, std::string>& args, const std::string& key) {
@@ -147,18 +165,29 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
         if (args.contains("frames")) get_tree()->call_deferred("quit", 1);
         return;
     }
-    try {
-        if (args.contains("window-frame")) session_->window_frame_override = std::stoi(arg(args, "window-frame")) - 1;
+    {
+        bool bad = false;
+        auto int_arg = [&](const char* key) {
+            auto v = parse_int(arg(args, key));
+            bad |= !v;
+            return v.value_or(0);
+        };
+        if (args.contains("window-frame")) session_->window_frame_override = static_cast<int>(int_arg("window-frame")) - 1;
         if (args.contains("intents"))
             for (auto& s : split(arg(args, "intents"), ';'))
                 if (!trim(s).empty()) script_.push_back(trim(s));
-        if (args.contains("frames")) frames_left_ = std::stoi(arg(args, "frames"));
-        if (args.contains("zoom")) zoom_ = std::stof(arg(args, "zoom"));
-        if (args.contains("seed")) UtilityFunctions::seed(std::stoll(arg(args, "seed")));
-    } catch (const std::exception&) {
-        UtilityFunctions::printerr("bad command line value");
-        get_tree()->call_deferred("quit", 1);
-        return;
+        if (args.contains("frames")) frames_left_ = static_cast<int>(int_arg("frames"));
+        if (args.contains("zoom")) {
+            auto z = parse_float(arg(args, "zoom"));
+            bad |= !z;
+            if (z) zoom_ = *z;
+        }
+        if (args.contains("seed")) UtilityFunctions::seed(int_arg("seed"));
+        if (bad) {
+            UtilityFunctions::printerr("bad command line value");
+            get_tree()->call_deferred("quit", 1);
+            return;
+        }
     }
     screenshot_ = arg(args, "screenshot");
     player_model_ = arg(args, "player-model");
@@ -428,10 +457,8 @@ void Gba3dMain::_process(double) {
 }
 
 void Gba3dMain::_physics_process(double) {
-    try {
-        run_script();
-    } catch (const std::exception& e) {
-        UtilityFunctions::printerr(String::utf8(e.what()));
+    if (auto err = run_script(); !err.empty()) {
+        UtilityFunctions::printerr(String::utf8(err.c_str()));
         get_tree()->quit(1);
         return;
     }
@@ -443,27 +470,28 @@ void Gba3dMain::_physics_process(double) {
     }
 }
 
-void Gba3dMain::run_script() {
+std::string Gba3dMain::run_script() {
     if (script_hold_ > 0 && --script_hold_ == 0) session_->input.script = 0;
     if (script_wait_ > 0) {
         script_wait_--;
-        return;
+        return "";
     }
-    if (script_intent_ && !script_intent_->finished()) return;
+    if (script_intent_ && !script_intent_->finished()) return "";
     if (script_intent_) {
         UtilityFunctions::print(String::utf8(("[script] " + intents::describe(*script_intent_)).c_str()));
         script_intent_.reset();
     }
-    if (script_.empty()) return;
+    if (script_.empty()) return "";
     std::string cmd = script_.front();
     script_.pop_front();
     auto colon = cmd.find(':');
     std::string name = cmd.substr(0, colon), rest = colon == std::string::npos ? "" : cmd.substr(colon + 1);
-    auto button_set = [&](const std::string& names) {
+    std::string bad = "bad script command " + cmd;
+    auto button_set = [&](const std::string& names) -> std::optional<uint32_t> {
         uint32_t k = 0;
         for (const auto& b : split(names, '+')) {
             uint32_t bit = buttons::from_name(trim(b));
-            if (!bit) throw std::invalid_argument("unknown button " + b);
+            if (!bit) return std::nullopt;
             k |= bit;
         }
         return k;
@@ -472,17 +500,18 @@ void Gba3dMain::run_script() {
         // hold:BUTTONS,FRAMES  e.g. hold:right,40  hold:up+b,24  (raw input, like the keyboard)
         // press:BUTTONS[,FRAMES]  the same as an intent: e.g. press:l  press:a+r,4
         auto hp = split(rest, ',');
-        if (hp.empty() || hp.size() > 2 || (name == "hold" && hp.size() != 2))
-            throw std::invalid_argument("bad script command " + cmd);
-        uint32_t k = button_set(hp[0]);
-        int frames = hp.size() == 2 ? std::stoi(hp[1]) : 1;
+        if (hp.empty() || hp.size() > 2 || (name == "hold" && hp.size() != 2)) return bad;
+        auto k = button_set(hp[0]);
+        if (!k) return "unknown button in " + cmd;
+        auto frames = hp.size() == 2 ? parse_int(hp[1]) : std::optional<long long>(1);
+        if (!frames) return bad;
         if (name == "press") {
-            script_intent_ = session_->submit(emerald::Intent::press(k, frames));
-            return;
+            script_intent_ = session_->submit(emerald::Intent::press(*k, static_cast<int>(*frames)));
+            return "";
         }
-        session_->input.script = k;
-        script_hold_ = script_wait_ = frames;
-        return;
+        session_->input.script = *k;
+        script_hold_ = script_wait_ = static_cast<int>(*frames);
+        return "";
     }
     if (name == "face") {
         // face:up|down|left|right  turn without walking
@@ -491,29 +520,27 @@ void Gba3dMain::run_script() {
         for (auto [n, d] : dirs)
             if (trim(rest) == n) {
                 script_intent_ = session_->submit(emerald::Intent::face(d));
-                return;
+                return "";
             }
-        throw std::invalid_argument("bad script command " + cmd);
+        return bad;
     }
     std::vector<int> nums;
     if (!rest.empty())
-        for (auto& n : split(rest, ',')) nums.push_back(std::stoi(n));
-    auto need = [&](size_t n) {
-        if (nums.size() < n) throw std::invalid_argument("bad script command " + cmd);
-    };
-    if (name == "interact") {
-        need(1);
+        for (auto& n : split(rest, ',')) {
+            auto v = parse_int(n);
+            if (!v) return bad;
+            nums.push_back(static_cast<int>(*v));
+        }
+    if (name == "interact" && !nums.empty())
         script_intent_ = session_->submit(nums.size() == 1 ? emerald::Intent::interact(nums[0]) : emerald::Intent::interact_at(nums[0], nums[1]));
-    } else if (name == "text") script_intent_ = session_->submit(emerald::Intent::advance_text(true));
-    else if (name == "choose") {
-        need(1);
-        script_intent_ = session_->submit(emerald::Intent::choose(nums[0]));
-    } else if (name == "wait") {
-        need(1);
-        script_wait_ = nums[0];
-    } else if (name == "view3d") set_view(true);
+    else if (name == "text") script_intent_ = session_->submit(emerald::Intent::advance_text(true));
+    else if (name == "choose" && !nums.empty()) script_intent_ = session_->submit(emerald::Intent::choose(nums[0]));
+    else if (name == "wait" && !nums.empty()) script_wait_ = nums[0];
+    else if (name == "view3d") set_view(true);
     else if (name == "view2d") set_view(false);
-    else throw std::invalid_argument("unknown script command " + cmd);
+    else if (name == "interact" || name == "choose" || name == "wait") return bad;
+    else return "unknown script command " + cmd;
+    return "";
 }
 
 void Gba3dMain::finish() {

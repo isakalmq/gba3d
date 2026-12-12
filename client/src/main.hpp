@@ -71,7 +71,8 @@ protected:
 private:
     /// Opens the game from the command line's options (or the web launcher's ROM) and builds the UI.
     void start(std::map<std::string, std::string> args);
-    void run_script();
+    /// The next scripted step (--intents); empty, or what was wrong with it.
+    std::string run_script();
     void show_error(const std::string& error);
     void finish();
     void save_screenshot();

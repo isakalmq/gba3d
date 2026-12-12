@@ -178,7 +178,10 @@ bool flag(Memory& mem, const Data& d, uint32_t sb1, int f) {
 /// map's region map section name (GetMapNameGeneric), the player's name, the badge flags set,
 /// the Pokédex's caught count once the player has one, and the play time.
 SaveInfo read_save_info(Memory& mem, const Data& d, uint32_t sb1, uint32_t sb2) {
-    auto L = [&](const char* n) { return d.save_info_labels.at(n); };
+    auto L = [&](const char* n) {   // all four are there: Data::parse checks
+        auto it = d.save_info_labels.find(n);
+        return it != d.save_info_labels.end() ? it->second : std::string(n);
+    };
     SaveInfo info;
     int sec = mem.u8(d.symbols.gMapHeader + d.consts.MAPHEADER_REGION_MAP_SECTION);
     info.location = static_cast<size_t>(sec) < d.map_sections.size() ? d.map_sections[sec] : "";
@@ -793,7 +796,7 @@ std::string snapshot_json(const Snapshot& s) {
     j["fly"] = s.fly ? Json{{"phase", s.fly->phase}, {"step", s.fly->step}, {"bird", s.fly->bird}, {"birdX", s.fly->bird_x},
                             {"birdY", s.fly->bird_y}, {"rider", s.fly->rider}}
                      : Json(nullptr);
-    return j.dump();
+    return j.dump(-1, ' ', false, Json::error_handler_t::replace);   // never throws on bad UTF-8
 }
 
 }  // namespace emerald

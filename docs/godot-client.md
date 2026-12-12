@@ -80,10 +80,11 @@ Whether the player's step is a run comes from the snapshot's `PlayerInfo::runnin
 allowed, indoors for one.
 Any new view, such as real 3D models, reads the same tracks, so all views always agree.
 
-If the bridge throws while stepping (a read it can't make, say), `GameSession` stops
-stepping and keeps the last snapshot; the client then shows the GBA screen as it was with
-the error over it, and a `--frames` run quits with status 1. An exception never leaves a
-Godot callback, which would abort the process.
+If the bridge can't go on (a read it can't make, say), its step returns the error
+(`FrameResult::error`; nothing in the bridge throws while the game runs) and `GameSession`
+stops stepping and keeps the last snapshot; the client then shows the GBA screen as it was
+with the error over it, and a `--frames` run quits with status 1. A bad `--intents` command
+quits the same way.
 
 On a bike (`PlayerInfo::on_bike`) the 3D player rides the bike model
 (`godot/assets/overworld/bike.glb`, `tools/blender/overworld/bike.py`): `CharacterModel`

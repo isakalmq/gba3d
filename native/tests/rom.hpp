@@ -3,6 +3,7 @@
 #pragma once
 
 #include <cstdint>
+#include <stdexcept>
 #include <functional>
 #include <memory>
 #include <optional>
@@ -47,7 +48,13 @@ public:
     const MapGrid& grid() const;
     std::shared_ptr<const MapGrid> grid_ptr() const { return host_->grid(); }
 
-    FrameResult step(std::optional<uint32_t> keys = std::nullopt) { return host_->step(keys); }
+    /// A frame; a frame the host couldn't read fails the test (by throwing, which only the
+    /// tests do).
+    FrameResult step(std::optional<uint32_t> keys = std::nullopt) {
+        auto r = host_->step(keys);
+        if (!r.error.empty()) throw std::runtime_error("the host stopped: " + r.error);
+        return r;
+    }
     std::shared_ptr<Intent> submit(Intent it) { return host_->submit(std::move(it)); }
     /// Submit and step until the intent finishes (cancelled after max_frames).
     std::shared_ptr<Intent> run_intent(Intent it, int max_frames = 3000);

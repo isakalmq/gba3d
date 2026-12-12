@@ -120,6 +120,25 @@ last snapshot stands (with the new frame number). After 30 unfinished frames in 
 host reads anyway, so a game that never looks finished can't freeze the client.
 `native/tests/core_tests.cpp` checks the mGBA timing this relies on with a tiny hand-assembled ROM.
 
+### Errors are values
+
+Nothing between a frame and its snapshot throws, because the web build can't catch C++
+exceptions (a throw aborts the page; [web.md](web.md)). A read the memory can't serve (an
+address outside the regions it has) gives zeros and is kept as `Memory::error()`; the host
+checks it once a frame, drops a snapshot read with a failed read in it, and stops: every
+later `step()` returns the last good snapshot with `FrameResult::error` set, and
+`Host::error()` says why. The same goes for starting: the wrong game (the ROM's game code
+against the data's), or a memory region mGBA lacks, is `Host::error()` before the first
+frame. `Host::reset()` after loading a savestate returns the error, if the state can't be read.
+The client shows the error and stops stepping. `gh_open` returns NULL (a missing ROM, a save
+it can't open), and the client's own file reading (savestates, window styles, room files)
+returns errors too.
+
+The parsers of the compiled-in game data (`Data::parse`, `Heights`, `Tiles`, `ObjectMap`) and
+the name lookups (`Data::symbol`, `constant`...) still throw on what they can't read, but
+only ever run on the data built into the library, which `make test` parses; the code that
+runs each frame reads the fields resolved at startup (`Data::symbols`, `sizes`, `consts`).
+
 ## Modes
 
 Every snapshot has exactly one mode. It decides which intents are accepted, and a

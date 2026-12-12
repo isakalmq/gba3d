@@ -308,7 +308,7 @@ void RomLauncher::_unhandled_input(const Ref<InputEvent>& event) {
 void RomLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
     if (started_) return;
     // The cartridge header's game code (0xAC, 4 bytes) is the same place on every GBA ROM.
-    // Checked here because the web build can't catch the bridge's exception for a wrong ROM.
+    // Checked here so the player hears before the game starts (the host would refuse it too).
     const std::string& want = GameSession::game_data().game_code;
     std::string code = bytes.size() >= 0xB0 ? std::string(reinterpret_cast<const char*>(bytes.ptr()) + 0xAC, 4) : "";
     if (code != want) {
