@@ -66,6 +66,8 @@ protected:
     static void _bind_methods();
 
 private:
+    /// Opens the game from the command line's options (or the web launcher's ROM) and builds the UI.
+    void start(std::map<std::string, std::string> args);
     void run_script();
     void show_error(const std::string& error);
     void finish();

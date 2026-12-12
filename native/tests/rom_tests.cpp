@@ -4,7 +4,9 @@
 // Each test starts from a state reached by playing a new game (rom_states; the first run
 // builds and caches them, which takes a minute or two). Expected positions, sizes and texts
 // come from the pokeemerald decomp's map data, not from what the bridge reports.
+#include <fstream>
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -376,6 +378,29 @@ TEST_CASE("running only where the game allows it") {
     play.walk_to(5, 7);
     play.face(keys::Right);
     CHECK(time_one_step(host, keys::B) == std::pair{16, false});
+}
+
+TEST_CASE("a step says how many frames it takes") {
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    play.walk_to(8, 11);
+    play.face(keys::Right);
+    // MOVEMENT_ACTION_PLAYER_RUN_* (MOVE_SPEED_FAST_1: sStepTimes 8), WALK_NORMAL_* (16)
+    for (auto [extra, frames] : {std::pair{keys::B, 8}, std::pair{0u, 16}}) {
+        std::vector<int> seen;
+        int x = pos(host).first;
+        for (int i = 0; i < 60 && seen.size() < 2; i++) {
+            host.step(keys::Right | extra);
+            if (pos(host).first != x) {
+                x = pos(host).first;
+                seen.push_back(player_object(host.s()).step_frames);
+            }
+        }
+        for (int i = 0; i < 30; i++) host.step(0);
+        CHECK(seen == std::vector<int>{frames, frames});
+        CHECK(player_object(host.s()).step_frames == 0);   // standing
+    }
 }
 
 TEST_CASE("walking north crosses the map connection") {
@@ -776,6 +801,130 @@ TEST_CASE("a ledge jump moves like the game, and only one way") {
 
 // -- Oldale -------------------------------------------------------------------------------------
 
+TEST_CASE("a call on the PokéNav is read as a call") {
+    // Match Call needs the PokéNav and trainers registered in it, hours into the game: the
+    // finished game has both. The game calls by itself (TryStartMatchCall) outdoors, on a
+    // step every so often, a third of the time.
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    REQUIRE(host.s().mode == Mode::Overworld);
+
+    // walk back and forth between two tiles with no encounters
+    auto quiet = [&](int x, int y) {
+        return defined_at(host.grid(), x, y) && collision_at(host.grid(), x, y) == 0 &&
+               !host.data().encounter.contains(behavior_at(host.grid(), x, y));
+    };
+    Pos a = pos(host), b = a;
+    for (auto [dx, dy] : {Pos{-1, 0}, Pos{1, 0}, Pos{0, -1}})
+        if (quiet(a.first + dx, a.second + dy)) {
+            b = {a.first + dx, a.second + dy};
+            break;
+        }
+    REQUIRE(b != a);
+    // a step's check comes once per ten minutes on the game's clock, so try each from the
+    // same moment, some frames later each time (the game draws a random number every frame)
+    auto start = host.save_state();
+    std::vector<std::shared_ptr<const Snapshot>> call;
+    for (int attempt = 0; attempt < 60 && call.empty(); attempt++) {
+        host.load_state(start);
+        for (int f = 0; f < attempt * 3; f++) host.step(0);
+        for (int step = 0; step < 12 && call.empty(); step++) {
+            Pos target = pos(host) == a ? b : a;
+            uint32_t key = target.first > pos(host).first    ? keys::Right
+                           : target.first < pos(host).first  ? keys::Left
+                           : target.second > pos(host).second ? keys::Down
+                                                              : keys::Up;
+            for (int f = 0; f < 24; f++) {
+                auto r = host.step(host.s().mode == Mode::Overworld ? key : 0);
+                if (r.snapshot->text && r.snapshot->text->kind == "call") {
+                    call.push_back(r.snapshot);
+                    break;
+                }
+            }
+        }
+    }
+    REQUIRE_FALSE(call.empty());
+    host.step(0);
+    // the "………………" first (sText_PokenavCallEllipsis), a character at a time, then a page prompt
+    for (int i = 0; i < 600 && host.s().text && host.s().text->full.starts_with("…"); i++) {
+        call.push_back(host.snapshot());
+        if (host.s().text->waiting) host.step(keys::A), host.step(0);
+        else host.step(0);
+    }
+    for (auto& s : call) {
+        CHECK(s->mode == Mode::Script);
+        REQUIRE(s->text);
+        CHECK(s->text->kind == "call");
+        CHECK(s->text->full == "………………\n\n");
+        CHECK(s->text->full.starts_with(s->text->shown));
+    }
+    CHECK(call.front()->text->shown.empty());
+    CHECK(std::any_of(call.begin(), call.end(), [](auto& s) { return s->text->waiting; }));
+    // then the caller's message, which waits for A at the end and the call hangs up
+    REQUIRE(host.s().text);
+    CHECK(host.s().text->kind == "call");
+    // SelectMatchCallMessage's for whichever registered trainer called: some words of its own
+    CHECK(host.s().text->full.size() > 20);
+    CHECK(host.s().text->full != "………………\n\n");
+    CHECK(host.s().mode == Mode::Script);
+    auto hang_up = host.run_intent(Intent::advance_text(true), 3000);
+    CHECK(hang_up->status == IntentStatus::Done);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->mode == Mode::Overworld; }, 300));
+    CHECK_FALSE(host.s().text);
+}
+
+TEST_CASE("entering a map slides its name in and out at the top") {
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    CHECK_FALSE(host.s().map_popup);
+    play.walk_to(10, 0);
+    // walking across the connection: Route 101's name (region_map_sections.json), on wood
+    // (sMapSectionToThemeId), slid down 2 of 40 pixels a frame, held, and slid back up
+    std::vector<std::optional<MapPopup>> seen;
+    bool crossed = false;
+    for (int i = 0; i < 400; i++) {
+        host.step(crossed ? 0 : keys::Up);
+        crossed |= host.s().map_name == "ROUTE101";
+        if (crossed) seen.push_back(host.s().map_popup);
+    }
+    REQUIRE(crossed);
+    auto first = std::find_if(seen.begin(), seen.end(), [](auto& p) { return p.has_value(); });
+    REQUIRE(first != seen.end());
+    auto end = std::find_if(first, seen.end(), [](auto& p) { return !p.has_value(); });
+    REQUIRE(end != seen.end());   // gone again before the frames ran out
+    CHECK(std::none_of(end, seen.end(), [](auto& p) { return p.has_value(); }));
+    std::vector<float> shown;
+    for (auto it = first; it != end; ++it) {
+        CHECK((*it)->name == "ROUTE 101");
+        CHECK((*it)->theme == "wood");
+        shown.push_back((*it)->shown);
+    }
+    auto top = std::max_element(shown.begin(), shown.end());
+    CHECK(*top == doctest::Approx(1.0));
+    CHECK(std::is_sorted(shown.begin(), top + 1));
+    CHECK(std::is_sorted(top, shown.end(), std::greater<float>()));
+    CHECK(shown.front() == 0.f);   // printed, still above the screen
+    CHECK(shown.back() <= doctest::Approx(2 / 40.0));
+    auto held = std::count_if(shown.begin(), shown.end(), [](float f) { return f == 1.f; });
+    CHECK(held >= 120);   // STATE_WAIT: two seconds
+    CHECK(held <= 122);
+    auto sliding = std::count_if(shown.begin(), shown.end(), [](float f) { return f > 0 && f < 1; });
+    CHECK(sliding == 2 * 19);   // 2 pixels a frame, in and out
+
+    // a building with show_map_name false has none; coming back out names the town
+    play.cross(keys::Up, "OLDALE_TOWN");
+    play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
+    bool popup = false;
+    for (int i = 0; i < 200; i++) popup |= host.step().snapshot->map_popup.has_value();
+    CHECK_FALSE(popup);
+    play.warp(7, 8, keys::Down, "OLDALE_TOWN");
+    std::string name;
+    for (int i = 0; i < 200 && name.empty(); i++)
+        if (auto& p = host.step().snapshot->map_popup) name = p->name;
+    CHECK(name == "OLDALE TOWN");
+}
+
 TEST_CASE("map features find Oldale's buildings") {
     auto hp = open(State::RunningShoes);
     auto& host = *hp;
@@ -802,6 +951,78 @@ TEST_CASE("the Pokémon Center has its own room") {
                       [](auto& o) { return o.gfx == "NURSE" && o.x == 7 && o.y == 2; }));
     CHECK(behavior_at(host.grid(), 6, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
     CHECK(collision_at(host.grid(), 7, 3) == 1);   // the counter
+}
+
+TEST_CASE("the PC's menus are read with their labels") {
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    play.cross(keys::Up, "ROUTE101");
+    play.cross(keys::Up, "OLDALE_TOWN");
+    play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
+    // the PC is the counter tile with MB_PC (the layout's metatile)
+    std::optional<Pos> pc;
+    for (int y = 0; y < 9 && !pc; y++)
+        for (int x = 0; x < 14 && !pc; x++)
+            if (behavior_at(host.grid(), x, y) == host.data().behavior("MB_PC")) pc = Pos{x, y};
+    REQUIRE(pc);
+    play.walk_to(pc->first, pc->second + 1);
+    auto use = host.run_intent(Intent::interact_at(pc->first, pc->second));
+    REQUIRE(use->status == IntentStatus::Done);
+    auto text_until_menu = [&](const std::string& kind) {
+        host.run_intent(Intent::advance_text(true));
+        REQUIRE(host.run_until([&](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == kind; }, 300));
+        for (int i = 0; i < 10; i++) host.step();   // let the menu take input
+        return *host.s().menu;
+    };
+    auto check_window = [](const MenuInfo& m) {
+        CHECK(m.left >= 0);
+        CHECK(m.top >= 0);
+        CHECK(m.left + m.width <= 30);
+        CHECK(m.top + m.height <= 20);
+        CHECK(m.height == 2 * static_cast<int>(m.items.size()));   // a line is 2 tiles
+    };
+    std::string player = player_name(host);
+
+    // "Which PC should be accessed?" (data/scripts/pc.inc), CreatePCMultichoice's list
+    auto which = text_until_menu("multichoice");
+    CHECK(which.items == std::vector<std::string>{"SOMEONE’S PC", player + "’s PC", "LOG OFF"});
+    CHECK(which.left == 1);   // CreateWindowFromRect(0, 0, ...): the inside starts a tile in
+    CHECK(which.top == 1);
+    REQUIRE(host.s().text);   // the question, though the menu put the player's PC's name in gStringVar4
+    CHECK(host.s().text->full == "Which PC should be accessed?");
+    check_window(which);
+
+    // the Pokémon Storage System: sMainMenuTexts, and the option under the cursor described
+    REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
+    auto storage = text_until_menu("pc_storage");
+    CHECK(storage.items ==
+          std::vector<std::string>{"WITHDRAW POKéMON", "DEPOSIT POKéMON", "MOVE POKéMON", "MOVE ITEMS", "SEE YA!"});
+    CHECK(storage.cursor == 0);
+    check_window(storage);
+    REQUIRE(host.s().text);
+    CHECK(host.s().text->full == "Move POKéMON stored in BOXES to\nyour party.");
+    CHECK(host.s().mode == Mode::Script);
+    for (int i = 0; i < 3; i++) host.step(keys::Down);
+    for (int i = 0; i < 10; i++) host.step(0);
+    CHECK(host.s().menu->cursor == 1);
+    CHECK(host.s().text->full == "Store POKéMON in your party in BOXES.");
+
+    // SEE YA! goes back to the PC list; the player's PC has its own menu, then item storage
+    REQUIRE(host.run_intent(Intent::choose(4))->status == IntentStatus::Done);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "multichoice"; }, 300));
+    for (int i = 0; i < 10; i++) host.step();
+    REQUIRE(host.run_intent(Intent::choose(1))->status == IntentStatus::Done);
+    auto player_pc = text_until_menu("player_pc");
+    CHECK(player_pc.items == std::vector<std::string>{"ITEM STORAGE", "MAILBOX", "TURN OFF"});   // sPlayerPC_OptionOrder
+    check_window(player_pc);
+    REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "item_storage"; }, 300));
+    auto items = *host.s().menu;
+    CHECK(items.items == std::vector<std::string>{"WITHDRAW ITEM", "DEPOSIT ITEM", "TOSS ITEM", "CANCEL"});
+    check_window(items);
+    REQUIRE(host.s().text);
+    CHECK(host.s().text->full == "Take out items from the PC.");
 }
 
 TEST_CASE("the Mart has its own room") {

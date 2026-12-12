@@ -63,7 +63,9 @@ std::optional<ObjectInfo> read_object(Memory& mem, const Data& d, int slot) {
     o.invisible = bit(b1, 5);
     o.offscreen = bit(b1, 6);
     o.is_player = bit(b2, 0);
-    o.jumping = held_active && !held_finished && d.ledge_jumps.contains(mem.u8(b + 0x1C));
+    int action = mem.u8(b + 0x1C);
+    o.jumping = held_active && !held_finished && d.ledge_jumps.contains(action);
+    if (auto f = d.step_frames.find(action); held_active && !held_finished && f != d.step_frames.end()) o.step_frames = f->second;
     return o;
 }
 
@@ -94,11 +96,20 @@ int task_step(Memory& mem, const Data& d, uint32_t func) { return task_data(mem,
 /// printing, but the game sets it back to hidden as soon as the text is out (that's what
 /// waitmessage waits for), while the box stays up until the script closes it, often after
 /// waiting for A; so the box counts as open while its frame is drawn.
+std::optional<TextInfo> read_printer_text(Memory& mem, const Data& d, uint32_t buf, size_t size, int window);
+
 std::optional<TextInfo> read_text(Memory& mem, const Data& d) {
     if (mem.u8(d.symbols.sFieldMessageBoxMode) == 0 && !dialogue_frame_shown(mem, d)) return std::nullopt;
-    uint32_t buf = d.symbols.gStringVar4;
-    auto raw = mem.bytes(buf, 0x3E8);
-    uint32_t printer = d.symbols.sTextPrinters;   // field messages print in window 0 = printer 0
+    // field messages print gStringVar4 in window 0
+    return read_printer_text(mem, d, d.symbols.gStringVar4, 0x3E8, 0);
+}
+
+/// The text in buf as the window's text printer (struct TextPrinter, 0x24 bytes each in
+/// sTextPrinters: the current character at +0, active at +0x1B, the render state at +0x1C) has
+/// printed it so far.
+std::optional<TextInfo> read_printer_text(Memory& mem, const Data& d, uint32_t buf, size_t size, int window) {
+    auto raw = mem.bytes(buf, size);
+    uint32_t printer = d.symbols.sTextPrinters + static_cast<uint32_t>(window * 0x24);
     bool active = mem.u8(printer + 0x1B) != 0;
     int state = mem.u8(printer + 0x1C);
     uint32_t cur = mem.u32(printer);
@@ -110,6 +121,27 @@ std::optional<TextInfo> read_text(Memory& mem, const Data& d) {
     // RENDER_STATE_WAIT (1, a wait-for-button code), RENDER_STATE_CLEAR (2, after a page
     // prompt) and RENDER_STATE_SCROLL_START (3, after a scroll prompt) all wait for A/B
     t.waiting = active && (state == 1 || state == 2 || state == 3);
+    return t;
+}
+
+/// A call on the PokéNav (src/match_call.c): ExecuteMatchCall slides its window up from the
+/// bottom (step 3), prints "………………" and a page prompt (step 4), then the caller's message
+/// from gStringVar4 (step 5), waits for A or B, and slides the window away (steps 6-7). Both
+/// print in the window tWindowId (data[2]), so with its own text printer.
+std::optional<TextInfo> read_match_call(Memory& mem, const Data& d) {
+    constexpr int SlideIn = 3, PrintMessage = 5;   // PrintIntro (4) between them
+    uint32_t task = d.symbols.ExecuteMatchCall;
+    int step = task_data(mem, d, task, 0).value_or(-1);
+    if (step < SlideIn || step > PrintMessage) return std::nullopt;
+    int window = task_data(mem, d, task, 2).value_or(0);
+    if (window < 0 || window >= 32) return std::nullopt;
+    std::optional<TextInfo> t =
+        step == PrintMessage ? read_printer_text(mem, d, d.symbols.gStringVar4, 0x3E8, window)
+                             : read_printer_text(mem, d, d.symbols.sText_PokenavCallEllipsis, d.sym_size("sText_PokenavCallEllipsis"), window);
+    if (t) {
+        t->kind = "call";
+        if (step == SlideIn) t->shown.clear();   // readied, not printed yet
+    }
     return t;
 }
 
@@ -258,12 +290,161 @@ ScreenFade read_battle_intro_fade(Memory& mem, const Data& d) {
     return {std::min(blend, 16) / 16.0f, channel(11), channel(11), channel(11)};
 }
 
+/// The map name pop-up (src/map_name_popup.c). Task_MapNamePopUpWindow waits 30 frames, prints
+/// the name (GetMapName of gMapHeader.regionMapSectionId) and slides the window down from 40
+/// pixels above the screen (tYOffset, data[2]), 2 pixels a frame, holds it, and slides it back
+/// up. A map entered while one shows hurries it out, then shows the new one. The window keeps
+/// the name it was printed with, so a pop-up still on screen keeps the name it had.
+std::optional<MapPopup> read_map_popup(Memory& mem, const Data& d, const Snapshot* prev) {
+    constexpr int SlideIn = 0, Wait = 1, SlideOut = 2, Offscreen = 40;
+    uint32_t func = d.symbols.Task_MapNamePopUpWindow;
+    auto state = task_data(mem, d, func, 0);
+    if (!state || (*state != SlideIn && *state != Wait && *state != SlideOut)) return std::nullopt;
+    int y = std::clamp<int>(task_data(mem, d, func, 2).value_or(Offscreen), 0, Offscreen);
+    MapPopup p;
+    if (prev && prev->map_popup) {
+        p = *prev->map_popup;
+    } else {
+        size_t sec = mem.u8(d.symbols.gMapHeader + d.consts.MAPHEADER_REGION_MAP_SECTION);
+        p.name = sec < d.map_sections.size() ? d.map_sections[sec] : "";
+        p.theme = sec < d.map_popup_themes.size() ? d.map_popup_themes[sec] : "";
+    }
+    p.shown = 1.f - static_cast<float>(y) / Offscreen;
+    return p;
+}
+
 MenuInfo read_menu(Memory& mem, const Data& d, const char* kind, bool yes_no_items) {
     uint32_t m = d.symbols.sMenu;
     MenuInfo info{kind, static_cast<int8_t>(mem.u8(m + 2)), static_cast<int8_t>(mem.u8(m + 3)),
                   static_cast<int8_t>(mem.u8(m + 4)), {}};
     if (yes_no_items) info.items = d.yes_no;
     return info;
+}
+
+/// The player's name as the game stores it (up to 7 characters and EOS).
+std::vector<uint8_t> player_name_bytes(Memory& mem, const Data& d) {
+    uint32_t sb2 = mem.u32(d.symbols.gSaveBlock2Ptr);
+    if (!in_wram(sb2)) return {};
+    auto name = mem.bytes(sb2 + d.consts.SAVEBLOCK2_PLAYER_NAME, 8);
+    name.erase(std::find(name.begin(), name.end(), 0xFF), name.end());
+    return name;
+}
+
+/// A string in the ROM (a menu label or description), with {PLAYER} put in as the game's
+/// StringExpandPlaceholders does.
+std::string rom_text(Memory& mem, const Data& d, uint32_t addr) {
+    if (addr < 0x08000000 || addr >= 0x0A000000) return "";
+    constexpr uint8_t Placeholder = 0xFD, PlaceholderPlayer = 0x01;
+    auto raw = mem.bytes(addr, 256);
+    std::vector<uint8_t> text;
+    for (size_t i = 0; i < raw.size() && raw[i] != 0xFF; i++) {
+        if (raw[i] == Placeholder && i + 1 < raw.size() && raw[i + 1] == PlaceholderPlayer) {
+            auto name = player_name_bytes(mem, d);
+            text.insert(text.end(), name.begin(), name.end());
+            i++;
+        } else text.push_back(raw[i]);
+    }
+    return decode_text(text.data(), text.size(), d.charmap);
+}
+
+/// The labels of `count` MenuActions (8 bytes each: the label's address, the callback) in a
+/// table at `table`, or of the entries `order` lists (u8 indices) when it is given. Tables of
+/// another stride (a label and a description) pass it.
+std::vector<std::string> menu_labels(Memory& mem, const Data& d, uint32_t table, int count, uint32_t order = 0, int stride = 8) {
+    std::vector<std::string> out;
+    for (int i = 0; i < std::clamp(count, 0, 16); i++) {
+        int entry = order ? mem.u8(order + static_cast<uint32_t>(i)) : i;
+        out.push_back(rom_text(mem, d, mem.u32(table + static_cast<uint32_t>(entry * stride))));
+    }
+    return out;
+}
+
+/// The window's inside, in tiles (gWindows[id].window: bg, tilemapLeft, tilemapTop, width, height).
+void read_window(Memory& mem, const Data& d, int window_id, MenuInfo& m) {
+    if (window_id < 0 || window_id >= 32) return;
+    uint32_t w = d.symbols.gWindows + static_cast<uint32_t>(window_id * 12);
+    if (mem.u8(w) == 0xFF) return;   // DUMMY_WIN_TEMPLATE: no window there
+    m.left = mem.u8(w + 1);
+    m.top = mem.u8(w + 2);
+    m.width = mem.u8(w + 3);
+    m.height = mem.u8(w + 4);
+}
+
+/// A script's multichoice (src/script_menu.c): the list is sMultichoiceLists[tMultichoiceId]
+/// (data[7]; struct MultichoiceListStruct: the MenuActions' address, then their count) in the
+/// window tWindowId (data[6]). The PC's list is filled by CreatePCMultichoice instead: the box
+/// owner's PC (Lanette's once the player has met her), the player's PC, the Hall of Fame once
+/// the game is clear, and LOG OFF. It writes the player's PC's name into gStringVar4 to print it,
+/// so the message box's question, which came from there, is no longer in it: `message` gets
+/// the question (EventScript_PCMainMenu's gText_WhichPCShouldBeAccessed) instead.
+MenuInfo read_multichoice(Memory& mem, const Data& d, uint32_t sb1, std::string& message) {
+    uint32_t task = d.symbols.Task_HandleMultichoiceInput;
+    MenuInfo m = read_menu(mem, d, "multichoice", false);
+    int id = task_data(mem, d, task, 7).value_or(-1);
+    if (id == d.consts.MULTI_PC) {
+        uint32_t names = d.symbols.sPCNameStrings;   // SOMEONE'S, LANETTE'S, {PLAYER}'s, LOG OFF
+        auto name = [&](int i) { return rom_text(mem, d, mem.u32(names + static_cast<uint32_t>(4 * i))); };
+        bool lanette = in_wram(sb1) && flag(mem, d, sb1, d.consts.FLAG_SYS_PC_LANETTE);
+        m.items = {name(lanette ? 1 : 0), name(2)};
+        if (in_wram(sb1) && flag(mem, d, sb1, d.consts.FLAG_SYS_GAME_CLEAR))
+            m.items.push_back(rom_text(mem, d, d.symbols.gText_HallOfFame));
+        m.items.push_back(name(3));
+        message = rom_text(mem, d, d.symbols.gText_WhichPCShouldBeAccessed);
+    } else if (id >= 0 && static_cast<uint32_t>(id) * 8 < d.sym_size("sMultichoiceLists")) {
+        uint32_t list = d.symbols.sMultichoiceLists + static_cast<uint32_t>(id * 8);
+        m.items = menu_labels(mem, d, mem.u32(list), mem.u8(list + 4));
+    }
+    read_window(mem, d, task_data(mem, d, task, 6).value_or(-1), m);
+    return m;
+}
+
+/// The Pokémon Storage System's menu (Task_PCMainMenu, src/pokemon_storage_system.c), from its
+/// input step (STATE_HANDLE_INPUT, 2) until an option is taken: WITHDRAW, DEPOSIT, MOVE
+/// POKéMON, MOVE ITEMS, SEE YA! (sMainMenuTexts: a label and a description each) in the window
+/// tWindowId (data[15]). The message box under it describes the option under the cursor.
+std::optional<std::pair<MenuInfo, std::string>> read_pc_storage_menu(Memory& mem, const Data& d) {
+    uint32_t task = d.symbols.Task_PCMainMenu;
+    int state = task_data(mem, d, task, 0).value_or(-1);
+    if (state != 2 && state != 3) return std::nullopt;   // handling input, or an option's error message
+    constexpr int Options = 5;
+    uint32_t texts = d.symbols.sMainMenuTexts;
+    MenuInfo m = read_menu(mem, d, "pc_storage", false);
+    m.items = menu_labels(mem, d, texts, Options);
+    read_window(mem, d, task_data(mem, d, task, 15).value_or(-1), m);
+    int option = std::clamp(m.cursor, 0, Options - 1);
+    std::string message = rom_text(mem, d, mem.u32(texts + static_cast<uint32_t>(option * 8 + 4)));
+    if (state == 3) {   // STATE_ERROR_MSG: the option chosen (tInput, data[2]) can't be done
+        int input = task_data(mem, d, task, 2).value_or(-1);
+        message = rom_text(mem, d, (input == 0 ? d.symbols.gText_PartyFull : d.symbols.gText_JustOnePkmn));
+    }
+    return std::pair{m, message};
+}
+
+/// The player's PC (src/player_pc.c): its top menu (PlayerPCProcessMenuInput: ITEM STORAGE,
+/// MAILBOX, DECORATION in the bedroom, TURN OFF; sTopMenuNumOptions entries of
+/// sPlayerPCMenuActions in the order sTopMenuOptionOrder gives) and its item storage
+/// (ItemStorageMenuProcessInput: sItemStorage_MenuActions, with the option under the cursor
+/// described from sItemStorage_OptionDescriptions in the message box), each in the window
+/// tWindowId (data[4]).
+std::optional<std::pair<MenuInfo, std::string>> read_player_pc_menu(Memory& mem, const Data& d) {
+    uint32_t top = d.symbols.PlayerPCProcessMenuInput, storage = d.symbols.ItemStorageMenuProcessInput;
+    if (auto window = task_data(mem, d, top, 4)) {
+        MenuInfo m = read_menu(mem, d, "player_pc", false);
+        m.items = menu_labels(mem, d, d.symbols.sPlayerPCMenuActions, mem.u8(d.symbols.sTopMenuNumOptions),
+                              mem.u32(d.symbols.sTopMenuOptionOrder));
+        read_window(mem, d, *window, m);
+        return std::pair{m, std::string()};
+    }
+    if (auto window = task_data(mem, d, storage, 4)) {
+        uint32_t actions = d.symbols.sItemStorage_MenuActions;
+        int count = static_cast<int>(d.sym_size("sItemStorage_MenuActions") / 8);
+        MenuInfo m = read_menu(mem, d, "item_storage", false);
+        m.items = menu_labels(mem, d, actions, count);
+        read_window(mem, d, *window, m);
+        int option = std::clamp(m.cursor, 0, count - 1);
+        return std::pair{m, rom_text(mem, d, mem.u32(d.symbols.sItemStorage_OptionDescriptions + static_cast<uint32_t>(4 * option)))};
+    }
+    return std::nullopt;
 }
 
 }  // namespace
@@ -380,8 +561,25 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
     }
 
     if (field_shown) s.text = read_text(mem, d);
+    if (in_overworld)
+        if (auto call = read_match_call(mem, d)) s.text = call;
+    if (in_overworld) s.map_popup = read_map_popup(mem, d, prev);
     if (has_task(d.symbols.Task_HandleYesNoInput)) s.menu = read_menu(mem, d, "yesno", true);
-    if (has_task(d.symbols.Task_HandleMultichoiceInput)) s.menu = read_menu(mem, d, "multichoice", false);
+    if (has_task(d.symbols.Task_HandleMultichoiceInput)) {
+        std::string message;
+        s.menu = read_multichoice(mem, d, sb1, message);
+        if (!message.empty() && s.text) s.text = TextInfo{message, message, false, false};
+    }
+    // menus of the game's own over the field; the message box under them describes the option
+    // under the cursor, printed straight from the ROM rather than through gStringVar4
+    if (field_shown) {
+        auto own = read_pc_storage_menu(mem, d);
+        if (!own) own = read_player_pc_menu(mem, d);
+        if (own) {
+            s.menu = own->first;
+            if (!own->second.empty()) s.text = TextInfo{own->second, own->second, false, false};
+        }
+    }
     // The start menu: StartMenuTask builds and draws it, a step a frame, then switches to
     // Task_ShowStartMenu. That sets gMenuCallback = HandleStartMenuInput on its first frame
     // (step 0) and from then on runs it: HandleStartMenuInput while the list takes input, an
@@ -456,7 +654,7 @@ Json to_json(const ObjectInfo& o) {
             {"prevX", o.prev_x}, {"prevY", o.prev_y}, {"elevation", o.elevation},
             {"facing", static_cast<int>(o.facing)}, {"movementDir", static_cast<int>(o.movement_dir)},
             {"movementType", o.movement_type}, {"trainerType", o.trainer_type}, {"moving", o.moving},
-            {"invisible", o.invisible}, {"offscreen", o.offscreen}, {"isPlayer", o.is_player}, {"jumping", o.jumping}};
+            {"invisible", o.invisible}, {"offscreen", o.offscreen}, {"isPlayer", o.is_player}, {"jumping", o.jumping}, {"stepFrames", o.step_frames}};
 }
 
 Json to_json(const PlayerInfo& p) {
@@ -477,10 +675,11 @@ std::string snapshot_json(const Snapshot& s) {
     j["objects"] = Json::array();
     for (auto& o : s.objects) j["objects"].push_back(to_json(o));
     j["text"] = s.text ? Json{{"full", s.text->full}, {"shown", s.text->shown}, {"printing", s.text->printing},
-                              {"waiting", s.text->waiting}}
+                              {"waiting", s.text->waiting}, {"kind", s.text->kind}}
                        : Json(nullptr);
     j["menu"] = s.menu ? Json{{"kind", s.menu->kind}, {"cursor", s.menu->cursor}, {"min", s.menu->min},
-                              {"max", s.menu->max}, {"items", s.menu->items}}
+                              {"max", s.menu->max}, {"items", s.menu->items}, {"left", s.menu->left},
+                              {"top", s.menu->top}, {"width", s.menu->width}, {"height", s.menu->height}}
                        : Json(nullptr);
     j["battle"] = s.battle ? Json{{"typeFlags", s.battle->type_flags}, {"outcome", s.battle->outcome},
                                   {"actionCursor", s.battle->action_cursor}, {"moveCursor", s.battle->move_cursor}}
@@ -491,6 +690,8 @@ std::string snapshot_json(const Snapshot& s) {
         for (auto& r : s.save_info->rows) rows.push_back({{"label", r.label}, {"value", r.value}});
         j["saveInfo"] = {{"location", s.save_info->location}, {"rows", rows}, {"gender", s.save_info->gender}};
     } else j["saveInfo"] = nullptr;
+    j["mapPopup"] = s.map_popup ? Json{{"name", s.map_popup->name}, {"theme", s.map_popup->theme}, {"shown", s.map_popup->shown}}
+                                : Json(nullptr);
     return j.dump();
 }
 

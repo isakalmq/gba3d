@@ -39,6 +39,8 @@ public:
 
     emerald::Host& host() { return *host_; }
     const emerald::Data& data() const;
+    /// The game's data, parsed once (the same as data(), without a session).
+    static const emerald::Data& game_data();
     const emerald::Snapshot& snapshot() const { return *host_->snapshot(); }
     const emerald::MapGrid* grid() const { return host_->grid().get(); }
     const Presentation& presentation() const { return presentation_; }

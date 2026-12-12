@@ -50,8 +50,8 @@ constexpr Dir from_vec(int dx, int dy) {
 constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(v) : Dir::None; }
 }  // namespace G
 
-/// The symbols the bridge reads, by name in the game's symbol file: data first, then code
-/// (compared against main callbacks and task functions). Each is resolved once, when the data
+/// The symbols the bridge reads, by name in the game's symbol file (data and code; code
+/// is compared against main callbacks and task functions). Each is resolved once, when the data
 /// is parsed (Data::symbols), so a missing one stops the game at startup rather than the first
 /// time a rare path (a battle transition, the save dialog) needs it.
 #define EMERALD_SYMBOLS(X) \
@@ -68,7 +68,12 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(Task_BattleTransition_Intro) X(Task_HandleMultichoiceInput) X(Task_HandleYesNoInput) \
     X(Task_ShowStartMenu) X(Task_WaitForFadeShowStartMenu) X(CB2_LoadMap) X(CB2_DoChangeMap) X(CB2_LoadMap2) \
     X(CB2_ChangeMapMain) X(CB2_ReturnToField) X(CB2_ReturnToFieldLocal) X(CB2_ReturnToFieldLink) \
-    X(CB2_ReturnToFieldWithOpenMenu)
+    X(CB2_ReturnToFieldWithOpenMenu) \
+    X(ExecuteMatchCall) X(ItemStorageMenuProcessInput) X(PlayerPCProcessMenuInput) X(Task_MapNamePopUpWindow) \
+    X(Task_PCMainMenu) X(gText_HallOfFame) X(gText_JustOnePkmn) X(gText_PartyFull) \
+    X(gText_WhichPCShouldBeAccessed) X(gWindows) X(sItemStorage_MenuActions) \
+    X(sItemStorage_OptionDescriptions) X(sMainMenuTexts) X(sMultichoiceLists) X(sPCNameStrings) \
+    X(sPlayerPCMenuActions) X(sText_PokenavCallEllipsis) X(sTopMenuNumOptions) X(sTopMenuOptionOrder)
 
 /// The constants (offsets, flags, counts) the bridge reads, resolved the same way.
 #define EMERALD_CONSTANTS(X) \
@@ -78,7 +83,8 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(NATIONAL_DEX_VAR_VALUE) X(NUM_BADGES) X(NUM_DEX_FLAG_BYTES) X(SAVEBLOCK1_FLAGS) X(SAVEBLOCK1_SEEN1) \
     X(SAVEBLOCK1_SEEN2) X(SAVEBLOCK1_VARS) X(SAVEBLOCK2_OPTIONS) X(SAVEBLOCK2_PLAYER_GENDER) \
     X(SAVEBLOCK2_PLAYER_NAME) X(SAVEBLOCK2_PLAY_TIME_HOURS) X(SAVEBLOCK2_PLAY_TIME_MINUTES) \
-    X(SAVEBLOCK2_POKEDEX) X(VAR_NATIONAL_DEX)
+    X(SAVEBLOCK2_POKEDEX) X(VAR_NATIONAL_DEX) \
+    X(FLAG_SYS_GAME_CLEAR) X(FLAG_SYS_PC_LANETTE) X(MULTI_PC)
 
 /// Resolved symbol addresses (Data::symbols.gMain...).
 struct Symbols {
@@ -104,6 +110,7 @@ public:
 
     std::string game_code;
     std::unordered_map<std::string, uint32_t> sym;
+    std::unordered_map<std::string, uint32_t> sym_sizes;
     std::unordered_map<std::string, int> constants;
     std::unordered_map<std::string, int> mb;
     std::map<int, std::string> mb_names;
@@ -111,6 +118,7 @@ public:
     std::map<int, std::string> gfx_names;
     std::unordered_map<std::string, int> movement_actions;
     std::map<int, Dir> ledge_jumps;
+    std::map<int, int> step_frames;   // frames a step takes, by movement action id
     std::map<std::pair<int, int>, std::string> maps;
     std::unordered_map<int, std::string> charmap;
     std::vector<std::string> start_menu_actions;
@@ -118,6 +126,7 @@ public:
     std::vector<std::string> yes_no;
     std::unordered_map<std::string, std::string> save_info_labels;
     std::vector<std::string> map_sections;
+    std::vector<std::string> map_popup_themes;   // the map name pop-up's look, by map section
     std::vector<int> regional_dex;
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
     Symbols symbols;
@@ -125,6 +134,8 @@ public:
 
     /// sym[name]; throws std::out_of_range naming the symbol if missing.
     uint32_t symbol(const std::string& name) const;
+    /// The symbol's size in bytes; throws like symbol().
+    uint32_t sym_size(const std::string& name) const;
     int constant(const std::string& name) const;
     int behavior(const std::string& name) const;
     std::optional<std::string> char_of(int code) const;

@@ -99,7 +99,9 @@ void Presentation::sync(const Snapshot& s, bool snap) {
                 t.start_frame = s.frame;
                 // the game's own word on running: holding B walks where running isn't allowed (indoors)
                 bool running = o.is_player && s.player && s.player->running && !s.player->surfing;
-                t.duration = t.jump ? 32 : running ? 8 : 16;
+                // how long the game takes over the step (16 walking, 8 running, 4 at a Mach
+                // Bike's top speed...), or the walk's or run's when it doesn't say
+                t.duration = t.jump ? 32 : o.step_frames > 0 ? o.step_frames : running ? 8 : 16;
             }
         }
     }

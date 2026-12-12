@@ -29,8 +29,9 @@ using Pos = std::pair<int, int>;
 /// mGBA on a ROM with the bridge's host over it.
 class GameHost {
 public:
-    /// Throws std::runtime_error if the ROM can't be opened. check_rom: see Host.
-    explicit GameHost(const std::string& rom, bool check_rom = true);
+    /// Throws std::runtime_error if the ROM can't be opened. check_rom: see Host. With a save,
+    /// the game boots with that battery save (a .sav, which the game also writes to).
+    explicit GameHost(const std::string& rom, bool check_rom = true, const std::string& save = "");
     ~GameHost();
     GameHost(const GameHost&) = delete;
     GameHost& operator=(const GameHost&) = delete;
@@ -96,6 +97,13 @@ std::string rom();
 std::unique_ptr<GameHost> open(State state);
 /// A host on the real ROM just booted.
 std::unique_ptr<GameHost> boot();
+
+/// A host on the real ROM booted with a copy of a finished game's battery save, CONTINUE
+/// picked: the player standing where the save was made, free to walk. For what the route above
+/// doesn't reach (Match Call, Fly, the late story). The save is native/tests/saves/
+/// emerald_finished.sav (EMERALD_FINISHED_SAVE overrides it); the state is cached like the
+/// checkpoints.
+std::unique_ptr<GameHost> finished();
 }  // namespace rom_states
 
 // -- playing ------------------------------------------------------------------------------------

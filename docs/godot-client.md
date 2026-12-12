@@ -29,7 +29,9 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/game_window.*    shared by the game's windows: font, sizes, frame, a list of choices
   src/dialogue_box.*   the game's dialogue in the client's own message box
   src/start_menu.*     the game's start menu
+  src/list_menu.*      the other list menus over the field: multichoices, the PC's menus
   src/save_info_window.*  the save dialog's info window (location, player, badges, Pokédex, time)
+  src/map_name_popup.*  the location's name, slid in at the top left on entering a map
   src/battle_transition_overlay.*  a battle transition's main effect over the stage (shader)
   src/window_style.*   window frame styles per game, and drawing them
   src/hud.*            status text
@@ -63,7 +65,8 @@ views (_process, any frame rate)
 
 Views never touch the emulator or keep game state. `Presentation` is the only
 client-side state and it's purely visual: it turns tile changes into smooth movement
-timed to the game's step lengths (16 frames walking, 8 running, 32 for a ledge jump).
+timed to the game's step lengths: each object's `step_frames` from the snapshot (16 frames
+walking, 8 running, 8 to 4 on a bike), or 16/8 when it has none, and 32 for a ledge jump.
 A ledge jump is the step an object takes while it reports `Jumping`: it goes on to the
 landing tile, a tile past the one the game moves it to first.
 Whether the player's step is a run comes from the snapshot's `Player.Running` (the game's
@@ -75,6 +78,14 @@ If the bridge throws while stepping (a read it can't make, say), `GameSession` s
 stepping and keeps the last snapshot; the client then shows the GBA screen as it was with
 the error over it, and a `--frames` run quits with status 1. An exception never leaves a
 Godot callback, which would abort the process.
+
+On a bike (`Player.on_bike`) the 3D player rides the bike model
+(`godot/assets/overworld/bike.glb`, `tools/blender/overworld/bike.py`): `CharacterModel`
+puts it under the character, sits the character on it in the last frame of the pack's
+`SitDown` clip with its hips on the bike's `saddle` mark, and turns the wheels as far as the
+player moved. Getting on or off rebuilds the player's model, like a change of sprite.
+
+![The player on the bike](godot-bike.png)
 
 Changing maps is drawn the way the GBA shows it:
 
@@ -115,8 +126,17 @@ shape and colours of `graphics/fonts/down_arrow.png`. The last page waits withou
 the GBA. A yes/no menu gets its own box above
 it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;
 the keyboard (Z, Space, 0-9) works as before. The yes/no box is a menu, so it has the menu
-frame, as on the GBA (see below). Multichoice menus don't have their options in
-the snapshot yet, so they stay on the GBA screen.
+frame, as on the GBA (see below). Other list menus get one too (see "Other menus" below).
+
+### Calls
+
+![A call on the PokéNav in 3D](godot-call.png)
+
+A call on the PokéNav (Match Call: a trainer phoning in while the player walks) is text of
+kind `call` in the snapshot. `DialogueBox` draws it like a message, page by page as the game
+prints it, but in the call window's style (`calls` in the style file, `match_call` in Emerald:
+the PokéNav window's green frame), with the PokéNav's icon turning at its left where the GBA
+spins it. Clicking it or A advances it, and the last A hangs up.
 
 ### Window styles
 
@@ -130,8 +150,8 @@ decomp's `graphics/text_window/`:
 - `styles`: one per frame (`frame_1` ... `frame_20`) plus any fixed ones (`message_box`):
   bands from the outside in with their colour and width in GBA pixels on the side and
   top edges, the page colour, and the text and shadow colours and the down arrow's fill and outline.
-- `dialogue` and `menus`: which style each kind of window uses, a style name or `"frame"`
-  for the player's choice. In Emerald the dialogue box is always the message box frame
+- `dialogue`, `menus` and `calls`: which style each kind of window uses, a style name or
+  `"frame"` for the player's choice (a style with `icon` colours draws the phone's icon). In Emerald the dialogue box is always the message box frame
   (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);
   a game whose choice styles its dialogue box says `"dialogue": "frame"`.
 
@@ -164,6 +184,36 @@ the other items open (bag, party, Pokédex…) still shows on the GBA screen. Co
 while the field is rebuilt and then fades in with the menu already drawn (the snapshot keeps
 the menu through the fade), as on the GBA, rather than flashing the GBA screen and then the
 menu.
+
+## Other menus
+
+![The Pokémon Storage System's menu in 3D](godot-pc-menu.png)
+
+`ListMenu` draws every other list menu the game puts over the field while a script runs
+(`Snapshot.Menu` of any kind but `start` and `yesno`): a script's multichoice, such as "Which
+PC should be accessed?", and the PC's own menus, such as the Pokémon Storage System's (WITHDRAW,
+DEPOSIT, MOVE POKéMON, MOVE ITEMS, SEE YA!), the player's PC and its item storage. It lists the
+labels the bridge read with the game's cursor, in the menu frame, and stands where the game put
+its window (`Menu.Left`/`Top`, in GBA tiles), against the nearer edge, so it sits above the
+dialogue box as on the GBA. Where the game describes the option under the cursor in the message
+box, the description is the snapshot's text, so `DialogueBox` shows it and it changes as the
+cursor moves. The keyboard drives the game's own menu; clicking an item sends `Choose`. What an
+option opens (the storage boxes, the item list) is a screen of its own and still shows on the
+GBA screen.
+
+## Map name pop-up
+
+![The map name pop-up in 3D](godot-map-popup.png)
+
+Entering a map that shows its name (a town, a route; not a house), the game slides the
+location's name down into the top-left corner, holds it for two seconds and slides it back up.
+`MapNamePopup` draws it over the stage from `Snapshot.MapPopup`: the name, how far it is on
+screen (`Shown`, so it moves with the game's own slide) and its theme. Emerald picks the
+pop-up's look by place (wood for towns and routes, marble or brick for cities, stone for
+caves, underwater...), so each theme is a window style, `map_popup_<theme>` in
+`assets/ui/windows_bpee.json`, taken from the theme's graphics by `tools/gen_window_styles.py`
+(the picture's main colour as the page, the outline's rows as bands, white text with the
+theme's dark shadow).
 
 ## Characters
 

@@ -25,9 +25,12 @@
 #include "gba_screen.hpp"
 #include "hud.hpp"
 #include "intents.hpp"
+#include "list_menu.hpp"
+#include "map_name_popup.hpp"
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
 #include "start_menu.hpp"
+#include "web_launcher.hpp"
 #include "world_view_3d.hpp"
 
 using namespace godot;
@@ -79,6 +82,28 @@ void Gba3dMain::_bind_methods() {
 
 void Gba3dMain::_ready() {
     auto args = parse_args(OS::get_singleton()->get_cmdline_user_args());
+    if (!args.contains("rom") && OS::get_singleton()->has_feature("web")) {
+        // In a browser the player picks the ROM first (docs/web.md).
+        auto* launcher = memnew(WebLauncher);
+        launcher->set_name("WebLauncher");
+        launcher->on_ready = [this, args]() mutable {
+            args["rom"] = WebLauncher::rom_path();
+            args["save"] = WebLauncher::save_path();
+            start(args);
+        };
+        add_child(launcher);
+        set_process(false);
+        set_physics_process(false);
+        set_process_unhandled_input(false);
+        return;
+    }
+    start(args);
+}
+
+void Gba3dMain::start(std::map<std::string, std::string> args) {
+    set_process(true);
+    set_physics_process(true);
+    set_process_unhandled_input(true);
     session_ = memnew(GameSession);
     session_->set_name("Session");
     add_child(session_);
@@ -136,10 +161,18 @@ void Gba3dMain::_ready() {
     start_menu->set_name("StartMenu");
     start_menu->session = session_;
     stage_->add_child(start_menu);
+    auto* list_menu = memnew(ListMenu);
+    list_menu->set_name("ListMenu");
+    list_menu->session = session_;
+    stage_->add_child(list_menu);
     auto* save_info = memnew(SaveInfoWindow);
     save_info->set_name("SaveInfo");
     save_info->session = session_;
     stage_->add_child(save_info);
+    auto* map_popup = memnew(MapNamePopup);
+    map_popup->set_name("MapNamePopup");
+    map_popup->session = session_;
+    stage_->add_child(map_popup);
     // a battle transition's main effect, reworking all of the above as the game's screen does
     auto* transition = memnew(BattleTransitionOverlay);
     transition->set_name("BattleTransition");

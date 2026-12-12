@@ -16,6 +16,8 @@ poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 block
                                                              -> godot/assets/overworld/pokemon_center.glb, poke_mart.glb
 oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
+bike.py       the player's bike (frame, two wheels, saddle and grips marks)
+                                                             -> godot/assets/overworld/bike.glb
 ledges_preview.py  lays the ledge kit out like World3D does and renders it for review
 ```
 

@@ -25,6 +25,7 @@ is no C# left.
   [docs/emerald-bridge.md](docs/emerald-bridge.md)
 - The Godot client (views, running, extending the 3D layer):
   [docs/godot-client.md](docs/godot-client.md)
+- Running in a browser (the web export, `make web`): [docs/web.md](docs/web.md)
 
 ## Quick start
 
@@ -47,6 +48,8 @@ the retail Pokémon Emerald (US) ROM's SHA-1. The ROM is never committed (`build
 The real-ROM tests (`native/tests/rom_tests.cpp`) use it, and fail without it; their first run plays a new game
 from boot to cache the states they start from in `build/rom-states`, which takes about half a
 minute. `make test TEST_ARGS=-ts=core,video,data` runs only the tests that need no ROM.
+Tests of late-game things (PokéNav calls, Fly) start from a finished game's battery save,
+`native/tests/saves/emerald_finished.sav`.
 
 Use your Godot command for `GODOT=` (e.g. `godot-4`). Without the `make godot` step,
 running from the terminal fails ("Cannot get class 'Gba3dMain'"), because Godot only
@@ -177,3 +180,5 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
   `tools/blender/overworld/ledges.py` (`godot/assets/overworld/`); the rock texture
   (`tools/blender/interior/textures/rock_cliff.jpg`) was generated with OpenAI's image API
   like the furniture's.
+- Bike: modelled for this project, built from code by `tools/blender/overworld/bike.py`
+  (`godot/assets/overworld/`).

@@ -23,8 +23,24 @@ target_include_directories(bridge PUBLIC src ${ROOT}/host third_party)
 set_target_properties(bridge PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON
                                         CXX_VISIBILITY_PRESET hidden C_VISIBILITY_PRESET hidden)
 target_compile_options(bridge PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra>)
+
+if(EMSCRIPTEN)
+    # The web build (client/, see docs/web.md) has no libmgba package to link: build mGBA's
+    # core from source as a static library, GBA only, without its frontends or dependencies.
+    # Same version line as libmgba-dev (0.10); pinned, bump it deliberately.
+    include(FetchContent)
+    set(LIBMGBA_ONLY ON CACHE BOOL "" FORCE)
+    set(M_CORE_GB OFF CACHE BOOL "" FORCE)
+    FetchContent_Declare(mgba GIT_REPOSITORY https://github.com/mgba-emu/mgba.git GIT_TAG 0.10.5 GIT_SHALLOW TRUE)
+    FetchContent_MakeAvailable(mgba)
+    # mGBA builds as C99, where Emscripten's headers hide strdup and strlcpy. Threading off:
+    # the host steps the core itself, and mGBA's one thread-local variable puts TLS in the
+    # side module, which Godot's loader then places 16 bytes off (every string read wrong).
+    target_compile_definitions(mgba PRIVATE _GNU_SOURCE PUBLIC DISABLE_THREADING)
+    set_target_properties(mgba PROPERTIES POSITION_INDEPENDENT_CODE ON)
+endif()
 target_link_libraries(bridge PUBLIC mgba)
 
-if(PROJECT_IS_TOP_LEVEL)
+if(PROJECT_IS_TOP_LEVEL AND NOT EMSCRIPTEN)
     add_subdirectory(tests)
 endif()

@@ -51,6 +51,23 @@ SYMBOLS = [
     "SaveConfirmInputCallback", "SaveOverwriteInputCallback",
     # BG tilemap buffers (src/bg.c struct BgConfig2: the buffer pointer at +4, 0x10 per BG)
     "sGpuBgConfigs2",
+    # a call on the PokéNav (src/match_call.c): ExecuteMatchCall slides its window in, prints
+    # sText_PokenavCallEllipsis, then the caller's message
+    "ExecuteMatchCall", "sText_PokenavCallEllipsis",
+    # menus over the field that list MenuActions (struct MenuAction: the label's address, then
+    # its callback), each with its cursor in sMenu and its window in gWindows (struct Window: a
+    # WindowTemplate of bg, tilemapLeft, tilemapTop, width, height..., then the tile data):
+    # script multichoices (src/script_menu.c: sMultichoiceLists, the PC's own list in
+    # sPCNameStrings), the Pokémon Storage System's menu (src/pokemon_storage_system.c:
+    # sMainMenuTexts, a label and a description per option), the player's PC and its item
+    # storage (src/player_pc.c)
+    "gWindows", "sMultichoiceLists", "sPCNameStrings", "gText_HallOfFame", "gText_WhichPCShouldBeAccessed",
+    "Task_PCMainMenu", "sMainMenuTexts", "gText_PartyFull", "gText_JustOnePkmn",   # its error messages
+    "PlayerPCProcessMenuInput", "sPlayerPCMenuActions", "sTopMenuOptionOrder", "sTopMenuNumOptions",
+    "ItemStorageMenuProcessInput", "sItemStorage_MenuActions", "sItemStorage_OptionDescriptions",
+    # the map name pop-up (src/map_name_popup.c): a task slides the location's name in at the
+    # top left when the player enters a map that shows it
+    "Task_MapNamePopUpWindow",
 ]
 
 CONSTANTS = {
@@ -86,6 +103,11 @@ CONSTANTS = {
     # 0 to NUM_PALS_TOTAL - 1 (include/fieldmap.h)
     "FIELD_BGS": 0b1110,
     "FIELD_BG_PALETTES": 13,
+    # include/constants/script_menu.h: the PC's multichoice, which CreatePCMultichoice fills
+    # (SOMEONE'S or LANETTE'S PC, the player's PC, HALL OF FAME once the game is clear, LOG OFF)
+    "MULTI_PC": 1,
+    "FLAG_SYS_GAME_CLEAR": 0x860 + 0x4,
+    "FLAG_SYS_PC_LANETTE": 0x860 + 0x4B,
     # include/global.fieldmap.h: struct MapHeader
     "MAPHEADER_REGION_MAP_SECTION": 0x14,
     # src/menu.c: the dialogue frame's tiles (DLG_WINDOW_BASE_TILE_NUM up to the standard
@@ -194,6 +216,29 @@ def parse_map_sections(root: Path, strings: dict[str, str]) -> list[str]:
     return [special.get(s["id"], s.get("name", "")) for s in sections]
 
 
+def parse_map_popup_themes(root: Path) -> list[str]:
+    """The map name pop-up's look per MAPSEC_ value, as LoadMapNamePopUpWindowBg picks it from
+    sMapSectionToThemeId (src/map_name_popup.c): a theme name such as "wood" or "marble". That
+    table leaves out Kanto's sections; the game shows those (and anything past the table) with
+    entry 0's theme."""
+    ids = [s["id"] for s in json.loads((root / "src/data/region_map/region_map_sections.json").read_text())["map_sections"]]
+    text = (root / "src/map_name_popup.c").read_text()
+    table = text[text.index("sMapSectionToThemeId["):]
+    table = table[:table.index("};")]
+    kanto_start, kanto_end = ids.index("MAPSEC_PALLET_TOWN"), ids.index("MAPSEC_SPECIAL_AREA")
+    kanto_count = kanto_end - kanto_start + 1
+    by_index: dict[int, str] = {}
+    for m in re.finditer(r"\[(MAPSEC_\w+)(\s*-\s*KANTO_MAPSEC_COUNT)?\]\s*=\s*MAPPOPUP_THEME_(\w+)", table):
+        by_index[ids.index(m.group(1)) - (kanto_count if m.group(2) else 0)] = m.group(3).lower()
+    out = []
+    for sec in range(len(ids)):
+        i = sec
+        if sec >= kanto_start:
+            i = sec - kanto_count if sec > kanto_end else 0
+        out.append(by_index.get(i, by_index[0]))
+    return out
+
+
 def parse_hoenn_dex(root: Path) -> list[int]:
     """National dex numbers in Hoenn dex order (sHoennToNationalOrder in src/pokemon.c), up to
     HOENN_DEX_COUNT, the last Hoenn dex entry."""
@@ -207,6 +252,30 @@ def parse_hoenn_dex(root: Path) -> list[int]:
     count = re.search(r"#define HOENN_DEX_COUNT\s+HOENN_DEX_(\w+)", text).group(1)
     names = [n.removeprefix("HOENN_DEX_") for n in hoenn[1:hoenn.index(f"HOENN_DEX_{count}") + 1]]
     return [national[n] for n in names]
+
+
+# How many frames a step of each kind of movement action takes (src/event_object_movement.c):
+# the MovementAction_*_Step0 functions start a step at a speed (InitMovementNormal's MOVE_SPEED_*,
+# InitWalkSlow, the Acro Bike's moves at speed 1), and a step at each speed lasts as many frames
+# as sStepTimes says: NORMAL 16, FAST_1 8, FAST_2 6, FASTER 4, FASTEST 2; a slow walk 32, a
+# two-tile jump 32. On a Mach Bike the player speeds up from WALK_NORMAL to WALK_FAST to
+# WALK_FASTER (src/bike.c).
+STEP_FRAMES = {
+    "WALK_SLOW": 32, "WALK_NORMAL": 16, "WALK_FAST": 8, "PLAYER_RUN": 8, "RIDE_WATER_CURRENT": 6,
+    "WALK_FASTER": 4, "SLIDE": 2, "JUMP_2": 32,
+    "ACRO_POP_WHEELIE_MOVE": 8, "ACRO_WHEELIE_MOVE": 8, "ACRO_END_WHEELIE_MOVE": 8,
+}
+
+
+def step_frames(actions: dict[str, int]) -> dict[str, int]:
+    """Frames per step by movement action id (as a string key), for the actions that take a
+    step (STEP_FRAMES, by the action's name without its direction)."""
+    out = {}
+    for name, value in actions.items():
+        family = re.sub(r"_(DOWN|UP|LEFT|RIGHT)$", "", name.removeprefix("MOVEMENT_ACTION_"))
+        if family in STEP_FRAMES:
+            out[str(value)] = STEP_FRAMES[family]
+    return out
 
 
 def parse_maps(root: Path) -> dict[str, str]:
@@ -245,6 +314,8 @@ def main() -> None:
                        if not name.startswith("OBJ_EVENT_GFX_VAR_") and name != "OBJ_EVENT_GFX_VARS"},
         # ObjectEvent.movementActionId (e.g. MOVEMENT_ACTION_JUMP_2_DOWN, a ledge jump)
         "movement_actions": {name.removeprefix("MOVEMENT_ACTION_"): v for name, v in actions.items()},
+        # frames a step takes, by movement action id
+        "step_frames": step_frames(actions),
         "maps": parse_maps(root),
         "start_menu_actions": start_labels,
         "start_menu_callbacks": start_callbacks,
@@ -253,6 +324,7 @@ def main() -> None:
         "save_info_labels": {"player": strings["gText_SavingPlayer"], "badges": strings["gText_SavingBadges"],
                              "pokedex": strings["gText_SavingPokedex"], "time": strings["gText_SavingTime"]},
         "map_sections": parse_map_sections(root, strings),
+        "map_popup_themes": parse_map_popup_themes(root),
         "hoenn_dex": parse_hoenn_dex(root),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
     }
