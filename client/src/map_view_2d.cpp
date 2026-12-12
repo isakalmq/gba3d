@@ -5,7 +5,6 @@
 #include <string>
 
 #include <godot_cpp/classes/font.hpp>
-#include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/theme_db.hpp>
 
 #include "game_session.hpp"
@@ -35,7 +34,7 @@ bool ends_with(const std::string& s, const char* part) { return s.ends_with(part
 
 void MapView2D::_ready() {
     set_clip_contents(true);
-    set_mouse_filter(MOUSE_FILTER_STOP);
+    set_mouse_filter(MOUSE_FILTER_IGNORE);
 }
 
 void MapView2D::_process(double) { queue_redraw(); }
@@ -96,21 +95,6 @@ void MapView2D::_draw() {
             draw_string(fallback, c + Vector2(-4, -r - 2), String::num_int64(t.local_id), HORIZONTAL_ALIGNMENT_LEFT, -1, 12);
     }
     draw_rect(Rect2(Vector2(), size), Color(1, 1, 1, 0.15f), false);
-}
-
-void MapView2D::_gui_input(const Ref<InputEvent>& event) {
-    Ref<InputEventMouseButton> mb = event;
-    if (!interactive || mb.is_null() || !mb->is_pressed() || mb->get_button_index() != MOUSE_BUTTON_RIGHT) return;
-    if (session->snapshot().mode == Mode::Screen) return;
-    Vector2 t = to_tile(mb->get_position());
-    session->submit(interact_intent(session->snapshot(), static_cast<int>(std::floor(t.x)), static_cast<int>(std::floor(t.y))));
-    accept_event();
-}
-
-Intent MapView2D::interact_intent(const Snapshot& s, int x, int y) {
-    for (const auto& o : s.objects)
-        if (!o.is_player && o.x == x && o.y == y) return emerald::Intent::interact(o.local_id);
-    return emerald::Intent::interact_at(x, y);
 }
 
 }  // namespace gba3d

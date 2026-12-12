@@ -11,6 +11,7 @@
 //   --no-minimap                              hide the 2D minimap in the 3D view (F2 toggles)
 //   --debug                                   show NPC id labels and the status panel (F1 toggles; off by default)
 //   --portrait                                stack the view above the GBA screen, for vertical video (F4 toggles)
+//   --touch                                   show the on-screen buttons (on by itself on a touch screen)
 //   --player-model NAME                       force a player model from assets/quaternius_characters
 //   --generated-characters                    use the generated characters (tools/blender/characters) where there is one
 //   --window-frame N                          draw windows with frame N (1-20 in Emerald) instead of the game's option
@@ -41,6 +42,7 @@ class GameSession;
 class MapView2D;
 class GbaScreen;
 class Hud;
+class TouchControls;
 class WorldView3D;
 
 class Gba3dMain : public godot::Node {
@@ -73,6 +75,8 @@ private:
     void show_error(const std::string& error);
     void finish();
     void save_screenshot();
+    /// Lay the touch controls out (and the game around them) for the window's shape.
+    void layout_touch();
 
     GameSession* session_ = nullptr;
     godot::BoxContainer* root_ = nullptr;
@@ -87,6 +91,7 @@ private:
     Hud* hud_ = nullptr;
     godot::Control* view3d_ = nullptr;
     WorldView3D* world_ = nullptr;
+    TouchControls* touch_ = nullptr;
     bool use3d_ = false, portrait_ = false, hide_minimap_ = false;
     float zoom_ = 1.f;
     std::string player_model_;
