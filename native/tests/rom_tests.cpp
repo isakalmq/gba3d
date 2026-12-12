@@ -5,6 +5,7 @@
 // builds and caches them, which takes a minute or two). Expected positions, sizes and texts
 // come from the pokeemerald decomp's map data, not from what the bridge reports.
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -798,6 +799,58 @@ TEST_CASE("a ledge jump moves like the game, and only one way") {
 }
 
 // -- Oldale -------------------------------------------------------------------------------------
+
+TEST_CASE("entering a map slides its name in and out at the top") {
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    CHECK_FALSE(host.s().map_popup);
+    play.walk_to(10, 0);
+    // walking across the connection: Route 101's name (region_map_sections.json), on wood
+    // (sMapSectionToThemeId), slid down 2 of 40 pixels a frame, held, and slid back up
+    std::vector<std::optional<MapPopup>> seen;
+    bool crossed = false;
+    for (int i = 0; i < 400; i++) {
+        host.step(crossed ? 0 : keys::Up);
+        crossed |= host.s().map_name == "ROUTE101";
+        if (crossed) seen.push_back(host.s().map_popup);
+    }
+    REQUIRE(crossed);
+    auto first = std::find_if(seen.begin(), seen.end(), [](auto& p) { return p.has_value(); });
+    REQUIRE(first != seen.end());
+    auto end = std::find_if(first, seen.end(), [](auto& p) { return !p.has_value(); });
+    REQUIRE(end != seen.end());   // gone again before the frames ran out
+    CHECK(std::none_of(end, seen.end(), [](auto& p) { return p.has_value(); }));
+    std::vector<float> shown;
+    for (auto it = first; it != end; ++it) {
+        CHECK((*it)->name == "ROUTE 101");
+        CHECK((*it)->theme == "wood");
+        shown.push_back((*it)->shown);
+    }
+    auto top = std::max_element(shown.begin(), shown.end());
+    CHECK(*top == doctest::Approx(1.0));
+    CHECK(std::is_sorted(shown.begin(), top + 1));
+    CHECK(std::is_sorted(top, shown.end(), std::greater<float>()));
+    CHECK(shown.front() == 0.f);   // printed, still above the screen
+    CHECK(shown.back() <= doctest::Approx(2 / 40.0));
+    auto held = std::count_if(shown.begin(), shown.end(), [](float f) { return f == 1.f; });
+    CHECK(held >= 120);   // STATE_WAIT: two seconds
+    CHECK(held <= 122);
+    auto sliding = std::count_if(shown.begin(), shown.end(), [](float f) { return f > 0 && f < 1; });
+    CHECK(sliding == 2 * 19);   // 2 pixels a frame, in and out
+
+    // a building with show_map_name false has none; coming back out names the town
+    play.cross(keys::Up, "OLDALE_TOWN");
+    play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
+    bool popup = false;
+    for (int i = 0; i < 200; i++) popup |= host.step().snapshot->map_popup.has_value();
+    CHECK_FALSE(popup);
+    play.warp(7, 8, keys::Down, "OLDALE_TOWN");
+    std::string name;
+    for (int i = 0; i < 200 && name.empty(); i++)
+        if (auto& p = host.step().snapshot->map_popup) name = p->name;
+    CHECK(name == "OLDALE TOWN");
+}
 
 TEST_CASE("map features find Oldale's buildings") {
     auto hp = open(State::RunningShoes);

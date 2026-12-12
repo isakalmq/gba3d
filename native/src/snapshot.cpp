@@ -259,6 +259,29 @@ ScreenFade read_battle_intro_fade(Memory& mem, const Data& d) {
     return {std::min(blend, 16) / 16.0f, channel(11), channel(11), channel(11)};
 }
 
+/// The map name pop-up (src/map_name_popup.c). Task_MapNamePopUpWindow waits 30 frames, prints
+/// the name (GetMapName of gMapHeader.regionMapSectionId) and slides the window down from 40
+/// pixels above the screen (tYOffset, data[2]), 2 pixels a frame, holds it, and slides it back
+/// up. A map entered while one shows hurries it out, then shows the new one. The window keeps
+/// the name it was printed with, so a pop-up still on screen keeps the name it had.
+std::optional<MapPopup> read_map_popup(Memory& mem, const Data& d, const Snapshot* prev) {
+    constexpr int SlideIn = 0, Wait = 1, SlideOut = 2, Offscreen = 40;
+    uint32_t func = d.symbol("Task_MapNamePopUpWindow");
+    auto state = task_data(mem, d, func, 0);
+    if (!state || (*state != SlideIn && *state != Wait && *state != SlideOut)) return std::nullopt;
+    int y = std::clamp<int>(task_data(mem, d, func, 2).value_or(Offscreen), 0, Offscreen);
+    MapPopup p;
+    if (prev && prev->map_popup) {
+        p = *prev->map_popup;
+    } else {
+        size_t sec = mem.u8(d.symbol("gMapHeader") + d.constant("MAPHEADER_REGION_MAP_SECTION"));
+        p.name = sec < d.map_sections.size() ? d.map_sections[sec] : "";
+        p.theme = sec < d.map_popup_themes.size() ? d.map_popup_themes[sec] : "";
+    }
+    p.shown = 1.f - static_cast<float>(y) / Offscreen;
+    return p;
+}
+
 MenuInfo read_menu(Memory& mem, const Data& d, const char* kind, bool yes_no_items) {
     uint32_t m = d.symbol("sMenu");
     MenuInfo info{kind, static_cast<int8_t>(mem.u8(m + 2)), static_cast<int8_t>(mem.u8(m + 3)),
@@ -383,6 +406,7 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
     }
 
     if (field_shown) s.text = read_text(mem, d);
+    if (in_overworld) s.map_popup = read_map_popup(mem, d, prev);
     if (has_task("Task_HandleYesNoInput")) s.menu = read_menu(mem, d, "yesno", true);
     if (has_task("Task_HandleMultichoiceInput")) s.menu = read_menu(mem, d, "multichoice", false);
     // The start menu: StartMenuTask builds and draws it, a step a frame, then switches to
@@ -494,6 +518,8 @@ std::string snapshot_json(const Snapshot& s) {
         for (auto& r : s.save_info->rows) rows.push_back({{"label", r.label}, {"value", r.value}});
         j["saveInfo"] = {{"location", s.save_info->location}, {"rows", rows}, {"gender", s.save_info->gender}};
     } else j["saveInfo"] = nullptr;
+    j["mapPopup"] = s.map_popup ? Json{{"name", s.map_popup->name}, {"theme", s.map_popup->theme}, {"shown", s.map_popup->shown}}
+                                : Json(nullptr);
     return j.dump();
 }
 
