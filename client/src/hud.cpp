@@ -109,7 +109,7 @@ void Hud::_process(double) {
     for (const auto& e : session->recent_events())
         if (events++ < 8) sb += "[color=#96b4c8]" + escape(e) + "[/color]\n";
     sb += "[color=#777777]arrows: move  X: run/B  Z: A  Enter: Start  right-click: talk to adjacent\n"
-          "space: text  0-9: menu  Tab: 4x  F3: 2d/3d  F5/F9: save/load state[/color]";
+          "space: text  0-9: menu  Tab: 4x  F3: 2d/3d  F5/F9: save/load state  F1: hide this[/color]";
     set_text(String::utf8(sb.c_str()));
 }
 

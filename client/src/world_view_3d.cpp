@@ -593,7 +593,8 @@ void WorldView3D::_process(double delta) {
         // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
         // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
         p.root->set_position(Vector3(pos.x + 0.5f, h + t.hop(frame) * HopHeight, pos.y + 0.5f));
-        p.label->set_text(t.is_player ? String() : String::num_int64(t.local_id));
+        p.label->set_visible(session->debug_overlays && !t.is_player);
+        if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
         if (t.is_player) update_fly_bird(p, p.root->get_position(), delta);
         if (p.model) {
             p.model->update_from(t, frame, delta);

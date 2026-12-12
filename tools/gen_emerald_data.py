@@ -62,7 +62,7 @@ SYMBOLS = [
     # sMainMenuTexts, a label and a description per option), the player's PC and its item
     # storage (src/player_pc.c)
     "gWindows", "sMultichoiceLists", "sPCNameStrings", "gText_HallOfFame", "gText_WhichPCShouldBeAccessed",
-    "Task_PCMainMenu", "sMainMenuTexts",
+    "Task_PCMainMenu", "sMainMenuTexts", "gText_PartyFull", "gText_JustOnePkmn",   # its error messages
     "PlayerPCProcessMenuInput", "sPlayerPCMenuActions", "sTopMenuOptionOrder", "sTopMenuNumOptions",
     "ItemStorageMenuProcessInput", "sItemStorage_MenuActions", "sItemStorage_OptionDescriptions",
     # the map name pop-up (src/map_name_popup.c): a task slides the location's name in at the

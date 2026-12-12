@@ -288,6 +288,13 @@ only addresses, enum values, map and object names, and the text encoding. Struct
 offsets used by the reader are written next to each read, with the decomp struct they
 come from.
 
+Every symbol and constant the reader uses is listed in `EMERALD_SYMBOLS` and
+`EMERALD_CONSTANTS` (`native/src/data.hpp`) and resolved once, into `Data::symbols` and
+`Data::consts`, when the data is parsed. Data that lacks one fails to parse, naming
+everything missing, so a regenerated `bpee.json` that drops a symbol only needed in a rare
+path (a battle transition, the save dialog) fails at startup instead of mid-game. A new
+read adds its name to the list (and to `SYMBOLS` or `CONSTANTS` in the generator).
+
 ## What has been verified, and what hasn't
 
 Verified here:

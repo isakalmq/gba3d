@@ -50,11 +50,64 @@ constexpr Dir from_vec(int dx, int dy) {
 constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(v) : Dir::None; }
 }  // namespace G
 
+/// The symbols the bridge reads, by name in the game's symbol file (data and code; code
+/// is compared against main callbacks and task functions). Each is resolved once, when the data
+/// is parsed (Data::symbols), so a missing one stops the game at startup rather than the first
+/// time a rare path (a battle transition, the save dialog) needs it.
+#define EMERALD_SYMBOLS(X) \
+    X(gActionSelectionCursor) X(gBackupMapLayout) X(gBattleOutcome) X(gBattleTypeFlags) X(gCamera) X(gMain) \
+    X(gMapHeader) X(gMenuCallback) X(gMoveSelectionCursor) X(gObjectEvents) X(gPaletteFade) X(gPlayerAvatar) \
+    X(gSaveBlock1Ptr) X(gSaveBlock2Ptr) X(gScanlineEffectRegBuffers) X(gStringVar4) X(gTasks) \
+    X(RomHeaderGameCode) X(sCurrentStartMenuActions) X(sFieldMessageBoxMode) X(sGlobalScriptContextStatus) \
+    X(sGpuBgConfigs2) X(sLockFieldControls) X(sMapConnectionFlags) X(sMenu) X(sNumStartMenuActions) \
+    X(sSaveDialogCallback) X(sStartMenuCursorPos) X(sTextPrinters) X(sTransitionData) \
+    X(BattleMainCB2) X(CB2_Overworld) X(CB2_OverworldBasic) X(HBlankCB_FrontierLogoWave) X(HBlankCB_Mugshots) \
+    X(HBlankCB_Ripple) X(HBlankCB_Shuffle) X(HBlankCB_Slice) X(HBlankCB_Swirl) X(HBlankCB_WhiteBarsFade) \
+    X(HandleStartMenuInput) X(SaveCallback) X(SaveConfirmInputCallback) X(SaveConfirmSaveCallback) \
+    X(SaveOverwriteInputCallback) X(SaveStartCallback) X(StartMenuTask) X(Task_BattleTransition) \
+    X(Task_BattleTransition_Intro) X(Task_HandleMultichoiceInput) X(Task_HandleYesNoInput) \
+    X(Task_ShowStartMenu) X(Task_WaitForFadeShowStartMenu) X(CB2_LoadMap) X(CB2_DoChangeMap) X(CB2_LoadMap2) \
+    X(CB2_ChangeMapMain) X(CB2_ReturnToField) X(CB2_ReturnToFieldLocal) X(CB2_ReturnToFieldLink) \
+    X(CB2_ReturnToFieldWithOpenMenu) \
+    X(ExecuteMatchCall) X(ItemStorageMenuProcessInput) X(PlayerPCProcessMenuInput) X(Task_MapNamePopUpWindow) \
+    X(Task_PCMainMenu) X(gText_HallOfFame) X(gText_JustOnePkmn) X(gText_PartyFull) \
+    X(gText_WhichPCShouldBeAccessed) X(gWindows) X(sItemStorage_MenuActions) \
+    X(sItemStorage_OptionDescriptions) X(sMainMenuTexts) X(sMultichoiceLists) X(sPCNameStrings) \
+    X(sPlayerPCMenuActions) X(sText_PokenavCallEllipsis) X(sTopMenuNumOptions) X(sTopMenuOptionOrder) \
+    X(Task_FlyOut) X(Task_FlyIn) X(gSprites) X(SpriteCB_FlyBirdSwoopDown)
+
+/// The constants (offsets, flags, counts) the bridge reads, resolved the same way.
+#define EMERALD_CONSTANTS(X) \
+    X(DLG_FRAME_CORNER_X) X(DLG_FRAME_CORNER_Y) X(DLG_FRAME_TILE_END) X(DLG_FRAME_TILE_FIRST) X(FIELD_BGS) \
+    X(FIELD_BG_PALETTES) X(FLAG_BADGE01_GET) X(FLAG_SYS_B_DASH) X(FLAG_SYS_NATIONAL_DEX) \
+    X(FLAG_SYS_POKEDEX_GET) X(MAPHEADER_REGION_MAP_SECTION) X(NATIONAL_DEX_COUNT) X(NATIONAL_DEX_MAGIC) \
+    X(NATIONAL_DEX_VAR_VALUE) X(NUM_BADGES) X(NUM_DEX_FLAG_BYTES) X(SAVEBLOCK1_FLAGS) X(SAVEBLOCK1_SEEN1) \
+    X(SAVEBLOCK1_SEEN2) X(SAVEBLOCK1_VARS) X(SAVEBLOCK2_OPTIONS) X(SAVEBLOCK2_PLAYER_GENDER) \
+    X(SAVEBLOCK2_PLAYER_NAME) X(SAVEBLOCK2_PLAY_TIME_HOURS) X(SAVEBLOCK2_PLAY_TIME_MINUTES) \
+    X(SAVEBLOCK2_POKEDEX) X(VAR_NATIONAL_DEX) \
+    X(FLAG_SYS_GAME_CLEAR) X(FLAG_SYS_PC_LANETTE) X(MULTI_PC) \
+    X(PLAYER_SCREEN_X) X(PLAYER_SCREEN_Y)
+
+/// Resolved symbol addresses (Data::symbols.gMain...).
+struct Symbols {
+#define EMERALD_FIELD(name) uint32_t name = 0;
+    EMERALD_SYMBOLS(EMERALD_FIELD)
+#undef EMERALD_FIELD
+};
+
+/// Resolved constants (Data::consts.SAVEBLOCK2_OPTIONS...).
+struct Constants {
+#define EMERALD_FIELD(name) int name = 0;
+    EMERALD_CONSTANTS(EMERALD_FIELD)
+#undef EMERALD_FIELD
+};
+
 /// The game's data. Where a value has several names, the by-value lookups keep the first
 /// one in the file.
 class Data {
 public:
-    /// Parse bpee.json's text. Throws std::runtime_error (or nlohmann's errors) if it isn't valid.
+    /// Parse bpee.json's text. Throws std::runtime_error (or nlohmann's errors) if it isn't
+    /// valid, or lacks a symbol, constant or label the bridge reads.
     static Data parse(std::string_view json);
 
     std::string game_code;
@@ -78,6 +131,9 @@ public:
     std::vector<std::string> map_popup_themes;   // the map name pop-up's look, by map section
     std::vector<std::string> fly_out_steps, fly_in_steps;   // Fly's task states, by index
     std::vector<int> regional_dex;
+    /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
+    Symbols symbols;
+    Constants consts;
 
     /// sym[name]; throws std::out_of_range naming the symbol if missing.
     uint32_t symbol(const std::string& name) const;

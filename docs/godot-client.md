@@ -74,6 +74,11 @@ Whether the player's step is a run comes from the snapshot's `Player.Running` (t
 allowed, indoors for one.
 Any new view, such as real 3D models, reads the same tracks, so all views always agree.
 
+If the bridge throws while stepping (a read it can't make, say), `GameSession` stops
+stepping and keeps the last snapshot; the client then shows the GBA screen as it was with
+the error over it, and a `--frames` run quits with status 1. An exception never leaves a
+Godot callback, which would abort the process.
+
 On a bike (`Player.on_bike`) the 3D player rides the bike model
 (`godot/assets/overworld/bike.glb`, `tools/blender/overworld/bike.py`): `CharacterModel`
 puts it under the character, sits the character on it in the last frame of the pack's
@@ -407,6 +412,7 @@ Arguments after `--`:
 | `--3d` | start in the 3D view |
 | `--no-minimap` | hide the 2D minimap over the 3D view; F2 toggles |
 | `--portrait` | stack the view above the GBA screen (vertical video); F4 toggles |
+| `--debug` | show the debug overlays: NPC id labels in both views and the status panel beside the GBA screen (landscape only); F1 toggles. Off by default, so screenshots and recordings stay clean |
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
@@ -417,7 +423,8 @@ Arguments after `--`:
 Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
 Select, A/S are L/R, all passed straight to the game. Right-click an NPC or tile next to
 the player to talk to it, Space advances text, 0–9 answers a menu, Tab toggles 4× speed,
-F3 switches 2D/3D, F2 hides the 3D view's minimap, F4 switches the portrait layout, and the mouse wheel zooms the 3D camera.
+F3 switches 2D/3D, F2 hides the 3D view's minimap, F4 switches the portrait layout, F1 shows
+the debug overlays, and the mouse wheel zooms the 3D camera.
 
 Headless screenshot. `--fixed-fps 60` gives one physics tick per drawn frame, and with
 `--seed` the same run gives the same picture:
