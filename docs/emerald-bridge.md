@@ -141,11 +141,13 @@ intent (`aborted: user_input`).
 ## Dialogue text
 
 `Snapshot::text` is the field message box (window 0's text printer reading `gStringVar4`):
-`Full` is the whole message, `Shown` what has been printed so far, so it grows a character
+`full` is the whole message, `shown` what has been printed so far, so it grows a character
 at a time as the game prints. Page prompts (`\p`) decode as a blank line and scroll prompts
-(`\l`) as a newline. `Waiting` is set while the printer stops for A/B at a prompt
+(`\l`) as a newline. A keypad icon (`F8 xx`, such as the A button in "{A_BUTTON}NEXT") decodes
+as its name in braces, `{A_BUTTON}`, from `keypad_icons` in `bpee.json`; the client draws it
+as a button. `waiting` is set while the printer stops for A/B at a prompt
 (`RENDER_STATE_WAIT`, `_CLEAR` or `_SCROLL_START`), when the game shows its down arrow.
-`Text.Box()` is what the message box holds at that moment: the last two lines of the
+`TextInfo::box()` is what the message box holds at that moment: the last two lines of the
 current page, which is what a client draws in place of the GBA's box.
 
 The text stays in the snapshot for as long as the box is on the GBA screen, not just while
@@ -261,7 +263,7 @@ menu closes.
 Coming back from such a screen, the game rebuilds the field (`CB2_ReturnToFieldWithOpenMenu`,
 `TRANSITION`), redraws the menu, and fades in with it already open
 (`Task_WaitForFadeShowStartMenu`). The snapshot carries the start menu through that fade-in
-(mode `TRANSITION`, `Menu.Kind` "start"), so a client can draw it under the fade and it
+(mode `TRANSITION`, `MenuInfo::kind` "start"), so a client can draw it under the fade and it
 doesn't blink out and back in once the fade ends.
 
 ## Intents and how they end
@@ -372,7 +374,7 @@ from the decomp's map data and scripts):
 2. Mode heuristics in scripted cutscenes, e.g. whether any field effect leaves controls
    locked with no script running for a long time. (The tests' route plays through the
    intro's cutscenes by watching the mode, which is weak evidence that they hold.)
-3. That walking across a connection really leaves a frame unfinished, as the fake does.
+3. That walking across a connection really leaves a frame unfinished.
    The real-ROM test only checks that no snapshot is half loaded, not that a frame was held.
 4. Maps with weather that tints the palettes (rain, fog, …) fade in through the weather
    code rather than `gPaletteFade`, so `fade` reads 0 there while the GBA screen is
