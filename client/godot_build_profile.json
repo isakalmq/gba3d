@@ -2,6 +2,7 @@
 	"enabled_classes": [
 		"Animation",
 		"AnimationPlayer",
+		"ArrayMesh",
 		"BaseMaterial3D",
 		"BoxContainer",
 		"BoxMesh",
@@ -27,6 +28,8 @@
 		"InputEvent",
 		"InputEventKey",
 		"InputEventMouseButton",
+		"InputEventScreenDrag",
+		"InputEventScreenTouch",
 		"JavaScriptBridge",
 		"JavaScriptObject",
 		"Label",

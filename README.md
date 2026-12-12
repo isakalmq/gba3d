@@ -59,7 +59,8 @@ registers the extension and imports models from the editor or when asked to. Tes
 Godot 4.7.2.
 
 Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
-game. Right-click an NPC next to you to talk, Space advances text and 0–9 answers a menu.
+game. A gamepad works too, and on a phone or tablet (the browser build, `docs/web.md`) the
+buttons are on screen. Space advances text and 0–9 answers a menu.
 F3 switches between 2D and 3D (mouse wheel zooms), F5/F9 save/load a state, Tab
 toggles 4× speed, and F1 (or `--debug`) shows NPC ids and the status panel.
 
