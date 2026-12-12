@@ -36,8 +36,8 @@ fetch() {   # url
 }
 
 step "apt packages"
-apt-get update -q
-apt-get install -y -q --no-install-recommends \
+apt-get update -qq
+apt-get install -y -qq --no-install-recommends \
     git curl ca-certificates unzip xz-utils build-essential g++ cmake ninja-build pkg-config \
     libmgba-dev libpng-dev binutils-arm-none-eabi \
     python3 python3-numpy python3-pil \
@@ -49,54 +49,100 @@ if ! python3 -c 'import numpy, PIL' 2>/dev/null; then
     python3 -m pip install -q numpy pillow || echo "setup_cloud: pip install numpy pillow failed" >&2
 fi
 
+# The four installs download and unpack (network and one core each), and the ROM and client
+# builds compile (every core): run them all at once, each logging to its own file.
+logs="$(mktemp -d)"
+jobs=()
+run() {   # name command...: in the background, logged to $logs/name.log
+    local name="$1"; shift
+    ( set -euo pipefail; "$@" ) >"$logs/$name.log" 2>&1 &
+    jobs+=("$name:$!")
+}
+
 godot_dir=/opt/godot/$GODOT_VERSION
 godot_bin=$godot_dir/Godot_v${GODOT_VERSION}-stable_linux.x86_64
-if [ ! -x "$godot_bin" ]; then
-    step "Godot $GODOT_VERSION"
-    zip="$(fetch "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_linux.x86_64.zip")"
+godot_url=https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable
+install_godot() {
+    local zip; zip="$(fetch "${godot_url}_linux.x86_64.zip")"
     mkdir -p "$godot_dir"
     unzip -q -o "$zip" -d "$godot_dir"
     rm -rf "$(dirname "$zip")"
-fi
-ln -sf "$godot_bin" /usr/local/bin/godot
+}
+[ -x "$godot_bin" ] || run godot install_godot
 
 # Only the web templates: the whole .tpz is 1.3 GB unpacked, and nothing here exports for other platforms.
 templates="${HOME:-/root}/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
-if [ ! -f "$templates/web_dlink_nothreads_release.zip" ]; then
-    step "Godot $GODOT_VERSION web export templates"
-    tpz="$(fetch "https://github.com/godotengine/godot/releases/download/${GODOT_VERSION}-stable/Godot_v${GODOT_VERSION}-stable_export_templates.tpz")"
+install_templates() {
+    local tpz; tpz="$(fetch "${godot_url}_export_templates.tpz")"
     mkdir -p "$templates"
     unzip -q -o -j "$tpz" 'templates/web*' 'templates/version.txt' -d "$templates"
     rm -rf "$(dirname "$tpz")"
-fi
+}
+[ -f "$templates/web_dlink_nothreads_release.zip" ] || run templates install_templates
 
 blender_dir=/opt/blender/blender-${BLENDER_VERSION}-linux-x64
-if [ ! -x "$blender_dir/blender" ]; then
-    step "Blender $BLENDER_VERSION"
+install_blender() {
+    local tarball
     tarball="$(fetch "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-${BLENDER_VERSION}-linux-x64.tar.xz")"
     mkdir -p /opt/blender
     tar -xJf "$tarball" -C /opt/blender
     rm -rf "$(dirname "$tarball")"
-fi
-ln -sf "$blender_dir/blender" /usr/local/bin/blender
+}
+[ -x "$blender_dir/blender" ] || run blender install_blender
 
-if [ ! -f /opt/emsdk/.emscripten ] || ! grep -qs "$EMSDK_VERSION" /opt/emsdk/upstream/emscripten/emscripten-version.txt; then
-    step "Emscripten $EMSDK_VERSION"
+install_emsdk() {
     [ -d /opt/emsdk/.git ] || git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git /opt/emsdk
-    /opt/emsdk/emsdk install "$EMSDK_VERSION" >/tmp/emsdk-install.log 2>&1 || { tail -20 /tmp/emsdk-install.log >&2; exit 1; }
-    /opt/emsdk/emsdk activate "$EMSDK_VERSION" >/dev/null
+    /opt/emsdk/emsdk install "$EMSDK_VERSION"
+    /opt/emsdk/emsdk activate "$EMSDK_VERSION"
+}
+grep -qs "$EMSDK_VERSION" /opt/emsdk/upstream/emscripten/emscripten-version.txt || run emsdk install_emsdk
+
+# The ROM and the client side by side: the ROM's compiler (agbcc) builds on one core.
+if [ -n "$build" ]; then
+    run rom make -C "$root" rom
+    run client make -C "$root" client
 fi
+
+failed=""
+waited=" "
+wait_for() {   # names...: wait for those jobs (all when none are named), report each
+    local job name
+    for job in "${jobs[@]}"; do
+        name="${job%%:*}"
+        [[ "$waited" != *" $name "* ]] || continue
+        [ $# -eq 0 ] || [[ " $* " == *" $name "* ]] || continue
+        waited="$waited$name "
+        if wait "${job#*:}"; then
+            step "$name done after ${SECONDS}s"
+        else
+            echo "setup_cloud: $name failed:" >&2
+            tail -20 "$logs/$name.log" >&2
+            failed="$failed $name"
+        fi
+    done
+}
+
+# Importing needs Godot and the client, not the rest: start it as soon as those are there.
+if [ -n "$build" ]; then
+    wait_for godot client
+    if [ -x "$godot_bin" ] && [[ " $failed " != *" client "* ]]; then
+        run import make -C "$root" godot GODOT="$godot_bin"
+    fi
+fi
+wait_for
+ln -sf "$godot_bin" /usr/local/bin/godot
+ln -sf "$blender_dir/blender" /usr/local/bin/blender
 
 step "versions"
 echo "godot $(godot --version 2>/dev/null | head -1)"
 echo "blender $(blender --version 2>/dev/null | head -1)"
-echo "emcc $(cat /opt/emsdk/upstream/emscripten/emscripten-version.txt)"
+echo "emcc $(cat /opt/emsdk/upstream/emscripten/emscripten-version.txt 2>/dev/null)"
+rm -rf "$logs"
 
-if [ -n "$build" ]; then
-    # Best effort: a branch that doesn't build must not stop the container from starting.
-    step "make rom"
-    (cd "$root" && make rom) || echo "setup_cloud: make rom failed" >&2
-    step "make client and import"
-    (cd "$root" && make godot GODOT=godot) || echo "setup_cloud: make godot failed" >&2
-fi
+# A missing tool fails the script (and the container); a failing build doesn't.
+# The builds are best effort: a branch that doesn't build must not stop the container from starting.
+failed="${failed/ rom/}"
+failed="${failed/ client/}"
+failed="${failed/ import/}"
+[ -z "$failed" ] || { echo "setup_cloud: failed:$failed" >&2; exit 1; }
 step "done"
