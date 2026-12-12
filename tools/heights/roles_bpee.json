@@ -128,7 +128,7 @@
   },
   "gTileset_General": {
    "0x001": "flat",
-   "0x002": "lip_n",
+   "0x002": "flat",
    "0x003": "flat",
    "0x004": "flat",
    "0x005": "flat",
@@ -616,6 +616,11 @@
     "0x290": "flat",
     "0x291": "flat",
     "0x2BA": "flat"
+   }
+  },
+  "ROUTE115": {
+   "metatiles": {
+    "0x002": "lip_n"
    }
   }
  }
