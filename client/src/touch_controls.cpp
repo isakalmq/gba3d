@@ -58,6 +58,8 @@ void TouchControls::layout() {
     // sized for a thumb: from the shorter side, smaller over the game than in a panel of their own
     float unit = std::min(s.x * 0.5f, s.y) * (panel_ ? 0.5f : 0.22f);
     unit = std::min(unit, s.x * 0.18f);
+    // a short panel (a phone with the browser's bars) must still fit L/R, the pad and Start/Select
+    if (panel_) unit = std::min(unit, s.y / 3.9f);
     float edge = unit * 0.25f;
     pad_radius_ = unit;
     button_radius_ = unit * 0.42f;
@@ -68,14 +70,16 @@ void TouchControls::layout() {
     view_ = pill(o + Vector2(s.x / 2, edge + shoulder.y / 2), Vector2(unit * 0.9f, shoulder.y));
     float bottom = o.y + s.y - edge;
     // in a panel the pad and buttons sit in its middle, over the game they sit low
-    float row = panel_ ? o.y + std::max(edge * 2 + shoulder.y + unit, s.y * 0.48f) : bottom - small.y - edge - unit;
+    float above = edge + shoulder.y + edge * 0.6f + unit, below = unit + edge * 0.6f + small.y + edge;
+    float row = panel_ ? o.y + above + std::max(0.f, s.y - above - below) * 0.5f : bottom - small.y - edge - unit;
     pad_centre_ = Vector2(o.x + edge + unit * 1.1f, row);
     Vector2 buttons(o.x + s.x - edge - unit * 1.1f, row);
     // A up and to the right of B, as on the GBA
     a_ = buttons + Vector2(unit * 0.5f, -unit * 0.3f);
     b_ = buttons + Vector2(-unit * 0.5f, unit * 0.3f);
     if (panel_) {
-        float y = std::min(bottom - small.y / 2, row + unit * 1.5f);
+        // halfway between the pad's foot and the panel's
+        float y = (row + unit + bottom) / 2;
         select_ = pill(Vector2(o.x + s.x / 2 - small.x * 0.65f, y), small);
         start_ = pill(Vector2(o.x + s.x / 2 + small.x * 0.65f, y), small);
     } else {

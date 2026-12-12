@@ -387,7 +387,7 @@ void Gba3dMain::_process(double) {
     if (portrait_) {
         float h = root_->get_size().x / 1.5f;
         // with touch controls, leave them at least a third of the screen underneath
-        if (touch_->active()) h = std::min(h, get_viewport()->get_visible_rect().size.y * 0.33f);
+        if (touch_->active()) h = std::min(h, get_viewport()->get_visible_rect().size.y * 0.32f);
         gba_->set_custom_minimum_size(Vector2(0, h));
         stage_->set_custom_minimum_size(Vector2(0, h));
     }
