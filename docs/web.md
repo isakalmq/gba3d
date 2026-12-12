@@ -47,6 +47,13 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
   from a file dropped on the page (`Window.files_dropped`). Its header's game code is
   checked against the game data, then it is stored as `user://rom.gba`, and the battery
   save is `user://rom.sav`. Picking a different ROM starts without the old save.
+- The player may also bring a battery save: "Load a save file" on the start screen (or a
+  `.sav`/`.srm` dropped on the page, alone or with the ROM). Its size is checked against the
+  GBA's save sizes (512 B to 128 KB, optionally with mGBA's 16-byte clock), and it replaces
+  `user://rom.sav` when the game starts, whether with a newly picked ROM or the stored one.
+- "Download your save" on the start screen, or F6 while playing, downloads `user://rom.sav`
+  (`JavaScriptBridge.download_buffer`), named after the picked ROM (`user://rom.name`). A desktop
+  release shows the same buttons, with file dialogs instead.
 - Saves persist because `user://` is IndexedDB-backed, but Godot only writes it through
   when its own `FileAccess` closes a written file. mGBA writes the save with plain file
   calls, so RomLauncher checks the save's modification time every second and, when it
@@ -90,8 +97,7 @@ preset's `html/head_include`). The launcher also shows each step of loading a RO
   gzipped) compresses well; the pack (`index.pck`, 90 MB) barely does, because it holds
   the imported interior models and textures (`assets/interior` alone is 41 MB). Smaller
   textures or web-specific import settings would help most.
-- No way yet to download or upload the battery save, or to use savestates (F5/F9 write
-  next to the ROM in `user://`, which is not flushed to IndexedDB).
+- No savestates: F5/F9 write next to the ROM in `user://`, which is not flushed to IndexedDB.
 - No audio (the desktop client has none either).
 - Not tested on Firefox, Safari or a real phone (touch was checked in Chromium's phone
   emulation only).
