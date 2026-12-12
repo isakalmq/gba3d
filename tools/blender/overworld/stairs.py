@@ -19,9 +19,12 @@
 # Geometry: the tiles sit in a cliff's face row, where the ground rises one tile. The piece
 # covers its tile, X and Y in [-0.5, 0.5], with its origin at the tile's centre at the foot of
 # the cliff (Z = 0); the flight rises northwards (+Y) from Z = 0 at the south edge to Z = 1 at
-# the north edge, where the upper ground starts. STEPS steps per tile (4: rise and run a
-# quarter tile; the sprite's two would be a third of the player's height each): the first
-# riser stands on the south edge, the top tread ends at the north edge. Pieces join side by
+# the north edge, where the upper ground starts. STEPS steps per tile, two as the sprite draws
+# them (rise and run half a tile): the first riser stands on the south edge, the top tread
+# ends at the north edge. From World3D's camera (60 degrees down) a step's tread and riser
+# then take about the sprite's 5 : 3 of its height on screen, and the white nosing and the
+# darker band at the back of the tread are sized as fractions of the step to take about one
+# of its 8 rows each, so they keep their look if STEPS changes. Pieces join side by
 # side (the ends are flat and unbevelled, so a flight reads as one) and stack (a flight 2-3
 # rows tall: the next row's first riser rises from this one's top tread). At the ends of a
 # flight, and on a tile alone, the steps' flat ends show: the stairs' profile in plain stone,
@@ -42,14 +45,17 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "interior"))
 import kit  # noqa: E402
 
-STEPS = 4                # steps per tile (one row of cliff)
+STEPS = 2                # steps per tile (one row of cliff), as the sprite draws them
 TREAD_LIFT = 0.01        # treads proud of the tile's heights (the top one of the upper ground)
 BOTTOM = -0.05           # the solid's floor, under the ground
-NOSE = 0.022             # the nosing's rounding (bevel width)
+STEP = 1.0 / STEPS       # a step's rise and run
+# Seen from the game camera a step is STEP * (sin 60 + cos 60) high on screen; the sprite gives
+# the white nosing and the tread's darker back row one of its 8 rows each.
+NOSE = 0.07 * STEP       # the nosing's rounding (bevel width)
 NOSE_SEGMENTS = 3
-NOSE_TREAD = 0.038       # how far the white nosing reaches onto the tread ...
-NOSE_RISER = 0.03        # ... and down the riser (both past the rounding)
-TREAD_BACK = 0.035       # the darker band along the back of each tread (the sprite's #bdbdbd)
+NOSE_TREAD = 0.14 * STEP  # how far the white nosing reaches onto the tread ...
+NOSE_RISER = 0.09 * STEP  # ... and down the riser (both past the rounding)
+TREAD_BACK = 0.18 * STEP  # the darker band along the back of each tread (the sprite's #bdbdbd)
 
 COLOURS = {
     "tread": "#d5d5d5",
@@ -65,7 +71,7 @@ def step_profile():
     """The steps' side outline in (y, z), counter-clockwise seen from +X (from the south foot
     up the treads, down the back, along the floor), with each segment's colour and the
     indices of the nosing corners to round."""
-    run = rise = 1.0 / STEPS
+    run = rise = STEP
     pts, cells, noses = [(-0.5, BOTTOM)], [], []
 
     def to(p, cell):

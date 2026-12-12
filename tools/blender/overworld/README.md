@@ -68,7 +68,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | flowers | at most 1,200 | 4 | none |
 | sign | at most 1,500 | 6 | none |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
-| stairs | 132, 18 KiB | 1 | a palette of plain colours |
+| stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -163,8 +163,7 @@ a flight, and 0x0CF, the rest of it. The grey triangle on each of 0x0AF's steps 
 cliff's shadow, left to the lighting, so both are the same model. Flights are 1 to 10 tiles
 wide and 1 to 3 rows tall, so it is one tileable piece that joins side by side and stacks. It
 covers its tile and rises one tile, from the foot of the cliff at its south edge to the upper
-ground at its north edge, in 4 steps (`STEPS`; the sprite draws 2, but those would be a third
-of the player's height each). The sprite's colours are the palette's: pale treads with a
+ground at its north edge, in the sprite's 2 steps (`STEPS`). The sprite's colours are the palette's: pale treads with a
 darker band along the back, white nosings, blue-grey risers.
 
 The tiles are walkable, and the heights keep them at the foot of the cliff (`face_s`), so
