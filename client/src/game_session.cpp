@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string_view>
 
 #include <godot_cpp/classes/engine.hpp>
@@ -28,10 +29,31 @@ const emerald::Heights& game_heights() {
     return heights;
 }
 
-std::vector<uint8_t> read_file(const std::string& path) {
+std::optional<std::vector<uint8_t>> read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
-    if (!f) throw std::runtime_error("can't read " + path);
-    return {std::istreambuf_iterator<char>(f), {}};
+    if (!f) return std::nullopt;
+    std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(f), {}};
+    if (f.bad()) return std::nullopt;
+    return bytes;
+}
+
+/// Write the whole file or leave the old one: the bytes go to a file beside it first.
+bool write_file(const std::string& path, const std::vector<uint8_t>& bytes) {
+    std::string tmp = path + ".tmp";
+    {
+        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+        f.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        f.close();
+        if (!f) {
+            std::error_code ec;
+            std::filesystem::remove(tmp, ec);
+            return false;
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp, path, ec);
+    if (ec) std::filesystem::remove(tmp, ec);
+    return !ec;
 }
 
 }  // namespace
@@ -57,11 +79,12 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
     try {
         if (gh_color_bits() != 32) return "libmgba must be built with 32-bit color";
         gh_ = gh_open(rom.c_str(), save.empty() ? nullptr : save.c_str());
-        if (!gh_) return "could not open ROM " + rom;
+        if (!gh_) return save.empty() ? "could not open ROM " + rom : "could not open ROM " + rom + " with save " + save;
         core_ = std::make_unique<emerald::MgbaCore>(gh_);
         host_ = std::make_unique<emerald::Host>(*core_, game_data());
         state_path = state.empty() ? std::filesystem::path(rom).replace_extension(".ss1").string() : state;
-        if (!state.empty() && std::filesystem::exists(state)) load_state(state);
+        if (!state.empty() && std::filesystem::exists(state))
+            if (auto err = load_state(state); !err.empty()) throw std::runtime_error(err);
         presentation_.reset(snapshot());
         windows = WindowStyles::load(game_data().game_code);
         audio.start(this, gh_);
@@ -75,12 +98,13 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
     }
 }
 
-void GameSession::load_state(const std::string& path) {
+std::string GameSession::load_state(const std::string& path) {
     auto bytes = read_file(path);
-    if (bytes.size() != gh_state_size(gh_) || !gh_load_state(gh_, bytes.data()))
-        throw std::runtime_error("could not load state " + path);
+    if (!bytes || bytes->size() != gh_state_size(gh_) || !gh_load_state(gh_, bytes->data()))
+        return "could not load state " + path;
     host_->reset("state_loaded");
     audio.clear();
+    return "";
 }
 
 double GameSession::render_frame() const {
@@ -166,14 +190,12 @@ void GameSession::_unhandled_input(const Ref<InputEvent>& event) {
     }
     else if (key == KEY_F5 && !state_path.empty()) {
         std::vector<uint8_t> buf(gh_state_size(gh_));
-        if (!gh_save_state(gh_, buf.data())) return;
-        std::ofstream(state_path, std::ios::binary).write(reinterpret_cast<const char*>(buf.data()), buf.size());
-        add_event("saved state " + name);
+        if (!gh_save_state(gh_, buf.data())) add_event("could not save state");
+        else if (!write_file(state_path, buf)) add_event("could not write state " + name);
+        else add_event("saved state " + name);
     } else if (key == KEY_F9 && std::filesystem::exists(state_path)) {
-        try {
-            load_state(state_path);
-        } catch (const std::exception& e) {
-            add_event(e.what());
+        if (auto err = load_state(state_path); !err.empty()) {
+            add_event(err);
             return;
         }
         presentation_.reset(snapshot());

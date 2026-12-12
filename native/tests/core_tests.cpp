@@ -72,7 +72,8 @@ struct TestRom {
     gh* h = nullptr;
     std::unique_ptr<MgbaCore> core;
 
-    explicit TestRom(const std::vector<uint32_t>& code) {
+    /// The ROM's bytes, written to a temporary file that `path` names until it is removed.
+    static std::filesystem::path write(const std::vector<uint32_t>& code) {
         std::vector<uint8_t> rom(0xC0 + code.size() * 4);
         auto put = [&](size_t at, uint32_t v) {
             for (int i = 0; i < 4; i++) rom[at + i] = static_cast<uint8_t>(v >> (8 * i));
@@ -82,6 +83,11 @@ struct TestRom {
         for (size_t i = 0; i < code.size(); i++) put(0xC0 + i * 4, code[i]);
         auto path = std::filesystem::temp_directory_path() / ("gba3d-test-" + std::to_string(std::random_device{}()) + ".gba");
         std::ofstream(path, std::ios::binary).write(reinterpret_cast<const char*>(rom.data()), static_cast<std::streamsize>(rom.size()));
+        return path;
+    }
+
+    explicit TestRom(const std::vector<uint32_t>& code) {
+        auto path = write(code);
         h = gh_open(path.c_str(), nullptr);
         std::filesystem::remove(path);
         REQUIRE(h != nullptr);
@@ -96,6 +102,16 @@ struct TestRom {
 }  // namespace
 
 TEST_SUITE("core") {
+
+TEST_CASE("a save that can't be opened fails the open") {
+    auto path = TestRom::write(LagLoop);
+    auto save = std::filesystem::temp_directory_path() / "gba3d-no-such-dir" / "x.sav";
+    gh* h = gh_open(path.c_str(), save.c_str());
+    CHECK(h == nullptr);
+    if (h) gh_close(h);
+    CHECK(gh_open((path.string() + ".missing").c_str(), nullptr) == nullptr);
+    std::filesystem::remove(path);
+}
 
 // Host reads the game only between its frames, and tells them apart by the VBlank bit of
 // gMain.intrCheck: WaitForVBlank clears it and the VBlank interrupt sets it. That works
