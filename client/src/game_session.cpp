@@ -64,6 +64,7 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
         if (!state.empty() && std::filesystem::exists(state)) load_state(state);
         presentation_.reset(snapshot());
         windows = WindowStyles::load(game_data().game_code);
+        looks = CharacterLooks::load(game_data().game_code);
         return "";
     } catch (const std::exception& e) {
         host_.reset();

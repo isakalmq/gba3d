@@ -15,6 +15,7 @@ second game (FireRed, Ruby) brings its own set of files; ideally no code changes
 | Height roles, terrain styles, ground classes | `tools/heights/roles_bpee.json`, `styles_bpee.json`, `grounds_bpee.json` | hand-written ([height-solver.md](height-solver.md)) |
 | Solved heights, styles and ground per tile | `native/data/heights_bpee.json` | `tools/heights/export.py` |
 | Window looks (dialogue box, frames) | `godot/assets/ui/windows_bpee.json` | `tools/gen_window_styles.py` |
+| Character looks: which 3D model and colours stand in for which sprite, and the player's by gender | `godot/assets/characters/looks_bpee.json` | hand-written ([godot-client.md](godot-client.md)) |
 
 The C++ that reads game memory (`snapshot.cpp`: menus, the PC, Fly's steps) is still
 written against Emerald's structures. Its symbols and constants come from `bpee.json`,

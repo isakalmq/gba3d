@@ -1,0 +1,25 @@
+{
+ "_doc": [
+  "Which 3D character stands in for which of Emerald's sprites (docs/game-data.md). Hand-written.",
+  "looks: object graphics name (bpee.json object_gfx, OBJ_EVENT_GFX_ without the prefix) -> model (a file in assets/quaternius_characters, without .glb), colours by material name (hex, or a name from palette), height in tiles (default 1.5: the player, whose sprite is two tiles tall), width (a sideways stretch for heavier builds, default 1). note is for people. Sprites without a look stay capsules.",
+  "player: the player's look by gPlayerAvatar.gender (0, 1), as a name from looks.",
+  "The pack's own Skin material is near-black in these exports, so every look sets it."
+ ],
+ "palette": {"fair": "edba99", "light": "f2c2a0", "tan": "d9a07a"},
+ "player": ["BRENDAN_NORMAL", "MAY_NORMAL"],
+ "looks": {
+  "BRENDAN_NORMAL": {"note": "white cap read as light hair, red top; the player and the rival", "model": "Casual2_Male", "colours": {"Skin": "fair", "Hair": "e0e0db", "Shirt": "c72921", "Pants": "292933", "Belt": "1f1f1f"}},
+  "RIVAL_BRENDAN_NORMAL": {"model": "Casual2_Male", "colours": {"Skin": "fair", "Hair": "e0e0db", "Shirt": "c72921", "Pants": "292933", "Belt": "1f1f1f"}},
+  "MAY_NORMAL": {"note": "brown hair, red top, blue shorts", "model": "Casual_Female", "colours": {"Skin": "light", "Hair": "734521", "Shirt": "d12629", "Pants": "3359bf", "Belt": "d9d9d9"}},
+  "RIVAL_MAY_NORMAL": {"model": "Casual_Female", "colours": {"Skin": "light", "Hair": "734521", "Shirt": "d12629", "Pants": "3359bf", "Belt": "d9d9d9"}},
+  "MOM": {"note": "the player's mom (house, bedroom, outside on moving day): auburn hair, pink top", "model": "Casual2_Female", "colours": {"Skin": "light", "Hair": "9c4a2e", "Shirt": "e88aa6", "Pants": "8c2e3b", "Belt": "f0f0f0"}, "height": 1.65},
+  "WOMAN_4": {"note": "the rival's mom: dark hair, green top", "model": "Casual3_Female", "colours": {"Skin": "light", "Hair": "3b2a22", "Shirt": "4f9a5e", "Pants": "e6dfc8", "Belt": "6b4a2e"}, "height": 1.65},
+  "NORMAN": {"note": "Dad, when he is at home: dark hair, jacket over a red shirt", "model": "Suit_Male", "colours": {"Skin": "fair", "Hair": "1f1f24", "Black": "6e5a3a", "Shirt": "b8322b", "Belt": "2a2a2a", "Details": "2a2a2a"}, "height": 1.75},
+  "NINJA_BOY": {"note": "the rival's little brother or sister in a ninja costume", "model": "Ninja_Male", "colours": {"Skin": "light", "Main": "2e3a4f", "Details": "c0392b", "Grey": "7a7f87"}, "height": 1.1},
+  "PROF_BIRCH": {"note": "Professor Birch: brown hair and beard, lab coat over a green shirt", "model": "Doctor_Male_Old", "colours": {"Skin": "tan", "Hair": "5a3a22", "Main": "f2f2ee", "Black": "2f4f3a", "Brown": "6b4a2e"}, "height": 1.75},
+  "SCIENTIST_1": {"note": "his aide in the lab", "model": "Doctor_Male_Young", "colours": {"Skin": "fair", "Hair": "2b2b30", "Main": "f2f2ee", "Black": "3a4a6b", "Brown": "4a3524"}, "height": 1.7},
+  "TWIN": {"note": "the little girl by Littleroot's sign", "model": "Casual3_Female", "colours": {"Skin": "light", "Hair": "c9862e", "Shirt": "f2a0c0", "Pants": "f2f2f2", "Belt": "e05a8a"}, "height": 1.05},
+  "FAT_MAN": {"note": "the man who talks about Birch", "model": "Casual_Bald", "colours": {"Skin": "fair", "Shirt": "4f8f4a", "Pants": "5a4a3a", "Belt": "2a2a2a"}, "height": 1.65, "width": 1.35},
+  "BOY_2": {"note": "the boy in the south of Littleroot", "model": "Casual_Male", "colours": {"Skin": "fair", "Hair": "2b2420", "Shirt": "3e7cc9", "Pants": "2e2e38", "Belt": "1f1f1f"}, "height": 1.15}
+ }
+}

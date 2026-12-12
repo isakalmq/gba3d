@@ -1,16 +1,15 @@
-// Which 3D character stands in for which GBA sprite. Keys are object graphics names from
-// the decomp (OBJ_EVENT_GFX_*, without the prefix; see bpee.json "object_gfx"), so the
-// same look appears wherever the game uses that sprite. Sprites without a look (Pokémon,
-// item balls, dolls, the moving truck, people from later towns) stay capsules.
+// Which 3D character stands in for which GBA sprite, from the game's data
+// (assets/characters/looks_<game code>.json, by hand; docs/game-data.md). Keys are object
+// graphics names (bpee.json "object_gfx"), so the same look appears wherever the game uses
+// that sprite. Sprites without a look stay capsules.
 //
-// Models are from Quaternius's Ultimate Animated Character Pack (CC0). Colours are set per
-// material in the spirit of the GBA sprites; the pack's own "Skin" is near-black in these
-// exports, so every look sets it. Heights are in tiles: the player is 1.5 (the sprite is
-// two tiles tall), adults a little taller, children shorter.
+// Models are from Quaternius's Ultimate Animated Character Pack (CC0). Heights are in tiles.
 #pragma once
 
 #include <map>
+#include <optional>
 #include <string>
+#include <vector>
 
 #include <godot_cpp/variant/color.hpp>
 
@@ -25,13 +24,22 @@ struct CharacterLook {
     bool operator==(const CharacterLook&) const = default;
 };
 
-namespace characters {
+class CharacterLooks {
+public:
+    /// The looks of the game with this code (BPEE), or none (with a warning) if it has no file
+    /// or the file doesn't parse.
+    static CharacterLooks load(const std::string& game_code);
+    /// Parses a looks file's text; nothing if it isn't valid (`error` says why).
+    static std::optional<CharacterLooks> parse(const std::string& json, std::string& error);
 
-/// The look for an object graphics name, or null to draw a capsule.
-const CharacterLook* for_gfx(const std::string& gfx);
-/// The player's look by gPlayerAvatar.gender (0 = Brendan, 1 = May).
-const CharacterLook& for_player(int gender);
+    /// The look for an object graphics name, or null to draw a capsule.
+    const CharacterLook* for_gfx(const std::string& gfx) const;
+    /// The player's look by gPlayerAvatar.gender, or null (a capsule).
+    const CharacterLook* for_player(int gender) const;
 
-}  // namespace characters
+private:
+    std::map<std::string, CharacterLook> by_gfx_;
+    std::vector<std::string> player_;   // a look's name by gender
+};
 
 }  // namespace gba3d
