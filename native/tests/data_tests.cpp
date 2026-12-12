@@ -196,7 +196,7 @@ TEST_CASE("ledge shapes turn with the ledge") {
 
 TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
     const ObjectMap& objects = ObjectMap::of(bpee());
-    for (const char* t : {"tree", "flowers", "sign", "house.littleroot", "lab.birch", "house.oldale", "pokemon_center", "poke_mart"}) {
+    for (const char* t : {"tree", "flowers", "sign", "house.littleroot", "lab.birch", "house.oldale", "house.petalburg", "pokemon_center", "poke_mart"}) {
         CAPTURE(t);
         REQUIRE(objects.type(t));
         CHECK(objects.type(t)->model);

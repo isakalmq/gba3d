@@ -1003,6 +1003,22 @@ TEST_CASE("entering a map slides its name in and out at the top") {
     CHECK(name == "OLDALE TOWN");
 }
 
+TEST_CASE("objects: Petalburg's two small houses share one model") {
+    RomImage rom = rom_image();
+    const auto& d = bpee();
+    auto grid = GridReader(d).load(rom, 0, 0);  // PETALBURG_CITY
+    REQUIRE(grid);
+    auto houses = of_type(ObjectMap::of(d).find(*grid, "PETALBURG_CITY", 0), "house.petalburg");
+    std::erase_if(houses, [](const ObjectInstance& o) { return o.fragment; });
+    REQUIRE(houses.size() == 2);
+    // Warp positions from PetalburgCity/map.json. The larger house has a different block.
+    for (auto [x, y] : {Pos{10, 19}, Pos{20, 24}}) {
+        CHECK(std::any_of(houses.begin(), houses.end(), [&](const auto& h) {
+            return !h.fragment && h.width == 4 && h.height == 4 && h.x + 1 == x && h.y + 3 == y;
+        }));
+    }
+}
+
 TEST_CASE("objects: Oldale's buildings") {
     auto hp = open(State::RunningShoes);
     auto& host = *hp;
