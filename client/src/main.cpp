@@ -35,10 +35,10 @@
 #include "save_info_window.hpp"
 #include "start_menu.hpp"
 #include "rom_launcher.hpp"
+#include "touch_controls.hpp"
 #include "world_view_3d.hpp"
 
 using namespace godot;
-namespace keys = emerald::keys;
 
 namespace gba3d {
 
@@ -86,6 +86,12 @@ void Gba3dMain::_bind_methods() {
 
 void Gba3dMain::_ready() {
     auto args = parse_args(OS::get_singleton()->get_cmdline_user_args());
+    if (OS::get_singleton()->has_feature("web")) {
+        // The canvas is in device pixels: on a phone (devicePixelRatio 2-3) the launcher's text
+        // and every fixed size would be tiny. Lay the UI out in CSS pixels instead.
+        float scale = DisplayServer::get_singleton()->screen_get_scale();
+        if (scale > 1.f) get_window()->set_content_scale_factor(scale);
+    }
     if (args.contains("render-maps")) {
         // no game: render maps for the map viewer and quit (map_renderer.hpp)
         set_process(false);
@@ -250,6 +256,16 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     hud_->set_v_size_flags(Control::SIZE_EXPAND_FILL);
     side_->add_child(hud_);
 
+    // the on-screen buttons, over everything: on from the start on a touch screen (or with
+    // --touch), otherwise from the first touch
+    touch_ = memnew(TouchControls);
+    touch_->set_name("TouchControls");
+    touch_->session = session_;
+    touch_->on_toggle_view = [this] { set_view(!use3d_); };
+    touch_->toggle_label = [this] { return use3d_ ? "2D" : "3D"; };
+    add_child(touch_);
+    touch_->set_active(args.contains("touch") || DisplayServer::get_singleton()->is_touchscreen_available());
+
     // 3D, portrait and no minimap unless asked otherwise
     hide_minimap_ = !args.contains("minimap");
     session_->debug_overlays = args.contains("debug");
@@ -335,6 +351,24 @@ void Gba3dMain::_unhandled_input(const Ref<InputEvent>& event) {
     get_viewport()->set_input_as_handled();
 }
 
+void Gba3dMain::layout_touch() {
+    bool touch = touch_->active();
+    Vector2 win = get_viewport()->get_visible_rect().size;
+    // a phone held upright gets the portrait layout, turned sideways the landscape one
+    if (touch && (win.y > win.x) != portrait_) set_portrait(win.y > win.x);
+    // landscape: the stage alone, the buttons over it (the GBA screen still covers the stage
+    // in battles and menus)
+    side_->set_visible(!touch || portrait_);
+    if (touch && portrait_) {
+        float used = stage_->get_custom_minimum_size().y + gba_->get_custom_minimum_size().y;
+        root_->set_offset(SIDE_BOTTOM, used - win.y);
+        touch_->set_area(Rect2(0, used, win.x, win.y - used), true);
+    } else {
+        root_->set_offset(SIDE_BOTTOM, 0);
+        touch_->set_area(Rect2(Vector2(), win), false);
+    }
+}
+
 void Gba3dMain::set_debug(bool debug) {
     session_->debug_overlays = debug;
     hud_->set_visible(debug && !portrait_);
@@ -366,6 +400,7 @@ void Gba3dMain::show_error(const std::string& error) {
 
 void Gba3dMain::_process(double) {
     if (!error_ && !session_->error().empty()) show_error(session_->error());
+    layout_touch();
     // portrait: the view and the GBA screen are the same height (3:2, like the GBA screen), in
     // a 3:4 column that a wider window (a browser on a desktop) shows centred
     if (portrait_) {
@@ -374,6 +409,8 @@ void Gba3dMain::_process(double) {
         root_->set_offset(SIDE_LEFT, margin);
         root_->set_offset(SIDE_RIGHT, -margin);
         float h = w / 1.5f;
+        // with touch controls, leave them at least a third of the screen underneath
+        if (touch_->active()) h = std::min(h, win.y * 0.32f);
         gba_->set_custom_minimum_size(Vector2(0, h));
         stage_->set_custom_minimum_size(Vector2(0, h));
     }
@@ -382,7 +419,9 @@ void Gba3dMain::_process(double) {
     big_screen_->set_visible(screen);
     backdrop_->set_visible(screen);
     if (screen && big_screen_->get_texture().is_null()) big_screen_->set_texture(session_->screen());
-    map_->set_visible(!screen && !(use3d_ && hide_minimap_));   // in 2D the map is the view itself
+    // in 2D the map is the view itself; the touch buttons over the 3D view in landscape need its corner
+    bool no_minimap = hide_minimap_ || (touch_->active() && !portrait_);
+    map_->set_visible(!screen && !(use3d_ && no_minimap));
     fade_->set_visible(s.fade.amount > 0 && !screen);
     fade_->set_color(Color(s.fade.r / 255.f, s.fade.g / 255.f, s.fade.b / 255.f, s.fade.amount));
 }
@@ -404,7 +443,7 @@ void Gba3dMain::_physics_process(double) {
 }
 
 void Gba3dMain::run_script() {
-    if (script_hold_ > 0 && --script_hold_ == 0) session_->script_keys = 0;
+    if (script_hold_ > 0 && --script_hold_ == 0) session_->input.script = 0;
     if (script_wait_ > 0) {
         script_wait_--;
         return;
@@ -424,19 +463,12 @@ void Gba3dMain::run_script() {
         auto hp = split(rest, ',');
         if (hp.size() != 2) throw std::invalid_argument("bad script command " + cmd);
         uint32_t k = 0;
-        for (auto b : split(hp[0], '+')) {
-            for (auto& c : b) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-            if (b == "up") k |= keys::Up;
-            else if (b == "down") k |= keys::Down;
-            else if (b == "left") k |= keys::Left;
-            else if (b == "right") k |= keys::Right;
-            else if (b == "a") k |= keys::A;
-            else if (b == "b") k |= keys::B;
-            else if (b == "start") k |= keys::Start;
-            else if (b == "select") k |= keys::Select;
-            else throw std::invalid_argument("unknown button " + b);
+        for (const auto& b : split(hp[0], '+')) {
+            uint32_t bit = buttons::from_name(b);
+            if (!bit) throw std::invalid_argument("unknown button " + b);
+            k |= bit;
         }
-        session_->script_keys = k;
+        session_->input.script = k;
         script_hold_ = script_wait_ = std::stoi(hp[1]);
         return;
     }

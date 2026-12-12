@@ -59,7 +59,8 @@ registers the extension and imports models from the editor or when asked to. Tes
 Godot 4.7.2.
 
 Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
-game. Right-click an NPC next to you to talk, Space advances text and 0–9 answers a menu.
+game. A gamepad works too, and on a phone or tablet (the browser build, `docs/web.md`) the
+buttons are on screen. Space advances text and 0–9 answers a menu.
 It starts in 3D (`--2d` for the 2D view), in the portrait layout with the GBA screen under
 the view (`--landscape` puts it beside), without the minimap (`--minimap`). F3 switches
 between 2D and 3D (mouse wheel zooms), F4 between portrait and landscape, F5/F9 save/load a state, Tab

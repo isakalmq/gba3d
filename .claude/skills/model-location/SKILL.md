@@ -174,7 +174,7 @@ Fix the room file yourself; for a piece that is wrong, send feedback to its sub-
    gives it (for example `LITTLEROOT_TOWN_BRENDANS_HOUSE_2F`).
 2. Run `room.py` with `--views none --game`, then `make godot GODOT=godot`.
 3. Check it in the client:
-   - `--rom build/emerald.gba --state <a savestate in the room> --3d` (`make rom` builds the
+   - `--rom build/emerald.gba --state <a savestate in the room>` (`make rom` builds the
      ROM). `make test` caches savestates in `build/rom-states` (Littleroot, after the
      intro, and later ones); walk into the room from one with `--intents "hold:…"`, or play
      there and press F5.

@@ -28,6 +28,8 @@
 		"InputEvent",
 		"InputEventKey",
 		"InputEventMouseButton",
+		"InputEventScreenDrag",
+		"InputEventScreenTouch",
 		"JavaScriptBridge",
 		"JavaScriptObject",
 		"Label",

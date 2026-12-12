@@ -1,18 +1,36 @@
 # Continuous integration
 
 GitHub Actions (`.github/workflows/ci.yml`) builds and tests every pull request and every
-push to main. Main also publishes the web build to GitHub Pages
-(<https://isakalmq.github.io/gba3d/>), and a `v*` tag makes a GitHub Release with the
-desktop and web builds.
+push to main. The web build goes on GitHub Pages: main's at <https://isakalmq.se/gba3d/>
+(isakalmq.github.io redirects there), and each open PR's as a preview at `/gba3d/pr-N/`,
+linked in a comment on the PR. A `v*` tag makes a GitHub Release with the desktop and web
+builds.
 
 | Job | Runs on | Does |
 |---|---|---|
 | `test` | PRs, main, tags | `make rom`, `make test` (every suite), `make desktop`, a smoke run (the exported game boots the `RunningShoes` savestate in the 3D view under Xvfb for 300 frames and must exit cleanly with a picture on screen), the ROM check, and `gba3d-linux-x86_64.tar.gz` as an artifact (7 days) |
-| `web` | PRs, main, tags | `make godot`, `make web`, the ROM check, and the export as the `gba3d-web` artifact (kept 7 days, so a PR's build can be tried) |
-| `pages` | main | deploys the `web` job's export to GitHub Pages, once `test` and `web` pass |
+| `web` | PRs, main, tags | `make godot`, `make web`, the ROM check, and the export as an artifact: `gba3d-web` (kept 90 days) or, on a PR, `gba3d-web-preview` (30 days, exported with the "Web preview" preset) |
+| `pages` | main once it passes; a PR once its web build is done, and when it closes | puts the whole site together and deploys it (below), then comments the preview's link on the PR |
 | `release` | `v*` tags | checks both builds for the ROM again and publishes them as a GitHub Release: `gba3d-linux-x86_64.tar.gz` and `gba3d-web.zip` |
 
 To release, tag main and push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
+
+## The site and PR previews
+
+With "GitHub Actions" as its source, Pages replaces the whole site on every deploy, so the
+`pages` job puts it together each time (`.github/scripts/pages_site.py`): at the root the
+`gba3d-web` build of the newest passing run on main, and in `pr-N/` the newest
+`gba3d-web-preview` build of each open PR's branch. A closed PR's deploy leaves its preview
+out. A site may hold 1 GB and a build is about 100 MB, so only the most recently updated
+PRs (about eight) get one; the comment says when a PR was left out.
+
+Previews are exported with the custom feature `preview`, which gives them their own
+`user://` (`config/custom_user_dir_name.preview` in `godot/project.godot`): on the shared
+site, the browser keeps their stored ROM and save apart from the main build's.
+
+PRs from forks get no preview, since their runs have no token to deploy with. A PR's
+preview uses that PR's own workflow, so a branch made before previews existed needs main
+merged into it first.
 
 ## The desktop build
 
@@ -63,5 +81,6 @@ GitHub drops caches unused for 7 days, so the first run after a quiet week is sl
 
 ## GitHub settings
 
-GitHub Pages must use "GitHub Actions" as its source (Settings, Pages). The `github-pages`
-environment only accepts deployments from main.
+GitHub Pages must use "GitHub Actions" as its source (Settings, Pages). For previews, the
+`github-pages` environment must accept deployments from PRs too (Settings, Environments,
+github-pages, Deployment branches and tags: "No restriction"); by default it only accepts main.

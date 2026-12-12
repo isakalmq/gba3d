@@ -44,6 +44,7 @@ private:
     void open_dialog();
     void continue_saved();
     void on_js_file(const godot::Array& args);
+    void on_js_status(const godot::Array& args);
     void on_files_dropped(const godot::PackedStringArray& files);
     void on_file_selected(const godot::String& path);
     void use_rom(const godot::PackedByteArray& bytes, const godot::String& name);
@@ -52,7 +53,7 @@ private:
     godot::Label* status_ = nullptr;
     godot::Button* continue_ = nullptr;
     godot::FileDialog* dialog_ = nullptr;  // on desktop; a browser uses the page's own
-    godot::Ref<godot::JavaScriptObject> js_callback_;
+    godot::Ref<godot::JavaScriptObject> js_callback_, js_status_;
     bool web_ = false;
     bool started_ = false;
     double since_check_ = 0;
