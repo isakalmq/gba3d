@@ -6,6 +6,7 @@
   "grass.long": "#4c8c3c",
   "grass.short": "#7cc47e",
   "grass.ash": "#93a593",
+  "grass.path": "#a6dcaa",
   "path": "#dcd8c4",
   "path.dirt": "#e0a878",
   "earth": "#6e4c46",
@@ -86,10 +87,13 @@
    "gTileset_Petalburg 0x289",
    "gTileset_EverGrande 0x27c"
   ],
+  "grass.path": [
+   "gTileset_General 0x1d9",
+   "gTileset_Fortree 0x291"
+  ],
   "path": [
    "gTileset_General 0x05e",
-   "gTileset_Rustboro 0x2bb",
-   "gTileset_Fortree 0x291"
+   "gTileset_Rustboro 0x2bb"
   ],
   "path.dirt": [
    "gTileset_Fallarbor 0x2f9"
@@ -198,9 +202,9 @@
     "grass",
     "grass"
    ],
-   "0x263": "path",
-   "0x264": "path",
-   "0x265": "path",
+   "0x263": "grass.path",
+   "0x264": "grass.path",
+   "0x265": "grass.path",
    "0x266": "sand",
    "0x267": "sand",
    "0x268": "grass",
@@ -340,15 +344,15 @@
    ],
    "0x362": [
     null,
-    "path",
-    "path",
-    "path"
+    "grass.path",
+    "grass.path",
+    "grass.path"
    ],
    "0x363": [
-    "path",
+    "grass.path",
     null,
-    "path",
-    "path"
+    "grass.path",
+    "grass.path"
    ],
    "0x37a": "grass",
    "0x37b": "grass",
@@ -1227,7 +1231,7 @@
    "0x26f": "water",
    "0x274": "water.puddle",
    "0x275": "water.puddle",
-   "0x276": "path",
+   "0x276": "grass.path",
    "0x277": "water",
    "0x27b": "grass",
    "0x27c": "water.puddle",
@@ -1312,6 +1316,7 @@
   },
   "gTileset_General": {
    "0x001": "grass",
+   "0x002": "grass",
    "0x004": null,
    "0x008": "grass",
    "0x009": "grass",
@@ -1655,31 +1660,31 @@
    "0x1cf": "grass",
    "0x1d0": [
     null,
-    "path",
-    "path",
-    "path"
+    "grass.path",
+    "grass.path",
+    "grass.path"
    ],
-   "0x1d1": "path",
+   "0x1d1": "grass.path",
    "0x1d2": [
-    "path",
+    "grass.path",
     null,
-    "path",
-    "path"
+    "grass.path",
+    "grass.path"
    ],
-   "0x1d8": "path",
-   "0x1d9": "path",
-   "0x1da": "path",
+   "0x1d8": "grass.path",
+   "0x1d9": "grass.path",
+   "0x1da": "grass.path",
    "0x1e0": [
-    "path",
-    "path",
+    "grass.path",
+    "grass.path",
     null,
-    "path"
+    "grass.path"
    ],
-   "0x1e1": "path",
+   "0x1e1": "grass.path",
    "0x1e2": [
-    "path",
-    "path",
-    "path",
+    "grass.path",
+    "grass.path",
+    "grass.path",
     null
    ],
    "0x1e9": "grass",
@@ -2004,21 +2009,21 @@
    "0x215": null,
    "0x216": null,
    "0x217": null,
-   "0x219": "path",
+   "0x219": "grass.path",
    "0x21a": [
-    "path",
+    "grass.path",
     null,
-    "path",
-    "path"
+    "grass.path",
+    "grass.path"
    ],
-   "0x21e": "path",
-   "0x221": "path",
-   "0x222": "path",
-   "0x229": "path",
+   "0x21e": "grass.path",
+   "0x221": "grass.path",
+   "0x222": "grass.path",
+   "0x229": "grass.path",
    "0x22a": [
-    "path",
-    "path",
-    "path",
+    "grass.path",
+    "grass.path",
+    "grass.path",
     null
    ],
    "0x243": null,
@@ -2513,12 +2518,12 @@
    "0x206": [
     null,
     null,
-    "path",
-    "path"
+    "grass.path",
+    "grass.path"
    ],
    "0x207": [
-    "path",
-    "path",
+    "grass.path",
+    "grass.path",
     null,
     null
    ],
@@ -2540,28 +2545,28 @@
    "0x26c": "grass",
    "0x26d": "grass",
    "0x26e": "grass",
-   "0x271": "path",
+   "0x271": "grass.path",
    "0x272": [
-    "path",
-    "path",
-    "path",
+    "grass.path",
+    "grass.path",
+    "grass.path",
     null
    ],
    "0x278": [
-    "path",
-    "path",
+    "grass.path",
+    "grass.path",
     null,
-    "path"
+    "grass.path"
    ],
-   "0x279": "path",
+   "0x279": "grass.path",
    "0x27b": [
     "grass",
     null,
     null,
     null
    ],
-   "0x282": "path",
-   "0x283": "path",
+   "0x282": "grass.path",
+   "0x283": "grass.path",
    "0x288": "grass",
    "0x289": "grass",
    "0x28c": [

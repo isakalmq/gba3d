@@ -242,7 +242,8 @@ blocked metatile drawn mostly in colours other than its style's cliffs (`tree` w
 mostly green) and keeps entries already there: rename the guesses by hand.
 
 **Ground classes.** What the ground is, per quarter tile (8x8 pixels): `grass`,
-`grass.tall`, `path`, `path.dirt`, `earth`, `sand`, `rock`, `ash`, the pavings
+`grass.tall`, `grass.path` (the pale grass paths of routes and Oldale), `path` (the
+pale paved paths of cities), `path.dirt`, `earth`, `sand`, `rock`, `ash`, the pavings
 (`paving.cobble`, `paving.slab`, `paving.brick`, `paving.tile`), wood (`wood.deck`,
 `wood.log`, `wood.bridge`), water and so on (`tools/heights/grounds_bpee.json`, which
 lists them with a plain colour each). A dotted name belongs to a family (`paving`), for
