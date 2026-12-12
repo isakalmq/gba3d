@@ -37,7 +37,10 @@ std::map<std::string, Ref<PackedScene>>* scenes = nullptr;
 Ref<PackedScene> scene(const std::string& name) {
     if (!scenes) scenes = new std::map<std::string, Ref<PackedScene>>();
     if (auto it = scenes->find(name); it != scenes->end()) return it->second;
-    String path = String(CharacterModel::Folder) + name.c_str() + ".glb";
+    // a bare name is one of the pack's models; a name with a folder is under res://assets
+    // (generated characters: "characters/generated/brendan_normal")
+    String path = name.find('/') != std::string::npos ? String("res://assets/") + name.c_str() + ".glb"
+                                                       : String(CharacterModel::Folder) + name.c_str() + ".glb";
     Ref<PackedScene> s;
     if (ResourceLoader::get_singleton()->exists(path)) s = ResourceLoader::get_singleton()->load(path);
     if (s.is_null()) UtilityFunctions::push_warning("character model ", path, " not found");

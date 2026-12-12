@@ -12,6 +12,7 @@
 //   --debug                                   show NPC id labels and the status panel (F1 toggles; off by default)
 //   --portrait                                stack the view above the GBA screen, for vertical video (F4 toggles)
 //   --player-model NAME                       force a player model from assets/quaternius_characters
+//   --generated-characters                    use the generated characters (tools/blender/characters) where there is one
 //   --window-frame N                          draw windows with frame N (1-20 in Emerald) instead of the game's option
 //   --intents "hold:right,40;interact:1;text;choose:0;wait:60"   scripted input (tests, screenshots)
 //   --frames N  --screenshot PATH             quit after N frames, saving a screenshot
@@ -89,6 +90,7 @@ private:
     bool use3d_ = false, portrait_ = false, hide_minimap_ = false;
     float zoom_ = 1.f;
     std::string player_model_;
+    bool generated_characters_ = false;
 
     std::deque<std::string> script_;
     std::shared_ptr<emerald::Intent> script_intent_;

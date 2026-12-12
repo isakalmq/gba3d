@@ -1,0 +1,94 @@
+{
+  "about": "Recipes for tools/blender/characters/generate.py: one character per Emerald object graphics name (OBJ_EVENT_GFX_*, no prefix). Colours follow the GBA sprites.",
+  "characters": {
+    "BRENDAN_NORMAL": {
+      "build": "teen", "skin": "#EDBA99",
+      "hair": {"style": "short", "colour": "#3a3a40"},
+      "hat": {"style": "beanie", "colour": "#e8e8e2"}, "accent": "#3a3a40",
+      "eyes": {"style": "round", "colour": "#40406a"},
+      "top": {"style": "tshirt", "colour": "#c72921"}, "bottom": {"style": "shorts", "colour": "#292933"},
+      "shoes": "#c72921", "belt": true
+    },
+    "MAY_NORMAL": {
+      "build": "teen", "skin": "#F2C2A0",
+      "hair": {"style": "bob", "colour": "#734521"},
+      "hat": {"style": "band", "colour": "#3fb04a", "bow": true},
+      "eyes": {"style": "lashes", "colour": "#3a6ad0"},
+      "top": {"style": "tshirt", "colour": "#d12629"}, "bottom": {"style": "shorts", "colour": "#3359bf"},
+      "shoes": "#d12629", "belt": true, "accent": "#e8e8e8"
+    },
+    "MOM": {
+      "build": "woman", "skin": "#F2C2A0",
+      "hair": {"style": "long", "colour": "#5a2e22"},
+      "eyes": {"style": "lashes", "colour": "#5a3020"},
+      "top": {"style": "tshirt", "colour": "#e88aa6"}, "bottom": {"style": "longskirt", "colour": "#4a5a8c"},
+      "shoes": "#e05a7a", "blush": "#f08a8a"
+    },
+    "PROF_BIRCH": {
+      "build": "adult", "skin": "#D9A07A",
+      "hair": {"style": "spiky", "colour": "#8a3a22"}, "beard": true, "brows_always": true,
+      "eyes": {"style": "dot", "colour": "#202020"},
+      "top": {"style": "longsleeve", "colour": "#3f8f4a"}, "bottom": {"style": "pants", "colour": "#6b4a2e"},
+      "coat": {"colour": "#f2f2ee"}, "shoes": "#4a3020"
+    },
+    "TWIN": {
+      "build": "child", "skin": "#F2C2A0",
+      "hair": {"style": "bun", "colour": "#3a2222"},
+      "hat": {"style": "band", "colour": "#d02a2a", "bow": true},
+      "eyes": {"style": "big", "colour": "#302020"},
+      "top": {"style": "dress", "colour": "#f0c020"}, "bottom": {"style": "skirt", "colour": "#f0c020"},
+      "shoes": "#d02a2a", "blush": "#f09090"
+    },
+    "FAT_MAN": {
+      "build": "stout", "skin": "#EDBA99",
+      "hair": {"style": "receding", "colour": "#6a6a3a"},
+      "eyes": {"style": "narrow", "colour": "#202020"},
+      "top": {"style": "tshirt", "colour": "#4f8fd0"}, "bottom": {"style": "pants", "colour": "#c05a6a"},
+      "shoes": "#5a3a2a"
+    },
+    "BOY_2": {
+      "build": "child", "skin": "#EDBA99",
+      "hair": {"style": "short", "colour": "#6a6a3a"},
+      "eyes": {"style": "round", "colour": "#202020"},
+      "top": {"style": "tshirt", "colour": "#e07a8a"}, "bottom": {"style": "shorts", "colour": "#3a3a40"},
+      "shoes": "#3a3a40"
+    },
+    "SCIENTIST_1": {
+      "build": "adult", "skin": "#EDBA99",
+      "hair": {"style": "swept", "colour": "#2b2b30"}, "glasses": "#d0d0d8",
+      "eyes": {"style": "dot", "colour": "#202020"},
+      "top": {"style": "longsleeve", "colour": "#3a7a4a"}, "bottom": {"style": "pants", "colour": "#3a3a50"},
+      "coat": {"colour": "#f2f2ee"}, "shoes": "#2a2a2a"
+    },
+    "HIKER": {
+      "build": "stout", "skin": "#D9A07A",
+      "hair": {"style": "short", "colour": "#4a3020"}, "beard": true,
+      "hat": {"style": "sunhat", "colour": "#e08aa0"},
+      "eyes": {"style": "narrow", "colour": "#202020"},
+      "top": {"style": "longsleeve", "colour": "#5a8ad0"}, "bottom": {"style": "pants", "colour": "#6a5a3a"},
+      "shoes": "#4a3020"
+    },
+    "LASS": {
+      "build": "teen", "skin": "#F2C2A0",
+      "hair": {"style": "twintails", "colour": "#1f2a4a", "ties": true}, "accent": "#e03a3a",
+      "eyes": {"style": "lashes", "colour": "#2a3a8a"},
+      "top": {"style": "tshirt", "colour": "#f2f2f2"}, "bottom": {"style": "skirt", "colour": "#2a3a6a"},
+      "shoes": "#2a2a3a"
+    },
+    "OLD_WOMAN": {
+      "build": "elder", "skin": "#EDBA99",
+      "hair": {"style": "bun", "colour": "#c8c8d8"},
+      "eyes": {"style": "closed", "colour": "#202020"}, "glasses": "#6a8a3a",
+      "top": {"style": "longsleeve", "colour": "#3f7a3a"}, "bottom": {"style": "longskirt", "colour": "#7a3a2a"},
+      "shoes": "#5a3a2a"
+    },
+    "SAILOR": {
+      "build": "adult", "skin": "#D9A07A",
+      "hair": {"style": "short", "colour": "#3a2a20"},
+      "hat": {"style": "cap", "colour": "#f2f2f2"},
+      "eyes": {"style": "narrow", "colour": "#202020"},
+      "top": {"style": "tshirt", "colour": "#f2f2f2"}, "bottom": {"style": "pants", "colour": "#2a4a8a"},
+      "shoes": "#2a2a2a", "belt": true, "accent": "#2a4a8a"
+    }
+  }
+}
