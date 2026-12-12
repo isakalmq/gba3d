@@ -61,6 +61,10 @@ scale is the screen's devicePixelRatio: the UI is laid out in CSS pixels (the la
 text would be unreadable otherwise), and the 3D view renders at that resolution too. The
 page must be served over HTTPS (or localhost) for a phone to run it.
 
+A phone has no developer tools, so PR previews (the "Web preview" preset) put the console on
+the page: a "log" button in the top right, and the log opens by itself on an error (it is the
+preset's `html/head_include`). The launcher also shows each step of loading a ROM.
+
 ## Gotchas found on the way
 
 - **Emscripten version must match the template.** Godot 4.7.2's web templates report
