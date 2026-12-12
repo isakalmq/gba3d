@@ -44,6 +44,9 @@ struct ObjectType {
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;
     std::optional<ObjectModel> model;   // none yet: a crate
+    /// We know what it is (false for "unknown": blocked metatiles nobody has named yet); the
+    /// 3D view draws a known type without a model as a green crate, an unknown one white.
+    bool identified = true;
 };
 
 /// An object on the map: its type (after overrides) and footprint, in map coordinates.

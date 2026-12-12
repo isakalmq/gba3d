@@ -165,13 +165,13 @@ Ref<ArrayMesh> marker_box(float size) {
 }
 
 /// White with a grey frame and a diagonal cross, for marker_box.
-Ref<StandardMaterial3D> marker_material() {
+Ref<StandardMaterial3D> marker_material(Color fill = Color(0.95f, 0.95f, 0.95f), Color frame = Color(0.35f, 0.35f, 0.38f)) {
     constexpr int N = 64;
     Ref<Image> img = Image::create_empty(N, N, true, Image::FORMAT_RGB8);
     for (int y = 0; y < N; y++)
         for (int x = 0; x < N; x++) {
             bool line = std::abs(x - y) <= 2 || std::abs(x + y - (N - 1)) <= 2 || x < 3 || y < 3 || x >= N - 3 || y >= N - 3;
-            img->set_pixel(x, y, line ? Color(0.35f, 0.35f, 0.38f) : Color(0.95f, 0.95f, 0.95f));
+            img->set_pixel(x, y, line ? frame : fill);
         }
     img->generate_mipmaps();
     Ref<StandardMaterial3D> m = mat(Color(1, 1, 1));
@@ -461,6 +461,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     add_batch("door", box(Vector3(0.9f, 1.0f, 0.2f)), mat(Color(0.55f, 0.32f, 0.15f)));
     add_batch("cliff", box(Vector3(1, 1, 1)), mat(Color(0.55f, 0.45f, 0.35f)));
     add_batch("blocked", marker_box(0.9f), marker_material());
+    // an object we know (it has a type) but have no model for yet: the crate in green
+    add_batch("identified", marker_box(0.9f), marker_material(Color(0.45f, 0.82f, 0.42f), Color(0.13f, 0.38f, 0.14f)));
     auto at = [&](const char* name) -> std::vector<Transform3D>& { return batches[index[name]].xf; };
     auto prop = [&](const std::string& name, const Transform3D& xf) {
         auto it = index.find(name);
@@ -622,10 +624,10 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         const ObjectType* type = objects.type(o.type);
         if (!type || (o.fragment && type->hide_fragments)) continue;
         if (!type->model || o.fragment) {
-            // nothing modelled yet: a crossed-out crate over its footprint
+            // nothing modelled yet: a crossed-out crate over its footprint, green when we know what it is
             float fh = ground_of(o.x + o.width / 2, o.y + o.height - 1);
             float tall = static_cast<float>(std::min(o.width, o.height));
-            at("blocked").push_back(Transform3D(Basis().scaled(Vector3(o.width, tall, o.height)),
+            at(type->identified ? "identified" : "blocked").push_back(Transform3D(Basis().scaled(Vector3(o.width, tall, o.height)),
                                                 Vector3(o.x + o.width / 2.f, fh, o.y + o.height / 2.f)));
             continue;
         }

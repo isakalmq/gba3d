@@ -204,6 +204,8 @@ TEST_CASE("the object tables parse, and every type they map to is in the catalog
     for (const auto& p : objects.patterns()) CHECK(objects.type(p.type));
     CHECK(objects.type("unknown"));
     CHECK_FALSE(objects.type("unknown")->model);
+    CHECK_FALSE(objects.type("unknown")->identified);
+    CHECK(objects.type("pokemon_center")->identified);
     // a table naming a type the catalogue lacks doesn't parse
     CHECK_THROWS(ObjectMap::parse(object_types_json, R"({"patterns": [{"type": "spaceship", "primary": "gTileset_General", "rows": ["003"]}]})"));
     CHECK_THROWS(ObjectMap::parse(object_types_json, R"({"patterns": [], "overrides": [{"map": "X", "use": "spaceship"}]})"));

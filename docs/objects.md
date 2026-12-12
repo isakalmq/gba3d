@@ -29,9 +29,12 @@ holds each type's label and model:
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate.
 
-A type with no `model` is drawn as a white crate with a cross on each side, the size of
-its footprint. Adding a model later is a one-line change. `unknown` (and
-`unknown.plant`, the green ones) are the blocked metatiles nobody has named yet.
+A type with no `model` is drawn as a crate with a cross on each side, the size of its
+footprint. Adding a model later is a one-line change. The crate is green for a type we
+know (a named building, a lamppost) and white for `unknown` and `unknown.plant` (mostly
+green pixels). Those two are marked `"identified": false`: they're the blocked metatiles
+nobody has named yet. So green crates are what still needs a model, and white ones what
+still needs naming. A lone part of a known object (a fragment) is green too.
 
 **`native/data/objects_<game>.json`** maps a game's metatiles to those types. Emerald's is
 `objects_bpee.json`. It has three parts:

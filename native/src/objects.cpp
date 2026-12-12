@@ -63,6 +63,7 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         if (frag != "crate" && frag != "hide") throw std::runtime_error("object type " + name + ": fragments is crate or hide");
         ty.hide_fragments = frag == "hide";
         if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
+        ty.identified = t.value("identified", true);
         out.types_.emplace(name, std::move(ty));
     }
     auto known = [&](const std::string& type, const std::string& where) {
