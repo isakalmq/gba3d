@@ -103,6 +103,22 @@ struct MapPopup {
     float shown = 0;
 };
 
+/// Fly's animation on the field: the player calls a bird, rides it off the screen, and after
+/// the warp rides it in and lands.
+struct Fly {
+    /// "out" (taking off, before the warp) or "in" (landing, after it).
+    std::string phase;
+    /// The game's own step (Emerald: Task_FlyOut's and Task_FlyIn's states, such as
+    /// "bird_swoop_down" or "jump_off_bird").
+    std::string step;
+    /// Whether the bird is out, and where it is: in tiles from the middle of the player's tile
+    /// as the GBA screen shows it (x east, y south), so off the screen past about 8 tiles.
+    bool bird = false;
+    float bird_x = 0, bird_y = 0;
+    /// The player rides the bird (drawn on it, wherever it is).
+    bool rider = false;
+};
+
 struct BattleInfo {
     uint32_t type_flags;
     int outcome, action_cursor, move_cursor;
@@ -140,6 +156,7 @@ struct Snapshot {
     std::optional<SaveInfo> save_info;
     /// The map name pop-up, while any of it is on screen.
     std::optional<MapPopup> map_popup;
+    std::optional<Fly> fly;
     /// While the game reworks the field's picture (a battle transition's main effect).
     std::shared_ptr<const FieldComposite> field_composite;
     /// The field as the reader last saw it untouched; carried from snapshot to snapshot.

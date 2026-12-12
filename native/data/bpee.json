@@ -346,6 +346,34 @@
    "addr": 135088252,
    "size": 248
   },
+  "Task_FlyOut": {
+   "addr": 134975956,
+   "size": 48
+  },
+  "Task_FlyIn": {
+   "addr": 134977492,
+   "size": 48
+  },
+  "SpriteCB_FlyBirdSwoopDown": {
+   "addr": 134977084,
+   "size": 116
+  },
+  "gSprites": {
+   "addr": 33687088,
+   "size": 4420
+  },
+  "gPlayerParty": {
+   "addr": 33703148,
+   "size": 600
+  },
+  "CB2_UpdatePartyMenu": {
+   "addr": 135987632,
+   "size": 26
+  },
+  "CB2_FlyMap": {
+   "addr": 135416020,
+   "size": 32
+  },
   "StartMenuPokedexCallback": {
    "addr": 134871988,
    "size": 60
@@ -425,7 +453,9 @@
   "DLG_FRAME_TILE_FIRST": 512,
   "DLG_FRAME_TILE_END": 532,
   "DLG_FRAME_CORNER_X": 0,
-  "DLG_FRAME_CORNER_Y": 14
+  "DLG_FRAME_CORNER_Y": 14,
+  "PLAYER_SCREEN_X": 120,
+  "PLAYER_SCREEN_Y": 72
  },
  "metatile_behaviors": {
   "MB_NORMAL": 0,
@@ -2141,6 +2171,26 @@
   "stone",
   "stone",
   "marble"
+ ],
+ "fly_out_steps": [
+  "field_move_pose",
+  "show_mon",
+  "bird_leave_ball",
+  "wait_bird_leave",
+  "bird_swoop_down",
+  "jump_on_bird",
+  "fly_off_with_bird",
+  "wait_fly_off",
+  "end"
+ ],
+ "fly_in_steps": [
+  "bird_swoop_down",
+  "fly_in_with_bird",
+  "jump_off_bird",
+  "field_move_pose",
+  "bird_return_to_ball",
+  "wait_bird_return",
+  "end"
  ],
  "hoenn_dex": [
   252,

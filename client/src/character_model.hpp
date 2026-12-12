@@ -19,7 +19,7 @@
 // A look with a mount (the player's bike) puts that model under the character, turning with
 // it: the character sits on it in the last pose of the pack's SitDown clip, hips on the mount's
 // "saddle" mark, and the mount's "wheel_front" and "wheel_back" turn as far as the character
-// moves.
+// moves. A mount with "wing_left" and "wing_right" (the bird the player flies on) flaps them.
 #pragma once
 
 #include <optional>
@@ -49,6 +49,10 @@ public:
     static void release_scenes();
     /// Called every rendered frame with the character's presentation track.
     void update_from(const Presentation::Track& t, double frame, double delta);
+    /// Turn to this yaw at once (a rider faces where its mount flies, not the game's facing).
+    void face(float yaw);
+    /// Flap a model's "wing_left" and "wing_right" (if it has them), at time t in seconds.
+    static void flap_wings(godot::Node3D* model, double t);
 
 protected:
     static void _bind_methods() {}
@@ -72,6 +76,7 @@ private:
     godot::Node3D* mount_ = nullptr;
     godot::Node3D* wheels_[2] = {nullptr, nullptr};
     float wheel_radius_ = 0.175f, wheel_turn_ = 0;
+    double flap_time_ = 0;
     godot::Vector2 last_at_;
     bool last_at_set_ = false;
 };

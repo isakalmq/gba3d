@@ -68,6 +68,10 @@ SYMBOLS = [
     # the map name pop-up (src/map_name_popup.c): a task slides the location's name in at the
     # top left when the player enters a map that shows it
     "Task_MapNamePopUpWindow",
+    # Fly (src/field_effect.c): Task_FlyOut and Task_FlyIn step through their tState (data[0])
+    # with the bird a sprite in gSprites (struct Sprite, 0x44 bytes) whose id is data[1]; the
+    # test reaches it through the party menu and the fly map
+    "Task_FlyOut", "Task_FlyIn", "SpriteCB_FlyBirdSwoopDown", "gSprites", "gPlayerParty", "CB2_UpdatePartyMenu", "CB2_FlyMap",
 ]
 
 CONSTANTS = {
@@ -118,6 +122,11 @@ CONSTANTS = {
     "DLG_FRAME_TILE_END": 0x214,
     "DLG_FRAME_CORNER_X": 0,
     "DLG_FRAME_CORNER_Y": 14,
+    # where the player's tile is centred on the screen: the camera keeps the player in the
+    # middle (DISPLAY_WIDTH / 2), its 16x32 sprite's middle at y 64 with its feet on the tile's
+    # bottom edge at y 80 (the fly bird meets the player at (120, 72), SpriteCB_FlyBirdSwoopDown)
+    "PLAYER_SCREEN_X": 120,
+    "PLAYER_SCREEN_Y": 72,
 }
 
 
@@ -239,6 +248,18 @@ def parse_map_popup_themes(root: Path) -> list[str]:
     return out
 
 
+def parse_task_steps(root: Path, table: str) -> list[str]:
+    """The steps of a task that runs one function per state from a table (such as
+    sFlyOutFieldEffectFuncs in src/field_effect.c), by index: each function's name without the
+    part before the first underscore, in snake case (FlyOutFieldEffect_BirdSwoopDown ->
+    bird_swoop_down)."""
+    text = (root / "src/field_effect.c").read_text()
+    body = text[text.index(table + "[])"):]
+    body = body[body.index("{") + 1:body.index("};")]
+    names = re.findall(r"\w+_(\w+)", body)
+    return [re.sub(r"(?<!^)(?=[A-Z])", "_", n).lower() for n in names]
+
+
 def parse_hoenn_dex(root: Path) -> list[int]:
     """National dex numbers in Hoenn dex order (sHoennToNationalOrder in src/pokemon.c), up to
     HOENN_DEX_COUNT, the last Hoenn dex entry."""
@@ -325,6 +346,9 @@ def main() -> None:
                              "pokedex": strings["gText_SavingPokedex"], "time": strings["gText_SavingTime"]},
         "map_sections": parse_map_sections(root, strings),
         "map_popup_themes": parse_map_popup_themes(root),
+        # Fly's steps (Task_FlyOut and Task_FlyIn's tState)
+        "fly_out_steps": parse_task_steps(root, "sFlyOutFieldEffectFuncs"),
+        "fly_in_steps": parse_task_steps(root, "sFlyInFieldEffectFuncs"),
         "hoenn_dex": parse_hoenn_dex(root),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
     }

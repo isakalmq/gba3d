@@ -4,7 +4,8 @@
 // Each test starts from a state reached by playing a new game (rom_states; the first run
 // builds and caches them, which takes a minute or two). Expected positions, sizes and texts
 // come from the pokeemerald decomp's map data, not from what the bridge reports.
-#include <fstream>
+#include <array>
+#include <cmath>
 #include <algorithm>
 #include <functional>
 #include <memory>
@@ -1037,4 +1038,132 @@ TEST_CASE("the Mart has its own room") {
     CHECK(std::any_of(host.s().objects.begin(), host.s().objects.end(), [](auto& o) { return o.gfx == "MART_EMPLOYEE"; }));
 }
 
+}
+
+namespace {
+
+/// The moves of the Pokémon in a party slot (0 for an empty one). struct Pokemon (100 bytes):
+/// personality and OT id, then 48 bytes of four 12-byte substructs, XORed with
+/// personality ^ otId and in an order chosen by personality % 24; the attacks are the moves
+/// (include/pokemon.h, src/pokemon.c GetSubstruct).
+std::array<int, 4> party_moves(GameHost& host, int slot) {
+    static const char* orders[24] = {"GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
+                                     "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG", "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"};
+    auto& c = host.core();
+    uint32_t m = host.data().symbol("gPlayerParty") + static_cast<uint32_t>(slot * 100);
+    uint32_t pid = c.u32(m), key = pid ^ c.u32(m + 4);
+    if (!pid) return {};
+    auto attacks = m + 0x20 + static_cast<uint32_t>(std::string(orders[pid % 24]).find('A') * 12);
+    uint32_t w0 = c.u32(attacks) ^ key, w1 = c.u32(attacks + 4) ^ key;
+    return {int(w0 & 0xFFFF), int(w0 >> 16), int(w1 & 0xFFFF), int(w1 >> 16)};
+}
+
+}  // namespace
+
+TEST_CASE("flying takes off on a bird and lands with it") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    std::string from = host.s().map_name;
+
+    // the party menu (the start menu's POKéMON), the Pokémon that knows FLY (include/constants/
+    // moves.h: MOVE_FLY 19), and FLY in its menu: SUMMARY first, then its field moves in the
+    // order it knows them (SetPartyMonFieldSelectionActions; src/party_menu.c sFieldMoves)
+    constexpr int Fly = 19;
+    const std::set<int> field_moves{15, 148, 249, 70, 57, 19, 291, 127, 100, 91, 290, 208, 135, 230};
+    int slot = -1, item = 1;
+    for (int i = 0; i < 6 && slot < 0; i++) {
+        auto moves = party_moves(host, i);
+        if (std::find(moves.begin(), moves.end(), Fly) == moves.end()) continue;
+        slot = i;
+        for (int m : moves) {
+            if (m == Fly) break;
+            item += field_moves.count(m);
+        }
+    }
+    REQUIRE(slot >= 0);
+    auto tap = [&](uint32_t key) {
+        for (int i = 0; i < 4; i++) host.step(key);
+        for (int i = 0; i < 4; i++) host.step(0);
+    };
+    auto wait_for = [&](const std::string& screen) {
+        return host.run_until([&](const FrameResult& r) { return r.snapshot->screen == screen; }, 600).has_value();
+    };
+    open_start_menu(host);
+    REQUIRE(host.s().menu->items[1] == "POKéMON");
+    host.run_intent(Intent::choose(1));
+    REQUIRE(wait_for("CB2_UpdatePartyMenu"));
+    for (int i = 0; i < 40; i++) host.step(0);
+    for (int i = 0; i < slot; i++) tap(keys::Down);
+    tap(keys::A);
+    for (int i = 0; i < 20; i++) host.step(0);
+    for (int i = 0; i < item; i++) tap(keys::Down);
+    tap(keys::A);
+    REQUIRE(wait_for("CB2_FlyMap"));
+    for (int i = 0; i < 60; i++) host.step(0);
+    // up the map until a place the player has been to, and fly there
+    for (int t = 0; t < 12 && host.s().screen == "CB2_FlyMap"; t++) {
+        tap(keys::Up);
+        tap(keys::A);
+        for (int i = 0; i < 4 && host.s().screen == "CB2_FlyMap"; i++) host.step(0);
+    }
+    REQUIRE(host.s().screen != "CB2_FlyMap");
+
+    std::vector<std::shared_ptr<const Snapshot>> out, in;
+    std::string to;
+    for (int f = 0; f < 1200 && !(to.size() && host.s().mode == Mode::Overworld && !host.s().fly); f++) {
+        auto r = host.step(0);
+        if (!r.snapshot->fly) continue;
+        (r.snapshot->fly->phase == "out" ? out : in).push_back(r.snapshot);
+        if (r.snapshot->fly->phase == "in") to = r.snapshot->map_name;
+    }
+    REQUIRE(out.size() > 0);
+    REQUIRE(in.size() > 0);
+    CHECK(out.front()->map_name == from);
+    CHECK(to != from);
+    CHECK(host.s().map_name == to);
+    CHECK(host.s().mode == Mode::Overworld);
+    CHECK_FALSE(host.s().fly);
+
+    // each phase runs its steps in the game's order (fly_out_steps, fly_in_steps)
+    auto steps = [](const auto& snaps, const std::vector<std::string>& names) {
+        std::vector<int> seen;
+        for (auto& s : snaps) {
+            int i = static_cast<int>(std::find(names.begin(), names.end(), s->fly->step) - names.begin());
+            if (seen.empty() || seen.back() != i) seen.push_back(i);
+        }
+        return seen;
+    };
+    auto out_steps = steps(out, host.data().fly_out_steps), in_steps = steps(in, host.data().fly_in_steps);
+    CHECK(std::is_sorted(out_steps.begin(), out_steps.end()));
+    CHECK(std::is_sorted(in_steps.begin(), in_steps.end()));
+    CHECK(out_steps.size() >= 7);
+    CHECK(in_steps.size() >= 6);
+
+    // the bird comes out of its ball at the player: SpriteCB_FlyBirdLeaveBall starts it at
+    // (0x76, -0x30) plus (Cos, Sin)(0x40, 0x78), about (118, 72) on the screen, and it has
+    // moved a step round its circle by the first frame it is drawn
+    auto first = std::find_if(out.begin(), out.end(), [](auto& s) { return s->fly->bird; });
+    REQUIRE(first != out.end());
+    CHECK((*first)->fly->step == "wait_bird_leave");
+    CHECK(std::abs((*first)->fly->bird_x) < 0.5);
+    CHECK(std::abs((*first)->fly->bird_y) < 0.5);
+    // it swoops in from the right (StartFlyBirdSwoopDown: (DISPLAY_WIDTH / 2, 0) plus
+    // (Cos, Sin)(0, 0x8c / 0x48), so (260, 0)), and the player gets on after jump_on_bird
+    auto swoop = std::find_if(out.begin(), out.end(), [](auto& s) { return s->fly->step == "jump_on_bird"; });
+    REQUIRE(swoop != out.end());
+    CHECK((*swoop)->fly->bird_x == doctest::Approx(140 / 16.0));
+    CHECK((*swoop)->fly->bird_y == doctest::Approx(-72 / 16.0));
+    for (auto& s : out) {
+        bool riding = s->fly->step == "wait_fly_off" || s->fly->step == "end";
+        if (s->fly->bird) CHECK(s->fly->rider == riding);
+    }
+    // landing: the bird swoops in with the player on it, meeting the player's tile, (120, 72),
+    // where it drops the player off, then flies round and goes back in its ball
+    for (auto& s : in)
+        if (s->fly->bird) CHECK(s->fly->rider == (s->fly->step == "fly_in_with_bird"));
+    CHECK(std::any_of(in.begin(), in.end(), [](auto& s) {
+        return s->fly->rider && std::abs(s->fly->bird_x) < 0.01 && std::abs(s->fly->bird_y) < 0.01;
+    }));
+    CHECK(std::any_of(in.begin(), in.end(), [](auto& s) { return s->fly->step == "bird_return_to_ball" && s->fly->bird; }));
+    CHECK_FALSE(in.back()->fly->bird);
 }
