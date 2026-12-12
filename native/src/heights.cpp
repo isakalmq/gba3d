@@ -60,7 +60,6 @@ Heights Heights::parse(std::string_view text) {
         st.crease = colour(c.at("crease").get<std::string>());
         out.styles.push_back(std::move(st));
     }
-    for (const auto& c : root.at("object_classes")) out.object_classes.push_back(c.get<std::string>());
     if (root.contains("ground_classes"))
         for (const auto& c : root.at("ground_classes"))
             out.ground_classes.push_back({c.at("name").get<std::string>(), colour(c.at("color").get<std::string>())});
@@ -81,7 +80,6 @@ Heights Heights::parse(std::string_view text) {
         read_rows(v.at("style_rows"), m.styles, "style_rows");
         for (const auto& c : v.at("ground_colors")) m.ground_colours.push_back(colour(c.get<std::string>()));
         read_rows(v.at("ground_rows"), m.ground, "ground_rows");
-        read_rows(v.at("object_rows"), m.objects, "object_rows");
         if (v.contains("ground_class_rows")) {
             const auto& rs = v.at("ground_class_rows");
             if (static_cast<int>(rs.size()) != 2 * m.height) throw std::runtime_error(name + ": wrong number of ground_class_rows");
@@ -95,8 +93,6 @@ Heights Heights::parse(std::string_view text) {
                 }
             }
         }
-        for (auto o : m.objects)
-            if (o > out.object_classes.size()) throw std::runtime_error(name + ": a tile's object class is out of range");
         for (auto s : m.styles)
             if (s >= out.styles.size()) throw std::runtime_error(name + ": a tile's style is out of range");
         for (auto g : m.ground)
@@ -160,13 +156,6 @@ std::optional<int> Heights::ground_class_at(const std::string& name, int qx, int
     auto r = resolve(name, x, y);
     if (!r || r->map->ground_classes.empty()) return std::nullopt;
     return r->map->ground_class(2 * r->x + (qx - 2 * x), 2 * r->y + (qy - 2 * y));
-}
-
-const std::string* Heights::object_at(const std::string& name, int x, int y) const {
-    auto r = resolve(name, x, y);
-    if (!r) return nullptr;
-    int o = r->map->object(r->x, r->y);
-    return o ? &object_classes[static_cast<size_t>(o - 1)] : nullptr;
 }
 
 }  // namespace emerald

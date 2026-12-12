@@ -10,5 +10,9 @@ namespace emerald {
 extern const std::string_view bpee_json;
 /// native/data/heights_bpee.json: every outdoor tile's height, solved by tools/heights/export.py.
 extern const std::string_view bpee_heights_json;
+/// native/data/object_types.json: the object types the views know, for any game (docs/objects.md).
+extern const std::string_view object_types_json;
+/// native/data/objects_bpee.json: which of Emerald's metatiles draw which object type.
+extern const std::string_view bpee_objects_json;
 
 }  // namespace emerald

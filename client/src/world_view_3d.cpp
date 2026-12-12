@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <set>
 #include <vector>
 
@@ -31,6 +32,7 @@
 #include "game_session.hpp"
 #include "map_features.hpp"
 #include "map_view_2d.hpp"
+#include "objects.hpp"
 #include "terrain.hpp"
 
 using namespace godot;
@@ -68,22 +70,12 @@ constexpr float CameraFovDeg = 40.f;
 /// The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.
 constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
 
-/// Our trees are modelled at their size in tiles (a canopy 2.1 across); forests stand 2 tiles
-/// apart, so they are drawn at about that size, with a small jitter (0.92-1.02), which keeps
-/// their canopies closed.
-constexpr float TreeScale = 0.97f, TreeScaleJitter = 0.1f, FlowerScaleJitter = 0.1f;
-
 // -- props: our overworld models (tools/blender/overworld) and, for grass, the Kenney Nature
 //    Kit (CC0, see assets/kenney_nature/License.txt). Names are paths under assets/.
 const char* Assets = "res://assets/";
-// two looks of our tree (tools/blender/nature), mixed at random; overworld/tree, the older
-// General-tileset tree, is no longer drawn
-const char* TreeModels[] = {"nature/tree", "nature/tree_b"};
-const char *FlowerModel = "overworld/flowers", *SignModel = "overworld/sign";
+// what objects (trees, signs, buildings) are drawn with is data: native/data/object_types.json
 const char *GrassTuft = "kenney_nature/grass", *TallGrass = "kenney_nature/grass_large", *TallGrassBush = "kenney_nature/plant_bush";
 
-// -- buildings: whole scenes, few per map (a mirrored house needs its own instance)
-const char *LittlerootAssets = "res://assets/littleroot/", *OverworldAssets = "res://assets/overworld/";
 // -- rooms: interiors modelled piece by piece (tools/blender/interior)
 const char* InteriorAssets = "res://assets/interior/";
 
@@ -490,18 +482,21 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     int x0 = -G::MapOffset - Margin, y0 = -G::MapOffset - Margin;
     int x1 = mw + G::MapOffset + 1 + Margin, y1 = mh + G::MapOffset + Margin;
     auto found = features::find(grid, Margin);
-    // tiles a building model stands on, its roof row included: no boxes or tufts there
-    std::set<std::pair<int, int>> under_house;
     // ledge tiles: a ridge piece instead of a wall box (dressed below)
     std::set<std::pair<int, int>> ledges;
     for (const auto& f : found)
         if (f.kind == FeatureKind::Ledge) ledges.insert({f.x, f.y});
-    for (const auto& f : found)
-        if (features::is_building(f.kind)) {
-            auto [bw, bh] = features::block_size(f.kind);
-            for (int j = 0; j < bh; j++)
-                for (int i = 0; i < bw; i++) under_house.insert({f.x + i, f.y + j});
-        }
+    // objects (objects.hpp: trees, signs, buildings, ...), and which one stands on each tile
+    const ObjectMap& objects = ObjectMap::of(d);
+    const auto placed = objects.find(grid, map_name, Margin);
+    std::map<std::pair<int, int>, const ObjectInstance*> object_on;
+    for (const auto& o : placed)
+        for (int j = 0; j < o.height; j++)
+            for (int i = 0; i < o.width; i++) object_on.try_emplace({o.x + i, o.y + j}, &o);
+    auto object_at = [&](int x, int y) -> const ObjectType* {
+        auto it = object_on.find({x, y});
+        return it == object_on.end() ? nullptr : objects.type(it->second->type);
+    };
     auto defined_at = [&](int x, int y) { return grid.defined(x + G::MapOffset, y + G::MapOffset); };
     auto ground_of = [&](int x, int y) { return ground(grid, x, y); };
     // with solved heights the ground is one terrain mesh (terrain.hpp) instead of boxes
@@ -518,11 +513,11 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {
             bool defined = defined_at(x, y);
-            bool tree = features::is_tree_tile(grid, x, y);
+            const ObjectType* object = object_at(x, y);
             if (!defined) {
                 // outside the buffer the game draws the border block; give border trees ground to stand on
-                if (tree && terrain) terrain_tile(x, y) = {TerrainTile::Kind::Flat, ground_of(x, y), 0, BorderGround};
-                else if (tree) at("floor_dark").push_back(translate(Vector3(x + 0.5f, ground_of(x, y) - 0.1f, y + 0.5f)));
+                if (object && terrain) terrain_tile(x, y) = {TerrainTile::Kind::Flat, ground_of(x, y), 0, BorderGround};
+                else if (object) at("floor_dark").push_back(translate(Vector3(x + 0.5f, ground_of(x, y) - 0.1f, y + 0.5f)));
                 continue;
             }
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
@@ -532,19 +527,17 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             float h = ground_of(x, y);
             Vector3 c(x + 0.5f, h, y + 0.5f);
             bool blocked = grid.collision(x + G::MapOffset, y + G::MapOffset) != 0;
-            bool modelled = tree || features::is_sign_tile(grid, x, y) || under_house.contains({x, y}) || ledges.contains({x, y});
+            // objects and ledges are dressed below, in place of a box
+            bool modelled = object || ledges.contains({x, y});
             if (terrain) {
-                // blocked ground (rock, trees, a waterfall) is the terrain's to shape; where
-                // people stand, signs, houses and ledges stay level
+                // blocked ground (rock, a waterfall) and what stands on free ground (trees) is
+                // the terrain's to shape; where people stand, objects and ledges stay level
                 using K = TerrainTile::Kind;
                 const Heights& hs = GameSession::heights();
                 TerrainTile& t = terrain_tile(x, y);
-                // a blocked tile with an object class (objects_<game>.json) that we don't
-                // model is marked; one without is rock
-                bool object = blocked && !modelled && hs.object_at(heights_map_, x, y);
-                t.kind = d.surfable.contains(beh)                                                  ? K::Water
-                         : name == "MB_WATERFALL" || (blocked && !modelled && !object) || tree ? K::Free
-                                                                                                    : K::Flat;
+                t.kind = d.surfable.contains(beh)                                                             ? K::Water
+                         : name == "MB_WATERFALL" || (blocked && !modelled) || (object && object->free_ground) ? K::Free
+                                                                                                               : K::Flat;
                 t.height = h;
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
                 Colour g = hs.ground_at(heights_map_, x, y).value_or(inside ? Ground : BorderGround);
@@ -554,10 +547,6 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     continue;
                 }
                 if (modelled || t.kind == K::Free) continue;   // dressed below, or terrain
-                if (object) {
-                    at("blocked").push_back(translate(c));
-                    continue;
-                }
                 if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
                 else if (features::is_plain_grass(grid, x, y) && hash(x, y, 7) < 0.12f) {
                     Vector3 p = c + Vector3(hash(x, y, 8) - 0.5f, 0, hash(x, y, 9) - 0.5f) * 0.6f;
@@ -629,45 +618,41 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         tiles_->add_child(mi);
     }
 
+    for (const auto& o : placed) {
+        const ObjectType* type = objects.type(o.type);
+        if (!type || (o.fragment && type->hide_fragments)) continue;
+        if (!type->model || o.fragment) {
+            // nothing modelled yet: a crossed-out crate over its footprint
+            float fh = ground_of(o.x + o.width / 2, o.y + o.height - 1);
+            float tall = static_cast<float>(std::min(o.width, o.height));
+            at("blocked").push_back(Transform3D(Basis().scaled(Vector3(o.width, tall, o.height)),
+                                                Vector3(o.x + o.width / 2.f, fh, o.y + o.height / 2.f)));
+            continue;
+        }
+        const ObjectModel& m = *type->model;
+        // the bottom-left tile seeds its look: a tree is the same tree wherever it's seen from
+        int hx = o.x, hy = o.y + o.height - 1;
+        auto [gx, gy] = m.ground(o.width, o.height);
+        float fh = ground_of(o.x + (o.mirrored ? o.width - 1 - gx : gx), o.y + gy);
+        Vector3 p(o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (hash(hx, hy, 1) - 0.5f) * m.nudge, fh, o.y + m.at_z);
+        float turn = m.random_turn ? hash(hx, hy, 3) * Tau : 0.f;
+        float scale = m.scale + (hash(hx, hy, 4) - 0.5f) * m.scale_jitter;
+        Transform3D xf = place(p, turn, scale);
+        // a mirrored object (May's house is Brendan's) is its model mirrored; Godot flips culling for that
+        if (o.mirrored) xf.basis = xf.basis * Basis::from_scale(Vector3(-1, 1, 1));
+        if (!m.props.empty()) {
+            size_t pick = std::min(m.props.size() - 1, static_cast<size_t>(hash(hx, hy, 2) * m.props.size()));
+            prop(m.props[pick], xf);
+        } else {
+            place_scene(m.scene, xf, Assets);
+        }
+    }
+
     for (const auto& f : found) {
         int x = f.x, y = f.y;
         float h = ground_of(x, y);
         Vector3 centre(x + 0.5f, h, y + 0.5f);
         switch (f.kind) {
-            case FeatureKind::Tree: {
-                // a GBA tree is 2x2 tiles; stand it between the two trunk tiles, slightly back,
-                // one of the two looks, at any turn (it is round) and a slightly varied size
-                Vector3 p(x + 1.f + (hash(x, y, 1) - 0.5f) * 0.1f, h, y + 0.35f);
-                prop(TreeModels[hash(x, y, 2) < 0.5f ? 0 : 1],
-                     place(p, hash(x, y, 3) * Tau, TreeScale + (hash(x, y, 4) - 0.5f) * TreeScaleJitter));
-                break;
-            }
-            case FeatureKind::Flowers:
-                // one clump per tile, turned at random so a bed doesn't repeat
-                prop(FlowerModel, place(centre, hash(x, y, 50) * Tau, 1.f + (hash(x, y, 51) - 0.5f) * FlowerScaleJitter));
-                break;
-            case FeatureKind::Sign:
-                prop(SignModel, place(centre, 0, 1.f));   // modelled facing south (+Z), towards the camera
-                break;
-            case FeatureKind::House:
-            case FeatureKind::Lab:
-            case FeatureKind::PokemonCenter:
-            case FeatureKind::Mart:
-            case FeatureKind::OldaleHouse: {
-                // the model's origin is the middle of the building rows, below the roof row;
-                // May's house is Brendan's mirrored (Godot flips culling for that)
-                auto [bw, bh] = features::block_size(f.kind);
-                int front = y + bh - 1;
-                float fh = ground_of(x + bw / 2, front);
-                Basis basis = f.mirrored ? Basis::from_scale(Vector3(-1, 1, 1)) : Basis();
-                const char *name = "littleroot_house", *dir = LittlerootAssets;
-                if (f.kind == FeatureKind::Lab) name = "birch_lab";
-                else if (f.kind == FeatureKind::PokemonCenter) name = "pokemon_center", dir = OverworldAssets;
-                else if (f.kind == FeatureKind::Mart) name = "poke_mart", dir = OverworldAssets;
-                else if (f.kind == FeatureKind::OldaleHouse) name = "oldale_house", dir = OverworldAssets;
-                place_scene(name, Transform3D(basis, Vector3(x + bw / 2.f, fh, y + (bh + 1) / 2.f)), dir);
-                break;
-            }
             case FeatureKind::Ledge:
                 // the kit's pieces stand on the tile's centre and drop south; turn them to the ledge's drop
                 prop(ledge_piece(f.ledge), Transform3D(Basis(Vector3(0, 1, 0), yaw(f.facing)), centre));

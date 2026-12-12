@@ -17,6 +17,7 @@ Data Data::parse(std::string_view text) {
         d.sym[name] = v.at("addr").get<uint32_t>();
         d.sym_sizes[name] = v.value("size", 0u);
     }
+    for (auto& [name, v] : root.at("tilesets").items()) d.tileset_names.try_emplace(v.get<uint32_t>(), name);
     for (auto& [name, v] : root.at("constants").items()) d.constants[name] = v.get<int>();
     for (auto& [name, v] : root.at("metatile_behaviors").items()) {
         int value = v.get<int>();

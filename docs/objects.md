@@ -1,0 +1,107 @@
+# Objects
+
+What stands on a map (a tree, a sign, a flower bed, a house, a Pokémon Center, a fence) is
+an *object* of a named *type*, and each type has the model that dresses it in 3D. Like
+the ground classes, this is data, not code. Sprites (people, items, boulders you push)
+are a separate system: these are the objects drawn into the map's metatiles.
+
+## The two tables
+
+**`native/data/object_types.json`** is the catalogue. It is the same for every game, and it
+holds each type's label and model:
+
+```json
+"tree": {"label": "Tree", "ground": "free", "fragments": "hide",
+         "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.35], "ground": [0, 1],
+                   "scale": 0.97, "scale_jitter": 0.1, "nudge": 0.1, "turn": "random"}},
+"pokemon_center": {"label": "Pokémon Center",
+                   "model": {"scene": "overworld/pokemon_center", "at": [2.0, 2.5]}}
+```
+
+- **`props`** are meshes of the view's kits under `godot/assets` (one is picked per
+  object); a **`scene`** is a whole `.glb` under `godot/assets`.
+- **`at`** is where the model's origin stands, in tiles from the footprint's top-left.
+- **`ground`** is the tile whose height it stands on. The default is the bottom row under
+  `at`, where a building's door is.
+- **`scale`**, `scale_jitter`, `nudge` and `turn` (`none` or `random`) vary the look per object.
+- **`ground: "free"`** lets the terrain shape the ground under it like rock (trees on a
+  slope). Otherwise the ground stays level.
+- **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
+  a crate.
+
+A type with no `model` is drawn as a white crate with a cross on each side, the size of
+its footprint. Adding a model later is a one-line change. `unknown` (and
+`unknown.plant`, the green ones) are the blocked metatiles nobody has named yet.
+
+**`native/data/objects_<game>.json`** maps a game's metatiles to those types. Emerald's is
+`objects_bpee.json`. It has three parts:
+
+- **`patterns`**: an object of several tiles, found where its whole block of metatiles is.
+  `rows` go top first, with cells separated by spaces. A cell is one of:
+  - hex metatile ids joined by `|` (one of them must be there);
+  - `?` and ids: optional, so any metatile matches, but those ids still count as parts of
+    the object;
+  - `.`: any metatile.
+
+  Ids below `0x200` are the primary tileset's and the rest are the secondary's. Name the
+  tilesets a pattern is for in `primary` and `secondary`. `mirrored: true` draws the model
+  mirrored, which is how May's house is drawn from Brendan's.
+
+  ```json
+  {"type": "tree", "primary": "gTileset_General",
+   "rows": ["?1d4|1d6|1ce|1dc|1e4|1e6 ?1d5|1d7|1cf|1dd|1e5|1e7", "1dc|1e4|1e6 1dd|1e5|1e7"]},
+  {"type": "pokemon_center", "primary": "gTileset_General",
+   "rows": ["?048 ?049 ?04a ?04b", "050 051 052 053", "058 059 05a 05b", "?060 061 062 ?063"]}
+  ```
+- **`tiles`**: objects of one tile, mapped as tileset → metatile id → type. A blocked tile
+  with that metatile is one.
+- **`overrides`**: location-based. Each override is
+  `{"map": "RUSTBORO_CITY", "at": [12, 5], "type": "pokemon_center", "use": "pokemon_center.rustboro"}`:
+  - `map` is a map name, without `MAP_`;
+  - `at` is the object's top-left (leave it out for the whole map);
+  - `type` limits it to objects of that type (leave it out for any);
+  - `use` is the type to draw instead.
+
+  The first override that fits wins, so put the ones for a place before the ones for a
+  whole map. The type in `use` is a type of its own in the catalogue, usually a dotted
+  variant such as `lamppost.rustboro`. Until it has a model it is a crate, like any other
+  type.
+
+## Finding objects
+
+`emerald::ObjectMap` (`native/src/objects.hpp`) reads both files. They are compiled into
+the bridge, and `ObjectMap::of(data)` gives the game's tables. `find(grid, map, margin)`
+returns the objects in the map buffer and in the border past it:
+
+1. Whole patterns first, wherever every required cell matches. Patterns may overlap; the
+   trees of a packed forest do.
+2. Then every blocked tile not covered by a whole pattern: a `tiles` entry is an object of
+   one tile, and a pattern's part on its own is a *fragment* (a forest's edge past its
+   trunks, or a building cut off at the map's edge).
+3. Then the overrides for `map`, for objects whose top-left is on that map. Objects in the
+   margin of a connected map take that map's overrides once you are on it.
+
+Each `ObjectInstance` has its type, its footprint (`x`, `y`, `width`, `height`, in map
+coordinates), `mirrored`, `fragment`, and `mapped`, its type before the override.
+`part(grid, bx, by)` says which type a tile's metatile is a part of. The 2D view uses it to
+colour trees and flower beds, and the ledge finder uses it to skip trees.
+
+The 3D view (`client/src/world_view_3d.cpp`) places each object's model, or a crate the
+size of its footprint. The tiles under an object stay level on the terrain, or are shaped
+under a `free` type. Blocked tiles with no object are rock.
+
+## Naming more objects
+
+`python3 tools/heights/objects.py seed ../pokeemerald` adds the blocked metatiles of outdoor
+maps that no pattern or tile entry names, as `unknown` or `unknown.plant`. It leaves out
+cliff roles, waterfalls and anything drawn mostly in its style's cliff colours. To name an
+object:
+
+1. Add its type to the catalogue, with or without a model.
+2. Write a pattern for it, or give its tiles the type.
+3. Remove its metatiles from `tiles`.
+
+The map viewer's metatile ids layer shows which ids an object is drawn with. The bridge's
+data tests check that every type a table names is in the catalogue, and the real-ROM tests
+check Littleroot's and Oldale's objects against the decomp (doors from the warps, signs
+from the bg_events).

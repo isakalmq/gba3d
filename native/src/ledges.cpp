@@ -2,6 +2,9 @@
 
 #include <algorithm>
 #include <map>
+#include <string>
+
+#include "objects.hpp"
 
 namespace emerald::ledges {
 
@@ -74,10 +77,11 @@ std::vector<MapFeature> find(const MapGrid& g) {
 
     // 2. corners with no ledge behavior: a blocked tile two ridges run into at a right angle
     Pieces inferred;
+    const ObjectMap& objects = ObjectMap::of(*g.data);
     for (int by = 0; by < g.height; by++)
         for (int bx = 0; bx < g.width; bx++) {
             if (pieces.contains({bx, by}) || !g.defined(bx, by) || g.collision(bx, by) == 0) continue;
-            if (features::is_tree_tile(g, bx - G::MapOffset, by - G::MapOffset)) continue;
+            if (const std::string* t = objects.part(g, bx, by); t && *t == "tree") continue;
             std::vector<Port> incoming;
             for (Dir p : {Dir::South, Dir::North, Dir::West, Dir::East}) {
                 auto [dx, dy] = G::vec(p);
@@ -112,7 +116,7 @@ std::vector<MapFeature> find(const MapGrid& g) {
                     : right       ? LedgeShape::EndRight
                                   : LedgeShape::Single;
         }
-        out.push_back({FeatureKind::Ledge, bx - G::MapOffset, by - G::MapOffset, false, f, shape});
+        out.push_back({FeatureKind::Ledge, bx - G::MapOffset, by - G::MapOffset, f, shape});
     }
     std::sort(out.begin(), out.end(), [](const MapFeature& a, const MapFeature& b) {
         return a.y != b.y ? a.y < b.y : a.x < b.x;

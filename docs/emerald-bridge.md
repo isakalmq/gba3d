@@ -289,8 +289,9 @@ elevation and metatile behavior (grass, water, ledge, door…), which the views 
 build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are always
 current, and `Host::grid_version()` changes whenever the grid does. It also carries
 the layout's border block (what the game draws outside the map) and the primary
-tileset, which `native/src/map_features.cpp` uses to find trees, flower beds, signs and tall
-grass for the views to dress. `native/src/ledges.cpp` finds ledges from the jump behaviors
+and secondary tilesets, which `native/src/objects.cpp` uses to find the objects drawn into the
+metatiles (trees, flower beds, signs, buildings: data, see [objects.md](objects.md)), and
+`native/src/map_features.cpp` finds tall grass by its behavior. `native/src/ledges.cpp` finds ledges from the jump behaviors
 alone: which way each ledge tile drops, and which piece of the ridge it is (a straight
 run, an end, an outer or inner corner).
 

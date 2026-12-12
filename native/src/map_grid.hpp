@@ -22,6 +22,8 @@ struct MapGrid {
     int connections = 0;              // bit0 south, bit1 north, bit2 west, bit3 east
     /// ROM address of the map's primary tileset (metatile ids below 512 come from it).
     uint32_t primary_tileset = 0;
+    /// ROM address of its secondary tileset (metatile ids from 512).
+    uint32_t secondary_tileset = 0;
     /// The layout's 2x2 border block, drawn by the game wherever the buffer has no map
     /// (GetBorderBlockAt); for most towns that's forest.
     std::array<uint16_t, 4> border{G::GridUndefined, G::GridUndefined, G::GridUndefined, G::GridUndefined};

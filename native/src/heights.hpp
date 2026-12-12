@@ -54,10 +54,6 @@ struct MapHeights {
     std::vector<uint8_t> heights;    // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
     std::vector<uint8_t> styles;     // row-major, an index into Heights::styles
     std::vector<uint8_t> ground;     // row-major, an index into ground_colours
-    /// row-major: 0 where no object stands, else 1 + an index into Heights::object_classes.
-    /// A blocked tile with an object (a tree, a fence) is something on the ground; one
-    /// without is rock, for the terrain to shape.
-    std::vector<uint8_t> objects;
     /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a
     /// tree's or a flower's tile takes the ground's around it).
     std::vector<Colour> ground_colours;
@@ -72,7 +68,6 @@ struct MapHeights {
     int at(int x, int y) const { return heights[static_cast<size_t>(y) * width + x]; }
     int style(int x, int y) const { return styles[static_cast<size_t>(y) * width + x]; }
     int ground_colour(int x, int y) const { return ground[static_cast<size_t>(y) * width + x]; }
-    int object(int x, int y) const { return objects[static_cast<size_t>(y) * width + x]; }
     /// Quarter (qx, qy)'s ground class, in quarter coordinates (0 .. 2 * width - 1).
     int ground_class(int qx, int qy) const { return ground_classes[static_cast<size_t>(qy) * 2 * width + qx]; }
 };
@@ -85,7 +80,6 @@ public:
 
     std::string game_code;
     std::vector<TerrainStyle> styles;
-    std::vector<std::string> object_classes;   // "tree", "fence", ... (tools/heights/objects.py)
     std::vector<GroundClass> ground_classes;   // (tools/heights/grounds.py)
     std::map<std::string, MapHeights> maps;   // by map name, as Data::maps names them
 
@@ -102,9 +96,6 @@ public:
     std::optional<int> style_at(const std::string& map, int x, int y) const;
     /// The ground colour of tile (x, y), found the same way.
     std::optional<Colour> ground_at(const std::string& map, int x, int y) const;
-    /// The class of the object on tile (x, y), found the same way: nullptr for none (or no
-    /// map there).
-    const std::string* object_at(const std::string& map, int x, int y) const;
     /// The ground class (an index into ground_classes) of quarter (qx, qy), in quarter
     /// coordinates of `map` (tile x covers quarters 2x and 2x + 1), found the same way.
     std::optional<int> ground_class_at(const std::string& map, int qx, int qy) const;

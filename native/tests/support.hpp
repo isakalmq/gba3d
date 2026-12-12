@@ -23,7 +23,7 @@ inline std::ostream& operator<<(std::ostream& o, IntentStatus s) {
     return o << names[static_cast<int>(s)];
 }
 inline std::ostream& operator<<(std::ostream& o, const MapFeature& f) {
-    return o << "{kind " << static_cast<int>(f.kind) << " at (" << f.x << "," << f.y << ")" << (f.mirrored ? " mirrored" : "")
+    return o << "{kind " << static_cast<int>(f.kind) << " at (" << f.x << "," << f.y << ")"
              << " facing " << f.facing << " ledge " << static_cast<int>(f.ledge) << "}";
 }
 }  // namespace emerald

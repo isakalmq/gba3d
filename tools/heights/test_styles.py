@@ -52,12 +52,16 @@ if __name__ == "__main__":
 class ObjectTableTests(unittest.TestCase):
     def test_lookup_and_check(self):
         import objects as OB
-        t = OB.ObjectTable(_write({"tilesets": {"gTileset_A": {"0x010": "fence"}}}))
-        self.assertEqual(t.of_metatile("gTileset_A", 0x10), "fence")
-        self.assertIsNone(t.of_metatile("gTileset_A", 0x11))
+        t = OB.ObjectTable(_write({"patterns": [{"type": "sign", "primary": "gTileset_A", "rows": ["?010 011"]}],
+                                   "tiles": {"gTileset_A": {"0x012": "unknown"}}}))
+        self.assertEqual(t.of_metatile("gTileset_A", 0x10), "sign")
+        self.assertEqual(t.of_metatile("gTileset_A", 0x12), "unknown")
+        self.assertIsNone(t.of_metatile("gTileset_A", 0x13))
         self.assertIsNone(t.of_metatile("gTileset_B", 0x10))
         with self.assertRaises(ValueError):
-            OB.ObjectTable(_write({"tilesets": {"gTileset_A": {"0x010": "spaceship"}}}))
+            OB.ObjectTable(_write({"tiles": {"gTileset_A": {"0x010": "spaceship"}}}))
+        with self.assertRaises(ValueError):   # a secondary id with no secondary tileset named
+            OB.ObjectTable(_write({"patterns": [{"type": "sign", "primary": "gTileset_A", "rows": ["210"]}]}))
 
     def test_shipped_table_loads(self):
         import objects as OB

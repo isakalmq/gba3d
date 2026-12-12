@@ -173,8 +173,10 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 ```
 
 The tile heights (`native/data/heights_bpee.json`) come from the same checkout and
-`tools/heights/roles_bpee.json`, `styles_bpee.json`, `objects_bpee.json` and `grounds_bpee.json`: `python3 tools/heights/export.py pokeemerald` (needs
-scipy; see [docs/height-solver.md](docs/height-solver.md)).
+`tools/heights/roles_bpee.json`, `styles_bpee.json` and `grounds_bpee.json`: `python3 tools/heights/export.py pokeemerald` (needs
+scipy; see [docs/height-solver.md](docs/height-solver.md)). What stands on the maps (trees,
+signs, buildings) and the model for each is hand-edited data, `native/data/object_types.json` and
+`native/data/objects_bpee.json` ([docs/objects.md](docs/objects.md)).
 
 The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the
 dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:

@@ -1,7 +1,8 @@
-// The game data (native/data/bpee.json), text decoding and ledges on hand-made grids: no
-// ROM needed.
+// The game data (native/data/bpee.json), text decoding, and ledges and objects on hand-made
+// grids: no ROM needed.
 #include <algorithm>
 #include <map>
+#include <sstream>
 #include <string>
 #include <vector>
 
@@ -9,6 +10,7 @@
 #include "game_data.hpp"
 #include "nlohmann/json.hpp"
 #include "ledges.hpp"
+#include "objects.hpp"
 #include "rom.hpp"
 #include "support.hpp"
 #include "text.hpp"
@@ -33,7 +35,7 @@ std::vector<uint8_t> encode(const std::string& text, const Data& d) {
 }
 
 MapFeature ledge(int x, int y, Dir f, LedgeShape shape = LedgeShape::Straight) {
-    return {FeatureKind::Ledge, x, y, false, f, shape};
+    return {FeatureKind::Ledge, x, y, f, shape};
 }
 
 /// A map grid from rows: '.' open, '#' blocked, 'S'/'N'/'E'/'W' ledges dropping that way,
@@ -79,6 +81,39 @@ void sort_by_position(std::vector<MapFeature>& f) {
     std::sort(f.begin(), f.end(), [](const MapFeature& a, const MapFeature& b) { return std::pair{a.x, a.y} < std::pair{b.x, b.y}; });
 }
 
+}  // namespace
+
+namespace {
+/// A General/Petalburg map grid from rows of hex metatile ids ("1dc 1dd"), every tile blocked.
+MapGrid metatile_grid(const std::vector<std::string>& rows) {
+    const Data& d = bpee();
+    MapGrid g;
+    g.data = &d;
+    g.primary_tileset = d.symbol("gTileset_General");
+    for (auto& [addr, name] : d.tileset_names)
+        if (name == "gTileset_Petalburg") g.secondary_tileset = addr;
+    std::vector<std::vector<int>> ids;
+    for (const auto& r : rows) {
+        std::stringstream in(r);
+        ids.emplace_back();
+        for (std::string id; in >> id;) ids.back().push_back(std::stoi(id, nullptr, 16));
+    }
+    int O = G::MapOffset, h = static_cast<int>(ids.size()), w = static_cast<int>(ids[0].size());
+    g.width = w + 2 * O + 1;
+    g.height = h + 2 * O;
+    g.blocks.assign(static_cast<size_t>(g.width * g.height), G::GridUndefined);
+    g.behaviors.assign(g.blocks.size(), 0);
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++)
+            g.blocks[static_cast<size_t>(y + O) * g.width + x + O] = static_cast<uint16_t>(ids[y][x] | 1 << 10);
+    return g;
+}
+
+const ObjectInstance* object_at(const std::vector<ObjectInstance>& found, int x, int y) {
+    for (const auto& o : found)
+        if (o.x == x && o.y == y) return &o;
+    return nullptr;
+}
 }  // namespace
 
 TEST_SUITE("data") {
@@ -153,10 +188,71 @@ TEST_CASE("ledge shapes turn with the ledge") {
         sort_by_position(expected);
         CHECK(found == expected);
         // the same ledges a quarter turn on: (x, y) -> (y, w-1-x), every facing turned with them
-        for (auto& f : expected) f = {f.kind, f.y, w - 1 - f.x, f.mirrored, ledges::ccw(f.facing), f.ledge};
+        for (auto& f : expected) f = {f.kind, f.y, w - 1 - f.x, ledges::ccw(f.facing), f.ledge};
         rows = turn(rows);
         std::swap(w, h);
     }
 }
 
+TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
+    const ObjectMap& objects = ObjectMap::of(bpee());
+    for (const char* t : {"tree", "flowers", "sign", "house.littleroot", "lab.birch", "house.oldale", "pokemon_center", "poke_mart"}) {
+        CAPTURE(t);
+        REQUIRE(objects.type(t));
+        CHECK(objects.type(t)->model);
+    }
+    for (const auto& p : objects.patterns()) CHECK(objects.type(p.type));
+    CHECK(objects.type("unknown"));
+    CHECK_FALSE(objects.type("unknown")->model);
+    // a table naming a type the catalogue lacks doesn't parse
+    CHECK_THROWS(ObjectMap::parse(object_types_json, R"({"patterns": [{"type": "spaceship", "primary": "gTileset_General", "rows": ["003"]}]})"));
+    CHECK_THROWS(ObjectMap::parse(object_types_json, R"({"patterns": [], "overrides": [{"map": "X", "use": "spaceship"}]})"));
 }
+
+TEST_CASE("objects are found by their whole block of metatiles; a part alone is a fragment") {
+    // a Pokémon Center (General 0x048-0x063, any roof and bottom corners), a tree's trunk
+    // pair with its canopy above, a sign, and canopy without a trunk under it
+    MapGrid g = metatile_grid({
+        "001 049 04a 04b 1d4 1d5 001",
+        "050 051 052 053 1dc 1dd 003",
+        "058 059 05a 05b 001 1d4 001",
+        "001 061 062 001 001 001 001",
+    });
+    const ObjectMap& objects = ObjectMap::of(bpee());
+    auto found = objects.find(g, "TEST");
+    auto* pc = object_at(found, 0, 0);
+    REQUIRE(pc);
+    CHECK(pc->type == "pokemon_center");
+    CHECK((pc->width == 4 && pc->height == 4 && !pc->fragment));
+    auto* tree = object_at(found, 4, 0);
+    REQUIRE(tree);
+    CHECK(tree->type == "tree");
+    CHECK((tree->width == 2 && tree->height == 2));
+    REQUIRE(object_at(found, 6, 1));
+    CHECK(object_at(found, 6, 1)->type == "sign");
+    auto* canopy = object_at(found, 5, 2);
+    REQUIRE(canopy);
+    CHECK(canopy->type == "tree");
+    CHECK(canopy->fragment);
+    // the tiles the Pokémon Center covers aren't objects of their own
+    for (const auto& o : found) CHECK_FALSE((o.x < 4 && o.y < 4 && &o != pc));
+    CHECK(*objects.part(g, G::MapOffset + 1, G::MapOffset + 1) == "pokemon_center");
+}
+
+TEST_CASE("a location override draws another type, at one map or one place on it") {
+    MapGrid g = metatile_grid({"003 001 003", "001 001 001", "004 001 003"});
+    auto objects = ObjectMap::parse(object_types_json, R"({
+      "patterns": [{"type": "sign", "primary": "gTileset_General", "rows": ["003"]},
+                   {"type": "flowers", "primary": "gTileset_General", "rows": ["004"]}],
+      "overrides": [{"map": "HERE", "at": [2, 0], "use": "unknown"},
+                    {"map": "HERE", "type": "sign", "use": "unknown.plant"}]})");
+    auto here = objects.find(g, "HERE");
+    CHECK(object_at(here, 2, 0)->type == "unknown");        // the place's override comes first
+    CHECK(object_at(here, 2, 2)->type == "unknown.plant");  // then the map's, for signs
+    CHECK(object_at(here, 2, 2)->mapped == "sign");
+    CHECK(object_at(here, 0, 2)->type == "flowers");        // not a sign
+    auto elsewhere = objects.find(g, "ELSEWHERE");
+    CHECK(object_at(elsewhere, 2, 0)->type == "sign");
+}
+
+}  // TEST_SUITE

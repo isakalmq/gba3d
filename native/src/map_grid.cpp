@@ -62,6 +62,7 @@ std::optional<MapGrid> GridReader::read(Memory& mem) {
     }
     g.connections = mem.u8(d_.symbols.sMapConnectionFlags);
     g.primary_tileset = mem.u32(layout + 0x10);
+    g.secondary_tileset = mem.u32(layout + 0x14);
     return g;
 }
 
@@ -161,6 +162,7 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
         for (int i = 0; i < 4; i++) g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
     }
     g.primary_tileset = rom.u32(layout + 0x10);
+    g.secondary_tileset = rom.u32(layout + 0x14);
     return g;
 }
 

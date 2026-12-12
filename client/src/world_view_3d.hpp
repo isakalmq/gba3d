@@ -1,12 +1,13 @@
 // Optional 3D layer: a 3D mirror of the overworld built from the same map grid and
-// Presentation as the 2D view. Trees, flowers and signs are our own models (assets/overworld,
-// built in Blender by tools/blender/overworld/), and tall grass and grass tufts Kenney Nature
-// Kit models (CC0), at the places features::find finds them. Ledges are pieces of a kit
-// (assets/overworld/ledges.glb, tools/blender/overworld/ledges.py), one per ledge tile as
-// map_features/ledges describe it. Littleroot's two houses and Professor Birch's lab are our
-// own models too (assets/littleroot, built by tools/blender/littleroot_house.py and
-// tools/blender/overworld/birch_lab.py), and so are Oldale's houses and every town's Pokémon
-// Center and Poké Mart (assets/overworld); other buildings are still boxes. Rooms with a room
+// Presentation as the 2D view. What stands on the map (trees, flowers, signs, Littleroot's
+// houses and lab, Oldale's houses, every town's Pokémon Center and Poké Mart) is found by
+// emerald::ObjectMap and drawn with its type's model (native/data/object_types.json: our own
+// models in assets/overworld, assets/nature and assets/littleroot, built in Blender by
+// tools/blender/), or a crossed-out crate the size of its footprint for a type without one
+// (docs/objects.md). Tall grass and grass tufts are Kenney Nature Kit models (CC0), at the
+// places features::find finds them. Ledges are pieces of a kit (assets/overworld/ledges.glb,
+// tools/blender/overworld/ledges.py), one per ledge tile as map_features/ledges describe it.
+// Rooms with a room
 // file (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are animated Quaternius characters (CC0)
 // chosen by sprite in characters.cpp, or capsules for sprites without one. Right-click an

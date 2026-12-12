@@ -232,14 +232,10 @@ a forest reads as grass. A map stores its ground colours as a palette of up to 6
 digit per tile. `Heights::style_at` and `Heights::ground_at` look them up, across
 connections as `at` does.
 
-**Objects.** A blocked tile is rock, for the terrain to shape, unless its metatile has an
-object class in `tools/heights/objects_bpee.json` (tileset → metatile id → `tree`,
-`fence`, `boulder`, `building`, `sign`, `lava` or `object`, a thing not yet named). The
-file gives each tile's class in `object_rows`; `Heights::object_at` looks it up. The table
-is data for an object classifier to fill later. For now it was seeded with
-`python3 tools/heights/objects.py seed ../pokeemerald`, which guesses `object` for a
-blocked metatile drawn mostly in colours other than its style's cliffs (`tree` when
-mostly green) and keeps entries already there: rename the guesses by hand.
+**Objects.** A blocked tile is rock, for the terrain to shape, unless an object stands on
+it: a tree, a fence or a building, found by its metatiles (`native/data/objects_bpee.json`;
+see [objects.md](objects.md)). The view finds objects in the map buffer itself, so the
+heights file doesn't carry them.
 
 **Ground classes.** What the ground is, per quarter tile (8x8 pixels): `grass`,
 `grass.tall`, `grass.path` (the pale grass paths of routes and Oldale), `path` (the
@@ -281,9 +277,9 @@ The ground is one mesh, made on the fly by `emerald::build_terrain` (`native/src
 no Godot in it) each time the view rebuilds the map:
 
 - tiles people stand on (and signs, ledges, houses' plots) are level quads at their height;
-  so are blocked tiles with an object class that the view doesn't model, which get a white
-  box with a cross on each side to show they're blocked;
-- blocked tiles (rock, trees, waterfalls) are *free*: each corner takes the highest tile
+  so are the tiles under an object ([objects.md](objects.md)); one without a model yet gets a
+  white crate with a cross on each side, the size of its footprint;
+- blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *free*: each corner takes the highest tile
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
   its rock, and a mountain of many blocked tiles becomes one hill;

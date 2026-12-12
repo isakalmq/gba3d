@@ -1,16 +1,16 @@
-"""Object classes: which metatiles show a thing standing on the ground (a tree, a fence, a
-boulder, a building) rather than the ground or rock itself (objects_<game>.json).
+"""The object tables (docs/objects.md), for the tools: native/data/object_types.json (the
+types and their models, for any game) and native/data/objects_bpee.json (which of
+Emerald's metatiles draw which type: patterns of several tiles, single tiles, location
+overrides). The bridge reads the same files (native/src/objects.hpp) to find objects on a
+map.
 
-The 3D terrain shapes every blocked tile as rock unless the table gives its metatile a
-class; the view then models the object, or marks it as blocked. The table is data, by
-tileset and metatile id, like the role table; an object classifier will fill it later.
-
-  python3 tools/heights/objects.py seed ../pokeemerald     # add guesses for unlisted metatiles
+  python3 tools/heights/objects.py seed ../pokeemerald     # name the unnamed blocked metatiles "unknown"
 
 `seed` is a starting point to edit by hand, not a classifier: a blocked metatile used on an
-outdoor map, with no cliff role and not a waterfall, is guessed an object when less than
-half of its pixels are colours of its terrain style's cliff tiles; "tree" when mostly
-green, else "object" (unnamed). Entries already in the table are kept.
+outdoor map, with no cliff role and not a waterfall, that no pattern or tile entry names,
+is added as a single tile when less than half of its pixels are colours of its terrain
+style's cliff tiles: "unknown.plant" when mostly green, else "unknown". Name them by
+moving them into a pattern or giving them a type.
 """
 from __future__ import annotations
 
@@ -18,34 +18,64 @@ import argparse
 import json
 from pathlib import Path
 
-OBJECTS_JSON = Path(__file__).resolve().parent / "objects_bpee.json"
-# tree: our tree models; object: something blocked, not yet named
-CLASSES = ("tree", "fence", "boulder", "building", "sign", "lava", "object")
+DATA = Path(__file__).resolve().parents[2] / "native" / "data"
+TYPES_JSON = DATA / "object_types.json"
+OBJECTS_JSON = DATA / "objects_bpee.json"
+METATILES_IN_PRIMARY = 0x200
+
+
+def cell_ids(cell: str) -> list[int]:
+    """A pattern cell's metatile ids: "1dc|1e4", "?048" (optional), "." (any)."""
+    cell = cell.lstrip("?")
+    return [] if cell == "." else [int(i, 16) for i in cell.split("|")]
 
 
 class ObjectTable:
-    def __init__(self, path: Path = OBJECTS_JSON):
+    def __init__(self, path: Path = OBJECTS_JSON, types: Path = TYPES_JSON):
         self.path = Path(path)
-        d = self.raw = json.loads(self.path.read_text(encoding="utf-8")) if self.path.exists() else {}
-        self.tilesets = {ts: {int(k, 16): v for k, v in t.items()} for ts, t in d.get("tilesets", {}).items()}
-        for ts, t in self.tilesets.items():
+        self.types = json.loads(Path(types).read_text(encoding="utf-8"))["types"]
+        d = self.raw = json.loads(self.path.read_text(encoding="utf-8"))
+        self.patterns = d.get("patterns", [])
+        self.tiles = {ts: {int(k, 16): v for k, v in t.items()} for ts, t in d.get("tiles", {}).items()}
+        self.overrides = d.get("overrides", [])
+        self.parts: dict[str, dict[int, str]] = {}
+        for p in self.patterns:
+            self._known(p["type"], "pattern")
+            widths = {len(r.split()) for r in p["rows"]}
+            if len(widths) != 1:
+                raise ValueError(f'pattern {p["type"]}: rows of different widths')
+            for row in p["rows"]:
+                for cell in row.split():
+                    for mid in cell_ids(cell):
+                        ts = p.get("primary") if mid < METATILES_IN_PRIMARY else p.get("secondary")
+                        if not ts:
+                            raise ValueError(f'pattern {p["type"]}: name the tileset of {mid:#05x}')
+                        self.parts.setdefault(ts, {}).setdefault(mid, p["type"])
+        for ts, t in self.tiles.items():
             for mid, c in t.items():
-                if c not in CLASSES:
-                    raise ValueError(f'{ts} {mid:#05x}: unknown object class "{c}" (known: {", ".join(CLASSES)})')
+                self._known(c, f"{ts} {mid:#05x}")
+        for o in self.overrides:
+            self._known(o["use"], f'override at {o["map"]}')
+            if "type" in o:
+                self._known(o["type"], f'override at {o["map"]}')
+
+    def _known(self, type_: str, where: str) -> None:
+        if type_ not in self.types:
+            raise ValueError(f'{where}: unknown object type "{type_}" (known: {", ".join(sorted(self.types))})')
 
     def of_metatile(self, tileset: str, mid: int) -> str | None:
-        return self.tilesets.get(tileset, {}).get(mid)
+        """The type a metatile draws (a part of): a pattern's, else the single-tile table's."""
+        return self.parts.get(tileset, {}).get(mid) or self.tiles.get(tileset, {}).get(mid)
 
     def save(self) -> None:
-        out = {"_doc": self.raw.get("_doc", "Object classes of Emerald's metatiles (tools/heights/objects.py): "
-                                            "tileset symbol -> metatile id -> class. Unlisted blocked tiles are rock."),
-               "tilesets": {ts: {f"{mid:#05x}": c for mid, c in sorted(t.items())}
-                            for ts, t in sorted(self.tilesets.items()) if t}}
-        self.path.write_text(json.dumps(out, indent=1) + "\n", encoding="utf-8")
+        out = {**self.raw,
+               "tiles": {ts: {f"{mid:#05x}": c for mid, c in sorted(t.items())}
+                         for ts, t in sorted(self.tiles.items()) if t}}
+        self.path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
 def seed(root: Path, table: ObjectTable) -> int:
-    """Guess classes for the blocked metatiles of outdoor maps that the table doesn't list."""
+    """Add the blocked metatiles of outdoor maps that the table doesn't name, as unknowns."""
     import decomp
     import export
     import heights as H
@@ -74,7 +104,7 @@ def seed(root: Path, table: ObjectTable) -> int:
                 mid = m.metatile(x, y)
                 ts = pri if mid < R.METATILES_IN_PRIMARY else sec
                 beh = maps.data.behavior_names.get(m.behavior(x, y), "")
-                if beh == "MB_WATERFALL" or mid in table.tilesets.get(ts, {}):
+                if beh == "MB_WATERFALL" or table.of_metatile(ts, mid):
                     continue
                 if any(p.startswith(ST.CLIFF_ROLES) for p in (g.roles[y * m.width + x] or "").split("+")):
                     continue
@@ -83,7 +113,7 @@ def seed(root: Path, table: ObjectTable) -> int:
                 if sum(c in colours for c in px) >= len(px) / 2:
                     continue   # rock
                 green = sum(1 for c in px if c[1] > c[0] and c[1] > c[2])
-                table.tilesets.setdefault(ts, {})[mid] = "tree" if green >= len(px) / 2 else "object"
+                table.tiles.setdefault(ts, {})[mid] = "unknown.plant" if green >= len(px) / 2 else "unknown"
                 added += 1
     return added
 
@@ -91,7 +121,7 @@ def seed(root: Path, table: ObjectTable) -> int:
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
-    s = sub.add_parser("seed", help="add guesses for blocked metatiles the table doesn't list")
+    s = sub.add_parser("seed", help="add the blocked metatiles the table doesn't name, as unknowns")
     s.add_argument("decomp", type=Path, help="a pokeemerald checkout")
     s.add_argument("--table", type=Path, default=OBJECTS_JSON)
     args = ap.parse_args()
