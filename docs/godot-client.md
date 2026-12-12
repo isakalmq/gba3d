@@ -417,7 +417,10 @@ blender -b --factory-startup -P tools/blender/interior/room.py -- \
 ```
 
 See `tools/blender/interior/README.md`. The pieces' textures are embedded in the GLBs;
-Godot extracts copies next to them on import, which are not committed. The stairs at the
+Godot extracts copies next to them on import, which are not committed, and shrinks them to
+256 px (`[importer_defaults]` in `godot/project.godot`). An existing checkout keeps the
+settings its extracted copies were first imported with: `git clean -fX godot/assets` and
+`make godot` re-extract them. The stairs at the
 top right of Brendan's house (walk up into them) lead to his room.
 
 ## Running

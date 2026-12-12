@@ -97,10 +97,13 @@ preset's `html/head_include`). The launcher also shows each step of loading a RO
 
 ## Known gaps and next steps
 
-- Download size: about 135 MB uncompressed. The engine (`index.side.wasm`, 42 MB, 11 MB
-  gzipped) compresses well; the pack (`index.pck`, 90 MB) barely does, because it holds
-  the imported interior models and textures (`assets/interior` alone is 41 MB). Smaller
-  textures or web-specific import settings would help most.
+- Download size: about 45 MB uncompressed, 30 MB gzipped. The engine (`index.side.wasm`,
+  44 MB, 11 MB gzipped) compresses well; the pack (`index.pck`, 21 MB) barely does. The pack
+  was 90 MB while the models' 1024 px textures were imported at full size (each model also
+  has its own copy of a shared texture, such as the desk wood); they are now limited to 256 px,
+  which looks the same at the game's camera distance. Lossy WebP shrank them further but
+  showed blocks on plain walls. Loading assets per zone (resource packs fetched as the player
+  nears them) is possible but not worth it at this size.
 - No savestates: F5/F9 write next to the ROM in `user://`, which is not flushed to IndexedDB.
 - No audio (the desktop client has none either).
 - Not tested on Firefox, Safari or a real phone (touch was checked in Chromium's phone
