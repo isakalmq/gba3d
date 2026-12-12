@@ -40,7 +40,7 @@ libmgba. Godot's Linux export (preset "Linux" in `godot/export_presets.cfg`) put
 `gba3d.x86_64`, `gba3d.pck` and `libgba3d_client.so` in `build/linux`. Started without
 `--rom`, an exported build opens the same start screen as the browser (`RomLauncher`): the
 player picks their ROM, and a copy is kept in Godot's user data folder with the battery save.
-Command-line options work as before after `--`: `./gba3d.x86_64 -- --rom emerald.gba --3d`.
+Command-line options work as before after `--`: `./gba3d.x86_64 -- --rom emerald.gba --2d`.
 
 Windows and macOS builds are not set up yet. Both need a `gba3d.gdextension` entry and a
 runner of their own; macOS also needs signing to open without Gatekeeper warnings.

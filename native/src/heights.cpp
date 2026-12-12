@@ -1,6 +1,7 @@
 #include "heights.hpp"
 
 #include <stdexcept>
+#include <utility>
 
 #include "nlohmann/json.hpp"
 
@@ -62,7 +63,8 @@ Heights Heights::parse(std::string_view text) {
     }
     if (root.contains("ground_classes"))
         for (const auto& c : root.at("ground_classes"))
-            out.ground_classes.push_back({c.at("name").get<std::string>(), colour(c.at("color").get<std::string>())});
+            out.ground_classes.push_back({c.at("name").get<std::string>(), colour(c.at("color").get<std::string>()),
+                                          c.value("fill_last", false), c.value("unknown", false)});
     for (auto& [name, v] : root.at("maps").items()) {
         MapHeights m;
         m.width = v.at("width").get<int>();
@@ -156,6 +158,64 @@ std::optional<int> Heights::ground_class_at(const std::string& name, int qx, int
     auto r = resolve(name, x, y);
     if (!r || r->map->ground_classes.empty()) return std::nullopt;
     return r->map->ground_class(2 * r->x + (qx - 2 * x), 2 * r->y + (qy - 2 * y));
+}
+
+namespace {
+
+/// One fill_ground() pass: rings outward from the cells whose class `spreads`.
+template <class Spreads>
+void fill_rings(std::vector<int>& out, int w, int h, const std::vector<GroundClass>& classes, Spreads spreads) {
+    auto neighbours = [&](int i, auto&& f) {
+        int x = i % w, y = i / w;
+        if (x > 0) f(i - 1);
+        if (x < w - 1) f(i + 1);
+        if (y > 0) f(i - w);
+        if (y < h - 1) f(i + w);
+    };
+    std::vector<int> frontier;
+    std::vector<char> seen(out.size(), 0);
+    for (int i = 0; i < static_cast<int>(out.size()); i++) {
+        if (out[i] >= 0) continue;
+        bool next_to = false;
+        neighbours(i, [&](int j) { next_to = next_to || spreads(out[j]); });
+        if (next_to) frontier.push_back(i), seen[i] = 1;
+    }
+    std::vector<std::pair<int, int>> assigned;
+    while (!frontier.empty()) {
+        assigned.clear();
+        for (int i : frontier) {
+            std::pair<int, int> votes[4];   // (class, count)
+            int n = 0;
+            neighbours(i, [&](int j) {
+                if (!spreads(out[j])) return;
+                for (int k = 0; k < n; k++)
+                    if (votes[k].first == out[j]) return void(votes[k].second++);
+                votes[n++] = {out[j], 1};
+            });
+            int best = votes[0].first, count = votes[0].second;
+            for (int k = 1; k < n; k++)
+                if (votes[k].second > count || (votes[k].second == count && classes[votes[k].first].name < classes[best].name))
+                    best = votes[k].first, count = votes[k].second;
+            assigned.push_back({i, best});
+        }
+        for (auto [i, c] : assigned) out[i] = c;
+        std::vector<int> next;
+        for (int i : frontier)
+            neighbours(i, [&](int j) {
+                if (out[j] < 0 && !seen[j]) seen[j] = 1, next.push_back(j);
+            });
+        frontier = std::move(next);
+    }
+}
+
+}  // namespace
+
+void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes) {
+    const int n = static_cast<int>(classes.size());
+    for (int& c : cells)
+        if (c >= n || (c >= 0 && classes[c].unknown)) c = -1;
+    fill_rings(cells, w, h, classes, [&](int c) { return c >= 0 && !classes[c].fill_last; });
+    fill_rings(cells, w, h, classes, [&](int c) { return c >= 0; });
 }
 
 }  // namespace emerald

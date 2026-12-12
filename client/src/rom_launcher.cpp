@@ -4,6 +4,7 @@
 
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/java_script_bridge.hpp>
 #include <godot_cpp/classes/marshalls.hpp>
 #include <godot_cpp/classes/os.hpp>
@@ -23,6 +24,8 @@ namespace {
 
 const char* RomFile = "user://rom.gba";
 const char* SaveFile = "user://rom.sav";
+/// The name of the picked ROM file, so a downloaded save can carry the same name.
+const char* RomNameFile = "user://rom.name";
 /// Written and closed to make Godot write user:// through to IndexedDB.
 const char* SyncFile = "user://.sync";
 
@@ -30,18 +33,18 @@ std::string global(const char* path) {
     return ProjectSettings::get_singleton()->globalize_path(path).utf8().get_data();
 }
 
-/// Opens a file dialog in the page and hands the chosen file to window.gba3dRomPicked as
-/// (name, base64), telling window.gba3dRomStatus how it goes. A page may only open one from a
-/// user's click: Godot runs this a moment after the click, inside the browser's grace period.
-/// The input is put in the page while it's open: iOS Safari doesn't always report a choice
-/// made in an input that isn't in the document.
+/// Opens a file dialog in the page and hands the chosen file to window.gba3dFilePicked as
+/// (kind, name, base64), telling window.gba3dFileStatus how it goes. A page may only open one
+/// from a user's click: Godot runs this a moment after the click, inside the browser's grace
+/// period. The input is put in the page while it's open: iOS Safari doesn't always report a
+/// choice made in an input that isn't in the document.
 const char* OpenDialogJs = R"JS(
-(function () {
-    const status = (text) => { if (window.gba3dRomStatus) window.gba3dRomStatus(text); };
+(function (kind) {
+    const status = (text) => { if (window.gba3dFileStatus) window.gba3dFileStatus(text); };
     const input = document.createElement('input');
     input.type = 'file';
-    // No accept filter: iOS has no file type for .gba and greys every ROM out.
-    // use_rom checks the header instead.
+    // No accept filter: iOS has no file type for .gba or .sav and greys them out.
+    // use_rom and use_save check the file instead.
     input.style.display = 'none';
     document.body.appendChild(input);
     let done = false;
@@ -57,7 +60,7 @@ const char* OpenDialogJs = R"JS(
             const url = reader.result;
             status('Read ' + file.name + ', checking it...');
             // let the status show before the (synchronous) check and store
-            setTimeout(() => window.gba3dRomPicked(file.name, url.substring(url.indexOf(',') + 1)), 50);
+            setTimeout(() => window.gba3dFilePicked(kind, file.name, url.substring(url.indexOf(',') + 1)), 50);
         };
         reader.onerror = function () { status('Could not read ' + file.name + ': ' + reader.error); };
         reader.readAsDataURL(file);
@@ -65,8 +68,29 @@ const char* OpenDialogJs = R"JS(
     input.addEventListener('change', picked);
     input.addEventListener('input', picked);
     input.click();
-})();
+})
 )JS";
+
+bool is_save_name(const String& name) {
+    String ext = name.get_extension().to_lower();
+    return ext == "sav" || ext == "srm";
+}
+
+/// Whether `size` is a GBA battery save's: the cartridge's EEPROM, SRAM or flash size,
+/// optionally with the 16 bytes of real-time clock that mGBA appends.
+bool plausible_save_size(int64_t size) {
+    if (size % 1024 == 16) size -= 16;
+    return size == 512 || size == 8192 || size == 32768 || size == 65536 || size == 131072;
+}
+
+/// Writes a file through Godot's FileAccess, which (in a browser) also stores it in IndexedDB.
+bool write_file(const char* path, const PackedByteArray& bytes) {
+    Ref<FileAccess> f = FileAccess::open(path, FileAccess::WRITE);
+    if (f.is_null()) return false;
+    f->store_buffer(bytes);
+    f->close();
+    return true;
+}
 
 }  // namespace
 
@@ -75,11 +99,15 @@ std::string RomLauncher::save_path() { return global(SaveFile); }
 
 void RomLauncher::_bind_methods() {
     ClassDB::bind_method(D_METHOD("_open_dialog"), &RomLauncher::open_dialog);
+    ClassDB::bind_method(D_METHOD("_open_save_dialog"), &RomLauncher::open_save_dialog);
+    ClassDB::bind_method(D_METHOD("_download_save"), &RomLauncher::download_save);
     ClassDB::bind_method(D_METHOD("_continue_saved"), &RomLauncher::continue_saved);
     ClassDB::bind_method(D_METHOD("_on_js_file", "args"), &RomLauncher::on_js_file);
     ClassDB::bind_method(D_METHOD("_on_js_status", "args"), &RomLauncher::on_js_status);
     ClassDB::bind_method(D_METHOD("_on_files_dropped", "files"), &RomLauncher::on_files_dropped);
     ClassDB::bind_method(D_METHOD("_on_file_selected", "path"), &RomLauncher::on_file_selected);
+    ClassDB::bind_method(D_METHOD("_on_save_selected", "path"), &RomLauncher::on_save_selected);
+    ClassDB::bind_method(D_METHOD("_on_export_selected", "path"), &RomLauncher::on_export_selected);
 }
 
 void RomLauncher::_ready() {
@@ -112,6 +140,16 @@ void RomLauncher::_ready() {
     continue_->set_visible(FileAccess::file_exists(RomFile));
     continue_->connect("pressed", Callable(this, "_continue_saved"));
     add_child(continue_);
+    auto* load_save = memnew(Button);
+    load_save->set_text(String::utf8("Load a save file… (optional)"));
+    load_save->set_tooltip_text("A battery save (.sav) to play from, instead of the one kept from last time.");
+    load_save->connect("pressed", Callable(this, "_open_save_dialog"));
+    add_child(load_save);
+    download_ = memnew(Button);
+    download_->set_text(String::utf8(web_ ? "Download your save" : "Export your save…"));
+    download_->set_visible(FileAccess::file_exists(SaveFile));
+    download_->connect("pressed", Callable(this, "_download_save"));
+    add_child(download_);
     status_ = memnew(Label);
     status_->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
     status_->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
@@ -124,8 +162,8 @@ void RomLauncher::_ready() {
         Ref<JavaScriptObject> window = js->get_interface("window");
         js_status_ = js->create_callback(Callable(this, "_on_js_status"));
         if (window.is_valid()) {
-            window->set("gba3dRomPicked", js_callback_);
-            window->set("gba3dRomStatus", js_status_);
+            window->set("gba3dFilePicked", js_callback_);
+            window->set("gba3dFileStatus", js_status_);
         }
     } else {
         dialog_ = memnew(FileDialog);
@@ -136,20 +174,53 @@ void RomLauncher::_ready() {
         dialog_->add_filter("*.gba, *.agb, *.bin", "GBA ROM");
         dialog_->connect("file_selected", Callable(this, "_on_file_selected"));
         add_child(dialog_);
+        save_dialog_ = memnew(FileDialog);
+        save_dialog_->set_file_mode(FileDialog::FILE_MODE_OPEN_FILE);
+        save_dialog_->set_access(FileDialog::ACCESS_FILESYSTEM);
+        save_dialog_->set_use_native_dialog(true);
+        save_dialog_->set_title("Load a save file");
+        save_dialog_->add_filter("*.sav, *.srm", "Battery save");
+        save_dialog_->connect("file_selected", Callable(this, "_on_save_selected"));
+        add_child(save_dialog_);
+        export_dialog_ = memnew(FileDialog);
+        export_dialog_->set_file_mode(FileDialog::FILE_MODE_SAVE_FILE);
+        export_dialog_->set_access(FileDialog::ACCESS_FILESYSTEM);
+        export_dialog_->set_use_native_dialog(true);
+        export_dialog_->set_title("Export your save");
+        export_dialog_->add_filter("*.sav", "Battery save");
+        export_dialog_->connect("file_selected", Callable(this, "_on_export_selected"));
+        add_child(export_dialog_);
     }
     set_process(false);
+    // F6 downloads the save while playing, after the launcher has hidden.
+    set_process_unhandled_input(true);
+}
+
+void RomLauncher::pick_in_page(const char* kind) {
+    std::string call = std::string(OpenDialogJs) + "('" + kind + "');";
+    JavaScriptBridge::get_singleton()->eval(String::utf8(call.c_str()));
 }
 
 void RomLauncher::open_dialog() {
-    status_->set_text("");
     if (dialog_)
         dialog_->popup_file_dialog();
     else
-        JavaScriptBridge::get_singleton()->eval(OpenDialogJs);
+        pick_in_page("rom");
+}
+
+void RomLauncher::open_save_dialog() {
+    if (save_dialog_)
+        save_dialog_->popup_file_dialog();
+    else
+        pick_in_page("save");
 }
 
 void RomLauncher::on_file_selected(const String& path) {
     use_rom(FileAccess::get_file_as_bytes(path), path.get_file());
+}
+
+void RomLauncher::on_save_selected(const String& path) {
+    use_save(FileAccess::get_file_as_bytes(path), path.get_file());
 }
 
 void RomLauncher::continue_saved() { start(); }
@@ -162,13 +233,76 @@ void RomLauncher::on_js_status(const Array& args) {
 }
 
 void RomLauncher::on_js_file(const Array& args) {
-    if (args.size() < 2) return;
-    use_rom(Marshalls::get_singleton()->base64_to_raw(args[1]), args[0]);
+    if (args.size() < 3) return;
+    PackedByteArray bytes = Marshalls::get_singleton()->base64_to_raw(args[2]);
+    if (String(args[0]) == "save")
+        use_save(bytes, args[1]);
+    else
+        use_rom(bytes, args[1]);
 }
 
 void RomLauncher::on_files_dropped(const PackedStringArray& files) {
-    if (started_ || files.is_empty()) return;
-    use_rom(FileAccess::get_file_as_bytes(files[0]), files[0].get_file());
+    if (started_) return;
+    // A save and a ROM may be dropped together: take the save first, so the ROM starts with it.
+    String rom;
+    for (const String& file : files) {
+        if (is_save_name(file))
+            use_save(FileAccess::get_file_as_bytes(file), file.get_file());
+        else if (rom.is_empty())
+            rom = file;
+    }
+    if (!rom.is_empty()) use_rom(FileAccess::get_file_as_bytes(rom), rom.get_file());
+}
+
+void RomLauncher::use_save(const PackedByteArray& bytes, const String& name) {
+    if (started_) return;
+    std::string file = name.utf8().get_data();
+    if (!plausible_save_size(bytes.size())) {
+        status_->set_text(String::utf8(("\"" + file + "\" is not a GBA save file (" + std::to_string(bytes.size()) +
+                                        " bytes).")
+                                           .c_str()));
+        return;
+    }
+    pending_save_ = bytes;
+    std::string text = "The game will start from the save \"" + file + "\".";
+    if (FileAccess::file_exists(SaveFile))
+        text += web_ ? " It replaces the save kept in this browser: download that one first to keep it."
+                     : " It replaces the save kept from last time: export that one first to keep it.";
+    text += FileAccess::file_exists(RomFile) ? " Now open the ROM, or continue with the one from last time."
+                                             : " Now open the ROM.";
+    status_->set_text(String::utf8(text.c_str()));
+}
+
+String RomLauncher::save_download_name() const {
+    String rom = FileAccess::file_exists(RomNameFile) ? FileAccess::get_file_as_string(RomNameFile).strip_edges() : "";
+    return (rom.is_empty() ? String("game") : rom.get_basename()) + ".sav";
+}
+
+void RomLauncher::download_save() {
+    if (!FileAccess::file_exists(SaveFile)) {
+        if (!started_) status_->set_text("There is no save yet.");
+        return;
+    }
+    if (export_dialog_) {
+        export_dialog_->set_current_file(save_download_name());
+        export_dialog_->popup_file_dialog();
+        return;
+    }
+    JavaScriptBridge::get_singleton()->download_buffer(FileAccess::get_file_as_bytes(SaveFile), save_download_name());
+}
+
+void RomLauncher::on_export_selected(const String& path) {
+    std::error_code ec;
+    std::filesystem::copy_file(save_path(), std::filesystem::path(path.utf8().get_data()),
+                               std::filesystem::copy_options::overwrite_existing, ec);
+    if (!started_) status_->set_text(ec ? "Could not export the save." : "Save exported.");
+}
+
+void RomLauncher::_unhandled_input(const Ref<InputEvent>& event) {
+    Ref<InputEventKey> k = event;
+    if (!started_ || k.is_null() || !k->is_pressed() || k->is_echo() || k->get_physical_keycode() != KEY_F6) return;
+    download_save();
+    get_viewport()->set_input_as_handled();
 }
 
 void RomLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
@@ -186,20 +320,26 @@ void RomLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
     // A different ROM than last time starts without the old one's save.
     PackedByteArray old = FileAccess::file_exists(RomFile) ? FileAccess::get_file_as_bytes(RomFile) : PackedByteArray();
     if (old != bytes) {
-        Ref<FileAccess> f = FileAccess::open(RomFile, FileAccess::WRITE);
-        if (f.is_null()) {
+        if (!write_file(RomFile, bytes)) {
             status_->set_text(web_ ? "Could not store the ROM in this browser." : "Could not store a copy of the ROM.");
             return;
         }
-        f->store_buffer(bytes);
-        f->close();
         if (FileAccess::file_exists(SaveFile)) DirAccess::remove_absolute(SaveFile);
+    }
+    Ref<FileAccess> f = FileAccess::open(RomNameFile, FileAccess::WRITE);
+    if (f.is_valid()) {
+        f->store_string(name);
+        f->close();
     }
     start();
 }
 
 void RomLauncher::start() {
     if (started_) return;
+    if (!pending_save_.is_empty() && !write_file(SaveFile, pending_save_)) {
+        status_->set_text("Could not store the save file.");
+        return;
+    }
     started_ = true;
     UtilityFunctions::print("starting the game from ", String::utf8(rom_path().c_str()));
     set_visible(false);
