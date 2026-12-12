@@ -16,7 +16,11 @@
                  (client/src/map_renderer.hpp).
                  Needs --rom, `make client` and `make godot`, and Godot (GODOT=, default godot);
                  without a display it runs under xvfb-run. Renders already in OUT/3d are
-                 shown whether or not --3d is given.
+                 shown whether or not --3d is given, and are only redone when the ROM, the
+                 client library or Godot's assets are newer than them.
+    --rerender   with --3d: render every chosen map again, up to date or not
+    -j, --jobs N how many maps to work on at once: pages, and Godot processes rendering
+                 in 3D (default: the number of CPUs)
 
 Each map page also has a 3D mode showing those renders, a Metatiles mode listing every metatile of its tilesets, and a Tile
 types mode listing how each metatile was classified for heights (its role and where the
@@ -30,6 +34,7 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import multiprocessing
 import os
 import shutil
 import subprocess
@@ -128,24 +133,106 @@ def chosen_maps(maps: RomMaps, selectors: list[str], outdoor: bool = False) -> l
     return out
 
 
-def render_3d(rom: Path, out: Path, names: list[str], godot: str | None = None) -> None:
-    """Render the maps in 3D into `out` with the client (Godot, --render-maps)."""
+def jobs_default() -> int:
+    return os.cpu_count() or 1
+
+
+def render_inputs() -> float:
+    """When the renderer last changed: the client library and the Godot project's assets
+    (models, shaders, textures). Renders older than this, or than the ROM, are redone."""
+    newest = 0.0
+    for top in (ROOT / "godot" / "bin", ROOT / "godot" / "assets"):
+        for dirpath, _, files in os.walk(top):
+            for f in files:
+                newest = max(newest, os.stat(os.path.join(dirpath, f)).st_mtime)
+    return newest
+
+
+def stale_renders(rom: Path, out: Path, maps: list[tuple[int, int, str]]) -> list[tuple[int, int, str]]:
+    """The maps whose renders in `out` are missing or older than the ROM or the renderer."""
+    since = max(render_inputs(), rom.stat().st_mtime)
+    stale = []
+    for g, n, name in maps:
+        info = out / f"{g}_{n}.json"
+        if not info.exists() or info.stat().st_mtime < since:
+            stale.append((g, n, name))
+        else:
+            try:
+                views = json.loads(info.read_text(encoding="utf-8"))["views"]
+                if not all((out / v["image"]).exists() for v in views):
+                    stale.append((g, n, name))
+            except (ValueError, KeyError):
+                stale.append((g, n, name))
+    return stale
+
+
+def render_3d(rom: Path, out: Path, names: list[str], godot: str | None = None, jobs: int = 1) -> None:
+    """Render the maps in 3D into `out` with the client (Godot, --render-maps), split over
+    `jobs` Godot processes at once."""
     godot = godot or os.environ.get("GODOT", "godot")
-    cmd = [godot, "--path", str(ROOT / "godot"), "--rendering-driver", "opengl3", "--",
-           "--render-maps", str(out.resolve()), "--rom", str(rom.resolve()), "--maps", ",".join(names)]
-    if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
-        if not shutil.which("xvfb-run"):
-            raise OSError("rendering in 3D needs a display, or xvfb-run")
-        cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24"] + cmd
-    print(f"rendering {len(names)} map(s) in 3D into {out} ...")
-    if subprocess.run(cmd, stdin=subprocess.DEVNULL).returncode != 0:
+    if not names:
+        return
+    jobs = max(1, min(jobs, len(names)))
+    xvfb = not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY")
+    if xvfb and not shutil.which("xvfb-run"):
+        raise OSError("rendering in 3D needs a display, or xvfb-run")
+    print(f"rendering {len(names)} map(s) in 3D into {out}, {jobs} at a time ...")
+    procs = []
+    for i in range(jobs):
+        cmd = [godot, "--path", str(ROOT / "godot"), "--rendering-driver", "opengl3", "--",
+               "--render-maps", str(out.resolve()), "--rom", str(rom.resolve()), "--maps", ",".join(names[i::jobs])]
+        if xvfb:
+            cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24"] + cmd
+        procs.append(subprocess.Popen(cmd, stdin=subprocess.DEVNULL))
+    if any(p.wait() != 0 for p in procs):
         raise OSError("the 3D renderer failed (did `make client` and `make godot` run?)")
 
 
+# what write_site's worker processes share (set before they fork)
+_site: tuple | None = None
+
+
+def _write_page(job: tuple[int, int, str]) -> dict:
+    """One map's page and images; its entry in the site's map list, with its tilesets as
+    addresses (write_site numbers them)."""
+    maps, out, table = _site
+    g, n, name = job
+    m = maps.read(g, n)
+    w, h, rgba = maps.render(m)
+    stem = f"{g}_{n}"
+    (out / "maps" / f"{stem}.png").write_bytes(png(w, h, rgba))
+    ids = maps.metatile_ids(m)
+    sheet_w, sheet_h, sheet = maps.render_sheet(m, ids)
+    (out / "maps" / f"{stem}_metatiles.png").write_bytes(png(sheet_w, sheet_h, sheet))
+    used: dict[int, int] = {}
+    for b in m.blocks:
+        used[b & METATILE_MASK] = used.get(b & METATILE_MASK, 0) + 1
+    attrs = [maps.attribute(m, i) for i in ids]
+    cells = [(x, y) for y in range(m.height) for x in range(m.width)]
+    page = {
+        "group": g, "num": n, "name": name, "section": m.section, "mapType": m.map_type,
+        "layoutId": m.layout_id, "w": m.width, "h": m.height, "image": f"{stem}.png",
+        "metatile": [b & METATILE_MASK for b in m.blocks],
+        "elevation": [b >> ELEVATION_SHIFT for b in m.blocks],
+        "collision": [(b & COLLISION_MASK) >> 10 for b in m.blocks],
+        "behavior": m.behaviors,
+        "sheet": {"image": f"{stem}_metatiles.png", "cols": 16, "ids": ids,
+                  "behavior": [a & 0xFF for a in attrs], "layerType": [a >> 12 for a in attrs],
+                  "used": [used.get(i, 0) for i in ids]},
+        "walk": [maps.classify(m, x, y) for x, y in cells],
+        "height": height_data(maps, m, table) if table else None,
+        "render3d": render_info(out / "3d" / f"{stem}.json"),
+    }
+    (out / "maps" / f"{stem}.html").write_text(
+        PAGE.format(title=html.escape(name), data=json.dumps(page, separators=(",", ":"))), encoding="utf-8")
+    return {"g": g, "n": n, "name": name, "w": m.width, "h": m.height, "section": m.section,
+            "t": [m.primary, m.secondary], "u": sorted(used), "at": sample_places(m, sorted(used))}
+
+
 def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, heights: bool = True,
-               roles: Path | None = None, outdoor: bool = False) -> int:
-    """Writes the site; returns the number of maps written. The 3D renders in out/3d
-    (render_3d), where there are any, are shown on their maps' pages."""
+               roles: Path | None = None, outdoor: bool = False, jobs: int = 1) -> int:
+    """Writes the site; returns the number of maps written, `jobs` at a time. The 3D renders
+    in out/3d (render_3d), where there are any, are shown on their maps' pages."""
     selectors = selectors or []
     table = None
     if heights:
@@ -153,7 +240,6 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
         table = H.RoleTable(roles) if roles else H.RoleTable()
     chosen = chosen_maps(maps, selectors, outdoor)
     (out / "maps").mkdir(parents=True, exist_ok=True)
-    entries = []
     # tilesets by symbol (by address if bpee.json doesn't name one); the site's metatile
     # search uses them to find every map that uses a metatile
     tilesets: list[str] = []
@@ -163,38 +249,18 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
         if name not in tilesets:
             tilesets.append(name)
         return tilesets.index(name)
-    for g, n, name in chosen:
-        m = maps.read(g, n)
-        w, h, rgba = maps.render(m)
-        stem = f"{g}_{n}"
-        (out / "maps" / f"{stem}.png").write_bytes(png(w, h, rgba))
-        ids = maps.metatile_ids(m)
-        sheet_w, sheet_h, sheet = maps.render_sheet(m, ids)
-        (out / "maps" / f"{stem}_metatiles.png").write_bytes(png(sheet_w, sheet_h, sheet))
-        used: dict[int, int] = {}
-        for b in m.blocks:
-            used[b & METATILE_MASK] = used.get(b & METATILE_MASK, 0) + 1
-        attrs = [maps.attribute(m, i) for i in ids]
-        cells = [(x, y) for y in range(m.height) for x in range(m.width)]
-        page = {
-            "group": g, "num": n, "name": name, "section": m.section, "mapType": m.map_type,
-            "layoutId": m.layout_id, "w": m.width, "h": m.height, "image": f"{stem}.png",
-            "metatile": [b & METATILE_MASK for b in m.blocks],
-            "elevation": [b >> ELEVATION_SHIFT for b in m.blocks],
-            "collision": [(b & COLLISION_MASK) >> 10 for b in m.blocks],
-            "behavior": m.behaviors,
-            "sheet": {"image": f"{stem}_metatiles.png", "cols": 16, "ids": ids,
-                      "behavior": [a & 0xFF for a in attrs], "layerType": [a >> 12 for a in attrs],
-                      "used": [used.get(i, 0) for i in ids]},
-            "walk": [maps.classify(m, x, y) for x, y in cells],
-            "height": height_data(maps, m, table) if table else None,
-            "render3d": render_info(out / "3d" / f"{stem}.json"),
-        }
-        (out / "maps" / f"{stem}.html").write_text(
-            PAGE.format(title=html.escape(name), data=json.dumps(page, separators=(",", ":"))), encoding="utf-8")
-        entries.append({"g": g, "n": n, "name": name, "w": m.width, "h": m.height, "section": m.section,
-                        "t": [tileset(m.primary), tileset(m.secondary)], "u": sorted(used),
-                        "at": sample_places(m, sorted(used))})
+    global _site
+    _site = (maps, out, table)
+    try:
+        if jobs > 1 and len(chosen) > 1 and "fork" in multiprocessing.get_all_start_methods():
+            with multiprocessing.get_context("fork").Pool(min(jobs, len(chosen))) as pool:
+                entries = pool.map(_write_page, chosen, chunksize=1)
+        else:
+            entries = [_write_page(c) for c in chosen]
+    finally:
+        _site = None
+    for e in entries:
+        e["t"] = [tileset(a) for a in e["t"]]
     site = {
         "behaviors": {str(k): v.removeprefix("MB_") for k, v in maps.data.behavior_names.items()},
         "walkClasses": WALK_CLASSES,
@@ -220,6 +286,8 @@ def main() -> int:
     ap.add_argument("--no-heights", action="store_true")
     ap.add_argument("--outdoor", action="store_true")
     ap.add_argument("--3d", dest="render3d", action="store_true")
+    ap.add_argument("--rerender", action="store_true")
+    ap.add_argument("-j", "--jobs", type=int, default=jobs_default())
     args = ap.parse_args()
     if args.render3d and not args.rom:
         print("--3d needs --rom", file=sys.stderr)
@@ -238,10 +306,13 @@ def main() -> int:
             rom = fake_rom.build()
         sel = [s for part in args.map for s in part.split(",") if s]
         if args.render3d:
-            maps = RomMaps(rom)
-            render_3d(args.rom, args.out / "3d", [name for _, _, name in chosen_maps(maps, sel, args.outdoor)])
+            chosen = chosen_maps(RomMaps(rom), sel, args.outdoor)
+            todo = chosen if args.rerender else stale_renders(args.rom, args.out / "3d", chosen)
+            if len(todo) < len(chosen):
+                print(f"{len(chosen) - len(todo)} map(s) already rendered in 3D and up to date (--rerender redoes them)")
+            render_3d(args.rom, args.out / "3d", [name for _, _, name in todo], jobs=args.jobs)
         n = write_site(RomMaps(rom), args.out, sel, heights=not args.no_heights, roles=args.roles,
-                       outdoor=args.outdoor)
+                       outdoor=args.outdoor, jobs=args.jobs)
     except (OSError, ValueError) as e:
         print(e, file=sys.stderr)
         return 1

@@ -50,9 +50,10 @@ web: web-client
 # Static map viewer site (no emulator): make maps ROM=emerald.gba  ->  build/maps/index.html
 # Without ROM= it builds a demo from a tiny fake ROM. MAPS=NAME,GROUP.NUM limits the maps;
 # OUTDOOR=1 keeps only outdoor ones (towns, cities, routes, ocean routes, underwater); 3D=1 also
-# renders them with the client's 3D view first (needs make client and make godot).
+# renders them with the client's 3D view first (needs make client and make godot), skipping maps
+# whose renders are up to date (RERENDER=1 redoes them). JOBS=N limits how many maps run at once.
 maps:
-	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) $(if $(OUTDOOR),--outdoor) $(if $(3D),--3d) --out build/maps
+	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) $(if $(OUTDOOR),--outdoor) $(if $(3D),--3d) $(if $(RERENDER),--rerender) $(if $(JOBS),--jobs $(JOBS)) --out build/maps
 
 clean:
 	rm -rf build/native build/client build/web-client build/web godot/bin

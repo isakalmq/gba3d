@@ -145,7 +145,9 @@ renders the images once (`godot --path godot -- --render-maps OUT --rom ROM [--m
 `client/src/map_renderer.hpp`), from each map's grid as the game lays it out when it loads
 the map (`GridReader::load`, straight from the ROM's map data). People and what map scripts
 change after loading aren't drawn. Rendering needs a display; without one it runs under
-`xvfb-run`. About a second a map.
+`xvfb-run`. Maps are rendered several at a time (one Godot per CPU, `--jobs`/`JOBS=`), and
+a map whose renders are newer than the ROM, the client library and Godot's assets isn't
+rendered again (`--rerender`/`RERENDER=1` forces it).
 
 It also runs the height solver (`tools/heights`, [docs/height-solver.md](docs/height-solver.md))
 on every map: a Tile types mode (`?mode=types`) lists each metatile on the map by the height
