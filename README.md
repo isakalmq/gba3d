@@ -25,6 +25,7 @@ is no C# left.
   [docs/emerald-bridge.md](docs/emerald-bridge.md)
 - The Godot client (views, running, extending the 3D layer):
   [docs/godot-client.md](docs/godot-client.md)
+- Running in a browser (the web export, `make web`): [docs/web.md](docs/web.md)
 
 ## Quick start
 

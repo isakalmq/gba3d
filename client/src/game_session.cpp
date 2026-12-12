@@ -23,12 +23,6 @@ namespace gba3d {
 
 namespace {
 
-/// The game's data, parsed once.
-const emerald::Data& game_data() {
-    static const emerald::Data data = emerald::Data::parse(emerald::bpee_json);
-    return data;
-}
-
 std::vector<uint8_t> read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     if (!f) throw std::runtime_error("can't read " + path);
@@ -53,6 +47,11 @@ uint32_t read_raw_keys() {
 }  // namespace
 
 GameSession::GameSession() = default;
+
+const emerald::Data& GameSession::game_data() {
+    static const emerald::Data data = emerald::Data::parse(emerald::bpee_json);
+    return data;
+}
 
 GameSession::~GameSession() {
     host_.reset();
