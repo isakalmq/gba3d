@@ -76,15 +76,29 @@ is rows at 0 and 2, with the top at 4.
 1. `maps.<MAP>.tiles["x,y"]`: one tile on one map.
 2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
    different things on different maps).
-3. `tilesets.<tileset symbol>["0x269"]`: the tileset's meaning, keyed by the tileset's
+3. `patterns`: a block of metatiles found whole on a map, whose tiles take roles as one
+   (`tools/heights/patterns.py`). Emerald's rocks of four corner pieces standing in the sea
+   are the reason: the same pieces also make the corners of bigger outcrops, where they
+   are `corner_out_*`, but a rock of only those four has no middle to be high, so as a
+   block each piece is a lip on its two outer sides and the rock stands a step up:
+
+   ```json
+   {"tileset": "gTileset_General", "rows": ["175 176", "17D 17E"],
+    "roles": ["lip_n+lip_w lip_n+lip_e", "lip_s+lip_w lip_s+lip_e"]}
+   ```
+
+   `rows` go top first, cells separated by spaces; a cell is a hex metatile id or several
+   joined by `|` (any of them). `roles` has the same shape (`?` is unknown). A block must lie
+   whole inside the map.
+4. `tilesets.<tileset symbol>["0x269"]`: the tileset's meaning, keyed by the tileset's
    symbol (`gTileset_Fallarbor`). Metatile ids are the game's: in Emerald 0x200 and up are
    the secondary tileset's (the game's tile table, `native/data/tiles_bpee.json`, says
    where).
-4. `behaviors.<MB_...>`: a role by behavior. Then the role of the behavior's class in the
+5. `behaviors.<MB_...>`: a role by behavior. Then the role of the behavior's class in the
    game's tile table ([game-data.md](game-data.md)): a ledge class gives the ledge's role
    (`MB_JUMP_SOUTH` is `ledge_s`), `waterfall` gives `face_s`. Emerald's table needs no
    `behaviors` of its own.
-5. Otherwise by collision: walkable is `flat`, surfable is `water`, blocked is unknown.
+6. Otherwise by collision: walkable is `flat`, surfable is `water`, blocked is unknown.
 
 A role of `""` forces unknown. Only blocked tiles that draw a face need entries; open
 ground is flat by default. The roles themselves (what `face_s` claims) are in code and
@@ -122,6 +136,11 @@ from again. A foot that makes a claim of its own about the ledge (the lip of a r
 ledge runs into) is left out. Flat feet are level anyway; this ties trees and water
 among them, so a ledge drops half a step all along or nowhere.
 
+Another joins **the ground around a pattern's block** (`pattern.level`): the tiles around
+a rock, diagonals too, that make no claims (water, flat ground, unknown) are tied level.
+Rocks in a row touch corner to corner and wall off pools of sea (Route 124); without it
+each pool could float to a level of its own, and the maps around would bend to fit.
+
 Hard terms have a cost too, a large one, so a contradictory map still solves and the
 report says where it broke.
 
@@ -135,6 +154,7 @@ Per half-step bent, cheapest first:
 | `smooth.hidden` | 5 | a full step between two unknowns (a cliff hidden in trees) |
 | `ledge.prefer` | 20 | a ledge drops 0 (drawn as a mound) or a full step |
 | `ledge.level` | 500 | the ground below one ledge isn't all level |
+| `pattern.level` | 500 | the ground around a pattern's block (a rock in the sea) isn't all level |
 | `lip.prefer` | 50 | a drop of unknown size is more than one step |
 | `side.prefer` | 100 | a side face rises more than one step (a steeper hill) |
 | `corner.steep` | 100 | a corner's high side is more than one step up |
@@ -219,8 +239,11 @@ hand) names the styles and gives each a shape and a few numbers:
 
 `steepness` is how sharply a slope turns from its foot to its top, `relief` how far the
 shape pushes the surface, `detail` how fine its crevices are and `bands` how many strata
-a cliff has. Which style a tile gets: the map's own overrides (a tile, then a metatile),
-then the tile's behaviour (`MB_WATERFALL`), then its tileset's metatile ranges, then the
+a cliff has. `mound: true` is for rock that stands on its own (the rocks of four pieces,
+`boulder` and the grey `sea_rock`): its tiles slope down to the ground around them within
+themselves, to a peak where they meet, instead of standing as a block with a wall round it.
+Which style a tile gets: the map's own overrides (a tile, then a metatile), then a pattern
+(`patterns`, a block of metatiles found whole, as in the role table), then the tile's behaviour (`MB_WATERFALL`), then its tileset's metatile ranges, then the
 tileset's default, then the table's default. A new kind of mountain is a new entry here;
 a second game gets its own table.
 
@@ -228,7 +251,9 @@ Colours come from the game's graphics (`tilegfx.py` reads the decomp's tiles and
 palettes): for each style, the pixels of its cliff metatiles (the `face_`, `side_`,
 `corner_`, `lip_` and `door_` roles), grass and water left out, give its `crease` (the
 darkest), `face` (the upper middle), `lip` (the brightest) and `top` (the commonest lip
-colour); `colors` in the table overrides any of them. Every tile also gets a ground
+colour); a pattern's style samples its block's metatiles (the first id of each cell).
+`colors` in the table overrides any of them (the grey sea rock's shadows are bluish, which
+sampling leaves out with the water). Every tile also gets a ground
 colour, its metatile's commonest pixel; blocked tiles without a cliff role (trees,
 rocks) take the commonest colour of the walkable ground around them, so the terrain under
 a forest reads as grass. A map stores its ground colours as a palette of up to 62 and a
@@ -289,7 +314,9 @@ no Godot in it) each time the view rebuilds the map:
 - blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *free*: each corner takes the highest tile
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
-  its rock, and a mountain of many blocked tiles becomes one hill;
+  its rock, and a mountain of many blocked tiles becomes one hill. A mound style's tiles
+  (a boulder) don't lift a corner they share with other ground, so a rock of four tiles is
+  a peak where they meet, sloping down to the sea or sand around it;
 - the slope is then roughened by the style's shape, pushed sideways along the downhill
   direction so the cliff tops and feet stay where the heights put them;
 - where two tiles don't blend (level ground beside a free tile, water, another style)

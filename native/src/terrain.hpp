@@ -9,6 +9,8 @@
 //  - A free tile takes each corner from the highest tile meeting there, and blends between
 //    its corners with the style's steepness. A cliff face, a blocked tile below higher
 //    ground, so rises across its own tile, where the game draws its rock.
+//    A mound's tiles (TerrainStyle::mound: a boulder) don't lift the corners they share
+//    with other ground, so a boulder slopes down to the sea or sand around it, to a peak.
 //  - The slope is then roughened by the style: creases (vertical crevices), strata
 //    (horizontal ledges), jagged (sharp ridges and teeth), rounded (lumps) or smooth.
 //  - Ground is coloured per quarter tile when the input says so (TerrainInput::ground),

@@ -1,6 +1,32 @@
 {
- "_doc": "Height roles of Emerald's metatiles (docs/height-solver.md). Hand-written. Lookup, most specific first: maps.<MAP>.tiles['x,y'], maps.<MAP>.metatiles, tilesets.<tileset symbol>, behaviors (here, then the role of the behavior's class in native/data/tiles_bpee.json: ledges, waterfalls); then walkable -> flat, surfable -> water, blocked -> unknown. A role of \"\" forces unknown.",
+ "_doc": "Height roles of Emerald's metatiles (docs/height-solver.md). Hand-written. Lookup, most specific first: maps.<MAP>.tiles['x,y'], maps.<MAP>.metatiles, patterns (a block of metatiles found whole on a map: rows top first, cells by space, ids joined by | for alternatives; roles the same shape, ? for unknown), tilesets.<tileset symbol>, behaviors (here, then the role of the behavior's class in native/data/tiles_bpee.json: ledges, waterfalls); then walkable -> flat, surfable -> water, blocked -> unknown. A role of \"\" forces unknown.",
  "behaviors": {},
+ "patterns": [
+  {
+   "_comment": "a rock of four corner pieces standing alone (in the sea, on a beach): raised a step as a whole; the same pieces at the corners of a bigger outcrop keep their tileset roles",
+   "tileset": "gTileset_General",
+   "roles": [
+    "lip_n+lip_w lip_n+lip_e",
+    "lip_s+lip_w lip_s+lip_e"
+   ],
+   "rows": [
+    "175 176",
+    "17D 17E"
+   ]
+  },
+  {
+   "_comment": "a small grey rock in rippling water, four pieces with the rock where they meet",
+   "tileset": "gTileset_General",
+   "roles": [
+    "lip_n+lip_w lip_n+lip_e",
+    "lip_s+lip_w lip_s+lip_e"
+   ],
+   "rows": [
+    "150|152 151|153",
+    "158 159"
+   ]
+  }
+ ],
  "tilesets": {
   "gTileset_Fallarbor": {
    "0x201": "corner_out_se",

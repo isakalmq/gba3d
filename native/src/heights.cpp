@@ -54,6 +54,7 @@ Heights Heights::parse(std::string_view text) {
         st.relief = v.value("relief", st.relief);
         st.detail = v.value("detail", st.detail);
         st.bands = v.value("bands", st.bands);
+        st.mound = v.value("mound", st.mound);
         const auto& c = v.at("colors");
         st.top = colour(c.at("top").get<std::string>());
         st.lip = colour(c.at("lip").get<std::string>());

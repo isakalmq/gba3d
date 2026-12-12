@@ -296,6 +296,52 @@ class RoleTableTests(unittest.TestCase):
         self.assertIsNone(g.roles[g.at(1, 1)])              # grass: "" in the tileset table is unknown
         self.assertEqual(g.sources[g.at(1, 1)], "tileset")
 
+    def test_a_rock_of_four_pieces_is_raised_as_one(self):
+        # a sea with a 2x2 rock (ids 0x10-0x13, blocked) and a lone piece of it; the pattern
+        # raises the whole rock a step and holds the water around it level
+        import rom as R
+        rows = ["~~~~~~", "~ab~~~", "~cd~a~", "~~~~~~"]
+        ids = {"~": 0x01, "a": 0x10, "b": 0x11, "c": 0x12, "d": 0x13}
+        blocks = [ids[ch] | ((0 if ch == "~" else 1) << 10) for row in rows for ch in row]
+
+        class Maps:
+            class data:
+                behavior_names, tile_classes, surfable = {}, {}, set()
+
+                @staticmethod
+                def tileset_name(addr):
+                    return "gTileset_T"
+
+            @staticmethod
+            def classify(m, x, y):
+                return R.BLOCKED if m.collision(x, y) else R.SURFABLE
+        m = R.StaticMap(0, 0, "SEA", "", 0, 0, 6, 4, blocks, [0] * 24, 1, 2)
+        table = {"behaviors": {}, "tilesets": {"gTileset_T": {"0x010": "corner_out_se"}},
+                 "patterns": [{"tileset": "gTileset_T", "rows": ["010 011", "012|014 013"],
+                               "roles": ["lip_n+lip_w lip_n+lip_e", "lip_s+lip_w lip_s+lip_e"]}]}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            g = H.RoleTable(p).grid(Maps, m)
+        self.assertEqual(g.roles[g.at(1, 1)], "lip_n+lip_w")
+        self.assertEqual(g.sources[g.at(2, 2)], "pattern")
+        self.assertEqual(g.roles[g.at(4, 2)], "corner_out_se")     # a lone piece keeps its tileset role
+        self.assertEqual(g.blocks, [[g.at(1, 1), g.at(2, 1), g.at(1, 2), g.at(2, 2)]])
+        r = H.solve(g)
+        self.assertEqual(r.rows(), ["000000", "022000", "022000", "000000"])
+        self.assertEqual(kinds(r), [])
+
+    def test_the_water_around_a_row_of_rocks_is_one_sea(self):
+        # rocks touching corner to corner wall off a pool; the ground around each rock is
+        # tied level, so the pool can't float to a level of its own
+        legend = {**LEGEND, "o": (None, False), "~": ("water", True)}
+        g = H.Grid.from_rows(["~~~~~", "~~~~~", "~~~~~"], legend)
+        g.roles[g.at(2, 1)] = "lip_n+lip_e+lip_s+lip_w"
+        g.blocks = [[g.at(2, 1)]]
+        terms = H.pattern_level_terms(g)
+        self.assertEqual(len(terms), 7)                  # its ring of eight, tied to the first
+        self.assertTrue(all(t.lo == t.hi == 0 and t.kind == "pattern.level" for t in terms))
+
     def test_unknown_role_is_an_error(self):
         with self.assertRaises(ValueError):
             H.role_claims("face_q")

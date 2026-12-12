@@ -28,6 +28,9 @@ import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import patterns as P  # noqa: E402
+
 N, E, S, W = "N", "E", "S", "W"
 DIRS = (N, E, S, W)
 VEC = {N: (0, -1), E: (1, 0), S: (0, 1), W: (-1, 0)}
@@ -42,6 +45,7 @@ COST = {
     "smooth.hidden": 5,     # two unknown tiles differ by a full step (a cliff hidden in trees)
     "ledge.prefer": 20,     # a ledge drops 0 instead of half a step (drawn as a mound)
     "ledge.level": 500,     # the ground below one connected ledge isn't all level
+    "pattern.level": 500,   # the ground around a pattern's block (a rock in the sea) isn't all level
     "lip.prefer": 50,       # a drop of unknown size is more than one step
     "side.prefer": 100,     # an east/west face rises more than one step (a steeper hill)
     "corner.steep": 100,    # a corner's high side is more than a step up (a taller cliff)
@@ -133,6 +137,7 @@ class Grid:
     roles: list[str | None]
     walk: list[bool]
     sources: list[str] = field(default_factory=list)   # where each role came from (RoleTable)
+    blocks: list[list[int]] = field(default_factory=list)   # the tiles of each pattern found (RoleTable)
 
     def at(self, x: int, y: int) -> int:
         return y * self.w + x
@@ -267,6 +272,26 @@ def build_terms(g: Grid) -> list[Term]:
                 b = g.at(bx, by)
                 terms += edge_terms(claims[a], claims[b], g.walk[a], g.walk[b], a, b, d)
     terms += ledge_level_terms(g)
+    terms += pattern_level_terms(g)
+    return terms
+
+
+def pattern_level_terms(g: Grid) -> list[Term]:
+    """The ground around a pattern's block (a rock standing in the sea) is level: the tiles
+    around it, diagonals too, that make no claims (flat ground, water, unknown) are tied to
+    one another. Without it, a row of rocks would cut the sea in two, and each part could
+    float to its own level."""
+    terms = []
+    for block in g.blocks:
+        inside = set(block)
+        ring = sorted({g.at(x + dx, y + dy) for i in block for x, y in [(i % g.w, i // g.w)]
+                       for dy in (-1, 0, 1) for dx in (-1, 0, 1)
+                       if 0 <= x + dx < g.w and 0 <= y + dy < g.h} - inside)
+        ring = [i for i in ring if g.roles[i] is None or not any(role_claims(g.roles[i]).values())]
+        for b in ring[1:]:
+            a = ring[0]
+            terms.append(Term(a, b, 0, 0, COST["pattern.level"] * WALK_FACTOR ** (g.walk[a] + g.walk[b]),
+                              "pattern.level"))
     return terms
 
 
@@ -526,11 +551,35 @@ CLASS_ROLES = {
 }
 
 
+class RolePattern:
+    """A block of metatiles whose tiles take roles as a whole, wherever the whole block is
+    (patterns.py): a rock drawn by four corner pieces is raised as one, though the same
+    pieces at the corners of a bigger outcrop mean something else. `roles` has the rows'
+    shape; "?" is unknown."""
+
+    def __init__(self, d: dict):
+        self.tileset: str = d["tileset"]
+        self.cells = P.parse_rows(d["rows"])
+        self.roles = [[r if r != "?" else "" for r in row.split()] for row in d["roles"]]
+        if [len(r) for r in self.cells] != [len(r) for r in self.roles]:
+            raise ValueError(f"role pattern {d['rows']}: roles must have the rows' shape")
+
+    def apply(self, m, tileset_of, out: dict[tuple[int, int], str], blocks: list[list[tuple[int, int]]]) -> None:
+        """Put the roles of every place on map `m` where the block is into `out`, and each
+        place's tiles into `blocks`."""
+        for x, y in P.find(m, tileset_of, self.tileset, self.cells):
+            tiles = [(x + i, y + j) for j in range(len(self.cells)) for i in range(len(self.cells[0]))]
+            blocks.append(tiles)
+            for tx, ty in tiles:
+                out[(tx, ty)] = self.roles[ty - y][tx - x]
+
+
 class RoleTable:
     """Which role a metatile has, most specific first: a map's tile override, a map's
-    metatile override, the tileset's entry, the behavior's (the table's own "behaviors", then
-    the role of the behavior's class in the game's tile table: a ledge, a waterfall), then by
-    collision (walkable: flat, surfable: water, blocked: unknown)."""
+    metatile override, a pattern (a block of metatiles that takes roles as a whole), the
+    tileset's entry, the behavior's (the table's own "behaviors", then the role of the
+    behavior's class in the game's tile table: a ledge, a waterfall), then by collision
+    (walkable: flat, surfable: water, blocked: unknown)."""
 
     def __init__(self, path: Path = ROLES_JSON):
         self.path = Path(path)
@@ -538,6 +587,7 @@ class RoleTable:
         self.tilesets = {ts: {int(k, 16): v for k, v in t.items()} for ts, t in d.get("tilesets", {}).items()}
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.maps = d.get("maps", {})
+        self.patterns = [RolePattern(p) for p in d.get("patterns", [])]
         for role in self._all_roles():
             if role:                   # "" is unknown
                 role_claims(role)      # fail early on a typo
@@ -549,9 +599,12 @@ class RoleTable:
         for m in self.maps.values():
             yield from m.get("metatiles", {}).values()
             yield from m.get("tiles", {}).values()
+        for p in self.patterns:
+            for row in p.roles:
+                yield from row
 
     # where a tile's role came from, most specific first (Grid.sources)
-    SOURCES = ("tile", "map", "tileset", "behavior", "walkable", "surfable", "blocked")
+    SOURCES = ("tile", "map", "pattern", "tileset", "behavior", "walkable", "surfable", "blocked")
 
     def grid(self, maps, m) -> Grid:
         """The solver's grid for a StaticMap read by tools/mapviewer/rom.py (or decomp.py),
@@ -562,6 +615,11 @@ class RoleTable:
         over = self.maps.get(m.name, {})
         over_meta = {int(k, 16): v for k, v in over.get("metatiles", {}).items()}
         over_tile = {tuple(int(p) for p in k.split(",")): v for k, v in over.get("tiles", {}).items()}
+        tileset_of = P.tileset_of(maps, m)
+        over_pattern: dict[tuple[int, int], str] = {}
+        blocks: list[list[tuple[int, int]]] = []
+        for p in self.patterns:
+            p.apply(m, tileset_of, over_pattern, blocks)
         classes = getattr(maps.data, "tile_classes", {})
         by_class = {b: CLASS_ROLES[c] for b, c in classes.items() if c in CLASS_ROLES}
         roles, walk, sources = [], [], []
@@ -574,6 +632,8 @@ class RoleTable:
                     role, src = over_tile[(x, y)], "tile"
                 elif mid in over_meta:
                     role, src = over_meta[mid], "map"
+                elif (x, y) in over_pattern:
+                    role, src = over_pattern[(x, y)], "pattern"
                 elif mid in ts:
                     role, src = ts[mid], "tileset"
                 elif beh in self.behaviors:
@@ -591,6 +651,8 @@ class RoleTable:
                 walk.append(cls != R.BLOCKED)   # ledges count: the player crosses them
         g = Grid(m.width, m.height, roles, walk)
         g.sources = sources
+        # a block whose tiles all took its roles (no map override) holds the ground around it level
+        g.blocks = [[g.at(x, y) for x, y in b] for b in blocks if all(sources[g.at(x, y)] == "pattern" for x, y in b)]
         return g
 
 

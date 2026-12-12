@@ -137,6 +137,7 @@ def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str
     """Each tile's terrain style, as a digit indexing the file's "styles"."""
     import rom as R
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
+    blocks = table.at_patterns(m, lambda mid: pri if mid < R.METATILES_IN_PRIMARY else sec)
     out = []
     for y in range(m.height):
         row = []
@@ -144,7 +145,7 @@ def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str
             mid = m.metatile(x, y)
             ts = pri if mid < R.METATILES_IN_PRIMARY else sec
             beh = maps.data.behavior_names.get(m.behavior(x, y), "")
-            row.append(DIGITS[index[table.style(m.name, x, y, mid, ts, beh)]])
+            row.append(DIGITS[index[table.style(m.name, x, y, mid, ts, beh, blocks)]])
         out.append("".join(row))
     return out
 

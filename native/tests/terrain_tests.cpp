@@ -24,13 +24,17 @@ const std::vector<TerrainStyle>& styles() {
         TerrainStyle strata = rock;
         strata.name = "strata";
         strata.shape = TerrainStyle::Shape::Strata;
-        return std::vector{rock, strata};
+        TerrainStyle boulder = rock;
+        boulder.name = "boulder";
+        boulder.mound = true;
+        return std::vector{rock, strata, boulder};
     }();
     return s;
 }
 
 /// Tiles from rows: '.' flat, '#' free (blocked), '~' water, '1' a free tile of the second
-/// style; heights per tile in `h` (rows of digits, world units).
+/// style, 'o' a free tile of the third (a mound); heights per tile in `h` (rows of digits,
+/// world units).
 TerrainInput input(const std::vector<std::string>& kinds, const std::vector<std::string>& h) {
     TerrainInput in;
     in.height = static_cast<int>(kinds.size());
@@ -41,7 +45,7 @@ TerrainInput input(const std::vector<std::string>& kinds, const std::vector<std:
             TerrainTile t;
             char k = kinds[y][x];
             t.kind = k == '.' ? TerrainTile::Kind::Flat : k == '~' ? TerrainTile::Kind::Water : TerrainTile::Kind::Free;
-            t.style = k == '1' ? 1 : 0;
+            t.style = k == '1' ? 1 : k == 'o' ? 2 : 0;
             t.height = static_cast<float>(h[y][x] - '0');
             t.top = {0.3f, 0.6f, 0.3f};
             in.tiles.push_back(t);
@@ -100,6 +104,25 @@ TEST_CASE("a cliff face rises across its own tile, from the ground below to the 
     for (size_t i = 0; i < m.vertex_count(); i++) lo = std::min(lo, m.positions[i * 3 + 1]), hi = std::max(hi, m.positions[i * 3 + 1]);
     CHECK(lo >= -0.25f);
     CHECK(hi <= 1.25f);
+}
+
+TEST_CASE("a boulder of four tiles slopes down to the water around it, to a peak where they meet") {
+    auto in = input({"~~~~", "~oo~", "~oo~", "~~~~"}, {"0000", "0110", "0110", "0000"});
+    in.styles = &styles();
+    auto m = build_terrain(in);
+    auto peak = heights_at(m, 2, 2);
+    REQUIRE(!peak.empty());
+    for (float h : peak) CHECK(h == doctest::Approx(1).epsilon(0.2));      // the top, where the four meet
+    for (float x : {1.f, 2.f, 3.f})                                          // its outline meets the water
+        for (float z : {1.f, 3.f}) {
+            INFO(x << ", " << z);
+            for (float h : heights_at(m, x, z)) CHECK(h <= 0.05f);
+        }
+    // a block of rock tiles of a plain style stands as a block: its outline is at its top
+    auto block = build_terrain(input({"~~~~", "~##~", "~##~", "~~~~"}, {"0000", "0110", "0110", "0000"}));
+    float top = -1;
+    for (float h : heights_at(block, 2, 1)) top = std::max(top, h);
+    CHECK(top > 0.5f);
 }
 
 TEST_CASE("free tiles that blend share their edges exactly") {

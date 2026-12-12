@@ -68,12 +68,18 @@ public:
         corners_.assign(static_cast<size_t>((in.width + 1) * (in.height + 1)), 0.f);
         for (int cy = 0; cy <= in.height; cy++)
             for (int cx = 0; cx <= in.width; cx++) {
-                float h = -1e9f;
+                // the highest tile meeting here; a mound's tiles (a boulder) don't lift a
+                // corner they share with other ground, so they slope down to it (to the
+                // water's surface: the view draws water only over water tiles)
+                float h = -1e9f, ground = -1e9f;
                 for (int dy = -1; dy <= 0; dy++)
                     for (int dx = -1; dx <= 0; dx++) {
                         const auto& t = in.at(cx + dx, cy + dy);
-                        if (t.kind != Kind::None) h = std::max(h, t.height);
+                        if (t.kind == Kind::None) continue;
+                        h = std::max(h, t.height);
+                        if (!(t.kind == Kind::Free && style(t).mound)) ground = std::max(ground, t.height);
                     }
+                if (ground > -1e8f) h = ground;
                 corners_[static_cast<size_t>(cy * (in.width + 1) + cx)] = h < -1e8f ? 0 : h;
             }
         detailed_.assign(in.tiles.size(), false);
@@ -334,8 +340,9 @@ private:
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
-        // the level parts: the ground's colour where it's known, else the style's top on a slope
-        Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
+        // the level parts: the ground's colour where it's known, else the style's top on a
+        // slope; a mound (a boulder) is rock all over, its peak too
+        Colour level = st.mound ? st.top : !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
         Colour c = mix(level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * (st.shape == Shape::Strata ? 0.4f : 0.5f));
         c = mix(c, st.lip, s.rim * 0.85f);
