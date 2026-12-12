@@ -35,6 +35,9 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/map_name_popup.*  the location's name, slid in at the top left on entering a map
   src/battle_transition_overlay.*  a battle transition's main effect over the stage (shader)
   src/window_style.*   window frame styles per game, and drawing them
+  src/button_input.*   the player's buttons from every device (keyboard, gamepads, touch, scripts)
+  src/touch_controls.*  the GBA's buttons on screen, for touch screens
+  src/rom_launcher.*   the start screen of the browser and exported builds: pick the ROM (docs/web.md)
   src/hud.*            status text
   src/intents.*        describing intents and events for the HUD
   src/main.*           Gba3dMain: builds the UI, switches views, command line
@@ -61,7 +64,8 @@ GameSession::_physics_process (60 Hz)
     Presentation::update(snapshot) -> per-object tracks: from/to tile, start frame, duration
 views (_process, any frame rate)
     MapView2D / WorldView3D read presentation().tracks()[slot].at(render_frame()) and grid()
-    keyboard -> raw GBA input (movement); right-click on an adjacent NPC -> an Interact intent
+    ButtonInput: keyboard, gamepads, touch buttons, scripts -> raw GBA input (every frame)
+    keyboard shortcuts (Space, 0-9) -> intents
 ```
 
 Views never touch the emulator or keep game state. `Presentation` is the only
@@ -132,8 +136,8 @@ game's down arrow bobs just after the last character on the page, where the game
 printer stopped, while it waits for A: red with a dark outline, in the
 shape and colours of `graphics/fonts/down_arrow.png`. The last page waits without it, as on
 the GBA. A yes/no menu gets its own box above
-it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;
-the keyboard (Z, Space, 0-9) works as before. The yes/no box is a menu, so it has the menu
+it with the cursor. The player's buttons answer it as on the GBA; Space sends `AdvanceText`
+and 0-9 `Choose`. The yes/no box is a menu, so it has the menu
 frame, as on the GBA (see below). Other list menus get one too (see "Other menus" below).
 
 ### Calls
@@ -144,7 +148,7 @@ A call on the PokéNav (Match Call: a trainer phoning in while the player walks)
 kind `call` in the snapshot. `DialogueBox` draws it like a message, page by page as the game
 prints it, but in the call window's style (`calls` in the style file, `match_call` in Emerald:
 the PokéNav window's green frame), with the PokéNav's icon turning at its left where the GBA
-spins it. Clicking it or A advances it, and the last A hangs up.
+spins it. A advances it, and the last A hangs up.
 
 ### Window styles
 
@@ -185,7 +189,7 @@ In `MENU` mode (the start menu is open), the world stays on the stage, frozen as
 freezes it, and `StartMenu` draws the menu in the top-right corner where the GBA has it: the
 items the game built (`Snapshot.Menu.Items`, with the player's name) and its cursor, in the
 same frame as the dialogue box. The keyboard drives the game's own menu (Enter opens and
-closes it, arrows, Z, X); clicking an item sends `Choose`. SAVE stays on the stage: its
+closes it, arrows, Z, X). SAVE stays on the stage: its
 question and messages are in `DialogueBox`, with the yes/no menu, and `SaveInfoWindow` draws
 the info window (`Snapshot.SaveInfo`) in the top-left corner, all in the same frame. What
 the other items open (bag, party, Pokédex…) still shows on the GBA screen. Coming back, the stage goes black
@@ -205,7 +209,7 @@ labels the bridge read with the game's cursor, in the menu frame, and stands whe
 its window (`Menu.Left`/`Top`, in GBA tiles), against the nearer edge, so it sits above the
 dialogue box as on the GBA. Where the game describes the option under the cursor in the message
 box, the description is the snapshot's text, so `DialogueBox` shows it and it changes as the
-cursor moves. The keyboard drives the game's own menu; clicking an item sends `Choose`. What an
+cursor moves. The player's buttons drive the game's own menu. What an
 option opens (the storage boxes, the item list) is a screen of its own and still shows on the
 GBA screen.
 
@@ -439,19 +443,45 @@ Arguments after `--`:
 | `--3d` | start in the 3D view |
 | `--no-minimap` | hide the 2D minimap over the 3D view; F2 toggles |
 | `--portrait` | stack the view above the GBA screen (vertical video); F4 toggles |
+| `--touch` | show the on-screen buttons (they come on by themselves on a touch screen, or at the first touch) |
 | `--debug` | show the debug overlays: NPC id labels in both views and the status panel beside the GBA screen (landscape only); F1 toggles. Off by default, so screenshots and recordings stay clean |
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
-| `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds buttons like the keyboard, the rest are intents (scripting, tests) |
+| `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds GBA buttons (a, b, l, r, start, select, up, down, left, right), the rest are intents (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |
 
 Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
-Select, A/S are L/R, all passed straight to the game. Right-click an NPC or tile next to
-the player to talk to it, Space advances text, 0–9 answers a menu, Tab toggles 4× speed,
+Select, A/S are L/R, all passed straight to the game. Space advances text, 0–9 answers a menu, Tab toggles 4× speed,
 F3 switches 2D/3D, F2 hides the 3D view's minimap, F4 switches the portrait layout, F1 shows
-the debug overlays, and the mouse wheel zooms the 3D camera.
+the debug overlays, and the mouse wheel zooms the 3D camera. There are no mouse controls.
+
+### Input
+
+`ButtonInput` (in `GameSession::input`) turns every device into the GBA's ten buttons and
+merges them each physics tick into the raw input the game gets: the keyboard (only while
+the window has focus), every connected gamepad, the touch buttons and a script's `hold:`.
+The bindings are tables in `button_input.cpp`:
+
+| GBA | Keyboard | Gamepad (Godot's SDL names) |
+|---|---|---|
+| D-pad | arrows | D-pad or left stick |
+| A / B | Z / X | bottom / right face button (A / B on an Xbox pad) |
+| L / R | A / S | shoulders or triggers |
+| Start / Select | Enter / Backspace | Start / Back |
+
+The buttons are the GBA's, so nothing in it is a particular game's.
+
+`TouchControls` draws a D-pad, A, B, L, R, Start and Select, and a 2D/3D button (there is no
+F3 on a phone). It shows by itself when Godot finds a touch screen (or at the first touch, or
+with `--touch`). It takes several fingers at once (walk and hold B to run); a finger on the
+D-pad steers by angle, with the diagonals in the 30° between two directions, and a finger on
+a button can slide to another one. With touch on, the layout follows the screen's shape: held
+upright, the portrait layout (the view over the GBA screen) with the buttons in a panel
+underneath, a third of the height at least; turned sideways, the view alone with the buttons
+over it, see-through and kept to the sides (no minimap in the 3D view there: the buttons need
+its corner). In battles and menus the GBA screen covers the view as usual.
 
 Headless screenshot. `--fixed-fps 60` gives one physics tick per drawn frame, and with
 `--seed` the same run gives the same picture:
@@ -483,8 +513,11 @@ tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40
   pixels apart), the start menu, a sign's text, the save dialog with its yes/no box and info
   window (also with `--window-frame`), a wild battle's flashes and slice transition, and the
   portrait, no-minimap, zoom and player-model options.
-- Not checked in the C++ client: the keyboard and mouse by hand (clicking the windows,
-  right-click to talk, F2-F5/F9, Tab), which screenshots don't cover.
+- Not checked in the C++ client: the keyboard by hand (F2-F5/F9, Tab), which screenshots
+  don't cover.
+- Touch: checked in headless Chromium emulating a Pixel 7 (touch, devicePixelRatio 1 and
+  2.625): the buttons show by themselves, taps on A advance the title and intro, and the D-pad
+  and B held together light both. Not tried on a real phone, and gamepads not tried at all.
 - The bridge under it is tested against the ROM (`make test`, `native/tests/rom_tests.cpp`).
 - Not done: audio, native battle UI and the screens behind the start menu, models for
   buildings outside Littleroot, and models for NPCs outside Littleroot (they are capsules).

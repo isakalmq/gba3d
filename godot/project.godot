@@ -7,6 +7,10 @@ config/name="gba3d"
 config/description="Emerald client: a simple 2D view, with an optional 3D layer, driven by the Emerald bridge."
 run/main_scene="res://Main.tscn"
 config/features=PackedStringArray("4.7", "GL Compatibility")
+; PR previews (docs/ci.md) are exported with the "preview" feature: their user:// (in a browser,
+; the stored ROM and battery save) is kept apart from the main build's on the same site
+config/use_custom_user_dir.preview=true
+config/custom_user_dir_name.preview="gba3d-preview"
 
 [display]
 

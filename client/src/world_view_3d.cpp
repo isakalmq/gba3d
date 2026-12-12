@@ -928,18 +928,7 @@ void WorldView3D::_unhandled_input(const Ref<InputEvent>& event) {
     if (mb->get_button_index() == MOUSE_BUTTON_WHEEL_UP || mb->get_button_index() == MOUSE_BUTTON_WHEEL_DOWN) {
         zoom = std::clamp(zoom * (mb->get_button_index() == MOUSE_BUTTON_WHEEL_UP ? 0.9f : 1.1f), 0.6f, 4.f);
         get_viewport()->set_input_as_handled();
-        return;
     }
-    if (mb->get_button_index() != MOUSE_BUTTON_RIGHT) return;
-    if (session->snapshot().mode == Mode::Screen) return;
-    Vector3 from = camera_->project_ray_origin(mb->get_position());
-    Vector3 dir = camera_->project_ray_normal(mb->get_position());
-    if (std::abs(dir.y) < 1e-4f) return;
-    float t = -from.y / dir.y;   // intersect the ground plane y = 0
-    if (t <= 0) return;
-    Vector3 hit = from + dir * t;
-    session->submit(MapView2D::interact_intent(session->snapshot(), static_cast<int>(std::floor(hit.x)), static_cast<int>(std::floor(hit.z))));
-    get_viewport()->set_input_as_handled();
 }
 
 }  // namespace gba3d
