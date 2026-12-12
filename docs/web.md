@@ -54,7 +54,10 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
 ## Gotchas found on the way
 
 - **Emscripten version must match the template.** Godot 4.7.2's web templates report
-  "Emscripten 4.0.20" in the browser console; build with exactly that.
+  "Emscripten 4.0.20" in the browser console; build with exactly that, from emsdk. The
+  distro package (`apt install emscripten`, 3.1.x on Debian/Ubuntu) is too old: mGBA fails
+  to build with it (`popcount32`, `zlib.h`), and Godot wouldn't load the result anyway.
+  `client/CMakeLists.txt` stops at configure time with any other version.
 - **No thread-local storage in the side module.** mGBA declares one `_Thread_local`
   variable when threading is on. With TLS in the module, every string and global the
   module read was 16 bytes off at run time (the first symptom: Godot reports "Attempt to

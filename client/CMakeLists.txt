@@ -7,6 +7,18 @@ cmake_minimum_required(VERSION 3.24)
 set(CMAKE_PROJECT_gba3d_client_INCLUDE ${CMAKE_CURRENT_LIST_DIR}/cmake/web_shared.cmake)
 project(gba3d_client LANGUAGES C CXX)
 
+if(EMSCRIPTEN)
+    # Godot only loads a side module built with the Emscripten its web templates were built
+    # with (Godot 4.7.2: 4.0.20, shown in the browser console). Distro packages are older.
+    set(GBA3D_EMSCRIPTEN_VERSION "4.0.20" CACHE STRING "Emscripten version of Godot's web templates")
+    if(NOT EMSCRIPTEN_VERSION STREQUAL GBA3D_EMSCRIPTEN_VERSION)
+        message(FATAL_ERROR "This is Emscripten '${EMSCRIPTEN_VERSION}' (${CMAKE_C_COMPILER}); the web build needs "
+                            "${GBA3D_EMSCRIPTEN_VERSION}, from emsdk (see docs/web.md): emsdk install "
+                            "${GBA3D_EMSCRIPTEN_VERSION} && emsdk activate ${GBA3D_EMSCRIPTEN_VERSION}, source "
+                            "emsdk_env.sh, then rm -rf build/web-client")
+    endif()
+endif()
+
 include(FetchContent)
 # godot-cpp has no 4.7 branch: its master builds against any API from 4.3 on, picked here.
 # Pinned to a commit; bump it deliberately.
