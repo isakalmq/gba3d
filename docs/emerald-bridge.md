@@ -195,6 +195,20 @@ is centred at (120, 72), `PLAYER_SCREEN_X`/`_Y`), and `rider`, whether the playe
 tile throughout. The mode is `TRANSITION` all along. Emerald draws one bird whatever
 Pokémon knows the move, so the snapshot has no species.
 
+## Field move banner
+
+`Snapshot::field_move_banner` is the banner a field move (Fly, Surf, Cut...) shows the Pokémon
+using it in (`FldEff_FieldMoveShowMon`, `src/field_effect.c`), while it's on screen: the
+rectangle of the GBA screen it covers (pixels, right and bottom exclusive) and the Pokémon's
+species number. Outdoors (`Task_FieldMoveShowMonOutdoors`) the banner is window 0, read from
+`WIN0H`/`WIN0V` as the game last wrote them from the step that grows it from the right edge
+to the one that closes it to the middle (before, the window still has the field's; after,
+it's opened to the whole screen). Indoors (`Task_FieldMoveShowMonIndoors`) the banner slides
+across the band from a quarter to three quarters of the screen's height on BG0, so it's
+that whole band; the indoor banner isn't covered by a test yet. Views draw the GBA's own
+pixels there rather than a picture of their own, so the streaks and the Pokémon's sprite are
+the game's.
+
 ## Menus
 
 `Snapshot::menu` is the open menu: its `kind` (`yesno`, `multichoice`, `start`, or one of the

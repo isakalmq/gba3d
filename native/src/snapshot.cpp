@@ -313,6 +313,38 @@ std::optional<MapPopup> read_map_popup(Memory& mem, const Data& d, const Snapsho
     return p;
 }
 
+/// A field move's banner (FldEff_FieldMoveShowMon, src/field_effect.c). Outdoors,
+/// Task_FieldMoveShowMonOutdoors grows window 0 from the right edge into the band between a
+/// quarter and three quarters of the screen's height, then closes it to the middle; the
+/// window is the banner (WIN0H/WIN0V as the game last wrote them: left and right, top and
+/// bottom, a byte each). Indoors the banner slides across that band on BG0, so the band is
+/// the whole of it. The Pokémon is a sprite (data[15]) holding its species in data[0].
+std::optional<FieldMoveBanner> read_field_move_banner(Memory& mem, const Data& d) {
+    constexpr uint32_t Win0H = 0x04000040, Win0V = 0x04000044, SpriteSize = 0x44, SpriteData = 0x2E;
+    constexpr int Width = 240, Height = 160, MonSprite = 15, MaxSprites = 64;
+    uint32_t outdoors = d.symbols.Task_FieldMoveShowMonOutdoors, indoors = d.symbols.Task_FieldMoveShowMonIndoors;
+    auto mon = task_data(mem, d, outdoors, MonSprite);
+    bool inside = !mon;
+    if (inside) mon = task_data(mem, d, indoors, MonSprite);
+    if (!mon) return std::nullopt;
+    FieldMoveBanner b;
+    if (inside) b = {0, Height / 4, Width, Height - Height / 4};
+    else {
+        // the window is the banner from CreateBanner to ShrinkBanner (steps 2 to 4); before,
+        // it still has whatever the field last set, and after, it is opened to the whole screen
+        constexpr int CreateBanner = 2, ShrinkBanner = 4;
+        int step = task_data(mem, d, outdoors, 0).value_or(-1);
+        if (step < CreateBanner || step > ShrinkBanner) return std::nullopt;
+        uint16_t h = mem.u16(Win0H), v = mem.u16(Win0V);
+        b.left = std::min(h >> 8, Width), b.right = std::min(h & 0xFF, Width);
+        b.top = std::min(v >> 8, Height), b.bottom = std::min(v & 0xFF, Height);
+        if (b.right <= b.left || b.bottom <= b.top) return std::nullopt;   // not drawn yet, or closed
+    }
+    if (*mon >= 0 && *mon < MaxSprites)
+        b.species = mem.u16(d.symbols.gSprites + static_cast<uint32_t>(*mon) * SpriteSize + SpriteData);
+    return b;
+}
+
 /// Fly (src/field_effect.c): Task_FlyOut runs its steps (tState, data[0]) before the warp,
 /// Task_FlyIn after it. The bird is a sprite (gSprites[tBirdSpriteId], data[1]) from the step
 /// that lets it out of its ball (out: after bird_leave_ball) to the one that destroys it (in:
@@ -604,6 +636,7 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
         if (auto call = read_match_call(mem, d)) s.text = call;
     if (in_overworld) s.map_popup = read_map_popup(mem, d, prev);
     if (in_overworld) s.fly = read_fly(mem, d);
+    if (in_overworld) s.field_move_banner = read_field_move_banner(mem, d);
     if (has_task(d.symbols.Task_HandleYesNoInput)) s.menu = read_menu(mem, d, "yesno", true);
     if (has_task(d.symbols.Task_HandleMultichoiceInput)) {
         std::string message;
@@ -732,6 +765,11 @@ std::string snapshot_json(const Snapshot& s) {
     } else j["saveInfo"] = nullptr;
     j["mapPopup"] = s.map_popup ? Json{{"name", s.map_popup->name}, {"theme", s.map_popup->theme}, {"shown", s.map_popup->shown}}
                                 : Json(nullptr);
+    j["fieldMoveBanner"] = s.field_move_banner
+                               ? Json{{"left", s.field_move_banner->left}, {"top", s.field_move_banner->top},
+                                      {"right", s.field_move_banner->right}, {"bottom", s.field_move_banner->bottom},
+                                      {"species", s.field_move_banner->species}}
+                               : Json(nullptr);
     j["fly"] = s.fly ? Json{{"phase", s.fly->phase}, {"step", s.fly->step}, {"bird", s.fly->bird}, {"birdX", s.fly->bird_x},
                             {"birdY", s.fly->bird_y}, {"rider", s.fly->rider}}
                      : Json(nullptr);

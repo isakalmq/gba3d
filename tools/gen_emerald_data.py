@@ -71,6 +71,10 @@ SYMBOLS = [
     # Fly (src/field_effect.c): Task_FlyOut and Task_FlyIn step through their tState (data[0])
     # with the bird a sprite in gSprites (struct Sprite, 0x44 bytes) whose id is data[1]; the
     # test reaches it through the party menu and the fly map
+    # the banner a field move shows its Pokémon in (FldEff_FieldMoveShowMon): a task per kind of
+    # map, the outdoor one drawing it in window 0 (data[15] is the Pokémon's sprite, whose
+    # data[0] is its species)
+    "Task_FieldMoveShowMonOutdoors", "Task_FieldMoveShowMonIndoors",
     "Task_FlyOut", "Task_FlyIn", "SpriteCB_FlyBirdSwoopDown", "gSprites", "gPlayerParty", "CB2_UpdatePartyMenu", "CB2_FlyMap",
 ]
 
