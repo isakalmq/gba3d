@@ -7,8 +7,8 @@ Maps come from a pokeemerald checkout (decomp.py), roles from roles_bpee.json, t
 styles (how cliffs look) from styles_bpee.json, object classes (trees, fences, ...: blocked
 tiles that aren't rock) from objects_bpee.json, their colours and each tile's ground colour
 from the checkout's tile graphics (needs Pillow). Maps that touch (their map.json
-connections: up, down, left, right; not dive or emerge) are solved together, so the
-overworld shares one height scale and heights agree across each seam.
+connections: up, down, left, right; not dive or emerge) are solved together, so heights
+agree across each seam, through a shift per connection.
 Warps don't join maps: a building or cave has its own scale. Needs scipy.
 
 The output (never edit it by hand; rerun this) is:
@@ -24,11 +24,14 @@ The output (never edit it by hand; rerun this) is:
                                                             into "object_classes" (objects_bpee.json)
                          "ground_colors": ["#94c573", ...], the map's ground colours (ground_colours())
                          "ground_rows": ["0a0b...", ...],   each tile's, an index into them
-                         "connections": [{"direction": "down", "offset": 0, "map": "OLDALE_TOWN"}, ...]}}}
+                         "connections": [{"direction": "down", "offset": 0, "map": "OLDALE_TOWN",
+                                          "shift": -2}, ...]}}}
 
 Map names are the decomp's ids without MAP_, as bpee.json's "maps" names them. A map's
 connections are listed so the bridge can find heights for the edge of the next map, which
-the game copies into its map buffer.
+the game copies into its map buffer. Each map has heights of its own, lowest 0; a
+connection's shift is what to add to the other map's heights to see them from this one
+(heights only agree between neighbours, not across the whole overworld).
 """
 from __future__ import annotations
 
@@ -214,13 +217,17 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
     conns = {n: connections(headers[n]) for n in names}
     all_seams = seams(names, sizes, conns)
     out_maps: dict[str, dict] = {}
+    shifts: dict[tuple[str, str], int] = {}
     cache: dict = {}
     for group in components(len(names), [(s.a, s.b) for s in all_seams]):
         local = {g: i for i, g in enumerate(group)}
         grids = [table.grid(maps, statics[names[g]]) for g in group]
         sub = [H.Seam(local[s.a], s.ax, s.ay, local[s.b], s.bx, s.by, s.d) for s in all_seams if s.a in local]
         t0 = time.time()
-        results, seam_bends = H.solve_joined(grids, sub)
+        results, pair_shift, seam_bends = H.solve_joined(grids, sub)
+        for (la, lb), k in pair_shift.items():   # each connection's shift, both ways
+            shifts[(names[group[la]], names[group[lb]])] = k
+            shifts[(names[group[lb]], names[group[la]])] = -k
         hard = sum(1 for r in results for b in r.bends if b.cost >= H.COST["hard"])
         log(f"{len(group):3} map(s), {sum(g.w * g.h for g in grids):6} tiles, {len(sub):4} seam edges: "
             f"{time.time() - t0:5.1f}s, {hard} hard bends inside, {len(seam_bends)} bent on seams"
@@ -241,6 +248,8 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
                                   "ground_rows": ["".join(DIGITS[index[c]] for c in ground[y * r.grid.w:(y + 1) * r.grid.w])
                                                   for y in range(r.grid.h)],
                                   "connections": [c for c in conns[names[g]] if c["map"] in sizes]}
+    for name, m in out_maps.items():
+        m["connections"] = [{**c, "shift": shifts.get((name, c["map"]), 0)} for c in m["connections"]]
     missing = [n for n in style_table.names if n not in colours]
     if missing:
         raise SystemExit(f"no cliff metatiles to sample colours from for style(s) {', '.join(missing)}")

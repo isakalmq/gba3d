@@ -168,32 +168,39 @@ it after changing roles or the solver, and commit the result with them; never ed
 file by hand. It takes about a minute.
 
 **Seams.** Maps that touch (their `map.json` connections up, down, left and right; not
-dive or emerge) share one height scale, so the ground agrees where the player walks from
-Route 101 into Littleroot Town. A seam edge gets the same terms as an edge inside a map.
-Solving the whole overworld as one program is too slow (about 120 000 tiles), so
-`solve_joined` does it in three passes:
+dive or emerge) agree where the player walks from one into the next: from Route 101, the
+edge of Littleroot Town stands where Route 101 meets it. A seam edge gets the same terms
+as an edge inside a map. Heights don't need to agree across the whole overworld, only
+between neighbours, since the view only ever shows a map and the edges of those next to
+it. So each map keeps a scale of its own (its lowest tile at 0), and each connection a
+*shift*: the half-steps to add to the other map's heights to see them from this one.
+`solve_joined` finds them in three passes:
 
 1. each map is solved on its own;
-2. each is raised as a whole by the number of half-steps that bends the terms on its
-   seams least (a small solve with one unknown per map);
-3. twice over, each map is solved again with the tiles across its seams held where they
-   are, so it can reshape to fit them. Seam terms cost at most `SEAM_CAP` here, half a
-   hard term: a map gives way where that's cheap (a ledge drops nothing, unknown ground
-   rises or falls) but never breaks its own hard rules to fit a neighbour, which may be
-   the one that's wrong.
+2. each pair of neighbours gets the shift that bends the terms on its seam edges least;
+3. twice over, each map is solved again with its neighbours' tiles across its seams held
+   where they are (shifted into its scale), so it can reshape to fit them, and its pairs'
+   shifts are found again. Seam terms cost at most `SEAM_CAP` here, half a hard term: a
+   map gives way where that's cheap (a ledge drops nothing, unknown ground rises or falls)
+   but never breaks its own hard rules to fit a neighbour, which may be the one that's
+   wrong.
 
-Where maps form a loop whose heights don't add up (Littleroot, Oldale, Petalburg and
-the routes between them; the mountains around Fallarbor), some seam is left a step off.
-The export lists the hard seam bends (`-v` lists all), with both maps' tiles. Most are
-in maps whose tilesets have no roles yet.
+Maps that form a loop whose heights don't add up (Littleroot, Oldale, Petalburg and the
+routes between them; the mountains around Fallarbor) are no trouble: going round the loop
+the shifts just don't sum to zero. What can still be off is a seam whose two sides
+disagree in shape, not just in level. The export lists the hard seam bends (`-v` lists
+all), with both maps' tiles. Most are in maps whose tilesets have no roles yet.
 
 Warps don't join maps: a building or a cave has a scale of its own, and indoor maps get
 no heights at all for now.
 
 **The file.** For each map, by the name `bpee.json` gives it (`ROUTE101`): its size, a
 row of digits per tile row (`0-9`, `a-z`, `A-Z`: up to 61 half-steps) and its
-connections, so a lookup past the map's edge can read the next map, as the game's map
-buffer does. `emerald::Heights::at(map, x, y)` does that lookup.
+connections, each with its shift, so a lookup past the map's edge can read the next map,
+as the game's map buffer does. `emerald::Heights::at(map, x, y)` does that lookup and
+gives the answer in `map`'s scale. The 3D view draws each map in its own scale: when the
+player crosses into the next map, the ground, the people and the camera all move to the
+new scale in the same frame, so nothing visibly jumps.
 
 **Terrain styles and colours.** The file also says how each tile's rock looks, so the 3D
 view can draw mountains of different kinds. `tools/heights/styles_bpee.json` (edited by

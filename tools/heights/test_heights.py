@@ -316,9 +316,10 @@ class SeamTests(unittest.TestCase):
     def test_a_face_rises_onto_the_next_map(self):
         # the south face on the lower map's top row lifts the map above it a step
         top, bottom = grid("...", "..."), grid("^^^", "...")
-        (rt, rb), bends = H.solve_joined([top, bottom], seams_between(0, 1, H.S, top, bottom))
-        self.assertEqual(rt.rows(), ["222", "222"])
+        (rt, rb), shift, bends = H.solve_joined([top, bottom], seams_between(0, 1, H.S, top, bottom))
+        self.assertEqual(rt.rows(), ["000", "000"])   # each map has its own scale
         self.assertEqual(rb.rows(), ["000", "000"])
+        self.assertEqual(shift, {(0, 1): -2})        # the lower map, seen from the upper, is a step down
         self.assertEqual(bends, [])
 
     def test_maps_reshape_to_close_a_loop(self):
@@ -329,15 +330,27 @@ class SeamTests(unittest.TestCase):
         c, d = grid("...", "vvv", "..."), grid("...", "...", "...")
         seams = (seams_between(0, 1, H.E, a, b) + seams_between(0, 2, H.S, a, c)
                  + seams_between(1, 3, H.S, b, d) + seams_between(2, 3, H.E, c, d))
-        rs, bends = H.solve_joined([a, b, c, d], seams)
+        rs, shift, bends = H.solve_joined([a, b, c, d], seams)
         self.assertEqual(bends, [])
         self.assertEqual({h for r in rs for h in r.heights}, {0})
+        self.assertEqual(set(shift.values()), {0})
+
+    def test_a_loop_that_does_not_add_up(self):
+        # three maps in a row whose seams each want a step up, and a fourth closing the loop
+        # level: one scale can't hold it, pairwise shifts can
+        a, b, c, d = (grid("...", "..."), grid("^^^", "..."), grid("...", "..."), grid("...", "..."))
+        seams = (seams_between(0, 1, H.S, a, b) + seams_between(0, 2, H.E, a, c)
+                 + seams_between(2, 3, H.S, c, d) + seams_between(1, 3, H.E, b, d))
+        rs, shift, bends = H.solve_joined([a, b, c, d], seams)
+        self.assertEqual(shift[(0, 1)], -2)
+        self.assertEqual(shift[(0, 2)], 0)
+        self.assertEqual(shift[(2, 3)], 0)
 
     def test_a_map_does_not_break_its_own_rules_to_fit(self):
         # the lower map's face says its top row is a step up; the map beside it says level.
         # The seam bends, not the face
         a, b = grid("...", "^^^", "..."), grid("...", "...", "...")
-        (ra, rb), bends = H.solve_joined([a, b], seams_between(0, 1, H.E, a, b))
+        (ra, rb), shift, bends = H.solve_joined([a, b], seams_between(0, 1, H.E, a, b))
         self.assertEqual(ra.bends, [])
         self.assertEqual(ra.rows()[0][0], "2")
         self.assertTrue(bends)

@@ -39,6 +39,7 @@ struct MapHeights {
         Dir direction = Dir::None;   // where the other map lies: South for the game's "down"
         int offset = 0;              // where it starts along the shared edge, in this map's tiles
         std::string map;
+        int shift = 0;               // half-steps to add to its heights to see them from this map
     };
     int width = 0, height = 0;
     std::vector<uint8_t> heights;    // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
@@ -73,9 +74,10 @@ public:
 
     const MapHeights* map(const std::string& name) const;
 
-    /// The height of tile (x, y), in map coordinates of `map`. Past the map's edge it reads
-    /// the map connected on that side, as far as that map reaches (the game copies its edge
-    /// into the map buffer, G::MapOffset tiles deep). Nothing for a map without heights, or
+    /// The height of tile (x, y), in map coordinates of `map` and in its scale. Past the
+    /// map's edge it reads the map connected on that side, as far as that map reaches (the
+    /// game copies its edge into the map buffer, G::MapOffset tiles deep), shifted into this
+    /// map's scale: each map has its own, and only neighbours agree (so it can be below 0). Nothing for a map without heights, or
     /// a tile no map covers (the corners past two edges, or beyond a side without a
     /// connection).
     std::optional<int> at(const std::string& map, int x, int y) const;
@@ -88,8 +90,13 @@ public:
     const std::string* object_at(const std::string& map, int x, int y) const;
 
 private:
-    /// The map and tile that (x, y) of `map` is, across a connection if it's past the edge.
-    std::optional<std::tuple<const MapHeights*, int, int>> resolve(const std::string& map, int x, int y) const;
+    /// The map and tile that (x, y) of `map` is, across a connection if it's past the edge,
+    /// and the shift that puts its heights in `map`'s scale.
+    struct Resolved {
+        const MapHeights* map;
+        int x, y, shift;
+    };
+    std::optional<Resolved> resolve(const std::string& map, int x, int y) const;
 };
 
 }  // namespace emerald

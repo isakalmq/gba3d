@@ -27,7 +27,7 @@ const char* Cross = R"({"game_code": "TEST",
   "maps": {
   "MID":   {"width": 3, "height": 2, "rows": ["012", "345"], "style_rows": ["000", "011"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["000", "011"], "object_rows": ["200", "000"], "connections": [
               {"direction": "up", "offset": 1, "map": "NORTH"}, {"direction": "down", "offset": -1, "map": "SOUTH"},
-              {"direction": "left", "offset": 0, "map": "WEST"}, {"direction": "right", "offset": 1, "map": "EAST"}]},
+              {"direction": "left", "offset": 0, "map": "WEST", "shift": -3}, {"direction": "right", "offset": 1, "map": "EAST"}]},
   "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "object_rows": ["00", "01"], "connections": []},
   "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "style_rows": ["0000"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["0000"], "object_rows": ["0000"], "connections": []},
   "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "object_rows": ["00", "00"], "connections": []},
@@ -49,8 +49,10 @@ TEST_CASE("heights are read across each connection") {
     CHECK(h.at("MID", 0, 2) == 37);    // B
     CHECK(h.at("MID", 2, 2) == 39);    // D
     CHECK(h.at("MID", 1, 3) == std::nullopt);
-    CHECK(h.at("MID", -1, 1) == 9);
-    CHECK(h.at("MID", -2, 0) == 6);
+    // WEST has a scale of its own, 3 half-steps above MID's
+    CHECK(h.at("MID", -1, 1) == 9 - 3);
+    CHECK(h.at("MID", -2, 0) == 6 - 3);
+    CHECK(h.at("WEST", 0, 0) == 6);
     CHECK(h.at("MID", 3, 1) == 61);    // Z: EAST starts at MID's y 1
     CHECK(h.at("MID", 3, 0) == std::nullopt);
     CHECK(h.at("MID", -1, -1) == std::nullopt);   // past two edges
@@ -115,16 +117,31 @@ TEST_CASE("connections in the shipped heights are the decomp's") {
 
 TEST_CASE("heights agree across the seam between Route 101 and Littleroot Town") {
     // Route 101's path runs south into Littleroot Town (Route101/map.json: Littleroot down,
-    // offset 0); both sides are walkable ground at x 10-11, so they stand level
+    // offset 0); both sides are walkable ground at x 10-11, so they stand level, seen from
+    // either map
     const Heights& h = shipped();
     for (int x = 10; x <= 11; x++) {
         INFO("x " << x);
         auto above = h.at("ROUTE101", x, 19), below = h.at("ROUTE101", x, 20);
         REQUIRE(above);
         REQUIRE(below);
-        CHECK(*below == *h.at("LITTLEROOT_TOWN", x, 0));
         CHECK(*above == *below);
+        CHECK(*h.at("LITTLEROOT_TOWN", x, -1) == *h.at("LITTLEROOT_TOWN", x, 0));
     }
+}
+
+TEST_CASE("a connection's shift is the other way's, negated") {
+    // each map has its own scale; a pair of neighbours agrees on how far apart they are
+    for (const auto& [name, m] : shipped().maps)
+        for (const auto& c : m.connections) {
+            const MapHeights* o = shipped().map(c.map);
+            REQUIRE(o);
+            for (const auto& back : o->connections)
+                if (back.map == name) {
+                    INFO(name << " <-> " << c.map);
+                    CHECK(back.shift == -c.shift);
+                }
+        }
 }
 
 }  // TEST_SUITE

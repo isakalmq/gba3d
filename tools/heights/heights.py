@@ -436,32 +436,46 @@ def seam_terms(grids: list[Grid], seams: list[Seam]) -> list[tuple[Seam, Term]]:
 SEAM_CAP = COST["hard"] / 2   # solve_joined: the most a seam term costs while a map reshapes to fit
 
 
-def solve_joined(grids: list[Grid], seams: list[Seam], sweeps: int = 2) -> tuple[list[Result], list[tuple[Seam, Bend]]]:
-    """Solve maps that touch so their heights agree where they meet, as if they were one
-    map with the seam edges' terms joining them (the same terms an edge inside a map gets).
-    Solving them all as one linear program is far too slow for the whole overworld, so:
+def _pair_shift(results: list[Result], terms: list[tuple[Seam, Term]]) -> int:
+    """The whole number of half-steps to add to the second map's heights (as seen from the
+    first) that bends `terms`, all on one pair's seams, least; the smallest such, by size."""
+    diffs = [(results[s.b].heights[t.b] - results[s.a].heights[t.a], t) for s, t in terms]
+    candidates = {0} | {int(v) for d, t in diffs for v in (t.lo - d, t.hi - d) if abs(v) < INF}
+
+    def cost(k):
+        return sum(max(t.lo - d - k, d + k - t.hi, 0) * t.weight for d, t in diffs)
+    return min(candidates, key=lambda k: (cost(k), abs(k)))
+
+
+def solve_joined(grids: list[Grid], seams: list[Seam], sweeps: int = 2
+                 ) -> tuple[list[Result], dict[tuple[int, int], int], list[tuple[Seam, Bend]]]:
+    """Solve maps that touch so their heights agree where they meet. They needn't share one
+    scale: the player only ever sees a map and its neighbours, so each map keeps its own
+    heights and each pair of neighbours a shift, the half-steps to add to the second map's
+    heights to see them from the first. Maps that form a loop whose heights don't add up
+    (Littleroot, Oldale, Petalburg and the routes between) are then no trouble.
      1. each map is solved on its own;
-     2. each is raised as a whole by the number of half-steps that bends the terms on its
-        seams least (a small solve with one height per map);
-     3. `sweeps` times, each map is solved again with the tiles beside it on the other
-        side of its seams held where they are, so it can reshape to fit them (a ledge
-        drops nothing, unknown ground rises) where maps form a loop whose heights don't add
-        up when each is shaped on its own. Seam terms cost at most SEAM_CAP here, less than
-        any hard term inside a map: a map gives way only where that's cheap, so a
-        neighbour that's wrong (badly classified) doesn't bend it.
-    Heights end with the lowest tile at 0. Returns each map's result and the bent seam
-    terms, each with its seam."""
+     2. each pair of neighbours gets the shift that bends the terms on its seam edges (the
+        same terms an edge inside a map gets) least;
+     3. `sweeps` times, each map is solved again with its neighbours' tiles across its seams
+        held where they are (shifted into its scale), so it can reshape to fit them (a
+        ledge drops nothing, unknown ground rises), and its pairs' shifts are found again.
+        Seam terms cost at most SEAM_CAP here, less than any hard term inside a map: a map
+        gives way only where that's cheap, so a neighbour that's wrong (badly classified)
+        doesn't bend it.
+    Each map ends with its lowest tile at 0. Returns each map's result, the shifts by
+    (seam.a, seam.b), and the bent seam terms, each with its seam."""
     own = [build_terms(g) for g in grids]
     results = [_result(g, own[i], solve_terms(g.w * g.h, own[i])) for i, g in enumerate(grids)]
     terms = seam_terms(grids, seams)
-    shift_terms = []
+    by_pair: dict[tuple[int, int], list[tuple[Seam, Term]]] = {}
     for s, t in terms:
-        # h_b + s_b - (h_a + s_a) in [lo, hi]  <=>  s_b - s_a in [lo - d, hi - d]
-        d = results[s.b].heights[t.b] - results[s.a].heights[t.a]
-        shift_terms.append(Term(s.a, s.b, t.lo - d, t.hi - d, t.weight, t.kind))
-    shift = solve_terms(len(grids), shift_terms) if shift_terms else [0] * len(grids)
-    for r, k in zip(results, shift):
-        r.heights = [h + k for h in r.heights]
+        by_pair.setdefault((s.a, s.b), []).append((s, t))
+    shift = {pair: _pair_shift(results, ts) for pair, ts in by_pair.items()}
+
+    def shift_of(i: int, j: int) -> int:   # add to j's heights to see them from i
+        return shift[(i, j)] if (i, j) in shift else -shift[(j, i)]
+
     for _ in range(sweeps if seams else 0):
         for i, g in enumerate(grids):
             n = g.w * g.h
@@ -470,31 +484,33 @@ def solve_joined(grids: list[Grid], seams: list[Seam], sweeps: int = 2) -> tuple
                 if s.a == i == s.b:
                     continue
                 if s.a == i:
-                    k = (s.b, t.b)
-                    v = extra.setdefault(k, n + 1 + len(extra))
+                    v = extra.setdefault((s.b, t.b), n + 1 + len(extra))
                     local.append(Term(t.a, v, t.lo, t.hi, min(t.weight, SEAM_CAP), t.kind))
                 elif s.b == i:
-                    k = (s.a, t.a)
-                    v = extra.setdefault(k, n + 1 + len(extra))
+                    v = extra.setdefault((s.a, t.a), n + 1 + len(extra))
                     local.append(Term(v, t.b, t.lo, t.hi, min(t.weight, SEAM_CAP), t.kind))
             if not extra:
                 continue
             for (j, tile), v in extra.items():   # hold the neighbours' tiles: h[v] - h[ref] = their height
-                hj = results[j].heights[tile]
+                hj = results[j].heights[tile] + shift_of(i, j)
                 local.append(Term(ref, v, hj, hj, COST["hard"] * 1000, "pin"))
             hs = solve_terms(n + 1 + len(extra), local)
             results[i] = _result(g, own[i], [h - hs[ref] for h in hs[:n]])
-    low = min((min(r.heights) for r in results if r.heights), default=0)
+            for pair, ts in by_pair.items():
+                if i in pair:
+                    shift[pair] = _pair_shift(results, ts)
     for r in results:
+        low = min(r.heights, default=0)
         r.heights = [h - low for h in r.heights]
+    shift = {pair: _pair_shift(results, ts) for pair, ts in by_pair.items()}
     bends = []
     for s, t in terms:
-        d = results[s.b].heights[t.b] - results[s.a].heights[t.a]
+        d = results[s.b].heights[t.b] + shift[(s.a, s.b)] - results[s.a].heights[t.a]
         off = max(t.lo - d, d - t.hi, 0)
         if off and t.kind not in ("smooth", "corner.prefer"):
             bends.append((s, Bend(t.kind, (s.ax, s.ay), (s.bx, s.by), d, int(off), off * t.weight)))
     bends.sort(key=lambda sb: -sb[1].cost)
-    return results, bends
+    return results, shift, bends
 
 
 # -- from a ROM map -------------------------------------------------------------------------

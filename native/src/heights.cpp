@@ -87,7 +87,7 @@ Heights Heights::parse(std::string_view text) {
             if (g >= m.ground_colours.size()) throw std::runtime_error(name + ": a tile's ground colour is out of range");
         for (const auto& c : v.at("connections"))
             m.connections.push_back({direction(c.at("direction").get<std::string>()), c.at("offset").get<int>(),
-                                     c.at("map").get<std::string>()});
+                                     c.at("map").get<std::string>(), c.value("shift", 0)});
         out.maps.emplace(name, std::move(m));
     }
     return out;
@@ -98,10 +98,10 @@ const MapHeights* Heights::map(const std::string& name) const {
     return it == maps.end() ? nullptr : &it->second;
 }
 
-std::optional<std::tuple<const MapHeights*, int, int>> Heights::resolve(const std::string& name, int x, int y) const {
+std::optional<Heights::Resolved> Heights::resolve(const std::string& name, int x, int y) const {
     const MapHeights* m = map(name);
     if (!m) return std::nullopt;
-    if (m->inside(x, y)) return std::tuple{m, x, y};
+    if (m->inside(x, y)) return Resolved{m, x, y, 0};
     Dir side = y >= m->height ? Dir::South : y < 0 ? Dir::North : x >= m->width ? Dir::East : Dir::West;
     for (const auto& c : m->connections) {
         if (c.direction != side) continue;
@@ -115,7 +115,7 @@ std::optional<std::tuple<const MapHeights*, int, int>> Heights::resolve(const st
             case Dir::West: ox = x + o->width, oy = y - c.offset; break;
             default: break;
         }
-        if (o->inside(ox, oy)) return std::tuple{o, ox, oy};
+        if (o->inside(ox, oy)) return Resolved{o, ox, oy, c.shift};
     }
     return std::nullopt;
 }
@@ -123,29 +123,25 @@ std::optional<std::tuple<const MapHeights*, int, int>> Heights::resolve(const st
 std::optional<int> Heights::at(const std::string& name, int x, int y) const {
     auto r = resolve(name, x, y);
     if (!r) return std::nullopt;
-    auto [m, mx, my] = *r;
-    return m->at(mx, my);
+    return r->map->at(r->x, r->y) + r->shift;
 }
 
 std::optional<int> Heights::style_at(const std::string& name, int x, int y) const {
     auto r = resolve(name, x, y);
     if (!r) return std::nullopt;
-    auto [m, mx, my] = *r;
-    return m->style(mx, my);
+    return r->map->style(r->x, r->y);
 }
 
 std::optional<Colour> Heights::ground_at(const std::string& name, int x, int y) const {
     auto r = resolve(name, x, y);
     if (!r) return std::nullopt;
-    auto [m, mx, my] = *r;
-    return m->ground_colours[static_cast<size_t>(m->ground_colour(mx, my))];
+    return r->map->ground_colours[static_cast<size_t>(r->map->ground_colour(r->x, r->y))];
 }
 
 const std::string* Heights::object_at(const std::string& name, int x, int y) const {
     auto r = resolve(name, x, y);
     if (!r) return nullptr;
-    auto [m, mx, my] = *r;
-    int o = m->object(mx, my);
+    int o = r->map->object(r->x, r->y);
     return o ? &object_classes[static_cast<size_t>(o - 1)] : nullptr;
 }
 
