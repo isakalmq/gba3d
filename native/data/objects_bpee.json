@@ -86,6 +86,17 @@
    ]
   },
   {
+   "type": "house.petalburg",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Petalburg",
+   "rows": [
+    "008 009 009 00a",
+    "010 011 011 012",
+    "018 019 00b 01a",
+    "020 021 013 022"
+   ]
+  },
+  {
    "type": "house.oldale",
    "primary": "gTileset_General",
    "secondary": "gTileset_Petalburg",

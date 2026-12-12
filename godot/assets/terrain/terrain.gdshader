@@ -1,9 +1,8 @@
 // The terrain mesh (native/src/terrain.cpp): vertex colours from the styles' palettes, and
-// each style's fine detail drawn here, per pixel, from the world position (no textures).
+// each style's fine detail drawn here, per pixel, from the world position.
 // UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth),
 // UV.y its detail; UV2.x its bands, UV2.y how deep in a crevice the vertex is.
 shader_type spatial;
-render_mode diffuse_lambert, specular_disabled;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
@@ -16,17 +15,21 @@ void vertex() {
 }
 
 #include "res://assets/terrain/ground.gdshaderinc"
+#include "res://assets/lighting/sun.gdshaderinc"
 
 void fragment() {
-	vec3 p = world_pos;
+	vec3 p = world_pos + world_offset;
 	float shape = attrs.x;
 	float detail = max(attrs.y, 0.5);
 	float bands = attrs.z > 0.0 ? attrs.z : 3.0;
 	float steep = 1.0 - clamp(world_normal.y, 0.0, 1.0);
 	float rock = smoothstep(0.03, 0.18, steep);   // as terrain.cpp colours it
+	vec3 base = COLOR.rgb;
 	float k = 1.0;
-	if (shape < -0.5) {
-		k = ground_mottle(p);
+	// Flat grass under trees has a rock style because the tile can slope.
+	// Carry the lawn's shading under the canopy, up to the start of the slope.
+	if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
+		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
 	} else if (shape < 0.5) {
 		// creased: crevices running down the rock, thin and dark, with grain between
 		float s = fbm(vec3(p.x * detail * 2.5, p.y * detail * 0.35, p.z * detail * 2.5));
@@ -55,6 +58,6 @@ void fragment() {
 		float s = fbm(vec3(p.x * 5.0, p.y * 1.2 + TIME * 2.0, p.z * 5.0));
 		k = mix(1.0, 0.8 + 0.4 * s, rock);
 	}
-	ALBEDO = to_linear(clamp(COLOR.rgb * k, 0.0, 1.0));
+	ALBEDO = to_linear(clamp(base * k, 0.0, 1.0)) * contact(world_pos);
 	ROUGHNESS = 1.0;
 }

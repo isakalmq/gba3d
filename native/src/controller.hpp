@@ -44,6 +44,8 @@ struct Intent {
     static Intent advance_text(bool until_closed = false);
     /// Pick a menu option.
     static Intent choose(int index);
+    /// Hold buttons (keys::A, ...) for some frames, then let go.
+    static Intent press(uint32_t buttons, int frames = 1);
 
     // arguments
     int x = 0, y = 0;
@@ -59,13 +61,6 @@ struct Intent {
     bool pressed = false, tap_release = false;
 };
 
-/// A change of an intent's status, for a host program that mirrors intents.
-struct IntentUpdate {
-    int id;
-    IntentStatus status;
-    std::string reason;
-};
-
 class Controller {
 public:
     static constexpr int ScriptStartTimeout = 40;   // frames to wait for a script after pressing A
@@ -78,8 +73,6 @@ public:
     const Intent* current() const { return current_.get(); }
     /// The intents that finished since the last call, in order.
     std::vector<std::shared_ptr<Intent>> drain_finished();
-    /// The status changes since the last call, in order.
-    std::vector<IntentUpdate> take_updates();
 
     /// Keys to hold for the next frame.
     uint32_t step(const Snapshot* snap);
@@ -96,7 +89,6 @@ private:
     std::shared_ptr<Intent> current_;
     std::deque<std::shared_ptr<Intent>> queue_;
     std::vector<std::shared_ptr<Intent>> finished_;
-    std::vector<IntentUpdate> updates_;
 };
 
 }  // namespace emerald

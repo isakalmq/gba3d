@@ -1,5 +1,5 @@
 // What the views dress that the game marks by metatile behavior, in any tileset: tall grass
-// and ledges (ledges.hpp). Objects drawn by their metatiles (trees, signs, buildings, ...)
+// and ledges (ledges.hpp), by the behaviors' classes in the game's tiles_<game>.json. Objects drawn by their metatiles (trees, signs, buildings, ...)
 // are objects.hpp's, from data.
 #pragma once
 
@@ -24,11 +24,10 @@ struct MapFeature {
 };
 
 namespace features {
-/// Plain grass of the General tileset, for the views' tufts.
-constexpr int PlainGrass = 0x001;
-
-/// Tall/long grass (encounter tiles that aren't water or cave floor).
+/// Tall grass (TileClass::TallGrass in the game's tiles_<game>.json).
 bool is_grass(const Data& d, int behavior);
+/// Plain grass the views dress with tufts (tiles_<game>.json "grass_tufts"), at map
+/// coordinates.
 bool is_plain_grass(const MapGrid& g, int x, int y);
 
 /// Tall grass and ledges in the map buffer (the map plus the 7-tile margin of connected maps) and,

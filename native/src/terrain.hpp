@@ -48,6 +48,11 @@ struct TerrainInput {
     /// Level ground takes it, and so do the level parts of a shaped tile (rock only where it
     /// slopes). Empty: each tile's own top colour.
     std::vector<Colour> ground;
+    /// Where these coordinates lie in the world that the rock's relief noise is drawn from
+    /// (x, height, z, added to tile coordinates and heights): a view that rebuilds the same
+    /// place from another map's coordinates passes the offset between them, so its cliffs
+    /// keep their shape.
+    float origin[3] = {0, 0, 0};
 
     const TerrainTile& at(int x, int y) const;   // local coordinates; a None tile outside
 };

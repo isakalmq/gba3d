@@ -43,6 +43,7 @@ GameHost::GameHost(const std::string& rom, bool check_rom, const std::string& sa
     gh_set_clock(gh_, test_clock_ms());
     core_ = std::make_unique<MgbaCore>(gh_);
     host_ = std::make_unique<Host>(*core_, bpee(), check_rom);
+    if (!host_->error().empty()) throw std::runtime_error("the host can't start: " + host_->error());
 }
 
 GameHost::~GameHost() {
@@ -79,7 +80,7 @@ std::vector<uint8_t> GameHost::save_state() {
 
 void GameHost::load_state(const std::vector<uint8_t>& state) {
     if (!gh_load_state(gh_, state.data())) throw std::runtime_error("the core can't load the state");
-    host_->reset("state_loaded");
+    if (auto& err = host_->reset("state_loaded"); !err.empty()) throw std::runtime_error("the host can't read the state: " + err);
 }
 
 // -- RomStates ----------------------------------------------------------------------------------

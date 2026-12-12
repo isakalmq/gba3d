@@ -39,6 +39,7 @@
 #include "data.hpp"
 #include "map_grid.hpp"
 #include "presentation.hpp"
+#include "world_lighting.hpp"
 
 namespace gba3d {
 
@@ -88,6 +89,7 @@ private:
     struct Person {
         godot::Node3D* root = nullptr;
         CharacterModel* model = nullptr;
+        godot::MeshInstance3D* shadow = nullptr;
         godot::MeshInstance3D* body = nullptr;
         godot::Label3D* label = nullptr;
         std::optional<CharacterLook> look;
@@ -97,6 +99,8 @@ private:
     const Model* model(const std::string& name);
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
     void build_room(const struct RoomFile& room);
+    /// Builds the world around the session's live grid (widened with the connected maps).
+    void build_world(const emerald::MapGrid& live);
     void rebuild(const emerald::MapGrid& grid, const std::string& map_name);
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount);
     /// What the object rides (a model under assets/: the player's bike), or nothing.
@@ -112,6 +116,7 @@ private:
     /// blended between the tiles around it, so people walk smoothly up and down.
     float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos) const;
 
+    WorldLighting lighting_;
     godot::Camera3D* camera_ = nullptr;
     godot::Node3D* tiles_ = nullptr;
     godot::Ref<godot::Environment> env_;
@@ -121,14 +126,22 @@ private:
     /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
     std::string heights_map_;
     std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
+    std::optional<emerald::GridReader> reader_;     // widens the live grid (build_world)
+    /// Where map coordinates (0, 0) of the map built last (built_map_: group, num) lie in a
+    /// world that carries on across connections; props are seeded in world coordinates.
+    std::pair<int, int> origin_{0, 0};
+    std::pair<int, int> built_map_{-1, -1};
+    std::string built_map_name_;
+    /// Where height 0 of the built map's heights lies in that world, in world units.
+    float origin_height_ = 0;
     godot::Ref<godot::ShaderMaterial> terrain_material_;   // the terrain's (assets/terrain)
     /// The ground's look for models standing in it (assets/terrain/ground.gdshader), and
     /// the ground colours it reads, one texel per quarter tile of the terrain's region.
     godot::Ref<godot::ShaderMaterial> ground_material_;
     godot::Ref<godot::ImageTexture> ground_texture_;
-    /// A model's mesh with its ground surfaces (GroundSurfaces) drawn with ground_material_.
-    godot::Ref<godot::Mesh> grounded(const std::string& name, const godot::Ref<godot::Mesh>& mesh);
-    std::map<std::string, godot::Ref<godot::Mesh>> grounded_;
+    /// MultiMesh props share a painted copy, with ground surfaces using the terrain shader.
+    godot::Ref<godot::Mesh> painted(const std::string& name, const godot::Ref<godot::Mesh>& mesh);
+    std::map<std::string, godot::Ref<godot::Mesh>> painted_[2];  // without / with terrain coverage
     std::string player_animation_;
     godot::Node3D* bird_ = nullptr;
     godot::Vector3 bird_last_;

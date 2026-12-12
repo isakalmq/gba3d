@@ -17,11 +17,23 @@
 #include <map>
 #include <utility>
 
-#include <godot_cpp/variant/vector2.hpp>
-
 #include "snapshot.hpp"
 
 namespace gba3d {
+
+/// A point in tile coordinates. Plain C++ (no Godot), so Presentation can be tested on its
+/// own; views turn it into a godot::Vector2 where they draw.
+struct TileVec {
+    float x = 0, y = 0;
+
+    TileVec() = default;
+    TileVec(float x_, float y_) : x(x_), y(y_) {}
+    TileVec operator+(TileVec o) const { return {x + o.x, y + o.y}; }
+    TileVec operator-(TileVec o) const { return {x - o.x, y - o.y}; }
+    TileVec& operator+=(TileVec o) { return *this = *this + o; }
+    bool operator==(const TileVec&) const = default;
+    TileVec lerp(TileVec to, float t) const { return {x + (to.x - x) * t, y + (to.y - y) * t}; }
+};
 
 class Presentation {
 public:
@@ -31,16 +43,16 @@ public:
         /// False while the game hides the object (e.g. the player in a doorway).
         bool visible = true;
         emerald::Dir facing = emerald::Dir::South;
-        godot::Vector2 from, to;   // tile coordinates (tile centre = x + 0.5)
+        TileVec from, to;   // tile coordinates (tile centre = x + 0.5)
         /// The tile the game last put the object on. Usually `to`, but during a ledge jump the
         /// game holds it on the ledge tile until halfway while `to` is the landing tile.
-        godot::Vector2 game_tile;
+        TileVec game_tile;
         uint32_t start_frame = 0;
         int duration = 16;
         bool jump = false;
 
         /// Position in tiles at frame (fractional frames allowed).
-        godot::Vector2 at(double frame) const { return from.lerp(to, progress(frame)); }
+        TileVec at(double frame) const { return from.lerp(to, progress(frame)); }
         /// How far through its step the object is, 0..1.
         float progress(double frame) const;
         /// The height of a ledge jump, 0 on the ground and 1 at the top (12 px on the GBA), for

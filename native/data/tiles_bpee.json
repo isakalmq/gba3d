@@ -1,0 +1,52 @@
+{
+ "_doc": [
+  "What Emerald's tiles mean to the views and the height solver, by hand. See docs/game-data.md.",
+  "metatiles: how many metatiles a primary tileset has (ids from there on are the secondary's) and how many a map can use.",
+  "behaviors: a metatile behavior (bpee.json's metatile_behaviors) -> its class, for any game: door (a building's door: the 3D view puts a door there), warp (stairs, arrow warps, holes: drawn like doors in 2D), tall_grass (grass with encounters, dressed with tall grass), waterfall (the terrain shapes it like rock; the solver treats it as a south face), ledge_<s|n|e|w> (jumped across that way), ledge_<se|ne|nw|sw> (a ledge's outside corner: it drops both ways and can't be jumped). Behaviors not listed have no class.",
+  "grass_tufts: tileset -> the metatiles of plain grass the views dress with a few tufts."
+ ],
+ "metatiles": {"primary": 512, "total": 1024},
+ "behaviors": {
+  "MB_TALL_GRASS": "tall_grass",
+  "MB_LONG_GRASS": "tall_grass",
+  "MB_ASHGRASS": "tall_grass",
+  "MB_WATERFALL": "waterfall",
+  "MB_JUMP_SOUTH": "ledge_s",
+  "MB_JUMP_NORTH": "ledge_n",
+  "MB_JUMP_EAST": "ledge_e",
+  "MB_JUMP_WEST": "ledge_w",
+  "MB_JUMP_SOUTHEAST": "ledge_se",
+  "MB_JUMP_NORTHEAST": "ledge_ne",
+  "MB_JUMP_NORTHWEST": "ledge_nw",
+  "MB_JUMP_SOUTHWEST": "ledge_sw",
+  "MB_NON_ANIMATED_DOOR": "door",
+  "MB_ANIMATED_DOOR": "door",
+  "MB_WATER_DOOR": "door",
+  "MB_CLOSED_SOOTOPOLIS_DOOR": "door",
+  "MB_TRICK_HOUSE_PUZZLE_DOOR": "door",
+  "MB_PETALBURG_GYM_DOOR": "door",
+  "MB_SECRET_BASE_BREAKABLE_DOOR": "door",
+  "MB_SKY_PILLAR_CLOSED_DOOR": "door",
+  "MB_BATTLE_PYRAMID_WARP": "warp",
+  "MB_MOSSDEEP_GYM_WARP": "warp",
+  "MB_LAVARIDGE_GYM_B1F_WARP": "warp",
+  "MB_LAVARIDGE_GYM_1F_WARP": "warp",
+  "MB_AQUA_HIDEOUT_WARP": "warp",
+  "MB_EAST_ARROW_WARP": "warp",
+  "MB_WEST_ARROW_WARP": "warp",
+  "MB_NORTH_ARROW_WARP": "warp",
+  "MB_SOUTH_ARROW_WARP": "warp",
+  "MB_WATER_SOUTH_ARROW_WARP": "warp",
+  "MB_DEEP_SOUTH_WARP": "warp",
+  "MB_STAIRS_OUTSIDE_ABANDONED_SHIP": "warp",
+  "MB_LADDER": "warp",
+  "MB_UP_ESCALATOR": "warp",
+  "MB_DOWN_ESCALATOR": "warp",
+  "MB_MT_PYRE_HOLE": "warp",
+  "MB_CRACKED_FLOOR_HOLE": "warp",
+  "MB_SECRET_BASE_HOLE": "warp"
+ },
+ "grass_tufts": {
+  "gTileset_General": ["0x001"]
+ }
+}

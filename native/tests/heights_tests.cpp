@@ -19,7 +19,7 @@ const Heights& shipped() {
     return h;
 }
 
-/// A 3x2 map, MID, with a map on each side: digits are the tiles' heights.
+/// A 3x2 map, MID, with a map on each side, and FAR past WEST: digits are the tiles' heights.
 const char* Cross = R"({"game_code": "TEST",
   "styles": [{"name": "rock", "shape": "creased", "colors": {"top": "#ff0000", "lip": "#00ff00", "face": "#0000ff", "crease": "#000000"}},
              {"name": "strata", "shape": "strata", "bands": 3, "colors": {"top": "#ffffff", "lip": "#ffffff", "face": "#ffffff", "crease": "#ffffff"}}],
@@ -31,7 +31,9 @@ const char* Cross = R"({"game_code": "TEST",
               {"direction": "left", "offset": 0, "map": "WEST", "shift": -3}, {"direction": "right", "offset": 1, "map": "EAST"}]},
   "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "connections": []},
   "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "style_rows": ["0000"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["0000"], "connections": []},
-  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": []},
+  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": [
+              {"direction": "left", "offset": 0, "map": "FAR", "shift": 2}]},
+  "FAR":   {"width": 1, "height": 2, "rows": ["x", "y"], "style_rows": ["0", "0"], "ground_colors": ["#000000"], "ground_rows": ["0", "0"], "connections": []},
   "EAST":  {"width": 1, "height": 1, "rows": ["Z"], "style_rows": ["1"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["1"], "connections": []}}})";
 
 }  // namespace
@@ -54,6 +56,10 @@ TEST_CASE("heights are read across each connection") {
     CHECK(h.at("MID", -1, 1) == 9 - 3);
     CHECK(h.at("MID", -2, 0) == 6 - 3);
     CHECK(h.at("WEST", 0, 0) == 6);
+    // and FAR, two maps on, in WEST's scale and then MID's
+    CHECK(h.at("MID", -3, 0) == 33 + 2 - 3);   // x
+    CHECK(h.at("MID", -3, 1) == 34 + 2 - 3);   // y
+    CHECK(h.at("MID", -4, 0) == std::nullopt);
     CHECK(h.at("MID", 3, 1) == 61);    // Z: EAST starts at MID's y 1
     CHECK(h.at("MID", 3, 0) == std::nullopt);
     CHECK(h.at("MID", -1, -1) == std::nullopt);   // past two edges
@@ -90,6 +96,42 @@ TEST_CASE("ground classes are read per quarter tile, across connections too") {
     CHECK(h.ground_class_at("MID", -1, 2) == 0);
     CHECK(h.ground_class_at("MID", 2, -1) == std::nullopt);   // NORTH has no ground classes
     CHECK(h.ground_class_at("MID", 0, -1) == std::nullopt);   // no map there
+}
+
+TEST_CASE("unknown ground is filled from the ground around it") {
+    std::vector<GroundClass> classes = {{"sand", {}}, {"grass", {}}, {"water", {}, true}, {"none", {}, false, true}};
+    constexpr int S = 0, G = 1, W = 2, N = 3, U = -1;
+    SUBCASE("each cell takes its neighbours' commonest class, ring by ring") {
+        // 5 x 2: grass on the left, sand on the right, unknown between them
+        std::vector<int> cells = {G, U, U, U, S,
+                                  G, G, U, U, S};
+        fill_ground(cells, 5, 2, classes);
+        // ring 1: (1, 0) grass (two grass votes), (2, 1) grass, (3, 0) and (3, 1) sand;
+        // ring 2: (2, 0) has grass below and on the left, sand on the right
+        CHECK(cells == std::vector<int>{G, G, G, S, S,
+                                        G, G, G, S, S});
+    }
+    SUBCASE("ties go to the class whose name sorts first") {
+        std::vector<int> cells = {S, U, G};
+        fill_ground(cells, 3, 1, classes);
+        CHECK(cells[1] == G);   // "grass" < "sand"
+    }
+    SUBCASE("water fills only what the rest can't reach, and unknown classes are no ground") {
+        // a tree by a pond stands on the grass: the gap next to the water takes the grass
+        std::vector<int> cells = {W, U, U, G,
+                                  W, N, N, N};
+        fill_ground(cells, 4, 2, classes);
+        CHECK(cells == std::vector<int>{W, G, G, G,
+                                        W, G, G, G});
+        std::vector<int> pond = {W, U};
+        fill_ground(pond, 2, 1, classes);
+        CHECK(pond[1] == W);
+    }
+    SUBCASE("with nothing known, nothing is filled") {
+        std::vector<int> cells = {U, N};
+        fill_ground(cells, 2, 1, classes);
+        CHECK(cells == std::vector<int>{U, U});
+    }
 }
 
 TEST_CASE("the shipped heights cover the outdoor maps") {
@@ -129,6 +171,31 @@ TEST_CASE("every shipped map has a ground class for each quarter tile, none of t
         for (int x = 48; x < 52; x++) {
             INFO(x << "," << y);
             CHECK(h.ground_classes[r103->ground_class(x, 2 * y)].name == "grass");
+        }
+}
+
+TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
+    // Littleroot connects only to Route 101 (up); west, east and south its border block,
+    // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the
+    // town's ground, as the 3D view does, it's grass, not unknown.
+    const Heights& h = shipped();
+    constexpr int Margin = 8, W = 2 * (20 + 2 * Margin), H = 2 * (20 + 2 * Margin);
+    std::vector<int> cells(static_cast<size_t>(W * H));
+    for (int qy = 0; qy < H; qy++)
+        for (int qx = 0; qx < W; qx++)
+            cells[static_cast<size_t>(qy) * W + qx] = h.ground_class_at("LITTLEROOT_TOWN", qx - 2 * Margin, qy - 2 * Margin).value_or(-1);
+    REQUIRE(cells[static_cast<size_t>(2 * Margin) * W] == -1);   // west of the town: no map
+    for (const auto& c : h.ground_classes) {
+        INFO(c.name);
+        CHECK(c.fill_last == (c.name.starts_with("water") || c.name == "seabed"));   // grounds_bpee.json's fill_last
+        CHECK(c.unknown == (c.name == "covered" || c.name == "none"));
+    }
+    fill_ground(cells, W, H, h.ground_classes);
+    for (int qy = 2 * Margin; qy < H; qy++)
+        for (int qx : {0, 2 * Margin - 1, W - 1}) {
+            INFO(qx << "," << qy);
+            REQUIRE(cells[static_cast<size_t>(qy) * W + qx] >= 0);
+            CHECK(h.ground_classes[static_cast<size_t>(cells[static_cast<size_t>(qy) * W + qx])].name == "grass");
         }
 }
 

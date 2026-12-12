@@ -21,6 +21,10 @@
    "label": "Professor Birch's lab",
    "model": {"scene": "littleroot/birch_lab", "at": [3.5, 3.0]}
   },
+  "house.petalburg": {
+   "label": "Small Petalburg house",
+   "model": {"scene": "overworld/petalburg_house", "at": [2.0, 2.5]}
+  },
   "house.oldale": {
    "label": "Oldale house",
    "model": {"scene": "overworld/oldale_house", "at": [2.0, 2.5]}

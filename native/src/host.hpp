@@ -8,6 +8,7 @@
 #include <cstdint>
 #include <memory>
 #include <optional>
+#include <string>
 #include <vector>
 
 #include "controller.hpp"
@@ -25,6 +26,9 @@ struct FrameResult {
     std::vector<std::shared_ptr<Intent>> finished;
     const Intent* current = nullptr;
     uint32_t keys = 0;
+    /// Why the game can't go on (a read the bridge couldn't make), or empty. Once set, the
+    /// snapshot is the last good one and the host steps no further.
+    std::string error;
 };
 
 class Host {
@@ -34,7 +38,13 @@ public:
     static constexpr int MaxUnfinishedFrames = 30;
 
     /// Over a core it doesn't own. With check_rom, the ROM's game code must be the data's.
+    /// Doesn't throw: check error() before stepping.
     Host(Core& core, const Data& data, bool check_rom = true);
+
+    /// Why the game can't go on: the wrong game, a memory region the emulator lacks, or a
+    /// read the bridge couldn't make. Empty while all is well. Nothing in the host throws (the
+    /// web build can't catch exceptions), so this is how it stops.
+    const std::string& error() const { return error_; }
 
     Core& core() { return core_; }
     const Data& data() const { return data_; }
@@ -49,16 +59,19 @@ public:
     std::shared_ptr<Intent> submit(Intent intent, bool replace = true) { return controller_.submit(std::move(intent), replace); }
     void cancel(const std::string& reason = "cancelled") { controller_.cancel(reason); }
 
+    /// One frame. After an error, nothing: the result carries the error and the last snapshot.
     FrameResult step(std::optional<uint32_t> raw = std::nullopt);
 
     /// After the game's state was replaced (a savestate loaded): cancel what runs and read
-    /// the game afresh.
-    void reset(const std::string& reason = "state_loaded");
+    /// the game afresh. A state that reads well clears an earlier error. Returns error().
+    const std::string& reset(const std::string& reason = "state_loaded");
 
 private:
     /// continued: the game ran on from the current snapshot (a frame), rather than starting
     /// fresh. Returns whether the last snapshot was held over.
     bool refresh(bool continued = true);
+    /// Take the core's read error, if any, as the host's.
+    bool check_reads();
 
     Core& core_;
     const Data& data_;
@@ -68,6 +81,7 @@ private:
     std::shared_ptr<const MapGrid> grid_;
     int grid_version_ = 0;
     int unfinished_ = 0;
+    std::string error_;
 };
 
 }  // namespace emerald

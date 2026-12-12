@@ -11,6 +11,10 @@ extension, takes the ROM from the file dialog, boots Emerald to its main menu at
 far into the game, the 3D view and an in-game save surviving a reload have not been
 tried in a browser yet.
 
+There is no command line in a browser, so the page plays with the defaults: the 3D view in
+the portrait layout (view over the GBA screen) without the minimap. A wide window shows the
+portrait column centred; F3, F4 and F2 switch the view, the layout and the minimap.
+
 ## Build
 
 ```bash
@@ -47,6 +51,13 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
   from a file dropped on the page (`Window.files_dropped`). Its header's game code is
   checked against the game data, then it is stored as `user://rom.gba`, and the battery
   save is `user://rom.sav`. Picking a different ROM starts without the old save.
+- The player may also bring a battery save: "Load a save file" on the start screen (or a
+  `.sav`/`.srm` dropped on the page, alone or with the ROM). Its size is checked against the
+  GBA's save sizes (512 B to 128 KB, optionally with mGBA's 16-byte clock), and it replaces
+  `user://rom.sav` when the game starts, whether with a newly picked ROM or the stored one.
+- "Download your save" on the start screen, or F6 while playing, downloads `user://rom.sav`
+  (`JavaScriptBridge.download_buffer`), named after the picked ROM (`user://rom.name`). A desktop
+  release shows the same buttons, with file dialogs instead.
 - Saves persist because `user://` is IndexedDB-backed, but Godot only writes it through
   when its own `FileAccess` closes a written file. mGBA writes the save with plain file
   calls, so RomLauncher checks the save's modification time every second and, when it
@@ -79,19 +90,26 @@ preset's `html/head_include`). The launcher also shows each step of loading a RO
   `DISABLE_THREADING` removes it. If that error appears again, look for new TLS:
   `wasm-dis godot/bin/libgba3d_client.wasm | grep __tls_base` should find nothing.
 - **C++ exceptions don't work.** Godot's web templates are built without exception
-  support, so a `throw` in the side module aborts instead of being caught. The bridge
-  throws for a wrong ROM, which is why the launcher checks the game code itself. Other
-  throws (a bad savestate on F9, malformed JSON) would stop the page.
+  support, so a `throw` in the side module aborts instead of being caught. So the bridge
+  and the client return errors instead of throwing (see
+  [emerald-bridge.md](emerald-bridge.md#errors-are-values)): a wrong ROM, a failed read, a
+  bad savestate on F9 or a malformed asset file is an error the client shows. The launcher
+  still checks the game code itself, to say so before starting. Only the parsers of the
+  game data compiled into the library can throw, and `make test` runs them.
 - mGBA builds as C99 under Emscripten, where `strdup`/`strlcpy` need `_GNU_SOURCE`.
 
 ## Known gaps and next steps
 
-- Download size: about 135 MB uncompressed. The engine (`index.side.wasm`, 42 MB, 11 MB
-  gzipped) compresses well; the pack (`index.pck`, 90 MB) barely does, because it holds
-  the imported interior models and textures (`assets/interior` alone is 41 MB). Smaller
-  textures or web-specific import settings would help most.
-- No way yet to download or upload the battery save, or to use savestates (F5/F9 write
-  next to the ROM in `user://`, which is not flushed to IndexedDB).
-- No audio (the desktop client has none either).
+- Download size: about 45 MB uncompressed, 30 MB gzipped. The engine (`index.side.wasm`,
+  44 MB, 11 MB gzipped) compresses well; the pack (`index.pck`, 21 MB) barely does. The pack
+  was 90 MB while the models' 1024 px textures were imported at full size (each model also
+  has its own copy of a shared texture, such as the desk wood); they are now limited to 256 px,
+  which looks the same at the game's camera distance. Lossy WebP shrank them further but
+  showed blocks on plain walls. Loading assets per zone (resource packs fetched as the player
+  nears them) is possible but not worth it at this size.
+- No savestates: F5/F9 write next to the ROM in `user://`, which is not flushed to IndexedDB.
+- Sound plays through Godot's mixer in Stream mode (Web Audio samples can't be fed by a
+  generator); with no audio thread it mixes between frames, so its buffer is 0.25 s rather
+  than the desktop's 0.1 s. A browser starts it only after the first click, touch or key press.
 - Not tested on Firefox, Safari or a real phone (touch was checked in Chromium's phone
   emulation only).
