@@ -29,6 +29,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/game_window.*    shared by the game's windows: font, sizes, frame, a list of choices
   src/dialogue_box.*   the game's dialogue in the client's own message box
   src/start_menu.*     the game's start menu
+  src/list_menu.*      the other list menus over the field: multichoices, the PC's menus
   src/save_info_window.*  the save dialog's info window (location, player, badges, Pokédex, time)
   src/map_name_popup.*  the location's name, slid in at the top left on entering a map
   src/battle_transition_overlay.*  a battle transition's main effect over the stage (shader)
@@ -111,8 +112,7 @@ shape and colours of `graphics/fonts/down_arrow.png`. The last page waits withou
 the GBA. A yes/no menu gets its own box above
 it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sends `Choose`;
 the keyboard (Z, Space, 0-9) works as before. The yes/no box is a menu, so it has the menu
-frame, as on the GBA (see below). Multichoice menus don't have their options in
-the snapshot yet, so they stay on the GBA screen.
+frame, as on the GBA (see below). Other list menus get one too (see "Other menus" below).
 
 ### Window styles
 
@@ -160,6 +160,22 @@ the other items open (bag, party, Pokédex…) still shows on the GBA screen. Co
 while the field is rebuilt and then fades in with the menu already drawn (the snapshot keeps
 the menu through the fade), as on the GBA, rather than flashing the GBA screen and then the
 menu.
+
+## Other menus
+
+![The Pokémon Storage System's menu in 3D](godot-pc-menu.png)
+
+`ListMenu` draws every other list menu the game puts over the field while a script runs
+(`Snapshot.Menu` of any kind but `start` and `yesno`): a script's multichoice, such as "Which
+PC should be accessed?", and the PC's own menus, such as the Pokémon Storage System's (WITHDRAW,
+DEPOSIT, MOVE POKéMON, MOVE ITEMS, SEE YA!), the player's PC and its item storage. It lists the
+labels the bridge read with the game's cursor, in the menu frame, and stands where the game put
+its window (`Menu.Left`/`Top`, in GBA tiles), against the nearer edge, so it sits above the
+dialogue box as on the GBA. Where the game describes the option under the cursor in the message
+box, the description is the snapshot's text, so `DialogueBox` shows it and it changes as the
+cursor moves. The keyboard drives the game's own menu; clicking an item sends `Choose`. What an
+option opens (the storage boxes, the item list) is a screen of its own and still shows on the
+GBA screen.
 
 ## Map name pop-up
 

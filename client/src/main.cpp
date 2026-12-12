@@ -23,6 +23,7 @@
 #include "gba_screen.hpp"
 #include "hud.hpp"
 #include "intents.hpp"
+#include "list_menu.hpp"
 #include "map_name_popup.hpp"
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
@@ -135,6 +136,10 @@ void Gba3dMain::_ready() {
     start_menu->set_name("StartMenu");
     start_menu->session = session_;
     stage_->add_child(start_menu);
+    auto* list_menu = memnew(ListMenu);
+    list_menu->set_name("ListMenu");
+    list_menu->session = session_;
+    stage_->add_child(list_menu);
     auto* save_info = memnew(SaveInfoWindow);
     save_info->set_name("SaveInfo");
     save_info->session = session_;

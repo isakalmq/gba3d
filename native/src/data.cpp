@@ -13,7 +13,10 @@ Data Data::parse(std::string_view text) {
     Json root = Json::parse(text.begin(), text.end());
     Data d;
     d.game_code = root.at("game_code").get<std::string>();
-    for (auto& [name, v] : root.at("symbols").items()) d.sym[name] = v.at("addr").get<uint32_t>();
+    for (auto& [name, v] : root.at("symbols").items()) {
+        d.sym[name] = v.at("addr").get<uint32_t>();
+        d.sym_sizes[name] = v.value("size", 0u);
+    }
     for (auto& [name, v] : root.at("constants").items()) d.constants[name] = v.get<int>();
     for (auto& [name, v] : root.at("metatile_behaviors").items()) {
         int value = v.get<int>();
@@ -50,6 +53,12 @@ Data Data::parse(std::string_view text) {
 uint32_t Data::symbol(const std::string& name) const {
     auto it = sym.find(name);
     if (it == sym.end()) throw std::out_of_range("no symbol " + name);
+    return it->second;
+}
+
+uint32_t Data::sym_size(const std::string& name) const {
+    auto it = sym_sizes.find(name);
+    if (it == sym_sizes.end()) throw std::out_of_range("no symbol " + name);
     return it->second;
 }
 

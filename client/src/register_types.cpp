@@ -11,6 +11,7 @@
 #include "game_window.hpp"
 #include "gba_screen.hpp"
 #include "hud.hpp"
+#include "list_menu.hpp"
 #include "main.hpp"
 #include "map_name_popup.hpp"
 #include "map_view_2d.hpp"
@@ -31,6 +32,7 @@ void initialize(ModuleInitializationLevel level) {
     GDREGISTER_RUNTIME_CLASS(gba3d::GameWindow);
     GDREGISTER_RUNTIME_CLASS(gba3d::DialogueBox);
     GDREGISTER_RUNTIME_CLASS(gba3d::StartMenu);
+    GDREGISTER_RUNTIME_CLASS(gba3d::ListMenu);
     GDREGISTER_RUNTIME_CLASS(gba3d::SaveInfoWindow);
     GDREGISTER_RUNTIME_CLASS(gba3d::MapNamePopup);
     GDREGISTER_RUNTIME_CLASS(gba3d::BattleTransitionOverlay);
