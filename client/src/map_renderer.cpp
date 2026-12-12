@@ -77,7 +77,7 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
     rom_ = std::make_unique<RomImage>(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
     const Data& d = GameSession::game_data();
     reader_ = std::make_unique<GridReader>(d);
-    if (!arg("scale").empty()) scale_ = std::max(1.f, std::stof(arg("scale")));
+    if (!arg("scale").empty()) scale_ = std::max(1.f, static_cast<float>(String::utf8(arg("scale").c_str()).to_float()));
     for (const auto& v : split(arg("views").empty() ? "game,se,sw,ne,nw" : arg("views"))) {
         auto it = ViewYaws.find(v);
         if (it == ViewYaws.end()) {
@@ -142,11 +142,11 @@ void MapRenderer::_process(double) {
 void MapRenderer::start_map() {
     while (job_ < jobs_.size()) {
         const Job& j = jobs_[job_];
-        std::optional<MapGrid> grid;
-        try {
-            grid = reader_->load(*rom_, j.group, j.num);
-        } catch (const std::exception& e) {
-            UtilityFunctions::printerr(String::utf8((j.name + ": " + e.what()).c_str()));
+        std::optional<MapGrid> grid = reader_->load(*rom_, j.group, j.num);
+        if (!rom_->error().empty()) {
+            UtilityFunctions::printerr(String::utf8((j.name + ": " + rom_->error()).c_str()));
+            rom_->clear_error();
+            grid.reset();
         }
         if (grid) {
             world_->show_map(*grid, j.name);

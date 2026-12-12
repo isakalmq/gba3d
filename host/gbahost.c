@@ -40,12 +40,15 @@ static void quiet_log(struct mLogger* logger, int category, enum mLogLevel level
 
 static struct mLogger logger = { .log = quiet_log };
 
-// Open `rom`. If `save` is non-NULL, battery saves are read from and written to
-// that file (created if missing). Returns NULL on failure.
 struct gh* gh_open(const char* rom, const char* save) {
     mLogSetDefaultLogger(&logger);
     struct mCore* core = mCoreFind(rom);
-    if (!core || !core->init(core)) {
+    if (!core) {
+        return NULL;
+    }
+    if (!core->init(core)) {
+        // a failed init frees what it made but not the core itself (deinit would free it)
+        free(core);
         return NULL;
     }
     mCoreInitConfig(core, NULL);
@@ -59,15 +62,21 @@ struct gh* gh_open(const char* rom, const char* save) {
     core->setAudioBufferSize(core, 4096);
 
     if (!mCoreLoadFile(core, rom)) {
-        core->deinit(core);
-        free(h->video);
-        free(h);
+        gh_close(h);
         return NULL;
     }
     if (save) {
+        // The core owns the file once it has loaded it. A save that can't be opened or
+        // loaded fails the open: running on would lose what the player saves.
         struct VFile* vf = VFileOpen(save, O_CREAT | O_RDWR);
-        if (vf) {
-            core->loadSave(core, vf);
+        if (!vf) {
+            gh_close(h);
+            return NULL;
+        }
+        if (!core->loadSave(core, vf)) {
+            vf->close(vf);
+            gh_close(h);
+            return NULL;
         }
     }
     core->reset(core);
@@ -78,6 +87,7 @@ void gh_close(struct gh* h) {
     if (!h) {
         return;
     }
+    mCoreConfigDeinit(&h->core->config);
     h->core->deinit(h->core);
     free(h->video);
     free(h);

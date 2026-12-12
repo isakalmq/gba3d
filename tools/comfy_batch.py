@@ -6,7 +6,7 @@ Pixal3D/Trellis2 build a textured mesh from it).
 
     python tools/comfy_batch.py [NAME ...] [-s build/sprites] [-o build/comfy]
         [--server http://127.0.0.1:8188] [--workflow "pixel art to 3d"]
-        [--post] [--blender PATH] [--prompt-file FILE] [--seed N] [--force] [--dry-run]
+        [--prompt-file FILE] [--seed N] [--force] [--dry-run]
 
 NAME picks sheets by name from sheets.json (default: all of them). For each one the
 front-facing standing frame is cut out, scaled up with nearest-neighbour onto the
@@ -16,10 +16,6 @@ tools/comfy_notes.json maps a sheet name to a sentence about that sprite (hair, 
 that is appended to the prompt, for sprites the general prompt misreads.
 Each character's outputs (the redrawn image and the GLB) land in OUT/NAME/; characters
 whose folder already has a .glb are skipped unless --force.
-
---post then runs each downloaded GLB through tools/comfy_post.py in headless Blender (texture
-clean-up, 2k textures; see there), writing NAME_pp.glb beside the raw one. --blender (or
-$BLENDER) names the executable.
 
 The workflow is read from ComfyUI's saved workflows and turned into an API prompt by the
 ComfyUI frontend itself (tools/comfy/export_api.mjs, headless Chrome), so edits made in
@@ -33,7 +29,6 @@ from __future__ import annotations
 import argparse
 import io
 import json
-import os
 import subprocess
 import sys
 import time
@@ -133,13 +128,6 @@ def export_api(server: str, workflow: str, out: Path) -> dict:
     subprocess.run(["node", str(HERE / "comfy" / "export_api.mjs"), "--server", server,
                     "--workflow", workflow, str(out)], check=True)
     return json.loads(out.read_text())
-
-
-def post_process(blender: str, glb: Path, extra: list[str]) -> Path:
-    out = glb.with_name(glb.stem + "_pp.glb")
-    subprocess.run([blender, "-b", "-P", str(HERE / "comfy_post.py"), "--", str(glb), str(out), *extra],
-                   check=True, stdout=subprocess.DEVNULL)
-    return out
 
 
 def front_frame(sheet_dir: Path, s: dict) -> Image.Image:
@@ -261,9 +249,6 @@ def main() -> None:
     ap.add_argument("--cfg", type=float, help="cfg of the image model's sampler (workflow default 1, which ignores --negative)")
     ap.add_argument("--image-only", action="store_true", help="stop after the redrawn image, skip the 3D stages (for tuning the prompt)")
     ap.add_argument("--seed", type=int, help="override every sampler seed (default: the workflow's)")
-    ap.add_argument("--post", action="store_true", help="clean up each GLB's textures with Blender (tools/comfy_post.py)")
-    ap.add_argument("--post-args", default="", help='extra comfy_post.py options, e.g. "--faces 200000"')
-    ap.add_argument("--blender", default=os.environ.get("BLENDER", "blender"))
     ap.add_argument("--force", action="store_true", help="redo characters that already have a .glb")
     ap.add_argument("--dry-run", action="store_true", help="write the input images and job JSON, queue nothing")
     args = ap.parse_args()
@@ -321,11 +306,6 @@ def main() -> None:
         files = saved_files(entry)
         for f in files:
             (d / f["filename"]).write_bytes(comfy.view(f))
-        if args.post:
-            for f in files:
-                if f["filename"].endswith(".glb") and not f["filename"].endswith("_pp.glb"):
-                    out = post_process(args.blender, d / f["filename"], args.post_args.split())
-                    files.append({"filename": out.name})
         print(f"{name:28} done after {time.time() - t0:.0f}s: {', '.join(f['filename'] for f in files)}", flush=True)
     if failed:
         raise SystemExit(f"{len(failed)} failed: {', '.join(failed)}")

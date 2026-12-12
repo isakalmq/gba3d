@@ -29,7 +29,7 @@ bool is_map_load(const Symbols& s, uint32_t cb2) {
 
 std::string decode(Memory& mem, const Data& d, uint32_t addr, size_t n, size_t stop = SIZE_MAX) {
     auto raw = mem.bytes(addr, n);
-    return decode_text(raw.data(), raw.size(), d.charmap, stop);
+    return decode_text(raw.data(), raw.size(), d.charset, stop);
 }
 
 /// An object event. Jumping: its movement action is a two-tile jump (down a ledge) still
@@ -37,54 +37,61 @@ std::string decode(Memory& mem, const Data& d, uint32_t addr, size_t n, size_t s
 /// the second tile halfway through (InitJump, UpdateJumpAnim), so a view can't tell a jump
 /// from two steps by the coordinates alone.
 std::optional<ObjectInfo> read_object(Memory& mem, const Data& d, int slot) {
-    uint32_t b = d.symbols.gObjectEvents + static_cast<uint32_t>(slot * G::ObjectEventSize);
-    int b0 = mem.u8(b);
-    if ((b0 & 1) == 0) return std::nullopt;
-    int b1 = mem.u8(b + 1), b2 = mem.u8(b + 2);
-    int dirs = mem.u16(b + 0x18);
-    int gfx = mem.u8(b + 5);
-    bool held_active = bit(b0, 6), held_finished = bit(b0, 7), single_active = bit(b0, 1);
+    const Constants& c = d.consts;
+    uint32_t b = d.symbols.gObjectEvents + static_cast<uint32_t>(slot * c.OBJECT_EVENT_SIZE);
+    // the flags: active:1, singleMovementActive:1, ..., heldMovementActive:1 (bit 6),
+    // heldMovementFinished:1, ..., invisible:1 (bit 13), offScreen:1, ..., isPlayer:1 (bit 16)
+    uint32_t flags = mem.u32(b);
+    if (!bit(static_cast<int>(flags), 0)) return std::nullopt;
+    int dirs = mem.u16(b + static_cast<uint32_t>(c.OBJECT_EVENT_DIRECTIONS));
+    int gfx = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_GRAPHICS_ID));
+    bool held_active = (flags >> 6) & 1, held_finished = (flags >> 7) & 1, single_active = (flags >> 1) & 1;
     auto gn = d.gfx_names.find(gfx);
     ObjectInfo o;
     o.slot = slot;
-    o.local_id = mem.u8(b + 8);
+    o.local_id = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_LOCAL_ID));
     o.gfx_id = gfx;
     o.gfx = gn != d.gfx_names.end() ? gn->second : std::to_string(gfx);
-    o.x = mem.s16(b + 0x10) - G::MapOffset;
-    o.y = mem.s16(b + 0x12) - G::MapOffset;
-    o.prev_x = mem.s16(b + 0x14) - G::MapOffset;
-    o.prev_y = mem.s16(b + 0x16) - G::MapOffset;
-    o.elevation = mem.u8(b + 0xB) & 0xF;
-    o.facing = G::dir_from_byte(dirs & 0xF);
-    o.movement_dir = G::dir_from_byte((dirs >> 4) & 0xF);
-    o.movement_type = mem.u8(b + 6);
-    o.trainer_type = mem.u8(b + 7);
+    uint32_t at = b + static_cast<uint32_t>(c.OBJECT_EVENT_COORDS), prev = b + static_cast<uint32_t>(c.OBJECT_EVENT_PREVIOUS_COORDS);
+    o.x = mem.s16(at) - gen3::MapOffset;
+    o.y = mem.s16(at + 2) - gen3::MapOffset;
+    o.prev_x = mem.s16(prev) - gen3::MapOffset;
+    o.prev_y = mem.s16(prev + 2) - gen3::MapOffset;
+    o.elevation = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_ELEVATION)) & 0xF;
+    o.facing = dir_from_byte(dirs & 0xF);
+    o.movement_dir = dir_from_byte((dirs >> 4) & 0xF);
+    o.movement_type = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_MOVEMENT_TYPE));
+    o.trainer_type = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_TRAINER_TYPE));
     o.moving = (held_active && !held_finished) || single_active;
-    o.invisible = bit(b1, 5);
-    o.offscreen = bit(b1, 6);
-    o.is_player = bit(b2, 0);
-    int action = mem.u8(b + 0x1C);
+    o.invisible = (flags >> 13) & 1;
+    o.offscreen = (flags >> 14) & 1;
+    o.is_player = (flags >> 16) & 1;
+    int action = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_MOVEMENT_ACTION));
     o.jumping = held_active && !held_finished && d.ledge_jumps.contains(action);
     if (auto f = d.step_frames.find(action); held_active && !held_finished && f != d.step_frames.end()) o.step_frames = f->second;
     return o;
 }
 
+/// gTasks: struct Task, with the function at 0.
+int num_tasks(const Data& d) { return static_cast<int>(d.sizes.gTasks) / d.consts.TASK_SIZE; }
+
+uint32_t task_at(const Data& d, int i) { return d.symbols.gTasks + static_cast<uint32_t>(i * d.consts.TASK_SIZE); }
+
 std::vector<uint32_t> active_tasks(Memory& mem, const Data& d) {
     std::vector<uint32_t> out;
-    uint32_t tasks = d.symbols.gTasks;
-    for (int i = 0; i < G::NumTasks; i++) {
-        uint32_t b = tasks + static_cast<uint32_t>(i * G::TaskSize);
-        if (mem.u8(b + 4) != 0) out.push_back(mem.u32(b) & ~1u);
+    for (int i = 0, n = num_tasks(d); i < n; i++) {
+        uint32_t b = task_at(d, i);
+        if (mem.u8(b + static_cast<uint32_t>(d.consts.TASK_IS_ACTIVE)) != 0) out.push_back(mem.u32(b) & ~1u);
     }
     return out;
 }
 
 /// data[index] of the first active task running func, or nothing if none is running.
 std::optional<int> task_data(Memory& mem, const Data& d, uint32_t func, int index) {
-    uint32_t tasks = d.symbols.gTasks;
-    for (int i = 0; i < G::NumTasks; i++) {
-        uint32_t b = tasks + static_cast<uint32_t>(i * G::TaskSize);
-        if (mem.u8(b + 4) != 0 && (mem.u32(b) & ~1u) == func) return mem.s16(b + G::TaskData + static_cast<uint32_t>(index * 2));
+    for (int i = 0, n = num_tasks(d); i < n; i++) {
+        uint32_t b = task_at(d, i);
+        if (mem.u8(b + static_cast<uint32_t>(d.consts.TASK_IS_ACTIVE)) != 0 && (mem.u32(b) & ~1u) == func)
+            return mem.s16(b + static_cast<uint32_t>(d.consts.TASK_DATA + index * 2));
     }
     return std::nullopt;
 }
@@ -101,26 +108,26 @@ std::optional<TextInfo> read_printer_text(Memory& mem, const Data& d, uint32_t b
 std::optional<TextInfo> read_text(Memory& mem, const Data& d) {
     if (mem.u8(d.symbols.sFieldMessageBoxMode) == 0 && !dialogue_frame_shown(mem, d)) return std::nullopt;
     // field messages print gStringVar4 in window 0
-    return read_printer_text(mem, d, d.symbols.gStringVar4, 0x3E8, 0);
+    return read_printer_text(mem, d, d.symbols.gStringVar4, d.sizes.gStringVar4, 0);
 }
 
-/// The text in buf as the window's text printer (struct TextPrinter, 0x24 bytes each in
-/// sTextPrinters: the current character at +0, active at +0x1B, the render state at +0x1C) has
-/// printed it so far.
+/// The text in buf as the window's text printer (struct TextPrinter in sTextPrinters, the
+/// current character's address first) has printed it so far.
 std::optional<TextInfo> read_printer_text(Memory& mem, const Data& d, uint32_t buf, size_t size, int window) {
+    const Constants& c = d.consts;
     auto raw = mem.bytes(buf, size);
-    uint32_t printer = d.symbols.sTextPrinters + static_cast<uint32_t>(window * 0x24);
-    bool active = mem.u8(printer + 0x1B) != 0;
-    int state = mem.u8(printer + 0x1C);
+    uint32_t printer = d.symbols.sTextPrinters + static_cast<uint32_t>(window * c.TEXT_PRINTER_SIZE);
+    bool active = mem.u8(printer + static_cast<uint32_t>(c.TEXT_PRINTER_ACTIVE)) != 0;
+    int state = mem.u8(printer + static_cast<uint32_t>(c.TEXT_PRINTER_STATE));
     uint32_t cur = mem.u32(printer);
     TextInfo t;
-    t.full = decode_text(raw.data(), raw.size(), d.charmap);
-    t.shown = active && cur >= buf && cur < buf + raw.size() ? decode_text(raw.data(), raw.size(), d.charmap, cur - buf)
+    t.full = decode_text(raw.data(), raw.size(), d.charset);
+    t.shown = active && cur >= buf && cur < buf + raw.size() ? decode_text(raw.data(), raw.size(), d.charset, cur - buf)
                                                              : t.full;
     t.printing = active;
-    // RENDER_STATE_WAIT (1, a wait-for-button code), RENDER_STATE_CLEAR (2, after a page
-    // prompt) and RENDER_STATE_SCROLL_START (3, after a scroll prompt) all wait for A/B
-    t.waiting = active && (state == 1 || state == 2 || state == 3);
+    // RENDER_STATE_WAIT (a wait-for-button code), RENDER_STATE_CLEAR (after a page prompt)
+    // and RENDER_STATE_SCROLL_START (after a scroll prompt) all wait for A/B
+    t.waiting = active && (state == c.RENDER_STATE_WAIT || state == c.RENDER_STATE_CLEAR || state == c.RENDER_STATE_SCROLL_START);
     return t;
 }
 
@@ -134,10 +141,10 @@ std::optional<TextInfo> read_match_call(Memory& mem, const Data& d) {
     int step = task_data(mem, d, task, 0).value_or(-1);
     if (step < SlideIn || step > PrintMessage) return std::nullopt;
     int window = task_data(mem, d, task, 2).value_or(0);
-    if (window < 0 || window >= 32) return std::nullopt;
+    if (window < 0 || static_cast<uint32_t>(window) >= d.sizes.sTextPrinters / d.consts.TEXT_PRINTER_SIZE) return std::nullopt;
     std::optional<TextInfo> t =
-        step == PrintMessage ? read_printer_text(mem, d, d.symbols.gStringVar4, 0x3E8, window)
-                             : read_printer_text(mem, d, d.symbols.sText_PokenavCallEllipsis, d.sym_size("sText_PokenavCallEllipsis"), window);
+        step == PrintMessage ? read_printer_text(mem, d, d.symbols.gStringVar4, d.sizes.gStringVar4, window)
+                             : read_printer_text(mem, d, d.symbols.sText_PokenavCallEllipsis, d.sizes.sText_PokenavCallEllipsis, window);
     if (t) {
         t->kind = "call";
         if (step == SlideIn) t->shown.clear();   // readied, not printed yet
@@ -171,7 +178,10 @@ bool flag(Memory& mem, const Data& d, uint32_t sb1, int f) {
 /// map's region map section name (GetMapNameGeneric), the player's name, the badge flags set,
 /// the Pokédex's caught count once the player has one, and the play time.
 SaveInfo read_save_info(Memory& mem, const Data& d, uint32_t sb1, uint32_t sb2) {
-    auto L = [&](const char* n) { return d.save_info_labels.at(n); };
+    auto L = [&](const char* n) {   // all four are there: Data::parse checks
+        auto it = d.save_info_labels.find(n);
+        return it != d.save_info_labels.end() ? it->second : std::string(n);
+    };
     SaveInfo info;
     int sec = mem.u8(d.symbols.gMapHeader + d.consts.MAPHEADER_REGION_MAP_SECTION);
     info.location = static_cast<size_t>(sec) < d.map_sections.size() ? d.map_sections[sec] : "";
@@ -184,8 +194,8 @@ SaveInfo read_save_info(Memory& mem, const Data& d, uint32_t sb1, uint32_t sb2) 
         // copies of the seen bit agree with it
         uint32_t dex = sb2 + d.consts.SAVEBLOCK2_POKEDEX;
         int n = d.consts.NUM_DEX_FLAG_BYTES;
-        auto owned = mem.bytes(dex + 0x10, n);
-        auto seen = mem.bytes(dex + 0x44, n);
+        auto owned = mem.bytes(dex + static_cast<uint32_t>(d.consts.POKEDEX_OWNED), n);
+        auto seen = mem.bytes(dex + static_cast<uint32_t>(d.consts.POKEDEX_SEEN), n);
         auto seen1 = mem.bytes(sb1 + d.consts.SAVEBLOCK1_SEEN1, n);
         auto seen2 = mem.bytes(sb1 + d.consts.SAVEBLOCK1_SEEN2, n);
         auto caught = [&](int national) {
@@ -195,7 +205,7 @@ SaveInfo read_save_info(Memory& mem, const Data& d, uint32_t sb1, uint32_t sb2) 
             return (owned[i] & m) && (seen[i] & m) && (seen1[i] & m) && (seen2[i] & m);
         };
         int nat_var = d.consts.VAR_NATIONAL_DEX - 0x4000;
-        bool national = mem.u8(dex + 2) == d.consts.NATIONAL_DEX_MAGIC &&
+        bool national = mem.u8(dex + static_cast<uint32_t>(d.consts.POKEDEX_NATIONAL_MAGIC)) == d.consts.NATIONAL_DEX_MAGIC &&
                         mem.u16(sb1 + d.consts.SAVEBLOCK1_VARS + static_cast<uint32_t>(nat_var * 2)) == d.consts.NATIONAL_DEX_VAR_VALUE &&
                         flag(mem, d, sb1, d.consts.FLAG_SYS_NATIONAL_DEX);
         int count = 0;
@@ -215,21 +225,22 @@ SaveInfo read_save_info(Memory& mem, const Data& d, uint32_t sb1, uint32_t sb2) 
 
 /// Walking across a connection loads the next map in the middle of the overworld loop
 /// (CameraMove -> LoadMapFromCameraTransition) and moves every object by the same amount;
-/// gCamera (struct Camera: active:1, s32 x at +4, s32 y at +8) holds old minus new. Only a map
+/// gCamera (struct Camera: active:1, then s32 x and y) holds old minus new. Only a map
 /// change between two loaded snapshots is a connection: a warp always goes through the
 /// map-load callbacks, and gCamera.active stays set until the player next moves a tile.
 std::optional<MapShift> read_map_shift(Memory& mem, const Data& d, const Snapshot* prev, bool loaded, int group, int num) {
     if (!prev || !prev->map_loaded || !loaded || (prev->map_group == group && prev->map_num == num)) return std::nullopt;
     uint32_t cam = d.symbols.gCamera;
     if ((mem.u8(cam) & 1) == 0) return std::nullopt;
-    return MapShift{static_cast<int32_t>(0u - mem.u32(cam + 4)), static_cast<int32_t>(0u - mem.u32(cam + 8))};
+    return MapShift{static_cast<int32_t>(0u - mem.u32(cam + static_cast<uint32_t>(d.consts.CAMERA_X))),
+                    static_cast<int32_t>(0u - mem.u32(cam + static_cast<uint32_t>(d.consts.CAMERA_Y)))};
 }
 
 uint8_t channel(int v) { return static_cast<uint8_t>(v * 255 / 31); }
 
-/// The screen fade from gPaletteFade (struct PaletteFadeControl: u32 selected palettes; at +4
-/// a u16 of delayCounter:6, y:5, targetY:5; at +6 blendColor:15, active:1; at +8 mode in bits
-/// 8-9). A normal fade blends the selected palettes y/16 of the way to blendColor. A fade of
+/// The screen fade from gPaletteFade (struct PaletteFadeControl: u32 selected palettes first;
+/// a u16 of delayCounter:6, y:5, targetY:5; one of blendColor:15, active:1; mode in bits 8-9
+/// of another). A normal fade blends the selected palettes y/16 of the way to blendColor. A fade of
 /// the whole screen selects every background palette; when it reaches its target the game
 /// clears the selection but leaves the palettes at y until the next fade, so an empty
 /// selection still counts. While a map loads the screen is blank.
@@ -245,7 +256,10 @@ ScreenFade read_fade(Memory& mem, const Data& d, bool loaded, bool loading_map, 
     if (!loaded) return {};   // battles and menus: the client shows the GBA screen
     uint32_t a = d.symbols.gPaletteFade;
     uint32_t selected = mem.u32(a);
-    int y = (mem.u16(a + 4) >> 6) & 31, color = mem.u16(a + 6) & 0x7FFF, mode = (mem.u16(a + 8) >> 8) & 3;
+    const Constants& c = d.consts;
+    int y = (mem.u16(a + static_cast<uint32_t>(c.PALETTE_FADE_COUNTERS)) >> 6) & 31;
+    int color = mem.u16(a + static_cast<uint32_t>(c.PALETTE_FADE_COLOR)) & 0x7FFF;
+    int mode = (mem.u16(a + static_cast<uint32_t>(c.PALETTE_FADE_MODE)) >> 8) & 3;
     if (mode != 0 || y == 0 || (selected != 0 && (selected & 0xFFFF) != 0xFFFF)) return {};
     return {std::min(y, 16) / 16.0f, channel(color & 31), channel((color >> 5) & 31), channel((color >> 10) & 31)};
 }
@@ -254,13 +268,13 @@ ScreenFade read_fade(Memory& mem, const Data& d, bool loaded, bool loading_map, 
 /// write after each line: BG1-3's horizontal (Swirl, Slice) or vertical (Shuffle, Ripple)
 /// scroll, BLDY (WhiteBarsFade) or BG0's vertical scroll (FrontierLogoWave) from
 /// gScanlineEffectRegBuffers[1][VCOUNT]; BG0's horizontal scroll from sTransitionData's
-/// BG0HOFS_Lower (+0x18) above the middle line and BG0HOFS_Upper (+0x1A) below (Mugshots). The
+/// BG0HOFS_Lower above the middle line and BG0HOFS_Upper below (Mugshots). The
 /// rest of their work goes through HBlank DMA, which the video model reads itself.
 std::vector<HBlankWrite> hblank_writes(Memory& mem, const Data& d) {
     std::vector<HBlankWrite> out;
-    uint32_t cb = mem.u32(d.symbols.gMain + 0x10) & ~1u;
+    uint32_t cb = mem.u32(d.symbols.gMain + static_cast<uint32_t>(d.consts.MAIN_HBLANK_CALLBACK)) & ~1u;
     if (cb == 0) return out;
-    uint32_t buf = d.symbols.gScanlineEffectRegBuffers + 0x3C0 * 2;   // [1]
+    uint32_t buf = d.symbols.gScanlineEffectRegBuffers + d.sizes.gScanlineEffectRegBuffers / 2;   // [1] of 2
     auto all = [&](std::initializer_list<int> regs) {
         for (int line = 0; line < gba::Height - 1; line++) {
             uint16_t v = mem.u16(buf + static_cast<uint32_t>(2 * line));
@@ -275,7 +289,8 @@ std::vector<HBlankWrite> hblank_writes(Memory& mem, const Data& d) {
     else if (cb == d.symbols.HBlankCB_Mugshots) {
         uint32_t td = mem.u32(d.symbols.sTransitionData);
         if (!in_wram(td)) return out;
-        uint16_t lower = mem.u16(td + 0x18), upper = mem.u16(td + 0x1A);
+        uint16_t lower = mem.u16(td + static_cast<uint32_t>(d.consts.TRANSITION_DATA_BG0HOFS_LOWER));
+        uint16_t upper = mem.u16(td + static_cast<uint32_t>(d.consts.TRANSITION_DATA_BG0HOFS_UPPER));
         for (int line = 0; line < Height - 1; line++) out.push_back({line, BG0HOFS, line < Height / 2 ? lower : upper});
     }
     return out;
@@ -320,8 +335,9 @@ std::optional<MapPopup> read_map_popup(Memory& mem, const Data& d, const Snapsho
 /// bottom, a byte each). Indoors the banner slides across that band on BG0, so the band is
 /// the whole of it. The Pokémon is a sprite (data[15]) holding its species in data[0].
 std::optional<FieldMoveBanner> read_field_move_banner(Memory& mem, const Data& d) {
-    constexpr uint32_t Win0H = 0x04000040, Win0V = 0x04000044, SpriteSize = 0x44, SpriteData = 0x2E;
-    constexpr int Width = 240, Height = 160, MonSprite = 15, MaxSprites = 64;
+    constexpr uint32_t Win0H = 0x04000040, Win0V = 0x04000044;
+    constexpr int Width = gba::Width, Height = gba::Height, MonSprite = 15;
+    const Constants& c = d.consts;
     uint32_t outdoors = d.symbols.Task_FieldMoveShowMonOutdoors, indoors = d.symbols.Task_FieldMoveShowMonIndoors;
     auto mon = task_data(mem, d, outdoors, MonSprite);
     bool inside = !mon;
@@ -340,20 +356,19 @@ std::optional<FieldMoveBanner> read_field_move_banner(Memory& mem, const Data& d
         b.top = std::min(v >> 8, Height), b.bottom = std::min(v & 0xFF, Height);
         if (b.right <= b.left || b.bottom <= b.top) return std::nullopt;   // not drawn yet, or closed
     }
-    if (*mon >= 0 && *mon < MaxSprites)
-        b.species = mem.u16(d.symbols.gSprites + static_cast<uint32_t>(*mon) * SpriteSize + SpriteData);
+    if (*mon >= 0 && *mon < c.MAX_SPRITES)
+        b.species = mem.u16(d.symbols.gSprites + static_cast<uint32_t>(*mon * c.SPRITE_SIZE + c.SPRITE_DATA));
     return b;
 }
 
 /// Fly (src/field_effect.c): Task_FlyOut runs its steps (tState, data[0]) before the warp,
 /// Task_FlyIn after it. The bird is a sprite (gSprites[tBirdSpriteId], data[1]) from the step
 /// that lets it out of its ball (out: after bird_leave_ball) to the one that destroys it (in:
-/// wait_bird_return), positioned on the screen (x + x2, y + y2: struct Sprite at +0x20). While
+/// wait_bird_return), positioned on the screen (x + x2, y + y2 of struct Sprite). While
 /// it swoops with the player on it, SpriteCB_FlyBirdSwoopDown's sPlayerSpriteId (data[6]) is the
 /// player's sprite rather than MAX_SPRITES.
 std::optional<Fly> read_fly(Memory& mem, const Data& d) {
-    constexpr uint32_t SpriteSize = 0x44, SpriteCallback = 0x1C, SpriteX = 0x20, SpriteData = 0x2E, SpriteFlags = 0x3E;
-    constexpr int MaxSprites = 64;
+    const Constants& c = d.consts;
     uint32_t out = d.symbols.Task_FlyOut, in = d.symbols.Task_FlyIn;
     auto step = task_data(mem, d, out, 0);
     bool landing = !step;
@@ -369,25 +384,27 @@ std::optional<Fly> read_fly(Memory& mem, const Data& d) {
     auto index = [&](const char* name) { return static_cast<int>(std::find(names.begin(), names.end(), name) - names.begin()); };
     bool exists = landing ? *step > index("bird_swoop_down") && *step <= index("wait_bird_return")
                           : *step > index("bird_leave_ball");
-    if (exists && bird >= 0 && bird < MaxSprites) {
-        uint32_t sp = d.symbols.gSprites + static_cast<uint32_t>(bird) * SpriteSize;
-        uint8_t flags = mem.u8(sp + SpriteFlags);
+    if (exists && bird >= 0 && bird < c.MAX_SPRITES) {
+        uint32_t sp = d.symbols.gSprites + static_cast<uint32_t>(bird * c.SPRITE_SIZE);
+        uint32_t pos = sp + static_cast<uint32_t>(c.SPRITE_POS);
+        uint8_t flags = mem.u8(sp + static_cast<uint32_t>(c.SPRITE_FLAGS));
         bool in_use = flags & 1, invisible = flags & 4;
         if (in_use && !invisible) {
             f.bird = true;
-            f.bird_x = static_cast<float>(mem.s16(sp + SpriteX) + mem.s16(sp + SpriteX + 4) - d.consts.PLAYER_SCREEN_X) / 16.f;
-            f.bird_y = static_cast<float>(mem.s16(sp + SpriteX + 2) + mem.s16(sp + SpriteX + 6) - d.consts.PLAYER_SCREEN_Y) / 16.f;
-            f.rider = (mem.u32(sp + SpriteCallback) & ~1u) == d.symbols.SpriteCB_FlyBirdSwoopDown &&
-                      mem.s16(sp + SpriteData + 6 * 2) != MaxSprites;
+            f.bird_x = static_cast<float>(mem.s16(pos) + mem.s16(pos + 4) - c.PLAYER_SCREEN_X) / 16.f;
+            f.bird_y = static_cast<float>(mem.s16(pos + 2) + mem.s16(pos + 6) - c.PLAYER_SCREEN_Y) / 16.f;
+            f.rider = (mem.u32(sp + static_cast<uint32_t>(c.SPRITE_CALLBACK)) & ~1u) == d.symbols.SpriteCB_FlyBirdSwoopDown &&
+                      mem.s16(sp + static_cast<uint32_t>(c.SPRITE_DATA + 6 * 2)) != c.MAX_SPRITES;
         }
     }
     return f;
 }
 
 MenuInfo read_menu(Memory& mem, const Data& d, const char* kind, bool yes_no_items) {
-    uint32_t m = d.symbols.sMenu;
-    MenuInfo info{kind, static_cast<int8_t>(mem.u8(m + 2)), static_cast<int8_t>(mem.u8(m + 3)),
-                  static_cast<int8_t>(mem.u8(m + 4)), {}};
+    // cursorPos, minCursorPos, maxCursorPos: s8 each
+    uint32_t m = d.symbols.sMenu + static_cast<uint32_t>(d.consts.MENU_CURSOR_POS);
+    MenuInfo info{kind, static_cast<int8_t>(mem.u8(m)), static_cast<int8_t>(mem.u8(m + 1)),
+                  static_cast<int8_t>(mem.u8(m + 2)), {}};
     if (yes_no_items) info.items = d.yes_no;
     return info;
 }
@@ -415,13 +432,14 @@ std::string rom_text(Memory& mem, const Data& d, uint32_t addr) {
             i++;
         } else text.push_back(raw[i]);
     }
-    return decode_text(text.data(), text.size(), d.charmap);
+    return decode_text(text.data(), text.size(), d.charset);
 }
 
-/// The labels of `count` MenuActions (8 bytes each: the label's address, the callback) in a
-/// table at `table`, or of the entries `order` lists (u8 indices) when it is given. Tables of
-/// another stride (a label and a description) pass it.
-std::vector<std::string> menu_labels(Memory& mem, const Data& d, uint32_t table, int count, uint32_t order = 0, int stride = 8) {
+/// The labels of `count` MenuActions (the label's address, the callback) in a table at
+/// `table`, or of the entries `order` lists (u8 indices) when it is given. Tables of another
+/// stride (a label and a description) pass it.
+std::vector<std::string> menu_labels(Memory& mem, const Data& d, uint32_t table, int count, uint32_t order = 0, int stride = 0) {
+    if (stride <= 0) stride = d.consts.MENU_ACTION_SIZE;
     std::vector<std::string> out;
     for (int i = 0; i < std::clamp(count, 0, 16); i++) {
         int entry = order ? mem.u8(order + static_cast<uint32_t>(i)) : i;
@@ -432,8 +450,8 @@ std::vector<std::string> menu_labels(Memory& mem, const Data& d, uint32_t table,
 
 /// The window's inside, in tiles (gWindows[id].window: bg, tilemapLeft, tilemapTop, width, height).
 void read_window(Memory& mem, const Data& d, int window_id, MenuInfo& m) {
-    if (window_id < 0 || window_id >= 32) return;
-    uint32_t w = d.symbols.gWindows + static_cast<uint32_t>(window_id * 12);
+    if (window_id < 0 || static_cast<uint32_t>(window_id) >= d.sizes.gWindows / d.consts.WINDOW_SIZE) return;
+    uint32_t w = d.symbols.gWindows + static_cast<uint32_t>(window_id * d.consts.WINDOW_SIZE);
     if (mem.u8(w) == 0xFF) return;   // DUMMY_WIN_TEMPLATE: no window there
     m.left = mem.u8(w + 1);
     m.top = mem.u8(w + 2);
@@ -442,7 +460,7 @@ void read_window(Memory& mem, const Data& d, int window_id, MenuInfo& m) {
 }
 
 /// A script's multichoice (src/script_menu.c): the list is sMultichoiceLists[tMultichoiceId]
-/// (data[7]; struct MultichoiceListStruct: the MenuActions' address, then their count) in the
+/// (data[7]; struct MultichoiceListStruct: the MenuActions' address, and their count) in the
 /// window tWindowId (data[6]). The PC's list is filled by CreatePCMultichoice instead: the box
 /// owner's PC (Lanette's once the player has met her), the player's PC, the Hall of Fame once
 /// the game is clear, and LOG OFF. It writes the player's PC's name into gStringVar4 to print it,
@@ -461,9 +479,9 @@ MenuInfo read_multichoice(Memory& mem, const Data& d, uint32_t sb1, std::string&
             m.items.push_back(rom_text(mem, d, d.symbols.gText_HallOfFame));
         m.items.push_back(name(3));
         message = rom_text(mem, d, d.symbols.gText_WhichPCShouldBeAccessed);
-    } else if (id >= 0 && static_cast<uint32_t>(id) * 8 < d.sym_size("sMultichoiceLists")) {
-        uint32_t list = d.symbols.sMultichoiceLists + static_cast<uint32_t>(id * 8);
-        m.items = menu_labels(mem, d, mem.u32(list), mem.u8(list + 4));
+    } else if (int size = d.consts.MULTICHOICE_LIST_SIZE; id >= 0 && static_cast<uint32_t>(id * size) < d.sizes.sMultichoiceLists) {
+        uint32_t list = d.symbols.sMultichoiceLists + static_cast<uint32_t>(id * size);
+        m.items = menu_labels(mem, d, mem.u32(list), mem.u8(list + static_cast<uint32_t>(d.consts.MULTICHOICE_LIST_COUNT)));
     }
     read_window(mem, d, task_data(mem, d, task, 6).value_or(-1), m);
     return m;
@@ -477,13 +495,14 @@ std::optional<std::pair<MenuInfo, std::string>> read_pc_storage_menu(Memory& mem
     uint32_t task = d.symbols.Task_PCMainMenu;
     int state = task_data(mem, d, task, 0).value_or(-1);
     if (state != 2 && state != 3) return std::nullopt;   // handling input, or an option's error message
-    constexpr int Options = 5;
+    constexpr int Stride = 8;   // a label's address and a description's
+    const int Options = static_cast<int>(d.sizes.sMainMenuTexts) / Stride;
     uint32_t texts = d.symbols.sMainMenuTexts;
     MenuInfo m = read_menu(mem, d, "pc_storage", false);
-    m.items = menu_labels(mem, d, texts, Options);
+    m.items = menu_labels(mem, d, texts, Options, 0, Stride);
     read_window(mem, d, task_data(mem, d, task, 15).value_or(-1), m);
     int option = std::clamp(m.cursor, 0, Options - 1);
-    std::string message = rom_text(mem, d, mem.u32(texts + static_cast<uint32_t>(option * 8 + 4)));
+    std::string message = rom_text(mem, d, mem.u32(texts + static_cast<uint32_t>(option * Stride + 4)));
     if (state == 3) {   // STATE_ERROR_MSG: the option chosen (tInput, data[2]) can't be done
         int input = task_data(mem, d, task, 2).value_or(-1);
         message = rom_text(mem, d, (input == 0 ? d.symbols.gText_PartyFull : d.symbols.gText_JustOnePkmn));
@@ -508,7 +527,7 @@ std::optional<std::pair<MenuInfo, std::string>> read_player_pc_menu(Memory& mem,
     }
     if (auto window = task_data(mem, d, storage, 4)) {
         uint32_t actions = d.symbols.sItemStorage_MenuActions;
-        int count = static_cast<int>(d.sym_size("sItemStorage_MenuActions") / 8);
+        int count = static_cast<int>(d.sizes.sItemStorage_MenuActions) / d.consts.MENU_ACTION_SIZE;
         MenuInfo m = read_menu(mem, d, "item_storage", false);
         m.items = menu_labels(mem, d, actions, count);
         read_window(mem, d, *window, m);
@@ -556,10 +575,13 @@ std::string TextInfo::text_box(const std::string& shown, bool waiting, int lines
     return out;
 }
 
-bool frame_finished(Memory& mem, const Data& d) { return (mem.u16(d.symbols.gMain + 0x1C) & 1) == 0; }
+bool frame_finished(Memory& mem, const Data& d) {
+    // gMain.intrCheck: the VBlank bit stays set until the game's main loop waits for VBlank
+    return (mem.u16(d.symbols.gMain + static_cast<uint32_t>(d.consts.MAIN_INTR_CHECK)) & 1) == 0;
+}
 
 bool dialogue_frame_shown(Memory& mem, const Data& d) {
-    uint32_t map = mem.u32(d.symbols.sGpuBgConfigs2 + 4);
+    uint32_t map = mem.u32(d.symbols.sGpuBgConfigs2 + static_cast<uint32_t>(d.consts.BG_CONFIG2_TILEMAP));   // BG0's
     if (!in_wram(map)) return false;
     uint32_t at = map + static_cast<uint32_t>((d.consts.DLG_FRAME_CORNER_Y * 32 + d.consts.DLG_FRAME_CORNER_X) * 2);
     int tile = mem.u16(at) & 0x3FF;
@@ -567,7 +589,8 @@ bool dialogue_frame_shown(Memory& mem, const Data& d) {
 }
 
 Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapshot* prev) {
-    uint32_t cb2 = mem.u32(d.symbols.gMain + 4) & ~1u;
+    const Constants& c = d.consts;
+    uint32_t cb2 = mem.u32(d.symbols.gMain + static_cast<uint32_t>(c.MAIN_CALLBACK2)) & ~1u;
     auto tasks = active_tasks(mem, d);
     auto has_task = [&](uint32_t fn) { return std::find(tasks.begin(), tasks.end(), fn) != tasks.end(); };
     uint32_t sb1 = mem.u32(d.symbols.gSaveBlock1Ptr);
@@ -577,11 +600,11 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
     Snapshot s;
     s.frame = frame;
     s.window_frame = in_wram(sb2) ? (mem.u16(sb2 + d.consts.SAVEBLOCK2_OPTIONS) >> 3) & 0x1F : 0;
-    s.map_group = wram ? mem.u8(sb1 + 4) : 0;
-    s.map_num = wram ? mem.u8(sb1 + 5) : 0;
+    s.map_group = wram ? mem.u8(sb1 + static_cast<uint32_t>(c.SAVEBLOCK1_LOCATION)) : 0;
+    s.map_num = wram ? mem.u8(sb1 + static_cast<uint32_t>(c.SAVEBLOCK1_LOCATION + 1)) : 0;
     s.field_locked = mem.u8(d.symbols.sLockFieldControls) != 0;
-    s.script_running = mem.u8(d.symbols.sGlobalScriptContextStatus) != G::ScriptContextShutdown;
-    s.fading = bit(mem.u8(d.symbols.gPaletteFade + 7), 7);
+    s.script_running = mem.u8(d.symbols.sGlobalScriptContextStatus) != c.CONTEXT_SHUTDOWN;
+    s.fading = bit(mem.u16(d.symbols.gPaletteFade + static_cast<uint32_t>(c.PALETTE_FADE_COLOR)), 15);   // active
     bool in_overworld = cb2 == d.symbols.CB2_Overworld;
     bool loading_map = is_map_load(d.symbols, cb2);
     // A battle starting: BattleTransition_StartOnField runs the field on CB2_OverworldBasic and
@@ -603,14 +626,14 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
     bool field_shown = in_overworld || battle_intro || s.field_composite;
 
     if (field_shown || cb2 == d.symbols.BattleMainCB2) {
-        for (int slot = 0; slot < G::ObjectEventsCount; slot++)
+        for (int slot = 0, n = static_cast<int>(d.sizes.gObjectEvents) / c.OBJECT_EVENT_SIZE; slot < n; slot++)
             if (auto o = read_object(mem, d, slot)) s.objects.push_back(std::move(*o));
         uint32_t pa = d.symbols.gPlayerAvatar;
-        int pslot = mem.u8(pa + 5);
+        int pslot = mem.u8(pa + static_cast<uint32_t>(c.PLAYER_AVATAR_OBJECT_EVENT_ID));
         auto po = std::find_if(s.objects.begin(), s.objects.end(), [&](const ObjectInfo& o) { return o.slot == pslot; });
         if (po != s.objects.end() && po->is_player) {
-            int flags = mem.u8(pa);
-            uint32_t ob = d.symbols.gObjectEvents + static_cast<uint32_t>(pslot * G::ObjectEventSize);
+            int flags = mem.u8(pa + static_cast<uint32_t>(c.PLAYER_AVATAR_FLAGS));
+            uint32_t ob = d.symbols.gObjectEvents + static_cast<uint32_t>(pslot * c.OBJECT_EVENT_SIZE);
             int dash = d.consts.FLAG_SYS_B_DASH;
             PlayerInfo p;
             p.x = po->x;
@@ -618,15 +641,15 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
             p.elevation = po->elevation;
             p.facing = po->facing;
             p.flags = flags;
-            p.on_bike = (flags & (G::AvatarMachBike | G::AvatarAcroBike)) != 0;
-            p.surfing = (flags & G::AvatarSurfing) != 0;
-            p.moving = mem.u8(pa + 3) != 0;
-            p.turning = mem.u8(pa + 2) == 1;
-            p.behavior = mem.u8(ob + 0x1E);
+            p.on_bike = (flags & (c.PLAYER_AVATAR_FLAG_MACH_BIKE | c.PLAYER_AVATAR_FLAG_ACRO_BIKE)) != 0;
+            p.surfing = (flags & c.PLAYER_AVATAR_FLAG_SURFING) != 0;
+            p.moving = mem.u8(pa + static_cast<uint32_t>(c.PLAYER_AVATAR_TILE_TRANSITION_STATE)) != 0;
+            p.turning = mem.u8(pa + static_cast<uint32_t>(c.PLAYER_AVATAR_RUNNING_STATE)) == 1;   // TURN_DIRECTION
+            p.behavior = mem.u8(ob + static_cast<uint32_t>(c.OBJECT_EVENT_METATILE_BEHAVIOR));
             p.has_running_shoes = wram && flag(mem, d, sb1, dash);
             p.object_slot = pslot;
-            p.gender = mem.u8(pa + 7);
-            p.running = (flags & G::AvatarDash) != 0;
+            p.gender = mem.u8(pa + static_cast<uint32_t>(c.PLAYER_AVATAR_GENDER));
+            p.running = (flags & c.PLAYER_AVATAR_FLAG_DASH) != 0;
             s.player = p;
         }
     }
@@ -707,7 +730,7 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
     else s.mode = Mode::Screen;
 
     s.map_name = d.map_name(s.map_group, s.map_num);
-    s.map_layout_id = mem.u16(d.symbols.gMapHeader + 0x12);
+    s.map_layout_id = mem.u16(d.symbols.gMapHeader + static_cast<uint32_t>(c.MAPHEADER_MAP_LAYOUT_ID));
     for (uint32_t t : tasks) s.tasks.push_back(d.code_name(t));
     s.map_loaded = field_shown;
     s.map_shift = read_map_shift(mem, d, prev, field_shown, s.map_group, s.map_num);
@@ -773,7 +796,7 @@ std::string snapshot_json(const Snapshot& s) {
     j["fly"] = s.fly ? Json{{"phase", s.fly->phase}, {"step", s.fly->step}, {"bird", s.fly->bird}, {"birdX", s.fly->bird_x},
                             {"birdY", s.fly->bird_y}, {"rider", s.fly->rider}}
                      : Json(nullptr);
-    return j.dump();
+    return j.dump(-1, ' ', false, Json::error_handler_t::replace);   // never throws on bad UTF-8
 }
 
 }  // namespace emerald

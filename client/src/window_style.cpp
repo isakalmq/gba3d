@@ -4,7 +4,7 @@
 #include <cctype>
 #include <cmath>
 
-#include <nlohmann/json.hpp>
+#include "json_read.hpp"
 
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/style_box_flat.hpp>
@@ -92,33 +92,32 @@ WindowStyles WindowStyles::load(const std::string& game_code) {
         UtilityFunctions::push_warning("no window styles for ", game_code.c_str(), " (", path, ")");
         return ws;
     }
-    try {
-        auto f = nlohmann::json::parse(FileAccess::get_file_as_string(path).utf8().get_data());
-        ws.line_px = f.value("line_px", 16.f);
-        ws.frames = f.value("frames", 0);
-        ws.rule_[WindowKind::Dialogue] = f.value("dialogue", "frame");
-        ws.rule_[WindowKind::Menu] = f.value("menus", "frame");
-        ws.rule_[WindowKind::Call] = f.value("calls", ws.rule_[WindowKind::Dialogue]);
-        ws.map_popup_prefix_ = f.value("map_popup", "");
-        const auto styles = f.value("styles", nlohmann::json::object());
-        for (const auto& [name, s] : styles.items()) {
-            WindowStyle style;
-            style.name = name;
-            const auto bands = s.value("bands", nlohmann::json::array());
-            for (const auto& b : bands)
-                style.bands.push_back({hex(b.value("color", "000000")), b.value("side", 0.f), b.value("top", 0.f)});
-            style.page = hex(s.value("page", "ffffff"));
-            style.ink = hex(s.value("ink", "404040"));
-            style.shadow = hex(s.value("shadow", "d0d0d0"));
-            style.arrow = hex(s.value("arrow", "e00808"));
-            style.arrow_outline = hex(s.value("arrow_outline", "404040"));
-            style.has_icon = s.contains("icon");
-            style.icon = hex(s.value("icon", "ffc573"));
-            style.icon_outline = hex(s.value("icon_outline", "ac6229"));
-            ws.styles_[name] = std::move(style);
-        }
-    } catch (const nlohmann::json::exception& e) {
-        UtilityFunctions::push_error(path, ": ", e.what());
+    namespace J = json_read;
+    auto f = J::parse(FileAccess::get_file_as_string(path).utf8().get_data());
+    if (!f.is_object()) {
+        UtilityFunctions::push_error(path, ": not a JSON object");
+        return ws;
+    }
+    ws.line_px = J::number(f, "line_px", 16.f);
+    ws.frames = J::integer(f, "frames", 0);
+    ws.rule_[WindowKind::Dialogue] = J::string(f, "dialogue", "frame");
+    ws.rule_[WindowKind::Menu] = J::string(f, "menus", "frame");
+    ws.rule_[WindowKind::Call] = J::string(f, "calls", ws.rule_[WindowKind::Dialogue]);
+    ws.map_popup_prefix_ = J::string(f, "map_popup", "");
+    for (const auto& [name, s] : J::object(f, "styles").items()) {
+        WindowStyle style;
+        style.name = name;
+        for (const auto& b : J::array(s, "bands"))
+            style.bands.push_back({hex(J::string(b, "color", "000000")), J::number(b, "side", 0.f), J::number(b, "top", 0.f)});
+        style.page = hex(J::string(s, "page", "ffffff"));
+        style.ink = hex(J::string(s, "ink", "404040"));
+        style.shadow = hex(J::string(s, "shadow", "d0d0d0"));
+        style.arrow = hex(J::string(s, "arrow", "e00808"));
+        style.arrow_outline = hex(J::string(s, "arrow_outline", "404040"));
+        style.has_icon = s.is_object() && s.contains("icon");
+        style.icon = hex(J::string(s, "icon", "ffc573"));
+        style.icon_outline = hex(J::string(s, "icon_outline", "ac6229"));
+        ws.styles_[name] = std::move(style);
     }
     return ws;
 }

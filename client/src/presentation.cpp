@@ -4,7 +4,6 @@
 #include <cmath>
 #include <set>
 
-using godot::Vector2;
 using namespace emerald;
 
 namespace gba3d {
@@ -49,7 +48,7 @@ void Presentation::update(const Snapshot& s) {
     bool snap = stale_ || map_changed;
     if (!stale_ && map_changed && s.map_shift) {
         // same world, new coordinates: move the tracks along so steps in progress carry on
-        Vector2 d(s.map_shift->dx, s.map_shift->dy);
+        TileVec d(static_cast<float>(s.map_shift->dx), static_cast<float>(s.map_shift->dy));
         for (auto& [_, t] : tracks_) {
             t.from += d;
             t.to += d;
@@ -66,7 +65,7 @@ void Presentation::sync(const Snapshot& s, bool snap) {
     std::set<int> seen;
     for (const auto& o : s.objects) {
         seen.insert(o.slot);
-        Vector2 tile(o.x, o.y);
+        TileVec tile(static_cast<float>(o.x), static_cast<float>(o.y));
         auto it = tracks_.find(o.slot);
         if (it == tracks_.end() || it->second.gfx_id != o.gfx_id || it->second.local_id != o.local_id) {
             Track fresh;
@@ -84,7 +83,7 @@ void Presentation::sync(const Snapshot& s, bool snap) {
         t.visible = !o.invisible;
         if (t.game_tile != tile) {
             float dist = std::abs(tile.x - t.game_tile.x) + std::abs(tile.y - t.game_tile.y);
-            Vector2 was = t.game_tile;
+            TileVec was = t.game_tile;
             t.game_tile = tile;
             if (snap || dist > 2) {
                 t.from = t.to = tile;   // teleport / warp / map shift: snap, never animate

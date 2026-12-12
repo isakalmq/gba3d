@@ -13,7 +13,7 @@ extern "C" {
 struct gh;
 
 // Open `rom`. If `save` is non-NULL, battery saves are read from and written to that file
-// (created if missing). Returns NULL on failure.
+// (created if missing). Returns NULL on failure, also when the save can't be opened or loaded.
 struct gh* gh_open(const char* rom, const char* save);
 void gh_close(struct gh* h);
 
