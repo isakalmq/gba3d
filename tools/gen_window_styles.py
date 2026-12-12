@@ -94,6 +94,34 @@ def style(img: Image.Image, side_col: list[int], top_col: list[int], ink: str, s
     }
 
 
+def call_style(pokeemerald: Path, ink: str, shadow: str, arrow: tuple[str, str]) -> dict:
+    """The PokéNav's call window (src/match_call.c): its frame is graphics/pokenav/match_call/
+    window.png, 8 tiles (top-left corner, top edge, top-right, left edge, right edge, bottom-left,
+    bottom edge, bottom-right; DrawMatchCallTextBoxBorder_Internal), and its inside is colour 8
+    of that palette (FillWindowPixelBuffer with PIXEL_FILL(8)). At the left of the window the
+    PokéNav's icon spins (nav_icon.png): its body's colour and outline. The text has the
+    message box's colours."""
+    im = Image.open(pokeemerald / "graphics/pokenav/match_call/window.png")
+    px, pal = im.load(), im.getpalette()
+    side, top = runs([px[3 * 8 + x, 4] for x in range(8)]), runs([px[1 * 8 + 4, y] for y in range(8)])
+    icon = Image.open(pokeemerald / "graphics/pokenav/match_call/nav_icon.png")
+    ipx, ipal = icon.load(), icon.getpalette()
+    used = [ipx[x, y] for y in range(32) for x in range(32)]      # the first of its 8 frames
+    clear = max(set(used), key=used.count)             # the background around the icon
+    outline = next(i for i in used if i != clear)      # the first pixel in from the top is its edge
+    body = max({i for i in used if i not in (clear, outline)}, key=used.count)
+    return {
+        "bands": [{"color": hexcolor(pal, c), "side": s, "top": t} for c, s, t in merge(side, top)],
+        "page": hexcolor(pal, 8),
+        "ink": ink,
+        "shadow": shadow,
+        "arrow": arrow[0],
+        "arrow_outline": arrow[1],
+        "icon": hexcolor(ipal, body),
+        "icon_outline": hexcolor(ipal, outline),
+    }
+
+
 POPUP_THEMES = ["wood", "marble", "stone", "brick", "underwater", "stone2"]   # src/map_name_popup.c MAPPOPUP_THEME_*
 
 
@@ -152,6 +180,8 @@ def main() -> None:
     styles = {"message_box": style(mb, [px[lx + x, ly + 4] for x in range(8)] + [px[tx + 4, ty + 7]],
                                    [px[tx + 4, ty + y] for y in range(8)], ink, shadow, arrow)}
 
+    styles["match_call"] = call_style(args.pokeemerald, ink, shadow, arrow)
+
     # Frames 1-20 (sWindowFrames): 3x3 tiles, the middle tile is the window's inside.
     for n in range(1, FRAMES + 1):
         im = Image.open(gfx / f"{n}.png")
@@ -167,6 +197,7 @@ def main() -> None:
         "line_px": LINE_PX,
         "dialogue": "message_box",     # a style name, or "frame": the player's FRAME option
         "menus": "frame",
+        "calls": "match_call",         # a phone call's window (the PokéNav's)
         "frames": FRAMES,
         "map_popup": "map_popup_",     # the pop-up's style is this plus its theme
         "styles": styles,

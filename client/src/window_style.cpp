@@ -63,6 +63,9 @@ const WindowStyle& WindowStyle::plain() {
         Color::html("d5d5cd"),
         Color::html("e00808"),
         Color::html("3b3d45"),
+        false,
+        Color(),
+        Color(),
     };
     return s;
 }
@@ -95,6 +98,7 @@ WindowStyles WindowStyles::load(const std::string& game_code) {
         ws.frames = f.value("frames", 0);
         ws.rule_[WindowKind::Dialogue] = f.value("dialogue", "frame");
         ws.rule_[WindowKind::Menu] = f.value("menus", "frame");
+        ws.rule_[WindowKind::Call] = f.value("calls", ws.rule_[WindowKind::Dialogue]);
         ws.map_popup_prefix_ = f.value("map_popup", "");
         const auto styles = f.value("styles", nlohmann::json::object());
         for (const auto& [name, s] : styles.items()) {
@@ -108,6 +112,9 @@ WindowStyles WindowStyles::load(const std::string& game_code) {
             style.shadow = hex(s.value("shadow", "d0d0d0"));
             style.arrow = hex(s.value("arrow", "e00808"));
             style.arrow_outline = hex(s.value("arrow_outline", "404040"));
+            style.has_icon = s.contains("icon");
+            style.icon = hex(s.value("icon", "ffc573"));
+            style.icon_outline = hex(s.value("icon_outline", "ac6229"));
             ws.styles_[name] = std::move(style);
         }
     } catch (const nlohmann::json::exception& e) {

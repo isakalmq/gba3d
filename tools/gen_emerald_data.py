@@ -51,6 +51,9 @@ SYMBOLS = [
     "SaveConfirmInputCallback", "SaveOverwriteInputCallback",
     # BG tilemap buffers (src/bg.c struct BgConfig2: the buffer pointer at +4, 0x10 per BG)
     "sGpuBgConfigs2",
+    # a call on the PokéNav (src/match_call.c): ExecuteMatchCall slides its window in, prints
+    # sText_PokenavCallEllipsis, then the caller's message
+    "ExecuteMatchCall", "sText_PokenavCallEllipsis",
     # menus over the field that list MenuActions (struct MenuAction: the label's address, then
     # its callback), each with its cursor in sMenu and its window in gWindows (struct Window: a
     # WindowTemplate of bg, tilemapLeft, tilemapTop, width, height..., then the tile data):

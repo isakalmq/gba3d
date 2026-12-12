@@ -123,6 +123,16 @@ it with the cursor. Clicking the box sends `AdvanceText`, clicking YES or NO sen
 the keyboard (Z, Space, 0-9) works as before. The yes/no box is a menu, so it has the menu
 frame, as on the GBA (see below). Other list menus get one too (see "Other menus" below).
 
+### Calls
+
+![A call on the PokéNav in 3D](godot-call.png)
+
+A call on the PokéNav (Match Call: a trainer phoning in while the player walks) is text of
+kind `call` in the snapshot. `DialogueBox` draws it like a message, page by page as the game
+prints it, but in the call window's style (`calls` in the style file, `match_call` in Emerald:
+the PokéNav window's green frame), with the PokéNav's icon turning at its left where the GBA
+spins it. Clicking it or A advances it, and the last A hangs up.
+
 ### Window styles
 
 The frames are drawn smooth, as rounded bands, but their colours and band widths come from
@@ -135,8 +145,8 @@ decomp's `graphics/text_window/`:
 - `styles`: one per frame (`frame_1` ... `frame_20`) plus any fixed ones (`message_box`):
   bands from the outside in with their colour and width in GBA pixels on the side and
   top edges, the page colour, and the text and shadow colours and the down arrow's fill and outline.
-- `dialogue` and `menus`: which style each kind of window uses, a style name or `"frame"`
-  for the player's choice. In Emerald the dialogue box is always the message box frame
+- `dialogue`, `menus` and `calls`: which style each kind of window uses, a style name or
+  `"frame"` for the player's choice (a style with `icon` colours draws the phone's icon). In Emerald the dialogue box is always the message box frame
   (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);
   a game whose choice styles its dialogue box says `"dialogue": "frame"`.
 

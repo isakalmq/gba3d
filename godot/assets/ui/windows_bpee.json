@@ -3,6 +3,7 @@
  "line_px": 16,
  "dialogue": "message_box",
  "menus": "frame",
+ "calls": "match_call",
  "frames": 20,
  "map_popup": "map_popup_",
  "styles": {
@@ -29,6 +30,52 @@
    "shadow": "#d0d0c8",
    "arrow": "#e00808",
    "arrow_outline": "#606060"
+  },
+  "match_call": {
+   "bands": [
+    {
+     "color": "#b4ffd5",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#20de94",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#6aeeb4",
+     "side": 2,
+     "top": 2
+    },
+    {
+     "color": "#20de94",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#bd9400",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#c5c5cd",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#eeeee6",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#eee6ff",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#e00808",
+   "arrow_outline": "#606060",
+   "icon": "#ffc573",
+   "icon_outline": "#ac6229"
   },
   "frame_1": {
    "bands": [

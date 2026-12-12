@@ -157,6 +157,14 @@ buffer (`sGpuBgConfigs2[0].tilemap`) is one of the dialogue frame's tiles
 (`DLG_FRAME_TILE_FIRST`..`_END`). Without this the client's box vanished while the game's
 box still waited for A.
 
+A call on the PokéNav (`ExecuteMatchCall`, `src/match_call.c`) isn't in the message box: its
+window slides up from the bottom (step 3), prints "………………" and a page prompt
+(`sText_PokenavCallEllipsis`, step 4), then the caller's message from `gStringVar4` (step 5),
+waits for A or B and slides away. Both texts print in the call's own window (`tWindowId`,
+data[2]), so the bridge reads them through that window's text printer. Through steps 3-5
+`Snapshot::text` is the call, with `kind` "call" (otherwise "message"), and the mode is `SCRIPT`,
+so `advance_text` works on it.
+
 `Snapshot::window_frame` is the window frame the player chose in the options (0-based; in
 Emerald `optionsWindowFrameType`, "Type 1" to "Type 20", from `gSaveBlock2Ptr`). The client
 styles its windows with it.

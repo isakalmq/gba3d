@@ -47,6 +47,8 @@ the retail Pokémon Emerald (US) ROM's SHA-1. The ROM is never committed (`build
 The real-ROM tests (`native/tests/rom_tests.cpp`) use it, and fail without it; their first run plays a new game
 from boot to cache the states they start from in `build/rom-states`, which takes about half a
 minute. `make test TEST_ARGS=-ts=core,video,data` runs only the tests that need no ROM.
+Tests of late-game things (PokéNav calls, Fly) start from a finished game's battery save,
+`native/tests/saves/emerald_finished.sav`.
 
 Use your Godot command for `GODOT=` (e.g. `godot-4`). Without the `make godot` step,
 running from the terminal fails ("Cannot get class 'Gba3dMain'"), because Godot only

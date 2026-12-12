@@ -16,7 +16,7 @@
 
 namespace gba3d {
 
-enum class WindowKind { Dialogue, Menu };
+enum class WindowKind { Dialogue, Menu, Call };
 
 /// One frame's look: coloured bands from the outside in (widths in GBA pixels, on the
 /// left/right edges and on the top/bottom edges), the page inside, and the text colours.
@@ -31,6 +31,9 @@ struct WindowStyle {
     godot::Color page, ink, shadow;
     /// The "more text" arrow at a page prompt: its fill and outline.
     godot::Color arrow, arrow_outline;
+    /// A call's window shows the phone's icon at its left (has_icon): its body and outline.
+    bool has_icon = false;
+    godot::Color icon, icon_outline;
 
     /// The frame's thickness in GBA pixels (left/right, top/bottom).
     godot::Vector2 thickness() const;
