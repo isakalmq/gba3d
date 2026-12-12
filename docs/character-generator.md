@@ -27,6 +27,14 @@ change, so they are better built from parameters than from pictures.
 | MakeHuman / MPFB 2 | code GPL/AGPL, assets and exports CC0 | Realistic adult proportions and dense meshes; would need heavy decimation and restyling to look like a GBA sprite, and its export exception is tied to unmodified official builds |
 | Image to 3D (tried) | varies | Too heavy, inconsistent, poor textures |
 
+## Style
+
+A soft vinyl toy, after reference images Isak picked (Dec 2026): a big round head a little
+wider than tall, a short round body, stubby limbs with mitten hands, glossy 3D eyes (white,
+a dark pupil, a catchlight) and no mouth at rest, chunky hair with a clean fringe, matte
+pastel colours. Every part is a coarse cage of primitives; one level of Catmull-Clark
+subdivision makes it soft.
+
 ## How the proof of concept works
 
 `tools/blender/characters/generate.py` reads `recipes_bpee.json` and writes one GLB per
@@ -46,13 +54,13 @@ A recipe is named after the sprite's object graphics name and says:
 
 | Parameter | Values in the POC |
 |---|---|
-| build | child, teen, adult, woman, stout, elder (head size, shoulder and hip width, belly, limb thickness, stoop) |
-| hair | short, spiky, long, bob, ponytail, twintails, bun, afro, receding, swept, bald; colour; ties |
-| hat | beanie, cap, sunhat, band (with an optional bow) |
-| eyes | round, lashes, big, narrow, dot, closed; iris colour; glasses, blush, brows, beard |
-| top | tshirt, longsleeve, tank, dress; coat (lab coat) over it |
+| build | child, teen, adult, woman, stout, elder (head size, body width and depth, belly, limb thickness, leg length, cheeks, stoop) |
+| hair | short, spiky, swept, long, bob, ponytail, twintails, bun, afro, receding, bald; colour; part (left/right), dip (fringe point), sides, ties, clip |
+| hat | beanie, cap, sunhat, band, bow |
+| eyes | round, lashes, big, dot (3D); narrow, closed (drawn); pupil colour; glasses, blush, brows, beard |
+| top | tshirt, longsleeve, tank, dress; sleeves (none/short/long); hem stripes; a lab coat over it |
 | bottom | pants, shorts, skirt, longskirt |
-| colours | skin, hair, top, bottom, shoes, hat, accent (belt, ties), coat |
+| colours | skin, hair, top, bottom, shoes, hat, accent (belt, ties), clip, coat, pupils, glasses, hem stripes |
 
 - **Rig and animations.** The body is skinned to the rig of Quaternius's Ultimate Animated
   Character Pack, already in the project, and keeps its Idle, Walk, Run, Jump and SitDown
@@ -60,15 +68,29 @@ A recipe is named after the sprite's object graphics name and says:
   (feet for ledge jumps, hips for the bike), same clip names, no client changes. Weights
   are computed per part from the distance to the part's bones (two bones at most per
   vertex), so they are deterministic and need no manual painting.
-- **Budget.** 1,240 to 1,450 triangles, 9 materials, one 512x128 face texture, about 185 KB
-  per GLB (most of it the animation clips). The pack's own models are 3,200 triangles.
+- **Re-proportioned rig.** The pack's rig has long legs and narrow shoulders. Per build,
+  the generator shortens the legs (everything below the hips scaled by k towards the
+  ground, the upper body lowered to meet them) and moves the arm chains out, then scales
+  every location key in the clips by the same k, so the baked leg rotations still land the
+  feet where the clips put the foot bones. Walking and running look right in the renders;
+  the mesh is built on the pack's proportions and moved the same way.
+- **Hair and hats** are caps whose rim follows a hairline function (high over the
+  forehead, at the ears, low at the back, with a part or a point), and whose lip rolls in
+  under the rim, so the edge is a clean rounded line rather than an intersection.
+- **Budget.** 6,000 to 9,000 triangles after subdivision (1,500 to 2,100 for the cage,
+  `--subdiv 0`), up to 15 materials, one 512x128 face texture, about 390 KB per GLB (much
+  of it the animation clips). The pack's own models are 3,200 triangles; the image-to-3D
+  results were tens of thousands. The cage is a ready-made low LOD (for the web build or
+  crowds): same recipe, `--subdiv 0`.
 - **Materials** are named for what they are (Skin, Hair, Shirt, Pants, Shoes, Hat, Coat,
   Accent, Face), so a look can still recolour a generated model, the way the client
   recolours the pack's models now.
-- **Faces and expressions** are a texture atlas, not geometry: one cell each for neutral,
-  happy, surprised and angry, drawn in the recipe's eye style. A client switches
-  expression by moving the Face material's UV offset by a quarter per step (the POC only
-  shows this in renders; nothing in the game asks for an expression yet).
+- **Faces and expressions.** Round eyes are geometry. The front of the head carries an
+  opaque face texture in the skin colour: one cell each for neutral, happy, surprised and
+  angry, with the mouth, brows and blush (and the eyes, for the drawn styles). A client
+  switches expression by moving the Face material's UV offset by a quarter per step; the
+  game doesn't ask for expressions yet. Blinks and happy eyes for the 3D eyes would be
+  blend shapes (not done yet).
 - **In the game:** `--generated-characters` makes the 3D view use a generated model for
   every sprite that has one (and for the player), at the height its hand-made look gives.
   It is a switch for the proof of concept only.
@@ -84,13 +106,13 @@ godot --path godot -- --rom build/emerald.gba --3d --generated-characters
 
 ## Known issues in the POC
 
-- A lab coat over walking legs lets the trousers show through at the sides now and then;
-  the coat's lower half needs its own leg-following panels (front and back flaps).
-- The face decal is a planar projection on a sphere, so features near the side of the
-  head stretch. Fine for eyes and mouth; ear-level detail would need a proper UV.
-- Long hair is a single block down the back and doesn't sway.
-- Hats hide the hair under them by cutting it at the rim, so hair can't show out from
-  under the back of a cap yet.
+- Hair is smooth blobs: no strands, waves or locks like the reference images have (those
+  would be extra shapes per style, or a normal map).
+- The game's camera looks steeply down, so in game the head and hair are most of what
+  shows; the hair colour and shape carry a character more than the face does.
+- A lab coat or skirt over walking legs can let the legs poke through at the sides.
+- Long hair doesn't sway, and nothing is cloth-simulated.
+- 3D eyes don't blink or change with expressions yet.
 
 ## Plan
 

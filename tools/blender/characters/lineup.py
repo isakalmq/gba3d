@@ -31,6 +31,9 @@ POSE = opt("--pose", "Idle")
 FRAME = float(opt("--frame", "1"))
 EXPR = int(opt("--expression", "0"))
 VIEW = opt("--view", "front")
+STUDIO = "--studio" in argv
+if STUDIO:
+    argv.remove("--studio")
 RES = [int(x) for x in opt("--res", "1600x700").split("x")]
 SAMPLES = int(opt("--samples", "32"))
 HEIGHTS = dict((k, float(v)) for k, v in (kv.split("=") for kv in opt("--heights", "").split(",") if kv))
@@ -90,7 +93,7 @@ bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
 g = bpy.context.object
 gm = bpy.data.materials.new("ground")
 gm.use_nodes = True
-gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.17, 0.55, 0.38, 1)
+gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.72, 0.72, 0.72, 1) if STUDIO else (0.17, 0.55, 0.38, 1)
 gm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
 g.data.materials.append(gm)
 
@@ -100,22 +103,27 @@ sun.rotation_euler = (math.radians(40), 0, math.radians(-25))
 scene.collection.objects.link(sun)
 world = bpy.data.worlds.new("w")
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.75, 0.85, 1.0, 1)
-world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
+world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.8, 0.8, 0.8, 1) if STUDIO else (0.75, 0.85, 1.0, 1)
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 1.0 if STUDIO else 0.9
+if STUDIO:   # soft key light from the front left, like a product shot
+    sun.data.energy = 2.2
+    sun.data.angle = math.radians(25)
+    sun.rotation_euler = (math.radians(35), 0, math.radians(-30))
 scene.world = world
 
 cx = (x - gap) / 2
+tallest = max(HEIGHTS.values(), default=1.5)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 cam.data.type = "ORTHO"
 if VIEW == "game":   # roughly World3D's angle: from the south, looking down
     pitch = math.radians(50)
 else:
-    pitch = math.radians(78)
+    pitch = math.radians(84 if STUDIO else 78)
 cam.rotation_euler = (pitch, 0, 0)
 d = 20
-cam.location = (cx, -d * math.sin(pitch), 0.8 + d * math.cos(pitch))
-cam.data.ortho_scale = x + 0.1
+cam.location = (cx, -d * math.sin(pitch), max(0.8, (tallest + 0.1) / 2) + d * math.cos(pitch))
+cam.data.ortho_scale = max(x + 0.1, (tallest + 0.35) * RES[0] / RES[1])
 scene.camera = cam
 
 scene.render.engine = "CYCLES"
