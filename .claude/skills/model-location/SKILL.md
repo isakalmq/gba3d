@@ -1,6 +1,6 @@
 ---
 name: model-location
-description: Model a Pokémon map location (a room or interior) in 3D from a GBA screenshot, one Blender model per piece of furniture, each built by its own sub-agent and reviewed by the main loop, with generated textures and a review render for each piece. Use when the user gives a screenshot of a location and asks for it to be modelled.
+description: Model a Pokémon map location (a room or interior) in 3D from a GBA screenshot, one Blender model per piece of furniture, each built by its own sub-agent and reviewed by the main loop, with solid colours, optional textures and a review render for each piece. Use when the user gives a screenshot of a location and asks for it to be modelled.
 argument-hint: "<screenshot> [map name] [--parallel | --sequence] [extra instructions]"
 ---
 
@@ -26,9 +26,11 @@ sub-agents, reviews what they return, gives feedback, and assembles the result.
 - The main loop's job on each piece is to **verify it and send feedback** (see "Review
   loop"). It never just accepts a result.
 
-The tooling lives in `tools/blender/interior/`. Read its `README.md` first: it covers the
-layout, style, budget and conventions, and has a worked example (Brendan's room). Follow
-`AGENTS.md` too.
+Read [AGENTS.md](../../../AGENTS.md) and the [interior kit guide](../../../tools/blender/interior/README.md)
+for layout, style, budgets and the worked example. Carry the [architectural style](../../../tools/blender/overworld/README.md#architectural-style)
+indoors through consistent scale, rounded edges, coordinated colours and subtle
+shading. Use the room's own interaction tiles and proportions. For exteriors,
+follow [model-building](../model-building/SKILL.md).
 
 ## Inputs
 
@@ -37,7 +39,7 @@ From the arguments and the user's message:
 - **Screenshot:** a 240x160 GBA screen, or a larger capture of one. Required. If it is
   only attached to the message, save it to the scratchpad first (see "Images" below).
 - **Map name:** the decomp's name, e.g. `LittlerootTown_BrendansHouse_2F`. If it isn't
-  given, work it out from the screenshot and `bridge/data/bpee.json`, and say which one you
+  given, work it out from the screenshot and `native/data/bpee.json`, and say which one you
   picked.
 - **Mode:** `--sequence` (the default) or `--parallel`; see "Sequence or parallel" below.
   It only decides how many sub-agents run at once. Either way every new piece is modelled by
@@ -52,10 +54,8 @@ From the arguments and the user's message:
   - `blender --version`, which should be 4.5 LTS or newer. If it is missing, install the
     LTS build to /opt and link it to /usr/local/bin.
   - `python3 -c "import PIL, numpy"`.
-  - One cheap texgen call to check the OpenAI image API (for example `--quality low` at
-    1024x1024).
-- If the image API fails, tell the user and stop. In a Claude Code cloud session the
-  network proxy adds the key; read the environment docs if the call is refused.
+- Solid materials need no image service. If a texture is unavailable, continue
+  with the geometry, palette and review renders. Flag any missing artwork.
 
 ### 2. Read the screenshot
 
@@ -126,9 +126,10 @@ on its own. The main loop does not write these scripts or run the Blender builds
 The sub-agent's loop for its piece:
 
 1. Build it with `kit.py` and export it.
-2. Reuse or generate its textures with `texgen.py` (`gpt-image-2.6-flare`; the flare and
-   sunburst variants are the only 2.6 models), following "Keeping texture costs down". Pass the sprite crop as `--ref`, use `--tileable`
-   for repeating materials, and keep the `.json` beside each texture.
+2. Start with solid colours. When a pattern matters at gameplay zoom, reuse a
+   suitable texture or follow “Keeping texture costs down” below. For new images,
+   pass the crop as `--ref`, use `--tileable` for repeating materials and keep the
+   prompt JSON beside the texture.
 3. Render it with `preview.py` (`--wall` for pieces against or on a wall), and look at the
    sheet next to the sprite crop.
 4. Fix what doesn't match, and repeat. Do at least two rounds.
@@ -179,9 +180,8 @@ Fix the room file yourself; for a piece that is wrong, send feedback to its sub-
      intro, and later ones); walk into the room from one with `--intents "hold:…"`, or play
      there and press F5.
    - Take a headless screenshot as in `docs/godot-client.md` and compare it with the GBA
-     screenshot. If the colours are off, check the materials first; `WorldView3D`'s light
-     (`SunEnergy`, `AmbientEnergy` in `client/src/world_view_3d.cpp`) is shared by all rooms
-     and the outdoors.
+     screenshot. If the colours are off, check the materials first. See
+     `WorldLighting::set_room` in `client/src/world_lighting.cpp` for indoor lighting.
 
 If Godot is missing, install Godot 4.7.2 (the standard build).
 
@@ -214,14 +214,14 @@ mostly in retries, variants and medium/high quality. For each room:
 - **Reuse textures first.** Look in `tools/blender/interior/textures/` (each has its
   prompt beside it) before generating. Wood grain, plastic, fabric and plaster can be
   shared between pieces and recoloured with `kit.material(..., tint=...)`.
-- **Generate generic materials once**, at `--quality low` (texgen's default) and 1024x1024,
+- **If a new generic texture is needed, generate it once**, at `--quality low` (texgen's default) and 1024x1024,
   under a generic name (`wood_light.jpg`, not `desk_wood.jpg`), so later rooms reuse them.
 - **Medium or high quality only for art the player looks at**: a painting, a poster, a
   screen image. One image, no `--n` variants unless the user asks.
 - **Fix models, not textures.** When a piece looks wrong, change its shape and colours
   before generating new images. Don't regenerate a texture more than once without asking.
 - **Use plain colours where a texture wouldn't show**: small parts, metal, glossy plastic.
-- **Report the spend.** At the end, sum the room's lines in `textures/usage.jsonl` and tell
+- **If images were generated, report the spend.** At the end, sum the room's lines in `textures/usage.jsonl` and tell
   the user how many images were generated, and at what quality.
 
 ## Sequence or parallel
@@ -259,7 +259,9 @@ conversation, so include every path and fact it needs:
 >
 > Write `tools/blender/interior/pieces/<piece>.py` using `kit.py`. Follow the style,
 > budget and conventions in `tools/blender/interior/README.md`. The telling details to
-> keep from the sprite are `<...>`. Generate textures with `texgen.py`.
+> keep from the sprite are `<...>`. Match the room palette and bevels. Start with
+> solid colours. Only add restrained textures for details visible in the game view.
+> Leave cast shadows to the renderer.
 >
 > Render it with `preview.py --ref <crop> [--wall] --samples 32` into
 > `$SCRATCH/previews/<piece>/`, compare it with the sprite crop, and iterate at least twice.

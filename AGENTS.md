@@ -97,3 +97,16 @@ in mind when making design decisions:
 Third-party models are CC0 (Kenney, Quaternius); credit new ones in the README.
 Custom models such as Littleroot's house are built from code in `tools/blender/`.
 Change the script, not the exported files.
+
+### Modeling
+
+Use the [architectural style guide](tools/blender/overworld/README.md#architectural-style)
+for building proportions, bevels, palette, materials and lighting. Review at gameplay
+zoom with the player and neighbouring models visible.
+
+- **Outdoor buildings** — [model-building](.claude/skills/model-building/SKILL.md)
+  covers the Blender workflow, [metatile mapping](docs/objects.md) and in-game checks.
+- **Rooms and furniture** — [model-location](.claude/skills/model-location/SKILL.md)
+  covers screenshot analysis, interaction tiles and the [interior kit](tools/blender/interior/README.md).
+- **People** — use the [character generator guide](docs/character-generator.md)
+  for recipes, animation and sprite matching.

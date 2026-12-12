@@ -36,10 +36,49 @@ World3D's direction and a sky, so an unshaded horizontal surface comes out at ab
 sRGB colour. `--grid X,Y` lines the tiles up with the piece's own: `0,0` for a one-tile
 piece, `0,0.5` for the lab, `0.5,-0.15` for a tree.
 
+## Architectural style
+
+Follow the [building workflow](../../../.claude/skills/model-building/SKILL.md) for placement, export and review.
+
+Aim for a soft, colourful town where houses, shops and landmarks look built to the
+same scale. Keep each building's distinctive silhouette and colours from the original
+map. Judge detail by how it reads from the game camera. For example, the Petalburg
+small house has about 21,680 triangles and the Pokémon Center has about 1,240.
+These counts illustrate the current variation. Use the building budget below for new work. Petalburg exceeds it, so simplify
+repeated details when revising that house.
+
+- **Edges.** Round exposed corners so they catch a narrow highlight. Use similar
+  bevel widths on matching trim across buildings. Petalburg's two-segment bevel
+  of 0.012 tile is a starting point for small trim. Give larger forms softer edges.
+- **Roofs.** Give eaves a visible thickness and keep it consistent across similar
+  roofs. Use broad, evenly spaced shingle courses on tiled houses. Check the side
+  view for gaps and ridge caps hanging below the tiles. Keep smooth landmark roofs
+  recognisable with a rounded lip and a few clear seams.
+- **Openings.** Align the doorway with the map's entrance tile. For a small house,
+  start with a door roughly one tile wide and two high. Compare sill heights,
+  window proportions and frame widths with neighbouring houses. Keep doors and
+  windows nearly flush with the wall.
+- **Palette.** Reuse warm wall and wood tones, cool blue glass and muted slate
+  trim. Reserve stronger colours for roofs, doors and signs. Preserve the red
+  Center and blue Mart roofs so players can identify them at a glance.
+- **Overhangs.** Let the roof cast a soft shadow onto the upper wall. Check that
+  doors and signs remain legible in shade. Avoid painting a dark stripe into
+  the wall material, which would double the shadow under directional light.
+- **Surfaces.** Start with solid, mostly matte colours. Keep any texture broad
+  and low contrast. Remove grain, wear and tiny seams that shimmer or compete
+  with characters at gameplay zoom.
+
+Review the front and side with the player visible in the outdoor preview above.
+Then check the building beside its neighbours in Godot at the same zoom and
+lighting. Simplify details that disappear at that distance and spend geometry
+on the silhouette, entrances and roof edges first.
+
 ## How the game places them
 
-Not with a room file: `World3D` dresses the features `MapFeatures` finds in the map grid
-(`docs/godot-client.md`, "Nature props" and "Buildings").
+The [object mapping guide](../../../docs/objects.md) describes how `ObjectMap`
+matches Emerald metatile patterns in `native/data/objects_bpee.json` to the models
+and origins in `native/data/object_types.json`. Use those tables for outdoor
+buildings. Room files can stage an outdoor preview.
 
 | Model | Where | Origin |
 |---|---|---|
@@ -83,15 +122,15 @@ blender -b --factory-startup -P tools/blender/interior/room.py -- tools/blender/
 The lab block is metatiles 0x20C-0x24B of the Petalburg secondary tileset (columns 3-9, rows
 12-16 of `data/layouts/LittlerootTown/map.bin`), with the door at (7, 16), the sign at
 (6, 17) and the flower bed at (3-5, 17-18). The sandy patch at (7, 17), in front of the
-door, is metatile 0x201, which the game also puts in front of both houses; it is not
-modelled yet.
+door, is metatile 0x201, which the game also puts in front of both houses; keep it
+in the ground mapping, separate from the building mesh.
 
 ## Oldale Town
 
 Oldale's blocks (`data/layouts/OldaleTown/map.bin`): the Pokémon Center at columns 5-8,
 rows 13-16 (door (6, 16)), the Mart at 13-16, 3-6 (door (14, 6)), and two houses at 4-7,
 4-7 and 14-17, 13-16 (doors (5, 7) and (15, 16)). The Center and Mart blocks are the
-General tileset's, so `MapFeatures` finds them in every town by their middle rows (the
+General tileset's, so `ObjectMap` matches them by their middle rows (the
 roof row and bottom corners differ: Oldale's Center has Petalburg-tileset roof corners,
 Rustboro's and Fallarbor's their own). They are modelled shallower than their three
 building rows (Y -1.5 .. 1.0) with high eaves, like the lab, so that from the game camera
