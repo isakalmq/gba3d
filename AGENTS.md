@@ -28,7 +28,9 @@ The tests are in `native/tests`. The real-ROM tests (`rom_tests.cpp`, suite `rom
 `build/emerald.gba` or `EMERALD_ROM`, and fail when there is no ROM: run `make rom` first.
 They start from savestates `rom_states` reaches by playing a new game (`RomPlay`, in
 `rom.cpp`) and caches in `build/rom-states`; bump `rom_states::Version` when you change a
-route. The ROM and the states are never committed. The suites `core`, `video` and `data`
+route. The ROM and the states are never committed. Late-game tests (Match Call, Fly) start from a finished
+game instead, `rom_states::finished()`: the battery save `native/tests/saves/emerald_finished.sav`,
+which is committed (`EMERALD_FINISHED_SAVE` overrides it). The suites `core`, `video` and `data`
 need no ROM.
 
 ## Architecture rules
@@ -54,6 +56,9 @@ need no ROM.
   window styles, `godot/assets/ui/windows_bpee.json` (`tools/gen_window_styles.py`).
 - Window looks (dialogue box, menus) come from per-game style data, and which window
   follows the player's FRAME option is per game too. Don't hard-code frame colours in views.
+- The client also builds for the web (`docs/web.md`): keep `client/` and `native/` free of
+  threads and thread-local storage, and don't rely on catching C++ exceptions there (the web
+  build aborts on a throw).
 
 ## Long-term goal: other Pokémon games
 

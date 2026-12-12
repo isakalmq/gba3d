@@ -3,7 +3,9 @@
  "line_px": 16,
  "dialogue": "message_box",
  "menus": "frame",
+ "calls": "match_call",
  "frames": 20,
+ "map_popup": "map_popup_",
  "styles": {
   "message_box": {
    "bands": [
@@ -28,6 +30,52 @@
    "shadow": "#d0d0c8",
    "arrow": "#e00808",
    "arrow_outline": "#606060"
+  },
+  "match_call": {
+   "bands": [
+    {
+     "color": "#b4ffd5",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#20de94",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#6aeeb4",
+     "side": 2,
+     "top": 2
+    },
+    {
+     "color": "#20de94",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#bd9400",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#c5c5cd",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#eeeee6",
+     "side": 1,
+     "top": 1
+    }
+   ],
+   "page": "#eee6ff",
+   "ink": "#606060",
+   "shadow": "#d0d0c8",
+   "arrow": "#e00808",
+   "arrow_outline": "#606060",
+   "icon": "#ffc573",
+   "icon_outline": "#ac6229"
   },
   "frame_1": {
    "bands": [
@@ -823,6 +871,140 @@
    "shadow": "#d0d0c8",
    "arrow": "#e00808",
    "arrow_outline": "#606060"
+  },
+  "map_popup_wood": {
+   "bands": [
+    {
+     "color": "#5a5a7b",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#ffd5a4",
+     "side": 2,
+     "top": 2
+    }
+   ],
+   "page": "#e6ac7b",
+   "ink": "#ffffff",
+   "shadow": "#29315a",
+   "arrow": "#ffffff",
+   "arrow_outline": "#29315a"
+  },
+  "map_popup_marble": {
+   "bands": [
+    {
+     "color": "#626a41",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#cddeac",
+     "side": 2,
+     "top": 0
+    },
+    {
+     "color": "#bdcd9c",
+     "side": 3,
+     "top": 0
+    },
+    {
+     "color": "#cdd5ac",
+     "side": 1,
+     "top": 0
+    },
+    {
+     "color": "#eeffcd",
+     "side": 0,
+     "top": 2
+    }
+   ],
+   "page": "#bdcd9c",
+   "ink": "#ffffff",
+   "shadow": "#5a5a7b",
+   "arrow": "#ffffff",
+   "arrow_outline": "#5a5a7b"
+  },
+  "map_popup_stone": {
+   "bands": [
+    {
+     "color": "#5a5a7b",
+     "side": 2,
+     "top": 1
+    },
+    {
+     "color": "#eee6ee",
+     "side": 1,
+     "top": 4
+    }
+   ],
+   "page": "#bdb4c5",
+   "ink": "#ffffff",
+   "shadow": "#5a5a7b",
+   "arrow": "#ffffff",
+   "arrow_outline": "#5a5a7b"
+  },
+  "map_popup_brick": {
+   "bands": [
+    {
+     "color": "#5a5a7b",
+     "side": 1,
+     "top": 1
+    },
+    {
+     "color": "#ffa473",
+     "side": 1,
+     "top": 2
+    },
+    {
+     "color": "#ee8b52",
+     "side": 0,
+     "top": 1
+    }
+   ],
+   "page": "#cd8b62",
+   "ink": "#ffffff",
+   "shadow": "#5a5a7b",
+   "arrow": "#ffffff",
+   "arrow_outline": "#5a5a7b"
+  },
+  "map_popup_underwater": {
+   "bands": [
+    {
+     "color": "#397320",
+     "side": 2,
+     "top": 2
+    },
+    {
+     "color": "#bdeede",
+     "side": 1,
+     "top": 3
+    }
+   ],
+   "page": "#73decd",
+   "ink": "#ffffff",
+   "shadow": "#5a5a7b",
+   "arrow": "#ffffff",
+   "arrow_outline": "#5a5a7b"
+  },
+  "map_popup_stone2": {
+   "bands": [
+    {
+     "color": "#394a83",
+     "side": 2,
+     "top": 1
+    },
+    {
+     "color": "#b4deff",
+     "side": 1,
+     "top": 4
+    }
+   ],
+   "page": "#8bacd5",
+   "ink": "#eeffff",
+   "shadow": "#41417b",
+   "arrow": "#eeffff",
+   "arrow_outline": "#41417b"
   }
  }
 }

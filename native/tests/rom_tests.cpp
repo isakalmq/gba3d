@@ -4,7 +4,10 @@
 // Each test starts from a state reached by playing a new game (rom_states; the first run
 // builds and caches them, which takes a minute or two). Expected positions, sizes and texts
 // come from the pokeemerald decomp's map data, not from what the bridge reports.
+#include <array>
+#include <cmath>
 #include <algorithm>
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -376,6 +379,29 @@ TEST_CASE("running only where the game allows it") {
     play.walk_to(5, 7);
     play.face(keys::Right);
     CHECK(time_one_step(host, keys::B) == std::pair{16, false});
+}
+
+TEST_CASE("a step says how many frames it takes") {
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    play.walk_to(8, 11);
+    play.face(keys::Right);
+    // MOVEMENT_ACTION_PLAYER_RUN_* (MOVE_SPEED_FAST_1: sStepTimes 8), WALK_NORMAL_* (16)
+    for (auto [extra, frames] : {std::pair{keys::B, 8}, std::pair{0u, 16}}) {
+        std::vector<int> seen;
+        int x = pos(host).first;
+        for (int i = 0; i < 60 && seen.size() < 2; i++) {
+            host.step(keys::Right | extra);
+            if (pos(host).first != x) {
+                x = pos(host).first;
+                seen.push_back(player_object(host.s()).step_frames);
+            }
+        }
+        for (int i = 0; i < 30; i++) host.step(0);
+        CHECK(seen == std::vector<int>{frames, frames});
+        CHECK(player_object(host.s()).step_frames == 0);   // standing
+    }
 }
 
 TEST_CASE("walking north crosses the map connection") {
@@ -776,6 +802,130 @@ TEST_CASE("a ledge jump moves like the game, and only one way") {
 
 // -- Oldale -------------------------------------------------------------------------------------
 
+TEST_CASE("a call on the PokéNav is read as a call") {
+    // Match Call needs the PokéNav and trainers registered in it, hours into the game: the
+    // finished game has both. The game calls by itself (TryStartMatchCall) outdoors, on a
+    // step every so often, a third of the time.
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    REQUIRE(host.s().mode == Mode::Overworld);
+
+    // walk back and forth between two tiles with no encounters
+    auto quiet = [&](int x, int y) {
+        return defined_at(host.grid(), x, y) && collision_at(host.grid(), x, y) == 0 &&
+               !host.data().encounter.contains(behavior_at(host.grid(), x, y));
+    };
+    Pos a = pos(host), b = a;
+    for (auto [dx, dy] : {Pos{-1, 0}, Pos{1, 0}, Pos{0, -1}})
+        if (quiet(a.first + dx, a.second + dy)) {
+            b = {a.first + dx, a.second + dy};
+            break;
+        }
+    REQUIRE(b != a);
+    // a step's check comes once per ten minutes on the game's clock, so try each from the
+    // same moment, some frames later each time (the game draws a random number every frame)
+    auto start = host.save_state();
+    std::vector<std::shared_ptr<const Snapshot>> call;
+    for (int attempt = 0; attempt < 60 && call.empty(); attempt++) {
+        host.load_state(start);
+        for (int f = 0; f < attempt * 3; f++) host.step(0);
+        for (int step = 0; step < 12 && call.empty(); step++) {
+            Pos target = pos(host) == a ? b : a;
+            uint32_t key = target.first > pos(host).first    ? keys::Right
+                           : target.first < pos(host).first  ? keys::Left
+                           : target.second > pos(host).second ? keys::Down
+                                                              : keys::Up;
+            for (int f = 0; f < 24; f++) {
+                auto r = host.step(host.s().mode == Mode::Overworld ? key : 0);
+                if (r.snapshot->text && r.snapshot->text->kind == "call") {
+                    call.push_back(r.snapshot);
+                    break;
+                }
+            }
+        }
+    }
+    REQUIRE_FALSE(call.empty());
+    host.step(0);
+    // the "………………" first (sText_PokenavCallEllipsis), a character at a time, then a page prompt
+    for (int i = 0; i < 600 && host.s().text && host.s().text->full.starts_with("…"); i++) {
+        call.push_back(host.snapshot());
+        if (host.s().text->waiting) host.step(keys::A), host.step(0);
+        else host.step(0);
+    }
+    for (auto& s : call) {
+        CHECK(s->mode == Mode::Script);
+        REQUIRE(s->text);
+        CHECK(s->text->kind == "call");
+        CHECK(s->text->full == "………………\n\n");
+        CHECK(s->text->full.starts_with(s->text->shown));
+    }
+    CHECK(call.front()->text->shown.empty());
+    CHECK(std::any_of(call.begin(), call.end(), [](auto& s) { return s->text->waiting; }));
+    // then the caller's message, which waits for A at the end and the call hangs up
+    REQUIRE(host.s().text);
+    CHECK(host.s().text->kind == "call");
+    // SelectMatchCallMessage's for whichever registered trainer called: some words of its own
+    CHECK(host.s().text->full.size() > 20);
+    CHECK(host.s().text->full != "………………\n\n");
+    CHECK(host.s().mode == Mode::Script);
+    auto hang_up = host.run_intent(Intent::advance_text(true), 3000);
+    CHECK(hang_up->status == IntentStatus::Done);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->mode == Mode::Overworld; }, 300));
+    CHECK_FALSE(host.s().text);
+}
+
+TEST_CASE("entering a map slides its name in and out at the top") {
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    CHECK_FALSE(host.s().map_popup);
+    play.walk_to(10, 0);
+    // walking across the connection: Route 101's name (region_map_sections.json), on wood
+    // (sMapSectionToThemeId), slid down 2 of 40 pixels a frame, held, and slid back up
+    std::vector<std::optional<MapPopup>> seen;
+    bool crossed = false;
+    for (int i = 0; i < 400; i++) {
+        host.step(crossed ? 0 : keys::Up);
+        crossed |= host.s().map_name == "ROUTE101";
+        if (crossed) seen.push_back(host.s().map_popup);
+    }
+    REQUIRE(crossed);
+    auto first = std::find_if(seen.begin(), seen.end(), [](auto& p) { return p.has_value(); });
+    REQUIRE(first != seen.end());
+    auto end = std::find_if(first, seen.end(), [](auto& p) { return !p.has_value(); });
+    REQUIRE(end != seen.end());   // gone again before the frames ran out
+    CHECK(std::none_of(end, seen.end(), [](auto& p) { return p.has_value(); }));
+    std::vector<float> shown;
+    for (auto it = first; it != end; ++it) {
+        CHECK((*it)->name == "ROUTE 101");
+        CHECK((*it)->theme == "wood");
+        shown.push_back((*it)->shown);
+    }
+    auto top = std::max_element(shown.begin(), shown.end());
+    CHECK(*top == doctest::Approx(1.0));
+    CHECK(std::is_sorted(shown.begin(), top + 1));
+    CHECK(std::is_sorted(top, shown.end(), std::greater<float>()));
+    CHECK(shown.front() == 0.f);   // printed, still above the screen
+    CHECK(shown.back() <= doctest::Approx(2 / 40.0));
+    auto held = std::count_if(shown.begin(), shown.end(), [](float f) { return f == 1.f; });
+    CHECK(held >= 120);   // STATE_WAIT: two seconds
+    CHECK(held <= 122);
+    auto sliding = std::count_if(shown.begin(), shown.end(), [](float f) { return f > 0 && f < 1; });
+    CHECK(sliding == 2 * 19);   // 2 pixels a frame, in and out
+
+    // a building with show_map_name false has none; coming back out names the town
+    play.cross(keys::Up, "OLDALE_TOWN");
+    play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
+    bool popup = false;
+    for (int i = 0; i < 200; i++) popup |= host.step().snapshot->map_popup.has_value();
+    CHECK_FALSE(popup);
+    play.warp(7, 8, keys::Down, "OLDALE_TOWN");
+    std::string name;
+    for (int i = 0; i < 200 && name.empty(); i++)
+        if (auto& p = host.step().snapshot->map_popup) name = p->name;
+    CHECK(name == "OLDALE TOWN");
+}
+
 TEST_CASE("map features find Oldale's buildings") {
     auto hp = open(State::RunningShoes);
     auto& host = *hp;
@@ -804,6 +954,78 @@ TEST_CASE("the Pokémon Center has its own room") {
     CHECK(collision_at(host.grid(), 7, 3) == 1);   // the counter
 }
 
+TEST_CASE("the PC's menus are read with their labels") {
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay play(host);
+    play.cross(keys::Up, "ROUTE101");
+    play.cross(keys::Up, "OLDALE_TOWN");
+    play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
+    // the PC is the counter tile with MB_PC (the layout's metatile)
+    std::optional<Pos> pc;
+    for (int y = 0; y < 9 && !pc; y++)
+        for (int x = 0; x < 14 && !pc; x++)
+            if (behavior_at(host.grid(), x, y) == host.data().behavior("MB_PC")) pc = Pos{x, y};
+    REQUIRE(pc);
+    play.walk_to(pc->first, pc->second + 1);
+    auto use = host.run_intent(Intent::interact_at(pc->first, pc->second));
+    REQUIRE(use->status == IntentStatus::Done);
+    auto text_until_menu = [&](const std::string& kind) {
+        host.run_intent(Intent::advance_text(true));
+        REQUIRE(host.run_until([&](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == kind; }, 300));
+        for (int i = 0; i < 10; i++) host.step();   // let the menu take input
+        return *host.s().menu;
+    };
+    auto check_window = [](const MenuInfo& m) {
+        CHECK(m.left >= 0);
+        CHECK(m.top >= 0);
+        CHECK(m.left + m.width <= 30);
+        CHECK(m.top + m.height <= 20);
+        CHECK(m.height == 2 * static_cast<int>(m.items.size()));   // a line is 2 tiles
+    };
+    std::string player = player_name(host);
+
+    // "Which PC should be accessed?" (data/scripts/pc.inc), CreatePCMultichoice's list
+    auto which = text_until_menu("multichoice");
+    CHECK(which.items == std::vector<std::string>{"SOMEONE’S PC", player + "’s PC", "LOG OFF"});
+    CHECK(which.left == 1);   // CreateWindowFromRect(0, 0, ...): the inside starts a tile in
+    CHECK(which.top == 1);
+    REQUIRE(host.s().text);   // the question, though the menu put the player's PC's name in gStringVar4
+    CHECK(host.s().text->full == "Which PC should be accessed?");
+    check_window(which);
+
+    // the Pokémon Storage System: sMainMenuTexts, and the option under the cursor described
+    REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
+    auto storage = text_until_menu("pc_storage");
+    CHECK(storage.items ==
+          std::vector<std::string>{"WITHDRAW POKéMON", "DEPOSIT POKéMON", "MOVE POKéMON", "MOVE ITEMS", "SEE YA!"});
+    CHECK(storage.cursor == 0);
+    check_window(storage);
+    REQUIRE(host.s().text);
+    CHECK(host.s().text->full == "Move POKéMON stored in BOXES to\nyour party.");
+    CHECK(host.s().mode == Mode::Script);
+    for (int i = 0; i < 3; i++) host.step(keys::Down);
+    for (int i = 0; i < 10; i++) host.step(0);
+    CHECK(host.s().menu->cursor == 1);
+    CHECK(host.s().text->full == "Store POKéMON in your party in BOXES.");
+
+    // SEE YA! goes back to the PC list; the player's PC has its own menu, then item storage
+    REQUIRE(host.run_intent(Intent::choose(4))->status == IntentStatus::Done);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "multichoice"; }, 300));
+    for (int i = 0; i < 10; i++) host.step();
+    REQUIRE(host.run_intent(Intent::choose(1))->status == IntentStatus::Done);
+    auto player_pc = text_until_menu("player_pc");
+    CHECK(player_pc.items == std::vector<std::string>{"ITEM STORAGE", "MAILBOX", "TURN OFF"});   // sPlayerPC_OptionOrder
+    check_window(player_pc);
+    REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
+    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "item_storage"; }, 300));
+    auto items = *host.s().menu;
+    CHECK(items.items == std::vector<std::string>{"WITHDRAW ITEM", "DEPOSIT ITEM", "TOSS ITEM", "CANCEL"});
+    check_window(items);
+    REQUIRE(host.s().text);
+    CHECK(host.s().text->full == "Take out items from the PC.");
+}
+
 TEST_CASE("the Mart has its own room") {
     auto hp = open(State::RunningShoes);
     auto& host = *hp;
@@ -816,4 +1038,164 @@ TEST_CASE("the Mart has its own room") {
     CHECK(std::any_of(host.s().objects.begin(), host.s().objects.end(), [](auto& o) { return o.gfx == "MART_EMPLOYEE"; }));
 }
 
+}
+
+namespace {
+
+/// The moves of the Pokémon in a party slot (0 for an empty one). struct Pokemon (100 bytes):
+/// personality and OT id, then 48 bytes of four 12-byte substructs, XORed with
+/// personality ^ otId and in an order chosen by personality % 24; the attacks are the moves
+/// (include/pokemon.h, src/pokemon.c GetSubstruct).
+std::array<int, 4> party_moves(GameHost& host, int slot) {
+    static const char* orders[24] = {"GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
+                                     "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG", "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"};
+    auto& c = host.core();
+    uint32_t m = host.data().symbol("gPlayerParty") + static_cast<uint32_t>(slot * 100);
+    uint32_t pid = c.u32(m), key = pid ^ c.u32(m + 4);
+    if (!pid) return {};
+    auto attacks = m + 0x20 + static_cast<uint32_t>(std::string(orders[pid % 24]).find('A') * 12);
+    uint32_t w0 = c.u32(attacks) ^ key, w1 = c.u32(attacks + 4) ^ key;
+    return {int(w0 & 0xFFFF), int(w0 >> 16), int(w1 & 0xFFFF), int(w1 >> 16)};
+}
+
+/// The species of the Pokémon in a party slot: the first u16 of its growth substruct.
+int party_species(GameHost& host, int slot) {
+    static const char* orders[24] = {"GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
+                                     "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG", "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"};
+    auto& c = host.core();
+    uint32_t m = host.data().symbol("gPlayerParty") + static_cast<uint32_t>(slot * 100);
+    uint32_t pid = c.u32(m), key = pid ^ c.u32(m + 4);
+    auto growth = m + 0x20 + static_cast<uint32_t>(std::string(orders[pid % 24]).find('G') * 12);
+    return static_cast<int>((c.u32(growth) ^ key) & 0xFFFF);
+}
+
+}  // namespace
+
+TEST_CASE("flying takes off on a bird and lands with it") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    std::string from = host.s().map_name;
+
+    // the party menu (the start menu's POKéMON), the Pokémon that knows FLY (include/constants/
+    // moves.h: MOVE_FLY 19), and FLY in its menu: SUMMARY first, then its field moves in the
+    // order it knows them (SetPartyMonFieldSelectionActions; src/party_menu.c sFieldMoves)
+    constexpr int Fly = 19;
+    const std::set<int> field_moves{15, 148, 249, 70, 57, 19, 291, 127, 100, 91, 290, 208, 135, 230};
+    int slot = -1, item = 1;
+    for (int i = 0; i < 6 && slot < 0; i++) {
+        auto moves = party_moves(host, i);
+        if (std::find(moves.begin(), moves.end(), Fly) == moves.end()) continue;
+        slot = i;
+        for (int m : moves) {
+            if (m == Fly) break;
+            item += field_moves.count(m);
+        }
+    }
+    REQUIRE(slot >= 0);
+    auto tap = [&](uint32_t key) {
+        for (int i = 0; i < 4; i++) host.step(key);
+        for (int i = 0; i < 4; i++) host.step(0);
+    };
+    auto wait_for = [&](const std::string& screen) {
+        return host.run_until([&](const FrameResult& r) { return r.snapshot->screen == screen; }, 600).has_value();
+    };
+    open_start_menu(host);
+    REQUIRE(host.s().menu->items[1] == "POKéMON");
+    host.run_intent(Intent::choose(1));
+    REQUIRE(wait_for("CB2_UpdatePartyMenu"));
+    for (int i = 0; i < 40; i++) host.step(0);
+    for (int i = 0; i < slot; i++) tap(keys::Down);
+    tap(keys::A);
+    for (int i = 0; i < 20; i++) host.step(0);
+    for (int i = 0; i < item; i++) tap(keys::Down);
+    tap(keys::A);
+    REQUIRE(wait_for("CB2_FlyMap"));
+    for (int i = 0; i < 60; i++) host.step(0);
+    // up the map until a place the player has been to, and fly there
+    for (int t = 0; t < 12 && host.s().screen == "CB2_FlyMap"; t++) {
+        tap(keys::Up);
+        tap(keys::A);
+        for (int i = 0; i < 4 && host.s().screen == "CB2_FlyMap"; i++) host.step(0);
+    }
+    REQUIRE(host.s().screen != "CB2_FlyMap");
+
+    std::vector<std::shared_ptr<const Snapshot>> out, in;
+    std::string to;
+    for (int f = 0; f < 1200 && !(to.size() && host.s().mode == Mode::Overworld && !host.s().fly); f++) {
+        auto r = host.step(0);
+        if (!r.snapshot->fly) continue;
+        (r.snapshot->fly->phase == "out" ? out : in).push_back(r.snapshot);
+        if (r.snapshot->fly->phase == "in") to = r.snapshot->map_name;
+    }
+    REQUIRE(out.size() > 0);
+    REQUIRE(in.size() > 0);
+    CHECK(out.front()->map_name == from);
+    CHECK(to != from);
+    CHECK(host.s().map_name == to);
+    CHECK(host.s().mode == Mode::Overworld);
+    CHECK_FALSE(host.s().fly);
+
+    // each phase runs its steps in the game's order (fly_out_steps, fly_in_steps)
+    auto steps = [](const auto& snaps, const std::vector<std::string>& names) {
+        std::vector<int> seen;
+        for (auto& s : snaps) {
+            int i = static_cast<int>(std::find(names.begin(), names.end(), s->fly->step) - names.begin());
+            if (seen.empty() || seen.back() != i) seen.push_back(i);
+        }
+        return seen;
+    };
+    auto out_steps = steps(out, host.data().fly_out_steps), in_steps = steps(in, host.data().fly_in_steps);
+    CHECK(std::is_sorted(out_steps.begin(), out_steps.end()));
+    CHECK(std::is_sorted(in_steps.begin(), in_steps.end()));
+    CHECK(out_steps.size() >= 7);
+    CHECK(in_steps.size() >= 6);
+
+    // the bird comes out of its ball at the player: SpriteCB_FlyBirdLeaveBall starts it at
+    // (0x76, -0x30) plus (Cos, Sin)(0x40, 0x78), about (118, 72) on the screen, and it has
+    // moved a step round its circle by the first frame it is drawn
+    auto first = std::find_if(out.begin(), out.end(), [](auto& s) { return s->fly->bird; });
+    REQUIRE(first != out.end());
+    CHECK((*first)->fly->step == "wait_bird_leave");
+    CHECK(std::abs((*first)->fly->bird_x) < 0.5);
+    CHECK(std::abs((*first)->fly->bird_y) < 0.5);
+    // it swoops in from the right (StartFlyBirdSwoopDown: (DISPLAY_WIDTH / 2, 0) plus
+    // (Cos, Sin)(0, 0x8c / 0x48), so (260, 0)), and the player gets on after jump_on_bird
+    auto swoop = std::find_if(out.begin(), out.end(), [](auto& s) { return s->fly->step == "jump_on_bird"; });
+    REQUIRE(swoop != out.end());
+    CHECK((*swoop)->fly->bird_x == doctest::Approx(140 / 16.0));
+    CHECK((*swoop)->fly->bird_y == doctest::Approx(-72 / 16.0));
+    for (auto& s : out) {
+        bool riding = s->fly->step == "wait_fly_off" || s->fly->step == "end";
+        if (s->fly->bird) CHECK(s->fly->rider == riding);
+    }
+    // landing: the bird swoops in with the player on it, meeting the player's tile, (120, 72),
+    // where it drops the player off, then flies round and goes back in its ball
+    for (auto& s : in)
+        if (s->fly->bird) CHECK(s->fly->rider == (s->fly->step == "fly_in_with_bird"));
+    CHECK(std::any_of(in.begin(), in.end(), [](auto& s) {
+        return s->fly->rider && std::abs(s->fly->bird_x) < 0.01 && std::abs(s->fly->bird_y) < 0.01;
+    }));
+    CHECK(std::any_of(in.begin(), in.end(), [](auto& s) { return s->fly->step == "bird_return_to_ball" && s->fly->bird; }));
+    CHECK_FALSE(in.back()->fly->bird);
+
+    // before the bird, the banner shows the Pokémon that knows FLY (FldEff_FieldMoveShowMon;
+    // outdoors on Route 104): window 0 grows from the right edge 16 pixels a frame, out to the
+    // band from a quarter of the screen's height to DISPLAY_WIDTH / 2 (the game's own bound),
+    // then closes to the middle
+    std::vector<FieldMoveBanner> banners;
+    for (auto& s : out)
+        if (s->field_move_banner) {
+            banners.push_back(*s->field_move_banner);
+            CHECK((s->fly->step == "show_mon" || s->fly->step == "bird_leave_ball"));
+        }
+    for (auto& s : in) CHECK_FALSE(s->field_move_banner);
+    REQUIRE(banners.size() > 10);
+    CHECK(banners.front().left == 240 - 16);
+    CHECK(banners.front().right == 240);
+    CHECK(std::any_of(banners.begin(), banners.end(), [](auto& b) {
+        return b.left == 0 && b.right == 240 && b.top == 40 && b.bottom == 120;
+    }));
+    CHECK(banners.back().bottom - banners.back().top < 80);
+    CHECK(banners.front().species == party_species(host, slot));
+    CHECK(std::all_of(banners.begin(), banners.end(), [&](auto& b) { return b.species == banners.front().species; }));
 }

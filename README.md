@@ -25,6 +25,7 @@ is no C# left.
   [docs/emerald-bridge.md](docs/emerald-bridge.md)
 - The Godot client (views, running, extending the 3D layer):
   [docs/godot-client.md](docs/godot-client.md)
+- Running in a browser (the web export, `make web`): [docs/web.md](docs/web.md)
 
 ## Quick start
 
@@ -47,6 +48,8 @@ the retail Pokémon Emerald (US) ROM's SHA-1. The ROM is never committed (`build
 The real-ROM tests (`native/tests/rom_tests.cpp`) use it, and fail without it; their first run plays a new game
 from boot to cache the states they start from in `build/rom-states`, which takes about half a
 minute. `make test TEST_ARGS=-ts=core,video,data` runs only the tests that need no ROM.
+Tests of late-game things (PokéNav calls, Fly) start from a finished game's battery save,
+`native/tests/saves/emerald_finished.sav`.
 
 Use your Godot command for `GODOT=` (e.g. `godot-4`). Without the `make godot` step,
 running from the terminal fails ("Cannot get class 'Gba3dMain'"), because Godot only
@@ -55,8 +58,12 @@ Godot 4.7.2.
 
 Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
 game. Right-click an NPC next to you to talk, Space advances text and 0–9 answers a menu.
-F3 switches between 2D and 3D (mouse wheel zooms), F5/F9 save/load a state, and Tab
-toggles 4× speed.
+F3 switches between 2D and 3D (mouse wheel zooms), F5/F9 save/load a state, Tab
+toggles 4× speed, and F1 (or `--debug`) shows NPC ids and the status panel.
+
+To record a vertical video (3D view over the GBA screen, 1080x1440 MP4, needs ffmpeg):
+`tools/record.sh clip.mp4 --save emerald.sav`, then play and close the window to stop.
+See `docs/godot-client.md`.
 
 Using the bridge directly (C++, linking the `bridge` library from `native/CMakeLists.txt`):
 
@@ -191,3 +198,7 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
   `tools/blender/overworld/ledges.py` (`godot/assets/overworld/`); the rock texture
   (`tools/blender/interior/textures/rock_cliff.jpg`) was generated with OpenAI's image API
   like the furniture's.
+- Bike: modelled for this project, built from code by `tools/blender/overworld/bike.py`
+  (`godot/assets/overworld/`).
+- Fly bird: modelled for this project after the GBA's bird, built from code by
+  `tools/blender/overworld/fly_bird.py` (`godot/assets/overworld/`).

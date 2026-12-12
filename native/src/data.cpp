@@ -13,7 +13,10 @@ Data Data::parse(std::string_view text) {
     Json root = Json::parse(text.begin(), text.end());
     Data d;
     d.game_code = root.at("game_code").get<std::string>();
-    for (auto& [name, v] : root.at("symbols").items()) d.sym[name] = v.at("addr").get<uint32_t>();
+    for (auto& [name, v] : root.at("symbols").items()) {
+        d.sym[name] = v.at("addr").get<uint32_t>();
+        d.sym_sizes[name] = v.value("size", 0u);
+    }
     for (auto& [name, v] : root.at("constants").items()) d.constants[name] = v.get<int>();
     for (auto& [name, v] : root.at("metatile_behaviors").items()) {
         int value = v.get<int>();
@@ -27,6 +30,7 @@ Data Data::parse(std::string_view text) {
     const std::pair<const char*, Dir> jumps[] = {
         {"JUMP_2_DOWN", Dir::South}, {"JUMP_2_UP", Dir::North}, {"JUMP_2_LEFT", Dir::West}, {"JUMP_2_RIGHT", Dir::East}};
     for (auto& [name, dir] : jumps) d.ledge_jumps[d.movement_actions.at(name)] = dir;
+    for (auto& [id, frames] : root.at("step_frames").items()) d.step_frames[std::stoi(id)] = frames.get<int>();
     for (auto& [key, v] : root.at("maps").items()) {
         auto dot = key.find('.');
         if (dot == std::string::npos) throw std::runtime_error("bad map key " + key);
@@ -38,17 +42,41 @@ Data Data::parse(std::string_view text) {
     for (auto& v : root.at("yes_no")) d.yes_no.push_back(v.get<std::string>());
     for (auto& [name, v] : root.at("save_info_labels").items()) d.save_info_labels[name] = v.get<std::string>();
     for (auto& v : root.at("map_sections")) d.map_sections.push_back(v.get<std::string>());
+    for (auto& v : root.at("map_popup_themes")) d.map_popup_themes.push_back(v.get<std::string>());
+    for (auto& v : root.at("fly_out_steps")) d.fly_out_steps.push_back(v.get<std::string>());
+    for (auto& v : root.at("fly_in_steps")) d.fly_in_steps.push_back(v.get<std::string>());
     for (auto& v : root.at("hoenn_dex")) d.regional_dex.push_back(v.get<int>());
     for (auto& [name, v] : root.at("symbols").items()) {
         uint32_t addr = v.at("addr").get<uint32_t>();
         if (addr >= 0x08000000 && addr < 0x0A000000) d.code_names_.try_emplace(addr, name);
     }
+    // everything the bridge reads, so a gap shows now and not in the middle of a game
+    std::string missing;
+    auto need = [&](auto& map, const char* name, auto& field, const char* kind) {
+        if (auto it = map.find(name); it != map.end()) field = it->second;
+        else missing += std::string(missing.empty() ? "" : ", ") + kind + " " + name;
+    };
+#define EMERALD_RESOLVE(name) need(d.sym, #name, d.symbols.name, "symbol");
+    EMERALD_SYMBOLS(EMERALD_RESOLVE)
+#undef EMERALD_RESOLVE
+#define EMERALD_RESOLVE(name) need(d.constants, #name, d.consts.name, "constant");
+    EMERALD_CONSTANTS(EMERALD_RESOLVE)
+#undef EMERALD_RESOLVE
+    for (const char* label : {"player", "badges", "pokedex", "time"})
+        if (!d.save_info_labels.contains(label)) missing += std::string(missing.empty() ? "" : ", ") + "save info label " + label;
+    if (!missing.empty()) throw std::runtime_error("game data for " + d.game_code + " lacks " + missing);
     return d;
 }
 
 uint32_t Data::symbol(const std::string& name) const {
     auto it = sym.find(name);
     if (it == sym.end()) throw std::out_of_range("no symbol " + name);
+    return it->second;
+}
+
+uint32_t Data::sym_size(const std::string& name) const {
+    auto it = sym_sizes.find(name);
+    if (it == sym_sizes.end()) throw std::out_of_range("no symbol " + name);
     return it->second;
 }
 

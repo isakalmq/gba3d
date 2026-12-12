@@ -6,6 +6,8 @@
 #include <vector>
 
 #include "data.hpp"
+#include "game_data.hpp"
+#include "nlohmann/json.hpp"
 #include "ledges.hpp"
 #include "rom.hpp"
 #include "support.hpp"
@@ -89,6 +91,30 @@ TEST_CASE("the data has the expected symbols") {
     CHECK(d.map_name(0, 9) == "LITTLEROOT_TOWN");
     // a ledge jump is told by the object's movement action (MOVEMENT_ACTION_JUMP_2_DOWN)
     CHECK(d.ledge_jumps.at(d.movement_actions.at("JUMP_2_DOWN")) == Dir::South);
+}
+
+TEST_CASE("the symbols and constants the bridge reads are resolved when the data is parsed") {
+    const Data& d = bpee();
+    // the addresses from pokeemerald.sym, as above; the constants from the decomp
+    CHECK(d.symbols.gObjectEvents == 0x02037350u);
+    CHECK(d.symbols.gSaveBlock1Ptr == 0x03005D8Cu);
+    CHECK(d.symbols.HBlankCB_Mugshots == d.symbol("HBlankCB_Mugshots"));
+    CHECK(d.consts.NUM_BADGES == 8);
+    CHECK(d.consts.FLAG_SYS_B_DASH == 0x860 + 0x60);    // include/constants/flags.h
+}
+
+TEST_CASE("data that lacks a symbol the bridge reads fails to parse, naming it") {
+    auto root = nlohmann::json::parse(bpee_json);
+    root["symbols"].erase("HBlankCB_Mugshots");
+    root["constants"].erase("NUM_BADGES");
+    try {
+        Data::parse(root.dump());
+        FAIL("parsed");
+    } catch (const std::runtime_error& e) {
+        std::string what = e.what();
+        CHECK(what.find("symbol HBlankCB_Mugshots") != std::string::npos);
+        CHECK(what.find("constant NUM_BADGES") != std::string::npos);
+    }
 }
 
 TEST_CASE("text decodes with its control codes") {

@@ -15,6 +15,11 @@
 // airborne part plays while the game's hop is in the air and its landing squash after, and
 // the model is lowered by however far the clip lifts the lower foot, so the feet follow the
 // game's hop and not the clip's.
+//
+// A look with a mount (the player's bike) puts that model under the character, turning with
+// it: the character sits on it in the last pose of the pack's SitDown clip, hips on the mount's
+// "saddle" mark, and the mount's "wheel_front" and "wheel_back" turn as far as the character
+// moves. A mount with "wing_left" and "wing_right" (the bird the player flies on) flaps them.
 #pragma once
 
 #include <optional>
@@ -39,11 +44,15 @@ public:
     const std::optional<CharacterLook>& look() const { return look_; }
     std::string current_animation() const;
 
-    bool load(const CharacterLook& look);
+    bool load(const CharacterLook& look, const std::string& mount = "");
     /// Drops the loaded model scenes (when the extension unloads).
     static void release_scenes();
     /// Called every rendered frame with the character's presentation track.
     void update_from(const Presentation::Track& t, double frame, double delta);
+    /// Turn to this yaw at once (a rider faces where its mount flies, not the game's facing).
+    void face(float yaw);
+    /// Flap a model's "wing_left" and "wing_right" (if it has them), at time t in seconds.
+    static void flap_wings(godot::Node3D* model, double t);
 
 protected:
     static void _bind_methods() {}
@@ -51,6 +60,8 @@ protected:
 private:
     /// The height of the lower foot in the model's own space, as posed now.
     float lower_foot() const;
+    /// Seat the character on its mount: the sitting pose, with the hips on the saddle.
+    void mount(const std::string& name);
 
     std::optional<CharacterLook> look_;
     godot::AnimationPlayer* player_ = nullptr;
@@ -62,6 +73,12 @@ private:
     godot::Skeleton3D* skeleton_ = nullptr;
     int foot_l_ = -1, foot_r_ = -1;
     float foot_rest_ = 0;   // the lower foot's height standing (model space)
+    godot::Node3D* mount_ = nullptr;
+    godot::Node3D* wheels_[2] = {nullptr, nullptr};
+    float wheel_radius_ = 0.175f, wheel_turn_ = 0;
+    double flap_time_ = 0;
+    godot::Vector2 last_at_;
+    bool last_at_set_ = false;
 };
 
 }  // namespace gba3d

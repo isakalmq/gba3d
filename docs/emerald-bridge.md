@@ -86,6 +86,10 @@ Each line gets the registers the HBlank before it wrote, as mGBA draws it.
 colour, fully faded while a map loads, and a battle intro's grey flash), for views to
 mirror over their own picture.
 Objects the game hides (the player in a doorway) have `invisible` set.
+An object partway through a step has `step_frames`, how many frames that step takes: the
+length of the movement action it is running (`gObjectEvents[i].movementActionId`), from the
+game's per-action step speeds (`step_frames` in `bpee.json`; 16 walking, 8 running, 4 on the
+Mach Bike at full speed, 2 sliding on ice, 32 for a ledge jump). It is 0 standing.
 
 ## The loop
 
@@ -153,15 +157,84 @@ buffer (`sGpuBgConfigs2[0].tilemap`) is one of the dialogue frame's tiles
 (`DLG_FRAME_TILE_FIRST`..`_END`). Without this the client's box vanished while the game's
 box still waited for A.
 
+A call on the PokéNav (`ExecuteMatchCall`, `src/match_call.c`) isn't in the message box: its
+window slides up from the bottom (step 3), prints "………………" and a page prompt
+(`sText_PokenavCallEllipsis`, step 4), then the caller's message from `gStringVar4` (step 5),
+waits for A or B and slides away. Both texts print in the call's own window (`tWindowId`,
+data[2]), so the bridge reads them through that window's text printer. Through steps 3-5
+`Snapshot::text` is the call, with `kind` "call" (otherwise "message"), and the mode is `SCRIPT`,
+so `advance_text` works on it.
+
 `Snapshot::window_frame` is the window frame the player chose in the options (0-based; in
 Emerald `optionsWindowFrameType`, "Type 1" to "Type 20", from `gSaveBlock2Ptr`). The client
 styles its windows with it.
 
+## Map name pop-up
+
+`Snapshot::map_popup` is the location's name the game slides in at the top left on entering a
+map whose header shows it (`Task_MapNamePopUpWindow`, `src/map_name_popup.c`): the region
+map section's name (`gMapHeader.regionMapSectionId`, the data's `map_sections`), its theme
+(the data's `map_popup_themes`, from `sMapSectionToThemeId`) and `shown`, from 0 (above the
+screen) to 1, from the task's `tYOffset` (40 pixels off, 2 a frame). It's there from the frame
+the window is printed until it has slid back out; a pop-up keeps the name it was printed with
+while it's hurried out for the next one. The Battle Pyramid's floor names and a secret base's
+owner aren't read: those show the section's name.
+
+## Fly
+
+`Snapshot::fly` is there while Fly's animation plays on the field (`src/field_effect.c`):
+`phase` "out" while `Task_FlyOut` runs (the Pokémon shown, the bird out of its ball, the
+player getting on and flying off) and "in" after the warp while `Task_FlyIn` runs (flying
+in, jumping off, the bird going back), `step` the task's own state by name (the data's
+`fly_out_steps` and `fly_in_steps`, from `sFlyOutFieldEffectFuncs` and
+`sFlyInFieldEffectFuncs`), and the bird: whether it's out (`bird`, from its sprite in
+`gSprites` while the task has one and it isn't hidden), where it is on the GBA screen as
+tiles from the middle of the player's tile (`bird_x` east, `bird_y` south; the player's tile
+is centred at (120, 72), `PLAYER_SCREEN_X`/`_Y`), and `rider`, whether the player is on it
+(`SpriteCB_FlyBirdSwoopDown` carrying the player's sprite). The player object stays on its
+tile throughout. The mode is `TRANSITION` all along. Emerald draws one bird whatever
+Pokémon knows the move, so the snapshot has no species.
+
+## Field move banner
+
+`Snapshot::field_move_banner` is the banner a field move (Fly, Surf, Cut...) shows the Pokémon
+using it in (`FldEff_FieldMoveShowMon`, `src/field_effect.c`), while it's on screen: the
+rectangle of the GBA screen it covers (pixels, right and bottom exclusive) and the Pokémon's
+species number. Outdoors (`Task_FieldMoveShowMonOutdoors`) the banner is window 0, read from
+`WIN0H`/`WIN0V` as the game last wrote them from the step that grows it from the right edge
+to the one that closes it to the middle (before, the window still has the field's; after,
+it's opened to the whole screen). Indoors (`Task_FieldMoveShowMonIndoors`) the banner slides
+across the band from a quarter to three quarters of the screen's height on BG0, so it's
+that whole band; the indoor banner isn't covered by a test yet. Views draw the GBA's own
+pixels there rather than a picture of their own, so the streaks and the Pokémon's sprite are
+the game's.
+
 ## Menus
 
-`Snapshot::menu` is the open menu: its `kind` (`yesno`, `multichoice`, `start`), the cursor
-and its range, and `Items`, the options' labels where the bridge knows them. Yes/no labels
-come from the data (`gText_YesNo`). The start menu's items are the action ids the game built
+`Snapshot::menu` is the open menu: its `kind` (`yesno`, `multichoice`, `start`, or one of the
+game's own menus: `pc_storage`, `player_pc`, `item_storage`), the cursor and its range, and
+`Items`, the options' labels where the bridge knows them. Yes/no labels come from the data
+(`gText_YesNo`).
+
+Multichoices and the PC's menus list `MenuAction`s (a label's address, then a callback) in
+the ROM, so the bridge reads their labels from there (with `{PLAYER}` put in), and their
+window from `gWindows` (`left`, `top`, `width`, `height`: the inside, in 8-pixel tiles):
+
+- a script's multichoice: `sMultichoiceLists[tMultichoiceId]` (`Task_HandleMultichoiceInput`'s
+  data[7], its window in data[6]). The PC's (`MULTI_PC`) is filled by `CreatePCMultichoice`
+  instead: SOMEONE'S PC (LANETTE'S once met), the player's PC, HALL OF FAME once the game is
+  clear, LOG OFF. That function writes the player's PC's name into `gStringVar4`, so the
+  snapshot's text is the question the script printed, `gText_WhichPCShouldBeAccessed`.
+- the Pokémon Storage System's menu (`Task_PCMainMenu` at its input step, `sMainMenuTexts`),
+  the player's PC (`PlayerPCProcessMenuInput`: `sPlayerPCMenuActions` in the order of
+  `sTopMenuOptionOrder`) and its item storage (`ItemStorageMenuProcessInput`,
+  `sItemStorage_MenuActions`). The storage system and item storage describe the option under
+  the cursor in the message box, printed from the ROM rather than through `gStringVar4`, so
+  the snapshot's text is that description (`sMainMenuTexts[i].desc`,
+  `sItemStorage_OptionDescriptions`), or the storage system's "party full" or "just one
+  Pokémon" message.
+
+The cursor of all of these is `sMenu`'s. The start menu's items are the action ids the game built
 (`sCurrentStartMenuActions`, `sNumStartMenuActions` of them), labelled from the data
 (`start_menu_actions`, from `sStartMenuItems` and `src/strings.c`), with `{PLAYER}` replaced by
 the player's name from the save; its cursor is `sStartMenuCursorPos`, which the game keeps
@@ -229,6 +302,13 @@ only addresses, enum values, map and object names, and the text encoding. Struct
 offsets used by the reader are written next to each read, with the decomp struct they
 come from.
 
+Every symbol and constant the reader uses is listed in `EMERALD_SYMBOLS` and
+`EMERALD_CONSTANTS` (`native/src/data.hpp`) and resolved once, into `Data::symbols` and
+`Data::consts`, when the data is parsed. Data that lacks one fails to parse, naming
+everything missing, so a regenerated `bpee.json` that drops a symbol only needed in a rare
+path (a battle transition, the save dialog) fails at startup instead of mid-game. A new
+read adds its name to the list (and to `SYMBOLS` or `CONSTANTS` in the generator).
+
 `native/data/heights_bpee.json` holds every outdoor tile's height, solved ahead of time by
 `tools/heights/export.py` from the decomp and the height roles
 ([height-solver.md](height-solver.md)). `emerald::Heights` (`heights.hpp`) parses it and
@@ -257,7 +337,7 @@ from the decomp's map data and scripts):
 - Map features: Littleroot's houses (May's mirrored), lab and signs, Oldale's Pokémon
   Center and Mart (each with its door in its bottom row), and Route 101's ledges, seen from
   the route and in Littleroot's margin.
-- Walking, running (8 frames a tile outdoors with B, 16 indoors), ledge jumps (coordinates
+- Walking, running (8 frames a tile outdoors with B, 16 indoors, each step's `step_frames`), ledge jumps (coordinates
   and the jumping flag frame by frame, one way only), crossing the connection north to
   Route 101 (`map_shift`, the `map_changed` event, no snapshot with the player off its map),
   door and mat warps (`TRANSITION` throughout, the map-load callbacks, the grid switching
@@ -301,7 +381,9 @@ the GBA screen beside it.
 
 - Battle intents and the screens behind the start menu (bag, party…). These currently use
   the SCREEN fallback.
-- Multichoice option labels (only the cursor and count are read).
+- The one other multichoice that builds its own list, the Lilycove S.S. Tidal's
+  (`CreateLilycoveSSTidalMultichoice`), reads its table entry, which may list options the
+  game left out.
 - Sprite-level interpolation data for NPCs (the client gets tiles plus a `moving` flag).
 - Audio in the host.
 - Real art for more of the 3D layer: what `client/src/world_view_3d.cpp` has no model for is a plain shape.

@@ -78,14 +78,19 @@ private:
         godot::MeshInstance3D* body = nullptr;
         godot::Label3D* label = nullptr;
         std::optional<CharacterLook> look;
+        std::string mount;
     };
 
     const Model* model(const std::string& name);
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
     void build_room(const struct RoomFile& room);
     void rebuild(const emerald::MapGrid& grid);
-    Person make_person(const std::optional<CharacterLook>& look);
+    Person make_person(const std::optional<CharacterLook>& look, const std::string& mount);
+    /// What the object rides (a model under assets/: the player's bike), or nothing.
+    std::string mount_for(const Presentation::Track& t) const;
     std::optional<CharacterLook> look_for(const Presentation::Track& t) const;
+    /// Fly's bird (Snapshot::fly): drawn where the game shows it, or carrying the player.
+    void update_fly_bird(Person& player, godot::Vector3 at, double delta);
     godot::Vector3 camera_offset() const;
     /// How high the ground of tile (x, y) (map coordinates) stands: its solved height where
     /// the map has them (heights_map_), else from the game's elevation.
@@ -104,6 +109,11 @@ private:
     std::string heights_map_;
     godot::Ref<godot::ShaderMaterial> terrain_material_;   // the terrain's (assets/terrain)
     std::string player_animation_;
+    godot::Node3D* bird_ = nullptr;
+    godot::Vector3 bird_last_;
+    bool bird_last_set_ = false;
+    float bird_yaw_ = 0;
+    double bird_time_ = 0;
     std::map<std::string, std::optional<Model>> models_;
     std::map<std::string, godot::Ref<godot::PackedScene>> scenes_;
 };

@@ -33,6 +33,20 @@ client:
 godot: client
 	$(GODOT) --headless --path godot --import || $(GODOT) --headless --path godot --import
 
+# The browser build (docs/web.md): the client as a wasm side module (mGBA built from source),
+# then Godot's web export into build/web; serve that folder over http(s). Needs Emscripten
+# 4.0.20 on PATH (the version Godot 4.7.2's web templates are built with: source emsdk_env.sh)
+# and Godot's 4.7.2 export templates installed.
+EMCMAKE ?= emcmake
+web-client:
+	$(EMCMAKE) cmake -S client -B build/web-client -G Ninja -DCMAKE_BUILD_TYPE=Release
+	# ninja, not `cmake --build`: emsdk's PATH has a cmake/ folder that make would try to run
+	ninja -C build/web-client
+
+web: web-client
+	mkdir -p build/web
+	$(GODOT) --headless --path godot --export-release Web ../build/web/index.html
+
 # Static map viewer site (no emulator): make maps ROM=emerald.gba  ->  build/maps/index.html
 # Without ROM= it builds a demo from a tiny fake ROM. MAPS=NAME,GROUP.NUM limits the maps;
 # OUTDOOR=1 keeps only outdoor ones (towns, cities, routes, ocean routes, underwater).
@@ -40,6 +54,6 @@ maps:
 	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) $(if $(OUTDOOR),--outdoor) --out build/maps
 
 clean:
-	rm -rf build/native build/client godot/bin
+	rm -rf build/native build/client build/web-client build/web godot/bin
 
-.PHONY: all rom test client godot maps clean
+.PHONY: all rom test client web-client web godot maps clean

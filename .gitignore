@@ -2,6 +2,7 @@
 godot/bin/
 *.ss1
 *.sav
+!native/tests/saves/*.sav
 __pycache__/
 # textures Godot extracts from our GLBs on import (they are embedded in the GLBs)
 godot/assets/interior/*.jpg
@@ -20,3 +21,4 @@ godot/assets/littleroot/*.png
 godot/assets/littleroot/*.jpg.import
 godot/assets/littleroot/*.png.import
 build/
+recordings/

@@ -1,0 +1,83 @@
+# Running in a browser
+
+The client runs in a browser through Godot's web export. It is the same C++ client and
+bridge, built with Emscripten as a GDExtension side module, with mGBA's core built from
+source and linked in. The player brings their own ROM: it is picked on a start screen
+(or dropped on the page) and kept in the browser, never uploaded or shipped.
+
+Status: it works. In headless Chromium (software WebGL) the exported page loads the
+extension, takes the ROM from the file dialog, boots Emerald to its main menu at about
+60 frames a second, and offers "Continue" with the stored ROM after a reload. Playing
+far into the game, the 3D view and an in-game save surviving a reload have not been
+tried in a browser yet.
+
+## Build
+
+```bash
+# Emscripten 4.0.20: the version Godot 4.7.2's web templates are built with (it must match)
+git clone https://github.com/emscripten-core/emsdk && emsdk/emsdk install 4.0.20 && emsdk/emsdk activate 4.0.20
+source emsdk/emsdk_env.sh
+make web GODOT=godot        # build/web-client, then the export into build/web
+cd build/web && python3 -m http.server 8060    # open http://localhost:8060
+```
+
+`make web` needs Godot 4.7.2's export templates installed (Editor > Manage Export
+Templates, or unzip the `templates/web*` files of `Godot_v4.7.2-stable_export_templates.tpz`
+into `~/.local/share/godot/export_templates/4.7.2.stable`) and the assets imported
+(`make godot`). `make web-client` alone builds `godot/bin/libgba3d_client.wasm`, which
+`godot/gba3d.gdextension` lists for `web.wasm32`. The export preset is `godot/export_presets.cfg`
+("Web").
+
+Any static host serves `build/web` (GitHub Pages, itch.io, a plain web server). The
+build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin isolation
+(COOP/COEP) headers.
+
+## How it fits together
+
+- `client/CMakeLists.txt` under Emscripten: godot-cpp without threads (Godot's
+  `web_dlink_nothreads_*` templates), and the client linked as a side module
+  (`-sSIDE_MODULE=1`, `client/cmake/web_shared.cmake`) named `libgba3d_client.wasm`.
+- `native/CMakeLists.txt` under Emscripten: there is no libmgba package, so it fetches
+  mGBA 0.10.5 and builds only its core library (`LIBMGBA_ONLY`, GBA core only), with
+  `DISABLE_THREADING`. The host (`host/gbahost.c`) and the bridge are unchanged.
+- `client/src/web_launcher.*` (WebLauncher): when the client runs in a browser
+  (`OS.has_feature("web")`) and has no `--rom`, `Gba3dMain` shows it first. The ROM comes
+  from an `<input type=file>` opened through `JavaScriptBridge` (sent back as base64) or
+  from a file dropped on the page (`Window.files_dropped`). Its header's game code is
+  checked against the game data, then it is stored as `user://rom.gba`, and the battery
+  save is `user://rom.sav`. Picking a different ROM starts without the old save.
+- Saves persist because `user://` is IndexedDB-backed, but Godot only writes it through
+  when its own `FileAccess` closes a written file. mGBA writes the save with plain file
+  calls, so WebLauncher checks the save's modification time every second and, when it
+  changes, writes and closes `user://.sync` to make Godot flush.
+
+## Gotchas found on the way
+
+- **Emscripten version must match the template.** Godot 4.7.2's web templates report
+  "Emscripten 4.0.20" in the browser console; build with exactly that, from emsdk. The
+  distro package (`apt install emscripten`, 3.1.x on Debian/Ubuntu) is too old: mGBA fails
+  to build with it (`popcount32`, `zlib.h`), and Godot wouldn't load the result anyway.
+  `client/CMakeLists.txt` stops at configure time with any other version.
+- **No thread-local storage in the side module.** mGBA declares one `_Thread_local`
+  variable when threading is on. With TLS in the module, every string and global the
+  module read was 16 bytes off at run time (the first symptom: Godot reports "Attempt to
+  get non-existent interface function: 'e_error'" while loading the extension).
+  `DISABLE_THREADING` removes it. If that error appears again, look for new TLS:
+  `wasm-dis godot/bin/libgba3d_client.wasm | grep __tls_base` should find nothing.
+- **C++ exceptions don't work.** Godot's web templates are built without exception
+  support, so a `throw` in the side module aborts instead of being caught. The bridge
+  throws for a wrong ROM, which is why the launcher checks the game code itself. Other
+  throws (a bad savestate on F9, malformed JSON) would stop the page.
+- mGBA builds as C99 under Emscripten, where `strdup`/`strlcpy` need `_GNU_SOURCE`.
+
+## Known gaps and next steps
+
+- Download size: about 135 MB uncompressed. The engine (`index.side.wasm`, 42 MB, 11 MB
+  gzipped) compresses well; the pack (`index.pck`, 90 MB) barely does, because it holds
+  the imported interior models and textures (`assets/interior` alone is 41 MB). Smaller
+  textures or web-specific import settings would help most.
+- No way yet to download or upload the battery save, or to use savestates (F5/F9 write
+  next to the ROM in `user://`, which is not flushed to IndexedDB).
+- No touch controls; keyboard only.
+- No audio (the desktop client has none either).
+- Not tested on Firefox, Safari or a phone.

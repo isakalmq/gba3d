@@ -15,6 +15,8 @@
 #include "game_data.hpp"
 #include "gbahost.h"
 
+#include <unistd.h>
+
 namespace fs = std::filesystem;
 
 namespace emerald::test {
@@ -26,8 +28,8 @@ const Data& bpee() {
 
 // -- GameHost -----------------------------------------------------------------------------------
 
-GameHost::GameHost(const std::string& rom, bool check_rom) {
-    gh_ = gh_open(rom.c_str(), nullptr);
+GameHost::GameHost(const std::string& rom, bool check_rom, const std::string& save) {
+    gh_ = gh_open(rom.c_str(), save.empty() ? nullptr : save.c_str());
     if (!gh_) throw std::runtime_error("mGBA can't open " + rom);
     core_ = std::make_unique<MgbaCore>(gh_);
     host_ = std::make_unique<Host>(*core_, bpee(), check_rom);
@@ -218,6 +220,43 @@ std::unique_ptr<GameHost> open(State state) {
 }
 
 std::unique_ptr<GameHost> boot() { return std::make_unique<GameHost>(rom()); }
+
+/// The finished game's battery save.
+fs::path finished_save() {
+    std::string path = env("EMERALD_FINISHED_SAVE");
+    if (!path.empty()) return path;
+    return repo().value_or(fs::current_path()) / "native" / "tests" / "saves" / "emerald_finished.sav";
+}
+
+std::unique_ptr<GameHost> finished() {
+    auto save = finished_save();
+    if (!fs::exists(save)) throw std::runtime_error("no finished save at " + save.string());
+    std::lock_guard lock(gate);
+    // the game writes to its battery save, so it runs on a copy; the state is cached per save
+    // (by a hash of its bytes) as well as per ROM
+    uint64_t hash = 1469598103934665603ull;   // FNV-1a
+    for (uint8_t byte : read_file(save)) hash = (hash ^ byte) * 1099511628211ull;
+    fs::path file = cache_dir() / ("Finished-" + std::to_string(hash) + ".ss1");
+    fs::path copy = fs::temp_directory_path() / ("gba3d-finished-" + std::to_string(::getpid()) + ".sav");
+    fs::copy_file(save, copy, fs::copy_options::overwrite_existing);
+    auto host = std::make_unique<GameHost>(rom(), true, copy.string());
+    if (fs::exists(file)) host->load_state(read_file(file));
+    else {
+        // the title screen, then CONTINUE (the main menu's first item with a save)
+        RomPlay play(*host);
+        play.mash_until([](const Snapshot& s) { return s.mode == Mode::Overworld && !s.map_name.empty(); }, 20000,
+                        "the finished game's overworld");
+        play.settle();
+        auto bytes = host->save_state();
+        fs::create_directories(file.parent_path());
+        fs::path tmp = file;
+        tmp += ".tmp";
+        std::ofstream(tmp, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        fs::rename(tmp, file);
+    }
+    host->step(0);
+    return host;
+}
 
 }  // namespace rom_states
 

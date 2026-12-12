@@ -7,6 +7,8 @@
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/label.hpp>
 #include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/panel_container.hpp>
+#include <godot_cpp/classes/style_box_flat.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
 #include <godot_cpp/classes/sub_viewport.hpp>
@@ -23,9 +25,13 @@
 #include "gba_screen.hpp"
 #include "hud.hpp"
 #include "intents.hpp"
+#include "list_menu.hpp"
+#include "field_move_banner.hpp"
+#include "map_name_popup.hpp"
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
 #include "start_menu.hpp"
+#include "web_launcher.hpp"
 #include "world_view_3d.hpp"
 
 using namespace godot;
@@ -77,6 +83,28 @@ void Gba3dMain::_bind_methods() {
 
 void Gba3dMain::_ready() {
     auto args = parse_args(OS::get_singleton()->get_cmdline_user_args());
+    if (!args.contains("rom") && OS::get_singleton()->has_feature("web")) {
+        // In a browser the player picks the ROM first (docs/web.md).
+        auto* launcher = memnew(WebLauncher);
+        launcher->set_name("WebLauncher");
+        launcher->on_ready = [this, args]() mutable {
+            args["rom"] = WebLauncher::rom_path();
+            args["save"] = WebLauncher::save_path();
+            start(args);
+        };
+        add_child(launcher);
+        set_process(false);
+        set_physics_process(false);
+        set_process_unhandled_input(false);
+        return;
+    }
+    start(args);
+}
+
+void Gba3dMain::start(std::map<std::string, std::string> args) {
+    set_process(true);
+    set_physics_process(true);
+    set_process_unhandled_input(true);
     session_ = memnew(GameSession);
     session_->set_name("Session");
     add_child(session_);
@@ -125,6 +153,11 @@ void Gba3dMain::_ready() {
     map_->set_name("Map2D");
     map_->session = session_;
     stage_->add_child(map_);
+    // a field move's banner, in the GBA's own pixels, over the views
+    auto* banner = memnew(FieldMoveBanner);
+    banner->set_name("FieldMoveBanner");
+    banner->session = session_;
+    stage_->add_child(banner);
     // the game's dialogue, in the client's own message box
     auto* dialogue = memnew(DialogueBox);
     dialogue->set_name("Dialogue");
@@ -134,10 +167,18 @@ void Gba3dMain::_ready() {
     start_menu->set_name("StartMenu");
     start_menu->session = session_;
     stage_->add_child(start_menu);
+    auto* list_menu = memnew(ListMenu);
+    list_menu->set_name("ListMenu");
+    list_menu->session = session_;
+    stage_->add_child(list_menu);
     auto* save_info = memnew(SaveInfoWindow);
     save_info->set_name("SaveInfo");
     save_info->session = session_;
     stage_->add_child(save_info);
+    auto* map_popup = memnew(MapNamePopup);
+    map_popup->set_name("MapNamePopup");
+    map_popup->session = session_;
+    stage_->add_child(map_popup);
     // a battle transition's main effect, reworking all of the above as the game's screen does
     auto* transition = memnew(BattleTransitionOverlay);
     transition->set_name("BattleTransition");
@@ -184,6 +225,7 @@ void Gba3dMain::_ready() {
     side_->add_child(hud_);
 
     hide_minimap_ = args.contains("no-minimap");
+    session_->debug_overlays = args.contains("debug");
     set_portrait(args.contains("portrait"));
     set_view(args.contains("3d"));
 }
@@ -191,7 +233,7 @@ void Gba3dMain::_ready() {
 void Gba3dMain::set_portrait(bool portrait) {
     portrait_ = portrait;
     root_->set_vertical(portrait);
-    hud_->set_visible(!portrait);
+    hud_->set_visible(!portrait && session_->debug_overlays);
     side_->set_h_size_flags(portrait ? Control::SIZE_EXPAND_FILL : Control::SIZE_FILL);
     stage_->set_h_size_flags(Control::SIZE_EXPAND_FILL);
     stage_->set_v_size_flags(portrait ? Control::SIZE_SHRINK_BEGIN : Control::SIZE_FILL);
@@ -253,12 +295,43 @@ void Gba3dMain::_unhandled_input(const Ref<InputEvent>& event) {
         case KEY_F3: set_view(!use3d_); break;
         case KEY_F2: hide_minimap_ = !hide_minimap_; break;
         case KEY_F4: set_portrait(!portrait_); break;
+        case KEY_F1: set_debug(!session_->debug_overlays); break;
         default: return;
     }
     get_viewport()->set_input_as_handled();
 }
 
+void Gba3dMain::set_debug(bool debug) {
+    session_->debug_overlays = debug;
+    hud_->set_visible(debug && !portrait_);
+}
+
+void Gba3dMain::show_error(const std::string& error) {
+    // the game's screen as it was when it stopped, under a note saying why
+    big_screen_->set_texture(session_->screen());
+    auto* panel = memnew(PanelContainer);
+    panel->set_name("Error");
+    Ref<StyleBoxFlat> box;
+    box.instantiate();
+    box->set_bg_color(Color(0.45f, 0.08f, 0.08f, 0.92f));
+    box->set_content_margin_all(12);
+    panel->add_theme_stylebox_override("panel", box);
+    panel->set_anchors_preset(Control::PRESET_TOP_WIDE);
+    auto* label = memnew(Label);
+    label->set_text(String::utf8(("The game stopped: " + error + "\nRestart to play on.").c_str()));
+    label->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
+    panel->add_child(label);
+    stage_->add_child(panel);
+    error_ = panel;
+    // a scripted run (--frames) ends here, as a failure
+    if (frames_left_ > 0) {
+        frames_left_ = -1;
+        get_tree()->call_deferred("quit", 1);
+    }
+}
+
 void Gba3dMain::_process(double) {
+    if (!error_ && !session_->error().empty()) show_error(session_->error());
     // portrait: the view and the GBA screen are the same height (3:2, like the GBA screen)
     if (portrait_) {
         float h = root_->get_size().x / 1.5f;
@@ -266,7 +339,7 @@ void Gba3dMain::_process(double) {
         stage_->set_custom_minimum_size(Vector2(0, h));
     }
     const auto& s = session_->snapshot();
-    bool screen = s.mode == emerald::Mode::Screen;
+    bool screen = s.mode == emerald::Mode::Screen || error_;
     big_screen_->set_visible(screen);
     backdrop_->set_visible(screen);
     if (screen && big_screen_->get_texture().is_null()) big_screen_->set_texture(session_->screen());

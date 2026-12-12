@@ -30,6 +30,7 @@ void DialogueBox::_process(double) {
     set_visible(text != nullptr);
     if (!text) return;
     page_ = text->box();
+    call_ = text->kind == "call";
     menu_.reset();
     if (s.menu && s.menu->kind == "yesno" && !s.menu->items.empty()) menu_ = s.menu;
     update_style();
@@ -61,7 +62,8 @@ void DialogueBox::layout() {
     float text_w = 0;
     for (const auto& line : lines_of(page_)) text_w = std::max(text_w, text_width(line));
     // the game wraps its lines for its own 6-pixel font; scale down if one doesn't fit
-    if (text_w + 2 * pad().x > max_w) measure(font_size_ * (max_w - 2 * pad().x) / text_w);
+    float room = text_left() + pad().x;
+    if (text_w + room > max_w) measure(font_size_ * (max_w - room) / text_w);
     float w = std::min(max_w, font_size_ * 26.f);
     float h = 2 * pad().y + 2 * line_height_;
     box_ = Rect2((size.x - w) / 2, size.y - h - margin() * 0.8f, w, h);
@@ -88,11 +90,35 @@ void DialogueBox::draw_more_arrow(Vector2 c, float w) {
     draw_colored_polygon(shape(w * 0.14f), style_->arrow);
 }
 
+float DialogueBox::text_left() const {
+    // the GBA prints a call's text 32 pixels in, past the icon (InitMatchCallTextPrinter)
+    return pad().x + (style_->has_icon ? line_height_ * 1.6f : 0.f);
+}
+
+void DialogueBox::draw_call_icon(Vector2 c, float h) {
+    // turning: its width follows the cosine of its angle, as the GBA's 8 frames of it spin
+    float t = Time::get_singleton()->get_ticks_msec() / 1000.f;
+    float w = h * 0.72f * std::max(0.25f, std::abs(std::cos(t * 1.6f)));
+    auto oval = [&](float rx, float ry, Color color) {
+        PackedVector2Array pts;
+        for (int i = 0; i < 32; i++) {
+            float a = static_cast<float>(i) / 32 * 6.2831853f;
+            pts.push_back(c + Vector2(std::cos(a) * rx, std::sin(a) * ry));
+        }
+        draw_colored_polygon(pts, color);
+    };
+    float edge = std::max(1.f, px_ * 1.2f);
+    oval(w / 2, h / 2, style_->icon_outline);
+    oval(std::max(0.f, w / 2 - edge), h / 2 - edge, style_->icon);
+}
+
 void DialogueBox::_draw() {
     layout();
     style_->draw(this, box_, px_);
     auto lines = lines_of(page_);
-    for (size_t i = 0; i < lines.size(); i++) draw_text(lines[i], box_.position + pad() + Vector2(0, i * line_height_));
+    Vector2 text_at = box_.position + Vector2(text_left(), pad().y);
+    if (style_->has_icon) draw_call_icon(box_.position + Vector2(pad().x + line_height_ * 0.6f, box_.size.y / 2), line_height_ * 1.4f);
+    for (size_t i = 0; i < lines.size(); i++) draw_text(lines[i], text_at + Vector2(0, i * line_height_));
     if (arrow_) {
         float t = Time::get_singleton()->get_ticks_msec() / 1000.f;
         float bob = (std::abs(std::sin(t * 4.5f)) - 0.5f) * px_ * 2.f;
@@ -100,8 +126,7 @@ void DialogueBox::_draw() {
         // character printed on the page
         float w = font_size_ * 0.8f;
         size_t last = lines.size() - 1;
-        Vector2 c = box_.position + pad() +
-                    Vector2(text_width(lines[last]) + font_size_ * 0.2f + w / 2, (last + 0.5f) * line_height_ + bob);
+        Vector2 c = text_at + Vector2(text_width(lines[last]) + font_size_ * 0.2f + w / 2, (last + 0.5f) * line_height_ + bob);
         draw_more_arrow(c, w);
     }
     if (menu_) in_style(*menu_style_, [&] { draw_choices(menu_box_, menu_->items, menu_->cursor); });

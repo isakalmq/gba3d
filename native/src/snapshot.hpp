@@ -35,6 +35,9 @@ struct ObjectInfo {
     int movement_type, trainer_type;
     bool moving, invisible, offscreen, is_player;
     bool jumping = false;   // mid ledge jump (see read_object)
+    /// How many frames the step under way takes (from its movement action: 16 walking, 8
+    /// running, 4 at a Mach Bike's top speed...), or 0 when it isn't taking a step.
+    int step_frames = 0;
 };
 
 struct PlayerInfo {
@@ -57,6 +60,9 @@ struct PlayerInfo {
 struct TextInfo {
     std::string full, shown;
     bool printing = false, waiting = false;
+    /// Which window the game shows it in: "message", the field's message box, or "call", a
+    /// phone call over the field (in Emerald the PokéNav's Match Call window).
+    std::string kind = "message";
 
     /// What the message box holds now: the last `lines` lines of the page being printed. Gen 3
     /// field message boxes hold two lines; a scroll prompt pushes the top one out. While
@@ -65,12 +71,15 @@ struct TextInfo {
     static std::string text_box(const std::string& shown, bool waiting, int lines);
 };
 
-/// An open menu: kind is "yesno", "multichoice" or "start"; the cursor runs from min to max.
-/// Items are the options' labels where the bridge knows them.
+/// An open menu: kind is "yesno", "multichoice", "start", or a menu of the game's own (in
+/// Emerald "pc_storage", "player_pc", "item_storage"); the cursor runs from min to max. Items are
+/// the options' labels where the bridge knows them. Where the game drew the menu's window, its
+/// inside in 8-pixel tiles of the 30x20 screen (left and top are -1 where unknown).
 struct MenuInfo {
     std::string kind;
     int cursor = 0, min = 0, max = 0;
     std::vector<std::string> items;
+    int left = -1, top = -1, width = 0, height = 0;
 };
 
 struct SaveInfoRow {
@@ -82,6 +91,42 @@ struct SaveInfo {
     std::string location;
     std::vector<SaveInfoRow> rows;
     int gender = 0;
+};
+
+/// The map name pop-up: the location's name, which the game slides in at the top left when the
+/// player enters a map that shows it, holds for two seconds and slides back out.
+struct MapPopup {
+    std::string name;
+    /// Its look, by name (Emerald: wood, marble, stone, brick, underwater, stone2).
+    std::string theme;
+    /// How much of it is on screen, from 0 (hidden above the top edge) to 1.
+    float shown = 0;
+};
+
+/// Fly's animation on the field: the player calls a bird, rides it off the screen, and after
+/// the warp rides it in and lands.
+struct Fly {
+    /// "out" (taking off, before the warp) or "in" (landing, after it).
+    std::string phase;
+    /// The game's own step (Emerald: Task_FlyOut's and Task_FlyIn's states, such as
+    /// "bird_swoop_down" or "jump_off_bird").
+    std::string step;
+    /// Whether the bird is out, and where it is: in tiles from the middle of the player's tile
+    /// as the GBA screen shows it (x east, y south), so off the screen past about 8 tiles.
+    bool bird = false;
+    float bird_x = 0, bird_y = 0;
+    /// The player rides the bird (drawn on it, wherever it is).
+    bool rider = false;
+};
+
+/// The banner a field move (Fly, Surf, Cut...) shows the Pokémon using it in: a band across
+/// the GBA screen with streaks, the Pokémon sliding through it. Views show the GBA's own
+/// pixels for it, the rectangle of the screen it covers (GBA pixels, right and bottom
+/// exclusive).
+struct FieldMoveBanner {
+    int left = 0, top = 0, right = 0, bottom = 0;
+    /// The Pokémon (its species number in the game).
+    int species = 0;
 };
 
 struct BattleInfo {
@@ -119,6 +164,10 @@ struct Snapshot {
     int window_frame = 0;
     /// The save dialog's info window, while it's shown.
     std::optional<SaveInfo> save_info;
+    /// The map name pop-up, while any of it is on screen.
+    std::optional<MapPopup> map_popup;
+    std::optional<Fly> fly;
+    std::optional<FieldMoveBanner> field_move_banner;
     /// While the game reworks the field's picture (a battle transition's main effect).
     std::shared_ptr<const FieldComposite> field_composite;
     /// The field as the reader last saw it untouched; carried from snapshot to snapshot.

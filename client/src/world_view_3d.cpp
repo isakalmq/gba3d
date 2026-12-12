@@ -51,6 +51,19 @@ const Color Sky(0.55f, 0.72f, 0.9f);
 /// Camera tilt below the horizon; the GBA is top-down, so fairly steep.
 constexpr float CameraPitchDeg = 60.f;
 constexpr float HopHeight = 0.75f;
+/// The player's bike (tools/blender/overworld/bike.py), ridden while the game says so.
+constexpr const char* BikeModel = "overworld/bike";
+// the bird the player flies on (tools/blender/overworld/fly_bird.py)
+constexpr const char* FlyBirdModel = "overworld/fly_bird";
+
+/// Where the fly bird is in the world, from where the snapshot says it is on the GBA screen (in
+/// tiles from the player's tile): east-west as it is, and as it goes up the screen it climbs as
+/// well as heading north, since the GBA's top-down screen shows flying away as going up it. At
+/// the player's tile it is on the ground, where the player gets on and off.
+Vector3 fly_bird_at(Vector3 player, float x, float y) {
+    float up = std::max(0.f, -y);
+    return player + Vector3(x, up * 0.9f, y * 0.5f);
+}
 constexpr float CameraFovDeg = 40.f;
 /// The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.
 constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
@@ -641,13 +654,15 @@ float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos) const {
     return top + (bottom - top) * fy;
 }
 
-WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look) {
+WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look,
+                                              const std::string& mount) {
     Person p;
     p.root = memnew(Node3D);
     p.look = look;
+    p.mount = mount;
     if (look) {
         auto* m = memnew(CharacterModel);
-        if (m->load(*look)) {
+        if (m->load(*look, mount)) {
             p.model = m;
             p.root->add_child(m);
         } else memdelete(m);
@@ -689,7 +704,51 @@ std::optional<CharacterLook> WorldView3D::look_for(const Presentation::Track& t)
     const auto& player = session->snapshot().player;
     CharacterLook look = characters::for_player(player ? player->gender : 0);
     if (!player_model_override.empty()) look.model = player_model_override;
+
     return look;
+}
+
+void WorldView3D::update_fly_bird(Person& player, Vector3 at, double delta) {
+    const auto& fly = session->snapshot().fly;
+    bool out = fly && fly->bird;
+    if (out && !bird_) {
+        String path = String(Assets) + FlyBirdModel + ".glb";
+        Ref<PackedScene> s;
+        if (ResourceLoader::get_singleton()->exists(path)) s = ResourceLoader::get_singleton()->load(path);
+        if (s.is_null()) UtilityFunctions::push_warning("model ", path, " not found");
+        else {
+            bird_ = Object::cast_to<Node3D>(s->instantiate());
+            add_child(bird_);
+        }
+    }
+    if (!out) {
+        bird_last_set_ = false;
+        if (bird_) bird_->set_visible(false);
+        return;
+    }
+    Vector3 b = fly_bird_at(at, fly->bird_x, fly->bird_y);
+    // it faces the way it flies
+    if (bird_last_set_) {
+        Vector3 v = b - bird_last_;
+        if (Vector2(v.x, v.z).length() > 0.01f) bird_yaw_ = std::atan2(v.x, v.z);
+    }
+    bird_last_ = b;
+    bird_last_set_ = true;
+    bird_time_ += delta;
+    if (fly->rider) player.root->set_position(b);   // the player is drawn on the bird
+    if (bird_) {
+        bird_->set_visible(!fly->rider);
+        bird_->set_position(b);
+        bird_->set_rotation(Vector3(0, bird_yaw_, 0));
+        CharacterModel::flap_wings(bird_, bird_time_);
+    }
+}
+
+std::string WorldView3D::mount_for(const Presentation::Track& t) const {
+    if (!t.is_player) return "";
+    if (const auto& fly = session->snapshot().fly; fly && fly->bird && fly->rider) return FlyBirdModel;
+    const auto& player = session->snapshot().player;
+    return player && player->on_bike ? BikeModel : "";
 }
 
 void WorldView3D::_process(double delta) {
@@ -707,12 +766,15 @@ void WorldView3D::_process(double delta) {
     for (const auto& [slot, t] : pres.tracks()) {
         seen.insert(slot);
         auto look = look_for(t);
-        if (auto it = people_.find(slot); it != people_.end() && it->second.look != look) {
-            it->second.root->queue_free();   // sprite changed (or the player's gender): rebuild
+        auto mount = mount_for(t);
+        if (auto it = people_.find(slot);
+            it != people_.end() && (it->second.look != look || it->second.mount != mount)) {
+            // sprite changed (or the player's gender, or they got on or off the bike): rebuild
+            it->second.root->queue_free();
             people_.erase(it);
         }
         auto it = people_.find(slot);
-        if (it == people_.end()) it = people_.emplace(slot, make_person(look)).first;
+        if (it == people_.end()) it = people_.emplace(slot, make_person(look, mount)).first;
         Person& p = it->second;
 
         p.root->set_visible(t.visible);
@@ -722,10 +784,13 @@ void WorldView3D::_process(double delta) {
         // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
         // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
         p.root->set_position(Vector3(pos.x + 0.5f, h + t.hop(frame) * HopHeight, pos.y + 0.5f));
-        p.label->set_text(t.is_player ? String() : String::num_int64(t.local_id));
+        p.label->set_visible(session->debug_overlays && !t.is_player);
+        if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
+        if (t.is_player) update_fly_bird(p, p.root->get_position(), delta);
         if (p.model) {
             p.model->update_from(t, frame, delta);
             if (t.is_player) player_animation_ = p.model->current_animation();
+            if (t.is_player && !p.mount.empty() && p.mount == FlyBirdModel) p.model->face(bird_yaw_);
             continue;
         }
         p.root->set_rotation(Vector3(0, yaw(t.facing), 0));
