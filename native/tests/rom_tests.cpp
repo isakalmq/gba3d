@@ -782,7 +782,6 @@ TEST_CASE("a call on the PokéNav is read as a call") {
     // Match Call needs the PokéNav and trainers registered in it, hours into the game: the
     // finished game has both. The game calls by itself (TryStartMatchCall) outdoors, on a
     // step every so often, a third of the time.
-    FINISHED_SAVE_OR_RETURN();
     auto hp = rom_states::finished();
     auto& host = *hp;
     REQUIRE(host.s().mode == Mode::Overworld);

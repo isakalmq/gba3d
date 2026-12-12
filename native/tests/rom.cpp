@@ -221,24 +221,24 @@ std::unique_ptr<GameHost> open(State state) {
 
 std::unique_ptr<GameHost> boot() { return std::make_unique<GameHost>(rom()); }
 
-std::optional<std::string> finished_save() {
+/// The finished game's battery save.
+fs::path finished_save() {
     std::string path = env("EMERALD_FINISHED_SAVE");
-    if (path.empty())
-        if (auto r = repo()) path = (*r / "build" / "saves" / "emerald_finished.sav").string();
-    if (!path.empty() && fs::exists(path)) return path;
-    return std::nullopt;
+    if (!path.empty()) return path;
+    return repo().value_or(fs::current_path()) / "native" / "tests" / "saves" / "emerald_finished.sav";
 }
 
 std::unique_ptr<GameHost> finished() {
     auto save = finished_save();
-    if (!save) throw std::runtime_error("no finished save: put one at build/saves/emerald_finished.sav or set EMERALD_FINISHED_SAVE");
+    if (!fs::exists(save)) throw std::runtime_error("no finished save at " + save.string());
     std::lock_guard lock(gate);
     // the game writes to its battery save, so it runs on a copy; the state is cached per save
-    // (by its size and time) as well as per ROM
-    fs::path file = cache_dir() / ("Finished-" + std::to_string(fs::file_size(*save)) + "-" +
-                                   std::to_string(fs::last_write_time(*save).time_since_epoch().count()) + ".ss1");
+    // (by a hash of its bytes) as well as per ROM
+    uint64_t hash = 1469598103934665603ull;   // FNV-1a
+    for (uint8_t byte : read_file(save)) hash = (hash ^ byte) * 1099511628211ull;
+    fs::path file = cache_dir() / ("Finished-" + std::to_string(hash) + ".ss1");
     fs::path copy = fs::temp_directory_path() / ("gba3d-finished-" + std::to_string(::getpid()) + ".sav");
-    fs::copy_file(*save, copy, fs::copy_options::overwrite_existing);
+    fs::copy_file(save, copy, fs::copy_options::overwrite_existing);
     auto host = std::make_unique<GameHost>(rom(), true, copy.string());
     if (fs::exists(file)) host->load_state(read_file(file));
     else {

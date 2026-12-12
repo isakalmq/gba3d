@@ -98,27 +98,13 @@ std::unique_ptr<GameHost> open(State state);
 /// A host on the real ROM just booted.
 std::unique_ptr<GameHost> boot();
 
-/// A finished game, for what the route above doesn't reach (Match Call, Fly, the late
-/// story): a battery save with the game beaten, EMERALD_FINISHED_SAVE or
-/// build/saves/emerald_finished.sav. Like the ROM, it is never committed. Nothing when there
-/// is none: tests that need it then say so and pass without checking anything (see
-/// FINISHED_SAVE_OR_RETURN).
-std::optional<std::string> finished_save();
-/// A host on the real ROM booted with a copy of the finished save, CONTINUE picked: the
-/// player standing where the save was made, free to walk. Cached as a savestate like the
-/// checkpoints. Fails the test if there is no finished save.
+/// A host on the real ROM booted with a copy of a finished game's battery save, CONTINUE
+/// picked: the player standing where the save was made, free to walk. For what the route above
+/// doesn't reach (Match Call, Fly, the late story). The save is native/tests/saves/
+/// emerald_finished.sav (EMERALD_FINISHED_SAVE overrides it); the state is cached like the
+/// checkpoints.
 std::unique_ptr<GameHost> finished();
 }  // namespace rom_states
-
-/// The first line of a test that needs the finished game: returns (the test passing, with a
-/// message) when there is no finished save.
-#define FINISHED_SAVE_OR_RETURN()                                                                   \
-    do {                                                                                            \
-        if (!::emerald::test::rom_states::finished_save()) {                                        \
-            MESSAGE("no finished save (EMERALD_FINISHED_SAVE or build/saves/emerald_finished.sav)"); \
-            return;                                                                                 \
-        }                                                                                           \
-    } while (0)
 
 // -- playing ------------------------------------------------------------------------------------
 

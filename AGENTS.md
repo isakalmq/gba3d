@@ -29,9 +29,8 @@ The tests are in `native/tests`. The real-ROM tests (`rom_tests.cpp`, suite `rom
 They start from savestates `rom_states` reaches by playing a new game (`RomPlay`, in
 `rom.cpp`) and caches in `build/rom-states`; bump `rom_states::Version` when you change a
 route. The ROM and the states are never committed. Late-game tests (Match Call, Fly) start from a finished
-game instead, `rom_states::finished()`: a battery save at `build/saves/emerald_finished.sav`
-(or `EMERALD_FINISHED_SAVE`), never committed either. Without one they pass with a message
-(`FINISHED_SAVE_OR_RETURN`). The suites `core`, `video` and `data`
+game instead, `rom_states::finished()`: the battery save `native/tests/saves/emerald_finished.sav`,
+which is committed (`EMERALD_FINISHED_SAVE` overrides it). The suites `core`, `video` and `data`
 need no ROM.
 
 ## Architecture rules
