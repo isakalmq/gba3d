@@ -88,6 +88,10 @@ const char *LittlerootAssets = "res://assets/littleroot/", *OverworldAssets = "r
 const char* InteriorAssets = "res://assets/interior/";
 
 const char* TerrainShader = "res://assets/terrain/terrain.gdshader";
+const char* GroundShader = "res://assets/terrain/ground.gdshader";
+/// Materials of models (by name, as their glb has them) that are ground: drawn with the
+/// terrain's ground under them (ground.gdshader) instead, so they run into it.
+const std::set<std::string> GroundSurfaces = {"ledge_grass"};
 /// Ground colours (sRGB) where the heights have none: past the maps, in the border.
 const Colour Ground{0.45f, 0.62f, 0.38f}, BorderGround{0.3f, 0.45f, 0.26f};
 
@@ -349,6 +353,25 @@ const WorldView3D::Model* WorldView3D::model(const std::string& name) {
     return slot ? &*slot : nullptr;
 }
 
+Ref<Mesh> WorldView3D::grounded(const std::string& name, const Ref<Mesh>& mesh) {
+    if (auto it = grounded_.find(name); it != grounded_.end()) return it->second;
+    Ref<Mesh> out = mesh;
+    Ref<ArrayMesh> copy = mesh.is_valid() ? Ref<ArrayMesh>(mesh->duplicate()) : Ref<ArrayMesh>();
+    if (copy.is_valid()) {
+        bool any = false;
+        for (int i = 0; i < copy->get_surface_count(); i++) {
+            Ref<Material> m = copy->surface_get_material(i);
+            if (m.is_valid() && GroundSurfaces.contains(std::string(m->get_name().utf8().get_data()))) {
+                copy->surface_set_material(i, ground_material_);
+                any = true;
+            }
+        }
+        if (any) out = copy;
+    }
+    grounded_[name] = out;
+    return out;
+}
+
 void WorldView3D::place_scene(const std::string& name, const Transform3D& xf, const char* dir) {
     String path = String(dir) + gstr(name) + ".glb";
     std::string key = path.utf8().get_data();
@@ -452,7 +475,9 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         if (it == index.end()) {
             const Model* m = model(name);
             if (!m) return;
-            add_batch(name, m->mesh, Ref<Material>(), m->local);
+            // with terrain, its ground surfaces take the ground under them
+            add_batch(name, heights_map_.empty() || ground_material_.is_null() ? m->mesh : grounded(name, m->mesh),
+                      Ref<Material>(), m->local);
             it = index.find(name);
         }
         Batch& b = batches[it->second];
@@ -578,6 +603,24 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     tin.ground[static_cast<size_t>(qy) * 2 * tin.width + qx] =
                         cls ? hs.ground_classes[static_cast<size_t>(*cls)].colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
                 }
+            // the same colours for models standing in the ground (a ledge's grass)
+            PackedByteArray bytes;
+            bytes.resize(static_cast<int64_t>(tin.ground.size() * 3));
+            for (size_t i = 0; i < tin.ground.size(); i++) {
+                const Colour& c = tin.ground[i];
+                bytes.set(static_cast<int64_t>(i * 3), static_cast<uint8_t>(std::lround(std::clamp(c.r, 0.f, 1.f) * 255)));
+                bytes.set(static_cast<int64_t>(i * 3 + 1), static_cast<uint8_t>(std::lround(std::clamp(c.g, 0.f, 1.f) * 255)));
+                bytes.set(static_cast<int64_t>(i * 3 + 2), static_cast<uint8_t>(std::lround(std::clamp(c.b, 0.f, 1.f) * 255)));
+            }
+            Ref<Image> img = Image::create_from_data(2 * tin.width, 2 * tin.height, false, Image::FORMAT_RGB8, bytes);
+            if (ground_material_.is_null()) {
+                ground_material_.instantiate();
+                ground_material_->set_shader(ResourceLoader::get_singleton()->load(GroundShader));
+            }
+            ground_texture_ = ImageTexture::create_from_image(img);
+            ground_material_->set_shader_parameter("ground_colours", ground_texture_);
+            ground_material_->set_shader_parameter("ground_origin", Vector2(static_cast<float>(x0), static_cast<float>(y0)));
+            ground_material_->set_shader_parameter("ground_size", Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
         }
         auto* mi = memnew(MeshInstance3D);
         mi->set_name("terrain");

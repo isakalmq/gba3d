@@ -29,8 +29,9 @@
 #   - The rock's bumps repeat three times per tile along the ridge and its texture once; each
 #     piece holds whole repeats of both, so they carry on across pieces.
 # Colours follow the interior kit (tools/blender/interior/kit.py): sRGB as the GBA shows them,
-# scaled by GAME_EXPOSURE on export. The grass is World3D's ground colour, so the back slope
-# runs into the ground without a line.
+# scaled by GAME_EXPOSURE on export. With solved heights, World3D draws the grass
+# (ledge_grass) with the terrain's ground under it (assets/terrain/ground.gdshader), so the
+# back slope runs into the ground without a line; GRASS is its colour without them.
 import math
 import os
 import sys

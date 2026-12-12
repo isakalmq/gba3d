@@ -296,7 +296,10 @@ Slopes are coloured with the style's face and crease colours, rims with its lip,
 level parts (of level tiles, and of free ones: under trees, on cliff tops) with the
 ground class's colour, blended between quarters' centres; a tile whose ground changes is
 drawn in smaller quads so the blend shows. The class colours are plain stand-ins until
-the classes get real looks. `godot/assets/terrain/terrain.gdshader` adds
+the classes get real looks. Models that stand in the ground draw their ground surfaces
+the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
+`assets/terrain/ground.gdshader`: it reads the same colours from a texture of one texel
+per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
 each shape's fine detail per pixel (crevices, bands, blotches, falling streaks).
 
 Still to do: ledge pieces still assume level ground on both sides, and Route 114's

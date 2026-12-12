@@ -27,6 +27,7 @@
 #include <godot_cpp/classes/directional_light3d.hpp>
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/label3d.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
@@ -119,6 +120,13 @@ private:
     std::string heights_map_;
     std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
     godot::Ref<godot::ShaderMaterial> terrain_material_;   // the terrain's (assets/terrain)
+    /// The ground's look for models standing in it (assets/terrain/ground.gdshader), and
+    /// the ground colours it reads, one texel per quarter tile of the terrain's region.
+    godot::Ref<godot::ShaderMaterial> ground_material_;
+    godot::Ref<godot::ImageTexture> ground_texture_;
+    /// A model's mesh with its ground surfaces (GroundSurfaces) drawn with ground_material_.
+    godot::Ref<godot::Mesh> grounded(const std::string& name, const godot::Ref<godot::Mesh>& mesh);
+    std::map<std::string, godot::Ref<godot::Mesh>> grounded_;
     std::string player_animation_;
     godot::Node3D* bird_ = nullptr;
     godot::Vector3 bird_last_;

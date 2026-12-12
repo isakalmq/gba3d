@@ -15,29 +15,7 @@ void vertex() {
 	attrs = vec4(UV, UV2);
 }
 
-float hash(vec3 p) {
-	p = fract(p * 0.3183099 + vec3(0.71, 0.113, 0.419));
-	p *= 17.0;
-	return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
-}
-
-float vnoise(vec3 x) {
-	vec3 i = floor(x);
-	vec3 f = fract(x);
-	f = f * f * (3.0 - 2.0 * f);
-	return mix(mix(mix(hash(i), hash(i + vec3(1, 0, 0)), f.x), mix(hash(i + vec3(0, 1, 0)), hash(i + vec3(1, 1, 0)), f.x), f.y),
-	           mix(mix(hash(i + vec3(0, 0, 1)), hash(i + vec3(1, 0, 1)), f.x), mix(hash(i + vec3(0, 1, 1)), hash(i + vec3(1, 1, 1)), f.x), f.y),
-	           f.z);
-}
-
-// 0..1
-float fbm(vec3 p) {
-	return (0.5 * vnoise(p) + 0.25 * vnoise(p * 2.03 + 7.1) + 0.125 * vnoise(p * 4.07 + 3.3)) / 0.875;
-}
-
-vec3 to_linear(vec3 c) {
-	return mix(c / 12.92, pow((c + 0.055) / 1.055, vec3(2.4)), step(0.04045, c));
-}
+#include "res://assets/terrain/ground.gdshaderinc"
 
 void fragment() {
 	vec3 p = world_pos;
@@ -48,8 +26,7 @@ void fragment() {
 	float rock = smoothstep(0.03, 0.18, steep);   // as terrain.cpp colours it
 	float k = 1.0;
 	if (shape < -0.5) {
-		// ground: a faint mottle
-		k = 0.93 + 0.14 * fbm(vec3(p.x * 2.5, 0.0, p.z * 2.5));
+		k = ground_mottle(p);
 	} else if (shape < 0.5) {
 		// creased: crevices running down the rock, thin and dark, with grain between
 		float s = fbm(vec3(p.x * detail * 2.5, p.y * detail * 0.35, p.z * detail * 2.5));
