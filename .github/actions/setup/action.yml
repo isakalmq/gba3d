@@ -1,0 +1,40 @@
+# Installs the build tools with tools/setup_cloud.sh --ci (the same script cloud sessions use),
+# keeping Godot, its export templates and Emscripten in the Actions cache between runs.
+name: Set up gba3d tools
+description: apt packages, Godot 4.7.2 with web and Linux templates, and optionally Emscripten
+inputs:
+  emsdk:
+    description: Also install Emscripten (for the web build)
+    default: "false"
+runs:
+  using: composite
+  steps:
+    - name: Read tool versions
+      id: versions
+      shell: bash
+      run: |
+        sed -nE 's/^(GODOT|EMSDK)_VERSION=(.*)/\L\1\E=\2/p' tools/setup_cloud.sh >>"$GITHUB_OUTPUT"
+        # The script installs as root; let the cache (which runs as this user) restore into place.
+        sudo mkdir -p /opt/godot /opt/emsdk "$HOME/.local/share/godot"
+        sudo chown -R "$USER" /opt/godot /opt/emsdk "$HOME/.local/share/godot"
+
+    - name: Cache Godot and its templates
+      uses: actions/cache@v4
+      with:
+        path: |
+          /opt/godot
+          ~/.local/share/godot/export_templates
+        key: godot-${{ steps.versions.outputs.godot }}-web-linux
+
+    - name: Cache Emscripten
+      if: inputs.emsdk == 'true'
+      uses: actions/cache@v4
+      with:
+        path: /opt/emsdk
+        key: emsdk-${{ steps.versions.outputs.emsdk }}
+
+    - name: Install tools
+      shell: bash
+      run: |
+        sudo env HOME="$HOME" tools/setup_cloud.sh --ci ${{ inputs.emsdk == 'true' && ' ' || '--no-emsdk' }}
+        sudo chown -R "$USER" /opt/godot /opt/emsdk "$HOME/.local/share/godot"

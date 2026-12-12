@@ -23,6 +23,11 @@ include(FetchContent)
 # godot-cpp has no 4.7 branch: its master builds against any API from 4.3 on, picked here.
 # Pinned to a commit; bump it deliberately.
 set(GODOTCPP_API_VERSION "4.7" CACHE STRING "Godot API the client is built against")
+# Bind only the Godot classes the client uses (and their parents): this cuts the godot-cpp
+# build, most of the client's, several times. After including a new godot_cpp/classes/*.hpp,
+# run tools/gen_godot_build_profile.py (the build fails on the missing header until then).
+set(GODOTCPP_BUILD_PROFILE "${CMAKE_CURRENT_SOURCE_DIR}/godot_build_profile.json" CACHE FILEPATH
+    "godot-cpp build profile: the engine classes to bind")
 if(EMSCRIPTEN)
     # The web build targets Godot's single-threaded web templates (web_dlink_nothreads_*),
     # which need no SharedArrayBuffer, so no cross-origin isolation headers on the host.

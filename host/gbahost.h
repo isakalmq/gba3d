@@ -32,6 +32,11 @@ void* gh_block(struct gh* h, const char* name, size_t* size, uint32_t* start);
 // The I/O registers (0x04000000-0x040003FF) as the game last wrote them. NULL if not a GBA.
 void* gh_io(struct gh* h, size_t* size);
 
+// Start the cartridge's real-time clock at `unix_ms` (milliseconds since 1970) and run it on
+// emulated time, frame by frame, instead of the computer's clock, so runs repeat exactly.
+// Savestates keep the setting. By default the clock follows the computer's.
+void gh_set_clock(struct gh* h, int64_t unix_ms);
+
 size_t gh_state_size(struct gh* h);
 int gh_save_state(struct gh* h, void* buffer);
 int gh_load_state(struct gh* h, const void* buffer);

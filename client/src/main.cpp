@@ -32,7 +32,7 @@
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
 #include "start_menu.hpp"
-#include "web_launcher.hpp"
+#include "rom_launcher.hpp"
 #include "world_view_3d.hpp"
 
 using namespace godot;
@@ -99,13 +99,13 @@ void Gba3dMain::_ready() {
         add_child(renderer);
         return;
     }
-    if (!args.contains("rom") && OS::get_singleton()->has_feature("web")) {
-        // In a browser the player picks the ROM first (docs/web.md).
-        auto* launcher = memnew(WebLauncher);
-        launcher->set_name("WebLauncher");
+    if (!args.contains("rom") && (OS::get_singleton()->has_feature("web") || OS::get_singleton()->has_feature("template"))) {
+        // In a browser or an exported desktop build the player picks the ROM first (docs/web.md).
+        auto* launcher = memnew(RomLauncher);
+        launcher->set_name("RomLauncher");
         launcher->on_ready = [this, args]() mutable {
-            args["rom"] = WebLauncher::rom_path();
-            args["save"] = WebLauncher::save_path();
+            args["rom"] = RomLauncher::rom_path();
+            args["save"] = RomLauncher::save_path();
             start(args);
         };
         add_child(launcher);

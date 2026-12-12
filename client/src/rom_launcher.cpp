@@ -1,9 +1,10 @@
-#include "web_launcher.hpp"
+#include "rom_launcher.hpp"
 
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/java_script_bridge.hpp>
 #include <godot_cpp/classes/marshalls.hpp>
+#include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/class_db.hpp>
@@ -50,17 +51,19 @@ const char* OpenDialogJs = R"JS(
 
 }  // namespace
 
-std::string WebLauncher::rom_path() { return global(RomFile); }
-std::string WebLauncher::save_path() { return global(SaveFile); }
+std::string RomLauncher::rom_path() { return global(RomFile); }
+std::string RomLauncher::save_path() { return global(SaveFile); }
 
-void WebLauncher::_bind_methods() {
-    ClassDB::bind_method(D_METHOD("_open_dialog"), &WebLauncher::open_dialog);
-    ClassDB::bind_method(D_METHOD("_continue_saved"), &WebLauncher::continue_saved);
-    ClassDB::bind_method(D_METHOD("_on_js_file", "args"), &WebLauncher::on_js_file);
-    ClassDB::bind_method(D_METHOD("_on_files_dropped", "files"), &WebLauncher::on_files_dropped);
+void RomLauncher::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("_open_dialog"), &RomLauncher::open_dialog);
+    ClassDB::bind_method(D_METHOD("_continue_saved"), &RomLauncher::continue_saved);
+    ClassDB::bind_method(D_METHOD("_on_js_file", "args"), &RomLauncher::on_js_file);
+    ClassDB::bind_method(D_METHOD("_on_files_dropped", "files"), &RomLauncher::on_files_dropped);
+    ClassDB::bind_method(D_METHOD("_on_file_selected", "path"), &RomLauncher::on_file_selected);
 }
 
-void WebLauncher::_ready() {
+void RomLauncher::_ready() {
+    web_ = OS::get_singleton()->has_feature("web");
     set_custom_minimum_size(Vector2(520, 0));
     set_h_grow_direction(GROW_DIRECTION_BOTH);
     set_v_grow_direction(GROW_DIRECTION_BOTH);
@@ -72,8 +75,10 @@ void WebLauncher::_ready() {
     title->add_theme_font_size_override("font_size", 40);
     add_child(title);
     auto* info = memnew(Label);
-    info->set_text(String::utf8("Choose your own Pokémon Emerald (US) ROM, or drop it on this page.\n"
-                                "It stays in this browser, with your save; it is never uploaded."));
+    info->set_text(String::utf8(web_ ? "Choose your own Pokémon Emerald (US) ROM, or drop it on this page.\n"
+                                       "It stays in this browser, with your save; it is never uploaded."
+                                     : "Choose your own Pokémon Emerald (US) ROM, or drop it on this window.\n"
+                                       "A copy is kept with your save, so next time you can continue."));
     info->set_horizontal_alignment(HORIZONTAL_ALIGNMENT_CENTER);
     info->set_autowrap_mode(TextServer::AUTOWRAP_WORD_SMART);
     add_child(info);
@@ -92,31 +97,49 @@ void WebLauncher::_ready() {
     add_child(status_);
 
     get_window()->connect("files_dropped", Callable(this, "_on_files_dropped"));
-    auto* js = JavaScriptBridge::get_singleton();
-    js_callback_ = js->create_callback(Callable(this, "_on_js_file"));
-    Ref<JavaScriptObject> window = js->get_interface("window");
-    if (window.is_valid()) window->set("gba3dRomPicked", js_callback_);
+    if (web_) {
+        auto* js = JavaScriptBridge::get_singleton();
+        js_callback_ = js->create_callback(Callable(this, "_on_js_file"));
+        Ref<JavaScriptObject> window = js->get_interface("window");
+        if (window.is_valid()) window->set("gba3dRomPicked", js_callback_);
+    } else {
+        dialog_ = memnew(FileDialog);
+        dialog_->set_file_mode(FileDialog::FILE_MODE_OPEN_FILE);
+        dialog_->set_access(FileDialog::ACCESS_FILESYSTEM);
+        dialog_->set_use_native_dialog(true);
+        dialog_->set_title("Open ROM");
+        dialog_->add_filter("*.gba, *.agb, *.bin", "GBA ROM");
+        dialog_->connect("file_selected", Callable(this, "_on_file_selected"));
+        add_child(dialog_);
+    }
     set_process(false);
 }
 
-void WebLauncher::open_dialog() {
+void RomLauncher::open_dialog() {
     status_->set_text("");
-    JavaScriptBridge::get_singleton()->eval(OpenDialogJs);
+    if (dialog_)
+        dialog_->popup_file_dialog();
+    else
+        JavaScriptBridge::get_singleton()->eval(OpenDialogJs);
 }
 
-void WebLauncher::continue_saved() { start(); }
+void RomLauncher::on_file_selected(const String& path) {
+    use_rom(FileAccess::get_file_as_bytes(path), path.get_file());
+}
 
-void WebLauncher::on_js_file(const Array& args) {
+void RomLauncher::continue_saved() { start(); }
+
+void RomLauncher::on_js_file(const Array& args) {
     if (args.size() < 2) return;
     use_rom(Marshalls::get_singleton()->base64_to_raw(args[1]), args[0]);
 }
 
-void WebLauncher::on_files_dropped(const PackedStringArray& files) {
+void RomLauncher::on_files_dropped(const PackedStringArray& files) {
     if (started_ || files.is_empty()) return;
     use_rom(FileAccess::get_file_as_bytes(files[0]), files[0].get_file());
 }
 
-void WebLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
+void RomLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
     if (started_) return;
     // The cartridge header's game code (0xAC, 4 bytes) is the same place on every GBA ROM.
     // Checked here because the web build can't catch the bridge's exception for a wrong ROM.
@@ -133,7 +156,7 @@ void WebLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
     if (old != bytes) {
         Ref<FileAccess> f = FileAccess::open(RomFile, FileAccess::WRITE);
         if (f.is_null()) {
-            status_->set_text("Could not store the ROM in this browser.");
+            status_->set_text(web_ ? "Could not store the ROM in this browser." : "Could not store a copy of the ROM.");
             return;
         }
         f->store_buffer(bytes);
@@ -143,17 +166,17 @@ void WebLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
     start();
 }
 
-void WebLauncher::start() {
+void RomLauncher::start() {
     if (started_) return;
     started_ = true;
     set_visible(false);
     std::error_code ec;
     save_time_ = std::filesystem::last_write_time(save_path(), ec);
-    set_process(true);
+    set_process(web_);  // only a browser needs its storage flushed
     if (on_ready) on_ready();
 }
 
-void WebLauncher::_process(double delta) {
+void RomLauncher::_process(double delta) {
     // The emulator writes the battery save a few frames after the game saves.
     since_check_ += delta;
     if (since_check_ < 1.0) return;

@@ -24,11 +24,17 @@ godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
 make test                      # the bridge tests (build/native/tests/bridge_tests); TEST_ARGS= passes doctest options
 ```
 
+In a fresh cloud container, `tools/setup_cloud.sh --build` installs all of this (Godot, Blender,
+Emscripten in `/opt/emsdk`, the ROM toolchain, ffmpeg, Xvfb) and builds the ROM and client;
+see `docs/cloud.md`.
+
 The tests are in `native/tests`. The real-ROM tests (`rom_tests.cpp`, suite `rom`) run on
 `build/emerald.gba` or `EMERALD_ROM`, and fail when there is no ROM: run `make rom` first.
 They start from savestates `rom_states` reaches by playing a new game (`RomPlay`, in
 `rom.cpp`) and caches in `build/rom-states`; bump `rom_states::Version` when you change a
-route. The ROM and the states are never committed. Late-game tests (Match Call, Fly) start from a finished
+route. The cartridge clock runs on emulated time from a fixed moment (`gh_set_clock`;
+`EMERALD_TEST_CLOCK` overrides it, in Unix seconds), so time-based events (Match Call) don't
+depend on when the tests run. The ROM and the states are never committed. Late-game tests (Match Call, Fly) start from a finished
 game instead, `rom_states::finished()`: the battery save `native/tests/saves/emerald_finished.sav`,
 which is committed (`EMERALD_FINISHED_SAVE` overrides it). The suites `core`, `video` and `data`
 need no ROM.
@@ -42,6 +48,10 @@ need no ROM.
 - Views (`MapView2D`, `WorldView3D`) never touch the emulator or keep game state. They
   read the Presentation's tracks and the host's grid. `Presentation` is the only
   client-side state, and it is purely visual.
+- The client binds only the Godot classes listed in `client/godot_build_profile.json` (a
+  godot-cpp build profile, which makes the client build about four times faster). After
+  including a new `godot_cpp/classes/*.hpp`, run `tools/gen_godot_build_profile.py`; until
+  then the build fails on the missing header.
 - Godot extension classes need names Godot doesn't use already (Godot has a `World3D`),
   and register them with `GDREGISTER_RUNTIME_CLASS` so they don't run in the editor.
 - Game truth flows up as snapshots; requests go down as raw keys or intents that the
