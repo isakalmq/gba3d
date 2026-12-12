@@ -181,3 +181,5 @@ dialogue box and the 20 selectable frames) come from the same checkout's frame g
   like the furniture's.
 - Bike: modelled for this project, built from code by `tools/blender/overworld/bike.py`
   (`godot/assets/overworld/`).
+- Fly bird: modelled for this project after the GBA's bird, built from code by
+  `tools/blender/overworld/fly_bird.py` (`godot/assets/overworld/`).

@@ -18,6 +18,8 @@ oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/ov
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
+fly_bird.py   the bird the player flies on (body, two wings, a saddle mark)
+                                                             -> godot/assets/overworld/fly_bird.glb
 ledges_preview.py  lays the ledge kit out like World3D does and renders it for review
 ```
 

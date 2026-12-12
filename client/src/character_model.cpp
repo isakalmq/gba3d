@@ -147,6 +147,21 @@ bool CharacterModel::load(const CharacterLook& look, const std::string& mount_na
     return true;
 }
 
+void CharacterModel::face(float yaw) {
+    yaw_ = yaw;
+    yaw_set_ = true;
+    set_rotation(Vector3(0, yaw_, 0));
+}
+
+void CharacterModel::flap_wings(Node3D* model, double t) {
+    if (!model) return;
+    // about two and a half beats a second, the wings sweeping from a little below level to
+    // well above it, about the body's long axis (+Z, where the model faces)
+    float a = 0.25f + 0.55f * static_cast<float>(std::sin(t * 6.2831853 * 2.5));
+    if (auto* w = Object::cast_to<Node3D>(model->find_child("wing_left", true, false))) w->set_rotation(Vector3(0, 0, -a));
+    if (auto* w = Object::cast_to<Node3D>(model->find_child("wing_right", true, false))) w->set_rotation(Vector3(0, 0, a));
+}
+
 void CharacterModel::mount(const std::string& name) {
     String path = String("res://assets/") + name.c_str() + ".glb";
     Ref<PackedScene> s;
@@ -202,6 +217,8 @@ void CharacterModel::update_from(const Presentation::Track& t, double frame, dou
         if (moved < 1.f) wheel_turn_ = std::fmod(wheel_turn_ + moved / wheel_radius_, 6.2831853f);
         for (auto* w : wheels_)
             if (w) w->set_rotation(Vector3(wheel_turn_, 0, 0));
+        flap_time_ += delta;
+        flap_wings(mount_, flap_time_);
         return;
     }
     if (!player_) return;

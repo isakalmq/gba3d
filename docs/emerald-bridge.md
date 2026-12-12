@@ -180,6 +180,21 @@ the window is printed until it has slid back out; a pop-up keeps the name it was
 while it's hurried out for the next one. The Battle Pyramid's floor names and a secret base's
 owner aren't read: those show the section's name.
 
+## Fly
+
+`Snapshot::fly` is there while Fly's animation plays on the field (`src/field_effect.c`):
+`phase` "out" while `Task_FlyOut` runs (the Pokémon shown, the bird out of its ball, the
+player getting on and flying off) and "in" after the warp while `Task_FlyIn` runs (flying
+in, jumping off, the bird going back), `step` the task's own state by name (the data's
+`fly_out_steps` and `fly_in_steps`, from `sFlyOutFieldEffectFuncs` and
+`sFlyInFieldEffectFuncs`), and the bird: whether it's out (`bird`, from its sprite in
+`gSprites` while the task has one and it isn't hidden), where it is on the GBA screen as
+tiles from the middle of the player's tile (`bird_x` east, `bird_y` south; the player's tile
+is centred at (120, 72), `PLAYER_SCREEN_X`/`_Y`), and `rider`, whether the player is on it
+(`SpriteCB_FlyBirdSwoopDown` carrying the player's sprite). The player object stays on its
+tile throughout. The mode is `TRANSITION` all along. Emerald draws one bird whatever
+Pokémon knows the move, so the snapshot has no species.
+
 ## Menus
 
 `Snapshot::menu` is the open menu: its `kind` (`yesno`, `multichoice`, `start`, or one of the
