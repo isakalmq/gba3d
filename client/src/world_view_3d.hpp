@@ -9,8 +9,7 @@
 // Center and Poké Mart (assets/overworld); other buildings are still boxes. Rooms with a room
 // file (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are animated Quaternius characters (CC0)
-// chosen by sprite in characters.cpp, or capsules for sprites without one. Right-click an
-// adjacent NPC or tile to interact. Tiles come from the map grid (rebuilt when the host's
+// chosen by sprite in characters.cpp, or capsules for sprites without one. Tiles come from the map grid (rebuilt when the host's
 // grid version changes), people from Presentation tracks.
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.

@@ -3,7 +3,6 @@
 #include <algorithm>
 #include <cmath>
 
-#include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/time.hpp>
 
 #include "game_session.hpp"
@@ -38,21 +37,6 @@ void DialogueBox::_process(double) {
     // for A without one, as on the GBA
     arrow_ = text->waiting;
     queue_redraw();
-}
-
-bool DialogueBox::_has_point(const Vector2& point) const {
-    return is_visible() && (box_.has_point(point) || (menu_ && menu_box_.has_point(point)));
-}
-
-void DialogueBox::_gui_input(const Ref<InputEvent>& event) {
-    Ref<InputEventMouseButton> mb = event;
-    if (mb.is_null() || !mb->is_pressed() || mb->get_button_index() != MOUSE_BUTTON_LEFT) return;
-    if (menu_ && menu_box_.has_point(mb->get_position())) {
-        int choice = 0;
-        in_style(*menu_style_, [&] { choice = choice_at(menu_box_, mb->get_position(), static_cast<int>(menu_->items.size())); });
-        session->submit(emerald::Intent::choose(choice));
-    } else session->submit(emerald::Intent::advance_text());
-    accept_event();
 }
 
 void DialogueBox::layout() {

@@ -51,6 +51,15 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
   calls, so WebLauncher checks the save's modification time every second and, when it
   changes, writes and closes `user://.sync` to make Godot flush.
 
+## Phones and tablets
+
+On a touch screen the client shows the GBA's buttons on screen and lays itself out for the
+screen's shape (`TouchControls`, see `docs/godot-client.md`, "Input"). Gamepads work through
+the browser's Gamepad API. The canvas is in device pixels, so on the web the window's content
+scale is the screen's devicePixelRatio: the UI is laid out in CSS pixels (the launcher's
+text would be unreadable otherwise), and the 3D view renders at that resolution too. The
+page must be served over HTTPS (or localhost) for a phone to run it.
+
 ## Gotchas found on the way
 
 - **Emscripten version must match the template.** Godot 4.7.2's web templates report
@@ -78,6 +87,6 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
   textures or web-specific import settings would help most.
 - No way yet to download or upload the battery save, or to use savestates (F5/F9 write
   next to the ROM in `user://`, which is not flushed to IndexedDB).
-- No touch controls; keyboard only.
 - No audio (the desktop client has none either).
-- Not tested on Firefox, Safari or a phone.
+- Not tested on Firefox, Safari or a real phone (touch was checked in Chromium's phone
+  emulation only).

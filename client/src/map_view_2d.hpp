@@ -1,7 +1,6 @@
 // The simple 2D view: a top-down mirror of the overworld drawn from the snapshot and the
 // map grid (no game graphics). It's a Control, so the same node works full-size or as a
-// minimap on top of the 3D view. The player is moved with the keyboard; right-clicking
-// an NPC or tile next to the player interacts with it.
+// minimap on top of the 3D view.
 #pragma once
 
 #include <godot_cpp/classes/control.hpp>
@@ -21,16 +20,12 @@ public:
     GameSession* session = nullptr;
     /// Tiles shown across the shorter side of the control.
     int tiles_across = 25;
-    bool interactive = true;
 
     static godot::Color tile_color(const emerald::MapGrid& grid, int x, int y, const emerald::Data& d);
-    /// Interact with the NPC on (x, y), or with the tile itself; must be next to the player.
-    static emerald::Intent interact_intent(const emerald::Snapshot& s, int x, int y);
 
     void _ready() override;
     void _process(double delta) override;
     void _draw() override;
-    void _gui_input(const godot::Ref<godot::InputEvent>& event) override;
 
 protected:
     static void _bind_methods() {}

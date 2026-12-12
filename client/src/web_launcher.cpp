@@ -1,10 +1,13 @@
 #include "web_launcher.hpp"
 
+#include <algorithm>
+
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/java_script_bridge.hpp>
 #include <godot_cpp/classes/marshalls.hpp>
 #include <godot_cpp/classes/project_settings.hpp>
+#include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/core/class_db.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -61,7 +64,8 @@ void WebLauncher::_bind_methods() {
 }
 
 void WebLauncher::_ready() {
-    set_custom_minimum_size(Vector2(520, 0));
+    // narrower on a phone held upright
+    set_custom_minimum_size(Vector2(std::min(520.f, get_viewport()->get_visible_rect().size.x - 32), 0));
     set_h_grow_direction(GROW_DIRECTION_BOTH);
     set_v_grow_direction(GROW_DIRECTION_BOTH);
     set_anchors_and_offsets_preset(PRESET_CENTER);
