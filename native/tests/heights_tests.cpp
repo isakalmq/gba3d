@@ -19,7 +19,7 @@ const Heights& shipped() {
     return h;
 }
 
-/// A 3x2 map, MID, with a map on each side: digits are the tiles' heights.
+/// A 3x2 map, MID, with a map on each side, and FAR past WEST: digits are the tiles' heights.
 const char* Cross = R"({"game_code": "TEST",
   "styles": [{"name": "rock", "shape": "creased", "colors": {"top": "#ff0000", "lip": "#00ff00", "face": "#0000ff", "crease": "#000000"}},
              {"name": "strata", "shape": "strata", "bands": 3, "colors": {"top": "#ffffff", "lip": "#ffffff", "face": "#ffffff", "crease": "#ffffff"}}],
@@ -31,7 +31,9 @@ const char* Cross = R"({"game_code": "TEST",
               {"direction": "left", "offset": 0, "map": "WEST", "shift": -3}, {"direction": "right", "offset": 1, "map": "EAST"}]},
   "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "connections": []},
   "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "style_rows": ["0000"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["0000"], "connections": []},
-  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": []},
+  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": [
+              {"direction": "left", "offset": 0, "map": "FAR", "shift": 2}]},
+  "FAR":   {"width": 1, "height": 2, "rows": ["x", "y"], "style_rows": ["0", "0"], "ground_colors": ["#000000"], "ground_rows": ["0", "0"], "connections": []},
   "EAST":  {"width": 1, "height": 1, "rows": ["Z"], "style_rows": ["1"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["1"], "connections": []}}})";
 
 }  // namespace
@@ -54,6 +56,10 @@ TEST_CASE("heights are read across each connection") {
     CHECK(h.at("MID", -1, 1) == 9 - 3);
     CHECK(h.at("MID", -2, 0) == 6 - 3);
     CHECK(h.at("WEST", 0, 0) == 6);
+    // and FAR, two maps on, in WEST's scale and then MID's
+    CHECK(h.at("MID", -3, 0) == 33 + 2 - 3);   // x
+    CHECK(h.at("MID", -3, 1) == 34 + 2 - 3);   // y
+    CHECK(h.at("MID", -4, 0) == std::nullopt);
     CHECK(h.at("MID", 3, 1) == 61);    // Z: EAST starts at MID's y 1
     CHECK(h.at("MID", 3, 0) == std::nullopt);
     CHECK(h.at("MID", -1, -1) == std::nullopt);   // past two edges

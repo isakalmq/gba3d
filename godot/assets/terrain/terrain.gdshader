@@ -5,6 +5,10 @@
 shader_type spatial;
 render_mode diffuse_lambert, specular_disabled;
 
+// where this map's coordinates lie in the world (WorldView3D's origin): the detail is drawn
+// in world coordinates, so it stays put when the view rebuilds from the next map
+uniform vec3 world_offset;
+
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec4 attrs;
@@ -18,7 +22,7 @@ void vertex() {
 #include "res://assets/terrain/ground.gdshaderinc"
 
 void fragment() {
-	vec3 p = world_pos;
+	vec3 p = world_pos + world_offset;
 	float shape = attrs.x;
 	float detail = max(attrs.y, 0.5);
 	float bands = attrs.z > 0.0 ? attrs.z : 3.0;
