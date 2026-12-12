@@ -215,6 +215,18 @@ caves, underwater...), so each theme is a window style, `map_popup_<theme>` in
 (the picture's main colour as the page, the outline's rows as bands, white text with the
 theme's dark shadow).
 
+## Fly
+
+![Flying off on the bird and flying in at Rustboro](godot-fly.png)
+
+`WorldView3D` draws Fly's bird (`Snapshot.Fly`, `godot/assets/overworld/fly_bird.glb` from
+`tools/blender/overworld/fly_bird.py`) where the game shows it, so it follows the GBA's own
+path and timing: its east-west offset from the player as it is, and going up the GBA screen
+as climbing as well as heading north (the top-down screen shows flying away as going up), on
+the ground at the player's tile. It faces the way it flies and flaps its wings. While the
+player rides it (`Rider`), the player is drawn on it instead, seated like on the bike (the
+bird is the player's mount, with a `saddle` mark), and faces where it flies.
+
 ## Characters
 
 In 3D the player and the people of Littleroot are rigged, animated characters from

@@ -73,7 +73,8 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(Task_PCMainMenu) X(gText_HallOfFame) X(gText_JustOnePkmn) X(gText_PartyFull) \
     X(gText_WhichPCShouldBeAccessed) X(gWindows) X(sItemStorage_MenuActions) \
     X(sItemStorage_OptionDescriptions) X(sMainMenuTexts) X(sMultichoiceLists) X(sPCNameStrings) \
-    X(sPlayerPCMenuActions) X(sText_PokenavCallEllipsis) X(sTopMenuNumOptions) X(sTopMenuOptionOrder)
+    X(sPlayerPCMenuActions) X(sText_PokenavCallEllipsis) X(sTopMenuNumOptions) X(sTopMenuOptionOrder) \
+    X(Task_FlyOut) X(Task_FlyIn) X(gSprites) X(SpriteCB_FlyBirdSwoopDown)
 
 /// The constants (offsets, flags, counts) the bridge reads, resolved the same way.
 #define EMERALD_CONSTANTS(X) \
@@ -84,7 +85,8 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(SAVEBLOCK1_SEEN2) X(SAVEBLOCK1_VARS) X(SAVEBLOCK2_OPTIONS) X(SAVEBLOCK2_PLAYER_GENDER) \
     X(SAVEBLOCK2_PLAYER_NAME) X(SAVEBLOCK2_PLAY_TIME_HOURS) X(SAVEBLOCK2_PLAY_TIME_MINUTES) \
     X(SAVEBLOCK2_POKEDEX) X(VAR_NATIONAL_DEX) \
-    X(FLAG_SYS_GAME_CLEAR) X(FLAG_SYS_PC_LANETTE) X(MULTI_PC)
+    X(FLAG_SYS_GAME_CLEAR) X(FLAG_SYS_PC_LANETTE) X(MULTI_PC) \
+    X(PLAYER_SCREEN_X) X(PLAYER_SCREEN_Y)
 
 /// Resolved symbol addresses (Data::symbols.gMain...).
 struct Symbols {
@@ -127,6 +129,7 @@ public:
     std::unordered_map<std::string, std::string> save_info_labels;
     std::vector<std::string> map_sections;
     std::vector<std::string> map_popup_themes;   // the map name pop-up's look, by map section
+    std::vector<std::string> fly_out_steps, fly_in_steps;   // Fly's task states, by index
     std::vector<int> regional_dex;
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
     Symbols symbols;

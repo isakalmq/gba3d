@@ -85,6 +85,8 @@ private:
     /// What the object rides (a model under assets/: the player's bike), or nothing.
     std::string mount_for(const Presentation::Track& t) const;
     std::optional<CharacterLook> look_for(const Presentation::Track& t) const;
+    /// Fly's bird (Snapshot::fly): drawn where the game shows it, or carrying the player.
+    void update_fly_bird(Person& player, godot::Vector3 at, double delta);
     godot::Vector3 camera_offset() const;
 
     godot::Camera3D* camera_ = nullptr;
@@ -94,6 +96,11 @@ private:
     std::map<int, Person> people_;
     int built_version_ = -1;
     std::string player_animation_;
+    godot::Node3D* bird_ = nullptr;
+    godot::Vector3 bird_last_;
+    bool bird_last_set_ = false;
+    float bird_yaw_ = 0;
+    double bird_time_ = 0;
     std::map<std::string, std::optional<Model>> models_;
     std::map<std::string, godot::Ref<godot::PackedScene>> scenes_;
 };

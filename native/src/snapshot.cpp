@@ -313,6 +313,45 @@ std::optional<MapPopup> read_map_popup(Memory& mem, const Data& d, const Snapsho
     return p;
 }
 
+/// Fly (src/field_effect.c): Task_FlyOut runs its steps (tState, data[0]) before the warp,
+/// Task_FlyIn after it. The bird is a sprite (gSprites[tBirdSpriteId], data[1]) from the step
+/// that lets it out of its ball (out: after bird_leave_ball) to the one that destroys it (in:
+/// wait_bird_return), positioned on the screen (x + x2, y + y2: struct Sprite at +0x20). While
+/// it swoops with the player on it, SpriteCB_FlyBirdSwoopDown's sPlayerSpriteId (data[6]) is the
+/// player's sprite rather than MAX_SPRITES.
+std::optional<Fly> read_fly(Memory& mem, const Data& d) {
+    constexpr uint32_t SpriteSize = 0x44, SpriteCallback = 0x1C, SpriteX = 0x20, SpriteData = 0x2E, SpriteFlags = 0x3E;
+    constexpr int MaxSprites = 64;
+    uint32_t out = d.symbols.Task_FlyOut, in = d.symbols.Task_FlyIn;
+    auto step = task_data(mem, d, out, 0);
+    bool landing = !step;
+    if (landing) step = task_data(mem, d, in, 0);
+    if (!step) return std::nullopt;
+    const auto& names = landing ? d.fly_in_steps : d.fly_out_steps;
+    Fly f;
+    f.phase = landing ? "in" : "out";
+    f.step = *step >= 0 && static_cast<size_t>(*step) < names.size() ? names[static_cast<size_t>(*step)] : "";
+    int bird = task_data(mem, d, landing ? in : out, 1).value_or(-1);
+    // the bird is made as the step that creates it ends, and destroyed as the one that waits
+    // for it to go back in its ball ends
+    auto index = [&](const char* name) { return static_cast<int>(std::find(names.begin(), names.end(), name) - names.begin()); };
+    bool exists = landing ? *step > index("bird_swoop_down") && *step <= index("wait_bird_return")
+                          : *step > index("bird_leave_ball");
+    if (exists && bird >= 0 && bird < MaxSprites) {
+        uint32_t sp = d.symbols.gSprites + static_cast<uint32_t>(bird) * SpriteSize;
+        uint8_t flags = mem.u8(sp + SpriteFlags);
+        bool in_use = flags & 1, invisible = flags & 4;
+        if (in_use && !invisible) {
+            f.bird = true;
+            f.bird_x = static_cast<float>(mem.s16(sp + SpriteX) + mem.s16(sp + SpriteX + 4) - d.consts.PLAYER_SCREEN_X) / 16.f;
+            f.bird_y = static_cast<float>(mem.s16(sp + SpriteX + 2) + mem.s16(sp + SpriteX + 6) - d.consts.PLAYER_SCREEN_Y) / 16.f;
+            f.rider = (mem.u32(sp + SpriteCallback) & ~1u) == d.symbols.SpriteCB_FlyBirdSwoopDown &&
+                      mem.s16(sp + SpriteData + 6 * 2) != MaxSprites;
+        }
+    }
+    return f;
+}
+
 MenuInfo read_menu(Memory& mem, const Data& d, const char* kind, bool yes_no_items) {
     uint32_t m = d.symbols.sMenu;
     MenuInfo info{kind, static_cast<int8_t>(mem.u8(m + 2)), static_cast<int8_t>(mem.u8(m + 3)),
@@ -564,6 +603,7 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
     if (in_overworld)
         if (auto call = read_match_call(mem, d)) s.text = call;
     if (in_overworld) s.map_popup = read_map_popup(mem, d, prev);
+    if (in_overworld) s.fly = read_fly(mem, d);
     if (has_task(d.symbols.Task_HandleYesNoInput)) s.menu = read_menu(mem, d, "yesno", true);
     if (has_task(d.symbols.Task_HandleMultichoiceInput)) {
         std::string message;
@@ -692,6 +732,9 @@ std::string snapshot_json(const Snapshot& s) {
     } else j["saveInfo"] = nullptr;
     j["mapPopup"] = s.map_popup ? Json{{"name", s.map_popup->name}, {"theme", s.map_popup->theme}, {"shown", s.map_popup->shown}}
                                 : Json(nullptr);
+    j["fly"] = s.fly ? Json{{"phase", s.fly->phase}, {"step", s.fly->step}, {"bird", s.fly->bird}, {"birdX", s.fly->bird_x},
+                            {"birdY", s.fly->bird_y}, {"rider", s.fly->rider}}
+                     : Json(nullptr);
     return j.dump();
 }
 
