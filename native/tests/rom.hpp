@@ -29,8 +29,9 @@ using Pos = std::pair<int, int>;
 /// mGBA on a ROM with the bridge's host over it.
 class GameHost {
 public:
-    /// Throws std::runtime_error if the ROM can't be opened. check_rom: see Host.
-    explicit GameHost(const std::string& rom, bool check_rom = true);
+    /// Throws std::runtime_error if the ROM can't be opened. check_rom: see Host. With a save,
+    /// the game boots with that battery save (a .sav, which the game also writes to).
+    explicit GameHost(const std::string& rom, bool check_rom = true, const std::string& save = "");
     ~GameHost();
     GameHost(const GameHost&) = delete;
     GameHost& operator=(const GameHost&) = delete;
@@ -50,11 +51,6 @@ public:
     std::shared_ptr<Intent> run_intent(Intent it, int max_frames = 3000);
     /// Step until pred holds for a frame's result; nothing if it never did.
     std::optional<FrameResult> run_until(const std::function<bool(const FrameResult&)>& pred, int max_frames = 600);
-
-    /// Set a flag in the save (SaveBlock1's flags). Only for setting up what playing to it
-    /// would take hours to reach (such as having the PokéNav's Match Call); the game then
-    /// does everything else itself.
-    void set_save_flag(int flag);
 
     std::vector<uint8_t> save_state();
     void load_state(const std::vector<uint8_t>& state);
@@ -101,7 +97,28 @@ std::string rom();
 std::unique_ptr<GameHost> open(State state);
 /// A host on the real ROM just booted.
 std::unique_ptr<GameHost> boot();
+
+/// A finished game, for what the route above doesn't reach (Match Call, Fly, the late
+/// story): a battery save with the game beaten, EMERALD_FINISHED_SAVE or
+/// build/saves/emerald_finished.sav. Like the ROM, it is never committed. Nothing when there
+/// is none: tests that need it then say so and pass without checking anything (see
+/// FINISHED_SAVE_OR_RETURN).
+std::optional<std::string> finished_save();
+/// A host on the real ROM booted with a copy of the finished save, CONTINUE picked: the
+/// player standing where the save was made, free to walk. Cached as a savestate like the
+/// checkpoints. Fails the test if there is no finished save.
+std::unique_ptr<GameHost> finished();
 }  // namespace rom_states
+
+/// The first line of a test that needs the finished game: returns (the test passing, with a
+/// message) when there is no finished save.
+#define FINISHED_SAVE_OR_RETURN()                                                                   \
+    do {                                                                                            \
+        if (!::emerald::test::rom_states::finished_save()) {                                        \
+            MESSAGE("no finished save (EMERALD_FINISHED_SAVE or build/saves/emerald_finished.sav)"); \
+            return;                                                                                 \
+        }                                                                                           \
+    } while (0)
 
 // -- playing ------------------------------------------------------------------------------------
 

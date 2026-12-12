@@ -15,6 +15,8 @@
 #include "game_data.hpp"
 #include "gbahost.h"
 
+#include <unistd.h>
+
 namespace fs = std::filesystem;
 
 namespace emerald::test {
@@ -26,8 +28,8 @@ const Data& bpee() {
 
 // -- GameHost -----------------------------------------------------------------------------------
 
-GameHost::GameHost(const std::string& rom, bool check_rom) {
-    gh_ = gh_open(rom.c_str(), nullptr);
+GameHost::GameHost(const std::string& rom, bool check_rom, const std::string& save) {
+    gh_ = gh_open(rom.c_str(), save.empty() ? nullptr : save.c_str());
     if (!gh_) throw std::runtime_error("mGBA can't open " + rom);
     core_ = std::make_unique<MgbaCore>(gh_);
     host_ = std::make_unique<Host>(*core_, bpee(), check_rom);
@@ -57,15 +59,6 @@ std::optional<FrameResult> GameHost::run_until(const std::function<bool(const Fr
         if (pred(r)) return r;
     }
     return std::nullopt;
-}
-
-void GameHost::set_save_flag(int flag) {
-    size_t size = 0;
-    uint32_t start = 0;
-    auto* wram = static_cast<uint8_t*>(gh_block(gh_, "wram", &size, &start));
-    uint32_t at = core_->u32(data().symbol("gSaveBlock1Ptr")) + static_cast<uint32_t>(data().constant("SAVEBLOCK1_FLAGS") + flag / 8);
-    if (!wram || at < start || at >= start + size) throw std::runtime_error("the save block isn't in EWRAM");
-    wram[at - start] |= static_cast<uint8_t>(1 << (flag % 8));
 }
 
 std::vector<uint8_t> GameHost::save_state() {
@@ -227,6 +220,43 @@ std::unique_ptr<GameHost> open(State state) {
 }
 
 std::unique_ptr<GameHost> boot() { return std::make_unique<GameHost>(rom()); }
+
+std::optional<std::string> finished_save() {
+    std::string path = env("EMERALD_FINISHED_SAVE");
+    if (path.empty())
+        if (auto r = repo()) path = (*r / "build" / "saves" / "emerald_finished.sav").string();
+    if (!path.empty() && fs::exists(path)) return path;
+    return std::nullopt;
+}
+
+std::unique_ptr<GameHost> finished() {
+    auto save = finished_save();
+    if (!save) throw std::runtime_error("no finished save: put one at build/saves/emerald_finished.sav or set EMERALD_FINISHED_SAVE");
+    std::lock_guard lock(gate);
+    // the game writes to its battery save, so it runs on a copy; the state is cached per save
+    // (by its size and time) as well as per ROM
+    fs::path file = cache_dir() / ("Finished-" + std::to_string(fs::file_size(*save)) + "-" +
+                                   std::to_string(fs::last_write_time(*save).time_since_epoch().count()) + ".ss1");
+    fs::path copy = fs::temp_directory_path() / ("gba3d-finished-" + std::to_string(::getpid()) + ".sav");
+    fs::copy_file(*save, copy, fs::copy_options::overwrite_existing);
+    auto host = std::make_unique<GameHost>(rom(), true, copy.string());
+    if (fs::exists(file)) host->load_state(read_file(file));
+    else {
+        // the title screen, then CONTINUE (the main menu's first item with a save)
+        RomPlay play(*host);
+        play.mash_until([](const Snapshot& s) { return s.mode == Mode::Overworld && !s.map_name.empty(); }, 20000,
+                        "the finished game's overworld");
+        play.settle();
+        auto bytes = host->save_state();
+        fs::create_directories(file.parent_path());
+        fs::path tmp = file;
+        tmp += ".tmp";
+        std::ofstream(tmp, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        fs::rename(tmp, file);
+    }
+    host->step(0);
+    return host;
+}
 
 }  // namespace rom_states
 
