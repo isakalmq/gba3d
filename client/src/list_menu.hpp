@@ -3,8 +3,7 @@
 // of any kind but "start" and "yesno", which StartMenu and DialogueBox draw), with the labels and
 // cursor the bridge read, in the menu frame (the player's FRAME option in Emerald). It stands
 // where the game put the menu's window, on the same side of the screen, so it sits beside the
-// dialogue box as on the GBA. The keyboard moves the game's own cursor; clicking an item
-// chooses it.
+// dialogue box as on the GBA. The player's buttons move the game's own cursor.
 #pragma once
 
 #include <optional>
@@ -19,8 +18,6 @@ class ListMenu : public GameWindow {
 
 public:
     void _process(double delta) override;
-    bool _has_point(const godot::Vector2& point) const override;
-    void _gui_input(const godot::Ref<godot::InputEvent>& event) override;
     void _draw() override;
 
 protected:

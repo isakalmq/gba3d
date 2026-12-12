@@ -1,5 +1,6 @@
 # Builds and tests every pull request and push to main, publishes the web build to GitHub
-# Pages from main, and makes a GitHub Release from every v* tag (docs/ci.md).
+# Pages (main at the root, each open PR's preview at pr-N/), and makes a GitHub Release from
+# every v* tag (docs/ci.md).
 #
 # The ROM is built from the pret decomp for the tests only. It is never cached, uploaded or
 # exported: tools/check_no_rom.py checks everything before it is uploaded.
@@ -7,6 +8,8 @@ name: CI
 
 on:
   pull_request:
+    # closed: to take the PR's preview off the site
+    types: [opened, synchronize, reopened, closed]
   push:
     branches: [main]
     tags: ["v*"]
@@ -22,6 +25,7 @@ permissions:
 jobs:
   test:
     name: Tests and the desktop build
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -99,6 +103,7 @@ jobs:
 
   web:
     name: Web build
+    if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -121,35 +126,47 @@ jobs:
       - name: Build the client and import assets
         run: make godot GODOT=godot
 
+      # A PR's build is its preview: the "preview" feature keeps its stored ROM and save
+      # apart from the main build's, which shares the site (godot/project.godot).
       - name: Build and export for the web
         run: |
           source /opt/emsdk/emsdk_env.sh
-          make web GODOT=godot
+          make web GODOT=godot WEB_PRESET="${{ github.event_name == 'pull_request' && 'Web preview' || 'Web' }}"
 
       - name: Check the build holds no ROM
         run: python3 -I tools/check_no_rom.py build/web
 
+      # The pages job builds the site from these, so they are kept: main's for 90 days (the
+      # site's root until main's next passing run), a PR's for 30 (its preview).
       - name: Upload the web build
         uses: actions/upload-artifact@v4
         with:
-          name: gba3d-web
+          name: ${{ github.event_name == 'pull_request' && 'gba3d-web-preview' || 'gba3d-web' }}
           path: build/web
-          retention-days: 7
+          retention-days: ${{ github.event_name == 'pull_request' && 30 || 90 }}
 
-      - name: Upload for GitHub Pages
-        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
-        uses: actions/upload-pages-artifact@v3
-        with:
-          path: build/web
-
+  # The whole site is deployed every time (.github/scripts/pages_site.py): main's build at the
+  # root and each open PR's at pr-N/. Runs after main passes, after a PR's web build (even if
+  # its tests fail: the preview helps find out why), and when a PR closes, to drop its preview.
+  # PRs from forks get no preview: their runs have no token to deploy with.
   pages:
     name: Deploy to GitHub Pages
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     needs: [test, web]
+    if: >-
+      !cancelled() && (
+        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+         needs.test.result == 'success' && needs.web.result == 'success') ||
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         (github.event.action == 'closed' || needs.web.result == 'success')))
     runs-on: ubuntu-24.04
     permissions:
+      actions: read
+      contents: read
       pages: write
       id-token: write
+      pull-requests: write
+      issues: write
     environment:
       name: github-pages
       url: ${{ steps.deploy.outputs.page_url }}
@@ -157,8 +174,69 @@ jobs:
       group: pages
       cancel-in-progress: false
     steps:
+      - uses: actions/checkout@v5
+
+      - name: This run's web build
+        if: github.event.action != 'closed'
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ github.event_name == 'pull_request' && 'gba3d-web-preview' || 'gba3d-web' }}
+          path: ${{ runner.temp }}/build
+
+      - name: Put the site together
+        id: site
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          CLOSED: ${{ github.event.action == 'closed' }}
+        run: |
+          args=()
+          if [ -n "$PR" ]; then
+            [ "$CLOSED" = true ] || args=(--pr "$PR" --pr-build "$RUNNER_TEMP/build")
+          else
+            args=(--main-build "$RUNNER_TEMP/build")
+          fi
+          python3 -I .github/scripts/pages_site.py "$RUNNER_TEMP/site" "${args[@]}"
+          python3 -I tools/check_no_rom.py "$RUNNER_TEMP/site"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/site
+
       - id: deploy
         uses: actions/deploy-pages@v4
+
+      # One comment per PR, edited on every deploy.
+      - name: Link the preview on the PR
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+          CLOSED: ${{ github.event.action == 'closed' }}
+          URL: ${{ steps.deploy.outputs.page_url }}
+          PREVIEWS: ${{ steps.site.outputs.previews }}
+        run: |
+          marker="<!-- gba3d-preview -->"
+          if [ "$CLOSED" = true ]; then
+            body="$marker
+          The web preview of this PR was removed when it closed."
+          elif [[ " $PREVIEWS " == *" $PR "* ]]; then
+            body="$marker
+          **Web preview** of ${SHA:0:7}: ${URL}pr-$PR/
+
+          Bring your own ROM. The preview keeps its ROM and save apart from the main build's."
+          else
+            body="$marker
+          No web preview for ${SHA:0:7}: the Pages site is full (1 GB) with more recently updated PRs."
+          fi
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+          elif [ "$CLOSED" != true ]; then
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" >/dev/null
+          fi
 
   release:
     name: GitHub Release
@@ -185,4 +263,4 @@ jobs:
           mkdir -p "$RUNNER_TEMP/unpacked" && tar -C "$RUNNER_TEMP/unpacked" -xzf "$dist/gba3d-linux-x86_64.tar.gz"
           python3 -I tools/check_no_rom.py "$dist" "$RUNNER_TEMP/unpacked"
           gh release create "$GITHUB_REF_NAME" "$dist"/* --repo "$GITHUB_REPOSITORY" --title "gba3d $GITHUB_REF_NAME" \
-            --generate-notes --notes "Bring your own Pokémon Emerald (US) ROM: it is not included. The web build is also at https://isakalmq.github.io/gba3d/."
+            --generate-notes --notes "Bring your own Pokémon Emerald (US) ROM: it is not included. The web build is also at https://isakalmq.se/gba3d/."
