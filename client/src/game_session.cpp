@@ -11,6 +11,7 @@
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/window.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
 
 #include "game_data.hpp"
 #include "gbahost.h"
@@ -109,15 +110,30 @@ void GameSession::add_event(std::string e) {
 }
 
 void GameSession::_physics_process(double) {
-    if (!host_) return;
+    if (!host_ || !error_.empty()) return;
     uint32_t raw = (get_window()->has_focus() ? read_raw_keys() : 0) | script_keys;
-    for (int i = 0; i < speed; i++) {
-        auto r = host_->step(raw);
-        stepped_ = true;
-        presentation_.update(*r.snapshot);
-        for (const auto& e : r.events)
-            if (e.kind != "player_step") add_event(intents::describe(e));
+    // An exception must not leave this callback: Godot can't unwind through it and would
+    // abort. The bridge throws on a read it can't make (MemoryError) or data it lacks; the
+    // game can't go on from there, so stop stepping and let the client say why.
+    try {
+        for (int i = 0; i < speed; i++) {
+            auto r = host_->step(raw);
+            stepped_ = true;
+            presentation_.update(*r.snapshot);
+            for (const auto& e : r.events)
+                if (e.kind != "player_step") add_event(intents::describe(e));
+        }
+    } catch (const std::exception& e) {
+        fail(e.what());
+    } catch (...) {
+        fail("unknown error");
     }
+}
+
+void GameSession::fail(const std::string& what) {
+    error_ = what;
+    UtilityFunctions::printerr(String::utf8(("the game stopped at frame " + std::to_string(snapshot().frame) + ": " + what).c_str()));
+    set_physics_process(false);
 }
 
 Ref<ImageTexture> GameSession::screen() {
@@ -145,7 +161,7 @@ Ref<ImageTexture> GameSession::screen() {
 
 void GameSession::_unhandled_input(const Ref<InputEvent>& event) {
     Ref<InputEventKey> k = event;
-    if (!host_ || k.is_null() || !k->is_pressed() || k->is_echo()) return;
+    if (!host_ || !error_.empty() || k.is_null() || !k->is_pressed() || k->is_echo()) return;
     Key key = k->get_physical_keycode();
     std::string name = std::filesystem::path(state_path).filename().string();
     if (key == KEY_SPACE) submit(emerald::Intent::advance_text());

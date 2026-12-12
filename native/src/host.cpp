@@ -6,7 +6,7 @@ namespace emerald {
 
 Host::Host(Core& core, const Data& data, bool check_rom) : core_(core), data_(data), grids_(data) {
     if (check_rom) {
-        auto raw = core.bytes(data.symbol("RomHeaderGameCode"), 4);
+        auto raw = core.bytes(data.symbols.RomHeaderGameCode, 4);
         std::string code(raw.begin(), raw.end());
         if (code != data.game_code)
             throw std::runtime_error("ROM game code is '" + code + "'; this needs Pokémon Emerald (US), game code " +

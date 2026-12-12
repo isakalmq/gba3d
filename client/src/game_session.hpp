@@ -33,6 +33,9 @@ public:
     /// error message, empty on success.
     std::string open(const std::string& rom, const std::string& save, const std::string& state);
     bool is_open() const { return host_ != nullptr; }
+    /// Why the game stopped, if an error in the loop stopped it (empty while it runs). The
+    /// last snapshot and screen stay as they were.
+    const std::string& error() const { return error_; }
 
     emerald::Host& host() { return *host_; }
     const emerald::Data& data() const;
@@ -50,6 +53,9 @@ public:
     std::shared_ptr<emerald::Intent> submit(emerald::Intent intent);
 
     int speed = 1;
+    /// Show the debug overlays: NPC id labels in the views and the HUD's status panel (F1,
+    /// --debug). Off by default, so they stay out of screenshots and recordings.
+    bool debug_overlays = false;
     std::string state_path;
     /// Buttons held by a script (see Main --intents "hold:..."), on top of the keyboard.
     uint32_t script_keys = 0;
@@ -71,6 +77,7 @@ protected:
 
 private:
     void add_event(std::string e);
+    void fail(const std::string& what);
     void load_state(const std::string& path);
 
     ::gh* gh_ = nullptr;
@@ -78,6 +85,7 @@ private:
     std::unique_ptr<emerald::Host> host_;
     Presentation presentation_;
     bool stepped_ = false;
+    std::string error_;
     int next_intent_id_ = 0;
     std::deque<std::shared_ptr<emerald::Intent>> recent_intents_;
     std::deque<std::string> recent_events_;
