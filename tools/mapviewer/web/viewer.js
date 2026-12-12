@@ -1,6 +1,6 @@
 // Map viewer: draws the map's graphics and toggleable data layers on a canvas.
 // URL options (handy for screenshots): ?layers=tiles,walk,grid&zoom=24&mode=metatiles&select=1A
-// (mode: map, metatiles, types, classify or 3d; view=se|sw|ne|nw picks the 3D view; ctx=1 shows a metatile's place on the map on hover;
+// (mode: map, metatiles, types, classify or 3d; view=game|se|sw|ne|nw picks the 3D view; ctx=1 shows a metatile's place on the map on hover;
 // select=270,71 highlights metatiles; find=fallarbor 270 runs the metatile search). Heights come from tools/heights (docs/height-solver.md).
 (() => {
   const M = window.MAP, S = window.SITE;
@@ -840,7 +840,7 @@
   // ---- 3D: the client's own 3D view of the map (tools/mapviewer --3d, client/src/map_renderer.hpp),
   //      in a 2:1 dimetric projection from four sides; hovering finds the tile under the cursor
   const R3 = M.render3d;
-  const VIEW_NAMES = { se: 'from the south-east', sw: 'from the south-west', ne: 'from the north-east', nw: 'from the north-west' };
+  const VIEW_NAMES = { game: 'as in the game', se: 'from the south-east', sw: 'from the south-west', ne: 'from the north-east', nw: 'from the north-west' };
   let r3view = null, r3 = { x: 0, y: 0, z: 1 }, r3quads = null, r3drag = null;
   function build3d() {
     if (r3dPane.dataset.built) return;

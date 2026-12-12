@@ -27,12 +27,17 @@ namespace gba3d {
 
 namespace {
 
-constexpr float ElevationDeg = 30.f;   // 30° down: a level tile is twice as wide as it is tall (2:1)
+constexpr float DimetricDeg = 30.f;    // 30° down: a level tile is twice as wide as it is tall (2:1)
+// The game's own view: from the south, where the GBA shows a tile's top and a one-tile cliff
+// face both 16 px tall. Seen from 45° down both are foreshortened alike (by sin 45° and
+// cos 45°), so stretching the picture by √2 upwards makes both square again.
+constexpr float GameDeg = 45.f, GameStretch = 1.41421356f, GameScale = 32.f;   // 2x the GBA's 16 px a tile
 constexpr int MaxPixels = 8192;        // per side; bigger maps are drawn at a smaller scale
 constexpr float PropHeight = 3.f;      // room above the highest ground for trees and houses
 constexpr int SettleFrames = 3;        // frames between framing a view and reading it back
 
-const std::map<std::string, float> ViewYaws = {{"se", 45.f}, {"sw", -45.f}, {"ne", 135.f}, {"nw", -135.f}};
+const std::vector<std::string> ViewNames = {"game", "se", "sw", "ne", "nw"};
+const std::map<std::string, float> ViewYaws = {{"game", 0.f}, {"se", 45.f}, {"sw", -45.f}, {"ne", 135.f}, {"nw", -135.f}};
 
 std::vector<std::string> split(const std::string& s) {
     std::vector<std::string> out;
@@ -72,13 +77,14 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
     const Data& d = GameSession::game_data();
     reader_ = std::make_unique<GridReader>(d);
     if (!arg("scale").empty()) scale_ = std::max(1.f, std::stof(arg("scale")));
-    for (const auto& v : split(arg("views").empty() ? "se,sw,ne,nw" : arg("views"))) {
+    for (const auto& v : split(arg("views").empty() ? "game,se,sw,ne,nw" : arg("views"))) {
         auto it = ViewYaws.find(v);
         if (it == ViewYaws.end()) {
-            UtilityFunctions::printerr(String::utf8(("unknown view " + v + " (se, sw, ne, nw)").c_str()));
+            UtilityFunctions::printerr(String::utf8(("unknown view " + v + " (game, se, sw, ne, nw)").c_str()));
             return false;
         }
-        views_.push_back({v, it->second});
+        if (v == "game") views_.push_back({v, it->second, GameDeg, GameStretch, GameScale});
+        else views_.push_back({v, it->second, DimetricDeg, 1.f, scale_});
     }
     auto wanted = split(arg("maps"));
     for (const auto& [id, name] : d.maps)
@@ -164,7 +170,8 @@ void MapRenderer::frame_view() {
     float w = static_cast<float>(map_w_), h = static_cast<float>(map_h_);
     auto [lo_it, hi_it] = std::minmax_element(ground_.begin(), ground_.end());
     float lo = ground_.empty() ? 0.f : *lo_it, hi = ground_.empty() ? 0.f : *hi_it;
-    float yaw = Math::deg_to_rad(views_[view_].yaw_deg), elev = Math::deg_to_rad(ElevationDeg);
+    const View& view = views_[view_];
+    float yaw = Math::deg_to_rad(view.yaw_deg), elev = Math::deg_to_rad(view.elevation_deg);
     Vector3 back(std::cos(elev) * std::sin(yaw), std::sin(elev), std::cos(elev) * std::cos(yaw));
     Vector3 right = Vector3(0, 1, 0).cross(back).normalized(), up = back.cross(right).normalized();
     // the map's box (a tile of margin round it), projected onto the picture plane
@@ -177,22 +184,24 @@ void MapRenderer::frame_view() {
                 vmin = std::min(vmin, p.dot(up)), vmax = std::max(vmax, p.dot(up));
             }
     float width = umax - umin, height = vmax - vmin;
-    float scale = std::min({scale_, MaxPixels / width, MaxPixels / height});
+    // drawn with square pixels at scale x stretch, then squeezed across to scale (save_view)
+    float scale = std::min({view.scale, MaxPixels / view.stretch / width, MaxPixels / view.stretch / height});
     Vector3 centre = right * ((umin + umax) / 2) + up * ((vmin + vmax) / 2);
     Camera3D* cam = world_->camera();
     cam->set_size(height);
     cam->look_at_from_position(centre + back * 400.f, centre, Vector3(0, 1, 0));
-    viewport_->set_size(Vector2i(std::max(1, static_cast<int>(std::lround(width * scale))),
-                                 std::max(1, static_cast<int>(std::lround(height * scale)))));
+    viewport_->set_size(Vector2i(std::max(1, static_cast<int>(std::lround(width * scale * view.stretch))),
+                                 std::max(1, static_cast<int>(std::lround(height * scale * view.stretch)))));
+    image_size_ = Vector2i(std::max(1, static_cast<int>(std::lround(width * scale))), viewport_->get_size().y);
     // where each image's pixel (0, 0) is, and the picture plane's axes: a world point p is
-    // at pixel ((p - origin) . right * scale, (p - origin) . down * scale)
+    // at pixel ((p - origin) . right * scale, (p - origin) . down * scale) (down holds the stretch)
     Vector3 origin = right * umin + up * vmax;
     std::ostringstream o;
-    o << (view_ ? ", " : "") << "{\"view\": \"" << views_[view_].name << "\", \"yaw\": " << views_[view_].yaw_deg
-      << ", \"elevation\": " << ElevationDeg << ", \"image\": \"" << j.group << "_" << j.num << "_" << views_[view_].name
-      << ".png\", \"width\": " << viewport_->get_size().x << ", \"height\": " << viewport_->get_size().y
+    o << (view_ ? ", " : "") << "{\"view\": \"" << view.name << "\", \"yaw\": " << view.yaw_deg
+      << ", \"elevation\": " << view.elevation_deg << ", \"stretch\": " << view.stretch << ", \"image\": \"" << j.group
+      << "_" << j.num << "_" << view.name << ".png\", \"width\": " << image_size_.x << ", \"height\": " << image_size_.y
       << ", \"scale\": " << scale << ", \"origin\": " << vec(origin) << ", \"right\": " << vec(right)
-      << ", \"down\": " << vec(-up) << "}";
+      << ", \"down\": " << vec(-up * view.stretch) << "}";
     sidecar_ += o.str();
     wait_ = SettleFrames;
 }
@@ -200,6 +209,7 @@ void MapRenderer::frame_view() {
 void MapRenderer::save_view() {
     const Job& j = jobs_[job_];
     Ref<Image> img = viewport_->get_texture()->get_image();
+    if (img.is_valid() && img->get_width() != image_size_.x) img->resize(image_size_.x, image_size_.y, Image::INTERPOLATE_LANCZOS);
     std::string path = out_ + "/" + std::to_string(j.group) + "_" + std::to_string(j.num) + "_" + views_[view_].name + ".png";
     if (img.is_null() || img->save_png(String::utf8(path.c_str())) != OK)
         UtilityFunctions::printerr(String::utf8(("can't write " + path).c_str()));

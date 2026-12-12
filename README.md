@@ -137,7 +137,9 @@ from the ROM, so `build/` is git-ignored.
 
 **3D.** With `--3d` (`3D=1`) the maps are first drawn by the client's own 3D view, the
 same ground, terrain, cliffs and props you see in the game, and a 3D mode on each page
-(`?mode=3d&view=sw`) shows them in a 2:1 dimetric projection from each of four sides, with
+(`?mode=3d&view=sw`) shows them as the game frames them (from the south, a level tile and
+a one-tile cliff both square, at twice the GBA's size) and in a 2:1 dimetric projection
+from each of four sides, with
 pan, zoom, and the tile under the cursor outlined and described. Nothing runs live: Godot
 renders the images once (`godot --path godot -- --render-maps OUT --rom ROM [--maps A,B]`,
 `client/src/map_renderer.hpp`), from each map's grid as the game lays it out when it loads

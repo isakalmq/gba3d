@@ -12,7 +12,8 @@
     --outdoor    only outdoor maps: towns, cities, routes, ocean routes and underwater
                  maps (the map types the game's IsMapTypeOutdoors counts)
     --3d         render the maps in 3D first, into OUT/3d: the client's own 3D view of each
-                 map, from four sides in a 2:1 dimetric projection (client/src/map_renderer.hpp).
+                 map as the game frames it and from four sides in a 2:1 dimetric projection
+                 (client/src/map_renderer.hpp).
                  Needs --rom, `make client` and `make godot`, and Godot (GODOT=, default godot);
                  without a display it runs under xvfb-run. Renders already in OUT/3d are
                  shown whether or not --3d is given.
