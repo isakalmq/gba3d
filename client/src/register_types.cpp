@@ -13,6 +13,7 @@
 #include "hud.hpp"
 #include "list_menu.hpp"
 #include "main.hpp"
+#include "field_move_banner.hpp"
 #include "map_name_popup.hpp"
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
@@ -36,6 +37,7 @@ void initialize(ModuleInitializationLevel level) {
     GDREGISTER_RUNTIME_CLASS(gba3d::ListMenu);
     GDREGISTER_RUNTIME_CLASS(gba3d::SaveInfoWindow);
     GDREGISTER_RUNTIME_CLASS(gba3d::MapNamePopup);
+    GDREGISTER_RUNTIME_CLASS(gba3d::FieldMoveBanner);
     GDREGISTER_RUNTIME_CLASS(gba3d::BattleTransitionOverlay);
     GDREGISTER_RUNTIME_CLASS(gba3d::CharacterModel);
     GDREGISTER_RUNTIME_CLASS(gba3d::WorldView3D);

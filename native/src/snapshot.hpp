@@ -119,6 +119,16 @@ struct Fly {
     bool rider = false;
 };
 
+/// The banner a field move (Fly, Surf, Cut...) shows the Pokémon using it in: a band across
+/// the GBA screen with streaks, the Pokémon sliding through it. Views show the GBA's own
+/// pixels for it, the rectangle of the screen it covers (GBA pixels, right and bottom
+/// exclusive).
+struct FieldMoveBanner {
+    int left = 0, top = 0, right = 0, bottom = 0;
+    /// The Pokémon (its species number in the game).
+    int species = 0;
+};
+
 struct BattleInfo {
     uint32_t type_flags;
     int outcome, action_cursor, move_cursor;
@@ -157,6 +167,7 @@ struct Snapshot {
     /// The map name pop-up, while any of it is on screen.
     std::optional<MapPopup> map_popup;
     std::optional<Fly> fly;
+    std::optional<FieldMoveBanner> field_move_banner;
     /// While the game reworks the field's picture (a battle transition's main effect).
     std::shared_ptr<const FieldComposite> field_composite;
     /// The field as the reader last saw it untouched; carried from snapshot to snapshot.

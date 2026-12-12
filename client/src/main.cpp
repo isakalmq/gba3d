@@ -24,6 +24,7 @@
 #include "hud.hpp"
 #include "intents.hpp"
 #include "list_menu.hpp"
+#include "field_move_banner.hpp"
 #include "map_name_popup.hpp"
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
@@ -150,6 +151,11 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     map_->set_name("Map2D");
     map_->session = session_;
     stage_->add_child(map_);
+    // a field move's banner, in the GBA's own pixels, over the views
+    auto* banner = memnew(FieldMoveBanner);
+    banner->set_name("FieldMoveBanner");
+    banner->session = session_;
+    stage_->add_child(banner);
     // the game's dialogue, in the client's own message box
     auto* dialogue = memnew(DialogueBox);
     dialogue->set_name("Dialogue");

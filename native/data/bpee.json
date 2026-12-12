@@ -346,6 +346,14 @@
    "addr": 135088252,
    "size": 248
   },
+  "Task_FieldMoveShowMonOutdoors": {
+   "addr": 134972756,
+   "size": 48
+  },
+  "Task_FieldMoveShowMonIndoors": {
+   "addr": 134973620,
+   "size": 48
+  },
   "Task_FlyOut": {
    "addr": 134975956,
    "size": 48

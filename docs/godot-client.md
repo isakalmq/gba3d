@@ -222,6 +222,16 @@ the ground at the player's tile. It faces the way it flies and flaps its wings. 
 player rides it (`Rider`), the player is drawn on it instead, seated like on the bike (the
 bird is the player's mount, with a `saddle` mark), and faces where it flies.
 
+## Field move banner
+
+![A field move's banner over the 3D view](godot-field-move-banner.png)
+
+`FieldMoveBanner` shows a field move's banner (`Snapshot.FieldMoveBanner`) over the stage with
+the GBA's own pixels: the part of the GBA screen it covers, so the streaks and the Pokémon's
+sprite are the game's, at the GBA screen's height (the screen scaled to the stage's height and
+centred, so the Pokémon keeps its proportions). A banner that reaches the GBA screen's edge
+goes on to the stage's, its edge column stretched (the streaks run sideways).
+
 ## Characters
 
 In 3D the player and the people of Littleroot are rigged, animated characters from

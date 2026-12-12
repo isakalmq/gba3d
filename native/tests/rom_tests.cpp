@@ -1058,6 +1058,17 @@ std::array<int, 4> party_moves(GameHost& host, int slot) {
     return {int(w0 & 0xFFFF), int(w0 >> 16), int(w1 & 0xFFFF), int(w1 >> 16)};
 }
 
+/// The species of the Pokémon in a party slot: the first u16 of its growth substruct.
+int party_species(GameHost& host, int slot) {
+    static const char* orders[24] = {"GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
+                                     "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG", "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"};
+    auto& c = host.core();
+    uint32_t m = host.data().symbol("gPlayerParty") + static_cast<uint32_t>(slot * 100);
+    uint32_t pid = c.u32(m), key = pid ^ c.u32(m + 4);
+    auto growth = m + 0x20 + static_cast<uint32_t>(std::string(orders[pid % 24]).find('G') * 12);
+    return static_cast<int>((c.u32(growth) ^ key) & 0xFFFF);
+}
+
 }  // namespace
 
 TEST_CASE("flying takes off on a bird and lands with it") {
@@ -1166,4 +1177,25 @@ TEST_CASE("flying takes off on a bird and lands with it") {
     }));
     CHECK(std::any_of(in.begin(), in.end(), [](auto& s) { return s->fly->step == "bird_return_to_ball" && s->fly->bird; }));
     CHECK_FALSE(in.back()->fly->bird);
+
+    // before the bird, the banner shows the Pokémon that knows FLY (FldEff_FieldMoveShowMon;
+    // outdoors on Route 104): window 0 grows from the right edge 16 pixels a frame, out to the
+    // band from a quarter of the screen's height to DISPLAY_WIDTH / 2 (the game's own bound),
+    // then closes to the middle
+    std::vector<FieldMoveBanner> banners;
+    for (auto& s : out)
+        if (s->field_move_banner) {
+            banners.push_back(*s->field_move_banner);
+            CHECK((s->fly->step == "show_mon" || s->fly->step == "bird_leave_ball"));
+        }
+    for (auto& s : in) CHECK_FALSE(s->field_move_banner);
+    REQUIRE(banners.size() > 10);
+    CHECK(banners.front().left == 240 - 16);
+    CHECK(banners.front().right == 240);
+    CHECK(std::any_of(banners.begin(), banners.end(), [](auto& b) {
+        return b.left == 0 && b.right == 240 && b.top == 40 && b.bottom == 120;
+    }));
+    CHECK(banners.back().bottom - banners.back().top < 80);
+    CHECK(banners.front().species == party_species(host, slot));
+    CHECK(std::all_of(banners.begin(), banners.end(), [&](auto& b) { return b.species == banners.front().species; }));
 }
