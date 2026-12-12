@@ -14,6 +14,9 @@ Which window uses which style is part of the file too, because games differ: Eme
 dialogue box always uses its own message box frame, and the player's FRAME option
 (Type 1-20) styles the standard windows (menus, yes/no). A game whose option styles the
 dialogue box would write "dialogue": "frame".
+
+The map name pop-up has a look per theme (wood, marble...), which the game picks by location;
+its styles are "map_popup_<theme>".
 """
 from __future__ import annotations
 
@@ -91,6 +94,45 @@ def style(img: Image.Image, side_col: list[int], top_col: list[int], ink: str, s
     }
 
 
+POPUP_THEMES = ["wood", "marble", "stone", "brick", "underwater", "stone2"]   # src/map_name_popup.c MAPPOPUP_THEME_*
+
+
+def popup_style(gfx: Path, theme: str) -> dict:
+    """The map name pop-up's look in a theme (src/map_name_popup.c): a 10x3-tile window whose
+    inside is the theme's picture (graphics/map_popup/<theme>.png) in a frame of outline tiles
+    (<theme>_outline.png: 12 top-edge tiles, then the left and right edges' 6, then 12 bottom-edge
+    tiles, from 0x21D). The palette is the picture's for wood and the outline's for the others
+    (sMapPopUp_PaletteTable). The pictures are textures, so this takes their main colours: the
+    picture's commonest colour is the page, and each row of the top edge and column of the left
+    edge (from the outside in) is its commonest colour, up to the frame's body, which the page
+    stands in for. The name is printed in the palette's colours 2 on 3 (FONT_NARROW's fg and
+    shadow)."""
+    outline, picture = Image.open(gfx / f"{theme}_outline.png"), Image.open(gfx / f"{theme}.png")
+    pal = (picture if theme == "wood" else outline).getpalette()
+    px = outline.load()
+    tile = lambda t: ((t % 10) * 8, (t // 10) * 8)
+
+    def commonest(pixels: list[int]) -> int:
+        """The commonest colour, or 0 (transparent) where most of the pixels are."""
+        if pixels.count(0) * 2 > len(pixels):
+            return 0
+        return max((p for p in set(pixels) if p != 0), key=pixels.count)
+
+    top = [commonest([px[tile(t)[0] + x, tile(t)[1] + y] for t in range(1, 11) for x in range(8)]) for y in range(8)]
+    side = [commonest([px[tile(t)[0] + x, tile(t)[1] + y] for t in (12, 14, 16) for y in range(8)]) for x in range(8)]
+    pixels = list(picture.getdata())
+    page = max(set(pixels), key=pixels.count)
+    bands = merge(runs(side)[:-1], runs(top)[:-1])   # the last run is the frame's body
+    return {
+        "bands": [{"color": hexcolor(pal, c), "side": s, "top": t} for c, s, t in bands],
+        "page": hexcolor(pal, page),
+        "ink": hexcolor(pal, 2),
+        "shadow": hexcolor(pal, 3),
+        "arrow": hexcolor(pal, 2),
+        "arrow_outline": hexcolor(pal, 3),
+    }
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("pokeemerald", type=Path)
@@ -116,12 +158,17 @@ def main() -> None:
         px = im.load()
         styles[f"frame_{n}"] = style(im, [px[x, 12] for x in range(12)], [px[12, y] for y in range(12)], ink, shadow, arrow)
 
+    # the map name pop-up, one style per theme; the snapshot names the theme
+    for theme in POPUP_THEMES:
+        styles[f"map_popup_{theme}"] = popup_style(args.pokeemerald / "graphics/map_popup", theme)
+
     out = {
         "_generated": "tools/gen_window_styles.py from pokeemerald graphics/text_window; do not edit",
         "line_px": LINE_PX,
         "dialogue": "message_box",     # a style name, or "frame": the player's FRAME option
         "menus": "frame",
         "frames": FRAMES,
+        "map_popup": "map_popup_",     # the pop-up's style is this plus its theme
         "styles": styles,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
