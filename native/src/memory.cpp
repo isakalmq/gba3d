@@ -90,4 +90,11 @@ void MgbaCore::set_keys(uint32_t keys) { gh_set_keys(h_, keys); }
 void MgbaCore::run_frame() { gh_run_frame(h_); }
 uint32_t MgbaCore::frame() { return gh_frame(h_); }
 
+bool RomImage::read(uint32_t address, void* dst, size_t n) {
+    constexpr uint32_t Base = 0x08000000;
+    if (address < Base || address - Base > rom_.size() || n > rom_.size() - (address - Base)) return false;
+    std::memcpy(dst, rom_.data() + (address - Base), n);
+    return true;
+}
+
 }  // namespace emerald

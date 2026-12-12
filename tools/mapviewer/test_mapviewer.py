@@ -135,6 +135,32 @@ class MapViewerTests(unittest.TestCase):
             mapviewer.write_site(fake(), out, ["PETALBURG_CITY"], heights=False)
             self.assertIn('"height":null', (out / "maps/0_0.html").read_text())
 
+    def test_pages_show_3d_renders_when_there_are_any(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            mapviewer.write_site(fake(), out, ["PETALBURG_CITY"], heights=False)
+            self.assertIn('"render3d":null', (out / "maps/0_0.html").read_text())
+            # what the client's renderer writes (client/src/map_renderer.hpp)
+            (out / "3d").mkdir()
+            (out / "3d/0_0.json").write_text(json.dumps({
+                "group": 0, "num": 0, "name": "PETALBURG_CITY", "width": 24, "height": 16, "ground": [0] * 24 * 16,
+                "views": [{"view": "se", "image": "0_0_se.png", "width": 10, "height": 5, "scale": 24,
+                           "origin": [0, 0, 0], "right": [1, 0, 0], "down": [0, 0, 1]}]}))
+            mapviewer.write_site(fake(), out, ["PETALBURG_CITY"], heights=False)
+            text = (out / "maps/0_0.html").read_text()
+            page = json.loads(text[text.index("window.MAP = ") + 13:text.index(";</script>\n<script src=\"../viewer.js")])
+            self.assertEqual(page["render3d"]["views"][0]["image"], "../3d/0_0_se.png")   # from the page
+            self.assertEqual(len(page["render3d"]["ground"]), 24 * 16)
+
+    def test_chooses_maps_by_name_or_number(self):
+        names = lambda sel, outdoor=False: [m[2] for m in mapviewer.chosen_maps(fake(), sel, outdoor)]  # noqa: E731
+        self.assertEqual(names(["0.1"]), ["SLATEPORT_CITY"])
+        self.assertEqual(names(["petalburg_city"]), ["PETALBURG_CITY"])
+        self.assertEqual(names([], outdoor=True), ["PETALBURG_CITY"])
+        with self.assertRaises(ValueError):
+            names(["NOWHERE"])
+
     @unittest.skipUnless(os.environ.get("EMERALD_ROM"), "EMERALD_ROM not set")
     def test_real_rom_maps_all_read(self):
         maps = R.RomMaps(Path(os.environ["EMERALD_ROM"]).read_bytes())

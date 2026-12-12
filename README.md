@@ -122,6 +122,7 @@ disk or serve anywhere, so coding agents can generate pages and take screenshots
 make maps ROM=emerald.gba                       # -> build/maps/index.html (all maps)
 make maps ROM=emerald.gba MAPS=LITTLEROOT_TOWN,0.1
 make maps ROM=emerald.gba OUTDOOR=1              # only outdoor maps (towns, cities, routes, sea, underwater)
+make maps ROM=build/emerald.gba MAPS=ROUTE112 3D=1   # also render them in 3D (needs make client, make godot)
 make maps                                       # demo from a tiny built-in fake ROM
 ```
 
@@ -133,6 +134,16 @@ highlights where the map uses it. You can filter to the metatiles the map uses a
 behaviour (`?mode=metatiles&used=1&sort=uses&select=1A`). The sidebar's metatile search takes ids (`270`, `0x071-07D`) and optionally a tileset name (`fallarbor 270`), highlights them on the map, sheet and tile types list, and lists every other map that uses them, with links (`?find=fallarbor+270`). Ids below 0x200 belong to a map's primary tileset, the rest to its secondary one. A sidebar toggle (`ctx=1`) shows, while you hover a metatile there or in the Tile types mode, one place the map uses it with the 24 tiles around it. Layers and zoom can be set in the URL for screenshots:
 `maps/0_0.html?layers=tiles,walk,coord&zoom=32` (file name is `GROUP_NUM`). Output is derived
 from the ROM, so `build/` is git-ignored.
+
+**3D.** With `--3d` (`3D=1`) the maps are first drawn by the client's own 3D view, the
+same ground, terrain, cliffs and props you see in the game, and a 3D mode on each page
+(`?mode=3d&view=sw`) shows them in a 2:1 dimetric projection from each of four sides, with
+pan, zoom, and the tile under the cursor outlined and described. Nothing runs live: Godot
+renders the images once (`godot --path godot -- --render-maps OUT --rom ROM [--maps A,B]`,
+`client/src/map_renderer.hpp`), from each map's grid as the game lays it out when it loads
+the map (`GridReader::load`, straight from the ROM's map data). People and what map scripts
+change after loading aren't drawn. Rendering needs a display; without one it runs under
+`xvfb-run`. About a second a map.
 
 It also runs the height solver (`tools/heights`, [docs/height-solver.md](docs/height-solver.md))
 on every map: a Tile types mode (`?mode=types`) lists each metatile on the map by the height

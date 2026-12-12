@@ -68,7 +68,7 @@ GameSession::~GameSession() {
 
 const emerald::Data& GameSession::data() const { return game_data(); }
 
-const emerald::Heights& GameSession::heights() const { return game_heights(); }
+const emerald::Heights& GameSession::heights() { return game_heights(); }
 
 std::string GameSession::open(const std::string& rom, const std::string& save, const std::string& state) {
     try {

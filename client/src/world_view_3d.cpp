@@ -394,20 +394,34 @@ void WorldView3D::build_room(const RoomFile& room) {
     }
 }
 
-void WorldView3D::rebuild(const MapGrid& grid) {
+void WorldView3D::show_map(const MapGrid& grid, const std::string& map_name) {
+    static_grid_ = grid;
+    rebuild(*static_grid_, map_name);
+}
+
+std::vector<float> WorldView3D::map_ground() const {
+    std::vector<float> out;
+    if (!static_grid_) return out;
+    auto [w, h] = static_grid_->map_bounds();
+    for (int y = 0; y < h; y++)
+        for (int x = 0; x < w; x++) out.push_back(ground(*static_grid_, x, y));
+    return out;
+}
+
+void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     for (int i = 0; i < tiles_->get_child_count(); i++) tiles_->get_child(i)->queue_free();
     // a modelled room replaces the tiles; around it is the dark of the indoor border
-    if (auto room = load_room(session->snapshot().map_name)) {
+    if (auto room = load_room(map_name)) {
         env_->set_bg_color(Color(0, 0, 0));
         build_room(*room);
         return;
     }
     env_->set_bg_color(Sky);
-    const Data& d = session->data();
+    const Data& d = GameSession::game_data();
     {
         // solved heights, if this map has them and they're for the layout the buffer holds
-        const std::string& name = session->snapshot().map_name;
-        const MapHeights* mh = session->heights().map(name);
+        const std::string& name = map_name;
+        const MapHeights* mh = GameSession::heights().map(name);
         auto [w, h] = grid.map_bounds();
         heights_map_ = mh && mh->width == w && mh->height == h ? name : "";
     }
@@ -471,7 +485,7 @@ void WorldView3D::rebuild(const MapGrid& grid) {
     if (terrain) {
         tin.x0 = x0, tin.y0 = y0, tin.width = x1 - x0, tin.height = y1 - y0;
         tin.tiles.resize(static_cast<size_t>(tin.width) * tin.height);
-        tin.styles = &session->heights().styles;
+        tin.styles = &GameSession::heights().styles;
     }
     auto terrain_tile = [&](int x, int y) -> TerrainTile& {
         return tin.tiles[static_cast<size_t>(y - y0) * tin.width + (x - x0)];
@@ -498,7 +512,7 @@ void WorldView3D::rebuild(const MapGrid& grid) {
                 // blocked ground (rock, trees, a waterfall) is the terrain's to shape; where
                 // people stand, signs, houses and ledges stay level
                 using K = TerrainTile::Kind;
-                const Heights& hs = session->heights();
+                const Heights& hs = GameSession::heights();
                 TerrainTile& t = terrain_tile(x, y);
                 // a blocked tile with an object class (objects_<game>.json) that we don't
                 // model is marked; one without is rock
@@ -633,7 +647,7 @@ void WorldView3D::rebuild(const MapGrid& grid) {
 
 float WorldView3D::ground(const MapGrid& grid, int x, int y) const {
     if (!heights_map_.empty()) {
-        const Heights& hs = session->heights();
+        const Heights& hs = GameSession::heights();
         if (auto h = hs.at(heights_map_, x, y)) return *h * HalfStep;
         // no map covers the tile (past a corner, or a side without a connection): as high as
         // the nearest tile of the map
@@ -752,11 +766,12 @@ std::string WorldView3D::mount_for(const Presentation::Track& t) const {
 }
 
 void WorldView3D::_process(double delta) {
+    if (!session) return;   // a map shown on its own (show_map): no game, no people
     // The grid is re-read whenever the map is loaded, so its version alone says when to
     // rebuild. (The snapshot's map id changes before the new map is loaded, during a warp.)
     const MapGrid* grid = session->grid();
     if (grid && session->host().grid_version() != built_version_) {
-        rebuild(*grid);
+        rebuild(*grid, session->snapshot().map_name);
         built_version_ = session->host().grid_version();
     }
     const auto& pres = session->presentation();
@@ -827,6 +842,7 @@ Vector3 WorldView3D::camera_offset() const {
 }
 
 void WorldView3D::_unhandled_input(const Ref<InputEvent>& event) {
+    if (!session) return;
     Ref<InputEventMouseButton> mb = event;
     if (mb.is_null() || !mb->is_pressed()) return;
     if (mb->get_button_index() == MOUSE_BUTTON_WHEEL_UP || mb->get_button_index() == MOUSE_BUTTON_WHEEL_DOWN) {

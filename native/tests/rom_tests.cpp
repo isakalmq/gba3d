@@ -7,13 +7,16 @@
 #include <array>
 #include <cmath>
 #include <algorithm>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string>
 #include <tuple>
 #include <vector>
 
+#include "game_data.hpp"
 #include "map_features.hpp"
 #include "rom.hpp"
 #include "support.hpp"
@@ -222,6 +225,53 @@ TEST_CASE("the grid matches Littleroot") {
     CHECK(defined_at(g, 10, -1));
     CHECK(collision_at(g, 10, -1) == 0);
     CHECK((g.connections & 2) == 2);
+}
+
+/// The ROM file's bytes, as a cartridge image with no emulator.
+RomImage rom_image() {
+    std::ifstream f(rom_states::rom(), std::ios::binary);
+    return RomImage(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
+}
+
+TEST_CASE("a map loaded from the ROM's data is the grid the game builds") {
+    // the static load of the map the game has loaded holds the same buffer, connections,
+    // border and behaviours as the game's own (Littleroot's scripts change no metatiles)
+    for (State state : {State::Littleroot, State::RunningShoes}) {
+        auto hp = open(state);
+        auto& host = *hp;
+        RomImage rom = rom_image();
+        GridReader reader(host.data());
+        auto g = reader.load(rom, host.s().map_group, host.s().map_num);
+        INFO(host.s().map_name << " " << host.s().map_group << "." << host.s().map_num);
+        REQUIRE(g);
+        const MapGrid& live = host.grid();
+        CHECK(g->width == live.width);
+        CHECK(g->height == live.height);
+        CHECK(g->blocks == live.blocks);
+        CHECK(g->behaviors == live.behaviors);
+        CHECK(g->border == live.border);
+        CHECK(g->connections == live.connections);
+        CHECK(g->primary_tileset == live.primary_tileset);
+    }
+}
+
+TEST_CASE("maps load from the ROM's data without the game") {
+    // data/layouts/Route101 is 20x20; its connections (Route101/map.json): Oldale Town up,
+    // Littleroot Town down, both at offset 0
+    RomImage rom = rom_image();
+    Data d = Data::parse(bpee_json);
+    GridReader reader(d);
+    std::pair<int, int> id{-1, -1};
+    for (const auto& [k, name] : d.maps)
+        if (name == "ROUTE101") id = k;
+    auto g = reader.load(rom, id.first, id.second);
+    REQUIRE(g);
+    CHECK(g->map_bounds() == Pos{20, 20});
+    CHECK(g->connections == 3);   // south and north
+    CHECK(defined_at(*g, 10, -1));     // Oldale's south edge above
+    CHECK(defined_at(*g, 10, 20));     // Littleroot's north edge below
+    CHECK_FALSE(defined_at(*g, -1, 10));
+    CHECK_FALSE(reader.load(rom, 200, 0));
 }
 
 TEST_CASE("map features find Littleroot's houses, lab and signs") {

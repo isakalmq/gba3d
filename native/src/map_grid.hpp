@@ -52,9 +52,17 @@ public:
     explicit GridReader(const Data& d) : d_(d) {}
     /// The grid, or nothing while the map buffer doesn't hold a map.
     std::optional<MapGrid> read(Memory& mem);
+    /// The grid the game builds when it loads map (group, num), from the ROM's map data
+    /// alone, without loading it: the map's layout in the middle of the buffer and the edges
+    /// of its connected maps around it, as fieldmap.c's InitMapLayoutData lays them out.
+    /// What map scripts change once the map is loaded (setmetatile) isn't there. Nothing if
+    /// the ROM has no such map. For drawing maps offline (the map viewer's 3D renders);
+    /// the views read the live grid.
+    std::optional<MapGrid> load(Memory& rom, int group, int num);
 
 private:
     const std::vector<uint16_t>& attributes(Memory& mem, uint32_t layout);
+    uint32_t map_header(Memory& rom, int group, int num) const;
     const Data& d_;
     std::map<std::pair<uint32_t, uint32_t>, std::vector<uint16_t>> attr_cache_;
 };

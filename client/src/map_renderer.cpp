@@ -1,0 +1,219 @@
+#include "map_renderer.hpp"
+
+#include <algorithm>
+#include <cmath>
+#include <fstream>
+#include <iterator>
+#include <sstream>
+
+#include <godot_cpp/classes/camera3d.hpp>
+#include <godot_cpp/classes/dir_access.hpp>
+#include <godot_cpp/classes/directional_light3d.hpp>
+#include <godot_cpp/classes/environment.hpp>
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/os.hpp>
+#include <godot_cpp/classes/scene_tree.hpp>
+#include <godot_cpp/classes/viewport_texture.hpp>
+#include <godot_cpp/core/math.hpp>
+#include <godot_cpp/variant/utility_functions.hpp>
+
+#include "game_session.hpp"
+#include "world_view_3d.hpp"
+
+using namespace godot;
+using namespace emerald;
+
+namespace gba3d {
+
+namespace {
+
+constexpr float ElevationDeg = 30.f;   // 30° down: a level tile is twice as wide as it is tall (2:1)
+constexpr int MaxPixels = 8192;        // per side; bigger maps are drawn at a smaller scale
+constexpr float PropHeight = 3.f;      // room above the highest ground for trees and houses
+constexpr int SettleFrames = 3;        // frames between framing a view and reading it back
+
+const std::map<std::string, float> ViewYaws = {{"se", 45.f}, {"sw", -45.f}, {"ne", 135.f}, {"nw", -135.f}};
+
+std::vector<std::string> split(const std::string& s) {
+    std::vector<std::string> out;
+    std::stringstream in(s);
+    for (std::string part; std::getline(in, part, ',');)
+        if (!part.empty()) out.push_back(part);
+    return out;
+}
+
+std::string vec(Vector3 v) {
+    std::ostringstream o;
+    o << "[" << v.x << ", " << v.y << ", " << v.z << "]";
+    return o.str();
+}
+
+}  // namespace
+
+bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
+    auto arg = [&](const char* k) { auto it = args.find(k); return it == args.end() ? std::string() : it->second; };
+    // Godot runs in the project's folder: relative paths are the shell's
+    std::string pwd = OS::get_singleton()->get_environment("PWD").utf8().get_data();
+    auto path = [&](const char* k) {
+        std::string p = arg(k);
+        return p.empty() || p[0] == '/' || pwd.empty() ? p : pwd + "/" + p;
+    };
+    out_ = path("render-maps");
+    if (out_.empty() || arg("rom").empty()) {
+        UtilityFunctions::printerr("--render-maps OUT needs --rom PATH");
+        return false;
+    }
+    std::ifstream f(path("rom"), std::ios::binary);
+    if (!f) {
+        UtilityFunctions::printerr(String::utf8(("can't read " + path("rom")).c_str()));
+        return false;
+    }
+    rom_ = std::make_unique<RomImage>(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
+    const Data& d = GameSession::game_data();
+    reader_ = std::make_unique<GridReader>(d);
+    if (!arg("scale").empty()) scale_ = std::max(1.f, std::stof(arg("scale")));
+    for (const auto& v : split(arg("views").empty() ? "se,sw,ne,nw" : arg("views"))) {
+        auto it = ViewYaws.find(v);
+        if (it == ViewYaws.end()) {
+            UtilityFunctions::printerr(String::utf8(("unknown view " + v + " (se, sw, ne, nw)").c_str()));
+            return false;
+        }
+        views_.push_back({v, it->second});
+    }
+    auto wanted = split(arg("maps"));
+    for (const auto& [id, name] : d.maps)
+        if (wanted.empty() || std::find(wanted.begin(), wanted.end(), name) != wanted.end())
+            jobs_.push_back({id.first, id.second, name});
+    if (jobs_.empty()) {
+        UtilityFunctions::printerr("no such maps");
+        return false;
+    }
+    DirAccess::make_dir_recursive_absolute(String::utf8(out_.c_str()));
+    return true;
+}
+
+void MapRenderer::_ready() {
+    viewport_ = memnew(SubViewport);
+    viewport_->set_name("Render");
+    viewport_->set_use_own_world_3d(true);
+    viewport_->set_transparent_background(true);
+    viewport_->set_update_mode(SubViewport::UPDATE_ALWAYS);
+    viewport_->set_size(Vector2i(64, 64));
+    add_child(viewport_);
+    world_ = memnew(WorldView3D);
+    world_->set_name("World3D");
+    viewport_->add_child(world_);   // _ready: its camera, sun and environment
+    Camera3D* cam = world_->camera();
+    cam->set_projection(Camera3D::PROJECTION_ORTHOGONAL);
+    cam->set_far(1000.f);
+    world_->environment()->set_background(Environment::BG_CLEAR_COLOR);   // with the viewport's transparency: no sky
+    DirectionalLight3D* sun = world_->sun();
+    sun->set_shadow_mode(DirectionalLight3D::SHADOW_ORTHOGONAL);
+    sun->set_param(Light3D::PARAM_SHADOW_MAX_DISTANCE, 600.f);
+}
+
+void MapRenderer::_process(double) {
+    if (!started_) {
+        started_ = true;
+        start_map();
+        return;
+    }
+    if (job_ >= jobs_.size()) return;
+    if (wait_ > 0) {
+        wait_--;
+        return;
+    }
+    save_view();
+    if (++view_ < views_.size()) {
+        frame_view();
+        return;
+    }
+    finish_map();
+}
+
+void MapRenderer::start_map() {
+    while (job_ < jobs_.size()) {
+        const Job& j = jobs_[job_];
+        std::optional<MapGrid> grid;
+        try {
+            grid = reader_->load(*rom_, j.group, j.num);
+        } catch (const std::exception& e) {
+            UtilityFunctions::printerr(String::utf8((j.name + ": " + e.what()).c_str()));
+        }
+        if (grid) {
+            world_->show_map(*grid, j.name);
+            view_ = 0;
+            std::ostringstream o;
+            auto [w, h] = grid->map_bounds();
+            map_w_ = w, map_h_ = h;
+            ground_ = world_->map_ground();
+            o << "{\"group\": " << j.group << ", \"num\": " << j.num << ", \"name\": \"" << j.name << "\", \"width\": " << w
+              << ", \"height\": " << h << ", \"views\": [";
+            sidecar_ = o.str();
+            frame_view();
+            return;
+        }
+        UtilityFunctions::print(String::utf8(("skipped " + j.name + ": not in the ROM").c_str()));
+        job_++;
+    }
+    get_tree()->quit(0);
+}
+
+void MapRenderer::frame_view() {
+    const Job& j = jobs_[job_];
+    float w = static_cast<float>(map_w_), h = static_cast<float>(map_h_);
+    auto [lo_it, hi_it] = std::minmax_element(ground_.begin(), ground_.end());
+    float lo = ground_.empty() ? 0.f : *lo_it, hi = ground_.empty() ? 0.f : *hi_it;
+    float yaw = Math::deg_to_rad(views_[view_].yaw_deg), elev = Math::deg_to_rad(ElevationDeg);
+    Vector3 back(std::cos(elev) * std::sin(yaw), std::sin(elev), std::cos(elev) * std::cos(yaw));
+    Vector3 right = Vector3(0, 1, 0).cross(back).normalized(), up = back.cross(right).normalized();
+    // the map's box (a tile of margin round it), projected onto the picture plane
+    float umin = 1e9f, umax = -1e9f, vmin = 1e9f, vmax = -1e9f;
+    for (float x : {-1.f, w + 1.f})
+        for (float z : {-1.f, h + 1.f})
+            for (float y : {lo - 1.f, hi + PropHeight}) {
+                Vector3 p(x, y, z);
+                umin = std::min(umin, p.dot(right)), umax = std::max(umax, p.dot(right));
+                vmin = std::min(vmin, p.dot(up)), vmax = std::max(vmax, p.dot(up));
+            }
+    float width = umax - umin, height = vmax - vmin;
+    float scale = std::min({scale_, MaxPixels / width, MaxPixels / height});
+    Vector3 centre = right * ((umin + umax) / 2) + up * ((vmin + vmax) / 2);
+    Camera3D* cam = world_->camera();
+    cam->set_size(height);
+    cam->look_at_from_position(centre + back * 400.f, centre, Vector3(0, 1, 0));
+    viewport_->set_size(Vector2i(std::max(1, static_cast<int>(std::lround(width * scale))),
+                                 std::max(1, static_cast<int>(std::lround(height * scale)))));
+    // where each image's pixel (0, 0) is, and the picture plane's axes: a world point p is
+    // at pixel ((p - origin) . right * scale, (p - origin) . down * scale)
+    Vector3 origin = right * umin + up * vmax;
+    std::ostringstream o;
+    o << (view_ ? ", " : "") << "{\"view\": \"" << views_[view_].name << "\", \"yaw\": " << views_[view_].yaw_deg
+      << ", \"elevation\": " << ElevationDeg << ", \"image\": \"" << j.group << "_" << j.num << "_" << views_[view_].name
+      << ".png\", \"width\": " << viewport_->get_size().x << ", \"height\": " << viewport_->get_size().y
+      << ", \"scale\": " << scale << ", \"origin\": " << vec(origin) << ", \"right\": " << vec(right)
+      << ", \"down\": " << vec(-up) << "}";
+    sidecar_ += o.str();
+    wait_ = SettleFrames;
+}
+
+void MapRenderer::save_view() {
+    const Job& j = jobs_[job_];
+    Ref<Image> img = viewport_->get_texture()->get_image();
+    std::string path = out_ + "/" + std::to_string(j.group) + "_" + std::to_string(j.num) + "_" + views_[view_].name + ".png";
+    if (img.is_null() || img->save_png(String::utf8(path.c_str())) != OK)
+        UtilityFunctions::printerr(String::utf8(("can't write " + path).c_str()));
+}
+
+void MapRenderer::finish_map() {
+    const Job& j = jobs_[job_];
+    std::ostringstream ground;
+    for (size_t i = 0; i < ground_.size(); i++) ground << (i ? "," : "") << ground_[i];
+    std::ofstream(out_ + "/" + std::to_string(j.group) + "_" + std::to_string(j.num) + ".json")
+        << sidecar_ << "], \"ground\": [" << ground.str() << "]}\n";
+    UtilityFunctions::print(String::utf8(("rendered " + j.name).c_str()));
+    job_++;
+    start_map();
+}
+
+}  // namespace gba3d

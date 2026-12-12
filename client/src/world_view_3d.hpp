@@ -58,6 +58,16 @@ public:
 
     static float yaw(emerald::Dir d);
 
+    /// Show a map on its own, without a game (session null): its ground, terrain and
+    /// props, no people. For rendering maps offline (MapRenderer).
+    void show_map(const emerald::MapGrid& grid, const std::string& map_name);
+    /// The ground height of each tile of the map show_map was given (its own tiles, row by
+    /// row), as the 3D view stands it.
+    std::vector<float> map_ground() const;
+    godot::Camera3D* camera() const { return camera_; }
+    godot::DirectionalLight3D* sun() const { return sun_; }
+    godot::Environment* environment() const { return env_.ptr(); }
+
     void _ready() override;
     void _process(double delta) override;
     void _unhandled_input(const godot::Ref<godot::InputEvent>& event) override;
@@ -84,7 +94,7 @@ private:
     const Model* model(const std::string& name);
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
     void build_room(const struct RoomFile& room);
-    void rebuild(const emerald::MapGrid& grid);
+    void rebuild(const emerald::MapGrid& grid, const std::string& map_name);
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount);
     /// What the object rides (a model under assets/: the player's bike), or nothing.
     std::string mount_for(const Presentation::Track& t) const;
@@ -107,6 +117,7 @@ private:
     int built_version_ = -1;
     /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
     std::string heights_map_;
+    std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
     godot::Ref<godot::ShaderMaterial> terrain_material_;   // the terrain's (assets/terrain)
     std::string player_animation_;
     godot::Node3D* bird_ = nullptr;

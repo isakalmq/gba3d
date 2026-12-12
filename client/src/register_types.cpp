@@ -13,6 +13,7 @@
 #include "hud.hpp"
 #include "list_menu.hpp"
 #include "main.hpp"
+#include "map_renderer.hpp"
 #include "field_move_banner.hpp"
 #include "map_name_popup.hpp"
 #include "map_view_2d.hpp"
@@ -42,6 +43,7 @@ void initialize(ModuleInitializationLevel level) {
     GDREGISTER_RUNTIME_CLASS(gba3d::CharacterModel);
     GDREGISTER_RUNTIME_CLASS(gba3d::WorldView3D);
     GDREGISTER_RUNTIME_CLASS(gba3d::WebLauncher);
+    GDREGISTER_RUNTIME_CLASS(gba3d::MapRenderer);
     GDREGISTER_RUNTIME_CLASS(gba3d::Gba3dMain);
 }
 

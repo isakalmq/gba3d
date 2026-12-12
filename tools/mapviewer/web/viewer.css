@@ -89,3 +89,15 @@ body.map-page { display: flex; height: 100vh; overflow: hidden; }
 #wizard .wpool select { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 3px 6px; margin-left: 4px; }
 #wizard .card.unused { opacity: .55; }
 #wizard .whide { display: inline-flex; gap: 6px; align-items: center; cursor: pointer; margin-left: 8px; }
+#r3d { position: absolute; inset: 0; display: flex; flex-direction: column; }
+#r3d .r3bar { padding: 8px 12px; display: flex; gap: 6px; align-items: center; border-bottom: 1px solid var(--line); }
+#r3d .r3bar .sub { margin-left: 12px; }
+#r3d .r3bar button { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 4px; padding: 3px 10px; cursor: pointer; }
+#r3d .r3view { flex: 1; position: relative; overflow: hidden; cursor: grab; }
+#r3d .r3view.drag { cursor: grabbing; }
+#r3d .r3wrap { position: absolute; left: 0; top: 0; transform-origin: 0 0; }
+#r3d .r3wrap img { display: block; image-rendering: auto; user-select: none; -webkit-user-drag: none; }
+#r3d .r3wrap svg { position: absolute; left: 0; top: 0; pointer-events: none; overflow: visible; }
+#r3d polygon { fill: rgba(255, 210, 74, .25); stroke: #ffd24a; stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+#r3d .r3note { padding: 16px; max-width: 760px; line-height: 1.5; }
+#r3d .r3note pre { background: var(--panel); border: 1px solid var(--line); border-radius: 4px; padding: 8px; }

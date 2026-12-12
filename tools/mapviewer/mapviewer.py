@@ -11,8 +11,13 @@
     --no-heights skip the height solver
     --outdoor    only outdoor maps: towns, cities, routes, ocean routes and underwater
                  maps (the map types the game's IsMapTypeOutdoors counts)
+    --3d         render the maps in 3D first, into OUT/3d: the client's own 3D view of each
+                 map, from four sides in a 2:1 dimetric projection (client/src/map_renderer.hpp).
+                 Needs --rom, `make client` and `make godot`, and Godot (GODOT=, default godot);
+                 without a display it runs under xvfb-run. Renders already in OUT/3d are
+                 shown whether or not --3d is given.
 
-Each map page also has a Metatiles mode listing every metatile of its tilesets, and a Tile
+Each map page also has a 3D mode showing those renders, a Metatiles mode listing every metatile of its tilesets, and a Tile
 types mode listing how each metatile was classified for heights (its role and where the
 role came from). Each map page draws the real graphics with layers for walkable (incl.
 surfable), elevation, behaviours, metatile id, coordinates, a grid, height roles and solved
@@ -24,7 +29,9 @@ from __future__ import annotations
 import argparse
 import html
 import json
+import os
 import shutil
+import subprocess
 import sys
 from pathlib import Path
 
@@ -35,6 +42,7 @@ from rom import (ELEVATION_SHIFT, METATILE_MASK, COLLISION_MASK, WALK_CLASSES,  
                  RomMaps, png)
 
 WEB = Path(__file__).resolve().parent / "web"
+ROOT = Path(__file__).resolve().parents[2]
 
 PAGE = """<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><title>{title} - map viewer</title>
@@ -76,6 +84,16 @@ def height_data(maps, m, table) -> dict:
     return out
 
 
+def render_info(path: Path) -> dict | None:
+    """A map's 3D renders (map_renderer.hpp's JSON), with their images' paths from its page."""
+    if not path.exists():
+        return None
+    r = json.loads(path.read_text(encoding="utf-8"))
+    for v in r["views"]:
+        v["image"] = "../3d/" + v["image"]
+    return r
+
+
 def sample_places(m, ids: list[int]) -> list[int]:
     """For each metatile id the map uses: one tile using it, the one furthest from the map's
     edges (so a 5x5 around it fits), as tile index * 2 + 1 if the metatile is blocked
@@ -92,19 +110,47 @@ def sample_places(m, ids: list[int]) -> list[int]:
     return [best[mid][1] * 2 + (mid in blocked) for mid in ids]
 
 
+def chosen_maps(maps: RomMaps, selectors: list[str], outdoor: bool = False) -> list[tuple[int, int, str]]:
+    """The maps the selectors name (all without any), outdoor ones only if `outdoor`."""
+    available = maps.list()
+    for s in selectors:
+        if not any(_matches(m, s) for m in available):
+            raise ValueError(f'no map matches "{s}"')
+    out = []
+    for g, n, name in available:
+        if selectors and not any(_matches((g, n, name), s) for s in selectors):
+            continue
+        m = maps.read(g, n)
+        if m is None or (outdoor and m.map_type not in maps.data.outdoor_map_types):
+            continue
+        out.append((g, n, name))
+    return out
+
+
+def render_3d(rom: Path, out: Path, names: list[str], godot: str | None = None) -> None:
+    """Render the maps in 3D into `out` with the client (Godot, --render-maps)."""
+    godot = godot or os.environ.get("GODOT", "godot")
+    cmd = [godot, "--path", str(ROOT / "godot"), "--rendering-driver", "opengl3", "--",
+           "--render-maps", str(out.resolve()), "--rom", str(rom.resolve()), "--maps", ",".join(names)]
+    if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+        if not shutil.which("xvfb-run"):
+            raise OSError("rendering in 3D needs a display, or xvfb-run")
+        cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24"] + cmd
+    print(f"rendering {len(names)} map(s) in 3D into {out} ...")
+    if subprocess.run(cmd, stdin=subprocess.DEVNULL).returncode != 0:
+        raise OSError("the 3D renderer failed (did `make client` and `make godot` run?)")
+
+
 def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, heights: bool = True,
                roles: Path | None = None, outdoor: bool = False) -> int:
-    """Writes the site; returns the number of maps written."""
+    """Writes the site; returns the number of maps written. The 3D renders in out/3d
+    (render_3d), where there are any, are shown on their maps' pages."""
     selectors = selectors or []
     table = None
     if heights:
         import heights as H
         table = H.RoleTable(roles) if roles else H.RoleTable()
-    available = maps.list()
-    for s in selectors:
-        if not any(_matches(m, s) for m in available):
-            raise ValueError(f'no map matches "{s}"')
-    chosen = [m for m in available if not selectors or any(_matches(m, s) for s in selectors)]
+    chosen = chosen_maps(maps, selectors, outdoor)
     (out / "maps").mkdir(parents=True, exist_ok=True)
     entries = []
     # tilesets by symbol (by address if bpee.json doesn't name one); the site's metatile
@@ -118,8 +164,6 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
         return tilesets.index(name)
     for g, n, name in chosen:
         m = maps.read(g, n)
-        if m is None or (outdoor and m.map_type not in maps.data.outdoor_map_types):
-            continue
         w, h, rgba = maps.render(m)
         stem = f"{g}_{n}"
         (out / "maps" / f"{stem}.png").write_bytes(png(w, h, rgba))
@@ -143,6 +187,7 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
                       "used": [used.get(i, 0) for i in ids]},
             "walk": [maps.classify(m, x, y) for x, y in cells],
             "height": height_data(maps, m, table) if table else None,
+            "render3d": render_info(out / "3d" / f"{stem}.json"),
         }
         (out / "maps" / f"{stem}.html").write_text(
             PAGE.format(title=html.escape(name), data=json.dumps(page, separators=(",", ":"))), encoding="utf-8")
@@ -173,7 +218,11 @@ def main() -> int:
     ap.add_argument("--roles", type=Path)
     ap.add_argument("--no-heights", action="store_true")
     ap.add_argument("--outdoor", action="store_true")
+    ap.add_argument("--3d", dest="render3d", action="store_true")
     args = ap.parse_args()
+    if args.render3d and not args.rom:
+        print("--3d needs --rom", file=sys.stderr)
+        return 1
     if not args.no_heights:
         try:
             import scipy  # noqa: F401
@@ -187,6 +236,9 @@ def main() -> int:
             print("no --rom: using the built-in fake ROM (demo)")
             rom = fake_rom.build()
         sel = [s for part in args.map for s in part.split(",") if s]
+        if args.render3d:
+            maps = RomMaps(rom)
+            render_3d(args.rom, args.out / "3d", [name for _, _, name in chosen_maps(maps, sel, args.outdoor)])
         n = write_site(RomMaps(rom), args.out, sel, heights=not args.no_heights, roles=args.roles,
                        outdoor=args.outdoor)
     except (OSError, ValueError) as e:
