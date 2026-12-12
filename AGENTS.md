@@ -46,6 +46,10 @@ need no ROM.
 - Views (`MapView2D`, `WorldView3D`) never touch the emulator or keep game state. They
   read the Presentation's tracks and the host's grid. `Presentation` is the only
   client-side state, and it is purely visual.
+- The client binds only the Godot classes listed in `client/godot_build_profile.json` (a
+  godot-cpp build profile, which makes the client build about four times faster). After
+  including a new `godot_cpp/classes/*.hpp`, run `tools/gen_godot_build_profile.py`; until
+  then the build fails on the missing header.
 - Godot extension classes need names Godot doesn't use already (Godot has a `World3D`),
   and register them with `GDREGISTER_RUNTIME_CLASS` so they don't run in the editor.
 - Game truth flows up as snapshots; requests go down as raw keys or intents that the

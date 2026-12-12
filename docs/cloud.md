@@ -23,8 +23,14 @@ tools/setup_cloud.sh            # the tools only
 tools/setup_cloud.sh --build    # then make rom and make godot (client build and asset import)
 ```
 
-Each part is skipped when it is already there, so running it again is cheap. With
-`--build`, a failing build is reported but doesn't fail the script.
+Each part is skipped when it is already there, so running it again takes a few seconds.
+With `--build`, a failing build is reported but doesn't fail the script.
+
+From scratch on a 4-core container it takes about 2.5 minutes. The downloads (Godot, its
+templates, Blender, emsdk: about a minute) run alongside the ROM and client builds, and the
+asset import starts as soon as Godot and the client are there. Building the ROM is the
+longest part (about 2 minutes, a third of it agbcc on one core). The client build is short
+because godot-cpp binds only the classes in `client/godot_build_profile.json`.
 
 ## Claude Code on the web
 
