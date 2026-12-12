@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/directional_light3d.hpp>
+#include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/os.hpp>
@@ -34,7 +35,7 @@ constexpr float DimetricDeg = 30.f;    // 30° down: a level tile is twice as wi
 constexpr float GameDeg = 45.f, GameStretch = 1.41421356f, GameScale = 32.f;   // 2x the GBA's 16 px a tile
 constexpr int MaxPixels = 8192;        // per side; bigger maps are drawn at a smaller scale
 constexpr float PropHeight = 3.f;      // room above the highest ground for trees and houses
-constexpr int SettleFrames = 3;        // frames between framing a view and reading it back
+constexpr int SettleFrames = 1;        // frames between framing a view and reading it back (0 is enough with Mesa)
 
 const std::vector<std::string> ViewNames = {"game", "se", "sw", "ne", "nw"};
 const std::map<std::string, float> ViewYaws = {{"game", 0.f}, {"se", 45.f}, {"sw", -45.f}, {"ne", 135.f}, {"nw", -135.f}};
@@ -99,6 +100,7 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
 }
 
 void MapRenderer::_ready() {
+    DisplayServer::get_singleton()->window_set_vsync_mode(DisplayServer::VSYNC_DISABLED);   // don't wait for the screen
     viewport_ = memnew(SubViewport);
     viewport_->set_name("Render");
     viewport_->set_use_own_world_3d(true);
