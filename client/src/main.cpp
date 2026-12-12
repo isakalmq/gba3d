@@ -26,6 +26,7 @@
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
 #include "start_menu.hpp"
+#include "web_launcher.hpp"
 #include "world_view_3d.hpp"
 
 using namespace godot;
@@ -77,6 +78,28 @@ void Gba3dMain::_bind_methods() {
 
 void Gba3dMain::_ready() {
     auto args = parse_args(OS::get_singleton()->get_cmdline_user_args());
+    if (!args.contains("rom") && OS::get_singleton()->has_feature("web")) {
+        // In a browser the player picks the ROM first (docs/web.md).
+        auto* launcher = memnew(WebLauncher);
+        launcher->set_name("WebLauncher");
+        launcher->on_ready = [this, args]() mutable {
+            args["rom"] = WebLauncher::rom_path();
+            args["save"] = WebLauncher::save_path();
+            start(args);
+        };
+        add_child(launcher);
+        set_process(false);
+        set_physics_process(false);
+        set_process_unhandled_input(false);
+        return;
+    }
+    start(args);
+}
+
+void Gba3dMain::start(std::map<std::string, std::string> args) {
+    set_process(true);
+    set_physics_process(true);
+    set_process_unhandled_input(true);
     session_ = memnew(GameSession);
     session_->set_name("Session");
     add_child(session_);

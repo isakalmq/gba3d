@@ -1,13 +1,21 @@
 # The Godot client as a GDExtension (C++20): the bridge (../native) linked in directly, over
 # libmgba. Builds godot/bin/libgba3d_client.so, which godot/gba3d.gdextension loads.
 #   make client      (cmake -S client -B build/client -G Ninja && cmake --build build/client)
+# For the web (Emscripten, see docs/web.md) it builds godot/bin/libgba3d_client.wasm instead:
+#   make web-client
 cmake_minimum_required(VERSION 3.24)
+set(CMAKE_PROJECT_gba3d_client_INCLUDE ${CMAKE_CURRENT_LIST_DIR}/cmake/web_shared.cmake)
 project(gba3d_client LANGUAGES C CXX)
 
 include(FetchContent)
 # godot-cpp has no 4.7 branch: its master builds against any API from 4.3 on, picked here.
 # Pinned to a commit; bump it deliberately.
 set(GODOTCPP_API_VERSION "4.7" CACHE STRING "Godot API the client is built against")
+if(EMSCRIPTEN)
+    # The web build targets Godot's single-threaded web templates (web_dlink_nothreads_*),
+    # which need no SharedArrayBuffer, so no cross-origin isolation headers on the host.
+    set(GODOTCPP_THREADS OFF CACHE BOOL "" FORCE)
+endif()
 FetchContent_Declare(
     godot-cpp
     GIT_REPOSITORY https://github.com/godotengine/godot-cpp.git
