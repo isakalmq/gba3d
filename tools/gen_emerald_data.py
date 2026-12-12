@@ -51,6 +51,17 @@ SYMBOLS = [
     "SaveConfirmInputCallback", "SaveOverwriteInputCallback",
     # BG tilemap buffers (src/bg.c struct BgConfig2: the buffer pointer at +4, 0x10 per BG)
     "sGpuBgConfigs2",
+    # menus over the field that list MenuActions (struct MenuAction: the label's address, then
+    # its callback), each with its cursor in sMenu and its window in gWindows (struct Window: a
+    # WindowTemplate of bg, tilemapLeft, tilemapTop, width, height..., then the tile data):
+    # script multichoices (src/script_menu.c: sMultichoiceLists, the PC's own list in
+    # sPCNameStrings), the Pokémon Storage System's menu (src/pokemon_storage_system.c:
+    # sMainMenuTexts, a label and a description per option), the player's PC and its item
+    # storage (src/player_pc.c)
+    "gWindows", "sMultichoiceLists", "sPCNameStrings", "gText_HallOfFame", "gText_WhichPCShouldBeAccessed",
+    "Task_PCMainMenu", "sMainMenuTexts",
+    "PlayerPCProcessMenuInput", "sPlayerPCMenuActions", "sTopMenuOptionOrder", "sTopMenuNumOptions",
+    "ItemStorageMenuProcessInput", "sItemStorage_MenuActions", "sItemStorage_OptionDescriptions",
     # the map name pop-up (src/map_name_popup.c): a task slides the location's name in at the
     # top left when the player enters a map that shows it
     "Task_MapNamePopUpWindow",
@@ -89,6 +100,11 @@ CONSTANTS = {
     # 0 to NUM_PALS_TOTAL - 1 (include/fieldmap.h)
     "FIELD_BGS": 0b1110,
     "FIELD_BG_PALETTES": 13,
+    # include/constants/script_menu.h: the PC's multichoice, which CreatePCMultichoice fills
+    # (SOMEONE'S or LANETTE'S PC, the player's PC, HALL OF FAME once the game is clear, LOG OFF)
+    "MULTI_PC": 1,
+    "FLAG_SYS_GAME_CLEAR": 0x860 + 0x4,
+    "FLAG_SYS_PC_LANETTE": 0x860 + 0x4B,
     # include/global.fieldmap.h: struct MapHeader
     "MAPHEADER_REGION_MAP_SECTION": 0x14,
     # src/menu.c: the dialogue frame's tiles (DLG_WINDOW_BASE_TILE_NUM up to the standard
