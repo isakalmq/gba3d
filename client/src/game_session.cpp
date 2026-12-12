@@ -81,6 +81,7 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
         if (!state.empty() && std::filesystem::exists(state)) load_state(state);
         presentation_.reset(snapshot());
         windows = WindowStyles::load(game_data().game_code);
+        audio.start(this, gh_);
         return "";
     } catch (const std::exception& e) {
         host_.reset();
@@ -96,6 +97,7 @@ void GameSession::load_state(const std::string& path) {
     if (bytes.size() != gh_state_size(gh_) || !gh_load_state(gh_, bytes.data()))
         throw std::runtime_error("could not load state " + path);
     host_->reset("state_loaded");
+    audio.clear();
 }
 
 double GameSession::render_frame() const {
@@ -130,6 +132,7 @@ void GameSession::_physics_process(double) {
             for (const auto& e : r.events)
                 if (e.kind != "player_step") add_event(intents::describe(e));
         }
+        audio.pump(speed == 1);
     } catch (const std::exception& e) {
         fail(e.what());
     } catch (...) {
@@ -174,6 +177,10 @@ void GameSession::_unhandled_input(const Ref<InputEvent>& event) {
     if (key == KEY_SPACE) submit(emerald::Intent::advance_text());
     else if (key >= KEY_0 && key <= KEY_9) submit(emerald::Intent::choose(key - KEY_0));
     else if (key == KEY_TAB) speed = speed == 1 ? 4 : 1;
+    else if (key == KEY_M) {
+        audio.muted = !audio.muted;
+        add_event(audio.muted ? "sound off" : "sound on");
+    }
     else if (key == KEY_F5 && !state_path.empty()) {
         std::vector<uint8_t> buf(gh_state_size(gh_));
         if (!gh_save_state(gh_, buf.data())) return;

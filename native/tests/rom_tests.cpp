@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "game_data.hpp"
+#include "gbahost.h"
 #include "map_features.hpp"
 #include "objects.hpp"
 #include "rom.hpp"
@@ -189,6 +190,31 @@ TEST_CASE("a new game starts in the truck") {
     CHECK(s.player->gender == 0);
     CHECK_FALSE(s.player->has_running_shoes);
     CHECK(s.window_frame == 0);   // "Type 1", a new game's default
+}
+
+// -- sound --------------------------------------------------------------------------------------
+
+TEST_CASE("Littleroot's music comes out at the rate asked for") {
+    auto hp = open(State::Littleroot);
+    auto& host = *hp;
+    // the GBA: 16.78 MHz over 280896 cycles a frame
+    CHECK(gh_frame_rate(host.gh()) == doctest::Approx(16777216.0 / 280896).epsilon(1e-9));
+    gh_set_audio_rate(host.gh(), 48000);
+    std::vector<int16_t> buf(8192 * 2);
+    gh_read_audio(host.gh(), buf.data(), 8192);   // what was made before the rate was set
+    size_t total = 0;
+    double sum_sq = 0;
+    int frames = 120;
+    for (int i = 0; i < frames; i++) {
+        host.step();
+        size_t n = gh_read_audio(host.gh(), buf.data(), 8192);
+        total += n;
+        for (size_t j = 0; j < 2 * n; j++) sum_sq += double(buf[j]) * buf[j];
+    }
+    // 48000 samples per emulated second, whatever the frames' count
+    CHECK(double(total) == doctest::Approx(48000.0 * frames / gh_frame_rate(host.gh())).epsilon(0.01));
+    // and it isn't silence: the town's theme plays
+    CHECK(std::sqrt(sum_sq / (2.0 * total)) > 100);
 }
 
 // -- Littleroot: snapshot, grid and features ----------------------------------------------------

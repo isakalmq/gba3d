@@ -1,5 +1,5 @@
 // Owns the emulator and the bridge's host loop. Steps it exactly once per physics tick (60 Hz),
-// feeds the result to the shared Presentation, and tells the views. Views never touch the
+// feeds the result to the shared Presentation, plays its sound (GameAudio), and tells the views. Views never touch the
 // emulator: they read snapshot() / presentation() and send intents through submit().
 #pragma once
 
@@ -14,6 +14,7 @@
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/node.hpp>
 
+#include "game_audio.hpp"
 #include "heights.hpp"
 #include "host.hpp"
 #include "presentation.hpp"
@@ -58,6 +59,8 @@ public:
     std::shared_ptr<emerald::Intent> submit(emerald::Intent intent);
 
     int speed = 1;
+    /// The game's sound (muted with M or --mute; silent while fast-forwarding).
+    GameAudio audio;
     /// Show the debug overlays: NPC id labels in the views and the HUD's status panel (F1,
     /// --debug). Off by default, so they stay out of screenshots and recordings.
     bool debug_overlays = false;
