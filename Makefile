@@ -18,6 +18,12 @@ test:
 	cmake --build build/native
 	build/native/tests/bridge_tests $(TEST_ARGS)
 
+# The client's tests (client/tests): the parts of the client that need no Godot or ROM.
+client-test:
+	cmake -S client/tests -B build/client-tests -G Ninja -DCMAKE_BUILD_TYPE=Release
+	cmake --build build/client-tests
+	build/client-tests/client_tests $(TEST_ARGS)
+
 # The client (GDExtension, client/) into godot/bin; it links the bridge in directly. The
 # first build fetches and builds godot-cpp, which takes a few minutes.
 client:
@@ -72,4 +78,4 @@ maps:
 clean:
 	rm -rf build/native build/client build/web-client build/web build/desktop-client build/linux godot/bin
 
-.PHONY: all rom test client web-client web desktop-client desktop godot maps clean
+.PHONY: all rom test client-test client web-client web desktop-client desktop godot maps clean

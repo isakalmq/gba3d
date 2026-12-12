@@ -42,6 +42,14 @@ Intent Intent::choose(int index) {
     return it;
 }
 
+Intent Intent::press(uint32_t buttons, int frames) {
+    Intent it;
+    it.kind = IntentKind::Press;
+    it.buttons = buttons;
+    it.frames = std::max(1, frames);
+    return it;
+}
+
 namespace {
 
 uint32_t dir_key(Dir d) {
@@ -123,7 +131,6 @@ void Controller::cancel(const std::string& reason) {
 void Controller::set_status(Intent& it, IntentStatus status, const std::string& reason) {
     it.status = status;
     it.reason = reason;
-    updates_.push_back({it.id, status, reason});
 }
 
 void Controller::finish(Intent& it, IntentStatus status, const std::string& reason) {
@@ -141,8 +148,6 @@ void Controller::finish(Intent& it, IntentStatus status, const std::string& reas
 }
 
 std::vector<std::shared_ptr<Intent>> Controller::drain_finished() { return std::exchange(finished_, {}); }
-
-std::vector<IntentUpdate> Controller::take_updates() { return std::exchange(updates_, {}); }
 
 uint32_t Controller::step(const Snapshot* snap) {
     if (!snap) return 0;
@@ -221,7 +226,7 @@ uint32_t Controller::step_interact(Intent& it, const Snapshot& snap) {
         finish(it, IntentStatus::Aborted, "not_adjacent");
         return 0;
     }
-    if (auto k = turn(it, p, G::from_vec(dx, dy))) return *k;
+    if (auto k = turn(it, p, dir_from_vec(dx, dy))) return *k;
     it.pressed = true;
     return keys::A;
 }

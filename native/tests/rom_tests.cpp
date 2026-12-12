@@ -64,7 +64,7 @@ Pos saved_pos(GameHost& host) {
 
 std::string player_name(GameHost& host) {
     auto name = host.core().bytes(host.core().u32(host.data().symbol("gSaveBlock2Ptr")), 8);
-    return decode_text(name.data(), name.size(), host.data().charmap);
+    return decode_text(name.data(), name.size(), host.data().charset);
 }
 
 void open_start_menu(GameHost& host) {
@@ -322,10 +322,10 @@ TEST_CASE("a widened grid carries the connected maps on past the buffer") {
     auto wide = reader.widen(rom, live, host.s().map_group, host.s().map_num, 12);
     REQUIRE(wide);
     CHECK(wide->map_bounds() == live.map_bounds());
-    CHECK(wide->offset == G::MapOffset + 12);
+    CHECK(wide->offset == gen3::MapOffset + 12);
     // the buffer, unchanged, in the middle
-    for (int y = -G::MapOffset; y < 20 + G::MapOffset; y++)
-        for (int x = -G::MapOffset; x < 20 + G::MapOffset + 1; x++) {
+    for (int y = -gen3::MapOffset; y < 20 + gen3::MapOffset; y++)
+        for (int x = -gen3::MapOffset; x < 20 + gen3::MapOffset + 1; x++) {
             INFO(x << "," << y);
             REQUIRE(wide->drawn_metatile_at(x, y) == live.drawn_metatile_at(x, y));
             REQUIRE(defined_at(*wide, x, y) == defined_at(live, x, y));
@@ -333,7 +333,7 @@ TEST_CASE("a widened grid carries the connected maps on past the buffer") {
     // and past it Littleroot's rows 7 to 18, as the game's own Littleroot buffer has them
     auto town = reader.load(rom, 0, 9);   // LITTLEROOT_TOWN (include/constants/map_groups.h)
     REQUIRE(town);
-    for (int y = 20 + G::MapOffset; y < 20 + 19; y++)
+    for (int y = 20 + gen3::MapOffset; y < 20 + 19; y++)
         for (int x = 0; x < 20; x++) {
             INFO(x << "," << y);
             REQUIRE(defined_at(*wide, x, y));
@@ -348,7 +348,7 @@ TEST_CASE("a widened grid carries the connected maps on past the buffer") {
     // rows 1 to 12, above the buffer's 7
     auto oldale = reader.load(rom, 0, 10);   // OLDALE_TOWN (include/constants/map_groups.h)
     REQUIRE(oldale);
-    for (int y = -19; y < -G::MapOffset; y++)
+    for (int y = -19; y < -gen3::MapOffset; y++)
         for (int x = 0; x < 20; x++) {
             INFO(x << "," << y);
             CHECK(wide->drawn_metatile_at(x, y) == oldale->drawn_metatile_at(x, y + 20));
@@ -1082,6 +1082,22 @@ TEST_CASE("entering a map slides its name in and out at the top") {
     for (int i = 0; i < 200 && name.empty(); i++)
         if (auto& p = host.step().snapshot->map_popup) name = p->name;
     CHECK(name == "OLDALE TOWN");
+}
+
+TEST_CASE("objects: Petalburg's two small houses share one model") {
+    RomImage rom = rom_image();
+    const auto& d = bpee();
+    auto grid = GridReader(d).load(rom, 0, 0);  // PETALBURG_CITY
+    REQUIRE(grid);
+    auto houses = of_type(ObjectMap::of(d).find(*grid, "PETALBURG_CITY", 0), "house.petalburg");
+    std::erase_if(houses, [](const ObjectInstance& o) { return o.fragment; });
+    REQUIRE(houses.size() == 2);
+    // Warp positions from PetalburgCity/map.json. The larger house has a different block.
+    for (auto [x, y] : {Pos{10, 19}, Pos{20, 24}}) {
+        CHECK(std::any_of(houses.begin(), houses.end(), [&](const auto& h) {
+            return !h.fragment && h.width == 4 && h.height == 4 && h.x + 1 == x && h.y + 3 == y;
+        }));
+    }
 }
 
 TEST_CASE("objects: Oldale's buildings") {

@@ -4,7 +4,6 @@
 
 #include <cstddef>
 #include <cstdint>
-#include <stdexcept>
 #include <string>
 #include <vector>
 
@@ -12,24 +11,38 @@ struct gh;
 
 namespace emerald {
 
-/// A read the memory can't serve: an address outside the regions it has, or past one's end.
-struct MemoryError : std::runtime_error {
-    using std::runtime_error::runtime_error;
-};
-
 /// Read access to the GBA bus (only the regions the bridge needs). Little endian.
+///
+/// Nothing here throws (the web build can't catch an exception). A read the memory can't
+/// serve, an address outside the regions it has or past one's end, gives zeros and is kept
+/// as error() until clear_error(): a caller reads a whole snapshot, then checks once.
 class Memory {
 public:
     virtual ~Memory() = default;
     /// Copy n bytes at address into dst; false if they can't be read.
     virtual bool read(uint32_t address, void* dst, size_t n) = 0;
 
-    void read_or_throw(uint32_t address, void* dst, size_t n);
+    /// The first read that failed since the last clear_error(), or empty.
+    const std::string& error() const { return error_; }
+    void clear_error() { error_.clear(); }
+
     std::vector<uint8_t> bytes(uint32_t address, size_t n);
     uint8_t u8(uint32_t address);
     uint16_t u16(uint32_t address);
     uint32_t u32(uint32_t address);
     int16_t s16(uint32_t address) { return static_cast<int16_t>(u16(address)); }
+
+protected:
+    /// Note a failure (the first one is kept).
+    void fail(const std::string& what) {
+        if (error_.empty()) error_ = what;
+    }
+
+private:
+    /// read(), or zeros and a noted error.
+    void read_checked(uint32_t address, void* dst, size_t n);
+
+    std::string error_;
 };
 
 /// A cartridge image on its own, at the GBA's ROM address (0x08000000), with no emulator:
@@ -52,7 +65,7 @@ public:
 };
 
 /// libmgba through gbahost: memory read straight from mGBA's own buffers. Doesn't own the
-/// emulator.
+/// emulator. If mGBA lacks a region the bridge needs, error() says so from the start.
 class MgbaCore final : public Core {
 public:
     explicit MgbaCore(::gh* h);

@@ -131,7 +131,107 @@ CONSTANTS = {
     # bottom edge at y 80 (the fly bird meets the player at (120, 72), SpriteCB_FlyBirdSwoopDown)
     "PLAYER_SCREEN_X": 120,
     "PLAYER_SCREEN_Y": 72,
+
+    # Struct layouts the snapshot reads: field offsets in bytes. Bitfields inside a field are
+    # described where the bridge reads them (src/snapshot.cpp). Array lengths come from the
+    # symbols' sizes (gObjectEvents, gTasks...); check_layouts holds them to these strides.
+    # include/global.fieldmap.h: struct ObjectEvent (a u32 of flags at 0)
+    "OBJECT_EVENT_SIZE": 0x24,
+    "OBJECT_EVENT_GRAPHICS_ID": 0x05,
+    "OBJECT_EVENT_MOVEMENT_TYPE": 0x06,
+    "OBJECT_EVENT_TRAINER_TYPE": 0x07,
+    "OBJECT_EVENT_LOCAL_ID": 0x08,
+    "OBJECT_EVENT_ELEVATION": 0x0B,            # currentElevation:4, previousElevation:4
+    "OBJECT_EVENT_COORDS": 0x10,               # currentCoords: s16 x, y
+    "OBJECT_EVENT_PREVIOUS_COORDS": 0x14,
+    "OBJECT_EVENT_DIRECTIONS": 0x18,           # facingDirection:4, movementDirection:4, ...
+    "OBJECT_EVENT_MOVEMENT_ACTION": 0x1C,      # movementActionId
+    "OBJECT_EVENT_METATILE_BEHAVIOR": 0x1E,    # currentMetatileBehavior
+    # struct PlayerAvatar and its flags
+    "PLAYER_AVATAR_FLAGS": 0x00,
+    "PLAYER_AVATAR_RUNNING_STATE": 0x02,
+    "PLAYER_AVATAR_TILE_TRANSITION_STATE": 0x03,
+    "PLAYER_AVATAR_OBJECT_EVENT_ID": 0x05,
+    "PLAYER_AVATAR_GENDER": 0x07,
+    "PLAYER_AVATAR_FLAG_MACH_BIKE": 1 << 1,
+    "PLAYER_AVATAR_FLAG_ACRO_BIKE": 1 << 2,
+    "PLAYER_AVATAR_FLAG_SURFING": 1 << 3,
+    "PLAYER_AVATAR_FLAG_DASH": 1 << 7,         # the step in progress (or the last one) is a run
+    # struct SaveBlock1: location (struct WarpData: s8 mapGroup, s8 mapNum, ...)
+    "SAVEBLOCK1_LOCATION": 0x04,
+    # struct MapHeader
+    "MAPHEADER_MAP_LAYOUT_ID": 0x12,
+    # include/task.h: struct Task (func at 0, isActive, prev, next, priority, s16 data[16])
+    "TASK_SIZE": 0x28,
+    "TASK_IS_ACTIVE": 0x04,
+    "TASK_DATA": 0x08,
+    # include/main.h: struct Main
+    "MAIN_CALLBACK2": 0x04,
+    "MAIN_HBLANK_CALLBACK": 0x10,
+    "MAIN_INTR_CHECK": 0x1C,
+    # src/script.c: sGlobalScriptContextStatus
+    "CONTEXT_SHUTDOWN": 2,
+    # include/text.h: struct TextPrinter (the current character's address at 0) and the
+    # render states that wait for A/B
+    "TEXT_PRINTER_SIZE": 0x24,
+    "TEXT_PRINTER_ACTIVE": 0x1B,
+    "TEXT_PRINTER_STATE": 0x1C,
+    "RENDER_STATE_WAIT": 1,
+    "RENDER_STATE_CLEAR": 2,
+    "RENDER_STATE_SCROLL_START": 3,
+    # include/field_camera.h: struct Camera (active:1 at 0, s32 x, s32 y)
+    "CAMERA_X": 0x04,
+    "CAMERA_Y": 0x08,
+    # include/palette.h: struct PaletteFadeControl (u32 selectedPalettes at 0)
+    "PALETTE_FADE_COUNTERS": 0x04,             # u16 delayCounter:6, y:5, targetY:5
+    "PALETTE_FADE_COLOR": 0x06,                # u16 blendColor:15, active:1
+    "PALETTE_FADE_MODE": 0x08,                 # u16 ..., mode:2 in bits 8-9
+    # src/battle_transition.c: struct TransitionData
+    "TRANSITION_DATA_BG0HOFS_LOWER": 0x18,
+    "TRANSITION_DATA_BG0HOFS_UPPER": 0x1A,
+    # include/sprite.h: struct Sprite
+    "SPRITE_SIZE": 0x44,
+    "SPRITE_CALLBACK": 0x1C,
+    "SPRITE_POS": 0x20,                        # s16 x, y, x2, y2
+    "SPRITE_DATA": 0x2E,                       # s16 data[8]
+    "SPRITE_FLAGS": 0x3E,                      # inUse:1, coordOffsetEnabled:1, invisible:1, ...
+    "MAX_SPRITES": 64,
+    # include/pokedex.h: struct Pokedex (at SAVEBLOCK2_POKEDEX)
+    "POKEDEX_NATIONAL_MAGIC": 0x02,
+    "POKEDEX_OWNED": 0x10,
+    "POKEDEX_SEEN": 0x44,
+    # include/menu.h: struct Menu (sMenu): s8 cursorPos, minCursorPos, maxCursorPos
+    "MENU_CURSOR_POS": 0x02,
+    # include/window.h: struct Window (a WindowTemplate: bg, tilemapLeft, tilemapTop, width,
+    # height, ...; then the tile data's address)
+    "WINDOW_SIZE": 12,
+    # include/menu.h: struct MenuAction (the label's address, the callback); src/script_menu.c:
+    # struct MultichoiceListStruct (the MenuActions' address, u8 count)
+    "MENU_ACTION_SIZE": 8,
+    "MULTICHOICE_LIST_SIZE": 8,
+    "MULTICHOICE_LIST_COUNT": 0x04,
+    # src/bg.c: struct BgConfig2 (sGpuBgConfigs2[bg]), its tilemap buffer's address
+    "BG_CONFIG2_TILEMAP": 0x04,
 }
+
+# Arrays the bridge walks, and the struct constant that is their stride.
+ARRAY_STRIDES = {
+    "gObjectEvents": "OBJECT_EVENT_SIZE",
+    "gTasks": "TASK_SIZE",
+    "sTextPrinters": "TEXT_PRINTER_SIZE",
+    "gSprites": "SPRITE_SIZE",
+    "gWindows": "WINDOW_SIZE",
+    "sMultichoiceLists": "MULTICHOICE_LIST_SIZE",
+    "sItemStorage_MenuActions": "MENU_ACTION_SIZE",
+}
+
+
+def check_layouts(symbols: dict) -> None:
+    """Each array's size (from the symbol file) must be a whole number of its structs."""
+    for name, stride in ARRAY_STRIDES.items():
+        size = symbols[name]["size"]
+        if size == 0 or size % CONSTANTS[stride] != 0:
+            raise SystemExit(f"{name} is {size} bytes, not a whole number of {stride} ({CONSTANTS[stride]})")
 
 
 def parse_sym(path: Path) -> dict[str, list[tuple[int, int]]]:
@@ -218,6 +318,17 @@ def parse_charmap(path: Path) -> dict[int, str]:
     for line in path.read_text(encoding="utf-8").splitlines():
         m = re.match(r"^'(.+?)'\s*=\s*([0-9A-Fa-f]{2})\s*(?:@.*)?$", line)
         if m and len(m.group(1)) == 1:
+            out.setdefault(int(m.group(2), 16), m.group(1))
+    return out
+
+
+def parse_keypad_icons(path: Path) -> dict[int, str]:
+    """The keypad icons (`A_BUTTON = F8 00`): control code F8 and the icon's number. The
+    bridge writes each as {NAME} in decoded text."""
+    out = {}
+    for line in path.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^(\w+)\s*=\s*F8\s+([0-9A-Fa-f]{2})\s*(?:@.*)?$", line)
+        if m and (m.group(1).endswith("_BUTTON") or m.group(1).startswith("DPAD_")):
             out.setdefault(int(m.group(2), 16), m.group(1))
     return out
 
@@ -348,10 +459,12 @@ def main() -> None:
     SYMBOLS.extend(dict.fromkeys(start_callbacks))   # their addresses, and names for the panel
     syms = parse_sym(args.sym)
     map_types = parse_defines(root / "include/constants/map_types.h", "MAP_TYPE_")
+    symbols = pick_symbols(syms)
+    check_layouts(symbols)
     data = {
         "game": "pokeemerald (BPEE, US rev 0)",
         "game_code": "BPEE",
-        "symbols": pick_symbols(syms),
+        "symbols": symbols,
         "tilesets": pick_tilesets(syms),
         "constants": CONSTANTS,
         "metatile_behaviors": behaviors,
@@ -380,6 +493,7 @@ def main() -> None:
         "fly_in_steps": parse_task_steps(root, "sFlyInFieldEffectFuncs"),
         "hoenn_dex": parse_hoenn_dex(root),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
+        "keypad_icons": {f"{k:02X}": v for k, v in sorted(parse_keypad_icons(root / "charmap.txt").items())},
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")

@@ -87,7 +87,8 @@ protected:
 private:
     void add_event(std::string e);
     void fail(const std::string& what);
-    void load_state(const std::string& path);
+    /// Empty on success, else what went wrong.
+    std::string load_state(const std::string& path);
 
     ::gh* gh_ = nullptr;
     std::unique_ptr<emerald::Core> core_;

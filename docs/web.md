@@ -90,17 +90,23 @@ preset's `html/head_include`). The launcher also shows each step of loading a RO
   `DISABLE_THREADING` removes it. If that error appears again, look for new TLS:
   `wasm-dis godot/bin/libgba3d_client.wasm | grep __tls_base` should find nothing.
 - **C++ exceptions don't work.** Godot's web templates are built without exception
-  support, so a `throw` in the side module aborts instead of being caught. The bridge
-  throws for a wrong ROM, which is why the launcher checks the game code itself. Other
-  throws (a bad savestate on F9, malformed JSON) would stop the page.
+  support, so a `throw` in the side module aborts instead of being caught. So the bridge
+  and the client return errors instead of throwing (see
+  [emerald-bridge.md](emerald-bridge.md#errors-are-values)): a wrong ROM, a failed read, a
+  bad savestate on F9 or a malformed asset file is an error the client shows. The launcher
+  still checks the game code itself, to say so before starting. Only the parsers of the
+  game data compiled into the library can throw, and `make test` runs them.
 - mGBA builds as C99 under Emscripten, where `strdup`/`strlcpy` need `_GNU_SOURCE`.
 
 ## Known gaps and next steps
 
-- Download size: about 135 MB uncompressed. The engine (`index.side.wasm`, 42 MB, 11 MB
-  gzipped) compresses well; the pack (`index.pck`, 90 MB) barely does, because it holds
-  the imported interior models and textures (`assets/interior` alone is 41 MB). Smaller
-  textures or web-specific import settings would help most.
+- Download size: about 45 MB uncompressed, 30 MB gzipped. The engine (`index.side.wasm`,
+  44 MB, 11 MB gzipped) compresses well; the pack (`index.pck`, 21 MB) barely does. The pack
+  was 90 MB while the models' 1024 px textures were imported at full size (each model also
+  has its own copy of a shared texture, such as the desk wood); they are now limited to 256 px,
+  which looks the same at the game's camera distance. Lossy WebP shrank them further but
+  showed blocks on plain walls. Loading assets per zone (resource packs fetched as the player
+  nears them) is possible but not worth it at this size.
 - No savestates: F5/F9 write next to the ROM in `user://`, which is not flushed to IndexedDB.
 - Sound plays through Godot's mixer in Stream mode (Web Audio samples can't be fed by a
   generator); with no audio thread it mixes between frames, so its buffer is 0.25 s rather

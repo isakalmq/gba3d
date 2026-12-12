@@ -11,23 +11,23 @@ namespace emerald {
 int MapGrid::collision(int bx, int by) const {
     if (!inside(bx, by)) return 1;
     int b = block(bx, by);
-    return b == G::GridUndefined ? 1 : (b & G::GridCollisionMask) >> 10;
+    return b == gen3::GridUndefined ? 1 : (b & gen3::GridCollisionMask) >> gen3::GridCollisionShift;
 }
 
 int MapGrid::elevation(int bx, int by) const {
     if (!inside(bx, by)) return 0;
     int b = block(bx, by);
-    return b == G::GridUndefined ? 0 : b >> G::GridElevationShift;
+    return b == gen3::GridUndefined ? 0 : b >> gen3::GridElevationShift;
 }
 
 int MapGrid::drawn_metatile(int bx, int by) const {
-    int b = inside(bx, by) ? block(bx, by) : G::GridUndefined;
+    int b = inside(bx, by) ? block(bx, by) : gen3::GridUndefined;
     // the border's 2x2 pattern is aligned to the game's buffer, whatever this grid's offset
-    if (b == G::GridUndefined) {
-        int gx = bx - offset + G::MapOffset, gy = by - offset + G::MapOffset;
+    if (b == gen3::GridUndefined) {
+        int gx = bx - offset + gen3::MapOffset, gy = by - offset + gen3::MapOffset;
         b = border[((gx + 1) & 1) + (((gy + 1) & 1) << 1)];
     }
-    return b & G::GridMetatileMask;
+    return b & gen3::GridMetatileMask;
 }
 
 const std::vector<uint16_t>& GridReader::attributes(Memory& mem, uint32_t layout) {
@@ -63,7 +63,7 @@ std::optional<MapGrid> GridReader::read(Memory& mem) {
     const auto& lut = attributes(mem, layout);
     for (size_t i = 0; i < g.blocks.size(); i++) {
         g.blocks[i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
-        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & G::GridMetatileMask, lut.size() - 1)] & 0xFF);
+        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
     }
     uint32_t border_ptr = mem.u32(layout + 0x08);
     if (border_ptr >= 0x08000000 && border_ptr < 0x0A000000) {
@@ -91,9 +91,8 @@ bool rom_pointer(uint32_t p) { return p >= 0x08000000 && p < 0x0A000000; }
 
 uint32_t GridReader::map_header(Memory& rom, int group, int num) const {
     if (group < 0 || num < 0) return 0;
-    auto it = d_.sym_sizes.find("gMapGroups");
-    uint32_t groups = d_.symbol("gMapGroups");
-    if (it != d_.sym_sizes.end() && it->second && static_cast<uint32_t>(group) >= it->second / 4) return 0;
+    uint32_t groups = d_.symbols.gMapGroups, size = d_.sizes.gMapGroups;
+    if (size && static_cast<uint32_t>(group) >= size / 4) return 0;
     uint32_t list = rom.u32(groups + 4 * static_cast<uint32_t>(group));
     if (!rom_pointer(list) || !d_.maps.contains({group, num})) return 0;
     uint32_t header = rom.u32(list + 4 * static_cast<uint32_t>(num));
@@ -108,9 +107,9 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
     int mw = static_cast<int>(rom.u32(layout)), mh = static_cast<int>(rom.u32(layout + 4));
     MapGrid g;
     g.data = &d_;
-    g.width = mw + 2 * G::MapOffset + 1;   // MAP_OFFSET_W
-    g.height = mh + 2 * G::MapOffset;      // MAP_OFFSET_H
-    g.blocks.assign(static_cast<size_t>(g.width) * g.height, static_cast<uint16_t>(G::GridUndefined));
+    g.width = mw + 2 * gen3::MapOffset + 1;   // MAP_OFFSET_W
+    g.height = mh + 2 * gen3::MapOffset;      // MAP_OFFSET_H
+    g.blocks.assign(static_cast<size_t>(g.width) * g.height, static_cast<uint16_t>(gen3::GridUndefined));
     // copy `rows` rows of `cols` blocks from a layout's (x2, y2) to the buffer's (x, y)
     auto fill = [&](int x, int y, uint32_t from, int x2, int y2, int cols, int rows) {
         int fw = static_cast<int>(rom.u32(from));
@@ -122,7 +121,7 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
                 g.blocks[static_cast<size_t>(y + j) * g.width + x + i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
         }
     };
-    fill(G::MapOffset, G::MapOffset, layout, 0, 0, mw, mh);
+    fill(gen3::MapOffset, gen3::MapOffset, layout, 0, 0, mw, mh);
     uint32_t conns = rom.u32(header + 0x0C);
     if (rom_pointer(conns)) {
         int count = static_cast<int>(rom.u32(conns));
@@ -137,7 +136,7 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
             if (dir >= ConnectionSouth && dir <= ConnectionEast)
                 g.links.push_back({static_cast<Dir>(dir), offset, rom.u8(c + 8), rom.u8(c + 9), cw, ch});
             if (dir == ConnectionSouth || dir == ConnectionNorth) {
-                int x = offset + G::MapOffset, x2 = 0, cols;
+                int x = offset + gen3::MapOffset, x2 = 0, cols;
                 if (x < 0) {
                     x2 = -x;
                     x += cw;
@@ -146,11 +145,11 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
                 } else {
                     cols = x + cw < g.width ? cw : g.width - x;
                 }
-                if (dir == ConnectionSouth) fill(x, mh + G::MapOffset, ol, x2, 0, cols, G::MapOffset);
-                else fill(x, 0, ol, x2, ch - G::MapOffset, cols, G::MapOffset);
+                if (dir == ConnectionSouth) fill(x, mh + gen3::MapOffset, ol, x2, 0, cols, gen3::MapOffset);
+                else fill(x, 0, ol, x2, ch - gen3::MapOffset, cols, gen3::MapOffset);
                 g.connections |= dir == ConnectionSouth ? 1 : 2;
             } else if (dir == ConnectionWest || dir == ConnectionEast) {
-                int y = offset + G::MapOffset, y2 = 0, rows;
+                int y = offset + gen3::MapOffset, y2 = 0, rows;
                 if (y < 0) {
                     y2 = -y;
                     rows = y + ch < g.height ? y + ch : g.height;
@@ -158,8 +157,8 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
                 } else {
                     rows = y + ch < g.height ? ch : g.height - y;
                 }
-                if (dir == ConnectionWest) fill(0, y, ol, cw - G::MapOffset, y2, G::MapOffset, rows);
-                else fill(mw + G::MapOffset, y, ol, 0, y2, G::MapOffset + 1, rows);
+                if (dir == ConnectionWest) fill(0, y, ol, cw - gen3::MapOffset, y2, gen3::MapOffset, rows);
+                else fill(mw + gen3::MapOffset, y, ol, 0, y2, gen3::MapOffset + 1, rows);
                 g.connections |= dir == ConnectionWest ? 4 : 8;
             }
         }
@@ -167,7 +166,7 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
     const auto& lut = attributes(rom, layout);
     g.behaviors.resize(g.blocks.size());
     for (size_t i = 0; i < g.blocks.size(); i++)
-        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & G::GridMetatileMask, lut.size() - 1)] & 0xFF);
+        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
     uint32_t border = rom.u32(layout + 0x08);
     if (rom_pointer(border)) {
         auto rb = rom.bytes(border, 8);
@@ -248,7 +247,7 @@ std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int g
     g.height = live.height + 2 * depth;
     g.offset = live.offset + depth;
     g.links = self->links;
-    g.blocks.assign(static_cast<size_t>(g.width) * g.height, static_cast<uint16_t>(G::GridUndefined));
+    g.blocks.assign(static_cast<size_t>(g.width) * g.height, static_cast<uint16_t>(gen3::GridUndefined));
     g.behaviors.assign(g.blocks.size(), 0);
     for (int by = 0; by < g.height; by++)
         for (int bx = 0; bx < g.width; bx++) {
@@ -262,7 +261,7 @@ std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int g
             } else if (auto b = block(*self, bx - g.offset, by - g.offset, 2)) {
                 // past it, the maps connected to this one, and to those
                 g.blocks[i] = *b;
-                g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(*b & G::GridMetatileMask, lut.size() - 1)] & 0xFF);
+                g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(*b & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
             }
         }
     return g;
