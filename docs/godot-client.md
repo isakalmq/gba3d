@@ -1,7 +1,8 @@
 # Godot client
 
 The game client for the Emerald bridge. It runs the real game in-process and shows it
-as a simple 2D top-down view, with an optional 3D layer on top. Godot 4.7.2, C++20 as a
+as a 3D view by default, with a simple 2D top-down view to switch to (`--2d`, F3). The
+GBA screen sits under the view (the portrait layout) unless `--landscape` puts it beside. Godot 4.7.2, C++20 as a
 GDExtension (godot-cpp, built against the 4.7 API), Compatibility (OpenGL) renderer. It
 links the bridge (`native/src`) and the emulator host in directly, so a snapshot is the
 bridge's own C++ struct.
@@ -436,9 +437,9 @@ Arguments after `--`:
 | `--rom PATH` | Pokémon Emerald (US); required |
 | `--save PATH` | battery save (created if missing) |
 | `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
-| `--3d` | start in the 3D view |
-| `--no-minimap` | hide the 2D minimap over the 3D view; F2 toggles |
-| `--portrait` | stack the view above the GBA screen (vertical video); F4 toggles |
+| `--2d` | start in the 2D view instead of the 3D one (the default); F3 toggles |
+| `--minimap` | show the 2D view as a minimap over the 3D view (off by default); F2 toggles |
+| `--landscape` | put the GBA screen beside the view, with room for the status panel, instead of under it (the portrait layout, the default); F4 toggles |
 | `--touch` | show the on-screen buttons (they come on by themselves on a touch screen, or at the first touch) |
 | `--debug` | show the debug overlays: NPC id labels in both views and the status panel beside the GBA screen (landscape only); F1 toggles. Off by default, so screenshots and recordings stay clean |
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
@@ -450,7 +451,7 @@ Arguments after `--`:
 
 Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
 Select, A/S are L/R, all passed straight to the game. Space advances text, 0–9 answers a menu, Tab toggles 4× speed,
-F3 switches 2D/3D, F2 hides the 3D view's minimap, F4 switches the portrait layout, F1 shows
+F3 switches 2D/3D, F2 shows or hides the 3D view's minimap, F4 switches between the portrait and landscape layouts, F1 shows
 the debug overlays, and the mouse wheel zooms the 3D camera. There are no mouse controls.
 
 ### Input
@@ -484,7 +485,7 @@ Headless screenshot. `--fixed-fps 60` gives one physics tick per drawn frame, an
 
 ```bash
 xvfb-run -a godot --fixed-fps 60 --path godot --rendering-driver opengl3 -- \
-    --rom build/emerald.gba --state STATE.ss1 --3d --frames 200 --seed 1 \
+    --rom build/emerald.gba --state STATE.ss1 --frames 200 --seed 1 \
     --intents "hold:right,40" --screenshot out.png
 ```
 
@@ -497,7 +498,7 @@ at that size. Recording renders every frame, so play may run slower than real ti
 doesn't. There is no sound yet.
 
 ```bash
-tools/record.sh clip.mp4 --save emerald.sav --no-minimap
+tools/record.sh clip.mp4 --save emerald.sav --minimap
 tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40"   # scripted, quits at the end
 ```
 
@@ -508,7 +509,8 @@ tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40
   and 3D, inside Brendan's house in 3D, Route 101's grass, a ledge jump (a couple of shadow
   pixels apart), the start menu, a sign's text, the save dialog with its yes/no box and info
   window (also with `--window-frame`), a wild battle's flashes and slice transition, and the
-  portrait, no-minimap, zoom and player-model options.
+  portrait, no-minimap, zoom and player-model options (since then portrait, 3D and no minimap
+  became the defaults: `--landscape`, `--2d` and `--minimap` turn them off).
 - Not checked in the C++ client: the keyboard by hand (F2-F5/F9, Tab), which screenshots
   don't cover.
 - Touch: checked in headless Chromium emulating a Pixel 7 (touch, devicePixelRatio 1 and

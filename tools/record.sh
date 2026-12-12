@@ -8,8 +8,9 @@
 #   tools/record.sh clip.mp4 --state x.ss1 --frames 600 --intents "hold:right,40"   # scripted
 #
 # Play as usual and close the window to stop; the video is then converted to MP4 (H.264).
-# Client options are the usual ones (docs/godot-client.md); --portrait and --3d are always
-# passed (F3/F4 still switch while recording), and --rom defaults to build/emerald.gba.
+# Client options are the usual ones (docs/godot-client.md); the client starts in the portrait
+# layout and the 3D view (F3/F4 still switch while recording), and --rom defaults to
+# build/emerald.gba.
 # Paths may be relative to where you run this from.
 #
 # It uses Godot's Movie Maker: every frame is rendered and saved at a steady 60 fps, so the
@@ -52,7 +53,7 @@ trap 'rm -rf "$tmp"' EXIT
 
 echo "Recording; close the window to stop."
 "${godot[@]}" --path "$root/godot" --write-movie "$tmp/movie.avi" --fixed-fps 60 -- \
-    --portrait --3d "${args[@]}" || echo "Godot exited with status $?; converting what was recorded"
+    "${args[@]}" || echo "Godot exited with status $?; converting what was recorded"
 [ -s "$tmp/movie.avi" ] || { echo "nothing was recorded" >&2; exit 1; }
 
 mkdir -p "$(dirname "$out")"

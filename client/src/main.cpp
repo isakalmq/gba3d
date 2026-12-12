@@ -1,5 +1,7 @@
 #include "main.hpp"
 
+#include <algorithm>
+#include <cmath>
 #include <stdexcept>
 
 #include <godot_cpp/classes/display_server.hpp>
@@ -161,6 +163,14 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     screenshot_ = arg(args, "screenshot");
     player_model_ = arg(args, "player-model");
 
+    // behind the UI: the bars beside the portrait column in a wide window
+    auto* bars = memnew(ColorRect);
+    bars->set_name("Bars");
+    bars->set_color(Color(0.05f, 0.05f, 0.07f));
+    bars->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+    bars->set_anchors_preset(Control::PRESET_FULL_RECT);
+    add_child(bars);
+
     root_ = memnew(BoxContainer);
     root_->set_name("UI");
     root_->set_anchors_preset(Control::PRESET_FULL_RECT);
@@ -256,10 +266,11 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     add_child(touch_);
     touch_->set_active(args.contains("touch") || DisplayServer::get_singleton()->is_touchscreen_available());
 
-    hide_minimap_ = args.contains("no-minimap");
+    // 3D, portrait and no minimap unless asked otherwise
+    hide_minimap_ = !args.contains("minimap");
     session_->debug_overlays = args.contains("debug");
-    set_portrait(args.contains("portrait"));
-    set_view(args.contains("3d"));
+    set_portrait(!args.contains("landscape"));
+    set_view(!args.contains("2d"));
 }
 
 void Gba3dMain::set_portrait(bool portrait) {
@@ -273,9 +284,16 @@ void Gba3dMain::set_portrait(bool portrait) {
     side_->set_custom_minimum_size(portrait ? Vector2() : Vector2(492, 0));
     gba_->set_custom_minimum_size(portrait ? Vector2() : Vector2(480, 320));
     gba_->set_h_size_flags(Control::SIZE_EXPAND_FILL);
-    if (portrait && DisplayServer::get_singleton()->get_name() != "headless") {
+    if (!portrait) {
+        root_->set_offset(SIDE_LEFT, 0);
+        root_->set_offset(SIDE_RIGHT, 0);
+    }
+    // a desktop window takes the layout's shape (a browser's canvas is the page's)
+    if (DisplayServer::get_singleton()->get_name() != "headless" && !OS::get_singleton()->has_feature("web")) {
         Window* win = get_window();
-        if (win->get_size().x > win->get_size().y) win->set_size(Vector2i(540, 720));
+        Vector2i size = win->get_size();
+        if (portrait && size.x > size.y) win->set_size(Vector2i(540, 720));
+        if (!portrait && size.y > size.x) win->set_size(Vector2i(1280, 720));
     }
 }
 
@@ -383,11 +401,16 @@ void Gba3dMain::show_error(const std::string& error) {
 void Gba3dMain::_process(double) {
     if (!error_ && !session_->error().empty()) show_error(session_->error());
     layout_touch();
-    // portrait: the view and the GBA screen are the same height (3:2, like the GBA screen)
+    // portrait: the view and the GBA screen are the same height (3:2, like the GBA screen), in
+    // a 3:4 column that a wider window (a browser on a desktop) shows centred
     if (portrait_) {
-        float h = root_->get_size().x / 1.5f;
+        Vector2 win = get_viewport()->get_visible_rect().size;
+        float w = std::min(win.x, win.y * 0.75f), margin = std::floor((win.x - w) / 2);
+        root_->set_offset(SIDE_LEFT, margin);
+        root_->set_offset(SIDE_RIGHT, -margin);
+        float h = w / 1.5f;
         // with touch controls, leave them at least a third of the screen underneath
-        if (touch_->active()) h = std::min(h, get_viewport()->get_visible_rect().size.y * 0.32f);
+        if (touch_->active()) h = std::min(h, win.y * 0.32f);
         gba_->set_custom_minimum_size(Vector2(0, h));
         stage_->set_custom_minimum_size(Vector2(0, h));
     }
