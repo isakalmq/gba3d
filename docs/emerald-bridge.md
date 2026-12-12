@@ -86,6 +86,10 @@ Each line gets the registers the HBlank before it wrote, as mGBA draws it.
 colour, fully faded while a map loads, and a battle intro's grey flash), for views to
 mirror over their own picture.
 Objects the game hides (the player in a doorway) have `invisible` set.
+An object partway through a step has `step_frames`, how many frames that step takes: the
+length of the movement action it is running (`gObjectEvents[i].movementActionId`), from the
+game's per-action step speeds (`step_frames` in `bpee.json`; 16 walking, 8 running, 4 on the
+Mach Bike at full speed, 2 sliding on ice, 32 for a ledge jump). It is 0 standing.
 
 ## The loop
 
@@ -292,7 +296,7 @@ from the decomp's map data and scripts):
 - Map features: Littleroot's houses (May's mirrored), lab and signs, Oldale's Pokémon
   Center and Mart (each with its door in its bottom row), and Route 101's ledges, seen from
   the route and in Littleroot's margin.
-- Walking, running (8 frames a tile outdoors with B, 16 indoors), ledge jumps (coordinates
+- Walking, running (8 frames a tile outdoors with B, 16 indoors, each step's `step_frames`), ledge jumps (coordinates
   and the jumping flag frame by frame, one way only), crossing the connection north to
   Route 101 (`map_shift`, the `map_changed` event, no snapshot with the player off its map),
   door and mat warps (`TRANSITION` throughout, the map-load callbacks, the grid switching

@@ -30,6 +30,7 @@ Data Data::parse(std::string_view text) {
     const std::pair<const char*, Dir> jumps[] = {
         {"JUMP_2_DOWN", Dir::South}, {"JUMP_2_UP", Dir::North}, {"JUMP_2_LEFT", Dir::West}, {"JUMP_2_RIGHT", Dir::East}};
     for (auto& [name, dir] : jumps) d.ledge_jumps[d.movement_actions.at(name)] = dir;
+    for (auto& [id, frames] : root.at("step_frames").items()) d.step_frames[std::stoi(id)] = frames.get<int>();
     for (auto& [key, v] : root.at("maps").items()) {
         auto dot = key.find('.');
         if (dot == std::string::npos) throw std::runtime_error("bad map key " + key);

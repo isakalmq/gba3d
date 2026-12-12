@@ -109,7 +109,7 @@ std::string CharacterModel::current_animation() const {
     return player_ ? std::string(String(player_->get_current_animation()).utf8().get_data()) : "";
 }
 
-bool CharacterModel::load(const CharacterLook& look) {
+bool CharacterModel::load(const CharacterLook& look, const std::string& mount_name) {
     Ref<PackedScene> s = scene(look.model);
     if (s.is_null()) return false;
     if (model_) model_->queue_free();
@@ -140,7 +140,39 @@ bool CharacterModel::load(const CharacterLook& look) {
         foot_r_ = bone(skeleton_, "Foot.R", "Foot_R");
         if (foot_l_ >= 0 && foot_r_ >= 0) foot_rest_ = lower_foot();
     }
+    if (mount_) mount_->queue_free();
+    mount_ = nullptr;
+    wheels_[0] = wheels_[1] = nullptr;
+    if (!mount_name.empty()) mount(mount_name);
     return true;
+}
+
+void CharacterModel::mount(const std::string& name) {
+    String path = String("res://assets/") + name.c_str() + ".glb";
+    Ref<PackedScene> s;
+    if (ResourceLoader::get_singleton()->exists(path)) s = ResourceLoader::get_singleton()->load(path);
+    if (s.is_null()) {
+        UtilityFunctions::push_warning("mount model ", path, " not found");
+        return;
+    }
+    mount_ = Object::cast_to<Node3D>(s->instantiate());
+    add_child(mount_);
+    wheels_[0] = Object::cast_to<Node3D>(mount_->find_child("wheel_front", true, false));
+    wheels_[1] = Object::cast_to<Node3D>(mount_->find_child("wheel_back", true, false));
+    if (wheels_[0]) wheel_radius_ = std::max(0.05f, wheels_[0]->get_position().y);
+    auto* saddle = Object::cast_to<Node3D>(mount_->find_child("saddle", true, false));
+    if (!player_ || !skeleton_ || !player_->has_animation("SitDown")) return;
+    // the clip ends seated: hold its last pose
+    player_->play("SitDown");
+    player_->set_speed_scale(0.f);
+    player_->seek(player_->get_current_animation_length(), true);
+    int hips = bone(skeleton_, "Hips", "Hips");
+    if (!saddle || hips < 0) return;
+    Transform3D to_model;
+    for (Node* n = skeleton_; n && n != model_; n = n->get_parent())
+        if (auto* n3 = Object::cast_to<Node3D>(n)) to_model = n3->get_transform() * to_model;
+    Vector3 at = model_->get_transform().xform((to_model * skeleton_->get_bone_global_pose(hips)).origin);
+    model_->set_position(saddle->get_position() - at);
 }
 
 float CharacterModel::lower_foot() const {
@@ -161,6 +193,17 @@ void CharacterModel::update_from(const Presentation::Track& t, double frame, dou
     yaw_ = yaw_set_ ? Math::lerp_angle(yaw_, want, static_cast<float>(std::min(1.0, delta * 18))) : want;
     yaw_set_ = true;
     set_rotation(Vector3(0, yaw_, 0));
+    if (mount_) {
+        // seated (see mount()); the wheels roll as far as the character moved
+        Vector2 at = t.at(frame);
+        float moved = last_at_set_ ? (at - last_at_).length() : 0.f;
+        last_at_ = at;
+        last_at_set_ = true;
+        if (moved < 1.f) wheel_turn_ = std::fmod(wheel_turn_ + moved / wheel_radius_, 6.2831853f);
+        for (auto* w : wheels_)
+            if (w) w->set_rotation(Vector3(wheel_turn_, 0, 0));
+        return;
+    }
     if (!player_) return;
 
     bool stepping = frame - t.start_frame < t.duration && t.from != t.to;

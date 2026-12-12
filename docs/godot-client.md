@@ -65,13 +65,22 @@ views (_process, any frame rate)
 
 Views never touch the emulator or keep game state. `Presentation` is the only
 client-side state and it's purely visual: it turns tile changes into smooth movement
-timed to the game's step lengths (16 frames walking, 8 running, 32 for a ledge jump).
+timed to the game's step lengths: each object's `step_frames` from the snapshot (16 frames
+walking, 8 running, 8 to 4 on a bike), or 16/8 when it has none, and 32 for a ledge jump.
 A ledge jump is the step an object takes while it reports `Jumping`: it goes on to the
 landing tile, a tile past the one the game moves it to first.
 Whether the player's step is a run comes from the snapshot's `Player.Running` (the game's
 `PLAYER_AVATAR_FLAG_DASH`), not from B being held: the game walks where running isn't
 allowed, indoors for one.
 Any new view, such as real 3D models, reads the same tracks, so all views always agree.
+
+On a bike (`Player.on_bike`) the 3D player rides the bike model
+(`godot/assets/overworld/bike.glb`, `tools/blender/overworld/bike.py`): `CharacterModel`
+puts it under the character, sits the character on it in the last frame of the pack's
+`SitDown` clip with its hips on the bike's `saddle` mark, and turns the wheels as far as the
+player moved. Getting on or off rebuilds the player's model, like a change of sprite.
+
+![The player on the bike](godot-bike.png)
 
 Changing maps is drawn the way the GBA shows it:
 

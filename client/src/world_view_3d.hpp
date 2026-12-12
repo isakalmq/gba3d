@@ -74,13 +74,16 @@ private:
         godot::MeshInstance3D* body = nullptr;
         godot::Label3D* label = nullptr;
         std::optional<CharacterLook> look;
+        std::string mount;
     };
 
     const Model* model(const std::string& name);
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
     void build_room(const struct RoomFile& room);
     void rebuild(const emerald::MapGrid& grid);
-    Person make_person(const std::optional<CharacterLook>& look);
+    Person make_person(const std::optional<CharacterLook>& look, const std::string& mount);
+    /// What the object rides (a model under assets/: the player's bike), or nothing.
+    std::string mount_for(const Presentation::Track& t) const;
     std::optional<CharacterLook> look_for(const Presentation::Track& t) const;
     godot::Vector3 camera_offset() const;
 
