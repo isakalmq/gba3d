@@ -34,6 +34,7 @@
 #include "map_view_2d.hpp"
 #include "objects.hpp"
 #include "terrain.hpp"
+#include "tiles.hpp"
 
 using namespace godot;
 using namespace emerald;
@@ -490,6 +491,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         if (f.kind == FeatureKind::Ledge) ledges.insert({f.x, f.y});
     // objects (objects.hpp: trees, signs, buildings, ...), and which one stands on each tile
     const ObjectMap& objects = ObjectMap::of(d);
+    const Tiles& tiles = Tiles::of(d);
     const auto placed = objects.find(grid, map_name, Margin);
     std::map<std::pair<int, int>, const ObjectInstance*> object_on;
     for (const auto& o : placed)
@@ -524,8 +526,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
             int beh = grid.behavior_at(x + G::MapOffset, y + G::MapOffset);
-            auto n = d.mb_names.find(beh);
-            const std::string name = n != d.mb_names.end() ? n->second : "";
+            const TileClass cls = tiles.of_behavior(beh);
             float h = ground_of(x, y);
             Vector3 c(x + 0.5f, h, y + 0.5f);
             bool blocked = grid.collision(x + G::MapOffset, y + G::MapOffset) != 0;
@@ -538,7 +539,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 const Heights& hs = GameSession::heights();
                 TerrainTile& t = terrain_tile(x, y);
                 t.kind = d.surfable.contains(beh)                                                             ? K::Water
-                         : name == "MB_WATERFALL" || (blocked && !modelled) || (object && object->free_ground) ? K::Free
+                         : cls == TileClass::Waterfall || (blocked && !modelled) || (object && object->free_ground) ? K::Free
                                                                                                                : K::Flat;
                 t.height = h;
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
@@ -549,7 +550,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     continue;
                 }
                 if (modelled || t.kind == K::Free) continue;   // dressed below, or terrain
-                if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
+                if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
                 else if (features::is_plain_grass(grid, x, y) && hash(x, y, 7) < 0.12f) {
                     Vector3 p = c + Vector3(hash(x, y, 8) - 0.5f, 0, hash(x, y, 9) - 0.5f) * 0.6f;
                     prop(GrassTuft, place(p, hash(x, y, 11) * Tau, 1.4f));
@@ -570,7 +571,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
             at(inside ? "floor" : "floor_dark").push_back(translate(c + Vector3(0, -0.1f, 0)));
             if (modelled) continue;   // dressed below
-            if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
+            if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
             else if (blocked) at("wall").push_back(translate(c + Vector3(0, 0.6f, 0)));
             else if (features::is_plain_grass(grid, x, y) && hash(x, y, 7) < 0.12f) {
                 // a little greenery on plain grass

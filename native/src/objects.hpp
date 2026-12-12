@@ -86,9 +86,11 @@ public:
         std::string use;
     };
 
-    /// Parses object_types.json and a game's objects_<game>.json; throws std::runtime_error
-    /// (or nlohmann's errors) on a malformed table or a type the catalogue doesn't have.
-    static ObjectMap parse(std::string_view types_json, std::string_view game_json);
+    /// Parses object_types.json and a game's objects_<game>.json, whose metatile ids from
+    /// `metatiles_in_primary` on are the secondary tileset's (Tiles); throws
+    /// std::runtime_error (or nlohmann's errors) on a malformed table or a type the catalogue
+    /// doesn't have.
+    static ObjectMap parse(std::string_view types_json, std::string_view game_json, int metatiles_in_primary);
     /// The compiled-in tables of the game `d` is: Emerald's (game_data.hpp).
     static const ObjectMap& of(const Data& d);
 
@@ -113,6 +115,7 @@ private:
     /// tileset -> metatile id -> type: single tiles, then pattern parts (parts_)
     std::unordered_map<std::string, std::unordered_map<int, std::string>> tiles_, parts_;
     std::vector<Override> overrides_;
+    int metatiles_in_primary_ = 0;
 
     const std::string* lookup(const std::unordered_map<std::string, std::unordered_map<int, std::string>>& table,
                               const MapGrid& g, int mt) const;

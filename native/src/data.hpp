@@ -21,7 +21,6 @@ constexpr int MapOffset = 7;   // map buffer coords = map coords + 7
 constexpr int ObjectEventsCount = 16, ObjectEventSize = 0x24;
 constexpr int NumTasks = 16, TaskSize = 0x28, TaskData = 8;   // struct Task: func, isActive, prev, next, priority, s16 data[16]
 constexpr int GridMetatileMask = 0x03FF, GridCollisionMask = 0x0C00, GridElevationShift = 12, GridUndefined = 0x03FF;
-constexpr int MetatilesInPrimary = 512, MetatilesTotal = 1024;
 constexpr int ElevationTransition = 0, ElevationDefault = 3, ElevationMultiLevel = 15;
 constexpr int ScriptContextShutdown = 2;
 constexpr uint8_t AvatarOnFoot = 1 << 0, AvatarMachBike = 1 << 1, AvatarAcroBike = 1 << 2, AvatarSurfing = 1 << 3,

@@ -5,6 +5,7 @@
 #include <string>
 
 #include "objects.hpp"
+#include "tiles.hpp"
 
 namespace emerald::ledges {
 
@@ -14,14 +15,6 @@ struct Piece {
     Dir f;
 };
 using Pieces = std::map<std::pair<int, int>, Piece>;   // by (bx, by)
-
-constexpr std::pair<const char*, Dir> Jumps[] = {
-    {"MB_JUMP_SOUTH", Dir::South}, {"MB_JUMP_NORTH", Dir::North}, {"MB_JUMP_EAST", Dir::East}, {"MB_JUMP_WEST", Dir::West}};
-
-// An outside corner drops two ways; its facing is the one whose ccw is the other.
-constexpr std::pair<const char*, Dir> Corners[] = {
-    {"MB_JUMP_SOUTHEAST", Dir::South}, {"MB_JUMP_NORTHEAST", Dir::East},
-    {"MB_JUMP_NORTHWEST", Dir::North}, {"MB_JUMP_SOUTHWEST", Dir::West}};
 
 /// True if the ridge leaving (bx, by) at `port`, dropping `drop`, carries on into the
 /// neighbour there. A neighbouring run offers both of its side ports until its own shape is
@@ -58,21 +51,17 @@ std::vector<Port> ports(LedgeShape shape, Dir f) {
 }
 
 std::vector<MapFeature> find(const MapGrid& g) {
-    const Data& d = *g.data;
-    std::map<int, Dir> jump, corner;
-    for (auto [name, drop] : Jumps)
-        if (auto it = d.mb.find(name); it != d.mb.end()) jump[it->second] = drop;
-    for (auto [name, f] : Corners)
-        if (auto it = d.mb.find(name); it != d.mb.end()) corner[it->second] = f;
+    const Tiles& tiles = Tiles::of(*g.data);
 
-    // 1. what the behaviors say: runs (shape settled below) and outside corners
+    // 1. what the behaviors say (tiles_<game>.json): runs (shape settled below) and outside corners
     Pieces pieces;
     for (int by = 0; by < g.height; by++)
         for (int bx = 0; bx < g.width; bx++) {
             if (!g.defined(bx, by)) continue;
             int beh = g.behavior_at(bx, by);
-            if (auto j = jump.find(beh); j != jump.end()) pieces[{bx, by}] = {LedgeShape::Straight, j->second};
-            else if (auto c = corner.find(beh); c != corner.end()) pieces[{bx, by}] = {LedgeShape::OuterCorner, c->second};
+            TileClass cls = tiles.of_behavior(beh);
+            if (cls == TileClass::Ledge) pieces[{bx, by}] = {LedgeShape::Straight, tiles.ledge_facing(beh)};
+            else if (cls == TileClass::LedgeCorner) pieces[{bx, by}] = {LedgeShape::OuterCorner, tiles.ledge_facing(beh)};
         }
 
     // 2. corners with no ledge behavior: a blocked tile two ridges run into at a right angle

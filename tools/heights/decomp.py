@@ -23,6 +23,7 @@ class _Data:
     def __init__(self, game: R.GameData, tilesets: list[str]):
         self.behavior_names = game.behavior_names
         self.surfable = game.surfable
+        self.tile_classes = game.tile_classes
         # a StaticMap's tileset "address" is an index into this list (from 1)
         self._tilesets = tilesets
 

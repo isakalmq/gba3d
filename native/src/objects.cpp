@@ -6,6 +6,7 @@
 
 #include "game_data.hpp"
 #include "nlohmann/json.hpp"
+#include "tiles.hpp"
 
 namespace emerald {
 
@@ -49,8 +50,9 @@ std::pair<int, int> ObjectModel::ground(int width, int height) const {
     return {std::clamp(static_cast<int>(at_x), 0, width - 1), height - 1};
 }
 
-ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_json) {
+ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_json, int metatiles_in_primary) {
     ObjectMap out;
+    out.metatiles_in_primary_ = metatiles_in_primary;
     auto types = Json::parse(types_json.begin(), types_json.end());
     for (const auto& [name, t] : types.at("types").items()) {
         ObjectType ty;
@@ -89,7 +91,7 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         for (const auto& c : pat.cells) {
             any_required |= c.required;
             for (int id : c.ids) {
-                const std::string& ts = id < G::MetatilesInPrimary ? pat.primary : pat.secondary;
+                const std::string& ts = id < metatiles_in_primary ? pat.primary : pat.secondary;
                 if (ts.empty()) throw std::runtime_error("pattern " + pat.type + ": name the tileset of its metatile ids");
                 out.parts_[ts].try_emplace(id, pat.type);
             }
@@ -117,9 +119,9 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
     return out;
 }
 
-const ObjectMap& ObjectMap::of(const Data&) {
+const ObjectMap& ObjectMap::of(const Data& d) {
     // Emerald is the one game so far; another game brings its own objects_<game>.json
-    static const ObjectMap emerald = parse(object_types_json, bpee_objects_json);
+    static const ObjectMap emerald = parse(object_types_json, bpee_objects_json, Tiles::of(d).metatiles_in_primary);
     return emerald;
 }
 
@@ -131,7 +133,7 @@ const ObjectType* ObjectMap::type(const std::string& name) const {
 const std::string* ObjectMap::lookup(const std::unordered_map<std::string, std::unordered_map<int, std::string>>& table,
                                      const MapGrid& g, int mt) const {
     if (!g.data) return nullptr;
-    auto name = g.data->tileset_names.find(mt < G::MetatilesInPrimary ? g.primary_tileset : g.secondary_tileset);
+    auto name = g.data->tileset_names.find(mt < metatiles_in_primary_ ? g.primary_tileset : g.secondary_tileset);
     if (name == g.data->tileset_names.end()) return nullptr;
     auto ts = table.find(name->second);
     if (ts == table.end()) return nullptr;

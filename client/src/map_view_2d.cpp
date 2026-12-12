@@ -11,6 +11,7 @@
 #include "intents.hpp"
 #include "map_features.hpp"
 #include "objects.hpp"
+#include "tiles.hpp"
 
 using namespace godot;
 using namespace emerald;
@@ -26,10 +27,6 @@ const Color Door(0.6f, 0.36f, 0.16f);
 const Color Ledge(0.9f, 0.63f, 0.24f);
 const Color Tree(0.1f, 0.3f, 0.16f);
 const Color FlowerBed(0.55f, 0.3f, 0.45f);
-
-bool contains(const std::string& s, const char* part) { return s.find(part) != std::string::npos; }
-bool starts_with(const std::string& s, const char* part) { return s.starts_with(part); }
-bool ends_with(const std::string& s, const char* part) { return s.ends_with(part); }
 }  // namespace
 
 void MapView2D::_ready() {
@@ -42,14 +39,13 @@ void MapView2D::_process(double) { queue_redraw(); }
 Color MapView2D::tile_color(const MapGrid& grid, int x, int y, const Data& d) {
     int bx = x + G::MapOffset, by = y + G::MapOffset;
     int beh = grid.behavior_at(bx, by);
-    auto it = d.mb_names.find(beh);
-    const std::string name = it != d.mb_names.end() ? it->second : "";
-    if (contains(name, "DOOR") || contains(name, "WARP") || ends_with(name, "_STAIRS")) return Door;
+    TileClass cls = Tiles::of(d).of_behavior(beh);
+    if (cls == TileClass::Door || cls == TileClass::Warp) return Door;
     if (const std::string* object = ObjectMap::of(d).part(grid, bx, by)) {
         if (*object == "tree") return Tree;
         if (*object == "flowers") return FlowerBed;
     }
-    if (grid.collision(bx, by) != 0) return starts_with(name, "MB_JUMP_") ? Ledge : Wall;
+    if (grid.collision(bx, by) != 0) return cls == TileClass::Ledge || cls == TileClass::LedgeCorner ? Ledge : Wall;
     if (d.surfable.contains(beh)) return Water;
     if (features::is_grass(d, beh)) return Grass;
     float e = grid.elevation(bx, by) * 0.025f;

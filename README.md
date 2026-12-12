@@ -92,6 +92,7 @@ native/                 the bridge in C++20, built with the host into a static l
   src/                  memory, game data, text, map grid, ledges, map features, GBA video,
                         snapshot reader, controller, events, host loop
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py), compiled in
+  data/tiles_bpee.json  what Emerald's tiles mean: behaviour classes, grass tufts (by hand, docs/game-data.md)
   data/heights_bpee.json  every outdoor tile's solved height, terrain style and ground colour
                         (tools/heights/export.py), compiled in; terrain.cpp makes the 3D ground from it
   tests/                doctest tests (make test): libmgba on test ROMs, the GBA screen model, the data,
@@ -179,7 +180,9 @@ The tile heights (`native/data/heights_bpee.json`) come from the same checkout a
 `tools/heights/roles_bpee.json`, `styles_bpee.json` and `grounds_bpee.json`: `python3 tools/heights/export.py pokeemerald` (needs
 scipy; see [docs/height-solver.md](docs/height-solver.md)). What stands on the maps (trees,
 signs, buildings) and the model for each is hand-edited data, `native/data/object_types.json` and
-`native/data/objects_bpee.json` ([docs/objects.md](docs/objects.md)).
+`native/data/objects_bpee.json` ([docs/objects.md](docs/objects.md)), and so is what the
+tiles mean (doors, ledges, tall grass), `native/data/tiles_bpee.json`. Which file holds
+which game information: [docs/game-data.md](docs/game-data.md).
 
 The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the
 dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:

@@ -517,11 +517,20 @@ def solve_joined(grids: list[Grid], seams: list[Seam], sweeps: int = 2
 
 ROLES_JSON = Path(__file__).resolve().parent / "roles_bpee.json"
 
+# The role a behavior's class (the game's tiles_<game>.json, docs/game-data.md) gives its
+# tiles when the role table says nothing more specific. The same for every game.
+CLASS_ROLES = {
+    **{f"ledge_{d}": f"ledge_{d}" for d in "nesw"},
+    **{f"ledge_{a}{b}": f"ledge_{a}+ledge_{b}" for a, b in ("se", "sw", "ne", "nw")},
+    "waterfall": "face_s",
+}
+
 
 class RoleTable:
     """Which role a metatile has, most specific first: a map's tile override, a map's
-    metatile override, the tileset's entry, the behavior's default, then by collision
-    (walkable: flat, surfable: water, blocked: unknown)."""
+    metatile override, the tileset's entry, the behavior's (the table's own "behaviors", then
+    the role of the behavior's class in the game's tile table: a ledge, a waterfall), then by
+    collision (walkable: flat, surfable: water, blocked: unknown)."""
 
     def __init__(self, path: Path = ROLES_JSON):
         self.path = Path(path)
@@ -553,6 +562,8 @@ class RoleTable:
         over = self.maps.get(m.name, {})
         over_meta = {int(k, 16): v for k, v in over.get("metatiles", {}).items()}
         over_tile = {tuple(int(p) for p in k.split(",")): v for k, v in over.get("tiles", {}).items()}
+        classes = getattr(maps.data, "tile_classes", {})
+        by_class = {b: CLASS_ROLES[c] for b, c in classes.items() if c in CLASS_ROLES}
         roles, walk, sources = [], [], []
         for y in range(m.height):
             for x in range(m.width):
@@ -567,6 +578,8 @@ class RoleTable:
                     role, src = ts[mid], "tileset"
                 elif beh in self.behaviors:
                     role, src = self.behaviors[beh], "behavior"
+                elif beh in by_class:
+                    role, src = by_class[beh], "behavior"
                 elif cls == R.SURFABLE:
                     role, src = "water", "surfable"
                 elif cls == R.BLOCKED:
