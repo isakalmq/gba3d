@@ -1,7 +1,7 @@
 # gba3d
 
-A client that plays Pokémon Emerald (US) through its own view (a simple 2D view now,
-3D on top) while the real game runs underneath. The client embeds mGBA and steps it one
+A client that plays Pokémon Emerald (US) through its own view (3D by default, with a simple
+2D view too) while the real game runs underneath. The client embeds mGBA and steps it one
 frame at a time. Each frame it reads a **snapshot** of what is true in the game (map,
 player, NPCs, control mode, dialogue, menus). You move the player directly with the
 keyboard, as on a GBA; for actions around that the client sends **intents** ("talk to
@@ -40,7 +40,7 @@ sudo apt install libmgba-dev build-essential cmake ninja-build libpng-dev binuti
 make rom                                     # build/emerald.gba, built from the pret decomp
 make client                                  # godot/bin: the client (the first build fetches godot-cpp)
 make godot GODOT=godot                       # import assets (once, and after pulling)
-godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
+godot --path godot -- --rom build/emerald.gba --save emerald.sav
 make test                                    # the bridge tests (doctest), most of them on the real ROM
 ```
 
@@ -60,7 +60,9 @@ Godot 4.7.2.
 
 Arrows move (hold X to run), Z is A, X is B, Enter is Start: all passed straight to the
 game. Right-click an NPC next to you to talk, Space advances text and 0–9 answers a menu.
-F3 switches between 2D and 3D (mouse wheel zooms), F5/F9 save/load a state, Tab
+It starts in 3D (`--2d` for the 2D view), in the portrait layout with the GBA screen under
+the view (`--landscape` puts it beside), without the minimap (`--minimap`). F3 switches
+between 2D and 3D (mouse wheel zooms), F4 between portrait and landscape, F5/F9 save/load a state, Tab
 toggles 4× speed, and F1 (or `--debug`) shows NPC ids and the status panel.
 
 To record a vertical video (3D view over the GBA screen, 1080x1440 MP4, needs ffmpeg):

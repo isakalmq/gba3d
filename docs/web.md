@@ -11,6 +11,10 @@ extension, takes the ROM from the file dialog, boots Emerald to its main menu at
 far into the game, the 3D view and an in-game save surviving a reload have not been
 tried in a browser yet.
 
+There is no command line in a browser, so the page plays with the defaults: the 3D view in
+the portrait layout (view over the GBA screen) without the minimap. A wide window shows the
+portrait column centred; F3, F4 and F2 switch the view, the layout and the minimap.
+
 ## Build
 
 ```bash
