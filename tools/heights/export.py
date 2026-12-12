@@ -16,7 +16,10 @@ The output (never edit it by hand; rerun this) is:
   {"game_code": "BPEE", "units": "half-steps",
    "styles": [{"name": "rock", "shape": "creased", "steepness": 1.6, ...,
                "colors": {"top": "#deb4a4", "lip": ..., "face": ..., "crease": ...}}, ...],
-   "ground_classes": [{"name": "grass", "color": "#5fb86f"}, ...],   grounds_bpee.json's classes
+   "ground_classes": [{"name": "grass", "color": "#5fb86f"}, ...,     grounds_bpee.json's classes; past a
+                      {"name": "water", ..., "fill_last": true},    map's edge the view fills unknown ground
+                      {"name": "none", ..., "unknown": true}],      the way grounds.resolve() does, so it
+                                                                    needs fill_last, and which are no ground
    "maps": {"ROUTE103": {"width": 80, "height": 20,
                          "rows": ["0000...", ...],          one digit per tile: 0-9, a-z, A-Z
                          "style_rows": ["0011...", ...],    each tile's terrain style, an index into "styles"
@@ -255,7 +258,10 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
                             "styles_bpee.json and grounds_bpee.json",
             "styles": [{"name": n, **{k: v for k, v in style_table.params[n].items() if k != "colors"},
                         "colors": {**colours[n], **style_table.params[n].get("colors", {})}} for n in style_table.names],
-            "ground_classes": [{"name": n, "color": ground_table.classes[n]} for n in ground_table.names],
+            "ground_classes": [{"name": n, "color": ground_table.classes[n],
+                                **({"fill_last": True} if GR.family(n) in ground_table.fill_last else {}),
+                                **({"unknown": True} if n in (GR.COVERED, GR.NONE) else {})}
+                               for n in ground_table.names],
             "maps": out_maps}
 
 

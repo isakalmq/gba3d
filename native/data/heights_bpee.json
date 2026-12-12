@@ -166,31 +166,38 @@
   },
   {
    "name": "water",
-   "color": "#3a6ec6"
+   "color": "#3a6ec6",
+   "fill_last": true
   },
   {
    "name": "water.shallow",
-   "color": "#6ea8da"
+   "color": "#6ea8da",
+   "fill_last": true
   },
   {
    "name": "water.puddle",
-   "color": "#82b2cc"
+   "color": "#82b2cc",
+   "fill_last": true
   },
   {
    "name": "water.hot",
-   "color": "#9ccce0"
+   "color": "#9ccce0",
+   "fill_last": true
   },
   {
    "name": "seabed",
-   "color": "#4a3e90"
+   "color": "#4a3e90",
+   "fill_last": true
   },
   {
    "name": "covered",
-   "color": "#ff00ff"
+   "color": "#ff00ff",
+   "unknown": true
   },
   {
    "name": "none",
-   "color": "#202020"
+   "color": "#202020",
+   "unknown": true
   }
  ],
  "maps": {
