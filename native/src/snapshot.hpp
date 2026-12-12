@@ -68,12 +68,15 @@ struct TextInfo {
     static std::string text_box(const std::string& shown, bool waiting, int lines);
 };
 
-/// An open menu: kind is "yesno", "multichoice" or "start"; the cursor runs from min to max.
-/// Items are the options' labels where the bridge knows them.
+/// An open menu: kind is "yesno", "multichoice", "start", or a menu of the game's own (in
+/// Emerald "pc_storage", "player_pc", "item_storage"); the cursor runs from min to max. Items are
+/// the options' labels where the bridge knows them. Where the game drew the menu's window, its
+/// inside in 8-pixel tiles of the 30x20 screen (left and top are -1 where unknown).
 struct MenuInfo {
     std::string kind;
     int cursor = 0, min = 0, max = 0;
     std::vector<std::string> items;
+    int left = -1, top = -1, width = 0, height = 0;
 };
 
 struct SaveInfoRow {

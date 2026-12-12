@@ -318,6 +318,132 @@ MenuInfo read_menu(Memory& mem, const Data& d, const char* kind, bool yes_no_ite
     return info;
 }
 
+/// The player's name as the game stores it (up to 7 characters and EOS).
+std::vector<uint8_t> player_name_bytes(Memory& mem, const Data& d) {
+    uint32_t sb2 = mem.u32(d.symbol("gSaveBlock2Ptr"));
+    if (!in_wram(sb2)) return {};
+    auto name = mem.bytes(sb2 + d.constant("SAVEBLOCK2_PLAYER_NAME"), 8);
+    name.erase(std::find(name.begin(), name.end(), 0xFF), name.end());
+    return name;
+}
+
+/// A string in the ROM (a menu label or description), with {PLAYER} put in as the game's
+/// StringExpandPlaceholders does.
+std::string rom_text(Memory& mem, const Data& d, uint32_t addr) {
+    if (addr < 0x08000000 || addr >= 0x0A000000) return "";
+    constexpr uint8_t Placeholder = 0xFD, PlaceholderPlayer = 0x01;
+    auto raw = mem.bytes(addr, 256);
+    std::vector<uint8_t> text;
+    for (size_t i = 0; i < raw.size() && raw[i] != 0xFF; i++) {
+        if (raw[i] == Placeholder && i + 1 < raw.size() && raw[i + 1] == PlaceholderPlayer) {
+            auto name = player_name_bytes(mem, d);
+            text.insert(text.end(), name.begin(), name.end());
+            i++;
+        } else text.push_back(raw[i]);
+    }
+    return decode_text(text.data(), text.size(), d.charmap);
+}
+
+/// The labels of `count` MenuActions (8 bytes each: the label's address, the callback) in a
+/// table at `table`, or of the entries `order` lists (u8 indices) when it is given. Tables of
+/// another stride (a label and a description) pass it.
+std::vector<std::string> menu_labels(Memory& mem, const Data& d, uint32_t table, int count, uint32_t order = 0, int stride = 8) {
+    std::vector<std::string> out;
+    for (int i = 0; i < std::clamp(count, 0, 16); i++) {
+        int entry = order ? mem.u8(order + static_cast<uint32_t>(i)) : i;
+        out.push_back(rom_text(mem, d, mem.u32(table + static_cast<uint32_t>(entry * stride))));
+    }
+    return out;
+}
+
+/// The window's inside, in tiles (gWindows[id].window: bg, tilemapLeft, tilemapTop, width, height).
+void read_window(Memory& mem, const Data& d, int window_id, MenuInfo& m) {
+    if (window_id < 0 || window_id >= 32) return;
+    uint32_t w = d.symbol("gWindows") + static_cast<uint32_t>(window_id * 12);
+    if (mem.u8(w) == 0xFF) return;   // DUMMY_WIN_TEMPLATE: no window there
+    m.left = mem.u8(w + 1);
+    m.top = mem.u8(w + 2);
+    m.width = mem.u8(w + 3);
+    m.height = mem.u8(w + 4);
+}
+
+/// A script's multichoice (src/script_menu.c): the list is sMultichoiceLists[tMultichoiceId]
+/// (data[7]; struct MultichoiceListStruct: the MenuActions' address, then their count) in the
+/// window tWindowId (data[6]). The PC's list is filled by CreatePCMultichoice instead: the box
+/// owner's PC (Lanette's once the player has met her), the player's PC, the Hall of Fame once
+/// the game is clear, and LOG OFF. It writes the player's PC's name into gStringVar4 to print it,
+/// so the message box's question, which came from there, is no longer in it: `message` gets
+/// the question (EventScript_PCMainMenu's gText_WhichPCShouldBeAccessed) instead.
+MenuInfo read_multichoice(Memory& mem, const Data& d, uint32_t sb1, std::string& message) {
+    uint32_t task = d.symbol("Task_HandleMultichoiceInput");
+    MenuInfo m = read_menu(mem, d, "multichoice", false);
+    int id = task_data(mem, d, task, 7).value_or(-1);
+    if (id == d.constant("MULTI_PC")) {
+        uint32_t names = d.symbol("sPCNameStrings");   // SOMEONE'S, LANETTE'S, {PLAYER}'s, LOG OFF
+        auto name = [&](int i) { return rom_text(mem, d, mem.u32(names + static_cast<uint32_t>(4 * i))); };
+        bool lanette = in_wram(sb1) && flag(mem, d, sb1, d.constant("FLAG_SYS_PC_LANETTE"));
+        m.items = {name(lanette ? 1 : 0), name(2)};
+        if (in_wram(sb1) && flag(mem, d, sb1, d.constant("FLAG_SYS_GAME_CLEAR")))
+            m.items.push_back(rom_text(mem, d, d.symbol("gText_HallOfFame")));
+        m.items.push_back(name(3));
+        message = rom_text(mem, d, d.symbol("gText_WhichPCShouldBeAccessed"));
+    } else if (id >= 0 && static_cast<uint32_t>(id) * 8 < d.sym_size("sMultichoiceLists")) {
+        uint32_t list = d.symbol("sMultichoiceLists") + static_cast<uint32_t>(id * 8);
+        m.items = menu_labels(mem, d, mem.u32(list), mem.u8(list + 4));
+    }
+    read_window(mem, d, task_data(mem, d, task, 6).value_or(-1), m);
+    return m;
+}
+
+/// The Pokémon Storage System's menu (Task_PCMainMenu, src/pokemon_storage_system.c), from its
+/// input step (STATE_HANDLE_INPUT, 2) until an option is taken: WITHDRAW, DEPOSIT, MOVE
+/// POKéMON, MOVE ITEMS, SEE YA! (sMainMenuTexts: a label and a description each) in the window
+/// tWindowId (data[15]). The message box under it describes the option under the cursor.
+std::optional<std::pair<MenuInfo, std::string>> read_pc_storage_menu(Memory& mem, const Data& d) {
+    uint32_t task = d.symbol("Task_PCMainMenu");
+    int state = task_data(mem, d, task, 0).value_or(-1);
+    if (state != 2 && state != 3) return std::nullopt;   // handling input, or an option's error message
+    constexpr int Options = 5;
+    uint32_t texts = d.symbol("sMainMenuTexts");
+    MenuInfo m = read_menu(mem, d, "pc_storage", false);
+    m.items = menu_labels(mem, d, texts, Options);
+    read_window(mem, d, task_data(mem, d, task, 15).value_or(-1), m);
+    int option = std::clamp(m.cursor, 0, Options - 1);
+    std::string message = rom_text(mem, d, mem.u32(texts + static_cast<uint32_t>(option * 8 + 4)));
+    if (state == 3) {   // STATE_ERROR_MSG: the option chosen (tInput, data[2]) can't be done
+        int input = task_data(mem, d, task, 2).value_or(-1);
+        message = rom_text(mem, d, d.symbol(input == 0 ? "gText_PartyFull" : "gText_JustOnePkmn"));
+    }
+    return std::pair{m, message};
+}
+
+/// The player's PC (src/player_pc.c): its top menu (PlayerPCProcessMenuInput: ITEM STORAGE,
+/// MAILBOX, DECORATION in the bedroom, TURN OFF; sTopMenuNumOptions entries of
+/// sPlayerPCMenuActions in the order sTopMenuOptionOrder gives) and its item storage
+/// (ItemStorageMenuProcessInput: sItemStorage_MenuActions, with the option under the cursor
+/// described from sItemStorage_OptionDescriptions in the message box), each in the window
+/// tWindowId (data[4]).
+std::optional<std::pair<MenuInfo, std::string>> read_player_pc_menu(Memory& mem, const Data& d) {
+    uint32_t top = d.symbol("PlayerPCProcessMenuInput"), storage = d.symbol("ItemStorageMenuProcessInput");
+    if (auto window = task_data(mem, d, top, 4)) {
+        MenuInfo m = read_menu(mem, d, "player_pc", false);
+        m.items = menu_labels(mem, d, d.symbol("sPlayerPCMenuActions"), mem.u8(d.symbol("sTopMenuNumOptions")),
+                              mem.u32(d.symbol("sTopMenuOptionOrder")));
+        read_window(mem, d, *window, m);
+        return std::pair{m, std::string()};
+    }
+    if (auto window = task_data(mem, d, storage, 4)) {
+        uint32_t actions = d.symbol("sItemStorage_MenuActions");
+        int count = static_cast<int>(d.sym_size("sItemStorage_MenuActions") / 8);
+        MenuInfo m = read_menu(mem, d, "item_storage", false);
+        m.items = menu_labels(mem, d, actions, count);
+        read_window(mem, d, *window, m);
+        int option = std::clamp(m.cursor, 0, count - 1);
+        return std::pair{m, rom_text(mem, d, mem.u32(d.symbol("sItemStorage_OptionDescriptions") + static_cast<uint32_t>(4 * option)))};
+    }
+    return std::nullopt;
+}
+
 }  // namespace
 
 const char* mode_name(Mode m) {
@@ -438,7 +564,21 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
         if (auto call = read_match_call(mem, d)) s.text = call;
     if (in_overworld) s.map_popup = read_map_popup(mem, d, prev);
     if (has_task("Task_HandleYesNoInput")) s.menu = read_menu(mem, d, "yesno", true);
-    if (has_task("Task_HandleMultichoiceInput")) s.menu = read_menu(mem, d, "multichoice", false);
+    if (has_task("Task_HandleMultichoiceInput")) {
+        std::string message;
+        s.menu = read_multichoice(mem, d, sb1, message);
+        if (!message.empty() && s.text) s.text = TextInfo{message, message, false, false};
+    }
+    // menus of the game's own over the field; the message box under them describes the option
+    // under the cursor, printed straight from the ROM rather than through gStringVar4
+    if (field_shown) {
+        auto own = read_pc_storage_menu(mem, d);
+        if (!own) own = read_player_pc_menu(mem, d);
+        if (own) {
+            s.menu = own->first;
+            if (!own->second.empty()) s.text = TextInfo{own->second, own->second, false, false};
+        }
+    }
     // The start menu: StartMenuTask builds and draws it, a step a frame, then switches to
     // Task_ShowStartMenu. That sets gMenuCallback = HandleStartMenuInput on its first frame
     // (step 0) and from then on runs it: HandleStartMenuInput while the list takes input, an
@@ -537,7 +677,8 @@ std::string snapshot_json(const Snapshot& s) {
                               {"waiting", s.text->waiting}, {"kind", s.text->kind}}
                        : Json(nullptr);
     j["menu"] = s.menu ? Json{{"kind", s.menu->kind}, {"cursor", s.menu->cursor}, {"min", s.menu->min},
-                              {"max", s.menu->max}, {"items", s.menu->items}}
+                              {"max", s.menu->max}, {"items", s.menu->items}, {"left", s.menu->left},
+                              {"top", s.menu->top}, {"width", s.menu->width}, {"height", s.menu->height}}
                        : Json(nullptr);
     j["battle"] = s.battle ? Json{{"typeFlags", s.battle->type_flags}, {"outcome", s.battle->outcome},
                                   {"actionCursor", s.battle->action_cursor}, {"moveCursor", s.battle->move_cursor}}

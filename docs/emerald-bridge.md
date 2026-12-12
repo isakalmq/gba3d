@@ -178,9 +178,30 @@ owner aren't read: those show the section's name.
 
 ## Menus
 
-`Snapshot::menu` is the open menu: its `kind` (`yesno`, `multichoice`, `start`), the cursor
-and its range, and `Items`, the options' labels where the bridge knows them. Yes/no labels
-come from the data (`gText_YesNo`). The start menu's items are the action ids the game built
+`Snapshot::menu` is the open menu: its `kind` (`yesno`, `multichoice`, `start`, or one of the
+game's own menus: `pc_storage`, `player_pc`, `item_storage`), the cursor and its range, and
+`Items`, the options' labels where the bridge knows them. Yes/no labels come from the data
+(`gText_YesNo`).
+
+Multichoices and the PC's menus list `MenuAction`s (a label's address, then a callback) in
+the ROM, so the bridge reads their labels from there (with `{PLAYER}` put in), and their
+window from `gWindows` (`left`, `top`, `width`, `height`: the inside, in 8-pixel tiles):
+
+- a script's multichoice: `sMultichoiceLists[tMultichoiceId]` (`Task_HandleMultichoiceInput`'s
+  data[7], its window in data[6]). The PC's (`MULTI_PC`) is filled by `CreatePCMultichoice`
+  instead: SOMEONE'S PC (LANETTE'S once met), the player's PC, HALL OF FAME once the game is
+  clear, LOG OFF. That function writes the player's PC's name into `gStringVar4`, so the
+  snapshot's text is the question the script printed, `gText_WhichPCShouldBeAccessed`.
+- the Pokémon Storage System's menu (`Task_PCMainMenu` at its input step, `sMainMenuTexts`),
+  the player's PC (`PlayerPCProcessMenuInput`: `sPlayerPCMenuActions` in the order of
+  `sTopMenuOptionOrder`) and its item storage (`ItemStorageMenuProcessInput`,
+  `sItemStorage_MenuActions`). The storage system and item storage describe the option under
+  the cursor in the message box, printed from the ROM rather than through `gStringVar4`, so
+  the snapshot's text is that description (`sMainMenuTexts[i].desc`,
+  `sItemStorage_OptionDescriptions`), or the storage system's "party full" or "just one
+  Pokémon" message.
+
+The cursor of all of these is `sMenu`'s. The start menu's items are the action ids the game built
 (`sCurrentStartMenuActions`, `sNumStartMenuActions` of them), labelled from the data
 (`start_menu_actions`, from `sStartMenuItems` and `src/strings.c`), with `{PLAYER}` replaced by
 the player's name from the save; its cursor is `sStartMenuCursorPos`, which the game keeps
@@ -315,7 +336,9 @@ the GBA screen beside it.
 
 - Battle intents and the screens behind the start menu (bag, party…). These currently use
   the SCREEN fallback.
-- Multichoice option labels (only the cursor and count are read).
+- The one other multichoice that builds its own list, the Lilycove S.S. Tidal's
+  (`CreateLilycoveSSTidalMultichoice`), reads its table entry, which may list options the
+  game left out.
 - Sprite-level interpolation data for NPCs (the client gets tiles plus a `moving` flag).
 - Audio in the host.
 - Real art for more of the 3D layer: what `client/src/world_view_3d.cpp` has no model for is a plain shape.
