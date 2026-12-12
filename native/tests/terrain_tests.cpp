@@ -160,4 +160,44 @@ TEST_CASE("the same tiles build the same mesh") {
     CHECK(a.indices == b.indices);
 }
 
+/// The colour of the highest vertex at a point (x, z).
+std::tuple<float, float, float> colour_at(const TerrainMesh& m, float x, float z) {
+    float best = -1e9f;
+    std::tuple<float, float, float> c{-1, -1, -1};
+    for (size_t i = 0; i < m.vertex_count(); i++) {
+        auto [px, py, pz] = at(m, i);
+        if (std::fabs(px - x) < 1e-3f && std::fabs(pz - z) < 1e-3f && py > best)
+            best = py, c = {m.colours[i * 3], m.colours[i * 3 + 1], m.colours[i * 3 + 2]};
+    }
+    return c;
+}
+
+/// Ground colours per quarter for `in`: the left `split` quarter columns red, the rest blue.
+void split_ground(TerrainInput& in, int split) {
+    in.ground.clear();
+    for (int qy = 0; qy < 2 * in.height; qy++)
+        for (int qx = 0; qx < 2 * in.width; qx++) in.ground.push_back(qx < split ? Colour{1, 0, 0} : Colour{0, 0, 1});
+}
+
+TEST_CASE("ground takes its quarters' colours, blended between their centres") {
+    auto in = input({"..."}, {"000"});
+    split_ground(in, 3);   // the middle tile's west quarter is red, its east one blue
+    auto m = build_terrain(in);
+    CHECK(std::get<0>(colour_at(m, 0, 0)) == doctest::Approx(1));   // all red around: one quad
+    CHECK(std::get<2>(colour_at(m, 3, 1)) == doctest::Approx(1));   // all blue around
+    auto [r, g, b] = colour_at(m, 1.5f, 0.5f);   // on the boundary: half each
+    CHECK(r == doctest::Approx(0.5f));
+    CHECK(b == doctest::Approx(0.5f));
+}
+
+TEST_CASE("a shaped tile's level parts take the ground's colour, not its rock's") {
+    // a tree (free) by water: its rim rounds off toward the water, its top stays ground
+    auto in = input({"#~"}, {"11"});
+    split_ground(in, 4);   // all red
+    auto m = build_terrain(in);
+    auto [r, g, b] = colour_at(m, 0.5f, 0.5f);
+    CHECK(r == doctest::Approx(1).epsilon(0.05));
+    CHECK(g == doctest::Approx(0).epsilon(0.05));
+}
+
 }  // TEST_SUITE

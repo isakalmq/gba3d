@@ -24,13 +24,15 @@ const char* Cross = R"({"game_code": "TEST",
   "styles": [{"name": "rock", "shape": "creased", "colors": {"top": "#ff0000", "lip": "#00ff00", "face": "#0000ff", "crease": "#000000"}},
              {"name": "strata", "shape": "strata", "bands": 3, "colors": {"top": "#ffffff", "lip": "#ffffff", "face": "#ffffff", "crease": "#ffffff"}}],
   "object_classes": ["tree", "fence"],
+  "ground_classes": [{"name": "grass", "color": "#00ff00"}, {"name": "sand", "color": "#ffff00"}],
   "maps": {
-  "MID":   {"width": 3, "height": 2, "rows": ["012", "345"], "style_rows": ["000", "011"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["000", "011"], "object_rows": ["200", "000"], "connections": [
+  "MID":   {"width": 3, "height": 2, "rows": ["012", "345"], "style_rows": ["000", "011"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["000", "011"], "object_rows": ["200", "000"],
+              "ground_class_rows": ["000011", "000011", "110000", "110000"], "connections": [
               {"direction": "up", "offset": 1, "map": "NORTH"}, {"direction": "down", "offset": -1, "map": "SOUTH"},
               {"direction": "left", "offset": 0, "map": "WEST", "shift": -3}, {"direction": "right", "offset": 1, "map": "EAST"}]},
   "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "object_rows": ["00", "01"], "connections": []},
   "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "style_rows": ["0000"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["0000"], "object_rows": ["0000"], "connections": []},
-  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "object_rows": ["00", "00"], "connections": []},
+  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "object_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": []},
   "EAST":  {"width": 1, "height": 1, "rows": ["Z"], "style_rows": ["1"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["1"], "object_rows": ["0"], "connections": []}}})";
 
 }  // namespace
@@ -81,6 +83,23 @@ TEST_CASE("heights are read across each connection") {
     CHECK(h.styles[1].bands == 3);
 }
 
+TEST_CASE("ground classes are read per quarter tile, across connections too") {
+    Heights h = Heights::parse(Cross);
+    REQUIRE(h.ground_classes.size() == 2);
+    CHECK(h.ground_classes[1].name == "sand");
+    CHECK(h.ground_classes[1].colour.g == 1.f);
+    CHECK(h.ground_class_at("MID", 4, 0) == 1);   // tile (2, 0)'s north-west quarter
+    CHECK(h.ground_class_at("MID", 3, 0) == 0);
+    CHECK(h.ground_class_at("MID", 1, 3) == 1);   // tile (0, 1)'s south-east quarter
+    CHECK(h.ground_class_at("MID", 2, 2) == 0);
+    // WEST's quarters, west of MID: quarter -1 is WEST's last (3), -4 its first
+    CHECK(h.ground_class_at("MID", -1, 0) == 1);
+    CHECK(h.ground_class_at("MID", -3, 1) == 0);
+    CHECK(h.ground_class_at("MID", -1, 2) == 0);
+    CHECK(h.ground_class_at("MID", 2, -1) == std::nullopt);   // NORTH has no ground classes
+    CHECK(h.ground_class_at("MID", 0, -1) == std::nullopt);   // no map there
+}
+
 TEST_CASE("the shipped heights cover the outdoor maps") {
     const Heights& h = shipped();
     CHECK(h.game_code == bpee().game_code);
@@ -100,6 +119,25 @@ TEST_CASE("the shipped heights cover the outdoor maps") {
     CHECK(h.map("ROUTE101")->width == 20);
     CHECK(h.map("ROUTE101")->height == 20);
     CHECK(h.map("INSIDE_OF_TRUCK") == nullptr);   // indoors: no heights
+}
+
+TEST_CASE("every shipped map has a ground class for each quarter tile, none of them covered") {
+    const Heights& h = shipped();
+    REQUIRE(!h.ground_classes.empty());
+    for (auto& [name, m] : h.maps) {
+        INFO(name);
+        CHECK(m.ground_classes.size() == static_cast<size_t>(4 * m.width * m.height));
+        for (auto c : m.ground_classes) CHECK(h.ground_classes[c].name != "covered");
+    }
+    // Route 103's trees by its pond, at x 24 and 25 of its bottom rows, stand on grass
+    // (data/layouts/Route103: grass under General's trees, the pond from x 26)
+    const MapHeights* r103 = h.map("ROUTE103");
+    REQUIRE(r103);
+    for (int y = r103->height - 6; y < r103->height; y++)
+        for (int x = 48; x < 52; x++) {
+            INFO(x << "," << y);
+            CHECK(h.ground_classes[r103->ground_class(x, 2 * y)].name == "grass");
+        }
 }
 
 TEST_CASE("connections in the shipped heights are the decomp's") {

@@ -11,6 +11,8 @@
 //    ground, so rises across its own tile, where the game draws its rock.
 //  - The slope is then roughened by the style: creases (vertical crevices), strata
 //    (horizontal ledges), jagged (sharp ridges and teeth), rounded (lumps) or smooth.
+//  - Ground is coloured per quarter tile when the input says so (TerrainInput::ground),
+//    blended across quarters, so a path's edge or a beach shows where the game draws it.
 //  - Where two tiles don't blend (a flat tile, water, another style, the region's edge)
 //    the higher tile's rim is rounded off and a wall closes the drop.
 // Everything is a function of world position, so tiles that blend share their edges
@@ -41,6 +43,11 @@ struct TerrainInput {
     const std::vector<TerrainStyle>* styles = nullptr;
     int detail = 6;           // quads along a tile's edge where it's shaped
     float water_depth = 0.6f; // how far below its surface a water tile's bed lies
+    /// Optional: the ground's colour per quarter tile (2 * width by 2 * height, row-major;
+    /// quarter (2x, 2y) is tile (x, y)'s north-west one), blended between quarters' centres.
+    /// Level ground takes it, and so do the level parts of a shaped tile (rock only where it
+    /// slopes). Empty: each tile's own top colour.
+    std::vector<Colour> ground;
 
     const TerrainTile& at(int x, int y) const;   // local coordinates; a None tile outside
 };

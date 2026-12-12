@@ -90,6 +90,18 @@ def height_data(maps, m, table) -> dict:
     return out
 
 
+def ground_data(maps, m, grounds, roles=None) -> dict:
+    """The map's ground classes per quarter tile (tools/heights/grounds.py) for the page:
+    the class names and colours, each quarter's class as the table knows it (-1: unknown)
+    and resolved (the unknown ones filled in from the ground around them)."""
+    import grounds as GR
+    g = roles.grid(maps, m).roles if roles else None
+    known, resolved = GR.map_grounds(grounds, maps, m, g)
+    index = {n: i for i, n in enumerate(grounds.names)}
+    return {"names": grounds.names, "colors": [grounds.classes[n] for n in grounds.names],
+            "known": [index[c] if c else -1 for c in known], "q": [index[c] for c in resolved]}
+
+
 def render_info(path: Path) -> dict | None:
     """A map's 3D renders (map_renderer.hpp's JSON), with their images' paths from its page."""
     if not path.exists():
@@ -195,7 +207,7 @@ _site: tuple | None = None
 def _write_page(job: tuple[int, int, str]) -> dict:
     """One map's page and images; its entry in the site's map list, with its tilesets as
     addresses (write_site numbers them)."""
-    maps, out, table = _site
+    maps, out, table, grounds = _site
     g, n, name = job
     m = maps.read(g, n)
     w, h, rgba = maps.render(m)
@@ -221,6 +233,7 @@ def _write_page(job: tuple[int, int, str]) -> dict:
                   "used": [used.get(i, 0) for i in ids]},
         "walk": [maps.classify(m, x, y) for x, y in cells],
         "height": height_data(maps, m, table) if table else None,
+        "ground": ground_data(maps, m, grounds, table) if grounds else None,
         "render3d": render_info(out / "3d" / f"{stem}.json"),
     }
     (out / "maps" / f"{stem}.html").write_text(
@@ -249,8 +262,10 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
         if name not in tilesets:
             tilesets.append(name)
         return tilesets.index(name)
+    import grounds as GR
+    grounds = GR.GroundTable() if GR.GROUNDS_JSON.exists() else None
     global _site
-    _site = (maps, out, table)
+    _site = (maps, out, table, grounds)
     try:
         if jobs > 1 and len(chosen) > 1 and "fork" in multiprocessing.get_all_start_methods():
             with multiprocessing.get_context("fork").Pool(min(jobs, len(chosen))) as pool:

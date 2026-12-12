@@ -14,7 +14,11 @@
     { id: 'elev', label: 'Elevation' }, { id: 'behav', label: 'Behaviours' },
     { id: 'meta', label: 'Metatile ID' }, { id: 'coord', label: 'Coordinates' }, { id: 'grid', label: 'Grid' },
     { id: 'role', label: 'Height role (tile type)' }, { id: 'height', label: 'Height (solved) + bends' },
+    { id: 'ground', label: 'Ground class (faint: filled in)' },
   ];
+  const GR = M.ground;           // ground classes per quarter tile (tools/heights/grounds.py), or null
+  // a tile's four quarters' indices into GR.q, NW NE SW SE
+  const quarters = (x, y) => [0, 1, 2, 3].map(q => (2 * y + (q >> 1)) * 2 * M.w + 2 * x + (q & 1));
   const HT = M.height;           // the height solver's data, or null (built with --no-heights)
   const solved = !!(HT && HT.h);
   // a role's colour: by its first part (face_s+face_e is a face_s)
@@ -64,6 +68,7 @@
   const elevCounts = count(M.elevation, e => e);
   const walkCounts = count(M.walk, w => w);
   const roleCounts = HT ? count(HT.role, r => r) : new Map();
+  const groundCounts = GR ? count(GR.q, c => c) : new Map();
   const legendRows = rows => `<div class="legend">${rows.map(r => `<span class="sw" style="background:${r[0]}"></span><span>${r[1]}</span><span class="n">${r[2]}</span>`).join('')}</div>`;
 
   side.innerHTML = `
@@ -81,6 +86,7 @@
     <h2>Go to map</h2><input type="text" id="flt" placeholder="filter…"><select id="sel" size="1"></select>
     <h2>Layers</h2>${LAYERS.map(l => `<label><input type="checkbox" data-l="${l.id}" ${on.has(l.id) ? 'checked' : ''}>${l.label}</label>`).join('')}
     <h2>Under cursor</h2><div id="info">–</div>
+    ${GR ? `<h2>Ground classes</h2>${legendRows([...groundCounts].sort((a, b) => b[1] - a[1]).map(([c, n]) => [GR.colors[c], GR.names[c], n / 4]))}` : ''}
     ${HT ? `<h2>Height roles</h2>${legendRows([...roleCounts].sort((a, b) => b[1] - a[1]).map(([r, n]) => [rgba(roleColor(HT.roles[r]), 1), roleName(HT.roles[r]), n]))}
     <h2>Heights</h2>${solved ? `<div class="sub">${HT.max / 2} steps high (${HT.max} half-steps) · cost ${HT.cost.toLocaleString()} · ${HT.bends.length} bent constraints</div>
       <div id="bends">${HT.bends.map((b, k) => `<div class="bend" data-k="${k}"><span class="sw" style="background:${bendColor(b[4])}"></span>${b[4]} ${b[0]},${b[1]}→${b[2]},${b[3]} <span class="n">off ${b[6]}</span></div>`).join('')}</div>`
@@ -703,6 +709,16 @@
         ctx.fillStyle = '#fff'; ctx.fillText(s, cx, cy, z - 2);
       });
     }
+    if (on.has('ground') && GR) {
+      const q = z / 2;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
+        quarters(x, y).forEach((k, n) => {
+          ctx.globalAlpha = GR.known[k] < 0 ? (tiles ? 0.3 : 0.45) : (tiles ? 0.75 : 1);
+          ctx.fillStyle = GR.colors[GR.q[k]];
+          ctx.fillRect(view.x + x * z + (n & 1) * q, view.y + y * z + (n >> 1) * q, q, q);
+        });
+      ctx.globalAlpha = 1;
+    }
     if (on.has('grid')) {
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath();
       for (let c = c0; c <= c1 + 1; c++) { const px = Math.round(view.x + c * z) + .5; ctx.moveTo(px, view.y + r0 * z); ctx.lineTo(px, view.y + (r1 + 1) * z); }
@@ -739,6 +755,16 @@
         else { if (!M.behavior[i]) continue; ctx.fillStyle = behColor(M.behavior[i]).replace(')', ` / ${a})`); }
         ctx.fillRect(view.x + x * z, view.y + y * z, z, z);
       }
+    }
+    if (on.has('ground') && GR) {
+      const q = z / 2;
+      for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++)
+        quarters(x, y).forEach((k, n) => {
+          ctx.globalAlpha = GR.known[k] < 0 ? (tiles ? 0.3 : 0.45) : (tiles ? 0.75 : 1);
+          ctx.fillStyle = GR.colors[GR.q[k]];
+          ctx.fillRect(view.x + x * z + (n & 1) * q, view.y + y * z + (n >> 1) * q, q, q);
+        });
+      ctx.globalAlpha = 1;
     }
     if (on.has('grid')) {
       ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.lineWidth = 1; ctx.beginPath();
@@ -810,7 +836,9 @@
     info.textContent = `tile       ${hover.x}, ${hover.y}\nmetatile   0x${hex(M.metatile[i], 3)} (${M.metatile[i]})\n` +
       `elevation  ${M.elevation[i]}\ncollision  ${M.collision[i]}\nbehaviour  ${behName(b)} (0x${hex(b, 2)})\nwalk       ${WALK[M.walk[i]].name}` +
       (HT ? `\nrole       ${roleName(HT.roles[HT.role[i]])}\n  from     ${SOURCE_TEXT[HT.sources[HT.source[i]]]}` : '') +
-      (solved ? `\nheight     ${HT.h[i]} half-steps (${HT.h[i] / 2} steps)` : '');
+      (solved ? `\nheight     ${HT.h[i]} half-steps (${HT.h[i] / 2} steps)` : '') +
+      (GR ? (() => { const g = quarters(hover.x, hover.y).map(k => (GR.names[GR.q[k]] + (GR.known[k] < 0 ? '*' : '')).padEnd(14));
+        return `\nground     ${g[0]}${g[1]}\n           ${g[2]}${g[3]}\n           (*: filled in from around)`; })() : '');
   }
   let drag = null;
   cv.onmousedown = e => { drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false }; cv.classList.add('drag'); };

@@ -61,6 +61,9 @@ Heights Heights::parse(std::string_view text) {
         out.styles.push_back(std::move(st));
     }
     for (const auto& c : root.at("object_classes")) out.object_classes.push_back(c.get<std::string>());
+    if (root.contains("ground_classes"))
+        for (const auto& c : root.at("ground_classes"))
+            out.ground_classes.push_back({c.at("name").get<std::string>(), colour(c.at("color").get<std::string>())});
     for (auto& [name, v] : root.at("maps").items()) {
         MapHeights m;
         m.width = v.at("width").get<int>();
@@ -79,6 +82,19 @@ Heights Heights::parse(std::string_view text) {
         for (const auto& c : v.at("ground_colors")) m.ground_colours.push_back(colour(c.get<std::string>()));
         read_rows(v.at("ground_rows"), m.ground, "ground_rows");
         read_rows(v.at("object_rows"), m.objects, "object_rows");
+        if (v.contains("ground_class_rows")) {
+            const auto& rs = v.at("ground_class_rows");
+            if (static_cast<int>(rs.size()) != 2 * m.height) throw std::runtime_error(name + ": wrong number of ground_class_rows");
+            for (const auto& r : rs) {
+                auto row = r.get<std::string>();
+                if (static_cast<int>(row.size()) != 2 * m.width) throw std::runtime_error(name + ": a row of ground_class_rows of the wrong width");
+                for (char c : row) {
+                    int k = digit(c);
+                    if (k >= static_cast<int>(out.ground_classes.size())) throw std::runtime_error(name + ": a ground class is out of range");
+                    m.ground_classes.push_back(static_cast<uint8_t>(k));
+                }
+            }
+        }
         for (auto o : m.objects)
             if (o > out.object_classes.size()) throw std::runtime_error(name + ": a tile's object class is out of range");
         for (auto s : m.styles)
@@ -136,6 +152,14 @@ std::optional<Colour> Heights::ground_at(const std::string& name, int x, int y) 
     auto r = resolve(name, x, y);
     if (!r) return std::nullopt;
     return r->map->ground_colours[static_cast<size_t>(r->map->ground_colour(r->x, r->y))];
+}
+
+std::optional<int> Heights::ground_class_at(const std::string& name, int qx, int qy) const {
+    auto floor_half = [](int q) { return q >= 0 ? q / 2 : -((1 - q) / 2); };
+    int x = floor_half(qx), y = floor_half(qy);
+    auto r = resolve(name, x, y);
+    if (!r || r->map->ground_classes.empty()) return std::nullopt;
+    return r->map->ground_class(2 * r->x + (qx - 2 * x), 2 * r->y + (qy - 2 * y));
 }
 
 const std::string* Heights::object_at(const std::string& name, int x, int y) const {

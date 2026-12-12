@@ -241,6 +241,36 @@ is data for an object classifier to fill later. For now it was seeded with
 blocked metatile drawn mostly in colours other than its style's cliffs (`tree` when
 mostly green) and keeps entries already there: rename the guesses by hand.
 
+**Ground classes.** What the ground is, per quarter tile (8x8 pixels): `grass`,
+`grass.tall`, `path`, `path.dirt`, `earth`, `sand`, `rock`, `ash`, the pavings
+(`paving.cobble`, `paving.slab`, `paving.brick`, `paving.tile`), wood (`wood.deck`,
+`wood.log`, `wood.bridge`), water and so on (`tools/heights/grounds_bpee.json`, which
+lists them with a plain colour each). A dotted name belongs to a family (`paving`), for
+a view without a look for the exact class. Most outdoor ground is `MB_NORMAL`, so the
+game doesn't say: the table gives each metatile a class, or one per quarter
+(`[nw, ne, sw, se]`) for the metatiles where two grounds meet, so a path's edge lies where
+the game draws it. How a 3D view draws the meeting of two classes is up to the view.
+
+- `python3 tools/heights/grounds.py seed ../pokeemerald` fills in the walkable metatiles
+  of outdoor maps the table doesn't list: by behaviour where the game has a word for it
+  (tall grass, sand, water, bridges), else each quarter as the class of the most alike
+  quarter of the table's `examples` (which colours it has, and how much of each). Only
+  what's drawn under people counts: both layers of a "covered" metatile, else the lower
+  one (a tree's crown or a roof's eaves drawn over people aren't ground). A quarter too
+  unlike every example stays unknown (`null`). Edit the guesses by hand; seeding keeps
+  what's there.
+- `covered` means something stands on the ground. Covered quarters, blocked tiles (trees,
+  buildings, fences, rock), cliffs (tiles with a cliff role) and unknown quarters take
+  the ground around them (`grounds.resolve`): in rings outward from the known quarters,
+  each the commonest class among its neighbours. Water (`fill_last`) only fills what land
+  can't reach, so a tree by a pond stands on the grass behind it.
+
+The export writes each map's resolved classes in `ground_class_rows` (a digit per
+quarter, twice the map's size each way) and the classes in `ground_classes`;
+`Heights::ground_class_at` looks them up across connections, in quarter coordinates. The
+map viewer's **Ground class** layer shows them (faint: filled in), and hovering a tile
+lists its four quarters'.
+
 **In the 3D view.** `WorldView3D` uses the solved heights when the current map has them
 (and its size matches the buffer's): a tile's ground stands half a unit per half-step,
 so a cliff is one tile tall. People and the camera follow the ground, blended between
@@ -262,7 +292,10 @@ no Godot in it) each time the view rebuilds the map:
   the higher rim is rounded off and a wall closes the drop.
 
 Slopes are coloured with the style's face and crease colours, rims with its lip, and
-level parts with the tile's ground colour. `godot/assets/terrain/terrain.gdshader` adds
+level parts (of level tiles, and of free ones: under trees, on cliff tops) with the
+ground class's colour, blended between quarters' centres; a tile whose ground changes is
+drawn in smaller quads so the blend shows. The class colours are plain stand-ins until
+the classes get real looks. `godot/assets/terrain/terrain.gdshader` adds
 each shape's fine detail per pixel (crevices, bands, blotches, falling streaks).
 
 Still to do: ledge pieces still assume level ground on both sides, and Route 114's

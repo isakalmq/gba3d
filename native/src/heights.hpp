@@ -3,7 +3,8 @@
 // in half-steps: a cliff (a south face row) is a step, two half-steps; a ledge is mostly half
 // a step. Maps that touch share one scale, so heights agree across their seams. Only maps
 // the generator covered (the outdoor ones) have heights. Each tile also has a terrain style:
-// how its cliffs and rock look in 3D (terrain.hpp builds them), and a ground colour.
+// how its cliffs and rock look in 3D (terrain.hpp builds them), a ground colour, and per
+// quarter of a tile a ground class (grass, sand, paving ...; tools/heights/grounds.py).
 #pragma once
 
 #include <map>
@@ -34,6 +35,14 @@ struct TerrainStyle {
     Colour top, lip, face, crease;
 };
 
+/// A kind of ground (tools/heights/grounds_<game>.json): "grass", "paving.brick", ... A
+/// dotted name belongs to a family (the part before the dot). The colour is a plain one to
+/// draw it in until the view has a real look for it.
+struct GroundClass {
+    std::string name;
+    Colour colour;
+};
+
 struct MapHeights {
     struct Connection {
         Dir direction = Dir::None;   // where the other map lies: South for the game's "down"
@@ -52,6 +61,11 @@ struct MapHeights {
     /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a
     /// tree's or a flower's tile takes the ground's around it).
     std::vector<Colour> ground_colours;
+    /// Each quarter tile's ground class, an index into Heights::ground_classes: row-major,
+    /// twice the map's width and height (quarter (2x + 1, 2y) is tile (x, y)'s north-east
+    /// one). Where something covers the ground, or a cliff, it's the ground around it.
+    /// Empty if the file has none.
+    std::vector<uint8_t> ground_classes;
     std::vector<Connection> connections;
 
     bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < width && y < height; }
@@ -59,6 +73,8 @@ struct MapHeights {
     int style(int x, int y) const { return styles[static_cast<size_t>(y) * width + x]; }
     int ground_colour(int x, int y) const { return ground[static_cast<size_t>(y) * width + x]; }
     int object(int x, int y) const { return objects[static_cast<size_t>(y) * width + x]; }
+    /// Quarter (qx, qy)'s ground class, in quarter coordinates (0 .. 2 * width - 1).
+    int ground_class(int qx, int qy) const { return ground_classes[static_cast<size_t>(qy) * 2 * width + qx]; }
 };
 
 class Heights {
@@ -70,6 +86,7 @@ public:
     std::string game_code;
     std::vector<TerrainStyle> styles;
     std::vector<std::string> object_classes;   // "tree", "fence", ... (tools/heights/objects.py)
+    std::vector<GroundClass> ground_classes;   // (tools/heights/grounds.py)
     std::map<std::string, MapHeights> maps;   // by map name, as Data::maps names them
 
     const MapHeights* map(const std::string& name) const;
@@ -88,6 +105,9 @@ public:
     /// The class of the object on tile (x, y), found the same way: nullptr for none (or no
     /// map there).
     const std::string* object_at(const std::string& map, int x, int y) const;
+    /// The ground class (an index into ground_classes) of quarter (qx, qy), in quarter
+    /// coordinates of `map` (tile x covers quarters 2x and 2x + 1), found the same way.
+    std::optional<int> ground_class_at(const std::string& map, int qx, int qy) const;
 
 private:
     /// The map and tile that (x, y) of `map` is, across a connection if it's past the edge,

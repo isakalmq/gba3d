@@ -77,6 +77,20 @@ public:
                 corners_[static_cast<size_t>(cy * (in.width + 1) + cx)] = h < -1e8f ? 0 : h;
             }
         detailed_.assign(in.tiles.size(), false);
+        varied_.assign(in.tiles.size(), false);
+        if (!in.ground.empty()) {
+            // a tile whose ground colour changes within it or toward a neighbour is drawn in
+            // smaller quads, so the blend shows
+            for (int y = 0; y < in.height; y++)
+                for (int x = 0; x < in.width; x++) {
+                    const Colour& c = ground_quarter(2 * x, 2 * y);
+                    for (int qy = 2 * y - 1; qy <= 2 * y + 2 && !varied_[index(x, y)]; qy++)
+                        for (int qx = 2 * x - 1; qx <= 2 * x + 2; qx++) {
+                            const Colour& o = ground_quarter(qx, qy);
+                            if (std::fabs(o.r - c.r) + std::fabs(o.g - c.g) + std::fabs(o.b - c.b) > 1e-3f) varied_[index(x, y)] = true;
+                        }
+                }
+        }
         std::vector<bool> needs(in.tiles.size(), false);
         for (int y = 0; y < in.height; y++)
             for (int x = 0; x < in.width; x++) needs[index(x, y)] = needs_detail(x, y);
@@ -114,6 +128,33 @@ private:
     bool blends(const TerrainTile& a, const TerrainTile& b) const {
         return a.kind == Kind::Free && b.kind == Kind::Free && a.style == b.style;
     }
+    /// A quarter's ground colour (clamped to the region).
+    const Colour& ground_quarter(int qx, int qy) const {
+        qx = std::clamp(qx, 0, 2 * in_.width - 1), qy = std::clamp(qy, 0, 2 * in_.height - 1);
+        return in_.ground[static_cast<size_t>(qy) * 2 * in_.width + qx];
+    }
+    /// The ground's colour at a point (tile-local coordinates): the quarters' colours blended
+    /// between their centres, leaving out water and what isn't drawn. `own` if there's none.
+    Colour ground_colour(float px, float pz, Colour own) const {
+        if (in_.ground.empty()) return own;
+        float fx = px * 2 - 0.5f, fz = pz * 2 - 0.5f;
+        int qx = static_cast<int>(std::floor(fx)), qz = static_cast<int>(std::floor(fz));
+        float tx = fx - qx, tz = fz - qz;
+        Colour sum{};
+        float total = 0;
+        for (int j = 0; j < 2; j++)
+            for (int i = 0; i < 2; i++) {
+                int ax = qx + i, az = qz + j;
+                const auto& t = in_.at(static_cast<int>(std::floor(ax / 2.f)), static_cast<int>(std::floor(az / 2.f)));
+                if (t.kind == Kind::Water || t.kind == Kind::None) continue;
+                float wgt = (i ? tx : 1 - tx) * (j ? tz : 1 - tz) + 1e-4f;
+                const Colour& c = ground_quarter(ax, az);
+                sum = {sum.r + c.r * wgt, sum.g + c.g * wgt, sum.b + c.b * wgt};
+                total += wgt;
+            }
+        return total > 0 ? scale(sum, 1 / total) : own;
+    }
+
     float floor_height(const TerrainTile& t) const { return t.kind == Kind::Water ? t.height - in_.water_depth : t.height; }
 
     bool needs_detail(int x, int y) const {
@@ -286,11 +327,13 @@ private:
     /// A vertex's colour. A free tile's level parts are its style's top where it's part of
     /// a slope, else its own ground (grass under trees).
     Colour colour(const TerrainTile& t, const Sample& s, V3 normal, bool detailed) const {
-        if (t.kind == Kind::Flat) return t.top;
+        if (t.kind == Kind::Flat) return ground_colour(s.pos.x, s.pos.z, t.top);
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
-        Colour c = mix(detailed ? st.top : t.top, st.face, rock);
+        // the level parts: the ground's colour where it's known, else the style's top on a slope
+        Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
+        Colour c = mix(level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * (st.shape == Shape::Strata ? 0.4f : 0.5f));
         c = mix(c, st.lip, s.rim * 0.85f);
         return scale(c, 1 - 0.25f * s.hollow);
@@ -298,7 +341,7 @@ private:
 
     /// The surface of one tile: a grid of quads (one quad if nothing shapes it).
     void tile(int x, int y) {
-        int n = detailed_[index(x, y)] ? std::max(1, in_.detail) : 1;
+        int n = detailed_[index(x, y)] ? std::max(1, in_.detail) : varied_[index(x, y)] ? GroundQuads : 1;
         size_t first = out_.vertex_count();
         std::vector<Sample> samples;
         samples.reserve(static_cast<size_t>((n + 1) * (n + 1)));
@@ -409,7 +452,9 @@ private:
 
     const TerrainInput& in_;
     std::vector<float> corners_;
+    static constexpr int GroundQuads = 4;   // quads along a tile's edge where its ground colour changes
     std::vector<bool> detailed_;
+    std::vector<bool> varied_;
     std::vector<SurfaceTile> surface_tiles_;
     TerrainMesh out_;
 };

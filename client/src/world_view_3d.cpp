@@ -568,6 +568,17 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             terrain_material_.instantiate();
             terrain_material_->set_shader(ResourceLoader::get_singleton()->load(TerrainShader));
         }
+        // the ground's class per quarter tile (grounds_<game>.json), in its class's plain colour
+        const Heights& hs = GameSession::heights();
+        if (!hs.ground_classes.empty()) {
+            tin.ground.resize(static_cast<size_t>(4 * tin.width * tin.height));
+            for (int qy = 0; qy < 2 * tin.height; qy++)
+                for (int qx = 0; qx < 2 * tin.width; qx++) {
+                    auto cls = hs.ground_class_at(heights_map_, 2 * x0 + qx, 2 * y0 + qy);
+                    tin.ground[static_cast<size_t>(qy) * 2 * tin.width + qx] =
+                        cls ? hs.ground_classes[static_cast<size_t>(*cls)].colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
+                }
+        }
         auto* mi = memnew(MeshInstance3D);
         mi->set_name("terrain");
         mi->set_mesh(terrain_mesh(build_terrain(tin)));

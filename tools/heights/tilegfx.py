@@ -50,15 +50,16 @@ class TileGraphics:
         raw = (self.root / self._metatiles[metas_sym]).read_bytes()
         return tiles, palettes, struct.unpack(f"<{len(raw) // 2}H", raw)
 
-    def metatile(self, primary: str, secondary: str, mid: int) -> list[tuple[int, int, int]]:
+    def metatile(self, primary: str, secondary: str, mid: int, layers: int = 2) -> list[tuple[int, int, int]]:
         """The 256 pixels (row-major) of metatile `mid` of a tileset pair, as the game draws
-        it: tiles and palettes 0-5 from the primary tileset, the rest from the secondary."""
+        it: tiles and palettes 0-5 from the primary tileset, the rest from the secondary.
+        With layers=1 only the lower layer: the ground, without what's drawn over people."""
         p_tiles, p_pals, p_metas = self._load(primary)
         s_tiles, s_pals, s_metas = self._load(secondary) if secondary else ([], p_pals, ())
         pals = p_pals[:6] + s_pals[6:]
         metas, i = (p_metas, mid) if mid < METATILES_IN_PRIMARY else (s_metas, mid - METATILES_IN_PRIMARY)
         out = [(0, 0, 0)] * 256
-        for layer in range(2):
+        for layer in range(layers):
             for q in range(4):
                 k = i * 8 + layer * 4 + q
                 if k >= len(metas):
