@@ -24,6 +24,10 @@ godot --path godot -- --rom build/emerald.gba --save emerald.sav --3d
 make test                      # the bridge tests (build/native/tests/bridge_tests); TEST_ARGS= passes doctest options
 ```
 
+In a fresh cloud container, `tools/setup_cloud.sh --build` installs all of this (Godot, Blender,
+Emscripten in `/opt/emsdk`, the ROM toolchain, ffmpeg, Xvfb) and builds the ROM and client;
+see `docs/cloud.md`.
+
 The tests are in `native/tests`. The real-ROM tests (`rom_tests.cpp`, suite `rom`) run on
 `build/emerald.gba` or `EMERALD_ROM`, and fail when there is no ROM: run `make rom` first.
 They start from savestates `rom_states` reaches by playing a new game (`RomPlay`, in

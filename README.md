@@ -26,6 +26,7 @@ is no C# left.
 - The Godot client (views, running, extending the 3D layer):
   [docs/godot-client.md](docs/godot-client.md)
 - Running in a browser (the web export, `make web`): [docs/web.md](docs/web.md)
+- Setting up a cloud or CI container with every tool (`tools/setup_cloud.sh`): [docs/cloud.md](docs/cloud.md)
 
 ## Quick start
 
