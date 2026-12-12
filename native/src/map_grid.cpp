@@ -1,6 +1,9 @@
 #include "map_grid.hpp"
 
 #include <algorithm>
+#include <tuple>
+
+#include "tiles.hpp"
 
 namespace emerald {
 
@@ -26,14 +29,16 @@ const std::vector<uint16_t>& GridReader::attributes(Memory& mem, uint32_t layout
     uint32_t primary = mem.u32(layout + 0x10), secondary = mem.u32(layout + 0x14);
     auto key = std::make_pair(primary, secondary);
     if (auto it = attr_cache_.find(key); it != attr_cache_.end()) return it->second;
-    std::vector<uint16_t> lut(G::MetatilesTotal);
-    const std::pair<int, uint32_t> sets[] = {{0, primary}, {G::MetatilesInPrimary, secondary}};
-    for (auto [base, ts] : sets) {
+    const Tiles& tiles = Tiles::of(d_);
+    const int split = tiles.metatiles_in_primary, total = tiles.metatiles_total;
+    std::vector<uint16_t> lut(static_cast<size_t>(total));
+    const std::tuple<int, int, uint32_t> sets[] = {{0, split, primary}, {split, total - split, secondary}};
+    for (auto [base, count, ts] : sets) {
         if (ts == 0) continue;
         uint32_t attrs = mem.u32(ts + 0x10);
         if (attrs == 0) continue;
-        auto raw = mem.bytes(attrs, G::MetatilesInPrimary * 2);
-        for (int i = 0; i < G::MetatilesInPrimary; i++) lut[base + i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
+        auto raw = mem.bytes(attrs, static_cast<uint32_t>(count) * 2);
+        for (int i = 0; i < count; i++) lut[base + i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
     }
     return attr_cache_[key] = std::move(lut);
 }
@@ -53,7 +58,7 @@ std::optional<MapGrid> GridReader::read(Memory& mem) {
     const auto& lut = attributes(mem, layout);
     for (size_t i = 0; i < g.blocks.size(); i++) {
         g.blocks[i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
-        g.behaviors[i] = static_cast<uint8_t>(lut[std::min(g.blocks[i] & G::GridMetatileMask, G::MetatilesTotal - 1)] & 0xFF);
+        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & G::GridMetatileMask, lut.size() - 1)] & 0xFF);
     }
     uint32_t border_ptr = mem.u32(layout + 0x08);
     if (border_ptr >= 0x08000000 && border_ptr < 0x0A000000) {
@@ -155,7 +160,7 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
     const auto& lut = attributes(rom, layout);
     g.behaviors.resize(g.blocks.size());
     for (size_t i = 0; i < g.blocks.size(); i++)
-        g.behaviors[i] = static_cast<uint8_t>(lut[std::min(g.blocks[i] & G::GridMetatileMask, G::MetatilesTotal - 1)] & 0xFF);
+        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & G::GridMetatileMask, lut.size() - 1)] & 0xFF);
     uint32_t border = rom.u32(layout + 0x08);
     if (rom_pointer(border)) {
         auto rb = rom.bytes(border, 8);

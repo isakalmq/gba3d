@@ -53,8 +53,18 @@ import tilegfx  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "native/data/heights_bpee.json"
-OUTDOOR = {"MAP_TYPE_TOWN", "MAP_TYPE_CITY", "MAP_TYPE_ROUTE", "MAP_TYPE_OCEAN_ROUTE", "MAP_TYPE_UNDERWATER"}
 SIDES = ("up", "down", "left", "right")
+
+
+def _outdoor_map_types() -> set[str]:
+    """The map types the game counts as outdoors (bpee.json's outdoor_map_types), as the
+    decomp's map.json names them (MAP_TYPE_ROUTE)."""
+    import rom as R
+    d = R.GameData()
+    return {f"MAP_TYPE_{n}" for n, v in d.map_types.items() if v in d.outdoor_map_types}
+
+
+OUTDOOR = _outdoor_map_types()
 DIGITS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"   # a tile's height, 0-61
 
 
