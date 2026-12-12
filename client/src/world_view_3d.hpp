@@ -39,6 +39,7 @@
 #include "data.hpp"
 #include "map_grid.hpp"
 #include "presentation.hpp"
+#include "world_lighting.hpp"
 
 namespace gba3d {
 
@@ -86,6 +87,7 @@ private:
     struct Person {
         godot::Node3D* root = nullptr;
         CharacterModel* model = nullptr;
+        godot::MeshInstance3D* shadow = nullptr;
         godot::MeshInstance3D* body = nullptr;
         godot::Label3D* label = nullptr;
         std::optional<CharacterLook> look;
@@ -112,6 +114,7 @@ private:
     /// blended between the tiles around it, so people walk smoothly up and down.
     float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos) const;
 
+    WorldLighting lighting_;
     godot::Camera3D* camera_ = nullptr;
     godot::Node3D* tiles_ = nullptr;
     godot::Ref<godot::Environment> env_;
@@ -134,9 +137,9 @@ private:
     /// the ground colours it reads, one texel per quarter tile of the terrain's region.
     godot::Ref<godot::ShaderMaterial> ground_material_;
     godot::Ref<godot::ImageTexture> ground_texture_;
-    /// A model's mesh with its ground surfaces (GroundSurfaces) drawn with ground_material_.
-    godot::Ref<godot::Mesh> grounded(const std::string& name, const godot::Ref<godot::Mesh>& mesh);
-    std::map<std::string, godot::Ref<godot::Mesh>> grounded_;
+    /// MultiMesh props share a painted copy, with ground surfaces using the terrain shader.
+    godot::Ref<godot::Mesh> painted(const std::string& name, const godot::Ref<godot::Mesh>& mesh);
+    std::map<std::string, godot::Ref<godot::Mesh>> painted_[2];  // without / with terrain coverage
     std::string player_animation_;
     godot::Node3D* bird_ = nullptr;
     godot::Vector3 bird_last_;

@@ -12,6 +12,7 @@
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include "world_lighting.hpp"
 #include "world_view_3d.hpp"
 
 using namespace godot;
@@ -109,7 +110,7 @@ std::string CharacterModel::current_animation() const {
     return player_ ? std::string(String(player_->get_current_animation()).utf8().get_data()) : "";
 }
 
-bool CharacterModel::load(const CharacterLook& look, const std::string& mount_name) {
+bool CharacterModel::load(const CharacterLook& look, WorldLighting& lighting, const std::string& mount_name) {
     Ref<PackedScene> s = scene(look.model);
     if (s.is_null()) return false;
     if (model_) model_->queue_free();
@@ -124,6 +125,7 @@ bool CharacterModel::load(const CharacterLook& look, const std::string& mount_na
     model_->set_scale(Vector3(k * look.width, k, k * look.width));
 
     recolour(model_, look.colours);
+    lighting.shade(model_, true);
     player_ = find_first<AnimationPlayer>(model_);
     if (player_) {
         for (const char* anim : {"Idle", "Walk", "Run"})
@@ -144,6 +146,7 @@ bool CharacterModel::load(const CharacterLook& look, const std::string& mount_na
     mount_ = nullptr;
     wheels_[0] = wheels_[1] = nullptr;
     if (!mount_name.empty()) mount(mount_name);
+    if (mount_) lighting.shade(mount_);
     return true;
 }
 

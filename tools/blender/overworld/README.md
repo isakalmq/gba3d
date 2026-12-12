@@ -15,6 +15,7 @@ birch_lab.py  Professor Birch's lab, Littleroot's 7x5 block  -> godot/assets/lit
 poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 blocks (--variant pokemon_center|poke_mart)
                                                              -> godot/assets/overworld/pokemon_center.glb, poke_mart.glb
 oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
+petalburg_house.py Petalburg City’s small 4x4 house          -> godot/assets/overworld/petalburg_house.glb
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -46,7 +47,7 @@ Not with a room file: `World3D` dresses the features `MapFeatures` finds in the 
 | `flowers` | one per flower tile; any turn, size 0.95-1.05 | the tile's centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
-| `pokemon_center`, `poke_mart`, `oldale_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
+| `pokemon_center`, `poke_mart`, `oldale_house`, `petalburg_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 
 The props (tree, flowers, sign) are drawn as one MultiMesh per model, made from the first
