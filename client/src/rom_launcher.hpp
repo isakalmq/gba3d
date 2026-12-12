@@ -48,7 +48,7 @@ private:
     void open_save_dialog();
     void download_save();
     void continue_saved();
-    void pick_in_page(const char* kind, const char* accept);
+    void pick_in_page(const char* kind);
     void on_js_file(const godot::Array& args);
     void on_files_dropped(const godot::PackedStringArray& files);
     void on_file_selected(const godot::String& path);

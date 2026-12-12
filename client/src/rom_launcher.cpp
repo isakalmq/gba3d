@@ -35,10 +35,11 @@ std::string global(const char* path) {
 /// (kind, name, base64). A page may only open one from a user's click: Godot runs this a
 /// moment after the click, inside the browser's grace period for it.
 const char* OpenDialogJs = R"JS(
-(function (kind, accept) {
+(function (kind) {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = accept;
+    // No accept filter: iOS Safari has no file type for .gba or .sav and greys them out.
+    // use_rom and use_save check the file instead.
     input.onchange = function () {
         const file = input.files[0];
         if (!file) return;
@@ -172,8 +173,8 @@ void RomLauncher::_ready() {
     set_process_unhandled_input(true);
 }
 
-void RomLauncher::pick_in_page(const char* kind, const char* accept) {
-    std::string call = std::string(OpenDialogJs) + "('" + kind + "', '" + accept + "');";
+void RomLauncher::pick_in_page(const char* kind) {
+    std::string call = std::string(OpenDialogJs) + "('" + kind + "');";
     JavaScriptBridge::get_singleton()->eval(String::utf8(call.c_str()));
 }
 
@@ -181,14 +182,14 @@ void RomLauncher::open_dialog() {
     if (dialog_)
         dialog_->popup_file_dialog();
     else
-        pick_in_page("rom", ".gba,.agb,.bin");
+        pick_in_page("rom");
 }
 
 void RomLauncher::open_save_dialog() {
     if (save_dialog_)
         save_dialog_->popup_file_dialog();
     else
-        pick_in_page("save", ".sav,.srm");
+        pick_in_page("save");
 }
 
 void RomLauncher::on_file_selected(const String& path) {
