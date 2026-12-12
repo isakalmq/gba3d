@@ -42,7 +42,8 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
   `DISABLE_THREADING`. The host (`host/gbahost.c`) and the bridge are unchanged.
 - `client/src/rom_launcher.*` (RomLauncher, also the start screen of a desktop release): when the client runs in a browser
   (`OS.has_feature("web")`) and has no `--rom`, `Gba3dMain` shows it first. The ROM comes
-  from an `<input type=file>` opened through `JavaScriptBridge` (sent back as base64) or
+  from an `<input type=file>` opened through `JavaScriptBridge` (sent back as base64; it has no
+  `accept` filter, because iOS Safari knows no file type for `.gba` and greys ROMs out) or
   from a file dropped on the page (`Window.files_dropped`). Its header's game code is
   checked against the game data, then it is stored as `user://rom.gba`, and the battery
   save is `user://rom.sav`. Picking a different ROM starts without the old save.

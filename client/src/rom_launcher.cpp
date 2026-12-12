@@ -37,7 +37,8 @@ const char* OpenDialogJs = R"JS(
 (function () {
     const input = document.createElement('input');
     input.type = 'file';
-    input.accept = '.gba,.agb,.bin';
+    // No accept filter: iOS Safari has no file type for .gba and greys every ROM out.
+    // use_rom checks the header instead.
     input.onchange = function () {
         const file = input.files[0];
         if (!file) return;
