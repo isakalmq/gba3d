@@ -50,6 +50,7 @@ private:
     void continue_saved();
     void pick_in_page(const char* kind);
     void on_js_file(const godot::Array& args);
+    void on_js_status(const godot::Array& args);
     void on_files_dropped(const godot::PackedStringArray& files);
     void on_file_selected(const godot::String& path);
     void on_save_selected(const godot::String& path);
@@ -67,7 +68,7 @@ private:
     godot::FileDialog* save_dialog_ = nullptr;
     godot::FileDialog* export_dialog_ = nullptr;
     godot::PackedByteArray pending_save_;  // a picked save, written over rom.sav at the start
-    godot::Ref<godot::JavaScriptObject> js_callback_;
+    godot::Ref<godot::JavaScriptObject> js_callback_, js_status_;
     bool web_ = false;
     bool started_ = false;
     double since_check_ = 0;

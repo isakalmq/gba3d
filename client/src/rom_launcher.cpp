@@ -1,5 +1,7 @@
 #include "rom_launcher.hpp"
 
+#include <algorithm>
+
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
@@ -32,24 +34,39 @@ std::string global(const char* path) {
 }
 
 /// Opens a file dialog in the page and hands the chosen file to window.gba3dFilePicked as
-/// (kind, name, base64). A page may only open one from a user's click: Godot runs this a
-/// moment after the click, inside the browser's grace period for it.
+/// (kind, name, base64), telling window.gba3dFileStatus how it goes. A page may only open one
+/// from a user's click: Godot runs this a moment after the click, inside the browser's grace
+/// period. The input is put in the page while it's open: iOS Safari doesn't always report a
+/// choice made in an input that isn't in the document.
 const char* OpenDialogJs = R"JS(
 (function (kind) {
+    const status = (text) => { if (window.gba3dFileStatus) window.gba3dFileStatus(text); };
     const input = document.createElement('input');
     input.type = 'file';
-    // No accept filter: iOS Safari has no file type for .gba or .sav and greys them out.
+    // No accept filter: iOS has no file type for .gba or .sav and greys them out.
     // use_rom and use_save check the file instead.
-    input.onchange = function () {
-        const file = input.files[0];
+    input.style.display = 'none';
+    document.body.appendChild(input);
+    let done = false;
+    const picked = function () {
+        if (done) return;
+        const file = input.files && input.files[0];
         if (!file) return;
+        done = true;
+        input.remove();
+        status('Reading ' + file.name + ' (' + (file.size / 1048576).toFixed(1) + ' MB)...');
         const reader = new FileReader();
         reader.onload = function () {
             const url = reader.result;
-            window.gba3dFilePicked(kind, file.name, url.substring(url.indexOf(',') + 1));
+            status('Read ' + file.name + ', checking it...');
+            // let the status show before the (synchronous) check and store
+            setTimeout(() => window.gba3dFilePicked(kind, file.name, url.substring(url.indexOf(',') + 1)), 50);
         };
+        reader.onerror = function () { status('Could not read ' + file.name + ': ' + reader.error); };
         reader.readAsDataURL(file);
     };
+    input.addEventListener('change', picked);
+    input.addEventListener('input', picked);
     input.click();
 })
 )JS";
@@ -86,6 +103,7 @@ void RomLauncher::_bind_methods() {
     ClassDB::bind_method(D_METHOD("_download_save"), &RomLauncher::download_save);
     ClassDB::bind_method(D_METHOD("_continue_saved"), &RomLauncher::continue_saved);
     ClassDB::bind_method(D_METHOD("_on_js_file", "args"), &RomLauncher::on_js_file);
+    ClassDB::bind_method(D_METHOD("_on_js_status", "args"), &RomLauncher::on_js_status);
     ClassDB::bind_method(D_METHOD("_on_files_dropped", "files"), &RomLauncher::on_files_dropped);
     ClassDB::bind_method(D_METHOD("_on_file_selected", "path"), &RomLauncher::on_file_selected);
     ClassDB::bind_method(D_METHOD("_on_save_selected", "path"), &RomLauncher::on_save_selected);
@@ -94,7 +112,8 @@ void RomLauncher::_bind_methods() {
 
 void RomLauncher::_ready() {
     web_ = OS::get_singleton()->has_feature("web");
-    set_custom_minimum_size(Vector2(520, 0));
+    // narrower on a phone held upright
+    set_custom_minimum_size(Vector2(std::min(520.f, get_viewport()->get_visible_rect().size.x - 32), 0));
     set_h_grow_direction(GROW_DIRECTION_BOTH);
     set_v_grow_direction(GROW_DIRECTION_BOTH);
     set_anchors_and_offsets_preset(PRESET_CENTER);
@@ -141,7 +160,11 @@ void RomLauncher::_ready() {
         auto* js = JavaScriptBridge::get_singleton();
         js_callback_ = js->create_callback(Callable(this, "_on_js_file"));
         Ref<JavaScriptObject> window = js->get_interface("window");
-        if (window.is_valid()) window->set("gba3dFilePicked", js_callback_);
+        js_status_ = js->create_callback(Callable(this, "_on_js_status"));
+        if (window.is_valid()) {
+            window->set("gba3dFilePicked", js_callback_);
+            window->set("gba3dFileStatus", js_status_);
+        }
     } else {
         dialog_ = memnew(FileDialog);
         dialog_->set_file_mode(FileDialog::FILE_MODE_OPEN_FILE);
@@ -201,6 +224,13 @@ void RomLauncher::on_save_selected(const String& path) {
 }
 
 void RomLauncher::continue_saved() { start(); }
+
+void RomLauncher::on_js_status(const Array& args) {
+    if (args.size() < 1 || started_) return;
+    String text = args[0];
+    status_->set_text(text);
+    UtilityFunctions::print(text);
+}
 
 void RomLauncher::on_js_file(const Array& args) {
     if (args.size() < 3) return;
@@ -311,6 +341,7 @@ void RomLauncher::start() {
         return;
     }
     started_ = true;
+    UtilityFunctions::print("starting the game from ", String::utf8(rom_path().c_str()));
     set_visible(false);
     std::error_code ec;
     save_time_ = std::filesystem::last_write_time(save_path(), ec);
