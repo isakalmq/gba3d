@@ -17,6 +17,6 @@ void vertex() {
 
 void fragment() {
 	vec3 c = texture(ground_colours, ground_uv(world_pos)).rgb;
-	ALBEDO = to_linear(clamp(ground_detail(c, world_pos), 0.0, 1.0));
+	ALBEDO = to_linear(clamp(ground_detail(c, world_pos, NORMAL, mat3(VIEW_MATRIX)), 0.0, 1.0));
 	ROUGHNESS = 1.0;
 }
