@@ -1,5 +1,5 @@
-# Builds and tests every pull request and push to main, and publishes the web build to
-# GitHub Pages from main (docs/ci.md).
+# Builds and tests every pull request and push to main, publishes the web build to GitHub
+# Pages from main, and makes a GitHub Release from every v* tag (docs/ci.md).
 #
 # The ROM is built from the pret decomp for the tests only. It is never cached, uploaded or
 # exported: tools/check_no_rom.py checks everything before it is uploaded.
@@ -9,6 +9,7 @@ on:
   pull_request:
   push:
     branches: [main]
+    tags: ["v*"]
   workflow_dispatch:
 
 concurrency:
@@ -20,7 +21,7 @@ permissions:
 
 jobs:
   test:
-    name: Tests, desktop client and smoke run
+    name: Tests and the desktop build
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     steps:
@@ -55,7 +56,7 @@ jobs:
         with:
           path: |
             build/native
-            build/client
+            build/desktop-client
           key: native-${{ hashFiles('native/CMakeLists.txt', 'native/tests/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-${{ github.sha }}
           restore-keys: native-${{ hashFiles('native/CMakeLists.txt', 'native/tests/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-
 
@@ -69,22 +70,37 @@ jobs:
           key: import-${{ hashFiles('godot/project.godot', 'godot/assets/**') }}
           restore-keys: import-
 
-      - name: Build the client and import assets
-        run: make godot GODOT=godot
+      # The client with mGBA built in, the asset import, and Godot's Linux export into build/linux.
+      - name: Build the desktop release
+        run: make desktop GODOT=godot
 
-      # Boots the client from the RunningShoes savestate (Littleroot, overworld) in the 3D
-      # view for 300 frames and checks it exits cleanly with a picture on screen.
+      # Boots the exported game from the RunningShoes savestate (Littleroot, overworld) in the
+      # 3D view for 300 frames and checks it exits cleanly with a picture on screen.
       - name: Smoke run
         run: |
           state="$(ls build/rom-states/*/RunningShoes.ss1 | head -1)"
           cp "$state" "$RUNNER_TEMP/smoke.ss1"
-          xvfb-run -a godot --rendering-driver opengl3 --path godot -- \
+          xvfb-run -a build/linux/gba3d.x86_64 --rendering-driver opengl3 -- \
             --rom "$PWD/build/emerald.gba" --state "$RUNNER_TEMP/smoke.ss1" --3d \
             --frames 300 --screenshot "$RUNNER_TEMP/smoke.png"
           python3 -I -c 'import sys; from PIL import Image
           lo, hi = zip(*Image.open(sys.argv[1]).convert("RGB").getextrema())
           print("smoke screenshot channel ranges:", lo, hi)
           sys.exit(0 if max(hi) - min(lo) > 32 else "the smoke screenshot is blank")' "$RUNNER_TEMP/smoke.png"
+
+      - name: Package the desktop build
+        run: |
+          mkdir -p "$RUNNER_TEMP/dist/gba3d"
+          cp build/linux/gba3d.x86_64 build/linux/gba3d.pck build/linux/libgba3d_client.so "$RUNNER_TEMP/dist/gba3d/"
+          python3 -I tools/check_no_rom.py "$RUNNER_TEMP/dist"
+          tar -C "$RUNNER_TEMP/dist" -czf "$RUNNER_TEMP/gba3d-linux-x86_64.tar.gz" gba3d
+
+      - name: Upload the desktop build
+        uses: actions/upload-artifact@v4
+        with:
+          name: gba3d-linux-x86_64
+          path: ${{ runner.temp }}/gba3d-linux-x86_64.tar.gz
+          retention-days: 7
 
   web:
     name: Web build
@@ -155,3 +171,30 @@ jobs:
     steps:
       - id: deploy
         uses: actions/deploy-pages@v4
+
+  release:
+    name: GitHub Release
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [test, web]
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/download-artifact@v4
+        with:
+          path: ${{ runner.temp }}/artifacts
+
+      - name: Check and publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          dist="$RUNNER_TEMP/dist"
+          mkdir -p "$dist"
+          (cd "$RUNNER_TEMP/artifacts/gba3d-web" && zip -qr "$dist/gba3d-web.zip" .)
+          cp "$RUNNER_TEMP/artifacts/gba3d-linux-x86_64/gba3d-linux-x86_64.tar.gz" "$dist/"
+          mkdir -p "$RUNNER_TEMP/unpacked" && tar -C "$RUNNER_TEMP/unpacked" -xzf "$dist/gba3d-linux-x86_64.tar.gz"
+          python3 -I tools/check_no_rom.py "$dist" "$RUNNER_TEMP/unpacked"
+          gh release create "$GITHUB_REF_NAME" "$dist"/* --repo "$GITHUB_REPOSITORY" --title "gba3d $GITHUB_REF_NAME" \
+            --generate-notes --notes "Bring your own Pokémon Emerald (US) ROM: it is not included. The web build is also at https://isakalmq.github.io/gba3d/."

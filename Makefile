@@ -47,12 +47,24 @@ web: web-client
 	mkdir -p build/web
 	$(GODOT) --headless --path godot --export-release Web ../build/web/index.html
 
+# The desktop release for Linux x86_64 (docs/ci.md): the client with mGBA built from source and
+# linked in (no libmgba needed to run it), then Godot's Linux export into build/linux. Needs
+# Godot's 4.7.2 Linux export templates. Without --rom it starts on a screen to pick the ROM.
+desktop-client:
+	cmake -S client -B build/desktop-client -G Ninja -DCMAKE_BUILD_TYPE=Release -DGBA3D_BUNDLED_MGBA=ON
+	cmake --build build/desktop-client
+
+desktop: desktop-client
+	$(GODOT) --headless --path godot --import || $(GODOT) --headless --path godot --import
+	mkdir -p build/linux
+	$(GODOT) --headless --path godot --export-release Linux ../build/linux/gba3d.x86_64
+
 # Static map viewer site (no emulator): make maps ROM=emerald.gba  ->  build/maps/index.html
 # Without ROM= it builds a demo from a tiny fake ROM. MAPS=NAME,GROUP.NUM limits the maps.
 maps:
 	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) --out build/maps
 
 clean:
-	rm -rf build/native build/client build/web-client build/web godot/bin
+	rm -rf build/native build/client build/web-client build/web build/desktop-client build/linux godot/bin
 
-.PHONY: all rom test client web-client web godot maps clean
+.PHONY: all rom test client web-client web desktop-client desktop godot maps clean
