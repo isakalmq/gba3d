@@ -11,6 +11,7 @@
 #include "nlohmann/json.hpp"
 #include "ledges.hpp"
 #include "objects.hpp"
+#include "tiles.hpp"
 #include "rom.hpp"
 #include "support.hpp"
 #include "text.hpp"
@@ -194,6 +195,32 @@ TEST_CASE("ledge shapes turn with the ledge") {
     }
 }
 
+TEST_CASE("the tile table gives behaviors their classes by the game's names") {
+    const Data& d = bpee();
+    const Tiles& t = Tiles::of(d);
+    CHECK(t.metatiles_in_primary == 512);
+    CHECK(t.metatiles_total == 1024);
+    CHECK(t.of_behavior(d.behavior("MB_ANIMATED_DOOR")) == TileClass::Door);
+    CHECK(t.of_behavior(d.behavior("MB_INDOOR_ENCOUNTER")) == TileClass::None);   // "DOOR" in its name, but no door
+    CHECK(t.of_behavior(d.behavior("MB_SOUTH_ARROW_WARP")) == TileClass::Warp);
+    CHECK(t.of_behavior(d.behavior("MB_TALL_GRASS")) == TileClass::TallGrass);
+    CHECK(t.of_behavior(d.behavior("MB_SHORT_GRASS")) == TileClass::None);   // no encounters
+    CHECK(t.of_behavior(d.behavior("MB_WATERFALL")) == TileClass::Waterfall);
+    CHECK(t.of_behavior(d.behavior("MB_JUMP_WEST")) == TileClass::Ledge);
+    CHECK(t.ledge_facing(d.behavior("MB_JUMP_WEST")) == Dir::West);
+    CHECK(t.of_behavior(d.behavior("MB_JUMP_NORTHEAST")) == TileClass::LedgeCorner);
+    CHECK(t.ledge_facing(d.behavior("MB_JUMP_NORTHEAST")) == Dir::East);
+    CHECK(t.grass_tuft(0x001, "gTileset_General", "gTileset_Petalburg"));
+    CHECK_FALSE(t.grass_tuft(0x001, "gTileset_Building", "gTileset_Petalburg"));
+    // a class or a behavior the table doesn't know doesn't parse
+    CHECK_THROWS(Tiles::parse(R"({"metatiles": {"primary": 512, "total": 1024}, "behaviors": {"MB_TALL_GRASS": "lava"}})", d));
+    CHECK_THROWS(Tiles::parse(R"({"metatiles": {"primary": 512, "total": 1024}, "behaviors": {"MB_NO_SUCH": "door"}})", d));
+    // every encounter behavior with grass in its name, the old guess, is tall grass
+    for (int b : d.encounter)
+        if (!d.surfable.contains(b) && d.mb_names.at(b).find("GRASS") != std::string::npos)
+            CHECK(t.of_behavior(b) == TileClass::TallGrass);
+}
+
 TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
     const ObjectMap& objects = ObjectMap::of(bpee());
     for (const char* t : {"tree", "flowers", "sign", "house.littleroot", "lab.birch", "house.oldale", "pokemon_center", "poke_mart"}) {
@@ -207,8 +234,8 @@ TEST_CASE("the object tables parse, and every type they map to is in the catalog
     CHECK_FALSE(objects.type("unknown")->identified);
     CHECK(objects.type("pokemon_center")->identified);
     // a table naming a type the catalogue lacks doesn't parse
-    CHECK_THROWS(ObjectMap::parse(object_types_json, R"({"patterns": [{"type": "spaceship", "primary": "gTileset_General", "rows": ["003"]}]})"));
-    CHECK_THROWS(ObjectMap::parse(object_types_json, R"({"patterns": [], "overrides": [{"map": "X", "use": "spaceship"}]})"));
+    CHECK_THROWS(ObjectMap::parse(object_types_json, R"({"patterns": [{"type": "spaceship", "primary": "gTileset_General", "rows": ["003"]}]})", 512));
+    CHECK_THROWS(ObjectMap::parse(object_types_json, R"({"patterns": [], "overrides": [{"map": "X", "use": "spaceship"}]})", 512));
 }
 
 TEST_CASE("objects are found by their whole block of metatiles; a part alone is a fragment") {
@@ -247,7 +274,8 @@ TEST_CASE("a location override draws another type, at one map or one place on it
       "patterns": [{"type": "sign", "primary": "gTileset_General", "rows": ["003"]},
                    {"type": "flowers", "primary": "gTileset_General", "rows": ["004"]}],
       "overrides": [{"map": "HERE", "at": [2, 0], "use": "unknown"},
-                    {"map": "HERE", "type": "sign", "use": "unknown.plant"}]})");
+                    {"map": "HERE", "type": "sign", "use": "unknown.plant"}]})",
+                                    Tiles::of(bpee()).metatiles_in_primary);
     auto here = objects.find(g, "HERE");
     CHECK(object_at(here, 2, 0)->type == "unknown");        // the place's override comes first
     CHECK(object_at(here, 2, 2)->type == "unknown.plant");  // then the map's, for signs

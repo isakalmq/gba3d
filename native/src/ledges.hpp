@@ -2,11 +2,11 @@
 // and which piece of the ridge it is (a straight run, an end, a corner).
 //
 // The game itself only knows behaviors: a tile you can jump over in one direction
-// (MB_JUMP_SOUTH, ...), and the outside corners of a ledge (MB_JUMP_SOUTHEAST, ...), which
-// look like ledges but can't be jumped. Inside corners, where a ridge turns back on the high
-// side, are plain blocked tiles (Route 101's 0x06E). Their shape is read from the tiles
-// around them, so none of this needs a tileset's metatile ids, and other games with the same
-// behaviors work the same way.
+// (Emerald's MB_JUMP_SOUTH, ...), and the outside corners of a ledge (MB_JUMP_SOUTHEAST,
+// ...), which look like ledges but can't be jumped; the game's tiles_<game>.json says which
+// behaviors are which (TileClass::Ledge, LedgeCorner). Inside corners, where a ridge turns
+// back on the high side, are plain blocked tiles (Route 101's 0x06E). Their shape is read
+// from the tiles around them, so none of this needs a tileset's metatile ids.
 //
 // On the GBA the ridge runs through a ledge tile on the side it drops to (the lower half of
 // a south ledge), with the high ground behind it. Each piece's ridge reaches its tile's edge

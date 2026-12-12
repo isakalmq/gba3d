@@ -16,12 +16,15 @@ from __future__ import annotations
 
 import argparse
 import json
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))
+import rom as R  # noqa: E402  (the game's tile table: where the secondary tileset's ids start)
 
 DATA = Path(__file__).resolve().parents[2] / "native" / "data"
 TYPES_JSON = DATA / "object_types.json"
 OBJECTS_JSON = DATA / "objects_bpee.json"
-METATILES_IN_PRIMARY = 0x200
 
 
 def cell_ids(cell: str) -> list[int]:
@@ -47,7 +50,7 @@ class ObjectTable:
             for row in p["rows"]:
                 for cell in row.split():
                     for mid in cell_ids(cell):
-                        ts = p.get("primary") if mid < METATILES_IN_PRIMARY else p.get("secondary")
+                        ts = p.get("primary") if mid < R.METATILES_IN_PRIMARY else p.get("secondary")
                         if not ts:
                             raise ValueError(f'pattern {p["type"]}: name the tileset of {mid:#05x}')
                         self.parts.setdefault(ts, {}).setdefault(mid, p["type"])
@@ -104,7 +107,7 @@ def seed(root: Path, table: ObjectTable) -> int:
                 mid = m.metatile(x, y)
                 ts = pri if mid < R.METATILES_IN_PRIMARY else sec
                 beh = maps.data.behavior_names.get(m.behavior(x, y), "")
-                if beh == "MB_WATERFALL" or table.of_metatile(ts, mid):
+                if maps.data.tile_classes.get(beh) == "waterfall" or table.of_metatile(ts, mid):
                     continue
                 if any(p.startswith(ST.CLIFF_ROLES) for p in (g.roles[y * m.width + x] or "").split("+")):
                     continue

@@ -1,0 +1,64 @@
+#include "tiles.hpp"
+
+#include <stdexcept>
+
+#include "game_data.hpp"
+#include "nlohmann/json.hpp"
+
+namespace emerald {
+
+namespace {
+struct Named {
+    const char* name;
+    TileClass cls;
+    Dir facing;
+};
+constexpr Named Classes[] = {
+    {"door", TileClass::Door, Dir::None},           {"warp", TileClass::Warp, Dir::None},
+    {"tall_grass", TileClass::TallGrass, Dir::None}, {"waterfall", TileClass::Waterfall, Dir::None},
+    {"ledge_s", TileClass::Ledge, Dir::South},       {"ledge_n", TileClass::Ledge, Dir::North},
+    {"ledge_e", TileClass::Ledge, Dir::East},        {"ledge_w", TileClass::Ledge, Dir::West},
+    // an outside corner faces the drop whose ccw is the other (ledges.hpp)
+    {"ledge_se", TileClass::LedgeCorner, Dir::South}, {"ledge_ne", TileClass::LedgeCorner, Dir::East},
+    {"ledge_nw", TileClass::LedgeCorner, Dir::North}, {"ledge_sw", TileClass::LedgeCorner, Dir::West},
+};
+}  // namespace
+
+Tiles Tiles::parse(std::string_view text, const Data& d) {
+    auto root = nlohmann::json::parse(text.begin(), text.end());
+    Tiles t;
+    const auto& mt = root.at("metatiles");
+    t.metatiles_in_primary = mt.at("primary").get<int>();
+    t.metatiles_total = mt.at("total").get<int>();
+    if (t.metatiles_in_primary <= 0 || t.metatiles_total <= t.metatiles_in_primary)
+        throw std::runtime_error("tiles: bad metatile counts");
+    for (const auto& [beh, v] : root.at("behaviors").items()) {
+        auto cls = v.get<std::string>();
+        const Named* named = nullptr;
+        for (const auto& n : Classes)
+            if (cls == n.name) named = &n;
+        if (!named) throw std::runtime_error("tiles: unknown class " + cls + " for " + beh);
+        auto it = d.mb.find(beh);
+        if (it == d.mb.end()) throw std::runtime_error("tiles: unknown behavior " + beh);
+        if (it->second < 0 || it->second >= 256) throw std::runtime_error("tiles: behavior out of range " + beh);
+        t.classes_[it->second] = named->cls;
+        t.facing_[it->second] = named->facing;
+    }
+    if (auto tufts = root.find("grass_tufts"); tufts != root.end())
+        for (const auto& [ts, ids] : tufts->items())
+            for (const auto& id : ids) t.tufts_[ts].insert(std::stoi(id.get<std::string>(), nullptr, 16));
+    return t;
+}
+
+const Tiles& Tiles::of(const Data& d) {
+    // Emerald is the one game so far; another game brings its own tiles_<game>.json
+    static const Tiles emerald = parse(bpee_tiles_json, d);
+    return emerald;
+}
+
+bool Tiles::grass_tuft(int mt, const std::string& primary, const std::string& secondary) const {
+    auto it = tufts_.find(mt < metatiles_in_primary ? primary : secondary);
+    return it != tufts_.end() && it->second.contains(mt);
+}
+
+}  // namespace emerald

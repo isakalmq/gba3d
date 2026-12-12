@@ -6,9 +6,13 @@ from __future__ import annotations
 import re
 import struct
 from functools import lru_cache
+import sys
 from pathlib import Path
 
-METATILES_IN_PRIMARY = 512
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))
+from rom import METATILES_IN_PRIMARY  # noqa: E402  (the game's tile table)
+
+TILES_IN_PRIMARY = 512   # 8x8 tiles a primary tileset holds (NUM_TILES_IN_PRIMARY)
 
 
 class TileGraphics:
@@ -66,8 +70,8 @@ class TileGraphics:
                     continue
                 e = metas[k]
                 t, hf, vf, pal = e & 0x3FF, e >> 10 & 1, e >> 11 & 1, pals[e >> 12]
-                tile = p_tiles[t] if t < METATILES_IN_PRIMARY else (s_tiles[t - METATILES_IN_PRIMARY]
-                                                                      if t - METATILES_IN_PRIMARY < len(s_tiles) else None)
+                tile = p_tiles[t] if t < TILES_IN_PRIMARY else (s_tiles[t - TILES_IN_PRIMARY]
+                                                                  if t - TILES_IN_PRIMARY < len(s_tiles) else None)
                 if tile is None:
                     continue
                 for y in range(8):
