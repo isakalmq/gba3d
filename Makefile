@@ -43,9 +43,11 @@ web-client:
 	# ninja, not `cmake --build`: emsdk's PATH has a cmake/ folder that make would try to run
 	ninja -C build/web-client
 
+# WEB_PRESET="Web preview" exports a PR preview (docs/ci.md), whose saves are kept apart.
+WEB_PRESET ?= Web
 web: web-client
 	mkdir -p build/web
-	$(GODOT) --headless --path godot --export-release Web ../build/web/index.html
+	$(GODOT) --headless --path godot --export-release "$(WEB_PRESET)" ../build/web/index.html
 
 # The desktop release for Linux x86_64 (docs/ci.md): the client with mGBA built from source and
 # linked in (no libmgba needed to run it), then Godot's Linux export into build/linux. Needs

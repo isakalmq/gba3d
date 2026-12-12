@@ -20,6 +20,7 @@
 #include "save_info_window.hpp"
 #include "start_menu.hpp"
 #include "rom_launcher.hpp"
+#include "touch_controls.hpp"
 #include "world_view_3d.hpp"
 
 using namespace godot;
@@ -42,6 +43,7 @@ void initialize(ModuleInitializationLevel level) {
     GDREGISTER_RUNTIME_CLASS(gba3d::BattleTransitionOverlay);
     GDREGISTER_RUNTIME_CLASS(gba3d::CharacterModel);
     GDREGISTER_RUNTIME_CLASS(gba3d::WorldView3D);
+    GDREGISTER_RUNTIME_CLASS(gba3d::TouchControls);
     GDREGISTER_RUNTIME_CLASS(gba3d::RomLauncher);
     GDREGISTER_RUNTIME_CLASS(gba3d::MapRenderer);
     GDREGISTER_RUNTIME_CLASS(gba3d::Gba3dMain);

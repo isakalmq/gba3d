@@ -14,6 +14,7 @@
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/node.hpp>
 
+#include "button_input.hpp"
 #include "game_audio.hpp"
 #include "heights.hpp"
 #include "host.hpp"
@@ -65,8 +66,8 @@ public:
     /// --debug). Off by default, so they stay out of screenshots and recordings.
     bool debug_overlays = false;
     std::string state_path;
-    /// Buttons held by a script (see Main --intents "hold:..."), on top of the keyboard.
-    uint32_t script_keys = 0;
+    /// The player's buttons (keyboard, gamepads, touch, script), passed to the game as raw input.
+    ButtonInput input;
     /// How the game's windows look (from the game's data).
     WindowStyles windows;
     /// The window frame to draw with instead of the player's FRAME option (from 0).

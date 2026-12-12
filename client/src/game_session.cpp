@@ -7,7 +7,6 @@
 
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/image.hpp>
-#include <godot_cpp/classes/input.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/window.hpp>
@@ -18,7 +17,6 @@
 #include "intents.hpp"
 
 using namespace godot;
-namespace keys = emerald::keys;
 
 namespace gba3d {
 
@@ -34,21 +32,6 @@ std::vector<uint8_t> read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     if (!f) throw std::runtime_error("can't read " + path);
     return {std::istreambuf_iterator<char>(f), {}};
-}
-
-const std::pair<Key, uint32_t> KeyMap[] = {
-    {KEY_UP, keys::Up},   {KEY_DOWN, keys::Down},       {KEY_LEFT, keys::Left},       {KEY_RIGHT, keys::Right},
-    {KEY_Z, keys::A},     {KEY_X, keys::B},             {KEY_ENTER, keys::Start},     {KEY_BACKSPACE, keys::Select},
-    {KEY_A, keys::L},     {KEY_S, keys::R},
-};
-
-/// Raw buttons from the keyboard, passed straight to the game.
-uint32_t read_raw_keys() {
-    uint32_t k = 0;
-    auto* input = Input::get_singleton();
-    for (auto [key, bit] : KeyMap)
-        if (input->is_physical_key_pressed(key)) k |= bit;
-    return k;
 }
 
 }  // namespace
@@ -120,7 +103,7 @@ void GameSession::add_event(std::string e) {
 
 void GameSession::_physics_process(double) {
     if (!host_ || !error_.empty()) return;
-    uint32_t raw = (get_window()->has_focus() ? read_raw_keys() : 0) | script_keys;
+    uint32_t raw = input.held(get_window()->has_focus());
     // An exception must not leave this callback: Godot can't unwind through it and would
     // abort. The bridge throws on a read it can't make (MemoryError) or data it lacks; the
     // game can't go on from there, so stop stepping and let the client say why.

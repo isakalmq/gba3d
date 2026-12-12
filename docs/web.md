@@ -42,7 +42,8 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
   `DISABLE_THREADING`. The host (`host/gbahost.c`) and the bridge are unchanged.
 - `client/src/rom_launcher.*` (RomLauncher, also the start screen of a desktop release): when the client runs in a browser
   (`OS.has_feature("web")`) and has no `--rom`, `Gba3dMain` shows it first. The ROM comes
-  from an `<input type=file>` opened through `JavaScriptBridge` (sent back as base64) or
+  from an `<input type=file>` opened through `JavaScriptBridge` (sent back as base64; it has no
+  `accept` filter, because iOS Safari knows no file type for `.gba` and greys ROMs out) or
   from a file dropped on the page (`Window.files_dropped`). Its header's game code is
   checked against the game data, then it is stored as `user://rom.gba`, and the battery
   save is `user://rom.sav`. Picking a different ROM starts without the old save.
@@ -50,6 +51,19 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
   when its own `FileAccess` closes a written file. mGBA writes the save with plain file
   calls, so RomLauncher checks the save's modification time every second and, when it
   changes, writes and closes `user://.sync` to make Godot flush.
+
+## Phones and tablets
+
+On a touch screen the client shows the GBA's buttons on screen and lays itself out for the
+screen's shape (`TouchControls`, see `docs/godot-client.md`, "Input"). Gamepads work through
+the browser's Gamepad API. The canvas is in device pixels, so on the web the window's content
+scale is the screen's devicePixelRatio: the UI is laid out in CSS pixels (the launcher's
+text would be unreadable otherwise), and the 3D view renders at that resolution too. The
+page must be served over HTTPS (or localhost) for a phone to run it.
+
+A phone has no developer tools, so PR previews (the "Web preview" preset) put the console on
+the page: a "log" button in the top right, and the log opens by itself on an error (it is the
+preset's `html/head_include`). The launcher also shows each step of loading a ROM.
 
 ## Gotchas found on the way
 
@@ -78,8 +92,8 @@ build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin i
   textures or web-specific import settings would help most.
 - No way yet to download or upload the battery save, or to use savestates (F5/F9 write
   next to the ROM in `user://`, which is not flushed to IndexedDB).
-- No touch controls; keyboard only.
 - Sound plays through Godot's mixer in Stream mode (Web Audio samples can't be fed by a
   generator); with no audio thread it mixes between frames, so its buffer is 0.25 s rather
-  than the desktop's 0.1 s. A browser starts it only after the first click or key press.
-- Not tested on Firefox, Safari or a phone.
+  than the desktop's 0.1 s. A browser starts it only after the first click, touch or key press.
+- Not tested on Firefox, Safari or a real phone (touch was checked in Chromium's phone
+  emulation only).
