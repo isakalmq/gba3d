@@ -1099,7 +1099,7 @@ TEST_CASE("objects: Oldale's buildings") {
 
 TEST_CASE("objects: Route 104's stairs down to the beach") {
     // data/layouts/Route104/map.bin: two flights in the cliff above the beach, each metatile
-    // 0x0AF (the left end) then 0x0CF, at (16, 54) and (28, 70)
+    // 0x0AF (the left end, with the cliff's shadow on it) then 0x0CF, at (16, 54) and (28, 70)
     RomImage rom = rom_image();
     Data d = Data::parse(bpee_json);
     GridReader reader(d);
@@ -1109,18 +1109,14 @@ TEST_CASE("objects: Route 104's stairs down to the beach") {
     auto g = reader.load(rom, id.first, id.second);
     REQUIRE(g);
     const ObjectMap& map = ObjectMap::of(d);
-    auto objects = map.find(*g, "ROUTE104");
-    auto left = of_type(objects, "stairs_left"), steps = of_type(objects, "stairs");
-    REQUIRE(left.size() == 2);
-    REQUIRE(steps.size() == 2);
-    for (auto [x, y] : {std::pair{16, 54}, std::pair{28, 70}}) {
+    auto steps = of_type(map.find(*g, "ROUTE104"), "stairs");
+    REQUIRE(steps.size() == 4);
+    for (auto [x, y] : {std::pair{16, 54}, std::pair{17, 54}, std::pair{28, 70}, std::pair{29, 70}}) {
         CAPTURE(x);
-        CHECK(std::count_if(left.begin(), left.end(), [&](auto& o) { return o.covers(x, y) && o.width == 1 && o.height == 1; }) == 1);
-        CHECK(std::count_if(steps.begin(), steps.end(), [&](auto& o) { return o.covers(x + 1, y) && o.width == 1 && o.height == 1; }) == 1);
+        CHECK(std::count_if(steps.begin(), steps.end(), [&](auto& o) { return o.covers(x, y) && o.width == 1 && o.height == 1; }) == 1);
     }
     // people stand halfway up them
     CHECK(map.type("stairs")->stand_height == doctest::Approx(0.5f));
-    CHECK(map.type("stairs_left")->stand_height == doctest::Approx(0.5f));
 }
 
 TEST_CASE("the Pokémon Center has its own room") {

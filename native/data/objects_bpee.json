@@ -29,17 +29,10 @@
    ]
   },
   {
-   "type": "stairs_left",
-   "primary": "gTileset_General",
-   "rows": [
-    "0af"
-   ]
-  },
-  {
    "type": "stairs",
    "primary": "gTileset_General",
    "rows": [
-    "0cf"
+    "0af|0cf"
    ]
   },
   {
