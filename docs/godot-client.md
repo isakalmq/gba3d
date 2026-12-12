@@ -23,6 +23,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/presentation.*   shared visual state: interpolated positions between tiles
   src/map_view_2d.*    the simple 2D view (also used as the minimap)
   src/world_view_3d.*  the optional 3D layer (WorldView3D: Godot has a World3D of its own)
+  src/map_renderer.*   renders maps offline with WorldView3D for the map viewer (--render-maps)
   src/character_model.*  an animated character (Idle / Walk / Run): the player and NPCs
   src/characters.*     which character model and colours stand in for which GBA sprite
   src/gba_screen.*     the GBA's own screen (side panel; full-size in SCREEN mode)
@@ -114,6 +115,9 @@ Changing maps is drawn the way the GBA shows it:
 To add 3D content, work in `WorldView3D` (`client/src/world_view_3d.cpp`): tiles come from
 the `MapGrid` (rebuilt when `Host::grid_version()` changes, i.e. on map load or a runtime
 tile change), and people come from the Presentation's tracks (`gfx_id` says which character).
+On maps with solved heights the ground, cliffs and mountains are one mesh the bridge's
+`build_terrain` makes from them, drawn with `assets/terrain/terrain.gdshader`
+([height-solver.md](height-solver.md#exported-heights)); other maps use boxes.
 
 ## Dialogue
 
@@ -287,17 +291,20 @@ toward the facing direction. The status panel shows the player's animation (`ani
 
 ## Nature props
 
-`MapFeatures.Find` (bridge) says where trees, flower beds, signs and tall grass are, from
-the metatile ids of the General tileset (the primary tileset of Littleroot and most
-outdoor maps; ids were read off the decomp's tileset data) and from tile behaviors.
-Outside the map the game draws the layout's 2x2 border block, which for most towns is
-forest, so trees are placed there too and the town sits in a forest rather than a void.
+Trees, flower beds, signs and buildings are *objects*: `emerald::ObjectMap` (bridge) finds
+them by their metatiles, and each one gets the model its type names. Both are data
+(`native/data/object_types.json`, `native/data/objects_bpee.json`; see
+[objects.md](objects.md)), including location overrides that draw another type at a map
+or at one place on it. A type without a model yet is a crossed-out crate the size of its
+footprint. Outside the map the game draws the layout's 2x2 border block, which for most
+towns is forest, so trees are found there too and the town sits in a forest rather than a void.
+Tall grass and ledges come from tile behaviors instead (`features::find`).
 
-`WorldView3D` dresses those features with our own models of the General tileset's sprites
-(`assets/overworld/`, built from code by `tools/blender/overworld/`), and grass with models
-from the [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, `assets/kenney_nature/`):
+The models are our own, of the General tileset's sprites (`assets/overworld/`,
+`assets/nature/`, built from code by `tools/blender/`); grass uses models from the
+[Kenney Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, `assets/kenney_nature/`):
 
-| Feature | Model |
+| Object or feature | Model |
 |---|---|
 | tree (2x2 tiles) | `nature/tree` or `nature/tree_b` (picked per tree), between its two trunk tiles, at 0.97 ± 0.05 of its modelled size and any turn |
 | flower bed | `overworld/flowers`, one clump per tile, any turn |
@@ -307,15 +314,15 @@ from the [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, `assets/
 
 Each model's mesh (the first mesh in its GLB) goes into one MultiMesh, so hundreds of trees
 and flowers are a few draw calls, one per material. Rotation, scale and offset come from a
-hash of the tile, so the town looks the same every time.
+hash of the object's bottom-left tile, so the town looks the same every time.
 
-To try other models, drop GLB files into `assets/` and change the model names (paths under
-`assets/`) at the top of the prop section in `client/src/world_view_3d.cpp`.
+To try other models, drop GLB files into `assets/` and change the type's model (paths under
+`assets/`) in `native/data/object_types.json`.
 
 ## Ledges
 
 Ledges (the one-way ridges you can jump down but not climb) come from `native/src/ledges.cpp`,
-which `MapFeatures.Find` calls. It needs only the tiles' behaviors, not a tileset's
+which `features::find` calls. It needs only the tiles' behaviors, not a tileset's
 metatile ids: `MB_JUMP_SOUTH` and the other three are the ridge itself, and
 `MB_JUMP_SOUTHEAST` and the others are its outside corners (they can't be jumped). An
 inside corner, where a ridge turns back around the low ground (Route 101's `0x06E`), is a
@@ -350,14 +357,20 @@ walk around the lower one and jump down it from above.
 ## Buildings
 
 Littleroot's two houses and Professor Birch's lab are models of their own
-(`assets/littleroot/littleroot_house.glb`, `assets/littleroot/birch_lab.glb`); other
-buildings are still boxes. `MapFeatures` finds a building by its whole block of metatiles,
-copied from the decomp's Littleroot layout: `MapFeatures.Buildings` lists the houses' 5x5
-blocks (`HouseDoorRight` for Brendan's, `HouseDoorLeft` for May's, its mirror image) and
-the lab's 7x5 `BirchsLab`. The sign beside each door is an ordinary sign, as in the game,
-so it gets the sign model like any other. `WorldView3D` stands the model on the building rows
-(the top row is roof the player walks behind, as on the GBA), mirrors it for May's house,
-and draws no boxes on the building's tiles.
+(`assets/littleroot/littleroot_house.glb`, `assets/littleroot/birch_lab.glb`), and so are
+Oldale's houses and every town's Pokémon Center and Poké Mart (`assets/overworld`). Other
+buildings are crates until they get a model. They are objects (see [objects.md](objects.md)),
+found by their whole block of metatiles, copied from the decomp's layouts. Their patterns in
+`native/data/objects_bpee.json` are:
+
+- Brendan's 5x5 house, and May's, its mirror image (`mirrored`);
+- the lab's 7x5 block;
+- the 4x4 Pokémon Center and Mart, whose roof row and bottom corners are optional.
+
+The sign beside each door is an ordinary sign, as in the game, so it gets the sign model
+like any other. `WorldView3D` stands the model where its type's `at` says, on the
+building's bottom row (the top row is roof the player walks behind, as on the GBA). It
+mirrors the model for May's house and draws no boxes on the building's tiles.
 
 The model is built entirely from code in Blender (4.5 LTS), so they can be changed and
 rebuilt without editing meshes by hand:

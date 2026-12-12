@@ -22,6 +22,12 @@ namespace gba3d {
 
 namespace {
 
+/// The game's solved tile heights, parsed once.
+const emerald::Heights& game_heights() {
+    static const emerald::Heights heights = emerald::Heights::parse(emerald::bpee_heights_json);
+    return heights;
+}
+
 std::vector<uint8_t> read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     if (!f) throw std::runtime_error("can't read " + path);
@@ -44,6 +50,8 @@ GameSession::~GameSession() {
 }
 
 const emerald::Data& GameSession::data() const { return game_data(); }
+
+const emerald::Heights& GameSession::heights() { return game_heights(); }
 
 std::string GameSession::open(const std::string& rom, const std::string& save, const std::string& state) {
     try {

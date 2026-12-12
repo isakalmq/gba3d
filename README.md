@@ -92,13 +92,16 @@ native/                 the bridge in C++20, built with the host into a static l
   src/                  memory, game data, text, map grid, ledges, map features, GBA video,
                         snapshot reader, controller, events, host loop
   data/bpee.json        symbols and constants from the decomp (tools/gen_emerald_data.py), compiled in
+  data/heights_bpee.json  every outdoor tile's solved height, terrain style and ground colour
+                        (tools/heights/export.py), compiled in; terrain.cpp makes the 3D ground from it
   tests/                doctest tests (make test): libmgba on test ROMs, the GBA screen model, the data,
                         and the real ROM (rom_tests.cpp, from states rom_states reaches by playing
                         a new game with RomPlay)
   third_party/          nlohmann/json, doctest
 client/                 the Godot client in C++ (a GDExtension, make client): views, windows, 3D layer
 godot/                  the Godot 4.7.2 project: scenes, assets, the extension's manifest
-tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid)
+tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid, height roles, solved heights; a tile types pane)
+tools/heights/          height solver: tile heights from metatile roles; export.py writes native/data/heights_bpee.json (docs/height-solver.md)
 tools/build_rom.sh      builds Pokémon Emerald (US) from the pokeemerald decomp (make rom)
 tools/gen_emerald_data.py   regenerates native/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
@@ -121,6 +124,8 @@ disk or serve anywhere, so coding agents can generate pages and take screenshots
 ```bash
 make maps ROM=emerald.gba                       # -> build/maps/index.html (all maps)
 make maps ROM=emerald.gba MAPS=LITTLEROOT_TOWN,0.1
+make maps ROM=emerald.gba OUTDOOR=1              # only outdoor maps (towns, cities, routes, sea, underwater)
+make maps ROM=build/emerald.gba MAPS=ROUTE112 3D=1   # also render them in 3D (needs make client, make godot)
 make maps                                       # demo from a tiny built-in fake ROM
 ```
 
@@ -129,9 +134,33 @@ ledges), elevation, behaviours, metatile id, coordinates and grid; pan, zoom, ho
 details, and a map switcher. A Metatiles mode shows every metatile of the map's tilesets
 (id, behaviour, layer type, how often the map uses it; unused ones are dimmed), and clicking one
 highlights where the map uses it. You can filter to the metatiles the map uses and sort by id, uses or
-behaviour (`?mode=metatiles&used=1&sort=uses&select=1A`). Layers and zoom can be set in the URL for screenshots:
+behaviour (`?mode=metatiles&used=1&sort=uses&select=1A`). The sidebar's metatile search takes ids (`270`, `0x071-07D`) and optionally a tileset name (`fallarbor 270`), highlights them on the map, sheet and tile types list, and lists every other map that uses them, with links (`?find=fallarbor+270`). Ids below 0x200 belong to a map's primary tileset, the rest to its secondary one. A sidebar toggle (`ctx=1`) shows, while you hover a metatile there or in the Tile types mode, one place the map uses it with the 24 tiles around it. Layers and zoom can be set in the URL for screenshots:
 `maps/0_0.html?layers=tiles,walk,coord&zoom=32` (file name is `GROUP_NUM`). Output is derived
-from the ROM, so `build/` is git-ignored. Pure Python standard library; its tests:
+from the ROM, so `build/` is git-ignored.
+
+**3D.** With `--3d` (`3D=1`) the maps are first drawn by the client's own 3D view, the
+same ground, terrain, cliffs and props you see in the game, and a 3D mode on each page
+(`?mode=3d&view=sw`) shows them as the game frames them (from the south, a level tile and
+a one-tile cliff both square, at twice the GBA's size) and in a 2:1 dimetric projection
+from each of four sides, with
+pan, zoom, and the tile under the cursor outlined and described. Nothing runs live: Godot
+renders the images once (`godot --path godot -- --render-maps OUT --rom ROM [--maps A,B]`,
+`client/src/map_renderer.hpp`), from each map's grid as the game lays it out when it loads
+the map (`GridReader::load`, straight from the ROM's map data). People and what map scripts
+change after loading aren't drawn. Rendering needs a display; without one it runs under
+`xvfb-run`. Maps are rendered several at a time (one Godot per CPU, `--jobs`/`JOBS=`), and
+a map whose renders are newer than the ROM, the client library and Godot's assets isn't
+rendered again (`--rerender`/`RERENDER=1` forces it).
+
+It also runs the height solver (`tools/heights`, [docs/height-solver.md](docs/height-solver.md))
+on every map: a Tile types mode (`?mode=types`) lists each metatile on the map by the height
+role it got and where that role came from, the Height role layer colours the map by role, and
+the Height layer shows the solved heights and every constraint the solver had to bend.
+Roles can be picked in the Tile types mode, or category by category and then direction by
+direction in the Classify mode (a map's metatiles, or a whole tileset), and downloaded as an updated role table. The
+heights need scipy (`pip install scipy`); without it the roles still show. `--no-heights`
+skips the solver, `--roles` picks another role table. The viewer itself is pure Python
+standard library; its tests:
 `python3 -m unittest discover -s tools/mapviewer` (`EMERALD_ROM=` adds a real-ROM check).
 
 ## Regenerating the Emerald data
@@ -145,6 +174,12 @@ git clone --depth 1 https://github.com/pret/pokeemerald
 git -C pokeemerald fetch --depth 1 origin symbols && git -C pokeemerald show FETCH_HEAD:pokeemerald.sym > pokeemerald.sym
 python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 ```
+
+The tile heights (`native/data/heights_bpee.json`) come from the same checkout and
+`tools/heights/roles_bpee.json`, `styles_bpee.json` and `grounds_bpee.json`: `python3 tools/heights/export.py pokeemerald` (needs
+scipy; see [docs/height-solver.md](docs/height-solver.md)). What stands on the maps (trees,
+signs, buildings) and the model for each is hand-edited data, `native/data/object_types.json` and
+`native/data/objects_bpee.json` ([docs/objects.md](docs/objects.md)).
 
 The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the
 dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:

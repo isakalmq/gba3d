@@ -2,6 +2,7 @@
 	"enabled_classes": [
 		"Animation",
 		"AnimationPlayer",
+		"ArrayMesh",
 		"BaseMaterial3D",
 		"BoxContainer",
 		"BoxMesh",

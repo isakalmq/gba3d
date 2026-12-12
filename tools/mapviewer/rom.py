@@ -34,6 +34,15 @@ class GameData:
         self.surfable = set(d["surfable_behaviors"])
         self.maps = {tuple(int(p) for p in k.split(".")): v for k, v in d["maps"].items()}
         self.map_sections: list[str] = d["map_sections"]
+        # MapHeader.mapType values the game counts as outdoors (IsMapTypeOutdoors)
+        self.outdoor_map_types = set(d.get("outdoor_map_types", []))
+        self.map_types: dict[str, int] = d.get("map_types", {})
+        # struct Tileset addresses by symbol (gTileset_General); older bpee.json lacks them
+        self._tileset_names = {addr: name for name, addr in d.get("tilesets", {}).items()}
+
+    def tileset_name(self, addr: int) -> str:
+        """A tileset's symbol (gTileset_Fallarbor), or its address as 0x0833ABCD if unknown."""
+        return self._tileset_names.get(addr, f"0x{addr:08X}")
 
 
 class Rom:
@@ -145,15 +154,16 @@ class RomMaps:
 
     def classify(self, m: StaticMap, x: int, y: int) -> int:
         """What a tile means for walking: blocked, walkable, surfable, one-way ledge, or
-        blocked from some sides only."""
-        if m.collision(x, y):
-            return BLOCKED
+        blocked from some sides only. Ledge tiles carry the collision bit in the map data
+        (Route 114), so the behavior is checked first."""
         b = m.behavior(x, y)
         name = self.data.behavior_names.get(b, "")
-        if name.startswith("MB_IMPASSABLE_"):
-            return PARTIAL
         if name.startswith("MB_JUMP_"):
             return LEDGE
+        if m.collision(x, y):
+            return BLOCKED
+        if name.startswith("MB_IMPASSABLE_"):
+            return PARTIAL
         return SURFABLE if b in self.data.surfable else WALKABLE
 
     def metatile_ids(self, m: StaticMap) -> list[int]:

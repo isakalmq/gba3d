@@ -1,0 +1,113 @@
+// How high every tile of a map stands, as solved ahead of time by tools/heights (see
+// docs/height-solver.md) and compiled in from native/data/heights_<game>.json. Heights are
+// in half-steps: a cliff (a south face row) is a step, two half-steps; a ledge is mostly half
+// a step. Maps that touch share one scale, so heights agree across their seams. Only maps
+// the generator covered (the outdoor ones) have heights. Each tile also has a terrain style:
+// how its cliffs and rock look in 3D (terrain.hpp builds them), a ground colour, and per
+// quarter of a tile a ground class (grass, sand, paving ...; tools/heights/grounds.py).
+#pragma once
+
+#include <map>
+#include <optional>
+#include <string>
+#include <string_view>
+#include <tuple>
+#include <vector>
+
+#include "data.hpp"
+
+namespace emerald {
+
+struct Colour {
+    float r = 0, g = 0, b = 0;
+};
+
+/// One look of cliffs and rock (tools/heights/styles_<game>.json; colours sampled from the
+/// game's graphics of the style's cliff metatiles).
+struct TerrainStyle {
+    enum class Shape { Creased, Strata, Rounded, Jagged, Smooth };
+    std::string name;
+    Shape shape = Shape::Creased;
+    float steepness = 1.5f;   // 1: a slope across the whole tile; higher: a steeper face with shelves above and below
+    float relief = 0.15f;     // how far the rock's creases, bands or lumps stand out, in tiles
+    float detail = 2.5f;      // their frequency, per tile
+    int bands = 0;            // strata per world unit of height
+    Colour top, lip, face, crease;
+};
+
+/// A kind of ground (tools/heights/grounds_<game>.json): "grass", "paving.brick", ... A
+/// dotted name belongs to a family (the part before the dot). The colour is a plain one to
+/// draw it in until the view has a real look for it.
+struct GroundClass {
+    std::string name;
+    Colour colour;
+};
+
+struct MapHeights {
+    struct Connection {
+        Dir direction = Dir::None;   // where the other map lies: South for the game's "down"
+        int offset = 0;              // where it starts along the shared edge, in this map's tiles
+        std::string map;
+        int shift = 0;               // half-steps to add to its heights to see them from this map
+    };
+    int width = 0, height = 0;
+    std::vector<uint8_t> heights;    // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
+    std::vector<uint8_t> styles;     // row-major, an index into Heights::styles
+    std::vector<uint8_t> ground;     // row-major, an index into ground_colours
+    /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a
+    /// tree's or a flower's tile takes the ground's around it).
+    std::vector<Colour> ground_colours;
+    /// Each quarter tile's ground class, an index into Heights::ground_classes: row-major,
+    /// twice the map's width and height (quarter (2x + 1, 2y) is tile (x, y)'s north-east
+    /// one). Where something covers the ground, or a cliff, it's the ground around it.
+    /// Empty if the file has none.
+    std::vector<uint8_t> ground_classes;
+    std::vector<Connection> connections;
+
+    bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < width && y < height; }
+    int at(int x, int y) const { return heights[static_cast<size_t>(y) * width + x]; }
+    int style(int x, int y) const { return styles[static_cast<size_t>(y) * width + x]; }
+    int ground_colour(int x, int y) const { return ground[static_cast<size_t>(y) * width + x]; }
+    /// Quarter (qx, qy)'s ground class, in quarter coordinates (0 .. 2 * width - 1).
+    int ground_class(int qx, int qy) const { return ground_classes[static_cast<size_t>(qy) * 2 * width + qx]; }
+};
+
+class Heights {
+public:
+    /// Parse heights_<game>.json's text. Throws std::runtime_error (or nlohmann's errors)
+    /// if it isn't valid.
+    static Heights parse(std::string_view json);
+
+    std::string game_code;
+    std::vector<TerrainStyle> styles;
+    std::vector<GroundClass> ground_classes;   // (tools/heights/grounds.py)
+    std::map<std::string, MapHeights> maps;   // by map name, as Data::maps names them
+
+    const MapHeights* map(const std::string& name) const;
+
+    /// The height of tile (x, y), in map coordinates of `map` and in its scale. Past the
+    /// map's edge it reads the map connected on that side, as far as that map reaches (the
+    /// game copies its edge into the map buffer, G::MapOffset tiles deep), shifted into this
+    /// map's scale: each map has its own, and only neighbours agree (so it can be below 0). Nothing for a map without heights, or
+    /// a tile no map covers (the corners past two edges, or beyond a side without a
+    /// connection).
+    std::optional<int> at(const std::string& map, int x, int y) const;
+    /// The terrain style of tile (x, y) (an index into styles), found the same way.
+    std::optional<int> style_at(const std::string& map, int x, int y) const;
+    /// The ground colour of tile (x, y), found the same way.
+    std::optional<Colour> ground_at(const std::string& map, int x, int y) const;
+    /// The ground class (an index into ground_classes) of quarter (qx, qy), in quarter
+    /// coordinates of `map` (tile x covers quarters 2x and 2x + 1), found the same way.
+    std::optional<int> ground_class_at(const std::string& map, int qx, int qy) const;
+
+private:
+    /// The map and tile that (x, y) of `map` is, across a connection if it's past the edge,
+    /// and the shift that puts its heights in `map`'s scale.
+    struct Resolved {
+        const MapHeights* map;
+        int x, y, shift;
+    };
+    std::optional<Resolved> resolve(const std::string& map, int x, int y) const;
+};
+
+}  // namespace emerald

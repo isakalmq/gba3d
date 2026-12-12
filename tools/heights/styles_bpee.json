@@ -1,0 +1,20 @@
+{
+  "_comment": "How each tile's cliffs and rock look in 3D (docs/height-solver.md, Terrain styles). A tile's style comes from, most specific first: maps.<MAP>.tiles (\"x,y\"), maps.<MAP>.metatiles, behaviors, its tileset's ranges, its tileset's default, then default. Ranges are hex metatile ids, \"0x220-0x265,0x2D6\". Each style's colours are sampled from the game's graphics of its own metatiles that have a cliff role (face, side, corner, lip) in roles_bpee.json; shape and the numbers are by hand, and \"colors\" may set any of top, lip, face and crease instead (strata has no lips to sample its top from: it is the dirt of Route 114).",
+  "default": "rock",
+  "styles": {
+    "rock":      {"shape": "creased", "steepness": 1.3, "relief": 0.16, "detail": 2.5},
+    "strata":    {"shape": "strata",  "steepness": 1.25, "relief": 0.10, "detail": 3.0, "bands": 4, "colors": {"top": "#bd948b"}},
+    "ash":       {"shape": "rounded", "steepness": 1.2, "relief": 0.12, "detail": 1.5},
+    "volcanic":  {"shape": "jagged",  "steepness": 2.0, "relief": 0.24, "detail": 3.5},
+    "waterfall": {"shape": "smooth",  "steepness": 1.8, "relief": 0.0,  "detail": 1.0, "keep_blue": true}
+  },
+  "behaviors": {
+    "MB_WATERFALL": "waterfall"
+  },
+  "tilesets": {
+    "gTileset_General":   {"default": "rock", "0x0AF,0x0B3,0x0BB,0x0BC,0x0CF": "waterfall"},
+    "gTileset_Fallarbor": {"default": "rock", "0x268-0x27F": "strata", "0x220-0x265,0x2C0-0x351": "ash"},
+    "gTileset_Lavaridge": {"default": "volcanic"}
+  },
+  "maps": {}
+}

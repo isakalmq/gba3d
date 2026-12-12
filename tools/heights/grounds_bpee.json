@@ -1,0 +1,3195 @@
+{
+ "_doc": "Ground classes of Emerald's outdoor metatiles (tools/heights/grounds.py): classes with a plain colour each (a rough look until the 3D view has real ones), the game's behaviours that name a class, example metatiles that `seed` matches the rest against, and per tileset each metatile's class or [nw, ne, sw, se] (null: unknown).",
+ "classes": {
+  "grass": "#5fb86f",
+  "grass.tall": "#3e9a52",
+  "grass.long": "#4c8c3c",
+  "grass.short": "#7cc47e",
+  "grass.ash": "#93a593",
+  "grass.path": "#a6dcaa",
+  "path": "#dcd8c4",
+  "path.dirt": "#e0a878",
+  "earth": "#6e4c46",
+  "sand": "#e6d08a",
+  "sand.deep": "#d6b862",
+  "rock": "#9c7c6c",
+  "rock.volcanic": "#c08482",
+  "ash": "#bab8ae",
+  "mud": "#7e6a52",
+  "paving.cobble": "#b4b8c2",
+  "paving.slab": "#dfe4ea",
+  "paving.brick": "#c77a4e",
+  "paving.tile": "#eef0e0",
+  "wood.deck": "#d0aa58",
+  "wood.log": "#b88a46",
+  "wood.bridge": "#9a6a3a",
+  "metal": "#8c94a4",
+  "water": "#3a6ec6",
+  "water.shallow": "#6ea8da",
+  "water.puddle": "#82b2cc",
+  "water.hot": "#9ccce0",
+  "seabed": "#4a3e90",
+  "covered": "#ff00ff",
+  "none": "#202020"
+ },
+ "behaviors": {
+  "MB_TALL_GRASS": "grass.tall",
+  "MB_LONG_GRASS": "grass.long",
+  "MB_LONG_GRASS_SOUTH_EDGE": "grass.long",
+  "MB_SHORT_GRASS": "grass.short",
+  "MB_ASHGRASS": "grass.ash",
+  "MB_SAND": "sand",
+  "MB_DEEP_SAND": "sand.deep",
+  "MB_MOUNTAIN_TOP": "rock",
+  "MB_BUMPY_SLOPE": "rock",
+  "MB_MUDDY_SLOPE": "mud",
+  "MB_CRACKED_FLOOR": "rock",
+  "MB_CRACKED_FLOOR_HOLE": "rock",
+  "MB_PUDDLE": "water.puddle",
+  "MB_SHALLOW_WATER": "water.shallow",
+  "MB_HOT_SPRINGS": "water.hot",
+  "MB_OCEAN_WATER": "water",
+  "MB_POND_WATER": "water",
+  "MB_DEEP_WATER": "water",
+  "MB_SOOTOPOLIS_DEEP_WATER": "water",
+  "MB_INTERIOR_DEEP_WATER": "water",
+  "MB_SEAWEED": "water",
+  "MB_REFLECTION_UNDER_BRIDGE": "water",
+  "MB_WATER_DOOR": "water",
+  "MB_WATER_SOUTH_ARROW_WARP": "water",
+  "MB_EASTWARD_CURRENT": "water",
+  "MB_WESTWARD_CURRENT": "water",
+  "MB_NORTHWARD_CURRENT": "water",
+  "MB_SOUTHWARD_CURRENT": "water",
+  "MB_NO_SURFACING": "seabed",
+  "MB_SEAWEED_NO_SURFACING": "seabed",
+  "MB_BRIDGE_OVER_OCEAN": "wood.bridge",
+  "MB_BRIDGE_OVER_POND_HIGH": "wood.bridge",
+  "MB_BRIDGE_OVER_POND_HIGH_EDGE_1": "wood.bridge",
+  "MB_BRIDGE_OVER_POND_HIGH_EDGE_2": "wood.bridge",
+  "MB_BRIDGE_OVER_POND_MED": "wood.bridge",
+  "MB_BRIDGE_OVER_POND_MED_EDGE_1": "wood.bridge",
+  "MB_BRIDGE_OVER_POND_MED_EDGE_2": "wood.bridge",
+  "MB_FORTREE_BRIDGE": "wood.bridge",
+  "MB_PACIFIDLOG_HORIZONTAL_LOG_LEFT": "wood.log",
+  "MB_PACIFIDLOG_HORIZONTAL_LOG_RIGHT": "wood.log",
+  "MB_PACIFIDLOG_VERTICAL_LOG_BOTTOM": "wood.log",
+  "MB_PACIFIDLOG_VERTICAL_LOG_TOP": "wood.log",
+  "MB_BIKE_BRIDGE_OVER_BARRIER": "metal"
+ },
+ "fill_last": [
+  "water",
+  "seabed"
+ ],
+ "examples": {
+  "grass": [
+   "gTileset_General 0x001",
+   "gTileset_Petalburg 0x289",
+   "gTileset_EverGrande 0x27c"
+  ],
+  "grass.path": [
+   "gTileset_General 0x1d9",
+   "gTileset_Fortree 0x291"
+  ],
+  "path": [
+   "gTileset_General 0x05e",
+   "gTileset_Rustboro 0x2bb"
+  ],
+  "path.dirt": [
+   "gTileset_Fallarbor 0x2f9"
+  ],
+  "sand": [
+   "gTileset_General 0x124",
+   "gTileset_Lavaridge 0x2a8",
+   "gTileset_Pacifidlog 0x2ba"
+  ],
+  "rock": [
+   "gTileset_General 0x071",
+   "gTileset_Pacifidlog 0x234"
+  ],
+  "rock.volcanic": [
+   "gTileset_Lavaridge 0x2c4"
+  ],
+  "ash": [
+   "gTileset_Fallarbor 0x218"
+  ],
+  "paving.cobble": [
+   "gTileset_Slateport 0x211",
+   "gTileset_BattleFrontierOutsideWest 0x204"
+  ],
+  "paving.slab": [
+   "gTileset_Slateport 0x202",
+   "gTileset_Sootopolis 0x207"
+  ],
+  "paving.brick": [
+   "gTileset_EverGrande 0x23d",
+   "gTileset_Rustboro 0x2cb"
+  ],
+  "paving.tile": [
+   "gTileset_Lilycove 0x23a",
+   "gTileset_BattleFrontierOutsideWest 0x269"
+  ],
+  "wood.deck": [
+   "gTileset_Fortree 0x23e",
+   "gTileset_Rustboro 0x34f"
+  ],
+  "wood.log": [
+   "gTileset_Pacifidlog 0x221"
+  ],
+  "seabed": [
+   "gTileset_Underwater 0x216"
+  ],
+  "earth": [
+   "gTileset_Fallarbor 0x279",
+   "gTileset_Lavaridge 0x271"
+  ]
+ },
+ "tilesets": {
+  "gTileset_BattleFrontierOutsideEast": {
+   "0x201": null,
+   "0x208": null,
+   "0x209": null,
+   "0x20a": null,
+   "0x20b": null,
+   "0x20c": null,
+   "0x20d": null,
+   "0x20e": null,
+   "0x20f": null,
+   "0x230": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x231": null,
+   "0x232": [
+    null,
+    null,
+    "grass",
+    null
+   ],
+   "0x233": [
+    null,
+    null,
+    null,
+    "grass"
+   ],
+   "0x237": [
+    null,
+    null,
+    "grass",
+    null
+   ],
+   "0x238": null,
+   "0x239": null,
+   "0x23a": null,
+   "0x23d": null,
+   "0x243": "sand",
+   "0x244": "sand",
+   "0x245": "sand",
+   "0x246": "sand",
+   "0x247": "sand",
+   "0x260": [
+    null,
+    null,
+    null,
+    "grass"
+   ],
+   "0x261": null,
+   "0x262": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x263": "grass.path",
+   "0x264": "grass.path",
+   "0x265": "grass.path",
+   "0x266": "sand",
+   "0x267": "sand",
+   "0x268": "grass",
+   "0x269": "grass",
+   "0x26c": "grass",
+   "0x270": "grass",
+   "0x271": "grass",
+   "0x272": "grass",
+   "0x273": "grass",
+   "0x274": "grass",
+   "0x277": null,
+   "0x278": "grass",
+   "0x279": "grass",
+   "0x27b": "grass",
+   "0x27c": "grass",
+   "0x284": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x286": "sand",
+   "0x287": null,
+   "0x28a": "sand",
+   "0x290": [
+    null,
+    "sand",
+    null,
+    "sand"
+   ],
+   "0x299": "sand",
+   "0x29e": [
+    "sand",
+    "sand",
+    null,
+    null
+   ],
+   "0x2a7": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x2ad": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x2af": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x2b6": null,
+   "0x2bd": "sand",
+   "0x2cf": null,
+   "0x2d1": "sand",
+   "0x2d7": null,
+   "0x2df": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x2ed": null,
+   "0x2ef": null,
+   "0x2f0": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2f1": null,
+   "0x2f2": null,
+   "0x2f3": null,
+   "0x2f4": null,
+   "0x2f5": null,
+   "0x2f6": null,
+   "0x314": null,
+   "0x318": null,
+   "0x319": null,
+   "0x31a": null,
+   "0x31b": null,
+   "0x31c": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x31d": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x31e": null,
+   "0x31f": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x339": [
+    "sand",
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x33a": null,
+   "0x33b": [
+    null,
+    "sand",
+    "sand",
+    "sand"
+   ],
+   "0x340": null,
+   "0x354": null,
+   "0x358": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x35b": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x35d": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x362": [
+    null,
+    "grass.path",
+    "grass.path",
+    "grass.path"
+   ],
+   "0x363": [
+    "grass.path",
+    null,
+    "grass.path",
+    "grass.path"
+   ],
+   "0x37a": "grass",
+   "0x37b": "grass",
+   "0x37c": "grass",
+   "0x37d": "grass",
+   "0x37e": "grass",
+   "0x37f": "grass",
+   "0x39e": "path",
+   "0x39f": "path",
+   "0x3b5": [
+    "grass",
+    null,
+    null,
+    "path"
+   ],
+   "0x3b6": [
+    null,
+    "grass",
+    "path",
+    null
+   ],
+   "0x3bd": [
+    null,
+    "path",
+    "grass",
+    null
+   ],
+   "0x3be": [
+    "path",
+    null,
+    null,
+    "grass"
+   ],
+   "0x3c5": [
+    "path",
+    "paving.tile",
+    "paving.tile",
+    "path"
+   ],
+   "0x3c6": [
+    "paving.tile",
+    "path",
+    "path",
+    "paving.tile"
+   ],
+   "0x3cd": [
+    "paving.tile",
+    "path",
+    "path",
+    "paving.tile"
+   ],
+   "0x3ce": [
+    "path",
+    "paving.tile",
+    "paving.tile",
+    "path"
+   ],
+   "0x3dc": "water",
+   "0x3e4": null,
+   "0x3ea": null,
+   "0x3eb": null,
+   "0x3f2": null,
+   "0x3f3": null,
+   "0x3f7": "path"
+  },
+  "gTileset_BattleFrontierOutsideWest": {
+   "0x204": "paving.cobble",
+   "0x20b": "path",
+   "0x20c": "path",
+   "0x20d": "path",
+   "0x20e": "path",
+   "0x20f": "path",
+   "0x213": "path",
+   "0x214": "path",
+   "0x215": "path",
+   "0x216": "path",
+   "0x217": "path",
+   "0x21e": "path",
+   "0x23c": "path",
+   "0x23d": "path",
+   "0x23e": "path",
+   "0x23f": "water",
+   "0x25c": [
+    null,
+    "paving.slab",
+    "path",
+    "path"
+   ],
+   "0x25d": [
+    "paving.cobble",
+    null,
+    "path",
+    "path"
+   ],
+   "0x25e": [
+    null,
+    "paving.slab",
+    "path",
+    "path"
+   ],
+   "0x262": [
+    null,
+    "paving.slab",
+    null,
+    "path"
+   ],
+   "0x268": [
+    "path",
+    "paving.tile",
+    "paving.tile",
+    "path"
+   ],
+   "0x269": [
+    "paving.tile",
+    "path",
+    "path",
+    "paving.tile"
+   ],
+   "0x26a": [
+    "grass",
+    null,
+    null,
+    "path"
+   ],
+   "0x26b": [
+    null,
+    "grass",
+    "path",
+    null
+   ],
+   "0x270": [
+    "paving.tile",
+    "path",
+    "path",
+    "paving.tile"
+   ],
+   "0x271": [
+    "path",
+    "paving.tile",
+    "paving.tile",
+    "path"
+   ],
+   "0x272": [
+    null,
+    "path",
+    "grass",
+    null
+   ],
+   "0x273": [
+    "path",
+    null,
+    null,
+    "grass"
+   ],
+   "0x279": [
+    null,
+    "path",
+    "grass",
+    null
+   ],
+   "0x27a": "grass",
+   "0x27b": "grass",
+   "0x27c": "grass",
+   "0x27d": "grass",
+   "0x27e": "grass",
+   "0x280": "grass",
+   "0x281": "grass",
+   "0x287": "grass",
+   "0x288": "grass",
+   "0x2ab": [
+    "paving.cobble",
+    null,
+    "path",
+    "path"
+   ],
+   "0x2ac": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2ad": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x2d8": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2d9": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2da": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2de": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2df": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2e1": "grass",
+   "0x2e2": "grass",
+   "0x2e8": "grass",
+   "0x2e9": "grass",
+   "0x2ea": "grass",
+   "0x2eb": "grass",
+   "0x2f3": "grass",
+   "0x2f4": "grass",
+   "0x306": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x350": [
+    null,
+    null,
+    "path",
+    "path"
+   ],
+   "0x351": [
+    null,
+    "paving.slab",
+    "path",
+    "path"
+   ],
+   "0x352": [
+    "paving.cobble",
+    null,
+    "path",
+    "path"
+   ],
+   "0x353": [
+    null,
+    null,
+    "path",
+    "paving.cobble"
+   ],
+   "0x357": [
+    null,
+    null,
+    "paving.slab",
+    "path"
+   ],
+   "0x358": "path",
+   "0x359": "path",
+   "0x35a": "path",
+   "0x370": "path",
+   "0x372": null,
+   "0x373": null,
+   "0x374": null,
+   "0x37a": "grass",
+   "0x37b": "grass",
+   "0x37c": "grass",
+   "0x37d": "grass",
+   "0x37e": "grass",
+   "0x37f": "grass",
+   "0x39e": "path",
+   "0x39f": "path",
+   "0x3a7": "water",
+   "0x3a8": null,
+   "0x3a9": null,
+   "0x3aa": null,
+   "0x3ab": [
+    null,
+    "paving.cobble",
+    "paving.cobble",
+    "paving.cobble"
+   ],
+   "0x3b0": "paving.cobble",
+   "0x3b1": "paving.cobble",
+   "0x3b2": "paving.cobble",
+   "0x3b3": "paving.cobble",
+   "0x3b4": [
+    "paving.cobble",
+    "paving.cobble",
+    null,
+    "paving.cobble"
+   ],
+   "0x3b5": "paving.cobble",
+   "0x3b6": "paving.cobble",
+   "0x3b7": "paving.cobble",
+   "0x3b8": "paving.cobble",
+   "0x3bc": "paving.cobble",
+   "0x3bd": "paving.cobble",
+   "0x3be": "paving.cobble",
+   "0x3bf": "paving.cobble",
+   "0x3c5": "paving.cobble",
+   "0x3c6": null,
+   "0x3c7": null,
+   "0x3ce": null,
+   "0x3cf": null,
+   "0x3e8": "paving.cobble",
+   "0x3ea": null,
+   "0x3ec": "paving.cobble",
+   "0x3f0": [
+    "paving.cobble",
+    null,
+    "paving.cobble",
+    "paving.cobble"
+   ],
+   "0x3f2": null,
+   "0x3f7": "path",
+   "0x3f8": "paving.cobble",
+   "0x3f9": [
+    "paving.cobble",
+    null,
+    "paving.cobble",
+    null
+   ],
+   "0x3fa": null,
+   "0x3fb": [
+    null,
+    "paving.cobble",
+    null,
+    "paving.cobble"
+   ]
+  },
+  "gTileset_Dewford": {
+   "0x203": "sand",
+   "0x204": "sand",
+   "0x205": "sand",
+   "0x206": "sand",
+   "0x208": "sand",
+   "0x20b": "sand",
+   "0x20c": "sand",
+   "0x20d": "sand",
+   "0x219": null,
+   "0x21a": "sand",
+   "0x21b": "sand",
+   "0x21c": "sand",
+   "0x228": null,
+   "0x229": null,
+   "0x239": "sand",
+   "0x23b": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x23c": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x23f": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ]
+  },
+  "gTileset_EverGrande": {
+   "0x203": null,
+   "0x204": null,
+   "0x205": null,
+   "0x206": null,
+   "0x207": null,
+   "0x221": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x222": null,
+   "0x223": null,
+   "0x224": null,
+   "0x225": null,
+   "0x226": null,
+   "0x227": null,
+   "0x22b": "grass",
+   "0x22c": "grass",
+   "0x22d": "grass",
+   "0x22f": "grass",
+   "0x23c": [
+    null,
+    "paving.brick",
+    null,
+    "paving.brick"
+   ],
+   "0x23d": "paving.brick",
+   "0x23e": [
+    "paving.brick",
+    null,
+    "paving.brick",
+    null
+   ],
+   "0x248": "grass",
+   "0x249": "paving.brick",
+   "0x24a": "paving.brick",
+   "0x24b": "paving.brick",
+   "0x24c": "grass",
+   "0x24d": "grass",
+   "0x24f": "grass",
+   "0x250": "grass",
+   "0x251": "paving.brick",
+   "0x252": "paving.brick",
+   "0x253": "paving.brick",
+   "0x254": "grass",
+   "0x255": "grass",
+   "0x257": "grass",
+   "0x259": "paving.brick",
+   "0x25a": "paving.brick",
+   "0x25b": "paving.brick",
+   "0x25d": "grass",
+   "0x25f": "grass",
+   "0x262": null,
+   "0x265": [
+    "grass",
+    null,
+    null,
+    "paving.brick"
+   ],
+   "0x267": [
+    null,
+    "grass",
+    "paving.brick",
+    null
+   ],
+   "0x26d": [
+    null,
+    "paving.brick",
+    "grass",
+    null
+   ],
+   "0x26f": [
+    "paving.brick",
+    null,
+    null,
+    "grass"
+   ],
+   "0x270": [
+    null,
+    null,
+    null,
+    "paving.brick"
+   ],
+   "0x271": "paving.brick",
+   "0x272": [
+    null,
+    null,
+    "paving.brick",
+    null
+   ],
+   "0x27c": "grass.short",
+   "0x27d": "grass.short",
+   "0x288": null,
+   "0x289": null,
+   "0x28a": null,
+   "0x28b": null,
+   "0x28c": null,
+   "0x28d": null,
+   "0x28e": null,
+   "0x28f": null,
+   "0x290": null,
+   "0x291": null,
+   "0x292": null,
+   "0x293": null,
+   "0x294": null,
+   "0x295": null,
+   "0x296": null,
+   "0x297": null,
+   "0x298": null,
+   "0x299": null,
+   "0x29a": null,
+   "0x29b": null,
+   "0x29c": null,
+   "0x29d": null,
+   "0x29e": null,
+   "0x29f": null,
+   "0x2a0": null,
+   "0x2a1": null,
+   "0x2a2": null,
+   "0x2a3": null,
+   "0x2a4": null,
+   "0x2a7": null
+  },
+  "gTileset_Facility": {
+   "0x328": null,
+   "0x329": null,
+   "0x330": null,
+   "0x331": null
+  },
+  "gTileset_Fallarbor": {
+   "0x204": "ash",
+   "0x205": "ash",
+   "0x206": "earth",
+   "0x207": "earth",
+   "0x20a": "grass.ash",
+   "0x214": [
+    null,
+    null,
+    "earth",
+    "earth"
+   ],
+   "0x215": [
+    null,
+    null,
+    "earth",
+    "earth"
+   ],
+   "0x218": "ash",
+   "0x21b": [
+    "ash",
+    "ash",
+    null,
+    null
+   ],
+   "0x21c": [
+    "ash",
+    "ash",
+    null,
+    null
+   ],
+   "0x21d": [
+    "ash",
+    "ash",
+    null,
+    null
+   ],
+   "0x21e": [
+    null,
+    "ash",
+    null,
+    "ash"
+   ],
+   "0x21f": [
+    "ash",
+    null,
+    "ash",
+    null
+   ],
+   "0x226": [
+    null,
+    "ash",
+    null,
+    null
+   ],
+   "0x227": [
+    "ash",
+    null,
+    null,
+    null
+   ],
+   "0x229": [
+    "ash",
+    "ash",
+    "ash",
+    null
+   ],
+   "0x22e": [
+    null,
+    "ash",
+    null,
+    "ash"
+   ],
+   "0x22f": [
+    "ash",
+    null,
+    "ash",
+    null
+   ],
+   "0x241": "rock",
+   "0x271": [
+    null,
+    null,
+    "earth",
+    "earth"
+   ],
+   "0x279": "earth",
+   "0x27d": "earth",
+   "0x27e": "earth",
+   "0x288": null,
+   "0x289": null,
+   "0x28a": null,
+   "0x28b": null,
+   "0x290": null,
+   "0x291": null,
+   "0x292": null,
+   "0x293": null,
+   "0x298": null,
+   "0x299": null,
+   "0x29a": null,
+   "0x29b": null,
+   "0x29f": [
+    "earth",
+    null,
+    "earth",
+    "earth"
+   ],
+   "0x2a7": [
+    "earth",
+    "earth",
+    null,
+    "earth"
+   ],
+   "0x2a8": "earth",
+   "0x2bb": "earth",
+   "0x2bc": "earth",
+   "0x2c0": null,
+   "0x2c1": null,
+   "0x2c8": null,
+   "0x2c9": null,
+   "0x2cc": "water",
+   "0x2cd": "water",
+   "0x2d3": "ash",
+   "0x2da": "ash",
+   "0x2db": "ash",
+   "0x2de": "earth",
+   "0x2df": "earth",
+   "0x2e2": "ash",
+   "0x2e8": "path.dirt",
+   "0x2e9": "path.dirt",
+   "0x2ea": "path.dirt",
+   "0x2ec": null,
+   "0x2f0": "path.dirt",
+   "0x2f1": "path.dirt",
+   "0x2f2": "path.dirt",
+   "0x2f4": "earth",
+   "0x2f8": "path.dirt",
+   "0x2f9": "path.dirt",
+   "0x2fa": "path.dirt",
+   "0x2fc": null,
+   "0x2fd": [
+    "earth",
+    null,
+    "earth",
+    null
+   ],
+   "0x2ff": null,
+   "0x303": [
+    null,
+    null,
+    null,
+    "earth"
+   ],
+   "0x30d": null,
+   "0x314": [
+    null,
+    "earth",
+    null,
+    "earth"
+   ],
+   "0x31c": [
+    null,
+    "earth",
+    "earth",
+    "earth"
+   ],
+   "0x31d": [
+    null,
+    "earth",
+    null,
+    null
+   ],
+   "0x31e": [
+    "earth",
+    "earth",
+    null,
+    null
+   ],
+   "0x31f": [
+    "earth",
+    null,
+    null,
+    null
+   ],
+   "0x320": "earth",
+   "0x321": "earth",
+   "0x325": [
+    "earth",
+    null,
+    null,
+    null
+   ],
+   "0x326": null,
+   "0x327": [
+    null,
+    "earth",
+    null,
+    null
+   ],
+   "0x328": "earth",
+   "0x329": "earth",
+   "0x32c": null,
+   "0x32d": null,
+   "0x32e": null,
+   "0x32f": null,
+   "0x334": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x335": [
+    null,
+    null,
+    "earth",
+    null
+   ],
+   "0x336": null,
+   "0x337": [
+    null,
+    null,
+    null,
+    "earth"
+   ],
+   "0x338": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x339": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x33a": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x33b": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x33c": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x33d": [
+    null,
+    "grass",
+    null,
+    null
+   ],
+   "0x33f": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x342": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x343": [
+    "grass",
+    null,
+    "grass",
+    null
+   ]
+  },
+  "gTileset_Fortree": {
+   "0x203": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x204": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x205": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x208": "grass.long",
+   "0x209": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x20b": [
+    "grass",
+    null,
+    null,
+    null
+   ],
+   "0x210": "wood.bridge",
+   "0x211": null,
+   "0x213": "grass",
+   "0x214": null,
+   "0x215": [
+    null,
+    null,
+    null,
+    "rock"
+   ],
+   "0x216": "wood.bridge",
+   "0x217": "wood.bridge",
+   "0x218": "wood.bridge",
+   "0x219": null,
+   "0x21b": "grass",
+   "0x21c": null,
+   "0x21d": [
+    null,
+    null,
+    null,
+    "rock"
+   ],
+   "0x21e": "wood.bridge",
+   "0x21f": "wood.bridge",
+   "0x235": null,
+   "0x23b": null,
+   "0x23c": "wood.deck",
+   "0x23d": "wood.deck",
+   "0x23e": "wood.deck",
+   "0x23f": null,
+   "0x241": null,
+   "0x24b": null,
+   "0x24c": null,
+   "0x24e": "wood.bridge",
+   "0x255": null,
+   "0x256": "wood.bridge",
+   "0x258": [
+    "grass",
+    null,
+    null,
+    null
+   ],
+   "0x259": null,
+   "0x260": null,
+   "0x261": null,
+   "0x262": null,
+   "0x266": "water",
+   "0x267": "water",
+   "0x268": [
+    null,
+    null,
+    "grass",
+    null
+   ],
+   "0x269": null,
+   "0x26a": [
+    null,
+    null,
+    null,
+    "grass"
+   ],
+   "0x26c": null,
+   "0x26e": "water",
+   "0x26f": "water",
+   "0x274": "water.puddle",
+   "0x275": "water.puddle",
+   "0x276": "grass.path",
+   "0x277": "water",
+   "0x27b": "grass",
+   "0x27c": "water.puddle",
+   "0x27d": "water.puddle",
+   "0x281": "grass.long",
+   "0x282": "grass.long",
+   "0x283": "grass.long",
+   "0x285": "wood.bridge",
+   "0x286": "wood.bridge",
+   "0x287": "wood.bridge",
+   "0x288": "water.puddle",
+   "0x28a": "water.puddle",
+   "0x28d": "wood.bridge",
+   "0x28e": "wood.bridge",
+   "0x28f": "wood.bridge",
+   "0x290": "water.puddle",
+   "0x291": "water.puddle",
+   "0x292": "water.puddle",
+   "0x295": "wood.bridge",
+   "0x296": "wood.bridge",
+   "0x297": "wood.bridge",
+   "0x298": "water.puddle",
+   "0x299": "water.puddle",
+   "0x29a": "water.puddle",
+   "0x29b": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x29c": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x29d": "wood.bridge",
+   "0x29e": "wood.bridge",
+   "0x29f": "wood.bridge",
+   "0x2af": "water",
+   "0x2ca": null,
+   "0x2d0": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x2d1": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2d2": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2d5": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2d6": "grass",
+   "0x2e6": "grass",
+   "0x2ef": "wood.bridge",
+   "0x2f4": "wood.bridge",
+   "0x2f5": null,
+   "0x2f7": "wood.bridge",
+   "0x2fb": "wood.bridge",
+   "0x2fc": "wood.bridge",
+   "0x2fe": null,
+   "0x303": "wood.bridge",
+   "0x304": "wood.bridge",
+   "0x306": null,
+   "0x30b": "wood.bridge",
+   "0x30c": "wood.bridge",
+   "0x313": "wood.bridge",
+   "0x314": "wood.bridge"
+  },
+  "gTileset_General": {
+   "0x001": "grass",
+   "0x002": "grass",
+   "0x004": null,
+   "0x008": "grass",
+   "0x009": "grass",
+   "0x00a": "grass",
+   "0x00d": "grass.tall",
+   "0x00e": "grass",
+   "0x00f": "grass",
+   "0x015": "grass.long",
+   "0x01c": null,
+   "0x01d": "grass",
+   "0x01e": "grass",
+   "0x01f": "grass",
+   "0x024": "paving.cobble",
+   "0x025": "grass.tall",
+   "0x028": "grass",
+   "0x029": "grass",
+   "0x02b": "grass",
+   "0x02c": "water",
+   "0x02d": "water",
+   "0x034": "water",
+   "0x03c": "water",
+   "0x048": "grass",
+   "0x049": "grass",
+   "0x04a": "grass",
+   "0x04b": "grass",
+   "0x056": [
+    null,
+    null,
+    "path",
+    "path"
+   ],
+   "0x05e": "path",
+   "0x071": "rock",
+   "0x085": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x086": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x087": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x08d": [
+    null,
+    "grass",
+    null,
+    null
+   ],
+   "0x08e": [
+    "grass",
+    null,
+    null,
+    null
+   ],
+   "0x08f": [
+    "rock",
+    "rock",
+    null,
+    null
+   ],
+   "0x095": [
+    null,
+    "rock",
+    null,
+    "rock"
+   ],
+   "0x096": [
+    "rock",
+    null,
+    "rock",
+    null
+   ],
+   "0x0a1": "water",
+   "0x0b0": "water",
+   "0x0b1": "water",
+   "0x0b2": "water",
+   "0x0b8": "water",
+   "0x0ba": "water",
+   "0x0c0": "water",
+   "0x0c1": "water",
+   "0x0c2": "water",
+   "0x0c3": "water",
+   "0x0c4": "water",
+   "0x0c8": "water.puddle",
+   "0x0c9": "water.puddle",
+   "0x0ca": "water.puddle",
+   "0x0cb": "water",
+   "0x0cc": "water",
+   "0x0d0": "water.puddle",
+   "0x0d1": "water.puddle",
+   "0x0d2": "water.puddle",
+   "0x0d4": "grass",
+   "0x0d5": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x0d6": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x0d8": "water.puddle",
+   "0x0d9": "water.puddle",
+   "0x0da": "water.puddle",
+   "0x0ec": null,
+   "0x0ed": null,
+   "0x0f0": null,
+   "0x0f1": null,
+   "0x0f2": null,
+   "0x0f3": null,
+   "0x0f4": null,
+   "0x0f6": "grass",
+   "0x0f7": null,
+   "0x0fb": null,
+   "0x0fd": null,
+   "0x0fe": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x0ff": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x100": [
+    "paving.tile",
+    "paving.tile",
+    "path",
+    "path"
+   ],
+   "0x101": [
+    "path",
+    "paving.tile",
+    "path",
+    "path"
+   ],
+   "0x102": "path",
+   "0x103": "grass",
+   "0x104": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x105": "grass",
+   "0x106": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x107": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x108": "path",
+   "0x109": "path",
+   "0x10a": "path",
+   "0x10b": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x10d": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x110": "path",
+   "0x111": [
+    "path",
+    "path",
+    "paving.tile",
+    "path"
+   ],
+   "0x112": [
+    "path",
+    "path",
+    "paving.tile",
+    "paving.tile"
+   ],
+   "0x113": "grass",
+   "0x114": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x115": "grass",
+   "0x118": [
+    null,
+    "sand",
+    "sand",
+    "sand"
+   ],
+   "0x119": "sand",
+   "0x11a": [
+    "sand",
+    null,
+    "sand",
+    null
+   ],
+   "0x11b": "water",
+   "0x11c": "sand",
+   "0x11d": "water",
+   "0x120": [
+    null,
+    "sand",
+    "sand",
+    "sand"
+   ],
+   "0x121": "sand",
+   "0x122": [
+    "sand",
+    "sand",
+    "sand",
+    null
+   ],
+   "0x123": "water",
+   "0x124": "sand",
+   "0x125": "water",
+   "0x128": [
+    null,
+    "sand",
+    null,
+    "sand"
+   ],
+   "0x129": "sand",
+   "0x12a": [
+    "sand",
+    "sand",
+    "sand",
+    null
+   ],
+   "0x12b": "water",
+   "0x12c": "water",
+   "0x12d": "water",
+   "0x130": "grass",
+   "0x13d": "sand",
+   "0x13e": "sand",
+   "0x145": "water",
+   "0x146": "water",
+   "0x147": "water",
+   "0x14b": [
+    "grass",
+    "grass",
+    "grass",
+    null
+   ],
+   "0x14d": [
+    "grass",
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x14e": "water",
+   "0x14f": "water",
+   "0x156": "water",
+   "0x170": "water",
+   "0x171": "water",
+   "0x178": "water",
+   "0x179": "water",
+   "0x180": "water",
+   "0x181": "water",
+   "0x185": "water.shallow",
+   "0x186": "water.shallow",
+   "0x188": "water",
+   "0x189": "water",
+   "0x18a": "water",
+   "0x18d": "water.shallow",
+   "0x18e": "water.shallow",
+   "0x190": "water",
+   "0x192": "water",
+   "0x193": "water",
+   "0x195": "water.shallow",
+   "0x196": "water.shallow",
+   "0x197": "water.shallow",
+   "0x198": "water",
+   "0x19a": "water",
+   "0x19b": "water.shallow",
+   "0x19c": "water.shallow",
+   "0x19d": "water.shallow",
+   "0x19e": "water.shallow",
+   "0x19f": "water.shallow",
+   "0x1a3": "water",
+   "0x1a4": "water",
+   "0x1a5": "water.shallow",
+   "0x1a6": "water.shallow",
+   "0x1a7": "water.shallow",
+   "0x1aa": "grass",
+   "0x1ab": "grass",
+   "0x1ac": "grass",
+   "0x1ad": "water",
+   "0x1ae": "water.shallow",
+   "0x1af": "water",
+   "0x1b5": "water",
+   "0x1b7": "water",
+   "0x1bd": "water",
+   "0x1be": "water",
+   "0x1bf": "water",
+   "0x1c6": "grass.tall",
+   "0x1c7": "grass.tall",
+   "0x1c8": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x1c9": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x1cc": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x1ce": "grass",
+   "0x1cf": "grass",
+   "0x1d0": [
+    null,
+    "grass.path",
+    "grass.path",
+    "grass.path"
+   ],
+   "0x1d1": "grass.path",
+   "0x1d2": [
+    "grass.path",
+    null,
+    "grass.path",
+    "grass.path"
+   ],
+   "0x1d8": "grass.path",
+   "0x1d9": "grass.path",
+   "0x1da": "grass.path",
+   "0x1e0": [
+    "grass.path",
+    "grass.path",
+    null,
+    "grass.path"
+   ],
+   "0x1e1": "grass.path",
+   "0x1e2": [
+    "grass.path",
+    "grass.path",
+    "grass.path",
+    null
+   ],
+   "0x1e9": "grass",
+   "0x1f6": "water",
+   "0x1f7": "water",
+   "0x1fe": "water",
+   "0x1ff": "water"
+  },
+  "gTileset_InsideShip": {
+   "0x2c9": "water",
+   "0x2ca": "water",
+   "0x2cb": "water",
+   "0x2cf": "seabed",
+   "0x2d0": "seabed",
+   "0x2d1": "seabed",
+   "0x2d2": "water",
+   "0x2d3": "water",
+   "0x2dc": "water",
+   "0x2ef": "seabed",
+   "0x2f7": "seabed",
+   "0x2f8": "seabed",
+   "0x2f9": "seabed",
+   "0x2fa": "seabed"
+  },
+  "gTileset_Lavaridge": {
+   "0x202": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x206": "grass.tall",
+   "0x207": "grass.ash",
+   "0x209": null,
+   "0x210": "rock",
+   "0x216": null,
+   "0x217": null,
+   "0x21e": null,
+   "0x21f": null,
+   "0x220": "rock",
+   "0x221": "rock",
+   "0x222": "rock",
+   "0x223": "rock",
+   "0x224": "rock",
+   "0x226": "rock",
+   "0x227": "rock",
+   "0x22c": "rock",
+   "0x241": null,
+   "0x242": null,
+   "0x252": "rock",
+   "0x253": "rock",
+   "0x254": "rock",
+   "0x25a": "rock",
+   "0x25b": "rock",
+   "0x25c": "rock",
+   "0x271": "rock",
+   "0x28a": [
+    "sand",
+    "grass",
+    "sand",
+    "grass"
+   ],
+   "0x28c": [
+    "sand",
+    "sand",
+    "sand",
+    "grass"
+   ],
+   "0x291": [
+    "sand",
+    "sand",
+    "grass",
+    "grass"
+   ],
+   "0x292": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x298": "sand",
+   "0x2a0": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x2a3": "water.hot",
+   "0x2a8": "sand",
+   "0x2aa": "water.hot",
+   "0x2ac": "water.hot",
+   "0x2ae": null,
+   "0x2af": null,
+   "0x2b9": "sand",
+   "0x2ba": "sand",
+   "0x2bb": "water.hot",
+   "0x2bc": "water.hot",
+   "0x2c4": "rock",
+   "0x2d0": "rock",
+   "0x2d1": "rock",
+   "0x2d4": null,
+   "0x2d5": null,
+   "0x2de": "rock",
+   "0x2df": "rock",
+   "0x2e8": [
+    null,
+    "earth",
+    null,
+    "earth"
+   ],
+   "0x2e9": [
+    "earth",
+    null,
+    "earth",
+    null
+   ],
+   "0x2ea": [
+    "earth",
+    "earth",
+    null,
+    null
+   ],
+   "0x2ee": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x2f0": [
+    null,
+    "earth",
+    null,
+    null
+   ],
+   "0x2f1": [
+    "earth",
+    null,
+    null,
+    null
+   ],
+   "0x2f4": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x2f6": [
+    "grass",
+    null,
+    null,
+    null
+   ],
+   "0x2fb": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x2fc": [
+    "earth",
+    "earth",
+    null,
+    null
+   ],
+   "0x2fd": [
+    "earth",
+    "earth",
+    null,
+    null
+   ],
+   "0x2fe": "rock",
+   "0x2ff": "rock",
+   "0x300": "rock",
+   "0x301": "rock",
+   "0x302": "rock",
+   "0x303": "rock",
+   "0x31d": null
+  },
+  "gTileset_Lilycove": {
+   "0x20a": null,
+   "0x20b": null,
+   "0x212": [
+    "paving.slab",
+    "paving.slab",
+    "paving.tile",
+    "paving.tile"
+   ],
+   "0x213": [
+    "paving.slab",
+    "paving.slab",
+    "paving.tile",
+    "paving.tile"
+   ],
+   "0x21a": null,
+   "0x21b": null,
+   "0x220": "water",
+   "0x222": null,
+   "0x223": null,
+   "0x228": "water",
+   "0x229": "water",
+   "0x22a": "paving.tile",
+   "0x22b": "paving.tile",
+   "0x22c": "paving.tile",
+   "0x22d": "grass",
+   "0x22e": "grass",
+   "0x22f": "grass",
+   "0x230": "water",
+   "0x231": "water",
+   "0x232": "paving.tile",
+   "0x233": "paving.tile",
+   "0x234": "paving.tile",
+   "0x238": "water",
+   "0x239": "water",
+   "0x23a": "paving.tile",
+   "0x23b": "paving.tile",
+   "0x23c": "paving.tile",
+   "0x240": "water.shallow",
+   "0x260": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x261": "paving.slab",
+   "0x262": "paving.slab",
+   "0x27a": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x27b": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x27d": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x28a": "grass",
+   "0x28b": "grass",
+   "0x28c": "grass",
+   "0x293": "grass",
+   "0x294": "grass",
+   "0x295": "grass",
+   "0x2b1": "water",
+   "0x2c0": "grass",
+   "0x2c1": "grass",
+   "0x2c2": "grass",
+   "0x2d5": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2e5": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x2e7": null,
+   "0x312": null,
+   "0x313": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x314": null,
+   "0x316": null,
+   "0x317": "rock",
+   "0x318": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x319": "water",
+   "0x31d": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x31e": null,
+   "0x31f": "rock",
+   "0x323": "rock",
+   "0x327": "grass",
+   "0x328": "grass",
+   "0x329": "grass",
+   "0x32a": "grass",
+   "0x348": "grass",
+   "0x349": "grass",
+   "0x34a": "grass"
+  },
+  "gTileset_Mauville": {
+   "0x201": [
+    "grass",
+    null,
+    null,
+    null
+   ],
+   "0x204": "grass.short",
+   "0x205": "grass.short",
+   "0x206": "grass.short",
+   "0x208": null,
+   "0x20a": null,
+   "0x20b": null,
+   "0x20c": null,
+   "0x20d": null,
+   "0x20e": null,
+   "0x20f": null,
+   "0x211": null,
+   "0x212": null,
+   "0x213": null,
+   "0x214": null,
+   "0x215": null,
+   "0x216": null,
+   "0x217": null,
+   "0x219": "grass.path",
+   "0x21a": [
+    "grass.path",
+    null,
+    "grass.path",
+    "grass.path"
+   ],
+   "0x21e": "grass.path",
+   "0x221": "grass.path",
+   "0x222": "grass.path",
+   "0x229": "grass.path",
+   "0x22a": [
+    "grass.path",
+    "grass.path",
+    "grass.path",
+    null
+   ],
+   "0x243": null,
+   "0x246": [
+    "grass",
+    "grass",
+    "grass",
+    null
+   ],
+   "0x247": [
+    "grass",
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x248": "sand.deep",
+   "0x249": "sand.deep",
+   "0x24a": "sand.deep",
+   "0x250": "sand.deep",
+   "0x251": "sand.deep",
+   "0x252": "sand.deep",
+   "0x258": "sand.deep",
+   "0x259": "sand.deep",
+   "0x25a": "sand.deep",
+   "0x26a": "sand",
+   "0x26b": "water",
+   "0x26c": "water",
+   "0x26d": "water",
+   "0x278": "sand",
+   "0x279": "sand",
+   "0x27e": "grass",
+   "0x27f": "grass",
+   "0x281": [
+    "grass",
+    "grass",
+    null,
+    null
+   ],
+   "0x283": "grass",
+   "0x284": "grass",
+   "0x285": "grass",
+   "0x2a7": "grass",
+   "0x2bb": [
+    null,
+    "grass",
+    null,
+    null
+   ],
+   "0x2c1": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x2c5": "wood.bridge",
+   "0x2c6": "wood.bridge",
+   "0x2ce": "wood.bridge",
+   "0x2d3": null,
+   "0x2d4": "wood.bridge",
+   "0x2d5": "wood.bridge",
+   "0x2d6": "wood.bridge",
+   "0x2d8": "grass",
+   "0x2d9": "grass",
+   "0x2dc": "grass",
+   "0x2dd": "wood.bridge",
+   "0x2e5": "wood.bridge",
+   "0x2e6": "wood.bridge",
+   "0x2e7": "water",
+   "0x2ef": "wood.bridge",
+   "0x2f0": "water",
+   "0x2f1": "water",
+   "0x2f2": "water",
+   "0x2f3": "water",
+   "0x2f4": "water",
+   "0x2f5": "wood.bridge",
+   "0x2f6": "wood.bridge",
+   "0x2f7": "wood.bridge",
+   "0x2f8": "wood.bridge",
+   "0x2fa": "wood.bridge",
+   "0x2fb": "wood.bridge",
+   "0x2fc": "wood.bridge",
+   "0x2fd": "wood.bridge",
+   "0x2fe": "wood.bridge",
+   "0x2ff": "wood.bridge",
+   "0x302": "wood.bridge",
+   "0x306": "wood.bridge",
+   "0x307": "wood.bridge",
+   "0x309": "wood.bridge",
+   "0x30a": "wood.bridge",
+   "0x30d": "wood.bridge",
+   "0x30e": "water",
+   "0x30f": "water",
+   "0x311": "water",
+   "0x312": "water",
+   "0x313": "water",
+   "0x31c": "water",
+   "0x320": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x321": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x324": "water",
+   "0x325": "water",
+   "0x328": "water",
+   "0x329": "water",
+   "0x32b": "water",
+   "0x32c": "wood.bridge",
+   "0x32d": "wood.bridge",
+   "0x332": "water",
+   "0x333": "water",
+   "0x334": "wood.bridge",
+   "0x336": "wood.bridge",
+   "0x337": "wood.bridge",
+   "0x33c": "water",
+   "0x33f": "water",
+   "0x344": "water",
+   "0x345": "water",
+   "0x346": "water",
+   "0x347": "water",
+   "0x35c": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x35d": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x35e": null,
+   "0x35f": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x36c": "grass",
+   "0x36d": [
+    "grass",
+    null,
+    "grass",
+    null
+   ],
+   "0x36e": null,
+   "0x36f": [
+    null,
+    "grass",
+    null,
+    "grass"
+   ],
+   "0x379": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x382": [
+    null,
+    null,
+    "grass",
+    null
+   ],
+   "0x384": "grass",
+   "0x388": [
+    "grass",
+    null,
+    null,
+    "grass"
+   ],
+   "0x389": [
+    "grass",
+    null,
+    null,
+    "grass"
+   ],
+   "0x38a": [
+    "grass",
+    null,
+    null,
+    "grass"
+   ],
+   "0x38d": "water",
+   "0x397": null,
+   "0x3aa": [
+    "grass",
+    null,
+    null,
+    null
+   ],
+   "0x3ab": null,
+   "0x3ac": "rock",
+   "0x3af": "rock",
+   "0x3d8": "sand.deep",
+   "0x3d9": "sand.deep",
+   "0x3da": "sand.deep",
+   "0x3e0": "sand.deep",
+   "0x3e1": "sand.deep",
+   "0x3e2": "sand.deep",
+   "0x3e4": null,
+   "0x3e8": "sand.deep",
+   "0x3e9": "sand.deep",
+   "0x3ea": "sand.deep",
+   "0x3eb": "metal",
+   "0x3ec": "metal",
+   "0x3ed": "metal",
+   "0x3f0": "sand.deep",
+   "0x3f1": "sand.deep",
+   "0x3f2": "sand.deep",
+   "0x3f7": "rock"
+  },
+  "gTileset_Mossdeep": {
+   "0x201": "water",
+   "0x206": "water",
+   "0x207": "water",
+   "0x208": "water",
+   "0x209": "water",
+   "0x20a": "water",
+   "0x20b": "water",
+   "0x20c": "water",
+   "0x20d": "water",
+   "0x20e": "water",
+   "0x20f": "water",
+   "0x210": "water",
+   "0x211": "water",
+   "0x212": "water",
+   "0x213": "water",
+   "0x214": "water",
+   "0x215": "water",
+   "0x216": "water",
+   "0x217": "water",
+   "0x218": "water",
+   "0x219": "water",
+   "0x21a": "water",
+   "0x21b": "water",
+   "0x21c": "water",
+   "0x21d": "water",
+   "0x21e": "water",
+   "0x21f": "water",
+   "0x220": "water",
+   "0x221": "water",
+   "0x222": "water",
+   "0x223": "water",
+   "0x229": "water",
+   "0x22f": "water",
+   "0x230": "water",
+   "0x231": "water",
+   "0x232": "water",
+   "0x234": "water",
+   "0x238": "water",
+   "0x239": "water",
+   "0x23a": "water",
+   "0x23b": "water",
+   "0x23c": "water",
+   "0x23e": "water",
+   "0x23f": "water",
+   "0x240": "water",
+   "0x241": "water",
+   "0x242": "water",
+   "0x243": "water",
+   "0x244": "water",
+   "0x247": "water",
+   "0x249": "water",
+   "0x24a": "water",
+   "0x24b": "water",
+   "0x24c": "water",
+   "0x24d": "water",
+   "0x24f": "water",
+   "0x250": "water",
+   "0x251": "water",
+   "0x252": "water",
+   "0x253": "water",
+   "0x254": "water",
+   "0x255": "water",
+   "0x256": "water",
+   "0x257": "water",
+   "0x259": "water",
+   "0x25a": "water",
+   "0x25b": "water",
+   "0x25c": "water",
+   "0x25d": "water",
+   "0x25e": "water",
+   "0x25f": "water",
+   "0x260": "water",
+   "0x261": "water",
+   "0x265": "water",
+   "0x266": "water",
+   "0x26d": "water",
+   "0x26e": "water",
+   "0x26f": "water",
+   "0x273": "water",
+   "0x275": "water",
+   "0x277": "water",
+   "0x27a": "water",
+   "0x27c": "water",
+   "0x27e": "water",
+   "0x27f": "water",
+   "0x282": "water",
+   "0x285": "water",
+   "0x289": "water",
+   "0x28a": "water",
+   "0x28c": "water",
+   "0x28d": "water",
+   "0x28e": "water",
+   "0x28f": "water",
+   "0x294": "grass",
+   "0x295": "grass",
+   "0x296": "grass",
+   "0x297": "grass",
+   "0x29e": null,
+   "0x29f": null,
+   "0x2a4": [
+    null,
+    null,
+    "ash",
+    null
+   ],
+   "0x2a5": [
+    null,
+    "ash",
+    null,
+    null
+   ],
+   "0x2a6": "grass",
+   "0x2c1": "water",
+   "0x2c8": "water",
+   "0x2c9": "water",
+   "0x2d0": "water",
+   "0x2d1": "water",
+   "0x2d8": "water",
+   "0x2d9": "water",
+   "0x2f0": "water.shallow",
+   "0x2f1": "water.shallow",
+   "0x2fa": "grass",
+   "0x2fb": "grass",
+   "0x301": "grass",
+   "0x302": "grass",
+   "0x303": "grass",
+   "0x304": "grass",
+   "0x305": "grass",
+   "0x308": "sand",
+   "0x309": "sand",
+   "0x30a": "grass",
+   "0x30c": "grass",
+   "0x31a": "grass",
+   "0x31b": "grass",
+   "0x31e": "grass",
+   "0x31f": "grass",
+   "0x358": "sand",
+   "0x359": "sand",
+   "0x35a": "sand",
+   "0x371": null,
+   "0x372": null,
+   "0x373": null,
+   "0x374": null,
+   "0x375": null,
+   "0x376": null,
+   "0x379": null,
+   "0x37a": null,
+   "0x37b": null,
+   "0x37c": null,
+   "0x37d": null,
+   "0x37e": null,
+   "0x381": null,
+   "0x382": null,
+   "0x383": null,
+   "0x384": null,
+   "0x385": null,
+   "0x386": null,
+   "0x389": null,
+   "0x38a": null,
+   "0x38b": null,
+   "0x38c": null,
+   "0x38e": null,
+   "0x391": "grass",
+   "0x392": "grass",
+   "0x393": "grass",
+   "0x394": "grass",
+   "0x395": "grass",
+   "0x396": "grass",
+   "0x399": "grass",
+   "0x39a": "grass",
+   "0x39b": "grass",
+   "0x39c": "grass",
+   "0x39d": "grass",
+   "0x39e": "grass"
+  },
+  "gTileset_Pacifidlog": {
+   "0x202": "water",
+   "0x203": "water",
+   "0x208": "water",
+   "0x209": "water",
+   "0x20a": "water",
+   "0x20b": "water",
+   "0x20c": "water",
+   "0x210": [
+    null,
+    "wood.log",
+    null,
+    "wood.log"
+   ],
+   "0x214": [
+    "wood.log",
+    null,
+    "wood.log",
+    null
+   ],
+   "0x218": [
+    null,
+    "wood.log",
+    null,
+    "wood.log"
+   ],
+   "0x21c": [
+    "wood.log",
+    null,
+    "wood.log",
+    null
+   ],
+   "0x220": [
+    null,
+    "wood.log",
+    null,
+    "wood.log"
+   ],
+   "0x221": "wood.log",
+   "0x224": [
+    "wood.log",
+    null,
+    "wood.log",
+    null
+   ],
+   "0x228": "water",
+   "0x229": "water",
+   "0x22a": null,
+   "0x22c": "water",
+   "0x230": "water",
+   "0x231": "water",
+   "0x232": "water",
+   "0x233": "water",
+   "0x234": "rock",
+   "0x235": [
+    null,
+    "rock",
+    null,
+    "rock"
+   ],
+   "0x236": "rock",
+   "0x237": "rock",
+   "0x23e": "water.shallow",
+   "0x23f": "water.shallow",
+   "0x246": "water.shallow",
+   "0x247": "water",
+   "0x24c": null,
+   "0x24e": "water",
+   "0x24f": "water",
+   "0x250": "wood.log",
+   "0x251": "wood.log",
+   "0x256": "water",
+   "0x257": "water",
+   "0x258": "wood.log",
+   "0x25c": "water",
+   "0x25e": "water",
+   "0x25f": "water",
+   "0x260": "wood.log",
+   "0x263": "water",
+   "0x264": "rock",
+   "0x266": "water",
+   "0x267": "water",
+   "0x26c": "water",
+   "0x283": "water",
+   "0x284": "water",
+   "0x28b": "water",
+   "0x28c": "water",
+   "0x29d": null,
+   "0x29e": null,
+   "0x2a6": "sand",
+   "0x2b9": "sand",
+   "0x2ba": "sand",
+   "0x2c1": null
+  },
+  "gTileset_Petalburg": {
+   "0x201": null,
+   "0x206": [
+    null,
+    null,
+    "grass.path",
+    "grass.path"
+   ],
+   "0x207": [
+    "grass.path",
+    "grass.path",
+    null,
+    null
+   ],
+   "0x208": "grass",
+   "0x209": "grass",
+   "0x20a": "grass",
+   "0x20c": "grass",
+   "0x20d": "grass",
+   "0x20e": "grass",
+   "0x23c": "grass",
+   "0x23d": "grass",
+   "0x23e": "grass",
+   "0x242": "grass",
+   "0x243": "grass",
+   "0x250": "grass",
+   "0x251": "grass",
+   "0x252": "sand",
+   "0x253": "sand",
+   "0x26c": "grass",
+   "0x26d": "grass",
+   "0x26e": "grass",
+   "0x271": "grass.path",
+   "0x272": [
+    "grass.path",
+    "grass.path",
+    "grass.path",
+    null
+   ],
+   "0x278": [
+    "grass.path",
+    "grass.path",
+    null,
+    "grass.path"
+   ],
+   "0x279": "grass.path",
+   "0x27b": [
+    "grass",
+    null,
+    null,
+    null
+   ],
+   "0x282": "grass.path",
+   "0x283": "grass.path",
+   "0x288": "grass",
+   "0x289": "grass",
+   "0x28c": [
+    "grass",
+    "grass",
+    "grass",
+    null
+   ],
+   "0x28e": [
+    "grass",
+    "grass",
+    null,
+    "grass"
+   ]
+  },
+  "gTileset_Rustboro": {
+   "0x201": [
+    null,
+    null,
+    "path",
+    "path"
+   ],
+   "0x203": "paving.cobble",
+   "0x204": "paving.cobble",
+   "0x206": "paving.cobble",
+   "0x207": "paving.cobble",
+   "0x208": "water",
+   "0x209": "water",
+   "0x20a": "water",
+   "0x20b": "water",
+   "0x20c": "water",
+   "0x20d": "water",
+   "0x20e": "water",
+   "0x20f": "water",
+   "0x212": "path",
+   "0x213": null,
+   "0x220": "path",
+   "0x221": "path",
+   "0x222": "path",
+   "0x223": "path",
+   "0x224": "path",
+   "0x225": "path",
+   "0x226": "path",
+   "0x23f": "path",
+   "0x248": "grass",
+   "0x256": "path",
+   "0x257": "path",
+   "0x25e": "path",
+   "0x25f": "path",
+   "0x262": null,
+   "0x267": "path",
+   "0x268": "grass",
+   "0x269": "grass",
+   "0x26a": "grass",
+   "0x26b": "grass",
+   "0x26c": "grass",
+   "0x276": "water",
+   "0x282": null,
+   "0x285": [
+    null,
+    "path",
+    "path",
+    "path"
+   ],
+   "0x29f": "water",
+   "0x2b5": null,
+   "0x2bb": "path",
+   "0x2bd": [
+    "path",
+    "path",
+    null,
+    "path"
+   ],
+   "0x2c3": null,
+   "0x2c4": [
+    "path",
+    null,
+    "path",
+    "path"
+   ],
+   "0x2cb": "path",
+   "0x2cc": "path",
+   "0x2d8": [
+    null,
+    null,
+    "path",
+    "path"
+   ],
+   "0x2d9": [
+    null,
+    null,
+    "path",
+    "path"
+   ],
+   "0x2da": [
+    null,
+    null,
+    "path",
+    "path"
+   ],
+   "0x2db": "path",
+   "0x2e0": [
+    null,
+    null,
+    null,
+    "path"
+   ],
+   "0x2e1": [
+    null,
+    null,
+    "path",
+    "path"
+   ],
+   "0x2e8": [
+    null,
+    "path",
+    null,
+    "path"
+   ],
+   "0x2ea": [
+    "path",
+    null,
+    "path",
+    null
+   ],
+   "0x2f1": [
+    "path",
+    "path",
+    "path",
+    null
+   ],
+   "0x2f2": [
+    "path",
+    null,
+    "path",
+    null
+   ],
+   "0x2f8": "path",
+   "0x2f9": "path",
+   "0x2fa": "path",
+   "0x300": "path",
+   "0x302": "path",
+   "0x306": "grass",
+   "0x308": "path",
+   "0x309": "path",
+   "0x30a": "path",
+   "0x30e": null,
+   "0x30f": null,
+   "0x317": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x325": "path",
+   "0x326": "path",
+   "0x32e": null,
+   "0x333": "water",
+   "0x334": "water",
+   "0x335": "water",
+   "0x336": null,
+   "0x344": "water",
+   "0x346": "water",
+   "0x347": "water",
+   "0x34c": "water",
+   "0x34d": "water",
+   "0x34e": "water",
+   "0x34f": "water",
+   "0x350": "water",
+   "0x351": "water",
+   "0x356": "wood.deck",
+   "0x357": "wood.deck"
+  },
+  "gTileset_Slateport": {
+   "0x202": "paving.slab",
+   "0x205": "paving.cobble",
+   "0x207": "paving.cobble",
+   "0x208": [
+    null,
+    "paving.slab",
+    "paving.cobble",
+    "paving.cobble"
+   ],
+   "0x209": [
+    "paving.slab",
+    "paving.slab",
+    "paving.cobble",
+    "paving.cobble"
+   ],
+   "0x20a": [
+    "paving.slab",
+    null,
+    "paving.cobble",
+    "paving.cobble"
+   ],
+   "0x20d": "paving.cobble",
+   "0x20e": "paving.cobble",
+   "0x20f": "paving.cobble",
+   "0x210": "paving.cobble",
+   "0x211": "paving.cobble",
+   "0x212": "paving.cobble",
+   "0x216": [
+    "paving.cobble",
+    "paving.cobble",
+    null,
+    null
+   ],
+   "0x218": [
+    "paving.cobble",
+    "paving.cobble",
+    null,
+    "paving.slab"
+   ],
+   "0x219": [
+    "paving.cobble",
+    "paving.cobble",
+    "paving.slab",
+    "paving.slab"
+   ],
+   "0x21a": [
+    "paving.cobble",
+    "paving.cobble",
+    "paving.slab",
+    null
+   ],
+   "0x21e": null,
+   "0x225": [
+    "paving.cobble",
+    "paving.cobble",
+    "paving.cobble",
+    null
+   ],
+   "0x227": [
+    "paving.cobble",
+    "paving.cobble",
+    null,
+    "paving.cobble"
+   ],
+   "0x22d": [
+    "paving.cobble",
+    null,
+    "paving.cobble",
+    null
+   ],
+   "0x22f": [
+    null,
+    "paving.cobble",
+    null,
+    "paving.cobble"
+   ],
+   "0x232": "paving.cobble",
+   "0x233": "paving.cobble",
+   "0x235": [
+    "paving.cobble",
+    "paving.cobble",
+    "paving.cobble",
+    null
+   ],
+   "0x237": [
+    "paving.cobble",
+    "paving.cobble",
+    null,
+    "paving.cobble"
+   ],
+   "0x23a": "paving.cobble",
+   "0x23b": "paving.cobble",
+   "0x244": [
+    null,
+    null,
+    "paving.cobble",
+    "paving.cobble"
+   ],
+   "0x246": "paving.slab",
+   "0x247": "paving.slab",
+   "0x24b": [
+    null,
+    null,
+    "paving.cobble",
+    "paving.cobble"
+   ],
+   "0x24c": [
+    null,
+    "paving.slab",
+    "paving.cobble",
+    "paving.cobble"
+   ],
+   "0x24e": "grass",
+   "0x24f": "grass",
+   "0x25a": null,
+   "0x260": "grass",
+   "0x261": "grass",
+   "0x262": "grass",
+   "0x270": "grass",
+   "0x271": "grass",
+   "0x272": "grass",
+   "0x275": "sand",
+   "0x276": "sand",
+   "0x277": "paving.cobble",
+   "0x278": "grass",
+   "0x279": "grass",
+   "0x27a": "grass",
+   "0x27d": null,
+   "0x27f": [
+    null,
+    "sand",
+    null,
+    "sand"
+   ],
+   "0x285": null,
+   "0x286": [
+    "paving.cobble",
+    null,
+    "paving.cobble",
+    null
+   ],
+   "0x287": [
+    null,
+    "paving.cobble",
+    null,
+    "paving.cobble"
+   ],
+   "0x290": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x291": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x292": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x293": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x2ac": null,
+   "0x2b4": null,
+   "0x2bc": "sand",
+   "0x2c0": "grass",
+   "0x2c1": "grass",
+   "0x2c2": "grass",
+   "0x2c4": "sand",
+   "0x2c6": null,
+   "0x2d5": [
+    "paving.cobble",
+    "paving.slab",
+    "paving.slab",
+    "paving.slab"
+   ],
+   "0x2d6": [
+    "paving.slab",
+    "paving.cobble",
+    "paving.slab",
+    "paving.slab"
+   ],
+   "0x2db": null,
+   "0x2dd": [
+    "paving.slab",
+    "paving.slab",
+    "paving.cobble",
+    "paving.slab"
+   ],
+   "0x2de": [
+    "paving.slab",
+    "paving.slab",
+    "paving.slab",
+    "paving.cobble"
+   ],
+   "0x2e0": [
+    "sand",
+    "sand",
+    null,
+    null
+   ],
+   "0x2e1": "sand",
+   "0x2e2": "sand",
+   "0x2e3": "sand",
+   "0x2e4": "sand",
+   "0x2e5": "sand",
+   "0x2e6": "sand",
+   "0x2e7": "sand",
+   "0x2e8": null,
+   "0x2e9": null,
+   "0x2ea": "sand",
+   "0x2eb": "sand",
+   "0x2ec": "sand",
+   "0x2ed": "sand",
+   "0x2ee": "sand",
+   "0x2ef": "sand",
+   "0x2f0": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x2f1": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x2f2": "sand",
+   "0x2f3": "sand",
+   "0x2f4": "sand",
+   "0x2f5": "sand",
+   "0x2f6": "sand",
+   "0x2f7": "sand",
+   "0x2f8": [
+    "paving.cobble",
+    "paving.cobble",
+    null,
+    null
+   ],
+   "0x2f9": [
+    "paving.cobble",
+    "paving.cobble",
+    null,
+    null
+   ],
+   "0x2fa": [
+    "paving.cobble",
+    "paving.cobble",
+    null,
+    null
+   ],
+   "0x32a": null,
+   "0x330": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x331": [
+    "grass",
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x332": [
+    null,
+    null,
+    "grass",
+    "grass"
+   ],
+   "0x333": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x334": [
+    null,
+    "grass",
+    "grass",
+    "grass"
+   ],
+   "0x33b": [
+    null,
+    "paving.slab",
+    "paving.cobble",
+    "paving.slab"
+   ],
+   "0x33c": "paving.slab",
+   "0x33d": [
+    "paving.slab",
+    null,
+    "paving.slab",
+    "paving.cobble"
+   ],
+   "0x343": [
+    "paving.cobble",
+    "paving.slab",
+    "paving.cobble",
+    "paving.slab"
+   ],
+   "0x345": [
+    "paving.slab",
+    "paving.cobble",
+    "paving.slab",
+    "paving.cobble"
+   ],
+   "0x34b": [
+    "paving.cobble",
+    "paving.slab",
+    null,
+    "paving.slab"
+   ],
+   "0x34c": "paving.slab",
+   "0x34d": [
+    "paving.slab",
+    "paving.cobble",
+    "paving.slab",
+    null
+   ],
+   "0x351": null,
+   "0x352": null,
+   "0x353": null,
+   "0x354": null,
+   "0x369": "water.shallow",
+   "0x36a": null,
+   "0x36b": "water.shallow"
+  },
+  "gTileset_Sootopolis": {
+   "0x201": "paving.slab",
+   "0x202": "paving.slab",
+   "0x203": "paving.slab",
+   "0x205": "paving.slab",
+   "0x206": "paving.slab",
+   "0x207": "paving.slab",
+   "0x221": null,
+   "0x229": "rock",
+   "0x238": "paving.slab",
+   "0x244": null,
+   "0x245": null,
+   "0x279": "water",
+   "0x282": "water",
+   "0x283": "water",
+   "0x284": "water",
+   "0x285": "water",
+   "0x286": "water",
+   "0x287": "water",
+   "0x28d": "water",
+   "0x28e": "water",
+   "0x28f": "water",
+   "0x2d9": "paving.slab"
+  },
+  "gTileset_Underwater": {
+   "0x201": "water",
+   "0x213": null,
+   "0x216": "seabed",
+   "0x224": "water",
+   "0x228": "water",
+   "0x22e": null,
+   "0x232": null,
+   "0x233": null,
+   "0x234": null,
+   "0x23a": null,
+   "0x23b": null,
+   "0x23c": null,
+   "0x23e": null,
+   "0x23f": null,
+   "0x240": null,
+   "0x241": null,
+   "0x242": null,
+   "0x243": null,
+   "0x244": null,
+   "0x247": null,
+   "0x249": null,
+   "0x24a": null,
+   "0x24b": null,
+   "0x24c": null,
+   "0x24d": null,
+   "0x24f": null,
+   "0x250": null,
+   "0x251": null,
+   "0x252": null,
+   "0x253": null,
+   "0x254": null,
+   "0x255": null,
+   "0x256": null,
+   "0x257": null,
+   "0x259": null,
+   "0x25a": null,
+   "0x25b": null,
+   "0x25c": null,
+   "0x25d": null,
+   "0x25e": null,
+   "0x25f": null,
+   "0x262": null,
+   "0x264": null,
+   "0x26e": "water",
+   "0x278": "seabed",
+   "0x279": "seabed",
+   "0x27a": "seabed",
+   "0x280": "seabed",
+   "0x281": "seabed",
+   "0x282": "seabed",
+   "0x288": "seabed",
+   "0x289": "seabed",
+   "0x28a": "seabed",
+   "0x2a8": "seabed",
+   "0x2a9": "seabed",
+   "0x2b0": "seabed",
+   "0x2b1": "seabed",
+   "0x2b2": null,
+   "0x2b3": null,
+   "0x2b4": null,
+   "0x2b8": null,
+   "0x2ba": null,
+   "0x2bc": null,
+   "0x2be": null,
+   "0x2c0": null,
+   "0x2c1": null,
+   "0x2c2": null,
+   "0x2c3": null,
+   "0x2c4": null,
+   "0x2c9": null,
+   "0x2ca": null,
+   "0x2cb": null,
+   "0x2cc": null,
+   "0x2d0": null,
+   "0x2d1": null,
+   "0x2d2": null,
+   "0x2d3": null,
+   "0x2d4": null,
+   "0x2d6": null,
+   "0x2d9": null,
+   "0x2da": null,
+   "0x2dc": null,
+   "0x2e8": "water",
+   "0x2e9": "water",
+   "0x2ea": "water",
+   "0x2eb": "water"
+  }
+ }
+}

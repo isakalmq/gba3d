@@ -159,6 +159,17 @@ def pick_symbols(syms: dict[str, list[tuple[int, int]]]) -> dict[str, dict[str, 
     return out
 
 
+def pick_tilesets(syms: dict[str, list[tuple[int, int]]]) -> dict[str, int]:
+    """Every struct Tileset (gTileset_*, 0x18 bytes), by name: tools that read maps from the
+    ROM name a layout's tilesets with these (the height role table, the map viewer)."""
+    out = {}
+    for name, cands in sorted(syms.items()):
+        hits = [a for a, size in cands if size == 0x18]
+        if name.startswith("gTileset_") and len(hits) == 1:
+            out[name] = hits[0]
+    return out
+
+
 def parse_enum(path: Path, prefix: str) -> dict[str, int]:
     """Values of a plain C enum (implicit numbering, `= N` overrides)."""
     text = re.sub(r"//.*", "", path.read_text())
@@ -183,6 +194,14 @@ def parse_defines(path: Path, prefix: str) -> dict[str, int]:
     for m in re.finditer(rf"^#define\s+({prefix}\w+)\s+(0x[0-9A-Fa-f]+|\d+)\b", path.read_text(), re.M):
         out[m.group(1)] = int(m.group(2), 0)
     return out
+
+
+def parse_outdoor_map_types(path: Path, types: dict[str, int]) -> list[int]:
+    """The map types IsMapTypeOutdoors (src/overworld.c) counts as outdoors."""
+    text = path.read_text()
+    body = text[text.index("bool8 IsMapTypeOutdoors("):]
+    body = body[:body.index("}")]
+    return sorted({types[name] for name in re.findall(r"\b(MAP_TYPE_\w+)\b", body)})
 
 
 def parse_tile_flags(path: Path, behaviors: dict[str, int], flag: str) -> list[int]:
@@ -327,10 +346,13 @@ def main() -> None:
     strings = parse_strings(root / "src/strings.c")
     start_labels, start_callbacks = parse_start_menu(root, strings)
     SYMBOLS.extend(dict.fromkeys(start_callbacks))   # their addresses, and names for the panel
+    syms = parse_sym(args.sym)
+    map_types = parse_defines(root / "include/constants/map_types.h", "MAP_TYPE_")
     data = {
         "game": "pokeemerald (BPEE, US rev 0)",
         "game_code": "BPEE",
-        "symbols": pick_symbols(parse_sym(args.sym)),
+        "symbols": pick_symbols(syms),
+        "tilesets": pick_tilesets(syms),
         "constants": CONSTANTS,
         "metatile_behaviors": behaviors,
         "surfable_behaviors": parse_tile_flags(root / "src/metatile_behavior.c", behaviors, "TILE_FLAG_SURFABLE"),
@@ -342,6 +364,9 @@ def main() -> None:
         # frames a step takes, by movement action id
         "step_frames": step_frames(actions),
         "maps": parse_maps(root),
+        # struct MapHeader.mapType values, and the ones the game counts as outdoors
+        "map_types": {name.removeprefix("MAP_TYPE_"): v for name, v in map_types.items()},
+        "outdoor_map_types": parse_outdoor_map_types(root / "src/overworld.c", map_types),
         "start_menu_actions": start_labels,
         "start_menu_callbacks": start_callbacks,
         "yes_no": strings["gText_YesNo"].split("\\n"),
@@ -358,7 +383,7 @@ def main() -> None:
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)
     args.out.write_text(json.dumps(data, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
-    print(f"wrote {args.out}: {len(data['symbols'])} symbols, {len(behaviors)} behaviors, "
+    print(f"wrote {args.out}: {len(data['symbols'])} symbols, {len(data['tilesets'])} tilesets, {len(behaviors)} behaviors, "
           f"{len(data['maps'])} maps, {len(data['object_gfx'])} object gfx, {len(data['charmap'])} chars")
 
 

@@ -10,6 +10,7 @@
 #include "game_session.hpp"
 #include "intents.hpp"
 #include "map_features.hpp"
+#include "objects.hpp"
 
 using namespace godot;
 using namespace emerald;
@@ -44,8 +45,10 @@ Color MapView2D::tile_color(const MapGrid& grid, int x, int y, const Data& d) {
     auto it = d.mb_names.find(beh);
     const std::string name = it != d.mb_names.end() ? it->second : "";
     if (contains(name, "DOOR") || contains(name, "WARP") || ends_with(name, "_STAIRS")) return Door;
-    if (features::is_tree_tile(grid, x, y)) return Tree;
-    if (features::is_flower_tile(grid, x, y)) return FlowerBed;
+    if (const std::string* object = ObjectMap::of(d).part(grid, bx, by)) {
+        if (*object == "tree") return Tree;
+        if (*object == "flowers") return FlowerBed;
+    }
     if (grid.collision(bx, by) != 0) return starts_with(name, "MB_JUMP_") ? Ledge : Wall;
     if (d.surfable.contains(beh)) return Water;
     if (features::is_grass(d, beh)) return Grass;

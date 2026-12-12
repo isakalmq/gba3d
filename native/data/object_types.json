@@ -1,0 +1,39 @@
+{
+ "_doc": "The object types the 3D view knows, for any game: what stands on a map (a tree, a sign, a Pokémon Center) and the model that dresses it. A game's mapping (objects_<game>.json) says which metatiles draw which type. A type without a model is drawn as a crossed-out crate the size of its footprint until it gets one: green for a type we know (identified, the default), white for the unknowns (identified: false), the blocked metatiles nobody has named yet. A dotted name is a variant (pokemon_center.rustboro) that a location override picks; it is a type of its own, with its own model or none. See docs/objects.md.",
+ "types": {
+  "tree": {
+   "label": "Tree", "ground": "free", "fragments": "hide",
+   "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.35], "ground": [0, 1], "scale": 0.97, "scale_jitter": 0.1, "nudge": 0.1, "turn": "random"}
+  },
+  "flowers": {
+   "label": "Flower bed",
+   "model": {"props": ["overworld/flowers"], "scale_jitter": 0.1, "turn": "random"}
+  },
+  "sign": {
+   "label": "Sign",
+   "model": {"props": ["overworld/sign"]}
+  },
+  "house.littleroot": {
+   "label": "Littleroot house",
+   "model": {"scene": "littleroot/littleroot_house", "at": [2.5, 3.0]}
+  },
+  "lab.birch": {
+   "label": "Professor Birch's lab",
+   "model": {"scene": "littleroot/birch_lab", "at": [3.5, 3.0]}
+  },
+  "house.oldale": {
+   "label": "Oldale house",
+   "model": {"scene": "overworld/oldale_house", "at": [2.0, 2.5]}
+  },
+  "pokemon_center": {
+   "label": "Pokémon Center",
+   "model": {"scene": "overworld/pokemon_center", "at": [2.0, 2.5]}
+  },
+  "poke_mart": {
+   "label": "Poké Mart",
+   "model": {"scene": "overworld/poke_mart", "at": [2.0, 2.5]}
+  },
+  "unknown": {"label": "Unnamed object", "identified": false},
+  "unknown.plant": {"label": "Unnamed plant", "identified": false}
+ }
+}

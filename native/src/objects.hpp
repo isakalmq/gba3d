@@ -1,0 +1,122 @@
+// What stands on the map: trees, signs, flower beds, buildings, fences, ... as objects of
+// named types, each with the model that dresses it in 3D (docs/objects.md).
+//
+// Two tables, both data:
+//   object_types.json   the types, for any game: a type's model and how it stands in its
+//                       footprint. A type with no model yet is drawn as a crossed-out crate.
+//   objects_<game>.json which metatiles draw which type: patterns (an object of several
+//                       tiles, found by its whole block of metatiles), single tiles, and
+//                       location overrides that draw another type at one map or one place.
+// A map has only metatile ids, so the ids in the game's table are what makes an object; the
+// views ask find() for the objects in the map buffer and place each type's model.
+#pragma once
+
+#include <optional>
+#include <string>
+#include <string_view>
+#include <unordered_map>
+#include <utility>
+#include <vector>
+
+#include "map_grid.hpp"
+
+namespace emerald {
+
+/// How a type's model stands in its footprint (object_types.json "model").
+struct ObjectModel {
+    std::vector<std::string> props;   // meshes of the views' kits ("nature/tree"); one picked per object
+    std::string scene;                // or a whole scene, under the views' assets ("overworld/pokemon_center")
+    float at_x = 0.5f, at_z = 0.5f;   // where the model's origin stands, in tiles from the footprint's top-left
+    /// The tile whose ground the model stands on, from the footprint's top-left: by default
+    /// the bottom row (a building's door), under at_x.
+    std::optional<std::pair<int, int>> ground_cell;
+    float scale = 1, scale_jitter = 0;   // jitter: up to half of it more or less, per object
+    float nudge = 0;                      // up to half of it left or right, per object
+    bool random_turn = false;             // turned at random (round things); else facing south
+
+    std::pair<int, int> ground(int width, int height) const;
+};
+
+struct ObjectType {
+    std::string name, label;
+    /// The terrain shapes the ground under it like rock (a tree on a slope); else it's level.
+    bool free_ground = false;
+    /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
+    bool hide_fragments = false;
+    std::optional<ObjectModel> model;   // none yet: a crate
+    /// We know what it is (false for "unknown": blocked metatiles nobody has named yet); the
+    /// 3D view draws a known type without a model as a green crate, an unknown one white.
+    bool identified = true;
+};
+
+/// An object on the map: its type (after overrides) and footprint, in map coordinates.
+struct ObjectInstance {
+    std::string type;
+    int x = 0, y = 0, width = 1, height = 1;   // top-left and size, in tiles
+    bool mirrored = false;
+    /// A tile of an object of several tiles that wasn't found whole: drawn as a crate, or not
+    /// at all (ObjectType::hide_fragments).
+    bool fragment = false;
+    std::string mapped;   // the type the game's table gives it, before overrides
+
+    bool covers(int tx, int ty) const { return tx >= x && ty >= y && tx < x + width && ty < y + height; }
+    bool operator==(const ObjectInstance&) const = default;
+};
+
+class ObjectMap {
+public:
+    /// An object of several tiles, found where its whole block of metatiles is.
+    struct Pattern {
+        struct Cell {
+            std::vector<int> ids;   // metatile ids; empty: any
+            bool required = true;   // else any metatile matches, but ids are still its parts
+        };
+        std::string type;
+        std::string primary, secondary;   // tilesets it is for (empty: any)
+        int width = 0, height = 0;
+        std::vector<Cell> cells;          // row-major, top row first
+        bool mirrored = false;
+        const Cell& at(int i, int j) const { return cells[static_cast<size_t>(j) * width + i]; }
+    };
+    /// Another type for the objects at a map, or at one place on it.
+    struct Override {
+        std::string map;
+        std::optional<std::pair<int, int>> at;   // the object's top-left; none: anywhere on the map
+        std::string type;                        // only objects of this type; empty: any
+        std::string use;
+    };
+
+    /// Parses object_types.json and a game's objects_<game>.json; throws std::runtime_error
+    /// (or nlohmann's errors) on a malformed table or a type the catalogue doesn't have.
+    static ObjectMap parse(std::string_view types_json, std::string_view game_json);
+    /// The compiled-in tables of the game `d` is: Emerald's (game_data.hpp).
+    static const ObjectMap& of(const Data& d);
+
+    const ObjectType* type(const std::string& name) const;
+    const std::unordered_map<std::string, ObjectType>& types() const { return types_; }
+    const std::vector<Pattern>& patterns() const { return patterns_; }
+    const std::vector<Override>& overrides() const { return overrides_; }
+
+    /// The type a metatile of the grid draws a part of, by its tileset: a pattern's cell or
+    /// the single-tile table. nullptr for none. Buffer coordinates, the border outside.
+    const std::string* part(const MapGrid& g, int bx, int by) const;
+
+    /// The objects in the map buffer and, past it, in the border block the game draws there,
+    /// out to `margin` tiles: whole patterns first, then single tiles and the parts of
+    /// patterns found alone (blocked ones). Overrides for `map` (a map name, without MAP_)
+    /// apply to the objects whose top-left is on it. Map coordinates.
+    std::vector<ObjectInstance> find(const MapGrid& g, const std::string& map, int margin = 0) const;
+
+private:
+    std::unordered_map<std::string, ObjectType> types_;
+    std::vector<Pattern> patterns_;
+    /// tileset -> metatile id -> type: single tiles, then pattern parts (parts_)
+    std::unordered_map<std::string, std::unordered_map<int, std::string>> tiles_, parts_;
+    std::vector<Override> overrides_;
+
+    const std::string* lookup(const std::unordered_map<std::string, std::unordered_map<int, std::string>>& table,
+                              const MapGrid& g, int mt) const;
+    const std::string& overridden(const std::string& map, int x, int y, const std::string& type) const;
+};
+
+}  // namespace emerald

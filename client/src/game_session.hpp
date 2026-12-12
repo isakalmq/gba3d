@@ -15,6 +15,7 @@
 #include <godot_cpp/classes/node.hpp>
 
 #include "button_input.hpp"
+#include "heights.hpp"
 #include "host.hpp"
 #include "presentation.hpp"
 #include "window_style.hpp"
@@ -40,6 +41,8 @@ public:
 
     emerald::Host& host() { return *host_; }
     const emerald::Data& data() const;
+    /// Every outdoor tile's solved height (native/data/heights_bpee.json), parsed once.
+    static const emerald::Heights& heights();
     /// The game's data, parsed once (the same as data(), without a session).
     static const emerald::Data& game_data();
     const emerald::Snapshot& snapshot() const { return *host_->snapshot(); }

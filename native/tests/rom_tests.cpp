@@ -7,14 +7,18 @@
 #include <array>
 #include <cmath>
 #include <algorithm>
+#include <fstream>
 #include <functional>
+#include <iterator>
 #include <memory>
 #include <set>
 #include <string>
 #include <tuple>
 #include <vector>
 
+#include "game_data.hpp"
 #include "map_features.hpp"
+#include "objects.hpp"
 #include "rom.hpp"
 #include "support.hpp"
 #include "text.hpp"
@@ -86,7 +90,7 @@ std::pair<int, bool> time_one_step(GameHost& host, uint32_t extra) {
 }
 
 MapFeature ledge(int x, int y, Dir f, LedgeShape shape = LedgeShape::Straight) {
-    return {FeatureKind::Ledge, x, y, false, f, shape};
+    return {FeatureKind::Ledge, x, y, f, shape};
 }
 
 std::vector<MapFeature> of_kind(const std::vector<MapFeature>& f, FeatureKind kind) {
@@ -95,16 +99,22 @@ std::vector<MapFeature> of_kind(const std::vector<MapFeature>& f, FeatureKind ki
     return out;
 }
 
-/// The single feature of a kind, checked to be the building whose door (from the decomp's
-/// warps) is in its bottom row.
-void check_building_with_door(const std::vector<MapFeature>& features, FeatureKind kind, int door_x, int door_y) {
-    auto found = of_kind(features, kind);
+std::vector<ObjectInstance> of_type(const std::vector<ObjectInstance>& objects, const std::string& type) {
+    std::vector<ObjectInstance> out;
+    std::copy_if(objects.begin(), objects.end(), std::back_inserter(out), [&](const ObjectInstance& o) { return o.type == type; });
+    return out;
+}
+
+/// The single whole object of a type, checked to be the building whose door (from the
+/// decomp's warps) is in its bottom row.
+ObjectInstance check_building_with_door(const std::vector<ObjectInstance>& objects, const std::string& type, int door_x, int door_y) {
+    auto found = of_type(objects, type);
+    std::erase_if(found, [](const ObjectInstance& o) { return o.fragment; });
     REQUIRE(found.size() == 1);
     auto& b = found[0];
-    auto [w, h] = features::block_size(kind);
-    CHECK(door_x >= b.x);
-    CHECK(door_x <= b.x + w - 1);
-    CHECK(door_y == b.y + h - 1);
+    CHECK(b.covers(door_x, door_y));
+    CHECK(door_y == b.y + b.height - 1);
+    return b;
 }
 
 const GameEvent* event(const FrameResult& r, const std::string& kind) {
@@ -224,26 +234,93 @@ TEST_CASE("the grid matches Littleroot") {
     CHECK((g.connections & 2) == 2);
 }
 
-TEST_CASE("map features find Littleroot's houses, lab and signs") {
+/// The ROM file's bytes, as a cartridge image with no emulator.
+RomImage rom_image() {
+    std::ifstream f(rom_states::rom(), std::ios::binary);
+    return RomImage(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
+}
+
+TEST_CASE("a map loaded from the ROM's data is the grid the game builds") {
+    // the static load of the map the game has loaded holds the same buffer, connections,
+    // border and behaviours as the game's own (Littleroot's scripts change no metatiles)
+    for (State state : {State::Littleroot, State::RunningShoes}) {
+        auto hp = open(state);
+        auto& host = *hp;
+        RomImage rom = rom_image();
+        GridReader reader(host.data());
+        auto g = reader.load(rom, host.s().map_group, host.s().map_num);
+        INFO(host.s().map_name << " " << host.s().map_group << "." << host.s().map_num);
+        REQUIRE(g);
+        const MapGrid& live = host.grid();
+        CHECK(g->width == live.width);
+        CHECK(g->height == live.height);
+        CHECK(g->blocks == live.blocks);
+        CHECK(g->behaviors == live.behaviors);
+        CHECK(g->border == live.border);
+        CHECK(g->connections == live.connections);
+        CHECK(g->primary_tileset == live.primary_tileset);
+    }
+}
+
+TEST_CASE("maps load from the ROM's data without the game") {
+    // data/layouts/Route101 is 20x20; its connections (Route101/map.json): Oldale Town up,
+    // Littleroot Town down, both at offset 0
+    RomImage rom = rom_image();
+    Data d = Data::parse(bpee_json);
+    GridReader reader(d);
+    std::pair<int, int> id{-1, -1};
+    for (const auto& [k, name] : d.maps)
+        if (name == "ROUTE101") id = k;
+    auto g = reader.load(rom, id.first, id.second);
+    REQUIRE(g);
+    CHECK(g->map_bounds() == Pos{20, 20});
+    CHECK(g->connections == 3);   // south and north
+    CHECK(defined_at(*g, 10, -1));     // Oldale's south edge above
+    CHECK(defined_at(*g, 10, 20));     // Littleroot's north edge below
+    CHECK_FALSE(defined_at(*g, -1, 10));
+    CHECK_FALSE(reader.load(rom, 200, 0));
+}
+
+TEST_CASE("objects: Littleroot's houses, lab, signs, trees and flowers") {
     auto hp = open(State::Littleroot);
     auto& host = *hp;
-    auto f = features::find(host.grid(), 6);
-    // Brendan's house (door on the right) and May's, its mirror image
-    auto houses = of_kind(f, FeatureKind::House);
+    const MapGrid& g = host.grid();
+    auto objects = ObjectMap::of(host.data()).find(g, "LITTLEROOT_TOWN", 6);
+    // Brendan's house (door on the right, 5x5) and May's, its mirror image; doors from the decomp's warps
+    auto houses = of_type(objects, "house.littleroot");
     std::sort(houses.begin(), houses.end(), [](auto& a, auto& b) { return a.x < b.x; });
     REQUIRE(houses.size() == 2);
     CHECK_FALSE(houses[0].mirrored);
     CHECK(houses[1].mirrored);
-    check_building_with_door({houses[0]}, FeatureKind::House, 5, 8);
-    check_building_with_door({houses[1]}, FeatureKind::House, 14, 8);
-    check_building_with_door(f, FeatureKind::Lab, 7, 16);
+    check_building_with_door({houses[0]}, "house.littleroot", 5, 8);
+    check_building_with_door({houses[1]}, "house.littleroot", 14, 8);
+    CHECK(houses[0].width == 5);
+    auto lab = check_building_with_door(objects, "lab.birch", 7, 16);
+    CHECK(lab.width == 7);
     // the signs (bg_events): both houses', the lab's and the town sign
     for (Pos sign : {Pos{7, 8}, Pos{12, 8}, Pos{6, 17}, Pos{15, 13}}) {
         CAPTURE(sign);
-        CHECK(std::any_of(f.begin(), f.end(), [&](auto& x) { return x.kind == FeatureKind::Sign && Pos{x.x, x.y} == sign; }));
+        CHECK(std::any_of(objects.begin(), objects.end(), [&](auto& o) { return o.type == "sign" && Pos{o.x, o.y} == sign; }));
     }
-    CHECK_FALSE(of_kind(f, FeatureKind::Tree).empty());
-    CHECK_FALSE(of_kind(f, FeatureKind::Flowers).empty());
+    // trees stand on their trunks: the bottom row of a 2x2 tree is a trunk pair
+    auto trees = of_type(objects, "tree");
+    REQUIRE_FALSE(trees.empty());
+    for (const auto& t : trees) {
+        if (t.fragment) continue;
+        Pos at{t.x, t.y};
+        CAPTURE(at);
+        CHECK(t.width == 2);
+        int mt = g.drawn_metatile_at(t.x, t.y + 1);
+        CHECK((mt == 0x1DC || mt == 0x1E4 || mt == 0x1E6));
+    }
+    CHECK_FALSE(of_type(objects, "flowers").empty());
+    // nothing in town is left unnamed: every object here is one we know
+    for (const auto& o : objects) {
+        CAPTURE(o.type);
+        Pos at{o.x, o.y};
+        CAPTURE(at);
+        if (o.x >= 0 && o.y >= 0 && o.x < 20 && o.y < 20) CHECK(o.type.rfind("unknown", 0) != 0);
+    }
 }
 
 TEST_CASE("the ledges of Route 101") {
@@ -926,17 +1003,17 @@ TEST_CASE("entering a map slides its name in and out at the top") {
     CHECK(name == "OLDALE TOWN");
 }
 
-TEST_CASE("map features find Oldale's buildings") {
+TEST_CASE("objects: Oldale's buildings") {
     auto hp = open(State::RunningShoes);
     auto& host = *hp;
     RomPlay play(host);
     play.cross(keys::Up, "ROUTE101");
     play.cross(keys::Up, "OLDALE_TOWN");
-    auto f = features::find(host.grid(), 6);
+    auto objects = ObjectMap::of(host.data()).find(host.grid(), "OLDALE_TOWN", 6);
     // each where its door is (the decomp's warps)
-    check_building_with_door(f, FeatureKind::PokemonCenter, 6, 16);
-    check_building_with_door(f, FeatureKind::Mart, 14, 6);
-    CHECK_FALSE(of_kind(f, FeatureKind::OldaleHouse).empty());
+    check_building_with_door(objects, "pokemon_center", 6, 16);
+    check_building_with_door(objects, "poke_mart", 14, 6);
+    CHECK(of_type(objects, "house.oldale").size() == 2);
 }
 
 TEST_CASE("the Pokémon Center has its own room") {

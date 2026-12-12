@@ -35,6 +35,20 @@ class MapViewerTests(unittest.TestCase):
         self.assertEqual(maps.classify(m, 16, 5), R.SURFABLE)
         self.assertEqual(maps.classify(m, 11, 9), R.LEDGE)
 
+    def test_ledges_with_the_collision_bit_are_ledges(self):
+        # the real maps set the collision bit on ledge tiles (Route 114)
+        maps = fake()
+        m = maps.read(0, 0)
+        i = 9 * m.width + 11
+        m.blocks[i] |= R.COLLISION_MASK
+        self.assertEqual(maps.classify(m, 11, 9), R.LEDGE)
+
+    def test_names_tilesets(self):
+        d = R.GameData()
+        self.assertEqual(d.tileset_name(d.sym["gTileset_General"]), "gTileset_General")
+        self.assertGreater(len([n for n in d._tileset_names.values() if n.startswith("gTileset_")]), 50)
+        self.assertEqual(d.tileset_name(0x08494000), "0x08494000")    # the fake ROM's: no symbol
+
     def test_rejects_other_games(self):
         rom = bytearray(fake_rom.build())
         rom[R.GameData().sym["RomHeaderGameCode"] - R.BASE] = ord("X")
@@ -74,8 +88,78 @@ class MapViewerTests(unittest.TestCase):
                 self.assertTrue((out / f).exists(), f)
             self.assertFalse((out / "maps/0_0.html").exists())
             self.assertIn('"name":"SLATEPORT_CITY"', (out / "maps/0_1.html").read_text())
+            # the metatile search's index: each map's tilesets and the metatiles it uses
+            import json
+            site = json.loads((out / "maps.js").read_text().removeprefix("window.SITE = ").rstrip().rstrip(";"))
+            (entry,) = site["maps"]
+            self.assertEqual(entry["u"], [2, 3])                       # the room: walls and floor
+            # a sample place for each: a wall (blocked) and the floor furthest from the edges
+            self.assertEqual([a & 1 for a in entry["at"]], [1, 0])
+            self.assertEqual(divmod(entry["at"][1] >> 1, 10), (2, 2))
+            self.assertEqual(len(entry["t"]), 2)
+            self.assertTrue(all(0 <= t < len(site["tilesets"]) for t in entry["t"]))
+            # for editing roles: the table as built and the role names
+            self.assertEqual(site["roles"]["file"], "roles_bpee.json")
+            self.assertEqual(site["roles"]["table"]["behaviors"]["MB_JUMP_SOUTH"], "ledge_s")
+            self.assertIn("corner_out_nw", site["roles"]["names"])
             with self.assertRaises(ValueError):
                 mapviewer.write_site(fake(), out, ["NOWHERE"])
+
+    def test_outdoor_only(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            self.assertEqual(mapviewer.write_site(fake(), out, outdoor=True, heights=False), 1)
+            self.assertTrue((out / "maps/0_0.html").exists())          # the town (a city)
+            self.assertFalse((out / "maps/0_1.html").exists())         # the room (indoor)
+            self.assertEqual(mapviewer.write_site(fake(), out, heights=False), 2)
+
+    def test_pages_carry_height_roles(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            mapviewer.write_site(fake(), out, ["PETALBURG_CITY"])
+            text = (out / "maps/0_0.html").read_text()
+            page = json.loads(text[text.index("window.MAP = ") + 13:text.index(";</script>\n<script src=\"../viewer.js")])
+            ht = page["height"]
+            self.assertEqual(len(ht["role"]), 24 * 16)
+            self.assertEqual(ht["roles"][ht["role"][9 * 24 + 11]], "ledge_s")
+            self.assertEqual(ht["sources"][ht["source"][9 * 24 + 11]], "behavior")
+            self.assertEqual(ht["roles"][ht["role"][0]], "")              # a wall: unknown
+            try:
+                import scipy  # noqa: F401
+            except ImportError:
+                self.assertIn("note", ht)
+                return
+            self.assertEqual(len(ht["h"]), 24 * 16)
+            self.assertEqual({b[4] for b in ht["bends"]}, {"ledge.prefer"})   # the ledge can be walked around
+            mapviewer.write_site(fake(), out, ["PETALBURG_CITY"], heights=False)
+            self.assertIn('"height":null', (out / "maps/0_0.html").read_text())
+
+    def test_pages_show_3d_renders_when_there_are_any(self):
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            out = Path(tmp)
+            mapviewer.write_site(fake(), out, ["PETALBURG_CITY"], heights=False)
+            self.assertIn('"render3d":null', (out / "maps/0_0.html").read_text())
+            # what the client's renderer writes (client/src/map_renderer.hpp)
+            (out / "3d").mkdir()
+            (out / "3d/0_0.json").write_text(json.dumps({
+                "group": 0, "num": 0, "name": "PETALBURG_CITY", "width": 24, "height": 16, "ground": [0] * 24 * 16,
+                "views": [{"view": "se", "image": "0_0_se.png", "width": 10, "height": 5, "scale": 24,
+                           "origin": [0, 0, 0], "right": [1, 0, 0], "down": [0, 0, 1]}]}))
+            mapviewer.write_site(fake(), out, ["PETALBURG_CITY"], heights=False)
+            text = (out / "maps/0_0.html").read_text()
+            page = json.loads(text[text.index("window.MAP = ") + 13:text.index(";</script>\n<script src=\"../viewer.js")])
+            self.assertEqual(page["render3d"]["views"][0]["image"], "../3d/0_0_se.png")   # from the page
+            self.assertEqual(len(page["render3d"]["ground"]), 24 * 16)
+
+    def test_chooses_maps_by_name_or_number(self):
+        names = lambda sel, outdoor=False: [m[2] for m in mapviewer.chosen_maps(fake(), sel, outdoor)]  # noqa: E731
+        self.assertEqual(names(["0.1"]), ["SLATEPORT_CITY"])
+        self.assertEqual(names(["petalburg_city"]), ["PETALBURG_CITY"])
+        self.assertEqual(names([], outdoor=True), ["PETALBURG_CITY"])
+        with self.assertRaises(ValueError):
+            names(["NOWHERE"])
 
     @unittest.skipUnless(os.environ.get("EMERALD_ROM"), "EMERALD_ROM not set")
     def test_real_rom_maps_all_read(self):

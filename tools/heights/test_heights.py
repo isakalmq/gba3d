@@ -1,0 +1,373 @@
+"""Run: python3 -m unittest discover -s tools/heights   (needs scipy)"""
+import json
+import sys
+import tempfile
+import unittest
+from pathlib import Path
+
+HERE = Path(__file__).resolve().parent
+sys.path.insert(0, str(HERE))
+sys.path.insert(0, str(HERE.parent / "mapviewer"))
+import heights as H  # noqa: E402
+
+# character -> (role, walkable)
+LEGEND = {
+    ".": ("flat", True), "~": ("water", True), "T": (None, False),
+    "^": ("face_s", False), "]": ("face_w", False), "[": ("face_e", False),
+    "n": ("lip_n", False), "v": ("ledge_s", True), "c": ("corner_out_nw", False), "C": ("corner_in_ne", False),
+}
+
+
+def solve(*rows):
+    return H.solve(H.Grid.from_rows(list(rows), LEGEND))
+
+
+def kinds(res):
+    return sorted({b.kind for b in res.bends})
+
+
+class SolverTests(unittest.TestCase):
+    def test_flat(self):
+        r = solve("...", "~~~", "...")
+        self.assertEqual(set(r.heights), {0})
+        self.assertEqual(r.bends, [])
+
+    def test_south_face_rows_each_rise_one_step(self):
+        r = solve(".....", ".....", "^^^^^", "^^^^^", ".....")
+        self.assertEqual(r.rows(), ["44444", "44444", "22222", "00000", "00000"])
+        self.assertEqual(r.bends, [])
+
+    def test_ledge_drops_half_a_step_when_nothing_stops_it(self):
+        r = solve(".....", "vvvvv", ".....")
+        self.assertEqual(r.rows(), ["11111", "11111", "00000"])
+        self.assertEqual(r.bends, [])
+
+    def test_ledge_you_can_walk_around_becomes_a_mound(self):
+        r = solve(".......", ".vvvvv.", ".......")
+        self.assertEqual(set(r.heights), {0})
+        self.assertEqual(kinds(r), ["ledge.prefer"])
+
+    def test_trees_take_the_step_beside_a_ledge(self):
+        # the only way around the ledge is through trees: they slope, the ledge keeps its drop
+        r = solve(".....T", "vvvvvT", ".....T")
+        self.assertEqual(r.rows()[0][:5], "11111")
+        self.assertEqual(r.rows()[2][:5], "00000")
+        self.assertEqual(r.bends, [])
+
+    def test_tree_in_a_ledge_line_is_inferred(self):
+        r = solve("..T..", "vvTvv", ".....")
+        self.assertEqual(r.rows()[0], "11111")
+        self.assertEqual(r.height(2, 1), 1)
+        self.assertEqual(r.bends, [])
+
+    def test_lip_drop_is_at_least_a_step(self):
+        r = solve("......",
+                  ".TnnT.",
+                  ".]..[.",
+                  ".T^^T.",
+                  "......")
+        self.assertEqual(r.height(2, 2), 2)
+        self.assertEqual(r.height(2, 1), 2)
+        self.assertEqual(r.height(0, 0), 0)
+        self.assertEqual(r.bends, [])
+
+    def test_side_face_gets_steeper_when_it_must(self):
+        r = solve(".]...",
+                  ".]...",
+                  ".T^^^",
+                  ".T^^^",
+                  ".....")
+        self.assertEqual(r.height(3, 0), 4)
+        self.assertEqual(kinds(r), ["side.prefer"])
+
+    def test_two_columns_of_side_face_are_two_steps(self):
+        r = solve("...[[.", "...[[.", "...[[.")
+        self.assertEqual(r.rows(), ["444200"] * 3)
+        self.assertEqual(r.bends, [])
+
+    def test_outer_corner(self):
+        # a plateau one step high: its south-east corner
+        r = solve("...[.", "...[.", "^^^c.", ".....")
+        self.assertEqual(r.rows(), ["22200", "22200", "00000", "00000"])
+        self.assertEqual(r.cost, 0)          # nothing bent, not even a preference
+
+    def test_corner_joins_a_south_face_and_a_side_face(self):
+        # a plateau two steps high: two rows of south face, two columns of side face, and
+        # a 2x2 corner (high ground to its north-west) where they meet
+        r = solve("....[[.",
+                  "....[[.",
+                  "....[[.",
+                  "....[[.",
+                  "^^^^cc.",
+                  "^^^^cc.",
+                  ".......")
+        self.assertEqual(r.bends, [])
+        self.assertEqual(r.height(0, 0), 4)
+        self.assertEqual(r.rows()[0], "4444200")
+        self.assertEqual(r.height(5, 5), 0)
+        self.assertEqual(r.height(5, 4), 0)
+
+    def test_plateau_edge_drops_past_a_corner(self):
+        # Route 113 (84-91, 0-7): a plateau three steps high whose diagonal edge is a
+        # staircase of outer corners; the ground beside the corners is the low ground
+        g = H.Grid.from_rows(["....cnnn",
+                              "...cn...",
+                              "..c]....",
+                              "Tc]k^^^^",
+                              ".]k^^^^^",
+                              ".k^^^^C.",
+                              "......k^",
+                              "........"],
+                             {".": ("flat", True), "T": (None, True), "n": ("lip_n", False),
+                              "c": ("corner_out_se", False), "k": ("corner_out_ne", False),
+                              "C": ("corner_in_ne", False), "]": ("face_w", False), "^": ("face_s", False)})
+        r = H.solve(g)
+        self.assertEqual(r.height(3, 0), 0)          # (87, 0)
+        self.assertEqual(r.height(5, 1), 6)          # the plateau
+        self.assertEqual([b for b in r.bends if b.cost >= H.COST["hard"]], [])
+
+    def test_inner_corner(self):
+        # high ground to the north and east wraps around low ground to the south-west: a
+        # south face runs east into the corner, a side face looking west runs south from it
+        r = solve("........",
+                  "^^^^^C..",
+                  ".....]..",
+                  ".....]..")
+        self.assertEqual(r.rows(), ["22222222", "00000022", "00000022", "00000022"])
+        self.assertEqual(r.cost, 0)
+
+    def test_contradiction_breaks_off_the_path(self):
+        # a face whose top is the same walkable ring as its foot: the face gives way, not the ring
+        r = solve("...", ".^.", "...")
+        self.assertEqual(set(r.heights), {0})
+        self.assertEqual(kinds(r), ["face"])
+
+    def test_side_faces_back_to_back_are_a_ridge(self):
+        r = solve(".....", ".][..", ".....")
+        self.assertEqual(set(r.heights), {0})
+        self.assertEqual(r.bends, [])
+
+    def test_lips_dropping_toward_each_other_are_level(self):
+        g = H.Grid.from_rows(["TTTT", "TabT", "TTTT"], {"T": (None, False), "a": ("lip_e", False), "b": ("lip_w", False)})
+        r = H.solve(g)
+        self.assertEqual(r.height(1, 1), r.height(2, 1))
+        self.assertEqual(kinds(r), [])
+        g = H.Grid.from_rows(["T", "a", "b", "T"], {"T": (None, False), "a": ("lip_s", False), "b": ("lip_n", False)})
+        self.assertEqual(kinds(H.solve(g)), [])
+
+    def test_lip_beside_a_corners_low_side(self):
+        # lower ground (the corner's foot) north of a cliff top: the lip says how it drops
+        for corner in ("corner_out_ne", "corner_in_ne", "corner_out_nw", "corner_in_nw"):
+            g = H.Grid.from_rows(["c", "n"], {"c": (corner, False), "n": ("lip_n", False)})
+            r = H.solve(g)
+            self.assertEqual(r.height(0, 0), r.height(0, 1) - 2, corner)
+            self.assertEqual(kinds(r), [], corner)
+        g = H.Grid.from_rows(["nc"], {"c": ("corner_out_se", False), "n": ("lip_e", False)})
+        self.assertEqual(kinds(H.solve(g)), [])
+
+    def test_east_face_starting_beside_a_west_face(self):
+        # Route 105 (29-31, 14-19): a rock one tile wide, its top ending in a corner where
+        # an east face starts beside the west face; below, the two faces back to back
+        g = H.Grid.from_rows(["~>n.[~",
+                              "~].CO~",
+                              "~].[~>",
+                              "~].[>n",
+                              "~]CO].",
+                              "~][~<^"],
+                             {"~": ("water", True), ".": ("flat", False), "]": ("face_w", False),
+                              "[": ("face_e", False), "C": ("corner_in_nw", False), "O": ("corner_out_nw", False),
+                              ">": ("corner_out_se", False), "<": ("corner_out_ne", False),
+                              "n": ("lip_n", False), "^": ("face_s", False)})
+        r = H.solve(g)
+        self.assertEqual(r.height(2, 4), 0)       # (30,17) on Route 105
+        self.assertEqual(r.height(2, 3), 2)
+        self.assertEqual([b for b in r.bends if b.kind != "ridge"], [])
+
+    def test_door_rises_like_the_face_around_it(self):
+        # a house front: the door is walkable, and climbs a step like the wall beside it
+        g = H.Grid.from_rows(["TTTTT", "^^D^^", "....."],
+                             {"T": (None, False), "^": ("face_s", False), "D": ("door_s", True), ".": ("flat", True)})
+        r = H.solve(g)
+        self.assertEqual(r.rows(), ["22222", "00000", "00000"])
+        self.assertEqual(r.bends, [])
+
+    def test_ledge_continuing_a_cliff_drops_a_full_step(self):
+        # Route 115 (21-22, 58-69): a side face runs south into a ledge along the same
+        # edge of one plateau; the ledge drops the face's full step there
+        g = H.Grid.from_rows(["..]....",
+                              "..]....",
+                              "...T...",
+                              "...<...",
+                              "...<...",
+                              "...+vvv",
+                              "......."],
+                             {".": ("flat", True), "]": ("face_w", False), "<": ("ledge_w", True),
+                              "v": ("ledge_s", True), "+": ("ledge_s+ledge_w", True), "T": (None, False)})
+        r = H.solve(g)
+        self.assertEqual(r.height(4, 1), r.height(0, 1) + 2)
+        self.assertEqual([b for b in r.bends if b.cost >= H.COST["hard"]], [])
+
+    def test_ground_below_a_ledge_is_level(self):
+        # Route 113 (59-60, 10-14): a ledge you can walk around (a mound), with a tree
+        # at one of its feet; the tree stands level with the other feet
+        g = H.Grid.from_rows(["......",
+                              ".vvv..",
+                              ".>....",
+                              ".>....",
+                              ".>T...",
+                              "......"],
+                             {".": ("flat", True), "v": ("ledge_s", True), ">": ("ledge_e", True),
+                              "T": (None, False)})
+        r = H.solve(g)
+        self.assertEqual(r.height(2, 4), r.height(2, 3))
+        self.assertNotIn("ledge.level", kinds(r))
+
+    def test_ground_below_a_ledge_turning_a_corner_is_level(self):
+        # Route 113 (59, 15): a ledge column turns west along a row at a corner piece;
+        # the row's only foot, and the unknown ground beside it, stay level with the
+        # column's feet
+        g = H.Grid.from_rows(["......",
+                              "..>...",
+                              "..>...",
+                              ".v+...",
+                              ".T.T..",
+                              "..T...",
+                              "......"],
+                             {".": ("flat", True), "v": ("ledge_s", True), ">": ("ledge_e", True),
+                              "+": ("ledge_s+ledge_e", True), "T": (None, True)})
+        r = H.solve(g)
+        self.assertEqual({r.height(2, 4), r.height(3, 4), r.height(2, 5)}, {r.height(3, 3)})
+
+    def test_ledges_turning_a_corner_onto_another_terrace(self):
+        # Route 112: a staircase; a ledge_s run and a ledge_e column meet at a corner
+        # piece but drop onto different terraces, so their feet aren't tied
+        g = H.Grid.from_rows(["TTTT>>..",
+                              "TTvv+>..",
+                              "TT...>..",
+                              "TT...>..",
+                              "TTTTTTTT"],
+                             {".": ("flat", True), "v": ("ledge_s", True), ">": ("ledge_e", True),
+                              "+": ("ledge_s+ledge_e", True), "T": (None, False)})
+        r = H.solve(g)
+        self.assertNotIn("ledge.level", kinds(r))
+
+    def test_pairs_that_still_clash(self):
+        # every two roles side by side solve without breaking a hard rule, except these
+        expect = set()
+        base = [r for r in H.ROLES if r not in ("flat", "water")]
+        found = set()
+        for a in base:
+            for b in base:
+                for d, rows in (("E", [a and "ab"]), ("S", ["a", "b"])):
+                    g = H.Grid.from_rows(rows, {"a": (a, False), "b": (b, False)})
+                    if any(not k.endswith(".prefer") and k != "ridge" for k in kinds(H.solve(g))):
+                        found.add((a, d, b))
+        self.assertEqual(found, expect)
+
+
+class RoleTableTests(unittest.TestCase):
+    def test_fake_rom_ledge_is_a_mound(self):
+        import fake_rom
+        import rom as R
+        maps = R.RomMaps(fake_rom.build())
+        m = maps.read(0, 0)
+        g = H.RoleTable().grid(maps, m)
+        self.assertEqual(g.roles[g.at(11, 9)], "ledge_s")
+        self.assertIsNone(g.roles[g.at(0, 0)])          # blocked wall: unknown
+        self.assertEqual(g.roles[g.at(16, 5)], "water")
+        r = H.solve(g)
+        self.assertEqual(kinds(r), ["ledge.prefer"])
+
+    def test_overrides_win(self):
+        import fake_rom
+        import rom as R
+        maps = R.RomMaps(fake_rom.build())
+        m = maps.read(0, 0)
+        # the fake ROM's tileset has no symbol, so it's keyed by address
+        table = {"behaviors": {}, "tilesets": {f"0x{m.primary:08X}": {"0x002": "lip_n", "0x000": ""}},
+                 "maps": {m.name: {"metatiles": {"0x005": "flat"}, "tiles": {"0,0": ""}}}}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            g = H.RoleTable(p).grid(maps, m)
+        self.assertEqual(g.roles[g.at(11, 9)], "flat")      # map metatile override
+        self.assertEqual(g.roles[g.at(1, 0)], "lip_n")      # tileset entry
+        self.assertIsNone(g.roles[g.at(0, 0)])              # tile override to unknown
+        self.assertIsNone(g.roles[g.at(1, 1)])              # grass: "" in the tileset table is unknown
+        self.assertEqual(g.sources[g.at(1, 1)], "tileset")
+
+    def test_unknown_role_is_an_error(self):
+        with self.assertRaises(ValueError):
+            H.role_claims("face_q")
+
+
+def grid(*rows):
+    return H.Grid.from_rows(list(rows), LEGEND)
+
+
+def seams_between(a, b, d, ga, gb):
+    """Seams along the whole shared edge of two grids, b lying `d` (S or E) of a."""
+    if d == H.S:
+        return [H.Seam(a, x, ga.h - 1, b, x, 0, H.S) for x in range(ga.w)]
+    return [H.Seam(a, ga.w - 1, y, b, 0, y, H.E) for y in range(ga.h)]
+
+
+class SeamTests(unittest.TestCase):
+    def test_a_face_rises_onto_the_next_map(self):
+        # the south face on the lower map's top row lifts the map above it a step
+        top, bottom = grid("...", "..."), grid("^^^", "...")
+        (rt, rb), shift, bends = H.solve_joined([top, bottom], seams_between(0, 1, H.S, top, bottom))
+        self.assertEqual(rt.rows(), ["000", "000"])   # each map has its own scale
+        self.assertEqual(rb.rows(), ["000", "000"])
+        self.assertEqual(shift, {(0, 1): -2})        # the lower map, seen from the upper, is a step down
+        self.assertEqual(bends, [])
+
+    def test_maps_reshape_to_close_a_loop(self):
+        # four maps in a ring; one has a ledge that only has to drop if the others say so.
+        # Each map on its own drops it half a step; together they're level all round, so the
+        # ledge gives way (a preference) instead of a seam between walkable tiles
+        a, b = grid("...", "..."), grid("...", "...")
+        c, d = grid("...", "vvv", "..."), grid("...", "...", "...")
+        seams = (seams_between(0, 1, H.E, a, b) + seams_between(0, 2, H.S, a, c)
+                 + seams_between(1, 3, H.S, b, d) + seams_between(2, 3, H.E, c, d))
+        rs, shift, bends = H.solve_joined([a, b, c, d], seams)
+        self.assertEqual(bends, [])
+        self.assertEqual({h for r in rs for h in r.heights}, {0})
+        self.assertEqual(set(shift.values()), {0})
+
+    def test_a_loop_that_does_not_add_up(self):
+        # three maps in a row whose seams each want a step up, and a fourth closing the loop
+        # level: one scale can't hold it, pairwise shifts can
+        a, b, c, d = (grid("...", "..."), grid("^^^", "..."), grid("...", "..."), grid("...", "..."))
+        seams = (seams_between(0, 1, H.S, a, b) + seams_between(0, 2, H.E, a, c)
+                 + seams_between(2, 3, H.S, c, d) + seams_between(1, 3, H.E, b, d))
+        rs, shift, bends = H.solve_joined([a, b, c, d], seams)
+        self.assertEqual(shift[(0, 1)], -2)
+        self.assertEqual(shift[(0, 2)], 0)
+        self.assertEqual(shift[(2, 3)], 0)
+
+    def test_a_map_does_not_break_its_own_rules_to_fit(self):
+        # the lower map's face says its top row is a step up; the map beside it says level.
+        # The seam bends, not the face
+        a, b = grid("...", "^^^", "..."), grid("...", "...", "...")
+        (ra, rb), shift, bends = H.solve_joined([a, b], seams_between(0, 1, H.E, a, b))
+        self.assertEqual(ra.bends, [])
+        self.assertEqual(ra.rows()[0][0], "2")
+        self.assertTrue(bends)
+
+
+class ExportTests(unittest.TestCase):
+    def test_seams_follow_connection_offsets(self):
+        import export as X
+        sizes = {"A": (4, 3), "B": (2, 2), "C": (3, 5)}
+        conns = {"A": [{"direction": "down", "offset": 1, "map": "B"}, {"direction": "right", "offset": -2, "map": "C"}],
+                 "B": [{"direction": "up", "offset": -1, "map": "A"}],
+                 "C": [{"direction": "left", "offset": 2, "map": "A"}]}
+        got = {(s.a, s.ax, s.ay, s.b, s.bx, s.by, s.d) for s in X.seams(["A", "B", "C"], sizes, conns)}
+        # B starts at A's x 1, below A's bottom row; C starts 2 rows above A's top: A's y 0 is C's y 2
+        self.assertEqual(got, {(0, 1, 2, 1, 0, 0, "S"), (0, 2, 2, 1, 1, 0, "S"),
+                               (0, 3, 0, 2, 0, 2, "E"), (0, 3, 1, 2, 0, 3, "E"), (0, 3, 2, 2, 0, 4, "E")})
+
+
+if __name__ == "__main__":
+    unittest.main()
