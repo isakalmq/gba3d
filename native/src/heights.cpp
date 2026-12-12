@@ -60,6 +60,7 @@ Heights Heights::parse(std::string_view text) {
         st.crease = colour(c.at("crease").get<std::string>());
         out.styles.push_back(std::move(st));
     }
+    for (const auto& c : root.at("object_classes")) out.object_classes.push_back(c.get<std::string>());
     for (auto& [name, v] : root.at("maps").items()) {
         MapHeights m;
         m.width = v.at("width").get<int>();
@@ -77,6 +78,9 @@ Heights Heights::parse(std::string_view text) {
         read_rows(v.at("style_rows"), m.styles, "style_rows");
         for (const auto& c : v.at("ground_colors")) m.ground_colours.push_back(colour(c.get<std::string>()));
         read_rows(v.at("ground_rows"), m.ground, "ground_rows");
+        read_rows(v.at("object_rows"), m.objects, "object_rows");
+        for (auto o : m.objects)
+            if (o > out.object_classes.size()) throw std::runtime_error(name + ": a tile's object class is out of range");
         for (auto s : m.styles)
             if (s >= out.styles.size()) throw std::runtime_error(name + ": a tile's style is out of range");
         for (auto g : m.ground)
@@ -135,6 +139,14 @@ std::optional<Colour> Heights::ground_at(const std::string& name, int x, int y) 
     if (!r) return std::nullopt;
     auto [m, mx, my] = *r;
     return m->ground_colours[static_cast<size_t>(m->ground_colour(mx, my))];
+}
+
+const std::string* Heights::object_at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    if (!r) return nullptr;
+    auto [m, mx, my] = *r;
+    int o = m->object(mx, my);
+    return o ? &object_classes[static_cast<size_t>(o - 1)] : nullptr;
 }
 
 }  // namespace emerald

@@ -83,12 +83,11 @@ def _hex(c):
 PARTNER = "gTileset_General"   # the primary tileset a secondary one's metatiles are drawn with
 
 
-def palettes(table: StyleTable, roles: dict, gfx) -> dict[str, dict[str, str]]:
-    """Each style's colours from the pixels of its cliff metatiles (roles: the role table's
-    "tilesets"; gfx: tilegfx.TileGraphics). A secondary tileset's metatiles are drawn with
-    PARTNER as their primary; the palettes their cliffs use are their own. Grass (more green than red or blue) is left out, and
-    water too unless the style keeps_blue. crease: the darkest pixels, face: the upper middle,
-    lip: the brightest, top: the commonest colour of its lips (or faces)."""
+def samples(table: StyleTable, roles: dict, gfx) -> tuple[dict[str, list], dict[str, list]]:
+    """The pixels of each style's cliff metatiles (roles: the role table's "tilesets";
+    gfx: tilegfx.TileGraphics), as (faces, lips). A secondary tileset's metatiles are drawn
+    with PARTNER as their primary; the palettes their cliffs use are their own. Grass (more
+    green than red or blue) is left out, and water too unless the style keeps_blue."""
     face: dict[str, list] = {s: [] for s in table.names}
     lip: dict[str, list] = {s: [] for s in table.names}
     for ts, entries in roles.items():
@@ -105,6 +104,14 @@ def palettes(table: StyleTable, roles: dict, gfx) -> dict[str, dict[str, str]]:
             px = [c for c in gfx.metatile(pri, sec, mid)
                   if not (c[1] > c[0] and c[1] > c[2]) and (keep_blue or not c[2] > c[0] + 20)]
             (lip if any(p.startswith("lip_") for p in parts) else face)[style].extend(px)
+    return face, lip
+
+
+def palettes(table: StyleTable, roles: dict, gfx) -> dict[str, dict[str, str]]:
+    """Each style's colours from the pixels of its cliff metatiles (samples): crease: the
+    darkest pixels, face: the upper middle, lip: the brightest, top: the commonest colour
+    of its lips (or faces)."""
+    face, lip = samples(table, roles, gfx)
     out = {}
     for s in table.names:
         f = sorted(face[s] or lip[s], key=_lum)

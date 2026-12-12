@@ -225,6 +225,15 @@ a forest reads as grass. A map stores its ground colours as a palette of up to 6
 digit per tile. `Heights::style_at` and `Heights::ground_at` look them up, across
 connections as `at` does.
 
+**Objects.** A blocked tile is rock, for the terrain to shape, unless its metatile has an
+object class in `tools/heights/objects_bpee.json` (tileset → metatile id → `tree`,
+`fence`, `boulder`, `building`, `sign`, `lava` or `object`, a thing not yet named). The
+file gives each tile's class in `object_rows`; `Heights::object_at` looks it up. The table
+is data for an object classifier to fill later. For now it was seeded with
+`python3 tools/heights/objects.py seed ../pokeemerald`, which guesses `object` for a
+blocked metatile drawn mostly in colours other than its style's cliffs (`tree` when
+mostly green) and keeps entries already there: rename the guesses by hand.
+
 **In the 3D view.** `WorldView3D` uses the solved heights when the current map has them
 (and its size matches the buffer's): a tile's ground stands half a unit per half-step,
 so a cliff is one tile tall. People and the camera follow the ground, blended between
@@ -234,6 +243,8 @@ The ground is one mesh, made on the fly by `emerald::build_terrain` (`native/src
 no Godot in it) each time the view rebuilds the map:
 
 - tiles people stand on (and signs, ledges, houses' plots) are level quads at their height;
+  so are blocked tiles with an object class that the view doesn't model, which get a white
+  box with a cross on each side to show they're blocked;
 - blocked tiles (rock, trees, waterfalls) are *free*: each corner takes the highest tile
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
@@ -247,8 +258,7 @@ Slopes are coloured with the style's face and crease colours, rims with its lip,
 level parts with the tile's ground colour. `godot/assets/terrain/terrain.gdshader` adds
 each shape's fine detail per pixel (crevices, bands, blotches, falling streaks).
 
-Still to do: blocked tiles that aren't rock (fences, boulders) are drawn as level ground
-on these maps, ledge pieces still assume level ground on both sides, and Route 114's
+Still to do: ledge pieces still assume level ground on both sides, and Route 114's
 ash hills and other tilesets without roles come out flat.
 
 ## Sources

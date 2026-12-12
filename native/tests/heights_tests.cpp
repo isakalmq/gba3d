@@ -23,14 +23,15 @@ const Heights& shipped() {
 const char* Cross = R"({"game_code": "TEST",
   "styles": [{"name": "rock", "shape": "creased", "colors": {"top": "#ff0000", "lip": "#00ff00", "face": "#0000ff", "crease": "#000000"}},
              {"name": "strata", "shape": "strata", "bands": 3, "colors": {"top": "#ffffff", "lip": "#ffffff", "face": "#ffffff", "crease": "#ffffff"}}],
+  "object_classes": ["tree", "fence"],
   "maps": {
-  "MID":   {"width": 3, "height": 2, "rows": ["012", "345"], "style_rows": ["000", "011"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["000", "011"], "connections": [
+  "MID":   {"width": 3, "height": 2, "rows": ["012", "345"], "style_rows": ["000", "011"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["000", "011"], "object_rows": ["200", "000"], "connections": [
               {"direction": "up", "offset": 1, "map": "NORTH"}, {"direction": "down", "offset": -1, "map": "SOUTH"},
               {"direction": "left", "offset": 0, "map": "WEST"}, {"direction": "right", "offset": 1, "map": "EAST"}]},
-  "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "connections": []},
-  "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "style_rows": ["0000"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["0000"], "connections": []},
-  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "connections": []},
-  "EAST":  {"width": 1, "height": 1, "rows": ["Z"], "style_rows": ["1"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["1"], "connections": []}}})";
+  "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "object_rows": ["00", "01"], "connections": []},
+  "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "style_rows": ["0000"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["0000"], "object_rows": ["0000"], "connections": []},
+  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "object_rows": ["00", "00"], "connections": []},
+  "EAST":  {"width": 1, "height": 1, "rows": ["Z"], "style_rows": ["1"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["1"], "object_rows": ["0"], "connections": []}}})";
 
 }  // namespace
 
@@ -64,6 +65,13 @@ TEST_CASE("heights are read across each connection") {
     CHECK(h.ground_at("MID", 2, 1)->r == 1.f);
     CHECK(h.ground_at("MID", 2, 1)->g == doctest::Approx(0.5f).epsilon(0.01));
     CHECK(h.ground_at("MID", 0, 0)->r == 0.f);
+    // objects too
+    REQUIRE(h.object_at("MID", 0, 0));
+    CHECK(*h.object_at("MID", 0, 0) == "fence");
+    CHECK(h.object_at("MID", 1, 0) == nullptr);
+    REQUIRE(h.object_at("MID", 2, -1));   // NORTH's (1, 1)
+    CHECK(*h.object_at("MID", 2, -1) == "tree");
+    CHECK(h.object_at("MID", 1, -1) == nullptr);
     REQUIRE(h.styles.size() == 2);
     CHECK(h.styles[0].top.r == 1.f);
     CHECK(h.styles[0].face.b == 1.f);

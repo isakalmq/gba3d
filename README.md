@@ -151,7 +151,7 @@ python3 tools/gen_emerald_data.py pokeemerald pokeemerald.sym
 ```
 
 The tile heights (`native/data/heights_bpee.json`) come from the same checkout and
-`tools/heights/roles_bpee.json` and `styles_bpee.json`: `python3 tools/heights/export.py pokeemerald` (needs
+`tools/heights/roles_bpee.json`, `styles_bpee.json` and `objects_bpee.json`: `python3 tools/heights/export.py pokeemerald` (needs
 scipy; see [docs/height-solver.md](docs/height-solver.md)).
 
 The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the

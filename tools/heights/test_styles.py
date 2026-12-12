@@ -1,4 +1,4 @@
-"""Tests for styles.py: the style table's lookups and checks (no decomp needed)."""
+"""Tests for styles.py and objects.py: their tables' lookups and checks (no decomp needed)."""
 import json
 import tempfile
 import unittest
@@ -47,3 +47,25 @@ class StyleTableTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class ObjectTableTests(unittest.TestCase):
+    def test_lookup_and_check(self):
+        import objects as OB
+        t = OB.ObjectTable(_write({"tilesets": {"gTileset_A": {"0x010": "fence"}}}))
+        self.assertEqual(t.of_metatile("gTileset_A", 0x10), "fence")
+        self.assertIsNone(t.of_metatile("gTileset_A", 0x11))
+        self.assertIsNone(t.of_metatile("gTileset_B", 0x10))
+        with self.assertRaises(ValueError):
+            OB.ObjectTable(_write({"tilesets": {"gTileset_A": {"0x010": "spaceship"}}}))
+
+    def test_shipped_table_loads(self):
+        import objects as OB
+        OB.ObjectTable()
+
+
+def _write(d):
+    f = tempfile.NamedTemporaryFile("w", suffix=".json", delete=False)
+    json.dump(d, f)
+    f.close()
+    return Path(f.name)

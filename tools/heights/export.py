@@ -4,7 +4,8 @@
   python3 tools/heights/export.py ../pokeemerald            # -> native/data/heights_bpee.json
 
 Maps come from a pokeemerald checkout (decomp.py), roles from roles_bpee.json, terrain
-styles (how cliffs look) from styles_bpee.json, their colours and each tile's ground colour
+styles (how cliffs look) from styles_bpee.json, object classes (trees, fences, ...: blocked
+tiles that aren't rock) from objects_bpee.json, their colours and each tile's ground colour
 from the checkout's tile graphics (needs Pillow). Maps that touch (their map.json
 connections: up, down, left, right; not dive or emerge) are solved together, so the
 overworld shares one height scale and heights agree across each seam.
@@ -15,9 +16,12 @@ The output (never edit it by hand; rerun this) is:
   {"game_code": "BPEE", "units": "half-steps",
    "styles": [{"name": "rock", "shape": "creased", "steepness": 1.6, ...,
                "colors": {"top": "#deb4a4", "lip": ..., "face": ..., "crease": ...}}, ...],
+   "object_classes": ["tree", "fence", ...],
    "maps": {"ROUTE103": {"width": 80, "height": 20,
                          "rows": ["0000...", ...],          one digit per tile: 0-9, a-z, A-Z
                          "style_rows": ["0011...", ...],    each tile's terrain style, an index into "styles"
+                         "object_rows": ["0010...", ...],   each tile's object class: 0 none, else 1 + an index
+                                                            into "object_classes" (objects_bpee.json)
                          "ground_colors": ["#94c573", ...], the map's ground colours (ground_colours())
                          "ground_rows": ["0a0b...", ...],   each tile's, an index into them
                          "connections": [{"direction": "down", "offset": 0, "map": "OLDALE_TOWN"}, ...]}}}
@@ -37,6 +41,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decomp  # noqa: E402
 import heights as H  # noqa: E402
+import objects as OB  # noqa: E402
 import styles as ST  # noqa: E402
 import tilegfx  # noqa: E402
 
@@ -125,6 +130,22 @@ def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str
     return out
 
 
+def object_rows(maps, m, table: OB.ObjectTable) -> list[str]:
+    """Each tile's object class (objects_<game>.json), as a digit: 0 for none, else an
+    index into the file's "object_classes" plus one."""
+    import rom as R
+    pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
+    out = []
+    for y in range(m.height):
+        row = []
+        for x in range(m.width):
+            mid = m.metatile(x, y)
+            c = table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid)
+            row.append(DIGITS[OB.CLASSES.index(c) + 1] if c else "0")
+        out.append("".join(row))
+    return out
+
+
 def ground_colour(gfx, pri: str, sec: str, mid: int, cache: dict) -> tuple[int, int, int]:
     """A metatile's ground colour: its commonest pixel."""
     key = (pri, sec, mid)
@@ -177,7 +198,7 @@ def nearest(c, pal) -> int:
 
 
 def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None, log=print,
-           verbose: bool = False, styles: Path = ST.STYLES_JSON) -> dict:
+           verbose: bool = False, styles: Path = ST.STYLES_JSON, objects: Path = OB.OBJECTS_JSON) -> dict:
     maps = decomp.DecompMaps(root)
     headers = map_headers(root)
     have = set(maps.list())
@@ -185,6 +206,7 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
     table = H.RoleTable(roles)
     style_table = ST.StyleTable(styles)
     style_index = {n: i for i, n in enumerate(style_table.names)}
+    object_table = OB.ObjectTable(objects)
     gfx = tilegfx.TileGraphics(root)
     colours = ST.palettes(style_table, table.raw.get("tilesets", {}), gfx)
     statics = {n: maps.read(n) for n in names}
@@ -214,6 +236,7 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
                 raise SystemExit(f"{names[g]}: a height of {max(r.heights)} half-steps doesn't fit one digit")
             out_maps[names[g]] = {"width": r.grid.w, "height": r.grid.h, "rows": rows(r),
                                   "style_rows": style_rows(maps, statics[names[g]], style_table, style_index),
+                                  "object_rows": object_rows(maps, statics[names[g]], object_table),
                                   "ground_colors": ["#%02x%02x%02x" % c for c in pal],
                                   "ground_rows": ["".join(DIGITS[index[c]] for c in ground[y * r.grid.w:(y + 1) * r.grid.w])
                                                   for y in range(r.grid.h)],
@@ -222,10 +245,11 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
     if missing:
         raise SystemExit(f"no cliff metatiles to sample colours from for style(s) {', '.join(missing)}")
     return {"game_code": "BPEE", "units": "half-steps",
-            "generated_by": "tools/heights/export.py from the pokeemerald decomp, tools/heights/roles_bpee.json "
-                            "and tools/heights/styles_bpee.json",
+            "generated_by": "tools/heights/export.py from the pokeemerald decomp, tools/heights/roles_bpee.json, "
+                            "styles_bpee.json and objects_bpee.json",
             "styles": [{"name": n, **{k: v for k, v in style_table.params[n].items() if k != "colors"},
                         "colors": {**colours[n], **style_table.params[n].get("colors", {})}} for n in style_table.names],
+            "object_classes": list(OB.CLASSES),
             "maps": out_maps}
 
 
@@ -234,12 +258,13 @@ def main() -> int:
     ap.add_argument("decomp", type=Path, help="a pokeemerald checkout")
     ap.add_argument("--roles", type=Path, default=H.ROLES_JSON)
     ap.add_argument("--styles", type=Path, default=ST.STYLES_JSON)
+    ap.add_argument("--objects", type=Path, default=OB.OBJECTS_JSON)
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("-v", "--verbose", action="store_true", help="list every bent seam term, not only hard ones")
     ap.add_argument("--map", help="NAME,NAME: only these maps (and only seams between them); for trying things")
     args = ap.parse_args()
     data = export(args.decomp, args.roles, set(args.map.upper().split(",")) if args.map else None,
-                  verbose=args.verbose, styles=args.styles)
+                  verbose=args.verbose, styles=args.styles, objects=args.objects)
     text = json.dumps(data, indent=1) + "\n"
     args.out.write_text(text, encoding="utf-8")
     print(f"wrote {args.out} ({len(data['maps'])} maps, {len(text) // 1024} KiB)")

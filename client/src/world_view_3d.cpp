@@ -11,6 +11,8 @@
 #include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/capsule_mesh.hpp>
 #include <godot_cpp/classes/file_access.hpp>
+#include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/multi_mesh.hpp>
 #include <godot_cpp/classes/multi_mesh_instance3d.hpp>
@@ -119,6 +121,53 @@ Ref<ArrayMesh> terrain_mesh(const TerrainMesh& t) {
     mesh.instantiate();
     if (n) mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
     return mesh;
+}
+
+/// A blocked tile with nothing modelled on it: a white box, a cross on each side.
+Ref<ArrayMesh> marker_box(float size) {
+    PackedVector3Array pos, nrm;
+    PackedVector2Array uv;
+    PackedInt32Array idx;
+    const Vector3 axes[3] = {Vector3(1, 0, 0), Vector3(0, 1, 0), Vector3(0, 0, 1)};
+    for (int a = 0; a < 3; a++)
+        for (float sign : {1.f, -1.f}) {
+            Vector3 n = axes[a] * sign, u = axes[(a + 1) % 3], v = axes[(a + 2) % 3];
+            if (sign < 0) std::swap(u, v);   // keep each face's winding outward
+            auto base = static_cast<int32_t>(pos.size());
+            const float corners[4][2] = {{-1, -1}, {1, -1}, {1, 1}, {-1, 1}};
+            for (const auto& c : corners) {
+                Vector3 p = (n + u * c[0] + v * c[1]) * (size / 2) + Vector3(0, size / 2, 0);
+                pos.push_back(p);
+                nrm.push_back(n);
+                uv.push_back(Vector2((c[0] + 1) / 2, (c[1] + 1) / 2));
+            }
+            for (int k : {0, 2, 1, 0, 3, 2}) idx.push_back(base + k);   // clockwise from outside
+        }
+    Array arrays;
+    arrays.resize(Mesh::ARRAY_MAX);
+    arrays[Mesh::ARRAY_VERTEX] = pos;
+    arrays[Mesh::ARRAY_NORMAL] = nrm;
+    arrays[Mesh::ARRAY_TEX_UV] = uv;
+    arrays[Mesh::ARRAY_INDEX] = idx;
+    Ref<ArrayMesh> mesh;
+    mesh.instantiate();
+    mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+    return mesh;
+}
+
+/// White with a grey frame and a diagonal cross, for marker_box.
+Ref<StandardMaterial3D> marker_material() {
+    constexpr int N = 64;
+    Ref<Image> img = Image::create_empty(N, N, true, Image::FORMAT_RGB8);
+    for (int y = 0; y < N; y++)
+        for (int x = 0; x < N; x++) {
+            bool line = std::abs(x - y) <= 2 || std::abs(x + y - (N - 1)) <= 2 || x < 3 || y < 3 || x >= N - 3 || y >= N - 3;
+            img->set_pixel(x, y, line ? Color(0.35f, 0.35f, 0.38f) : Color(0.95f, 0.95f, 0.95f));
+        }
+    img->generate_mipmaps();
+    Ref<StandardMaterial3D> m = mat(Color(1, 1, 1));
+    m->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, ImageTexture::create_from_image(img));
+    return m;
 }
 
 Ref<BoxMesh> box(Vector3 size) {
@@ -369,6 +418,7 @@ void WorldView3D::rebuild(const MapGrid& grid) {
     add_batch("water", box(Vector3(1, 0.1f, 1)), mat(Color(0.2f, 0.42f, 0.8f)));
     add_batch("door", box(Vector3(0.9f, 1.0f, 0.2f)), mat(Color(0.55f, 0.32f, 0.15f)));
     add_batch("cliff", box(Vector3(1, 1, 1)), mat(Color(0.55f, 0.45f, 0.35f)));
+    add_batch("blocked", marker_box(0.9f), marker_material());
     auto at = [&](const char* name) -> std::vector<Transform3D>& { return batches[index[name]].xf; };
     auto prop = [&](const std::string& name, const Transform3D& xf) {
         auto it = index.find(name);
@@ -437,9 +487,12 @@ void WorldView3D::rebuild(const MapGrid& grid) {
                 using K = TerrainTile::Kind;
                 const Heights& hs = session->heights();
                 TerrainTile& t = terrain_tile(x, y);
-                t.kind = d.surfable.contains(beh)                                        ? K::Water
-                         : name == "MB_WATERFALL" || (blocked && !modelled) || tree ? K::Free
-                                                                                          : K::Flat;
+                // a blocked tile with an object class (objects_<game>.json) that we don't
+                // model is marked; one without is rock
+                bool object = blocked && !modelled && hs.object_at(heights_map_, x, y);
+                t.kind = d.surfable.contains(beh)                                                  ? K::Water
+                         : name == "MB_WATERFALL" || (blocked && !modelled && !object) || tree ? K::Free
+                                                                                                    : K::Flat;
                 t.height = h;
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
                 Colour g = hs.ground_at(heights_map_, x, y).value_or(inside ? Ground : BorderGround);
@@ -449,6 +502,10 @@ void WorldView3D::rebuild(const MapGrid& grid) {
                     continue;
                 }
                 if (modelled || t.kind == K::Free) continue;   // dressed below, or terrain
+                if (object) {
+                    at("blocked").push_back(translate(c));
+                    continue;
+                }
                 if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
                 else if (features::is_plain_grass(grid, x, y) && hash(x, y, 7) < 0.12f) {
                     Vector3 p = c + Vector3(hash(x, y, 8) - 0.5f, 0, hash(x, y, 9) - 0.5f) * 0.6f;
