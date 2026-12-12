@@ -444,6 +444,7 @@ Arguments after `--`:
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
+| `--generated-characters` | draw people with the generated models in `assets/characters/generated/` where there is one (proof of concept, `docs/character-generator.md`) |
 | `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds GBA buttons (a, b, l, r, start, select, up, down, left, right), the rest are intents (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |

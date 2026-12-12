@@ -1,0 +1,129 @@
+"""Renders generated characters side by side for review.
+
+    blender -b --factory-startup -P tools/blender/characters/lineup.py -- OUT.png a.glb b.glb ... \
+        [--pose Idle|Walk|Run] [--frame 8] [--expression 0-3] [--view front|game] [--res 1600x700]
+
+Each character is posed at a frame of a clip and scaled to the height the game gives it
+(--heights NAME=tiles,...; default 1.5). --expression shifts the Face material's UV by a
+quarter per step, the way a client would pick an expression from the atlas.
+"""
+
+import math
+import os
+import sys
+
+import bpy
+from mathutils import Vector
+
+argv = sys.argv[sys.argv.index("--") + 1:]
+
+
+def opt(name, default=None):
+    if name in argv:
+        i = argv.index(name)
+        v = argv[i + 1]
+        del argv[i:i + 2]
+        return v
+    return default
+
+
+POSE = opt("--pose", "Idle")
+FRAME = float(opt("--frame", "1"))
+EXPR = int(opt("--expression", "0"))
+VIEW = opt("--view", "front")
+RES = [int(x) for x in opt("--res", "1600x700").split("x")]
+SAMPLES = int(opt("--samples", "32"))
+HEIGHTS = dict((k, float(v)) for k, v in (kv.split("=") for kv in opt("--heights", "").split(",") if kv))
+POSES = dict((k, v) for k, v in (kv.split("=") for kv in opt("--poses", "").split(",") if kv))
+EXPRS = dict((k, int(v)) for k, v in (kv.split("=") for kv in opt("--expressions", "").split(",") if kv))
+out, files = argv[0], argv[1:]
+
+bpy.ops.wm.read_factory_settings(use_empty=True)
+scene = bpy.context.scene
+
+x = 0.0
+gap = 1.25
+for path in files:
+    name = os.path.splitext(os.path.basename(path))[0]
+    before = set(bpy.data.objects)
+    bpy.ops.import_scene.gltf(filepath=path)
+    new = [o for o in bpy.data.objects if o not in before]
+    arm = next(o for o in new if o.type == "ARMATURE")
+    body = next(o for o in new if o.type == "MESH")
+    root = next((o for o in new if o.parent is None), arm)
+    pose = POSES.get(name, POSE)
+    act = next((a for a in bpy.data.actions if a.name.split(".")[0] == pose or a.name.endswith("|" + pose)), None)
+    # glTF import names actions after the clip, with a suffix when it repeats
+    cands = [a for a in bpy.data.actions if a.name == pose or a.name.startswith(pose + ".")]
+    act = cands[-1] if cands else act
+    arm.animation_data_create()
+    arm.animation_data.action = act
+    try:
+        arm.animation_data.action_slot = act.slots[0]
+    except Exception:
+        pass
+    # face expression
+    e = EXPRS.get(name, EXPR)
+    for m in body.data.materials:
+        if m.name.startswith("Face") and m.node_tree:
+            nt = m.node_tree
+            tex = next(n for n in nt.nodes if n.type == "TEX_IMAGE")
+            mp = nt.nodes.new("ShaderNodeMapping")
+            mp.inputs["Location"].default_value[0] = 0.25 * e
+            uvn = nt.nodes.new("ShaderNodeUVMap")
+            nt.links.new(uvn.outputs["UV"], mp.inputs["Vector"])
+            nt.links.new(mp.outputs["Vector"], tex.inputs["Vector"])
+    scene.frame_set(int(FRAME))
+    bpy.context.view_layer.update()
+    # height from the evaluated mesh
+    dg = bpy.context.evaluated_depsgraph_get()
+    ev = body.evaluated_get(dg)
+    zs = [(body.matrix_world @ v.co).z for v in ev.data.vertices]
+    h = max(zs) - min(zs)
+    k = HEIGHTS.get(name, 1.5) / h
+    root.scale = (k * root.scale[0], k * root.scale[1], k * root.scale[2])
+    root.location = (x, 0, 0)
+    x += gap
+
+# ground, light, camera
+bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
+g = bpy.context.object
+gm = bpy.data.materials.new("ground")
+gm.use_nodes = True
+gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.17, 0.55, 0.38, 1)
+gm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
+g.data.materials.append(gm)
+
+sun = bpy.data.objects.new("sun", bpy.data.lights.new("sun", "SUN"))
+sun.data.energy = 3.2
+sun.rotation_euler = (math.radians(40), 0, math.radians(-25))
+scene.collection.objects.link(sun)
+world = bpy.data.worlds.new("w")
+world.use_nodes = True
+world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.75, 0.85, 1.0, 1)
+world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.9
+scene.world = world
+
+cx = (x - gap) / 2
+cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
+scene.collection.objects.link(cam)
+cam.data.type = "ORTHO"
+if VIEW == "game":   # roughly World3D's angle: from the south, looking down
+    pitch = math.radians(50)
+else:
+    pitch = math.radians(78)
+cam.rotation_euler = (pitch, 0, 0)
+d = 20
+cam.location = (cx, -d * math.sin(pitch), 0.8 + d * math.cos(pitch))
+cam.data.ortho_scale = x + 0.1
+scene.camera = cam
+
+scene.render.engine = "CYCLES"
+scene.cycles.samples = SAMPLES
+scene.cycles.device = "CPU"
+scene.render.resolution_x, scene.render.resolution_y = RES
+scene.render.film_transparent = False
+scene.view_settings.view_transform = "Standard"
+scene.render.filepath = out
+bpy.ops.render.render(write_still=True)
+print("WROTE", out)

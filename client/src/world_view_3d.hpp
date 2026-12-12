@@ -54,6 +54,8 @@ public:
     float zoom = 1.f;
     /// Force a player model (file name in assets/quaternius_characters); empty = by the save's gender.
     std::string player_model_override;
+    /// Draw characters with the generated models (assets/characters/generated) where there is one.
+    bool generated_characters = false;
     /// The player's current animation (for the HUD); empty when drawn as a capsule.
     const std::string& player_animation() const { return player_animation_; }
 

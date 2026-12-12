@@ -1,6 +1,7 @@
 #include "world_view_3d.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <map>
 #include <set>
@@ -748,16 +749,39 @@ WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>&
     return p;
 }
 
+namespace {
+
+/// With --generated-characters: the generated model for a sprite, if there is one
+/// (tools/blender/characters), at the height of the hand-made look or the player's.
+/// A proof of concept; the real switch belongs in the looks data.
+std::optional<CharacterLook> generated(const std::string& gfx, const CharacterLook* hand_made) {
+    std::string name = gfx;
+    for (char& c : name) c = char(std::tolower(static_cast<unsigned char>(c)));
+    std::string model = "characters/generated/" + name;
+    if (!ResourceLoader::get_singleton()->exists(String("res://assets/") + model.c_str() + ".glb")) return std::nullopt;
+    CharacterLook look;
+    look.model = model;
+    if (hand_made) look.height = hand_made->height;
+    return look;
+}
+
+}  // namespace
+
 std::optional<CharacterLook> WorldView3D::look_for(const Presentation::Track& t) const {
     if (!t.is_player) {
         const auto& names = session->data().gfx_names;
         auto it = names.find(t.gfx_id);
         if (it == names.end()) return std::nullopt;
-        if (const CharacterLook* l = characters::for_gfx(it->second)) return *l;
+        const CharacterLook* l = characters::for_gfx(it->second);
+        if (generated_characters)
+            if (auto g = generated(it->second, l)) return g;
+        if (l) return *l;
         return std::nullopt;
     }
     const auto& player = session->snapshot().player;
     CharacterLook look = characters::for_player(player ? player->gender : 0);
+    if (generated_characters)
+        if (auto g = generated(player && player->gender == 1 ? "MAY_NORMAL" : "BRENDAN_NORMAL", &look)) look = *g;
     if (!player_model_override.empty()) look.model = player_model_override;
 
     return look;

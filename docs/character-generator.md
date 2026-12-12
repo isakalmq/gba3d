@@ -1,0 +1,122 @@
+# Character generator: plan and proof of concept
+
+Status: proof of concept (tools/blender/characters). This page is the plan for taking it
+to every person sprite in Emerald, and later in other games.
+
+## Why a generator
+
+The game shows about 100 different people sprites (`graphics/object_events/pics/people` in
+the decomp: townsfolk, trainer classes, gym leaders, Elite Four, Frontier Brains, Team
+Aqua/Magma). Today 12 of them have a 3D look: one of Quaternius's 10 pack models,
+recoloured per material (`client/src/characters.cpp`, moving to
+`godot/assets/characters/looks_bpee.json`). Recolouring 10 bodies cannot cover a hiker's
+sun hat, a lass's twin tails, Birch's beard or a nurse's cap.
+
+Image generation plus image-to-3D was tried: the results were heavy (tens of thousands of
+triangles), lumpy, inconsistent from one character to the next, and their baked textures
+did not look good. Characters need to be low-poly, in one consistent style, and easy to
+change, so they are better built from parameters than from pictures.
+
+## Options considered
+
+| Option | Licence | Fit |
+|---|---|---|
+| **Our own parametric generator in Blender (chosen)** | ours | Every part is a few primitives sized by parameters, so style, budget and naming are ours to control; runs headless (`blender -b`) in CI and the cloud container, like the existing models in `tools/blender/` |
+| Quaternius Universal Base Characters + hairstyles | CC0 | Good rig, 20 hairstyles, but about 13k triangles per character and a realistic-ish style; the free part is only a subset |
+| Quaternius Modular Character Outfits | CC0 | Fantasy outfits, no modern clothes or Pokémon-style hair |
+| MakeHuman / MPFB 2 | code GPL/AGPL, assets and exports CC0 | Realistic adult proportions and dense meshes; would need heavy decimation and restyling to look like a GBA sprite, and its export exception is tied to unmodified official builds |
+| Image to 3D (tried) | varies | Too heavy, inconsistent, poor textures |
+
+## How the proof of concept works
+
+`tools/blender/characters/generate.py` reads `recipes_bpee.json` and writes one GLB per
+recipe to `godot/assets/characters/generated/<gfx>.glb`, in about a second each.
+
+A recipe is named after the sprite's object graphics name and says:
+
+```json
+"LASS": {
+  "build": "teen", "skin": "#F2C2A0",
+  "hair": {"style": "twintails", "colour": "#1f2a4a", "ties": true}, "accent": "#e03a3a",
+  "eyes": {"style": "lashes", "colour": "#2a3a8a"},
+  "top": {"style": "tshirt", "colour": "#f2f2f2"}, "bottom": {"style": "skirt", "colour": "#2a3a6a"},
+  "shoes": "#2a2a3a"
+}
+```
+
+| Parameter | Values in the POC |
+|---|---|
+| build | child, teen, adult, woman, stout, elder (head size, shoulder and hip width, belly, limb thickness, stoop) |
+| hair | short, spiky, long, bob, ponytail, twintails, bun, afro, receding, swept, bald; colour; ties |
+| hat | beanie, cap, sunhat, band (with an optional bow) |
+| eyes | round, lashes, big, narrow, dot, closed; iris colour; glasses, blush, brows, beard |
+| top | tshirt, longsleeve, tank, dress; coat (lab coat) over it |
+| bottom | pants, shorts, skirt, longskirt |
+| colours | skin, hair, top, bottom, shoes, hat, accent (belt, ties), coat |
+
+- **Rig and animations.** The body is skinned to the rig of Quaternius's Ultimate Animated
+  Character Pack, already in the project, and keeps its Idle, Walk, Run, Jump and SitDown
+  clips. So a generated character is a drop-in for `CharacterModel`: same bone names
+  (feet for ledge jumps, hips for the bike), same clip names, no client changes. Weights
+  are computed per part from the distance to the part's bones (two bones at most per
+  vertex), so they are deterministic and need no manual painting.
+- **Budget.** 1,240 to 1,450 triangles, 9 materials, one 512x128 face texture, about 185 KB
+  per GLB (most of it the animation clips). The pack's own models are 3,200 triangles.
+- **Materials** are named for what they are (Skin, Hair, Shirt, Pants, Shoes, Hat, Coat,
+  Accent, Face), so a look can still recolour a generated model, the way the client
+  recolours the pack's models now.
+- **Faces and expressions** are a texture atlas, not geometry: one cell each for neutral,
+  happy, surprised and angry, drawn in the recipe's eye style. A client switches
+  expression by moving the Face material's UV offset by a quarter per step (the POC only
+  shows this in renders; nothing in the game asks for an expression yet).
+- **In the game:** `--generated-characters` makes the 3D view use a generated model for
+  every sprite that has one (and for the player), at the height its hand-made look gives.
+  It is a switch for the proof of concept only.
+
+```bash
+blender -b --factory-startup -P tools/blender/characters/generate.py            # all recipes
+blender -b --factory-startup -P tools/blender/characters/generate.py -- --only LASS,HIKER
+blender -b --factory-startup -P tools/blender/characters/lineup.py -- /tmp/lineup.png \
+    godot/assets/characters/generated/*.glb [--pose Walk --frame 8] [--view game] [--expression 1]
+make godot GODOT=godot                                                           # import
+godot --path godot -- --rom build/emerald.gba --3d --generated-characters
+```
+
+## Known issues in the POC
+
+- A lab coat over walking legs lets the trousers show through at the sides now and then;
+  the coat's lower half needs its own leg-following panels (front and back flaps).
+- The face decal is a planar projection on a sphere, so features near the side of the
+  head stretch. Fine for eyes and mouth; ear-level detail would need a proper UV.
+- Long hair is a single block down the back and doesn't sway.
+- Hats hide the hair under them by cutting it at the rim, so hair can't show out from
+  under the back of a cap yet.
+
+## Plan
+
+1. **Recipes for every person sprite.** Write a recipe for each of the ~100 people
+   sprites, from the sprite sheets (`tools/extract_sprites.py`). Colours can be read from
+   the sprites' palettes automatically as a starting point (skin, hair, top, bottom by
+   the palette slot each region uses), then adjusted by eye. A contact sheet, sprite above
+   model, is the review step (`lineup.py` already does the model half).
+2. **More parts, as the recipes need them.** Each new part is a function of a few lines:
+   more hats (nurse cap, Team Aqua bandana, Team Magma hood, swim caps), hair (Wallace,
+   Steven, Winona's long hair), outfits (swimsuits, triathlete gear, kimono, uniforms,
+   backpacks for hikers and campers), props held in a hand bone (fishing rod, bug net,
+   clipboard). Add them only when a sprite needs them.
+3. **Feed the looks data.** When `godot/assets/characters/looks_bpee.json` lands, a look
+   names a generated model like any other (`"model": "characters/generated/lass"`), and
+   the `--generated-characters` switch goes away. The recipes stay a build input, keyed by
+   the same graphics names, so the looks data says which model a sprite uses and the
+   recipe says what that model looks like.
+4. **Expressions in the game.** Give the snapshot or Presentation a way to ask for an
+   expression (for example, happy while a trainer's victory text is up, surprised on the
+   "!" emote), and set the Face material's UV offset in `CharacterModel`.
+5. **A build target and CI check.** `make characters` regenerates every GLB; CI can render
+   the lineup and fail when a recipe names an unknown part.
+6. **Other games.** The generator itself knows nothing about Emerald: a game supplies its
+   own recipes file (`recipes_bpfr.json` for FireRed), and most parts carry over.
+
+Optional later: a small Godot editor scene that edits a recipe with live preview, so
+looks can be tuned without a Blender round trip. The generator would stay the source of
+truth.
