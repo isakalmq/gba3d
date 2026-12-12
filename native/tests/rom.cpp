@@ -28,9 +28,19 @@ const Data& bpee() {
 
 // -- GameHost -----------------------------------------------------------------------------------
 
+namespace {
+int64_t test_clock_ms() {
+    if (const char* v = std::getenv("EMERALD_TEST_CLOCK")) return std::stoll(v) * 1000;
+    return 1765537200000;   // 2025-12-12 11:00 UTC
+}
+}  // namespace
+
 GameHost::GameHost(const std::string& rom, bool check_rom, const std::string& save) {
     gh_ = gh_open(rom.c_str(), save.empty() ? nullptr : save.c_str());
     if (!gh_) throw std::runtime_error("mGBA can't open " + rom);
+    // The game reads the time from the cartridge's clock (Match Call, berries, tides): run it
+    // on emulated time from a fixed moment, so a test doesn't depend on when it runs.
+    gh_set_clock(gh_, test_clock_ms());
     core_ = std::make_unique<MgbaCore>(gh_);
     host_ = std::make_unique<Host>(*core_, bpee(), check_rom);
 }

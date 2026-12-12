@@ -27,6 +27,7 @@ is no C# left.
   [docs/godot-client.md](docs/godot-client.md)
 - Running in a browser (the web export, `make web`): [docs/web.md](docs/web.md)
 - Setting up a cloud or CI container with every tool (`tools/setup_cloud.sh`): [docs/cloud.md](docs/cloud.md)
+- Continuous integration, the web build on GitHub Pages and desktop releases (`make desktop`): [docs/ci.md](docs/ci.md)
 
 ## Quick start
 

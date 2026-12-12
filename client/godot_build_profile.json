@@ -17,6 +17,7 @@
 		"Engine",
 		"Environment",
 		"FileAccess",
+		"FileDialog",
 		"Font",
 		"FontFile",
 		"FontVariation",

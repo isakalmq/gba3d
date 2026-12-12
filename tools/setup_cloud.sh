@@ -11,6 +11,8 @@
 #
 #   tools/setup_cloud.sh            # tools only
 #   tools/setup_cloud.sh --build    # then also make rom, make client and the asset import
+#   tools/setup_cloud.sh --ci       # tools only, without Blender (GitHub Actions: .github/)
+#   tools/setup_cloud.sh --ci --no-emsdk    # ... and without Emscripten
 #
 # Safe to run again: each part is skipped when it is already installed. The cloud
 # environment's setup script calls this from the repository (docs/cloud.md).
@@ -22,7 +24,16 @@ EMSDK_VERSION=4.0.20
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 build=""
-[ "${1:-}" = --build ] && build=1
+ci=""
+emsdk=1
+for opt in "$@"; do
+    case "$opt" in
+        --build) build=1 ;;
+        --ci) ci=1 ;;
+        --no-emsdk) emsdk="" ;;
+        *) echo "usage: $0 [--build] [--ci] [--no-emsdk]" >&2; exit 2 ;;
+    esac
+done
 export DEBIAN_FRONTEND=noninteractive
 
 step() { echo "== setup_cloud: $*"; }
@@ -70,15 +81,17 @@ install_godot() {
 }
 [ -x "$godot_bin" ] || run godot install_godot
 
-# Only the web templates: the whole .tpz is 1.3 GB unpacked, and nothing here exports for other platforms.
+# Only the web and Linux x86_64 templates: the whole .tpz is 1.3 GB unpacked, and nothing here
+# exports for other platforms.
 templates="${HOME:-/root}/.local/share/godot/export_templates/${GODOT_VERSION}.stable"
 install_templates() {
     local tpz; tpz="$(fetch "${godot_url}_export_templates.tpz")"
     mkdir -p "$templates"
-    unzip -q -o -j "$tpz" 'templates/web*' 'templates/version.txt' -d "$templates"
+    unzip -q -o -j "$tpz" 'templates/web*' 'templates/linux_*.x86_64' 'templates/version.txt' -d "$templates"
     rm -rf "$(dirname "$tpz")"
 }
-[ -f "$templates/web_dlink_nothreads_release.zip" ] || run templates install_templates
+[ -f "$templates/web_dlink_nothreads_release.zip" ] && [ -f "$templates/linux_release.x86_64" ] ||
+    run templates install_templates
 
 blender_dir=/opt/blender/blender-${BLENDER_VERSION}-linux-x64
 install_blender() {
@@ -88,14 +101,14 @@ install_blender() {
     tar -xJf "$tarball" -C /opt/blender
     rm -rf "$(dirname "$tarball")"
 }
-[ -x "$blender_dir/blender" ] || run blender install_blender
+[ -n "$ci" ] || [ -x "$blender_dir/blender" ] || run blender install_blender
 
 install_emsdk() {
     [ -d /opt/emsdk/.git ] || git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git /opt/emsdk
     /opt/emsdk/emsdk install "$EMSDK_VERSION"
     /opt/emsdk/emsdk activate "$EMSDK_VERSION"
 }
-grep -qs "$EMSDK_VERSION" /opt/emsdk/upstream/emscripten/emscripten-version.txt || run emsdk install_emsdk
+[ -z "$emsdk" ] || grep -qs "$EMSDK_VERSION" /opt/emsdk/upstream/emscripten/emscripten-version.txt || run emsdk install_emsdk
 
 # The ROM and the client side by side: the ROM's compiler (agbcc) builds on one core.
 if [ -n "$build" ]; then
@@ -131,12 +144,12 @@ if [ -n "$build" ]; then
 fi
 wait_for
 ln -sf "$godot_bin" /usr/local/bin/godot
-ln -sf "$blender_dir/blender" /usr/local/bin/blender
+[ -n "$ci" ] || ln -sf "$blender_dir/blender" /usr/local/bin/blender
 
 step "versions"
 echo "godot $(godot --version 2>/dev/null | head -1)"
-echo "blender $(blender --version 2>/dev/null | head -1)"
-echo "emcc $(cat /opt/emsdk/upstream/emscripten/emscripten-version.txt 2>/dev/null)"
+[ -n "$ci" ] || echo "blender $(blender --version 2>/dev/null | head -1)"
+[ -z "$emsdk" ] || echo "emcc $(cat /opt/emsdk/upstream/emscripten/emscripten-version.txt 2>/dev/null)"
 rm -rf "$logs"
 
 # A missing tool fails the script (and the container); a failing build doesn't.

@@ -89,7 +89,7 @@ enum class State {
 /// are cached in build/rom-states (EMERALD_STATES overrides it) per ROM and per Version:
 /// bump Version whenever a route changes, so stale states are rebuilt.
 namespace rom_states {
-constexpr int Version = 2;
+constexpr int Version = 3;
 
 /// The ROM's path; throws, saying how to get one, when there is none.
 std::string rom();
