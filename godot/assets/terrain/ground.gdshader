@@ -8,10 +8,6 @@ render_mode diffuse_lambert, specular_disabled;
 
 #include "res://assets/terrain/ground.gdshaderinc"
 
-// one texel per quarter tile, sRGB; texel (0, 0) is the quarter at ground_origin
-uniform sampler2D ground_colours : filter_linear, repeat_disable;
-uniform vec2 ground_origin;   // world X and Z of the region's north-west corner
-uniform vec2 ground_size;     // the region's size, in tiles
 
 varying vec3 world_pos;
 
@@ -20,7 +16,7 @@ void vertex() {
 }
 
 void fragment() {
-	vec3 c = texture(ground_colours, (world_pos.xz - ground_origin) / ground_size).rgb;
-	ALBEDO = to_linear(clamp(c * ground_mottle(world_pos), 0.0, 1.0));
+	vec3 c = texture(ground_colours, ground_uv(world_pos)).rgb;
+	ALBEDO = to_linear(clamp(ground_detail(c, world_pos), 0.0, 1.0));
 	ROUGHNESS = 1.0;
 }

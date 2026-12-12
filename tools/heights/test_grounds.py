@@ -30,6 +30,11 @@ def letters(cells, w):
 
 
 class GroundTableTests(unittest.TestCase):
+    def test_petalburg_doorstep(self):
+        table = GR.GroundTable()
+        self.assertEqual(table.of_metatile("gTileset_Petalburg", 0x201), ["sand"] * 4)
+        self.assertEqual(table.of_metatile("gTileset_General", 0x001), ["grass"] * 4)
+
     def test_a_class_or_one_per_quarter(self):
         t = table({"classes": CLASSES, "tilesets": {"gTileset_A": {"0x001": "grass", "0x002": ["grass", None, "path", "path"]}}})
         self.assertEqual(t.of_metatile("gTileset_A", 1), ["grass"] * 4)

@@ -588,30 +588,43 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         const Heights& hs = GameSession::heights();
         if (!hs.ground_classes.empty()) {
             tin.ground.resize(static_cast<size_t>(4 * tin.width * tin.height));
+            // Filter grass and sand coverage independently at quarter-tile edges.
+            PackedByteArray bytes, weights;
+            weights.resize(static_cast<int64_t>(tin.ground.size() * 2));
+            bytes.resize(static_cast<int64_t>(tin.ground.size() * 3));
             for (int qy = 0; qy < 2 * tin.height; qy++)
                 for (int qx = 0; qx < 2 * tin.width; qx++) {
                     auto cls = hs.ground_class_at(heights_map_, 2 * x0 + qx, 2 * y0 + qy);
-                    tin.ground[static_cast<size_t>(qy) * 2 * tin.width + qx] =
-                        cls ? hs.ground_classes[static_cast<size_t>(*cls)].colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
+                    size_t i = static_cast<size_t>(qy) * 2 * tin.width + qx;
+                    const GroundClass* surface = cls ? &hs.ground_classes[static_cast<size_t>(*cls)] : nullptr;
+                    Colour c = surface ? surface->colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
+                    bool path = surface && surface->name == "grass.path";
+                    bool lawn = surface && (surface->name == "grass" || surface->name == "grass.short");
+                    if (path) c = Colour{0.61f, 0.815f, 0.68f};
+                    tin.ground[i] = c;
+                    auto offset = static_cast<int64_t>(3 * i);
+                    bytes.set(offset, static_cast<uint8_t>(std::lround(std::clamp(c.r, 0.f, 1.f) * 255)));
+                    bytes.set(offset + 1, static_cast<uint8_t>(std::lround(std::clamp(c.g, 0.f, 1.f) * 255)));
+                    bytes.set(offset + 2, static_cast<uint8_t>(std::lround(std::clamp(c.b, 0.f, 1.f) * 255)));
+                    weights.set(2 * i, lawn ? 255 : path ? 155 : 0);
+                    weights.set(2 * i + 1, surface && surface->name == "sand" ? 255 : 0);
                 }
-            // the same colours for models standing in the ground (a ledge's grass)
-            PackedByteArray bytes;
-            bytes.resize(static_cast<int64_t>(tin.ground.size() * 3));
-            for (size_t i = 0; i < tin.ground.size(); i++) {
-                const Colour& c = tin.ground[i];
-                bytes.set(static_cast<int64_t>(i * 3), static_cast<uint8_t>(std::lround(std::clamp(c.r, 0.f, 1.f) * 255)));
-                bytes.set(static_cast<int64_t>(i * 3 + 1), static_cast<uint8_t>(std::lround(std::clamp(c.g, 0.f, 1.f) * 255)));
-                bytes.set(static_cast<int64_t>(i * 3 + 2), static_cast<uint8_t>(std::lround(std::clamp(c.b, 0.f, 1.f) * 255)));
-            }
             Ref<Image> img = Image::create_from_data(2 * tin.width, 2 * tin.height, false, Image::FORMAT_RGB8, bytes);
+            Ref<Image> mask = Image::create_from_data(2 * tin.width, 2 * tin.height, false, Image::FORMAT_RG8, weights);
+            Ref<ImageTexture> coverage = ImageTexture::create_from_image(mask);
             if (ground_material_.is_null()) {
                 ground_material_.instantiate();
                 ground_material_->set_shader(ResourceLoader::get_singleton()->load(GroundShader));
             }
             ground_texture_ = ImageTexture::create_from_image(img);
-            ground_material_->set_shader_parameter("ground_colours", ground_texture_);
-            ground_material_->set_shader_parameter("ground_origin", Vector2(static_cast<float>(x0), static_cast<float>(y0)));
-            ground_material_->set_shader_parameter("ground_size", Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
+            Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
+            for (const auto& material : {ground_material_, terrain_material_}) {
+                material->set_shader_parameter("meadow", meadow);
+                material->set_shader_parameter("coverage", coverage);
+                material->set_shader_parameter("ground_colours", ground_texture_);
+                material->set_shader_parameter("ground_origin", Vector2(static_cast<float>(x0), static_cast<float>(y0)));
+                material->set_shader_parameter("ground_size", Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
+            }
         }
         auto* mi = memnew(MeshInstance3D);
         mi->set_name("terrain");
