@@ -223,6 +223,10 @@ TEST_CASE("the tile table gives behaviors their classes by the game's names") {
     CHECK(t.of_behavior(d.behavior("MB_SOUTH_ARROW_WARP")) == TileClass::Warp);
     CHECK(t.of_behavior(d.behavior("MB_TALL_GRASS")) == TileClass::TallGrass);
     CHECK(t.of_behavior(d.behavior("MB_SHORT_GRASS")) == TileClass::None);   // no encounters
+    CHECK(t.of_behavior(d.behavior("MB_POND_WATER")) == TileClass::Pond);
+    CHECK(t.of_behavior(d.behavior("MB_OCEAN_WATER")) == TileClass::Ocean);
+    CHECK(t.of_behavior(d.behavior("MB_DEEP_WATER")) == TileClass::Ocean);
+    CHECK(t.of_behavior(d.behavior("MB_EASTWARD_CURRENT")) == TileClass::Ocean);
     CHECK(t.of_behavior(d.behavior("MB_WATERFALL")) == TileClass::Waterfall);
     CHECK(t.of_behavior(d.behavior("MB_JUMP_WEST")) == TileClass::Ledge);
     CHECK(t.ledge_facing(d.behavior("MB_JUMP_WEST")) == Dir::West);

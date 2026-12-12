@@ -389,6 +389,35 @@ same frame count. Check the cap and house foundations in Littleroot, the tree
 line on Route 101 and the white floor motif in Oldale's Pokémon Center. Enter
 and leave a room in one session to check that daylight returns.
 
+## Water
+
+Both terrain paths draw the same water batch on cells whose metatile behaviour
+is in the game's `surfable` set. The surface stays at the tile height. The thin
+sides meet the terrain below it.
+
+On a map rebuild, `client/src/shoreline.hpp` measures distance to the nearest
+bank on the widened grid. The single-channel texture has four intervals per
+tile, with samples on tile boundaries. Distance saturates at three tiles.
+Undefined cells beyond the buffer do not count as land.
+
+A second texture holds pond, ocean and total water coverage per metatile.
+The shader divides the filtered style channels by water coverage to keep
+land from diluting a style along the shore. Pond tiles have slow, sparse
+ripples and an exposed strip of brown soil below the grass. The soil darkens
+at the waterline and casts a narrow blue shadow onto the pond. Ocean tiles
+have travelling swells and breaking foam. Other surfable behaviours retain
+the base water treatment. The [tile table](game-data.md#tile-table) selects
+styles on each tile, including on routes with both kinds of water.
+
+`assets/terrain/water.gdshader` samples that distance in map coordinates for
+the turquoise shallows, blue centre and moving shoreline. Ripples and glints
+use connected world coordinates so their pattern continues across tiles and
+map connections. The shader samples the first land quarter across the bank
+and extends the meadow material just over the edge where it finds lawn.
+Sand, paving and mint paths keep their own surfaces. The terrain bevel uses
+the visible water level so a level bank under trees stays grassy. The bed
+still sits below the surface. Movement and encounters come from the game.
+
 ## Buildings
 
 Littleroot's two houses and Professor Birch's lab are models of their own

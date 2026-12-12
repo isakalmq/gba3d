@@ -34,6 +34,7 @@
 #include "map_features.hpp"
 #include "map_view_2d.hpp"
 #include "objects.hpp"
+#include "shoreline.hpp"
 #include "terrain.hpp"
 #include "tiles.hpp"
 
@@ -499,7 +500,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     add_batch("floor", box(Vector3(1, 0.2f, 1)), mat(Color(0.33f, 0.5f, 0.26f)));
     add_batch("floor_dark", box(Vector3(1, 0.2f, 1)), mat(Color(0.24f, 0.38f, 0.2f)));
     add_batch("wall", box(Vector3(1, 1.2f, 1)), mat(Color(0.5f, 0.48f, 0.46f)));
-    add_batch("water", box(Vector3(1, 0.1f, 1)), mat(Color(0.2f, 0.42f, 0.8f)));
+    // Keep the shallow sides to close the gap against the terrain bed.
+    add_batch("water", box(Vector3(1, 0.1f, 1)), Ref<Material>());
     add_batch("door", box(Vector3(0.9f, 1.0f, 0.2f)), mat(Color(0.55f, 0.32f, 0.15f)));
     add_batch("cliff", box(Vector3(1, 1, 1)), mat(Color(0.55f, 0.45f, 0.35f)));
     add_batch("blocked", marker_box(0.9f), marker_material());
@@ -624,6 +626,41 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
         }
 
+    Ref<ShaderMaterial> water;
+    if (!at("water").empty()) {
+        Shoreline shore(grid, d.surfable);
+        PackedByteArray bytes;
+        bytes.resize(shore.pixels.size());
+        std::copy(shore.pixels.begin(), shore.pixels.end(), bytes.ptrw());
+        Ref<Image> image = Image::create_from_data(shore.width, shore.height, false, Image::FORMAT_R8, bytes);
+        water.instantiate();
+        water->set_shader(ResourceLoader::get_singleton()->load("res://assets/terrain/water.gdshader"));
+        water->set_shader_parameter("shore", ImageTexture::create_from_image(image));
+        // Filter style independently of distance. Blue counts water only, so
+        // land cannot dilute a pond at the bank or create waves at a corner.
+        PackedByteArray styles;
+        styles.resize(3LL * grid.width * grid.height);
+        styles.fill(0);
+        auto* pixels = styles.ptrw();
+        for (int y = 0; y < grid.height; ++y)
+            for (int x = 0; x < grid.width; ++x) {
+                int beh = grid.behavior_at(x, y);
+                if (!grid.defined(x, y) || !d.surfable.contains(beh)) continue;
+                TileClass cls = tiles.of_behavior(beh);
+                auto i = 3 * (y * grid.width + x);
+                pixels[i] = cls == TileClass::Pond ? 255 : 0;
+                pixels[i + 1] = cls == TileClass::Ocean ? 255 : 0;
+                pixels[i + 2] = 255;
+            }
+        Ref<Image> kinds = Image::create_from_data(grid.width, grid.height, false, Image::FORMAT_RGB8, styles);
+        water->set_shader_parameter("water_styles", ImageTexture::create_from_image(kinds));
+        water->set_shader_parameter("reach", float(Shoreline::Reach));
+        water->set_shader_parameter("samples_per_tile", float(Shoreline::Samples));
+        water->set_shader_parameter("grid_offset", float(grid.offset));
+        water->set_shader_parameter("world_offset", Vector3(origin_.first, origin_height_, origin_.second));
+        batches[index["water"]].material = water;
+    }
+
     if (terrain) {
         if (terrain_material_.is_null()) {
             terrain_material_.instantiate();
@@ -673,7 +710,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             ground_texture_ = ImageTexture::create_from_image(img);
             ground_material_->set_shader_parameter("world_offset", world_offset);
             Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
-            for (const auto& material : {ground_material_, terrain_material_}) {
+            for (const auto& material : {ground_material_, terrain_material_, water}) {
+                if (material.is_null()) continue;
                 material->set_shader_parameter("meadow", meadow);
                 material->set_shader_parameter("coverage", coverage);
                 material->set_shader_parameter("ground_colours", ground_texture_);
@@ -732,6 +770,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
 
     if (shade) {
         Ref<ImageTexture> mask = shade->texture();
+        if (water.is_valid()) water->set_shader_parameter("contact_shade", mask);
         terrain_material_->set_shader_parameter("contact_shade", mask);
         ground_material_->set_shader_parameter("contact_shade", mask);
     }

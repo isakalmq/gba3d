@@ -23,6 +23,7 @@
 #include "rom.hpp"
 #include "support.hpp"
 #include "text.hpp"
+#include "tiles.hpp"
 
 using namespace emerald;
 using namespace emerald::test;
@@ -1082,6 +1083,21 @@ TEST_CASE("entering a map slides its name in and out at the top") {
     for (int i = 0; i < 200 && name.empty(); i++)
         if (auto& p = host.step().snapshot->map_popup) name = p->name;
     CHECK(name == "OLDALE TOWN");
+}
+
+TEST_CASE("Route 104 has both pond and ocean surfaces on surfable tiles") {
+    const auto& d = bpee();
+    RomImage rom = rom_image();
+    auto grid = GridReader(d).load(rom, 0, 19);
+    REQUIRE(grid);
+    // Route104/map.bin and the General tileset's metatile attributes.
+    auto surface = [&](int x, int y) {
+        int beh = grid->behavior_at(x + grid->offset, y + grid->offset);
+        CHECK(d.surfable.contains(beh));
+        return Tiles::of(d).of_behavior(beh);
+    };
+    CHECK(surface(19, 12) == TileClass::Pond);
+    CHECK(surface(10, 65) == TileClass::Ocean);
 }
 
 TEST_CASE("objects: Petalburg's two small houses share one model") {

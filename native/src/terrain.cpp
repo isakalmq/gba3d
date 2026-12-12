@@ -252,7 +252,9 @@ private:
                     float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
                     int ox = on_a ? bx : tx, oy = on_a ? by : ty;
                     float there = base(ox, oy, clamp01(qx - ox), clamp01(qz - oy));
-                    float drop = here - there;
+                    // Only the visible drop rounds the bank. Using the submerged bed
+                    // here exposes a strip of rock under otherwise level trees.
+                    float drop = here - (other.kind == Kind::Water ? other.height : there);
                     if (drop > 0)
                         bevel = std::max(bevel, std::min(drop * 0.3f, 0.35f) * (1 - smoothstep(0.f, BevelReach, d)));
                 }

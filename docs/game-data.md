@@ -41,6 +41,8 @@ tools (`tools/mapviewer/rom.py`'s `GameData.tile_classes`).
   | `door` | a building's door | 3D: a door model; 2D: drawn as a door |
   | `warp` | stairs, ladders, arrow warps, holes | 2D: drawn as a door |
   | `tall_grass` | grass with encounters | both views: tall grass |
+  | `pond` | still freshwater | 3D pond shading and earthen banks |
+  | `ocean` | open sea, deep sea, seaweed and ocean currents | 3D swells and breaking foam |
   | `waterfall` | a waterfall | 3D: shaped by the terrain like rock; heights: `face_s` |
   | `ledge_s`, `_n`, `_e`, `_w` | a ledge jumped across that way | ledges (`ledges.hpp`); heights: the same role |
   | `ledge_se`, `_ne`, `_nw`, `_sw` | a ledge's outside corner (drops both ways, can't be jumped) | ledges; heights: `ledge_s+ledge_e` and so on |
