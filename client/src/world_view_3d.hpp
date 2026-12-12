@@ -126,6 +126,9 @@ private:
     /// world that carries on across connections; props are seeded in world coordinates.
     std::pair<int, int> origin_{0, 0};
     std::pair<int, int> built_map_{-1, -1};
+    std::string built_map_name_;
+    /// Where height 0 of the built map's heights lies in that world, in world units.
+    float origin_height_ = 0;
     godot::Ref<godot::ShaderMaterial> terrain_material_;   // the terrain's (assets/terrain)
     /// The ground's look for models standing in it (assets/terrain/ground.gdshader), and
     /// the ground colours it reads, one texel per quarter tile of the terrain's region.

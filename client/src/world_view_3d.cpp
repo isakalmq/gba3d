@@ -441,11 +441,17 @@ void WorldView3D::build_world(const MapGrid& live) {
                 default: break;
             }
             origin_ = {origin_.first + dx, origin_.second + dy};
+            // and each map's heights have a scale of their own: the last map's are this one's
+            // less the connection's shift
+            if (const MapHeights* mh = GameSession::heights().map(s.map_name))
+                for (const auto& c : mh->connections)
+                    if (c.map == built_map_name_) origin_height_ -= c.shift * HalfStep;
             linked = true;
             break;
         }
-        if (!linked) origin_ = {0, 0};   // a warp: a world of its own
+        if (!linked) origin_ = {0, 0}, origin_height_ = 0;   // a warp: a world of its own
         built_map_ = map;
+        built_map_name_ = s.map_name;
     }
     rebuild(grid, s.map_name);
 }
@@ -547,6 +553,9 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         tin.x0 = x0, tin.y0 = y0, tin.width = x1 - x0, tin.height = y1 - y0;
         tin.tiles.resize(static_cast<size_t>(tin.width) * tin.height);
         tin.styles = &GameSession::heights().styles;
+        tin.origin[0] = static_cast<float>(origin_.first);
+        tin.origin[1] = origin_height_;
+        tin.origin[2] = static_cast<float>(origin_.second);
     }
     auto terrain_tile = [&](int x, int y) -> TerrainTile& {
         return tin.tiles[static_cast<size_t>(y - y0) * tin.width + (x - x0)];
@@ -623,6 +632,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             terrain_material_.instantiate();
             terrain_material_->set_shader(ResourceLoader::get_singleton()->load(TerrainShader));
         }
+        const Vector3 world_offset(static_cast<float>(origin_.first), origin_height_, static_cast<float>(origin_.second));
+        terrain_material_->set_shader_parameter("world_offset", world_offset);
         // the ground's class per quarter tile (grounds_<game>.json), in its class's plain colour
         const Heights& hs = GameSession::heights();
         if (!hs.ground_classes.empty()) {
@@ -650,6 +661,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             ground_texture_ = ImageTexture::create_from_image(img);
             ground_material_->set_shader_parameter("ground_colours", ground_texture_);
             ground_material_->set_shader_parameter("ground_origin", Vector2(static_cast<float>(x0), static_cast<float>(y0)));
+            ground_material_->set_shader_parameter("world_offset", world_offset);
             ground_material_->set_shader_parameter("ground_size", Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
         }
         auto* mi = memnew(MeshInstance3D);
