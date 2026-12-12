@@ -35,6 +35,9 @@ struct ObjectInfo {
     int movement_type, trainer_type;
     bool moving, invisible, offscreen, is_player;
     bool jumping = false;   // mid ledge jump (see read_object)
+    /// How many frames the step under way takes (from its movement action: 16 walking, 8
+    /// running, 4 at a Mach Bike's top speed...), or 0 when it isn't taking a step.
+    int step_frames = 0;
 };
 
 struct PlayerInfo {

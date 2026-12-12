@@ -61,7 +61,9 @@ std::optional<ObjectInfo> read_object(Memory& mem, const Data& d, int slot) {
     o.invisible = bit(b1, 5);
     o.offscreen = bit(b1, 6);
     o.is_player = bit(b2, 0);
-    o.jumping = held_active && !held_finished && d.ledge_jumps.contains(mem.u8(b + 0x1C));
+    int action = mem.u8(b + 0x1C);
+    o.jumping = held_active && !held_finished && d.ledge_jumps.contains(action);
+    if (auto f = d.step_frames.find(action); held_active && !held_finished && f != d.step_frames.end()) o.step_frames = f->second;
     return o;
 }
 
@@ -621,7 +623,7 @@ Json to_json(const ObjectInfo& o) {
             {"prevX", o.prev_x}, {"prevY", o.prev_y}, {"elevation", o.elevation},
             {"facing", static_cast<int>(o.facing)}, {"movementDir", static_cast<int>(o.movement_dir)},
             {"movementType", o.movement_type}, {"trainerType", o.trainer_type}, {"moving", o.moving},
-            {"invisible", o.invisible}, {"offscreen", o.offscreen}, {"isPlayer", o.is_player}, {"jumping", o.jumping}};
+            {"invisible", o.invisible}, {"offscreen", o.offscreen}, {"isPlayer", o.is_player}, {"jumping", o.jumping}, {"stepFrames", o.step_frames}};
 }
 
 Json to_json(const PlayerInfo& p) {

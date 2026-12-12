@@ -251,6 +251,30 @@ def parse_hoenn_dex(root: Path) -> list[int]:
     return [national[n] for n in names]
 
 
+# How many frames a step of each kind of movement action takes (src/event_object_movement.c):
+# the MovementAction_*_Step0 functions start a step at a speed (InitMovementNormal's MOVE_SPEED_*,
+# InitWalkSlow, the Acro Bike's moves at speed 1), and a step at each speed lasts as many frames
+# as sStepTimes says: NORMAL 16, FAST_1 8, FAST_2 6, FASTER 4, FASTEST 2; a slow walk 32, a
+# two-tile jump 32. On a Mach Bike the player speeds up from WALK_NORMAL to WALK_FAST to
+# WALK_FASTER (src/bike.c).
+STEP_FRAMES = {
+    "WALK_SLOW": 32, "WALK_NORMAL": 16, "WALK_FAST": 8, "PLAYER_RUN": 8, "RIDE_WATER_CURRENT": 6,
+    "WALK_FASTER": 4, "SLIDE": 2, "JUMP_2": 32,
+    "ACRO_POP_WHEELIE_MOVE": 8, "ACRO_WHEELIE_MOVE": 8, "ACRO_END_WHEELIE_MOVE": 8,
+}
+
+
+def step_frames(actions: dict[str, int]) -> dict[str, int]:
+    """Frames per step by movement action id (as a string key), for the actions that take a
+    step (STEP_FRAMES, by the action's name without its direction)."""
+    out = {}
+    for name, value in actions.items():
+        family = re.sub(r"_(DOWN|UP|LEFT|RIGHT)$", "", name.removeprefix("MOVEMENT_ACTION_"))
+        if family in STEP_FRAMES:
+            out[str(value)] = STEP_FRAMES[family]
+    return out
+
+
 def parse_maps(root: Path) -> dict[str, str]:
     groups = json.loads((root / "data/maps/map_groups.json").read_text())
     out = {}
@@ -287,6 +311,8 @@ def main() -> None:
                        if not name.startswith("OBJ_EVENT_GFX_VAR_") and name != "OBJ_EVENT_GFX_VARS"},
         # ObjectEvent.movementActionId (e.g. MOVEMENT_ACTION_JUMP_2_DOWN, a ledge jump)
         "movement_actions": {name.removeprefix("MOVEMENT_ACTION_"): v for name, v in actions.items()},
+        # frames a step takes, by movement action id
+        "step_frames": step_frames(actions),
         "maps": parse_maps(root),
         "start_menu_actions": start_labels,
         "start_menu_callbacks": start_callbacks,

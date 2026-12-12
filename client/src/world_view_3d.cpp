@@ -45,6 +45,8 @@ const Color Sky(0.55f, 0.72f, 0.9f);
 /// Camera tilt below the horizon; the GBA is top-down, so fairly steep.
 constexpr float CameraPitchDeg = 60.f;
 constexpr float HopHeight = 0.75f;
+/// The player's bike (tools/blender/overworld/bike.py), ridden while the game says so.
+constexpr const char* BikeModel = "overworld/bike";
 constexpr float CameraFovDeg = 40.f;
 /// The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.
 constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
@@ -448,13 +450,15 @@ void WorldView3D::rebuild(const MapGrid& grid) {
     }
 }
 
-WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look) {
+WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look,
+                                              const std::string& mount) {
     Person p;
     p.root = memnew(Node3D);
     p.look = look;
+    p.mount = mount;
     if (look) {
         auto* m = memnew(CharacterModel);
-        if (m->load(*look)) {
+        if (m->load(*look, mount)) {
             p.model = m;
             p.root->add_child(m);
         } else memdelete(m);
@@ -496,7 +500,14 @@ std::optional<CharacterLook> WorldView3D::look_for(const Presentation::Track& t)
     const auto& player = session->snapshot().player;
     CharacterLook look = characters::for_player(player ? player->gender : 0);
     if (!player_model_override.empty()) look.model = player_model_override;
+
     return look;
+}
+
+std::string WorldView3D::mount_for(const Presentation::Track& t) const {
+    if (!t.is_player) return "";
+    const auto& player = session->snapshot().player;
+    return player && player->on_bike ? BikeModel : "";
 }
 
 void WorldView3D::_process(double delta) {
@@ -514,12 +525,15 @@ void WorldView3D::_process(double delta) {
     for (const auto& [slot, t] : pres.tracks()) {
         seen.insert(slot);
         auto look = look_for(t);
-        if (auto it = people_.find(slot); it != people_.end() && it->second.look != look) {
-            it->second.root->queue_free();   // sprite changed (or the player's gender): rebuild
+        auto mount = mount_for(t);
+        if (auto it = people_.find(slot);
+            it != people_.end() && (it->second.look != look || it->second.mount != mount)) {
+            // sprite changed (or the player's gender, or they got on or off the bike): rebuild
+            it->second.root->queue_free();
             people_.erase(it);
         }
         auto it = people_.find(slot);
-        if (it == people_.end()) it = people_.emplace(slot, make_person(look)).first;
+        if (it == people_.end()) it = people_.emplace(slot, make_person(look, mount)).first;
         Person& p = it->second;
 
         p.root->set_visible(t.visible);
