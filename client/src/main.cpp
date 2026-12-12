@@ -28,6 +28,7 @@
 #include "list_menu.hpp"
 #include "field_move_banner.hpp"
 #include "map_name_popup.hpp"
+#include "map_renderer.hpp"
 #include "map_view_2d.hpp"
 #include "save_info_window.hpp"
 #include "start_menu.hpp"
@@ -83,6 +84,21 @@ void Gba3dMain::_bind_methods() {
 
 void Gba3dMain::_ready() {
     auto args = parse_args(OS::get_singleton()->get_cmdline_user_args());
+    if (args.contains("render-maps")) {
+        // no game: render maps for the map viewer and quit (map_renderer.hpp)
+        set_process(false);
+        set_physics_process(false);
+        set_process_unhandled_input(false);
+        auto* renderer = memnew(MapRenderer);
+        renderer->set_name("MapRenderer");
+        if (!renderer->configure(args)) {
+            memdelete(renderer);
+            get_tree()->call_deferred("quit", 1);
+            return;
+        }
+        add_child(renderer);
+        return;
+    }
     if (!args.contains("rom") && (OS::get_singleton()->has_feature("web") || OS::get_singleton()->has_feature("template"))) {
         // In a browser or an exported desktop build the player picks the ROM first (docs/web.md).
         auto* launcher = memnew(RomLauncher);

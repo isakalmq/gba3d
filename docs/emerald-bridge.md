@@ -289,10 +289,18 @@ elevation and metatile behavior (grass, water, ledge, door…), which the views 
 build their world. Runtime changes (opened doors, cut trees, `setmetatile`) are always
 current, and `Host::grid_version()` changes whenever the grid does. It also carries
 the layout's border block (what the game draws outside the map) and the primary
-tileset, which `native/src/map_features.cpp` uses to find trees, flower beds, signs and tall
-grass for the views to dress. `native/src/ledges.cpp` finds ledges from the jump behaviors
+and secondary tilesets, which `native/src/objects.cpp` uses to find the objects drawn into the
+metatiles (trees, flower beds, signs, buildings: data, see [objects.md](objects.md)), and
+`native/src/map_features.cpp` finds tall grass by its behavior. `native/src/ledges.cpp` finds ledges from the jump behaviors
 alone: which way each ledge tile drops, and which piece of the ridge it is (a straight
 run, an end, an outer or inner corner).
+
+`GridReader::load(rom, group, num)` builds the same grid for any map without running the
+game: from the ROM's map data (`RomImage` is a cartridge image on its own), the map's
+layout in the middle of the buffer and its connected maps' edges around it, as
+`InitMapLayoutData` lays them out. It is only for drawing maps offline (the map viewer's 3D
+renders); what map scripts change after loading isn't there. A real-ROM test checks it
+against the buffer the game built.
 
 ## Data
 
@@ -308,6 +316,11 @@ Every symbol and constant the reader uses is listed in `EMERALD_SYMBOLS` and
 everything missing, so a regenerated `bpee.json` that drops a symbol only needed in a rare
 path (a battle transition, the save dialog) fails at startup instead of mid-game. A new
 read adds its name to the list (and to `SYMBOLS` or `CONSTANTS` in the generator).
+
+`native/data/heights_bpee.json` holds every outdoor tile's height, solved ahead of time by
+`tools/heights/export.py` from the decomp and the height roles
+([height-solver.md](height-solver.md)). `emerald::Heights` (`heights.hpp`) parses it and
+answers how high a tile stands, reading across map connections past a map's edge.
 
 ## What has been verified, and what hasn't
 

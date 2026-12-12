@@ -1,12 +1,13 @@
 // Optional 3D layer: a 3D mirror of the overworld built from the same map grid and
-// Presentation as the 2D view. Trees, flowers and signs are our own models (assets/overworld,
-// built in Blender by tools/blender/overworld/), and tall grass and grass tufts Kenney Nature
-// Kit models (CC0), at the places features::find finds them. Ledges are pieces of a kit
-// (assets/overworld/ledges.glb, tools/blender/overworld/ledges.py), one per ledge tile as
-// map_features/ledges describe it. Littleroot's two houses and Professor Birch's lab are our
-// own models too (assets/littleroot, built by tools/blender/littleroot_house.py and
-// tools/blender/overworld/birch_lab.py), and so are Oldale's houses and every town's Pokémon
-// Center and Poké Mart (assets/overworld); other buildings are still boxes. Rooms with a room
+// Presentation as the 2D view. What stands on the map (trees, flowers, signs, Littleroot's
+// houses and lab, Oldale's houses, every town's Pokémon Center and Poké Mart) is found by
+// emerald::ObjectMap and drawn with its type's model (native/data/object_types.json: our own
+// models in assets/overworld, assets/nature and assets/littleroot, built in Blender by
+// tools/blender/), or a crossed-out crate the size of its footprint for a type without one
+// (docs/objects.md). Tall grass and grass tufts are Kenney Nature Kit models (CC0), at the
+// places features::find finds them. Ledges are pieces of a kit (assets/overworld/ledges.glb,
+// tools/blender/overworld/ledges.py), one per ledge tile as map_features/ledges describe it.
+// Rooms with a room
 // file (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are animated Quaternius characters (CC0)
 // chosen by sprite in characters.cpp, or capsules for sprites without one. Right-click an
@@ -14,6 +15,9 @@
 // grid version changes), people from Presentation tracks.
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
+// The ground's height is the tile's solved height (emerald::Heights, half a unit per
+// half-step) on maps that have one, with a plain cliff box wherever a tile stands above a
+// neighbour; elsewhere it comes from the game's elevation.
 #pragma once
 
 #include <map>
@@ -24,11 +28,13 @@
 #include <godot_cpp/classes/directional_light3d.hpp>
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/image_texture.hpp>
 #include <godot_cpp/classes/label3d.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
+#include <godot_cpp/classes/shader_material.hpp>
 
 #include "characters.hpp"
 #include "data.hpp"
@@ -53,6 +59,16 @@ public:
     const std::string& player_animation() const { return player_animation_; }
 
     static float yaw(emerald::Dir d);
+
+    /// Show a map on its own, without a game (session null): its ground, terrain and
+    /// props, no people. For rendering maps offline (MapRenderer).
+    void show_map(const emerald::MapGrid& grid, const std::string& map_name);
+    /// The ground height of each tile of the map show_map was given (its own tiles, row by
+    /// row), as the 3D view stands it.
+    std::vector<float> map_ground() const;
+    godot::Camera3D* camera() const { return camera_; }
+    godot::DirectionalLight3D* sun() const { return sun_; }
+    godot::Environment* environment() const { return env_.ptr(); }
 
     void _ready() override;
     void _process(double delta) override;
@@ -80,7 +96,7 @@ private:
     const Model* model(const std::string& name);
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
     void build_room(const struct RoomFile& room);
-    void rebuild(const emerald::MapGrid& grid);
+    void rebuild(const emerald::MapGrid& grid, const std::string& map_name);
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount);
     /// What the object rides (a model under assets/: the player's bike), or nothing.
     std::string mount_for(const Presentation::Track& t) const;
@@ -88,6 +104,12 @@ private:
     /// Fly's bird (Snapshot::fly): drawn where the game shows it, or carrying the player.
     void update_fly_bird(Person& player, godot::Vector3 at, double delta);
     godot::Vector3 camera_offset() const;
+    /// How high the ground of tile (x, y) (map coordinates) stands: its solved height where
+    /// the map has them (heights_map_), else from the game's elevation.
+    float ground(const emerald::MapGrid& grid, int x, int y) const;
+    /// The ground under a point between tiles (tile coordinates, as tracks give them),
+    /// blended between the tiles around it, so people walk smoothly up and down.
+    float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos) const;
 
     godot::Camera3D* camera_ = nullptr;
     godot::Node3D* tiles_ = nullptr;
@@ -95,6 +117,17 @@ private:
     godot::DirectionalLight3D* sun_ = nullptr;
     std::map<int, Person> people_;
     int built_version_ = -1;
+    /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
+    std::string heights_map_;
+    std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
+    godot::Ref<godot::ShaderMaterial> terrain_material_;   // the terrain's (assets/terrain)
+    /// The ground's look for models standing in it (assets/terrain/ground.gdshader), and
+    /// the ground colours it reads, one texel per quarter tile of the terrain's region.
+    godot::Ref<godot::ShaderMaterial> ground_material_;
+    godot::Ref<godot::ImageTexture> ground_texture_;
+    /// A model's mesh with its ground surfaces (GroundSurfaces) drawn with ground_material_.
+    godot::Ref<godot::Mesh> grounded(const std::string& name, const godot::Ref<godot::Mesh>& mesh);
+    std::map<std::string, godot::Ref<godot::Mesh>> grounded_;
     std::string player_animation_;
     godot::Node3D* bird_ = nullptr;
     godot::Vector3 bird_last_;

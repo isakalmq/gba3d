@@ -114,6 +114,8 @@ public:
     std::string game_code;
     std::unordered_map<std::string, uint32_t> sym;
     std::unordered_map<std::string, uint32_t> sym_sizes;
+    /// Tileset names (gTileset_General, ...) by ROM address, for the tables keyed by tileset.
+    std::unordered_map<uint32_t, std::string> tileset_names;
     std::unordered_map<std::string, int> constants;
     std::unordered_map<std::string, int> mb;
     std::map<int, std::string> mb_names;

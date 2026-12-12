@@ -32,6 +32,17 @@ public:
     int16_t s16(uint32_t address) { return static_cast<int16_t>(u16(address)); }
 };
 
+/// A cartridge image on its own, at the GBA's ROM address (0x08000000), with no emulator:
+/// for reading a game's data offline (the map viewer's renders).
+class RomImage final : public Memory {
+public:
+    explicit RomImage(std::vector<uint8_t> rom) : rom_(std::move(rom)) {}
+    bool read(uint32_t address, void* dst, size_t n) override;
+
+private:
+    std::vector<uint8_t> rom_;
+};
+
 /// What the host loop needs from an emulator, real or fake.
 class Core : public Memory {
 public:

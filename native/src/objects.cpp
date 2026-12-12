@@ -1,0 +1,198 @@
+#include "objects.hpp"
+
+#include <algorithm>
+#include <sstream>
+#include <stdexcept>
+
+#include "game_data.hpp"
+#include "nlohmann/json.hpp"
+
+namespace emerald {
+
+namespace {
+using Json = nlohmann::json;
+
+ObjectModel parse_model(const std::string& type, const Json& m) {
+    ObjectModel out;
+    if (auto p = m.find("props"); p != m.end())
+        for (const auto& v : *p) out.props.push_back(v.get<std::string>());
+    out.scene = m.value("scene", "");
+    if (out.props.empty() == out.scene.empty())
+        throw std::runtime_error("object type " + type + ": a model has props or a scene");
+    if (auto a = m.find("at"); a != m.end()) out.at_x = a->at(0).get<float>(), out.at_z = a->at(1).get<float>();
+    if (auto g = m.find("ground"); g != m.end()) out.ground_cell = std::pair{g->at(0).get<int>(), g->at(1).get<int>()};
+    out.scale = m.value("scale", 1.f);
+    out.scale_jitter = m.value("scale_jitter", 0.f);
+    out.nudge = m.value("nudge", 0.f);
+    std::string turn = m.value("turn", "none");
+    if (turn != "none" && turn != "random") throw std::runtime_error("object type " + type + ": turn is none or random");
+    out.random_turn = turn == "random";
+    return out;
+}
+
+/// "1dc|1e4", "?048", ".": a pattern cell.
+ObjectMap::Pattern::Cell parse_cell(std::string s) {
+    ObjectMap::Pattern::Cell c;
+    if (s == ".") {
+        c.required = false;
+        return c;
+    }
+    if (!s.empty() && s[0] == '?') c.required = false, s.erase(0, 1);
+    std::stringstream in(s);
+    for (std::string id; std::getline(in, id, '|');) c.ids.push_back(std::stoi(id, nullptr, 16));
+    return c;
+}
+}  // namespace
+
+std::pair<int, int> ObjectModel::ground(int width, int height) const {
+    if (ground_cell) return *ground_cell;
+    return {std::clamp(static_cast<int>(at_x), 0, width - 1), height - 1};
+}
+
+ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_json) {
+    ObjectMap out;
+    auto types = Json::parse(types_json.begin(), types_json.end());
+    for (const auto& [name, t] : types.at("types").items()) {
+        ObjectType ty;
+        ty.name = name;
+        ty.label = t.value("label", name);
+        std::string ground = t.value("ground", "level");
+        if (ground != "level" && ground != "free") throw std::runtime_error("object type " + name + ": ground is level or free");
+        ty.free_ground = ground == "free";
+        std::string frag = t.value("fragments", "crate");
+        if (frag != "crate" && frag != "hide") throw std::runtime_error("object type " + name + ": fragments is crate or hide");
+        ty.hide_fragments = frag == "hide";
+        if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
+        ty.identified = t.value("identified", true);
+        out.types_.emplace(name, std::move(ty));
+    }
+    auto known = [&](const std::string& type, const std::string& where) {
+        if (!out.types_.contains(type)) throw std::runtime_error(where + ": unknown object type " + type);
+    };
+
+    auto game = Json::parse(game_json.begin(), game_json.end());
+    for (const auto& p : game.at("patterns")) {
+        Pattern pat;
+        pat.type = p.at("type").get<std::string>();
+        known(pat.type, "pattern");
+        pat.primary = p.value("primary", "");
+        pat.secondary = p.value("secondary", "");
+        pat.mirrored = p.value("mirrored", false);
+        for (const auto& row : p.at("rows")) {
+            std::stringstream in(row.get<std::string>());
+            int w = 0;
+            for (std::string cell; in >> cell; w++) pat.cells.push_back(parse_cell(cell));
+            if (pat.height++ == 0) pat.width = w;
+            else if (w != pat.width) throw std::runtime_error("pattern " + pat.type + ": rows of different widths");
+        }
+        bool any_required = false;
+        for (const auto& c : pat.cells) {
+            any_required |= c.required;
+            for (int id : c.ids) {
+                const std::string& ts = id < G::MetatilesInPrimary ? pat.primary : pat.secondary;
+                if (ts.empty()) throw std::runtime_error("pattern " + pat.type + ": name the tileset of its metatile ids");
+                out.parts_[ts].try_emplace(id, pat.type);
+            }
+        }
+        if (!any_required || pat.width == 0) throw std::runtime_error("pattern " + pat.type + ": no metatile it needs");
+        out.patterns_.push_back(std::move(pat));
+    }
+    if (auto tiles = game.find("tiles"); tiles != game.end())
+        for (const auto& [ts, ids] : tiles->items())
+            for (const auto& [id, type] : ids.items()) {
+                known(type.get<std::string>(), ts + " " + id);
+                out.tiles_[ts][std::stoi(id, nullptr, 16)] = type.get<std::string>();
+            }
+    if (auto ov = game.find("overrides"); ov != game.end())
+        for (const auto& o : *ov) {
+            Override r;
+            r.map = o.at("map").get<std::string>();
+            if (auto a = o.find("at"); a != o.end()) r.at = std::pair{a->at(0).get<int>(), a->at(1).get<int>()};
+            r.type = o.value("type", "");
+            r.use = o.at("use").get<std::string>();
+            if (!r.type.empty()) known(r.type, "override at " + r.map);
+            known(r.use, "override at " + r.map);
+            out.overrides_.push_back(std::move(r));
+        }
+    return out;
+}
+
+const ObjectMap& ObjectMap::of(const Data&) {
+    // Emerald is the one game so far; another game brings its own objects_<game>.json
+    static const ObjectMap emerald = parse(object_types_json, bpee_objects_json);
+    return emerald;
+}
+
+const ObjectType* ObjectMap::type(const std::string& name) const {
+    auto it = types_.find(name);
+    return it == types_.end() ? nullptr : &it->second;
+}
+
+const std::string* ObjectMap::lookup(const std::unordered_map<std::string, std::unordered_map<int, std::string>>& table,
+                                     const MapGrid& g, int mt) const {
+    if (!g.data) return nullptr;
+    auto name = g.data->tileset_names.find(mt < G::MetatilesInPrimary ? g.primary_tileset : g.secondary_tileset);
+    if (name == g.data->tileset_names.end()) return nullptr;
+    auto ts = table.find(name->second);
+    if (ts == table.end()) return nullptr;
+    auto it = ts->second.find(mt);
+    return it == ts->second.end() ? nullptr : &it->second;
+}
+
+const std::string* ObjectMap::part(const MapGrid& g, int bx, int by) const {
+    int mt = g.drawn_metatile(bx, by);
+    if (const std::string* t = lookup(parts_, g, mt)) return t;
+    return lookup(tiles_, g, mt);
+}
+
+const std::string& ObjectMap::overridden(const std::string& map, int x, int y, const std::string& type) const {
+    for (const auto& o : overrides_)
+        if (o.map == map && (!o.at || *o.at == std::pair{x, y}) && (o.type.empty() || o.type == type)) return o.use;
+    return type;
+}
+
+std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string& map, int margin) const {
+    std::vector<ObjectInstance> out;
+    if (!g.data) return out;
+    auto tileset = [&](uint32_t addr) {
+        auto it = g.data->tileset_names.find(addr);
+        return it == g.data->tileset_names.end() ? std::string() : it->second;
+    };
+    const std::string primary = tileset(g.primary_tileset), secondary = tileset(g.secondary_tileset);
+    const int O = G::MapOffset;
+    const int x0 = -margin, y0 = -margin, w = g.width + 2 * margin, h = g.height + 2 * margin;
+    std::vector<bool> covered(static_cast<size_t>(w) * h);
+    auto cover = [&](int bx, int by) { covered[static_cast<size_t>(by - y0) * w + (bx - x0)] = true; };
+
+    for (const auto& p : patterns_) {
+        if ((!p.primary.empty() && p.primary != primary) || (!p.secondary.empty() && p.secondary != secondary)) continue;
+        for (int by = y0; by + p.height <= y0 + h; by++)
+            for (int bx = x0; bx + p.width <= x0 + w; bx++) {
+                bool match = true;
+                for (int j = 0; j < p.height && match; j++)
+                    for (int i = 0; i < p.width && match; i++) {
+                        const auto& c = p.at(i, j);
+                        if (!c.required) continue;
+                        int mt = g.drawn_metatile(bx + i, by + j);
+                        match = std::find(c.ids.begin(), c.ids.end(), mt) != c.ids.end();
+                    }
+                if (!match) continue;
+                out.push_back({p.type, bx - O, by - O, p.width, p.height, p.mirrored, false, p.type});
+                for (int j = 0; j < p.height; j++)
+                    for (int i = 0; i < p.width; i++) cover(bx + i, by + j);
+            }
+    }
+    for (int by = y0; by < y0 + h; by++)
+        for (int bx = x0; bx < x0 + w; bx++) {
+            if (covered[static_cast<size_t>(by - y0) * w + (bx - x0)] || g.collision(bx, by) == 0) continue;
+            int mt = g.drawn_metatile(bx, by);
+            if (const std::string* t = lookup(tiles_, g, mt)) out.push_back({*t, bx - O, by - O, 1, 1, false, false, *t});
+            else if (const std::string* p = lookup(parts_, g, mt)) out.push_back({*p, bx - O, by - O, 1, 1, false, true, *p});
+        }
+    auto [mw, mh] = g.map_bounds();
+    for (auto& o : out)
+        if (o.x >= 0 && o.y >= 0 && o.x < mw && o.y < mh) o.type = overridden(map, o.x, o.y, o.type);
+    return out;
+}
+
+}  // namespace emerald
