@@ -1,0 +1,157 @@
+# Builds and tests every pull request and push to main, and publishes the web build to
+# GitHub Pages from main (docs/ci.md).
+#
+# The ROM is built from the pret decomp for the tests only. It is never cached, uploaded or
+# exported: tools/check_no_rom.py checks everything before it is uploaded.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Tests, desktop client and smoke run
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/setup
+
+      # Only agbcc, the ROM's compiler (one core, slow to build). The decomp and the ROM are
+      # built fresh every run, so no copy of the ROM is ever in the cache.
+      - name: Cache agbcc
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/rom-src/agbcc
+            build/rom-src/pokeemerald/tools/agbcc
+          key: agbcc-${{ hashFiles('tools/build_rom.sh') }}
+
+      - name: Build the ROM
+        run: make rom
+
+      # The savestates the real-ROM tests start from (native/tests/rom.cpp), rebuilt when a
+      # route or rom_states::Version changes.
+      - name: Cache test savestates
+        uses: actions/cache@v4
+        with:
+          path: build/rom-states
+          key: rom-states-${{ hashFiles('native/tests/rom.hpp', 'native/tests/rom.cpp', 'tools/build_rom.sh') }}
+
+      # The CMake build folders: godot-cpp and its objects are reused, our sources rebuild.
+      - name: Cache native builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/native
+            build/client
+          key: native-${{ hashFiles('native/CMakeLists.txt', 'native/tests/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-${{ github.sha }}
+          restore-keys: native-${{ hashFiles('native/CMakeLists.txt', 'native/tests/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-
+
+      - name: Bridge tests (all suites)
+        run: make test TEST_ARGS='--duration=true'
+
+      - name: Cache imported assets
+        uses: actions/cache@v4
+        with:
+          path: godot/.godot
+          key: import-${{ hashFiles('godot/project.godot', 'godot/assets/**') }}
+          restore-keys: import-
+
+      - name: Build the client and import assets
+        run: make godot GODOT=godot
+
+      # Boots the client from the RunningShoes savestate (Littleroot, overworld) in the 3D
+      # view for 300 frames and checks it exits cleanly with a picture on screen.
+      - name: Smoke run
+        run: |
+          state="$(ls build/rom-states/*/RunningShoes.ss1 | head -1)"
+          cp "$state" "$RUNNER_TEMP/smoke.ss1"
+          xvfb-run -a godot --rendering-driver opengl3 --path godot -- \
+            --rom "$PWD/build/emerald.gba" --state "$RUNNER_TEMP/smoke.ss1" --3d \
+            --frames 300 --screenshot "$RUNNER_TEMP/smoke.png"
+          python3 -I -c 'import sys; from PIL import Image
+          lo, hi = zip(*Image.open(sys.argv[1]).convert("RGB").getextrema())
+          print("smoke screenshot channel ranges:", lo, hi)
+          sys.exit(0 if max(hi) - min(lo) > 32 else "the smoke screenshot is blank")' "$RUNNER_TEMP/smoke.png"
+
+  web:
+    name: Web build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/setup
+        with:
+          emsdk: "true"
+
+      - name: Cache native builds
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/client
+            build/web-client
+          key: web-${{ hashFiles('native/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-${{ github.sha }}
+          restore-keys: web-${{ hashFiles('native/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-
+
+      - name: Cache imported assets
+        uses: actions/cache@v4
+        with:
+          path: godot/.godot
+          key: import-${{ hashFiles('godot/project.godot', 'godot/assets/**') }}
+          restore-keys: import-
+
+      # The Linux client too: the import registers the extension from it.
+      - name: Build the client and import assets
+        run: make godot GODOT=godot
+
+      - name: Build and export for the web
+        run: |
+          source /opt/emsdk/emsdk_env.sh
+          make web GODOT=godot
+
+      - name: Check the build holds no ROM
+        run: python3 -I tools/check_no_rom.py build/web
+
+      - name: Upload the web build
+        uses: actions/upload-artifact@v4
+        with:
+          name: gba3d-web
+          path: build/web
+          retention-days: 7
+
+      - name: Upload for GitHub Pages
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+
+  pages:
+    name: Deploy to GitHub Pages
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: [test, web]
+    runs-on: ubuntu-24.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deploy
+        uses: actions/deploy-pages@v4

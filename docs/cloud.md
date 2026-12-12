@@ -11,7 +11,7 @@ and record without fetching tools first:
 | Python 3 with numpy and Pillow | apt | `tools/*.py`, `make maps` |
 | ffmpeg, Xvfb, Mesa | apt | screenshots (`xvfb-run godot ...`), `tools/record.sh` |
 | Godot 4.7.2 (standard build) | `/opt/godot`, `godot` on PATH | running, importing, exporting |
-| Godot 4.7.2 web export templates | `~/.local/share/godot/export_templates` | `make web` |
+| Godot 4.7.2 web and Linux export templates | `~/.local/share/godot/export_templates` | `make web`, desktop exports |
 | Blender 4.5 LTS (portable) | `/opt/blender`, `blender` on PATH | `tools/blender/` (`blender -b --factory-startup -P ...`) |
 | Emscripten 4.0.20 (emsdk) | `/opt/emsdk` | `make web` |
 
@@ -21,6 +21,7 @@ system ones. Before `make web`, run `source /opt/emsdk/emsdk_env.sh` in that she
 ```bash
 tools/setup_cloud.sh            # the tools only
 tools/setup_cloud.sh --build    # then make rom and make godot (client build and asset import)
+tools/setup_cloud.sh --ci       # tools only, without Blender (CI, see docs/ci.md); add --no-emsdk to skip Emscripten
 ```
 
 Each part is skipped when it is already there, so running it again takes a few seconds.
