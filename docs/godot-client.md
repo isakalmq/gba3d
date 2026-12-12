@@ -30,6 +30,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/dialogue_box.*   the game's dialogue in the client's own message box
   src/start_menu.*     the game's start menu
   src/save_info_window.*  the save dialog's info window (location, player, badges, Pokédex, time)
+  src/map_name_popup.*  the location's name, slid in at the top left on entering a map
   src/battle_transition_overlay.*  a battle transition's main effect over the stage (shader)
   src/window_style.*   window frame styles per game, and drawing them
   src/hud.*            status text
@@ -159,6 +160,20 @@ the other items open (bag, party, Pokédex…) still shows on the GBA screen. Co
 while the field is rebuilt and then fades in with the menu already drawn (the snapshot keeps
 the menu through the fade), as on the GBA, rather than flashing the GBA screen and then the
 menu.
+
+## Map name pop-up
+
+![The map name pop-up in 3D](godot-map-popup.png)
+
+Entering a map that shows its name (a town, a route; not a house), the game slides the
+location's name down into the top-left corner, holds it for two seconds and slides it back up.
+`MapNamePopup` draws it over the stage from `Snapshot.MapPopup`: the name, how far it is on
+screen (`Shown`, so it moves with the game's own slide) and its theme. Emerald picks the
+pop-up's look by place (wood for towns and routes, marble or brick for cities, stone for
+caves, underwater...), so each theme is a window style, `map_popup_<theme>` in
+`assets/ui/windows_bpee.json`, taken from the theme's graphics by `tools/gen_window_styles.py`
+(the picture's main colour as the page, the outline's rows as bands, white text with the
+theme's dark shadow).
 
 ## Characters
 

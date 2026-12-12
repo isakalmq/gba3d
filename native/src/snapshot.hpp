@@ -84,6 +84,16 @@ struct SaveInfo {
     int gender = 0;
 };
 
+/// The map name pop-up: the location's name, which the game slides in at the top left when the
+/// player enters a map that shows it, holds for two seconds and slides back out.
+struct MapPopup {
+    std::string name;
+    /// Its look, by name (Emerald: wood, marble, stone, brick, underwater, stone2).
+    std::string theme;
+    /// How much of it is on screen, from 0 (hidden above the top edge) to 1.
+    float shown = 0;
+};
+
 struct BattleInfo {
     uint32_t type_flags;
     int outcome, action_cursor, move_cursor;
@@ -119,6 +129,8 @@ struct Snapshot {
     int window_frame = 0;
     /// The save dialog's info window, while it's shown.
     std::optional<SaveInfo> save_info;
+    /// The map name pop-up, while any of it is on screen.
+    std::optional<MapPopup> map_popup;
     /// While the game reworks the field's picture (a battle transition's main effect).
     std::shared_ptr<const FieldComposite> field_composite;
     /// The field as the reader last saw it untouched; carried from snapshot to snapshot.

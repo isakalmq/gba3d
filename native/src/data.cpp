@@ -38,6 +38,7 @@ Data Data::parse(std::string_view text) {
     for (auto& v : root.at("yes_no")) d.yes_no.push_back(v.get<std::string>());
     for (auto& [name, v] : root.at("save_info_labels").items()) d.save_info_labels[name] = v.get<std::string>();
     for (auto& v : root.at("map_sections")) d.map_sections.push_back(v.get<std::string>());
+    for (auto& v : root.at("map_popup_themes")) d.map_popup_themes.push_back(v.get<std::string>());
     for (auto& v : root.at("hoenn_dex")) d.regional_dex.push_back(v.get<int>());
     for (auto& [name, v] : root.at("symbols").items()) {
         uint32_t addr = v.at("addr").get<uint32_t>();
