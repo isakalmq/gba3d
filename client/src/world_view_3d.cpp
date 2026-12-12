@@ -468,6 +468,7 @@ std::vector<float> WorldView3D::map_ground() const {
 
 void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     for (int i = 0; i < tiles_->get_child_count(); i++) tiles_->get_child(i)->queue_free();
+    stand_heights_.clear();
     // a modelled room replaces the tiles; around it is the dark of the indoor border
     if (auto room = load_room(map_name)) {
         env_->set_bg_color(Color(0, 0, 0));
@@ -541,7 +542,10 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     std::map<std::pair<int, int>, const ObjectInstance*> object_on;
     for (const auto& o : placed)
         for (int j = 0; j < o.height; j++)
-            for (int i = 0; i < o.width; i++) object_on.try_emplace({o.x + i, o.y + j}, &o);
+            for (int i = 0; i < o.width; i++)
+                if (object_on.try_emplace({o.x + i, o.y + j}, &o).second)
+                    if (const ObjectType* t = objects.type(o.type); t && t->stand_height != 0)
+                        stand_heights_[{o.x + i, o.y + j}] = t->stand_height;
     auto object_at = [&](int x, int y) -> const ObjectType* {
         auto it = object_on.find({x, y});
         return it == object_on.end() ? nullptr : objects.type(it->second->type);
@@ -761,7 +765,10 @@ float WorldView3D::ground(const MapGrid& grid, int x, int y) const {
 float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos) const {
     int x0 = static_cast<int>(std::floor(pos.x)), y0 = static_cast<int>(std::floor(pos.y));
     float fx = pos.x - x0, fy = pos.y - y0;
-    auto g = [&](int x, int y) { return ground(grid, x, y); };
+    auto g = [&](int x, int y) {
+        auto it = stand_heights_.find({x, y});
+        return ground(grid, x, y) + (it == stand_heights_.end() ? 0.f : it->second);
+    };
     float top = g(x0, y0) + (fx > 0 ? (g(x0 + 1, y0) - g(x0, y0)) * fx : 0);
     if (fy <= 0) return top;
     float bottom = g(x0, y0 + 1) + (fx > 0 ? (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * fx : 0);
