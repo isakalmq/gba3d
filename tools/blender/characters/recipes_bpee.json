@@ -60,6 +60,29 @@
       "top": {"style": "tshirt", "colour": "#E4788B"}, "bottom": {"style": "shorts", "colour": "#4A4A58"},
       "shoes": "#4A4A58"
     },
+    "GIRL_3": {
+      "build": "teen", "skin": "#F7C59D",
+      "hair": {"style": "bun", "colour": "#70332E", "ties": true},
+      "eyes": {"style": "lashes", "colour": "#40211D"},
+      "top": {"style": "dress", "colour": "#FFBF32", "hem": ["#CF4144"]},
+      "belt": true, "accent": "#CF4144", "trim": "#FFC13E", "shoes": "#AD383B"
+    },
+    "MART_EMPLOYEE": {
+      "build": "adult", "skin": "#F6C395",
+      "hair": {"style": "receding", "colour": "#898145"},
+      "eyes": {"style": "round", "colour": "#432916"},
+      "top": {"style": "tshirt", "colour": "#649BD2", "apron": true},
+      "bottom": {"style": "pants", "colour": "#897844"},
+      "trim": "#FFF6E5", "shoes": "#A45456"
+    },
+    "MANIAC": {
+      "build": "adult", "skin": "#F2C2A0",
+      "hair": {"style": "swept", "colour": "#303043", "part": "right"},
+      "eyes": {"style": "round", "colour": "#272639"}, "glasses": "#697087",
+      "top": {"style": "tshirt", "colour": "#46465A", "apron": true},
+      "bottom": {"style": "pants", "colour": "#353548"},
+      "trim": "#DDDDE6", "shoes": "#292939"
+    },
     "SCIENTIST_1": {
       "build": "adult", "skin": "#F6C395",
       "hair": {"style": "swept", "colour": "#8E4A30", "part": "right"}, "glasses": "#B7A288",

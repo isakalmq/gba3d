@@ -39,6 +39,10 @@ class CharacterAssets(unittest.TestCase):
     def check_appearance(self, data, recipe):
         materials = {m["name"]: m["pbrMetallicRoughness"] for m in data["materials"]}
         required = {"Skin", "Face", "Shirt", "Shoes"}
+        if recipe["top"].get("apron"):
+            required.add("Trim")
+        if recipe["hair"]["style"] == "bun" and recipe["hair"].get("ties"):
+            required.update(("Accent", "Trim"))
         if recipe.get("coat"):
             required.add("Coat")
         if recipe.get("glasses"):

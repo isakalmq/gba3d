@@ -63,7 +63,14 @@ def clothing_parts(recipe, build):
         bands = ["Shirt"]*(len(profile)-1)
         if top.get("collar"):
             bands[0:2] = ["Accent", "Accent"]
-        shirt.loft(profile, 20, warp=shape, mats=bands)
+        panels = shirt.loft(profile, 20, warp=shape, mats=bands)
+        if top.get("apron"):
+            # Sew the bib and straps into the shirt so they deform with it.
+            for face in panels:
+                x, y, z = face.calc_center_median()
+                if y < 0 and (z < 1.46 or (z < 1.71 and abs(x) < width*0.75)
+                              or width*0.4 < abs(x) < width*0.75):
+                    shirt.face_mat[face] = "Trim"
         parts.append(shirt)
 
     if skirt:

@@ -7,10 +7,12 @@ to every person sprite in Emerald, and later in other games.
 
 The game shows about 100 different people sprites (`graphics/object_events/pics/people` in
 the decomp: townsfolk, trainer classes, gym leaders, Elite Four, Frontier Brains, Team
-Aqua/Magma). Today 12 of them have a 3D look: one of Quaternius's 10 pack models,
-recoloured per material (`client/src/characters.cpp`, moving to
-`godot/assets/characters/looks_bpee.json`). Recolouring 10 bodies cannot cover a hiker's
-sun hat, a lass's twin tails, Birch's beard or a nurse's cap.
+Aqua/Magma). The default 3D view uses generated models for six resident sprites.
+Littleroot uses `TWIN`, `FAT_MAN` and `BOY_2`. Oldale uses `GIRL_3`, `MART_EMPLOYEE`
+and `MANIAC`. The client matches these by graphics name in `client/src/characters.cpp`
+wherever they appear. The game controls their positions and visibility. For example,
+the Mart employee starts at (13, 14) before the Potion event and returns to (13, 7).
+Other looks still use the Quaternius pack or a fallback capsule by default.
 
 Image generation plus image-to-3D was tried: the results were heavy (tens of thousands of
 triangles), lumpy, inconsistent from one character to the next, and their baked textures
@@ -29,7 +31,7 @@ change, so they are better built from parameters than from pictures.
 
 ## Style
 
-The thirteen recipes aim for soft vinyl figures with round cheeks, large inset eyes,
+The recipes aim for soft vinyl figures with round cheeks, large inset eyes,
 short limbs and mitten hands. Neutral faces have no mouth. The five close-up references
 correspond to `FAT_MAN`, `WOMAN_4`, `SCIENTIST_1`, `MOM` and `TWIN`. The girl in the pink
 dress is `WOMAN_4`. `LASS` uses the same hairstyle with a different part and palette.
@@ -90,7 +92,7 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 | hair details | colour, part (left/right), dip, sides, ties, clip |
 | hat | beanie, cap, sunhat, band, bow |
 | eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour |
-| top | tshirt, longsleeve, tank, dress, sleeves (none/short/long), hem colours, collar, cuffs |
+| top | tshirt, longsleeve, tank, dress, sleeves (none/short/long), hem colours, collar, cuffs, apron (uses trim colour) |
 | bottom | pants, shorts, skirt, longskirt |
 | extras | glasses, blush, brows, beard, coat, belt, pouch, trainers, accent and trim colours |
 
@@ -115,7 +117,7 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
   occlusion in vertex colours. Materials use the same linear exposure as other
   Blender assets. The lineup reverses that exposure for studio lights.
   `CharacterModel` enables vertex colours, wrapped diffuse light and a faint rim
-  for generated models. `--generated-characters` remains opt-in.
+  for generated models. `--generated-characters` previews the remaining generated models.
 - **Cost.** The current set ranges from 23,928 to 44,680 triangles and about
   1.0–1.8 MB per GLB including animation. For a cheaper mesh, use `--subdiv 0`
   with a separate output directory. This keeps the rig and expressions.
