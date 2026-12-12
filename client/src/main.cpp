@@ -269,6 +269,7 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     // 3D, portrait and no minimap unless asked otherwise
     hide_minimap_ = !args.contains("minimap");
     session_->debug_overlays = args.contains("debug");
+    session_->audio.muted = args.contains("mute");
     set_portrait(!args.contains("landscape"));
     set_view(!args.contains("2d"));
 }

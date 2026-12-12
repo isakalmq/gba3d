@@ -64,7 +64,7 @@ buttons are on screen. Space advances text and 0–9 answers a menu.
 It starts in 3D (`--2d` for the 2D view), in the portrait layout with the GBA screen under
 the view (`--landscape` puts it beside), without the minimap (`--minimap`). F3 switches
 between 2D and 3D (mouse wheel zooms), F4 between portrait and landscape, F5/F9 save/load a state, Tab
-toggles 4× speed, and F1 (or `--debug`) shows NPC ids and the status panel.
+toggles 4× speed (muted while it lasts), M (or `--mute`) mutes the sound, and F1 (or `--debug`) shows NPC ids and the status panel.
 
 To record a vertical video (3D view over the GBA screen, 1080x1440 MP4, needs ffmpeg):
 `tools/record.sh clip.mp4 --save emerald.sav`, then play and close the window to stop.
