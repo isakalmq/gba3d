@@ -21,7 +21,7 @@ bool is_plain_grass(const MapGrid& g, int x, int y) { return general(g) && g.dra
 
 std::vector<MapFeature> find(const MapGrid& g, int margin) {
     std::vector<MapFeature> out;
-    const int O = G::MapOffset;
+    const int O = g.offset;
     for (int by = -margin; by < g.height + margin; by++)
         for (int bx = -margin; bx < g.width + margin; bx++)
             if (g.defined(bx, by) && g.collision(bx, by) == 0 && is_grass(*g.data, g.behavior_at(bx, by)))

@@ -63,9 +63,9 @@ private:
 
 // -- map-coordinate queries on a grid -----------------------------------------------------------
 
-inline int collision_at(const MapGrid& g, int x, int y) { return g.collision(x + G::MapOffset, y + G::MapOffset); }
-inline int behavior_at(const MapGrid& g, int x, int y) { return g.behavior_at(x + G::MapOffset, y + G::MapOffset); }
-inline bool defined_at(const MapGrid& g, int x, int y) { return g.defined(x + G::MapOffset, y + G::MapOffset); }
+inline int collision_at(const MapGrid& g, int x, int y) { return g.collision(x + g.offset, y + g.offset); }
+inline int behavior_at(const MapGrid& g, int x, int y) { return g.behavior_at(x + g.offset, y + g.offset); }
+inline bool defined_at(const MapGrid& g, int x, int y) { return g.defined(x + g.offset, y + g.offset); }
 
 // -- checkpoints --------------------------------------------------------------------------------
 

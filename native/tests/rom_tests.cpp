@@ -281,6 +281,61 @@ TEST_CASE("maps load from the ROM's data without the game") {
     CHECK_FALSE(reader.load(rom, 200, 0));
 }
 
+TEST_CASE("a widened grid carries the connected maps on past the buffer") {
+    // Route 101 (data/layouts/Route101, 20x20) has Littleroot below it at offset 0
+    // (Route101/map.json); the game's buffer holds Littleroot's top 7 rows
+    auto hp = open(State::RunningShoes);
+    auto& host = *hp;
+    RomPlay(host).walk_to(10, 0);
+    std::vector<FrameResult> seen;
+    until(host, keys::Up, [](auto& s) { return s.map_name == "ROUTE101"; }, seen);
+    until(host, 0, [](auto& s) { return s.mode == Mode::Overworld && !s.player->moving; }, seen);
+    RomImage rom = rom_image();
+    GridReader reader(host.data());
+    const MapGrid& live = host.grid();
+    auto wide = reader.widen(rom, live, host.s().map_group, host.s().map_num, 12);
+    REQUIRE(wide);
+    CHECK(wide->map_bounds() == live.map_bounds());
+    CHECK(wide->offset == G::MapOffset + 12);
+    // the buffer, unchanged, in the middle
+    for (int y = -G::MapOffset; y < 20 + G::MapOffset; y++)
+        for (int x = -G::MapOffset; x < 20 + G::MapOffset + 1; x++) {
+            INFO(x << "," << y);
+            REQUIRE(wide->drawn_metatile_at(x, y) == live.drawn_metatile_at(x, y));
+            REQUIRE(defined_at(*wide, x, y) == defined_at(live, x, y));
+        }
+    // and past it Littleroot's rows 7 to 18, as the game's own Littleroot buffer has them
+    auto town = reader.load(rom, 0, 9);   // LITTLEROOT_TOWN (include/constants/map_groups.h)
+    REQUIRE(town);
+    for (int y = 20 + G::MapOffset; y < 20 + 19; y++)
+        for (int x = 0; x < 20; x++) {
+            INFO(x << "," << y);
+            REQUIRE(defined_at(*wide, x, y));
+            CHECK(wide->drawn_metatile_at(x, y) == town->drawn_metatile_at(x, y - 20));
+            CHECK(behavior_at(*wide, x, y) == behavior_at(*town, x, y - 20));
+        }
+    // so Littleroot's houses are whole, as they are seen from Littleroot (the buffer cuts
+    // them off at the roofs)
+    auto houses = of_type(ObjectMap::of(host.data()).find(*wide, "ROUTE101", 6), "house.littleroot");
+    CHECK(houses.size() == 2);
+    // a map further on: Oldale Town (data/layouts/OldaleTown, 20x20) above Route 101, its
+    // rows 1 to 12, above the buffer's 7
+    auto oldale = reader.load(rom, 0, 10);   // OLDALE_TOWN (include/constants/map_groups.h)
+    REQUIRE(oldale);
+    for (int y = -19; y < -G::MapOffset; y++)
+        for (int x = 0; x < 20; x++) {
+            INFO(x << "," << y);
+            CHECK(wide->drawn_metatile_at(x, y) == oldale->drawn_metatile_at(x, y + 20));
+        }
+    // the links name the connected maps
+    REQUIRE(wide->links.size() == 2);
+    std::set<std::pair<Dir, int>> links;
+    for (const auto& l : wide->links) links.insert({l.direction, l.height});
+    CHECK(links == std::set<std::pair<Dir, int>>{{Dir::South, 20}, {Dir::North, 20}});
+    // not for a map the ROM doesn't have
+    CHECK_FALSE(reader.widen(rom, live, 200, 0, 12));
+}
+
 TEST_CASE("objects: Littleroot's houses, lab, signs, trees and flowers") {
     auto hp = open(State::Littleroot);
     auto& host = *hp;
@@ -1276,3 +1331,4 @@ TEST_CASE("flying takes off on a bird and lands with it") {
     CHECK(banners.front().species == party_species(host, slot));
     CHECK(std::all_of(banners.begin(), banners.end(), [&](auto& b) { return b.species == banners.front().species; }));
 }
+

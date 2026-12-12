@@ -116,7 +116,7 @@ std::vector<MapFeature> find(const MapGrid& g) {
                     : right       ? LedgeShape::EndRight
                                   : LedgeShape::Single;
         }
-        out.push_back({FeatureKind::Ledge, bx - G::MapOffset, by - G::MapOffset, f, shape});
+        out.push_back({FeatureKind::Ledge, bx - g.offset, by - g.offset, f, shape});
     }
     std::sort(out.begin(), out.end(), [](const MapFeature& a, const MapFeature& b) {
         return a.y != b.y ? a.y < b.y : a.x < b.x;

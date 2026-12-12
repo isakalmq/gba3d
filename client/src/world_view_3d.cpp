@@ -67,6 +67,9 @@ Vector3 fly_bird_at(Vector3 player, float x, float y) {
     return player + Vector3(x, up * 0.9f, y * 0.5f);
 }
 constexpr float CameraFovDeg = 40.f;
+/// How far past the game's map buffer the connected maps are drawn on (GridReader::widen),
+/// on top of its G::MapOffset tiles: enough that the camera doesn't see where they stop.
+constexpr int WideDepth = 20;
 /// The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.
 constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
 
@@ -414,6 +417,39 @@ void WorldView3D::show_map(const MapGrid& grid, const std::string& map_name) {
     rebuild(*static_grid_, map_name);
 }
 
+void WorldView3D::build_world(const MapGrid& live) {
+    const auto& s = session->snapshot();
+    if (!reader_) reader_.emplace(GameSession::game_data());
+    // the camera sees past the game's buffer: draw the connected maps on, from the ROM
+    auto wide = reader_->widen(session->host().core(), live, s.map_group, s.map_num, WideDepth);
+    const MapGrid& grid = wide ? *wide : live;
+    // walked across a connection: the world's origin moves with the maps, so what was drawn
+    // from the last map is drawn the same from this one (map coords + origin_ stay put)
+    std::pair<int, int> map{s.map_group, s.map_num};
+    if (map != built_map_) {
+        auto [mw, mh] = grid.map_bounds();
+        bool linked = false;
+        for (const auto& l : grid.links) {
+            if (std::pair{l.group, l.num} != built_map_) continue;
+            // the last map's coords are this map's plus d
+            int dx = 0, dy = 0;
+            switch (l.direction) {
+                case Dir::South: dx = -l.offset, dy = -mh; break;
+                case Dir::North: dx = -l.offset, dy = l.height; break;
+                case Dir::West: dx = l.width, dy = -l.offset; break;
+                case Dir::East: dx = -mw, dy = -l.offset; break;
+                default: break;
+            }
+            origin_ = {origin_.first + dx, origin_.second + dy};
+            linked = true;
+            break;
+        }
+        if (!linked) origin_ = {0, 0};   // a warp: a world of its own
+        built_map_ = map;
+    }
+    rebuild(grid, s.map_name);
+}
+
 std::vector<float> WorldView3D::map_ground() const {
     std::vector<float> out;
     if (!static_grid_) return out;
@@ -433,6 +469,9 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     }
     env_->set_bg_color(Sky);
     const Data& d = GameSession::game_data();
+    // props' looks are seeded by where they stand in the world (origin_), not in this map, so
+    // the same tree is the same tree when it's seen from the map next door
+    auto wh = [&](int x, int y, int salt) { return hash(x + origin_.first, y + origin_.second, salt); };
     {
         // solved heights, if this map has them and they're for the layout the buffer holds
         const std::string& name = map_name;
@@ -481,8 +520,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
 
     auto [mw, mh] = grid.map_bounds();
     constexpr int Margin = 6;   // border forest drawn beyond the map buffer
-    int x0 = -G::MapOffset - Margin, y0 = -G::MapOffset - Margin;
-    int x1 = mw + G::MapOffset + 1 + Margin, y1 = mh + G::MapOffset + Margin;
+    int x0 = -grid.offset - Margin, y0 = -grid.offset - Margin;
+    int x1 = mw + grid.offset + 1 + Margin, y1 = mh + grid.offset + Margin;
     auto found = features::find(grid, Margin);
     // ledge tiles: a ridge piece instead of a wall box (dressed below)
     std::set<std::pair<int, int>> ledges;
@@ -499,7 +538,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         auto it = object_on.find({x, y});
         return it == object_on.end() ? nullptr : objects.type(it->second->type);
     };
-    auto defined_at = [&](int x, int y) { return grid.defined(x + G::MapOffset, y + G::MapOffset); };
+    auto defined_at = [&](int x, int y) { return grid.defined(x + grid.offset, y + grid.offset); };
     auto ground_of = [&](int x, int y) { return ground(grid, x, y); };
     // with solved heights the ground is one terrain mesh (terrain.hpp) instead of boxes
     const bool terrain = !heights_map_.empty();
@@ -523,12 +562,12 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 continue;
             }
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
-            int beh = grid.behavior_at(x + G::MapOffset, y + G::MapOffset);
+            int beh = grid.behavior_at(x + grid.offset, y + grid.offset);
             auto n = d.mb_names.find(beh);
             const std::string name = n != d.mb_names.end() ? n->second : "";
             float h = ground_of(x, y);
             Vector3 c(x + 0.5f, h, y + 0.5f);
-            bool blocked = grid.collision(x + G::MapOffset, y + G::MapOffset) != 0;
+            bool blocked = grid.collision(x + grid.offset, y + grid.offset) != 0;
             // objects and ledges are dressed below, in place of a box
             bool modelled = object || ledges.contains({x, y});
             if (terrain) {
@@ -550,9 +589,9 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 }
                 if (modelled || t.kind == K::Free) continue;   // dressed below, or terrain
                 if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
-                else if (features::is_plain_grass(grid, x, y) && hash(x, y, 7) < 0.12f) {
-                    Vector3 p = c + Vector3(hash(x, y, 8) - 0.5f, 0, hash(x, y, 9) - 0.5f) * 0.6f;
-                    prop(GrassTuft, place(p, hash(x, y, 11) * Tau, 1.4f));
+                else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) {
+                    Vector3 p = c + Vector3(wh(x, y, 8) - 0.5f, 0, wh(x, y, 9) - 0.5f) * 0.6f;
+                    prop(GrassTuft, place(p, wh(x, y, 11) * Tau, 1.4f));
                 }
                 continue;
             }
@@ -572,10 +611,10 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             if (modelled) continue;   // dressed below
             if (name.find("DOOR") != std::string::npos) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
             else if (blocked) at("wall").push_back(translate(c + Vector3(0, 0.6f, 0)));
-            else if (features::is_plain_grass(grid, x, y) && hash(x, y, 7) < 0.12f) {
+            else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) {
                 // a little greenery on plain grass
-                Vector3 p = c + Vector3(hash(x, y, 8) - 0.5f, 0, hash(x, y, 9) - 0.5f) * 0.6f;
-                prop(GrassTuft, place(p, hash(x, y, 11) * Tau, 1.4f));
+                Vector3 p = c + Vector3(wh(x, y, 8) - 0.5f, 0, wh(x, y, 9) - 0.5f) * 0.6f;
+                prop(GrassTuft, place(p, wh(x, y, 11) * Tau, 1.4f));
             }
         }
 
@@ -636,14 +675,14 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         int hx = o.x, hy = o.y + o.height - 1;
         auto [gx, gy] = m.ground(o.width, o.height);
         float fh = ground_of(o.x + (o.mirrored ? o.width - 1 - gx : gx), o.y + gy);
-        Vector3 p(o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (hash(hx, hy, 1) - 0.5f) * m.nudge, fh, o.y + m.at_z);
-        float turn = m.random_turn ? hash(hx, hy, 3) * Tau : 0.f;
-        float scale = m.scale + (hash(hx, hy, 4) - 0.5f) * m.scale_jitter;
+        Vector3 p(o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (wh(hx, hy, 1) - 0.5f) * m.nudge, fh, o.y + m.at_z);
+        float turn = m.random_turn ? wh(hx, hy, 3) * Tau : 0.f;
+        float scale = m.scale + (wh(hx, hy, 4) - 0.5f) * m.scale_jitter;
         Transform3D xf = place(p, turn, scale);
         // a mirrored object (May's house is Brendan's) is its model mirrored; Godot flips culling for that
         if (o.mirrored) xf.basis = xf.basis * Basis::from_scale(Vector3(-1, 1, 1));
         if (!m.props.empty()) {
-            size_t pick = std::min(m.props.size() - 1, static_cast<size_t>(hash(hx, hy, 2) * m.props.size()));
+            size_t pick = std::min(m.props.size() - 1, static_cast<size_t>(wh(hx, hy, 2) * m.props.size()));
             prop(m.props[pick], xf);
         } else {
             place_scene(m.scene, xf, Assets);
@@ -661,8 +700,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 break;
             case FeatureKind::TallGrass:
                 for (int i = 0; i < 3; i++) {
-                    Vector3 p = centre + Vector3(hash(x, y, 60 + i) - 0.5f, 0, hash(x, y, 70 + i) - 0.5f) * 0.6f;
-                    prop(i == 0 ? TallGrassBush : TallGrass, place(p, hash(x, y, 80 + i) * Tau, 2.0f));
+                    Vector3 p = centre + Vector3(wh(x, y, 60 + i) - 0.5f, 0, wh(x, y, 70 + i) - 0.5f) * 0.6f;
+                    prop(i == 0 ? TallGrassBush : TallGrass, place(p, wh(x, y, 80 + i) * Tau, 2.0f));
                 }
                 break;
         }
@@ -695,7 +734,7 @@ float WorldView3D::ground(const MapGrid& grid, int x, int y) const {
         auto [w, hh] = grid.map_bounds();
         return *hs.at(heights_map_, std::clamp(x, 0, w - 1), std::clamp(y, 0, hh - 1)) * HalfStep;
     }
-    int bx = x + G::MapOffset, by = y + G::MapOffset;
+    int bx = x + grid.offset, by = y + grid.offset;
     return grid.defined(bx, by) ? floor_height(grid.elevation(bx, by)) : 0;
 }
 
@@ -812,7 +851,7 @@ void WorldView3D::_process(double delta) {
     // rebuild. (The snapshot's map id changes before the new map is loaded, during a warp.)
     const MapGrid* grid = session->grid();
     if (grid && session->host().grid_version() != built_version_) {
-        rebuild(*grid, session->snapshot().map_name);
+        build_world(*grid);
         built_version_ = session->host().grid_version();
     }
     const auto& pres = session->presentation();

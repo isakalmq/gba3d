@@ -113,21 +113,29 @@ const MapHeights* Heights::map(const std::string& name) const {
 std::optional<Heights::Resolved> Heights::resolve(const std::string& name, int x, int y) const {
     const MapHeights* m = map(name);
     if (!m) return std::nullopt;
-    if (m->inside(x, y)) return Resolved{m, x, y, 0};
-    Dir side = y >= m->height ? Dir::South : y < 0 ? Dir::North : x >= m->width ? Dir::East : Dir::West;
-    for (const auto& c : m->connections) {
+    return resolve(*m, x, y, 2);
+}
+
+std::optional<Heights::Resolved> Heights::resolve(const MapHeights& m, int x, int y, int hops) const {
+    if (m.inside(x, y)) return Resolved{&m, x, y, 0};
+    if (hops == 0) return std::nullopt;
+    Dir side = y >= m.height ? Dir::South : y < 0 ? Dir::North : x >= m.width ? Dir::East : Dir::West;
+    for (const auto& c : m.connections) {
         if (c.direction != side) continue;
         const MapHeights* o = map(c.map);
         if (!o) continue;
         int ox = x, oy = y;
         switch (side) {
-            case Dir::South: ox = x - c.offset, oy = y - m->height; break;
+            case Dir::South: ox = x - c.offset, oy = y - m.height; break;
             case Dir::North: ox = x - c.offset, oy = y + o->height; break;
-            case Dir::East: ox = x - m->width, oy = y - c.offset; break;
+            case Dir::East: ox = x - m.width, oy = y - c.offset; break;
             case Dir::West: ox = x + o->width, oy = y - c.offset; break;
             default: break;
         }
-        if (o->inside(ox, oy)) return Resolved{o, ox, oy, c.shift};
+        // along the edge, only where the other map reaches (a map past it may carry on)
+        bool along = side == Dir::South || side == Dir::North ? ox >= 0 && ox < o->width : oy >= 0 && oy < o->height;
+        if (!along) continue;
+        if (auto r = resolve(*o, ox, oy, hops - 1)) return Resolved{r->map, r->x, r->y, r->shift + c.shift};
     }
     return std::nullopt;
 }

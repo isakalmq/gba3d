@@ -86,11 +86,11 @@ public:
     const MapHeights* map(const std::string& name) const;
 
     /// The height of tile (x, y), in map coordinates of `map` and in its scale. Past the
-    /// map's edge it reads the map connected on that side, as far as that map reaches (the
-    /// game copies its edge into the map buffer, G::MapOffset tiles deep), shifted into this
-    /// map's scale: each map has its own, and only neighbours agree (so it can be below 0). Nothing for a map without heights, or
-    /// a tile no map covers (the corners past two edges, or beyond a side without a
-    /// connection).
+    /// map's edge it reads the map connected on that side, and past that one the map
+    /// connected to it (the 3D view draws further than the game's map buffer reaches,
+    /// GridReader::widen), shifted into this map's scale: each map has its own, and only
+    /// neighbours agree (so it can be below 0). Nothing for a map without heights, or a tile
+    /// no map covers (beyond a side without a connection).
     std::optional<int> at(const std::string& map, int x, int y) const;
     /// The terrain style of tile (x, y) (an index into styles), found the same way.
     std::optional<int> style_at(const std::string& map, int x, int y) const;
@@ -108,6 +108,7 @@ private:
         int x, y, shift;
     };
     std::optional<Resolved> resolve(const std::string& map, int x, int y) const;
+    std::optional<Resolved> resolve(const MapHeights& map, int x, int y, int hops) const;
 };
 
 }  // namespace emerald
