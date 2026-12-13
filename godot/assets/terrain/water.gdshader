@@ -120,6 +120,9 @@ void fragment() {
 	float foam = 1.0 - smoothstep(0.008, 0.032 + aa, abs(edge - lip));
 	float wash = 1.0 - smoothstep(0.0, lip + 0.08, edge);
 	float breaking = (0.25 + 0.19 * sea) * foam * max(0.0, 0.62 + 0.26 * wave) + 0.09 * wash;
+	// Break up the bright rim where waves meet steep stone.
+	float steep = smoothstep(0.15, 0.8, bank_distances.g - d);
+	breaking *= mix(1.0, 0.34 + 0.5 * irregular, steep);
 	float light = max(0.235 * ripple, breaking * (1.0 - pond));
 	vec3 surface = mix(water, vec3(0.68, 0.86, 0.83), light * top);
 	surface *= 1.0 - 0.28 * cover * (1.0 - smoothstep(0.0, 0.095, edge));

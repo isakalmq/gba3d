@@ -296,7 +296,7 @@ private:
                 weight += w;
                 float du = u - clamp01(u), dv = v - clamp01(v);
                 if (a.kind == Kind::Flat) {
-                    float blend = 1 - smoothstep(0, 0.7f, std::hypot(du, dv));
+                    float blend = 1 - smoothstep(0, 0.4f, std::hypot(du, dv));
                     if (blend > plateau) {
                         plateau = blend;
                         flat_height = a.height;
@@ -317,8 +317,8 @@ private:
         float edge = std::hypot(side[0], side[1]);
         // Vary shoulder width and steepness independently. At a cut the
         // profile always sinks to the same submerged base on either side.
-        float rise = clamp01(1 - edge * (1 + 0.24f * lean * (1 - clamp01(edge))));
-        float exponent = 0.83f + 0.32f * grain;
+        float rise = clamp01(1 - edge * (1 + 0.56f * lean * (1 - clamp01(edge))));
+        float exponent = 0.96f + 0.40f * grain;
         float top = sum / weight;
         Sample s;
         float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, exponent));

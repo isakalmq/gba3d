@@ -32,7 +32,11 @@ void fragment() {
 		// Broad planes of sunlit stone.
 		float facing = dot(normalize(world_normal), normalize(vec3(-0.6, 0.8, -0.35)));
 		float facet = floor(3.0 * facing + 0.5) / 3.0;
-		k = 0.98 + 0.105 * facet;
+		// Broken bands carry the facets across level walkable summits.
+		vec3 stone = vec3(p.x + p.z * 0.52, p.y * 0.63, p.z - p.x * 0.46);
+		float vein = vnoise(stone * 1.15) + 0.35 * vnoise(stone * 2.3);
+		float plane = smoothstep(0.47, 0.53, vein) + smoothstep(0.78, 0.84, vein);
+		k = 0.87 + 0.085 * facet + 0.078 * plane;
 	} else if (shape < 1.5) {
 		// strata: a groove at the foot of each band, the band lighter toward its top
 		float y = p.y * bands + 0.3 * fbm(vec3(p.x * 1.2, 0.0, p.z * 1.2));
