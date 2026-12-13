@@ -14,8 +14,8 @@ emerald::MapGrid ocean(int width, int height) {
     return grid;
 }
 
-int distance_byte(const Shoreline& shore, float x, float y) {
-    return shore.pixels.at(int(y * Shoreline::Samples) * shore.width + int(x * Shoreline::Samples));
+int distance_byte(const Shoreline& shore, float x, float y, int channel = 0) {
+    return shore.pixels.at(2 * (int(y * Shoreline::Samples) * shore.width + int(x * Shoreline::Samples)) + channel);
 }
 
 }  // namespace
@@ -61,4 +61,18 @@ TEST_CASE("water objects do not create square banks and rock foam follows the ro
     Shoreline shore(grid, {1}, surfaces);
     CHECK(distance_byte(shore, 1, 1) > 0);
     CHECK(distance_byte(shore, 1.5f, 1) == 0);
+}
+
+TEST_CASE("steep banks reach deep blue sooner without shifting foam or changing beaches") {
+    auto grid = ocean(5, 1);
+    grid.behaviors[0] = 0;
+    Shoreline sand(grid, {1});
+    std::vector<Shoreline::Surface> surfaces(5);
+    surfaces[0] = Shoreline::Surface::Cliff;
+    Shoreline cliff(grid, {1}, surfaces);
+    for (float x : {1.f, 1.25f, 1.5f, 2.f}) {
+        CHECK(distance_byte(sand, x, 0.5f) == distance_byte(cliff, x, 0.5f));
+        CHECK(distance_byte(sand, x, 0.5f, 1) == distance_byte(sand, x, 0.5f));
+        CHECK(distance_byte(cliff, x, 0.5f, 1) > distance_byte(sand, x, 0.5f, 1));
+    }
 }

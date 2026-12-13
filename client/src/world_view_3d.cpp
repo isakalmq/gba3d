@@ -620,6 +620,16 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
                     continue;
                 }
+                // A blocked beach can use the cliff style too. Require a real
+                // drop across the face before narrowing its shallow water.
+                if (!modelled && t.kind == K::Free && !t.sea_level) {
+                    for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
+                        if (!defined_at(x + dx, y + dy) || !defined_at(x - dx, y - dy)) continue;
+                        if (!d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset))) continue;
+                        if (std::max(h, ground_of(x - dx, y - dy)) >= ground_of(x + dx, y + dy) + HalfStep)
+                            surface = Surface::Cliff;
+                    }
+                }
                 if (modelled || t.kind == K::Free || t.sea_level) continue;   // dressed below, or terrain
                 if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
                 else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) {
@@ -657,7 +667,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         PackedByteArray bytes;
         bytes.resize(shore.pixels.size());
         std::copy(shore.pixels.begin(), shore.pixels.end(), bytes.ptrw());
-        Ref<Image> image = Image::create_from_data(shore.width, shore.height, false, Image::FORMAT_R8, bytes);
+        Ref<Image> image = Image::create_from_data(shore.width, shore.height, false, Image::FORMAT_RG8, bytes);
         water.instantiate();
         water->set_shader(ResourceLoader::get_singleton()->load("res://assets/terrain/water.gdshader"));
         water->set_shader_parameter("shore", ImageTexture::create_from_image(image));
@@ -671,7 +681,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.behavior_at(x, y);
                 auto surface = surfaces[y * grid.width + x];
-                if (!grid.defined(x, y) || (surface == Surface::Default && !d.surfable.contains(beh))) continue;
+                if (!grid.defined(x, y) || surface == Surface::Cliff || (surface == Surface::Default && !d.surfable.contains(beh))) continue;
                 TileClass cls = tiles.of_behavior(beh);
                 auto i = 3 * (y * grid.width + x);
                 pixels[i] = cls == TileClass::Pond ? 255 : 0;

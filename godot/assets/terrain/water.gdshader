@@ -67,7 +67,8 @@ vec3 pond_bank(vec3 surface, float edge, float aa, float amount) {
 }
 
 void fragment() {
-	float d = texture(shore, shore_uv).r * reach;
+	vec2 bank_distances = texture(shore, shore_uv).rg * reach;
+	float d = bank_distances.r;
 	vec2 uv_style = (local_pos.xz + grid_offset) / vec2(textureSize(water_styles, 0));
 	vec3 style = texture(water_styles, uv_style).rgb;
 	vec2 weights = style.rg / max(style.b, 0.001);
@@ -79,7 +80,7 @@ void fragment() {
 	float swell = sin(4.2 * pos.y + 0.85 * pos.x + sin(2.2 * pos.x + TIME * 0.55) - TIME * 1.75);
 	float still = sin(2.5 * pos.y + sin(pos.x * 2.2) + TIME * 0.32);
 	float wave = mix(small_wave + sea * swell, still * 0.22, pond);
-	float depth = max(0.0, d + wave * 0.055);
+	float depth = max(0.0, bank_distances.g + wave * 0.055);
 	vec3 water = mix(vec3(0.245, 0.603, 0.55), vec3(0.133, 0.455, 0.625), smoothstep(0.0, 1.35, depth));
 	water = mix(water, vec3(0.122, 0.30, 0.587), smoothstep(0.85, reach, depth));
 	vec3 pool = mix(vec3(0.264, 0.522, 0.664), vec3(0.207, 0.455, 0.64), smoothstep(0.0, 2.45, depth));
