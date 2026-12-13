@@ -183,6 +183,8 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
 
     for (const auto& p : patterns_) {
         if ((!p.primary.empty() && p.primary != primary) || (!p.secondary.empty() && p.secondary != secondary)) continue;
+        const auto& model = types_.at(p.type).model;
+        const bool connected = model && model->connected;
         for (int by = y0; by + p.height <= y0 + h; by++)
             for (int bx = x0; bx + p.width <= x0 + w; bx++) {
                 bool match = true;
@@ -194,9 +196,16 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
                         match = std::find(c.ids.begin(), c.ids.end(), mt) != c.ids.end();
                     }
                 if (!match) continue;
-                out.push_back({p.type, bx - O, by - O, p.width, p.height, p.mirrored, false, p.type});
+                // A connected kit needs one piece per cell, even where another
+                // pattern (e.g. a roof above a hedge) covers the same tiles.
+                if (!connected)
+                    out.push_back({p.type, bx - O, by - O, p.width, p.height, p.mirrored, false, p.type});
                 for (int j = 0; j < p.height; j++)
-                    for (int i = 0; i < p.width; i++) cover(bx + i, by + j);
+                    for (int i = 0; i < p.width; i++) {
+                        if (connected)
+                            out.push_back({p.type, bx + i - O, by + j - O, 1, 1, false, false, p.type});
+                        cover(bx + i, by + j);
+                    }
             }
     }
     for (int by = y0; by < y0 + h; by++)

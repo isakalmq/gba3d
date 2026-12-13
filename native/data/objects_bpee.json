@@ -33,6 +33,31 @@
    ]
   },
   {
+   "type": "tree",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Petalburg",
+   "rows": [
+    "1d4 1d5",
+    "258 259"
+   ]
+  },
+  {
+   "type": "hedge",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Petalburg",
+   "rows": [
+    "244 008 009 009 009 00a 246"
+   ]
+  },
+  {
+   "type": "hedge",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Petalburg",
+   "rows": [
+    "244 008 009 009 00a 245 245 246"
+   ]
+  },
+  {
    "type": "flowers",
    "primary": "gTileset_General",
    "rows": [
@@ -1947,8 +1972,6 @@
    "0x246": "hedge",
    "0x24c": "hedge",
    "0x254": "hedge",
-   "0x258": "unknown.plant",
-   "0x259": "unknown.plant",
    "0x264": "hedge",
    "0x265": "hedge",
    "0x266": "hedge",

@@ -96,6 +96,11 @@ and the walkable top edges of hedges out of this mapping. Petalburg’s vertical
 sections (`0x24c`, `0x266`) and south end (`0x254`) have direction limits so
 the parallel rows beside the Gym stay separate. Only the row by the sign turns.
 
+A pattern for a connected kit places one piece per cell in its rectangle.
+Use exact rows for continuous runs hidden by other objects. In Petalburg the
+corners on both sides of a roof identify the hedge behind the house. The
+same roof tiles without the corners still draw just the house.
+
 With `"connected": true` on a prop model, each single-tile placement joins adjacent
 placements of the same type after overrides, provided both edges allow the join.
 Only placed objects count, so walkable gaps stay open. Each kit is centred on the

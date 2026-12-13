@@ -1150,6 +1150,30 @@ TEST_CASE("objects: General planter pairs beside the Petalburg house and at the 
     CHECK(planters(26, 14).size() == 9);
 }
 
+TEST_CASE("objects: Petalburg's blocked scenery has complete models") {
+    RomImage rom = rom_image();
+    const auto& d = bpee();
+    auto grid = GridReader(d).load(rom, 0, 0);
+    REQUIRE(grid);
+    const auto& catalog = ObjectMap::of(d);
+    auto objects = catalog.find(*grid, "PETALBURG_CITY");
+    // A tree shares the Mart's roof row. A roof alone would still cover both cells.
+    CHECK(std::any_of(objects.begin(), objects.end(), [](const auto& o) {
+        return o.type == "tree" && !o.fragment && o.x == 26 && o.y == 8;
+    }));
+    auto [width, height] = grid->map_bounds();
+    for (int y = 0; y < height; ++y) {
+        for (int x = 0; x < width; ++x) {
+            if (!collision_at(*grid, x, y)) continue;
+            CAPTURE(x);
+            CAPTURE(y);
+            CHECK(std::any_of(objects.begin(), objects.end(), [&](const auto& o) {
+                return o.covers(x, y) && !o.fragment && catalog.type(o.type)->model;
+            }));
+        }
+    }
+}
+
 TEST_CASE("objects: the tree row behind Wally's house and Petalburg Gym") {
     RomImage rom = rom_image();
     const auto& d = bpee();
@@ -1179,13 +1203,19 @@ TEST_CASE("objects: Petalburg's garden hedges follow the blocked rows beside the
     REQUIRE(grid);
     auto hedges = of_type(ObjectMap::of(d).find(*grid, "PETALBURG_CITY"), "hedge");
     // PetalburgCity/map.bin. Only the left of the two parallel rows turns at the sign.
-    REQUIRE(hedges.size() == 35);
+    REQUIRE(hedges.size() == 44);
     auto links = [&](int x, int y) {
         auto it = std::find_if(hedges.begin(), hedges.end(), [&](const auto& o) { return o.x == x && o.y == y; });
         REQUIRE(it != hedges.end());
         return it->connections;
     };
     using O = ObjectInstance;
+    // Both roof rows hide the middle of continuous hedges.
+    for (auto [x, y, end] : {std::tuple{4, 2, 10}, std::tuple{18, 21, 25}}) {
+        CHECK(links(x, y) == (O::South | O::East));
+        for (int i = x + 1; i < end; ++i) CHECK(links(i, y) == (O::West | O::East));
+        CHECK(links(end, y) == (O::West | O::South));
+    }
     CHECK(links(11, 4) == O::South);
     for (int y = 5; y <= 8; ++y) {
         CHECK(links(10, y) == (O::North | O::South));
@@ -1194,9 +1224,6 @@ TEST_CASE("objects: Petalburg's garden hedges follow the blocked rows beside the
     CHECK(links(9, 9) == O::East);
     CHECK(links(10, 9) == (O::West | O::North));
     CHECK(links(11, 9) == O::North);
-    CHECK(links(23, 21) == O::East);
-    CHECK(links(24, 21) == (O::East | O::West));
-    CHECK(links(25, 21) == (O::West | O::South));
     CHECK(links(25, 26) == O::North);
 }
 
