@@ -1,6 +1,9 @@
 """Resolve rock outlines and complete water-object footprints from metatile data."""
 from __future__ import annotations
 
+from collections import Counter, deque
+from dataclasses import dataclass, field
+
 
 def parse_rows(rows: list[str]) -> list[list[set[int]]]:
     cells = [[{int(i, 16) for i in c.split("|")} for c in row.split()] for row in rows]
@@ -57,119 +60,156 @@ def open_sides(role: str | None) -> set[str]:
     return set(SIDES) - closed
 
 
-def rocks(m, tileset_of, pieces: dict[str, set[int]], water: dict[str, set[int]], is_water,
-          role_of=lambda x, y: None, ridges=None) -> list[list[tuple[int, int]]]:
-    """Rocks standing in the sea, whatever their size, each as the game draws it. The
-    metatiles `pieces` ({tileset: ids}; a rock may be drawn with both of a map's tilesets)
-    side by side make a piece of rock, which stands in the sea if water lies beside it on
-    every side; corner to corner it may touch other rock, in the sea or not (a rock whose tip
-    just touches the corner of a cliff on the shore stays the shore's). Water is a tile
-    `is_water(x, y)` says is (surfable), or one of the metatiles `water` (what stands in the
-    sea itself: the grey rocks). Past the map's edge counts as water, so a rock across a
-    seam is one on both maps.
+Tile = tuple[int, int, int]  # map index, x, y
 
-    A piece in the sea is split into the rocks the game draws: its tiles join where both go
-    on toward each other (open_sides() of `role_of(x, y)`, the tile's height role), so two
-    rocks side by side, each with its edge toward the other, stay two, and so do rocks that
-    touch corner to corner. A rock that touches no water on the map (a ridge drawn on top of
-    a bigger rock) shares their shoreline and is recorded in ridges. Each rock's tiles, row by row."""
-    def on_map(x, y):
-        return 0 <= x < m.width and 0 <= y < m.height
 
-    def among(ids, x, y):
-        mid = m.metatile(x, y)
-        return mid in ids.get(tileset_of(mid), ())
+@dataclass
+class Formation:
+    roles: dict[tuple[int, int], str] = field(default_factory=dict)
+    tiers: dict[tuple[int, int], int] = field(default_factory=dict)
+    cuts: dict[tuple[int, int], int] = field(default_factory=dict)
+    groups: dict[int, list[tuple[int, int]]] = field(default_factory=dict)
 
-    def piece(x, y):
-        return on_map(x, y) and among(pieces, x, y)
 
-    def wet(x, y):
-        return not on_map(x, y) or is_water(x, y) or among(water, x, y)
-
-    def grow(start, step):
-        seen, todo = {start}, [start]
+def components(nodes, adjacent):
+    """Stable flood fills over tile or outline IDs."""
+    remaining = set(nodes)
+    for start in sorted(remaining):
+        if start not in remaining:
+            continue
+        remaining.remove(start)
+        region, todo = [start], [start]
         while todo:
-            a, b = todo.pop()
-            for t in step(a, b):
-                if t not in seen:
-                    seen.add(t)
-                    todo.append(t)
-        return seen
+            for n in adjacent(todo.pop()):
+                if n in remaining:
+                    remaining.remove(n)
+                    region.append(n)
+                    todo.append(n)
+        yield region
 
-    sides: dict[tuple[int, int], set[str]] = {}
 
-    def opens(t):
-        if t not in sides:
-            sides[t] = open_sides(role_of(*t))
-        return sides[t]
+class MapEdges:
+    """Follow actual connection offsets without flattening the overworld into one plane."""
 
-    def beside(a, b):
-        return [(a + dx, b + dy) for dx, dy in SIDES.values() if piece(a + dx, b + dy)]
+    def __init__(self, sizes, seams):
+        self.sizes = sizes
+        self.links = {}
+        for s in seams:
+            a, b = (s.a, s.ax, s.ay), (s.b, s.bx, s.by)
+            d = s.d.lower()
+            self.links[a, d] = b
+            self.links[b, OPPOSITE[d]] = a
 
-    corners = ((1, 1), (1, -1), (-1, 1), (-1, -1))
-    seen: set[tuple[int, int]] = set()
-    out = []
-    for y in range(m.height):
-        for x in range(m.width):
-            if (x, y) in seen or not piece(x, y):
+    def step(self, t, d):
+        i, x, y = t
+        dx, dy = SIDES[d]
+        w, h = self.sizes[i]
+        if 0 <= x + dx < w and 0 <= y + dy < h:
+            return i, x + dx, y + dy
+        return self.links.get((t, d))
+
+
+def formations(edges, outlines, wet, excluded):
+    """Classify all connected layouts before projecting tiers and cuts back to each grid."""
+    result = [Formation() for _ in edges.sizes]
+    neighbours = {t: {d: edges.step(t, d) for d in SIDES} for t in outlines}
+
+    # Keep the land-cliff rules where a local mass runs into a beach. A sea
+    # shelf meeting such a cliff at a connection is handled by seam_terms.
+    def local(t):
+        return (n for n in neighbours[t].values() if n and n[0] == t[0])
+
+    eligible = set()
+    for blob in components(outlines, local):
+        def coast(t):
+            i, x, y = t
+            w, h = edges.sizes[i]
+            return all(n in outlines or wet(n)
+                       for a in range(max(x - 1, 0), min(x + 2, w))
+                       for b in range(max(y - 1, 0), min(y + 2, h))
+                       for n in [(i, a, b)])
+        if all(coast(t) for t in blob):
+            eligible.update(blob)
+
+    # Join only matching open faces, including those on opposite sides of a seam.
+    def joins(t):
+        for d, n in neighbours[t].items():
+            if n in eligible and d in outlines[t] and OPPOSITE[d] in outlines[n]:
+                yield n
+
+    part = {t: k for k, region in enumerate(components(eligible, joins)) for t in region}
+    links = {k: set() for k in part.values()}
+    depth = {}
+    for t, k in part.items():
+        for d, n in neighbours[t].items():
+            if n not in part:
+                depth[k] = 0
                 continue
-            blob = grow((x, y), beside)
-            seen |= blob
-            if not (all(t in blob or wet(*t) for a, b in blob for t in ((a + dx, b + dy) for dx, dy in SIDES.values()))
-                    and all(t in blob or wet(*t) or piece(*t) for a, b in blob for t in ((a + dx, b + dy) for dx, dy in corners))):
-                continue
-            # the rocks the game draws in it
-            part: dict[tuple[int, int], int] = {}
-            for t0 in sorted(blob, key=lambda p: (p[1], p[0])):
-                if t0 in part:
+            if part[n] != k:
+                links[k].add(part[n])
+            # A diagonal opening also exposes this outline to the sea.
+            if any(neighbours[n][side] not in part for side in ("e", "w") if d in ("n", "s")):
+                depth[k] = 0
+
+    # Shortest distance through successive closed outlines. Multiple touching
+    # shore pieces are all tier zero. A completely closed map has no sea anchor.
+    queue = deque(sorted(depth))
+    while queue:
+        k = queue.popleft()
+        for other in links[k]:
+            if other not in depth:
+                depth[other] = depth[k] + 1
+                queue.append(other)
+
+    def shared(k):
+        return (n for n in links[k] if n in depth and (depth[k] or depth[n]))
+
+    owner = {k: group for group, region in enumerate(components(depth, shared)) for k in region}
+    skip = {owner[part[t]] for t in excluded if t in part and part[t] in owner}
+    for t in sorted(part, key=lambda p: (p[0], p[2], p[1])):
+        k = part[t]
+        if k not in owner or owner[k] in skip:
+            continue
+        i, x, y = t
+        f = result[i]
+        f.groups.setdefault(owner[k], []).append((x, y))
+        f.tiers[x, y] = depth[k]
+        lips, cut = [], 0
+        for d in "nswe":
+            other = part.get(neighbours[t][d])
+            if other not in owner or owner[other] != owner[k] or depth[other] < depth[k]:
+                lips.append("lip_" + d)
+            if other in owner and owner[other] != owner[k] and owner[other] not in skip:
+                cut |= 1 << "nesw".index(d)
+        f.roles[x, y] = "+".join(lips) or "flat"
+        f.cuts[x, y] = cut
+    return result
+
+
+def water_levels(results, edges, shifts):
+    """Sample solved shoreline tiles, translating through connection shifts.
+    Touching formations share the same sea, including slices without a local shore."""
+    levels = [{} for _ in results]
+    tiles = {(i, x, y) for i, r in enumerate(results) for x, y in r.grid.formation.tiers}
+    for region in components(tiles, lambda t: (edges.step(t, d) for d in SIDES)):
+        offsets = {region[0]: 0}
+        samples = Counter()
+        for t in region:
+            i, x, y = t
+            for d in SIDES:
+                n = edges.step(t, d)
+                if n is None:
                     continue
-                rock = grow(t0, lambda a, b: [(a + SIDES[d][0], b + SIDES[d][1]) for d in opens((a, b))
-                                              if (a + SIDES[d][0], b + SIDES[d][1]) in blob
-                                              and OPPOSITE[d] in opens((a + SIDES[d][0], b + SIDES[d][1]))])
-                index = len(part)
-                part.update(dict.fromkeys(rock, index))
-
-            # An outline enclosed by other rock is an upper tier. Connect its
-            # surrounding pieces without erasing the outline or joining islands
-            # across water. Each component is visited once, even on a full map.
-            dry = set(part.values())
-            for (a, b), k in part.items():
-                if any((a + dx, b + dy) not in blob for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
-                    dry.discard(k)
-            links = {k: set() for k in part.values()}
-            for t, k in part.items():
-                if k in dry:
-                    if ridges is not None:
-                        ridges.add(t)
-                    for n in beside(*t):
-                        links[k].add(part[n])
-                        links[part[n]].add(k)
-            owner = {}
-            for k in sorted(links):
-                if k in owner:
-                    continue
-                owner[k] = k
-                todo = [k]
-                while todo:
-                    for n in links[todo.pop()]:
-                        if n not in owner:
-                            owner[n] = k
-                            todo.append(n)
-            by_part = {}
-            for t, k in part.items():
-                by_part.setdefault(owner[k], []).append(t)
-            out += [sorted(ts, key=lambda p: (p[1], p[0])) for _, ts in sorted(by_part.items())]
-    return out
-
-
-def rock_roles(group: list[tuple[int, int]], ridges=frozenset()) -> dict[tuple[int, int], str]:
-    """Raise each tier one step above its surroundings. Each tile
-    is a lip on the sides that face out of the rock (toward the water, another rock or the
-    map's edge), and flat inside it."""
-    inside = set(group)
-    out = {}
-    for x, y in group:
-        layer = ridges if (x, y) in ridges else inside
-        lips = [f"lip_{d}" for d in "nswe" if (x + SIDES[d][0], y + SIDES[d][1]) not in layer]
-        out[(x, y)] = "+".join(lips) or "flat"
-    return out
+                j, a, b = n
+                shift = offsets[t] + (0 if i == j else shifts[i, j])
+                if n in tiles:
+                    offsets.setdefault(n, shift)
+                elif i == j or results[j].grid.at(a, b) in results[j].grid.wet_border:
+                    samples[results[j].height(a, b) + shift] += 1
+        if not samples:
+            raise ValueError(f"no shoreline for sea rock at {region[0]}")
+        water = samples.most_common(1)[0][0]
+        for t in region:
+            i, x, y = t
+            levels[i][x, y] = water - offsets[t]
+    return levels

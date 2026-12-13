@@ -139,7 +139,7 @@ class Grid:
     walk: list[bool]
     sources: list[str] = field(default_factory=list)   # where each role came from (RoleTable)
     blocks: list[list[int]] = field(default_factory=list)   # tile indices grouped by formation
-    ridges: set[tuple[int, int]] = field(default_factory=set)
+    formation: P.Formation = field(default_factory=P.Formation)
     # The pattern and cell within it identify matching neighbours across map seams.
     water_cells: dict[int, tuple[int, int, int]] = field(default_factory=dict)
 
@@ -295,7 +295,7 @@ def build_terms(g: Grid) -> list[Term]:
                     # Separate outlines can touch without a water tile between
                     # them. Keep their base levels tied even on the last row
                     # of a connected map. Only an enclosed outline rises again.
-                    step = 2 * (((bx, by) in g.ridges) - ((x, y) in g.ridges))
+                    step = 2 * (g.formation.tiers[bx, by] - g.formation.tiers[x, y])
                     terms.append(Term(a, b, step, step, COST["hard"], "rock.tier"))
                 elif g.water_join(a, g, b, d):
                     terms.append(Term(a, b, 0, 0, COST["water.level"], "water.level"))
@@ -490,7 +490,8 @@ def seam_terms(grids: list[Grid], seams: list[Seam]) -> list[tuple[Seam, Term]]:
             out.append((s, Term(ia, ib, 0, 0, COST["hard"], "water.level")))
             continue
         if ga.sources and gb.sources and ga.sources[ia] == gb.sources[ib] == "rock":
-            out.append((s, Term(ia, ib, 0, 0, COST["hard"], "rock.seam")))
+            step = 2 * (gb.formation.tiers.get((s.bx, s.by), 0) - ga.formation.tiers.get((s.ax, s.ay), 0))
+            out.append((s, Term(ia, ib, step, step, COST["hard"], "rock.seam")))
             continue
         ca, cb = claims[s.a][ia], claims[s.b][ib]
         if ga.sources and ga.sources[ia] == "rock" and ib not in gb.wet_border:
@@ -648,32 +649,44 @@ class RoleTable:
     # where a tile's role came from, most specific first (Grid.sources)
     SOURCES = ("tile", "map", "rock", "tileset", "behavior", "walkable", "surfable", "blocked")
 
-    def rock_groups(self, maps, m, ridges=None) -> list[tuple[int, list[tuple[int, int]]]]:
-        """The rocks standing in the sea on map `m` (patterns.rocks()), each with the index of
-        the "rocks" entry that found it. A piece's outline comes from its role: the entry's
-        own "roles", the map's metatile override, then its tileset's."""
-        tileset_of = P.tileset_of(maps, m)
-        over_meta = {int(k, 16): v for k, v in self.maps.get(m.name, {}).get("metatiles", {}).items()}
-        out = []
-        for i, (pieces, water, behaviors, outline) in enumerate(self.rocks):
-            def role_of(x, y, outline=outline):
-                mid = m.metatile(x, y)
-                ts = tileset_of(mid)
-                if mid in outline.get(ts, {}):
-                    return outline[ts][mid]
-                if mid in over_meta:
-                    return over_meta[mid]
-                return self.tilesets.get(ts, {}).get(mid)
-            sea = P.sea(maps, m, behaviors)
+    def joined_grids(self, maps, layouts, edges):
+        forms = [P.Formation() for _ in layouts]
+        tilesets = [P.tileset_of(maps, m) for m in layouts]
+        for pieces, water, behaviors, outline in self.rocks:
+            seas = [P.sea(maps, m, behaviors) for m in layouts]
+            outlines, excluded = {}, set()
+            for i, m in enumerate(layouts):
+                overrides = self.maps.get(m.name, {})
+                mids = {int(k, 16) for k in overrides.get("metatiles", {})}
+                for y in range(m.height):
+                    for x in range(m.width):
+                        mid = m.metatile(x, y)
+                        ts = tilesets[i](mid)
+                        if mid not in pieces.get(ts, ()):
+                            continue
+                        role = outline.get(ts, {}).get(mid, self.tilesets.get(ts, {}).get(mid))
+                        outlines[i, x, y] = P.open_sides(role)
+                        if mid in mids or f"{x},{y}" in overrides.get("tiles", {}):
+                            excluded.add((i, x, y))
 
-            def wet(x, y, sea=sea):
-                mid = m.metatile(x, y)
-                return mid in self.water_parts.get(tileset_of(mid), ()) or sea(x, y)
+            def wet(t):
+                i, x, y = t
+                mid = layouts[i].metatile(x, y)
+                ts = tilesets[i](mid)
+                return mid in self.water_parts.get(ts, ()) or mid in water.get(ts, ()) or seas[i](x, y)
 
-            out += [(i, g) for g in P.rocks(m, tileset_of, pieces, water, wet, role_of, ridges)]
-        return out
+            for dest, src in zip(forms, P.formations(edges, outlines, wet, excluded)):
+                dest.roles.update(src.roles)
+                dest.tiers.update(src.tiers)
+                dest.cuts.update(src.cuts)
+                for group in src.groups.values():
+                    dest.groups[len(dest.groups)] = group
+        return [self._grid(maps, m, f) for m, f in zip(layouts, forms)]
 
     def grid(self, maps, m) -> Grid:
+        return self.joined_grids(maps, [m], P.MapEdges([(m.width, m.height)], []))[0]
+
+    def _grid(self, maps, m, formation) -> Grid:
         """The solver's grid for a StaticMap read by tools/mapviewer/rom.py (or decomp.py),
         with each tile's role source in Grid.sources."""
         import rom as R
@@ -684,12 +697,7 @@ class RoleTable:
         over_tile = {tuple(int(p) for p in k.split(",")): v for k, v in over.get("tiles", {}).items()}
         tileset_of = P.tileset_of(maps, m)
         water_cells = {}
-        ridges = set()
-        blocks = [b for _, b in self.rock_groups(maps, m, ridges)
-                  if not any(t in over_tile or m.metatile(*t) in over_meta for t in b)]
-        over_rock = {}
-        for group in blocks:
-            over_rock.update(P.rock_roles(group, ridges))
+        over_rock = formation.roles
         classes = getattr(maps.data, "tile_classes", {})
         by_class = {b: CLASS_ROLES[c] for b, c in classes.items() if c in CLASS_ROLES}
         roles, walk, sources = [], [], []
@@ -724,8 +732,8 @@ class RoleTable:
                 walk.append(cls != R.BLOCKED)   # ledges count: the player crosses them
         g = Grid(m.width, m.height, roles, walk)
         g.sources = sources
-        g.blocks = [[g.at(*t) for t in b] for b in blocks]
-        g.ridges = ridges.intersection(over_rock)
+        g.blocks = [[g.at(*t) for t in b] for b in formation.groups.values()]
+        g.formation = formation
         g.water_cells = water_cells
         if self.rocks:
             sea = P.sea(maps, m, {name for _, _, names, _ in self.rocks for name in names})

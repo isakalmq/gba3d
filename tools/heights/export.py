@@ -24,9 +24,10 @@ The output (never edit it by hand; rerun this) is:
                          "rows": ["0000...", ...],          one digit per tile: 0-9, a-z, A-Z
                          "style_rows": ["0011...", ...],    each tile's terrain style, an index into "styles"
                          "rock_rows": ["0g0k...", ...],     each tile of a rock standing in the sea
-                                                            (flag 16, plus 32 for a ridge), and sides meeting
+                                                            (flag 16), and sides meeting
                                                             another (1 n, 2 e, 4 s, 8 w); only on maps
                                                             with such rocks
+                         "rock_water_rows": ["0000...", ...], local water levels under those rocks
                          "ground_colors": ["#94c573", ...], the map's ground colours (ground_colours())
                          "ground_rows": ["0a0b...", ...],   each tile's, an index into them
                          "ground_class_rows": ["0011...", ...], each quarter tile's ground class, an
@@ -55,6 +56,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decomp  # noqa: E402
 import grounds as GR  # noqa: E402
 import heights as H  # noqa: E402
+import patterns as P  # noqa: E402
 import styles as ST  # noqa: E402
 import tilegfx  # noqa: E402
 
@@ -137,27 +139,16 @@ def components(n: int, pairs: list[tuple[int, int]]) -> list[list[int]]:
     return sorted(groups.values())
 
 
-def rock_rows(w: int, h: int, rocks, ridges=()) -> list[str]:
-    """Each tile of a rock standing in the sea (`rocks`: their tiles,
-    heights.RoleTable.rock_groups()) as a digit of bits: 32 for the upper tier, 16 for any of its tiles (rock all
-    over, though the game gives some of its pieces water's behaviour), and its sides where
-    it meets another rock, 1 north, 2 east, 4 south, 8 west: rocks the game draws side by
-    side, each with its edge toward the other, are shaped apart. The map's edge is no
-    rock's edge."""
-    rock_of = {t: i for i, grp in enumerate(rocks) for t in grp}
-    out = []
-    for y in range(h):
-        row = []
-        for x in range(w):
-            bits = 0
-            if (x, y) in rock_of:
-                bits = 16 | (32 if (x, y) in ridges else 0)
-                for bit, (dx, dy) in ((1, (0, -1)), (2, (1, 0)), (4, (0, 1)), (8, (-1, 0))):
-                    if rock_of.get((x + dx, y + dy), rock_of[(x, y)]) != rock_of[(x, y)]:
-                        bits |= bit
-            row.append(DIGITS[bits])
-        out.append("".join(row))
-    return out
+def rock_rows(grid, water):
+    """Coverage and cuts, plus the actual water elevation in local half-steps."""
+    def rows(values):
+        return ["".join(DIGITS[values.get((x, y), 0)] for x in range(grid.w)) for y in range(grid.h)]
+    if not water:
+        return {}
+    if min(water.values()) < 0 or max(water.values()) >= len(DIGITS):
+        raise ValueError("rock water elevation outside local digit range")
+    return {"rock_rows": rows({t: 16 | cut for t, cut in grid.formation.cuts.items()}),
+            "rock_water_rows": rows(water)}
 
 
 def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str]:
@@ -222,7 +213,7 @@ ROCK_GROUND = "rock"   # the ground class of a rock standing in the sea
 def ground_class_rows(table: GR.GroundTable, index: dict[str, int], maps, m, g: H.Grid, rocks=()) -> list[str]:
     """Each quarter tile's ground class (grounds.py, resolved), as a digit indexing the
     file's "ground_classes"; 2 * height rows of 2 * width. A rock standing in the sea
-    (`rocks`: their tiles, heights.RoleTable.rock_groups()) is rock all over, though its
+    (`rocks`: their tiles, Grid.formation) is rock all over, though its
     pieces are drawn mostly water round its rounded outline."""
     _, classes = GR.map_grounds(table, maps, m, g.roles)
     w = 2 * m.width
@@ -265,13 +256,16 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
     cache: dict = {}
     for group in components(len(names), [(s.a, s.b) for s in all_seams]):
         local = {g: i for i, g in enumerate(group)}
-        grids = [table.grid(maps, statics[names[g]]) for g in group]
         sub = [H.Seam(local[s.a], s.ax, s.ay, local[s.b], s.bx, s.by, s.d) for s in all_seams if s.a in local]
+        edges = P.MapEdges([sizes[names[g]] for g in group], sub)
+        grids = table.joined_grids(maps, [statics[names[g]] for g in group], edges)
         t0 = time.time()
         results, pair_shift, seam_bends = H.solve_joined(grids, sub)
         for (la, lb), k in pair_shift.items():   # each connection's shift, both ways
             shifts[(names[group[la]], names[group[lb]])] = k
             shifts[(names[group[lb]], names[group[la]])] = -k
+        both = {(b, a): -k for (a, b), k in pair_shift.items()}
+        water = P.water_levels(results, edges, pair_shift | both)
         hard = sum(1 for r in results for b in r.bends if b.cost >= H.COST["hard"])
         log(f"{len(group):3} map(s), {sum(g.w * g.h for g in grids):6} tiles, {len(sub):4} seam edges: "
             f"{time.time() - t0:5.1f}s, {hard} hard bends inside, {len(seam_bends)} bent on seams"
@@ -288,7 +282,7 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
             rocks = [[(i % r.grid.w, i // r.grid.w) for i in block] for block in r.grid.blocks]
             out_maps[names[g]] = {"width": r.grid.w, "height": r.grid.h, "rows": rows(r),
                                   "style_rows": style_rows(maps, statics[names[g]], style_table, style_index),
-                                  **({"rock_rows": rock_rows(r.grid.w, r.grid.h, rocks, r.grid.ridges)} if rocks else {}),
+                                  **rock_rows(r.grid, water[local[g]]),
                                   "ground_colors": ["#%02x%02x%02x" % c for c in pal],
                                   "ground_rows": ["".join(DIGITS[index[c]] for c in ground[y * r.grid.w:(y + 1) * r.grid.w])
                                                   for y in range(r.grid.h)],

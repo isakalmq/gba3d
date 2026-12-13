@@ -602,7 +602,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     surface = Surface::Outcrop;
                     // Walkable plateaus stay at the solved elevation.
                     t.kind = blocked ? K::Free : K::Flat;
-                    t.sea_level = h - ((rock & emerald::RockRidge) ? 2.f : 1.f);
+                    t.sea_level = *hs.rock_water_at(heights_map_, x, y) * HalfStep;
                     t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
                     if (blocked) at("water").push_back(translate(Vector3(c.x, *t.sea_level - 0.05f, c.z)));
                 } else if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {

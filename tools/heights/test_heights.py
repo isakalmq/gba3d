@@ -344,23 +344,48 @@ class RoleTableTests(unittest.TestCase):
     def test_enclosed_outline_is_a_ridge_even_on_a_map_filled_with_rock(self):
         import patterns as P
 
-        class Map:
-            width = height = 6
-
-            @staticmethod
-            def metatile(x, y):
-                return 1
-
         pieces = {(2, 2): "corner_out_se", (3, 2): "corner_out_sw",
                   (2, 3): "corner_out_ne", (3, 3): "corner_out_nw"}
-        upper = set()
-        groups = P.rocks(Map(), lambda mid: "T", {"T": {1}}, {}, lambda x, y: False,
-                         lambda x, y: pieces.get((x, y)), upper)
-        self.assertEqual(len(groups), 1)
-        self.assertEqual(upper, set(pieces))
-        roles = P.rock_roles(groups[0], upper)
-        r = H.solve(H.Grid(6, 6, [roles[t] for t in groups[0]], [False] * 36))
+        outlines = {(0, x, y): P.open_sides(pieces.get((x, y))) for x in range(6) for y in range(6)}
+        f, = P.formations(P.MapEdges([(6, 6)], []), outlines, lambda t: False, set())
+        self.assertEqual(len(f.groups), 1)
+        self.assertEqual({t for t, tier in f.tiers.items() if tier}, set(pieces))
+        r = H.solve(H.Grid(6, 6, [f.roles[t] for t in f.groups[0]], [False] * 36))
         self.assertEqual(r.height(2, 2) - r.height(1, 2), 2)
+
+    def test_nested_rings_are_identical_when_split_across_an_offset_connection(self):
+        import patterns as P
+        # A 7x7 formation with four concentric outlines. The seam runs
+        # between the summit and the third tier, one row lower on map B.
+        def tier(x, y):
+            return min(x, y, 6 - x, 6 - y)
+
+        def tile(x, y):
+            return (0, x, y) if x < 4 else (1, x - 4, y + 1)
+
+        outlines = {tile(x, y): {d for d, (dx, dy) in P.SIDES.items()
+                                 if tier(x, y) == tier(x + dx, y + dy)}
+                    for x in range(7) for y in range(7)}
+        edges = P.MapEdges([(4, 7), (3, 8)], [H.Seam(0, 3, y, 1, 0, y + 1, H.E) for y in range(7)])
+        forms = P.formations(edges, outlines, lambda t: True, set())
+        for x in range(7):
+            for y in range(7):
+                i, a, b = tile(x, y)
+                self.assertEqual(forms[i].tiers[a, b], tier(x, y))
+                self.assertEqual(forms[i].cuts[a, b], 0)
+        self.assertIn("lip_e", forms[0].roles[3, 3])
+        self.assertNotIn("lip_w", forms[1].roles[0, 4])
+
+    def test_water_comes_from_solved_shore_even_when_a_slice_has_no_water(self):
+        import patterns as P
+        from types import SimpleNamespace
+        a, b = grid("~."), grid(".")
+        a.formation.tiers[1, 0] = b.formation.tiers[0, 0] = 0
+        edges = P.MapEdges([(2, 1), (1, 1)], [H.Seam(0, 1, 0, 1, 0, 0, H.E)])
+        results = [SimpleNamespace(grid=a, height=lambda x, y: [5, 12][x]),
+                   SimpleNamespace(grid=b, height=lambda x, y: 10)]
+        self.assertEqual(P.water_levels(results, edges, {(0, 1): 2, (1, 0): -2}),
+                         [{(1, 0): 5}, {(0, 0): 3}])
 
     def test_a_rock_of_any_size_with_water_all_round_is_raised_whole(self):
         # a 3x3 rock (ids 0x10-0x18, its middle walkable) and a grey rock (0x20) touching it,
@@ -436,7 +461,7 @@ class RoleTableTests(unittest.TestCase):
             p.write_text(json.dumps(table))
             rt = H.RoleTable(p)
             g = rt.grid(Maps, m)
-            groups = [grp for _, grp in rt.rock_groups(Maps, m)]
+            groups = g.blocks
         self.assertEqual(sorted(len(grp) for grp in groups), [4, 4, 4, 25])
         self.assertEqual(g.roles[g.at(1, 1)], "lip_n+lip_w")
         self.assertEqual(g.roles[g.at(2, 2)], "flat")             # the middle: level with its edge

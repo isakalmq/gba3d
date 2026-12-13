@@ -76,22 +76,20 @@ is rows at 0 and 2, with the top at 4.
 1. `maps.<MAP>.tiles["x,y"]`: one tile on one map.
 2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
    different things on different maps).
-3. `rocks`: a rock standing in the sea or in shallow water, whatever its size
-   (`tools/heights/patterns.py`, `rocks()`). Rock pieces joined side by side make one piece
-   of rock; it stands in the sea if water lies beside it on every side. Corner to corner it
-   may touch other rock: a rock whose tip just touches the corner of a cliff on the shore
-   (Route 105) is still a rock in the sea. A piece in the sea is then split into the rocks
-   the game draws: its tiles join where both go on toward each other by their roles (a lip
-   or a face ends a rock on its side, an outer corner on two; `roles` gives pieces without
-   a tileset role theirs), so two rocks side by side, each with its edge toward the other,
-   stay two, and so do rocks that touch corner to corner. An outline surrounded on all eight sides by other rock is
-   an upper tier. Its outward lips lift it a second step above the water (Route 105,
-   x=32–33, y=29–32). It shares the enclosing formation's shoreline. No groove runs
-   around its base. A map override on any piece leaves that formation to normal roles.
-   The rock rules name the pieces by tileset, optional outline roles and additional
-   water behaviours such as shallow water. A local map edge is open during detection.
-   Where both connected maps identify rock, the seam solver ties their heights together.
-   A lip facing the next map applies only if that map shows water at the shared edge.
+3. `rocks` describes which metatiles can form an outcrop and which behaviours
+   count as shallow water. A local mass touching a beach keeps its land roles.
+   For each connected set of maps, `tools/heights/patterns.py` follows the actual
+   connection offsets and joins pieces whose facing edges are both open. A lip
+   or face closes one side and an outer corner closes two. An override on any
+   piece withdraws its formation from automatic classification.
+
+   Outlines exposed to the sea form tier zero. A breadth-first traversal from
+   those outlines counts how many boundaries separate each interior outline
+   from the shore. Each additional boundary raises the surface one step. The
+   central ridge on Route 105 is one example. The traversal crosses map seams,
+   so a ridge that continues on another layout keeps its elevation. Touching
+   shoreline outlines stay separate unless they share an enclosed ridge.
+   A single-map preview can only use the neighbours included in that preview.
 4. With `water_objects` enabled, the object table supplies the footprints of objects
    with `ground: "water"`. Their pieces count as water for formation detection, including
    pieces at a map boundary. Matching adjacent cells within the same pattern get
@@ -145,8 +143,7 @@ among them, so a ledge drops half a step all along or nowhere.
 
 A shelf has a one-step drop to the water along every exposed side inside the map
 (`rock.shore`). This keeps a distant seam from pulling a rock several steps above
-the local sea. The view subtracts that step, plus one more on an enclosed ridge, to
-place the water plane. Inside a formation, `rock.tier` fixes the difference between
+the local sea. Inside a formation, `rock.tier` fixes the difference between
 adjacent tiles at the difference between their tiers. Touching shelves share the same
 base elevation even when the mesh cuts a channel between them.
 
@@ -325,8 +322,14 @@ no Godot in it) each time the view rebuilds the map:
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
   its rock, and a mountain of many blocked tiles becomes one hill.
-- the export marks sea rock in `rock_rows` with flag 16, an upper tier with flag 32,
-  and edges between distinct formations with north/east/south/west flags 1/2/4/8.
+- the export marks sea rock in `rock_rows` with flag 16 and edges between
+  distinct formations with north/east/south/west flags 1/2/4/8. The paired
+  `rock_water_rows` give the water plane in each map's local half-steps. The
+  exporter samples the solved shoreline along each connected mass, translates
+  the samples through the connection shifts, and uses the most common elevation
+  if they disagree. Each slice receives that plane in its own coordinates,
+  even if it has no local water. The bridge applies connection shifts to both
+  surface and water elevations.
   The view keeps walkable tiles level. On blocked tiles the mesh interpolates the
   shelf and ridge heights and tapers toward the waterline in both axes. It uses
   the terrain style's top, lip, face and crease colours. The same water material
