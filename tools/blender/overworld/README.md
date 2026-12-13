@@ -128,7 +128,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | gym_sign | 1,088 | 5 | none |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
-| lamppost | 2,912, 57 KiB | 2 | none |
+| lamppost | 2,612, 58 KiB | 2 | none |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -242,13 +242,16 @@ Rustboro's seventeen street lamps are two metatiles of its tileset each: the hea
 stands on the post's tile and rises 2.12, about 1.4 times the player as on the GBA, so from
 World3D's camera its head covers the tile behind, where the GBA draws it over people.
 
-It is the sprite's parts turned on the lathe in its rows' proportions: a plinth, a post, a
-ball, a cup, the frosted globe and a domed cap with a finial. The widths are the sprite's
-columns, except that the globe is a little fuller and the brim a little narrower: from the
-game camera the cap's top would otherwise hide the globe that tells the lamp apart. The
-iron is one navy, lighter than the sprite's so that lit and shaded it comes out between
-the sprite's two darkest navies; the globe is opaque and glossy, and the lighting splits it
-into the sprite's white and light blue.
+Its post is the sprite's parts turned on the lathe in its rows' proportions: a plinth, the
+post and a ball. The head is six-sided, a lantern rather than the sprite's round globe: a
+tray, frosted panes widening up to the cap, and a domed cap, under a round finial. A flat
+side faces the camera, which sees a pane between two narrower ones and the roof's six faces
+from above. The widths are the sprite's columns (a hexagon's from corner to corner), except
+that the lantern is a little fuller and the brim a little narrower: from the game camera the
+cap's top would otherwise hide the lantern that tells the lamp apart. The iron is one navy,
+lighter than the sprite's so that lit and shaded it comes out between the sprite's two
+darkest navies. The panes are opaque, glossy and flat, so each takes its own shade, from the
+sprite's white on the lit side to its light blue.
 
 `lamppost` is the type for any lamp post. A town whose lamp looks different gets a variant
 (`lamppost.<town>`) from its own pattern or an override, with its own model.
