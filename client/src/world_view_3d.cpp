@@ -766,7 +766,20 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         if (o.mirrored) xf.basis = xf.basis * Basis::from_scale(Vector3(-1, 1, 1));
         if (!m.props.empty()) {
             size_t pick = std::min(m.props.size() - 1, static_cast<size_t>(wh(hx, hy, 2) * m.props.size()));
-            prop(m.props[pick], xf);
+            if (m.connected) {
+                // Kits point east. Rotate their canonical edge masks counterclockwise about Y.
+                struct Piece { const char* mesh; int turns; };
+                static constexpr Piece pieces[] = {
+                    {"single", 0}, {"end", 0}, {"end", 1}, {"corner", 0},
+                    {"end", 2}, {"straight", 0}, {"corner", 1}, {"tee", 0},
+                    {"end", 3}, {"corner", 3}, {"straight", 1}, {"tee", 3},
+                    {"corner", 2}, {"tee", 2}, {"tee", 1}, {"cross", 0},
+                };
+                auto [mesh, turns] = pieces[o.connections];
+                prop(m.props[pick] + "#" + mesh, place(p, turns * Tau / 4, 1.f));
+            } else {
+                prop(m.props[pick], xf);
+            }
         } else {
             place_scene(m.scene, xf, Assets);
         }

@@ -85,14 +85,14 @@ void sort_by_position(std::vector<MapFeature>& f) {
 }  // namespace
 
 namespace {
-/// A General/Petalburg map grid from rows of hex metatile ids ("1dc 1dd"), every tile blocked.
-MapGrid metatile_grid(const std::vector<std::string>& rows) {
+/// A General map grid (Petalburg secondary by default) from rows of hex metatile ids ("1dc 1dd"), every tile blocked.
+MapGrid metatile_grid(const std::vector<std::string>& rows, const std::string& secondary = "gTileset_Petalburg") {
     const Data& d = bpee();
     MapGrid g;
     g.data = &d;
     g.primary_tileset = d.symbol("gTileset_General");
     for (auto& [addr, name] : d.tileset_names)
-        if (name == "gTileset_Petalburg") g.secondary_tileset = addr;
+        if (name == secondary) g.secondary_tileset = addr;
     std::vector<std::vector<int>> ids;
     for (const auto& r : rows) {
         std::stringstream in(r);
@@ -245,7 +245,7 @@ TEST_CASE("the tile table gives behaviors their classes by the game's names") {
 
 TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
     const ObjectMap& objects = ObjectMap::of(bpee());
-    for (const char* t : {"tree", "flowers", "sign", "house.littleroot", "lab.birch", "house.oldale", "house.petalburg", "pokemon_center", "poke_mart"}) {
+    for (const char* t : {"tree", "flowers", "sign", "fence", "house.littleroot", "lab.birch", "house.oldale", "house.petalburg", "pokemon_center", "poke_mart"}) {
         CAPTURE(t);
         REQUIRE(objects.type(t));
         CHECK(objects.type(t)->model);
@@ -288,6 +288,67 @@ TEST_CASE("objects are found by their whole block of metatiles; a part alone is 
     // the tiles the Pokémon Center covers aren't objects of their own
     for (const auto& o : found) CHECK_FALSE((o.x < 4 && o.y < 4 && &o != pc));
     CHECK(*objects.part(g, gen3::MapOffset + 1, gen3::MapOffset + 1) == "pokemon_center");
+}
+
+TEST_CASE("objects: Verdanturf fences connect on both axes and leave gaps clear") {
+    const auto& objects = ObjectMap::of(bpee());
+    MapGrid g = metatile_grid({"3b0 000 000 000", "34e 000 000 000", "323 000 000 000",
+                               "000 000 000 000", "34d 34d 34d 34d"}, "gTileset_Mauville");
+    auto found = objects.find(g, "VERDANTURF_TOWN");
+    REQUIRE(found.size() == 7);
+    for (const auto& o : found) CHECK(o.type == "fence");
+    using O = ObjectInstance;
+    CHECK(object_at(found, 0, 0)->connections == O::South);
+    CHECK(object_at(found, 0, 1)->connections == (O::North | O::South));
+    CHECK(object_at(found, 0, 2)->connections == O::North);
+    CHECK(object_at(found, 0, 4)->connections == O::East);
+    CHECK(object_at(found, 1, 4)->connections == (O::East | O::West));
+    CHECK(object_at(found, 3, 4)->connections == O::West);
+    // Even a fence metatile must not bridge across a walkable gap.
+    g.blocks[(g.offset + 4) * g.width + g.offset + 2] = 0x34d;
+    found = objects.find(g, "VERDANTURF_TOWN");
+    CHECK_FALSE(object_at(found, 2, 4));
+    CHECK(object_at(found, 1, 4)->connections == O::West);
+    CHECK(object_at(found, 3, 4)->connections == 0);
+}
+
+TEST_CASE("objects: parallel fences on Route 123 stay separate at all four corners") {
+    const auto& objects = ObjectMap::of(bpee());
+    auto g = metatile_grid({"140 141 149 139", "140 142 000 140", "140 133 149 132"});
+    auto found = objects.find(g, "ROUTE123");
+    REQUIRE(found.size() == 11);
+    using O = ObjectInstance;
+    CHECK(object_at(found, 0, 1)->connections == (O::North | O::South));
+    CHECK(object_at(found, 1, 1)->connections == (O::North | O::South));
+    CHECK(object_at(found, 1, 0)->connections == (O::South | O::East));
+    CHECK(object_at(found, 3, 0)->connections == (O::South | O::West));
+    CHECK(object_at(found, 1, 2)->connections == (O::North | O::East));
+    CHECK(object_at(found, 3, 2)->connections == (O::North | O::West));
+}
+
+TEST_CASE("objects: connections respect location overrides at junctions") {
+    const auto objects = ObjectMap::parse(object_types_json, R"({
+      "patterns": [], "tiles": {"gTileset_General": {"149": "fence"}},
+      "overrides": [{"map": "HERE", "at": [1, 0], "type": "fence", "use": "sign"}]})", 512);
+    auto g = metatile_grid({"000 149 000", "149 149 149", "000 149 000"});
+    auto found = objects.find(g, "ELSEWHERE");
+    using O = ObjectInstance;
+    REQUIRE(object_at(found, 1, 1));
+    CHECK(object_at(found, 1, 1)->connections == (O::East | O::North | O::West | O::South));
+    found = objects.find(g, "HERE");
+    REQUIRE(object_at(found, 1, 1));
+    CHECK(object_at(found, 1, 1)->connections == (O::East | O::West | O::South));
+    REQUIRE(object_at(found, 1, 0));
+    CHECK(object_at(found, 1, 0)->type == "sign");
+    CHECK(object_at(found, 1, 0)->connections == 0);
+}
+
+TEST_CASE("objects: Petalburg hedges and Slateport shrubs are not fences") {
+    const auto& objects = ObjectMap::of(bpee());
+    for (const auto& o : objects.find(metatile_grid({"23f 244 245 246 24c 254 264 265 266"}), "PETALBURG_CITY"))
+        CHECK(o.type != "fence");
+    for (const auto& o : objects.find(metatile_grid({"243"}, "gTileset_Slateport"), "SLATEPORT_CITY"))
+        CHECK(o.type != "fence");
 }
 
 TEST_CASE("a location override draws another type, at one map or one place on it") {

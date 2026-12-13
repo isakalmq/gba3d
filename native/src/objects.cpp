@@ -1,6 +1,7 @@
 #include "objects.hpp"
 
 #include <algorithm>
+#include <map>
 #include <sstream>
 #include <stdexcept>
 
@@ -28,6 +29,10 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
     std::string turn = m.value("turn", "none");
     if (turn != "none" && turn != "random") throw std::runtime_error("object type " + type + ": turn is none or random");
     out.random_turn = turn == "random";
+    out.connected = m.value("connected", false);
+    if (out.connected && (out.props.empty() || out.random_turn || out.nudge || out.scale_jitter ||
+                          out.scale != 1 || out.at_x != 0.5f || out.at_z != 0.5f))
+        throw std::runtime_error("object type " + type + ": connected props must stay centred and tile-sized");
     return out;
 }
 
@@ -104,6 +109,15 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
             for (const auto& [id, type] : ids.items()) {
                 known(type.get<std::string>(), ts + " " + id);
                 out.tiles_[ts][std::stoi(id, nullptr, 16)] = type.get<std::string>();
+            }
+    if (auto limits = game.find("connection_limits"); limits != game.end())
+        for (const auto& [ts, ids] : limits->items())
+            for (const auto& [id, value] : ids.items()) {
+                int mt = std::stoi(id, nullptr, 16);
+                auto sides = value.get<std::string>();
+                if (!out.tiles_[ts].contains(mt) || sides.find_first_not_of("ENWS") != std::string::npos)
+                    throw std::runtime_error("invalid connection limits for " + ts + " " + id);
+                out.connection_limits_[ts][mt] = sides;
             }
     if (auto ov = game.find("overrides"); ov != game.end())
         for (const auto& o : *ov) {
@@ -194,6 +208,32 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
     auto [mw, mh] = g.map_bounds();
     for (auto& o : out)
         if (o.x >= 0 && o.y >= 0 && o.x < mw && o.y < mh) o.type = overridden(map, o.x, o.y, o.type);
+
+    // Work on actual placements after overrides, so openings and unblocked tiles stay empty.
+    // Test each seam once and update both ends, including in the border.
+    struct Link {
+        ObjectInstance* object;
+        const std::string* limits;
+        bool allows(char side) const { return !limits || limits->find(side) != std::string::npos; }
+    };
+    std::map<std::pair<int, int>, Link> links;
+    for (auto& o : out) {
+        const auto& model = types_.at(o.type).model;
+        if (!model || !model->connected || o.fragment || o.width != 1 || o.height != 1) continue;
+        int mt = g.drawn_metatile(o.x + O, o.y + O);
+        links.emplace(std::pair{o.x, o.y}, Link{&o, lookup(connection_limits_, g, mt)});
+    }
+    for (const auto& [pos, a] : links) {
+        auto join = [&](int x, int y, char from, char to, unsigned edge, unsigned opposite) {
+            auto b = links.find({x, y});
+            if (b == links.end() || b->second.object->type != a.object->type ||
+                !a.allows(from) || !b->second.allows(to)) return;
+            a.object->connections |= edge;
+            b->second.object->connections |= opposite;
+        };
+        join(pos.first + 1, pos.second, 'E', 'W', ObjectInstance::East, ObjectInstance::West);
+        join(pos.first, pos.second + 1, 'S', 'N', ObjectInstance::South, ObjectInstance::North);
+    }
     return out;
 }
 
