@@ -1,6 +1,6 @@
 // The terrain mesh (native/src/terrain.cpp): vertex colours from the styles' palettes, and
 // each style's fine detail drawn here, per pixel, from the world position.
-// UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth),
+// UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth, 5 sea rock),
 // UV.y its detail; UV2.x its bands, UV2.y how deep in a crevice the vertex is.
 shader_type spatial;
 
@@ -26,9 +26,12 @@ void fragment() {
 	float rock = smoothstep(0.03, 0.18, steep);   // as terrain.cpp colours it
 	vec3 base = COLOR.rgb;
 	float k = 1.0;
-	// Flat grass under trees has a rock style because the tile can slope.
-	// Carry the lawn's shading under the canopy, up to the start of the slope.
-	if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
+	if (shape > 4.5) {
+		// Broad planes of sunlit stone. Keep the land cliff grain off the outcrops.
+		float facing = dot(normalize(world_normal), normalize(vec3(-0.6, 0.8, -0.35)));
+		float facet = floor(3.0 * facing + 0.5) / 3.0;
+		k = 0.98 + 0.105 * facet;
+	} else if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
 		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
 	} else if (shape < 0.5) {
 		// creased: crevices running down the rock, thin and dark, with grain between

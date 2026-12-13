@@ -257,7 +257,7 @@ private:
                     side[e % 2] = std::max(side[e % 2], 1 - d);
                 }
             }
-        float grain = noise(wx * st.detail, 0, wz * st.detail);
+        float grain = noise(wx * 0.78f, 0, wz * 0.78f);
         float edge = std::hypot(side[0], side[1]);
         float rise = clamp01((1 - edge) * (1 + st.relief * grain));
         float top = sum / weight;
@@ -391,7 +391,7 @@ private:
         out_.colours.insert(out_.colours.end(), {c.r, c.g, c.b});
         const TerrainStyle& st = style(t);
         bool rock = t.kind == Kind::Free || t.sea_level;
-        out_.attributes.insert(out_.attributes.end(), {rock ? static_cast<float>(st.shape) : -1.f, st.detail,
+        out_.attributes.insert(out_.attributes.end(), {t.sea_level ? 5.f : rock ? static_cast<float>(st.shape) : -1.f, st.detail,
                                                        static_cast<float>(st.bands), crease});
         return i;
     }
@@ -407,9 +407,9 @@ private:
             float above = s.pos.y - *t.sea_level;
             float crown = smoothstep(0.1f, 0.95f, above);
             float plane = smoothstep(0.35f, 1, normal.y);
-            Colour c = mix(st.face, st.top, crown * (0.65f + 0.35f * plane));
-            c = mix(c, st.lip, 0.32f * s.rim);
-            c = mix(c, st.crease, s.crease * 0.19f + s.hollow * 0.25f);
+            Colour c = mix(st.face, st.top, 0.24f + crown * (0.50f + 0.26f * plane));
+            c = mix(c, st.lip, 0.12f + 0.42f * s.rim);
+            c = mix(c, st.crease, s.crease * 0.065f + s.hollow * 0.13f);
             return c;
         }
         if (t.kind == Kind::Flat) return ground_colour(s.pos.x, s.pos.z, t.top);
