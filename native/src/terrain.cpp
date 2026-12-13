@@ -65,6 +65,10 @@ struct Sample {
 class Builder {
 public:
     explicit Builder(const TerrainInput& in) : in_(in) {
+        small_.resize(in.tiles.size(), -1);
+        for (int y = 0; y + 1 < in.height; ++y)
+            for (int x = 0; x + 1 < in.width; ++x)
+                if (in.at(x, y).sea_level) find_small_rock(x, y);
         corners_.assign(static_cast<size_t>((in.width + 1) * (in.height + 1)), 0.f);
         for (int cy = 0; cy <= in.height; cy++)
             for (int cx = 0; cx <= in.width; cx++) {
@@ -221,6 +225,53 @@ private:
 
     // -- the shaped surface --
 
+    // A closed 2x2 outline has one summit. Check all four sides so an
+    // exposed tip of a longer ridge never gets its own, disconnected profile.
+    struct Peak {
+        float x, z, dx, dz, height, exponent, corner;
+    };
+    std::vector<Peak> peaks_;
+    std::vector<int> small_;
+
+    void find_small_rock(int x, int y) {
+        const auto& first = in_.at(x, y);
+        for (int j = y; j <= y + 1; ++j)
+            for (int i = x; i <= x + 1; ++i) {
+                const auto& t = in_.at(i, j);
+                if (t.kind != Kind::Free || t.sea_level != first.sea_level || t.height != first.height) return;
+                int dx = i == x ? -1 : 1, dy = j == y ? -1 : 1;
+                if (cut(i, j, i - dx, j) || cut(i, j, i, j - dy)) return;
+                auto closed = [&](int a, int b) {
+                    return in_.at(a, b).kind == Kind::Water || cut(i, j, a, b);
+                };
+                if (!closed(i + dx, j) || !closed(i, j + dy)) return;
+            }
+        int wx = x + in_.x0 + int(in_.origin[0]), wz = y + in_.y0 + int(in_.origin[2]);
+        auto seed = [&](int channel) { return lattice(wx, channel, wz); };
+        int id = static_cast<int>(peaks_.size());
+        peaks_.push_back({x + 1.f, y + 1.f, 0.21f * seed(1), 0.21f * seed(2),
+                          1.09f + 0.17f * seed(3), 0.76f + 0.19f * seed(4), 0.39f + 0.18f * seed(5)});
+        for (int j : {y, y + 1})
+            for (int i : {x, x + 1}) small_[index(i, j)] = id;
+    }
+
+    Sample small_rock(const Peak& peak, float px, float pz, const TerrainTile& t) const {
+        // Piecewise linear slopes meet at an offset apex. Each reaches zero
+        // at the original boundary, even where another rock shares that edge.
+        auto distance = [](float x, float offset) {
+            return std::abs(x - offset) / (x < offset ? 1 + offset : 1 - offset);
+        };
+        float a = distance(px - peak.x, peak.dx), b = distance(pz - peak.z, peak.dz);
+        float radius = std::max(a, b) + peak.corner * std::min(a, b);
+        float rise = std::pow(clamp01(1 - radius), peak.exponent);
+        float water = *t.sea_level;
+        Sample s;
+        s.pos = {px, lerp(water - in_.water_depth * 0.35f, water + (t.height - water) * peak.height, rise), pz};
+        s.rim = smoothstep(0.45f, 1, rise);
+        s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
+        return s;
+    }
+
     // Sample the outline in world space. Combine perpendicular edge distances
     // to round convex corners. A cut is a shoreline on both sides. The compact
     // support (one tile) keeps shared samples independent of the requesting tile.
@@ -286,7 +337,10 @@ private:
         float px = x + u, pz = y + v;
         Sample s;
         s.pos = {px, floor_height(t), pz};
-        if (t.sea_level) return outcrop(px, pz, t);
+        if (t.sea_level) {
+            int id = small_[index(x, y)];
+            return id < 0 ? outcrop(px, pz, t) : small_rock(peaks_[id], px, pz, t);
+        }
         if (t.kind != Kind::Free) return s;
         const TerrainStyle& st = style(t);
         float gx, gz;

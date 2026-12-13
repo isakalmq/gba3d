@@ -159,6 +159,31 @@ TEST_CASE("a long sea ridge has distinct peaks and slopes that survive a change 
         CHECK(mesh.positions[i] == doctest::Approx(shifted.positions[i]).epsilon(0.0001).scale(1));
 }
 
+TEST_CASE("small outcrops vary in peak, position and footprint and rebuild identically") {
+    auto in = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
+    std::set<int> heights, footprints;
+    std::set<std::pair<float, float>> summits;
+    for (int origin = 0; origin < 12; ++origin) {
+        in.origin[0] = origin * 5;
+        auto mesh = build_terrain(in);
+        float peak = 0;
+        int exposed = 0;
+        std::pair<float, float> summit;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, h, z] = at(mesh, i);
+            if (h > 0) ++exposed;
+            if (h > peak) peak = h, summit = {x, z};
+        }
+        heights.insert(int(peak * 10));
+        footprints.insert(exposed);
+        summits.insert(summit);
+        CHECK(mesh.positions == build_terrain(in).positions);
+    }
+    CHECK(heights.size() >= 3);
+    CHECK(footprints.size() >= 3);
+    CHECK(summits.size() >= 3);
+}
+
 TEST_CASE("the shoulder reaches the exact elevation of a walkable rock plateau") {
     auto in = input({"rrr", "r.r", "rrr"}, {"111", "121", "111"});
     in.tiles[4].sea_level = 0;
