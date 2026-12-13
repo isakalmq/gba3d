@@ -24,6 +24,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/presentation.*   shared visual state: interpolated positions between tiles
   src/map_view_2d.*    the simple 2D view (also used as the minimap)
   src/world_view_3d.*  the optional 3D layer (WorldView3D: Godot has a World3D of its own)
+  src/world_lighting.*  daylight, rooms, painted materials and contact shadows
   src/map_renderer.*   renders maps offline with WorldView3D for the map viewer (--render-maps)
   src/character_model.*  an animated character (Idle / Walk / Run): the player and NPCs
   src/characters.*     which character model and colours stand in for which GBA sprite
@@ -75,17 +76,18 @@ timed to the game's step lengths: each object's `step_frames` from the snapshot 
 walking, 8 running, 8 to 4 on a bike), or 16/8 when it has none, and 32 for a ledge jump.
 A ledge jump is the step an object takes while it reports `Jumping`: it goes on to the
 landing tile, a tile past the one the game moves it to first.
-Whether the player's step is a run comes from the snapshot's `Player.Running` (the game's
+Whether the player's step is a run comes from the snapshot's `PlayerInfo::running` (the game's
 `PLAYER_AVATAR_FLAG_DASH`), not from B being held: the game walks where running isn't
 allowed, indoors for one.
 Any new view, such as real 3D models, reads the same tracks, so all views always agree.
 
-If the bridge throws while stepping (a read it can't make, say), `GameSession` stops
-stepping and keeps the last snapshot; the client then shows the GBA screen as it was with
-the error over it, and a `--frames` run quits with status 1. An exception never leaves a
-Godot callback, which would abort the process.
+If the bridge can't go on (a read it can't make, say), its step returns the error
+(`FrameResult::error`; nothing in the bridge throws while the game runs) and `GameSession`
+stops stepping and keeps the last snapshot; the client then shows the GBA screen as it was
+with the error over it, and a `--frames` run quits with status 1. A bad `--intents` command
+quits the same way.
 
-On a bike (`Player.on_bike`) the 3D player rides the bike model
+On a bike (`PlayerInfo::on_bike`) the 3D player rides the bike model
 (`godot/assets/overworld/bike.glb`, `tools/blender/overworld/bike.py`): `CharacterModel`
 puts it under the character, sits the character on it in the last frame of the pack's
 `SitDown` clip with its hips on the bike's `saddle` mark, and turns the wheels as far as the
@@ -102,7 +104,7 @@ Changing maps is drawn the way the GBA shows it:
   `WorldView3D` draws the connected maps on from the ROM (`GridReader::widen`, two maps
   deep) and seeds its props (tree looks, grass tufts) in world coordinates that carry
   across connections: what was drawn from the last map is drawn the same from this one.
-- A warp fades out and in: `Main` mirrors the game's screen fade (`Snapshot.Fade`) with an
+- A warp fades out and in: `Main` mirrors the game's screen fade (`Snapshot::fade`) with an
   overlay over the stage, the views and the minimap. While the new map loads,
   `Presentation` keeps the last tracks (the screen is black), and snaps to the new map's
   people once it runs; the grid arrives in the same frame, so the world is rebuilt behind
@@ -110,12 +112,12 @@ Changing maps is drawn the way the GBA shows it:
 - A battle starts in the client's own view: the bridge keeps the field through the
   transition's grey flashes (drawn by the same fade overlay). Then, whatever the main
   effect, `BattleTransitionOverlay` redoes what the game's screen does to the field
-  (`Snapshot.FieldComposite`) over the stage with a shader: each game pixel's piece of the
+  (`Snapshot::field_composite`) over the stage with a shader: each game pixel's piece of the
   stage's picture moved to where the game takes it from (in flat blocks for mosaic),
   brightened or faded as the game does, and the game's own pixels where it covers the field
   (Pokéballs, mugshots, black). The game screen is stretched over the stage. So the 2D or 3D
   view stays until the screen goes dark, and the GBA screen takes over for the battle.
-- People the game hides (the player in a doorway) are hidden (`Track.Visible`).
+- People the game hides (the player in a doorway) are hidden (`Track::visible`).
 
 To add 3D content, work in `WorldView3D` (`client/src/world_view_3d.cpp`): tiles come from
 the `MapGrid` (rebuilt when `Host::grid_version()` changes, i.e. on map load or a runtime
@@ -129,7 +131,7 @@ On maps with solved heights the ground, cliffs and mountains are one mesh the br
 ![The dialogue box and a yes/no menu in 3D](godot-dialogue.png)
 
 While the game shows a message, `DialogueBox` draws it over the stage (2D and 3D) instead
-of leaving it to the small GBA screen: `Snapshot.Text.Box()`, the page the game is printing,
+of leaving it to the small GBA screen: `TextInfo::box()`, the page the game is printing,
 so the text types out at the game's own speed, pages turn when the game turns them and
 scrolled lines move up. It uses Nunito (a rounded sans, `assets/fonts/`, weight 650) at a
 size that follows the window, with the GBA's light drop shadow. When there's more text, the
@@ -171,7 +173,7 @@ decomp's `graphics/text_window/`:
 Each window the client draws asks for the kind the game gives it (`GameWindow::kind()`): the
 dialogue box is `Dialogue`; its yes/no box, the start menu and the save info window are
 `Menu`, so in Emerald they follow the FRAME option as on the GBA.
-`WindowStyles::style_for(kind, frame)` picks the style; the frame is `Snapshot.WindowFrame` (read
+`WindowStyles::style_for(kind, frame)` picks the style; the frame is `Snapshot::window_frame` (read
 from the save's options), or `--window-frame N` to force one. `WindowStyle::draw` paints any
 style into a rectangle, so native menus can reuse it. To support another game, generate
 its file the same way; without one, windows use a plain fallback frame.
@@ -192,7 +194,7 @@ items the game built (`Snapshot.Menu.Items`, with the player's name) and its cur
 same frame as the dialogue box. The keyboard drives the game's own menu (Enter opens and
 closes it, arrows, Z, X). SAVE stays on the stage: its
 question and messages are in `DialogueBox`, with the yes/no menu, and `SaveInfoWindow` draws
-the info window (`Snapshot.SaveInfo`) in the top-left corner, all in the same frame. What
+the info window (`Snapshot::save_info`) in the top-left corner, all in the same frame. What
 the other items open (bag, party, Pokédex…) still shows on the GBA screen. Coming back, the stage goes black
 while the field is rebuilt and then fades in with the menu already drawn (the snapshot keeps
 the menu through the fade), as on the GBA, rather than flashing the GBA screen and then the
@@ -203,11 +205,11 @@ menu.
 ![The Pokémon Storage System's menu in 3D](godot-pc-menu.png)
 
 `ListMenu` draws every other list menu the game puts over the field while a script runs
-(`Snapshot.Menu` of any kind but `start` and `yesno`): a script's multichoice, such as "Which
+(`Snapshot::menu` of any kind but `start` and `yesno`): a script's multichoice, such as "Which
 PC should be accessed?", and the PC's own menus, such as the Pokémon Storage System's (WITHDRAW,
 DEPOSIT, MOVE POKéMON, MOVE ITEMS, SEE YA!), the player's PC and its item storage. It lists the
 labels the bridge read with the game's cursor, in the menu frame, and stands where the game put
-its window (`Menu.Left`/`Top`, in GBA tiles), against the nearer edge, so it sits above the
+its window (`MenuInfo::left`/`top`, in GBA tiles), against the nearer edge, so it sits above the
 dialogue box as on the GBA. Where the game describes the option under the cursor in the message
 box, the description is the snapshot's text, so `DialogueBox` shows it and it changes as the
 cursor moves. The player's buttons drive the game's own menu. What an
@@ -220,8 +222,8 @@ GBA screen.
 
 Entering a map that shows its name (a town, a route; not a house), the game slides the
 location's name down into the top-left corner, holds it for two seconds and slides it back up.
-`MapNamePopup` draws it over the stage from `Snapshot.MapPopup`: the name, how far it is on
-screen (`Shown`, so it moves with the game's own slide) and its theme. Emerald picks the
+`MapNamePopup` draws it over the stage from `Snapshot::map_popup`: the name, how far it is on
+screen (`shown`, so it moves with the game's own slide) and its theme. Emerald picks the
 pop-up's look by place (wood for towns and routes, marble or brick for cities, stone for
 caves, underwater...), so each theme is a window style, `map_popup_<theme>` in
 `assets/ui/windows_bpee.json`, taken from the theme's graphics by `tools/gen_window_styles.py`
@@ -232,7 +234,7 @@ theme's dark shadow).
 
 ![Flying off on the bird and flying in at Rustboro](godot-fly.png)
 
-`WorldView3D` draws Fly's bird (`Snapshot.Fly`, `godot/assets/overworld/fly_bird.glb` from
+`WorldView3D` draws Fly's bird (`Snapshot::fly`, `godot/assets/overworld/fly_bird.glb` from
 `tools/blender/overworld/fly_bird.py`) where the game shows it, so it follows the GBA's own
 path and timing: its east-west offset from the player as it is, and going up the GBA screen
 as climbing as well as heading north (the top-down screen shows flying away as going up), on
@@ -244,7 +246,7 @@ bird is the player's mount, with a `saddle` mark), and faces where it flies.
 
 ![A field move's banner over the 3D view](godot-field-move-banner.png)
 
-`FieldMoveBanner` shows a field move's banner (`Snapshot.FieldMoveBanner`) over the stage with
+`FieldMoveBanner` shows a field move's banner (`Snapshot::field_move_banner`) over the stage with
 the GBA's own pixels: the part of the GBA screen it covers, so the streaks and the Pokémon's
 sprite are the game's, at the GBA screen's height (the screen scaled to the stage's height and
 centred, so the Pokémon keeps its proportions). A banner that reaches the GBA screen's edge
@@ -281,7 +283,7 @@ Littleroot Town, both houses and Professor Birch's lab:
 
 Other sprites (Pokémon such as the movers' Vigoroth, item balls, dolls, the truck, and
 people from later towns) are still capsules: purple for NPCs, orange for trainers. To give
-another sprite a look, add a line to `Characters.ByGfx`; the GLBs are binary conversions
+another sprite a look, add an entry to the table of looks above; the GLBs are binary conversions
 of the pack's glTF files, and any other model from the pack can be dropped in the same way.
 
 The animation follows the real movement, not the keyboard. Each object's `Presentation`
@@ -332,7 +334,7 @@ metatile ids: `MB_JUMP_SOUTH` and the other three are the ridge itself, and
 `MB_JUMP_SOUTHEAST` and the others are its outside corners (they can't be jumped). An
 inside corner, where a ridge turns back around the low ground (Route 101's `0x06E`), is a
 plain blocked tile, so it is recognised by the two ridges that run into it. Each ledge
-tile becomes a `FeatureKind.Ledge` with the way it drops (`Facing`) and which piece of
+tile becomes a `FeatureKind::Ledge` with the way it drops (`Facing`) and which piece of
 the ridge it is (`LedgeShape`: a straight run, its left or right end seen from below, a
 ledge one tile long, an outer or an inner corner), read from which neighbours it joins.
 
@@ -358,6 +360,34 @@ make godot GODOT=godot
 
 See `tools/blender/overworld/README.md`. Route 101, north of Littleroot, has two ledges:
 walk around the lower one and jump down it from above.
+
+## Lighting and shading
+
+`WorldLighting` selects daylight or room light when `WorldView3D` rebuilds a map.
+Daylight pairs a warm key with cool sky fill. Rooms have a higher light, warmer
+fill and shorter shadows. A room file selects indoor light. Emerald's height
+table covers its outdoor maps, so a map absent from that table also gets room
+light. Games without a height table default to daylight outside modelled rooms.
+
+- `assets/lighting/sun.gdshaderinc` gives terrain, ledges and painted models the
+  same three diffuse tones, with soft transitions and some continuous falloff.
+  It leaves a little cool light in shade. Only polished surfaces get glints.
+- `paint.gdshaderinc` uses each imported surface's colour, texture, normal map
+  and roughness. Tall static meshes darken towards their base. The character
+  palette gets the Blender kit's exposure and a soft rim after recolouring.
+  Decals, emissive materials and unlit surfaces keep their imported materials.
+  Surface overrides and copies of batched meshes keep the GLBs unchanged.
+- `GroundShade` bakes the mapped footprints into a single-channel mask at six
+  samples per tile edge on rebuild. It follows the terrain under trunks and
+  buildings. The mask and coverage use local map coordinates, while the
+  meadow and rock patterns use connected world coordinates.
+- Actors share a soft multiply patch underfoot. It stays on the ground during
+  a ledge hop, widens on the bike and hides while flying.
+
+To check a lighting change, capture the same state with `--seed 1` and the
+same frame count. Check the cap and house foundations in Littleroot, the tree
+line on Route 101 and the white floor motif in Oldale's Pokémon Center. Enter
+and leave a room in one session to check that daylight returns.
 
 ## Buildings
 
@@ -405,9 +435,8 @@ is `assets/interior/rooms/<MAP>.json`, named by the bridge's map name (for examp
 with their position in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], as for the
 tiles) and their turn about Y. When the grid is rebuilt, `WorldView3D` looks for the map's
 room file. If there is one, it places the pieces, draws no tile boxes and makes the
-background black (the dark around a room). The light is the same indoors and out: at
-`WorldView3D`'s sun and ambient levels, the floor and rug of Brendan's room and the lab's roof
-and trees outside come out close to the GBA's colours. A piece may have a uniform `scale`.
+background black (the dark around a room). The room light complements the floor shading
+described below. A piece may have a uniform `scale`.
 If the room file has a `floor_shade` (an image and the floor's rectangle), `WorldView3D`
 multiplies the floor by it: contact shadows and wear baked in Blender, as the GBA draws
 shadows into its floor tiles, since the Compatibility renderer has no ambient occlusion.
@@ -421,7 +450,10 @@ blender -b --factory-startup -P tools/blender/interior/room.py -- \
 ```
 
 See `tools/blender/interior/README.md`. The pieces' textures are embedded in the GLBs;
-Godot extracts copies next to them on import, which are not committed. The stairs at the
+Godot extracts copies next to them on import, which are not committed, and shrinks them to
+256 px (`[importer_defaults]` in `godot/project.godot`). An existing checkout keeps the
+settings its extracted copies were first imported with: `git clean -fX godot/assets` and
+`make godot` re-extract them. The stairs at the
 top right of Brendan's house (walk up into them) lead to his room.
 
 ## Sound
@@ -467,7 +499,8 @@ Arguments after `--`:
 | `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
-| `--intents "hold:right,40;hold:up+b,16;interact:1;text;choose:0;wait:60;view3d"` | scripted input in order: `hold:` holds GBA buttons (a, b, l, r, start, select, up, down, left, right), the rest are intents (scripting, tests) |
+| `--generated-characters` | preview all available generated models in addition to the six default resident sprites (see `docs/character-generator.md`) |
+| `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d` and `view2d` (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |
 
@@ -541,5 +574,8 @@ tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40
   2.625): the buttons show by themselves, taps on A advance the title and intro, and the D-pad
   and B held together light both. Not tried on a real phone, and gamepads not tried at all.
 - The bridge under it is tested against the ROM (`make test`, `native/tests/rom_tests.cpp`).
+  The client's own logic that needs no Godot (`Presentation`'s tracks, the keypad icons in
+  text, intent descriptions) has tests in `client/tests` (`make client-test`); `Presentation`
+  keeps to plain C++ (`TileVec`, not `godot::Vector2`) so they can run without Godot.
 - Not done: native battle UI and the screens behind the start menu, models for
   buildings outside Littleroot, and models for NPCs outside Littleroot (they are capsules).

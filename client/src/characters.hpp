@@ -3,7 +3,7 @@
 // same look appears wherever the game uses that sprite. Sprites without a look (Pokémon,
 // item balls, dolls, the moving truck, people from later towns) stay capsules.
 //
-// Models are from Quaternius's Ultimate Animated Character Pack (CC0). Colours are set per
+// Generated models carry their own colours. Quaternius models (CC0) are tinted per
 // material in the spirit of the GBA sprites; the pack's own "Skin" is near-black in these
 // exports, so every look sets it. Heights are in tiles: the player is 1.5 (the sprite is
 // two tiles tall), adults a little taller, children shorter.
@@ -16,7 +16,7 @@
 
 namespace gba3d {
 
-/// A model file in assets/quaternius_characters, its colours by material name, its height
+/// A model path relative to assets (bare names use quaternius_characters), material tints, height
 /// in tiles, and a sideways stretch for heavier builds.
 struct CharacterLook {
     std::string model;

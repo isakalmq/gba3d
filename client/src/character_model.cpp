@@ -12,6 +12,7 @@
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
 
+#include "world_lighting.hpp"
 #include "world_view_3d.hpp"
 
 using namespace godot;
@@ -37,7 +38,10 @@ std::map<std::string, Ref<PackedScene>>* scenes = nullptr;
 Ref<PackedScene> scene(const std::string& name) {
     if (!scenes) scenes = new std::map<std::string, Ref<PackedScene>>();
     if (auto it = scenes->find(name); it != scenes->end()) return it->second;
-    String path = String(CharacterModel::Folder) + name.c_str() + ".glb";
+    // a bare name is one of the pack's models; a name with a folder is under res://assets
+    // (generated characters: "characters/generated/brendan_normal")
+    String path = name.find('/') != std::string::npos ? String("res://assets/") + name.c_str() + ".glb"
+                                                       : String(CharacterModel::Folder) + name.c_str() + ".glb";
     Ref<PackedScene> s;
     if (ResourceLoader::get_singleton()->exists(path)) s = ResourceLoader::get_singleton()->load(path);
     if (s.is_null()) UtilityFunctions::push_warning("character model ", path, " not found");
@@ -82,20 +86,32 @@ AABB mesh_bounds(Node* node, const Transform3D& parent) {
     return box;
 }
 
-void recolour(Node* node, const std::map<std::string, Color>& colours) {
+void apply_materials(Node* node, const std::map<std::string, Color>& colours, bool generated) {
     if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid()) {
         Ref<Mesh> mesh = mi->get_mesh();
         for (int i = 0; i < mesh->get_surface_count(); i++) {
             Ref<BaseMaterial3D> m = mesh->surface_get_material(i);
             if (m.is_null()) continue;
             auto c = colours.find(m->get_name().utf8().get_data());
-            if (c == colours.end()) continue;
+            if (!generated && c == colours.end()) continue;
             Ref<BaseMaterial3D> copy = m->duplicate();
-            copy->set_albedo(c->second);
+            if (c != colours.end()) copy->set_albedo(c->second);
+            if (generated) {
+                // Generated meshes bake contact shade into COLOR_0. Enable it on
+                // every surface, including Skin, so the atlas has no visible edge.
+                copy->set_flag(BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
+                copy->set_flag(BaseMaterial3D::FLAG_SRGB_VERTEX_COLOR, true);
+                // Wrap the key light around the rounded cheeks and sleeves.
+                copy->set_diffuse_mode(BaseMaterial3D::DIFFUSE_LAMBERT_WRAP);
+                copy->set_roughness(std::max(copy->get_roughness(), 0.65f));
+                copy->set_feature(BaseMaterial3D::FEATURE_RIM, true);
+                copy->set_rim(0.25f);
+                copy->set_rim_tint(0.85f);
+            }
             mi->set_surface_override_material(i, copy);
         }
     }
-    for (int i = 0; i < node->get_child_count(); i++) recolour(node->get_child(i), colours);
+    for (int i = 0; i < node->get_child_count(); i++) apply_materials(node->get_child(i), colours, generated);
 }
 
 }  // namespace
@@ -109,7 +125,7 @@ std::string CharacterModel::current_animation() const {
     return player_ ? std::string(String(player_->get_current_animation()).utf8().get_data()) : "";
 }
 
-bool CharacterModel::load(const CharacterLook& look, const std::string& mount_name) {
+bool CharacterModel::load(const CharacterLook& look, WorldLighting& lighting, const std::string& mount_name) {
     Ref<PackedScene> s = scene(look.model);
     if (s.is_null()) return false;
     if (model_) model_->queue_free();
@@ -123,7 +139,9 @@ bool CharacterModel::load(const CharacterLook& look, const std::string& mount_na
     float k = aabb.size.y > 0.01f ? look.height / aabb.size.y : 1.f;
     model_->set_scale(Vector3(k * look.width, k, k * look.width));
 
-    recolour(model_, look.colours);
+    apply_materials(model_, look.colours, look.model.starts_with("characters/generated/"));
+    // WorldLighting preserves generated materials with baked vertex colours.
+    lighting.shade(model_, true);
     player_ = find_first<AnimationPlayer>(model_);
     if (player_) {
         for (const char* anim : {"Idle", "Walk", "Run"})
@@ -144,6 +162,7 @@ bool CharacterModel::load(const CharacterLook& look, const std::string& mount_na
     mount_ = nullptr;
     wheels_[0] = wheels_[1] = nullptr;
     if (!mount_name.empty()) mount(mount_name);
+    if (mount_) lighting.shade(mount_);
     return true;
 }
 
@@ -210,7 +229,8 @@ void CharacterModel::update_from(const Presentation::Track& t, double frame, dou
     set_rotation(Vector3(0, yaw_, 0));
     if (mount_) {
         // seated (see mount()); the wheels roll as far as the character moved
-        Vector2 at = t.at(frame);
+        TileVec tile = t.at(frame);
+        Vector2 at(tile.x, tile.y);
         float moved = last_at_set_ ? (at - last_at_).length() : 0.f;
         last_at_ = at;
         last_at_set_ = true;

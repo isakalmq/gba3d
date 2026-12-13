@@ -3,6 +3,7 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <optional>
 #include <string_view>
 
 #include <godot_cpp/classes/engine.hpp>
@@ -15,6 +16,8 @@
 #include "game_data.hpp"
 #include "gbahost.h"
 #include "intents.hpp"
+#include "objects.hpp"
+#include "tiles.hpp"
 
 using namespace godot;
 
@@ -28,10 +31,31 @@ const emerald::Heights& game_heights() {
     return heights;
 }
 
-std::vector<uint8_t> read_file(const std::string& path) {
+std::optional<std::vector<uint8_t>> read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
-    if (!f) throw std::runtime_error("can't read " + path);
-    return {std::istreambuf_iterator<char>(f), {}};
+    if (!f) return std::nullopt;
+    std::vector<uint8_t> bytes{std::istreambuf_iterator<char>(f), {}};
+    if (f.bad()) return std::nullopt;
+    return bytes;
+}
+
+/// Write the whole file or leave the old one: the bytes go to a file beside it first.
+bool write_file(const std::string& path, const std::vector<uint8_t>& bytes) {
+    std::string tmp = path + ".tmp";
+    {
+        std::ofstream f(tmp, std::ios::binary | std::ios::trunc);
+        f.write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        f.close();
+        if (!f) {
+            std::error_code ec;
+            std::filesystem::remove(tmp, ec);
+            return false;
+        }
+    }
+    std::error_code ec;
+    std::filesystem::rename(tmp, path, ec);
+    if (ec) std::filesystem::remove(tmp, ec);
+    return !ec;
 }
 
 }  // namespace
@@ -54,33 +78,41 @@ const emerald::Data& GameSession::data() const { return game_data(); }
 const emerald::Heights& GameSession::heights() { return game_heights(); }
 
 std::string GameSession::open(const std::string& rom, const std::string& save, const std::string& state) {
-    try {
-        if (gh_color_bits() != 32) return "libmgba must be built with 32-bit color";
-        gh_ = gh_open(rom.c_str(), save.empty() ? nullptr : save.c_str());
-        if (!gh_) return "could not open ROM " + rom;
-        core_ = std::make_unique<emerald::MgbaCore>(gh_);
-        host_ = std::make_unique<emerald::Host>(*core_, game_data());
-        state_path = state.empty() ? std::filesystem::path(rom).replace_extension(".ss1").string() : state;
-        if (!state.empty() && std::filesystem::exists(state)) load_state(state);
-        presentation_.reset(snapshot());
-        windows = WindowStyles::load(game_data().game_code);
-        audio.start(this, gh_);
-        return "";
-    } catch (const std::exception& e) {
+    // Nothing here throws (the web build can't catch exceptions): each step says what failed.
+    auto close = [&](std::string why) {
         host_.reset();
         core_.reset();
         if (gh_) gh_close(gh_);
         gh_ = nullptr;
-        return e.what();
-    }
+        return why;
+    };
+    if (gh_color_bits() != 32) return "libmgba must be built with 32-bit color";
+    // Parse the compiled-in game data now, the only parsing that may throw (make test runs
+    // it), so it happens at startup rather than the first time a view needs it.
+    emerald::Tiles::of(game_data());
+    emerald::ObjectMap::of(game_data());
+    game_heights();
+    gh_ = gh_open(rom.c_str(), save.empty() ? nullptr : save.c_str());
+    if (!gh_) return save.empty() ? "could not open ROM " + rom : "could not open ROM " + rom + " with save " + save;
+    core_ = std::make_unique<emerald::MgbaCore>(gh_);
+    host_ = std::make_unique<emerald::Host>(*core_, game_data());
+    if (!host_->error().empty()) return close(host_->error());
+    std::error_code ec;
+    state_path = state.empty() ? std::filesystem::path(rom).replace_extension(".ss1").string() : state;
+    if (!state.empty() && std::filesystem::exists(state, ec))
+        if (auto err = load_state(state); !err.empty()) return close(err);
+    presentation_.reset(snapshot());
+    windows = WindowStyles::load(game_data().game_code);
+    audio.start(this, gh_);
+    return "";
 }
 
-void GameSession::load_state(const std::string& path) {
+std::string GameSession::load_state(const std::string& path) {
     auto bytes = read_file(path);
-    if (bytes.size() != gh_state_size(gh_) || !gh_load_state(gh_, bytes.data()))
-        throw std::runtime_error("could not load state " + path);
-    host_->reset("state_loaded");
+    if (!bytes || bytes->size() != gh_state_size(gh_) || !gh_load_state(gh_, bytes->data()))
+        return "could not load state " + path;
     audio.clear();
+    return host_->reset("state_loaded");
 }
 
 double GameSession::render_frame() const {
@@ -104,23 +136,20 @@ void GameSession::add_event(std::string e) {
 void GameSession::_physics_process(double) {
     if (!host_ || !error_.empty()) return;
     uint32_t raw = input.held(get_window()->has_focus());
-    // An exception must not leave this callback: Godot can't unwind through it and would
-    // abort. The bridge throws on a read it can't make (MemoryError) or data it lacks; the
+    // The bridge doesn't throw: a read it can't make ends the frame with an error, and the
     // game can't go on from there, so stop stepping and let the client say why.
-    try {
-        for (int i = 0; i < speed; i++) {
-            auto r = host_->step(raw);
-            stepped_ = true;
-            presentation_.update(*r.snapshot);
-            for (const auto& e : r.events)
-                if (e.kind != "player_step") add_event(intents::describe(e));
+    for (int i = 0; i < speed; i++) {
+        auto r = host_->step(raw);
+        if (!r.error.empty()) {
+            fail(r.error);
+            return;
         }
-        audio.pump(speed == 1);
-    } catch (const std::exception& e) {
-        fail(e.what());
-    } catch (...) {
-        fail("unknown error");
+        stepped_ = true;
+        presentation_.update(*r.snapshot);
+        for (const auto& e : r.events)
+            if (e.kind != "player_step") add_event(intents::describe(e));
     }
+    audio.pump(speed == 1);
 }
 
 void GameSession::fail(const std::string& what) {
@@ -157,6 +186,7 @@ void GameSession::_unhandled_input(const Ref<InputEvent>& event) {
     if (!host_ || !error_.empty() || k.is_null() || !k->is_pressed() || k->is_echo()) return;
     Key key = k->get_physical_keycode();
     std::string name = std::filesystem::path(state_path).filename().string();
+    std::error_code ec;
     if (key == KEY_SPACE) submit(emerald::Intent::advance_text());
     else if (key >= KEY_0 && key <= KEY_9) submit(emerald::Intent::choose(key - KEY_0));
     else if (key == KEY_TAB) speed = speed == 1 ? 4 : 1;
@@ -166,14 +196,12 @@ void GameSession::_unhandled_input(const Ref<InputEvent>& event) {
     }
     else if (key == KEY_F5 && !state_path.empty()) {
         std::vector<uint8_t> buf(gh_state_size(gh_));
-        if (!gh_save_state(gh_, buf.data())) return;
-        std::ofstream(state_path, std::ios::binary).write(reinterpret_cast<const char*>(buf.data()), buf.size());
-        add_event("saved state " + name);
-    } else if (key == KEY_F9 && std::filesystem::exists(state_path)) {
-        try {
-            load_state(state_path);
-        } catch (const std::exception& e) {
-            add_event(e.what());
+        if (!gh_save_state(gh_, buf.data())) add_event("could not save state");
+        else if (!write_file(state_path, buf)) add_event("could not write state " + name);
+        else add_event("saved state " + name);
+    } else if (key == KEY_F9 && std::filesystem::exists(state_path, ec)) {
+        if (auto err = load_state(state_path); !err.empty()) {
+            add_event(err);
             return;
         }
         presentation_.reset(snapshot());

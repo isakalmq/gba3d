@@ -26,7 +26,7 @@ std::vector<uint8_t> encode(const std::string& text, const Data& d) {
     std::vector<uint8_t> out;
     for (char ch : text) {
         int code = -1;
-        for (auto& [c, s] : d.charmap)
+        for (auto& [c, s] : d.charset.chars)
             if (s == std::string(1, ch) && c < 0x100 && (code < 0 || c < code)) code = c;
         REQUIRE_MESSAGE(code >= 0, "no code for '" << ch << "'");
         out.push_back(static_cast<uint8_t>(code));
@@ -48,11 +48,11 @@ MapGrid ledge_grid(const std::vector<std::string>& rows) {
         {'a', "MB_JUMP_SOUTHEAST"}, {'b', "MB_JUMP_NORTHEAST"}, {'c', "MB_JUMP_NORTHWEST"}, {'d', "MB_JUMP_SOUTHWEST"},
         {'#', "MB_NORMAL"},         {'.', "MB_NORMAL"},
     };
-    int h = static_cast<int>(rows.size()), w = static_cast<int>(rows[0].size()), O = G::MapOffset;
+    int h = static_cast<int>(rows.size()), w = static_cast<int>(rows[0].size()), O = gen3::MapOffset;
     MapGrid g;
     g.width = w + 2 * O + 1;
     g.height = h + 2 * O;
-    g.blocks.assign(static_cast<size_t>(g.width * g.height), G::GridUndefined);
+    g.blocks.assign(static_cast<size_t>(g.width * g.height), gen3::GridUndefined);
     g.behaviors.assign(g.blocks.size(), 0);
     g.data = &d;
     for (int y = 0; y < h; y++)
@@ -99,10 +99,10 @@ MapGrid metatile_grid(const std::vector<std::string>& rows) {
         ids.emplace_back();
         for (std::string id; in >> id;) ids.back().push_back(std::stoi(id, nullptr, 16));
     }
-    int O = G::MapOffset, h = static_cast<int>(ids.size()), w = static_cast<int>(ids[0].size());
+    int O = gen3::MapOffset, h = static_cast<int>(ids.size()), w = static_cast<int>(ids[0].size());
     g.width = w + 2 * O + 1;
     g.height = h + 2 * O;
-    g.blocks.assign(static_cast<size_t>(g.width * g.height), G::GridUndefined);
+    g.blocks.assign(static_cast<size_t>(g.width * g.height), gen3::GridUndefined);
     g.behaviors.assign(g.blocks.size(), 0);
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
@@ -159,8 +159,26 @@ TEST_CASE("text decodes with its control codes") {
     raw.pop_back();   // EOS
     for (uint8_t b : {0xFC, 0x01, 0x02, 0xFB}) raw.push_back(b);   // a colour, then a new page
     for (uint8_t b : encode("Bye", d)) raw.push_back(b);
-    CHECK(decode_text(raw.data(), raw.size(), d.charmap) == "Hi PROF.\n\nBye");
-    CHECK(decode_text(raw.data(), raw.size(), d.charmap, 2) == "Hi");
+    CHECK(decode_text(raw.data(), raw.size(), d.charset) == "Hi PROF.\n\nBye");
+    CHECK(decode_text(raw.data(), raw.size(), d.charset, 2) == "Hi");
+}
+
+TEST_CASE("text keeps the keypad icons") {
+    // gText_PickNextCancel (src/strings.c): "{DPAD_UPDOWN}PICK {A_BUTTON}NEXT {B_BUTTON}CANCEL",
+    // DPAD_UPDOWN = F8 0A, A_BUTTON = F8 00, B_BUTTON = F8 01 (charmap.txt)
+    const Data& d = bpee();
+    std::vector<uint8_t> raw = {0xF8, 0x0A};
+    auto add = [&](const std::string& s) {
+        auto e = encode(s, d);
+        raw.insert(raw.end(), e.begin(), e.end() - 1);   // without EOS
+    };
+    add("PICK ");
+    raw.insert(raw.end(), {0xF8, 0x00});
+    add("NEXT ");
+    raw.insert(raw.end(), {0xF8, 0x01});
+    add("CANCEL");
+    raw.push_back(0xFF);
+    CHECK(decode_text(raw.data(), raw.size(), d.charset) == "{DPAD_UPDOWN}PICK {A_BUTTON}NEXT {B_BUTTON}CANCEL");
 }
 
 TEST_CASE("ledge shapes turn with the ledge") {
@@ -223,7 +241,7 @@ TEST_CASE("the tile table gives behaviors their classes by the game's names") {
 
 TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
     const ObjectMap& objects = ObjectMap::of(bpee());
-    for (const char* t : {"tree", "flowers", "sign", "house.littleroot", "lab.birch", "house.oldale", "pokemon_center", "poke_mart"}) {
+    for (const char* t : {"tree", "flowers", "sign", "house.littleroot", "lab.birch", "house.oldale", "house.petalburg", "pokemon_center", "poke_mart"}) {
         CAPTURE(t);
         REQUIRE(objects.type(t));
         CHECK(objects.type(t)->model);
@@ -265,7 +283,7 @@ TEST_CASE("objects are found by their whole block of metatiles; a part alone is 
     CHECK(canopy->fragment);
     // the tiles the Pokémon Center covers aren't objects of their own
     for (const auto& o : found) CHECK_FALSE((o.x < 4 && o.y < 4 && &o != pc));
-    CHECK(*objects.part(g, G::MapOffset + 1, G::MapOffset + 1) == "pokemon_center");
+    CHECK(*objects.part(g, gen3::MapOffset + 1, gen3::MapOffset + 1) == "pokemon_center");
 }
 
 TEST_CASE("a location override draws another type, at one map or one place on it") {

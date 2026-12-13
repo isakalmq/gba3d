@@ -120,6 +120,25 @@ last snapshot stands (with the new frame number). After 30 unfinished frames in 
 host reads anyway, so a game that never looks finished can't freeze the client.
 `native/tests/core_tests.cpp` checks the mGBA timing this relies on with a tiny hand-assembled ROM.
 
+### Errors are values
+
+Nothing between a frame and its snapshot throws, because the web build can't catch C++
+exceptions (a throw aborts the page; [web.md](web.md)). A read the memory can't serve (an
+address outside the regions it has) gives zeros and is kept as `Memory::error()`; the host
+checks it once a frame, drops a snapshot read with a failed read in it, and stops: every
+later `step()` returns the last good snapshot with `FrameResult::error` set, and
+`Host::error()` says why. The same goes for starting: the wrong game (the ROM's game code
+against the data's), or a memory region mGBA lacks, is `Host::error()` before the first
+frame. `Host::reset()` after loading a savestate returns the error, if the state can't be read.
+The client shows the error and stops stepping. `gh_open` returns NULL (a missing ROM, a save
+it can't open), and the client's own file reading (savestates, window styles, room files)
+returns errors too.
+
+The parsers of the compiled-in game data (`Data::parse`, `Heights`, `Tiles`, `ObjectMap`) and
+the name lookups (`Data::symbol`, `constant`...) still throw on what they can't read, but
+only ever run on the data built into the library, which `make test` parses; the code that
+runs each frame reads the fields resolved at startup (`Data::symbols`, `sizes`, `consts`).
+
 ## Modes
 
 Every snapshot has exactly one mode. It decides which intents are accepted, and a
@@ -141,11 +160,13 @@ intent (`aborted: user_input`).
 ## Dialogue text
 
 `Snapshot::text` is the field message box (window 0's text printer reading `gStringVar4`):
-`Full` is the whole message, `Shown` what has been printed so far, so it grows a character
+`full` is the whole message, `shown` what has been printed so far, so it grows a character
 at a time as the game prints. Page prompts (`\p`) decode as a blank line and scroll prompts
-(`\l`) as a newline. `Waiting` is set while the printer stops for A/B at a prompt
+(`\l`) as a newline. A keypad icon (`F8 xx`, such as the A button in "{A_BUTTON}NEXT") decodes
+as its name in braces, `{A_BUTTON}`, from `keypad_icons` in `bpee.json`; the client draws it
+as a button. `waiting` is set while the printer stops for A/B at a prompt
 (`RENDER_STATE_WAIT`, `_CLEAR` or `_SCROLL_START`), when the game shows its down arrow.
-`Text.Box()` is what the message box holds at that moment: the last two lines of the
+`TextInfo::box()` is what the message box holds at that moment: the last two lines of the
 current page, which is what a client draws in place of the GBA's box.
 
 The text stays in the snapshot for as long as the box is on the GBA screen, not just while
@@ -261,7 +282,7 @@ menu closes.
 Coming back from such a screen, the game rebuilds the field (`CB2_ReturnToFieldWithOpenMenu`,
 `TRANSITION`), redraws the menu, and fades in with it already open
 (`Task_WaitForFadeShowStartMenu`). The snapshot carries the start menu through that fade-in
-(mode `TRANSITION`, `Menu.Kind` "start"), so a client can draw it under the fade and it
+(mode `TRANSITION`, `MenuInfo::kind` "start"), so a client can draw it under the fade and it
 doesn't blink out and back in once the fade ends.
 
 ## Intents and how they end
@@ -372,7 +393,7 @@ from the decomp's map data and scripts):
 2. Mode heuristics in scripted cutscenes, e.g. whether any field effect leaves controls
    locked with no script running for a long time. (The tests' route plays through the
    intro's cutscenes by watching the mode, which is weak evidence that they hold.)
-3. That walking across a connection really leaves a frame unfinished, as the fake does.
+3. That walking across a connection really leaves a frame unfinished.
    The real-ROM test only checks that no snapshot is half loaded, not that a frame was held.
 4. Maps with weather that tints the palettes (rain, fog, …) fade in through the weather
    code rather than `gPaletteFade`, so `fade` reads 0 there while the GBA screen is

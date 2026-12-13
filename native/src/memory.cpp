@@ -15,31 +15,33 @@ static std::string hex8(uint32_t v) {
     return buf;
 }
 
-void Memory::read_or_throw(uint32_t address, void* dst, size_t n) {
-    if (!read(address, dst, n)) throw MemoryError("can't read " + std::to_string(n) + " bytes at " + hex8(address));
+void Memory::read_checked(uint32_t address, void* dst, size_t n) {
+    if (read(address, dst, n)) return;
+    std::memset(dst, 0, n);
+    fail("can't read " + std::to_string(n) + " bytes at " + hex8(address));
 }
 
 std::vector<uint8_t> Memory::bytes(uint32_t address, size_t n) {
     std::vector<uint8_t> out(n);
-    if (n) read_or_throw(address, out.data(), n);
+    if (n) read_checked(address, out.data(), n);
     return out;
 }
 
 uint8_t Memory::u8(uint32_t address) {
     uint8_t v;
-    read_or_throw(address, &v, 1);
+    read_checked(address, &v, 1);
     return v;
 }
 
 uint16_t Memory::u16(uint32_t address) {
     uint8_t b[2];
-    read_or_throw(address, b, 2);
+    read_checked(address, b, 2);
     return static_cast<uint16_t>(b[0] | b[1] << 8);
 }
 
 uint32_t Memory::u32(uint32_t address) {
     uint8_t b[4];
-    read_or_throw(address, b, 4);
+    read_checked(address, b, 4);
     return static_cast<uint32_t>(b[0]) | static_cast<uint32_t>(b[1]) << 8 | static_cast<uint32_t>(b[2]) << 16 |
            static_cast<uint32_t>(b[3]) << 24;
 }
@@ -47,14 +49,14 @@ uint32_t Memory::u32(uint32_t address) {
 // -- libmgba ----------------------------------------------------------------------------
 
 MgbaCore::MgbaCore(::gh* h) : h_(h) {
-    if (gh_color_bits() != 32) throw std::runtime_error("libmgba must be built with 32-bit color");
+    if (gh_color_bits() != 32) fail("libmgba must be built with 32-bit color");
     ewram_ = map("wram");
     iwram_ = map("iwram");
     rom_ = map("cart0");
     size_t io_size = 0;
     auto* io = static_cast<const uint8_t*>(gh_io(h_, &io_size));   // the I/O registers as last written
-    if (!io) throw std::runtime_error("I/O registers not available");
-    io_ = {io, io_size, 0x04000000};
+    if (io) io_ = {io, io_size, 0x04000000};
+    else fail("I/O registers not available");
     palette_ = map("palette");
     vram_ = map("vram");
     oam_ = map("oam");
@@ -64,7 +66,10 @@ MgbaCore::Block MgbaCore::map(const char* name) {
     size_t size = 0;
     uint32_t start = 0;
     auto* p = static_cast<const uint8_t*>(gh_block(h_, name, &size, &start));
-    if (!p) throw std::runtime_error(std::string("memory block ") + name + " not available");
+    if (!p || size == 0) {
+        fail(std::string("memory block ") + name + " not available");
+        return {};
+    }
     return {p, size, start};
 }
 
@@ -80,6 +85,7 @@ bool MgbaCore::read(uint32_t address, void* dst, size_t n) {
         case 0x08: case 0x09: case 0x0A: case 0x0B: case 0x0C: case 0x0D: b = &rom_; break;
         default: return false;
     }
+    if (!b->ptr) return false;
     size_t off = (address - b->start) % b->size;   // folds mirrors (ROM wait states, WRAM)
     if (off + n > b->size) return false;
     std::memcpy(dst, b->ptr + off, n);

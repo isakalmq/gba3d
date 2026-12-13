@@ -39,3 +39,13 @@ common/max_physics_steps_per_frame=8
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
 textures/canvas_textures/default_texture_filter=0
+
+[importer_defaults]
+
+; Textures Godot extracts from our GLBs (furniture, buildings, trees) get these settings when
+; they are first imported. At most 256 px: a model covers a tile or a few on screen, and the
+; 1024 px textures they come with tripled the download (docs/web.md). Textures with a committed
+; .import file keep their own settings.
+texture={
+"process/size_limit": 256
+}

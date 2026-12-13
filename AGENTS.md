@@ -22,6 +22,7 @@ make client                    # godot/bin/libgba3d_client.so: the client, with 
 make godot GODOT=godot         # import assets and register the extension; rerun after pulling
 godot --path godot -- --rom build/emerald.gba --save emerald.sav
 make test                      # the bridge tests (build/native/tests/bridge_tests); TEST_ARGS= passes doctest options
+make client-test               # the client's tests that need no Godot (client/tests: Presentation, text icons)
 ```
 
 In a fresh cloud container, `tools/setup_cloud.sh --build` installs all of this (Godot, Blender,
