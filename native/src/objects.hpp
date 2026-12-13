@@ -32,6 +32,7 @@ struct ObjectModel {
     std::optional<std::pair<int, int>> ground_cell;
     float scale = 1, scale_jitter = 0;   // jitter: up to half of it more or less, per object
     float nudge = 0;                      // up to half of it left or right, per object
+    bool connected = false;              // a kit with pieces chosen by cardinal neighbours
     bool random_turn = false;             // turned at random (round things); else facing south
 
     std::pair<int, int> ground(int width, int height) const;
@@ -61,6 +62,10 @@ struct ObjectInstance {
     /// at all (ObjectType::hide_fragments).
     bool fragment = false;
     std::string mapped;   // the type the game's table gives it, before overrides
+
+    // Tile edges joined to adjacent objects of the same type, counterclockwise from east.
+    enum Edge { East = 1, North = 2, West = 4, South = 8 };
+    unsigned connections = 0;
 
     bool covers(int tx, int ty) const { return tx >= x && ty >= y && tx < x + width && ty < y + height; }
     bool operator==(const ObjectInstance&) const = default;
@@ -116,7 +121,7 @@ private:
     std::unordered_map<std::string, ObjectType> types_;
     std::vector<Pattern> patterns_;
     /// tileset -> metatile id -> type: single tiles, then pattern parts (parts_)
-    std::unordered_map<std::string, std::unordered_map<int, std::string>> tiles_, parts_;
+    std::unordered_map<std::string, std::unordered_map<int, std::string>> tiles_, parts_, connection_limits_;
     std::vector<Override> overrides_;
     int metatiles_in_primary_ = 0;
 

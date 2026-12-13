@@ -9,6 +9,18 @@
    "label": "Flower bed",
    "model": {"props": ["overworld/flowers"], "scale_jitter": 0.1, "turn": "random"}
   },
+  "planter": {
+   "label": "Garden planters",
+   "model": {"props": ["overworld/planter"]}
+  },
+  "hedge": {
+   "label": "Hedge",
+   "model": {"props": ["overworld/hedge"], "connected": true}
+  },
+  "fence": {
+   "label": "Fence",
+   "model": {"props": ["overworld/fence"], "connected": true}
+  },
   "sign": {
    "label": "Sign",
    "model": {"props": ["overworld/sign"]}
@@ -33,9 +45,21 @@
    "label": "Small Petalburg house",
    "model": {"scene": "overworld/petalburg_house", "at": [2.0, 2.5]}
   },
+  "house.petalburg.wide": {
+   "label": "Wide Petalburg house",
+   "model": {"scene": "overworld/petalburg_house_wide", "at": [2.5, 2.5]}
+  },
   "house.oldale": {
    "label": "Oldale house",
    "model": {"scene": "overworld/oldale_house", "at": [2.0, 2.5]}
+  },
+  "gym": {
+   "label": "Gym",
+   "model": {"scene": "overworld/gym", "at": [3.0, 3.0], "ground": [3, 4]}
+  },
+  "gym_sign": {
+   "label": "Gym sign",
+   "model": {"props": ["overworld/gym_sign"], "at": [0.5, 1.5]}
   },
   "pokemon_center": {
    "label": "Pokémon Center",

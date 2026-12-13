@@ -41,7 +41,7 @@ nobody has named yet. So green crates are what still needs a model, and white on
 still needs naming. A lone part of a known object (a fragment) is green too.
 
 **`native/data/objects_<game>.json`** maps a game's metatiles to those types. Emerald's is
-`objects_bpee.json`. It has three parts:
+`objects_bpee.json`. It supports the following entries:
 
 - **`patterns`**: an object of several tiles, found where its whole block of metatiles is.
   `rows` go top first, with cells separated by spaces. A cell is one of:
@@ -62,6 +62,9 @@ still needs naming. A lone part of a known object (a fragment) is green too.
   ```
 - **`tiles`**: objects of one tile, mapped as tileset → metatile id → type. A blocked tile
   with that metatile is one.
+- **`connection_limits`** optionally restricts which edges of a single-tile object can join
+  its neighbours. Use tileset → metatile id → allowed directions. General `0x140` uses
+  `"NS"` to keep the parallel fences on Route 123 separate. By default all sides can join.
 - **`overrides`**: location-based. Each override is
   `{"map": "RUSTBORO_CITY", "at": [12, 5], "type": "pokemon_center", "use": "pokemon_center.rustboro"}`:
   - `map` is a map name, without `MAP_`;
@@ -73,6 +76,39 @@ still needs naming. A lone part of a known object (a fragment) is green too.
   whole map. The type in `use` is a type of its own in the catalogue, usually a dotted
   variant such as `lamppost.rustboro`. Until it has a model it is a crate, like any other
   type.
+
+## Trees behind hedges
+
+A tree stands on a left and right trunk pair. In staggered rows the General
+tileset uses `0x1f3` on the left and `0x1f2` on the right, sometimes alongside
+other trunk halves. Behind Wally’s house, the lower few pixels of the trees
+also show the hedge. The Petalburg patterns match those pairs under the
+`0x1d4 0x1d5` canopy. The hedge itself starts on the next row.
+
+## Connected fences and hedges
+
+The shared `fence` type selects Verdanturf’s white fence kit. Map a new built fence
+or railing to `"fence"` in `tiles`. Keep hedges and shrubs separate. The usual
+location overrides can replace the default for a map or an individual placement.
+
+The independent `hedge` type selects Petalburg’s clipped hedge kit. Use it for
+blocked sections of continuous garden hedges. Leave isolated shrubs, tree tiles
+and the walkable top edges of hedges out of this mapping. Petalburg’s vertical
+sections (`0x24c`, `0x266`) and south end (`0x254`) have direction limits so
+the parallel rows beside the Gym stay separate. Only the row by the sign turns.
+
+A pattern for a connected kit places one piece per cell in its rectangle.
+Use exact rows for continuous runs hidden by other objects. In Petalburg the
+corners on both sides of a roof identify the hedge behind the house. The
+same roof tiles without the corners still draw just the house.
+
+With `"connected": true` on a prop model, each single-tile placement joins adjacent
+placements of the same type after overrides, provided both edges allow the join.
+Only placed objects count, so walkable gaps stay open. Each kit is centred on the
+tile without jitter and has six named meshes. Model `single` with both ends closed,
+`end` facing east, `straight` east–west, `corner` east–north, `tee` east–north–west
+and `cross` in all four directions. The view rotates each piece to fit and batches
+instances by mesh. Keep matching rail profiles at the tile boundaries.
 
 ## Finding objects
 

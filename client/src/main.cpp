@@ -300,12 +300,33 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     hide_minimap_ = !args.contains("minimap");
     session_->debug_overlays = args.contains("debug");
     session_->audio.muted = args.contains("mute");
-    set_portrait(!args.contains("landscape"));
+    portrait_ = !args.contains("landscape");
+    if (args.contains("fullscreen-gameplay")) toggle_fullscreen_gameplay();
+    else {
+        windowed_gameplay_ = args.contains("gameplay");
+        set_portrait(portrait_);
+    }
     set_view(!args.contains("2d"));
 }
 
-void Gba3dMain::set_portrait(bool portrait) {
-    portrait_ = portrait;
+static bool desktop_window() {
+    return DisplayServer::get_singleton()->get_name() != "headless" && !OS::get_singleton()->has_feature("web");
+}
+
+void Gba3dMain::toggle_fullscreen_gameplay() {
+    fullscreen_gameplay_ = !fullscreen_gameplay_;
+    if (desktop_window()) {
+        Window* window = get_window();
+        if (fullscreen_gameplay_) previous_mode_ = window->get_mode();
+        window->set_mode(fullscreen_gameplay_ ? Window::MODE_FULLSCREEN : previous_mode_);
+    }
+    set_portrait(portrait_);
+}
+
+void Gba3dMain::set_portrait(bool requested) {
+    portrait_ = requested;
+    const bool portrait = requested && !gameplay();
+    side_->set_visible(!gameplay() && (!touch_->active() || portrait));
     root_->set_vertical(portrait);
     hud_->set_visible(!portrait && session_->debug_overlays);
     side_->set_h_size_flags(portrait ? Control::SIZE_EXPAND_FILL : Control::SIZE_FILL);
@@ -320,7 +341,7 @@ void Gba3dMain::set_portrait(bool portrait) {
         root_->set_offset(SIDE_RIGHT, 0);
     }
     // a desktop window takes the layout's shape (a browser's canvas is the page's)
-    if (DisplayServer::get_singleton()->get_name() != "headless" && !OS::get_singleton()->has_feature("web")) {
+    if (!gameplay() && get_window()->get_mode() == Window::MODE_WINDOWED && desktop_window()) {
         Window* win = get_window();
         Vector2i size = win->get_size();
         if (portrait && size.x > size.y) win->set_size(Vector2i(540, 720));
@@ -376,7 +397,13 @@ void Gba3dMain::_unhandled_input(const Ref<InputEvent>& event) {
     switch (k->get_physical_keycode()) {
         case KEY_F3: set_view(!use3d_); break;
         case KEY_F2: hide_minimap_ = !hide_minimap_; break;
-        case KEY_F4: set_portrait(!portrait_); break;
+        case KEY_F11: toggle_fullscreen_gameplay(); break;
+        case KEY_F4:
+            if (!fullscreen_gameplay_) {
+                windowed_gameplay_ = false;
+                set_portrait(!portrait_);
+            }
+            break;
         case KEY_F1: set_debug(!session_->debug_overlays); break;
         default: return;
     }
@@ -387,11 +414,11 @@ void Gba3dMain::layout_touch() {
     bool touch = touch_->active();
     Vector2 win = get_viewport()->get_visible_rect().size;
     // a phone held upright gets the portrait layout, turned sideways the landscape one
-    if (touch && (win.y > win.x) != portrait_) set_portrait(win.y > win.x);
+    if (!gameplay() && touch && (win.y > win.x) != portrait_) set_portrait(win.y > win.x);
     // landscape: the stage alone, the buttons over it (the GBA screen still covers the stage
     // in battles and menus)
-    side_->set_visible(!touch || portrait_);
-    if (touch && portrait_) {
+    side_->set_visible(!gameplay() && (!touch || portrait_));
+    if (!gameplay() && touch && portrait_) {
         float used = stage_->get_custom_minimum_size().y + gba_->get_custom_minimum_size().y;
         root_->set_offset(SIDE_BOTTOM, used - win.y);
         touch_->set_area(Rect2(0, used, win.x, win.y - used), true);
@@ -435,7 +462,7 @@ void Gba3dMain::_process(double) {
     layout_touch();
     // portrait: the view and the GBA screen are the same height (3:2, like the GBA screen), in
     // a 3:4 column that a wider window (a browser on a desktop) shows centred
-    if (portrait_) {
+    if (!gameplay() && portrait_) {
         Vector2 win = get_viewport()->get_visible_rect().size;
         float w = std::min(win.x, win.y * 0.75f), margin = std::floor((win.x - w) / 2);
         root_->set_offset(SIDE_LEFT, margin);
@@ -452,7 +479,7 @@ void Gba3dMain::_process(double) {
     backdrop_->set_visible(screen);
     if (screen && big_screen_->get_texture().is_null()) big_screen_->set_texture(session_->screen());
     // in 2D the map is the view itself; the touch buttons over the 3D view in landscape need its corner
-    bool no_minimap = hide_minimap_ || (touch_->active() && !portrait_);
+    bool no_minimap = hide_minimap_ || (touch_->active() && (gameplay() || !portrait_));
     map_->set_visible(!screen && !(use3d_ && no_minimap));
     fade_->set_visible(s.fade.amount > 0 && !screen);
     fade_->set_color(Color(s.fade.r / 255.f, s.fade.g / 255.f, s.fade.b / 255.f, s.fade.amount));
