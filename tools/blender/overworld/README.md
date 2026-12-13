@@ -10,12 +10,17 @@ tiles as geometry.
 ```
 tree.py       the General tileset's round tree               -> godot/assets/overworld/tree.glb
 flowers.py    a flower bed tile (metatile 0x004)             -> godot/assets/overworld/flowers.glb
+planter.py    two planted troughs (General 0x007)            -> godot/assets/overworld/planter.glb
+hedge.py      Petalburg’s clipped garden hedge              -> godot/assets/overworld/hedge.glb
+fence.py      Verdanturf’s white fence, six joining pieces    -> godot/assets/overworld/fence.glb
 sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
+gym.py        town gym and sign (--variant gym|gym_sign)    -> godot/assets/overworld/gym.glb, gym_sign.glb
 birch_lab.py  Professor Birch's lab, Littleroot's 7x5 block  -> godot/assets/littleroot/birch_lab.glb
 poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 blocks (--variant pokemon_center|poke_mart)
                                                              -> godot/assets/overworld/pokemon_center.glb, poke_mart.glb
 oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
-petalburg_house.py Petalburg City’s small 4x4 house          -> godot/assets/overworld/petalburg_house.glb
+petalburg_house.py both sizes of Petalburg house (--variant petalburg_house|petalburg_house_wide)
+                                                             -> godot/assets/overworld/petalburg_house.glb, petalburg_house_wide.glb
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
 stairs.py     a tile of the stone stairs cut into cliffs (0x0AF, 0x0CF) -> godot/assets/overworld/stairs.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
@@ -37,22 +42,67 @@ World3D's direction and a sky, so an unshaded horizontal surface comes out at ab
 sRGB colour. `--grid X,Y` lines the tiles up with the piece's own: `0,0` for a one-tile
 piece, `0,0.5` for the lab, `0.5,-0.15` for a tree.
 
+## Architectural style
+
+Follow the [building workflow](../../../.claude/skills/model-building/SKILL.md) for placement, export and review.
+
+Aim for a soft, colourful town where houses, shops and landmarks look built to the
+same scale. Keep each building's distinctive silhouette and colours from the original
+map. Judge detail by how it reads from the game camera. Use the building budget
+below for new work. Petalburg’s two house sizes share the same door and window
+proportions, board spacing and roof pitch. The wider house adds a window and two
+columns of shingles per slope.
+
+- **Edges.** Round exposed corners so they catch a narrow highlight. Use similar
+  bevel widths on matching trim across buildings. Start with a bevel of 0.012
+  tile for small trim. Use one segment for repeated roof details. Give larger forms softer edges.
+- **Roofs.** Give eaves a visible thickness and keep it consistent across similar
+  roofs. Use broad, evenly spaced shingle courses on tiled houses. Check the side
+  view for gaps and ridge caps hanging below the tiles. Keep smooth landmark roofs
+  recognisable with a rounded lip and a few clear seams.
+- **Openings.** Align the doorway with the map's entrance tile. For a small house,
+  start with a door roughly one tile wide and two high. Compare sill heights,
+  window proportions and frame widths with neighbouring houses. Keep doors and
+  windows nearly flush with the wall.
+- **Palette.** Reuse warm wall and wood tones, cool blue glass and muted slate
+  trim. Reserve stronger colours for roofs, doors and signs. Preserve the red
+  Center and blue Mart roofs so players can identify them at a glance.
+- **Overhangs.** Let the roof cast a soft shadow onto the upper wall. Check that
+  doors and signs remain legible in shade. Avoid painting a dark stripe into
+  the wall material, which would double the shadow under directional light.
+- **Surfaces.** Start with solid, mostly matte colours. Keep any texture broad
+  and low contrast. Remove grain, wear and tiny seams that shimmer or compete
+  with characters at gameplay zoom.
+
+Review the front and side with the player visible in the outdoor preview above.
+Then check the building beside its neighbours in Godot at the same zoom and
+lighting. Simplify details that disappear at that distance and spend geometry
+on the silhouette, entrances and roof edges first.
+
 ## How the game places them
 
-Not with a room file: `World3D` dresses the features `MapFeatures` finds in the map grid
-(`docs/godot-client.md`, "Nature props" and "Buildings").
+The [object mapping guide](../../../docs/objects.md) describes how `ObjectMap`
+matches Emerald metatile patterns in `native/data/objects_bpee.json` to the models
+and origins in `native/data/object_types.json`. Use those tables for outdoor
+buildings. Room files can stage an outdoor preview.
 
 | Model | Where | Origin |
 |---|---|---|
 | `tree` | one per 2x2 tree block, between its two trunk tiles, 0.35 into the trunk row; any turn, size 0.97-1.07 (smaller opens gaps in a forest) | the trunk's base |
 | `flowers` | one per flower tile; any turn, size 0.95-1.05 | the tile's centre |
+| `planter` | two east–west troughs on a single blocked General 0x007 tile, one on each half | the tile’s centre |
+| `hedge` | one connected piece per blocked garden hedge tile | the tile’s centre |
+| `fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
+| `gym` | all eight 6×5 gym blocks, door in column four of the bottom row | (3, 3) from the top left, half a tile west of the door centre |
+| `gym_sign` | separate 1×2 sign pattern, even where it overlaps the gym’s southeast corner in Lavaridge | centre of the bottom tile, on the sign event |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
 | `pokemon_center`, `poke_mart`, `oldale_house`, `petalburg_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
+| `petalburg_house_wide` | Wally’s 5×4 block, with the door in the third column | the middle of the 5×3 building rows |
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 | `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
 
-The props (tree, flowers, sign) are drawn as one MultiMesh per model, made from the first
+The props (tree, flowers, planter, sign, gym_sign) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
 per material), with a strict triangle budget, since hundreds of trees are drawn at once.
 The ledge kit is one GLB with a mesh per piece, named after its `LedgeShape`; World3D asks
@@ -66,7 +116,14 @@ another, so only the chimney carries the UVs its cement texture needs.
 |---|---|---|---|
 | tree | at most 1,500 | 3 | none |
 | flowers | at most 1,200 | 4 | none |
+| planter | 1,432 per pair | 5 | none |
+| hedge | 488–566 per piece, 3,128 across six meshes | 4 per piece | none |
+| fence | 508 straight, end or single, 776 corner, 1,016 tee, 1,256 cross | 3 per piece | none |
 | sign | at most 1,500 | 6 | none |
+| petalburg_house | 11,088 | 12 | none |
+| petalburg_house_wide | 13,332 | 12 | none |
+| gym | 10,922 | 11 | none |
+| gym_sign | 1,088 | 5 | none |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
@@ -86,15 +143,15 @@ blender -b --factory-startup -P tools/blender/interior/room.py -- tools/blender/
 The lab block is metatiles 0x20C-0x24B of the Petalburg secondary tileset (columns 3-9, rows
 12-16 of `data/layouts/LittlerootTown/map.bin`), with the door at (7, 16), the sign at
 (6, 17) and the flower bed at (3-5, 17-18). The sandy patch at (7, 17), in front of the
-door, is metatile 0x201, which the game also puts in front of both houses; it is not
-modelled yet.
+door, is metatile 0x201, which the game also puts in front of both houses; keep it
+in the ground mapping, separate from the building mesh.
 
 ## Oldale Town
 
 Oldale's blocks (`data/layouts/OldaleTown/map.bin`): the Pokémon Center at columns 5-8,
 rows 13-16 (door (6, 16)), the Mart at 13-16, 3-6 (door (14, 6)), and two houses at 4-7,
 4-7 and 14-17, 13-16 (doors (5, 7) and (15, 16)). The Center and Mart blocks are the
-General tileset's, so `MapFeatures` finds them in every town by their middle rows (the
+General tileset's, so `ObjectMap` matches them by their middle rows (the
 roof row and bottom corners differ: Oldale's Center has Petalburg-tileset roof corners,
 Rustboro's and Fallarbor's their own). They are modelled shallower than their three
 building rows (Y -1.5 .. 1.0) with high eaves, like the lab, so that from the game camera

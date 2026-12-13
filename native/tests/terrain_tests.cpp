@@ -191,13 +191,28 @@ TEST_CASE("ground takes its quarters' colours, blended between their centres") {
 }
 
 TEST_CASE("a shaped tile's level parts take the ground's colour, not its rock's") {
-    // a tree (free) by water: its rim rounds off toward the water, its top stays ground
+    // A tree by level water keeps its ground all the way to the waterline.
     auto in = input({"#~"}, {"11"});
     split_ground(in, 4);   // all red
     auto m = build_terrain(in);
+    auto edge = heights_at(m, 1, 0.5f);
+    REQUIRE(!edge.empty());
+    CHECK(*std::max_element(edge.begin(), edge.end()) == doctest::Approx(1));
     auto [r, g, b] = colour_at(m, 0.5f, 0.5f);
     CHECK(r == doctest::Approx(1).epsilon(0.05));
     CHECK(g == doctest::Approx(0).epsilon(0.05));
+}
+
+TEST_CASE("level banks beside trees have no false shadow from the submerged bed") {
+    auto in = input({"###", "#~#", "###"}, {"111", "111", "111"});
+    split_ground(in, 6);
+    in.water_depth = 0.5f;
+    auto mesh = build_terrain(in);
+    for (auto [x, z] : {std::pair{1.f, 1.5f}, {2.f, 1.5f}, {1.5f, 1.f}, {1.5f, 2.f}}) {
+        CAPTURE(x);
+        CAPTURE(z);
+        CHECK(std::get<0>(colour_at(mesh, x, z)) == doctest::Approx(1));
+    }
 }
 
 }  // TEST_SUITE

@@ -195,11 +195,13 @@ private:
         return lerp(lerp(a, b, pu), lerp(c, d, pu), pv);
     }
 
-    /// The unshaped height at a world point (tile-local coordinates), from the tile it's in.
+    /// Curvature follows the visible surface. At a shared edge floor() can
+    /// select water, where the submerged bed would create a false hollow.
     float base_at(float px, float pz) const {
         int x = std::clamp(static_cast<int>(std::floor(px)), 0, in_.width - 1);
         int y = std::clamp(static_cast<int>(std::floor(pz)), 0, in_.height - 1);
-        return base(x, y, px - x, pz - y);
+        const auto& t = in_.at(x, y);
+        return t.kind == Kind::Water ? t.height : base(x, y, px - x, pz - y);
     }
 
     // -- the shaped surface --
@@ -252,7 +254,9 @@ private:
                     float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
                     int ox = on_a ? bx : tx, oy = on_a ? by : ty;
                     float there = base(ox, oy, clamp01(qx - ox), clamp01(qz - oy));
-                    float drop = here - there;
+                    // Only the visible drop rounds the bank. Using the submerged bed
+                    // here exposes a strip of rock under otherwise level trees.
+                    float drop = here - (other.kind == Kind::Water ? other.height : there);
                     if (drop > 0)
                         bevel = std::max(bevel, std::min(drop * 0.3f, 0.35f) * (1 - smoothstep(0.f, BevelReach, d)));
                 }

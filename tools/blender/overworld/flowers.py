@@ -234,4 +234,5 @@ def main():
     kit.export([flowers], "flowers", out, blend)
 
 
-main()
+if __name__ == "__main__":
+    main()

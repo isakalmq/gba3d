@@ -5,7 +5,7 @@ Furniture and rooms for the 3D layer, built from code in Blender like the Little
 loads the GLBs the scripts write to `godot/assets/interior/`.
 
 To model a new location from a screenshot, use the workflow in
-`.claude/skills/model-location/SKILL.md` (`/model-location` in Claude Code). Outdoor models
+[model-location](../../../.claude/skills/model-location/SKILL.md) (`/model-location` in Claude Code). Outdoor models
 (trees, flowers, signs, Littleroot's lab) live in `../overworld/` and share this tooling;
 see its README.
 
@@ -35,6 +35,7 @@ blender -b --factory-startup -P tools/blender/interior/preview.py -- godot/asset
 blender -b --factory-startup -P tools/blender/interior/room.py -- tools/blender/interior/rooms/brendans_house_2f.json \
     /tmp/room --ref screenshot.png [--views game,hero,top] [--percent 50]   # -> /tmp/room/sheet.png
     # (--views map: the game camera's angle pulled back to frame a map bigger than the screen)
+# Optional for visible patterns or artwork
 python3 tools/blender/interior/texgen.py tools/blender/interior/textures/bed_sheet.jpg "prompt" --ref crop.png
 blender -b --factory-startup -P tools/blender/interior/pieces/bed.py -- --variant list       # -> variants: bed bed_may
 blender -b --factory-startup -P tools/blender/interior/pieces/bed.py -- --variant bed_may    # -> bed_may.glb
@@ -43,10 +44,14 @@ tools/blender/interior/build.sh [bed desk ...]                                  
 
 ## Style
 
-A modern take on the GBA room: the shapes, proportions, colours and telling details of the
-sprites (the bed's orange stripes, the clock's blue scalloped rim), built as solid,
-polished, slightly toy-like furniture with soft bevels and real materials (wood grain,
-fabric, plastic, glass) instead of flat colours or faceted low-poly. Real products (a
+Carry the [architectural style](../overworld/README.md#architectural-style) indoors.
+Keep the sprite's proportions, colours and identifying details, such as the bed's
+orange stripes or the clock's scalloped rim. Use soft bevels and mostly solid
+colours. Vary roughness to distinguish wood, plastic and glass. Add restrained
+textures only where they help the player recognise a pattern or artwork at
+gameplay zoom. Let the lighting cast shadows.
+
+Real products (a
 GameCube, a CRT) follow photos of the real thing, without logos or text; CRT screens are
 4:3. Godot runs the Compatibility (OpenGL) renderer: base colour, normal, roughness,
 metallic and emission maps work; avoid refraction and transparency where an opaque glossy
@@ -54,7 +59,7 @@ material will do.
 
 ## Budget
 
-World3D's camera always frames 15 x 10 tiles, so at 1080p a tile is about 110 pixels
+At default zoom the camera frames 15 x 10 tiles, so at 1080p a tile is about 110 pixels
 across. Detail beyond that never shows, and only costs memory and download size.
 
 | Piece | Triangles | Textures |

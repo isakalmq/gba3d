@@ -34,6 +34,7 @@
 #include "map_features.hpp"
 #include "map_view_2d.hpp"
 #include "objects.hpp"
+#include "shoreline.hpp"
 #include "terrain.hpp"
 #include "tiles.hpp"
 
@@ -49,7 +50,9 @@ constexpr float Pi = static_cast<float>(Math::PI), Tau = static_cast<float>(Math
 const Color Sky(0.55f, 0.72f, 0.9f);
 
 /// Camera tilt below the horizon; the GBA is top-down, so fairly steep.
-constexpr float CameraPitchDeg = 60.f;
+constexpr float CameraPitchDeg = 52.f;
+constexpr float RoomPitchDeg = 55.f;
+constexpr float RoomDistanceScale = 0.91f;
 constexpr float HopHeight = 0.75f;
 /// The player's bike (tools/blender/overworld/bike.py), ridden while the game says so.
 constexpr const char* BikeModel = "overworld/bike";
@@ -424,6 +427,7 @@ void WorldView3D::build_world(const MapGrid& live) {
     // from the last map is drawn the same from this one (map coords + origin_ stay put)
     std::pair<int, int> map{s.map_group, s.map_num};
     if (map != built_map_) {
+        camera_ready_ = false;
         auto [mw, mh] = grid.map_bounds();
         bool linked = false;
         for (const auto& l : grid.links) {
@@ -471,7 +475,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     // interiors still drawn as tiles, and keep daylight for games without a table.
     const Heights& heights = GameSession::heights();
     const MapHeights* solved = heights.map(map_name);
-    lighting_.set_room(sun_, env_.ptr(), room.has_value() || (!heights.maps.empty() && !solved));
+    indoors_ = room.has_value() || (!heights.maps.empty() && !solved);
+    lighting_.set_room(sun_, env_.ptr(), indoors_);
     if (room) {
         heights_map_.clear();
         env_->set_bg_color(Color(0, 0, 0));
@@ -500,7 +505,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     add_batch("floor", box(Vector3(1, 0.2f, 1)), mat(Color(0.33f, 0.5f, 0.26f)));
     add_batch("floor_dark", box(Vector3(1, 0.2f, 1)), mat(Color(0.24f, 0.38f, 0.2f)));
     add_batch("wall", box(Vector3(1, 1.2f, 1)), mat(Color(0.5f, 0.48f, 0.46f)));
-    add_batch("water", box(Vector3(1, 0.1f, 1)), mat(Color(0.2f, 0.42f, 0.8f)));
+    // Keep the shallow sides to close the gap against the terrain bed.
+    add_batch("water", box(Vector3(1, 0.1f, 1)), Ref<Material>());
     add_batch("door", box(Vector3(0.9f, 1.0f, 0.2f)), mat(Color(0.55f, 0.32f, 0.15f)));
     add_batch("cliff", box(Vector3(1, 1, 1)), mat(Color(0.55f, 0.45f, 0.35f)));
     add_batch("blocked", marker_box(0.9f), marker_material());
@@ -628,6 +634,41 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
         }
 
+    Ref<ShaderMaterial> water;
+    if (!at("water").empty()) {
+        Shoreline shore(grid, d.surfable);
+        PackedByteArray bytes;
+        bytes.resize(shore.pixels.size());
+        std::copy(shore.pixels.begin(), shore.pixels.end(), bytes.ptrw());
+        Ref<Image> image = Image::create_from_data(shore.width, shore.height, false, Image::FORMAT_R8, bytes);
+        water.instantiate();
+        water->set_shader(ResourceLoader::get_singleton()->load("res://assets/terrain/water.gdshader"));
+        water->set_shader_parameter("shore", ImageTexture::create_from_image(image));
+        // Filter style independently of distance. Blue counts water only, so
+        // land cannot dilute a pond at the bank or create waves at a corner.
+        PackedByteArray styles;
+        styles.resize(3LL * grid.width * grid.height);
+        styles.fill(0);
+        auto* pixels = styles.ptrw();
+        for (int y = 0; y < grid.height; ++y)
+            for (int x = 0; x < grid.width; ++x) {
+                int beh = grid.behavior_at(x, y);
+                if (!grid.defined(x, y) || !d.surfable.contains(beh)) continue;
+                TileClass cls = tiles.of_behavior(beh);
+                auto i = 3 * (y * grid.width + x);
+                pixels[i] = cls == TileClass::Pond ? 255 : 0;
+                pixels[i + 1] = cls == TileClass::Ocean ? 255 : 0;
+                pixels[i + 2] = 255;
+            }
+        Ref<Image> kinds = Image::create_from_data(grid.width, grid.height, false, Image::FORMAT_RGB8, styles);
+        water->set_shader_parameter("water_styles", ImageTexture::create_from_image(kinds));
+        water->set_shader_parameter("reach", float(Shoreline::Reach));
+        water->set_shader_parameter("samples_per_tile", float(Shoreline::Samples));
+        water->set_shader_parameter("grid_offset", float(grid.offset));
+        water->set_shader_parameter("world_offset", Vector3(origin_.first, origin_height_, origin_.second));
+        batches[index["water"]].material = water;
+    }
+
     if (terrain) {
         if (terrain_material_.is_null()) {
             terrain_material_.instantiate();
@@ -677,7 +718,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             ground_texture_ = ImageTexture::create_from_image(img);
             ground_material_->set_shader_parameter("world_offset", world_offset);
             Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
-            for (const auto& material : {ground_material_, terrain_material_}) {
+            for (const auto& material : {ground_material_, terrain_material_, water}) {
+                if (material.is_null()) continue;
                 material->set_shader_parameter("meadow", meadow);
                 material->set_shader_parameter("coverage", coverage);
                 material->set_shader_parameter("ground_colours", ground_texture_);
@@ -728,7 +770,20 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         if (o.mirrored) xf.basis = xf.basis * Basis::from_scale(Vector3(-1, 1, 1));
         if (!m.props.empty()) {
             size_t pick = std::min(m.props.size() - 1, static_cast<size_t>(wh(hx, hy, 2) * m.props.size()));
-            prop(m.props[pick], xf);
+            if (m.connected) {
+                // Kits point east. Rotate their canonical edge masks counterclockwise about Y.
+                struct Piece { const char* mesh; int turns; };
+                static constexpr Piece pieces[] = {
+                    {"single", 0}, {"end", 0}, {"end", 1}, {"corner", 0},
+                    {"end", 2}, {"straight", 0}, {"corner", 1}, {"tee", 0},
+                    {"end", 3}, {"corner", 3}, {"straight", 1}, {"tee", 3},
+                    {"corner", 2}, {"tee", 2}, {"tee", 1}, {"cross", 0},
+                };
+                auto [mesh, turns] = pieces[o.connections];
+                prop(m.props[pick] + "#" + mesh, place(p, turns * Tau / 4, 1.f));
+            } else {
+                prop(m.props[pick], xf);
+            }
         } else {
             place_scene(m.scene, xf, Assets);
         }
@@ -736,6 +791,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
 
     if (shade) {
         Ref<ImageTexture> mask = shade->texture();
+        if (water.is_valid()) water->set_shader_parameter("contact_shade", mask);
         terrain_material_->set_shader_parameter("contact_shade", mask);
         ground_material_->set_shader_parameter("contact_shade", mask);
     }
@@ -992,20 +1048,29 @@ void WorldView3D::_process(double delta) {
         TileVec pa = pl->at(frame);
         Vector2 a(pa.x, pa.y);
         Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a) : 0), a.y + 0.5f);
-        camera_->set_position(target + camera_offset() * zoom);
-        camera_->look_at(target, Vector3(0, 1, 0));
+        // Filter only the camera. A ~29 ms half-life keeps steps responsive at any render rate.
+        if (!camera_ready_ || camera_focus_.distance_squared_to(target) > 1.5f * 1.5f)
+            camera_focus_ = target;
+        else
+            camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));
+        camera_ready_ = true;
+        camera_->set_position(camera_focus_ + camera_offset() * zoom);
+        camera_->look_at(camera_focus_, Vector3(0, 1, 0));
+    } else {
+        camera_ready_ = false;
     }
 }
 
 Vector3 WorldView3D::camera_offset() const {
-    // Frames the same 15x10 tiles as the GBA screen (at least that much in both directions,
+    // Outdoors, frames the same 15x10 tiles as the GBA screen (at least that much in both directions,
     // whatever the window's shape). Fov is vertical; seen at a pitch, the ground's depth is
     // foreshortened by sin(pitch).
     Vector2 size = get_viewport()->get_visible_rect().size;
     float aspect = size.y > 0 ? size.x / size.y : 1.5f;
-    float pitch = Math::deg_to_rad(CameraPitchDeg);
+    float pitch = Math::deg_to_rad(indoors_ ? RoomPitchDeg : CameraPitchDeg);
     float half_height = std::max(GbaTilesDown / 2 * std::sin(pitch), GbaTilesAcross / 2 / aspect);
     float distance = half_height / std::tan(Math::deg_to_rad(CameraFovDeg) / 2);
+    if (indoors_) distance *= RoomDistanceScale;
     return Vector3(0, std::sin(pitch), std::cos(pitch)) * distance;
 }
 

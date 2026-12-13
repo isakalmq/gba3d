@@ -119,6 +119,8 @@ private:
 
     WorldLighting lighting_;
     godot::Camera3D* camera_ = nullptr;
+    godot::Vector3 camera_focus_;
+    bool camera_ready_ = false, indoors_ = false;
     godot::Node3D* tiles_ = nullptr;
     godot::Ref<godot::Environment> env_;
     godot::DirectionalLight3D* sun_ = nullptr;
