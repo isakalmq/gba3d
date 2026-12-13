@@ -491,10 +491,26 @@ private:
         return scale(c, 1 - 0.25f * s.hollow);
     }
 
+    // Use the actual diagonal selected by tile(). Treat vertices on the
+    // plane as submerged so a grazing triangle cannot add a spurious bank.
+    void trace_waterline(size_t first, float water) {
+        for (size_t k = first; k < out_.indices.size(); k += 3) {
+            V3 hit[2];
+            int count = 0;
+            for (int e = 0; e < 3; ++e) {
+                V3 a = pos(out_.indices[k + e]), b = pos(out_.indices[k + (e + 1) % 3]);
+                if ((a.y > water) == (b.y > water)) continue;
+                hit[count++] = a + (b - a) * ((water - a.y) / (b.y - a.y));
+            }
+            if (count == 2 && (hit[0].x != hit[1].x || hit[0].z != hit[1].z))
+                out_.waterlines.push_back({hit[0].x, hit[0].z, hit[1].x, hit[1].z});
+        }
+    }
+
     /// The surface of one tile: a grid of quads (one quad if nothing shapes it).
     void tile(int x, int y) {
         int n = detailed_[index(x, y)] ? std::max(1, in_.detail) : varied_[index(x, y)] ? GroundQuads : 1;
-        size_t first = out_.vertex_count();
+        size_t first = out_.vertex_count(), first_index = out_.indices.size();
         std::vector<Sample> samples;
         samples.reserve(static_cast<size_t>((n + 1) * (n + 1)));
         for (int j = 0; j <= n; j++)
@@ -513,6 +529,7 @@ private:
                     triangle(b, d, c);
                 }
             }
+        if (auto water = in_.at(x, y).sea_level) trace_waterline(first_index, *water);
         surface_tiles_.push_back({x, y, first, n, std::move(samples)});
     }
     float py(uint32_t i) const { return out_.positions[i * 3 + 1]; }

@@ -64,7 +64,13 @@ struct TerrainInput {
     const TerrainTile& at(int x, int y) const;   // local coordinates; a None tile outside
 };
 
+/// Intersection of a sea rock triangle with its water plane, in map coordinates.
+struct Waterline {
+    float x0, z0, x1, z1;
+};
+
 struct TerrainMesh {
+    std::vector<Waterline> waterlines;
     std::vector<float> positions, normals, colours;   // 3 floats per vertex
     /// 4 floats per vertex, for a shader that draws the rock's fine detail: the style's
     /// shape (TerrainStyle::Shape as a number; -1 for ground), its detail, its bands, and

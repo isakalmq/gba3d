@@ -661,16 +661,11 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
         }
 
+    std::vector<emerald::Waterline> waterlines;
     Ref<ShaderMaterial> water;
     if (!at("water").empty()) {
-        Shoreline shore(grid, d.surfable, surfaces);
-        PackedByteArray bytes;
-        bytes.resize(shore.pixels.size());
-        std::copy(shore.pixels.begin(), shore.pixels.end(), bytes.ptrw());
-        Ref<Image> image = Image::create_from_data(shore.width, shore.height, false, Image::FORMAT_RG8, bytes);
         water.instantiate();
         water->set_shader(ResourceLoader::get_singleton()->load("res://assets/terrain/water.gdshader"));
-        water->set_shader_parameter("shore", ImageTexture::create_from_image(image));
         // Filter style independently of distance. Blue counts water only, so
         // land cannot dilute a pond at the bank or create waves at a corner.
         PackedByteArray styles;
@@ -757,9 +752,20 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         }
         auto* mi = memnew(MeshInstance3D);
         mi->set_name("terrain");
-        mi->set_mesh(terrain_mesh(build_terrain(tin)));
+        auto mesh = build_terrain(tin);
+        waterlines = std::move(mesh.waterlines);
+        mi->set_mesh(terrain_mesh(mesh));
         mi->set_material_override(terrain_material_);
         tiles_->add_child(mi);
+    }
+
+    if (water.is_valid()) {
+        Shoreline shore(grid, d.surfable, surfaces, waterlines);
+        PackedByteArray bytes;
+        bytes.resize(shore.pixels.size());
+        std::copy(shore.pixels.begin(), shore.pixels.end(), bytes.ptrw());
+        Ref<Image> image = Image::create_from_data(shore.width, shore.height, false, Image::FORMAT_RG8, bytes);
+        water->set_shader_parameter("shore", ImageTexture::create_from_image(image));
     }
 
     std::optional<GroundShade> shade;

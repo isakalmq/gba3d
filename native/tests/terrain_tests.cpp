@@ -159,6 +159,27 @@ TEST_CASE("a long sea ridge has distinct peaks and slopes that survive a change 
         CHECK(mesh.positions[i] == doctest::Approx(shifted.positions[i]).epsilon(0.0001).scale(1));
 }
 
+TEST_CASE("the waterline is a closed contour at the actual submerged triangle crossings") {
+    auto in = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
+    in.x0 = -3;
+    in.y0 = 5;
+    auto mesh = build_terrain(in);
+    REQUIRE(!mesh.waterlines.empty());
+    std::map<std::pair<int, int>, int> ends;
+    for (auto line : mesh.waterlines) {
+        for (auto [x, z] : {std::pair{line.x0, line.z0}, {line.x1, line.z1}}) {
+            CHECK(x > -2);
+            CHECK(x < 0);
+            CHECK(z > 6);
+            CHECK(z < 8);
+            ++ends[{std::lround(x * 10000), std::lround(z * 10000)}];
+        }
+    }
+    for (auto& [point, count] : ends) CHECK(count == 2);
+    for (auto& tile : in.tiles) if (tile.sea_level) tile.sea_level = 0.5f;
+    CHECK(build_terrain(in).waterlines.front().x0 != mesh.waterlines.front().x0);
+}
+
 TEST_CASE("small outcrops vary in peak, position and footprint and rebuild identically") {
     auto in = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
     std::set<int> heights, footprints;

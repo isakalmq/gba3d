@@ -331,7 +331,10 @@ no Godot in it) each time the view rebuilds the map:
   even if it has no local water. The bridge applies connection shifts to both
   surface and water elevations.
   The view keeps walkable tiles level. On blocked tiles the mesh interpolates the
-  shelf and ridge heights and tapers toward the waterline in both axes. It uses
+  shelf and ridge heights and tapers toward the waterline in both axes. Broad
+  variations in world space shift the slopes and crest between tiers. A closed
+  two-by-two outcrop uses one offset summit, with height, steepness and corner
+  shape seeded from its world coordinates. Both use
   the terrain style's top, lip, face and crease colours. The same water material
   runs under the exposed edges and between adjacent formations. Other blocked
   terrain next to water retains its normal profile.
@@ -348,7 +351,8 @@ the classes get real looks. Models that stand in the ground draw their ground su
 the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
 `assets/terrain/ground.gdshader`: it reads the same colours from a texture of one texel
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
-each shape's fine detail per pixel (crevices, bands, blotches, falling streaks).
+broad facets to ordinary stone on land and at sea. Other styles retain their bands,
+blotches, crevices and falling streaks.
 
 Still to do: ledge pieces still assume level ground on both sides, and Route 114's
 ash hills and other tilesets without roles come out flat.
