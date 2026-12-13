@@ -44,6 +44,9 @@ struct ObjectType {
     bool free_ground = false;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;
+    /// How far above its tiles' ground people stand on it, in tiles: halfway up a flight of
+    /// stairs, whose tiles are the foot of the cliff they climb. 0 for most things.
+    float stand_height = 0;
     std::optional<ObjectModel> model;   // none yet: a crate
     /// We know what it is (false for "unknown": blocked metatiles nobody has named yet); the
     /// 3D view draws a known type without a model as a green crate, an unknown one white.

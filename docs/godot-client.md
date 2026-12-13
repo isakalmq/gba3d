@@ -47,7 +47,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
 godot/           the Godot project
   Main.tscn            the client's main node (Gba3dMain)
   gba3d.gdextension    loads bin/libgba3d_client.so
-  assets/overworld/    our trees, flower beds, signs and ledges (built by tools/blender/overworld/)
+  assets/overworld/    our trees, flower beds, signs, ledges and stairs (built by tools/blender/overworld/)
   assets/kenney_nature/  Kenney Nature Kit models (CC0): tall grass and grass tufts
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
   assets/littleroot/   Littleroot's house and Professor Birch's lab (tools/blender/littleroot_house.py,
@@ -298,7 +298,7 @@ toward the facing direction. The status panel shows the player's animation (`ani
 
 ## Nature props
 
-Trees, flower beds, signs and buildings are *objects*: `emerald::ObjectMap` (bridge) finds
+Trees, flower beds, signs, stairs and buildings are *objects*: `emerald::ObjectMap` (bridge) finds
 them by their metatiles, and each one gets the model its type names. Both are data
 (`native/data/object_types.json`, `native/data/objects_bpee.json`; see
 [objects.md](objects.md)), including location overrides that draw another type at a map

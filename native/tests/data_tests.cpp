@@ -245,7 +245,7 @@ TEST_CASE("the tile table gives behaviors their classes by the game's names") {
 
 TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
     const ObjectMap& objects = ObjectMap::of(bpee());
-    for (const char* t : {"tree", "flowers", "planter", "sign", "fence", "hedge", "gym", "gym_sign", "house.littleroot",
+    for (const char* t : {"tree", "flowers", "planter", "sign", "stairs", "fence", "hedge", "gym", "gym_sign", "house.littleroot",
                           "lab.birch", "house.oldale", "house.petalburg", "house.petalburg.wide",
                           "pokemon_center", "poke_mart"}) {
         CAPTURE(t);

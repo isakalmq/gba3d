@@ -113,7 +113,8 @@ private:
     /// the map has them (heights_map_), else from the game's elevation.
     float ground(const emerald::MapGrid& grid, int x, int y) const;
     /// The ground under a point between tiles (tile coordinates, as tracks give them),
-    /// blended between the tiles around it, so people walk smoothly up and down.
+    /// blended between the tiles around it, so people walk smoothly up and down. On an
+    /// object people stand higher on (ObjectType::stand_height: stairs), that much higher.
     float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos) const;
 
     WorldLighting lighting_;
@@ -127,6 +128,8 @@ private:
     int built_version_ = -1;
     /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
     std::string heights_map_;
+    /// Tiles (map coordinates) where people stand above the ground (ObjectType::stand_height)
+    std::map<std::pair<int, int>, float> stand_heights_;
     std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
     std::optional<emerald::GridReader> reader_;     // widens the live grid (build_world)
     /// Where map coordinates (0, 0) of the map built last (built_map_: group, num) lie in a
