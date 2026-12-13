@@ -9,8 +9,9 @@
 //  - A free tile takes each corner from the highest tile meeting there, and blends between
 //    its corners with the style's steepness. A cliff face, a blocked tile below higher
 //    ground, so rises across its own tile, where the game draws its rock.
-//    A mound's tiles (TerrainStyle::mound: a boulder) don't lift the corners they share
-//    with other ground, so a boulder slopes down to the sea or sand around it, to a peak.
+//  - A mound (TerrainStyle::mound: a boulder) is shaped on its own: it peaks where four of
+//    its tiles meet and falls away as a round dome to the ground around it, below the water
+//    it stands in (water_under), so its outline is round, not its tiles' square.
 //  - The slope is then roughened by the style: creases (vertical crevices), strata
 //    (horizontal ledges), jagged (sharp ridges and teeth), rounded (lumps) or smooth.
 //  - Ground is coloured per quarter tile when the input says so (TerrainInput::ground),
@@ -24,6 +25,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "heights.hpp"
@@ -70,5 +72,10 @@ struct TerrainMesh {
 };
 
 TerrainMesh build_terrain(const TerrainInput& in);
+
+/// The surface of the water a mound's tile (a boulder) stands in: the highest water tile among
+/// its eight neighbours; none for other tiles or a mound on dry land. The mound dips below it
+/// at its foot, so a view draws the water over the tile as well.
+std::optional<float> water_under(const TerrainInput& in, int x, int y);
 
 }  // namespace emerald

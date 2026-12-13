@@ -106,18 +106,42 @@ TEST_CASE("a cliff face rises across its own tile, from the ground below to the 
     CHECK(hi <= 1.25f);
 }
 
-TEST_CASE("a boulder of four tiles slopes down to the water around it, to a peak where they meet") {
+TEST_CASE("a boulder of four tiles is a round dome, peaking where they meet, its foot under the water") {
     auto in = input({"~~~~", "~oo~", "~oo~", "~~~~"}, {"0000", "0110", "0110", "0000"});
-    in.styles = &styles();
     auto m = build_terrain(in);
     auto peak = heights_at(m, 2, 2);
     REQUIRE(!peak.empty());
-    for (float h : peak) CHECK(h == doctest::Approx(1).epsilon(0.2));      // the top, where the four meet
-    for (float x : {1.f, 2.f, 3.f})                                          // its outline meets the water
-        for (float z : {1.f, 3.f}) {
-            INFO(x << ", " << z);
-            for (float h : heights_at(m, x, z)) CHECK(h <= 0.05f);
+    for (float h : peak) CHECK(h == doctest::Approx(1).epsilon(0.2));   // the top, where the four meet
+    // its outline at the water's surface (0) is round: as far from the peak straight out as
+    // toward the corners of its square, and inside the square
+    auto waterline = [&](float dx, float dz) {
+        float lo = 0, hi = 1.5f;   // along the ray, where the surface crosses 0
+        for (int i = 0; i < 30; i++) {
+            float mid = (lo + hi) / 2, best = -1e9f;
+            float px = 2 + dx * mid, pz = 2 + dz * mid;
+            for (size_t k = 0; k < m.vertex_count(); k++) {
+                auto [vx, vy, vz] = at(m, k);
+                if (std::fabs(vx - px) < 0.09f && std::fabs(vz - pz) < 0.09f) best = std::max(best, vy);
+            }
+            (best > 0 ? lo : hi) = mid;
         }
+        return lo;
+    };
+    float straight = waterline(1, 0), diagonal = waterline(0.7071f, 0.7071f);
+    CHECK(diagonal == doctest::Approx(straight).epsilon(0.2));
+    for (float x : {1.f, 3.f})                            // the square's corners are under water
+        for (float z : {1.f, 3.f})
+            for (float h : heights_at(m, x, z)) CHECK(h < -0.3f);
+    for (auto [x, z] : {std::pair{2.f, 1.f}, {3.f, 2.f}, {2.f, 3.f}, {1.f, 2.f}}) {   // and its sides' middles
+        auto hs = heights_at(m, x, z);
+        REQUIRE(!hs.empty());
+        for (float h : hs) CHECK(h < -0.05f);
+    }
+    // the view draws water over its tiles, at the surface around it; not over the water itself
+    CHECK(water_under(in, 1, 1) == doctest::Approx(0));
+    CHECK(!water_under(in, 0, 0));
+    auto dry = input({"....", ".oo.", ".oo.", "...."}, {"0000", "0110", "0110", "0000"});
+    CHECK(!water_under(dry, 1, 1));
     // a block of rock tiles of a plain style stands as a block: its outline is at its top
     auto block = build_terrain(input({"~~~~", "~##~", "~##~", "~~~~"}, {"0000", "0110", "0110", "0000"}));
     float top = -1;

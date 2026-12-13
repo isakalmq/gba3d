@@ -625,6 +625,11 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         }
 
     if (terrain) {
+        // a boulder standing in water: the water goes over its tiles too, around its round foot
+        for (int y = y0; y < y1; y++)
+            for (int x = x0; x < x1; x++)
+                if (auto w = water_under(tin, x - x0, y - y0))
+                    at("water").push_back(translate(Vector3(x + 0.5f, *w - 0.05f, y + 0.5f)));
         if (terrain_material_.is_null()) {
             terrain_material_.instantiate();
             terrain_material_->set_shader(ResourceLoader::get_singleton()->load(TerrainShader));

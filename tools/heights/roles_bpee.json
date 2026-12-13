@@ -3,7 +3,7 @@
  "behaviors": {},
  "patterns": [
   {
-   "_comment": "a rock of four corner pieces standing alone (in the sea, on a beach): raised a step as a whole; the same pieces at the corners of a bigger outcrop keep their tileset roles",
+   "_comment": "a rock of four corner pieces standing alone (in the sea): raised a step as a whole; the same pieces at the corners of a bigger outcrop keep their tileset roles",
    "tileset": "gTileset_General",
    "roles": [
     "lip_n+lip_w lip_n+lip_e",
@@ -12,18 +12,6 @@
    "rows": [
     "175 176",
     "17D 17E"
-   ]
-  },
-  {
-   "_comment": "a small grey rock in rippling water, four pieces with the rock where they meet",
-   "tileset": "gTileset_General",
-   "roles": [
-    "lip_n+lip_w lip_n+lip_e",
-    "lip_s+lip_w lip_s+lip_e"
-   ],
-   "rows": [
-    "150|152 151|153",
-    "158 159"
    ]
   }
  ],

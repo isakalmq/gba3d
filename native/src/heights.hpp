@@ -32,8 +32,9 @@ struct TerrainStyle {
     float relief = 0.15f;     // how far the rock's creases, bands or lumps stand out, in tiles
     float detail = 2.5f;      // their frequency, per tile
     int bands = 0;            // strata per world unit of height
-    /// A rock standing on its own (a boulder of four pieces): its tiles slope down to the
-    /// ground around them within themselves, to a peak, instead of standing as a block.
+    /// A rock standing on its own (a boulder of four pieces): a round dome peaking where four
+    /// of its tiles meet, down to the ground (or below the water) around it, instead of a
+    /// block (terrain.hpp).
     bool mound = false;
     Colour top, lip, face, crease;
 };

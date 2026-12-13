@@ -77,8 +77,8 @@ is rows at 0 and 2, with the top at 4.
 2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
    different things on different maps).
 3. `patterns`: a block of metatiles found whole on a map, whose tiles take roles as one
-   (`tools/heights/patterns.py`). Emerald's rocks of four corner pieces standing in the sea
-   are the reason: the same pieces also make the corners of bigger outcrops, where they
+   (`tools/heights/patterns.py`). Emerald's brown rocks of four corner pieces standing in the sea
+   are the reason (the grey ones in rippling water are objects, to be modelled): the same pieces also make the corners of bigger outcrops, where they
    are `corner_out_*`, but a rock of only those four has no middle to be high, so as a
    block each piece is a lip on its two outer sides and the rock stands a step up:
 
@@ -239,9 +239,9 @@ hand) names the styles and gives each a shape and a few numbers:
 
 `steepness` is how sharply a slope turns from its foot to its top, `relief` how far the
 shape pushes the surface, `detail` how fine its crevices are and `bands` how many strata
-a cliff has. `mound: true` is for rock that stands on its own (the rocks of four pieces,
-`boulder` and the grey `sea_rock`): its tiles slope down to the ground around them within
-themselves, to a peak where they meet, instead of standing as a block with a wall round it.
+a cliff has. `mound: true` is for rock that stands on its own (`boulder`, the brown rocks of four
+pieces): a round dome peaking where four of its tiles meet, its foot below the water it
+stands in, instead of a block with a wall round it ([below](#exported-heights)).
 Which style a tile gets: the map's own overrides (a tile, then a metatile), then a pattern
 (`patterns`, a block of metatiles found whole, as in the role table), then the tile's behaviour (`MB_WATERFALL`), then its tileset's metatile ranges, then the
 tileset's default, then the table's default. A new kind of mountain is a new entry here;
@@ -252,8 +252,7 @@ palettes): for each style, the pixels of its cliff metatiles (the `face_`, `side
 `corner_`, `lip_` and `door_` roles), grass and water left out, give its `crease` (the
 darkest), `face` (the upper middle), `lip` (the brightest) and `top` (the commonest lip
 colour); a pattern's style samples its block's metatiles (the first id of each cell).
-`colors` in the table overrides any of them (the grey sea rock's shadows are bluish, which
-sampling leaves out with the water). Every tile also gets a ground
+`colors` in the table overrides any of them. Every tile also gets a ground
 colour, its metatile's commonest pixel; blocked tiles without a cliff role (trees,
 rocks) take the commonest colour of the walkable ground around them, so the terrain under
 a forest reads as grass. A map stores its ground colours as a palette of up to 62 and a
@@ -315,8 +314,11 @@ no Godot in it) each time the view rebuilds the map:
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
   its rock, and a mountain of many blocked tiles becomes one hill. A mound style's tiles
-  (a boulder) don't lift a corner they share with other ground, so a rock of four tiles is
-  a peak where they meet, sloping down to the sea or sand around it;
+  (a boulder) are shaped on their own: a dome peaks at each corner where four of them meet
+  and falls away to the ground around them, reaching a little past their square so its
+  outline is round and its foot lies under the water it stands in. The view draws water
+  over a mound's tiles when water is beside them (`water_under`); a mound doesn't lift the
+  corners it shares with other free tiles;
 - the slope is then roughened by the style's shape, pushed sideways along the downhill
   direction so the cliff tops and feet stay where the heights put them;
 - where two tiles don't blend (level ground beside a free tile, water, another style)
