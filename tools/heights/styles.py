@@ -6,8 +6,6 @@ import json
 from collections import Counter
 from pathlib import Path
 
-import patterns as P
-
 STYLES_JSON = Path(__file__).resolve().parent / "styles_bpee.json"
 SHAPES = ("creased", "strata", "rounded", "jagged", "smooth")
 CLIFF_ROLES = ("face_", "side_", "corner_", "lip_", "door_")
@@ -34,12 +32,6 @@ class StyleTable:
             ranges = [(r, style) for k, style in t.items() if k != "default" for r in parse_ranges(k)]
             self.tilesets[ts] = (t.get("default"), ranges)
         self.maps = d.get("maps", {})
-        # blocks of metatiles that take a style as a whole (patterns.py): a rock of four pieces
-        self.patterns_raw = [(t["tileset"], t["rows"], t["style"]) for t in d.get("patterns", [])]
-        self.patterns = [(ts, P.parse_rows(rows), style) for ts, rows, style in self.patterns_raw]
-        # rocks standing in the sea, any size (patterns.rocks()): (pieces, water, style)
-        self.rocks = [(P.parse_ids(r["pieces"]), P.parse_ids(r.get("water", {})), r.get("water_behaviors", []),
-                       r["style"]) for r in d.get("rocks", [])]
         for name, p in self.params.items():
             for k, v in p.get("colors", {}).items():
                 if k not in ("top", "lip", "face", "crease") or not (len(v) == 7 and v[0] == "#"):
@@ -50,8 +42,6 @@ class StyleTable:
         for default, ranges in self.tilesets.values():
             used += [default] if default else []
             used += [s for _, s in ranges]
-        used += [s for _, _, s in self.patterns]
-        used += [r[3] for r in self.rocks]
         for m in self.maps.values():
             used += list(m.get("metatiles", {}).values()) + list(m.get("tiles", {}).values())
         for s in used:
@@ -66,35 +56,13 @@ class StyleTable:
                 return style
         return default
 
-    def at_patterns(self, m, tileset_of, maps=None) -> dict[tuple[int, int], str]:
-        """The style of each tile of map `m` (a StaticMap) that is part of a pattern's block
-        or of a rock standing in the sea (`maps`: decomp.DecompMaps or the map viewer's
-        RomMaps, which say where the water is; without it, no rocks)."""
-        out = {}
-        for ts, cells, style in self.patterns:
-            for x, y in P.find(m, tileset_of, ts, cells):
-                for j in range(len(cells)):
-                    for i in range(len(cells[0])):
-                        out[(x + i, y + j)] = style
-        if maps:
-            for pieces, water, behaviors, style in self.rocks:
-                for group in P.rocks(m, tileset_of, pieces, water, P.sea(maps, m, behaviors)):
-                    out.update({t: style for t in group})
-        return out
-
-    def style(self, map_name: str, x: int, y: int, mid: int, tileset: str, behavior: str,
-              patterns: dict[tuple[int, int], str] | None = None) -> str:
-        """Most specific first: the map's tile, the map's metatile, a pattern's block
-        (`patterns`: at_patterns()), the behaviour, the tileset's ranges and default, then
-        the table's default."""
+    def style(self, map_name: str, x: int, y: int, mid: int, tileset: str, behavior: str) -> str:
         over = self.maps.get(map_name, {})
         if f"{x},{y}" in over.get("tiles", {}):
             return over["tiles"][f"{x},{y}"]
         metas = {int(k, 16): v for k, v in over.get("metatiles", {}).items()}
         if mid in metas:
             return metas[mid]
-        if patterns and (x, y) in patterns:
-            return patterns[(x, y)]
         if behavior in self.behaviors:
             return self.behaviors[behavior]
         return self.of_metatile(tileset, mid) or self.default
@@ -136,28 +104,6 @@ def samples(table: StyleTable, roles: dict, gfx) -> tuple[dict[str, list], dict[
             px = [c for c in gfx.metatile(pri, sec, mid)
                   if not (c[1] > c[0] and c[1] > c[2]) and (keep_blue or not c[2] > c[0] + 20)]
             (lip if any(p.startswith("lip_") for p in parts) else face)[style].extend(px)
-    # a pattern's style (a rock of four pieces) samples its block's metatiles: each cell's
-    # first, the block's usual look (the others may be drawn against a beach)
-    for ts, rows, style in table.patterns_raw:
-        if ts not in gfx.names():
-            continue
-        pri, sec = (PARTNER, ts) if gfx.is_secondary(ts) else (ts, None)
-        keep_blue = table.params[style].get("keep_blue", False)
-        for mid in sorted({int(c.split("|")[0], 16) for row in rows for c in row.split()}):
-            face[style].extend(c for c in gfx.metatile(pri, sec, mid)
-                               if not (c[1] > c[0] and c[1] > c[2]) and (keep_blue or not c[2] > c[0] + 20))
-    # a rock's style that nothing above sampled (Route 115's olive rocks) samples its pieces
-    for pieces, _, _, style in table.rocks:
-        if face[style] or lip[style]:
-            continue
-        keep_blue = table.params[style].get("keep_blue", False)
-        for ts, ids in pieces.items():
-            if ts not in gfx.names():
-                continue
-            pri, sec = (PARTNER, ts) if gfx.is_secondary(ts) else (ts, None)
-            for mid in sorted(ids):
-                face[style].extend(c for c in gfx.metatile(pri, sec, mid)
-                                   if not (c[1] > c[0] and c[1] > c[2]) and (keep_blue or not c[2] > c[0] + 20))
     return face, lip
 
 

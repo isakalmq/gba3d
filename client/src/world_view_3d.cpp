@@ -587,15 +587,16 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 const Heights& hs = GameSession::heights();
                 TerrainTile& t = terrain_tile(x, y);
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
-                // a boulder's style (a rock in the sea) is rock all over: its walkable middle, and
-                // its corners the game draws with water's behaviour
-                bool boulder = t.style < static_cast<int>(hs.styles.size()) && hs.styles[static_cast<size_t>(t.style)].mound;
-                t.kind = boulder                                                                       ? K::Free
+                // a rock standing in the sea is rock all over: its walkable middle, and the
+                // corners the game draws with water's behaviour
+                int rock = hs.rock_at(heights_map_, x, y);
+                t.kind = (rock & emerald::RockInSea) && !object                                      ? K::Free
                          : d.surfable.contains(beh) || (object && object->water_ground)                ? K::Water
                          : cls == TileClass::Waterfall || (blocked && !modelled) || (object && object->free_ground) ? K::Free
                                                                                                         : K::Flat;
                 t.height = h;
                 t.rock = t.kind == K::Free && !object && cls != TileClass::Waterfall;
+                t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
                 Colour g = hs.ground_at(heights_map_, x, y).value_or(inside ? Ground : BorderGround);
                 t.top = g;
                 if (t.kind == K::Water) {
@@ -634,7 +635,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         }
 
     if (terrain) {
-        // rock standing in water (a boulder, a cliff's sunk foot): the water goes over its tiles too
+        // rock dipping into the sea (a cliff's sunk foot, the groove between two rocks): the
+        // water goes over its tiles too
         for (int y = y0; y < y1; y++)
             for (int x = x0; x < x1; x++)
                 if (auto w = water_under(tin, x - x0, y - y0))

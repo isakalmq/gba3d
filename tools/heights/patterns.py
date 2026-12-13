@@ -54,18 +54,41 @@ def sea(maps, m, behaviors=()):
     return lambda x, y: maps.classify(m, x, y) == R.SURFABLE or m.behavior(x, y) in wet
 
 
-def rocks(m, tileset_of, pieces: dict[str, set[int]], water: dict[str, set[int]], is_water) -> list[list[tuple[int, int]]]:
-    """Rocks standing in the sea, whatever their size: groups of the metatiles `pieces`
-    ({tileset: ids}; a rock may be drawn with both of a map's tilesets) with nothing but
-    water around them. Water is a tile `is_water(x, y)` says is (surfable), or one of the
-    metatiles `water` (what stands in the sea itself: the grey rocks). Past the map's edge
-    counts as water, so a rock across a seam is one on both maps.
+SIDES = {"n": (0, -1), "e": (1, 0), "s": (0, 1), "w": (-1, 0)}
+OPPOSITE = {"n": "s", "s": "n", "e": "w", "w": "e"}
 
-    Pieces joined side by side make one piece of rock. It stands in the sea if water lies
-    beside it on every side; corner to corner it may touch other rock, whether that rock
-    stands in the sea (rocks touching, which make one rock) or not (a rock whose tip just
-    touches the corner of a cliff on the shore, which stays the shore's). Each rock's
-    tiles, row by row."""
+
+def open_sides(role: str | None) -> set[str]:
+    """The sides of a rock piece where its rock goes on, from its height role: a lip or a
+    face is the rock's edge on the side it drops or looks toward, an outer corner (high
+    ground toward se) its edge on the other two (n and w); flat ground, an inner corner or
+    no role at all goes on every way. Roles combine with '+'."""
+    closed: set[str] = set()
+    for part in (role or "").split("+"):
+        kind, _, d = part.rpartition("_")
+        if kind in ("lip", "face") and d in SIDES:
+            closed.add(d)
+        elif kind == "corner_out" and len(d) == 2:
+            closed |= {OPPOSITE[d[0]], OPPOSITE[d[1]]}
+    return set(SIDES) - closed
+
+
+def rocks(m, tileset_of, pieces: dict[str, set[int]], water: dict[str, set[int]], is_water,
+          role_of=lambda x, y: None) -> list[list[tuple[int, int]]]:
+    """Rocks standing in the sea, whatever their size, each as the game draws it. The
+    metatiles `pieces` ({tileset: ids}; a rock may be drawn with both of a map's tilesets)
+    side by side make a piece of rock, which stands in the sea if water lies beside it on
+    every side; corner to corner it may touch other rock, in the sea or not (a rock whose tip
+    just touches the corner of a cliff on the shore stays the shore's). Water is a tile
+    `is_water(x, y)` says is (surfable), or one of the metatiles `water` (what stands in the
+    sea itself: the grey rocks). Past the map's edge counts as water, so a rock across a
+    seam is one on both maps.
+
+    A piece in the sea is split into the rocks the game draws: its tiles join where both go
+    on toward each other (open_sides() of `role_of(x, y)`, the tile's height role), so two
+    rocks side by side, each with its edge toward the other, stay two, and so do rocks that
+    touch corner to corner. A rock that touches no water on the map (a ridge drawn on top of
+    a bigger rock) is one with the rocks around it. Each rock's tiles, row by row."""
     def on_map(x, y):
         return 0 <= x < m.width and 0 <= y < m.height
 
@@ -79,68 +102,76 @@ def rocks(m, tileset_of, pieces: dict[str, set[int]], water: dict[str, set[int]]
     def wet(x, y):
         return not on_map(x, y) or is_water(x, y) or among(water, x, y)
 
-    def grow(start, steps, keep):
+    def grow(start, step):
         seen, todo = {start}, [start]
         while todo:
             a, b = todo.pop()
-            for p in ((a + dx, b + dy) for dx, dy in steps):
-                if p not in seen and keep(p):
-                    seen.add(p)
-                    todo.append(p)
+            for t in step(a, b):
+                if t not in seen:
+                    seen.add(t)
+                    todo.append(t)
         return seen
 
-    sides = ((1, 0), (-1, 0), (0, 1), (0, -1))
+    sides: dict[tuple[int, int], set[str]] = {}
+
+    def opens(t):
+        if t not in sides:
+            sides[t] = open_sides(role_of(*t))
+        return sides[t]
+
+    def beside(a, b):
+        return [(a + dx, b + dy) for dx, dy in SIDES.values() if piece(a + dx, b + dy)]
+
     corners = ((1, 1), (1, -1), (-1, 1), (-1, -1))
-    # the pieces of rock (side by side), and which stand in the sea
-    blob_of: dict[tuple[int, int], int] = {}
-    in_sea: list[bool] = []
-    for y in range(m.height):
-        for x in range(m.width):
-            if (x, y) in blob_of or not piece(x, y):
-                continue
-            blob = grow((x, y), sides, lambda p: piece(*p))
-            for t in blob:
-                blob_of[t] = len(in_sea)
-            in_sea.append(all((a + dx, b + dy) in blob or wet(a + dx, b + dy) for a, b in blob for dx, dy in sides)
-                          and all((a + dx, b + dy) in blob or wet(a + dx, b + dy) or piece(a + dx, b + dy)
-                                  for a, b in blob for dx, dy in corners))
-    # rocks: the pieces in the sea that touch, corners too
     seen: set[tuple[int, int]] = set()
     out = []
     for y in range(m.height):
         for x in range(m.width):
-            if (x, y) in seen or (x, y) not in blob_of or not in_sea[blob_of[(x, y)]]:
+            if (x, y) in seen or not piece(x, y):
                 continue
-            group = grow((x, y), sides + corners, lambda p: p in blob_of and in_sea[blob_of[p]])
-            seen |= group
-            out.append(sorted(group, key=lambda p: (p[1], p[0])))
+            blob = grow((x, y), beside)
+            seen |= blob
+            if not (all(t in blob or wet(*t) for a, b in blob for t in ((a + dx, b + dy) for dx, dy in SIDES.values()))
+                    and all(t in blob or wet(*t) or piece(*t) for a, b in blob for t in ((a + dx, b + dy) for dx, dy in corners))):
+                continue
+            # the rocks the game draws in it
+            part: dict[tuple[int, int], int] = {}
+            for t0 in sorted(blob, key=lambda p: (p[1], p[0])):
+                if t0 in part:
+                    continue
+                rock = grow(t0, lambda a, b: [(a + SIDES[d][0], b + SIDES[d][1]) for d in opens((a, b))
+                                              if (a + SIDES[d][0], b + SIDES[d][1]) in blob
+                                              and OPPOSITE[d] in opens((a + SIDES[d][0], b + SIDES[d][1]))])
+                part.update({t: len(set(part.values())) for t in rock})
+            # a rock that water touches nowhere is drawn on the rocks around it (a ridge on a
+            # big rock): it is part of them
+            while True:
+                by_part: dict[int, set[tuple[int, int]]] = {}
+                for t, k in part.items():
+                    by_part.setdefault(k, set()).add(t)
+                dry = next((k for k, ts in sorted(by_part.items())
+                            if not any(on_map(a + dx, b + dy) and (a + dx, b + dy) not in blob and wet(a + dx, b + dy)
+                                       for a, b in ts for dx in (-1, 0, 1) for dy in (-1, 0, 1))), None)
+                if dry is None:
+                    break
+                around = {part[t] for a, b in by_part[dry] for t in beside(a, b)}
+                for t, k in part.items():
+                    if k in around:
+                        part[t] = dry
+            by_part = {}
+            for t, k in part.items():
+                by_part.setdefault(k, []).append(t)
+            out += [sorted(ts, key=lambda p: (p[1], p[0])) for _, ts in sorted(by_part.items())]
     return out
 
 
-def rock_roles(group: list[tuple[int, int]], rise: int = 1) -> dict[tuple[int, int], str]:
-    """The height roles of a rock's tiles (rocks()). Its edge is a step above the water and
-    each ring further in a step higher, up to `rise` steps: a tile is a lip on each side
-    where a neighbour is lower (outside the rock or a ring further out), and flat if none
-    is. The map's edge counts as water, as in rocks(), so a rock across a seam is a step
-    high at the seam on both maps and they meet level (a saddle in a big one)."""
+def rock_roles(group: list[tuple[int, int]]) -> dict[tuple[int, int], str]:
+    """The height roles of a rock's tiles (rocks()): raised a step as a whole, so each tile
+    is a lip on the sides that face out of the rock (toward the water, another rock or the
+    map's edge), and flat inside it."""
     inside = set(group)
-    ring: dict[tuple[int, int], int] = {}
-    todo = [t for t in group
-            if any((t[0] + dx, t[1] + dy) not in inside for dx in (-1, 0, 1) for dy in (-1, 0, 1))]
-    for t in todo:
-        ring[t] = 1
-    while todo:                       # the rings, breadth first, corners too
-        nxt = []
-        for x, y in todo:
-            for t in ((x + dx, y + dy) for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
-                if t in inside and t not in ring:
-                    ring[t] = ring[(x, y)] + 1
-                    nxt.append(t)
-        todo = nxt
     out = {}
     for x, y in group:
-        k = min(ring[(x, y)], rise)
-        lips = [f"lip_{d}" for d, (dx, dy) in (("n", (0, -1)), ("s", (0, 1)), ("w", (-1, 0)), ("e", (1, 0)))
-                if (x + dx, y + dy) not in inside or min(ring[(x + dx, y + dy)], rise) < k]
+        lips = [f"lip_{d}" for d in "nswe" if (x + SIDES[d][0], y + SIDES[d][1]) not in inside]
         out[(x, y)] = "+".join(lips) or "flat"
     return out

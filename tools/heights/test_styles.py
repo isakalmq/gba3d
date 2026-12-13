@@ -35,19 +35,6 @@ class StyleTableTests(unittest.TestCase):
         self.assertEqual(t.style("N", 0, 0, 0x241, "gTileset_A", ""), "rock")               # tileset default
         self.assertEqual(t.style("N", 0, 0, 0x241, "gTileset_B", ""), "rock")               # table default
 
-    def test_patterns(self):
-        # a block found whole takes the pattern's style; a lone piece of it doesn't
-        import rom as R
-        t = table({**TABLE, "styles": {**TABLE["styles"], "boulder": {"shape": "creased", "mound": True}},
-                   "patterns": [{"tileset": "gTileset_A", "rows": ["010 011", "012 013"], "style": "boulder"}]})
-        ids = [0x10, 0x11, 0x10, 0x12, 0x13, 0x00]
-        m = R.StaticMap(0, 0, "N", "", 0, 0, 3, 2, ids, [0] * 6, 1, 2)
-        at = t.at_patterns(m, lambda mid: "gTileset_A")
-        self.assertEqual(sorted(at), [(0, 0), (0, 1), (1, 0), (1, 1)])
-        self.assertEqual(t.style("N", 1, 1, 0x13, "gTileset_A", "", at), "boulder")
-        self.assertEqual(t.style("N", 2, 0, 0x10, "gTileset_A", "", at), "rock")
-        self.assertEqual(t.style("M", 0, 0, 0x10, "gTileset_A", "", at), "ash")   # a map's own metatile still wins
-
     def test_rejects_unknown(self):
         with self.assertRaises(ValueError):
             table({**TABLE, "behaviors": {"MB_X": "lava"}})

@@ -23,6 +23,10 @@ The output (never edit it by hand; rerun this) is:
    "maps": {"ROUTE103": {"width": 80, "height": 20,
                          "rows": ["0000...", ...],          one digit per tile: 0-9, a-z, A-Z
                          "style_rows": ["0011...", ...],    each tile's terrain style, an index into "styles"
+                         "rock_rows": ["0g0k...", ...],     each tile of a rock standing in the sea
+                                                            (bit 16), and its sides where it meets
+                                                            another (1 n, 2 e, 4 s, 8 w); only on maps
+                                                            with such rocks
                          "ground_colors": ["#94c573", ...], the map's ground colours (ground_colours())
                          "ground_rows": ["0a0b...", ...],   each tile's, an index into them
                          "ground_class_rows": ["0011...", ...], each quarter tile's ground class, an
@@ -133,11 +137,33 @@ def components(n: int, pairs: list[tuple[int, int]]) -> list[list[int]]:
     return sorted(groups.values())
 
 
+def rock_rows(w: int, h: int, rocks) -> list[str]:
+    """Each tile of a rock standing in the sea (`rocks`: their tiles,
+    heights.RoleTable.rock_groups()) as a digit of bits: 16 for any of its tiles (rock all
+    over, though the game gives some of its pieces water's behaviour), and its sides where
+    it meets another rock, 1 north, 2 east, 4 south, 8 west: rocks the game draws side by
+    side, each with its edge toward the other, are shaped apart. The map's edge is no
+    rock's edge."""
+    rock_of = {t: i for i, grp in enumerate(rocks) for t in grp}
+    out = []
+    for y in range(h):
+        row = []
+        for x in range(w):
+            bits = 0
+            if (x, y) in rock_of:
+                bits = 16
+                for bit, (dx, dy) in ((1, (0, -1)), (2, (1, 0)), (4, (0, 1)), (8, (-1, 0))):
+                    if rock_of.get((x + dx, y + dy), rock_of[(x, y)]) != rock_of[(x, y)]:
+                        bits |= bit
+            row.append(DIGITS[bits])
+        out.append("".join(row))
+    return out
+
+
 def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str]:
     """Each tile's terrain style, as a digit indexing the file's "styles"."""
     import rom as R
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
-    blocks = table.at_patterns(m, lambda mid: pri if mid < R.METATILES_IN_PRIMARY else sec, maps)
     out = []
     for y in range(m.height):
         row = []
@@ -145,7 +171,7 @@ def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str
             mid = m.metatile(x, y)
             ts = pri if mid < R.METATILES_IN_PRIMARY else sec
             beh = maps.data.behavior_names.get(m.behavior(x, y), "")
-            row.append(DIGITS[index[table.style(m.name, x, y, mid, ts, beh, blocks)]])
+            row.append(DIGITS[index[table.style(m.name, x, y, mid, ts, beh)]])
         out.append("".join(row))
     return out
 
@@ -190,11 +216,19 @@ def ground_colours(maps, m, g: H.Grid, gfx, cache: dict) -> list[tuple[int, int,
     return out
 
 
-def ground_class_rows(table: GR.GroundTable, index: dict[str, int], maps, m, g: H.Grid) -> list[str]:
+ROCK_GROUND = "rock"   # the ground class of a rock standing in the sea
+
+
+def ground_class_rows(table: GR.GroundTable, index: dict[str, int], maps, m, g: H.Grid, rocks=()) -> list[str]:
     """Each quarter tile's ground class (grounds.py, resolved), as a digit indexing the
-    file's "ground_classes"; 2 * height rows of 2 * width."""
+    file's "ground_classes"; 2 * height rows of 2 * width. A rock standing in the sea
+    (`rocks`: their tiles, heights.RoleTable.rock_groups()) is rock all over, though its
+    pieces are drawn mostly water round its rounded outline."""
     _, classes = GR.map_grounds(table, maps, m, g.roles)
     w = 2 * m.width
+    for x, y in (t for grp in rocks for t in grp):
+        for qy in (2 * y, 2 * y + 1):
+            classes[qy * w + 2 * x:qy * w + 2 * x + 2] = [ROCK_GROUND] * 2
     return ["".join(DIGITS[index[c]] for c in classes[y * w:(y + 1) * w]) for y in range(2 * m.height)]
 
 
@@ -251,13 +285,15 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
             index = {c: nearest(c, pal) for c in set(ground)}
             if max(r.heights, default=0) >= len(DIGITS):
                 raise SystemExit(f"{names[g]}: a height of {max(r.heights)} half-steps doesn't fit one digit")
+            rocks = [grp for _, grp in table.rock_groups(maps, statics[names[g]])]
             out_maps[names[g]] = {"width": r.grid.w, "height": r.grid.h, "rows": rows(r),
                                   "style_rows": style_rows(maps, statics[names[g]], style_table, style_index),
+                                  **({"rock_rows": rock_rows(r.grid.w, r.grid.h, rocks)} if rocks else {}),
                                   "ground_colors": ["#%02x%02x%02x" % c for c in pal],
                                   "ground_rows": ["".join(DIGITS[index[c]] for c in ground[y * r.grid.w:(y + 1) * r.grid.w])
                                                   for y in range(r.grid.h)],
                                   "ground_class_rows": ground_class_rows(ground_table, ground_index, maps,
-                                                                         statics[names[g]], r.grid),
+                                                                         statics[names[g]], r.grid, rocks),
                                   "connections": [c for c in conns[names[g]] if c["map"] in sizes]}
     for name, m in out_maps.items():
         m["connections"] = [{**c, "shift": shifts.get((name, c["map"]), 0)} for c in m["connections"]]

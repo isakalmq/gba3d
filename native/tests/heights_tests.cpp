@@ -26,7 +26,7 @@ const char* Cross = R"({"game_code": "TEST",
   "ground_classes": [{"name": "grass", "color": "#00ff00"}, {"name": "sand", "color": "#ffff00"}],
   "maps": {
   "MID":   {"width": 3, "height": 2, "rows": ["012", "345"], "style_rows": ["000", "011"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["000", "011"],
-              "ground_class_rows": ["000011", "000011", "110000", "110000"], "connections": [
+              "rock_rows": ["0io", "000"], "ground_class_rows": ["000011", "000011", "110000", "110000"], "connections": [
               {"direction": "up", "offset": 1, "map": "NORTH"}, {"direction": "down", "offset": -1, "map": "SOUTH"},
               {"direction": "left", "offset": 0, "map": "WEST", "shift": -3}, {"direction": "right", "offset": 1, "map": "EAST"}]},
   "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "connections": []},
@@ -70,6 +70,13 @@ TEST_CASE("heights are read across each connection") {
     CHECK(h.style_at("MID", 2, -1) == 1);   // NORTH's (1, 1)
     CHECK(h.style_at("MID", 1, -1) == 0);   // NORTH's (0, 1)
     CHECK(h.style_at("MID", 3, 0) == std::nullopt);
+    // and the rocks in the sea, where two meet: on MID, and none on a map without rocks or
+    // past every map
+    CHECK(h.rock_at("MID", 1, 0) == (RockInSea | RockEdgeE));
+    CHECK(h.rock_at("MID", 2, 0) == (RockInSea | RockEdgeW));
+    CHECK(h.rock_at("MID", 0, 0) == 0);
+    CHECK(h.rock_at("MID", 2, -1) == 0);
+    CHECK(h.rock_at("MID", 3, 0) == 0);
     REQUIRE(h.ground_at("MID", 2, 1));
     CHECK(h.ground_at("MID", 2, 1)->r == 1.f);
     CHECK(h.ground_at("MID", 2, 1)->g == doctest::Approx(0.5f).epsilon(0.01));

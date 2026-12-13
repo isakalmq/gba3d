@@ -54,7 +54,6 @@ Heights Heights::parse(std::string_view text) {
         st.relief = v.value("relief", st.relief);
         st.detail = v.value("detail", st.detail);
         st.bands = v.value("bands", st.bands);
-        st.mound = v.value("mound", st.mound);
         const auto& c = v.at("colors");
         st.top = colour(c.at("top").get<std::string>());
         st.lip = colour(c.at("lip").get<std::string>());
@@ -83,6 +82,9 @@ Heights Heights::parse(std::string_view text) {
         read_rows(v.at("style_rows"), m.styles, "style_rows");
         for (const auto& c : v.at("ground_colors")) m.ground_colours.push_back(colour(c.get<std::string>()));
         read_rows(v.at("ground_rows"), m.ground, "ground_rows");
+        if (v.contains("rock_rows")) read_rows(v.at("rock_rows"), m.rocks, "rock_rows");
+        for (auto r : m.rocks)
+            if (r > (RockEdges | RockInSea)) throw std::runtime_error(name + ": a tile's rock bits are out of range");
         if (v.contains("ground_class_rows")) {
             const auto& rs = v.at("ground_class_rows");
             if (static_cast<int>(rs.size()) != 2 * m.height) throw std::runtime_error(name + ": wrong number of ground_class_rows");
@@ -153,6 +155,11 @@ std::optional<int> Heights::style_at(const std::string& name, int x, int y) cons
     auto r = resolve(name, x, y);
     if (!r) return std::nullopt;
     return r->map->style(r->x, r->y);
+}
+
+int Heights::rock_at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    return r ? r->map->rock(r->x, r->y) : 0;
 }
 
 std::optional<Colour> Heights::ground_at(const std::string& name, int x, int y) const {
