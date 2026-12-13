@@ -76,22 +76,32 @@ is rows at 0 and 2, with the top at 4.
 1. `maps.<MAP>.tiles["x,y"]`: one tile on one map.
 2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
    different things on different maps).
-3. `rocks`: a rock standing in the sea, whatever its size. A group of rock pieces joined
-   side by side or corner to corner, with nothing but water around it (diagonals too), is
-   raised a step as a whole: each tile is a lip on the sides that face out of the rock, and
-   flat inside it (`tools/heights/patterns.py`, `rocks()`):
+3. `rocks`: a rock standing in the sea or in shallow water, whatever its size
+   (`tools/heights/patterns.py`, `rocks()`). Rock pieces joined side by side make one piece
+   of rock; it stands in the sea if water lies beside it on every side. Corner to corner it
+   may touch other rock: pieces in the sea that touch make one rock, and a rock whose tip
+   just touches the corner of a cliff on the shore (Route 105) is still a rock in the sea.
+   Its edge is raised a step above the water and each ring further in a step more, up to
+   `rise` steps (default 1): each tile is a lip on its sides that face lower ground (out of
+   the rock or a ring further out), and flat if none do:
 
    ```json
-   {"pieces": {"gTileset_General": "071 079 172 173 174 175 176 17A 17B 17C 17D 17E 182 184",
-               "gTileset_Mossdeep": "33B 33C 33D 33E"},
-    "water": {"gTileset_General": "150 151 152 153 158 159 ..."}}
+   {"pieces": {"gTileset_General": "06B-06D 071 073-075 079 ... 172-176 17A-17E 182 184 1FA 1FB",
+               "gTileset_Mossdeep": "202 203 33B-33E"},
+    "water": {"gTileset_General": "150 151 152 153 158 159 ..."},
+    "water_behaviors": ["MB_SHALLOW_WATER"], "rise": 3}
    ```
 
-   `pieces` and `water` are hex metatile ids per tileset (Mossdeep's pointed rocks are its
-   tops over the General tileset's bottoms). Water is a surfable tile, one of `water`'s
-   metatiles (the grey rocks, which stand in the sea themselves) or past the map's edge.
-   This covers Emerald's brown rocks of one row, of four pieces, the round 3x3 boulders
-   (Route 104) and chains of them; the same pieces in an outcrop that touches land keep
+   `pieces` and `water` are hex metatile ids or ranges per tileset (Mossdeep's pointed rocks
+   are its tops over the General tileset's bottoms; the pieces drawn over shallow water at a
+   rock's foot are pieces too). Water is a tile whose behaviour is surfable, whatever its
+   collision (the sea walled off at a map's edge), one with a behaviour in `water_behaviors`
+   (shallow water), one of `water`'s metatiles (the grey rocks, which stand in the sea
+   themselves) or past the map's edge. Rings count from the map's edge too, so a rock across
+   a seam is a step high there on both maps and they meet level. This covers Emerald's brown
+   rocks of one row, of four pieces, the round 3x3 boulders (Route 104), chains of them and
+   the big outcrops of Routes 105 and 124 to 134, and Route 115's olive rocks (a second
+   entry); the same pieces in an outcrop that touches land (a beach, an island's sand) keep
    their tileset roles. A rock takes over any pattern block it holds.
 4. `patterns`: a block of metatiles found whole on a map, whose tiles take roles as one
    (`tools/heights/patterns.py`). Emerald's brown rocks of four corner pieces standing in the sea
@@ -258,8 +268,9 @@ hand) names the styles and gives each a shape and a few numbers:
 `steepness` is how sharply a slope turns from its foot to its top, `relief` how far the
 shape pushes the surface, `detail` how fine its crevices are and `bands` how many strata
 a cliff has. `mound: true` is for rock that stands on its own (`boulder`, the brown rocks in
-the sea): a round dome per rock of any size, its foot below the water it stands in, pale
-(its lip colour) toward its top, instead of a block with a wall round it
+the sea, and `boulder_ash`, Route 115's olive ones): a round dome per rock of any size, its
+foot below the water it stands in, pale (its lip colour) toward its top, instead of a block
+with a wall round it
 ([below](#exported-heights)).
 Which style a tile gets: the map's own overrides (a tile, then a metatile), then a rock in
 the sea (`rocks`, as in the role table, with a `style`), then a pattern
@@ -271,7 +282,8 @@ Colours come from the game's graphics (`tilegfx.py` reads the decomp's tiles and
 palettes): for each style, the pixels of its cliff metatiles (the `face_`, `side_`,
 `corner_`, `lip_` and `door_` roles), grass and water left out, give its `crease` (the
 darkest), `face` (the upper middle), `lip` (the brightest) and `top` (the commonest lip
-colour); a pattern's style samples its block's metatiles (the first id of each cell).
+colour); a pattern's style samples its block's metatiles (the first id of each cell), and
+a rock's style that nothing else samples (`boulder_ash`) samples the rock's pieces.
 `colors` in the table overrides any of them. Every tile also gets a ground
 colour, its metatile's commonest pixel; blocked tiles without a cliff role (trees,
 rocks) take the commonest colour of the walkable ground around them, so the terrain under
@@ -339,7 +351,8 @@ no Godot in it) each time the view rebuilds the map:
   tile, each tile of a rock one row tall), peaks of a size side by side are joined into a
   ridge, and each falls away to the ground around it, reaching a little past its square so
   the outline is round and the foot lies under the water it stands in. A dome rises at
-  most twice its reach, so small rocks are low. The view draws water over a mound's tiles
+  most twice its reach, so small rocks are low, and is as high as its peak's tile (a big
+  rock's middle, a few rings in, is higher). The view draws water over a mound's tiles
   when water is beside them (`water_under`); a mound doesn't lift the corners it shares
   with other free tiles, and the view makes all of a boulder's tiles rock, its walkable
   middle and its corners drawn with water's behaviour too;

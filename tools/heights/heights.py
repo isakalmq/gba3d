@@ -576,8 +576,8 @@ class RolePattern:
 
 class RoleTable:
     """Which role a metatile has, most specific first: a map's tile override, a map's
-    metatile override, a rock standing in the sea (a group of rock pieces with water all
-    round it, raised as a whole, any size), a pattern (a block of metatiles that takes roles
+    metatile override, a rock standing in the sea (rock pieces with water all round them,
+    raised as a whole, any size, a step more per ring inward), a pattern (a block of metatiles that takes roles
     as a whole), the tileset's entry, the behavior's (the table's own "behaviors", then the role of the
     behavior's class in the game's tile table: a ledge, a waterfall), then by collision
     (walkable: flat, surfable: water, blocked: unknown)."""
@@ -589,8 +589,10 @@ class RoleTable:
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.maps = d.get("maps", {})
         self.patterns = [RolePattern(p) for p in d.get("patterns", [])]
-        # rocks standing in the sea, any size: (pieces, water) for patterns.rocks()
-        self.rocks = [(P.parse_ids(r["pieces"]), P.parse_ids(r.get("water", {}))) for r in d.get("rocks", [])]
+        # rocks standing in the sea, any size: (pieces, water ids, water behaviours, rise in
+        # steps) for patterns.rocks() and rock_roles()
+        self.rocks = [(P.parse_ids(r["pieces"]), P.parse_ids(r.get("water", {})), r.get("water_behaviors", []),
+                       r.get("rise", 1)) for r in d.get("rocks", [])]
         for role in self._all_roles():
             if role:                   # "" is unknown
                 role_claims(role)      # fail early on a typo
@@ -627,9 +629,9 @@ class RoleTable:
         # of the patterns it holds (a rock of four pieces touching a bigger one)
         over_rock: dict[tuple[int, int], str] = {}
         groups = []
-        for pieces, water in self.rocks:
-            for group in P.rocks(m, tileset_of, pieces, water, lambda x, y: maps.classify(m, x, y) == R.SURFABLE):
-                over_rock.update(P.rock_roles(group))
+        for pieces, water, behaviors, rise in self.rocks:
+            for group in P.rocks(m, tileset_of, pieces, water, P.sea(maps, m, behaviors)):
+                over_rock.update(P.rock_roles(group, rise))
                 groups.append(group)
         blocks = [b for b in blocks if not any(t in over_rock for t in b)] + groups
         classes = getattr(maps.data, "tile_classes", {})

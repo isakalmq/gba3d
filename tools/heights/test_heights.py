@@ -371,6 +371,46 @@ class RoleTableTests(unittest.TestCase):
             self.assertEqual(r.rows()[y][:5], "02220")
         self.assertEqual(r.rows()[0], "0" * 11)
 
+    def test_a_big_rock_rises_a_step_per_ring_and_shallow_water_counts_as_sea(self):
+        # a 5x5 rock in the sea, with shallow water (behaviour 7, walkable) along its south
+        # side, and a 2x3 one cut by the map's east edge: each ring is a step up to the
+        # rule's rise (2); the map's edge counts as water, so the cut rock is one step
+        import rom as R
+        rows = ["~~~~~~~~~~~", "~rrrrr~~~rr", "~rrrrr~~~rr", "~rrrrr~~~rr", "~rrrrr~~~~~", "~rrrrr~~~~~", "sssssss~~~~"]
+        walk = set("~s")
+        blocks = [(0x10 if ch == "r" else 0x02 if ch == "s" else 0x01) | ((0 if ch in walk else 1) << 10)
+                  for row in rows for ch in row]
+        behaviors = [7 if ch == "s" else 0 for row in rows for ch in row]
+
+        class Maps:
+            class data:
+                behavior_names, tile_classes, surfable = {7: "MB_SHALLOW_WATER"}, {}, set()
+
+                @staticmethod
+                def tileset_name(addr):
+                    return "gTileset_T"
+
+            @staticmethod
+            def classify(m, x, y):
+                ch = rows[y][x]
+                return R.SURFABLE if ch == "~" else R.WALKABLE if ch == "s" else R.BLOCKED
+        m = R.StaticMap(0, 0, "SEA", "", 0, 0, 11, 7, blocks, behaviors, 1, 2)
+        table = {"behaviors": {}, "tilesets": {},
+                 "rocks": [{"pieces": {"gTileset_T": "10"}, "water_behaviors": ["MB_SHALLOW_WATER"], "rise": 2}]}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            g = H.RoleTable(p).grid(Maps, m)
+        self.assertEqual(g.roles[g.at(1, 1)], "lip_n+lip_w")
+        self.assertEqual(g.roles[g.at(2, 2)], "lip_n+lip_w")      # the second ring, a step above the first
+        self.assertEqual(g.roles[g.at(3, 3)], "flat")             # the middle: capped at two steps
+        self.assertEqual(g.roles[g.at(10, 2)], "lip_e")           # level with its rock, a lip at the edge
+        self.assertEqual(len(g.blocks), 2)
+        r = H.solve(g)
+        self.assertEqual([row[:7] for row in r.rows()[1:6]],
+                         ["0222220", "0244420", "0244420", "0244420", "0222220"])
+        self.assertEqual([row[9:] for row in r.rows()[1:4]], ["22", "22", "22"])
+
     def test_the_water_around_a_row_of_rocks_is_one_sea(self):
         # rocks touching corner to corner wall off a pool; the ground around each rock is
         # tied level, so the pool can't float to a level of its own

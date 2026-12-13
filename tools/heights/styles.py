@@ -38,7 +38,8 @@ class StyleTable:
         self.patterns_raw = [(t["tileset"], t["rows"], t["style"]) for t in d.get("patterns", [])]
         self.patterns = [(ts, P.parse_rows(rows), style) for ts, rows, style in self.patterns_raw]
         # rocks standing in the sea, any size (patterns.rocks()): (pieces, water, style)
-        self.rocks = [(P.parse_ids(r["pieces"]), P.parse_ids(r.get("water", {})), r["style"]) for r in d.get("rocks", [])]
+        self.rocks = [(P.parse_ids(r["pieces"]), P.parse_ids(r.get("water", {})), r.get("water_behaviors", []),
+                       r["style"]) for r in d.get("rocks", [])]
         for name, p in self.params.items():
             for k, v in p.get("colors", {}).items():
                 if k not in ("top", "lip", "face", "crease") or not (len(v) == 7 and v[0] == "#"):
@@ -50,7 +51,7 @@ class StyleTable:
             used += [default] if default else []
             used += [s for _, s in ranges]
         used += [s for _, _, s in self.patterns]
-        used += [r[2] for r in self.rocks]
+        used += [r[3] for r in self.rocks]
         for m in self.maps.values():
             used += list(m.get("metatiles", {}).values()) + list(m.get("tiles", {}).values())
         for s in used:
@@ -65,19 +66,19 @@ class StyleTable:
                 return style
         return default
 
-    def at_patterns(self, m, tileset_of, is_water=None) -> dict[tuple[int, int], str]:
+    def at_patterns(self, m, tileset_of, maps=None) -> dict[tuple[int, int], str]:
         """The style of each tile of map `m` (a StaticMap) that is part of a pattern's block
-        or of a rock standing in the sea (`is_water(x, y)`: the tile is surfable; without it,
-        no rocks)."""
+        or of a rock standing in the sea (`maps`: decomp.DecompMaps or the map viewer's
+        RomMaps, which say where the water is; without it, no rocks)."""
         out = {}
         for ts, cells, style in self.patterns:
             for x, y in P.find(m, tileset_of, ts, cells):
                 for j in range(len(cells)):
                     for i in range(len(cells[0])):
                         out[(x + i, y + j)] = style
-        if is_water:
-            for pieces, water, style in self.rocks:
-                for group in P.rocks(m, tileset_of, pieces, water, is_water):
+        if maps:
+            for pieces, water, behaviors, style in self.rocks:
+                for group in P.rocks(m, tileset_of, pieces, water, P.sea(maps, m, behaviors)):
                     out.update({t: style for t in group})
         return out
 
@@ -145,6 +146,18 @@ def samples(table: StyleTable, roles: dict, gfx) -> tuple[dict[str, list], dict[
         for mid in sorted({int(c.split("|")[0], 16) for row in rows for c in row.split()}):
             face[style].extend(c for c in gfx.metatile(pri, sec, mid)
                                if not (c[1] > c[0] and c[1] > c[2]) and (keep_blue or not c[2] > c[0] + 20))
+    # a rock's style that nothing above sampled (Route 115's olive rocks) samples its pieces
+    for pieces, _, _, style in table.rocks:
+        if face[style] or lip[style]:
+            continue
+        keep_blue = table.params[style].get("keep_blue", False)
+        for ts, ids in pieces.items():
+            if ts not in gfx.names():
+                continue
+            pri, sec = (PARTNER, ts) if gfx.is_secondary(ts) else (ts, None)
+            for mid in sorted(ids):
+                face[style].extend(c for c in gfx.metatile(pri, sec, mid)
+                                   if not (c[1] > c[0] and c[1] > c[2]) and (keep_blue or not c[2] > c[0] + 20))
     return face, lip
 
 

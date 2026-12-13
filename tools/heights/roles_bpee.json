@@ -1,5 +1,5 @@
 {
- "_doc": "Height roles of Emerald's metatiles (docs/height-solver.md). Hand-written. Lookup, most specific first: maps.<MAP>.tiles['x,y'], maps.<MAP>.metatiles, rocks (a group of rock pieces, joined side by side or corner to corner, with nothing but water around it, diagonals too, any size; pieces and water are hex ids per tileset, water being a surfable tile or one of the rule's \"water\" metatiles, the grey rocks; the rock is raised a step as a whole, each tile a lip on its sides facing out), patterns (a block of metatiles found whole on a map: rows top first, cells by space, ids joined by | for alternatives; roles the same shape, ? for unknown), tilesets.<tileset symbol>, behaviors (here, then the role of the behavior's class in native/data/tiles_bpee.json: ledges, waterfalls); then walkable -> flat, surfable -> water, blocked -> unknown. A role of \"\" forces unknown.",
+ "_doc": "Height roles of Emerald's metatiles (docs/height-solver.md). Hand-written. Lookup, most specific first: maps.<MAP>.tiles['x,y'], maps.<MAP>.metatiles, rocks (a group of rock pieces, joined side by side or corner to corner, with nothing but water around it, diagonals too, any size; pieces and water are hex ids or ranges per tileset, water being a tile with a surfable behaviour whatever its collision, one of the rule's \"water_behaviors\" (shallow water) or one of its \"water\" metatiles, the grey rocks; the rock is raised as a whole, its edge a step and each ring further in a step more, up to \"rise\" steps (default 1), each tile a lip on its sides facing lower ground; rings count from the water on the map, not from the map's edge), patterns (a block of metatiles found whole on a map: rows top first, cells by space, ids joined by | for alternatives; roles the same shape, ? for unknown), tilesets.<tileset symbol>, behaviors (here, then the role of the behavior's class in native/data/tiles_bpee.json: ledges, waterfalls); then walkable -> flat, surfable -> water, blocked -> unknown. A role of \"\" forces unknown.",
  "behaviors": {},
  "patterns": [
   {
@@ -595,14 +595,27 @@
  },
  "rocks": [
   {
-   "_comment": "the brown rocks standing in the sea, of any size (one tile tall, four pieces, 3x3 round boulders, chains of them; Mossdeep's pointed tops over the General tileset's bottoms): the same pieces in a bigger outcrop that touches land keep their tileset roles",
+   "_comment": "the brown rocks standing in the sea or in shallow water, of any size (one tile tall, four pieces, 3x3 round boulders, chains of them, the big outcrops of Routes 124 to 134; Mossdeep's pointed tops over the General tileset's bottoms; the pieces drawn over shallow water at their foot): the same pieces in an outcrop that touches land (a beach, an island's sand) keep their tileset roles. A rock's edge stands a step above the water, each ring further in a step higher, up to rise steps",
    "pieces": {
-    "gTileset_General": "071 079 172 173 174 175 176 17A 17B 17C 17D 17E 182 184",
-    "gTileset_Mossdeep": "33B 33C 33D 33E"
+    "gTileset_General": "06B-06D 071 073-075 079 07B-07D 089 091 093 094 09B 09C 0A9 0B4 0BE 0BF 0EE 0EF 157 15E 15F 166 167 16E 16F 172-176 17A-17E 182 184 1FA 1FB",
+    "gTileset_Mossdeep": "202 203 33B-33E"
    },
    "water": {
     "gTileset_General": "150 151 152 153 154 155 158 159 15A 15B 15C 15D 162 163 164 165 168 169 16A 16B 16C 16D"
-   }
+   },
+   "water_behaviors": ["MB_SHALLOW_WATER"],
+   "rise": 3
+  },
+  {
+   "_comment": "Route 115's olive rocks in the sea (Fallarbor's tileset), as the brown ones",
+   "pieces": {
+    "gTileset_Fallarbor": "348 349 350 351"
+   },
+   "water": {
+    "gTileset_General": "150 151 152 153 154 155 158 159 15A 15B 15C 15D 162 163 164 165 168 169 16A 16B 16C 16D"
+   },
+   "water_behaviors": ["MB_SHALLOW_WATER"],
+   "rise": 3
   }
  ],
  "maps": {

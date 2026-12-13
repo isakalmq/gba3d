@@ -391,6 +391,16 @@ private:
         return lerp(lerp(f[0], f[1], u), lerp(f[2], f[3], u), v);
     }
 
+    /// How far a world point lies from peak `p`, as a share of its dome's reach squared (1:
+    /// the dome's edge), and in *s where along a ridge its nearest point is (0..1).
+    static float peak_d2(const Peak& p, float px, float pz, float* s) {
+        float ax = p.x2 - p.x, az = p.z2 - p.z, len2 = ax * ax + az * az;
+        *s = len2 > 0 ? clamp01(((px - p.x) * ax + (pz - p.z) * az) / len2) : 0;
+        float dx = px - (p.x + *s * ax), dz = pz - (p.z + *s * az);
+        float reach = p.r * MoundReach;
+        return (dx * dx + dz * dz) / (reach * reach);
+    }
+
     /// A mound's height at a world point (tile-local coordinates) of its tile (x, y): its foot
     /// there (the ground around it, blended across the tile) and the highest of the domes of
     /// the peaks that reach it.
@@ -399,18 +409,25 @@ private:
         float rise = 0;
         for (uint32_t k : near_[index(x, y)]) {
             const Peak& p = peaks_[k];
-            // the nearest point of the peak (a ridge's: along it)
-            float ax = p.x2 - p.x, az = p.z2 - p.z, len2 = ax * ax + az * az;
-            float s = len2 > 0 ? clamp01(((px - p.x) * ax + (pz - p.z) * az) / len2) : 0;
-            float dx = px - (p.x + s * ax), dz = pz - (p.z + s * az);
-            float reach = p.r * MoundReach;
-            float d2 = (dx * dx + dz * dz) / (reach * reach);
+            float s, d2 = peak_d2(p, px, pz, &s);
             if (d2 >= 1) continue;
             // a paraboloid: a rounded top, steeper toward its foot
-            float amp = std::min(std::max(0.f, lerp(p.h, p.h2, s) - foot), MoundSteep * reach);
+            float amp = std::min(std::max(0.f, lerp(p.h, p.h2, s) - foot), MoundSteep * p.r * MoundReach);
             rise = std::max(rise, (1 - d2) * amp);
         }
         return foot + rise;
+    }
+
+    /// The height of the highest peak whose dome reaches a world point of mound tile (x, y)
+    /// (a big rock's middle stands higher than its edge tiles), or the tile's own.
+    float mound_top(int x, int y, float px, float pz) const {
+        float top = -1e9f;
+        for (uint32_t k : near_[index(x, y)]) {
+            const Peak& p = peaks_[k];
+            float s, d2 = peak_d2(p, px, pz, &s);
+            if (d2 < 1) top = std::max(top, lerp(p.h, p.h2, s));
+        }
+        return top > -1e8f ? top : in_.at(x, y).height;
     }
 
     // -- the shaped surface --
@@ -551,7 +568,8 @@ private:
             int x = std::clamp(static_cast<int>(std::floor(s.pos.x)), 0, in_.width - 1);
             int y = std::clamp(static_cast<int>(std::floor(s.pos.z)), 0, in_.height - 1);
             float foot = mound_foot(x, y, s.pos.x, s.pos.z);
-            float up = clamp01((s.pos.y - foot) / std::max(1e-3f, t.height - foot));
+            float top = mound_top(x, y, s.pos.x, s.pos.z);
+            float up = clamp01((s.pos.y - foot) / std::max(1e-3f, top - foot));
             Colour c = mix(st.face, st.lip, 0.85f * smoothstep(0.55f, 1.f, up));
             c = mix(c, st.crease, rock * s.crease * 0.5f);
             return scale(c, 1 - 0.25f * s.hollow);
