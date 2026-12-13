@@ -1100,6 +1100,56 @@ TEST_CASE("Route 104 has both pond and ocean surfaces on surfable tiles") {
     CHECK(surface(10, 65) == TileClass::Ocean);
 }
 
+TEST_CASE("objects: all eight gyms line up with their door warps and gym sign events") {
+    RomImage rom = rom_image();
+    const auto& d = bpee();
+    GridReader reader(d);
+    // Group 0, warp_events and bg_events in each town's map.json.
+    struct Gym { int map, door_x, door_y, sign_x, sign_y; };
+    for (auto [map, dx, dy, sx, sy] : {
+             Gym{0, 15, 8, 17, 10}, Gym{2, 8, 5, 11, 6}, Gym{3, 27, 19, 23, 19}, Gym{4, 22, 11, 26, 10},
+             Gym{6, 38, 9, 34, 9}, Gym{7, 31, 32, 33, 34}, Gym{11, 8, 17, 11, 16}, Gym{12, 5, 15, 7, 15}}) {
+        CAPTURE(map);
+        auto grid = reader.load(rom, 0, map);
+        REQUIRE(grid);
+        auto objects = ObjectMap::of(d).find(*grid, d.maps.at({0, map}), 0);
+        auto gym = check_building_with_door(objects, "gym", dx, dy);
+        CHECK(gym.width == 6);
+        CHECK(gym.height == 5);
+        CHECK(gym.x + 3 == dx);
+        auto signs = of_type(objects, "gym_sign");
+        REQUIRE(signs.size() == 1);
+        CHECK(signs[0].width == 1);
+        CHECK(signs[0].height == 2);
+        CHECK(signs[0].x == sx);
+        CHECK(signs[0].y + 1 == sy);
+    }
+}
+
+TEST_CASE("objects: General planter pairs beside the Petalburg house and at the Battle Frontier") {
+    RomImage rom = rom_image();
+    const auto& d = bpee();
+    GridReader reader(d);
+    const auto& objects = ObjectMap::of(d);
+    // Count 0x007 cells in each layout's map.bin, excluding connection margins.
+    auto planters = [&](int group, int num) {
+        auto grid = reader.load(rom, group, num);
+        REQUIRE(grid);
+        auto [w, h] = grid->map_bounds();
+        std::set<Pos> cells;
+        for (const auto& o : objects.find(*grid, d.maps.at({group, num}))) {
+            if (o.type != "planter" || o.x < 0 || o.y < 0 || o.x >= w || o.y >= h) continue;
+            CHECK(grid->drawn_metatile_at(o.x, o.y) == 0x007);
+            CHECK(cells.emplace(o.x, o.y).second);
+        }
+        return cells;
+    };
+    const std::set<Pos> garden{{23, 22}, {24, 22}, {23, 23}, {24, 23}};
+    CHECK(planters(0, 0) == garden);
+    CHECK(planters(26, 4).size() == 3);
+    CHECK(planters(26, 14).size() == 9);
+}
+
 TEST_CASE("objects: Petalburg's garden hedges follow the blocked rows beside the gym and houses") {
     RomImage rom = rom_image();
     const auto& d = bpee();
@@ -1128,15 +1178,20 @@ TEST_CASE("objects: Petalburg's garden hedges follow the blocked rows beside the
     CHECK(links(25, 26) == O::North);
 }
 
-TEST_CASE("objects: Petalburg's two small houses share one model") {
+TEST_CASE("objects: Petalburg's two small houses and Wally's wider house") {
     RomImage rom = rom_image();
     const auto& d = bpee();
     auto grid = GridReader(d).load(rom, 0, 0);  // PETALBURG_CITY
     REQUIRE(grid);
-    auto houses = of_type(ObjectMap::of(d).find(*grid, "PETALBURG_CITY", 0), "house.petalburg");
+    auto objects = ObjectMap::of(d).find(*grid, "PETALBURG_CITY", 0);
+    auto houses = of_type(objects, "house.petalburg");
     std::erase_if(houses, [](const ObjectInstance& o) { return o.fragment; });
     REQUIRE(houses.size() == 2);
-    // Warp positions from PetalburgCity/map.json. The larger house has a different block.
+    // Warp positions from PetalburgCity/map.json. Only Wally's door is centred.
+    auto wide = check_building_with_door(objects, "house.petalburg.wide", 7, 5);
+    CHECK(wide.width == 5);
+    CHECK(wide.height == 4);
+    CHECK(wide.x + 2 == 7);
     for (auto [x, y] : {Pos{10, 19}, Pos{20, 24}}) {
         CHECK(std::any_of(houses.begin(), houses.end(), [&](const auto& h) {
             return !h.fragment && h.width == 4 && h.height == 4 && h.x + 1 == x && h.y + 3 == y;

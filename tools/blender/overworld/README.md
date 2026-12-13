@@ -10,14 +10,17 @@ tiles as geometry.
 ```
 tree.py       the General tileset's round tree               -> godot/assets/overworld/tree.glb
 flowers.py    a flower bed tile (metatile 0x004)             -> godot/assets/overworld/flowers.glb
+planter.py    two planted troughs (General 0x007)            -> godot/assets/overworld/planter.glb
 hedge.py      Petalburg’s clipped garden hedge              -> godot/assets/overworld/hedge.glb
 fence.py      Verdanturf’s white fence, six joining pieces    -> godot/assets/overworld/fence.glb
 sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
+gym.py        town gym and sign (--variant gym|gym_sign)    -> godot/assets/overworld/gym.glb, gym_sign.glb
 birch_lab.py  Professor Birch's lab, Littleroot's 7x5 block  -> godot/assets/littleroot/birch_lab.glb
 poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 blocks (--variant pokemon_center|poke_mart)
                                                              -> godot/assets/overworld/pokemon_center.glb, poke_mart.glb
 oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
-petalburg_house.py Petalburg City’s small 4x4 house          -> godot/assets/overworld/petalburg_house.glb
+petalburg_house.py both sizes of Petalburg house (--variant petalburg_house|petalburg_house_wide)
+                                                             -> godot/assets/overworld/petalburg_house.glb, petalburg_house_wide.glb
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -44,14 +47,14 @@ Follow the [building workflow](../../../.claude/skills/model-building/SKILL.md) 
 
 Aim for a soft, colourful town where houses, shops and landmarks look built to the
 same scale. Keep each building's distinctive silhouette and colours from the original
-map. Judge detail by how it reads from the game camera. For example, the Petalburg
-small house has about 21,680 triangles and the Pokémon Center has about 1,240.
-These counts illustrate the current variation. Use the building budget below for new work. Petalburg exceeds it, so simplify
-repeated details when revising that house.
+map. Judge detail by how it reads from the game camera. Use the building budget
+below for new work. Petalburg’s two house sizes share the same door and window
+proportions, board spacing and roof pitch. The wider house adds a window and two
+columns of shingles per slope.
 
 - **Edges.** Round exposed corners so they catch a narrow highlight. Use similar
-  bevel widths on matching trim across buildings. Petalburg's two-segment bevel
-  of 0.012 tile is a starting point for small trim. Give larger forms softer edges.
+  bevel widths on matching trim across buildings. Start with a bevel of 0.012
+  tile for small trim. Use one segment for repeated roof details. Give larger forms softer edges.
 - **Roofs.** Give eaves a visible thickness and keep it consistent across similar
   roofs. Use broad, evenly spaced shingle courses on tiled houses. Check the side
   view for gaps and ridge caps hanging below the tiles. Keep smooth landmark roofs
@@ -86,14 +89,18 @@ buildings. Room files can stage an outdoor preview.
 |---|---|---|
 | `tree` | one per 2x2 tree block, between its two trunk tiles, 0.35 into the trunk row; any turn, size 0.97-1.07 (smaller opens gaps in a forest) | the trunk's base |
 | `flowers` | one per flower tile; any turn, size 0.95-1.05 | the tile's centre |
+| `planter` | two east–west troughs on a single blocked General 0x007 tile, one on each half | the tile’s centre |
 | `hedge` | one connected piece per blocked garden hedge tile | the tile’s centre |
 | `fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
+| `gym` | all eight 6×5 gym blocks, door in column four of the bottom row | (3, 3) from the top left, half a tile west of the door centre |
+| `gym_sign` | separate 1×2 sign pattern, even where it overlaps the gym’s southeast corner in Lavaridge | centre of the bottom tile, on the sign event |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
 | `pokemon_center`, `poke_mart`, `oldale_house`, `petalburg_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
+| `petalburg_house_wide` | Wally’s 5×4 block, with the door in the third column | the middle of the 5×3 building rows |
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 
-The props (tree, flowers, sign) are drawn as one MultiMesh per model, made from the first
+The props (tree, flowers, planter, sign, gym_sign) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
 per material), with a strict triangle budget, since hundreds of trees are drawn at once.
 The ledge kit is one GLB with a mesh per piece, named after its `LedgeShape`; World3D asks
@@ -107,9 +114,14 @@ another, so only the chimney carries the UVs its cement texture needs.
 |---|---|---|---|
 | tree | at most 1,500 | 3 | none |
 | flowers | at most 1,200 | 4 | none |
+| planter | 1,432 per pair | 5 | none |
 | hedge | 488–566 per piece, 3,128 across six meshes | 4 per piece | none |
 | fence | 508 straight, end or single, 776 corner, 1,016 tee, 1,256 cross | 3 per piece | none |
 | sign | at most 1,500 | 6 | none |
+| petalburg_house | 11,088 | 12 | none |
+| petalburg_house_wide | 13,332 | 12 | none |
+| gym | 10,922 | 11 | none |
+| gym_sign | 1,088 | 5 | none |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 

@@ -97,6 +97,17 @@
    ]
   },
   {
+   "type": "house.petalburg.wide",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Petalburg",
+   "rows": [
+    "008 009 009 009 00a",
+    "010 011 011 011 012",
+    "018 00b 019 00b 01a",
+    "020 013 021 013 022"
+   ]
+  },
+  {
    "type": "house.oldale",
    "primary": "gTileset_General",
    "secondary": "gTileset_Petalburg",
@@ -105,6 +116,121 @@
     "274 275 275 276",
     "27c 27f 27d 27e",
     "284 287 28f 286"
+   ]
+  },
+  {
+   "type": "gym",
+   "primary": "gTileset_General",
+   "rows": [
+    "1aa 1ab 1ab 1ab 1ab 1ac",
+    "1b2 1b3 1b3 1b3 1b3 1b4",
+    "1b8 1b9 1ba 1b3 1bb 1bc",
+    "1c0 1c1 1c2 1c5 1c3 1c4",
+    "1c8 1c9 1ca 1cd 1cb 1cc"
+   ]
+  },
+  {
+   "type": "gym",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Fortree",
+   "rows": [
+    "263 264 264 264 264 265",
+    "1b2 1b3 1b3 1b3 1b3 1b4",
+    "1b8 1b9 1ba 1b3 1bb 1bc",
+    "1c0 1c1 1c2 1c5 1c3 1c4",
+    "1c8 1c9 1ca 1cd 1cb 1cc"
+   ]
+  },
+  {
+   "type": "gym",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Sootopolis",
+   "rows": [
+    "282 283 283 283 283 284",
+    "28a 28b 28b 28b 28b 28c",
+    "1b8 1b9 1ba 1b3 1bb 1bc",
+    "1c0 1c1 1c2 1c5 1c3 1c4",
+    "1c8 1c9 1ca 1cd 1cb 1cc"
+   ]
+  },
+  {
+   "type": "gym",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Lavaridge",
+   "rows": [
+    "1aa 1ab 1ab 1ab 1ab 1ac",
+    "1b2 1b3 1b3 1b3 1b3 1b4",
+    "1b8 1b9 1ba 1b3 1bb 1bc",
+    "1c0 1c1 1c2 1c5 1c3 29f",
+    "1c8 1c9 1ca 1cd 1cb 2a7"
+   ]
+  },
+  {
+   "type": "gym",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Rustboro",
+   "rows": [
+    "2ca 2cb 2cb 2cb 2cb 2db",
+    "1b2 1b3 1b3 1b3 1b3 1b4",
+    "2c8 1b9 1ba 1b3 1bb 2c9",
+    "2d0 1c1 1c2 1c5 1c3 2d1",
+    "2d8 2d9 2d2 1cd 2d3 2da"
+   ]
+  },
+  {
+   "type": "gym",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Dewford",
+   "rows": [
+    "21a 21b 21b 21b 21b 21c",
+    "222 223 223 223 223 224",
+    "22b 22c 22d 1b3 22e 22f",
+    "233 234 235 1c5 236 237",
+    "23b 23c 23d 1cd 23e 23f"
+   ]
+  },
+  {
+   "type": "gym_sign",
+   "primary": "gTileset_General",
+   "rows": [
+    "130",
+    "131"
+   ]
+  },
+  {
+   "type": "gym_sign",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Dewford",
+   "rows": [
+    "208",
+    "210"
+   ]
+  },
+  {
+   "type": "gym_sign",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Fortree",
+   "rows": [
+    "255",
+    "25d"
+   ]
+  },
+  {
+   "type": "gym_sign",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Rustboro",
+   "rows": [
+    "2cc",
+    "2d4"
+   ]
+  },
+  {
+   "type": "gym_sign",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Lavaridge",
+   "rows": [
+    "29f",
+    "2a7"
    ]
   }
  ],
@@ -689,7 +815,6 @@
    "0x20a": "unknown",
    "0x20e": "unknown",
    "0x20f": "unknown",
-   "0x210": "unknown",
    "0x211": "unknown",
    "0x212": "unknown",
    "0x213": "unknown",
@@ -702,15 +827,8 @@
    "0x226": "unknown",
    "0x227": "unknown",
    "0x231": "unknown",
-   "0x233": "unknown",
-   "0x234": "unknown",
-   "0x235": "unknown",
-   "0x236": "unknown",
-   "0x237": "unknown",
    "0x239": "unknown.plant",
    "0x23a": "unknown",
-   "0x23d": "unknown",
-   "0x23e": "unknown",
    "0x242": "unknown.plant",
    "0x243": "unknown.plant",
    "0x247": "unknown.plant"
@@ -891,7 +1009,6 @@
    "0x252": "unknown.plant",
    "0x253": "unknown.plant",
    "0x25c": "unknown.plant",
-   "0x25d": "unknown",
    "0x26c": "unknown.plant",
    "0x270": "unknown.plant",
    "0x271": "unknown.plant",
@@ -962,7 +1079,7 @@
    "0x001": "unknown.plant",
    "0x005": "unknown",
    "0x006": "unknown",
-   "0x007": "unknown",
+   "0x007": "planter",
    "0x008": "unknown",
    "0x009": "unknown",
    "0x00a": "unknown",
@@ -1010,7 +1127,6 @@
    "0x123": "unknown",
    "0x12b": "unknown",
    "0x12c": "unknown",
-   "0x131": "unknown",
    "0x132": "fence",
    "0x133": "fence",
    "0x134": "fence",
@@ -1051,15 +1167,6 @@
    "0x192": "unknown",
    "0x194": "unknown",
    "0x198": "unknown",
-   "0x1c0": "unknown",
-   "0x1c1": "unknown",
-   "0x1c2": "unknown",
-   "0x1c3": "unknown",
-   "0x1c4": "unknown",
-   "0x1c5": "unknown",
-   "0x1ca": "unknown",
-   "0x1cb": "unknown",
-   "0x1cd": "unknown",
    "0x1d0": "unknown.plant",
    "0x1d2": "unknown.plant",
    "0x1d3": "unknown",
@@ -1143,10 +1250,8 @@
    "0x296": "fence",
    "0x29a": "unknown",
    "0x29b": "unknown",
-   "0x29f": "unknown",
    "0x2a1": "unknown",
    "0x2a5": "unknown",
-   "0x2a7": "unknown",
    "0x2a9": "unknown",
    "0x2ad": "unknown",
    "0x2b1": "unknown",
@@ -1957,11 +2062,6 @@
    "0x2c6": "fence",
    "0x2c7": "fence",
    "0x2cd": "fence",
-   "0x2d0": "unknown",
-   "0x2d1": "unknown",
-   "0x2d2": "unknown",
-   "0x2d3": "unknown",
-   "0x2d4": "unknown",
    "0x2d5": "fence",
    "0x2d7": "fence",
    "0x2dc": "fence",
