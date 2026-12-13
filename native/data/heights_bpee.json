@@ -19,10 +19,10 @@
   {
    "name": "strata",
    "shape": "strata",
-   "steepness": 1.25,
-   "relief": 0.1,
-   "detail": 2.0,
-   "bands": 2,
+   "steepness": 1.05,
+   "relief": 0.085,
+   "detail": 2.5,
+   "bands": 3,
    "colors": {
     "crease": "#392008",
     "face": "#a05922",

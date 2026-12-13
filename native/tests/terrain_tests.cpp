@@ -142,6 +142,46 @@ TEST_CASE("layered, ash and volcanic cliffs keep distinct relief with a shared l
     CHECK(profiles.size() == 3);
 }
 
+TEST_CASE("layered cliff joints break up along the face and match across tiles and map origins") {
+    auto in = input({"...", "111", "..."}, {"111", "000", "000"});
+    auto palette = styles();
+    auto& strata = palette[1];
+    strata.steepness = 1.05f;
+    strata.bands = 3;
+    in.styles = &palette;
+    auto mesh = build_terrain(in);
+    // Shared vertices must agree in both position and the layer offset used
+    // by the shader. Moving the origin must not move any of the joints.
+    std::map<P, float> offsets;
+    int pairs = 0;
+    float low = 1, high = -1;
+    in.x0 = -8;
+    in.origin[0] = 8;
+    auto shifted = build_terrain(in);
+    REQUIRE(mesh.vertex_count() == shifted.vertex_count());
+    for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+        if (mesh.attributes[4 * i] != static_cast<float>(TerrainStyle::Shape::Strata)) continue;
+        auto [x, h, z] = at(mesh, i);
+        float offset = mesh.attributes[4 * i + 3];
+        CHECK(shifted.attributes[4 * i + 3] == doctest::Approx(offset).scale(1));
+        CHECK(std::get<2>(at(shifted, i)) == doctest::Approx(z));
+        if (h > 0 && h < 1 && (x == 1 || x == 2)) {
+            auto [entry, added] = offsets.emplace(at(mesh, i), offset);
+            if (!added) {
+                CHECK(entry->second == offset);
+                ++pairs;
+            }
+        }
+        if (std::abs(h - 0.5f) < 0.001f) {
+            low = std::min(low, offset);
+            high = std::max(high, offset);
+        }
+    }
+    CHECK(pairs == static_cast<int>(offsets.size()));
+    CHECK(pairs >= 2 * strata.bands);
+    CHECK(high - low > 0.1f);
+}
+
 TEST_CASE("sea rock tapers from a summit to a submerged rounded footprint") {
     auto in = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
     auto m = build_terrain(in);

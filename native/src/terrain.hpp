@@ -74,7 +74,7 @@ struct TerrainMesh {
     std::vector<float> positions, normals, colours;   // 3 floats per vertex
     /// 4 floats per vertex, for a shader that draws the rock's fine detail: the style's
     /// shape (TerrainStyle::Shape as a number; -1 for ground), its detail, its bands, and
-    /// how deep in a crevice the vertex is (0..1).
+    /// the layer offset for strata or the depth of a crevice (0..1) for other styles.
     std::vector<float> attributes;
     std::vector<uint32_t> indices;                      // triangles, clockwise seen from the front (Godot's way)
     size_t vertex_count() const { return positions.size() / 3; }
