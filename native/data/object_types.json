@@ -29,6 +29,10 @@
    "label": "Stairs", "stand_height": 0.5,
    "model": {"props": ["overworld/stairs#stairs"]}
   },
+  "lamppost": {
+   "label": "Lamp post",
+   "model": {"props": ["overworld/lamppost"], "at": [0.5, 1.5]}
+  },
   "house.littleroot": {
    "label": "Littleroot house",
    "model": {"scene": "littleroot/littleroot_house", "at": [2.5, 3.0]}

@@ -1261,6 +1261,46 @@ TEST_CASE("objects: Oldale's buildings") {
     CHECK(of_type(objects, "house.oldale").size() == 2);
 }
 
+TEST_CASE("objects: Rustboro's lamp posts, each a head over a blocked post") {
+    // data/layouts/RustboroCity/map.bin: every lamp is its head (metatile 0x212, or 0x213 at
+    // (15, 17), over other paving) on the tile above its post (0x21a). The post's tile is
+    // blocked; the head's is walkable, drawn over people who pass behind the lamp. By post:
+    const std::set<Pos> posts{{19, 16}, {22, 16}, {8, 18},  {15, 18}, {9, 20},  {14, 20},
+                              {19, 24}, {22, 24}, {19, 31}, {22, 31}, {19, 38}, {22, 38},
+                              {19, 45}, {22, 45}, {29, 49}, {14, 55}, {17, 55}};
+    RomImage rom = rom_image();
+    const auto& d = bpee();
+    auto grid = GridReader(d).load(rom, 0, 3);
+    REQUIRE(grid);
+    REQUIRE(d.maps.at({0, 3}) == "RUSTBORO_CITY");
+    const ObjectMap& objects = ObjectMap::of(d);
+    auto lamps = of_type(objects.find(*grid, "RUSTBORO_CITY", 0), "lamppost");
+    std::set<Pos> found;
+    for (const auto& o : lamps) {
+        CAPTURE(o.x);
+        CAPTURE(o.y);
+        CHECK_FALSE(o.fragment);
+        CHECK(o.width == 1);
+        CHECK(o.height == 2);
+        CHECK(collision_at(*grid, o.x, o.y) == 0);
+        CHECK(collision_at(*grid, o.x, o.y + 1) != 0);
+        // the head is a part of the lamp too (the 2D view asks)
+        const std::string* head = objects.part(*grid, o.x + grid->offset, o.y + grid->offset);
+        REQUIRE(head);
+        CHECK(*head == "lamppost");
+        found.insert({o.x, o.y + 1});
+    }
+    CHECK(lamps.size() == posts.size());
+    CHECK(found == posts);
+    // drawn with its model, standing on the post's tile
+    const ObjectType* type = objects.type("lamppost");
+    REQUIRE(type);
+    REQUIRE(type->model);
+    CHECK(type->model->at_x == doctest::Approx(0.5f));
+    CHECK(type->model->at_z == doctest::Approx(1.5f));
+    CHECK(type->model->ground(1, 2) == std::pair{0, 1});
+}
+
 TEST_CASE("objects: Route 104's stairs down to the beach") {
     // data/layouts/Route104/map.bin: two flights in the cliff above the beach, each metatile
     // 0x0AF (the left end, with the cliff's shadow on it) then 0x0CF, at (16, 54) and (28, 70)

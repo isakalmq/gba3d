@@ -23,6 +23,7 @@ petalburg_house.py both sizes of Petalburg house (--variant petalburg_house|peta
                                                              -> godot/assets/overworld/petalburg_house.glb, petalburg_house_wide.glb
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
 stairs.py     a tile of the stone stairs cut into cliffs (0x0AF, 0x0CF) -> godot/assets/overworld/stairs.glb
+lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
 fly_bird.py   the bird the player flies on (body, two wings, a saddle mark)
@@ -101,8 +102,9 @@ buildings. Room files can stage an outdoor preview.
 | `petalburg_house_wide` | Wally’s 5×4 block, with the door in the third column | the middle of the 5×3 building rows |
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 | `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
+| `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
-The props (tree, flowers, planter, sign, gym_sign) are drawn as one MultiMesh per model, made from the first
+The props (tree, flowers, planter, sign, gym_sign, lamppost) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
 per material), with a strict triangle budget, since hundreds of trees are drawn at once.
 The ledge kit is one GLB with a mesh per piece, named after its `LedgeShape`; World3D asks
@@ -126,6 +128,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | gym_sign | 1,088 | 5 | none |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
+| lamppost | 2,612, 58 KiB | 2 | none |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -226,3 +229,29 @@ darker band along the back, white nosings, blue-grey risers.
 The tiles are walkable, and the heights keep them at the foot of the cliff (`face_s`), so
 the object types give a `stand_height` of half a tile: people stand halfway up and walk the
 flight smoothly.
+
+## The lamp posts
+
+```bash
+blender -b --factory-startup -P tools/blender/overworld/lamppost.py              # -> godot/assets/overworld/lamppost.glb
+```
+
+Rustboro's seventeen street lamps are two metatiles of its tileset each: the head (0x212, or
+0x213 over other paving) on the walkable tile behind the post (0x21a), which is blocked. The
+`lamppost` pattern takes the head as an optional part, so every post is a lamp. The model
+stands on the post's tile and rises 2.12, about 1.4 times the player as on the GBA, so from
+World3D's camera its head covers the tile behind, where the GBA draws it over people.
+
+Its post is the sprite's parts turned on the lathe in its rows' proportions: a plinth, the
+post and a ball. The head is six-sided, a lantern rather than the sprite's round globe: a
+tray, frosted panes widening up to the cap, and a domed cap, under a round finial. A flat
+side faces the camera, which sees a pane between two narrower ones and the roof's six faces
+from above. The widths are the sprite's columns (a hexagon's from corner to corner), except
+that the lantern is a little fuller and the brim a little narrower: from the game camera the
+cap's top would otherwise hide the lantern that tells the lamp apart. The iron is one navy,
+lighter than the sprite's so that lit and shaded it comes out between the sprite's two
+darkest navies. The panes are opaque, glossy and flat, so each takes its own shade, from the
+sprite's white on the lit side to its light blue.
+
+`lamppost` is the type for any lamp post. A town whose lamp looks different gets a variant
+(`lamppost.<town>`) from its own pattern or an override, with its own model.
