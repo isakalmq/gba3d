@@ -137,7 +137,7 @@ def components(n: int, pairs: list[tuple[int, int]]) -> list[list[int]]:
     return sorted(groups.values())
 
 
-def rock_rows(w: int, h: int, rocks) -> list[str]:
+def rock_rows(w: int, h: int, rocks, ridges=()) -> list[str]:
     """Each tile of a rock standing in the sea (`rocks`: their tiles,
     heights.RoleTable.rock_groups()) as a digit of bits: 16 for any of its tiles (rock all
     over, though the game gives some of its pieces water's behaviour), and its sides where
@@ -151,7 +151,7 @@ def rock_rows(w: int, h: int, rocks) -> list[str]:
         for x in range(w):
             bits = 0
             if (x, y) in rock_of:
-                bits = 16
+                bits = 48 if (x, y) in ridges else 16
                 for bit, (dx, dy) in ((1, (0, -1)), (2, (1, 0)), (4, (0, 1)), (8, (-1, 0))):
                     if rock_of.get((x + dx, y + dy), rock_of[(x, y)]) != rock_of[(x, y)]:
                         bits |= bit
@@ -285,10 +285,10 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
             index = {c: nearest(c, pal) for c in set(ground)}
             if max(r.heights, default=0) >= len(DIGITS):
                 raise SystemExit(f"{names[g]}: a height of {max(r.heights)} half-steps doesn't fit one digit")
-            rocks = [grp for _, grp in table.rock_groups(maps, statics[names[g]])]
+            rocks = [[(i % r.grid.w, i // r.grid.w) for i in block] for block in r.grid.blocks]
             out_maps[names[g]] = {"width": r.grid.w, "height": r.grid.h, "rows": rows(r),
                                   "style_rows": style_rows(maps, statics[names[g]], style_table, style_index),
-                                  **({"rock_rows": rock_rows(r.grid.w, r.grid.h, rocks)} if rocks else {}),
+                                  **({"rock_rows": rock_rows(r.grid.w, r.grid.h, rocks, r.grid.ridges)} if rocks else {}),
                                   "ground_colors": ["#%02x%02x%02x" % c for c in pal],
                                   "ground_rows": ["".join(DIGITS[index[c]] for c in ground[y * r.grid.w:(y + 1) * r.grid.w])
                                                   for y in range(r.grid.h)],

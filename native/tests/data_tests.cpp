@@ -302,9 +302,9 @@ TEST_CASE("a grey rock in the sea is one object of its 2x2 block, standing in wa
         CHECK((rock->width == 2 && rock->height == 2 && !rock->fragment));
     }
     const ObjectType* type = objects.type("sea_rock");
-    CHECK(type->water_ground);
-    CHECK_FALSE(type->free_ground);
-    CHECK_FALSE(objects.type("tree")->water_ground);
+    CHECK(type->ground == ObjectType::Ground::Water);
+    CHECK_FALSE(type->ground == ObjectType::Ground::Free);
+    CHECK_FALSE(objects.type("tree")->ground == ObjectType::Ground::Water);
     // a ground the view can't draw doesn't parse
     CHECK_NOTHROW(ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "water"}}})", R"({"patterns": []})", 512));
     CHECK_THROWS(ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "lava"}}})", R"({"patterns": []})", 512));

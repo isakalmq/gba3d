@@ -1,10 +1,4 @@
-"""Blocks of metatiles found whole on a map: the "patterns" of the role table
-(roles_<game>.json) and of the style table (styles_<game>.json). A rock drawn by four corner
-pieces is one: its pieces mean something as a block that they don't on their own (the same
-pieces also make the corners of bigger outcrops).
-
-A pattern names the tileset its ids belong to and its rows, top first: cells separated by
-spaces, each a hex metatile id or several joined by | (any of them)."""
+"""Resolve rock outlines and complete water-object footprints from metatile data."""
 from __future__ import annotations
 
 
@@ -74,7 +68,7 @@ def open_sides(role: str | None) -> set[str]:
 
 
 def rocks(m, tileset_of, pieces: dict[str, set[int]], water: dict[str, set[int]], is_water,
-          role_of=lambda x, y: None) -> list[list[tuple[int, int]]]:
+          role_of=lambda x, y: None, ridges=None) -> list[list[tuple[int, int]]]:
     """Rocks standing in the sea, whatever their size, each as the game draws it. The
     metatiles `pieces` ({tileset: ids}; a rock may be drawn with both of a map's tilesets)
     side by side make a piece of rock, which stands in the sea if water lies beside it on
@@ -142,36 +136,50 @@ def rocks(m, tileset_of, pieces: dict[str, set[int]], water: dict[str, set[int]]
                 rock = grow(t0, lambda a, b: [(a + SIDES[d][0], b + SIDES[d][1]) for d in opens((a, b))
                                               if (a + SIDES[d][0], b + SIDES[d][1]) in blob
                                               and OPPOSITE[d] in opens((a + SIDES[d][0], b + SIDES[d][1]))])
-                part.update({t: len(set(part.values())) for t in rock})
-            # a rock that water touches nowhere is drawn on the rocks around it (a ridge on a
-            # big rock): it is part of them
-            while True:
-                by_part: dict[int, set[tuple[int, int]]] = {}
-                for t, k in part.items():
-                    by_part.setdefault(k, set()).add(t)
-                dry = next((k for k, ts in sorted(by_part.items())
-                            if not any(on_map(a + dx, b + dy) and (a + dx, b + dy) not in blob and wet(a + dx, b + dy)
-                                       for a, b in ts for dx in (-1, 0, 1) for dy in (-1, 0, 1))), None)
-                if dry is None:
-                    break
-                around = {part[t] for a, b in by_part[dry] for t in beside(a, b)}
-                for t, k in part.items():
-                    if k in around:
-                        part[t] = dry
+                index = len(part)
+                part.update(dict.fromkeys(rock, index))
+
+            # An outline enclosed by other rock is an upper tier. Connect its
+            # surrounding pieces without erasing the outline or joining islands
+            # across water. Each component is visited once, even on a full map.
+            dry = set(part.values())
+            for (a, b), k in part.items():
+                if any((a + dx, b + dy) not in blob for dx in (-1, 0, 1) for dy in (-1, 0, 1)):
+                    dry.discard(k)
+            links = {k: set() for k in part.values()}
+            for t, k in part.items():
+                if k in dry:
+                    if ridges is not None:
+                        ridges.add(t)
+                    for n in beside(*t):
+                        links[k].add(part[n])
+                        links[part[n]].add(k)
+            owner = {}
+            for k in sorted(links):
+                if k in owner:
+                    continue
+                owner[k] = k
+                todo = [k]
+                while todo:
+                    for n in links[todo.pop()]:
+                        if n not in owner:
+                            owner[n] = k
+                            todo.append(n)
             by_part = {}
             for t, k in part.items():
-                by_part.setdefault(k, []).append(t)
+                by_part.setdefault(owner[k], []).append(t)
             out += [sorted(ts, key=lambda p: (p[1], p[0])) for _, ts in sorted(by_part.items())]
     return out
 
 
-def rock_roles(group: list[tuple[int, int]]) -> dict[tuple[int, int], str]:
+def rock_roles(group: list[tuple[int, int]], ridges=frozenset()) -> dict[tuple[int, int], str]:
     """The height roles of a rock's tiles (rocks()): raised a step as a whole, so each tile
     is a lip on the sides that face out of the rock (toward the water, another rock or the
     map's edge), and flat inside it."""
     inside = set(group)
     out = {}
     for x, y in group:
-        lips = [f"lip_{d}" for d in "nswe" if (x + SIDES[d][0], y + SIDES[d][1]) not in inside]
+        layer = ridges if (x, y) in ridges else inside
+        lips = [f"lip_{d}" for d in "nswe" if (x + SIDES[d][0], y + SIDES[d][1]) not in layer]
         out[(x, y)] = "+".join(lips) or "flat"
     return out

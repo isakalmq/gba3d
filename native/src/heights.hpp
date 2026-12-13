@@ -55,7 +55,7 @@ void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<Ground
 
 /// What MapHeights::rocks says of a tile, as bits: part of a rock standing in the sea, and
 /// the sides where it meets another such rock that the game draws apart from it.
-enum RockBits : uint8_t { RockEdgeN = 1, RockEdgeE = 2, RockEdgeS = 4, RockEdgeW = 8, RockEdges = 15, RockInSea = 16 };
+enum RockBits : uint8_t { RockEdgeN = 1, RockEdgeE = 2, RockEdgeS = 4, RockEdgeW = 8, RockEdges = 15, RockInSea = 16, RockRidge = 32 };
 
 struct MapHeights {
     struct Connection {

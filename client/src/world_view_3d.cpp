@@ -587,16 +587,22 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 const Heights& hs = GameSession::heights();
                 TerrainTile& t = terrain_tile(x, y);
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
-                // a rock standing in the sea is rock all over: its walkable middle, and the
-                // corners the game draws with water's behaviour
-                int rock = hs.rock_at(heights_map_, x, y);
-                t.kind = (rock & emerald::RockInSea) && !object                                      ? K::Free
-                         : d.surfable.contains(beh) || (object && object->water_ground)                ? K::Water
-                         : cls == TileClass::Waterfall || (blocked && !modelled) || (object && object->free_ground) ? K::Free
-                                                                                                        : K::Flat;
+                int rock = modelled ? 0 : hs.rock_at(heights_map_, x, y);
+                if (rock & emerald::RockInSea) {
+                    // Walkable plateaus stay at the solved elevation.
+                    t.kind = blocked ? K::Free : K::Flat;
+                    t.sea_level = h - ((rock & emerald::RockRidge) ? 2.f : 1.f);
+                    t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
+                    if (blocked) at("water").push_back(translate(Vector3(c.x, *t.sea_level - 0.05f, c.z)));
+                } else if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
+                    t.kind = K::Water;
+                } else if (cls == TileClass::Waterfall || (blocked && !modelled) ||
+                           (object && object->ground == ObjectType::Ground::Free)) {
+                    t.kind = K::Free;
+                } else {
+                    t.kind = K::Flat;
+                }
                 t.height = h;
-                t.rock = t.kind == K::Free && !object && cls != TileClass::Waterfall;
-                t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
                 Colour g = hs.ground_at(heights_map_, x, y).value_or(inside ? Ground : BorderGround);
                 t.top = g;
                 if (t.kind == K::Water) {
@@ -619,7 +625,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
             if (h - low > 0.01f)
                 at("cliff").push_back(Transform3D(Basis().scaled(Vector3(1, h - low, 1)), Vector3(c.x, (h + low) / 2 - 0.2f, c.z)));
-            if (d.surfable.contains(beh) || (object && object->water_ground)) {
+            if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
                 at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
                 continue;   // a rock standing in it is dressed below
             }
@@ -635,12 +641,6 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         }
 
     if (terrain) {
-        // rock dipping into the sea (a cliff's sunk foot, the groove between two rocks): the
-        // water goes over its tiles too
-        for (int y = y0; y < y1; y++)
-            for (int x = x0; x < x1; x++)
-                if (auto w = water_under(tin, x - x0, y - y0))
-                    at("water").push_back(translate(Vector3(x + 0.5f, *w - 0.05f, y + 0.5f)));
         if (terrain_material_.is_null()) {
             terrain_material_.instantiate();
             terrain_material_->set_shader(ResourceLoader::get_singleton()->load(TerrainShader));
@@ -728,7 +728,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         if (shade) {
             if (m.scene.empty()) {
                 // Trunks and small props use their actual (jittered) anchor.
-                shade->stamp(p, 0, 0, scale * (type->free_ground ? 1.15f : 0.5f));
+                shade->stamp(p, 0, 0, scale * (type->ground == ObjectType::Ground::Free ? 1.15f : 0.5f));
             } else {
                 // Exclude the roof row behind a house. Its origin is centred
                 // between the back and the door, near the south edge.

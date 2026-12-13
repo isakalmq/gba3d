@@ -1,20 +1,7 @@
 {
- "_doc": "Height roles of Emerald's metatiles (docs/height-solver.md). Hand-written. Lookup, most specific first: maps.<MAP>.tiles['x,y'], maps.<MAP>.metatiles, rocks (rock pieces side by side with water beside them on every side, corners touching any rock, any size; pieces and water are hex ids or ranges per tileset, water being a tile with a surfable behaviour whatever its collision, one of the rule's \"water_behaviors\" (shallow water) or one of its \"water\" metatiles, the grey rocks; split into the rocks the game draws, joined where both go on toward each other by their roles (the entry's own \"roles\", the map's metatile override, then the tileset's: a lip or face ends the rock on its side, an outer corner on two), a rock touching no water being one with those around it; each rock raised a step as a whole, each tile a lip on its sides facing out of it), patterns (a block of metatiles found whole on a map: rows top first, cells by space, ids joined by | for alternatives; roles the same shape, ? for unknown), tilesets.<tileset symbol>, behaviors (here, then the role of the behavior's class in native/data/tiles_bpee.json: ledges, waterfalls); then walkable -> flat, surfable -> water, blocked -> unknown. A role of \"\" forces unknown.",
+ "_doc": "Precedence: map tile, map metatile, sea formation, tileset, behaviour, collision. See docs/height-solver.md.",
+ "water_objects": true,
  "behaviors": {},
- "patterns": [
-  {
-   "_comment": "a rock of four corner pieces standing alone (in the sea): raised a step as a whole; the same pieces at the corners of a bigger outcrop keep their tileset roles",
-   "tileset": "gTileset_General",
-   "roles": [
-    "lip_n+lip_w lip_n+lip_e",
-    "lip_s+lip_w lip_s+lip_e"
-   ],
-   "rows": [
-    "175 176",
-    "17D 17E"
-   ]
-  }
- ],
  "tilesets": {
   "gTileset_Fallarbor": {
    "0x201": "corner_out_se",
@@ -600,9 +587,6 @@
     "gTileset_General": "06B-06D 071 073-075 079 07B-07D 089 091 093 094 09B 09C 0A9 0B4 0BE 0BF 0EE 0EF 157 15E 15F 166 167 16E 16F 172-176 17A-17E 182 184 1FA 1FB",
     "gTileset_Mossdeep": "202 203 33B-33E"
    },
-   "water": {
-    "gTileset_General": "150 151 152 153 154 155 158 159 15A 15B 15C 15D 162 163 164 165 168 169 16A 16B 16C 16D"
-   },
    "water_behaviors": ["MB_SHALLOW_WATER"],
    "roles": {
     "gTileset_Mossdeep": {"0x202": "corner_out_se", "0x203": "corner_out_sw", "0x33B": "corner_out_se", "0x33C": "lip_n", "0x33D": "corner_out_sw", "0x33E": "flat"}
@@ -612,9 +596,6 @@
    "_comment": "Route 115's olive rocks in the sea (Fallarbor's tileset), as the brown ones",
    "pieces": {
     "gTileset_Fallarbor": "348 349 350 351"
-   },
-   "water": {
-    "gTileset_General": "150 151 152 153 154 155 158 159 15A 15B 15C 15D 162 163 164 165 168 169 16A 16B 16C 16D"
    },
    "water_behaviors": ["MB_SHALLOW_WATER"]
   }

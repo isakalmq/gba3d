@@ -68,13 +68,11 @@ public:
         corners_.assign(static_cast<size_t>((in.width + 1) * (in.height + 1)), 0.f);
         for (int cy = 0; cy <= in.height; cy++)
             for (int cx = 0; cx <= in.width; cx++) {
-                // the highest tile meeting here; water meets the rest with its bed, so a rock's
-                // sunk foot (rock_foot) slopes down into it
                 float h = -1e9f;
                 for (int dy = -1; dy <= 0; dy++)
                     for (int dx = -1; dx <= 0; dx++) {
                         const auto& t = in.at(cx + dx, cy + dy);
-                        if (t.kind != Kind::None) h = std::max(h, floor_height(t));
+                        if (t.kind != Kind::None) h = std::max(h, t.height);
                     }
                 corners_[static_cast<size_t>(cy * (in.width + 1) + cx)] = h < -1e8f ? 0 : h;
             }
@@ -136,7 +134,7 @@ private:
     /// style, and not two rocks the game draws apart.
     bool blends(int ax, int ay, int bx, int by) const {
         const auto &a = in_.at(ax, ay), &b = in_.at(bx, by);
-        return a.kind == Kind::Free && b.kind == Kind::Free && a.style == b.style && !cut(ax, ay, bx, by);
+        return a.kind == Kind::Free && b.kind == Kind::Free && a.style == b.style && a.sea_level == b.sea_level && !cut(ax, ay, bx, by);
     }
     /// A quarter's ground colour (clamped to the region).
     const Colour& ground_quarter(int qx, int qy) const {
@@ -170,6 +168,7 @@ private:
     bool needs_detail(int x, int y) const {
         const auto& t = in_.at(x, y);
         if (t.kind != Kind::Free) return false;
+        if (t.sea_level) return true;
         float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
         if (std::max({a, b, c, d}) - std::min({a, b, c, d}) > 1e-4f) return true;
         const int nx[] = {0, 1, 0, -1}, ny[] = {-1, 0, 1, 0};
@@ -216,10 +215,45 @@ private:
 
     // -- the shaped surface --
 
-    /// How deep the groove between two rocks that the game draws apart is (world units, a
-    /// step being 1: a rock a step above the water dips below it), and how far from their
-    /// edge it reaches.
-    static constexpr float GrooveDepth = 1.25f, GrooveReach = 0.45f;
+    // Sample the outline in world space. Combine perpendicular edge distances
+    // to round convex corners. A cut is a shoreline on both sides. The compact
+    // support (one tile) keeps shared samples independent of the requesting tile.
+    Sample outcrop(float px, float pz, const TerrainTile& t) const {
+        const float water = *t.sea_level;
+        const auto& st = style(t);
+        const float wx = px + in_.x0 + in_.origin[0], wz = pz + in_.y0 + in_.origin[2];
+        float side[2] = {}, sum = 0, weight = 0, plateau = 0;
+        int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(pz));
+        for (int y = cy - 1; y <= cy + 1; ++y)
+            for (int x = cx - 1; x <= cx + 1; ++x) {
+                const auto& a = in_.at(x, y);
+                if (a.sea_level != t.sea_level) continue;
+                float u = px - x, v = pz - y;
+                float w = std::max(0.f, 1 - std::abs(u - 0.5f)) * std::max(0.f, 1 - std::abs(v - 0.5f));
+                sum += w * a.height;
+                weight += w;
+                float du = u - clamp01(u), dv = v - clamp01(v);
+                if (a.kind == Kind::Flat)
+                    plateau = std::max(plateau, 1 - smoothstep(0, 0.5f, std::hypot(du, dv)));
+                for (int e = 0; e < 4; ++e) {
+                    int ox = x + (e == 1) - (e == 3), oy = y + (e == 2) - (e == 0);
+                    if (in_.at(ox, oy).sea_level == t.sea_level && !cut(x, y, ox, oy)) continue;
+                    float d = e % 2 ? std::hypot(u - (e == 1), dv) : std::hypot(du, v - (e == 2));
+                    side[e % 2] = std::max(side[e % 2], 1 - d);
+                }
+            }
+        float grain = noise(wx * st.detail, 0, wz * st.detail);
+        float edge = std::hypot(side[0], side[1]);
+        float rise = clamp01(1 - edge + st.relief * grain);
+        float top = sum / weight;
+        Sample s;
+        float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, 0.72f));
+        s.pos = {px, lerp(h + st.relief * grain, top, plateau), pz};
+        s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
+        s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
+        s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
+        return s;
+    }
 
     /// Tile (x, y)'s surface at (u, v). The point's shaping depends on where it is, not on
     /// which tile asks, so neighbours that blend agree on their shared edge.
@@ -229,6 +263,7 @@ private:
         Sample s;
         s.pos = {px, floor_height(t), pz};
         if (t.kind != Kind::Free) return s;
+        if (t.sea_level) return outcrop(px, pz, t);
         const TerrainStyle& st = style(t);
         float gx, gz;
         float h = base(x, y, u, v, &gx, &gz);
@@ -272,9 +307,6 @@ private:
                     float drop = here - there;
                     if (drop > 0)
                         bevel = std::max(bevel, std::min(drop * 0.3f, 0.35f) * (1 - smoothstep(0.f, BevelReach, d)));
-                    // toward another rock the game draws apart, a rock rounds off deeper, so a
-                    // groove parts the two, down into the water around them (water_under)
-                    if (cut(mx, my, ox, oy)) bevel = std::max(bevel, GrooveDepth * (1 - smoothstep(0.f, GrooveReach, d)));
                 }
             }
         float fade = smoothstep(0.f, 0.3f, nearest);
@@ -350,13 +382,14 @@ private:
     /// A vertex's colour. A free tile's level parts are its style's top where it's part of
     /// a slope, else its own ground (grass under trees).
     Colour colour(const TerrainTile& t, const Sample& s, V3 normal, bool detailed) const {
+        if (t.kind == Kind::Flat && t.sea_level) return style(t).top;
         if (t.kind == Kind::Flat) return ground_colour(s.pos.x, s.pos.z, t.top);
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
         // the level parts: the ground's colour where it's known, else the style's top on a slope
         Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
-        Colour c = mix(level, st.face, rock);
+        Colour c = mix(t.sea_level ? st.top : level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * (st.shape == Shape::Strata ? 0.4f : 0.5f));
         c = mix(c, st.lip, s.rim * 0.85f);
         return scale(c, 1 - 0.25f * s.hollow);
@@ -490,49 +523,9 @@ const TerrainTile& TerrainInput::at(int x, int y) const {
     return tiles[static_cast<size_t>(y * width + x)];
 }
 
-std::optional<float> rock_foot(const TerrainInput& in, int x, int y) {
-    const auto& t = in.at(x, y);
-    if (t.kind != Kind::Free || !t.rock) return std::nullopt;
-    std::optional<float> water;   // the highest among its eight neighbours
-    for (int dy = -1; dy <= 1; dy++)
-        for (int dx = -1; dx <= 1; dx++) {
-            const auto& o = in.at(x + dx, y + dy);
-            if (o.kind == Kind::Flat) return std::nullopt;
-            if (o.kind == Kind::Water) water = std::max(water.value_or(o.height), o.height);
-        }
-    if (!water || t.height > *water + 1e-3f) return std::nullopt;
-    return water;
-}
-
-std::optional<float> water_under(const TerrainInput& in, int x, int y) {
-    if (auto w = rock_foot(in, x, y)) return w;
-    const auto& t = in.at(x, y);
-    if (t.kind != Kind::Free || !t.rock_edges) return std::nullopt;
-    // the water nearest it, the highest of what lies that near
-    for (int r = 1; r <= 3; r++) {
-        std::optional<float> water;
-        for (int dy = -r; dy <= r; dy++)
-            for (int dx = -r; dx <= r; dx++) {
-                const auto& o = in.at(x + dx, y + dy);
-                if (std::max(std::abs(dx), std::abs(dy)) == r && o.kind == Kind::Water)
-                    water = std::max(water.value_or(o.height), o.height);
-            }
-        if (water) return water;
-    }
-    return std::nullopt;
-}
-
 TerrainMesh build_terrain(const TerrainInput& in) {
     if (in.width <= 0 || in.height <= 0 || in.tiles.size() != static_cast<size_t>(in.width * in.height)) return {};
-    // a rock's foot in the sea lies on the water's bed
-    std::optional<TerrainInput> sunk;
-    for (int y = 0; y < in.height; y++)
-        for (int x = 0; x < in.width; x++)
-            if (auto w = rock_foot(in, x, y)) {
-                if (!sunk) sunk = in;
-                sunk->tiles[static_cast<size_t>(y * in.width + x)].height = *w - in.water_depth;
-            }
-    return Builder(sunk ? *sunk : in).build();
+    return Builder(in).build();
 }
 
 }  // namespace emerald

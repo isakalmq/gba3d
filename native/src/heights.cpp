@@ -84,7 +84,7 @@ Heights Heights::parse(std::string_view text) {
         read_rows(v.at("ground_rows"), m.ground, "ground_rows");
         if (v.contains("rock_rows")) read_rows(v.at("rock_rows"), m.rocks, "rock_rows");
         for (auto r : m.rocks)
-            if (r > (RockEdges | RockInSea)) throw std::runtime_error(name + ": a tile's rock bits are out of range");
+            if (r && (!(r & RockInSea) || ((r & RockRidge) && (r & RockEdges)))) throw std::runtime_error(name + ": a tile's rock bits are out of range");
         if (v.contains("ground_class_rows")) {
             const auto& rs = v.at("ground_class_rows");
             if (static_cast<int>(rs.size()) != 2 * m.height) throw std::runtime_error(name + ": wrong number of ground_class_rows");
