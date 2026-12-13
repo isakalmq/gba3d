@@ -228,6 +228,10 @@ private:
         const float water = *t.sea_level;
         const auto& st = style(t);
         const float wx = px + in_.x0 + in_.origin[0], wz = pz + in_.y0 + in_.origin[2];
+        // Tilt the interpolation between solved tiers, never the walkable surface.
+        // Broad changes in the direction of the tilt give a ridge saddles and spurs.
+        float lean = noise(wx * 0.32f, 17, wz * 0.32f);
+        float crest = noise(wx * 0.46f, 31, wz * 0.46f);
         float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0;
         int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(pz));
         for (int y = cy - 1; y <= cy + 1; ++y)
@@ -236,6 +240,7 @@ private:
                 if (a.sea_level != t.sea_level) continue;
                 float u = px - x, v = pz - y;
                 float w = std::max(0.f, 1 - std::abs(u - 0.5f)) * std::max(0.f, 1 - std::abs(v - 0.5f));
+                w *= (1 + 0.75f * lean * (u - 0.5f)) * (1 + 0.75f * crest * (v - 0.5f));
                 sum += w * a.height;
                 weight += w;
                 float du = u - clamp01(u), dv = v - clamp01(v);
@@ -259,11 +264,14 @@ private:
             }
         float grain = noise(wx * 0.78f, 0, wz * 0.78f);
         float edge = std::hypot(side[0], side[1]);
-        float rise = clamp01((1 - edge) * (1 + st.relief * grain));
+        // Vary shoulder width and steepness independently. At a cut the
+        // profile always sinks to the same submerged base on either side.
+        float rise = clamp01(1 - edge * (1 + 0.24f * lean * (1 - clamp01(edge))));
+        float exponent = 0.83f + 0.32f * grain;
         float top = sum / weight;
         Sample s;
-        float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, 0.72f));
-        float shoulder = lerp(h + st.relief * grain * rise, flat_height, plateau);
+        float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, exponent));
+        float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
         s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
         s.rim = smoothstep(0.5f, 1, rise) * 0.65f;

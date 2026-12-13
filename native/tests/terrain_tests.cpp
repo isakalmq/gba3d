@@ -134,6 +134,31 @@ TEST_CASE("sea rock tapers from a summit to a submerged rounded footprint") {
     CHECK(top(1, 2) < 0);
 }
 
+TEST_CASE("a long sea ridge has distinct peaks and slopes that survive a change of map origin") {
+    auto in = input({"rrrrrrrrrrrr", "rrrrrrrrrrrr", "rrrrrrrrrrrr"},
+                    {"111111111111", "222222222222", "111111111111"});
+    auto mesh = build_terrain(in);
+    float low = 3, high = 0, asymmetry = 0;
+    for (int x = 1; x < 12; ++x) {
+        auto peak = heights_at(mesh, x, 1.5f);
+        REQUIRE(!peak.empty());
+        for (auto h : peak) CHECK(h == doctest::Approx(peak.front()));
+        low = std::min(low, peak.front());
+        high = std::max(high, peak.front());
+        float north = heights_at(mesh, x, 0.5f).at(0);
+        float south = heights_at(mesh, x, 2.5f).at(0);
+        asymmetry = std::max(asymmetry, std::abs(north - south));
+    }
+    CHECK(high - low > 0.15f);
+    CHECK(asymmetry > 0.1f);
+    in.x0 = -12;
+    in.origin[0] = 12;
+    auto shifted = build_terrain(in);
+    REQUIRE(mesh.vertex_count() == shifted.vertex_count());
+    for (size_t i = 1; i < mesh.positions.size(); i += 3)
+        CHECK(mesh.positions[i] == doctest::Approx(shifted.positions[i]).epsilon(0.0001).scale(1));
+}
+
 TEST_CASE("the shoulder reaches the exact elevation of a walkable rock plateau") {
     auto in = input({"rrr", "r.r", "rrr"}, {"111", "121", "111"});
     in.tiles[4].sea_level = 0;
