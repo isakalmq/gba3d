@@ -282,6 +282,15 @@
     "29f",
     "2a7"
    ]
+  },
+  {
+   "type": "lamppost",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Rustboro",
+   "rows": [
+    "?212|213",
+    "21a|21b"
+   ]
   }
  ],
  "tiles": {
@@ -1983,7 +1992,6 @@
    "0x215": "unknown",
    "0x216": "unknown",
    "0x217": "unknown",
-   "0x21a": "unknown",
    "0x21c": "unknown",
    "0x21d": "unknown",
    "0x21e": "unknown",
