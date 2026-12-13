@@ -119,6 +119,29 @@ TEST_CASE("sea and land cliffs share the same faceted rock material") {
     CHECK(land);
 }
 
+TEST_CASE("layered, ash and volcanic cliffs keep distinct relief with a shared light stone palette") {
+    auto in = input({"...", "###", "..."}, {"111", "000", "000"});
+    auto palette = styles();
+    in.styles = &palette;
+    std::set<std::vector<float>> profiles;
+    for (auto shape : {TerrainStyle::Shape::Strata, TerrainStyle::Shape::Rounded, TerrainStyle::Shape::Jagged}) {
+        palette[0].shape = shape;
+        auto mesh = build_terrain(in);
+        profiles.insert(mesh.positions);
+        bool has_face = false;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            if (mesh.attributes[4 * i] < 0 || mesh.normals[3 * i + 1] > 0.8f) continue;
+            CHECK(mesh.colours[3 * i] >= palette[0].face.r);
+            has_face = true;
+        }
+        CHECK(has_face);
+        CHECK(mesh.positions == build_terrain(in).positions);
+        for (float h : heights_at(mesh, 1, 1)) CHECK(h == doctest::Approx(1));
+        for (float h : heights_at(mesh, 1, 2)) CHECK(h == doctest::Approx(0));
+    }
+    CHECK(profiles.size() == 3);
+}
+
 TEST_CASE("sea rock tapers from a summit to a submerged rounded footprint") {
     auto in = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
     auto m = build_terrain(in);

@@ -21,8 +21,8 @@
    "shape": "strata",
    "steepness": 1.25,
    "relief": 0.1,
-   "detail": 3.0,
-   "bands": 4,
+   "detail": 2.0,
+   "bands": 2,
    "colors": {
     "crease": "#392008",
     "face": "#a05922",
@@ -35,7 +35,7 @@
    "shape": "rounded",
    "steepness": 1.2,
    "relief": 0.12,
-   "detail": 1.5,
+   "detail": 1.0,
    "colors": {
     "crease": "#595636",
     "face": "#938b71",
@@ -48,7 +48,7 @@
    "shape": "jagged",
    "steepness": 2.0,
    "relief": 0.24,
-   "detail": 3.5,
+   "detail": 1.05,
    "colors": {
     "crease": "#621000",
     "face": "#9f6654",

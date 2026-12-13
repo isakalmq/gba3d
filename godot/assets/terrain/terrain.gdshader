@@ -20,15 +20,13 @@ void vertex() {
 void fragment() {
 	vec3 p = world_pos + world_offset;
 	float shape = attrs.x;
-	float detail = max(attrs.y, 0.5);
-	float bands = attrs.z > 0.0 ? attrs.z : 3.0;
 	float steep = 1.0 - clamp(world_normal.y, 0.0, 1.0);
 	float rock = smoothstep(0.03, 0.18, steep);   // as terrain.cpp colours it
 	vec3 base = COLOR.rgb;
 	float k = 1.0;
 	if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
 		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
-	} else if (shape < 0.5) {
+	} else if (shape < 3.5) {
 		// Broad planes of sunlit stone.
 		float facing = dot(normalize(world_normal), normalize(vec3(-0.6, 0.8, -0.35)));
 		float facet = floor(3.0 * facing + 0.5) / 3.0;
@@ -37,23 +35,15 @@ void fragment() {
 		float vein = vnoise(stone * 1.15) + 0.35 * vnoise(stone * 2.3);
 		float plane = smoothstep(0.47, 0.53, vein) + smoothstep(0.78, 0.84, vein);
 		k = 0.87 + 0.085 * facet + 0.078 * plane;
-	} else if (shape < 1.5) {
-		// strata: a groove at the foot of each band, the band lighter toward its top
-		float y = p.y * bands + 0.3 * fbm(vec3(p.x * 1.2, 0.0, p.z * 1.2));
-		float f = fract(y);
-		float groove = 1.0 - smoothstep(0.0, 0.14, f);
-		float grain = fbm(vec3(p.x * 5.0, p.y * 18.0, p.z * 5.0));
-		k = mix(0.95 + 0.1 * grain, (0.8 + 0.3 * f) * (1.0 - 0.5 * groove) * (0.9 + 0.2 * grain), rock);
-	} else if (shape < 2.5) {
-		// rounded: soft blotches, on the tops too
-		float s = fbm(p * detail * 1.2);
-		k = mix(0.92 + 0.16 * s, 0.82 + 0.3 * s, rock);
-	} else if (shape < 3.5) {
-		// jagged: sharp, deep crevices
-		float s = fbm(vec3(p.x * detail * 2.0, p.y * detail * 0.45, p.z * detail * 2.0));
-		float line = 1.0 - smoothstep(0.0, 0.09, abs(s - 0.5));
-		float grain = fbm(p * 11.0);
-		k = mix(0.95 + 0.1 * grain, (0.9 + 0.2 * s) * (1.0 - 0.45 * line) * (0.9 + 0.2 * grain), rock);
+		// Follow the relief sculpted by the mesh. The seam of each layer
+		// and the volcanic clefts stay in register with the actual slopes.
+		if (shape > 0.5 && shape < 1.5) {
+			k *= 1.0 - 0.11 * attrs.w * rock;
+		} else if (shape > 1.5 && shape < 2.5) {
+			k = mix(1.0, k, 0.65);
+		} else if (shape > 2.5) {
+			k *= 1.0 - 0.09 * attrs.w * rock;
+		}
 	} else {
 		// smooth: streaks falling down it (a waterfall)
 		float s = fbm(vec3(p.x * 5.0, p.y * 1.2 + TIME * 2.0, p.z * 5.0));

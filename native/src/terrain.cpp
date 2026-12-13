@@ -410,21 +410,24 @@ private:
             }
             case Shape::Jagged: {    // sharper and deeper, with teeth along the top
                 float n = std::fabs(noise(wx * f, wh * f * 0.3f, wz * f));
-                push = a * (2.5f * n - 0.8f) * 1.3f;
-                lift = a * 1.2f * std::pow(1 - n, 4.f) * s.slope;
+                push = a * (1.65f * n - 0.55f);
+                lift = a * 0.95f * std::pow(1 - n, 3.f) * s.slope;
                 s.crease = 1 - smoothstep(0.f, 0.18f, n);
                 break;
             }
             case Shape::Strata: {    // horizontal ledges: each band juts out at its foot
                 float bands = st.bands > 0 ? static_cast<float>(st.bands) : 3.f;
-                float b = wh * bands - std::floor(wh * bands);
-                float n = noise(wx * f * 0.5f, wh * bands, wz * f * 0.5f);
-                push = a * (1.2f * smoothstep(0.55f, 0.95f, 1 - b) - 0.6f + 0.35f * n);
-                s.crease = smoothstep(0.6f, 0.9f, b);
+                // Broad ledges bend along the cliff. A continuous profile keeps
+                // the joins between layers from folding over at integer heights.
+                float n = noise(wx * f * 0.33f, 0, wz * f * 0.33f);
+                float phase = wh * bands + 0.23f * n;
+                float b = std::abs(phase - std::floor(phase) - 0.5f);
+                s.crease = smoothstep(0.23f, 0.5f, b);
+                push = a * (0.55f - s.crease + 0.45f * n);
                 break;
             }
             case Shape::Rounded: {   // soft lumps
-                float n = noise(wx * f * 0.6f, wh * f * 0.6f, wz * f * 0.6f);
+                float n = noise(wx * f * 0.6f, wh * f * 0.45f, wz * f * 0.6f);
                 push = a * n;
                 lift = a * 0.4f * n;
                 s.crease = smoothstep(0.2f, 0.7f, -n) * 0.5f;
@@ -484,9 +487,9 @@ private:
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
         // the level parts: the ground's colour where it's known, else the style's top on a slope
         Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
-        if (st.shape == Shape::Creased) return mix(level, stone(st, s, 1 - rock), rock);
+        if (st.shape != Shape::Smooth) return mix(level, stone(st, s, 1 - rock), rock);
         Colour c = mix(level, st.face, rock);
-        c = mix(c, st.crease, rock * s.crease * (st.shape == Shape::Strata ? 0.4f : 0.5f));
+        c = mix(c, st.crease, rock * s.crease * 0.5f);
         c = mix(c, st.lip, s.rim * 0.85f);
         return scale(c, 1 - 0.25f * s.hollow);
     }
@@ -595,7 +598,9 @@ private:
         }
         if (!any) return;
         V3 normal{static_cast<float>(nx[e]), 0, static_cast<float>(ny[e])};
-        Colour wall = style(t).face, dark = mix(style(t).face, style(t).crease, 0.6f);
+        const auto& st = style(t);
+        Colour wall = st.shape == Shape::Smooth ? st.face : stone(st, {}, 0.f);
+        Colour dark = mix(wall, st.crease, st.shape == Shape::Smooth ? 0.6f : 0.18f);
         for (int k = 0; k < n; k++) {
             size_t a = static_cast<size_t>(k), b = a + 1;
             if (top[a] <= bottom[a] && top[b] <= bottom[b]) continue;

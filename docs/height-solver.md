@@ -351,8 +351,9 @@ the classes get real looks. Models that stand in the ground draw their ground su
 the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
 `assets/terrain/ground.gdshader`: it reads the same colours from a texture of one texel
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
-broad facets to ordinary stone on land and at sea. Other styles retain their bands,
-blotches, crevices and falling streaks.
+broad facets to all stone on land and at sea. Layered cliffs and volcanic ridges
+take their shadows from the mesh's own grooves. Ash hills soften the same facets.
+Waterfalls keep their animated streaks.
 
 Still to do: ledge pieces still assume level ground on both sides, and Route 114's
 ash hills and other tilesets without roles come out flat.
