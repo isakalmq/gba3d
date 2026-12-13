@@ -1,7 +1,7 @@
 // The terrain mesh (native/src/terrain.cpp): vertex colours from the styles' palettes, and
 // each style's fine detail drawn here, per pixel, from the world position.
 // UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth),
-// UV.y its detail; UV2.x its bands, UV2.y the layer offset for strata or crevice depth otherwise.
+// UV.y its detail (rib projection for strata); UV2.x its bands, UV2.y the height within the tile for strata or crevice depth otherwise.
 shader_type spatial;
 
 varying vec3 world_pos;
@@ -26,6 +26,21 @@ void fragment() {
 	float k = 1.0;
 	if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
 		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
+	} else if (shape > 0.5 && shape < 1.5) {
+		// Three dark beds between four light ones. The half-period and
+		// quarter-period offset leave a full light band at both ends.
+		float phase = attrs.w * (attrs.z + 0.5) + 0.25;
+		float distance_to_dark = abs(fract(phase + 0.5) - 0.5);
+		float aa = clamp(0.5 * fwidth(phase), 0.015, 0.24);
+		// The dark beds narrow slightly over the projecting stone.
+		float rib = smoothstep(0.12, 0.80, attrs.y);
+		float width = 0.215 - 0.045 * rib;
+		float light_band = smoothstep(width - aa, width + aa, distance_to_dark);
+		float facing = dot(normalize(world_normal), normalize(vec3(-0.65, 0.75, -0.3)));
+		float highlight = smoothstep(0.45, 0.76, facing);
+		float stone = mix(0.79, 1.03, light_band);
+		k = mix(1.0, stone + 0.085 * rib + 0.10 * highlight, rock);
+		base *= vec3(0.98, 1.25, 1.35);
 	} else if (shape < 3.5) {
 		// Broad planes of sunlit stone.
 		float facing = dot(normalize(world_normal), normalize(vec3(-0.6, 0.8, -0.35)));
@@ -35,32 +50,7 @@ void fragment() {
 		float vein = vnoise(stone * 1.15) + 0.35 * vnoise(stone * 2.3);
 		float plane = smoothstep(0.47, 0.53, vein) + smoothstep(0.78, 0.84, vein);
 		k = 0.87 + 0.085 * facet + 0.078 * plane;
-		// Follow the relief sculpted by the mesh. The seam of each layer
-		// and the volcanic clefts stay in register with the actual slopes.
-		if (shape > 0.5 && shape < 1.5) {
-			// Each layer breaks into short, offset slabs. The staggered
-			// cracks die out at the joints instead of running up the wall.
-			float height = p.y * attrs.z;
-			float nick = vnoise(vec3(p.x * attrs.y, height, p.z * attrs.y));
-			float phase = height + 0.7 * attrs.w + 0.12 * (smoothstep(0.44, 0.53, nick) - 0.5);
-			float aa = clamp(fwidth(phase), 0.015, 0.22);
-			float row = floor(phase);
-			float layer = fract(phase);
-			float stagger = hash(vec3(row, 2.0, 3.0));
-			vec2 along = p.xz * attrs.y * (0.55 + 0.29 * stagger) + stagger;
-			along += 0.65 * nick + (stagger - 0.5) * 0.7 * (layer - 0.5);
-			vec2 slab = floor(along);
-			float chip = hash(vec3(slab, row));
-			float joint = 1.0 - smoothstep(0.035, 0.09 + aa, min(layer, 1.0 - layer));
-			float ledge = 1.0 - smoothstep(0.045, 0.13 + aa, abs(layer - (0.66 + 0.21 * chip)));
-			vec2 edge = abs(fract(along) - 0.5);
-			vec2 split = smoothstep(vec2(0.32), vec2(0.49), edge);
-			vec2 tangent = abs(world_normal.zx);
-			float crack = dot(split, tangent) / max(0.01, tangent.x + tangent.y);
-			float face = 0.95 + 0.16 * chip + 0.16 * ledge - 0.31 * crack * smoothstep(0.12, 0.61, nick);
-			k = mix(k, mix(face, 0.70 + 0.19 * nick, joint), rock);
-			base = mix(base, base * vec3(0.98, 1.25, 1.35), rock);
-		} else if (shape > 1.5 && shape < 2.5) {
+		if (shape > 1.5 && shape < 2.5) {
 			k = mix(1.0, k, 0.65);
 		} else if (shape > 2.5) {
 			k *= 1.0 - 0.09 * attrs.w * rock;

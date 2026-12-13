@@ -58,7 +58,8 @@ struct Sample {
     V3 pos;
     float slope = 0;    // how much of a slope the point is on, 0..1
     float crease = 0;   // 0..1: how deep in a crevice (or a strata band's shadow)
-    float layer_offset = 0;  // displacement of strata seams, in fractions of a layer
+    float stone_cover = 0;  // coverage across joins between strata tiles
+    float face_height = -1;  // from foot (0) to rim (1), negative outside a layered face
     float rim = 0;      // 0..1: on a convex edge (the light lip of a cliff)
     float hollow = 0;   // 0..1: at a slope's foot (darker)
 };
@@ -394,6 +395,12 @@ private:
                 }
             }
         float fade = smoothstep(0.f, 0.3f, nearest);
+        if (st.shape == Shape::Strata) {
+            // The artwork repeats once per face tile, even on a half-height
+            // drop. Measure before the bevel and any displacement.
+            auto [lo, hi] = std::minmax({corner(x, y), corner(x + 1, y), corner(x, y + 1), corner(x + 1, y + 1)});
+            if (hi > lo) s.face_height = clamp01((h - lo) / (hi - lo));
+        }
         h -= bevel;
         s.rim = std::max(s.rim, bevel > 0 ? 0.6f * (1 - smoothstep(0.f, BevelReach, nearest)) : 0.f);
 
@@ -420,19 +427,22 @@ private:
                 break;
             }
             case Shape::Strata: {
-                float bands = static_cast<float>(layer_count(st));
-                // Chip the ledges at different places in each course. Pass the
-                // offset through to the shader so its recess follows the mesh.
-                float chip = noise(wx * f, wh * bands, wz * f);
-                float drift = noise(wx * f * 0.38f, 0, wz * f * 0.38f);
-                s.layer_offset = 0.16f * drift + 0.18f * chip;
-                float phase = wh * bands + s.layer_offset;
-                float layer = phase - std::floor(phase);
-                // A short projecting lip below a recessed joint, with a longer
-                // slanted face below it. The two ends meet at the joint.
-                float lip = std::min(layer / 0.78f, (1 - layer) / 0.22f);
-                s.crease = 1 - lip;
-                push = a * (lip - 0.45f + 0.56f * chip);
+                // Ribs run up the face. Sample across it, with a slight lean
+                // over height, and blend both directions at a turning corner.
+                auto rib = [&](float along) {
+                    float lean = noise(along * 0.93f, wh * 0.85f, 9);
+                    float phase = along * f * 0.76f + 0.42f * lean;
+                    int i = static_cast<int>(std::floor(phase));
+                    float u = phase - i;
+                    float peak = 0.5f + 0.25f * lattice(i, 7, 11);
+                    float ridge = std::min(u / peak, (1 - u) / (1 - peak));
+                    float depth = noise(i, wh * 0.91f, 13);
+                    return ridge * ridge * (1.05f + 0.70f * depth);
+                };
+                float relief = dz * dz * rib(wx) + dx * dx * rib(wz);
+                push = a * (relief - 0.14f);
+                s.rim = std::max(s.rim, clamp01(relief) * s.slope);
+                s.crease = 1 - clamp01(relief) * s.slope;
                 break;
             }
             case Shape::Rounded: {   // soft lumps
@@ -455,11 +465,14 @@ private:
                   base_at(px, pz);
         s.rim = std::max(s.rim, smoothstep(0.015f, 0.08f, -k) * s.slope);
         s.hollow = smoothstep(0.015f, 0.1f, k);
+        // Keep the rock colour across level joins and inside corners. Only
+        // blend to the surrounding ground where this formation actually ends.
+        if (s.face_height >= 0) s.stone_cover = fade;
         return s;
     }
 
     // -- output --
-    uint32_t vertex(V3 p, V3 n, Colour c, const TerrainTile& t, float crease, float layer_offset = 0) {
+    uint32_t vertex(V3 p, V3 n, Colour c, const TerrainTile& t, float crease, float face_height = 0) {
         auto i = static_cast<uint32_t>(out_.vertex_count());
         out_.positions.insert(out_.positions.end(), {p.x + in_.x0, p.y, p.z + in_.y0});
         out_.normals.insert(out_.normals.end(), {n.x, n.y, n.z});
@@ -467,9 +480,9 @@ private:
         const TerrainStyle& st = style(t);
         bool rock = t.kind == Kind::Free || t.sea_level;
         bool layered = st.shape == Shape::Strata;
-        out_.attributes.insert(out_.attributes.end(), {rock ? static_cast<float>(st.shape) : -1.f, st.detail,
+        out_.attributes.insert(out_.attributes.end(), {rock ? static_cast<float>(st.shape) : -1.f, layered ? 1 - crease : st.detail,
                                                        static_cast<float>(layered ? layer_count(st) : st.bands),
-                                                       layered ? layer_offset : crease});
+                                                       layered ? std::max(0.f, face_height) : crease});
         return i;
     }
     void triangle(uint32_t a, uint32_t b, uint32_t c) { out_.indices.insert(out_.indices.end(), {a, b, c}); }
@@ -498,6 +511,10 @@ private:
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
         // the level parts: the ground's colour where it's known, else the style's top on a slope
         Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
+        if (s.face_height >= 0) {
+            Colour face = stone(st, s, 0.30f * (1 - rock));
+            return mix(level, face, std::max(rock, s.stone_cover));
+        }
         if (st.shape != Shape::Smooth) return mix(level, stone(st, s, 1 - rock), rock);
         Colour c = mix(level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * 0.5f);
@@ -524,9 +541,9 @@ private:
     int subdivisions(int x, int y) const {
         if (!detailed_[index(x, y)]) return 1;
         const auto& t = in_.at(x, y);
-        // Keep enough samples for both the lip and the joint of each layer.
+        // Give each narrow vertical rib several samples across its width.
         if (!t.sea_level && style(t).shape == Shape::Strata)
-            return std::max(in_.detail, 4 * layer_count(style(t)));
+            return std::max(in_.detail, 12);
         return std::max(1, in_.detail);
     }
 
@@ -538,7 +555,7 @@ private:
         samples.reserve(static_cast<size_t>((n + 1) * (n + 1)));
         for (int j = 0; j <= n; j++)
             for (int i = 0; i <= n; i++) samples.push_back(surface(x, y, static_cast<float>(i) / n, static_cast<float>(j) / n));
-        for (const auto& s : samples) vertex(s.pos, {0, 0, 0}, {0, 0, 0}, in_.at(x, y), s.crease, s.layer_offset);
+        for (const auto& s : samples) vertex(s.pos, {0, 0, 0}, {0, 0, 0}, in_.at(x, y), s.crease, s.face_height);
         auto at = [&](int i, int j) { return static_cast<uint32_t>(first + static_cast<size_t>(j * (n + 1) + i)); };
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++) {
@@ -629,7 +646,7 @@ private:
             float x0 = x + u0, z0 = y + v0, x1 = x + u1, z1 = y + v1;
             TerrainTile as_rock = t;
             as_rock.kind = Kind::Free;   // a wall is rock, whatever stands on top
-            uint32_t ta = vertex({x0, top[a], z0}, normal, wall, as_rock, 0), tb = vertex({x1, top[b], z1}, normal, wall, as_rock, 0);
+            uint32_t ta = vertex({x0, top[a], z0}, normal, wall, as_rock, 0, 1), tb = vertex({x1, top[b], z1}, normal, wall, as_rock, 0, 1);
             uint32_t ba = vertex({x0, std::min(bottom[a], top[a]), z0}, normal, dark, as_rock, 0.5f);
             uint32_t bb = vertex({x1, std::min(bottom[b], top[b]), z1}, normal, dark, as_rock, 0.5f);
             triangle(ta, tb, bb);

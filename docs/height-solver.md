@@ -244,14 +244,14 @@ hand) names the styles and gives each a shape and a few numbers:
 | shape | looks like | Emerald |
 |---|---|---|
 | `creased` | rock with crevices running down it | the general mountains (Routes 111, 112, 120, ...) |
-| `strata` | horizontal bands, a groove at the foot of each | Fallarbor's and Route 114's layered cliffs |
+| `strata` | horizontal bands across raised vertical ribs | Fallarbor's and Route 114's layered cliffs |
 | `rounded` | soft lumps | the ash-covered hills around Route 113 |
 | `jagged` | sharp ridges and deep crevices | Lavaridge and Mt Chimney |
 | `smooth` | streaks falling down it | waterfalls |
 
 `steepness` is how sharply a slope turns from its foot to its top, `relief` how far the
-shape pushes the surface, `detail` how fine its crevices are and `bands` how many strata
-a cliff has. Which style a tile gets: the map's own overrides (a tile, then a metatile),
+shape pushes the surface, `detail` how fine its crevices are and `bands` how many dark bands
+a layered cliff tile has. Which style a tile gets: the map's own overrides (a tile, then a metatile),
 then the tile's behaviour (`MB_WATERFALL`), then its tileset's metatile ranges, then the
 tileset's default, then the table's default. A new kind of mountain is a new entry here;
 a second game gets its own table.
@@ -351,9 +351,10 @@ the classes get real looks. Models that stand in the ground draw their ground su
 the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
 `assets/terrain/ground.gdshader`: it reads the same colours from a texture of one texel
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
-broad facets to all stone on land and at sea. Layered cliffs use three courses per
-height step. Each projects just below a chipped joint. The mesh passes the
-joint offset to the shader so the dark seams follow the ledges. Volcanic ridges
+broad facets to all stone on land and at sea. Each layered cliff tile has
+three horizontal dark bands between four light ones. The mesh supplies the
+height within that face and pushes ribs outward across the bands. The ribs
+lean slightly as they rise and turn with the slope around corners. Volcanic ridges
 take their shadows from the mesh's own grooves. Ash hills soften the same facets.
 Waterfalls keep their animated streaks.
 
