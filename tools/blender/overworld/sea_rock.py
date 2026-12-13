@@ -38,12 +38,12 @@ from mathutils import Matrix, Vector, noise
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
 import kit  # noqa: E402
 
-ROCK = "#83838b"            # the sprite's side grey
-ROCK_TOP = "#b4c0d8"        # its lit top, between #bdcde6 and the grey
-ROCK_WET = "#5c5c74"        # its shadows, #62627b and #414a6a
+ROCK = "#9898a2"            # lift the sprite grey to compensate for side lighting
+ROCK_TOP = "#bdcde6"        # the sprite’s lit top
+ROCK_WET = "#72738b"        # its shadows, #62627b and #414a6a
 FOAM = "#dee6ee"
 DEEP = "#29418b"            # the darker water round the rock
-DEEP_ALPHA = 0.55           # how much of it covers the view's water, in the middle
+DEEP_ALPHA = 0.25           # how much of it covers the view's water, in the middle
 
 CUT_Z = -0.1                # the rock is cut off here, under the water
 WET_Z = 0.1                 # faces wholly lower than this are the wet foot
@@ -188,7 +188,7 @@ def deep_material():
     px = []
     for row in range(h):                      # Blender's rows run bottom-up: v = row / (h - 1)
         t = row / (h - 1)
-        fade = 1.0 if t < 0.55 else 1 - ((t - 0.55) / 0.45) ** 2 * (3 - 2 * (t - 0.55) / 0.45)
+        fade = 1 - t * t * (3 - 2 * t)
         px += [*c, DEEP_ALPHA * fade] * w
     img = bpy.data.images.new("sea_rock_deep", w, h, alpha=True)
     img.pixels = px

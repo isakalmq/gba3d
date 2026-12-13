@@ -308,12 +308,21 @@ TEST_CASE("a grey rock in the sea is one object of its 2x2 block, standing in wa
         CHECK((rock->width == 2 && rock->height == 2 && !rock->fragment));
     }
     const ObjectType* type = objects.type("sea_rock");
+    REQUIRE(type->model);
+    CHECK(type->model->height_jitter > 0);
+    CHECK(objects.type("tree")->model->height_jitter == 0);
     CHECK(type->ground == ObjectType::Ground::Water);
     CHECK_FALSE(type->ground == ObjectType::Ground::Free);
     CHECK_FALSE(objects.type("tree")->ground == ObjectType::Ground::Water);
     // a ground the view can't draw doesn't parse
     CHECK_NOTHROW(ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "water"}}})", R"({"patterns": []})", 512));
     CHECK_THROWS(ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "lava"}}})", R"({"patterns": []})", 512));
+}
+
+TEST_CASE("objects: height variation cannot invert a model or split a connected kit") {
+    const auto parse = [](const char* json) { return ObjectMap::parse(json, R"({"patterns": []})", 512); };
+    CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":2}}}})"));
+    CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":0.2,"connected":true}}}})"));
 }
 
 TEST_CASE("objects: Verdanturf fences connect on both axes and leave gaps clear") {

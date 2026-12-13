@@ -800,6 +800,10 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
         }
         Transform3D xf = place(p, turn, scale);
+        if (m.height_jitter) {
+            float stretch = 1.f + (wh(hx, hy, 5) - 0.5f) * m.height_jitter;
+            xf.basis = xf.basis.scaled(Vector3(1, stretch, 1));
+        }
         // a mirrored object (May's house is Brendan's) is its model mirrored; Godot flips culling for that
         if (o.mirrored) xf.basis = xf.basis * Basis::from_scale(Vector3(-1, 1, 1));
         if (!m.props.empty()) {

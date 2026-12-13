@@ -96,7 +96,7 @@ buildings. Room files can stage an outdoor preview.
 | `hedge` | one connected piece per blocked garden hedge tile | the tile’s centre |
 | `fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
-| `sea_rock` | one per 2x2 rock block in the sea, where its four tiles meet; its tiles are drawn as water (`ground: "water"`); any turn, size 0.95-1.05 | the block's middle, at the water's surface |
+| `sea_rock` | one per 2x2 rock block in the sea, where its four tiles meet; its tiles are drawn as water (`ground: "water"`); any turn, size 0.91-1.09, height varied independently by up to 21% | the block's middle, at the water's surface |
 | `gym` | all eight 6×5 gym blocks, door in column four of the bottom row | (3, 3) from the top left, half a tile west of the door centre |
 | `gym_sign` | separate 1×2 sign pattern, even where it overlaps the gym’s southeast corner in Lavaridge | centre of the bottom tile, on the sign event |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |

@@ -25,12 +25,15 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
     if (auto g = m.find("ground"); g != m.end()) out.ground_cell = std::pair{g->at(0).get<int>(), g->at(1).get<int>()};
     out.scale = m.value("scale", 1.f);
     out.scale_jitter = m.value("scale_jitter", 0.f);
+    out.height_jitter = m.value("height_jitter", 0.f);
+    if (out.height_jitter < 0 || out.height_jitter >= 2)
+        throw std::runtime_error("object type " + type + ": height_jitter must keep the vertical scale positive");
     out.nudge = m.value("nudge", 0.f);
     std::string turn = m.value("turn", "none");
     if (turn != "none" && turn != "random") throw std::runtime_error("object type " + type + ": turn is none or random");
     out.random_turn = turn == "random";
     out.connected = m.value("connected", false);
-    if (out.connected && (out.props.empty() || out.random_turn || out.nudge || out.scale_jitter ||
+    if (out.connected && (out.props.empty() || out.random_turn || out.nudge || out.scale_jitter || out.height_jitter ||
                           out.scale != 1 || out.at_x != 0.5f || out.at_z != 0.5f))
         throw std::runtime_error("object type " + type + ": connected props must stay centred and tile-sized");
     return out;
