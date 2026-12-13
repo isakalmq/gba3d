@@ -103,13 +103,13 @@ TEST_CASE("a cliff face rises across its own tile, from the ground below to the 
     CHECK(hi <= 1.25f);
 }
 
-TEST_CASE("sea rock uses broad facets without changing land cliff materials") {
+TEST_CASE("sea and land cliffs share the same faceted rock material") {
     auto mesh = build_terrain(input({"r~#"}, {"101"}));
     bool sea = false, land = false;
     for (size_t i = 0; i < mesh.vertex_count(); ++i) {
         auto [x, y, z] = at(mesh, i);
         if (x < 1 && y > 0) {
-            CHECK(mesh.attributes[4 * i] == 5);
+            CHECK(mesh.attributes[4 * i] == 0);
             CHECK(mesh.colours[3 * i] > styles()[0].face.r);
             sea = true;
         }

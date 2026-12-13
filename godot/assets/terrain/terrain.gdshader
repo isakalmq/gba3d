@@ -1,6 +1,6 @@
 // The terrain mesh (native/src/terrain.cpp): vertex colours from the styles' palettes, and
 // each style's fine detail drawn here, per pixel, from the world position.
-// UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth, 5 sea rock),
+// UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth),
 // UV.y its detail; UV2.x its bands, UV2.y how deep in a crevice the vertex is.
 shader_type spatial;
 
@@ -26,19 +26,13 @@ void fragment() {
 	float rock = smoothstep(0.03, 0.18, steep);   // as terrain.cpp colours it
 	vec3 base = COLOR.rgb;
 	float k = 1.0;
-	if (shape > 4.5) {
-		// Broad planes of sunlit stone. Keep the land cliff grain off the outcrops.
+	if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
+		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
+	} else if (shape < 0.5) {
+		// Broad planes of sunlit stone.
 		float facing = dot(normalize(world_normal), normalize(vec3(-0.6, 0.8, -0.35)));
 		float facet = floor(3.0 * facing + 0.5) / 3.0;
 		k = 0.98 + 0.105 * facet;
-	} else if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
-		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
-	} else if (shape < 0.5) {
-		// creased: crevices running down the rock, thin and dark, with grain between
-		float s = fbm(vec3(p.x * detail * 2.5, p.y * detail * 0.35, p.z * detail * 2.5));
-		float line = 1.0 - smoothstep(0.0, 0.06, abs(s - 0.5));
-		float grain = fbm(p * 9.0);
-		k = mix(0.95 + 0.1 * grain, (0.88 + 0.25 * s) * (1.0 - 0.35 * line) * (0.92 + 0.16 * grain), rock);
 	} else if (shape < 1.5) {
 		// strata: a groove at the foot of each band, the band lighter toward its top
 		float y = p.y * bands + 0.3 * fbm(vec3(p.x * 1.2, 0.0, p.z * 1.2));

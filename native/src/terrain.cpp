@@ -262,7 +262,7 @@ private:
                     side[e % 2] = std::max(side[e % 2], 1 - d);
                 }
             }
-        float grain = noise(wx * 0.78f, 0, wz * 0.78f);
+        float grain = noise(wx * st.detail * 0.32f, 0, wz * st.detail * 0.32f);
         float edge = std::hypot(side[0], side[1]);
         // Vary shoulder width and steepness independently. At a cut the
         // profile always sinks to the same submerged base on either side.
@@ -348,6 +348,7 @@ private:
         const float wx = px + in_.x0 + in_.origin[0], wh = h + in_.origin[1], wz = pz + in_.y0 + in_.origin[2];
         switch (st.shape) {
             case Shape::Creased: {   // vertical crevices: noise that changes fast sideways, slowly with height
+                f *= 0.32f;
                 float n = std::fabs(noise(wx * f, wh * f * 0.25f, wz * f));
                 push = a * (2.2f * std::sqrt(n) - 1.f);
                 s.crease = 1 - smoothstep(0.f, 0.25f, n);
@@ -399,11 +400,17 @@ private:
         out_.colours.insert(out_.colours.end(), {c.r, c.g, c.b});
         const TerrainStyle& st = style(t);
         bool rock = t.kind == Kind::Free || t.sea_level;
-        out_.attributes.insert(out_.attributes.end(), {t.sea_level ? 5.f : rock ? static_cast<float>(st.shape) : -1.f, st.detail,
+        out_.attributes.insert(out_.attributes.end(), {rock ? static_cast<float>(st.shape) : -1.f, st.detail,
                                                        static_cast<float>(st.bands), crease});
         return i;
     }
     void triangle(uint32_t a, uint32_t b, uint32_t c) { out_.indices.insert(out_.indices.end(), {a, b, c}); }
+
+    static Colour stone(const TerrainStyle& st, const Sample& s, float crown) {
+        Colour c = mix(st.face, st.top, 0.24f + 0.76f * crown);
+        c = mix(c, st.lip, 0.12f + 0.42f * s.rim);
+        return mix(c, st.crease, s.crease * 0.065f + s.hollow * 0.13f);
+    }
 
     /// A vertex's colour. A free tile's level parts are its style's top where it's part of
     /// a slope, else its own ground (grass under trees).
@@ -415,10 +422,7 @@ private:
             float above = s.pos.y - *t.sea_level;
             float crown = smoothstep(0.1f, 0.95f, above);
             float plane = smoothstep(0.35f, 1, normal.y);
-            Colour c = mix(st.face, st.top, 0.24f + crown * (0.50f + 0.26f * plane));
-            c = mix(c, st.lip, 0.12f + 0.42f * s.rim);
-            c = mix(c, st.crease, s.crease * 0.065f + s.hollow * 0.13f);
-            return c;
+            return stone(st, s, crown * (0.66f + 0.34f * plane));
         }
         if (t.kind == Kind::Flat) return ground_colour(s.pos.x, s.pos.z, t.top);
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
@@ -426,6 +430,7 @@ private:
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
         // the level parts: the ground's colour where it's known, else the style's top on a slope
         Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
+        if (st.shape == Shape::Creased) return mix(level, stone(st, s, 1 - rock), rock);
         Colour c = mix(level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * (st.shape == Shape::Strata ? 0.4f : 0.5f));
         c = mix(c, st.lip, s.rim * 0.85f);
