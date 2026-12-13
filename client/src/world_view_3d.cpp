@@ -582,11 +582,16 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 using K = TerrainTile::Kind;
                 const Heights& hs = GameSession::heights();
                 TerrainTile& t = terrain_tile(x, y);
-                t.kind = d.surfable.contains(beh) || (object && object->water_ground)                         ? K::Water
-                         : cls == TileClass::Waterfall || (blocked && !modelled) || (object && object->free_ground) ? K::Free
-                                                                                                               : K::Flat;
-                t.height = h;
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
+                // a boulder's style (a rock in the sea) is rock all over: its walkable middle, and
+                // its corners the game draws with water's behaviour
+                bool boulder = t.style < static_cast<int>(hs.styles.size()) && hs.styles[static_cast<size_t>(t.style)].mound;
+                t.kind = boulder                                                                       ? K::Free
+                         : d.surfable.contains(beh) || (object && object->water_ground)                ? K::Water
+                         : cls == TileClass::Waterfall || (blocked && !modelled) || (object && object->free_ground) ? K::Free
+                                                                                                        : K::Flat;
+                t.height = h;
+                t.rock = t.kind == K::Free && !object && cls != TileClass::Waterfall;
                 Colour g = hs.ground_at(heights_map_, x, y).value_or(inside ? Ground : BorderGround);
                 t.top = g;
                 if (t.kind == K::Water) {

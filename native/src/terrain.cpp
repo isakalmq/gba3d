@@ -75,8 +75,11 @@ public:
                     for (int dx = -1; dx <= 0; dx++) {
                         const auto& t = in.at(cx + dx, cy + dy);
                         if (t.kind == Kind::None) continue;
-                        h = std::max(h, t.height);
-                        if (!(t.kind == Kind::Free && style(t).mound)) ground = std::max(ground, t.height);
+                        // water meets the rest with its bed: a rock's sunk foot (rock_foot) slopes
+                        // down into it
+                        float th = floor_height(t);
+                        h = std::max(h, th);
+                        if (!(t.kind == Kind::Free && style(t).mound)) ground = std::max(ground, th);
                     }
                 if (ground > -1e8f) h = ground;
                 corners_[static_cast<size_t>(cy * (in.width + 1) + cx)] = h < -1e8f ? 0 : h;
@@ -220,76 +223,192 @@ private:
 
     // -- mounds: rock standing on its own (TerrainStyle::mound, a boulder) --
     //
-    // A mound peaks at each corner where four of its tiles (of one style) meet, at the
-    // highest of them, and falls away from there as a dome to the ground around it: a rock
-    // of four tiles is round, whatever the square of tiles it stands on.
+    // A mound is a round dome per rock, whatever its size. Its peaks are the middles of the
+    // biggest squares of its tiles (of one style): where four tiles meet for a rock of four,
+    // the middle tile of a 3x3 one, each tile of a rock one tile tall. A peak's dome reaches
+    // a little past its square (MoundReach x its half-width), so its outline rounds off
+    // inside the square and its foot, at the square's edges, lies below the ground around it
+    // (the water's bed). Peaks of one size side by side are joined, so a long rock is a ridge
+    // rather than a row of knobs, and a dome is no steeper than MoundSteep, so a small rock is
+    // low.
 
-    /// How far a peak's dome reaches, in tiles: a little past the tiles around it, so its
-    /// outline rounds off inside them and its foot, at their outer edges, lies below the
-    /// ground (the water's bed) around it.
+    /// How far a peak's dome reaches, per tile of its square's half-width.
     static constexpr float MoundReach = 1.12f;
+    /// The most a dome rises per tile of its reach (a rock of four standing a step above
+    /// water 0.6 deep, 1.6 over its 1.12, is less steep).
+    static constexpr float MoundSteep = 2.0f;
+
+    /// A peak: a point, or a ridge from (x, z) to (x2, z2), r the half-width of its square of
+    /// mound tiles, h and h2 its height at either end.
+    struct Peak {
+        float x, z, x2, z2, r, h, h2;
+    };
 
     bool is_mound(const TerrainTile& t) const { return t.kind == Kind::Free && style(t).mound; }
     bool mound_at(int x, int y) const { return inside(x, y) && is_mound(in_.at(x, y)); }
     float foot_at(int cx, int cy) const { return feet_[static_cast<size_t>(cy * (in_.width + 1) + cx)]; }
-    float peak_at(int cx, int cy) const {
-        if (cx < 0 || cy < 0 || cx > in_.width || cy > in_.height) return std::nanf("");
-        return peaks_[static_cast<size_t>(cy * (in_.width + 1) + cx)];
+
+    /// Whether the size x size tiles from (x0, y0) are all mound tiles of style `st`, and
+    /// the highest of them.
+    bool mound_square(int x0, int y0, int size, int st, float* top) const {
+        for (int y = y0; y < y0 + size; y++)
+            for (int x = x0; x < x0 + size; x++) {
+                if (!mound_at(x, y) || in_.at(x, y).style != st) return false;
+                *top = std::max(*top, in_.at(x, y).height);
+            }
+        return true;
     }
 
     void find_mounds() {
+        const int W = in_.width, H = in_.height;
         const size_t n = corners_.size();
         feet_.assign(n, std::nanf(""));
-        peaks_.assign(n, std::nanf(""));
-        for (int cy = 0; cy <= in_.height; cy++)
-            for (int cx = 0; cx <= in_.width; cx++) {
+        std::vector<bool> touches(n, false);   // a corner of a mound tile
+        for (int cy = 0; cy <= H; cy++)
+            for (int cx = 0; cx <= W; cx++) {
                 // the foot: the highest ground other than a mound meeting here (water: its bed)
-                float f = -1e9f, top = -1e9f;
-                int mounds = 0;
+                float f = -1e9f;
+                size_t i = static_cast<size_t>(cy * (W + 1) + cx);
                 for (int dy = -1; dy <= 0; dy++)
                     for (int dx = -1; dx <= 0; dx++) {
                         const auto& t = in_.at(cx + dx, cy + dy);
                         if (t.kind == Kind::None) continue;
                         if (!is_mound(t)) f = std::max(f, floor_height(t));
-                        else if (t.style == in_.at(cx - 1, cy - 1).style) mounds++, top = std::max(top, t.height);
+                        else touches[i] = true;
                     }
-                size_t i = static_cast<size_t>(cy * (in_.width + 1) + cx);
                 if (f > -1e8f) feet_[i] = f;
-                if (mounds == 4) peaks_[i] = top;
             }
+        // a corner inside a rock takes the feet of the corners beside it, from the outside in
+        for (bool changed = true; changed;) {
+            changed = false;
+            std::vector<float> next = feet_;
+            for (int cy = 0; cy <= H; cy++)
+                for (int cx = 0; cx <= W; cx++) {
+                    size_t i = static_cast<size_t>(cy * (W + 1) + cx);
+                    if (!touches[i] || !std::isnan(feet_[i])) continue;
+                    float sum = 0;
+                    int k = 0;
+                    const int ox[] = {1, -1, 0, 0}, oy[] = {0, 0, 1, -1};
+                    for (int e = 0; e < 4; e++) {
+                        int x = cx + ox[e], y = cy + oy[e];
+                        if (x < 0 || y < 0 || x > W || y > H) continue;
+                        float f = foot_at(x, y);
+                        if (!std::isnan(f)) sum += f, k++;
+                    }
+                    if (k) next[i] = sum / static_cast<float>(k), changed = true;
+                }
+            feet_.swap(next);
+        }
+
+        // the biggest square of one style's mound tiles round each corner (r: whole tiles)
+        // and each tile (r: half tiles), and its top
+        std::vector<float> corner_r(n, 0), corner_h(n, 0);
+        std::vector<float> tile_r(in_.tiles.size(), 0), tile_h(in_.tiles.size(), 0);
+        for (int cy = 1; cy < H; cy++)
+            for (int cx = 1; cx < W; cx++) {
+                if (!mound_at(cx - 1, cy - 1)) continue;
+                int st = in_.at(cx - 1, cy - 1).style;
+                size_t i = static_cast<size_t>(cy * (W + 1) + cx);
+                for (int k = 1;; k++) {
+                    float top = -1e9f;
+                    if (!mound_square(cx - k, cy - k, 2 * k, st, &top)) break;
+                    corner_r[i] = static_cast<float>(k), corner_h[i] = top;
+                }
+            }
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) {
+                if (!mound_at(x, y)) continue;
+                int st = in_.at(x, y).style;
+                for (int k = 0;; k++) {
+                    float top = -1e9f;
+                    if (!mound_square(x - k, y - k, 2 * k + 1, st, &top)) break;
+                    tile_r[index(x, y)] = static_cast<float>(k) + 0.5f, tile_h[index(x, y)] = top;
+                }
+            }
+        // a peak is a square that no bigger one holds: one half a tile bigger would be
+        // centred on a diagonal neighbour (a tile beside a corner, a corner of a tile)
+        auto cr = [&](int cx, int cy) { return cx < 0 || cy < 0 || cx > W || cy > H ? 0.f : corner_r[static_cast<size_t>(cy * (W + 1) + cx)]; };
+        auto tr = [&](int x, int y) { return inside(x, y) ? tile_r[index(x, y)] : 0.f; };
+        std::vector<bool> corner_peak(n, false), tile_peak(in_.tiles.size(), false);
+        for (int cy = 0; cy <= H; cy++)
+            for (int cx = 0; cx <= W; cx++) {
+                float r = cr(cx, cy);
+                corner_peak[static_cast<size_t>(cy * (W + 1) + cx)] =
+                    r >= 1 && std::max({tr(cx - 1, cy - 1), tr(cx, cy - 1), tr(cx - 1, cy), tr(cx, cy)}) < r + 0.5f;
+            }
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) {
+                float r = tr(x, y);
+                tile_peak[index(x, y)] = r > 0 && std::max({cr(x, y), cr(x + 1, y), cr(x, y + 1), cr(x + 1, y + 1)}) < r + 0.5f;
+            }
+        peaks_.clear();
+        auto add = [&](float x, float z, float r, float h) { peaks_.push_back({x, z, x, z, r, h, h}); };
+        auto join = [&](float x, float z, float x2, float z2, float r, float h, float h2) { peaks_.push_back({x, z, x2, z2, r, h, h2}); };
+        for (int cy = 0; cy <= H; cy++)
+            for (int cx = 0; cx <= W; cx++) {
+                size_t i = static_cast<size_t>(cy * (W + 1) + cx);
+                if (!corner_peak[i]) continue;
+                float x = static_cast<float>(cx), z = static_cast<float>(cy), r = corner_r[i], h = corner_h[i];
+                add(x, z, r, h);
+                if (cx < W && corner_peak[i + 1] && corner_r[i + 1] == r) join(x, z, x + 1, z, r, h, corner_h[i + 1]);
+                size_t j = i + static_cast<size_t>(W + 1);
+                if (cy < H && corner_peak[j] && corner_r[j] == r) join(x, z, x, z + 1, r, h, corner_h[j]);
+            }
+        for (int y = 0; y < H; y++)
+            for (int x = 0; x < W; x++) {
+                size_t i = index(x, y);
+                if (!tile_peak[i]) continue;
+                float px = x + 0.5f, pz = y + 0.5f, r = tile_r[i], h = tile_h[i];
+                add(px, pz, r, h);
+                if (inside(x + 1, y) && tile_peak[index(x + 1, y)] && tile_r[index(x + 1, y)] == r)
+                    join(px, pz, px + 1, pz, r, h, tile_h[index(x + 1, y)]);
+                if (inside(x, y + 1) && tile_peak[index(x, y + 1)] && tile_r[index(x, y + 1)] == r)
+                    join(px, pz, px, pz + 1, r, h, tile_h[index(x, y + 1)]);
+            }
+        // the peaks whose domes reach each tile
+        near_.assign(in_.tiles.size(), {});
+        for (size_t k = 0; k < peaks_.size(); k++) {
+            const Peak& p = peaks_[k];
+            float reach = p.r * MoundReach;
+            int x0 = static_cast<int>(std::floor(std::min(p.x, p.x2) - reach)), x1 = static_cast<int>(std::floor(std::max(p.x, p.x2) + reach));
+            int y0 = static_cast<int>(std::floor(std::min(p.z, p.z2) - reach)), y1 = static_cast<int>(std::floor(std::max(p.z, p.z2) + reach));
+            for (int y = std::max(0, y0); y <= std::min(H - 1, y1); y++)
+                for (int x = std::max(0, x0); x <= std::min(W - 1, x1); x++)
+                    if (mound_at(x, y)) near_[index(x, y)].push_back(static_cast<uint32_t>(k));
+        }
     }
 
-    /// A mound's height at a world point (tile-local coordinates) of its tile (x, y): its foot
-    /// there (the ground around it, blended across the tile) and the highest of the domes of
-    /// the peaks near it.
-    float dome(int x, int y, float px, float pz) const {
-        // the foot at the tile's corners; a corner among mound tiles only takes the others'
+    /// A mound's foot at a world point of its tile (x, y): the ground around it (the water's
+    /// bed), blended across the tile from its corners.
+    float mound_foot(int x, int y, float px, float pz) const {
         float f[4], sum = 0;
         int known = 0;
         for (int c = 0; c < 4; c++)
             if (!std::isnan(f[c] = foot_at(x + c % 2, y + c / 2))) sum += f[c], known++;
-        const auto& t = in_.at(x, y);
         for (float& c : f)
-            if (std::isnan(c)) c = known ? sum / known : t.height;
+            if (std::isnan(c)) c = known ? sum / static_cast<float>(known) : in_.at(x, y).height;
         float u = clamp01(px - x), v = clamp01(pz - y);
-        float foot = lerp(lerp(f[0], f[1], u), lerp(f[2], f[3], u), v);
-        // the peaks within reach: at the corners of this tile and of those around it
-        float rise = 0, top = t.height;
-        bool any = false;
-        for (int cy = y - 1; cy <= y + 2; cy++)
-            for (int cx = x - 1; cx <= x + 2; cx++) {
-                float h = peak_at(cx, cy);
-                if (std::isnan(h)) continue;
-                any = true;
-                float d2 = ((px - cx) * (px - cx) + (pz - cy) * (pz - cy)) / (MoundReach * MoundReach);
-                // a paraboloid: a rounded peak, steeper toward its foot
-                float r = d2 < 1 ? (1 - d2) * std::max(0.f, h - foot) : 0;
-                if (r > rise) rise = r, top = h;
-            }
-        if (!any) {   // a lone mound tile: a small dome of its own
-            float dx = px - (x + 0.5f), dz = pz - (y + 0.5f);
-            float d2 = (dx * dx + dz * dz) / (0.25f * MoundReach * MoundReach);
-            rise = d2 < 1 ? (1 - d2) * std::max(0.f, top - foot) : 0;
+        return lerp(lerp(f[0], f[1], u), lerp(f[2], f[3], u), v);
+    }
+
+    /// A mound's height at a world point (tile-local coordinates) of its tile (x, y): its foot
+    /// there (the ground around it, blended across the tile) and the highest of the domes of
+    /// the peaks that reach it.
+    float dome(int x, int y, float px, float pz) const {
+        float foot = mound_foot(x, y, px, pz);
+        float rise = 0;
+        for (uint32_t k : near_[index(x, y)]) {
+            const Peak& p = peaks_[k];
+            // the nearest point of the peak (a ridge's: along it)
+            float ax = p.x2 - p.x, az = p.z2 - p.z, len2 = ax * ax + az * az;
+            float s = len2 > 0 ? clamp01(((px - p.x) * ax + (pz - p.z) * az) / len2) : 0;
+            float dx = px - (p.x + s * ax), dz = pz - (p.z + s * az);
+            float reach = p.r * MoundReach;
+            float d2 = (dx * dx + dz * dz) / (reach * reach);
+            if (d2 >= 1) continue;
+            // a paraboloid: a rounded top, steeper toward its foot
+            float amp = std::min(std::max(0.f, lerp(p.h, p.h2, s) - foot), MoundSteep * reach);
+            rise = std::max(rise, (1 - d2) * amp);
         }
         return foot + rise;
     }
@@ -426,9 +545,19 @@ private:
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
-        // the level parts: the ground's colour where it's known, else the style's top on a
-        // slope; a mound (a boulder) is rock all over, its peak too
-        Colour level = st.mound ? st.top : !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
+        if (st.mound && t.kind == Kind::Free) {
+            // a boulder is rock all over, lit pale toward its top as the game draws it (the
+            // style's lip colour) and its own colour lower down, whatever its size
+            int x = std::clamp(static_cast<int>(std::floor(s.pos.x)), 0, in_.width - 1);
+            int y = std::clamp(static_cast<int>(std::floor(s.pos.z)), 0, in_.height - 1);
+            float foot = mound_foot(x, y, s.pos.x, s.pos.z);
+            float up = clamp01((s.pos.y - foot) / std::max(1e-3f, t.height - foot));
+            Colour c = mix(st.face, st.lip, 0.85f * smoothstep(0.55f, 1.f, up));
+            c = mix(c, st.crease, rock * s.crease * 0.5f);
+            return scale(c, 1 - 0.25f * s.hollow);
+        }
+        // the level parts: the ground's colour where it's known, else the style's top on a slope
+        Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
         Colour c = mix(level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * (st.shape == Shape::Strata ? 0.4f : 0.5f));
         c = mix(c, st.lip, s.rim * 0.85f);
@@ -549,7 +678,8 @@ private:
     const TerrainInput& in_;
     std::vector<float> corners_;
     std::vector<float> feet_;    // per corner: the ground other than a mound meeting there (NaN: none)
-    std::vector<float> peaks_;   // per corner: a mound's peak where four of its tiles meet (NaN: none)
+    std::vector<Peak> peaks_;    // the mounds' peaks (find_mounds)
+    std::vector<std::vector<uint32_t>> near_;   // per tile: the peaks whose domes reach it
     static constexpr int GroundQuads = 4;   // quads along a tile's edge where its ground colour changes
     std::vector<bool> detailed_;
     std::vector<bool> varied_;
@@ -565,11 +695,15 @@ const TerrainTile& TerrainInput::at(int x, int y) const {
     return tiles[static_cast<size_t>(y * width + x)];
 }
 
-std::optional<float> water_under(const TerrainInput& in, int x, int y) {
-    const auto& t = in.at(x, y);
-    if (t.kind != Kind::Free || !in.styles || t.style < 0 || t.style >= static_cast<int>(in.styles->size()) ||
-        !(*in.styles)[static_cast<size_t>(t.style)].mound)
-        return std::nullopt;
+namespace {
+
+bool is_mound_tile(const TerrainInput& in, const TerrainTile& t) {
+    return t.kind == Kind::Free && in.styles && t.style >= 0 && t.style < static_cast<int>(in.styles->size()) &&
+           (*in.styles)[static_cast<size_t>(t.style)].mound;
+}
+
+/// The highest water among a tile's eight neighbours.
+std::optional<float> water_beside(const TerrainInput& in, int x, int y) {
     std::optional<float> out;
     for (int dy = -1; dy <= 1; dy++)
         for (int dx = -1; dx <= 1; dx++) {
@@ -579,9 +713,35 @@ std::optional<float> water_under(const TerrainInput& in, int x, int y) {
     return out;
 }
 
+}  // namespace
+
+std::optional<float> rock_foot(const TerrainInput& in, int x, int y) {
+    const auto& t = in.at(x, y);
+    if (t.kind != Kind::Free || !t.rock || is_mound_tile(in, t)) return std::nullopt;
+    for (int dy = -1; dy <= 1; dy++)
+        for (int dx = -1; dx <= 1; dx++)
+            if (in.at(x + dx, y + dy).kind == Kind::Flat) return std::nullopt;
+    auto w = water_beside(in, x, y);
+    if (!w || t.height > *w + 1e-3f) return std::nullopt;
+    return w;
+}
+
+std::optional<float> water_under(const TerrainInput& in, int x, int y) {
+    if (is_mound_tile(in, in.at(x, y))) return water_beside(in, x, y);
+    return rock_foot(in, x, y);
+}
+
 TerrainMesh build_terrain(const TerrainInput& in) {
     if (in.width <= 0 || in.height <= 0 || in.tiles.size() != static_cast<size_t>(in.width * in.height)) return {};
-    return Builder(in).build();
+    // a rock's foot in the sea lies on the water's bed
+    std::optional<TerrainInput> sunk;
+    for (int y = 0; y < in.height; y++)
+        for (int x = 0; x < in.width; x++)
+            if (auto w = rock_foot(in, x, y)) {
+                if (!sunk) sunk = in;
+                sunk->tiles[static_cast<size_t>(y * in.width + x)].height = *w - in.water_depth;
+            }
+    return Builder(sunk ? *sunk : in).build();
 }
 
 }  // namespace emerald

@@ -9,9 +9,13 @@
 //  - A free tile takes each corner from the highest tile meeting there, and blends between
 //    its corners with the style's steepness. A cliff face, a blocked tile below higher
 //    ground, so rises across its own tile, where the game draws its rock.
-//  - A mound (TerrainStyle::mound: a boulder) is shaped on its own: it peaks where four of
-//    its tiles meet and falls away as a round dome to the ground around it, below the water
-//    it stands in (water_under), so its outline is round, not its tiles' square.
+//  - A mound (TerrainStyle::mound: a boulder) is shaped on its own, a round dome per rock
+//    of any size: it peaks in the middle of its biggest squares of tiles (where four meet,
+//    a 3x3 rock's middle tile, along a long rock's ridge) and falls away to the ground
+//    around it, below the water it stands in (water_under), so its outline is round, not
+//    its tiles' square. Small rocks are low.
+//  - A rock's foot in the sea (rock_foot: rock at the water's level, no walkable ground
+//    beside it) is sunk to the water's bed, so a cliff in the sea rises out of the water.
 //  - The slope is then roughened by the style: creases (vertical crevices), strata
 //    (horizontal ledges), jagged (sharp ridges and teeth), rounded (lumps) or smooth.
 //  - Ground is coloured per quarter tile when the input says so (TerrainInput::ground),
@@ -38,6 +42,7 @@ struct TerrainTile {
     float height = 0;         // world units; for water, its surface
     int style = 0;            // index into TerrainInput::styles
     Colour top;               // its ground colour: a flat tile's, or a free one's away from slopes
+    bool rock = false;        // free and bare rock (not under a tree, not a waterfall): its foot may sink into the sea
 };
 
 struct TerrainInput {
@@ -73,9 +78,17 @@ struct TerrainMesh {
 
 TerrainMesh build_terrain(const TerrainInput& in);
 
-/// The surface of the water a mound's tile (a boulder) stands in: the highest water tile among
-/// its eight neighbours; none for other tiles or a mound on dry land. The mound dips below it
-/// at its foot, so a view draws the water over the tile as well.
+/// The surface of the water a rock's tile stands in, where the rock dips below it so a view
+/// draws the water over the tile as well: a mound's tile (a boulder) with water among its
+/// eight neighbours, or a rock's foot (rock_foot()). The highest water among the neighbours;
+/// none for other tiles.
 std::optional<float> water_under(const TerrainInput& in, int x, int y);
+
+/// A rock's foot in the sea: a bare rock tile (TerrainTile::rock, not a mound) no higher than the water beside it,
+/// with no ground people walk on among its eight neighbours (only rock and water), such as
+/// the bottom row of a cliff standing in the sea. Its ground is sunk to the water's bed, so
+/// the rock above it rises straight out of the water instead of from a ledge at the water's
+/// level. The water's surface beside it, or none.
+std::optional<float> rock_foot(const TerrainInput& in, int x, int y);
 
 }  // namespace emerald

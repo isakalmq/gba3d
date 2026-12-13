@@ -76,7 +76,24 @@ is rows at 0 and 2, with the top at 4.
 1. `maps.<MAP>.tiles["x,y"]`: one tile on one map.
 2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
    different things on different maps).
-3. `patterns`: a block of metatiles found whole on a map, whose tiles take roles as one
+3. `rocks`: a rock standing in the sea, whatever its size. A group of rock pieces joined
+   side by side or corner to corner, with nothing but water around it (diagonals too), is
+   raised a step as a whole: each tile is a lip on the sides that face out of the rock, and
+   flat inside it (`tools/heights/patterns.py`, `rocks()`):
+
+   ```json
+   {"pieces": {"gTileset_General": "071 079 172 173 174 175 176 17A 17B 17C 17D 17E 182 184",
+               "gTileset_Mossdeep": "33B 33C 33D 33E"},
+    "water": {"gTileset_General": "150 151 152 153 158 159 ..."}}
+   ```
+
+   `pieces` and `water` are hex metatile ids per tileset (Mossdeep's pointed rocks are its
+   tops over the General tileset's bottoms). Water is a surfable tile, one of `water`'s
+   metatiles (the grey rocks, which stand in the sea themselves) or past the map's edge.
+   This covers Emerald's brown rocks of one row, of four pieces, the round 3x3 boulders
+   (Route 104) and chains of them; the same pieces in an outcrop that touches land keep
+   their tileset roles. A rock takes over any pattern block it holds.
+4. `patterns`: a block of metatiles found whole on a map, whose tiles take roles as one
    (`tools/heights/patterns.py`). Emerald's brown rocks of four corner pieces standing in the sea
    are the reason (the grey ones in rippling water are an object, `sea_rock`, in
    `docs/objects.md`): the same pieces also make the corners of bigger outcrops, where they
@@ -91,15 +108,15 @@ is rows at 0 and 2, with the top at 4.
    `rows` go top first, cells separated by spaces; a cell is a hex metatile id or several
    joined by `|` (any of them). `roles` has the same shape (`?` is unknown). A block must lie
    whole inside the map.
-4. `tilesets.<tileset symbol>["0x269"]`: the tileset's meaning, keyed by the tileset's
+5. `tilesets.<tileset symbol>["0x269"]`: the tileset's meaning, keyed by the tileset's
    symbol (`gTileset_Fallarbor`). Metatile ids are the game's: in Emerald 0x200 and up are
    the secondary tileset's (the game's tile table, `native/data/tiles_bpee.json`, says
    where).
-5. `behaviors.<MB_...>`: a role by behavior. Then the role of the behavior's class in the
+6. `behaviors.<MB_...>`: a role by behavior. Then the role of the behavior's class in the
    game's tile table ([game-data.md](game-data.md)): a ledge class gives the ledge's role
    (`MB_JUMP_SOUTH` is `ledge_s`), `waterfall` gives `face_s`. Emerald's table needs no
    `behaviors` of its own.
-6. Otherwise by collision: walkable is `flat`, surfable is `water`, blocked is unknown.
+7. Otherwise by collision: walkable is `flat`, surfable is `water`, blocked is unknown.
 
 A role of `""` forces unknown. Only blocked tiles that draw a face need entries; open
 ground is flat by default. The roles themselves (what `face_s` claims) are in code and
@@ -137,7 +154,7 @@ from again. A foot that makes a claim of its own about the ledge (the lip of a r
 ledge runs into) is left out. Flat feet are level anyway; this ties trees and water
 among them, so a ledge drops half a step all along or nowhere.
 
-Another joins **the ground around a pattern's block** (`pattern.level`): the tiles around
+Another joins **the ground around a pattern's block or a rock** (`pattern.level`): the tiles around
 a rock, diagonals too, that make no claims (water, flat ground, unknown) are tied level.
 Rocks in a row touch corner to corner and wall off pools of sea (Route 124); without it
 each pool could float to a level of its own, and the maps around would bend to fit.
@@ -240,10 +257,12 @@ hand) names the styles and gives each a shape and a few numbers:
 
 `steepness` is how sharply a slope turns from its foot to its top, `relief` how far the
 shape pushes the surface, `detail` how fine its crevices are and `bands` how many strata
-a cliff has. `mound: true` is for rock that stands on its own (`boulder`, the brown rocks of four
-pieces): a round dome peaking where four of its tiles meet, its foot below the water it
-stands in, instead of a block with a wall round it ([below](#exported-heights)).
-Which style a tile gets: the map's own overrides (a tile, then a metatile), then a pattern
+a cliff has. `mound: true` is for rock that stands on its own (`boulder`, the brown rocks in
+the sea): a round dome per rock of any size, its foot below the water it stands in, pale
+(its lip colour) toward its top, instead of a block with a wall round it
+([below](#exported-heights)).
+Which style a tile gets: the map's own overrides (a tile, then a metatile), then a rock in
+the sea (`rocks`, as in the role table, with a `style`), then a pattern
 (`patterns`, a block of metatiles found whole, as in the role table), then the tile's behaviour (`MB_WATERFALL`), then its tileset's metatile ranges, then the
 tileset's default, then the table's default. A new kind of mountain is a new entry here;
 a second game gets its own table.
@@ -315,11 +334,20 @@ no Godot in it) each time the view rebuilds the map:
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
   its rock, and a mountain of many blocked tiles becomes one hill. A mound style's tiles
-  (a boulder) are shaped on their own: a dome peaks at each corner where four of them meet
-  and falls away to the ground around them, reaching a little past their square so its
-  outline is round and its foot lies under the water it stands in. The view draws water
-  over a mound's tiles when water is beside them (`water_under`); a mound doesn't lift the
-  corners it shares with other free tiles;
+  (a boulder) are shaped on their own, one round dome per rock whatever its size: its peaks
+  are the middles of its biggest squares of tiles (where four meet, a 3x3 rock's middle
+  tile, each tile of a rock one row tall), peaks of a size side by side are joined into a
+  ridge, and each falls away to the ground around it, reaching a little past its square so
+  the outline is round and the foot lies under the water it stands in. A dome rises at
+  most twice its reach, so small rocks are low. The view draws water over a mound's tiles
+  when water is beside them (`water_under`); a mound doesn't lift the corners it shares
+  with other free tiles, and the view makes all of a boulder's tiles rock, its walkable
+  middle and its corners drawn with water's behaviour too;
+- a rock's foot in the sea (`rock_foot`: bare rock, no higher than the water beside it, with
+  no walkable ground among its neighbours, such as the bottom row of a cliff standing in the
+  sea) is sunk to the water's bed and the water drawn over it, so the rock rises straight out
+  of the water instead of from a ledge at the water's level; water meets the other tiles'
+  corners with its bed;
 - the slope is then roughened by the style's shape, pushed sideways along the downhill
   direction so the cliff tops and feet stay where the heights put them;
 - where two tiles don't blend (level ground beside a free tile, water, another style)

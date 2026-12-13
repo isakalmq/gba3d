@@ -576,8 +576,9 @@ class RolePattern:
 
 class RoleTable:
     """Which role a metatile has, most specific first: a map's tile override, a map's
-    metatile override, a pattern (a block of metatiles that takes roles as a whole), the
-    tileset's entry, the behavior's (the table's own "behaviors", then the role of the
+    metatile override, a rock standing in the sea (a group of rock pieces with water all
+    round it, raised as a whole, any size), a pattern (a block of metatiles that takes roles
+    as a whole), the tileset's entry, the behavior's (the table's own "behaviors", then the role of the
     behavior's class in the game's tile table: a ledge, a waterfall), then by collision
     (walkable: flat, surfable: water, blocked: unknown)."""
 
@@ -588,6 +589,8 @@ class RoleTable:
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.maps = d.get("maps", {})
         self.patterns = [RolePattern(p) for p in d.get("patterns", [])]
+        # rocks standing in the sea, any size: (pieces, water) for patterns.rocks()
+        self.rocks = [(P.parse_ids(r["pieces"]), P.parse_ids(r.get("water", {}))) for r in d.get("rocks", [])]
         for role in self._all_roles():
             if role:                   # "" is unknown
                 role_claims(role)      # fail early on a typo
@@ -604,7 +607,7 @@ class RoleTable:
                 yield from row
 
     # where a tile's role came from, most specific first (Grid.sources)
-    SOURCES = ("tile", "map", "pattern", "tileset", "behavior", "walkable", "surfable", "blocked")
+    SOURCES = ("tile", "map", "rock", "pattern", "tileset", "behavior", "walkable", "surfable", "blocked")
 
     def grid(self, maps, m) -> Grid:
         """The solver's grid for a StaticMap read by tools/mapviewer/rom.py (or decomp.py),
@@ -620,6 +623,15 @@ class RoleTable:
         blocks: list[list[tuple[int, int]]] = []
         for p in self.patterns:
             p.apply(m, tileset_of, over_pattern, blocks)
+        # a rock in the sea is raised as a whole, whatever its size; it takes over the blocks
+        # of the patterns it holds (a rock of four pieces touching a bigger one)
+        over_rock: dict[tuple[int, int], str] = {}
+        groups = []
+        for pieces, water in self.rocks:
+            for group in P.rocks(m, tileset_of, pieces, water, lambda x, y: maps.classify(m, x, y) == R.SURFABLE):
+                over_rock.update(P.rock_roles(group))
+                groups.append(group)
+        blocks = [b for b in blocks if not any(t in over_rock for t in b)] + groups
         classes = getattr(maps.data, "tile_classes", {})
         by_class = {b: CLASS_ROLES[c] for b, c in classes.items() if c in CLASS_ROLES}
         roles, walk, sources = [], [], []
@@ -632,6 +644,8 @@ class RoleTable:
                     role, src = over_tile[(x, y)], "tile"
                 elif mid in over_meta:
                     role, src = over_meta[mid], "map"
+                elif (x, y) in over_rock:
+                    role, src = over_rock[(x, y)], "rock"
                 elif (x, y) in over_pattern:
                     role, src = over_pattern[(x, y)], "pattern"
                 elif mid in ts:
@@ -652,7 +666,7 @@ class RoleTable:
         g = Grid(m.width, m.height, roles, walk)
         g.sources = sources
         # a block whose tiles all took its roles (no map override) holds the ground around it level
-        g.blocks = [[g.at(x, y) for x, y in b] for b in blocks if all(sources[g.at(x, y)] == "pattern" for x, y in b)]
+        g.blocks = [[g.at(x, y) for x, y in b] for b in blocks if all(sources[g.at(x, y)] in ("pattern", "rock") for x, y in b)]
         return g
 
 

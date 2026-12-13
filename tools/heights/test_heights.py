@@ -331,6 +331,46 @@ class RoleTableTests(unittest.TestCase):
         self.assertEqual(r.rows(), ["000000", "022000", "022000", "000000"])
         self.assertEqual(kinds(r), [])
 
+    def test_a_rock_of_any_size_with_water_all_round_is_raised_whole(self):
+        # a 3x3 rock (ids 0x10-0x18, its middle walkable) and a grey rock (0x20) touching it,
+        # which counts as water; the same rock beside a beach ('.') stays as its tiles say
+        import rom as R
+        rows = ["~~~~~~~~~~~", "~abc~~~abc.", "~def~~~def.", "~ghiz~~ghi.", "~~~~~~~~~~~"]
+        ids = {"~": 0x01, ".": 0x02, "z": 0x20, **{ch: 0x10 + i for i, ch in enumerate("abcdefghi")}}
+        walk = set("~.e")
+        blocks = [ids[ch] | ((0 if ch in walk else 1) << 10) for row in rows for ch in row]
+
+        class Maps:
+            class data:
+                behavior_names, tile_classes, surfable = {}, {}, set()
+
+                @staticmethod
+                def tileset_name(addr):
+                    return "gTileset_T"
+
+            @staticmethod
+            def classify(m, x, y):
+                ch = rows[y][x]
+                return R.SURFABLE if ch == "~" else R.BLOCKED if m.collision(x, y) else R.WALKABLE
+        m = R.StaticMap(0, 0, "SEA", "", 0, 0, 11, 5, blocks, [0] * 55, 1, 2)
+        table = {"behaviors": {}, "tilesets": {"gTileset_T": {"0x010": "corner_out_se"}},
+                 "rocks": [{"pieces": {"gTileset_T": "10 11 12 13 14 15 16 17 18"}, "water": {"gTileset_T": "20"}}]}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            g = H.RoleTable(p).grid(Maps, m)
+        self.assertEqual(g.roles[g.at(1, 1)], "lip_n+lip_w")
+        self.assertEqual(g.roles[g.at(2, 1)], "lip_n")
+        self.assertEqual(g.roles[g.at(2, 2)], "flat")
+        self.assertEqual(g.roles[g.at(3, 3)], "lip_s+lip_e")
+        self.assertEqual(g.sources[g.at(2, 2)], "rock")
+        self.assertEqual(g.roles[g.at(7, 1)], "corner_out_se")     # the one by the beach keeps its tileset role
+        self.assertEqual(len(g.blocks), 1)
+        r = H.solve(g)
+        for y in (1, 2, 3):                                         # a step up, all of it
+            self.assertEqual(r.rows()[y][:5], "02220")
+        self.assertEqual(r.rows()[0], "0" * 11)
+
     def test_the_water_around_a_row_of_rocks_is_one_sea(self):
         # rocks touching corner to corner wall off a pool; the ground around each rock is
         # tied level, so the pool can't float to a level of its own

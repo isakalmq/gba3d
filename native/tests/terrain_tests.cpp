@@ -32,9 +32,9 @@ const std::vector<TerrainStyle>& styles() {
     return s;
 }
 
-/// Tiles from rows: '.' flat, '#' free (blocked), '~' water, '1' a free tile of the second
-/// style, 'o' a free tile of the third (a mound); heights per tile in `h` (rows of digits,
-/// world units).
+/// Tiles from rows: '.' flat, '#' free (blocked: a tree), 'r' free and bare rock, '~' water,
+/// '1' a free tile of the second style, 'o' a free tile of the third (a mound); heights per
+/// tile in `h` (rows of digits, world units).
 TerrainInput input(const std::vector<std::string>& kinds, const std::vector<std::string>& h) {
     TerrainInput in;
     in.height = static_cast<int>(kinds.size());
@@ -46,6 +46,7 @@ TerrainInput input(const std::vector<std::string>& kinds, const std::vector<std:
             char k = kinds[y][x];
             t.kind = k == '.' ? TerrainTile::Kind::Flat : k == '~' ? TerrainTile::Kind::Water : TerrainTile::Kind::Free;
             t.style = k == '1' ? 1 : k == 'o' ? 2 : 0;
+            t.rock = k == 'r';
             t.height = static_cast<float>(h[y][x] - '0');
             t.top = {0.3f, 0.6f, 0.3f};
             in.tiles.push_back(t);
@@ -147,6 +148,59 @@ TEST_CASE("a boulder of four tiles is a round dome, peaking where they meet, its
     float top = -1;
     for (float h : heights_at(block, 2, 1)) top = std::max(top, h);
     CHECK(top > 0.5f);
+}
+
+TEST_CASE("a rock of any size is one round dome: a 3x3 one peaks in its middle, a rock one tile tall is a low ridge") {
+    // the highest vertex near a point (the style's relief pushes vertices on a slope aside)
+    auto top = [](const TerrainMesh& m, float x, float z) {
+        float best = -1e9f;
+        for (size_t k = 0; k < m.vertex_count(); k++) {
+            auto [vx, vy, vz] = at(m, k);
+            if (std::fabs(vx - x) < 0.12f && std::fabs(vz - z) < 0.12f) best = std::max(best, vy);
+        }
+        REQUIRE(best > -1e8f);
+        return best;
+    };
+    // 3x3: one dome over its middle tile, not a knob where each four tiles meet
+    auto big = build_terrain(input({"~~~~~", "~ooo~", "~ooo~", "~ooo~", "~~~~~"}, {"00000", "01110", "01110", "01110", "00000"}));
+    CHECK(top(big, 2.5f, 2.5f) == doctest::Approx(1).epsilon(0.2));
+    for (float x : {2.f, 3.f})
+        for (float z : {2.f, 3.f}) CHECK(top(big, x, z) < top(big, 2.5f, 2.5f) - 0.1f);
+    for (float x : {1.f, 4.f})                                        // the square's corners and
+        for (float z : {1.f, 4.f}) CHECK(top(big, x, z) < -0.3f);
+    for (auto [x, z] : {std::pair{2.5f, 1.f}, {4.f, 2.5f}, {2.5f, 4.f}, {1.f, 2.5f}}) CHECK(top(big, x, z) < -0.05f);   // sides' middles: under water
+    // two tiles side by side, one tall: a ridge along them, lower than a bigger rock
+    auto small = build_terrain(input({"~~~~", "~oo~", "~~~~"}, {"0000", "0110", "0000"}));
+    float ridge = top(small, 1.5f, 1.5f);
+    CHECK(ridge > 0.2f);
+    CHECK(ridge < 0.75f);
+    CHECK(top(small, 2.f, 1.5f) == doctest::Approx(ridge).epsilon(0.1));    // no dip between the tiles
+    CHECK(top(small, 1.f, 1.5f) < 0);                                          // its ends are under water
+    CHECK(top(small, 1.5f, 1.f) < 0);                                          // and its sides
+}
+
+TEST_CASE("a cliff standing in the sea rises out of the water, not from a ledge at the water's level") {
+    // an outcrop: two tiles up, a ring of rock at the water's level round them, the sea
+    std::vector<std::string> kinds = {"~~~~~~", "~rrrr~", "~rrrr~", "~rrrr~", "~~~~~~"};
+    std::vector<std::string> h = {"000000", "000000", "002200", "000000", "000000"};
+    auto in = input(kinds, h);
+    auto m = build_terrain(in);
+    auto top = [&](float x, float z) {
+        auto hs = heights_at(m, x, z);
+        REQUIRE(!hs.empty());
+        return *std::max_element(hs.begin(), hs.end());
+    };
+    // the ring's outer edge lies on the water's bed, under the water drawn over it
+    for (auto [x, z] : {std::pair{1.f, 1.f}, {3.f, 1.f}, {5.f, 2.f}, {1.f, 3.f}}) CHECK(top(x, z) < -0.5f);
+    for (int x = 1; x <= 4; x++) CHECK(water_under(in, x, 1) == doctest::Approx(0));
+    CHECK(!water_under(in, 2, 2));                       // the top is above it
+    CHECK(top(3, 2) > 1.5f);                             // and the rock rises out of it
+    // rock beside ground people walk on (a cliff on a beach) and a tree by the water keep theirs
+    auto shore = input({"~r.", "~r."}, {"000", "000"});
+    CHECK(!rock_foot(shore, 1, 0));
+    CHECK(!rock_foot(input({"#~"}, {"00"}), 0, 0));
+    // and so does rock above the water
+    CHECK(!rock_foot(input({"~r~"}, {"010"}), 1, 0));
 }
 
 TEST_CASE("free tiles that blend share their edges exactly") {

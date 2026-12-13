@@ -37,6 +37,8 @@ class StyleTable:
         # blocks of metatiles that take a style as a whole (patterns.py): a rock of four pieces
         self.patterns_raw = [(t["tileset"], t["rows"], t["style"]) for t in d.get("patterns", [])]
         self.patterns = [(ts, P.parse_rows(rows), style) for ts, rows, style in self.patterns_raw]
+        # rocks standing in the sea, any size (patterns.rocks()): (pieces, water, style)
+        self.rocks = [(P.parse_ids(r["pieces"]), P.parse_ids(r.get("water", {})), r["style"]) for r in d.get("rocks", [])]
         for name, p in self.params.items():
             for k, v in p.get("colors", {}).items():
                 if k not in ("top", "lip", "face", "crease") or not (len(v) == 7 and v[0] == "#"):
@@ -48,6 +50,7 @@ class StyleTable:
             used += [default] if default else []
             used += [s for _, s in ranges]
         used += [s for _, _, s in self.patterns]
+        used += [r[2] for r in self.rocks]
         for m in self.maps.values():
             used += list(m.get("metatiles", {}).values()) + list(m.get("tiles", {}).values())
         for s in used:
@@ -62,14 +65,20 @@ class StyleTable:
                 return style
         return default
 
-    def at_patterns(self, m, tileset_of) -> dict[tuple[int, int], str]:
-        """The style of each tile of map `m` (a StaticMap) that is part of a pattern's block."""
+    def at_patterns(self, m, tileset_of, is_water=None) -> dict[tuple[int, int], str]:
+        """The style of each tile of map `m` (a StaticMap) that is part of a pattern's block
+        or of a rock standing in the sea (`is_water(x, y)`: the tile is surfable; without it,
+        no rocks)."""
         out = {}
         for ts, cells, style in self.patterns:
             for x, y in P.find(m, tileset_of, ts, cells):
                 for j in range(len(cells)):
                     for i in range(len(cells[0])):
                         out[(x + i, y + j)] = style
+        if is_water:
+            for pieces, water, style in self.rocks:
+                for group in P.rocks(m, tileset_of, pieces, water, is_water):
+                    out.update({t: style for t in group})
         return out
 
     def style(self, map_name: str, x: int, y: int, mid: int, tileset: str, behavior: str,
