@@ -29,6 +29,13 @@
    ]
   },
   {
+   "type": "stairs",
+   "primary": "gTileset_General",
+   "rows": [
+    "0af|0cf"
+   ]
+  },
+  {
    "type": "house.littleroot",
    "primary": "gTileset_General",
    "secondary": "gTileset_Petalburg",

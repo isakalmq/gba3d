@@ -17,6 +17,7 @@ poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 block
 oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
 petalburg_house.py Petalburg City’s small 4x4 house          -> godot/assets/overworld/petalburg_house.glb
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
+stairs.py     a tile of the stone stairs cut into cliffs (0x0AF, 0x0CF) -> godot/assets/overworld/stairs.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
 fly_bird.py   the bird the player flies on (body, two wings, a saddle mark)
@@ -49,6 +50,7 @@ Not with a room file: `World3D` dresses the features `MapFeatures` finds in the 
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
 | `pokemon_center`, `poke_mart`, `oldale_house`, `petalburg_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
+| `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
 
 The props (tree, flowers, sign) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
@@ -66,6 +68,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | flowers | at most 1,200 | 4 | none |
 | sign | at most 1,500 | 6 | none |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
+| stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -148,3 +151,21 @@ its shadow shrink together, to a point near the tile's edge.
 The face is `HEIGHT` (0.55) tall; World3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
 clears it. `godot/assets/overworld/ledges.glb.import` turns off Godot's automatic LODs for
 it: simplifying the thin shadow strip punches holes in it.
+
+## The stairs
+
+```bash
+blender -b --factory-startup -P tools/blender/overworld/stairs.py                 # -> godot/assets/overworld/stairs.glb
+```
+
+The General tileset's stairs are two metatiles in a cliff's face row: 0x0AF, the left end of
+a flight, and 0x0CF, the rest of it. The grey triangle on each of 0x0AF's steps is the
+cliff's shadow, left to the lighting, so both are the same model. Flights are 1 to 10 tiles
+wide and 1 to 3 rows tall, so it is one tileable piece that joins side by side and stacks. It
+covers its tile and rises one tile, from the foot of the cliff at its south edge to the upper
+ground at its north edge, in the sprite's 2 steps (`STEPS`). The sprite's colours are the palette's: pale treads with a
+darker band along the back, white nosings, blue-grey risers.
+
+The tiles are walkable, and the heights keep them at the foot of the cliff (`face_s`), so
+the object types give a `stand_height` of half a tile: people stand halfway up and walk the
+flight smoothly.
