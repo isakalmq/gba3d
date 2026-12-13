@@ -393,7 +393,10 @@ and leave a room in one session to check that daylight returns.
 
 Both terrain paths draw the same water batch on cells whose metatile behaviour
 is in the game's `surfable` set. The surface stays at the tile height. The thin
-sides meet the terrain below it.
+sides meet the terrain below it. A blocked tile with such a behaviour that stands
+higher than the open water beside it is part of a rock, not water: the game draws
+some rock corners with water's behaviour (the top of Route 105's cave), and the
+view shapes them as terrain instead of a pool floating at the rock's height.
 
 On a map rebuild, `client/src/shoreline.hpp` measures distance to the nearest
 bank on the widened grid. The single-channel texture has four intervals per

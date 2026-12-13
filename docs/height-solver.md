@@ -264,6 +264,9 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
   the ground around them (`grounds.resolve`): in rings outward from the known quarters,
   each the commonest class among its neighbours. Water (`fill_last`) only fills what land
   can't reach, so a tree by a pond stands on the grass behind it.
+- `blocked` lists metatiles whose own ground is drawn though people can't stand on them,
+  such as the rock on top of Route 105's cave (Dewford's 0x341 and 0x342). They keep that
+  class even where blocked or a cliff, so the top of the rock is rock, not the beach around.
 
 The export writes each map's resolved classes in `ground_class_rows` (a digit per
 quarter, twice the map's size each way) and the classes in `ground_classes`;

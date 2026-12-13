@@ -554,6 +554,21 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     };
     auto defined_at = [&](int x, int y) { return grid.defined(x + grid.offset, y + grid.offset); };
     auto ground_of = [&](int x, int y) { return ground(grid, x, y); };
+    // Water the game draws as part of a rock (a corner piece of a rock with water's
+    // behaviour, such as the top of Route 105's cave): blocked, and above the open water
+    // beside it. It's drawn as the rock, not as a pool floating at the rock's height.
+    auto open_water = [&](int x, int y) {
+        int gx = x + grid.offset, gy = y + grid.offset;
+        if (!d.surfable.contains(grid.behavior_at(gx, gy))) return false;
+        if (grid.collision(gx, gy) == 0) return true;
+        float h = ground_of(x, y), sea = h;
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+                if (defined_at(x + dx, y + dy) && grid.collision(gx + dx, gy + dy) == 0 &&
+                    d.surfable.contains(grid.behavior_at(gx + dx, gy + dy)))
+                    sea = std::min(sea, ground_of(x + dx, y + dy));
+        return h - sea < 0.01f;
+    };
     // with solved heights the ground is one terrain mesh (terrain.hpp) instead of boxes
     const bool terrain = !heights_map_.empty();
     TerrainInput tin;
@@ -592,7 +607,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 using K = TerrainTile::Kind;
                 const Heights& hs = GameSession::heights();
                 TerrainTile& t = terrain_tile(x, y);
-                t.kind = d.surfable.contains(beh)                                                             ? K::Water
+                t.kind = open_water(x, y)                                                                     ? K::Water
                          : cls == TileClass::Waterfall || (blocked && !modelled) || (object && object->free_ground) ? K::Free
                                                                                                                : K::Flat;
                 t.height = h;
@@ -619,7 +634,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
             if (h - low > 0.01f)
                 at("cliff").push_back(Transform3D(Basis().scaled(Vector3(1, h - low, 1)), Vector3(c.x, (h + low) / 2 - 0.2f, c.z)));
-            if (d.surfable.contains(beh)) {
+            if (open_water(x, y)) {
                 at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
                 continue;
             }

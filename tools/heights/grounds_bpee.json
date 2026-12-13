@@ -144,6 +144,13 @@
    "gTileset_Lavaridge 0x271"
   ]
  },
+ "blocked": {
+  "_comment": "the top of Route 105's cave rock, which Dewford draws with its own pieces: rock, not the beach around it",
+  "gTileset_Dewford": {
+   "0x341": "rock",
+   "0x342": "rock"
+  }
+ },
  "tilesets": {
   "gTileset_BattleFrontierOutsideEast": {
    "0x201": null,

@@ -174,6 +174,21 @@ TEST_CASE("every shipped map has a ground class for each quarter tile, none of t
         }
 }
 
+TEST_CASE("the rock over Route 105's cave is rock on top, not the beach around it") {
+    // data/layouts/Route105/map.bin: the cave's rock, door at (9, 20), top row 0x172 0x17B
+    // 0x174 at y = 17 and Dewford's 0x341 0x071 0x342 at y = 18, all blocked
+    const Heights& h = shipped();
+    const MapHeights* r105 = h.map("ROUTE105");
+    REQUIRE(r105);
+    for (int y : {17, 18})
+        for (int x = 8; x <= 10; x++)
+            for (int q = 0; q < 4; q++) {
+                INFO(x << "," << y << " quarter " << q);
+                CHECK(h.ground_classes[r105->ground_class(2 * x + q % 2, 2 * y + q / 2)].name == "rock");
+            }
+    CHECK(h.ground_classes[r105->ground_class(2 * 9, 2 * 21)].name == "sand");   // the beach below the door
+}
+
 TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
     // Littleroot connects only to Route 101 (up); west, east and south its border block,
     // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the

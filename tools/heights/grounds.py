@@ -16,6 +16,9 @@ The file holds:
                (water: a tree by a pond stands on the grass, not in the pond).
   "examples":  {class: ["tileset 0xMID", ...]}, metatiles that are all of a class: `seed`
                matches the rest against their colours.
+  "blocked":   {tileset: {"0x1a2": class}}: metatiles whose ground is drawn though people
+               can't stand on them, such as the rock on top of a brown rock; they keep this
+               class even where they're blocked or a cliff, instead of the ground around.
   "tilesets":  {tileset: {"0x1a2": class, "0x1a3": [nw, ne, sw, se]}}: a metatile's class,
                or one per quarter (null: not known). "covered" means something stands on
                the ground there; like a blocked tile or a cliff, its ground is the ground
@@ -62,9 +65,17 @@ class GroundTable:
         self.tilesets: dict[str, dict[int, list[str | None]]] = {}
         for ts, t in d.get("tilesets", {}).items():
             self.tilesets[ts] = {int(k, 16): (v if isinstance(v, list) else [v] * QUARTERS) for k, v in t.items()}
+        # rock people don't stand on but whose ground is drawn (the top of a rock): where
+        # it's blocked or a cliff, its ground isn't the ground around it
+        self.blocked: dict[str, dict[int, list[str | None]]] = {}
+        for ts, t in d.get("blocked", {}).items():
+            if ts.startswith("_"):
+                continue
+            self.blocked[ts] = {int(k, 16): (v if isinstance(v, list) else [v] * QUARTERS) for k, v in t.items()}
         used = list(self.behaviors.values()) + list(self.examples)
-        used += [c for t in self.tilesets.values() for qs in t.values() for c in qs if c is not None]
-        for ts, t in self.tilesets.items():
+        used += [c for tables in (self.tilesets, self.blocked) for t in tables.values() for qs in t.values()
+                 for c in qs if c is not None]
+        for ts, t in [*self.tilesets.items(), *self.blocked.items()]:
             for mid, qs in t.items():
                 if len(qs) != QUARTERS:
                     raise ValueError(f"{ts} {mid:#05x}: a metatile has {QUARTERS} quarters, not {len(qs)}")
@@ -89,7 +100,8 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
     """Each quarter's class as the table says, before resolve(): a grid twice the map's size
     each way, row-major. None where the ground isn't known: a blocked tile, a cliff (a tile
     with a cliff role in `roles`, the height solver's), something covering the ground, or a
-    metatile the table doesn't list (its behaviour's class then, if it has one)."""
+    metatile the table doesn't list (its behaviour's class then, if it has one). The table's
+    "blocked" metatiles take its class there whatever they are (the top of a rock)."""
     import rom as R
     import styles as ST
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
@@ -98,13 +110,18 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
     for y in range(h):
         for x in range(w):
             i = y * w + x
+            mid = m.metatile(x, y)
+            ts = pri if mid < R.METATILES_IN_PRIMARY else sec
+            if mid in table.blocked.get(ts, {}):
+                for q, c in enumerate(table.blocked[ts][mid]):
+                    out[(2 * y + q // 2) * 2 * w + 2 * x + q % 2] = c
+                continue
             walk = maps.classify(m, x, y)
             if walk == R.BLOCKED:
                 continue
             if roles and any(p.startswith(ST.CLIFF_ROLES) for p in (roles[i] or "").split("+")):
                 continue
-            mid = m.metatile(x, y)
-            qs = table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid)
+            qs = table.of_metatile(ts, mid)
             if qs is None:
                 beh = table.behaviors.get(maps.data.behavior_names.get(m.behavior(x, y), ""))
                 qs = [beh] * QUARTERS

@@ -49,6 +49,13 @@ class GroundTableTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             table({"classes": {"grass": "#00ff00"}})   # no covered, no none
 
+    def test_blocked_metatiles_name_their_own_ground(self):
+        t = table({"classes": CLASSES, "blocked": {"_comment": "x", "gTileset_A": {"0x005": "path"}}})
+        self.assertEqual(t.blocked, {"gTileset_A": {5: ["path"] * 4}})
+        with self.assertRaises(ValueError):
+            table({"classes": CLASSES, "blocked": {"gTileset_A": {"0x005": "lava"}}})
+        self.assertEqual(GR.GroundTable().blocked["gTileset_Dewford"][0x341], ["rock"] * 4)
+
     def test_save_writes_a_single_class_once(self):
         t = table({"classes": CLASSES, "tilesets": {"gTileset_A": {"0x001": ["grass"] * 4, "0x002": ["grass", None, "path", "path"]}}})
         t.save()
