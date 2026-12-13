@@ -174,7 +174,7 @@ TEST_CASE("every shipped map has a ground class for each quarter tile, none of t
         }
 }
 
-TEST_CASE("the rock over Route 105's cave is rock on top, not the beach around it") {
+TEST_CASE("the rock over Route 105's cave is a plateau of rock, not the beach around it") {
     // data/layouts/Route105/map.bin: the cave's rock, door at (9, 20), top row 0x172 0x17B
     // 0x174 at y = 17 and Dewford's 0x341 0x071 0x342 at y = 18, all blocked
     const Heights& h = shipped();
@@ -187,6 +187,15 @@ TEST_CASE("the rock over Route 105's cave is rock on top, not the beach around i
                 CHECK(h.ground_classes[r105->ground_class(2 * x + q % 2, 2 * y + q / 2)].name == "rock");
             }
     CHECK(h.ground_classes[r105->ground_class(2 * 9, 2 * 21)].name == "sand");   // the beach below the door
+    // and it's drawn as the plateau it is: rows 17-18 two steps up, its south face (rows 19
+    // and 20, the door in it) rising from the beach
+    for (int x = 8; x <= 10; x++) {
+        INFO(x);
+        CHECK(r105->at(x, 17) == 4);
+        CHECK(r105->at(x, 18) == 4);
+        CHECK(r105->at(x, 19) == 2);
+        CHECK(r105->at(x, 20) == 0);
+    }
 }
 
 TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {

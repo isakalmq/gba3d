@@ -587,8 +587,15 @@
    }
   },
   "ROUTE105": {
+   "_comment": "the cave's rock (door at 9,20): its plateau is rows 17-18, its south face two rows under it; 0x07B/0x07D are that face where it turns into the side faces, and the top corners 0x172/0x174 belong to the plateau, not the sea's coast",
    "metatiles": {
     "0x0A7": "door_s"
+   },
+   "tiles": {
+    "8,19": "face_s",
+    "10,19": "face_s",
+    "8,17": "lip_n+lip_w",
+    "10,17": "lip_n+lip_e"
    }
   },
   "ROUTE106": {
