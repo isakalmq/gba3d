@@ -203,4 +203,16 @@ TEST_CASE("a shaped tile's level parts take the ground's colour, not its rock's"
     CHECK(g == doctest::Approx(0).epsilon(0.05));
 }
 
+TEST_CASE("level banks beside trees have no false shadow from the submerged bed") {
+    auto in = input({"###", "#~#", "###"}, {"111", "111", "111"});
+    split_ground(in, 6);
+    in.water_depth = 0.5f;
+    auto mesh = build_terrain(in);
+    for (auto [x, z] : {std::pair{1.f, 1.5f}, {2.f, 1.5f}, {1.5f, 1.f}, {1.5f, 2.f}}) {
+        CAPTURE(x);
+        CAPTURE(z);
+        CHECK(std::get<0>(colour_at(mesh, x, z)) == doctest::Approx(1));
+    }
+}
+
 }  // TEST_SUITE

@@ -403,7 +403,7 @@ Undefined cells beyond the buffer do not count as land.
 A second texture holds pond, ocean and total water coverage per metatile.
 The shader divides the filtered style channels by water coverage to keep
 land from diluting a style along the shore. Pond tiles have slow, sparse
-ripples and an exposed strip of brown soil below the grass. The soil darkens
+ripples and a continuous bank of exposed brown soil. The soil darkens
 at the waterline and casts a narrow blue shadow onto the pond. Ocean tiles
 have travelling swells and breaking foam. Other surfable behaviours retain
 the base water treatment. The [tile table](game-data.md#tile-table) selects
@@ -413,9 +413,9 @@ styles on each tile, including on routes with both kinds of water.
 the turquoise shallows, blue centre and moving shoreline. Ripples and glints
 use connected world coordinates so their pattern continues across tiles and
 map connections. The shader samples the first land quarter across the bank
-and extends the meadow material just over the edge where it finds lawn.
-Sand, paving and mint paths keep their own surfaces. The terrain bevel uses
-the visible water level so a level bank under trees stays grassy. The bed
+and extends the lawn or sandy path a little over the pond edge. The bank
+continues where the ground material changes. Both the terrain bevel and
+curvature shading use the visible water level to keep grassy banks flat. The bed
 still sits below the surface. Movement and encounters come from the game.
 
 ## Buildings
