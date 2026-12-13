@@ -522,10 +522,12 @@ Arguments after `--`:
 | `--2d` | start in the 2D view instead of the 3D one (the default); F3 toggles |
 | `--minimap` | show the 2D view as a minimap over the 3D view (off by default); F2 toggles |
 | `--landscape` | put the GBA screen beside the view, with room for the status panel, instead of under it (the portrait layout, the default); F4 toggles |
+| `--fullscreen-gameplay` | start in fullscreen gameplay (F11 toggles) |
+| `--gameplay` | fill the current window with gameplay, useful for captures at a specific resolution |
 | `--touch` | show the on-screen buttons (they come on by themselves on a touch screen, or at the first touch) |
 | `--debug` | show the debug overlays: NPC id labels in both views and the status panel beside the GBA screen (landscape only); F1 toggles. Off by default, so screenshots and recordings stay clean |
 | `--mute` | start with the sound off; M toggles |
-| `--zoom F` | 3D camera distance (1 = frames the same 15×10 tiles as the GBA screen; the mouse wheel changes it too) |
+| `--zoom F` | 3D camera distance (1 = default framing for the current map, based on 15×10 tiles outdoors; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
 | `--generated-characters` | preview all available generated models in addition to the six default resident sprites (see `docs/character-generator.md`) |
@@ -537,7 +539,13 @@ Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace
 Select, A/S are L/R, all passed straight to the game. Space advances text, 0–9 answers a menu, Tab toggles 4× speed
 (silent while it lasts), M mutes the sound,
 F3 switches 2D/3D, F2 shows or hides the 3D view's minimap, F4 switches between the portrait and landscape layouts, F1 shows
-the debug overlays, and the mouse wheel zooms the 3D camera. There are no mouse controls.
+the debug overlays, and the mouse wheel zooms the 3D camera. Press **F11** to fill the desktop screen with gameplay
+and hide the separate GBA panel. Menus and battles still appear over the game. Press F11 again to
+restore the previous layout. On the web the game fills the canvas.
+
+The camera looks down at 52° outdoors. Inside buildings it tilts to 55° and moves 9% closer
+relative to the framing for that angle. Camera follow eases over a few frames during movement
+and resets immediately on map changes or large jumps.
 
 ### Input
 

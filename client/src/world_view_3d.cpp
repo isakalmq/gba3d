@@ -50,7 +50,9 @@ constexpr float Pi = static_cast<float>(Math::PI), Tau = static_cast<float>(Math
 const Color Sky(0.55f, 0.72f, 0.9f);
 
 /// Camera tilt below the horizon; the GBA is top-down, so fairly steep.
-constexpr float CameraPitchDeg = 60.f;
+constexpr float CameraPitchDeg = 52.f;
+constexpr float RoomPitchDeg = 55.f;
+constexpr float RoomDistanceScale = 0.91f;
 constexpr float HopHeight = 0.75f;
 /// The player's bike (tools/blender/overworld/bike.py), ridden while the game says so.
 constexpr const char* BikeModel = "overworld/bike";
@@ -425,6 +427,7 @@ void WorldView3D::build_world(const MapGrid& live) {
     // from the last map is drawn the same from this one (map coords + origin_ stay put)
     std::pair<int, int> map{s.map_group, s.map_num};
     if (map != built_map_) {
+        camera_ready_ = false;
         auto [mw, mh] = grid.map_bounds();
         bool linked = false;
         for (const auto& l : grid.links) {
@@ -471,7 +474,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     // interiors still drawn as tiles, and keep daylight for games without a table.
     const Heights& heights = GameSession::heights();
     const MapHeights* solved = heights.map(map_name);
-    lighting_.set_room(sun_, env_.ptr(), room.has_value() || (!heights.maps.empty() && !solved));
+    indoors_ = room.has_value() || (!heights.maps.empty() && !solved);
+    lighting_.set_room(sun_, env_.ptr(), indoors_);
     if (room) {
         heights_map_.clear();
         env_->set_bg_color(Color(0, 0, 0));
@@ -1024,20 +1028,29 @@ void WorldView3D::_process(double delta) {
         TileVec pa = pl->at(frame);
         Vector2 a(pa.x, pa.y);
         Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a) : 0), a.y + 0.5f);
-        camera_->set_position(target + camera_offset() * zoom);
-        camera_->look_at(target, Vector3(0, 1, 0));
+        // Filter only the camera. A ~29 ms half-life keeps steps responsive at any render rate.
+        if (!camera_ready_ || camera_focus_.distance_squared_to(target) > 1.5f * 1.5f)
+            camera_focus_ = target;
+        else
+            camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));
+        camera_ready_ = true;
+        camera_->set_position(camera_focus_ + camera_offset() * zoom);
+        camera_->look_at(camera_focus_, Vector3(0, 1, 0));
+    } else {
+        camera_ready_ = false;
     }
 }
 
 Vector3 WorldView3D::camera_offset() const {
-    // Frames the same 15x10 tiles as the GBA screen (at least that much in both directions,
+    // Outdoors, frames the same 15x10 tiles as the GBA screen (at least that much in both directions,
     // whatever the window's shape). Fov is vertical; seen at a pitch, the ground's depth is
     // foreshortened by sin(pitch).
     Vector2 size = get_viewport()->get_visible_rect().size;
     float aspect = size.y > 0 ? size.x / size.y : 1.5f;
-    float pitch = Math::deg_to_rad(CameraPitchDeg);
+    float pitch = Math::deg_to_rad(indoors_ ? RoomPitchDeg : CameraPitchDeg);
     float half_height = std::max(GbaTilesDown / 2 * std::sin(pitch), GbaTilesAcross / 2 / aspect);
     float distance = half_height / std::tan(Math::deg_to_rad(CameraFovDeg) / 2);
+    if (indoors_) distance *= RoomDistanceScale;
     return Vector3(0, std::sin(pitch), std::cos(pitch)) * distance;
 }
 
