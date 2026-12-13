@@ -1100,6 +1100,34 @@ TEST_CASE("Route 104 has both pond and ocean surfaces on surfable tiles") {
     CHECK(surface(10, 65) == TileClass::Ocean);
 }
 
+TEST_CASE("objects: Petalburg's garden hedges follow the blocked rows beside the gym and houses") {
+    RomImage rom = rom_image();
+    const auto& d = bpee();
+    auto grid = GridReader(d).load(rom, 0, 0);
+    REQUIRE(grid);
+    auto hedges = of_type(ObjectMap::of(d).find(*grid, "PETALBURG_CITY"), "hedge");
+    // PetalburgCity/map.bin. Only the left of the two parallel rows turns at the sign.
+    REQUIRE(hedges.size() == 35);
+    auto links = [&](int x, int y) {
+        auto it = std::find_if(hedges.begin(), hedges.end(), [&](const auto& o) { return o.x == x && o.y == y; });
+        REQUIRE(it != hedges.end());
+        return it->connections;
+    };
+    using O = ObjectInstance;
+    CHECK(links(11, 4) == O::South);
+    for (int y = 5; y <= 8; ++y) {
+        CHECK(links(10, y) == (O::North | O::South));
+        CHECK(links(11, y) == (O::North | O::South));
+    }
+    CHECK(links(9, 9) == O::East);
+    CHECK(links(10, 9) == (O::West | O::North));
+    CHECK(links(11, 9) == O::North);
+    CHECK(links(23, 21) == O::East);
+    CHECK(links(24, 21) == (O::East | O::West));
+    CHECK(links(25, 21) == (O::West | O::South));
+    CHECK(links(25, 26) == O::North);
+}
+
 TEST_CASE("objects: Petalburg's two small houses share one model") {
     RomImage rom = rom_image();
     const auto& d = bpee();

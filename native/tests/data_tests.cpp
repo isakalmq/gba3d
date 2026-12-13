@@ -245,7 +245,7 @@ TEST_CASE("the tile table gives behaviors their classes by the game's names") {
 
 TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
     const ObjectMap& objects = ObjectMap::of(bpee());
-    for (const char* t : {"tree", "flowers", "sign", "fence", "house.littleroot", "lab.birch", "house.oldale", "house.petalburg", "pokemon_center", "poke_mart"}) {
+    for (const char* t : {"tree", "flowers", "sign", "fence", "hedge", "house.littleroot", "lab.birch", "house.oldale", "house.petalburg", "pokemon_center", "poke_mart"}) {
         CAPTURE(t);
         REQUIRE(objects.type(t));
         CHECK(objects.type(t)->model);
@@ -343,12 +343,21 @@ TEST_CASE("objects: connections respect location overrides at junctions") {
     CHECK(object_at(found, 1, 0)->connections == 0);
 }
 
-TEST_CASE("objects: Petalburg hedges and Slateport shrubs are not fences") {
+TEST_CASE("objects: Petalburg hedge runs stop at fences, trees and unrelated shrubs") {
     const auto& objects = ObjectMap::of(bpee());
-    for (const auto& o : objects.find(metatile_grid({"23f 244 245 246 24c 254 264 265 266"}), "PETALBURG_CITY"))
+    const auto found = objects.find(metatile_grid({"149 264 265 24d 24e"}), "PETALBURG_CITY");
+    REQUIRE(found.size() == 5);
+    CHECK(object_at(found, 0, 0)->type == "fence");
+    CHECK(object_at(found, 0, 0)->connections == 0);
+    CHECK(object_at(found, 1, 0)->type == "hedge");
+    CHECK(object_at(found, 1, 0)->connections == ObjectInstance::East);
+    CHECK(object_at(found, 2, 0)->connections == ObjectInstance::West);
+    CHECK(object_at(found, 3, 0)->type != "hedge");
+    CHECK(object_at(found, 4, 0)->type != "hedge");
+    for (const auto& o : objects.find(metatile_grid({"243"}, "gTileset_Slateport"), "SLATEPORT_CITY")) {
         CHECK(o.type != "fence");
-    for (const auto& o : objects.find(metatile_grid({"243"}, "gTileset_Slateport"), "SLATEPORT_CITY"))
-        CHECK(o.type != "fence");
+        CHECK(o.type != "hedge");
+    }
 }
 
 TEST_CASE("a location override draws another type, at one map or one place on it") {

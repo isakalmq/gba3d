@@ -9,6 +9,10 @@
    "label": "Flower bed",
    "model": {"props": ["overworld/flowers"], "scale_jitter": 0.1, "turn": "random"}
   },
+  "hedge": {
+   "label": "Hedge",
+   "model": {"props": ["overworld/hedge"], "connected": true}
+  },
   "fence": {
    "label": "Fence",
    "model": {"props": ["overworld/fence"], "connected": true}

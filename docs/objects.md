@@ -73,11 +73,17 @@ still needs naming. A lone part of a known object (a fragment) is green too.
   variant such as `lamppost.rustboro`. Until it has a model it is a crate, like any other
   type.
 
-## Connected fences
+## Connected fences and hedges
 
 The shared `fence` type selects Verdanturf’s white fence kit. Map a new built fence
 or railing to `"fence"` in `tiles`. Keep hedges and shrubs separate. The usual
 location overrides can replace the default for a map or an individual placement.
+
+The independent `hedge` type selects Petalburg’s clipped hedge kit. Use it for
+blocked sections of continuous garden hedges. Leave isolated shrubs, tree tiles
+and the walkable top edges of hedges out of this mapping. Petalburg’s vertical
+sections (`0x24c`, `0x266`) and south end (`0x254`) have direction limits so
+the parallel rows beside the Gym stay separate. Only the row by the sign turns.
 
 With `"connected": true` on a prop model, each single-tile placement joins adjacent
 placements of the same type after overrides, provided both edges allow the join.

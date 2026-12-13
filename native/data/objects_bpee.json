@@ -1813,21 +1813,21 @@
    "0x2ca": "unknown"
   },
   "gTileset_Petalburg": {
-   "0x23f": "unknown.plant",
-   "0x244": "unknown.plant",
-   "0x245": "unknown.plant",
-   "0x246": "unknown.plant",
-   "0x24c": "unknown.plant",
+   "0x23f": "hedge",
+   "0x244": "hedge",
+   "0x245": "hedge",
+   "0x246": "hedge",
+   "0x24c": "hedge",
    "0x24d": "unknown.plant",
    "0x24e": "unknown.plant",
-   "0x254": "unknown.plant",
+   "0x254": "hedge",
    "0x255": "unknown.plant",
    "0x256": "unknown.plant",
    "0x258": "unknown.plant",
    "0x259": "unknown.plant",
-   "0x264": "unknown.plant",
-   "0x265": "unknown.plant",
-   "0x266": "unknown.plant",
+   "0x264": "hedge",
+   "0x265": "hedge",
+   "0x266": "hedge",
    "0x285": "unknown.plant"
   },
   "gTileset_Rustboro": {
@@ -2380,6 +2380,11 @@
  "connection_limits": {
   "gTileset_General": {
    "0x140": "NS"
+  },
+  "gTileset_Petalburg": {
+   "0x24c": "NS",
+   "0x254": "N",
+   "0x266": "NS"
   }
  }
 }

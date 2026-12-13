@@ -10,6 +10,7 @@ tiles as geometry.
 ```
 tree.py       the General tileset's round tree               -> godot/assets/overworld/tree.glb
 flowers.py    a flower bed tile (metatile 0x004)             -> godot/assets/overworld/flowers.glb
+hedge.py      Petalburg’s clipped garden hedge              -> godot/assets/overworld/hedge.glb
 fence.py      Verdanturf’s white fence, six joining pieces    -> godot/assets/overworld/fence.glb
 sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
 birch_lab.py  Professor Birch's lab, Littleroot's 7x5 block  -> godot/assets/littleroot/birch_lab.glb
@@ -85,6 +86,7 @@ buildings. Room files can stage an outdoor preview.
 |---|---|---|
 | `tree` | one per 2x2 tree block, between its two trunk tiles, 0.35 into the trunk row; any turn, size 0.97-1.07 (smaller opens gaps in a forest) | the trunk's base |
 | `flowers` | one per flower tile; any turn, size 0.95-1.05 | the tile's centre |
+| `hedge` | one connected piece per blocked garden hedge tile | the tile’s centre |
 | `fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
@@ -105,6 +107,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 |---|---|---|---|
 | tree | at most 1,500 | 3 | none |
 | flowers | at most 1,200 | 4 | none |
+| hedge | 488–566 per piece, 3,128 across six meshes | 4 per piece | none |
 | fence | 508 straight, end or single, 776 corner, 1,016 tee, 1,256 cross | 3 per piece | none |
 | sign | at most 1,500 | 6 | none |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
