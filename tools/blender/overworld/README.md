@@ -11,6 +11,8 @@ tiles as geometry.
 tree.py       the General tileset's round tree               -> godot/assets/overworld/tree.glb
 flowers.py    a flower bed tile (metatile 0x004)             -> godot/assets/overworld/flowers.glb
 sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
+sea_rock.py   the grey rock in the sea, a 2x2 block (0x150 0x151 / 0x158 0x159 and its variants)
+                                                             -> godot/assets/overworld/sea_rock.glb
 birch_lab.py  Professor Birch's lab, Littleroot's 7x5 block  -> godot/assets/littleroot/birch_lab.glb
 poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 blocks (--variant pokemon_center|poke_mart)
                                                              -> godot/assets/overworld/pokemon_center.glb, poke_mart.glb
@@ -46,11 +48,12 @@ Not with a room file: `World3D` dresses the features `MapFeatures` finds in the 
 | `tree` | one per 2x2 tree block, between its two trunk tiles, 0.35 into the trunk row; any turn, size 0.97-1.07 (smaller opens gaps in a forest) | the trunk's base |
 | `flowers` | one per flower tile; any turn, size 0.95-1.05 | the tile's centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
+| `sea_rock` | one per 2x2 rock block in the sea, where its four tiles meet; its tiles are drawn as water (`ground: "water"`); any turn, size 0.95-1.05 | the block's middle, at the water's surface |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
 | `pokemon_center`, `poke_mart`, `oldale_house`, `petalburg_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 
-The props (tree, flowers, sign) are drawn as one MultiMesh per model, made from the first
+The props (tree, flowers, sign, sea_rock) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
 per material), with a strict triangle budget, since hundreds of trees are drawn at once.
 The ledge kit is one GLB with a mesh per piece, named after its `LedgeShape`; World3D asks
@@ -65,6 +68,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | tree | at most 1,500 | 3 | none |
 | flowers | at most 1,200 | 4 | none |
 | sign | at most 1,500 | 6 | none |
+| sea_rock | at most 1,200 | 5 | a 4x64 px fade for the darker water round it (alpha blended, like the ledges' shadow) |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 

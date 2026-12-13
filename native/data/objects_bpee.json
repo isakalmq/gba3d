@@ -29,6 +29,14 @@
    ]
   },
   {
+   "type": "sea_rock",
+   "primary": "gTileset_General",
+   "rows": [
+    "150|152|154|15a|162|164|168 151|153|155|15b|163|165|169",
+    "158|15c|16a|16c 159|15d|16b|16d"
+   ]
+  },
+  {
    "type": "house.littleroot",
    "primary": "gTileset_General",
    "secondary": "gTileset_Petalburg",
@@ -1019,24 +1027,6 @@
    "0x148": "unknown",
    "0x149": "unknown",
    "0x14a": "unknown",
-   "0x150": "unknown",
-   "0x151": "unknown",
-   "0x152": "unknown",
-   "0x153": "unknown",
-   "0x158": "unknown",
-   "0x159": "unknown",
-   "0x15a": "unknown",
-   "0x15b": "unknown",
-   "0x162": "unknown",
-   "0x163": "unknown",
-   "0x164": "unknown",
-   "0x165": "unknown",
-   "0x168": "unknown",
-   "0x169": "unknown",
-   "0x16a": "unknown",
-   "0x16b": "unknown",
-   "0x16c": "unknown",
-   "0x16d": "unknown",
    "0x170": "unknown",
    "0x178": "unknown",
    "0x179": "unknown",

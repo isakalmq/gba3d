@@ -25,7 +25,8 @@ holds each type's label and model:
   `at`, where a building's door is.
 - **`scale`**, `scale_jitter`, `nudge` and `turn` (`none` or `random`) vary the look per object.
 - **`ground: "free"`** lets the terrain shape the ground under it like rock (trees on a
-  slope). Otherwise the ground stays level.
+  slope). **`ground: "water"`** draws its tiles as the water it stands in (the grey rocks in
+  the sea, `sea_rock`, whose model brings its own foam). Otherwise the ground stays level.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate.
 

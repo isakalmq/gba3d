@@ -41,6 +41,8 @@ struct ObjectType {
     std::string name, label;
     /// The terrain shapes the ground under it like rock (a tree on a slope); else it's level.
     bool free_ground = false;
+    /// It stands in water (a rock in the sea): its tiles are drawn as the water around it.
+    bool water_ground = false;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;
     std::optional<ObjectModel> model;   // none yet: a crate

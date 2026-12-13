@@ -78,7 +78,8 @@ is rows at 0 and 2, with the top at 4.
    different things on different maps).
 3. `patterns`: a block of metatiles found whole on a map, whose tiles take roles as one
    (`tools/heights/patterns.py`). Emerald's brown rocks of four corner pieces standing in the sea
-   are the reason (the grey ones in rippling water are objects, to be modelled): the same pieces also make the corners of bigger outcrops, where they
+   are the reason (the grey ones in rippling water are an object, `sea_rock`, in
+   `docs/objects.md`): the same pieces also make the corners of bigger outcrops, where they
    are `corner_out_*`, but a rock of only those four has no middle to be high, so as a
    block each piece is a lip on its two outer sides and the rock stands a step up:
 

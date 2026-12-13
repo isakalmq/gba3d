@@ -13,6 +13,10 @@
    "label": "Sign",
    "model": {"props": ["overworld/sign"]}
   },
+  "sea_rock": {
+   "label": "Rock in the sea", "ground": "water", "fragments": "hide",
+   "model": {"props": ["overworld/sea_rock"], "at": [1.0, 1.0], "scale_jitter": 0.1, "turn": "random"}
+  },
   "house.littleroot": {
    "label": "Littleroot house",
    "model": {"scene": "littleroot/littleroot_house", "at": [2.5, 3.0]}

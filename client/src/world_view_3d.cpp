@@ -582,7 +582,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 using K = TerrainTile::Kind;
                 const Heights& hs = GameSession::heights();
                 TerrainTile& t = terrain_tile(x, y);
-                t.kind = d.surfable.contains(beh)                                                             ? K::Water
+                t.kind = d.surfable.contains(beh) || (object && object->water_ground)                         ? K::Water
                          : cls == TileClass::Waterfall || (blocked && !modelled) || (object && object->free_ground) ? K::Free
                                                                                                                : K::Flat;
                 t.height = h;
@@ -609,9 +609,9 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             }
             if (h - low > 0.01f)
                 at("cliff").push_back(Transform3D(Basis().scaled(Vector3(1, h - low, 1)), Vector3(c.x, (h + low) / 2 - 0.2f, c.z)));
-            if (d.surfable.contains(beh)) {
+            if (d.surfable.contains(beh) || (object && object->water_ground)) {
                 at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
-                continue;
+                continue;   // a rock standing in it is dressed below
             }
             at(inside ? "floor" : "floor_dark").push_back(translate(c + Vector3(0, -0.1f, 0)));
             if (modelled) continue;   // dressed below
