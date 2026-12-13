@@ -11,7 +11,25 @@
    "primary": "gTileset_General",
    "rows": [
     "?1d4|1d6|1ce|1dc|1e4|1e6 ?1d5|1d7|1cf|1dd|1e5|1e7",
-    "1dc|1e4|1e6 1dd|1e5|1e7"
+    "1dc|1e4|1e6|1f3 1dd|1e5|1e7|1f2"
+   ]
+  },
+  {
+   "type": "tree",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Petalburg",
+   "rows": [
+    "1d4 1d5",
+    "255|24d 24e"
+   ]
+  },
+  {
+   "type": "tree",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Petalburg",
+   "rows": [
+    "1d4 1d5",
+    "256 1f2"
    ]
   },
   {
@@ -1178,8 +1196,6 @@
    "0x1e9": "unknown.plant",
    "0x1ec": "unknown.plant",
    "0x1ed": "unknown.plant",
-   "0x1f2": "unknown.plant",
-   "0x1f3": "unknown.plant",
    "0x1f4": "unknown.plant",
    "0x1f5": "unknown.plant",
    "0x1fc": "unknown.plant",
@@ -1923,11 +1939,7 @@
    "0x245": "hedge",
    "0x246": "hedge",
    "0x24c": "hedge",
-   "0x24d": "unknown.plant",
-   "0x24e": "unknown.plant",
    "0x254": "hedge",
-   "0x255": "unknown.plant",
-   "0x256": "unknown.plant",
    "0x258": "unknown.plant",
    "0x259": "unknown.plant",
    "0x264": "hedge",

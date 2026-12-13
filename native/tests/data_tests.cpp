@@ -345,6 +345,22 @@ TEST_CASE("objects: connections respect location overrides at junctions") {
     CHECK(object_at(found, 1, 0)->connections == 0);
 }
 
+TEST_CASE("objects: staggered tree trunks pair left to right across General tilesets") {
+    const auto& objects = ObjectMap::of(bpee());
+    auto found = objects.find(metatile_grid({"1d4 1d5 1d4 1d5 1d4 1d5", "1e6 1f2 1f3 1f2 1f3 1e7"},
+                                            "gTileset_Rustboro"), "RUSTBORO_CITY");
+    REQUIRE(found.size() == 3);
+    for (int x : {0, 2, 4}) {
+        auto* tree = object_at(found, x, 0);
+        REQUIRE(tree);
+        CHECK(tree->type == "tree");
+        CHECK_FALSE(tree->fragment);
+    }
+    // A Petalburg hedge overlap has no such meaning in a different secondary tileset.
+    auto other = objects.find(metatile_grid({"1d4 1d5", "256 1f2"}, "gTileset_Rustboro"), "RUSTBORO_CITY");
+    for (const auto& o : other) CHECK_FALSE((o.type == "tree" && !o.fragment));
+}
+
 TEST_CASE("objects: Petalburg hedge runs stop at fences, trees and unrelated shrubs") {
     const auto& objects = ObjectMap::of(bpee());
     const auto found = objects.find(metatile_grid({"149 264 265 24d 24e"}), "PETALBURG_CITY");

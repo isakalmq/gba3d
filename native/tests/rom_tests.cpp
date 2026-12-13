@@ -1150,6 +1150,28 @@ TEST_CASE("objects: General planter pairs beside the Petalburg house and at the 
     CHECK(planters(26, 14).size() == 9);
 }
 
+TEST_CASE("objects: the tree row behind Wally's house and Petalburg Gym") {
+    RomImage rom = rom_image();
+    const auto& d = bpee();
+    auto grid = GridReader(d).load(rom, 0, 0);
+    REQUIRE(grid);
+    // PetalburgCity/map.bin, rows 0 and 1. The trunk pairs change at both
+    // ends of the hedge and again where the staggered trees meet the pond.
+    std::set<int> trunks;
+    for (const auto& o : ObjectMap::of(d).find(*grid, "PETALBURG_CITY")) {
+        if (o.y < 0 || o.y > 1 || o.x < 4 || o.x > 19) continue;
+        CAPTURE(o.x);
+        CHECK(o.type == "tree");
+        CHECK_FALSE(o.fragment);
+        CHECK(o.y == 0);
+        CHECK(o.width == 2);
+        CHECK(o.height == 2);
+        CHECK(trunks.insert(o.x).second);
+    }
+    const std::set<int> expected{4, 6, 8, 10, 12, 14, 16, 18};
+    CHECK(trunks == expected);
+}
+
 TEST_CASE("objects: Petalburg's garden hedges follow the blocked rows beside the gym and houses") {
     RomImage rom = rom_image();
     const auto& d = bpee();

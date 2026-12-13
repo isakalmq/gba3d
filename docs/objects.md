@@ -73,6 +73,14 @@ still needs naming. A lone part of a known object (a fragment) is green too.
   variant such as `lamppost.rustboro`. Until it has a model it is a crate, like any other
   type.
 
+## Trees behind hedges
+
+A tree stands on a left and right trunk pair. In staggered rows the General
+tileset uses `0x1f3` on the left and `0x1f2` on the right, sometimes alongside
+other trunk halves. Behind Wally’s house, the lower few pixels of the trees
+also show the hedge. The Petalburg patterns match those pairs under the
+`0x1d4 0x1d5` canopy. The hedge itself starts on the next row.
+
 ## Connected fences and hedges
 
 The shared `fence` type selects Verdanturf’s white fence kit. Map a new built fence
