@@ -49,3 +49,16 @@ TEST_CASE("depth rounds a projecting corner and saturates offshore") {
     CHECK(distance_byte(shore, 4, 1) == 255);
     CHECK(distance_byte(shore, 6, 5) == 255);
 }
+
+TEST_CASE("water objects do not create square banks and rock foam follows the rounded base") {
+    auto grid = ocean(3, 3);
+    grid.behaviors[4] = 0;
+    std::vector<Shoreline::Surface> surfaces(9);
+    surfaces[4] = Shoreline::Surface::Water;
+    Shoreline sea(grid, {1}, surfaces);
+    CHECK(distance_byte(sea, 1, 1) == 255);
+    surfaces[4] = Shoreline::Surface::Outcrop;
+    Shoreline shore(grid, {1}, surfaces);
+    CHECK(distance_byte(shore, 1, 1) > 0);
+    CHECK(distance_byte(shore, 1.5f, 1) == 0);
+}

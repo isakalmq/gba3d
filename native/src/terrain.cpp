@@ -96,6 +96,10 @@ public:
             for (int x = 0; x < in.width; x++) needs[index(x, y)] = needs_detail(x, y);
         for (int y = 0; y < in.height; y++)
             for (int x = 0; x < in.width; x++) {
+                if (in.at(x, y).sea_level) {
+                    detailed_[index(x, y)] = true;
+                    continue;
+                }
                 if (in.at(x, y).kind != Kind::Free) continue;
                 for (int dy = -1; dy <= 1 && !detailed_[index(x, y)]; dy++)
                     for (int dx = -1; dx <= 1; dx++)
@@ -224,7 +228,7 @@ private:
         const float water = *t.sea_level;
         const auto& st = style(t);
         const float wx = px + in_.x0 + in_.origin[0], wz = pz + in_.y0 + in_.origin[2];
-        float side[2] = {}, sum = 0, weight = 0, plateau = 0;
+        float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0;
         int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(pz));
         for (int y = cy - 1; y <= cy + 1; ++y)
             for (int x = cx - 1; x <= cx + 1; ++x) {
@@ -235,22 +239,32 @@ private:
                 sum += w * a.height;
                 weight += w;
                 float du = u - clamp01(u), dv = v - clamp01(v);
-                if (a.kind == Kind::Flat)
-                    plateau = std::max(plateau, 1 - smoothstep(0, 0.5f, std::hypot(du, dv)));
+                if (a.kind == Kind::Flat) {
+                    float blend = 1 - smoothstep(0, 0.7f, std::hypot(du, dv));
+                    if (blend > plateau) {
+                        plateau = blend;
+                        flat_height = a.height;
+                    }
+                }
                 for (int e = 0; e < 4; ++e) {
                     int ox = x + (e == 1) - (e == 3), oy = y + (e == 2) - (e == 0);
-                    if (in_.at(ox, oy).sea_level == t.sea_level && !cut(x, y, ox, oy)) continue;
+                    const auto& other = in_.at(ox, oy);
+                    if (other.sea_level == t.sea_level && !cut(x, y, ox, oy)) continue;
+                    // At a connection a shelf can meet higher land instead of sea.
+                    if (!other.sea_level && (other.kind == Kind::Flat || other.kind == Kind::Free) &&
+                        other.height >= a.height) continue;
                     float d = e % 2 ? std::hypot(u - (e == 1), dv) : std::hypot(du, v - (e == 2));
                     side[e % 2] = std::max(side[e % 2], 1 - d);
                 }
             }
         float grain = noise(wx * st.detail, 0, wz * st.detail);
         float edge = std::hypot(side[0], side[1]);
-        float rise = clamp01(1 - edge + st.relief * grain);
+        float rise = clamp01((1 - edge) * (1 + st.relief * grain));
         float top = sum / weight;
         Sample s;
         float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, 0.72f));
-        s.pos = {px, lerp(h + st.relief * grain, top, plateau), pz};
+        float shoulder = lerp(h + st.relief * grain * rise, flat_height, plateau);
+        s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
         s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
         s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
@@ -264,8 +278,8 @@ private:
         float px = x + u, pz = y + v;
         Sample s;
         s.pos = {px, floor_height(t), pz};
-        if (t.kind != Kind::Free) return s;
         if (t.sea_level) return outcrop(px, pz, t);
+        if (t.kind != Kind::Free) return s;
         const TerrainStyle& st = style(t);
         float gx, gz;
         float h = base(x, y, u, v, &gx, &gz);
@@ -376,7 +390,7 @@ private:
         out_.normals.insert(out_.normals.end(), {n.x, n.y, n.z});
         out_.colours.insert(out_.colours.end(), {c.r, c.g, c.b});
         const TerrainStyle& st = style(t);
-        bool rock = t.kind == Kind::Free;
+        bool rock = t.kind == Kind::Free || t.sea_level;
         out_.attributes.insert(out_.attributes.end(), {rock ? static_cast<float>(st.shape) : -1.f, st.detail,
                                                        static_cast<float>(st.bands), crease});
         return i;
@@ -386,14 +400,25 @@ private:
     /// A vertex's colour. A free tile's level parts are its style's top where it's part of
     /// a slope, else its own ground (grass under trees).
     Colour colour(const TerrainTile& t, const Sample& s, V3 normal, bool detailed) const {
-        if (t.kind == Kind::Flat && t.sea_level) return style(t).top;
+        if (t.sea_level) {
+            // The same stone runs across the walkable shelf and its sloping
+            // shoulder. Blend by exposure above water, without a tile boundary.
+            const auto& st = style(t);
+            float above = s.pos.y - *t.sea_level;
+            float crown = smoothstep(0.1f, 0.95f, above);
+            float plane = smoothstep(0.35f, 1, normal.y);
+            Colour c = mix(st.face, st.top, crown * (0.65f + 0.35f * plane));
+            c = mix(c, st.lip, 0.32f * s.rim);
+            c = mix(c, st.crease, s.crease * 0.19f + s.hollow * 0.25f);
+            return c;
+        }
         if (t.kind == Kind::Flat) return ground_colour(s.pos.x, s.pos.z, t.top);
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
         // the level parts: the ground's colour where it's known, else the style's top on a slope
         Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
-        Colour c = mix(t.sea_level ? st.top : level, st.face, rock);
+        Colour c = mix(level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * (st.shape == Shape::Strata ? 0.4f : 0.5f));
         c = mix(c, st.lip, s.rim * 0.85f);
         return scale(c, 1 - 0.25f * s.hollow);

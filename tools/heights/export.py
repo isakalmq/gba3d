@@ -24,7 +24,7 @@ The output (never edit it by hand; rerun this) is:
                          "rows": ["0000...", ...],          one digit per tile: 0-9, a-z, A-Z
                          "style_rows": ["0011...", ...],    each tile's terrain style, an index into "styles"
                          "rock_rows": ["0g0k...", ...],     each tile of a rock standing in the sea
-                                                            (bit 16), and its sides where it meets
+                                                            (flag 16, plus 32 for a ridge), and sides meeting
                                                             another (1 n, 2 e, 4 s, 8 w); only on maps
                                                             with such rocks
                          "ground_colors": ["#94c573", ...], the map's ground colours (ground_colours())
@@ -139,7 +139,7 @@ def components(n: int, pairs: list[tuple[int, int]]) -> list[list[int]]:
 
 def rock_rows(w: int, h: int, rocks, ridges=()) -> list[str]:
     """Each tile of a rock standing in the sea (`rocks`: their tiles,
-    heights.RoleTable.rock_groups()) as a digit of bits: 16 for any of its tiles (rock all
+    heights.RoleTable.rock_groups()) as a digit of bits: 32 for the upper tier, 16 for any of its tiles (rock all
     over, though the game gives some of its pieces water's behaviour), and its sides where
     it meets another rock, 1 north, 2 east, 4 south, 8 west: rocks the game draws side by
     side, each with its edge toward the other, are shaped apart. The map's edge is no
@@ -151,7 +151,7 @@ def rock_rows(w: int, h: int, rocks, ridges=()) -> list[str]:
         for x in range(w):
             bits = 0
             if (x, y) in rock_of:
-                bits = 48 if (x, y) in ridges else 16
+                bits = 16 | (32 if (x, y) in ridges else 0)
                 for bit, (dx, dy) in ((1, (0, -1)), (2, (1, 0)), (4, (0, 1)), (8, (-1, 0))):
                     if rock_of.get((x + dx, y + dy), rock_of[(x, y)]) != rock_of[(x, y)]:
                         bits |= bit

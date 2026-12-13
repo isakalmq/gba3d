@@ -42,7 +42,7 @@ TerrainInput input(const std::vector<std::string>& kinds, const std::vector<std:
             char k = kinds[y][x];
             t.kind = k == '.' ? TerrainTile::Kind::Flat : k == '~' ? TerrainTile::Kind::Water : TerrainTile::Kind::Free;
             t.style = k == '1' ? 1 : 0;
-            t.rock = k == 'r';
+            if (k == 'r') t.sea_level = 0;
             t.height = static_cast<float>(h[y][x] - '0');
             t.top = {0.3f, 0.6f, 0.3f};
             in.tiles.push_back(t);
@@ -103,58 +103,57 @@ TEST_CASE("a cliff face rises across its own tile, from the ground below to the 
     CHECK(hi <= 1.25f);
 }
 
-TEST_CASE("a cliff standing in the sea rises out of the water, not from a ledge at the water's level") {
-    // an outcrop: two tiles up, a ring of rock at the water's level round them, the sea
-    std::vector<std::string> kinds = {"~~~~~~", "~rrrr~", "~rrrr~", "~rrrr~", "~~~~~~"};
-    std::vector<std::string> h = {"000000", "000000", "002200", "000000", "000000"};
-    auto in = input(kinds, h);
+TEST_CASE("sea rock tapers from a summit to a submerged rounded footprint") {
+    auto in = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
     auto m = build_terrain(in);
     auto top = [&](float x, float z) {
         auto hs = heights_at(m, x, z);
         REQUIRE(!hs.empty());
         return *std::max_element(hs.begin(), hs.end());
     };
-    // the ring's outer edge lies on the water's bed, under the water drawn over it
-    for (auto [x, z] : {std::pair{1.f, 1.f}, {3.f, 1.f}, {5.f, 2.f}, {1.f, 3.f}}) CHECK(top(x, z) < -0.5f);
-    for (int x = 1; x <= 4; x++) CHECK(rock_foot(in, x, 1) == doctest::Approx(0));
-    CHECK(!rock_foot(in, 2, 2));                         // the top is above it
-    CHECK(top(3, 2) > 1.5f);                             // and the rock rises out of it
-    // rock beside ground people walk on (a cliff on a beach) and a tree by the water keep theirs
-    auto shore = input({"~r.", "~r."}, {"000", "000"});
-    CHECK(!rock_foot(shore, 1, 0));
-    CHECK(!rock_foot(input({"#~"}, {"00"}), 0, 0));
-    // and so does rock above the water
-    CHECK(!rock_foot(input({"~r~"}, {"010"}), 1, 0));
+    CHECK(top(2, 2) > 0.7f);
+    CHECK(top(2, 1.5f) < top(2, 2));
+    CHECK(top(1.5f, 1.5f) < top(2, 1.5f));
+    CHECK(top(1, 1) < 0);
+    CHECK(top(1, 2) < 0);
 }
 
-TEST_CASE("two rocks side by side that the game draws apart are parted by a groove down to the water") {
-    // two rocks a step above the sea, touching along x = 3
+TEST_CASE("the shoulder reaches the exact elevation of a walkable rock plateau") {
+    auto in = input({"rrr", "r.r", "rrr"}, {"111", "121", "111"});
+    in.tiles[4].sea_level = 0;
+    auto mesh = build_terrain(in);
+    auto hs = heights_at(mesh, 1, 1.5f);
+    REQUIRE(!hs.empty());
+    for (float h : hs) CHECK(h == doctest::Approx(2));
+}
+
+TEST_CASE("ordinary blocked shore keeps its surface even beside water") {
+    auto in = input({"~~~", "~#~", "~~~"}, {"000", "000", "000"});
+    auto hs = heights_at(build_terrain(in), 1, 1);
+    REQUIRE(!hs.empty());
+    CHECK(*std::max_element(hs.begin(), hs.end()) > -0.5f);
+}
+
+TEST_CASE("touching rocks taper to their own waterline independently of neighbouring water levels") {
     auto in = input({"~~~~~~", "~rrrr~", "~rrrr~", "~~~~~~"}, {"000000", "011110", "011110", "000000"});
-    auto lowest = [](const TerrainMesh& m, float x) {
-        float lo = 1e9f;
-        for (float z : {1.5f, 2.f, 2.5f})
-            for (float h : heights_at(m, x, z)) lo = std::min(lo, h);
-        REQUIRE(lo < 1e8f);
-        return lo;
+    auto height = [&](float x) {
+        auto hs = heights_at(build_terrain(in), x, 2);
+        REQUIRE(!hs.empty());
+        return *std::max_element(hs.begin(), hs.end());
     };
-    auto joined = build_terrain(in);
-    CHECK(lowest(joined, 3) == doctest::Approx(1));     // unmarked: one block, level across
-    for (int y : {1, 2}) {
-        in.tiles[static_cast<size_t>(y * in.width + 2)].rock_edges = RockEdgeE;
-        in.tiles[static_cast<size_t>(y * in.width + 3)].rock_edges = RockEdgeW;
+    CHECK(height(3) > 0.7f);
+    for (int y : {1, 2}) in.tiles[y * in.width + 2].rock_edges = RockEdgeE;
+    CHECK(height(3) < 0);
+    CHECK(height(2) > 0.7f);
+    for (auto& t : in.tiles) {
+        if (t.sea_level) {
+            t.sea_level = 2;
+            t.height = 4;
+        }
     }
-    auto apart = build_terrain(in);
-    CHECK(lowest(apart, 3) < 0);                        // a groove where they meet, into the water
-    CHECK(lowest(apart, 3) > -0.5f);
-    CHECK(lowest(apart, 2) == doctest::Approx(1));      // their tops stay level
-    CHECK(lowest(apart, 4) == doctest::Approx(1));
-    // which the view draws over the tiles beside the groove
-    CHECK(water_under(in, 2, 1) == doctest::Approx(0));
-    CHECK(water_under(in, 3, 2) == doctest::Approx(0));
-    CHECK(!water_under(in, 1, 1));
-    // one side's mark is enough
-    for (int y : {1, 2}) in.tiles[static_cast<size_t>(y * in.width + 3)].rock_edges = 0;
-    CHECK(lowest(build_terrain(in), 3) == doctest::Approx(lowest(apart, 3)));
+    CHECK(height(3) < 2);
+    CHECK(height(3) > 1.5f);
+    CHECK(height(2) > 3.5f);
 }
 
 TEST_CASE("free tiles that blend share their edges exactly") {

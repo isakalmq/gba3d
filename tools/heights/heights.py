@@ -45,11 +45,12 @@ COST = {
     "smooth.hidden": 5,     # two unknown tiles differ by a full step (a cliff hidden in trees)
     "ledge.prefer": 20,     # a ledge drops 0 instead of half a step (drawn as a mound)
     "ledge.level": 500,     # the ground below one connected ledge isn't all level
-    "pattern.level": 500,   # the ground around a pattern's block (a rock in the sea) isn't all level
+    "pattern.level": 500,   # water around a formation isn't all level
     "lip.prefer": 50,       # a drop of unknown size is more than one step
     "side.prefer": 100,     # an east/west face rises more than one step (a steeper hill)
     "corner.steep": 100,    # a corner's high side is more than a step up (a taller cliff)
     "ridge": 100,           # the two sides of a ridge (faces or lips back to back) are not level
+    "water.level": 1_000_000,  # one rigid object spanning several water tiles
     "hard": 10_000,         # anything else: flats, south faces, the ranges of ledges and lips
 }
 WALK_FACTOR = 4             # cost x WALK_FACTOR per walkable tile the term joins
@@ -137,10 +138,21 @@ class Grid:
     roles: list[str | None]
     walk: list[bool]
     sources: list[str] = field(default_factory=list)   # where each role came from (RoleTable)
-    blocks: list[list[int]] = field(default_factory=list)   # the tiles of each pattern found (RoleTable)
-
+    blocks: list[list[int]] = field(default_factory=list)   # tile indices grouped by formation
     ridges: set[tuple[int, int]] = field(default_factory=set)
-    water_objects: list[list[int]] = field(default_factory=list)
+    # The pattern and cell within it identify matching neighbours across map seams.
+    water_cells: dict[int, tuple[int, int, int]] = field(default_factory=dict)
+
+    # Local outlines stop at a map edge. The joined solve checks what actually
+    # continues beyond it before applying an outward lip.
+    wet_border: set[int] = field(default_factory=set)
+
+    def water_join(self, a: int, other: "Grid", b: int, d: str) -> bool:
+        if a not in self.water_cells:
+            return False
+        pattern, x, y = self.water_cells[a]
+        dx, dy = VEC[d]
+        return other.water_cells.get(b) == (pattern, x + dx, y + dy)
 
     def at(self, x: int, y: int) -> int:
         return y * self.w + x
@@ -273,20 +285,32 @@ def build_terms(g: Grid) -> list[Term]:
                 if bx >= g.w or by >= g.h:
                     continue
                 b = g.at(bx, by)
-                terms += edge_terms(claims[a], claims[b], g.walk[a], g.walk[b], a, b, d)
+                # Detection guarantees that a formation's external cardinal
+                # neighbours are water. A generic lip can grow arbitrarily tall
+                # to satisfy a distant seam, leaving the shelf above its sea.
+                if g.sources and (g.sources[a] == "rock") != (g.sources[b] == "rock"):
+                    drop = -2 if g.sources[a] == "rock" else 2
+                    terms.append(Term(a, b, drop, drop, COST["hard"], "rock.shore"))
+                elif g.sources and g.sources[a] == g.sources[b] == "rock":
+                    # Separate outlines can touch without a water tile between
+                    # them. Keep their base levels tied even on the last row
+                    # of a connected map. Only an enclosed outline rises again.
+                    step = 2 * (((bx, by) in g.ridges) - ((x, y) in g.ridges))
+                    terms.append(Term(a, b, step, step, COST["hard"], "rock.tier"))
+                elif g.water_join(a, g, b, d):
+                    terms.append(Term(a, b, 0, 0, COST["water.level"], "water.level"))
+                else:
+                    terms += edge_terms(claims[a], claims[b], g.walk[a], g.walk[b], a, b, d)
     terms += ledge_level_terms(g)
     terms += pattern_level_terms(g)
-    for footprint in g.water_objects:
-        for i in footprint[1:]:
-            terms.append(Term(footprint[0], i, 0, 0, COST["hard"] * 100, "water.level"))
     return terms
 
 
 def pattern_level_terms(g: Grid) -> list[Term]:
-    """The ground around a pattern's block (a rock standing in the sea) is level: the tiles
+    """The water surrounding a formation is level. The tiles
     around it, diagonals too, that make no claims (flat ground, water, unknown) and belong to
-    no other block are tied to one another. Without it, a row of rocks would cut the sea in two, and each part could
-    float to its own level."""
+    no other block are tied to one another. Otherwise a row of rocks could cut the sea
+    in two, and each part could float to its own level."""
     terms = []
     in_blocks = {i for b in g.blocks for i in b}   # another rock beside this one isn't its ground
     for block in g.blocks:
@@ -461,10 +485,19 @@ def seam_terms(grids: list[Grid], seams: list[Seam]) -> list[tuple[Seam, Term]]:
     for s in seams:
         ga, gb = grids[s.a], grids[s.b]
         ia, ib = ga.at(s.ax, s.ay), gb.at(s.bx, s.by)
+        if ga.water_join(ia, gb, ib, s.d):
+            # Do not let a single prop dictate the shift of a whole coastline.
+            out.append((s, Term(ia, ib, 0, 0, COST["hard"], "water.level")))
+            continue
         if ga.sources and gb.sources and ga.sources[ia] == gb.sources[ib] == "rock":
             out.append((s, Term(ia, ib, 0, 0, COST["hard"], "rock.seam")))
             continue
-        for t in edge_terms(claims[s.a][ia], claims[s.b][ib], ga.walk[ia], gb.walk[ib], ia, ib, s.d):
+        ca, cb = claims[s.a][ia], claims[s.b][ib]
+        if ga.sources and ga.sources[ia] == "rock" and ib not in gb.wet_border:
+            ca = role_claims("flat")
+        if gb.sources and gb.sources[ib] == "rock" and ia not in ga.wet_border:
+            cb = role_claims("flat")
+        for t in edge_terms(ca, cb, ga.walk[ia], gb.walk[ib], ia, ib, s.d):
             out.append((s, t))
     return out
 
@@ -517,14 +550,16 @@ def solve_joined(grids: list[Grid], seams: list[Seam], sweeps: int = 2
             n = g.w * g.h
             ref, extra, local = n, {}, list(own[i])
             for s, t in terms:
+                # A footprint crossing the seam is as rigid as one within a map.
+                weight = COST["water.level"] if t.kind == "water.level" else min(t.weight, SEAM_CAP)
                 if s.a == i == s.b:
                     continue
                 if s.a == i:
                     v = extra.setdefault((s.b, t.b), n + 1 + len(extra))
-                    local.append(Term(t.a, v, t.lo, t.hi, min(t.weight, SEAM_CAP), t.kind))
+                    local.append(Term(t.a, v, t.lo, t.hi, weight, t.kind))
                 elif s.b == i:
                     v = extra.setdefault((s.a, t.a), n + 1 + len(extra))
-                    local.append(Term(v, t.b, t.lo, t.hi, min(t.weight, SEAM_CAP), t.kind))
+                    local.append(Term(v, t.b, t.lo, t.hi, weight, t.kind))
             if not extra:
                 continue
             for (j, tile), v in extra.items():   # hold the neighbours' tiles: h[v] - h[ref] = their height
@@ -565,7 +600,8 @@ CLASS_ROLES = {
 class RoleTable:
     """Which role a metatile has, most specific first: a map's tile override, a map's
     metatile override, a rock standing in the sea (rock pieces with water all round them,
-    raised a step as a whole, any size), the tileset's entry, the behavior's (the table's own "behaviors", then the role of the
+    including enclosed ridges), the tileset's entry, the behavior's (the table's own
+    "behaviors", then the role of the
     behavior's class in the game's tile table: a ledge, a waterfall), then by collision
     (walkable: flat, surfable: water, blocked: unknown)."""
 
@@ -575,13 +611,20 @@ class RoleTable:
         self.tilesets = {ts: {int(k, 16): v for k, v in t.items()} for ts, t in d.get("tilesets", {}).items()}
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.maps = d.get("maps", {})
-        self.water_patterns = []
+        self.water_parts = {}
         if d.get("water_objects"):
             from objects import ObjectTable
             objects = ObjectTable()
-            for pattern in objects.patterns:
-                if objects.types[pattern["type"]].get("ground") == "water":
-                    self.water_patterns.append((pattern["primary"], P.parse_rows(pattern["rows"])))
+            for index, pattern in enumerate(objects.patterns):
+                if objects.types[pattern["type"]].get("ground") != "water":
+                    continue
+                parts = self.water_parts.setdefault(pattern["primary"], {})
+                for y, row in enumerate(P.parse_rows(pattern["rows"])):
+                    for x, cell in enumerate(row):
+                        for mid in cell:
+                            if mid in parts:
+                                raise ValueError(f"ambiguous water object cell {mid:#x}")
+                            parts[mid] = (index, x, y)
         # rocks standing in the sea, any size, for patterns.rocks(): (pieces, water ids, water
         # behaviours, the outline roles of pieces without a tileset role)
         self.rocks = [(P.parse_ids(r["pieces"]), P.parse_ids(r.get("water", {})), r.get("water_behaviors", []),
@@ -603,9 +646,9 @@ class RoleTable:
                 yield from t.values()
 
     # where a tile's role came from, most specific first (Grid.sources)
-    SOURCES = ("tile", "map", "rock", "water_object", "tileset", "behavior", "walkable", "surfable", "blocked")
+    SOURCES = ("tile", "map", "rock", "tileset", "behavior", "walkable", "surfable", "blocked")
 
-    def rock_groups(self, maps, m, ridges=None, wet_tiles=frozenset()) -> list[tuple[int, list[tuple[int, int]]]]:
+    def rock_groups(self, maps, m, ridges=None) -> list[tuple[int, list[tuple[int, int]]]]:
         """The rocks standing in the sea on map `m` (patterns.rocks()), each with the index of
         the "rocks" entry that found it. A piece's outline comes from its role: the entry's
         own "roles", the map's metatile override, then its tileset's."""
@@ -622,7 +665,11 @@ class RoleTable:
                     return over_meta[mid]
                 return self.tilesets.get(ts, {}).get(mid)
             sea = P.sea(maps, m, behaviors)
-            wet = lambda x, y: (x, y) in wet_tiles or sea(x, y)
+
+            def wet(x, y, sea=sea):
+                mid = m.metatile(x, y)
+                return mid in self.water_parts.get(tileset_of(mid), ()) or sea(x, y)
+
             out += [(i, g) for g in P.rocks(m, tileset_of, pieces, water, wet, role_of, ridges)]
         return out
 
@@ -636,11 +683,9 @@ class RoleTable:
         over_meta = {int(k, 16): v for k, v in over.get("metatiles", {}).items()}
         over_tile = {tuple(int(p) for p in k.split(",")): v for k, v in over.get("tiles", {}).items()}
         tileset_of = P.tileset_of(maps, m)
-        footprints = [[(x + i, y + j) for j, row in enumerate(cells) for i in range(len(row))]
-                      for ts, cells in self.water_patterns for x, y in P.find(m, tileset_of, ts, cells)]
-        wet = {t for footprint in footprints for t in footprint}
+        water_cells = {}
         ridges = set()
-        blocks = [b for _, b in self.rock_groups(maps, m, ridges, wet)
+        blocks = [b for _, b in self.rock_groups(maps, m, ridges)
                   if not any(t in over_tile or m.metatile(*t) in over_meta for t in b)]
         over_rock = {}
         for group in blocks:
@@ -659,8 +704,6 @@ class RoleTable:
                     role, src = over_meta[mid], "map"
                 elif (x, y) in over_rock:
                     role, src = over_rock[(x, y)], "rock"
-                elif (x, y) in wet:
-                    role, src = "water", "water_object"
                 elif mid in ts:
                     role, src = ts[mid], "tileset"
                 elif beh in self.behaviors:
@@ -673,6 +716,9 @@ class RoleTable:
                     role, src = None, "blocked"
                 else:
                     role, src = "flat", "walkable"
+                cell = self.water_parts.get(tileset_of(mid), {}).get(mid)
+                if cell is not None and src not in ("tile", "map"):
+                    water_cells[len(roles)] = cell
                 roles.append(role or None)      # "" in the table forces unknown
                 sources.append(src)
                 walk.append(cls != R.BLOCKED)   # ledges count: the player crosses them
@@ -680,8 +726,12 @@ class RoleTable:
         g.sources = sources
         g.blocks = [[g.at(*t) for t in b] for b in blocks]
         g.ridges = ridges.intersection(over_rock)
-        g.water_objects = [[g.at(*t) for t in b] for b in footprints
-                           if all(sources[g.at(*t)] == "water_object" for t in b)]
+        g.water_cells = water_cells
+        if self.rocks:
+            sea = P.sea(maps, m, {name for _, _, names, _ in self.rocks for name in names})
+            border = [(x, y) for x in range(m.width) for y in (0, m.height - 1)]
+            border += [(x, y) for y in range(1, m.height - 1) for x in (0, m.width - 1)]
+            g.wet_border = {g.at(x, y) for x, y in border if g.at(x, y) in water_cells or sea(x, y)}
         return g
 
 

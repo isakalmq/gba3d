@@ -17,6 +17,7 @@
 #include <vector>
 
 #include "game_data.hpp"
+#include "heights.hpp"
 #include "gbahost.h"
 #include "map_features.hpp"
 #include "objects.hpp"
@@ -1124,6 +1125,34 @@ TEST_CASE("objects: all eight gyms line up with their door warps and gym sign ev
         CHECK(signs[0].x == sx);
         CHECK(signs[0].y + 1 == sy);
     }
+}
+
+TEST_CASE("sea rock footprints stay level including those crossing a map connection") {
+    RomImage rom = rom_image();
+    const auto& d = bpee();
+    GridReader reader(d);
+    const auto& objects = ObjectMap::of(d);
+    const Heights heights = Heights::parse(bpee_heights_json);
+    int complete = 0, split = 0;
+    for (const auto& [id, name] : d.maps) {
+        const auto* map = heights.map(name);
+        if (!map) continue;
+        auto grid = reader.load(rom, id.first, id.second);
+        REQUIRE(grid);
+        for (const auto& o : objects.find(*grid, name)) {
+            if (o.type != "sea_rock" || o.fragment || !map->inside(o.x, o.y)) continue;
+            INFO(name << " " << o.x << "," << o.y);
+            int level = map->at(o.x, o.y);
+            for (int dy : {0, 1})
+                for (int dx : {0, 1})
+                    CHECK(heights.at(name, o.x + dx, o.y + dy) == level);
+            if (map->inside(o.x + 1, o.y + 1)) ++complete;
+            else ++split;
+        }
+    }
+    // Count complete General rock patterns in the outdoor layouts, excluding margins.
+    CHECK(complete == 1017);
+    CHECK(split > 0);
 }
 
 TEST_CASE("objects: General planter pairs beside the Petalburg house and at the Battle Frontier") {

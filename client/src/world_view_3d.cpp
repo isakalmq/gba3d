@@ -556,6 +556,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     auto ground_of = [&](int x, int y) { return ground(grid, x, y); };
     // with solved heights the ground is one terrain mesh (terrain.hpp) instead of boxes
     const bool terrain = !heights_map_.empty();
+    using Surface = Shoreline::Surface;
+    std::vector<Surface> surfaces(grid.width * grid.height);
     TerrainInput tin;
     if (terrain) {
         tin.x0 = x0, tin.y0 = y0, tin.width = x1 - x0, tin.height = y1 - y0;
@@ -578,6 +580,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 else if (object) at("floor_dark").push_back(translate(Vector3(x + 0.5f, ground_of(x, y) - 0.1f, y + 0.5f)));
                 continue;
             }
+            Surface& surface = surfaces[(y + grid.offset) * grid.width + x + grid.offset];
+            if (object && object->ground == ObjectType::Ground::Water) surface = Surface::Water;
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
             int beh = grid.behavior_at(x + grid.offset, y + grid.offset);
             const TileClass cls = tiles.of_behavior(beh);
@@ -595,6 +599,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
                 int rock = modelled ? 0 : hs.rock_at(heights_map_, x, y);
                 if (rock & emerald::RockInSea) {
+                    surface = Surface::Outcrop;
                     // Walkable plateaus stay at the solved elevation.
                     t.kind = blocked ? K::Free : K::Flat;
                     t.sea_level = h - ((rock & emerald::RockRidge) ? 2.f : 1.f);
@@ -615,7 +620,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
                     continue;
                 }
-                if (modelled || t.kind == K::Free) continue;   // dressed below, or terrain
+                if (modelled || t.kind == K::Free || t.sea_level) continue;   // dressed below, or terrain
                 if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
                 else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) {
                     Vector3 p = c + Vector3(wh(x, y, 8) - 0.5f, 0, wh(x, y, 9) - 0.5f) * 0.6f;
@@ -648,7 +653,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
 
     Ref<ShaderMaterial> water;
     if (!at("water").empty()) {
-        Shoreline shore(grid, d.surfable);
+        Shoreline shore(grid, d.surfable, surfaces);
         PackedByteArray bytes;
         bytes.resize(shore.pixels.size());
         std::copy(shore.pixels.begin(), shore.pixels.end(), bytes.ptrw());
@@ -665,11 +670,12 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.behavior_at(x, y);
-                if (!grid.defined(x, y) || !d.surfable.contains(beh)) continue;
+                auto surface = surfaces[y * grid.width + x];
+                if (!grid.defined(x, y) || (surface == Surface::Default && !d.surfable.contains(beh))) continue;
                 TileClass cls = tiles.of_behavior(beh);
                 auto i = 3 * (y * grid.width + x);
                 pixels[i] = cls == TileClass::Pond ? 255 : 0;
-                pixels[i + 1] = cls == TileClass::Ocean ? 255 : 0;
+                pixels[i + 1] = cls == TileClass::Ocean || surface != Surface::Default ? 255 : 0;
                 pixels[i + 2] = 255;
             }
         Ref<Image> kinds = Image::create_from_data(grid.width, grid.height, false, Image::FORMAT_RGB8, styles);

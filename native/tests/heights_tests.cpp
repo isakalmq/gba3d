@@ -1,6 +1,7 @@
 // Solved tile heights (native/data/heights_bpee.json, tools/heights/export.py): looking them
 // up across map connections, and the shipped file against the decomp. No ROM needed.
 #include <set>
+#include <tuple>
 #include <string>
 
 #include "data.hpp"
@@ -138,6 +139,46 @@ TEST_CASE("unknown ground is filled from the ground around it") {
         std::vector<int> cells = {U, N};
         fill_ground(cells, 2, 1, classes);
         CHECK(cells == std::vector<int>{U, U});
+    }
+}
+
+TEST_CASE("Route 105 keeps the interior ridge above the surrounding shelf and sea") {
+    const auto* m = shipped().map("ROUTE105");
+    REQUIRE(m);
+    // General 073 and 075 face outwards inside 17A and 17C at y=30.
+    CHECK(m->at(32, 30) == m->at(31, 30) + 2);
+    CHECK(m->at(31, 30) == m->at(30, 30) + 2);
+    CHECK((m->rock(32, 30) & RockRidge) != 0);
+    CHECK((m->rock(31, 30) & RockRidge) == 0);
+}
+
+TEST_CASE("adjoining sea rock shelves share a waterline even across cuts and map connections") {
+    const auto& h = shipped();
+    for (const auto& [name, m] : h.maps) {
+        if (m.rocks.empty()) continue;
+        for (int y = 0; y < m.height; ++y)
+            for (int x = 0; x < m.width; ++x) {
+                if (!m.rock(x, y)) continue;
+                int shelf = m.at(x, y) - ((m.rock(x, y) & RockRidge) ? 2 : 0);
+                for (auto [dx, dy] : {std::pair{0, 1}, {1, 0}}) {
+                    int neighbour = h.rock_at(name, x + dx, y + dy);
+                    if (!neighbour) continue;
+                    INFO(name << " " << x << "," << y);
+                    CHECK(h.at(name, x + dx, y + dy) == shelf + ((neighbour & RockRidge) ? 2 : 0));
+                }
+            }
+    }
+}
+
+TEST_CASE("grey sea rocks rest on one water plane across all four quarters") {
+    for (auto [name, x, y] : {std::tuple{"SLATEPORT_CITY", 3, 57}, {"SLATEPORT_CITY", 37, 57},
+                              {"BATTLE_FRONTIER_OUTSIDE_WEST", 0, 4}, {"SAFARI_ZONE_SOUTHEAST", 32, 5},
+                              {"BATTLE_FRONTIER_OUTSIDE_EAST", 66, 0}}) {
+        INFO(name << " " << x << "," << y);
+        const auto* m = shipped().map(name);
+        REQUIRE(m);
+        for (int j : {0, 1})
+            for (int i : {0, 1}) CHECK(m->at(x + i, y + j) == m->at(x, y));
     }
 }
 

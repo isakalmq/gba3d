@@ -84,45 +84,19 @@ is rows at 0 and 2, with the top at 4.
    the game draws: its tiles join where both go on toward each other by their roles (a lip
    or a face ends a rock on its side, an outer corner on two; `roles` gives pieces without
    a tileset role theirs), so two rocks side by side, each with its edge toward the other,
-   stay two, and so do rocks that touch corner to corner. A rock that touches no water (a
-   ridge the game draws on top of a bigger rock) is one with the rocks around it. Each rock
-   is raised a step as a whole, all of it one height: each tile is a lip on its sides that
-   face out of it (toward the water, another rock or the map's edge), and flat inside:
-
-   ```json
-   {"pieces": {"gTileset_General": "06B-06D 071 073-075 079 ... 172-176 17A-17E 182 184 1FA 1FB",
-               "gTileset_Mossdeep": "202 203 33B-33E"},
-    "water": {"gTileset_General": "150 151 152 153 158 159 ..."},
-    "water_behaviors": ["MB_SHALLOW_WATER"],
-    "roles": {"gTileset_Mossdeep": {"0x202": "corner_out_se", "0x203": "corner_out_sw", ...}}}
-   ```
-
-   `pieces` and `water` are hex metatile ids or ranges per tileset (Mossdeep's pointed rocks
-   are its tops over the General tileset's bottoms; the pieces drawn over shallow water at a
-   rock's foot are pieces too). Water is a tile whose behaviour is surfable, whatever its
-   collision (the sea walled off at a map's edge), one with a behaviour in `water_behaviors`
-   (shallow water), one of `water`'s metatiles (the grey rocks, which stand in the sea
-   themselves) or past the map's edge, so a rock across a seam is a step high on both maps
-   and they meet level. This covers Emerald's brown
-   rocks of one row, of four pieces, the round 3x3 boulders (Route 104), chains of them and
-   the big outcrops of Routes 105 and 124 to 134, and Route 115's olive rocks (a second
-   entry); the same pieces in an outcrop that touches land (a beach, an island's sand) keep
-   their tileset roles. A rock takes over any pattern block it holds.
-4. `patterns`: a block of metatiles found whole on a map, whose tiles take roles as one
-   (`tools/heights/patterns.py`). Emerald's brown rocks of four corner pieces standing in the sea
-   are the reason (the grey ones in rippling water are an object, `sea_rock`, in
-   `docs/objects.md`): the same pieces also make the corners of bigger outcrops, where they
-   are `corner_out_*`, but a rock of only those four has no middle to be high, so as a
-   block each piece is a lip on its two outer sides and the rock stands a step up:
-
-   ```json
-   {"tileset": "gTileset_General", "rows": ["175 176", "17D 17E"],
-    "roles": ["lip_n+lip_w lip_n+lip_e", "lip_s+lip_w lip_s+lip_e"]}
-   ```
-
-   `rows` go top first, cells separated by spaces; a cell is a hex metatile id or several
-   joined by `|` (any of them). `roles` has the same shape (`?` is unknown). A block must lie
-   whole inside the map.
+   stay two, and so do rocks that touch corner to corner. An outline surrounded on all eight sides by other rock is
+   an upper tier. Its outward lips lift it a second step above the water (Route 105,
+   x=32–33, y=29–32). It shares the enclosing formation's shoreline. No groove runs
+   around its base. A map override on any piece leaves that formation to normal roles.
+   The rock rules name the pieces by tileset, optional outline roles and additional
+   water behaviours such as shallow water. A local map edge is open during detection.
+   Where both connected maps identify rock, the seam solver ties their heights together.
+   A lip facing the next map applies only if that map shows water at the shared edge.
+4. With `water_objects` enabled, the object table supplies the footprints of objects
+   with `ground: "water"`. Their pieces count as water for formation detection, including
+   pieces at a map boundary. Matching adjacent cells within the same pattern get
+   `water.level` terms, even across a map connection. The term has ordinary hard
+   weight when choosing a map shift and full footprint weight when reshaping a map.
 5. `tilesets.<tileset symbol>["0x269"]`: the tileset's meaning, keyed by the tileset's
    symbol (`gTileset_Fallarbor`). Metatile ids are the game's: in Emerald 0x200 and up are
    the secondary tileset's (the game's tile table, `native/data/tiles_bpee.json`, says
@@ -169,7 +143,14 @@ from again. A foot that makes a claim of its own about the ledge (the lip of a r
 ledge runs into) is left out. Flat feet are level anyway; this ties trees and water
 among them, so a ledge drops half a step all along or nowhere.
 
-Another joins **the ground around a pattern's block or a rock** (`pattern.level`): the tiles around
+A shelf has a one-step drop to the water along every exposed side inside the map
+(`rock.shore`). This keeps a distant seam from pulling a rock several steps above
+the local sea. The view subtracts that step, plus one more on an enclosed ridge, to
+place the water plane. Inside a formation, `rock.tier` fixes the difference between
+adjacent tiles at the difference between their tiers. Touching shelves share the same
+base elevation even when the mesh cuts a channel between them.
+
+The solver also ties **the water around a formation** (`pattern.level`): the tiles around
 a rock, diagonals too, that make no claims (water, flat ground, unknown) are tied level.
 Rocks in a row touch corner to corner and wall off pools of sea (Route 124); without it
 each pool could float to a level of its own, and the maps around would bend to fit.
@@ -187,14 +168,15 @@ Per half-step bent, cheapest first:
 | `smooth.hidden` | 5 | a full step between two unknowns (a cliff hidden in trees) |
 | `ledge.prefer` | 20 | a ledge drops 0 (drawn as a mound) or a full step |
 | `ledge.level` | 500 | the ground below one ledge isn't all level |
-| `pattern.level` | 500 | the ground around a pattern's block (a rock in the sea) isn't all level |
+| `pattern.level` | 500 | the ground around a formation isn't all level |
 | `lip.prefer` | 50 | a drop of unknown size is more than one step |
 | `side.prefer` | 100 | a side face rises more than one step (a steeper hill) |
 | `corner.steep` | 100 | a corner's high side is more than one step up |
 | `ridge` | 100 | the two sides of a ridge (claims that each say the other side is up, or down) aren't level |
 | hard | 10 000 | a contradiction: a face, a flat, a ledge's or lip's range |
+| `water.level` | 1 000 000 | one water object spans different water elevations |
 
-Then each term's cost is multiplied by 4 for each of its two tiles the player can be on
+Ordinary edge costs are multiplied by 4 for each of its two tiles the player can be on
 (walkable, surfable, or a ledge). Whatever has to give way does so where nobody walks if
 the map allows it. A tiny cost per half-step of height keeps unconstrained ground low.
 
@@ -342,21 +324,14 @@ no Godot in it) each time the view rebuilds the map:
 - blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *free*: each corner takes the highest tile
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
-  its rock, and a mountain of many blocked tiles becomes one hill. A rock standing in the
-  sea (`rocks` in the role table) is rock all over, the same rock as on land: the export
-  marks its tiles (`rock_rows`), and the view makes them free, its walkable middle and the
-  corners the game draws with water's behaviour too, with the `rock` ground class on top.
-  Raised a step as a whole, it stands as a block with a wall straight down into the water
-  round it;
-- rocks the game draws side by side, each with its own edge (`rock_rows` marks the sides
-  where they meet), don't blend: each rounds off toward the other, down below the water,
-  and the view draws the water over their tiles too (`water_under`), so a line of water
-  parts them;
-- a rock's foot in the sea (`rock_foot`: bare rock, no higher than the water beside it, with
-  no walkable ground among its neighbours, such as the bottom row of a cliff on an island)
-  is sunk to the water's bed and the water drawn over it, so the rock rises straight out
-  of the water instead of from a ledge at the water's level; water meets the other tiles'
-  corners with its bed;
+  its rock, and a mountain of many blocked tiles becomes one hill.
+- the export marks sea rock in `rock_rows` with flag 16, an upper tier with flag 32,
+  and edges between distinct formations with north/east/south/west flags 1/2/4/8.
+  The view keeps walkable tiles level. On blocked tiles the mesh interpolates the
+  shelf and ridge heights and tapers toward the waterline in both axes. It uses
+  the terrain style's top, lip, face and crease colours. The same water material
+  runs under the exposed edges and between adjacent formations. Other blocked
+  terrain next to water retains its normal profile.
 - the slope is then roughened by the style's shape, pushed sideways along the downhill
   direction so the cliff tops and feet stay where the heights put them;
 - where two tiles don't blend (level ground beside a free tile, water, another style)

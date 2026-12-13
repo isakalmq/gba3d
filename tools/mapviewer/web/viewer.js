@@ -30,7 +30,7 @@
   const roleName = r => r || 'unknown';
   const roleAbbr = r => !r ? '?' : r === 'flat' ? '' : r === 'water' ? '~' : r.split('+').map(p =>
     p.replace('face_', 'F').replace('ledge_', 'L').replace('lip_', 'l')).join('+');
-  const SOURCE_TEXT = { tile: 'map tile override', map: 'map metatile override', rock: 'rock in the sea (raised whole)', pattern: 'pattern (a block of metatiles)', tileset: 'tileset table',
+  const SOURCE_TEXT = { tile: 'map tile override', map: 'map metatile override', rock: 'sea rock shelf or ridge', tileset: 'tileset table',
     behavior: 'behaviour default', walkable: 'walkable → flat', surfable: 'surfable → water', blocked: 'blocked, no role → unknown' };
   const heightColor = h => { const t = solved ? h / Math.max(1, HT.max) : 0; return `hsl(${240 - 240 * t} 75% 52%)`; };
   if (solved) HT.max = Math.max(0, ...HT.h);

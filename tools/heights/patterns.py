@@ -9,16 +9,6 @@ def parse_rows(rows: list[str]) -> list[list[set[int]]]:
     return cells
 
 
-def find(m, tileset_of, tileset: str, cells: list[list[set[int]]]) -> list[tuple[int, int]]:
-    """The top-left corners of every place on map `m` (a StaticMap) where the block is.
-    `tileset_of(mid)` names the tileset metatile `mid` belongs to on this map."""
-    h, w = len(cells), len(cells[0])
-    if tileset_of(next(iter(cells[0][0]))) != tileset:
-        return []
-    return [(x, y) for y in range(m.height - h + 1) for x in range(m.width - w + 1)
-            if all(m.metatile(x + i, y + j) in cells[j][i] for j in range(h) for i in range(w))]
-
-
 def tileset_of(maps, m):
     """A map's metatile id -> the name of the tileset it belongs to (maps: decomp.DecompMaps
     or the map viewer's RomMaps)."""
@@ -82,7 +72,7 @@ def rocks(m, tileset_of, pieces: dict[str, set[int]], water: dict[str, set[int]]
     on toward each other (open_sides() of `role_of(x, y)`, the tile's height role), so two
     rocks side by side, each with its edge toward the other, stay two, and so do rocks that
     touch corner to corner. A rock that touches no water on the map (a ridge drawn on top of
-    a bigger rock) is one with the rocks around it. Each rock's tiles, row by row."""
+    a bigger rock) shares their shoreline and is recorded in ridges. Each rock's tiles, row by row."""
     def on_map(x, y):
         return 0 <= x < m.width and 0 <= y < m.height
 
@@ -173,7 +163,7 @@ def rocks(m, tileset_of, pieces: dict[str, set[int]], water: dict[str, set[int]]
 
 
 def rock_roles(group: list[tuple[int, int]], ridges=frozenset()) -> dict[tuple[int, int], str]:
-    """The height roles of a rock's tiles (rocks()): raised a step as a whole, so each tile
+    """Raise each tier one step above its surroundings. Each tile
     is a lip on the sides that face out of the rock (toward the water, another rock or the
     map's edge), and flat inside it."""
     inside = set(group)

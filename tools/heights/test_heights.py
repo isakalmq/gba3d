@@ -297,10 +297,10 @@ class RoleTableTests(unittest.TestCase):
         self.assertEqual(g.sources[g.at(1, 1)], "tileset")
 
     def test_a_rock_of_four_pieces_is_raised_as_one(self):
-        # a sea with a 2x2 rock (ids 0x10-0x13, blocked) and a lone piece of it; the pattern
+        # a sea with a 2x2 rock (ids 0x10-0x13, blocked) and no land; the solver
         # raises the whole rock a step and holds the water around it level
         import rom as R
-        rows = ["~~~~~~", "~ab~~~", "~cd~a~", "~~~~~~"]
+        rows = ["~~~~~~", "~ab~~~", "~cd~~~", "~~~~~~"]
         ids = {"~": 0x01, "a": 0x10, "b": 0x11, "c": 0x12, "d": 0x13}
         blocks = [ids[ch] | ((0 if ch == "~" else 1) << 10) for row in rows for ch in row]
 
@@ -317,19 +317,50 @@ class RoleTableTests(unittest.TestCase):
                 return R.BLOCKED if m.collision(x, y) else R.SURFABLE
         m = R.StaticMap(0, 0, "SEA", "", 0, 0, 6, 4, blocks, [0] * 24, 1, 2)
         table = {"behaviors": {}, "tilesets": {"gTileset_T": {"0x010": "corner_out_se"}},
-                 "patterns": [{"tileset": "gTileset_T", "rows": ["010 011", "012|014 013"],
-                               "roles": ["lip_n+lip_w lip_n+lip_e", "lip_s+lip_w lip_s+lip_e"]}]}
+                 "rocks": [{"pieces": {"gTileset_T": "10-13"}}]}
         with tempfile.TemporaryDirectory() as d:
             p = Path(d) / "roles.json"
             p.write_text(json.dumps(table))
             g = H.RoleTable(p).grid(Maps, m)
         self.assertEqual(g.roles[g.at(1, 1)], "lip_n+lip_w")
-        self.assertEqual(g.sources[g.at(2, 2)], "pattern")
-        self.assertEqual(g.roles[g.at(4, 2)], "corner_out_se")     # a lone piece keeps its tileset role
+        self.assertEqual(g.sources[g.at(2, 2)], "rock")
+        shores = [t for t in H.build_terms(g) if t.kind == "rock.shore"]
+        self.assertEqual(len(shores), 8)
+        self.assertTrue(all(t.lo == t.hi and abs(t.lo) == 2 for t in shores))
         self.assertEqual(g.blocks, [[g.at(1, 1), g.at(2, 1), g.at(1, 2), g.at(2, 2)]])
         r = H.solve(g)
         self.assertEqual(r.rows(), ["000000", "022000", "022000", "000000"])
         self.assertEqual(kinds(r), [])
+
+        # An explicit override withdraws the formation from solver and export.
+        table["maps"] = {"SEA": {"tiles": {"1,1": "flat"}}}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            override = H.RoleTable(p).grid(Maps, m)
+        self.assertEqual(override.blocks, [])
+        self.assertEqual(override.sources[override.at(1, 1)], "tile")
+
+    def test_enclosed_outline_is_a_ridge_even_on_a_map_filled_with_rock(self):
+        import patterns as P
+
+        class Map:
+            width = height = 6
+
+            @staticmethod
+            def metatile(x, y):
+                return 1
+
+        pieces = {(2, 2): "corner_out_se", (3, 2): "corner_out_sw",
+                  (2, 3): "corner_out_ne", (3, 3): "corner_out_nw"}
+        upper = set()
+        groups = P.rocks(Map(), lambda mid: "T", {"T": {1}}, {}, lambda x, y: False,
+                         lambda x, y: pieces.get((x, y)), upper)
+        self.assertEqual(len(groups), 1)
+        self.assertEqual(upper, set(pieces))
+        roles = P.rock_roles(groups[0], upper)
+        r = H.solve(H.Grid(6, 6, [roles[t] for t in groups[0]], [False] * 36))
+        self.assertEqual(r.height(2, 2) - r.height(1, 2), 2)
 
     def test_a_rock_of_any_size_with_water_all_round_is_raised_whole(self):
         # a 3x3 rock (ids 0x10-0x18, its middle walkable) and a grey rock (0x20) touching it,
@@ -446,6 +477,34 @@ def seams_between(a, b, d, ga, gb):
 
 
 class SeamTests(unittest.TestCase):
+    def test_only_matching_water_cells_continue_over_a_seam(self):
+        a, b = grid(".."), grid("..")
+        a.water_cells = {0: (0, 0, 0), 1: (0, 1, 0)}
+        b.water_cells = {0: (0, 0, 1), 1: (1, 1, 1)}
+        terms = H.seam_terms([a, b], seams_between(0, 1, H.S, a, b))
+        self.assertEqual([t.kind for _, t in terms], ["water.level", "flat"])
+
+    def test_a_map_edge_is_a_lip_only_where_the_other_map_has_water(self):
+        a, b = grid("nn"), grid(".~")
+        a.sources = ["rock", "rock"]
+        a.roles = ["lip_s", "lip_s"]
+        b.wet_border = {1}
+        terms = H.seam_terms([a, b], seams_between(0, 1, H.S, a, b))
+        self.assertEqual([t.kind for s, t in terms if s.ax == 0], ["flat"])
+        self.assertIn("lip", [t.kind for s, t in terms if s.ax == 1])
+
+    def test_one_outcrop_crossing_a_connection(self):
+        a, b = grid("~~", "~n", "~~"), grid("~~", "n~", "~~")
+        for g, i in [(a, 3), (b, 2)]:
+            g.sources = ["surfable"] * 6
+            g.sources[i] = "rock"
+            g.roles[i] = "lip_n+lip_s+lip_w+lip_e"
+        (ra, rb), shifts, bends = H.solve_joined([a, b], seams_between(0, 1, H.E, a, b))
+        self.assertEqual(bends, [])
+        self.assertEqual(ra.height(1, 1), rb.height(0, 1) + shifts[0, 1])
+        self.assertEqual(ra.height(1, 1), 2)
+
+
     def test_a_face_rises_onto_the_next_map(self):
         # the south face on the lower map's top row lifts the map above it a step
         top, bottom = grid("...", "..."), grid("^^^", "...")
