@@ -29,6 +29,9 @@ holds each type's label and model:
   the sea, `sea_rock`, whose model brings its own foam). Otherwise the ground stays level.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate.
+- **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
+  stand on the foot of the cliff they climb (their metatiles are a row of its face), so
+  people on them stand halfway up (`0.5`), and walk up and down the flight smoothly.
 
 A type with no `model` is drawn as a crate with a cross on each side, the size of its
 footprint. Adding a model later is a one-line change. The crate is green for a type we

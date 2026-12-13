@@ -1113,6 +1113,28 @@ TEST_CASE("objects: Oldale's buildings") {
     CHECK(of_type(objects, "house.oldale").size() == 2);
 }
 
+TEST_CASE("objects: Route 104's stairs down to the beach") {
+    // data/layouts/Route104/map.bin: two flights in the cliff above the beach, each metatile
+    // 0x0AF (the left end, with the cliff's shadow on it) then 0x0CF, at (16, 54) and (28, 70)
+    RomImage rom = rom_image();
+    Data d = Data::parse(bpee_json);
+    GridReader reader(d);
+    std::pair<int, int> id{-1, -1};
+    for (const auto& [k, name] : d.maps)
+        if (name == "ROUTE104") id = k;
+    auto g = reader.load(rom, id.first, id.second);
+    REQUIRE(g);
+    const ObjectMap& map = ObjectMap::of(d);
+    auto steps = of_type(map.find(*g, "ROUTE104"), "stairs");
+    REQUIRE(steps.size() == 4);
+    for (auto [x, y] : {std::pair{16, 54}, std::pair{17, 54}, std::pair{28, 70}, std::pair{29, 70}}) {
+        CAPTURE(x);
+        CHECK(std::count_if(steps.begin(), steps.end(), [&](auto& o) { return o.covers(x, y) && o.width == 1 && o.height == 1; }) == 1);
+    }
+    // people stand halfway up them
+    CHECK(map.type("stairs")->stand_height == doctest::Approx(0.5f));
+}
+
 TEST_CASE("the Pokémon Center has its own room") {
     auto hp = open(State::RunningShoes);
     auto& host = *hp;
