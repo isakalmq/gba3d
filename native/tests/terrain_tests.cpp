@@ -255,11 +255,21 @@ TEST_CASE("layered walls have short ribs and wider ribs that narrow on just one 
     };
     int full = 0, starts = 0, ends = 0, wider_top = 0, wider_bottom = 0;
     int diagonal_left = 0, diagonal_right = 0;
+    float previous_right = 0, closest = 2, widest = 0;
     for (int x = 1; x < width - 1; ++x) {
         REQUIRE_FALSE(foot[x].empty());
         REQUIRE_FALSE(rim[x].empty());
         auto bottom = front(foot[x]), top = front(rim[x]);
-        CHECK((!bottom.empty() || !top.empty()));
+        // Combine both cuts so an early ending cannot masquerade as a wide gap.
+        auto footprint = bottom;
+        footprint.insert(top.begin(), top.end());
+        REQUIRE_FALSE(footprint.empty());
+        if (x > 1) {
+            float gap = *footprint.begin() - previous_right;
+            closest = std::min(closest, gap);
+            widest = std::max(widest, gap);
+        }
+        previous_right = *footprint.rbegin();
         if (bottom.empty()) ++starts;
         else if (top.empty()) ++ends;
         else {
@@ -283,6 +293,9 @@ TEST_CASE("layered walls have short ribs and wider ribs that narrow on just one 
             }
         }
     }
+    CHECK(closest > 0);
+    CHECK(closest < 0.4f);
+    CHECK(widest > 0.9f);
     CHECK(full > starts + ends);
     CHECK(starts > 0);
     CHECK(ends > 0);

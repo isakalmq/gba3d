@@ -157,8 +157,22 @@ private:
         bool diagonal = false;
 
         Rib(int id, int row) : id(id) {
-            wide.left = 2 + static_cast<int>(std::round(lattice(id, row, 17)));
-            wide.right = Steps - 2 + static_cast<int>(std::round(lattice(id, row, 11)));
+            // Both neighbours give space to the same gap. Local peaks
+            // separate clusters without putting two large gaps around a rib.
+            auto margin = [&](int edge) {
+                float value = lattice(edge, row, 17);
+                float adjacent = std::max(lattice(edge - 1, row, 17), lattice(edge + 1, row, 17));
+                if (value <= adjacent) return value > 0 ? 2 : 1;
+                return value - adjacent > 0.65f ? 5 : 3;
+            };
+            wide.left = margin(id);
+            int right = margin(id + 1);
+            // Reserve two ramps and at least four columns of flat front.
+            if (wide.left + right > Steps - 6) {
+                if (wide.left > right) --wide.left;
+                else --right;
+            }
+            wide.right = Steps - right;
             core = wide;
             extent = lattice(id, row, 19);
             end = 0.5f + 0.17f * lattice(id, row, 23);
