@@ -39,7 +39,7 @@ holds each type's label and model:
 
 A type with no `model` is drawn as a crate with a cross on each side, the size of its
 footprint. Adding a model later is a one-line change. The crate is green for a type we
-know (a named building, a lamppost) and white for `unknown` and `unknown.plant` (mostly
+know (a named building) and white for `unknown` and `unknown.plant` (mostly
 green pixels). Those two are marked `"identified": false`: they're the blocked metatiles
 nobody has named yet. So green crates are what still needs a model, and white ones what
 still needs naming. A lone part of a known object (a fragment) is green too.
@@ -78,7 +78,7 @@ still needs naming. A lone part of a known object (a fragment) is green too.
 
   The first override that fits wins, so put the ones for a place before the ones for a
   whole map. The type in `use` is a type of its own in the catalogue, usually a dotted
-  variant such as `lamppost.rustboro`. Until it has a model it is a crate, like any other
+  variant such as `pokemon_center.rustboro`. Until it has a model it is a crate, like any other
   type.
 
 ## Trees behind hedges
