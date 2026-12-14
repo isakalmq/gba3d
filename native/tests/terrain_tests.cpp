@@ -223,7 +223,7 @@ TEST_CASE("layered cliff cross-sections have flat recesses and fronts with hard 
     }
 }
 
-TEST_CASE("layered walls mix full ribs with ribs starting or ending partway up the face") {
+TEST_CASE("layered walls have short ribs and wider ribs that narrow on just one side") {
     constexpr int width = 32;
     std::string flat(width, '.'), ribs(width, '1'), low(width, '0');
     auto in = input({flat, ribs, flat}, {ribs, low, low});
@@ -231,29 +231,48 @@ TEST_CASE("layered walls mix full ribs with ribs starting or ending partway up t
 
     // Measure the depth variation along two horizontal cuts near the foot and rim.
     // Skip the ends of the wall where the whole profile fades into the border.
-    std::set<float> foot[width], rim[width];
+    using Cut = std::map<float, float>;
+    Cut foot[width], rim[width];
     for (size_t i = 0; i < mesh.vertex_count(); ++i) {
         auto [x, h, z] = at(mesh, i);
         if (x < 1 || x >= width - 1) continue;
-        if (h > 0.1f && h < 0.2f) foot[static_cast<int>(x)].insert(z);
-        if (h > 0.8f && h < 0.9f) rim[static_cast<int>(x)].insert(z);
+        if (h > 0.1f && h < 0.2f) foot[static_cast<int>(x)][x] = z;
+        if (h > 0.8f && h < 0.9f) rim[static_cast<int>(x)][x] = z;
     }
-    auto projects = [](const std::set<float>& depths) {
-        return *depths.rbegin() - *depths.begin() > 0.01f;
+    // A side extension must share the flat front all the way to its outer edge.
+    auto front = [](const Cut& cut) {
+        float back = cut.begin()->second;
+        std::set<float> face;
+        for (auto [x, z] : cut)
+            if (z > back + 0.01f) face.insert(x);
+        if (!face.empty()) {
+            float depth = cut.at(*face.begin());
+            for (auto [x, z] : cut)
+                if (x >= *face.begin() && x <= *face.rbegin()) CHECK(z == doctest::Approx(depth));
+        }
+        return face;
     };
-    int full = 0, starts = 0, ends = 0;
+    int full = 0, starts = 0, ends = 0, wider_top = 0, wider_bottom = 0;
     for (int x = 1; x < width - 1; ++x) {
         REQUIRE_FALSE(foot[x].empty());
         REQUIRE_FALSE(rim[x].empty());
-        bool bottom = projects(foot[x]), top = projects(rim[x]);
-        CHECK((bottom || top));
-        if (bottom && top) ++full;
-        else if (top) ++starts;
-        else if (bottom) ++ends;
+        auto bottom = front(foot[x]), top = front(rim[x]);
+        CHECK((!bottom.empty() || !top.empty()));
+        if (bottom.empty()) ++starts;
+        else if (top.empty()) ++ends;
+        else {
+            ++full;
+            if (bottom == top) continue;
+            CHECK((*bottom.begin() == *top.begin()) != (*bottom.rbegin() == *top.rbegin()));
+            if (bottom.size() > top.size()) ++wider_bottom;
+            else ++wider_top;
+        }
     }
     CHECK(full > starts + ends);
     CHECK(starts > 0);
     CHECK(ends > 0);
+    CHECK(wider_bottom > 0);
+    CHECK(wider_top > 0);
 
     in.x0 = -8;
     in.y0 = 5;

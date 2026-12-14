@@ -143,30 +143,41 @@ private:
         return std::max(1, static_cast<int>(std::round(st.detail / 2.5f)));
     }
 
-    // Both geometry and shading break at these four mesh columns.
+    // The full-height core and the wider part share one flat front. Their
+    // slanted sides each occupy one grid interval, with a recess at each end.
     struct Rib {
         static constexpr int Steps = 12;
-        static constexpr int Ramp = 2;
-        int id, row, left, right;
-        Rib(int id, int row) : id(id), row(row) {
-            // Shift by a whole column so the angled sides still meet flat faces.
-            int shift = static_cast<int>(std::round(lattice(id, row, 17)));
-            left = (lattice(id, 7, 11) < -0.2f ? 3 : 2) + shift;
-            right = Steps - (lattice(id, 2, 5) > 0.2f ? 3 : 2) + shift;
+        struct Span {
+            int left, right;
+            float projection(float u) const { return clamp01(std::min(u - left, right - u)); }
+        };
+        int id;
+        Span wide, core;
+        float extent, end;
+
+        Rib(int id, int row) : id(id) {
+            wide.left = 2 + static_cast<int>(std::round(lattice(id, row, 17)));
+            wide.right = Steps - 2 + static_cast<int>(std::round(lattice(id, row, 11)));
+            core = wide;
+            extent = lattice(id, row, 19);
+            end = 0.5f + 0.17f * lattice(id, row, 23);
+            if (std::abs(extent) > 0.86f) {
+                core = {0, 0};  // occasional short ridge
+            } else if (std::abs(extent) > 0.32f) {
+                // Shorten just one side, leaving at least two flat intervals.
+                float side = lattice(id, row, 29);
+                int width = std::min(wide.right - wide.left - 4, 2 + static_cast<int>(std::round(2 * std::abs(side))));
+                if (side > 0) core.left += width;
+                else core.right -= width;
+            }
         }
         float projection(float u, float height) const {
-            float profile = clamp01(std::min(u - left, right - u) / Ramp);
-            // Most ribs span the face. The others run into the wall over a
-            // short bevel, at the same relative height on tall and short drops.
-            float extent = lattice(id, row, 19);
-            if (std::abs(extent) < 0.75f) return profile;
-            float end = 0.5f + 0.17f * lattice(id, row, 23);
             float distance = extent > 0 ? height - end : end - height;
-            return profile * clamp01(0.5f + distance / 0.24f);
+            return lerp(core.projection(u), wide.projection(u), clamp01(0.5f + distance / 0.24f));
         }
     };
 
-    // Use the same world-space rib for surface samples and hard edges.
+    // The row and column stay fixed when the map origin changes.
     Rib wall_rib(int x, int y, bool along_x, int ribs, int i) const {
         int tx = x + in_.x0 + static_cast<int>(in_.origin[0]);
         int tz = y + in_.y0 + static_cast<int>(in_.origin[2]);
@@ -463,7 +474,7 @@ private:
                 break;
             }
             case Shape::Strata: {
-                // Align all four breaks in the profile with mesh columns.
+                // Align the profile breaks with mesh columns.
                 // Vary the width and depth per rib, never across its flat face.
                 int ribs = ribs_per_tile(st);
                 auto relief_at = [&](bool along_x, float along) {
@@ -474,7 +485,7 @@ private:
                     return rib.projection((phase - i) * Rib::Steps, s.face_height) * (1.20f + 0.38f * depth);
                 };
                 float relief = dz * dz * relief_at(true, u) + dx * dx * relief_at(false, v);
-                push = a * (relief - 0.14f);
+                push = a * (0.8f * relief - 0.14f);
                 s.rim = std::max(s.rim, clamp01(relief) * s.slope);
                 s.crease = 1 - clamp01(relief) * s.slope;
                 break;
@@ -584,7 +595,7 @@ private:
 
     struct RibEdges {
         bool along_x = false;
-        std::vector<uint32_t> starts;
+        std::vector<uint32_t> split;
     };
 
     // Give each side of a sharp edge its own normal by copying the vertices
@@ -596,21 +607,21 @@ private:
         bool along_z = corner(x, y) == corner(x, y + 1) && corner(x + 1, y) == corner(x + 1, y + 1);
         if (along_x == along_z) return {};
 
-        RibEdges edges{along_x, std::vector<uint32_t>(n)};
-        int ribs = ribs_per_tile(style(t));
-        int stride = n / (ribs * Rib::Steps);
-        for (int i = 0; i < ribs; ++i) {
-            Rib rib = wall_rib(x, y, along_x, ribs, i);
-            for (int step : {rib.left, rib.left + Rib::Ramp, rib.right - Rib::Ramp, rib.right}) {
-                int k = (i * Rib::Steps + step) * stride;
-                edges.starts[k] = static_cast<uint32_t>(out_.vertex_count());
-                for (int l = 0; l <= n; ++l) {
-                    Sample s = samples[along_x ? l * (n + 1) + k : k * (n + 1) + l];
-                    samples.push_back(s);
-                    vertex(s.pos, {}, {}, t, s.crease, s.face_height);
-                }
+        // A shorter section only needs a sharp edge where it actually projects.
+        // Leave the flat part of the shared front and the ends of the wall welded.
+        RibEdges edges{along_x, std::vector<uint32_t>(samples.size())};
+        int stride = along_x ? 1 : n + 1;
+        auto depth = [&](int k) { return along_x ? samples[k].pos.z : samples[k].pos.x; };
+        for (int j = 1; j < n; ++j)
+            for (int i = 1; i < n; ++i) {
+                int k = j * (n + 1) + i;
+                float before = depth(k) - depth(k - stride);
+                float after = depth(k + stride) - depth(k);
+                if (std::abs(after - before) < 1e-4f) continue;
+                Sample s = samples[k];
+                samples.push_back(s);
+                edges.split[k] = vertex(s.pos, {}, {}, t, s.crease, s.face_height);
             }
-        }
         return edges;
     }
 
@@ -630,12 +641,10 @@ private:
             for (int i = 0; i < n; i++) {
                 // split each quad along the diagonal that follows the slope better
                 uint32_t a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
-                if (!edges.starts.empty()) {
-                    if (uint32_t edge = edges.starts[edges.along_x ? i : j]) {
-                        a = edge + (edges.along_x ? j : i);
-                        if (edges.along_x) c = a + 1;
-                        else b = a + 1;
-                    }
+                if (!edges.split.empty()) {
+                    auto& other = edges.along_x ? c : b;
+                    if (uint32_t copy = edges.split[a - first]) a = copy;
+                    if (uint32_t copy = edges.split[other - first]) other = copy;
                 }
                 if (std::fabs(py(a) - py(d)) <= std::fabs(py(b) - py(c))) {
                     triangle(a, b, d);
@@ -667,7 +676,7 @@ private:
                    (q(out_.positions[i * 3 + 2]) * 83492791);
         };
         std::unordered_map<int64_t, V3> shared;
-        // The extra rows at rib corners deliberately shade independently.
+        // The extra vertices at rib corners deliberately shade independently.
         for (const auto& st : surface_tiles_)
             for (size_t i = st.first; i < st.first + st.grid_size(); ++i)
                 shared[key(i)] = shared[key(i)] + acc[i];

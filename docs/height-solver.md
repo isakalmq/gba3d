@@ -355,9 +355,10 @@ broad facets to all stone on land and at sea. Each layered cliff tile has
 three horizontal dark bands between four light ones. The mesh supplies the
 height within that face and pushes ribs outward across the bands. On straight walls,
 flat fronts meet flat recesses through angled sides with sharp edges. Most ribs
-span the face, while some start or end partway up. Their positions and lengths
-follow world coordinates so they stay fixed across map changes. The ribs turn
-with the slope around corners. Volcanic ridges
+span the face. Some widen on one side partway up, sharing one flat front with
+the shorter section. Others start or end entirely within the face. Rib positions
+and lengths follow world coordinates so they stay fixed across map changes.
+The ribs turn with the slope around corners. Volcanic ridges
 take their shadows from the mesh's own grooves. Ash hills soften the same facets.
 Waterfalls keep their animated streaks.
 
