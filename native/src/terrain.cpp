@@ -524,7 +524,7 @@ private:
                 };
                 float relief = dz * dz * relief_at(true, u) + dx * dx * relief_at(false, v);
                 push = a * (0.8f * relief - 0.14f);
-                s.rim = std::max(s.rim, clamp01(relief) * s.slope);
+                s.rim = std::max(s.rim, 0.5f * s.slope);
                 s.crease = 1 - clamp01(relief) * s.slope;
                 break;
             }
@@ -595,7 +595,10 @@ private:
         // the level parts: the ground's colour where it's known, else the style's top on a slope
         Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
         if (s.face_height >= 0) {
-            Colour face = stone(st, s, 0.30f * (1 - rock));
+            // The rib projection is mesh data. Light both sides of the same stone.
+            Sample neutral = s;
+            neutral.crease = 0.5f;
+            Colour face = stone(st, neutral, 0.30f * (1 - rock));
             return mix(level, face, std::max(rock, s.stone_cover));
         }
         if (st.shape != Shape::Smooth) return mix(level, stone(st, s, 1 - rock), rock);

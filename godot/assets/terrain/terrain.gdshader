@@ -32,14 +32,12 @@ void fragment() {
 		float phase = attrs.w * (attrs.z + 0.5) + 0.25;
 		float distance_to_dark = abs(fract(phase + 0.5) - 0.5);
 		float aa = clamp(0.5 * fwidth(phase), 0.015, 0.24);
-		// The dark beds narrow slightly over the projecting stone.
-		float rib = smoothstep(0.12, 0.80, attrs.y);
-		float width = 0.215 - 0.045 * rib;
+		float width = 0.1925;
 		float light_band = smoothstep(width - aa, width + aa, distance_to_dark);
 		float facing = dot(normalize(world_normal), normalize(vec3(-0.65, 0.75, -0.3)));
 		float highlight = smoothstep(0.45, 0.76, facing);
 		float stone = mix(0.79, 1.03, light_band);
-		k = mix(1.0, stone + 0.085 * rib + 0.10 * highlight, rock);
+		k = mix(1.0, stone + 0.0425 + 0.10 * highlight, rock);
 		base *= vec3(0.98, 1.25, 1.35);
 	} else if (shape < 3.5) {
 		// Broad planes of sunlit stone.
