@@ -223,6 +223,45 @@ TEST_CASE("layered cliff cross-sections have flat recesses and fronts with hard 
     }
 }
 
+TEST_CASE("layered walls mix full ribs with ribs starting or ending partway up the face") {
+    constexpr int width = 32;
+    std::string flat(width, '.'), ribs(width, '1'), low(width, '0');
+    auto in = input({flat, ribs, flat}, {ribs, low, low});
+    auto mesh = build_terrain(in);
+
+    // Measure the depth variation along two horizontal cuts near the foot and rim.
+    // Skip the ends of the wall where the whole profile fades into the border.
+    std::set<float> foot[width], rim[width];
+    for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+        auto [x, h, z] = at(mesh, i);
+        if (x < 1 || x >= width - 1) continue;
+        if (h > 0.1f && h < 0.2f) foot[static_cast<int>(x)].insert(z);
+        if (h > 0.8f && h < 0.9f) rim[static_cast<int>(x)].insert(z);
+    }
+    auto projects = [](const std::set<float>& depths) {
+        return *depths.rbegin() - *depths.begin() > 0.01f;
+    };
+    int full = 0, starts = 0, ends = 0;
+    for (int x = 1; x < width - 1; ++x) {
+        REQUIRE_FALSE(foot[x].empty());
+        REQUIRE_FALSE(rim[x].empty());
+        bool bottom = projects(foot[x]), top = projects(rim[x]);
+        CHECK((bottom || top));
+        if (bottom && top) ++full;
+        else if (top) ++starts;
+        else if (bottom) ++ends;
+    }
+    CHECK(full > starts + ends);
+    CHECK(starts > 0);
+    CHECK(ends > 0);
+
+    in.x0 = -8;
+    in.y0 = 5;
+    in.origin[0] = 8;
+    in.origin[2] = -5;
+    CHECK(build_terrain(in).attributes == mesh.attributes);
+}
+
 TEST_CASE("each layered face spans the same band pattern regardless of its solved drop") {
     auto in = input({"...", "111", "..."}, {"111", "000", "000"});
     for (float drop : {0.5f, 1.f, 2.f}) {

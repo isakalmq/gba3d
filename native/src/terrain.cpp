@@ -147,14 +147,31 @@ private:
     struct Rib {
         static constexpr int Steps = 12;
         static constexpr int Ramp = 2;
-        int left, right;
-        explicit Rib(int id)
-            : left(lattice(id, 7, 11) < -0.2f ? 3 : 2),
-              right(Steps - (lattice(id, 2, 5) > 0.2f ? 3 : 2)) {}
-        float projection(float u) const {
-            return clamp01(std::min(u - left, right - u) / Ramp);
+        int id, row, left, right;
+        Rib(int id, int row) : id(id), row(row) {
+            // Shift by a whole column so the angled sides still meet flat faces.
+            int shift = static_cast<int>(std::round(lattice(id, row, 17)));
+            left = (lattice(id, 7, 11) < -0.2f ? 3 : 2) + shift;
+            right = Steps - (lattice(id, 2, 5) > 0.2f ? 3 : 2) + shift;
+        }
+        float projection(float u, float height) const {
+            float profile = clamp01(std::min(u - left, right - u) / Ramp);
+            // Most ribs span the face. The others run into the wall over a
+            // short bevel, at the same relative height on tall and short drops.
+            float extent = lattice(id, row, 19);
+            if (std::abs(extent) < 0.75f) return profile;
+            float end = 0.5f + 0.17f * lattice(id, row, 23);
+            float distance = extent > 0 ? height - end : end - height;
+            return profile * clamp01(0.5f + distance / 0.24f);
         }
     };
+
+    // Use the same world-space rib for surface samples and hard edges.
+    Rib wall_rib(int x, int y, bool along_x, int ribs, int i) const {
+        int tx = x + in_.x0 + static_cast<int>(in_.origin[0]);
+        int tz = y + in_.y0 + static_cast<int>(in_.origin[2]);
+        return along_x ? Rib(tx * ribs + i, tz) : Rib(tz * ribs + i, tx);
+    }
 
     /// Whether the side between neighbouring tiles (ax, ay) and (bx, by) parts two rocks the
     /// game draws apart (TerrainTile::rock_edges, marked on either tile).
@@ -449,15 +466,14 @@ private:
                 // Align all four breaks in the profile with mesh columns.
                 // Vary the width and depth per rib, never across its flat face.
                 int ribs = ribs_per_tile(st);
-                auto rib = [&](int tile, float along) {
+                auto relief_at = [&](bool along_x, float along) {
                     float phase = along * ribs;
                     int i = static_cast<int>(phase);
-                    int id = tile * ribs + i;
-                    float depth = noise(id, wh * 0.91f, 13);
-                    return Rib(id).projection((phase - i) * Rib::Steps) * (1.20f + 0.38f * depth);
+                    Rib rib = wall_rib(x, y, along_x, ribs, i);
+                    float depth = noise(rib.id, wh * 0.91f, 13);
+                    return rib.projection((phase - i) * Rib::Steps, s.face_height) * (1.20f + 0.38f * depth);
                 };
-                float relief = dz * dz * rib(x + in_.x0 + static_cast<int>(in_.origin[0]), u) +
-                               dx * dx * rib(y + in_.y0 + static_cast<int>(in_.origin[2]), v);
+                float relief = dz * dz * relief_at(true, u) + dx * dx * relief_at(false, v);
                 push = a * (relief - 0.14f);
                 s.rim = std::max(s.rim, clamp01(relief) * s.slope);
                 s.crease = 1 - clamp01(relief) * s.slope;
@@ -581,11 +597,10 @@ private:
         if (along_x == along_z) return {};
 
         RibEdges edges{along_x, std::vector<uint32_t>(n)};
-        int start = along_x ? x + in_.x0 + static_cast<int>(in_.origin[0]) : y + in_.y0 + static_cast<int>(in_.origin[2]);
         int ribs = ribs_per_tile(style(t));
         int stride = n / (ribs * Rib::Steps);
         for (int i = 0; i < ribs; ++i) {
-            Rib rib(start * ribs + i);
+            Rib rib = wall_rib(x, y, along_x, ribs, i);
             for (int step : {rib.left, rib.left + Rib::Ramp, rib.right - Rib::Ramp, rib.right}) {
                 int k = (i * Rib::Steps + step) * stride;
                 edges.starts[k] = static_cast<uint32_t>(out_.vertex_count());
