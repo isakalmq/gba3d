@@ -82,6 +82,19 @@ Heights Heights::parse(std::string_view text) {
         read_rows(v.at("style_rows"), m.styles, "style_rows");
         for (const auto& c : v.at("ground_colors")) m.ground_colours.push_back(colour(c.get<std::string>()));
         read_rows(v.at("ground_rows"), m.ground, "ground_rows");
+        if (v.contains("rock_rows") != v.contains("rock_water_rows"))
+            throw std::runtime_error(name + ": rock coverage and water levels must be supplied together");
+        if (v.contains("rock_rows")) {
+            read_rows(v.at("rock_rows"), m.rocks, "rock_rows");
+            read_rows(v.at("rock_water_rows"), m.rock_water, "rock_water_rows");
+            for (size_t i = 0; i < m.rocks.size(); ++i) {
+                auto r = m.rocks[i];
+                if (r && (!(r & RockInSea) || r > (RockInSea | RockEdges)))
+                    throw std::runtime_error(name + ": invalid rock flags");
+                if (r && m.rock_water[i] >= m.heights[i])
+                    throw std::runtime_error(name + ": sea rock must rise above its water");
+            }
+        }
         if (v.contains("ground_class_rows")) {
             const auto& rs = v.at("ground_class_rows");
             if (static_cast<int>(rs.size()) != 2 * m.height) throw std::runtime_error(name + ": wrong number of ground_class_rows");
@@ -152,6 +165,17 @@ std::optional<int> Heights::style_at(const std::string& name, int x, int y) cons
     auto r = resolve(name, x, y);
     if (!r) return std::nullopt;
     return r->map->style(r->x, r->y);
+}
+
+int Heights::rock_at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    return r ? r->map->rock(r->x, r->y) : 0;
+}
+
+std::optional<int> Heights::rock_water_at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    if (!r || !r->map->rock(r->x, r->y)) return std::nullopt;
+    return r->map->rock_water[static_cast<size_t>(r->y) * r->map->width + r->x] + r->shift;
 }
 
 std::optional<Colour> Heights::ground_at(const std::string& name, int x, int y) const {

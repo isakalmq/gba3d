@@ -14,6 +14,8 @@ planter.py    two planted troughs (General 0x007)            -> godot/assets/ove
 hedge.py      Petalburg’s clipped garden hedge              -> godot/assets/overworld/hedge.glb
 fence.py      Verdanturf’s white fence, six joining pieces    -> godot/assets/overworld/fence.glb
 sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
+sea_rock.py   the grey rock in the sea, a 2x2 block (0x150 0x151 / 0x158 0x159 and its variants)
+                                                             -> godot/assets/overworld/sea_rock.glb
 gym.py        town gym and sign (--variant gym|gym_sign)    -> godot/assets/overworld/gym.glb, gym_sign.glb
 birch_lab.py  Professor Birch's lab, Littleroot's 7x5 block  -> godot/assets/littleroot/birch_lab.glb
 poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 blocks (--variant pokemon_center|poke_mart)
@@ -95,6 +97,7 @@ buildings. Room files can stage an outdoor preview.
 | `hedge` | one connected piece per blocked garden hedge tile | the tile’s centre |
 | `fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
+| `sea_rock` | one per 2x2 rock block in the sea, where its four tiles meet; its tiles are drawn as water (`ground: "water"`); any turn, size 0.91-1.09, height varied independently by up to 21% | the block's middle, at the water's surface |
 | `gym` | all eight 6×5 gym blocks, door in column four of the bottom row | (3, 3) from the top left, half a tile west of the door centre |
 | `gym_sign` | separate 1×2 sign pattern, even where it overlaps the gym’s southeast corner in Lavaridge | centre of the bottom tile, on the sign event |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
@@ -104,7 +107,7 @@ buildings. Room files can stage an outdoor preview.
 | `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
-The props (tree, flowers, planter, sign, gym_sign, lamppost) are drawn as one MultiMesh per model, made from the first
+The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
 per material), with a strict triangle budget, since hundreds of trees are drawn at once.
 The ledge kit is one GLB with a mesh per piece, named after its `LedgeShape`; World3D asks
@@ -122,6 +125,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | hedge | 488–566 per piece, 3,128 across six meshes | 4 per piece | none |
 | fence | 508 straight, end or single, 776 corner, 1,016 tee, 1,256 cross | 3 per piece | none |
 | sign | at most 1,500 | 6 | none |
+| sea_rock | at most 1,200 | 5 | a 4x64 px fade for the darker water round it (alpha blended, like the ledges' shadow) |
 | petalburg_house | 11,088 | 12 | none |
 | petalburg_house_wide | 13,332 | 12 | none |
 | gym | 10,922 | 11 | none |

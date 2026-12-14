@@ -296,6 +296,195 @@ class RoleTableTests(unittest.TestCase):
         self.assertIsNone(g.roles[g.at(1, 1)])              # grass: "" in the tileset table is unknown
         self.assertEqual(g.sources[g.at(1, 1)], "tileset")
 
+    def test_a_rock_of_four_pieces_is_raised_as_one(self):
+        # a sea with a 2x2 rock (ids 0x10-0x13, blocked) and no land; the solver
+        # raises the whole rock a step and holds the water around it level
+        import rom as R
+        rows = ["~~~~~~", "~ab~~~", "~cd~~~", "~~~~~~"]
+        ids = {"~": 0x01, "a": 0x10, "b": 0x11, "c": 0x12, "d": 0x13}
+        blocks = [ids[ch] | ((0 if ch == "~" else 1) << 10) for row in rows for ch in row]
+
+        class Maps:
+            class data:
+                behavior_names, tile_classes, surfable = {}, {}, set()
+
+                @staticmethod
+                def tileset_name(addr):
+                    return "gTileset_T"
+
+            @staticmethod
+            def classify(m, x, y):
+                return R.BLOCKED if m.collision(x, y) else R.SURFABLE
+        m = R.StaticMap(0, 0, "SEA", "", 0, 0, 6, 4, blocks, [0] * 24, 1, 2)
+        table = {"behaviors": {}, "tilesets": {"gTileset_T": {"0x010": "corner_out_se"}},
+                 "rocks": [{"pieces": {"gTileset_T": "10-13"}}]}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            g = H.RoleTable(p).grid(Maps, m)
+        self.assertEqual(g.roles[g.at(1, 1)], "lip_n+lip_w")
+        self.assertEqual(g.sources[g.at(2, 2)], "rock")
+        shores = [t for t in H.build_terms(g) if t.kind == "rock.shore"]
+        self.assertEqual(len(shores), 8)
+        self.assertTrue(all(t.lo == t.hi and abs(t.lo) == 2 for t in shores))
+        self.assertEqual(g.blocks, [[g.at(1, 1), g.at(2, 1), g.at(1, 2), g.at(2, 2)]])
+        r = H.solve(g)
+        self.assertEqual(r.rows(), ["000000", "022000", "022000", "000000"])
+        self.assertEqual(kinds(r), [])
+
+        # An explicit override withdraws the formation from solver and export.
+        table["maps"] = {"SEA": {"tiles": {"1,1": "flat"}}}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            override = H.RoleTable(p).grid(Maps, m)
+        self.assertEqual(override.blocks, [])
+        self.assertEqual(override.sources[override.at(1, 1)], "tile")
+
+    def test_enclosed_outline_is_a_ridge_even_on_a_map_filled_with_rock(self):
+        import patterns as P
+
+        pieces = {(2, 2): "corner_out_se", (3, 2): "corner_out_sw",
+                  (2, 3): "corner_out_ne", (3, 3): "corner_out_nw"}
+        outlines = {(0, x, y): P.open_sides(pieces.get((x, y))) for x in range(6) for y in range(6)}
+        f, = P.formations(P.MapEdges([(6, 6)], []), outlines, lambda t: False, set())
+        self.assertEqual(len(f.groups), 1)
+        self.assertEqual({t for t, tier in f.tiers.items() if tier}, set(pieces))
+        r = H.solve(H.Grid(6, 6, [f.roles[t] for t in f.groups[0]], [False] * 36))
+        self.assertEqual(r.height(2, 2) - r.height(1, 2), 2)
+
+    def test_nested_rings_are_identical_when_split_across_an_offset_connection(self):
+        import patterns as P
+        # A 7x7 formation with four concentric outlines. The seam runs
+        # between the summit and the third tier, one row lower on map B.
+        def tier(x, y):
+            return min(x, y, 6 - x, 6 - y)
+
+        def tile(x, y):
+            return (0, x, y) if x < 4 else (1, x - 4, y + 1)
+
+        outlines = {tile(x, y): {d for d, (dx, dy) in P.SIDES.items()
+                                 if tier(x, y) == tier(x + dx, y + dy)}
+                    for x in range(7) for y in range(7)}
+        edges = P.MapEdges([(4, 7), (3, 8)], [H.Seam(0, 3, y, 1, 0, y + 1, H.E) for y in range(7)])
+        forms = P.formations(edges, outlines, lambda t: True, set())
+        for x in range(7):
+            for y in range(7):
+                i, a, b = tile(x, y)
+                self.assertEqual(forms[i].tiers[a, b], tier(x, y))
+                self.assertEqual(forms[i].cuts[a, b], 0)
+        self.assertIn("lip_e", forms[0].roles[3, 3])
+        self.assertNotIn("lip_w", forms[1].roles[0, 4])
+
+    def test_water_comes_from_solved_shore_even_when_a_slice_has_no_water(self):
+        import patterns as P
+        from types import SimpleNamespace
+        a, b = grid("~."), grid(".")
+        a.formation.tiers[1, 0] = b.formation.tiers[0, 0] = 0
+        edges = P.MapEdges([(2, 1), (1, 1)], [H.Seam(0, 1, 0, 1, 0, 0, H.E)])
+        results = [SimpleNamespace(grid=a, height=lambda x, y: [5, 12][x]),
+                   SimpleNamespace(grid=b, height=lambda x, y: 10)]
+        self.assertEqual(P.water_levels(results, edges, {(0, 1): 2, (1, 0): -2}),
+                         [{(1, 0): 5}, {(0, 0): 3}])
+
+    def test_a_rock_of_any_size_with_water_all_round_is_raised_whole(self):
+        # a 3x3 rock (ids 0x10-0x18, its middle walkable) and a grey rock (0x20) touching it,
+        # which counts as water; the same rock beside a beach ('.') stays as its tiles say
+        import rom as R
+        rows = ["~~~~~~~~~~~", "~abc~~~abc.", "~def~~~def.", "~ghiz~~ghi.", "~~~~~~~~~~~"]
+        ids = {"~": 0x01, ".": 0x02, "z": 0x20, **{ch: 0x10 + i for i, ch in enumerate("abcdefghi")}}
+        walk = set("~.e")
+        blocks = [ids[ch] | ((0 if ch in walk else 1) << 10) for row in rows for ch in row]
+
+        class Maps:
+            class data:
+                behavior_names, tile_classes, surfable = {}, {}, set()
+
+                @staticmethod
+                def tileset_name(addr):
+                    return "gTileset_T"
+
+            @staticmethod
+            def classify(m, x, y):
+                ch = rows[y][x]
+                return R.SURFABLE if ch == "~" else R.BLOCKED if m.collision(x, y) else R.WALKABLE
+        m = R.StaticMap(0, 0, "SEA", "", 0, 0, 11, 5, blocks, [0] * 55, 1, 2)
+        table = {"behaviors": {}, "tilesets": {"gTileset_T": {"0x010": "corner_out_se"}},
+                 "rocks": [{"pieces": {"gTileset_T": "10 11 12 13 14 15 16 17 18"}, "water": {"gTileset_T": "20"}}]}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            g = H.RoleTable(p).grid(Maps, m)
+        self.assertEqual(g.roles[g.at(1, 1)], "lip_n+lip_w")
+        self.assertEqual(g.roles[g.at(2, 1)], "lip_n")
+        self.assertEqual(g.roles[g.at(2, 2)], "flat")
+        self.assertEqual(g.roles[g.at(3, 3)], "lip_s+lip_e")
+        self.assertEqual(g.sources[g.at(2, 2)], "rock")
+        self.assertEqual(g.roles[g.at(7, 1)], "corner_out_se")     # the one by the beach keeps its tileset role
+        self.assertEqual(len(g.blocks), 1)
+        r = H.solve(g)
+        for y in (1, 2, 3):                                         # a step up, all of it
+            self.assertEqual(r.rows()[y][:5], "02220")
+        self.assertEqual(r.rows()[0], "0" * 11)
+
+    def test_a_rock_is_one_height_and_rocks_side_by_side_stay_apart(self):
+        # a 5x5 rock in the sea (0x10, no outline role: it goes on every way) with shallow
+        # water (behaviour 7, walkable) along its south side; two 2x2 rocks side by side
+        # (outer corners 0x20-0x23, each with its edge toward the other), the second cut by
+        # the map's east edge; and a 2x2 rock touching the first corner to corner
+        import rom as R
+        rows = ["~~~~~~~~~~~", "~rrrrr~abab", "~rrrrr~cdcd", "~rrrrr~~~~~", "~rrrrr~~~~~", "~rrrrr~~~~~",
+                "ssssssab~~~", "~~~~~~cd~~~"]
+        walk = set("~s")
+        ids = {"r": 0x10, "a": 0x20, "b": 0x21, "c": 0x22, "d": 0x23, "s": 0x02, "~": 0x01}
+        blocks = [ids[ch] | ((0 if ch in walk else 1) << 10) for row in rows for ch in row]
+        behaviors = [7 if ch == "s" else 0 for row in rows for ch in row]
+
+        class Maps:
+            class data:
+                behavior_names, tile_classes, surfable = {7: "MB_SHALLOW_WATER"}, {}, set()
+
+                @staticmethod
+                def tileset_name(addr):
+                    return "gTileset_T"
+
+            @staticmethod
+            def classify(m, x, y):
+                ch = rows[y][x]
+                return R.SURFABLE if ch == "~" else R.WALKABLE if ch == "s" else R.BLOCKED
+        m = R.StaticMap(0, 0, "SEA", "", 0, 0, 11, 8, blocks, behaviors, 1, 2)
+        table = {"behaviors": {}, "tilesets": {"gTileset_T": {"0x020": "corner_out_se", "0x021": "corner_out_sw"}},
+                 "rocks": [{"pieces": {"gTileset_T": "10 20-23"}, "water_behaviors": ["MB_SHALLOW_WATER"],
+                            "roles": {"gTileset_T": {"0x022": "corner_out_ne", "0x023": "corner_out_nw"}}}]}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            rt = H.RoleTable(p)
+            g = rt.grid(Maps, m)
+            groups = g.blocks
+        self.assertEqual(sorted(len(grp) for grp in groups), [4, 4, 4, 25])
+        self.assertEqual(g.roles[g.at(1, 1)], "lip_n+lip_w")
+        self.assertEqual(g.roles[g.at(2, 2)], "flat")             # the middle: level with its edge
+        self.assertEqual(g.roles[g.at(8, 1)], "lip_n+lip_e")      # its edge toward the rock beside it
+        self.assertEqual(g.roles[g.at(9, 1)], "lip_n+lip_w")
+        self.assertEqual(g.roles[g.at(10, 2)], "lip_s+lip_e")     # a lip at the map's edge too
+        self.assertEqual(len(g.blocks), 4)
+        r = H.solve(g)
+        self.assertEqual([row[:7] for row in r.rows()[1:6]], ["0222220"] * 5)
+        self.assertEqual([row[7:] for row in r.rows()[1:3]], ["2222", "2222"])
+        self.assertEqual([row[6:8] for row in r.rows()[6:8]], ["22", "22"])
+
+    def test_the_water_around_a_row_of_rocks_is_one_sea(self):
+        # rocks touching corner to corner wall off a pool; the ground around each rock is
+        # tied level, so the pool can't float to a level of its own
+        legend = {**LEGEND, "o": (None, False), "~": ("water", True)}
+        g = H.Grid.from_rows(["~~~~~", "~~~~~", "~~~~~"], legend)
+        g.roles[g.at(2, 1)] = "lip_n+lip_e+lip_s+lip_w"
+        g.blocks = [[g.at(2, 1)]]
+        terms = H.pattern_level_terms(g)
+        self.assertEqual(len(terms), 7)                  # its ring of eight, tied to the first
+        self.assertTrue(all(t.lo == t.hi == 0 and t.kind == "pattern.level" for t in terms))
+
     def test_unknown_role_is_an_error(self):
         with self.assertRaises(ValueError):
             H.role_claims("face_q")
@@ -313,6 +502,34 @@ def seams_between(a, b, d, ga, gb):
 
 
 class SeamTests(unittest.TestCase):
+    def test_only_matching_water_cells_continue_over_a_seam(self):
+        a, b = grid(".."), grid("..")
+        a.water_cells = {0: (0, 0, 0), 1: (0, 1, 0)}
+        b.water_cells = {0: (0, 0, 1), 1: (1, 1, 1)}
+        terms = H.seam_terms([a, b], seams_between(0, 1, H.S, a, b))
+        self.assertEqual([t.kind for _, t in terms], ["water.level", "flat"])
+
+    def test_a_map_edge_is_a_lip_only_where_the_other_map_has_water(self):
+        a, b = grid("nn"), grid(".~")
+        a.sources = ["rock", "rock"]
+        a.roles = ["lip_s", "lip_s"]
+        b.wet_border = {1}
+        terms = H.seam_terms([a, b], seams_between(0, 1, H.S, a, b))
+        self.assertEqual([t.kind for s, t in terms if s.ax == 0], ["flat"])
+        self.assertIn("lip", [t.kind for s, t in terms if s.ax == 1])
+
+    def test_one_outcrop_crossing_a_connection(self):
+        a, b = grid("~~", "~n", "~~"), grid("~~", "n~", "~~")
+        for g, i in [(a, 3), (b, 2)]:
+            g.sources = ["surfable"] * 6
+            g.sources[i] = "rock"
+            g.roles[i] = "lip_n+lip_s+lip_w+lip_e"
+        (ra, rb), shifts, bends = H.solve_joined([a, b], seams_between(0, 1, H.E, a, b))
+        self.assertEqual(bends, [])
+        self.assertEqual(ra.height(1, 1), rb.height(0, 1) + shifts[0, 1])
+        self.assertEqual(ra.height(1, 1), 2)
+
+
     def test_a_face_rises_onto_the_next_map(self):
         # the south face on the lower map's top row lifts the map above it a step
         top, bottom = grid("...", "..."), grid("^^^", "...")

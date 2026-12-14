@@ -72,6 +72,14 @@
    ]
   },
   {
+   "type": "sea_rock",
+   "primary": "gTileset_General",
+   "rows": [
+    "150|152|154|15a|162|164|168 151|153|155|15b|163|165|169",
+    "158|15c|16a|16c 159|15d|16b|16d"
+   ]
+  },
+  {
    "type": "stairs",
    "primary": "gTileset_General",
    "rows": [
@@ -1198,24 +1206,6 @@
    "0x148": "fence",
    "0x149": "fence",
    "0x14a": "fence",
-   "0x150": "unknown",
-   "0x151": "unknown",
-   "0x152": "unknown",
-   "0x153": "unknown",
-   "0x158": "unknown",
-   "0x159": "unknown",
-   "0x15a": "unknown",
-   "0x15b": "unknown",
-   "0x162": "unknown",
-   "0x163": "unknown",
-   "0x164": "unknown",
-   "0x165": "unknown",
-   "0x168": "unknown",
-   "0x169": "unknown",
-   "0x16a": "unknown",
-   "0x16b": "unknown",
-   "0x16c": "unknown",
-   "0x16d": "unknown",
    "0x170": "unknown",
    "0x178": "unknown",
    "0x179": "unknown",
@@ -1765,8 +1755,6 @@
    "0x3fd": "unknown.plant"
   },
   "gTileset_Mossdeep": {
-   "0x202": "unknown",
-   "0x203": "unknown",
    "0x207": "unknown",
    "0x213": "unknown",
    "0x215": "unknown",
@@ -1859,8 +1847,6 @@
    "0x338": "unknown",
    "0x339": "unknown",
    "0x33a": "unknown",
-   "0x33b": "unknown",
-   "0x33d": "unknown",
    "0x340": "unknown",
    "0x341": "unknown",
    "0x342": "unknown",

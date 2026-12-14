@@ -245,7 +245,7 @@ TEST_CASE("the tile table gives behaviors their classes by the game's names") {
 
 TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
     const ObjectMap& objects = ObjectMap::of(bpee());
-    for (const char* t : {"tree", "flowers", "planter", "sign", "stairs", "fence", "hedge", "gym", "gym_sign", "house.littleroot",
+    for (const char* t : {"tree", "flowers", "planter", "sign", "sea_rock", "stairs", "fence", "hedge", "gym", "gym_sign", "house.littleroot",
                           "lab.birch", "house.oldale", "house.petalburg", "house.petalburg.wide",
                           "pokemon_center", "poke_mart"}) {
         CAPTURE(t);
@@ -290,6 +290,39 @@ TEST_CASE("objects are found by their whole block of metatiles; a part alone is 
     // the tiles the Pokémon Center covers aren't objects of their own
     for (const auto& o : found) CHECK_FALSE((o.x < 4 && o.y < 4 && &o != pc));
     CHECK(*objects.part(g, gen3::MapOffset + 1, gen3::MapOffset + 1) == "pokemon_center");
+}
+
+TEST_CASE("a grey rock in the sea is one object of its 2x2 block, standing in water") {
+    // the plain block, and the one against a cliff on its right (General 0x150-0x16D)
+    MapGrid g = metatile_grid({
+        "150 151 001 150 165",
+        "158 159 001 158 16d",
+    });
+    const ObjectMap& objects = ObjectMap::of(bpee());
+    auto found = objects.find(g, "TEST");
+    for (int x : {0, 3}) {
+        CAPTURE(x);
+        auto* rock = object_at(found, x, 0);
+        REQUIRE(rock);
+        CHECK(rock->type == "sea_rock");
+        CHECK((rock->width == 2 && rock->height == 2 && !rock->fragment));
+    }
+    const ObjectType* type = objects.type("sea_rock");
+    REQUIRE(type->model);
+    CHECK(type->model->height_jitter > 0);
+    CHECK(objects.type("tree")->model->height_jitter == 0);
+    CHECK(type->ground == ObjectType::Ground::Water);
+    CHECK_FALSE(type->ground == ObjectType::Ground::Free);
+    CHECK_FALSE(objects.type("tree")->ground == ObjectType::Ground::Water);
+    // a ground the view can't draw doesn't parse
+    CHECK_NOTHROW(ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "water"}}})", R"({"patterns": []})", 512));
+    CHECK_THROWS(ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "lava"}}})", R"({"patterns": []})", 512));
+}
+
+TEST_CASE("objects: height variation cannot invert a model or split a connected kit") {
+    const auto parse = [](const char* json) { return ObjectMap::parse(json, R"({"patterns": []})", 512); };
+    CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":2}}}})"));
+    CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":0.2,"connected":true}}}})"));
 }
 
 TEST_CASE("objects: Verdanturf fences connect on both axes and leave gaps clear") {

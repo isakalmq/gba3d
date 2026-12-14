@@ -31,6 +31,7 @@ struct ObjectModel {
     /// the bottom row (a building's door), under at_x.
     std::optional<std::pair<int, int>> ground_cell;
     float scale = 1, scale_jitter = 0;   // jitter: up to half of it more or less, per object
+    float height_jitter = 0;             // additional relative variation along the vertical axis
     float nudge = 0;                      // up to half of it left or right, per object
     bool connected = false;              // a kit with pieces chosen by cardinal neighbours
     bool random_turn = false;             // turned at random (round things); else facing south
@@ -40,8 +41,8 @@ struct ObjectModel {
 
 struct ObjectType {
     std::string name, label;
-    /// The terrain shapes the ground under it like rock (a tree on a slope); else it's level.
-    bool free_ground = false;
+    enum class Ground { Level, Free, Water };
+    Ground ground = Ground::Level;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;
     /// How far above its tiles' ground people stand on it, in tiles: halfway up a flight of

@@ -53,6 +53,10 @@ struct GroundClass {
 /// the others can't reach. Cells with no known ground anywhere stay -1.
 void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes);
 
+/// What MapHeights::rocks says of a tile, as bits: part of a rock standing in the sea, and
+/// the sides where it meets another such rock that the game draws apart from it.
+enum RockBits : uint8_t { RockEdgeN = 1, RockEdgeE = 2, RockEdgeS = 4, RockEdgeW = 8, RockEdges = 15, RockInSea = 16 };
+
 struct MapHeights {
     struct Connection {
         Dir direction = Dir::None;   // where the other map lies: South for the game's "down"
@@ -64,6 +68,10 @@ struct MapHeights {
     std::vector<uint8_t> heights;    // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
     std::vector<uint8_t> styles;     // row-major, an index into Heights::styles
     std::vector<uint8_t> ground;     // row-major, an index into ground_colours
+    /// Row-major, bits of RockBits for each tile of a rock standing in the sea (the game gives
+    /// some of its pieces water's behaviour; it is rock all the same). Empty on a map with none.
+    std::vector<uint8_t> rocks;
+    std::vector<uint8_t> rock_water;   // measured water plane, in local half-steps
     /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a
     /// tree's or a flower's tile takes the ground's around it).
     std::vector<Colour> ground_colours;
@@ -78,6 +86,7 @@ struct MapHeights {
     int at(int x, int y) const { return heights[static_cast<size_t>(y) * width + x]; }
     int style(int x, int y) const { return styles[static_cast<size_t>(y) * width + x]; }
     int ground_colour(int x, int y) const { return ground[static_cast<size_t>(y) * width + x]; }
+    int rock(int x, int y) const { return rocks.empty() ? 0 : rocks[static_cast<size_t>(y) * width + x]; }
     /// Quarter (qx, qy)'s ground class, in quarter coordinates (0 .. 2 * width - 1).
     int ground_class(int qx, int qy) const { return ground_classes[static_cast<size_t>(qy) * 2 * width + qx]; }
 };
@@ -104,6 +113,10 @@ public:
     std::optional<int> at(const std::string& map, int x, int y) const;
     /// The terrain style of tile (x, y) (an index into styles), found the same way.
     std::optional<int> style_at(const std::string& map, int x, int y) const;
+    /// Tile (x, y)'s bits of RockBits, found the same way; 0 where no map covers it.
+    int rock_at(const std::string& map, int x, int y) const;
+    /// Water under a formation, shifted into the requesting map's height scale.
+    std::optional<int> rock_water_at(const std::string& map, int x, int y) const;
     /// The ground colour of tile (x, y), found the same way.
     std::optional<Colour> ground_at(const std::string& map, int x, int y) const;
     /// The ground class (an index into ground_classes) of quarter (qx, qy), in quarter

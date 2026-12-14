@@ -1,6 +1,7 @@
 // Solved tile heights (native/data/heights_bpee.json, tools/heights/export.py): looking them
 // up across map connections, and the shipped file against the decomp. No ROM needed.
 #include <set>
+#include <tuple>
 #include <string>
 
 #include "data.hpp"
@@ -26,12 +27,12 @@ const char* Cross = R"({"game_code": "TEST",
   "ground_classes": [{"name": "grass", "color": "#00ff00"}, {"name": "sand", "color": "#ffff00"}],
   "maps": {
   "MID":   {"width": 3, "height": 2, "rows": ["012", "345"], "style_rows": ["000", "011"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["000", "011"],
-              "ground_class_rows": ["000011", "000011", "110000", "110000"], "connections": [
+              "rock_rows": ["0io", "000"], "rock_water_rows": ["000", "000"], "ground_class_rows": ["000011", "000011", "110000", "110000"], "connections": [
               {"direction": "up", "offset": 1, "map": "NORTH"}, {"direction": "down", "offset": -1, "map": "SOUTH"},
               {"direction": "left", "offset": 0, "map": "WEST", "shift": -3}, {"direction": "right", "offset": 1, "map": "EAST"}]},
   "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "connections": []},
   "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "style_rows": ["0000"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["0000"], "connections": []},
-  "WEST":  {"width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": [
+  "WEST":  {"rock_rows": ["gg", "00"], "rock_water_rows": ["11", "00"], "width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": [
               {"direction": "left", "offset": 0, "map": "FAR", "shift": 2}]},
   "FAR":   {"width": 1, "height": 2, "rows": ["x", "y"], "style_rows": ["0", "0"], "ground_colors": ["#000000"], "ground_rows": ["0", "0"], "connections": []},
   "EAST":  {"width": 1, "height": 1, "rows": ["Z"], "style_rows": ["1"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["1"], "connections": []}}})";
@@ -70,6 +71,17 @@ TEST_CASE("heights are read across each connection") {
     CHECK(h.style_at("MID", 2, -1) == 1);   // NORTH's (1, 1)
     CHECK(h.style_at("MID", 1, -1) == 0);   // NORTH's (0, 1)
     CHECK(h.style_at("MID", 3, 0) == std::nullopt);
+    // and the rocks in the sea, where two meet: on MID, and none on a map without rocks or
+    // past every map
+    CHECK(h.rock_at("MID", 1, 0) == (RockInSea | RockEdgeE));
+    CHECK(h.rock_at("MID", 2, 0) == (RockInSea | RockEdgeW));
+    CHECK(h.rock_at("MID", 0, 0) == 0);
+    CHECK_FALSE(h.rock_water_at("MID", 0, 0));
+    CHECK(h.rock_water_at("MID", 1, 0) == 0);
+    CHECK(h.rock_water_at("WEST", 0, 0) == 1);
+    CHECK(h.rock_water_at("MID", -2, 0) == -2);
+    CHECK(h.rock_at("MID", 2, -1) == 0);
+    CHECK(h.rock_at("MID", 3, 0) == 0);
     REQUIRE(h.ground_at("MID", 2, 1));
     CHECK(h.ground_at("MID", 2, 1)->r == 1.f);
     CHECK(h.ground_at("MID", 2, 1)->g == doctest::Approx(0.5f).epsilon(0.01));
@@ -131,6 +143,69 @@ TEST_CASE("unknown ground is filled from the ground around it") {
         std::vector<int> cells = {U, N};
         fill_ground(cells, 2, 1, classes);
         CHECK(cells == std::vector<int>{U, U});
+    }
+}
+
+TEST_CASE("Route 105 keeps the interior ridge above the surrounding shelf and sea") {
+    const auto* m = shipped().map("ROUTE105");
+    REQUIRE(m);
+    // General 073 and 075 face outwards inside 17A and 17C at y=30.
+    CHECK(m->at(32, 30) == m->at(31, 30) + 2);
+    CHECK(m->at(31, 30) == m->at(30, 30) + 2);
+    CHECK(shipped().rock_water_at("ROUTE105", 32, 30) == m->at(30, 30));
+    CHECK(shipped().rock_water_at("ROUTE105", 31, 30) == m->at(30, 30));
+}
+
+TEST_CASE("a third tier rises across the Route 124 to Route 126 connection") {
+    const auto& h = shipped();
+    // The upper outline continues south across the connection at x=75.
+    auto sea = h.rock_water_at("ROUTE124", 75, 79);
+    REQUIRE(sea);
+    CHECK(h.at("ROUTE124", 75, 79) == *sea + 4);
+    CHECK(h.at("ROUTE124", 75, 80) == *sea + 6);
+    CHECK(h.rock_water_at("ROUTE124", 75, 80) == sea);
+    CHECK((h.rock_at("ROUTE124", 75, 79) & RockEdgeS) == 0);
+    CHECK((h.rock_at("ROUTE126", 75, 0) & RockEdgeN) == 0);
+}
+
+TEST_CASE("a sea rock requires a matching water plane below its surface") {
+    std::string input = Cross;
+    auto key = input.find("rock_water_rows");
+    REQUIRE(key != std::string::npos);
+    SUBCASE("missing levels") { input.replace(key, 1, "x"); }
+    SUBCASE("submerged rock") { input.replace(input.find("000", key), 3, "010"); }
+    CHECK_THROWS(Heights::parse(input));
+}
+
+TEST_CASE("adjoining sea rock shelves share a waterline even across cuts and map connections") {
+    const auto& h = shipped();
+    for (const auto& [name, m] : h.maps) {
+        if (m.rocks.empty()) continue;
+        for (int y = 0; y < m.height; ++y)
+            for (int x = 0; x < m.width; ++x) {
+                if (!m.rock(x, y)) continue;
+                auto water = h.rock_water_at(name, x, y);
+                REQUIRE(water);
+                CHECK(*water < m.at(x, y));
+                for (auto [dx, dy] : {std::pair{0, 1}, {1, 0}}) {
+                    int neighbour = h.rock_at(name, x + dx, y + dy);
+                    if (!neighbour) continue;
+                    INFO(name << " " << x << "," << y);
+                    CHECK(h.rock_water_at(name, x + dx, y + dy) == water);
+                }
+            }
+    }
+}
+
+TEST_CASE("grey sea rocks rest on one water plane across all four quarters") {
+    for (auto [name, x, y] : {std::tuple{"SLATEPORT_CITY", 3, 57}, {"SLATEPORT_CITY", 37, 57},
+                              {"BATTLE_FRONTIER_OUTSIDE_WEST", 0, 4}, {"SAFARI_ZONE_SOUTHEAST", 32, 5},
+                              {"BATTLE_FRONTIER_OUTSIDE_EAST", 66, 0}}) {
+        INFO(name << " " << x << "," << y);
+        const auto* m = shipped().map(name);
+        REQUIRE(m);
+        for (int j : {0, 1})
+            for (int i : {0, 1}) CHECK(m->at(x + i, y + j) == m->at(x, y));
     }
 }
 

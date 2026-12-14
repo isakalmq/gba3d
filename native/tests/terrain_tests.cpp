@@ -1,6 +1,7 @@
 // The terrain mesh (terrain.cpp) on hand-made tiles: no ROM needed.
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -29,8 +30,8 @@ const std::vector<TerrainStyle>& styles() {
     return s;
 }
 
-/// Tiles from rows: '.' flat, '#' free (blocked), '~' water, '1' a free tile of the second
-/// style; heights per tile in `h` (rows of digits, world units).
+/// Tiles from rows: '.' flat, '#' free (blocked: a tree), 'r' free and bare rock, '~' water,
+/// '1' a free tile of the second style; heights per tile in `h` (rows of digits, world units).
 TerrainInput input(const std::vector<std::string>& kinds, const std::vector<std::string>& h) {
     TerrainInput in;
     in.height = static_cast<int>(kinds.size());
@@ -42,6 +43,7 @@ TerrainInput input(const std::vector<std::string>& kinds, const std::vector<std:
             char k = kinds[y][x];
             t.kind = k == '.' ? TerrainTile::Kind::Flat : k == '~' ? TerrainTile::Kind::Water : TerrainTile::Kind::Free;
             t.style = k == '1' ? 1 : 0;
+            if (k == 'r') t.sea_level = 0;
             t.height = static_cast<float>(h[y][x] - '0');
             t.top = {0.3f, 0.6f, 0.3f};
             in.tiles.push_back(t);
@@ -100,6 +102,371 @@ TEST_CASE("a cliff face rises across its own tile, from the ground below to the 
     for (size_t i = 0; i < m.vertex_count(); i++) lo = std::min(lo, m.positions[i * 3 + 1]), hi = std::max(hi, m.positions[i * 3 + 1]);
     CHECK(lo >= -0.25f);
     CHECK(hi <= 1.25f);
+}
+
+TEST_CASE("sea and land cliffs share the same faceted rock material") {
+    auto mesh = build_terrain(input({"r~#"}, {"101"}));
+    bool sea = false, land = false;
+    for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+        auto [x, y, z] = at(mesh, i);
+        if (x < 1 && y > 0) {
+            CHECK(mesh.attributes[4 * i] == 0);
+            CHECK(mesh.colours[3 * i] > styles()[0].face.r);
+            sea = true;
+        }
+        if (x > 2 && mesh.attributes[4 * i] == 0) land = true;
+    }
+    CHECK(sea);
+    CHECK(land);
+}
+
+TEST_CASE("layered, ash and volcanic cliffs keep distinct relief with a shared light stone palette") {
+    auto in = input({"...", "###", "..."}, {"111", "000", "000"});
+    auto palette = styles();
+    in.styles = &palette;
+    std::set<std::vector<float>> profiles;
+    for (auto shape : {TerrainStyle::Shape::Strata, TerrainStyle::Shape::Rounded, TerrainStyle::Shape::Jagged}) {
+        palette[0].shape = shape;
+        auto mesh = build_terrain(in);
+        profiles.insert(mesh.positions);
+        bool has_face = false;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            if (mesh.attributes[4 * i] < 0 || mesh.normals[3 * i + 1] > 0.8f) continue;
+            CHECK(mesh.colours[3 * i] >= palette[0].face.r);
+            has_face = true;
+        }
+        CHECK(has_face);
+        CHECK(mesh.positions == build_terrain(in).positions);
+        for (float h : heights_at(mesh, 1, 1)) CHECK(h == doctest::Approx(1));
+        for (float h : heights_at(mesh, 1, 2)) CHECK(h == doctest::Approx(0));
+    }
+    CHECK(profiles.size() == 3);
+}
+
+TEST_CASE("layered cliff ribs and bands match across tiles and map origins") {
+    auto in = input({"...", "111", "..."}, {"111", "000", "000"});
+    auto palette = styles();
+    auto& strata = palette[1];
+    strata.steepness = 1.05f;
+    strata.bands = 3;
+    in.styles = &palette;
+    auto mesh = build_terrain(in);
+    // Shared vertices must agree in position and in the height used for banding.
+    std::map<P, float> levels;
+    int pairs = 0;
+    float low = 1, high = -1;
+    in.x0 = -8;
+    in.origin[0] = 8;
+    auto shifted = build_terrain(in);
+    REQUIRE(mesh.vertex_count() == shifted.vertex_count());
+    for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+        if (mesh.attributes[4 * i] != static_cast<float>(TerrainStyle::Shape::Strata)) continue;
+        auto [x, h, z] = at(mesh, i);
+        float level = mesh.attributes[4 * i + 3];
+        CHECK(level == doctest::Approx(h));
+        CHECK(shifted.attributes[4 * i + 3] == doctest::Approx(level).scale(1));
+        CHECK(std::get<2>(at(shifted, i)) == doctest::Approx(z));
+        if (h > 0 && h < 1 && (x == 1 || x == 2)) {
+            auto [entry, added] = levels.emplace(at(mesh, i), level);
+            if (!added) {
+                CHECK(entry->second == level);
+                ++pairs;
+            }
+        }
+        if (std::abs(h - 0.5f) < 0.001f) {
+            low = std::min(low, z);
+            high = std::max(high, z);
+        }
+    }
+    CHECK(pairs == static_cast<int>(levels.size()));
+    CHECK(pairs >= 2 * strata.bands);
+    CHECK(high - low > 0.1f);
+}
+
+TEST_CASE("layered cliff cross-sections have flat recesses and fronts with hard angled sides") {
+    for (bool along_x : {true, false}) {
+        CAPTURE(along_x);
+        auto in = along_x ? input({"...", "111", "..."}, {"111", "000", "000"})
+                          : input({".1.", ".1.", ".1."}, {"100", "100", "100"});
+        auto mesh = build_terrain(in);
+        // Trace the middle tile halfway up the wall, keeping both normals at each break.
+        std::map<float, float> depth;
+        std::map<float, std::set<float>> normals;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, h, z] = at(mesh, i);
+            float along = along_x ? x : z;
+            if (along < 1 || along > 2 || std::abs(h - 0.5f) > 1e-4f) continue;
+            depth[along] = along_x ? z : x;
+            normals[along].insert(mesh.normals[3 * i + (along_x ? 0 : 2)]);
+        }
+        REQUIRE(depth.size() > 1);
+        std::vector<int> runs;
+        float last_slope = 0;
+        auto prev = depth.begin();
+        for (auto it = std::next(prev); it != depth.end(); ++it) {
+            float delta = it->second - prev->second;
+            int direction = std::abs(delta) < 1e-4f ? 0 : (delta > 0 ? 1 : -1);
+            float slope = delta / (it->first - prev->first);
+            if (runs.empty()) {
+                runs.push_back(direction);
+            } else if (direction != runs.back()) {
+                const auto& ns = normals.at(prev->first);
+                CHECK(*ns.rbegin() - *ns.begin() > 0.1f);
+                runs.push_back(direction);
+            } else {
+                CHECK(std::abs(slope - last_slope) < 1e-4f);
+            }
+            last_slope = slope;
+            prev = it;
+        }
+        CHECK(runs == std::vector<int>{0, 1, 0, -1, 0});
+    }
+}
+
+TEST_CASE("layered walls have short ribs and wider ribs that narrow on just one side") {
+    constexpr int width = 32;
+    std::string flat(width, '.'), ribs(width, '1'), low(width, '0');
+    auto in = input({flat, ribs, flat}, {ribs, low, low});
+    auto mesh = build_terrain(in);
+
+    // Trace horizontal cuts near the foot, middle and rim of each ridge.
+    // Skip the ends of the wall where the whole profile fades into the border.
+    using Cut = std::map<float, float>;
+    Cut foot[width], middle[width], rim[width];
+    for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+        auto [x, h, z] = at(mesh, i);
+        if (x < 1 || x >= width - 1) continue;
+        if (h > 0.1f && h < 0.2f) foot[static_cast<int>(x)][x] = z;
+        if (std::abs(h - 0.5f) < 1e-4f) middle[static_cast<int>(x)][x] = z;
+        if (h > 0.8f && h < 0.9f) rim[static_cast<int>(x)][x] = z;
+    }
+    // A side extension must share the flat front all the way to its outer edge.
+    auto front = [](const Cut& cut) {
+        float back = cut.begin()->second;
+        std::set<float> face;
+        for (auto [x, z] : cut)
+            if (z > back + 0.01f) face.insert(x);
+        if (!face.empty()) {
+            float depth = cut.at(*face.begin());
+            for (auto [x, z] : cut)
+                if (x >= *face.begin() && x <= *face.rbegin()) CHECK(z == doctest::Approx(depth));
+        }
+        return face;
+    };
+    int full = 0, starts = 0, ends = 0, wider_top = 0, wider_bottom = 0;
+    int diagonal_left = 0, diagonal_right = 0;
+    float previous_right = 0, closest = 2, widest = 0;
+    for (int x = 1; x < width - 1; ++x) {
+        REQUIRE_FALSE(foot[x].empty());
+        REQUIRE_FALSE(rim[x].empty());
+        auto bottom = front(foot[x]), top = front(rim[x]);
+        // Combine both cuts so an early ending cannot masquerade as a wide gap.
+        auto footprint = bottom;
+        footprint.insert(top.begin(), top.end());
+        REQUIRE_FALSE(footprint.empty());
+        if (x > 1) {
+            float gap = *footprint.begin() - previous_right;
+            closest = std::min(closest, gap);
+            widest = std::max(widest, gap);
+        }
+        previous_right = *footprint.rbegin();
+        if (bottom.empty()) ++starts;
+        else if (top.empty()) ++ends;
+        else {
+            ++full;
+            if (bottom == top) continue;
+            bool left_moves = *bottom.begin() != *top.begin();
+            bool right_moves = *bottom.rbegin() != *top.rbegin();
+            CHECK(left_moves != right_moves);
+            if (bottom.size() > top.size()) ++wider_bottom;
+            else if (bottom.size() < top.size()) ++wider_top;
+            else {
+                // A diagonal moves the same columns continuously. Both edges
+                // should pass through their midpoints halfway up the wall.
+                REQUIRE_FALSE(middle[x].empty());
+                auto mid = front(middle[x]);
+                REQUIRE(mid.size() == bottom.size());
+                CHECK(*mid.begin() == doctest::Approx((*bottom.begin() + *top.begin()) / 2));
+                CHECK(*mid.rbegin() == doctest::Approx((*bottom.rbegin() + *top.rbegin()) / 2));
+                if (left_moves) ++diagonal_left;
+                else ++diagonal_right;
+            }
+        }
+    }
+    CHECK(closest > 0);
+    CHECK(closest < 0.4f);
+    CHECK(widest > 0.9f);
+    CHECK(full > starts + ends);
+    CHECK(starts > 0);
+    CHECK(ends > 0);
+    CHECK(wider_bottom > 0);
+    CHECK(wider_top > 0);
+    CHECK(diagonal_left > 0);
+    CHECK(diagonal_right > 0);
+
+    in.x0 = -8;
+    in.y0 = 5;
+    in.origin[0] = 8;
+    in.origin[2] = -5;
+    CHECK(build_terrain(in).attributes == mesh.attributes);
+}
+
+TEST_CASE("each layered face spans the same band pattern regardless of its solved drop") {
+    auto in = input({"...", "111", "..."}, {"111", "000", "000"});
+    for (float drop : {0.5f, 1.f, 2.f}) {
+        for (int i = 0; i < 3; ++i) in.tiles[i].height = drop;
+        auto mesh = build_terrain(in);
+        std::set<float> levels;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            if (mesh.attributes[4 * i] != static_cast<float>(TerrainStyle::Shape::Strata)) continue;
+            auto [x, h, z] = at(mesh, i);
+            CHECK(mesh.attributes[4 * i + 2] == 3);
+            float level = mesh.attributes[4 * i + 3];
+            CHECK(level == doctest::Approx(h / drop));
+            levels.insert(level);
+        }
+        REQUIRE(!levels.empty());
+        CHECK(*levels.begin() == 0);
+        CHECK(*levels.rbegin() == 1);
+    }
+}
+
+TEST_CASE("stacked layered cliffs keep stone across the light join") {
+    auto in = input({"...", "111", "111", "..."}, {"222", "111", "000", "000"});
+    in.ground.assign(4 * in.tiles.size(), Colour{0, 0, 0});
+    auto mesh = build_terrain(in);
+    std::set<float> ends;
+    for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+        auto [x, h, z] = at(mesh, i);
+        if (z != 2 || h != 1 || x < 1 || x > 2) continue;
+        ends.insert(mesh.attributes[4 * i + 3]);
+        CHECK(mesh.colours[3 * i] >= styles()[1].face.r);
+    }
+    CHECK(ends == std::set<float>{0, 1});
+}
+
+TEST_CASE("sea rock tapers from a summit to a submerged rounded footprint") {
+    auto in = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
+    auto m = build_terrain(in);
+    auto top = [&](float x, float z) {
+        auto hs = heights_at(m, x, z);
+        REQUIRE(!hs.empty());
+        return *std::max_element(hs.begin(), hs.end());
+    };
+    CHECK(top(2, 2) > 0.7f);
+    CHECK(top(2, 1.5f) < top(2, 2));
+    CHECK(top(1.5f, 1.5f) < top(2, 1.5f));
+    CHECK(top(1, 1) < 0);
+    CHECK(top(1, 2) < 0);
+}
+
+TEST_CASE("a long sea ridge has distinct peaks and slopes that survive a change of map origin") {
+    auto in = input({"rrrrrrrrrrrr", "rrrrrrrrrrrr", "rrrrrrrrrrrr"},
+                    {"111111111111", "222222222222", "111111111111"});
+    auto mesh = build_terrain(in);
+    float low = 3, high = 0, asymmetry = 0;
+    for (int x = 1; x < 12; ++x) {
+        auto peak = heights_at(mesh, x, 1.5f);
+        REQUIRE(!peak.empty());
+        for (auto h : peak) CHECK(h == doctest::Approx(peak.front()));
+        low = std::min(low, peak.front());
+        high = std::max(high, peak.front());
+        float north = heights_at(mesh, x, 0.5f).at(0);
+        float south = heights_at(mesh, x, 2.5f).at(0);
+        asymmetry = std::max(asymmetry, std::abs(north - south));
+    }
+    CHECK(high - low > 0.15f);
+    CHECK(asymmetry > 0.1f);
+    in.x0 = -12;
+    in.origin[0] = 12;
+    auto shifted = build_terrain(in);
+    REQUIRE(mesh.vertex_count() == shifted.vertex_count());
+    for (size_t i = 1; i < mesh.positions.size(); i += 3)
+        CHECK(mesh.positions[i] == doctest::Approx(shifted.positions[i]).epsilon(0.0001).scale(1));
+}
+
+TEST_CASE("the waterline is a closed contour at the actual submerged triangle crossings") {
+    auto in = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
+    in.x0 = -3;
+    in.y0 = 5;
+    auto mesh = build_terrain(in);
+    REQUIRE(!mesh.waterlines.empty());
+    std::map<std::pair<int, int>, int> ends;
+    for (auto line : mesh.waterlines) {
+        for (auto [x, z] : {std::pair{line.x0, line.z0}, {line.x1, line.z1}}) {
+            CHECK(x > -2);
+            CHECK(x < 0);
+            CHECK(z > 6);
+            CHECK(z < 8);
+            ++ends[{std::lround(x * 10000), std::lround(z * 10000)}];
+        }
+    }
+    for (auto& [point, count] : ends) CHECK(count == 2);
+    for (auto& tile : in.tiles) if (tile.sea_level) tile.sea_level = 0.5f;
+    CHECK(build_terrain(in).waterlines.front().x0 != mesh.waterlines.front().x0);
+}
+
+TEST_CASE("small outcrops vary in peak, position and footprint and rebuild identically") {
+    auto in = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
+    std::set<int> heights, footprints;
+    std::set<std::pair<float, float>> summits;
+    for (int origin = 0; origin < 12; ++origin) {
+        in.origin[0] = origin * 5;
+        auto mesh = build_terrain(in);
+        float peak = 0;
+        int exposed = 0;
+        std::pair<float, float> summit;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, h, z] = at(mesh, i);
+            if (h > 0) ++exposed;
+            if (h > peak) peak = h, summit = {x, z};
+        }
+        heights.insert(int(peak * 10));
+        footprints.insert(exposed);
+        summits.insert(summit);
+        CHECK(mesh.positions == build_terrain(in).positions);
+    }
+    CHECK(heights.size() >= 3);
+    CHECK(footprints.size() >= 3);
+    CHECK(summits.size() >= 3);
+}
+
+TEST_CASE("the shoulder reaches the exact elevation of a walkable rock plateau") {
+    auto in = input({"rrr", "r.r", "rrr"}, {"111", "121", "111"});
+    in.tiles[4].sea_level = 0;
+    auto mesh = build_terrain(in);
+    auto hs = heights_at(mesh, 1, 1.5f);
+    REQUIRE(!hs.empty());
+    for (float h : hs) CHECK(h == doctest::Approx(2));
+}
+
+TEST_CASE("ordinary blocked shore keeps its surface even beside water") {
+    auto in = input({"~~~", "~#~", "~~~"}, {"000", "000", "000"});
+    auto hs = heights_at(build_terrain(in), 1, 1);
+    REQUIRE(!hs.empty());
+    CHECK(*std::max_element(hs.begin(), hs.end()) > -0.5f);
+}
+
+TEST_CASE("touching rocks taper to their own waterline independently of neighbouring water levels") {
+    auto in = input({"~~~~~~", "~rrrr~", "~rrrr~", "~~~~~~"}, {"000000", "011110", "011110", "000000"});
+    auto height = [&](float x) {
+        auto hs = heights_at(build_terrain(in), x, 2);
+        REQUIRE(!hs.empty());
+        return *std::max_element(hs.begin(), hs.end());
+    };
+    CHECK(height(3) > 0.7f);
+    for (int y : {1, 2}) in.tiles[y * in.width + 2].rock_edges = RockEdgeE;
+    CHECK(height(3) < 0);
+    CHECK(height(2) > 0.7f);
+    for (auto& t : in.tiles) {
+        if (t.sea_level) {
+            t.sea_level = 2;
+            t.height = 4;
+        }
+    }
+    CHECK(height(3) < 2);
+    CHECK(height(3) > 1.5f);
+    CHECK(height(2) > 3.5f);
 }
 
 TEST_CASE("free tiles that blend share their edges exactly") {

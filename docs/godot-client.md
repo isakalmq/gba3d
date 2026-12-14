@@ -396,9 +396,13 @@ is in the game's `surfable` set. The surface stays at the tile height. The thin
 sides meet the terrain below it.
 
 On a map rebuild, `client/src/shoreline.hpp` measures distance to the nearest
-bank on the widened grid. The single-channel texture has four intervals per
-tile, with samples on tile boundaries. Distance saturates at three tiles.
-Undefined cells beyond the buffer do not count as land.
+bank on the widened grid. Sea rocks contribute line segments where the mesh
+triangles cross the solved water plane, including inside cuts. Other banks
+use the edges of land tiles. Undefined cells beyond the buffer do not count
+as land. The RG8 texture samples eight intervals per tile. Red tracks foam
+distance, green controls the colour transition. Beaches fade over three tiles.
+At steep banks the colour reaches deep blue within a tile, so rock segments
+only need to contribute within that radius.
 
 A second texture holds pond, ocean and total water coverage per metatile.
 The shader divides the filtered style channels by water coverage to keep

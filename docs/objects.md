@@ -23,9 +23,14 @@ holds each type's label and model:
 - **`at`** is where the model's origin stands, in tiles from the footprint's top-left.
 - **`ground`** is the tile whose height it stands on. The default is the bottom row under
   `at`, where a building's door is.
-- **`scale`**, `scale_jitter`, `nudge` and `turn` (`none` or `random`) vary the look per object.
+- **`scale`**, `scale_jitter`, `height_jitter`, `nudge` and `turn` (`none` or `random`) vary the look per object.
+  After uniform scaling, `height_jitter` varies the vertical scale by up to half
+  its value in either direction. A grey sea rock keeps its origin at the waterline
+  while its height varies independently of its footprint. Connected kits must keep
+  both jitter values at zero.
 - **`ground: "free"`** lets the terrain shape the ground under it like rock (trees on a
-  slope). Otherwise the ground stays level.
+  slope). **`ground: "water"`** draws its tiles as the water it stands in (the grey rocks in
+  the sea, `sea_rock`, whose model brings its own foam). Otherwise the ground stays level.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate.
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
