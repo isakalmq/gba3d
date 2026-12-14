@@ -1,6 +1,7 @@
 // The terrain mesh (terrain.cpp) on hand-made tiles: no ROM needed.
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <map>
 #include <set>
 #include <string>
@@ -180,6 +181,46 @@ TEST_CASE("layered cliff ribs and bands match across tiles and map origins") {
     CHECK(pairs == static_cast<int>(levels.size()));
     CHECK(pairs >= 2 * strata.bands);
     CHECK(high - low > 0.1f);
+}
+
+TEST_CASE("layered cliff cross-sections have flat recesses and fronts with hard angled sides") {
+    for (bool along_x : {true, false}) {
+        CAPTURE(along_x);
+        auto in = along_x ? input({"...", "111", "..."}, {"111", "000", "000"})
+                          : input({".1.", ".1.", ".1."}, {"100", "100", "100"});
+        auto mesh = build_terrain(in);
+        // Trace the middle tile halfway up the wall, keeping both normals at each break.
+        std::map<float, float> depth;
+        std::map<float, std::set<float>> normals;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, h, z] = at(mesh, i);
+            float along = along_x ? x : z;
+            if (along < 1 || along > 2 || std::abs(h - 0.5f) > 1e-4f) continue;
+            depth[along] = along_x ? z : x;
+            normals[along].insert(mesh.normals[3 * i + (along_x ? 0 : 2)]);
+        }
+        REQUIRE(depth.size() > 1);
+        std::vector<int> runs;
+        float last_slope = 0;
+        auto prev = depth.begin();
+        for (auto it = std::next(prev); it != depth.end(); ++it) {
+            float delta = it->second - prev->second;
+            int direction = std::abs(delta) < 1e-4f ? 0 : (delta > 0 ? 1 : -1);
+            float slope = delta / (it->first - prev->first);
+            if (runs.empty()) {
+                runs.push_back(direction);
+            } else if (direction != runs.back()) {
+                const auto& ns = normals.at(prev->first);
+                CHECK(*ns.rbegin() - *ns.begin() > 0.1f);
+                runs.push_back(direction);
+            } else {
+                CHECK(std::abs(slope - last_slope) < 1e-4f);
+            }
+            last_slope = slope;
+            prev = it;
+        }
+        CHECK(runs == std::vector<int>{0, 1, 0, -1, 0});
+    }
 }
 
 TEST_CASE("each layered face spans the same band pattern regardless of its solved drop") {

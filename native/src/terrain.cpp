@@ -137,6 +137,25 @@ private:
     static int layer_count(const TerrainStyle& st) {
         return st.bands > 0 ? st.bands : 3;
     }
+
+    // Whole ribs per tile keep the flat recess continuous at tile boundaries.
+    static int ribs_per_tile(const TerrainStyle& st) {
+        return std::max(1, static_cast<int>(std::round(st.detail / 2.5f)));
+    }
+
+    // Both geometry and shading break at these four mesh columns.
+    struct Rib {
+        static constexpr int Steps = 12;
+        static constexpr int Ramp = 2;
+        int left, right;
+        explicit Rib(int id)
+            : left(lattice(id, 7, 11) < -0.2f ? 3 : 2),
+              right(Steps - (lattice(id, 2, 5) > 0.2f ? 3 : 2)) {}
+        float projection(float u) const {
+            return clamp01(std::min(u - left, right - u) / Ramp);
+        }
+    };
+
     /// Whether the side between neighbouring tiles (ax, ay) and (bx, by) parts two rocks the
     /// game draws apart (TerrainTile::rock_edges, marked on either tile).
     bool cut(int ax, int ay, int bx, int by) const {
@@ -427,19 +446,18 @@ private:
                 break;
             }
             case Shape::Strata: {
-                // Ribs run up the face. Sample across it, with a slight lean
-                // over height, and blend both directions at a turning corner.
-                auto rib = [&](float along) {
-                    float lean = noise(along * 0.93f, wh * 0.85f, 9);
-                    float phase = along * f * 0.76f + 0.42f * lean;
-                    int i = static_cast<int>(std::floor(phase));
-                    float u = phase - i;
-                    float peak = 0.5f + 0.25f * lattice(i, 7, 11);
-                    float ridge = std::min(u / peak, (1 - u) / (1 - peak));
-                    float depth = noise(i, wh * 0.91f, 13);
-                    return ridge * ridge * (1.05f + 0.70f * depth);
+                // Align all four breaks in the profile with mesh columns.
+                // Vary the width and depth per rib, never across its flat face.
+                int ribs = ribs_per_tile(st);
+                auto rib = [&](int tile, float along) {
+                    float phase = along * ribs;
+                    int i = static_cast<int>(phase);
+                    int id = tile * ribs + i;
+                    float depth = noise(id, wh * 0.91f, 13);
+                    return Rib(id).projection((phase - i) * Rib::Steps) * (1.20f + 0.38f * depth);
                 };
-                float relief = dz * dz * rib(wx) + dx * dx * rib(wz);
+                float relief = dz * dz * rib(x + in_.x0 + static_cast<int>(in_.origin[0]), u) +
+                               dx * dx * rib(y + in_.y0 + static_cast<int>(in_.origin[2]), v);
                 push = a * (relief - 0.14f);
                 s.rim = std::max(s.rim, clamp01(relief) * s.slope);
                 s.crease = 1 - clamp01(relief) * s.slope;
@@ -541,10 +559,44 @@ private:
     int subdivisions(int x, int y) const {
         if (!detailed_[index(x, y)]) return 1;
         const auto& t = in_.at(x, y);
-        // Give each narrow vertical rib several samples across its width.
-        if (!t.sea_level && style(t).shape == Shape::Strata)
-            return std::max(in_.detail, 12);
+        if (!t.sea_level && style(t).shape == Shape::Strata) {
+            int steps = Rib::Steps * ribs_per_tile(style(t));
+            return steps * std::max(1, (in_.detail + steps - 1) / steps);
+        }
         return std::max(1, in_.detail);
+    }
+
+    struct RibEdges {
+        bool along_x = false;
+        std::vector<uint32_t> starts;
+    };
+
+    // Give each side of a sharp edge its own normal by copying the vertices
+    // along that edge. Turning walls blend the two profiles and stay welded.
+    RibEdges rib_edges(int x, int y, int n, std::vector<Sample>& samples) {
+        const auto& t = in_.at(x, y);
+        if (!detailed_[index(x, y)] || t.sea_level || style(t).shape != Shape::Strata) return {};
+        bool along_x = corner(x, y) == corner(x + 1, y) && corner(x, y + 1) == corner(x + 1, y + 1);
+        bool along_z = corner(x, y) == corner(x, y + 1) && corner(x + 1, y) == corner(x + 1, y + 1);
+        if (along_x == along_z) return {};
+
+        RibEdges edges{along_x, std::vector<uint32_t>(n)};
+        int start = along_x ? x + in_.x0 + static_cast<int>(in_.origin[0]) : y + in_.y0 + static_cast<int>(in_.origin[2]);
+        int ribs = ribs_per_tile(style(t));
+        int stride = n / (ribs * Rib::Steps);
+        for (int i = 0; i < ribs; ++i) {
+            Rib rib(start * ribs + i);
+            for (int step : {rib.left, rib.left + Rib::Ramp, rib.right - Rib::Ramp, rib.right}) {
+                int k = (i * Rib::Steps + step) * stride;
+                edges.starts[k] = static_cast<uint32_t>(out_.vertex_count());
+                for (int l = 0; l <= n; ++l) {
+                    Sample s = samples[along_x ? l * (n + 1) + k : k * (n + 1) + l];
+                    samples.push_back(s);
+                    vertex(s.pos, {}, {}, t, s.crease, s.face_height);
+                }
+            }
+        }
+        return edges;
     }
 
     /// The surface of one tile: a grid of quads (one quad if nothing shapes it).
@@ -557,10 +609,19 @@ private:
             for (int i = 0; i <= n; i++) samples.push_back(surface(x, y, static_cast<float>(i) / n, static_cast<float>(j) / n));
         for (const auto& s : samples) vertex(s.pos, {0, 0, 0}, {0, 0, 0}, in_.at(x, y), s.crease, s.face_height);
         auto at = [&](int i, int j) { return static_cast<uint32_t>(first + static_cast<size_t>(j * (n + 1) + i)); };
+
+        auto edges = rib_edges(x, y, n, samples);
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++) {
                 // split each quad along the diagonal that follows the slope better
                 uint32_t a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
+                if (!edges.starts.empty()) {
+                    if (uint32_t edge = edges.starts[edges.along_x ? i : j]) {
+                        a = edge + (edges.along_x ? j : i);
+                        if (edges.along_x) c = a + 1;
+                        else b = a + 1;
+                    }
+                }
                 if (std::fabs(py(a) - py(d)) <= std::fabs(py(b) - py(c))) {
                     triangle(a, b, d);
                     triangle(a, d, c);
@@ -591,12 +652,15 @@ private:
                    (q(out_.positions[i * 3 + 2]) * 83492791);
         };
         std::unordered_map<int64_t, V3> shared;
-        for (size_t i = 0; i < nv; i++) shared[key(i)] = shared[key(i)] + acc[i];
+        // The extra rows at rib corners deliberately shade independently.
+        for (const auto& st : surface_tiles_)
+            for (size_t i = st.first; i < st.first + st.grid_size(); ++i)
+                shared[key(i)] = shared[key(i)] + acc[i];
         for (const auto& st : surface_tiles_) {
             const auto& t = in_.at(st.x, st.y);
             for (size_t k = 0; k < st.samples.size(); k++) {
                 size_t i = st.first + k;
-                V3 nrm = shared[key(i)];
+                V3 nrm = k < st.grid_size() ? shared[key(i)] : acc[i];
                 float len = length(nrm);
                 nrm = len > 1e-9f ? nrm * (1 / len) : V3{0, 1, 0};
                 out_.normals[i * 3] = nrm.x, out_.normals[i * 3 + 1] = nrm.y, out_.normals[i * 3 + 2] = nrm.z;
@@ -659,6 +723,7 @@ private:
         size_t first;
         int n;
         std::vector<Sample> samples;
+        size_t grid_size() const { return static_cast<size_t>((n + 1) * (n + 1)); }
     };
 
     const TerrainInput& in_;

@@ -353,8 +353,9 @@ the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
 broad facets to all stone on land and at sea. Each layered cliff tile has
 three horizontal dark bands between four light ones. The mesh supplies the
-height within that face and pushes ribs outward across the bands. The ribs
-lean slightly as they rise and turn with the slope around corners. Volcanic ridges
+height within that face and pushes ribs outward across the bands. On straight walls,
+flat fronts meet flat recesses through angled sides with sharp edges. The ribs
+turn with the slope around corners. Volcanic ridges
 take their shadows from the mesh's own grooves. Ash hills soften the same facets.
 Waterfalls keep their animated streaks.
 
