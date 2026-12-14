@@ -154,6 +154,7 @@ private:
         int id;
         Span wide, core;
         float extent, end;
+        bool diagonal = false;
 
         Rib(int id, int row) : id(id) {
             wide.left = 2 + static_cast<int>(std::round(lattice(id, row, 17)));
@@ -169,13 +170,29 @@ private:
                 int width = std::min(wide.right - wide.left - 4, 2 + static_cast<int>(std::round(2 * std::abs(side))));
                 if (side > 0) core.left += width;
                 else core.right -= width;
+                diagonal = lattice(id, row, 31) < 0;
             }
         }
+        // Slide the two corners of one flank together. Redistribute the
+        // samples on the front and recess so neither the opposite flank
+        // nor the tile boundary moves.
+        float diagonal_offset(float u, float height) const {
+            float across = clamp01((u - wide.left - 1) / (wide.right - wide.left - 2));
+            float left = (core.left - wide.left) * clamp01(u / wide.left);
+            float right = (core.right - wide.right) * clamp01((Steps - u) / (Steps - wide.right));
+            return lerp(left, right, across) * (extent > 0 ? 1 - height : height);
+        }
+
         float projection(float u, float height) const {
             float distance = extent > 0 ? height - end : end - height;
             return lerp(core.projection(u), wide.projection(u), clamp01(0.5f + distance / 0.24f));
         }
     };
+
+    bool level_along(int x, int y, bool along_x) const {
+        if (along_x) return corner(x, y) == corner(x + 1, y) && corner(x, y + 1) == corner(x + 1, y + 1);
+        return corner(x, y) == corner(x, y + 1) && corner(x + 1, y) == corner(x + 1, y + 1);
+    }
 
     // The row and column stay fixed when the map origin changes.
     Rib wall_rib(int x, int y, bool along_x, int ribs, int i) const {
@@ -481,8 +498,15 @@ private:
                     float phase = along * ribs;
                     int i = static_cast<int>(phase);
                     Rib rib = wall_rib(x, y, along_x, ribs, i);
-                    float depth = noise(rib.id, wh * 0.91f, 13);
-                    return rib.projection((phase - i) * Rib::Steps, s.face_height) * (1.20f + 0.38f * depth);
+                    float step = (phase - i) * Rib::Steps;
+                    float depth = 1.20f + 0.38f * noise(rib.id, wh * 0.91f, 13);
+                    if (rib.diagonal && s.face_height > 0 && s.face_height < 1 && level_along(x, y, along_x)) {
+                        float offset = rib.diagonal_offset(step, s.face_height) / (Rib::Steps * ribs);
+                        if (along_x) px += offset;
+                        else pz += offset;
+                        return rib.wide.projection(step) * depth;
+                    }
+                    return rib.projection(step, s.face_height) * depth;
                 };
                 float relief = dz * dz * relief_at(true, u) + dx * dx * relief_at(false, v);
                 push = a * (0.8f * relief - 0.14f);
@@ -603,8 +627,7 @@ private:
     RibEdges rib_edges(int x, int y, int n, std::vector<Sample>& samples) {
         const auto& t = in_.at(x, y);
         if (!detailed_[index(x, y)] || t.sea_level || style(t).shape != Shape::Strata) return {};
-        bool along_x = corner(x, y) == corner(x + 1, y) && corner(x, y + 1) == corner(x + 1, y + 1);
-        bool along_z = corner(x, y) == corner(x, y + 1) && corner(x + 1, y) == corner(x + 1, y + 1);
+        bool along_x = level_along(x, y, true), along_z = level_along(x, y, false);
         if (along_x == along_z) return {};
 
         // A shorter section only needs a sharp edge where it actually projects.

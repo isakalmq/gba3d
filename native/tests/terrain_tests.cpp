@@ -229,14 +229,15 @@ TEST_CASE("layered walls have short ribs and wider ribs that narrow on just one 
     auto in = input({flat, ribs, flat}, {ribs, low, low});
     auto mesh = build_terrain(in);
 
-    // Measure the depth variation along two horizontal cuts near the foot and rim.
+    // Trace horizontal cuts near the foot, middle and rim of each ridge.
     // Skip the ends of the wall where the whole profile fades into the border.
     using Cut = std::map<float, float>;
-    Cut foot[width], rim[width];
+    Cut foot[width], middle[width], rim[width];
     for (size_t i = 0; i < mesh.vertex_count(); ++i) {
         auto [x, h, z] = at(mesh, i);
         if (x < 1 || x >= width - 1) continue;
         if (h > 0.1f && h < 0.2f) foot[static_cast<int>(x)][x] = z;
+        if (std::abs(h - 0.5f) < 1e-4f) middle[static_cast<int>(x)][x] = z;
         if (h > 0.8f && h < 0.9f) rim[static_cast<int>(x)][x] = z;
     }
     // A side extension must share the flat front all the way to its outer edge.
@@ -253,6 +254,7 @@ TEST_CASE("layered walls have short ribs and wider ribs that narrow on just one 
         return face;
     };
     int full = 0, starts = 0, ends = 0, wider_top = 0, wider_bottom = 0;
+    int diagonal_left = 0, diagonal_right = 0;
     for (int x = 1; x < width - 1; ++x) {
         REQUIRE_FALSE(foot[x].empty());
         REQUIRE_FALSE(rim[x].empty());
@@ -263,9 +265,22 @@ TEST_CASE("layered walls have short ribs and wider ribs that narrow on just one 
         else {
             ++full;
             if (bottom == top) continue;
-            CHECK((*bottom.begin() == *top.begin()) != (*bottom.rbegin() == *top.rbegin()));
+            bool left_moves = *bottom.begin() != *top.begin();
+            bool right_moves = *bottom.rbegin() != *top.rbegin();
+            CHECK(left_moves != right_moves);
             if (bottom.size() > top.size()) ++wider_bottom;
-            else ++wider_top;
+            else if (bottom.size() < top.size()) ++wider_top;
+            else {
+                // A diagonal moves the same columns continuously. Both edges
+                // should pass through their midpoints halfway up the wall.
+                REQUIRE_FALSE(middle[x].empty());
+                auto mid = front(middle[x]);
+                REQUIRE(mid.size() == bottom.size());
+                CHECK(*mid.begin() == doctest::Approx((*bottom.begin() + *top.begin()) / 2));
+                CHECK(*mid.rbegin() == doctest::Approx((*bottom.rbegin() + *top.rbegin()) / 2));
+                if (left_moves) ++diagonal_left;
+                else ++diagonal_right;
+            }
         }
     }
     CHECK(full > starts + ends);
@@ -273,6 +288,8 @@ TEST_CASE("layered walls have short ribs and wider ribs that narrow on just one 
     CHECK(ends > 0);
     CHECK(wider_bottom > 0);
     CHECK(wider_top > 0);
+    CHECK(diagonal_left > 0);
+    CHECK(diagonal_right > 0);
 
     in.x0 = -8;
     in.y0 = 5;
