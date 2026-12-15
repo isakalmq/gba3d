@@ -604,7 +604,9 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     t.kind = blocked ? K::Free : K::Flat;
                     t.sea_level = *hs.rock_water_at(heights_map_, x, y) * HalfStep;
                     t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
-                    if (blocked) at("water").push_back(translate(Vector3(c.x, *t.sea_level - 0.05f, c.z)));
+                    // the layer under the rock: the sea, or an island's beach
+                    t.on_land = !hs.water_under(heights_map_, x, y);
+                    if (blocked && !t.on_land) at("water").push_back(translate(Vector3(c.x, *t.sea_level - 0.05f, c.z)));
                 } else if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
                     t.kind = K::Water;
                 } else if (cls == TileClass::Waterfall || (blocked && !modelled) ||

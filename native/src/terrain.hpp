@@ -9,7 +9,8 @@
 //  - A free tile takes each corner from the highest tile meeting there, and blends between
 //    its corners with the style's steepness. A cliff face, a blocked tile below higher
 //    ground, so rises across its own tile, where the game draws its rock.
-//  - Sea formations taper to their own waterline. Enclosed ridges rise above the shelf.
+//  - Sea formations taper to their own waterline (or, on an island's beach, rest on it).
+//    Enclosed ridges rise above the shelf.
 //    The same profile separates adjacent rocks whose edges are marked as cuts.
 //  - The slope is then roughened by the style: creases (vertical crevices), strata
 //    (horizontal ledges), jagged (sharp ridges and teeth), rounded (lumps) or smooth.
@@ -38,6 +39,9 @@ struct TerrainTile {
     int style = 0;            // index into TerrainInput::styles
     Colour top;               // its ground colour: a flat tile's, or a free one's away from slopes
     std::optional<float> sea_level = std::nullopt;  // only for identified sea formations
+    /// A formation tile with land under it, not water (an island's rock on its beach): its
+    /// rock comes down to sea_level and rests there instead of sinking below the waterline.
+    bool on_land = false;
     /// The sides (bits of RockBits: 1 north, 2 east, 4 south, 8 west) where it meets another
     /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
     uint8_t rock_edges = 0;

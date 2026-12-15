@@ -77,7 +77,13 @@ is rows at 0 and 2, with the top at 4.
 2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
    different things on different maps).
 3. `rocks` describes which metatiles can form an outcrop and which behaviours
-   count as shallow water. A local mass touching a beach keeps its land roles.
+   count as shallow water. A local mass touching a beach keeps its land roles,
+   unless it stands on an island: the rock and the land at its foot (a beach, a
+   cave mouth) have water all round, as Route 105's cave island does. Such a mass
+   is one rock however its pieces are drawn (they are land-cliff pieces, a face or
+   a cave's corners, whose outlines don't say where one rock ends), raised one step
+   above the water and the beach (`Formation.ashore`). Land that reaches a map's
+   edge or is bigger than `IslandLimit` isn't an island.
    For each connected set of maps, `tools/heights/patterns.py` follows the actual
    connection offsets and joins pieces whose facing edges are both open. A lip
    or face closes one side and an outer corner closes two. An override on any
@@ -330,6 +336,15 @@ no Godot in it) each time the view rebuilds the map:
   if they disagree. Each slice receives that plane in its own coordinates,
   even if it has no local water. The bridge applies connection shifts to both
   surface and water elevations.
+- a tile can be two layers: an island's rock over what its metatile's lower layer
+  shows. On a map with such an island `base_rows` gives, per tile of it, a ground
+  class: water where the lower layer is the map's open sea (Route 105's outer
+  corners 172 and 174 and lip 17B), else the beach round the island (its sand, under
+  088, 090 and the cave's faces); `none` elsewhere. The view draws water only under
+  rock with water below it (`Heights::water_under`), and a rock over land comes down to
+  its foot and rests there (`TerrainTile::on_land`) instead of sinking below the
+  waterline. Its ground class is `rock`, like every formation's, so its top is stone
+  rather than the sand the GBA draws around it.
   The view keeps walkable tiles level. On blocked tiles the mesh interpolates the
   shelf and ridge heights and tapers toward the waterline in both axes. Broad
   variations in world space shift the slopes and crest between tiers. A closed

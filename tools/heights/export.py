@@ -28,6 +28,10 @@ The output (never edit it by hand; rerun this) is:
                                                             another (1 n, 2 e, 4 s, 8 w); only on maps
                                                             with such rocks
                          "rock_water_rows": ["0000...", ...], local water levels under those rocks
+                         "base_rows": ["nn9n...", ...],     under each tile of an island's rock, what
+                                                            its lower layer shows (water, or the beach's
+                                                            sand), an index into "ground_classes"; "none"
+                                                            elsewhere. Only on maps with such an island
                          "ground_colors": ["#94c573", ...], the map's ground colours (ground_colours())
                          "ground_rows": ["0a0b...", ...],   each tile's, an index into them
                          "ground_class_rows": ["0011...", ...], each quarter tile's ground class, an
@@ -50,6 +54,7 @@ import argparse
 import json
 import sys
 import time
+from collections import Counter
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -149,6 +154,49 @@ def rock_rows(grid, water):
         raise ValueError("rock water elevation outside local digit range")
     return {"rock_rows": rows({t: 16 | cut for t, cut in grid.formation.cuts.items()}),
             "rock_water_rows": rows(water)}
+
+
+def base_rows(maps, m, g: H.Grid, gfx, index: dict[str, int], classes: list[str]) -> dict:
+    """What lies under each tile of an island's rock (patterns.Formation.ashore), as a digit
+    indexing "ground_classes": the metatile's lower layer is the ground under the rock it
+    draws, water (an outer corner standing in the sea) or the beach at the rock's foot (its
+    sand: the class of the land round it). Every other tile is "none". Only on maps with such
+    an island; the view takes water under every other rock in the sea."""
+    if not g.formation.ashore:
+        return {}
+    import rom as R
+    pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
+
+    def lower(mid):
+        px = gfx.metatile(pri, sec, mid, layers=1)
+        return [GR._signature(GR._quarter_pixels(px, q)) for q in range(GR.QUARTERS)]
+    # the map's open water: its commonest surfable metatile (not a beach's wet edge)
+    sea = Counter(m.metatile(x, y) for y in range(m.height) for x in range(m.width)
+                  if maps.classify(m, x, y) == R.SURFABLE)
+    water_sigs = lower(sea.most_common(1)[0][0]) if sea else []
+    w2 = 2 * m.width
+    out, dry = {}, []
+    for x, y in sorted(g.formation.ashore):
+        if any(GR._distance(sig, ref) <= GR.MATCH_LIMIT for sig in lower(m.metatile(x, y)) for ref in water_sigs):
+            out[x, y] = index["water"]
+            continue
+        near = Counter(classes[(2 * b + j) * w2 + 2 * a + i]
+                       for a in range(x - 1, x + 2) for b in range(y - 1, y + 2)
+                       if 0 <= a < m.width and 0 <= b < m.height and (a, b) not in g.formation.tiers
+                       for i in (0, 1) for j in (0, 1)
+                       if GR.family(classes[(2 * b + j) * w2 + 2 * a + i]) not in ("water", GR.NONE, GR.COVERED))
+        if near:
+            out[x, y] = index[near.most_common(1)[0][0]]
+        else:
+            dry.append((x, y))
+    # land under rock with no land beside it: the island's commonest beach (or, under its
+    # middle, nothing that shows)
+    beach = Counter(c for c in out.values() if c != index["water"])
+    for t in dry:
+        out[t] = beach.most_common(1)[0][0] if beach else index["water"]
+    none = DIGITS[index[GR.NONE]]
+    return {"base_rows": ["".join(DIGITS[out[x, y]] if (x, y) in out else none for x in range(m.width))
+                          for y in range(m.height)]}
 
 
 def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str]:
@@ -288,6 +336,8 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
                                                   for y in range(r.grid.h)],
                                   "ground_class_rows": ground_class_rows(ground_table, ground_index, maps,
                                                                          statics[names[g]], r.grid, rocks),
+                                  **base_rows(maps, statics[names[g]], r.grid, gfx, ground_index,
+                                              GR.map_grounds(ground_table, maps, statics[names[g]], r.grid.roles)[1]),
                                   "connections": [c for c in conns[names[g]] if c["map"] in sizes]}
     for name, m in out_maps.items():
         m["connections"] = [{**c, "shift": shifts.get((name, c["map"]), 0)} for c in m["connections"]]

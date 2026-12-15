@@ -650,6 +650,7 @@ class RoleTable:
     SOURCES = ("tile", "map", "rock", "tileset", "behavior", "walkable", "surfable", "blocked")
 
     def joined_grids(self, maps, layouts, edges):
+        import rom as R
         forms = [P.Formation() for _ in layouts]
         tilesets = [P.tileset_of(maps, m) for m in layouts]
         for pieces, water, behaviors, outline in self.rocks:
@@ -675,7 +676,12 @@ class RoleTable:
                 ts = tilesets[i](mid)
                 return mid in self.water_parts.get(ts, ()) or mid in water.get(ts, ()) or seas[i](x, y)
 
-            for dest, src in zip(forms, P.formations(edges, outlines, wet, excluded)):
+            def land(t):
+                i, x, y = t
+                return maps.classify(layouts[i], x, y) != R.BLOCKED and not wet(t)
+
+            for dest, src in zip(forms, P.formations(edges, outlines, wet, excluded, land)):
+                dest.ashore |= src.ashore
                 dest.roles.update(src.roles)
                 dest.tiers.update(src.tiers)
                 dest.cuts.update(src.cuts)

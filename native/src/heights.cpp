@@ -95,6 +95,12 @@ Heights Heights::parse(std::string_view text) {
                     throw std::runtime_error(name + ": sea rock must rise above its water");
             }
         }
+        if (v.contains("base_rows")) {
+            if (m.rocks.empty()) throw std::runtime_error(name + ": base_rows without rock_rows");
+            read_rows(v.at("base_rows"), m.base, "base_rows");
+            for (uint8_t k : m.base)
+                if (k >= out.ground_classes.size()) throw std::runtime_error(name + ": a base class is out of range");
+        }
         if (v.contains("ground_class_rows")) {
             const auto& rs = v.at("ground_class_rows");
             if (static_cast<int>(rs.size()) != 2 * m.height) throw std::runtime_error(name + ": wrong number of ground_class_rows");
@@ -176,6 +182,15 @@ std::optional<int> Heights::rock_water_at(const std::string& name, int x, int y)
     auto r = resolve(name, x, y);
     if (!r || !r->map->rock(r->x, r->y)) return std::nullopt;
     return r->map->rock_water[static_cast<size_t>(r->y) * r->map->width + r->x] + r->shift;
+}
+
+bool Heights::water_under(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    if (!r || !r->map->rock(r->x, r->y)) return false;
+    if (r->map->base.empty()) return true;
+    // "none" (an unknown class): not an island's rock, so a rock standing in the sea
+    const GroundClass& c = ground_classes[r->map->base[static_cast<size_t>(r->y) * r->map->width + r->x]];
+    return c.unknown || c.name == "water" || c.name.rfind("water.", 0) == 0;
 }
 
 std::optional<Colour> Heights::ground_at(const std::string& name, int x, int y) const {

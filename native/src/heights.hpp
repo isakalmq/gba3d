@@ -72,6 +72,10 @@ struct MapHeights {
     /// some of its pieces water's behaviour; it is rock all the same). Empty on a map with none.
     std::vector<uint8_t> rocks;
     std::vector<uint8_t> rock_water;   // measured water plane, in local half-steps
+    /// Row-major, what lies under each tile of an island's rock (an index into
+    /// Heights::ground_classes): the metatile's lower layer, water or the beach at the
+    /// rock's foot. Empty on a map without such an island: rock in the sea stands in water.
+    std::vector<uint8_t> base;
     /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a
     /// tree's or a flower's tile takes the ground's around it).
     std::vector<Colour> ground_colours;
@@ -117,6 +121,9 @@ public:
     int rock_at(const std::string& map, int x, int y) const;
     /// Water under a formation, shifted into the requesting map's height scale.
     std::optional<int> rock_water_at(const std::string& map, int x, int y) const;
+    /// Whether water lies under tile (x, y), a tile of a rock (rock_at): a rock standing in
+    /// the sea does, an island's rock where its lower layer is the beach doesn't.
+    bool water_under(const std::string& map, int x, int y) const;
     /// The ground colour of tile (x, y), found the same way.
     std::optional<Colour> ground_at(const std::string& map, int x, int y) const;
     /// The ground class (an index into ground_classes) of quarter (qx, qy), in quarter

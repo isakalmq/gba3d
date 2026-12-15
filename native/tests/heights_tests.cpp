@@ -156,6 +156,48 @@ TEST_CASE("Route 105 keeps the interior ridge above the surrounding shelf and se
     CHECK(shipped().rock_water_at("ROUTE105", 31, 30) == m->at(30, 30));
 }
 
+TEST_CASE("an island's rock has water or the beach under it, as its lower layer shows") {
+    // a rock of three tiles: one over the sea, one over sand, and one with no base given
+    const char* isle = R"({"game_code": "TEST",
+      "styles": [{"name": "rock", "shape": "creased", "colors": {"top": "#ff0000", "lip": "#00ff00", "face": "#0000ff", "crease": "#000000"}}],
+      "ground_classes": [{"name": "sand", "color": "#ffff00"}, {"name": "water.shallow", "color": "#0000ff", "fill_last": true},
+                         {"name": "none", "color": "#000000", "unknown": true}],
+      "maps": {"ISLE": {"width": 4, "height": 1, "rows": ["2220"], "style_rows": ["0000"], "ground_colors": ["#000000"],
+                        "ground_rows": ["0000"], "rock_rows": ["ggg0"], "rock_water_rows": ["0000"],
+                        "base_rows": ["1020"], "connections": []}}})";
+    Heights h = Heights::parse(isle);
+    CHECK(h.water_under("ISLE", 0, 0));
+    CHECK_FALSE(h.water_under("ISLE", 1, 0));
+    CHECK(h.water_under("ISLE", 2, 0));         // "none": a rock in the sea, as on a map without base_rows
+    CHECK_FALSE(h.water_under("ISLE", 3, 0));   // not rock
+    CHECK(Heights::parse(Cross).water_under("WEST", 0, 0));
+    std::string bad = isle;
+    bad.replace(bad.find("1020"), 4, "1030");
+    CHECK_THROWS(Heights::parse(bad));
+}
+
+TEST_CASE("Route 105's cave island is one rock, over the sea at its corners and the beach at its foot") {
+    const auto& h = shipped();
+    // map.bin of Route105 rows 17-20: 172 17B 174 / 172 341 071 342 174 / 088 07B 064 07D 08A /
+    // 090 079 0A7 (the cave) 091 092, on the beach (124) and in the sea (170)
+    const int beach = *h.at("ROUTE105", 9, 21);
+    CHECK(h.at("ROUTE105", 9, 16) == beach);   // the sea behind it
+    for (auto [x, y] : std::vector<std::pair<int, int>>{{8, 17}, {9, 17}, {10, 17}, {7, 18}, {8, 18}, {9, 18}, {10, 18},
+                                                        {11, 18}, {7, 19}, {8, 19}, {9, 19}, {10, 19}, {11, 19},
+                                                        {7, 20}, {8, 20}, {10, 20}, {11, 20}}) {
+        INFO(x << "," << y);
+        CHECK(h.at("ROUTE105", x, y) == beach + 2);   // one height, a step up
+        CHECK(h.rock_at("ROUTE105", x, y) == RockInSea);   // one rock: no cuts inside
+        CHECK(h.rock_water_at("ROUTE105", x, y) == beach);
+    }
+    CHECK(h.at("ROUTE105", 9, 20) == beach);   // the cave mouth stays where people walk
+    for (auto [x, y] : std::vector<std::pair<int, int>>{{8, 17}, {9, 17}, {10, 17}, {7, 18}, {11, 18}})
+        CHECK(h.water_under("ROUTE105", x, y));   // 172, 17B, 174: the sea in their lower layer
+    for (auto [x, y] : std::vector<std::pair<int, int>>{{7, 19}, {11, 19}, {7, 20}, {8, 20}, {10, 20}, {11, 20}})
+        CHECK_FALSE(h.water_under("ROUTE105", x, y));   // 088 08A 090 079 091 092: sand
+    CHECK(h.water_under("ROUTE105", 3, 19));   // a rock in the sea nearby (175)
+}
+
 TEST_CASE("a third tier rises across the Route 124 to Route 126 connection") {
     const auto& h = shipped();
     // The upper outline continues south across the connection at x=75.

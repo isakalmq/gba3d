@@ -12,6 +12,8 @@ namespace {
 using Kind = TerrainTile::Kind;
 using Shape = TerrainStyle::Shape;
 
+constexpr float LandFoot = 0.02f;   // how far below its sea level a rock on land ends (under the beach's top)
+
 struct V3 {
     float x = 0, y = 0, z = 0;
     V3 operator+(V3 o) const { return {x + o.x, y + o.y, z + o.z}; }
@@ -406,10 +408,12 @@ private:
         Sample s;
         float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, exponent));
         float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
+        // On land the rock meets the ground at its foot: no wet, sunken hollow there.
+        if (t.on_land) shoulder = std::max(shoulder, water - LandFoot);
         s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
         s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
-        s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
+        s.hollow = t.on_land ? 0.f : 1 - smoothstep(water, water + 0.35f, s.pos.y);
         return s;
     }
 

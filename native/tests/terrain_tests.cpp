@@ -440,6 +440,23 @@ TEST_CASE("the shoulder reaches the exact elevation of a walkable rock plateau")
     for (float h : hs) CHECK(h == doctest::Approx(2));
 }
 
+TEST_CASE("an island's rock rests on its beach and sinks below the waterline only over the sea") {
+    // a rock of 3x2 tiles on a beach (south) in the sea: its north row over water, its south
+    // row over sand
+    auto in = input({"~~~~~", "~rrr~", "~rrr~", "....."}, {"00000", "02220", "02220", "00000"});
+    for (int x = 1; x <= 3; ++x) in.tiles[2 * 5 + x].on_land = true;
+    auto mesh = build_terrain(in);
+    float sea_low = 0, land_low = 0;
+    for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+        auto [x, h, z] = at(mesh, i);
+        if (x <= 1 || x >= 4) continue;
+        if (z > 1 && z < 1.9f) sea_low = std::min(sea_low, h);
+        if (z > 2.1f && z < 3) land_low = std::min(land_low, h);
+    }
+    CHECK(sea_low < -0.1f);                               // into the sea, under its surface
+    CHECK(land_low >= -0.02f - 1e-4f);                    // on the sand: no sunken, wet hollow
+}
+
 TEST_CASE("ordinary blocked shore keeps its surface even beside water") {
     auto in = input({"~~~", "~#~", "~~~"}, {"000", "000", "000"});
     auto hs = heights_at(build_terrain(in), 1, 1);

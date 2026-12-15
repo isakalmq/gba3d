@@ -69,6 +69,8 @@ class Formation:
     tiers: dict[tuple[int, int], int] = field(default_factory=dict)
     cuts: dict[tuple[int, int], int] = field(default_factory=dict)
     groups: dict[int, list[tuple[int, int]]] = field(default_factory=dict)
+    # tiles of a formation that also touches land (an island's rock on its beach)
+    ashore: set[tuple[int, int]] = field(default_factory=set)
 
 
 def components(nodes, adjacent):
@@ -109,32 +111,68 @@ class MapEdges:
         return self.links.get((t, d))
 
 
-def formations(edges, outlines, wet, excluded):
-    """Classify all connected layouts before projecting tiers and cuts back to each grid."""
+IslandLimit = 200   # tiles of land an island's rock may stand on
+
+
+def formations(edges, outlines, wet, excluded, land=lambda t: False):
+    """Classify all connected layouts before projecting tiers and cuts back to each grid.
+
+    A mass of rock pieces is a formation when everything round it is water, or when it
+    stands on an island: `land` (ground people walk on: a beach, a cave mouth) with water
+    all round the two. Rock in the sea alone
+    is split into the rocks the game draws apart by its pieces' outlines. A mass that also
+    touches land is one rock however its pieces are drawn: its pieces are land-cliff
+    pieces (a face, a cave's corners), whose outlines don't say where one rock ends."""
     result = [Formation() for _ in edges.sizes]
     neighbours = {t: {d: edges.step(t, d) for d in SIDES} for t in outlines}
 
-    # Keep the land-cliff rules where a local mass runs into a beach. A sea
+    # Keep the land-cliff rules where a local mass runs into higher ground. A sea
     # shelf meeting such a cliff at a connection is handled by seam_terms.
     def local(t):
         return (n for n in neighbours[t].values() if n and n[0] == t[0])
 
-    eligible = set()
-    for blob in components(outlines, local):
-        def coast(t):
-            i, x, y = t
+    def around(t):
+        i, x, y = t
+        w, h = edges.sizes[i]
+        return [(i, a, b) for a in range(max(x - 1, 0), min(x + 2, w))
+                for b in range(max(y - 1, 0), min(y + 2, h))]
+
+    def island(blob):
+        """Whether the land round a mass of rock is an island's: the rock and that land
+        have water all round (Route 105's cave island), not a coast's cliff edge."""
+        shore = {n for t in blob for n in around(t) if n not in outlines and not wet(n)}
+        if not shore or not all(land(n) for n in shore):
+            return False
+        if not any(wet(n) for t in blob for n in around(t)):
+            return False
+        seen, todo = set(shore), list(shore)
+        while todo:
+            i, x, y = t = todo.pop()
             w, h = edges.sizes[i]
-            return all(n in outlines or wet(n)
-                       for a in range(max(x - 1, 0), min(x + 2, w))
-                       for b in range(max(y - 1, 0), min(y + 2, h))
-                       for n in [(i, a, b)])
-        if all(coast(t) for t in blob):
+            if len(seen) > IslandLimit or x in (0, w - 1) or y in (0, h - 1):
+                return False   # too big for an island, or it goes on past the map's edge
+            for n in around(t):
+                if n in seen or n in outlines or wet(n):
+                    continue
+                if not land(n):
+                    return False
+                seen.add(n)
+                todo.append(n)
+        return True
+
+    eligible, ashore = set(), set()
+    for blob in components(outlines, local):
+        if all(n in outlines or wet(n) for t in blob for n in around(t)):
             eligible.update(blob)
+        elif island(blob):
+            eligible.update(blob)
+            ashore.update(blob)
 
     # Join only matching open faces, including those on opposite sides of a seam.
     def joins(t):
         for d, n in neighbours[t].items():
-            if n in eligible and d in outlines[t] and OPPOSITE[d] in outlines[n]:
+            if n in eligible and (t in ashore and n in ashore or
+                                  d in outlines[t] and OPPOSITE[d] in outlines[n]):
                 yield n
 
     part = {t: k for k, region in enumerate(components(eligible, joins)) for t in region}
@@ -173,6 +211,8 @@ def formations(edges, outlines, wet, excluded):
         i, x, y = t
         f = result[i]
         f.groups.setdefault(owner[k], []).append((x, y))
+        if t in ashore:
+            f.ashore.add((x, y))
         f.tiers[x, y] = depth[k]
         lips, cut = [], 0
         for d in "nswe":

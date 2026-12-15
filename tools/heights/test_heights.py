@@ -427,6 +427,42 @@ class RoleTableTests(unittest.TestCase):
             self.assertEqual(r.rows()[y][:5], "02220")
         self.assertEqual(r.rows()[0], "0" * 11)
 
+    def test_a_rock_on_an_island_is_one_rock_raised_whole(self):
+        # a 3x3 rock of land-cliff pieces (their roles would split it) on a beach, the two
+        # with water all round: Route 105's cave island. Its cave mouth ('m') is beach.
+        import rom as R
+        rows = ["~~~~~~~~~", "~~~abc~~~", "~~~def~~~", "~~.gmi.~~", "~~.....~~", "~~~~~~~~~"]
+        ids = {"~": 0x01, ".": 0x02, "m": 0x03, **{ch: 0x10 + i for i, ch in enumerate("abcdefghi")}}
+        walk = set("~.m")
+        blocks = [ids[ch] | ((0 if ch in walk else 1) << 10) for row in rows for ch in row]
+
+        class Maps:
+            class data:
+                behavior_names, tile_classes, surfable = {}, {}, set()
+
+                @staticmethod
+                def tileset_name(addr):
+                    return "gTileset_T"
+
+            @staticmethod
+            def classify(m, x, y):
+                ch = rows[y][x]
+                return R.SURFABLE if ch == "~" else R.BLOCKED if m.collision(x, y) else R.WALKABLE
+        m = R.StaticMap(0, 0, "ISLAND", "", 0, 0, 9, 6, blocks, [0] * 54, 1, 2)
+        table = {"behaviors": {}, "tilesets": {"gTileset_T": {
+                     "0x010": "corner_out_se", "0x012": "corner_out_sw", "0x016": "face_w", "0x018": "face_e"}},
+                 "rocks": [{"pieces": {"gTileset_T": "10-12 13-16 18"}}]}
+        with tempfile.TemporaryDirectory() as d:
+            p = Path(d) / "roles.json"
+            p.write_text(json.dumps(table))
+            g = H.RoleTable(p).grid(Maps, m)
+        self.assertEqual(len(g.blocks), 1)
+        self.assertEqual(len(g.formation.ashore), 8)
+        self.assertEqual(g.formation.cuts, {t: 0 for t in g.formation.ashore})
+        r = H.solve(g)
+        self.assertEqual([row[2:7] for row in r.rows()[1:5]], ["02220", "02220", "02020", "00000"])
+        self.assertEqual(r.rows()[0], "0" * 9)
+
     def test_a_rock_is_one_height_and_rocks_side_by_side_stay_apart(self):
         # a 5x5 rock in the sea (0x10, no outline role: it goes on every way) with shallow
         # water (behaviour 7, walkable) along its south side; two 2x2 rocks side by side
