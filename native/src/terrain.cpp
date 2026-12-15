@@ -406,10 +406,10 @@ private:
         Sample s;
         float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, exponent));
         float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
-        s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
+        s.pos = {px, t.kind == Kind::Flat ? t.height : std::max(shoulder, water - 0.02f), pz};   // PROTOTYPE: rest on the lower layer
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
         s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
-        s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
+        s.hollow = shoulder < water - 0.02f ? 0.f : 1 - smoothstep(water, water + 0.35f, s.pos.y);   // PROTOTYPE
         return s;
     }
 

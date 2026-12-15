@@ -508,6 +508,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     // Keep the shallow sides to close the gap against the terrain bed.
     add_batch("water", box(Vector3(1, 0.1f, 1)), Ref<Material>());
     add_batch("door", box(Vector3(0.9f, 1.0f, 0.2f)), mat(Color(0.55f, 0.32f, 0.15f)));
+    add_batch("cave", box(Vector3(0.62f, 0.7f, 0.3f)), mat(Color(0.08f, 0.05f, 0.06f)));
     add_batch("cliff", box(Vector3(1, 1, 1)), mat(Color(0.55f, 0.45f, 0.35f)));
     add_batch("blocked", marker_box(0.9f), marker_material());
     // an object we know (it has a type) but have no model for yet: the crate in green
@@ -604,7 +605,13 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     t.kind = blocked ? K::Free : K::Flat;
                     t.sea_level = *hs.rock_water_at(heights_map_, x, y) * HalfStep;
                     t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
-                    if (blocked) at("water").push_back(translate(Vector3(c.x, *t.sea_level - 0.05f, c.z)));
+                    bool on_land = false;   // PROTOTYPE: the lower layer is sand, not water
+                    for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}})
+                        if (defined_at(x + dx, y + dy) && !grid.collision(x + dx + grid.offset, y + dy + grid.offset) &&
+                            d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset)))
+                            on_land = true;
+                    on_land = !on_land;
+                    if (blocked && !on_land) at("water").push_back(translate(Vector3(c.x, *t.sea_level - 0.05f, c.z)));
                 } else if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
                     t.kind = K::Water;
                 } else if (cls == TileClass::Waterfall || (blocked && !modelled) ||
@@ -631,7 +638,9 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     }
                 }
                 if (modelled || t.kind == K::Free || t.sea_level) continue;   // dressed below, or terrain
-                if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
+                if (cls == TileClass::Door && (hs.rock_at(heights_map_, x, y - 1) & emerald::RockInSea))   // PROTOTYPE: a cave mouth
+                    at("cave").push_back(translate(c + Vector3(0, 0.33f, -0.42f)));
+                else if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
                 else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) {
                     Vector3 p = c + Vector3(wh(x, y, 8) - 0.5f, 0, wh(x, y, 9) - 0.5f) * 0.6f;
                     prop(GrassTuft, place(p, wh(x, y, 11) * Tau, 1.4f));
