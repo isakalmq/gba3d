@@ -1538,9 +1538,19 @@
     "sand",
     null
    ],
-   "0x11b": "water",
+   "0x11b": [
+    "water",
+    "sand",
+    "water",
+    "sand"
+   ],
    "0x11c": "sand",
-   "0x11d": "water",
+   "0x11d": [
+    "sand",
+    "water",
+    "sand",
+    "water"
+   ],
    "0x120": [
     null,
     "sand",
@@ -1554,9 +1564,19 @@
     "sand",
     null
    ],
-   "0x123": "water",
+   "0x123": [
+    "water",
+    "sand",
+    "water",
+    "sand"
+   ],
    "0x124": "sand",
-   "0x125": "water",
+   "0x125": [
+    "sand",
+    "water",
+    "sand",
+    "water"
+   ],
    "0x128": [
     null,
     "sand",
@@ -1570,14 +1590,39 @@
     "sand",
     null
    ],
-   "0x12b": "water",
-   "0x12c": "water",
-   "0x12d": "water",
+   "0x12b": [
+    "water",
+    "sand",
+    "water",
+    "water"
+   ],
+   "0x12c": [
+    "sand",
+    "sand",
+    "water",
+    "water"
+   ],
+   "0x12d": [
+    "sand",
+    "water",
+    "water",
+    "water"
+   ],
    "0x130": "grass",
    "0x13d": "sand",
    "0x13e": "sand",
-   "0x145": "water",
-   "0x146": "water",
+   "0x145": [
+    "sand",
+    "sand",
+    "water",
+    "sand"
+   ],
+   "0x146": [
+    "sand",
+    "sand",
+    "sand",
+    "water"
+   ],
    "0x147": "water",
    "0x14b": [
     "grass",

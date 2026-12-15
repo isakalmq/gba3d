@@ -23,8 +23,10 @@ The output (never edit it by hand; rerun this) is:
    "maps": {"ROUTE103": {"width": 80, "height": 20,
                          "rows": ["0000...", ...],          one digit per tile: 0-9, a-z, A-Z
                          "style_rows": ["0011...", ...],    each tile's terrain style, an index into "styles"
-                         "rock_rows": ["0g0k...", ...],     each tile of a rock standing in the sea
-                                                            (flag 16), and sides meeting
+                         "rock_rows": ["0g0k...", ...],     each tile of a rock in the sea: what it
+                                                            stands on (16 the sea, 32 land: a coastal
+                                                            mass's tiles away from the water,
+                                                            patterns.coastal_rocks), and sides meeting
                                                             another (1 n, 2 e, 4 s, 8 w); only on maps
                                                             with such rocks
                          "rock_water_rows": ["0000...", ...], local water levels under those rocks
@@ -139,16 +141,56 @@ def components(n: int, pairs: list[tuple[int, int]]) -> list[list[int]]:
     return sorted(groups.values())
 
 
-def rock_rows(grid, water):
-    """Coverage and cuts, plus the actual water elevation in local half-steps."""
+IN_SEA, ON_LAND = 16, 32   # rock_rows: what a rock tile stands on (the bridge's RockBits)
+
+
+def coastal(table: H.RoleTable, maps, m, r: H.Result) -> list[tuple[dict[tuple[int, int], bool], int]]:
+    """The map's rock masses standing partly in the sea and partly on land
+    (patterns.coastal_rocks), from its solved heights: blocked tiles that are one of the
+    rock pieces or have a cliff role."""
+    import rom as R
+    g = r.grid
+    tileset_of = P.tileset_of(maps, m)
+    pieces = [p for p, *_ in table.rocks]
+    sea = P.sea(maps, m, {name for _, _, names, _ in table.rocks for name in names})
+    water_parts = table.water_parts
+
+    def rocky(x, y):
+        if maps.classify(m, x, y) != R.BLOCKED:
+            return False
+        mid = m.metatile(x, y)
+        ts = tileset_of(mid)
+        return any(mid in p.get(ts, ()) for p in pieces) or \
+            any(part.startswith(ST.CLIFF_ROLES) for part in (g.roles[g.at(x, y)] or "").split("+"))
+
+    def wet(x, y):
+        mid = m.metatile(x, y)
+        return mid in water_parts.get(tileset_of(mid), ()) or sea(x, y)
+
+    def land(x, y):
+        return maps.classify(m, x, y) != R.BLOCKED
+
+    taken = {(i % g.w, i // g.w) for block in g.blocks for i in block}
+    return list(P.coastal_rocks(m.width, m.height, rocky, wet, land, r.height, taken))
+
+
+def rock_rows(grid, water, coast=()):
+    """Coverage and cuts, plus the actual water elevation in local half-steps. A sea
+    formation's tiles stand in the sea (IN_SEA); a coastal mass's (coastal()) in the sea
+    or on land, ON_LAND, with no cuts: its tiles all blend."""
     def rows(values):
         return ["".join(DIGITS[values.get((x, y), 0)] for x in range(grid.w)) for y in range(grid.h)]
+    bits = {t: IN_SEA | cut for t, cut in grid.formation.cuts.items()}
+    water = dict(water)
+    for tiles, level in coast:
+        for t, in_sea in tiles.items():
+            bits[t] = IN_SEA if in_sea else ON_LAND
+            water[t] = level
     if not water:
         return {}
     if min(water.values()) < 0 or max(water.values()) >= len(DIGITS):
         raise ValueError("rock water elevation outside local digit range")
-    return {"rock_rows": rows({t: 16 | cut for t, cut in grid.formation.cuts.items()}),
-            "rock_water_rows": rows(water)}
+    return {"rock_rows": rows(bits), "rock_water_rows": rows(water)}
 
 
 def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str]:
@@ -207,13 +249,14 @@ def ground_colours(maps, m, g: H.Grid, gfx, cache: dict) -> list[tuple[int, int,
     return out
 
 
-ROCK_GROUND = "rock"   # the ground class of a rock standing in the sea
+ROCK_GROUND = "rock"   # the ground class of a rock standing in the sea, or on its beach
 
 
 def ground_class_rows(table: GR.GroundTable, index: dict[str, int], maps, m, g: H.Grid, rocks=()) -> list[str]:
     """Each quarter tile's ground class (grounds.py, resolved), as a digit indexing the
     file's "ground_classes"; 2 * height rows of 2 * width. A rock standing in the sea
-    (`rocks`: their tiles, Grid.formation) is rock all over, though its
+    (`rocks`: their tiles, Grid.formation and coastal()) is rock all over, up to the
+    beach it stands on, though its
     pieces are drawn mostly water round its rounded outline."""
     _, classes = GR.map_grounds(table, maps, m, g.roles)
     w = 2 * m.width
@@ -279,10 +322,12 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
             index = {c: nearest(c, pal) for c in set(ground)}
             if max(r.heights, default=0) >= len(DIGITS):
                 raise SystemExit(f"{names[g]}: a height of {max(r.heights)} half-steps doesn't fit one digit")
+            coast = coastal(table, maps, statics[names[g]], r)
             rocks = [[(i % r.grid.w, i // r.grid.w) for i in block] for block in r.grid.blocks]
+            rocks += [list(tiles) for tiles, _ in coast]
             out_maps[names[g]] = {"width": r.grid.w, "height": r.grid.h, "rows": rows(r),
                                   "style_rows": style_rows(maps, statics[names[g]], style_table, style_index),
-                                  **rock_rows(r.grid, water[local[g]]),
+                                  **rock_rows(r.grid, water[local[g]], coast),
                                   "ground_colors": ["#%02x%02x%02x" % c for c in pal],
                                   "ground_rows": ["".join(DIGITS[index[c]] for c in ground[y * r.grid.w:(y + 1) * r.grid.w])
                                                   for y in range(r.grid.h)],

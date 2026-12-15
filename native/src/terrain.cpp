@@ -102,7 +102,7 @@ public:
             for (int x = 0; x < in.width; x++) needs[index(x, y)] = needs_detail(x, y);
         for (int y = 0; y < in.height; y++)
             for (int x = 0; x < in.width; x++) {
-                if (in.at(x, y).sea_level) {
+                if (in.at(x, y).sea_level || in.at(x, y).beach) {
                     detailed_[index(x, y)] = true;
                     continue;
                 }
@@ -244,8 +244,7 @@ private:
         for (int j = 0; j < 2; j++)
             for (int i = 0; i < 2; i++) {
                 int ax = qx + i, az = qz + j;
-                const auto& t = in_.at(static_cast<int>(std::floor(ax / 2.f)), static_cast<int>(std::floor(az / 2.f)));
-                if (t.kind == Kind::Water || t.kind == Kind::None) continue;
+                if (land_quarter(ax, az) == 0) continue;
                 float wgt = (i ? tx : 1 - tx) * (j ? tz : 1 - tz) + 1e-4f;
                 const Colour& c = ground_quarter(ax, az);
                 sum = {sum.r + c.r * wgt, sum.g + c.g * wgt, sum.b + c.b * wgt};
@@ -255,6 +254,39 @@ private:
     }
 
     float floor_height(const TerrainTile& t) const { return t.kind == Kind::Water ? t.height - in_.water_depth : t.height; }
+
+    /// Whether quarter (qx, qy) (region coordinates, two per tile) is ground: any quarter of
+    /// a tile drawn as ground, and a water tile's beach quarters; 0 or 1.
+    float land_quarter(int qx, int qy) const {
+        const auto& t = in_.at(qx >> 1, qy >> 1);   // >> rounds down, also left of the region
+        if (t.kind == Kind::None) return 0;
+        if (t.kind != Kind::Water) return 1;
+        return (t.beach >> ((qy & 1) * 2 + (qx & 1)) & 1) ? 1.f : 0.f;
+    }
+    /// How much of a beach a point of a water tile is, 0..1: the quarters' land blended
+    /// between their centres, sharpened so the shore lies on the quarters' border.
+    float beach_at(float px, float pz) const {
+        float fx = px * 2 - 0.5f, fz = pz * 2 - 0.5f;
+        int qx = static_cast<int>(std::floor(fx)), qz = static_cast<int>(std::floor(fz));
+        float tx = fx - qx, tz = fz - qz;
+        float sum = 0, total = 0;   // leaving out what isn't drawn, past the region's edge
+        for (int j = 0; j < 2; j++)
+            for (int i = 0; i < 2; i++) {
+                if (in_.at((qx + i) >> 1, (qz + j) >> 1).kind == Kind::None) continue;
+                float wgt = (i ? tx : 1 - tx) * (j ? tz : 1 - tz) + 1e-4f;
+                sum += wgt * land_quarter(qx + i, qz + j);
+                total += wgt;
+            }
+        return smoothstep(0.3f, 0.7f, total > 0 ? sum / total : 0);
+    }
+    /// The beach's top over the water's surface: the view draws water up to it, and the sand
+    /// must stay clear of it.
+    static constexpr float BeachRise = 0.02f;
+    /// Whether a water tile's quarters along its edge e (0 north .. 3 west) are both beach.
+    static bool beach_side(const TerrainTile& t, int e) {
+        static constexpr uint8_t sides[] = {BeachNW | BeachNE, BeachNE | BeachSE, BeachSW | BeachSE, BeachNW | BeachSW};
+        return t.kind == Kind::Water && (t.beach & sides[e]) == sides[e];
+    }
 
     bool needs_detail(int x, int y) const {
         const auto& t = in_.at(x, y);
@@ -366,7 +398,10 @@ private:
         // Broad changes in the direction of the tilt give a ridge saddles and spurs.
         float lean = noise(wx * 0.32f, 17, wz * 0.32f);
         float crest = noise(wx * 0.46f, 31, wz * 0.46f);
-        float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0;
+        // The foot the shoulder sinks to: below the waterline toward the sea, but where a
+        // coastal rock meets lower land (its beach) the land's own height, so it stands on it.
+        const float submerged = water - in_.water_depth * 0.35f;
+        float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0, feet = 0, feet_weight = 0;
         int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(pz));
         for (int y = cy - 1; y <= cy + 1; ++y)
             for (int x = cx - 1; x <= cx + 1; ++x) {
@@ -389,11 +424,18 @@ private:
                     int ox = x + (e == 1) - (e == 3), oy = y + (e == 2) - (e == 0);
                     const auto& other = in_.at(ox, oy);
                     if (other.sea_level == t.sea_level && !cut(x, y, ox, oy)) continue;
-                    // At a connection a shelf can meet higher land instead of sea.
-                    if (!other.sea_level && (other.kind == Kind::Flat || other.kind == Kind::Free) &&
-                        other.height >= a.height) continue;
+                    // At a connection a shelf can meet higher land instead of sea, and a
+                    // coastal rock its beach: neither is an edge.
+                    bool land = !other.sea_level && (other.kind == Kind::Flat || other.kind == Kind::Free ||
+                                                     beach_side(other, (e + 2) % 4));
+                    if (land && other.height >= a.height) continue;
                     float d = e % 2 ? std::hypot(u - (e == 1), dv) : std::hypot(du, v - (e == 2));
                     side[e % 2] = std::max(side[e % 2], 1 - d);
+                    if (d < 1) {
+                        float k = (1 - d) * (1 - d);
+                        feet += k * (land ? std::max(submerged, other.height) : submerged);
+                        feet_weight += k;
+                    }
                 }
             }
         float grain = noise(wx * st.detail * 0.32f, 0, wz * st.detail * 0.32f);
@@ -404,7 +446,8 @@ private:
         float exponent = 0.96f + 0.40f * grain;
         float top = sum / weight;
         Sample s;
-        float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, exponent));
+        float foot = feet_weight > 0 ? feet / feet_weight : submerged;
+        float h = lerp(foot, top, std::pow(rise, exponent));
         float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
         s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
@@ -423,6 +466,10 @@ private:
         if (t.sea_level) {
             int id = small_[index(x, y)];
             return id < 0 ? outcrop(px, pz, t) : small_rock(peaks_[id], px, pz, t);
+        }
+        if (t.kind == Kind::Water && t.beach) {
+            s.pos.y = lerp(floor_height(t), t.height + BeachRise, beach_at(px, pz));
+            return s;
         }
         if (t.kind != Kind::Free) return s;
         const TerrainStyle& st = style(t);
@@ -589,7 +636,12 @@ private:
             return stone(st, s, crown * (0.66f + 0.34f * plane));
         }
         if (t.kind == Kind::Flat) return ground_colour(s.pos.x, s.pos.z, t.top);
-        if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
+        if (t.kind == Kind::Water) {
+            Colour bed{0.12f, 0.16f, 0.26f};
+            if (!t.beach) return bed;
+            float land = clamp01((s.pos.y - floor_height(t)) / (t.height + BeachRise - floor_height(t)));
+            return mix(bed, ground_colour(s.pos.x, s.pos.z, bed), smoothstep(0.4f, 0.9f, land));
+        }
         const TerrainStyle& st = style(t);
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
         // the level parts: the ground's colour where it's known, else the style's top on a slope
@@ -695,6 +747,7 @@ private:
                 }
             }
         if (auto water = in_.at(x, y).sea_level) trace_waterline(first_index, *water);
+        else if (in_.at(x, y).beach) trace_waterline(first_index, in_.at(x, y).height);
         surface_tiles_.push_back({x, y, first, n, std::move(samples)});
     }
     float py(uint32_t i) const { return out_.positions[i * 3 + 1]; }
@@ -742,6 +795,8 @@ private:
         int ox = x + nx[e], oy = y + ny[e];
         const auto& o = in_.at(ox, oy);
         if (o.kind == Kind::None || blends(x, y, ox, oy)) return;
+        // a beach stands just over the ground beside it; that ground's own wall closes any drop
+        if (t.kind == Kind::Water && t.beach && o.kind != Kind::Water) return;
         int n = std::max(subdivisions(x, y), subdivisions(ox, oy));
         // along the edge, in the order that keeps the wall clockwise seen from the neighbour
         auto uv = [&](int k) -> std::pair<float, float> {

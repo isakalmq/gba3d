@@ -186,6 +186,51 @@ def formations(edges, outlines, wet, excluded):
     return result
 
 
+def coastal_rocks(w, h, rocky, wet, land, height, taken=frozenset(), reach=2):
+    """Rock that stands partly in the sea and partly on a beach, like the mound over
+    Route 105's Island Cave: formations() leaves it out (it touches land), and it keeps
+    the heights its tileset roles give it. A mass is the blocked rock tiles (`rocky`) joined
+    side to side, none of them in a sea formation (`taken`) or on the map's edge, at least
+    one drawn over the sea (`wet`: the game gives such corners water's behaviour), with
+    nothing round it, diagonals too, but sea and land (`land`: ground the player walks on)
+    at the sea's level (`height`; the commonest height of the sea round it), so a cliff
+    running inland is never one, rising above it somewhere, and small: no tile further than
+    `reach` tiles (diagonals too) from its edge, so a terraced island mountain like Mt.
+    Pyre's keeps the cliffs its tileset roles give it. Yields (tiles, level): each tile of a mass maps to
+    whether it stands in the sea (sea under it or beside it, diagonals too, so the water
+    shows round its rounded outline) rather than on land; level is the sea's height."""
+    inside = lambda x, y: 0 <= x < w and 0 <= y < h  # noqa: E731
+    candidates = {(x, y) for y in range(h) for x in range(w) if rocky(x, y) and (x, y) not in taken}
+
+    def beside(t):
+        x, y = t
+        return ((x + dx, y + dy) for dx, dy in SIDES.values())
+
+    def around(t):
+        x, y = t
+        return ((x + dx, y + dy) for dy in (-1, 0, 1) for dx in (-1, 0, 1) if dx or dy)
+
+    for region in components(candidates, beside):
+        mass = set(region)
+        if any(x in (0, w - 1) or y in (0, h - 1) for x, y in mass) or not any(wet(*t) for t in mass):
+            continue
+        # A lone rock, not a mountain: deeper in, its roles build terraces (Mt. Pyre's
+        # island), which stay the tileset's cliffs.
+        if any(all((x + dx, y + dy) in mass for dx in range(-reach, reach + 1) for dy in range(-reach, reach + 1))
+               for x, y in mass):
+            continue
+        ring = {n for t in mass for n in around(t)} - mass
+        if any(not inside(*n) or (n in taken) or not (wet(*n) or land(*n)) for n in ring):
+            continue
+        levels = Counter(height(*n) for n in ring if wet(*n))
+        if not levels:
+            continue
+        level = levels.most_common(1)[0][0]
+        if any(height(*n) != level for n in ring if not wet(*n)) or max(height(*t) for t in mass) <= level:
+            continue
+        yield {t: wet(*t) or any(wet(*n) for n in around(t) if n not in mass) for t in sorted(mass)}, level
+
+
 def water_levels(results, edges, shifts):
     """Sample solved shoreline tiles, translating through connection shifts.
     Touching formations share the same sea, including slices without a local shore."""

@@ -53,9 +53,15 @@ struct GroundClass {
 /// the others can't reach. Cells with no known ground anywhere stay -1.
 void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes);
 
-/// What MapHeights::rocks says of a tile, as bits: part of a rock standing in the sea, and
-/// the sides where it meets another such rock that the game draws apart from it.
-enum RockBits : uint8_t { RockEdgeN = 1, RockEdgeE = 2, RockEdgeS = 4, RockEdgeW = 8, RockEdges = 15, RockInSea = 16 };
+/// What MapHeights::rocks says of a tile, as bits: part of a rock in the sea, what the tile
+/// stands on (RockInSea: the sea, its water showing round the rock's rounded outline;
+/// RockOnLand: a beach, for a rock standing partly in the sea and partly on land, like the
+/// mound over Route 105's Island Cave), and the sides where it meets another such rock that
+/// the game draws apart from it.
+enum RockBits : uint8_t {
+    RockEdgeN = 1, RockEdgeE = 2, RockEdgeS = 4, RockEdgeW = 8, RockEdges = 15,
+    RockInSea = 16, RockOnLand = 32, RockBase = RockInSea | RockOnLand
+};
 
 struct MapHeights {
     struct Connection {
@@ -68,8 +74,8 @@ struct MapHeights {
     std::vector<uint8_t> heights;    // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
     std::vector<uint8_t> styles;     // row-major, an index into Heights::styles
     std::vector<uint8_t> ground;     // row-major, an index into ground_colours
-    /// Row-major, bits of RockBits for each tile of a rock standing in the sea (the game gives
-    /// some of its pieces water's behaviour; it is rock all the same). Empty on a map with none.
+    /// Row-major, bits of RockBits for each tile of a rock in the sea (the game gives some of
+    /// its pieces water's behaviour; it is rock all the same). Empty on a map with none.
     std::vector<uint8_t> rocks;
     std::vector<uint8_t> rock_water;   // measured water plane, in local half-steps
     /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a

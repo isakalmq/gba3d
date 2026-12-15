@@ -10,9 +10,13 @@
 //    its corners with the style's steepness. A cliff face, a blocked tile below higher
 //    ground, so rises across its own tile, where the game draws its rock.
 //  - Sea formations taper to their own waterline. Enclosed ridges rise above the shelf.
-//    The same profile separates adjacent rocks whose edges are marked as cuts.
+//    The same profile separates adjacent rocks whose edges are marked as cuts. A rock
+//    standing partly on a beach (a coastal rock: sea_level set, land beside it) comes down
+//    to the beach's height on that side instead, and is stone all over like the rest.
 //  - The slope is then roughened by the style: creases (vertical crevices), strata
 //    (horizontal ledges), jagged (sharp ridges and teeth), rounded (lumps) or smooth.
+//  - A water tile's beach quarters (TerrainTile::beach) rise to its surface as sand, so a
+//    shoreline metatile's beach shows; a waterline traces where it meets the water.
 //  - Ground is coloured per quarter tile when the input says so (TerrainInput::ground),
 //    blended across quarters, so a path's edge or a beach shows where the game draws it.
 //  - Where two tiles don't blend (a flat tile, water, another style, the region's edge)
@@ -37,11 +41,20 @@ struct TerrainTile {
     float height = 0;         // world units; for water, its surface
     int style = 0;            // index into TerrainInput::styles
     Colour top;               // its ground colour: a flat tile's, or a free one's away from slopes
-    std::optional<float> sea_level = std::nullopt;  // only for identified sea formations
+    /// Only for rock in the sea (sea formations, and coastal rocks standing partly on a
+    /// beach): its water's surface. It's shaped down to it and coloured stone throughout.
+    std::optional<float> sea_level = std::nullopt;
     /// The sides (bits of RockBits: 1 north, 2 east, 4 south, 8 west) where it meets another
     /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
     uint8_t rock_edges = 0;
+    /// Water only: the quarters (bits of BeachBits) the game draws as beach, the sand of a
+    /// shoreline metatile the player surfs on. They're ground at the water's height, sloping
+    /// into the water where they meet its quarters.
+    uint8_t beach = 0;
 };
+
+/// TerrainTile::beach's bits, a tile's quarters.
+enum BeachBits : uint8_t { BeachNW = 1, BeachNE = 2, BeachSW = 4, BeachSE = 8 };
 
 struct TerrainInput {
     int x0 = 0, y0 = 0;       // world tile of tiles[0]

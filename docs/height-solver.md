@@ -338,6 +338,27 @@ no Godot in it) each time the view rebuilds the map:
   the terrain style's top, lip, face and crease colours. The same water material
   runs under the exposed edges and between adjacent formations. Other blocked
   terrain next to water retains its normal profile.
+- a *coastal rock* stands partly in the sea and partly on a beach, like the mound over
+  Route 105's Island Cave (`patterns.coastal_rocks`, after the solve). It is the blocked
+  rock tiles (sea-rock pieces, or a cliff role) joined side to side, outside every sea
+  formation and the map's edge, with at least one drawn over the sea (water's
+  behaviour), nothing but sea and land at the sea's level round it, rising above the
+  sea, and small: no tile more than two tiles in from its edge, so a terraced island
+  mountain (Mt. Pyre's, Route 122) keeps its tileset cliffs. Unlike a sea formation it
+  keeps the heights its tileset roles give it; the export only says what each tile stands
+  on, in `rock_rows`: 16 the sea (sea under it or beside it, diagonals too), 32 land, with
+  the sea's level in `rock_water_rows` (a tile may stand at that level, never below it),
+  and its ground classes are rock. The view shapes it like a sea formation, stone all
+  over, sinking below the waterline toward the sea and coming down onto the beach
+  (lower land, or a shoreline tile's sand quarters, beside it) on the other sides; water
+  is drawn only under its tiles in the sea.
+- a shoreline metatile the player surfs over but the game draws half sand (General
+  0x11B, 0x123, 0x12B and their mirrors and corners) has sand quarters in
+  `grounds_bpee.json`. The view raises a water tile's sand quarters
+  (`TerrainTile::beach`) to just over the water, sloping into its bed where they meet its
+  water quarters, with a waterline there for the foam, so a beach's edge follows the
+  game's half tiles. A blocked tile drawn as water (a grey rock's) has no beach: its
+  ground is only filled in from what's around it.
 - the slope is then roughened by the style's shape, pushed sideways along the downhill
   direction so the cliff tops and feet stay where the heights put them;
 - where two tiles don't blend (level ground beside a free tile, water, another style)

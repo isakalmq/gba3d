@@ -469,6 +469,74 @@ TEST_CASE("touching rocks taper to their own waterline independently of neighbou
     CHECK(height(2) > 3.5f);
 }
 
+TEST_CASE("a coastal rock sinks below the waterline toward the sea and stands on its beach") {
+    // a mound in the sea, its south side on a beach level with the sea, a door in it
+    auto in = input({"~~~~~", "~rrr~", "~rrr~", "~r.r~", "~...~"}, {"00000", "01210", "01210", "01010", "00000"});
+    in.styles = &styles();
+    auto mesh = build_terrain(in);
+    auto low = [&](float x, float z) {
+        auto hs = heights_at(mesh, x, z);
+        REQUIRE(!hs.empty());
+        return *std::min_element(hs.begin(), hs.end());
+    };
+    auto high = [&](float x, float z) {
+        auto hs = heights_at(mesh, x, z);
+        REQUIRE(!hs.empty());
+        return *std::max_element(hs.begin(), hs.end());
+    };
+    CHECK(high(2.5f, 1.5f) > 0.8f);          // the summit
+    CHECK(high(1, 1.5f) < 0);                // the sea's side: below the waterline
+    // the beach's side (vertices every sixth of a tile): on it
+    CHECK(high(1 + 5 / 6.f, 4) == doctest::Approx(0).scale(1).epsilon(0.05));
+    CHECK(low(3 + 1 / 6.f, 4) > -0.05f);
+    CHECK(low(2.5f, 3) > -0.05f);            // over the door: down to it, not into the sea
+    // stone at the summit, not the ground's own colour
+    for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+        auto [x, h, z] = at(mesh, i);
+        if (h < 0.8f) continue;
+        CHECK(mesh.colours[3 * i + 1] != doctest::Approx(0.6f));
+    }
+}
+
+TEST_CASE("a shoreline tile's beach quarters rise to the water's surface and the rock stands on them") {
+    // west to east: sea, a shoreline tile sand on its east half, a coastal rock, the same
+    // shoreline mirrored, sea
+    auto in = input({"~~r~~", "~~r~~"}, {"00100", "00100"});
+    for (int y = 0; y < 2; y++) {
+        in.tiles[static_cast<size_t>(y * 5 + 1)].beach = BeachNE | BeachSE;
+        in.tiles[static_cast<size_t>(y * 5 + 3)].beach = BeachNW | BeachSW;
+    }
+    in.ground.assign(4 * 5 * 2, Colour{0.9f, 0.8f, 0.5f});
+    auto mesh = build_terrain(in);
+    auto top = [&](float x, float z) {
+        auto hs = heights_at(mesh, x, z);
+        REQUIRE(!hs.empty());
+        return *std::max_element(hs.begin(), hs.end());
+    };
+    CHECK(top(1 + 5 / 6.f, 1) == doctest::Approx(0.02f));      // the beach, just over the surface
+    CHECK(top(1 + 1 / 6.f, 1) == doctest::Approx(-0.6f));      // the water's bed
+    CHECK(top(1, 1) == doctest::Approx(-0.6f));                // the sea beside it
+    CHECK(top(2, 1) > -0.05f);                                  // the rock stands on the beach
+    CHECK(top(3, 1) > -0.05f);
+    CHECK(top(2.5f, 1) > 0.5f);
+    // the shore's waterline runs north to south through each shoreline tile
+    int shore = 0;
+    for (auto line : mesh.waterlines) {
+        float x = (line.x0 + line.x1) / 2;
+        if ((x > 2 && x < 3) || x < 1 || x > 4) continue;   // the rock's own
+        CHECK(((x > 1.25f && x < 1.75f) || (x > 3.25f && x < 3.75f)));
+        ++shore;
+    }
+    CHECK(shore >= 4);
+    // sand where the beach is, the bed where it isn't
+    for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+        auto [x, h, z] = at(mesh, i);
+        if (x < 1 || x > 2 || mesh.attributes[4 * i] != -1.f) continue;
+        if (h > 0.01f) CHECK(mesh.colours[3 * i] == doctest::Approx(0.9f));
+        if (h < -0.59f) CHECK(mesh.colours[3 * i] == doctest::Approx(0.12f));
+    }
+}
+
 TEST_CASE("free tiles that blend share their edges exactly") {
     // two face tiles side by side: every vertex on their shared edge is at the same place in both
     auto in = input({"..", "##", ".."}, {"11", "00", "00"});

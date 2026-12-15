@@ -1,5 +1,6 @@
 // Solved tile heights (native/data/heights_bpee.json, tools/heights/export.py): looking them
 // up across map connections, and the shipped file against the decomp. No ROM needed.
+#include <algorithm>
 #include <set>
 #include <tuple>
 #include <string>
@@ -156,6 +157,13 @@ TEST_CASE("Route 105 keeps the interior ridge above the surrounding shelf and se
     CHECK(shipped().rock_water_at("ROUTE105", 31, 30) == m->at(30, 30));
 }
 
+TEST_CASE("Mt. Pyre's island keeps its terraced cliffs") {
+    // Route 122's island (the decomp: General rock pieces from 6,7 to 33,32) touches land by
+    // its door like Island Cave, but is a mountain, not a lone rock
+    for (int y = 7; y <= 32; ++y)
+        for (int x = 6; x <= 33; ++x) CHECK(shipped().rock_at("ROUTE122", x, y) == 0);
+}
+
 TEST_CASE("a third tier rises across the Route 124 to Route 126 connection") {
     const auto& h = shipped();
     // The upper outline continues south across the connection at x=75.
@@ -173,8 +181,78 @@ TEST_CASE("a sea rock requires a matching water plane below its surface") {
     auto key = input.find("rock_water_rows");
     REQUIRE(key != std::string::npos);
     SUBCASE("missing levels") { input.replace(key, 1, "x"); }
-    SUBCASE("submerged rock") { input.replace(input.find("000", key), 3, "010"); }
+    SUBCASE("submerged rock") { input.replace(input.find("000", key), 3, "020"); }
     CHECK_THROWS(Heights::parse(input));
+}
+
+TEST_CASE("a rock tile stands on exactly one of the sea and the land") {
+    std::string input = Cross;
+    auto key = input.find("\"rock_rows\": [\"0io\"");
+    REQUIRE(key != std::string::npos);
+    key = input.find("0io", key);
+    SUBCASE("on land, at the sea's level") {
+        input.replace(key, 3, "0wo");   // 32: a coastal rock's tile away from the water
+        input.replace(input.find("\"000\"", input.find("rock_water_rows")), 5, "\"010\"");
+        Heights h = Heights::parse(input);
+        CHECK(h.rock_at("MID", 1, 0) == RockOnLand);
+        CHECK(h.rock_water_at("MID", 1, 0) == 1);
+    }
+    SUBCASE("both") {
+        input.replace(key, 3, "0Mo");   // 48
+        CHECK_THROWS(Heights::parse(input));
+    }
+    SUBCASE("edges alone") {
+        input.replace(key, 3, "02o");
+        CHECK_THROWS(Heights::parse(input));
+    }
+}
+
+TEST_CASE("Route 105's Island Cave is one rock standing in the sea and on its beach") {
+    const auto& h = shipped();
+    const auto* m = h.map("ROUTE105");
+    REQUIRE(m);
+    // From the decomp's Route 105: the mound over the cave, x 7-11 and y 17-20, General
+    // 0x172 and 0x174 its corners drawn over the sea (ocean behaviour), 0x071 its peak at
+    // 9,18, Dewford 0x341 and 0x342 its shoulders, the cave's door 0x0A7 at 9,20 and the
+    // beach below it; the sea round it level with the beach.
+    auto sea = h.rock_water_at("ROUTE105", 9, 18);
+    REQUIRE(sea);
+    CHECK(*sea == m->at(9, 21));   // the beach
+    CHECK(*sea == m->at(6, 18));   // the sea
+    CHECK(h.rock_at("ROUTE105", 7, 18) == RockInSea);   // 0x172
+    CHECK(h.rock_at("ROUTE105", 11, 18) == RockInSea);  // 0x174
+    CHECK(h.rock_at("ROUTE105", 7, 20) == RockInSea);   // 0x090, the sea beside it
+    CHECK(h.rock_at("ROUTE105", 9, 18) == RockOnLand);  // the peak
+    CHECK(h.rock_at("ROUTE105", 9, 19) == RockOnLand);  // 0x064, over the door
+    CHECK(h.rock_at("ROUTE105", 9, 20) == 0);           // the door, walked into
+    CHECK(h.rock_at("ROUTE105", 9, 21) == 0);
+    for (int y = 17; y <= 20; ++y)
+        for (int x = 7; x <= 11; ++x)
+            if (h.rock_at("ROUTE105", x, y)) CHECK(h.rock_water_at("ROUTE105", x, y) == sea);
+    // its shape is the tileset roles' (the solver's), not a sea formation's tiers: the
+    // shoulders face out and down from the peak
+    CHECK(m->at(9, 18) == m->at(8, 18) + 2);
+    CHECK(m->at(9, 18) == m->at(10, 18) + 2);
+    CHECK(m->at(8, 18) > *sea);
+    // stone all over, not the beach's sand
+    auto rock = std::find_if(h.ground_classes.begin(), h.ground_classes.end(), [](const GroundClass& c) { return c.name == "rock"; });
+    REQUIRE(rock != h.ground_classes.end());
+    for (int q = 0; q < 2; ++q) CHECK(h.ground_class_at("ROUTE105", 2 * 9 + q, 2 * 18 + q) == rock - h.ground_classes.begin());
+    // the beach runs back beside it to its top row of faces: the shoreline metatiles west
+    // of it (General 0x11B, 0x123) are sand on their east half, those east of it (0x11D,
+    // 0x125) on their west half
+    auto sand = std::find_if(h.ground_classes.begin(), h.ground_classes.end(), [](const GroundClass& c) { return c.name == "sand"; });
+    REQUIRE(sand != h.ground_classes.end());
+    for (int y = 19; y <= 21; ++y)
+        for (int q = 0; q < 2; ++q) {
+            CHECK(h.ground_class_at("ROUTE105", 2 * 6 + 1, 2 * y + q) == sand - h.ground_classes.begin());
+            CHECK(h.ground_class_at("ROUTE105", 2 * 6, 2 * y + q) != sand - h.ground_classes.begin());
+            CHECK(h.ground_class_at("ROUTE105", 2 * 12, 2 * y + q) == sand - h.ground_classes.begin());
+            CHECK(h.ground_class_at("ROUTE105", 2 * 12 + 1, 2 * y + q) != sand - h.ground_classes.begin());
+        }
+    // the boulders off it stay sea rocks of their own
+    CHECK((h.rock_at("ROUTE105", 5, 15) & RockInSea) != 0);
+    CHECK(h.rock_water_at("ROUTE105", 5, 15) == sea);
 }
 
 TEST_CASE("adjoining sea rock shelves share a waterline even across cuts and map connections") {
@@ -186,7 +264,8 @@ TEST_CASE("adjoining sea rock shelves share a waterline even across cuts and map
                 if (!m.rock(x, y)) continue;
                 auto water = h.rock_water_at(name, x, y);
                 REQUIRE(water);
-                CHECK(*water < m.at(x, y));
+                // a coastal rock's foot may stand at the sea's level
+                CHECK(*water <= m.at(x, y));
                 for (auto [dx, dy] : {std::pair{0, 1}, {1, 0}}) {
                     int neighbour = h.rock_at(name, x + dx, y + dy);
                     if (!neighbour) continue;

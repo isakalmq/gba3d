@@ -413,7 +413,9 @@
   },
   "gTileset_Dewford": {
    "0x287": "lip_n",
-   "0x28F": "lip_n"
+   "0x28F": "lip_n",
+   "0x341": "face_w",
+   "0x342": "face_e"
   },
   "gTileset_Lavaridge": {
    "0x201": "flat",

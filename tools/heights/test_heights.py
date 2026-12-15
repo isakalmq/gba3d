@@ -501,6 +501,71 @@ def seams_between(a, b, d, ga, gb):
     return [H.Seam(a, ga.w - 1, y, b, 0, y, H.E) for y in range(ga.h)]
 
 
+class CoastalRockTests(unittest.TestCase):
+    """patterns.coastal_rocks: rock standing partly in the sea and partly on a beach."""
+
+    @staticmethod
+    def find(rows, heights=None, taken=()):
+        """'~' sea, '.' beach, 'R' rock drawn over the sea (water's behaviour), 'r' rock,
+        'T' something else blocked (a tree); heights per tile (digits), 0 by default."""
+        import patterns as P
+        heights = heights or ["0" * len(r) for r in rows]
+        w, h = len(rows[0]), len(rows)
+        c = lambda x, y: rows[y][x]  # noqa: E731
+        return list(P.coastal_rocks(w, h, lambda x, y: c(x, y) in "Rr", lambda x, y: c(x, y) in "~R",
+                                    lambda x, y: c(x, y) == ".", lambda x, y: int(heights[y][x]), set(taken)))
+
+    # Route 105's Island Cave in small: corners over the sea, a peak, a beach below it
+    CAVE = ["~~~~~~~",
+            "~~RrR~~",
+            "~RrrrR~",
+            "~~rrr~~",
+            "~.rrr.~",
+            "~.....~",
+            "~~~~~~~"]
+    CAVE_HEIGHTS = ["0000000",
+                    "0024200",
+                    "0024200",
+                    "0022200",
+                    "0000000",
+                    "0000000",
+                    "0000000"]
+
+    def test_a_rock_on_a_beach_is_found_with_what_each_tile_stands_on(self):
+        (tiles, level), = self.find(self.CAVE, self.CAVE_HEIGHTS)
+        self.assertEqual(level, 0)
+        self.assertEqual(len(tiles), 14)
+        # sea under it or beside it, diagonals too: stands in the sea
+        for t in [(2, 1), (4, 1), (1, 2), (5, 2), (3, 1), (2, 2), (2, 3), (4, 4), (2, 4)]:
+            self.assertTrue(tiles[t], t)
+        # with only rock and beach round it: on land
+        self.assertEqual({t for t, in_sea in tiles.items() if not in_sea}, {(3, 2), (3, 3), (3, 4)})
+
+    def test_sea_formations_and_plain_beaches_are_left_alone(self):
+        rock = [(x, y) for y, row in enumerate(self.CAVE) for x, c in enumerate(row) if c in "Rr"]
+        self.assertEqual(self.find(self.CAVE, self.CAVE_HEIGHTS, taken=rock), [])
+        self.assertEqual(self.find(["~~~~", "~..~", "~~~~"]), [])
+
+    def test_a_rock_running_inland_is_a_cliff_not_a_coastal_rock(self):
+        inland = [r.replace(".", "T", 1) if i == 4 else r for i, r in enumerate(self.CAVE)]
+        self.assertEqual(self.find(inland, self.CAVE_HEIGHTS), [])
+        plateau = [r[:1] + "1" + r[2:] if i == 4 else r for i, r in enumerate(self.CAVE_HEIGHTS)]
+        self.assertEqual(self.find(self.CAVE, plateau), [])
+
+    def test_a_terraced_island_mountain_keeps_its_cliffs(self):
+        rows = ["~" * 9] + ["~" + "R" * 7 + "~"] + ["~" + "r" * 7 + "~"] * 5 + ["~..rrr..~", "~" * 9]
+        heights = ["0" * 9] + ["0" + "2" * 7 + "0"] + ["0" + "4" * 7 + "0"] * 5 + ["0" * 9] * 2
+        self.assertEqual(self.find(rows, heights), [])
+        # five tiles across is still a lone rock: none of it is three tiles in
+        rows = ["~" * 7] + ["~" + "R" * 5 + "~"] + ["~" + "r" * 5 + "~"] * 3 + ["~.rrr.~", "~" * 7]
+        heights = ["0" * 7] + ["0" + "2" * 5 + "0"] + ["0" + "4" * 5 + "0"] * 3 + ["0" * 7] * 2
+        self.assertEqual(len(self.find(rows, heights)), 1)
+
+    def test_a_rock_must_rise_above_its_sea_and_stay_clear_of_the_map_edge(self):
+        self.assertEqual(self.find(self.CAVE), [])
+        self.assertEqual(self.find(["R.", ".."], ["10", "00"]), [])
+
+
 class SeamTests(unittest.TestCase):
     def test_only_matching_water_cells_continue_over_a_seam(self):
         a, b = grid(".."), grid("..")

@@ -598,13 +598,17 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 TerrainTile& t = terrain_tile(x, y);
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
                 int rock = modelled ? 0 : hs.rock_at(heights_map_, x, y);
-                if (rock & emerald::RockInSea) {
-                    surface = Surface::Outcrop;
+                if (rock & emerald::RockBase) {
+                    // Rock in the sea, shaped down to its waterline: the sea shows round it
+                    // where it stands in the water, and a coastal rock's beach side (RockOnLand)
+                    // is land to the shore and the water's shader.
+                    bool in_sea = rock & emerald::RockInSea;
+                    surface = in_sea ? Surface::Outcrop : Surface::Default;
                     // Walkable plateaus stay at the solved elevation.
                     t.kind = blocked ? K::Free : K::Flat;
                     t.sea_level = *hs.rock_water_at(heights_map_, x, y) * HalfStep;
                     t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
-                    if (blocked) at("water").push_back(translate(Vector3(c.x, *t.sea_level - 0.05f, c.z)));
+                    if (blocked && in_sea) at("water").push_back(translate(Vector3(c.x, *t.sea_level - 0.05f, c.z)));
                 } else if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
                     t.kind = K::Water;
                 } else if (cls == TileClass::Waterfall || (blocked && !modelled) ||
@@ -709,6 +713,19 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 for (int qx = 0; qx < qw; qx++)
                     classes[static_cast<size_t>(qy) * qw + qx] = hs.ground_class_at(heights_map_, 2 * x0 + qx, 2 * y0 + qy).value_or(-1);
             fill_ground(classes, qw, qh, hs.ground_classes);
+            // a shoreline metatile's sand quarters (the player surfs over the tile) are beach;
+            // not a blocked one's, whose ground is only filled in from what's around it
+            for (int y = 0; y < tin.height; y++)
+                for (int x = 0; x < tin.width; x++) {
+                    TerrainTile& t = tin.tiles[static_cast<size_t>(y) * tin.width + x];
+                    int gx = x0 + x + grid.offset, gy = y0 + y + grid.offset;
+                    if (t.kind != TerrainTile::Kind::Water || !grid.defined(gx, gy) || grid.collision(gx, gy) != 0) continue;
+                    for (int q = 0; q < 4; q++) {
+                        int cls = classes[static_cast<size_t>(2 * y + q / 2) * qw + 2 * x + q % 2];
+                        if (cls >= 0 && hs.ground_classes[static_cast<size_t>(cls)].name.starts_with("sand"))
+                            t.beach |= static_cast<uint8_t>(1 << q);
+                    }
+                }
             tin.ground.resize(classes.size());
             // Filter grass and sand coverage independently at quarter-tile edges.
             PackedByteArray bytes, weights;

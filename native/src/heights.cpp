@@ -89,10 +89,12 @@ Heights Heights::parse(std::string_view text) {
             read_rows(v.at("rock_water_rows"), m.rock_water, "rock_water_rows");
             for (size_t i = 0; i < m.rocks.size(); ++i) {
                 auto r = m.rocks[i];
-                if (r && (!(r & RockInSea) || r > (RockInSea | RockEdges)))
+                // exactly one base, and edges only on a rock that has one
+                if (r && ((r & RockBase) == 0 || (r & RockBase) == RockBase || (r & ~(RockBase | RockEdges))))
                     throw std::runtime_error(name + ": invalid rock flags");
-                if (r && m.rock_water[i] >= m.heights[i])
-                    throw std::runtime_error(name + ": sea rock must rise above its water");
+                // a coastal rock's foot may stand at the sea's level, never below it
+                if (r && m.rock_water[i] > m.heights[i])
+                    throw std::runtime_error(name + ": sea rock must not sink below its water");
             }
         }
         if (v.contains("ground_class_rows")) {
