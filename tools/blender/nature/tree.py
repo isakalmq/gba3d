@@ -13,7 +13,7 @@
 # between leaves read as depth, on a stout trunk with flared roots that stands on a patch of
 # bare earth. Tested with Blender 4.5 LTS and Godot 4.7.
 #
-# The canopy is widest high up and tucks in underneath on purpose: World3D looks down at 60
+# The canopy is widest high up and tucks in underneath on purpose: WorldView3D looks down at 60
 # degrees, and a bell that is widest low down hides the whole trunk from there. The trunk
 # shows its flared base, up to about 0.15 above the ground; tools/blender/nature/check_tree.py measures that
 # and the tidiness of the leaves.
@@ -33,20 +33,20 @@
 #   - Leaf colour comes from a texture atlas, not vertex colours: 16 tiles of the same leaf
 #     (midrib, veins, a darker rim, darker at the base), one per "light" level from deep
 #     green to lime. A leaf's light depends only on its height and depth in the canopy, never
-#     on a direction, so the tree looks right however World3D rotates it. (Vertex colours
+#     on a direction, so the tree looks right however WorldView3D rotates it. (Vertex colours
 #     would do the same job, but Godot's glTF importer does not enable them on a mesh's first
 #     surface, and it stores them in 8 bits.)
 #   - Vertex normals are blended towards the canopy's own, so the dome shades as one soft
 #     ball and each leaf still catches a little light of its own.
 #   - Trunk: a lathe with five root lobes near the ground and a procedural bark texture.
-#   - Everything is joined into one mesh, which is what World3D's prop batching expects (a
+#   - Everything is joined into one mesh, which is what WorldView3D's prop batching expects (a
 #     single MeshInstance3D), with four materials: leaves, bark, core, earth.
 #   - The textures are generated here with a fixed seed, so a rebuild is identical.
 #
 # Units are map tiles (1 Blender unit = 1 tile = 1 Godot unit). Origin: the middle of the
 # trunk at ground level, so the model stands on y = 0. A GBA tree is 2 x 2 tiles: the
 # canopy is about 2.1 across and the tree about 2.4 tall; the trunk starts a little below
-# the ground so it never floats. Place it with scale 1 (World3D scales Kenney's trees, which
+# the ground so it never floats. Place it with scale 1 (WorldView3D scales Kenney's trees, which
 # are much smaller, by 2.3 or more).
 import math
 import os
@@ -127,7 +127,7 @@ STYLES = {
 }
 
 # leaf colour by "light" f in 0..1 (sRGB), dark to light. Leaves face the sun more squarely
-# than the house's walls, so in World3D they come out brighter than authored; LEAF_GAIN
+# than the house's walls, so in WorldView3D they come out brighter than authored; LEAF_GAIN
 # (linear) darkens the ramp until the lit tops stop clipping.
 LEAF_GAIN = 0.50
 LEAF_RAMP = [(0.00, (24, 104, 44)), (0.30, (52, 152, 44)), (0.62, (112, 208, 40)), (1.00, (178, 242, 52))]

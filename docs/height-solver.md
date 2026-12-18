@@ -449,8 +449,8 @@ come out right. The bends that are left point at:
 
 1. Fill in the cliff roles of `gTileset_General` and the secondary tilesets, a route at
    a time, until the bends left are real contradictions.
-2. Model the drops: cliff faces, side faces and corners from their metatiles instead
-   of plain boxes, and ledge pieces that drop half a step (or a full one).
+2. Ledge pieces that follow the ground when it isn't level on both sides (cliffs, faces
+   and corners are already shaped by the terrain mesh).
 3. Close the loops of maps whose heights don't add up, by fixing roles where a seam
    bends, or by solving the overworld as one program with a faster solver (min-cost
    flow).

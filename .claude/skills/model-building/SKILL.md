@@ -43,5 +43,6 @@ Check the roof edge from the side and compare the gameplay view with nearby
 buildings. If mapping data changed, rebuild with `make client` and run
 `make test TEST_ARGS='-tc="*object*"'` with the ROM available. Import with `make godot GODOT=godot`. In Godot, walk up to the
 door, enter and exit, and check the area behind the roof where accessible.
-Review repeated placements for offsets or duplicate buildings. Share the
+Review repeated placements for offsets or duplicate buildings. Commit the
+re-exported GLB with its script: CI's `models` job fails when they disagree. Share the
 gameplay comparison and flag any checks that could not be run.

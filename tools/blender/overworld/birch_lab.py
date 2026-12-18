@@ -41,7 +41,7 @@
 # is matte cement (roughness 1) with a tileable texture generated here (mottling, grain,
 # pores and specks), so there is no image file to keep.
 #
-# Proportions are set for World3D's camera (60 degrees down, 40 degree fov, framing 10
+# Proportions are set for WorldView3D's camera (60 degrees down, 40 degree fov, framing 10
 # rows), compared with the GBA screen with the player on the door step: there the GBA
 # shows the wall 1.75 tiles and the roof 3.2 tiles tall. A 60 degree camera shows any
 # wall short and any roof deep, so the eaves are high (2.6, the house has 2.2) and barely

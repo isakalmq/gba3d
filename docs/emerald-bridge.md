@@ -96,8 +96,9 @@ runs each frame reads the fields resolved at startup (`Data::symbols`, `sizes`, 
 
 ## Modes
 
-Every snapshot has exactly one mode. It decides which intents are accepted, and a
-mode change ends any intent that can't continue:
+Every snapshot has exactly one mode (`Mode`: `Mode::Overworld` and so on, written in
+capitals in these docs). It decides which intents are accepted, and a mode change ends any
+intent that can't continue:
 
 | Mode | When (in Emerald) | Accepted |
 |---|---|---|

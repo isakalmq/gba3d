@@ -122,7 +122,7 @@ instances by mesh. Keep matching rail profiles at the tile boundaries.
 ## Finding objects
 
 `emerald::ObjectMap` (`native/src/objects.hpp`) reads both files. They are compiled into
-the bridge, and `ObjectMap::of(data)` gives the game's tables. `find(grid, map, margin)`
+the bridge, and `Game::of(data).objects` gives the game's tables. `find(grid, map, margin)`
 returns the objects in the map buffer and in the border past it:
 
 1. Whole patterns first, wherever every required cell matches. Patterns may overlap; the

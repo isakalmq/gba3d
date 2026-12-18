@@ -1,4 +1,4 @@
-# Render the ledge kit (godot/assets/overworld/ledges.glb) laid out the way World3D places it,
+# Render the ledge kit (godot/assets/overworld/ledges.glb) laid out the way WorldView3D places it,
 # for review:
 #
 #   blender -b --factory-startup -P tools/blender/overworld/ledges_preview.py -- OUTDIR \
@@ -8,8 +8,8 @@
 # Layouts: route101 is Route 101's two ledges as the bridge reports them (the upper one turns
 # through an inner and an outer corner); corners frames that turn up close; kit is a raised square ringed by ledges dropping all
 # four ways, a run with both ends and a one-tile ledge. Each placement is (x, y, piece, facing)
-# in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], +y south), as in World3D.
-# The light imitates World3D's sun and ambient. Writes OUTDIR/<view>.png and OUTDIR/sheet.png
+# in map coordinates (tile (x, y) spans [x, x+1] x [y, y+1], +y south), as in WorldView3D.
+# The light imitates WorldView3D's sun and ambient. Writes OUTDIR/<view>.png and OUTDIR/sheet.png
 # with the reference image (e.g. the GBA's picture of the place) first.
 import math
 import os
@@ -113,7 +113,7 @@ LAYOUTS = {
         ],
     ),
 }
-YAW = {"S": 0.0, "E": math.pi / 2, "N": math.pi, "W": -math.pi / 2}  # World3D.Yaw
+YAW = {"S": 0.0, "E": math.pi / 2, "N": math.pi, "W": -math.pi / 2}  # WorldView3D.Yaw
 
 kit.reset()
 scene = bpy.context.scene
@@ -137,7 +137,7 @@ def mat(name, srgb, rough=0.9):
 layout = LAYOUTS[LAYOUT]
 x0, y0, x1, y1 = layout["area"]
 
-# -- the pieces, placed like World3D: tile centre, turned by the drop -------------------------
+# -- the pieces, placed like WorldView3D: tile centre, turned by the drop -------------------------
 src = {o.name.split(".")[0]: o for o in import_glb(GLB) if o.type == "MESH"}
 for o in src.values():
     o.hide_render = True
@@ -149,7 +149,7 @@ for x, y, piece, f in layout["pieces"]:
     o.rotation_mode = "XYZ"
     o.rotation_euler = (0, 0, YAW[f])
 
-# -- ground: World3D's grass boxes (top at 0), with hairline gaps so the tiles show ------------
+# -- ground: WorldView3D's grass boxes (top at 0), with hairline gaps so the tiles show ------------
 ground, gap = mat("ground", "#75af5e"), mat("gap", "#5f9a4c")
 bpy.ops.mesh.primitive_plane_add(size=80, location=((x0 + x1) / 2, -(y0 + y1) / 2, -0.004))
 bpy.context.object.data.materials.append(gap)
@@ -190,7 +190,7 @@ if os.path.exists(PLAYER_GLB):
     px, py = layout["player"]
     root.location = (px + 0.5, -(py + 0.5), 0)
 
-# -- light: World3D's sun (RotationDegrees -55, 35, 0; energy 0.85) and ambient (0.6, 0.62, 0.7
+# -- light: WorldView3D's sun (RotationDegrees -55, 35, 0; energy 0.85) and ambient (0.6, 0.62, 0.7
 #    at 0.9). Godot's light of energy 1 gives albedo x N.L; Blender's sun gives albedo x S x N.L / pi.
 sun_dir_godot = Vector((-0.329, -0.819, -0.470))  # -Z of that rotation
 sun_dir = Vector((sun_dir_godot.x, -sun_dir_godot.z, sun_dir_godot.y))  # Godot (x, y, z) -> Blender (x, -z, y)
@@ -237,7 +237,7 @@ centre = Vector(((x0 + x1) / 2, -(y0 + y1) / 2, 0.5))
 
 
 def game(name, zoom):
-    """World3D's camera: 60 degrees down, 40 degree fov, framing 15 x 10 tiles at zoom 1."""
+    """WorldView3D's camera: 60 degrees down, 40 degree fov, framing 15 x 10 tiles at zoom 1."""
     pitch, fov = math.radians(60), 40
     half = max(10 / 2 * math.sin(pitch), 15 / 2 / (RES[0] / RES[1]))
     dist = half / math.tan(math.radians(fov) / 2) * zoom

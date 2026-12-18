@@ -575,7 +575,7 @@ def walls():
         parts.append(kit.box_minmax(name, lo, hi, section, bevel=0.008, segments=2))
     # the game camera sees over the back wall onto the wall rows (and the stairwell behind
     # it), where the GBA shows black: close that off with a matt black panel level with the
-    # wall top behind each back run, reaching far enough north for World3D's camera
+    # wall top behind each back run, reaching far enough north for WorldView3D's camera
     for i, (x0, x1, y) in enumerate(BACK):
         lo_x = x0 - (T + 0.04 if i == 0 else 0)
         hi_x = x1 + (T + 0.04 if i == len(BACK) - 1 else 0)

@@ -6,7 +6,7 @@
 #   blender -b --factory-startup -P tools/blender/overworld/lamppost.py [-- OUTDIR] [--blend FILE]
 #
 # writes godot/assets/overworld/lamppost.glb (then run `make godot` to import it);
-# tools/blender/interior/preview.py renders it for review (--outdoor --grid 0,0). World3D
+# tools/blender/interior/preview.py renders it for review (--outdoor --grid 0,0). WorldView3D
 # draws every lamp post of a map as one MultiMesh of the GLB's first mesh, so everything is
 # joined into ONE object: two materials (iron and glass), each a surface.
 #
@@ -40,7 +40,7 @@
 #   31  ..........DDD...
 #
 # On the GBA the head's tile is walkable (people pass behind the lamp, under its head) and the
-# post's tile is blocked: the lamp stands on the post's tile, and from World3D's camera its head
+# post's tile is blocked: the lamp stands on the post's tile, and from WorldView3D's camera its head
 # rises over the tile behind, as on the GBA.
 #
 # Here: the sprite's parts in its rows' proportions. The post is turned on the lathe: a plinth
@@ -59,7 +59,7 @@
 #
 # Size: 2.12 tall, about 1.4 times the player (1.5), as the sprite (30 px) is to the player's
 # (about 21 px). A sprite column is PX across, so the post is its 3 px and the base its 5;
-# World3D's camera (52 degrees down) shows a height at about 0.6 of its size, so the lamp
+# WorldView3D's camera (52 degrees down) shows a height at about 0.6 of its size, so the lamp
 # keeps about the sprite's shape on screen. A hexagon's size here is from corner to corner, its
 # width from the camera: the lantern is a little fuller than the sprite's 7 px and the brim a
 # little narrower than its 11 (0.52 across): from the camera the cap's top would otherwise
