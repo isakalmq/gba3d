@@ -74,8 +74,17 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
         UtilityFunctions::printerr(String::utf8(("can't read " + path("rom")).c_str()));
         return false;
     }
-    rom_ = std::make_unique<RomImage>(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
-    const Data& d = GameSession::game_data();
+    std::vector<uint8_t> bytes(std::istreambuf_iterator<char>(f), {});
+    // the ROM's game code picks the game's data (games.hpp)
+    std::string code = emerald::rom_game_code(bytes);
+    const emerald::Game* g = emerald::find_game(code);
+    if (!g) {
+        UtilityFunctions::printerr(String::utf8(emerald::unsupported_game(code).c_str()));
+        return false;
+    }
+    rom_ = std::make_unique<RomImage>(std::move(bytes));
+    game_ = g;
+    const Data& d = g->data;
     reader_ = std::make_unique<GridReader>(d);
     if (!arg("scale").empty()) scale_ = std::max(1.f, static_cast<float>(String::utf8(arg("scale").c_str()).to_float()));
     for (const auto& v : split(arg("views").empty() ? "game,se,sw,ne,nw" : arg("views"))) {
@@ -110,6 +119,7 @@ void MapRenderer::_ready() {
     add_child(viewport_);
     world_ = memnew(WorldView3D);
     world_->set_name("World3D");
+    world_->game = game_;
     viewport_->add_child(world_);   // _ready: its camera, sun and environment
     Camera3D* cam = world_->camera();
     cam->set_projection(Camera3D::PROJECTION_ORTHOGONAL);

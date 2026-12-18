@@ -25,12 +25,14 @@
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/sub_viewport.hpp>
 
+#include "games.hpp"
 #include "map_grid.hpp"
 #include "memory.hpp"
 
 namespace gba3d {
 
 class WorldView3D;
+
 
 class MapRenderer : public godot::Node {
     GDCLASS(MapRenderer, godot::Node)
@@ -68,6 +70,7 @@ private:
     std::vector<Job> jobs_;
     std::vector<View> views_;
     std::unique_ptr<emerald::RomImage> rom_;
+    const emerald::Game* game_ = nullptr;   // the ROM's, by its game code
     std::unique_ptr<emerald::GridReader> reader_;
     size_t job_ = 0, view_ = 0;
     godot::Vector2i image_size_;   // the current view's picture

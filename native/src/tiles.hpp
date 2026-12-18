@@ -24,7 +24,8 @@ public:
     /// Parses tiles_<game>.json; behaviors are named as `d` names them (MB_...). Throws
     /// std::runtime_error (or nlohmann's errors) on an unknown class or behavior.
     static Tiles parse(std::string_view json, const Data& d);
-    /// The compiled-in table of the game `d` is: Emerald's (game_data.hpp).
+    /// The compiled-in table of the game `d` is (by its game code, games.hpp); an empty
+    /// one for a game without data.
     static const Tiles& of(const Data& d);
 
     int metatiles_in_primary = 0, metatiles_total = 0;

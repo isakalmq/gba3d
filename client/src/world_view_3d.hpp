@@ -37,6 +37,7 @@
 
 #include "characters.hpp"
 #include "data.hpp"
+#include "games.hpp"
 #include "map_grid.hpp"
 #include "presentation.hpp"
 #include "world_lighting.hpp"
@@ -51,6 +52,9 @@ class WorldView3D : public godot::Node3D {
 
 public:
     GameSession* session = nullptr;
+    /// The game whose data the view reads when it has no session (MapRenderer); with one,
+    /// the session's game.
+    const emerald::Game* game = nullptr;
     /// Camera distance multiplier on top of the GBA-sized framing (mouse wheel), 0.6 .. 4.
     float zoom = 1.f;
     /// Force a player model (file name in assets/quaternius_characters); empty = by the save's gender.
@@ -62,7 +66,7 @@ public:
 
     static float yaw(emerald::Dir d);
 
-    /// Show a map on its own, without a game (session null): its ground, terrain and
+    /// Show a map on its own, without a running game (session null; set `game`): its ground, terrain and
     /// props, no people. For rendering maps offline (MapRenderer).
     void show_map(const emerald::MapGrid& grid, const std::string& map_name);
     /// The ground height of each tile of the map show_map was given (its own tiles, row by
@@ -80,6 +84,9 @@ protected:
     static void _bind_methods() {}
 
 private:
+    /// The game: the session's, or `game` without one.
+    const emerald::Game& the_game() const;
+
     struct Model {
         godot::Ref<godot::Mesh> mesh;
         godot::Transform3D local;
@@ -126,7 +133,7 @@ private:
     godot::DirectionalLight3D* sun_ = nullptr;
     std::map<int, Person> people_;
     int built_version_ = -1;
-    /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
+    /// The map whose solved heights the ground uses (the game's heights); empty: none.
     std::string heights_map_;
     /// Tiles (map coordinates) where people stand above the ground (ObjectType::stand_height)
     std::map<std::pair<int, int>, float> stand_heights_;

@@ -2,7 +2,7 @@
 
 #include <stdexcept>
 
-#include "game_data.hpp"
+#include "games.hpp"
 #include "nlohmann/json.hpp"
 
 namespace emerald {
@@ -52,9 +52,9 @@ Tiles Tiles::parse(std::string_view text, const Data& d) {
 }
 
 const Tiles& Tiles::of(const Data& d) {
-    // Emerald is the one game so far; another game brings its own tiles_<game>.json
-    static const Tiles emerald = parse(bpee_tiles_json, d);
-    return emerald;
+    static const Tiles none;   // a game without data: no classes, no metatiles
+    const Game* g = find_game(d.game_code);
+    return g ? g->tiles : none;
 }
 
 bool Tiles::grass_tuft(int mt, const std::string& primary, const std::string& secondary) const {

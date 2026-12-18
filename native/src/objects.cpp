@@ -6,6 +6,7 @@
 #include <stdexcept>
 
 #include "game_data.hpp"
+#include "games.hpp"
 #include "nlohmann/json.hpp"
 #include "tiles.hpp"
 
@@ -140,9 +141,9 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
 }
 
 const ObjectMap& ObjectMap::of(const Data& d) {
-    // Emerald is the one game so far; another game brings its own objects_<game>.json
-    static const ObjectMap emerald = parse(object_types_json, bpee_objects_json, Tiles::of(d).metatiles_in_primary);
-    return emerald;
+    static const ObjectMap none;   // a game without data: no objects
+    const Game* g = find_game(d.game_code);
+    return g ? g->objects : none;
 }
 
 const ObjectType* ObjectMap::type(const std::string& name) const {

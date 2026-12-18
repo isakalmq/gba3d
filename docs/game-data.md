@@ -26,6 +26,20 @@ which task `data[]` slot means what, stay next to the code that reads them. How 
 them is code, which a second game will need its own version of. The map buffer's format
 (`gen3::MapOffset`, the block masks in `data.hpp`) is the same in every Gen 3 game.
 
+## Which game runs
+
+The ROM's header names its game (the 4-byte game code at 0xAC: `BPEE`). The bridge
+compiles in each game's files and finds them by that code (`emerald::find_game`,
+`native/src/games.hpp`): a `Game` holds its `Data`, `Tiles`, `ObjectMap` and `Heights`.
+The client opens a ROM, reads its code and uses that game's data throughout, and loads
+the Godot-side files by the same code (`windows_<code>.json`, `looks_<code>.json`). A ROM
+whose code has no data is refused with the codes that do. `Tiles::of(d)` and
+`ObjectMap::of(d)` find a game's tables by `d.game_code`.
+
+Adding a game means adding its files to `native/data` (and `godot/assets`), embedding
+them in `native/CMakeLists.txt` and listing them in `games.cpp`'s table. The data tests
+parse every listed game.
+
 ## Tile table
 
 `native/data/tiles_<game>.json` says what a game's tiles mean to the views and to the

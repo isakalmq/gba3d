@@ -25,10 +25,14 @@ namespace gba3d {
 
 namespace {
 
-/// The game's solved tile heights, parsed once.
-const emerald::Heights& game_heights() {
-    static const emerald::Heights heights = emerald::Heights::parse(emerald::bpee_heights_json);
-    return heights;
+/// The first `n` bytes of a file (fewer if it is shorter), or nothing if it can't be read.
+std::optional<std::vector<uint8_t>> read_file_head(const std::string& path, size_t n) {
+    std::ifstream f(path, std::ios::binary);
+    if (!f) return std::nullopt;
+    std::vector<uint8_t> bytes(n);
+    f.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(n));
+    bytes.resize(static_cast<size_t>(f.gcount()));
+    return bytes;
 }
 
 std::optional<std::vector<uint8_t>> read_file(const std::string& path) {
@@ -62,20 +66,21 @@ bool write_file(const std::string& path, const std::vector<uint8_t>& bytes) {
 
 GameSession::GameSession() = default;
 
-const emerald::Data& GameSession::game_data() {
-    static const emerald::Data data = emerald::Data::parse(emerald::bpee_json);
-    return data;
-}
-
 GameSession::~GameSession() {
     host_.reset();
     core_.reset();
     if (gh_) gh_close(gh_);
 }
 
-const emerald::Data& GameSession::data() const { return game_data(); }
+const emerald::Data& GameSession::data() const {
+    static const emerald::Data none;
+    return game_ ? game_->data : none;
+}
 
-const emerald::Heights& GameSession::heights() { return game_heights(); }
+const emerald::Heights& GameSession::heights() const {
+    static const emerald::Heights none;
+    return game_ ? game_->heights : none;
+}
 
 std::string GameSession::open(const std::string& rom, const std::string& save, const std::string& state) {
     // Nothing here throws (the web build can't catch exceptions): each step says what failed.
@@ -84,26 +89,29 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
         core_.reset();
         if (gh_) gh_close(gh_);
         gh_ = nullptr;
+        game_ = nullptr;
         return why;
     };
     if (gh_color_bits() != 32) return "libmgba must be built with 32-bit color";
-    // Parse the compiled-in game data now, the only parsing that may throw (make test runs
-    // it), so it happens at startup rather than the first time a view needs it.
-    emerald::Tiles::of(game_data());
-    emerald::ObjectMap::of(game_data());
-    game_heights();
+    // The ROM's game code picks the game's data. Parsing it is the only step that may throw
+    // (make test parses every game), and happens here rather than when a view needs it.
+    auto header = read_file_head(rom, 0xB0);
+    if (!header) return "could not open ROM " + rom;
+    std::string code = emerald::rom_game_code(*header);
+    game_ = emerald::find_game(code);
+    if (!game_) return emerald::unsupported_game(code);
     gh_ = gh_open(rom.c_str(), save.empty() ? nullptr : save.c_str());
     if (!gh_) return save.empty() ? "could not open ROM " + rom : "could not open ROM " + rom + " with save " + save;
     core_ = std::make_unique<emerald::MgbaCore>(gh_);
-    host_ = std::make_unique<emerald::Host>(*core_, game_data());
+    host_ = std::make_unique<emerald::Host>(*core_, game_->data);
     if (!host_->error().empty()) return close(host_->error());
     std::error_code ec;
     state_path = state.empty() ? std::filesystem::path(rom).replace_extension(".ss1").string() : state;
     if (!state.empty() && std::filesystem::exists(state, ec))
         if (auto err = load_state(state); !err.empty()) return close(err);
     presentation_.reset(snapshot());
-    windows = WindowStyles::load(game_data().game_code);
-    looks = CharacterLooks::load(game_data().game_code);
+    windows = WindowStyles::load(game_->code);
+    looks = CharacterLooks::load(game_->code);
     audio.start(this, gh_);
     return "";
 }

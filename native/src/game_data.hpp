@@ -1,5 +1,5 @@
-// The games' data files (native/data), compiled into the bridge library: parse one with
-// Data::parse, a heights file with Heights::parse.
+// The games' data files (native/data), compiled into the bridge library. find_game
+// (games.hpp) parses a game's files by its ROM game code.
 #pragma once
 
 #include <string_view>

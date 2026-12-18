@@ -17,6 +17,7 @@
 #include "button_input.hpp"
 #include "characters.hpp"
 #include "game_audio.hpp"
+#include "games.hpp"
 #include "heights.hpp"
 #include "host.hpp"
 #include "presentation.hpp"
@@ -42,11 +43,15 @@ public:
     const std::string& error() const { return error_; }
 
     emerald::Host& host() { return *host_; }
+    /// The running game's data, picked by the ROM's game code when it opens (games.hpp).
+    /// Before a game is open: empty data.
     const emerald::Data& data() const;
-    /// Every outdoor tile's solved height (native/data/heights_bpee.json), parsed once.
-    static const emerald::Heights& heights();
-    /// The game's data, parsed once (the same as data(), without a session).
-    static const emerald::Data& game_data();
+    /// The running game: its data, tile table, objects and solved heights. Null until open()
+    /// succeeds.
+    const emerald::Game* game() const { return game_; }
+    /// Every outdoor tile's solved height (native/data/heights_<game>.json); empty before a
+    /// game is open.
+    const emerald::Heights& heights() const;
     const emerald::Snapshot& snapshot() const { return *host_->snapshot(); }
     const emerald::MapGrid* grid() const { return host_->grid().get(); }
     const Presentation& presentation() const { return presentation_; }
@@ -88,6 +93,7 @@ protected:
     static void _bind_methods() {}
 
 private:
+    const emerald::Game* game_ = nullptr;
     void add_event(std::string e);
     void fail(const std::string& what);
     /// Empty on success, else what went wrong.

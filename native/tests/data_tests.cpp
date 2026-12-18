@@ -10,6 +10,7 @@
 #include "game_data.hpp"
 #include "nlohmann/json.hpp"
 #include "ledges.hpp"
+#include "games.hpp"
 #include "objects.hpp"
 #include "tiles.hpp"
 #include "rom.hpp"
@@ -211,6 +212,31 @@ TEST_CASE("ledge shapes turn with the ledge") {
         rows = turn(rows);
         std::swap(w, h);
     }
+}
+
+TEST_CASE("every compiled-in game parses, and is found by its ROM's game code") {
+    auto codes = game_codes();
+    CHECK(std::find(codes.begin(), codes.end(), "BPEE") != codes.end());
+    for (const auto& code : codes) {
+        const Game* g = find_game(code);
+        REQUIRE(g);
+        CHECK(g->code == code);
+        CHECK(g->data.game_code == code);
+        CHECK(g->heights.game_code == code);
+        CHECK(&Tiles::of(g->data) == &g->tiles);
+        CHECK(&ObjectMap::of(g->data) == &g->objects);
+    }
+    CHECK(find_game("BPRE") == nullptr);   // FireRed: no data yet
+    CHECK(unsupported_game("BPRE").find("BPRE") != std::string::npos);
+    std::vector<uint8_t> rom(0xC0, 0);
+    std::copy_n("BPEE", 4, rom.begin() + 0xAC);
+    CHECK(rom_game_code(rom) == "BPEE");
+    CHECK(rom_game_code(std::span(rom).first(0x10)) == "");
+    // a game without data gets empty tables, not Emerald's
+    Data other;
+    other.game_code = "BPRE";
+    CHECK(Tiles::of(other).metatiles_total == 0);
+    CHECK(ObjectMap::of(other).patterns().empty());
 }
 
 TEST_CASE("the tile table gives behaviors their classes by the game's names") {

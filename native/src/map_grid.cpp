@@ -63,7 +63,7 @@ std::optional<MapGrid> GridReader::read(Memory& mem) {
     const auto& lut = attributes(mem, layout);
     for (size_t i = 0; i < g.blocks.size(); i++) {
         g.blocks[i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
-        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
+        g.behaviors[i] = lut.empty() ? 0 : static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
     }
     uint32_t border_ptr = mem.u32(layout + 0x08);
     if (border_ptr >= 0x08000000 && border_ptr < 0x0A000000) {
@@ -166,7 +166,7 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
     const auto& lut = attributes(rom, layout);
     g.behaviors.resize(g.blocks.size());
     for (size_t i = 0; i < g.blocks.size(); i++)
-        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
+        g.behaviors[i] = lut.empty() ? 0 : static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
     uint32_t border = rom.u32(layout + 0x08);
     if (rom_pointer(border)) {
         auto rb = rom.bytes(border, 8);
@@ -261,7 +261,7 @@ std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int g
             } else if (auto b = block(*self, bx - g.offset, by - g.offset, 2)) {
                 // past it, the maps connected to this one, and to those
                 g.blocks[i] = *b;
-                g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(*b & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
+                g.behaviors[i] = lut.empty() ? 0 : static_cast<uint8_t>(lut[std::min<size_t>(*b & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
             }
         }
     return g;

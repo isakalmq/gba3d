@@ -410,9 +410,13 @@ void WorldView3D::show_map(const MapGrid& grid, const std::string& map_name) {
     rebuild(*static_grid_, map_name);
 }
 
+const emerald::Game& WorldView3D::the_game() const {
+    return session && session->game() ? *session->game() : *game;
+}
+
 void WorldView3D::build_world(const MapGrid& live) {
     const auto& s = session->snapshot();
-    if (!reader_) reader_.emplace(GameSession::game_data());
+    if (!reader_) reader_.emplace(the_game().data);
     // the camera sees past the game's buffer: draw the connected maps on, from the ROM
     auto& core = session->host().core();
     auto wide = reader_->widen(core, live, s.map_group, s.map_num, WideDepth);
@@ -444,7 +448,7 @@ void WorldView3D::build_world(const MapGrid& live) {
             origin_ = {origin_.first + dx, origin_.second + dy};
             // and each map's heights have a scale of their own: the last map's are this one's
             // less the connection's shift
-            if (const MapHeights* mh = GameSession::heights().map(s.map_name))
+            if (const MapHeights* mh = the_game().heights.map(s.map_name))
                 for (const auto& c : mh->connections)
                     if (c.map == built_map_name_) origin_height_ -= c.shift * HalfStep;
             linked = true;
@@ -473,7 +477,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     auto room = load_room(map_name);
     // The height table covers outdoor maps. Use the same room lighting for
     // interiors still drawn as tiles, and keep daylight for games without a table.
-    const Heights& heights = GameSession::heights();
+    const Heights& heights = the_game().heights;
     const MapHeights* solved = heights.map(map_name);
     indoors_ = room.has_value() || (!heights.maps.empty() && !solved);
     lighting_.set_room(sun_, env_.ptr(), indoors_);
@@ -484,7 +488,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         return;
     }
     env_->set_bg_color(Sky);
-    const Data& d = GameSession::game_data();
+    const Data& d = the_game().data;
     // props' looks are seeded by where they stand in the world (origin_), not in this map, so
     // the same tree is the same tree when it's seen from the map next door
     auto wh = [&](int x, int y, int salt) { return hash(x + origin_.first, y + origin_.second, salt); };
@@ -562,7 +566,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     if (terrain) {
         tin.x0 = x0, tin.y0 = y0, tin.width = x1 - x0, tin.height = y1 - y0;
         tin.tiles.resize(static_cast<size_t>(tin.width) * tin.height);
-        tin.styles = &GameSession::heights().styles;
+        tin.styles = &the_game().heights.styles;
         tin.origin[0] = static_cast<float>(origin_.first);
         tin.origin[1] = origin_height_;
         tin.origin[2] = static_cast<float>(origin_.second);
@@ -594,7 +598,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 // blocked ground (rock, a waterfall) and what stands on free ground (trees) is
                 // the terrain's to shape; where people stand, objects and ledges stay level
                 using K = TerrainTile::Kind;
-                const Heights& hs = GameSession::heights();
+                const Heights& hs = the_game().heights;
                 TerrainTile& t = terrain_tile(x, y);
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
                 int rock = modelled ? 0 : hs.rock_at(heights_map_, x, y);
@@ -701,7 +705,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         terrain_material_->set_shader_parameter("world_offset", world_offset);
         // the ground's class per quarter tile (grounds_<game>.json), in its class's plain colour;
         // past the map's edge where no map is connected (the border forest), the ground around it
-        const Heights& hs = GameSession::heights();
+        const Heights& hs = the_game().heights;
         if (!hs.ground_classes.empty()) {
             const int qw = 2 * tin.width, qh = 2 * tin.height;
             std::vector<int> classes(static_cast<size_t>(qw * qh));
@@ -872,7 +876,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
 
 float WorldView3D::ground(const MapGrid& grid, int x, int y) const {
     if (!heights_map_.empty()) {
-        const Heights& hs = GameSession::heights();
+        const Heights& hs = the_game().heights;
         if (auto h = hs.at(heights_map_, x, y)) return *h * HalfStep;
         // no map covers the tile (past a corner, or a side without a connection): as high as
         // the nearest tile of the map

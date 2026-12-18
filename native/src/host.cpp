@@ -8,7 +8,7 @@ Host::Host(Core& core, const Data& data, bool check_rom) : core_(core), data_(da
         auto raw = core.bytes(data.symbols.RomHeaderGameCode, 4);
         std::string code(raw.begin(), raw.end());
         if (code != data.game_code)
-            error_ = "ROM game code is '" + code + "'; this needs Pokémon Emerald (US), game code " + data.game_code;
+            error_ = "ROM game code is '" + code + "'; the game data is for " + data.game_code;
     }
     if (error_.empty()) {
         refresh(false);

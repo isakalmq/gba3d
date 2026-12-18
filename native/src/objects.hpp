@@ -100,7 +100,8 @@ public:
     /// std::runtime_error (or nlohmann's errors) on a malformed table or a type the catalogue
     /// doesn't have.
     static ObjectMap parse(std::string_view types_json, std::string_view game_json, int metatiles_in_primary);
-    /// The compiled-in tables of the game `d` is: Emerald's (game_data.hpp).
+    /// The compiled-in tables of the game `d` is (by its game code, games.hpp); empty ones
+    /// for a game without data.
     static const ObjectMap& of(const Data& d);
 
     const ObjectType* type(const std::string& name) const;
