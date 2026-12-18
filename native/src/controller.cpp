@@ -8,45 +8,37 @@ namespace emerald {
 
 Intent Intent::face(Dir d) {
     Intent it;
-    it.kind = IntentKind::Face;
-    it.direction = d;
+    it.args = intent::Face{d};
     return it;
 }
 
 Intent Intent::interact(int local_id) {
     Intent it;
-    it.kind = IntentKind::Interact;
-    it.local_id = local_id;
+    it.args = intent::Interact{local_id};
     return it;
 }
 
 Intent Intent::interact_at(int x, int y) {
     Intent it;
-    it.kind = IntentKind::Interact;
-    it.x = x;
-    it.y = y;
+    it.args = intent::Interact{std::nullopt, x, y};
     return it;
 }
 
 Intent Intent::advance_text(bool until_closed) {
     Intent it;
-    it.kind = IntentKind::AdvanceText;
-    it.until_closed = until_closed;
+    it.args = intent::AdvanceText{until_closed};
     return it;
 }
 
 Intent Intent::choose(int index) {
     Intent it;
-    it.kind = IntentKind::Choose;
-    it.index = index;
+    it.args = intent::Choose{index};
     return it;
 }
 
 Intent Intent::press(uint32_t buttons, int frames) {
     Intent it;
-    it.kind = IntentKind::Press;
-    it.buttons = buttons;
-    it.frames = std::max(1, frames);
+    it.args = intent::Press{buttons, std::max(1, frames)};
     return it;
 }
 
@@ -79,9 +71,9 @@ struct Outcome {
 
 std::optional<Outcome> on_mode_left(const Intent& it, const Snapshot& snap) {
     bool started = snap.mode == Mode::Script || snap.mode == Mode::Screen || snap.mode == Mode::Transition;
-    if (it.kind == IntentKind::Interact && it.pressed && started)
+    if (it.kind() == IntentKind::Interact && it.pressed && started)
         return Outcome{IntentStatus::Done, "started:" + std::string(mode_name(snap.mode))};
-    if ((it.kind == IntentKind::AdvanceText || it.kind == IntentKind::Choose) && it.pressed)
+    if ((it.kind() == IntentKind::AdvanceText || it.kind() == IntentKind::Choose) && it.pressed)
         return Outcome{IntentStatus::Done, "closed:" + std::string(mode_name(snap.mode))};
     if (snap.mode == Mode::Transition && it.frames_run < 2) return std::nullopt;   // let it settle for a frame
     return Outcome{IntentStatus::Aborted,
@@ -155,26 +147,20 @@ uint32_t Controller::step(const Snapshot* snap) {
     it.frames_run++;
 
     // The game took control away (or never gave it): abort, unless that was the point.
-    if (!allowed(it.kind, snap->mode))
+    if (!allowed(it.kind(), snap->mode))
         if (auto outcome = on_mode_left(it, *snap)) {
             finish(it, outcome->status, outcome->reason);
             return 0;
         }
-    switch (it.kind) {
-        case IntentKind::Face: return step_face(it, *snap);
-        case IntentKind::Interact: return step_interact(it, *snap);
-        case IntentKind::AdvanceText: return step_advance_text(it, *snap);
-        case IntentKind::Choose: return step_choose(it, *snap);
-        default: return step_press(it);
-    }
+    return std::visit([&](const auto& args) { return step(it, args, *snap); }, it.args);
 }
 
 // -- face / interact ------------------------------------------------------------------------
 
-uint32_t Controller::step_face(Intent& it, const Snapshot& snap) {
+uint32_t Controller::step(Intent& it, const intent::Face& a, const Snapshot& snap) {
     if (!snap.player) return 0;
     auto& p = *snap.player;
-    auto k = turn(it, p, it.direction);
+    auto k = turn(it, p, a.direction);
     if (!k && !p.moving && !p.turning) {
         finish(it, IntentStatus::Done);
         return 0;
@@ -186,7 +172,7 @@ uint32_t Controller::step_face(Intent& it, const Snapshot& snap) {
     return k.value_or(0);
 }
 
-uint32_t Controller::step_interact(Intent& it, const Snapshot& snap) {
+uint32_t Controller::step(Intent& it, const intent::Interact& a, const Snapshot& snap) {
     if (!snap.player) return 0;
     auto& p = *snap.player;
     if (it.pressed) {
@@ -201,9 +187,9 @@ uint32_t Controller::step_interact(Intent& it, const Snapshot& snap) {
     if (p.moving) return 0;   // let the current step finish
 
     int tx, ty;
-    if (it.local_id) {
+    if (a.local_id) {
         auto obj = std::find_if(snap.objects.begin(), snap.objects.end(),
-                                [&](const ObjectInfo& o) { return o.local_id == *it.local_id && !o.is_player; });
+                                [&](const ObjectInfo& o) { return o.local_id == *a.local_id && !o.is_player; });
         if (obj == snap.objects.end()) {
             finish(it, IntentStatus::Aborted, "no_such_object");
             return 0;
@@ -211,8 +197,8 @@ uint32_t Controller::step_interact(Intent& it, const Snapshot& snap) {
         tx = obj->x;
         ty = obj->y;
     } else {
-        tx = it.x;
-        ty = it.y;
+        tx = a.x;
+        ty = a.y;
     }
     int dx = tx - p.x, dy = ty - p.y;
     if (std::abs(dx) + std::abs(dy) != 1) {
@@ -226,12 +212,12 @@ uint32_t Controller::step_interact(Intent& it, const Snapshot& snap) {
 
 // -- text and menus -------------------------------------------------------------------------
 
-uint32_t Controller::step_advance_text(Intent& it, const Snapshot& snap) {
+uint32_t Controller::step(Intent& it, const intent::AdvanceText& a, const Snapshot& snap) {
     if (snap.menu) {
         finish(it, IntentStatus::Done, "menu");
         return 0;
     }
-    if (!it.until_closed && it.pressed && !it.tap_release) {
+    if (!a.until_closed && it.pressed && !it.tap_release) {
         finish(it, IntentStatus::Done, "pressed");
         return 0;
     }
@@ -239,7 +225,7 @@ uint32_t Controller::step_advance_text(Intent& it, const Snapshot& snap) {
         finish(it, IntentStatus::Aborted, "timeout");
         return 0;
     }
-    if (it.until_closed && it.pressed && !snap.text && !snap.script_running) {
+    if (a.until_closed && it.pressed && !snap.text && !snap.script_running) {
         finish(it, IntentStatus::Done, "closed");
         return 0;
     }
@@ -248,7 +234,7 @@ uint32_t Controller::step_advance_text(Intent& it, const Snapshot& snap) {
     return k;
 }
 
-uint32_t Controller::step_choose(Intent& it, const Snapshot& snap) {
+uint32_t Controller::step(Intent& it, const intent::Choose& a, const Snapshot& snap) {
     if (it.pressed) {
         if (it.tap_release) return tap(it, 0);   // release the confirming button
         finish(it, IntentStatus::Done, "chosen");
@@ -260,12 +246,12 @@ uint32_t Controller::step_choose(Intent& it, const Snapshot& snap) {
     }
     auto& m = *snap.menu;
     uint32_t k;
-    if (it.index < 0) {
+    if (a.index < 0) {
         k = tap(it, keys::B);
         if (k) it.pressed = true;
         return k;
     }
-    int idx = std::clamp(it.index, m.min, std::max(m.min, m.max));
+    int idx = std::clamp(a.index, m.min, std::max(m.min, m.max));
     if (m.cursor == idx) {
         k = tap(it, keys::A);
         if (k) it.pressed = true;
@@ -278,10 +264,10 @@ uint32_t Controller::step_choose(Intent& it, const Snapshot& snap) {
     return tap(it, m.cursor < idx ? keys::Down : keys::Up);
 }
 
-uint32_t Controller::step_press(Intent& it) {
-    if (it.held < it.frames) {
+uint32_t Controller::step(Intent& it, const intent::Press& a, const Snapshot&) {
+    if (it.held < a.frames) {
         it.held++;
-        return it.buttons;
+        return a.buttons;
     }
     finish(it, IntentStatus::Done);
     return 0;
