@@ -72,6 +72,14 @@ constexpr float CameraFovDeg = 40.f;
 /// How far past the game's map buffer the connected maps are drawn on (GridReader::widen),
 /// on top of its gen3::MapOffset tiles: enough that the camera doesn't see where they stop.
 constexpr int WideDepth = 20;
+/// The side, in tiles, of the square chunks props are drawn in (one MultiMesh each), so
+/// Godot can leave out those the camera and each shadow cascade don't see.
+constexpr float ChunkTiles = 16.f;
+/// How far from the camera the sun casts shadows at zoom 1, in two cascades. Godot's default
+/// (four cascades to 100 units) drew every tree up to five times a frame. At zoom 1 the top of
+/// the view is about 20 (portrait) to 36 units (landscape) from the camera; zooming out
+/// reaches further.
+constexpr float ShadowReach = 40.f;
 /// The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.
 constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
 
@@ -298,6 +306,8 @@ void WorldView3D::_ready() {
     add_child(camera_);
     sun_ = memnew(DirectionalLight3D);
     sun_->set_shadow(true);
+    sun_->set_shadow_mode(DirectionalLight3D::SHADOW_PARALLEL_2_SPLITS);
+    sun_->set_param(Light3D::PARAM_SHADOW_MAX_DISTANCE, ShadowReach);
     add_child(sun_);
     env_.instantiate();
     env_->set_background(Environment::BG_COLOR);
@@ -585,25 +595,38 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
 
     for (const auto& s : plan.scenes) place_scene(s.name, xform(s.xf), Assets);
 
+    // Each batch is cut into square chunks of the world: Godot culls a MultiMesh as a whole,
+    // by its bounds, so one MultiMesh for all of a map's trees (over a thousand where a forest
+    // rings the map and its widened neighbours) is drawn whole every frame, and again for
+    // every shadow cascade, however few of them the camera sees. The camera looks north, so
+    // the chunks drawn reach about twice as far north of the player as south. Finer or
+    // non-square chunks were at most about 10% faster, with up to 65% more draw calls.
     for (const auto& b : plan.batches) {
         if (b.xf.empty()) continue;
         auto look = look_of(b.name);
         if (!look) continue;   // a prop with no model in the kits
-        Ref<MultiMesh> mm;
-        mm.instantiate();
-        mm->set_transform_format(MultiMesh::TRANSFORM_3D);
-        mm->set_mesh(look->mesh);
-        mm->set_instance_count(static_cast<int>(b.xf.size()));
-        for (size_t i = 0; i < b.xf.size(); i++)
-            mm->set_instance_transform(static_cast<int>(i), xform(b.xf[i]) * look->local);
-        auto* mmi = memnew(MultiMeshInstance3D);
+        std::map<std::pair<int, int>, std::vector<const Xform*>> chunks;
+        for (const Xform& xf : b.xf) {
+            auto chunk = [](float at) { return static_cast<int>(std::floor(at / ChunkTiles)); };
+            chunks[{chunk(xf.origin[0]), chunk(xf.origin[2])}].push_back(&xf);
+        }
         std::string name = b.name;
         std::replace(name.begin(), name.end(), '/', '_');
-        mmi->set_name(gstr(name));
-        mmi->set_multimesh(mm);
         Ref<Material> material = b.name == "water" ? Ref<Material>(water) : look->material;
-        if (material.is_valid()) mmi->set_material_override(material);
-        tiles_->add_child(mmi);
+        for (const auto& [at, xfs] : chunks) {
+            Ref<MultiMesh> mm;
+            mm.instantiate();
+            mm->set_transform_format(MultiMesh::TRANSFORM_3D);
+            mm->set_mesh(look->mesh);
+            mm->set_instance_count(static_cast<int>(xfs.size()));
+            for (size_t i = 0; i < xfs.size(); i++)
+                mm->set_instance_transform(static_cast<int>(i), xform(*xfs[i]) * look->local);
+            auto* mmi = memnew(MultiMeshInstance3D);
+            mmi->set_name(gstr(name));
+            mmi->set_multimesh(mm);
+            if (material.is_valid()) mmi->set_material_override(material);
+            tiles_->add_child(mmi);
+        }
     }
 }
 
@@ -823,6 +846,7 @@ void WorldView3D::_process(double delta) {
         else camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));
         camera_ready_ = true;
         camera_->set_position(camera_focus_ + camera_offset() * zoom);
+        sun_->set_param(Light3D::PARAM_SHADOW_MAX_DISTANCE, ShadowReach * std::max(1.f, zoom));
         camera_->look_at(camera_focus_, Vector3(0, 1, 0));
     } else {
         camera_ready_ = false;
