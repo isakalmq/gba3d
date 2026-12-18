@@ -88,24 +88,38 @@ void read_layout_extras(Memory& mem, const Constants& c, uint32_t layout, const 
 
 }  // namespace
 
-std::optional<MapGrid> GridReader::read(Memory& mem) {
+std::optional<GridReader::RawBuffer> GridReader::raw_buffer(Memory& mem) const {
     const Constants& c = d_.consts;
     uint32_t bml = d_.symbols.gBackupMapLayout;
-    uint32_t w = mem.u32(bml + c.BACKUP_MAP_LAYOUT_WIDTH), h = mem.u32(bml + c.BACKUP_MAP_LAYOUT_HEIGHT);
-    uint32_t ptr = mem.u32(bml + c.BACKUP_MAP_LAYOUT_MAP);
-    if (w == 0 || w > 0x200 || h == 0 || h > 0x200 || ptr < 0x02000000 || ptr >= 0x02040000) return std::nullopt;
-    auto raw = mem.bytes(ptr, w * h * 2);
+    RawBuffer r;
+    r.width = mem.u32(bml + c.BACKUP_MAP_LAYOUT_WIDTH), r.height = mem.u32(bml + c.BACKUP_MAP_LAYOUT_HEIGHT);
+    r.map = mem.u32(bml + c.BACKUP_MAP_LAYOUT_MAP);
+    if (r.width == 0 || r.width > 0x200 || r.height == 0 || r.height > 0x200 || r.map < 0x02000000 ||
+        r.map >= 0x02040000)
+        return std::nullopt;
+    r.bytes = mem.bytes(r.map, r.width * r.height * 2);
+    r.layout = mem.u32(d_.symbols.gMapHeader + c.MAPHEADER_MAP_LAYOUT);
+    r.connections = mem.u8(d_.symbols.sMapConnectionFlags);
+    return r;
+}
+
+bool GridReader::changed(Memory& mem) { return raw_buffer(mem) != last_; }
+
+std::optional<MapGrid> GridReader::read(Memory& mem) {
+    last_ = raw_buffer(mem);
+    if (!last_) return std::nullopt;
+    const RawBuffer& raw = *last_;
     MapGrid g;
     g.data = &d_;
-    g.width = static_cast<int>(w);
-    g.height = static_cast<int>(h);
-    g.blocks.resize(w * h);
-    for (size_t i = 0; i < g.blocks.size(); i++) g.blocks[i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
-    uint32_t layout = mem.u32(d_.symbols.gMapHeader + c.MAPHEADER_MAP_LAYOUT);
-    const auto& lut = attributes(mem, layout);
+    g.width = static_cast<int>(raw.width);
+    g.height = static_cast<int>(raw.height);
+    g.blocks.resize(static_cast<size_t>(raw.width) * raw.height);
+    for (size_t i = 0; i < g.blocks.size(); i++)
+        g.blocks[i] = static_cast<uint16_t>(raw.bytes[2 * i] | raw.bytes[2 * i + 1] << 8);
+    const auto& lut = attributes(mem, raw.layout);
     fill_behaviors(g, lut);
-    read_layout_extras(mem, c, layout, lut, g);
-    g.connections = mem.u8(d_.symbols.sMapConnectionFlags);
+    read_layout_extras(mem, d_.consts, raw.layout, lut, g);
+    g.connections = raw.connections;
     return g;
 }
 
