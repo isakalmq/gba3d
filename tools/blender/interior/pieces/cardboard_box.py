@@ -24,16 +24,18 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
-NAME, V = kit.variant({
-    "cardboard_box": dict(h=0.85),
-    "cardboard_box_low": dict(h=0.42),
-})
+NAME, V = kit.variant(
+    {
+        "cardboard_box": dict(h=0.85),
+        "cardboard_box_low": dict(h=0.42),
+    }
+)
 OUT, BLEND = kit.cli()
 kit.reset()
 
 W, D, H = 0.92, 0.84, V["h"]
 TAPE_W = 0.1
-TAPE_DOWN = min(0.2, H * 0.4)       # how far the tape runs down the front and back
+TAPE_DOWN = min(0.2, H * 0.4)  # how far the tape runs down the front and back
 
 PAL = kit.Palette(NAME, {"side": "#b39a32", "top": "#e9dc78", "seam": "#6e5f2a", "tape": "#8a7430"}, rough=0.8)
 side_m, top_m, seam_m, tape_m = (PAL[k] for k in ("side", "top", "seam", "tape"))
@@ -44,12 +46,16 @@ parts.append(body)
 # the two top flaps, a hair apart along the middle, the seam showing dark between them
 for sx in (-1, 1):
     x0, x1 = sorted((sx * 0.004, sx * (W / 2 - 0.004)))
-    parts.append(kit.box_minmax(f"flap{sx}", (x0, -D / 2 + 0.004, H - 0.014), (x1, D / 2 - 0.004, H - 0.002), top_m,
-                                bevel=0.004, segments=1))
+    parts.append(
+        kit.box_minmax(
+            f"flap{sx}", (x0, -D / 2 + 0.004, H - 0.014), (x1, D / 2 - 0.004, H - 0.002), top_m, bevel=0.004, segments=1
+        )
+    )
 parts.append(kit.box_minmax("seam", (-0.006, -D / 2 + 0.006, H - 0.016), (0.006, D / 2 - 0.006, H - 0.006), seam_m))
 # the tape over the seam and down the front and back, with a slit of seam showing on the front
-parts.append(kit.box_minmax("tape_top", (-TAPE_W / 2, -D / 2 - 0.002, H - 0.002), (TAPE_W / 2, D / 2 + 0.002, H + 0.001),
-                            tape_m))
+parts.append(
+    kit.box_minmax("tape_top", (-TAPE_W / 2, -D / 2 - 0.002, H - 0.002), (TAPE_W / 2, D / 2 + 0.002, H + 0.001), tape_m)
+)
 for sy in (-1, 1):
     y0, y1 = sorted((sy * (D / 2 - 0.001), sy * (D / 2 + 0.002)))
     parts.append(kit.box_minmax(f"tape{sy}", (-TAPE_W / 2, y0, H - TAPE_DOWN), (TAPE_W / 2, y1, H + 0.001), tape_m))

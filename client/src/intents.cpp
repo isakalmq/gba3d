@@ -34,7 +34,8 @@ std::string describe(const Intent& it) {
             s = id + " press " + hex + " x" + std::to_string(it.frames);
         }
     }
-    if (it.finished()) s += std::string(" -> ") + (it.status == IntentStatus::Done ? "done" : "aborted") + " " + it.reason;
+    if (it.finished())
+        s += std::string(" -> ") + (it.status == IntentStatus::Done ? "done" : "aborted") + " " + it.reason;
     return s;
 }
 

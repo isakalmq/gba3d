@@ -27,17 +27,48 @@ kit.reset()
 POT_R, POT_H = 0.21, 0.22
 
 # one palette material, double-sided for the leaves (the pot is closed, so it doesn't mind)
-PAL = kit.Palette("potted_plant", {"pot": "#a8423a", "rim": "#c4573f", "soil": "#4a3a2c", "leaf": "#52b542",
-                                   "leaf_light": "#7fd863"}, rough=0.5, double_sided=True)
+PAL = kit.Palette(
+    "potted_plant",
+    {"pot": "#a8423a", "rim": "#c4573f", "soil": "#4a3a2c", "leaf": "#52b542", "leaf_light": "#7fd863"},
+    rough=0.5,
+    double_sided=True,
+)
 pot_m, rim_m, soil_m, leaf_m, leaf_light_m = (PAL[k] for k in ("pot", "rim", "soil", "leaf", "leaf_light"))
 
 parts = []
 # the pot: tapering in to its foot, a rolled rim, soil a little below the rim
-parts.append(kit.lathe("pot", [(0, 0), (POT_R * 0.72, 0), (POT_R * 0.76, 0.02), (POT_R * 0.95, POT_H - 0.05),
-                               (POT_R, POT_H - 0.04), (POT_R, POT_H - 0.01), (POT_R * 0.92, POT_H - 0.01),
-                               (POT_R * 0.9, POT_H - 0.04), (0, POT_H - 0.04)], (0, 0, 0), pot_m, segments=28))
-rim = kit.lathe("rim", [(POT_R * 0.92, POT_H - 0.045), (POT_R + 0.02, POT_H - 0.045), (POT_R + 0.028, POT_H - 0.02),
-                        (POT_R + 0.02, POT_H + 0.005), (POT_R * 0.92, POT_H + 0.005)], (0, 0, 0), rim_m, segments=28)
+parts.append(
+    kit.lathe(
+        "pot",
+        [
+            (0, 0),
+            (POT_R * 0.72, 0),
+            (POT_R * 0.76, 0.02),
+            (POT_R * 0.95, POT_H - 0.05),
+            (POT_R, POT_H - 0.04),
+            (POT_R, POT_H - 0.01),
+            (POT_R * 0.92, POT_H - 0.01),
+            (POT_R * 0.9, POT_H - 0.04),
+            (0, POT_H - 0.04),
+        ],
+        (0, 0, 0),
+        pot_m,
+        segments=28,
+    )
+)
+rim = kit.lathe(
+    "rim",
+    [
+        (POT_R * 0.92, POT_H - 0.045),
+        (POT_R + 0.02, POT_H - 0.045),
+        (POT_R + 0.028, POT_H - 0.02),
+        (POT_R + 0.02, POT_H + 0.005),
+        (POT_R * 0.92, POT_H + 0.005),
+    ],
+    (0, 0, 0),
+    rim_m,
+    segments=28,
+)
 kit.smooth(rim, 60)
 parts.append(rim)
 parts.append(kit.cylinder("soil", POT_R * 0.9, 0.01, (0, 0, POT_H - 0.035), soil_m, segments=24))
@@ -76,13 +107,26 @@ def leaf(name, yaw, rise, length, width, droop, mat):
 rng = random.Random(3)
 # a bushy rosette: an outer ring of broad blades spreading low and wide, an inner ring
 # standing up, and a few upright ones in the middle
-for ring, (n, rise, length, width, droop) in enumerate(((11, (28, 42), (0.44, 0.52), (0.15, 0.19), (70, 100)),
-                                                         (8, (50, 64), (0.42, 0.5), (0.14, 0.17), (60, 90)),
-                                                         (4, (72, 82), (0.38, 0.44), (0.12, 0.15), (50, 80)))):
+for ring, (n, rise, length, width, droop) in enumerate(
+    (
+        (11, (28, 42), (0.44, 0.52), (0.15, 0.19), (70, 100)),
+        (8, (50, 64), (0.42, 0.5), (0.14, 0.17), (60, 90)),
+        (4, (72, 82), (0.38, 0.44), (0.12, 0.15), (50, 80)),
+    )
+):
     for i in range(n):
         yaw = 2 * math.pi * (i + 0.5 * ring) / n + rng.uniform(-0.12, 0.12)
-        parts.append(leaf(f"leaf{ring}_{i}", yaw, rng.uniform(*rise), rng.uniform(*length), rng.uniform(*width),
-                          math.radians(rng.uniform(*droop)), leaf_light_m if rng.random() < 0.45 else leaf_m))
+        parts.append(
+            leaf(
+                f"leaf{ring}_{i}",
+                yaw,
+                rng.uniform(*rise),
+                rng.uniform(*length),
+                rng.uniform(*width),
+                math.radians(rng.uniform(*droop)),
+                leaf_light_m if rng.random() < 0.45 else leaf_m,
+            )
+        )
 
 plant = kit.join(parts, "potted_plant")
 kit.export([plant], "potted_plant", OUT, BLEND)

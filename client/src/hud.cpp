@@ -68,7 +68,8 @@ void Hud::_process(double) {
     const Snapshot& s = session->snapshot();
     std::string sb;
     char buf[64];
-    sb += "[b][color=" + std::string(mode_color(s.mode)) + "]" + upper(mode_name(s.mode)) + "[/color][/b]  screen " + s.screen;
+    sb += "[b][color=" + std::string(mode_color(s.mode)) + "]" + upper(mode_name(s.mode)) + "[/color][/b]  screen " +
+          s.screen;
     if (s.fade.amount > 0) {
         // rounded half away from zero, as the C# client did
         std::snprintf(buf, sizeof buf, "  fade %.2f", std::round(s.fade.amount * 100.0) / 100.0);
@@ -81,19 +82,19 @@ void Hud::_process(double) {
         if (auto anim = player_animation(); !anim.empty()) sb += "   anim " + anim;
     sb += '\n';
     if (const auto& p = s.player) {
-        sb += "player (" + std::to_string(p->x) + "," + std::to_string(p->y) + ") elev " + std::to_string(p->elevation) +
-              " facing " + lower(intents::dir_name(p->facing)) + (p->moving ? " moving" : "") + (p->surfing ? " surf" : "") +
-              (p->on_bike ? " bike" : "") + "\n";
+        sb += "player (" + std::to_string(p->x) + "," + std::to_string(p->y) + ") elev " +
+              std::to_string(p->elevation) + " facing " + lower(intents::dir_name(p->facing)) +
+              (p->moving ? " moving" : "") + (p->surfing ? " surf" : "") + (p->on_bike ? " bike" : "") + "\n";
     }
-    const Intent* cur = session->host().controller().current();
+    const Intent* cur = session->current_intent();
     sb += "[color=#f0dc50]intent: " + (cur ? intents::describe(*cur) : std::string("-")) + "[/color]\n";
     int shown = 0;
     for (const auto& it : session->recent_intents())
         if (it->finished() && shown++ < 3) sb += "[color=#aaaa8c]  " + intents::describe(*it) + "[/color]\n";
     if (const auto& t = s.text) sb += "[color=white]text: " + escape(t->shown) + "[/color]\n";
     if (const auto& m = s.menu) {
-        sb += "[color=#ffc878]menu " + m->kind + ": cursor " + std::to_string(m->cursor) + " of " + std::to_string(m->min) +
-              ".." + std::to_string(m->max) + "  (press 0-9)";
+        sb += "[color=#ffc878]menu " + m->kind + ": cursor " + std::to_string(m->cursor) + " of " +
+              std::to_string(m->min) + ".." + std::to_string(m->max) + "  (press 0-9)";
         if (!m->items.empty()) {
             std::string items;
             for (size_t i = 0; i < m->items.size(); i++) items += (i ? " | " : "") + m->items[i];
@@ -103,13 +104,15 @@ void Hud::_process(double) {
     }
     if (const auto& b = s.battle) {
         std::snprintf(buf, sizeof buf, "0x%x", b->type_flags);
-        sb += "[color=#ffa0dc]battle flags " + std::string(buf) + " action cursor " + std::to_string(b->action_cursor) + "[/color]\n";
+        sb += "[color=#ffa0dc]battle flags " + std::string(buf) + " action cursor " + std::to_string(b->action_cursor) +
+              "[/color]\n";
     }
     int events = 0;
     for (const auto& e : session->recent_events())
         if (events++ < 8) sb += "[color=#96b4c8]" + escape(e) + "[/color]\n";
-    sb += "[color=#777777]arrows: move  X: run/B  Z: A  Enter: Start  right-click: talk to adjacent\n"
-          "space: text  0-9: menu  Tab: 4x  F3: 2d/3d  F5/F9: save/load state  F1: hide this[/color]";
+    sb +=
+        "[color=#777777]arrows: move  X: run/B  Z: A  Enter: Start  right-click: talk to adjacent\n"
+        "space: text  0-9: menu  Tab: 4x  F3: 2d/3d  F5/F9: save/load state  F1: hide this[/color]";
     set_text(String::utf8(sb.c_str()));
 }
 

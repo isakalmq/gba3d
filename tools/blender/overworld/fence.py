@@ -5,6 +5,7 @@
 Mauville 0x34d has two four-pixel posts spaced eight pixels apart and a
 single broad rail. Keep the end faces square so neighbouring rails meet.
 """
+
 import math
 import os
 import sys
@@ -19,7 +20,6 @@ paint = kit.material("cool_white", "#dce5f2", rough=0.68)
 trim = kit.material("blue_grey", "#98abc5", rough=0.72)
 
 
-
 def post(x, y):
     for name, width, bottom, top, mat, radius in (
         ("foot", 0.246, 0, 0.095, trim, 0.016),
@@ -27,14 +27,28 @@ def post(x, y):
         ("collar", 0.244, 0.607, 0.665, trim, 0.011),
         ("cap", 0.268, 0.655, 0.758, white, 0.035),
     ):
-        yield kit.box(name, (width, width, top - bottom),
-                      (x, y, (bottom + top) / 2), mat, bevel=radius, segments=2 if mat == white else 1)
+        yield kit.box(
+            name,
+            (width, width, top - bottom),
+            (x, y, (bottom + top) / 2),
+            mat,
+            bevel=radius,
+            segments=2 if mat == white else 1,
+        )
 
 
 def rail(start, end, vertical=False):
     # Soften the long edges only. The cross section is identical at every seam.
-    profile = [(-0.070, 0.309), (-0.053, 0.292), (0.053, 0.292), (0.070, 0.309),
-               (0.070, 0.491), (0.053, 0.508), (-0.053, 0.508), (-0.070, 0.491)]
+    profile = [
+        (-0.070, 0.309),
+        (-0.053, 0.292),
+        (0.053, 0.292),
+        (0.070, 0.309),
+        (0.070, 0.491),
+        (0.053, 0.508),
+        (-0.053, 0.508),
+        (-0.070, 0.491),
+    ]
     mid = (start + end) / 2
     ob = kit.extrude("rail", profile, end - start, plane="XZ", mat=white)
     if vertical:

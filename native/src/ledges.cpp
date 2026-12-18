@@ -5,7 +5,7 @@
 #include <string>
 
 #include "objects.hpp"
-#include "tiles.hpp"
+#include "game.hpp"
 
 namespace emerald::ledges {
 
@@ -51,7 +51,7 @@ std::vector<Port> ports(LedgeShape shape, Dir f) {
 }
 
 std::vector<MapFeature> find(const MapGrid& g) {
-    const Tiles& tiles = Tiles::of(*g.data);
+    const Tiles& tiles = Game::of(*g.data).tiles;
 
     // 1. what the behaviors say (tiles_<game>.json): runs (shape settled below) and outside corners
     Pieces pieces;
@@ -61,12 +61,13 @@ std::vector<MapFeature> find(const MapGrid& g) {
             int beh = g.behavior_at(bx, by);
             TileClass cls = tiles.of_behavior(beh);
             if (cls == TileClass::Ledge) pieces[{bx, by}] = {LedgeShape::Straight, tiles.ledge_facing(beh)};
-            else if (cls == TileClass::LedgeCorner) pieces[{bx, by}] = {LedgeShape::OuterCorner, tiles.ledge_facing(beh)};
+            else if (cls == TileClass::LedgeCorner)
+                pieces[{bx, by}] = {LedgeShape::OuterCorner, tiles.ledge_facing(beh)};
         }
 
     // 2. corners with no ledge behavior: a blocked tile two ridges run into at a right angle
     Pieces inferred;
-    const ObjectMap& objects = ObjectMap::of(*g.data);
+    const ObjectMap& objects = Game::of(*g.data).objects;
     for (int by = 0; by < g.height; by++)
         for (int bx = 0; bx < g.width; bx++) {
             if (pieces.contains({bx, by}) || !g.defined(bx, by) || g.collision(bx, by) == 0) continue;
@@ -107,9 +108,8 @@ std::vector<MapFeature> find(const MapGrid& g) {
         }
         out.push_back({FeatureKind::Ledge, bx - g.offset, by - g.offset, f, shape});
     }
-    std::sort(out.begin(), out.end(), [](const MapFeature& a, const MapFeature& b) {
-        return a.y != b.y ? a.y < b.y : a.x < b.x;
-    });
+    std::sort(out.begin(), out.end(),
+              [](const MapFeature& a, const MapFeature& b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
     return out;
 }
 

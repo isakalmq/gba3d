@@ -1,4 +1,5 @@
 """Tests for styles.py and objects.py: their tables' lookups and checks (no decomp needed)."""
+
 import json
 import tempfile
 import unittest
@@ -28,12 +29,12 @@ class StyleTableTests(unittest.TestCase):
 
     def test_precedence(self):
         t = table(TABLE)
-        self.assertEqual(t.style("M", 3, 4, 0x220, "gTileset_A", "MB_WATERFALL"), "fall")   # map tile first
-        self.assertEqual(t.style("M", 0, 0, 0x010, "gTileset_A", "MB_WATERFALL"), "ash")    # then map metatile
-        self.assertEqual(t.style("N", 0, 0, 0x220, "gTileset_A", "MB_WATERFALL"), "fall")   # then behavior
-        self.assertEqual(t.style("N", 0, 0, 0x240, "gTileset_A", ""), "ash")                # then tileset range
-        self.assertEqual(t.style("N", 0, 0, 0x241, "gTileset_A", ""), "rock")               # tileset default
-        self.assertEqual(t.style("N", 0, 0, 0x241, "gTileset_B", ""), "rock")               # table default
+        self.assertEqual(t.style("M", 3, 4, 0x220, "gTileset_A", "MB_WATERFALL"), "fall")  # map tile first
+        self.assertEqual(t.style("M", 0, 0, 0x010, "gTileset_A", "MB_WATERFALL"), "ash")  # then map metatile
+        self.assertEqual(t.style("N", 0, 0, 0x220, "gTileset_A", "MB_WATERFALL"), "fall")  # then behavior
+        self.assertEqual(t.style("N", 0, 0, 0x240, "gTileset_A", ""), "ash")  # then tileset range
+        self.assertEqual(t.style("N", 0, 0, 0x241, "gTileset_A", ""), "rock")  # tileset default
+        self.assertEqual(t.style("N", 0, 0, 0x241, "gTileset_B", ""), "rock")  # table default
 
     def test_rejects_unknown(self):
         with self.assertRaises(ValueError):
@@ -52,19 +53,27 @@ if __name__ == "__main__":
 class ObjectTableTests(unittest.TestCase):
     def test_lookup_and_check(self):
         import objects as OB
-        t = OB.ObjectTable(_write({"patterns": [{"type": "sign", "primary": "gTileset_A", "rows": ["?010 011"]}],
-                                   "tiles": {"gTileset_A": {"0x012": "unknown"}}}))
+
+        t = OB.ObjectTable(
+            _write(
+                {
+                    "patterns": [{"type": "sign", "primary": "gTileset_A", "rows": ["?010 011"]}],
+                    "tiles": {"gTileset_A": {"0x012": "unknown"}},
+                }
+            )
+        )
         self.assertEqual(t.of_metatile("gTileset_A", 0x10), "sign")
         self.assertEqual(t.of_metatile("gTileset_A", 0x12), "unknown")
         self.assertIsNone(t.of_metatile("gTileset_A", 0x13))
         self.assertIsNone(t.of_metatile("gTileset_B", 0x10))
         with self.assertRaises(ValueError):
             OB.ObjectTable(_write({"tiles": {"gTileset_A": {"0x010": "spaceship"}}}))
-        with self.assertRaises(ValueError):   # a secondary id with no secondary tileset named
+        with self.assertRaises(ValueError):  # a secondary id with no secondary tileset named
             OB.ObjectTable(_write({"patterns": [{"type": "sign", "primary": "gTileset_A", "rows": ["210"]}]}))
 
     def test_shipped_table_loads(self):
         import objects as OB
+
         OB.ObjectTable()
 
 

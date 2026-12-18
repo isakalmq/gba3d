@@ -23,6 +23,7 @@ bounds:
 The file formats are pokeemerald's; another game's decomp needs its own reader here.
 Run from the repository root.
 """
+
 import argparse
 import json
 import math
@@ -36,12 +37,11 @@ REPO = "https://raw.githubusercontent.com/pret/pokeemerald/master"
 # behaviours that don't call for a piece on that tile: plain floor, and the floor where a
 # secret base's decorations may stand (the bedrooms' rugs)
 PLAIN = {"MB_NORMAL", "MB_HOLDS_SMALL_DECORATION", "MB_HOLDS_LARGE_DECORATION"}
-OVERHANG = 0.2      # a piece may reach this far into a neighbouring tile without covering it
+OVERHANG = 0.2  # a piece may reach this far into a neighbouring tile without covering it
 
 ap = argparse.ArgumentParser()
 ap.add_argument("room")
-ap.add_argument("--decomp", default=os.environ.get("POKEEMERALD",
-                                                    os.path.expanduser("~/.cache/gba3d/pokeemerald")))
+ap.add_argument("--decomp", default=os.environ.get("POKEEMERALD", os.path.expanduser("~/.cache/gba3d/pokeemerald")))
 ap.add_argument("--fetch", action="store_true", help="download missing decomp files from GitHub")
 A = ap.parse_args()
 
@@ -61,7 +61,7 @@ def u16s(rel):
     return struct.unpack("<%dH" % (len(b) // 2), b)
 
 
-def tileset_dir(sym):        # gTileset_BrendansMaysHouse -> brendans_mays_house
+def tileset_dir(sym):  # gTileset_BrendansMaysHouse -> brendans_mays_house
     return re.sub(r"(?<!^)(?=[A-Z])", "_", sym.removeprefix("gTileset_")).lower()
 
 
@@ -82,7 +82,7 @@ def behaviour(mt):
 
 
 blocked = {(c, r) for r in range(H) for c in range(W) if (blocks[r * W + c] >> 10) & 3}
-events = {}                              # tile -> what the game does there
+events = {}  # tile -> what the game does there
 for e in M.get("bg_events") or []:
     events.setdefault((e["x"], e["y"]), []).append(f"bg {e.get('script', e.get('type'))}")
 for e in M.get("coord_events") or []:
@@ -100,7 +100,7 @@ for r in range(H):
 def bounds(name):
     d = open(os.path.join(ROOT, "godot/assets/interior", f"{name}.glb"), "rb").read()
     jl = struct.unpack_from("<I", d, 12)[0]
-    j = json.loads(d[20:20 + jl])
+    j = json.loads(d[20 : 20 + jl])
     lo, hi = [1e9] * 3, [-1e9] * 3
     for nd in j["nodes"]:
         if "mesh" not in nd:
@@ -112,7 +112,7 @@ def bounds(name):
             mx = [a["max"][i] * sc[i] + t[i] for i in range(3)]
             lo = [min(x, y, z) for x, y, z in zip(lo, mn, mx)]
             hi = [max(x, y, z) for x, y, z in zip(hi, mn, mx)]
-    return (lo[0], -hi[2]), (hi[0], -lo[2]), lo[1]   # glTF (x, y up, z) -> Blender (x, -z, y); bottom
+    return (lo[0], -hi[2]), (hi[0], -lo[2]), lo[1]  # glTF (x, y up, z) -> Blender (x, -z, y); bottom
 
 
 def tiles_of(p):
@@ -122,7 +122,7 @@ def tiles_of(p):
     s, t = p.get("scale", 1.0), math.radians(p["yaw"])
     pts = [(x * s, y * s) for x in (x0, x1) for y in (y0, y1)]
     pts = [(x * math.cos(t) - y * math.sin(t), x * math.sin(t) + y * math.cos(t)) for x, y in pts]
-    X, Z = p["position"][0], p["position"][2]            # Godot z = the map's row direction
+    X, Z = p["position"][0], p["position"][2]  # Godot z = the map's row direction
     xs, zs = [X + x for x, _ in pts], [Z - y for _, y in pts]
     need_x, need_z = min(OVERHANG, (max(xs) - min(xs)) / 2), min(OVERHANG, (max(zs) - min(zs)) / 2)
     out = set()
@@ -144,6 +144,7 @@ def gap(box, t):
     x0, x1, z0, z1 = box
     return math.hypot(max(t[0] - x1, x0 - t[0] - 1, 0), max(t[1] - z1, z0 - t[1] - 1, 0))
 
+
 print(f"{R['map']}: {W} x {H}")
 print("\nInteraction tiles (the piece that shows each must stand on it):")
 for t in sorted(events, key=lambda t: (t[1], t[0])):
@@ -162,10 +163,12 @@ print("\nFloor pieces on walkable tiles (fine for rugs, mats and chairs):")
 covered = set()
 for p, tl, _, _ in pieces:
     covered |= tl
-    if p["position"][1] + bounds(p["name"])[2] * p.get("scale", 1.0) > 0.3:   # on a desk, a shelf or a wall
+    if p["position"][1] + bounds(p["name"])[2] * p.get("scale", 1.0) > 0.3:  # on a desk, a shelf or a wall
         continue
     walk = sorted(t for t in tl if t not in blocked)
     if walk:
         print(f"  {p['name']} at ({p['position'][0]:.2f}, {p['position'][2]:.2f}): {walk}")
-print("\nBlocked floor tiles with nothing on them:",
-      sorted((t for t in blocked if t not in covered and t[1] >= 2), key=lambda t: (t[1], t[0])) or "none")
+print(
+    "\nBlocked floor tiles with nothing on them:",
+    sorted((t for t in blocked if t not in covered and t[1] >= 2), key=lambda t: (t[1], t[0])) or "none",
+)

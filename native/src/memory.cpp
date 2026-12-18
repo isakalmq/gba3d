@@ -82,7 +82,12 @@ bool MgbaCore::read(uint32_t address, void* dst, size_t n) {
         case 0x05: b = &palette_; break;
         case 0x06: b = &vram_; break;
         case 0x07: b = &oam_; break;
-        case 0x08: case 0x09: case 0x0A: case 0x0B: case 0x0C: case 0x0D: b = &rom_; break;
+        case 0x08:
+        case 0x09:
+        case 0x0A:
+        case 0x0B:
+        case 0x0C:
+        case 0x0D: b = &rom_; break;
         default: return false;
     }
     if (!b->ptr) return false;

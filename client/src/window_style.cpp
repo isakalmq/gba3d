@@ -73,7 +73,8 @@ const WindowStyle& WindowStyle::plain() {
 const WindowStyle& WindowStyles::style_for(WindowKind kind, int frame) const {
     auto r = rule_.find(kind);
     std::string rule = r != rule_.end() ? r->second : "frame";
-    std::string name = rule == "frame" ? "frame_" + std::to_string(std::clamp(frame, 0, std::max(0, frames - 1)) + 1) : rule;
+    std::string name =
+        rule == "frame" ? "frame_" + std::to_string(std::clamp(frame, 0, std::max(0, frames - 1)) + 1) : rule;
     auto s = styles_.find(name);
     return s != styles_.end() ? s->second : WindowStyle::plain();
 }
@@ -108,7 +109,8 @@ WindowStyles WindowStyles::load(const std::string& game_code) {
         WindowStyle style;
         style.name = name;
         for (const auto& b : J::array(s, "bands"))
-            style.bands.push_back({hex(J::string(b, "color", "000000")), J::number(b, "side", 0.f), J::number(b, "top", 0.f)});
+            style.bands.push_back(
+                {hex(J::string(b, "color", "000000")), J::number(b, "side", 0.f), J::number(b, "top", 0.f)});
         style.page = hex(J::string(s, "page", "ffffff"));
         style.ink = hex(J::string(s, "ink", "404040"));
         style.shadow = hex(J::string(s, "shadow", "d0d0d0"));

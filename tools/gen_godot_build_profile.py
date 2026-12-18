@@ -7,6 +7,7 @@ godot_cpp/classes/*.hpp in client/src:
 
     tools/gen_godot_build_profile.py [GODOT_CPP_SRC]   # default: build/client/_deps/godot-cpp-src
 """
+
 import glob
 import json
 import os
@@ -15,8 +16,9 @@ import sys
 
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = sys.argv[1] if len(sys.argv) > 1 else os.path.join(root, "build/client/_deps/godot-cpp-src")
-api_version = re.search(r'GODOTCPP_API_VERSION "([0-9.]+)"',
-                        open(os.path.join(root, "client/CMakeLists.txt")).read()).group(1)
+api_version = re.search(
+    r'GODOTCPP_API_VERSION "([0-9.]+)"', open(os.path.join(root, "client/CMakeLists.txt")).read()
+).group(1)
 api = json.load(open(os.path.join(src, "gdextension", f"extension_api-{api_version.replace('.', '-')}.json")))
 sys.path.insert(0, src)
 from binding_generator import camel_to_snake  # noqa: E402  (godot-cpp's own header naming)

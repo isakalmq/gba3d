@@ -27,27 +27,46 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
-NAME, V = kit.variant({
-    "bookshelf": dict(depth=0.5, faces=(-1,)),
-    "bookshelf_double": dict(depth=1.0, faces=(-1, 1)),
-})
+NAME, V = kit.variant(
+    {
+        "bookshelf": dict(depth=0.5, faces=(-1,)),
+        "bookshelf_double": dict(depth=1.0, faces=(-1, 1)),
+    }
+)
 OUT, BLEND = kit.cli()
 kit.reset()
 
 W, D, H = 1.9, V["depth"], 1.85
-SIDE = 0.04                 # side panel thickness
+SIDE = 0.04  # side panel thickness
 TOP_T = 0.05
 PLINTH = 0.04
-BINS = (PLINTH, 0.40)       # the bins' section
-SHELVES = [(0.42, 1.09), (1.11, H - TOP_T)]   # the two book sections: board top .. next board
+BINS = (PLINTH, 0.40)  # the bins' section
+SHELVES = [(0.42, 1.09), (1.11, H - TOP_T)]  # the two book sections: board top .. next board
 BOARD = 0.02
 
 # plain colours, all in one palette material (one draw surface)
-PAL = kit.Palette(NAME, {
-    "top": "#fbfbf8", "steel": "#9a9aa4", "back": "#62627a", "bin": "#bcbcac", "hole": "#5a5a68", "screw": "#8c8c94",
-    "blue": "#6363c6", "lightblue": "#5284bd", "green": "#52b542", "red": "#ad4239", "scarlet": "#d65242",
-    "cream": "#e7e2cf", "pages": "#f2efe2"}, rough=0.45)
-white_m, steel_m, back_m, bin_m, hole_m, screw_m, pages_m = (PAL[k] for k in ("top", "steel", "back", "bin", "hole", "screw", "pages"))
+PAL = kit.Palette(
+    NAME,
+    {
+        "top": "#fbfbf8",
+        "steel": "#9a9aa4",
+        "back": "#62627a",
+        "bin": "#bcbcac",
+        "hole": "#5a5a68",
+        "screw": "#8c8c94",
+        "blue": "#6363c6",
+        "lightblue": "#5284bd",
+        "green": "#52b542",
+        "red": "#ad4239",
+        "scarlet": "#d65242",
+        "cream": "#e7e2cf",
+        "pages": "#f2efe2",
+    },
+    rough=0.45,
+)
+white_m, steel_m, back_m, bin_m, hole_m, screw_m, pages_m = (
+    PAL[k] for k in ("top", "steel", "back", "bin", "hole", "screw", "pages")
+)
 book_m = [PAL[k] for k in ("blue", "lightblue", "green", "red", "scarlet", "cream")]
 weights = [5, 4, 3, 2, 2, 1]
 
@@ -58,24 +77,45 @@ for sx in (-1, 1):
     parts.append(kit.box_minmax(f"side{sx}", (x0, -D / 2, 0), (x1, D / 2, H - TOP_T), steel_m, bevel=0.006, segments=2))
 parts.append(kit.box_minmax("plinth", (-W / 2 + SIDE, -D / 2 + 0.03, 0), (W / 2 - SIDE, D / 2 - 0.03, PLINTH), back_m))
 for i, z in enumerate([BINS[1]] + [s[1] for s in SHELVES[:-1]] + [PLINTH]):
-    parts.append(kit.box_minmax(f"board{i}", (-W / 2 + SIDE, -D / 2, z - BOARD), (W / 2 - SIDE, D / 2, z), steel_m,
-                                bevel=0.004, segments=1))
+    parts.append(
+        kit.box_minmax(
+            f"board{i}", (-W / 2 + SIDE, -D / 2, z - BOARD), (W / 2 - SIDE, D / 2, z), steel_m, bevel=0.004, segments=1
+        )
+    )
 # the back (single) or a middle panel (double), dark like the sprite's shadowed inside
 if len(V["faces"]) == 1:
-    parts.append(kit.box_minmax("back", (-W / 2 + SIDE, D / 2 - 0.02, PLINTH), (W / 2 - SIDE, D / 2, H - TOP_T), back_m))
+    parts.append(
+        kit.box_minmax("back", (-W / 2 + SIDE, D / 2 - 0.02, PLINTH), (W / 2 - SIDE, D / 2, H - TOP_T), back_m)
+    )
 else:
     parts.append(kit.box_minmax("middle", (-W / 2 + SIDE, -0.01, BINS[1]), (W / 2 - SIDE, 0.01, H - TOP_T), back_m))
 # the white top, its edge rounded, a screw head near each corner
-parts.append(kit.box_minmax("top", (-W / 2 - 0.01, -D / 2 - 0.01, H - TOP_T), (W / 2 + 0.01, D / 2 + 0.01, H), white_m,
-                            bevel=0.012, segments=3))
+parts.append(
+    kit.box_minmax(
+        "top",
+        (-W / 2 - 0.01, -D / 2 - 0.01, H - TOP_T),
+        (W / 2 + 0.01, D / 2 + 0.01, H),
+        white_m,
+        bevel=0.012,
+        segments=3,
+    )
+)
 for sx in (-1, 1):
     for sy in (-1, 1):
-        parts.append(kit.cylinder(f"screw{sx}{sy}", 0.014, 0.004, (sx * (W / 2 - 0.06), sy * (D / 2 - 0.05), H + 0.002),
-                                  screw_m, segments=10))
+        parts.append(
+            kit.cylinder(
+                f"screw{sx}{sy}",
+                0.014,
+                0.004,
+                (sx * (W / 2 - 0.06), sy * (D / 2 - 0.05), H + 0.002),
+                screw_m,
+                segments=10,
+            )
+        )
 
 # -- the bins: two per face, each with a row of pierced slots and a finger hole ----------------
 for face in V["faces"]:
-    yf = face * D / 2                       # the face's outer plane
+    yf = face * D / 2  # the face's outer plane
     inward = -face
     for i, (a, b) in enumerate(((-W / 2 + SIDE + 0.01, -0.005), (0.005, W / 2 - SIDE - 0.01))):
         lo = (a, yf + inward * 0.0, BINS[0] + 0.012)
@@ -94,8 +134,16 @@ for face in V["faces"]:
             parts.append(s)
         # finger pull near the top
         y0, y1 = sorted((yf, yf - face * 0.004))
-        parts.append(kit.box_minmax(f"pull{face}{i}", ((a + b) / 2 - 0.09, y0 - 0.002, BINS[1] - 0.06),
-                                    ((a + b) / 2 + 0.09, y1 + 0.002, BINS[1] - 0.04), hole_m, bevel=0.006, segments=1))
+        parts.append(
+            kit.box_minmax(
+                f"pull{face}{i}",
+                ((a + b) / 2 - 0.09, y0 - 0.002, BINS[1] - 0.06),
+                ((a + b) / 2 + 0.09, y1 + 0.002, BINS[1] - 0.04),
+                hole_m,
+                bevel=0.006,
+                segments=1,
+            )
+        )
 
 # -- the books ---------------------------------------------------------------------------------
 rng = random.Random(7)
@@ -118,12 +166,13 @@ for face in V["faces"]:
             y0, y1 = sorted((yfront, yfront - face * d))
             bk = kit.box_minmax("book", (x, y0, z0), (x + w, y1, z0 + h), mat, bevel=0.004, segments=1)
             # pages: a cream strip in the top, set in from the covers (shows from above)
-            pg = kit.box_minmax("pages", (x + 0.004, y0 + 0.006, z0 + h - 0.002), (x + w - 0.004, y1 - 0.006, z0 + h + 0.0005),
-                                pages_m)
+            pg = kit.box_minmax(
+                "pages", (x + 0.004, y0 + 0.006, z0 + h - 0.002), (x + w - 0.004, y1 - 0.006, z0 + h + 0.0005), pages_m
+            )
             books += [bk, pg]
             x += w + rng.uniform(0.0, 0.006)
             if rng.random() < 0.07:
-                x += rng.uniform(0.05, 0.12)          # a gap on the shelf
+                x += rng.uniform(0.05, 0.12)  # a gap on the shelf
 parts += books
 
 shelf = kit.join(parts, NAME)

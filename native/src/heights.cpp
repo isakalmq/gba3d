@@ -74,7 +74,8 @@ Heights Heights::parse(std::string_view text) {
             if (static_cast<int>(rs.size()) != m.height) throw std::runtime_error(name + ": wrong number of " + what);
             for (const auto& r : rs) {
                 auto row = r.get<std::string>();
-                if (static_cast<int>(row.size()) != m.width) throw std::runtime_error(name + ": a row of " + what + " of the wrong width");
+                if (static_cast<int>(row.size()) != m.width)
+                    throw std::runtime_error(name + ": a row of " + what + " of the wrong width");
                 for (char c : row) into.push_back(static_cast<uint8_t>(digit(c)));
             }
         };
@@ -97,13 +98,16 @@ Heights Heights::parse(std::string_view text) {
         }
         if (v.contains("ground_class_rows")) {
             const auto& rs = v.at("ground_class_rows");
-            if (static_cast<int>(rs.size()) != 2 * m.height) throw std::runtime_error(name + ": wrong number of ground_class_rows");
+            if (static_cast<int>(rs.size()) != 2 * m.height)
+                throw std::runtime_error(name + ": wrong number of ground_class_rows");
             for (const auto& r : rs) {
                 auto row = r.get<std::string>();
-                if (static_cast<int>(row.size()) != 2 * m.width) throw std::runtime_error(name + ": a row of ground_class_rows of the wrong width");
+                if (static_cast<int>(row.size()) != 2 * m.width)
+                    throw std::runtime_error(name + ": a row of ground_class_rows of the wrong width");
                 for (char c : row) {
                     int k = digit(c);
-                    if (k >= static_cast<int>(out.ground_classes.size())) throw std::runtime_error(name + ": a ground class is out of range");
+                    if (k >= static_cast<int>(out.ground_classes.size()))
+                        throw std::runtime_error(name + ": a ground class is out of range");
                     m.ground_classes.push_back(static_cast<uint8_t>(k));
                 }
             }
@@ -111,7 +115,8 @@ Heights Heights::parse(std::string_view text) {
         for (auto s : m.styles)
             if (s >= out.styles.size()) throw std::runtime_error(name + ": a tile's style is out of range");
         for (auto g : m.ground)
-            if (g >= m.ground_colours.size()) throw std::runtime_error(name + ": a tile's ground colour is out of range");
+            if (g >= m.ground_colours.size())
+                throw std::runtime_error(name + ": a tile's ground colour is out of range");
         for (const auto& c : v.at("connections"))
             m.connections.push_back({direction(c.at("direction").get<std::string>()), c.at("offset").get<int>(),
                                      c.at("map").get<std::string>(), c.value("shift", 0)});
@@ -192,6 +197,30 @@ std::optional<int> Heights::ground_class_at(const std::string& name, int qx, int
     return r->map->ground_class(2 * r->x + (qx - 2 * x), 2 * r->y + (qy - 2 * y));
 }
 
+std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vector<GroundClass>& classes) {
+    auto root = nlohmann::json::parse(text.begin(), text.end());
+    const auto& looks = root.at("looks");
+    auto unit = [](const nlohmann::json& v, const std::string& what) {
+        float f = v.get<float>();
+        if (f < 0 || f > 1) throw std::runtime_error("ground looks: " + what + " out of 0-1");
+        return f;
+    };
+    std::vector<GroundLook> out(classes.size());
+    for (size_t i = 0; i < classes.size(); i++) {
+        auto it = looks.find(classes[i].name);
+        if (it == looks.end()) continue;
+        GroundLook& l = out[i];
+        if (auto v = it->find("lawn"); v != it->end()) l.lawn = unit(*v, classes[i].name + " lawn");
+        if (auto v = it->find("sand"); v != it->end()) l.sand = unit(*v, classes[i].name + " sand");
+        if (auto v = it->find("colour"); v != it->end()) {
+            if (!v->is_array() || v->size() != 3)
+                throw std::runtime_error("ground looks: " + classes[i].name + " colour is not [r, g, b]");
+            l.colour = Colour{unit(v->at(0), "colour"), unit(v->at(1), "colour"), unit(v->at(2), "colour")};
+        }
+    }
+    return out;
+}
+
 namespace {
 
 /// One fill_ground() pass: rings outward from the cells whose class `spreads`.
@@ -226,7 +255,8 @@ void fill_rings(std::vector<int>& out, int w, int h, const std::vector<GroundCla
             });
             int best = votes[0].first, count = votes[0].second;
             for (int k = 1; k < n; k++)
-                if (votes[k].second > count || (votes[k].second == count && classes[votes[k].first].name < classes[best].name))
+                if (votes[k].second > count ||
+                    (votes[k].second == count && classes[votes[k].first].name < classes[best].name))
                     best = votes[k].first, count = votes[k].second;
             assigned.push_back({i, best});
         }

@@ -13,6 +13,7 @@ style's cliff tiles: "unknown.plant" when mostly green, else "unknown". Name the
 moving them into a pattern or giving them a type. Metatiles listed under "empty" (plain
 ground with nothing on it, such as open sea the game blocks) are never added.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -48,13 +49,13 @@ class ObjectTable:
             self._known(p["type"], "pattern")
             widths = {len(r.split()) for r in p["rows"]}
             if len(widths) != 1:
-                raise ValueError(f'pattern {p["type"]}: rows of different widths')
+                raise ValueError(f"pattern {p['type']}: rows of different widths")
             for row in p["rows"]:
                 for cell in row.split():
                     for mid in cell_ids(cell):
                         ts = p.get("primary") if mid < R.METATILES_IN_PRIMARY else p.get("secondary")
                         if not ts:
-                            raise ValueError(f'pattern {p["type"]}: name the tileset of {mid:#05x}')
+                            raise ValueError(f"pattern {p['type']}: name the tileset of {mid:#05x}")
                         self.parts.setdefault(ts, {}).setdefault(mid, p["type"])
         for ts, t in self.tiles.items():
             for mid, c in t.items():
@@ -63,9 +64,9 @@ class ObjectTable:
             for mid in ids & set(self.tiles.get(ts, {})):
                 raise ValueError(f"{ts} {mid:#05x}: an empty metatile can't be an object tile")
         for o in self.overrides:
-            self._known(o["use"], f'override at {o["map"]}')
+            self._known(o["use"], f"override at {o['map']}")
             if "type" in o:
-                self._known(o["type"], f'override at {o["map"]}')
+                self._known(o["type"], f"override at {o['map']}")
 
     def _known(self, type_: str, where: str) -> None:
         if type_ not in self.types:
@@ -76,9 +77,12 @@ class ObjectTable:
         return self.parts.get(tileset, {}).get(mid) or self.tiles.get(tileset, {}).get(mid)
 
     def save(self) -> None:
-        out = {**self.raw,
-               "tiles": {ts: {f"{mid:#05x}": c for mid, c in sorted(t.items())}
-                         for ts, t in sorted(self.tiles.items()) if t}}
+        out = {
+            **self.raw,
+            "tiles": {
+                ts: {f"{mid:#05x}": c for mid, c in sorted(t.items())} for ts, t in sorted(self.tiles.items()) if t
+            },
+        }
         self.path.write_text(json.dumps(out, indent=1, ensure_ascii=False) + "\n", encoding="utf-8")
 
 
@@ -112,15 +116,18 @@ def seed(root: Path, table: ObjectTable) -> int:
                 mid = m.metatile(x, y)
                 ts = pri if mid < R.METATILES_IN_PRIMARY else sec
                 beh = maps.data.behavior_names.get(m.behavior(x, y), "")
-                if (maps.data.tile_classes.get(beh) == "waterfall" or table.of_metatile(ts, mid)
-                        or mid in table.empty.get(ts, ())):
+                if (
+                    maps.data.tile_classes.get(beh) == "waterfall"
+                    or table.of_metatile(ts, mid)
+                    or mid in table.empty.get(ts, ())
+                ):
                     continue
                 if any(p.startswith(ST.CLIFF_ROLES) for p in (g.roles[y * m.width + x] or "").split("+")):
                     continue
                 px = gfx.metatile(pri, sec, mid)
                 colours = rock[styles.style(name, x, y, mid, ts, beh)]
                 if sum(c in colours for c in px) >= len(px) / 2:
-                    continue   # rock
+                    continue  # rock
                 green = sum(1 for c in px if c[1] > c[0] and c[1] > c[2])
                 table.tiles.setdefault(ts, {})[mid] = "unknown.plant" if green >= len(px) / 2 else "unknown"
                 added += 1
@@ -143,5 +150,6 @@ def main() -> int:
 
 if __name__ == "__main__":
     import sys
+
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))
     raise SystemExit(main())

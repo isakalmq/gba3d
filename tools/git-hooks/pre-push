@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Runs `make lint` (tools/lint.sh) before a push: the AGENTS.md rules, ruff, and clang-format
+# and clang-tidy on what changed since origin/main. Installed by `make hooks` (and
+# tools/setup_cloud.sh). It takes seconds; skip it once with  git push --no-verify  only when
+# the failure is not yours to fix.
+cd "$(git rev-parse --show-toplevel)" || exit 1
+exec tools/lint.sh

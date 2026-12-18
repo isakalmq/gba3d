@@ -242,7 +242,8 @@ void TouchControls::_draw() {
         uint32_t bit;
         Vector2 dir;
     };
-    for (Arm m : {Arm{keys::Up, {0, -1}}, Arm{keys::Down, {0, 1}}, Arm{keys::Left, {-1, 0}}, Arm{keys::Right, {1, 0}}}) {
+    for (Arm m :
+         {Arm{keys::Up, {0, -1}}, Arm{keys::Down, {0, 1}}, Arm{keys::Left, {-1, 0}}, Arm{keys::Right, {1, 0}}}) {
         Vector2 far = c + m.dir * pad_radius_, side(m.dir.y, m.dir.x);
         Vector2 near = c + m.dir * arm;
         PackedVector2Array quad;

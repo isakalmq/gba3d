@@ -22,13 +22,10 @@ struct Shoreline {
 
     enum class Surface : uint8_t { Default, Water, Cliff, Outcrop };
 
-    Shoreline(const emerald::MapGrid& grid, const std::set<int>& surfable,
-              const std::vector<Surface>& surfaces = {},
+    Shoreline(const emerald::MapGrid& grid, const std::set<int>& surfable, const std::vector<Surface>& surfaces = {},
               const std::vector<emerald::Waterline>& lines = {})
         : width(grid.width * Samples + 1), height(grid.height * Samples + 1), pixels(size_t(width) * height * 2, 255) {
-        auto surface = [&](int x, int y) {
-            return surfaces.empty() ? Surface::Default : surfaces[y * grid.width + x];
-        };
+        auto surface = [&](int x, int y) { return surfaces.empty() ? Surface::Default : surfaces[y * grid.width + x]; };
         auto water = [&](int x, int y) {
             if (!grid.defined(x, y)) return false;
             auto kind = surface(x, y);
@@ -68,9 +65,7 @@ private:
 
     void sample(int i, int j, float distance, bool steep) {
         auto k = 2 * (size_t(j) * width + i);
-        auto encode = [](float tiles) {
-            return static_cast<uint8_t>(std::lround(std::min(tiles / Reach, 1.f) * 255));
-        };
+        auto encode = [](float tiles) { return static_cast<uint8_t>(std::lround(std::min(tiles / Reach, 1.f) * 255)); };
         // A beach still wins where it meets a cliff. Only the colour falls
         // away faster at a steep bank, independently of the foam position.
         pixels[k] = std::min(pixels[k], encode(distance));

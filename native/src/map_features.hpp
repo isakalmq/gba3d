@@ -34,6 +34,6 @@ bool is_plain_grass(const MapGrid& g, int x, int y);
 /// outside it, in the border block the game draws there, out to `margin` tiles beyond the
 /// buffer. Map coordinates.
 std::vector<MapFeature> find(const MapGrid& g, int margin = 0);
-}  // namespace features
+} // namespace features
 
-}  // namespace emerald
+} // namespace emerald

@@ -1,5 +1,7 @@
 #include "host.hpp"
 
+#include <algorithm>
+
 namespace emerald {
 
 Host::Host(Core& core, const Data& data, bool check_rom) : core_(core), data_(data), grids_(data) {
@@ -37,7 +39,8 @@ bool Host::refresh(bool continued) {
         snapshot_ = std::move(held);
         return true;
     }
-    auto snap = std::make_shared<const Snapshot>(read_snapshot(core_, data_, core_.frame(), continued ? snapshot_.get() : nullptr));
+    auto snap = std::make_shared<const Snapshot>(
+        read_snapshot(core_, data_, core_.frame(), continued ? snapshot_.get() : nullptr));
     // Whenever the map is loaded, not only when the player can act: after a warp the new map
     // fades in and the player walks out of the door with controls locked (TRANSITION), and the
     // views must already show the new map then.
@@ -49,9 +52,33 @@ bool Host::refresh(bool continued) {
     if (g && (!grid_ || grid_->width != g->width || grid_->height != g->height || grid_->blocks != g->blocks ||
               grid_->connections != g->connections)) {
         grid_ = std::make_shared<const MapGrid>(std::move(*g));
+        widen();
         grid_version_++;
     }
     return false;
+}
+
+void Host::set_grid_margin(int tiles) {
+    tiles = std::max(tiles, 0);
+    if (tiles == grid_margin_) return;
+    grid_margin_ = tiles;
+    if (grid_) {
+        widen();
+        grid_version_++;
+    }
+}
+
+void Host::widen() {
+    wide_grid_ = grid_;
+    if (!grid_ || grid_margin_ == 0) return;
+    auto wide = grids_.widen(core_, *grid_, snapshot_->map_group, snapshot_->map_num, grid_margin_);
+    // A ROM read the widening couldn't make is the map data's, not the game's: keep the
+    // game's buffer alone rather than stop the game.
+    if (!core_.error().empty()) {
+        core_.clear_error();
+        return;
+    }
+    if (wide) wide_grid_ = std::make_shared<const MapGrid>(std::move(*wide));
 }
 
 FrameResult Host::step(std::optional<uint32_t> raw) {

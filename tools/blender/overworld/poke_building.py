@@ -61,7 +61,7 @@ OUT, BLEND = kit.cli(kit.OVERWORLD_OUT)
 kit.reset()
 
 PALETTE = {
-    "wall": ("#d8e4f6", 0.8),          # the sprite's #bdcde6, lighter: the walls stand upright
+    "wall": ("#d8e4f6", 0.8),  # the sprite's #bdcde6, lighter: the walls stand upright
     "footing": ("#83838b", 0.9),
     "navy": ("#414a6a", 0.6),
     "glass": ("#62acee", 0.12),
@@ -73,20 +73,20 @@ PALETTE = {
 MAT = {k: kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
 
 # -- dimensions -------------------------------------------------------------------------------
-X0, X1, Y0, Y1 = -1.95, 1.95, -1.5, 1.0     # the footprint (front Y0); shallower than its
-                                             # three rows, so the back eave doesn't show above the block
-CH = 0.5                                     # the corners cut off
-WALL_IN = 0.07                               # the walls stand this far inside the footprint
+X0, X1, Y0, Y1 = -1.95, 1.95, -1.5, 1.0  # the footprint (front Y0); shallower than its
+# three rows, so the back eave doesn't show above the block
+CH = 0.5  # the corners cut off
+WALL_IN = 0.07  # the walls stand this far inside the footprint
 FOOT_H = 0.1
-EAVE_Z, EAVE_T = 2.6, 0.07                   # the eave slab: bottom and thickness
-EAVE_OUT = 0.06                              # ... and how far it overhangs the footprint
-BAND_TOP, BAND_IN = 3.5, 0.5                 # the band rises to here, this far in from the footprint
-BACK_IN = V["back_in"]                       # ... and this far in at the back (the Mart's top is shallow)
-VAULT_W, VAULT_H = 0.95, 0.55                # half-width and rise of the Center's vault
+EAVE_Z, EAVE_T = 2.6, 0.07  # the eave slab: bottom and thickness
+EAVE_OUT = 0.06  # ... and how far it overhangs the footprint
+BAND_TOP, BAND_IN = 3.5, 0.5  # the band rises to here, this far in from the footprint
+BACK_IN = V["back_in"]  # ... and this far in at the back (the Mart's top is shallow)
+VAULT_W, VAULT_H = 0.95, 0.55  # half-width and rise of the Center's vault
 # the corrugation: grooves pressed into the roof every 4 sprite pixels, front to back; the
 # line round the band (the Poké Ball's equator, carried on round the building) is one more
 GROOVE_STEP = 0.25
-GROOVE_W, GROOVE_B, GROOVE_D = 0.065, 0.03, 0.03   # width at the top, at the bottom, depth
+GROOVE_W, GROOVE_B, GROOVE_D = 0.065, 0.03, 0.03  # width at the top, at the bottom, depth
 
 
 def outline(d, db=None, cut=None):
@@ -96,8 +96,16 @@ def outline(d, db=None, cut=None):
     db = d if db is None else db
     x0, x1, y0, y1 = X0 + d, X1 - d, Y0 + d, Y1 - db
     c = max(CH - d * 0.414, 0.02) if cut is None else cut
-    return [(x0 + c, y0), (x1 - c, y0), (x1, y0 + c), (x1, y1 - c),
-            (x1 - c, y1), (x0 + c, y1), (x0, y1 - c), (x0, y0 + c)]
+    return [
+        (x0 + c, y0),
+        (x1 - c, y0),
+        (x1, y0 + c),
+        (x1, y1 - c),
+        (x1 - c, y1),
+        (x0 + c, y1),
+        (x0, y1 - c),
+        (x0, y0 + c),
+    ]
 
 
 def loft(name, rings, mat, cap_bottom=True, cap_top=True):
@@ -126,7 +134,12 @@ def grooved(length, step=GROOVE_STEP):
     pts = [(0.0, 0.0)]
     for k in range(n):
         c = first + k * step
-        pts += [(c - GROOVE_W / 2, 0.0), (c - GROOVE_B / 2, GROOVE_D), (c + GROOVE_B / 2, GROOVE_D), (c + GROOVE_W / 2, 0.0)]
+        pts += [
+            (c - GROOVE_W / 2, 0.0),
+            (c - GROOVE_B / 2, GROOVE_D),
+            (c + GROOVE_B / 2, GROOVE_D),
+            (c + GROOVE_W / 2, 0.0),
+        ]
     pts.append((length, 0.0))
     return pts
 
@@ -152,19 +165,24 @@ parts = []
 
 # -- body ---------------------------------------------------------------------------------------
 parts.append(loft("footing", [(outline(0.0), 0.0), (outline(0.0), FOOT_H)], MAT["footing"], cap_bottom=False))
-parts.append(loft("wall", [(outline(WALL_IN), FOOT_H), (outline(WALL_IN), EAVE_Z)], MAT["wall"],
-                  cap_bottom=False, cap_top=False))
-FY = Y0 + WALL_IN                              # the front wall's face
+parts.append(
+    loft("wall", [(outline(WALL_IN), FOOT_H), (outline(WALL_IN), EAVE_Z)], MAT["wall"], cap_bottom=False, cap_top=False)
+)
+FY = Y0 + WALL_IN  # the front wall's face
 # two grey lines round the body, slim trims: one at the height of the door's top (the
 # sprite's row 44), one just under the sign (row 56); both carry on diagonally across the
 # cut corners in the sprite, so they run all the way round
 for k, (z0, z1) in enumerate(((1.97, 2.04), (0.78, 0.85))):
-    parts.append(loft(f"grey_line{k}", [(outline(WALL_IN - 0.015), z0), (outline(WALL_IN - 0.015), z1)], MAT["footing"]))
+    parts.append(
+        loft(f"grey_line{k}", [(outline(WALL_IN - 0.015), z0), (outline(WALL_IN - 0.015), z1)], MAT["footing"])
+    )
 
 # -- door: X -1 .. 0, one pane of glass in its frame, top to bottom ------------------------------
 DX0, DX1, DZ1 = -0.98, -0.02, 1.95
 parts.append(kit.box_minmax("door_frame", (DX0, FY - 0.04, FOOT_H), (DX1, FY + 0.01, DZ1), MAT["navy"]))
-parts.append(kit.box_minmax("glass", (DX0 + 0.06, FY - 0.06, FOOT_H + 0.04), (DX1 - 0.06, FY - 0.03, DZ1 - 0.06), MAT["glass"]))
+parts.append(
+    kit.box_minmax("glass", (DX0 + 0.06, FY - 0.06, FOOT_H + 0.04), (DX1 - 0.06, FY - 0.03, DZ1 - 0.06), MAT["glass"])
+)
 parts.append(kit.box_minmax("threshold", (DX0 - 0.04, FY - 0.22, 0.0), (DX1 + 0.04, FY, 0.035), MAT["pale"]))
 
 # -- sign: X 0.5 .. 1.5 ------------------------------------------------------------------------------
@@ -172,13 +190,23 @@ parts.append(kit.box_minmax("threshold", (DX0 - 0.04, FY - 0.22, 0.0), (DX1 + 0.
 # the small print as one row of red dashes 2, 1, 2, 1, 2 px long with 1 px gaps (row 54).
 # Both are modelled pixel for pixel.
 SX0, SX1, SZ0, SZ1 = 0.48, 1.52, 0.85, 1.92
-PX, PZ = (SX1 - SX0) / 16, (SZ1 - SZ0) / 12   # one sprite pixel on the sign
+PX, PZ = (SX1 - SX0) / 16, (SZ1 - SZ0) / 12  # one sprite pixel on the sign
 parts.append(kit.box_minmax("sign_rim", (SX0, FY - 0.04, SZ0), (SX1, FY + 0.01, SZ1), MAT["pale"]))
-parts.append(kit.box_minmax("sign", (SX0 + 0.04, FY - 0.055, SZ0 + 0.04), (SX1 - 0.04, FY - 0.03, SZ1 - 0.04), MAT["white"]))
+parts.append(
+    kit.box_minmax("sign", (SX0 + 0.04, FY - 0.055, SZ0 + 0.04), (SX1 - 0.04, FY - 0.03, SZ1 - 0.04), MAT["white"])
+)
 # the little grey ledge over the sign (the sprite's rows 44-46: a lit top, a grey front and
 # its shadow), meeting the grey line round the body
-parts.append(kit.box_minmax("sign_ledge", (SX0 - 0.03, FY - 0.15, SZ1 - 0.03), (SX1 + 0.03, FY, SZ1 + 0.07),
-                            MAT["footing"], bevel=0.012, segments=2))
+parts.append(
+    kit.box_minmax(
+        "sign_ledge",
+        (SX0 - 0.03, FY - 0.15, SZ1 - 0.03),
+        (SX1 + 0.03, FY, SZ1 + 0.07),
+        MAT["footing"],
+        bevel=0.012,
+        segments=2,
+    )
+)
 
 
 def sign_z(row):
@@ -189,26 +217,24 @@ def sign_z(row):
 # the name in the sprite's own pixel capitals (rows 48-52; the lighter edge pixels the GBA
 # draws round them are left off, which rounds their corners), and the small print
 LETTERS = {
-    "P.C": ["..###......###..",
-            ".##.##....##....",
-            ".##.##....##....",
-            ".####..##.##....",
-            ".##....##..###.."],
-    "MART": [".#.#..#..##..###",
-             ".###.#.#.#.#..#.",
-             ".#.#.#.#.#.#..#.",
-             ".#.#.###.##...#.",
-             ".#.#.#.#.#.#..#."],
+    "P.C": ["..###......###..", ".##.##....##....", ".##.##....##....", ".####..##.##....", ".##....##..###.."],
+    "MART": [".#.#..#..##..###", ".###.#.#.#.#..#.", ".#.#.#.#.#.#..#.", ".#.#.###.##...#.", ".#.#.#.#.#.#..#."],
 }
-SMALL_PRINT = "..##.#.##.#.##.."            # row 54
+SMALL_PRINT = "..##.#.##.#.##.."  # row 54
 
 
 def pixel_row(name, row, pattern):
     """Red paint, a little raised, on the sign's pixels marked in pattern (runs merged)."""
     out = []
     for k, run in enumerate(re.finditer(r"#+", pattern)):
-        out.append(kit.box_minmax(f"{name}{k}", (SX0 + run.start() * PX, FY - 0.065, sign_z(row + 1) + 0.04 * PZ),
-                                  (SX0 + run.end() * PX, FY - 0.05, sign_z(row) - 0.04 * PZ), MAT["lettering"]))
+        out.append(
+            kit.box_minmax(
+                f"{name}{k}",
+                (SX0 + run.start() * PX, FY - 0.065, sign_z(row + 1) + 0.04 * PZ),
+                (SX0 + run.end() * PX, FY - 0.05, sign_z(row) - 0.04 * PZ),
+                MAT["lettering"],
+            )
+        )
     return out
 
 
@@ -223,7 +249,7 @@ CUT_EAVE = CH + EAVE_OUT * 0.414
 # the band's slope, for pressing the equator groove in square to its face
 BAND_RUN, BAND_RISE = BAND_IN + EAVE_OUT, BAND_TOP - z_a
 SLANT = math.hypot(BAND_RUN, BAND_RISE)
-NH, NV = BAND_RISE / SLANT, BAND_RUN / SLANT      # the face's normal: outwards, upwards
+NH, NV = BAND_RISE / SLANT, BAND_RUN / SLANT  # the face's normal: outwards, upwards
 
 
 def band_ring(t, g=0.0):
@@ -235,9 +261,21 @@ def band_ring(t, g=0.0):
 
 
 ta, tb = GROOVE_W / 2 / SLANT, GROOVE_B / 2 / SLANT
-parts.append(loft("band", [band_ring(0), band_ring(0.5 - ta), band_ring(0.5 - tb, GROOVE_D),
-                           band_ring(0.5 + tb, GROOVE_D), band_ring(0.5 + ta), band_ring(1.0)],
-                  MAT["roof"], cap_top=False))
+parts.append(
+    loft(
+        "band",
+        [
+            band_ring(0),
+            band_ring(0.5 - ta),
+            band_ring(0.5 - tb, GROOVE_D),
+            band_ring(0.5 + tb, GROOVE_D),
+            band_ring(0.5 + ta),
+            band_ring(1.0),
+        ],
+        MAT["roof"],
+        cap_top=False,
+    )
+)
 
 # the flat top: a rectangle inside the band's top edge, grooved front to back
 dx0, dx1 = X0 + BAND_IN, X1 - BAND_IN
@@ -249,9 +287,9 @@ if V["barrel"]:
     # the vault over the middle: an arc of a larger circle whose centre lies below the roof,
     # so its sides meet the top at an angle (the sprite's arched front is flat-topped with
     # sloping sides), run front to back and grooved like the deck along its curve
-    R_V = (VAULT_W ** 2 + VAULT_H ** 2) / (2 * VAULT_H)
-    ZC = VAULT_H - R_V                          # the circle's centre, below the top
-    A_V = math.asin(VAULT_W / R_V)              # half the arc's angle
+    R_V = (VAULT_W**2 + VAULT_H**2) / (2 * VAULT_H)
+    ZC = VAULT_H - R_V  # the circle's centre, below the top
+    A_V = math.asin(VAULT_W / R_V)  # half the arc's angle
     length = 2 * A_V * R_V
 
     def on_arc(s):
@@ -278,8 +316,8 @@ if V["barrel"]:
 b0, z0 = band_ring(0)
 b1, z1 = band_ring(1)
 yf0, yf1 = min(p[1] for p in b0), min(p[1] for p in b1)
-tilt = math.atan2(yf1 - yf0, z1 - z0)              # the band's lean back from vertical
-cy, cz = (yf0 + yf1) / 2, (z0 + z1) / 2           # on the equator
+tilt = math.atan2(yf1 - yf0, z1 - z0)  # the band's lean back from vertical
+cy, cz = (yf0 + yf1) / 2, (z0 + z1) / 2  # on the equator
 R_DISC, T_DISC = 0.52, 0.06
 
 
@@ -288,9 +326,11 @@ def emblem_texture(path, n=256, ss=4):
     pale ball (0.6 of the disc) halved by a band of the roof's colour, its button ringed in
     the roof's colour and a lighter one round a pale middle; a thin grey line round the ball."""
     import numpy as np
+
     def c(h):
         h = h.lstrip("#")
-        return np.array([int(h[i:i + 2], 16) / 255 for i in (0, 2, 4)], np.float32)
+        return np.array([int(h[i : i + 2], 16) / 255 for i in (0, 2, 4)], np.float32)
+
     m = n * ss
     yy, xx = np.mgrid[0:m, 0:m].astype(np.float32)
     u = (xx + 0.5) / m * 2 - 1
@@ -299,12 +339,12 @@ def emblem_texture(path, n=256, ss=4):
     rb = 0.6
     img = np.empty((m, m, 3), np.float32)
     img[:] = c(V["roof"])
-    img[r < rb] = c("#a9b6cc")                       # the line round the ball
-    img[r < rb - 0.035] = c("#eef2f8")               # the ball
-    img[(r < rb - 0.035) & (abs(v) < rb * 0.17)] = c(V["roof"])    # its band
-    img[r < rb * 0.67] = c(V["roof"])                # the button: the roof's colour,
-    img[r < rb * 0.5] = c(V["button_ring"])          # a lighter ring
-    img[r < rb * 0.33] = c("#eef2f8")                # and the pale middle
+    img[r < rb] = c("#a9b6cc")  # the line round the ball
+    img[r < rb - 0.035] = c("#eef2f8")  # the ball
+    img[(r < rb - 0.035) & (abs(v) < rb * 0.17)] = c(V["roof"])  # its band
+    img[r < rb * 0.67] = c(V["roof"])  # the button: the roof's colour,
+    img[r < rb * 0.5] = c(V["button_ring"])  # a lighter ring
+    img[r < rb * 0.33] = c("#eef2f8")  # and the pale middle
     img = img.reshape(n, ss, n, ss, 3).mean((1, 3))
     im = bpy.data.images.new("emblem", n, n)
     im.pixels = np.concatenate([img, np.ones((n, n, 1), np.float32)], -1).ravel()

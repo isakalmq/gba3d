@@ -53,14 +53,14 @@ with open(os.path.join(ROOT, "tools/blender/littleroot_house.py")) as f:
 
 # ---------------------------------------------------------------------------- arguments
 
-argv = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+argv = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 
 
 def opt(name, default=None):
     if name in argv:
         i = argv.index(name)
         v = argv[i + 1]
-        del argv[i:i + 2]
+        del argv[i : i + 2]
         return v
     return default
 
@@ -77,7 +77,7 @@ RECIPES = argv[0] if argv else os.path.join(os.path.dirname(__file__), "recipes_
 # Shoulder and stance offsets move the entire joint chains as well as the mesh.
 BUILDS = {
     "child": dict(head=0.761, aspect=0.925, jaw=1.82, jowl=0.13, legs=0.57, shoulder=0.00, stance=0.015),
-    "teen":  dict(head=0.675, aspect=1.00, jaw=1.99, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
+    "teen": dict(head=0.675, aspect=1.00, jaw=1.99, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
     "adult": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.10, stance=0.010),
     "woman": dict(head=0.640, aspect=1.02, jaw=1.98, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
     "stout": dict(head=0.795, aspect=0.80, jaw=1.79, jowl=0.08, legs=0.724, shoulder=0.374, stance=0.172),
@@ -90,7 +90,7 @@ BUILDS = {
 
 def hexc(s):
     s = s.lstrip("#")
-    return tuple(int(s[i:i + 2], 16) / 255 for i in (0, 2, 4))
+    return tuple(int(s[i : i + 2], 16) / 255 for i in (0, 2, 4))
 
 
 def lin(c):
@@ -142,26 +142,26 @@ def draw_face(recipe):
     # Pixel rows go up (Blender's order), so y is up the face. The cell spans the head's
     # width (see the planar UVs in assemble), with the eyes where the 3D eyes sit.
     x, z, ew, eh, _, _ = eye_layout(recipe)
-    ex, ey, my = x*CELL/2, (1+z)*CELL/2, (1+z-0.33)*CELL/2
+    ex, ey, my = x * CELL / 2, (1 + z) * CELL / 2, (1 + z - 0.33) * CELL / 2
     for k, expr in enumerate(EXPRESSIONS):
         o = k * CELL + CELL / 2
         if recipe.get("blush"):
             for s in (-1, 1):
-                fade = np.exp(-((xx-o-s*(ex+8))/10)**2 - ((yy-ey+14)/6)**2)
+                fade = np.exp(-(((xx - o - s * (ex + 8)) / 10) ** 2) - ((yy - ey + 14) / 6) ** 2)
                 alpha = 0.30 * fade[..., None]
-                img[..., :3] += (hexc(recipe["blush"])-img[..., :3])*alpha
+                img[..., :3] += (hexc(recipe["blush"]) - img[..., :3]) * alpha
         for s in (-1, 1):
             cx = o + s * ex
             if style in ("round", "big", "lashes"):
                 # Soft contact at the recessed eye rim, strongest under the brow.
-                u, v = (xx-cx)/(ew*CELL/2), (yy-ey)/(eh*CELL/2)
-                rim = np.exp(-((np.hypot(u, v)-0.965)/0.146)**2)
-                shade = (0.28 + 0.17*np.clip(v, -1, 1))*rim
-                img[..., :3] *= 1 - shade[..., None]*np.array([0.75, 0.94, 1.0])
+                u, v = (xx - cx) / (ew * CELL / 2), (yy - ey) / (eh * CELL / 2)
+                rim = np.exp(-(((np.hypot(u, v) - 0.965) / 0.146) ** 2))
+                shade = (0.28 + 0.17 * np.clip(v, -1, 1)) * rim
+                img[..., :3] *= 1 - shade[..., None] * np.array([0.75, 0.94, 1.0])
             if style == "narrow" and expr != "happy":
                 line(cx - 8, ey, cx + 8, ey, 4, dark)
             elif style in ("narrow", "closed"):
-                arc(cx, ey - 3, 8, 6, 0.25, math.pi - 0.25, 3.5, dark)          # ^ eyes
+                arc(cx, ey - 3, 8, 6, 0.25, math.pi - 0.25, 3.5, dark)  # ^ eyes
             if expr == "angry":
                 line(cx - s * 11, ey + 21, cx + s * 9, ey + 15, 4.5, brow)
             elif expr == "surprised":
@@ -206,7 +206,7 @@ def material(name, rgb, image=None):
         tint.data_type = "RGBA"
         tint.blend_type = "MULTIPLY"
         tint.inputs[0].default_value = 1
-        tint.inputs[7].default_value = (GAME_EXPOSURE,)*3 + (1,)
+        tint.inputs[7].default_value = (GAME_EXPOSURE,) * 3 + (1,)
         nt.links.new(tex.outputs["Color"], tint.inputs[6])
         nt.links.new(tint.outputs[2], bsdf.inputs["Base Color"])
     return m
@@ -218,7 +218,7 @@ def material(name, rgb, image=None):
 def build(recipe):
     b = BUILDS[recipe.get("build", "teen")]
     R = b["head"]
-    hc = Vector((0, -0.10 if recipe.get("build") == "elder" else -0.035, b["jaw"] + R*b["aspect"]))
+    hc = Vector((0, -0.10 if recipe.get("build") == "elder" else -0.035, b["jaw"] + R * b["aspect"]))
     head = face_parts(recipe, b, hc) + hair_parts(recipe, b, hc)
     return head + clothing_parts(recipe, b), hc, R
 
@@ -287,8 +287,7 @@ def assemble(recipe, name, arm, parts, hc, R):
         for li in poly.loop_indices:
             co = me.vertices[me.loops[li].vertex_index].co
             if poly.material_index == face_i:
-                uv.data[li].uv = (((co.x - hc.x) / R * 0.5 + 0.5) / len(EXPRESSIONS),
-                                  (co.z - hc.z) / R * 0.5 + 0.5)
+                uv.data[li].uv = (((co.x - hc.x) / R * 0.5 + 0.5) / len(EXPRESSIONS), (co.z - hc.z) / R * 0.5 + 0.5)
             else:
                 uv.data[li].uv = (0.5 / len(EXPRESSIONS), 0.02)
 
@@ -305,7 +304,7 @@ def assemble(recipe, name, arm, parts, hc, R):
     for vi, v in enumerate(me.vertices):
         part = parts[vpart[vi]]
         if part.bones == ["Head"]:
-            v.co = hc + gaze @ (v.co-hc)
+            v.co = hc + gaze @ (v.co - hc)
         v.co = reshape(v.co, k, arm_dx, part.region)
 
     # Distance weighting on rigid pieces, controlled gradients on sleeves and hems.
@@ -318,26 +317,26 @@ def assemble(recipe, name, arm, parts, hc, R):
         if p.region == "arm":
             # Never bind an armpit to the torso or the cuff to a different
             # joint than the hand. Blend only in the elbow region.
-            blend = step(0.69, 0.98, abs(x)-arm_dx)
-            weights = [(1-blend, p.bones[0]), (blend, p.bones[1])]
-        elif p.region == "pullover" and z < k+0.26:
+            blend = step(0.69, 0.98, abs(x) - arm_dx)
+            weights = [(1 - blend, p.bones[0]), (blend, p.bones[1])]
+        elif p.region == "pullover" and z < k + 0.26:
             # Lift the front edge over the knee while the hips turn.
-            blend = 0.415*step(k+0.26, k-0.09, z)*step(0.25, -0.36, y)
+            blend = 0.415 * step(k + 0.26, k - 0.09, z) * step(0.25, -0.36, y)
             left = step(-0.49, 0.49, x)
-            weights = [(1-blend, "Hips"), (blend*left, "UpperLeg.L"), (blend*(1-left), "UpperLeg.R")]
-        elif p.region == "trousers" and z > 0.6*k:
+            weights = [(1 - blend, "Hips"), (blend * left, "UpperLeg.L"), (blend * (1 - left), "UpperLeg.R")]
+        elif p.region == "trousers" and z > 0.6 * k:
             # Keep the wide upper thigh inside the waistband during a high step.
-            blend = step(0.6*k, 0.95*k, z)
-            weights = [(1-blend, p.bones[0]), (blend, "Hips")]
+            blend = step(0.6 * k, 0.95 * k, z)
+            weights = [(1 - blend, p.bones[0]), (blend, "Hips")]
         elif p.region in ("seat", "hem") and z < k:
             # Ease in each thigh from the centre of the garment, without
             # snapping across the midline on alternate steps.
-            blend = (0.34 if p.region == "seat" else 0.84)*step(k, 0.68*k, z)
-            left = step(-0.33-stance, 0.33+stance, x)
-            weights = [(1-blend, "Hips"), (blend*left, "UpperLeg.L"), (blend*(1-left), "UpperLeg.R")]
+            blend = (0.34 if p.region == "seat" else 0.84) * step(k, 0.68 * k, z)
+            left = step(-0.33 - stance, 0.33 + stance, x)
+            weights = [(1 - blend, "Hips"), (blend * left, "UpperLeg.L"), (blend * (1 - left), "UpperLeg.R")]
         else:
             distances = sorted((seg_dist(v.co, *bone[bn]), bn) for bn in p.bones)
-            weights = [(1 / (d*d + 1e-3)**2, bn) for d, bn in distances[:2]]
+            weights = [(1 / (d * d + 1e-3) ** 2, bn) for d, bn in distances[:2]]
         total = sum(w for w, _ in weights)
         for w, bn in weights:
             if w > 0:
@@ -394,8 +393,8 @@ def reproportion_rig(arm, k, arm_dx, stance):
         if n.startswith(("UpperLeg", "LowerLeg", "Foot", "PoleTarget")):
             dx = stance
         region = "feet" if n.startswith(("Foot", "PoleTarget")) else ""
-        eb.head = reshape(eb.head, k, 0, region) + Vector((side*dx, 0, 0))
-        eb.tail = reshape(eb.tail, k, 0, region) + Vector((side*dx, 0, 0))
+        eb.head = reshape(eb.head, k, 0, region) + Vector((side * dx, 0, 0))
+        eb.tail = reshape(eb.tail, k, 0, region) + Vector((side * dx, 0, 0))
     bpy.ops.object.mode_set(mode="OBJECT")
     for a in bpy.data.actions:
         for fc in a.fcurves:
@@ -447,9 +446,17 @@ def main():
         obj["game_exposure"] = GAME_EXPOSURE
         path = os.path.join(OUT, name.lower() + ".glb")
         bpy.ops.object.select_all(action="SELECT")
-        bpy.ops.export_scene.gltf(filepath=path, export_format="GLB", export_animations=True,
-                                  export_animation_mode="ACTIONS", export_skins=True, export_yup=True,
-                                  export_apply=False, export_extras=True, export_vertex_color="ACTIVE")
+        bpy.ops.export_scene.gltf(
+            filepath=path,
+            export_format="GLB",
+            export_animations=True,
+            export_animation_mode="ACTIONS",
+            export_skins=True,
+            export_yup=True,
+            export_apply=False,
+            export_extras=True,
+            export_vertex_color="ACTIVE",
+        )
         print(f"GEN {name}: {tris} triangles -> {path}")
         if BLEND:
             bpy.ops.wm.save_as_mainfile(filepath=BLEND.replace(".blend", f"_{name.lower()}.blend"))

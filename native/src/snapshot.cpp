@@ -52,7 +52,8 @@ std::optional<ObjectInfo> read_object(Memory& mem, const Data& d, int slot) {
     o.local_id = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_LOCAL_ID));
     o.gfx_id = gfx;
     o.gfx = gn != d.gfx_names.end() ? gn->second : std::to_string(gfx);
-    uint32_t at = b + static_cast<uint32_t>(c.OBJECT_EVENT_COORDS), prev = b + static_cast<uint32_t>(c.OBJECT_EVENT_PREVIOUS_COORDS);
+    uint32_t at = b + static_cast<uint32_t>(c.OBJECT_EVENT_COORDS),
+             prev = b + static_cast<uint32_t>(c.OBJECT_EVENT_PREVIOUS_COORDS);
     o.x = mem.s16(at) - gen3::MapOffset;
     o.y = mem.s16(at + 2) - gen3::MapOffset;
     o.prev_x = mem.s16(prev) - gen3::MapOffset;
@@ -68,7 +69,8 @@ std::optional<ObjectInfo> read_object(Memory& mem, const Data& d, int slot) {
     o.is_player = (flags >> 16) & 1;
     int action = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_MOVEMENT_ACTION));
     o.jumping = held_active && !held_finished && d.ledge_jumps.contains(action);
-    if (auto f = d.step_frames.find(action); held_active && !held_finished && f != d.step_frames.end()) o.step_frames = f->second;
+    if (auto f = d.step_frames.find(action); held_active && !held_finished && f != d.step_frames.end())
+        o.step_frames = f->second;
     return o;
 }
 
@@ -127,7 +129,8 @@ std::optional<TextInfo> read_printer_text(Memory& mem, const Data& d, uint32_t b
     t.printing = active;
     // RENDER_STATE_WAIT (a wait-for-button code), RENDER_STATE_CLEAR (after a page prompt)
     // and RENDER_STATE_SCROLL_START (after a scroll prompt) all wait for A/B
-    t.waiting = active && (state == c.RENDER_STATE_WAIT || state == c.RENDER_STATE_CLEAR || state == c.RENDER_STATE_SCROLL_START);
+    t.waiting = active &&
+                (state == c.RENDER_STATE_WAIT || state == c.RENDER_STATE_CLEAR || state == c.RENDER_STATE_SCROLL_START);
     return t;
 }
 
@@ -141,10 +144,12 @@ std::optional<TextInfo> read_match_call(Memory& mem, const Data& d) {
     int step = task_data(mem, d, task, 0).value_or(-1);
     if (step < SlideIn || step > PrintMessage) return std::nullopt;
     int window = task_data(mem, d, task, 2).value_or(0);
-    if (window < 0 || static_cast<uint32_t>(window) >= d.sizes.sTextPrinters / d.consts.TEXT_PRINTER_SIZE) return std::nullopt;
+    if (window < 0 || static_cast<uint32_t>(window) >= d.sizes.sTextPrinters / d.consts.TEXT_PRINTER_SIZE)
+        return std::nullopt;
     std::optional<TextInfo> t =
-        step == PrintMessage ? read_printer_text(mem, d, d.symbols.gStringVar4, d.sizes.gStringVar4, window)
-                             : read_printer_text(mem, d, d.symbols.sText_PokenavCallEllipsis, d.sizes.sText_PokenavCallEllipsis, window);
+        step == PrintMessage
+            ? read_printer_text(mem, d, d.symbols.gStringVar4, d.sizes.gStringVar4, window)
+            : read_printer_text(mem, d, d.symbols.sText_PokenavCallEllipsis, d.sizes.sText_PokenavCallEllipsis, window);
     if (t) {
         t->kind = "call";
         if (step == SlideIn) t->shown.clear();   // readied, not printed yet
@@ -153,7 +158,8 @@ std::optional<TextInfo> read_match_call(Memory& mem, const Data& d) {
 }
 
 std::string replace_all(std::string s, const std::string& from, const std::string& to) {
-    for (size_t at = s.find(from); at != std::string::npos; at = s.find(from, at + to.size())) s.replace(at, from.size(), to);
+    for (size_t at = s.find(from); at != std::string::npos; at = s.find(from, at + to.size()))
+        s.replace(at, from.size(), to);
     return s;
 }
 
@@ -205,9 +211,11 @@ SaveInfo read_save_info(Memory& mem, const Data& d, uint32_t sb1, uint32_t sb2) 
             return (owned[i] & m) && (seen[i] & m) && (seen1[i] & m) && (seen2[i] & m);
         };
         int nat_var = d.consts.VAR_NATIONAL_DEX - 0x4000;
-        bool national = mem.u8(dex + static_cast<uint32_t>(d.consts.POKEDEX_NATIONAL_MAGIC)) == d.consts.NATIONAL_DEX_MAGIC &&
-                        mem.u16(sb1 + d.consts.SAVEBLOCK1_VARS + static_cast<uint32_t>(nat_var * 2)) == d.consts.NATIONAL_DEX_VAR_VALUE &&
-                        flag(mem, d, sb1, d.consts.FLAG_SYS_NATIONAL_DEX);
+        bool national =
+            mem.u8(dex + static_cast<uint32_t>(d.consts.POKEDEX_NATIONAL_MAGIC)) == d.consts.NATIONAL_DEX_MAGIC &&
+            mem.u16(sb1 + d.consts.SAVEBLOCK1_VARS + static_cast<uint32_t>(nat_var * 2)) ==
+                d.consts.NATIONAL_DEX_VAR_VALUE &&
+            flag(mem, d, sb1, d.consts.FLAG_SYS_NATIONAL_DEX);
         int count = 0;
         if (national)
             for (int s = 1; s <= d.consts.NATIONAL_DEX_COUNT; s++) count += caught(s);
@@ -215,7 +223,8 @@ SaveInfo read_save_info(Memory& mem, const Data& d, uint32_t sb1, uint32_t sb2) 
             for (int s : d.regional_dex) count += caught(s);
         info.rows.push_back({L("pokedex"), std::to_string(count)});
     }
-    int hours = mem.u16(sb2 + d.consts.SAVEBLOCK2_PLAY_TIME_HOURS), minutes = mem.u8(sb2 + d.consts.SAVEBLOCK2_PLAY_TIME_MINUTES);
+    int hours = mem.u16(sb2 + d.consts.SAVEBLOCK2_PLAY_TIME_HOURS),
+        minutes = mem.u8(sb2 + d.consts.SAVEBLOCK2_PLAY_TIME_MINUTES);
     char time[32];
     std::snprintf(time, sizeof time, "%d:%02d", hours, minutes);
     info.rows.push_back({L("time"), time});
@@ -228,8 +237,10 @@ SaveInfo read_save_info(Memory& mem, const Data& d, uint32_t sb1, uint32_t sb2) 
 /// gCamera (struct Camera: active:1, then s32 x and y) holds old minus new. Only a map
 /// change between two loaded snapshots is a connection: a warp always goes through the
 /// map-load callbacks, and gCamera.active stays set until the player next moves a tile.
-std::optional<MapShift> read_map_shift(Memory& mem, const Data& d, const Snapshot* prev, bool loaded, int group, int num) {
-    if (!prev || !prev->map_loaded || !loaded || (prev->map_group == group && prev->map_num == num)) return std::nullopt;
+std::optional<MapShift> read_map_shift(Memory& mem, const Data& d, const Snapshot* prev, bool loaded, int group,
+                                       int num) {
+    if (!prev || !prev->map_loaded || !loaded || (prev->map_group == group && prev->map_num == num))
+        return std::nullopt;
     uint32_t cam = d.symbols.gCamera;
     if ((mem.u8(cam) & 1) == 0) return std::nullopt;
     return MapShift{static_cast<int32_t>(0u - mem.u32(cam + static_cast<uint32_t>(d.consts.CAMERA_X))),
@@ -283,7 +294,8 @@ std::vector<HBlankWrite> hblank_writes(Memory& mem, const Data& d) {
     };
     using namespace gba;
     if (cb == d.symbols.HBlankCB_Swirl || cb == d.symbols.HBlankCB_Slice) all({bg_hofs(1), bg_hofs(2), bg_hofs(3)});
-    else if (cb == d.symbols.HBlankCB_Shuffle || cb == d.symbols.HBlankCB_Ripple) all({bg_vofs(1), bg_vofs(2), bg_vofs(3)});
+    else if (cb == d.symbols.HBlankCB_Shuffle || cb == d.symbols.HBlankCB_Ripple)
+        all({bg_vofs(1), bg_vofs(2), bg_vofs(3)});
     else if (cb == d.symbols.HBlankCB_WhiteBarsFade) all({BLDY});
     else if (cb == d.symbols.HBlankCB_FrontierLogoWave) all({BG0VOFS});
     else if (cb == d.symbols.HBlankCB_Mugshots) {
@@ -381,7 +393,9 @@ std::optional<Fly> read_fly(Memory& mem, const Data& d) {
     int bird = task_data(mem, d, landing ? in : out, 1).value_or(-1);
     // the bird is made as the step that creates it ends, and destroyed as the one that waits
     // for it to go back in its ball ends
-    auto index = [&](const char* name) { return static_cast<int>(std::find(names.begin(), names.end(), name) - names.begin()); };
+    auto index = [&](const char* name) {
+        return static_cast<int>(std::find(names.begin(), names.end(), name) - names.begin());
+    };
     bool exists = landing ? *step > index("bird_swoop_down") && *step <= index("wait_bird_return")
                           : *step > index("bird_leave_ball");
     if (exists && bird >= 0 && bird < c.MAX_SPRITES) {
@@ -393,8 +407,9 @@ std::optional<Fly> read_fly(Memory& mem, const Data& d) {
             f.bird = true;
             f.bird_x = static_cast<float>(mem.s16(pos) + mem.s16(pos + 4) - c.PLAYER_SCREEN_X) / 16.f;
             f.bird_y = static_cast<float>(mem.s16(pos + 2) + mem.s16(pos + 6) - c.PLAYER_SCREEN_Y) / 16.f;
-            f.rider = (mem.u32(sp + static_cast<uint32_t>(c.SPRITE_CALLBACK)) & ~1u) == d.symbols.SpriteCB_FlyBirdSwoopDown &&
-                      mem.s16(sp + static_cast<uint32_t>(c.SPRITE_DATA + 6 * 2)) != c.MAX_SPRITES;
+            f.rider =
+                (mem.u32(sp + static_cast<uint32_t>(c.SPRITE_CALLBACK)) & ~1u) == d.symbols.SpriteCB_FlyBirdSwoopDown &&
+                mem.s16(sp + static_cast<uint32_t>(c.SPRITE_DATA + 6 * 2)) != c.MAX_SPRITES;
         }
     }
     return f;
@@ -403,8 +418,11 @@ std::optional<Fly> read_fly(Memory& mem, const Data& d) {
 MenuInfo read_menu(Memory& mem, const Data& d, const char* kind, bool yes_no_items) {
     // cursorPos, minCursorPos, maxCursorPos: s8 each
     uint32_t m = d.symbols.sMenu + static_cast<uint32_t>(d.consts.MENU_CURSOR_POS);
-    MenuInfo info{kind, static_cast<int8_t>(mem.u8(m)), static_cast<int8_t>(mem.u8(m + 1)),
-                  static_cast<int8_t>(mem.u8(m + 2)), {}};
+    MenuInfo info{kind,
+                  static_cast<int8_t>(mem.u8(m)),
+                  static_cast<int8_t>(mem.u8(m + 1)),
+                  static_cast<int8_t>(mem.u8(m + 2)),
+                  {}};
     if (yes_no_items) info.items = d.yes_no;
     return info;
 }
@@ -438,7 +456,8 @@ std::string rom_text(Memory& mem, const Data& d, uint32_t addr) {
 /// The labels of `count` MenuActions (the label's address, the callback) in a table at
 /// `table`, or of the entries `order` lists (u8 indices) when it is given. Tables of another
 /// stride (a label and a description) pass it.
-std::vector<std::string> menu_labels(Memory& mem, const Data& d, uint32_t table, int count, uint32_t order = 0, int stride = 0) {
+std::vector<std::string> menu_labels(Memory& mem, const Data& d, uint32_t table, int count, uint32_t order = 0,
+                                     int stride = 0) {
     if (stride <= 0) stride = d.consts.MENU_ACTION_SIZE;
     std::vector<std::string> out;
     for (int i = 0; i < std::clamp(count, 0, 16); i++) {
@@ -479,9 +498,11 @@ MenuInfo read_multichoice(Memory& mem, const Data& d, uint32_t sb1, std::string&
             m.items.push_back(rom_text(mem, d, d.symbols.gText_HallOfFame));
         m.items.push_back(name(3));
         message = rom_text(mem, d, d.symbols.gText_WhichPCShouldBeAccessed);
-    } else if (int size = d.consts.MULTICHOICE_LIST_SIZE; id >= 0 && static_cast<uint32_t>(id * size) < d.sizes.sMultichoiceLists) {
+    } else if (int size = d.consts.MULTICHOICE_LIST_SIZE;
+               id >= 0 && static_cast<uint32_t>(id * size) < d.sizes.sMultichoiceLists) {
         uint32_t list = d.symbols.sMultichoiceLists + static_cast<uint32_t>(id * size);
-        m.items = menu_labels(mem, d, mem.u32(list), mem.u8(list + static_cast<uint32_t>(d.consts.MULTICHOICE_LIST_COUNT)));
+        m.items =
+            menu_labels(mem, d, mem.u32(list), mem.u8(list + static_cast<uint32_t>(d.consts.MULTICHOICE_LIST_COUNT)));
     }
     read_window(mem, d, task_data(mem, d, task, 6).value_or(-1), m);
     return m;
@@ -532,7 +553,9 @@ std::optional<std::pair<MenuInfo, std::string>> read_player_pc_menu(Memory& mem,
         m.items = menu_labels(mem, d, actions, count);
         read_window(mem, d, *window, m);
         int option = std::clamp(m.cursor, 0, count - 1);
-        return std::pair{m, rom_text(mem, d, mem.u32(d.symbols.sItemStorage_OptionDescriptions + static_cast<uint32_t>(4 * option)))};
+        return std::pair{
+            m,
+            rom_text(mem, d, mem.u32(d.symbols.sItemStorage_OptionDescriptions + static_cast<uint32_t>(4 * option)))};
     }
     return std::nullopt;
 }
@@ -553,7 +576,10 @@ const char* mode_name(Mode m) {
 
 std::string TextInfo::text_box(const std::string& shown, bool waiting, int lines) {
     std::string s = shown;
-    auto ends = [&](const char* t) { size_t n = std::char_traits<char>::length(t); return s.size() >= n && s.compare(s.size() - n, n, t) == 0; };
+    auto ends = [&](const char* t) {
+        size_t n = std::char_traits<char>::length(t);
+        return s.size() >= n && s.compare(s.size() - n, n, t) == 0;
+    };
     if (waiting) {
         if (ends("\n\n")) s.resize(s.size() - 2);
         else if (ends("\n")) s.resize(s.size() - 1);
@@ -618,11 +644,13 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
     int transition_step = cb2 == d.symbols.CB2_OverworldBasic ? task_step(mem, d, d.symbols.Task_BattleTransition) : -1;
     bool battle_intro = transition_step == 0 || transition_step == 1;
     int field_palettes = d.consts.FIELD_BG_PALETTES;
-    if (in_overworld) s.field_reference = std::make_shared<FieldReference>(FieldReference::capture(mem, field_palettes));
+    if (in_overworld)
+        s.field_reference = std::make_shared<FieldReference>(FieldReference::capture(mem, field_palettes));
     else if (prev) s.field_reference = prev->field_reference;
     if (transition_step >= 2 && s.field_reference)
-        s.field_composite = std::make_shared<FieldComposite>(compose(mem, ScanlineRegisters::read(mem, hblank_writes(mem, d)),
-                                                                     *s.field_reference, d.consts.FIELD_BGS, field_palettes));
+        s.field_composite =
+            std::make_shared<FieldComposite>(compose(mem, ScanlineRegisters::read(mem, hblank_writes(mem, d)),
+                                                     *s.field_reference, d.consts.FIELD_BGS, field_palettes));
     bool field_shown = in_overworld || battle_intro || s.field_composite;
 
     if (field_shown || cb2 == d.symbols.BattleMainCB2) {
@@ -630,7 +658,8 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
             if (auto o = read_object(mem, d, slot)) s.objects.push_back(std::move(*o));
         uint32_t pa = d.symbols.gPlayerAvatar;
         int pslot = mem.u8(pa + static_cast<uint32_t>(c.PLAYER_AVATAR_OBJECT_EVENT_ID));
-        auto po = std::find_if(s.objects.begin(), s.objects.end(), [&](const ObjectInfo& o) { return o.slot == pslot; });
+        auto po =
+            std::find_if(s.objects.begin(), s.objects.end(), [&](const ObjectInfo& o) { return o.slot == pslot; });
         if (po != s.objects.end() && po->is_player) {
             int flags = mem.u8(pa + static_cast<uint32_t>(c.PLAYER_AVATAR_FLAGS));
             uint32_t ob = d.symbols.gObjectEvents + static_cast<uint32_t>(pslot * c.OBJECT_EVENT_SIZE);
@@ -708,22 +737,33 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
     bool start_menu_fading = in_overworld && has_task(d.symbols.Task_WaitForFadeShowStartMenu);
     if (start_menu_open || start_menu_fading || start_menu_chosen)
         s.menu = read_start_menu(mem, d, wram ? mem.u32(d.symbols.gSaveBlock2Ptr) : 0);
-    if (save_dialog && (save_step == d.symbols.SaveConfirmInputCallback || save_step == d.symbols.SaveOverwriteInputCallback))
+    if (save_dialog &&
+        (save_step == d.symbols.SaveConfirmInputCallback || save_step == d.symbols.SaveOverwriteInputCallback))
         s.menu = read_menu(mem, d, "yesno", true);   // DisplayYesNoMenuDefaultYes / WithDefault: no task of its own
     if (save_dialog && wram && in_wram(sb2)) s.save_info = read_save_info(mem, d, sb1, sb2);
     if (cb2 == d.symbols.BattleMainCB2)
-        s.battle = BattleInfo{mem.u32(d.symbols.gBattleTypeFlags), mem.u8(d.symbols.gBattleOutcome), mem.u8(d.symbols.gActionSelectionCursor),
-                              mem.u8(d.symbols.gMoveSelectionCursor)};
+        s.battle = BattleInfo{mem.u32(d.symbols.gBattleTypeFlags), mem.u8(d.symbols.gBattleOutcome),
+                              mem.u8(d.symbols.gActionSelectionCursor), mem.u8(d.symbols.gMoveSelectionCursor)};
 
     s.screen = d.code_name(cb2);
     if (in_overworld) {
-        if (start_menu_open) { s.mode = Mode::Menu; s.screen = "start_menu"; }
-        else if (start_menu_fading || start_menu_chosen) { s.mode = Mode::Transition; s.screen = "start_menu"; }
-        else if (save_dialog) { s.mode = Mode::Script; s.screen = "save"; }
-        else if (s.fading) s.mode = Mode::Transition;
-        else if (start_menu_task) { s.mode = Mode::Screen; s.screen = "start_menu"; }
-        else if (start_menu_building) { s.mode = Mode::Transition; s.screen = "start_menu"; }
-        else if (!s.field_locked) s.mode = s.player && s.player->on_bike ? Mode::Direct : Mode::Overworld;
+        if (start_menu_open) {
+            s.mode = Mode::Menu;
+            s.screen = "start_menu";
+        } else if (start_menu_fading || start_menu_chosen) {
+            s.mode = Mode::Transition;
+            s.screen = "start_menu";
+        } else if (save_dialog) {
+            s.mode = Mode::Script;
+            s.screen = "save";
+        } else if (s.fading) s.mode = Mode::Transition;
+        else if (start_menu_task) {
+            s.mode = Mode::Screen;
+            s.screen = "start_menu";
+        } else if (start_menu_building) {
+            s.mode = Mode::Transition;
+            s.screen = "start_menu";
+        } else if (!s.field_locked) s.mode = s.player && s.player->on_bike ? Mode::Direct : Mode::Overworld;
         else if (s.script_running || s.text || s.menu) s.mode = Mode::Script;
         else s.mode = Mode::Transition;
     } else if (loading_map || battle_intro || s.field_composite) s.mode = Mode::Transition;
@@ -746,39 +786,77 @@ using Json = nlohmann::json;
 Json to_json(const ScreenFade& f) { return {{"amount", f.amount}, {"r", f.r}, {"g", f.g}, {"b", f.b}}; }
 
 Json to_json(const ObjectInfo& o) {
-    return {{"slot", o.slot}, {"localId", o.local_id}, {"gfxId", o.gfx_id}, {"gfx", o.gfx}, {"x", o.x}, {"y", o.y},
-            {"prevX", o.prev_x}, {"prevY", o.prev_y}, {"elevation", o.elevation},
-            {"facing", static_cast<int>(o.facing)}, {"movementDir", static_cast<int>(o.movement_dir)},
-            {"movementType", o.movement_type}, {"trainerType", o.trainer_type}, {"moving", o.moving},
-            {"invisible", o.invisible}, {"offscreen", o.offscreen}, {"isPlayer", o.is_player}, {"jumping", o.jumping}, {"stepFrames", o.step_frames}};
+    return {{"slot", o.slot},
+            {"localId", o.local_id},
+            {"gfxId", o.gfx_id},
+            {"gfx", o.gfx},
+            {"x", o.x},
+            {"y", o.y},
+            {"prevX", o.prev_x},
+            {"prevY", o.prev_y},
+            {"elevation", o.elevation},
+            {"facing", static_cast<int>(o.facing)},
+            {"movementDir", static_cast<int>(o.movement_dir)},
+            {"movementType", o.movement_type},
+            {"trainerType", o.trainer_type},
+            {"moving", o.moving},
+            {"invisible", o.invisible},
+            {"offscreen", o.offscreen},
+            {"isPlayer", o.is_player},
+            {"jumping", o.jumping},
+            {"stepFrames", o.step_frames}};
 }
 
 Json to_json(const PlayerInfo& p) {
-    return {{"x", p.x}, {"y", p.y}, {"elevation", p.elevation}, {"facing", static_cast<int>(p.facing)},
-            {"flags", p.flags}, {"onBike", p.on_bike}, {"surfing", p.surfing}, {"moving", p.moving},
-            {"turning", p.turning}, {"behavior", p.behavior}, {"hasRunningShoes", p.has_running_shoes},
-            {"objectSlot", p.object_slot}, {"gender", p.gender}, {"running", p.running}};
+    return {{"x", p.x},
+            {"y", p.y},
+            {"elevation", p.elevation},
+            {"facing", static_cast<int>(p.facing)},
+            {"flags", p.flags},
+            {"onBike", p.on_bike},
+            {"surfing", p.surfing},
+            {"moving", p.moving},
+            {"turning", p.turning},
+            {"behavior", p.behavior},
+            {"hasRunningShoes", p.has_running_shoes},
+            {"objectSlot", p.object_slot},
+            {"gender", p.gender},
+            {"running", p.running}};
 }
 }  // namespace
 
 std::string snapshot_json(const Snapshot& s) {
-    Json j = {{"frame", s.frame}, {"mode", static_cast<int>(s.mode)}, {"screen", s.screen}, {"mapGroup", s.map_group},
-              {"mapNum", s.map_num}, {"mapName", s.map_name}, {"fieldLocked", s.field_locked},
-              {"scriptRunning", s.script_running}, {"fading", s.fading}, {"mapLayoutId", s.map_layout_id},
-              {"tasks", s.tasks}, {"mapLoaded", s.map_loaded}, {"fade", to_json(s.fade)},
+    Json j = {{"frame", s.frame},
+              {"mode", static_cast<int>(s.mode)},
+              {"screen", s.screen},
+              {"mapGroup", s.map_group},
+              {"mapNum", s.map_num},
+              {"mapName", s.map_name},
+              {"fieldLocked", s.field_locked},
+              {"scriptRunning", s.script_running},
+              {"fading", s.fading},
+              {"mapLayoutId", s.map_layout_id},
+              {"tasks", s.tasks},
+              {"mapLoaded", s.map_loaded},
+              {"fade", to_json(s.fade)},
               {"windowFrame", s.window_frame}};
     j["player"] = s.player ? to_json(*s.player) : Json(nullptr);
     j["objects"] = Json::array();
     for (auto& o : s.objects) j["objects"].push_back(to_json(o));
-    j["text"] = s.text ? Json{{"full", s.text->full}, {"shown", s.text->shown}, {"printing", s.text->printing},
-                              {"waiting", s.text->waiting}, {"kind", s.text->kind}}
+    j["text"] = s.text ? Json{{"full", s.text->full},
+                              {"shown", s.text->shown},
+                              {"printing", s.text->printing},
+                              {"waiting", s.text->waiting},
+                              {"kind", s.text->kind}}
                        : Json(nullptr);
     j["menu"] = s.menu ? Json{{"kind", s.menu->kind}, {"cursor", s.menu->cursor}, {"min", s.menu->min},
-                              {"max", s.menu->max}, {"items", s.menu->items}, {"left", s.menu->left},
-                              {"top", s.menu->top}, {"width", s.menu->width}, {"height", s.menu->height}}
+                              {"max", s.menu->max},   {"items", s.menu->items},   {"left", s.menu->left},
+                              {"top", s.menu->top},   {"width", s.menu->width},   {"height", s.menu->height}}
                        : Json(nullptr);
-    j["battle"] = s.battle ? Json{{"typeFlags", s.battle->type_flags}, {"outcome", s.battle->outcome},
-                                  {"actionCursor", s.battle->action_cursor}, {"moveCursor", s.battle->move_cursor}}
+    j["battle"] = s.battle ? Json{{"typeFlags", s.battle->type_flags},
+                                  {"outcome", s.battle->outcome},
+                                  {"actionCursor", s.battle->action_cursor},
+                                  {"moveCursor", s.battle->move_cursor}}
                            : Json(nullptr);
     j["mapShift"] = s.map_shift ? Json{{"dx", s.map_shift->dx}, {"dy", s.map_shift->dy}} : Json(nullptr);
     if (s.save_info) {
@@ -786,15 +864,17 @@ std::string snapshot_json(const Snapshot& s) {
         for (auto& r : s.save_info->rows) rows.push_back({{"label", r.label}, {"value", r.value}});
         j["saveInfo"] = {{"location", s.save_info->location}, {"rows", rows}, {"gender", s.save_info->gender}};
     } else j["saveInfo"] = nullptr;
-    j["mapPopup"] = s.map_popup ? Json{{"name", s.map_popup->name}, {"theme", s.map_popup->theme}, {"shown", s.map_popup->shown}}
-                                : Json(nullptr);
-    j["fieldMoveBanner"] = s.field_move_banner
-                               ? Json{{"left", s.field_move_banner->left}, {"top", s.field_move_banner->top},
-                                      {"right", s.field_move_banner->right}, {"bottom", s.field_move_banner->bottom},
-                                      {"species", s.field_move_banner->species}}
-                               : Json(nullptr);
-    j["fly"] = s.fly ? Json{{"phase", s.fly->phase}, {"step", s.fly->step}, {"bird", s.fly->bird}, {"birdX", s.fly->bird_x},
-                            {"birdY", s.fly->bird_y}, {"rider", s.fly->rider}}
+    j["mapPopup"] =
+        s.map_popup ? Json{{"name", s.map_popup->name}, {"theme", s.map_popup->theme}, {"shown", s.map_popup->shown}}
+                    : Json(nullptr);
+    j["fieldMoveBanner"] = s.field_move_banner ? Json{{"left", s.field_move_banner->left},
+                                                      {"top", s.field_move_banner->top},
+                                                      {"right", s.field_move_banner->right},
+                                                      {"bottom", s.field_move_banner->bottom},
+                                                      {"species", s.field_move_banner->species}}
+                                               : Json(nullptr);
+    j["fly"] = s.fly ? Json{{"phase", s.fly->phase},  {"step", s.fly->step},    {"bird", s.fly->bird},
+                            {"birdX", s.fly->bird_x}, {"birdY", s.fly->bird_y}, {"rider", s.fly->rider}}
                      : Json(nullptr);
     return j.dump(-1, ' ', false, Json::error_handler_t::replace);   // never throws on bad UTF-8
 }

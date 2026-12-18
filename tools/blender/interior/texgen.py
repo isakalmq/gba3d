@@ -46,15 +46,22 @@ p.add_argument("--tileable", action="store_true")
 p.add_argument("--resize", type=int, default=0)
 args = p.parse_args()
 if args.quality == "high" or args.n > 1:
-    print(f"note: --quality {args.quality} --n {args.n} costs several times a single low-quality image",
-          file=sys.stderr)
+    print(
+        f"note: --quality {args.quality} --n {args.n} costs several times a single low-quality image", file=sys.stderr
+    )
 
 ext = os.path.splitext(args.out)[1].lower().lstrip(".")
 fmt = {"jpg": "jpeg", "jpeg": "jpeg", "png": "png", "webp": "webp"}[ext]
 if args.transparent and fmt == "jpeg":
     sys.exit("a transparent background needs .png or .webp")
-fields = {"model": args.model, "prompt": args.prompt, "size": args.size, "quality": args.quality,
-          "n": str(args.n), "output_format": fmt}
+fields = {
+    "model": args.model,
+    "prompt": args.prompt,
+    "size": args.size,
+    "quality": args.quality,
+    "n": str(args.n),
+    "output_format": fmt,
+}
 if args.transparent:
     fields["background"] = "transparent"
 headers = {"Authorization": "Bearer " + os.environ.get("OPENAI_API_KEY", "sk-from-proxy")}
@@ -68,8 +75,14 @@ if args.ref:
         mime = mimetypes.guess_type(path)[0] or "image/png"
         with open(path, "rb") as f:
             data = f.read()
-        body += (f'--{boundary}\r\nContent-Disposition: form-data; name="image[]"; '
-                 f'filename="{os.path.basename(path)}"\r\nContent-Type: {mime}\r\n\r\n').encode() + data + b"\r\n"
+        body += (
+            (
+                f'--{boundary}\r\nContent-Disposition: form-data; name="image[]"; '
+                f'filename="{os.path.basename(path)}"\r\nContent-Type: {mime}\r\n\r\n'
+            ).encode()
+            + data
+            + b"\r\n"
+        )
     body += f"--{boundary}--\r\n".encode()
     headers["Content-Type"] = f"multipart/form-data; boundary={boundary}"
     req = urllib.request.Request(API + "edits", data=body, headers=headers, method="POST")
@@ -90,6 +103,7 @@ def post(path):
         return
     import numpy as np
     from PIL import Image
+
     im = Image.open(path)
     mode = im.mode
     a = np.asarray(im.convert("RGBA" if "A" in mode else "RGB")).astype(np.float32)
@@ -117,11 +131,19 @@ for i, d in enumerate(resp["data"]):
     with open(path, "wb") as f:
         f.write(base64.b64decode(d["b64_json"]))
     post(path)
-    meta = {"prompt": args.prompt, "model": args.model, "size": args.size, "quality": args.quality,
-            "refs": [os.path.basename(r) for r in args.ref], "transparent": args.transparent,
-            "tileable": args.tileable, "resize": args.resize,
-            "revised_prompt": d.get("revised_prompt"), "usage": resp.get("usage"),
-            "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")}
+    meta = {
+        "prompt": args.prompt,
+        "model": args.model,
+        "size": args.size,
+        "quality": args.quality,
+        "refs": [os.path.basename(r) for r in args.ref],
+        "transparent": args.transparent,
+        "tileable": args.tileable,
+        "resize": args.resize,
+        "revised_prompt": d.get("revised_prompt"),
+        "usage": resp.get("usage"),
+        "created": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
+    }
     with open(os.path.splitext(path)[0] + ".json", "w") as f:
         json.dump(meta, f, indent=2)
         f.write("\n")
@@ -129,7 +151,19 @@ for i, d in enumerate(resp["data"]):
 # one line per call, so a room's spend can be totalled
 ledger = os.path.join(os.path.dirname(os.path.abspath(__file__)), "textures", "usage.jsonl")
 with open(ledger, "a") as f:
-    f.write(json.dumps({"out": os.path.basename(args.out), "model": args.model, "quality": args.quality,
-                        "size": args.size, "n": args.n, "refs": len(args.ref), "usage": resp.get("usage"),
-                        "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d")}) + "\n")
+    f.write(
+        json.dumps(
+            {
+                "out": os.path.basename(args.out),
+                "model": args.model,
+                "quality": args.quality,
+                "size": args.size,
+                "n": args.n,
+                "refs": len(args.ref),
+                "usage": resp.get("usage"),
+                "date": datetime.datetime.now(datetime.timezone.utc).strftime("%Y-%m-%d"),
+            }
+        )
+        + "\n"
+    )
 print("wrote", " ".join(written), "| usage", json.dumps(resp.get("usage")))

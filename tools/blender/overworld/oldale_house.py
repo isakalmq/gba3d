@@ -36,7 +36,7 @@ import os
 import sys
 
 import bmesh
-from mathutils import Matrix, Vector
+from mathutils import Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
 import kit  # noqa: E402
@@ -45,24 +45,24 @@ OUT, BLEND = kit.cli(kit.OVERWORLD_OUT)
 kit.reset()
 
 PALETTE = {
-    "wall": ("#d8be84", 0.8),          # the sprite's #cdb47b, a little lighter: it stands upright
+    "wall": ("#d8be84", 0.8),  # the sprite's #cdb47b, a little lighter: it stands upright
     "wainscot": ("#ac8b7b", 0.8),
     "footing": ("#83838b", 0.9),
-    "shadow": ("#62627b", 0.85),       # the band under the eaves, the roof deck, fascia
+    "shadow": ("#62627b", 0.85),  # the band under the eaves, the roof deck, fascia
     "navy": ("#414a6a", 0.6),
     "door": ("#cd8b6a", 0.6),
     "door_frame": ("#f6a483", 0.6),
-    "glass": ("#8ec4f4", 0.12),        # one glass: the sprite's lighter and deeper panes are light
+    "glass": ("#8ec4f4", 0.12),  # one glass: the sprite's lighter and deeper panes are light
     "sill": ("#d5cd94", 0.7),
     "knob": ("#eee6cd", 0.3),
-    "tile": ("#b87c5c", 0.7),          # brownish red clay, the whole roof
-    "board": ("#d2b87e", 0.75),        # the sprite's tan; the bevels' light sets the boards apart
+    "tile": ("#b87c5c", 0.7),  # brownish red clay, the whole roof
+    "board": ("#d2b87e", 0.75),  # the sprite's tan; the bevels' light sets the boards apart
 }
 MAT = {k: kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
 
 X0, X1, Y0, Y1 = -1.95, 1.95, -1.45, 1.0
 EAVE = 2.7
-OVER = 0.16                          # the roof's overhang at the eaves and verges
+OVER = 0.16  # the roof's overhang at the eaves and verges
 RIDGE_Y = -0.2
 PITCH = math.radians(27)
 RIDGE_Z = EAVE + (RIDGE_Y - (Y0 - OVER)) * math.tan(PITCH)
@@ -136,8 +136,8 @@ def boards(name, a0, a1, face):
     return out
 
 
-parts += boards("board_fl", SIDE_X0 - BOARD_T, -1.0, "front")       # left of the door
-parts += boards("board_fr", 1.0, SIDE_X1 + BOARD_T, "front")        # right of the window
+parts += boards("board_fl", SIDE_X0 - BOARD_T, -1.0, "front")  # left of the door
+parts += boards("board_fr", 1.0, SIDE_X1 + BOARD_T, "front")  # right of the window
 parts += boards("board_w", FY, BACK_Y, "west")
 parts += boards("board_e", FY, BACK_Y, "east")
 parts += boards("board_b", SIDE_X0 - BOARD_T, SIDE_X1 + BOARD_T, "back")
@@ -146,7 +146,9 @@ parts += boards("board_b", SIDE_X0 - BOARD_T, SIDE_X1 + BOARD_T, "back")
 DX0, DX1, DZ = -0.94, -0.06, 2.0
 parts.append(B("door_outline", (DX0 - 0.04, FY - 0.03, 0.1), (DX1 + 0.04, FY + 0.01, DZ + 0.04), MAT["navy"]))
 parts.append(B("door_frame", (DX0, FY - 0.05, 0.1), (DX1, FY - 0.02, DZ), MAT["door_frame"]))
-parts.append(B("door", (DX0 + 0.06, FY - 0.07, 0.1), (DX1 - 0.04, FY - 0.04, DZ - 0.06), MAT["door"], bevel=0.01, segments=1))
+parts.append(
+    B("door", (DX0 + 0.06, FY - 0.07, 0.1), (DX1 - 0.04, FY - 0.04, DZ - 0.06), MAT["door"], bevel=0.01, segments=1)
+)
 parts.append(B("door_glass_rim", (DX0 + 0.16, FY - 0.08, 1.38), (DX1 - 0.14, FY - 0.06, 1.74), MAT["navy"]))
 parts.append(B("door_glass", (DX0 + 0.2, FY - 0.09, 1.42), (DX1 - 0.18, FY - 0.07, 1.7), MAT["glass"]))
 parts.append(kit.sphere("knob", 0.045, (DX0 + 0.13, FY - 0.1, 1.0), MAT["knob"], segments=10, rings=6))
@@ -199,7 +201,7 @@ for gx in (X0 + 0.05, X1 - 0.05):
     bm.faces.new(vs if gx > 0 else list(reversed(vs)))
 gable = kit.from_bmesh("gable", bm, MAT["wall"])
 kit._fix_normals(gable)
-for p in gable.data.polygons:                  # outward: away from the middle
+for p in gable.data.polygons:  # outward: away from the middle
     if (p.normal.x > 0) != (p.center.x > 0):
         p.flip()
 parts.append(gable)
@@ -210,10 +212,10 @@ parts.append(B("fascia", (RX0, YF - 0.03, EAVE - 0.16), (RX1, YF + 0.02, EAVE - 
 # tile (where the sprite draws each tile's lit left edge) and a valley between, running down
 # the slope. A course's lower edge stands proud of the course below and its upper edge tucks
 # under the next, so the ridges and valleys show along every course edge as well as on top.
-WAVE_P, WAVE_A = 0.5, 0.045         # the wave's period across the roof and half its height
-TILE_T = 0.025                      # the sheet's thickness
-LIFT = 0.11                         # how far a course's lower edge stands off the deck
-WAVE_STEPS = 8                      # samples per period
+WAVE_P, WAVE_A = 0.5, 0.045  # the wave's period across the roof and half its height
+TILE_T = 0.025  # the sheet's thickness
+LIFT = 0.11  # how far a course's lower edge stands off the deck
+WAVE_STEPS = 8  # samples per period
 
 
 def wave(x):
@@ -230,11 +232,17 @@ def course(name, origin, e_s, e_n, s_lo, s_hi, mat):
         return Vector((x, 0, 0)) + origin + e_s * s_ + e_n * h
 
     bm = bmesh.new()
-    rows = []                       # per x: top-lower, top-upper, bottom-upper, bottom-lower
+    rows = []  # per x: top-lower, top-upper, bottom-upper, bottom-lower
     for x in xs:
         w = wave(x)
-        rows.append([bm.verts.new(pt(x, s_lo, LIFT + w + TILE_T)), bm.verts.new(pt(x, s_hi, 0.005 + w + TILE_T)),
-                     bm.verts.new(pt(x, s_hi, 0.005 + w)), bm.verts.new(pt(x, s_lo, LIFT + w))])
+        rows.append(
+            [
+                bm.verts.new(pt(x, s_lo, LIFT + w + TILE_T)),
+                bm.verts.new(pt(x, s_hi, 0.005 + w + TILE_T)),
+                bm.verts.new(pt(x, s_hi, 0.005 + w)),
+                bm.verts.new(pt(x, s_lo, LIFT + w)),
+            ]
+        )
     for a, b in zip(rows, rows[1:]):
         for k in range(4):
             bm.faces.new((a[k], b[k], b[(k + 1) % 4], a[(k + 1) % 4]))
@@ -242,7 +250,7 @@ def course(name, origin, e_s, e_n, s_lo, s_hi, mat):
     bm.faces.new(list(reversed(rows[-1])))
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     ob = kit.from_bmesh(name, bm, mat)
-    kit.smooth(ob, angle=50)        # round ridges, sharp course edges
+    kit.smooth(ob, angle=50)  # round ridges, sharp course edges
     return ob
 
 
@@ -261,12 +269,14 @@ for front in (True, False):
         e_s = Vector((0, -math.cos(pitch), math.sin(pitch)))
         e_n = Vector((0, math.sin(pitch), math.cos(pitch)))
     for c in range(k):
-        parts.append(course(f"course{int(front)}_{c}", origin, e_s, e_n, c * step - 0.02,
-                            (c + 1) * step + 0.06, MAT["tile"]))
+        parts.append(
+            course(f"course{int(front)}_{c}", origin, e_s, e_n, c * step - 0.02, (c + 1) * step + 0.06, MAT["tile"])
+        )
 
 # the ridge: half-round ridge tiles along the top
-ridge = kit.cylinder("ridge", 0.13, RX1 - RX0 + 0.04, ((RX0 + RX1) / 2, RIDGE_Y, RIDGE_Z + 0.03), MAT["tile"],
-                     segments=20, axis="X")
+ridge = kit.cylinder(
+    "ridge", 0.13, RX1 - RX0 + 0.04, ((RX0 + RX1) / 2, RIDGE_Y, RIDGE_Z + 0.03), MAT["tile"], segments=20, axis="X"
+)
 kit.smooth(ridge, angle=40)
 parts.append(ridge)
 

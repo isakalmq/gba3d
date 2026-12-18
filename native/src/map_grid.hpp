@@ -22,6 +22,7 @@ struct MapGrid {
         int offset = 0;              // where it starts along the shared edge, in this map's tiles
         int group = 0, num = 0;      // the other map
         int width = 0, height = 0;   // its size
+        uint32_t layout = 0;         // its MapLayout's ROM address
     };
 
     std::vector<uint16_t> blocks;     // height x width, buffer coords
@@ -49,8 +50,12 @@ struct MapGrid {
     uint16_t block(int bx, int by) const { return blocks[static_cast<size_t>(by) * width + bx]; }
     int collision(int bx, int by) const;
     int elevation(int bx, int by) const;
-    int behavior_at(int bx, int by) const { return inside(bx, by) ? behaviors[static_cast<size_t>(by) * width + bx] : 0; }
-    int metatile(int bx, int by) const { return inside(bx, by) ? block(bx, by) & gen3::GridMetatileMask : gen3::GridUndefined; }
+    int behavior_at(int bx, int by) const {
+        return inside(bx, by) ? behaviors[static_cast<size_t>(by) * width + bx] : 0;
+    }
+    int metatile(int bx, int by) const {
+        return inside(bx, by) ? block(bx, by) & gen3::GridMetatileMask : gen3::GridUndefined;
+    }
     /// The metatile the game draws at (bx, by): the map buffer, or the border block outside
     /// it (GetMapGridBlockAt / GetBorderBlockAt in fieldmap.c).
     int drawn_metatile(int bx, int by) const;
@@ -89,6 +94,13 @@ public:
     std::optional<MapGrid> widen(Memory& rom, const MapGrid& live, int group, int num, int depth);
 
 private:
+    /// A map as the ROM's map data has it: its layout, size, blocks and connected maps.
+    struct RomMap {
+        uint32_t layout = 0, blocks = 0;
+        int width = 0, height = 0;
+        std::vector<MapGrid::Link> links;
+    };
+    std::optional<RomMap> rom_map(Memory& rom, int group, int num) const;
     const std::vector<uint16_t>& attributes(Memory& mem, uint32_t layout);
     uint32_t map_header(Memory& rom, int group, int num) const;
     const Data& d_;

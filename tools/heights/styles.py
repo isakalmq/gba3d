@@ -1,5 +1,6 @@
 """Terrain styles: how a tile's cliffs and rock look in 3D (styles_<game>.json), and their
 colours, sampled from the game's own graphics of each style's cliff metatiles."""
+
 from __future__ import annotations
 
 import json
@@ -80,7 +81,7 @@ def _hex(c):
     return "#%02x%02x%02x" % c
 
 
-PARTNER = "gTileset_General"   # the primary tileset a secondary one's metatiles are drawn with
+PARTNER = "gTileset_General"  # the primary tileset a secondary one's metatiles are drawn with
 
 
 def samples(table: StyleTable, roles: dict, gfx) -> tuple[dict[str, list], dict[str, list]]:
@@ -101,8 +102,11 @@ def samples(table: StyleTable, roles: dict, gfx) -> tuple[dict[str, list], dict[
             mid = int(k, 16)
             style = table.of_metatile(ts, mid) or table.default
             keep_blue = table.params[style].get("keep_blue", False)
-            px = [c for c in gfx.metatile(pri, sec, mid)
-                  if not (c[1] > c[0] and c[1] > c[2]) and (keep_blue or not c[2] > c[0] + 20)]
+            px = [
+                c
+                for c in gfx.metatile(pri, sec, mid)
+                if not (c[1] > c[0] and c[1] > c[2]) and (keep_blue or not c[2] > c[0] + 20)
+            ]
             (lip if any(p.startswith("lip_") for p in parts) else face)[style].extend(px)
     return face, lip
 
@@ -119,8 +123,10 @@ def palettes(table: StyleTable, roles: dict, gfx) -> dict[str, dict[str, str]]:
         if not n:
             continue
         both = sorted(f + lip[s], key=_lum)
-        out[s] = {"crease": _hex(_mean(f[: max(1, n * 15 // 100)])),
-                  "face": _hex(_mean(f[n * 50 // 100: max(n * 50 // 100 + 1, n * 90 // 100)])),
-                  "lip": _hex(_mean(both[-max(1, len(both) // 10):])),
-                  "top": _hex(Counter(lip[s] or f).most_common(1)[0][0])}
+        out[s] = {
+            "crease": _hex(_mean(f[: max(1, n * 15 // 100)])),
+            "face": _hex(_mean(f[n * 50 // 100 : max(n * 50 // 100 + 1, n * 90 // 100)])),
+            "lip": _hex(_mean(both[-max(1, len(both) // 10) :])),
+            "top": _hex(Counter(lip[s] or f).most_common(1)[0][0]),
+        }
     return out

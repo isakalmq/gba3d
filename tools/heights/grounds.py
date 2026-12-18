@@ -28,6 +28,7 @@ is matched to the class of the example quarter most like it in which colours it 
 much of each (not where they are); too unlike all of them, it is left unknown for a person
 to decide. Entries already in the table are kept.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -36,11 +37,11 @@ from collections import Counter
 from pathlib import Path
 
 GROUNDS_JSON = Path(__file__).resolve().parent / "grounds_bpee.json"
-COVERED = "covered"     # something stands on it: its ground is its surroundings'
-NONE = "none"           # no ground known anywhere near
-QUARTERS = 4            # nw, ne, sw, se
-LAYER_COVERED = 1       # a metatile's layer type (its attributes >> 12) with both layers under people
-MATCH_LIMIT = 28.0      # mean colour distance (0-255 per channel) beyond which a quarter stays unknown
+COVERED = "covered"  # something stands on it: its ground is its surroundings'
+NONE = "none"  # no ground known anywhere near
+QUARTERS = 4  # nw, ne, sw, se
+LAYER_COVERED = 1  # a metatile's layer type (its attributes >> 12) with both layers under people
+MATCH_LIMIT = 28.0  # mean colour distance (0-255 per channel) beyond which a quarter stays unknown
 
 
 def family(name: str) -> str:
@@ -78,9 +79,13 @@ class GroundTable:
     def save(self) -> None:
         def entry(qs):
             return qs[0] if all(q == qs[0] for q in qs) else qs
+
         out = {k: v for k, v in self.raw.items() if k != "tilesets"}
-        out["tilesets"] = {ts: {f"{mid:#05x}": entry(qs) for mid, qs in sorted(t.items())}
-                           for ts, t in sorted(self.tilesets.items()) if t}
+        out["tilesets"] = {
+            ts: {f"{mid:#05x}": entry(qs) for mid, qs in sorted(t.items())}
+            for ts, t in sorted(self.tilesets.items())
+            if t
+        }
         text = json.dumps(out, indent=1)
         self.path.write_text(text + "\n", encoding="utf-8")
 
@@ -92,6 +97,7 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
     metatile the table doesn't list (its behaviour's class then, if it has one)."""
     import rom as R
     import styles as ST
+
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
     w, h = m.width, m.height
     out: list[str | None] = [None] * (4 * w * h)
@@ -127,8 +133,7 @@ def resolve(quarters: list[str | None], w: int, h: int, last: set[str] = frozens
 
 def _fill(out: list[str | None], w: int, h: int, spreads) -> None:
     """resolve()'s rings, from the cells whose class `spreads`."""
-    frontier = [i for i, c in enumerate(out) if c is None and any(
-        spreads(out[j]) for j in _neighbours(i, w, h))]
+    frontier = [i for i, c in enumerate(out) if c is None and any(spreads(out[j]) for j in _neighbours(i, w, h))]
     seen = set(frontier)
     while frontier:
         assigned = {}
@@ -159,7 +164,9 @@ def _neighbours(i: int, w: int, h: int):
         yield i + w
 
 
-def map_grounds(table: GroundTable, maps, m, roles: list[str | None] | None = None) -> tuple[list[str | None], list[str]]:
+def map_grounds(
+    table: GroundTable, maps, m, roles: list[str | None] | None = None
+) -> tuple[list[str | None], list[str]]:
     """A map's ground classes per quarter (2w x 2h, row-major): as the table knows them
     (None: unknown), and resolved."""
     known = tile_quarters(table, maps, m, roles)
@@ -167,6 +174,7 @@ def map_grounds(table: GroundTable, maps, m, roles: list[str | None] | None = No
 
 
 # -- seeding --
+
 
 def _quarter_pixels(px: list[tuple[int, int, int]], q: int) -> list[tuple[int, int, int]]:
     ox, oy = q % 2 * 8, q // 2 * 8
@@ -198,8 +206,8 @@ def seed(root: Path, table: GroundTable, log=print) -> int:
     roles = H.RoleTable()
     gfx = tilegfx.TileGraphics(root)
     headers = export.map_headers(root)
-    pairs: dict[str, tuple[str, str]] = {}     # a tileset with a partner to draw it with
-    used: dict[tuple[str, int], str] = {}      # walkable metatile -> its behaviour
+    pairs: dict[str, tuple[str, str]] = {}  # a tileset with a partner to draw it with
+    used: dict[tuple[str, int], str] = {}  # walkable metatile -> its behaviour
     for name in sorted(maps.list()):
         if headers[name]["map_type"] not in export.OUTDOOR:
             continue
@@ -227,7 +235,7 @@ def seed(root: Path, table: GroundTable, log=print) -> int:
         covered = i < len(attrs) and attrs[i] >> 12 == LAYER_COVERED
         return gfx.metatile(pri, sec, mid, layers=2 if covered else 1)
 
-    refs: list[tuple[list, str]] = []     # every quarter of every example
+    refs: list[tuple[list, str]] = []  # every quarter of every example
     for cls, examples in table.examples.items():
         for ex in examples:
             ts, mid = ex.split()
@@ -272,6 +280,7 @@ def main() -> int:
 
 if __name__ == "__main__":
     import sys
+
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))
     raise SystemExit(main())
