@@ -50,9 +50,18 @@ struct gh* gh_open(const char* rom, const char* save) {
     mCoreInitConfig(core, NULL);
 
     struct gh* h = calloc(1, sizeof(*h));
+    if (!h) {
+        mCoreConfigDeinit(&core->config);
+        core->deinit(core);
+        return NULL;
+    }
     h->core = core;
     core->desiredVideoDimensions(core, &h->width, &h->height);
     h->video = calloc((size_t)h->width * h->height, sizeof(color_t));
+    if (!h->video) {
+        gh_close(h);
+        return NULL;
+    }
     core->setVideoBuffer(core, h->video, h->width);
     // room for several frames of sound at 96 kHz, mGBA's own rate, read every frame
     core->setAudioBufferSize(core, 4096);

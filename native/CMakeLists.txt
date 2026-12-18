@@ -80,6 +80,25 @@ if(GBA3D_BUNDLED_MGBA)
 endif()
 target_link_libraries(bridge PUBLIC mgba)
 
+# gbahost reads mGBA's own struct GBA (gh_io), which only matches the mGBA it was written
+# against (0.10). A system libmgba of another line would build and then read the wrong bytes,
+# so check its version once at configure time.
+if(NOT GBA3D_BUNDLED_MGBA AND NOT CMAKE_CROSSCOMPILING AND NOT DEFINED GBA3D_MGBA_VERSION)
+    file(WRITE ${CMAKE_BINARY_DIR}/mgba_version.c
+         "#include <stdio.h>\n#include <mgba/core/version.h>\nint main(void) { puts(projectVersion); return 0; }\n")
+    try_run(run_result compile_result SOURCES ${CMAKE_BINARY_DIR}/mgba_version.c LINK_LIBRARIES mgba
+            RUN_OUTPUT_VARIABLE version_output)
+    string(STRIP "${version_output}" version_output)
+    if(NOT compile_result OR NOT run_result EQUAL 0)
+        message(FATAL_ERROR "can't build against libmgba: install libmgba-dev 0.10, or -DGBA3D_BUNDLED_MGBA=ON")
+    endif()
+    if(NOT version_output MATCHES "^0\\.10\\.")
+        message(FATAL_ERROR "libmgba ${version_output} found; gba3d needs mGBA 0.10 (or -DGBA3D_BUNDLED_MGBA=ON)")
+    endif()
+    set(GBA3D_MGBA_VERSION ${version_output} CACHE INTERNAL "the system libmgba's version, checked")
+    message(STATUS "libmgba ${version_output}")
+endif()
+
 if(PROJECT_IS_TOP_LEVEL AND NOT EMSCRIPTEN)
     add_subdirectory(tests)
     add_subdirectory(tools)
