@@ -63,7 +63,6 @@ struct Sample {
     float face_height = -1;  // from foot (0) to rim (1), negative outside a layered face
     float rim = 0;      // 0..1: on a convex edge (the light lip of a cliff)
     float hollow = 0;   // 0..1: at a slope's foot (darker)
-    float ashore = 0;   // 0..1: where rock in the sea meets land level with it (less crown)
 };
 
 class Builder {
@@ -375,7 +374,7 @@ private:
         // Broad changes in the direction of the tilt give a ridge saddles and spurs.
         float lean = noise(wx * 0.32f, 17, wz * 0.32f);
         float crest = noise(wx * 0.46f, 31, wz * 0.46f);
-        float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0, ashore = 0;
+        float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0;
         int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(pz));
         for (int y = cy - 1; y <= cy + 1; ++y)
             for (int x = cx - 1; x <= cx + 1; ++x) {
@@ -398,20 +397,11 @@ private:
                     int ox = x + (e == 1) - (e == 3), oy = y + (e == 2) - (e == 0);
                     const auto& other = in_.at(ox, oy);
                     if (other.sea_level == t.sea_level && !cut(x, y, ox, oy)) continue;
-                    // At a connection a shelf can meet higher land instead of sea, and rock
-                    // meets rock above the water (which rises to it at their shared corners).
-                    float d = e % 2 ? std::hypot(u - (e == 1), dv) : std::hypot(du, v - (e == 2));
+                    // At a connection a shelf can meet higher land instead of sea.
                     if (!other.sea_level && (other.kind == Kind::Flat || other.kind == Kind::Free) &&
-                        (other.height >= a.height || (other.kind == Kind::Free && other.height >= water))) {
-                        // level with the walkable land along the edge it meets
-                        float blend = other.height >= a.height ? 1 - smoothstep(0, 0.4f, d) : 0;
-                        ashore = std::max(ashore, blend);
-                        if (blend > plateau) {
-                            plateau = blend;
-                            flat_height = other.height;
-                        }
+                        other.height >= a.height)
                         continue;
-                    }
+                    float d = e % 2 ? std::hypot(u - (e == 1), dv) : std::hypot(du, v - (e == 2));
                     side[e % 2] = std::max(side[e % 2], 1 - d);
                 }
             }
@@ -427,9 +417,8 @@ private:
         float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
         s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
-        s.rim = smoothstep(0.5f, 1, rise) * 0.65f * (1 - plateau);
+        s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
         s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
-        s.ashore = ashore;
         return s;
     }
 
@@ -605,8 +594,7 @@ private:
             // shoulder. Blend by exposure above water, without a tile boundary.
             const auto& st = style(t);
             float above = s.pos.y - *t.sea_level;
-            // Where it meets land level with it, the cliff's top stays the colour of its face.
-            float crown = smoothstep(0.1f, 0.95f, above) * (1 - 0.7f * s.ashore);
+            float crown = smoothstep(0.1f, 0.95f, above);
             float plane = smoothstep(0.35f, 1, normal.y);
             return stone(st, s, crown * (0.66f + 0.34f * plane));
         }
