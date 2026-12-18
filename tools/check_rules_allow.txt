@@ -6,10 +6,8 @@
 # can only happen in development, the tests load every file, and aborting is the right
 # outcome; nothing catches these.
 no-exceptions native/src/data.cpp     # bundled game data (bpee.json)
+no-exceptions native/src/game.cpp     # bundled game files (Game::of on a game with none compiled in)
 no-exceptions native/src/heights.cpp  # bundled heights_<game>.json
 no-exceptions native/src/objects.cpp  # bundled objects data
 no-exceptions native/src/tiles.cpp    # bundled tiles_<game>.json
 
-# The 3D view reads the ROM through the emulator core to draw connected maps past the
-# game's buffer. Moving that into the bridge is in progress (PR 69); remove this then.
-views-dont-touch-emulator client/src/world_view_3d.cpp

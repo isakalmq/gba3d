@@ -23,10 +23,16 @@ make godot GODOT=godot         # import assets and register the extension; rerun
 godot --path godot -- --rom build/emerald.gba --save emerald.sav
 make test                      # the bridge tests (build/native/tests/bridge_tests); TEST_ARGS= passes doctest options
 make client-test               # the client's tests that need no Godot (client/tests: Presentation, text icons)
+make test-sanitize             # the bridge tests again under ASan and UBSan (build/native-sanitize)
+make tools-test                # the Python tools' tests (height solver, map viewer, generated characters)
+make check-data                # regenerate bpee.json, heights_bpee.json, windows_bpee.json and fail on a diff
 make lint                      # seconds, no build: AGENTS.md rules, ruff, clang-format/clang-tidy on what changed
 make check-fast                # lint + the bridge tests that need no ROM (about 15 s)
-make check                     # lint + every test (needs make rom)
+make check                     # lint + every test and the Python tools' tests (needs make rom)
 ```
+
+CI runs all of these, and builds with `CMAKE_FLAGS=-DGBA3D_WERROR=ON`: a warning in our own C++
+fails the build. New CMake targets call `gba3d_warnings(target)` (`native/CMakeLists.txt`).
 
 **Before every push, run `make check`** (or at least `make check-fast`) and fix what it reports.
 The pre-push hook (`tools/git-hooks`, installed by `make hooks` and `tools/setup_cloud.sh`) runs

@@ -7,6 +7,8 @@
 #include <vector>
 
 #include "data.hpp"
+#include "game.hpp"
+#include "heights.hpp"
 #include "game_data.hpp"
 #include "nlohmann/json.hpp"
 #include "ledges.hpp"
@@ -215,7 +217,7 @@ TEST_CASE("ledge shapes turn with the ledge") {
 
 TEST_CASE("the tile table gives behaviors their classes by the game's names") {
     const Data& d = bpee();
-    const Tiles& t = Tiles::of(d);
+    const Tiles& t = Game::of(d).tiles;
     CHECK(t.metatiles_in_primary == 512);
     CHECK(t.metatiles_total == 1024);
     CHECK(t.of_behavior(d.behavior("MB_ANIMATED_DOOR")) == TileClass::Door);
@@ -244,7 +246,7 @@ TEST_CASE("the tile table gives behaviors their classes by the game's names") {
 }
 
 TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
-    const ObjectMap& objects = ObjectMap::of(bpee());
+    const ObjectMap& objects = Game::of(bpee()).objects;
     for (const char* t : {"tree", "flowers", "planter", "sign", "sea_rock", "stairs", "fence", "hedge", "gym", "gym_sign", "house.littleroot",
                           "lab.birch", "house.oldale", "house.petalburg", "house.petalburg.wide",
                           "pokemon_center", "poke_mart"}) {
@@ -271,7 +273,7 @@ TEST_CASE("objects are found by their whole block of metatiles; a part alone is 
         "058 059 05a 05b 001 1d4 001",
         "001 061 062 001 001 001 001",
     });
-    const ObjectMap& objects = ObjectMap::of(bpee());
+    const ObjectMap& objects = Game::of(bpee()).objects;
     auto found = objects.find(g, "TEST");
     auto* pc = object_at(found, 0, 0);
     REQUIRE(pc);
@@ -298,7 +300,7 @@ TEST_CASE("a grey rock in the sea is one object of its 2x2 block, standing in wa
         "150 151 001 150 165",
         "158 159 001 158 16d",
     });
-    const ObjectMap& objects = ObjectMap::of(bpee());
+    const ObjectMap& objects = Game::of(bpee()).objects;
     auto found = objects.find(g, "TEST");
     for (int x : {0, 3}) {
         CAPTURE(x);
@@ -326,7 +328,7 @@ TEST_CASE("objects: height variation cannot invert a model or split a connected 
 }
 
 TEST_CASE("objects: Verdanturf fences connect on both axes and leave gaps clear") {
-    const auto& objects = ObjectMap::of(bpee());
+    const auto& objects = Game::of(bpee()).objects;
     MapGrid g = metatile_grid({"3b0 000 000 000", "34e 000 000 000", "323 000 000 000",
                                "000 000 000 000", "34d 34d 34d 34d"}, "gTileset_Mauville");
     auto found = objects.find(g, "VERDANTURF_TOWN");
@@ -348,7 +350,7 @@ TEST_CASE("objects: Verdanturf fences connect on both axes and leave gaps clear"
 }
 
 TEST_CASE("objects: parallel fences on Route 123 stay separate at all four corners") {
-    const auto& objects = ObjectMap::of(bpee());
+    const auto& objects = Game::of(bpee()).objects;
     auto g = metatile_grid({"140 141 149 139", "140 142 000 140", "140 133 149 132"});
     auto found = objects.find(g, "ROUTE123");
     REQUIRE(found.size() == 11);
@@ -379,7 +381,7 @@ TEST_CASE("objects: connections respect location overrides at junctions") {
 }
 
 TEST_CASE("objects: staggered tree trunks pair left to right across General tilesets") {
-    const auto& objects = ObjectMap::of(bpee());
+    const auto& objects = Game::of(bpee()).objects;
     auto found = objects.find(metatile_grid({"1d4 1d5 1d4 1d5 1d4 1d5", "1e6 1f2 1f3 1f2 1f3 1e7"},
                                             "gTileset_Rustboro"), "RUSTBORO_CITY");
     REQUIRE(found.size() == 3);
@@ -395,7 +397,7 @@ TEST_CASE("objects: staggered tree trunks pair left to right across General tile
 }
 
 TEST_CASE("objects: Petalburg hedge runs stop at fences, trees and unrelated shrubs") {
-    const auto& objects = ObjectMap::of(bpee());
+    const auto& objects = Game::of(bpee()).objects;
     const auto found = objects.find(metatile_grid({"149 264 265 24d 24e"}), "PETALBURG_CITY");
     REQUIRE(found.size() == 5);
     CHECK(object_at(found, 0, 0)->type == "fence");
@@ -418,7 +420,7 @@ TEST_CASE("a location override draws another type, at one map or one place on it
                    {"type": "flowers", "primary": "gTileset_General", "rows": ["004"]}],
       "overrides": [{"map": "HERE", "at": [2, 0], "use": "unknown"},
                     {"map": "HERE", "type": "sign", "use": "unknown.plant"}]})",
-                                    Tiles::of(bpee()).metatiles_in_primary);
+                                    Game::of(bpee()).tiles.metatiles_in_primary);
     auto here = objects.find(g, "HERE");
     CHECK(object_at(here, 2, 0)->type == "unknown");        // the place's override comes first
     CHECK(object_at(here, 2, 2)->type == "unknown.plant");  // then the map's, for signs
@@ -429,3 +431,53 @@ TEST_CASE("a location override draws another type, at one map or one place on it
 }
 
 }  // TEST_SUITE
+
+TEST_CASE("a game's files are found by its game code") {
+    const Game* g = Game::find("BPEE");
+    REQUIRE(g);
+    CHECK(g->code == "BPEE");
+    CHECK(g->data.game_code == "BPEE");
+    CHECK(g->data.game == g);
+    CHECK(g->heights.game_code == "BPEE");
+    CHECK(g->tiles.metatiles_in_primary == 512);
+    CHECK(g->ground_looks.size() == g->heights.ground_classes.size());
+    CHECK(Game::find("BPEE") == g);   // parsed once
+    CHECK(Game::find("BPRE") == nullptr);   // FireRed: no files yet
+    CHECK(Game::codes() == std::vector<std::string>{"BPEE"});
+    // a Data parsed on its own still finds its game's files, by its game code
+    Data d = Data::parse(bpee_json);
+    CHECK(d.game == nullptr);
+    CHECK(&Game::of(d) == g);
+    d.game_code = "XXXX";
+    CHECK_THROWS(Game::of(d));
+}
+
+TEST_CASE("ground looks are read by class name") {
+    std::vector<GroundClass> classes = {{"grass", {}, false, false}, {"sand", {}, false, false}, {"grass.path", {}, false, false},
+                                        {"rock", {}, false, false}};
+    auto looks = parse_ground_looks(R"({"looks": {"grass": {"lawn": 1}, "sand": {"sand": 0.5},
+        "grass.path": {"lawn": 0.25, "colour": [0.5, 0.75, 1]}, "water": {"lawn": 1}}})",
+                                    classes);
+    REQUIRE(looks.size() == 4);
+    CHECK(looks[0].lawn == 1);
+    CHECK(looks[0].sand == 0);
+    CHECK_FALSE(looks[0].colour);
+    CHECK(looks[1].sand == 0.5f);
+    CHECK(looks[2].lawn == 0.25f);
+    REQUIRE(looks[2].colour);
+    CHECK(looks[2].colour->g == 0.75f);
+    CHECK(looks[3].lawn == 0);   // rock: no look, its plain colour
+    CHECK_THROWS(parse_ground_looks(R"({"looks": {"grass": {"lawn": 2}}})", classes));
+    CHECK_THROWS(parse_ground_looks(R"({"looks": {"grass": {"colour": [1, 1]}}})", classes));
+    // Emerald's: the meadow on lawns, the path a lighter lawn of its own colour
+    const Game& g = *Game::find("BPEE");
+    auto index = [&](const std::string& name) {
+        for (size_t i = 0; i < g.heights.ground_classes.size(); i++)
+            if (g.heights.ground_classes[i].name == name) return i;
+        FAIL("no ground class " << name);
+        return size_t(0);
+    };
+    CHECK(g.ground_looks[index("grass")].lawn == 1);
+    CHECK(g.ground_looks[index("sand")].sand == 1);
+    CHECK(g.ground_looks[index("grass.path")].colour.has_value());
+}

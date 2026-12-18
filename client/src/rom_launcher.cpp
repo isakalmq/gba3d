@@ -309,11 +309,10 @@ void RomLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
     if (started_) return;
     // The cartridge header's game code (0xAC, 4 bytes) is the same place on every GBA ROM.
     // Checked here so the player hears before the game starts (the host would refuse it too).
-    const std::string& want = GameSession::game_data().game_code;
     std::string code = bytes.size() >= 0xB0 ? std::string(reinterpret_cast<const char*>(bytes.ptr()) + 0xAC, 4) : "";
-    if (code != want) {
-        status_->set_text(String::utf8(("\"" + std::string(name.utf8().get_data()) + "\" is not the right ROM: its game code is '" +
-                                        code + "', this needs " + want + ".")
+    if (!emerald::Game::find(code)) {
+        status_->set_text(String::utf8(("\"" + std::string(name.utf8().get_data()) + "\" is not a ROM gba3d can play: " +
+                                        GameSession::unsupported_game(code) + ".")
                                            .c_str()));
         return;
     }

@@ -161,6 +161,28 @@ CONSTANTS = {
     "SAVEBLOCK1_LOCATION": 0x04,
     # struct MapHeader
     "MAPHEADER_MAP_LAYOUT_ID": 0x12,
+    # The map data the grid reader walks (include/global.fieldmap.h): struct MapHeader's layout
+    # and connections, struct MapLayout, struct MapConnections and its MapConnection entries,
+    # struct Tileset's metatile attributes (a u16 each), and struct BackupMapLayout (the buffer)
+    "MAPHEADER_MAP_LAYOUT": 0x00,
+    "MAPHEADER_CONNECTIONS": 0x0C,
+    "MAP_LAYOUT_WIDTH": 0x00,
+    "MAP_LAYOUT_HEIGHT": 0x04,
+    "MAP_LAYOUT_BORDER": 0x08,
+    "MAP_LAYOUT_MAP": 0x0C,
+    "MAP_LAYOUT_PRIMARY_TILESET": 0x10,
+    "MAP_LAYOUT_SECONDARY_TILESET": 0x14,
+    "MAP_CONNECTIONS_COUNT": 0x00,
+    "MAP_CONNECTIONS_LIST": 0x04,
+    "MAP_CONNECTION_SIZE": 12,
+    "MAP_CONNECTION_DIRECTION": 0x00,
+    "MAP_CONNECTION_OFFSET": 0x04,
+    "MAP_CONNECTION_GROUP": 0x08,
+    "MAP_CONNECTION_NUM": 0x09,
+    "TILESET_METATILE_ATTRIBUTES": 0x10,
+    "BACKUP_MAP_LAYOUT_WIDTH": 0x00,
+    "BACKUP_MAP_LAYOUT_HEIGHT": 0x04,
+    "BACKUP_MAP_LAYOUT_MAP": 0x08,
     # include/task.h: struct Task (func at 0, isActive, prev, next, priority, s16 data[16])
     "TASK_SIZE": 0x28,
     "TASK_IS_ACTIVE": 0x04,

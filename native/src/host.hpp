@@ -53,6 +53,15 @@ public:
     const std::shared_ptr<const MapGrid>& grid() const { return grid_; }
     /// Incremented whenever the grid is replaced with different contents (for views that build meshes).
     int grid_version() const { return grid_version_; }
+    /// How many tiles past the game's map buffer wide_grid() reaches on every side, for views
+    /// whose camera sees further than the GBA's screen. 0 (the default): the buffer alone.
+    void set_grid_margin(int tiles);
+    int grid_margin() const { return grid_margin_; }
+    /// The grid with grid_margin() more tiles on every side, where the maps connected to this
+    /// one carry on past the buffer (GridReader::widen, from the ROM's map data); the grid
+    /// itself without a margin, or where the ROM's data can't widen it. Replaced together with
+    /// grid(), so grid_version() covers it too. Null while grid() is.
+    const std::shared_ptr<const MapGrid>& wide_grid() const { return wide_grid_; }
     /// Passthrough buttons from the client (DIRECT/SCREEN modes, manual play).
     uint32_t raw_keys = 0;
 
@@ -72,14 +81,17 @@ private:
     bool refresh(bool continued = true);
     /// Take the core's read error, if any, as the host's.
     bool check_reads();
+    /// wide_grid_ from grid_ and the current map.
+    void widen();
 
     Core& core_;
     const Data& data_;
     Controller controller_;
     GridReader grids_;
     std::shared_ptr<const Snapshot> snapshot_;
-    std::shared_ptr<const MapGrid> grid_;
+    std::shared_ptr<const MapGrid> grid_, wide_grid_;
     int grid_version_ = 0;
+    int grid_margin_ = 0;
     int unfinished_ = 0;
     std::string error_;
 };

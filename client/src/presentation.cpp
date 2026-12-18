@@ -9,10 +9,9 @@ using namespace emerald;
 namespace gba3d {
 
 namespace {
-/// sJumpY_High (event_object_movement.c) over its 12 px peak.
-constexpr float JumpY[] = {4 / 12.f, 6 / 12.f, 8 / 12.f, 10 / 12.f, 11 / 12.f, 1, 1, 1,
-                           11 / 12.f, 10 / 12.f, 9 / 12.f, 8 / 12.f, 6 / 12.f, 4 / 12.f, 0, 0};
-constexpr int JumpYCount = sizeof(JumpY) / sizeof(JumpY[0]);
+/// The jump curve (gen3::JumpHigh) over its peak.
+constexpr int JumpYCount = sizeof(gen3::JumpHigh) / sizeof(gen3::JumpHigh[0]);
+float jump_y(int i) { return static_cast<float>(gen3::JumpHigh[i]) / gen3::JumpHighPeak; }
 }  // namespace
 
 float Presentation::Track::progress(double frame) const {
@@ -22,12 +21,12 @@ float Presentation::Track::progress(double frame) const {
 
 float Presentation::Track::hop(double frame) const {
     if (!jump) return 0;
-    float f = progress(frame) * 32.f;   // the game's sTimer
+    float f = progress(frame) * gen3::JumpFrames;   // the game's sTimer
     float k = (f - 1.f) / 2.f;          // entry k is shown around frame 2k + 1
-    if (k < 0) return JumpY[0] * f;     // ease in from the ground over the first frame
+    if (k < 0) return jump_y(0) * f;     // ease in from the ground over the first frame
     int i = static_cast<int>(k);
-    if (i >= JumpYCount - 1) return JumpY[JumpYCount - 1];
-    return JumpY[i] + (JumpY[i + 1] - JumpY[i]) * (k - i);
+    if (i >= JumpYCount - 1) return jump_y(JumpYCount - 1);
+    return jump_y(i) + (jump_y(i + 1) - jump_y(i)) * (k - i);
 }
 
 void Presentation::reset(const Snapshot& s) {
@@ -100,7 +99,7 @@ void Presentation::sync(const Snapshot& s, bool snap) {
                 bool running = o.is_player && s.player && s.player->running && !s.player->surfing;
                 // how long the game takes over the step (16 walking, 8 running, 4 at a Mach
                 // Bike's top speed...), or the walk's or run's when it doesn't say
-                t.duration = t.jump ? 32 : o.step_frames > 0 ? o.step_frames : running ? 8 : 16;
+                t.duration = t.jump ? gen3::JumpFrames : o.step_frames > 0 ? o.step_frames : running ? gen3::RunFrames : gen3::WalkFrames;
             }
         }
     }

@@ -325,9 +325,12 @@ against the buffer the game built.
 
 `GridReader::widen(rom, live, group, num, depth)` is the live grid with `depth` more tiles on
 every side (`MapGrid::offset` says where map coordinates start), where the connected maps,
-and the maps connected to those, carry on from the ROM past the buffer's 7 tiles. The 3D
-view draws it, so crossing a connection doesn't change what's around the player. Inside the
-buffer it is the buffer; `Heights` reads across two connections in the same way.
+and the maps connected to those, carry on from the ROM past the buffer's 7 tiles. Inside the
+buffer it is the buffer; `Heights` reads across two connections in the same way. The host
+keeps one alongside the live grid: a view asks for a margin with `Host::set_grid_margin`
+and reads `Host::wide_grid()`, replaced together with `grid()` (same `grid_version`), so
+views never read the ROM themselves. The 3D view draws it, so crossing a connection doesn't
+change what's around the player.
 
 ## Data
 

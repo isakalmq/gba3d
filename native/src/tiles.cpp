@@ -2,7 +2,6 @@
 
 #include <stdexcept>
 
-#include "game_data.hpp"
 #include "nlohmann/json.hpp"
 
 namespace emerald {
@@ -49,12 +48,6 @@ Tiles Tiles::parse(std::string_view text, const Data& d) {
         for (const auto& [ts, ids] : tufts->items())
             for (const auto& id : ids) t.tufts_[ts].insert(std::stoi(id.get<std::string>(), nullptr, 16));
     return t;
-}
-
-const Tiles& Tiles::of(const Data& d) {
-    // Emerald is the one game so far; another game brings its own tiles_<game>.json
-    static const Tiles emerald = parse(bpee_tiles_json, d);
-    return emerald;
 }
 
 bool Tiles::grass_tuft(int mt, const std::string& primary, const std::string& secondary) const {

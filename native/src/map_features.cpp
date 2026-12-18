@@ -1,11 +1,11 @@
 #include "map_features.hpp"
 
 #include "ledges.hpp"
-#include "tiles.hpp"
+#include "game.hpp"
 
 namespace emerald::features {
 
-bool is_grass(const Data& d, int behavior) { return Tiles::of(d).of_behavior(behavior) == TileClass::TallGrass; }
+bool is_grass(const Data& d, int behavior) { return Game::of(d).tiles.of_behavior(behavior) == TileClass::TallGrass; }
 
 bool is_plain_grass(const MapGrid& g, int x, int y) {
     const Data& d = *g.data;
@@ -13,7 +13,7 @@ bool is_plain_grass(const MapGrid& g, int x, int y) {
         auto it = d.tileset_names.find(ts);
         return it != d.tileset_names.end() ? it->second : std::string();
     };
-    return Tiles::of(d).grass_tuft(g.drawn_metatile_at(x, y), name(g.primary_tileset), name(g.secondary_tileset));
+    return Game::of(d).tiles.grass_tuft(g.drawn_metatile_at(x, y), name(g.primary_tileset), name(g.secondary_tileset));
 }
 
 std::vector<MapFeature> find(const MapGrid& g, int margin) {

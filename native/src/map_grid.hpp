@@ -22,6 +22,7 @@ struct MapGrid {
         int offset = 0;              // where it starts along the shared edge, in this map's tiles
         int group = 0, num = 0;      // the other map
         int width = 0, height = 0;   // its size
+        uint32_t layout = 0;         // its MapLayout's ROM address
     };
 
     std::vector<uint16_t> blocks;     // height x width, buffer coords
@@ -84,6 +85,13 @@ public:
     std::optional<MapGrid> widen(Memory& rom, const MapGrid& live, int group, int num, int depth);
 
 private:
+    /// A map as the ROM's map data has it: its layout, size, blocks and connected maps.
+    struct RomMap {
+        uint32_t layout = 0, blocks = 0;
+        int width = 0, height = 0;
+        std::vector<MapGrid::Link> links;
+    };
+    std::optional<RomMap> rom_map(Memory& rom, int group, int num) const;
     const std::vector<uint16_t>& attributes(Memory& mem, uint32_t layout);
     uint32_t map_header(Memory& rom, int group, int num) const;
     const Data& d_;

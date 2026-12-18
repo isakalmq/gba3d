@@ -10,7 +10,7 @@
 // Rooms with a room
 // file (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are animated Quaternius characters (CC0)
-// chosen by sprite in characters.cpp, or capsules for sprites without one. Tiles come from the map grid (rebuilt when the host's
+// chosen by sprite in the game's looks file (characters.hpp), or capsules for sprites without one. Tiles come from the map grid (rebuilt when the host's
 // grid version changes), people from Presentation tracks.
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
@@ -39,6 +39,7 @@
 #include "data.hpp"
 #include "map_grid.hpp"
 #include "presentation.hpp"
+#include "world_plan.hpp"
 #include "world_lighting.hpp"
 
 namespace gba3d {
@@ -100,8 +101,13 @@ private:
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
     void build_room(const struct RoomFile& room);
     /// Builds the world around the session's live grid (widened with the connected maps).
-    void build_world(const emerald::MapGrid& live);
+    /// The live world: the bridge's widened grid of the map the game has loaded.
+    void build_world(const emerald::MapGrid& grid);
     void rebuild(const emerald::MapGrid& grid, const std::string& map_name);
+    /// Frees the built world's nodes but `keep` (the terrain's, or none).
+    void clear_tiles(godot::Node* keep);
+    /// The nodes of a plan (world_plan.hpp) of `grid`, under tiles_.
+    void build(const struct WorldPlan& plan, const emerald::MapGrid& grid);
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount);
     /// What the object rides (a model under assets/: the player's bike), or nothing.
     std::string mount_for(const Presentation::Track& t) const;
@@ -126,12 +132,18 @@ private:
     godot::DirectionalLight3D* sun_ = nullptr;
     std::map<int, Person> people_;
     int built_version_ = -1;
-    /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
+    /// The map whose solved heights the ground uses (game_->heights); empty: none.
     std::string heights_map_;
+    /// How high the ground stands, from the last plan.
+    GroundHeights ground_;
+    /// The plan built last (none in a room), and the node of its terrain mesh: a rebuild after
+    /// a metatile change plans from it and keeps the node when the mesh stayed the same.
+    std::optional<WorldPlan> plan_;
+    godot::Node* terrain_node_ = nullptr;
     /// Tiles (map coordinates) where people stand above the ground (ObjectType::stand_height)
     std::map<std::pair<int, int>, float> stand_heights_;
     std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
-    std::optional<emerald::GridReader> reader_;     // widens the live grid (build_world)
+    const emerald::Game* game_ = nullptr;           // the game of the grid last built (rebuild)
     /// Where map coordinates (0, 0) of the map built last (built_map_: group, num) lie in a
     /// world that carries on across connections; props are seeded in world coordinates.
     std::pair<int, int> origin_{0, 0};
