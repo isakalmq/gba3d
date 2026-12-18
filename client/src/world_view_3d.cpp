@@ -620,6 +620,15 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
                     continue;
                 }
+                // Ground drawn as water (shallow water) isn't a beach for the sea to round.
+                if (surface == Surface::Default) {
+                    bool wet = !hs.ground_classes.empty();
+                    for (int q = 0; q < 4 && wet; q++) {
+                        auto cls = hs.ground_class_at(heights_map_, 2 * x + q % 2, 2 * y + q / 2);
+                        wet = cls && *cls >= 0 && hs.ground_classes[static_cast<size_t>(*cls)].fill_last;
+                    }
+                    if (wet) surface = Surface::Edge;
+                }
                 // A blocked beach can use the cliff style too. Require a real
                 // drop across the face before narrowing its shallow water.
                 if (!modelled && t.kind == K::Free && !t.sea_level) {
@@ -629,6 +638,13 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                         if (std::max(h, ground_of(x - dx, y - dy)) >= ground_of(x + dx, y + dy) + HalfStep)
                             surface = Surface::Cliff;
                     }
+                    // Rock rising from the water's level toward higher ground (the foot of a
+                    // mound, a corner) keeps its bank at the tile edge too: it isn't a beach.
+                    if (blocked && surface == Surface::Default)
+                        for (int dy = -1; dy <= 1; dy++)
+                            for (int dx = -1; dx <= 1; dx++)
+                                if (defined_at(x + dx, y + dy) && ground_of(x + dx, y + dy) >= h + HalfStep)
+                                    surface = Surface::Cliff;
                 }
                 if (modelled || t.kind == K::Free || t.sea_level) continue;   // dressed below, or terrain
                 if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
@@ -676,7 +692,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.behavior_at(x, y);
                 auto surface = surfaces[y * grid.width + x];
-                if (!grid.defined(x, y) || surface == Surface::Cliff || (surface == Surface::Default && !d.surfable.contains(beh))) continue;
+                if (!grid.defined(x, y) || surface == Surface::Cliff || surface == Surface::Edge ||
+                    (surface == Surface::Default && !d.surfable.contains(beh))) continue;
                 TileClass cls = tiles.of_behavior(beh);
                 auto i = 3 * (y * grid.width + x);
                 pixels[i] = cls == TileClass::Pond ? 255 : 0;
@@ -686,6 +703,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         Ref<Image> kinds = Image::create_from_data(grid.width, grid.height, false, Image::FORMAT_RGB8, styles);
         water->set_shader_parameter("water_styles", ImageTexture::create_from_image(kinds));
         water->set_shader_parameter("reach", float(Shoreline::Reach));
+        water->set_shader_parameter("inland", Shoreline::Inland);
         water->set_shader_parameter("samples_per_tile", float(Shoreline::Samples));
         water->set_shader_parameter("grid_offset", float(grid.offset));
         water->set_shader_parameter("world_offset", Vector3(origin_.first, origin_height_, origin_.second));
@@ -710,42 +728,61 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     classes[static_cast<size_t>(qy) * qw + qx] = hs.ground_class_at(heights_map_, 2 * x0 + qx, 2 * y0 + qy).value_or(-1);
             fill_ground(classes, qw, qh, hs.ground_classes);
             tin.ground.resize(classes.size());
-            // Filter grass and sand coverage independently at quarter-tile edges.
-            PackedByteArray bytes, weights;
-            weights.resize(static_cast<int64_t>(tin.ground.size() * 2));
-            bytes.resize(static_cast<int64_t>(tin.ground.size() * 3));
-            for (int qy = 0; qy < qh; qy++)
-                for (int qx = 0; qx < qw; qx++) {
-                    size_t i = static_cast<size_t>(qy) * qw + qx;
-                    int cls = classes[i];
-                    const GroundClass* surface = cls >= 0 ? &hs.ground_classes[static_cast<size_t>(cls)] : nullptr;
-                    Colour c = surface ? surface->colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
-                    bool path = surface && surface->name == "grass.path";
-                    bool lawn = surface && (surface->name == "grass" || surface->name == "grass.short");
-                    if (path) c = Colour{0.61f, 0.815f, 0.68f};
-                    tin.ground[i] = c;
-                    auto offset = static_cast<int64_t>(3 * i);
-                    bytes.set(offset, static_cast<uint8_t>(std::lround(std::clamp(c.r, 0.f, 1.f) * 255)));
-                    bytes.set(offset + 1, static_cast<uint8_t>(std::lround(std::clamp(c.g, 0.f, 1.f) * 255)));
-                    bytes.set(offset + 2, static_cast<uint8_t>(std::lround(std::clamp(c.b, 0.f, 1.f) * 255)));
-                    weights.set(2 * i, lawn ? 255 : path ? 155 : 0);
-                    weights.set(2 * i + 1, surface && surface->name == "sand" ? 255 : 0);
+            // The ground's colour and its grass and sand coverage per quarter, as textures.
+            auto textures = [&](const std::vector<int>& cells, bool keep) {
+                PackedByteArray bytes, weights;
+                weights.resize(static_cast<int64_t>(cells.size() * 2));
+                bytes.resize(static_cast<int64_t>(cells.size() * 3));
+                for (int qy = 0; qy < qh; qy++)
+                    for (int qx = 0; qx < qw; qx++) {
+                        size_t i = static_cast<size_t>(qy) * qw + qx;
+                        int cls = cells[i];
+                        const GroundClass* surface = cls >= 0 ? &hs.ground_classes[static_cast<size_t>(cls)] : nullptr;
+                        Colour c = surface ? surface->colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
+                        bool path = surface && surface->name == "grass.path";
+                        bool lawn = surface && (surface->name == "grass" || surface->name == "grass.short");
+                        if (path) c = Colour{0.61f, 0.815f, 0.68f};
+                        if (keep) tin.ground[i] = c;
+                        auto offset = static_cast<int64_t>(3 * i);
+                        bytes.set(offset, static_cast<uint8_t>(std::lround(std::clamp(c.r, 0.f, 1.f) * 255)));
+                        bytes.set(offset + 1, static_cast<uint8_t>(std::lround(std::clamp(c.g, 0.f, 1.f) * 255)));
+                        bytes.set(offset + 2, static_cast<uint8_t>(std::lround(std::clamp(c.b, 0.f, 1.f) * 255)));
+                        weights.set(2 * i, lawn ? 255 : path ? 155 : 0);
+                        weights.set(2 * i + 1, surface && surface->name == "sand" ? 255 : 0);
+                    }
+                Ref<Image> img = Image::create_from_data(qw, qh, false, Image::FORMAT_RGB8, bytes);
+                Ref<Image> mask = Image::create_from_data(qw, qh, false, Image::FORMAT_RG8, weights);
+                return std::pair{ImageTexture::create_from_image(img), ImageTexture::create_from_image(mask)};
+            };
+            Ref<ImageTexture> coverage;
+            std::tie(ground_texture_, coverage) = textures(classes, true);
+            // The water draws a gentle coast's land where it reaches into the water
+            // tiles (Shoreline): its ground is the land's, carried out over the water.
+            std::pair<Ref<ImageTexture>, Ref<ImageTexture>> shore_ground{ground_texture_, coverage};
+            if (water.is_valid()) {
+                std::vector<int> land = classes;
+                bool any = false;
+                for (int& c : land) {
+                    if (c >= 0 && hs.ground_classes[static_cast<size_t>(c)].fill_last) c = -1;
+                    any = any || c >= 0;
                 }
-            Ref<Image> img = Image::create_from_data(2 * tin.width, 2 * tin.height, false, Image::FORMAT_RGB8, bytes);
-            Ref<Image> mask = Image::create_from_data(2 * tin.width, 2 * tin.height, false, Image::FORMAT_RG8, weights);
-            Ref<ImageTexture> coverage = ImageTexture::create_from_image(mask);
+                if (any) {
+                    fill_ground(land, qw, qh, hs.ground_classes);
+                    shore_ground = textures(land, false);
+                }
+            }
             if (ground_material_.is_null()) {
                 ground_material_.instantiate();
                 ground_material_->set_shader(ResourceLoader::get_singleton()->load(GroundShader));
             }
-            ground_texture_ = ImageTexture::create_from_image(img);
             ground_material_->set_shader_parameter("world_offset", world_offset);
             Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
             for (const auto& material : {ground_material_, terrain_material_, water}) {
                 if (material.is_null()) continue;
+                bool shore = material == water;
                 material->set_shader_parameter("meadow", meadow);
-                material->set_shader_parameter("coverage", coverage);
-                material->set_shader_parameter("ground_colours", ground_texture_);
+                material->set_shader_parameter("coverage", shore ? shore_ground.second : coverage);
+                material->set_shader_parameter("ground_colours", shore ? shore_ground.first : ground_texture_);
                 material->set_shader_parameter("ground_origin", Vector2(static_cast<float>(x0), static_cast<float>(y0)));
                 material->set_shader_parameter("ground_size", Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
             }
@@ -760,7 +797,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     }
 
     if (water.is_valid()) {
-        Shoreline shore(grid, d.surfable, surfaces, waterlines);
+        // Land on the water needs the ground textures (terrain with ground classes).
+        Shoreline shore(grid, d.surfable, surfaces, waterlines, terrain && !heights.ground_classes.empty());
         PackedByteArray bytes;
         bytes.resize(shore.pixels.size());
         std::copy(shore.pixels.begin(), shore.pixels.end(), bytes.ptrw());

@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <limits>
 #include <set>
 #include <vector>
 
@@ -13,18 +14,33 @@ namespace gba3d {
 
 /// Visual distance to land, in the widened grid's buffer coordinates. Samples
 /// lie on tile boundaries so a one-tile channel has two distinct banks.
+///
+/// A gentle bank (a beach, a lawn) isn't drawn at the tile edge: like the game's
+/// shore metatiles, its land reaches into the water tiles beside it and rounds
+/// the staircase of tile corners into a curving coast. Its distance is signed,
+/// negative on that land, so the water draws the ground there. A steep bank
+/// (a cliff, a sea rock) stays at its tile edge or traced waterline, and so does shallow
+/// water's.
 struct Shoreline {
     static constexpr int Samples = 8;
     static constexpr int Reach = 3;   // tiles until fully deep
+    static constexpr float Inland = 0.5f;   // how far below zero the signed distance goes, in tiles
+    // A beach's drawn coast, in tiles: how far it reaches into the water tiles, how
+    // round its outer corners are (on top of the reach) and how round its inner ones.
+    static constexpr float Spread = 0.25f, Convex = 0.25f, Concave = 0.5f;
+    // Half the width of water kept along a channel one tile wide, banked on both sides.
+    static constexpr float Channel = 0.4f;
     int width, height;
-    // RG8: geometric distance for foam, effective depth for water colour.
+    // RG8: signed distance to the drawn coast for foam and land, effective depth for colour.
     std::vector<uint8_t> pixels;
 
-    enum class Surface : uint8_t { Default, Water, Cliff, Outcrop };
+    /// Default: by its behaviour, surfable water or else a gentle bank; Edge: a gentle bank
+    /// that stays at its tile edge (shallow water, which the game draws as water too).
+    enum class Surface : uint8_t { Default, Water, Cliff, Outcrop, Edge };
 
     Shoreline(const emerald::MapGrid& grid, const std::set<int>& surfable,
               const std::vector<Surface>& surfaces = {},
-              const std::vector<emerald::Waterline>& lines = {})
+              const std::vector<emerald::Waterline>& lines = {}, bool beaches = true)
         : width(grid.width * Samples + 1), height(grid.height * Samples + 1), pixels(size_t(width) * height * 2, 255) {
         auto surface = [&](int x, int y) {
             return surfaces.empty() ? Surface::Default : surfaces[y * grid.width + x];
@@ -36,16 +52,179 @@ struct Shoreline {
         };
         // Stamp only land touching water. Undefined cells beyond the map
         // buffer must not create artificial coastlines on the open sea.
+        std::vector<uint8_t> gentle(size_t(grid.width) * grid.height, 0), wet(gentle.size(), 0);
+        bool any = false;
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
-                if (!grid.defined(x, y) || water(x, y) || surface(x, y) == Surface::Outcrop) continue;
-                if (water(x - 1, y) || water(x + 1, y) || water(x, y - 1) || water(x, y + 1))
-                    stamp(x * Samples, y * Samples, surface(x, y));
+                if (!grid.defined(x, y)) continue;
+                if (water(x, y)) {
+                    wet[size_t(y) * grid.width + x] = 1;
+                    continue;
+                }
+                if (surface(x, y) == Surface::Outcrop) continue;
+                bool shore = water(x - 1, y) || water(x + 1, y) || water(x, y - 1) || water(x, y + 1);
+                // Without `beaches` the view can't draw land on the water: every bank stays put.
+                if (surface(x, y) == Surface::Cliff || surface(x, y) == Surface::Edge || !beaches) {
+                    if (shore) stamp(x * Samples, y * Samples, surface(x, y) == Surface::Cliff);
+                } else {
+                    gentle[size_t(y) * grid.width + x] = 1;
+                    any = any || shore;
+                }
             }
+        if (any) coast(grid.width, grid.height, gentle, wet);
         for (const auto& line : lines) trace(line, grid.offset);
     }
 
 private:
+    static uint8_t encode(float tiles) {
+        return static_cast<uint8_t>(std::lround(std::clamp((tiles + Inland) / (Reach + Inland), 0.f, 1.f) * 255));
+    }
+    static uint8_t encode_depth(float tiles) {
+        return static_cast<uint8_t>(std::lround(std::clamp(tiles / Reach, 0.f, 1.f) * 255));
+    }
+
+    // Squared Euclidean distance, in samples, from each sample to the nearest one
+    // that is set (Felzenszwalb and Huttenlocher's two-pass transform).
+    std::vector<float> distance_to(const std::vector<uint8_t>& set) const {
+        constexpr double Far = 1e10, Infinity = std::numeric_limits<double>::infinity();
+        std::vector<double> d(set.size());
+        for (size_t i = 0; i < set.size(); ++i) d[i] = set[i] ? 0 : Far;
+        int n = std::max(width, height);
+        std::vector<double> f(n), z(n + 1), out(n);
+        std::vector<int> v(n);
+        auto pass = [&](int count) {
+            int k = 0;
+            v[0] = 0, z[0] = -Infinity, z[1] = Infinity;
+            for (int q = 1; q < count; ++q) {
+                auto meet = [&](int p) { return ((f[q] + double(q) * q) - (f[p] + double(p) * p)) / (2.0 * (q - p)); };
+                double s = meet(v[k]);
+                while (s <= z[k]) s = meet(v[--k]);
+                ++k;
+                v[k] = q, z[k] = s, z[k + 1] = Infinity;
+            }
+            k = 0;
+            for (int q = 0; q < count; ++q) {
+                while (z[k + 1] < q) ++k;
+                double dq = q - v[k];
+                out[q] = dq * dq + f[v[k]];
+            }
+        };
+        for (int x = 0; x < width; ++x) {
+            for (int y = 0; y < height; ++y) f[y] = d[size_t(y) * width + x];
+            pass(height);
+            for (int y = 0; y < height; ++y) d[size_t(y) * width + x] = out[y];
+        }
+        std::vector<float> result(d.size());
+        for (int y = 0; y < height; ++y) {
+            std::copy_n(d.begin() + ptrdiff_t(y) * width, width, f.begin());
+            pass(width);
+            for (int x = 0; x < width; ++x) result[size_t(y) * width + x] = float(out[x]);
+        }
+        return result;
+    }
+
+    // The gentle coast: the land tiles opened (outer corners rounded) and spread into
+    // the water, with fillets in the inner corners, all on the samples.
+    void coast(int tiles_w, int tiles_h, const std::vector<uint8_t>& gentle, const std::vector<uint8_t>& wet) {
+        const size_t count = size_t(width) * height;
+        // A sample is in a tile when it lies on the tile's square, edges included.
+        auto covered = [&](const std::vector<uint8_t>& tiles, int i, int j) {
+            for (int ty : {j / Samples - (j % Samples == 0), j / Samples})
+                for (int tx : {i / Samples - (i % Samples == 0), i / Samples})
+                    if (tx >= 0 && ty >= 0 && tx < tiles_w && ty < tiles_h && tiles[size_t(ty) * tiles_w + tx]) return true;
+            return false;
+        };
+        auto only = [&](const std::vector<uint8_t>& tiles, int i, int j) {
+            for (int ty : {j / Samples - (j % Samples == 0), std::min(j / Samples, tiles_h - 1)})
+                for (int tx : {i / Samples - (i % Samples == 0), std::min(i / Samples, tiles_w - 1)})
+                    if (tx < 0 || ty < 0 || !tiles[size_t(ty) * tiles_w + tx]) return false;
+            return true;
+        };
+        std::vector<uint8_t> land(count), sea(count), mask(count);
+        for (int j = 0; j < height; ++j)
+            for (int i = 0; i < width; ++i) {
+                land[size_t(j) * width + i] = covered(gentle, i, j);
+                sea[size_t(j) * width + i] = only(wet, i, j);
+            }
+        const float s = Samples;
+        auto within = [&](const std::vector<float>& d2, size_t k, float tiles) { return d2[k] <= tiles * tiles * s * s + 1e-3f; };
+        // Outer corners: erode the land away from the sea, then grow it back past the tile edge.
+        auto from_sea = distance_to(sea);
+        for (size_t k = 0; k < count; ++k) mask[k] = land[k] && !within(from_sea, k, Convex);
+        auto from_core = distance_to(mask);
+        for (size_t k = 0; k < count; ++k) mask[k] = land[k] || (sea[k] && within(from_core, k, Convex + Spread));
+        // Inner corners: where a water tile has land on two neighbouring sides, a
+        // fillet tangent to both spread edges. Only there, so a channel stays open.
+        auto is = [&](const std::vector<uint8_t>& tiles, int tx, int ty) {
+            return tx >= 0 && ty >= 0 && tx < tiles_w && ty < tiles_h && tiles[size_t(ty) * tiles_w + tx];
+        };
+        for (int ty = 0; ty < tiles_h; ++ty)
+            for (int tx = 0; tx < tiles_w; ++tx) {
+                if (!is(wet, tx, ty)) continue;
+                for (auto [sx, sy] : {std::pair{-1, -1}, {1, -1}, {-1, 1}, {1, 1}}) {
+                    if (!is(gentle, tx + sx, ty) || !is(gentle, tx, ty + sy)) continue;
+                    // The corner the two land tiles meet at, and the fillet's centre.
+                    float cx = (tx + (sx > 0)) * s, cy = (ty + (sy > 0)) * s;
+                    float ox = cx - sx * (Spread + Concave) * s, oy = cy - sy * (Spread + Concave) * s;
+                    int i0 = int(std::floor(std::min(cx, ox))), i1 = int(std::ceil(std::max(cx, ox)));
+                    int j0 = int(std::floor(std::min(cy, oy))), j1 = int(std::ceil(std::max(cy, oy)));
+                    for (int j = std::max(0, j0); j <= std::min(height - 1, j1); ++j)
+                        for (int i = std::max(0, i0); i <= std::min(width - 1, i1); ++i) {
+                            float di = i - ox, dj = j - oy;
+                            if (di * di + dj * dj >= Concave * Concave * s * s) mask[size_t(j) * width + i] = 1;
+                        }
+                }
+            }
+        // A channel one tile wide keeps most of its width: the banks spread less into it.
+        auto keep = [&](int i0, int j0, int i1, int j1) {
+            int r = int(std::ceil(Channel * s));
+            for (int j = std::max(0, std::min(j0, j1) - r); j <= std::min(height - 1, std::max(j0, j1) + r); ++j)
+                for (int i = std::max(0, std::min(i0, i1) - r); i <= std::min(width - 1, std::max(i0, i1) + r); ++i) {
+                    float di = float(i - std::clamp(i, std::min(i0, i1), std::max(i0, i1)));
+                    float dj = float(j - std::clamp(j, std::min(j0, j1), std::max(j0, j1)));
+                    if (di * di + dj * dj <= Channel * Channel * s * s) mask[size_t(j) * width + i] = 0;
+                }
+        };
+        auto banked = [&](int tx, int ty, int dx, int dy) {   // water between gentle banks across (dx, dy)
+            return is(wet, tx, ty) && is(gentle, tx - dx, ty - dy) && is(gentle, tx + dx, ty + dy);
+        };
+        for (int ty = 0; ty < tiles_h; ++ty)
+            for (int tx = 0; tx < tiles_w; ++tx) {
+                int ci = tx * Samples + Samples / 2, cj = ty * Samples + Samples / 2;
+                // from the middle of the tile on toward the water at either end
+                const int h = Samples / 2;
+                if (banked(tx, ty, 0, 1))
+                    keep(is(wet, tx - 1, ty) ? ci - h : ci, cj, is(wet, tx + 1, ty) ? ci + h : ci, cj);
+                if (banked(tx, ty, 1, 0))
+                    keep(ci, is(wet, tx, ty - 1) ? cj - h : cj, ci, is(wet, tx, ty + 1) ? cj + h : cj);
+            }
+        // Signed distance, from the sample to the edge between land and water samples.
+        auto outside = distance_to(mask);
+        for (auto& m : mask) m = !m;
+        auto inside = distance_to(mask);
+        std::vector<float> field(count);
+        for (size_t k = 0; k < count; ++k)   // half a sample either way puts the edge between two samples
+            field[k] = outside[k] > 0 ? (std::sqrt(outside[k]) - 0.5f) / s : -(std::sqrt(inside[k]) - 0.5f) / s;
+        // Smooth away the samples' stair steps; a straight edge stays where it is.
+        for (int round = 0; round < 2; ++round) {
+            std::vector<float> line(count);
+            for (int j = 0; j < height; ++j)
+                for (int i = 0; i < width; ++i) {
+                    auto at = [&](int ii) { return field[size_t(j) * width + std::clamp(ii, 0, width - 1)]; };
+                    line[size_t(j) * width + i] = 0.25f * at(i - 1) + 0.5f * at(i) + 0.25f * at(i + 1);
+                }
+            for (int j = 0; j < height; ++j)
+                for (int i = 0; i < width; ++i) {
+                    auto at = [&](int jj) { return line[size_t(std::clamp(jj, 0, height - 1)) * width + i]; };
+                    field[size_t(j) * width + i] = 0.25f * at(j - 1) + 0.5f * at(j) + 0.25f * at(j + 1);
+                }
+        }
+        for (size_t k = 0; k < count; ++k) {
+            pixels[2 * k] = std::min(pixels[2 * k], encode(field[k]));
+            pixels[2 * k + 1] = std::min(pixels[2 * k + 1], encode_depth(field[k]));
+        }
+    }
+
     // Only the first tile matters at a steep bank. Beyond it depth is
     // saturated and the foam, wash and glint masks have all faded out.
     void trace(const emerald::Waterline& line, int offset) {
@@ -62,22 +241,18 @@ private:
                 float t = std::clamp(((i - x) * dx + (j - y) * dy) / length2, 0.f, 1.f);
                 float u = i - x - t * dx, v = j - y - t * dy;
                 float d2 = u * u + v * v;
-                if (d2 <= Samples * Samples) sample(i, j, std::sqrt(d2) / Samples, true);
+                if (d2 <= Samples * Samples) bank(i, j, std::sqrt(d2) / Samples);
             }
     }
 
-    void sample(int i, int j, float distance, bool steep) {
+    // The colour falls away faster at a steep bank, independently of the foam position.
+    void bank(int i, int j, float distance, bool steep = true) {
         auto k = 2 * (size_t(j) * width + i);
-        auto encode = [](float tiles) {
-            return static_cast<uint8_t>(std::lround(std::min(tiles / Reach, 1.f) * 255));
-        };
-        // A beach still wins where it meets a cliff. Only the colour falls
-        // away faster at a steep bank, independently of the foam position.
         pixels[k] = std::min(pixels[k], encode(distance));
-        pixels[k + 1] = std::min(pixels[k + 1], encode(steep ? 0.85f + 2.4f * distance : distance));
+        pixels[k + 1] = std::min(pixels[k + 1], encode_depth(steep ? 0.85f + 2.4f * distance : distance));
     }
 
-    void stamp(int x, int y, Surface kind) {
+    void stamp(int x, int y, bool steep) {
         constexpr int radius = Reach * Samples;
         // Distance to the nearest point on the land square, including its
         // corners. Taking the minimum joins banks across tile boundaries.
@@ -85,10 +260,9 @@ private:
             int dy = j - std::clamp(j, y, y + Samples);
             for (int i = std::max(0, x - radius); i <= std::min(width - 1, x + Samples + radius); ++i) {
                 int dx = i - std::clamp(i, x, x + Samples);
-                int d2 = dx * dx + dy * dy;
-                float distance = std::sqrt(float(d2));
+                float distance = std::sqrt(float(dx * dx + dy * dy));
                 if (distance >= radius) continue;
-                sample(i, j, distance / Samples, kind == Surface::Cliff);
+                bank(i, j, distance / Samples, steep);
             }
         }
     }

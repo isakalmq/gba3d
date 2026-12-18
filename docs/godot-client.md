@@ -396,13 +396,21 @@ is in the game's `surfable` set. The surface stays at the tile height. The thin
 sides meet the terrain below it.
 
 On a map rebuild, `client/src/shoreline.hpp` measures distance to the nearest
-bank on the widened grid. Sea rocks contribute line segments where the mesh
-triangles cross the solved water plane, including inside cuts. Other banks
-use the edges of land tiles. Undefined cells beyond the buffer do not count
-as land. The RG8 texture samples eight intervals per tile. Red tracks foam
-distance, green controls the colour transition. Beaches fade over three tiles.
-At steep banks the colour reaches deep blue within a tile, so rock segments
-only need to contribute within that radius.
+bank on the widened grid. A gentle bank (a beach, a lawn) is drawn the way the
+game's shore metatiles draw it: its land reaches a quarter of a tile into the
+water tiles beside it, and the staircase of tile corners becomes a curving
+coast. Outer corners are rounded by eroding the land tiles away from the water
+before spreading them, inner corners (water with land on two neighbouring
+sides) get a fillet, and a channel one tile wide between two beaches keeps most
+of its width. That distance is signed, negative on the land the water tiles
+draw. Steep banks (cliffs, rock rising from the water) and shallow water the
+game doesn't surf (ground classes in the water family) keep their bank at the
+tile edge. Sea rocks contribute line segments where the mesh triangles cross
+the solved water plane, including inside cuts. Undefined cells beyond the
+buffer do not count as land. The RG8 texture samples eight intervals per tile.
+Red tracks the signed foam distance, green controls the colour transition.
+Beaches fade over three tiles. At steep banks the colour reaches deep blue
+within a tile, so rock segments only need to contribute within that radius.
 
 A second texture holds pond, ocean and total water coverage per metatile.
 The shader divides the filtered style channels by water coverage to keep
@@ -416,9 +424,11 @@ styles on each tile, including on routes with both kinds of water.
 `assets/terrain/water.gdshader` samples that distance in map coordinates for
 the turquoise shallows, blue centre and moving shoreline. Ripples and glints
 use connected world coordinates so their pattern continues across tiles and
-map connections. The shader samples the first land quarter across the bank
-and extends the lawn or sandy path a little over the pond edge. The bank
-continues where the ground material changes. Both the terrain bevel and
+map connections. Where the coast reaches into a water tile the shader draws
+the land's ground there, with the terrain's detail and lighting. The water
+material gets its own copy of the ground textures in which water quarters
+take the colour of the land around them, so the sand or lawn carries on over
+the water without a seam. Both the terrain bevel and
 curvature shading use the visible water level to keep grassy banks flat. The bed
 still sits below the surface. Movement and encounters come from the game.
 
