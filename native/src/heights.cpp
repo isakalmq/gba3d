@@ -192,6 +192,29 @@ std::optional<int> Heights::ground_class_at(const std::string& name, int qx, int
     return r->map->ground_class(2 * r->x + (qx - 2 * x), 2 * r->y + (qy - 2 * y));
 }
 
+std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vector<GroundClass>& classes) {
+    auto root = nlohmann::json::parse(text.begin(), text.end());
+    const auto& looks = root.at("looks");
+    auto unit = [](const nlohmann::json& v, const std::string& what) {
+        float f = v.get<float>();
+        if (f < 0 || f > 1) throw std::runtime_error("ground looks: " + what + " out of 0-1");
+        return f;
+    };
+    std::vector<GroundLook> out(classes.size());
+    for (size_t i = 0; i < classes.size(); i++) {
+        auto it = looks.find(classes[i].name);
+        if (it == looks.end()) continue;
+        GroundLook& l = out[i];
+        if (auto v = it->find("lawn"); v != it->end()) l.lawn = unit(*v, classes[i].name + " lawn");
+        if (auto v = it->find("sand"); v != it->end()) l.sand = unit(*v, classes[i].name + " sand");
+        if (auto v = it->find("colour"); v != it->end()) {
+            if (!v->is_array() || v->size() != 3) throw std::runtime_error("ground looks: " + classes[i].name + " colour is not [r, g, b]");
+            l.colour = Colour{unit(v->at(0), "colour"), unit(v->at(1), "colour"), unit(v->at(2), "colour")};
+        }
+    }
+    return out;
+}
+
 namespace {
 
 /// One fill_ground() pass: rings outward from the cells whose class `spreads`.

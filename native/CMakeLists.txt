@@ -7,6 +7,18 @@ project(gba3d_bridge LANGUAGES C CXX)
 
 set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/..)
 
+# Checks CI turns on: warnings as errors for our own code, and AddressSanitizer with
+# UndefinedBehaviorSanitizer for the bridge and its tests (make test-sanitize).
+option(GBA3D_WERROR "Treat warnings in gba3d's own code as errors" OFF)
+option(GBA3D_SANITIZE "Build the bridge and its tests with ASan and UBSan" OFF)
+# Our own targets' warnings (not godot-cpp's or mGBA's): call on each of them.
+function(gba3d_warnings target)
+    target_compile_options(${target} PRIVATE -Wall -Wextra ${ARGN})
+    if(GBA3D_WERROR)
+        target_compile_options(${target} PRIVATE -Werror)
+    endif()
+endfunction()
+
 # The game's data, compiled in: data/bpee.json (generated from the decomp by
 # tools/gen_emerald_data.py), data/heights_bpee.json (tools/heights/export.py), what its tiles
 # mean, data/tiles_bpee.json (by hand, docs/game-data.md), and the object tables,
@@ -27,13 +39,19 @@ embed_data(bpee_heights_json heights_bpee.json)
 embed_data(object_types_json object_types.json)
 embed_data(bpee_objects_json objects_bpee.json)
 embed_data(bpee_tiles_json tiles_bpee.json)
+embed_data(ground_looks_json ground_looks.json)
 
 file(GLOB BRIDGE_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 add_library(bridge STATIC ${BRIDGE_SOURCES} ${ROOT}/host/gbahost.c ${GAME_DATA_CPP})
 target_include_directories(bridge PUBLIC src ${ROOT}/host third_party)
 set_target_properties(bridge PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF POSITION_INDEPENDENT_CODE ON
                                         CXX_VISIBILITY_PRESET hidden C_VISIBILITY_PRESET hidden)
-target_compile_options(bridge PRIVATE $<$<COMPILE_LANGUAGE:CXX>:-Wall -Wextra>)
+gba3d_warnings(bridge)
+if(GBA3D_SANITIZE)
+    # PUBLIC, so whatever links the bridge (the tests) is built and linked the same way
+    target_compile_options(bridge PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined)
+    target_link_options(bridge PUBLIC -fsanitize=address,undefined)
+endif()
 
 # mGBA from source instead of the system's libmgba (libmgba-dev): always for the web, which has
 # no libmgba package, and for desktop releases (make desktop), so the client carries the

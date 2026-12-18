@@ -24,6 +24,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/presentation.*   shared visual state: interpolated positions between tiles
   src/map_view_2d.*    the simple 2D view (also used as the minimap)
   src/world_view_3d.*  the optional 3D layer (WorldView3D: Godot has a World3D of its own)
+  src/world_plan.*     what the 3D layer builds for a map, without Godot (tested in client/tests)
   src/world_lighting.*  daylight, rooms, painted materials and contact shadows
   src/map_renderer.*   renders maps offline with WorldView3D for the map viewer (--render-maps)
   src/character_model.*  an animated character (Idle / Walk / Run): the player and NPCs
@@ -81,6 +82,21 @@ Whether the player's step is a run comes from the snapshot's `PlayerInfo::runnin
 allowed, indoors for one.
 Any new view, such as real 3D models, reads the same tracks, so all views always agree.
 
+`WorldView3D` builds a map in two steps. `plan_world` (`world_plan.hpp`, no Godot) works out
+everything from the grid and the game's files: which tiles are level ground, terrain or
+water, the terrain's input and mesh, the ground's colours and looks per quarter tile, the
+water's styles and shoreline, every prop and scene with its transform (`Xform`, as Godot's
+`Transform3D`), the contact shade and where people stand higher. `WorldView3D::build` then
+only turns the plan into MultiMeshes, materials and textures. `make client-test` checks plans
+on hand-made grids.
+
+The game changes metatiles while a map is loaded (ash on Route 113, Pacifidlog's bridges,
+`setmetatile` in scripts), and each change bumps the grid's version, so the view rebuilds.
+It plans from the plan before (`plan_world`'s `previous`): when the terrain's input is the
+same, the plan shares the old terrain mesh and the view keeps its node, and the shoreline is
+copied when the water around it is the same. Those are most of a rebuild; what remains (props,
+boxes, textures) takes about 18 ms on Route 104, against about 450 ms for a whole rebuild.
+
 If the bridge can't go on (a read it can't make, say), its step returns the error
 (`FrameResult::error`; nothing in the bridge throws while the game runs) and `GameSession`
 stops stepping and keeps the last snapshot; the client then shows the GBA screen as it was
@@ -101,8 +117,8 @@ Changing maps is drawn the way the GBA shows it:
   (`MapShift`), `Presentation` moves its tracks by as much, and the step that crossed
   carries on while the world is rebuilt around the player. The 3D camera sees further than
   the GBA's screen, past the 7 tiles of the next map the game's buffer holds, so
-  `WorldView3D` draws the connected maps on from the ROM (`GridReader::widen`, two maps
-  deep) and seeds its props (tree looks, grass tufts) in world coordinates that carry
+  `WorldView3D` draws the bridge's widened grid (`Host::wide_grid`, the connected maps
+  read on from the ROM, two maps deep) and seeds its props (tree looks, grass tufts) in world coordinates that carry
   across connections: what was drawn from the last map is drawn the same from this one.
 - A warp fades out and in: `Main` mirrors the game's screen fade (`Snapshot::fade`) with an
   overlay over the stage, the views and the minimap. While the new map loads,

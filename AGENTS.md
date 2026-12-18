@@ -23,7 +23,13 @@ make godot GODOT=godot         # import assets and register the extension; rerun
 godot --path godot -- --rom build/emerald.gba --save emerald.sav
 make test                      # the bridge tests (build/native/tests/bridge_tests); TEST_ARGS= passes doctest options
 make client-test               # the client's tests that need no Godot (client/tests: Presentation, text icons)
+make test-sanitize             # the bridge tests again under ASan and UBSan (build/native-sanitize)
+make tools-test                # the Python tools' tests (height solver, map viewer, generated characters)
+make check-data                # regenerate bpee.json, heights_bpee.json, windows_bpee.json and fail on a diff
 ```
+
+CI runs all of these, and builds with `CMAKE_FLAGS=-DGBA3D_WERROR=ON`: a warning in our own C++
+fails the build. New CMake targets call `gba3d_warnings(target)` (`native/CMakeLists.txt`).
 
 In a fresh cloud container, `tools/setup_cloud.sh --build` installs all of this (Godot, Blender,
 Emscripten in `/opt/emsdk`, the ROM toolchain, ffmpeg, Xvfb) and builds the ROM and client;

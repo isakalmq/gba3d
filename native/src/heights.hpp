@@ -20,6 +20,7 @@ namespace emerald {
 
 struct Colour {
     float r = 0, g = 0, b = 0;
+    bool operator==(const Colour&) const = default;
 };
 
 /// One look of cliffs and rock (tools/heights/styles_<game>.json; colours sampled from the
@@ -44,6 +45,19 @@ struct GroundClass {
     bool fill_last = false;   // only fills ground the others can't reach (water: a tree by a pond stands on the grass)
     bool unknown = false;     // not ground ("covered", "none"): filled in like a quarter with no class
 };
+
+/// How the views draw a ground class (native/data/ground_looks.json, for any game): how much
+/// of the 3D terrain's meadow and sand looks it gets (0-1), and a colour that replaces the
+/// class's plain one.
+struct GroundLook {
+    float lawn = 0, sand = 0;
+    std::optional<Colour> colour;
+};
+
+/// Parse ground_looks.json's text into one look per class of `classes` (by name; a class it
+/// doesn't list gets the default look). Throws std::runtime_error (or nlohmann's errors) if it
+/// isn't valid.
+std::vector<GroundLook> parse_ground_looks(std::string_view json, const std::vector<GroundClass>& classes);
 
 /// Fill in unknown ground: `cells` is a w x h grid (row-major) of ground classes, indices
 /// into `classes`, -1 (or a class marked unknown) where the ground isn't known, such as past

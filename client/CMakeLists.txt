@@ -58,4 +58,4 @@ set_target_properties(gba3d_client PROPERTIES
     LIBRARY_OUTPUT_DIRECTORY ${ROOT}/godot/bin
     PREFIX "lib"
     OUTPUT_NAME "gba3d_client")
-target_compile_options(gba3d_client PRIVATE -Wall -Wextra -Wno-unused-parameter)
+gba3d_warnings(gba3d_client -Wno-unused-parameter)

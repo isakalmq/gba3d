@@ -75,7 +75,13 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
         return false;
     }
     rom_ = std::make_unique<RomImage>(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
-    const Data& d = GameSession::game_data();
+    std::string code = GameSession::game_code(*rom_);
+    const emerald::Game* game = emerald::Game::find(code);
+    if (!game) {
+        UtilityFunctions::printerr(String::utf8(GameSession::unsupported_game(code).c_str()));
+        return false;
+    }
+    const Data& d = game->data;
     reader_ = std::make_unique<GridReader>(d);
     if (!arg("scale").empty()) scale_ = std::max(1.f, static_cast<float>(String::utf8(arg("scale").c_str()).to_float()));
     for (const auto& v : split(arg("views").empty() ? "game,se,sw,ne,nw" : arg("views"))) {
