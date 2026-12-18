@@ -8,6 +8,13 @@
 
 namespace emerald {
 
+namespace {
+/// A block's metatile behaviour, from its tilesets' attributes (GridReader::attributes).
+uint8_t behavior_of(const std::vector<uint16_t>& lut, uint16_t block) {
+    return static_cast<uint8_t>(lut[std::min<size_t>(block & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
+}
+}  // namespace
+
 int MapGrid::collision(int bx, int by) const {
     if (!inside(bx, by)) return 1;
     int b = block(bx, by);
@@ -28,6 +35,12 @@ int MapGrid::drawn_metatile(int bx, int by) const {
         b = border[((gx + 1) & 1) + (((gy + 1) & 1) << 1)];
     }
     return b & gen3::GridMetatileMask;
+}
+
+int MapGrid::drawn_behavior(int bx, int by) const {
+    if (inside(bx, by) && block(bx, by) != gen3::GridUndefined) return behavior_at(bx, by);
+    int gx = bx - offset + gen3::MapOffset, gy = by - offset + gen3::MapOffset;
+    return border_behaviors[((gx + 1) & 1) + (((gy + 1) & 1) << 1)];
 }
 
 const std::vector<uint16_t>& GridReader::attributes(Memory& mem, uint32_t layout) {
@@ -63,12 +76,15 @@ std::optional<MapGrid> GridReader::read(Memory& mem) {
     const auto& lut = attributes(mem, layout);
     for (size_t i = 0; i < g.blocks.size(); i++) {
         g.blocks[i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
-        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
+        g.behaviors[i] = behavior_of(lut, g.blocks[i]);
     }
     uint32_t border_ptr = mem.u32(layout + 0x08);
     if (border_ptr >= 0x08000000 && border_ptr < 0x0A000000) {
         auto rb = mem.bytes(border_ptr, 8);
-        for (int i = 0; i < 4; i++) g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
+        for (int i = 0; i < 4; i++) {
+            g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
+            g.border_behaviors[i] = behavior_of(lut, g.border[i]);
+        }
     }
     g.connections = mem.u8(d_.symbols.sMapConnectionFlags);
     g.primary_tileset = mem.u32(layout + 0x10);
@@ -166,11 +182,14 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
     const auto& lut = attributes(rom, layout);
     g.behaviors.resize(g.blocks.size());
     for (size_t i = 0; i < g.blocks.size(); i++)
-        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
+        g.behaviors[i] = behavior_of(lut, g.blocks[i]);
     uint32_t border = rom.u32(layout + 0x08);
     if (rom_pointer(border)) {
         auto rb = rom.bytes(border, 8);
-        for (int i = 0; i < 4; i++) g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
+        for (int i = 0; i < 4; i++) {
+            g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
+            g.border_behaviors[i] = behavior_of(lut, g.border[i]);
+        }
     }
     g.primary_tileset = rom.u32(layout + 0x10);
     g.secondary_tileset = rom.u32(layout + 0x14);
@@ -261,7 +280,7 @@ std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int g
             } else if (auto b = block(*self, bx - g.offset, by - g.offset, 2)) {
                 // past it, the maps connected to this one, and to those
                 g.blocks[i] = *b;
-                g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(*b & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
+                g.behaviors[i] = behavior_of(lut, *b);
             }
         }
     return g;

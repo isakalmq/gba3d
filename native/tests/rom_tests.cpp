@@ -1367,6 +1367,8 @@ TEST_CASE("objects: Route 105's blocked open sea is just water") {
     const int margin = 6;
     REQUIRE(g->drawn_metatile(g->offset - 1, g->offset + 40) == 0x170);
     CHECK(g->collision(g->offset - 1, g->offset + 40) != 0);
+    // past the buffer the game still draws it: the 3D view's open sea goes on there
+    CHECK(g->drawn_behavior(-5, g->offset + 40) == d.behavior("MB_OCEAN_WATER"));
     auto found = ObjectMap::of(d).find(*g, "ROUTE105", margin);
     CHECK(std::none_of(found.begin(), found.end(), [](auto& o) { return o.x < 0; }));
     CHECK(std::any_of(found.begin(), found.end(), [](auto& o) { return o.covers(14, 43); }));
