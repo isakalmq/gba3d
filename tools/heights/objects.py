@@ -10,7 +10,8 @@ map.
 outdoor map, with no cliff role and not a waterfall, that no pattern or tile entry names,
 is added as a single tile when less than half of its pixels are colours of its terrain
 style's cliff tiles: "unknown.plant" when mostly green, else "unknown". Name them by
-moving them into a pattern or giving them a type.
+moving them into a pattern or giving them a type. Metatiles listed under "empty" (plain
+ground with nothing on it, such as open sea the game blocks) are never added.
 """
 from __future__ import annotations
 
@@ -41,6 +42,7 @@ class ObjectTable:
         self.patterns = d.get("patterns", [])
         self.tiles = {ts: {int(k, 16): v for k, v in t.items()} for ts, t in d.get("tiles", {}).items()}
         self.overrides = d.get("overrides", [])
+        self.empty = {ts: {int(k, 16) for k in ids} for ts, ids in d.get("empty", {}).items()}
         self.parts: dict[str, dict[int, str]] = {}
         for p in self.patterns:
             self._known(p["type"], "pattern")
@@ -57,6 +59,9 @@ class ObjectTable:
         for ts, t in self.tiles.items():
             for mid, c in t.items():
                 self._known(c, f"{ts} {mid:#05x}")
+        for ts, ids in self.empty.items():
+            for mid in ids & set(self.tiles.get(ts, {})):
+                raise ValueError(f"{ts} {mid:#05x}: an empty metatile can't be an object tile")
         for o in self.overrides:
             self._known(o["use"], f'override at {o["map"]}')
             if "type" in o:
@@ -107,7 +112,8 @@ def seed(root: Path, table: ObjectTable) -> int:
                 mid = m.metatile(x, y)
                 ts = pri if mid < R.METATILES_IN_PRIMARY else sec
                 beh = maps.data.behavior_names.get(m.behavior(x, y), "")
-                if maps.data.tile_classes.get(beh) == "waterfall" or table.of_metatile(ts, mid):
+                if (maps.data.tile_classes.get(beh) == "waterfall" or table.of_metatile(ts, mid)
+                        or mid in table.empty.get(ts, ())):
                     continue
                 if any(p.startswith(ST.CLIFF_ROLES) for p in (g.roles[y * m.width + x] or "").split("+")):
                     continue

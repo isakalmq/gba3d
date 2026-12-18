@@ -114,15 +114,16 @@ public:
 
     /// The objects in the map buffer and, past it, in the border block the game draws there,
     /// out to `margin` tiles: whole patterns first, then single tiles and the parts of
-    /// patterns found alone (blocked ones). Overrides for `map` (a map name, without MAP_)
+    /// patterns found alone (blocked ones), never on an empty metatile. Overrides for `map` (a map name, without MAP_)
     /// apply to the objects whose top-left is on it. Map coordinates.
     std::vector<ObjectInstance> find(const MapGrid& g, const std::string& map, int margin = 0) const;
 
 private:
     std::unordered_map<std::string, ObjectType> types_;
     std::vector<Pattern> patterns_;
-    /// tileset -> metatile id -> type: single tiles, then pattern parts (parts_)
-    std::unordered_map<std::string, std::unordered_map<int, std::string>> tiles_, parts_, connection_limits_;
+    /// tileset -> metatile id -> type: single tiles, then pattern parts (parts_); empty_
+    /// maps its metatiles to ""
+    std::unordered_map<std::string, std::unordered_map<int, std::string>> tiles_, parts_, connection_limits_, empty_;
     std::vector<Override> overrides_;
     int metatiles_in_primary_ = 0;
 
