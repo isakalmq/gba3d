@@ -101,8 +101,8 @@ Changing maps is drawn the way the GBA shows it:
   (`MapShift`), `Presentation` moves its tracks by as much, and the step that crossed
   carries on while the world is rebuilt around the player. The 3D camera sees further than
   the GBA's screen, past the 7 tiles of the next map the game's buffer holds, so
-  `WorldView3D` draws the connected maps on from the ROM (`GridReader::widen`, two maps
-  deep) and seeds its props (tree looks, grass tufts) in world coordinates that carry
+  `WorldView3D` draws the bridge's widened grid (`Host::wide_grid`, the connected maps
+  read on from the ROM, two maps deep) and seeds its props (tree looks, grass tufts) in world coordinates that carry
   across connections: what was drawn from the last map is drawn the same from this one.
 - A warp fades out and in: `Main` mirrors the game's screen fade (`Snapshot::fade`) with an
   overlay over the stage, the views and the minimap. While the new map loads,

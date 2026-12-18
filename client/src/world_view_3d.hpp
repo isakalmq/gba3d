@@ -100,7 +100,8 @@ private:
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
     void build_room(const struct RoomFile& room);
     /// Builds the world around the session's live grid (widened with the connected maps).
-    void build_world(const emerald::MapGrid& live);
+    /// The live world: the bridge's widened grid of the map the game has loaded.
+    void build_world(const emerald::MapGrid& grid);
     void rebuild(const emerald::MapGrid& grid, const std::string& map_name);
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount);
     /// What the object rides (a model under assets/: the player's bike), or nothing.
@@ -131,7 +132,6 @@ private:
     /// Tiles (map coordinates) where people stand above the ground (ObjectType::stand_height)
     std::map<std::pair<int, int>, float> stand_heights_;
     std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
-    std::optional<emerald::GridReader> reader_;     // widens the live grid (build_world)
     /// Where map coordinates (0, 0) of the map built last (built_map_: group, num) lie in a
     /// world that carries on across connections; props are seeded in world coordinates.
     std::pair<int, int> origin_{0, 0};

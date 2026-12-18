@@ -85,7 +85,7 @@ void Hud::_process(double) {
               " facing " + lower(intents::dir_name(p->facing)) + (p->moving ? " moving" : "") + (p->surfing ? " surf" : "") +
               (p->on_bike ? " bike" : "") + "\n";
     }
-    const Intent* cur = session->host().controller().current();
+    const Intent* cur = session->current_intent();
     sb += "[color=#f0dc50]intent: " + (cur ? intents::describe(*cur) : std::string("-")) + "[/color]\n";
     int shown = 0;
     for (const auto& it : session->recent_intents())

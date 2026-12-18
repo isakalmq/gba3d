@@ -40,7 +40,6 @@ public:
     /// last snapshot and screen stay as they were.
     const std::string& error() const { return error_; }
 
-    emerald::Host& host() { return *host_; }
     const emerald::Data& data() const;
     /// Every outdoor tile's solved height (native/data/heights_bpee.json), parsed once.
     static const emerald::Heights& heights();
@@ -48,6 +47,16 @@ public:
     static const emerald::Data& game_data();
     const emerald::Snapshot& snapshot() const { return *host_->snapshot(); }
     const emerald::MapGrid* grid() const { return host_->grid().get(); }
+    /// The grid with the connected maps drawn on past the game's buffer (Host::wide_grid), as
+    /// far as the widest margin a view asked for with need_grid_margin().
+    const emerald::MapGrid* wide_grid() const { return host_->wide_grid().get(); }
+    void need_grid_margin(int tiles) {
+        if (tiles > host_->grid_margin()) host_->set_grid_margin(tiles);
+    }
+    /// Changes whenever grid() and wide_grid() are replaced.
+    int grid_version() const { return host_->grid_version(); }
+    /// The intent the controller is carrying out, or null.
+    const emerald::Intent* current_intent() const { return host_->controller().current(); }
     const Presentation& presentation() const { return presentation_; }
     /// The current frame plus the physics interpolation fraction, for smooth rendering above 60 fps.
     double render_frame() const;

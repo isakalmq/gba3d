@@ -290,6 +290,53 @@ TEST_CASE("a map loaded from the ROM's data is the grid the game builds") {
     }
 }
 
+TEST_CASE("the host widens the grid it reads by the margin a view asks for") {
+    // Littleroot (20x20) has Route 101 above it at offset 0 (LittlerootTown/map.json)
+    auto hp = open(State::RunningShoes);
+    auto& host = hp->host();
+    REQUIRE(host.grid());
+    CHECK(host.wide_grid() == host.grid());   // no margin: the buffer alone
+    int version = host.grid_version();
+    host.set_grid_margin(12);
+    CHECK(host.grid_version() != version);    // views rebuild for the wider grid
+    REQUIRE(host.wide_grid());
+    const MapGrid& wide = *host.wide_grid();
+    CHECK(wide.offset == gen3::MapOffset + 12);
+    CHECK(wide.map_bounds() == host.grid()->map_bounds());
+    RomImage rom = rom_image();
+    GridReader reader(hp->data());
+    auto expected = reader.widen(rom, *host.grid(), hp->s().map_group, hp->s().map_num, 12);
+    REQUIRE(expected);
+    CHECK(wide.blocks == expected->blocks);
+    CHECK(wide.behaviors == expected->behaviors);
+    // Route 101's rows past the buffer's 7, above Littleroot
+    auto route = reader.load(rom, 0, 16);   // ROUTE101 (include/constants/map_groups.h)
+    REQUIRE(route);
+    for (int y = -19; y < -gen3::MapOffset; y++)
+        for (int x = 0; x < 20; x++) {
+            INFO(x << "," << y);
+            CHECK(wide.drawn_metatile_at(x, y) == route->drawn_metatile_at(x, y + 20));
+        }
+    // the same margin, once more, changes nothing
+    version = host.grid_version();
+    host.set_grid_margin(12);
+    CHECK(host.grid_version() == version);
+    // across the connection the wide grid is Route 101's, replaced with the grid
+    RomPlay(*hp).walk_to(10, 0);
+    std::vector<FrameResult> seen;
+    until(*hp, keys::Up, [](auto& s) { return s.map_name == "ROUTE101"; }, seen);
+    until(*hp, 0, [](auto& s) { return s.mode == Mode::Overworld && !s.player->moving; }, seen);
+    REQUIRE(host.wide_grid());
+    CHECK(host.wide_grid()->offset == gen3::MapOffset + 12);
+    auto town = reader.load(rom, 0, 9);   // LITTLEROOT_TOWN
+    REQUIRE(town);
+    for (int y = 20 + gen3::MapOffset; y < 20 + 19; y++)
+        for (int x = 0; x < 20; x++) {
+            INFO(x << "," << y);
+            CHECK(host.wide_grid()->drawn_metatile_at(x, y) == town->drawn_metatile_at(x, y - 20));
+        }
+}
+
 TEST_CASE("maps load from the ROM's data without the game") {
     // data/layouts/Route101 is 20x20; its connections (Route101/map.json): Oldale Town up,
     // Littleroot Town down, both at offset 0

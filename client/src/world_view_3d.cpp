@@ -410,19 +410,8 @@ void WorldView3D::show_map(const MapGrid& grid, const std::string& map_name) {
     rebuild(*static_grid_, map_name);
 }
 
-void WorldView3D::build_world(const MapGrid& live) {
+void WorldView3D::build_world(const MapGrid& grid) {
     const auto& s = session->snapshot();
-    if (!reader_) reader_.emplace(GameSession::game_data());
-    // the camera sees past the game's buffer: draw the connected maps on, from the ROM
-    auto& core = session->host().core();
-    auto wide = reader_->widen(core, live, s.map_group, s.map_num, WideDepth);
-    // a read the ROM couldn't serve: draw the game's buffer alone, and don't let the failed
-    // read (the view's, not the game's) stop the game
-    if (!core.error().empty()) {
-        core.clear_error();
-        wide.reset();
-    }
-    const MapGrid& grid = wide ? *wide : live;
     // walked across a connection: the world's origin moves with the maps, so what was drawn
     // from the last map is drawn the same from this one (map coords + origin_ stay put)
     std::pair<int, int> map{s.map_group, s.map_num};
@@ -1023,10 +1012,12 @@ void WorldView3D::_process(double delta) {
     if (!session) return;   // a map shown on its own (show_map): no game, no people
     // The grid is re-read whenever the map is loaded, so its version alone says when to
     // rebuild. (The snapshot's map id changes before the new map is loaded, during a warp.)
+    // the camera sees past the game's buffer: the bridge draws the connected maps on
+    session->need_grid_margin(WideDepth);
     const MapGrid* grid = session->grid();
-    if (grid && session->host().grid_version() != built_version_) {
-        build_world(*grid);
-        built_version_ = session->host().grid_version();
+    if (const MapGrid* wide = session->wide_grid(); wide && session->grid_version() != built_version_) {
+        build_world(*wide);
+        built_version_ = session->grid_version();
     }
     const auto& pres = session->presentation();
     double frame = session->render_frame();
