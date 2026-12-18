@@ -69,7 +69,8 @@ MapGrid ledge_grid(const std::vector<std::string>& rows) {
 
 /// Rows turned a quarter counter-clockwise (south becomes east), ledges with them.
 std::vector<std::string> turn(const std::vector<std::string>& rows) {
-    std::map<char, char> map = {{'S', 'E'}, {'E', 'N'}, {'N', 'W'}, {'W', 'S'}, {'a', 'b'}, {'b', 'c'}, {'c', 'd'}, {'d', 'a'}};
+    std::map<char, char> map = {{'S', 'E'}, {'E', 'N'}, {'N', 'W'}, {'W', 'S'},
+                                {'a', 'b'}, {'b', 'c'}, {'c', 'd'}, {'d', 'a'}};
     int h = static_cast<int>(rows.size()), w = static_cast<int>(rows[0].size());
     std::vector<std::string> out(w, std::string(h, ' '));
     for (int y = 0; y < h; y++)
@@ -81,7 +82,8 @@ std::vector<std::string> turn(const std::vector<std::string>& rows) {
 }
 
 void sort_by_position(std::vector<MapFeature>& f) {
-    std::sort(f.begin(), f.end(), [](const MapFeature& a, const MapFeature& b) { return std::pair{a.x, a.y} < std::pair{b.x, b.y}; });
+    std::sort(f.begin(), f.end(),
+              [](const MapFeature& a, const MapFeature& b) { return std::pair{a.x, a.y} < std::pair{b.x, b.y}; });
 }
 
 }  // namespace
@@ -120,317 +122,330 @@ const ObjectInstance* object_at(const std::vector<ObjectInstance>& found, int x,
 }  // namespace
 
 TEST_SUITE("data") {
-
-TEST_CASE("the data has the expected symbols") {
-    const Data& d = bpee();
-    CHECK(d.game_code == "BPEE");
-    CHECK(d.symbol("gObjectEvents") == 0x02037350u);
-    CHECK(d.symbol("gSaveBlock1Ptr") == 0x03005D8Cu);
-    CHECK(d.map_name(0, 9) == "LITTLEROOT_TOWN");
+    TEST_CASE("the data has the expected symbols") {
+        const Data& d = bpee();
+        CHECK(d.game_code == "BPEE");
+        CHECK(d.symbol("gObjectEvents") == 0x02037350u);
+        CHECK(d.symbol("gSaveBlock1Ptr") == 0x03005D8Cu);
+        CHECK(d.map_name(0, 9) == "LITTLEROOT_TOWN");
     // a ledge jump is told by the object's movement action (MOVEMENT_ACTION_JUMP_2_DOWN)
-    CHECK(d.ledge_jumps.at(d.movement_actions.at("JUMP_2_DOWN")) == Dir::South);
-}
-
-TEST_CASE("the symbols and constants the bridge reads are resolved when the data is parsed") {
-    const Data& d = bpee();
-    // the addresses from pokeemerald.sym, as above; the constants from the decomp
-    CHECK(d.symbols.gObjectEvents == 0x02037350u);
-    CHECK(d.symbols.gSaveBlock1Ptr == 0x03005D8Cu);
-    CHECK(d.symbols.HBlankCB_Mugshots == d.symbol("HBlankCB_Mugshots"));
-    CHECK(d.consts.NUM_BADGES == 8);
-    CHECK(d.consts.FLAG_SYS_B_DASH == 0x860 + 0x60);    // include/constants/flags.h
-}
-
-TEST_CASE("data that lacks a symbol the bridge reads fails to parse, naming it") {
-    auto root = nlohmann::json::parse(bpee_json);
-    root["symbols"].erase("HBlankCB_Mugshots");
-    root["constants"].erase("NUM_BADGES");
-    try {
-        Data::parse(root.dump());
-        FAIL("parsed");
-    } catch (const std::runtime_error& e) {
-        std::string what = e.what();
-        CHECK(what.find("symbol HBlankCB_Mugshots") != std::string::npos);
-        CHECK(what.find("constant NUM_BADGES") != std::string::npos);
+        CHECK(d.ledge_jumps.at(d.movement_actions.at("JUMP_2_DOWN")) == Dir::South);
     }
-}
 
-TEST_CASE("text decodes with its control codes") {
-    const Data& d = bpee();
-    auto raw = encode("Hi PROF.", d);
-    raw.pop_back();   // EOS
-    for (uint8_t b : {0xFC, 0x01, 0x02, 0xFB}) raw.push_back(b);   // a colour, then a new page
-    for (uint8_t b : encode("Bye", d)) raw.push_back(b);
-    CHECK(decode_text(raw.data(), raw.size(), d.charset) == "Hi PROF.\n\nBye");
-    CHECK(decode_text(raw.data(), raw.size(), d.charset, 2) == "Hi");
-}
+    TEST_CASE("the symbols and constants the bridge reads are resolved when the data is parsed") {
+        const Data& d = bpee();
+    // the addresses from pokeemerald.sym, as above; the constants from the decomp
+        CHECK(d.symbols.gObjectEvents == 0x02037350u);
+        CHECK(d.symbols.gSaveBlock1Ptr == 0x03005D8Cu);
+        CHECK(d.symbols.HBlankCB_Mugshots == d.symbol("HBlankCB_Mugshots"));
+        CHECK(d.consts.NUM_BADGES == 8);
+        CHECK(d.consts.FLAG_SYS_B_DASH == 0x860 + 0x60);    // include/constants/flags.h
+    }
 
-TEST_CASE("text keeps the keypad icons") {
+    TEST_CASE("data that lacks a symbol the bridge reads fails to parse, naming it") {
+        auto root = nlohmann::json::parse(bpee_json);
+        root["symbols"].erase("HBlankCB_Mugshots");
+        root["constants"].erase("NUM_BADGES");
+        try {
+            Data::parse(root.dump());
+            FAIL("parsed");
+        } catch (const std::runtime_error& e) {
+            std::string what = e.what();
+            CHECK(what.find("symbol HBlankCB_Mugshots") != std::string::npos);
+            CHECK(what.find("constant NUM_BADGES") != std::string::npos);
+        }
+    }
+
+    TEST_CASE("text decodes with its control codes") {
+        const Data& d = bpee();
+        auto raw = encode("Hi PROF.", d);
+        raw.pop_back();   // EOS
+        for (uint8_t b : {0xFC, 0x01, 0x02, 0xFB}) raw.push_back(b);   // a colour, then a new page
+        for (uint8_t b : encode("Bye", d)) raw.push_back(b);
+        CHECK(decode_text(raw.data(), raw.size(), d.charset) == "Hi PROF.\n\nBye");
+        CHECK(decode_text(raw.data(), raw.size(), d.charset, 2) == "Hi");
+    }
+
+    TEST_CASE("text keeps the keypad icons") {
     // gText_PickNextCancel (src/strings.c): "{DPAD_UPDOWN}PICK {A_BUTTON}NEXT {B_BUTTON}CANCEL",
     // DPAD_UPDOWN = F8 0A, A_BUTTON = F8 00, B_BUTTON = F8 01 (charmap.txt)
-    const Data& d = bpee();
-    std::vector<uint8_t> raw = {0xF8, 0x0A};
-    auto add = [&](const std::string& s) {
-        auto e = encode(s, d);
-        raw.insert(raw.end(), e.begin(), e.end() - 1);   // without EOS
-    };
-    add("PICK ");
-    raw.insert(raw.end(), {0xF8, 0x00});
-    add("NEXT ");
-    raw.insert(raw.end(), {0xF8, 0x01});
-    add("CANCEL");
-    raw.push_back(0xFF);
-    CHECK(decode_text(raw.data(), raw.size(), d.charset) == "{DPAD_UPDOWN}PICK {A_BUTTON}NEXT {B_BUTTON}CANCEL");
-}
+        const Data& d = bpee();
+        std::vector<uint8_t> raw = {0xF8, 0x0A};
+        auto add = [&](const std::string& s) {
+            auto e = encode(s, d);
+            raw.insert(raw.end(), e.begin(), e.end() - 1);   // without EOS
+        };
+        add("PICK ");
+        raw.insert(raw.end(), {0xF8, 0x00});
+        add("NEXT ");
+        raw.insert(raw.end(), {0xF8, 0x01});
+        add("CANCEL");
+        raw.push_back(0xFF);
+        CHECK(decode_text(raw.data(), raw.size(), d.charset) == "{DPAD_UPDOWN}PICK {A_BUTTON}NEXT {B_BUTTON}CANCEL");
+    }
 
-TEST_CASE("ledge shapes turn with the ledge") {
+    TEST_CASE("ledge shapes turn with the ledge") {
     // Route 101's upper ledge in small (an inside corner from a plain blocked tile), a ledge
     // that turns around a blocked tile the other way, and a ledge one tile long
-    std::vector<std::string> rows = {
-        ".........",
-        "...#SSS..",
-        ".SSa.....",
-        ".......E.",
-        "..S..SS#.",
-    };
-    const Dir S = Dir::South;
-    std::vector<MapFeature> expected = {
-        ledge(3, 1, S, LedgeShape::InnerCorner), ledge(4, 1, S), ledge(5, 1, S), ledge(6, 1, S, LedgeShape::EndRight),
-        ledge(1, 2, S, LedgeShape::EndLeft), ledge(2, 2, S), ledge(3, 2, S, LedgeShape::OuterCorner),
-        ledge(7, 3, Dir::East, LedgeShape::EndRight),
-        ledge(2, 4, S, LedgeShape::Single), ledge(5, 4, S, LedgeShape::EndLeft), ledge(6, 4, S),
-        ledge(7, 4, S, LedgeShape::OuterCorner),
-    };
-    int w = static_cast<int>(rows[0].size()), h = static_cast<int>(rows.size());
-    for (int t = 0; t < 4; t++) {
-        CAPTURE(t);
-        auto found = ledges::find(ledge_grid(rows));
-        sort_by_position(found);
-        sort_by_position(expected);
-        CHECK(found == expected);
+        std::vector<std::string> rows = {
+            ".........", "...#SSS..", ".SSa.....", ".......E.", "..S..SS#.",
+        };
+        const Dir S = Dir::South;
+        std::vector<MapFeature> expected = {
+            ledge(3, 1, S, LedgeShape::InnerCorner),
+            ledge(4, 1, S),
+            ledge(5, 1, S),
+            ledge(6, 1, S, LedgeShape::EndRight),
+            ledge(1, 2, S, LedgeShape::EndLeft),
+            ledge(2, 2, S),
+            ledge(3, 2, S, LedgeShape::OuterCorner),
+            ledge(7, 3, Dir::East, LedgeShape::EndRight),
+            ledge(2, 4, S, LedgeShape::Single),
+            ledge(5, 4, S, LedgeShape::EndLeft),
+            ledge(6, 4, S),
+            ledge(7, 4, S, LedgeShape::OuterCorner),
+        };
+        int w = static_cast<int>(rows[0].size()), h = static_cast<int>(rows.size());
+        for (int t = 0; t < 4; t++) {
+            CAPTURE(t);
+            auto found = ledges::find(ledge_grid(rows));
+            sort_by_position(found);
+            sort_by_position(expected);
+            CHECK(found == expected);
         // the same ledges a quarter turn on: (x, y) -> (y, w-1-x), every facing turned with them
-        for (auto& f : expected) f = {f.kind, f.y, w - 1 - f.x, ledges::ccw(f.facing), f.ledge};
-        rows = turn(rows);
-        std::swap(w, h);
+            for (auto& f : expected) f = {f.kind, f.y, w - 1 - f.x, ledges::ccw(f.facing), f.ledge};
+            rows = turn(rows);
+            std::swap(w, h);
+        }
     }
-}
 
-TEST_CASE("the tile table gives behaviors their classes by the game's names") {
-    const Data& d = bpee();
-    const Tiles& t = Game::of(d).tiles;
-    CHECK(t.metatiles_in_primary == 512);
-    CHECK(t.metatiles_total == 1024);
-    CHECK(t.of_behavior(d.behavior("MB_ANIMATED_DOOR")) == TileClass::Door);
-    CHECK(t.of_behavior(d.behavior("MB_INDOOR_ENCOUNTER")) == TileClass::None);   // "DOOR" in its name, but no door
-    CHECK(t.of_behavior(d.behavior("MB_SOUTH_ARROW_WARP")) == TileClass::Warp);
-    CHECK(t.of_behavior(d.behavior("MB_TALL_GRASS")) == TileClass::TallGrass);
-    CHECK(t.of_behavior(d.behavior("MB_SHORT_GRASS")) == TileClass::None);   // no encounters
-    CHECK(t.of_behavior(d.behavior("MB_POND_WATER")) == TileClass::Pond);
-    CHECK(t.of_behavior(d.behavior("MB_OCEAN_WATER")) == TileClass::Ocean);
-    CHECK(t.of_behavior(d.behavior("MB_DEEP_WATER")) == TileClass::Ocean);
-    CHECK(t.of_behavior(d.behavior("MB_EASTWARD_CURRENT")) == TileClass::Ocean);
-    CHECK(t.of_behavior(d.behavior("MB_WATERFALL")) == TileClass::Waterfall);
-    CHECK(t.of_behavior(d.behavior("MB_JUMP_WEST")) == TileClass::Ledge);
-    CHECK(t.ledge_facing(d.behavior("MB_JUMP_WEST")) == Dir::West);
-    CHECK(t.of_behavior(d.behavior("MB_JUMP_NORTHEAST")) == TileClass::LedgeCorner);
-    CHECK(t.ledge_facing(d.behavior("MB_JUMP_NORTHEAST")) == Dir::East);
-    CHECK(t.grass_tuft(0x001, "gTileset_General", "gTileset_Petalburg"));
-    CHECK_FALSE(t.grass_tuft(0x001, "gTileset_Building", "gTileset_Petalburg"));
-    // a class or a behavior the table doesn't know doesn't parse
-    CHECK_THROWS(Tiles::parse(R"({"metatiles": {"primary": 512, "total": 1024}, "behaviors": {"MB_TALL_GRASS": "lava"}})", d));
-    CHECK_THROWS(Tiles::parse(R"({"metatiles": {"primary": 512, "total": 1024}, "behaviors": {"MB_NO_SUCH": "door"}})", d));
-    // every encounter behavior with grass in its name, the old guess, is tall grass
-    for (int b : d.encounter)
-        if (!d.surfable.contains(b) && d.mb_names.at(b).find("GRASS") != std::string::npos)
-            CHECK(t.of_behavior(b) == TileClass::TallGrass);
-}
-
-TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
-    const ObjectMap& objects = Game::of(bpee()).objects;
-    for (const char* t : {"tree", "flowers", "planter", "sign", "sea_rock", "stairs", "fence", "hedge", "gym", "gym_sign", "house.littleroot",
-                          "lab.birch", "house.oldale", "house.petalburg", "house.petalburg.wide",
-                          "pokemon_center", "poke_mart"}) {
-        CAPTURE(t);
-        REQUIRE(objects.type(t));
-        CHECK(objects.type(t)->model);
+    TEST_CASE("the tile table gives behaviors their classes by the game's names") {
+        const Data& d = bpee();
+        const Tiles& t = Game::of(d).tiles;
+        CHECK(t.metatiles_in_primary == 512);
+        CHECK(t.metatiles_total == 1024);
+        CHECK(t.of_behavior(d.behavior("MB_ANIMATED_DOOR")) == TileClass::Door);
+        CHECK(t.of_behavior(d.behavior("MB_INDOOR_ENCOUNTER")) == TileClass::None); // "DOOR" in its name, but no door
+        CHECK(t.of_behavior(d.behavior("MB_SOUTH_ARROW_WARP")) == TileClass::Warp);
+        CHECK(t.of_behavior(d.behavior("MB_TALL_GRASS")) == TileClass::TallGrass);
+        CHECK(t.of_behavior(d.behavior("MB_SHORT_GRASS")) == TileClass::None); // no encounters
+        CHECK(t.of_behavior(d.behavior("MB_POND_WATER")) == TileClass::Pond);
+        CHECK(t.of_behavior(d.behavior("MB_OCEAN_WATER")) == TileClass::Ocean);
+        CHECK(t.of_behavior(d.behavior("MB_DEEP_WATER")) == TileClass::Ocean);
+        CHECK(t.of_behavior(d.behavior("MB_EASTWARD_CURRENT")) == TileClass::Ocean);
+        CHECK(t.of_behavior(d.behavior("MB_WATERFALL")) == TileClass::Waterfall);
+        CHECK(t.of_behavior(d.behavior("MB_JUMP_WEST")) == TileClass::Ledge);
+        CHECK(t.ledge_facing(d.behavior("MB_JUMP_WEST")) == Dir::West);
+        CHECK(t.of_behavior(d.behavior("MB_JUMP_NORTHEAST")) == TileClass::LedgeCorner);
+        CHECK(t.ledge_facing(d.behavior("MB_JUMP_NORTHEAST")) == Dir::East);
+        CHECK(t.grass_tuft(0x001, "gTileset_General", "gTileset_Petalburg"));
+        CHECK_FALSE(t.grass_tuft(0x001, "gTileset_Building", "gTileset_Petalburg"));
+        // a class or a behavior the table doesn't know doesn't parse
+        CHECK_THROWS(Tiles::parse(
+            R"({"metatiles": {"primary": 512, "total": 1024}, "behaviors": {"MB_TALL_GRASS": "lava"}})", d));
+        CHECK_THROWS(
+            Tiles::parse(R"({"metatiles": {"primary": 512, "total": 1024}, "behaviors": {"MB_NO_SUCH": "door"}})", d));
+        // every encounter behavior with grass in its name, the old guess, is tall grass
+        for (int b : d.encounter)
+            if (!d.surfable.contains(b) && d.mb_names.at(b).find("GRASS") != std::string::npos)
+                CHECK(t.of_behavior(b) == TileClass::TallGrass);
     }
-    for (const auto& p : objects.patterns()) CHECK(objects.type(p.type));
-    CHECK(objects.type("unknown"));
-    CHECK_FALSE(objects.type("unknown")->model);
-    CHECK_FALSE(objects.type("unknown")->identified);
-    CHECK(objects.type("pokemon_center")->identified);
-    // a table naming a type the catalogue lacks doesn't parse
-    CHECK_THROWS(ObjectMap::parse(object_types_json, R"({"patterns": [{"type": "spaceship", "primary": "gTileset_General", "rows": ["003"]}]})", 512));
-    CHECK_THROWS(ObjectMap::parse(object_types_json, R"({"patterns": [], "overrides": [{"map": "X", "use": "spaceship"}]})", 512));
-}
 
-TEST_CASE("objects are found by their whole block of metatiles; a part alone is a fragment") {
-    // a Pokémon Center (General 0x048-0x063, any roof and bottom corners), a tree's trunk
-    // pair with its canopy above, a sign, and canopy without a trunk under it
-    MapGrid g = metatile_grid({
-        "001 049 04a 04b 1d4 1d5 001",
-        "050 051 052 053 1dc 1dd 003",
-        "058 059 05a 05b 001 1d4 001",
-        "001 061 062 001 001 001 001",
-    });
-    const ObjectMap& objects = Game::of(bpee()).objects;
-    auto found = objects.find(g, "TEST");
-    auto* pc = object_at(found, 0, 0);
-    REQUIRE(pc);
-    CHECK(pc->type == "pokemon_center");
-    CHECK((pc->width == 4 && pc->height == 4 && !pc->fragment));
-    auto* tree = object_at(found, 4, 0);
-    REQUIRE(tree);
-    CHECK(tree->type == "tree");
-    CHECK((tree->width == 2 && tree->height == 2));
-    REQUIRE(object_at(found, 6, 1));
-    CHECK(object_at(found, 6, 1)->type == "sign");
-    auto* canopy = object_at(found, 5, 2);
-    REQUIRE(canopy);
-    CHECK(canopy->type == "tree");
-    CHECK(canopy->fragment);
-    // the tiles the Pokémon Center covers aren't objects of their own
-    for (const auto& o : found) CHECK_FALSE((o.x < 4 && o.y < 4 && &o != pc));
-    CHECK(*objects.part(g, gen3::MapOffset + 1, gen3::MapOffset + 1) == "pokemon_center");
-}
-
-TEST_CASE("a grey rock in the sea is one object of its 2x2 block, standing in water") {
-    // the plain block, and the one against a cliff on its right (General 0x150-0x16D)
-    MapGrid g = metatile_grid({
-        "150 151 001 150 165",
-        "158 159 001 158 16d",
-    });
-    const ObjectMap& objects = Game::of(bpee()).objects;
-    auto found = objects.find(g, "TEST");
-    for (int x : {0, 3}) {
-        CAPTURE(x);
-        auto* rock = object_at(found, x, 0);
-        REQUIRE(rock);
-        CHECK(rock->type == "sea_rock");
-        CHECK((rock->width == 2 && rock->height == 2 && !rock->fragment));
+    TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
+        const ObjectMap& objects = Game::of(bpee()).objects;
+        for (const char* t : {"tree", "flowers", "planter", "sign", "sea_rock", "stairs", "fence", "hedge", "gym",
+                              "gym_sign", "house.littleroot", "lab.birch", "house.oldale", "house.petalburg",
+                              "house.petalburg.wide", "pokemon_center", "poke_mart"}) {
+            CAPTURE(t);
+            REQUIRE(objects.type(t));
+            CHECK(objects.type(t)->model);
+        }
+        for (const auto& p : objects.patterns()) CHECK(objects.type(p.type));
+        CHECK(objects.type("unknown"));
+        CHECK_FALSE(objects.type("unknown")->model);
+        CHECK_FALSE(objects.type("unknown")->identified);
+        CHECK(objects.type("pokemon_center")->identified);
+        // a table naming a type the catalogue lacks doesn't parse
+        CHECK_THROWS(ObjectMap::parse(
+            object_types_json,
+            R"({"patterns": [{"type": "spaceship", "primary": "gTileset_General", "rows": ["003"]}]})", 512));
+        CHECK_THROWS(ObjectMap::parse(object_types_json,
+                                      R"({"patterns": [], "overrides": [{"map": "X", "use": "spaceship"}]})", 512));
     }
-    const ObjectType* type = objects.type("sea_rock");
-    REQUIRE(type->model);
-    CHECK(type->model->height_jitter > 0);
-    CHECK(objects.type("tree")->model->height_jitter == 0);
-    CHECK(type->ground == ObjectType::Ground::Water);
-    CHECK_FALSE(type->ground == ObjectType::Ground::Free);
-    CHECK_FALSE(objects.type("tree")->ground == ObjectType::Ground::Water);
-    // a ground the view can't draw doesn't parse
-    CHECK_NOTHROW(ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "water"}}})", R"({"patterns": []})", 512));
-    CHECK_THROWS(ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "lava"}}})", R"({"patterns": []})", 512));
-}
 
-TEST_CASE("objects: height variation cannot invert a model or split a connected kit") {
-    const auto parse = [](const char* json) { return ObjectMap::parse(json, R"({"patterns": []})", 512); };
-    CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":2}}}})"));
-    CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":0.2,"connected":true}}}})"));
-}
-
-TEST_CASE("objects: Verdanturf fences connect on both axes and leave gaps clear") {
-    const auto& objects = Game::of(bpee()).objects;
-    MapGrid g = metatile_grid({"3b0 000 000 000", "34e 000 000 000", "323 000 000 000",
-                               "000 000 000 000", "34d 34d 34d 34d"}, "gTileset_Mauville");
-    auto found = objects.find(g, "VERDANTURF_TOWN");
-    REQUIRE(found.size() == 7);
-    for (const auto& o : found) CHECK(o.type == "fence");
-    using O = ObjectInstance;
-    CHECK(object_at(found, 0, 0)->connections == O::South);
-    CHECK(object_at(found, 0, 1)->connections == (O::North | O::South));
-    CHECK(object_at(found, 0, 2)->connections == O::North);
-    CHECK(object_at(found, 0, 4)->connections == O::East);
-    CHECK(object_at(found, 1, 4)->connections == (O::East | O::West));
-    CHECK(object_at(found, 3, 4)->connections == O::West);
-    // Even a fence metatile must not bridge across a walkable gap.
-    g.blocks[(g.offset + 4) * g.width + g.offset + 2] = 0x34d;
-    found = objects.find(g, "VERDANTURF_TOWN");
-    CHECK_FALSE(object_at(found, 2, 4));
-    CHECK(object_at(found, 1, 4)->connections == O::West);
-    CHECK(object_at(found, 3, 4)->connections == 0);
-}
-
-TEST_CASE("objects: parallel fences on Route 123 stay separate at all four corners") {
-    const auto& objects = Game::of(bpee()).objects;
-    auto g = metatile_grid({"140 141 149 139", "140 142 000 140", "140 133 149 132"});
-    auto found = objects.find(g, "ROUTE123");
-    REQUIRE(found.size() == 11);
-    using O = ObjectInstance;
-    CHECK(object_at(found, 0, 1)->connections == (O::North | O::South));
-    CHECK(object_at(found, 1, 1)->connections == (O::North | O::South));
-    CHECK(object_at(found, 1, 0)->connections == (O::South | O::East));
-    CHECK(object_at(found, 3, 0)->connections == (O::South | O::West));
-    CHECK(object_at(found, 1, 2)->connections == (O::North | O::East));
-    CHECK(object_at(found, 3, 2)->connections == (O::North | O::West));
-}
-
-TEST_CASE("objects: connections respect location overrides at junctions") {
-    const auto objects = ObjectMap::parse(object_types_json, R"({
-      "patterns": [], "tiles": {"gTileset_General": {"149": "fence"}},
-      "overrides": [{"map": "HERE", "at": [1, 0], "type": "fence", "use": "sign"}]})", 512);
-    auto g = metatile_grid({"000 149 000", "149 149 149", "000 149 000"});
-    auto found = objects.find(g, "ELSEWHERE");
-    using O = ObjectInstance;
-    REQUIRE(object_at(found, 1, 1));
-    CHECK(object_at(found, 1, 1)->connections == (O::East | O::North | O::West | O::South));
-    found = objects.find(g, "HERE");
-    REQUIRE(object_at(found, 1, 1));
-    CHECK(object_at(found, 1, 1)->connections == (O::East | O::West | O::South));
-    REQUIRE(object_at(found, 1, 0));
-    CHECK(object_at(found, 1, 0)->type == "sign");
-    CHECK(object_at(found, 1, 0)->connections == 0);
-}
-
-TEST_CASE("objects: staggered tree trunks pair left to right across General tilesets") {
-    const auto& objects = Game::of(bpee()).objects;
-    auto found = objects.find(metatile_grid({"1d4 1d5 1d4 1d5 1d4 1d5", "1e6 1f2 1f3 1f2 1f3 1e7"},
-                                            "gTileset_Rustboro"), "RUSTBORO_CITY");
-    REQUIRE(found.size() == 3);
-    for (int x : {0, 2, 4}) {
-        auto* tree = object_at(found, x, 0);
+    TEST_CASE("objects are found by their whole block of metatiles; a part alone is a fragment") {
+        // a Pokémon Center (General 0x048-0x063, any roof and bottom corners), a tree's trunk
+        // pair with its canopy above, a sign, and canopy without a trunk under it
+        MapGrid g = metatile_grid({
+            "001 049 04a 04b 1d4 1d5 001",
+            "050 051 052 053 1dc 1dd 003",
+            "058 059 05a 05b 001 1d4 001",
+            "001 061 062 001 001 001 001",
+        });
+        const ObjectMap& objects = Game::of(bpee()).objects;
+        auto found = objects.find(g, "TEST");
+        auto* pc = object_at(found, 0, 0);
+        REQUIRE(pc);
+        CHECK(pc->type == "pokemon_center");
+        CHECK((pc->width == 4 && pc->height == 4 && !pc->fragment));
+        auto* tree = object_at(found, 4, 0);
         REQUIRE(tree);
         CHECK(tree->type == "tree");
-        CHECK_FALSE(tree->fragment);
+        CHECK((tree->width == 2 && tree->height == 2));
+        REQUIRE(object_at(found, 6, 1));
+        CHECK(object_at(found, 6, 1)->type == "sign");
+        auto* canopy = object_at(found, 5, 2);
+        REQUIRE(canopy);
+        CHECK(canopy->type == "tree");
+        CHECK(canopy->fragment);
+        // the tiles the Pokémon Center covers aren't objects of their own
+        for (const auto& o : found) CHECK_FALSE((o.x < 4 && o.y < 4 && &o != pc));
+        CHECK(*objects.part(g, gen3::MapOffset + 1, gen3::MapOffset + 1) == "pokemon_center");
     }
-    // A Petalburg hedge overlap has no such meaning in a different secondary tileset.
-    auto other = objects.find(metatile_grid({"1d4 1d5", "256 1f2"}, "gTileset_Rustboro"), "RUSTBORO_CITY");
-    for (const auto& o : other) CHECK_FALSE((o.type == "tree" && !o.fragment));
-}
 
-TEST_CASE("objects: Petalburg hedge runs stop at fences, trees and unrelated shrubs") {
-    const auto& objects = Game::of(bpee()).objects;
-    const auto found = objects.find(metatile_grid({"149 264 265 24d 24e"}), "PETALBURG_CITY");
-    REQUIRE(found.size() == 5);
-    CHECK(object_at(found, 0, 0)->type == "fence");
-    CHECK(object_at(found, 0, 0)->connections == 0);
-    CHECK(object_at(found, 1, 0)->type == "hedge");
-    CHECK(object_at(found, 1, 0)->connections == ObjectInstance::East);
-    CHECK(object_at(found, 2, 0)->connections == ObjectInstance::West);
-    CHECK(object_at(found, 3, 0)->type != "hedge");
-    CHECK(object_at(found, 4, 0)->type != "hedge");
-    for (const auto& o : objects.find(metatile_grid({"243"}, "gTileset_Slateport"), "SLATEPORT_CITY")) {
-        CHECK(o.type != "fence");
-        CHECK(o.type != "hedge");
+    TEST_CASE("a grey rock in the sea is one object of its 2x2 block, standing in water") {
+        // the plain block, and the one against a cliff on its right (General 0x150-0x16D)
+        MapGrid g = metatile_grid({
+            "150 151 001 150 165",
+            "158 159 001 158 16d",
+        });
+        const ObjectMap& objects = Game::of(bpee()).objects;
+        auto found = objects.find(g, "TEST");
+        for (int x : {0, 3}) {
+            CAPTURE(x);
+            auto* rock = object_at(found, x, 0);
+            REQUIRE(rock);
+            CHECK(rock->type == "sea_rock");
+            CHECK((rock->width == 2 && rock->height == 2 && !rock->fragment));
+        }
+        const ObjectType* type = objects.type("sea_rock");
+        REQUIRE(type->model);
+        CHECK(type->model->height_jitter > 0);
+        CHECK(objects.type("tree")->model->height_jitter == 0);
+        CHECK(type->ground == ObjectType::Ground::Water);
+        CHECK_FALSE(type->ground == ObjectType::Ground::Free);
+        CHECK_FALSE(objects.type("tree")->ground == ObjectType::Ground::Water);
+        // a ground the view can't draw doesn't parse
+        CHECK_NOTHROW(
+            ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "water"}}})", R"({"patterns": []})", 512));
+        CHECK_THROWS(
+            ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "lava"}}})", R"({"patterns": []})", 512));
     }
-}
 
-TEST_CASE("a location override draws another type, at one map or one place on it") {
-    MapGrid g = metatile_grid({"003 001 003", "001 001 001", "004 001 003"});
-    auto objects = ObjectMap::parse(object_types_json, R"({
+    TEST_CASE("objects: height variation cannot invert a model or split a connected kit") {
+        const auto parse = [](const char* json) { return ObjectMap::parse(json, R"({"patterns": []})", 512); };
+        CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":2}}}})"));
+        CHECK_THROWS(
+            parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":0.2,"connected":true}}}})"));
+    }
+
+    TEST_CASE("objects: Verdanturf fences connect on both axes and leave gaps clear") {
+        const auto& objects = Game::of(bpee()).objects;
+        MapGrid g = metatile_grid(
+            {"3b0 000 000 000", "34e 000 000 000", "323 000 000 000", "000 000 000 000", "34d 34d 34d 34d"},
+            "gTileset_Mauville");
+        auto found = objects.find(g, "VERDANTURF_TOWN");
+        REQUIRE(found.size() == 7);
+        for (const auto& o : found) CHECK(o.type == "fence");
+        using O = ObjectInstance;
+        CHECK(object_at(found, 0, 0)->connections == O::South);
+        CHECK(object_at(found, 0, 1)->connections == (O::North | O::South));
+        CHECK(object_at(found, 0, 2)->connections == O::North);
+        CHECK(object_at(found, 0, 4)->connections == O::East);
+        CHECK(object_at(found, 1, 4)->connections == (O::East | O::West));
+        CHECK(object_at(found, 3, 4)->connections == O::West);
+        // Even a fence metatile must not bridge across a walkable gap.
+        g.blocks[(g.offset + 4) * g.width + g.offset + 2] = 0x34d;
+        found = objects.find(g, "VERDANTURF_TOWN");
+        CHECK_FALSE(object_at(found, 2, 4));
+        CHECK(object_at(found, 1, 4)->connections == O::West);
+        CHECK(object_at(found, 3, 4)->connections == 0);
+    }
+
+    TEST_CASE("objects: parallel fences on Route 123 stay separate at all four corners") {
+        const auto& objects = Game::of(bpee()).objects;
+        auto g = metatile_grid({"140 141 149 139", "140 142 000 140", "140 133 149 132"});
+        auto found = objects.find(g, "ROUTE123");
+        REQUIRE(found.size() == 11);
+        using O = ObjectInstance;
+        CHECK(object_at(found, 0, 1)->connections == (O::North | O::South));
+        CHECK(object_at(found, 1, 1)->connections == (O::North | O::South));
+        CHECK(object_at(found, 1, 0)->connections == (O::South | O::East));
+        CHECK(object_at(found, 3, 0)->connections == (O::South | O::West));
+        CHECK(object_at(found, 1, 2)->connections == (O::North | O::East));
+        CHECK(object_at(found, 3, 2)->connections == (O::North | O::West));
+    }
+
+    TEST_CASE("objects: connections respect location overrides at junctions") {
+        const auto objects = ObjectMap::parse(object_types_json, R"({
+      "patterns": [], "tiles": {"gTileset_General": {"149": "fence"}},
+      "overrides": [{"map": "HERE", "at": [1, 0], "type": "fence", "use": "sign"}]})",
+                                              512);
+        auto g = metatile_grid({"000 149 000", "149 149 149", "000 149 000"});
+        auto found = objects.find(g, "ELSEWHERE");
+        using O = ObjectInstance;
+        REQUIRE(object_at(found, 1, 1));
+        CHECK(object_at(found, 1, 1)->connections == (O::East | O::North | O::West | O::South));
+        found = objects.find(g, "HERE");
+        REQUIRE(object_at(found, 1, 1));
+        CHECK(object_at(found, 1, 1)->connections == (O::East | O::West | O::South));
+        REQUIRE(object_at(found, 1, 0));
+        CHECK(object_at(found, 1, 0)->type == "sign");
+        CHECK(object_at(found, 1, 0)->connections == 0);
+    }
+
+    TEST_CASE("objects: staggered tree trunks pair left to right across General tilesets") {
+        const auto& objects = Game::of(bpee()).objects;
+        auto found =
+            objects.find(metatile_grid({"1d4 1d5 1d4 1d5 1d4 1d5", "1e6 1f2 1f3 1f2 1f3 1e7"}, "gTileset_Rustboro"),
+                         "RUSTBORO_CITY");
+        REQUIRE(found.size() == 3);
+        for (int x : {0, 2, 4}) {
+            auto* tree = object_at(found, x, 0);
+            REQUIRE(tree);
+            CHECK(tree->type == "tree");
+            CHECK_FALSE(tree->fragment);
+        }
+        // A Petalburg hedge overlap has no such meaning in a different secondary tileset.
+        auto other = objects.find(metatile_grid({"1d4 1d5", "256 1f2"}, "gTileset_Rustboro"), "RUSTBORO_CITY");
+        for (const auto& o : other) CHECK_FALSE((o.type == "tree" && !o.fragment));
+    }
+
+    TEST_CASE("objects: Petalburg hedge runs stop at fences, trees and unrelated shrubs") {
+        const auto& objects = Game::of(bpee()).objects;
+        const auto found = objects.find(metatile_grid({"149 264 265 24d 24e"}), "PETALBURG_CITY");
+        REQUIRE(found.size() == 5);
+        CHECK(object_at(found, 0, 0)->type == "fence");
+        CHECK(object_at(found, 0, 0)->connections == 0);
+        CHECK(object_at(found, 1, 0)->type == "hedge");
+        CHECK(object_at(found, 1, 0)->connections == ObjectInstance::East);
+        CHECK(object_at(found, 2, 0)->connections == ObjectInstance::West);
+        CHECK(object_at(found, 3, 0)->type != "hedge");
+        CHECK(object_at(found, 4, 0)->type != "hedge");
+        for (const auto& o : objects.find(metatile_grid({"243"}, "gTileset_Slateport"), "SLATEPORT_CITY")) {
+            CHECK(o.type != "fence");
+            CHECK(o.type != "hedge");
+        }
+    }
+
+    TEST_CASE("a location override draws another type, at one map or one place on it") {
+        MapGrid g = metatile_grid({"003 001 003", "001 001 001", "004 001 003"});
+        auto objects = ObjectMap::parse(object_types_json, R"({
       "patterns": [{"type": "sign", "primary": "gTileset_General", "rows": ["003"]},
                    {"type": "flowers", "primary": "gTileset_General", "rows": ["004"]}],
       "overrides": [{"map": "HERE", "at": [2, 0], "use": "unknown"},
                     {"map": "HERE", "type": "sign", "use": "unknown.plant"}]})",
-                                    Game::of(bpee()).tiles.metatiles_in_primary);
-    auto here = objects.find(g, "HERE");
-    CHECK(object_at(here, 2, 0)->type == "unknown");        // the place's override comes first
-    CHECK(object_at(here, 2, 2)->type == "unknown.plant");  // then the map's, for signs
-    CHECK(object_at(here, 2, 2)->mapped == "sign");
-    CHECK(object_at(here, 0, 2)->type == "flowers");        // not a sign
-    auto elsewhere = objects.find(g, "ELSEWHERE");
-    CHECK(object_at(elsewhere, 2, 0)->type == "sign");
-}
+                                        Game::of(bpee()).tiles.metatiles_in_primary);
+        auto here = objects.find(g, "HERE");
+        CHECK(object_at(here, 2, 0)->type == "unknown"); // the place's override comes first
+        CHECK(object_at(here, 2, 2)->type == "unknown.plant"); // then the map's, for signs
+        CHECK(object_at(here, 2, 2)->mapped == "sign");
+        CHECK(object_at(here, 0, 2)->type == "flowers"); // not a sign
+        auto elsewhere = objects.find(g, "ELSEWHERE");
+        CHECK(object_at(elsewhere, 2, 0)->type == "sign");
+    }
 
-}  // TEST_SUITE
+} // TEST_SUITE
 
 TEST_CASE("a game's files are found by its game code") {
     const Game* g = Game::find("BPEE");
@@ -441,8 +456,8 @@ TEST_CASE("a game's files are found by its game code") {
     CHECK(g->heights.game_code == "BPEE");
     CHECK(g->tiles.metatiles_in_primary == 512);
     CHECK(g->ground_looks.size() == g->heights.ground_classes.size());
-    CHECK(Game::find("BPEE") == g);   // parsed once
-    CHECK(Game::find("BPRE") == nullptr);   // FireRed: no files yet
+    CHECK(Game::find("BPEE") == g); // parsed once
+    CHECK(Game::find("BPRE") == nullptr); // FireRed: no files yet
     CHECK(Game::codes() == std::vector<std::string>{"BPEE"});
     // a Data parsed on its own still finds its game's files, by its game code
     Data d = Data::parse(bpee_json);
@@ -453,7 +468,9 @@ TEST_CASE("a game's files are found by its game code") {
 }
 
 TEST_CASE("ground looks are read by class name") {
-    std::vector<GroundClass> classes = {{"grass", {}, false, false}, {"sand", {}, false, false}, {"grass.path", {}, false, false},
+    std::vector<GroundClass> classes = {{"grass", {}, false, false},
+                                        {"sand", {}, false, false},
+                                        {"grass.path", {}, false, false},
                                         {"rock", {}, false, false}};
     auto looks = parse_ground_looks(R"({"looks": {"grass": {"lawn": 1}, "sand": {"sand": 0.5},
         "grass.path": {"lawn": 0.25, "colour": [0.5, 0.75, 1]}, "water": {"lawn": 1}}})",
@@ -466,7 +483,7 @@ TEST_CASE("ground looks are read by class name") {
     CHECK(looks[2].lawn == 0.25f);
     REQUIRE(looks[2].colour);
     CHECK(looks[2].colour->g == 0.75f);
-    CHECK(looks[3].lawn == 0);   // rock: no look, its plain colour
+    CHECK(looks[3].lawn == 0); // rock: no look, its plain colour
     CHECK_THROWS(parse_ground_looks(R"({"looks": {"grass": {"lawn": 2}}})", classes));
     CHECK_THROWS(parse_ground_looks(R"({"looks": {"grass": {"colour": [1, 1]}}})", classes));
     // Emerald's: the meadow on lawns, the path a lighter lawn of its own colour

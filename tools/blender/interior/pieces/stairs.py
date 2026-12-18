@@ -38,7 +38,7 @@ PREVIEW = None
 if "--preview-wall" in sys.argv:
     i = sys.argv.index("--preview-wall")
     PREVIEW = os.path.abspath(sys.argv[i + 1])
-    del sys.argv[i:i + 2]
+    del sys.argv[i : i + 2]
     os.makedirs(PREVIEW, exist_ok=True)
 OUT, BLEND = kit.cli()
 # stairs: down to the north (the 2F rooms); stairs_up: up to the north (the 1F floors),
@@ -48,20 +48,20 @@ NAME, V = kit.variant({"stairs": dict(up=False), "stairs_up": dict(up=True)})
 UP = V["up"]
 
 # -- dimensions ----------------------------------------------------------------------------
-HW, OH, WALL_T = 0.7, 2.0, 0.2       # half-width and height of the hole, wall thickness
-LINE = 0.02                           # jamb lining boards inside the hole
-IW = HW - LINE                        # half-width of the well inside the lining (0.68)
-CW = 0.09                             # casing width
+HW, OH, WALL_T = 0.7, 2.0, 0.2  # half-width and height of the hole, wall thickness
+LINE = 0.02  # jamb lining boards inside the hole
+IW = HW - LINE  # half-width of the well inside the lining (0.68)
+CW = 0.09  # casing width
 RISE, RUN = 0.19, 0.24
 SLOPE = RISE / RUN
-Y1 = 0.25                             # the first step down, just behind the wall: from the
-                                      # game's steep camera the stairs then drop out of sight
-N = 8 if UP else 7                    # steps; the last one is the landing
-Y_END = 2.3                           # far end of the well (inner face of the end wall)
-Z_BOT = -0.12 if UP else -1.55        # bottom of everything
-SKIN = 0.05                           # thickness of the well's walls and ceiling
-STR = 0.03                            # stringer (side board) thickness
-D = Y_END - WALL_T                    # depth range the well textures cover
+Y1 = 0.25  # the first step down, just behind the wall: from the
+# game's steep camera the stairs then drop out of sight
+N = 8 if UP else 7  # steps; the last one is the landing
+Y_END = 2.3  # far end of the well (inner face of the end wall)
+Z_BOT = -0.12 if UP else -1.55  # bottom of everything
+SKIN = 0.05  # thickness of the well's walls and ceiling
+STR = 0.03  # stringer (side board) thickness
+D = Y_END - WALL_T  # depth range the well textures cover
 
 
 def ceiling_z(y):
@@ -76,11 +76,11 @@ def step_top(k):
 
 
 # -- colours (sampled from the sprite) -------------------------------------------------------
-FRAME = "#b5a54a"      # casing body (the highlight #cec65a comes from the light)
-STEP = "#ad8c39"       # the top steps
-SLATE = "#52526b"      # the dark inside of the doorway
-WALL = "#d6d6b5"       # the room's wall
-BAND = "#b5b5a5"       # the wall's lower band
+FRAME = "#b5a54a"  # casing body (the highlight #cec65a comes from the light)
+STEP = "#ad8c39"  # the top steps
+SLATE = "#52526b"  # the dark inside of the doorway
+WALL = "#d6d6b5"  # the room's wall
+BAND = "#b5b5a5"  # the wall's lower band
 VOID = "#0d0d12"
 
 
@@ -139,8 +139,8 @@ def well_texture(base_lin, rep, u_range, name, tw=512, th=1024, fade=(0.1, 0.62)
     n = 1 << int(round(math.log2(n)))
     small = box_down(base_lin, n)
     u = u_range[0] + (np.arange(tw) + 0.5) / tw * (u_range[1] - u_range[0])
-    d = (np.arange(th) + 0.5) / th * D                       # depth into the well
-    if grain_u:   # the base's grain runs down its rows: rows follow U
+    d = (np.arange(th) + 0.5) / th * D  # depth into the well
+    if grain_u:  # the base's grain runs down its rows: rows follow U
         out = small[np.ix_((u / rep * n).astype(int) % n, (d / rep * n).astype(int) % n)]
         out = out.transpose(1, 0, 2)
     else:
@@ -148,16 +148,23 @@ def well_texture(base_lin, rep, u_range, name, tw=512, th=1024, fade=(0.1, 0.62)
     s = smoothstep(fade[0], fade[1], d)[:, None, None]
     b = (1 - 0.6 * smoothstep(0.7, 2.0, d))[:, None, None]
     lin = (out * (1 - s) + np.array(kit.rgb(SLATE)) * s) * b
-    return _save(_l2s(lin), name)   # rows run bottom-up, like V
+    return _save(_l2s(lin), name)  # rows run bottom-up, like V
 
 
 frame_tex = _save(_l2s(recolour("stairs_wood.jpg", FRAME, 1.15)), "stairs_frame_wood")
 # going down the steps drop out of sight at once; going up, the sprite shows three or
 # four lit treads before the dark, so the wood fades later
-well_wood_tex = well_texture(recolour("stairs_wood.jpg", STEP, 1.2), 0.7, (-HW, HW), "stairs_well_wood",
-                             fade=(0.55, 1.6) if UP else (0.1, 0.62))
-well_plaster_tex = well_texture(recolour("stairs_plaster.jpg", WALL), 1.0, (Z_BOT, OH + SKIN),
-                                "stairs_well_plaster", fade=(0.05, 0.85), grain_u=False)
+well_wood_tex = well_texture(
+    recolour("stairs_wood.jpg", STEP, 1.2), 0.7, (-HW, HW), "stairs_well_wood", fade=(0.55, 1.6) if UP else (0.1, 0.62)
+)
+well_plaster_tex = well_texture(
+    recolour("stairs_plaster.jpg", WALL),
+    1.0,
+    (Z_BOT, OH + SKIN),
+    "stairs_well_plaster",
+    fade=(0.05, 0.85),
+    grain_u=False,
+)
 
 frame_m = kit.material("stairs_frame", tex=frame_tex, rough=0.42, bump=2.0)
 well_wood_m = kit.material("stairs_well_wood", tex=well_wood_tex, rough=0.5)
@@ -180,7 +187,7 @@ def uv_grain(ob, rep=0.8):
         ax = max(range(3), key=lambda i: abs(n[i]))
         a, b = [i for i in range(3) if i != ax]
         if g == a:
-            a, b = b, a           # V along the grain
+            a, b = b, a  # V along the grain
         for li in p.loop_indices:
             co = mw @ me.vertices[me.loops[li].vertex_index].co
             uv.data[li].uv = (co[a] / rep, co[b] / rep)
@@ -235,7 +242,7 @@ def wood(ob, rep=0.8):
     return ob
 
 
-Y_IN = 0.003            # backs of the casing sit just inside the wall face
+Y_IN = 0.003  # backs of the casing sit just inside the wall face
 for sx in (-1, 1):
     # jamb casing (the posts)
     x0, x1 = sorted((sx * HW, sx * (HW + CW)))
@@ -248,20 +255,41 @@ for sx in (-1, 1):
     wood(kit.box_minmax(f"jamb{sx}", (x0, -0.004, 0), (x1, WALL_T + 0.01, OH), frame_m, bevel=0.003))
 
 # head casing over the posts, and a cap with a rounded front edge on top
-wood(kit.box_minmax("head", (-HW - CW - 0.015, -0.042, OH), (HW + CW + 0.015, Y_IN, OH + CW + 0.01),
-                    frame_m, bevel=0.008))
-wood(kit.box_minmax("cap", (-HW - CW - 0.04, -0.05, OH + CW + 0.01), (HW + CW + 0.04, Y_IN, OH + CW + 0.045),
-                    frame_m, bevel=0.012, segments=4))
+wood(
+    kit.box_minmax(
+        "head", (-HW - CW - 0.015, -0.042, OH), (HW + CW + 0.015, Y_IN, OH + CW + 0.01), frame_m, bevel=0.008
+    )
+)
+wood(
+    kit.box_minmax(
+        "cap",
+        (-HW - CW - 0.04, -0.05, OH + CW + 0.01),
+        (HW + CW + 0.04, Y_IN, OH + CW + 0.045),
+        frame_m,
+        bevel=0.012,
+        segments=4,
+    )
+)
 # a slim bead along the inside edge of the casing (the sprite's inner highlight line)
 BEAD = 0.011
 for sx in (-1, 1):
-    wood(kit.cylinder(f"bead{sx}", BEAD, OH - 0.17 + BEAD, (sx * (HW + BEAD * 0.6), -0.036, 0.17 + (OH - 0.17 + BEAD) / 2),
-                      frame_m, segments=10))
+    wood(
+        kit.cylinder(
+            f"bead{sx}",
+            BEAD,
+            OH - 0.17 + BEAD,
+            (sx * (HW + BEAD * 0.6), -0.036, 0.17 + (OH - 0.17 + BEAD) / 2),
+            frame_m,
+            segments=10,
+        )
+    )
 wood(kit.cylinder("bead_head", BEAD, 2 * HW + 2.2 * BEAD, (0, -0.036, OH + BEAD * 0.6), frame_m, segments=10, axis="X"))
 wood(kit.box_minmax("head_jamb", (-HW, -0.004, OH - LINE), (HW, WALL_T + 0.01, OH), frame_m, bevel=0.003))
 # threshold: a low saddle across the doorway
-wood(kit.box_minmax("threshold", (-HW + 0.004, -0.045, -0.02), (HW - 0.004, Y1 + 0.025, 0.015),
-                    frame_m, bevel=0.008), rep=0.9)
+wood(
+    kit.box_minmax("threshold", (-HW + 0.004, -0.045, -0.02), (HW - 0.004, Y1 + 0.025, 0.015), frame_m, bevel=0.008),
+    rep=0.9,
+)
 
 # -- the stairwell -------------------------------------------------------------------------------
 well = []
@@ -286,8 +314,7 @@ for k in range(1, N + 1):
     # the rounded nosing overhangs the step below: towards the room going up
     ny0 = y0 - 0.025 if UP else y0
     ny1 = y1 + (0.025 if k < N and not UP else 0)
-    tread = kit.box_minmax(f"tread{k}", (-TX, ny0, zt - 0.03), (TX, ny1, zt),
-                           well_wood_m, bevel=0.012, segments=3)
+    tread = kit.box_minmax(f"tread{k}", (-TX, ny0, zt - 0.03), (TX, ny1, zt), well_wood_m, bevel=0.012, segments=3)
     piece(tread, "wood")
 
 # stringers: boards along both walls following the steps
@@ -295,7 +322,7 @@ line_h = 0.13
 
 
 def stringer_outline():
-    if UP:      # a board rising with the steps, a little above their nosings
+    if UP:  # a board rising with the steps, a little above their nosings
         z_end = min(RISE + 0.10 + SLOPE * (Y_END - Y1), OH - 0.02)
         y_top = Y1 + (z_end - RISE - 0.10) / SLOPE
         return [(WALL_T, Z_BOT), (Y_END, Z_BOT), (Y_END, z_end), (y_top, z_end), (Y1, RISE + 0.10), (WALL_T, 0.10)]
@@ -314,27 +341,44 @@ for sx in (-1, 1):
 # side walls, with tops following the sloping ceiling so nothing sticks up behind the wall
 for sx in (-1, 1):
     x0, x1 = sorted((sx * IW, sx * (IW + SKIN)))
-    out = [(WALL_T, Z_BOT), (Y_END + SKIN, Z_BOT), (Y_END + SKIN, ceiling_z(Y_END + SKIN) + SKIN),
-           (Y1, OH + SKIN), (WALL_T, OH + SKIN)]
+    out = [
+        (WALL_T, Z_BOT),
+        (Y_END + SKIN, Z_BOT),
+        (Y_END + SKIN, ceiling_z(Y_END + SKIN) + SKIN),
+        (Y1, OH + SKIN),
+        (WALL_T, OH + SKIN),
+    ]
     w = prism_x(f"wall{sx}", out, x0, x1, well_plaster_m)
     piece(w, "plaster")
     outer_faces_void(w, lambda c, n, sx=sx: n.x * sx > 0.5 or n.z > 0.5 or n.z < -0.9)
 
 # end wall and the sloping ceiling
-ew = kit.box_minmax("end_wall", (-IW - SKIN, Y_END, Z_BOT), (IW + SKIN, Y_END + SKIN, ceiling_z(Y_END) + SKIN),
-                    well_plaster_m)
+ew = kit.box_minmax(
+    "end_wall", (-IW - SKIN, Y_END, Z_BOT), (IW + SKIN, Y_END + SKIN, ceiling_z(Y_END) + SKIN), well_plaster_m
+)
 piece(ew, "plaster")
 outer_faces_void(ew, lambda c, n: n.y > 0.5 or n.z > 0.5 or n.z < -0.9)
-ce = prism_x("ceiling", [(WALL_T, OH), (Y1, OH), (Y_END + SKIN, ceiling_z(Y_END + SKIN)),
-                         (Y_END + SKIN, ceiling_z(Y_END + SKIN) + SKIN), (Y1, OH + SKIN), (WALL_T, OH + SKIN)],
-             -IW - SKIN, IW + SKIN, well_plaster_m)
+ce = prism_x(
+    "ceiling",
+    [
+        (WALL_T, OH),
+        (Y1, OH),
+        (Y_END + SKIN, ceiling_z(Y_END + SKIN)),
+        (Y_END + SKIN, ceiling_z(Y_END + SKIN) + SKIN),
+        (Y1, OH + SKIN),
+        (WALL_T, OH + SKIN),
+    ],
+    -IW - SKIN,
+    IW + SKIN,
+    well_plaster_m,
+)
 piece(ce, "plaster")
 outer_faces_void(ce, lambda c, n: n.z > 0.3 or abs(n.x) > 0.9 or n.y > 0.9)
 
 # a handrail on the right wall, on two brackets
 RAIL_H = 0.85
 rx = IW - 0.07
-if UP:      # rising until it nearly meets the ceiling
+if UP:  # rising until it nearly meets the ceiling
     rail_z = lambda y: RAIL_H + SLOPE * (y - Y1)
     y_hi = Y1 + (OH - 0.12 - RAIL_H) / SLOPE
     rail_pts = [(rx, y, rail_z(y)) for y in (WALL_T + 0.1, y_hi)]
@@ -344,7 +388,7 @@ else:
     rail_pts.append((rx, Y_END - 0.08, rail_pts[-1][2]))
 rail = kit.tube("rail", rail_pts, 0.024, well_wood_m, segments=16)
 piece(rail, "wood")
-for y in ((Y1 + 0.35, Y1 + 1.0) if UP else (Y1 + 0.35, Y1 + RUN * (N - 2))):
+for y in (Y1 + 0.35, Y1 + 1.0) if UP else (Y1 + 0.35, Y1 + RUN * (N - 2)):
     z = rail_z(y) - 0.03
     br = kit.cylinder(f"bracket{y:.2f}", 0.008, 0.07, (IW - 0.035, y, z), well_wood_m, segments=8, axis="X")
     piece(br, "wood")

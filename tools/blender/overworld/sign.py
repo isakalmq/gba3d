@@ -58,24 +58,24 @@ kit.reset()
 out, blend = kit.cli(kit.OVERWORLD_OUT)
 
 # -- dimensions ---------------------------------------------------------------------------
-LEAN = math.radians(20)     # the board leans back this much above the legs
-Z_KNEE = 0.30               # where the legs end and the board starts
-TOP = 0.95                  # top of the cap rail
-T = 0.07                    # depth of the navy frame
-W = 0.40                    # half the frame's width
-LEG = 0.15                  # width of a leg / side of the frame (the sprite's 3 px)
-CLAD = 0.012                # thickness of the lavender cladding
-EDGE = 0.025                # navy left showing outside the cladding
-OUTLINE = 0.03              # navy left showing round the panel (the window's outline)
-CAP_H = 0.035               # height of the cap rail
-CAP_FRONT = -0.016          # its front: over the moulding below it, like a cornice
-LIP = (0.032, 0.038)        # the highlight moulding under the cap: how far it stands out, how tall
-Y_KNEE = -0.145             # front of the legs (the board leans back from here)
+LEAN = math.radians(20)  # the board leans back this much above the legs
+Z_KNEE = 0.30  # where the legs end and the board starts
+TOP = 0.95  # top of the cap rail
+T = 0.07  # depth of the navy frame
+W = 0.40  # half the frame's width
+LEG = 0.15  # width of a leg / side of the frame (the sprite's 3 px)
+CLAD = 0.012  # thickness of the lavender cladding
+EDGE = 0.025  # navy left showing outside the cladding
+OUTLINE = 0.03  # navy left showing round the panel (the window's outline)
+CAP_H = 0.035  # height of the cap rail
+CAP_FRONT = -0.016  # its front: over the moulding below it, like a cornice
+LIP = (0.032, 0.038)  # the highlight moulding under the cap: how far it stands out, how tall
+Y_KNEE = -0.145  # front of the legs (the board leans back from here)
 
-WIN = W - LEG + OUTLINE     # half width of the window in the cladding (0.28)
-L = (TOP - Z_KNEE + CAP_FRONT * math.sin(LEAN)) / math.cos(LEAN) - CAP_H   # board length along its face
-V_WIN = L - 0.085           # top of the window
-PANEL = (W - LEG, 0.05, V_WIN - OUTLINE)    # half width, bottom, top of the panel
+WIN = W - LEG + OUTLINE  # half width of the window in the cladding (0.28)
+L = (TOP - Z_KNEE + CAP_FRONT * math.sin(LEAN)) / math.cos(LEAN) - CAP_H  # board length along its face
+V_WIN = L - 0.085  # top of the window
+PANEL = (W - LEG, 0.05, V_WIN - OUTLINE)  # half width, bottom, top of the panel
 
 # -- materials: the sprite's palette --------------------------------------------------------
 navy = kit.material("sign_navy", "#424a6b", rough=0.4)
@@ -130,8 +130,9 @@ def area(pts):
 def slab(name, outline, d0, d1, mat, bevel=0.0, segments=2):
     """An outline (drawn on the board's face, x across, z up) extruded from depth d0 to d1."""
     assert area(outline) > 0, name
-    ob = kit.extrude(name, outline, d1 - d0, plane="XZ", loc=(0, (d0 + d1) / 2, 0), mat=mat,
-                     bevel=bevel, segments=segments)
+    ob = kit.extrude(
+        name, outline, d1 - d0, plane="XZ", loc=(0, (d0 + d1) / 2, 0), mat=mat, bevel=bevel, segments=segments
+    )
     return board(ob)
 
 
@@ -140,27 +141,52 @@ parts = []
 # -- navy frame: two sides that are the legs and, bent back at the knee, the board's sides ---
 t2 = math.tan(LEAN / 2)
 top_f = (Y_KNEE + L * math.sin(LEAN), Z_KNEE + L * math.cos(LEAN))
-side = [(Y_KNEE, 0.0), (Y_KNEE + T, 0.0), (Y_KNEE + T, Z_KNEE - T * t2),
-        (top_f[0] + T * math.cos(LEAN), top_f[1] - T * math.sin(LEAN)), top_f, (Y_KNEE, Z_KNEE)]
+side = [
+    (Y_KNEE, 0.0),
+    (Y_KNEE + T, 0.0),
+    (Y_KNEE + T, Z_KNEE - T * t2),
+    (top_f[0] + T * math.cos(LEAN), top_f[1] - T * math.sin(LEAN)),
+    top_f,
+    (Y_KNEE, Z_KNEE),
+]
 for sx in (-1, 1):
     x0, x1 = sorted((sx * (W - LEG), sx * W))
     parts.append(across("frame_side", side, x0, x1, navy, bevel=0.008))
 # the board between the sides: its front shows as the outline round the panel and the
 # navy band along the bottom; its back is the sign's plain back
-parts.append(board(kit.box_minmax("frame_board", (-(W - LEG) - 0.006, 0, 0), (W - LEG + 0.006, T, L),
-                                  navy, bevel=0.005, segments=2)))
+parts.append(
+    board(
+        kit.box_minmax(
+            "frame_board", (-(W - LEG) - 0.006, 0, 0), (W - LEG + 0.006, T, L), navy, bevel=0.005, segments=2
+        )
+    )
+)
 # feet: small navy pads the legs stand on
 for sx in (-1, 1):
     x0, x1 = sorted((sx * (W - LEG - 0.008), sx * (W + 0.008)))
-    parts.append(kit.box_minmax("foot", (x0, Y_KNEE - 0.022, 0), (x1, Y_KNEE + T + 0.014, 0.024),
-                                navy, bevel=0.008, segments=1))
+    parts.append(
+        kit.box_minmax("foot", (x0, Y_KNEE - 0.022, 0), (x1, Y_KNEE + T + 0.014, 0.024), navy, bevel=0.008, segments=1)
+    )
 
 # -- grey: the cap rail on top, and the plate set back between the legs -----------------------
-parts.append(board(kit.box_minmax("cap", (-W - 0.01, CAP_FRONT, L - 0.002), (W + 0.01, T + 0.01, L + CAP_H),
-                                  grey, bevel=0.01, segments=2)))
+parts.append(
+    board(
+        kit.box_minmax(
+            "cap", (-W - 0.01, CAP_FRONT, L - 0.002), (W + 0.01, T + 0.01, L + CAP_H), grey, bevel=0.01, segments=2
+        )
+    )
+)
 z_plate = Z_KNEE - 0.003
-parts.append(kit.box_minmax("plate", (-(W - LEG) - 0.01, Y_KNEE + 0.02, 0.0),
-                            (W - LEG + 0.01, Y_KNEE + 0.04, z_plate), grey, bevel=0.004, segments=1))
+parts.append(
+    kit.box_minmax(
+        "plate",
+        (-(W - LEG) - 0.01, Y_KNEE + 0.02, 0.0),
+        (W - LEG + 0.01, Y_KNEE + 0.04, z_plate),
+        grey,
+        bevel=0.004,
+        segments=1,
+    )
+)
 
 # -- lavender cladding: a gate-shaped plate with an arch-topped window, and on the legs ------
 WC = W - EDGE
@@ -170,19 +196,22 @@ parts.append(slab("cladding", clad, -CLAD, 0.0, lavender, bevel=0.004, segments=
 # the sprite's white line under the grey top: a moulding along the top of the cladding whose
 # face slopes back 40 degrees from the board's, so it faces World3D's camera and sun (about
 # 60 degrees up) and catches the light; it renders much lighter than the face below
-lip = [(-LIP[0], L - LIP[1]), (0.0, L - LIP[1]), (0.0, L + 0.004), (-0.006, L + 0.004),
-       (-LIP[0], L - LIP[1] + 0.008)]          # its top tucks into the cap
+lip = [
+    (-LIP[0], L - LIP[1]),
+    (0.0, L - LIP[1]),
+    (0.0, L + 0.004),
+    (-0.006, L + 0.004),
+    (-LIP[0], L - LIP[1] + 0.008),
+]  # its top tucks into the cap
 parts.append(board(across("lip", lip, -WC, WC, lavender, bevel=0.003, segments=1)))
 for sx in (-1, 1):
     x0, x1 = sorted((sx * WIN, sx * WC))
-    parts.append(kit.box_minmax("leg_clad", (x0, Y_KNEE - CLAD, 0.024), (x1, Y_KNEE, Z_KNEE + 0.004),
-                                lavender))
+    parts.append(kit.box_minmax("leg_clad", (x0, Y_KNEE - CLAD, 0.024), (x1, Y_KNEE, Z_KNEE + 0.004), lavender))
 
 # -- the panel, a little behind the cladding so the navy shows round it ------------------------
 PW, P0, P1 = PANEL
-parts.append(slab("panel", arch_rect(PW, P0, P1, 0.08, 0.1, seg=5), -CLAD / 2, 0.0, lavender,
-                  bevel=0.003, segments=1))
-FACE = -CLAD / 2            # depth of the panel's face
+parts.append(slab("panel", arch_rect(PW, P0, P1, 0.08, 0.1, seg=5), -CLAD / 2, 0.0, lavender, bevel=0.003, segments=1))
+FACE = -CLAD / 2  # depth of the panel's face
 
 # rows of the sprite's field (rows 4..11) on the panel, from the top
 ROW = (P1 - P0) / 8
@@ -200,8 +229,7 @@ E_BASE, E_TOP = row(7)[0] + 0.006, row(5)[1] - 0.004
 outer = arch_rect(0.195, E_BASE, E_TOP, 0.085, 0.085, seg=5)
 inner = arch_rect(0.145, E_BASE, E_TOP - 0.056, 0.045, 0.05, seg=4)
 # raised enough that its upper edges catch the sun, as the sprite's light-blue shoulders
-parts.append(slab("emblem", band(outer, inner), FACE - 0.016, FACE + 0.002, blue, bevel=0.005,
-                  segments=1))
+parts.append(slab("emblem", band(outer, inner), FACE - 0.016, FACE + 0.002, blue, bevel=0.005, segments=1))
 mb, mt = E_BASE, E_BASE + 0.04
 for x0, x1 in ((-0.098, -0.052), (0.0, 0.098)):
     parts.append(board(kit.box_minmax("mark", (x0, FACE - 0.007, mb), (x1, FACE + 0.002, mt), blue)))
@@ -210,11 +238,22 @@ for x0, x1 in ((-0.098, -0.052), (0.0, 0.098)):
 wb, wt = row(9)
 wm = (wb + wt) / 2
 GAP = 0.008
-for x0, x1, m in ((-0.20, -0.10, red), (-0.10, -0.05, orange), (-0.05, 0.0, red),
-                  (0.0, 0.05, orange), (0.05, 0.15, red), (0.15, 0.20, orange)):
-    parts.append(board(kit.box_minmax("dash", (x0 + GAP / 2, FACE - 0.007, wm - 0.027),
-                                      (x1 - GAP / 2, FACE + 0.002, wm + 0.027), m)))
+for x0, x1, m in (
+    (-0.20, -0.10, red),
+    (-0.10, -0.05, orange),
+    (-0.05, 0.0, red),
+    (0.0, 0.05, orange),
+    (0.05, 0.15, red),
+    (0.15, 0.20, orange),
+):
+    parts.append(
+        board(
+            kit.box_minmax(
+                "dash", (x0 + GAP / 2, FACE - 0.007, wm - 0.027), (x1 - GAP / 2, FACE + 0.002, wm + 0.027), m
+            )
+        )
+    )
 
 sign = kit.join(parts, "sign")
-kit.apply_transforms(sign)          # the join keeps the first part's turn; bake it into the mesh
+kit.apply_transforms(sign)  # the join keeps the first part's turn; bake it into the mesh
 kit.export([sign], "sign", out, blend)

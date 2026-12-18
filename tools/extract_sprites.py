@@ -20,6 +20,7 @@ both rivals are written; the player sheets are added too.
 The output is Nintendo artwork taken from the decomp: keep it out of the repository
 (build/ is ignored).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -31,11 +32,12 @@ from pathlib import Path
 from PIL import Image
 
 # Not characters, though they are object events.
-SKIP = re.compile(r"TRUCK|ITEM_BALL|DOLL|CUSHION|BERRY_TREE|BREAKABLE_ROCK|PUSHABLE_BOULDER"
-                  r"|CUTTABLE_TREE|MART_EMPLOYEE_NONE|BIRTH_ISLAND|STONE|BALL|SIGN")
+SKIP = re.compile(
+    r"TRUCK|ITEM_BALL|DOLL|CUSHION|BERRY_TREE|BREAKABLE_ROCK|PUSHABLE_BOULDER"
+    r"|CUTTABLE_TREE|MART_EMPLOYEE_NONE|BIRTH_ISLAND|STONE|BALL|SIGN"
+)
 # VAR gfx resolved by scripts at run time; on Littleroot maps VAR_0 is the rival.
-VAR_GFX = {"OBJ_EVENT_GFX_VAR_0": ["OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL",
-                                   "OBJ_EVENT_GFX_RIVAL_MAY_NORMAL"]}
+VAR_GFX = {"OBJ_EVENT_GFX_VAR_0": ["OBJ_EVENT_GFX_RIVAL_BRENDAN_NORMAL", "OBJ_EVENT_GFX_RIVAL_MAY_NORMAL"]}
 EXTRA = ["OBJ_EVENT_GFX_BRENDAN_NORMAL", "OBJ_EVENT_GFX_MAY_NORMAL"]
 
 
@@ -46,8 +48,8 @@ def read(root: Path, rel: str) -> str:
 def load_pal(path: Path) -> list[tuple[int, int, int]]:
     lines = path.read_text().split()
     n = int(lines[2])
-    nums = list(map(int, lines[3:3 + 3 * n]))
-    return [tuple(nums[i:i + 3]) for i in range(0, 3 * n, 3)]
+    nums = list(map(int, lines[3 : 3 + 3 * n]))
+    return [tuple(nums[i : i + 3]) for i in range(0, 3 * n, 3)]
 
 
 class Decomp:
@@ -56,16 +58,23 @@ class Decomp:
         ptrs = read(root, "src/data/object_events/object_event_graphics_info_pointers.h")
         self.info_of = dict(re.findall(r"\[(OBJ_EVENT_GFX_\w+)\]\s*=\s*&(\w+)", ptrs))
         info = read(root, "src/data/object_events/object_event_graphics_info.h")
-        self.infos = {m.group(1): m.group(2) for m in
-                      re.finditer(r"(gObjectEventGraphicsInfo_\w+)\s*=\s*\{(.*?)\};", info, re.S)}
-        self.pic_tables = {m.group(1): m.group(2) for m in re.finditer(
-            r"(sPicTable_\w+)\[\]\s*=\s*\{(.*?)\};",
-            read(root, "src/data/object_events/object_event_pic_tables.h"), re.S)}
+        self.infos = {
+            m.group(1): m.group(2) for m in re.finditer(r"(gObjectEventGraphicsInfo_\w+)\s*=\s*\{(.*?)\};", info, re.S)
+        }
+        self.pic_tables = {
+            m.group(1): m.group(2)
+            for m in re.finditer(
+                r"(sPicTable_\w+)\[\]\s*=\s*\{(.*?)\};",
+                read(root, "src/data/object_events/object_event_pic_tables.h"),
+                re.S,
+            )
+        }
         gfx = read(root, "src/data/object_events/object_event_graphics.h")
         self.files = dict(re.findall(r"(gObjectEvent(?:Pic|Pal)_\w+)\[\]\s*=\s*\w+\(\"([^\"]+)\"", gfx))
         mov = read(root, "src/event_object_movement.c")
-        self.pal_of_tag = {tag: sym for sym, tag in
-                           re.findall(r"\{(gObjectEventPal_\w+),\s*(OBJ_EVENT_PAL_TAG_\w+)\}", mov)}
+        self.pal_of_tag = {
+            tag: sym for sym, tag in re.findall(r"\{(gObjectEventPal_\w+),\s*(OBJ_EVENT_PAL_TAG_\w+)\}", mov)
+        }
 
     def field(self, body: str, name: str) -> str:
         return re.search(rf"\.{name}\s*=\s*([^,]+),", body).group(1).strip()
@@ -77,9 +86,14 @@ class Decomp:
         pal_path = self.files[self.pal_of_tag[self.field(body, "paletteTag")]]
         table = self.pic_tables[self.field(body, "images")]
         frames = re.findall(r"overworld_frame\((\w+),\s*\d+,\s*\d+,\s*(\d+)\)", table)
-        return {"gfx": gfx_id, "info": info_name, "pal": pal_path,
-                "width": width, "height": height,
-                "frames": [{"png": self.files[p], "index": int(i)} for p, i in frames]}
+        return {
+            "gfx": gfx_id,
+            "info": info_name,
+            "pal": pal_path,
+            "width": width,
+            "height": height,
+            "frames": [{"png": self.files[p], "index": int(i)} for p, i in frames],
+        }
 
 
 # A standard overworld pic table holds 9 frames per gait: face down, up, left, then two
@@ -160,17 +174,18 @@ def main() -> None:
         name = gid.removeprefix("OBJ_EVENT_GFX_").lower()
         img = render(root, s)
         img.save(args.out / f"{name}.png")
-        s.update(name=name, file=f"{name}.png", maps=maps,
-                 sheet_size=list(img.size), frame_count=len(s["frames"]))
+        s.update(name=name, file=f"{name}.png", maps=maps, sheet_size=list(img.size), frame_count=len(s["frames"]))
         index.append(s)
-        print(f"{name:28} {img.size[0]:3}x{img.size[1]:<3} ({s['grid']['columns']}x{s['grid']['rows']}) {s['frame_count']:2} frames  {', '.join(sorted({f['png'].rsplit('/', 1)[1] for f in s['frames']}))}")
+        print(
+            f"{name:28} {img.size[0]:3}x{img.size[1]:<3} ({s['grid']['columns']}x{s['grid']['rows']}) {s['frame_count']:2} frames  {', '.join(sorted({f['png'].rsplit('/', 1)[1] for f in s['frames']}))}"
+        )
     (args.out / "sheets.json").write_text(json.dumps(index, indent=2) + "\n")
 
     # One overview: every sheet stacked, scaled 4x, for eyeballing.
     scale, gap = 4, 4
     per_row = 5
     cw = max(s["sheet_size"][0] for s in index) + gap
-    rows = [index[i:i + per_row] for i in range(0, len(index), per_row)]
+    rows = [index[i : i + per_row] for i in range(0, len(index), per_row)]
     heights = [max(s["sheet_size"][1] for s in r) + gap for r in rows]
     w, h = cw * per_row, sum(heights)
     ov = Image.new("RGBA", (w, h), (0, 0, 0, 0))

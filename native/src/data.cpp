@@ -28,8 +28,10 @@ Data Data::parse(std::string_view text) {
     for (auto& v : root.at("encounter_behaviors")) d.encounter.insert(v.get<int>());
     for (auto& [name, v] : root.at("object_gfx").items()) d.gfx_names.try_emplace(v.get<int>(), name);
     for (auto& [name, v] : root.at("movement_actions").items()) d.movement_actions[name] = v.get<int>();
-    const std::pair<const char*, Dir> jumps[] = {
-        {"JUMP_2_DOWN", Dir::South}, {"JUMP_2_UP", Dir::North}, {"JUMP_2_LEFT", Dir::West}, {"JUMP_2_RIGHT", Dir::East}};
+    const std::pair<const char*, Dir> jumps[] = {{"JUMP_2_DOWN", Dir::South},
+                                                 {"JUMP_2_UP", Dir::North},
+                                                 {"JUMP_2_LEFT", Dir::West},
+                                                 {"JUMP_2_RIGHT", Dir::East}};
     for (auto& [name, dir] : jumps) d.ledge_jumps[d.movement_actions.at(name)] = dir;
     for (auto& [id, frames] : root.at("step_frames").items()) d.step_frames[std::stoi(id)] = frames.get<int>();
     for (auto& [key, v] : root.at("maps").items()) {
@@ -37,7 +39,8 @@ Data Data::parse(std::string_view text) {
         if (dot == std::string::npos) throw std::runtime_error("bad map key " + key);
         d.maps[{std::stoi(key.substr(0, dot)), std::stoi(key.substr(dot + 1))}] = v.get<std::string>();
     }
-    for (auto& [key, v] : root.at("charmap").items()) d.charset.chars[std::stoi(key, nullptr, 16)] = v.get<std::string>();
+    for (auto& [key, v] : root.at("charmap").items())
+        d.charset.chars[std::stoi(key, nullptr, 16)] = v.get<std::string>();
     for (auto& [key, v] : root.at("keypad_icons").items())
         d.charset.keypad_icons[std::stoi(key, nullptr, 16)] = v.get<std::string>();
     for (auto& v : root.at("start_menu_actions")) d.start_menu_actions.push_back(v.get<std::string>());
@@ -59,14 +62,17 @@ Data Data::parse(std::string_view text) {
         if (auto it = map.find(name); it != map.end()) field = it->second;
         else missing += std::string(missing.empty() ? "" : ", ") + kind + " " + name;
     };
-#define EMERALD_RESOLVE(name) need(d.sym, #name, d.symbols.name, "symbol"); d.sizes.name = d.sym_sizes[#name];
+#define EMERALD_RESOLVE(name)                     \
+    need(d.sym, #name, d.symbols.name, "symbol"); \
+    d.sizes.name = d.sym_sizes[#name];
     EMERALD_SYMBOLS(EMERALD_RESOLVE)
 #undef EMERALD_RESOLVE
 #define EMERALD_RESOLVE(name) need(d.constants, #name, d.consts.name, "constant");
     EMERALD_CONSTANTS(EMERALD_RESOLVE)
 #undef EMERALD_RESOLVE
     for (const char* label : {"player", "badges", "pokedex", "time"})
-        if (!d.save_info_labels.contains(label)) missing += std::string(missing.empty() ? "" : ", ") + "save info label " + label;
+        if (!d.save_info_labels.contains(label))
+            missing += std::string(missing.empty() ? "" : ", ") + "save info label " + label;
     if (!missing.empty()) throw std::runtime_error("game data for " + d.game_code + " lacks " + missing);
     return d;
 }

@@ -285,7 +285,9 @@ def main():
             print(f"  [{rule}] {RULES[rule].agents_md}")
             print(f"  Fix: {RULES[rule].fix}")
     if errors:
-        print(f"\ncheck_rules: {len(errors)} problem(s). The rules are in AGENTS.md; `tools/check_rules.py --list` explains each.")
+        print(
+            f"\ncheck_rules: {len(errors)} problem(s). The rules are in AGENTS.md; `tools/check_rules.py --list` explains each."
+        )
         return 1
     print(f"check_rules: all {len(RULES)} rules pass" + (f" ({len(warnings)} warning(s))" if warnings else ""))
     return 0

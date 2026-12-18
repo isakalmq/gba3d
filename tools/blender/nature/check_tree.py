@@ -26,10 +26,10 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-CAMERA_PITCH = 60.0      # degrees below the horizon, as World3D.CameraPitchDeg
+CAMERA_PITCH = 60.0  # degrees below the horizon, as World3D.CameraPitchDeg
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "..", "..", "godot", "assets", "nature")
-ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ARGS = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 GLBS = [os.path.abspath(a) for a in ARGS] or [os.path.join(ASSETS, n) for n in ("tree.glb", "tree_b.glb")]
 
 
@@ -48,11 +48,14 @@ def check(glb):
     seen = []
     for az in (-30, 0, 30):
         a = math.radians(az)
-        out = Vector((math.sin(a), -math.cos(a), 0))               # towards the camera, turned by az
-        candidates = [p for p in bark
-                      if math.hypot(p.center.x, p.center.y) > 1e-6
-                      and Vector((p.center.x, p.center.y, 0)).normalized().dot(out) > 0.985
-                      and p.normal.dot(out) > 0.3]
+        out = Vector((math.sin(a), -math.cos(a), 0))  # towards the camera, turned by az
+        candidates = [
+            p
+            for p in bark
+            if math.hypot(p.center.x, p.center.y) > 1e-6
+            and Vector((p.center.x, p.center.y, 0)).normalized().dot(out) > 0.985
+            and p.normal.dot(out) > 0.3
+        ]
         free = 0.0
         for k in range(1, 40):
             h = 0.05 * k
@@ -63,8 +66,10 @@ def check(glb):
             free = h
         seen.append(free)
     height = max(v.co.z for v in me.vertices)
-    print(f"tree {height:.2f} tall; trunk visible from the ground up to "
-          f"{seen[0]:.2f} / {seen[1]:.2f} / {seen[2]:.2f} at -30 / 0 / +30 degrees ({CAMERA_PITCH:.0f} degree camera)")
+    print(
+        f"tree {height:.2f} tall; trunk visible from the ground up to "
+        f"{seen[0]:.2f} / {seen[1]:.2f} / {seen[2]:.2f} at -30 / 0 / +30 degrees ({CAMERA_PITCH:.0f} degree camera)"
+    )
 
     # -- gaps in the canopy ---------------------------------------------------------------
     n = 90
@@ -76,12 +81,12 @@ def check(glb):
             to_cam = Vector((math.sin(a) * math.cos(p), -math.cos(a) * math.cos(p), math.sin(p)))
             u = to_cam.cross(Vector((0, 0, 1))).normalized()
             v = to_cam.cross(u).normalized()
-            cell = [[None] * n for _ in range(n)]        # what each ray hits first: material or None
+            cell = [[None] * n for _ in range(n)]  # what each ray hits first: material or None
             for yi, j in enumerate(span):
                 for xi, i in enumerate(span):
                     h = bvh.ray_cast(Vector((0, 0, 1.9)) + u * i + v * j + to_cam * 6, -to_cam)
                     cell[yi][xi] = mat[me.polygons[h[2]].material_index] if h[0] is not None else None
-            outside = set()                              # empty cells connected to the border: the sky around the tree
+            outside = set()  # empty cells connected to the border: the sky around the tree
             todo = [(y, x) for y in range(n) for x in range(n) if y in (0, n - 1) or x in (0, n - 1)]
             while todo:
                 y, x = todo.pop()
@@ -98,8 +103,10 @@ def check(glb):
                     elif c is None and (y, x) not in outside:
                         canopy_n += 1
                         through_n += 1
-    print(f"gaps in the canopy: the core shows in {100 * core_n / canopy_n:.1f}% of it, "
-          f"you see through it in {100 * through_n / canopy_n:.1f}%")
+    print(
+        f"gaps in the canopy: the core shows in {100 * core_n / canopy_n:.1f}% of it, "
+        f"you see through it in {100 * through_n / canopy_n:.1f}%"
+    )
 
     # -- leaves cutting through each other ------------------------------------------------
     leaf_polys = [p for p in me.polygons if mat[p.material_index] == "leaf"]
@@ -111,13 +118,16 @@ def check(glb):
             a = parent[a]
         return a
 
-    for p in leaf_polys:                                       # a leaf = a connected set of triangles
+    for p in leaf_polys:  # a leaf = a connected set of triangles
         vs = list(p.vertices)
         for v in vs[1:]:
             parent[find(v)] = find(vs[0])
     leaf_of = {p.index: find(p.vertices[0]) for p in leaf_polys}
-    pairs = {tuple(sorted((leaf_of[a], leaf_of[b]))) for a, b in bvh.overlap(bvh)
-             if a in leaf_of and b in leaf_of and leaf_of[a] != leaf_of[b]}
+    pairs = {
+        tuple(sorted((leaf_of[a], leaf_of[b])))
+        for a, b in bvh.overlap(bvh)
+        if a in leaf_of and b in leaf_of and leaf_of[a] != leaf_of[b]
+    }
     print(f"{len(set(leaf_of.values()))} leaves; {len(pairs)} pairs of leaves cut through each other")
 
 

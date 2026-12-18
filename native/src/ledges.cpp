@@ -61,7 +61,8 @@ std::vector<MapFeature> find(const MapGrid& g) {
             int beh = g.behavior_at(bx, by);
             TileClass cls = tiles.of_behavior(beh);
             if (cls == TileClass::Ledge) pieces[{bx, by}] = {LedgeShape::Straight, tiles.ledge_facing(beh)};
-            else if (cls == TileClass::LedgeCorner) pieces[{bx, by}] = {LedgeShape::OuterCorner, tiles.ledge_facing(beh)};
+            else if (cls == TileClass::LedgeCorner)
+                pieces[{bx, by}] = {LedgeShape::OuterCorner, tiles.ledge_facing(beh)};
         }
 
     // 2. corners with no ledge behavior: a blocked tile two ridges run into at a right angle
@@ -107,9 +108,8 @@ std::vector<MapFeature> find(const MapGrid& g) {
         }
         out.push_back({FeatureKind::Ledge, bx - g.offset, by - g.offset, f, shape});
     }
-    std::sort(out.begin(), out.end(), [](const MapFeature& a, const MapFeature& b) {
-        return a.y != b.y ? a.y < b.y : a.x < b.x;
-    });
+    std::sort(out.begin(), out.end(),
+              [](const MapFeature& a, const MapFeature& b) { return a.y != b.y ? a.y < b.y : a.x < b.x; });
     return out;
 }
 

@@ -25,8 +25,8 @@ import numpy as np  # noqa: E402
 
 import kit  # noqa: E402
 
-W, H = 1.0, 0.66          # outer size of the frame (the sprite's 15:10)
-BAND = 0.126              # frame width all round: leaves an 11:6 opening, as in the sprite
+W, H = 1.0, 0.66  # outer size of the frame (the sprite's 15:10)
+BAND = 0.126  # frame width all round: leaves an 11:6 opening, as in the sprite
 CENTRE_Z = 1.6
 NAVY, BLUE = "#52526b", "#6b94c6"
 
@@ -53,7 +53,7 @@ PROFILE = [
     (BAND, 0.010, "blue"),
 ]
 DEPTH = max(h for _, h, _ in PROFILE)
-CORNER_R = 0.016          # the outer corners are softly rounded (the sprite's grey corner pixels)
+CORNER_R = 0.016  # the outer corners are softly rounded (the sprite's grey corner pixels)
 CORNER_SEGS = 4
 
 
@@ -123,10 +123,12 @@ def frame_uvs(ob, art_face, scale=0.6):
 
 def main():
     kit.reset()
-    navy = kit.material("frame_navy", tex="picture_wood.jpg", tint=tint_for(NAVY, "picture_wood.jpg"),
-                        bump=1.2, rough=0.38)
-    blue = kit.material("frame_blue", tex="picture_wood.jpg", tint=tint_for(BLUE, "picture_wood.jpg"),
-                        bump=0.8, rough=0.42)
+    navy = kit.material(
+        "frame_navy", tex="picture_wood.jpg", tint=tint_for(NAVY, "picture_wood.jpg"), bump=1.2, rough=0.38
+    )
+    blue = kit.material(
+        "frame_blue", tex="picture_wood.jpg", tint=tint_for(BLUE, "picture_wood.jpg"), bump=0.8, rough=0.42
+    )
     # satin varnish: a glassy gloss would mirror the room and darken the picture from the
     # game camera, which looks down on it
     art = kit.material("painting", tex="picture_art.jpg", rough=0.55)

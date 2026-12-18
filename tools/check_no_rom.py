@@ -9,6 +9,7 @@ archives. A file fails when it is a known ROM (by SHA-1), or when it contains a 
 header of a game in native/data (title and game code, as at 0xA0 in the ROM), which any copy
 of the ROM, raw or stored inside a .pck or a zip, carries. Zips are searched member by member.
 """
+
 import hashlib
 import io
 import sys

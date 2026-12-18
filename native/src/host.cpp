@@ -39,7 +39,8 @@ bool Host::refresh(bool continued) {
         snapshot_ = std::move(held);
         return true;
     }
-    auto snap = std::make_shared<const Snapshot>(read_snapshot(core_, data_, core_.frame(), continued ? snapshot_.get() : nullptr));
+    auto snap = std::make_shared<const Snapshot>(
+        read_snapshot(core_, data_, core_.frame(), continued ? snapshot_.get() : nullptr));
     // Whenever the map is loaded, not only when the player can act: after a warp the new map
     // fades in and the player walks out of the door with controls locked (TRANSITION), and the
     // views must already show the new map then.

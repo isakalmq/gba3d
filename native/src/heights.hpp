@@ -42,8 +42,8 @@ struct TerrainStyle {
 struct GroundClass {
     std::string name;
     Colour colour;
-    bool fill_last = false;   // only fills ground the others can't reach (water: a tree by a pond stands on the grass)
-    bool unknown = false;     // not ground ("covered", "none"): filled in like a quarter with no class
+    bool fill_last = false; // only fills ground the others can't reach (water: a tree by a pond stands on the grass)
+    bool unknown = false; // not ground ("covered", "none"): filled in like a quarter with no class
 };
 
 /// How the views draw a ground class (native/data/ground_looks.json, for any game): how much
@@ -73,19 +73,19 @@ enum RockBits : uint8_t { RockEdgeN = 1, RockEdgeE = 2, RockEdgeS = 4, RockEdgeW
 
 struct MapHeights {
     struct Connection {
-        Dir direction = Dir::None;   // where the other map lies: South for the game's "down"
-        int offset = 0;              // where it starts along the shared edge, in this map's tiles
+        Dir direction = Dir::None; // where the other map lies: South for the game's "down"
+        int offset = 0; // where it starts along the shared edge, in this map's tiles
         std::string map;
-        int shift = 0;               // half-steps to add to its heights to see them from this map
+        int shift = 0; // half-steps to add to its heights to see them from this map
     };
     int width = 0, height = 0;
-    std::vector<uint8_t> heights;    // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
-    std::vector<uint8_t> styles;     // row-major, an index into Heights::styles
-    std::vector<uint8_t> ground;     // row-major, an index into ground_colours
+    std::vector<uint8_t> heights; // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
+    std::vector<uint8_t> styles; // row-major, an index into Heights::styles
+    std::vector<uint8_t> ground; // row-major, an index into ground_colours
     /// Row-major, bits of RockBits for each tile of a rock standing in the sea (the game gives
     /// some of its pieces water's behaviour; it is rock all the same). Empty on a map with none.
     std::vector<uint8_t> rocks;
-    std::vector<uint8_t> rock_water;   // measured water plane, in local half-steps
+    std::vector<uint8_t> rock_water; // measured water plane, in local half-steps
     /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a
     /// tree's or a flower's tile takes the ground's around it).
     std::vector<Colour> ground_colours;
@@ -113,8 +113,8 @@ public:
 
     std::string game_code;
     std::vector<TerrainStyle> styles;
-    std::vector<GroundClass> ground_classes;   // (tools/heights/grounds.py)
-    std::map<std::string, MapHeights> maps;   // by map name, as Data::maps names them
+    std::vector<GroundClass> ground_classes; // (tools/heights/grounds.py)
+    std::map<std::string, MapHeights> maps; // by map name, as Data::maps names them
 
     const MapHeights* map(const std::string& name) const;
 
@@ -148,4 +148,4 @@ private:
     std::optional<Resolved> resolve(const MapHeights& map, int x, int y, int hops) const;
 };
 
-}  // namespace emerald
+} // namespace emerald

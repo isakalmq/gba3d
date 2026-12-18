@@ -47,7 +47,8 @@ std::optional<CharacterLooks> CharacterLooks::parse(const std::string& text, std
                 auto s = v.get<std::string>();
                 auto named = palette.find(s);
                 auto c = named != palette.end() ? std::optional(named->second) : hex(s);
-                if (!c) return error = gfx + ": colour " + material + " is neither hex nor in the palette", std::nullopt;
+                if (!c)
+                    return error = gfx + ": colour " + material + " is neither hex nor in the palette", std::nullopt;
                 look.colours[material] = *c;
             }
         if (auto h = l.find("height"); h != l.end() && h->is_number()) look.height = h->get<float>();
@@ -56,7 +57,8 @@ std::optional<CharacterLooks> CharacterLooks::parse(const std::string& text, std
     }
     if (auto p = f.find("player"); p != f.end() && p->is_array())
         for (const auto& v : *p) {
-            if (!v.is_string() || !out.by_gfx_.contains(v.get<std::string>())) return error = "player: not a look", std::nullopt;
+            if (!v.is_string() || !out.by_gfx_.contains(v.get<std::string>()))
+                return error = "player: not a look", std::nullopt;
             out.player_.push_back(v.get<std::string>());
         }
     return out;

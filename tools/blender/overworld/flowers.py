@@ -41,8 +41,8 @@ from mathutils import Matrix, Vector
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
 import kit  # noqa: E402
 
-LEAF = "#398c31"            # the sprite's mid green
-LEAF_YOUNG = "#66af4f"      # between that and the sprite's light #84c663
+LEAF = "#398c31"  # the sprite's mid green
+LEAF_YOUNG = "#66af4f"  # between that and the sprite's light #84c663
 PETAL = "#ffc694"
 CENTRE = "#ce4252"
 
@@ -52,7 +52,7 @@ CENTRE = "#ce4252"
 SPRITE_BLOSSOMS = ((7, 4), (3, 9), (10, 8))
 SPREAD = 1.0
 BLOSSOM_Z = (0.240, 0.228, 0.234)
-BLOSSOM_R = 0.15            # petal tips: 0.30 across
+BLOSSOM_R = 0.15  # petal tips: 0.30 across
 BLOSSOM_TILT = math.radians(18)
 CENTRE_R, CENTRE_H = 0.052, 0.036
 
@@ -64,8 +64,21 @@ def jitter(a):
 
 
 # -- leaves --------------------------------------------------------------------------------
-def leaf(bm, base, yaw, length, width, pitch, bend, side=0.0, roll=0.0, fold=0.3, thick=0.012,
-         stations=(0.14, 0.36, 0.6, 0.82), tip=0.75):
+def leaf(
+    bm,
+    base,
+    yaw,
+    length,
+    width,
+    pitch,
+    bend,
+    side=0.0,
+    roll=0.0,
+    fold=0.3,
+    thick=0.012,
+    stations=(0.14, 0.36, 0.6, 0.82),
+    tip=0.75,
+):
     """A broad leaf as a thin closed solid: its midrib leaves `base` at `pitch` (radians
     above the horizontal, heading `yaw`) and bends down by `bend` and sideways by `side`
     towards the tip. The blade is folded down from the midrib (`fold` x half-width), so it
@@ -89,10 +102,10 @@ def leaf(bm, base, yaw, length, width, pitch, bend, side=0.0, roll=0.0, fold=0.3
 
     # ovate outline: a rounded base, widest 40-50% along
     um = 0.5 / (0.5 + tip)
-    norm = um ** 0.5 * (1 - um) ** tip
+    norm = um**0.5 * (1 - um) ** tip
 
     def half_w(u):
-        return width / 2 * u ** 0.5 * (1 - u) ** tip / norm
+        return width / 2 * u**0.5 * (1 - u) ** tip / norm
 
     v0 = bm.verts.new(pts[0])
     end = bm.verts.new(pts[-1])
@@ -101,11 +114,17 @@ def leaf(bm, base, yaw, length, width, pitch, bend, side=0.0, roll=0.0, fold=0.3
         f, l, n = frame(u)
         w = half_w(u)
         t = thick * (1 - 0.6 * u)
-        secs.append(tuple(bm.verts.new(c + d) for d in (
-            l * w - n * fold * w,           # P: left edge
-            n * t,                          # T: midrib, top
-            -l * w - n * fold * w,          # Q: right edge
-            -n * t * 0.3)))                 # B: midrib, underneath
+        secs.append(
+            tuple(
+                bm.verts.new(c + d)
+                for d in (
+                    l * w - n * fold * w,  # P: left edge
+                    n * t,  # T: midrib, top
+                    -l * w - n * fold * w,  # Q: right edge
+                    -n * t * 0.3,
+                )
+            )
+        )  # B: midrib, underneath
     new = bm.faces.new
     P, T, Q, B = secs[0]
     new((v0, T, P)), new((v0, Q, T)), new((v0, P, B)), new((v0, B, Q))
@@ -122,8 +141,8 @@ def leaf(bm, base, yaw, length, width, pitch, bend, side=0.0, roll=0.0, fold=0.3
 # about 33, 146 and 276 degrees.
 TIERS = (
     (9, 0.35, 0.08, 0.05, 0.43, 0.24, 48, 95, 0.55, False, (0.12, 0.32, 0.54, 0.76, 0.92)),  # skirt, to the grass
-    (6, 0.00, 0.04, 0.14, 0.30, 0.19, 55, 100, 0.6, False, (0.14, 0.36, 0.6, 0.82)),        # the mound's shoulder
-    (3, 0.58, 0.00, 0.17, 0.22, 0.14, 70, 105, 0.75, True, (0.2, 0.5, 0.78)),               # young, between the blossoms
+    (6, 0.00, 0.04, 0.14, 0.30, 0.19, 55, 100, 0.6, False, (0.14, 0.36, 0.6, 0.82)),  # the mound's shoulder
+    (3, 0.58, 0.00, 0.17, 0.22, 0.14, 70, 105, 0.75, True, (0.2, 0.5, 0.78)),  # young, between the blossoms
 )
 
 
@@ -131,19 +150,31 @@ def leaves(bm_outer, bm_young):
     for n, yaw0, r0, z0, length, width, pitch, bend, tip, young, stations in TIERS:
         for i in range(n):
             yaw = 2 * math.pi * i / n + yaw0 + jitter(0.12)
-            leaf(bm_young if young else bm_outer,
-                 (r0 * math.cos(yaw), r0 * math.sin(yaw), z0 + jitter(0.01)), yaw,
-                 length=length * (1 + jitter(0.09)), width=width * (1 + jitter(0.08)),
-                 pitch=math.radians(pitch + jitter(5)), bend=math.radians(bend + jitter(6)),
-                 side=jitter(0.2), roll=jitter(0.15), stations=stations, tip=tip)
+            leaf(
+                bm_young if young else bm_outer,
+                (r0 * math.cos(yaw), r0 * math.sin(yaw), z0 + jitter(0.01)),
+                yaw,
+                length=length * (1 + jitter(0.09)),
+                width=width * (1 + jitter(0.08)),
+                pitch=math.radians(pitch + jitter(5)),
+                bend=math.radians(bend + jitter(6)),
+                side=jitter(0.2),
+                roll=jitter(0.15),
+                stations=stations,
+                tip=tip,
+            )
 
 
 def dome(bm, profile, segments, matrix=Matrix.Identity(4)):
     """Spin (radius, z) points, from the open bottom rim up to the axis, round local Z."""
     rings = []
     for r, z in profile[:-1]:
-        rings.append([bm.verts.new(matrix @ Vector((r * math.cos(a), r * math.sin(a), z)))
-                      for a in (2 * math.pi * k / segments for k in range(segments))])
+        rings.append(
+            [
+                bm.verts.new(matrix @ Vector((r * math.cos(a), r * math.sin(a), z)))
+                for a in (2 * math.pi * k / segments for k in range(segments))
+            ]
+        )
     top = bm.verts.new(matrix @ Vector((0, 0, profile[-1][1])))
     for lo, hi in zip(rings, rings[1:]):
         for k in range(segments):
@@ -158,15 +189,15 @@ def blossom(bm_petal, bm_centre, at, spin, tilt_dir, per=6, cup=0.026, under=0.0
     """Five round petals as one scalloped, cupped disc with a lens-shaped underside, and a
     domed centre, at `at`, turned by `spin` and tilted towards `tilt_dir`."""
     R = BLOSSOM_R
-    c, p = 0.55 * R, 0.45 * R           # petals: circles of radius p, c from the middle
+    c, p = 0.55 * R, 0.45 * R  # petals: circles of radius p, c from the middle
     axis = Vector((0, 0, 1)).cross(Vector((*tilt_dir, 0)))
     m = Matrix.Translation(at) @ (Matrix.Rotation(BLOSSOM_TILT, 4, axis) if axis.length > 1e-6 else Matrix())
     half, rim = [], []
     for k in range(5 * per):
-        d = math.radians(-36 + 72 * (k % per) / per)        # from the petal's middle
+        d = math.radians(-36 + 72 * (k % per) / per)  # from the petal's middle
         a = spin + math.radians(72 * (k // per)) + d
         r = c * math.cos(d) + math.sqrt(max(p * p - (c * math.sin(d)) ** 2, 0.0))
-        g = crease if k % per == 0 else 0.0                # a groove between petals
+        g = crease if k % per == 0 else 0.0  # a groove between petals
         rim.append(bm_petal.verts.new(m @ Vector((r * math.cos(a), r * math.sin(a), cup - 0.6 * g))))
         half.append(bm_petal.verts.new(m @ Vector((0.5 * r * math.cos(a), 0.5 * r * math.sin(a), cup * 0.25 - g))))
     mid = bm_petal.verts.new(m @ Vector((0, 0, 0)))
@@ -179,8 +210,7 @@ def blossom(bm_petal, bm_centre, at, spin, tilt_dir, per=6, cup=0.026, under=0.0
         bm_petal.faces.new((bottom, rim[j], rim[k]))
     # the centre: a dome sitting in the cup
     h = CENTRE_H
-    dome(bm_centre, ((CENTRE_R, -0.003), (CENTRE_R * 0.96, h * 0.45), (CENTRE_R * 0.62, h * 0.86), (0, h)),
-         10, m)
+    dome(bm_centre, ((CENTRE_R, -0.003), (CENTRE_R * 0.96, h * 0.45), (CENTRE_R * 0.62, h * 0.86), (0, h)), 10, m)
 
 
 def blossoms(bm_petal, bm_centre):

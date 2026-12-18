@@ -43,126 +43,125 @@ Snapshot field(uint32_t frame, int x, int y) {
 }  // namespace
 
 TEST_SUITE("client") {
+    TEST_CASE("a step glides over the game's frames") {
+        Presentation pres;
+        pres.reset(field(100, 5, 5));
+        REQUIRE(pres.player());
+        CHECK(pres.player()->at(100) == TileVec(5, 5));
 
-TEST_CASE("a step glides over the game's frames") {
-    Presentation pres;
-    pres.reset(field(100, 5, 5));
-    REQUIRE(pres.player());
-    CHECK(pres.player()->at(100) == TileVec(5, 5));
+        auto s = field(101, 5, 6);
+        s.objects[0].step_frames = 16;   // a walk
+        pres.update(s);
+        const auto& t = *pres.player();
+        CHECK(t.from == TileVec(5, 5));
+        CHECK(t.to == TileVec(5, 6));
+        CHECK(t.duration == 16);
+        CHECK(t.at(101 + 8).y == doctest::Approx(5.5f));
+        CHECK(t.at(101 + 16) == TileVec(5, 6));
+        CHECK(t.at(500) == TileVec(5, 6));
+    }
 
-    auto s = field(101, 5, 6);
-    s.objects[0].step_frames = 16;   // a walk
-    pres.update(s);
-    const auto& t = *pres.player();
-    CHECK(t.from == TileVec(5, 5));
-    CHECK(t.to == TileVec(5, 6));
-    CHECK(t.duration == 16);
-    CHECK(t.at(101 + 8).y == doctest::Approx(5.5f));
-    CHECK(t.at(101 + 16) == TileVec(5, 6));
-    CHECK(t.at(500) == TileVec(5, 6));
-}
+    TEST_CASE("a run takes 8 frames when the game doesn't say") {
+        Presentation pres;
+        pres.reset(field(0, 2, 2));
+        auto s = field(1, 3, 2);
+        s.player->running = true;
+        pres.update(s);
+        CHECK(pres.player()->duration == 8);
+    }
 
-TEST_CASE("a run takes 8 frames when the game doesn't say") {
-    Presentation pres;
-    pres.reset(field(0, 2, 2));
-    auto s = field(1, 3, 2);
-    s.player->running = true;
-    pres.update(s);
-    CHECK(pres.player()->duration == 8);
-}
+    TEST_CASE("a warp snaps instead of gliding") {
+        Presentation pres;
+        pres.reset(field(0, 2, 2));
+        pres.update(field(1, 12, 9));   // more than two tiles at once
+        CHECK(pres.player()->from == TileVec(12, 9));
+        CHECK(pres.player()->at(1) == TileVec(12, 9));
+    }
 
-TEST_CASE("a warp snaps instead of gliding") {
-    Presentation pres;
-    pres.reset(field(0, 2, 2));
-    pres.update(field(1, 12, 9));   // more than two tiles at once
-    CHECK(pres.player()->from == TileVec(12, 9));
-    CHECK(pres.player()->at(1) == TileVec(12, 9));
-}
-
-TEST_CASE("a ledge jump goes on to the landing tile") {
-    Presentation pres;
-    pres.reset(field(0, 4, 4));
-    auto s = field(1, 4, 5);   // the game moves onto the ledge tile first
-    s.objects[0].jumping = true;
-    pres.update(s);
-    const auto& t = *pres.player();
-    CHECK(t.jump);
-    CHECK(t.duration == 32);
-    CHECK(t.to == TileVec(4, 6));
-    CHECK(t.hop(1 + 16) > 0.9f);   // near the top halfway
-    CHECK(t.hop(1 + 32) == 0.f);
+    TEST_CASE("a ledge jump goes on to the landing tile") {
+        Presentation pres;
+        pres.reset(field(0, 4, 4));
+        auto s = field(1, 4, 5);   // the game moves onto the ledge tile first
+        s.objects[0].jumping = true;
+        pres.update(s);
+        const auto& t = *pres.player();
+        CHECK(t.jump);
+        CHECK(t.duration == 32);
+        CHECK(t.to == TileVec(4, 6));
+        CHECK(t.hop(1 + 16) > 0.9f);   // near the top halfway
+        CHECK(t.hop(1 + 32) == 0.f);
     // halfway the game moves it on to the landing tile, where the track already goes
-    auto s2 = field(17, 4, 6);
-    pres.update(s2);
-    CHECK(pres.player()->to == TileVec(4, 6));
-    CHECK(pres.player()->start_frame == 1);
-}
+        auto s2 = field(17, 4, 6);
+        pres.update(s2);
+        CHECK(pres.player()->to == TileVec(4, 6));
+        CHECK(pres.player()->start_frame == 1);
+    }
 
-TEST_CASE("crossing a connection moves the tracks with the coordinates") {
-    Presentation pres;
-    pres.reset(field(0, 10, 0));
-    auto s = field(1, 10, -1);   // stepping north out of the map
-    s.objects[0].step_frames = 16;
-    pres.update(s);
+    TEST_CASE("crossing a connection moves the tracks with the coordinates") {
+        Presentation pres;
+        pres.reset(field(0, 10, 0));
+        auto s = field(1, 10, -1);   // stepping north out of the map
+        s.objects[0].step_frames = 16;
+        pres.update(s);
     // the next map loads: its coordinates are 20 tiles further down, the step carries on
-    auto next = field(2, 10, 19);
-    next.map_num = 10;
-    next.map_shift = MapShift{0, 20};
-    pres.update(next);
-    const auto& t = *pres.player();
-    CHECK(t.from == TileVec(10, 20));
-    CHECK(t.to == TileVec(10, 19));
-    CHECK(t.start_frame == 1);
-}
+        auto next = field(2, 10, 19);
+        next.map_num = 10;
+        next.map_shift = MapShift{0, 20};
+        pres.update(next);
+        const auto& t = *pres.player();
+        CHECK(t.from == TileVec(10, 20));
+        CHECK(t.to == TileVec(10, 19));
+        CHECK(t.start_frame == 1);
+    }
 
-TEST_CASE("with no map loaded the tracks hold, then snap") {
-    Presentation pres;
-    pres.reset(field(0, 3, 3));
-    Snapshot loading;
-    loading.frame = 1;
-    pres.update(loading);
-    CHECK(pres.player()->at(1) == TileVec(3, 3));
-    pres.update(field(2, 4, 3));   // back, one tile on: a snap, not a step
-    CHECK(pres.player()->from == TileVec(4, 3));
-}
+    TEST_CASE("with no map loaded the tracks hold, then snap") {
+        Presentation pres;
+        pres.reset(field(0, 3, 3));
+        Snapshot loading;
+        loading.frame = 1;
+        pres.update(loading);
+        CHECK(pres.player()->at(1) == TileVec(3, 3));
+        pres.update(field(2, 4, 3));   // back, one tile on: a snap, not a step
+        CHECK(pres.player()->from == TileVec(4, 3));
+    }
 
-TEST_CASE("objects that leave are dropped") {
-    Presentation pres;
-    auto s = field(0, 1, 1);
-    s.objects.push_back(object(3, 6, 6));
-    pres.reset(s);
-    CHECK(pres.tracks().size() == 2);
-    pres.update(field(1, 1, 1));
-    CHECK(pres.tracks().size() == 1);
-}
+    TEST_CASE("objects that leave are dropped") {
+        Presentation pres;
+        auto s = field(0, 1, 1);
+        s.objects.push_back(object(3, 6, 6));
+        pres.reset(s);
+        CHECK(pres.tracks().size() == 2);
+        pres.update(field(1, 1, 1));
+        CHECK(pres.tracks().size() == 1);
+    }
 
-TEST_CASE("keypad icons split out of text") {
-    auto runs = gba3d::text_runs("{DPAD_UPDOWN}PICK {A_BUTTON}NEXT {B_BUTTON}CANCEL");
-    REQUIRE(runs.size() == 6);
-    CHECK(runs[0].icon);
-    CHECK(runs[0].dpad);
-    CHECK(runs[1].text == "PICK ");
-    CHECK(runs[2].icon);
-    CHECK(runs[2].text == "A");
-    CHECK(runs[3].text == "NEXT ");
-    CHECK(runs[4].text == "B");
-    CHECK(runs[5].text == "CANCEL");
+    TEST_CASE("keypad icons split out of text") {
+        auto runs = gba3d::text_runs("{DPAD_UPDOWN}PICK {A_BUTTON}NEXT {B_BUTTON}CANCEL");
+        REQUIRE(runs.size() == 6);
+        CHECK(runs[0].icon);
+        CHECK(runs[0].dpad);
+        CHECK(runs[1].text == "PICK ");
+        CHECK(runs[2].icon);
+        CHECK(runs[2].text == "A");
+        CHECK(runs[3].text == "NEXT ");
+        CHECK(runs[4].text == "B");
+        CHECK(runs[5].text == "CANCEL");
 
-    auto plain = gba3d::text_runs("a {not an icon} and {START_BUTTON}");
-    REQUIRE(plain.size() == 2);
-    CHECK(plain[0].text == "a {not an icon} and ");
-    CHECK(plain[1].text == "START");
-    CHECK(gba3d::text_runs("no braces").size() == 1);
-    CHECK(gba3d::text_runs("open { only")[0].text == "open { only");
-}
+        auto plain = gba3d::text_runs("a {not an icon} and {START_BUTTON}");
+        REQUIRE(plain.size() == 2);
+        CHECK(plain[0].text == "a {not an icon} and ");
+        CHECK(plain[1].text == "START");
+        CHECK(gba3d::text_runs("no braces").size() == 1);
+        CHECK(gba3d::text_runs("open { only")[0].text == "open { only");
+    }
 
-TEST_CASE("intents describe themselves") {
-    auto press = Intent::press(keys::L | keys::A, 4);
-    press.id = 3;
-    CHECK(gba3d::intents::describe(press) == "#3 press 201 x4");
-    auto face = Intent::face(Dir::West);
-    face.id = 4;
-    CHECK(gba3d::intents::describe(face) == "#4 face West");
-}
+    TEST_CASE("intents describe themselves") {
+        auto press = Intent::press(keys::L | keys::A, 4);
+        press.id = 3;
+        CHECK(gba3d::intents::describe(press) == "#3 press 201 x4");
+        auto face = Intent::face(Dir::West);
+        face.id = 4;
+        CHECK(gba3d::intents::describe(face) == "#4 face West");
+    }
 
 }  // TEST_SUITE

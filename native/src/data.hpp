@@ -61,6 +61,7 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
 /// is compared against main callbacks and task functions). Each is resolved once, when the data
 /// is parsed (Data::symbols), so a missing one stops the game at startup rather than the first
 /// time a rare path (a battle transition, the save dialog) needs it.
+// clang-format off
 #define EMERALD_SYMBOLS(X) \
     X(gActionSelectionCursor) X(gBackupMapLayout) X(gBattleOutcome) X(gBattleTypeFlags) X(gCamera) X(gMain) \
     X(gMapHeader) X(gMenuCallback) X(gMoveSelectionCursor) X(gObjectEvents) X(gPaletteFade) X(gPlayerAvatar) \
@@ -83,8 +84,10 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(sPlayerPCMenuActions) X(sText_PokenavCallEllipsis) X(sTopMenuNumOptions) X(sTopMenuOptionOrder) \
     X(Task_FlyOut) X(Task_FlyIn) X(gSprites) X(SpriteCB_FlyBirdSwoopDown) \
     X(Task_FieldMoveShowMonOutdoors) X(Task_FieldMoveShowMonIndoors) X(gMapGroups)
+// clang-format on
 
 /// The constants (struct layouts, offsets, flags, counts) the bridge reads, resolved the same way.
+// clang-format off
 #define EMERALD_CONSTANTS(X) \
     X(DLG_FRAME_CORNER_X) X(DLG_FRAME_CORNER_Y) X(DLG_FRAME_TILE_END) X(DLG_FRAME_TILE_FIRST) X(FIELD_BGS) \
     X(FIELD_BG_PALETTES) X(FLAG_BADGE01_GET) X(FLAG_SYS_B_DASH) X(FLAG_SYS_NATIONAL_DEX) \
@@ -114,6 +117,7 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(MAP_CONNECTIONS_LIST) X(MAP_CONNECTION_SIZE) X(MAP_CONNECTION_DIRECTION) X(MAP_CONNECTION_OFFSET) \
     X(MAP_CONNECTION_GROUP) X(MAP_CONNECTION_NUM) X(TILESET_METATILE_ATTRIBUTES) X(BACKUP_MAP_LAYOUT_WIDTH) \
     X(BACKUP_MAP_LAYOUT_HEIGHT) X(BACKUP_MAP_LAYOUT_MAP)
+// clang-format on
 
 /// Resolved symbol addresses (Data::symbols.gMain...).
 struct Symbols {

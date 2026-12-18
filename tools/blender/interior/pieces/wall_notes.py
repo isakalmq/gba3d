@@ -23,7 +23,9 @@ import kit  # noqa: E402
 OUT, BLEND = kit.cli()
 kit.reset()
 
-PAL = kit.Palette("wall_notes", {"paper": "#fafaf6", "ink": "#8fb8ae", "tape": "#c4c4b4", "tape_end": "#9a9aa0"}, rough=0.85)
+PAL = kit.Palette(
+    "wall_notes", {"paper": "#fafaf6", "ink": "#8fb8ae", "tape": "#c4c4b4", "tape_end": "#9a9aa0"}, rough=0.85
+)
 paper_m, ink_m, tape_m, tape_end_m = (PAL[k] for k in ("paper", "ink", "tape", "tape_end"))
 
 parts = []
@@ -44,7 +46,11 @@ def sheet(i, cx, cz, w, h, rows, tilt):
             k += 1
     # a strip of tape over the top edge, its ends darker (the sprite's grey bar)
     tw = min(0.2, w * 0.6)
-    p.append(kit.box_minmax(f"tape{i}", (-tw / 2 + 0.025, -0.007, h / 2 - 0.05), (tw / 2 - 0.025, -0.004, h / 2 + 0.02), tape_m))
+    p.append(
+        kit.box_minmax(
+            f"tape{i}", (-tw / 2 + 0.025, -0.007, h / 2 - 0.05), (tw / 2 - 0.025, -0.004, h / 2 + 0.02), tape_m
+        )
+    )
     for sx in (-1, 1):
         a, b = sorted((sx * tw / 2, sx * (tw / 2 - 0.025)))
         p.append(kit.box_minmax(f"tape_end{i}{sx}", (a, -0.007, h / 2 - 0.05), (b, -0.004, h / 2 + 0.02), tape_end_m))

@@ -1,4 +1,5 @@
 """Resolve rock outlines and complete water-object footprints from metatile data."""
+
 from __future__ import annotations
 
 from collections import Counter, deque
@@ -16,6 +17,7 @@ def tileset_of(maps, m):
     """A map's metatile id -> the name of the tileset it belongs to (maps: decomp.DecompMaps
     or the map viewer's RomMaps)."""
     import rom as R
+
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
     return lambda mid: pri if mid < R.METATILES_IN_PRIMARY else sec
 
@@ -36,6 +38,7 @@ def sea(maps, m, behaviors=()):
     surfable one whatever its collision (the sea walled off at a map's edge), or one of the
     behaviours named in `behaviors` (shallow water, which the player wades through)."""
     import rom as R
+
     names = maps.data.behavior_names
     wet = set(maps.data.surfable) | {b for b, n in names.items() if n in behaviors}
     return lambda x, y: maps.classify(m, x, y) == R.SURFABLE or m.behavior(x, y) in wet
@@ -121,13 +124,17 @@ def formations(edges, outlines, wet, excluded):
 
     eligible = set()
     for blob in components(outlines, local):
+
         def coast(t):
             i, x, y = t
             w, h = edges.sizes[i]
-            return all(n in outlines or wet(n)
-                       for a in range(max(x - 1, 0), min(x + 2, w))
-                       for b in range(max(y - 1, 0), min(y + 2, h))
-                       for n in [(i, a, b)])
+            return all(
+                n in outlines or wet(n)
+                for a in range(max(x - 1, 0), min(x + 2, w))
+                for b in range(max(y - 1, 0), min(y + 2, h))
+                for n in [(i, a, b)]
+            )
+
         if all(coast(t) for t in blob):
             eligible.update(blob)
 

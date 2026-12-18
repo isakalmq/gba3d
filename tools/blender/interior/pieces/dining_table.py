@@ -28,25 +28,27 @@ import numpy as np
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
-NAME, V = kit.variant({
-    "dining_table_pink": dict(cloth="#f7ceef", hang="#d67bad"),
-    "dining_table_yellow": dict(cloth="#efef8c", hang="#cea542"),
-    # the shared houses' table (LAYOUT_HOUSE1 / HOUSE2): no cloth, its top painted the
-    # sprite's pale yellow (#f6f6a4) over the same olive legs
-    "dining_table_bare": dict(cloth=None, top="#ece6a0"),
-})
+NAME, V = kit.variant(
+    {
+        "dining_table_pink": dict(cloth="#f7ceef", hang="#d67bad"),
+        "dining_table_yellow": dict(cloth="#efef8c", hang="#cea542"),
+        # the shared houses' table (LAYOUT_HOUSE1 / HOUSE2): no cloth, its top painted the
+        # sprite's pale yellow (#f6f6a4) over the same olive legs
+        "dining_table_bare": dict(cloth=None, top="#ece6a0"),
+    }
+)
 OUT, BLEND = kit.cli()
 kit.reset()
 
-TW, TD = 1.66, 1.5          # table top
+TW, TD = 1.66, 1.5  # table top
 TOP = 0.72
 SLAB = 0.045
-LEG = 0.1                   # leg section at the top (they taper to 0.08)
+LEG = 0.1  # leg section at the top (they taper to 0.08)
 APRON = 0.09
-CLOTH_HALF_DIAG = 1.22      # the cloth's corners reach this far from the middle along X and Y
-DROP_R = 0.035              # bend radius of the cloth over the table's edge
+CLOTH_HALF_DIAG = 1.22  # the cloth's corners reach this far from the middle along X and Y
+DROP_R = 0.035  # bend radius of the cloth over the table's edge
 CLOTH_T = 0.006
-BORDER = 0.07               # where the lace runs, in from the cloth's edge (units)
+BORDER = 0.07  # where the lace runs, in from the cloth's edge (units)
 
 WOOD = "desk_wood.jpg"
 top_m = kit.material("table_top", tex=WOOD, tint=kit.matched_tint(WOOD, V.get("top", "#d8d2b2")), rough=0.45, bump=1.2)
@@ -60,17 +62,17 @@ def cloth_texture():
     weave = kit.load_image("bed_cotton.jpg")
     ww, wh = weave.size
     p = np.array(weave.pixels[:], np.float32).reshape(wh, ww, 4)[..., :3].mean(-1)
-    reps = 3                                     # the weave repeats 3 times across the cloth
+    reps = 3  # the weave repeats 3 times across the cloth
     yy, xx = np.mgrid[0:n, 0:n]
     p = p[(yy * reps * wh // n) % wh, (xx * reps * ww // n) % ww]
     p = p / p.mean()
-    side = CLOTH_HALF_DIAG * math.sqrt(2)        # the cloth's side length
-    e = np.minimum(np.minimum(xx, n - 1 - xx), np.minimum(yy, n - 1 - yy)) / n * side   # distance to the edge
+    side = CLOTH_HALF_DIAG * math.sqrt(2)  # the cloth's side length
+    e = np.minimum(np.minimum(xx, n - 1 - xx), np.minimum(yy, n - 1 - yy)) / n * side  # distance to the edge
     col = np.array(kit.rgb(V["cloth"]), np.float32)
     img = col[None, None, :] * p[..., None]
     lace = np.clip(1 - np.abs(e - BORDER) / 0.014, 0, 1)[..., None]
     img = img * (1 - lace) + np.array(kit.rgb("#ffffff"), np.float32) * p[..., None] * lace
-    hem = np.clip(1 - e / 0.012, 0, 1)[..., None]            # a slightly darker hem
+    hem = np.clip(1 - e / 0.012, 0, 1)[..., None]  # a slightly darker hem
     img = img * (1 - 0.15 * hem)
     img = np.where(img <= 0.0031308, img * 12.92, 1.055 * np.clip(img, 0, 1) ** (1 / 2.4) - 0.055)
     im = bpy.data.images.new("table_cloth", n, n)
@@ -99,20 +101,23 @@ IN = 0.06
 for sx in (-1, 1):
     for sy in (-1, 1):
         x, y = sx * (TW / 2 - IN - LEG / 2), sy * (TD / 2 - IN - LEG / 2)
-        leg = kit.cylinder(f"leg{sx}{sy}", LEG / 2, TOP - SLAB, (x, y, (TOP - SLAB) / 2), leg_m, segments=4,
-                           radius2=LEG / 2 * 0.8)
+        leg = kit.cylinder(
+            f"leg{sx}{sy}", LEG / 2, TOP - SLAB, (x, y, (TOP - SLAB) / 2), leg_m, segments=4, radius2=LEG / 2 * 0.8
+        )
         leg.rotation_euler.z = math.pi / 4
         kit.apply_transforms(leg)
         kit.add_bevel(leg, 0.008, 2, angle=30)
         wood(leg)
-for name, lo, hi in [("apron_f", (-TW / 2 + IN, -TD / 2 + IN, TOP - SLAB - APRON), (TW / 2 - IN, -TD / 2 + IN + 0.025, TOP - SLAB)),
-                     ("apron_b", (-TW / 2 + IN, TD / 2 - IN - 0.025, TOP - SLAB - APRON), (TW / 2 - IN, TD / 2 - IN, TOP - SLAB)),
-                     ("apron_l", (-TW / 2 + IN, -TD / 2 + IN, TOP - SLAB - APRON), (-TW / 2 + IN + 0.025, TD / 2 - IN, TOP - SLAB)),
-                     ("apron_r", (TW / 2 - IN - 0.025, -TD / 2 + IN, TOP - SLAB - APRON), (TW / 2 - IN, TD / 2 - IN, TOP - SLAB))]:
+for name, lo, hi in [
+    ("apron_f", (-TW / 2 + IN, -TD / 2 + IN, TOP - SLAB - APRON), (TW / 2 - IN, -TD / 2 + IN + 0.025, TOP - SLAB)),
+    ("apron_b", (-TW / 2 + IN, TD / 2 - IN - 0.025, TOP - SLAB - APRON), (TW / 2 - IN, TD / 2 - IN, TOP - SLAB)),
+    ("apron_l", (-TW / 2 + IN, -TD / 2 + IN, TOP - SLAB - APRON), (-TW / 2 + IN + 0.025, TD / 2 - IN, TOP - SLAB)),
+    ("apron_r", (TW / 2 - IN - 0.025, -TD / 2 + IN, TOP - SLAB - APRON), (TW / 2 - IN, TD / 2 - IN, TOP - SLAB)),
+]:
     wood(kit.box_minmax(name, lo, hi, leg_m))
 
 
-if V["cloth"] is None:                      # the bare table
+if V["cloth"] is None:  # the bare table
     table = kit.join(parts, NAME)
     kit.export([table], NAME, OUT, BLEND)
     sys.exit(0)
@@ -152,7 +157,7 @@ for i in range(N + 1):
     row = []
     for j in range(N + 1):
         a, b = (i / N - 0.5) * side, (j / N - 0.5) * side
-        x, y = (a - b) / math.sqrt(2), (a + b) / math.sqrt(2)      # turned 45 degrees
+        x, y = (a - b) / math.sqrt(2), (a + b) / math.sqrt(2)  # turned 45 degrees
         row.append(bm.verts.new(drape(x, y)))
     grid.append(row)
 for i in range(N):

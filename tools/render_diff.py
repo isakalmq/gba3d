@@ -37,8 +37,17 @@ ROOT = Path(__file__).resolve().parent.parent
 # and sea rocks (Route 104, 105, 109), cliffs and ledges (Route 113, Fallarbor, Mt. Chimney's
 # foot on Route 112), ash (Route 113).
 MAPS = [
-    "LITTLEROOT_TOWN", "OLDALE_TOWN", "ROUTE101", "ROUTE104", "PETALBURG_CITY", "RUSTBORO_CITY",
-    "ROUTE105", "ROUTE109", "ROUTE112", "ROUTE113", "FALLARBOR_TOWN",
+    "LITTLEROOT_TOWN",
+    "OLDALE_TOWN",
+    "ROUTE101",
+    "ROUTE104",
+    "PETALBURG_CITY",
+    "RUSTBORO_CITY",
+    "ROUTE105",
+    "ROUTE109",
+    "ROUTE112",
+    "ROUTE113",
+    "FALLARBOR_TOWN",
 ]
 VIEWS = "game"
 THRESHOLD = 8  # a channel difference above this counts as a changed pixel
@@ -51,9 +60,24 @@ def render(args):
     rom = Path(args.rom).resolve()
     if not rom.exists():
         sys.exit(f"render_diff: no ROM at {rom} (make rom)")
-    cmd = [args.godot, "--fixed-fps", "60", "--path", str(Path(args.project).resolve()),
-           "--rendering-driver", "opengl3", "--",
-           "--render-maps", str(out), "--rom", str(rom), "--maps", args.maps, "--views", args.views]
+    cmd = [
+        args.godot,
+        "--fixed-fps",
+        "60",
+        "--path",
+        str(Path(args.project).resolve()),
+        "--rendering-driver",
+        "opengl3",
+        "--",
+        "--render-maps",
+        str(out),
+        "--rom",
+        str(rom),
+        "--maps",
+        args.maps,
+        "--views",
+        args.views,
+    ]
     if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
         cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24"] + cmd
     r = subprocess.run(cmd, stdin=subprocess.DEVNULL)
@@ -93,7 +117,9 @@ def compare(args):
             ib, ia = pb, pa
         diff = ImageChops.difference(ib, ia).convert("RGB").convert("L").point(lambda v: 255 if v > THRESHOLD else 0)
         changed = sum(diff.histogram()[255:])
-        drawn = sum(ImageChops.lighter(ib.getchannel("A"), ia.getchannel("A")).point(lambda v: 1 if v else 0).histogram()[1:])
+        drawn = sum(
+            ImageChops.lighter(ib.getchannel("A"), ia.getchannel("A")).point(lambda v: 1 if v else 0).histogram()[1:]
+        )
         frac = changed / max(1, drawn)
         if changed == 0:
             rows.append((name, view, "unchanged", 0.0, None))
@@ -116,14 +142,16 @@ def compare(args):
     changed = [r for r in rows if r[2] != "unchanged"]
     title = args.title or "3D view: before and after"
     # the page
-    parts = [f"<!doctype html><meta charset=utf-8><title>{html.escape(title)}</title>",
-             "<style>body{font:15px system-ui,sans-serif;margin:24px;background:#fafafa}"
-             "img{max-width:100%;border:1px solid #ccc}td,th{padding:2px 10px;text-align:left}"
-             "h2{margin-top:32px}</style>",
-             f"<h1>{html.escape(title)}</h1>",
-             "<p>Each map rendered by the client before and after the change (no people, as the map "
-             "loads). Changed maps show <b>before | after | the changed pixels in red</b>.</p><table>"
-             "<tr><th>Map</th><th>View</th><th>Changed</th></tr>"]
+    parts = [
+        f"<!doctype html><meta charset=utf-8><title>{html.escape(title)}</title>",
+        "<style>body{font:15px system-ui,sans-serif;margin:24px;background:#fafafa}"
+        "img{max-width:100%;border:1px solid #ccc}td,th{padding:2px 10px;text-align:left}"
+        "h2{margin-top:32px}</style>",
+        f"<h1>{html.escape(title)}</h1>",
+        "<p>Each map rendered by the client before and after the change (no people, as the map "
+        "loads). Changed maps show <b>before | after | the changed pixels in red</b>.</p><table>"
+        "<tr><th>Map</th><th>View</th><th>Changed</th></tr>",
+    ]
     for name, view, status, frac, file in rows:
         what = f"{frac:.1%} of the drawn pixels" if status == "changed" else status
         cell = f'<a href="#{html.escape(name)}_{view}">{html.escape(name)}</a>' if file else html.escape(name)
@@ -131,8 +159,10 @@ def compare(args):
     parts.append("</table>")
     for name, view, status, frac, file in rows:
         if file:
-            parts.append(f'<h2 id="{html.escape(name)}_{view}">{html.escape(name)} ({view}): {frac:.1%} changed</h2>'
-                         f'<a href="{file}"><img src="{file}" loading=lazy></a>')
+            parts.append(
+                f'<h2 id="{html.escape(name)}_{view}">{html.escape(name)} ({view}): {frac:.1%} changed</h2>'
+                f'<a href="{file}"><img src="{file}" loading=lazy></a>'
+            )
     (out / "index.html").write_text("\n".join(parts) + "\n")
 
     # the PR comment
@@ -141,8 +171,11 @@ def compare(args):
         lines.append(f"No change in the {len(rows)} rendered map view(s).")
     else:
         link = args.link.rstrip("/") + "/" if args.link else ""
-        lines.append(f"{len(changed)} of {len(rows)} map view(s) changed"
-                     + (f": [see them side by side]({link})" if link else "") + ".")
+        lines.append(
+            f"{len(changed)} of {len(rows)} map view(s) changed"
+            + (f": [see them side by side]({link})" if link else "")
+            + "."
+        )
         lines.append("")
         lines.append("| Map | View | Changed |")
         lines.append("|---|---|---|")

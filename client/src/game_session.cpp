@@ -153,7 +153,8 @@ void GameSession::_physics_process(double) {
 
 void GameSession::fail(const std::string& what) {
     error_ = what;
-    UtilityFunctions::printerr(String::utf8(("the game stopped at frame " + std::to_string(snapshot().frame) + ": " + what).c_str()));
+    UtilityFunctions::printerr(
+        String::utf8(("the game stopped at frame " + std::to_string(snapshot().frame) + ": " + what).c_str()));
     set_physics_process(false);
 }
 
@@ -192,8 +193,7 @@ void GameSession::_unhandled_input(const Ref<InputEvent>& event) {
     else if (key == KEY_M) {
         audio.muted = !audio.muted;
         add_event(audio.muted ? "sound off" : "sound on");
-    }
-    else if (key == KEY_F5 && !state_path.empty()) {
+    } else if (key == KEY_F5 && !state_path.empty()) {
         std::vector<uint8_t> buf(gh_state_size(gh_));
         if (!gh_save_state(gh_, buf.data())) add_event("could not save state");
         else if (!write_file(state_path, buf)) add_event("could not write state " + name);

@@ -27,7 +27,9 @@ public:
 
     int metatiles_in_primary = 0, metatiles_total = 0;
 
-    TileClass of_behavior(int behavior) const { return behavior >= 0 && behavior < 256 ? classes_[behavior] : TileClass::None; }
+    TileClass of_behavior(int behavior) const {
+        return behavior >= 0 && behavior < 256 ? classes_[behavior] : TileClass::None;
+    }
     /// A ledge's drop (Ledge), or for an outside corner (LedgeCorner) the drop whose quarter
     /// turn counter-clockwise is the other one (ledges.hpp): South for a south-east corner.
     Dir ledge_facing(int behavior) const { return behavior >= 0 && behavior < 256 ? facing_[behavior] : Dir::None; }

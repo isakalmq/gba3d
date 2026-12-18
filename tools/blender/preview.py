@@ -12,7 +12,7 @@ import re
 import sys
 from mathutils import Vector
 
-args = sys.argv[sys.argv.index("--") + 1:]
+args = sys.argv[sys.argv.index("--") + 1 :]
 OUT = os.path.abspath(args[0])
 SAMPLES = int(args[1]) if len(args) > 1 else 64
 ONLY = set(args[2:])

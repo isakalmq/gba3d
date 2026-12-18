@@ -17,6 +17,7 @@ A Pages site may hold 1 GB, and a build is about 100 MB, so the most recently up
 come first and the rest are left out. Writes `previews` and `left_out` (space-separated PR
 numbers) to $GITHUB_OUTPUT. Needs `gh` with GH_TOKEN and GITHUB_REPOSITORY.
 """
+
 import argparse
 import io
 import json
@@ -87,13 +88,18 @@ def main():
             break
     else:
         if not args.main_build:
-            sys.exit("pages_site: no build of main to put at the root (has a push run on main passed in the last 90 days?)")
+            sys.exit(
+                "pages_site: no build of main to put at the root (has a push run on main passed in the last 90 days?)"
+            )
     used = size(out)
 
     previews = artifacts("gba3d-web-preview")
     renders = artifacts("gba3d-renders")
-    prs = [p for p in api(f"repos/{REPO}/pulls?state=open&per_page=100")
-           if p["head"]["repo"] and p["head"]["repo"]["full_name"] == REPO]
+    prs = [
+        p
+        for p in api(f"repos/{REPO}/pulls?state=open&per_page=100")
+        if p["head"]["repo"] and p["head"]["repo"]["full_name"] == REPO
+    ]
     prs.sort(key=lambda p: p["updated_at"], reverse=True)
     if args.pr and not any(p["number"] == args.pr for p in prs):
         prs.insert(0, {"number": args.pr, "head": {"ref": None}})

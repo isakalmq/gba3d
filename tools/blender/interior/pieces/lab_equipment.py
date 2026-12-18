@@ -25,7 +25,9 @@ kit.reset()
 UW, D, H = 0.43, 0.55, 0.78
 LID = 0.05
 
-PAL = kit.Palette("lab_equipment", {"white": "#f8f8f6", "grey": "#bcbcac", "line": "#8c8c94", "slate": "#424252"}, rough=0.35)
+PAL = kit.Palette(
+    "lab_equipment", {"white": "#f8f8f6", "grey": "#bcbcac", "line": "#8c8c94", "slate": "#424252"}, rough=0.35
+)
 white_m, grey_m, line_m, slate_m = (PAL[k] for k in ("white", "grey", "line", "slate"))
 lamp_m = kit.material("equip_lamp", "#e04a3a", rough=0.3, emission="#ff5040", emission_strength=1.5)
 
@@ -34,17 +36,31 @@ F = -D / 2
 for i, cx in enumerate((-UW / 2 - 0.01, UW / 2 + 0.01)):
     x0, x1 = cx - UW / 2, cx + UW / 2
     parts.append(kit.box_minmax(f"body{i}", (x0, F, 0.0), (x1, D / 2, H - LID), grey_m, bevel=0.012, segments=2))
-    parts.append(kit.box_minmax(f"lid{i}", (x0 - 0.005, F - 0.005, H - LID), (x1 + 0.005, D / 2, H), white_m, bevel=0.015,
-                                segments=3))
+    parts.append(
+        kit.box_minmax(
+            f"lid{i}", (x0 - 0.005, F - 0.005, H - LID), (x1 + 0.005, D / 2, H), white_m, bevel=0.015, segments=3
+        )
+    )
     # ribbed vents across the upper front
     for k in range(4):
         z = H - LID - 0.07 - k * 0.075
-        parts.append(kit.box_minmax(f"rib{i}{k}", (x0 + 0.03, F - 0.004, z - 0.014), (x1 - 0.03, F + 0.002, z + 0.014),
-                                    line_m, bevel=0.004, segments=1))
+        parts.append(
+            kit.box_minmax(
+                f"rib{i}{k}",
+                (x0 + 0.03, F - 0.004, z - 0.014),
+                (x1 - 0.03, F + 0.002, z + 0.014),
+                line_m,
+                bevel=0.004,
+                segments=1,
+            )
+        )
     # a dark recess at the foot with the grey front stepping in round it, the lamp in it
     parts.append(kit.box_minmax(f"recess{i}", (x0 + 0.04, F - 0.003, 0.03), (x1 - 0.04, F + 0.03, 0.2), slate_m))
-    parts.append(kit.box_minmax(f"step{i}", (x0 + 0.11, F - 0.006, 0.05), (x1 - 0.11, F + 0.03, 0.17), grey_m, bevel=0.006,
-                                segments=1))
+    parts.append(
+        kit.box_minmax(
+            f"step{i}", (x0 + 0.11, F - 0.006, 0.05), (x1 - 0.11, F + 0.03, 0.17), grey_m, bevel=0.006, segments=1
+        )
+    )
     parts.append(kit.sphere(f"lamp{i}", 0.02, (cx, F - 0.008, 0.1), lamp_m, segments=12, rings=6))
 
 eq = kit.join(parts, "lab_equipment")

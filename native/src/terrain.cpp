@@ -41,7 +41,8 @@ float lattice(int x, int y, int z) {
 }
 
 float noise(float x, float y, float z) {
-    int ix = static_cast<int>(std::floor(x)), iy = static_cast<int>(std::floor(y)), iz = static_cast<int>(std::floor(z));
+    int ix = static_cast<int>(std::floor(x)), iy = static_cast<int>(std::floor(y)),
+        iz = static_cast<int>(std::floor(z));
     float fx = x - ix, fy = y - iy, fz = z - iz;
     auto fade = [](float t) { return t * t * t * (t * (t * 6 - 15) + 10); };
     float u = fade(fx), v = fade(fy), w = fade(fz);
@@ -94,7 +95,8 @@ public:
                     for (int qy = 2 * y - 1; qy <= 2 * y + 2 && !varied_[index(x, y)]; qy++)
                         for (int qx = 2 * x - 1; qx <= 2 * x + 2; qx++) {
                             const Colour& o = ground_quarter(qx, qy);
-                            if (std::fabs(o.r - c.r) + std::fabs(o.g - c.g) + std::fabs(o.b - c.b) > 1e-3f) varied_[index(x, y)] = true;
+                            if (std::fabs(o.r - c.r) + std::fabs(o.g - c.g) + std::fabs(o.b - c.b) > 1e-3f)
+                                varied_[index(x, y)] = true;
                         }
                 }
         }
@@ -137,11 +139,10 @@ private:
     }
     const TerrainStyle& style(const TerrainTile& t) const {
         static const TerrainStyle plain;
-        return in_.styles && t.style >= 0 && t.style < static_cast<int>(in_.styles->size()) ? (*in_.styles)[t.style] : plain;
+        return in_.styles && t.style >= 0 && t.style < static_cast<int>(in_.styles->size()) ? (*in_.styles)[t.style]
+                                                                                            : plain;
     }
-    static int layer_count(const TerrainStyle& st) {
-        return st.bands > 0 ? st.bands : 3;
-    }
+    static int layer_count(const TerrainStyle& st) { return st.bands > 0 ? st.bands : 3; }
 
     // Whole ribs per tile keep the flat recess continuous at tile boundaries.
     static int ribs_per_tile(const TerrainStyle& st) {
@@ -230,7 +231,8 @@ private:
     /// style, and not two rocks the game draws apart.
     bool blends(int ax, int ay, int bx, int by) const {
         const auto &a = in_.at(ax, ay), &b = in_.at(bx, by);
-        return a.kind == Kind::Free && b.kind == Kind::Free && a.style == b.style && a.sea_level == b.sea_level && !cut(ax, ay, bx, by);
+        return a.kind == Kind::Free && b.kind == Kind::Free && a.style == b.style && a.sea_level == b.sea_level &&
+               !cut(ax, ay, bx, by);
     }
     /// A quarter's ground colour (clamped to the region).
     const Colour& ground_quarter(int qx, int qy) const {
@@ -259,7 +261,9 @@ private:
         return total > 0 ? scale(sum, 1 / total) : own;
     }
 
-    float floor_height(const TerrainTile& t) const { return t.kind == Kind::Water ? t.height - in_.water_depth : t.height; }
+    float floor_height(const TerrainTile& t) const {
+        return t.kind == Kind::Water ? t.height - in_.water_depth : t.height;
+    }
 
     bool needs_detail(int x, int y) const {
         const auto& t = in_.at(x, y);
@@ -271,7 +275,8 @@ private:
         for (int e = 0; e < 4; e++) {   // a rim to round off: toward lower ground, or another rock
             int ox = x + nx[e], oy = y + ny[e];
             const auto& o = in_.at(ox, oy);
-            if (o.kind != Kind::None && !blends(x, y, ox, oy) && (floor_height(o) < t.height - 1e-4f || cut(x, y, ox, oy)))
+            if (o.kind != Kind::None && !blends(x, y, ox, oy) &&
+                (floor_height(o) < t.height - 1e-4f || cut(x, y, ox, oy)))
                 return true;
         }
         return false;
@@ -329,16 +334,14 @@ private:
                 if (t.kind != Kind::Free || t.sea_level != first.sea_level || t.height != first.height) return;
                 int dx = i == x ? -1 : 1, dy = j == y ? -1 : 1;
                 if (cut(i, j, i - dx, j) || cut(i, j, i, j - dy)) return;
-                auto closed = [&](int a, int b) {
-                    return in_.at(a, b).kind == Kind::Water || cut(i, j, a, b);
-                };
+                auto closed = [&](int a, int b) { return in_.at(a, b).kind == Kind::Water || cut(i, j, a, b); };
                 if (!closed(i + dx, j) || !closed(i, j + dy)) return;
             }
         int wx = x + in_.x0 + int(in_.origin[0]), wz = y + in_.y0 + int(in_.origin[2]);
         auto seed = [&](int channel) { return lattice(wx, channel, wz); };
         int id = static_cast<int>(peaks_.size());
-        peaks_.push_back({x + 1.f, y + 1.f, 0.21f * seed(1), 0.21f * seed(2),
-                          1.09f + 0.17f * seed(3), 0.76f + 0.19f * seed(4), 0.39f + 0.18f * seed(5)});
+        peaks_.push_back({x + 1.f, y + 1.f, 0.21f * seed(1), 0.21f * seed(2), 1.09f + 0.17f * seed(3),
+                          0.76f + 0.19f * seed(4), 0.39f + 0.18f * seed(5)});
         for (int j : {y, y + 1})
             for (int i : {x, x + 1}) small_[index(i, j)] = id;
     }
@@ -396,7 +399,8 @@ private:
                     if (other.sea_level == t.sea_level && !cut(x, y, ox, oy)) continue;
                     // At a connection a shelf can meet higher land instead of sea.
                     if (!other.sea_level && (other.kind == Kind::Flat || other.kind == Kind::Free) &&
-                        other.height >= a.height) continue;
+                        other.height >= a.height)
+                        continue;
                     float d = e % 2 ? std::hypot(u - (e == 1), dv) : std::hypot(du, v - (e == 2));
                     side[e % 2] = std::max(side[e % 2], 1 - d);
                 }
@@ -568,9 +572,10 @@ private:
         const TerrainStyle& st = style(t);
         bool rock = t.kind == Kind::Free || t.sea_level;
         bool layered = st.shape == Shape::Strata;
-        out_.attributes.insert(out_.attributes.end(), {rock ? static_cast<float>(st.shape) : -1.f, layered ? 1 - crease : st.detail,
-                                                       static_cast<float>(layered ? layer_count(st) : st.bands),
-                                                       layered ? std::max(0.f, face_height) : crease});
+        out_.attributes.insert(
+            out_.attributes.end(),
+            {rock ? static_cast<float>(st.shape) : -1.f, layered ? 1 - crease : st.detail,
+             static_cast<float>(layered ? layer_count(st) : st.bands), layered ? std::max(0.f, face_height) : crease});
         return i;
     }
     void triangle(uint32_t a, uint32_t b, uint32_t c) { out_.indices.insert(out_.indices.end(), {a, b, c}); }
@@ -677,7 +682,8 @@ private:
         std::vector<Sample> samples;
         samples.reserve(static_cast<size_t>(n + 1) * static_cast<size_t>(n + 1));
         for (int j = 0; j <= n; j++)
-            for (int i = 0; i <= n; i++) samples.push_back(surface(x, y, static_cast<float>(i) / n, static_cast<float>(j) / n));
+            for (int i = 0; i <= n; i++)
+                samples.push_back(surface(x, y, static_cast<float>(i) / n, static_cast<float>(j) / n));
         for (const auto& s : samples) vertex(s.pos, {0, 0, 0}, {0, 0, 0}, in_.at(x, y), s.crease, s.face_height);
         auto at = [&](int i, int j) { return static_cast<uint32_t>(first + static_cast<size_t>(j * (n + 1) + i)); };
 
@@ -723,8 +729,7 @@ private:
         std::unordered_map<int64_t, V3> shared;
         // The extra vertices at rib corners deliberately shade independently.
         for (const auto& st : surface_tiles_)
-            for (size_t i = st.first; i < st.first + st.grid_size(); ++i)
-                shared[key(i)] = shared[key(i)] + acc[i];
+            for (size_t i = st.first; i < st.first + st.grid_size(); ++i) shared[key(i)] = shared[key(i)] + acc[i];
         for (const auto& st : surface_tiles_) {
             const auto& t = in_.at(st.x, st.y);
             for (size_t k = 0; k < st.samples.size(); k++) {
@@ -779,7 +784,8 @@ private:
             float x0 = x + u0, z0 = y + v0, x1 = x + u1, z1 = y + v1;
             TerrainTile as_rock = t;
             as_rock.kind = Kind::Free;   // a wall is rock, whatever stands on top
-            uint32_t ta = vertex({x0, top[a], z0}, normal, wall, as_rock, 0, 1), tb = vertex({x1, top[b], z1}, normal, wall, as_rock, 0, 1);
+            uint32_t ta = vertex({x0, top[a], z0}, normal, wall, as_rock, 0, 1),
+                     tb = vertex({x1, top[b], z1}, normal, wall, as_rock, 0, 1);
             uint32_t ba = vertex({x0, std::min(bottom[a], top[a]), z0}, normal, dark, as_rock, 0.5f);
             uint32_t bb = vertex({x1, std::min(bottom[b], top[b]), z1}, normal, dark, as_rock, 0.5f);
             triangle(ta, tb, bb);

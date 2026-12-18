@@ -24,6 +24,7 @@ export made by hand ("Export (API)" in the editor) instead.
 
 The outputs are derived from Nintendo artwork: keep them out of the repository (build/).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -59,15 +60,17 @@ STYLE (keep identical for every character):
 Output: one character, square image.
 """
 
-NEGATIVE = ("pixelated, pixel art, pixels, voxels, voxel art, blocky, low resolution, 8-bit, 16-bit, "
-            "retro game sprite, dithering, jagged edges, aliasing, mosaic, minecraft, lego bricks, "
-            "square stair-stepped outlines, blocky hair, blocky hat, checkerboard, flat 2D, black dot eyes, "
-            "red hair, red eyes, red skin tint, text, watermark")
+NEGATIVE = (
+    "pixelated, pixel art, pixels, voxels, voxel art, blocky, low resolution, 8-bit, 16-bit, "
+    "retro game sprite, dithering, jagged edges, aliasing, mosaic, minecraft, lego bricks, "
+    "square stair-stepped outlines, blocky hair, blocky hat, checkerboard, flat 2D, black dot eyes, "
+    "red hair, red eyes, red skin tint, text, watermark"
+)
 
 NOTES_FILE = HERE / "comfy_notes.json"
 
 BACKGROUND = (0xE6, 0xE6, 0xE6)
-CANVAS = 1024      # input image size; the sprite fills about FILL of its height
+CANVAS = 1024  # input image size; the sprite fills about FILL of its height
 FILL = 0.75
 
 
@@ -93,11 +96,16 @@ class Comfy:
         parts = []
         for field, value in (("subfolder", subfolder), ("type", "input"), ("overwrite", "true")):
             parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{field}"\r\n\r\n{value}\r\n'.encode())
-        parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="{name}"\r\n'
-                     f'Content-Type: image/png\r\n\r\n'.encode() + png + b"\r\n")
+        parts.append(
+            f'--{boundary}\r\nContent-Disposition: form-data; name="image"; filename="{name}"\r\n'
+            f"Content-Type: image/png\r\n\r\n".encode()
+            + png
+            + b"\r\n"
+        )
         parts.append(f"--{boundary}--\r\n".encode())
-        r = json.loads(self._req("/upload/image", b"".join(parts),
-                                 {"Content-Type": f"multipart/form-data; boundary={boundary}"}))
+        r = json.loads(
+            self._req("/upload/image", b"".join(parts), {"Content-Type": f"multipart/form-data; boundary={boundary}"})
+        )
         return f"{r['subfolder']}/{r['name']}" if r.get("subfolder") else r["name"]
 
     def queue(self, prompt: dict) -> str:
@@ -118,15 +126,18 @@ class Comfy:
             time.sleep(poll)
 
     def view(self, f: dict) -> bytes:
-        q = urllib.parse.urlencode({"filename": f["filename"], "subfolder": f.get("subfolder", ""),
-                                    "type": f.get("type", "output")})
+        q = urllib.parse.urlencode(
+            {"filename": f["filename"], "subfolder": f.get("subfolder", ""), "type": f.get("type", "output")}
+        )
         return self._req(f"/view?{q}")
 
 
 def export_api(server: str, workflow: str, out: Path) -> dict:
     out.parent.mkdir(parents=True, exist_ok=True)
-    subprocess.run(["node", str(HERE / "comfy" / "export_api.mjs"), "--server", server,
-                    "--workflow", workflow, str(out)], check=True)
+    subprocess.run(
+        ["node", str(HERE / "comfy" / "export_api.mjs"), "--server", server, "--workflow", workflow, str(out)],
+        check=True,
+    )
     return json.loads(out.read_text())
 
 
@@ -188,8 +199,16 @@ def ancestors(p: dict, roots: list[str]) -> set[str]:
     return keep
 
 
-def build_job(template: dict, image: str, text: str, negative: str, name: str, seed: int | None,
-              cfg: float | None = None, image_only: bool = False) -> dict:
+def build_job(
+    template: dict,
+    image: str,
+    text: str,
+    negative: str,
+    name: str,
+    seed: int | None,
+    cfg: float | None = None,
+    image_only: bool = False,
+) -> dict:
     p = json.loads(json.dumps(template))
     loads = nodes_of(p, "LoadImage")
     if len(loads) != 1:
@@ -246,8 +265,14 @@ def main() -> None:
     ap.add_argument("--api", type=Path, help="use this API-format export instead of exporting the workflow")
     ap.add_argument("--prompt-file", type=Path, help="prompt text (default: the built-in one)")
     ap.add_argument("--negative", default=NEGATIVE, help="negative prompt (default: the built-in anti-pixelation one)")
-    ap.add_argument("--cfg", type=float, help="cfg of the image model's sampler (workflow default 1, which ignores --negative)")
-    ap.add_argument("--image-only", action="store_true", help="stop after the redrawn image, skip the 3D stages (for tuning the prompt)")
+    ap.add_argument(
+        "--cfg", type=float, help="cfg of the image model's sampler (workflow default 1, which ignores --negative)"
+    )
+    ap.add_argument(
+        "--image-only",
+        action="store_true",
+        help="stop after the redrawn image, skip the 3D stages (for tuning the prompt)",
+    )
     ap.add_argument("--seed", type=int, help="override every sampler seed (default: the workflow's)")
     ap.add_argument("--force", action="store_true", help="redo characters that already have a .glb")
     ap.add_argument("--dry-run", action="store_true", help="write the input images and job JSON, queue nothing")
@@ -266,8 +291,11 @@ def main() -> None:
         return
 
     text = args.prompt_file.read_text() if args.prompt_file else PROMPT
-    template = json.loads(args.api.read_text()) if args.api else \
-        export_api(args.server, args.workflow, args.out / "workflow.api.json")
+    template = (
+        json.loads(args.api.read_text())
+        if args.api
+        else export_api(args.server, args.workflow, args.out / "workflow.api.json")
+    )
 
     notes = json.loads(NOTES_FILE.read_text()) if NOTES_FILE.exists() else {}
     comfy = Comfy(args.server)
@@ -279,7 +307,11 @@ def main() -> None:
         (d / f"{name}_input.png").write_bytes(png)
         image = "gba3d/" + f"{name}.png" if args.dry_run else comfy.upload(png, f"{name}.png", "gba3d")
         note = notes.get(name)
-        job_text = text + f"\nCHARACTER NOTE (this sprite specifically, overrides the guesses above): {note}\n" if note else text
+        job_text = (
+            text + f"\nCHARACTER NOTE (this sprite specifically, overrides the guesses above): {note}\n"
+            if note
+            else text
+        )
         job = build_job(template, image, job_text, args.negative, name, args.seed, args.cfg, args.image_only)
         (d / "job.json").write_text(json.dumps(job, indent=2) + "\n")
         if args.dry_run:
@@ -299,8 +331,11 @@ def main() -> None:
         if status.get("status_str") == "error":
             msgs = [m[1] for m in status.get("messages", []) if m[0] == "execution_error"]
             err = msgs[0] if msgs else {}
-            print(f"{name:28} FAILED in {err.get('node_type', '?')} ({err.get('node_id', '?')}): "
-                  f"{err.get('exception_message', '').strip()}", file=sys.stderr)
+            print(
+                f"{name:28} FAILED in {err.get('node_type', '?')} ({err.get('node_id', '?')}): "
+                f"{err.get('exception_message', '').strip()}",
+                file=sys.stderr,
+            )
             failed.append(name)
             continue
         files = saved_files(entry)

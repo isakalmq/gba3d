@@ -32,7 +32,8 @@ int MapGrid::drawn_metatile(int bx, int by) const {
 
 const std::vector<uint16_t>& GridReader::attributes(Memory& mem, uint32_t layout) {
     const Constants& c = d_.consts;
-    uint32_t primary = mem.u32(layout + c.MAP_LAYOUT_PRIMARY_TILESET), secondary = mem.u32(layout + c.MAP_LAYOUT_SECONDARY_TILESET);
+    uint32_t primary = mem.u32(layout + c.MAP_LAYOUT_PRIMARY_TILESET),
+             secondary = mem.u32(layout + c.MAP_LAYOUT_SECONDARY_TILESET);
     auto key = std::make_pair(primary, secondary);
     if (auto it = attr_cache_.find(key); it != attr_cache_.end()) return it->second;
     const Tiles& tiles = Game::of(d_).tiles;
@@ -134,8 +135,8 @@ std::optional<GridReader::RomMap> GridReader::rom_map(Memory& rom, int group, in
         uint32_t ol = rom.u32(other + c.MAPHEADER_MAP_LAYOUT);
         if (!rom_pointer(ol)) continue;
         m.links.push_back({static_cast<Dir>(dir), static_cast<int>(rom.u32(e + c.MAP_CONNECTION_OFFSET)), og, on,
-                           static_cast<int>(rom.u32(ol + c.MAP_LAYOUT_WIDTH)), static_cast<int>(rom.u32(ol + c.MAP_LAYOUT_HEIGHT)),
-                           ol});
+                           static_cast<int>(rom.u32(ol + c.MAP_LAYOUT_WIDTH)),
+                           static_cast<int>(rom.u32(ol + c.MAP_LAYOUT_HEIGHT)), ol});
     }
     return m;
 }
@@ -158,7 +159,8 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
             if (y + j < 0 || y + j >= g.height || cols <= 0) continue;
             auto raw = rom.bytes(map + 2 * static_cast<uint32_t>((y2 + j) * fw + x2), static_cast<size_t>(cols) * 2);
             for (int i = 0; i < cols; i++)
-                g.blocks[static_cast<size_t>(y + j) * g.width + x + i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
+                g.blocks[static_cast<size_t>(y + j) * g.width + x + i] =
+                    static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
         }
     };
     fill(gen3::MapOffset, gen3::MapOffset, self->layout, 0, 0, mw, mh);
@@ -205,8 +207,8 @@ std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int g
         return it->second ? &*it->second : nullptr;
     };
     // the block at (x, y) of map m (its coordinates), across up to `hops` connections
-    std::function<std::optional<uint16_t>(const RomMap&, int, int, int)> block = [&](const RomMap& m, int x, int y,
-                                                                                  int hops) -> std::optional<uint16_t> {
+    std::function<std::optional<uint16_t>(const RomMap&, int, int, int)> block =
+        [&](const RomMap& m, int x, int y, int hops) -> std::optional<uint16_t> {
         if (x >= 0 && y >= 0 && x < m.width && y < m.height)
             return rom.u16(m.blocks + 2 * static_cast<uint32_t>(y * m.width + x));
         if (hops == 0) return std::nullopt;
@@ -223,7 +225,8 @@ std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int g
                 default: ox = x + o->width, oy = y - l.offset; break;
             }
             // along the edge, only where the other map reaches (the next one may carry on)
-            bool along = side == Dir::South || side == Dir::North ? ox >= 0 && ox < o->width : oy >= 0 && oy < o->height;
+            bool along =
+                side == Dir::South || side == Dir::North ? ox >= 0 && ox < o->width : oy >= 0 && oy < o->height;
             if (!along) continue;
             if (auto b = block(*o, ox, oy, hops - 1)) return b;
         }

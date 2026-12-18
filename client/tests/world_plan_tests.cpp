@@ -84,7 +84,8 @@ TEST_CASE("the same map plans the same, and props are seeded where they stand in
     const auto& moved = shifted.batch("kenney_nature/plant_bush")->xf;
     REQUIRE(bush.size() == moved.size());
     // the bush of world tile (x + 1) in the shifted plan is the bush of tile x + 1 in the first
-    CHECK(moved[0].origin[0] - std::floor(moved[0].origin[0]) == doctest::Approx(bush[1].origin[0] - std::floor(bush[1].origin[0])));
+    CHECK(moved[0].origin[0] - std::floor(moved[0].origin[0]) ==
+          doctest::Approx(bush[1].origin[0] - std::floor(bush[1].origin[0])));
 }
 
 TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks") {
@@ -157,7 +158,8 @@ TEST_CASE("contact shade is darkest under an object and fades out over its reach
     gba3d::GroundShade s(0, 0, 4, 4);
     s.stamp(2, 2, 0, 0, 1);
     auto at = [&](float x, float z) {
-        return s.shade[static_cast<size_t>(z * gba3d::GroundShade::Samples) * s.width + static_cast<size_t>(x * gba3d::GroundShade::Samples)];
+        return s.shade[static_cast<size_t>(z * gba3d::GroundShade::Samples) * s.width +
+                       static_cast<size_t>(x * gba3d::GroundShade::Samples)];
     };
     CHECK(at(2, 2) > 150);
     CHECK(at(2.5f, 2) < at(2, 2));

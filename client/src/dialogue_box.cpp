@@ -17,7 +17,8 @@ namespace {
 std::vector<std::string> lines_of(const std::string& s) {
     std::vector<std::string> out;
     size_t start = 0;
-    for (size_t i; (i = s.find('\n', start)) != std::string::npos; start = i + 1) out.push_back(s.substr(start, i - start));
+    for (size_t i; (i = s.find('\n', start)) != std::string::npos; start = i + 1)
+        out.push_back(s.substr(start, i - start));
     out.push_back(s.substr(start));
     return out;
 }
@@ -101,7 +102,8 @@ void DialogueBox::_draw() {
     style_->draw(this, box_, px_);
     auto lines = lines_of(page_);
     Vector2 text_at = box_.position + Vector2(text_left(), pad().y);
-    if (style_->has_icon) draw_call_icon(box_.position + Vector2(pad().x + line_height_ * 0.6f, box_.size.y / 2), line_height_ * 1.4f);
+    if (style_->has_icon)
+        draw_call_icon(box_.position + Vector2(pad().x + line_height_ * 0.6f, box_.size.y / 2), line_height_ * 1.4f);
     for (size_t i = 0; i < lines.size(); i++) draw_text(lines[i], text_at + Vector2(0, i * line_height_));
     if (arrow_) {
         float t = Time::get_singleton()->get_ticks_msec() / 1000.f;
@@ -110,7 +112,8 @@ void DialogueBox::_draw() {
         // character printed on the page
         float w = font_size_ * 0.8f;
         size_t last = lines.size() - 1;
-        Vector2 c = text_at + Vector2(text_width(lines[last]) + font_size_ * 0.2f + w / 2, (last + 0.5f) * line_height_ + bob);
+        Vector2 c =
+            text_at + Vector2(text_width(lines[last]) + font_size_ * 0.2f + w / 2, (last + 0.5f) * line_height_ + bob);
         draw_more_arrow(c, w);
     }
     if (menu_) in_style(*menu_style_, [&] { draw_choices(menu_box_, menu_->items, menu_->cursor); });

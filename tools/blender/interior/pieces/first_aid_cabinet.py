@@ -19,19 +19,34 @@ import kit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
-M = {k: kit.material(k, base=c, rough=r) for k, (c, r) in {
-    "white": ("#f6f6f2", 0.3), "grey": ("#a4a4b0", 0.45), "slate": ("#52526a", 0.5),
-    "cross": ("#f08a40", 0.4), "key": ("#e8e8ee", 0.4),
-}.items()}
+M = {
+    k: kit.material(k, base=c, rough=r)
+    for k, (c, r) in {
+        "white": ("#f6f6f2", 0.3),
+        "grey": ("#a4a4b0", 0.45),
+        "slate": ("#52526a", 0.5),
+        "cross": ("#f08a40", 0.4),
+        "key": ("#e8e8ee", 0.4),
+    }.items()
+}
 B = kit.box_minmax
 W, D = 0.8, 0.5
-parts = [B("base", (-W / 2, -D / 2, 0), (W / 2, D / 2, 0.85), M["grey"], bevel=0.03, segments=2),
-         B("kick", (-W / 2 + 0.03, -D / 2 - 0.005, 0), (W / 2 - 0.03, D / 2, 0.08), M["slate"]),
-         B("box", (-W / 2 + 0.05, -D / 2 + 0.05, 0.85), (W / 2 - 0.02, D / 2, 1.45), M["white"], bevel=0.04, segments=2),
-         B("cross_h", (-0.12, -D / 2 + 0.035, 1.11), (0.18, -D / 2 + 0.06, 1.19), M["cross"]),
-         B("cross_v", (-0.01, -D / 2 + 0.035, 1.0), (0.07, -D / 2 + 0.06, 1.3), M["cross"])]
+parts = [
+    B("base", (-W / 2, -D / 2, 0), (W / 2, D / 2, 0.85), M["grey"], bevel=0.03, segments=2),
+    B("kick", (-W / 2 + 0.03, -D / 2 - 0.005, 0), (W / 2 - 0.03, D / 2, 0.08), M["slate"]),
+    B("box", (-W / 2 + 0.05, -D / 2 + 0.05, 0.85), (W / 2 - 0.02, D / 2, 1.45), M["white"], bevel=0.04, segments=2),
+    B("cross_h", (-0.12, -D / 2 + 0.035, 1.11), (0.18, -D / 2 + 0.06, 1.19), M["cross"]),
+    B("cross_v", (-0.01, -D / 2 + 0.035, 1.0), (0.07, -D / 2 + 0.06, 1.3), M["cross"]),
+]
 for i in range(3):
     for j in range(2):
-        parts.append(B(f"key{i}{j}", (-0.33 + j * 0.1, -D / 2 - 0.02, 0.5 + i * 0.1), (-0.26 + j * 0.1, -D / 2 + 0.01, 0.56 + i * 0.1), M["key"]))
+        parts.append(
+            B(
+                f"key{i}{j}",
+                (-0.33 + j * 0.1, -D / 2 - 0.02, 0.5 + i * 0.1),
+                (-0.26 + j * 0.1, -D / 2 + 0.01, 0.56 + i * 0.1),
+                M["key"],
+            )
+        )
 ob = kit.join(parts, "first_aid_cabinet")
 kit.export([ob], "first_aid_cabinet", OUT, BLEND)

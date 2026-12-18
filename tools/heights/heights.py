@@ -19,6 +19,7 @@ How it works, in short:
     constraints are differences, so the optimum is whole half-steps without integer solving).
   - Terms between walkable tiles cost more, so whatever has to give way does so off the path.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -40,30 +41,32 @@ INF = math.inf
 # Cost per half-step a term is bent, cheapest first. A hard term still has a cost (a big
 # one) so a contradictory map solves anyway and the report says where it broke.
 COST = {
-    "smooth": 1,            # an unknown tile differs from a neighbour
-    "corner.prefer": 2,     # a corner tile is a step off a neighbour (it usually is: that's its job)
-    "smooth.hidden": 5,     # two unknown tiles differ by a full step (a cliff hidden in trees)
-    "ledge.prefer": 20,     # a ledge drops 0 instead of half a step (drawn as a mound)
-    "ledge.level": 500,     # the ground below one connected ledge isn't all level
-    "pattern.level": 500,   # water around a formation isn't all level
-    "lip.prefer": 50,       # a drop of unknown size is more than one step
-    "side.prefer": 100,     # an east/west face rises more than one step (a steeper hill)
-    "corner.steep": 100,    # a corner's high side is more than a step up (a taller cliff)
-    "ridge": 100,           # the two sides of a ridge (faces or lips back to back) are not level
+    "smooth": 1,  # an unknown tile differs from a neighbour
+    "corner.prefer": 2,  # a corner tile is a step off a neighbour (it usually is: that's its job)
+    "smooth.hidden": 5,  # two unknown tiles differ by a full step (a cliff hidden in trees)
+    "ledge.prefer": 20,  # a ledge drops 0 instead of half a step (drawn as a mound)
+    "ledge.level": 500,  # the ground below one connected ledge isn't all level
+    "pattern.level": 500,  # water around a formation isn't all level
+    "lip.prefer": 50,  # a drop of unknown size is more than one step
+    "side.prefer": 100,  # an east/west face rises more than one step (a steeper hill)
+    "corner.steep": 100,  # a corner's high side is more than a step up (a taller cliff)
+    "ridge": 100,  # the two sides of a ridge (faces or lips back to back) are not level
     "water.level": 1_000_000,  # one rigid object spanning several water tiles
-    "hard": 10_000,         # anything else: flats, south faces, the ranges of ledges and lips
+    "hard": 10_000,  # anything else: flats, south faces, the ranges of ledges and lips
 }
-WALK_FACTOR = 4             # cost x WALK_FACTOR per walkable tile the term joins
-EPSILON = 1e-3              # per half-step of height: keeps unconstrained ground low
+WALK_FACTOR = 4  # cost x WALK_FACTOR per walkable tile the term joins
+EPSILON = 1e-3  # per half-step of height: keeps unconstrained ground low
 
 
 # -- roles -------------------------------------------------------------------------------
+
 
 @dataclass(frozen=True)
 class Claim:
     """What a tile says about the neighbour across one edge: h(neighbour) - h(tile), in
     half-steps, lies in [lo, hi] (hard), preferably no more than `soft_hi` (soft, kind +
     '.steep'), and preferably `prefer` (soft, kind + '.prefer')."""
+
     kind: str
     lo: float
     hi: float
@@ -71,12 +74,28 @@ class Claim:
     soft_hi: float | None = None
 
 
-def _face(_d): return Claim("face", 2, 2, 2)             # a south face row: the tile behind is one step up
-def _side(_d): return Claim("side", 2, INF, 2)           # an east/west face: one step up, more if it must
-def _lip(_d): return Claim("lip", -INF, -2, -2)          # a drop of at least one step
-def _ledge(_d): return Claim("ledge", -2, 0, -1)         # a ledge: half a step down; none, or a full step, if it must
-def _corner_high(prefer): return Claim("corner", 0, INF, prefer, 2)   # toward the high ground: level, or up (more than a step only if it must)
-def _corner_low(): return Claim("corner", -INF, 0, 0)              # away from it: level, or down (any drop)
+def _face(_d):
+    return Claim("face", 2, 2, 2)  # a south face row: the tile behind is one step up
+
+
+def _side(_d):
+    return Claim("side", 2, INF, 2)  # an east/west face: one step up, more if it must
+
+
+def _lip(_d):
+    return Claim("lip", -INF, -2, -2)  # a drop of at least one step
+
+
+def _ledge(_d):
+    return Claim("ledge", -2, 0, -1)  # a ledge: half a step down; none, or a full step, if it must
+
+
+def _corner_high(prefer):
+    return Claim("corner", 0, INF, prefer, 2)  # toward the high ground: level, or up (more than a step only if it must)
+
+
+def _corner_low():
+    return Claim("corner", -INF, 0, 0)  # away from it: level, or down (any drop)
 
 
 def _build_roles() -> dict[str, dict[str, Claim]]:
@@ -91,8 +110,8 @@ def _build_roles() -> dict[str, dict[str, Claim]]:
     roles["face_e"] = {W: _side(W)}
     roles["face_w"] = {E: _side(E)}
     for d, name in ((N, "n"), (E, "e"), (S, "s"), (W, "w")):
-        roles[f"lip_{name}"] = {d: _lip(d)}       # lip_<drops toward>
-        roles[f"ledge_{name}"] = {d: _ledge(d)}   # ledge_<drops toward>
+        roles[f"lip_{name}"] = {d: _lip(d)}  # lip_<drops toward>
+        roles[f"ledge_{name}"] = {d: _ledge(d)}  # ledge_<drops toward>
     # Corners, where a south face meets a side face, named for the diagonal that points
     # into the high ground. Each neighbour on the high side is level or higher, more
     # than a step only if it must (corner.steep: a rock two steps tall), each one on the low side level or lower, by any amount (the diagonal edge
@@ -108,7 +127,8 @@ def _build_roles() -> dict[str, dict[str, Claim]]:
         diag = f"{ns.lower()}{ew.lower()}"
         for kind, prefer in (("in", 2), ("out", 0)):
             roles[f"corner_{kind}_{diag}"] = {
-                d: (_corner_high(prefer) if d in (ns, ew) else _corner_low()) for d in DIRS}
+                d: (_corner_high(prefer) if d in (ns, ew) else _corner_low()) for d in DIRS
+            }
     return roles
 
 
@@ -129,16 +149,18 @@ def role_claims(role: str) -> dict[str, list[Claim]]:
 
 # -- the grid the solver works on ---------------------------------------------------------
 
+
 @dataclass
 class Grid:
     """Per tile, row-major: its role (None: unknown, a blocked tile the solver infers) and
     whether the player can be on it (walkable, surfable or a ledge)."""
+
     w: int
     h: int
     roles: list[str | None]
     walk: list[bool]
-    sources: list[str] = field(default_factory=list)   # where each role came from (RoleTable)
-    blocks: list[list[int]] = field(default_factory=list)   # tile indices grouped by formation
+    sources: list[str] = field(default_factory=list)  # where each role came from (RoleTable)
+    blocks: list[list[int]] = field(default_factory=list)  # tile indices grouped by formation
     formation: P.Formation = field(default_factory=P.Formation)
     # The pattern and cell within it identify matching neighbours across map seams.
     water_cells: dict[int, tuple[int, int, int]] = field(default_factory=dict)
@@ -175,6 +197,7 @@ class Grid:
 @dataclass(frozen=True)
 class Term:
     """Cost `weight` per half-step that h[b] - h[a] lies outside [lo, hi]."""
+
     a: int
     b: int
     lo: float
@@ -228,8 +251,15 @@ def _down(c: Claim) -> bool:
     return c.hi <= 0 and c.lo < 0
 
 
-def edge_terms(ca_all: dict[str, list[Claim]] | None, cb_all: dict[str, list[Claim]] | None,
-               walk_a: bool, walk_b: bool, a: int, b: int, d: str) -> list[Term]:
+def edge_terms(
+    ca_all: dict[str, list[Claim]] | None,
+    cb_all: dict[str, list[Claim]] | None,
+    walk_a: bool,
+    walk_b: bool,
+    a: int,
+    b: int,
+    d: str,
+) -> list[Term]:
     """The terms on the edge between tile a and tile b, b lying `d` (E or S) of a, from the
     two tiles' claims (role_claims; None: unknown) and whether the player can be on them.
     Seams between maps use this too, so a face on one map rises onto the next."""
@@ -258,13 +288,13 @@ def edge_terms(ca_all: dict[str, list[Claim]] | None, cb_all: dict[str, list[Cla
         for c, flip in strong:
             claim(c, flip)
     elif ridge:
-        pass                           # the ridge term is the edge's only one
+        pass  # the ridge term is the edge's only one
     elif ca_all is not None and cb_all is not None:
         add(0, 0, "flat", "hard")
-    else:                              # an unknown tile: as smooth as it can be
+    else:  # an unknown tile: as smooth as it can be
         add(0, 0, "smooth")
         if ca_all is None and cb_all is None:
-            add(-1, 1, "smooth.hidden")   # a full step between two unknowns
+            add(-1, 1, "smooth.hidden")  # a full step between two unknowns
         add(-2, 2, "smooth.max", "hard")
     return terms
 
@@ -279,7 +309,7 @@ def build_terms(g: Grid) -> list[Term]:
     for y in range(g.h):
         for x in range(g.w):
             a = g.at(x, y)
-            for d in (E, S):                       # each edge once
+            for d in (E, S):  # each edge once
                 dx, dy = VEC[d]
                 bx, by = x + dx, y + dy
                 if bx >= g.w or by >= g.h:
@@ -312,18 +342,28 @@ def pattern_level_terms(g: Grid) -> list[Term]:
     no other block are tied to one another. Otherwise a row of rocks could cut the sea
     in two, and each part could float to its own level."""
     terms = []
-    in_blocks = {i for b in g.blocks for i in b}   # another rock beside this one isn't its ground
+    in_blocks = {i for b in g.blocks for i in b}  # another rock beside this one isn't its ground
     for block in g.blocks:
         inside = set(block)
-        ring = sorted({g.at(x + dx, y + dy) for i in block for x, y in [(i % g.w, i // g.w)]
-                       for dy in (-1, 0, 1) for dx in (-1, 0, 1)
-                       if 0 <= x + dx < g.w and 0 <= y + dy < g.h} - inside)
-        ring = [i for i in ring if i not in in_blocks
-                and (g.roles[i] is None or not any(role_claims(g.roles[i]).values()))]
+        ring = sorted(
+            {
+                g.at(x + dx, y + dy)
+                for i in block
+                for x, y in [(i % g.w, i // g.w)]
+                for dy in (-1, 0, 1)
+                for dx in (-1, 0, 1)
+                if 0 <= x + dx < g.w and 0 <= y + dy < g.h
+            }
+            - inside
+        )
+        ring = [
+            i for i in ring if i not in in_blocks and (g.roles[i] is None or not any(role_claims(g.roles[i]).values()))
+        ]
         for b in ring[1:]:
             a = ring[0]
-            terms.append(Term(a, b, 0, 0, COST["pattern.level"] * WALK_FACTOR ** (g.walk[a] + g.walk[b]),
-                              "pattern.level"))
+            terms.append(
+                Term(a, b, 0, 0, COST["pattern.level"] * WALK_FACTOR ** (g.walk[a] + g.walk[b]), "pattern.level")
+            )
     return terms
 
 
@@ -351,6 +391,7 @@ def ledge_level_terms(g: Grid) -> list[Term]:
             parent[i] = parent[parent[i]]
             i = parent[i]
         return i
+
     for y in range(g.h):
         for x in range(g.w):
             a = g.at(x, y)
@@ -363,6 +404,7 @@ def ledge_level_terms(g: Grid) -> list[Term]:
     def beside(i, d):
         x, y = i % g.w + VEC[d][0], i // g.w + VEC[d][1]
         return g.at(x, y) if 0 <= x < g.w and 0 <= y < g.h else None
+
     feet: dict[int, set[int]] = {}
     for i in range(n):
         for d in dirs[i]:
@@ -378,20 +420,22 @@ def ledge_level_terms(g: Grid) -> list[Term]:
             for bx, by in ((ax + 1, ay), (ax - 1, ay + 1), (ax, ay + 1), (ax + 1, ay + 1)):
                 if 0 <= bx < g.w and by < g.h and g.at(bx, by) in group:
                     b = g.at(bx, by)
-                    terms.append(Term(a, b, 0, 0, COST["ledge.level"] * WALK_FACTOR ** (g.walk[a] + g.walk[b]),
-                                      "ledge.level"))
+                    terms.append(
+                        Term(a, b, 0, 0, COST["ledge.level"] * WALK_FACTOR ** (g.walk[a] + g.walk[b]), "ledge.level")
+                    )
     return terms
 
 
 # -- solving ---------------------------------------------------------------------------------
+
 
 @dataclass
 class Bend:
     kind: str
     a: tuple[int, int]
     b: tuple[int, int]
-    diff: int          # h(b) - h(a), half-steps
-    off: int           # half-steps outside the term's range
+    diff: int  # h(b) - h(a), half-steps
+    off: int  # half-steps outside the term's range
     cost: float
 
     def __str__(self) -> str:
@@ -401,7 +445,7 @@ class Bend:
 @dataclass
 class Result:
     grid: Grid
-    heights: list[int]                       # half-steps, row-major
+    heights: list[int]  # half-steps, row-major
     bends: list[Bend] = field(default_factory=list)
     cost: float = 0.0
 
@@ -430,12 +474,18 @@ def solve_terms(n: int, terms: list[Term]) -> list[int]:
         return len(cost) - 1
 
     for t in terms:
-        if t.hi < INF:      # h[b] - h[a] - s <= hi
+        if t.hi < INF:  # h[b] - h[a] - s <= hi
             s, r = slack(t.weight), len(rhs)
-            rows += [r, r, r]; cols += [t.b, t.a, s]; vals += [1, -1, -1]; rhs.append(t.hi)
-        if t.lo > -INF:     # h[a] - h[b] - s <= -lo
+            rows += [r, r, r]
+            cols += [t.b, t.a, s]
+            vals += [1, -1, -1]
+            rhs.append(t.hi)
+        if t.lo > -INF:  # h[a] - h[b] - s <= -lo
             s, r = slack(t.weight), len(rhs)
-            rows += [r, r, r]; cols += [t.a, t.b, s]; vals += [1, -1, -1]; rhs.append(-t.lo)
+            rows += [r, r, r]
+            cols += [t.a, t.b, s]
+            vals += [1, -1, -1]
+            rhs.append(-t.lo)
     a_ub = coo_matrix((vals, (rows, cols)), shape=(len(rhs), len(cost))).tocsr()
     # simplex, so the answer is a vertex: with difference constraints that's whole half-steps
     res = linprog(cost, A_ub=a_ub, b_ub=rhs, bounds=(0, None), method="highs-ds")
@@ -468,6 +518,7 @@ def solve(g: Grid) -> Result:
 class Seam:
     """Two maps that touch: tile (ax, ay) of grids[a] has tile (bx, by) of grids[b] on its
     side `d` (E or S)."""
+
     a: int
     ax: int
     ay: int
@@ -503,7 +554,7 @@ def seam_terms(grids: list[Grid], seams: list[Seam]) -> list[tuple[Seam, Term]]:
     return out
 
 
-SEAM_CAP = COST["hard"] / 2   # solve_joined: the most a seam term costs while a map reshapes to fit
+SEAM_CAP = COST["hard"] / 2  # solve_joined: the most a seam term costs while a map reshapes to fit
 
 
 def _pair_shift(results: list[Result], terms: list[tuple[Seam, Term]]) -> int:
@@ -514,11 +565,13 @@ def _pair_shift(results: list[Result], terms: list[tuple[Seam, Term]]) -> int:
 
     def cost(k):
         return sum(max(t.lo - d - k, d + k - t.hi, 0) * t.weight for d, t in diffs)
+
     return min(candidates, key=lambda k: (cost(k), abs(k)))
 
 
-def solve_joined(grids: list[Grid], seams: list[Seam], sweeps: int = 2
-                 ) -> tuple[list[Result], dict[tuple[int, int], int], list[tuple[Seam, Bend]]]:
+def solve_joined(
+    grids: list[Grid], seams: list[Seam], sweeps: int = 2
+) -> tuple[list[Result], dict[tuple[int, int], int], list[tuple[Seam, Bend]]]:
     """Solve maps that touch so their heights agree where they meet. They needn't share one
     scale: the player only ever sees a map and its neighbours, so each map keeps its own
     heights and each pair of neighbours a shift, the half-steps to add to the second map's
@@ -543,7 +596,7 @@ def solve_joined(grids: list[Grid], seams: list[Seam], sweeps: int = 2
         by_pair.setdefault((s.a, s.b), []).append((s, t))
     shift = {pair: _pair_shift(results, ts) for pair, ts in by_pair.items()}
 
-    def shift_of(i: int, j: int) -> int:   # add to j's heights to see them from i
+    def shift_of(i: int, j: int) -> int:  # add to j's heights to see them from i
         return shift[(i, j)] if (i, j) in shift else -shift[(j, i)]
 
     for _ in range(sweeps if seams else 0):
@@ -563,7 +616,7 @@ def solve_joined(grids: list[Grid], seams: list[Seam], sweeps: int = 2
                     local.append(Term(v, t.b, t.lo, t.hi, weight, t.kind))
             if not extra:
                 continue
-            for (j, tile), v in extra.items():   # hold the neighbours' tiles: h[v] - h[ref] = their height
+            for (j, tile), v in extra.items():  # hold the neighbours' tiles: h[v] - h[ref] = their height
                 hj = results[j].heights[tile] + shift_of(i, j)
                 local.append(Term(ref, v, hj, hj, COST["hard"] * 1000, "pin"))
             hs = solve_terms(n + 1 + len(extra), local)
@@ -615,6 +668,7 @@ class RoleTable:
         self.water_parts = {}
         if d.get("water_objects"):
             from objects import ObjectTable
+
             objects = ObjectTable()
             for index, pattern in enumerate(objects.patterns):
                 if objects.types[pattern["type"]].get("ground") != "water":
@@ -628,12 +682,18 @@ class RoleTable:
                             parts[mid] = (index, x, y)
         # rocks standing in the sea, any size, for patterns.rocks(): (pieces, water ids, water
         # behaviours, the outline roles of pieces without a tileset role)
-        self.rocks = [(P.parse_ids(r["pieces"]), P.parse_ids(r.get("water", {})), r.get("water_behaviors", []),
-                       {ts: {int(k, 16): v for k, v in t.items()} for ts, t in r.get("roles", {}).items()})
-                      for r in d.get("rocks", [])]
+        self.rocks = [
+            (
+                P.parse_ids(r["pieces"]),
+                P.parse_ids(r.get("water", {})),
+                r.get("water_behaviors", []),
+                {ts: {int(k, 16): v for k, v in t.items()} for ts, t in r.get("roles", {}).items()},
+            )
+            for r in d.get("rocks", [])
+        ]
         for role in self._all_roles():
-            if role:                   # "" is unknown
-                role_claims(role)      # fail early on a typo
+            if role:  # "" is unknown
+                role_claims(role)  # fail early on a typo
 
     def _all_roles(self):
         yield from self.behaviors.values()
@@ -690,6 +750,7 @@ class RoleTable:
         """The solver's grid for a StaticMap read by tools/mapviewer/rom.py (or decomp.py),
         with each tile's role source in Grid.sources."""
         import rom as R
+
         primary = self.tilesets.get(maps.data.tileset_name(m.primary), {})
         secondary = self.tilesets.get(maps.data.tileset_name(m.secondary), {})
         over = self.maps.get(m.name, {})
@@ -727,9 +788,9 @@ class RoleTable:
                 cell = self.water_parts.get(tileset_of(mid), {}).get(mid)
                 if cell is not None and src not in ("tile", "map"):
                     water_cells[len(roles)] = cell
-                roles.append(role or None)      # "" in the table forces unknown
+                roles.append(role or None)  # "" in the table forces unknown
                 sources.append(src)
-                walk.append(cls != R.BLOCKED)   # ledges count: the player crosses them
+                walk.append(cls != R.BLOCKED)  # ledges count: the player crosses them
         g = Grid(m.width, m.height, roles, walk)
         g.sources = sources
         g.blocks = [[g.at(*t) for t in b] for b in formation.groups.values()]
@@ -756,6 +817,7 @@ def main() -> int:
     args = ap.parse_args()
     if args.decomp:
         import decomp
+
         maps = decomp.DecompMaps(args.decomp)
         name = args.map.upper().removeprefix("MAP_")
         if name not in maps.list():

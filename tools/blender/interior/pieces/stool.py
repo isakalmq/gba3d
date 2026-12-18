@@ -18,10 +18,12 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
-NAME, V = kit.variant({
-    "stool_pink": dict(top="#ffac7b", side="#e07c66", button="#c55a48"),
-    "stool_yellow": dict(top="#ffde41", side="#d8b020", button="#b08a10"),
-})
+NAME, V = kit.variant(
+    {
+        "stool_pink": dict(top="#ffac7b", side="#e07c66", button="#c55a48"),
+        "stool_yellow": dict(top="#ffde41", side="#d8b020", button="#b08a10"),
+    }
+)
 OUT, BLEND = kit.cli()
 kit.reset()
 

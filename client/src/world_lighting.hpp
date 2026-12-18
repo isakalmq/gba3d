@@ -19,7 +19,7 @@ public:
     /// Shade instantiated models without modifying the GLB shared with other views.
     void shade(godot::Node* node, bool character = false);
     godot::Ref<godot::Material> paint(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
-                                     bool character = false);
+                                      bool character = false);
 
     godot::MeshInstance3D* foot_shadow();
 
