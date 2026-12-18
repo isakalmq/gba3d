@@ -189,7 +189,18 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     // objects (objects.hpp: trees, signs, buildings, ...), and which one stands on each tile
     const ObjectMap& objects = game.objects;
     const Tiles& tiles = game.tiles;
-    const auto placed = objects.find(grid, map_name, Margin);
+    auto placed = objects.find(grid, map_name, Margin);
+    // A ledge's inside corner is a plain blocked tile that the ledge finder recognises by the
+    // ridges running into it; the object table may also list its metatile as an unnamed
+    // object (Route 104's 0x06F). The ridge piece is what it draws, not a crate.
+    std::erase_if(placed, [&](const ObjectInstance& o) {
+        const ObjectType* t = objects.type(o.type);
+        if (t && t->identified) return false;
+        for (int j = 0; j < o.height; j++)
+            for (int i = 0; i < o.width; i++)
+                if (ledges.contains({o.x + i, o.y + j})) return true;
+        return false;
+    });
     std::map<std::pair<int, int>, const ObjectInstance*> object_on;
     for (const auto& o : placed)
         for (int j = 0; j < o.height; j++)
