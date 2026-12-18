@@ -7,7 +7,6 @@
 #include <set>
 #include <vector>
 
-
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/capsule_mesh.hpp>
@@ -36,7 +35,9 @@
 #include "objects.hpp"
 #include "shoreline.hpp"
 #include "terrain.hpp"
+#include "game.hpp"
 #include "tiles.hpp"
+#include "world_plan.hpp"
 
 using namespace godot;
 using namespace emerald;
@@ -45,7 +46,7 @@ namespace gba3d {
 
 namespace {
 
-constexpr float Pi = static_cast<float>(Math::PI), Tau = static_cast<float>(Math::TAU);
+constexpr float Pi = static_cast<float>(Math::PI);
 
 const Color Sky(0.55f, 0.72f, 0.9f);
 
@@ -77,8 +78,8 @@ constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
 // -- props: our overworld models (tools/blender/overworld) and, for grass, the Kenney Nature
 //    Kit (CC0, see assets/kenney_nature/License.txt). Names are paths under assets/.
 const char* Assets = "res://assets/";
-// what objects (trees, signs, buildings) are drawn with is data: native/data/object_types.json
-const char *GrassTuft = "kenney_nature/grass", *TallGrass = "kenney_nature/grass_large", *TallGrassBush = "kenney_nature/plant_bush";
+// what objects (trees, signs, buildings) are drawn with is data (native/data/object_types.json),
+// and which props go where is the plan's (world_plan.cpp)
 
 // -- rooms: interiors modelled piece by piece (tools/blender/interior)
 const char* InteriorAssets = "res://assets/interior/";
@@ -88,8 +89,6 @@ const char* GroundShader = "res://assets/terrain/ground.gdshader";
 /// Materials of models (by name, as their glb has them) that are ground: drawn with the
 /// terrain's ground under them (ground.gdshader) instead, so they run into it.
 const std::set<std::string> GroundSurfaces = {"ledge_grass"};
-/// Ground colours (sRGB) where the heights have none: past the maps, in the border.
-const Colour Ground{0.45f, 0.62f, 0.38f}, BorderGround{0.3f, 0.45f, 0.26f};
 
 Ref<StandardMaterial3D> mat(Color c) {
     Ref<StandardMaterial3D> m;
@@ -169,12 +168,14 @@ Ref<ArrayMesh> marker_box(float size) {
 }
 
 /// White with a grey frame and a diagonal cross, for marker_box.
-Ref<StandardMaterial3D> marker_material(Color fill = Color(0.95f, 0.95f, 0.95f), Color frame = Color(0.35f, 0.35f, 0.38f)) {
+Ref<StandardMaterial3D> marker_material(Color fill = Color(0.95f, 0.95f, 0.95f),
+                                        Color frame = Color(0.35f, 0.35f, 0.38f)) {
     constexpr int N = 64;
     Ref<Image> img = Image::create_empty(N, N, true, Image::FORMAT_RGB8);
     for (int y = 0; y < N; y++)
         for (int x = 0; x < N; x++) {
-            bool line = std::abs(x - y) <= 2 || std::abs(x + y - (N - 1)) <= 2 || x < 3 || y < 3 || x >= N - 3 || y >= N - 3;
+            bool line =
+                std::abs(x - y) <= 2 || std::abs(x + y - (N - 1)) <= 2 || x < 3 || y < 3 || x >= N - 3 || y >= N - 3;
             img->set_pixel(x, y, line ? frame : fill);
         }
     img->generate_mipmaps();
@@ -190,34 +191,6 @@ Ref<BoxMesh> box(Vector3 size) {
     return b;
 }
 
-float floor_height(int elev) { return elev == 0 || elev == 15 ? 0 : (elev - 3) * 0.5f; }
-
-constexpr float HalfStep = 0.5f;   // world units per half-step of solved height: a cliff is a tile tall
-
-/// The kit's mesh for a ledge shape; each is modelled dropping south and turned by yaw.
-std::string ledge_piece(LedgeShape shape) {
-    const char* name = "ledge_straight";
-    switch (shape) {
-        case LedgeShape::EndLeft: name = "ledge_end_left"; break;
-        case LedgeShape::EndRight: name = "ledge_end_right"; break;
-        case LedgeShape::Single: name = "ledge_single"; break;
-        case LedgeShape::OuterCorner: name = "ledge_corner_outer"; break;
-        case LedgeShape::InnerCorner: name = "ledge_corner_inner"; break;
-        default: break;
-    }
-    return std::string("overworld/ledges#") + name;
-}
-
-/// Stable pseudo-random value in [0, 1) per tile and salt, so props don't reshuffle on rebuild.
-float hash(int x, int y, int salt) {
-    // unsigned, so the products wrap (as the C# client's unchecked ints did)
-    uint32_t h = static_cast<uint32_t>(x) * 73856093u ^ static_cast<uint32_t>(y) * 19349663u ^ static_cast<uint32_t>(salt) * 83492791u;
-    h ^= h >> 13;
-    h *= 0x5bd1e995;
-    h ^= h >> 15;
-    return (h & 0xFFFFFF) / static_cast<float>(0x1000000);
-}
-
 Transform3D place(Vector3 at, float yaw, float scale) {
     return Transform3D(Basis(Vector3(0, 1, 0), yaw).scaled(Vector3(scale, scale, scale)), at);
 }
@@ -225,7 +198,8 @@ Transform3D place(Vector3 at, float yaw, float scale) {
 std::optional<std::pair<Ref<Mesh>, Transform3D>> find_mesh(Node* node, const Transform3D& parent, const String& named) {
     auto* n3 = Object::cast_to<Node3D>(node);
     Transform3D xf = n3 ? parent * n3->get_transform() : parent;
-    if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid() && (named.is_empty() || node->get_name() == StringName(named)))
+    if (auto* mi = Object::cast_to<MeshInstance3D>(node);
+        mi && mi->get_mesh().is_valid() && (named.is_empty() || node->get_name() == StringName(named)))
         return std::pair(mi->get_mesh(), xf);
     for (int i = 0; i < node->get_child_count(); i++)
         if (auto r = find_mesh(node->get_child(i), xf, named)) return r;
@@ -233,6 +207,21 @@ std::optional<std::pair<Ref<Mesh>, Transform3D>> find_mesh(Node* node, const Tra
 }
 
 String gstr(const std::string& s) { return String::utf8(s.c_str()); }
+
+/// A plan's transform as Godot's.
+Transform3D xform(const Xform& t) {
+    const auto& b = t.basis;
+    return Transform3D(Basis(b[0][0], b[0][1], b[0][2], b[1][0], b[1][1], b[1][2], b[2][0], b[2][1], b[2][2]),
+                       Vector3(t.origin[0], t.origin[1], t.origin[2]));
+}
+
+/// An image of a plan's bytes.
+Ref<Image> image(const std::vector<uint8_t>& bytes, int width, int height, Image::Format format) {
+    PackedByteArray data;
+    data.resize(static_cast<int64_t>(bytes.size()));
+    std::copy(bytes.begin(), bytes.end(), data.ptrw());
+    return Image::create_from_data(width, height, false, format, data);
+}
 
 }  // namespace
 
@@ -352,8 +341,7 @@ Ref<Mesh> WorldView3D::painted(const std::string& name, const Ref<Mesh>& mesh) {
         Ref<Material> m = copy->surface_get_material(i);
         if (grounded && m.is_valid() && GroundSurfaces.contains(std::string(m->get_name().utf8().get_data())))
             copy->surface_set_material(i, ground_material_);
-        else
-            copy->surface_set_material(i, lighting_.paint(mesh, m));
+        else copy->surface_set_material(i, lighting_.paint(mesh, m));
     }
     cache[name] = copy;
     return copy;
@@ -380,7 +368,8 @@ void WorldView3D::place_scene(const std::string& name, const Transform3D& xf, co
 void WorldView3D::build_room(const RoomFile& room) {
     // Room coordinates are map coordinates: tile (x, y) spans [x, x+1] x [y, y+1], as for the
     // tiles, so the pieces need no offset.
-    for (const auto& p : room.pieces) place_scene(p.name, place(p.position, Math::deg_to_rad(p.yaw), p.scale), InteriorAssets);
+    for (const auto& p : room.pieces)
+        place_scene(p.name, place(p.position, Math::deg_to_rad(p.yaw), p.scale), InteriorAssets);
     if (room.floor_shade && room.floor_shade->rect.size() == 4 &&
         ResourceLoader::get_singleton()->exists(String(InteriorAssets) + "rooms/" + gstr(room.floor_shade->image))) {
         // contact shadows and wear, as the GBA draws them into its floor tiles; Godot's
@@ -392,7 +381,8 @@ void WorldView3D::build_room(const RoomFile& room) {
         plane->set_size(Vector2(x1 - x0, z1 - z0));
         Ref<StandardMaterial3D> m;
         m.instantiate();
-        m->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, ResourceLoader::get_singleton()->load(String(InteriorAssets) + "rooms/" + gstr(fs.image)));
+        m->set_texture(BaseMaterial3D::TEXTURE_ALBEDO,
+                       ResourceLoader::get_singleton()->load(String(InteriorAssets) + "rooms/" + gstr(fs.image)));
         m->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
         m->set_blend_mode(BaseMaterial3D::BLEND_MODE_MUL);
         auto* mi = memnew(MeshInstance3D);
@@ -410,19 +400,8 @@ void WorldView3D::show_map(const MapGrid& grid, const std::string& map_name) {
     rebuild(*static_grid_, map_name);
 }
 
-void WorldView3D::build_world(const MapGrid& live) {
+void WorldView3D::build_world(const MapGrid& grid) {
     const auto& s = session->snapshot();
-    if (!reader_) reader_.emplace(GameSession::game_data());
-    // the camera sees past the game's buffer: draw the connected maps on, from the ROM
-    auto& core = session->host().core();
-    auto wide = reader_->widen(core, live, s.map_group, s.map_num, WideDepth);
-    // a read the ROM couldn't serve: draw the game's buffer alone, and don't let the failed
-    // read (the view's, not the game's) stop the game
-    if (!core.error().empty()) {
-        core.clear_error();
-        wide.reset();
-    }
-    const MapGrid& grid = wide ? *wide : live;
     // walked across a connection: the world's origin moves with the maps, so what was drawn
     // from the last map is drawn the same from this one (map coords + origin_ stay put)
     std::pair<int, int> map{s.map_group, s.map_num};
@@ -444,8 +423,8 @@ void WorldView3D::build_world(const MapGrid& live) {
             origin_ = {origin_.first + dx, origin_.second + dy};
             // and each map's heights have a scale of their own: the last map's are this one's
             // less the connection's shift
-            if (const MapHeights* mh = GameSession::heights().map(s.map_name))
-                for (const auto& c : mh->connections)
+            if (const MapHeights* heights = session->game().heights.map(s.map_name))
+                for (const auto& c : heights->connections)
                     if (c.map == built_map_name_) origin_height_ -= c.shift * HalfStep;
             linked = true;
             break;
@@ -467,459 +446,168 @@ std::vector<float> WorldView3D::map_ground() const {
 }
 
 void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
-    for (int i = 0; i < tiles_->get_child_count(); i++) tiles_->get_child(i)->queue_free();
+    // the game the grid is from: its tables, heights and ground looks
+    game_ = &Game::of(*grid.data);
     stand_heights_.clear();
     // a modelled room replaces the tiles; around it is the dark of the indoor border
     auto room = load_room(map_name);
     // The height table covers outdoor maps. Use the same room lighting for
     // interiors still drawn as tiles, and keep daylight for games without a table.
-    const Heights& heights = GameSession::heights();
+    const Heights& heights = game_->heights;
     const MapHeights* solved = heights.map(map_name);
     indoors_ = room.has_value() || (!heights.maps.empty() && !solved);
     lighting_.set_room(sun_, env_.ptr(), indoors_);
     if (room) {
+        clear_tiles(nullptr);
         heights_map_.clear();
+        ground_ = GroundHeights();
         env_->set_bg_color(Color(0, 0, 0));
         build_room(*room);
         return;
     }
     env_->set_bg_color(Sky);
-    const Data& d = GameSession::game_data();
-    // props' looks are seeded by where they stand in the world (origin_), not in this map, so
-    // the same tree is the same tree when it's seen from the map next door
-    auto wh = [&](int x, int y, int salt) { return hash(x + origin_.first, y + origin_.second, salt); };
+    WorldPlan plan =
+        plan_world(grid, *game_, map_name, {origin_.first, origin_.second, origin_height_}, plan_ ? &*plan_ : nullptr);
+    // the same terrain as before (a metatile changed that it doesn't draw): keep its node
+    bool keep = plan.terrain_mesh && plan_ && plan.terrain_mesh == plan_->terrain_mesh;
+    clear_tiles(keep ? terrain_node_ : nullptr);
+    ground_ = plan.ground;
+    heights_map_ = plan.ground.map();
+    stand_heights_ = plan.stand_heights;
+    build(plan, grid);
+    plan_ = std::move(plan);
+}
+
+void WorldView3D::clear_tiles(Node* keep) {
+    for (int i = 0; i < tiles_->get_child_count(); i++)
+        if (Node* child = tiles_->get_child(i); child != keep) child->queue_free();
+    terrain_node_ = keep;
+    if (!keep) plan_.reset();
+}
+
+void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
     // one MultiMesh per kind of block / prop, so even large maps are a handful of draw calls
-    struct Batch {
-        std::string name;
+    struct Look {
         Ref<Mesh> mesh;
         Ref<Material> material;
         Transform3D local;   // the prop's place within its model
-        std::vector<Transform3D> xf;
     };
-    std::vector<Batch> batches;
-    std::map<std::string, size_t> index;
-    auto add_batch = [&](const std::string& name, Ref<Mesh> mesh, Ref<Material> material, Transform3D local = Transform3D()) {
-        index[name] = batches.size();
-        batches.push_back({name, mesh, material, local, {}});
+    auto look_of = [&](const std::string& name) -> std::optional<Look> {
+        if (name == "floor") return Look{box(Vector3(1, 0.2f, 1)), mat(Color(0.33f, 0.5f, 0.26f)), {}};
+        if (name == "floor_dark") return Look{box(Vector3(1, 0.2f, 1)), mat(Color(0.24f, 0.38f, 0.2f)), {}};
+        if (name == "wall") return Look{box(Vector3(1, 1.2f, 1)), mat(Color(0.5f, 0.48f, 0.46f)), {}};
+        // Keep the shallow sides to close the gap against the terrain bed.
+        if (name == "water") return Look{box(Vector3(1, 0.1f, 1)), Ref<Material>(), {}};
+        if (name == "door") return Look{box(Vector3(0.9f, 1.0f, 0.2f)), mat(Color(0.55f, 0.32f, 0.15f)), {}};
+        if (name == "cliff") return Look{box(Vector3(1, 1, 1)), mat(Color(0.55f, 0.45f, 0.35f)), {}};
+        if (name == "blocked") return Look{marker_box(0.9f), marker_material(), {}};
+        // an object we know (it has a type) but have no model for yet: the crate in green
+        if (name == "identified")
+            return Look{marker_box(0.9f), marker_material(Color(0.45f, 0.82f, 0.42f), Color(0.13f, 0.38f, 0.14f)), {}};
+        const Model* m = model(name);
+        if (!m) return std::nullopt;
+        return Look{painted(name, m->mesh), Ref<Material>(), m->local};
     };
-    add_batch("floor", box(Vector3(1, 0.2f, 1)), mat(Color(0.33f, 0.5f, 0.26f)));
-    add_batch("floor_dark", box(Vector3(1, 0.2f, 1)), mat(Color(0.24f, 0.38f, 0.2f)));
-    add_batch("wall", box(Vector3(1, 1.2f, 1)), mat(Color(0.5f, 0.48f, 0.46f)));
-    // Keep the shallow sides to close the gap against the terrain bed.
-    add_batch("water", box(Vector3(1, 0.1f, 1)), Ref<Material>());
-    add_batch("door", box(Vector3(0.9f, 1.0f, 0.2f)), mat(Color(0.55f, 0.32f, 0.15f)));
-    add_batch("cliff", box(Vector3(1, 1, 1)), mat(Color(0.55f, 0.45f, 0.35f)));
-    add_batch("blocked", marker_box(0.9f), marker_material());
-    // an object we know (it has a type) but have no model for yet: the crate in green
-    add_batch("identified", marker_box(0.9f), marker_material(Color(0.45f, 0.82f, 0.42f), Color(0.13f, 0.38f, 0.14f)));
-    auto at = [&](const char* name) -> std::vector<Transform3D>& { return batches[index[name]].xf; };
-    auto prop = [&](const std::string& name, const Transform3D& xf) {
-        auto it = index.find(name);
-        if (it == index.end()) {
-            const Model* m = model(name);
-            if (!m) return;
-            add_batch(name, painted(name, m->mesh), Ref<Material>(), m->local);
-            it = index.find(name);
-        }
-        Batch& b = batches[it->second];
-        b.xf.push_back(xf * b.local);
-    };
-    auto translate = [](Vector3 v) { return Transform3D(Basis(), v); };
+    const TerrainInput& tin = plan.terrain_input;
+    const Vector3 world_offset(static_cast<float>(origin_.first), origin_height_, static_cast<float>(origin_.second));
 
-    auto [mw, mh] = grid.map_bounds();
-    // Use solved heights only for the layout the buffer holds.
-    heights_map_ = solved && solved->width == mw && solved->height == mh ? map_name : "";
-    constexpr int Margin = 6;   // border forest drawn beyond the map buffer
-    int x0 = -grid.offset - Margin, y0 = -grid.offset - Margin;
-    int x1 = mw + grid.offset + 1 + Margin, y1 = mh + grid.offset + Margin;
-    auto found = features::find(grid, Margin);
-    // ledge tiles: a ridge piece instead of a wall box (dressed below)
-    std::set<std::pair<int, int>> ledges;
-    for (const auto& f : found)
-        if (f.kind == FeatureKind::Ledge) ledges.insert({f.x, f.y});
-    // objects (objects.hpp: trees, signs, buildings, ...), and which one stands on each tile
-    const ObjectMap& objects = ObjectMap::of(d);
-    const Tiles& tiles = Tiles::of(d);
-    const auto placed = objects.find(grid, map_name, Margin);
-    std::map<std::pair<int, int>, const ObjectInstance*> object_on;
-    for (const auto& o : placed)
-        for (int j = 0; j < o.height; j++)
-            for (int i = 0; i < o.width; i++)
-                if (object_on.try_emplace({o.x + i, o.y + j}, &o).second)
-                    if (const ObjectType* t = objects.type(o.type); t && t->stand_height != 0)
-                        stand_heights_[{o.x + i, o.y + j}] = t->stand_height;
-    auto object_at = [&](int x, int y) -> const ObjectType* {
-        auto it = object_on.find({x, y});
-        return it == object_on.end() ? nullptr : objects.type(it->second->type);
-    };
-    auto defined_at = [&](int x, int y) { return grid.defined(x + grid.offset, y + grid.offset); };
-    auto ground_of = [&](int x, int y) { return ground(grid, x, y); };
-    // with solved heights the ground is one terrain mesh (terrain.hpp) instead of boxes
-    const bool terrain = !heights_map_.empty();
-    using Surface = Shoreline::Surface;
-    std::vector<Surface> surfaces(grid.width * grid.height);
-    TerrainInput tin;
-    if (terrain) {
-        tin.x0 = x0, tin.y0 = y0, tin.width = x1 - x0, tin.height = y1 - y0;
-        tin.tiles.resize(static_cast<size_t>(tin.width) * tin.height);
-        tin.styles = &GameSession::heights().styles;
-        tin.origin[0] = static_cast<float>(origin_.first);
-        tin.origin[1] = origin_height_;
-        tin.origin[2] = static_cast<float>(origin_.second);
-    }
-    auto terrain_tile = [&](int x, int y) -> TerrainTile& {
-        return tin.tiles[static_cast<size_t>(y - y0) * tin.width + (x - x0)];
-    };
-    for (int y = y0; y < y1; y++)
-        for (int x = x0; x < x1; x++) {
-            bool defined = defined_at(x, y);
-            const ObjectType* object = object_at(x, y);
-            if (!defined) {
-                // outside the buffer the game draws the border block; give border trees ground to stand on
-                if (object && terrain) terrain_tile(x, y) = {TerrainTile::Kind::Flat, ground_of(x, y), 0, BorderGround};
-                else if (object) at("floor_dark").push_back(translate(Vector3(x + 0.5f, ground_of(x, y) - 0.1f, y + 0.5f)));
-                continue;
-            }
-            Surface& surface = surfaces[(y + grid.offset) * grid.width + x + grid.offset];
-            if (object && object->ground == ObjectType::Ground::Water) surface = Surface::Water;
-            bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
-            int beh = grid.behavior_at(x + grid.offset, y + grid.offset);
-            const TileClass cls = tiles.of_behavior(beh);
-            float h = ground_of(x, y);
-            Vector3 c(x + 0.5f, h, y + 0.5f);
-            bool blocked = grid.collision(x + grid.offset, y + grid.offset) != 0;
-            // objects and ledges are dressed below, in place of a box
-            bool modelled = object || ledges.contains({x, y});
-            if (terrain) {
-                // blocked ground (rock, a waterfall) and what stands on free ground (trees) is
-                // the terrain's to shape; where people stand, objects and ledges stay level
-                using K = TerrainTile::Kind;
-                const Heights& hs = GameSession::heights();
-                TerrainTile& t = terrain_tile(x, y);
-                t.style = hs.style_at(heights_map_, x, y).value_or(0);
-                int rock = modelled ? 0 : hs.rock_at(heights_map_, x, y);
-                if (rock & emerald::RockInSea) {
-                    surface = Surface::Outcrop;
-                    // Walkable plateaus stay at the solved elevation.
-                    t.kind = blocked ? K::Free : K::Flat;
-                    t.sea_level = *hs.rock_water_at(heights_map_, x, y) * HalfStep;
-                    t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
-                    if (blocked) at("water").push_back(translate(Vector3(c.x, *t.sea_level - 0.05f, c.z)));
-                } else if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
-                    t.kind = K::Water;
-                } else if (cls == TileClass::Waterfall || (blocked && !modelled) ||
-                           (object && object->ground == ObjectType::Ground::Free)) {
-                    t.kind = K::Free;
-                } else {
-                    t.kind = K::Flat;
-                }
-                t.height = h;
-                Colour g = hs.ground_at(heights_map_, x, y).value_or(inside ? Ground : BorderGround);
-                t.top = g;
-                if (t.kind == K::Water) {
-                    at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
-                    continue;
-                }
-                // Ground drawn as water (shallow water) isn't a beach for the sea to round.
-                if (surface == Surface::Default) {
-                    bool wet = !hs.ground_classes.empty();
-                    for (int q = 0; q < 4 && wet; q++) {
-                        auto cls = hs.ground_class_at(heights_map_, 2 * x + q % 2, 2 * y + q / 2);
-                        wet = cls && *cls >= 0 && hs.ground_classes[static_cast<size_t>(*cls)].fill_last;
-                    }
-                    if (wet) surface = Surface::Edge;
-                }
-                // A blocked beach can use the cliff style too. Require a real
-                // drop across the face before narrowing its shallow water.
-                if (!modelled && t.kind == K::Free && !t.sea_level) {
-                    for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
-                        if (!defined_at(x + dx, y + dy) || !defined_at(x - dx, y - dy)) continue;
-                        if (!d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset))) continue;
-                        if (std::max(h, ground_of(x - dx, y - dy)) >= ground_of(x + dx, y + dy) + HalfStep)
-                            surface = Surface::Cliff;
-                    }
-                    // Rock rising from the water's level toward higher ground (the foot of a
-                    // mound, a corner) keeps its bank at the tile edge too: it isn't a beach.
-                    if (blocked && surface == Surface::Default)
-                        for (int dy = -1; dy <= 1; dy++)
-                            for (int dx = -1; dx <= 1; dx++)
-                                if (defined_at(x + dx, y + dy) && ground_of(x + dx, y + dy) >= h + HalfStep)
-                                    surface = Surface::Cliff;
-                }
-                if (modelled || t.kind == K::Free || t.sea_level) continue;   // dressed below, or terrain
-                if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
-                else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) {
-                    Vector3 p = c + Vector3(wh(x, y, 8) - 0.5f, 0, wh(x, y, 9) - 0.5f) * 0.6f;
-                    prop(GrassTuft, place(p, wh(x, y, 11) * Tau, 1.4f));
-                }
-                continue;
-            }
-            // a cliff box down to the lowest neighbour: solved heights step up by whole tiles
-            float low = h;
-            for (Dir dir : Dirs) {
-                auto [dx, dy] = dir_vec(dir);
-                if (defined_at(x + dx, y + dy)) low = std::min(low, ground_of(x + dx, y + dy));
-            }
-            if (h - low > 0.01f)
-                at("cliff").push_back(Transform3D(Basis().scaled(Vector3(1, h - low, 1)), Vector3(c.x, (h + low) / 2 - 0.2f, c.z)));
-            if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
-                at("water").push_back(translate(c + Vector3(0, -0.05f, 0)));
-                continue;   // a rock standing in it is dressed below
-            }
-            at(inside ? "floor" : "floor_dark").push_back(translate(c + Vector3(0, -0.1f, 0)));
-            if (modelled) continue;   // dressed below
-            if (cls == TileClass::Door) at("door").push_back(translate(c + Vector3(0, 0.5f, 0.4f)));
-            else if (blocked) at("wall").push_back(translate(c + Vector3(0, 0.6f, 0)));
-            else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) {
-                // a little greenery on plain grass
-                Vector3 p = c + Vector3(wh(x, y, 8) - 0.5f, 0, wh(x, y, 9) - 0.5f) * 0.6f;
-                prop(GrassTuft, place(p, wh(x, y, 11) * Tau, 1.4f));
-            }
-        }
-
-    std::vector<emerald::Waterline> waterlines;
     Ref<ShaderMaterial> water;
-    if (!at("water").empty()) {
+    if (plan.water) {
         water.instantiate();
         water->set_shader(ResourceLoader::get_singleton()->load("res://assets/terrain/water.gdshader"));
-        // Filter style independently of distance. Blue counts water only, so
-        // land cannot dilute a pond at the bank or create waves at a corner.
-        PackedByteArray styles;
-        styles.resize(3LL * grid.width * grid.height);
-        styles.fill(0);
-        auto* pixels = styles.ptrw();
-        for (int y = 0; y < grid.height; ++y)
-            for (int x = 0; x < grid.width; ++x) {
-                int beh = grid.behavior_at(x, y);
-                auto surface = surfaces[y * grid.width + x];
-                if (!grid.defined(x, y) || surface == Surface::Cliff || surface == Surface::Edge ||
-                    (surface == Surface::Default && !d.surfable.contains(beh))) continue;
-                TileClass cls = tiles.of_behavior(beh);
-                auto i = 3 * (y * grid.width + x);
-                pixels[i] = cls == TileClass::Pond ? 255 : 0;
-                pixels[i + 1] = cls == TileClass::Ocean || surface != Surface::Default ? 255 : 0;
-                pixels[i + 2] = 255;
-            }
-        Ref<Image> kinds = Image::create_from_data(grid.width, grid.height, false, Image::FORMAT_RGB8, styles);
-        water->set_shader_parameter("water_styles", ImageTexture::create_from_image(kinds));
+        water->set_shader_parameter(
+            "water_styles",
+            ImageTexture::create_from_image(image(plan.water_styles, grid.width, grid.height, Image::FORMAT_RGB8)));
         water->set_shader_parameter("reach", float(Shoreline::Reach));
         water->set_shader_parameter("inland", Shoreline::Inland);
         water->set_shader_parameter("samples_per_tile", float(Shoreline::Samples));
         water->set_shader_parameter("grid_offset", float(grid.offset));
-        water->set_shader_parameter("world_offset", Vector3(origin_.first, origin_height_, origin_.second));
-        batches[index["water"]].material = water;
+        water->set_shader_parameter("world_offset", world_offset);
+        water->set_shader_parameter("shore", ImageTexture::create_from_image(image(
+                                                 plan.shore, plan.shore_width, plan.shore_height, Image::FORMAT_RG8)));
     }
 
-    if (terrain) {
+    if (plan.terrain) {
         if (terrain_material_.is_null()) {
             terrain_material_.instantiate();
             terrain_material_->set_shader(ResourceLoader::get_singleton()->load(TerrainShader));
         }
-        const Vector3 world_offset(static_cast<float>(origin_.first), origin_height_, static_cast<float>(origin_.second));
         terrain_material_->set_shader_parameter("world_offset", world_offset);
-        // the ground's class per quarter tile (grounds_<game>.json), in its class's plain colour;
-        // past the map's edge where no map is connected (the border forest), the ground around it
-        const Heights& hs = GameSession::heights();
-        if (!hs.ground_classes.empty()) {
-            const int qw = 2 * tin.width, qh = 2 * tin.height;
-            std::vector<int> classes(static_cast<size_t>(qw * qh));
-            for (int qy = 0; qy < qh; qy++)
-                for (int qx = 0; qx < qw; qx++)
-                    classes[static_cast<size_t>(qy) * qw + qx] = hs.ground_class_at(heights_map_, 2 * x0 + qx, 2 * y0 + qy).value_or(-1);
-            fill_ground(classes, qw, qh, hs.ground_classes);
-            tin.ground.resize(classes.size());
-            // The ground's colour and its grass and sand coverage per quarter, as textures.
-            auto textures = [&](const std::vector<int>& cells, bool keep) {
-                PackedByteArray bytes, weights;
-                weights.resize(static_cast<int64_t>(cells.size() * 2));
-                bytes.resize(static_cast<int64_t>(cells.size() * 3));
-                for (int qy = 0; qy < qh; qy++)
-                    for (int qx = 0; qx < qw; qx++) {
-                        size_t i = static_cast<size_t>(qy) * qw + qx;
-                        int cls = cells[i];
-                        const GroundClass* surface = cls >= 0 ? &hs.ground_classes[static_cast<size_t>(cls)] : nullptr;
-                        Colour c = surface ? surface->colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
-                        bool path = surface && surface->name == "grass.path";
-                        bool lawn = surface && (surface->name == "grass" || surface->name == "grass.short");
-                        if (path) c = Colour{0.61f, 0.815f, 0.68f};
-                        if (keep) tin.ground[i] = c;
-                        auto offset = static_cast<int64_t>(3 * i);
-                        bytes.set(offset, static_cast<uint8_t>(std::lround(std::clamp(c.r, 0.f, 1.f) * 255)));
-                        bytes.set(offset + 1, static_cast<uint8_t>(std::lround(std::clamp(c.g, 0.f, 1.f) * 255)));
-                        bytes.set(offset + 2, static_cast<uint8_t>(std::lround(std::clamp(c.b, 0.f, 1.f) * 255)));
-                        weights.set(2 * i, lawn ? 255 : path ? 155 : 0);
-                        weights.set(2 * i + 1, surface && surface->name == "sand" ? 255 : 0);
-                    }
-                Ref<Image> img = Image::create_from_data(qw, qh, false, Image::FORMAT_RGB8, bytes);
-                Ref<Image> mask = Image::create_from_data(qw, qh, false, Image::FORMAT_RG8, weights);
-                return std::pair{ImageTexture::create_from_image(img), ImageTexture::create_from_image(mask)};
-            };
-            Ref<ImageTexture> coverage;
-            std::tie(ground_texture_, coverage) = textures(classes, true);
-            // The water draws a gentle coast's land where it reaches into the water
-            // tiles (Shoreline): its ground is the land's, carried out over the water.
-            std::pair<Ref<ImageTexture>, Ref<ImageTexture>> shore_ground{ground_texture_, coverage};
-            if (water.is_valid()) {
-                std::vector<int> land = classes;
-                bool any = false;
-                for (int& c : land) {
-                    if (c >= 0 && hs.ground_classes[static_cast<size_t>(c)].fill_last) c = -1;
-                    any = any || c >= 0;
-                }
-                if (any) {
-                    fill_ground(land, qw, qh, hs.ground_classes);
-                    shore_ground = textures(land, false);
-                }
-            }
+        if (plan.ground_textures) {
+            Ref<ImageTexture> coverage = ImageTexture::create_from_image(
+                image(plan.ground_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RG8));
             if (ground_material_.is_null()) {
                 ground_material_.instantiate();
                 ground_material_->set_shader(ResourceLoader::get_singleton()->load(GroundShader));
             }
+            ground_texture_ = ImageTexture::create_from_image(
+                image(plan.ground_rgb, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGB8));
             ground_material_->set_shader_parameter("world_offset", world_offset);
             Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
             for (const auto& material : {ground_material_, terrain_material_, water}) {
                 if (material.is_null()) continue;
-                bool shore = material == water;
                 material->set_shader_parameter("meadow", meadow);
-                material->set_shader_parameter("coverage", shore ? shore_ground.second : coverage);
-                material->set_shader_parameter("ground_colours", shore ? shore_ground.first : ground_texture_);
-                material->set_shader_parameter("ground_origin", Vector2(static_cast<float>(x0), static_cast<float>(y0)));
-                material->set_shader_parameter("ground_size", Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
+                if (material == water) {
+                    // the land's ground carried out over the water (WorldPlan::shore_rgb)
+                    material->set_shader_parameter(
+                        "coverage", ImageTexture::create_from_image(
+                                        image(plan.shore_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RG8)));
+                    material->set_shader_parameter(
+                        "ground_colours", ImageTexture::create_from_image(image(plan.shore_rgb, 2 * tin.width,
+                                                                                2 * tin.height, Image::FORMAT_RGB8)));
+                } else {
+                    material->set_shader_parameter("coverage", coverage);
+                    material->set_shader_parameter("ground_colours", ground_texture_);
+                }
+                material->set_shader_parameter("ground_origin",
+                                               Vector2(static_cast<float>(tin.x0), static_cast<float>(tin.y0)));
+                material->set_shader_parameter("ground_size",
+                                               Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
             }
         }
-        auto* mi = memnew(MeshInstance3D);
-        mi->set_name("terrain");
-        auto mesh = build_terrain(tin);
-        waterlines = std::move(mesh.waterlines);
-        mi->set_mesh(terrain_mesh(mesh));
-        mi->set_material_override(terrain_material_);
-        tiles_->add_child(mi);
-    }
-
-    if (water.is_valid()) {
-        // Land on the water needs the ground textures (terrain with ground classes).
-        Shoreline shore(grid, d.surfable, surfaces, waterlines, terrain && !heights.ground_classes.empty());
-        PackedByteArray bytes;
-        bytes.resize(shore.pixels.size());
-        std::copy(shore.pixels.begin(), shore.pixels.end(), bytes.ptrw());
-        Ref<Image> image = Image::create_from_data(shore.width, shore.height, false, Image::FORMAT_RG8, bytes);
-        water->set_shader_parameter("shore", ImageTexture::create_from_image(image));
-    }
-
-    std::optional<GroundShade> shade;
-    if (terrain && !heights.ground_classes.empty()) shade.emplace(x0, y0, tin.width, tin.height);
-    for (const auto& o : placed) {
-        const ObjectType* type = objects.type(o.type);
-        if (!type || (o.fragment && type->hide_fragments)) continue;
-        if (!type->model || o.fragment) {
-            // nothing modelled yet: a crossed-out crate over its footprint, green when we know what it is
-            float fh = ground_of(o.x + o.width / 2, o.y + o.height - 1);
-            float tall = static_cast<float>(std::min(o.width, o.height));
-            at(type->identified ? "identified" : "blocked").push_back(Transform3D(Basis().scaled(Vector3(o.width, tall, o.height)),
-                                                Vector3(o.x + o.width / 2.f, fh, o.y + o.height / 2.f)));
-            continue;
-        }
-        const ObjectModel& m = *type->model;
-        // the bottom-left tile seeds its look: a tree is the same tree wherever it's seen from
-        int hx = o.x, hy = o.y + o.height - 1;
-        auto [gx, gy] = m.ground(o.width, o.height);
-        float fh = ground_of(o.x + (o.mirrored ? o.width - 1 - gx : gx), o.y + gy);
-        Vector3 p(o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (wh(hx, hy, 1) - 0.5f) * m.nudge, fh, o.y + m.at_z);
-        float turn = m.random_turn ? wh(hx, hy, 3) * Tau : 0.f;
-        float scale = m.scale + (wh(hx, hy, 4) - 0.5f) * m.scale_jitter;
-        if (shade) {
-            if (m.scene.empty()) {
-                // Trunks and small props use their actual (jittered) anchor.
-                shade->stamp(p, 0, 0, scale * (type->ground == ObjectType::Ground::Free ? 1.15f : 0.5f));
-            } else {
-                // Exclude the roof row behind a house. Its origin is centred
-                // between the back and the door, near the south edge.
-                shade->stamp(p, std::max(0.f, o.width * 0.5f - 0.17f), std::max(0.f, o.height - m.at_z - 0.17f), 0.73f);
-            }
-        }
-        Transform3D xf = place(p, turn, scale);
-        if (m.height_jitter) {
-            float stretch = 1.f + (wh(hx, hy, 5) - 0.5f) * m.height_jitter;
-            xf.basis = xf.basis.scaled(Vector3(1, stretch, 1));
-        }
-        // a mirrored object (May's house is Brendan's) is its model mirrored; Godot flips culling for that
-        if (o.mirrored) xf.basis = xf.basis * Basis::from_scale(Vector3(-1, 1, 1));
-        if (!m.props.empty()) {
-            size_t pick = std::min(m.props.size() - 1, static_cast<size_t>(wh(hx, hy, 2) * m.props.size()));
-            if (m.connected) {
-                // Kits point east. Rotate their canonical edge masks counterclockwise about Y.
-                struct Piece { const char* mesh; int turns; };
-                static constexpr Piece pieces[] = {
-                    {"single", 0}, {"end", 0}, {"end", 1}, {"corner", 0},
-                    {"end", 2}, {"straight", 0}, {"corner", 1}, {"tee", 0},
-                    {"end", 3}, {"corner", 3}, {"straight", 1}, {"tee", 3},
-                    {"corner", 2}, {"tee", 2}, {"tee", 1}, {"cross", 0},
-                };
-                auto [mesh, turns] = pieces[o.connections];
-                prop(m.props[pick] + "#" + mesh, place(p, turns * Tau / 4, 1.f));
-            } else {
-                prop(m.props[pick], xf);
-            }
-        } else {
-            place_scene(m.scene, xf, Assets);
+        if (!terrain_node_) {
+            auto* mi = memnew(MeshInstance3D);
+            mi->set_name("terrain");
+            mi->set_mesh(terrain_mesh(*plan.terrain_mesh));
+            mi->set_material_override(terrain_material_);
+            tiles_->add_child(mi);
+            terrain_node_ = mi;
         }
     }
 
-    if (shade) {
-        Ref<ImageTexture> mask = shade->texture();
+    if (plan.shaded) {
+        Ref<ImageTexture> mask = ImageTexture::create_from_image(
+            image(plan.shade.shade, plan.shade.width, plan.shade.depth, Image::FORMAT_R8));
         if (water.is_valid()) water->set_shader_parameter("contact_shade", mask);
         terrain_material_->set_shader_parameter("contact_shade", mask);
         ground_material_->set_shader_parameter("contact_shade", mask);
     }
 
-    for (const auto& f : found) {
-        int x = f.x, y = f.y;
-        float h = ground_of(x, y);
-        Vector3 centre(x + 0.5f, h, y + 0.5f);
-        switch (f.kind) {
-            case FeatureKind::Ledge:
-                // the kit's pieces stand on the tile's centre and drop south; turn them to the ledge's drop
-                prop(ledge_piece(f.ledge), Transform3D(Basis(Vector3(0, 1, 0), yaw(f.facing)), centre));
-                break;
-            case FeatureKind::TallGrass:
-                for (int i = 0; i < 3; i++) {
-                    Vector3 p = centre + Vector3(wh(x, y, 60 + i) - 0.5f, 0, wh(x, y, 70 + i) - 0.5f) * 0.6f;
-                    prop(i == 0 ? TallGrassBush : TallGrass, place(p, wh(x, y, 80 + i) * Tau, 2.0f));
-                }
-                break;
-        }
-    }
+    for (const auto& s : plan.scenes) place_scene(s.name, xform(s.xf), Assets);
 
-    for (const auto& b : batches) {
+    for (const auto& b : plan.batches) {
         if (b.xf.empty()) continue;
+        auto look = look_of(b.name);
+        if (!look) continue;   // a prop with no model in the kits
         Ref<MultiMesh> mm;
         mm.instantiate();
         mm->set_transform_format(MultiMesh::TRANSFORM_3D);
-        mm->set_mesh(b.mesh);
+        mm->set_mesh(look->mesh);
         mm->set_instance_count(static_cast<int>(b.xf.size()));
-        for (size_t i = 0; i < b.xf.size(); i++) mm->set_instance_transform(static_cast<int>(i), b.xf[i]);
+        for (size_t i = 0; i < b.xf.size(); i++)
+            mm->set_instance_transform(static_cast<int>(i), xform(b.xf[i]) * look->local);
         auto* mmi = memnew(MultiMeshInstance3D);
         std::string name = b.name;
         std::replace(name.begin(), name.end(), '/', '_');
         mmi->set_name(gstr(name));
         mmi->set_multimesh(mm);
-        if (b.material.is_valid()) mmi->set_material_override(b.material);
+        Ref<Material> material = b.name == "water" ? Ref<Material>(water) : look->material;
+        if (material.is_valid()) mmi->set_material_override(material);
         tiles_->add_child(mmi);
     }
 }
 
-float WorldView3D::ground(const MapGrid& grid, int x, int y) const {
-    if (!heights_map_.empty()) {
-        const Heights& hs = GameSession::heights();
-        if (auto h = hs.at(heights_map_, x, y)) return *h * HalfStep;
-        // no map covers the tile (past a corner, or a side without a connection): as high as
-        // the nearest tile of the map
-        auto [w, hh] = grid.map_bounds();
-        return *hs.at(heights_map_, std::clamp(x, 0, w - 1), std::clamp(y, 0, hh - 1)) * HalfStep;
-    }
-    int bx = x + grid.offset, by = y + grid.offset;
-    return grid.defined(bx, by) ? floor_height(grid.elevation(bx, by)) : 0;
-}
+float WorldView3D::ground(const MapGrid& grid, int x, int y) const { return ground_.at(grid, x, y); }
 
 float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos) const {
     int x0 = static_cast<int>(std::floor(pos.x)), y0 = static_cast<int>(std::floor(pos.y));
@@ -934,8 +622,7 @@ float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos) const {
     return top + (bottom - top) * fy;
 }
 
-WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look,
-                                              const std::string& mount) {
+WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look, const std::string& mount) {
     Person p;
     p.root = memnew(Node3D);
     p.shadow = lighting_.foot_shadow();
@@ -998,16 +685,19 @@ std::optional<CharacterLook> WorldView3D::look_for(const Presentation::Track& t)
         const auto& names = session->data().gfx_names;
         auto it = names.find(t.gfx_id);
         if (it == names.end()) return std::nullopt;
-        const CharacterLook* l = characters::for_gfx(it->second);
+        const CharacterLook* l = session->looks.for_gfx(it->second);
         if (generated_characters)
             if (auto g = generated(it->second, l)) return g;
         if (l) return *l;
         return std::nullopt;
     }
     const auto& player = session->snapshot().player;
-    CharacterLook look = characters::for_player(player ? player->gender : 0);
+    int gender = player ? player->gender : 0;
+    const CharacterLook* found = session->looks.for_player(gender);
+    if (!found) return std::nullopt;
+    CharacterLook look = *found;
     if (generated_characters)
-        if (auto g = generated(player && player->gender == 1 ? "MAY_NORMAL" : "BRENDAN_NORMAL", &look)) look = *g;
+        if (auto g = generated(session->looks.player_gfx(gender), &look)) look = *g;
     if (!player_model_override.empty()) look.model = player_model_override;
 
     return look;
@@ -1061,10 +751,12 @@ void WorldView3D::_process(double delta) {
     if (!session) return;   // a map shown on its own (show_map): no game, no people
     // The grid is re-read whenever the map is loaded, so its version alone says when to
     // rebuild. (The snapshot's map id changes before the new map is loaded, during a warp.)
+    // the camera sees past the game's buffer: the bridge draws the connected maps on
+    session->need_grid_margin(WideDepth);
     const MapGrid* grid = session->grid();
-    if (grid && session->host().grid_version() != built_version_) {
-        build_world(*grid);
-        built_version_ = session->host().grid_version();
+    if (const MapGrid* wide = session->wide_grid(); wide && session->grid_version() != built_version_) {
+        build_world(*wide);
+        built_version_ = session->grid_version();
     }
     const auto& pres = session->presentation();
     double frame = session->render_frame();
@@ -1108,7 +800,9 @@ void WorldView3D::_process(double delta) {
             continue;
         }
         p.root->set_rotation(Vector3(0, yaw(t.facing), 0));
-        Color color = t.is_player ? Color(1, 1, 1) : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f) : Color(0.75f, 0.55f, 0.95f);
+        Color color = t.is_player           ? Color(1, 1, 1)
+                      : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f)
+                                            : Color(0.75f, 0.55f, 0.95f);
         Ref<StandardMaterial3D> m = p.body->get_material_override();
         if (m.is_null() || m->get_albedo() != color) p.body->set_material_override(mat(color));
     }
@@ -1125,10 +819,8 @@ void WorldView3D::_process(double delta) {
         Vector2 a(pa.x, pa.y);
         Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a) : 0), a.y + 0.5f);
         // Filter only the camera. A ~29 ms half-life keeps steps responsive at any render rate.
-        if (!camera_ready_ || camera_focus_.distance_squared_to(target) > 1.5f * 1.5f)
-            camera_focus_ = target;
-        else
-            camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));
+        if (!camera_ready_ || camera_focus_.distance_squared_to(target) > 1.5f * 1.5f) camera_focus_ = target;
+        else camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));
         camera_ready_ = true;
         camera_->set_position(camera_focus_ + camera_offset() * zoom);
         camera_->look_at(camera_focus_, Vector3(0, 1, 0));

@@ -34,23 +34,24 @@ kit.reset()
 # -- variants and materials ------------------------------------------------------------
 # desk_chair: Brendan's marigold chair (the fabric texture's own colour); the others are the
 # same chair in another colour (fabric: the sprite's lit top, piping: its shade)
-NAME, V = kit.variant({
-    "desk_chair": dict(fabric=None, piping="#c9783f"),
-    "desk_chair_purple": dict(fabric="#bda5e7", piping="#947bb5"),   # May's room
-    "dining_chair": dict(fabric="#b5ff6b", piping="#8cc64a"),        # the 1F tables, the lab
-    "dining_chair_red": dict(fabric="#e25e4a", piping="#b8443a"),    # the shared houses' tables
-})
+NAME, V = kit.variant(
+    {
+        "desk_chair": dict(fabric=None, piping="#c9783f"),
+        "desk_chair_purple": dict(fabric="#bda5e7", piping="#947bb5"),  # May's room
+        "dining_chair": dict(fabric="#b5ff6b", piping="#8cc64a"),  # the 1F tables, the lab
+        "dining_chair_red": dict(fabric="#e25e4a", piping="#b8443a"),  # the shared houses' tables
+    }
+)
 if V["fabric"] is None:
     FABRIC = kit.material("chair_fabric", tex="chair_fabric.jpg", bump=1.2, rough=0.88)
 else:
     _grey = kit.neutral_texture("chair_fabric.jpg")
-    FABRIC = kit.material("chair_fabric", tex=_grey, tint=kit.matched_tint(_grey, V["fabric"]), bump=1.2,
-                          rough=0.88)
+    FABRIC = kit.material("chair_fabric", tex=_grey, tint=kit.matched_tint(_grey, V["fabric"]), bump=1.2, rough=0.88)
 PIPING = kit.material("chair_piping", base=V["piping"], rough=0.7)
 FRAME = kit.material("chair_frame", base="#52526b", rough=0.42, metal=0.25)
 RUBBER = kit.material("chair_rubber", base="#2c2c36", rough=0.85)
 
-FABRIC_REPEAT = 0.3       # the woven texture repeats every this many units
+FABRIC_REPEAT = 0.3  # the woven texture repeats every this many units
 
 
 # -- a rounded box (kit has none): a cube whose edges and corners are quarter circles ----
@@ -122,22 +123,22 @@ parts = []
 SEAT = (0.5, 0.44, 0.11)
 SEAT_R = 0.04
 SEAT_Y = 0.0
-SEAT_Z0 = 0.36                            # underside of the cushion
-cushion = rounded_box("cushion", SEAT, SEAT_R, (0, SEAT_Y, SEAT_Z0 + SEAT[2] / 2), FABRIC,
-                      band=4, mid=8, bulge=0.012)
+SEAT_Z0 = 0.36  # underside of the cushion
+cushion = rounded_box("cushion", SEAT, SEAT_R, (0, SEAT_Y, SEAT_Z0 + SEAT[2] / 2), FABRIC, band=4, mid=8, bulge=0.012)
 kit.uv_box(cushion, FABRIC_REPEAT)
 parts.append(cushion)
-for z in (SEAT_Z0 + SEAT[2] - SEAT_R + SEAT_R * math.sin(math.radians(45)),
-          SEAT_Z0 + SEAT_R - SEAT_R * math.sin(math.radians(45))):
+for z in (
+    SEAT_Z0 + SEAT[2] - SEAT_R + SEAT_R * math.sin(math.radians(45)),
+    SEAT_Z0 + SEAT_R - SEAT_R * math.sin(math.radians(45)),
+):
     p = kit.tube("seat_piping", seam_loop(SEAT, SEAT_R, z), 0.008, PIPING, segments=8, closed=True)
     p.location.y = SEAT_Y
     parts.append(p)
-parts.append(rounded_box("seat_pan", (0.46, 0.4, 0.03), 0.012, (0, SEAT_Y, SEAT_Z0 - 0.013), FRAME,
-                         band=2, mid=2))
+parts.append(rounded_box("seat_pan", (0.46, 0.4, 0.03), 0.012, (0, SEAT_Y, SEAT_Z0 - 0.013), FRAME, band=2, mid=2))
 
 # -- frame: chunky slate legs; the rear ones run on up as the backrest's uprights --------
-LEG = 0.046                                # legs are LEG x LEG, rounded
-LEAN = math.radians(5)                     # the rear legs, uprights and backrest lean back
+LEG = 0.046  # legs are LEG x LEG, rounded
+LEAN = math.radians(5)  # the rear legs, uprights and backrest lean back
 FOOT_X, FRONT_Y, REAR_Y = 0.215, 0.185, -0.215
 TOP_X = 0.2
 UP_TOP = 0.85
@@ -159,27 +160,47 @@ def upright_y(z):
 
 
 for sx in (-1, 1):
-    parts.append(beam("front_leg", (sx * FOOT_X, FRONT_Y, 0.004), (sx * TOP_X, FRONT_Y - 0.012, SEAT_Z0 - 0.02),
-                      LEG, LEG, 0.013, FRAME))
-    parts.append(beam("rear_leg", (sx * FOOT_X, REAR_Y, 0.004), (sx * TOP_X, upright_y(UP_TOP), UP_TOP),
-                      LEG, 0.034, 0.013, FRAME))
-    parts.append(beam("stretcher", (sx * 0.208, REAR_Y - 0.01, 0.14), (sx * 0.208, FRONT_Y - 0.004, 0.14),
-                      0.026, 0.026, 0.009, FRAME))
+    parts.append(
+        beam(
+            "front_leg",
+            (sx * FOOT_X, FRONT_Y, 0.004),
+            (sx * TOP_X, FRONT_Y - 0.012, SEAT_Z0 - 0.02),
+            LEG,
+            LEG,
+            0.013,
+            FRAME,
+        )
+    )
+    parts.append(
+        beam(
+            "rear_leg", (sx * FOOT_X, REAR_Y, 0.004), (sx * TOP_X, upright_y(UP_TOP), UP_TOP), LEG, 0.034, 0.013, FRAME
+        )
+    )
+    parts.append(
+        beam(
+            "stretcher",
+            (sx * 0.208, REAR_Y - 0.01, 0.14),
+            (sx * 0.208, FRONT_Y - 0.004, 0.14),
+            0.026,
+            0.026,
+            0.009,
+            FRAME,
+        )
+    )
     for y in (FRONT_Y, REAR_Y):
-        parts.append(rounded_box("pad", (0.054, 0.054, 0.012), 0.005, (sx * FOOT_X, y, 0.006), RUBBER,
-                                 band=2, mid=1))
+        parts.append(rounded_box("pad", (0.054, 0.054, 0.012), 0.005, (sx * FOOT_X, y, 0.006), RUBBER, band=2, mid=1))
 
 # -- backrest: a thinner cushion on the uprights, curved to the sitter ----------------------
 BACK = (0.46, 0.07, 0.29)
 BACK_R = 0.03
 BACK_Z = 0.725
 BACK_C = Vector((0, upright_y(BACK_Z) + 0.034 / 2 + BACK[1] / 2, BACK_Z))
-CURVE = 0.02                               # how far the sides come forward (+Y)
+CURVE = 0.02  # how far the sides come forward (+Y)
 
 
 def back_shape(co):
     co.y += CURVE * (co.x / (BACK[0] / 2)) ** 2
-    co = Matrix.Rotation(-LEAN, 3, "X") @ co   # top leans back, towards -Y
+    co = Matrix.Rotation(-LEAN, 3, "X") @ co  # top leans back, towards -Y
     return co + BACK_C
 
 

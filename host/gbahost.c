@@ -28,24 +28,20 @@ struct gh {
 };
 
 static void quiet_log(struct mLogger* logger, int category, enum mLogLevel level, const char* fmt, va_list args) {
-    (void) logger;
-    (void) category;
-    if (!(level & (mLOG_FATAL | mLOG_ERROR))) {
-        return;
-    }
+    (void)logger;
+    (void)category;
+    if (!(level & (mLOG_FATAL | mLOG_ERROR))) { return; }
     fputs("[mgba] ", stderr);
     vfprintf(stderr, fmt, args);
     fputc('\n', stderr);
 }
 
-static struct mLogger logger = { .log = quiet_log };
+static struct mLogger logger = {.log = quiet_log};
 
 struct gh* gh_open(const char* rom, const char* save) {
     mLogSetDefaultLogger(&logger);
     struct mCore* core = mCoreFind(rom);
-    if (!core) {
-        return NULL;
-    }
+    if (!core) { return NULL; }
     if (!core->init(core)) {
         // a failed init frees what it made but not the core itself (deinit would free it)
         free(core);
@@ -56,7 +52,7 @@ struct gh* gh_open(const char* rom, const char* save) {
     struct gh* h = calloc(1, sizeof(*h));
     h->core = core;
     core->desiredVideoDimensions(core, &h->width, &h->height);
-    h->video = calloc((size_t) h->width * h->height, sizeof(color_t));
+    h->video = calloc((size_t)h->width * h->height, sizeof(color_t));
     core->setVideoBuffer(core, h->video, h->width);
     // room for several frames of sound at 96 kHz, mGBA's own rate, read every frame
     core->setAudioBufferSize(core, 4096);
@@ -84,9 +80,7 @@ struct gh* gh_open(const char* rom, const char* save) {
 }
 
 void gh_close(struct gh* h) {
-    if (!h) {
-        return;
-    }
+    if (!h) { return; }
     mCoreConfigDeinit(&h->core->config);
     h->core->deinit(h->core);
     free(h->video);
@@ -107,7 +101,7 @@ const void* gh_video(struct gh* h, unsigned* width, unsigned* height) {
     return h->video;
 }
 
-int gh_color_bits(void) { return (int) (sizeof(color_t) * 8); }
+int gh_color_bits(void) { return (int)(sizeof(color_t) * 8); }
 
 // Pointer to one of mGBA's memory buffers by internal name ("wram", "iwram",
 // "palette", "vram", "oam", "cart0", ...). Returns NULL if unknown. (The I/O
@@ -129,9 +123,7 @@ void* gh_block(struct gh* h, const char* name, size_t* size, uint32_t* start) {
 // array, which it lists as no memory block, and reading them over the bus gives open bus
 // for the write-only ones. NULL if the core isn't a GBA.
 void* gh_io(struct gh* h, size_t* size) {
-    if (h->core->platform(h->core) != mPLATFORM_GBA) {
-        return NULL;
-    }
+    if (h->core->platform(h->core) != mPLATFORM_GBA) { return NULL; }
     struct GBA* gba = h->core->board;
     *size = sizeof(gba->memory.io);
     return gba->memory.io;
@@ -152,18 +144,14 @@ size_t gh_read_audio(struct gh* h, int16_t* out, size_t max) {
     struct blip_t* left = h->core->getAudioChannel(h->core, 0);
     struct blip_t* right = h->core->getAudioChannel(h->core, 1);
     int n = blip_samples_avail(left);
-    if ((size_t) n > max) {
-        n = (int) max;
-    }
+    if ((size_t)n > max) { n = (int)max; }
     // blip_read_samples with stereo set writes every other sample: left then right
     blip_read_samples(left, out, n, 1);
     blip_read_samples(right, out + 1, n, 1);
-    return (size_t) n;
+    return (size_t)n;
 }
 
-double gh_frame_rate(struct gh* h) {
-    return (double) h->core->frequency(h->core) / h->core->frameCycles(h->core);
-}
+double gh_frame_rate(struct gh* h) { return (double)h->core->frequency(h->core) / h->core->frameCycles(h->core); }
 
 size_t gh_state_size(struct gh* h) { return h->core->stateSize(h->core); }
 

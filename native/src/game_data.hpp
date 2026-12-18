@@ -16,5 +16,7 @@ extern const std::string_view bpee_tiles_json;
 extern const std::string_view object_types_json;
 /// native/data/objects_bpee.json: which of Emerald's metatiles draw which object type.
 extern const std::string_view bpee_objects_json;
+/// native/data/ground_looks.json: how the views draw each ground class, for any game.
+extern const std::string_view ground_looks_json;
 
 }  // namespace emerald

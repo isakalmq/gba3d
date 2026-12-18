@@ -8,6 +8,7 @@
 #   godot     Godot 4.7.2 (standard build) in /opt/godot, and its web export templates
 #   blender   Blender 4.5 LTS (portable) in /opt/blender, for tools/blender/ (blender -b ...)
 #   emsdk     Emscripten 4.0.20 in /opt/emsdk, for `make web` (source /opt/emsdk/emsdk_env.sh)
+#   linters   clang-format, clang-tidy and ruff for `make lint`, and the pre-push hook that runs it
 #
 #   tools/setup_cloud.sh            # tools only
 #   tools/setup_cloud.sh --build    # then also make rom, make client and the asset import
@@ -21,6 +22,10 @@ set -euo pipefail
 GODOT_VERSION=4.7.2
 BLENDER_VERSION=4.5.17
 EMSDK_VERSION=4.0.20
+# The linters (tools/lint.sh): clang-format and clang-tidy from apt, ruff from PyPI. Their
+# versions decide formatting, so CI and every session use these.
+CLANG_VERSION=18
+RUFF_VERSION=0.17.8
 
 root="$(cd "$(dirname "$0")/.." && pwd)"
 build=""
@@ -51,14 +56,24 @@ apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
     git curl ca-certificates unzip xz-utils build-essential g++ cmake ninja-build pkg-config \
     libmgba-dev libpng-dev binutils-arm-none-eabi \
-    python3 python3-numpy python3-pil \
+    python3 python3-numpy python3-pil python3-scipy \
     ffmpeg xvfb xauth mesa-utils libgl1 libgl1-mesa-dri libegl1 libglu1-mesa \
     libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 \
     libxcursor1 libxinerama1 libxrandr2 libfontconfig1 libdbus-1-3 libasound2t64 libpulse0
 # tools/ scripts run as python3; when another python3 comes first on PATH, give it the same modules
-if ! python3 -c 'import numpy, PIL' 2>/dev/null; then
-    python3 -m pip install -q numpy pillow || echo "setup_cloud: pip install numpy pillow failed" >&2
+# (scipy: the height solver, tools/heights)
+if ! python3 -c 'import numpy, PIL, scipy' 2>/dev/null; then
+    python3 -m pip install -q numpy pillow scipy || echo "setup_cloud: pip install numpy pillow scipy failed" >&2
 fi
+
+step "linters"
+apt-get install -y -qq --no-install-recommends clang-format-$CLANG_VERSION clang-tidy-$CLANG_VERSION
+if [ "$(ruff --version 2>/dev/null)" != "ruff $RUFF_VERSION" ]; then
+    python3 -m pip install -q --break-system-packages "ruff==$RUFF_VERSION" 2>/dev/null ||
+        python3 -m pip install -q "ruff==$RUFF_VERSION" || echo "setup_cloud: pip install ruff failed" >&2
+fi
+# `make lint` before every push (tools/git-hooks/pre-push), in the clone this script belongs to
+[ -n "$ci" ] || git -C "$root" config core.hooksPath tools/git-hooks
 
 # The four installs download and unpack (network and one core each), and the ROM and client
 # builds compile (every core): run them all at once, each logging to its own file.

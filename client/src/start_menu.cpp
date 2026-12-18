@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-
 #include "game_session.hpp"
 #include "intents.hpp"
 
@@ -16,7 +15,8 @@ void StartMenu::_process(double) {
     // also while the field fades back in with the menu on it (TRANSITION): the fade overlay is
     // drawn over this, so the menu fades in with the world as on the GBA
     menu_.reset();
-    if ((s.mode == Mode::Menu || s.mode == Mode::Transition) && s.menu && s.menu->kind == "start" && !s.menu->items.empty())
+    if ((s.mode == Mode::Menu || s.mode == Mode::Transition) && s.menu && s.menu->kind == "start" &&
+        !s.menu->items.empty())
         menu_ = s.menu;
     set_visible(menu_.has_value());
     if (!menu_) return;

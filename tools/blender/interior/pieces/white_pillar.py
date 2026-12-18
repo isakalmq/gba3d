@@ -24,8 +24,12 @@ dark = kit.material("dark", base="#c86a38", rough=0.5)
 S, H = 0.8, 2.5
 col = kit.extrude("column", kit.rounded_rect(S, S, 0.22, segments=5), H, plane="XY", mat=white)
 kit.smooth(col, angle=50)
-collar = kit.extrude("collar", kit.rounded_rect(S + 0.06, S + 0.06, 0.25, segments=5), 0.22, plane="XY", loc=(0, 0, 0.95), mat=orange)
+collar = kit.extrude(
+    "collar", kit.rounded_rect(S + 0.06, S + 0.06, 0.25, segments=5), 0.22, plane="XY", loc=(0, 0, 0.95), mat=orange
+)
 kit.smooth(collar, angle=50)
-line = kit.extrude("line", kit.rounded_rect(S + 0.04, S + 0.04, 0.24, segments=5), 0.05, plane="XY", loc=(0, 0, 0.9), mat=dark)
+line = kit.extrude(
+    "line", kit.rounded_rect(S + 0.04, S + 0.04, 0.24, segments=5), 0.05, plane="XY", loc=(0, 0, 0.9), mat=dark
+)
 ob = kit.join([col, collar, line], "white_pillar")
 kit.export([ob], "white_pillar", OUT, BLEND)

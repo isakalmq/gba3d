@@ -1,0 +1,141 @@
+// What the 3D view builds for a map, worked out without Godot: which tiles are level ground,
+// shaped terrain or water, the terrain's input and mesh, the ground's colours and looks per
+// quarter tile, the water's styles and shoreline, every prop and scene with its transform,
+// the contact shade under objects, and where people stand higher. WorldView3D turns a plan
+// into nodes (MultiMeshes, materials, textures); the client's tests check plans directly.
+//
+// Coordinates as the 3D view's: tile (x, y) covers x..x+1 on X and y..y+1 on Z, Y is up.
+#pragma once
+
+#include <cstdint>
+#include <map>
+#include <memory>
+#include <string>
+#include <utility>
+#include <vector>
+
+#include "game.hpp"
+#include "map_grid.hpp"
+#include "shoreline.hpp"
+#include "terrain.hpp"
+
+namespace gba3d {
+
+/// An affine transform, as Godot's Transform3D: a basis given by its rows, then the origin.
+struct Xform {
+    float basis[3][3] = {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};
+    float origin[3] = {0, 0, 0};
+
+    static Xform translate(float x, float y, float z);
+    /// Turned `yaw` radians about Y and scaled evenly, at (x, y, z).
+    static Xform place(float x, float y, float z, float yaw, float scale);
+    /// The basis scaled along the world's axes (Godot's Basis::scaled): its rows times (sx, sy, sz).
+    Xform scaled(float sx, float sy, float sz) const;
+    /// The basis scaled along its own axes (basis * Basis::from_scale): its columns times (sx, sy, sz).
+    Xform scaled_local(float sx, float sy, float sz) const;
+    bool operator==(const Xform&) const = default;
+};
+
+/// World units per half-step of solved height: a cliff is a tile tall.
+constexpr float HalfStep = 0.5f;
+/// Tiles of border drawn past the map buffer on every side.
+constexpr int BorderMargin = 6;
+
+/// How high a tile's ground stands: its solved height where the map has them, else the
+/// game's elevation. Copied out of a plan for the view, which puts people on the ground.
+class GroundHeights {
+public:
+    GroundHeights() = default;
+    GroundHeights(const emerald::Heights* heights, std::string map) : heights_(heights), map_(std::move(map)) {}
+    /// Tile (x, y), map coordinates of `grid`.
+    float at(const emerald::MapGrid& grid, int x, int y) const;
+    /// The map whose solved heights these are; empty when the ground comes from elevations.
+    const std::string& map() const { return map_; }
+    bool solved() const { return !map_.empty(); }
+
+private:
+    const emerald::Heights* heights_ = nullptr;
+    std::string map_;
+};
+
+/// The contact shade under objects, Samples a tile edge: one byte a sample (0 none, 255 full).
+struct GroundShade {
+    static constexpr int Samples = 6;
+    int x = 0, z = 0, width = 0, depth = 0;   // its corner in tiles, its size in samples
+    std::vector<uint8_t> shade;
+
+    GroundShade() = default;
+    GroundShade(int x, int z, int width_tiles, int depth_tiles);
+    /// A rounded footprint in tile units. Zero half extents make a circular patch.
+    void stamp(float cx, float cz, float half_x, float half_z, float reach);
+};
+
+struct WorldPlan {
+    /// Instances of one mesh: a box of the view's own ("floor", "floor_dark", "wall", "water",
+    /// "door", "cliff", and the crates "blocked" and "identified") or a prop of its kits (a path
+    /// under assets/, "kenney_nature/grass", "overworld/ledges#ledge_straight"...).
+    struct Batch {
+        std::string name;
+        std::vector<Xform> xf;
+    };
+    /// A whole scene under assets/ (a building), placed once.
+    struct Scene {
+        std::string name;
+        Xform xf;
+    };
+
+    GroundHeights ground;
+    /// Where people stand above the ground (ObjectType::stand_height), by tile.
+    std::map<std::pair<int, int>, float> stand_heights;
+    /// The boxes first, then the props in the order they were first placed.
+    std::vector<Batch> batches;
+    std::vector<Scene> scenes;
+
+    /// With solved heights, the ground is one terrain mesh, its input and the ground textures
+    /// below; without, boxes (floor, wall, cliff).
+    bool terrain = false;
+    emerald::TerrainInput terrain_input;
+    /// Shared with the plan before it when its input is the same (plan_world's previous), so
+    /// a view can tell by the pointer that the terrain it built still stands.
+    std::shared_ptr<const emerald::TerrainMesh> terrain_mesh;
+    /// Per quarter tile of the terrain (2 * width x 2 * height, row-major): the ground's colour
+    /// (RGB) and its look (RG: meadow, sand), when the heights have ground classes.
+    bool ground_textures = false;
+    std::vector<uint8_t> ground_rgb, ground_coverage;
+    /// The same for the water, where water quarters take the land's ground around them: the
+    /// water draws it where a gentle coast reaches over it (Shoreline). Only with water.
+    std::vector<uint8_t> shore_rgb, shore_coverage;
+    GroundShade shade;
+    bool shaded = false;
+
+    /// Water: per grid cell (buffer coordinates) its style (RGB: pond, ocean, water), and the
+    /// shoreline (Shoreline: RG per sample). Only when some water is drawn.
+    bool water = false;
+    std::vector<uint8_t> water_styles;
+    int shore_width = 0, shore_height = 0;
+    std::vector<uint8_t> shore;
+    /// What the shoreline is drawn from besides the terrain's waterlines: the grid's size and
+    /// offset, then per cell whether it is defined, water and its surface.
+    std::vector<uint8_t> shore_input;
+
+    const Batch* batch(const std::string& name) const;
+};
+
+/// Where a map lies in a world that carries on across connections (WorldView3D's origin_):
+/// props are seeded by world position, and the terrain's relief is drawn from it.
+struct WorldOrigin {
+    int x = 0, y = 0;
+    float height = 0;
+};
+
+/// The plan for `grid` (a map of `game`, named as its data names maps), seen from `origin`.
+/// With the plan built before it (`previous`: the same place before a metatile changed), the
+/// terrain mesh and the shoreline are taken over from it where their inputs didn't change:
+/// those are most of a plan's time.
+WorldPlan plan_world(const emerald::MapGrid& grid, const emerald::Game& game, const std::string& map_name,
+                     WorldOrigin origin = {}, const WorldPlan* previous = nullptr);
+
+/// Stable pseudo-random value in [0, 1) per tile and salt, so props don't reshuffle on rebuild.
+float tile_hash(int x, int y, int salt);
+
+}  // namespace gba3d

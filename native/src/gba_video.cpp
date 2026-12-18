@@ -80,7 +80,8 @@ struct FieldPos {
 
 /// Where on the untouched field picture a field pixel comes from: the scroll the game gives
 /// the line, against the reference; with mosaic, the block's centre.
-FieldPos field_pos(const ScanlineRegisters& regs, const FieldReference& ref, int y, int x, int bg, int mos_w, int mos_h) {
+FieldPos field_pos(const ScanlineRegisters& regs, const FieldReference& ref, int y, int x, int bg, int mos_w,
+                   int mos_h) {
     bool mosaic = (regs.at(y, bg_cnt(bg)) & 0x40) != 0 && (mos_w > 1 || mos_h > 1);
     auto delta = [](int now, int then) {
         int d = (now - then) & 0x1FF;
@@ -201,7 +202,9 @@ std::vector<ObjPixel> sprite_layer(Memory& mem, const std::vector<uint8_t>& vram
         int16_t pa = 256, pb = 0, pc = 0, pd = 256;
         if (affine) {
             int m = (a1 >> 9) & 31;
-            auto P = [&](int k) { return static_cast<int16_t>(oam[32 * m + 8 * k + 6] | oam[32 * m + 8 * k + 7] << 8); };
+            auto P = [&](int k) {
+                return static_cast<int16_t>(oam[32 * m + 8 * k + 6] | oam[32 * m + 8 * k + 7] << 8);
+            };
             pa = P(0);
             pb = P(1);
             pc = P(2);
@@ -354,7 +357,7 @@ FieldComposite compose(Memory& mem, const ScanlineRegisters& regs, const FieldRe
                 game_pixel(out.overlay, i);
                 continue;
             }
-            int mask = !windows            ? 0x3F
+            int mask = !windows           ? 0x3F
                        : win0.contains(x) ? win_in & 0x3F
                        : win1.contains(x) ? (win_in >> 8) & 0x3F
                                           : win_out & 0x3F;   // (the OBJ window isn't modelled)
@@ -371,7 +374,8 @@ FieldComposite compose(Memory& mem, const ScanlineRegisters& regs, const FieldRe
             };
             if (field_bg >= 0 && (mask & (1 << field_bg)) != 0) offer(field_prio * 8 + 1 + field_bg, field_bg, -1);
             if (bg0 && (mask & 1) != 0)
-                if (auto c0 = bg0_pixel(vram, pal, regs, y, x, bg0cnt, mos_w, mos_h)) offer((bg0cnt & 3) * 8 + 1, 0, *c0);
+                if (auto c0 = bg0_pixel(vram, pal, regs, y, x, bg0cnt, mos_w, mos_h))
+                    offer((bg0cnt & 3) * 8 + 1, 0, *c0);
             if ((dispcnt & 0x1000) != 0 && (mask & (1 << Obj)) != 0 && objs[i].color >= 0)
                 offer(objs[i].prio * 8, Obj, objs[i].color);
 
@@ -419,7 +423,9 @@ ScreenFade field_fade(const uint16_t* pal, size_t pal_len, const FieldReference&
     auto sol = solve(m);
     if (!sol || (*sol)[0] < 0.02) return {};
     double a = std::min((*sol)[0], 1.0);
-    auto K = [&](int ch) { return static_cast<uint8_t>(std::clamp((*sol)[1 + ch] / (*sol)[0] * 255 / 31, 0.0, 255.0)); };
+    auto K = [&](int ch) {
+        return static_cast<uint8_t>(std::clamp((*sol)[1 + ch] / (*sol)[0] * 255 / 31, 0.0, 255.0));
+    };
     return {static_cast<float>(a), K(0), K(1), K(2)};
 }
 

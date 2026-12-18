@@ -38,13 +38,10 @@ struct Shoreline {
     /// that stays at its tile edge (shallow water, which the game draws as water too).
     enum class Surface : uint8_t { Default, Water, Cliff, Outcrop, Edge };
 
-    Shoreline(const emerald::MapGrid& grid, const std::set<int>& surfable,
-              const std::vector<Surface>& surfaces = {},
+    Shoreline(const emerald::MapGrid& grid, const std::set<int>& surfable, const std::vector<Surface>& surfaces = {},
               const std::vector<emerald::Waterline>& lines = {}, bool beaches = true)
         : width(grid.width * Samples + 1), height(grid.height * Samples + 1), pixels(size_t(width) * height * 2, 255) {
-        auto surface = [&](int x, int y) {
-            return surfaces.empty() ? Surface::Default : surfaces[y * grid.width + x];
-        };
+        auto surface = [&](int x, int y) { return surfaces.empty() ? Surface::Default : surfaces[y * grid.width + x]; };
         auto water = [&](int x, int y) {
             if (!grid.defined(x, y)) return false;
             auto kind = surface(x, y);
@@ -131,7 +128,8 @@ private:
         auto covered = [&](const std::vector<uint8_t>& tiles, int i, int j) {
             for (int ty : {j / Samples - (j % Samples == 0), j / Samples})
                 for (int tx : {i / Samples - (i % Samples == 0), i / Samples})
-                    if (tx >= 0 && ty >= 0 && tx < tiles_w && ty < tiles_h && tiles[size_t(ty) * tiles_w + tx]) return true;
+                    if (tx >= 0 && ty >= 0 && tx < tiles_w && ty < tiles_h && tiles[size_t(ty) * tiles_w + tx])
+                        return true;
             return false;
         };
         auto only = [&](const std::vector<uint8_t>& tiles, int i, int j) {
@@ -147,7 +145,9 @@ private:
                 sea[size_t(j) * width + i] = only(wet, i, j);
             }
         const float s = Samples;
-        auto within = [&](const std::vector<float>& d2, size_t k, float tiles) { return d2[k] <= tiles * tiles * s * s + 1e-3f; };
+        auto within = [&](const std::vector<float>& d2, size_t k, float tiles) {
+            return d2[k] <= tiles * tiles * s * s + 1e-3f;
+        };
         // Outer corners: erode the land away from the sea, then grow it back past the tile edge.
         auto from_sea = distance_to(sea);
         for (size_t k = 0; k < count; ++k) mask[k] = land[k] && !within(from_sea, k, Convex);

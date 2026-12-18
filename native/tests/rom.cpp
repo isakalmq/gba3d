@@ -80,7 +80,8 @@ std::vector<uint8_t> GameHost::save_state() {
 
 void GameHost::load_state(const std::vector<uint8_t>& state) {
     if (!gh_load_state(gh_, state.data())) throw std::runtime_error("the core can't load the state");
-    if (auto& err = host_->reset("state_loaded"); !err.empty()) throw std::runtime_error("the host can't read the state: " + err);
+    if (auto& err = host_->reset("state_loaded"); !err.empty())
+        throw std::runtime_error("the host can't read the state: " + err);
 }
 
 // -- RomStates ----------------------------------------------------------------------------------
@@ -96,7 +97,7 @@ std::string env(const char* name) {
 /// The repository: the nearest directory up from here (or the working directory) holding
 /// native/data/bpee.json.
 std::optional<fs::path> repo() {
-    for (fs::path start : {fs::path(__FILE__).parent_path(), fs::current_path()})
+    for (const fs::path& start : {fs::path(__FILE__).parent_path(), fs::current_path()})
         for (auto dir = fs::absolute(start); !dir.empty(); dir = dir.parent_path()) {
             if (fs::exists(dir / "native" / "data" / "bpee.json")) return dir;
             if (dir == dir.parent_path()) break;
@@ -132,7 +133,8 @@ const char* state_name(State s) {
 std::vector<uint8_t> get(State state);
 
 std::vector<uint8_t> build(State state) {
-    auto host = state == State::Truck ? std::make_unique<GameHost>(rom()) : open(static_cast<State>(static_cast<int>(state) - 1));
+    auto host = state == State::Truck ? std::make_unique<GameHost>(rom())
+                                      : open(static_cast<State>(static_cast<int>(state) - 1));
     RomPlay play(*host);
     using namespace keys;
     switch (state) {
@@ -204,7 +206,8 @@ std::vector<uint8_t> get(State state) {
         fs::create_directories(file.parent_path());
         fs::path tmp = file;
         tmp += ".tmp";
-        std::ofstream(tmp, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        std::ofstream(tmp, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         fs::rename(tmp, file);
     }
     return loaded[state] = bytes;
@@ -215,11 +218,13 @@ std::vector<uint8_t> get(State state) {
 std::string rom() {
     std::string path = env("EMERALD_ROM");
     if (path.empty())
-        if (auto r = repo(); r && fs::exists(*r / "build" / "emerald.gba")) path = (*r / "build" / "emerald.gba").string();
+        if (auto r = repo(); r && fs::exists(*r / "build" / "emerald.gba"))
+            path = (*r / "build" / "emerald.gba").string();
     if (!path.empty() && fs::exists(path)) return path;
-    throw std::runtime_error((path.empty() ? std::string("No Pokémon Emerald (US) ROM") : "EMERALD_ROM=" + path + " doesn't exist") +
-                             " for the real-ROM tests: build build/emerald.gba with `make rom` "
-                             "(needs git, build-essential, libpng-dev, binutils-arm-none-eabi) or set EMERALD_ROM.");
+    throw std::runtime_error(
+        (path.empty() ? std::string("No Pokémon Emerald (US) ROM") : "EMERALD_ROM=" + path + " doesn't exist") +
+        " for the real-ROM tests: build build/emerald.gba with `make rom` "
+        "(needs git, build-essential, libpng-dev, binutils-arm-none-eabi) or set EMERALD_ROM.");
 }
 
 std::unique_ptr<GameHost> open(State state) {
@@ -262,7 +267,8 @@ std::unique_ptr<GameHost> finished() {
         fs::create_directories(file.parent_path());
         fs::path tmp = file;
         tmp += ".tmp";
-        std::ofstream(tmp, std::ios::binary).write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        std::ofstream(tmp, std::ios::binary)
+            .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         fs::rename(tmp, file);
     }
     host->step(0);
@@ -298,8 +304,8 @@ const StepDir& step_of_key(uint32_t key) {
 
 void RomPlay::fail(const std::string& why) const {
     auto& snap = s();
-    std::string msg = why + " (frame " + std::to_string(snap.frame) + ", " + mode_name(snap.mode) + " " + snap.screen + " " +
-                      snap.map_name;
+    std::string msg = why + " (frame " + std::to_string(snap.frame) + ", " + mode_name(snap.mode) + " " + snap.screen +
+                      " " + snap.map_name;
     if (snap.player) msg += " (" + std::to_string(snap.player->x) + "," + std::to_string(snap.player->y) + ")";
     msg += ", text '" + (snap.text ? snap.text->box() : std::string()) + "')";
     size_t from = log_.size() > 20 ? log_.size() - 20 : 0;
@@ -313,7 +319,8 @@ void RomPlay::note(const std::string& what) {
 
 bool RomPlay::free() const {
     auto& snap = s();
-    return snap.mode == Mode::Overworld && !snap.script_running && !snap.field_locked && snap.player && !snap.player->moving;
+    return snap.mode == Mode::Overworld && !snap.script_running && !snap.field_locked && snap.player &&
+           !snap.player->moving;
 }
 
 void RomPlay::frames(int n, uint32_t keys) {
@@ -415,7 +422,8 @@ void RomPlay::step(uint32_t key) {
     for (int f = 0; f < 40; f++) {
         h_.step(key);
         auto& q = s().player;
-        if (!q || s().mode != Mode::Overworld || q->x != p.x || q->y != p.y || q->facing != p.facing || s().map_name != map)
+        if (!q || s().mode != Mode::Overworld || q->x != p.x || q->y != p.y || q->facing != p.facing ||
+            s().map_name != map)
             break;
     }
     h_.step(0);   // release
@@ -446,8 +454,12 @@ void RomPlay::cross(uint32_t key, const std::string& to) {
     auto [w, hgt] = g.map_bounds();
     // the map buffer holds a margin of the connected map, so the tile beyond the edge can be checked too
     auto on_edge = [&](Pos c) {
-        bool edge = st.dy == -1 ? c.second == 0 : st.dy == 1 ? c.second == hgt - 1 : st.dx == -1 ? c.first == 0 : c.first == w - 1;
-        return edge && defined_at(g, c.first + st.dx, c.second + st.dy) && collision_at(g, c.first + st.dx, c.second + st.dy) == 0;
+        bool edge = st.dy == -1   ? c.second == 0
+                    : st.dy == 1  ? c.second == hgt - 1
+                    : st.dx == -1 ? c.first == 0
+                                  : c.first == w - 1;
+        return edge && defined_at(g, c.first + st.dx, c.second + st.dy) &&
+               collision_at(g, c.first + st.dx, c.second + st.dy) == 0;
     };
     auto tiles = reachable({s().player->x, s().player->y});
     auto edge = std::find_if(tiles.begin(), tiles.end(), on_edge);

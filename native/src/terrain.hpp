@@ -41,6 +41,7 @@ struct TerrainTile {
     /// The sides (bits of RockBits: 1 north, 2 east, 4 south, 8 west) where it meets another
     /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
     uint8_t rock_edges = 0;
+    bool operator==(const TerrainTile&) const = default;
 };
 
 struct TerrainInput {
@@ -62,6 +63,9 @@ struct TerrainInput {
     float origin[3] = {0, 0, 0};
 
     const TerrainTile& at(int x, int y) const;   // local coordinates; a None tile outside
+    /// Whether build_terrain makes the same mesh of both: a view that rebuilds after a
+    /// metatile change keeps its terrain when the change didn't touch it.
+    bool operator==(const TerrainInput&) const = default;
 };
 
 /// Intersection of a sea rock triangle with its water plane, in map coordinates.

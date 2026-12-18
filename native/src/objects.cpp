@@ -5,7 +5,6 @@
 #include <sstream>
 #include <stdexcept>
 
-#include "game_data.hpp"
 #include "nlohmann/json.hpp"
 #include "tiles.hpp"
 
@@ -30,7 +29,8 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
         throw std::runtime_error("object type " + type + ": height_jitter must keep the vertical scale positive");
     out.nudge = m.value("nudge", 0.f);
     std::string turn = m.value("turn", "none");
-    if (turn != "none" && turn != "random") throw std::runtime_error("object type " + type + ": turn is none or random");
+    if (turn != "none" && turn != "random")
+        throw std::runtime_error("object type " + type + ": turn is none or random");
     out.random_turn = turn == "random";
     out.connected = m.value("connected", false);
     if (out.connected && (out.props.empty() || out.random_turn || out.nudge || out.scale_jitter || out.height_jitter ||
@@ -72,7 +72,8 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         if (ground == "free") ty.ground = ObjectType::Ground::Free;
         if (ground == "water") ty.ground = ObjectType::Ground::Water;
         std::string frag = t.value("fragments", "crate");
-        if (frag != "crate" && frag != "hide") throw std::runtime_error("object type " + name + ": fragments is crate or hide");
+        if (frag != "crate" && frag != "hide")
+            throw std::runtime_error("object type " + name + ": fragments is crate or hide");
         ty.hide_fragments = frag == "hide";
         ty.stand_height = t.value("stand_height", 0.f);
         if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
@@ -103,7 +104,8 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
             any_required |= c.required;
             for (int id : c.ids) {
                 const std::string& ts = id < metatiles_in_primary ? pat.primary : pat.secondary;
-                if (ts.empty()) throw std::runtime_error("pattern " + pat.type + ": name the tileset of its metatile ids");
+                if (ts.empty())
+                    throw std::runtime_error("pattern " + pat.type + ": name the tileset of its metatile ids");
                 out.parts_[ts].try_emplace(id, pat.type);
             }
         }
@@ -137,12 +139,6 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
             out.overrides_.push_back(std::move(r));
         }
     return out;
-}
-
-const ObjectMap& ObjectMap::of(const Data& d) {
-    // Emerald is the one game so far; another game brings its own objects_<game>.json
-    static const ObjectMap emerald = parse(object_types_json, bpee_objects_json, Tiles::of(d).metatiles_in_primary);
-    return emerald;
 }
 
 const ObjectType* ObjectMap::type(const std::string& name) const {
@@ -187,7 +183,8 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
     auto cover = [&](int bx, int by) { covered[static_cast<size_t>(by - y0) * w + (bx - x0)] = true; };
 
     for (const auto& p : patterns_) {
-        if ((!p.primary.empty() && p.primary != primary) || (!p.secondary.empty() && p.secondary != secondary)) continue;
+        if ((!p.primary.empty() && p.primary != primary) || (!p.secondary.empty() && p.secondary != secondary))
+            continue;
         const auto& model = types_.at(p.type).model;
         const bool connected = model && model->connected;
         for (int by = y0; by + p.height <= y0 + h; by++)
@@ -203,12 +200,10 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
                 if (!match) continue;
                 // A connected kit needs one piece per cell, even where another
                 // pattern (e.g. a roof above a hedge) covers the same tiles.
-                if (!connected)
-                    out.push_back({p.type, bx - O, by - O, p.width, p.height, p.mirrored, false, p.type});
+                if (!connected) out.push_back({p.type, bx - O, by - O, p.width, p.height, p.mirrored, false, p.type});
                 for (int j = 0; j < p.height; j++)
                     for (int i = 0; i < p.width; i++) {
-                        if (connected)
-                            out.push_back({p.type, bx + i - O, by + j - O, 1, 1, false, false, p.type});
+                        if (connected) out.push_back({p.type, bx + i - O, by + j - O, 1, 1, false, false, p.type});
                         cover(bx + i, by + j);
                     }
             }
@@ -217,8 +212,10 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
         for (int bx = x0; bx < x0 + w; bx++) {
             if (covered[static_cast<size_t>(by - y0) * w + (bx - x0)] || g.collision(bx, by) == 0) continue;
             int mt = g.drawn_metatile(bx, by);
-            if (const std::string* t = lookup(tiles_, g, mt)) out.push_back({*t, bx - O, by - O, 1, 1, false, false, *t});
-            else if (const std::string* p = lookup(parts_, g, mt)) out.push_back({*p, bx - O, by - O, 1, 1, false, true, *p});
+            if (const std::string* t = lookup(tiles_, g, mt))
+                out.push_back({*t, bx - O, by - O, 1, 1, false, false, *t});
+            else if (const std::string* p = lookup(parts_, g, mt))
+                out.push_back({*p, bx - O, by - O, 1, 1, false, true, *p});
         }
     auto [mw, mh] = g.map_bounds();
     for (auto& o : out)
@@ -241,8 +238,9 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
     for (const auto& [pos, a] : links) {
         auto join = [&](int x, int y, char from, char to, unsigned edge, unsigned opposite) {
             auto b = links.find({x, y});
-            if (b == links.end() || b->second.object->type != a.object->type ||
-                !a.allows(from) || !b->second.allows(to)) return;
+            if (b == links.end() || b->second.object->type != a.object->type || !a.allows(from) ||
+                !b->second.allows(to))
+                return;
             a.object->connections |= edge;
             b->second.object->connections |= opposite;
         };

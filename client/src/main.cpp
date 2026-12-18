@@ -63,7 +63,8 @@ std::map<std::string, std::string> parse_args(const PackedStringArray& argv) {
 std::vector<std::string> split(const std::string& s, char sep) {
     std::vector<std::string> out;
     size_t start = 0;
-    for (size_t i; (i = s.find(sep, start)) != std::string::npos; start = i + 1) out.push_back(s.substr(start, i - start));
+    for (size_t i; (i = s.find(sep, start)) != std::string::npos; start = i + 1)
+        out.push_back(s.substr(start, i - start));
     out.push_back(s.substr(start));
     return out;
 }
@@ -125,7 +126,8 @@ void Gba3dMain::_ready() {
         add_child(renderer);
         return;
     }
-    if (!args.contains("rom") && (OS::get_singleton()->has_feature("web") || OS::get_singleton()->has_feature("template"))) {
+    if (!args.contains("rom") &&
+        (OS::get_singleton()->has_feature("web") || OS::get_singleton()->has_feature("template"))) {
         // In a browser or an exported desktop build the player picks the ROM first (docs/web.md).
         auto* launcher = memnew(RomLauncher);
         launcher->set_name("RomLauncher");
@@ -151,7 +153,7 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     session_->set_name("Session");
     add_child(session_);
     std::string error = args.contains("rom") ? session_->open(arg(args, "rom"), arg(args, "save"), arg(args, "state"))
-                                              : "no ROM given (--rom PATH)";
+                                             : "no ROM given (--rom PATH)";
     if (!error.empty()) {
         UtilityFunctions::printerr(String::utf8(error.c_str()));
         auto* label = memnew(Label);
@@ -172,7 +174,8 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
             bad |= !v;
             return v.value_or(0);
         };
-        if (args.contains("window-frame")) session_->window_frame_override = static_cast<int>(int_arg("window-frame")) - 1;
+        if (args.contains("window-frame"))
+            session_->window_frame_override = static_cast<int>(int_arg("window-frame")) - 1;
         if (args.contains("intents"))
             for (auto& s : split(arg(args, "intents"), ';'))
                 if (!trim(s).empty()) script_.push_back(trim(s));
@@ -544,8 +547,10 @@ std::string Gba3dMain::run_script() {
     }
     if (name == "face") {
         // face:up|down|left|right  turn without walking
-        const std::pair<const char*, emerald::Dir> dirs[] = {
-            {"up", emerald::Dir::North}, {"down", emerald::Dir::South}, {"left", emerald::Dir::West}, {"right", emerald::Dir::East}};
+        const std::pair<const char*, emerald::Dir> dirs[] = {{"up", emerald::Dir::North},
+                                                             {"down", emerald::Dir::South},
+                                                             {"left", emerald::Dir::West},
+                                                             {"right", emerald::Dir::East}};
         for (auto [n, d] : dirs)
             if (trim(rest) == n) {
                 script_intent_ = session_->submit(emerald::Intent::face(d));
@@ -561,7 +566,8 @@ std::string Gba3dMain::run_script() {
             nums.push_back(static_cast<int>(*v));
         }
     if (name == "interact" && !nums.empty())
-        script_intent_ = session_->submit(nums.size() == 1 ? emerald::Intent::interact(nums[0]) : emerald::Intent::interact_at(nums[0], nums[1]));
+        script_intent_ = session_->submit(nums.size() == 1 ? emerald::Intent::interact(nums[0])
+                                                           : emerald::Intent::interact_at(nums[0], nums[1]));
     else if (name == "text") script_intent_ = session_->submit(emerald::Intent::advance_text(true));
     else if (name == "choose" && !nums.empty()) script_intent_ = session_->submit(emerald::Intent::choose(nums[0]));
     else if (name == "wait" && !nums.empty()) script_wait_ = nums[0];

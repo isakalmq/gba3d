@@ -39,9 +39,9 @@ void MapView2D::_process(double) { queue_redraw(); }
 Color MapView2D::tile_color(const MapGrid& grid, int x, int y, const Data& d) {
     int bx = x + grid.offset, by = y + grid.offset;
     int beh = grid.behavior_at(bx, by);
-    TileClass cls = Tiles::of(d).of_behavior(beh);
+    TileClass cls = Game::of(d).tiles.of_behavior(beh);
     if (cls == TileClass::Door || cls == TileClass::Warp) return Door;
-    if (const std::string* object = ObjectMap::of(d).part(grid, bx, by)) {
+    if (const std::string* object = Game::of(d).objects.part(grid, bx, by)) {
         if (*object == "tree") return Tree;
         if (*object == "flowers") return FlowerBed;
     }
@@ -59,7 +59,8 @@ void MapView2D::_draw() {
     const auto& pres = session->presentation();
     Ref<Font> fallback = ThemeDB::get_singleton()->get_fallback_font();
     if (!grid || !pres.player()) {
-        draw_string(fallback, Vector2(10, 24), "no overworld yet", HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Color(0.75f, 0.75f, 0.75f));
+        draw_string(fallback, Vector2(10, 24), "no overworld yet", HORIZONTAL_ALIGNMENT_LEFT, -1, 16,
+                    Color(0.75f, 0.75f, 0.75f));
         return;
     }
     double frame = session->render_frame();
@@ -69,7 +70,8 @@ void MapView2D::_draw() {
     const Data& d = session->data();
     auto [mw, mh] = grid->map_bounds();
 
-    int x0 = static_cast<int>(std::floor(to_tile(Vector2()).x)) - 1, y0 = static_cast<int>(std::floor(to_tile(Vector2()).y)) - 1;
+    int x0 = static_cast<int>(std::floor(to_tile(Vector2()).x)) - 1,
+        y0 = static_cast<int>(std::floor(to_tile(Vector2()).y)) - 1;
     int x1 = static_cast<int>(std::ceil(to_tile(size).x)) + 1, y1 = static_cast<int>(std::ceil(to_tile(size).y)) + 1;
     for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++) {
@@ -84,13 +86,16 @@ void MapView2D::_draw() {
         if (!t.visible) continue;
         TileVec at = t.at(frame);
         Vector2 c = to_screen(Vector2(at.x + 0.5f, at.y + 0.5f)) - Vector2(0, t.hop(frame) * tile_ * 0.5f);
-        Color color = t.is_player ? Color(1, 1, 1) : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f) : Color(0.86f, 0.67f, 1.f);
+        Color color = t.is_player           ? Color(1, 1, 1)
+                      : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f)
+                                            : Color(0.86f, 0.67f, 1.f);
         float r = tile_ * 0.4f;
         draw_circle(c, r, color);
         auto [dx, dy] = dir_vec(t.facing);
         draw_line(c, c + Vector2(dx, dy) * r, Color(0, 0, 0), std::max(2.f, tile_ * 0.12f));
         if (session->debug_overlays && !t.is_player && tile_ >= 12)
-            draw_string(fallback, c + Vector2(-4, -r - 2), String::num_int64(t.local_id), HORIZONTAL_ALIGNMENT_LEFT, -1, 12);
+            draw_string(fallback, c + Vector2(-4, -r - 2), String::num_int64(t.local_id), HORIZONTAL_ALIGNMENT_LEFT, -1,
+                        12);
     }
     draw_rect(Rect2(Vector2(), size), Color(1, 1, 1, 0.15f), false);
 }

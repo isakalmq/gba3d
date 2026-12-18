@@ -5,7 +5,8 @@
 namespace emerald {
 
 namespace {
-constexpr uint8_t PromptScroll = 0xFA, PromptClear = 0xFB, ExtCtrl = 0xFC, Placeholder = 0xFD, Newline = 0xFE, Eos = 0xFF;
+constexpr uint8_t PromptScroll = 0xFA, PromptClear = 0xFB, ExtCtrl = 0xFC, Placeholder = 0xFD, Newline = 0xFE,
+                  Eos = 0xFF;
 constexpr uint8_t KeypadIcon = 0xF8, ExtraSymbol = 0xF9, Dynamic = 0xF7, ExtEscape = 0x0C;
 
 // src/string_util.c GetExtCtrlCodeLength: code byte + its arguments

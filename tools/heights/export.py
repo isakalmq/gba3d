@@ -44,6 +44,7 @@ the game copies into its map buffer. Each map has heights of its own, lowest 0; 
 connection's shift is what to add to the other map's heights to see them from this one
 (heights only agree between neighbours, not across the whole overworld).
 """
+
 from __future__ import annotations
 
 import argparse
@@ -69,12 +70,13 @@ def _outdoor_map_types() -> set[str]:
     """The map types the game counts as outdoors (bpee.json's outdoor_map_types), as the
     decomp's map.json names them (MAP_TYPE_ROUTE)."""
     import rom as R
+
     d = R.GameData()
     return {f"MAP_TYPE_{n}" for n, v in d.map_types.items() if v in d.outdoor_map_types}
 
 
 OUTDOOR = _outdoor_map_types()
-DIGITS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"   # a tile's height, 0-61
+DIGITS = "0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ"  # a tile's height, 0-61
 
 
 def map_headers(root: Path) -> dict[str, dict]:
@@ -87,8 +89,11 @@ def map_headers(root: Path) -> dict[str, dict]:
 
 
 def connections(header: dict) -> list[dict]:
-    return [{"direction": c["direction"], "offset": c["offset"], "map": c["map"].removeprefix("MAP_")}
-            for c in header.get("connections") or [] if c["direction"] in SIDES]
+    return [
+        {"direction": c["direction"], "offset": c["offset"], "map": c["map"].removeprefix("MAP_")}
+        for c in header.get("connections") or []
+        if c["direction"] in SIDES
+    ]
 
 
 def seams(names: list[str], sizes: dict[str, tuple[int, int]], conns: dict[str, list[dict]]) -> list[H.Seam]:
@@ -131,6 +136,7 @@ def components(n: int, pairs: list[tuple[int, int]]) -> list[list[int]]:
             parent[i] = parent[parent[i]]
             i = parent[i]
         return i
+
     for a, b in pairs:
         parent[find(a)] = find(b)
     groups: dict[int, list[int]] = {}
@@ -141,19 +147,21 @@ def components(n: int, pairs: list[tuple[int, int]]) -> list[list[int]]:
 
 def rock_rows(grid, water):
     """Coverage and cuts, plus the actual water elevation in local half-steps."""
+
     def rows(values):
         return ["".join(DIGITS[values.get((x, y), 0)] for x in range(grid.w)) for y in range(grid.h)]
+
     if not water:
         return {}
     if min(water.values()) < 0 or max(water.values()) >= len(DIGITS):
         raise ValueError("rock water elevation outside local digit range")
-    return {"rock_rows": rows({t: 16 | cut for t, cut in grid.formation.cuts.items()}),
-            "rock_water_rows": rows(water)}
+    return {"rock_rows": rows({t: 16 | cut for t, cut in grid.formation.cuts.items()}), "rock_water_rows": rows(water)}
 
 
 def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str]:
     """Each tile's terrain style, as a digit indexing the file's "styles"."""
     import rom as R
+
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
     out = []
     for y in range(m.height):
@@ -172,6 +180,7 @@ def ground_colour(gfx, pri: str, sec: str, mid: int, cache: dict) -> tuple[int, 
     key = (pri, sec, mid)
     if key not in cache:
         from collections import Counter
+
         cache[key] = Counter(gfx.metatile(pri, sec, mid)).most_common(1)[0][0]
     return cache[key]
 
@@ -183,6 +192,7 @@ def ground_colours(maps, m, g: H.Grid, gfx, cache: dict) -> list[tuple[int, int,
     they agree (a flower, a tuft of grass): the 3D view draws those things on the ground."""
     from collections import Counter
     import rom as R
+
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
     w, h = m.width, m.height
     own = [ground_colour(gfx, pri, sec, m.metatile(x, y), cache) for y in range(h) for x in range(w)]
@@ -192,22 +202,31 @@ def ground_colours(maps, m, g: H.Grid, gfx, cache: dict) -> list[tuple[int, int,
     for y in range(h):
         for x in range(w):
             i = y * w + x
-            if kind[i] == R.BLOCKED and not any(part.startswith(ST.CLIFF_ROLES) for part in (g.roles[i] or "").split("+")):
+            if kind[i] == R.BLOCKED and not any(
+                part.startswith(ST.CLIFF_ROLES) for part in (g.roles[i] or "").split("+")
+            ):
                 for r in (1, 2, 3, 5):
-                    near = Counter(own[yy * w + xx] for yy in range(max(0, y - r), min(h, y + r + 1))
-                                   for xx in range(max(0, x - r), min(w, x + r + 1)) if ground(yy * w + xx))
+                    near = Counter(
+                        own[yy * w + xx]
+                        for yy in range(max(0, y - r), min(h, y + r + 1))
+                        for xx in range(max(0, x - r), min(w, x + r + 1))
+                        if ground(yy * w + xx)
+                    )
                     if near:
                         out[i] = near.most_common(1)[0][0]
                         break
             elif ground(i):
-                near = Counter(own[yy * w + xx] for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
-                               if 0 <= xx < w and 0 <= yy < h)
+                near = Counter(
+                    own[yy * w + xx]
+                    for xx, yy in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1))
+                    if 0 <= xx < w and 0 <= yy < h
+                )
                 if near and own[i] not in near and near.most_common(1)[0][1] >= 3:
                     out[i] = near.most_common(1)[0][0]
     return out
 
 
-ROCK_GROUND = "rock"   # the ground class of a rock standing in the sea
+ROCK_GROUND = "rock"  # the ground class of a rock standing in the sea
 
 
 def ground_class_rows(table: GR.GroundTable, index: dict[str, int], maps, m, g: H.Grid, rocks=()) -> list[str]:
@@ -219,14 +238,15 @@ def ground_class_rows(table: GR.GroundTable, index: dict[str, int], maps, m, g: 
     w = 2 * m.width
     for x, y in (t for grp in rocks for t in grp):
         for qy in (2 * y, 2 * y + 1):
-            classes[qy * w + 2 * x:qy * w + 2 * x + 2] = [ROCK_GROUND] * 2
-    return ["".join(DIGITS[index[c]] for c in classes[y * w:(y + 1) * w]) for y in range(2 * m.height)]
+            classes[qy * w + 2 * x : qy * w + 2 * x + 2] = [ROCK_GROUND] * 2
+    return ["".join(DIGITS[index[c]] for c in classes[y * w : (y + 1) * w]) for y in range(2 * m.height)]
 
 
 def palette(colours: list[tuple[int, int, int]], size: int = len(DIGITS)) -> list[tuple[int, int, int]]:
     """At most `size` colours standing for `colours`: all of them if they fit, else the
     commonest, each rarer one merged into the nearest kept."""
     from collections import Counter
+
     return [c for c, _ in Counter(colours).most_common(size)]
 
 
@@ -234,8 +254,15 @@ def nearest(c, pal) -> int:
     return min(range(len(pal)), key=lambda i: sum((a - b) ** 2 for a, b in zip(c, pal[i])))
 
 
-def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None, log=print,
-           verbose: bool = False, styles: Path = ST.STYLES_JSON, grounds: Path = GR.GROUNDS_JSON) -> dict:
+def export(
+    root: Path,
+    roles: Path = H.ROLES_JSON,
+    only: set[str] | None = None,
+    log=print,
+    verbose: bool = False,
+    styles: Path = ST.STYLES_JSON,
+    grounds: Path = GR.GROUNDS_JSON,
+) -> dict:
     maps = decomp.DecompMaps(root)
     headers = map_headers(root)
     have = set(maps.list())
@@ -261,18 +288,22 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
         grids = table.joined_grids(maps, [statics[names[g]] for g in group], edges)
         t0 = time.time()
         results, pair_shift, seam_bends = H.solve_joined(grids, sub)
-        for (la, lb), k in pair_shift.items():   # each connection's shift, both ways
+        for (la, lb), k in pair_shift.items():  # each connection's shift, both ways
             shifts[(names[group[la]], names[group[lb]])] = k
             shifts[(names[group[lb]], names[group[la]])] = -k
         both = {(b, a): -k for (a, b), k in pair_shift.items()}
         water = P.water_levels(results, edges, pair_shift | both)
         hard = sum(1 for r in results for b in r.bends if b.cost >= H.COST["hard"])
-        log(f"{len(group):3} map(s), {sum(g.w * g.h for g in grids):6} tiles, {len(sub):4} seam edges: "
+        log(
+            f"{len(group):3} map(s), {sum(g.w * g.h for g in grids):6} tiles, {len(sub):4} seam edges: "
             f"{time.time() - t0:5.1f}s, {hard} hard bends inside, {len(seam_bends)} bent on seams"
-            + (f" ({names[group[0]]})" if len(group) == 1 else ""))
+            + (f" ({names[group[0]]})" if len(group) == 1 else "")
+        )
         for s, b in seam_bends:
             if b.cost >= H.COST["hard"] or verbose:
-                log(f"    {names[group[s.a]]} {b.a} -> {names[group[s.b]]} {b.b}: {b.kind}, diff {b.diff:+d}, off by {b.off}")
+                log(
+                    f"    {names[group[s.a]]} {b.a} -> {names[group[s.b]]} {b.b}: {b.kind}, diff {b.diff:+d}, off by {b.off}"
+                )
         for g, r in zip(group, results):
             ground = ground_colours(maps, statics[names[g]], r.grid, gfx, cache)
             pal = palette(ground)
@@ -280,30 +311,51 @@ def export(root: Path, roles: Path = H.ROLES_JSON, only: set[str] | None = None,
             if max(r.heights, default=0) >= len(DIGITS):
                 raise SystemExit(f"{names[g]}: a height of {max(r.heights)} half-steps doesn't fit one digit")
             rocks = [[(i % r.grid.w, i // r.grid.w) for i in block] for block in r.grid.blocks]
-            out_maps[names[g]] = {"width": r.grid.w, "height": r.grid.h, "rows": rows(r),
-                                  "style_rows": style_rows(maps, statics[names[g]], style_table, style_index),
-                                  **rock_rows(r.grid, water[local[g]]),
-                                  "ground_colors": ["#%02x%02x%02x" % c for c in pal],
-                                  "ground_rows": ["".join(DIGITS[index[c]] for c in ground[y * r.grid.w:(y + 1) * r.grid.w])
-                                                  for y in range(r.grid.h)],
-                                  "ground_class_rows": ground_class_rows(ground_table, ground_index, maps,
-                                                                         statics[names[g]], r.grid, rocks),
-                                  "connections": [c for c in conns[names[g]] if c["map"] in sizes]}
+            out_maps[names[g]] = {
+                "width": r.grid.w,
+                "height": r.grid.h,
+                "rows": rows(r),
+                "style_rows": style_rows(maps, statics[names[g]], style_table, style_index),
+                **rock_rows(r.grid, water[local[g]]),
+                "ground_colors": ["#%02x%02x%02x" % c for c in pal],
+                "ground_rows": [
+                    "".join(DIGITS[index[c]] for c in ground[y * r.grid.w : (y + 1) * r.grid.w])
+                    for y in range(r.grid.h)
+                ],
+                "ground_class_rows": ground_class_rows(
+                    ground_table, ground_index, maps, statics[names[g]], r.grid, rocks
+                ),
+                "connections": [c for c in conns[names[g]] if c["map"] in sizes],
+            }
     for name, m in out_maps.items():
         m["connections"] = [{**c, "shift": shifts.get((name, c["map"]), 0)} for c in m["connections"]]
     missing = [n for n in style_table.names if n not in colours]
     if missing:
         raise SystemExit(f"no cliff metatiles to sample colours from for style(s) {', '.join(missing)}")
-    return {"game_code": "BPEE", "units": "half-steps",
-            "generated_by": "tools/heights/export.py from the pokeemerald decomp, tools/heights/roles_bpee.json, "
-                            "styles_bpee.json and grounds_bpee.json",
-            "styles": [{"name": n, **{k: v for k, v in style_table.params[n].items() if k != "colors"},
-                        "colors": {**colours[n], **style_table.params[n].get("colors", {})}} for n in style_table.names],
-            "ground_classes": [{"name": n, "color": ground_table.classes[n],
-                                **({"fill_last": True} if GR.family(n) in ground_table.fill_last else {}),
-                                **({"unknown": True} if n in (GR.COVERED, GR.NONE) else {})}
-                               for n in ground_table.names],
-            "maps": out_maps}
+    return {
+        "game_code": "BPEE",
+        "units": "half-steps",
+        "generated_by": "tools/heights/export.py from the pokeemerald decomp, tools/heights/roles_bpee.json, "
+        "styles_bpee.json and grounds_bpee.json",
+        "styles": [
+            {
+                "name": n,
+                **{k: v for k, v in style_table.params[n].items() if k != "colors"},
+                "colors": {**colours[n], **style_table.params[n].get("colors", {})},
+            }
+            for n in style_table.names
+        ],
+        "ground_classes": [
+            {
+                "name": n,
+                "color": ground_table.classes[n],
+                **({"fill_last": True} if GR.family(n) in ground_table.fill_last else {}),
+                **({"unknown": True} if n in (GR.COVERED, GR.NONE) else {}),
+            }
+            for n in ground_table.names
+        ],
+        "maps": out_maps,
+    }
 
 
 def main() -> int:
@@ -316,8 +368,14 @@ def main() -> int:
     ap.add_argument("-v", "--verbose", action="store_true", help="list every bent seam term, not only hard ones")
     ap.add_argument("--map", help="NAME,NAME: only these maps (and only seams between them); for trying things")
     args = ap.parse_args()
-    data = export(args.decomp, args.roles, set(args.map.upper().split(",")) if args.map else None,
-                  verbose=args.verbose, styles=args.styles, grounds=args.grounds)
+    data = export(
+        args.decomp,
+        args.roles,
+        set(args.map.upper().split(",")) if args.map else None,
+        verbose=args.verbose,
+        styles=args.styles,
+        grounds=args.grounds,
+    )
     text = json.dumps(data, indent=1) + "\n"
     args.out.write_text(text, encoding="utf-8")
     print(f"wrote {args.out} ({len(data['maps'])} maps, {len(text) // 1024} KiB)")

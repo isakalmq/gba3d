@@ -2,7 +2,6 @@
 
 #include <algorithm>
 
-
 #include "game_session.hpp"
 
 using namespace godot;
@@ -18,7 +17,8 @@ constexpr float ScreenTilesX = 30, ScreenTilesY = 20;
 void ListMenu::_process(double) {
     const Snapshot& s = session->snapshot();
     menu_.reset();
-    if (s.mode == Mode::Script && s.menu && s.menu->kind != "start" && s.menu->kind != "yesno" && !s.menu->items.empty())
+    if (s.mode == Mode::Script && s.menu && s.menu->kind != "start" && s.menu->kind != "yesno" &&
+        !s.menu->items.empty())
         menu_ = s.menu;
     set_visible(menu_.has_value());
     if (!menu_) return;
@@ -35,8 +35,10 @@ void ListMenu::_draw() {
     // the frame's tile) as the GBA screen has it; unknown windows go top left
     float x = margin(), y = margin() * 0.8f;
     if (menu_->left >= 0) {
-        float left = (menu_->left - 1) / ScreenTilesX, right = (ScreenTilesX - menu_->left - menu_->width - 1) / ScreenTilesX;
-        x = left <= right ? margin() + std::max(0.f, left) * stage.x : stage.x - margin() - std::max(0.f, right) * stage.x - size.x;
+        float left = (menu_->left - 1) / ScreenTilesX,
+              right = (ScreenTilesX - menu_->left - menu_->width - 1) / ScreenTilesX;
+        x = left <= right ? margin() + std::max(0.f, left) * stage.x
+                          : stage.x - margin() - std::max(0.f, right) * stage.x - size.x;
     }
     if (menu_->top >= 0) y += std::max(0.f, (menu_->top - 1) / ScreenTilesY) * stage.y;
     // keep clear of the dialogue box along the bottom

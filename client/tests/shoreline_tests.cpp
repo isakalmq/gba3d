@@ -36,7 +36,9 @@ float distance(const Shoreline& shore, float x, float y) {
     return distance_byte(shore, x, y) / 255.f * (Shoreline::Reach + Shoreline::Inland) - Shoreline::Inland;
 }
 
-int encoded(float tiles) { return int(std::lround((tiles + Shoreline::Inland) / (Shoreline::Reach + Shoreline::Inland) * 255)); }
+int encoded(float tiles) {
+    return int(std::lround((tiles + Shoreline::Inland) / (Shoreline::Reach + Shoreline::Inland) * 255));
+}
 
 }  // namespace
 

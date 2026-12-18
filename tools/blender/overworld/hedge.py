@@ -1,7 +1,8 @@
 """Petalburg's clipped garden hedge, one centred mesh per connection shape.
 
-    blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/hedge.py
+blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/hedge.py
 """
+
 import math
 import os
 import sys
@@ -11,10 +12,15 @@ import kit  # noqa: E402
 
 kit.reset()
 out, blend = kit.cli(kit.OVERWORLD_OUT)
-materials = [kit.material(name, colour, rough=0.86) for name, colour in (
-    ("hedge_base", "#316428"), ("hedge_leaf", "#48963e"),
-    ("hedge_crown", "#81c659"), ("hedge_tip", "#9cd362"),
-)]
+materials = [
+    kit.material(name, colour, rough=0.86)
+    for name, colour in (
+        ("hedge_base", "#316428"),
+        ("hedge_leaf", "#48963e"),
+        ("hedge_crown", "#81c659"),
+        ("hedge_tip", "#9cd362"),
+    )
+]
 
 
 def outline(arms, width):
@@ -53,9 +59,15 @@ def piece(name, arms):
 
     # A recessed foot, full sides and a broad, softly rolled sunlit crown.
     for z, width, colour, ripple in (
-        (-0.035, 0.305, 0, 0), (0.095, 0.34, 0, 0), (0.16, 0.402, 0, 0.018),
-        (0.25, 0.42, 1, 0.012), (0.54, 0.416, 1, 0.025), (0.66, 0.394, 1, 0.052),
-        (0.755, 0.345, 2, 0.022), (0.805, 0.275, 2, 0.009), (0.825, 0.18, 2, 0),
+        (-0.035, 0.305, 0, 0),
+        (0.095, 0.34, 0, 0),
+        (0.16, 0.402, 0, 0.018),
+        (0.25, 0.42, 1, 0.012),
+        (0.54, 0.416, 1, 0.025),
+        (0.66, 0.394, 1, 0.052),
+        (0.755, 0.345, 2, 0.022),
+        (0.805, 0.275, 2, 0.009),
+        (0.825, 0.18, 2, 0),
     ):
         ring = list(outline(arms, width))
         start, n = len(verts), len(ring)
@@ -83,10 +95,22 @@ def piece(name, arms):
     # A few paired, folded leaves break up the clipped top at gameplay scale.
     def leaf(x, y, angle, length, colour):
         first = len(verts)
-        for u, v, dz in ((0, 0, -0.003), (0.45, -0.31, 0.009), (0.77, -0.22, 0.014),
-                         (1, 0, 0.028), (0.77, 0.22, 0.014), (0.45, 0.31, 0.009), (0.56, 0, 0.035)):
-            verts.append((x + length * (u * math.cos(angle) - v * math.sin(angle)),
-                          y + length * (u * math.sin(angle) + v * math.cos(angle)), z + dz))
+        for u, v, dz in (
+            (0, 0, -0.003),
+            (0.45, -0.31, 0.009),
+            (0.77, -0.22, 0.014),
+            (1, 0, 0.028),
+            (0.77, 0.22, 0.014),
+            (0.45, 0.31, 0.009),
+            (0.56, 0, 0.035),
+        ):
+            verts.append(
+                (
+                    x + length * (u * math.cos(angle) - v * math.sin(angle)),
+                    y + length * (u * math.sin(angle) + v * math.cos(angle)),
+                    z + dz,
+                )
+            )
         for i in range(6):
             face((first + i, first + (i + 1) % 6, first + 6), colour)
 
@@ -119,7 +143,19 @@ def piece(name, arms):
     return obj
 
 
-kit.export([piece(name, arms) for name, arms in (
-    ("single", ""), ("end", "E"), ("straight", "EW"),
-    ("corner", "EN"), ("tee", "ENW"), ("cross", "ENWS"),
-)], "hedge", out, blend)
+kit.export(
+    [
+        piece(name, arms)
+        for name, arms in (
+            ("single", ""),
+            ("end", "E"),
+            ("straight", "EW"),
+            ("corner", "EN"),
+            ("tee", "ENW"),
+            ("cross", "ENWS"),
+        )
+    ],
+    "hedge",
+    out,
+    blend,
+)

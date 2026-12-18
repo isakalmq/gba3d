@@ -2,7 +2,6 @@
 
 #include <stdexcept>
 
-#include "game_data.hpp"
 #include "nlohmann/json.hpp"
 
 namespace emerald {
@@ -14,14 +13,21 @@ struct Named {
     Dir facing;
 };
 constexpr Named Classes[] = {
-    {"door", TileClass::Door, Dir::None},           {"warp", TileClass::Warp, Dir::None},
-    {"tall_grass", TileClass::TallGrass, Dir::None}, {"waterfall", TileClass::Waterfall, Dir::None},
-    {"pond", TileClass::Pond, Dir::None},            {"ocean", TileClass::Ocean, Dir::None},
-    {"ledge_s", TileClass::Ledge, Dir::South},       {"ledge_n", TileClass::Ledge, Dir::North},
-    {"ledge_e", TileClass::Ledge, Dir::East},        {"ledge_w", TileClass::Ledge, Dir::West},
+    {"door", TileClass::Door, Dir::None},
+    {"warp", TileClass::Warp, Dir::None},
+    {"tall_grass", TileClass::TallGrass, Dir::None},
+    {"waterfall", TileClass::Waterfall, Dir::None},
+    {"pond", TileClass::Pond, Dir::None},
+    {"ocean", TileClass::Ocean, Dir::None},
+    {"ledge_s", TileClass::Ledge, Dir::South},
+    {"ledge_n", TileClass::Ledge, Dir::North},
+    {"ledge_e", TileClass::Ledge, Dir::East},
+    {"ledge_w", TileClass::Ledge, Dir::West},
     // an outside corner faces the drop whose ccw is the other (ledges.hpp)
-    {"ledge_se", TileClass::LedgeCorner, Dir::South}, {"ledge_ne", TileClass::LedgeCorner, Dir::East},
-    {"ledge_nw", TileClass::LedgeCorner, Dir::North}, {"ledge_sw", TileClass::LedgeCorner, Dir::West},
+    {"ledge_se", TileClass::LedgeCorner, Dir::South},
+    {"ledge_ne", TileClass::LedgeCorner, Dir::East},
+    {"ledge_nw", TileClass::LedgeCorner, Dir::North},
+    {"ledge_sw", TileClass::LedgeCorner, Dir::West},
 };
 }  // namespace
 
@@ -49,12 +55,6 @@ Tiles Tiles::parse(std::string_view text, const Data& d) {
         for (const auto& [ts, ids] : tufts->items())
             for (const auto& id : ids) t.tufts_[ts].insert(std::stoi(id.get<std::string>(), nullptr, 16));
     return t;
-}
-
-const Tiles& Tiles::of(const Data& d) {
-    // Emerald is the one game so far; another game brings its own tiles_<game>.json
-    static const Tiles emerald = parse(bpee_tiles_json, d);
-    return emerald;
 }
 
 bool Tiles::grass_tuft(int mt, const std::string& primary, const std::string& secondary) const {

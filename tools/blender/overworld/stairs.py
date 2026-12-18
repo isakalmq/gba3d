@@ -45,13 +45,13 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "interior"))
 import kit  # noqa: E402
 
-STEPS = 2                # steps per tile (one row of cliff), as the sprite draws them
-TREAD_LIFT = 0.01        # treads proud of the tile's heights (the top one of the upper ground)
-BOTTOM = -0.05           # the solid's floor, under the ground
-STEP = 1.0 / STEPS       # a step's rise and run
+STEPS = 2  # steps per tile (one row of cliff), as the sprite draws them
+TREAD_LIFT = 0.01  # treads proud of the tile's heights (the top one of the upper ground)
+BOTTOM = -0.05  # the solid's floor, under the ground
+STEP = 1.0 / STEPS  # a step's rise and run
 # Seen from the game camera a step is STEP * (sin 60 + cos 60) high on screen; the sprite gives
 # the white nosing and the tread's darker back row one of its 8 rows each.
-NOSE = 0.07 * STEP       # the nosing's rounding (bevel width)
+NOSE = 0.07 * STEP  # the nosing's rounding (bevel width)
 NOSE_SEGMENTS = 3
 NOSE_TREAD = 0.14 * STEP  # how far the white nosing reaches onto the tread ...
 NOSE_RISER = 0.09 * STEP  # ... and down the riser (both past the rounding)
@@ -61,9 +61,9 @@ COLOURS = {
     "tread": "#d5d5d5",
     "tread_back": "#bdbdbd",
     "nosing": "#ffffff",
-    "riser": "#9a9aa4",      # the sprite's #83838b, lightened: the riser faces the sun
-    "end": "#b4b4b8",        # the flat ends of the steps, seen at the ends of a flight
-    "under": "#83838b",      # the back and the floor (never seen)
+    "riser": "#9a9aa4",  # the sprite's #83838b, lightened: the riser faces the sun
+    "end": "#b4b4b8",  # the flat ends of the steps, seen at the ends of a flight
+    "under": "#83838b",  # the back and the floor (never seen)
 }
 
 
@@ -75,13 +75,13 @@ def step_profile():
     pts, cells, noses = [(-0.5, BOTTOM)], [], []
 
     def to(p, cell):
-        cells.append(cell)               # the segment from the last point to p
+        cells.append(cell)  # the segment from the last point to p
         pts.append(p)
 
     for k in range(STEPS):
         y, z = -0.5 + k * run, (k + 1) * rise + TREAD_LIFT
         if k > 0:
-            to((y, z - rise), "tread_back")                  # the inner corner
+            to((y, z - rise), "tread_back")  # the inner corner
         to((y, z - NOSE_RISER), "riser")
         to((y, z), "nosing")
         noses.append(len(pts) - 1)
@@ -89,7 +89,7 @@ def step_profile():
         to((y + run - TREAD_BACK, z), "tread")
     to((0.5, 1.0 + TREAD_LIFT), "tread_back")
     to((0.5, BOTTOM), "under")
-    cells.append("under")                # the floor, back to the start
+    cells.append("under")  # the floor, back to the start
     return pts, cells, noses
 
 
@@ -139,7 +139,7 @@ def steps(name, pal):
     pts, cells, noses = step_profile()
     ob = prism(name, pts, cells + ["end"], -0.5, 0.5, pal)
     corners = {(round(pts[i][0], 6), round(pts[i][1], 6)) for i in noses}
-    at_nose = lambda v: (round(v.y, 6), round(v.z, 6)) in corners   # noqa: E731
+    at_nose = lambda v: (round(v.y, 6), round(v.z, 6)) in corners  # noqa: E731
     return round_edges(ob, lambda v0, v1: v0.x != v1.x and at_nose(v0) and at_nose(v1), NOSE, NOSE_SEGMENTS)
 
 

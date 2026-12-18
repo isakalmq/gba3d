@@ -36,13 +36,14 @@ namespace {
 // -- helpers ------------------------------------------------------------------------------------
 
 /// Hold keys until done holds, recording every frame.
-void until(GameHost& host, uint32_t keys, const std::function<bool(const Snapshot&)>& done, std::vector<FrameResult>& seen,
-           int max = 600) {
+void until(GameHost& host, uint32_t keys, const std::function<bool(const Snapshot&)>& done,
+           std::vector<FrameResult>& seen, int max = 600) {
     for (int i = 0; i < max; i++) {
         seen.push_back(host.step(keys));
         if (done(host.s())) return;
     }
-    FAIL("timed out holding " << keys << ": " << mode_name(host.s().mode) << " " << host.s().screen << " " << host.s().map_name);
+    FAIL("timed out holding " << keys << ": " << mode_name(host.s().mode) << " " << host.s().screen << " "
+                              << host.s().map_name);
 }
 
 /// Walk into a warp the player is facing or standing next to, and wait until the next map is
@@ -104,13 +105,15 @@ std::vector<MapFeature> of_kind(const std::vector<MapFeature>& f, FeatureKind ki
 
 std::vector<ObjectInstance> of_type(const std::vector<ObjectInstance>& objects, const std::string& type) {
     std::vector<ObjectInstance> out;
-    std::copy_if(objects.begin(), objects.end(), std::back_inserter(out), [&](const ObjectInstance& o) { return o.type == type; });
+    std::copy_if(objects.begin(), objects.end(), std::back_inserter(out),
+                 [&](const ObjectInstance& o) { return o.type == type; });
     return out;
 }
 
 /// The single whole object of a type, checked to be the building whose door (from the
 /// decomp's warps) is in its bottom row.
-ObjectInstance check_building_with_door(const std::vector<ObjectInstance>& objects, const std::string& type, int door_x, int door_y) {
+ObjectInstance check_building_with_door(const std::vector<ObjectInstance>& objects, const std::string& type, int door_x,
+                                        int door_y) {
     auto found = of_type(objects, type);
     std::erase_if(found, [](const ObjectInstance& o) { return o.fragment; });
     REQUIRE(found.size() == 1);
@@ -155,8 +158,8 @@ void walk_in_grass(GameHost& host, Pos a, Pos b, const std::function<bool()>& st
     for (int i = 0; i < 400 && !stop(); i++) {
         Pos p = pos(host);
         Pos target = p == a ? b : a;
-        uint32_t key = target.first > p.first    ? keys::Right
-                       : target.first < p.first  ? keys::Left
+        uint32_t key = target.first > p.first     ? keys::Right
+                       : target.first < p.first   ? keys::Left
                        : target.second > p.second ? keys::Down
                                                   : keys::Up;
         for (int f = 0; f < 20 && !stop(); f++)
@@ -167,1290 +170,1354 @@ void walk_in_grass(GameHost& host, Pos a, Pos b, const std::function<bool()>& st
 }  // namespace
 
 TEST_SUITE("rom") {
-
 // -- booting ------------------------------------------------------------------------------------
 
-TEST_CASE("boot reaches the title screen") {
-    auto hp = rom_states::boot();
-    auto& host = *hp;
+    TEST_CASE("boot reaches the title screen") {
+        auto hp = rom_states::boot();
+        auto& host = *hp;
     // the intro movie runs until a button skips it
-    std::set<std::string> seen;
-    for (int i = 0; i < 60 * 30 && !seen.contains("CB2_InitTitleScreen"); i++)
-        seen.insert(host.step(i % 60 < 4 ? keys::A : 0).snapshot->screen);
-    CHECK(host.s().mode == Mode::Screen);
-    CHECK(seen.contains("CB2_InitTitleScreen"));
-}
+        std::set<std::string> seen;
+        for (int i = 0; i < 60 * 30 && !seen.contains("CB2_InitTitleScreen"); i++)
+            seen.insert(host.step(i % 60 < 4 ? keys::A : 0).snapshot->screen);
+        CHECK(host.s().mode == Mode::Screen);
+        CHECK(seen.contains("CB2_InitTitleScreen"));
+    }
 
-TEST_CASE("a new game starts in the truck") {
-    auto hp = open(State::Truck);
-    auto& host = *hp;
-    auto& s = host.s();
-    CHECK(s.mode == Mode::Overworld);
-    CHECK(s.map_name == "INSIDE_OF_TRUCK");
-    CHECK(pos(host) == Pos{2, 2});   // where the new game puts you
-    CHECK(std::count_if(s.objects.begin(), s.objects.end(), [](auto& o) { return o.gfx == "MOVING_BOX"; }) == 3);
-    CHECK(s.player->gender == 0);
-    CHECK_FALSE(s.player->has_running_shoes);
-    CHECK(s.window_frame == 0);   // "Type 1", a new game's default
-}
+    TEST_CASE("a new game starts in the truck") {
+        auto hp = open(State::Truck);
+        auto& host = *hp;
+        auto& s = host.s();
+        CHECK(s.mode == Mode::Overworld);
+        CHECK(s.map_name == "INSIDE_OF_TRUCK");
+        CHECK(pos(host) == Pos{2, 2});   // where the new game puts you
+        CHECK(std::count_if(s.objects.begin(), s.objects.end(), [](auto& o) { return o.gfx == "MOVING_BOX"; }) == 3);
+        CHECK(s.player->gender == 0);
+        CHECK_FALSE(s.player->has_running_shoes);
+        CHECK(s.window_frame == 0);   // "Type 1", a new game's default
+    }
 
 // -- sound --------------------------------------------------------------------------------------
 
-TEST_CASE("Littleroot's music comes out at the rate asked for") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
+    TEST_CASE("Littleroot's music comes out at the rate asked for") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
     // the GBA: 16.78 MHz over 280896 cycles a frame
-    CHECK(gh_frame_rate(host.gh()) == doctest::Approx(16777216.0 / 280896).epsilon(1e-9));
-    gh_set_audio_rate(host.gh(), 48000);
-    std::vector<int16_t> buf(8192 * 2);
-    gh_read_audio(host.gh(), buf.data(), 8192);   // what was made before the rate was set
-    size_t total = 0;
-    double sum_sq = 0;
-    int frames = 120;
-    for (int i = 0; i < frames; i++) {
-        host.step();
-        size_t n = gh_read_audio(host.gh(), buf.data(), 8192);
-        total += n;
-        for (size_t j = 0; j < 2 * n; j++) sum_sq += double(buf[j]) * buf[j];
-    }
+        CHECK(gh_frame_rate(host.gh()) == doctest::Approx(16777216.0 / 280896).epsilon(1e-9));
+        gh_set_audio_rate(host.gh(), 48000);
+        std::vector<int16_t> buf(8192 * 2);
+        gh_read_audio(host.gh(), buf.data(), 8192);   // what was made before the rate was set
+        size_t total = 0;
+        double sum_sq = 0;
+        int frames = 120;
+        for (int i = 0; i < frames; i++) {
+            host.step();
+            size_t n = gh_read_audio(host.gh(), buf.data(), 8192);
+            total += n;
+            for (size_t j = 0; j < 2 * n; j++) sum_sq += double(buf[j]) * buf[j];
+        }
     // 48000 samples per emulated second, whatever the frames' count
-    CHECK(double(total) == doctest::Approx(48000.0 * frames / gh_frame_rate(host.gh())).epsilon(0.01));
+        CHECK(double(total) == doctest::Approx(48000.0 * frames / gh_frame_rate(host.gh())).epsilon(0.01));
     // and it isn't silence: the town's theme plays
-    CHECK(std::sqrt(sum_sq / (2.0 * total)) > 100);
-}
+        CHECK(std::sqrt(sum_sq / (2.0 * total)) > 100);
+    }
 
 // -- Littleroot: snapshot, grid and features ----------------------------------------------------
 
-TEST_CASE("the snapshot matches the game in Littleroot") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    auto& s = host.s();
-    CHECK(s.mode == Mode::Overworld);
-    CHECK(s.map_name == "LITTLEROOT_TOWN");
-    CHECK(s.map_loaded);
-    CHECK(std::tuple{s.player->x, s.player->y, s.player->facing} == std::tuple{5, 9, Dir::South});
-    CHECK(saved_pos(host) == pos(host));
-    CHECK_FALSE(s.player->has_running_shoes);
-    auto& player = player_object(s);
-    CHECK(Pos{player.x, player.y} == Pos{5, 9});
-    CHECK(player.slot == s.player->object_slot);
+    TEST_CASE("the snapshot matches the game in Littleroot") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        auto& s = host.s();
+        CHECK(s.mode == Mode::Overworld);
+        CHECK(s.map_name == "LITTLEROOT_TOWN");
+        CHECK(s.map_loaded);
+        CHECK(std::tuple{s.player->x, s.player->y, s.player->facing} == std::tuple{5, 9, Dir::South});
+        CHECK(saved_pos(host) == pos(host));
+        CHECK_FALSE(s.player->has_running_shoes);
+        auto& player = player_object(s);
+        CHECK(Pos{player.x, player.y} == Pos{5, 9});
+        CHECK(player.slot == s.player->object_slot);
     // the town's people (map.json) the game has loaded, those near the camera: the fat man and
     // the boy (the twin, further east, isn't); they wander
-    std::vector<std::string> people;
-    for (auto& o : s.objects)
-        if (!o.is_player) people.push_back(o.gfx);
-    std::sort(people.begin(), people.end());
-    CHECK(people == std::vector<std::string>{"BOY_2", "FAT_MAN"});
-    CHECK(host.grid().map_bounds() == Pos{20, 20});
-    CHECK_FALSE(s.text);
-    CHECK_FALSE(s.menu);
-    CHECK(s.fade == ScreenFade{});
-}
+        std::vector<std::string> people;
+        for (auto& o : s.objects)
+            if (!o.is_player) people.push_back(o.gfx);
+        std::sort(people.begin(), people.end());
+        CHECK(people == std::vector<std::string>{"BOY_2", "FAT_MAN"});
+        CHECK(host.grid().map_bounds() == Pos{20, 20});
+        CHECK_FALSE(s.text);
+        CHECK_FALSE(s.menu);
+        CHECK(s.fade == ScreenFade{});
+    }
 
-TEST_CASE("the grid matches Littleroot") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    auto& g = host.grid();
-    CHECK(collision_at(g, 5, 9) == 0);    // where the player stands
-    CHECK(collision_at(g, 5, 8) == 1);    // Brendan's door
-    CHECK(collision_at(g, 14, 8) == 1);   // May's door
-    CHECK(collision_at(g, 4, 4) == 0);    // a roof row is walkable
-    CHECK(behavior_at(g, 5, 8) == host.data().behavior("MB_ANIMATED_DOOR"));
+    TEST_CASE("the grid matches Littleroot") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        auto& g = host.grid();
+        CHECK(collision_at(g, 5, 9) == 0);    // where the player stands
+        CHECK(collision_at(g, 5, 8) == 1);    // Brendan's door
+        CHECK(collision_at(g, 14, 8) == 1);   // May's door
+        CHECK(collision_at(g, 4, 4) == 0);    // a roof row is walkable
+        CHECK(behavior_at(g, 5, 8) == host.data().behavior("MB_ANIMATED_DOOR"));
     // Route 101 is connected to the north: its south edge is in the buffer above the town
-    CHECK(defined_at(g, 10, -1));
-    CHECK(collision_at(g, 10, -1) == 0);
-    CHECK((g.connections & 2) == 2);
-}
+        CHECK(defined_at(g, 10, -1));
+        CHECK(collision_at(g, 10, -1) == 0);
+        CHECK((g.connections & 2) == 2);
+    }
 
 /// The ROM file's bytes, as a cartridge image with no emulator.
-RomImage rom_image() {
-    std::ifstream f(rom_states::rom(), std::ios::binary);
-    return RomImage(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
-}
+    RomImage rom_image() {
+        std::ifstream f(rom_states::rom(), std::ios::binary);
+        return RomImage(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
+    }
 
-TEST_CASE("a map loaded from the ROM's data is the grid the game builds") {
+    TEST_CASE("a map loaded from the ROM's data is the grid the game builds") {
     // the static load of the map the game has loaded holds the same buffer, connections,
     // border and behaviours as the game's own (Littleroot's scripts change no metatiles)
-    for (State state : {State::Littleroot, State::RunningShoes}) {
-        auto hp = open(state);
-        auto& host = *hp;
-        RomImage rom = rom_image();
-        GridReader reader(host.data());
-        auto g = reader.load(rom, host.s().map_group, host.s().map_num);
-        INFO(host.s().map_name << " " << host.s().map_group << "." << host.s().map_num);
-        REQUIRE(g);
-        const MapGrid& live = host.grid();
-        CHECK(g->width == live.width);
-        CHECK(g->height == live.height);
-        CHECK(g->blocks == live.blocks);
-        CHECK(g->behaviors == live.behaviors);
-        CHECK(g->border == live.border);
-        CHECK(g->connections == live.connections);
-        CHECK(g->primary_tileset == live.primary_tileset);
+        for (State state : {State::Littleroot, State::RunningShoes}) {
+            auto hp = open(state);
+            auto& host = *hp;
+            RomImage rom = rom_image();
+            GridReader reader(host.data());
+            auto g = reader.load(rom, host.s().map_group, host.s().map_num);
+            INFO(host.s().map_name << " " << host.s().map_group << "." << host.s().map_num);
+            REQUIRE(g);
+            const MapGrid& live = host.grid();
+            CHECK(g->width == live.width);
+            CHECK(g->height == live.height);
+            CHECK(g->blocks == live.blocks);
+            CHECK(g->behaviors == live.behaviors);
+            CHECK(g->border == live.border);
+            CHECK(g->connections == live.connections);
+            CHECK(g->primary_tileset == live.primary_tileset);
+        }
     }
-}
 
-TEST_CASE("maps load from the ROM's data without the game") {
+    TEST_CASE("the host widens the grid it reads by the margin a view asks for") {
+    // Littleroot (20x20) has Route 101 above it at offset 0 (LittlerootTown/map.json)
+        auto hp = open(State::RunningShoes);
+        auto& host = hp->host();
+        REQUIRE(host.grid());
+        CHECK(host.wide_grid() == host.grid());   // no margin: the buffer alone
+        int version = host.grid_version();
+        host.set_grid_margin(12);
+        CHECK(host.grid_version() != version);    // views rebuild for the wider grid
+        REQUIRE(host.wide_grid());
+        const MapGrid& wide = *host.wide_grid();
+        CHECK(wide.offset == gen3::MapOffset + 12);
+        CHECK(wide.map_bounds() == host.grid()->map_bounds());
+        RomImage rom = rom_image();
+        GridReader reader(hp->data());
+        auto expected = reader.widen(rom, *host.grid(), hp->s().map_group, hp->s().map_num, 12);
+        REQUIRE(expected);
+        CHECK(wide.blocks == expected->blocks);
+        CHECK(wide.behaviors == expected->behaviors);
+    // Route 101's rows past the buffer's 7, above Littleroot
+        auto route = reader.load(rom, 0, 16);   // ROUTE101 (include/constants/map_groups.h)
+        REQUIRE(route);
+        for (int y = -19; y < -gen3::MapOffset; y++)
+            for (int x = 0; x < 20; x++) {
+                INFO(x << "," << y);
+                CHECK(wide.drawn_metatile_at(x, y) == route->drawn_metatile_at(x, y + 20));
+            }
+    // the same margin, once more, changes nothing
+        version = host.grid_version();
+        host.set_grid_margin(12);
+        CHECK(host.grid_version() == version);
+    // across the connection the wide grid is Route 101's, replaced with the grid
+        RomPlay(*hp).walk_to(10, 0);
+        std::vector<FrameResult> seen;
+        until(*hp, keys::Up, [](auto& s) { return s.map_name == "ROUTE101"; }, seen);
+        until(*hp, 0, [](auto& s) { return s.mode == Mode::Overworld && !s.player->moving; }, seen);
+        REQUIRE(host.wide_grid());
+        CHECK(host.wide_grid()->offset == gen3::MapOffset + 12);
+        auto town = reader.load(rom, 0, 9);   // LITTLEROOT_TOWN
+        REQUIRE(town);
+        for (int y = 20 + gen3::MapOffset; y < 20 + 19; y++)
+            for (int x = 0; x < 20; x++) {
+                INFO(x << "," << y);
+                CHECK(host.wide_grid()->drawn_metatile_at(x, y) == town->drawn_metatile_at(x, y - 20));
+            }
+    }
+
+    TEST_CASE("maps load from the ROM's data without the game") {
     // data/layouts/Route101 is 20x20; its connections (Route101/map.json): Oldale Town up,
     // Littleroot Town down, both at offset 0
-    RomImage rom = rom_image();
-    Data d = Data::parse(bpee_json);
-    GridReader reader(d);
-    std::pair<int, int> id{-1, -1};
-    for (const auto& [k, name] : d.maps)
-        if (name == "ROUTE101") id = k;
-    auto g = reader.load(rom, id.first, id.second);
-    REQUIRE(g);
-    CHECK(g->map_bounds() == Pos{20, 20});
-    CHECK(g->connections == 3);   // south and north
-    CHECK(defined_at(*g, 10, -1));     // Oldale's south edge above
-    CHECK(defined_at(*g, 10, 20));     // Littleroot's north edge below
-    CHECK_FALSE(defined_at(*g, -1, 10));
-    CHECK_FALSE(reader.load(rom, 200, 0));
-}
+        RomImage rom = rom_image();
+        Data d = Data::parse(bpee_json);
+        GridReader reader(d);
+        std::pair<int, int> id{-1, -1};
+        for (const auto& [k, name] : d.maps)
+            if (name == "ROUTE101") id = k;
+        auto g = reader.load(rom, id.first, id.second);
+        REQUIRE(g);
+        CHECK(g->map_bounds() == Pos{20, 20});
+        CHECK(g->connections == 3);   // south and north
+        CHECK(defined_at(*g, 10, -1));     // Oldale's south edge above
+        CHECK(defined_at(*g, 10, 20));     // Littleroot's north edge below
+        CHECK_FALSE(defined_at(*g, -1, 10));
+        CHECK_FALSE(reader.load(rom, 200, 0));
+    }
 
-TEST_CASE("a widened grid carries the connected maps on past the buffer") {
+    TEST_CASE("a widened grid carries the connected maps on past the buffer") {
     // Route 101 (data/layouts/Route101, 20x20) has Littleroot below it at offset 0
     // (Route101/map.json); the game's buffer holds Littleroot's top 7 rows
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay(host).walk_to(10, 0);
-    std::vector<FrameResult> seen;
-    until(host, keys::Up, [](auto& s) { return s.map_name == "ROUTE101"; }, seen);
-    until(host, 0, [](auto& s) { return s.mode == Mode::Overworld && !s.player->moving; }, seen);
-    RomImage rom = rom_image();
-    GridReader reader(host.data());
-    const MapGrid& live = host.grid();
-    auto wide = reader.widen(rom, live, host.s().map_group, host.s().map_num, 12);
-    REQUIRE(wide);
-    CHECK(wide->map_bounds() == live.map_bounds());
-    CHECK(wide->offset == gen3::MapOffset + 12);
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay(host).walk_to(10, 0);
+        std::vector<FrameResult> seen;
+        until(host, keys::Up, [](auto& s) { return s.map_name == "ROUTE101"; }, seen);
+        until(host, 0, [](auto& s) { return s.mode == Mode::Overworld && !s.player->moving; }, seen);
+        RomImage rom = rom_image();
+        GridReader reader(host.data());
+        const MapGrid& live = host.grid();
+        auto wide = reader.widen(rom, live, host.s().map_group, host.s().map_num, 12);
+        REQUIRE(wide);
+        CHECK(wide->map_bounds() == live.map_bounds());
+        CHECK(wide->offset == gen3::MapOffset + 12);
     // the buffer, unchanged, in the middle
-    for (int y = -gen3::MapOffset; y < 20 + gen3::MapOffset; y++)
-        for (int x = -gen3::MapOffset; x < 20 + gen3::MapOffset + 1; x++) {
-            INFO(x << "," << y);
-            REQUIRE(wide->drawn_metatile_at(x, y) == live.drawn_metatile_at(x, y));
-            REQUIRE(defined_at(*wide, x, y) == defined_at(live, x, y));
-        }
+        for (int y = -gen3::MapOffset; y < 20 + gen3::MapOffset; y++)
+            for (int x = -gen3::MapOffset; x < 20 + gen3::MapOffset + 1; x++) {
+                INFO(x << "," << y);
+                REQUIRE(wide->drawn_metatile_at(x, y) == live.drawn_metatile_at(x, y));
+                REQUIRE(defined_at(*wide, x, y) == defined_at(live, x, y));
+            }
     // and past it Littleroot's rows 7 to 18, as the game's own Littleroot buffer has them
-    auto town = reader.load(rom, 0, 9);   // LITTLEROOT_TOWN (include/constants/map_groups.h)
-    REQUIRE(town);
-    for (int y = 20 + gen3::MapOffset; y < 20 + 19; y++)
-        for (int x = 0; x < 20; x++) {
-            INFO(x << "," << y);
-            REQUIRE(defined_at(*wide, x, y));
-            CHECK(wide->drawn_metatile_at(x, y) == town->drawn_metatile_at(x, y - 20));
-            CHECK(behavior_at(*wide, x, y) == behavior_at(*town, x, y - 20));
-        }
+        auto town = reader.load(rom, 0, 9);   // LITTLEROOT_TOWN (include/constants/map_groups.h)
+        REQUIRE(town);
+        for (int y = 20 + gen3::MapOffset; y < 20 + 19; y++)
+            for (int x = 0; x < 20; x++) {
+                INFO(x << "," << y);
+                REQUIRE(defined_at(*wide, x, y));
+                CHECK(wide->drawn_metatile_at(x, y) == town->drawn_metatile_at(x, y - 20));
+                CHECK(behavior_at(*wide, x, y) == behavior_at(*town, x, y - 20));
+            }
     // so Littleroot's houses are whole, as they are seen from Littleroot (the buffer cuts
     // them off at the roofs)
-    auto houses = of_type(ObjectMap::of(host.data()).find(*wide, "ROUTE101", 6), "house.littleroot");
-    CHECK(houses.size() == 2);
+        auto houses = of_type(Game::of(host.data()).objects.find(*wide, "ROUTE101", 6), "house.littleroot");
+        CHECK(houses.size() == 2);
     // a map further on: Oldale Town (data/layouts/OldaleTown, 20x20) above Route 101, its
     // rows 1 to 12, above the buffer's 7
-    auto oldale = reader.load(rom, 0, 10);   // OLDALE_TOWN (include/constants/map_groups.h)
-    REQUIRE(oldale);
-    for (int y = -19; y < -gen3::MapOffset; y++)
-        for (int x = 0; x < 20; x++) {
-            INFO(x << "," << y);
-            CHECK(wide->drawn_metatile_at(x, y) == oldale->drawn_metatile_at(x, y + 20));
-        }
+        auto oldale = reader.load(rom, 0, 10);   // OLDALE_TOWN (include/constants/map_groups.h)
+        REQUIRE(oldale);
+        for (int y = -19; y < -gen3::MapOffset; y++)
+            for (int x = 0; x < 20; x++) {
+                INFO(x << "," << y);
+                CHECK(wide->drawn_metatile_at(x, y) == oldale->drawn_metatile_at(x, y + 20));
+            }
     // the links name the connected maps
-    REQUIRE(wide->links.size() == 2);
-    std::set<std::pair<Dir, int>> links;
-    for (const auto& l : wide->links) links.insert({l.direction, l.height});
-    CHECK(links == std::set<std::pair<Dir, int>>{{Dir::South, 20}, {Dir::North, 20}});
+        REQUIRE(wide->links.size() == 2);
+        std::set<std::pair<Dir, int>> links;
+        for (const auto& l : wide->links) links.insert({l.direction, l.height});
+        CHECK(links == std::set<std::pair<Dir, int>>{{Dir::South, 20}, {Dir::North, 20}});
     // not for a map the ROM doesn't have
-    CHECK_FALSE(reader.widen(rom, live, 200, 0, 12));
-}
+        CHECK_FALSE(reader.widen(rom, live, 200, 0, 12));
+    }
 
-TEST_CASE("objects: Littleroot's houses, lab, signs, trees and flowers") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    const MapGrid& g = host.grid();
-    auto objects = ObjectMap::of(host.data()).find(g, "LITTLEROOT_TOWN", 6);
+    TEST_CASE("objects: Littleroot's houses, lab, signs, trees and flowers") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        const MapGrid& g = host.grid();
+        auto objects = Game::of(host.data()).objects.find(g, "LITTLEROOT_TOWN", 6);
     // Brendan's house (door on the right, 5x5) and May's, its mirror image; doors from the decomp's warps
-    auto houses = of_type(objects, "house.littleroot");
-    std::sort(houses.begin(), houses.end(), [](auto& a, auto& b) { return a.x < b.x; });
-    REQUIRE(houses.size() == 2);
-    CHECK_FALSE(houses[0].mirrored);
-    CHECK(houses[1].mirrored);
-    check_building_with_door({houses[0]}, "house.littleroot", 5, 8);
-    check_building_with_door({houses[1]}, "house.littleroot", 14, 8);
-    CHECK(houses[0].width == 5);
-    auto lab = check_building_with_door(objects, "lab.birch", 7, 16);
-    CHECK(lab.width == 7);
+        auto houses = of_type(objects, "house.littleroot");
+        std::sort(houses.begin(), houses.end(), [](auto& a, auto& b) { return a.x < b.x; });
+        REQUIRE(houses.size() == 2);
+        CHECK_FALSE(houses[0].mirrored);
+        CHECK(houses[1].mirrored);
+        check_building_with_door({houses[0]}, "house.littleroot", 5, 8);
+        check_building_with_door({houses[1]}, "house.littleroot", 14, 8);
+        CHECK(houses[0].width == 5);
+        auto lab = check_building_with_door(objects, "lab.birch", 7, 16);
+        CHECK(lab.width == 7);
     // the signs (bg_events): both houses', the lab's and the town sign
-    for (Pos sign : {Pos{7, 8}, Pos{12, 8}, Pos{6, 17}, Pos{15, 13}}) {
-        CAPTURE(sign);
-        CHECK(std::any_of(objects.begin(), objects.end(), [&](auto& o) { return o.type == "sign" && Pos{o.x, o.y} == sign; }));
-    }
+        for (Pos sign : {Pos{7, 8}, Pos{12, 8}, Pos{6, 17}, Pos{15, 13}}) {
+            CAPTURE(sign);
+            CHECK(std::any_of(objects.begin(), objects.end(),
+                              [&](auto& o) { return o.type == "sign" && Pos{o.x, o.y} == sign; }));
+        }
     // trees stand on their trunks: the bottom row of a 2x2 tree is a trunk pair
-    auto trees = of_type(objects, "tree");
-    REQUIRE_FALSE(trees.empty());
-    for (const auto& t : trees) {
-        if (t.fragment) continue;
-        Pos at{t.x, t.y};
-        CAPTURE(at);
-        CHECK(t.width == 2);
-        int mt = g.drawn_metatile_at(t.x, t.y + 1);
-        CHECK((mt == 0x1DC || mt == 0x1E4 || mt == 0x1E6));
-    }
-    CHECK_FALSE(of_type(objects, "flowers").empty());
+        auto trees = of_type(objects, "tree");
+        REQUIRE_FALSE(trees.empty());
+        for (const auto& t : trees) {
+            if (t.fragment) continue;
+            Pos at{t.x, t.y};
+            CAPTURE(at);
+            CHECK(t.width == 2);
+            int mt = g.drawn_metatile_at(t.x, t.y + 1);
+            CHECK((mt == 0x1DC || mt == 0x1E4 || mt == 0x1E6));
+        }
+        CHECK_FALSE(of_type(objects, "flowers").empty());
     // nothing in town is left unnamed: every object here is one we know
-    for (const auto& o : objects) {
-        CAPTURE(o.type);
-        Pos at{o.x, o.y};
-        CAPTURE(at);
-        if (o.x >= 0 && o.y >= 0 && o.x < 20 && o.y < 20) CHECK(o.type.rfind("unknown", 0) != 0);
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            Pos at{o.x, o.y};
+            CAPTURE(at);
+            if (o.x >= 0 && o.y >= 0 && o.x < 20 && o.y < 20) CHECK(o.type.rfind("unknown", 0) != 0);
+        }
     }
-}
 
-TEST_CASE("the ledges of Route 101") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
+    TEST_CASE("the ledges of Route 101") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
     // seen from Littleroot, Route 101's lower ledge is in the buffer's margin above the town
-    std::vector<Pos> town;
-    for (auto& x : of_kind(features::find(host.grid()), FeatureKind::Ledge)) town.push_back({x.x, x.y});
-    CHECK(town == std::vector<Pos>{{8, -7}, {9, -7}, {10, -7}, {11, -7}});
+        std::vector<Pos> town;
+        for (auto& x : of_kind(features::find(host.grid()), FeatureKind::Ledge)) town.push_back({x.x, x.y});
+        CHECK(town == std::vector<Pos>{{8, -7}, {9, -7}, {10, -7}, {11, -7}});
 
-    RomPlay(host).cross(keys::Up, "ROUTE101");
-    auto ledges = of_kind(features::find(host.grid()), FeatureKind::Ledge);
-    const Dir S = Dir::South;
-    std::vector<MapFeature> expected = {
+        RomPlay(host).cross(keys::Up, "ROUTE101");
+        auto ledges = of_kind(features::find(host.grid()), FeatureKind::Ledge);
+        const Dir S = Dir::South;
+        std::vector<MapFeature> expected = {
         // the upper ledge: east of x=6 on row 6, west of it on row 7, joined by two corners
-        ledge(6, 6, S, LedgeShape::InnerCorner), ledge(7, 6, S), ledge(8, 6, S), ledge(9, 6, S),
-        ledge(10, 6, S, LedgeShape::EndRight),
-        ledge(2, 7, S, LedgeShape::EndLeft), ledge(3, 7, S), ledge(4, 7, S), ledge(5, 7, S),
-        ledge(6, 7, S, LedgeShape::OuterCorner),
+            ledge(6, 6, S, LedgeShape::InnerCorner),
+            ledge(7, 6, S),
+            ledge(8, 6, S),
+            ledge(9, 6, S),
+            ledge(10, 6, S, LedgeShape::EndRight),
+            ledge(2, 7, S, LedgeShape::EndLeft),
+            ledge(3, 7, S),
+            ledge(4, 7, S),
+            ledge(5, 7, S),
+            ledge(6, 7, S, LedgeShape::OuterCorner),
         // the lower ledge
-        ledge(8, 13, S, LedgeShape::EndLeft), ledge(9, 13, S), ledge(10, 13, S), ledge(11, 13, S, LedgeShape::EndRight),
-    };
-    CHECK(ledges == expected);
-}
+            ledge(8, 13, S, LedgeShape::EndLeft),
+            ledge(9, 13, S),
+            ledge(10, 13, S),
+            ledge(11, 13, S, LedgeShape::EndRight),
+        };
+        CHECK(ledges == expected);
+    }
 
 // -- talking, text and intents ------------------------------------------------------------------
 
-TEST_CASE("reading the town sign prints its text") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.walk_to(15, 14);   // below the sign at (15, 13)
-    auto it = host.run_intent(Intent::interact_at(15, 13));
-    CHECK(it->status == IntentStatus::Done);
-    CHECK(it->reason == "started:script");
-    REQUIRE(host.run_until([](auto& r) { return r.snapshot->text.has_value(); }, 60));
-    auto t = *host.s().text;
-    CHECK(host.s().mode == Mode::Script);
-    CHECK(t.full == "LITTLEROOT TOWN\n“A town that can’t be shaded any hue.”");
-    CHECK(t.printing);
-    CHECK(t.shown.size() < t.full.size());   // printed a character at a time
-    REQUIRE(host.run_until([](auto& r) { return r.snapshot->text && !r.snapshot->text->printing; }, 300));
-    CHECK(host.s().text->box() == t.full);
-    CHECK(host.run_intent(Intent::advance_text(true))->reason.starts_with("closed"));
-    host.step(0);
-    CHECK_FALSE(host.s().text);
-    CHECK(host.s().mode == Mode::Overworld);
-}
+    TEST_CASE("reading the town sign prints its text") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.walk_to(15, 14);   // below the sign at (15, 13)
+        auto it = host.run_intent(Intent::interact_at(15, 13));
+        CHECK(it->status == IntentStatus::Done);
+        CHECK(it->reason == "started:script");
+        REQUIRE(host.run_until([](auto& r) { return r.snapshot->text.has_value(); }, 60));
+        auto t = *host.s().text;
+        CHECK(host.s().mode == Mode::Script);
+        CHECK(t.full == "LITTLEROOT TOWN\n“A town that can’t be shaded any hue.”");
+        CHECK(t.printing);
+        CHECK(t.shown.size() < t.full.size());   // printed a character at a time
+        REQUIRE(host.run_until([](auto& r) { return r.snapshot->text && !r.snapshot->text->printing; }, 300));
+        CHECK(host.s().text->box() == t.full);
+        CHECK(host.run_intent(Intent::advance_text(true))->reason.starts_with("closed"));
+        host.step(0);
+        CHECK_FALSE(host.s().text);
+        CHECK(host.s().mode == Mode::Overworld);
+    }
 
-TEST_CASE("the house sign names the player") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    RomPlay(host).walk_to(7, 9);
-    CHECK(host.run_intent(Intent::interact_at(7, 8))->status == IntentStatus::Done);
-    REQUIRE(host.run_until([](auto& r) { return r.snapshot->text && !r.snapshot->text->printing; }, 300));
-    CHECK(host.s().text->full == player_name(host) + "’s HOUSE");
-}
+    TEST_CASE("the house sign names the player") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        RomPlay(host).walk_to(7, 9);
+        CHECK(host.run_intent(Intent::interact_at(7, 8))->status == IntentStatus::Done);
+        REQUIRE(host.run_until([](auto& r) { return r.snapshot->text && !r.snapshot->text->printing; }, 300));
+        CHECK(host.s().text->full == player_name(host) + "’s HOUSE");
+    }
 
-TEST_CASE("talking to Mom starts a script") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.warp(5, 8, keys::Up, "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
-    auto mom = *object(host.s(), "MOM");
+    TEST_CASE("talking to Mom starts a script") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.warp(5, 8, keys::Up, "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
+        auto mom = *object(host.s(), "MOM");
     // stand next to her, on whichever side is free
-    Pos side{-1, -1};
-    for (Pos d : {Pos{0, 1}, Pos{1, 0}, Pos{-1, 0}, Pos{0, -1}})
-        if (collision_at(host.grid(), mom.x + d.first, mom.y + d.second) == 0) {
-            side = {mom.x + d.first, mom.y + d.second};
-            break;
-        }
-    play.walk_to(side.first, side.second);
-    auto it = host.run_intent(Intent::interact(mom.local_id));
-    CHECK(it->status == IntentStatus::Done);
-    CHECK(it->reason == "started:script");
-    CHECK(host.s().mode == Mode::Script);
-    REQUIRE(host.run_until([](auto& r) { return r.snapshot->text.has_value(); }, 60));
-    CHECK(host.run_intent(Intent::advance_text(true))->status == IntentStatus::Done);
-}
+        Pos side{-1, -1};
+        for (Pos d : {Pos{0, 1}, Pos{1, 0}, Pos{-1, 0}, Pos{0, -1}})
+            if (collision_at(host.grid(), mom.x + d.first, mom.y + d.second) == 0) {
+                side = {mom.x + d.first, mom.y + d.second};
+                break;
+            }
+        play.walk_to(side.first, side.second);
+        auto it = host.run_intent(Intent::interact(mom.local_id));
+        CHECK(it->status == IntentStatus::Done);
+        CHECK(it->reason == "started:script");
+        CHECK(host.s().mode == Mode::Script);
+        REQUIRE(host.run_until([](auto& r) { return r.snapshot->text.has_value(); }, 60));
+        CHECK(host.run_intent(Intent::advance_text(true))->status == IntentStatus::Done);
+    }
 
-TEST_CASE("interact needs an adjacent target") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    auto boy = *object(host.s(), "BOY_2");   // across town, at (14, 17)
-    auto it = host.run_intent(Intent::interact(boy.local_id));
-    CHECK(it->status == IntentStatus::Aborted);
-    CHECK(it->reason == "not_adjacent");
-    CHECK(pos(host) == Pos{5, 9});   // it never walks
-    it = host.run_intent(Intent::interact(99));
-    CHECK(it->status == IntentStatus::Aborted);
-    CHECK(it->reason == "no_such_object");
-}
+    TEST_CASE("interact needs an adjacent target") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        auto boy = *object(host.s(), "BOY_2");   // across town, at (14, 17)
+        auto it = host.run_intent(Intent::interact(boy.local_id));
+        CHECK(it->status == IntentStatus::Aborted);
+        CHECK(it->reason == "not_adjacent");
+        CHECK(pos(host) == Pos{5, 9});   // it never walks
+        it = host.run_intent(Intent::interact(99));
+        CHECK(it->status == IntentStatus::Aborted);
+        CHECK(it->reason == "no_such_object");
+    }
 
-TEST_CASE("face turns without walking, and modes are enforced") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    CHECK(host.run_intent(Intent::face(Dir::East))->status == IntentStatus::Done);
-    CHECK(host.s().player->facing == Dir::East);
-    CHECK(pos(host) == Pos{5, 9});
-    auto it = host.run_intent(Intent::advance_text());
-    CHECK(it->status == IntentStatus::Aborted);
-    CHECK(it->reason == "overworld");
-}
+    TEST_CASE("face turns without walking, and modes are enforced") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        CHECK(host.run_intent(Intent::face(Dir::East))->status == IntentStatus::Done);
+        CHECK(host.s().player->facing == Dir::East);
+        CHECK(pos(host) == Pos{5, 9});
+        auto it = host.run_intent(Intent::advance_text());
+        CHECK(it->status == IntentStatus::Aborted);
+        CHECK(it->reason == "overworld");
+    }
 
 // -- walking, running and warps -----------------------------------------------------------------
 
-TEST_CASE("raw input walks and reports steps") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    bool stepped = false;
-    for (int i = 0; i < 40; i++) stepped |= event(host.step(keys::Down), "player_step") != nullptr;
-    for (int i = 0; i < 20; i++) stepped |= event(host.step(0), "player_step") != nullptr;
-    CHECK(pos(host).second >= 11);
-    CHECK(pos(host).first == 5);
-    CHECK(saved_pos(host) == pos(host));
-    CHECK(stepped);
-    CHECK(host.s().player->facing == Dir::South);
-}
+    TEST_CASE("raw input walks and reports steps") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        bool stepped = false;
+        for (int i = 0; i < 40; i++) stepped |= event(host.step(keys::Down), "player_step") != nullptr;
+        for (int i = 0; i < 20; i++) stepped |= event(host.step(0), "player_step") != nullptr;
+        CHECK(pos(host).second >= 11);
+        CHECK(pos(host).first == 5);
+        CHECK(saved_pos(host) == pos(host));
+        CHECK(stepped);
+        CHECK(host.s().player->facing == Dir::South);
+    }
 
-TEST_CASE("running only where the game allows it") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    CHECK(host.s().player->has_running_shoes);
-    RomPlay play(host);
+    TEST_CASE("running only where the game allows it") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        CHECK(host.s().player->has_running_shoes);
+        RomPlay play(host);
     // outdoors with the shoes, B runs: 8 frames a tile, and the snapshot says so
-    play.walk_to(8, 11);   // open ground east of here
-    play.face(keys::Right);
-    CHECK(time_one_step(host, keys::B) == std::pair{8, true});
-    CHECK(time_one_step(host, 0) == std::pair{16, false});
+        play.walk_to(8, 11);   // open ground east of here
+        play.face(keys::Right);
+        CHECK(time_one_step(host, keys::B) == std::pair{8, true});
+        CHECK(time_one_step(host, 0) == std::pair{16, false});
 
     // indoors B does nothing: the player walks and the snapshot doesn't claim a run
-    play.warp(5, 8, keys::Up, "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
-    play.walk_to(5, 7);
-    play.face(keys::Right);
-    CHECK(time_one_step(host, keys::B) == std::pair{16, false});
-}
+        play.warp(5, 8, keys::Up, "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
+        play.walk_to(5, 7);
+        play.face(keys::Right);
+        CHECK(time_one_step(host, keys::B) == std::pair{16, false});
+    }
 
-TEST_CASE("a step says how many frames it takes") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.walk_to(8, 11);
-    play.face(keys::Right);
+    TEST_CASE("a step says how many frames it takes") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.walk_to(8, 11);
+        play.face(keys::Right);
     // MOVEMENT_ACTION_PLAYER_RUN_* (MOVE_SPEED_FAST_1: sStepTimes 8), WALK_NORMAL_* (16)
-    for (auto [extra, frames] : {std::pair{keys::B, 8}, std::pair{0u, 16}}) {
-        std::vector<int> seen;
-        int x = pos(host).first;
-        for (int i = 0; i < 60 && seen.size() < 2; i++) {
-            host.step(keys::Right | extra);
-            if (pos(host).first != x) {
-                x = pos(host).first;
-                seen.push_back(player_object(host.s()).step_frames);
+        for (auto [extra, frames] : {std::pair{keys::B, 8}, std::pair{0u, 16}}) {
+            std::vector<int> seen;
+            int x = pos(host).first;
+            for (int i = 0; i < 60 && seen.size() < 2; i++) {
+                host.step(keys::Right | extra);
+                if (pos(host).first != x) {
+                    x = pos(host).first;
+                    seen.push_back(player_object(host.s()).step_frames);
+                }
             }
+            for (int i = 0; i < 30; i++) host.step(0);
+            CHECK(seen == std::vector<int>{frames, frames});
+            CHECK(player_object(host.s()).step_frames == 0);   // standing
         }
-        for (int i = 0; i < 30; i++) host.step(0);
-        CHECK(seen == std::vector<int>{frames, frames});
-        CHECK(player_object(host.s()).step_frames == 0);   // standing
     }
-}
 
-TEST_CASE("walking north crosses the map connection") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay(host).walk_to(10, 0);
-    std::vector<std::pair<std::shared_ptr<const Snapshot>, FrameResult>> frames;
-    for (int i = 0; i < 60; i++) {
-        auto before = host.snapshot();
-        frames.push_back({before, host.step(keys::Up)});
-    }
-    CHECK(host.s().map_name == "ROUTE101");
+    TEST_CASE("walking north crosses the map connection") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay(host).walk_to(10, 0);
+        std::vector<std::pair<std::shared_ptr<const Snapshot>, FrameResult>> frames;
+        for (int i = 0; i < 60; i++) {
+            auto before = host.snapshot();
+            frames.push_back({before, host.step(keys::Up)});
+        }
+        CHECK(host.s().map_name == "ROUTE101");
 
     // the frame the map changed: coordinates moved down by Route 101's height (20), and the
     // step out of the old map (y=0 to y=-1 there) is the step from y=20 to y=19 here
-    int crossings = 0;
-    size_t at = 0;
-    for (size_t i = 0; i < frames.size(); i++)
-        if (event(frames[i].second, "map_changed")) crossings++, at = i;
-    REQUIRE(crossings == 1);
-    auto& [prev, cross] = frames[at];
-    auto& changed = *event(cross, "map_changed");
-    CHECK(get<std::string>(field(changed, "via")) == "connection");
-    CHECK(get<int>(field(changed, "dx")) == 0);
-    CHECK(get<int>(field(changed, "dy")) == 20);
-    REQUIRE(cross.snapshot->map_shift);
-    CHECK(Pos{cross.snapshot->map_shift->dx, cross.snapshot->map_shift->dy} == Pos{0, 20});
-    auto& p = player_object(*cross.snapshot);
-    CHECK(std::tuple{p.prev_x, p.prev_y, p.x, p.y} == std::tuple{10, 0 + 20, 10, -1 + 20});
-    CHECK(Pos{prev->player->x, prev->player->y} == Pos{10, 0});
-    CHECK(p.facing == Dir::North);
-    for (size_t i = 0; i < frames.size(); i++)
-        if (i != at) CHECK_FALSE(frames[i].second.snapshot->map_shift);
+        int crossings = 0;
+        size_t at = 0;
+        for (size_t i = 0; i < frames.size(); i++)
+            if (event(frames[i].second, "map_changed")) crossings++, at = i;
+        REQUIRE(crossings == 1);
+        auto& [prev, cross] = frames[at];
+        auto& changed = *event(cross, "map_changed");
+        CHECK(get<std::string>(field(changed, "via")) == "connection");
+        CHECK(get<int>(field(changed, "dx")) == 0);
+        CHECK(get<int>(field(changed, "dy")) == 20);
+        REQUIRE(cross.snapshot->map_shift);
+        CHECK(Pos{cross.snapshot->map_shift->dx, cross.snapshot->map_shift->dy} == Pos{0, 20});
+        auto& p = player_object(*cross.snapshot);
+        CHECK(std::tuple{p.prev_x, p.prev_y, p.x, p.y} == std::tuple{10, 0 + 20, 10, -1 + 20});
+        CHECK(Pos{prev->player->x, prev->player->y} == Pos{10, 0});
+        CHECK(p.facing == Dir::North);
+        for (size_t i = 0; i < frames.size(); i++)
+            if (i != at) CHECK_FALSE(frames[i].second.snapshot->map_shift);
     // and no snapshot ever had the player off the map it names
-    for (auto& f : frames) {
-        CHECK(f.second.snapshot->player->y >= 0);   // both maps are 20 tall
-        CHECK(f.second.snapshot->player->y <= 19);
-    }
-    CHECK(saved_pos(host) == pos(host));
-}
-
-TEST_CASE("a door warp loads the map in transition mode and comes back out") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    auto seen = take_warp(host, keys::Up);   // into the door at (5, 8)
-    CHECK(host.s().map_name == "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
-    // the door's warp leads to the house's warp 1, the mat at (8, 8)
-    CHECK(std::tuple{host.s().player->x, host.s().player->y, host.s().player->facing} == std::tuple{8, 8, Dir::North});
-    CHECK(host.grid().map_bounds() == Pos{11, 9});
-    // the game's map load runs through these callbacks; none of them is a SCREEN
-    std::set<std::string> screens;
-    for (auto& r : seen) screens.insert(r.snapshot->screen);
-    for (auto cb : {"CB2_LoadMap", "CB2_DoChangeMap", "CB2_LoadMap2"}) CHECK(screens.contains(cb));
-    int warps = 0;
-    for (auto& r : seen) {
-        CHECK(r.snapshot->mode != Mode::Screen);
-        CHECK_FALSE(r.snapshot->map_shift);
-        if (auto e = event(r, "map_changed")) {
-            warps++;
-            CHECK(get<std::string>(field(*e, "via")) == "warp");
+        for (auto& f : frames) {
+            CHECK(f.second.snapshot->player->y >= 0);   // both maps are 20 tall
+            CHECK(f.second.snapshot->player->y <= 19);
         }
+        CHECK(saved_pos(host) == pos(host));
     }
-    CHECK(warps == 1);
+
+    TEST_CASE("a door warp loads the map in transition mode and comes back out") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        auto seen = take_warp(host, keys::Up);   // into the door at (5, 8)
+        CHECK(host.s().map_name == "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
+    // the door's warp leads to the house's warp 1, the mat at (8, 8)
+        CHECK(std::tuple{host.s().player->x, host.s().player->y, host.s().player->facing} ==
+              std::tuple{8, 8, Dir::North});
+        CHECK(host.grid().map_bounds() == Pos{11, 9});
+    // the game's map load runs through these callbacks; none of them is a SCREEN
+        std::set<std::string> screens;
+        for (auto& r : seen) screens.insert(r.snapshot->screen);
+        for (auto cb : {"CB2_LoadMap", "CB2_DoChangeMap", "CB2_LoadMap2"}) CHECK(screens.contains(cb));
+        int warps = 0;
+        for (auto& r : seen) {
+            CHECK(r.snapshot->mode != Mode::Screen);
+            CHECK_FALSE(r.snapshot->map_shift);
+            if (auto e = event(r, "map_changed")) {
+                warps++;
+                CHECK(get<std::string>(field(*e, "via")) == "warp");
+            }
+        }
+        CHECK(warps == 1);
     // the game hides the player in the doorway
-    CHECK(std::any_of(seen.begin(), seen.end(), [](auto& r) { return player_object(*r.snapshot).invisible; }));
-    CHECK_FALSE(player_object(host.s()).invisible);
+        CHECK(std::any_of(seen.begin(), seen.end(), [](auto& r) { return player_object(*r.snapshot).invisible; }));
+        CHECK_FALSE(player_object(host.s()).invisible);
 
     // back out: down on the mat, out of the doorway, below the door again
-    seen = take_warp(host, keys::Down);
-    CHECK(host.s().map_name == "LITTLEROOT_TOWN");
-    CHECK(std::tuple{host.s().player->x, host.s().player->y, host.s().player->facing} == std::tuple{5, 9, Dir::South});
-    for (auto& r : seen) CHECK(r.snapshot->mode != Mode::Screen);
-}
+        seen = take_warp(host, keys::Down);
+        CHECK(host.s().map_name == "LITTLEROOT_TOWN");
+        CHECK(std::tuple{host.s().player->x, host.s().player->y, host.s().player->facing} ==
+              std::tuple{5, 9, Dir::South});
+        for (auto& r : seen) CHECK(r.snapshot->mode != Mode::Screen);
+    }
 
-TEST_CASE("the grid follows the map as soon as it is loaded") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    std::vector<FrameResult> seen;
-    until(host, keys::Up, [](auto& s) { return s.mode != Mode::Overworld; }, seen);
-    auto town = host.grid_ptr();
+    TEST_CASE("the grid follows the map as soon as it is loaded") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        std::vector<FrameResult> seen;
+        until(host, keys::Up, [](auto& s) { return s.mode != Mode::Overworld; }, seen);
+        auto town = host.grid_ptr();
     // the map id changes first, before the map is loaded: keep the old grid
-    until(host, 0, [](auto& s) { return s.map_name.ends_with("HOUSE_1F"); }, seen);
-    CHECK_FALSE(host.s().map_loaded);
-    CHECK(host.grid_ptr() == town);
+        until(host, 0, [](auto& s) { return s.map_name.ends_with("HOUSE_1F"); }, seen);
+        CHECK_FALSE(host.s().map_loaded);
+        CHECK(host.grid_ptr() == town);
     // the first frame the house is loaded it is still fading in, with controls locked, and the
     // grid is already the house's
-    until(host, 0, [](auto& s) { return s.map_loaded; }, seen);
-    CHECK(host.s().mode == Mode::Transition);
-    CHECK(host.grid().map_bounds() == Pos{11, 9});
-    CHECK(behavior_at(host.grid(), 8, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
-    CHECK(behavior_at(host.grid(), 9, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
-}
+        until(host, 0, [](auto& s) { return s.map_loaded; }, seen);
+        CHECK(host.s().mode == Mode::Transition);
+        CHECK(host.grid().map_bounds() == Pos{11, 9});
+        CHECK(behavior_at(host.grid(), 8, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
+        CHECK(behavior_at(host.grid(), 9, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
+    }
 
-TEST_CASE("the screen fade covers the whole warp") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    CHECK(host.s().fade.amount == 0);
-    auto seen = take_warp(host, keys::Up);
-    std::vector<float> fades;
-    for (auto& r : seen) fades.push_back(r.snapshot->fade.amount);
-    size_t changed = 0, loaded = 0;
-    while (changed < seen.size() && !event(seen[changed], "map_changed")) changed++;
-    REQUIRE(changed < seen.size());
-    loaded = changed;
-    while (loaded < seen.size() && !seen[loaded].snapshot->map_loaded) loaded++;
-    REQUIRE(loaded < seen.size());
-    auto between = [](float a) { return a > 0 && a < 1; };
+    TEST_CASE("the screen fade covers the whole warp") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        CHECK(host.s().fade.amount == 0);
+        auto seen = take_warp(host, keys::Up);
+        std::vector<float> fades;
+        for (auto& r : seen) fades.push_back(r.snapshot->fade.amount);
+        size_t changed = 0, loaded = 0;
+        while (changed < seen.size() && !event(seen[changed], "map_changed")) changed++;
+        REQUIRE(changed < seen.size());
+        loaded = changed;
+        while (loaded < seen.size() && !seen[loaded].snapshot->map_loaded) loaded++;
+        REQUIRE(loaded < seen.size());
+        auto between = [](float a) { return a > 0 && a < 1; };
     // fades out in steps, black from before the map changes until the new map is loaded ...
-    std::vector<float> out(fades.begin(), fades.begin() + static_cast<long>(changed));
-    out.erase(out.begin(), std::find_if(out.begin(), out.end(), [](float a) { return a != 0; }));
-    CHECK(std::is_sorted(out.begin(), out.end()));
-    CHECK(std::any_of(out.begin(), out.end(), between));
-    for (size_t i = changed; i <= loaded; i++) CHECK(fades[i] == 1.f);
+        std::vector<float> out(fades.begin(), fades.begin() + static_cast<long>(changed));
+        out.erase(out.begin(), std::find_if(out.begin(), out.end(), [](float a) { return a != 0; }));
+        CHECK(std::is_sorted(out.begin(), out.end()));
+        CHECK(std::any_of(out.begin(), out.end(), between));
+        for (size_t i = changed; i <= loaded; i++) CHECK(fades[i] == 1.f);
     // ... and back in on the new map
-    std::vector<float> in(fades.begin() + static_cast<long>(loaded), fades.end());
-    CHECK(std::is_sorted(in.rbegin(), in.rend()));
-    CHECK(std::any_of(in.begin(), in.end(), between));
-    CHECK(host.s().fade == ScreenFade{});
-    auto& f = seen[loaded].snapshot->fade;
-    CHECK(std::tuple{f.r, f.g, f.b} == std::tuple<uint8_t, uint8_t, uint8_t>{0, 0, 0});
-}
+        std::vector<float> in(fades.begin() + static_cast<long>(loaded), fades.end());
+        CHECK(std::is_sorted(in.rbegin(), in.rend()));
+        CHECK(std::any_of(in.begin(), in.end(), between));
+        CHECK(host.s().fade == ScreenFade{});
+        auto& f = seen[loaded].snapshot->fade;
+        CHECK(std::tuple{f.r, f.g, f.b} == std::tuple<uint8_t, uint8_t, uint8_t>{0, 0, 0});
+    }
 
-TEST_CASE("the stairs lead up to Brendan's room and back") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.warp(5, 8, keys::Up, "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
-    play.walk_to(8, 3);   // below the stairs at (8, 2)
-    take_warp(host, keys::Up);
-    CHECK(host.s().map_name == "LITTLEROOT_TOWN_BRENDANS_HOUSE_2F");
-    CHECK(host.grid().map_bounds() == Pos{9, 8});
+    TEST_CASE("the stairs lead up to Brendan's room and back") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.warp(5, 8, keys::Up, "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
+        play.walk_to(8, 3);   // below the stairs at (8, 2)
+        take_warp(host, keys::Up);
+        CHECK(host.s().map_name == "LITTLEROOT_TOWN_BRENDANS_HOUSE_2F");
+        CHECK(host.grid().map_bounds() == Pos{9, 8});
     // the stairs lead to the room's warp at (7, 1), and the player walks off them
-    CHECK(pos(host) == Pos{7, 2});
-    CHECK(collision_at(host.grid(), 5, 1) != 0);   // the wall clock
+        CHECK(pos(host) == Pos{7, 2});
+        CHECK(collision_at(host.grid(), 5, 1) != 0);   // the wall clock
     // and back down: up into the stairs again, to the 1F stairs' warp
-    take_warp(host, keys::Up);
-    CHECK(host.s().map_name == "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
-    CHECK(pos(host).first == 8);
-}
+        take_warp(host, keys::Up);
+        CHECK(host.s().map_name == "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F");
+        CHECK(pos(host).first == 8);
+    }
 
-TEST_CASE("May's house is Brendan's mirrored") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.warp(14, 8, keys::Up, "LITTLEROOT_TOWN_MAYS_HOUSE_1F");
+    TEST_CASE("May's house is Brendan's mirrored") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.warp(14, 8, keys::Up, "LITTLEROOT_TOWN_MAYS_HOUSE_1F");
     // May's door leads to her house's warp 1, the mat at (2, 8): left where Brendan's is right
-    CHECK(pos(host) == Pos{2, 8});
-    CHECK(host.grid().map_bounds() == Pos{11, 9});
-    CHECK(behavior_at(host.grid(), 1, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
-    CHECK(behavior_at(host.grid(), 2, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
+        CHECK(pos(host) == Pos{2, 8});
+        CHECK(host.grid().map_bounds() == Pos{11, 9});
+        CHECK(behavior_at(host.grid(), 1, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
+        CHECK(behavior_at(host.grid(), 2, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
     // the stairs at the top left, mirroring Brendan's
-    play.walk_to(2, 3);
-    take_warp(host, keys::Up);
-    CHECK(host.s().map_name == "LITTLEROOT_TOWN_MAYS_HOUSE_2F");
-    CHECK(host.grid().map_bounds() == Pos{9, 8});
-    CHECK(pos(host) == Pos{1, 2});
-}
+        play.walk_to(2, 3);
+        take_warp(host, keys::Up);
+        CHECK(host.s().map_name == "LITTLEROOT_TOWN_MAYS_HOUSE_2F");
+        CHECK(host.grid().map_bounds() == Pos{9, 8});
+        CHECK(pos(host) == Pos{1, 2});
+    }
 
 // -- the start menu and saving ------------------------------------------------------------------
 
-TEST_CASE("the start menu is read and chosen from") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    open_start_menu(host);
-    auto& s = host.s();
-    CHECK(s.mode == Mode::Menu);
-    CHECK(s.screen == "start_menu");
-    REQUIRE(s.menu);
-    CHECK(s.menu->kind == "start");
+    TEST_CASE("the start menu is read and chosen from") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        open_start_menu(host);
+        auto& s = host.s();
+        CHECK(s.mode == Mode::Menu);
+        CHECK(s.screen == "start_menu");
+        REQUIRE(s.menu);
+        CHECK(s.menu->kind == "start");
     // no Pokémon or Pokédex yet
-    CHECK(s.menu->items == std::vector<std::string>{"BAG", player_name(host), "SAVE", "OPTION", "EXIT"});
-    CHECK(std::tuple{s.menu->cursor, s.menu->min, s.menu->max} == std::tuple{0, 0, 4});
-    host.step(keys::Up);   // wraps around to EXIT
-    host.step(0);
-    CHECK(host.s().menu->cursor == 4);
-    host.step(keys::B);   // B closes it
-    for (int i = 0; i < 10; i++) host.step(0);
-    CHECK(host.s().mode == Mode::Overworld);
-    CHECK_FALSE(host.s().menu);
+        CHECK(s.menu->items == std::vector<std::string>{"BAG", player_name(host), "SAVE", "OPTION", "EXIT"});
+        CHECK(std::tuple{s.menu->cursor, s.menu->min, s.menu->max} == std::tuple{0, 0, 4});
+        host.step(keys::Up);   // wraps around to EXIT
+        host.step(0);
+        CHECK(host.s().menu->cursor == 4);
+        host.step(keys::B);   // B closes it
+        for (int i = 0; i < 10; i++) host.step(0);
+        CHECK(host.s().mode == Mode::Overworld);
+        CHECK_FALSE(host.s().menu);
 
-    open_start_menu(host);
-    CHECK(host.s().menu->cursor == 4);   // the game remembers the cursor
-    CHECK(host.run_intent(Intent::choose(4))->status == IntentStatus::Done);   // EXIT
-    for (int i = 0; i < 10; i++) host.step(0);
-    CHECK(host.s().mode == Mode::Overworld);
-}
-
-TEST_CASE("the start menu lists what the player has") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    open_start_menu(host);
-    CHECK(host.s().menu->items == std::vector<std::string>{"POKéDEX", "POKéMON", "BAG", player_name(host), "SAVE", "OPTION", "EXIT"});
-}
-
-TEST_CASE("opening the start menu never shows the screen") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    std::vector<Mode> modes{host.step(keys::Start).snapshot->mode};
-    for (int i = 0; i < 20; i++) modes.push_back(host.step(0).snapshot->mode);
-    CHECK(std::find(modes.begin(), modes.end(), Mode::Screen) == modes.end());
-    auto menu_at = std::find(modes.begin(), modes.end(), Mode::Menu);
-    REQUIRE(menu_at != modes.end());
-    CHECK(menu_at != modes.begin());
-    CHECK(std::all_of(modes.begin(), menu_at, [](Mode m) { return m == Mode::Transition; }));
-    CHECK(std::all_of(menu_at, modes.end(), [](Mode m) { return m == Mode::Menu; }));
-}
-
-TEST_CASE("exit closes the start menu without showing the screen") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    open_start_menu(host);
-    host.step(keys::Up);   // EXIT
-    host.step(0);
-    std::vector<std::shared_ptr<const Snapshot>> seen{host.step(keys::A).snapshot};
-    for (int i = 0; i < 5; i++) seen.push_back(host.step(0).snapshot);
-    for (auto& s : seen) CHECK(s->mode != Mode::Screen);
-    CHECK(seen[0]->mode == Mode::Transition);
-    CHECK((seen[0]->menu ? seen[0]->menu->kind : "") == "start");
-    for (size_t i = 1; i < seen.size(); i++) CHECK(seen[i]->mode == Mode::Overworld);
-}
-
-TEST_CASE("coming back from the bag reopens the start menu without flicker") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    open_start_menu(host);
-    host.step(keys::A);   // BAG, the first item here
-    REQUIRE(host.run_until([](auto& r) { return r.snapshot->screen == "CB2_BagMenuRun"; }, 120));
-    CHECK(host.s().mode == Mode::Screen);
-    for (int i = 0; i < 30; i++) host.step(0);
-
-    std::vector<std::shared_ptr<const Snapshot>> seen{host.step(keys::B).snapshot};
-    for (int i = 0; i < 80; i++) seen.push_back(host.step(0).snapshot);
-    std::vector<Mode> modes;
-    for (auto& s : seen) modes.push_back(s->mode);
-    auto past_bag = std::find_if(modes.begin() + 1, modes.end(), [](Mode m) { return m != Mode::Screen; });
-    CHECK(std::find(past_bag, modes.end(), Mode::Screen) == modes.end());
-    CHECK(std::find(modes.begin(), modes.end(), Mode::Overworld) == modes.end());
-    auto menu_at = std::find(modes.begin(), modes.end(), Mode::Menu);
-    REQUIRE(menu_at != modes.end());
-    CHECK(menu_at != modes.begin());
-    CHECK(std::all_of(menu_at, modes.end(), [](Mode m) { return m == Mode::Menu; }));
-    for (auto& s : seen)
-        if (s->mode != Mode::Screen && s->fade.amount < 1) CHECK((s->menu ? s->menu->kind : "") == "start");
-    CHECK(host.s().menu->cursor == 0);   // still on BAG
-}
-
-TEST_CASE("not saving goes back to the start menu") {
-    auto hp = open(State::Littleroot);
-    auto& host = *hp;
-    open_start_menu(host);
-    host.run_intent(Intent::choose(2));   // SAVE
-    REQUIRE(host.run_until([](auto& r) { return r.snapshot->menu && r.snapshot->menu->kind == "yesno"; }, 200));
-    auto& s = host.s();
-    CHECK(s.mode == Mode::Script);
-    CHECK(s.screen == "save");
-    REQUIRE(s.text);
-    CHECK(s.text->full == "Would you like to save the game?");
-    CHECK(s.menu->items == std::vector<std::string>{"YES", "NO"});
-    REQUIRE(s.save_info);
-    CHECK(s.save_info->location == "LITTLEROOT TOWN");
-    std::vector<std::string> labels;
-    for (auto& r : s.save_info->rows) labels.push_back(r.label);
-    CHECK(labels == std::vector<std::string>{"PLAYER", "BADGES", "TIME"});   // no Pokédex yet
-    CHECK(s.save_info->rows[0].value == player_name(host));
-    CHECK(s.save_info->rows[1].value == "0");
-    CHECK(host.run_intent(Intent::choose(1))->status == IntentStatus::Done);   // NO
-    host.step(0);
-    CHECK(host.s().mode == Mode::Menu);
-    REQUIRE(host.s().menu);
-    CHECK(host.s().menu->kind == "start");
-    CHECK_FALSE(host.s().save_info);
-    CHECK_FALSE(host.s().text);
-}
-
-TEST_CASE("saving is a dialogue over the field") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    open_start_menu(host);
-    std::vector<std::shared_ptr<const Snapshot>> seen;
-    auto yes_no = [&] { return host.s().menu && host.s().menu->kind == "yesno"; };
-    host.submit(Intent::choose(4));   // SAVE
-    for (int i = 0; i < 200 && !yes_no(); i++) seen.push_back(host.step().snapshot);
-    auto& s = host.s();
-    CHECK(s.mode == Mode::Script);
-    CHECK(s.screen == "save");
-    REQUIRE(s.save_info);
-    CHECK(s.save_info->location == "LITTLEROOT TOWN");
-    std::vector<std::string> labels;
-    for (auto& r : s.save_info->rows) labels.push_back(r.label);
-    CHECK(labels == std::vector<std::string>{"PLAYER", "BADGES", "POKéDEX", "TIME"});
-    CHECK(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);   // YES
-    for (int i = 0; i < 600 && host.s().mode != Mode::Overworld; i++) {
-        seen.push_back(host.step().snapshot);
-        // a first save asks nothing more; answer YES if the game asks to overwrite
-        if (yes_no()) host.run_intent(Intent::choose(0));
-        else if (host.s().text && host.s().text->waiting) host.run_intent(Intent::advance_text());
+        open_start_menu(host);
+        CHECK(host.s().menu->cursor == 4);   // the game remembers the cursor
+        CHECK(host.run_intent(Intent::choose(4))->status == IntentStatus::Done);   // EXIT
+        for (int i = 0; i < 10; i++) host.step(0);
+        CHECK(host.s().mode == Mode::Overworld);
     }
-    CHECK(host.s().mode == Mode::Overworld);
-    for (auto& x : seen) CHECK(x->mode != Mode::Screen);
-    std::string saved = player_name(host) + " saved the game.";
-    CHECK(std::any_of(seen.begin(), seen.end(), [&](auto& x) { return x->text && x->text->full == saved; }));
-}
+
+    TEST_CASE("the start menu lists what the player has") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        open_start_menu(host);
+        CHECK(host.s().menu->items ==
+              std::vector<std::string>{"POKéDEX", "POKéMON", "BAG", player_name(host), "SAVE", "OPTION", "EXIT"});
+    }
+
+    TEST_CASE("opening the start menu never shows the screen") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        std::vector<Mode> modes{host.step(keys::Start).snapshot->mode};
+        for (int i = 0; i < 20; i++) modes.push_back(host.step(0).snapshot->mode);
+        CHECK(std::find(modes.begin(), modes.end(), Mode::Screen) == modes.end());
+        auto menu_at = std::find(modes.begin(), modes.end(), Mode::Menu);
+        REQUIRE(menu_at != modes.end());
+        CHECK(menu_at != modes.begin());
+        CHECK(std::all_of(modes.begin(), menu_at, [](Mode m) { return m == Mode::Transition; }));
+        CHECK(std::all_of(menu_at, modes.end(), [](Mode m) { return m == Mode::Menu; }));
+    }
+
+    TEST_CASE("exit closes the start menu without showing the screen") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        open_start_menu(host);
+        host.step(keys::Up);   // EXIT
+        host.step(0);
+        std::vector<std::shared_ptr<const Snapshot>> seen{host.step(keys::A).snapshot};
+        for (int i = 0; i < 5; i++) seen.push_back(host.step(0).snapshot);
+        for (auto& s : seen) CHECK(s->mode != Mode::Screen);
+        CHECK(seen[0]->mode == Mode::Transition);
+        CHECK((seen[0]->menu ? seen[0]->menu->kind : "") == "start");
+        for (size_t i = 1; i < seen.size(); i++) CHECK(seen[i]->mode == Mode::Overworld);
+    }
+
+    TEST_CASE("coming back from the bag reopens the start menu without flicker") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        open_start_menu(host);
+        host.step(keys::A);   // BAG, the first item here
+        REQUIRE(host.run_until([](auto& r) { return r.snapshot->screen == "CB2_BagMenuRun"; }, 120));
+        CHECK(host.s().mode == Mode::Screen);
+        for (int i = 0; i < 30; i++) host.step(0);
+
+        std::vector<std::shared_ptr<const Snapshot>> seen{host.step(keys::B).snapshot};
+        for (int i = 0; i < 80; i++) seen.push_back(host.step(0).snapshot);
+        std::vector<Mode> modes;
+        for (auto& s : seen) modes.push_back(s->mode);
+        auto past_bag = std::find_if(modes.begin() + 1, modes.end(), [](Mode m) { return m != Mode::Screen; });
+        CHECK(std::find(past_bag, modes.end(), Mode::Screen) == modes.end());
+        CHECK(std::find(modes.begin(), modes.end(), Mode::Overworld) == modes.end());
+        auto menu_at = std::find(modes.begin(), modes.end(), Mode::Menu);
+        REQUIRE(menu_at != modes.end());
+        CHECK(menu_at != modes.begin());
+        CHECK(std::all_of(menu_at, modes.end(), [](Mode m) { return m == Mode::Menu; }));
+        for (auto& s : seen)
+            if (s->mode != Mode::Screen && s->fade.amount < 1) CHECK((s->menu ? s->menu->kind : "") == "start");
+        CHECK(host.s().menu->cursor == 0);   // still on BAG
+    }
+
+    TEST_CASE("not saving goes back to the start menu") {
+        auto hp = open(State::Littleroot);
+        auto& host = *hp;
+        open_start_menu(host);
+        host.run_intent(Intent::choose(2));   // SAVE
+        REQUIRE(host.run_until([](auto& r) { return r.snapshot->menu && r.snapshot->menu->kind == "yesno"; }, 200));
+        auto& s = host.s();
+        CHECK(s.mode == Mode::Script);
+        CHECK(s.screen == "save");
+        REQUIRE(s.text);
+        CHECK(s.text->full == "Would you like to save the game?");
+        CHECK(s.menu->items == std::vector<std::string>{"YES", "NO"});
+        REQUIRE(s.save_info);
+        CHECK(s.save_info->location == "LITTLEROOT TOWN");
+        std::vector<std::string> labels;
+        for (auto& r : s.save_info->rows) labels.push_back(r.label);
+        CHECK(labels == std::vector<std::string>{"PLAYER", "BADGES", "TIME"});   // no Pokédex yet
+        CHECK(s.save_info->rows[0].value == player_name(host));
+        CHECK(s.save_info->rows[1].value == "0");
+        CHECK(host.run_intent(Intent::choose(1))->status == IntentStatus::Done);   // NO
+        host.step(0);
+        CHECK(host.s().mode == Mode::Menu);
+        REQUIRE(host.s().menu);
+        CHECK(host.s().menu->kind == "start");
+        CHECK_FALSE(host.s().save_info);
+        CHECK_FALSE(host.s().text);
+    }
+
+    TEST_CASE("saving is a dialogue over the field") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        open_start_menu(host);
+        std::vector<std::shared_ptr<const Snapshot>> seen;
+        auto yes_no = [&] { return host.s().menu && host.s().menu->kind == "yesno"; };
+        host.submit(Intent::choose(4));   // SAVE
+        for (int i = 0; i < 200 && !yes_no(); i++) seen.push_back(host.step().snapshot);
+        auto& s = host.s();
+        CHECK(s.mode == Mode::Script);
+        CHECK(s.screen == "save");
+        REQUIRE(s.save_info);
+        CHECK(s.save_info->location == "LITTLEROOT TOWN");
+        std::vector<std::string> labels;
+        for (auto& r : s.save_info->rows) labels.push_back(r.label);
+        CHECK(labels == std::vector<std::string>{"PLAYER", "BADGES", "POKéDEX", "TIME"});
+        CHECK(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);   // YES
+        for (int i = 0; i < 600 && host.s().mode != Mode::Overworld; i++) {
+            seen.push_back(host.step().snapshot);
+        // a first save asks nothing more; answer YES if the game asks to overwrite
+            if (yes_no()) host.run_intent(Intent::choose(0));
+            else if (host.s().text && host.s().text->waiting) host.run_intent(Intent::advance_text());
+        }
+        CHECK(host.s().mode == Mode::Overworld);
+        for (auto& x : seen) CHECK(x->mode != Mode::Screen);
+        std::string saved = player_name(host) + " saved the game.";
+        CHECK(std::any_of(seen.begin(), seen.end(), [&](auto& x) { return x->text && x->text->full == saved; }));
+    }
 
 // -- encounters and battles ---------------------------------------------------------------------
 
-TEST_CASE("an encounter switches to screen mode and back") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.cross(keys::Up, "ROUTE101");
-    auto [a, b] = play.grass_pair();
-    play.walk_to(a.first, a.second);
+    TEST_CASE("an encounter switches to screen mode and back") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.cross(keys::Up, "ROUTE101");
+        auto [a, b] = play.grass_pair();
+        play.walk_to(a.first, a.second);
     // back and forth in the grass until something jumps out
-    walk_in_grass(host, a, b, [&] { return host.s().mode != Mode::Overworld; }, false);
-    CHECK(host.s().mode == Mode::Transition);
-    auto start = host.run_until([](auto& r) { return event(r, "battle_started") != nullptr; }, 300);
-    REQUIRE(start);
-    CHECK(start->snapshot->mode == Mode::Screen);
-    CHECK(start->snapshot->battle);
-    play.settle();   // fight it out
-    CHECK(host.s().mode == Mode::Overworld);
-    CHECK(host.s().map_name == "ROUTE101");
-}
+        walk_in_grass(host, a, b, [&] { return host.s().mode != Mode::Overworld; }, false);
+        CHECK(host.s().mode == Mode::Transition);
+        auto start = host.run_until([](auto& r) { return event(r, "battle_started") != nullptr; }, 300);
+        REQUIRE(start);
+        CHECK(start->snapshot->mode == Mode::Screen);
+        CHECK(start->snapshot->battle);
+        play.settle();   // fight it out
+        CHECK(host.s().mode == Mode::Overworld);
+        CHECK(host.s().map_name == "ROUTE101");
+    }
 
-TEST_CASE("a battle transition keeps the field through its intro") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.cross(keys::Up, "ROUTE101");
-    auto [a, b] = play.grass_pair();
-    play.walk_to(a.first, a.second);
+    TEST_CASE("a battle transition keeps the field through its intro") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.cross(keys::Up, "ROUTE101");
+        auto [a, b] = play.grass_pair();
+        play.walk_to(a.first, a.second);
     // walk in the grass until the wild battle's transition starts
-    walk_in_grass(host, a, b, [&] { return host.s().screen == "CB2_OverworldBasic"; }, true);
-    REQUIRE(host.s().screen == "CB2_OverworldBasic");
+        walk_in_grass(host, a, b, [&] { return host.s().screen == "CB2_OverworldBasic"; }, true);
+        REQUIRE(host.s().screen == "CB2_OverworldBasic");
     // up to the battle screen: the field stays (TRANSITION, map loaded) the whole time the game
     // still draws it, through the intro's flashes and the main effect
-    std::vector<std::shared_ptr<const Snapshot>> frames{host.snapshot()};
-    while (frames.size() < 400 && host.s().mode != Mode::Screen) frames.push_back(host.step(0).snapshot);
-    REQUIRE(host.s().mode == Mode::Screen);
-    frames.pop_back();
-    bool flashed = false;
-    std::vector<std::shared_ptr<const FieldComposite>> slice;
-    for (auto& s : frames) {
-        CHECK(s->mode == Mode::Transition);
-        CHECK(s->map_loaded);
-        CHECK(s->player);
-        flashed |= s->fade.amount > 0;   // the intro's flashes
-        if (s->field_composite) slice.push_back(s->field_composite);
-    }
-    CHECK(flashed);
+        std::vector<std::shared_ptr<const Snapshot>> frames{host.snapshot()};
+        while (frames.size() < 400 && host.s().mode != Mode::Screen) frames.push_back(host.step(0).snapshot);
+        REQUIRE(host.s().mode == Mode::Screen);
+        frames.pop_back();
+        bool flashed = false;
+        std::vector<std::shared_ptr<const FieldComposite>> slice;
+        for (auto& s : frames) {
+            CHECK(s->mode == Mode::Transition);
+            CHECK(s->map_loaded);
+            CHECK(s->player);
+            flashed |= s->fade.amount > 0;   // the intro's flashes
+            if (s->field_composite) slice.push_back(s->field_composite);
+        }
+        CHECK(flashed);
     // the wild battle against a weaker Pokémon here is the slice transition: the game's screen
     // reworks the field, which the snapshot describes
-    CHECK(slice.size() >= 10);
-    REQUIRE(slice.size() <= 60);
+        CHECK(slice.size() >= 10);
+        REQUIRE(slice.size() <= 60);
     // the field slides away line by line: line 2 (an odd line's, scrolled left) shows the field
     // from further right every frame, all the way off the screen, and less of the field shows
     // each frame; the battle screen follows straight on
-    std::vector<int> offsets, shown;
-    for (auto& c : slice) {
-        offsets.push_back(static_cast<int>(c->field[2 * 240 * 4]));
-        int n = 0;
-        for (int i = 0; i < c->width * c->height; i++) n += c->field[static_cast<size_t>(i) * 4 + 3] != 0;
-        shown.push_back(n);
+        std::vector<int> offsets, shown;
+        for (auto& c : slice) {
+            offsets.push_back(static_cast<int>(c->field[2 * 240 * 4]));
+            int n = 0;
+            for (int i = 0; i < c->width * c->height; i++) n += c->field[static_cast<size_t>(i) * 4 + 3] != 0;
+            shown.push_back(n);
+        }
+        CHECK(std::is_sorted(offsets.begin(), offsets.end()));
+        CHECK(offsets.front() == 0);
+        CHECK(offsets.back() >= 232);
+        CHECK(shown.front() == 240 * 160);
+        CHECK(std::is_sorted(shown.rbegin(), shown.rend()));
+        CHECK(shown.back() < 240 * 160 / 20);
+        CHECK(host.run_until([](auto& r) { return r.snapshot->battle.has_value(); }, 300));
     }
-    CHECK(std::is_sorted(offsets.begin(), offsets.end()));
-    CHECK(offsets.front() == 0);
-    CHECK(offsets.back() >= 232);
-    CHECK(shown.front() == 240 * 160);
-    CHECK(std::is_sorted(shown.rbegin(), shown.rend()));
-    CHECK(shown.back() < 240 * 160 / 20);
-    CHECK(host.run_until([](auto& r) { return r.snapshot->battle.has_value(); }, 300));
-}
 
 // -- ledges -------------------------------------------------------------------------------------
 
-TEST_CASE("a ledge jump moves like the game, and only one way") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.cross(keys::Up, "ROUTE101");
-    play.walk_to(8, 5);   // above the upper ledge at (8, 6)
-    play.face(keys::Down);
+    TEST_CASE("a ledge jump moves like the game, and only one way") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.cross(keys::Up, "ROUTE101");
+        play.walk_to(8, 5);   // above the upper ledge at (8, 6)
+        play.face(keys::Down);
     // the coordinates move onto the ledge when the jump starts and on to the landing tile
     // halfway through, and the object's movement action says it is a jump the whole time
-    using Seen = std::tuple<int, int, bool>;
-    std::vector<Seen> seen{{8, 5, false}};
-    for (int i = 0; i < 50; i++) {
-        auto r = host.step(i < 4 ? keys::Down : 0);
-        auto& p = player_object(*r.snapshot);
-        if (seen.back() != Seen{p.x, p.y, p.jumping}) seen.push_back({p.x, p.y, p.jumping});
-    }
-    CHECK(seen == std::vector<Seen>{{8, 5, false}, {8, 6, true}, {8, 7, true}, {8, 7, false}});
+        using Seen = std::tuple<int, int, bool>;
+        std::vector<Seen> seen{{8, 5, false}};
+        for (int i = 0; i < 50; i++) {
+            auto r = host.step(i < 4 ? keys::Down : 0);
+            auto& p = player_object(*r.snapshot);
+            if (seen.back() != Seen{p.x, p.y, p.jumping}) seen.push_back({p.x, p.y, p.jumping});
+        }
+        CHECK(seen == std::vector<Seen>{{8, 5, false}, {8, 6, true}, {8, 7, true}, {8, 7, false}});
     // and not back up
-    for (int i = 0; i < 40; i++) host.step(keys::Up);
-    for (int i = 0; i < 20; i++) host.step(0);
-    CHECK(pos(host) == Pos{8, 7});
-}
+        for (int i = 0; i < 40; i++) host.step(keys::Up);
+        for (int i = 0; i < 20; i++) host.step(0);
+        CHECK(pos(host) == Pos{8, 7});
+    }
 
 // -- Oldale -------------------------------------------------------------------------------------
 
-TEST_CASE("a call on the PokéNav is read as a call") {
+    TEST_CASE("a call on the PokéNav is read as a call") {
     // Match Call needs the PokéNav and trainers registered in it, hours into the game: the
     // finished game has both. The game calls by itself (TryStartMatchCall) outdoors, on a
     // step every so often, a third of the time.
-    auto hp = rom_states::finished();
-    auto& host = *hp;
-    REQUIRE(host.s().mode == Mode::Overworld);
+        auto hp = rom_states::finished();
+        auto& host = *hp;
+        REQUIRE(host.s().mode == Mode::Overworld);
 
     // walk back and forth between two tiles with no encounters
-    auto quiet = [&](int x, int y) {
-        return defined_at(host.grid(), x, y) && collision_at(host.grid(), x, y) == 0 &&
-               !host.data().encounter.contains(behavior_at(host.grid(), x, y));
-    };
-    Pos a = pos(host), b = a;
-    for (auto [dx, dy] : {Pos{-1, 0}, Pos{1, 0}, Pos{0, -1}})
-        if (quiet(a.first + dx, a.second + dy)) {
-            b = {a.first + dx, a.second + dy};
-            break;
-        }
-    REQUIRE(b != a);
+        auto quiet = [&](int x, int y) {
+            return defined_at(host.grid(), x, y) && collision_at(host.grid(), x, y) == 0 &&
+                   !host.data().encounter.contains(behavior_at(host.grid(), x, y));
+        };
+        Pos a = pos(host), b = a;
+        for (auto [dx, dy] : {Pos{-1, 0}, Pos{1, 0}, Pos{0, -1}})
+            if (quiet(a.first + dx, a.second + dy)) {
+                b = {a.first + dx, a.second + dy};
+                break;
+            }
+        REQUIRE(b != a);
     // a step's check comes once per ten minutes on the game's clock, so try each from the
     // same moment, some frames later each time (the game draws a random number every frame)
-    auto start = host.save_state();
-    std::vector<std::shared_ptr<const Snapshot>> call;
-    for (int attempt = 0; attempt < 60 && call.empty(); attempt++) {
-        host.load_state(start);
-        for (int f = 0; f < attempt * 3; f++) host.step(0);
-        for (int step = 0; step < 12 && call.empty(); step++) {
-            Pos target = pos(host) == a ? b : a;
-            uint32_t key = target.first > pos(host).first    ? keys::Right
-                           : target.first < pos(host).first  ? keys::Left
-                           : target.second > pos(host).second ? keys::Down
-                                                              : keys::Up;
-            for (int f = 0; f < 24; f++) {
-                auto r = host.step(host.s().mode == Mode::Overworld ? key : 0);
-                if (r.snapshot->text && r.snapshot->text->kind == "call") {
-                    call.push_back(r.snapshot);
-                    break;
+        auto start = host.save_state();
+        std::vector<std::shared_ptr<const Snapshot>> call;
+        for (int attempt = 0; attempt < 60 && call.empty(); attempt++) {
+            host.load_state(start);
+            for (int f = 0; f < attempt * 3; f++) host.step(0);
+            for (int step = 0; step < 12 && call.empty(); step++) {
+                Pos target = pos(host) == a ? b : a;
+                uint32_t key = target.first > pos(host).first     ? keys::Right
+                               : target.first < pos(host).first   ? keys::Left
+                               : target.second > pos(host).second ? keys::Down
+                                                                  : keys::Up;
+                for (int f = 0; f < 24; f++) {
+                    auto r = host.step(host.s().mode == Mode::Overworld ? key : 0);
+                    if (r.snapshot->text && r.snapshot->text->kind == "call") {
+                        call.push_back(r.snapshot);
+                        break;
+                    }
                 }
             }
         }
-    }
-    REQUIRE_FALSE(call.empty());
-    host.step(0);
+        REQUIRE_FALSE(call.empty());
+        host.step(0);
     // the "………………" first (sText_PokenavCallEllipsis), a character at a time, then a page prompt
-    for (int i = 0; i < 600 && host.s().text && host.s().text->full.starts_with("…"); i++) {
-        call.push_back(host.snapshot());
-        if (host.s().text->waiting) host.step(keys::A), host.step(0);
-        else host.step(0);
-    }
-    for (auto& s : call) {
-        CHECK(s->mode == Mode::Script);
-        REQUIRE(s->text);
-        CHECK(s->text->kind == "call");
-        CHECK(s->text->full == "………………\n\n");
-        CHECK(s->text->full.starts_with(s->text->shown));
-    }
-    CHECK(call.front()->text->shown.empty());
-    CHECK(std::any_of(call.begin(), call.end(), [](auto& s) { return s->text->waiting; }));
+        for (int i = 0; i < 600 && host.s().text && host.s().text->full.starts_with("…"); i++) {
+            call.push_back(host.snapshot());
+            if (host.s().text->waiting) host.step(keys::A), host.step(0);
+            else host.step(0);
+        }
+        for (auto& s : call) {
+            CHECK(s->mode == Mode::Script);
+            REQUIRE(s->text);
+            CHECK(s->text->kind == "call");
+            CHECK(s->text->full == "………………\n\n");
+            CHECK(s->text->full.starts_with(s->text->shown));
+        }
+        CHECK(call.front()->text->shown.empty());
+        CHECK(std::any_of(call.begin(), call.end(), [](auto& s) { return s->text->waiting; }));
     // then the caller's message, which waits for A at the end and the call hangs up
-    REQUIRE(host.s().text);
-    CHECK(host.s().text->kind == "call");
+        REQUIRE(host.s().text);
+        CHECK(host.s().text->kind == "call");
     // SelectMatchCallMessage's for whichever registered trainer called: some words of its own
-    CHECK(host.s().text->full.size() > 20);
-    CHECK(host.s().text->full != "………………\n\n");
-    CHECK(host.s().mode == Mode::Script);
-    auto hang_up = host.run_intent(Intent::advance_text(true), 3000);
-    CHECK(hang_up->status == IntentStatus::Done);
-    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->mode == Mode::Overworld; }, 300));
-    CHECK_FALSE(host.s().text);
-}
+        CHECK(host.s().text->full.size() > 20);
+        CHECK(host.s().text->full != "………………\n\n");
+        CHECK(host.s().mode == Mode::Script);
+        auto hang_up = host.run_intent(Intent::advance_text(true), 3000);
+        CHECK(hang_up->status == IntentStatus::Done);
+        REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->mode == Mode::Overworld; }, 300));
+        CHECK_FALSE(host.s().text);
+    }
 
-TEST_CASE("entering a map slides its name in and out at the top") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay play(host);
-    CHECK_FALSE(host.s().map_popup);
-    play.walk_to(10, 0);
+    TEST_CASE("entering a map slides its name in and out at the top") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay play(host);
+        CHECK_FALSE(host.s().map_popup);
+        play.walk_to(10, 0);
     // walking across the connection: Route 101's name (region_map_sections.json), on wood
     // (sMapSectionToThemeId), slid down 2 of 40 pixels a frame, held, and slid back up
-    std::vector<std::optional<MapPopup>> seen;
-    bool crossed = false;
-    for (int i = 0; i < 400; i++) {
-        host.step(crossed ? 0 : keys::Up);
-        crossed |= host.s().map_name == "ROUTE101";
-        if (crossed) seen.push_back(host.s().map_popup);
-    }
-    REQUIRE(crossed);
-    auto first = std::find_if(seen.begin(), seen.end(), [](auto& p) { return p.has_value(); });
-    REQUIRE(first != seen.end());
-    auto end = std::find_if(first, seen.end(), [](auto& p) { return !p.has_value(); });
-    REQUIRE(end != seen.end());   // gone again before the frames ran out
-    CHECK(std::none_of(end, seen.end(), [](auto& p) { return p.has_value(); }));
-    std::vector<float> shown;
-    for (auto it = first; it != end; ++it) {
-        CHECK((*it)->name == "ROUTE 101");
-        CHECK((*it)->theme == "wood");
-        shown.push_back((*it)->shown);
-    }
-    auto top = std::max_element(shown.begin(), shown.end());
-    CHECK(*top == doctest::Approx(1.0));
-    CHECK(std::is_sorted(shown.begin(), top + 1));
-    CHECK(std::is_sorted(top, shown.end(), std::greater<float>()));
-    CHECK(shown.front() == 0.f);   // printed, still above the screen
-    CHECK(shown.back() <= doctest::Approx(2 / 40.0));
-    auto held = std::count_if(shown.begin(), shown.end(), [](float f) { return f == 1.f; });
-    CHECK(held >= 120);   // STATE_WAIT: two seconds
-    CHECK(held <= 122);
-    auto sliding = std::count_if(shown.begin(), shown.end(), [](float f) { return f > 0 && f < 1; });
-    CHECK(sliding == 2 * 19);   // 2 pixels a frame, in and out
+        std::vector<std::optional<MapPopup>> seen;
+        bool crossed = false;
+        for (int i = 0; i < 400; i++) {
+            host.step(crossed ? 0 : keys::Up);
+            crossed |= host.s().map_name == "ROUTE101";
+            if (crossed) seen.push_back(host.s().map_popup);
+        }
+        REQUIRE(crossed);
+        auto first = std::find_if(seen.begin(), seen.end(), [](auto& p) { return p.has_value(); });
+        REQUIRE(first != seen.end());
+        auto end = std::find_if(first, seen.end(), [](auto& p) { return !p.has_value(); });
+        REQUIRE(end != seen.end());   // gone again before the frames ran out
+        CHECK(std::none_of(end, seen.end(), [](auto& p) { return p.has_value(); }));
+        std::vector<float> shown;
+        for (auto it = first; it != end; ++it) {
+            CHECK((*it)->name == "ROUTE 101");
+            CHECK((*it)->theme == "wood");
+            shown.push_back((*it)->shown);
+        }
+        auto top = std::max_element(shown.begin(), shown.end());
+        CHECK(*top == doctest::Approx(1.0));
+        CHECK(std::is_sorted(shown.begin(), top + 1));
+        CHECK(std::is_sorted(top, shown.end(), std::greater<float>()));
+        CHECK(shown.front() == 0.f);   // printed, still above the screen
+        CHECK(shown.back() <= doctest::Approx(2 / 40.0));
+        auto held = std::count_if(shown.begin(), shown.end(), [](float f) { return f == 1.f; });
+        CHECK(held >= 120);   // STATE_WAIT: two seconds
+        CHECK(held <= 122);
+        auto sliding = std::count_if(shown.begin(), shown.end(), [](float f) { return f > 0 && f < 1; });
+        CHECK(sliding == 2 * 19);   // 2 pixels a frame, in and out
 
     // a building with show_map_name false has none; coming back out names the town
-    play.cross(keys::Up, "OLDALE_TOWN");
-    play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
-    bool popup = false;
-    for (int i = 0; i < 200; i++) popup |= host.step().snapshot->map_popup.has_value();
-    CHECK_FALSE(popup);
-    play.warp(7, 8, keys::Down, "OLDALE_TOWN");
-    std::string name;
-    for (int i = 0; i < 200 && name.empty(); i++)
-        if (auto& p = host.step().snapshot->map_popup) name = p->name;
-    CHECK(name == "OLDALE TOWN");
-}
+        play.cross(keys::Up, "OLDALE_TOWN");
+        play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
+        bool popup = false;
+        for (int i = 0; i < 200; i++) popup |= host.step().snapshot->map_popup.has_value();
+        CHECK_FALSE(popup);
+        play.warp(7, 8, keys::Down, "OLDALE_TOWN");
+        std::string name;
+        for (int i = 0; i < 200 && name.empty(); i++)
+            if (auto& p = host.step().snapshot->map_popup) name = p->name;
+        CHECK(name == "OLDALE TOWN");
+    }
 
-TEST_CASE("Route 104 has both pond and ocean surfaces on surfable tiles") {
-    const auto& d = bpee();
-    RomImage rom = rom_image();
-    auto grid = GridReader(d).load(rom, 0, 19);
-    REQUIRE(grid);
+    TEST_CASE("Route 104 has both pond and ocean surfaces on surfable tiles") {
+        const auto& d = bpee();
+        RomImage rom = rom_image();
+        auto grid = GridReader(d).load(rom, 0, 19);
+        REQUIRE(grid);
     // Route104/map.bin and the General tileset's metatile attributes.
-    auto surface = [&](int x, int y) {
-        int beh = grid->behavior_at(x + grid->offset, y + grid->offset);
-        CHECK(d.surfable.contains(beh));
-        return Tiles::of(d).of_behavior(beh);
-    };
-    CHECK(surface(19, 12) == TileClass::Pond);
-    CHECK(surface(10, 65) == TileClass::Ocean);
-}
+        auto surface = [&](int x, int y) {
+            int beh = grid->behavior_at(x + grid->offset, y + grid->offset);
+            CHECK(d.surfable.contains(beh));
+            return Game::of(d).tiles.of_behavior(beh);
+        };
+        CHECK(surface(19, 12) == TileClass::Pond);
+        CHECK(surface(10, 65) == TileClass::Ocean);
+    }
 
-TEST_CASE("objects: all eight gyms line up with their door warps and gym sign events") {
-    RomImage rom = rom_image();
-    const auto& d = bpee();
-    GridReader reader(d);
+    TEST_CASE("objects: all eight gyms line up with their door warps and gym sign events") {
+        RomImage rom = rom_image();
+        const auto& d = bpee();
+        GridReader reader(d);
     // Group 0, warp_events and bg_events in each town's map.json.
-    struct Gym { int map, door_x, door_y, sign_x, sign_y; };
-    for (auto [map, dx, dy, sx, sy] : {
-             Gym{0, 15, 8, 17, 10}, Gym{2, 8, 5, 11, 6}, Gym{3, 27, 19, 23, 19}, Gym{4, 22, 11, 26, 10},
-             Gym{6, 38, 9, 34, 9}, Gym{7, 31, 32, 33, 34}, Gym{11, 8, 17, 11, 16}, Gym{12, 5, 15, 7, 15}}) {
-        CAPTURE(map);
-        auto grid = reader.load(rom, 0, map);
-        REQUIRE(grid);
-        auto objects = ObjectMap::of(d).find(*grid, d.maps.at({0, map}), 0);
-        auto gym = check_building_with_door(objects, "gym", dx, dy);
-        CHECK(gym.width == 6);
-        CHECK(gym.height == 5);
-        CHECK(gym.x + 3 == dx);
-        auto signs = of_type(objects, "gym_sign");
-        REQUIRE(signs.size() == 1);
-        CHECK(signs[0].width == 1);
-        CHECK(signs[0].height == 2);
-        CHECK(signs[0].x == sx);
-        CHECK(signs[0].y + 1 == sy);
-    }
-}
-
-TEST_CASE("sea rock footprints stay level including those crossing a map connection") {
-    RomImage rom = rom_image();
-    const auto& d = bpee();
-    GridReader reader(d);
-    const auto& objects = ObjectMap::of(d);
-    const Heights heights = Heights::parse(bpee_heights_json);
-    int complete = 0, split = 0;
-    for (const auto& [id, name] : d.maps) {
-        const auto* map = heights.map(name);
-        if (!map) continue;
-        auto grid = reader.load(rom, id.first, id.second);
-        REQUIRE(grid);
-        for (const auto& o : objects.find(*grid, name)) {
-            if (o.type != "sea_rock" || o.fragment || !map->inside(o.x, o.y)) continue;
-            INFO(name << " " << o.x << "," << o.y);
-            int level = map->at(o.x, o.y);
-            for (int dy : {0, 1})
-                for (int dx : {0, 1})
-                    CHECK(heights.at(name, o.x + dx, o.y + dy) == level);
-            if (map->inside(o.x + 1, o.y + 1)) ++complete;
-            else ++split;
+        struct Gym {
+            int map, door_x, door_y, sign_x, sign_y;
+        };
+        for (auto [map, dx, dy, sx, sy] :
+             {Gym{0, 15, 8, 17, 10}, Gym{2, 8, 5, 11, 6}, Gym{3, 27, 19, 23, 19}, Gym{4, 22, 11, 26, 10},
+              Gym{6, 38, 9, 34, 9}, Gym{7, 31, 32, 33, 34}, Gym{11, 8, 17, 11, 16}, Gym{12, 5, 15, 7, 15}}) {
+            CAPTURE(map);
+            auto grid = reader.load(rom, 0, map);
+            REQUIRE(grid);
+            auto objects = Game::of(d).objects.find(*grid, d.maps.at({0, map}), 0);
+            auto gym = check_building_with_door(objects, "gym", dx, dy);
+            CHECK(gym.width == 6);
+            CHECK(gym.height == 5);
+            CHECK(gym.x + 3 == dx);
+            auto signs = of_type(objects, "gym_sign");
+            REQUIRE(signs.size() == 1);
+            CHECK(signs[0].width == 1);
+            CHECK(signs[0].height == 2);
+            CHECK(signs[0].x == sx);
+            CHECK(signs[0].y + 1 == sy);
         }
     }
+
+    TEST_CASE("sea rock footprints stay level including those crossing a map connection") {
+        RomImage rom = rom_image();
+        const auto& d = bpee();
+        GridReader reader(d);
+        const auto& objects = Game::of(d).objects;
+        const Heights heights = Heights::parse(bpee_heights_json);
+        int complete = 0, split = 0;
+        for (const auto& [id, name] : d.maps) {
+            const auto* map = heights.map(name);
+            if (!map) continue;
+            auto grid = reader.load(rom, id.first, id.second);
+            REQUIRE(grid);
+            for (const auto& o : objects.find(*grid, name)) {
+                if (o.type != "sea_rock" || o.fragment || !map->inside(o.x, o.y)) continue;
+                INFO(name << " " << o.x << "," << o.y);
+                int level = map->at(o.x, o.y);
+                for (int dy : {0, 1})
+                    for (int dx : {0, 1}) CHECK(heights.at(name, o.x + dx, o.y + dy) == level);
+                if (map->inside(o.x + 1, o.y + 1)) ++complete;
+                else ++split;
+            }
+        }
     // Count complete General rock patterns in the outdoor layouts, excluding margins.
-    CHECK(complete == 1017);
-    CHECK(split > 0);
-}
+        CHECK(complete == 1017);
+        CHECK(split > 0);
+    }
 
-TEST_CASE("objects: General planter pairs beside the Petalburg house and at the Battle Frontier") {
-    RomImage rom = rom_image();
-    const auto& d = bpee();
-    GridReader reader(d);
-    const auto& objects = ObjectMap::of(d);
+    TEST_CASE("objects: General planter pairs beside the Petalburg house and at the Battle Frontier") {
+        RomImage rom = rom_image();
+        const auto& d = bpee();
+        GridReader reader(d);
+        const auto& objects = Game::of(d).objects;
     // Count 0x007 cells in each layout's map.bin, excluding connection margins.
-    auto planters = [&](int group, int num) {
-        auto grid = reader.load(rom, group, num);
-        REQUIRE(grid);
-        auto [w, h] = grid->map_bounds();
-        std::set<Pos> cells;
-        for (const auto& o : objects.find(*grid, d.maps.at({group, num}))) {
-            if (o.type != "planter" || o.x < 0 || o.y < 0 || o.x >= w || o.y >= h) continue;
-            CHECK(grid->drawn_metatile_at(o.x, o.y) == 0x007);
-            CHECK(cells.emplace(o.x, o.y).second);
-        }
-        return cells;
-    };
-    const std::set<Pos> garden{{23, 22}, {24, 22}, {23, 23}, {24, 23}};
-    CHECK(planters(0, 0) == garden);
-    CHECK(planters(26, 4).size() == 3);
-    CHECK(planters(26, 14).size() == 9);
-}
+        auto planters = [&](int group, int num) {
+            auto grid = reader.load(rom, group, num);
+            REQUIRE(grid);
+            auto [w, h] = grid->map_bounds();
+            std::set<Pos> cells;
+            for (const auto& o : objects.find(*grid, d.maps.at({group, num}))) {
+                if (o.type != "planter" || o.x < 0 || o.y < 0 || o.x >= w || o.y >= h) continue;
+                CHECK(grid->drawn_metatile_at(o.x, o.y) == 0x007);
+                CHECK(cells.emplace(o.x, o.y).second);
+            }
+            return cells;
+        };
+        const std::set<Pos> garden{{23, 22}, {24, 22}, {23, 23}, {24, 23}};
+        CHECK(planters(0, 0) == garden);
+        CHECK(planters(26, 4).size() == 3);
+        CHECK(planters(26, 14).size() == 9);
+    }
 
-TEST_CASE("objects: Petalburg's blocked scenery has complete models") {
-    RomImage rom = rom_image();
-    const auto& d = bpee();
-    auto grid = GridReader(d).load(rom, 0, 0);
-    REQUIRE(grid);
-    const auto& catalog = ObjectMap::of(d);
-    auto objects = catalog.find(*grid, "PETALBURG_CITY");
+    TEST_CASE("objects: Petalburg's blocked scenery has complete models") {
+        RomImage rom = rom_image();
+        const auto& d = bpee();
+        auto grid = GridReader(d).load(rom, 0, 0);
+        REQUIRE(grid);
+        const auto& catalog = Game::of(d).objects;
+        auto objects = catalog.find(*grid, "PETALBURG_CITY");
     // A tree shares the Mart's roof row. A roof alone would still cover both cells.
-    CHECK(std::any_of(objects.begin(), objects.end(), [](const auto& o) {
-        return o.type == "tree" && !o.fragment && o.x == 26 && o.y == 8;
-    }));
-    auto [width, height] = grid->map_bounds();
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
-            if (!collision_at(*grid, x, y)) continue;
-            CAPTURE(x);
-            CAPTURE(y);
-            CHECK(std::any_of(objects.begin(), objects.end(), [&](const auto& o) {
-                return o.covers(x, y) && !o.fragment && catalog.type(o.type)->model;
+        CHECK(std::any_of(objects.begin(), objects.end(),
+                          [](const auto& o) { return o.type == "tree" && !o.fragment && o.x == 26 && o.y == 8; }));
+        auto [width, height] = grid->map_bounds();
+        for (int y = 0; y < height; ++y) {
+            for (int x = 0; x < width; ++x) {
+                if (!collision_at(*grid, x, y)) continue;
+                CAPTURE(x);
+                CAPTURE(y);
+                CHECK(std::any_of(objects.begin(), objects.end(), [&](const auto& o) {
+                    return o.covers(x, y) && !o.fragment && catalog.type(o.type)->model;
+                }));
+            }
+        }
+    }
+
+    TEST_CASE("objects: the tree row behind Wally's house and Petalburg Gym") {
+        RomImage rom = rom_image();
+        const auto& d = bpee();
+        auto grid = GridReader(d).load(rom, 0, 0);
+        REQUIRE(grid);
+    // PetalburgCity/map.bin, rows 0 and 1. The trunk pairs change at both
+    // ends of the hedge and again where the staggered trees meet the pond.
+        std::set<int> trunks;
+        for (const auto& o : Game::of(d).objects.find(*grid, "PETALBURG_CITY")) {
+            if (o.y < 0 || o.y > 1 || o.x < 4 || o.x > 19) continue;
+            CAPTURE(o.x);
+            CHECK(o.type == "tree");
+            CHECK_FALSE(o.fragment);
+            CHECK(o.y == 0);
+            CHECK(o.width == 2);
+            CHECK(o.height == 2);
+            CHECK(trunks.insert(o.x).second);
+        }
+        const std::set<int> expected{4, 6, 8, 10, 12, 14, 16, 18};
+        CHECK(trunks == expected);
+    }
+
+    TEST_CASE("objects: Petalburg's garden hedges follow the blocked rows beside the gym and houses") {
+        RomImage rom = rom_image();
+        const auto& d = bpee();
+        auto grid = GridReader(d).load(rom, 0, 0);
+        REQUIRE(grid);
+        auto hedges = of_type(Game::of(d).objects.find(*grid, "PETALBURG_CITY"), "hedge");
+    // PetalburgCity/map.bin. Only the left of the two parallel rows turns at the sign.
+        REQUIRE(hedges.size() == 44);
+        auto links = [&](int x, int y) {
+            auto it = std::find_if(hedges.begin(), hedges.end(), [&](const auto& o) { return o.x == x && o.y == y; });
+            REQUIRE(it != hedges.end());
+            return it->connections;
+        };
+        using O = ObjectInstance;
+    // Both roof rows hide the middle of continuous hedges.
+        for (auto [x, y, end] : {std::tuple{4, 2, 10}, std::tuple{18, 21, 25}}) {
+            CHECK(links(x, y) == (O::South | O::East));
+            for (int i = x + 1; i < end; ++i) CHECK(links(i, y) == (O::West | O::East));
+            CHECK(links(end, y) == (O::West | O::South));
+        }
+        CHECK(links(11, 4) == O::South);
+        for (int y = 5; y <= 8; ++y) {
+            CHECK(links(10, y) == (O::North | O::South));
+            CHECK(links(11, y) == (O::North | O::South));
+        }
+        CHECK(links(9, 9) == O::East);
+        CHECK(links(10, 9) == (O::West | O::North));
+        CHECK(links(11, 9) == O::North);
+        CHECK(links(25, 26) == O::North);
+    }
+
+    TEST_CASE("objects: Petalburg's two small houses and Wally's wider house") {
+        RomImage rom = rom_image();
+        const auto& d = bpee();
+        auto grid = GridReader(d).load(rom, 0, 0);  // PETALBURG_CITY
+        REQUIRE(grid);
+        auto objects = Game::of(d).objects.find(*grid, "PETALBURG_CITY", 0);
+        auto houses = of_type(objects, "house.petalburg");
+        std::erase_if(houses, [](const ObjectInstance& o) { return o.fragment; });
+        REQUIRE(houses.size() == 2);
+    // Warp positions from PetalburgCity/map.json. Only Wally's door is centred.
+        auto wide = check_building_with_door(objects, "house.petalburg.wide", 7, 5);
+        CHECK(wide.width == 5);
+        CHECK(wide.height == 4);
+        CHECK(wide.x + 2 == 7);
+        for (auto [x, y] : {Pos{10, 19}, Pos{20, 24}}) {
+            CHECK(std::any_of(houses.begin(), houses.end(), [&](const auto& h) {
+                return !h.fragment && h.width == 4 && h.height == 4 && h.x + 1 == x && h.y + 3 == y;
             }));
         }
     }
-}
 
-TEST_CASE("objects: the tree row behind Wally's house and Petalburg Gym") {
-    RomImage rom = rom_image();
-    const auto& d = bpee();
-    auto grid = GridReader(d).load(rom, 0, 0);
-    REQUIRE(grid);
-    // PetalburgCity/map.bin, rows 0 and 1. The trunk pairs change at both
-    // ends of the hedge and again where the staggered trees meet the pond.
-    std::set<int> trunks;
-    for (const auto& o : ObjectMap::of(d).find(*grid, "PETALBURG_CITY")) {
-        if (o.y < 0 || o.y > 1 || o.x < 4 || o.x > 19) continue;
-        CAPTURE(o.x);
-        CHECK(o.type == "tree");
-        CHECK_FALSE(o.fragment);
-        CHECK(o.y == 0);
-        CHECK(o.width == 2);
-        CHECK(o.height == 2);
-        CHECK(trunks.insert(o.x).second);
-    }
-    const std::set<int> expected{4, 6, 8, 10, 12, 14, 16, 18};
-    CHECK(trunks == expected);
-}
-
-TEST_CASE("objects: Petalburg's garden hedges follow the blocked rows beside the gym and houses") {
-    RomImage rom = rom_image();
-    const auto& d = bpee();
-    auto grid = GridReader(d).load(rom, 0, 0);
-    REQUIRE(grid);
-    auto hedges = of_type(ObjectMap::of(d).find(*grid, "PETALBURG_CITY"), "hedge");
-    // PetalburgCity/map.bin. Only the left of the two parallel rows turns at the sign.
-    REQUIRE(hedges.size() == 44);
-    auto links = [&](int x, int y) {
-        auto it = std::find_if(hedges.begin(), hedges.end(), [&](const auto& o) { return o.x == x && o.y == y; });
-        REQUIRE(it != hedges.end());
-        return it->connections;
-    };
-    using O = ObjectInstance;
-    // Both roof rows hide the middle of continuous hedges.
-    for (auto [x, y, end] : {std::tuple{4, 2, 10}, std::tuple{18, 21, 25}}) {
-        CHECK(links(x, y) == (O::South | O::East));
-        for (int i = x + 1; i < end; ++i) CHECK(links(i, y) == (O::West | O::East));
-        CHECK(links(end, y) == (O::West | O::South));
-    }
-    CHECK(links(11, 4) == O::South);
-    for (int y = 5; y <= 8; ++y) {
-        CHECK(links(10, y) == (O::North | O::South));
-        CHECK(links(11, y) == (O::North | O::South));
-    }
-    CHECK(links(9, 9) == O::East);
-    CHECK(links(10, 9) == (O::West | O::North));
-    CHECK(links(11, 9) == O::North);
-    CHECK(links(25, 26) == O::North);
-}
-
-TEST_CASE("objects: Petalburg's two small houses and Wally's wider house") {
-    RomImage rom = rom_image();
-    const auto& d = bpee();
-    auto grid = GridReader(d).load(rom, 0, 0);  // PETALBURG_CITY
-    REQUIRE(grid);
-    auto objects = ObjectMap::of(d).find(*grid, "PETALBURG_CITY", 0);
-    auto houses = of_type(objects, "house.petalburg");
-    std::erase_if(houses, [](const ObjectInstance& o) { return o.fragment; });
-    REQUIRE(houses.size() == 2);
-    // Warp positions from PetalburgCity/map.json. Only Wally's door is centred.
-    auto wide = check_building_with_door(objects, "house.petalburg.wide", 7, 5);
-    CHECK(wide.width == 5);
-    CHECK(wide.height == 4);
-    CHECK(wide.x + 2 == 7);
-    for (auto [x, y] : {Pos{10, 19}, Pos{20, 24}}) {
-        CHECK(std::any_of(houses.begin(), houses.end(), [&](const auto& h) {
-            return !h.fragment && h.width == 4 && h.height == 4 && h.x + 1 == x && h.y + 3 == y;
-        }));
-    }
-}
-
-TEST_CASE("objects: Oldale's buildings") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.cross(keys::Up, "ROUTE101");
-    play.cross(keys::Up, "OLDALE_TOWN");
-    auto objects = ObjectMap::of(host.data()).find(host.grid(), "OLDALE_TOWN", 6);
+    TEST_CASE("objects: Oldale's buildings") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.cross(keys::Up, "ROUTE101");
+        play.cross(keys::Up, "OLDALE_TOWN");
+        auto objects = Game::of(host.data()).objects.find(host.grid(), "OLDALE_TOWN", 6);
     // each where its door is (the decomp's warps)
-    check_building_with_door(objects, "pokemon_center", 6, 16);
-    check_building_with_door(objects, "poke_mart", 14, 6);
-    CHECK(of_type(objects, "house.oldale").size() == 2);
-}
+        check_building_with_door(objects, "pokemon_center", 6, 16);
+        check_building_with_door(objects, "poke_mart", 14, 6);
+        CHECK(of_type(objects, "house.oldale").size() == 2);
+    }
 
-TEST_CASE("objects: Rustboro's lamp posts, each a head over a blocked post") {
+    TEST_CASE("objects: Rustboro's lamp posts, each a head over a blocked post") {
     // data/layouts/RustboroCity/map.bin: every lamp is its head (metatile 0x212, or 0x213 at
     // (15, 17), over other paving) on the tile above its post (0x21a). The post's tile is
     // blocked; the head's is walkable, drawn over people who pass behind the lamp. By post:
-    const std::set<Pos> posts{{19, 16}, {22, 16}, {8, 18},  {15, 18}, {9, 20},  {14, 20},
-                              {19, 24}, {22, 24}, {19, 31}, {22, 31}, {19, 38}, {22, 38},
-                              {19, 45}, {22, 45}, {29, 49}, {14, 55}, {17, 55}};
-    RomImage rom = rom_image();
-    const auto& d = bpee();
-    auto grid = GridReader(d).load(rom, 0, 3);
-    REQUIRE(grid);
-    REQUIRE(d.maps.at({0, 3}) == "RUSTBORO_CITY");
-    const ObjectMap& objects = ObjectMap::of(d);
-    auto lamps = of_type(objects.find(*grid, "RUSTBORO_CITY", 0), "lamppost");
-    std::set<Pos> found;
-    for (const auto& o : lamps) {
-        CAPTURE(o.x);
-        CAPTURE(o.y);
-        CHECK_FALSE(o.fragment);
-        CHECK(o.width == 1);
-        CHECK(o.height == 2);
-        CHECK(collision_at(*grid, o.x, o.y) == 0);
-        CHECK(collision_at(*grid, o.x, o.y + 1) != 0);
+        const std::set<Pos> posts{{19, 16}, {22, 16}, {8, 18},  {15, 18}, {9, 20},  {14, 20},
+                                  {19, 24}, {22, 24}, {19, 31}, {22, 31}, {19, 38}, {22, 38},
+                                  {19, 45}, {22, 45}, {29, 49}, {14, 55}, {17, 55}};
+        RomImage rom = rom_image();
+        const auto& d = bpee();
+        auto grid = GridReader(d).load(rom, 0, 3);
+        REQUIRE(grid);
+        REQUIRE(d.maps.at({0, 3}) == "RUSTBORO_CITY");
+        const ObjectMap& objects = Game::of(d).objects;
+        auto lamps = of_type(objects.find(*grid, "RUSTBORO_CITY", 0), "lamppost");
+        std::set<Pos> found;
+        for (const auto& o : lamps) {
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            CHECK_FALSE(o.fragment);
+            CHECK(o.width == 1);
+            CHECK(o.height == 2);
+            CHECK(collision_at(*grid, o.x, o.y) == 0);
+            CHECK(collision_at(*grid, o.x, o.y + 1) != 0);
         // the head is a part of the lamp too (the 2D view asks)
-        const std::string* head = objects.part(*grid, o.x + grid->offset, o.y + grid->offset);
-        REQUIRE(head);
-        CHECK(*head == "lamppost");
-        found.insert({o.x, o.y + 1});
-    }
-    CHECK(lamps.size() == posts.size());
-    CHECK(found == posts);
+            const std::string* head = objects.part(*grid, o.x + grid->offset, o.y + grid->offset);
+            REQUIRE(head);
+            CHECK(*head == "lamppost");
+            found.insert({o.x, o.y + 1});
+        }
+        CHECK(lamps.size() == posts.size());
+        CHECK(found == posts);
     // drawn with its model, standing on the post's tile
-    const ObjectType* type = objects.type("lamppost");
-    REQUIRE(type);
-    REQUIRE(type->model);
-    CHECK(type->model->at_x == doctest::Approx(0.5f));
-    CHECK(type->model->at_z == doctest::Approx(1.5f));
-    CHECK(type->model->ground(1, 2) == std::pair{0, 1});
-}
+        const ObjectType* type = objects.type("lamppost");
+        REQUIRE(type);
+        REQUIRE(type->model);
+        CHECK(type->model->at_x == doctest::Approx(0.5f));
+        CHECK(type->model->at_z == doctest::Approx(1.5f));
+        CHECK(type->model->ground(1, 2) == std::pair{0, 1});
+    }
 
-TEST_CASE("objects: Route 104's stairs down to the beach") {
+    TEST_CASE("objects: Route 104's stairs down to the beach") {
     // data/layouts/Route104/map.bin: two flights in the cliff above the beach, each metatile
     // 0x0AF (the left end, with the cliff's shadow on it) then 0x0CF, at (16, 54) and (28, 70)
-    RomImage rom = rom_image();
-    Data d = Data::parse(bpee_json);
-    GridReader reader(d);
-    std::pair<int, int> id{-1, -1};
-    for (const auto& [k, name] : d.maps)
-        if (name == "ROUTE104") id = k;
-    auto g = reader.load(rom, id.first, id.second);
-    REQUIRE(g);
-    const ObjectMap& map = ObjectMap::of(d);
-    auto steps = of_type(map.find(*g, "ROUTE104"), "stairs");
-    REQUIRE(steps.size() == 4);
-    for (auto [x, y] : {std::pair{16, 54}, std::pair{17, 54}, std::pair{28, 70}, std::pair{29, 70}}) {
-        CAPTURE(x);
-        CHECK(std::count_if(steps.begin(), steps.end(), [&](auto& o) { return o.covers(x, y) && o.width == 1 && o.height == 1; }) == 1);
-    }
+        RomImage rom = rom_image();
+        Data d = Data::parse(bpee_json);
+        GridReader reader(d);
+        std::pair<int, int> id{-1, -1};
+        for (const auto& [k, name] : d.maps)
+            if (name == "ROUTE104") id = k;
+        auto g = reader.load(rom, id.first, id.second);
+        REQUIRE(g);
+        const ObjectMap& map = Game::of(d).objects;
+        auto steps = of_type(map.find(*g, "ROUTE104"), "stairs");
+        REQUIRE(steps.size() == 4);
+        for (auto [x, y] : {std::pair{16, 54}, std::pair{17, 54}, std::pair{28, 70}, std::pair{29, 70}}) {
+            CAPTURE(x);
+            CHECK(std::count_if(steps.begin(), steps.end(),
+                                [&](auto& o) { return o.covers(x, y) && o.width == 1 && o.height == 1; }) == 1);
+        }
     // people stand halfway up them
-    CHECK(map.type("stairs")->stand_height == doctest::Approx(0.5f));
-}
+        CHECK(map.type("stairs")->stand_height == doctest::Approx(0.5f));
+    }
 
-TEST_CASE("the Pokémon Center has its own room") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.cross(keys::Up, "ROUTE101");
-    play.cross(keys::Up, "OLDALE_TOWN");
-    play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
-    CHECK(host.grid().map_bounds() == Pos{14, 9});
-    CHECK(pos(host) == Pos{7, 8});   // warp 0, the right of the mat
-    CHECK(std::any_of(host.s().objects.begin(), host.s().objects.end(),
-                      [](auto& o) { return o.gfx == "NURSE" && o.x == 7 && o.y == 2; }));
-    CHECK(behavior_at(host.grid(), 6, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
-    CHECK(collision_at(host.grid(), 7, 3) == 1);   // the counter
-}
+    TEST_CASE("the Pokémon Center has its own room") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.cross(keys::Up, "ROUTE101");
+        play.cross(keys::Up, "OLDALE_TOWN");
+        play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
+        CHECK(host.grid().map_bounds() == Pos{14, 9});
+        CHECK(pos(host) == Pos{7, 8});   // warp 0, the right of the mat
+        CHECK(std::any_of(host.s().objects.begin(), host.s().objects.end(),
+                          [](auto& o) { return o.gfx == "NURSE" && o.x == 7 && o.y == 2; }));
+        CHECK(behavior_at(host.grid(), 6, 8) == host.data().behavior("MB_SOUTH_ARROW_WARP"));
+        CHECK(collision_at(host.grid(), 7, 3) == 1);   // the counter
+    }
 
-TEST_CASE("the PC's menus are read with their labels") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.cross(keys::Up, "ROUTE101");
-    play.cross(keys::Up, "OLDALE_TOWN");
-    play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
+    TEST_CASE("the PC's menus are read with their labels") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.cross(keys::Up, "ROUTE101");
+        play.cross(keys::Up, "OLDALE_TOWN");
+        play.warp(6, 16, keys::Up, "OLDALE_TOWN_POKEMON_CENTER_1F");
     // the PC is the counter tile with MB_PC (the layout's metatile)
-    std::optional<Pos> pc;
-    for (int y = 0; y < 9 && !pc; y++)
-        for (int x = 0; x < 14 && !pc; x++)
-            if (behavior_at(host.grid(), x, y) == host.data().behavior("MB_PC")) pc = Pos{x, y};
-    REQUIRE(pc);
-    play.walk_to(pc->first, pc->second + 1);
-    auto use = host.run_intent(Intent::interact_at(pc->first, pc->second));
-    REQUIRE(use->status == IntentStatus::Done);
-    auto text_until_menu = [&](const std::string& kind) {
-        host.run_intent(Intent::advance_text(true));
-        REQUIRE(host.run_until([&](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == kind; }, 300));
-        for (int i = 0; i < 10; i++) host.step();   // let the menu take input
-        return *host.s().menu;
-    };
-    auto check_window = [](const MenuInfo& m) {
-        CHECK(m.left >= 0);
-        CHECK(m.top >= 0);
-        CHECK(m.left + m.width <= 30);
-        CHECK(m.top + m.height <= 20);
-        CHECK(m.height == 2 * static_cast<int>(m.items.size()));   // a line is 2 tiles
-    };
-    std::string player = player_name(host);
+        std::optional<Pos> pc;
+        for (int y = 0; y < 9 && !pc; y++)
+            for (int x = 0; x < 14 && !pc; x++)
+                if (behavior_at(host.grid(), x, y) == host.data().behavior("MB_PC")) pc = Pos{x, y};
+        REQUIRE(pc);
+        play.walk_to(pc->first, pc->second + 1);
+        auto use = host.run_intent(Intent::interact_at(pc->first, pc->second));
+        REQUIRE(use->status == IntentStatus::Done);
+        auto text_until_menu = [&](const std::string& kind) {
+            host.run_intent(Intent::advance_text(true));
+            REQUIRE(host.run_until(
+                [&](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == kind; }, 300));
+            for (int i = 0; i < 10; i++) host.step();   // let the menu take input
+            return *host.s().menu;
+        };
+        auto check_window = [](const MenuInfo& m) {
+            CHECK(m.left >= 0);
+            CHECK(m.top >= 0);
+            CHECK(m.left + m.width <= 30);
+            CHECK(m.top + m.height <= 20);
+            CHECK(m.height == 2 * static_cast<int>(m.items.size()));   // a line is 2 tiles
+        };
+        std::string player = player_name(host);
 
     // "Which PC should be accessed?" (data/scripts/pc.inc), CreatePCMultichoice's list
-    auto which = text_until_menu("multichoice");
-    CHECK(which.items == std::vector<std::string>{"SOMEONE’S PC", player + "’s PC", "LOG OFF"});
-    CHECK(which.left == 1);   // CreateWindowFromRect(0, 0, ...): the inside starts a tile in
-    CHECK(which.top == 1);
-    REQUIRE(host.s().text);   // the question, though the menu put the player's PC's name in gStringVar4
-    CHECK(host.s().text->full == "Which PC should be accessed?");
-    check_window(which);
+        auto which = text_until_menu("multichoice");
+        CHECK(which.items == std::vector<std::string>{"SOMEONE’S PC", player + "’s PC", "LOG OFF"});
+        CHECK(which.left == 1);   // CreateWindowFromRect(0, 0, ...): the inside starts a tile in
+        CHECK(which.top == 1);
+        REQUIRE(host.s().text);   // the question, though the menu put the player's PC's name in gStringVar4
+        CHECK(host.s().text->full == "Which PC should be accessed?");
+        check_window(which);
 
     // the Pokémon Storage System: sMainMenuTexts, and the option under the cursor described
-    REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
-    auto storage = text_until_menu("pc_storage");
-    CHECK(storage.items ==
-          std::vector<std::string>{"WITHDRAW POKéMON", "DEPOSIT POKéMON", "MOVE POKéMON", "MOVE ITEMS", "SEE YA!"});
-    CHECK(storage.cursor == 0);
-    check_window(storage);
-    REQUIRE(host.s().text);
-    CHECK(host.s().text->full == "Move POKéMON stored in BOXES to\nyour party.");
-    CHECK(host.s().mode == Mode::Script);
-    for (int i = 0; i < 3; i++) host.step(keys::Down);
-    for (int i = 0; i < 10; i++) host.step(0);
-    CHECK(host.s().menu->cursor == 1);
-    CHECK(host.s().text->full == "Store POKéMON in your party in BOXES.");
+        REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
+        auto storage = text_until_menu("pc_storage");
+        CHECK(storage.items ==
+              std::vector<std::string>{"WITHDRAW POKéMON", "DEPOSIT POKéMON", "MOVE POKéMON", "MOVE ITEMS", "SEE YA!"});
+        CHECK(storage.cursor == 0);
+        check_window(storage);
+        REQUIRE(host.s().text);
+        CHECK(host.s().text->full == "Move POKéMON stored in BOXES to\nyour party.");
+        CHECK(host.s().mode == Mode::Script);
+        for (int i = 0; i < 3; i++) host.step(keys::Down);
+        for (int i = 0; i < 10; i++) host.step(0);
+        CHECK(host.s().menu->cursor == 1);
+        CHECK(host.s().text->full == "Store POKéMON in your party in BOXES.");
 
     // SEE YA! goes back to the PC list; the player's PC has its own menu, then item storage
-    REQUIRE(host.run_intent(Intent::choose(4))->status == IntentStatus::Done);
-    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "multichoice"; }, 300));
-    for (int i = 0; i < 10; i++) host.step();
-    REQUIRE(host.run_intent(Intent::choose(1))->status == IntentStatus::Done);
-    auto player_pc = text_until_menu("player_pc");
-    CHECK(player_pc.items == std::vector<std::string>{"ITEM STORAGE", "MAILBOX", "TURN OFF"});   // sPlayerPC_OptionOrder
-    check_window(player_pc);
-    REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
-    REQUIRE(host.run_until([](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "item_storage"; }, 300));
-    auto items = *host.s().menu;
-    CHECK(items.items == std::vector<std::string>{"WITHDRAW ITEM", "DEPOSIT ITEM", "TOSS ITEM", "CANCEL"});
-    check_window(items);
-    REQUIRE(host.s().text);
-    CHECK(host.s().text->full == "Take out items from the PC.");
-}
+        REQUIRE(host.run_intent(Intent::choose(4))->status == IntentStatus::Done);
+        REQUIRE(host.run_until(
+            [](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "multichoice"; }, 300));
+        for (int i = 0; i < 10; i++) host.step();
+        REQUIRE(host.run_intent(Intent::choose(1))->status == IntentStatus::Done);
+        auto player_pc = text_until_menu("player_pc");
+        CHECK(player_pc.items ==
+              std::vector<std::string>{"ITEM STORAGE", "MAILBOX", "TURN OFF"});   // sPlayerPC_OptionOrder
+        check_window(player_pc);
+        REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
+        REQUIRE(host.run_until(
+            [](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "item_storage"; }, 300));
+        auto items = *host.s().menu;
+        CHECK(items.items == std::vector<std::string>{"WITHDRAW ITEM", "DEPOSIT ITEM", "TOSS ITEM", "CANCEL"});
+        check_window(items);
+        REQUIRE(host.s().text);
+        CHECK(host.s().text->full == "Take out items from the PC.");
+    }
 
-TEST_CASE("the Mart has its own room") {
-    auto hp = open(State::RunningShoes);
-    auto& host = *hp;
-    RomPlay play(host);
-    play.cross(keys::Up, "ROUTE101");
-    play.cross(keys::Up, "OLDALE_TOWN");
-    play.warp(14, 6, keys::Up, "OLDALE_TOWN_MART");
-    CHECK(host.grid().map_bounds() == Pos{11, 8});
-    CHECK(pos(host) == Pos{3, 7});   // warp 0
-    CHECK(std::any_of(host.s().objects.begin(), host.s().objects.end(), [](auto& o) { return o.gfx == "MART_EMPLOYEE"; }));
-}
-
+    TEST_CASE("the Mart has its own room") {
+        auto hp = open(State::RunningShoes);
+        auto& host = *hp;
+        RomPlay play(host);
+        play.cross(keys::Up, "ROUTE101");
+        play.cross(keys::Up, "OLDALE_TOWN");
+        play.warp(14, 6, keys::Up, "OLDALE_TOWN_MART");
+        CHECK(host.grid().map_bounds() == Pos{11, 8});
+        CHECK(pos(host) == Pos{3, 7});   // warp 0
+        CHECK(std::any_of(host.s().objects.begin(), host.s().objects.end(),
+                          [](auto& o) { return o.gfx == "MART_EMPLOYEE"; }));
+    }
 }
 
 namespace {
@@ -1460,8 +1527,9 @@ namespace {
 /// personality ^ otId and in an order chosen by personality % 24; the attacks are the moves
 /// (include/pokemon.h, src/pokemon.c GetSubstruct).
 std::array<int, 4> party_moves(GameHost& host, int slot) {
-    static const char* orders[24] = {"GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
-                                     "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG", "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"};
+    static const char* orders[24] = {"GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME",
+                                     "AEGM", "AEMG", "AMGE", "AMEG", "EGAM", "EGMA", "EAGM", "EAMG",
+                                     "EMGA", "EMAG", "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"};
     auto& c = host.core();
     uint32_t m = host.data().symbol("gPlayerParty") + static_cast<uint32_t>(slot * 100);
     uint32_t pid = c.u32(m), key = pid ^ c.u32(m + 4);
@@ -1473,8 +1541,9 @@ std::array<int, 4> party_moves(GameHost& host, int slot) {
 
 /// The species of the Pokémon in a party slot: the first u16 of its growth substruct.
 int party_species(GameHost& host, int slot) {
-    static const char* orders[24] = {"GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME", "AEGM", "AEMG", "AMGE", "AMEG",
-                                     "EGAM", "EGMA", "EAGM", "EAMG", "EMGA", "EMAG", "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"};
+    static const char* orders[24] = {"GAEM", "GAME", "GEAM", "GEMA", "GMAE", "GMEA", "AGEM", "AGME",
+                                     "AEGM", "AEMG", "AMGE", "AMEG", "EGAM", "EGMA", "EAGM", "EAMG",
+                                     "EMGA", "EMAG", "MGAE", "MGEA", "MAGE", "MAEG", "MEGA", "MEAG"};
     auto& c = host.core();
     uint32_t m = host.data().symbol("gPlayerParty") + static_cast<uint32_t>(slot * 100);
     uint32_t pid = c.u32(m), key = pid ^ c.u32(m + 4);
@@ -1588,7 +1657,8 @@ TEST_CASE("flying takes off on a bird and lands with it") {
     CHECK(std::any_of(in.begin(), in.end(), [](auto& s) {
         return s->fly->rider && std::abs(s->fly->bird_x) < 0.01 && std::abs(s->fly->bird_y) < 0.01;
     }));
-    CHECK(std::any_of(in.begin(), in.end(), [](auto& s) { return s->fly->step == "bird_return_to_ball" && s->fly->bird; }));
+    CHECK(std::any_of(in.begin(), in.end(),
+                      [](auto& s) { return s->fly->step == "bird_return_to_ball" && s->fly->bird; }));
     CHECK_FALSE(in.back()->fly->bird);
 
     // before the bird, the banner shows the Pokémon that knows FLY (FldEff_FieldMoveShowMon;
@@ -1605,11 +1675,9 @@ TEST_CASE("flying takes off on a bird and lands with it") {
     REQUIRE(banners.size() > 10);
     CHECK(banners.front().left == 240 - 16);
     CHECK(banners.front().right == 240);
-    CHECK(std::any_of(banners.begin(), banners.end(), [](auto& b) {
-        return b.left == 0 && b.right == 240 && b.top == 40 && b.bottom == 120;
-    }));
+    CHECK(std::any_of(banners.begin(), banners.end(),
+                      [](auto& b) { return b.left == 0 && b.right == 240 && b.top == 40 && b.bottom == 120; }));
     CHECK(banners.back().bottom - banners.back().top < 80);
     CHECK(banners.front().species == party_species(host, slot));
     CHECK(std::all_of(banners.begin(), banners.end(), [&](auto& b) { return b.species == banners.front().species; }));
 }
-

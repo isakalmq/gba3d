@@ -5,6 +5,7 @@ and each tileset's metatile attributes (src/data/tilesets/headers.h, metatiles.h
 Gives the same StaticMap the map viewer reads from a ROM, and the same classify(), so
 heights.RoleTable.grid() takes either. Tilesets are named by their symbol (gTileset_General).
 """
+
 from __future__ import annotations
 
 import json
@@ -35,9 +36,12 @@ class DecompMaps:
     def __init__(self, root: Path, game: R.GameData | None = None):
         self.root = Path(root)
         game = game or R.GameData()
-        self._layouts = {l["id"]: l for l in json.loads((self.root / "data/layouts/layouts.json").read_text())["layouts"]
-                         if "blockdata_filepath" in l}
-        self._maps: dict[str, str] = {}        # map name (ROUTE104) -> layout id
+        self._layouts = {
+            l["id"]: l
+            for l in json.loads((self.root / "data/layouts/layouts.json").read_text())["layouts"]
+            if "blockdata_filepath" in l
+        }
+        self._maps: dict[str, str] = {}  # map name (ROUTE104) -> layout id
         for p in sorted((self.root / "data/maps").glob("*/map.json")):
             m = json.loads(p.read_text())
             self._maps[m["id"].removeprefix("MAP_")] = m["layout"]
@@ -48,11 +52,17 @@ class DecompMaps:
 
     def _tileset_attributes(self) -> dict[str, Path]:
         src = self.root / "src/data/tilesets"
-        files = dict(re.findall(r'const u16 (gMetatileAttributes_\w+)\[\] = INCBIN_U16\("([^"]+)"\)',
-                                (src / "metatiles.h").read_text()))
+        files = dict(
+            re.findall(
+                r'const u16 (gMetatileAttributes_\w+)\[\] = INCBIN_U16\("([^"]+)"\)', (src / "metatiles.h").read_text()
+            )
+        )
         out = {}
-        for ts, attrs in re.findall(r"const struct Tileset (gTileset_\w+) =\s*\{.*?\.metatileAttributes = (\w+)",
-                                    (src / "headers.h").read_text(), re.S):
+        for ts, attrs in re.findall(
+            r"const struct Tileset (gTileset_\w+) =\s*\{.*?\.metatileAttributes = (\w+)",
+            (src / "headers.h").read_text(),
+            re.S,
+        ):
             if attrs in files:
                 out[ts] = self.root / files[attrs]
         return out
@@ -71,7 +81,7 @@ class DecompMaps:
         lay = self._layouts[self._maps[name]]
         w, h = lay["width"], lay["height"]
         raw = (self.root / lay["blockdata_filepath"]).read_bytes()
-        blocks = list(struct.unpack(f"<{w * h}H", raw[:w * h * 2]))
+        blocks = list(struct.unpack(f"<{w * h}H", raw[: w * h * 2]))
         pri, sec = self._attributes(lay["primary_tileset"]), self._attributes(lay["secondary_tileset"])
 
         def behavior(b: int) -> int:
@@ -79,8 +89,20 @@ class DecompMaps:
             table, i = (pri, mid) if mid < R.METATILES_IN_PRIMARY else (sec, mid - R.METATILES_IN_PRIMARY)
             return table[i] & 0xFF if i < len(table) else 0
 
-        return R.StaticMap(0, 0, name, "", 0, 0, w, h, blocks, [behavior(b) for b in blocks],
-                           self._index.get(lay["primary_tileset"], 0), self._index.get(lay["secondary_tileset"], 0))
+        return R.StaticMap(
+            0,
+            0,
+            name,
+            "",
+            0,
+            0,
+            w,
+            h,
+            blocks,
+            [behavior(b) for b in blocks],
+            self._index.get(lay["primary_tileset"], 0),
+            self._index.get(lay["secondary_tileset"], 0),
+        )
 
     def classify(self, m: R.StaticMap, x: int, y: int) -> int:
-        return R.RomMaps.classify(self, m, x, y)    # only uses self.data
+        return R.RomMaps.classify(self, m, x, y)  # only uses self.data
