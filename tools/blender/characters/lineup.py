@@ -16,14 +16,14 @@ import bpy
 import _cycles
 
 
-argv = sys.argv[sys.argv.index("--") + 1:]
+argv = sys.argv[sys.argv.index("--") + 1 :]
 
 
 def opt(name, default=None):
     if name in argv:
         i = argv.index(name)
         v = argv[i + 1]
-        del argv[i:i + 2]
+        del argv[i : i + 2]
         return v
     return default
 
@@ -75,11 +75,11 @@ for path in files:
             if base.is_linked:
                 scale = nt.nodes.new("ShaderNodeVectorMath")
                 scale.operation = "SCALE"
-                scale.inputs["Scale"].default_value = 1/exposure
+                scale.inputs["Scale"].default_value = 1 / exposure
                 nt.links.new(base.links[0].from_socket, scale.inputs[0])
                 nt.links.new(scale.outputs[0], base)
             else:
-                base.default_value = (*(c/exposure for c in base.default_value[:3]), 1)
+                base.default_value = (*(c / exposure for c in base.default_value[:3]), 1)
     # face expression
     e = EXPRS.get(name, EXPR)
     for m in body.data.materials:
@@ -100,7 +100,7 @@ for path in files:
     h = max(zs) - min(zs)
     k = HEIGHTS.get(name, 1.5) / h
     root.scale = (k * root.scale[0], k * root.scale[1], k * root.scale[2])
-    root.location = (x, 0, -min(zs)*k)
+    root.location = (x, 0, -min(zs) * k)
     root.rotation_mode = "XYZ"
     root.rotation_euler.z += YAW
     x += gap
@@ -110,7 +110,9 @@ bpy.ops.mesh.primitive_plane_add(size=200, location=(0, 0, 0))
 g = bpy.context.object
 gm = bpy.data.materials.new("ground")
 gm.use_nodes = True
-gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (0.72, 0.72, 0.72, 1) if STUDIO else (0.17, 0.55, 0.38, 1)
+gm.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (
+    (0.72, 0.72, 0.72, 1) if STUDIO else (0.17, 0.55, 0.38, 1)
+)
 gm.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 1
 g.data.materials.append(gm)
 
@@ -120,9 +122,11 @@ sun.rotation_euler = (math.radians(40), 0, math.radians(-25))
 scene.collection.objects.link(sun)
 world = bpy.data.worlds.new("w")
 world.use_nodes = True
-world.node_tree.nodes["Background"].inputs["Color"].default_value = (0.8, 0.8, 0.8, 1) if STUDIO else (0.75, 0.85, 1.0, 1)
+world.node_tree.nodes["Background"].inputs["Color"].default_value = (
+    (0.8, 0.8, 0.8, 1) if STUDIO else (0.75, 0.85, 1.0, 1)
+)
 world.node_tree.nodes["Background"].inputs["Strength"].default_value = 0.49 if STUDIO else 0.9
-if STUDIO:   # soft key light from the front left, like a product shot
+if STUDIO:  # soft key light from the front left, like a product shot
     sun.data.energy = 2.0
     sun.data.angle = math.radians(42)
     sun.rotation_euler = (math.radians(56), 0, math.radians(-24))
@@ -138,7 +142,7 @@ tallest = max(HEIGHTS.values(), default=1.5)
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 cam.data.type = "ORTHO"
-if VIEW == "game":   # roughly World3D's angle: from the south, looking down
+if VIEW == "game":  # roughly World3D's angle: from the south, looking down
     pitch = math.radians(30)
 else:
     pitch = math.radians(78)

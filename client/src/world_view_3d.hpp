@@ -142,8 +142,8 @@ private:
     godot::Node* terrain_node_ = nullptr;
     /// Tiles (map coordinates) where people stand above the ground (ObjectType::stand_height)
     std::map<std::pair<int, int>, float> stand_heights_;
-    std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
-    const emerald::Game* game_ = nullptr;           // the game of the grid last built (rebuild)
+    std::optional<emerald::MapGrid> static_grid_; // the map show_map was given
+    const emerald::Game* game_ = nullptr; // the game of the grid last built (rebuild)
     /// Where map coordinates (0, 0) of the map built last (built_map_: group, num) lie in a
     /// world that carries on across connections; props are seeded in world coordinates.
     std::pair<int, int> origin_{0, 0};
@@ -151,14 +151,14 @@ private:
     std::string built_map_name_;
     /// Where height 0 of the built map's heights lies in that world, in world units.
     float origin_height_ = 0;
-    godot::Ref<godot::ShaderMaterial> terrain_material_;   // the terrain's (assets/terrain)
+    godot::Ref<godot::ShaderMaterial> terrain_material_; // the terrain's (assets/terrain)
     /// The ground's look for models standing in it (assets/terrain/ground.gdshader), and
     /// the ground colours it reads, one texel per quarter tile of the terrain's region.
     godot::Ref<godot::ShaderMaterial> ground_material_;
     godot::Ref<godot::ImageTexture> ground_texture_;
     /// MultiMesh props share a painted copy, with ground surfaces using the terrain shader.
     godot::Ref<godot::Mesh> painted(const std::string& name, const godot::Ref<godot::Mesh>& mesh);
-    std::map<std::string, godot::Ref<godot::Mesh>> painted_[2];  // without / with terrain coverage
+    std::map<std::string, godot::Ref<godot::Mesh>> painted_[2]; // without / with terrain coverage
     std::string player_animation_;
     godot::Node3D* bird_ = nullptr;
     godot::Vector3 bird_last_;
@@ -169,4 +169,4 @@ private:
     std::map<std::string, godot::Ref<godot::PackedScene>> scenes_;
 };
 
-}  // namespace gba3d
+} // namespace gba3d

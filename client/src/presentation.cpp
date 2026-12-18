@@ -99,7 +99,10 @@ void Presentation::sync(const Snapshot& s, bool snap) {
                 bool running = o.is_player && s.player && s.player->running && !s.player->surfing;
                 // how long the game takes over the step (16 walking, 8 running, 4 at a Mach
                 // Bike's top speed...), or the walk's or run's when it doesn't say
-                t.duration = t.jump ? gen3::JumpFrames : o.step_frames > 0 ? o.step_frames : running ? gen3::RunFrames : gen3::WalkFrames;
+                t.duration = t.jump              ? gen3::JumpFrames
+                             : o.step_frames > 0 ? o.step_frames
+                             : running           ? gen3::RunFrames
+                                                 : gen3::WalkFrames;
             }
         }
     }
@@ -109,4 +112,4 @@ void Presentation::sync(const Snapshot& s, bool snap) {
         if (auto it = tracks_.find(s.player->object_slot); it != tracks_.end()) player_ = &it->second;
 }
 
-}  // namespace gba3d
+} // namespace gba3d

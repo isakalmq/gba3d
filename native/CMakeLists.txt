@@ -13,7 +13,7 @@ option(GBA3D_WERROR "Treat warnings in gba3d's own code as errors" OFF)
 option(GBA3D_SANITIZE "Build the bridge and its tests with ASan and UBSan" OFF)
 # Our own targets' warnings (not godot-cpp's or mGBA's): call on each of them.
 function(gba3d_warnings target)
-    target_compile_options(${target} PRIVATE -Wall -Wextra ${ARGN})
+    target_compile_options(${target} PRIVATE -Wall -Wextra -Wshadow ${ARGN})
     if(GBA3D_WERROR)
         target_compile_options(${target} PRIVATE -Werror)
     endif()

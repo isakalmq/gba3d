@@ -36,7 +36,8 @@ struct GameLoader {
         std::unique_ptr<Game> g(new Game());
         g->code = f.code;
         g->data = Data::parse(f.data);
-        if (g->data.game_code != g->code) throw std::runtime_error("the data for " + g->code + " says it is " + g->data.game_code);
+        if (g->data.game_code != g->code)
+            throw std::runtime_error("the data for " + g->code + " says it is " + g->data.game_code);
         g->data.game = g.get();
         g->tiles = Tiles::parse(f.tiles, g->data);
         g->objects = ObjectMap::parse(object_types_json, f.objects, g->tiles.metatiles_in_primary);

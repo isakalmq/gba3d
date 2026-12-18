@@ -1,6 +1,7 @@
 """Metatile graphics from a pokeemerald checkout: each metatile as 16x16 RGB pixels, drawn as
 the game draws it (bottom layer, then the top layer over it; colour 0 is transparent on top).
 Needs Pillow. Tilesets are named by symbol (gTileset_General)."""
+
 from __future__ import annotations
 
 import re
@@ -12,7 +13,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))
 from rom import METATILES_IN_PRIMARY  # noqa: E402  (the game's tile table)
 
-TILES_IN_PRIMARY = 512   # 8x8 tiles a primary tileset holds (NUM_TILES_IN_PRIMARY)
+TILES_IN_PRIMARY = 512  # 8x8 tiles a primary tileset holds (NUM_TILES_IN_PRIMARY)
 
 
 class TileGraphics:
@@ -22,12 +23,16 @@ class TileGraphics:
         pattern = r'const u32 (gTilesetTiles_\w+)\[\] = INC\w+\("([^"]+)"'
         self._graphics = dict(re.findall(pattern, (src / "graphics.h").read_text()))
         self._graphics.update(re.findall(pattern, (self.root / "src/graphics.c").read_text()))
-        self._metatiles = dict(re.findall(r'const u16 (gMetatiles_\w+)\[\] = INCBIN_U16\("([^"]+)"\)',
-                                          (src / "metatiles.h").read_text()))
+        self._metatiles = dict(
+            re.findall(r'const u16 (gMetatiles_\w+)\[\] = INCBIN_U16\("([^"]+)"\)', (src / "metatiles.h").read_text())
+        )
         self._headers, self._secondary = {}, set()
         for name, secondary, tiles, metas in re.findall(
-                r"const struct Tileset (gTileset_\w+) =\s*\{.*?\.isSecondary = (\w+),.*?\.tiles = (\w+),"
-                r".*?\.metatiles = (\w+),", (src / "headers.h").read_text(), re.S):
+            r"const struct Tileset (gTileset_\w+) =\s*\{.*?\.isSecondary = (\w+),.*?\.tiles = (\w+),"
+            r".*?\.metatiles = (\w+),",
+            (src / "headers.h").read_text(),
+            re.S,
+        ):
             self._headers[name] = (tiles, metas)
             if secondary == "TRUE":
                 self._secondary.add(name)
@@ -41,12 +46,15 @@ class TileGraphics:
     @lru_cache(maxsize=None)
     def _load(self, tileset: str):
         from PIL import Image
+
         tiles_sym, metas_sym = self._headers[tileset]
         folder = (self.root / self._metatiles[metas_sym]).parent
         img = Image.open(self.root / self._graphics[tiles_sym])
         px, cols = img.load(), img.width // 8
-        tiles = [[[px[t % cols * 8 + x, t // cols * 8 + y] for x in range(8)] for y in range(8)]
-                 for t in range(cols * (img.height // 8))]
+        tiles = [
+            [[px[t % cols * 8 + x, t // cols * 8 + y] for x in range(8)] for y in range(8)]
+            for t in range(cols * (img.height // 8))
+        ]
         palettes = []
         for i in range(16):
             lines = (folder / "palettes" / f"{i:02d}.pal").read_text().split("\n")[3:19]
@@ -70,8 +78,11 @@ class TileGraphics:
                     continue
                 e = metas[k]
                 t, hf, vf, pal = e & 0x3FF, e >> 10 & 1, e >> 11 & 1, pals[e >> 12]
-                tile = p_tiles[t] if t < TILES_IN_PRIMARY else (s_tiles[t - TILES_IN_PRIMARY]
-                                                                  if t - TILES_IN_PRIMARY < len(s_tiles) else None)
+                tile = (
+                    p_tiles[t]
+                    if t < TILES_IN_PRIMARY
+                    else (s_tiles[t - TILES_IN_PRIMARY] if t - TILES_IN_PRIMARY < len(s_tiles) else None)
+                )
                 if tile is None:
                     continue
                 for y in range(8):

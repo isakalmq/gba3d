@@ -22,7 +22,8 @@ const Colour Ground{0.45f, 0.62f, 0.38f}, BorderGround{0.3f, 0.45f, 0.26f};
 
 // props of the kits: our overworld models (tools/blender/overworld) and, for grass, the Kenney
 // Nature Kit (CC0, see assets/kenney_nature/License.txt). Names are paths under assets/.
-const char *GrassTuft = "kenney_nature/grass", *TallGrass = "kenney_nature/grass_large", *TallGrassBush = "kenney_nature/plant_bush";
+const char *GrassTuft = "kenney_nature/grass", *TallGrass = "kenney_nature/grass_large",
+           *TallGrassBush = "kenney_nature/plant_bush";
 
 /// The boxes of the view's own, made by every plan in this order (WorldView3D has their meshes).
 const char* const Boxes[] = {"floor", "floor_dark", "wall", "water", "door", "cliff", "blocked", "identified"};
@@ -107,7 +108,10 @@ float GroundHeights::at(const MapGrid& grid, int x, int y) const {
 }
 
 GroundShade::GroundShade(int x_, int z_, int width_tiles, int depth_tiles)
-    : x(x_), z(z_), width(width_tiles * Samples), depth(depth_tiles * Samples),
+    : x(x_),
+      z(z_),
+      width(width_tiles * Samples),
+      depth(depth_tiles * Samples),
       shade(static_cast<size_t>(width) * static_cast<size_t>(depth), 0) {}
 
 void GroundShade::stamp(float cx, float cz, float half_x, float half_z, float reach) {
@@ -131,7 +135,8 @@ void GroundShade::stamp(float cx, float cz, float half_x, float half_z, float re
 
 float tile_hash(int x, int y, int salt) {
     // unsigned, so the products wrap (as the C# client's unchecked ints did)
-    uint32_t h = static_cast<uint32_t>(x) * 73856093u ^ static_cast<uint32_t>(y) * 19349663u ^ static_cast<uint32_t>(salt) * 83492791u;
+    uint32_t h = static_cast<uint32_t>(x) * 73856093u ^ static_cast<uint32_t>(y) * 19349663u ^
+                 static_cast<uint32_t>(salt) * 83492791u;
     h ^= h >> 13;
     h *= 0x5bd1e995;
     h ^= h >> 15;
@@ -212,7 +217,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
         tin.origin[1] = origin.height;
         tin.origin[2] = static_cast<float>(origin.y);
     }
-    auto terrain_tile = [&](int x, int y) -> TerrainTile& { return tin.tiles[static_cast<size_t>(y - y0) * tin.width + (x - x0)]; };
+    auto terrain_tile = [&](int x, int y) -> TerrainTile& {
+        return tin.tiles[static_cast<size_t>(y - y0) * tin.width + (x - x0)];
+    };
     auto grass_tuft = [&](int x, int y, float cx, float h, float cz) {
         float px = cx + (wh(x, y, 8) - 0.5f) * 0.6f, pz = cz + (wh(x, y, 9) - 0.5f) * 0.6f;
         prop(GrassTuft, Xform::place(px, h, pz, wh(x, y, 11) * Tau, 1.4f));
@@ -270,12 +277,13 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 if (!modelled && t.kind == K::Free && !t.sea_level) {
                     for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
                         if (!defined_at(x + dx, y + dy) || !defined_at(x - dx, y - dy)) continue;
-                        if (!d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset))) continue;
+                        if (!d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset)))
+                            continue;
                         if (std::max(h, ground_of(x - dx, y - dy)) >= ground_of(x + dx, y + dy) + HalfStep)
                             surface = Surface::Cliff;
                     }
                 }
-                if (modelled || t.kind == K::Free || t.sea_level) continue;   // dressed below, or terrain
+                if (modelled || t.kind == K::Free || t.sea_level) continue; // dressed below, or terrain
                 if (cls == TileClass::Door) at("door").push_back(translate(cx, h + 0.5f, cz + 0.4f));
                 else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) grass_tuft(x, y, cx, h, cz);
                 continue;
@@ -289,13 +297,14 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             if (h - low > 0.01f) at("cliff").push_back(translate(cx, (h + low) / 2 - 0.2f, cz).scaled(1, h - low, 1));
             if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
                 at("water").push_back(translate(cx, h - 0.05f, cz));
-                continue;   // a rock standing in it is dressed below
+                continue; // a rock standing in it is dressed below
             }
             at(inside ? "floor" : "floor_dark").push_back(translate(cx, h - 0.1f, cz));
-            if (modelled) continue;   // dressed below
+            if (modelled) continue; // dressed below
             if (cls == TileClass::Door) at("door").push_back(translate(cx, h + 0.5f, cz + 0.4f));
             else if (blocked) at("wall").push_back(translate(cx, h + 0.6f, cz));
-            else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) grass_tuft(x, y, cx, h, cz);   // a little greenery
+            else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f)
+                grass_tuft(x, y, cx, h, cz); // a little greenery
         }
 
     // the water's style per cell: filtered independently of distance. Blue counts water only,
@@ -307,7 +316,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.behavior_at(x, y);
                 auto surface = surfaces[static_cast<size_t>(y) * grid.width + x];
-                if (!grid.defined(x, y) || surface == Surface::Cliff || (surface == Surface::Default && !d.surfable.contains(beh))) continue;
+                if (!grid.defined(x, y) || surface == Surface::Cliff ||
+                    (surface == Surface::Default && !d.surfable.contains(beh)))
+                    continue;
                 TileClass cls = tiles.of_behavior(beh);
                 size_t i = 3 * (static_cast<size_t>(y) * grid.width + x);
                 plan.water_styles[i] = cls == TileClass::Pond ? 255 : 0;
@@ -327,7 +338,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             std::vector<int> classes(static_cast<size_t>(qw) * qh);
             for (int qy = 0; qy < qh; qy++)
                 for (int qx = 0; qx < qw; qx++)
-                    classes[static_cast<size_t>(qy) * qw + qx] = heights.ground_class_at(heights_map, 2 * x0 + qx, 2 * y0 + qy).value_or(-1);
+                    classes[static_cast<size_t>(qy) * qw + qx] =
+                        heights.ground_class_at(heights_map, 2 * x0 + qx, 2 * y0 + qy).value_or(-1);
             fill_ground(classes, qw, qh, heights.ground_classes);
             tin.ground.resize(classes.size());
             plan.ground_rgb.resize(classes.size() * 3);
@@ -349,7 +361,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     plan.ground_coverage[2 * i + 1] = byte(look.sand);
                 }
         }
-        if (previous && previous->terrain_mesh && previous->terrain_input == tin) plan.terrain_mesh = previous->terrain_mesh;
+        if (previous && previous->terrain_mesh && previous->terrain_input == tin)
+            plan.terrain_mesh = previous->terrain_mesh;
         else plan.terrain_mesh = std::make_shared<const TerrainMesh>(build_terrain(tin));
         waterlines = plan.terrain_mesh->waterlines;
     }
@@ -366,7 +379,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 key.push_back(grid.defined(x, y) ? static_cast<uint8_t>(1 + (surface << 1 | water)) : 0);
             }
         // the waterlines come from the terrain mesh: the same mesh, the same lines
-        if (previous && previous->water && previous->shore_input == key && previous->terrain_mesh == plan.terrain_mesh) {
+        if (previous && previous->water && previous->shore_input == key &&
+            previous->terrain_mesh == plan.terrain_mesh) {
             plan.shore_width = previous->shore_width;
             plan.shore_height = previous->shore_height;
             plan.shore = previous->shore;
@@ -406,7 +420,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             } else {
                 // Exclude the roof row behind a house. Its origin is centred
                 // between the back and the door, near the south edge.
-                plan.shade.stamp(px, pz, std::max(0.f, o.width * 0.5f - 0.17f), std::max(0.f, o.height - m.at_z - 0.17f), 0.73f);
+                plan.shade.stamp(px, pz, std::max(0.f, o.width * 0.5f - 0.17f),
+                                 std::max(0.f, o.height - m.at_z - 0.17f), 0.73f);
             }
         }
         Xform xf = Xform::place(px, fh, pz, turn, scale);
@@ -422,9 +437,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     int turns;
                 };
                 static constexpr Piece pieces[] = {
-                    {"single", 0}, {"end", 0}, {"end", 1}, {"corner", 0},
-                    {"end", 2}, {"straight", 0}, {"corner", 1}, {"tee", 0},
-                    {"end", 3}, {"corner", 3}, {"straight", 1}, {"tee", 3},
+                    {"single", 0}, {"end", 0}, {"end", 1}, {"corner", 0}, {"end", 2},      {"straight", 0},
+                    {"corner", 1}, {"tee", 0}, {"end", 3}, {"corner", 3}, {"straight", 1}, {"tee", 3},
                     {"corner", 2}, {"tee", 2}, {"tee", 1}, {"cross", 0},
                 };
                 auto [mesh, turns] = pieces[o.connections];
@@ -457,4 +471,4 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     return plan;
 }
 
-}  // namespace gba3d
+} // namespace gba3d

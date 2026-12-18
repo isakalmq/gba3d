@@ -202,17 +202,13 @@ void RomLauncher::pick_in_page(const char* kind) {
 }
 
 void RomLauncher::open_dialog() {
-    if (dialog_)
-        dialog_->popup_file_dialog();
-    else
-        pick_in_page("rom");
+    if (dialog_) dialog_->popup_file_dialog();
+    else pick_in_page("rom");
 }
 
 void RomLauncher::open_save_dialog() {
-    if (save_dialog_)
-        save_dialog_->popup_file_dialog();
-    else
-        pick_in_page("save");
+    if (save_dialog_) save_dialog_->popup_file_dialog();
+    else pick_in_page("save");
 }
 
 void RomLauncher::on_file_selected(const String& path) {
@@ -235,10 +231,8 @@ void RomLauncher::on_js_status(const Array& args) {
 void RomLauncher::on_js_file(const Array& args) {
     if (args.size() < 3) return;
     PackedByteArray bytes = Marshalls::get_singleton()->base64_to_raw(args[2]);
-    if (String(args[0]) == "save")
-        use_save(bytes, args[1]);
-    else
-        use_rom(bytes, args[1]);
+    if (String(args[0]) == "save") use_save(bytes, args[1]);
+    else use_rom(bytes, args[1]);
 }
 
 void RomLauncher::on_files_dropped(const PackedStringArray& files) {
@@ -246,10 +240,8 @@ void RomLauncher::on_files_dropped(const PackedStringArray& files) {
     // A save and a ROM may be dropped together: take the save first, so the ROM starts with it.
     String rom;
     for (const String& file : files) {
-        if (is_save_name(file))
-            use_save(FileAccess::get_file_as_bytes(file), file.get_file());
-        else if (rom.is_empty())
-            rom = file;
+        if (is_save_name(file)) use_save(FileAccess::get_file_as_bytes(file), file.get_file());
+        else if (rom.is_empty()) rom = file;
     }
     if (!rom.is_empty()) use_rom(FileAccess::get_file_as_bytes(rom), rom.get_file());
 }
@@ -258,9 +250,8 @@ void RomLauncher::use_save(const PackedByteArray& bytes, const String& name) {
     if (started_) return;
     std::string file = name.utf8().get_data();
     if (!plausible_save_size(bytes.size())) {
-        status_->set_text(String::utf8(("\"" + file + "\" is not a GBA save file (" + std::to_string(bytes.size()) +
-                                        " bytes).")
-                                           .c_str()));
+        status_->set_text(String::utf8(
+            ("\"" + file + "\" is not a GBA save file (" + std::to_string(bytes.size()) + " bytes).").c_str()));
         return;
     }
     pending_save_ = bytes;
@@ -311,8 +302,8 @@ void RomLauncher::use_rom(const PackedByteArray& bytes, const String& name) {
     // Checked here so the player hears before the game starts (the host would refuse it too).
     std::string code = bytes.size() >= 0xB0 ? std::string(reinterpret_cast<const char*>(bytes.ptr()) + 0xAC, 4) : "";
     if (!emerald::Game::find(code)) {
-        status_->set_text(String::utf8(("\"" + std::string(name.utf8().get_data()) + "\" is not a ROM gba3d can play: " +
-                                        GameSession::unsupported_game(code) + ".")
+        status_->set_text(String::utf8(("\"" + std::string(name.utf8().get_data()) +
+                                        "\" is not a ROM gba3d can play: " + GameSession::unsupported_game(code) + ".")
                                            .c_str()));
         return;
     }

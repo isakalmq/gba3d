@@ -28,41 +28,43 @@ import kit  # noqa: E402
 kit.reset()
 
 # -- dimensions --------------------------------------------------------------------------
-POST_X = 0.61           # frame posts (tube centres) at x = +-POST_X
+POST_X = 0.61  # frame posts (tube centres) at x = +-POST_X
 TUBE_R = 0.034
 HEAD_Y, FOOT_Y = 0.95, -0.95
 HEAD_TOP, FOOT_TOP = 1.00, 0.66
-HOOP_R = 0.15           # corner radius of the hoops
-RAIL_Z = 0.265          # height of the bars that carry the mattress
+HOOP_R = 0.15  # corner radius of the hoops
+RAIL_Z = 0.265  # height of the bars that carry the mattress
 
-MAT_X, MAT_Y0, MAT_Y1 = 0.50, -0.82, 0.90      # mattress half width, foot and head ends
-MAT_Z0, MAT_Z1, MAT_R = 0.28, 0.48, 0.06       # bottom, top, edge radius
+MAT_X, MAT_Y0, MAT_Y1 = 0.50, -0.82, 0.90  # mattress half width, foot and head ends
+MAT_Z0, MAT_Z1, MAT_R = 0.28, 0.48, 0.06  # bottom, top, edge radius
 
-DUVET_T = 0.06                        # duvet thickness
-FLAT_W = MAT_X - MAT_R                # half width of the flat top
-DRAPE_R = MAT_R + DUVET_T             # radius the duvet bends with over the mattress edge
-DUVET_Z = MAT_Z1 + DUVET_T            # top of the duvet
-FOOT_FLAT = MAT_Y0 + MAT_R            # where the duvet starts to bend down at the foot
-FOLD_Y = 0.40                         # the turned-back top edge
-RETURN = 0.22                         # how far the turned-back band reaches down the bed
-HANG = 0.20                           # how far the duvet hangs below the mattress edge
-HANG_BAND = 0.15                      # ... and the turned-back band
-CORNER_P = 6                          # foot corners: superellipse exponent (2 = round, hangs low)
-FLARE = 0.07                          # outward flare of the hanging part (per unit down)
+DUVET_T = 0.06  # duvet thickness
+FLAT_W = MAT_X - MAT_R  # half width of the flat top
+DRAPE_R = MAT_R + DUVET_T  # radius the duvet bends with over the mattress edge
+DUVET_Z = MAT_Z1 + DUVET_T  # top of the duvet
+FOOT_FLAT = MAT_Y0 + MAT_R  # where the duvet starts to bend down at the foot
+FOLD_Y = 0.40  # the turned-back top edge
+RETURN = 0.22  # how far the turned-back band reaches down the bed
+HANG = 0.20  # how far the duvet hangs below the mattress edge
+HANG_BAND = 0.15  # ... and the turned-back band
+CORNER_P = 6  # foot corners: superellipse exponent (2 = round, hangs low)
+FLARE = 0.07  # outward flare of the hanging part (per unit down)
 BEND = math.pi * DRAPE_R / 2
-REACH = BEND + HANG                   # cloth beyond the flat top, measured on the cloth
+REACH = BEND + HANG  # cloth beyond the flat top, measured on the cloth
 # the turned-back band, measured from the fold: a wide stripe, white, a narrow stripe
 STRIPES = ((0.0, 0.095), (0.137, 0.185))
-SIDE_FROM = 0.45 * BEND               # the lavender side starts this far round the edge
+SIDE_FROM = 0.45 * BEND  # the lavender side starts this far round the edge
 
 # -- materials ---------------------------------------------------------------------------
-COTTON = "bed_cotton.jpg"             # generated, tileable, grey: tinted per material
+COTTON = "bed_cotton.jpg"  # generated, tileable, grey: tinted per material
 # bed: Brendan's; bed_may: May's, the same bed with lavender stripes and piping on the
 # turned-back band (the sprite's #bda5e7) instead of the orange ones
-NAME, C = kit.variant({
-    "bed": dict(side="#e3d9f6", stripe="#ffc24a", piping="#a9cdf2", metal="#a2a5c3"),
-    "bed_may": dict(side="#e7def7", stripe="#bda5e7", piping="#bdbdf7", metal="#a2a5c3"),
-})
+NAME, C = kit.variant(
+    {
+        "bed": dict(side="#e3d9f6", stripe="#ffc24a", piping="#a9cdf2", metal="#a2a5c3"),
+        "bed_may": dict(side="#e7def7", stripe="#bda5e7", piping="#bdbdf7", metal="#a2a5c3"),
+    }
+)
 M = {
     "white": kit.material("duvet", tex=COTTON, tint="#fcfaff", rough=0.88, bump=1.6),
     "side": kit.material("duvet_side", tex=COTTON, tint=C["side"], rough=0.88, bump=1.6),
@@ -73,7 +75,7 @@ M = {
     "metal": kit.material("frame", base=C["metal"], rough=0.32),
     "rubber": kit.material("feet", base="#55556a", rough=0.75),
 }
-TEX_REPEAT = 0.45                     # the weave repeats every this many units of cloth
+TEX_REPEAT = 0.45  # the weave repeats every this many units of cloth
 
 
 # -- the duvet: a sheet of cloth laid over the mattress -----------------------------------
@@ -121,7 +123,7 @@ def past_edge(u, t):
     if dx > 0 and dy > 0:
         # a foot corner: a superellipse rather than a circle, so the corner hangs only a
         # little lower than the sides instead of dropping like a cone
-        d = (dx ** CORNER_P + dy ** CORNER_P) ** (1 / CORNER_P)
+        d = (dx**CORNER_P + dy**CORNER_P) ** (1 / CORNER_P)
         n = math.hypot(dx, dy)
         return d, sx * dx / n, -dy / n
     if dy > 0:
@@ -141,7 +143,7 @@ def cloth_point(u, t):
     out, down = bend(d, r)
     x, y, z = sx * ax + ox * out, y0 + oy * out, top - down
     below = max(0.0, d - math.pi * r / 2)
-    if below > 0:                                   # soft vertical folds in the hanging part
+    if below > 0:  # soft vertical folds in the hanging part
         q = 2 * math.pi * (x + y)
         w = (below / HANG) * (0.010 * math.sin(q / 0.24 + 0.7) + 0.005 * math.sin(q / 0.11 + 2.1))
         x, y = x + ox * w, y + oy * w
@@ -215,18 +217,27 @@ def merged(*lists):
 beyond = merged(ramp(0, BEND, 7)[1:], ramp(BEND, REACH, 6)[1:], [SIDE_FROM])
 us = [-(FLAT_W + d) for d in reversed(beyond)] + ramp(-FLAT_W, FLAT_W, 14) + [FLAT_W + d for d in beyond]
 duvet = cloth("duvet", us, [-d for d in reversed(beyond)] + ramp(0, LEN_FLAT, 16))
-band = cloth("duvet_fold", us, merged(ramp(LEN_FLAT, ROLL_END, 8),
-                                      [ROLL_END + s for s in ramp(0, RETURN, 9)],
-                                      [ROLL_END + v for st in STRIPES for v in st]), flip=True)
+band = cloth(
+    "duvet_fold",
+    us,
+    merged(
+        ramp(LEN_FLAT, ROLL_END, 8),
+        [ROLL_END + s for s in ramp(0, RETURN, 9)],
+        [ROLL_END + v for st in STRIPES for v in st],
+    ),
+    flip=True,
+)
 
 # -- mattress (in its fitted sheet) and pillow --------------------------------------------
-mattress = kit.box_minmax("mattress", (-MAT_X, MAT_Y0, MAT_Z0), (MAT_X, MAT_Y1, MAT_Z1), M["sheet"],
-                          bevel=MAT_R, segments=5)
+mattress = kit.box_minmax(
+    "mattress", (-MAT_X, MAT_Y0, MAT_Z0), (MAT_X, MAT_Y1, MAT_Z1), M["sheet"], bevel=MAT_R, segments=5
+)
 kit.uv_box(mattress, TEX_REPEAT)
 
 
 def pillow():
     import bmesh
+
     bm = bmesh.new()
     bmesh.ops.create_cube(bm, size=2.0)
     bmesh.ops.subdivide_edges(bm, edges=bm.edges[:], cuts=3, use_grid_fill=True)
@@ -240,7 +251,7 @@ def pillow():
             z -= 0.016 * math.exp(-(nx * nx * 2.5 + ny * ny * 2.0))
         v.co = (nx * hx, ny * hy, z)
     ob = kit.from_bmesh("pillow", bm, M["pillow"], (0, 0.655, MAT_Z1 + 0.078))
-    ob.rotation_euler = (math.radians(-7), 0, 0)      # leaning back against the headboard
+    ob.rotation_euler = (math.radians(-7), 0, 0)  # leaning back against the headboard
     kit.subsurf(ob, 2)
     kit.uv_box(ob, TEX_REPEAT, world=False)
     return ob
@@ -249,6 +260,7 @@ def pillow():
 def seam_of(ob):
     """The smoothed pillow's middle ring (its seam), in the pillow's own coordinates."""
     import bpy
+
     bpy.context.view_layer.update()
     dg = bpy.context.evaluated_depsgraph_get()
     ev = ob.evaluated_get(dg)
@@ -266,25 +278,40 @@ piping.location = pil.location
 piping.rotation_euler = pil.rotation_euler
 kit.uv_box(piping, TEX_REPEAT, world=False)
 
+
 # -- the frame: two hoops of tube, the bars between them, rubber feet ----------------------
 def hoop(y, top, name):
     r = HOOP_R
-    pts = ([(-POST_X, y, 0.035)] + kit.arc((-POST_X + r, y, top - r), r, 180, 90, 8)
-           + kit.arc((POST_X - r, y, top - r), r, 90, 0, 8) + [(POST_X, y, 0.035)])
+    pts = (
+        [(-POST_X, y, 0.035)]
+        + kit.arc((-POST_X + r, y, top - r), r, 180, 90, 8)
+        + kit.arc((POST_X - r, y, top - r), r, 90, 0, 8)
+        + [(POST_X, y, 0.035)]
+    )
     return kit.tube(name, pts, TUBE_R, M["metal"], segments=12)
 
 
 parts = [hoop(HEAD_Y, HEAD_TOP, "headboard"), hoop(FOOT_Y, FOOT_TOP, "footboard")]
 for y in (HEAD_Y, FOOT_Y):
-    parts.append(kit.tube("crossbar", [(-POST_X, y, RAIL_Z), (POST_X, y, RAIL_Z)], TUBE_R * 0.8, M["metal"], segments=12))
+    parts.append(
+        kit.tube("crossbar", [(-POST_X, y, RAIL_Z), (POST_X, y, RAIL_Z)], TUBE_R * 0.8, M["metal"], segments=12)
+    )
     for x in (-POST_X, POST_X):
-        foot = kit.lathe("foot", [(0, 0), (0.036, 0), (0.040, 0.007), (0.038, 0.045), (0, 0.045)],
-                         (x, y, 0), M["rubber"], segments=20)
+        foot = kit.lathe(
+            "foot",
+            [(0, 0), (0.036, 0), (0.040, 0.007), (0.038, 0.045), (0, 0.045)],
+            (x, y, 0),
+            M["rubber"],
+            segments=20,
+        )
         kit.smooth(foot, 50)
         parts.append(foot)
-for x in (-0.44, 0.44):                                # side rails under the mattress
-    parts.append(kit.box_minmax("rail", (x - 0.012, FOOT_Y, RAIL_Z - 0.03), (x + 0.012, HEAD_Y, MAT_Z0),
-                                M["metal"], bevel=0.004, segments=2))
+for x in (-0.44, 0.44):  # side rails under the mattress
+    parts.append(
+        kit.box_minmax(
+            "rail", (x - 0.012, FOOT_Y, RAIL_Z - 0.03), (x + 0.012, HEAD_Y, MAT_Z0), M["metal"], bevel=0.004, segments=2
+        )
+    )
 
 bed = kit.join([duvet, band, mattress, pil, piping] + parts, "bed")
 kit.export([bed], NAME)

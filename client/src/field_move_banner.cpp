@@ -46,7 +46,8 @@ void FieldMoveBanner::_draw() {
     if (b.left == 0 && left > 0)
         draw_texture_rect_region(screen, Rect2(0, top, left, height), Rect2(0, b.top, 1, src.size.y));
     if (b.right >= GbaWidth && right < size.x)
-        draw_texture_rect_region(screen, Rect2(right, top, size.x - right, height), Rect2(GbaWidth - 1, b.top, 1, src.size.y));
+        draw_texture_rect_region(screen, Rect2(right, top, size.x - right, height),
+                                 Rect2(GbaWidth - 1, b.top, 1, src.size.y));
 }
 
 }  // namespace gba3d

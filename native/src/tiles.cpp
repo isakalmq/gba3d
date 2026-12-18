@@ -13,14 +13,21 @@ struct Named {
     Dir facing;
 };
 constexpr Named Classes[] = {
-    {"door", TileClass::Door, Dir::None},           {"warp", TileClass::Warp, Dir::None},
-    {"tall_grass", TileClass::TallGrass, Dir::None}, {"waterfall", TileClass::Waterfall, Dir::None},
-    {"pond", TileClass::Pond, Dir::None},            {"ocean", TileClass::Ocean, Dir::None},
-    {"ledge_s", TileClass::Ledge, Dir::South},       {"ledge_n", TileClass::Ledge, Dir::North},
-    {"ledge_e", TileClass::Ledge, Dir::East},        {"ledge_w", TileClass::Ledge, Dir::West},
+    {"door", TileClass::Door, Dir::None},
+    {"warp", TileClass::Warp, Dir::None},
+    {"tall_grass", TileClass::TallGrass, Dir::None},
+    {"waterfall", TileClass::Waterfall, Dir::None},
+    {"pond", TileClass::Pond, Dir::None},
+    {"ocean", TileClass::Ocean, Dir::None},
+    {"ledge_s", TileClass::Ledge, Dir::South},
+    {"ledge_n", TileClass::Ledge, Dir::North},
+    {"ledge_e", TileClass::Ledge, Dir::East},
+    {"ledge_w", TileClass::Ledge, Dir::West},
     // an outside corner faces the drop whose ccw is the other (ledges.hpp)
-    {"ledge_se", TileClass::LedgeCorner, Dir::South}, {"ledge_ne", TileClass::LedgeCorner, Dir::East},
-    {"ledge_nw", TileClass::LedgeCorner, Dir::North}, {"ledge_sw", TileClass::LedgeCorner, Dir::West},
+    {"ledge_se", TileClass::LedgeCorner, Dir::South},
+    {"ledge_ne", TileClass::LedgeCorner, Dir::East},
+    {"ledge_nw", TileClass::LedgeCorner, Dir::North},
+    {"ledge_sw", TileClass::LedgeCorner, Dir::West},
 };
 }  // namespace
 

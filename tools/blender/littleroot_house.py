@@ -20,10 +20,14 @@ import os
 import sys
 from mathutils import Vector
 
-ARGS = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+ARGS = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 BLEND = ARGS[ARGS.index("--blend") + 1] if "--blend" in ARGS else None
 _pos = [a for i, a in enumerate(ARGS) if a != "--blend" and (i == 0 or ARGS[i - 1] != "--blend")]
-OUT = _pos[0] if _pos else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "godot", "assets", "littleroot")
+OUT = (
+    _pos[0]
+    if _pos
+    else os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "..", "godot", "assets", "littleroot")
+)
 os.makedirs(OUT, exist_ok=True)
 
 UP = Vector((0, 0, 1))
@@ -37,18 +41,18 @@ def lin(c):
 
 PALETTE = {
     # colours from the untinted parts of the reference (wall, right pillar, roof top)
-    "wall":       ((228, 223, 204), 0.85),
-    "wood":       ((198, 170, 106), 0.7),
-    "door":       ((184, 154, 100), 0.65),
-    "frame":      ((66, 74, 107), 0.6),
-    "glass":      ((112, 186, 222), 0.12),
-    "roof_a":     ((232, 160, 88), 0.75),
-    "roof_b":     ((219, 142, 78), 0.75),
-    "deck":       ((128, 80, 66), 0.9),
-    "cap":        ((246, 208, 120), 0.6),
-    "fascia":     ((78, 82, 108), 0.7),
-    "stone":      ((142, 144, 154), 0.9),
-    "step":       ((176, 176, 180), 0.9),
+    "wall": ((228, 223, 204), 0.85),
+    "wood": ((198, 170, 106), 0.7),
+    "door": ((184, 154, 100), 0.65),
+    "frame": ((66, 74, 107), 0.6),
+    "glass": ((112, 186, 222), 0.12),
+    "roof_a": ((232, 160, 88), 0.75),
+    "roof_b": ((219, 142, 78), 0.75),
+    "deck": ((128, 80, 66), 0.9),
+    "cap": ((246, 208, 120), 0.6),
+    "fascia": ((78, 82, 108), 0.7),
+    "stone": ((142, 144, 154), 0.9),
+    "step": ((176, 176, 180), 0.9),
 }
 
 
@@ -83,7 +87,7 @@ class Builder:
         self.name = name
         self.verts, self.faces, self.mats, self.smooth = [], [], [], []
         self.mat_names = []
-        self.pieces = []          # (first face, first vertex) of each convex piece
+        self.pieces = []  # (first face, first vertex) of each convex piece
 
     def piece(self):
         self.pieces.append((len(self.faces), len(self.verts)))
@@ -114,8 +118,13 @@ class Builder:
         e1, e2 = Vector(e1).normalized(), Vector(e2).normalized()
         e3 = e1.cross(e2)
         c, (a, b, d) = Vector(center), size
-        self.hexa([c + e1 * ((i & 1) - 0.5) * a + e2 * (((i >> 1) & 1) - 0.5) * b
-                   + e3 * (((i >> 2) & 1) - 0.5) * d for i in range(8)], mat)
+        self.hexa(
+            [
+                c + e1 * ((i & 1) - 0.5) * a + e2 * (((i >> 1) & 1) - 0.5) * b + e3 * (((i >> 2) & 1) - 0.5) * d
+                for i in range(8)
+            ],
+            mat,
+        )
 
     def aabb(self, lo, hi, mat):
         lo, hi = Vector(lo), Vector(hi)
@@ -127,8 +136,7 @@ class Builder:
         ax = (p1 - p0).normalized()
         t = ax.cross(UP if abs(ax.z) < 0.9 else Vector((1, 0, 0))).normalized()
         b = ax.cross(t)
-        ring = [t * math.cos(rot + a) + b * math.sin(rot + a)
-                for a in (math.tau * i / segs for i in range(segs))]
+        ring = [t * math.cos(rot + a) + b * math.sin(rot + a) for a in (math.tau * i / segs for i in range(segs))]
         for i in range(segs):
             j = (i + 1) % segs
             self.face([p0 + ring[i] * r, p0 + ring[j] * r, p1 + ring[j] * r, p1 + ring[i] * r], mat, smooth=True)
@@ -157,7 +165,7 @@ class Builder:
                 f = self.faces[fi]
                 pts = [self.verts[i] for i in f]
                 n = Vector()
-                for a, b in zip(pts, pts[1:] + pts[:1]):     # Newell normal
+                for a, b in zip(pts, pts[1:] + pts[:1]):  # Newell normal
                     n += Vector(((a.y - b.y) * (a.z + b.z), (a.z - b.z) * (a.x + b.x), (a.x - b.x) * (a.y + b.y)))
                 fc = sum(pts, Vector()) / len(pts)
                 if n.dot(fc - centre) < 0:
@@ -190,7 +198,7 @@ class Slope:
         self.V = (-self.d * math.cos(p) + UP * math.sin(p)).normalized()
         self.W = self.U.cross(self.V)
         self.hw, self.L = half_width, length
-        self.kl = math.cos(p) if hip_left else 0.0    # hips at 45 degrees in plan
+        self.kl = math.cos(p) if hip_left else 0.0  # hips at 45 degrees in plan
         self.kr = math.cos(p) if hip_right else 0.0
 
     def at(self, u, v, w=0.0):
@@ -225,8 +233,18 @@ def roof(b, s, hole=None, row=0.19, overlap=0.05, col=0.31, gap=0.018, t=0.032, 
     else:
         s.quad_hexa(b, s.ul(0), s.ur(0), s.ul(s.L), s.ur(s.L), 0, s.L, (-deck, 0), (-deck, 0), "deck")
     if fascia:
-        s.quad_hexa(b, s.ul(0) - 0.02, s.ur(0) + 0.02, s.ul(0.07) - 0.02, s.ur(0.07) + 0.02,
-                    -0.03, 0.07, (-deck - 0.1, 0.0), (-deck - 0.1, 0.0), "fascia")
+        s.quad_hexa(
+            b,
+            s.ul(0) - 0.02,
+            s.ur(0) + 0.02,
+            s.ul(0.07) - 0.02,
+            s.ur(0.07) + 0.02,
+            -0.03,
+            0.07,
+            (-deck - 0.1, 0.0),
+            (-deck - 0.1, 0.0),
+            "fascia",
+        )
     i = 0
     while i * row < s.L - 0.02:
         v0 = i * row
@@ -242,7 +260,7 @@ def roof(b, s, hole=None, row=0.19, overlap=0.05, col=0.31, gap=0.018, t=0.032, 
             if b0 - a0 < 0.05:
                 continue
             if hole and v0 >= hole[2] - 0.01 and ua >= hole[0] and ub <= hole[1]:
-                continue      # inside the wall
+                continue  # inside the wall
             top = v1
             # tiles cut by a hip end where the hip line crosses them
             if s.kl and ub < s.ul(v1):
@@ -261,10 +279,10 @@ def roof(b, s, hole=None, row=0.19, overlap=0.05, col=0.31, gap=0.018, t=0.032, 
 
 
 # -- the house ---------------------------------------------------------------------------
-GF_X, GF_Y, GF_H = 2.35, 1.85, 2.2          # ground floor walls (half extents, height)
-EAVE_X, EAVE_Y = 2.5, 2.0                    # lower roof's eaves = the footprint edges
+GF_X, GF_Y, GF_H = 2.35, 1.85, 2.2  # ground floor walls (half extents, height)
+EAVE_X, EAVE_Y = 2.5, 2.0  # lower roof's eaves = the footprint edges
 LOWER_PITCH = 25.0
-UF_X, UF_Y = 1.7, 1.2                        # upper floor walls (half extents)
+UF_X, UF_Y = 1.7, 1.2  # upper floor walls (half extents)
 UF_TOP = 3.45
 MAIN_PITCH = 33.0
 MAIN_OVER, GABLE_OVER = 0.25, 0.22
@@ -282,20 +300,29 @@ def gable_roof(b, half_depth, z_eave, pitch, hw, hole=None, ridge_r=0.1, end_r=0
         # verge: barge board under a row of rounded edge tiles
         for side in (-1, 1):
             u = side * (hw - 0.02)
-            s.quad_hexa(b, u - 0.04, u + 0.04, u - 0.04, u + 0.04, -0.03, L + 0.02,
-                        (-0.2, 0.0), (-0.2, 0.0), "fascia")
-            b.cylinder(s.at(side * (hw + 0.01), -0.03, verge_r + 0.015),
-                       s.at(side * (hw + 0.01), L, verge_r + 0.015), verge_r, "cap", segs=8)
+            s.quad_hexa(b, u - 0.04, u + 0.04, u - 0.04, u + 0.04, -0.03, L + 0.02, (-0.2, 0.0), (-0.2, 0.0), "fascia")
+            b.cylinder(
+                s.at(side * (hw + 0.01), -0.03, verge_r + 0.015),
+                s.at(side * (hw + 0.01), L, verge_r + 0.015),
+                verge_r,
+                "cap",
+                segs=8,
+            )
     rz = z_eave + half_depth * math.tan(p)
     spans = [(-hw - 0.06, hw + 0.06)] if not hole else [(-hw - 0.06, -hole[0] + 0.05), (hole[0] - 0.05, hw + 0.06)]
     for x0, x1 in spans:
         b.cylinder((x0, 0, rz + ridge_r * 0.7), (x1, 0, rz + ridge_r * 0.7), ridge_r, "cap", segs=10)
         b.aabb((max(x0, -hw + 0.1), -ridge_r * 1.3, rz - 0.02), (min(x1, hw - 0.1), ridge_r * 1.3, rz + 0.06), "cap")
-    for sx in (-1, 1):   # round end tiles at both ends of the ridge
+    for sx in (-1, 1):  # round end tiles at both ends of the ridge
         x = sx * (hw + 0.06)
         b.cylinder((x - 0.05, 0, rz + ridge_r * 0.9), (x + 0.05, 0, rz + ridge_r * 0.9), end_r, "cap", segs=14)
-        b.cylinder((x + sx * 0.04, 0, rz + ridge_r * 0.9), (x + sx * 0.07, 0, rz + ridge_r * 0.9),
-                   end_r * 0.6, "roof_b", segs=12)
+        b.cylinder(
+            (x + sx * 0.04, 0, rz + ridge_r * 0.9),
+            (x + sx * 0.07, 0, rz + ridge_r * 0.9),
+            end_r * 0.6,
+            "roof_b",
+            segs=12,
+        )
     return rz
 
 
@@ -306,12 +333,18 @@ def window(b, origin, n, a, z0, w, h, panes=2, glass="glass", sill=True):
     r = UP.cross(n)
     o = Vector(origin)
     fr = 0.06
+
     def at(x, z, d):
         return o + r * x + UP * z + n * d
+
     # glass sits just proud of the wall, the frame further out, so the glass reads recessed
     b.box(at(a, z0 + h / 2, 0.01), (w, h, 0.02), glass, r, UP)
-    for x, z, sw, sh in ((a - w / 2 + fr / 2, z0 + h / 2, fr, h), (a + w / 2 - fr / 2, z0 + h / 2, fr, h),
-                         (a, z0 + fr / 2, w, fr), (a, z0 + h - fr / 2, w, fr)):
+    for x, z, sw, sh in (
+        (a - w / 2 + fr / 2, z0 + h / 2, fr, h),
+        (a + w / 2 - fr / 2, z0 + h / 2, fr, h),
+        (a, z0 + fr / 2, w, fr),
+        (a, z0 + h - fr / 2, w, fr),
+    ):
         b.box(at(x, z, 0.035), (sw, sh, 0.07), "frame", r, UP)
     for k in range(1, panes):
         b.box(at(a - w / 2 + w * k / panes, z0 + h / 2, 0.03), (0.04, h - fr, 0.06), "frame", r, UP)
@@ -323,13 +356,13 @@ def house():
     b = Builder("LittlerootHouse")
 
     # -- ground floor ----------------------------------------------------------------
-    ALC = 0.25                                                       # door alcove depth
-    b.aabb((-GF_X - 0.03, -GF_Y + ALC, 0), (GF_X + 0.03, GF_Y + 0.03, 0.14), "stone")      # footing
-    b.aabb((-GF_X, -GF_Y + ALC, 0), (GF_X, GF_Y, GF_H), "wall")      # core
-    DX0, DX1 = 0.55, 1.45                                            # alcove sides
-    b.aabb((-GF_X, -GF_Y, 0), (DX0, -GF_Y + ALC, GF_H), "wall")      # front, left of the door
-    b.aabb((DX1, -GF_Y, 0), (GF_X, -GF_Y + ALC, GF_H), "wall")       # front, right of the door
-    b.aabb((DX0, -GF_Y, 1.98), (DX1, -GF_Y + ALC, GF_H), "wall")     # over the alcove
+    ALC = 0.25  # door alcove depth
+    b.aabb((-GF_X - 0.03, -GF_Y + ALC, 0), (GF_X + 0.03, GF_Y + 0.03, 0.14), "stone")  # footing
+    b.aabb((-GF_X, -GF_Y + ALC, 0), (GF_X, GF_Y, GF_H), "wall")  # core
+    DX0, DX1 = 0.55, 1.45  # alcove sides
+    b.aabb((-GF_X, -GF_Y, 0), (DX0, -GF_Y + ALC, GF_H), "wall")  # front, left of the door
+    b.aabb((DX1, -GF_Y, 0), (GF_X, -GF_Y + ALC, GF_H), "wall")  # front, right of the door
+    b.aabb((DX0, -GF_Y, 1.98), (DX1, -GF_Y + ALC, GF_H), "wall")  # over the alcove
     # footing along the front (cut at the alcove), then the step into it
     # (ending under the pillar plinths, so no faces are coplanar with the walls)
     b.aabb((-GF_X - 0.03, -GF_Y - 0.03, 0), (DX0 - 0.31, -GF_Y + ALC - 0.01, 0.14), "stone")
@@ -350,7 +383,7 @@ def house():
     # wooden pillars either side of the door, and the corner posts
     for x0, x1 in ((DX0 - 0.3, DX0), (DX1, DX1 + 0.3)):
         b.aabb((x0, -GF_Y - 0.07, 0), (x1, -GF_Y + 0.02, GF_H), "wood")
-        b.aabb((x0 - 0.02, -GF_Y - 0.09, 0), (x1 + 0.02, -GF_Y + 0.02, 0.12), "frame")   # plinth
+        b.aabb((x0 - 0.02, -GF_Y - 0.09, 0), (x1 + 0.02, -GF_Y + 0.02, 0.12), "frame")  # plinth
     for sx in (-1, 1):
         for sy in (-1, 1):
             cx, cy = sx * GF_X, sy * GF_Y
@@ -371,14 +404,13 @@ def house():
     # floor rises through its middle, so its ridge shows only at the two ends.
     tl = math.tan(math.radians(LOWER_PITCH))
     pz = GF_H - 0.04 - (EAVE_Y - GF_Y) * tl + 0.07
-    gable_roof(b, EAVE_Y, pz, LOWER_PITCH, EAVE_X, hole=(UF_X, EAVE_Y - UF_Y),
-               ridge_r=0.085, end_r=0.14, verge_r=0.06)
-    pz_in = pz + (EAVE_Y - UF_Y) * tl          # where the slopes meet the upper floor
-    for sx in (-1, 1):   # wall triangles under the lower roof's gable ends
+    gable_roof(b, EAVE_Y, pz, LOWER_PITCH, EAVE_X, hole=(UF_X, EAVE_Y - UF_Y), ridge_r=0.085, end_r=0.14, verge_r=0.06)
+    pz_in = pz + (EAVE_Y - UF_Y) * tl  # where the slopes meet the upper floor
+    for sx in (-1, 1):  # wall triangles under the lower roof's gable ends
         x = sx * GF_X
         b.prism([(x, -GF_Y, GF_H), (x, GF_Y, GF_H), (x, 0, GF_H + GF_Y * tl)], (-sx, 0, 0), 0.3, "wall")
-        b.aabb((x - 0.04, -GF_Y - 0.04, 1.98), (x + 0.04, GF_Y + 0.04, GF_H + 0.04), "wood")   # beam
-        b.box((x + sx * 0.02, 0, GF_H + 0.34), (0.04, 0.3, 0.2), "frame")        # vent
+        b.aabb((x - 0.04, -GF_Y - 0.04, 1.98), (x + 0.04, GF_Y + 0.04, GF_H + 0.04), "wood")  # beam
+        b.box((x + sx * 0.02, 0, GF_H + 0.34), (0.04, 0.3, 0.2), "frame")  # vent
         b.box((x + sx * 0.035, 0, GF_H + 0.34), (0.03, 0.22, 0.12), "deck")
 
     # -- upper floor --------------------------------------------------------------------
@@ -393,7 +425,7 @@ def house():
         x = sx * UF_X
         b.prism([(x, -UF_Y, UF_TOP), (x, UF_Y, UF_TOP), (x, 0, rz)], (-sx, 0, 0), 0.3, "wall")
         b.aabb((x - 0.04, -UF_Y - 0.04, UF_TOP - 0.06), (x + 0.04, UF_Y + 0.04, UF_TOP + 0.04), "wood")
-        b.box((x + sx * 0.02, 0, UF_TOP + 0.38), (0.04, 0.34, 0.22), "frame")       # vent
+        b.box((x + sx * 0.02, 0, UF_TOP + 0.38), (0.04, 0.34, 0.22), "frame")  # vent
         b.box((x + sx * 0.035, 0, UF_TOP + 0.38), (0.03, 0.26, 0.14), "deck")
 
     # -- main gable roof ----------------------------------------------------------------
@@ -406,12 +438,19 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     materials = {k: make_material(k, rgb, r) for k, (rgb, r) in PALETTE.items()}
     h = house().build(materials)
-    print(f"{h.name}: {len(h.data.vertices)} verts, {len(h.data.polygons)} faces, "
-          f"{sum(len(p.vertices) - 2 for p in h.data.polygons)} tris, dims {tuple(round(x, 2) for x in h.dimensions)}")
+    print(
+        f"{h.name}: {len(h.data.vertices)} verts, {len(h.data.polygons)} faces, "
+        f"{sum(len(p.vertices) - 2 for p in h.data.polygons)} tris, dims {tuple(round(x, 2) for x in h.dimensions)}"
+    )
     bpy.ops.object.select_all(action="DESELECT")
     h.select_set(True)
-    bpy.ops.export_scene.gltf(filepath=os.path.abspath(os.path.join(OUT, "littleroot_house.glb")), use_selection=True,
-                              export_format="GLB", export_yup=True, export_apply=True)
+    bpy.ops.export_scene.gltf(
+        filepath=os.path.abspath(os.path.join(OUT, "littleroot_house.glb")),
+        use_selection=True,
+        export_format="GLB",
+        export_yup=True,
+        export_apply=True,
+    )
     if BLEND:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(BLEND))
 

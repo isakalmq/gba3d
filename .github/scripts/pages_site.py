@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Assembles the GitHub Pages site: main's web build at the root, each open PR's at pr-N/.
 
-    pages_site.py OUT [--main-build DIR] [--pr N [--pr-build DIR]]
+    pages_site.py OUT [--main-build DIR] [--pr N [--pr-build DIR] [--pr-renders DIR]]
 
 Pages (with "GitHub Actions" as its source) replaces the whole site on every deploy, so each
 deploy puts it together again from the builds the CI runs keep as artifacts:
@@ -9,12 +9,15 @@ deploy puts it together again from the builds the CI runs keep as artifacts:
 - the root: `gba3d-web` from the newest successful push run on main, or DIR when this run is
   main's (it has passed its tests, or it wouldn't deploy);
 - pr-N/: `gba3d-web-preview` from the newest run on each open PR's branch (PRs from forks
-  have no previews), or DIR for the PR whose run this is (its artifact is in this run).
+  have no previews), or DIR for the PR whose run this is (its artifact is in this run);
+- pr-N/renders/: the PR's before and after pictures of the 3D view, `gba3d-renders` from the
+  newest run on its branch that made them (tools/render_diff.py), or --pr-renders for this run.
 
 A Pages site may hold 1 GB, and a build is about 100 MB, so the most recently updated PRs
 come first and the rest are left out. Writes `previews` and `left_out` (space-separated PR
 numbers) to $GITHUB_OUTPUT. Needs `gh` with GH_TOKEN and GITHUB_REPOSITORY.
 """
+
 import argparse
 import io
 import json
@@ -65,6 +68,7 @@ def main():
     ap.add_argument("--main-build", type=Path)
     ap.add_argument("--pr", type=int)
     ap.add_argument("--pr-build", type=Path)
+    ap.add_argument("--pr-renders", type=Path)
     args = ap.parse_args()
     out = args.out
     shutil.rmtree(out, ignore_errors=True)
@@ -84,12 +88,18 @@ def main():
             break
     else:
         if not args.main_build:
-            sys.exit("pages_site: no build of main to put at the root (has a push run on main passed in the last 90 days?)")
+            sys.exit(
+                "pages_site: no build of main to put at the root (has a push run on main passed in the last 90 days?)"
+            )
     used = size(out)
 
     previews = artifacts("gba3d-web-preview")
-    prs = [p for p in api(f"repos/{REPO}/pulls?state=open&per_page=100")
-           if p["head"]["repo"] and p["head"]["repo"]["full_name"] == REPO]
+    renders = artifacts("gba3d-renders")
+    prs = [
+        p
+        for p in api(f"repos/{REPO}/pulls?state=open&per_page=100")
+        if p["head"]["repo"] and p["head"]["repo"]["full_name"] == REPO
+    ]
     prs.sort(key=lambda p: p["updated_at"], reverse=True)
     if args.pr and not any(p["number"] == args.pr for p in prs):
         prs.insert(0, {"number": args.pr, "head": {"ref": None}})
@@ -105,6 +115,12 @@ def main():
                 print(f"pr-{n}: no preview build")
                 continue
             unpack(a, dest)
+        if n == args.pr and args.pr_renders:
+            shutil.copytree(args.pr_renders, dest / "renders")
+        elif n != args.pr or not args.pr_build:
+            r = next((r for r in renders if r["workflow_run"].get("head_branch") == pr["head"]["ref"]), None)
+            if r:
+                unpack(r, dest / "renders")
         if used + size(dest) > BUDGET:
             shutil.rmtree(dest)
             left_out.append(n)

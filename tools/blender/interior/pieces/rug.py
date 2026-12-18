@@ -44,28 +44,30 @@ import kit  # noqa: E402
 #                    just inside its edge
 #   door_mat_orange  the Pokémon Center's exit mat (30 x 14 px): orange, a light orange line
 #   door_mat_mart    the Poké Mart's (30 x 14 px): red-orange with a tan line
-NAME, V = kit.variant({
-    "rug": dict(px=(58, 58), style=None),
-    "rug_house_blue": dict(px=(90, 50), style="lines", field="#6b94c6", line="#8cbdf7", corner="#bddeff"),
-    "rug_house_pink": dict(px=(90, 50), style="dots", field="#d67bad", line="#f7ceef", corner="#e7a5ce"),
-    "rug_pink": dict(px=(58, 58), style="dots", field="#d67bad", line="#f7ceef", corner="#e7a5ce"),
-    "door_mat": dict(px=(30, 15), style="mat", field="#ffc64a", line="#c67b52", corner="#e79421", thick=0.02),
-    "door_mat_red": dict(px=(32, 13), style="frame", field="#ce6b6b", line="#ffc6c6", thick=0.02),
-    "door_mat_orange": dict(px=(30, 14), style="frame", field="#de7b31", line="#f6b473", thick=0.02),
-    "rug_house_orange": dict(px=(106, 60), style="lines_round", field="#ffcd8b", line="#fff6b0", radius=5),
-    "door_mat_mart": dict(px=(30, 14), style="frame", field="#f05a30", line="#f0c890", thick=0.02),
-})
+NAME, V = kit.variant(
+    {
+        "rug": dict(px=(58, 58), style=None),
+        "rug_house_blue": dict(px=(90, 50), style="lines", field="#6b94c6", line="#8cbdf7", corner="#bddeff"),
+        "rug_house_pink": dict(px=(90, 50), style="dots", field="#d67bad", line="#f7ceef", corner="#e7a5ce"),
+        "rug_pink": dict(px=(58, 58), style="dots", field="#d67bad", line="#f7ceef", corner="#e7a5ce"),
+        "door_mat": dict(px=(30, 15), style="mat", field="#ffc64a", line="#c67b52", corner="#e79421", thick=0.02),
+        "door_mat_red": dict(px=(32, 13), style="frame", field="#ce6b6b", line="#ffc6c6", thick=0.02),
+        "door_mat_orange": dict(px=(30, 14), style="frame", field="#de7b31", line="#f6b473", thick=0.02),
+        "rug_house_orange": dict(px=(106, 60), style="lines_round", field="#ffcd8b", line="#fff6b0", radius=5),
+        "door_mat_mart": dict(px=(30, 14), style="frame", field="#f05a30", line="#f0c890", thick=0.02),
+    }
+)
 # a touch bigger than the sprite (58 px = 3.625 tiles -> 3.7) so it fills its tiles
 SX, SY = (round(n / 16 + 0.075, 3) for n in V["px"])
 SIZE = SX
 THICK = V.get("thick", 0.03)
-CORNER_R = V.get("radius", 0.8) / 16     # plan-view corner radius (sprite pixels; most rugs barely round)
-EDGE_BEVEL = 0.013   # rounds the edge: nearly a half-round on the slab
-EDGE_UV = 0.008      # the edge shows the outermost 0.8% of the design: the dark binding
+CORNER_R = V.get("radius", 0.8) / 16  # plan-view corner radius (sprite pixels; most rugs barely round)
+EDGE_BEVEL = 0.013  # rounds the edge: nearly a half-round on the slab
+EDGE_UV = 0.008  # the edge shows the outermost 0.8% of the design: the dark binding
 
-FIELD = (0x6b, 0x94, 0xc6)
-LINE = (0x8c, 0xbd, 0xf7)
-CORNER = (0xbd, 0xde, 0xff)
+FIELD = (0x6B, 0x94, 0xC6)
+LINE = (0x8C, 0xBD, 0xF7)
+CORNER = (0xBD, 0xDE, 0xFF)
 
 
 def smoothstep(e0, e1, x):
@@ -82,14 +84,14 @@ def prepare_design():
     bpy.data.images.remove(src)
 
     # 1. mirror the top border band onto the bottom, cross-fading inside the plain field
-    band, fade = int(h * 0.118), int(h * 0.025)          # ~120 and ~25 rows at 1024
+    band, fade = int(h * 0.118), int(h * 0.025)  # ~120 and ~25 rows at 1024
     flipped = a[:band][::-1]
     wgt = smoothstep(0, fade, np.arange(band, dtype=np.float32))[:, None, None]
-    a[h - band:] = a[h - band:] * (1 - wgt) + flipped * wgt
+    a[h - band :] = a[h - band :] * (1 - wgt) + flipped * wgt
 
     # 2. two-point colour remap per channel: field -> FIELD, lines -> LINE
-    field_src = a[int(h * 0.3):int(h * 0.7), int(w * 0.3):int(w * 0.7)].reshape(-1, 3).mean(0)
-    strip = a[int(h * 0.3):int(h * 0.7), :int(w * 0.09)].reshape(-1, 3)
+    field_src = a[int(h * 0.3) : int(h * 0.7), int(w * 0.3) : int(w * 0.7)].reshape(-1, 3).mean(0)
+    strip = a[int(h * 0.3) : int(h * 0.7), : int(w * 0.09)].reshape(-1, 3)
     lum = strip.mean(1)
     line_src = strip[lum > np.percentile(lum, 90)].mean(0)
     f, l = np.array(FIELD, np.float32), np.array(LINE, np.float32)
@@ -104,7 +106,7 @@ def prepare_design():
 
     sq = np.maximum(inside(x), inside(w - 1 - x)) * np.maximum(inside(y), inside(h - 1 - y))
     sq = sq * (np.minimum(np.minimum(x, w - 1 - x), np.minimum(y, h - 1 - y)) < hi + feather)
-    tile = a[int(lo + feather * 3):int(hi - feather * 3), int(lo + feather * 3):int(hi - feather * 3)]
+    tile = a[int(lo + feather * 3) : int(hi - feather * 3), int(lo + feather * 3) : int(hi - feather * 3)]
     gain = np.array(CORNER, np.float32) / np.maximum(tile.reshape(-1, 3).mean(0), 1.0)
     a = a * (1 + (gain - 1) * sq[..., None])
 
@@ -143,9 +145,9 @@ def drawn_design():
     """A design drawn from the sprite's pixels (V["style"]), over the pile of a wool
     texture (chair_fabric.jpg's weave, its colour taken out); returns a temp JPEG path."""
     pw, ph = V["px"]
-    k = 16                                       # texels per sprite pixel
+    k = 16  # texels per sprite pixel
     w, h = pw * k, ph * k
-    y, x = (np.mgrid[0:h, 0:w].astype(np.float32) + 0.5) / k     # sprite pixels, row 0 = north edge
+    y, x = (np.mgrid[0:h, 0:w].astype(np.float32) + 0.5) / k  # sprite pixels, row 0 = north edge
     lin = lambda c: np.array(kit.rgb(c), np.float32)
     feather = 0.12
 
@@ -179,16 +181,27 @@ def drawn_design():
         qy = np.abs(y - ph / 2) - (ph / 2 - r)
         inside = -(np.hypot(np.maximum(qx, 0), np.maximum(qy, 0)) + np.minimum(np.maximum(qx, qy), 0) - r)
         for off in (1, 3):
-            m = smoothstep(off - feather, off + feather, inside) * (1 - smoothstep(off + 1 - feather, off + 1 + feather, inside))
+            m = smoothstep(off - feather, off + feather, inside) * (
+                1 - smoothstep(off + 1 - feather, off + 1 + feather, inside)
+            )
             paint(m[..., None], V["line"])
     elif V["style"] == "frame":
-        for a, b, c, d in ((1, pw - 1, 1, 2), (1, pw - 1, ph - 2, ph - 1), (1, 2, 1, ph - 1), (pw - 2, pw - 1, 1, ph - 1)):
+        for a, b, c, d in (
+            (1, pw - 1, 1, 2),
+            (1, pw - 1, ph - 2, ph - 1),
+            (1, 2, 1, ph - 1),
+            (pw - 2, pw - 1, 1, ph - 1),
+        ):
             paint(box(a, b, c, d), V["line"])
     elif V["style"] == "mat":
         # the orange edge and the rust line inside it
         for o, col in ((0, V["corner"]), (1, V["line"])):
-            for a, b, c, d in ((o, pw - o, o, o + 1), (o, pw - o, ph - 1 - o, ph - o), (o, o + 1, o, ph - o),
-                               (pw - 1 - o, pw - o, o, ph - o)):
+            for a, b, c, d in (
+                (o, pw - o, o, o + 1),
+                (o, pw - o, ph - 1 - o, ph - o),
+                (o, o + 1, o, ph - o),
+                (pw - 1 - o, pw - o, o, ph - o),
+            ):
                 paint(box(a, b, c, d), col)
         # long bars along the top and bottom, a dotted line and orange squares at each end
         paint(box(9, pw - 9, 3, 4), V["corner"])
@@ -216,7 +229,7 @@ def drawn_design():
     edge = np.minimum(np.minimum(x, pw - x), np.minimum(y, ph - y))
     img = img * (0.8 + 0.2 * smoothstep(0, 0.35, edge))[..., None]
     img = np.where(img <= 0.0031308, img * 12.92, 1.055 * np.clip(img, 0, 1) ** (1 / 2.4) - 0.055)
-    out = np.concatenate([img[::-1], np.ones((h, w, 1), np.float32)], -1)   # Blender's rows run up
+    out = np.concatenate([img[::-1], np.ones((h, w, 1), np.float32)], -1)  # Blender's rows run up
     im = bpy.data.images.new(NAME, w, h)
     im.pixels = out.ravel()
     path = os.path.join(tempfile.mkdtemp(prefix="rug_"), NAME + ".jpg")

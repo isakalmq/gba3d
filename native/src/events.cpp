@@ -41,13 +41,18 @@ std::vector<GameEvent> diff(const Snapshot* prev, const Snapshot& cur) {
     }
     if (prev->map_group != cur.map_group || prev->map_num != cur.map_num) {
         if (cur.map_shift)
-            ev.push_back(E("map_changed", {{"from", prev->map_name}, {"to", cur.map_name}, {"via", "connection"},
-                                           {"dx", cur.map_shift->dx}, {"dy", cur.map_shift->dy}}));
+            ev.push_back(E("map_changed", {{"from", prev->map_name},
+                                           {"to", cur.map_name},
+                                           {"via", "connection"},
+                                           {"dx", cur.map_shift->dx},
+                                           {"dy", cur.map_shift->dy}}));
         else ev.push_back(E("map_changed", {{"from", prev->map_name}, {"to", cur.map_name}, {"via", "warp"}}));
     }
     if (prev->mode != cur.mode)
-        ev.push_back(E("mode_changed", {{"from", lower_mode(prev->mode)}, {"to", lower_mode(cur.mode)}, {"screen", cur.screen}}));
-    else if (prev->screen != cur.screen) ev.push_back(E("screen_changed", {{"from", prev->screen}, {"to", cur.screen}}));
+        ev.push_back(E("mode_changed",
+                       {{"from", lower_mode(prev->mode)}, {"to", lower_mode(cur.mode)}, {"screen", cur.screen}}));
+    else if (prev->screen != cur.screen)
+        ev.push_back(E("screen_changed", {{"from", prev->screen}, {"to", cur.screen}}));
 
     if (!prev->battle && cur.battle) {
         char flags[16];
@@ -57,11 +62,13 @@ std::vector<GameEvent> diff(const Snapshot* prev, const Snapshot& cur) {
 
     if (!prev->text && cur.text) ev.push_back(E("text_opened", {{"text", cur.text->full}}));
     else if (prev->text && !cur.text) ev.push_back(E("text_closed"));
-    else if (prev->text && cur.text && prev->text->full != cur.text->full) ev.push_back(E("text_changed", {{"text", cur.text->full}}));
+    else if (prev->text && cur.text && prev->text->full != cur.text->full)
+        ev.push_back(E("text_changed", {{"text", cur.text->full}}));
 
     if (!prev->menu && cur.menu)
-        ev.push_back(E("menu_opened", {{"kind", cur.menu->kind}, {"cursor", cur.menu->cursor},
-                                       {"options", cur.menu->max - cur.menu->min + 1}}));
+        ev.push_back(E(
+            "menu_opened",
+            {{"kind", cur.menu->kind}, {"cursor", cur.menu->cursor}, {"options", cur.menu->max - cur.menu->min + 1}}));
     else if (prev->menu && !cur.menu) ev.push_back(E("menu_closed", {{"cursor", prev->menu->cursor}}));
     else if (prev->menu && cur.menu && prev->menu->cursor != cur.menu->cursor)
         ev.push_back(E("menu_cursor", {{"cursor", cur.menu->cursor}}));

@@ -48,8 +48,12 @@ struct MapGrid {
     uint16_t block(int bx, int by) const { return blocks[static_cast<size_t>(by) * width + bx]; }
     int collision(int bx, int by) const;
     int elevation(int bx, int by) const;
-    int behavior_at(int bx, int by) const { return inside(bx, by) ? behaviors[static_cast<size_t>(by) * width + bx] : 0; }
-    int metatile(int bx, int by) const { return inside(bx, by) ? block(bx, by) & gen3::GridMetatileMask : gen3::GridUndefined; }
+    int behavior_at(int bx, int by) const {
+        return inside(bx, by) ? behaviors[static_cast<size_t>(by) * width + bx] : 0;
+    }
+    int metatile(int bx, int by) const {
+        return inside(bx, by) ? block(bx, by) & gen3::GridMetatileMask : gen3::GridUndefined;
+    }
     /// The metatile the game draws at (bx, by): the map buffer, or the border block outside
     /// it (GetMapGridBlockAt / GetBorderBlockAt in fieldmap.c).
     int drawn_metatile(int bx, int by) const;

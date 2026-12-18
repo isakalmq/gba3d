@@ -2,6 +2,7 @@
 renders their graphics, and classifies tiles for walking. Data comes from
 native/data/bpee.json (generated from the decomp), structs follow pokeemerald
 (struct MapHeader, MapLayout, Tileset)."""
+
 from __future__ import annotations
 
 import json
@@ -16,7 +17,9 @@ DATA_JSON = Path(__file__).resolve().parents[2] / "native/data/bpee.json"
 METATILE_MASK, COLLISION_MASK, ELEVATION_SHIFT = 0x03FF, 0x0C00, 12
 # the game's tile table (native/data/tiles_<game>.json, docs/game-data.md): where a map's
 # metatile ids switch from the primary tileset to the secondary
-METATILES_IN_PRIMARY = json.loads((DATA_JSON.parent / "tiles_bpee.json").read_text(encoding="utf-8"))["metatiles"]["primary"]
+METATILES_IN_PRIMARY = json.loads((DATA_JSON.parent / "tiles_bpee.json").read_text(encoding="utf-8"))["metatiles"][
+    "primary"
+]
 NUM_PALS_IN_PRIMARY = 6
 METATILE_PX = 16
 
@@ -43,8 +46,9 @@ class GameData:
         self._tileset_names = {addr: name for name, addr in d.get("tilesets", {}).items()}
         # what the game's behaviors mean (tiles_<game>.json beside it): MB_JUMP_SOUTH -> ledge_s
         tiles = Path(path).parent / f"tiles_{Path(path).stem}.json"
-        self.tile_classes: dict[str, str] = (json.loads(tiles.read_text(encoding="utf-8"))["behaviors"]
-                                             if tiles.exists() else {})
+        self.tile_classes: dict[str, str] = (
+            json.loads(tiles.read_text(encoding="utf-8"))["behaviors"] if tiles.exists() else {}
+        )
 
     def tileset_name(self, addr: int) -> str:
         """A tileset's symbol (gTileset_Fallarbor), or its address as 0x0833ABCD if unknown."""
@@ -82,7 +86,7 @@ class StaticMap:
     layout_id: int
     width: int
     height: int
-    blocks: list[int]        # metatile | collision << 10 | elevation << 12, row-major
+    blocks: list[int]  # metatile | collision << 10 | elevation << 12, row-major
     behaviors: list[int]
     primary: int
     secondary: int
@@ -154,9 +158,20 @@ class RomMaps:
         sec = r.u8(h + 0x14)
         sections = self.data.map_sections
         return StaticMap(
-            group, num, self.data.maps.get((group, num), f"MAP_{group}_{num}"),
+            group,
+            num,
+            self.data.maps.get((group, num), f"MAP_{group}_{num}"),
             sections[sec] if sec < len(sections) else f"MAPSEC_{sec}",
-            r.u8(h + 0x17), r.u16(h + 0x12), w, ht, blocks, behaviors, primary, secondary, border)
+            r.u8(h + 0x17),
+            r.u16(h + 0x12),
+            w,
+            ht,
+            blocks,
+            behaviors,
+            primary,
+            secondary,
+            border,
+        )
 
     def classify(self, m: StaticMap, x: int, y: int) -> int:
         """What a tile means for walking: blocked, walkable, surfable, one-way ledge, or
@@ -197,10 +212,12 @@ class RomMaps:
         out = bytearray()
         stride = METATILE_PX * 4
         for row in range(rows):
-            tiles = [self._metatile(pri, sec, i) if i is not None else blank
-                     for i in (ids[row * cols + c] if row * cols + c < len(ids) else None for c in range(cols))]
+            tiles = [
+                self._metatile(pri, sec, i) if i is not None else blank
+                for i in (ids[row * cols + c] if row * cols + c < len(ids) else None for c in range(cols))
+            ]
             for y in range(METATILE_PX):
-                out += b"".join(t[y * stride:(y + 1) * stride] for t in tiles)
+                out += b"".join(t[y * stride : (y + 1) * stride] for t in tiles)
         return cols * METATILE_PX, rows * METATILE_PX, bytes(out)
 
     # -- graphics -----------------------------------------------------------------
@@ -242,7 +259,7 @@ class RomMaps:
                 raw = self._lz77(tiles)
             else:
                 lo = tiles - BASE
-                raw = r.data[lo:lo + 512 * 32] if r.contains(tiles) else b""
+                raw = r.data[lo : lo + 512 * 32] if r.contains(tiles) else b""
             palette = []
             for c in r.u16s(pals, 256):
                 palette.append(((c & 31) * 255 // 31, (c >> 5 & 31) * 255 // 31, (c >> 10 & 31) * 255 // 31))
@@ -278,7 +295,7 @@ class RomMaps:
                         c = byte >> 4 if sx & 1 else byte & 0xF
                         if c:
                             o = ((q // 2 * 8 + y) * METATILE_PX + q % 2 * 8 + x) * 4
-                            px[o:o + 3] = bytes(pset.palette[pal * 16 + c])
+                            px[o : o + 3] = bytes(pset.palette[pal * 16 + c])
         return bytes(px)
 
     def render(self, m: StaticMap) -> tuple[int, int, bytes]:
@@ -295,7 +312,7 @@ class RomMaps:
                     cache[mid] = self._metatile(pri, sec, mid)
                 tiles.append(cache[mid])
             for y in range(METATILE_PX):
-                rows += b"".join(t[y * stride:(y + 1) * stride] for t in tiles)
+                rows += b"".join(t[y * stride : (y + 1) * stride] for t in tiles)
         return m.width * METATILE_PX, m.height * METATILE_PX, bytes(rows)
 
 
@@ -310,6 +327,10 @@ def png(width: int, height: int, rgba: bytes) -> bytes:
     def chunk(kind: bytes, body: bytes) -> bytes:
         return struct.pack(">I", len(body)) + kind + body + struct.pack(">I", zlib.crc32(kind + body))
 
-    raw = b"".join(b"\0" + rgba[y * width * 4:(y + 1) * width * 4] for y in range(height))
-    return (b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
-            + chunk(b"IDAT", zlib.compress(raw, 6)) + chunk(b"IEND", b""))
+    raw = b"".join(b"\0" + rgba[y * width * 4 : (y + 1) * width * 4] for y in range(height))
+    return (
+        b"\x89PNG\r\n\x1a\n"
+        + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
+        + chunk(b"IDAT", zlib.compress(raw, 6))
+        + chunk(b"IEND", b"")
+    )

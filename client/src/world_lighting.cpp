@@ -40,7 +40,7 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
         if (it != materials_.end()) return it->second;
     }
     const char* path = base->get_cull_mode() == M::CULL_DISABLED ? "res://assets/lighting/paint_double.gdshader"
-                                                                : "res://assets/lighting/paint.gdshader";
+                                                                 : "res://assets/lighting/paint.gdshader";
     Ref<ShaderMaterial> paint;
     paint.instantiate();
     paint->set_shader(ResourceLoader::get_singleton()->load(path));

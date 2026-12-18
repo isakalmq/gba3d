@@ -7,7 +7,6 @@
 #include <set>
 #include <vector>
 
-
 #include <godot_cpp/classes/array_mesh.hpp>
 #include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/capsule_mesh.hpp>
@@ -169,12 +168,14 @@ Ref<ArrayMesh> marker_box(float size) {
 }
 
 /// White with a grey frame and a diagonal cross, for marker_box.
-Ref<StandardMaterial3D> marker_material(Color fill = Color(0.95f, 0.95f, 0.95f), Color frame = Color(0.35f, 0.35f, 0.38f)) {
+Ref<StandardMaterial3D> marker_material(Color fill = Color(0.95f, 0.95f, 0.95f),
+                                        Color frame = Color(0.35f, 0.35f, 0.38f)) {
     constexpr int N = 64;
     Ref<Image> img = Image::create_empty(N, N, true, Image::FORMAT_RGB8);
     for (int y = 0; y < N; y++)
         for (int x = 0; x < N; x++) {
-            bool line = std::abs(x - y) <= 2 || std::abs(x + y - (N - 1)) <= 2 || x < 3 || y < 3 || x >= N - 3 || y >= N - 3;
+            bool line =
+                std::abs(x - y) <= 2 || std::abs(x + y - (N - 1)) <= 2 || x < 3 || y < 3 || x >= N - 3 || y >= N - 3;
             img->set_pixel(x, y, line ? frame : fill);
         }
     img->generate_mipmaps();
@@ -197,7 +198,8 @@ Transform3D place(Vector3 at, float yaw, float scale) {
 std::optional<std::pair<Ref<Mesh>, Transform3D>> find_mesh(Node* node, const Transform3D& parent, const String& named) {
     auto* n3 = Object::cast_to<Node3D>(node);
     Transform3D xf = n3 ? parent * n3->get_transform() : parent;
-    if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid() && (named.is_empty() || node->get_name() == StringName(named)))
+    if (auto* mi = Object::cast_to<MeshInstance3D>(node);
+        mi && mi->get_mesh().is_valid() && (named.is_empty() || node->get_name() == StringName(named)))
         return std::pair(mi->get_mesh(), xf);
     for (int i = 0; i < node->get_child_count(); i++)
         if (auto r = find_mesh(node->get_child(i), xf, named)) return r;
@@ -339,8 +341,7 @@ Ref<Mesh> WorldView3D::painted(const std::string& name, const Ref<Mesh>& mesh) {
         Ref<Material> m = copy->surface_get_material(i);
         if (grounded && m.is_valid() && GroundSurfaces.contains(std::string(m->get_name().utf8().get_data())))
             copy->surface_set_material(i, ground_material_);
-        else
-            copy->surface_set_material(i, lighting_.paint(mesh, m));
+        else copy->surface_set_material(i, lighting_.paint(mesh, m));
     }
     cache[name] = copy;
     return copy;
@@ -367,7 +368,8 @@ void WorldView3D::place_scene(const std::string& name, const Transform3D& xf, co
 void WorldView3D::build_room(const RoomFile& room) {
     // Room coordinates are map coordinates: tile (x, y) spans [x, x+1] x [y, y+1], as for the
     // tiles, so the pieces need no offset.
-    for (const auto& p : room.pieces) place_scene(p.name, place(p.position, Math::deg_to_rad(p.yaw), p.scale), InteriorAssets);
+    for (const auto& p : room.pieces)
+        place_scene(p.name, place(p.position, Math::deg_to_rad(p.yaw), p.scale), InteriorAssets);
     if (room.floor_shade && room.floor_shade->rect.size() == 4 &&
         ResourceLoader::get_singleton()->exists(String(InteriorAssets) + "rooms/" + gstr(room.floor_shade->image))) {
         // contact shadows and wear, as the GBA draws them into its floor tiles; Godot's
@@ -379,7 +381,8 @@ void WorldView3D::build_room(const RoomFile& room) {
         plane->set_size(Vector2(x1 - x0, z1 - z0));
         Ref<StandardMaterial3D> m;
         m.instantiate();
-        m->set_texture(BaseMaterial3D::TEXTURE_ALBEDO, ResourceLoader::get_singleton()->load(String(InteriorAssets) + "rooms/" + gstr(fs.image)));
+        m->set_texture(BaseMaterial3D::TEXTURE_ALBEDO,
+                       ResourceLoader::get_singleton()->load(String(InteriorAssets) + "rooms/" + gstr(fs.image)));
         m->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
         m->set_blend_mode(BaseMaterial3D::BLEND_MODE_MUL);
         auto* mi = memnew(MeshInstance3D);
@@ -420,8 +423,8 @@ void WorldView3D::build_world(const MapGrid& grid) {
             origin_ = {origin_.first + dx, origin_.second + dy};
             // and each map's heights have a scale of their own: the last map's are this one's
             // less the connection's shift
-            if (const MapHeights* mh = session->game().heights.map(s.map_name))
-                for (const auto& c : mh->connections)
+            if (const MapHeights* heights = session->game().heights.map(s.map_name))
+                for (const auto& c : heights->connections)
                     if (c.map == built_map_name_) origin_height_ -= c.shift * HalfStep;
             linked = true;
             break;
@@ -463,8 +466,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         return;
     }
     env_->set_bg_color(Sky);
-    WorldPlan plan = plan_world(grid, *game_, map_name, {origin_.first, origin_.second, origin_height_},
-                                plan_ ? &*plan_ : nullptr);
+    WorldPlan plan =
+        plan_world(grid, *game_, map_name, {origin_.first, origin_.second, origin_height_}, plan_ ? &*plan_ : nullptr);
     // the same terrain as before (a metatile changed that it doesn't draw): keep its node
     bool keep = plan.terrain_mesh && plan_ && plan.terrain_mesh == plan_->terrain_mesh;
     clear_tiles(keep ? terrain_node_ : nullptr);
@@ -512,12 +515,15 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
     if (plan.water) {
         water.instantiate();
         water->set_shader(ResourceLoader::get_singleton()->load("res://assets/terrain/water.gdshader"));
-        water->set_shader_parameter("water_styles", ImageTexture::create_from_image(image(plan.water_styles, grid.width, grid.height, Image::FORMAT_RGB8)));
+        water->set_shader_parameter(
+            "water_styles",
+            ImageTexture::create_from_image(image(plan.water_styles, grid.width, grid.height, Image::FORMAT_RGB8)));
         water->set_shader_parameter("reach", float(Shoreline::Reach));
         water->set_shader_parameter("samples_per_tile", float(Shoreline::Samples));
         water->set_shader_parameter("grid_offset", float(grid.offset));
         water->set_shader_parameter("world_offset", world_offset);
-        water->set_shader_parameter("shore", ImageTexture::create_from_image(image(plan.shore, plan.shore_width, plan.shore_height, Image::FORMAT_RG8)));
+        water->set_shader_parameter("shore", ImageTexture::create_from_image(image(
+                                                 plan.shore, plan.shore_width, plan.shore_height, Image::FORMAT_RG8)));
     }
 
     if (plan.terrain) {
@@ -527,12 +533,14 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
         }
         terrain_material_->set_shader_parameter("world_offset", world_offset);
         if (plan.ground_textures) {
-            Ref<ImageTexture> coverage = ImageTexture::create_from_image(image(plan.ground_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RG8));
+            Ref<ImageTexture> coverage = ImageTexture::create_from_image(
+                image(plan.ground_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RG8));
             if (ground_material_.is_null()) {
                 ground_material_.instantiate();
                 ground_material_->set_shader(ResourceLoader::get_singleton()->load(GroundShader));
             }
-            ground_texture_ = ImageTexture::create_from_image(image(plan.ground_rgb, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGB8));
+            ground_texture_ = ImageTexture::create_from_image(
+                image(plan.ground_rgb, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGB8));
             ground_material_->set_shader_parameter("world_offset", world_offset);
             Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
             for (const auto& material : {ground_material_, terrain_material_, water}) {
@@ -540,8 +548,10 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
                 material->set_shader_parameter("meadow", meadow);
                 material->set_shader_parameter("coverage", coverage);
                 material->set_shader_parameter("ground_colours", ground_texture_);
-                material->set_shader_parameter("ground_origin", Vector2(static_cast<float>(tin.x0), static_cast<float>(tin.y0)));
-                material->set_shader_parameter("ground_size", Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
+                material->set_shader_parameter("ground_origin",
+                                               Vector2(static_cast<float>(tin.x0), static_cast<float>(tin.y0)));
+                material->set_shader_parameter("ground_size",
+                                               Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
             }
         }
         if (!terrain_node_) {
@@ -555,7 +565,8 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
     }
 
     if (plan.shaded) {
-        Ref<ImageTexture> mask = ImageTexture::create_from_image(image(plan.shade.shade, plan.shade.width, plan.shade.depth, Image::FORMAT_R8));
+        Ref<ImageTexture> mask = ImageTexture::create_from_image(
+            image(plan.shade.shade, plan.shade.width, plan.shade.depth, Image::FORMAT_R8));
         if (water.is_valid()) water->set_shader_parameter("contact_shade", mask);
         terrain_material_->set_shader_parameter("contact_shade", mask);
         ground_material_->set_shader_parameter("contact_shade", mask);
@@ -572,7 +583,8 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
         mm->set_transform_format(MultiMesh::TRANSFORM_3D);
         mm->set_mesh(look->mesh);
         mm->set_instance_count(static_cast<int>(b.xf.size()));
-        for (size_t i = 0; i < b.xf.size(); i++) mm->set_instance_transform(static_cast<int>(i), xform(b.xf[i]) * look->local);
+        for (size_t i = 0; i < b.xf.size(); i++)
+            mm->set_instance_transform(static_cast<int>(i), xform(b.xf[i]) * look->local);
         auto* mmi = memnew(MultiMeshInstance3D);
         std::string name = b.name;
         std::replace(name.begin(), name.end(), '/', '_');
@@ -599,8 +611,7 @@ float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos) const {
     return top + (bottom - top) * fy;
 }
 
-WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look,
-                                              const std::string& mount) {
+WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look, const std::string& mount) {
     Person p;
     p.root = memnew(Node3D);
     p.shadow = lighting_.foot_shadow();
@@ -778,7 +789,9 @@ void WorldView3D::_process(double delta) {
             continue;
         }
         p.root->set_rotation(Vector3(0, yaw(t.facing), 0));
-        Color color = t.is_player ? Color(1, 1, 1) : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f) : Color(0.75f, 0.55f, 0.95f);
+        Color color = t.is_player           ? Color(1, 1, 1)
+                      : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f)
+                                            : Color(0.75f, 0.55f, 0.95f);
         Ref<StandardMaterial3D> m = p.body->get_material_override();
         if (m.is_null() || m->get_albedo() != color) p.body->set_material_override(mat(color));
     }
@@ -795,10 +808,8 @@ void WorldView3D::_process(double delta) {
         Vector2 a(pa.x, pa.y);
         Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a) : 0), a.y + 0.5f);
         // Filter only the camera. A ~29 ms half-life keeps steps responsive at any render rate.
-        if (!camera_ready_ || camera_focus_.distance_squared_to(target) > 1.5f * 1.5f)
-            camera_focus_ = target;
-        else
-            camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));
+        if (!camera_ready_ || camera_focus_.distance_squared_to(target) > 1.5f * 1.5f) camera_focus_ = target;
+        else camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));
         camera_ready_ = true;
         camera_->set_position(camera_focus_ + camera_offset() * zoom);
         camera_->look_at(camera_focus_, Vector3(0, 1, 0));

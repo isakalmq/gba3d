@@ -68,45 +68,45 @@ OUT_DEFAULT = os.path.abspath(os.path.join(HERE, "..", "..", "..", "godot", "ass
 # -- shape -------------------------------------------------------------------------------
 # The canopy is an egg whose widest part sits high and whose underside tucks in (see the
 # header for why). The shell's radius is where the leaves start; their tips reach further.
-ZC = 1.40          # height of the canopy's widest part
-RX = 0.70          # horizontal radius of the shell the leaf bases sit on (tips reach ~0.25 further)
-RZ_TOP = 0.74      # vertical radius above the widest part
-RZ_BOT = 0.90      # and below it
-TAPER_TOP = 0.30   # how much the crown narrows towards the top
-TAPER_BOT = 0.55   # and the underside towards the trunk
-LOW_CUT = 0.60     # no leaves below this (of the underside's depth): hidden by the rest
+ZC = 1.40  # height of the canopy's widest part
+RX = 0.70  # horizontal radius of the shell the leaf bases sit on (tips reach ~0.25 further)
+RZ_TOP = 0.74  # vertical radius above the widest part
+RZ_BOT = 0.90  # and below it
+TAPER_TOP = 0.30  # how much the crown narrows towards the top
+TAPER_BOT = 0.55  # and the underside towards the trunk
+LOW_CUT = 0.60  # no leaves below this (of the underside's depth): hidden by the rest
 
 # Leaves are scattered over the shell in loose rings, then each one is rolled for a random
 # direction, lift, size and height above the shell. A leaf that would cut through one that is
 # already there is rolled again, calmer and smaller each time, and dropped if nothing fits.
 # More randomness (YAW_*, POS_JITTER, ...) looks more natural but drops more leaves; the
 # ROW / SPACING values leave enough of them to cover the core.
-ROW = 0.17         # distance between rings, along the shell
-SPACING = 0.17     # distance between leaves in a ring
-CROWN_MIN, CROWN_MAX = 5, 7   # leaves in the cluster at the very top
-LIFT_TOP = 34.0    # degrees a leaf's tip is lifted off the shell, on the upper dome
-LIFT_BOT = 22.0    # and on the underside, where less lift keeps the leaves from flaring out over the trunk
+ROW = 0.17  # distance between rings, along the shell
+SPACING = 0.17  # distance between leaves in a ring
+CROWN_MIN, CROWN_MAX = 5, 7  # leaves in the cluster at the very top
+LIFT_TOP = 34.0  # degrees a leaf's tip is lifted off the shell, on the upper dome
+LIFT_BOT = 22.0  # and on the underside, where less lift keeps the leaves from flaring out over the trunk
 YAW_JITTER = 0.34  # radians (sd): how far a leaf may turn away from straight down the slope
-YAW_MAX = 0.75     # and the most it may turn
-YAW_TOP = 2.5      # near the crown "down the slope" means little, so leaves turn this many times further
+YAW_MAX = 0.75  # and the most it may turn
+YAW_TOP = 2.5  # near the crown "down the slope" means little, so leaves turn this many times further
 LIFT_JITTER = 6.0  # degrees (sd) added to the lift
-ROLL_JITTER = 0.22 # radians (sd): leaves tilt sideways a little
+ROLL_JITTER = 0.22  # radians (sd): leaves tilt sideways a little
 POS_JITTER = 0.32  # sd of the position, as a fraction of the spacing, along and between rings
-RAISE_MAX = 0.13   # a leaf sits up to this far above the shell
-SIZE_RANGE = (0.82, 1.2)      # leaf size, relative to LEAF_LEN
-STRAY = 0.08       # chance that a leaf on the upper dome sticks out further than its neighbours
-GAP = 0.02         # overlapping leaves are kept at least this far apart (no z-fighting)
-TRIES = 30         # how many times a leaf is rolled before it is dropped
+RAISE_MAX = 0.13  # a leaf sits up to this far above the shell
+SIZE_RANGE = (0.82, 1.2)  # leaf size, relative to LEAF_LEN
+STRAY = 0.08  # chance that a leaf on the upper dome sticks out further than its neighbours
+GAP = 0.02  # overlapping leaves are kept at least this far apart (no z-fighting)
+TRIES = 30  # how many times a leaf is rolled before it is dropped
 CORE_SCALE = 0.82  # the dark core inside the leaves, relative to the shell
-FILL_PASSES = 4    # rounds of looking for uncovered spots and tucking leaves into them
-FILL_STEP = 0.11   # how finely the canopy is searched for them
-FILL_DEPTH = (0.84, 1.0)   # fill leaves sit this deep (relative to the shell), mostly out of sight
-TRUNK_R = 0.28     # the trunk's radius above its root flare: stout, about a quarter of the canopy's width
+FILL_PASSES = 4  # rounds of looking for uncovered spots and tucking leaves into them
+FILL_STEP = 0.11  # how finely the canopy is searched for them
+FILL_DEPTH = (0.84, 1.0)  # fill leaves sit this deep (relative to the shell), mostly out of sight
+TRUNK_R = 0.28  # the trunk's radius above its root flare: stout, about a quarter of the canopy's width
 LEAF_LEN = 0.47
-LEAF_ASPECT = 0.72      # width / length: broad leaves
-LEAF_CURL = 0.20        # tip droop, as a fraction of the length
-LEAF_FOLD = 0.14        # edges lifted above the midrib, as a fraction of half the width
-NORMAL_BLEND = 0.55     # 0 = each leaf's own normals, 1 = the canopy's
+LEAF_ASPECT = 0.72  # width / length: broad leaves
+LEAF_CURL = 0.20  # tip droop, as a fraction of the length
+LEAF_FOLD = 0.14  # edges lifted above the midrib, as a fraction of half the width
+NORMAL_BLEND = 0.55  # 0 = each leaf's own normals, 1 = the canopy's
 
 SEED = 7
 
@@ -114,8 +114,16 @@ SEED = 7
 # built by default: A to tree.glb, the calmer B to tree_b.glb. (--style a|b builds just one.)
 STYLES = {
     "a": {},
-    "b": dict(YAW_JITTER=0.2, YAW_MAX=0.5, YAW_TOP=1.8, POS_JITTER=0.2, LIFT_JITTER=3.5,
-              ROLL_JITTER=0.12, RAISE_MAX=0.10, STRAY=0.03),
+    "b": dict(
+        YAW_JITTER=0.2,
+        YAW_MAX=0.5,
+        YAW_TOP=1.8,
+        POS_JITTER=0.2,
+        LIFT_JITTER=3.5,
+        ROLL_JITTER=0.12,
+        RAISE_MAX=0.10,
+        STRAY=0.03,
+    ),
 }
 
 # leaf colour by "light" f in 0..1 (sRGB), dark to light. Leaves face the sun more squarely
@@ -182,15 +190,20 @@ def leaf_pattern(n):
     x = (u - 0.5) * 2
     ax = np.abs(x)
     lum = 0.80 + 0.14 * v + 0.07 * (1 - ax)
-    rib = np.exp(-(x / 0.045) ** 2) * (1 - 0.55 * v)
+    rib = np.exp(-((x / 0.045) ** 2)) * (1 - 0.55 * v)
     lum = lum + 0.14 * rib
-    s = v - 0.55 * ax                                   # constant along a side vein
+    s = v - 0.55 * ax  # constant along a side vein
     phase = (s * 5.5) % 1.0
-    vein = np.exp(-((phase - 0.5) / 0.06) ** 2) * smoothstep(0.07, 0.22, ax) * (1 - smoothstep(0.62, 0.95, ax)) * (1 - 0.7 * v)
+    vein = (
+        np.exp(-(((phase - 0.5) / 0.06) ** 2))
+        * smoothstep(0.07, 0.22, ax)
+        * (1 - smoothstep(0.62, 0.95, ax))
+        * (1 - 0.7 * v)
+    )
     lum = lum - 0.11 * vein
-    lum = lum - 0.12 * smoothstep(0.78, 1.0, ax)        # a slightly darker rim
-    lum = lum * (0.74 + 0.36 * v)                       # tucked under its neighbours at the base, lit at the tip
-    return np.stack([lum, lum, lum * (0.93 + 0.07 * rib)], -1)    # the midrib reads a touch yellow
+    lum = lum - 0.12 * smoothstep(0.78, 1.0, ax)  # a slightly darker rim
+    lum = lum * (0.74 + 0.36 * v)  # tucked under its neighbours at the base, lit at the tip
+    return np.stack([lum, lum, lum * (0.93 + 0.07 * rib)], -1)  # the midrib reads a touch yellow
 
 
 def leaf_atlas():
@@ -201,9 +214,9 @@ def leaf_atlas():
     atlas = np.zeros((size, size, 3), np.float32)
     for k in range(N_TILES):
         tile = lin_to_srgb(ramp_lin(k / (N_TILES - 1))[None, None, :] * pat)
-        tile = np.pad(tile, ((PAD, PAD), (PAD, PAD), (0, 0)), mode="edge")      # no bleeding between tiles
+        tile = np.pad(tile, ((PAD, PAD), (PAD, PAD), (0, 0)), mode="edge")  # no bleeding between tiles
         col, row = k % GRID, k // GRID
-        atlas[row * TILE:(row + 1) * TILE, col * TILE:(col + 1) * TILE] = tile
+        atlas[row * TILE : (row + 1) * TILE, col * TILE : (col + 1) * TILE] = tile
     return save_image("leaf_atlas", atlas)
 
 
@@ -226,14 +239,14 @@ def bark_texture(n=256):
         t += a * np.sin(2 * np.pi * (k * u + ph + 0.12 * np.sin(2 * np.pi * (m * v + ph2))))
     t = (t - t.min()) / (t.max() - t.min())
     grain = rng.normal(0, 1, (n, n)).astype(np.float32)
-    for _ in range(2):                                  # smear the grain up the trunk
+    for _ in range(2):  # smear the grain up the trunk
         grain = (grain * 2 + np.roll(grain, 1, 0) + np.roll(grain, -1, 0)) / 4
     grain = grain / (grain.std() * 6)
-    t = np.clip((t - 0.5) * 1.35 + 0.5 + grain, 0, 1)   # contrast: deeper crevices
+    t = np.clip((t - 0.5) * 1.35 + 0.5 + grain, 0, 1)  # contrast: deeper crevices
     # a knot: a dark ring around a dark hollow, squashed along the trunk
     du = (u - 0.30 + 0.5) % 1.0 - 0.5
     d = np.sqrt((du / 0.075) ** 2 + ((v - 0.34) / 0.10) ** 2)
-    t = t * (1 - 0.55 * np.exp(-(d - 0.9) ** 2 / 0.12)) * (1 - 0.35 * np.exp(-(d / 0.5) ** 2))
+    t = t * (1 - 0.55 * np.exp(-((d - 0.9) ** 2) / 0.12)) * (1 - 0.35 * np.exp(-((d / 0.5) ** 2)))
     dark, light = np.array([88, 54, 34]) / 255.0, np.array([178, 122, 74]) / 255.0
     return save_image("bark", np.clip(dark + (light - dark) * t[..., None], 0, 1))
 
@@ -283,7 +296,7 @@ def canopy_normal(p):
     """The canopy's own normal at a point: an ellipsoid's, from the egg's middle."""
     q = p - Vector((0, 0, ZC))
     zr = RZ_TOP if q.z > 0 else RZ_BOT
-    return Vector((q.x / RX ** 2, q.y / RX ** 2, q.z / zr ** 2)).normalized()
+    return Vector((q.x / RX**2, q.y / RX**2, q.z / zr**2)).normalized()
 
 
 # a leaf is a fan of five stations along its length; (t along, half-width as a fraction of the max)
@@ -372,8 +385,8 @@ def build_leaves(mat, core):
         for attempt in range(TRIES):
             calm = 1.0 - attempt / TRIES
             base, m, n, lift, size = make(calm)
-            size *= 0.6 + 0.4 * calm                 # a leaf that is hard to fit gets smaller
-            wide = 1 + (YAW_TOP - 1) * smooth01((base.z - ZC) / RZ_TOP / 0.5 - 0.9)   # 1 below, YAW_TOP at the crown
+            size *= 0.6 + 0.4 * calm  # a leaf that is hard to fit gets smaller
+            wide = 1 + (YAW_TOP - 1) * smooth01((base.z - ZC) / RZ_TOP / 0.5 - 0.9)  # 1 below, YAW_TOP at the crown
             yaw = max(-YAW_MAX * wide, min(YAW_MAX * wide, rng.gauss(0, YAW_JITTER * wide))) * calm
             m = Matrix.Rotation(yaw, 3, n) @ m
             ang = math.radians(lift + rng.gauss(0, LIFT_JITTER) * calm)
@@ -397,11 +410,18 @@ def build_leaves(mat, core):
     # in random directions, not an even rosette
     top = egg((0, 0, 1))
     for _ in range(rng.randint(CROWN_MIN, CROWN_MAX)):
+
         def crown(calm):
             th = rng.uniform(0, math.tau)
             m = Vector((math.cos(th), math.sin(th), 0))
-            return (top + m * rng.uniform(0.0, 0.10) - Vector((0, 0, 0.02)), m, Vector((0, 0, 1)),
-                    rng.uniform(18, 46), rng.uniform(0.62, 0.95))
+            return (
+                top + m * rng.uniform(0.0, 0.10) - Vector((0, 0, 0.02)),
+                m,
+                Vector((0, 0, 1)),
+                rng.uniform(18, 46),
+                rng.uniform(0.62, 0.95),
+            )
+
         place(crown, 0.05)
 
     # loose rings of leaves down the shell, spaced along the meridian
@@ -414,6 +434,7 @@ def build_leaves(mat, core):
         r = egg(direction(float(np.interp(row_arc, arc, phis)), 0.0)).xy.length
         count = max(CROWN_MIN, round(math.tau * r / SPACING))
         for i in range(count):
+
             def ring(calm):
                 a = min(max(row_arc + rng.gauss(0, POS_JITTER * ROW) * calm, 0.0), arc[-1])
                 th = math.tau * (i + 0.5 * (j % 2) + rng.gauss(0, POS_JITTER) * calm) / count
@@ -422,12 +443,13 @@ def build_leaves(mat, core):
                 zrel = (base.z - ZC) / (RZ_TOP if base.z > ZC else RZ_BOT)
                 lift = LIFT_BOT + (LIFT_TOP - LIFT_BOT) * smooth01((zrel + 0.1) / 0.7)
                 size = rng.uniform(*SIZE_RANGE) * (0.85 if base.xy.length < 0.3 else 1.0)
-                if zrel < 0:                         # the rings shrink towards the trunk: so do the leaves
+                if zrel < 0:  # the rings shrink towards the trunk: so do the leaves
                     size *= min(1.0, (base.xy.length + 0.1) / 0.5)
                 elif zrel > 0.1 and rng.random() < STRAY * calm:
-                    lift += rng.uniform(10, 22)      # one that sticks out
+                    lift += rng.uniform(10, 22)  # one that sticks out
                     size *= 1.1
                 return base, m, n, lift, size
+
             place(ring)
         j += 1
 
@@ -435,8 +457,11 @@ def build_leaves(mat, core):
     # other views, and tuck an extra leaf in under the outer ones.
     cme = core.data
     core_bvh = BVHTree.FromPolygons([tuple(v.co) for v in cme.vertices], [tuple(q.vertices) for q in cme.polygons])
-    views = [Vector((math.sin(a) * math.cos(pt), -math.cos(a) * math.cos(pt), math.sin(pt)))
-             for pt in (math.radians(60), math.radians(35)) for a in np.linspace(0, math.tau, 8, endpoint=False)]
+    views = [
+        Vector((math.sin(a) * math.cos(pt), -math.cos(a) * math.cos(pt), math.sin(pt)))
+        for pt in (math.radians(60), math.radians(35))
+        for a in np.linspace(0, math.tau, 8, endpoint=False)
+    ]
     views.append(Vector((0, 0, 1)))
 
     def uncovered(q, n):
@@ -464,11 +489,14 @@ def build_leaves(mat, core):
                     base, m, n = shell_frame(phi + rng.gauss(0, 0.05), th + rng.gauss(0, 0.06))
                     base = centre + (base - centre) * rng.uniform(*FILL_DEPTH) - m * rng.uniform(0.0, 0.2)
                     return base, m, n, rng.uniform(LIFT_BOT, LIFT_TOP), rng.uniform(0.7, 1.0)
+
                 place(fill, -0.08, 0.0, "fill")
         if stats["filled"] == before:
             break
-    print(f"leaves: {stats['placed']} placed ({stats['retried']} after a re-roll), {stats['dropped']} dropped; "
-          f"{stats['filled']} more tucked into gaps ({stats['unfilled']} gaps left)")
+    print(
+        f"leaves: {stats['placed']} placed ({stats['retried']} after a re-roll), {stats['dropped']} dropped; "
+        f"{stats['filled']} more tucked into gaps ({stats['unfilled']} gaps left)"
+    )
     # vertex normals: each leaf's own smooth normal, pulled towards the canopy's
     tmp = bpy.data.meshes.new("leaves_tmp")
     bm.to_mesh(tmp)
@@ -512,7 +540,7 @@ def build_trunk(mat):
     rings = []
     for z in heights:
         ring = []
-        for k in range(segs + 1):                     # the first and last share a position: a UV seam
+        for k in range(segs + 1):  # the first and last share a position: a UV seam
             th = math.tau * (k % segs) / segs
             r = trunk_radius(th, z, phase)
             ring.append((bm.verts.new((r * math.cos(th), r * math.sin(th), z)), (k / segs, z * 0.8)))
@@ -543,14 +571,14 @@ def build_earth(mat):
         th = math.tau * i / n
         r = 0.44 * (1 + 0.14 * math.sin(3 * th + 1.0) + rng.uniform(-0.07, 0.07))
         pts.append(bm.verts.new((r * 1.06 * math.cos(th), r * 0.94 * math.sin(th), 0.02)))
-    bm.faces.new(pts)                                  # counter-clockwise from above: faces up
-    bmesh.ops.triangulate(bm, faces=bm.faces)          # no n-gons in the export
+    bm.faces.new(pts)  # counter-clockwise from above: faces up
+    bmesh.ops.triangulate(bm, faces=bm.faces)  # no n-gons in the export
     return finish("earth", bm, mat)
 
 
 # -- build --------------------------------------------------------------------------------
 def build(style, out, blend):
-    for k in {k for st in STYLES.values() for k in st}:       # back to the base settings first
+    for k in {k for st in STYLES.values() for k in st}:  # back to the base settings first
         globals()[k] = BASE[k]
     globals().update(STYLES[style])
     kit.reset()
@@ -571,18 +599,18 @@ BASE = {k: globals()[k] for st in STYLES.values() for k in st}
 
 
 def main():
-    args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     style = "all"
     if "--style" in args:
         i = args.index("--style")
         style = args[i + 1]
-        del sys.argv[sys.argv.index("--") + 1 + i:sys.argv.index("--") + 3 + i]
-        args = sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+        del sys.argv[sys.argv.index("--") + 1 + i : sys.argv.index("--") + 3 + i]
+        args = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
     out, blend = kit.cli()
     if not any(not a.startswith("--") for a in args):
-        out = OUT_DEFAULT                              # no output directory given
+        out = OUT_DEFAULT  # no output directory given
         os.makedirs(out, exist_ok=True)
-    for st in (STYLES if style == "all" else [style]):
+    for st in STYLES if style == "all" else [style]:
         build(st, out, blend if style != "all" else None)
 
 

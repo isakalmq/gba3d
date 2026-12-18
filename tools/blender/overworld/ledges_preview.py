@@ -23,7 +23,7 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, os.path.join(HERE, "..", "interior"))
 import kit  # noqa: E402
 
-a = sys.argv[sys.argv.index("--") + 1:]
+a = sys.argv[sys.argv.index("--") + 1 :]
 
 
 def opt(name, default=None):
@@ -44,32 +44,76 @@ S, N, W_, E_ = "S", "N", "W", "E"
 LAYOUTS = {
     # native/tests/rom_tests.cpp: "the ledges of Route 101"
     "route101": dict(
-        area=(0, 3, 15, 15), player=(8, 5), pieces=[
-            (6, 6, "corner_inner", S), (7, 6, "straight", S), (8, 6, "straight", S), (9, 6, "straight", S),
-            (10, 6, "end_right", S), (2, 7, "end_left", S), (3, 7, "straight", S), (4, 7, "straight", S),
-            (5, 7, "straight", S), (6, 7, "corner_outer", S),
-            (8, 13, "end_left", S), (9, 13, "straight", S), (10, 13, "straight", S), (11, 13, "end_right", S),
-        ]),
+        area=(0, 3, 15, 15),
+        player=(8, 5),
+        pieces=[
+            (6, 6, "corner_inner", S),
+            (7, 6, "straight", S),
+            (8, 6, "straight", S),
+            (9, 6, "straight", S),
+            (10, 6, "end_right", S),
+            (2, 7, "end_left", S),
+            (3, 7, "straight", S),
+            (4, 7, "straight", S),
+            (5, 7, "straight", S),
+            (6, 7, "corner_outer", S),
+            (8, 13, "end_left", S),
+            (9, 13, "straight", S),
+            (10, 13, "straight", S),
+            (11, 13, "end_right", S),
+        ],
+    ),
     # Route 101's corners up close
     "corners": dict(
-        area=(5, 5, 9, 9), player=(8, 5), pieces=[
-            (6, 6, "corner_inner", S), (7, 6, "straight", S), (8, 6, "straight", S),
-            (9, 6, "straight", S), (10, 6, "end_right", S), (2, 7, "end_left", S),
-            (3, 7, "straight", S), (4, 7, "straight", S), (5, 7, "straight", S), (6, 7, "corner_outer", S),
-        ]),
+        area=(5, 5, 9, 9),
+        player=(8, 5),
+        pieces=[
+            (6, 6, "corner_inner", S),
+            (7, 6, "straight", S),
+            (8, 6, "straight", S),
+            (9, 6, "straight", S),
+            (10, 6, "end_right", S),
+            (2, 7, "end_left", S),
+            (3, 7, "straight", S),
+            (4, 7, "straight", S),
+            (5, 7, "straight", S),
+            (6, 7, "corner_outer", S),
+        ],
+    ),
     "kit": dict(
-        area=(0, 0, 15, 8), player=(3, 2), pieces=[
-            (1, 1, "corner_outer", N), (2, 1, "straight", N), (3, 1, "straight", N), (4, 1, "straight", N),
-            (5, 1, "corner_outer", E_), (1, 2, "straight", W_), (1, 3, "straight", W_), (5, 2, "straight", E_),
-            (5, 3, "straight", E_), (1, 4, "corner_outer", W_), (2, 4, "straight", S), (3, 4, "straight", S),
-            (4, 4, "straight", S), (5, 4, "corner_outer", S),
-            (8, 2, "end_left", S), (9, 2, "straight", S), (10, 2, "end_right", S), (12, 2, "single", S),
-            (8, 5, "corner_inner", S), (9, 5, "straight", S), (10, 5, "end_right", S),
-            (7, 6, "end_left", S), (8, 6, "corner_outer", S),
-            (12, 4, "end_right", E_), (12, 5, "straight", E_), (12, 6, "end_left", E_),
-        ]),
+        area=(0, 0, 15, 8),
+        player=(3, 2),
+        pieces=[
+            (1, 1, "corner_outer", N),
+            (2, 1, "straight", N),
+            (3, 1, "straight", N),
+            (4, 1, "straight", N),
+            (5, 1, "corner_outer", E_),
+            (1, 2, "straight", W_),
+            (1, 3, "straight", W_),
+            (5, 2, "straight", E_),
+            (5, 3, "straight", E_),
+            (1, 4, "corner_outer", W_),
+            (2, 4, "straight", S),
+            (3, 4, "straight", S),
+            (4, 4, "straight", S),
+            (5, 4, "corner_outer", S),
+            (8, 2, "end_left", S),
+            (9, 2, "straight", S),
+            (10, 2, "end_right", S),
+            (12, 2, "single", S),
+            (8, 5, "corner_inner", S),
+            (9, 5, "straight", S),
+            (10, 5, "end_right", S),
+            (7, 6, "end_left", S),
+            (8, 6, "corner_outer", S),
+            (12, 4, "end_right", E_),
+            (12, 5, "straight", E_),
+            (12, 6, "end_left", E_),
+        ],
+    ),
 }
-YAW = {"S": 0.0, "E": math.pi / 2, "N": math.pi, "W": -math.pi / 2}   # World3D.Yaw
+YAW = {"S": 0.0, "E": math.pi / 2, "N": math.pi, "W": -math.pi / 2}  # World3D.Yaw
 
 kit.reset()
 scene = bpy.context.scene
@@ -97,7 +141,7 @@ x0, y0, x1, y1 = layout["area"]
 src = {o.name.split(".")[0]: o for o in import_glb(GLB) if o.type == "MESH"}
 for o in src.values():
     o.hide_render = True
-for (x, y, piece, f) in layout["pieces"]:
+for x, y, piece, f in layout["pieces"]:
     o = src["ledge_" + piece].copy()
     o.hide_render = False
     bpy.context.collection.objects.link(o)
@@ -148,7 +192,7 @@ if os.path.exists(PLAYER_GLB):
 
 # -- light: World3D's sun (RotationDegrees -55, 35, 0; energy 0.85) and ambient (0.6, 0.62, 0.7
 #    at 0.9). Godot's light of energy 1 gives albedo x N.L; Blender's sun gives albedo x S x N.L / pi.
-sun_dir_godot = Vector((-0.329, -0.819, -0.470))                       # -Z of that rotation
+sun_dir_godot = Vector((-0.329, -0.819, -0.470))  # -Z of that rotation
 sun_dir = Vector((sun_dir_godot.x, -sun_dir_godot.z, sun_dir_godot.y))  # Godot (x, y, z) -> Blender (x, -z, y)
 ld = bpy.data.lights.new("sun", "SUN")
 ld.energy = 0.85 * math.pi / E
@@ -228,7 +272,7 @@ if REF and os.path.exists(REF):
     if k >= 1:
         k = int(k)
         r = np.repeat(np.repeat(r, k, 0), k, 1)
-    else:   # shrink by sampling, keeping pixels sharp
+    else:  # shrink by sampling, keeping pixels sharp
         ys = (np.arange(int(r.shape[0] * k)) / k).astype(int)
         xs = (np.arange(int(r.shape[1] * k)) / k).astype(int)
         r = r[ys][:, xs]
@@ -236,7 +280,7 @@ if REF and os.path.exists(REF):
     cell[..., :3] = 0.12
     cell[..., 3] = 1
     yy, xx = (H - r.shape[0]) // 2, (W - r.shape[1]) // 2
-    cell[yy:yy + r.shape[0], xx:xx + r.shape[1]] = r
+    cell[yy : yy + r.shape[0], xx : xx + r.shape[1]] = r
     tiles.append(cell)
 for v in done:
     tiles.append(pixels(os.path.join(OUT, v + ".png")))
@@ -246,7 +290,7 @@ sheet = np.ones((rows * H, cols * W, 4), np.float32)
 for i, tl in enumerate(tiles):
     rr, cc = i // cols, i % cols
     y = (rows - 1 - rr) * H
-    sheet[y:y + H, cc * W:(cc + 1) * W] = tl[:H, :W]
+    sheet[y : y + H, cc * W : (cc + 1) * W] = tl[:H, :W]
 img = bpy.data.images.new("sheet", cols * W, rows * H)
 img.pixels = sheet.ravel()
 img.filepath_raw = os.path.join(OUT, "sheet.png")

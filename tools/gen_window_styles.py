@@ -18,6 +18,7 @@ dialogue box would write "dialogue": "frame".
 The map name pop-up has a look per theme (wood, marble...), which the game picks by location;
 its styles are "map_popup_<theme>".
 """
+
 from __future__ import annotations
 
 import argparse
@@ -26,12 +27,12 @@ from pathlib import Path
 
 from PIL import Image
 
-FRAMES = 20                 # include/text_window.h: WINDOW_FRAMES_COUNT
-LINE_PX = 16                # a line of text in a field message (and menu row), in GBA pixels
+FRAMES = 20  # include/text_window.h: WINDOW_FRAMES_COUNT
+LINE_PX = 16  # a line of text in a field message (and menu row), in GBA pixels
 
 
 def hexcolor(pal: list[int], i: int) -> str:
-    return "#%02x%02x%02x" % tuple(pal[i * 3:i * 3 + 3])
+    return "#%02x%02x%02x" % tuple(pal[i * 3 : i * 3 + 3])
 
 
 def runs(column: list[int]) -> list[tuple[int, int]]:
@@ -59,11 +60,15 @@ def merge(side: list[tuple[int, int]], top: list[tuple[int, int]]) -> list[tuple
     out, i, j = [], 0, 0
     while i < n or j < m:
         if i < n and j < m and side[i][0] == top[j][0]:
-            out.append((side[i][0], side[i][1], top[j][1])); i += 1; j += 1
+            out.append((side[i][0], side[i][1], top[j][1]))
+            i += 1
+            j += 1
         elif j >= m or (i < n and L[i + 1][j] >= L[i][j + 1]):
-            out.append((side[i][0], side[i][1], 0)); i += 1
+            out.append((side[i][0], side[i][1], 0))
+            i += 1
         else:
-            out.append((top[j][0], 0, top[j][1])); j += 1
+            out.append((top[j][0], 0, top[j][1]))
+            j += 1
     return out
 
 
@@ -72,16 +77,17 @@ def arrow_colors(path: Path, pal: list[int]) -> tuple[str, str]:
     pixels are indices into the text palette. Returns (fill, outline) in that palette."""
     im = Image.open(path)
     used = [im.getpixel((x, y)) for y in range(16) for x in range(im.width)]
-    outline = next(i for i in used if i != 0)              # the shape's first pixel is its edge
+    outline = next(i for i in used if i != 0)  # the shape's first pixel is its edge
     fill = max({i for i in used if i not in (0, outline)}, key=used.count)
     return hexcolor(pal, fill), hexcolor(pal, outline)
 
 
-def style(img: Image.Image, side_col: list[int], top_col: list[int], ink: str, shadow: str,
-          arrow: tuple[str, str]) -> dict:
+def style(
+    img: Image.Image, side_col: list[int], top_col: list[int], ink: str, shadow: str, arrow: tuple[str, str]
+) -> dict:
     pal = img.getpalette()
     side, top = runs(side_col), runs(top_col)
-    page = side[-1][0]                 # the edge ends in the window's fill
+    page = side[-1][0]  # the edge ends in the window's fill
     assert top[-1][0] == page, (side, top)
     bands = merge(side[:-1], top[:-1])
     return {
@@ -89,7 +95,7 @@ def style(img: Image.Image, side_col: list[int], top_col: list[int], ink: str, s
         "page": hexcolor(pal, page),
         "ink": ink,
         "shadow": shadow,
-        "arrow": arrow[0],             # the "more text" arrow: fill and outline
+        "arrow": arrow[0],  # the "more text" arrow: fill and outline
         "arrow_outline": arrow[1],
     }
 
@@ -106,9 +112,9 @@ def call_style(pokeemerald: Path, ink: str, shadow: str, arrow: tuple[str, str])
     side, top = runs([px[3 * 8 + x, 4] for x in range(8)]), runs([px[1 * 8 + 4, y] for y in range(8)])
     icon = Image.open(pokeemerald / "graphics/pokenav/match_call/nav_icon.png")
     ipx, ipal = icon.load(), icon.getpalette()
-    used = [ipx[x, y] for y in range(32) for x in range(32)]      # the first of its 8 frames
-    clear = max(set(used), key=used.count)             # the background around the icon
-    outline = next(i for i in used if i != clear)      # the first pixel in from the top is its edge
+    used = [ipx[x, y] for y in range(32) for x in range(32)]  # the first of its 8 frames
+    clear = max(set(used), key=used.count)  # the background around the icon
+    outline = next(i for i in used if i != clear)  # the first pixel in from the top is its edge
     body = max({i for i in used if i not in (clear, outline)}, key=used.count)
     return {
         "bands": [{"color": hexcolor(pal, c), "side": s, "top": t} for c, s, t in merge(side, top)],
@@ -122,7 +128,7 @@ def call_style(pokeemerald: Path, ink: str, shadow: str, arrow: tuple[str, str])
     }
 
 
-POPUP_THEMES = ["wood", "marble", "stone", "brick", "underwater", "stone2"]   # src/map_name_popup.c MAPPOPUP_THEME_*
+POPUP_THEMES = ["wood", "marble", "stone", "brick", "underwater", "stone2"]  # src/map_name_popup.c MAPPOPUP_THEME_*
 
 
 def popup_style(gfx: Path, theme: str) -> dict:
@@ -150,7 +156,7 @@ def popup_style(gfx: Path, theme: str) -> dict:
     side = [commonest([px[tile(t)[0] + x, tile(t)[1] + y] for t in (12, 14, 16) for y in range(8)]) for x in range(8)]
     pixels = list(picture.getdata())
     page = max(set(pixels), key=pixels.count)
-    bands = merge(runs(side)[:-1], runs(top)[:-1])   # the last run is the frame's body
+    bands = merge(runs(side)[:-1], runs(top)[:-1])  # the last run is the frame's body
     return {
         "bands": [{"color": hexcolor(pal, c), "side": s, "top": t} for c, s, t in bands],
         "page": hexcolor(pal, page),
@@ -164,7 +170,9 @@ def popup_style(gfx: Path, theme: str) -> dict:
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("pokeemerald", type=Path)
-    ap.add_argument("-o", "--out", type=Path, default=Path(__file__).resolve().parent.parent / "godot/assets/ui/windows_bpee.json")
+    ap.add_argument(
+        "-o", "--out", type=Path, default=Path(__file__).resolve().parent.parent / "godot/assets/ui/windows_bpee.json"
+    )
     args = ap.parse_args()
     gfx = args.pokeemerald / "graphics/text_window"
 
@@ -177,8 +185,16 @@ def main() -> None:
     arrow = arrow_colors(args.pokeemerald / "graphics/fonts/down_arrow.png", pal)
     tile = lambda t: ((t % 7) * 8, (t // 7) * 8)
     (tx, ty), (lx, ly) = tile(4), tile(7)
-    styles = {"message_box": style(mb, [px[lx + x, ly + 4] for x in range(8)] + [px[tx + 4, ty + 7]],
-                                   [px[tx + 4, ty + y] for y in range(8)], ink, shadow, arrow)}
+    styles = {
+        "message_box": style(
+            mb,
+            [px[lx + x, ly + 4] for x in range(8)] + [px[tx + 4, ty + 7]],
+            [px[tx + 4, ty + y] for y in range(8)],
+            ink,
+            shadow,
+            arrow,
+        )
+    }
 
     styles["match_call"] = call_style(args.pokeemerald, ink, shadow, arrow)
 
@@ -186,7 +202,9 @@ def main() -> None:
     for n in range(1, FRAMES + 1):
         im = Image.open(gfx / f"{n}.png")
         px = im.load()
-        styles[f"frame_{n}"] = style(im, [px[x, 12] for x in range(12)], [px[12, y] for y in range(12)], ink, shadow, arrow)
+        styles[f"frame_{n}"] = style(
+            im, [px[x, 12] for x in range(12)], [px[12, y] for y in range(12)], ink, shadow, arrow
+        )
 
     # the map name pop-up, one style per theme; the snapshot names the theme
     for theme in POPUP_THEMES:
@@ -195,11 +213,11 @@ def main() -> None:
     out = {
         "_generated": "tools/gen_window_styles.py from pokeemerald graphics/text_window; do not edit",
         "line_px": LINE_PX,
-        "dialogue": "message_box",     # a style name, or "frame": the player's FRAME option
+        "dialogue": "message_box",  # a style name, or "frame": the player's FRAME option
         "menus": "frame",
-        "calls": "match_call",         # a phone call's window (the PokéNav's)
+        "calls": "match_call",  # a phone call's window (the PokéNav's)
         "frames": FRAMES,
-        "map_popup": "map_popup_",     # the pop-up's style is this plus its theme
+        "map_popup": "map_popup_",  # the pop-up's style is this plus its theme
         "styles": styles,
     }
     args.out.parent.mkdir(parents=True, exist_ok=True)

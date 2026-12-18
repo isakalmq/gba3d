@@ -65,7 +65,9 @@ public:
     /// Passthrough buttons from the client (DIRECT/SCREEN modes, manual play).
     uint32_t raw_keys = 0;
 
-    std::shared_ptr<Intent> submit(Intent intent, bool replace = true) { return controller_.submit(std::move(intent), replace); }
+    std::shared_ptr<Intent> submit(Intent intent, bool replace = true) {
+        return controller_.submit(std::move(intent), replace);
+    }
     void cancel(const std::string& reason = "cancelled") { controller_.cancel(reason); }
 
     /// One frame. After an error, nothing: the result carries the error and the last snapshot.

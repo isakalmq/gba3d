@@ -26,10 +26,36 @@ make client-test               # the client's tests that need no Godot (client/t
 make test-sanitize             # the bridge tests again under ASan and UBSan (build/native-sanitize)
 make tools-test                # the Python tools' tests (height solver, map viewer, generated characters)
 make check-data                # regenerate bpee.json, heights_bpee.json, windows_bpee.json and fail on a diff
+make lint                      # seconds, no build: AGENTS.md rules, ruff, clang-format/clang-tidy on what changed
+make check-fast                # lint + the bridge tests that need no ROM (about 15 s)
+make check                     # lint + every test and the Python tools' tests (needs make rom)
 ```
 
 CI runs all of these, and builds with `CMAKE_FLAGS=-DGBA3D_WERROR=ON`: a warning in our own C++
 fails the build. New CMake targets call `gba3d_warnings(target)` (`native/CMakeLists.txt`).
+
+**Before every push, run `make check`** (or at least `make check-fast`) and fix what it reports.
+The pre-push hook (`tools/git-hooks`, installed by `make hooks` and `tools/setup_cloud.sh`) runs
+`make lint`, and CI's Lint job runs the same script, so a lint failure there is one you could
+have caught locally. Each failure says which rule it is and how to fix it.
+
+- `tools/check_rules.py` checks the rules below that a script can check (`--list` explains
+  each). A deliberate exception goes in `tools/check_rules_allow.txt` with the reason, never as
+  a comment in the source. When you add a rule here that can be checked by reading files, add
+  it to the checker too.
+- Formatting is `.clang-format` (clang-format 18) and `ruff format` (`ruff.toml`), and the whole
+  tree follows it: run `clang-format -i` on the C and C++ files you change (`make lint` prints
+  the command) and `ruff format` for Python.
+- `.clang-tidy` lists the bug-finding checks the lint runs on changed bridge files. Fix the
+  code rather than silencing a finding; if a check is wrong for this project, turn it off
+  in `.clang-tidy` with a comment saying why.
+- A change to what the 3D view draws gets before and after pictures on its PR (CI's `renders`
+  job, `tools/render_diff.py`). Look at them: a change meant for one map can change another.
+  The script's docstring shows how to make the same pictures locally.
+- **Review your own diff before opening a PR**: run a code review on it (the `/code-review`
+  skill, or read it cold as a reviewer would) and fix what it finds. Check especially that
+  tests take their expected values from the decomp, not from the bridge's output, and that
+  no game-specific fact went into general code.
 
 In a fresh cloud container, `tools/setup_cloud.sh --build` installs all of this (Godot, Blender,
 Emscripten in `/opt/emsdk`, the ROM toolchain, ffmpeg, Xvfb) and builds the ROM and client;

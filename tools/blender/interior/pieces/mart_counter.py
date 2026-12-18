@@ -24,12 +24,22 @@ import kit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
-M = {k: kit.material(k, base=c, rough=r) for k, (c, r) in {
-    "glass": ("#a8daf0", 0.05), "frame": ("#acacbd", 0.35), "dark": ("#52526a", 0.5),
-    "top": ("#f6f6fa", 0.3), "goods": ("#83bda4", 0.5), "glint": ("#ffffff", 0.1),
-    "paper": ("#f4f4f8", 0.6), "ink": ("#9a9ab0", 0.6), "sticker": ("#f8e020", 0.4),
-    "till": ("#d8d8e2", 0.35), "keys": ("#6ab090", 0.4),
-}.items()}
+M = {
+    k: kit.material(k, base=c, rough=r)
+    for k, (c, r) in {
+        "glass": ("#a8daf0", 0.05),
+        "frame": ("#acacbd", 0.35),
+        "dark": ("#52526a", 0.5),
+        "top": ("#f6f6fa", 0.3),
+        "goods": ("#83bda4", 0.5),
+        "glint": ("#ffffff", 0.1),
+        "paper": ("#f4f4f8", 0.6),
+        "ink": ("#9a9ab0", 0.6),
+        "sticker": ("#f8e020", 0.4),
+        "till": ("#d8d8e2", 0.35),
+        "keys": ("#6ab090", 0.4),
+    }.items()
+}
 H = 0.95
 B = kit.box_minmax
 parts = []
@@ -38,9 +48,11 @@ parts = []
 def case(name, x0, y0, x1, y1, front):
     """A glass case: dark base, glass sides, a shelf of goods, a white top. `front` is the
     side towards the camera, -Y, or -X for... the glass shows on every outer face."""
-    out = [B(name + "_base", (x0, y0, 0), (x1, y1, 0.12), M["dark"]),
-           B(name + "_glass", (x0 + 0.03, y0 + 0.03, 0.12), (x1 - 0.03, y1 - 0.03, H - 0.06), M["glass"]),
-           B(name + "_top", (x0 - 0.02, y0 - 0.02, H - 0.06), (x1 + 0.02, y1 + 0.02, H), M["top"], bevel=0.01, segments=2)]
+    out = [
+        B(name + "_base", (x0, y0, 0), (x1, y1, 0.12), M["dark"]),
+        B(name + "_glass", (x0 + 0.03, y0 + 0.03, 0.12), (x1 - 0.03, y1 - 0.03, H - 0.06), M["glass"]),
+        B(name + "_top", (x0 - 0.02, y0 - 0.02, H - 0.06), (x1 + 0.02, y1 + 0.02, H), M["top"], bevel=0.01, segments=2),
+    ]
     for i, (a, b) in enumerate(((x0, y0), (x1, y0), (x0, y1), (x1, y1))):
         out.append(B(f"{name}_post{i}", (a - 0.03, b - 0.03, 0.12), (a + 0.03, b + 0.03, H - 0.06), M["frame"]))
     # a frame rail at mid height and a row of goods showing through the glass on it
