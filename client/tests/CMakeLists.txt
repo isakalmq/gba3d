@@ -12,4 +12,4 @@ add_executable(client_tests ${TEST_SOURCES} ${ROOT}/client/src/presentation.cpp 
 target_include_directories(client_tests PRIVATE ${ROOT}/client/src)
 target_link_libraries(client_tests PRIVATE bridge)
 set_target_properties(client_tests PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
-target_compile_options(client_tests PRIVATE -Wall -Wextra)
+gba3d_warnings(client_tests)

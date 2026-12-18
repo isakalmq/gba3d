@@ -51,13 +51,14 @@ apt-get update -qq
 apt-get install -y -qq --no-install-recommends \
     git curl ca-certificates unzip xz-utils build-essential g++ cmake ninja-build pkg-config \
     libmgba-dev libpng-dev binutils-arm-none-eabi \
-    python3 python3-numpy python3-pil \
+    python3 python3-numpy python3-pil python3-scipy \
     ffmpeg xvfb xauth mesa-utils libgl1 libgl1-mesa-dri libegl1 libglu1-mesa \
     libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 \
     libxcursor1 libxinerama1 libxrandr2 libfontconfig1 libdbus-1-3 libasound2t64 libpulse0
 # tools/ scripts run as python3; when another python3 comes first on PATH, give it the same modules
-if ! python3 -c 'import numpy, PIL' 2>/dev/null; then
-    python3 -m pip install -q numpy pillow || echo "setup_cloud: pip install numpy pillow failed" >&2
+# (scipy: the height solver, tools/heights)
+if ! python3 -c 'import numpy, PIL, scipy' 2>/dev/null; then
+    python3 -m pip install -q numpy pillow scipy || echo "setup_cloud: pip install numpy pillow scipy failed" >&2
 fi
 
 # The four installs download and unpack (network and one core each), and the ROM and client
