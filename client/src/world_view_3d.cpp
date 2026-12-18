@@ -36,6 +36,7 @@
 #include "objects.hpp"
 #include "shoreline.hpp"
 #include "terrain.hpp"
+#include "game.hpp"
 #include "tiles.hpp"
 
 using namespace godot;
@@ -433,7 +434,7 @@ void WorldView3D::build_world(const MapGrid& grid) {
             origin_ = {origin_.first + dx, origin_.second + dy};
             // and each map's heights have a scale of their own: the last map's are this one's
             // less the connection's shift
-            if (const MapHeights* mh = GameSession::heights().map(s.map_name))
+            if (const MapHeights* mh = session->game().heights.map(s.map_name))
                 for (const auto& c : mh->connections)
                     if (c.map == built_map_name_) origin_height_ -= c.shift * HalfStep;
             linked = true;
@@ -456,13 +457,15 @@ std::vector<float> WorldView3D::map_ground() const {
 }
 
 void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
+    // the game the grid is from: its tables, heights and ground looks
+    game_ = &Game::of(*grid.data);
     for (int i = 0; i < tiles_->get_child_count(); i++) tiles_->get_child(i)->queue_free();
     stand_heights_.clear();
     // a modelled room replaces the tiles; around it is the dark of the indoor border
     auto room = load_room(map_name);
     // The height table covers outdoor maps. Use the same room lighting for
     // interiors still drawn as tiles, and keep daylight for games without a table.
-    const Heights& heights = GameSession::heights();
+    const Heights& heights = game_->heights;
     const MapHeights* solved = heights.map(map_name);
     indoors_ = room.has_value() || (!heights.maps.empty() && !solved);
     lighting_.set_room(sun_, env_.ptr(), indoors_);
@@ -473,7 +476,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         return;
     }
     env_->set_bg_color(Sky);
-    const Data& d = GameSession::game_data();
+    const Data& d = game_->data;
     // props' looks are seeded by where they stand in the world (origin_), not in this map, so
     // the same tree is the same tree when it's seen from the map next door
     auto wh = [&](int x, int y, int salt) { return hash(x + origin_.first, y + origin_.second, salt); };
@@ -527,8 +530,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     for (const auto& f : found)
         if (f.kind == FeatureKind::Ledge) ledges.insert({f.x, f.y});
     // objects (objects.hpp: trees, signs, buildings, ...), and which one stands on each tile
-    const ObjectMap& objects = ObjectMap::of(d);
-    const Tiles& tiles = Tiles::of(d);
+    const ObjectMap& objects = game_->objects;
+    const Tiles& tiles = game_->tiles;
     const auto placed = objects.find(grid, map_name, Margin);
     std::map<std::pair<int, int>, const ObjectInstance*> object_on;
     for (const auto& o : placed)
@@ -551,7 +554,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     if (terrain) {
         tin.x0 = x0, tin.y0 = y0, tin.width = x1 - x0, tin.height = y1 - y0;
         tin.tiles.resize(static_cast<size_t>(tin.width) * tin.height);
-        tin.styles = &GameSession::heights().styles;
+        tin.styles = &heights.styles;
         tin.origin[0] = static_cast<float>(origin_.first);
         tin.origin[1] = origin_height_;
         tin.origin[2] = static_cast<float>(origin_.second);
@@ -583,7 +586,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                 // blocked ground (rock, a waterfall) and what stands on free ground (trees) is
                 // the terrain's to shape; where people stand, objects and ledges stay level
                 using K = TerrainTile::Kind;
-                const Heights& hs = GameSession::heights();
+                const Heights& hs = game_->heights;
                 TerrainTile& t = terrain_tile(x, y);
                 t.style = hs.style_at(heights_map_, x, y).value_or(0);
                 int rock = modelled ? 0 : hs.rock_at(heights_map_, x, y);
@@ -690,7 +693,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         terrain_material_->set_shader_parameter("world_offset", world_offset);
         // the ground's class per quarter tile (grounds_<game>.json), in its class's plain colour;
         // past the map's edge where no map is connected (the border forest), the ground around it
-        const Heights& hs = GameSession::heights();
+        const Heights& hs = game_->heights;
         if (!hs.ground_classes.empty()) {
             const int qw = 2 * tin.width, qh = 2 * tin.height;
             std::vector<int> classes(static_cast<size_t>(qw * qh));
@@ -708,17 +711,19 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
                     size_t i = static_cast<size_t>(qy) * qw + qx;
                     int cls = classes[i];
                     const GroundClass* surface = cls >= 0 ? &hs.ground_classes[static_cast<size_t>(cls)] : nullptr;
-                    Colour c = surface ? surface->colour : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
-                    bool path = surface && surface->name == "grass.path";
-                    bool lawn = surface && (surface->name == "grass" || surface->name == "grass.short");
-                    if (path) c = Colour{0.61f, 0.815f, 0.68f};
+                    // the class's look (ground_looks.json): its share of the meadow and sand, and its colour
+                    const GroundLook look = cls >= 0 ? game_->ground_looks[static_cast<size_t>(cls)] : GroundLook{};
+                    Colour c = look.colour   ? *look.colour
+                               : surface     ? surface->colour
+                                             : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
                     tin.ground[i] = c;
+                    auto byte = [](float v) { return static_cast<uint8_t>(std::lround(std::clamp(v, 0.f, 1.f) * 255)); };
                     auto offset = static_cast<int64_t>(3 * i);
-                    bytes.set(offset, static_cast<uint8_t>(std::lround(std::clamp(c.r, 0.f, 1.f) * 255)));
-                    bytes.set(offset + 1, static_cast<uint8_t>(std::lround(std::clamp(c.g, 0.f, 1.f) * 255)));
-                    bytes.set(offset + 2, static_cast<uint8_t>(std::lround(std::clamp(c.b, 0.f, 1.f) * 255)));
-                    weights.set(2 * i, lawn ? 255 : path ? 155 : 0);
-                    weights.set(2 * i + 1, surface && surface->name == "sand" ? 255 : 0);
+                    bytes.set(offset, byte(c.r));
+                    bytes.set(offset + 1, byte(c.g));
+                    bytes.set(offset + 2, byte(c.b));
+                    weights.set(2 * i, byte(look.lawn));
+                    weights.set(2 * i + 1, byte(look.sand));
                 }
             Ref<Image> img = Image::create_from_data(2 * tin.width, 2 * tin.height, false, Image::FORMAT_RGB8, bytes);
             Ref<Image> mask = Image::create_from_data(2 * tin.width, 2 * tin.height, false, Image::FORMAT_RG8, weights);
@@ -861,7 +866,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
 
 float WorldView3D::ground(const MapGrid& grid, int x, int y) const {
     if (!heights_map_.empty()) {
-        const Heights& hs = GameSession::heights();
+        const Heights& hs = game_->heights;
         if (auto h = hs.at(heights_map_, x, y)) return *h * HalfStep;
         // no map covers the tile (past a corner, or a side without a connection): as high as
         // the nearest tile of the map

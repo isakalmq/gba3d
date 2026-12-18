@@ -16,7 +16,7 @@
 
 #include "button_input.hpp"
 #include "game_audio.hpp"
-#include "heights.hpp"
+#include "game.hpp"
 #include "host.hpp"
 #include "presentation.hpp"
 #include "window_style.hpp"
@@ -35,16 +35,21 @@ public:
     /// Open the ROM (and its battery save, and a savestate if the file exists). Returns an
     /// error message, empty on success.
     std::string open(const std::string& rom, const std::string& save, const std::string& state);
+    /// Where every GBA cartridge header keeps its 4-character game code.
+    static constexpr uint32_t GameCodeAddress = 0x080000AC;
+    /// The game code of a ROM (a cartridge image or a running core).
+    static std::string game_code(emerald::Memory& rom);
+    /// What to tell the player when a ROM is a game gba3d has no files for.
+    static std::string unsupported_game(const std::string& code);
     bool is_open() const { return host_ != nullptr; }
     /// Why the game stopped, if an error in the loop stopped it (empty while it runs). The
     /// last snapshot and screen stay as they were.
     const std::string& error() const { return error_; }
 
-    const emerald::Data& data() const;
-    /// Every outdoor tile's solved height (native/data/heights_bpee.json), parsed once.
-    static const emerald::Heights& heights();
-    /// The game's data, parsed once (the same as data(), without a session).
-    static const emerald::Data& game_data();
+    /// The game the ROM is, and its files (data, tiles, objects, heights), chosen by the ROM's
+    /// game code when it opened.
+    const emerald::Game& game() const { return *game_; }
+    const emerald::Data& data() const { return game_->data; }
     const emerald::Snapshot& snapshot() const { return *host_->snapshot(); }
     const emerald::MapGrid* grid() const { return host_->grid().get(); }
     /// The grid with the connected maps drawn on past the game's buffer (Host::wide_grid), as
@@ -100,6 +105,7 @@ private:
     std::string load_state(const std::string& path);
 
     ::gh* gh_ = nullptr;
+    const emerald::Game* game_ = nullptr;
     std::unique_ptr<emerald::Core> core_;
     std::unique_ptr<emerald::Host> host_;
     Presentation presentation_;

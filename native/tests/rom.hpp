@@ -13,6 +13,7 @@
 
 #include "controller.hpp"
 #include "data.hpp"
+#include "game.hpp"
 #include "host.hpp"
 #include "map_grid.hpp"
 #include "memory.hpp"

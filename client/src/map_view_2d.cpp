@@ -39,9 +39,9 @@ void MapView2D::_process(double) { queue_redraw(); }
 Color MapView2D::tile_color(const MapGrid& grid, int x, int y, const Data& d) {
     int bx = x + grid.offset, by = y + grid.offset;
     int beh = grid.behavior_at(bx, by);
-    TileClass cls = Tiles::of(d).of_behavior(beh);
+    TileClass cls = Game::of(d).tiles.of_behavior(beh);
     if (cls == TileClass::Door || cls == TileClass::Warp) return Door;
-    if (const std::string* object = ObjectMap::of(d).part(grid, bx, by)) {
+    if (const std::string* object = Game::of(d).objects.part(grid, bx, by)) {
         if (*object == "tree") return Tree;
         if (*object == "flowers") return FlowerBed;
     }

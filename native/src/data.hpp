@@ -25,6 +25,12 @@ namespace gen3 {
 constexpr int MapOffset = 7;   // map buffer coords = map coords + 7
 constexpr int GridMetatileMask = 0x03FF, GridCollisionMask = 0x0C00, GridCollisionShift = 10, GridElevationShift = 12,
               GridUndefined = 0x03FF;
+/// How high (pixels) a jumper is over a two-tile ledge jump, one entry per 2 of its 32 frames
+/// (event_object_movement.c: sJumpY_High), and its peak.
+constexpr int JumpHigh[] = {4, 6, 8, 10, 11, 12, 12, 12, 11, 10, 9, 8, 6, 4, 0, 0};
+constexpr int JumpHighPeak = 12;
+/// Frames a ledge jump takes, and a step walking and running when an object doesn't say.
+constexpr int JumpFrames = 32, WalkFrames = 16, RunFrames = 8;
 }  // namespace gen3
 
 constexpr Dir Dirs[] = {Dir::South, Dir::North, Dir::West, Dir::East};
@@ -102,7 +108,12 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(PALETTE_FADE_MODE) X(TRANSITION_DATA_BG0HOFS_LOWER) X(TRANSITION_DATA_BG0HOFS_UPPER) X(SPRITE_SIZE) \
     X(SPRITE_CALLBACK) X(SPRITE_POS) X(SPRITE_DATA) X(SPRITE_FLAGS) X(MAX_SPRITES) X(POKEDEX_NATIONAL_MAGIC) \
     X(POKEDEX_OWNED) X(POKEDEX_SEEN) X(MENU_CURSOR_POS) X(WINDOW_SIZE) X(MENU_ACTION_SIZE) \
-    X(MULTICHOICE_LIST_SIZE) X(MULTICHOICE_LIST_COUNT) X(BG_CONFIG2_TILEMAP)
+    X(MULTICHOICE_LIST_SIZE) X(MULTICHOICE_LIST_COUNT) X(BG_CONFIG2_TILEMAP) \
+    X(MAPHEADER_MAP_LAYOUT) X(MAPHEADER_CONNECTIONS) X(MAP_LAYOUT_WIDTH) X(MAP_LAYOUT_HEIGHT) X(MAP_LAYOUT_BORDER) \
+    X(MAP_LAYOUT_MAP) X(MAP_LAYOUT_PRIMARY_TILESET) X(MAP_LAYOUT_SECONDARY_TILESET) X(MAP_CONNECTIONS_COUNT) \
+    X(MAP_CONNECTIONS_LIST) X(MAP_CONNECTION_SIZE) X(MAP_CONNECTION_DIRECTION) X(MAP_CONNECTION_OFFSET) \
+    X(MAP_CONNECTION_GROUP) X(MAP_CONNECTION_NUM) X(TILESET_METATILE_ATTRIBUTES) X(BACKUP_MAP_LAYOUT_WIDTH) \
+    X(BACKUP_MAP_LAYOUT_HEIGHT) X(BACKUP_MAP_LAYOUT_MAP)
 
 /// Resolved symbol addresses (Data::symbols.gMain...).
 struct Symbols {
@@ -117,6 +128,8 @@ struct Constants {
     EMERALD_CONSTANTS(EMERALD_FIELD)
 #undef EMERALD_FIELD
 };
+
+class Game;
 
 /// The game's data. Where a value has several names, the by-value lookups keep the first
 /// one in the file.
@@ -165,6 +178,10 @@ public:
 
     std::string map_name(int group, int num) const;
     std::string code_name(uint32_t addr) const;
+
+    /// The game these data belong to, when the Game parsed them (game.hpp: Game::of finds the
+    /// rest of the game's files from a Data either way).
+    const Game* game = nullptr;
 
 private:
     std::unordered_map<uint32_t, std::string> code_names_;

@@ -127,11 +127,12 @@ private:
     godot::DirectionalLight3D* sun_ = nullptr;
     std::map<int, Person> people_;
     int built_version_ = -1;
-    /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
+    /// The map whose solved heights the ground uses (game_->heights); empty: none.
     std::string heights_map_;
     /// Tiles (map coordinates) where people stand above the ground (ObjectType::stand_height)
     std::map<std::pair<int, int>, float> stand_heights_;
     std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
+    const emerald::Game* game_ = nullptr;           // the game of the grid last built (rebuild)
     /// Where map coordinates (0, 0) of the map built last (built_map_: group, num) lie in a
     /// world that carries on across connections; props are seeded in world coordinates.
     std::pair<int, int> origin_{0, 0};

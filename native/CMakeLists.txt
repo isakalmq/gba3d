@@ -39,6 +39,7 @@ embed_data(bpee_heights_json heights_bpee.json)
 embed_data(object_types_json object_types.json)
 embed_data(bpee_objects_json objects_bpee.json)
 embed_data(bpee_tiles_json tiles_bpee.json)
+embed_data(ground_looks_json ground_looks.json)
 
 file(GLOB BRIDGE_SOURCES CONFIGURE_DEPENDS src/*.cpp)
 add_library(bridge STATIC ${BRIDGE_SOURCES} ${ROOT}/host/gbahost.c ${GAME_DATA_CPP})

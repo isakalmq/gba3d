@@ -25,12 +25,6 @@ namespace gba3d {
 
 namespace {
 
-/// The game's solved tile heights, parsed once.
-const emerald::Heights& game_heights() {
-    static const emerald::Heights heights = emerald::Heights::parse(emerald::bpee_heights_json);
-    return heights;
-}
-
 std::optional<std::vector<uint8_t>> read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     if (!f) return std::nullopt;
@@ -62,9 +56,16 @@ bool write_file(const std::string& path, const std::vector<uint8_t>& bytes) {
 
 GameSession::GameSession() = default;
 
-const emerald::Data& GameSession::game_data() {
-    static const emerald::Data data = emerald::Data::parse(emerald::bpee_json);
-    return data;
+std::string GameSession::game_code(emerald::Memory& rom) {
+    auto raw = rom.bytes(GameCodeAddress, 4);
+    rom.clear_error();
+    return std::string(raw.begin(), raw.end());
+}
+
+std::string GameSession::unsupported_game(const std::string& code) {
+    std::string known;
+    for (const auto& c : emerald::Game::codes()) known += (known.empty() ? "" : ", ") + c;
+    return "this ROM's game code is '" + code + "'; gba3d plays " + known + " (Pokémon Emerald (US) is BPEE)";
 }
 
 GameSession::~GameSession() {
@@ -72,10 +73,6 @@ GameSession::~GameSession() {
     core_.reset();
     if (gh_) gh_close(gh_);
 }
-
-const emerald::Data& GameSession::data() const { return game_data(); }
-
-const emerald::Heights& GameSession::heights() { return game_heights(); }
 
 std::string GameSession::open(const std::string& rom, const std::string& save, const std::string& state) {
     // Nothing here throws (the web build can't catch exceptions): each step says what failed.
@@ -87,22 +84,23 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
         return why;
     };
     if (gh_color_bits() != 32) return "libmgba must be built with 32-bit color";
-    // Parse the compiled-in game data now, the only parsing that may throw (make test runs
-    // it), so it happens at startup rather than the first time a view needs it.
-    emerald::Tiles::of(game_data());
-    emerald::ObjectMap::of(game_data());
-    game_heights();
     gh_ = gh_open(rom.c_str(), save.empty() ? nullptr : save.c_str());
     if (!gh_) return save.empty() ? "could not open ROM " + rom : "could not open ROM " + rom + " with save " + save;
     core_ = std::make_unique<emerald::MgbaCore>(gh_);
-    host_ = std::make_unique<emerald::Host>(*core_, game_data());
+    // Which game it is: the cartridge header's game code picks the game's files. Parsing
+    // them is the only parsing that may throw (make test parses every game's), and it happens
+    // here, at startup, rather than the first time a view needs a table.
+    std::string code = game_code(*core_);
+    game_ = emerald::Game::find(code);
+    if (!game_) return close(unsupported_game(code));
+    host_ = std::make_unique<emerald::Host>(*core_, game_->data);
     if (!host_->error().empty()) return close(host_->error());
     std::error_code ec;
     state_path = state.empty() ? std::filesystem::path(rom).replace_extension(".ss1").string() : state;
     if (!state.empty() && std::filesystem::exists(state, ec))
         if (auto err = load_state(state); !err.empty()) return close(err);
     presentation_.reset(snapshot());
-    windows = WindowStyles::load(game_data().game_code);
+    windows = WindowStyles::load(game_->code);
     audio.start(this, gh_);
     return "";
 }

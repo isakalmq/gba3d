@@ -5,7 +5,7 @@
 #include <string>
 
 #include "objects.hpp"
-#include "tiles.hpp"
+#include "game.hpp"
 
 namespace emerald::ledges {
 
@@ -51,7 +51,7 @@ std::vector<Port> ports(LedgeShape shape, Dir f) {
 }
 
 std::vector<MapFeature> find(const MapGrid& g) {
-    const Tiles& tiles = Tiles::of(*g.data);
+    const Tiles& tiles = Game::of(*g.data).tiles;
 
     // 1. what the behaviors say (tiles_<game>.json): runs (shape settled below) and outside corners
     Pieces pieces;
@@ -66,7 +66,7 @@ std::vector<MapFeature> find(const MapGrid& g) {
 
     // 2. corners with no ledge behavior: a blocked tile two ridges run into at a right angle
     Pieces inferred;
-    const ObjectMap& objects = ObjectMap::of(*g.data);
+    const ObjectMap& objects = Game::of(*g.data).objects;
     for (int by = 0; by < g.height; by++)
         for (int bx = 0; bx < g.width; bx++) {
             if (pieces.contains({bx, by}) || !g.defined(bx, by) || g.collision(bx, by) == 0) continue;

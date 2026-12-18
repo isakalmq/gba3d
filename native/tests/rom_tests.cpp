@@ -391,7 +391,7 @@ TEST_CASE("a widened grid carries the connected maps on past the buffer") {
         }
     // so Littleroot's houses are whole, as they are seen from Littleroot (the buffer cuts
     // them off at the roofs)
-    auto houses = of_type(ObjectMap::of(host.data()).find(*wide, "ROUTE101", 6), "house.littleroot");
+    auto houses = of_type(Game::of(host.data()).objects.find(*wide, "ROUTE101", 6), "house.littleroot");
     CHECK(houses.size() == 2);
     // a map further on: Oldale Town (data/layouts/OldaleTown, 20x20) above Route 101, its
     // rows 1 to 12, above the buffer's 7
@@ -415,7 +415,7 @@ TEST_CASE("objects: Littleroot's houses, lab, signs, trees and flowers") {
     auto hp = open(State::Littleroot);
     auto& host = *hp;
     const MapGrid& g = host.grid();
-    auto objects = ObjectMap::of(host.data()).find(g, "LITTLEROOT_TOWN", 6);
+    auto objects = Game::of(host.data()).objects.find(g, "LITTLEROOT_TOWN", 6);
     // Brendan's house (door on the right, 5x5) and May's, its mirror image; doors from the decomp's warps
     auto houses = of_type(objects, "house.littleroot");
     std::sort(houses.begin(), houses.end(), [](auto& a, auto& b) { return a.x < b.x; });
@@ -1142,7 +1142,7 @@ TEST_CASE("Route 104 has both pond and ocean surfaces on surfable tiles") {
     auto surface = [&](int x, int y) {
         int beh = grid->behavior_at(x + grid->offset, y + grid->offset);
         CHECK(d.surfable.contains(beh));
-        return Tiles::of(d).of_behavior(beh);
+        return Game::of(d).tiles.of_behavior(beh);
     };
     CHECK(surface(19, 12) == TileClass::Pond);
     CHECK(surface(10, 65) == TileClass::Ocean);
@@ -1160,7 +1160,7 @@ TEST_CASE("objects: all eight gyms line up with their door warps and gym sign ev
         CAPTURE(map);
         auto grid = reader.load(rom, 0, map);
         REQUIRE(grid);
-        auto objects = ObjectMap::of(d).find(*grid, d.maps.at({0, map}), 0);
+        auto objects = Game::of(d).objects.find(*grid, d.maps.at({0, map}), 0);
         auto gym = check_building_with_door(objects, "gym", dx, dy);
         CHECK(gym.width == 6);
         CHECK(gym.height == 5);
@@ -1178,7 +1178,7 @@ TEST_CASE("sea rock footprints stay level including those crossing a map connect
     RomImage rom = rom_image();
     const auto& d = bpee();
     GridReader reader(d);
-    const auto& objects = ObjectMap::of(d);
+    const auto& objects = Game::of(d).objects;
     const Heights heights = Heights::parse(bpee_heights_json);
     int complete = 0, split = 0;
     for (const auto& [id, name] : d.maps) {
@@ -1206,7 +1206,7 @@ TEST_CASE("objects: General planter pairs beside the Petalburg house and at the 
     RomImage rom = rom_image();
     const auto& d = bpee();
     GridReader reader(d);
-    const auto& objects = ObjectMap::of(d);
+    const auto& objects = Game::of(d).objects;
     // Count 0x007 cells in each layout's map.bin, excluding connection margins.
     auto planters = [&](int group, int num) {
         auto grid = reader.load(rom, group, num);
@@ -1231,7 +1231,7 @@ TEST_CASE("objects: Petalburg's blocked scenery has complete models") {
     const auto& d = bpee();
     auto grid = GridReader(d).load(rom, 0, 0);
     REQUIRE(grid);
-    const auto& catalog = ObjectMap::of(d);
+    const auto& catalog = Game::of(d).objects;
     auto objects = catalog.find(*grid, "PETALBURG_CITY");
     // A tree shares the Mart's roof row. A roof alone would still cover both cells.
     CHECK(std::any_of(objects.begin(), objects.end(), [](const auto& o) {
@@ -1258,7 +1258,7 @@ TEST_CASE("objects: the tree row behind Wally's house and Petalburg Gym") {
     // PetalburgCity/map.bin, rows 0 and 1. The trunk pairs change at both
     // ends of the hedge and again where the staggered trees meet the pond.
     std::set<int> trunks;
-    for (const auto& o : ObjectMap::of(d).find(*grid, "PETALBURG_CITY")) {
+    for (const auto& o : Game::of(d).objects.find(*grid, "PETALBURG_CITY")) {
         if (o.y < 0 || o.y > 1 || o.x < 4 || o.x > 19) continue;
         CAPTURE(o.x);
         CHECK(o.type == "tree");
@@ -1277,7 +1277,7 @@ TEST_CASE("objects: Petalburg's garden hedges follow the blocked rows beside the
     const auto& d = bpee();
     auto grid = GridReader(d).load(rom, 0, 0);
     REQUIRE(grid);
-    auto hedges = of_type(ObjectMap::of(d).find(*grid, "PETALBURG_CITY"), "hedge");
+    auto hedges = of_type(Game::of(d).objects.find(*grid, "PETALBURG_CITY"), "hedge");
     // PetalburgCity/map.bin. Only the left of the two parallel rows turns at the sign.
     REQUIRE(hedges.size() == 44);
     auto links = [&](int x, int y) {
@@ -1308,7 +1308,7 @@ TEST_CASE("objects: Petalburg's two small houses and Wally's wider house") {
     const auto& d = bpee();
     auto grid = GridReader(d).load(rom, 0, 0);  // PETALBURG_CITY
     REQUIRE(grid);
-    auto objects = ObjectMap::of(d).find(*grid, "PETALBURG_CITY", 0);
+    auto objects = Game::of(d).objects.find(*grid, "PETALBURG_CITY", 0);
     auto houses = of_type(objects, "house.petalburg");
     std::erase_if(houses, [](const ObjectInstance& o) { return o.fragment; });
     REQUIRE(houses.size() == 2);
@@ -1330,7 +1330,7 @@ TEST_CASE("objects: Oldale's buildings") {
     RomPlay play(host);
     play.cross(keys::Up, "ROUTE101");
     play.cross(keys::Up, "OLDALE_TOWN");
-    auto objects = ObjectMap::of(host.data()).find(host.grid(), "OLDALE_TOWN", 6);
+    auto objects = Game::of(host.data()).objects.find(host.grid(), "OLDALE_TOWN", 6);
     // each where its door is (the decomp's warps)
     check_building_with_door(objects, "pokemon_center", 6, 16);
     check_building_with_door(objects, "poke_mart", 14, 6);
@@ -1349,7 +1349,7 @@ TEST_CASE("objects: Rustboro's lamp posts, each a head over a blocked post") {
     auto grid = GridReader(d).load(rom, 0, 3);
     REQUIRE(grid);
     REQUIRE(d.maps.at({0, 3}) == "RUSTBORO_CITY");
-    const ObjectMap& objects = ObjectMap::of(d);
+    const ObjectMap& objects = Game::of(d).objects;
     auto lamps = of_type(objects.find(*grid, "RUSTBORO_CITY", 0), "lamppost");
     std::set<Pos> found;
     for (const auto& o : lamps) {
@@ -1388,7 +1388,7 @@ TEST_CASE("objects: Route 104's stairs down to the beach") {
         if (name == "ROUTE104") id = k;
     auto g = reader.load(rom, id.first, id.second);
     REQUIRE(g);
-    const ObjectMap& map = ObjectMap::of(d);
+    const ObjectMap& map = Game::of(d).objects;
     auto steps = of_type(map.find(*g, "ROUTE104"), "stairs");
     REQUIRE(steps.size() == 4);
     for (auto [x, y] : {std::pair{16, 54}, std::pair{17, 54}, std::pair{28, 70}, std::pair{29, 70}}) {
