@@ -70,7 +70,7 @@ struct TerrainInput {
 
 /// Intersection of a sea rock triangle with its water plane, in map coordinates.
 struct Waterline {
-    float x0, z0, x1, z1;
+    float x0 = 0, z0 = 0, x1 = 0, z1 = 0;
 };
 
 struct TerrainMesh {

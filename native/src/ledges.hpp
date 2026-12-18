@@ -29,7 +29,7 @@ inline Dir opposite(Dir d) { return ccw(ccw(d)); }
 
 /// A port of a piece: where its ridge leaves the tile, and which way the ridge drops there.
 struct Port {
-    Dir port, drop;
+    Dir port = Dir::None, drop = Dir::None;
 };
 
 /// The ports of a piece. `f` is the piece's turn: a straight run's drop, and for corners the

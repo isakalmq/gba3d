@@ -28,12 +28,12 @@ enum class Mode : int {
 const char* mode_name(Mode m);
 
 struct ObjectInfo {
-    int slot, local_id, gfx_id;
+    int slot = 0, local_id = 0, gfx_id = 0;
     std::string gfx;
-    int x, y, prev_x, prev_y, elevation;
-    Dir facing, movement_dir;
-    int movement_type, trainer_type;
-    bool moving, invisible, offscreen, is_player;
+    int x = 0, y = 0, prev_x = 0, prev_y = 0, elevation = 0;
+    Dir facing = Dir::None, movement_dir = Dir::None;
+    int movement_type = 0, trainer_type = 0;
+    bool moving = false, invisible = false, offscreen = false, is_player = false;
     bool jumping = false;   // mid ledge jump (see read_object)
     /// How many frames the step under way takes (from its movement action: 16 walking, 8
     /// running, 4 at a Mach Bike's top speed...), or 0 when it isn't taking a step.
@@ -41,15 +41,15 @@ struct ObjectInfo {
 };
 
 struct PlayerInfo {
-    int x, y, elevation;
-    Dir facing;
-    int flags;
-    bool on_bike, surfing;
-    bool moving;            // mid-step between tiles (tileTransitionState != 0)
-    bool turning;           // turning in place (runningState == TURN_DIRECTION)
-    int behavior;           // metatile behavior under the player
-    bool has_running_shoes;
-    int object_slot;
+    int x = 0, y = 0, elevation = 0;
+    Dir facing = Dir::None;
+    int flags = 0;
+    bool on_bike = false, surfing = false;
+    bool moving = false;   // mid-step between tiles (tileTransitionState != 0)
+    bool turning = false;  // turning in place (runningState == TURN_DIRECTION)
+    int behavior = 0;      // metatile behavior under the player
+    bool has_running_shoes = false;
+    int object_slot = 0;
     int gender = 0;         // gPlayerAvatar.gender: 0 = MALE (Brendan), 1 = FEMALE (May)
     bool running = false;   // the step in progress (or the last one) is a run, not a walk
 };
@@ -130,13 +130,13 @@ struct FieldMoveBanner {
 };
 
 struct BattleInfo {
-    uint32_t type_flags;
-    int outcome, action_cursor, move_cursor;
+    uint32_t type_flags = 0;
+    int outcome = 0, action_cursor = 0, move_cursor = 0;
 };
 
 /// How map coordinates moved when the map changed by a connection: new = old + (dx, dy).
 struct MapShift {
-    int dx, dy;
+    int dx = 0, dy = 0;
 };
 
 struct Snapshot {
