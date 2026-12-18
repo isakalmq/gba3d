@@ -99,9 +99,13 @@ inside the client's process:
 ```
 keys = controller.step(last_snapshot) | raw_keys         # intent -> buttons, plus direct input
 core.set_keys(keys); core.run_frame()                     # libmgba, in-process
-snapshot = read_snapshot(core)                            # via pokeemerald symbols
+snapshot = EmeraldReader(core).read()                     # via pokeemerald symbols
 events = diff(previous, snapshot)
 ```
+
+`EmeraldReader` (`native/src/emerald_reader.cpp`) reads the game's task table once a frame
+and then each concern in turn (the field and its people, texts, menus, the start menu and
+save dialog), before it decides the mode.
 
 The emulator is libmgba behind a small C API (`host/gbahost.c`), built into the bridge's
 library; the bridge's `MgbaCore` reads memory straight from mGBA's own buffers. The

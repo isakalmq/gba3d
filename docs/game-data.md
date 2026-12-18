@@ -24,8 +24,9 @@ game code when it opens the ROM (`Game::find`, so a ROM gba3d has no files for i
 with its code), and code that has a grid asks the grid's game (`Game::of(*grid.data)`), never
 a particular one. A second game adds its files to the table in `game.cpp`.
 
-The C++ that reads game memory (`snapshot.cpp`: menus, the PC, Fly's steps) is still
-written against Emerald's structures. Its symbols, constants and the structs' field offsets
+The C++ that reads game memory (`EmeraldReader`, `emerald_reader.cpp`: menus, the PC, Fly's
+steps) is written against Emerald's structures; another game brings a reader of its own that
+fills the same `Snapshot` (`snapshot.hpp`). Its symbols, constants and the structs' field offsets
 and sizes (`OBJECT_EVENT_LOCAL_ID`, `TASK_SIZE`, `SPRITE_DATA`... in `constants`) come from
 `bpee.json`, and arrays are as long as their symbol's size says; the generator checks each
 array is a whole number of its struct (`check_layouts`). Bit positions inside a bitfield, and

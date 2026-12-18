@@ -163,7 +163,8 @@ struct Snapshot {
     std::optional<BattleInfo> battle;
     bool field_locked = false, script_running = false, fading = false;
     int map_layout_id = 0;
-    std::vector<std::string> tasks;
+    /// The functions of the game's active tasks (addresses; Data::code_name names them), for debugging.
+    std::vector<uint32_t> tasks;
     /// The overworld is loaded and running (or a battle's transition still shows the field):
     /// the map buffer and the objects belong to map_group/map_num.
     bool map_loaded = false;
@@ -191,11 +192,11 @@ bool frame_finished(Memory& mem, const Data& d);
 /// Whether the dialogue frame is on BG0.
 bool dialogue_frame_shown(Memory& mem, const Data& d);
 
-/// The snapshot of the game now. `prev`, the previous snapshot if the game ran on from it,
+/// The snapshot of the game now (EmeraldReader, emerald_reader.hpp). `prev`, the previous snapshot if the game ran on from it,
 /// is needed for what describes a change (map_shift) and what carries over.
 Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame = 0, const Snapshot* prev = nullptr);
 
 /// The snapshot as JSON (without the field composite and reference).
 std::string snapshot_json(const Snapshot& s);
 
-}  // namespace emerald
+} // namespace emerald
