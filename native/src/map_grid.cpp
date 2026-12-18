@@ -224,23 +224,14 @@ std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int g
         if (x >= 0 && y >= 0 && x < m.width && y < m.height)
             return rom.u16(m.blocks + 2 * static_cast<uint32_t>(y * m.width + x));
         if (hops == 0) return std::nullopt;
-        Dir side = y >= m.height ? Dir::South : y < 0 ? Dir::North : x >= m.width ? Dir::East : Dir::West;
+        Dir side = gen3::side_past(x, y, m.width, m.height);
         for (const auto& l : m.links) {
             if (l.direction != side) continue;
             const RomMap* o = map(l.group, l.num);
             if (!o) continue;
-            int ox = x, oy = y;
-            switch (side) {
-                case Dir::South: ox = x - l.offset, oy = y - m.height; break;
-                case Dir::North: ox = x - l.offset, oy = y + o->height; break;
-                case Dir::East: ox = x - m.width, oy = y - l.offset; break;
-                default: ox = x + o->width, oy = y - l.offset; break;
-            }
-            // along the edge, only where the other map reaches (the next one may carry on)
-            bool along =
-                side == Dir::South || side == Dir::North ? ox >= 0 && ox < o->width : oy >= 0 && oy < o->height;
-            if (!along) continue;
-            if (auto b = block(*o, ox, oy, hops - 1)) return b;
+            auto at = gen3::across(x, y, m.width, m.height, side, l.offset, o->width, o->height);
+            if (!at) continue;
+            if (auto b = block(*o, at->first, at->second, hops - 1)) return b;
         }
         return std::nullopt;
     };
