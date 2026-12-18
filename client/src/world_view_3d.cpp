@@ -519,6 +519,7 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
             "water_styles",
             ImageTexture::create_from_image(image(plan.water_styles, grid.width, grid.height, Image::FORMAT_RGB8)));
         water->set_shader_parameter("reach", float(Shoreline::Reach));
+        water->set_shader_parameter("inland", Shoreline::Inland);
         water->set_shader_parameter("samples_per_tile", float(Shoreline::Samples));
         water->set_shader_parameter("grid_offset", float(grid.offset));
         water->set_shader_parameter("world_offset", world_offset);
@@ -546,8 +547,18 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
             for (const auto& material : {ground_material_, terrain_material_, water}) {
                 if (material.is_null()) continue;
                 material->set_shader_parameter("meadow", meadow);
-                material->set_shader_parameter("coverage", coverage);
-                material->set_shader_parameter("ground_colours", ground_texture_);
+                if (material == water) {
+                    // the land's ground carried out over the water (WorldPlan::shore_rgb)
+                    material->set_shader_parameter(
+                        "coverage", ImageTexture::create_from_image(
+                                        image(plan.shore_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RG8)));
+                    material->set_shader_parameter(
+                        "ground_colours", ImageTexture::create_from_image(image(plan.shore_rgb, 2 * tin.width,
+                                                                                2 * tin.height, Image::FORMAT_RGB8)));
+                } else {
+                    material->set_shader_parameter("coverage", coverage);
+                    material->set_shader_parameter("ground_colours", ground_texture_);
+                }
                 material->set_shader_parameter("ground_origin",
                                                Vector2(static_cast<float>(tin.x0), static_cast<float>(tin.y0)));
                 material->set_shader_parameter("ground_size",

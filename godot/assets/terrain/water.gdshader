@@ -6,6 +6,7 @@ shader_type spatial;
 uniform sampler2D shore : filter_linear, repeat_disable;
 uniform sampler2D water_styles : filter_linear, repeat_disable;
 uniform float reach;
+uniform float inland;      // how far below zero the coast distance goes, in tiles
 uniform float samples_per_tile;
 uniform float grid_offset;
 varying vec3 local_pos;
@@ -67,7 +68,8 @@ vec3 pond_bank(vec3 surface, float edge, float aa, float amount) {
 }
 
 void fragment() {
-	vec2 bank_distances = texture(shore, shore_uv).rg * reach;
+	// Signed distance to the drawn coast (negative on a beach's land), and depth.
+	vec2 bank_distances = texture(shore, shore_uv).rg * vec2(reach + inland, reach) - vec2(inland, 0.0);
 	float d = bank_distances.r;
 	vec2 uv_style = (local_pos.xz + grid_offset) / vec2(textureSize(water_styles, 0));
 	vec3 style = texture(water_styles, uv_style).rgb;
@@ -89,32 +91,20 @@ void fragment() {
 	ripple += sea * 0.42 * smoothstep(0.88, 1.0, swell) * smoothstep(-0.2, 1.5, small_wave);
 	ripple = mix(ripple, 0.31 * crest(pos * vec2(0.63, 1.35), TIME * 0.42), pond);
 	float shine = mix(glint(pos * 0.83, TIME), 0.24 * glint(pos * 0.53, TIME * 0.34), pond) * smoothstep(0.3, 0.7, d);
-	// Sample the first land quarter across the bank. Pond rims follow both
-	// sand and grass, so changing ground material never steps the bank sideways.
+	// The land a gentle coast reaches into the water with. Its ground textures
+	// carry the land's ground on over the water tiles (Shoreline).
 	float aa = max(fwidth(d), 0.008);
 	float cover = 0.0;
 	vec3 land = vec3(0.0);
+	vec3 land_normal = NORMAL;
 	if (d < 0.43 + 0.25 * pond && ground_size.x > 0.0 && top > 0.5) {
-		vec2 step_uv = vec2(1.0) / vec2(textureSize(shore, 0));
-		vec2 slope = vec2(texture(shore, shore_uv + vec2(step_uv.x, 0)).r - texture(shore, shore_uv - vec2(step_uv.x, 0)).r,
-		                  texture(shore, shore_uv + vec2(0, step_uv.y)).r - texture(shore, shore_uv - vec2(0, step_uv.y)).r);
-		vec3 bank = local_pos;
-		bank.xz -= (d + 0.29) * slope / max(length(slope), 0.001);
-		vec2 uv = ground_uv(bank);
-		// At a convex pond corner the linear footprint includes water on
-		// two sides. Read the projected land quarter at its centre instead.
-		vec2 quarters = vec2(textureSize(coverage, 0));
-		vec2 mask_uv = mix(uv, (floor(uv * quarters) + 0.5) / quarters, pond);
-		vec2 weights = texture(coverage, mask_uv).rg;
-		cover = smoothstep(0.68, 0.96, weights.r + pond * weights.g);
-		vec3 n = NORMAL;
-		vec3 base = texture(ground_colours, uv).rgb;
-		land = to_linear(ground_detail(base, local_pos, n, mat3(VIEW_MATRIX))) * contact(local_pos);
+		cover = 1.0 - smoothstep(0.15, 0.8, bank_distances.g - max(d, 0.0));   // none at a steep bank
+		vec3 base = texture(ground_colours, ground_uv(local_pos)).rgb;
+		land = to_linear(clamp(ground_detail(base, local_pos, land_normal, mat3(VIEW_MATRIX)), 0.0, 1.0)) * contact(local_pos);
 	}
 	float irregular = vnoise(vec3(pos * 2.1, 0.5));
-	float rim = cover * (0.052 + 0.11 * irregular + 0.012 * sin(pos.x * 10.0 + pos.y * 9.0));
-	// Leave more of the shoreline exposed on ponds.
-	rim *= 1.0 - 0.48 * pond;
+	// The coast already reaches into the water. Only roughen it a little.
+	float rim = cover * (0.045 * (irregular - 0.5) + 0.01 * sin(pos.x * 10.0 + pos.y * 9.0));
 	float edge = d - rim;
 	float lip = 0.105 + 0.037 * wave + sea * (0.065 + 0.05 * swell);
 	float foam = 1.0 - smoothstep(0.008, 0.032 + aa, abs(edge - lip));
@@ -125,13 +115,15 @@ void fragment() {
 	breaking *= mix(1.0, 0.34 + 0.5 * irregular, steep);
 	float light = max(0.235 * ripple, breaking * (1.0 - pond));
 	vec3 surface = mix(water, vec3(0.68, 0.86, 0.83), light * top);
-	surface *= 1.0 - 0.28 * cover * (1.0 - smoothstep(0.0, 0.095, edge));
+	surface *= 1.0 - 0.16 * cover * (1.0 - smoothstep(0.0, 0.095, edge));
 	// The cut bank follows the pond even where a sand path meets it.
 	if (pond * top > 0.0 && edge < 0.49) {
 		surface = pond_bank(surface, edge, aa, pond * top);
 	}
-	land *= 1.0 - 0.37 * smoothstep(-0.045, 0.018, edge);
-	ALBEDO = mix(surface, land, cover * (1.0 - smoothstep(-aa, aa, edge)));
+	land *= 1.0 - 0.24 * smoothstep(-0.05, 0.018, edge);
+	float ground = cover * (1.0 - smoothstep(-aa, aa, edge));
+	ALBEDO = mix(surface, land, ground);
+	NORMAL = normalize(mix(NORMAL, land_normal, ground));
 	EMISSION = vec3(0.86, 0.95, 1.0) * shine * top;
 	ROUGHNESS = 1.0;
 }

@@ -102,6 +102,9 @@ struct WorldPlan {
     /// (RGB) and its look (RG: meadow, sand), when the heights have ground classes.
     bool ground_textures = false;
     std::vector<uint8_t> ground_rgb, ground_coverage;
+    /// The same for the water, where water quarters take the land's ground around them: the
+    /// water draws it where a gentle coast reaches over it (Shoreline). Only with water.
+    std::vector<uint8_t> shore_rgb, shore_coverage;
     GroundShade shade;
     bool shaded = false;
 

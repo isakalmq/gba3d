@@ -290,6 +290,15 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     at("water").push_back(translate(cx, h - 0.05f, cz));
                     continue;
                 }
+                // Ground drawn as water (shallow water) isn't a beach for the sea to round.
+                if (surface == Surface::Default) {
+                    bool wet = !heights.ground_classes.empty();
+                    for (int q = 0; q < 4 && wet; q++) {
+                        auto c = heights.ground_class_at(heights_map, 2 * x + q % 2, 2 * y + q / 2);
+                        wet = c && *c >= 0 && heights.ground_classes[static_cast<size_t>(*c)].fill_last;
+                    }
+                    if (wet) surface = Surface::Edge;
+                }
                 // A blocked beach can use the cliff style too. Require a real
                 // drop across the face before narrowing its shallow water.
                 if (!modelled && t.kind == K::Free && !t.sea_level) {
@@ -300,6 +309,13 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                         if (std::max(h, ground_of(x - dx, y - dy)) >= ground_of(x + dx, y + dy) + HalfStep)
                             surface = Surface::Cliff;
                     }
+                    // Rock rising from the water's level toward higher ground (the foot of a
+                    // mound, a corner) keeps its bank at the tile edge too: it isn't a beach.
+                    if (blocked && surface == Surface::Default)
+                        for (int dy = -1; dy <= 1; dy++)
+                            for (int dx = -1; dx <= 1; dx++)
+                                if (defined_at(x + dx, y + dy) && ground_of(x + dx, y + dy) >= h + HalfStep)
+                                    surface = Surface::Cliff;
                 }
                 if (modelled || t.kind == K::Free || t.sea_level) continue; // dressed below, or terrain
                 if (cls == TileClass::Door) at("door").push_back(translate(cx, h + 0.5f, cz + 0.4f));
@@ -334,7 +350,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.drawn_behavior(x, y);   // past the buffer, the border's sea
                 auto surface = surfaces[static_cast<size_t>(y) * grid.width + x];
-                if (surface == Surface::Cliff || (surface == Surface::Default && !d.surfable.contains(beh))) continue;
+                if (surface == Surface::Cliff || surface == Surface::Edge ||
+                    (surface == Surface::Default && !d.surfable.contains(beh)))
+                    continue;
                 TileClass cls = tiles.of_behavior(beh);
                 size_t i = 3 * (static_cast<size_t>(y) * grid.width + x);
                 plan.water_styles[i] = cls == TileClass::Pond ? 255 : 0;
@@ -358,24 +376,47 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                         heights.ground_class_at(heights_map, 2 * x0 + qx, 2 * y0 + qy).value_or(-1);
             fill_ground(classes, qw, qh, heights.ground_classes);
             tin.ground.resize(classes.size());
-            plan.ground_rgb.resize(classes.size() * 3);
-            plan.ground_coverage.resize(classes.size() * 2);
-            for (int qy = 0; qy < qh; qy++)
-                for (int qx = 0; qx < qw; qx++) {
-                    size_t i = static_cast<size_t>(qy) * qw + qx;
-                    int cls = classes[i];
-                    const GroundClass* surface = cls >= 0 ? &heights.ground_classes[static_cast<size_t>(cls)] : nullptr;
-                    const GroundLook look = cls >= 0 ? game.ground_looks[static_cast<size_t>(cls)] : GroundLook{};
-                    Colour c = look.colour ? *look.colour
-                               : surface   ? surface->colour
-                                           : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
-                    tin.ground[i] = c;
-                    plan.ground_rgb[3 * i] = byte(c.r);
-                    plan.ground_rgb[3 * i + 1] = byte(c.g);
-                    plan.ground_rgb[3 * i + 2] = byte(c.b);
-                    plan.ground_coverage[2 * i] = byte(look.lawn);
-                    plan.ground_coverage[2 * i + 1] = byte(look.sand);
+            // the ground's colour and look per quarter, into rgb and coverage
+            auto textures = [&](const std::vector<int>& cells, bool keep, std::vector<uint8_t>& rgb,
+                                std::vector<uint8_t>& coverage) {
+                rgb.resize(cells.size() * 3);
+                coverage.resize(cells.size() * 2);
+                for (int qy = 0; qy < qh; qy++)
+                    for (int qx = 0; qx < qw; qx++) {
+                        size_t i = static_cast<size_t>(qy) * qw + qx;
+                        int cls = cells[i];
+                        const GroundClass* surface =
+                            cls >= 0 ? &heights.ground_classes[static_cast<size_t>(cls)] : nullptr;
+                        const GroundLook look = cls >= 0 ? game.ground_looks[static_cast<size_t>(cls)] : GroundLook{};
+                        Colour c = look.colour ? *look.colour
+                                   : surface   ? surface->colour
+                                               : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
+                        if (keep) tin.ground[i] = c;
+                        rgb[3 * i] = byte(c.r);
+                        rgb[3 * i + 1] = byte(c.g);
+                        rgb[3 * i + 2] = byte(c.b);
+                        coverage[2 * i] = byte(look.lawn);
+                        coverage[2 * i + 1] = byte(look.sand);
+                    }
+            };
+            textures(classes, true, plan.ground_rgb, plan.ground_coverage);
+            // The water draws a gentle coast's land where it reaches into the water tiles
+            // (Shoreline): its ground is the land's, carried out over the water.
+            if (plan.water) {
+                std::vector<int> land = classes;
+                bool any = false;
+                for (int& c : land) {
+                    if (c >= 0 && heights.ground_classes[static_cast<size_t>(c)].fill_last) c = -1;
+                    any = any || c >= 0;
                 }
+                if (any) {
+                    fill_ground(land, qw, qh, heights.ground_classes);
+                    textures(land, false, plan.shore_rgb, plan.shore_coverage);
+                } else {
+                    plan.shore_rgb = plan.ground_rgb;
+                    plan.shore_coverage = plan.ground_coverage;
+                }
+            }
         }
         if (previous && previous->terrain_mesh && previous->terrain_input == tin)
             plan.terrain_mesh = previous->terrain_mesh;
@@ -385,6 +426,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
 
     if (plan.water) {
         auto& key = plan.shore_input;
+        // Land on the water needs the ground textures (terrain with ground classes).
+        const bool beaches = terrain && !heights.ground_classes.empty();
+        key.push_back(beaches);
         for (int v : {grid.width, grid.height, grid.offset})
             for (int b = 0; b < 4; b++) key.push_back(static_cast<uint8_t>(v >> (8 * b)));
         key.reserve(key.size() + surfaces.size());
@@ -401,7 +445,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             plan.shore_height = previous->shore_height;
             plan.shore = previous->shore;
         } else {
-            Shoreline shore(grid, d.surfable, surfaces, waterlines);
+            Shoreline shore(grid, d.surfable, surfaces, waterlines, beaches);
             plan.shore_width = shore.width;
             plan.shore_height = shore.height;
             plan.shore = std::move(shore.pixels);
