@@ -43,6 +43,9 @@ have caught locally. Each failure says which rule it is and how to fix it.
 - `.clang-tidy` lists the bug-finding checks the lint runs on changed bridge files. Fix the
   code rather than silencing a finding; if a check is wrong for this project, turn it off
   in `.clang-tidy` with a comment saying why.
+- A change to what the 3D view draws gets before and after pictures on its PR (CI's `renders`
+  job, `tools/render_diff.py`). Look at them: a change meant for one map can change another.
+  The script's docstring shows how to make the same pictures locally.
 - **Review your own diff before opening a PR**: run a code review on it (the `/code-review`
   skill, or read it cold as a reviewer would) and fix what it finds. Check especially that
   tests take their expected values from the decomp, not from the bridge's output, and that
