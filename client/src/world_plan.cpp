@@ -224,6 +224,11 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
         float px = cx + (wh(x, y, 8) - 0.5f) * 0.6f, pz = cz + (wh(x, y, 9) - 0.5f) * 0.6f;
         prop(GrassTuft, Xform::place(px, h, pz, wh(x, y, 11) * Tau, 1.4f));
     };
+    // Rock at the water's level beside a cliff's foot drawn as a sea rock (below) and the
+    // pieces at the ends of that foot, which round it off into the water.
+    std::set<std::pair<int, int>> cliff_feet;
+    std::vector<std::pair<int, int>> cliff_ends;
+    std::set<std::pair<int, int>> bare;   // both of those: drawn in stone, without the ground's look
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {
             bool defined = defined_at(x, y);
@@ -291,13 +296,46 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                         if (std::max(h, ground_of(x - dx, y - dy)) >= ground_of(x + dx, y + dy) + HalfStep)
                             surface = Surface::Cliff;
                     }
-                    // Rock rising from the water's level toward higher ground (the foot of a
-                    // mound, a corner) keeps its bank at the tile edge too: it isn't a beach.
-                    if (blocked && surface == Surface::Default)
-                        for (int dy = -1; dy <= 1; dy++)
-                            for (int dx = -1; dx <= 1; dx++)
-                                if (defined_at(x + dx, y + dy) && ground_of(x + dx, y + dy) >= h + HalfStep)
-                                    surface = Surface::Cliff;
+                    // Rock at the water's level below higher land beside it (a cliff's foot in
+                    // the sea) is drawn like a sea rock: from under the water, which comes
+                    // right up to it, to the height of that land, in stone rather than the
+                    // ground's colours. Only a cliff from water at the rock's own level up to
+                    // one level of land is drawn this way: steps of several levels, waterfalls
+                    // and layered cliffs stay as they are. Other rock rising toward higher
+                    // ground (a mound's foot, a corner) keeps its bank at the tile edge: it
+                    // isn't a beach.
+                    bool wet_side = false, wet_near = false, simple = true;
+                    float above = h, near = h;
+                    for (int dy = -1; dy <= 1; dy++)
+                        for (int dx = -1; dx <= 1; dx++) {
+                            if (!defined_at(x + dx, y + dy)) continue;
+                            float g = ground_of(x + dx, y + dy);
+                            near = std::max(near, g);
+                            bool wet =
+                                d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset));
+                            if (wet && std::abs(g - h) > 0.01f) simple = false;
+                            wet_near = wet_near || wet;
+                            if (!wet && std::abs(g - h) > 0.01f) {
+                                if (above > h + 0.01f && std::abs(g - above) > 0.01f) simple = false;
+                                above = std::max(above, g);
+                            }
+                            if (wet && (dx == 0 || dy == 0)) wet_side = true;
+                        }
+                    const auto& styles = heights.styles;
+                    bool layered = t.style >= 0 && t.style < static_cast<int>(styles.size()) &&
+                                   styles[static_cast<size_t>(t.style)].shape == TerrainStyle::Shape::Strata;
+                    if (blocked && wet_near && simple && !layered && surface != Surface::Edge &&
+                        above >= h + HalfStep) {
+                        surface = Surface::Outcrop;
+                        t.sea_level = h;
+                        t.height = above;
+                        at("water").push_back(translate(cx, h - 0.05f, cz));
+                        cliff_feet.insert({x, y});
+                        bare.insert({x, y});
+                    } else {
+                        if (blocked && wet_side && !layered && surface != Surface::Edge) cliff_ends.push_back({x, y});
+                        if (blocked && surface == Surface::Default && near >= h + HalfStep) surface = Surface::Cliff;
+                    }
                 }
                 if (modelled || t.kind == K::Free || t.sea_level) continue; // dressed below, or terrain
                 if (cls == TileClass::Door) at("door").push_back(translate(cx, h + 0.5f, cz + 0.4f));
@@ -322,6 +360,29 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f)
                 grass_tuft(x, y, cx, h, cz); // a little greenery
         }
+
+    // A cliff's foot ends in rock at the water's level (the cliff's corner): it continues
+    // the foot down into the water, so the foot doesn't end in a wall.
+    for (auto [x, y] : cliff_ends) {
+        bool next = false;
+        for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}})
+            next = next || cliff_feet.contains({x + dx, y + dy});
+        if (!next) continue;
+        TerrainTile& t = terrain_tile(x, y);
+        float h = ground_of(x, y), top = h;
+        // the outer corner of a cliff that turns around higher land, between two of its feet
+        for (int dy : {-1, 1})
+            for (int dx : {-1, 1})
+                if (cliff_feet.contains({x + dx, y}) && cliff_feet.contains({x, y + dy}) &&
+                    defined_at(x + dx, y + dy) &&
+                    !d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset)))
+                    top = std::max(top, ground_of(x + dx, y + dy));
+        t.sea_level = h;
+        t.height = top;
+        bare.insert({x, y});
+        surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset] = Surface::Outcrop;
+        at("water").push_back(translate(x + 0.5f, h - 0.05f, y + 0.5f));
+    }
 
     // the water's style per cell: filtered independently of distance. Blue counts water only,
     // so land cannot dilute a pond at the bank or create waves at a corner.
@@ -377,8 +438,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                         rgb[3 * i] = byte(c.r);
                         rgb[3 * i + 1] = byte(c.g);
                         rgb[3 * i + 2] = byte(c.b);
-                        coverage[2 * i] = byte(look.lawn);
-                        coverage[2 * i + 1] = byte(look.sand);
+                        bool stone = bare.contains({x0 + qx / 2, y0 + qy / 2});
+                        coverage[2 * i] = stone ? 0 : byte(look.lawn);
+                        coverage[2 * i + 1] = stone ? 0 : byte(look.sand);
                     }
             };
             textures(classes, true, plan.ground_rgb, plan.ground_coverage);
