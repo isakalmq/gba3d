@@ -132,7 +132,7 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 ## Plan
 
 1. **Recipes for every person sprite.** Write a recipe for each of the ~100 people
-   sprites, from the sprite sheets (`tools/extract_sprites.py`). Colours can be read from
+   sprites, from the sprite sheets (the decomp's `graphics/object_events/pics/people`). Colours can be read from
    the sprites' palettes automatically as a starting point (skin, hair, top, bottom by
    the palette slot each region uses), then adjusted by eye. A contact sheet, sprite above
    model, is the review step (`lineup.py` already does the model half).

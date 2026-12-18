@@ -7,10 +7,6 @@ GDExtension (godot-cpp, built against the 4.7 API), Compatibility (OpenGL) rende
 links the bridge (`native/src`) and the emulator host in directly, so a snapshot is the
 bridge's own C++ struct.
 
-The client was C# until it was ported one to one, and screenshots of the two matched pixel
-for pixel on Emerald savestates (2D, 3D, the windows, a battle transition). The C# version
-and its no-ROM demo are gone; the client runs on Godot's standard build.
-
 ![2D view](godot-2d.png)
 ![3D layer with the 2D view as a minimap](godot-3d.png)
 
@@ -650,21 +646,13 @@ tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40
 
 ## Status
 
-- Verified here, on the ROM `make rom` builds, by comparing headless screenshots of the C++
-  client with the C# client it replaced, from savestates (identical unless noted): walking in Littleroot in 2D
-  and 3D, inside Brendan's house in 3D, Route 101's grass, a ledge jump (a couple of shadow
-  pixels apart), the start menu, a sign's text, the save dialog with its yes/no box and info
-  window (also with `--window-frame`), a wild battle's flashes and slice transition, and the
-  portrait, no-minimap, zoom and player-model options (since then portrait, 3D and no minimap
-  became the defaults: `--landscape`, `--2d` and `--minimap` turn them off).
-- Not checked in the C++ client: the keyboard by hand (F2-F5/F9, Tab), which screenshots
-  don't cover.
-- Touch: checked in headless Chromium emulating a Pixel 7 (touch, devicePixelRatio 1 and
-  2.625): the buttons show by themselves, taps on A advance the title and intro, and the D-pad
-  and B held together light both. Not tried on a real phone, and gamepads not tried at all.
-- The bridge under it is tested against the ROM (`make test`, `native/tests/rom_tests.cpp`).
-  The client's own logic that needs no Godot (`Presentation`'s tracks, the keypad icons in
-  text, intent descriptions) has tests in `client/tests` (`make client-test`); `Presentation`
-  keeps to plain C++ (`TileVec`, not `godot::Vector2`) so they can run without Godot.
+- Plays on the desktop and in a browser, including the 3D view, a long play and a battery
+  save that survives a reload.
+- Touch was checked in headless Chromium emulating a Pixel 7; gamepads haven't been tried.
+- The bridge under it is tested against the ROM (`make test`). The client's own logic that
+  needs no Godot (`Presentation`'s tracks, the 3D view's plans, the keypad icons in text,
+  intent descriptions) has tests in `client/tests` (`make client-test`); `Presentation`
+  keeps to plain C++ (`TileVec`, not `godot::Vector2`) so they run without Godot. CI's
+  `renders` job shows what a PR changes in the 3D view.
 - Not done: native battle UI and the screens behind the start menu, models for most
   buildings past Petalburg, and models for most NPCs outside Littleroot (they are capsules).

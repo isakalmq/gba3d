@@ -113,8 +113,6 @@ tools/heights/          height solver: tile heights from metatile roles; export.
 tools/build_rom.sh      builds Pokémon Emerald (US) from the pokeemerald decomp (make rom)
 tools/gen_emerald_data.py   regenerates native/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
-tools/extract_sprites.py    overworld sprite sheets of a map's characters from the decomp (build/sprites)
-tools/comfy_batch.py        sprites -> 3D models through a running ComfyUI and its "pixel art to 3d" workflow (build/comfy)
 tools/lint.sh, check_rules.py   make lint: formatting, clang-tidy, ruff and the AGENTS.md rules
 tools/render_diff.py        before/after pictures of the 3D maps for a PR (CI's renders job)
 tools/record.sh             records a vertical video of the game (docs/godot-client.md)
