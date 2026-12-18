@@ -224,13 +224,31 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
         float px = cx + (wh(x, y, 8) - 0.5f) * 0.6f, pz = cz + (wh(x, y, 9) - 0.5f) * 0.6f;
         prop(GrassTuft, Xform::place(px, h, pz, wh(x, y, 11) * Tau, 1.4f));
     };
+    // the open sea past the map (the border block) lies at the level most of the map's water has
+    float border_sea = 0;
+    {
+        std::map<float, int> levels;
+        for (int by = 0; by < grid.height; by++)
+            for (int bx = 0; bx < grid.width; bx++)
+                if (grid.defined(bx, by) && d.surfable.contains(grid.behavior_at(bx, by)))
+                    levels[ground_of(bx - grid.offset, by - grid.offset)]++;
+        if (!levels.empty())
+            border_sea = std::max_element(levels.begin(), levels.end(), [](auto& a, auto& b) {
+                             return a.second < b.second;
+                         })->first;
+    }
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {
             bool defined = defined_at(x, y);
             const ObjectType* object = object_at(x, y);
             if (!defined) {
-                // outside the buffer the game draws the border block; give border trees ground to stand on
-                if (object && terrain) terrain_tile(x, y) = {TerrainTile::Kind::Flat, ground_of(x, y), 0, BorderGround};
+                // outside the buffer the game draws the border block: the open sea past a
+                // route's edge is water; border trees get ground to stand on
+                if (!object && d.surfable.contains(grid.drawn_behavior(x + grid.offset, y + grid.offset))) {
+                    if (terrain) terrain_tile(x, y) = {TerrainTile::Kind::Water, border_sea, 0, BorderGround};
+                    at("water").push_back(translate(x + 0.5f, border_sea - 0.05f, y + 0.5f));
+                } else if (object && terrain)
+                    terrain_tile(x, y) = {TerrainTile::Kind::Flat, ground_of(x, y), 0, BorderGround};
                 else if (object) at("floor_dark").push_back(translate(x + 0.5f, ground_of(x, y) - 0.1f, y + 0.5f));
                 continue;
             }
@@ -330,9 +348,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
         plan.water_styles.assign(3 * static_cast<size_t>(grid.width) * grid.height, 0);
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
-                int beh = grid.behavior_at(x, y);
+                int beh = grid.drawn_behavior(x, y);   // past the buffer, the border's sea
                 auto surface = surfaces[static_cast<size_t>(y) * grid.width + x];
-                if (!grid.defined(x, y) || surface == Surface::Cliff || surface == Surface::Edge ||
+                if (surface == Surface::Cliff || surface == Surface::Edge ||
                     (surface == Surface::Default && !d.surfable.contains(beh)))
                     continue;
                 TileClass cls = tiles.of_behavior(beh);

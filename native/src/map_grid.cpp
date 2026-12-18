@@ -30,6 +30,12 @@ int MapGrid::drawn_metatile(int bx, int by) const {
     return b & gen3::GridMetatileMask;
 }
 
+int MapGrid::drawn_behavior(int bx, int by) const {
+    if (inside(bx, by) && block(bx, by) != gen3::GridUndefined) return behavior_at(bx, by);
+    int gx = bx - offset + gen3::MapOffset, gy = by - offset + gen3::MapOffset;
+    return border_behaviors[((gx + 1) & 1) + (((gy + 1) & 1) << 1)];
+}
+
 const std::vector<uint16_t>& GridReader::attributes(Memory& mem, uint32_t layout) {
     const Constants& c = d_.consts;
     uint32_t primary = mem.u32(layout + c.MAP_LAYOUT_PRIMARY_TILESET),
@@ -65,12 +71,16 @@ void fill_behaviors(MapGrid& g, const std::vector<uint16_t>& lut) {
     for (size_t i = 0; i < g.blocks.size(); i++) g.behaviors[i] = behavior_of(lut, g.blocks[i]);
 }
 
-/// The layout's 2x2 border block and its tilesets, into g.
-void read_layout_extras(Memory& mem, const Constants& c, uint32_t layout, MapGrid& g) {
+/// The layout's 2x2 border block (with its behaviours) and its tilesets, into g.
+void read_layout_extras(Memory& mem, const Constants& c, uint32_t layout, const std::vector<uint16_t>& lut,
+                        MapGrid& g) {
     uint32_t border = mem.u32(layout + c.MAP_LAYOUT_BORDER);
     if (rom_pointer(border)) {
         auto rb = mem.bytes(border, 8);
-        for (int i = 0; i < 4; i++) g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
+        for (int i = 0; i < 4; i++) {
+            g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
+            g.border_behaviors[i] = behavior_of(lut, g.border[i]);
+        }
     }
     g.primary_tileset = mem.u32(layout + c.MAP_LAYOUT_PRIMARY_TILESET);
     g.secondary_tileset = mem.u32(layout + c.MAP_LAYOUT_SECONDARY_TILESET);
@@ -92,8 +102,9 @@ std::optional<MapGrid> GridReader::read(Memory& mem) {
     g.blocks.resize(w * h);
     for (size_t i = 0; i < g.blocks.size(); i++) g.blocks[i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
     uint32_t layout = mem.u32(d_.symbols.gMapHeader + c.MAPHEADER_MAP_LAYOUT);
-    fill_behaviors(g, attributes(mem, layout));
-    read_layout_extras(mem, c, layout, g);
+    const auto& lut = attributes(mem, layout);
+    fill_behaviors(g, lut);
+    read_layout_extras(mem, c, layout, lut, g);
     g.connections = mem.u8(d_.symbols.sMapConnectionFlags);
     return g;
 }
@@ -194,8 +205,9 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
         }
         g.links.push_back(l);
     }
-    fill_behaviors(g, attributes(rom, self->layout));
-    read_layout_extras(rom, c, self->layout, g);
+    const auto& lut = attributes(rom, self->layout);
+    fill_behaviors(g, lut);
+    read_layout_extras(rom, c, self->layout, lut, g);
     return g;
 }
 

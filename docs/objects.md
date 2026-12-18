@@ -66,6 +66,11 @@ still needs naming. A lone part of a known object (a fragment) is green too.
   ```
 - **`tiles`**: objects of one tile, mapped as tileset → metatile id → type. A blocked tile
   with that metatile is one.
+- **`empty`**: tileset → metatile ids that draw only plain ground (open sea, grass, sand,
+  paving) with nothing standing on it. The game blocks some of them: the sea past a
+  route's edge, the border block around a map, water by a cliff. A blocked tile with an
+  empty metatile is no object, so the 3D view draws just its ground and no crate. `seed`
+  leaves them out. Add a metatile here when a crate stands on tiles that show nothing.
 - **`connection_limits`** optionally restricts which edges of a single-tile object can join
   its neighbours. Use tileset → metatile id → allowed directions. General `0x140` uses
   `"NS"` to keep the parallel fences on Route 123 separate. By default all sides can join.
