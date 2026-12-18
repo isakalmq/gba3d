@@ -5,12 +5,13 @@
 #   tools/lint.sh [BASE]     # BASE: the commit to compare with (default: where HEAD left origin/main)
 #
 #   1. tools/check_rules.py: the AGENTS.md rules a script can check
-#   2. ruff check: the Python in tools/ and .github/ (ruff.toml)
-#   3. clang-format: the C and C++ lines changed since BASE (.clang-format)
+#   2. ruff check and ruff format --check: the Python in tools/ and .github/ (ruff.toml)
+#   3. clang-format: the C and C++ files changed since BASE (.clang-format)
 #   4. clang-tidy: the bridge's .cpp files changed since BASE (.clang-tidy)
 #
-# Formatting and clang-tidy look only at what changed, so old code doesn't block new work.
-# To fix formatting: git clang-format -f BASE (rewrites only the changed lines).
+# The tree is formatted (.git-blame-ignore-revs), so clang-format and clang-tidy look only at
+# the files that changed, which keeps this fast.
+# To fix formatting: clang-format -i FILES; ruff format.
 set -uo pipefail
 cd "$(dirname "$0")/.."
 
@@ -31,6 +32,7 @@ python3 -I tools/check_rules.py || failed+=("rules")
 step "ruff (Python)"
 if command -v ruff >/dev/null; then
     ruff check --quiet . && echo "ruff: clean" || failed+=("ruff: fix what it lists; many fixes are automatic with ruff check --fix")
+    ruff format --check --quiet . && echo "ruff format: clean" || failed+=("ruff format: run  ruff format  on the files it lists")
 else
     echo "ruff is not installed: run tools/setup_cloud.sh, or pipx install ruff==\$(sed -n 's/^RUFF_VERSION=//p' tools/setup_cloud.sh)"
     failed+=("ruff missing")
@@ -40,21 +42,22 @@ fi
 changed=$(git diff --name-only --diff-filter=d "$base" -- 'native/src' 'native/tests' 'client/src' 'client/tests' 'host' \
           | grep -E '\.(c|h|cpp|hpp)$' || true)
 
-step "clang-format (lines changed since ${base:0:10})"
+step "clang-format (files changed since ${base:0:10})"
 cf="$(tool clang-format)"
-gcf="$(tool git-clang-format)"   # what `git clang-format` runs (some systems have only the -18 name)
-if [ -z "$cf" ] || [ -z "$gcf" ]; then
+if [ -z "$cf" ]; then
     echo "clang-format is not installed (apt install clang-format-$CLANG_VERSION)"; failed+=("clang-format missing")
 elif [ -z "$changed" ]; then
     echo "clang-format: no C or C++ changes"
 else
     $cf --version | grep -q "version $CLANG_VERSION\." || echo "warning: $cf is not version $CLANG_VERSION, which CI uses; its output can differ"
-    out="$("$gcf" --binary "$cf" --diff "$base" -- $changed 2>&1)"
-    if [ -z "$out" ] || grep -qE "^(no modified files to format|clang-format did not modify any files)" <<<"$out"; then
-        echo "clang-format: clean"
+    # shellcheck disable=SC2086
+    unformatted="$($cf --dry-run $changed 2>&1 | sed -nE 's/^([^:]+):[0-9]+:[0-9]+: (warning|error): code should be clang-formatted.*/\1/p' | sort -u)"
+    if [ -n "$unformatted" ]; then
+        echo "not formatted: $unformatted"
+        # shellcheck disable=SC2086
+        failed+=("clang-format: run  $cf -i $(echo $unformatted)")
     else
-        echo "$out"
-        failed+=("clang-format: run  $gcf -f ${base:0:10}  to format the changed lines")
+        echo "clang-format: clean"
     fi
 fi
 

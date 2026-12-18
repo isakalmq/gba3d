@@ -43,9 +43,9 @@ have caught locally. Each failure says which rule it is and how to fix it.
   each). A deliberate exception goes in `tools/check_rules_allow.txt` with the reason, never as
   a comment in the source. When you add a rule here that can be checked by reading files, add
   it to the checker too.
-- Formatting is `.clang-format` (clang-format 18) and `ruff.toml`; only the lines you change are
-  checked. `git clang-format -f origin/main` formats them. Don't reformat code you aren't
-  changing: it hides the real change and conflicts with other branches.
+- Formatting is `.clang-format` (clang-format 18) and `ruff format` (`ruff.toml`), and the whole
+  tree follows it: run `clang-format -i` on the C and C++ files you change (`make lint` prints
+  the command) and `ruff format` for Python.
 - `.clang-tidy` lists the bug-finding checks the lint runs on changed bridge files. Fix the
   code rather than silencing a finding; if a check is wrong for this project, turn it off
   in `.clang-tidy` with a comment saying why.
