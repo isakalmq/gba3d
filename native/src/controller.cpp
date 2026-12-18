@@ -114,11 +114,7 @@ std::optional<uint32_t> turn(Intent& it, const PlayerInfo& p, Dir direction) {
 }  // namespace
 
 std::shared_ptr<Intent> Controller::submit(Intent intent, bool replace) {
-    if (replace) {
-        cancel("replaced");
-        for (auto& q : queue_) finish(*q, IntentStatus::Aborted, "replaced");
-        queue_.clear();
-    }
+    if (replace) cancel("replaced");
     auto it = std::make_shared<Intent>(std::move(intent));
     queue_.push_back(it);
     return it;
@@ -126,6 +122,8 @@ std::shared_ptr<Intent> Controller::submit(Intent intent, bool replace) {
 
 void Controller::cancel(const std::string& reason) {
     if (current_ && !current_->finished()) finish(*current_, IntentStatus::Aborted, reason);
+    for (auto& q : queue_) finish(*q, IntentStatus::Aborted, reason);
+    queue_.clear();
 }
 
 void Controller::set_status(Intent& it, IntentStatus status, const std::string& reason) {

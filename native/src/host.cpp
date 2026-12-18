@@ -91,8 +91,8 @@ FrameResult Host::step(std::optional<uint32_t> raw) {
         return r;
     }
     auto prev = snapshot_;
-    // Manual input in the overworld overrides a running intent.
-    if (raw_keys != 0 && controller_.current() && prev->mode == Mode::Overworld) controller_.cancel("user_input");
+    // Manual input in the overworld overrides a running intent and the ones queued after it.
+    if (raw_keys != 0 && controller_.busy() && prev->mode == Mode::Overworld) controller_.cancel("user_input");
     uint32_t k = controller_.step(prev.get()) | raw_keys;
     core_.set_keys(k);
     core_.run_frame();

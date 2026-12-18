@@ -155,7 +155,7 @@ mode change ends any intent that can't continue:
 
 `Press()` and raw input work in every mode. The player is moved with raw input (the
 d-pad, B to run), never by the bridge. Raw input in `OVERWORLD` cancels the running
-intent (`aborted: user_input`).
+intent and the ones queued behind it (`aborted: user_input`).
 
 ## Dialogue text
 
