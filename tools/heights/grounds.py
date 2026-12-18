@@ -33,8 +33,10 @@ from __future__ import annotations
 
 import argparse
 import json
-from collections import Counter
+import sys
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))  # bridge.py, rom.py
 
 GROUNDS_JSON = Path(__file__).resolve().parent / "grounds_bpee.json"
 COVERED = "covered"  # something stands on it: its ground is its surroundings'
@@ -124,44 +126,15 @@ def resolve(quarters: list[str | None], w: int, h: int, last: set[str] = frozens
     rings outward from the known cells, each takes the commonest class among its known
     neighbours (four-way; ties to the class first in sorted order). Classes of the families
     in `last` (water: a tree by a pond stands on the grass behind it, not in the pond)
-    only fill what the others can't reach. Cells with no known ground in reach are NONE."""
-    out = list(quarters)
-    _fill(out, w, h, lambda c: c is not None and family(c) not in last)
-    _fill(out, w, h, lambda c: c is not None)
-    return [c if c is not None else NONE for c in out]
+    only fill what the others can't reach. Cells with no known ground in reach are NONE.
+    The bridge's fill_ground does it (bridge.py), the same fill the game's 3D view uses."""
+    import bridge
 
-
-def _fill(out: list[str | None], w: int, h: int, spreads) -> None:
-    """resolve()'s rings, from the cells whose class `spreads`."""
-    frontier = [i for i, c in enumerate(out) if c is None and any(spreads(out[j]) for j in _neighbours(i, w, h))]
-    seen = set(frontier)
-    while frontier:
-        assigned = {}
-        for i in frontier:
-            votes = Counter(out[j] for j in _neighbours(i, w, h) if spreads(out[j]))
-            best = max(votes.values())
-            assigned[i] = min(c for c, n in votes.items() if n == best)
-        for i, c in assigned.items():
-            out[i] = c
-        nxt = []
-        for i in frontier:
-            for j in _neighbours(i, w, h):
-                if out[j] is None and j not in seen:
-                    seen.add(j)
-                    nxt.append(j)
-        frontier = nxt
-
-
-def _neighbours(i: int, w: int, h: int):
-    x, y = i % w, i // w
-    if x > 0:
-        yield i - 1
-    if x < w - 1:
-        yield i + 1
-    if y > 0:
-        yield i - w
-    if y < h - 1:
-        yield i + w
+    names = sorted({c for c in quarters if c is not None})
+    index = {n: i for i, n in enumerate(names)}
+    cells = [index[c] if c is not None else -1 for c in quarters]
+    filled = bridge.fill_ground(cells, w, h, [(n, family(n) in last) for n in names])
+    return [names[c] if c >= 0 else NONE for c in filled]
 
 
 def map_grounds(

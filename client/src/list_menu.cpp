@@ -17,7 +17,7 @@ constexpr float ScreenTilesX = 30, ScreenTilesY = 20;
 void ListMenu::_process(double) {
     const Snapshot& s = session->snapshot();
     menu_.reset();
-    if (s.mode == Mode::Script && s.menu && s.menu->kind != "start" && s.menu->kind != "yesno" &&
+    if (s.mode == Mode::Script && s.menu && s.menu->kind != MenuKind::Start && s.menu->kind != MenuKind::YesNo &&
         !s.menu->items.empty())
         menu_ = s.menu;
     set_visible(menu_.has_value());

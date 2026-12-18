@@ -68,4 +68,10 @@ std::vector<std::string> Game::codes() {
     return out;
 }
 
+std::string Game::code_in(Memory& rom) {
+    auto raw = rom.bytes(CodeAddress, 4);
+    rom.clear_error();
+    return std::string(raw.begin(), raw.end());
+}
+
 }  // namespace emerald

@@ -25,15 +25,16 @@ enum class Mode : int {
     Transition,  // warps, fades, map loads: nothing accepted, wait
 };
 
+/// The mode's name in JSON, events and logs: "overworld", "script"...
 const char* mode_name(Mode m);
 
 struct ObjectInfo {
-    int slot, local_id, gfx_id;
+    int slot = 0, local_id = 0, gfx_id = 0;
     std::string gfx;
-    int x, y, prev_x, prev_y, elevation;
-    Dir facing, movement_dir;
-    int movement_type, trainer_type;
-    bool moving, invisible, offscreen, is_player;
+    int x = 0, y = 0, prev_x = 0, prev_y = 0, elevation = 0;
+    Dir facing = Dir::None, movement_dir = Dir::None;
+    int movement_type = 0, trainer_type = 0;
+    bool moving = false, invisible = false, offscreen = false, is_player = false;
     bool jumping = false;   // mid ledge jump (see read_object)
     /// How many frames the step under way takes (from its movement action: 16 walking, 8
     /// running, 4 at a Mach Bike's top speed...), or 0 when it isn't taking a step.
@@ -41,15 +42,15 @@ struct ObjectInfo {
 };
 
 struct PlayerInfo {
-    int x, y, elevation;
-    Dir facing;
-    int flags;
-    bool on_bike, surfing;
-    bool moving;            // mid-step between tiles (tileTransitionState != 0)
-    bool turning;           // turning in place (runningState == TURN_DIRECTION)
-    int behavior;           // metatile behavior under the player
-    bool has_running_shoes;
-    int object_slot;
+    int x = 0, y = 0, elevation = 0;
+    Dir facing = Dir::None;
+    int flags = 0;
+    bool on_bike = false, surfing = false;
+    bool moving = false;   // mid-step between tiles (tileTransitionState != 0)
+    bool turning = false;  // turning in place (runningState == TURN_DIRECTION)
+    int behavior = 0;      // metatile behavior under the player
+    bool has_running_shoes = false;
+    int object_slot = 0;
     int gender = 0;         // gPlayerAvatar.gender: 0 = MALE (Brendan), 1 = FEMALE (May)
     bool running = false;   // the step in progress (or the last one) is a run, not a walk
 };
@@ -57,12 +58,15 @@ struct PlayerInfo {
 /// A field message: `full` is the whole message, `shown` what the game has printed of it so
 /// far (pages separated by a blank line, scrolled lines by a newline). `waiting`: the printer
 /// stopped for A/B at a page or scroll prompt.
+/// Which window the game shows a field message in: the field's message box, or a phone call
+/// over the field (in Emerald the PokéNav's Match Call window).
+enum class TextKind : int { Message, Call };
+const char* text_kind_name(TextKind k);   // "message", "call"
+
 struct TextInfo {
     std::string full, shown;
     bool printing = false, waiting = false;
-    /// Which window the game shows it in: "message", the field's message box, or "call", a
-    /// phone call over the field (in Emerald the PokéNav's Match Call window).
-    std::string kind = "message";
+    TextKind kind = TextKind::Message;
 
     /// What the message box holds now: the last `lines` lines of the page being printed. Gen 3
     /// field message boxes hold two lines; a scroll prompt pushes the top one out. While
@@ -71,16 +75,23 @@ struct TextInfo {
     static std::string text_box(const std::string& shown, bool waiting, int lines);
 };
 
-/// An open menu: kind is "yesno", "multichoice", "start", or a menu of the game's own (in
-/// Emerald "pc_storage", "player_pc", "item_storage"); the cursor runs from min to max. Items are
-/// the options' labels where the bridge knows them. Where the game drew the menu's window, its
-/// inside in 8-pixel tiles of the 30x20 screen (left and top are -1 where unknown).
+/// The kinds of menu every Pokémon game has, and the game's own menus (Game: which one is
+/// MenuInfo::id).
+enum class MenuKind : int { YesNo, Multichoice, Start, Game };
+
+/// An open menu: its kind, and for a menu of the game's own its id (in Emerald "pc_storage",
+/// "player_pc", "item_storage"); the cursor runs from min to max. Items are the options' labels
+/// where the bridge knows them. Where the game drew the menu's window, its inside in 8-pixel
+/// tiles of the 30x20 screen (left and top are -1 where unknown).
 struct MenuInfo {
-    std::string kind;
+    MenuKind kind = MenuKind::Multichoice;
+    std::string id;
     int cursor = 0, min = 0, max = 0;
     std::vector<std::string> items;
     int left = -1, top = -1, width = 0, height = 0;
 };
+/// The menu's name in JSON and events: "yesno", "multichoice", "start", or a game menu's id.
+std::string menu_name(const MenuInfo& m);
 
 struct SaveInfoRow {
     std::string label, value;
@@ -130,13 +141,13 @@ struct FieldMoveBanner {
 };
 
 struct BattleInfo {
-    uint32_t type_flags;
-    int outcome, action_cursor, move_cursor;
+    uint32_t type_flags = 0;
+    int outcome = 0, action_cursor = 0, move_cursor = 0;
 };
 
 /// How map coordinates moved when the map changed by a connection: new = old + (dx, dy).
 struct MapShift {
-    int dx, dy;
+    int dx = 0, dy = 0;
 };
 
 struct Snapshot {
@@ -152,7 +163,8 @@ struct Snapshot {
     std::optional<BattleInfo> battle;
     bool field_locked = false, script_running = false, fading = false;
     int map_layout_id = 0;
-    std::vector<std::string> tasks;
+    /// The functions of the game's active tasks (addresses; Data::code_name names them), for debugging.
+    std::vector<uint32_t> tasks;
     /// The overworld is loaded and running (or a battle's transition still shows the field):
     /// the map buffer and the objects belong to map_group/map_num.
     bool map_loaded = false;
@@ -180,11 +192,11 @@ bool frame_finished(Memory& mem, const Data& d);
 /// Whether the dialogue frame is on BG0.
 bool dialogue_frame_shown(Memory& mem, const Data& d);
 
-/// The snapshot of the game now. `prev`, the previous snapshot if the game ran on from it,
+/// The snapshot of the game now (EmeraldReader, emerald_reader.hpp). `prev`, the previous snapshot if the game ran on from it,
 /// is needed for what describes a change (map_shift) and what carries over.
 Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame = 0, const Snapshot* prev = nullptr);
 
 /// The snapshot as JSON (without the field composite and reference).
 std::string snapshot_json(const Snapshot& s);
 
-}  // namespace emerald
+} // namespace emerald

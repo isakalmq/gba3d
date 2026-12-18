@@ -122,6 +122,14 @@ uint32_t GridReader::map_header(Memory& rom, int group, int num) const {
     return rom_pointer(header) ? header : 0;
 }
 
+std::optional<GridReader::HeaderInfo> GridReader::header(Memory& rom, int group, int num) const {
+    const Constants& c = d_.consts;
+    uint32_t h = map_header(rom, group, num);
+    if (!h) return std::nullopt;
+    return HeaderInfo{rom.u16(h + c.MAPHEADER_MAP_LAYOUT_ID), rom.u8(h + c.MAPHEADER_REGION_MAP_SECTION),
+                      rom.u8(h + c.MAPHEADER_MAP_TYPE), rom.u32(h + c.MAPHEADER_MAP_LAYOUT)};
+}
+
 std::optional<GridReader::RomMap> GridReader::rom_map(Memory& rom, int group, int num) const {
     const Constants& c = d_.consts;
     uint32_t header = map_header(rom, group, num);
@@ -224,23 +232,14 @@ std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int g
         if (x >= 0 && y >= 0 && x < m.width && y < m.height)
             return rom.u16(m.blocks + 2 * static_cast<uint32_t>(y * m.width + x));
         if (hops == 0) return std::nullopt;
-        Dir side = y >= m.height ? Dir::South : y < 0 ? Dir::North : x >= m.width ? Dir::East : Dir::West;
+        Dir side = gen3::side_past(x, y, m.width, m.height);
         for (const auto& l : m.links) {
             if (l.direction != side) continue;
             const RomMap* o = map(l.group, l.num);
             if (!o) continue;
-            int ox = x, oy = y;
-            switch (side) {
-                case Dir::South: ox = x - l.offset, oy = y - m.height; break;
-                case Dir::North: ox = x - l.offset, oy = y + o->height; break;
-                case Dir::East: ox = x - m.width, oy = y - l.offset; break;
-                default: ox = x + o->width, oy = y - l.offset; break;
-            }
-            // along the edge, only where the other map reaches (the next one may carry on)
-            bool along =
-                side == Dir::South || side == Dir::North ? ox >= 0 && ox < o->width : oy >= 0 && oy < o->height;
-            if (!along) continue;
-            if (auto b = block(*o, ox, oy, hops - 1)) return b;
+            auto at = gen3::across(x, y, m.width, m.height, side, l.offset, o->width, o->height);
+            if (!at) continue;
+            if (auto b = block(*o, at->first, at->second, hops - 1)) return b;
         }
         return std::nullopt;
     };

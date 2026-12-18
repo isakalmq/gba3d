@@ -123,7 +123,7 @@ ObjectInstance check_building_with_door(const std::vector<ObjectInstance>& objec
     return b;
 }
 
-const GameEvent* event(const FrameResult& r, const std::string& kind) {
+const GameEvent* event(const FrameResult& r, EventKind kind) {
     for (auto& e : r.events)
         if (e.kind == kind) return &e;
     return nullptr;
@@ -132,7 +132,7 @@ const GameEvent* event(const FrameResult& r, const std::string& kind) {
 const EventValue& field(const GameEvent& e, const std::string& key) {
     for (auto& [k, v] : e.data)
         if (k == key) return v;
-    FAIL("no " << key << " in " << e.kind);
+    FAIL("no " << key << " in " << event_name(e.kind));
     throw;   // unreachable
 }
 
@@ -573,8 +573,8 @@ TEST_SUITE("rom") {
         auto hp = open(State::Littleroot);
         auto& host = *hp;
         bool stepped = false;
-        for (int i = 0; i < 40; i++) stepped |= event(host.step(keys::Down), "player_step") != nullptr;
-        for (int i = 0; i < 20; i++) stepped |= event(host.step(0), "player_step") != nullptr;
+        for (int i = 0; i < 40; i++) stepped |= event(host.step(keys::Down), EventKind::PlayerStep) != nullptr;
+        for (int i = 0; i < 20; i++) stepped |= event(host.step(0), EventKind::PlayerStep) != nullptr;
         CHECK(pos(host).second >= 11);
         CHECK(pos(host).first == 5);
         CHECK(saved_pos(host) == pos(host));
@@ -639,10 +639,10 @@ TEST_SUITE("rom") {
         int crossings = 0;
         size_t at = 0;
         for (size_t i = 0; i < frames.size(); i++)
-            if (event(frames[i].second, "map_changed")) crossings++, at = i;
+            if (event(frames[i].second, EventKind::MapChanged)) crossings++, at = i;
         REQUIRE(crossings == 1);
         auto& [prev, cross] = frames[at];
-        auto& changed = *event(cross, "map_changed");
+        auto& changed = *event(cross, EventKind::MapChanged);
         CHECK(get<std::string>(field(changed, "via")) == "connection");
         CHECK(get<int>(field(changed, "dx")) == 0);
         CHECK(get<int>(field(changed, "dy")) == 20);
@@ -679,7 +679,7 @@ TEST_SUITE("rom") {
         for (auto& r : seen) {
             CHECK(r.snapshot->mode != Mode::Screen);
             CHECK_FALSE(r.snapshot->map_shift);
-            if (auto e = event(r, "map_changed")) {
+            if (auto e = event(r, EventKind::MapChanged)) {
                 warps++;
                 CHECK(get<std::string>(field(*e, "via")) == "warp");
             }
@@ -724,7 +724,7 @@ TEST_SUITE("rom") {
         std::vector<float> fades;
         for (auto& r : seen) fades.push_back(r.snapshot->fade.amount);
         size_t changed = 0, loaded = 0;
-        while (changed < seen.size() && !event(seen[changed], "map_changed")) changed++;
+        while (changed < seen.size() && !event(seen[changed], EventKind::MapChanged)) changed++;
         REQUIRE(changed < seen.size());
         loaded = changed;
         while (loaded < seen.size() && !seen[loaded].snapshot->map_loaded) loaded++;
@@ -791,7 +791,7 @@ TEST_SUITE("rom") {
         CHECK(s.mode == Mode::Menu);
         CHECK(s.screen == "start_menu");
         REQUIRE(s.menu);
-        CHECK(s.menu->kind == "start");
+        CHECK(s.menu->kind == MenuKind::Start);
     // no Pokémon or Pokédex yet
         CHECK(s.menu->items == std::vector<std::string>{"BAG", player_name(host), "SAVE", "OPTION", "EXIT"});
         CHECK(std::tuple{s.menu->cursor, s.menu->min, s.menu->max} == std::tuple{0, 0, 4});
@@ -841,7 +841,7 @@ TEST_SUITE("rom") {
         for (int i = 0; i < 5; i++) seen.push_back(host.step(0).snapshot);
         for (auto& s : seen) CHECK(s->mode != Mode::Screen);
         CHECK(seen[0]->mode == Mode::Transition);
-        CHECK((seen[0]->menu ? seen[0]->menu->kind : "") == "start");
+        CHECK((seen[0]->menu && seen[0]->menu->kind == MenuKind::Start));
         for (size_t i = 1; i < seen.size(); i++) CHECK(seen[i]->mode == Mode::Overworld);
     }
 
@@ -866,7 +866,7 @@ TEST_SUITE("rom") {
         CHECK(menu_at != modes.begin());
         CHECK(std::all_of(menu_at, modes.end(), [](Mode m) { return m == Mode::Menu; }));
         for (auto& s : seen)
-            if (s->mode != Mode::Screen && s->fade.amount < 1) CHECK((s->menu ? s->menu->kind : "") == "start");
+            if (s->mode != Mode::Screen && s->fade.amount < 1) CHECK((s->menu && s->menu->kind == MenuKind::Start));
         CHECK(host.s().menu->cursor == 0);   // still on BAG
     }
 
@@ -875,7 +875,8 @@ TEST_SUITE("rom") {
         auto& host = *hp;
         open_start_menu(host);
         host.run_intent(Intent::choose(2));   // SAVE
-        REQUIRE(host.run_until([](auto& r) { return r.snapshot->menu && r.snapshot->menu->kind == "yesno"; }, 200));
+        REQUIRE(
+            host.run_until([](auto& r) { return r.snapshot->menu && r.snapshot->menu->kind == MenuKind::YesNo; }, 200));
         auto& s = host.s();
         CHECK(s.mode == Mode::Script);
         CHECK(s.screen == "save");
@@ -893,7 +894,7 @@ TEST_SUITE("rom") {
         host.step(0);
         CHECK(host.s().mode == Mode::Menu);
         REQUIRE(host.s().menu);
-        CHECK(host.s().menu->kind == "start");
+        CHECK(host.s().menu->kind == MenuKind::Start);
         CHECK_FALSE(host.s().save_info);
         CHECK_FALSE(host.s().text);
     }
@@ -903,7 +904,7 @@ TEST_SUITE("rom") {
         auto& host = *hp;
         open_start_menu(host);
         std::vector<std::shared_ptr<const Snapshot>> seen;
-        auto yes_no = [&] { return host.s().menu && host.s().menu->kind == "yesno"; };
+        auto yes_no = [&] { return host.s().menu && host.s().menu->kind == MenuKind::YesNo; };
         host.submit(Intent::choose(4));   // SAVE
         for (int i = 0; i < 200 && !yes_no(); i++) seen.push_back(host.step().snapshot);
         auto& s = host.s();
@@ -939,7 +940,7 @@ TEST_SUITE("rom") {
     // back and forth in the grass until something jumps out
         walk_in_grass(host, a, b, [&] { return host.s().mode != Mode::Overworld; }, false);
         CHECK(host.s().mode == Mode::Transition);
-        auto start = host.run_until([](auto& r) { return event(r, "battle_started") != nullptr; }, 300);
+        auto start = host.run_until([](auto& r) { return event(r, EventKind::BattleStarted) != nullptr; }, 300);
         REQUIRE(start);
         CHECK(start->snapshot->mode == Mode::Screen);
         CHECK(start->snapshot->battle);
@@ -1059,7 +1060,7 @@ TEST_SUITE("rom") {
                                                                   : keys::Up;
                 for (int f = 0; f < 24; f++) {
                     auto r = host.step(host.s().mode == Mode::Overworld ? key : 0);
-                    if (r.snapshot->text && r.snapshot->text->kind == "call") {
+                    if (r.snapshot->text && r.snapshot->text->kind == TextKind::Call) {
                         call.push_back(r.snapshot);
                         break;
                     }
@@ -1077,7 +1078,7 @@ TEST_SUITE("rom") {
         for (auto& s : call) {
             CHECK(s->mode == Mode::Script);
             REQUIRE(s->text);
-            CHECK(s->text->kind == "call");
+            CHECK(s->text->kind == TextKind::Call);
             CHECK(s->text->full == "………………\n\n");
             CHECK(s->text->full.starts_with(s->text->shown));
         }
@@ -1085,7 +1086,7 @@ TEST_SUITE("rom") {
         CHECK(std::any_of(call.begin(), call.end(), [](auto& s) { return s->text->waiting; }));
     // then the caller's message, which waits for A at the end and the call hangs up
         REQUIRE(host.s().text);
-        CHECK(host.s().text->kind == "call");
+        CHECK(host.s().text->kind == TextKind::Call);
     // SelectMatchCallMessage's for whichever registered trainer called: some words of its own
         CHECK(host.s().text->full.size() > 20);
         CHECK(host.s().text->full != "………………\n\n");
@@ -1471,7 +1472,7 @@ TEST_SUITE("rom") {
         auto text_until_menu = [&](const std::string& kind) {
             host.run_intent(Intent::advance_text(true));
             REQUIRE(host.run_until(
-                [&](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == kind; }, 300));
+                [&](const FrameResult& r) { return r.snapshot->menu && menu_name(*r.snapshot->menu) == kind; }, 300));
             for (int i = 0; i < 10; i++) host.step();   // let the menu take input
             return *host.s().menu;
         };
@@ -1511,7 +1512,8 @@ TEST_SUITE("rom") {
     // SEE YA! goes back to the PC list; the player's PC has its own menu, then item storage
         REQUIRE(host.run_intent(Intent::choose(4))->status == IntentStatus::Done);
         REQUIRE(host.run_until(
-            [](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "multichoice"; }, 300));
+            [](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == MenuKind::Multichoice; },
+            300));
         for (int i = 0; i < 10; i++) host.step();
         REQUIRE(host.run_intent(Intent::choose(1))->status == IntentStatus::Done);
         auto player_pc = text_until_menu("player_pc");
@@ -1520,7 +1522,8 @@ TEST_SUITE("rom") {
         check_window(player_pc);
         REQUIRE(host.run_intent(Intent::choose(0))->status == IntentStatus::Done);
         REQUIRE(host.run_until(
-            [](const FrameResult& r) { return r.snapshot->menu && r.snapshot->menu->kind == "item_storage"; }, 300));
+            [](const FrameResult& r) { return r.snapshot->menu && menu_name(*r.snapshot->menu) == "item_storage"; },
+            300));
         auto items = *host.s().menu;
         CHECK(items.items == std::vector<std::string>{"WITHDRAW ITEM", "DEPOSIT ITEM", "TOSS ITEM", "CANCEL"});
         check_window(items);

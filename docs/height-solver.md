@@ -371,7 +371,10 @@ ash hills and other tilesets without roles come out flat.
 - **pret's decomp** (`decomp.py`): layouts, the maps using them and each tileset's
   metatile attributes, read from a pokeemerald checkout. Tilesets are named by symbol.
   Good for working on roles without a ROM.
-- **A ROM** (`tools/mapviewer/rom.py`): the same maps read from the ROM. Tilesets are
+- **A ROM** (`tools/mapviewer/rom.py`): the same maps read from the ROM by the bridge's
+  own `GridReader`, through `gba3d-data` (`native/tools`, built by `make data-tool`;
+  `tools/mapviewer/bridge.py` runs it). Ground classes are filled in by the bridge's
+  `fill_ground` the same way, so the 3D view and the tools can't disagree. Tilesets are
   named by the `tilesets` section of `native/data/bpee.json` (every `gTileset_*`, written
   by `tools/gen_emerald_data.py`); a tileset it doesn't name is keyed by address
   (`0x0833ABCD`).

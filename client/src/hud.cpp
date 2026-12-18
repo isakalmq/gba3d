@@ -93,7 +93,7 @@ void Hud::_process(double) {
         if (it->finished() && shown++ < 3) sb += "[color=#aaaa8c]  " + intents::describe(*it) + "[/color]\n";
     if (const auto& t = s.text) sb += "[color=white]text: " + escape(t->shown) + "[/color]\n";
     if (const auto& m = s.menu) {
-        sb += "[color=#ffc878]menu " + m->kind + ": cursor " + std::to_string(m->cursor) + " of " +
+        sb += "[color=#ffc878]menu " + menu_name(*m) + ": cursor " + std::to_string(m->cursor) + " of " +
               std::to_string(m->min) + ".." + std::to_string(m->max) + "  (press 0-9)";
         if (!m->items.empty()) {
             std::string items;

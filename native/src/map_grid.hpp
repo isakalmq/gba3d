@@ -93,6 +93,19 @@ public:
     /// map (group, num), or it isn't the size of the grid's map.
     std::optional<MapGrid> widen(Memory& rom, const MapGrid& live, int group, int num, int depth);
 
+    /// What a map's header says besides its layout, for tools that list and show maps.
+    struct HeaderInfo {
+        int layout_id = 0;   // MapHeader.mapLayoutId
+        int section = 0;     // regionMapSectionId: an index into Data::map_sections
+        int map_type = 0;    // mapType (MAP_TYPE_TOWN...)
+        uint32_t layout = 0; // its MapLayout's ROM address
+    };
+    /// Map (group, num)'s header, or nothing if the ROM has no such map.
+    std::optional<HeaderInfo> header(Memory& rom, int group, int num) const;
+    /// The metatile attributes of a layout's two tilesets, by metatile id (the behaviour in the
+    /// low byte); cached per pair of tilesets.
+    const std::vector<uint16_t>& attributes(Memory& mem, uint32_t layout);
+
 private:
     /// A map as the ROM's map data has it: its layout, size, blocks and connected maps.
     struct RomMap {
@@ -101,7 +114,6 @@ private:
         std::vector<MapGrid::Link> links;
     };
     std::optional<RomMap> rom_map(Memory& rom, int group, int num) const;
-    const std::vector<uint16_t>& attributes(Memory& mem, uint32_t layout);
     uint32_t map_header(Memory& rom, int group, int num) const;
     const Data& d_;
     std::map<std::pair<uint32_t, uint32_t>, std::vector<uint16_t>> attr_cache_;

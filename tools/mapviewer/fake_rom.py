@@ -1,5 +1,5 @@
 """A tiny synthetic ROM image (two maps, one tileset) laid out like the real one, so the map
-viewer and its tests run without a ROM. Only the structures rom.py reads exist."""
+viewer and its tests run without a ROM. Only the structures the bridge and rom.py read exist."""
 
 import struct
 

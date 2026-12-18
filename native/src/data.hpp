@@ -31,6 +31,28 @@ constexpr int JumpHigh[] = {4, 6, 8, 10, 11, 12, 12, 12, 11, 10, 9, 8, 6, 4, 0, 
 constexpr int JumpHighPeak = 12;
 /// Frames a ledge jump takes, and a step walking and running when an object doesn't say.
 constexpr int JumpFrames = 32, WalkFrames = 16, RunFrames = 8;
+
+/// The side of a w x h map that (x, y), outside it, lies past (south and north first).
+constexpr Dir side_past(int x, int y, int w, int h) {
+    return y >= h ? Dir::South : y < 0 ? Dir::North : x >= w ? Dir::East : Dir::West;
+}
+
+/// (x, y), past the `side` edge of a w x h map, in the coordinates of the map connected there
+/// (`offset` along the edge, as struct MapConnection has it; ow x oh tiles). Nothing where that
+/// map doesn't reach along the edge (a map further along may).
+constexpr std::optional<std::pair<int, int>> across(int x, int y, int w, int h, Dir side, int offset, int ow, int oh) {
+    int ox = x, oy = y;
+    switch (side) {
+        case Dir::South: ox = x - offset, oy = y - h; break;
+        case Dir::North: ox = x - offset, oy = y + oh; break;
+        case Dir::East: ox = x - w, oy = y - offset; break;
+        case Dir::West: ox = x + ow, oy = y - offset; break;
+        default: return std::nullopt;
+    }
+    bool along = side == Dir::South || side == Dir::North ? ox >= 0 && ox < ow : oy >= 0 && oy < oh;
+    if (!along) return std::nullopt;
+    return std::pair{ox, oy};
+}
 }  // namespace gen3
 
 constexpr Dir Dirs[] = {Dir::South, Dir::North, Dir::West, Dir::East};
@@ -91,7 +113,7 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
 #define EMERALD_CONSTANTS(X) \
     X(DLG_FRAME_CORNER_X) X(DLG_FRAME_CORNER_Y) X(DLG_FRAME_TILE_END) X(DLG_FRAME_TILE_FIRST) X(FIELD_BGS) \
     X(FIELD_BG_PALETTES) X(FLAG_BADGE01_GET) X(FLAG_SYS_B_DASH) X(FLAG_SYS_NATIONAL_DEX) \
-    X(FLAG_SYS_POKEDEX_GET) X(MAPHEADER_REGION_MAP_SECTION) X(NATIONAL_DEX_COUNT) X(NATIONAL_DEX_MAGIC) \
+    X(FLAG_SYS_POKEDEX_GET) X(MAPHEADER_REGION_MAP_SECTION) X(MAPHEADER_MAP_TYPE) X(NATIONAL_DEX_COUNT) X(NATIONAL_DEX_MAGIC) \
     X(NATIONAL_DEX_VAR_VALUE) X(NUM_BADGES) X(NUM_DEX_FLAG_BYTES) X(SAVEBLOCK1_FLAGS) X(SAVEBLOCK1_SEEN1) \
     X(SAVEBLOCK1_SEEN2) X(SAVEBLOCK1_VARS) X(SAVEBLOCK2_OPTIONS) X(SAVEBLOCK2_PLAYER_GENDER) \
     X(SAVEBLOCK2_PLAYER_NAME) X(SAVEBLOCK2_PLAY_TIME_HOURS) X(SAVEBLOCK2_PLAY_TIME_MINUTES) \

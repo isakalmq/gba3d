@@ -175,3 +175,20 @@ TEST_SUITE("core") {
         CHECK(rom.core->u16(0x04000040) == 0x123);
     }
 }
+
+TEST_SUITE("core") {
+    TEST_CASE("cancelling aborts the running intent and everything queued behind it") {
+        Controller c;
+        auto first = c.submit(Intent{}, false);
+        auto second = c.submit(Intent{}, false);
+        REQUIRE(c.busy());
+        c.cancel("user_input");
+        CHECK_FALSE(c.busy());
+        auto done = c.drain_finished();
+        REQUIRE(done.size() == 2);
+        for (const auto& it : done) {
+            CHECK(it->status == IntentStatus::Aborted);
+            CHECK(it->reason == "user_input");
+        }
+    }
+}

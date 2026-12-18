@@ -2,6 +2,8 @@
 """Writes a static, self-contained map viewer site (open index.html straight from disk).
 
   python3 tools/mapviewer/mapviewer.py --rom emerald.gba --out build/maps
+
+Maps are read by the bridge (`make data-tool` builds the gba3d-data it runs, bridge.py).
     --rom PATH   Emerald (US) ROM; without it a small built-in fake ROM is used (demo)
     --out DIR    output directory (default build/maps)
     --map SEL    only these maps; SEL is NAME (e.g. LITTLEROOT_TOWN), GROUP.NUM or a comma

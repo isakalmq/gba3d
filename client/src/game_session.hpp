@@ -36,10 +36,6 @@ public:
     /// Open the ROM (and its battery save, and a savestate if the file exists). Returns an
     /// error message, empty on success.
     std::string open(const std::string& rom, const std::string& save, const std::string& state);
-    /// Where every GBA cartridge header keeps its 4-character game code.
-    static constexpr uint32_t GameCodeAddress = 0x080000AC;
-    /// The game code of a ROM (a cartridge image or a running core).
-    static std::string game_code(emerald::Memory& rom);
     /// What to tell the player when a ROM is a game gba3d has no files for.
     static std::string unsupported_game(const std::string& code);
     bool is_open() const { return host_ != nullptr; }

@@ -17,7 +17,7 @@ snaps to the GBA.
 | client → GBA | **Intents**: actions the client wants carried out | `Face(dir)`, `Interact(localId)` / `InteractAt(x, y)`, `AdvanceText()`, `Choose(i)`, `Press(buttons)` |
 | GBA → client | **Snapshot**: what is true now | map, player, 16 NPCs, mode, text, menu, battle cursors, whether the map is loaded, the screen fade, plus each intent's status |
 
-Events (`map_changed`, `text_opened`, `battle_started`, …) aren't sent. They're
+Events (`EventKind`: `map_changed`, `text_opened`, `battle_started`, … as `event_name` writes them) aren't sent. They're
 derived by comparing consecutive snapshots (`native/src/events.cpp`), so none can be lost
 or arrive out of order.
 
@@ -99,9 +99,13 @@ inside the client's process:
 ```
 keys = controller.step(last_snapshot) | raw_keys         # intent -> buttons, plus direct input
 core.set_keys(keys); core.run_frame()                     # libmgba, in-process
-snapshot = read_snapshot(core)                            # via pokeemerald symbols
+snapshot = EmeraldReader(core).read()                     # via pokeemerald symbols
 events = diff(previous, snapshot)
 ```
+
+`EmeraldReader` (`native/src/emerald_reader.cpp`) reads the game's task table once a frame
+and then each concern in turn (the field and its people, texts, menus, the start menu and
+save dialog), before it decides the mode.
 
 The emulator is libmgba behind a small C API (`host/gbahost.c`), built into the bridge's
 library; the bridge's `MgbaCore` reads memory straight from mGBA's own buffers. The
@@ -155,7 +159,7 @@ mode change ends any intent that can't continue:
 
 `Press()` and raw input work in every mode. The player is moved with raw input (the
 d-pad, B to run), never by the bridge. Raw input in `OVERWORLD` cancels the running
-intent (`aborted: user_input`).
+intent and the ones queued behind it (`aborted: user_input`).
 
 ## Dialogue text
 
@@ -183,7 +187,7 @@ window slides up from the bottom (step 3), prints "………………" and a pag
 (`sText_PokenavCallEllipsis`, step 4), then the caller's message from `gStringVar4` (step 5),
 waits for A or B and slides away. Both texts print in the call's own window (`tWindowId`,
 data[2]), so the bridge reads them through that window's text printer. Through steps 3-5
-`Snapshot::text` is the call, with `kind` "call" (otherwise "message"), and the mode is `SCRIPT`,
+`Snapshot::text` is the call, with `kind` `TextKind::Call` (otherwise `Message`), and the mode is `SCRIPT`,
 so `advance_text` works on it.
 
 `Snapshot::window_frame` is the window frame the player chose in the options (0-based; in
@@ -232,8 +236,9 @@ the game's.
 
 ## Menus
 
-`Snapshot::menu` is the open menu: its `kind` (`yesno`, `multichoice`, `start`, or one of the
-game's own menus: `pc_storage`, `player_pc`, `item_storage`), the cursor and its range, and
+`Snapshot::menu` is the open menu: its `kind` (`MenuKind::YesNo`, `Multichoice`, `Start`, the
+menus every Pokémon game has, or `Game`, one of the game's own menus, which `id` names:
+`pc_storage`, `player_pc`, `item_storage`), the cursor and its range, and
 `Items`, the options' labels where the bridge knows them. Yes/no labels come from the data
 (`gText_YesNo`).
 

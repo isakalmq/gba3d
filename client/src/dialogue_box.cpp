@@ -30,9 +30,9 @@ void DialogueBox::_process(double) {
     set_visible(text != nullptr);
     if (!text) return;
     page_ = text->box();
-    call_ = text->kind == "call";
+    call_ = text->kind == TextKind::Call;
     menu_.reset();
-    if (s.menu && s.menu->kind == "yesno" && !s.menu->items.empty()) menu_ = s.menu;
+    if (s.menu && s.menu->kind == MenuKind::YesNo && !s.menu->items.empty()) menu_ = s.menu;
     update_style();
     // the game's down arrow, only at a page prompt (there's more text); the last page waits
     // for A without one, as on the GBA

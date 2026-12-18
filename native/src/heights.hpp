@@ -141,8 +141,8 @@ private:
     /// The map and tile that (x, y) of `map` is, across a connection if it's past the edge,
     /// and the shift that puts its heights in `map`'s scale.
     struct Resolved {
-        const MapHeights* map;
-        int x, y, shift;
+        const MapHeights* map = nullptr;
+        int x = 0, y = 0, shift = 0;
     };
     std::optional<Resolved> resolve(const std::string& map, int x, int y) const;
     std::optional<Resolved> resolve(const MapHeights& map, int x, int y, int hops) const;

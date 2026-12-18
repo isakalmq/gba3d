@@ -82,4 +82,5 @@ target_link_libraries(bridge PUBLIC mgba)
 
 if(PROJECT_IS_TOP_LEVEL AND NOT EMSCRIPTEN)
     add_subdirectory(tests)
+    add_subdirectory(tools)
 endif()

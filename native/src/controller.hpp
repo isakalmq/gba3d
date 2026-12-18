@@ -68,6 +68,7 @@ public:
 
     /// Queue an intent; with replace, abort the current one and everything queued.
     std::shared_ptr<Intent> submit(Intent intent, bool replace = true);
+    /// Abort the current intent and everything queued behind it.
     void cancel(const std::string& reason = "cancelled");
     bool busy() const { return current_ || !queue_.empty(); }
     const Intent* current() const { return current_.get(); }
