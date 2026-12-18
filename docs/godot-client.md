@@ -7,10 +7,6 @@ GDExtension (godot-cpp, built against the 4.7 API), Compatibility (OpenGL) rende
 links the bridge (`native/src`) and the emulator host in directly, so a snapshot is the
 bridge's own C++ struct.
 
-The client was C# until it was ported one to one, and screenshots of the two matched pixel
-for pixel on Emerald savestates (2D, 3D, the windows, a battle transition). The C# version
-and its no-ROM demo are gone; the client runs on Godot's standard build.
-
 ![2D view](godot-2d.png)
 ![3D layer with the 2D view as a minimap](godot-3d.png)
 
@@ -41,6 +37,11 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/button_input.*   the player's buttons from every device (keyboard, gamepads, touch, scripts)
   src/touch_controls.*  the GBA's buttons on screen, for touch screens
   src/rom_launcher.*   the start screen of the browser and exported builds: pick the ROM (docs/web.md)
+  src/field_move_banner.*  a field move's banner, in the GBA's own pixels, over the stage
+  src/shoreline.*      the water's distance to the bank, for curved coasts (see Water)
+  src/game_audio.*     the game's sound (see Sound)
+  src/text_icons.*     keypad icons in the game's text, drawn as buttons
+  src/json_read.*      reading the client's own JSON files without exceptions
   src/hud.*            status text
   src/intents.*        describing intents and events for the HUD
   src/main.*           Gba3dMain: builds the UI, switches views, command line
@@ -48,7 +49,13 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
 godot/           the Godot project
   Main.tscn            the client's main node (Gba3dMain)
   gba3d.gdextension    loads bin/libgba3d_client.so
-  assets/overworld/    our trees, flower beds, signs, ledges and stairs (built by tools/blender/overworld/)
+  assets/overworld/    our props (flower beds, signs, fences, lamp posts, ledges, stairs...) and buildings
+                       (built by tools/blender/overworld/)
+  assets/nature/       the trees (tools/blender/nature/)
+  assets/characters/   which model stands in for which sprite (looks_bpee.json) and the generated
+                       characters (tools/blender/characters/)
+  assets/terrain/      the terrain and water shaders
+  assets/lighting/     the shared lighting shader includes
   assets/kenney_nature/  Kenney Nature Kit models (CC0): tall grass and grass tufts
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
   assets/littleroot/   Littleroot's house and Professor Birch's lab (tools/blender/littleroot_house.py,
@@ -75,7 +82,7 @@ Views never touch the emulator or keep game state. `Presentation` is the only
 client-side state and it's purely visual: it turns tile changes into smooth movement
 timed to the game's step lengths: each object's `step_frames` from the snapshot (16 frames
 walking, 8 running, 8 to 4 on a bike), or 16/8 when it has none, and 32 for a ledge jump.
-A ledge jump is the step an object takes while it reports `Jumping`: it goes on to the
+A ledge jump is the step an object takes while it reports `jumping`: it goes on to the
 landing tile, a tile past the one the game moves it to first.
 Whether the player's step is a run comes from the snapshot's `PlayerInfo::running` (the game's
 `PLAYER_AVATAR_FLAG_DASH`), not from B being held: the game walks where running isn't
@@ -114,7 +121,7 @@ player moved. Getting on or off rebuilds the player's model, like a change of sp
 Changing maps is drawn the way the GBA shows it:
 
 - Walking across a connection keeps going: the snapshot says how the coordinates moved
-  (`MapShift`), `Presentation` moves its tracks by as much, and the step that crossed
+  (`Snapshot::map_shift`), `Presentation` moves its tracks by as much, and the step that crossed
   carries on while the world is rebuilt around the player. The 3D camera sees further than
   the GBA's screen, past the 7 tiles of the next map the game's buffer holds, so
   `WorldView3D` draws the bridge's widened grid (`Host::wide_grid`, the connected maps
@@ -155,8 +162,8 @@ game's down arrow bobs just after the last character on the page, where the game
 printer stopped, while it waits for A: red with a dark outline, in the
 shape and colours of `graphics/fonts/down_arrow.png`. The last page waits without it, as on
 the GBA. A yes/no menu gets its own box above
-it with the cursor. The player's buttons answer it as on the GBA; Space sends `AdvanceText`
-and 0-9 `Choose`. The yes/no box is a menu, so it has the menu
+it with the cursor. The player's buttons answer it as on the GBA; Space sends an `advance_text`
+intent and 0-9 `choose`. The yes/no box is a menu, so it has the menu
 frame, as on the GBA (see below). Other list menus get one too (see "Other menus" below).
 
 ### Calls
@@ -164,7 +171,7 @@ frame, as on the GBA (see below). Other list menus get one too (see "Other menus
 ![A call on the PokéNav in 3D](godot-call.png)
 
 A call on the PokéNav (Match Call: a trainer phoning in while the player walks) is text of
-kind `call` in the snapshot. `DialogueBox` draws it like a message, page by page as the game
+kind `TextKind::Call` in the snapshot. `DialogueBox` draws it like a message, page by page as the game
 prints it, but in the call window's style (`calls` in the style file, `match_call` in Emerald:
 the PokéNav window's green frame), with the PokéNav's icon turning at its left where the GBA
 spins it. A advances it, and the last A hangs up.
@@ -206,7 +213,7 @@ python3 tools/gen_window_styles.py pokeemerald
 
 In `MENU` mode (the start menu is open), the world stays on the stage, frozen as the game
 freezes it, and `StartMenu` draws the menu in the top-right corner where the GBA has it: the
-items the game built (`Snapshot.Menu.Items`, with the player's name) and its cursor, in the
+items the game built (`Snapshot::menu`'s `items`, with the player's name) and its cursor, in the
 same frame as the dialogue box. The keyboard drives the game's own menu (Enter opens and
 closes it, arrows, Z, X). SAVE stays on the stage: its
 question and messages are in `DialogueBox`, with the yes/no menu, and `SaveInfoWindow` draws
@@ -221,7 +228,7 @@ menu.
 ![The Pokémon Storage System's menu in 3D](godot-pc-menu.png)
 
 `ListMenu` draws every other list menu the game puts over the field while a script runs
-(`Snapshot::menu` of any kind but `start` and `yesno`): a script's multichoice, such as "Which
+(`Snapshot::menu` of any kind but `MenuKind::Start` and `YesNo`): a script's multichoice, such as "Which
 PC should be accessed?", and the PC's own menus, such as the Pokémon Storage System's (WITHDRAW,
 DEPOSIT, MOVE POKéMON, MOVE ITEMS, SEE YA!), the player's PC and its item storage. It lists the
 labels the bridge read with the game's cursor, in the menu frame, and stands where the game put
@@ -255,7 +262,7 @@ theme's dark shadow).
 path and timing: its east-west offset from the player as it is, and going up the GBA screen
 as climbing as well as heading north (the top-down screen shows flying away as going up), on
 the ground at the player's tile. It faces the way it flies and flaps its wings. While the
-player rides it (`Rider`), the player is drawn on it instead, seated like on the bike (the
+player rides it (`rider`), the player is drawn on it instead, seated like on the bike (the
 bird is the player's mount, with a `saddle` mark), and faces where it flies.
 
 ## Field move banner
@@ -283,8 +290,10 @@ wherever the game uses that sprite. The table is the game's data,
 code; see [game-data.md](game-data.md)); each entry names a
 model file, colours per material (the pack's skin is near-black in this export, so every
 entry sets it), a height in tiles (the player is 1.5, adults ~1.65-1.75, children ~1.1)
-and an optional sideways stretch for a heavier build. It covers everyone who appears in
-Littleroot Town, both houses and Professor Birch's lab:
+and an optional sideways stretch for a heavier build, or a generated model
+(`characters/generated/<sprite>`, made by the [character generator](character-generator.md),
+which carries its own colours). It covers everyone who appears in Littleroot Town, both houses
+and Professor Birch's lab, and a few people in Oldale:
 
 | Sprite | Who | Model |
 |---|---|---|
@@ -296,12 +305,13 @@ Littleroot Town, both houses and Professor Birch's lab:
 | `NINJA_BOY` | the rival's sibling | `Ninja_Male` (child height) |
 | `PROF_BIRCH` | Professor Birch | `Doctor_Male_Old` |
 | `SCIENTIST_1` | Birch's aide | `Doctor_Male_Young` |
-| `TWIN` | the little girl in town | `Casual3_Female` (child height) |
-| `FAT_MAN` | the man in town | `Casual_Bald` (wider) |
-| `BOY_2` | the boy in town | `Casual_Male` (child height) |
+| `TWIN` | the little girl in town | generated |
+| `FAT_MAN` | the man in town | generated |
+| `BOY_2` | the boy in town | generated |
+| `GIRL_3`, `MART_EMPLOYEE`, `MANIAC` | Oldale's girl, Mart guide and footprint man | generated |
 
 Other sprites (Pokémon such as the movers' Vigoroth, item balls, dolls, the truck, and
-people from later towns) are still capsules: purple for NPCs, orange for trainers. To give
+most people from later towns) are still capsules: purple for NPCs, orange for trainers. To give
 another sprite a look, add an entry to the table of looks above; the GLBs are binary conversions
 of the pack's glTF files, and any other model from the pack can be dropped in the same way.
 
@@ -337,6 +347,10 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | sign | `overworld/sign`, facing south |
 | tall grass | `kenney_nature/grass_large`, `kenney_nature/plant_bush` |
 | plain grass | occasional `kenney_nature/grass` tufts |
+| planter, hedge, fence | `overworld/planter`, `overworld/hedge`, `overworld/fence` (hedges and fences join their neighbours) |
+| lamp post, Gym sign | `overworld/lamppost`, `overworld/gym_sign` |
+| stairs | `overworld/stairs` |
+| sea rock (grey) | `overworld/sea_rock`, at a random size, height and turn |
 
 Each model's mesh (the first mesh in its GLB) goes into one MultiMesh, so hundreds of trees
 and flowers are a few draw calls, one per material. Rotation, scale and offset come from a
@@ -353,7 +367,7 @@ metatile ids: `MB_JUMP_SOUTH` and the other three are the ridge itself, and
 `MB_JUMP_SOUTHEAST` and the others are its outside corners (they can't be jumped). An
 inside corner, where a ridge turns back around the low ground (Route 101's `0x06E`), is a
 plain blocked tile, so it is recognised by the two ridges that run into it. Each ledge
-tile becomes a `FeatureKind::Ledge` with the way it drops (`Facing`) and which piece of
+tile becomes a `FeatureKind::Ledge` with the way it drops (`facing`) and which piece of
 the ridge it is (`LedgeShape`: a straight run, its left or right end seen from below, a
 ledge one tile long, an outer or an inner corner), read from which neighbours it joins.
 
@@ -455,8 +469,8 @@ still sits below the surface. Movement and encounters come from the game.
 
 Littleroot's two houses and Professor Birch's lab are models of their own
 (`assets/littleroot/littleroot_house.glb`, `assets/littleroot/birch_lab.glb`), and so are
-Oldale's houses and every town's Pokémon Center and Poké Mart (`assets/overworld`). Other
-buildings are crates until they get a model. They are objects (see [objects.md](objects.md)),
+Oldale's and Petalburg's houses, Petalburg's Gym and every town's Pokémon Center and Poké Mart
+(`assets/overworld`). Other buildings are crates until they get a model. They are objects (see [objects.md](objects.md)),
 found by their whole block of metatiles, copied from the decomp's layouts. Their patterns in
 `native/data/objects_bpee.json` are:
 
@@ -469,7 +483,7 @@ like any other. `WorldView3D` stands the model where its type's `at` says, on th
 building's bottom row (the top row is roof the player walks behind, as on the GBA). It
 mirrors the model for May's house and draws no boxes on the building's tiles.
 
-The model is built entirely from code in Blender (4.5 LTS), so they can be changed and
+The models are built entirely from code in Blender (4.5 LTS), so they can be changed and
 rebuilt without editing meshes by hand:
 
 ```bash
@@ -563,10 +577,11 @@ Arguments after `--`:
 | `--zoom F` | 3D camera distance (1 = default framing for the current map, based on 15×10 tiles outdoors; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
-| `--generated-characters` | preview all available generated models in addition to the six default resident sprites (see `docs/character-generator.md`) |
+| `--generated-characters` | use the generated model (`assets/characters/generated/`) for every sprite that has one, instead of its look (see `docs/character-generator.md`) |
 | `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d` and `view2d` (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |
+| `--render-maps OUT [--maps A,B] [--views game,se,sw,ne,nw] [--scale 24]` | render maps offline for the map viewer instead of playing (`client/src/map_renderer.hpp`; `make maps 3D=1` runs it) |
 
 Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
 Select, A/S are L/R, all passed straight to the game. Space advances text, 0–9 answers a menu, Tab toggles 4× speed
@@ -631,21 +646,13 @@ tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40
 
 ## Status
 
-- Verified here, on the ROM `make rom` builds, by comparing headless screenshots of the C++
-  client with the C# client it replaced, from savestates (identical unless noted): walking in Littleroot in 2D
-  and 3D, inside Brendan's house in 3D, Route 101's grass, a ledge jump (a couple of shadow
-  pixels apart), the start menu, a sign's text, the save dialog with its yes/no box and info
-  window (also with `--window-frame`), a wild battle's flashes and slice transition, and the
-  portrait, no-minimap, zoom and player-model options (since then portrait, 3D and no minimap
-  became the defaults: `--landscape`, `--2d` and `--minimap` turn them off).
-- Not checked in the C++ client: the keyboard by hand (F2-F5/F9, Tab), which screenshots
-  don't cover.
-- Touch: checked in headless Chromium emulating a Pixel 7 (touch, devicePixelRatio 1 and
-  2.625): the buttons show by themselves, taps on A advance the title and intro, and the D-pad
-  and B held together light both. Not tried on a real phone, and gamepads not tried at all.
-- The bridge under it is tested against the ROM (`make test`, `native/tests/rom_tests.cpp`).
-  The client's own logic that needs no Godot (`Presentation`'s tracks, the keypad icons in
-  text, intent descriptions) has tests in `client/tests` (`make client-test`); `Presentation`
-  keeps to plain C++ (`TileVec`, not `godot::Vector2`) so they can run without Godot.
-- Not done: native battle UI and the screens behind the start menu, models for
-  buildings outside Littleroot, and models for NPCs outside Littleroot (they are capsules).
+- Plays on the desktop and in a browser, including the 3D view, a long play and a battery
+  save that survives a reload.
+- Touch was checked in headless Chromium emulating a Pixel 7; gamepads haven't been tried.
+- The bridge under it is tested against the ROM (`make test`). The client's own logic that
+  needs no Godot (`Presentation`'s tracks, the 3D view's plans, the keypad icons in text,
+  intent descriptions) has tests in `client/tests` (`make client-test`); `Presentation`
+  keeps to plain C++ (`TileVec`, not `godot::Vector2`) so they run without Godot. CI's
+  `renders` job shows what a PR changes in the 3D view.
+- Not done: native battle UI and the screens behind the start menu, models for most
+  buildings past Petalburg, and models for most NPCs outside Littleroot (they are capsules).

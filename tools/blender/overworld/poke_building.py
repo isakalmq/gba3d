@@ -31,7 +31,7 @@
 #     painted on it: a pale ball halved by a band of the roof's colour, its button ringed in
 #     the roof's colour and a lighter one (orange on the Center, light blue on the Mart).
 #
-# Proportions are set for World3D's camera (60 degrees down), like the lab's: high eaves
+# Proportions are set for WorldView3D's camera (60 degrees down), like the lab's: high eaves
 # (2.6) and a tall band, so that from the game camera the wall, band and top take about the
 # sprite's share of the 4 tiles.
 #

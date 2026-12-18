@@ -44,10 +44,14 @@ bool Host::refresh(bool continued) {
     // Whenever the map is loaded, not only when the player can act: after a warp the new map
     // fades in and the player walks out of the door with controls locked (TRANSITION), and the
     // views must already show the new map then.
+    // Decode the grid only when the buffer's bytes changed: almost every frame they haven't.
     std::optional<MapGrid> g;
-    if (snap->map_loaded) g = grids_.read(core_);
+    if (snap->map_loaded && (!grid_ || grids_.changed(core_))) g = grids_.read(core_);
     // A snapshot read with a failed read in it is not the game: keep the last good one.
-    if (!core_.error().empty()) return false;
+    if (!core_.error().empty()) {
+        grids_.forget();   // what it decoded wasn't kept
+        return false;
+    }
     snapshot_ = std::move(snap);
     if (g && (!grid_ || grid_->width != g->width || grid_->height != g->height || grid_->blocks != g->blocks ||
               grid_->connections != g->connections)) {

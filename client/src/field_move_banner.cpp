@@ -5,6 +5,7 @@
 #include <godot_cpp/classes/image_texture.hpp>
 
 #include "game_session.hpp"
+#include "gba_video.hpp"
 
 using namespace godot;
 using namespace emerald;
@@ -12,7 +13,8 @@ using namespace emerald;
 namespace gba3d {
 
 namespace {
-constexpr float GbaWidth = 240, GbaHeight = 160;
+constexpr float GbaWidth = emerald::gba::Width,
+                GbaHeight = emerald::gba::Height;   // the coordinates FieldMoveBanner is in
 }
 
 void FieldMoveBanner::_ready() {

@@ -3,7 +3,7 @@
 #
 #   blender -b --factory-startup -P tools/blender/nature/check_tree.py [-- GLB ...]
 #
-# 1. Trunk visibility. World3D looks down at 60 degrees (CameraPitchDeg in client/src/world_view_3d.cpp), and
+# 1. Trunk visibility. WorldView3D looks down at 60 degrees (CameraPitchDeg in client/src/world_view_3d.cpp), and
 #    a canopy that is widest low down hides the whole trunk from there. For three angles
 #    around the front (-30, 0, +30 degrees), a ray goes from the trunk's surface towards the
 #    camera, going up in 0.05 steps; the height reached before a leaf or the core blocks it
@@ -26,7 +26,7 @@ import bpy
 from mathutils import Vector
 from mathutils.bvhtree import BVHTree
 
-CAMERA_PITCH = 60.0  # degrees below the horizon, as World3D.CameraPitchDeg
+CAMERA_PITCH = 60.0  # degrees below the horizon, as WorldView3D.CameraPitchDeg
 HERE = os.path.dirname(os.path.abspath(__file__))
 ASSETS = os.path.join(HERE, "..", "..", "..", "godot", "assets", "nature")
 ARGS = sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []

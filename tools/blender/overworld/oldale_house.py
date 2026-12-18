@@ -24,7 +24,7 @@
 #   window: column 2 (X 0 .. 1), a salmon frame with 2 x 2 panes of one blue glass (the
 #     sprite's lighter and deeper panes are light), on a pale sill.
 #
-# Proportions for World3D's camera (60 degrees down), like the lab's and the Pokémon
+# Proportions for WorldView3D's camera (60 degrees down), like the lab's and the Pokémon
 # Center's: high eaves (2.7), a 27 degree roof with its ridge just behind the middle, and a
 # footprint shallower than the three rows (Y to +1.0), so that the ridge falls about where
 # the sprite draws it and the back eave about at the top of the block.

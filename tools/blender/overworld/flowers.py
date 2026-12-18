@@ -4,7 +4,7 @@
 #
 #   blender -b --factory-startup -P tools/blender/overworld/flowers.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/overworld/flowers.glb. World3D draws every flower tile of a map as one
+# writes godot/assets/overworld/flowers.glb. WorldView3D draws every flower tile of a map as one
 # MultiMesh of the GLB's first mesh, so this is ONE mesh object: four materials (leaf, young
 # leaf, petal, centre), each a surface, and under 1,200 triangles (many are drawn at once).
 #
@@ -20,7 +20,7 @@
 # leaves that droop to the grass (the sprite's rounded leaf clusters), six shorter ones for
 # the mound's shoulder, and three lighter young leaves rising between the blossoms (the
 # sprite's highlights). The three blossoms rest on top in the sprite's triangle, re-centred
-# on the tile because World3D turns every clump by a random angle, each tilted a little
+# on the tile because WorldView3D turns every clump by a random angle, each tilted a little
 # outwards. A blossom is
 # five round petals as one cupped, scalloped disc, with a lens-shaped underside and a groove
 # between the petals, and a domed red centre. The leaves are folded along the midrib, so the

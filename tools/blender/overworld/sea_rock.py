@@ -5,7 +5,7 @@
 #
 #   blender -b --factory-startup -P tools/blender/overworld/sea_rock.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/overworld/sea_rock.glb. World3D draws every rock as one MultiMesh of
+# writes godot/assets/overworld/sea_rock.glb. WorldView3D draws every rock as one MultiMesh of
 # the GLB's first mesh, so this is ONE mesh object: five materials (rock, its lit top, its
 # wet foot, the foam round it, the darker water round it), each a surface.
 #
@@ -17,7 +17,7 @@
 #
 # Here: a chiselled boulder, a ball flattened by plane cuts into facets (a flat-ish top, as
 # the sprite's lit top), with two smaller lumps leaning on it low down, so the seams between
-# them are the fissures. It is cut off under the water (World3D's water is opaque). The faces
+# them are the fissures. It is cut off under the water (WorldView3D's water is opaque). The faces
 # that look up are the pale top, the band just above the water is dark and wet. Dashes of
 # foam ring the waterline, and a see-through dark blue disc, fading out at its ragged edge,
 # lies on the water round it.
@@ -25,7 +25,7 @@
 # Size: 0.95 across at the waterline (the sprite's 15 px), 0.55 above the water (the player's
 # knee), the dark water 1.75 across, inside the 2x2 block.
 # Origin: where the block's four tiles meet, at the water's surface. Looks the same from every
-# side (World3D turns each rock at random).
+# side (WorldView3D turns each rock at random).
 import math
 import os
 import random

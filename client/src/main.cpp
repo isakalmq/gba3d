@@ -91,6 +91,42 @@ std::optional<float> parse_float(const std::string& s) {
     return v;
 }
 
+/// The options the client reads (docs/godot-client.md lists them); the map renderer's with
+/// --render-maps. Anything else is a typo or an option that has gone (--3d, --portrait).
+constexpr const char* Options[] = {"rom",
+                                   "save",
+                                   "state",
+                                   "intents",
+                                   "frames",
+                                   "screenshot",
+                                   "seed",
+                                   "debug",
+                                   "2d",
+                                   "landscape",
+                                   "minimap",
+                                   "gameplay",
+                                   "fullscreen-gameplay",
+                                   "touch",
+                                   "mute",
+                                   "zoom",
+                                   "window-frame",
+                                   "player-model",
+                                   "generated-characters",
+                                   "render-maps",
+                                   "maps",
+                                   "views",
+                                   "scale"};
+
+/// Says which options it doesn't know, so a mistyped or retired one isn't silently ignored.
+void warn_unknown(const std::map<std::string, std::string>& args) {
+    for (const auto& [key, value] : args) {
+        if (std::find_if(std::begin(Options), std::end(Options), [&](const char* o) { return key == o; }) !=
+            std::end(Options))
+            continue;
+        UtilityFunctions::push_warning(String::utf8(("unknown option --" + key + ", ignored").c_str()));
+    }
+}
+
 std::string arg(const std::map<std::string, std::string>& args, const std::string& key) {
     auto it = args.find(key);
     return it == args.end() ? "" : it->second;
@@ -105,6 +141,7 @@ void Gba3dMain::_bind_methods() {
 
 void Gba3dMain::_ready() {
     auto args = parse_args(OS::get_singleton()->get_cmdline_user_args());
+    warn_unknown(args);
     if (OS::get_singleton()->has_feature("web")) {
         // The canvas is in device pixels: on a phone (devicePixelRatio 2-3) the launcher's text
         // and every fixed size would be tiny. Lay the UI out in CSS pixels instead.

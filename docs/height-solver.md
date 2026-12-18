@@ -432,25 +432,12 @@ it). Each map page then has:
   zooms to it.
 - the role, its source and the height under the cursor.
 
-## First results
-
-`tilesets.gTileset_Fallarbor` has the five cliff metatiles of Route 114's north end
-(0x268-0x26A south face rows, 0x270 and 0x278 side faces). With them and the behavior
-defaults, the terraces, the waterfall (three rows, three steps) and the lake above it
-come out right. The bends that are left point at:
-
-- **Double-width side faces.** West of the upper lake the side face is two columns of
-  0x270, which is two steps (see the decisions above), but the south faces around it
-  allow one. Some of those tiles still need other roles (corners, most likely).
-- **Diagonal staircases** with metatiles that have no role yet (0x303, 0x314, 0x31C,
-  0x2ED…).
-
 ## Next
 
 1. Fill in the cliff roles of `gTileset_General` and the secondary tilesets, a route at
    a time, until the bends left are real contradictions.
-2. Model the drops: cliff faces, side faces and corners from their metatiles instead
-   of plain boxes, and ledge pieces that drop half a step (or a full one).
+2. Ledge pieces that follow the ground when it isn't level on both sides (cliffs, faces
+   and corners are already shaped by the terrain mesh).
 3. Close the loops of maps whose heights don't add up, by fixing roles where a seam
    bends, or by solving the overworld as one program with a faster solver (min-cost
    flow).

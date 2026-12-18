@@ -204,7 +204,7 @@ CONSTANTS = {
     "PLAYER_SCREEN_X": 120,
     "PLAYER_SCREEN_Y": 72,
     # Struct layouts the snapshot reads: field offsets in bytes. Bitfields inside a field are
-    # described where the bridge reads them (src/snapshot.cpp). Array lengths come from the
+    # described where the bridge reads them (src/emerald_reader.cpp). Array lengths come from the
     # symbols' sizes (gObjectEvents, gTasks...); check_layouts holds them to these strides.
     # include/global.fieldmap.h: struct ObjectEvent (a u32 of flags at 0)
     "OBJECT_EVENT_SIZE": 0x24,

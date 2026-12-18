@@ -9,7 +9,7 @@
 # Tested with Blender 4.5 LTS.
 #
 # Units are map tiles (1 Blender unit = 1 tile = 1 Godot unit). Blender is Z-up and the
-# front of the house faces -Y, which the glTF exporter turns into +Z (south in World3D).
+# front of the house faces -Y, which the glTF exporter turns into +Z (south in WorldView3D).
 # The origin is the centre of the 5x4-tile collision footprint, at ground level:
 #   X [-2.5, 2.5]  (map columns x0 .. x0+4; the door is column x0+3, X [0.5, 1.5])
 #   Y [-2, 2]      (map rows y0+1 .. y0+4; the row above, y0, is roof you walk behind)
@@ -56,7 +56,7 @@ PALETTE = {
 }
 
 
-# World3D's sun and ambient light a surface far brighter than Blender's preview does, so
+# WorldView3D's sun and ambient light a surface far brighter than Blender's preview does, so
 # the exported base colours are scaled by this (in linear space) to look like PALETTE in
 # the game; tools/blender/preview.py divides its lights by the same factor.
 GAME_EXPOSURE = 0.5

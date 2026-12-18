@@ -5,7 +5,7 @@
 #
 # writes godot/assets/overworld/ledges.glb: one mesh per shape the bridge reports
 # (native/src/ledges.cpp, LedgeShape), named ledge_straight, ledge_end_left, ledge_end_right,
-# ledge_single, ledge_corner_outer and ledge_corner_inner, sharing one rock texture. World3D
+# ledge_single, ledge_corner_outer and ledge_corner_inner, sharing one rock texture. WorldView3D
 # places one per ledge tile, turned to the way it drops. tools/blender/overworld/ledges_preview.py lays
 # them out like the game for review.
 #
@@ -19,7 +19,7 @@
 # pieces meet without a seam:
 #   - Units are tiles (1 Blender unit = 1 tile = 1 Godot unit). The origin is the tile's centre
 #     at ground level; the tile spans [-0.5, 0.5] in X and Y.
-#   - Each piece is modelled dropping south (-Y, +Z in Godot) and turned by World3D. The ridge
+#   - Each piece is modelled dropping south (-Y, +Z in Godot) and turned by WorldView3D. The ridge
 #     line is travelled with the drop on the right, and it reaches the tile's edge at "ports":
 #     a straight run goes from the west port to the east port (y = -0.25); the outer corner
 #     (the high ground's south-east corner, MB_JUMP_SOUTHEAST) comes in from the west and turns
@@ -29,7 +29,7 @@
 #   - The rock's bumps repeat three times per tile along the ridge and its texture once; each
 #     piece holds whole repeats of both, so they carry on across pieces.
 # Colours follow the interior kit (tools/blender/interior/kit.py): sRGB as the GBA shows them,
-# scaled by GAME_EXPOSURE on export. With solved heights, World3D draws the grass
+# scaled by GAME_EXPOSURE on export. With solved heights, WorldView3D draws the grass
 # (ledge_grass) with the terrain's ground under it (assets/terrain/ground.gdshader), so the
 # back slope runs into the ground without a line; GRASS is its colour without them.
 import math
@@ -46,7 +46,7 @@ import kit  # noqa: E402
 
 
 # -- the cross-section ---------------------------------------------------------------------
-HEIGHT = 0.55  # the step's height at the lip (the player's hop clears it: World3D)
+HEIGHT = 0.55  # the step's height at the lip (the player's hop clears it: WorldView3D)
 BACK = 1.10  # how far behind the ridge line the high ground is back at the ground
 
 
@@ -93,7 +93,7 @@ MATERIALS = {"grass": 0, "top": 1, "face": 2, "shade": 3}
 LUMP_REPEATS = 3  # the bumps repeat every third of a tile, the texture every tile
 RIDGE_Y = -0.25  # the ridge line, a quarter tile towards the drop
 CORNER_RADIUS = 0.25  # the ridge line's bend in a corner
-GRASS = "#75af5e"  # World3D's ground, Color(0.33, 0.5, 0.26), before GAME_EXPOSURE
+GRASS = "#75af5e"  # WorldView3D's ground, Color(0.33, 0.5, 0.26), before GAME_EXPOSURE
 # The shadow on the ground at the foot is a see-through black that fades out (alpha blended):
 # it darkens whatever ground it lies on, and where two pieces' shadows overlap (around a
 # corner) they darken together in any order, instead of two opaque surfaces at one height

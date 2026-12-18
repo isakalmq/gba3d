@@ -5,11 +5,9 @@ bridge, built with Emscripten as a GDExtension side module, with mGBA's core bui
 source and linked in. The player brings their own ROM: it is picked on a start screen
 (or dropped on the page) and kept in the browser, never uploaded or shipped.
 
-Status: it works. In headless Chromium (software WebGL) the exported page loads the
-extension, takes the ROM from the file dialog, boots Emerald to its main menu at about
-60 frames a second, and offers "Continue" with the stored ROM after a reload. Playing
-far into the game, the 3D view and an in-game save surviving a reload have not been
-tried in a browser yet.
+Status: it works. The exported page loads the extension, takes the ROM from the file
+dialog, and plays the game in the 3D view; an in-game save survives a reload, and the page
+offers "Continue" with the stored ROM.
 
 There is no command line in a browser, so the page plays with the defaults: the 3D view in
 the portrait layout (view over the GBA screen) without the minimap. A wide window shows the

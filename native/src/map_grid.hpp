@@ -77,6 +77,12 @@ public:
     explicit GridReader(const Data& d) : d_(d) {}
     /// The grid, or nothing while the map buffer doesn't hold a map.
     std::optional<MapGrid> read(Memory& mem);
+    /// Whether the map buffer differs from what read() last decoded (its bytes, size, layout or
+    /// connections): one compare of raw bytes, so a caller can skip decoding an unchanged
+    /// grid, which is almost every frame.
+    bool changed(Memory& mem);
+    /// Forget what read() last decoded, so changed() says yes (its grid wasn't kept).
+    void forget() { last_.reset(); }
     /// The grid the game builds when it loads map (group, num), from the ROM's map data
     /// alone, without loading it: the map's layout in the middle of the buffer and the edges
     /// of its connected maps around it, as fieldmap.c's InitMapLayoutData lays them out.
@@ -115,8 +121,19 @@ private:
     };
     std::optional<RomMap> rom_map(Memory& rom, int group, int num) const;
     uint32_t map_header(Memory& rom, int group, int num) const;
+    /// What the map buffer held when read() last decoded it.
+    struct RawBuffer {
+        uint32_t width = 0, height = 0, map = 0, layout = 0;
+        int connections = 0;
+        std::vector<uint8_t> bytes;
+        bool operator==(const RawBuffer&) const = default;
+    };
+    /// The buffer as it is now; nothing while it doesn't hold a map.
+    std::optional<RawBuffer> raw_buffer(Memory& mem) const;
+
     const Data& d_;
     std::map<std::pair<uint32_t, uint32_t>, std::vector<uint16_t>> attr_cache_;
+    std::optional<RawBuffer> last_;
 };
 
 }  // namespace emerald

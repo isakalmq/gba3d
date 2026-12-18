@@ -4,7 +4,7 @@
 #
 #   blender -b --factory-startup -P tools/blender/overworld/stairs.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/overworld/stairs.glb with one mesh, `stairs`, which World3D draws for
+# writes godot/assets/overworld/stairs.glb with one mesh, `stairs`, which WorldView3D draws for
 # both of the stairs' metatiles: 0x0AF (the left end of a flight) and 0x0CF (the rest of it).
 # It batches it like the props (one MultiMesh), so the piece is ONE mesh object, joined with
 # kit.join, with one material (a kit.Palette). Conventions are in
@@ -21,7 +21,7 @@
 # the cliff (Z = 0); the flight rises northwards (+Y) from Z = 0 at the south edge to Z = 1 at
 # the north edge, where the upper ground starts. STEPS steps per tile, two as the sprite draws
 # them (rise and run half a tile): the first riser stands on the south edge, the top tread
-# ends at the north edge. From World3D's camera (60 degrees down) a step's tread and riser
+# ends at the north edge. From WorldView3D's camera (60 degrees down) a step's tread and riser
 # then take about the sprite's 5 : 3 of its height on screen, and the white nosing and the
 # darker band at the back of the tread are sized as fractions of the step to take about one
 # of its 8 rows each, so they keep their look if STEPS changes. Pieces join side by
@@ -34,7 +34,7 @@
 # and nothing shows through from any side; it stays inside its tile.
 #
 # Colours follow the sprite, scaled by GAME_EXPOSURE on export. The risers face the sun
-# (World3D's comes from the south-south-east), which the GBA's dark risers don't, so their
+# (WorldView3D's comes from the south-south-east), which the GBA's dark risers don't, so their
 # colour is lighter than the sprite's to come out about as dark next to the treads.
 import os
 import sys

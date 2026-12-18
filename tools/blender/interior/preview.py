@@ -9,11 +9,11 @@
 # (scaled up, pixels kept sharp) next to the views. --wall puts a back wall right behind
 # the piece (for pieces that stand against or hang on a wall). --outdoor is for the overworld
 # models (tools/blender/overworld/): grass tiles in the GBA's colour, lit by a sun from where
-# World3D's comes from (south-south-east, 55 degrees up) and a sky, instead of a room. --grid X,Y
+# WorldView3D's comes from (south-south-east, 55 degrees up) and a sky, instead of a room. --grid X,Y
 # puts a tile's centre at (X, Y), so the tiles line up with the piece's own (a one-tile piece
 # whose origin is its tile's centre: --grid 0,0); by default a tile corner is at the origin.
 # --no-player leaves the player out (he stands right of the piece, in front of the side view). Views:
-#   game   World3D's camera angle (60 degrees down, 40 degree fov), closer in
+#   game   WorldView3D's camera angle (60 degrees down, 40 degree fov), closer in
 #   hero   a three-quarter view from the front left
 #   front  an orthographic front elevation
 #   top    an orthographic plan, as the GBA's top-down view
@@ -158,7 +158,7 @@ world = bpy.data.worlds.new("w")
 world.use_nodes = True
 scene.world = world
 if OUTDOOR:
-    # World3D's sun points 55 degrees down, turned 35 degrees: it shines from the
+    # WorldView3D's sun points 55 degrees down, turned 35 degrees: it shines from the
     # south-south-east. Sun and sky are set so an unshaded horizontal surface renders at about
     # its sRGB colour (2/3 from the sun, 1/3 from the sky), as the GBA shows it.
     sd = bpy.data.lights.new("sun", "SUN")

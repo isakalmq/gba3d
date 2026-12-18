@@ -7,7 +7,7 @@
 # --game also writes the placements for the game, godot/assets/interior/rooms/<game_map>.json
 # (game_map is the map's constant as the bridge names it, e.g. LITTLEROOT_TOWN_BRENDANS_HOUSE_2F;
 # "also_maps" lists other maps with the same layout, which get the same file),
-# with the wall-standing pieces already pushed back and in Godot's axes; World3D reads it
+# with the wall-standing pieces already pushed back and in Godot's axes; WorldView3D reads it
 # when the player is on that map. --views none skips the renders.
 #
 # Room coordinates have the origin at the map's north-west corner, tile (c, r) centred on
@@ -22,10 +22,10 @@
 #
 # An outdoor scene ("outdoor": true) is put together the same way, for review only (the game
 # places outdoor models itself, from MapFeatures): it stands on grass in the GBA's colour, lit
-# by World3D's sun and a sky instead of the room's lights, and has no --game file. Its
+# by WorldView3D's sun and a sky instead of the room's lights, and has no --game file. Its
 # "player_tile" is where the game camera looks; "show_player": false leaves the player out
 # (a GBA screenshot taken while the player is hidden in a doorway).
-#   game   World3D's camera on the player standing on player_tile, as in the GBA screenshot
+#   game   WorldView3D's camera on the player standing on player_tile, as in the GBA screenshot
 #   hero   a three-quarter view from the front left
 #   top    an orthographic plan
 import json
@@ -75,7 +75,7 @@ MAP_W, MAP_H = ROOM["size"]
 PIECES = [(p["name"], *p["at"], p.get("turn", 0), p.get("scale", 1.0)) for p in ROOM["pieces"]]
 OUTDOOR = ROOM.get("outdoor", False)
 if GAME and OUTDOOR:
-    sys.exit("an outdoor scene is for review only: World3D places outdoor models from the map")
+    sys.exit("an outdoor scene is for review only: WorldView3D places outdoor models from the map")
 GAP = 0.03  # between a piece's back and the wall
 CX, FY = MAP_W / 2, (WALL_Y - MAP_H) / 2  # the middle of the floor
 K = max(MAP_W, MAP_H) / 9  # camera distances were set for a 9 x 8 room
@@ -137,7 +137,7 @@ for name, x, y, z, turn, sc in PIECES:
 # furniture. Godot's Compatibility renderer has no ambient occlusion, so the room bakes its
 # own: ambient occlusion on the floor from everything placed (the player is added later),
 # softened, plus faint mottling and a few scuffs so the tiles don't repeat cleanly. The game
-# multiplies the floor by it (World3D); the renders here lay it over the floor the same way.
+# multiplies the floor by it (WorldView3D); the renders here lay it over the floor the same way.
 SHADE_PX = 32  # texels per tile
 SHADE_AO = 0.5  # how dark full occlusion gets (0 = none)
 SHADE_GAIN = 2.4  # occlusion is boosted by this, so the shadows reach out as the GBA's do
@@ -306,7 +306,7 @@ if os.path.exists(PLAYER_GLB) and ROOM.get("show_player", True):
 
 
 def outdoor_light():
-    """World3D's sun (55 degrees down, turned 35 degrees: from the south-south-east) and a sky,
+    """WorldView3D's sun (55 degrees down, turned 35 degrees: from the south-south-east) and a sky,
     set as preview.py --outdoor does: an unshaded horizontal surface renders at about its sRGB
     colour. Grass in the GBA's colour under the scene, one slab per tile."""
     sd = bpy.data.lights.new("sun", "SUN")
@@ -352,7 +352,7 @@ def outdoor_light():
     bpy.data.objects.remove(tile)
 
 
-# -- light: World3D's sun (from the south-east, 55 degrees up) and ambient, plus a soft
+# -- light: WorldView3D's sun (from the south-east, 55 degrees up) and ambient, plus a soft
 #    ceiling light so the room doesn't depend on the sun alone ---------------------------------
 if OUTDOOR:
     outdoor_light()
@@ -416,7 +416,7 @@ def camera(name, loc, target, fov_v=None, ortho=None):
 
 
 def game():
-    # World3D.CameraOffset: frames the GBA's 15x10 tiles; at 3:2 the width decides
+    # WorldView3D.CameraOffset: frames the GBA's 15x10 tiles; at 3:2 the width decides
     pitch, fov = math.radians(60), math.radians(40)
     half_h = max(10 / 2 * math.sin(pitch), 15 / 2 / (RES[0] / RES[1]))
     dist = half_h / math.tan(fov / 2)

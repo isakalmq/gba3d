@@ -3,7 +3,7 @@
 #
 #   blender -b --factory-startup -P tools/blender/preview.py -- OUTDIR [SAMPLES] [VIEWS...]
 #
-# VIEWS: view_game (World3D's camera), view_front (orthographic), view_hero, view_back,
+# VIEWS: view_game (WorldView3D's camera), view_front (orthographic), view_hero, view_back,
 # view_top; all by default. Cycles on the CPU, about a minute per view at 64 samples.
 import bpy
 import math
@@ -52,7 +52,7 @@ def import_glb(path):
 
 
 import_glb(os.path.join(ASSETS, "littleroot", "littleroot_house.glb"))
-# the sign on the tile right of the door, dressed as World3D does: tools/blender/overworld/sign.py's,
+# the sign on the tile right of the door, dressed as WorldView3D does: tools/blender/overworld/sign.py's,
 # modelled facing south at its size
 for o in import_glb(os.path.join(ASSETS, "overworld", "sign.glb")):
     if o.parent is None:

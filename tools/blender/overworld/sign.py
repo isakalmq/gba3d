@@ -6,7 +6,7 @@
 #
 # writes godot/assets/overworld/sign.glb (then run `make godot` to import it);
 # tools/blender/interior/preview.py renders it for review (use --outdoor). Conventions are
-# in tools/blender/interior/README.md. World3D draws every sign of a map as one MultiMesh
+# in tools/blender/interior/README.md. WorldView3D draws every sign of a map as one MultiMesh
 # and takes the first mesh in the GLB, so everything is joined into ONE object (one
 # surface per material).
 #
@@ -35,11 +35,11 @@
 # an arch-topped window; the panel sits a little behind the plate, so the navy shows round
 # it as the sprite's outline. The emblem and the writing are raised shapes on the panel (the
 # emblem's upper edges catch the sun, as the sprite's light-blue shoulders). The grey top is
-# a cap rail over a lavender moulding whose face slopes up towards World3D's camera and sun,
+# a cap rail over a lavender moulding whose face slopes up towards WorldView3D's camera and sun,
 # so it renders as the light line under the grey. The grey band is a plate set back between
 # the legs: the sign's base reads solid, as in the sprite. The legs stand upright and the
 # frame bends back above them, so the board leans back LEAN degrees and its face reads from
-# World3D's camera (60 degrees down). The back is plain navy.
+# WorldView3D's camera (60 degrees down). The back is plain navy.
 #
 # Units are tiles. Origin: the middle of the tile at ground level (the footprint, legs and
 # leaning board, is centred on it); the front faces -Y.
@@ -194,7 +194,7 @@ win = arch_rect(WIN, 0.0, V_WIN, 0.11, 0.13, seg=5)
 clad = band([(-WC, 0.0), (WC, 0.0), (WC, L - LIP[1]), (-WC, L - LIP[1])], win)
 parts.append(slab("cladding", clad, -CLAD, 0.0, lavender, bevel=0.004, segments=1))
 # the sprite's white line under the grey top: a moulding along the top of the cladding whose
-# face slopes back 40 degrees from the board's, so it faces World3D's camera and sun (about
+# face slopes back 40 degrees from the board's, so it faces WorldView3D's camera and sun (about
 # 60 degrees up) and catches the light; it renders much lighter than the face below
 lip = [
     (-LIP[0], L - LIP[1]),

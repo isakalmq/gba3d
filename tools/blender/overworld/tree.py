@@ -3,7 +3,7 @@
 #
 #   blender -b --factory-startup -P tools/blender/overworld/tree.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/overworld/tree.glb. World3D draws all the trees of a map as one
+# writes godot/assets/overworld/tree.glb. WorldView3D draws all the trees of a map as one
 # MultiMesh from the first mesh in the GLB, so the tree is ONE mesh with three materials
 # (light leaves, dark leaves, bark) and a strict triangle budget (at most 1,500).
 #
@@ -26,7 +26,7 @@
 # out and down towards its rim (a lit top, a shaded edge) and blended with the canopy's, so
 # the crown shades as one soft mass. The faces of each part hidden inside another are
 # dropped, which spends the budget on what shows. The tree is round in plan and looks the
-# same from every side, because World3D turns every tree by a random angle. A short, thick,
+# same from every side, because WorldView3D turns every tree by a random angle. A short, thick,
 # flared trunk with three roots stands under it.
 #
 # Size: canopy 1.97-2.03 across (trees in a forest stand 2 tiles apart, so neighbouring

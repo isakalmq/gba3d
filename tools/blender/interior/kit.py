@@ -13,14 +13,14 @@
 #
 # Conventions (the same as tools/blender/littleroot_house.py):
 #   - 1 Blender unit = 1 map tile = 1 Godot unit (about a metre: the player is 1.5 tall).
-#   - Blender is Z-up; the front of a piece faces -Y (south in World3D, +Z in glTF), so a
+#   - Blender is Z-up; the front of a piece faces -Y (south in WorldView3D, +Z in glTF), so a
 #     piece that stands against the back wall has its back towards +Y.
 #   - Floor pieces: origin = middle of the footprint, at floor level.
 #     Wall pieces (picture, clock): origin on the wall surface (local Y = 0, the piece
 #     sticks out towards -Y), at floor level, so the piece is modelled at its hanging height.
 #     Pieces that sit on another (the PC on the desk): origin at the middle of the base.
 #   - Colours are given in sRGB as the GBA shows them; materials scale them by
-#     GAME_EXPOSURE because World3D lights surfaces much brighter than their base colour.
+#     GAME_EXPOSURE because WorldView3D lights surfaces much brighter than their base colour.
 #     preview.py divides its lights by the same factor.
 #   - Materials are single-sided (backface culling) and meshes closed, like the house.
 import math

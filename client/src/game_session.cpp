@@ -162,17 +162,20 @@ Ref<ImageTexture> GameSession::screen() {
     auto* src = static_cast<const uint8_t*>(gh_video(gh_, &w, &h));
     if (!src) return screen_;
     // XBGR words, R in the low byte: RGBA with the alpha set
+    // the size the core draws at (the GBA's 240x160); update() needs the texture's own size
     PackedByteArray rgba;
-    rgba.resize(240 * 160 * 4);
+    rgba.resize(static_cast<int64_t>(w) * h * 4);
     uint8_t* dst = rgba.ptrw();
-    for (int y = 0; y < 160; y++)
-        for (int x = 0; x < 240; x++) {
-            const uint8_t* s = src + (y * w + x) * 4;
-            uint8_t* d = dst + (y * 240 + x) * 4;
-            d[0] = s[0], d[1] = s[1], d[2] = s[2], d[3] = 255;
-        }
-    auto img = Image::create_from_data(240, 160, false, Image::FORMAT_RGBA8, rgba);
-    if (screen_.is_null()) screen_ = ImageTexture::create_from_image(img);
+    for (size_t i = 0, n = static_cast<size_t>(w) * h; i < n; i++) {
+        const uint8_t* s = src + i * 4;
+        uint8_t* d = dst + i * 4;
+        d[0] = s[0], d[1] = s[1], d[2] = s[2], d[3] = 255;
+    }
+    auto img =
+        Image::create_from_data(static_cast<int32_t>(w), static_cast<int32_t>(h), false, Image::FORMAT_RGBA8, rgba);
+    if (screen_.is_null() || screen_->get_width() != static_cast<int32_t>(w) ||
+        screen_->get_height() != static_cast<int32_t>(h))
+        screen_ = ImageTexture::create_from_image(img);
     else screen_->update(img);
     return screen_;
 }

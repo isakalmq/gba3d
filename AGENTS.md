@@ -2,8 +2,8 @@
 
 gba3d plays Pokémon Emerald (US) through its own 2D/3D view while the real game runs
 underneath in an embedded mGBA. Read `README.md` first, then
-`docs/emerald-bridge.md` (the bridge's contract) and `docs/godot-client.md` (the
-client) before making larger changes.
+`docs/emerald-bridge.md` (the bridge's contract), `docs/emerald-reader.md` (how it reads
+Emerald) and `docs/godot-client.md` (the client) before making larger changes.
 
 ## Versions
 
@@ -132,7 +132,8 @@ in mind when making design decisions:
 
 Third-party models are CC0 (Kenney, Quaternius); credit new ones in the README.
 Custom models such as Littleroot's house are built from code in `tools/blender/`.
-Change the script, not the exported files.
+Change the script, not the exported files, and re-export: CI's `models` job
+(`tools/check_blender_exports.py`) fails when a committed model isn't what its script makes.
 
 ### Modeling
 

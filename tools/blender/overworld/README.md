@@ -30,7 +30,7 @@ bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
 fly_bird.py   the bird the player flies on (body, two wings, a saddle mark)
                                                              -> godot/assets/overworld/fly_bird.glb
-ledges_preview.py  lays the ledge kit out like World3D does and renders it for review
+ledges_preview.py  lays the ledge kit out like WorldView3D does and renders it for review
 ```
 
 ```bash
@@ -41,7 +41,7 @@ make godot GODOT=godot                                                   # impor
 ```
 
 `--outdoor` renders on grass tiles in the GBA's grass colour (#73c6a5), lit by a sun from
-World3D's direction and a sky, so an unshaded horizontal surface comes out at about its
+WorldView3D's direction and a sky, so an unshaded horizontal surface comes out at about its
 sRGB colour. `--grid X,Y` lines the tiles up with the piece's own: `0,0` for a one-tile
 piece, `0,0.5` for the lab, `0.5,-0.15` for a tree.
 
@@ -110,7 +110,7 @@ buildings. Room files can stage an outdoor preview.
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
 per material), with a strict triangle budget, since hundreds of trees are drawn at once.
-The ledge kit is one GLB with a mesh per piece, named after its `LedgeShape`; World3D asks
+The ledge kit is one GLB with a mesh per piece, named after its `LedgeShape`; WorldView3D asks
 for each by name (`"overworld/ledges#straight"`) and batches it like the props. The lab is
 placed as a whole scene, like the house: the building is one mesh and its chimney
 another, so only the chimney carries the UVs its cement texture needs.
@@ -178,16 +178,16 @@ blender -b --factory-startup -P tools/blender/overworld/ledges_preview.py -- /tm
     --layout route101|corners|kit [--ref route101.png] [--views game,close,hero]  # -> /tmp/ledges/sheet.png
 ```
 
-`ledges_preview.py` lays the pieces out as World3D does: Route 101's two ledges, the upper
+`ledges_preview.py` lays the pieces out as WorldView3D does: Route 101's two ledges, the upper
 one's corners up close, or every piece side by side.
 
 Each piece is the same cross-section (`PROFILE` in `ledges.py`) swept along the tile's
 ridge line, so the pieces join into a ledge of any length and shape. They are modelled
-dropping south and turned by World3D. The cross-section is the edge of a step down, as the
+dropping south and turned by WorldView3D. The cross-section is the edge of a step down, as the
 GBA draws a ledge (a band of rock with the grass right up to its top), in four parts, each
 with its own material:
 
-- the high ground: grass, World3D's ground colour, level from the lip back a little and
+- the high ground: grass, WorldView3D's ground colour, level from the lip back a little and
   then easing down to the ground over a tile behind it (`HEIGHT`, `BACK`), since the game
   keeps both sides at one height. Its normals point straight up, so it lights like the flat
   ground and runs into it without a line: from the game's camera the lip looks like the edge
@@ -212,7 +212,7 @@ outer one) they stop at a mitre instead. At the ends of a ledge (`ramp`) the ste
 down into the ground over half a tile: the rock's height, its reach towards the drop and
 its shadow shrink together, to a point near the tile's edge.
 
-The face is `HEIGHT` (0.55) tall; World3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
+The face is `HEIGHT` (0.55) tall; WorldView3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
 clears it. `godot/assets/overworld/ledges.glb.import` turns off Godot's automatic LODs for
 it: simplifying the thin shadow strip punches holes in it.
 
@@ -244,7 +244,7 @@ Rustboro's seventeen street lamps are two metatiles of its tileset each: the hea
 0x213 over other paving) on the walkable tile behind the post (0x21a), which is blocked. The
 `lamppost` pattern takes the head as an optional part, so every post is a lamp. The model
 stands on the post's tile and rises 2.12, about 1.4 times the player as on the GBA, so from
-World3D's camera its head covers the tile behind, where the GBA draws it over people.
+WorldView3D's camera its head covers the tile behind, where the GBA draws it over people.
 
 Its post is the sprite's parts turned on the lathe in its rows' proportions: a plinth, the
 post and a ball. The head is six-sided, a lantern rather than the sprite's round globe: a
