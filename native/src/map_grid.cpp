@@ -122,6 +122,14 @@ uint32_t GridReader::map_header(Memory& rom, int group, int num) const {
     return rom_pointer(header) ? header : 0;
 }
 
+std::optional<GridReader::HeaderInfo> GridReader::header(Memory& rom, int group, int num) const {
+    const Constants& c = d_.consts;
+    uint32_t h = map_header(rom, group, num);
+    if (!h) return std::nullopt;
+    return HeaderInfo{rom.u16(h + c.MAPHEADER_MAP_LAYOUT_ID), rom.u8(h + c.MAPHEADER_REGION_MAP_SECTION),
+                      rom.u8(h + c.MAPHEADER_MAP_TYPE), rom.u32(h + c.MAPHEADER_MAP_LAYOUT)};
+}
+
 std::optional<GridReader::RomMap> GridReader::rom_map(Memory& rom, int group, int num) const {
     const Constants& c = d_.consts;
     uint32_t header = map_header(rom, group, num);

@@ -27,9 +27,15 @@ test-sanitize:
 	cmake --build build/native-sanitize
 	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 build/native-sanitize/tests/bridge_tests $(TEST_ARGS)
 
+# gba3d-data (native/tools): the bridge's map reading and ground fill, which the Python tools
+# run (tools/mapviewer/bridge.py) instead of keeping copies of them.
+data-tool:
+	cmake -S native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
+	cmake --build build/native --target gba3d-data
+
 # The tools' Python tests (height solver, ground classes, terrain styles, map viewer, the
 # generated characters). The height solver's need scipy.
-tools-test:
+tools-test: data-tool
 	cd tools/heights && python3 -m unittest discover -s . -q
 	cd tools/mapviewer && python3 -m unittest discover -s . -q
 	python3 -m unittest -q tools.blender.characters.test_generated
@@ -38,7 +44,7 @@ tools-test:
 # it differs from what is committed (bpee.json, heights_bpee.json, windows_bpee.json). The
 # height solver takes a minute or two and needs scipy.
 DECOMP ?= build/rom-src/pokeemerald
-check-data:
+check-data: data-tool
 	$(MAKE) -C $(DECOMP) pokeemerald.sym
 	mkdir -p build/check-data
 	python3 -I tools/gen_emerald_data.py $(DECOMP) $(DECOMP)/pokeemerald.sym -o build/check-data/bpee.json
@@ -120,10 +126,10 @@ desktop: desktop-client
 # OUTDOOR=1 keeps only outdoor ones (towns, cities, routes, ocean routes, underwater); 3D=1 also
 # renders them with the client's 3D view first (needs make client and make godot), skipping maps
 # whose renders are up to date (RERENDER=1 redoes them). JOBS=N limits how many maps run at once.
-maps:
+maps: data-tool
 	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) $(if $(OUTDOOR),--outdoor) $(if $(3D),--3d) $(if $(RERENDER),--rerender) $(if $(JOBS),--jobs $(JOBS)) --out build/maps
 
 clean:
 	rm -rf build/native build/native-sanitize build/check-data build/client build/web-client build/web build/desktop-client build/linux godot/bin
 
-.PHONY: all rom test test-sanitize tools-test check-data client-test lint check-fast check hooks client web-client web desktop-client desktop godot maps clean
+.PHONY: all rom test test-sanitize data-tool tools-test check-data client-test lint check-fast check hooks client web-client web desktop-client desktop godot maps clean

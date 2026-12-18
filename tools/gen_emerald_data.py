@@ -189,6 +189,7 @@ CONSTANTS = {
     "FLAG_SYS_PC_LANETTE": 0x860 + 0x4B,
     # include/global.fieldmap.h: struct MapHeader
     "MAPHEADER_REGION_MAP_SECTION": 0x14,
+    "MAPHEADER_MAP_TYPE": 0x17,
     # src/menu.c: the dialogue frame's tiles (DLG_WINDOW_BASE_TILE_NUM up to the standard
     # frame's STD_WINDOW_BASE_TILE_NUM), and where its top-left corner lies on BG0: window 0
     # (sStandardTextBox_WindowTemplates) is at tile (2, 15), and WindowFunc_DrawDialogueFrame

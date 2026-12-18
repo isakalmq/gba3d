@@ -56,12 +56,6 @@ bool write_file(const std::string& path, const std::vector<uint8_t>& bytes) {
 
 GameSession::GameSession() = default;
 
-std::string GameSession::game_code(emerald::Memory& rom) {
-    auto raw = rom.bytes(GameCodeAddress, 4);
-    rom.clear_error();
-    return std::string(raw.begin(), raw.end());
-}
-
 std::string GameSession::unsupported_game(const std::string& code) {
     std::string known;
     for (const auto& c : emerald::Game::codes()) known += (known.empty() ? "" : ", ") + c;
@@ -90,7 +84,7 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
     // Which game it is: the cartridge header's game code picks the game's files. Parsing
     // them is the only parsing that may throw (make test parses every game's), and it happens
     // here, at startup, rather than the first time a view needs a table.
-    std::string code = game_code(*core_);
+    std::string code = emerald::Game::code_in(*core_);
     game_ = emerald::Game::find(code);
     if (!game_) return close(unsupported_game(code));
     host_ = std::make_unique<emerald::Host>(*core_, game_->data);

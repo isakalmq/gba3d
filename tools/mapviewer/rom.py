@@ -1,7 +1,8 @@
-"""Static Emerald map access: reads maps straight out of a ROM image (no emulator),
-renders their graphics, and classifies tiles for walking. Data comes from
+"""Static Emerald map access, from a ROM image (no emulator): the maps as the bridge reads
+them (bridge.py runs its GridReader, so map loading exists once, in C++), their graphics
+rendered from the tilesets, and tiles classified for walking. Data comes from
 native/data/bpee.json (generated from the decomp), structs follow pokeemerald
-(struct MapHeader, MapLayout, Tileset)."""
+(struct Tileset)."""
 
 from __future__ import annotations
 
@@ -106,71 +107,47 @@ class StaticMap:
 
 
 class RomMaps:
+    """A ROM's maps. Which maps there are and what their headers, layouts and tilesets hold
+    come from the bridge (bridge.py runs its GridReader); this class adds what only the tools
+    need: walking classes and the tilesets' graphics."""
+
     def __init__(self, rom: bytes, data: GameData | None = None):
+        import bridge
+
         self.data = data or GameData()
         self.rom = Rom(rom)
-        code = bytes(self.rom.u8(self.data.sym["RomHeaderGameCode"] + i) for i in range(4)).decode("latin-1")
-        if code != self.data.game_code:
-            raise ValueError(f'not a {self.data.game_code} ROM (game code "{code}")')
-        self._attrs: dict[tuple[int, int], list[int]] = {}
+        read = bridge.maps(rom)
+        if read["game_code"] != self.data.game_code:
+            raise ValueError(f'not a {self.data.game_code} ROM (game code "{read["game_code"]}")')
+        self._maps = {(m["group"], m["num"]): m for m in read["maps"]}
+        self._attrs = {tuple(int(v, 16) for v in k.split(",")): v for k, v in read["attributes"].items()}
         self._tilesets: dict[int, "_Tileset | None"] = {}
-
-    def _header(self, group: int, num: int) -> int:
-        table = self.rom.u32(self.data.sym["gMapGroups"] + 4 * group)
-        if not self.rom.contains(table, 4):
-            return 0
-        h = self.rom.u32(table + 4 * num)
-        return h if self.rom.contains(h, 0x1C) else 0
 
     def list(self) -> list[tuple[int, int, str]]:
         """Every map the ROM has a header for, in group order."""
-        return [(g, n, name) for (g, n), name in sorted(self.data.maps.items()) if self._header(g, n)]
+        return [(g, n, m["name"]) for (g, n), m in sorted(self._maps.items())]
 
     def _attributes(self, primary: int, secondary: int) -> list[int]:
-        key = (primary, secondary)
-        if key not in self._attrs:
-            lut = [0] * 1024
-            for base, ts in ((0, primary), (METATILES_IN_PRIMARY, secondary)):
-                attrs = self.rom.u32(ts + 0x10) if ts else 0
-                if attrs:
-                    for i, v in enumerate(self.rom.u16s(attrs, METATILES_IN_PRIMARY)):
-                        lut[base + i] = v
-            self._attrs[key] = lut
-        return self._attrs[key]
+        return self._attrs.get((primary, secondary), [0] * 1024)
 
     def read(self, group: int, num: int) -> StaticMap | None:
-        r = self.rom
-        h = self._header(group, num)
-        if not h:
+        m = self._maps.get((group, num))
+        if m is None:
             return None
-        layout = r.u32(h)
-        if not r.contains(layout, 0x18):
-            return None
-        w, ht, data = r.u32(layout), r.u32(layout + 4), r.u32(layout + 0xC)
-        if not (0 < w <= 0x200 and 0 < ht <= 0x200) or not r.contains(data, w * ht * 2):
-            return None
-        primary, secondary = r.u32(layout + 0x10), r.u32(layout + 0x14)
-        lut = self._attributes(primary, secondary)
-        blocks = r.u16s(data, w * ht)
-        behaviors = [lut[b & METATILE_MASK] & 0xFF for b in blocks]
-        bp = r.u32(layout + 8)
-        border = r.u16s(bp, 4) if r.contains(bp, 8) else []
-        sec = r.u8(h + 0x14)
-        sections = self.data.map_sections
         return StaticMap(
             group,
             num,
-            self.data.maps.get((group, num), f"MAP_{group}_{num}"),
-            sections[sec] if sec < len(sections) else f"MAPSEC_{sec}",
-            r.u8(h + 0x17),
-            r.u16(h + 0x12),
-            w,
-            ht,
-            blocks,
-            behaviors,
-            primary,
-            secondary,
-            border,
+            m["name"],
+            m["section"],
+            m["map_type"],
+            m["layout_id"],
+            m["width"],
+            m["height"],
+            list(m["blocks"]),
+            list(m["behaviors"]),
+            m["primary"],
+            m["secondary"],
+            list(m["border"]),
         )
 
     def classify(self, m: StaticMap, x: int, y: int) -> int:

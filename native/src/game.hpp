@@ -10,6 +10,7 @@
 
 #include "data.hpp"
 #include "heights.hpp"
+#include "memory.hpp"
 #include "objects.hpp"
 #include "tiles.hpp"
 
@@ -33,6 +34,11 @@ public:
     static const Game& of(const Data& d);
     /// The game codes the library has files for.
     static std::vector<std::string> codes();
+
+    /// Where every GBA cartridge header keeps its 4-character game code.
+    static constexpr uint32_t CodeAddress = 0x080000AC;
+    /// The game code of a ROM (a cartridge image or a running core).
+    static std::string code_in(Memory& rom);
 
     Game(const Game&) = delete;
     Game& operator=(const Game&) = delete;

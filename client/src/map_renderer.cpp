@@ -79,7 +79,7 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
         return false;
     }
     rom_ = std::make_unique<RomImage>(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
-    std::string code = GameSession::game_code(*rom_);
+    std::string code = emerald::Game::code_in(*rom_);
     const emerald::Game* game = emerald::Game::find(code);
     if (!game) {
         UtilityFunctions::printerr(String::utf8(GameSession::unsupported_game(code).c_str()));
