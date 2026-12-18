@@ -20,6 +20,7 @@ namespace emerald {
 
 struct Colour {
     float r = 0, g = 0, b = 0;
+    bool operator==(const Colour&) const = default;
 };
 
 /// One look of cliffs and rock (tools/heights/styles_<game>.json; colours sampled from the

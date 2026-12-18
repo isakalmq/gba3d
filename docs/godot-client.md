@@ -90,6 +90,13 @@ water's styles and shoreline, every prop and scene with its transform (`Xform`, 
 only turns the plan into MultiMeshes, materials and textures. `make client-test` checks plans
 on hand-made grids.
 
+The game changes metatiles while a map is loaded (ash on Route 113, Pacifidlog's bridges,
+`setmetatile` in scripts), and each change bumps the grid's version, so the view rebuilds.
+It plans from the plan before (`plan_world`'s `previous`): when the terrain's input is the
+same, the plan shares the old terrain mesh and the view keeps its node, and the shoreline is
+copied when the water around it is the same. Those are most of a rebuild; what remains (props,
+boxes, textures) takes about 18 ms on Route 104, against about 450 ms for a whole rebuild.
+
 If the bridge can't go on (a read it can't make, say), its step returns the error
 (`FrameResult::error`; nothing in the bridge throws while the game runs) and `GameSession`
 stops stepping and keeps the last snapshot; the client then shows the GBA screen as it was

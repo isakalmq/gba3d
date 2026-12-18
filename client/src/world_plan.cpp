@@ -146,7 +146,8 @@ const WorldPlan::Batch* WorldPlan::batch(const std::string& name) const {
 
 // -- the plan -------------------------------------------------------------------------------
 
-WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& map_name, WorldOrigin origin) {
+WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& map_name, WorldOrigin origin,
+                     const WorldPlan* previous) {
     WorldPlan plan;
     const Data& d = game.data;
     const Heights& heights = game.heights;
@@ -348,15 +349,33 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     plan.ground_coverage[2 * i + 1] = byte(look.sand);
                 }
         }
-        plan.terrain_mesh = build_terrain(tin);
-        waterlines = plan.terrain_mesh.waterlines;
+        if (previous && previous->terrain_mesh && previous->terrain_input == tin) plan.terrain_mesh = previous->terrain_mesh;
+        else plan.terrain_mesh = std::make_shared<const TerrainMesh>(build_terrain(tin));
+        waterlines = plan.terrain_mesh->waterlines;
     }
 
     if (plan.water) {
-        Shoreline shore(grid, d.surfable, surfaces, waterlines);
-        plan.shore_width = shore.width;
-        plan.shore_height = shore.height;
-        plan.shore = std::move(shore.pixels);
+        auto& key = plan.shore_input;
+        for (int v : {grid.width, grid.height, grid.offset})
+            for (int b = 0; b < 4; b++) key.push_back(static_cast<uint8_t>(v >> (8 * b)));
+        key.reserve(key.size() + surfaces.size());
+        for (int y = 0; y < grid.height; y++)
+            for (int x = 0; x < grid.width; x++) {
+                auto surface = static_cast<uint8_t>(surfaces[static_cast<size_t>(y) * grid.width + x]);
+                bool water = d.surfable.contains(grid.behavior_at(x, y));
+                key.push_back(grid.defined(x, y) ? static_cast<uint8_t>(1 + (surface << 1 | water)) : 0);
+            }
+        // the waterlines come from the terrain mesh: the same mesh, the same lines
+        if (previous && previous->water && previous->shore_input == key && previous->terrain_mesh == plan.terrain_mesh) {
+            plan.shore_width = previous->shore_width;
+            plan.shore_height = previous->shore_height;
+            plan.shore = previous->shore;
+        } else {
+            Shoreline shore(grid, d.surfable, surfaces, waterlines);
+            plan.shore_width = shore.width;
+            plan.shore_height = shore.height;
+            plan.shore = std::move(shore.pixels);
+        }
     }
 
     plan.shaded = terrain && !heights.ground_classes.empty();

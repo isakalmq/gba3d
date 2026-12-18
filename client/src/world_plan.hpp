@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <map>
+#include <memory>
 #include <string>
 #include <utility>
 #include <vector>
@@ -94,7 +95,9 @@ struct WorldPlan {
     /// below; without, boxes (floor, wall, cliff).
     bool terrain = false;
     emerald::TerrainInput terrain_input;
-    emerald::TerrainMesh terrain_mesh;
+    /// Shared with the plan before it when its input is the same (plan_world's previous), so
+    /// a view can tell by the pointer that the terrain it built still stands.
+    std::shared_ptr<const emerald::TerrainMesh> terrain_mesh;
     /// Per quarter tile of the terrain (2 * width x 2 * height, row-major): the ground's colour
     /// (RGB) and its look (RG: meadow, sand), when the heights have ground classes.
     bool ground_textures = false;
@@ -108,6 +111,9 @@ struct WorldPlan {
     std::vector<uint8_t> water_styles;
     int shore_width = 0, shore_height = 0;
     std::vector<uint8_t> shore;
+    /// What the shoreline is drawn from besides the terrain's waterlines: the grid's size and
+    /// offset, then per cell whether it is defined, water and its surface.
+    std::vector<uint8_t> shore_input;
 
     const Batch* batch(const std::string& name) const;
 };
@@ -120,8 +126,11 @@ struct WorldOrigin {
 };
 
 /// The plan for `grid` (a map of `game`, named as its data names maps), seen from `origin`.
+/// With the plan built before it (`previous`: the same place before a metatile changed), the
+/// terrain mesh and the shoreline are taken over from it where their inputs didn't change:
+/// those are most of a plan's time.
 WorldPlan plan_world(const emerald::MapGrid& grid, const emerald::Game& game, const std::string& map_name,
-                     WorldOrigin origin = {});
+                     WorldOrigin origin = {}, const WorldPlan* previous = nullptr);
 
 /// Stable pseudo-random value in [0, 1) per tile and salt, so props don't reshuffle on rebuild.
 float tile_hash(int x, int y, int salt);

@@ -104,6 +104,8 @@ private:
     /// The live world: the bridge's widened grid of the map the game has loaded.
     void build_world(const emerald::MapGrid& grid);
     void rebuild(const emerald::MapGrid& grid, const std::string& map_name);
+    /// Frees the built world's nodes but `keep` (the terrain's, or none).
+    void clear_tiles(godot::Node* keep);
     /// The nodes of a plan (world_plan.hpp) of `grid`, under tiles_.
     void build(const struct WorldPlan& plan, const emerald::MapGrid& grid);
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount);
@@ -134,6 +136,10 @@ private:
     std::string heights_map_;
     /// How high the ground stands, from the last plan.
     GroundHeights ground_;
+    /// The plan built last (none in a room), and the node of its terrain mesh: a rebuild after
+    /// a metatile change plans from it and keeps the node when the mesh stayed the same.
+    std::optional<WorldPlan> plan_;
+    godot::Node* terrain_node_ = nullptr;
     /// Tiles (map coordinates) where people stand above the ground (ObjectType::stand_height)
     std::map<std::pair<int, int>, float> stand_heights_;
     std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given

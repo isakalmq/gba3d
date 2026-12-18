@@ -445,7 +445,6 @@ std::vector<float> WorldView3D::map_ground() const {
 void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     // the game the grid is from: its tables, heights and ground looks
     game_ = &Game::of(*grid.data);
-    for (int i = 0; i < tiles_->get_child_count(); i++) tiles_->get_child(i)->queue_free();
     stand_heights_.clear();
     // a modelled room replaces the tiles; around it is the dark of the indoor border
     auto room = load_room(map_name);
@@ -456,6 +455,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     indoors_ = room.has_value() || (!heights.maps.empty() && !solved);
     lighting_.set_room(sun_, env_.ptr(), indoors_);
     if (room) {
+        clear_tiles(nullptr);
         heights_map_.clear();
         ground_ = GroundHeights();
         env_->set_bg_color(Color(0, 0, 0));
@@ -463,11 +463,23 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         return;
     }
     env_->set_bg_color(Sky);
-    WorldPlan plan = plan_world(grid, *game_, map_name, {origin_.first, origin_.second, origin_height_});
+    WorldPlan plan = plan_world(grid, *game_, map_name, {origin_.first, origin_.second, origin_height_},
+                                plan_ ? &*plan_ : nullptr);
+    // the same terrain as before (a metatile changed that it doesn't draw): keep its node
+    bool keep = plan.terrain_mesh && plan_ && plan.terrain_mesh == plan_->terrain_mesh;
+    clear_tiles(keep ? terrain_node_ : nullptr);
     ground_ = plan.ground;
     heights_map_ = plan.ground.map();
     stand_heights_ = plan.stand_heights;
     build(plan, grid);
+    plan_ = std::move(plan);
+}
+
+void WorldView3D::clear_tiles(Node* keep) {
+    for (int i = 0; i < tiles_->get_child_count(); i++)
+        if (Node* child = tiles_->get_child(i); child != keep) child->queue_free();
+    terrain_node_ = keep;
+    if (!keep) plan_.reset();
 }
 
 void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
@@ -532,11 +544,14 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
                 material->set_shader_parameter("ground_size", Vector2(static_cast<float>(tin.width), static_cast<float>(tin.height)));
             }
         }
-        auto* mi = memnew(MeshInstance3D);
-        mi->set_name("terrain");
-        mi->set_mesh(terrain_mesh(plan.terrain_mesh));
-        mi->set_material_override(terrain_material_);
-        tiles_->add_child(mi);
+        if (!terrain_node_) {
+            auto* mi = memnew(MeshInstance3D);
+            mi->set_name("terrain");
+            mi->set_mesh(terrain_mesh(*plan.terrain_mesh));
+            mi->set_material_override(terrain_material_);
+            tiles_->add_child(mi);
+            terrain_node_ = mi;
+        }
     }
 
     if (plan.shaded) {

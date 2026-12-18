@@ -97,7 +97,7 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     const auto& tin = p.terrain_input;
     CHECK(tin.width == 20 + 2 * (gen3::MapOffset + gba3d::BorderMargin) + 1);
     CHECK(tin.height == 20 + 2 * (gen3::MapOffset + gba3d::BorderMargin));
-    CHECK(p.terrain_mesh.vertex_count() > 0);
+    CHECK(p.terrain_mesh->vertex_count() > 0);
     REQUIRE(p.ground_textures);
     CHECK(p.ground_rgb.size() == 3 * 4 * tin.tiles.size());
     CHECK(p.ground_coverage.size() == 2 * 4 * tin.tiles.size());
@@ -109,6 +109,48 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK(p.ground.at(g, 5, 5) == *solved * gba3d::HalfStep);
     // a map whose size isn't the solved layout's doesn't use them
     CHECK_FALSE(gba3d::plan_world(grid_of(21, 20), bpee(), "LITTLEROOT_TOWN").terrain);
+}
+
+TEST_CASE("a plan after a metatile change takes over what the change didn't touch") {
+    auto g = grid_of(20, 20);
+    WorldPlan first = gba3d::plan_world(g, bpee(), "LITTLEROOT_TOWN");
+    REQUIRE(first.terrain_mesh);
+    // nothing the terrain draws changed: the same mesh, not a copy
+    g.blocks[static_cast<size_t>(gen3::MapOffset + 3) * g.width + gen3::MapOffset + 3] = 2;
+    WorldPlan same = gba3d::plan_world(g, bpee(), "LITTLEROOT_TOWN", {}, &first);
+    CHECK(same.terrain_mesh == first.terrain_mesh);
+    // the tile turned to water: a new mesh, and the shoreline drawn for it
+    int water = *bpee().data.surfable.begin();
+    g.behaviors[static_cast<size_t>(gen3::MapOffset + 5) * g.width + gen3::MapOffset + 5] = static_cast<uint8_t>(water);
+    WorldPlan wet = gba3d::plan_world(g, bpee(), "LITTLEROOT_TOWN", {}, &same);
+    WorldPlan fresh = gba3d::plan_world(g, bpee(), "LITTLEROOT_TOWN");
+    CHECK(wet.terrain_mesh != same.terrain_mesh);
+    CHECK(wet.terrain_input == fresh.terrain_input);
+    CHECK(wet.terrain_mesh->positions == fresh.terrain_mesh->positions);
+    REQUIRE(wet.water);
+    CHECK(wet.shore == fresh.shore);
+    // and back on a tile next to it: the shoreline follows, though the mesh is new again
+    g.behaviors[static_cast<size_t>(gen3::MapOffset + 5) * g.width + gen3::MapOffset + 6] = static_cast<uint8_t>(water);
+    WorldPlan wider = gba3d::plan_world(g, bpee(), "LITTLEROOT_TOWN", {}, &wet);
+    CHECK(wider.shore == gba3d::plan_world(g, bpee(), "LITTLEROOT_TOWN").shore);
+    CHECK(wider.shore != wet.shore);
+}
+
+TEST_CASE("without terrain, the shoreline is kept only while the water stays") {
+    int water = *bpee().data.surfable.begin();
+    auto g = grid_of(10, 10, water);
+    for (int y = 0; y < g.height; y++)
+        for (int x = 0; x < g.width / 2; x++) g.behaviors[static_cast<size_t>(y) * g.width + x] = 0;
+    WorldPlan first = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    REQUIRE(first.water);
+    CHECK_FALSE(first.terrain_mesh);
+    g.blocks[0] = 7;   // not water's business
+    WorldPlan same = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP", {}, &first);
+    CHECK(same.shore == first.shore);
+    g.behaviors[static_cast<size_t>(gen3::MapOffset + 4) * g.width + g.width / 2] = 0;   // a rock in the sea
+    WorldPlan rock = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP", {}, &same);
+    CHECK(rock.shore != same.shore);
+    CHECK(rock.shore == gba3d::plan_world(g, bpee(), "NO_SUCH_MAP").shore);
 }
 
 TEST_CASE("contact shade is darkest under an object and fades out over its reach") {
