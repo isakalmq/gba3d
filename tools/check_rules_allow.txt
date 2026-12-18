@@ -1,0 +1,15 @@
+# Deliberate exceptions to tools/check_rules.py: `rule path  # why`, one per line.
+# Every entry is a reviewed decision. Remove an entry when its file stops needing it (the
+# check fails on entries that no longer match anything).
+
+# Loaders of the game data compiled into the bridge throw when that data is broken. That
+# can only happen in development, the tests load every file, and aborting is the right
+# outcome; nothing catches these.
+no-exceptions native/src/data.cpp     # bundled game data (bpee.json)
+no-exceptions native/src/heights.cpp  # bundled heights_<game>.json
+no-exceptions native/src/objects.cpp  # bundled objects data
+no-exceptions native/src/tiles.cpp    # bundled tiles_<game>.json
+
+# The 3D view reads the ROM through the emulator core to draw connected maps past the
+# game's buffer. Moving that into the bridge is in progress (PR 69); remove this then.
+views-dont-touch-emulator client/src/world_view_3d.cpp

@@ -8,6 +8,7 @@ builds.
 
 | Job | Runs on | Does |
 |---|---|---|
+| `lint` | PRs, main, tags | `tools/lint.sh` (as `make lint`): the AGENTS.md rules (`tools/check_rules.py`), ruff, and clang-format and clang-tidy on the lines and bridge files the PR or push changed. No ROM or build: it reports in about a minute |
 | `test` | PRs, main, tags | `make rom`, `make test` (every suite), `make desktop`, a smoke run (the exported game boots the `RunningShoes` savestate in the 3D view under Xvfb for 300 frames and must exit cleanly with a picture on screen), the ROM check, and `gba3d-linux-x86_64.tar.gz` as an artifact (7 days) |
 | `web` | PRs, main, tags | `make godot`, `make web`, the ROM check, and the export as an artifact: `gba3d-web` (kept 90 days) or, on a PR, `gba3d-web-preview` (30 days, exported with the "Web preview" preset) |
 | `pages` | main once it passes; a PR once its web build is done, and when it closes | puts the whole site together and deploys it (below), then comments the preview's link on the PR |

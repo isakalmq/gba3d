@@ -1,0 +1,16 @@
+# Python in tools/ and .github/ (make lint, CI). Formatting: ruff format.
+line-length = 120
+target-version = "py312"
+extend-exclude = ["build", "godot"]
+
+[lint]
+# pyflakes, the pycodestyle errors ruff checks by default, and bugbear
+select = ["E4", "E7", "E9", "F", "B"]
+# Left out on purpose:
+#   E731 (assigning a lambda), E741 (names like l), E702 (two statements on a line): the
+#     tools' style; the formatter decides layout
+#   B905 (zip without strict=): would flag every zip of equal-length lists
+#   B023 (closure over a loop variable): the tools call such closures inside the loop
+#   B007 (unused loop variable), B008 (call in a default), B019 (lru_cache on a method):
+#     harmless in one-shot scripts
+ignore = ["E731", "E741", "E702", "B905", "B023", "B007", "B008", "B019"]

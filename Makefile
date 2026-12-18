@@ -24,6 +24,24 @@ client-test:
 	cmake --build build/client-tests
 	build/client-tests/client_tests $(TEST_ARGS)
 
+# The checks to run before every push (AGENTS.md). `make lint` needs no build or ROM and takes
+# seconds: the AGENTS.md rules (tools/check_rules.py), ruff, and clang-format and clang-tidy on
+# what changed since origin/main (tools/lint.sh). `make check-fast` adds the bridge tests that
+# need no ROM; `make check` runs every test as well (the real-ROM ones need `make rom`).
+# `make hooks` makes git run `make lint` before each push (tools/setup_cloud.sh does it).
+lint:
+	tools/lint.sh
+
+check-fast: lint
+	cmake -S native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
+	cmake --build build/native
+	build/native/tests/bridge_tests -tse=rom
+
+check: lint test client-test
+
+hooks:
+	git config core.hooksPath tools/git-hooks
+
 # The client (GDExtension, client/) into godot/bin; it links the bridge in directly. The
 # first build fetches and builds godot-cpp, which takes a few minutes.
 client:
@@ -78,4 +96,4 @@ maps:
 clean:
 	rm -rf build/native build/client build/web-client build/web build/desktop-client build/linux godot/bin
 
-.PHONY: all rom test client-test client web-client web desktop-client desktop godot maps clean
+.PHONY: all rom test client-test lint check-fast check hooks client web-client web desktop-client desktop godot maps clean

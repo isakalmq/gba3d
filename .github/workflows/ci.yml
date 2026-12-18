@@ -23,6 +23,36 @@ permissions:
   contents: read
 
 jobs:
+  # The fast checks (tools/lint.sh, the same as `make lint` and the pre-push hook): the
+  # AGENTS.md rules, ruff, and clang-format and clang-tidy on what this PR or push changed.
+  # No ROM and no build, so it reports in about a minute, beside the longer jobs.
+  lint:
+    name: Lint
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install the linters
+        run: |
+          eval "$(grep -E '^(CLANG_VERSION|RUFF_VERSION)=' tools/setup_cloud.sh)"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            clang-format-$CLANG_VERSION clang-tidy-$CLANG_VERSION cmake ninja-build libmgba-dev
+          pipx install "ruff==$RUFF_VERSION"
+
+      # A PR is compared with its base; a push with the commit before it (with its parent when
+      # that is unknown, as for a tag).
+      - name: Lint
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="$(git rev-parse HEAD^)"; fi
+          tools/lint.sh "$(git merge-base "$BASE" HEAD)"
+
   test:
     name: Tests and the desktop build
     if: github.event.action != 'closed'

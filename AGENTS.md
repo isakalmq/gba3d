@@ -23,7 +23,30 @@ make godot GODOT=godot         # import assets and register the extension; rerun
 godot --path godot -- --rom build/emerald.gba --save emerald.sav
 make test                      # the bridge tests (build/native/tests/bridge_tests); TEST_ARGS= passes doctest options
 make client-test               # the client's tests that need no Godot (client/tests: Presentation, text icons)
+make lint                      # seconds, no build: AGENTS.md rules, ruff, clang-format/clang-tidy on what changed
+make check-fast                # lint + the bridge tests that need no ROM (about 15 s)
+make check                     # lint + every test (needs make rom)
 ```
+
+**Before every push, run `make check`** (or at least `make check-fast`) and fix what it reports.
+The pre-push hook (`tools/git-hooks`, installed by `make hooks` and `tools/setup_cloud.sh`) runs
+`make lint`, and CI's Lint job runs the same script, so a lint failure there is one you could
+have caught locally. Each failure says which rule it is and how to fix it.
+
+- `tools/check_rules.py` checks the rules below that a script can check (`--list` explains
+  each). A deliberate exception goes in `tools/check_rules_allow.txt` with the reason, never as
+  a comment in the source. When you add a rule here that can be checked by reading files, add
+  it to the checker too.
+- Formatting is `.clang-format` (clang-format 18) and `ruff.toml`; only the lines you change are
+  checked. `git clang-format -f origin/main` formats them. Don't reformat code you aren't
+  changing: it hides the real change and conflicts with other branches.
+- `.clang-tidy` lists the bug-finding checks the lint runs on changed bridge files. Fix the
+  code rather than silencing a finding; if a check is wrong for this project, turn it off
+  in `.clang-tidy` with a comment saying why.
+- **Review your own diff before opening a PR**: run a code review on it (the `/code-review`
+  skill, or read it cold as a reviewer would) and fix what it finds. Check especially that
+  tests take their expected values from the decomp, not from the bridge's output, and that
+  no game-specific fact went into general code.
 
 In a fresh cloud container, `tools/setup_cloud.sh --build` installs all of this (Godot, Blender,
 Emscripten in `/opt/emsdk`, the ROM toolchain, ffmpeg, Xvfb) and builds the ROM and client;
