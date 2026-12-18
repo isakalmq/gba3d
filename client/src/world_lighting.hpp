@@ -29,18 +29,4 @@ private:
     std::map<Surface, godot::Ref<godot::Material>> materials_;
 };
 
-/// One filtered channel for the ground under stationary objects. Bake at map
-/// rebuild so the shade follows slopes and needs no per-tree draw calls.
-class GroundShade {
-public:
-    GroundShade(int x, int z, int width, int depth);
-    /// A rounded footprint in tile units. Zero half extents make a circular patch.
-    void stamp(godot::Vector3 centre, float half_x, float half_z, float reach);
-    godot::Ref<godot::ImageTexture> texture() const;
-
-private:
-    int x_, z_, width_, depth_;
-    godot::PackedByteArray shade_;
-};
-
 }  // namespace gba3d

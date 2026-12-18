@@ -24,6 +24,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/presentation.*   shared visual state: interpolated positions between tiles
   src/map_view_2d.*    the simple 2D view (also used as the minimap)
   src/world_view_3d.*  the optional 3D layer (WorldView3D: Godot has a World3D of its own)
+  src/world_plan.*     what the 3D layer builds for a map, without Godot (tested in client/tests)
   src/world_lighting.*  daylight, rooms, painted materials and contact shadows
   src/map_renderer.*   renders maps offline with WorldView3D for the map viewer (--render-maps)
   src/character_model.*  an animated character (Idle / Walk / Run): the player and NPCs
@@ -80,6 +81,14 @@ Whether the player's step is a run comes from the snapshot's `PlayerInfo::runnin
 `PLAYER_AVATAR_FLAG_DASH`), not from B being held: the game walks where running isn't
 allowed, indoors for one.
 Any new view, such as real 3D models, reads the same tracks, so all views always agree.
+
+`WorldView3D` builds a map in two steps. `plan_world` (`world_plan.hpp`, no Godot) works out
+everything from the grid and the game's files: which tiles are level ground, terrain or
+water, the terrain's input and mesh, the ground's colours and looks per quarter tile, the
+water's styles and shoreline, every prop and scene with its transform (`Xform`, as Godot's
+`Transform3D`), the contact shade and where people stand higher. `WorldView3D::build` then
+only turns the plan into MultiMeshes, materials and textures. `make client-test` checks plans
+on hand-made grids.
 
 If the bridge can't go on (a read it can't make, say), its step returns the error
 (`FrameResult::error`; nothing in the bridge throws while the game runs) and `GameSession`
