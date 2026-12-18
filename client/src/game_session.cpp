@@ -145,8 +145,10 @@ void GameSession::_physics_process(double) {
         }
         stepped_ = true;
         presentation_.update(*r.snapshot);
-        for (const auto& e : r.events)
-            if (e.kind != "player_step") add_event(intents::describe(e));
+        // only the HUD shows them, so only describe them while it's shown
+        if (debug_overlays)
+            for (const auto& e : r.events)
+                if (e.kind != emerald::EventKind::PlayerStep) add_event(intents::describe(e));
     }
     audio.pump(speed == 1);
 }

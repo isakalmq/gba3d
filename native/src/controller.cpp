@@ -72,12 +72,6 @@ bool allowed(IntentKind k, Mode m) {
     }
 }
 
-std::string lower_mode(Mode m) {
-    std::string s = mode_name(m);
-    for (auto& c : s) c = static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
-    return s;
-}
-
 struct Outcome {
     IntentStatus status;
     std::string reason;
@@ -86,11 +80,12 @@ struct Outcome {
 std::optional<Outcome> on_mode_left(const Intent& it, const Snapshot& snap) {
     bool started = snap.mode == Mode::Script || snap.mode == Mode::Screen || snap.mode == Mode::Transition;
     if (it.kind == IntentKind::Interact && it.pressed && started)
-        return Outcome{IntentStatus::Done, "started:" + lower_mode(snap.mode)};
+        return Outcome{IntentStatus::Done, "started:" + std::string(mode_name(snap.mode))};
     if ((it.kind == IntentKind::AdvanceText || it.kind == IntentKind::Choose) && it.pressed)
-        return Outcome{IntentStatus::Done, "closed:" + lower_mode(snap.mode)};
+        return Outcome{IntentStatus::Done, "closed:" + std::string(mode_name(snap.mode))};
     if (snap.mode == Mode::Transition && it.frames_run < 2) return std::nullopt;   // let it settle for a frame
-    return Outcome{IntentStatus::Aborted, snap.mode == Mode::Screen ? "screen:" + snap.screen : lower_mode(snap.mode)};
+    return Outcome{IntentStatus::Aborted,
+                   snap.mode == Mode::Screen ? "screen:" + snap.screen : std::string(mode_name(snap.mode))};
 }
 
 /// One frame pressed, then one frame released, so the game sees a new press.

@@ -17,7 +17,7 @@ snaps to the GBA.
 | client → GBA | **Intents**: actions the client wants carried out | `Face(dir)`, `Interact(localId)` / `InteractAt(x, y)`, `AdvanceText()`, `Choose(i)`, `Press(buttons)` |
 | GBA → client | **Snapshot**: what is true now | map, player, 16 NPCs, mode, text, menu, battle cursors, whether the map is loaded, the screen fade, plus each intent's status |
 
-Events (`map_changed`, `text_opened`, `battle_started`, …) aren't sent. They're
+Events (`EventKind`: `map_changed`, `text_opened`, `battle_started`, … as `event_name` writes them) aren't sent. They're
 derived by comparing consecutive snapshots (`native/src/events.cpp`), so none can be lost
 or arrive out of order.
 
@@ -183,7 +183,7 @@ window slides up from the bottom (step 3), prints "………………" and a pag
 (`sText_PokenavCallEllipsis`, step 4), then the caller's message from `gStringVar4` (step 5),
 waits for A or B and slides away. Both texts print in the call's own window (`tWindowId`,
 data[2]), so the bridge reads them through that window's text printer. Through steps 3-5
-`Snapshot::text` is the call, with `kind` "call" (otherwise "message"), and the mode is `SCRIPT`,
+`Snapshot::text` is the call, with `kind` `TextKind::Call` (otherwise `Message`), and the mode is `SCRIPT`,
 so `advance_text` works on it.
 
 `Snapshot::window_frame` is the window frame the player chose in the options (0-based; in
@@ -232,8 +232,9 @@ the game's.
 
 ## Menus
 
-`Snapshot::menu` is the open menu: its `kind` (`yesno`, `multichoice`, `start`, or one of the
-game's own menus: `pc_storage`, `player_pc`, `item_storage`), the cursor and its range, and
+`Snapshot::menu` is the open menu: its `kind` (`MenuKind::YesNo`, `Multichoice`, `Start`, the
+menus every Pokémon game has, or `Game`, one of the game's own menus, which `id` names:
+`pc_storage`, `player_pc`, `item_storage`), the cursor and its range, and
 `Items`, the options' labels where the bridge knows them. Yes/no labels come from the data
 (`gText_YesNo`).
 

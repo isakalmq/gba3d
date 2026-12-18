@@ -151,7 +151,7 @@ std::optional<TextInfo> read_match_call(Memory& mem, const Data& d) {
             ? read_printer_text(mem, d, d.symbols.gStringVar4, d.sizes.gStringVar4, window)
             : read_printer_text(mem, d, d.symbols.sText_PokenavCallEllipsis, d.sizes.sText_PokenavCallEllipsis, window);
     if (t) {
-        t->kind = "call";
+        t->kind = TextKind::Call;
         if (step == SlideIn) t->shown.clear();   // readied, not printed yet
     }
     return t;
@@ -169,7 +169,7 @@ MenuInfo read_start_menu(Memory& mem, const Data& d, uint32_t sb2) {
     int n = std::min<int>(mem.u8(d.symbols.sNumStartMenuActions), 9);
     auto actions = mem.bytes(d.symbols.sCurrentStartMenuActions, n);
     std::string name = in_wram(sb2) ? decode(mem, d, sb2 + d.consts.SAVEBLOCK2_PLAYER_NAME, 8) : "";
-    MenuInfo m{"start", mem.u8(d.symbols.sStartMenuCursorPos), 0, std::max(0, n - 1), {}};
+    MenuInfo m{MenuKind::Start, {}, mem.u8(d.symbols.sStartMenuCursorPos), 0, std::max(0, n - 1), {}};
     for (uint8_t a : actions)
         m.items.push_back(a < d.start_menu_actions.size() ? replace_all(d.start_menu_actions[a], "{PLAYER}", name)
                                                           : "#" + std::to_string(a));
@@ -415,10 +415,11 @@ std::optional<Fly> read_fly(Memory& mem, const Data& d) {
     return f;
 }
 
-MenuInfo read_menu(Memory& mem, const Data& d, const char* kind, bool yes_no_items) {
+MenuInfo read_menu(Memory& mem, const Data& d, MenuKind kind, bool yes_no_items, std::string id = {}) {
     // cursorPos, minCursorPos, maxCursorPos: s8 each
     uint32_t m = d.symbols.sMenu + static_cast<uint32_t>(d.consts.MENU_CURSOR_POS);
     MenuInfo info{kind,
+                  std::move(id),
                   static_cast<int8_t>(mem.u8(m)),
                   static_cast<int8_t>(mem.u8(m + 1)),
                   static_cast<int8_t>(mem.u8(m + 2)),
@@ -487,7 +488,7 @@ void read_window(Memory& mem, const Data& d, int window_id, MenuInfo& m) {
 /// the question (EventScript_PCMainMenu's gText_WhichPCShouldBeAccessed) instead.
 MenuInfo read_multichoice(Memory& mem, const Data& d, uint32_t sb1, std::string& message) {
     uint32_t task = d.symbols.Task_HandleMultichoiceInput;
-    MenuInfo m = read_menu(mem, d, "multichoice", false);
+    MenuInfo m = read_menu(mem, d, MenuKind::Multichoice, false);
     int id = task_data(mem, d, task, 7).value_or(-1);
     if (id == d.consts.MULTI_PC) {
         uint32_t names = d.symbols.sPCNameStrings;   // SOMEONE'S, LANETTE'S, {PLAYER}'s, LOG OFF
@@ -519,7 +520,7 @@ std::optional<std::pair<MenuInfo, std::string>> read_pc_storage_menu(Memory& mem
     constexpr int Stride = 8;   // a label's address and a description's
     const int Options = static_cast<int>(d.sizes.sMainMenuTexts) / Stride;
     uint32_t texts = d.symbols.sMainMenuTexts;
-    MenuInfo m = read_menu(mem, d, "pc_storage", false);
+    MenuInfo m = read_menu(mem, d, MenuKind::Game, false, "pc_storage");
     m.items = menu_labels(mem, d, texts, Options, 0, Stride);
     read_window(mem, d, task_data(mem, d, task, 15).value_or(-1), m);
     int option = std::clamp(m.cursor, 0, Options - 1);
@@ -540,7 +541,7 @@ std::optional<std::pair<MenuInfo, std::string>> read_pc_storage_menu(Memory& mem
 std::optional<std::pair<MenuInfo, std::string>> read_player_pc_menu(Memory& mem, const Data& d) {
     uint32_t top = d.symbols.PlayerPCProcessMenuInput, storage = d.symbols.ItemStorageMenuProcessInput;
     if (auto window = task_data(mem, d, top, 4)) {
-        MenuInfo m = read_menu(mem, d, "player_pc", false);
+        MenuInfo m = read_menu(mem, d, MenuKind::Game, false, "player_pc");
         m.items = menu_labels(mem, d, d.symbols.sPlayerPCMenuActions, mem.u8(d.symbols.sTopMenuNumOptions),
                               mem.u32(d.symbols.sTopMenuOptionOrder));
         read_window(mem, d, *window, m);
@@ -549,7 +550,7 @@ std::optional<std::pair<MenuInfo, std::string>> read_player_pc_menu(Memory& mem,
     if (auto window = task_data(mem, d, storage, 4)) {
         uint32_t actions = d.symbols.sItemStorage_MenuActions;
         int count = static_cast<int>(d.sizes.sItemStorage_MenuActions) / d.consts.MENU_ACTION_SIZE;
-        MenuInfo m = read_menu(mem, d, "item_storage", false);
+        MenuInfo m = read_menu(mem, d, MenuKind::Game, false, "item_storage");
         m.items = menu_labels(mem, d, actions, count);
         read_window(mem, d, *window, m);
         int option = std::clamp(m.cursor, 0, count - 1);
@@ -564,12 +565,24 @@ std::optional<std::pair<MenuInfo, std::string>> read_player_pc_menu(Memory& mem,
 
 const char* mode_name(Mode m) {
     switch (m) {
-        case Mode::Overworld: return "Overworld";
-        case Mode::Script: return "Script";
-        case Mode::Menu: return "Menu";
-        case Mode::Direct: return "Direct";
-        case Mode::Screen: return "Screen";
-        case Mode::Transition: return "Transition";
+        case Mode::Overworld: return "overworld";
+        case Mode::Script: return "script";
+        case Mode::Menu: return "menu";
+        case Mode::Direct: return "direct";
+        case Mode::Screen: return "screen";
+        case Mode::Transition: return "transition";
+    }
+    return "?";
+}
+
+const char* text_kind_name(TextKind k) { return k == TextKind::Call ? "call" : "message"; }
+
+std::string menu_name(const MenuInfo& m) {
+    switch (m.kind) {
+        case MenuKind::YesNo: return "yesno";
+        case MenuKind::Multichoice: return "multichoice";
+        case MenuKind::Start: return "start";
+        case MenuKind::Game: return m.id;
     }
     return "?";
 }
@@ -689,7 +702,7 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
     if (in_overworld) s.map_popup = read_map_popup(mem, d, prev);
     if (in_overworld) s.fly = read_fly(mem, d);
     if (in_overworld) s.field_move_banner = read_field_move_banner(mem, d);
-    if (has_task(d.symbols.Task_HandleYesNoInput)) s.menu = read_menu(mem, d, "yesno", true);
+    if (has_task(d.symbols.Task_HandleYesNoInput)) s.menu = read_menu(mem, d, MenuKind::YesNo, true);
     if (has_task(d.symbols.Task_HandleMultichoiceInput)) {
         std::string message;
         s.menu = read_multichoice(mem, d, sb1, message);
@@ -739,7 +752,8 @@ Snapshot read_snapshot(Memory& mem, const Data& d, uint32_t frame, const Snapsho
         s.menu = read_start_menu(mem, d, wram ? mem.u32(d.symbols.gSaveBlock2Ptr) : 0);
     if (save_dialog &&
         (save_step == d.symbols.SaveConfirmInputCallback || save_step == d.symbols.SaveOverwriteInputCallback))
-        s.menu = read_menu(mem, d, "yesno", true);   // DisplayYesNoMenuDefaultYes / WithDefault: no task of its own
+        s.menu =
+            read_menu(mem, d, MenuKind::YesNo, true); // DisplayYesNoMenuDefaultYes / WithDefault: no task of its own
     if (save_dialog && wram && in_wram(sb2)) s.save_info = read_save_info(mem, d, sb1, sb2);
     if (cb2 == d.symbols.BattleMainCB2)
         s.battle = BattleInfo{mem.u32(d.symbols.gBattleTypeFlags), mem.u8(d.symbols.gBattleOutcome),
@@ -823,11 +837,11 @@ Json to_json(const PlayerInfo& p) {
             {"gender", p.gender},
             {"running", p.running}};
 }
-}  // namespace
+} // namespace
 
 std::string snapshot_json(const Snapshot& s) {
     Json j = {{"frame", s.frame},
-              {"mode", static_cast<int>(s.mode)},
+              {"mode", mode_name(s.mode)},
               {"screen", s.screen},
               {"mapGroup", s.map_group},
               {"mapNum", s.map_num},
@@ -847,11 +861,11 @@ std::string snapshot_json(const Snapshot& s) {
                               {"shown", s.text->shown},
                               {"printing", s.text->printing},
                               {"waiting", s.text->waiting},
-                              {"kind", s.text->kind}}
+                              {"kind", text_kind_name(s.text->kind)}}
                        : Json(nullptr);
-    j["menu"] = s.menu ? Json{{"kind", s.menu->kind}, {"cursor", s.menu->cursor}, {"min", s.menu->min},
-                              {"max", s.menu->max},   {"items", s.menu->items},   {"left", s.menu->left},
-                              {"top", s.menu->top},   {"width", s.menu->width},   {"height", s.menu->height}}
+    j["menu"] = s.menu ? Json{{"kind", menu_name(*s.menu)}, {"cursor", s.menu->cursor}, {"min", s.menu->min},
+                              {"max", s.menu->max},         {"items", s.menu->items},   {"left", s.menu->left},
+                              {"top", s.menu->top},         {"width", s.menu->width},   {"height", s.menu->height}}
                        : Json(nullptr);
     j["battle"] = s.battle ? Json{{"typeFlags", s.battle->type_flags},
                                   {"outcome", s.battle->outcome},
@@ -876,7 +890,7 @@ std::string snapshot_json(const Snapshot& s) {
     j["fly"] = s.fly ? Json{{"phase", s.fly->phase},  {"step", s.fly->step},    {"bird", s.fly->bird},
                             {"birdX", s.fly->bird_x}, {"birdY", s.fly->bird_y}, {"rider", s.fly->rider}}
                      : Json(nullptr);
-    return j.dump(-1, ' ', false, Json::error_handler_t::replace);   // never throws on bad UTF-8
+    return j.dump(-1, ' ', false, Json::error_handler_t::replace); // never throws on bad UTF-8
 }
 
-}  // namespace emerald
+} // namespace emerald

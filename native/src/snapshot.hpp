@@ -25,6 +25,7 @@ enum class Mode : int {
     Transition,  // warps, fades, map loads: nothing accepted, wait
 };
 
+/// The mode's name in JSON, events and logs: "overworld", "script"...
 const char* mode_name(Mode m);
 
 struct ObjectInfo {
@@ -57,12 +58,15 @@ struct PlayerInfo {
 /// A field message: `full` is the whole message, `shown` what the game has printed of it so
 /// far (pages separated by a blank line, scrolled lines by a newline). `waiting`: the printer
 /// stopped for A/B at a page or scroll prompt.
+/// Which window the game shows a field message in: the field's message box, or a phone call
+/// over the field (in Emerald the PokéNav's Match Call window).
+enum class TextKind : int { Message, Call };
+const char* text_kind_name(TextKind k);   // "message", "call"
+
 struct TextInfo {
     std::string full, shown;
     bool printing = false, waiting = false;
-    /// Which window the game shows it in: "message", the field's message box, or "call", a
-    /// phone call over the field (in Emerald the PokéNav's Match Call window).
-    std::string kind = "message";
+    TextKind kind = TextKind::Message;
 
     /// What the message box holds now: the last `lines` lines of the page being printed. Gen 3
     /// field message boxes hold two lines; a scroll prompt pushes the top one out. While
@@ -71,16 +75,23 @@ struct TextInfo {
     static std::string text_box(const std::string& shown, bool waiting, int lines);
 };
 
-/// An open menu: kind is "yesno", "multichoice", "start", or a menu of the game's own (in
-/// Emerald "pc_storage", "player_pc", "item_storage"); the cursor runs from min to max. Items are
-/// the options' labels where the bridge knows them. Where the game drew the menu's window, its
-/// inside in 8-pixel tiles of the 30x20 screen (left and top are -1 where unknown).
+/// The kinds of menu every Pokémon game has, and the game's own menus (Game: which one is
+/// MenuInfo::id).
+enum class MenuKind : int { YesNo, Multichoice, Start, Game };
+
+/// An open menu: its kind, and for a menu of the game's own its id (in Emerald "pc_storage",
+/// "player_pc", "item_storage"); the cursor runs from min to max. Items are the options' labels
+/// where the bridge knows them. Where the game drew the menu's window, its inside in 8-pixel
+/// tiles of the 30x20 screen (left and top are -1 where unknown).
 struct MenuInfo {
-    std::string kind;
+    MenuKind kind = MenuKind::Multichoice;
+    std::string id;
     int cursor = 0, min = 0, max = 0;
     std::vector<std::string> items;
     int left = -1, top = -1, width = 0, height = 0;
 };
+/// The menu's name in JSON and events: "yesno", "multichoice", "start", or a game menu's id.
+std::string menu_name(const MenuInfo& m);
 
 struct SaveInfoRow {
     std::string label, value;
