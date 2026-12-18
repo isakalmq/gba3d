@@ -41,7 +41,21 @@ struct TerrainStyle {
 struct GroundClass {
     std::string name;
     Colour colour;
+    bool fill_last = false;   // only fills ground the others can't reach (water: a tree by a pond stands on the grass)
+    bool unknown = false;     // not ground ("covered", "none"): filled in like a quarter with no class
 };
+
+/// Fill in unknown ground: `cells` is a w x h grid (row-major) of ground classes, indices
+/// into `classes`, -1 (or a class marked unknown) where the ground isn't known, such as past
+/// a map's edge where no map is connected. Like tools/heights/grounds.py's resolve(): in
+/// rings outward from the known cells, each takes the commonest class among its four
+/// neighbours (ties to the class whose name sorts first), the fill_last classes only where
+/// the others can't reach. Cells with no known ground anywhere stay -1.
+void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes);
+
+/// What MapHeights::rocks says of a tile, as bits: part of a rock standing in the sea, and
+/// the sides where it meets another such rock that the game draws apart from it.
+enum RockBits : uint8_t { RockEdgeN = 1, RockEdgeE = 2, RockEdgeS = 4, RockEdgeW = 8, RockEdges = 15, RockInSea = 16 };
 
 struct MapHeights {
     struct Connection {
@@ -54,6 +68,10 @@ struct MapHeights {
     std::vector<uint8_t> heights;    // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
     std::vector<uint8_t> styles;     // row-major, an index into Heights::styles
     std::vector<uint8_t> ground;     // row-major, an index into ground_colours
+    /// Row-major, bits of RockBits for each tile of a rock standing in the sea (the game gives
+    /// some of its pieces water's behaviour; it is rock all the same). Empty on a map with none.
+    std::vector<uint8_t> rocks;
+    std::vector<uint8_t> rock_water;   // measured water plane, in local half-steps
     /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a
     /// tree's or a flower's tile takes the ground's around it).
     std::vector<Colour> ground_colours;
@@ -68,6 +86,7 @@ struct MapHeights {
     int at(int x, int y) const { return heights[static_cast<size_t>(y) * width + x]; }
     int style(int x, int y) const { return styles[static_cast<size_t>(y) * width + x]; }
     int ground_colour(int x, int y) const { return ground[static_cast<size_t>(y) * width + x]; }
+    int rock(int x, int y) const { return rocks.empty() ? 0 : rocks[static_cast<size_t>(y) * width + x]; }
     /// Quarter (qx, qy)'s ground class, in quarter coordinates (0 .. 2 * width - 1).
     int ground_class(int qx, int qy) const { return ground_classes[static_cast<size_t>(qy) * 2 * width + qx]; }
 };
@@ -86,14 +105,18 @@ public:
     const MapHeights* map(const std::string& name) const;
 
     /// The height of tile (x, y), in map coordinates of `map` and in its scale. Past the
-    /// map's edge it reads the map connected on that side, as far as that map reaches (the
-    /// game copies its edge into the map buffer, G::MapOffset tiles deep), shifted into this
-    /// map's scale: each map has its own, and only neighbours agree (so it can be below 0). Nothing for a map without heights, or
-    /// a tile no map covers (the corners past two edges, or beyond a side without a
-    /// connection).
+    /// map's edge it reads the map connected on that side, and past that one the map
+    /// connected to it (the 3D view draws further than the game's map buffer reaches,
+    /// GridReader::widen), shifted into this map's scale: each map has its own, and only
+    /// neighbours agree (so it can be below 0). Nothing for a map without heights, or a tile
+    /// no map covers (beyond a side without a connection).
     std::optional<int> at(const std::string& map, int x, int y) const;
     /// The terrain style of tile (x, y) (an index into styles), found the same way.
     std::optional<int> style_at(const std::string& map, int x, int y) const;
+    /// Tile (x, y)'s bits of RockBits, found the same way; 0 where no map covers it.
+    int rock_at(const std::string& map, int x, int y) const;
+    /// Water under a formation, shifted into the requesting map's height scale.
+    std::optional<int> rock_water_at(const std::string& map, int x, int y) const;
     /// The ground colour of tile (x, y), found the same way.
     std::optional<Colour> ground_at(const std::string& map, int x, int y) const;
     /// The ground class (an index into ground_classes) of quarter (qx, qy), in quarter
@@ -108,6 +131,7 @@ private:
         int x, y, shift;
     };
     std::optional<Resolved> resolve(const std::string& map, int x, int y) const;
+    std::optional<Resolved> resolve(const MapHeights& map, int x, int y, int hops) const;
 };
 
 }  // namespace emerald

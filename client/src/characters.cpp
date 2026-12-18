@@ -84,10 +84,15 @@ const CharacterLook* CharacterLooks::for_gfx(const std::string& gfx) const {
     return it != by_gfx_.end() ? &it->second : nullptr;
 }
 
-const CharacterLook* CharacterLooks::for_player(int gender) const {
-    if (player_.empty()) return nullptr;
+std::string CharacterLooks::player_gfx(int gender) const {
+    if (player_.empty()) return "";
     size_t i = gender >= 0 && static_cast<size_t>(gender) < player_.size() ? static_cast<size_t>(gender) : 0;
-    return for_gfx(player_[i]);
+    return player_[i];
+}
+
+const CharacterLook* CharacterLooks::for_player(int gender) const {
+    std::string gfx = player_gfx(gender);
+    return gfx.empty() ? nullptr : for_gfx(gfx);
 }
 
 }  // namespace gba3d

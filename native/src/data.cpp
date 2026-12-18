@@ -37,7 +37,9 @@ Data Data::parse(std::string_view text) {
         if (dot == std::string::npos) throw std::runtime_error("bad map key " + key);
         d.maps[{std::stoi(key.substr(0, dot)), std::stoi(key.substr(dot + 1))}] = v.get<std::string>();
     }
-    for (auto& [key, v] : root.at("charmap").items()) d.charmap[std::stoi(key, nullptr, 16)] = v.get<std::string>();
+    for (auto& [key, v] : root.at("charmap").items()) d.charset.chars[std::stoi(key, nullptr, 16)] = v.get<std::string>();
+    for (auto& [key, v] : root.at("keypad_icons").items())
+        d.charset.keypad_icons[std::stoi(key, nullptr, 16)] = v.get<std::string>();
     for (auto& v : root.at("start_menu_actions")) d.start_menu_actions.push_back(v.get<std::string>());
     for (auto& v : root.at("start_menu_callbacks")) d.start_menu_callbacks.insert(d.symbol(v.get<std::string>()));
     for (auto& v : root.at("yes_no")) d.yes_no.push_back(v.get<std::string>());
@@ -57,7 +59,7 @@ Data Data::parse(std::string_view text) {
         if (auto it = map.find(name); it != map.end()) field = it->second;
         else missing += std::string(missing.empty() ? "" : ", ") + kind + " " + name;
     };
-#define EMERALD_RESOLVE(name) need(d.sym, #name, d.symbols.name, "symbol");
+#define EMERALD_RESOLVE(name) need(d.sym, #name, d.symbols.name, "symbol"); d.sizes.name = d.sym_sizes[#name];
     EMERALD_SYMBOLS(EMERALD_RESOLVE)
 #undef EMERALD_RESOLVE
 #define EMERALD_RESOLVE(name) need(d.constants, #name, d.consts.name, "constant");
@@ -94,8 +96,8 @@ int Data::behavior(const std::string& name) const {
 }
 
 std::optional<std::string> Data::char_of(int code) const {
-    auto it = charmap.find(code);
-    if (it == charmap.end()) return std::nullopt;
+    auto it = charset.chars.find(code);
+    if (it == charset.chars.end()) return std::nullopt;
     return it->second;
 }
 

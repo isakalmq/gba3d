@@ -1,5 +1,5 @@
 {
- "_doc": "The object types the 3D view knows, for any game: what stands on a map (a tree, a sign, a Pokémon Center) and the model that dresses it. A game's mapping (objects_<game>.json) says which metatiles draw which type. A type without a model is drawn as a crossed-out crate the size of its footprint until it gets one: green for a type we know (identified, the default), white for the unknowns (identified: false), the blocked metatiles nobody has named yet. A dotted name is a variant (pokemon_center.rustboro) that a location override picks; it is a type of its own, with its own model or none. See docs/objects.md.",
+ "_doc": "The object types the 3D view knows, for any game: what stands on a map (a tree, a sign, a Pokémon Center) and the model that dresses it. A game's mapping (objects_<game>.json) says which metatiles draw which type. A type without a model is drawn as a crossed-out crate the size of its footprint until it gets one: green for a type we know (identified, the default), white for the unknowns (identified: false), the blocked metatiles nobody has named yet. stand_height: how far above its tiles' ground people stand on it, in tiles (halfway up a flight of stairs, which stands on the foot of the cliff it climbs). A dotted name is a variant (pokemon_center.rustboro) that a location override picks; it is a type of its own, with its own model or none. See docs/objects.md.",
  "types": {
   "tree": {
    "label": "Tree", "ground": "free", "fragments": "hide",
@@ -9,9 +9,33 @@
    "label": "Flower bed",
    "model": {"props": ["overworld/flowers"], "scale_jitter": 0.1, "turn": "random"}
   },
+  "planter": {
+   "label": "Garden planters",
+   "model": {"props": ["overworld/planter"]}
+  },
+  "hedge": {
+   "label": "Hedge",
+   "model": {"props": ["overworld/hedge"], "connected": true}
+  },
+  "fence": {
+   "label": "Fence",
+   "model": {"props": ["overworld/fence"], "connected": true}
+  },
   "sign": {
    "label": "Sign",
    "model": {"props": ["overworld/sign"]}
+  },
+  "sea_rock": {
+   "label": "Rock in the sea", "ground": "water", "fragments": "hide",
+   "model": {"props": ["overworld/sea_rock"], "at": [1.0, 1.0], "scale_jitter": 0.18, "height_jitter": 0.42, "turn": "random"}
+  },
+  "stairs": {
+   "label": "Stairs", "stand_height": 0.5,
+   "model": {"props": ["overworld/stairs#stairs"]}
+  },
+  "lamppost": {
+   "label": "Lamp post",
+   "model": {"props": ["overworld/lamppost"], "at": [0.5, 1.5]}
   },
   "house.littleroot": {
    "label": "Littleroot house",
@@ -21,9 +45,25 @@
    "label": "Professor Birch's lab",
    "model": {"scene": "littleroot/birch_lab", "at": [3.5, 3.0]}
   },
+  "house.petalburg": {
+   "label": "Small Petalburg house",
+   "model": {"scene": "overworld/petalburg_house", "at": [2.0, 2.5]}
+  },
+  "house.petalburg.wide": {
+   "label": "Wide Petalburg house",
+   "model": {"scene": "overworld/petalburg_house_wide", "at": [2.5, 2.5]}
+  },
   "house.oldale": {
    "label": "Oldale house",
    "model": {"scene": "overworld/oldale_house", "at": [2.0, 2.5]}
+  },
+  "gym": {
+   "label": "Gym",
+   "model": {"scene": "overworld/gym", "at": [3.0, 3.0], "ground": [3, 4]}
+  },
+  "gym_sign": {
+   "label": "Gym sign",
+   "model": {"props": ["overworld/gym_sign"], "at": [0.5, 1.5]}
   },
   "pokemon_center": {
    "label": "Pokémon Center",

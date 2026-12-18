@@ -26,7 +26,7 @@ std::vector<uint8_t> encode(const std::string& text, const Data& d) {
     std::vector<uint8_t> out;
     for (char ch : text) {
         int code = -1;
-        for (auto& [c, s] : d.charmap)
+        for (auto& [c, s] : d.charset.chars)
             if (s == std::string(1, ch) && c < 0x100 && (code < 0 || c < code)) code = c;
         REQUIRE_MESSAGE(code >= 0, "no code for '" << ch << "'");
         out.push_back(static_cast<uint8_t>(code));
@@ -48,11 +48,11 @@ MapGrid ledge_grid(const std::vector<std::string>& rows) {
         {'a', "MB_JUMP_SOUTHEAST"}, {'b', "MB_JUMP_NORTHEAST"}, {'c', "MB_JUMP_NORTHWEST"}, {'d', "MB_JUMP_SOUTHWEST"},
         {'#', "MB_NORMAL"},         {'.', "MB_NORMAL"},
     };
-    int h = static_cast<int>(rows.size()), w = static_cast<int>(rows[0].size()), O = G::MapOffset;
+    int h = static_cast<int>(rows.size()), w = static_cast<int>(rows[0].size()), O = gen3::MapOffset;
     MapGrid g;
     g.width = w + 2 * O + 1;
     g.height = h + 2 * O;
-    g.blocks.assign(static_cast<size_t>(g.width * g.height), G::GridUndefined);
+    g.blocks.assign(static_cast<size_t>(g.width * g.height), gen3::GridUndefined);
     g.behaviors.assign(g.blocks.size(), 0);
     g.data = &d;
     for (int y = 0; y < h; y++)
@@ -85,24 +85,24 @@ void sort_by_position(std::vector<MapFeature>& f) {
 }  // namespace
 
 namespace {
-/// A General/Petalburg map grid from rows of hex metatile ids ("1dc 1dd"), every tile blocked.
-MapGrid metatile_grid(const std::vector<std::string>& rows) {
+/// A General map grid (Petalburg secondary by default) from rows of hex metatile ids ("1dc 1dd"), every tile blocked.
+MapGrid metatile_grid(const std::vector<std::string>& rows, const std::string& secondary = "gTileset_Petalburg") {
     const Data& d = bpee();
     MapGrid g;
     g.data = &d;
     g.primary_tileset = d.symbol("gTileset_General");
     for (auto& [addr, name] : d.tileset_names)
-        if (name == "gTileset_Petalburg") g.secondary_tileset = addr;
+        if (name == secondary) g.secondary_tileset = addr;
     std::vector<std::vector<int>> ids;
     for (const auto& r : rows) {
         std::stringstream in(r);
         ids.emplace_back();
         for (std::string id; in >> id;) ids.back().push_back(std::stoi(id, nullptr, 16));
     }
-    int O = G::MapOffset, h = static_cast<int>(ids.size()), w = static_cast<int>(ids[0].size());
+    int O = gen3::MapOffset, h = static_cast<int>(ids.size()), w = static_cast<int>(ids[0].size());
     g.width = w + 2 * O + 1;
     g.height = h + 2 * O;
-    g.blocks.assign(static_cast<size_t>(g.width * g.height), G::GridUndefined);
+    g.blocks.assign(static_cast<size_t>(g.width * g.height), gen3::GridUndefined);
     g.behaviors.assign(g.blocks.size(), 0);
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)
@@ -159,8 +159,26 @@ TEST_CASE("text decodes with its control codes") {
     raw.pop_back();   // EOS
     for (uint8_t b : {0xFC, 0x01, 0x02, 0xFB}) raw.push_back(b);   // a colour, then a new page
     for (uint8_t b : encode("Bye", d)) raw.push_back(b);
-    CHECK(decode_text(raw.data(), raw.size(), d.charmap) == "Hi PROF.\n\nBye");
-    CHECK(decode_text(raw.data(), raw.size(), d.charmap, 2) == "Hi");
+    CHECK(decode_text(raw.data(), raw.size(), d.charset) == "Hi PROF.\n\nBye");
+    CHECK(decode_text(raw.data(), raw.size(), d.charset, 2) == "Hi");
+}
+
+TEST_CASE("text keeps the keypad icons") {
+    // gText_PickNextCancel (src/strings.c): "{DPAD_UPDOWN}PICK {A_BUTTON}NEXT {B_BUTTON}CANCEL",
+    // DPAD_UPDOWN = F8 0A, A_BUTTON = F8 00, B_BUTTON = F8 01 (charmap.txt)
+    const Data& d = bpee();
+    std::vector<uint8_t> raw = {0xF8, 0x0A};
+    auto add = [&](const std::string& s) {
+        auto e = encode(s, d);
+        raw.insert(raw.end(), e.begin(), e.end() - 1);   // without EOS
+    };
+    add("PICK ");
+    raw.insert(raw.end(), {0xF8, 0x00});
+    add("NEXT ");
+    raw.insert(raw.end(), {0xF8, 0x01});
+    add("CANCEL");
+    raw.push_back(0xFF);
+    CHECK(decode_text(raw.data(), raw.size(), d.charset) == "{DPAD_UPDOWN}PICK {A_BUTTON}NEXT {B_BUTTON}CANCEL");
 }
 
 TEST_CASE("ledge shapes turn with the ledge") {
@@ -205,6 +223,10 @@ TEST_CASE("the tile table gives behaviors their classes by the game's names") {
     CHECK(t.of_behavior(d.behavior("MB_SOUTH_ARROW_WARP")) == TileClass::Warp);
     CHECK(t.of_behavior(d.behavior("MB_TALL_GRASS")) == TileClass::TallGrass);
     CHECK(t.of_behavior(d.behavior("MB_SHORT_GRASS")) == TileClass::None);   // no encounters
+    CHECK(t.of_behavior(d.behavior("MB_POND_WATER")) == TileClass::Pond);
+    CHECK(t.of_behavior(d.behavior("MB_OCEAN_WATER")) == TileClass::Ocean);
+    CHECK(t.of_behavior(d.behavior("MB_DEEP_WATER")) == TileClass::Ocean);
+    CHECK(t.of_behavior(d.behavior("MB_EASTWARD_CURRENT")) == TileClass::Ocean);
     CHECK(t.of_behavior(d.behavior("MB_WATERFALL")) == TileClass::Waterfall);
     CHECK(t.of_behavior(d.behavior("MB_JUMP_WEST")) == TileClass::Ledge);
     CHECK(t.ledge_facing(d.behavior("MB_JUMP_WEST")) == Dir::West);
@@ -223,7 +245,9 @@ TEST_CASE("the tile table gives behaviors their classes by the game's names") {
 
 TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
     const ObjectMap& objects = ObjectMap::of(bpee());
-    for (const char* t : {"tree", "flowers", "sign", "house.littleroot", "lab.birch", "house.oldale", "pokemon_center", "poke_mart"}) {
+    for (const char* t : {"tree", "flowers", "planter", "sign", "sea_rock", "stairs", "fence", "hedge", "gym", "gym_sign", "house.littleroot",
+                          "lab.birch", "house.oldale", "house.petalburg", "house.petalburg.wide",
+                          "pokemon_center", "poke_mart"}) {
         CAPTURE(t);
         REQUIRE(objects.type(t));
         CHECK(objects.type(t)->model);
@@ -265,7 +289,126 @@ TEST_CASE("objects are found by their whole block of metatiles; a part alone is 
     CHECK(canopy->fragment);
     // the tiles the Pokémon Center covers aren't objects of their own
     for (const auto& o : found) CHECK_FALSE((o.x < 4 && o.y < 4 && &o != pc));
-    CHECK(*objects.part(g, G::MapOffset + 1, G::MapOffset + 1) == "pokemon_center");
+    CHECK(*objects.part(g, gen3::MapOffset + 1, gen3::MapOffset + 1) == "pokemon_center");
+}
+
+TEST_CASE("a grey rock in the sea is one object of its 2x2 block, standing in water") {
+    // the plain block, and the one against a cliff on its right (General 0x150-0x16D)
+    MapGrid g = metatile_grid({
+        "150 151 001 150 165",
+        "158 159 001 158 16d",
+    });
+    const ObjectMap& objects = ObjectMap::of(bpee());
+    auto found = objects.find(g, "TEST");
+    for (int x : {0, 3}) {
+        CAPTURE(x);
+        auto* rock = object_at(found, x, 0);
+        REQUIRE(rock);
+        CHECK(rock->type == "sea_rock");
+        CHECK((rock->width == 2 && rock->height == 2 && !rock->fragment));
+    }
+    const ObjectType* type = objects.type("sea_rock");
+    REQUIRE(type->model);
+    CHECK(type->model->height_jitter > 0);
+    CHECK(objects.type("tree")->model->height_jitter == 0);
+    CHECK(type->ground == ObjectType::Ground::Water);
+    CHECK_FALSE(type->ground == ObjectType::Ground::Free);
+    CHECK_FALSE(objects.type("tree")->ground == ObjectType::Ground::Water);
+    // a ground the view can't draw doesn't parse
+    CHECK_NOTHROW(ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "water"}}})", R"({"patterns": []})", 512));
+    CHECK_THROWS(ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "lava"}}})", R"({"patterns": []})", 512));
+}
+
+TEST_CASE("objects: height variation cannot invert a model or split a connected kit") {
+    const auto parse = [](const char* json) { return ObjectMap::parse(json, R"({"patterns": []})", 512); };
+    CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":2}}}})"));
+    CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":0.2,"connected":true}}}})"));
+}
+
+TEST_CASE("objects: Verdanturf fences connect on both axes and leave gaps clear") {
+    const auto& objects = ObjectMap::of(bpee());
+    MapGrid g = metatile_grid({"3b0 000 000 000", "34e 000 000 000", "323 000 000 000",
+                               "000 000 000 000", "34d 34d 34d 34d"}, "gTileset_Mauville");
+    auto found = objects.find(g, "VERDANTURF_TOWN");
+    REQUIRE(found.size() == 7);
+    for (const auto& o : found) CHECK(o.type == "fence");
+    using O = ObjectInstance;
+    CHECK(object_at(found, 0, 0)->connections == O::South);
+    CHECK(object_at(found, 0, 1)->connections == (O::North | O::South));
+    CHECK(object_at(found, 0, 2)->connections == O::North);
+    CHECK(object_at(found, 0, 4)->connections == O::East);
+    CHECK(object_at(found, 1, 4)->connections == (O::East | O::West));
+    CHECK(object_at(found, 3, 4)->connections == O::West);
+    // Even a fence metatile must not bridge across a walkable gap.
+    g.blocks[(g.offset + 4) * g.width + g.offset + 2] = 0x34d;
+    found = objects.find(g, "VERDANTURF_TOWN");
+    CHECK_FALSE(object_at(found, 2, 4));
+    CHECK(object_at(found, 1, 4)->connections == O::West);
+    CHECK(object_at(found, 3, 4)->connections == 0);
+}
+
+TEST_CASE("objects: parallel fences on Route 123 stay separate at all four corners") {
+    const auto& objects = ObjectMap::of(bpee());
+    auto g = metatile_grid({"140 141 149 139", "140 142 000 140", "140 133 149 132"});
+    auto found = objects.find(g, "ROUTE123");
+    REQUIRE(found.size() == 11);
+    using O = ObjectInstance;
+    CHECK(object_at(found, 0, 1)->connections == (O::North | O::South));
+    CHECK(object_at(found, 1, 1)->connections == (O::North | O::South));
+    CHECK(object_at(found, 1, 0)->connections == (O::South | O::East));
+    CHECK(object_at(found, 3, 0)->connections == (O::South | O::West));
+    CHECK(object_at(found, 1, 2)->connections == (O::North | O::East));
+    CHECK(object_at(found, 3, 2)->connections == (O::North | O::West));
+}
+
+TEST_CASE("objects: connections respect location overrides at junctions") {
+    const auto objects = ObjectMap::parse(object_types_json, R"({
+      "patterns": [], "tiles": {"gTileset_General": {"149": "fence"}},
+      "overrides": [{"map": "HERE", "at": [1, 0], "type": "fence", "use": "sign"}]})", 512);
+    auto g = metatile_grid({"000 149 000", "149 149 149", "000 149 000"});
+    auto found = objects.find(g, "ELSEWHERE");
+    using O = ObjectInstance;
+    REQUIRE(object_at(found, 1, 1));
+    CHECK(object_at(found, 1, 1)->connections == (O::East | O::North | O::West | O::South));
+    found = objects.find(g, "HERE");
+    REQUIRE(object_at(found, 1, 1));
+    CHECK(object_at(found, 1, 1)->connections == (O::East | O::West | O::South));
+    REQUIRE(object_at(found, 1, 0));
+    CHECK(object_at(found, 1, 0)->type == "sign");
+    CHECK(object_at(found, 1, 0)->connections == 0);
+}
+
+TEST_CASE("objects: staggered tree trunks pair left to right across General tilesets") {
+    const auto& objects = ObjectMap::of(bpee());
+    auto found = objects.find(metatile_grid({"1d4 1d5 1d4 1d5 1d4 1d5", "1e6 1f2 1f3 1f2 1f3 1e7"},
+                                            "gTileset_Rustboro"), "RUSTBORO_CITY");
+    REQUIRE(found.size() == 3);
+    for (int x : {0, 2, 4}) {
+        auto* tree = object_at(found, x, 0);
+        REQUIRE(tree);
+        CHECK(tree->type == "tree");
+        CHECK_FALSE(tree->fragment);
+    }
+    // A Petalburg hedge overlap has no such meaning in a different secondary tileset.
+    auto other = objects.find(metatile_grid({"1d4 1d5", "256 1f2"}, "gTileset_Rustboro"), "RUSTBORO_CITY");
+    for (const auto& o : other) CHECK_FALSE((o.type == "tree" && !o.fragment));
+}
+
+TEST_CASE("objects: Petalburg hedge runs stop at fences, trees and unrelated shrubs") {
+    const auto& objects = ObjectMap::of(bpee());
+    const auto found = objects.find(metatile_grid({"149 264 265 24d 24e"}), "PETALBURG_CITY");
+    REQUIRE(found.size() == 5);
+    CHECK(object_at(found, 0, 0)->type == "fence");
+    CHECK(object_at(found, 0, 0)->connections == 0);
+    CHECK(object_at(found, 1, 0)->type == "hedge");
+    CHECK(object_at(found, 1, 0)->connections == ObjectInstance::East);
+    CHECK(object_at(found, 2, 0)->connections == ObjectInstance::West);
+    CHECK(object_at(found, 3, 0)->type != "hedge");
+    CHECK(object_at(found, 4, 0)->type != "hedge");
+    for (const auto& o : objects.find(metatile_grid({"243"}, "gTileset_Slateport"), "SLATEPORT_CITY")) {
+        CHECK(o.type != "fence");
+        CHECK(o.type != "hedge");
+    }
 }
 
 TEST_CASE("a location override draws another type, at one map or one place on it") {

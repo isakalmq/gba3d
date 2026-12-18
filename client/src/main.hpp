@@ -12,8 +12,11 @@
 //   --minimap                                 show the 2D minimap over the 3D view (F2 toggles; off by default)
 //   --debug                                   show NPC id labels and the status panel (F1 toggles; off by default)
 //   --landscape                               put the GBA screen beside the view instead of under it (F4 toggles)
+//   --gameplay                                fill the window with the game
+//   --fullscreen-gameplay                     enter fullscreen gameplay (F11 toggles)
 //   --touch                                   show the on-screen buttons (on by itself on a touch screen)
 //   --player-model NAME                       force a player model from assets/quaternius_characters
+//   --generated-characters                    use the generated characters (tools/blender/characters) where there is one
 //   --window-frame N                          draw windows with frame N (1-20 in Emerald) instead of the game's option
 //   --intents "hold:right,40;interact:1;text;choose:0;wait:60"   scripted input (tests, screenshots)
 //   --frames N  --screenshot PATH             quit after N frames, saving a screenshot
@@ -33,6 +36,7 @@
 #include <godot_cpp/classes/node.hpp>
 #include <godot_cpp/classes/texture_rect.hpp>
 #include <godot_cpp/classes/v_box_container.hpp>
+#include <godot_cpp/classes/window.hpp>
 
 #include "controller.hpp"
 
@@ -71,12 +75,14 @@ protected:
 private:
     /// Opens the game from the command line's options (or the web launcher's ROM) and builds the UI.
     void start(std::map<std::string, std::string> args);
-    void run_script();
+    /// The next scripted step (--intents); empty, or what was wrong with it.
+    std::string run_script();
     void show_error(const std::string& error);
     void finish();
     void save_screenshot();
     /// Lay the touch controls out (and the game around them) for the window's shape.
     void layout_touch();
+    void toggle_fullscreen_gameplay();
 
     GameSession* session_ = nullptr;
     godot::BoxContainer* root_ = nullptr;
@@ -92,9 +98,13 @@ private:
     godot::Control* view3d_ = nullptr;
     WorldView3D* world_ = nullptr;
     TouchControls* touch_ = nullptr;
+    godot::Window::Mode previous_mode_ = godot::Window::MODE_WINDOWED;
+    bool fullscreen_gameplay_ = false, windowed_gameplay_ = false;
+    bool gameplay() const { return fullscreen_gameplay_ || windowed_gameplay_; }
     bool use3d_ = false, portrait_ = false, hide_minimap_ = false;
     float zoom_ = 1.f;
     std::string player_model_;
+    bool generated_characters_ = false;
 
     std::deque<std::string> script_;
     std::shared_ptr<emerald::Intent> script_intent_;

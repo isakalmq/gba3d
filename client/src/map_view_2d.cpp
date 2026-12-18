@@ -37,7 +37,7 @@ void MapView2D::_ready() {
 void MapView2D::_process(double) { queue_redraw(); }
 
 Color MapView2D::tile_color(const MapGrid& grid, int x, int y, const Data& d) {
-    int bx = x + G::MapOffset, by = y + G::MapOffset;
+    int bx = x + grid.offset, by = y + grid.offset;
     int beh = grid.behavior_at(bx, by);
     TileClass cls = Tiles::of(d).of_behavior(beh);
     if (cls == TileClass::Door || cls == TileClass::Warp) return Door;
@@ -64,7 +64,8 @@ void MapView2D::_draw() {
     }
     double frame = session->render_frame();
     tile_ = std::max(4.f, std::min(size.x, size.y) / tiles_across);
-    centre_ = pres.player()->at(frame) + Vector2(0.5f, 0.5f);
+    TileVec player = pres.player()->at(frame);
+    centre_ = Vector2(player.x + 0.5f, player.y + 0.5f);
     const Data& d = session->data();
     auto [mw, mh] = grid->map_bounds();
 
@@ -72,7 +73,7 @@ void MapView2D::_draw() {
     int x1 = static_cast<int>(std::ceil(to_tile(size).x)) + 1, y1 = static_cast<int>(std::ceil(to_tile(size).y)) + 1;
     for (int y = y0; y <= y1; y++)
         for (int x = x0; x <= x1; x++) {
-            if (!grid->inside(x + G::MapOffset, y + G::MapOffset)) continue;
+            if (!grid->inside(x + grid->offset, y + grid->offset)) continue;
             Color c = tile_color(*grid, x, y, d);
             if (x < 0 || y < 0 || x >= mw || y >= mh) c = c.darkened(0.5f);   // connected maps
             draw_rect(Rect2(to_screen(Vector2(x, y)), Vector2(tile_ - 1, tile_ - 1)), c);
@@ -81,11 +82,12 @@ void MapView2D::_draw() {
     // objects at their interpolated positions
     for (const auto& [_, t] : pres.tracks()) {
         if (!t.visible) continue;
-        Vector2 c = to_screen(t.at(frame) + Vector2(0.5f, 0.5f)) - Vector2(0, t.hop(frame) * tile_ * 0.5f);
+        TileVec at = t.at(frame);
+        Vector2 c = to_screen(Vector2(at.x + 0.5f, at.y + 0.5f)) - Vector2(0, t.hop(frame) * tile_ * 0.5f);
         Color color = t.is_player ? Color(1, 1, 1) : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f) : Color(0.86f, 0.67f, 1.f);
         float r = tile_ * 0.4f;
         draw_circle(c, r, color);
-        auto [dx, dy] = G::vec(t.facing);
+        auto [dx, dy] = dir_vec(t.facing);
         draw_line(c, c + Vector2(dx, dy) * r, Color(0, 0, 0), std::max(2.f, tile_ * 0.12f));
         if (session->debug_overlays && !t.is_player && tile_ >= 12)
             draw_string(fallback, c + Vector2(-4, -r - 2), String::num_int64(t.local_id), HORIZONTAL_ALIGNMENT_LEFT, -1, 12);

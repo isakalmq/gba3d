@@ -9,7 +9,7 @@ second game (FireRed, Ruby) brings its own set of files; ideally no code changes
 
 | What | File | Made by |
 |---|---|---|
-| Addresses, symbols, constants, enums (behaviours, object graphics, movement actions), maps, text encoding, menu labels | `native/data/bpee.json` | `tools/gen_emerald_data.py`, from the decomp |
+| Addresses, symbols, constants, struct layouts (field offsets), enums (behaviours, object graphics, movement actions), maps, text encoding and keypad icons, menu labels | `native/data/bpee.json` | `tools/gen_emerald_data.py`, from the decomp |
 | What tiles mean: behaviour classes, grass tufts, the tileset split | `native/data/tiles_bpee.json` | hand-written ([below](#tile-table)) |
 | Objects drawn by metatiles (trees, signs, buildings) | `native/data/objects_bpee.json` (and the game-independent catalogue `object_types.json`) | hand-written ([objects.md](objects.md)) |
 | Height roles, terrain styles, ground classes | `tools/heights/roles_bpee.json`, `styles_bpee.json`, `grounds_bpee.json` | hand-written ([height-solver.md](height-solver.md)) |
@@ -18,8 +18,13 @@ second game (FireRed, Ruby) brings its own set of files; ideally no code changes
 | Character looks: which 3D model and colours stand in for which sprite, and the player's by gender | `godot/assets/characters/looks_bpee.json` | hand-written ([godot-client.md](godot-client.md)) |
 
 The C++ that reads game memory (`snapshot.cpp`: menus, the PC, Fly's steps) is still
-written against Emerald's structures. Its symbols and constants come from `bpee.json`,
-but how it reads them is code, which a second game will need its own version of.
+written against Emerald's structures. Its symbols, constants and the structs' field offsets
+and sizes (`OBJECT_EVENT_LOCAL_ID`, `TASK_SIZE`, `SPRITE_DATA`... in `constants`) come from
+`bpee.json`, and arrays are as long as their symbol's size says; the generator checks each
+array is a whole number of its struct (`check_layouts`). Bit positions inside a bitfield, and
+which task `data[]` slot means what, stay next to the code that reads them. How it reads
+them is code, which a second game will need its own version of. The map buffer's format
+(`gen3::MapOffset`, the block masks in `data.hpp`) is the same in every Gen 3 game.
 
 ## Tile table
 
@@ -37,6 +42,8 @@ tools (`tools/mapviewer/rom.py`'s `GameData.tile_classes`).
   | `door` | a building's door | 3D: a door model; 2D: drawn as a door |
   | `warp` | stairs, ladders, arrow warps, holes | 2D: drawn as a door |
   | `tall_grass` | grass with encounters | both views: tall grass |
+  | `pond` | still freshwater | 3D pond shading and earthen banks |
+  | `ocean` | open sea, deep sea, seaweed and ocean currents | 3D swells and breaking foam |
   | `waterfall` | a waterfall | 3D: shaped by the terrain like rock; heights: `face_s` |
   | `ledge_s`, `_n`, `_e`, `_w` | a ledge jumped across that way | ledges (`ledges.hpp`); heights: the same role |
   | `ledge_se`, `_ne`, `_nw`, `_sw` | a ledge's outside corner (drops both ways, can't be jumped) | ledges; heights: `ledge_s+ledge_e` and so on |

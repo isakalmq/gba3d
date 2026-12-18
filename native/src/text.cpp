@@ -13,8 +13,8 @@ constexpr int ExtLen[] = {1, 2, 2, 2, 4, 2, 2, 1, 2, 1, 1, 3, 2, 2, 2, 1, 3, 2, 
 constexpr size_t ExtLenCount = sizeof ExtLen / sizeof ExtLen[0];
 }  // namespace
 
-std::string decode_text(const uint8_t* data, size_t len, const std::unordered_map<int, std::string>& charmap,
-                        size_t stop) {
+std::string decode_text(const uint8_t* data, size_t len, const Charset& charset, size_t stop) {
+    const auto& charmap = charset.chars;
     std::string out;
     size_t n = std::min(stop, len);
     size_t i = 0;
@@ -31,7 +31,13 @@ std::string decode_text(const uint8_t* data, size_t len, const std::unordered_ma
             }
             i += 1 + (static_cast<size_t>(code) < ExtLenCount ? ExtLen[code] : 1);
             continue;
-        } else if (b == Placeholder || b == KeypadIcon || b == ExtraSymbol || b == Dynamic) {
+        } else if (b == KeypadIcon) {
+            if (i + 1 < n)
+                if (auto it = charset.keypad_icons.find(data[i + 1]); it != charset.keypad_icons.end())
+                    out += "{" + it->second + "}";
+            i += 2;
+            continue;
+        } else if (b == Placeholder || b == ExtraSymbol || b == Dynamic) {
             i += 2;
             continue;
         } else if (auto it = charmap.find(b); it != charmap.end()) out += it->second;

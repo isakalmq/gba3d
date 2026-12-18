@@ -2514,7 +2514,7 @@
    "0x2c1": null
   },
   "gTileset_Petalburg": {
-   "0x201": null,
+   "0x201": "sand",
    "0x206": [
     null,
     null,

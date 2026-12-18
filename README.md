@@ -42,6 +42,7 @@ make client                                  # godot/bin: the client (the first 
 make godot GODOT=godot                       # import assets (once, and after pulling)
 godot --path godot -- --rom build/emerald.gba --save emerald.sav
 make test                                    # the bridge tests (doctest), most of them on the real ROM
+make client-test                             # the client's tests that need no Godot (Presentation, text icons)
 ```
 
 `make rom` (`tools/build_rom.sh`) clones the [pret decomp](https://github.com/pret/pokeemerald)
@@ -64,7 +65,7 @@ buttons are on screen. Space advances text and 0–9 answers a menu.
 It starts in 3D (`--2d` for the 2D view), in the portrait layout with the GBA screen under
 the view (`--landscape` puts it beside), without the minimap (`--minimap`). F3 switches
 between 2D and 3D (mouse wheel zooms), F4 between portrait and landscape, F5/F9 save/load a state, Tab
-toggles 4× speed, and F1 (or `--debug`) shows NPC ids and the status panel.
+toggles 4× speed (muted while it lasts), M (or `--mute`) mutes the sound, and F1 (or `--debug`) shows NPC ids and the status panel.
 
 To record a vertical video (3D view over the GBA screen, 1080x1440 MP4, needs ffmpeg):
 `tools/record.sh clip.mp4 --save emerald.sav`, then play and close the window to stop.
@@ -102,6 +103,7 @@ native/                 the bridge in C++20, built with the host into a static l
                         a new game with RomPlay)
   third_party/          nlohmann/json, doctest
 client/                 the Godot client in C++ (a GDExtension, make client): views, windows, 3D layer
+  tests/                doctest tests of the parts with no Godot (make client-test)
 godot/                  the Godot 4.7.2 project: scenes, assets, the extension's manifest
 tools/mapviewer/        static HTML map viewer generator, Python (layers: graphics, walkable, elevation, behaviours, metatile ids, coordinates, grid, height roles, solved heights; a tile types pane)
 tools/heights/          height solver: tile heights from metatile roles; export.py writes native/data/heights_bpee.json (docs/height-solver.md)
@@ -110,7 +112,6 @@ tools/gen_emerald_data.py   regenerates native/data/bpee.json from the pokeemera
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
 tools/extract_sprites.py    overworld sprite sheets of a map's characters from the decomp (build/sprites)
 tools/comfy_batch.py        sprites -> 3D models through a running ComfyUI and its "pixel art to 3d" workflow (build/comfy)
-tools/comfy_post.py         texture clean-up for those models in headless Blender (run by comfy_batch.py --post)
 tools/blender/          builds (and previews) the Littleroot house model in Blender
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
   nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers

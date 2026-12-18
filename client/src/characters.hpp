@@ -3,7 +3,8 @@
 // graphics names (bpee.json "object_gfx"), so the same look appears wherever the game uses
 // that sprite. Sprites without a look stay capsules.
 //
-// Models are from Quaternius's Ultimate Animated Character Pack (CC0). Heights are in tiles.
+// Models are generated ones (assets/characters/generated, tools/blender/characters) or from
+// Quaternius's Ultimate Animated Character Pack (CC0). Heights are in tiles.
 #pragma once
 
 #include <map>
@@ -15,8 +16,9 @@
 
 namespace gba3d {
 
-/// A model file in assets/quaternius_characters, its colours by material name, its height
-/// in tiles, and a sideways stretch for heavier builds.
+/// A model path relative to assets (bare names use quaternius_characters), material tints
+/// (generated models carry their own colours), height in tiles, and a sideways stretch for
+/// heavier builds.
 struct CharacterLook {
     std::string model;
     std::map<std::string, godot::Color> colours;
@@ -36,6 +38,8 @@ public:
     const CharacterLook* for_gfx(const std::string& gfx) const;
     /// The player's look by gPlayerAvatar.gender, or null (a capsule).
     const CharacterLook* for_player(int gender) const;
+    /// The object graphics name of the player's look by gender ("" if none).
+    std::string player_gfx(int gender) const;
 
 private:
     std::map<std::string, CharacterLook> by_gfx_;

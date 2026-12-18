@@ -16,9 +16,20 @@
 namespace emerald {
 
 struct MapGrid {
+    /// A map connected to this one (MapConnection), as GridReader::load and widen read it.
+    struct Link {
+        Dir direction = Dir::None;   // where the other map lies
+        int offset = 0;              // where it starts along the shared edge, in this map's tiles
+        int group = 0, num = 0;      // the other map
+        int width = 0, height = 0;   // its size
+    };
+
     std::vector<uint16_t> blocks;     // height x width, buffer coords
     std::vector<uint8_t> behaviors;
     int width = 0, height = 0;
+    /// Buffer coords = map coords + offset: gen3::MapOffset in the game's buffer, more in a grid
+    /// widened for drawing (GridReader::widen).
+    int offset = gen3::MapOffset;
     int connections = 0;              // bit0 south, bit1 north, bit2 west, bit3 east
     /// ROM address of the map's primary tileset (metatile ids below 512 come from it).
     uint32_t primary_tileset = 0;
@@ -26,8 +37,10 @@ struct MapGrid {
     uint32_t secondary_tileset = 0;
     /// The layout's 2x2 border block, drawn by the game wherever the buffer has no map
     /// (GetBorderBlockAt); for most towns that's forest.
-    std::array<uint16_t, 4> border{G::GridUndefined, G::GridUndefined, G::GridUndefined, G::GridUndefined};
+    std::array<uint16_t, 4> border{gen3::GridUndefined, gen3::GridUndefined, gen3::GridUndefined, gen3::GridUndefined};
     const Data* data = nullptr;
+    /// The connected maps; only GridReader::load and widen fill it in.
+    std::vector<Link> links;
 
     // -- cell queries (buffer coords) --
     bool inside(int bx, int by) const { return bx >= 0 && bx < width && by >= 0 && by < height; }
@@ -35,17 +48,17 @@ struct MapGrid {
     int collision(int bx, int by) const;
     int elevation(int bx, int by) const;
     int behavior_at(int bx, int by) const { return inside(bx, by) ? behaviors[static_cast<size_t>(by) * width + bx] : 0; }
-    int metatile(int bx, int by) const { return inside(bx, by) ? block(bx, by) & G::GridMetatileMask : G::GridUndefined; }
+    int metatile(int bx, int by) const { return inside(bx, by) ? block(bx, by) & gen3::GridMetatileMask : gen3::GridUndefined; }
     /// The metatile the game draws at (bx, by): the map buffer, or the border block outside
     /// it (GetMapGridBlockAt / GetBorderBlockAt in fieldmap.c).
     int drawn_metatile(int bx, int by) const;
-    bool defined(int bx, int by) const { return inside(bx, by) && block(bx, by) != G::GridUndefined; }
+    bool defined(int bx, int by) const { return inside(bx, by) && block(bx, by) != gen3::GridUndefined; }
 
     /// (width, height) of the map proper, in map coordinates.
-    std::pair<int, int> map_bounds() const { return {width - 2 * G::MapOffset - 1, height - 2 * G::MapOffset}; }
+    std::pair<int, int> map_bounds() const { return {width - 2 * offset - 1, height - 2 * offset}; }
 
     // map-coordinate conveniences
-    int drawn_metatile_at(int x, int y) const { return drawn_metatile(x + G::MapOffset, y + G::MapOffset); }
+    int drawn_metatile_at(int x, int y) const { return drawn_metatile(x + offset, y + offset); }
 };
 
 /// Reads MapGrid from memory, caching the metatile attribute table per tileset pair.
@@ -61,6 +74,14 @@ public:
     /// the ROM has no such map. For drawing maps offline (the map viewer's 3D renders);
     /// the views read the live grid.
     std::optional<MapGrid> load(Memory& rom, int group, int num);
+    /// The live grid of map (group, num) with `depth` more tiles on every side, where the
+    /// maps connected to it carry on past the game's buffer (which holds gen3::MapOffset tiles
+    /// of them), read from the ROM's map data, and the maps connected to those past them;
+    /// where no map reaches, as in the buffer, the border. For
+    /// the 3D view, whose camera sees further than the GBA's screen: walking across a
+    /// connection then shows the same world from the next map. Nothing if the ROM has no
+    /// map (group, num), or it isn't the size of the grid's map.
+    std::optional<MapGrid> widen(Memory& rom, const MapGrid& live, int group, int num, int depth);
 
 private:
     const std::vector<uint16_t>& attributes(Memory& mem, uint32_t layout);

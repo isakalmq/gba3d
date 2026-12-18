@@ -22,6 +22,7 @@ make client                    # godot/bin/libgba3d_client.so: the client, with 
 make godot GODOT=godot         # import assets and register the extension; rerun after pulling
 godot --path godot -- --rom build/emerald.gba --save emerald.sav
 make test                      # the bridge tests (build/native/tests/bridge_tests); TEST_ARGS= passes doctest options
+make client-test               # the client's tests that need no Godot (client/tests: Presentation, text icons)
 ```
 
 In a fresh cloud container, `tools/setup_cloud.sh --build` installs all of this (Godot, Blender,
@@ -96,3 +97,16 @@ in mind when making design decisions:
 Third-party models are CC0 (Kenney, Quaternius); credit new ones in the README.
 Custom models such as Littleroot's house are built from code in `tools/blender/`.
 Change the script, not the exported files.
+
+### Modeling
+
+Use the [architectural style guide](tools/blender/overworld/README.md#architectural-style)
+for building proportions, bevels, palette, materials and lighting. Review at gameplay
+zoom with the player and neighbouring models visible.
+
+- **Outdoor buildings** — [model-building](.claude/skills/model-building/SKILL.md)
+  covers the Blender workflow, [metatile mapping](docs/objects.md) and in-game checks.
+- **Rooms and furniture** — [model-location](.claude/skills/model-location/SKILL.md)
+  covers screenshot analysis, interaction tiles and the [interior kit](tools/blender/interior/README.md).
+- **People** — use the [character generator guide](docs/character-generator.md)
+  for recipes, animation and sprite matching.

@@ -58,6 +58,8 @@ struct Sample {
     V3 pos;
     float slope = 0;    // how much of a slope the point is on, 0..1
     float crease = 0;   // 0..1: how deep in a crevice (or a strata band's shadow)
+    float stone_cover = 0;  // coverage across joins between strata tiles
+    float face_height = -1;  // from foot (0) to rim (1), negative outside a layered face
     float rim = 0;      // 0..1: on a convex edge (the light lip of a cliff)
     float hollow = 0;   // 0..1: at a slope's foot (darker)
 };
@@ -65,6 +67,10 @@ struct Sample {
 class Builder {
 public:
     explicit Builder(const TerrainInput& in) : in_(in) {
+        small_.resize(in.tiles.size(), -1);
+        for (int y = 0; y + 1 < in.height; ++y)
+            for (int x = 0; x + 1 < in.width; ++x)
+                if (in.at(x, y).sea_level) find_small_rock(x, y);
         corners_.assign(static_cast<size_t>((in.width + 1) * (in.height + 1)), 0.f);
         for (int cy = 0; cy <= in.height; cy++)
             for (int cx = 0; cx <= in.width; cx++) {
@@ -96,6 +102,10 @@ public:
             for (int x = 0; x < in.width; x++) needs[index(x, y)] = needs_detail(x, y);
         for (int y = 0; y < in.height; y++)
             for (int x = 0; x < in.width; x++) {
+                if (in.at(x, y).sea_level) {
+                    detailed_[index(x, y)] = true;
+                    continue;
+                }
                 if (in.at(x, y).kind != Kind::Free) continue;
                 for (int dy = -1; dy <= 1 && !detailed_[index(x, y)]; dy++)
                     for (int dx = -1; dx <= 1; dx++)
@@ -124,9 +134,98 @@ private:
         static const TerrainStyle plain;
         return in_.styles && t.style >= 0 && t.style < static_cast<int>(in_.styles->size()) ? (*in_.styles)[t.style] : plain;
     }
-    /// Whether the edge between two tiles is drawn as one surface (both free, one style).
-    bool blends(const TerrainTile& a, const TerrainTile& b) const {
-        return a.kind == Kind::Free && b.kind == Kind::Free && a.style == b.style;
+    static int layer_count(const TerrainStyle& st) {
+        return st.bands > 0 ? st.bands : 3;
+    }
+
+    // Whole ribs per tile keep the flat recess continuous at tile boundaries.
+    static int ribs_per_tile(const TerrainStyle& st) {
+        return std::max(1, static_cast<int>(std::round(st.detail / 2.5f)));
+    }
+
+    // The full-height core and the wider part share one flat front. Their
+    // slanted sides each occupy one grid interval, with a recess at each end.
+    struct Rib {
+        static constexpr int Steps = 12;
+        struct Span {
+            int left, right;
+            float projection(float u) const { return clamp01(std::min(u - left, right - u)); }
+        };
+        int id;
+        Span wide, core;
+        float extent, end;
+        bool diagonal = false;
+
+        Rib(int id, int row) : id(id) {
+            // Both neighbours give space to the same gap. Local peaks
+            // separate clusters without putting two large gaps around a rib.
+            auto margin = [&](int edge) {
+                float value = lattice(edge, row, 17);
+                float adjacent = std::max(lattice(edge - 1, row, 17), lattice(edge + 1, row, 17));
+                if (value <= adjacent) return value > 0 ? 2 : 1;
+                return value - adjacent > 0.65f ? 5 : 3;
+            };
+            wide.left = margin(id);
+            int right = margin(id + 1);
+            // Reserve two ramps and at least four columns of flat front.
+            if (wide.left + right > Steps - 6) {
+                if (wide.left > right) --wide.left;
+                else --right;
+            }
+            wide.right = Steps - right;
+            core = wide;
+            extent = lattice(id, row, 19);
+            end = 0.5f + 0.17f * lattice(id, row, 23);
+            if (std::abs(extent) > 0.86f) {
+                core = {0, 0};  // occasional short ridge
+            } else if (std::abs(extent) > 0.32f) {
+                // Shorten just one side, leaving at least two flat intervals.
+                float side = lattice(id, row, 29);
+                int width = std::min(wide.right - wide.left - 4, 2 + static_cast<int>(std::round(2 * std::abs(side))));
+                if (side > 0) core.left += width;
+                else core.right -= width;
+                diagonal = lattice(id, row, 31) < 0;
+            }
+        }
+        // Slide the two corners of one flank together. Redistribute the
+        // samples on the front and recess so neither the opposite flank
+        // nor the tile boundary moves.
+        float diagonal_offset(float u, float height) const {
+            float across = clamp01((u - wide.left - 1) / (wide.right - wide.left - 2));
+            float left = (core.left - wide.left) * clamp01(u / wide.left);
+            float right = (core.right - wide.right) * clamp01((Steps - u) / (Steps - wide.right));
+            return lerp(left, right, across) * (extent > 0 ? 1 - height : height);
+        }
+
+        float projection(float u, float height) const {
+            float distance = extent > 0 ? height - end : end - height;
+            return lerp(core.projection(u), wide.projection(u), clamp01(0.5f + distance / 0.24f));
+        }
+    };
+
+    bool level_along(int x, int y, bool along_x) const {
+        if (along_x) return corner(x, y) == corner(x + 1, y) && corner(x, y + 1) == corner(x + 1, y + 1);
+        return corner(x, y) == corner(x, y + 1) && corner(x + 1, y) == corner(x + 1, y + 1);
+    }
+
+    // The row and column stay fixed when the map origin changes.
+    Rib wall_rib(int x, int y, bool along_x, int ribs, int i) const {
+        int tx = x + in_.x0 + static_cast<int>(in_.origin[0]);
+        int tz = y + in_.y0 + static_cast<int>(in_.origin[2]);
+        return along_x ? Rib(tx * ribs + i, tz) : Rib(tz * ribs + i, tx);
+    }
+
+    /// Whether the side between neighbouring tiles (ax, ay) and (bx, by) parts two rocks the
+    /// game draws apart (TerrainTile::rock_edges, marked on either tile).
+    bool cut(int ax, int ay, int bx, int by) const {
+        int e = by < ay ? 0 : bx > ax ? 1 : by > ay ? 2 : 3;
+        return (in_.at(ax, ay).rock_edges >> e & 1) || (in_.at(bx, by).rock_edges >> ((e + 2) % 4) & 1);
+    }
+    /// Whether the edge between neighbouring tiles is drawn as one surface: both free, of one
+    /// style, and not two rocks the game draws apart.
+    bool blends(int ax, int ay, int bx, int by) const {
+        const auto &a = in_.at(ax, ay), &b = in_.at(bx, by);
+        return a.kind == Kind::Free && b.kind == Kind::Free && a.style == b.style && a.sea_level == b.sea_level && !cut(ax, ay, bx, by);
     }
     /// A quarter's ground colour (clamped to the region).
     const Colour& ground_quarter(int qx, int qy) const {
@@ -160,12 +259,15 @@ private:
     bool needs_detail(int x, int y) const {
         const auto& t = in_.at(x, y);
         if (t.kind != Kind::Free) return false;
+        if (t.sea_level) return true;
         float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
         if (std::max({a, b, c, d}) - std::min({a, b, c, d}) > 1e-4f) return true;
         const int nx[] = {0, 1, 0, -1}, ny[] = {-1, 0, 1, 0};
-        for (int e = 0; e < 4; e++) {   // a rim to round off
-            const auto& o = in_.at(x + nx[e], y + ny[e]);
-            if (o.kind != Kind::None && !blends(t, o) && floor_height(o) < t.height - 1e-4f) return true;
+        for (int e = 0; e < 4; e++) {   // a rim to round off: toward lower ground, or another rock
+            int ox = x + nx[e], oy = y + ny[e];
+            const auto& o = in_.at(ox, oy);
+            if (o.kind != Kind::None && !blends(x, y, ox, oy) && (floor_height(o) < t.height - 1e-4f || cut(x, y, ox, oy)))
+                return true;
         }
         return false;
     }
@@ -195,14 +297,121 @@ private:
         return lerp(lerp(a, b, pu), lerp(c, d, pu), pv);
     }
 
-    /// The unshaped height at a world point (tile-local coordinates), from the tile it's in.
+    /// Curvature follows the visible surface. At a shared edge floor() can
+    /// select water, where the submerged bed would create a false hollow.
     float base_at(float px, float pz) const {
         int x = std::clamp(static_cast<int>(std::floor(px)), 0, in_.width - 1);
         int y = std::clamp(static_cast<int>(std::floor(pz)), 0, in_.height - 1);
-        return base(x, y, px - x, pz - y);
+        const auto& t = in_.at(x, y);
+        return t.kind == Kind::Water ? t.height : base(x, y, px - x, pz - y);
     }
 
     // -- the shaped surface --
+
+    // A closed 2x2 outline has one summit. Check all four sides so an
+    // exposed tip of a longer ridge never gets its own, disconnected profile.
+    struct Peak {
+        float x, z, dx, dz, height, exponent, corner;
+    };
+    std::vector<Peak> peaks_;
+    std::vector<int> small_;
+
+    void find_small_rock(int x, int y) {
+        const auto& first = in_.at(x, y);
+        for (int j = y; j <= y + 1; ++j)
+            for (int i = x; i <= x + 1; ++i) {
+                const auto& t = in_.at(i, j);
+                if (t.kind != Kind::Free || t.sea_level != first.sea_level || t.height != first.height) return;
+                int dx = i == x ? -1 : 1, dy = j == y ? -1 : 1;
+                if (cut(i, j, i - dx, j) || cut(i, j, i, j - dy)) return;
+                auto closed = [&](int a, int b) {
+                    return in_.at(a, b).kind == Kind::Water || cut(i, j, a, b);
+                };
+                if (!closed(i + dx, j) || !closed(i, j + dy)) return;
+            }
+        int wx = x + in_.x0 + int(in_.origin[0]), wz = y + in_.y0 + int(in_.origin[2]);
+        auto seed = [&](int channel) { return lattice(wx, channel, wz); };
+        int id = static_cast<int>(peaks_.size());
+        peaks_.push_back({x + 1.f, y + 1.f, 0.21f * seed(1), 0.21f * seed(2),
+                          1.09f + 0.17f * seed(3), 0.76f + 0.19f * seed(4), 0.39f + 0.18f * seed(5)});
+        for (int j : {y, y + 1})
+            for (int i : {x, x + 1}) small_[index(i, j)] = id;
+    }
+
+    Sample small_rock(const Peak& peak, float px, float pz, const TerrainTile& t) const {
+        // Piecewise linear slopes meet at an offset apex. Each reaches zero
+        // at the original boundary, even where another rock shares that edge.
+        auto distance = [](float x, float offset) {
+            return std::abs(x - offset) / (x < offset ? 1 + offset : 1 - offset);
+        };
+        float a = distance(px - peak.x, peak.dx), b = distance(pz - peak.z, peak.dz);
+        float radius = std::max(a, b) + peak.corner * std::min(a, b);
+        float rise = std::pow(clamp01(1 - radius), peak.exponent);
+        float water = *t.sea_level;
+        Sample s;
+        s.pos = {px, lerp(water - in_.water_depth * 0.35f, water + (t.height - water) * peak.height, rise), pz};
+        s.rim = smoothstep(0.45f, 1, rise);
+        s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
+        return s;
+    }
+
+    // Sample the outline in world space. Combine perpendicular edge distances
+    // to round convex corners. A cut is a shoreline on both sides. The compact
+    // support (one tile) keeps shared samples independent of the requesting tile.
+    Sample outcrop(float px, float pz, const TerrainTile& t) const {
+        const float water = *t.sea_level;
+        const auto& st = style(t);
+        const float wx = px + in_.x0 + in_.origin[0], wz = pz + in_.y0 + in_.origin[2];
+        // Tilt the interpolation between solved tiers, never the walkable surface.
+        // Broad changes in the direction of the tilt give a ridge saddles and spurs.
+        float lean = noise(wx * 0.32f, 17, wz * 0.32f);
+        float crest = noise(wx * 0.46f, 31, wz * 0.46f);
+        float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0;
+        int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(pz));
+        for (int y = cy - 1; y <= cy + 1; ++y)
+            for (int x = cx - 1; x <= cx + 1; ++x) {
+                const auto& a = in_.at(x, y);
+                if (a.sea_level != t.sea_level) continue;
+                float u = px - x, v = pz - y;
+                float w = std::max(0.f, 1 - std::abs(u - 0.5f)) * std::max(0.f, 1 - std::abs(v - 0.5f));
+                w *= (1 + 0.75f * lean * (u - 0.5f)) * (1 + 0.75f * crest * (v - 0.5f));
+                sum += w * a.height;
+                weight += w;
+                float du = u - clamp01(u), dv = v - clamp01(v);
+                if (a.kind == Kind::Flat) {
+                    float blend = 1 - smoothstep(0, 0.4f, std::hypot(du, dv));
+                    if (blend > plateau) {
+                        plateau = blend;
+                        flat_height = a.height;
+                    }
+                }
+                for (int e = 0; e < 4; ++e) {
+                    int ox = x + (e == 1) - (e == 3), oy = y + (e == 2) - (e == 0);
+                    const auto& other = in_.at(ox, oy);
+                    if (other.sea_level == t.sea_level && !cut(x, y, ox, oy)) continue;
+                    // At a connection a shelf can meet higher land instead of sea.
+                    if (!other.sea_level && (other.kind == Kind::Flat || other.kind == Kind::Free) &&
+                        other.height >= a.height) continue;
+                    float d = e % 2 ? std::hypot(u - (e == 1), dv) : std::hypot(du, v - (e == 2));
+                    side[e % 2] = std::max(side[e % 2], 1 - d);
+                }
+            }
+        float grain = noise(wx * st.detail * 0.32f, 0, wz * st.detail * 0.32f);
+        float edge = std::hypot(side[0], side[1]);
+        // Vary shoulder width and steepness independently. At a cut the
+        // profile always sinks to the same submerged base on either side.
+        float rise = clamp01(1 - edge * (1 + 0.56f * lean * (1 - clamp01(edge))));
+        float exponent = 0.96f + 0.40f * grain;
+        float top = sum / weight;
+        Sample s;
+        float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, exponent));
+        float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
+        s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
+        s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
+        s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
+        s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
+        return s;
+    }
 
     /// Tile (x, y)'s surface at (u, v). The point's shaping depends on where it is, not on
     /// which tile asks, so neighbours that blend agree on their shared edge.
@@ -211,6 +420,10 @@ private:
         float px = x + u, pz = y + v;
         Sample s;
         s.pos = {px, floor_height(t), pz};
+        if (t.sea_level) {
+            int id = small_[index(x, y)];
+            return id < 0 ? outcrop(px, pz, t) : small_rock(peaks_[id], px, pz, t);
+        }
         if (t.kind != Kind::Free) return s;
         const TerrainStyle& st = style(t);
         float gx, gz;
@@ -230,7 +443,7 @@ private:
                 for (int e = 0; e < 4; e++) {
                     int bx = tx + nx[e], by = ty + ny[e];
                     const auto& b = in_.at(bx, by);
-                    if (blends(a, b) || (a.kind == Kind::None && b.kind == Kind::None)) continue;
+                    if (blends(tx, ty, bx, by) || (a.kind == Kind::None && b.kind == Kind::None)) continue;
                     // the edge's segment, and the nearest point of it
                     bool vertical = nx[e] != 0;
                     float qx, qz;
@@ -252,12 +465,20 @@ private:
                     float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
                     int ox = on_a ? bx : tx, oy = on_a ? by : ty;
                     float there = base(ox, oy, clamp01(qx - ox), clamp01(qz - oy));
-                    float drop = here - there;
+                    // Only the visible drop rounds the bank. Using the submerged bed
+                    // here exposes a strip of rock under otherwise level trees.
+                    float drop = here - (other.kind == Kind::Water ? other.height : there);
                     if (drop > 0)
                         bevel = std::max(bevel, std::min(drop * 0.3f, 0.35f) * (1 - smoothstep(0.f, BevelReach, d)));
                 }
             }
         float fade = smoothstep(0.f, 0.3f, nearest);
+        if (st.shape == Shape::Strata) {
+            // The artwork repeats once per face tile, even on a half-height
+            // drop. Measure before the bevel and any displacement.
+            auto [lo, hi] = std::minmax({corner(x, y), corner(x + 1, y), corner(x, y + 1), corner(x + 1, y + 1)});
+            if (hi > lo) s.face_height = clamp01((h - lo) / (hi - lo));
+        }
         h -= bevel;
         s.rim = std::max(s.rim, bevel > 0 ? 0.6f * (1 - smoothstep(0.f, BevelReach, nearest)) : 0.f);
 
@@ -265,37 +486,57 @@ private:
         float a = st.relief * s.slope * fade, f = st.detail;
         float dx = g > 1e-5f ? -gx / g : 0, dz = g > 1e-5f ? -gz / g : 0;   // downhill: out of the cliff
         float push = 0, lift = 0;
+        // the noise is drawn in world coordinates, so a cliff keeps its shape whichever map
+        // it is built from (TerrainInput::origin)
+        const float wx = px + in_.x0 + in_.origin[0], wh = h + in_.origin[1], wz = pz + in_.y0 + in_.origin[2];
         switch (st.shape) {
             case Shape::Creased: {   // vertical crevices: noise that changes fast sideways, slowly with height
-                float n = std::fabs(noise(px * f, h * f * 0.25f, pz * f));
+                f *= 0.32f;
+                float n = std::fabs(noise(wx * f, wh * f * 0.25f, wz * f));
                 push = a * (2.2f * std::sqrt(n) - 1.f);
                 s.crease = 1 - smoothstep(0.f, 0.25f, n);
                 break;
             }
             case Shape::Jagged: {    // sharper and deeper, with teeth along the top
-                float n = std::fabs(noise(px * f, h * f * 0.3f, pz * f));
-                push = a * (2.5f * n - 0.8f) * 1.3f;
-                lift = a * 1.2f * std::pow(1 - n, 4.f) * s.slope;
+                float n = std::fabs(noise(wx * f, wh * f * 0.3f, wz * f));
+                push = a * (1.65f * n - 0.55f);
+                lift = a * 0.95f * std::pow(1 - n, 3.f) * s.slope;
                 s.crease = 1 - smoothstep(0.f, 0.18f, n);
                 break;
             }
-            case Shape::Strata: {    // horizontal ledges: each band juts out at its foot
-                float bands = st.bands > 0 ? static_cast<float>(st.bands) : 3.f;
-                float b = h * bands - std::floor(h * bands);
-                float n = noise(px * f * 0.5f, h * bands, pz * f * 0.5f);
-                push = a * (1.2f * smoothstep(0.55f, 0.95f, 1 - b) - 0.6f + 0.35f * n);
-                s.crease = smoothstep(0.6f, 0.9f, b);
+            case Shape::Strata: {
+                // Align the profile breaks with mesh columns.
+                // Vary the width and depth per rib, never across its flat face.
+                int ribs = ribs_per_tile(st);
+                auto relief_at = [&](bool along_x, float along) {
+                    float phase = along * ribs;
+                    int i = static_cast<int>(phase);
+                    Rib rib = wall_rib(x, y, along_x, ribs, i);
+                    float step = (phase - i) * Rib::Steps;
+                    float depth = 1.20f + 0.38f * noise(rib.id, wh * 0.91f, 13);
+                    if (rib.diagonal && s.face_height > 0 && s.face_height < 1 && level_along(x, y, along_x)) {
+                        float offset = rib.diagonal_offset(step, s.face_height) / (Rib::Steps * ribs);
+                        if (along_x) px += offset;
+                        else pz += offset;
+                        return rib.wide.projection(step) * depth;
+                    }
+                    return rib.projection(step, s.face_height) * depth;
+                };
+                float relief = dz * dz * relief_at(true, u) + dx * dx * relief_at(false, v);
+                push = a * (0.8f * relief - 0.14f);
+                s.rim = std::max(s.rim, 0.5f * s.slope);
+                s.crease = 1 - clamp01(relief) * s.slope;
                 break;
             }
             case Shape::Rounded: {   // soft lumps
-                float n = noise(px * f * 0.6f, h * f * 0.6f, pz * f * 0.6f);
+                float n = noise(wx * f * 0.6f, wh * f * 0.45f, wz * f * 0.6f);
                 push = a * n;
                 lift = a * 0.4f * n;
                 s.crease = smoothstep(0.2f, 0.7f, -n) * 0.5f;
                 break;
             }
             case Shape::Smooth: {    // no relief; streaks for colour only
-                s.crease = smoothstep(0.3f, 0.9f, std::fabs(noise(px * 6, h * 0.5f, pz * 6)));
+                s.crease = smoothstep(0.3f, 0.9f, std::fabs(noise(wx * 6, wh * 0.5f, wz * 6)));
                 break;
             }
         }
@@ -307,52 +548,144 @@ private:
                   base_at(px, pz);
         s.rim = std::max(s.rim, smoothstep(0.015f, 0.08f, -k) * s.slope);
         s.hollow = smoothstep(0.015f, 0.1f, k);
+        // Keep the rock colour across level joins and inside corners. Only
+        // blend to the surrounding ground where this formation actually ends.
+        if (s.face_height >= 0) s.stone_cover = fade;
         return s;
     }
 
     // -- output --
-    uint32_t vertex(V3 p, V3 n, Colour c, const TerrainTile& t, float crease) {
+    uint32_t vertex(V3 p, V3 n, Colour c, const TerrainTile& t, float crease, float face_height = 0) {
         auto i = static_cast<uint32_t>(out_.vertex_count());
         out_.positions.insert(out_.positions.end(), {p.x + in_.x0, p.y, p.z + in_.y0});
         out_.normals.insert(out_.normals.end(), {n.x, n.y, n.z});
         out_.colours.insert(out_.colours.end(), {c.r, c.g, c.b});
         const TerrainStyle& st = style(t);
-        bool rock = t.kind == Kind::Free;
-        out_.attributes.insert(out_.attributes.end(), {rock ? static_cast<float>(st.shape) : -1.f, st.detail,
-                                                       static_cast<float>(st.bands), crease});
+        bool rock = t.kind == Kind::Free || t.sea_level;
+        bool layered = st.shape == Shape::Strata;
+        out_.attributes.insert(out_.attributes.end(), {rock ? static_cast<float>(st.shape) : -1.f, layered ? 1 - crease : st.detail,
+                                                       static_cast<float>(layered ? layer_count(st) : st.bands),
+                                                       layered ? std::max(0.f, face_height) : crease});
         return i;
     }
     void triangle(uint32_t a, uint32_t b, uint32_t c) { out_.indices.insert(out_.indices.end(), {a, b, c}); }
 
+    static Colour stone(const TerrainStyle& st, const Sample& s, float crown) {
+        Colour c = mix(st.face, st.top, 0.24f + 0.76f * crown);
+        c = mix(c, st.lip, 0.12f + 0.42f * s.rim);
+        return mix(c, st.crease, s.crease * 0.065f + s.hollow * 0.13f);
+    }
+
     /// A vertex's colour. A free tile's level parts are its style's top where it's part of
     /// a slope, else its own ground (grass under trees).
     Colour colour(const TerrainTile& t, const Sample& s, V3 normal, bool detailed) const {
+        if (t.sea_level) {
+            // The same stone runs across the walkable shelf and its sloping
+            // shoulder. Blend by exposure above water, without a tile boundary.
+            const auto& st = style(t);
+            float above = s.pos.y - *t.sea_level;
+            float crown = smoothstep(0.1f, 0.95f, above);
+            float plane = smoothstep(0.35f, 1, normal.y);
+            return stone(st, s, crown * (0.66f + 0.34f * plane));
+        }
         if (t.kind == Kind::Flat) return ground_colour(s.pos.x, s.pos.z, t.top);
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
         // the level parts: the ground's colour where it's known, else the style's top on a slope
         Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
+        if (s.face_height >= 0) {
+            // The rib projection is mesh data. Light both sides of the same stone.
+            Sample neutral = s;
+            neutral.crease = 0.5f;
+            Colour face = stone(st, neutral, 0.30f * (1 - rock));
+            return mix(level, face, std::max(rock, s.stone_cover));
+        }
+        if (st.shape != Shape::Smooth) return mix(level, stone(st, s, 1 - rock), rock);
         Colour c = mix(level, st.face, rock);
-        c = mix(c, st.crease, rock * s.crease * (st.shape == Shape::Strata ? 0.4f : 0.5f));
+        c = mix(c, st.crease, rock * s.crease * 0.5f);
         c = mix(c, st.lip, s.rim * 0.85f);
         return scale(c, 1 - 0.25f * s.hollow);
     }
 
+    // Use the actual diagonal selected by tile(). Treat vertices on the
+    // plane as submerged so a grazing triangle cannot add a spurious bank.
+    void trace_waterline(size_t first, float water) {
+        for (size_t k = first; k < out_.indices.size(); k += 3) {
+            V3 hit[2];
+            int count = 0;
+            for (int e = 0; e < 3; ++e) {
+                V3 a = pos(out_.indices[k + e]), b = pos(out_.indices[k + (e + 1) % 3]);
+                if ((a.y > water) == (b.y > water)) continue;
+                hit[count++] = a + (b - a) * ((water - a.y) / (b.y - a.y));
+            }
+            if (count == 2 && (hit[0].x != hit[1].x || hit[0].z != hit[1].z))
+                out_.waterlines.push_back({hit[0].x, hit[0].z, hit[1].x, hit[1].z});
+        }
+    }
+
+    int subdivisions(int x, int y) const {
+        if (!detailed_[index(x, y)]) return 1;
+        const auto& t = in_.at(x, y);
+        if (!t.sea_level && style(t).shape == Shape::Strata) {
+            int steps = Rib::Steps * ribs_per_tile(style(t));
+            return steps * std::max(1, (in_.detail + steps - 1) / steps);
+        }
+        return std::max(1, in_.detail);
+    }
+
+    struct RibEdges {
+        bool along_x = false;
+        std::vector<uint32_t> split;
+    };
+
+    // Give each side of a sharp edge its own normal by copying the vertices
+    // along that edge. Turning walls blend the two profiles and stay welded.
+    RibEdges rib_edges(int x, int y, int n, std::vector<Sample>& samples) {
+        const auto& t = in_.at(x, y);
+        if (!detailed_[index(x, y)] || t.sea_level || style(t).shape != Shape::Strata) return {};
+        bool along_x = level_along(x, y, true), along_z = level_along(x, y, false);
+        if (along_x == along_z) return {};
+
+        // A shorter section only needs a sharp edge where it actually projects.
+        // Leave the flat part of the shared front and the ends of the wall welded.
+        RibEdges edges{along_x, std::vector<uint32_t>(samples.size())};
+        int stride = along_x ? 1 : n + 1;
+        auto depth = [&](int k) { return along_x ? samples[k].pos.z : samples[k].pos.x; };
+        for (int j = 1; j < n; ++j)
+            for (int i = 1; i < n; ++i) {
+                int k = j * (n + 1) + i;
+                float before = depth(k) - depth(k - stride);
+                float after = depth(k + stride) - depth(k);
+                if (std::abs(after - before) < 1e-4f) continue;
+                Sample s = samples[k];
+                samples.push_back(s);
+                edges.split[k] = vertex(s.pos, {}, {}, t, s.crease, s.face_height);
+            }
+        return edges;
+    }
+
     /// The surface of one tile: a grid of quads (one quad if nothing shapes it).
     void tile(int x, int y) {
-        int n = detailed_[index(x, y)] ? std::max(1, in_.detail) : varied_[index(x, y)] ? GroundQuads : 1;
-        size_t first = out_.vertex_count();
+        int n = detailed_[index(x, y)] ? subdivisions(x, y) : varied_[index(x, y)] ? GroundQuads : 1;
+        size_t first = out_.vertex_count(), first_index = out_.indices.size();
         std::vector<Sample> samples;
         samples.reserve(static_cast<size_t>((n + 1) * (n + 1)));
         for (int j = 0; j <= n; j++)
             for (int i = 0; i <= n; i++) samples.push_back(surface(x, y, static_cast<float>(i) / n, static_cast<float>(j) / n));
-        for (const auto& s : samples) vertex(s.pos, {0, 0, 0}, {0, 0, 0}, in_.at(x, y), s.crease);
+        for (const auto& s : samples) vertex(s.pos, {0, 0, 0}, {0, 0, 0}, in_.at(x, y), s.crease, s.face_height);
         auto at = [&](int i, int j) { return static_cast<uint32_t>(first + static_cast<size_t>(j * (n + 1) + i)); };
+
+        auto edges = rib_edges(x, y, n, samples);
         for (int j = 0; j < n; j++)
             for (int i = 0; i < n; i++) {
                 // split each quad along the diagonal that follows the slope better
                 uint32_t a = at(i, j), b = at(i + 1, j), c = at(i, j + 1), d = at(i + 1, j + 1);
+                if (!edges.split.empty()) {
+                    auto& other = edges.along_x ? c : b;
+                    if (uint32_t copy = edges.split[a - first]) a = copy;
+                    if (uint32_t copy = edges.split[other - first]) other = copy;
+                }
                 if (std::fabs(py(a) - py(d)) <= std::fabs(py(b) - py(c))) {
                     triangle(a, b, d);
                     triangle(a, d, c);
@@ -361,6 +694,7 @@ private:
                     triangle(b, d, c);
                 }
             }
+        if (auto water = in_.at(x, y).sea_level) trace_waterline(first_index, *water);
         surface_tiles_.push_back({x, y, first, n, std::move(samples)});
     }
     float py(uint32_t i) const { return out_.positions[i * 3 + 1]; }
@@ -382,12 +716,15 @@ private:
                    (q(out_.positions[i * 3 + 2]) * 83492791);
         };
         std::unordered_map<int64_t, V3> shared;
-        for (size_t i = 0; i < nv; i++) shared[key(i)] = shared[key(i)] + acc[i];
+        // The extra vertices at rib corners deliberately shade independently.
+        for (const auto& st : surface_tiles_)
+            for (size_t i = st.first; i < st.first + st.grid_size(); ++i)
+                shared[key(i)] = shared[key(i)] + acc[i];
         for (const auto& st : surface_tiles_) {
             const auto& t = in_.at(st.x, st.y);
             for (size_t k = 0; k < st.samples.size(); k++) {
                 size_t i = st.first + k;
-                V3 nrm = shared[key(i)];
+                V3 nrm = k < st.grid_size() ? shared[key(i)] : acc[i];
                 float len = length(nrm);
                 nrm = len > 1e-9f ? nrm * (1 / len) : V3{0, 1, 0};
                 out_.normals[i * 3] = nrm.x, out_.normals[i * 3 + 1] = nrm.y, out_.normals[i * 3 + 2] = nrm.z;
@@ -404,8 +741,8 @@ private:
         const int nx[] = {0, 1, 0, -1}, ny[] = {-1, 0, 1, 0};
         int ox = x + nx[e], oy = y + ny[e];
         const auto& o = in_.at(ox, oy);
-        if (o.kind == Kind::None || blends(t, o)) return;
-        int n = std::max(detailed_[index(x, y)] ? in_.detail : 1, inside(ox, oy) && detailed_[index(ox, oy)] ? in_.detail : 1);
+        if (o.kind == Kind::None || blends(x, y, ox, oy)) return;
+        int n = std::max(subdivisions(x, y), subdivisions(ox, oy));
         // along the edge, in the order that keeps the wall clockwise seen from the neighbour
         auto uv = [&](int k) -> std::pair<float, float> {
             float s = static_cast<float>(k) / n;
@@ -426,7 +763,9 @@ private:
         }
         if (!any) return;
         V3 normal{static_cast<float>(nx[e]), 0, static_cast<float>(ny[e])};
-        Colour wall = style(t).face, dark = mix(style(t).face, style(t).crease, 0.6f);
+        const auto& st = style(t);
+        Colour wall = st.shape == Shape::Smooth ? st.face : stone(st, {}, 0.f);
+        Colour dark = mix(wall, st.crease, st.shape == Shape::Smooth ? 0.6f : 0.18f);
         for (int k = 0; k < n; k++) {
             size_t a = static_cast<size_t>(k), b = a + 1;
             if (top[a] <= bottom[a] && top[b] <= bottom[b]) continue;
@@ -435,7 +774,7 @@ private:
             float x0 = x + u0, z0 = y + v0, x1 = x + u1, z1 = y + v1;
             TerrainTile as_rock = t;
             as_rock.kind = Kind::Free;   // a wall is rock, whatever stands on top
-            uint32_t ta = vertex({x0, top[a], z0}, normal, wall, as_rock, 0), tb = vertex({x1, top[b], z1}, normal, wall, as_rock, 0);
+            uint32_t ta = vertex({x0, top[a], z0}, normal, wall, as_rock, 0, 1), tb = vertex({x1, top[b], z1}, normal, wall, as_rock, 0, 1);
             uint32_t ba = vertex({x0, std::min(bottom[a], top[a]), z0}, normal, dark, as_rock, 0.5f);
             uint32_t bb = vertex({x1, std::min(bottom[b], top[b]), z1}, normal, dark, as_rock, 0.5f);
             triangle(ta, tb, bb);
@@ -448,6 +787,7 @@ private:
         size_t first;
         int n;
         std::vector<Sample> samples;
+        size_t grid_size() const { return static_cast<size_t>((n + 1) * (n + 1)); }
     };
 
     const TerrainInput& in_;

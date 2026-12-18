@@ -2,7 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
-#include <stdexcept>
+#include <charconv>
+#include <optional>
 
 #include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/image.hpp>
@@ -70,6 +71,23 @@ std::vector<std::string> split(const std::string& s, char sep) {
 std::string trim(const std::string& s) {
     size_t a = s.find_first_not_of(" \t"), b = s.find_last_not_of(" \t");
     return a == std::string::npos ? "" : s.substr(a, b - a + 1);
+}
+
+/// A whole number or nothing (std::from_chars: no exceptions, which the web build can't catch).
+std::optional<long long> parse_int(const std::string& s) {
+    std::string t = trim(s);
+    long long v = 0;
+    auto [end, ec] = std::from_chars(t.data(), t.data() + t.size(), v);
+    if (ec != std::errc() || end != t.data() + t.size() || t.empty()) return std::nullopt;
+    return v;
+}
+
+std::optional<float> parse_float(const std::string& s) {
+    std::string t = trim(s);
+    float v = 0;
+    auto [end, ec] = std::from_chars(t.data(), t.data() + t.size(), v);
+    if (ec != std::errc() || end != t.data() + t.size() || t.empty()) return std::nullopt;
+    return v;
 }
 
 std::string arg(const std::map<std::string, std::string>& args, const std::string& key) {
@@ -147,21 +165,33 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
         if (args.contains("frames")) get_tree()->call_deferred("quit", 1);
         return;
     }
-    try {
-        if (args.contains("window-frame")) session_->window_frame_override = std::stoi(arg(args, "window-frame")) - 1;
+    {
+        bool bad = false;
+        auto int_arg = [&](const char* key) {
+            auto v = parse_int(arg(args, key));
+            bad |= !v;
+            return v.value_or(0);
+        };
+        if (args.contains("window-frame")) session_->window_frame_override = static_cast<int>(int_arg("window-frame")) - 1;
         if (args.contains("intents"))
             for (auto& s : split(arg(args, "intents"), ';'))
                 if (!trim(s).empty()) script_.push_back(trim(s));
-        if (args.contains("frames")) frames_left_ = std::stoi(arg(args, "frames"));
-        if (args.contains("zoom")) zoom_ = std::stof(arg(args, "zoom"));
-        if (args.contains("seed")) UtilityFunctions::seed(std::stoll(arg(args, "seed")));
-    } catch (const std::exception&) {
-        UtilityFunctions::printerr("bad command line value");
-        get_tree()->call_deferred("quit", 1);
-        return;
+        if (args.contains("frames")) frames_left_ = static_cast<int>(int_arg("frames"));
+        if (args.contains("zoom")) {
+            auto z = parse_float(arg(args, "zoom"));
+            bad |= !z;
+            if (z) zoom_ = *z;
+        }
+        if (args.contains("seed")) UtilityFunctions::seed(int_arg("seed"));
+        if (bad) {
+            UtilityFunctions::printerr("bad command line value");
+            get_tree()->call_deferred("quit", 1);
+            return;
+        }
     }
     screenshot_ = arg(args, "screenshot");
     player_model_ = arg(args, "player-model");
+    generated_characters_ = args.contains("generated-characters");
 
     // behind the UI: the bars beside the portrait column in a wide window
     auto* bars = memnew(ColorRect);
@@ -269,12 +299,34 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     // 3D, portrait and no minimap unless asked otherwise
     hide_minimap_ = !args.contains("minimap");
     session_->debug_overlays = args.contains("debug");
-    set_portrait(!args.contains("landscape"));
+    session_->audio.muted = args.contains("mute");
+    portrait_ = !args.contains("landscape");
+    if (args.contains("fullscreen-gameplay")) toggle_fullscreen_gameplay();
+    else {
+        windowed_gameplay_ = args.contains("gameplay");
+        set_portrait(portrait_);
+    }
     set_view(!args.contains("2d"));
 }
 
-void Gba3dMain::set_portrait(bool portrait) {
-    portrait_ = portrait;
+static bool desktop_window() {
+    return DisplayServer::get_singleton()->get_name() != "headless" && !OS::get_singleton()->has_feature("web");
+}
+
+void Gba3dMain::toggle_fullscreen_gameplay() {
+    fullscreen_gameplay_ = !fullscreen_gameplay_;
+    if (desktop_window()) {
+        Window* window = get_window();
+        if (fullscreen_gameplay_) previous_mode_ = window->get_mode();
+        window->set_mode(fullscreen_gameplay_ ? Window::MODE_FULLSCREEN : previous_mode_);
+    }
+    set_portrait(portrait_);
+}
+
+void Gba3dMain::set_portrait(bool requested) {
+    portrait_ = requested;
+    const bool portrait = requested && !gameplay();
+    side_->set_visible(!gameplay() && (!touch_->active() || portrait));
     root_->set_vertical(portrait);
     hud_->set_visible(!portrait && session_->debug_overlays);
     side_->set_h_size_flags(portrait ? Control::SIZE_EXPAND_FILL : Control::SIZE_FILL);
@@ -289,7 +341,7 @@ void Gba3dMain::set_portrait(bool portrait) {
         root_->set_offset(SIDE_RIGHT, 0);
     }
     // a desktop window takes the layout's shape (a browser's canvas is the page's)
-    if (DisplayServer::get_singleton()->get_name() != "headless" && !OS::get_singleton()->has_feature("web")) {
+    if (!gameplay() && get_window()->get_mode() == Window::MODE_WINDOWED && desktop_window()) {
         Window* win = get_window();
         Vector2i size = win->get_size();
         if (portrait && size.x > size.y) win->set_size(Vector2i(540, 720));
@@ -315,6 +367,7 @@ void Gba3dMain::set_view(bool use3d) {
         world_->session = session_;
         world_->zoom = zoom_;
         world_->player_model_override = player_model_;
+        world_->generated_characters = generated_characters_;
         vp->add_child(world_);
         container->add_child(vp);
         stage_->add_child(container);
@@ -344,7 +397,13 @@ void Gba3dMain::_unhandled_input(const Ref<InputEvent>& event) {
     switch (k->get_physical_keycode()) {
         case KEY_F3: set_view(!use3d_); break;
         case KEY_F2: hide_minimap_ = !hide_minimap_; break;
-        case KEY_F4: set_portrait(!portrait_); break;
+        case KEY_F11: toggle_fullscreen_gameplay(); break;
+        case KEY_F4:
+            if (!fullscreen_gameplay_) {
+                windowed_gameplay_ = false;
+                set_portrait(!portrait_);
+            }
+            break;
         case KEY_F1: set_debug(!session_->debug_overlays); break;
         default: return;
     }
@@ -355,11 +414,11 @@ void Gba3dMain::layout_touch() {
     bool touch = touch_->active();
     Vector2 win = get_viewport()->get_visible_rect().size;
     // a phone held upright gets the portrait layout, turned sideways the landscape one
-    if (touch && (win.y > win.x) != portrait_) set_portrait(win.y > win.x);
+    if (!gameplay() && touch && (win.y > win.x) != portrait_) set_portrait(win.y > win.x);
     // landscape: the stage alone, the buttons over it (the GBA screen still covers the stage
     // in battles and menus)
-    side_->set_visible(!touch || portrait_);
-    if (touch && portrait_) {
+    side_->set_visible(!gameplay() && (!touch || portrait_));
+    if (!gameplay() && touch && portrait_) {
         float used = stage_->get_custom_minimum_size().y + gba_->get_custom_minimum_size().y;
         root_->set_offset(SIDE_BOTTOM, used - win.y);
         touch_->set_area(Rect2(0, used, win.x, win.y - used), true);
@@ -403,7 +462,7 @@ void Gba3dMain::_process(double) {
     layout_touch();
     // portrait: the view and the GBA screen are the same height (3:2, like the GBA screen), in
     // a 3:4 column that a wider window (a browser on a desktop) shows centred
-    if (portrait_) {
+    if (!gameplay() && portrait_) {
         Vector2 win = get_viewport()->get_visible_rect().size;
         float w = std::min(win.x, win.y * 0.75f), margin = std::floor((win.x - w) / 2);
         root_->set_offset(SIDE_LEFT, margin);
@@ -420,17 +479,15 @@ void Gba3dMain::_process(double) {
     backdrop_->set_visible(screen);
     if (screen && big_screen_->get_texture().is_null()) big_screen_->set_texture(session_->screen());
     // in 2D the map is the view itself; the touch buttons over the 3D view in landscape need its corner
-    bool no_minimap = hide_minimap_ || (touch_->active() && !portrait_);
+    bool no_minimap = hide_minimap_ || (touch_->active() && (gameplay() || !portrait_));
     map_->set_visible(!screen && !(use3d_ && no_minimap));
     fade_->set_visible(s.fade.amount > 0 && !screen);
     fade_->set_color(Color(s.fade.r / 255.f, s.fade.g / 255.f, s.fade.b / 255.f, s.fade.amount));
 }
 
 void Gba3dMain::_physics_process(double) {
-    try {
-        run_script();
-    } catch (const std::exception& e) {
-        UtilityFunctions::printerr(String::utf8(e.what()));
+    if (auto err = run_script(); !err.empty()) {
+        UtilityFunctions::printerr(String::utf8(err.c_str()));
         get_tree()->quit(1);
         return;
     }
@@ -442,55 +499,77 @@ void Gba3dMain::_physics_process(double) {
     }
 }
 
-void Gba3dMain::run_script() {
+std::string Gba3dMain::run_script() {
     if (script_hold_ > 0 && --script_hold_ == 0) session_->input.script = 0;
     if (script_wait_ > 0) {
         script_wait_--;
-        return;
+        return "";
     }
-    if (script_intent_ && !script_intent_->finished()) return;
+    if (script_intent_ && !script_intent_->finished()) return "";
     if (script_intent_) {
         UtilityFunctions::print(String::utf8(("[script] " + intents::describe(*script_intent_)).c_str()));
         script_intent_.reset();
     }
-    if (script_.empty()) return;
+    if (script_.empty()) return "";
     std::string cmd = script_.front();
     script_.pop_front();
     auto colon = cmd.find(':');
     std::string name = cmd.substr(0, colon), rest = colon == std::string::npos ? "" : cmd.substr(colon + 1);
-    if (name == "hold") {
-        // hold:BUTTONS,FRAMES  e.g. hold:right,40  hold:up+b,24  (raw input, like the keyboard)
-        auto hp = split(rest, ',');
-        if (hp.size() != 2) throw std::invalid_argument("bad script command " + cmd);
+    std::string bad = "bad script command " + cmd;
+    auto button_set = [&](const std::string& names) -> std::optional<uint32_t> {
         uint32_t k = 0;
-        for (const auto& b : split(hp[0], '+')) {
-            uint32_t bit = buttons::from_name(b);
-            if (!bit) throw std::invalid_argument("unknown button " + b);
+        for (const auto& b : split(names, '+')) {
+            uint32_t bit = buttons::from_name(trim(b));
+            if (!bit) return std::nullopt;
             k |= bit;
         }
-        session_->input.script = k;
-        script_hold_ = script_wait_ = std::stoi(hp[1]);
-        return;
+        return k;
+    };
+    if (name == "hold" || name == "press") {
+        // hold:BUTTONS,FRAMES  e.g. hold:right,40  hold:up+b,24  (raw input, like the keyboard)
+        // press:BUTTONS[,FRAMES]  the same as an intent: e.g. press:l  press:a+r,4
+        auto hp = split(rest, ',');
+        if (hp.empty() || hp.size() > 2 || (name == "hold" && hp.size() != 2)) return bad;
+        auto k = button_set(hp[0]);
+        if (!k) return "unknown button in " + cmd;
+        auto frames = hp.size() == 2 ? parse_int(hp[1]) : std::optional<long long>(1);
+        if (!frames) return bad;
+        if (name == "press") {
+            script_intent_ = session_->submit(emerald::Intent::press(*k, static_cast<int>(*frames)));
+            return "";
+        }
+        session_->input.script = *k;
+        script_hold_ = script_wait_ = static_cast<int>(*frames);
+        return "";
+    }
+    if (name == "face") {
+        // face:up|down|left|right  turn without walking
+        const std::pair<const char*, emerald::Dir> dirs[] = {
+            {"up", emerald::Dir::North}, {"down", emerald::Dir::South}, {"left", emerald::Dir::West}, {"right", emerald::Dir::East}};
+        for (auto [n, d] : dirs)
+            if (trim(rest) == n) {
+                script_intent_ = session_->submit(emerald::Intent::face(d));
+                return "";
+            }
+        return bad;
     }
     std::vector<int> nums;
     if (!rest.empty())
-        for (auto& n : split(rest, ',')) nums.push_back(std::stoi(n));
-    auto need = [&](size_t n) {
-        if (nums.size() < n) throw std::invalid_argument("bad script command " + cmd);
-    };
-    if (name == "interact") {
-        need(1);
+        for (auto& n : split(rest, ',')) {
+            auto v = parse_int(n);
+            if (!v) return bad;
+            nums.push_back(static_cast<int>(*v));
+        }
+    if (name == "interact" && !nums.empty())
         script_intent_ = session_->submit(nums.size() == 1 ? emerald::Intent::interact(nums[0]) : emerald::Intent::interact_at(nums[0], nums[1]));
-    } else if (name == "text") script_intent_ = session_->submit(emerald::Intent::advance_text(true));
-    else if (name == "choose") {
-        need(1);
-        script_intent_ = session_->submit(emerald::Intent::choose(nums[0]));
-    } else if (name == "wait") {
-        need(1);
-        script_wait_ = nums[0];
-    } else if (name == "view3d") set_view(true);
+    else if (name == "text") script_intent_ = session_->submit(emerald::Intent::advance_text(true));
+    else if (name == "choose" && !nums.empty()) script_intent_ = session_->submit(emerald::Intent::choose(nums[0]));
+    else if (name == "wait" && !nums.empty()) script_wait_ = nums[0];
+    else if (name == "view3d") set_view(true);
     else if (name == "view2d") set_view(false);
-    else throw std::invalid_argument("unknown script command " + cmd);
+    else if (name == "interact" || name == "choose" || name == "wait") return bad;
+    else return "unknown script command " + cmd;
+    return "";
 }
 
 void Gba3dMain::finish() {

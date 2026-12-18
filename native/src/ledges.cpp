@@ -20,7 +20,7 @@ using Pieces = std::map<std::pair<int, int>, Piece>;   // by (bx, by)
 /// neighbour there. A neighbouring run offers both of its side ports until its own shape is
 /// known.
 bool joins(const Pieces& pieces, int bx, int by, Dir port, Dir drop) {
-    auto [dx, dy] = G::vec(port);
+    auto [dx, dy] = dir_vec(port);
     auto it = pieces.find({bx + dx, by + dy});
     if (it == pieces.end()) return false;
     for (auto [np, ndrop] : ports(it->second.shape, it->second.f))
@@ -73,7 +73,7 @@ std::vector<MapFeature> find(const MapGrid& g) {
             if (const std::string* t = objects.part(g, bx, by); t && *t == "tree") continue;
             std::vector<Port> incoming;
             for (Dir p : {Dir::South, Dir::North, Dir::West, Dir::East}) {
-                auto [dx, dy] = G::vec(p);
+                auto [dx, dy] = dir_vec(p);
                 auto n = pieces.find({bx + dx, by + dy});
                 if (n == pieces.end()) continue;
                 for (auto [np, ndrop] : ports(n->second.shape, n->second.f))
@@ -105,7 +105,7 @@ std::vector<MapFeature> find(const MapGrid& g) {
                     : right       ? LedgeShape::EndRight
                                   : LedgeShape::Single;
         }
-        out.push_back({FeatureKind::Ledge, bx - G::MapOffset, by - G::MapOffset, f, shape});
+        out.push_back({FeatureKind::Ledge, bx - g.offset, by - g.offset, f, shape});
     }
     std::sort(out.begin(), out.end(), [](const MapFeature& a, const MapFeature& b) {
         return a.y != b.y ? a.y < b.y : a.x < b.x;

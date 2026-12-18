@@ -9,6 +9,8 @@
 //  - A free tile takes each corner from the highest tile meeting there, and blends between
 //    its corners with the style's steepness. A cliff face, a blocked tile below higher
 //    ground, so rises across its own tile, where the game draws its rock.
+//  - Sea formations taper to their own waterline. Enclosed ridges rise above the shelf.
+//    The same profile separates adjacent rocks whose edges are marked as cuts.
 //  - The slope is then roughened by the style: creases (vertical crevices), strata
 //    (horizontal ledges), jagged (sharp ridges and teeth), rounded (lumps) or smooth.
 //  - Ground is coloured per quarter tile when the input says so (TerrainInput::ground),
@@ -22,6 +24,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 #include <vector>
 
 #include "heights.hpp"
@@ -34,6 +37,10 @@ struct TerrainTile {
     float height = 0;         // world units; for water, its surface
     int style = 0;            // index into TerrainInput::styles
     Colour top;               // its ground colour: a flat tile's, or a free one's away from slopes
+    std::optional<float> sea_level = std::nullopt;  // only for identified sea formations
+    /// The sides (bits of RockBits: 1 north, 2 east, 4 south, 8 west) where it meets another
+    /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
+    uint8_t rock_edges = 0;
 };
 
 struct TerrainInput {
@@ -48,15 +55,27 @@ struct TerrainInput {
     /// Level ground takes it, and so do the level parts of a shaped tile (rock only where it
     /// slopes). Empty: each tile's own top colour.
     std::vector<Colour> ground;
+    /// Where these coordinates lie in the world that the rock's relief noise is drawn from
+    /// (x, height, z, added to tile coordinates and heights): a view that rebuilds the same
+    /// place from another map's coordinates passes the offset between them, so its cliffs
+    /// keep their shape.
+    float origin[3] = {0, 0, 0};
 
     const TerrainTile& at(int x, int y) const;   // local coordinates; a None tile outside
 };
 
+/// Intersection of a sea rock triangle with its water plane, in map coordinates.
+struct Waterline {
+    float x0, z0, x1, z1;
+};
+
 struct TerrainMesh {
+    std::vector<Waterline> waterlines;
     std::vector<float> positions, normals, colours;   // 3 floats per vertex
     /// 4 floats per vertex, for a shader that draws the rock's fine detail: the style's
-    /// shape (TerrainStyle::Shape as a number; -1 for ground), its detail, its bands, and
-    /// how deep in a crevice the vertex is (0..1).
+    /// shape (TerrainStyle::Shape as a number; -1 for ground), its detail (rib projection for strata),
+    /// its bands, and
+    /// the height within a strata face or the depth of a crevice for other styles (0..1).
     std::vector<float> attributes;
     std::vector<uint32_t> indices;                      // triangles, clockwise seen from the front (Godot's way)
     size_t vertex_count() const { return positions.size() / 3; }

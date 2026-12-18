@@ -76,15 +76,34 @@ is rows at 0 and 2, with the top at 4.
 1. `maps.<MAP>.tiles["x,y"]`: one tile on one map.
 2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
    different things on different maps).
-3. `tilesets.<tileset symbol>["0x269"]`: the tileset's meaning, keyed by the tileset's
+3. `rocks` describes which metatiles can form an outcrop and which behaviours
+   count as shallow water. A local mass touching a beach keeps its land roles.
+   For each connected set of maps, `tools/heights/patterns.py` follows the actual
+   connection offsets and joins pieces whose facing edges are both open. A lip
+   or face closes one side and an outer corner closes two. An override on any
+   piece withdraws its formation from automatic classification.
+
+   Outlines exposed to the sea form tier zero. A breadth-first traversal from
+   those outlines counts how many boundaries separate each interior outline
+   from the shore. Each additional boundary raises the surface one step. The
+   central ridge on Route 105 is one example. The traversal crosses map seams,
+   so a ridge that continues on another layout keeps its elevation. Touching
+   shoreline outlines stay separate unless they share an enclosed ridge.
+   A single-map preview can only use the neighbours included in that preview.
+4. With `water_objects` enabled, the object table supplies the footprints of objects
+   with `ground: "water"`. Their pieces count as water for formation detection, including
+   pieces at a map boundary. Matching adjacent cells within the same pattern get
+   `water.level` terms, even across a map connection. The term has ordinary hard
+   weight when choosing a map shift and full footprint weight when reshaping a map.
+5. `tilesets.<tileset symbol>["0x269"]`: the tileset's meaning, keyed by the tileset's
    symbol (`gTileset_Fallarbor`). Metatile ids are the game's: in Emerald 0x200 and up are
    the secondary tileset's (the game's tile table, `native/data/tiles_bpee.json`, says
    where).
-4. `behaviors.<MB_...>`: a role by behavior. Then the role of the behavior's class in the
+6. `behaviors.<MB_...>`: a role by behavior. Then the role of the behavior's class in the
    game's tile table ([game-data.md](game-data.md)): a ledge class gives the ledge's role
    (`MB_JUMP_SOUTH` is `ledge_s`), `waterfall` gives `face_s`. Emerald's table needs no
    `behaviors` of its own.
-5. Otherwise by collision: walkable is `flat`, surfable is `water`, blocked is unknown.
+7. Otherwise by collision: walkable is `flat`, surfable is `water`, blocked is unknown.
 
 A role of `""` forces unknown. Only blocked tiles that draw a face need entries; open
 ground is flat by default. The roles themselves (what `face_s` claims) are in code and
@@ -122,6 +141,17 @@ from again. A foot that makes a claim of its own about the ledge (the lip of a r
 ledge runs into) is left out. Flat feet are level anyway; this ties trees and water
 among them, so a ledge drops half a step all along or nowhere.
 
+A shelf has a one-step drop to the water along every exposed side inside the map
+(`rock.shore`). This keeps a distant seam from pulling a rock several steps above
+the local sea. Inside a formation, `rock.tier` fixes the difference between
+adjacent tiles at the difference between their tiers. Touching shelves share the same
+base elevation even when the mesh cuts a channel between them.
+
+The solver also ties **the water around a formation** (`pattern.level`): the tiles around
+a rock, diagonals too, that make no claims (water, flat ground, unknown) are tied level.
+Rocks in a row touch corner to corner and wall off pools of sea (Route 124); without it
+each pool could float to a level of its own, and the maps around would bend to fit.
+
 Hard terms have a cost too, a large one, so a contradictory map still solves and the
 report says where it broke.
 
@@ -135,13 +165,15 @@ Per half-step bent, cheapest first:
 | `smooth.hidden` | 5 | a full step between two unknowns (a cliff hidden in trees) |
 | `ledge.prefer` | 20 | a ledge drops 0 (drawn as a mound) or a full step |
 | `ledge.level` | 500 | the ground below one ledge isn't all level |
+| `pattern.level` | 500 | the ground around a formation isn't all level |
 | `lip.prefer` | 50 | a drop of unknown size is more than one step |
 | `side.prefer` | 100 | a side face rises more than one step (a steeper hill) |
 | `corner.steep` | 100 | a corner's high side is more than one step up |
 | `ridge` | 100 | the two sides of a ridge (claims that each say the other side is up, or down) aren't level |
 | hard | 10 000 | a contradiction: a face, a flat, a ledge's or lip's range |
+| `water.level` | 1 000 000 | one water object spans different water elevations |
 
-Then each term's cost is multiplied by 4 for each of its two tiles the player can be on
+Ordinary edge costs are multiplied by 4 for each of its two tiles the player can be on
 (walkable, surfable, or a ledge). Whatever has to give way does so where nobody walks if
 the map allows it. A tiny cost per half-step of height keeps unconstrained ground low.
 
@@ -212,14 +244,14 @@ hand) names the styles and gives each a shape and a few numbers:
 | shape | looks like | Emerald |
 |---|---|---|
 | `creased` | rock with crevices running down it | the general mountains (Routes 111, 112, 120, ...) |
-| `strata` | horizontal bands, a groove at the foot of each | Fallarbor's and Route 114's layered cliffs |
+| `strata` | horizontal bands across raised vertical ribs | Fallarbor's and Route 114's layered cliffs |
 | `rounded` | soft lumps | the ash-covered hills around Route 113 |
 | `jagged` | sharp ridges and deep crevices | Lavaridge and Mt Chimney |
 | `smooth` | streaks falling down it | waterfalls |
 
 `steepness` is how sharply a slope turns from its foot to its top, `relief` how far the
-shape pushes the surface, `detail` how fine its crevices are and `bands` how many strata
-a cliff has. Which style a tile gets: the map's own overrides (a tile, then a metatile),
+shape pushes the surface, `detail` how fine its crevices are and `bands` how many dark bands
+a layered cliff tile has. Which style a tile gets: the map's own overrides (a tile, then a metatile),
 then the tile's behaviour (`MB_WATERFALL`), then its tileset's metatile ranges, then the
 tileset's default, then the table's default. A new kind of mountain is a new entry here;
 a second game gets its own table.
@@ -267,7 +299,11 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
 
 The export writes each map's resolved classes in `ground_class_rows` (a digit per
 quarter, twice the map's size each way) and the classes in `ground_classes`;
-`Heights::ground_class_at` looks them up across connections, in quarter coordinates. The
+`Heights::ground_class_at` looks them up across connections, in quarter coordinates. Each
+class says whether it fills last (`fill_last`, water) or is no ground at all (`unknown`:
+`covered`, `none`), so the bridge's `fill_ground` can fill the same way past a map's edge,
+where no map is connected and the game draws its border block (Littleroot's border forest):
+the 3D view gives that the ground around it, the town's grass, with the trees on top. The
 map viewer's **Ground class** layer shows them (faint: filled in), and hovering a tile
 lists its four quarters'.
 
@@ -285,7 +321,23 @@ no Godot in it) each time the view rebuilds the map:
 - blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *free*: each corner takes the highest tile
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
-  its rock, and a mountain of many blocked tiles becomes one hill;
+  its rock, and a mountain of many blocked tiles becomes one hill.
+- the export marks sea rock in `rock_rows` with flag 16 and edges between
+  distinct formations with north/east/south/west flags 1/2/4/8. The paired
+  `rock_water_rows` give the water plane in each map's local half-steps. The
+  exporter samples the solved shoreline along each connected mass, translates
+  the samples through the connection shifts, and uses the most common elevation
+  if they disagree. Each slice receives that plane in its own coordinates,
+  even if it has no local water. The bridge applies connection shifts to both
+  surface and water elevations.
+  The view keeps walkable tiles level. On blocked tiles the mesh interpolates the
+  shelf and ridge heights and tapers toward the waterline in both axes. Broad
+  variations in world space shift the slopes and crest between tiers. A closed
+  two-by-two outcrop uses one offset summit, with height, steepness and corner
+  shape seeded from its world coordinates. Both use
+  the terrain style's top, lip, face and crease colours. The same water material
+  runs under the exposed edges and between adjacent formations. Other blocked
+  terrain next to water retains its normal profile.
 - the slope is then roughened by the style's shape, pushed sideways along the downhill
   direction so the cliff tops and feet stay where the heights put them;
 - where two tiles don't blend (level ground beside a free tile, water, another style)
@@ -299,7 +351,17 @@ the classes get real looks. Models that stand in the ground draw their ground su
 the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
 `assets/terrain/ground.gdshader`: it reads the same colours from a texture of one texel
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
-each shape's fine detail per pixel (crevices, bands, blotches, falling streaks).
+broad facets to all stone on land and at sea. Each layered cliff tile has
+three horizontal dark bands between four light ones. The mesh supplies the
+height within that face and pushes ribs outward across the bands. On straight walls,
+flat fronts meet flat recesses through angled sides with sharp edges. Most ribs
+span the face. Some widen on one side partway up, sharing one flat front with
+the shorter section. Some widen gradually along one diagonal edge while the
+opposite edge stays vertical. Others start or end within the face. Rib positions
+and lengths follow world coordinates so they stay fixed across map changes.
+The ribs turn with the slope around corners. Volcanic ridges
+take their shadows from the mesh's own grooves. Ash hills soften the same facets.
+Waterfalls keep their animated streaks.
 
 Still to do: ledge pieces still assume level ground on both sides, and Route 114's
 ash hills and other tilesets without roles come out flat.

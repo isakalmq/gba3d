@@ -11,6 +11,7 @@
 #include <godot_cpp/classes/control.hpp>
 #include <godot_cpp/classes/font.hpp>
 
+#include "text_icons.hpp"
 #include "window_style.hpp"
 
 namespace gba3d {
@@ -44,9 +45,8 @@ protected:
     /// The size of a box listing `items`, one per line.
     godot::Vector2 choice_box_size(const std::vector<std::string>& items) const;
     void draw_choices(godot::Rect2 box, const std::vector<std::string>& items, int cursor);
-    /// Which of `count` choices in `box` is at `p`.
     /// A line of text whose top-left is `top_left`, with the GBA's light drop shadow below and
-    /// to the right.
+    /// to the right. Keypad icons in it ({A_BUTTON}) are drawn as buttons.
     void draw_text(const std::string& line, godot::Vector2 top_left);
     void draw_triangle(godot::Vector2 c, float s, bool down, godot::Color color);
 
@@ -61,6 +61,9 @@ private:
     // In a list of choices the cursor sits close to the frame and the labels just after it.
     // From the box's left edge:
     float cursor_x() const;
+    float plain_width(const std::string& s, int size) const;
+    float icon_width(const TextRun& r) const;
+    void draw_icon(const TextRun& r, godot::Vector2 left_mid, float shadow);
     float choice_text_x() const { return cursor_x() + font_size_ * 0.75f; }
 };
 

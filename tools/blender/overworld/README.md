@@ -10,12 +10,22 @@ tiles as geometry.
 ```
 tree.py       the General tileset's round tree               -> godot/assets/overworld/tree.glb
 flowers.py    a flower bed tile (metatile 0x004)             -> godot/assets/overworld/flowers.glb
+planter.py    two planted troughs (General 0x007)            -> godot/assets/overworld/planter.glb
+hedge.py      Petalburg’s clipped garden hedge              -> godot/assets/overworld/hedge.glb
+fence.py      Verdanturf’s white fence, six joining pieces    -> godot/assets/overworld/fence.glb
 sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
+sea_rock.py   the grey rock in the sea, a 2x2 block (0x150 0x151 / 0x158 0x159 and its variants)
+                                                             -> godot/assets/overworld/sea_rock.glb
+gym.py        town gym and sign (--variant gym|gym_sign)    -> godot/assets/overworld/gym.glb, gym_sign.glb
 birch_lab.py  Professor Birch's lab, Littleroot's 7x5 block  -> godot/assets/littleroot/birch_lab.glb
 poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 blocks (--variant pokemon_center|poke_mart)
                                                              -> godot/assets/overworld/pokemon_center.glb, poke_mart.glb
 oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
+petalburg_house.py both sizes of Petalburg house (--variant petalburg_house|petalburg_house_wide)
+                                                             -> godot/assets/overworld/petalburg_house.glb, petalburg_house_wide.glb
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
+stairs.py     a tile of the stone stairs cut into cliffs (0x0AF, 0x0CF) -> godot/assets/overworld/stairs.glb
+lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
 fly_bird.py   the bird the player flies on (body, two wings, a saddle mark)
@@ -35,21 +45,69 @@ World3D's direction and a sky, so an unshaded horizontal surface comes out at ab
 sRGB colour. `--grid X,Y` lines the tiles up with the piece's own: `0,0` for a one-tile
 piece, `0,0.5` for the lab, `0.5,-0.15` for a tree.
 
+## Architectural style
+
+Follow the [building workflow](../../../.claude/skills/model-building/SKILL.md) for placement, export and review.
+
+Aim for a soft, colourful town where houses, shops and landmarks look built to the
+same scale. Keep each building's distinctive silhouette and colours from the original
+map. Judge detail by how it reads from the game camera. Use the building budget
+below for new work. Petalburg’s two house sizes share the same door and window
+proportions, board spacing and roof pitch. The wider house adds a window and two
+columns of shingles per slope.
+
+- **Edges.** Round exposed corners so they catch a narrow highlight. Use similar
+  bevel widths on matching trim across buildings. Start with a bevel of 0.012
+  tile for small trim. Use one segment for repeated roof details. Give larger forms softer edges.
+- **Roofs.** Give eaves a visible thickness and keep it consistent across similar
+  roofs. Use broad, evenly spaced shingle courses on tiled houses. Check the side
+  view for gaps and ridge caps hanging below the tiles. Keep smooth landmark roofs
+  recognisable with a rounded lip and a few clear seams.
+- **Openings.** Align the doorway with the map's entrance tile. For a small house,
+  start with a door roughly one tile wide and two high. Compare sill heights,
+  window proportions and frame widths with neighbouring houses. Keep doors and
+  windows nearly flush with the wall.
+- **Palette.** Reuse warm wall and wood tones, cool blue glass and muted slate
+  trim. Reserve stronger colours for roofs, doors and signs. Preserve the red
+  Center and blue Mart roofs so players can identify them at a glance.
+- **Overhangs.** Let the roof cast a soft shadow onto the upper wall. Check that
+  doors and signs remain legible in shade. Avoid painting a dark stripe into
+  the wall material, which would double the shadow under directional light.
+- **Surfaces.** Start with solid, mostly matte colours. Keep any texture broad
+  and low contrast. Remove grain, wear and tiny seams that shimmer or compete
+  with characters at gameplay zoom.
+
+Review the front and side with the player visible in the outdoor preview above.
+Then check the building beside its neighbours in Godot at the same zoom and
+lighting. Simplify details that disappear at that distance and spend geometry
+on the silhouette, entrances and roof edges first.
+
 ## How the game places them
 
-Not with a room file: `World3D` dresses the features `MapFeatures` finds in the map grid
-(`docs/godot-client.md`, "Nature props" and "Buildings").
+The [object mapping guide](../../../docs/objects.md) describes how `ObjectMap`
+matches Emerald metatile patterns in `native/data/objects_bpee.json` to the models
+and origins in `native/data/object_types.json`. Use those tables for outdoor
+buildings. Room files can stage an outdoor preview.
 
 | Model | Where | Origin |
 |---|---|---|
 | `tree` | one per 2x2 tree block, between its two trunk tiles, 0.35 into the trunk row; any turn, size 0.97-1.07 (smaller opens gaps in a forest) | the trunk's base |
 | `flowers` | one per flower tile; any turn, size 0.95-1.05 | the tile's centre |
+| `planter` | two east–west troughs on a single blocked General 0x007 tile, one on each half | the tile’s centre |
+| `hedge` | one connected piece per blocked garden hedge tile | the tile’s centre |
+| `fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
+| `sea_rock` | one per 2x2 rock block in the sea, where its four tiles meet; its tiles are drawn as water (`ground: "water"`); any turn, size 0.91-1.09, height varied independently by up to 21% | the block's middle, at the water's surface |
+| `gym` | all eight 6×5 gym blocks, door in column four of the bottom row | (3, 3) from the top left, half a tile west of the door centre |
+| `gym_sign` | separate 1×2 sign pattern, even where it overlaps the gym’s southeast corner in Lavaridge | centre of the bottom tile, on the sign event |
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
-| `pokemon_center`, `poke_mart`, `oldale_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
+| `pokemon_center`, `poke_mart`, `oldale_house`, `petalburg_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
+| `petalburg_house_wide` | Wally’s 5×4 block, with the door in the third column | the middle of the 5×3 building rows |
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
+| `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
+| `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
-The props (tree, flowers, sign) are drawn as one MultiMesh per model, made from the first
+The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
 mesh in the GLB. Each is therefore **one mesh object**, joined with `kit.join` (one surface
 per material), with a strict triangle budget, since hundreds of trees are drawn at once.
 The ledge kit is one GLB with a mesh per piece, named after its `LedgeShape`; World3D asks
@@ -63,8 +121,18 @@ another, so only the chimney carries the UVs its cement texture needs.
 |---|---|---|---|
 | tree | at most 1,500 | 3 | none |
 | flowers | at most 1,200 | 4 | none |
+| planter | 1,432 per pair | 5 | none |
+| hedge | 488–566 per piece, 3,128 across six meshes | 4 per piece | none |
+| fence | 508 straight, end or single, 776 corner, 1,016 tee, 1,256 cross | 3 per piece | none |
 | sign | at most 1,500 | 6 | none |
+| sea_rock | at most 1,200 | 5 | a 4x64 px fade for the darker water round it (alpha blended, like the ledges' shadow) |
+| petalburg_house | 11,088 | 12 | none |
+| petalburg_house_wide | 13,332 | 12 | none |
+| gym | 10,922 | 11 | none |
+| gym_sign | 1,088 | 5 | none |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
+| stairs | 68, 5 KiB | 1 | a palette of plain colours |
+| lamppost | 2,612, 58 KiB | 2 | none |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -82,15 +150,15 @@ blender -b --factory-startup -P tools/blender/interior/room.py -- tools/blender/
 The lab block is metatiles 0x20C-0x24B of the Petalburg secondary tileset (columns 3-9, rows
 12-16 of `data/layouts/LittlerootTown/map.bin`), with the door at (7, 16), the sign at
 (6, 17) and the flower bed at (3-5, 17-18). The sandy patch at (7, 17), in front of the
-door, is metatile 0x201, which the game also puts in front of both houses; it is not
-modelled yet.
+door, is metatile 0x201, which the game also puts in front of both houses; keep it
+in the ground mapping, separate from the building mesh.
 
 ## Oldale Town
 
 Oldale's blocks (`data/layouts/OldaleTown/map.bin`): the Pokémon Center at columns 5-8,
 rows 13-16 (door (6, 16)), the Mart at 13-16, 3-6 (door (14, 6)), and two houses at 4-7,
 4-7 and 14-17, 13-16 (doors (5, 7) and (15, 16)). The Center and Mart blocks are the
-General tileset's, so `MapFeatures` finds them in every town by their middle rows (the
+General tileset's, so `ObjectMap` matches them by their middle rows (the
 roof row and bottom corners differ: Oldale's Center has Petalburg-tileset roof corners,
 Rustboro's and Fallarbor's their own). They are modelled shallower than their three
 building rows (Y -1.5 .. 1.0) with high eaves, like the lab, so that from the game camera
@@ -147,3 +215,47 @@ its shadow shrink together, to a point near the tile's edge.
 The face is `HEIGHT` (0.55) tall; World3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
 clears it. `godot/assets/overworld/ledges.glb.import` turns off Godot's automatic LODs for
 it: simplifying the thin shadow strip punches holes in it.
+
+## The stairs
+
+```bash
+blender -b --factory-startup -P tools/blender/overworld/stairs.py                 # -> godot/assets/overworld/stairs.glb
+```
+
+The General tileset's stairs are two metatiles in a cliff's face row: 0x0AF, the left end of
+a flight, and 0x0CF, the rest of it. The grey triangle on each of 0x0AF's steps is the
+cliff's shadow, left to the lighting, so both are the same model. Flights are 1 to 10 tiles
+wide and 1 to 3 rows tall, so it is one tileable piece that joins side by side and stacks. It
+covers its tile and rises one tile, from the foot of the cliff at its south edge to the upper
+ground at its north edge, in the sprite's 2 steps (`STEPS`). The sprite's colours are the palette's: pale treads with a
+darker band along the back, white nosings, blue-grey risers.
+
+The tiles are walkable, and the heights keep them at the foot of the cliff (`face_s`), so
+the object types give a `stand_height` of half a tile: people stand halfway up and walk the
+flight smoothly.
+
+## The lamp posts
+
+```bash
+blender -b --factory-startup -P tools/blender/overworld/lamppost.py              # -> godot/assets/overworld/lamppost.glb
+```
+
+Rustboro's seventeen street lamps are two metatiles of its tileset each: the head (0x212, or
+0x213 over other paving) on the walkable tile behind the post (0x21a), which is blocked. The
+`lamppost` pattern takes the head as an optional part, so every post is a lamp. The model
+stands on the post's tile and rises 2.12, about 1.4 times the player as on the GBA, so from
+World3D's camera its head covers the tile behind, where the GBA draws it over people.
+
+Its post is the sprite's parts turned on the lathe in its rows' proportions: a plinth, the
+post and a ball. The head is six-sided, a lantern rather than the sprite's round globe: a
+tray, frosted panes widening up to the cap, and a domed cap, under a round finial. A flat
+side faces the camera, which sees a pane between two narrower ones and the roof's six faces
+from above. The widths are the sprite's columns (a hexagon's from corner to corner), except
+that the lantern is a little fuller and the brim a little narrower: from the game camera the
+cap's top would otherwise hide the lantern that tells the lamp apart. The iron is one navy,
+lighter than the sprite's so that lit and shaded it comes out between the sprite's two
+darkest navies. The panes are opaque, glossy and flat, so each takes its own shade, from the
+sprite's white on the lit side to its light blue.
+
+`lamppost` is the type for any lamp post. A town whose lamp looks different gets a variant
+(`lamppost.<town>`) from its own pattern or an override, with its own model.
