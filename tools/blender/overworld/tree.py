@@ -40,7 +40,6 @@ import random
 import sys
 
 import bmesh
-import bpy
 from mathutils import Vector, noise
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))

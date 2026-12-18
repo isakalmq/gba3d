@@ -71,7 +71,7 @@ public:
         for (int y = 0; y + 1 < in.height; ++y)
             for (int x = 0; x + 1 < in.width; ++x)
                 if (in.at(x, y).sea_level) find_small_rock(x, y);
-        corners_.assign(static_cast<size_t>((in.width + 1) * (in.height + 1)), 0.f);
+        corners_.assign(static_cast<size_t>(in.width + 1) * static_cast<size_t>(in.height + 1), 0.f);
         for (int cy = 0; cy <= in.height; cy++)
             for (int cx = 0; cx <= in.width; cx++) {
                 float h = -1e9f;
@@ -80,7 +80,8 @@ public:
                         const auto& t = in.at(cx + dx, cy + dy);
                         if (t.kind != Kind::None) h = std::max(h, t.height);
                     }
-                corners_[static_cast<size_t>(cy * (in.width + 1) + cx)] = h < -1e8f ? 0 : h;
+                corners_[static_cast<size_t>(cy) * static_cast<size_t>(in.width + 1) + static_cast<size_t>(cx)] =
+                    h < -1e8f ? 0 : h;
             }
         detailed_.assign(in.tiles.size(), false);
         varied_.assign(in.tiles.size(), false);
@@ -128,8 +129,12 @@ public:
 private:
     // -- tiles and their corners --
     bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < in_.width && y < in_.height; }
-    size_t index(int x, int y) const { return static_cast<size_t>(y * in_.width + x); }
-    float corner(int cx, int cy) const { return corners_[static_cast<size_t>(cy * (in_.width + 1) + cx)]; }
+    size_t index(int x, int y) const {
+        return static_cast<size_t>(y) * static_cast<size_t>(in_.width) + static_cast<size_t>(x);
+    }
+    float corner(int cx, int cy) const {
+        return corners_[static_cast<size_t>(cy) * static_cast<size_t>(in_.width + 1) + static_cast<size_t>(cx)];
+    }
     const TerrainStyle& style(const TerrainTile& t) const {
         static const TerrainStyle plain;
         return in_.styles && t.style >= 0 && t.style < static_cast<int>(in_.styles->size()) ? (*in_.styles)[t.style] : plain;
@@ -156,7 +161,7 @@ private:
         float extent, end;
         bool diagonal = false;
 
-        Rib(int id, int row) : id(id) {
+        Rib(int rib_id, int row) : id(rib_id) {
             // Both neighbours give space to the same gap. Local peaks
             // separate clusters without putting two large gaps around a rib.
             auto margin = [&](int edge) {
@@ -670,7 +675,7 @@ private:
         int n = detailed_[index(x, y)] ? subdivisions(x, y) : varied_[index(x, y)] ? GroundQuads : 1;
         size_t first = out_.vertex_count(), first_index = out_.indices.size();
         std::vector<Sample> samples;
-        samples.reserve(static_cast<size_t>((n + 1) * (n + 1)));
+        samples.reserve(static_cast<size_t>(n + 1) * static_cast<size_t>(n + 1));
         for (int j = 0; j <= n; j++)
             for (int i = 0; i <= n; i++) samples.push_back(surface(x, y, static_cast<float>(i) / n, static_cast<float>(j) / n));
         for (const auto& s : samples) vertex(s.pos, {0, 0, 0}, {0, 0, 0}, in_.at(x, y), s.crease, s.face_height);
@@ -787,7 +792,7 @@ private:
         size_t first;
         int n;
         std::vector<Sample> samples;
-        size_t grid_size() const { return static_cast<size_t>((n + 1) * (n + 1)); }
+        size_t grid_size() const { return static_cast<size_t>(n + 1) * static_cast<size_t>(n + 1); }
     };
 
     const TerrainInput& in_;
@@ -804,11 +809,13 @@ private:
 const TerrainTile& TerrainInput::at(int x, int y) const {
     static const TerrainTile none;
     if (x < 0 || y < 0 || x >= width || y >= height) return none;
-    return tiles[static_cast<size_t>(y * width + x)];
+    return tiles[static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x)];
 }
 
 TerrainMesh build_terrain(const TerrainInput& in) {
-    if (in.width <= 0 || in.height <= 0 || in.tiles.size() != static_cast<size_t>(in.width * in.height)) return {};
+    if (in.width <= 0 || in.height <= 0 ||
+        in.tiles.size() != static_cast<size_t>(in.width) * static_cast<size_t>(in.height))
+        return {};
     return Builder(in).build();
 }
 

@@ -17,7 +17,6 @@
 #
 # Units are tiles. Origin: middle of the footprint at floor level, the back towards +Y.
 # 2.0 wide, 0.62 deep, worktop at 0.92.
-import math
 import os
 import sys
 

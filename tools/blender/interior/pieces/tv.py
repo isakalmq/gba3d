@@ -19,7 +19,6 @@
 #   cabinet  z 0 .. 0.51 (feet, dark carcass, glass doors, grey top slab)
 #   TV       z 0.51 .. 1.30 (grey swivel plinth, slate body and rear tube housing,
 #            light grey top cover with vent slots, raised bezel, bulging glass screen)
-import math
 import os
 import sys
 

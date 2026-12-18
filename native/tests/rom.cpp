@@ -96,7 +96,7 @@ std::string env(const char* name) {
 /// The repository: the nearest directory up from here (or the working directory) holding
 /// native/data/bpee.json.
 std::optional<fs::path> repo() {
-    for (fs::path start : {fs::path(__FILE__).parent_path(), fs::current_path()})
+    for (const fs::path& start : {fs::path(__FILE__).parent_path(), fs::current_path()})
         for (auto dir = fs::absolute(start); !dir.empty(); dir = dir.parent_path()) {
             if (fs::exists(dir / "native" / "data" / "bpee.json")) return dir;
             if (dir == dir.parent_path()) break;

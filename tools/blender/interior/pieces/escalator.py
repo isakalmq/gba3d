@@ -14,7 +14,6 @@
 #
 # Origin: the middle of the footprint at floor level; X [-0.95, 0.95] (east is +X), Y
 # [-1.1, 1.1].
-import math
 import os
 import sys
 

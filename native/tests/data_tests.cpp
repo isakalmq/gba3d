@@ -52,12 +52,12 @@ MapGrid ledge_grid(const std::vector<std::string>& rows) {
     MapGrid g;
     g.width = w + 2 * O + 1;
     g.height = h + 2 * O;
-    g.blocks.assign(static_cast<size_t>(g.width * g.height), gen3::GridUndefined);
+    g.blocks.assign(static_cast<size_t>(g.width) * static_cast<size_t>(g.height), gen3::GridUndefined);
     g.behaviors.assign(g.blocks.size(), 0);
     g.data = &d;
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++) {
-            size_t k = static_cast<size_t>((y + O) * g.width + x + O);
+            size_t k = static_cast<size_t>(y + O) * static_cast<size_t>(g.width) + static_cast<size_t>(x + O);
             char c = rows[y][x];
             g.blocks[k] = static_cast<uint16_t>(0x001 | (c == '.' ? 0 : 1) << 10 | 3 << 12);
             g.behaviors[k] = static_cast<uint8_t>(d.behavior(beh.at(c)));
@@ -102,7 +102,7 @@ MapGrid metatile_grid(const std::vector<std::string>& rows, const std::string& s
     int O = gen3::MapOffset, h = static_cast<int>(ids.size()), w = static_cast<int>(ids[0].size());
     g.width = w + 2 * O + 1;
     g.height = h + 2 * O;
-    g.blocks.assign(static_cast<size_t>(g.width * g.height), gen3::GridUndefined);
+    g.blocks.assign(static_cast<size_t>(g.width) * static_cast<size_t>(g.height), gen3::GridUndefined);
     g.behaviors.assign(g.blocks.size(), 0);
     for (int y = 0; y < h; y++)
         for (int x = 0; x < w; x++)

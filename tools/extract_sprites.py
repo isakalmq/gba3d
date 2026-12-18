@@ -151,7 +151,7 @@ def main() -> None:
         gfx_maps.setdefault(gid, ["(player)"])
 
     args.out.mkdir(parents=True, exist_ok=True)
-    index, seen_png = [], {}
+    index = []
     for gid, maps in sorted(gfx_maps.items()):
         s = d.sheet(gid)
         if not s["frames"]:

@@ -2,7 +2,6 @@
 
 import math
 
-from mathutils import Vector
 
 from shapes import Part, angles, signed_pow, step
 

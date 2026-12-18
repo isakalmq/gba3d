@@ -18,7 +18,6 @@
 # Origin: the middle of the footprint at floor level: X [-2.9, 2.9] (columns 4.1-9.9 in the
 # room), Y [-1.15, 1.15] (its back against the wall). The top is 0.95 high: from the game
 # camera the front then shows about as tall as the sprite's (half a tile).
-import math
 import os
 import sys
 
