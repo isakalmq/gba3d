@@ -960,16 +960,19 @@ std::optional<CharacterLook> WorldView3D::look_for(const Presentation::Track& t)
         const auto& names = session->data().gfx_names;
         auto it = names.find(t.gfx_id);
         if (it == names.end()) return std::nullopt;
-        const CharacterLook* l = characters::for_gfx(it->second);
+        const CharacterLook* l = session->looks.for_gfx(it->second);
         if (generated_characters)
             if (auto g = generated(it->second, l)) return g;
         if (l) return *l;
         return std::nullopt;
     }
     const auto& player = session->snapshot().player;
-    CharacterLook look = characters::for_player(player ? player->gender : 0);
+    int gender = player ? player->gender : 0;
+    const CharacterLook* found = session->looks.for_player(gender);
+    if (!found) return std::nullopt;
+    CharacterLook look = *found;
     if (generated_characters)
-        if (auto g = generated(player && player->gender == 1 ? "MAY_NORMAL" : "BRENDAN_NORMAL", &look)) look = *g;
+        if (auto g = generated(session->looks.player_gfx(gender), &look)) look = *g;
     if (!player_model_override.empty()) look.model = player_model_override;
 
     return look;

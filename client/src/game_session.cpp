@@ -103,6 +103,7 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
         if (auto err = load_state(state); !err.empty()) return close(err);
     presentation_.reset(snapshot());
     windows = WindowStyles::load(game_data().game_code);
+    looks = CharacterLooks::load(game_data().game_code);
     audio.start(this, gh_);
     return "";
 }

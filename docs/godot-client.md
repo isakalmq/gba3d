@@ -258,10 +258,13 @@ In 3D the player and the people of Littleroot are rigged, animated characters fr
 Quaternius's
 [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
 (CC0, `assets/quaternius_characters/`). The player is `Casual2_Male` for the boy and
-`Casual_Female` for the girl, picked from `gPlayerAvatar.gender` in the save.
+`Casual_Female` for the girl, picked from `gPlayerAvatar.gender` in the save (the
+looks file's `player` list).
 
 NPCs get a model by their sprite (`OBJ_EVENT_GFX_*`), so a character looks the same
-wherever the game uses that sprite. `client/src/characters.cpp` holds the table; each entry names a
+wherever the game uses that sprite. The table is the game's data,
+`godot/assets/characters/looks_bpee.json` (loaded by `CharacterLooks` for the ROM's game
+code; see [game-data.md](game-data.md)); each entry names a
 model file, colours per material (the pack's skin is near-black in this export, so every
 entry sets it), a height in tiles (the player is 1.5, adults ~1.65-1.75, children ~1.1)
 and an optional sideways stretch for a heavier build. It covers everyone who appears in
