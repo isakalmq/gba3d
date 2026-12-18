@@ -53,6 +53,60 @@ jobs:
           if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="$(git rev-parse HEAD^)"; fi
           tools/lint.sh "$(git merge-base "$BASE" HEAD)"
 
+  # The Blender models in godot/assets against the scripts that make them
+  # (tools/check_blender_exports.py): a script edited without re-exporting, or a model
+  # edited by hand, fails here. Only when a PR or push touches tools/blender or godot/assets.
+  models:
+    name: Models match their Blender scripts
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Did the models or their scripts change?
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="$(git rev-parse HEAD^)"; fi
+          if git diff --quiet "$(git merge-base "$BASE" HEAD)" HEAD -- tools/blender godot/assets; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Blender version
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          grep -E '^BLENDER_VERSION=' tools/setup_cloud.sh >> "$GITHUB_ENV"
+          sudo mkdir -p /opt/blender && sudo chown "$USER" /opt/blender   # the cache restores into it
+
+      - uses: actions/cache@v4
+        if: steps.changed.outputs.run == 'true'
+        with:
+          path: /opt/blender
+          key: blender-${{ env.BLENDER_VERSION }}
+
+      - name: Install Blender
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgl1 libegl1 libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libsm6 libice6
+          dir=/opt/blender/blender-$BLENDER_VERSION-linux-x64
+          if [ ! -x "$dir/blender" ]; then
+            curl -sSL "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-$BLENDER_VERSION-linux-x64.tar.xz" |
+              tar -xJ -C /opt/blender
+          fi
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Re-export the models and compare
+        if: steps.changed.outputs.run == 'true'
+        run: python3 tools/check_blender_exports.py
+
   test:
     name: Tests and the desktop build
     if: github.event.action != 'closed'

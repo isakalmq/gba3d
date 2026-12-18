@@ -132,7 +132,8 @@ in mind when making design decisions:
 
 Third-party models are CC0 (Kenney, Quaternius); credit new ones in the README.
 Custom models such as Littleroot's house are built from code in `tools/blender/`.
-Change the script, not the exported files.
+Change the script, not the exported files, and re-export: CI's `models` job
+(`tools/check_blender_exports.py`) fails when a committed model isn't what its script makes.
 
 ### Modeling
 
