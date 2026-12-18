@@ -15,6 +15,7 @@
 #include <godot_cpp/classes/node.hpp>
 
 #include "button_input.hpp"
+#include "characters.hpp"
 #include "game_audio.hpp"
 #include "game.hpp"
 #include "host.hpp"
@@ -84,6 +85,8 @@ public:
     ButtonInput input;
     /// How the game's windows look (from the game's data).
     WindowStyles windows;
+    /// Which 3D character stands in for which sprite (from the game's data).
+    CharacterLooks looks;
     /// The window frame to draw with instead of the player's FRAME option (from 0).
     std::optional<int> window_frame_override;
     int window_frame() const { return window_frame_override.value_or(snapshot().window_frame); }

@@ -16,6 +16,7 @@ second game (FireRed, Ruby) brings its own set of files; ideally no code changes
 | Solved heights, styles and ground per tile | `native/data/heights_bpee.json` | `tools/heights/export.py` |
 | Window looks (dialogue box, frames) | `godot/assets/ui/windows_bpee.json` | `tools/gen_window_styles.py` |
 | How each ground class is drawn in 3D (meadow, sand, colour), for any game | `native/data/ground_looks.json` | hand-written |
+| Character looks: which 3D model and colours stand in for which sprite, and the player's by gender | `godot/assets/characters/looks_bpee.json` | hand-written ([godot-client.md](godot-client.md)) |
 
 The compiled-in files of a game come together as an `emerald::Game` (`native/src/game.hpp`):
 its `Data`, `Tiles`, `ObjectMap`, `Heights` and ground looks. The client picks it by the ROM's

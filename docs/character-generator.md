@@ -9,7 +9,7 @@ The game shows about 100 different people sprites (`graphics/object_events/pics/
 the decomp: townsfolk, trainer classes, gym leaders, Elite Four, Frontier Brains, Team
 Aqua/Magma). The default 3D view uses generated models for six resident sprites.
 Littleroot uses `TWIN`, `FAT_MAN` and `BOY_2`. Oldale uses `GIRL_3`, `MART_EMPLOYEE`
-and `MANIAC`. The client matches these by graphics name in `client/src/characters.cpp`
+and `MANIAC`. The client matches these by graphics name in `godot/assets/characters/looks_bpee.json`
 wherever they appear. The game controls their positions and visibility. For example,
 the Mart employee starts at (13, 14) before the Potion event and returns to (13, 7).
 Other looks still use the Quaternius pack or a fallback capsule by default.

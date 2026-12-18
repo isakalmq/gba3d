@@ -45,7 +45,7 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
     paint.instantiate();
     paint->set_shader(ResourceLoader::get_singleton()->load(path));
     // The Blender kit bakes a 0.5 exposure into its linear palette. Apply the
-    // same convention to the unscaled sRGB swatches from characters.cpp.
+    // same convention to the unscaled sRGB swatches from the looks file (looks_<game>.json).
     Color c = base->get_albedo();
     if (character) c = (c.srgb_to_linear() * 0.50f).linear_to_srgb();
     // Kenney's grass is authored as fully metallic cyan. A matte material
