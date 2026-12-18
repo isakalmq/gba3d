@@ -118,6 +118,15 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
                 known(type.get<std::string>(), ts + " " + id);
                 out.tiles_[ts][std::stoi(id, nullptr, 16)] = type.get<std::string>();
             }
+    if (auto empty = game.find("empty"); empty != game.end())
+        for (const auto& [ts, ids] : empty->items())
+            for (const auto& id : ids) {
+                int mt = std::stoi(id.get<std::string>(), nullptr, 16);
+                if (out.tiles_[ts].contains(mt))
+                    throw std::runtime_error(ts + " " + id.get<std::string>() +
+                                             ": an empty metatile can't be an object tile");
+                out.empty_[ts][mt] = "";
+            }
     if (auto limits = game.find("connection_limits"); limits != game.end())
         for (const auto& [ts, ids] : limits->items())
             for (const auto& [id, value] : ids.items()) {
@@ -212,6 +221,7 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
         for (int bx = x0; bx < x0 + w; bx++) {
             if (covered[static_cast<size_t>(by - y0) * w + (bx - x0)] || g.collision(bx, by) == 0) continue;
             int mt = g.drawn_metatile(bx, by);
+            if (lookup(empty_, g, mt)) continue;   // plain ground the game blocks: nothing stands there
             if (const std::string* t = lookup(tiles_, g, mt))
                 out.push_back({*t, bx - O, by - O, 1, 1, false, false, *t});
             else if (const std::string* p = lookup(parts_, g, mt))

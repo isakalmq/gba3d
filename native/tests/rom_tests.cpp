@@ -1392,6 +1392,28 @@ TEST_SUITE("rom") {
         CHECK(type->model->ground(1, 2) == std::pair{0, 1});
     }
 
+    TEST_CASE("objects: Route 105's blocked open sea is just water") {
+        // data/layouts/Route105/map.bin: the sea past the route's west edge is the border block,
+        // open water (General 0x170) the game blocks; the island's trees (Dewford 0x243, blocked,
+        // at (14, 43)) still stand
+        RomImage rom = rom_image();
+        Data d = Data::parse(bpee_json);
+        GridReader reader(d);
+        std::pair<int, int> id{-1, -1};
+        for (const auto& [k, name] : d.maps)
+            if (name == "ROUTE105") id = k;
+        auto g = reader.load(rom, id.first, id.second);
+        REQUIRE(g);
+        const int margin = 6;
+        REQUIRE(g->drawn_metatile(g->offset - 1, g->offset + 40) == 0x170);
+        CHECK(g->collision(g->offset - 1, g->offset + 40) != 0);
+        // past the buffer the game still draws it: the 3D view's open sea goes on there
+        CHECK(g->drawn_behavior(-5, g->offset + 40) == d.behavior("MB_OCEAN_WATER"));
+        auto found = Game::of(d).objects.find(*g, "ROUTE105", margin);
+        CHECK(std::none_of(found.begin(), found.end(), [](auto& o) { return o.x < 0; }));
+        CHECK(std::any_of(found.begin(), found.end(), [](auto& o) { return o.covers(14, 43); }));
+    }
+
     TEST_CASE("objects: Route 104's stairs down to the beach") {
     // data/layouts/Route104/map.bin: two flights in the cliff above the beach, each metatile
     // 0x0AF (the left end, with the cliff's shadow on it) then 0x0CF, at (16, 54) and (28, 70)

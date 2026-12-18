@@ -39,6 +39,8 @@ struct MapGrid {
     /// The layout's 2x2 border block, drawn by the game wherever the buffer has no map
     /// (GetBorderBlockAt); for most towns that's forest.
     std::array<uint16_t, 4> border{gen3::GridUndefined, gen3::GridUndefined, gen3::GridUndefined, gen3::GridUndefined};
+    /// The behaviours of the border block's four metatiles (as in `behaviors`).
+    std::array<uint8_t, 4> border_behaviors{};
     const Data* data = nullptr;
     /// The connected maps; only GridReader::load and widen fill it in.
     std::vector<Link> links;
@@ -57,6 +59,9 @@ struct MapGrid {
     /// The metatile the game draws at (bx, by): the map buffer, or the border block outside
     /// it (GetMapGridBlockAt / GetBorderBlockAt in fieldmap.c).
     int drawn_metatile(int bx, int by) const;
+    /// The behaviour of the metatile the game draws at (bx, by): the buffer's, or the border
+    /// block's outside it (MapGridGetMetatileBehaviorAt).
+    int drawn_behavior(int bx, int by) const;
     bool defined(int bx, int by) const { return inside(bx, by) && block(bx, by) != gen3::GridUndefined; }
 
     /// (width, height) of the map proper, in map coordinates.

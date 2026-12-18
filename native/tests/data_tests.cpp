@@ -271,6 +271,11 @@ TEST_SUITE("data") {
             R"({"patterns": [{"type": "spaceship", "primary": "gTileset_General", "rows": ["003"]}]})", 512));
         CHECK_THROWS(ObjectMap::parse(object_types_json,
                                       R"({"patterns": [], "overrides": [{"map": "X", "use": "spaceship"}]})", 512));
+        // an empty metatile (plain ground) can't also be an object tile
+        CHECK_THROWS(ObjectMap::parse(
+            object_types_json,
+            R"({"patterns": [], "tiles": {"gTileset_General": {"0x170": "unknown"}}, "empty": {"gTileset_General": ["0x170"]}})",
+            512));
     }
 
     TEST_CASE("objects are found by their whole block of metatiles; a part alone is a fragment") {
