@@ -3,6 +3,7 @@
 #include <algorithm>
 #include <array>
 #include <cstdio>
+#include <tuple>
 
 #include "nlohmann/json.hpp"
 #include "text.hpp"
@@ -431,6 +432,70 @@ std::optional<Fly> read_fly(Memory& mem, const Data& d, const Tasks& tasks) {
     return f;
 }
 
+/// Footprints, tire tracks and ripples (src/field_effect_helpers.c): sprites made from the
+/// templates in Data::marks, among all the game's sprites. They sit in the field's pixels
+/// (coordOffsetEnabled), placed by SetSpritePosToMapCoords: a map position's pixel, less the
+/// camera's (gSaveBlock1Ptr->pos), gTotalCameraPixelOffset and how far gFieldCamera is into a
+/// step (a tile more while it moves). Turned round, that gives each sprite's place on the map
+/// whatever the camera did since. Footprints and tire tracks lie at the middle of a tile
+/// (SetSpritePosToOffsetMapCoords, 8 pixels in); their animation says which way (Data::marks),
+/// and their data[1] counts their frames (FadeFootprintsTireTracks_Step0/1). A ripple plays
+/// its frames once (WaitFieldEffectSpriteAnim): how far it got is its age.
+std::vector<GroundMark> read_marks(Memory& mem, const Data& d, uint32_t sb1) {
+    const Constants& c = d.consts;
+    const MarkData& md = d.marks;
+    std::vector<GroundMark> out;
+    if (!in_wram(sb1)) return out;
+    auto camera = [&](int fc, int total, int pos) {
+        // SetSpritePosToMapCoords: a sprite's x is ((mapX - pos.x) << 4) - total - fc + (16 if
+        // fc > 0, -16 if fc < 0), in s16 arithmetic
+        int adjust = fc > 0 ? 16 : fc < 0 ? -16 : 0;
+        return std::pair{static_cast<int>(static_cast<int16_t>(total + fc - adjust)), pos * 16};
+    };
+    uint32_t cam = d.symbols.gFieldCamera;
+    auto [dx, px] =
+        camera(static_cast<int32_t>(mem.u32(cam + static_cast<uint32_t>(c.FIELD_CAMERA_X))),
+               mem.u16(d.symbols.gTotalCameraPixelOffsetX), mem.s16(sb1 + static_cast<uint32_t>(c.SAVEBLOCK1_POS)));
+    auto [dy, py] =
+        camera(static_cast<int32_t>(mem.u32(cam + static_cast<uint32_t>(c.FIELD_CAMERA_Y))),
+               mem.u16(d.symbols.gTotalCameraPixelOffsetY), mem.s16(sb1 + static_cast<uint32_t>(c.SAVEBLOCK1_POS + 2)));
+    for (int i = 0; i < c.MAX_SPRITES; i++) {
+        uint32_t sp = d.symbols.gSprites + static_cast<uint32_t>(i * c.SPRITE_SIZE);
+        uint8_t flags = mem.u8(sp + static_cast<uint32_t>(c.SPRITE_FLAGS));
+        if (!(flags & 1) || !(flags & 2)) continue;   // inUse, coordOffsetEnabled
+        auto kind = md.templates.find(mem.u32(sp + static_cast<uint32_t>(c.SPRITE_TEMPLATE)));
+        if (kind == md.templates.end()) continue;
+        GroundMark m;
+        m.kind = kind->second;
+        uint32_t pos = sp + static_cast<uint32_t>(c.SPRITE_POS);
+        int x = static_cast<int16_t>(mem.s16(pos) + mem.s16(pos + 4) + dx) + px;
+        int y = static_cast<int16_t>(mem.s16(pos + 2) + mem.s16(pos + 6) + dy) + py;
+        m.x = static_cast<float>(x - 8) / 16.f - static_cast<float>(gen3::MapOffset);
+        m.y = static_cast<float>(y - 8) / 16.f - static_cast<float>(gen3::MapOffset);
+        uint32_t anim = sp + static_cast<uint32_t>(c.SPRITE_ANIM);
+        auto num = static_cast<size_t>(mem.u8(anim));
+        if (m.kind == MarkKind::Ripple) {
+            auto cmd = static_cast<size_t>(mem.u8(anim + 1));
+            int delay = mem.u8(anim + 2) & 0x3F;
+            for (size_t k = 0; k < md.ripple_frames.size(); k++) {
+                m.life += md.ripple_frames[k];
+                if (k < cmd) m.age += md.ripple_frames[k];
+                else if (k == cmd) m.age += std::max(0, md.ripple_frames[k] - delay);
+            }
+            m.fade_from = m.life;
+        } else {
+            m.age = mem.s16(sp + static_cast<uint32_t>(c.SPRITE_DATA + md.track_timer * 2));
+            m.life = md.track_frames;
+            m.fade_from = md.track_flicker_from;
+            if (m.kind == MarkKind::TireTracks) {
+                if (num < md.tire_track_edges.size()) std::tie(m.edge_a, m.edge_b) = md.tire_track_edges[num];
+            } else if (num < md.footprint_dirs.size()) m.dir = md.footprint_dirs[num];
+        }
+        out.push_back(m);
+    }
+    return out;
+}
+
 MenuInfo read_menu(Memory& mem, const Data& d, MenuKind kind, bool yes_no_items, std::string id = {}) {
     // cursorPos, minCursorPos, maxCursorPos: s8 each
     uint32_t m = d.symbols.sMenu + static_cast<uint32_t>(d.consts.MENU_CURSOR_POS);
@@ -632,6 +697,7 @@ Snapshot EmeraldReader::read(uint32_t frame, const Snapshot* prev) const {
     f.loading_map = is_map_load(d.symbols, f.cb2);
     read_field_view(s, f, prev);
     if (f.field_shown || f.cb2 == d.symbols.BattleMainCB2) read_people(s, f);
+    if (f.field_shown) s.marks = read_marks(mem, d, f.sb1);
     read_field_texts(s, f, prev);
     read_menus(s, f);
     StartMenu start = read_start_menu_state(f);

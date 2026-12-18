@@ -30,6 +30,7 @@
 #include "character_model.hpp"
 #include "json_read.hpp"
 #include "game_session.hpp"
+#include "ground_marks.hpp"
 #include "map_features.hpp"
 #include "map_view_2d.hpp"
 #include "objects.hpp"
@@ -80,6 +81,9 @@ constexpr float ChunkTiles = 16.f;
 /// the view is about 20 (portrait) to 36 units (landscape) from the camera; zooming out
 /// reaches further.
 constexpr float ShadowReach = 40.f;
+/// How far above the ground or water marks are drawn, and how wide a ripple's quad is (tiles).
+constexpr float MarkLift = 0.02f, RippleTiles = 2.f;
+const char* MarkShaders[2] = {"res://assets/terrain/ground_marks.gdshader", "res://assets/terrain/ripples.gdshader"};
 /// The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.
 constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
 
@@ -837,6 +841,8 @@ void WorldView3D::_process(double delta) {
         }
     }
 
+    update_marks(grid, frame);
+
     if (const auto* pl = pres.player()) {
         TileVec pa = pl->at(frame);
         Vector2 a(pa.x, pa.y);
@@ -850,6 +856,59 @@ void WorldView3D::_process(double delta) {
         camera_->look_at(camera_focus_, Vector3(0, 1, 0));
     } else {
         camera_ready_ = false;
+    }
+}
+
+void WorldView3D::update_marks(const MapGrid* grid, double frame) {
+    struct Instance {
+        Transform3D xf;
+        Color custom;
+    };
+    std::vector<Instance> batches[2];
+    float since = static_cast<float>(frame - session->presentation().frame());
+    for (const auto& m : session->snapshot().marks) {
+        if (!grid) break;
+        MarkDraw d = mark_draw(m, since);
+        if (d.opacity <= 0) continue;
+        bool ripple = d.kind == emerald::MarkKind::Ripple;
+        Vector2 at(d.at.x, d.at.y);
+        Transform3D xf;
+        if (ripple) xf.basis.scale(Vector3(RippleTiles, 1, RippleTiles));
+        xf.origin = Vector3(at.x + 0.5f, ground_at(*grid, at) + MarkLift, at.y + 0.5f);
+        Color custom = ripple ? Color(d.progress, d.opacity, 0, 0)
+                              : Color(static_cast<float>(d.kind), static_cast<float>(d.shape), d.opacity, 0);
+        batches[ripple ? 1 : 0].push_back({xf, custom});
+    }
+    for (int i = 0; i < 2; i++) {
+        if (!marks_[i]) {
+            if (batches[i].empty()) continue;
+            Ref<PlaneMesh> quad;
+            quad.instantiate();
+            quad->set_size(Vector2(1, 1));
+            Ref<MultiMesh> mm;
+            mm.instantiate();
+            mm->set_transform_format(MultiMesh::TRANSFORM_3D);
+            mm->set_use_custom_data(true);
+            mm->set_mesh(quad);
+            Ref<ShaderMaterial> material;
+            material.instantiate();
+            material->set_shader(ResourceLoader::get_singleton()->load(MarkShaders[i]));
+            marks_[i] = memnew(MultiMeshInstance3D);
+            marks_[i]->set_name(i == 0 ? "GroundMarks" : "Ripples");
+            marks_[i]->set_multimesh(mm);
+            marks_[i]->set_material_override(material);
+            marks_[i]->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+            add_child(marks_[i]);
+        }
+        Ref<MultiMesh> mm = marks_[i]->get_multimesh();
+        int n = static_cast<int>(batches[i].size());
+        // the game has at most 64 sprites, so the buffer rarely grows
+        if (mm->get_instance_count() < n) mm->set_instance_count(std::max(n, 32));
+        mm->set_visible_instance_count(n);
+        for (int k = 0; k < n; k++) {
+            mm->set_instance_transform(k, batches[i][static_cast<size_t>(k)].xf);
+            mm->set_instance_custom_data(k, batches[i][static_cast<size_t>(k)].custom);
+        }
     }
 }
 

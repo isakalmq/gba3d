@@ -28,6 +28,29 @@ through (`InitJump`, `UpdateJumpAnim`). By the coordinates alone it looks like t
 an object also reports `jumping` while its movement action (`movementActionId`) is a two-tile
 jump (`MOVEMENT_ACTION_JUMP_2_*`, read from `bpee.json`'s `movement_actions`).
 
+## Footprints, tire tracks and ripples
+
+The game leaves marks behind anyone who moves (`GetAllGroundEffectFlags_OnBeginStep` and
+`_OnFinishStep` in `event_object_movement.c`): footprints on the sand tile they leave
+(`MB_SAND`; deeper ones on `MB_DEEP_SAND`), tire tracks there instead on a bike (the sprite's
+`tracks` is `TRACKS_BIKE_TIRE`), and a ripple where they finish a step on `MB_POND_WATER`,
+`MB_PUDDLE` or `MB_SOOTOPOLIS_DEEP_WATER` (`MetatileBehavior_HasRipples`), surfing included.
+Each is a sprite, so the reader (`read_marks`) looks through `gSprites` for the ones made from
+their templates (`gFieldEffectObjectTemplate_SandFootprints` and the rest: `bpee.json`'s
+`ground_marks`). A field sprite's position follows the camera (`SetSpritePosToMapCoords`): its
+`x` is the map position's pixel less the camera's map position (`gSaveBlock1Ptr->pos`),
+`gTotalCameraPixelOffsetX` and how far `gFieldCamera` is into a step (a tile more while it
+moves), so turning that round gives its map position whatever the camera did since.
+
+Which animation a track plays says which way it goes: the walker's direction for footprints,
+and for tire tracks the two edges of the tile the track joins (`bikeTireTracks_Transitions`:
+straight on, or a turn such as `NWCornerTurn`). Tracks count their frames in `data[1]`; they
+flicker from frame 41 and are removed after 56 (`FadeFootprintsTireTracks_Step0/1`). A
+ripple plays its animation once (`sAnim_Ripple`, 79 frames), so its age is how far that got.
+The generator reads all of these from the decomp. The ripple lies at the mover's feet, 6
+pixels below the middle of their tile (`DoRippleFieldEffect`). The real-ROM tests walk and
+ride the Mach Bike over Route 104's beach and surf Petalburg's pond.
+
 ## Battle transitions
 
 A battle starts on the field: `BattleTransition_StartOnField` switches `callback2` to

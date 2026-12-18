@@ -105,7 +105,8 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(sItemStorage_OptionDescriptions) X(sMainMenuTexts) X(sMultichoiceLists) X(sPCNameStrings) \
     X(sPlayerPCMenuActions) X(sText_PokenavCallEllipsis) X(sTopMenuNumOptions) X(sTopMenuOptionOrder) \
     X(Task_FlyOut) X(Task_FlyIn) X(gSprites) X(SpriteCB_FlyBirdSwoopDown) \
-    X(Task_FieldMoveShowMonOutdoors) X(Task_FieldMoveShowMonIndoors) X(gMapGroups)
+    X(Task_FieldMoveShowMonOutdoors) X(Task_FieldMoveShowMonIndoors) X(gMapGroups) \
+    X(gFieldCamera) X(gTotalCameraPixelOffsetX) X(gTotalCameraPixelOffsetY)
 // clang-format on
 
 /// The constants (struct layouts, offsets, flags, counts) the bridge reads, resolved the same way.
@@ -138,7 +139,8 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(MAP_LAYOUT_MAP) X(MAP_LAYOUT_PRIMARY_TILESET) X(MAP_LAYOUT_SECONDARY_TILESET) X(MAP_CONNECTIONS_COUNT) \
     X(MAP_CONNECTIONS_LIST) X(MAP_CONNECTION_SIZE) X(MAP_CONNECTION_DIRECTION) X(MAP_CONNECTION_OFFSET) \
     X(MAP_CONNECTION_GROUP) X(MAP_CONNECTION_NUM) X(TILESET_METATILE_ATTRIBUTES) X(BACKUP_MAP_LAYOUT_WIDTH) \
-    X(BACKUP_MAP_LAYOUT_HEIGHT) X(BACKUP_MAP_LAYOUT_MAP)
+    X(BACKUP_MAP_LAYOUT_HEIGHT) X(BACKUP_MAP_LAYOUT_MAP) \
+    X(SAVEBLOCK1_POS) X(FIELD_CAMERA_X) X(FIELD_CAMERA_Y) X(SPRITE_TEMPLATE) X(SPRITE_ANIM)
 // clang-format on
 
 /// Resolved symbol addresses (Data::symbols.gMain...).
@@ -156,6 +158,21 @@ struct Constants {
 };
 
 class Game;
+
+/// The marks people leave behind them: footprints in sand (deeper ones in deep sand), a bike's
+/// tire tracks, and ripples where they move on calm water.
+enum class MarkKind : int { Footprints, DeepFootprints, TireTracks, Ripple };
+
+/// How the game's marks look and last (bpee.json's ground_marks): the sprite template of each
+/// kind, what its animations mean, and how long tracks and ripples stay.
+struct MarkData {
+    std::map<uint32_t, MarkKind> templates;   // by the template's address
+    std::vector<Dir> footprint_dirs;          // the way the walker went, by animation
+    std::vector<std::pair<Dir, Dir>> tire_track_edges;   // the tile edges a track joins, by animation
+    std::vector<int> ripple_frames;           // how long each frame of the ripple lasts
+    int track_timer = 1;                      // the sprite data[] that counts a track's frames
+    int track_flicker_from = 0, track_frames = 0;
+};
 
 /// The game's data. Where a value has several names, the by-value lookups keep the first
 /// one in the file.
@@ -188,6 +205,7 @@ public:
     std::vector<std::string> map_popup_themes;   // the map name pop-up's look, by map section
     std::vector<std::string> fly_out_steps, fly_in_steps;   // Fly's task states, by index
     std::vector<int> regional_dex;
+    MarkData marks;
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
     Symbols symbols;
     /// Their sizes in bytes (0 for code), for arrays whose length the bridge works out.

@@ -31,6 +31,7 @@
 #include <godot_cpp/classes/label3d.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
@@ -114,6 +115,9 @@ private:
     std::optional<CharacterLook> look_for(const Presentation::Track& t) const;
     /// Fly's bird (Snapshot::fly): drawn where the game shows it, or carrying the player.
     void update_fly_bird(Person& player, godot::Vector3 at, double delta);
+    /// The marks people left (Snapshot::marks): footprints and tire tracks pressed into the
+    /// ground (assets/terrain/ground_marks.gdshader), ripples on the water (ripples.gdshader).
+    void update_marks(const emerald::MapGrid* grid, double frame);
     godot::Vector3 camera_offset() const;
     /// How high the ground of tile (x, y) (map coordinates) stands: its solved height where
     /// the map has them (heights_map_), else from the game's elevation.
@@ -160,6 +164,8 @@ private:
     godot::Ref<godot::Mesh> painted(const std::string& name, const godot::Ref<godot::Mesh>& mesh);
     std::map<std::string, godot::Ref<godot::Mesh>> painted_[2]; // without / with terrain coverage
     std::string player_animation_;
+    /// The marks' batches: in the ground, on the water.
+    godot::MultiMeshInstance3D* marks_[2] = {nullptr, nullptr};
     godot::Node3D* bird_ = nullptr;
     godot::Vector3 bird_last_;
     bool bird_last_set_ = false;
