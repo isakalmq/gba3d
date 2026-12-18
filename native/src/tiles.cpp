@@ -19,6 +19,7 @@ constexpr Named Classes[] = {
     {"waterfall", TileClass::Waterfall, Dir::None},
     {"pond", TileClass::Pond, Dir::None},
     {"ocean", TileClass::Ocean, Dir::None},
+    {"shallow", TileClass::Shallow, Dir::None},
     {"ledge_s", TileClass::Ledge, Dir::South},
     {"ledge_n", TileClass::Ledge, Dir::North},
     {"ledge_e", TileClass::Ledge, Dir::East},
