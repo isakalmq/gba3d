@@ -2,8 +2,8 @@
 
 gba3d plays Pokémon Emerald (US) through its own 2D/3D view while the real game runs
 underneath in an embedded mGBA. Read `README.md` first, then
-`docs/emerald-bridge.md` (the bridge's contract) and `docs/godot-client.md` (the
-client) before making larger changes.
+`docs/emerald-bridge.md` (the bridge's contract), `docs/emerald-reader.md` (how it reads
+Emerald) and `docs/godot-client.md` (the client) before making larger changes.
 
 ## Versions
 

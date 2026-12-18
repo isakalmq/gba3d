@@ -22,7 +22,8 @@ links the bridge and the emulator host in directly. It runs on Godot's standard 
 is no C# left.
 
 - Design of the bridge (contract, modes, intents, map grid):
-  [docs/emerald-bridge.md](docs/emerald-bridge.md)
+  [docs/emerald-bridge.md](docs/emerald-bridge.md); how it reads Emerald's memory, and what
+  has been checked on the real game: [docs/emerald-reader.md](docs/emerald-reader.md)
 - The Godot client (views, running, extending the 3D layer):
   [docs/godot-client.md](docs/godot-client.md)
 - Running in a browser (the web export, `make web`): [docs/web.md](docs/web.md)
