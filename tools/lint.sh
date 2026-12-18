@@ -42,18 +42,19 @@ changed=$(git diff --name-only --diff-filter=d "$base" -- 'native/src' 'native/t
 
 step "clang-format (lines changed since ${base:0:10})"
 cf="$(tool clang-format)"
-if [ -z "$cf" ]; then
+gcf="$(tool git-clang-format)"   # what `git clang-format` runs (some systems have only the -18 name)
+if [ -z "$cf" ] || [ -z "$gcf" ]; then
     echo "clang-format is not installed (apt install clang-format-$CLANG_VERSION)"; failed+=("clang-format missing")
 elif [ -z "$changed" ]; then
     echo "clang-format: no C or C++ changes"
 else
     $cf --version | grep -q "version $CLANG_VERSION\." || echo "warning: $cf is not version $CLANG_VERSION, which CI uses; its output can differ"
-    out="$(git clang-format --binary "$cf" --diff "$base" -- $changed 2>&1)"
+    out="$("$gcf" --binary "$cf" --diff "$base" -- $changed 2>&1)"
     if [ -z "$out" ] || grep -qE "^(no modified files to format|clang-format did not modify any files)" <<<"$out"; then
         echo "clang-format: clean"
     else
         echo "$out"
-        failed+=("clang-format: run  git clang-format -f ${base:0:10}  to format the changed lines")
+        failed+=("clang-format: run  $gcf -f ${base:0:10}  to format the changed lines")
     fi
 fi
 
