@@ -125,8 +125,7 @@ TEST_CASE("cave mouths replace only their own door and stand on the walkable war
         auto plan = gba3d::plan_world(g, bpee(), e.map);
         REQUIRE(count(plan, e.model) == 1);
         CHECK(plan.batch(e.model)->xf.front() == Xform::translate(e.x + 0.5f, plan.ground.at(g, e.x, e.y), e.y + 0.5f));
-        CHECK(plan.terrain_input.at(e.x - plan.terrain_input.x0, e.y - plan.terrain_input.y0).kind ==
-              TerrainTile::Kind::Flat);
+        CHECK(plan.terrain_input.at(e.x - plan.terrain_input.x0, e.y - plan.terrain_input.y0).recess);
         REQUIRE(count(plan, "door") == 1);
         CHECK(plan.batch("door")->xf.front().origin[0] == e.x + 3.5f);
     }

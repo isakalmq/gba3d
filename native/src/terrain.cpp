@@ -493,6 +493,12 @@ private:
             return id < 0 ? outcrop(px, pz, t) : small_rock(peaks_[id], px, pz, t);
         }
         if (t.kind != Kind::Free) return s;
+        // Keep the cliff's perimeter and upper slope intact. Pull the floor's
+        // sides out behind the opening, leaving a steep return under the brow.
+        if (t.recess && u > 0 && u < 1 && v >= 0.25f && v < 1) {
+            s.pos.x = x + smoothstep(0, 1, u);
+            return s;
+        }
         const TerrainStyle& st = style(t);
         float gx, gz;
         float h = base(x, y, u, v, &gx, &gz);
@@ -766,7 +772,8 @@ private:
         floor.kind = Kind::Flat;
         for (size_t k = first_index; k < out_.indices.size(); k += 3) {
             auto* tri = out_.indices.data() + k;
-            if (std::max({py(tri[0]), py(tri[1]), py(tri[2])}) > *t.coastal_base + GroundTolerance) continue;
+            if (std::max({py(tri[0]), py(tri[1]), py(tri[2])}) > t.coastal_base.value_or(t.height) + GroundTolerance)
+                continue;
             for (int j = 0; j < 3; ++j) {
                 auto& copy = copies[tri[j] - first];
                 if (!copy) {
@@ -809,7 +816,7 @@ private:
                 }
             }
         const auto& tile = in_.at(x, y);
-        if (tile.coastal_base && !tile.over_water && !tile.stone_to_base && !tile.sea_level)
+        if (tile.recess || (tile.coastal_base && !tile.over_water && !tile.stone_to_base && !tile.sea_level))
             dry_floor(tile, first, first_index, samples);
         if (auto water = tile.over_water ? tile.coastal_base : tile.sea_level) trace_waterline(first_index, *water);
         surface_tiles_.push_back({x, y, first, n, std::move(samples)});

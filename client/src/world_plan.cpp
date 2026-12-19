@@ -404,6 +404,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     t.sea_level = heights.rock_water_at(heights_map, x, y).value_or(0) * HalfStep;
                     t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
                     if (blocked) at("water").push_back(translate(cx, *t.sea_level - 0.05f, cz));
+                } else if (object && object->ground == ObjectType::Ground::Recess) {
+                    t.kind = K::Free;
+                    t.recess = true;
                 } else if (shallow || d.surfable.contains(beh) || watered) {
                     t.kind = K::Water;
                 } else if (cls == TileClass::Waterfall || (blocked && !modelled) ||

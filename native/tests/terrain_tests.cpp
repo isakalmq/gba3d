@@ -68,6 +68,26 @@ std::vector<float> heights_at(const TerrainMesh& m, float x, float z) {
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("a recessed entrance keeps the cliff perimeter and opens a level path through the centre") {
+        auto in = input({"###", "###", "..."}, {"333", "222", "222"});
+        auto plain = styles();
+        plain[0].relief = 0;   // sample the shared edges without lateral displacement
+        in.styles = &plain;
+        auto wall = build_terrain(in);
+        in.tiles[4].recess = true;
+        auto cut = build_terrain(in);
+        for (auto [x, z] : {std::pair{1.f, 1.5f}, {2.f, 1.5f}, {1.5f, 1.f}}) {
+            auto edge = heights_at(wall, x, z);
+            REQUIRE_FALSE(edge.empty());
+            CHECK(heights_at(cut, x, z) == edge);
+        }
+        for (float z : {1.5f, 2.f}) {
+            auto floor = heights_at(cut, 1.5f, z);
+            REQUIRE_FALSE(floor.empty());
+            for (float h : floor) CHECK(h == 2.f);
+        }
+    }
+
     TEST_CASE("a coastal cliff rises out of water and exposes stone above the beach") {
         auto in = input({"~###."}, {"22322"});
         in.ground.assign(20, Colour{1, 1, 0});

@@ -31,22 +31,27 @@
   },
   "cave_entrance.rock": {
    "label": "Cave entrance",
+   "ground": "recess",
    "model": {"props": ["overworld/cave_entrance#rock"]}
   },
   "cave_entrance.ash": {
    "label": "Cave entrance",
+   "ground": "recess",
    "model": {"props": ["overworld/cave_entrance#ash"]}
   },
   "cave_entrance.volcanic": {
    "label": "Cave entrance",
+   "ground": "recess",
    "model": {"props": ["overworld/cave_entrance#volcanic"]}
   },
   "cave_entrance.limestone": {
    "label": "Cave entrance",
+   "ground": "recess",
    "model": {"props": ["overworld/cave_entrance#limestone"]}
   },
   "cave_entrance.underwater": {
    "label": "Cave entrance",
+   "ground": "recess",
    "model": {"props": ["overworld/cave_entrance#underwater"]}
   },
   "stairs": {

@@ -34,6 +34,8 @@ holds each type's label and model:
   tiles as water too, at the level of the water beside the whole bridge (its tiles that
   touch), while the model stands at each tile's own height: see
   [Bridges and docks](#bridges-and-docks). Otherwise the ground stays level.
+- **`ground: "recess"`** keeps the cliff continuous around a south-facing entrance
+  and cuts the interior down to the walkable tile height.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate.
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
