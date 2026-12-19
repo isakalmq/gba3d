@@ -425,8 +425,9 @@ and leave a room in one session to check that daylight returns.
 ## Water
 
 Both terrain paths draw the same water batch on cells whose metatile behaviour
-is in the game's `surfable` set. The surface stays at the tile height. The thin
-sides meet the terrain below it.
+is in the game's `surfable` set, and on shallow water the player wades through
+(the `shallow` class in the [tile table](game-data.md#tile-table)). The surface
+stays at the tile height. The thin sides meet the terrain below it.
 
 On a map rebuild, `client/src/shoreline.hpp` measures distance to the nearest
 bank on the widened grid. A gentle bank (a beach, a lawn) is drawn the way the
@@ -436,9 +437,13 @@ coast. Outer corners are rounded by eroding the land tiles away from the water
 before spreading them, inner corners (water with land on two neighbouring
 sides) get a fillet, and a channel one tile wide between two beaches keeps most
 of its width. That distance is signed, negative on the land the water tiles
-draw. Steep banks (cliffs, rock rising from the water) and shallow water the
-game doesn't surf (ground classes in the water family) keep their bank at the
-tile edge. Sea rocks contribute line segments where the mesh triangles cross
+draw. Steep banks (cliffs, rock rising from the water) and other ground the
+game draws as water but doesn't surf (ground classes in the water family, such
+as puddles) keep their bank at the tile edge. Shallow water is one surface with
+the sea beside it and has no bank there. Its land side is a beach like any
+other, and its depth never goes past `ShallowDepth`. The sea beside it deepens
+away from its softened edge, so the wading water reads as a lighter shelf of
+the same sea. Sea rocks contribute line segments where the mesh triangles cross
 the solved water plane, including inside cuts. Undefined cells beyond the
 buffer do not count as land. The RG8 texture samples eight intervals per tile.
 Red tracks the signed foam distance, green controls the colour transition.

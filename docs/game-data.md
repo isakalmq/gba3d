@@ -55,6 +55,7 @@ tools (`tools/mapviewer/rom.py`'s `GameData.tile_classes`).
   | `tall_grass` | grass with encounters | both views: tall grass |
   | `pond` | still freshwater | 3D pond shading and earthen banks |
   | `ocean` | open sea, deep sea, seaweed and ocean currents | 3D swells and breaking foam |
+  | `shallow` | water the player wades through on foot | 3D: drawn as water, one surface with the sea, lighter and with a beach on its land side |
   | `waterfall` | a waterfall | 3D: shaped by the terrain like rock; heights: `face_s` |
   | `ledge_s`, `_n`, `_e`, `_w` | a ledge jumped across that way | ledges (`ledges.hpp`); heights: the same role |
   | `ledge_se`, `_ne`, `_nw`, `_sw` | a ledge's outside corner (drops both ways, can't be jumped) | ledges; heights: `ledge_s+ledge_e` and so on |

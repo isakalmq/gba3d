@@ -273,6 +273,12 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             bool blocked = grid.collision(x + grid.offset, y + grid.offset) != 0;
             // objects and ledges are dressed below, in place of a box
             bool modelled = object || ledges.contains({x, y});
+            // Water the player wades through is drawn as water, one surface with the sea
+            // beside it; the Shoreline keeps it shallow. What stands in it (a crate, a
+            // rock) stands in the water too, not on an island of its own.
+            const bool shallow = cls == TileClass::Shallow && !ledges.contains({x, y}) &&
+                                 !(object && object->ground == ObjectType::Ground::Free);
+            if (shallow) surface = Surface::Shallow;
             if (terrain) {
                 // blocked ground (rock, a waterfall) and what stands on free ground (trees) is
                 // the terrain's to shape; where people stand, objects and ledges stay level
@@ -287,7 +293,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     t.sea_level = heights.rock_water_at(heights_map, x, y).value_or(0) * HalfStep;
                     t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
                     if (blocked) at("water").push_back(translate(cx, *t.sea_level - 0.05f, cz));
-                } else if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
+                } else if (shallow || d.surfable.contains(beh) ||
+                           (object && object->ground == ObjectType::Ground::Water)) {
                     t.kind = K::Water;
                 } else if (cls == TileClass::Waterfall || (blocked && !modelled) ||
                            (object && object->ground == ObjectType::Ground::Free)) {
@@ -340,7 +347,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 if (defined_at(x + dx, y + dy)) low = std::min(low, ground_of(x + dx, y + dy));
             }
             if (h - low > 0.01f) at("cliff").push_back(translate(cx, (h + low) / 2 - 0.2f, cz).scaled(1, h - low, 1));
-            if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
+            if (shallow || d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
                 at("water").push_back(translate(cx, h - 0.05f, cz));
                 continue; // a rock standing in it is dressed below
             }
