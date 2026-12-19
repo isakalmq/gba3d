@@ -109,8 +109,24 @@ TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass a
         g.blocks[i] = 0x17a | (1 << gen3::GridCollisionShift);
         g.behaviors[i - 1] = static_cast<uint8_t>(bpee().data.behavior("MB_OCEAN_WATER"));
     }
+    // The shore steps west beside the grass at (5,18).
+    for (int y = 18; y <= 20; ++y) {
+        auto i = static_cast<size_t>(y + g.offset) * g.width + 4 + g.offset;
+        g.blocks[i] = (y == 18 ? 0x175 : 0x17a) | (1 << gen3::GridCollisionShift);
+        g.behaviors[i - 1] = static_cast<uint8_t>(bpee().data.behavior("MB_OCEAN_WATER"));
+    }
     auto p = gba3d::plan_world(g, bpee(), "RUSTBORO_CITY");
     const auto& in = p.terrain_input;
+    // The shoulder curves into the diagonal water tile, leaving its centre surfable.
+    const auto& mesh = *p.terrain_mesh;
+    bool submerged = false, shoulder = false;
+    for (size_t i = 0; i < mesh.positions.size(); i += 3) {
+        float x = mesh.positions[i], h = mesh.positions[i + 1], z = mesh.positions[i + 2];
+        if (x == 4.5f && z == 17.5f) submerged = h < -0.05f;
+        if (x > 4.6f && x < 4.8f && z > 17.6f && z < 17.8f) shoulder = h > 0 && h < 1;
+    }
+    CHECK(submerged);
+    CHECK(shoulder);
     for (int y : {9, 14}) {
         const auto& face = in.at(5 - in.x0, y - in.y0);
         CHECK(face.stone_to_base);
@@ -135,6 +151,16 @@ TEST_CASE("Island Cave's beach continues along both rock faces up to the water c
                 g.behaviors[i] = static_cast<uint8_t>(bpee().data.behavior(y == 21 ? "MB_SAND" : "MB_NORMAL"));
         }
     auto p = gba3d::plan_world(g, bpee(), "ROUTE105");
+    // Both sides of the entrance meet the beach with the same colour and sand coverage.
+    const auto& in = p.terrain_input;
+    for (int x : {7, 8, 10, 11})
+        for (int q : {0, 1}) {
+            auto beach = static_cast<size_t>(2 * (21 - in.y0)) * 2 * in.width + 2 * (x - in.x0) + q;
+            auto foot = beach - 2 * in.width;
+            CHECK(p.ground_coverage[2 * beach + 1] > 0);
+            CHECK(in.ground[foot] == in.ground[beach]);
+            CHECK(p.ground_coverage[2 * foot + 1] == p.ground_coverage[2 * beach + 1]);
+        }
     auto on_beach = [&](int x, int y) {
         using gba3d::Shoreline;
 

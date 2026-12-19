@@ -37,7 +37,7 @@ struct TerrainTile {
     float height = 0;         // world units; for water, its surface
     int style = 0;            // index into TerrainInput::styles
     Colour top;               // its ground colour: a flat tile's, or a free one's away from slopes
-    std::optional<float> sea_level = std::nullopt;  // only for identified sea formations
+    std::optional<float> sea_level = std::nullopt;  // sea rocks and coastal banks shaped down into the water
     /// The sides (bits of RockBits: 1 north, 2 east, 4 south, 8 west) where it meets another
     /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
     uint8_t rock_edges = 0;

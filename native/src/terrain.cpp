@@ -57,6 +57,7 @@ float noise(float x, float y, float z) {
 /// A point of a tile's surface, with what colours it.
 struct Sample {
     V3 pos;
+    float land_blend = 0; // the raised ground at the top of a coastal bank
     float slope = 0;    // how much of a slope the point is on, 0..1
     float crease = 0;   // 0..1: how deep in a crevice (or a strata band's shadow)
     float stone_cover = 0;  // coverage across joins between strata tiles
@@ -339,6 +340,7 @@ private:
 
     void find_small_rock(int x, int y) {
         const auto& first = in_.at(x, y);
+        if (first.coastal_base) return;
         for (int j = y; j <= y + 1; ++j)
             for (int i = x; i <= x + 1; ++i) {
                 const auto& t = in_.at(i, j);
@@ -385,13 +387,29 @@ private:
         // Broad changes in the direction of the tilt give a ridge saddles and spurs.
         float lean = noise(wx * 0.32f, 17, wz * 0.32f);
         float crest = noise(wx * 0.46f, 31, wz * 0.46f);
+        const bool bank = t.coastal_base || t.kind == Kind::Water;
+        float distance = 1, horizontal = 1, vertical = 1, diagonal = 0;
         float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0;
         int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(pz));
         for (int y = cy - 1; y <= cy + 1; ++y)
             for (int x = cx - 1; x <= cx + 1; ++x) {
                 const auto& a = in_.at(x, y);
-                if (a.sea_level != t.sea_level) continue;
                 float u = px - x, v = pz - y;
+                if (bank) {
+                    // Measure from the raised land, including its diagonal
+                    // corners, so adjacent faces turn as a single shoulder.
+                    if (a.sea_level || (a.kind != Kind::Flat && a.kind != Kind::Free) || a.height <= water) continue;
+                    float d = std::hypot(u - clamp01(u), v - clamp01(v));
+                    if (v >= 0 && v <= 1) horizontal = std::min(horizontal, d);
+                    if (u >= 0 && u <= 1) vertical = std::min(vertical, d);
+                    if (d < distance) {
+                        distance = d;
+                        diagonal = std::min(std::abs(u - clamp01(u)), std::abs(v - clamp01(v)));
+                        flat_height = a.height;
+                    }
+                    continue;
+                }
+                if (a.sea_level != t.sea_level || a.coastal_base || a.kind == Kind::Water) continue;
                 float w = std::max(0.f, 1 - std::abs(u - 0.5f)) * std::max(0.f, 1 - std::abs(v - 0.5f));
                 w *= (1 + 0.75f * lean * (u - 0.5f)) * (1 + 0.75f * crest * (v - 0.5f));
                 sum += w * a.height;
@@ -418,14 +436,26 @@ private:
             }
         float grain = noise(wx * st.detail * 0.32f, 0, wz * st.detail * 0.32f);
         float edge = std::hypot(side[0], side[1]);
+        if (bank) {
+            // Soften the inside of a turn where two perpendicular banks meet.
+            constexpr float radius = 0.36f;
+            float join = clamp01(1 - std::abs(horizontal - vertical) / radius);
+            distance = std::min(distance, std::min(horizontal, vertical) - radius * join * join / 4);
+            // Keep the centre of a diagonal surfable tile below the waves.
+            float width = 0.78f + 0.16f * crest + 0.06f * grain;
+            width = lerp(width, 0.70f, smoothstep(0, 0.5f, diagonal));
+            edge = smoothstep(0, width, distance);
+            plateau = 1 - smoothstep(0, 0.32f, distance);
+        }
         // Vary shoulder width and steepness independently. At a cut the
         // profile always sinks to the same submerged base on either side.
         float rise = clamp01(1 - edge * (1 + 0.56f * lean * (1 - clamp01(edge))));
         float exponent = 0.96f + 0.40f * grain;
-        float top = sum / weight;
+        float top = bank ? flat_height : sum / weight;
         Sample s;
         float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, exponent));
         float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
+        if (bank) s.land_blend = plateau;
         s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
         s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
@@ -607,7 +637,9 @@ private:
             float above = s.pos.y - *t.sea_level;
             float crown = smoothstep(0.1f, 0.95f, above);
             float plane = smoothstep(0.35f, 1, normal.y);
-            return stone(st, s, crown * (0.66f + 0.34f * plane));
+            Colour rock = stone(st, s, crown * (0.66f + 0.34f * plane));
+            if (s.land_blend > 0) return mix(rock, ground_colour(s.pos.x, s.pos.z, t.top), s.land_blend);
+            return rock;
         }
         if (t.coastal_base) {
             float above = s.pos.y - *t.coastal_base;
