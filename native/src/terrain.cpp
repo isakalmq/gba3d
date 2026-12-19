@@ -12,6 +12,9 @@ namespace {
 using Kind = TerrainTile::Kind;
 using Shape = TerrainStyle::Shape;
 
+// Allow for small changes in height from the rock relief at a level join.
+constexpr float GroundTolerance = 0.05f;
+
 struct V3 {
     float x = 0, y = 0, z = 0;
     V3 operator+(V3 o) const { return {x + o.x, y + o.y, z + o.z}; }
@@ -252,8 +255,9 @@ private:
         return in_.ground[static_cast<size_t>(qy) * 2 * in_.width + qx];
     }
     /// The ground's colour at a point (tile-local coordinates): the quarters' colours blended
-    /// between their centres, leaving out water and what isn't drawn. `own` if there's none.
-    Colour ground_colour(float px, float pz, Colour own) const {
+    /// between their centres on the same level. Never carry a cliff's low ground up to its rim.
+    Colour ground_colour(V3 point, Colour own) const {
+        float px = point.x, pz = point.z;
         if (in_.ground.empty()) return own;
         float fx = px * 2 - 0.5f, fz = pz * 2 - 0.5f;
         int qx = static_cast<int>(std::floor(fx)), qz = static_cast<int>(std::floor(fz));
@@ -265,6 +269,8 @@ private:
                 int ax = qx + i, az = qz + j;
                 const auto& t = in_.at(static_cast<int>(std::floor(ax / 2.f)), static_cast<int>(std::floor(az / 2.f)));
                 if (t.kind == Kind::Water || t.kind == Kind::None) continue;
+                if (t.stone_to_base || t.over_water || t.sea_level) continue;
+                if (std::abs(t.height - point.y) > GroundTolerance) continue;
                 float wgt = (i ? tx : 1 - tx) * (j ? tz : 1 - tz) + 1e-4f;
                 const Colour& c = ground_quarter(ax, az);
                 sum = {sum.r + c.r * wgt, sum.g + c.g * wgt, sum.b + c.b * wgt};
@@ -638,21 +644,22 @@ private:
             float crown = smoothstep(0.1f, 0.95f, above);
             float plane = smoothstep(0.35f, 1, normal.y);
             Colour rock = stone(st, s, crown * (0.66f + 0.34f * plane));
-            if (s.land_blend > 0) return mix(rock, ground_colour(s.pos.x, s.pos.z, t.top), s.land_blend);
+            if (s.land_blend > 0) return mix(rock, ground_colour(s.pos, rock), s.land_blend);
             return rock;
         }
         if (t.coastal_base) {
             float above = s.pos.y - *t.coastal_base;
             Colour rock = stone(style(t), s, smoothstep(0.f, 1.f, above));
             if (t.over_water || t.stone_to_base) return rock;
-            return mix(ground_colour(s.pos.x, s.pos.z, t.top), rock, smoothstep(0.f, 0.18f, above));
+            return above <= 0 ? ground_colour(s.pos, t.top) : rock;
         }
-        if (t.kind == Kind::Flat) return ground_colour(s.pos.x, s.pos.z, t.top);
+        if (t.kind == Kind::Flat) return ground_colour(s.pos, t.top);
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
         // the level parts: the ground's colour where it's known, else the style's top on a slope
-        Colour level = !in_.ground.empty() ? ground_colour(s.pos.x, s.pos.z, t.top) : detailed ? st.top : t.top;
+        Colour level = detailed ? st.top : t.top;
+        if (!in_.ground.empty()) level = ground_colour(s.pos, level);
         if (s.face_height >= 0) {
             // The rib projection is mesh data. Light both sides of the same stone.
             Sample neutral = s;
@@ -724,6 +731,27 @@ private:
         return edges;
     }
 
+    // A cliff can end partway through a tile. Give triangles on the dry
+    // floor their own vertices so the wall's normals and rock shader cannot
+    // interpolate onto them. Keep positions identical along the join.
+    void dry_floor(const TerrainTile& t, size_t first, size_t first_index, const std::vector<Sample>& samples) {
+        std::vector<uint32_t> copies(samples.size());
+        TerrainTile floor;
+        floor.kind = Kind::Flat;
+        for (size_t k = first_index; k < out_.indices.size(); k += 3) {
+            auto* tri = out_.indices.data() + k;
+            if (std::max({py(tri[0]), py(tri[1]), py(tri[2])}) > *t.coastal_base + GroundTolerance) continue;
+            for (int j = 0; j < 3; ++j) {
+                auto& copy = copies[tri[j] - first];
+                if (!copy) {
+                    auto p = samples[tri[j] - first].pos;
+                    copy = vertex(p, {0, 1, 0}, ground_colour(p, t.top), floor, 0);
+                }
+                tri[j] = copy;
+            }
+        }
+    }
+
     /// The surface of one tile: a grid of quads (one quad if nothing shapes it).
     void tile(int x, int y) {
         int n = detailed_[index(x, y)] ? subdivisions(x, y) : varied_[index(x, y)] ? GroundQuads : 1;
@@ -755,6 +783,8 @@ private:
                 }
             }
         const auto& tile = in_.at(x, y);
+        if (tile.coastal_base && !tile.over_water && !tile.stone_to_base && !tile.sea_level)
+            dry_floor(tile, first, first_index, samples);
         if (auto water = tile.over_water ? tile.coastal_base : tile.sea_level) trace_waterline(first_index, *water);
         surface_tiles_.push_back({x, y, first, n, std::move(samples)});
     }

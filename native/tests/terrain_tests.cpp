@@ -594,6 +594,43 @@ TEST_SUITE("data") {
                 in.ground.push_back(qx < split ? Colour{1, 0, 0} : Colour{0, 0, 1});
     }
 
+    TEST_CASE("a low beach does not colour the cliff rim or the plateau") {
+        auto in = input({".#."}, {"001"});
+        split_ground(in, 4);   // red below the cliff, blue above
+        auto mesh = build_terrain(in);
+        bool rim = false;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, y, z] = at(mesh, i);
+            if (x == 2 && y == 1) {
+                CHECK(mesh.colours[3 * i] == doctest::Approx(0).epsilon(0.01));
+                CHECK(mesh.colours[3 * i + 2] == doctest::Approx(1).epsilon(0.01));
+                rim = true;
+            }
+            if (x < 2 && y > 0.9f) CHECK(mesh.colours[3 * i + 2] > 0.3f);
+        }
+        CHECK(rim);
+    }
+
+    TEST_CASE("the dry strip inside a coastal face has its own ground material and lighting") {
+        auto in = input({".#."}, {"001"});
+        in.tiles[1].coastal_base = 0;
+        split_ground(in, 4);
+        auto mesh = build_terrain(in);
+        bool strip = false;
+        for (size_t k = 0; k < mesh.indices.size(); k += 3) {
+            auto a = mesh.indices[k], b = mesh.indices[k + 1], c = mesh.indices[k + 2];
+            if (std::max({mesh.positions[3 * a + 1], mesh.positions[3 * b + 1], mesh.positions[3 * c + 1]}) > 0.05f)
+                continue;
+            for (auto i : {a, b, c}) {
+                if (mesh.positions[3 * i] > 1) strip = true;
+                CHECK(mesh.attributes[4 * i] == -1);
+                CHECK(mesh.normals[3 * i + 1] == doctest::Approx(1));
+                CHECK(mesh.colours[3 * i] == doctest::Approx(1));
+            }
+        }
+        CHECK(strip);
+    }
+
     TEST_CASE("ground takes its quarters' colours, blended between their centres") {
         auto in = input({"..."}, {"000"});
         split_ground(in, 3);   // the middle tile's west quarter is red, its east one blue
