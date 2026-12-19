@@ -91,6 +91,28 @@ TEST_SUITE("data") {
         CHECK(beach);
     }
 
+    TEST_CASE("submerged rock corners meet both dry beach edges at the water plane") {
+        auto in = input({"~~~~~", "~###~", "~###~", "~###~", "....."}, {"22222", "22422", "22422", "22222", "22222"});
+        for (int y = 1; y <= 3; ++y)
+            for (int x = 1; x <= 3; ++x) {
+                auto& tile = in.tiles[static_cast<size_t>(y) * in.width + x];
+                tile.coastal_base = 2;
+                tile.over_water = y == 1 && x != 2;
+            }
+        auto mesh = build_terrain(in);
+        for (float x : {1.f, 4.f}) {
+            // The highest vertex at the edge is the terrain surface above the skirt and seabed.
+            for (float z : {1.5f, 2.f, 2.5f, 3.f}) {
+                auto edge = heights_at(mesh, x, z);
+                REQUIRE_FALSE(edge.empty());
+                auto top = *std::max_element(edge.begin(), edge.end());
+                if (z < 2) CHECK(top < 2);
+                else CHECK(top == doctest::Approx(2));
+            }
+        }
+        CHECK_FALSE(mesh.waterlines.empty());
+    }
+
     TEST_CASE("flat ground is level quads facing up") {
         auto m = build_terrain(input({"...", "..."}, {"222", "222"}));
         CHECK(m.vertex_count() == 6 * 4);

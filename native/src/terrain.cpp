@@ -77,15 +77,21 @@ public:
             for (int cx = 0; cx <= in.width; cx++) {
                 float h = -1e9f;
                 std::optional<float> wet_base;
+                bool dry_coast = false;
                 for (int dy = -1; dy <= 0; dy++)
                     for (int dx = -1; dx <= 0; dx++) {
                         const auto& t = in.at(cx + dx, cy + dy);
                         // A wet corner rises toward the solid ridge. Its exposed edges
                         // meet the seabed instead of extending the ridge over the water.
                         if (t.over_water) wet_base = t.coastal_base;
-                        else if (t.kind != Kind::None) h = std::max(h, t.height);
+                        else if (t.kind != Kind::None) {
+                            h = std::max(h, t.height);
+                            if (t.coastal_base) dry_coast = true;
+                        }
                     }
-                if (wet_base && h <= *wet_base) h = *wet_base - in.water_depth * 0.35f;
+                // Only the wet tile has water underneath. Sinking a shared beach
+                // corner exposes the vertical side of the water box on the dry tile.
+                if (wet_base && h <= *wet_base) h = dry_coast ? *wet_base : *wet_base - in.water_depth * 0.35f;
                 corners_[static_cast<size_t>(cy) * static_cast<size_t>(in.width + 1) + static_cast<size_t>(cx)] =
                     h < -1e8f ? 0 : h;
             }
