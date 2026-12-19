@@ -1506,6 +1506,7 @@ TEST_SUITE("rom") {
         REQUIRE(type->model);
         CHECK(type->model->connected);
         CHECK(type->model->across == "planks");
+        CHECK(type->model->waterline == "ripples");
     }
 
     TEST_CASE("the Pokémon Center has its own room") {

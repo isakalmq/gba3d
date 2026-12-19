@@ -34,9 +34,15 @@ struct ObjectModel {
     float height_jitter = 0;             // additional relative variation along the vertical axis
     float nudge = 0;                      // up to half of it left or right, per object
     bool connected = false;              // a kit with pieces chosen by cardinal neighbours
-    /// A connected kit's mesh laid on every one of its tiles besides the piece, turned to lie
-    /// across the longer run of the kit through the tile: a bridge's planks. Empty: none.
+    /// A connected kit drawn as one mesh per tile instead of its six pieces, turned to lie
+    /// across the longer run of the kit through the tile (a bridge's planks, modelled for a run
+    /// east to west), and picked by the tile's edges where the kit stops: `across` alone, or
+    /// `across_<edges>` with those of n, e, s, w (as modelled, before the turn) in that order.
+    /// Empty: the six pieces.
     std::string across;
+    /// With `across`, on a bridge: the same tile's mesh (`waterline_<edges>`) laid at the
+    /// surface of the water under it (where its posts meet the water). Empty: none.
+    std::string waterline;
     bool random_turn = false;             // turned at random (round things); else facing south
 
     std::pair<int, int> ground(int width, int height) const;

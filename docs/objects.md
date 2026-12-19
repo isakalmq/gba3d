@@ -120,9 +120,12 @@ Only placed objects count, so walkable gaps stay open. Each kit is centred on th
 tile without jitter and has six named meshes. Model `single` with both ends closed,
 `end` facing east, `straight` east–west, `corner` east–north, `tee` east–north–west
 and `cross` in all four directions. The view rotates each piece to fit and batches
-instances by mesh. Keep matching rail profiles at the tile boundaries. A kit's
-`across` mesh is laid on every tile besides its piece, as for a run east to west, and
-turned a quarter where the run through the tile is longer north to south.
+instances by mesh. Keep matching rail profiles at the tile boundaries. A kit with
+`across` is drawn as that one mesh per tile instead: modelled for a run east to west and
+turned a quarter where the run through the tile is longer north to south, it is
+`<across>_<edges>`, the edges where the kit stops (n, e, s, w as modelled, before the turn,
+in that order), or `<across>` alone where it stops nowhere. `waterline` names the same set
+laid at the water's surface under a bridge. A mesh the kit lacks is simply not drawn.
 
 ## Bridges and docks
 
@@ -137,13 +140,15 @@ deck at the tile's own height, people `stand_height` higher on its planks. Where
 stand (the dock's tip, blocked water), the deck is as high as the tiles next to it that
 they can. A surfing player isn't raised onto the deck and passes under it.
 
-Its model is a connected kit (below), so a bridge of any shape is one piece per tile: the
-frame (beams and posts where the bridge stops), plus `across`, a mesh laid on every tile
-across the bridge's run, so the planks lie across it whichever way it runs (the longer of
-its row and column through the tile; north to south on a tie). To give another bridge or
-dock this look, map its metatiles to `bridge` with a one-cell pattern (walkable tiles
-need a pattern: `tiles` only names blocked ones). A bridge that should look different
-(rope rails, Fortree's) would be a `bridge.<name>` type with its own kit.
+Its model is a connected kit (below) drawn as one mesh per tile, `across` (`planks`),
+instead of the six pieces: laid across the bridge's run (the longer of its row and column
+through the tile; north to south on a tie), and picked by the edges where the bridge stops,
+so the sides get side boards, nails and posts and the ends a side board and no post.
+`waterline` (`ripples`) lays the same tile's weed and foam at the surface of the water under
+it, wherever that lies. To give another bridge or dock this look, map its metatiles to
+`bridge` with a one-cell pattern (walkable tiles need a pattern: `tiles` only names blocked
+ones). A bridge that should look different (rope rails, Fortree's) would be a
+`bridge.<name>` type with its own kit.
 
 ## Finding objects
 

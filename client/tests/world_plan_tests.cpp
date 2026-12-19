@@ -190,17 +190,22 @@ TEST_CASE("a dock is water under a deck of planks, people stand on it and the se
     CHECK(count(p, "water") == g.blocks.size());
     CHECK(count(p, "floor") == 0);
     for (const Xform& w : p.batch("water")->xf) CHECK(w.origin[1] == doctest::Approx(sea_level - 0.05f));
-    // the frame: an end at each side, turned to its neighbour, and a straight piece between
-    const auto* ends = p.batch("overworld/bridge#end");
-    REQUIRE(ends);
-    CHECK(ends->xf.size() == 2);
-    CHECK(count(p, "overworld/bridge#straight") == 1);
-    for (const Xform& e : ends->xf) CHECK(e.origin[1] == doctest::Approx(deck));
-    // the planks lie across the dock's run, east to west: not turned
-    const auto* planks = p.batch("overworld/bridge#planks");
-    REQUIRE(planks);
-    REQUIRE(planks->xf.size() == 3);
-    for (const Xform& b : planks->xf) CHECK(b.basis[0][0] == doctest::Approx(1));
+    // a tile of planks each, at the deck's height, across the dock's run (east to west): not
+    // turned. The sides are open along all of it (n, s), and the ends west and east
+    for (const char* mesh :
+         {"overworld/bridge#planks_nsw", "overworld/bridge#planks_ns", "overworld/bridge#planks_nes"}) {
+        CAPTURE(mesh);
+        const auto* b = p.batch(mesh);
+        REQUIRE(b);
+        REQUIRE(b->xf.size() == 1);
+        CHECK(b->xf[0].origin[1] == doctest::Approx(deck));
+        CHECK(b->xf[0].basis[0][0] == doctest::Approx(1));
+    }
+    CHECK(count(p, "overworld/bridge#straight") == 0);   // no pieces besides the planks
+    // where the posts meet the water: on the sea's surface
+    const auto* ripples = p.batch("overworld/bridge#ripples_ns");
+    REQUIRE(ripples);
+    CHECK(ripples->xf[0].origin[1] == doctest::Approx(sea_level));
     // people stand on the planks
     const float stand = bpee().objects.type("bridge")->stand_height;
     CHECK(stand > 0);
@@ -224,12 +229,19 @@ TEST_CASE("a bridge's planks turn to lie across a bridge running north to south"
     WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
     // the water stays the pond's, the deck stands on it
     for (const Xform& w : p.batch("water")->xf) CHECK(w.origin[1] == doctest::Approx(p.ground.at(g, 0, 0) - 0.05f));
-    const auto* planks = p.batch("overworld/bridge#planks");
-    REQUIRE(planks);
-    CHECK(planks->xf.size() == 12);
-    for (const Xform& b : planks->xf) CHECK(std::abs(b.basis[0][0]) == doctest::Approx(0).epsilon(1e-6));
-    // two tiles wide: each side's tiles join north, south and to the other side; at the ends,
-    // where the pond does too, only one of those
-    CHECK(count(p, "overworld/bridge#tee") == 12 - 4);
-    CHECK(count(p, "overworld/bridge#corner") == 4);
+    // turned a quarter, west to north: the west side's open edge is the planks' north as
+    // modelled, the east side's their south, and the ends at the map's edges their east and west
+    auto turned = [&](const char* mesh, size_t n) {
+        CAPTURE(mesh);
+        const auto* b = p.batch(std::string("overworld/bridge#") + mesh);
+        REQUIRE(b);
+        CHECK(b->xf.size() == n);
+        for (const Xform& x : b->xf) CHECK(std::abs(x.basis[0][0]) == doctest::Approx(0).epsilon(1e-6));
+    };
+    turned("planks_n", 4);
+    turned("planks_s", 4);
+    turned("planks_ne", 1);
+    turned("planks_nw", 1);
+    turned("planks_es", 1);
+    turned("planks_sw", 1);
 }

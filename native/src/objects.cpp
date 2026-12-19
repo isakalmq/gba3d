@@ -39,6 +39,9 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
     out.across = m.value("across", "");
     if (!out.across.empty() && !out.connected)
         throw std::runtime_error("object type " + type + ": only a connected kit lays a mesh across its run");
+    out.waterline = m.value("waterline", "");
+    if (!out.waterline.empty() && out.across.empty())
+        throw std::runtime_error("object type " + type + ": a waterline mesh goes with an across mesh");
     return out;
 }
 

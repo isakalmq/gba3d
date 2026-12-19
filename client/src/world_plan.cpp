@@ -121,6 +121,18 @@ std::map<std::pair<int, int>, Deck> bridge_decks(const MapGrid& grid, const Data
     return decks;
 }
 
+/// The edges of a tile of a kit where the kit stops (not joined), named as its mesh lies
+/// before it's turned: n, e, s, w in that order. A quarter turn takes the model's north to
+/// the world's west, its east to north, south to east and west to south.
+std::string open_edges(unsigned connections, bool turned) {
+    using O = ObjectInstance;
+    const unsigned model[4][2] = {{O::North, O::West}, {O::East, O::North}, {O::South, O::East}, {O::West, O::South}};
+    std::string edges;
+    for (int i = 0; i < 4; i++)
+        if (!(connections & model[i][turned ? 1 : 0])) edges += "nesw"[i];
+    return edges;
+}
+
 /// Whether the connected run through a piece of a kit is longer north to south than east to
 /// west, counting its joined tiles both ways (a tie, as at a junction, counts as north-south).
 bool runs_north_south(const ObjectsOn& object_on, const ObjectInstance& o) {
@@ -603,12 +615,22 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     {"corner", 1}, {"tee", 0}, {"end", 3}, {"corner", 3}, {"straight", 1}, {"tee", 3},
                     {"corner", 2}, {"tee", 2}, {"tee", 1}, {"cross", 0},
                 };
-                auto [mesh, turns] = pieces[o.connections];
-                prop(m.props[pick] + "#" + mesh, Xform::place(px, fh, pz, turns * Tau / 4, 1.f));
-                // laid across the run (a bridge's planks): modelled across an east-west run
-                if (!m.across.empty())
-                    prop(m.props[pick] + "#" + m.across,
-                         Xform::place(px, fh, pz, runs_north_south(object_on, o) ? Tau / 4 : 0.f, 1.f));
+                if (m.across.empty()) {
+                    auto [mesh, turns] = pieces[o.connections];
+                    prop(m.props[pick] + "#" + mesh, Xform::place(px, fh, pz, turns * Tau / 4, 1.f));
+                } else {
+                    // one mesh laid across the run (a bridge's planks), modelled across a run
+                    // east to west and turned a quarter (west to north) for one north to south
+                    const bool turned = runs_north_south(object_on, o);
+                    const std::string edges = open_edges(o.connections, turned);
+                    const std::string suffix = edges.empty() ? "" : "_" + edges;
+                    const float yaw = turned ? Tau / 4 : 0.f;
+                    prop(m.props[pick] + "#" + m.across + suffix, Xform::place(px, fh, pz, yaw, 1.f));
+                    // where its posts meet the water, at its surface (the top of the water's box)
+                    if (!m.waterline.empty() && deck != decks.end() && !edges.empty())
+                        prop(m.props[pick] + "#" + m.waterline + suffix,
+                             Xform::place(px, deck->second.water, pz, yaw, 1.f));
+                }
             } else {
                 prop(m.props[pick], xf);
             }
