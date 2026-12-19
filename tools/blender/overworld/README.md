@@ -135,7 +135,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | petalburg_house_wide | 13,332 | 12 | none |
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
-| cave_entrance | 348 | 2 | none |
+| cave_entrance | 684 | 1 | a 4x64 px gradient from deep shadow to sunlit stone |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | lamppost | 2,612, 58 KiB | 2 | none |
