@@ -60,7 +60,7 @@ struct ObjectType {
     /// the level of the water beside it, while people stand on the model at the tile's own
     /// height (a dock, a bridge over a pond).
     /// Recess: continue the cliff along the tile edges with a level opening to the south.
-    enum class Ground { Level, Free, Water, Bridge, Recess };
+    enum class Ground { Level, Free, Water, Bridge, Boulder, Recess };
     Ground ground = Ground::Level;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;

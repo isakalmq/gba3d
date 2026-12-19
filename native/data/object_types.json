@@ -34,6 +34,9 @@
    "ground": "recess",
    "model": {"props": ["overworld/cave_entrance"]}
   },
+  "boulder": {
+   "label": "Boulder", "ground": "boulder", "fragments": "terrain"
+  },
   "stairs": {
    "label": "Stairs", "stand_height": 0.5,
    "model": {"props": ["overworld/stairs#stairs"]}

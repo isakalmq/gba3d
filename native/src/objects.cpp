@@ -4,6 +4,7 @@
 #include <map>
 #include <sstream>
 #include <stdexcept>
+#include <unordered_set>
 
 #include "nlohmann/json.hpp"
 #include "tiles.hpp"
@@ -70,6 +71,7 @@ std::pair<int, int> ObjectModel::ground(int width, int height) const {
 
 ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_json, int metatiles_in_primary) {
     ObjectMap out;
+    std::unordered_set<std::string> terrain_fragments;
     out.metatiles_in_primary_ = metatiles_in_primary;
     auto types = Json::parse(types_json.begin(), types_json.end());
     for (const auto& [name, t] : types.at("types").items()) {
@@ -77,15 +79,19 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         ty.name = name;
         ty.label = t.value("label", name);
         std::string ground = t.value("ground", "level");
-        if (ground != "level" && ground != "free" && ground != "water" && ground != "bridge" && ground != "recess")
-            throw std::runtime_error("object type " + name + ": ground is level, free, water, bridge or recess");
+        if (ground != "level" && ground != "free" && ground != "water" && ground != "bridge" && ground != "boulder" &&
+            ground != "recess")
+            throw std::runtime_error("object type " + name +
+                                     ": ground is level, free, water, bridge, boulder or recess");
         if (ground == "free") ty.ground = ObjectType::Ground::Free;
         if (ground == "recess") ty.ground = ObjectType::Ground::Recess;
         if (ground == "water") ty.ground = ObjectType::Ground::Water;
         if (ground == "bridge") ty.ground = ObjectType::Ground::Bridge;
+        if (ground == "boulder") ty.ground = ObjectType::Ground::Boulder;
         std::string frag = t.value("fragments", "crate");
-        if (frag != "crate" && frag != "hide")
-            throw std::runtime_error("object type " + name + ": fragments is crate or hide");
+        if (frag != "crate" && frag != "hide" && frag != "terrain")
+            throw std::runtime_error("object type " + name + ": fragments is crate, hide or terrain");
+        if (frag == "terrain") terrain_fragments.insert(name);
         ty.hide_fragments = frag == "hide";
         ty.stand_height = t.value("stand_height", 0.f);
         if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
@@ -118,7 +124,7 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
                 const std::string& ts = id < metatiles_in_primary ? pat.primary : pat.secondary;
                 if (ts.empty())
                     throw std::runtime_error("pattern " + pat.type + ": name the tileset of its metatile ids");
-                out.parts_[ts].try_emplace(id, pat.type);
+                if (!terrain_fragments.contains(pat.type)) out.parts_[ts].try_emplace(id, pat.type);
             }
         }
         if (!any_required || pat.width == 0) throw std::runtime_error("pattern " + pat.type + ": no metatile it needs");

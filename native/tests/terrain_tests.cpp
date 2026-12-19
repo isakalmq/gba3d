@@ -443,6 +443,30 @@ TEST_SUITE("data") {
         CHECK(top(1, 2) < 0);
     }
 
+    TEST_CASE("a land boulder uses the sea rock profile above dry ground") {
+        auto sea = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
+        auto land = input({"....", ".##.", ".##.", "...."}, {"1111", "1111", "1111", "1111"});
+        for (int z : {1, 2})
+            for (int x : {1, 2}) {
+                auto& tile = land.tiles[z * land.width + x];
+                tile.land_boulder = true;
+                tile.rock_edges = (x == 1 ? RockEdgeW : RockEdgeE) | (z == 1 ? RockEdgeN : RockEdgeS);
+            }
+        auto wet = build_terrain(sea);
+        auto dry = build_terrain(land);
+        CHECK(dry.waterlines.empty());
+        auto highest = [](const TerrainMesh& mesh, float x, float z) {
+            auto heights = heights_at(mesh, x, z);
+            REQUIRE_FALSE(heights.empty());
+            return *std::max_element(heights.begin(), heights.end());
+        };
+        CHECK(highest(dry, 2, 2) > 1.7f);
+        for (auto [x, z] : {std::pair{2.f, 2.f}, {2.f, 1.5f}, {1.5f, 1.5f}})
+            CHECK(highest(dry, x, z) == doctest::Approx(1 + highest(wet, x, z)));
+        CHECK(highest(dry, 1, 1) == 1);
+        CHECK(highest(dry, 1, 2) == 1);
+    }
+
     TEST_CASE("a long sea ridge has distinct peaks and slopes that survive a change of map origin") {
         auto in =
             input({"rrrrrrrrrrrr", "rrrrrrrrrrrr", "rrrrrrrrrrrr"}, {"111111111111", "222222222222", "111111111111"});

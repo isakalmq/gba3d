@@ -286,6 +286,16 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     const ObjectMap& objects = game.objects;
     const Tiles& tiles = game.tiles;
     auto placed = objects.find(grid, map_name, Margin);
+    // Some boulder metatiles also form offshore outcrops. Leave those to the terrain.
+    std::erase_if(placed, [&](const ObjectInstance& o) {
+        const auto* type = objects.type(o.type);
+        if (!type || type->ground != ObjectType::Ground::Boulder) return false;
+        if (heights_map.empty()) return true;
+        for (int dy = 0; dy < o.height; ++dy)
+            for (int dx = 0; dx < o.width; ++dx)
+                if (heights.rock_at(heights_map, o.x + dx, o.y + dy) & emerald::RockInSea) return true;
+        return false;
+    });
     // A ledge's inside corner is a plain blocked tile that the ledge finder recognises by the
     // ridges running into it; the object table may also list its metatile as an unnamed
     // object (Route 104's 0x06F). The ridge piece is what it draws, not a crate.
@@ -304,10 +314,6 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 if (object_on.try_emplace({o.x + i, o.y + j}, &o).second)
                     if (const ObjectType* t = objects.type(o.type); t && t->stand_height != 0)
                         plan.stand_heights[{o.x + i, o.y + j}] = t->stand_height;
-    auto object_at = [&](int x, int y) -> const ObjectType* {
-        auto it = object_on.find({x, y});
-        return it == object_on.end() ? nullptr : objects.type(it->second->type);
-    };
     auto defined_at = [&](int x, int y) { return grid.defined(x + grid.offset, y + grid.offset); };
     auto ground_of = [&](int x, int y) { return plan.ground.at(grid, x, y); };
     auto decks = bridge_decks(grid, d, object_on, [&](const std::string& t) { return objects.type(t); }, ground_of);
@@ -348,7 +354,10 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {
             bool defined = defined_at(x, y);
-            const ObjectType* object = object_at(x, y);
+            auto it = object_on.find({x, y});
+            const ObjectInstance* instance = it == object_on.end() ? nullptr : it->second;
+            const ObjectType* object = instance ? objects.type(instance->type) : nullptr;
+            const bool boulder = object && object->ground == ObjectType::Ground::Boulder;
             if (!defined) {
                 // outside the buffer the game draws the border block: the open sea past a
                 // route's edge is water; border trees get ground to stand on
@@ -389,7 +398,12 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 int rock = modelled ? 0 : heights.rock_at(heights_map, x, y);
                 auto coast =
                     blocked && !modelled && !shallow && !watered ? heights.coastal_at(heights_map, x, y) : std::nullopt;
-                if (coast) {
+                if (boulder) {
+                    t.kind = K::Free;
+                    t.land_boulder = true;
+                    t.rock_edges =
+                        (x == instance->x ? RockEdgeW : RockEdgeE) | (y == instance->y ? RockEdgeN : RockEdgeS);
+                } else if (coast) {
                     t.kind = K::Free;
                     t.coastal_base = coast->base * HalfStep;
                     t.over_water = coast->wet;
@@ -681,7 +695,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     if (plan.shaded) plan.shade = GroundShade(x0, y0, tin.width, tin.height);
     for (const auto& o : placed) {
         const ObjectType* type = objects.type(o.type);
-        if (!type || (o.fragment && type->hide_fragments)) continue;
+        if (!type || type->ground == ObjectType::Ground::Boulder || (o.fragment && type->hide_fragments)) continue;
         if (!type->model || o.fragment) {
             // nothing modelled yet: a crossed-out crate over its footprint, green when we know what it is
             float fh = ground_of(o.x + o.width / 2, o.y + o.height - 1);
