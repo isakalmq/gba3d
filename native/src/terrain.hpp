@@ -44,6 +44,7 @@ struct TerrainTile {
     std::optional<float> coastal_base = std::nullopt;
     bool over_water = false;
     bool stone_to_base = false;   // exposed stone meets the water directly
+    bool land_boulder = false;   // a closed 2x2 peak rooted in dry ground
     bool operator==(const TerrainTile&) const = default;
 };
 

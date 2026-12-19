@@ -34,8 +34,11 @@ holds each type's label and model:
   tiles as water too, at the level of the water beside the whole bridge (its tiles that
   touch), while the model stands at each tile's own height: see
   [Bridges and docks](#bridges-and-docks). Otherwise the ground stays level.
+- **`ground: "boulder"`** raises a 2×2 rock out of the land using the same peak profile and
+  stone shading as offshore outcrops. Its colour and texture follow the local cliff style.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
-  a crate.
+  a crate by default. **`fragments: "terrain"`** leaves isolated parts in the terrain, as
+  with boulder corners that also occur in cliff faces.
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
   stand on the foot of the cliff they climb (their metatiles are a row of its face), so
   people on them stand halfway up (`0.5`), and walk up and down the flight smoothly.

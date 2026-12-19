@@ -81,6 +81,51 @@
    ]
   },
   {
+   "type": "boulder",
+   "primary": "gTileset_General",
+   "rows": ["068|083 06a|084", "08b 08c"]
+  },
+  {
+   "type": "boulder",
+   "primary": "gTileset_General",
+   "rows": ["093 094", "09b 09c"]
+  },
+  {
+   "type": "boulder",
+   "primary": "gTileset_General",
+   "rows": ["0a3 082|0a4", "0ab 0ac"]
+  },
+  {
+   "type": "boulder",
+   "primary": "gTileset_General",
+   "rows": ["0a3 084", "0ab 08c"]
+  },
+  {
+   "type": "boulder",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["201 203", "211 213"]
+  },
+  {
+   "type": "boulder",
+   "secondary": "gTileset_Fortree",
+   "rows": ["230 232", "240 242"]
+  },
+  {
+   "type": "boulder",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["238 23a", "248 24a"]
+  },
+  {
+   "type": "boulder",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["253 254", "25b 25c"]
+  },
+  {
+   "type": "boulder",
+   "secondary": "gTileset_Lavaridge",
+   "rows": ["26b 26d", "273 275"]
+  },
+  {
    "type": "stairs",
    "primary": "gTileset_General",
    "rows": [

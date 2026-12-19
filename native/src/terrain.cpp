@@ -75,7 +75,7 @@ public:
         small_.resize(in.tiles.size(), -1);
         for (int y = 0; y + 1 < in.height; ++y)
             for (int x = 0; x + 1 < in.width; ++x)
-                if (in.at(x, y).sea_level) find_small_rock(x, y);
+                if (in.at(x, y).sea_level || in.at(x, y).land_boulder) find_small_rock(x, y);
         corners_.assign(static_cast<size_t>(in.width + 1) * static_cast<size_t>(in.height + 1), 0.f);
         for (int cy = 0; cy <= in.height; cy++)
             for (int cx = 0; cx <= in.width; cx++) {
@@ -120,7 +120,7 @@ public:
             for (int x = 0; x < in.width; x++) needs[index(x, y)] = needs_detail(x, y);
         for (int y = 0; y < in.height; y++)
             for (int x = 0; x < in.width; x++) {
-                if (in.at(x, y).sea_level) {
+                if (in.at(x, y).sea_level || in.at(x, y).land_boulder) {
                     detailed_[index(x, y)] = true;
                     continue;
                 }
@@ -247,7 +247,7 @@ private:
     bool blends(int ax, int ay, int bx, int by) const {
         const auto &a = in_.at(ax, ay), &b = in_.at(bx, by);
         return a.kind == Kind::Free && b.kind == Kind::Free && a.style == b.style && a.sea_level == b.sea_level &&
-               !cut(ax, ay, bx, by);
+               a.land_boulder == b.land_boulder && !cut(ax, ay, bx, by);
     }
     /// A quarter's ground colour (clamped to the region).
     const Colour& ground_quarter(int qx, int qy) const {
@@ -362,10 +362,14 @@ private:
         for (int j = y; j <= y + 1; ++j)
             for (int i = x; i <= x + 1; ++i) {
                 const auto& t = in_.at(i, j);
-                if (t.kind != Kind::Free || t.sea_level != first.sea_level || t.height != first.height) return;
+                if (t.kind != Kind::Free || t.sea_level != first.sea_level || t.height != first.height ||
+                    t.land_boulder != first.land_boulder)
+                    return;
                 int dx = i == x ? -1 : 1, dy = j == y ? -1 : 1;
                 if (cut(i, j, i - dx, j) || cut(i, j, i, j - dy)) return;
-                auto closed = [&](int a, int b) { return in_.at(a, b).kind == Kind::Water || cut(i, j, a, b); };
+                auto closed = [&](int a, int b) {
+                    return cut(i, j, a, b) || (!first.land_boulder && in_.at(a, b).kind == Kind::Water);
+                };
                 if (!closed(i + dx, j) || !closed(i, j + dy)) return;
             }
         int wx = x + in_.x0 + int(in_.origin[0]), wz = y + in_.y0 + int(in_.origin[2]);
@@ -386,11 +390,17 @@ private:
         float a = distance(px - peak.x, peak.dx), b = distance(pz - peak.z, peak.dz);
         float radius = std::max(a, b) + peak.corner * std::min(a, b);
         float rise = std::pow(clamp01(1 - radius), peak.exponent);
-        float water = *t.sea_level;
+        float base = t.sea_level.value_or(t.height);
+        float relief = t.land_boulder ? 1.f : t.height - base;
+        float y = lerp(base - in_.water_depth * 0.35f, base + relief * peak.height, rise);
         Sample s;
-        s.pos = {px, lerp(water - in_.water_depth * 0.35f, water + (t.height - water) * peak.height, rise), pz};
+        if (t.land_boulder) {
+            y = std::max(y, base);
+            s.land_blend = 1 - smoothstep(0, 0.18f, y - base);
+        }
+        s.pos = {px, y, pz};
         s.rim = smoothstep(0.45f, 1, rise);
-        s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
+        s.hollow = 1 - smoothstep(base, base + 0.35f, y);
         return s;
     }
 
@@ -488,10 +498,9 @@ private:
         float px = x + u, pz = y + v;
         Sample s;
         s.pos = {px, floor_height(t), pz};
-        if (t.sea_level) {
-            int id = small_[index(x, y)];
-            return id < 0 ? outcrop(px, pz, t) : small_rock(peaks_[id], px, pz, t);
-        }
+        int peak = small_[index(x, y)];
+        if (peak >= 0) return small_rock(peaks_[peak], px, pz, t);
+        if (t.sea_level) return outcrop(px, pz, t);
         if (t.kind != Kind::Free) return s;
         const TerrainStyle& st = style(t);
         float gx, gz;
@@ -662,15 +671,14 @@ private:
     /// A vertex's colour. A free tile's level parts are its style's top where it's part of
     /// a slope, else its own ground (grass under trees).
     Colour colour(const TerrainTile& t, const Sample& s, V3 normal, bool detailed) const {
-        if (t.sea_level) {
-            // The same stone runs across the walkable shelf and its sloping
-            // shoulder. Blend by exposure above water, without a tile boundary.
+        if (t.sea_level || t.land_boulder) {
+            // The same stone runs across the rock's summit and its sloping sides.
             const auto& st = style(t);
-            float above = s.pos.y - *t.sea_level;
+            float above = s.pos.y - t.sea_level.value_or(t.height);
             float crown = smoothstep(0.1f, 0.95f, above);
             float plane = smoothstep(0.35f, 1, normal.y);
             Colour rock = stone(st, s, crown * (0.66f + 0.34f * plane));
-            if (s.land_blend > 0) return mix(rock, ground_colour(s.pos, rock), s.land_blend);
+            if (s.land_blend > 0) return mix(rock, ground_colour(s.pos, t.land_boulder ? t.top : rock), s.land_blend);
             return rock;
         }
         if (t.coastal_base) {
@@ -719,7 +727,7 @@ private:
     int subdivisions(int x, int y) const {
         if (!detailed_[index(x, y)]) return 1;
         const auto& t = in_.at(x, y);
-        if (!t.sea_level && style(t).shape == Shape::Strata) {
+        if (!t.sea_level && !t.land_boulder && style(t).shape == Shape::Strata) {
             int steps = Rib::Steps * ribs_per_tile(style(t));
             return steps * std::max(1, (in_.detail + steps - 1) / steps);
         }
@@ -735,7 +743,7 @@ private:
     // along that edge. Turning walls blend the two profiles and stay welded.
     RibEdges rib_edges(int x, int y, int n, std::vector<Sample>& samples) {
         const auto& t = in_.at(x, y);
-        if (!detailed_[index(x, y)] || t.sea_level || style(t).shape != Shape::Strata) return {};
+        if (!detailed_[index(x, y)] || t.sea_level || t.land_boulder || style(t).shape != Shape::Strata) return {};
         bool along_x = level_along(x, y, true), along_z = level_along(x, y, false);
         if (along_x == along_z) return {};
 
@@ -760,13 +768,14 @@ private:
     // A cliff can end partway through a tile. Give triangles on the dry
     // floor their own vertices so the wall's normals and rock shader cannot
     // interpolate onto them. Keep positions identical along the join.
-    void dry_floor(const TerrainTile& t, size_t first, size_t first_index, const std::vector<Sample>& samples) {
+    void dry_floor(const TerrainTile& t, float base, size_t first, size_t first_index,
+                   const std::vector<Sample>& samples) {
         std::vector<uint32_t> copies(samples.size());
         TerrainTile floor;
         floor.kind = Kind::Flat;
         for (size_t k = first_index; k < out_.indices.size(); k += 3) {
             auto* tri = out_.indices.data() + k;
-            if (std::max({py(tri[0]), py(tri[1]), py(tri[2])}) > *t.coastal_base + GroundTolerance) continue;
+            if (std::max({py(tri[0]), py(tri[1]), py(tri[2])}) > base + GroundTolerance) continue;
             for (int j = 0; j < 3; ++j) {
                 auto& copy = copies[tri[j] - first];
                 if (!copy) {
@@ -810,7 +819,8 @@ private:
             }
         const auto& tile = in_.at(x, y);
         if (tile.coastal_base && !tile.over_water && !tile.stone_to_base && !tile.sea_level)
-            dry_floor(tile, first, first_index, samples);
+            dry_floor(tile, *tile.coastal_base, first, first_index, samples);
+        if (tile.land_boulder && small_[index(x, y)] >= 0) dry_floor(tile, tile.height, first, first_index, samples);
         if (auto water = tile.over_water ? tile.coastal_base : tile.sea_level) trace_waterline(first_index, *water);
         surface_tiles_.push_back({x, y, first, n, std::move(samples)});
     }
