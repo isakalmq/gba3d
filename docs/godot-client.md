@@ -351,6 +351,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | lamp post, Gym sign | `overworld/lamppost`, `overworld/gym_sign` |
 | stairs | `overworld/stairs` |
 | sea rock (grey) | `overworld/sea_rock`, at a random size, height and turn, also for the one-tile rocks in shallow water |
+| wooden bridge, dock | `overworld/bridge`: a tile of planks across the bridge's run, with side boards, nails and posts where it stops, and ripples where the posts meet the water |
 
 Each model's mesh (the first mesh in its GLB) goes into one MultiMesh, so hundreds of trees
 and flowers are a few draw calls, one per material. Rotation, scale and offset come from a

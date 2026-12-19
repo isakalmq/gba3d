@@ -40,6 +40,52 @@ const char* Cross = R"({"game_code": "TEST",
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("Island Cave keeps its water corners, dry ridge and walkable entrance separate") {
+        const auto& h = shipped();
+        const auto* m = h.map("ROUTE105");
+        REQUIRE(m);
+        for (auto [x, y] : {std::pair{8, 17}, {10, 17}, {7, 18}, {11, 18}}) {
+            auto corner = h.coastal_at("ROUTE105", x, y);
+            REQUIRE(corner);
+            CHECK(corner->wet);
+            CHECK(corner->base == m->at(7, 17));
+        }
+        for (int x = 8; x <= 10; ++x) {
+            auto ridge = h.coastal_at("ROUTE105", x, 18);
+            REQUIRE(ridge);
+            CHECK_FALSE(ridge->wet);
+            CHECK(m->at(x, 18) > ridge->base);
+        }
+        CHECK_FALSE(h.coastal_at("ROUTE105", 9, 20));  // entrance
+        CHECK_FALSE(h.coastal_at("ROUTE105", 9, 21));  // sand
+        CHECK_FALSE(h.coastal_at("ROUTE105", 7, 17));  // open sea
+        CHECK_FALSE(h.coastal_at("ROUTE105", 5, 15));  // isolated boulder
+    }
+
+    TEST_CASE("cliff feet take their material from the facing water edge") {
+        const auto& h = shipped();
+        auto material = [&](const char* map, int x, int y) {
+            return h.ground_classes.at(h.ground_class_at(map, x, y).value()).name;
+        };
+        // Open ocean beside Devon, including where grass gives way to paving above.
+        for (int y : {9, 12, 16}) {
+            REQUIRE(h.coastal_at("RUSTBORO_CITY", 5, y));
+            CHECK(material("RUSTBORO_CITY", 10, 2 * y) == "rock");
+            CHECK(material("RUSTBORO_CITY", 11, 2 * y) == "rock");
+        }
+        // The narrow beach runs down the outer half of each side of Island Cave.
+        for (int qy = 38; qy < 42; ++qy) {
+            CHECK(material("ROUTE105", 14, qy) == "sand");
+            CHECK(material("ROUTE105", 15, qy) == "rock");
+            CHECK(material("ROUTE105", 22, qy) == "rock");
+            CHECK(material("ROUTE105", 23, qy) == "sand");
+        }
+        CHECK(material("ROUTE105", 18, 34) == "rock");
+        CHECK(material("ROUTE105", 18, 42) == "sand");
+        CHECK((h.rock_at("ROUTE105", 5, 15) & RockInSea) != 0);
+        CHECK(material("ROUTE105", 10, 30) == "rock");
+    }
+
     TEST_CASE("heights are read across each connection") {
         Heights h = Heights::parse(Cross);
         CHECK(h.at("MID", 0, 0) == 0);
@@ -120,6 +166,11 @@ TEST_SUITE("data") {
         // ring 1: (1, 0) grass (two grass votes), (2, 1) grass, (3, 0) and (3, 1) sand;
         // ring 2: (2, 0) has grass below and on the left, sand on the right
             CHECK(cells == std::vector<int>{G, G, G, S, S, G, G, G, S, S});
+        }
+        SUBCASE("a plateau cannot fill the bank or an isolated intermediate level") {
+            std::vector<int> cells = {W, U, U, U, G};
+            fill_ground(cells, 5, 1, classes, {0, 0, 1, 2, 2});
+            CHECK(cells == std::vector<int>{W, W, U, G, G});
         }
         SUBCASE("ties go to the class whose name sorts first") {
             std::vector<int> cells = {S, U, G};

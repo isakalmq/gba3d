@@ -68,6 +68,51 @@ std::vector<float> heights_at(const TerrainMesh& m, float x, float z) {
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("a coastal cliff rises out of water and exposes stone above the beach") {
+        auto in = input({"~###."}, {"22322"});
+        in.ground.assign(20, Colour{1, 1, 0});
+        for (int x = 1; x <= 3; ++x) in.tiles[x].coastal_base = 2;
+        in.tiles[1].over_water = true;
+        auto mesh = build_terrain(in);
+        CHECK_FALSE(mesh.waterlines.empty());
+        bool crown = false, beach = false;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, y, z] = at(mesh, i);
+            if (x > 2 && x < 3 && y > 2.9f) {
+                CHECK(mesh.colours[3 * i + 2] > 0.3f);
+                crown = true;
+            }
+            if (x >= 4 && y == 2) {
+                CHECK(mesh.colours[3 * i + 2] == 0);
+                beach = true;
+            }
+        }
+        CHECK(crown);
+        CHECK(beach);
+    }
+
+    TEST_CASE("submerged rock corners meet both dry beach edges at the water plane") {
+        auto in = input({"~~~~~", "~###~", "~###~", "~###~", "....."}, {"22222", "22422", "22422", "22222", "22222"});
+        for (int y = 1; y <= 3; ++y)
+            for (int x = 1; x <= 3; ++x) {
+                auto& tile = in.tiles[static_cast<size_t>(y) * in.width + x];
+                tile.coastal_base = 2;
+                tile.over_water = y == 1 && x != 2;
+            }
+        auto mesh = build_terrain(in);
+        for (float x : {1.f, 4.f}) {
+            // The highest vertex at the edge is the terrain surface above the skirt and seabed.
+            for (float z : {1.5f, 2.f, 2.5f, 3.f}) {
+                auto edge = heights_at(mesh, x, z);
+                REQUIRE_FALSE(edge.empty());
+                auto top = *std::max_element(edge.begin(), edge.end());
+                if (z < 2) CHECK(top < 2);
+                else CHECK(top == doctest::Approx(2));
+            }
+        }
+        CHECK_FALSE(mesh.waterlines.empty());
+    }
+
     TEST_CASE("flat ground is level quads facing up") {
         auto m = build_terrain(input({"...", "..."}, {"222", "222"}));
         CHECK(m.vertex_count() == 6 * 4);
@@ -547,6 +592,43 @@ TEST_SUITE("data") {
         for (int qy = 0; qy < 2 * in.height; qy++)
             for (int qx = 0; qx < 2 * in.width; qx++)
                 in.ground.push_back(qx < split ? Colour{1, 0, 0} : Colour{0, 0, 1});
+    }
+
+    TEST_CASE("a low beach does not colour the cliff rim or the plateau") {
+        auto in = input({".#."}, {"001"});
+        split_ground(in, 4);   // red below the cliff, blue above
+        auto mesh = build_terrain(in);
+        bool rim = false;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, y, z] = at(mesh, i);
+            if (x == 2 && y == 1) {
+                CHECK(mesh.colours[3 * i] == doctest::Approx(0).epsilon(0.01));
+                CHECK(mesh.colours[3 * i + 2] == doctest::Approx(1).epsilon(0.01));
+                rim = true;
+            }
+            if (x < 2 && y > 0.9f) CHECK(mesh.colours[3 * i + 2] > 0.3f);
+        }
+        CHECK(rim);
+    }
+
+    TEST_CASE("the dry strip inside a coastal face has its own ground material and lighting") {
+        auto in = input({".#."}, {"001"});
+        in.tiles[1].coastal_base = 0;
+        split_ground(in, 4);
+        auto mesh = build_terrain(in);
+        bool strip = false;
+        for (size_t k = 0; k < mesh.indices.size(); k += 3) {
+            auto a = mesh.indices[k], b = mesh.indices[k + 1], c = mesh.indices[k + 2];
+            if (std::max({mesh.positions[3 * a + 1], mesh.positions[3 * b + 1], mesh.positions[3 * c + 1]}) > 0.05f)
+                continue;
+            for (auto i : {a, b, c}) {
+                if (mesh.positions[3 * i] > 1) strip = true;
+                CHECK(mesh.attributes[4 * i] == -1);
+                CHECK(mesh.normals[3 * i + 1] == doctest::Approx(1));
+                CHECK(mesh.colours[3 * i] == doctest::Approx(1));
+            }
+        }
+        CHECK(strip);
     }
 
     TEST_CASE("ground takes its quarters' colours, blended between their centres") {

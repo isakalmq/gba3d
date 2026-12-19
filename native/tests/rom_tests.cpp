@@ -1460,6 +1460,56 @@ TEST_SUITE("rom") {
         CHECK(map.type("stairs")->stand_height == doctest::Approx(0.5f));
     }
 
+    TEST_CASE("objects: Route 104's dock and the bridge over its pond") {
+    // data/layouts/Route104/map.bin, Rustboro's secondary tileset: the dock west of Mr.
+    // Briney's cottage, 0x33d 0x26e 0x26e 0x32e over 0x345 0x26d 0x26d 0x336 at (11-14, 51-52),
+    // its tip (x 11) blocked water; and the bridge over the pond north of Petalburg Woods: two
+    // tiles wide down from (24, 9) (0x350 0x351, then 0x34e 0x34f) to row 16 (0x346 0x347),
+    // east along rows 15-16 (0x344 over 0x34c) and down again from (30, 15) to row 21
+        RomImage rom = rom_image();
+        Data d = Data::parse(bpee_json);
+        GridReader reader(d);
+        std::pair<int, int> id{-1, -1};
+        for (const auto& [k, name] : d.maps)
+            if (name == "ROUTE104") id = k;
+        auto g = reader.load(rom, id.first, id.second);
+        REQUIRE(g);
+        const ObjectMap& map = Game::of(d).objects;
+        std::set<Pos> expected;
+        auto block = [&](int x0, int y0, int x1, int y1) {
+            for (int y = y0; y <= y1; y++)
+                for (int x = x0; x <= x1; x++) expected.insert({x, y});
+        };
+        block(11, 51, 14, 52);   // the dock
+        block(24, 9, 25, 16);    // the bridge
+        block(26, 15, 29, 16);
+        block(30, 15, 31, 21);
+        std::set<Pos> found;
+        for (const auto& o : of_type(map.find(*g, "ROUTE104"), "bridge")) {
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            CHECK(o.width == 1);
+            CHECK(o.height == 1);
+            CHECK(found.insert({o.x, o.y}).second);
+        }
+        CHECK(found == expected);
+        // people walk on all of it but the dock's tip; the bridge is over pond water, which
+        // people surf under
+        CHECK(collision_at(*g, 11, 51) != 0);
+        CHECK(collision_at(*g, 12, 51) == 0);
+        CHECK(behavior_at(*g, 24, 12) == d.behavior("MB_REFLECTION_UNDER_BRIDGE"));
+        CHECK(collision_at(*g, 24, 12) == 0);
+        const ObjectType* type = map.type("bridge");
+        REQUIRE(type);
+        CHECK(type->ground == ObjectType::Ground::Bridge);
+        CHECK(type->stand_height > 0);
+        REQUIRE(type->model);
+        CHECK(type->model->connected);
+        CHECK(type->model->across == "planks");
+        CHECK(type->model->waterline == "ripples");
+        CHECK(type->model->across_low == "planks_low");
+    }
+
     TEST_CASE("the Pokémon Center has its own room") {
         auto hp = open(State::RunningShoes);
         auto& host = *hp;

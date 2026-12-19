@@ -51,6 +51,15 @@ TEST_CASE("water continues across surfable behaviour changes and undefined buffe
     for (auto pixel : shore.pixels) CHECK(pixel == 255);
 }
 
+TEST_CASE("a rock with sand on its west side keeps the east side steep") {
+    auto grid = drawn({"..#..", "..#..", "..#.."});
+    std::vector<Shoreline::Surface> surfaces(15);
+    for (int y = 0; y < 3; ++y) surfaces[5 * y + 2] = Shoreline::rock_bank(0b0101);
+    Shoreline shore(grid, {1}, surfaces);
+    CHECK(distance(shore, 1.875f, 1.5f) < 0);
+    CHECK(distance(shore, 3.125f, 1.5f) > 0);
+}
+
 TEST_CASE("a beach reaches into the water tiles beside it, and its land is drawn there") {
     auto grid = drawn({"#....", "#....", "#....", "#....", "#...."});
     Shoreline shore(grid, {1});

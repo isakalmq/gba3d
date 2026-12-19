@@ -102,14 +102,20 @@ def height_data(maps, m, table) -> dict:
     return out
 
 
-def ground_data(maps, m, grounds, roles=None) -> dict:
+def ground_data(maps, m, grounds, roles=None, heights=None) -> dict:
     """The map's ground classes per quarter tile (tools/heights/grounds.py) for the page:
     the class names and colours, each quarter's class as the table knows it (-1: unknown)
     and resolved (the unknown ones filled in from the ground around them)."""
     import grounds as GR
 
-    g = roles.grid(maps, m).roles if roles else None
-    known, resolved = GR.map_grounds(grounds, maps, m, g)
+    grid = roles.grid(maps, m) if roles else None
+    if grid and heights is not None:
+        import heights as H
+
+        result = H.Result(grid, heights, [])
+        known, resolved, _ = GR.layered_grounds(grounds, maps, m, result, roles.rock_tops)
+    else:
+        known, resolved = GR.map_grounds(grounds, maps, m, grid.roles if grid else None)
     index = {n: i for i, n in enumerate(grounds.names)}
     return {
         "names": grounds.names,
@@ -250,6 +256,7 @@ def _write_page(job: tuple[int, int, str]) -> dict:
         used[b & METATILE_MASK] = used.get(b & METATILE_MASK, 0) + 1
     attrs = [maps.attribute(m, i) for i in ids]
     cells = [(x, y) for y in range(m.height) for x in range(m.width)]
+    solved = height_data(maps, m, table) if table else None
     page = {
         "group": g,
         "num": n,
@@ -273,8 +280,8 @@ def _write_page(job: tuple[int, int, str]) -> dict:
             "used": [used.get(i, 0) for i in ids],
         },
         "walk": [maps.classify(m, x, y) for x, y in cells],
-        "height": height_data(maps, m, table) if table else None,
-        "ground": ground_data(maps, m, grounds, table) if grounds else None,
+        "height": solved,
+        "ground": ground_data(maps, m, grounds, table, solved.get("h") if solved else None) if grounds else None,
         "render3d": render_info(out / "3d" / f"{stem}.json"),
     }
     (out / "maps" / f"{stem}.html").write_text(

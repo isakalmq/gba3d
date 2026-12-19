@@ -38,7 +38,7 @@ def maps(rom: bytes | str | Path) -> dict:
         return run("maps", f.name)
 
 
-def fill_ground(cells: list[int], w: int, h: int, classes: list[tuple[str, bool]]) -> list[int]:
+def fill_ground(cells: list[int], w: int, h: int, classes: list[tuple[str, bool]], levels=None) -> list[int]:
     """emerald::fill_ground: unknown cells (-1) of a w x h grid take the commonest class around
     them, ring by ring; `classes` are (name, fill_last). Cells nothing reaches stay -1."""
     payload = {
@@ -47,4 +47,6 @@ def fill_ground(cells: list[int], w: int, h: int, classes: list[tuple[str, bool]
         "classes": [{"name": n, "fill_last": last} for n, last in classes],
         "cells": cells,
     }
+    if levels is not None:
+        payload["levels"] = levels
     return run("fill-ground", stdin=json.dumps(payload))["cells"]

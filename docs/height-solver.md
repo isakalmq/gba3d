@@ -294,7 +294,9 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
 - `covered` means something stands on the ground. Covered quarters, blocked tiles (trees,
   buildings, fences, rock), cliffs (tiles with a cliff role) and unknown quarters take
   the ground around them (`grounds.resolve`): in rings outward from the known quarters,
-  each the commonest class among its neighbours. Water (`fill_last`) only fills what land
+  each the commonest class among its neighbours at the same solved elevation.
+  The same restriction applies when the view fills its border and carries land onto
+  shoreline water. Isolated cliff faces without a ground sample use stone. Water (`fill_last`) only fills what land
   can't reach, so a tree by a pond stands on the grass behind it.
 
 The export writes each map's resolved classes in `ground_class_rows` (a digit per
@@ -322,6 +324,16 @@ no Godot in it) each time the view rebuilds the map:
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
   its rock, and a mountain of many blocked tiles becomes one hill.
+- coastal rock keeps the shared cliff surface across wet and dry tiles. The exporter
+  joins blocked faces, lips, corners and rock tops where their height roles connect.
+  It samples open water on the outward sides. When these agree on a water level,
+  `coastal_rows` stores `1 + 2 * level + wet` in local half-steps (zero means no
+  coastal layer). The wet bit marks rock over water, with a traced waterline.
+  The facing edge of each water metatile determines the material at the dry foot.
+  The `sand_edges` table in `grounds_bpee.json` lists the sides that show a strip of
+  sand in the artwork. Only the matching quarters of the cliff carry sand. The
+  shoreline spreads those quarters into the water and leaves the other sides steep.
+  This keeps Island Cave's narrow beach and draws stone down to the sea in Rustboro.
 - the export marks sea rock in `rock_rows` with flag 16 and edges between
   distinct formations with north/east/south/west flags 1/2/4/8. The paired
   `rock_water_rows` give the water plane in each map's local half-steps. The

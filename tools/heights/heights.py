@@ -682,6 +682,7 @@ class RoleTable:
                             parts[mid] = (index, x, y)
         # rocks standing in the sea, any size, for patterns.rocks(): (pieces, water ids, water
         # behaviours, the outline roles of pieces without a tileset role)
+        self.rock_tops = P.parse_ids(d.get("rock_tops", {}))
         self.rocks = [
             (
                 P.parse_ids(r["pieces"]),

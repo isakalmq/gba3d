@@ -412,6 +412,8 @@
    "0x345": ""
   },
   "gTileset_Dewford": {
+   "0x341": "face_w",
+   "0x342": "face_e",
    "0x287": "lip_n",
    "0x28F": "lip_n"
   },
@@ -579,6 +581,9 @@
    "0x26A": "flat",
    "0x273": ""
   }
+ },
+ "rock_tops": {
+  "gTileset_General": "071"
  },
  "rocks": [
   {
