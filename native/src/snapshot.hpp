@@ -157,6 +157,9 @@ struct GroundMark {
     /// Ripples: which of its pictures the game shows now, from 0. Emerald's ripple doesn't
     /// spread: it bubbles in place, a small ring growing to a tile's width twice over.
     int picture = 0;
+    /// The picture after it (-1 after the last), and how many frames of the current picture's
+    /// `picture_frames` have gone, for a view that blends one into the next.
+    int next_picture = -1, picture_age = 0, picture_frames = 1;
     /// How many frames ago the game made it, and how many it lasts in all. Tracks flicker out
     /// from `fade_from` (the game blinks them).
     int age = 0, life = 0, fade_from = 0;

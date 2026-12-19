@@ -882,7 +882,9 @@ void WorldView3D::update_marks(const MapGrid* grid, double frame) {
             // on surfable water it keeps inside the coast; a puddle's ripple is its own
             int beh = grid->behavior_at(static_cast<int>(at.x) + grid->offset, static_cast<int>(at.y) + grid->offset);
             bool water = game_ && game_->data.surfable.contains(beh);
-            custom = Color(static_cast<float>(d.shape), d.opacity, water ? 1.f : 0.f, 0);
+            // w: the next picture + 1 in its whole part, how far toward it in its fraction
+            float next = static_cast<float>(d.next_shape + 1) + std::min(d.shape_blend, 0.999f);
+            custom = Color(static_cast<float>(d.shape), d.opacity, water ? 1.f : 0.f, next);
         } else custom = Color(static_cast<float>(d.kind), static_cast<float>(d.shape), d.opacity, 0);
         batches[ripple ? 1 : 0].push_back({xf, custom, d.progress});
     }

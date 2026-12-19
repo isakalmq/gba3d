@@ -20,6 +20,9 @@ struct MarkDraw {
     /// the track joins, as bits (EdgeNorth...). Ripples: the picture the game shows
     /// (GroundMark::picture).
     int shape = 0;
+    /// Ripples: the picture after it (-1 after the last), and how far toward it, 0 to 1.
+    int next_shape = -1;
+    float shape_blend = 0;
 };
 
 constexpr int EdgeNorth = 1, EdgeSouth = 2, EdgeWest = 4, EdgeEast = 8;

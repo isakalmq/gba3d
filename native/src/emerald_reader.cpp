@@ -481,8 +481,11 @@ std::vector<GroundMark> read_marks(Memory& mem, const Data& d, uint32_t sb1) {
                 m.life += md.ripple_frames[k];
                 if (k < cmd) m.age += md.ripple_frames[k];
                 else if (k == cmd) {
-                    m.age += std::max(0, md.ripple_frames[k] - delay);
+                    m.picture_age = std::max(0, md.ripple_frames[k] - delay);
+                    m.picture_frames = std::max(1, md.ripple_frames[k]);
+                    m.age += m.picture_age;
                     m.picture = md.ripple_images[k];
+                    if (k + 1 < md.ripple_images.size()) m.next_picture = md.ripple_images[k + 1];
                 }
             }
             m.fade_from = m.life;

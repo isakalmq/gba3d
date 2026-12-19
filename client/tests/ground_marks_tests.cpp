@@ -45,10 +45,13 @@ TEST_CASE("a ripple shows the game's picture on the tile of whoever made it") {
     m.kind = MarkKind::Ripple;
     m.x = 4, m.y = 15.375f;   // at the surfer's feet, as the game places it
     m.life = m.fade_from = 79;
-    m.age = 40, m.picture = 3;
+    m.age = 40, m.picture = 3, m.next_picture = 0, m.picture_age = 3, m.picture_frames = 9;
     auto d = mark_draw(m, 0);
     CHECK(d.at == gba3d::TileVec(4, 15));
     CHECK(d.shape == 3);
     CHECK(d.opacity == 1.f);
     CHECK(d.progress == doctest::Approx(40.f / 79));
+    CHECK(d.next_shape == 0);
+    CHECK(d.shape_blend == doctest::Approx(3.f / 9));
+    CHECK(mark_draw(m, 0.9f).shape_blend == doctest::Approx(3.9f / 9));
 }

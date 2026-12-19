@@ -29,6 +29,10 @@ MarkDraw mark_draw(const emerald::GroundMark& m, float since) {
     if (m.kind == emerald::MarkKind::Ripple) {
         d.at.y = std::round(m.y);
         d.shape = m.picture;
+        d.next_shape = m.next_picture;
+        d.shape_blend = std::clamp((static_cast<float>(m.picture_age) + std::clamp(since, 0.f, 1.f)) /
+                                       static_cast<float>(std::max(m.picture_frames, 1)),
+                                   0.f, 1.f);
         return d;
     }
     float fade = static_cast<float>(std::clamp(m.fade_from, 0, m.life));

@@ -173,6 +173,9 @@ std::string snapshot_json(const Snapshot& s) {
                               {"dir", static_cast<int>(m.dir)},
                               {"edges", {static_cast<int>(m.edge_a), static_cast<int>(m.edge_b)}},
                               {"picture", m.picture},
+                              {"nextPicture", m.next_picture},
+                              {"pictureAge", m.picture_age},
+                              {"pictureFrames", m.picture_frames},
                               {"age", m.age},
                               {"life", m.life},
                               {"fadeFrom", m.fade_from}});
