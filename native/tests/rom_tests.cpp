@@ -1214,21 +1214,20 @@ TEST_SUITE("rom") {
         }
     }
 
-    TEST_CASE("objects: four land boulder corners place one prop at the map footprint") {
+    TEST_CASE("objects: four land boulder corners identify one terrain footprint") {
         RomImage rom = rom_image();
         const auto& d = bpee();
         GridReader reader(d);
         const auto& objects = Game::of(d).objects;
         struct Boulder {
             int map, x, y;
-            const char* type;
         };
-        for (auto [map, x, y, type] : {
-                 Boulder{26, 11, 45, "boulder"},           // Route 111 desert
-                 Boulder{27, 25, 8, "boulder.volcanic"},  // Route 112
-                 Boulder{29, 22, 38, "boulder.olive"},    // Route 114 grass
-                 Boulder{30, 29, 40, "boulder.olive"},    // Route 115 cliff plateau
-                 Boulder{35, 3, 50, "boulder"},           // Route 120 grass
+        for (auto [map, x, y] : {
+                 Boulder{26, 11, 45},           // Route 111 desert
+                 Boulder{27, 25, 8},  // Route 112
+                 Boulder{29, 22, 38},    // Route 114 grass
+                 Boulder{30, 29, 40},    // Route 115 cliff plateau
+                 Boulder{35, 3, 50},           // Route 120 grass
              }) {
             CAPTURE(map);
             auto grid = reader.load(rom, 0, map);
@@ -1242,7 +1241,7 @@ TEST_SUITE("rom") {
             for (const auto& o : found) {
                 if (!o.covers(x, y)) continue;
                 ++covering;
-                CHECK(o.type == type);
+                CHECK(o.type == "boulder");
                 CHECK((o.x == x && o.y == y && o.width == 2 && o.height == 2 && !o.fragment));
             }
             CHECK(covering == 1);

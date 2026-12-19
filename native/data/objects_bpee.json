@@ -111,17 +111,17 @@
    "rows": ["230 232", "240 242"]
   },
   {
-   "type": "boulder.olive",
+   "type": "boulder",
    "secondary": "gTileset_Fallarbor",
    "rows": ["238 23a", "248 24a"]
   },
   {
-   "type": "boulder.olive",
+   "type": "boulder",
    "secondary": "gTileset_Fallarbor",
    "rows": ["253 254", "25b 25c"]
   },
   {
-   "type": "boulder.volcanic",
+   "type": "boulder",
    "secondary": "gTileset_Lavaridge",
    "rows": ["26b 26d", "273 275"]
   },

@@ -287,5 +287,4 @@ def main():
     kit.export([sea_rock], "sea_rock", out, blend)
 
 
-if __name__ == "__main__":
-    main()
+main()

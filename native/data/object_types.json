@@ -30,16 +30,7 @@
    "model": {"props": ["overworld/sea_rock"], "at": [1.0, 1.0], "scale_jitter": 0.18, "height_jitter": 0.42, "turn": "random"}
   },
   "boulder": {
-   "label": "Boulder", "ground": "land", "fragments": "terrain",
-   "model": {"props": ["overworld/boulder"], "at": [1.0, 1.0], "scale_jitter": 0.12, "height_jitter": 0.22, "turn": "random"}
-  },
-  "boulder.olive": {
-   "label": "Olive boulder", "ground": "land", "fragments": "terrain",
-   "model": {"props": ["overworld/boulder_olive"], "at": [1.0, 1.0], "scale_jitter": 0.12, "height_jitter": 0.22, "turn": "random"}
-  },
-  "boulder.volcanic": {
-   "label": "Volcanic boulder", "ground": "land", "fragments": "terrain",
-   "model": {"props": ["overworld/boulder_volcanic"], "at": [1.0, 1.0], "scale_jitter": 0.12, "height_jitter": 0.22, "turn": "random"}
+   "label": "Boulder", "ground": "boulder", "fragments": "terrain"
   },
   "stairs": {
    "label": "Stairs", "stand_height": 0.5,

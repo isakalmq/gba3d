@@ -34,8 +34,8 @@ holds each type's label and model:
   tiles as water too, at the level of the water beside the whole bridge (its tiles that
   touch), while the model stands at each tile's own height: see
   [Bridges and docks](#bridges-and-docks). Otherwise the ground stays level.
-- **`ground: "land"`** keeps the ground level and leaves offshore outcrops to the terrain
-  when they use the same metatiles as a land object.
+- **`ground: "boulder"`** raises a 2×2 rock out of the land using the same peak profile and
+  stone shading as offshore outcrops. Its colour and texture follow the local cliff style.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate by default. **`fragments: "terrain"`** leaves isolated parts in the terrain, as
   with boulder corners that also occur in cliff faces.

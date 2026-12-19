@@ -79,12 +79,12 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         ty.name = name;
         ty.label = t.value("label", name);
         std::string ground = t.value("ground", "level");
-        if (ground != "level" && ground != "free" && ground != "water" && ground != "bridge" && ground != "land")
-            throw std::runtime_error("object type " + name + ": ground is level, free, water, bridge or land");
+        if (ground != "level" && ground != "free" && ground != "water" && ground != "bridge" && ground != "boulder")
+            throw std::runtime_error("object type " + name + ": ground is level, free, water, bridge or boulder");
         if (ground == "free") ty.ground = ObjectType::Ground::Free;
         if (ground == "water") ty.ground = ObjectType::Ground::Water;
         if (ground == "bridge") ty.ground = ObjectType::Ground::Bridge;
-        if (ground == "land") ty.ground = ObjectType::Ground::Land;
+        if (ground == "boulder") ty.ground = ObjectType::Ground::Boulder;
         std::string frag = t.value("fragments", "crate");
         if (frag != "crate" && frag != "hide" && frag != "terrain")
             throw std::runtime_error("object type " + name + ": fragments is crate, hide or terrain");
