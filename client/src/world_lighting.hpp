@@ -16,10 +16,12 @@ namespace gba3d {
 class WorldLighting {
 public:
     void set_room(godot::DirectionalLight3D* sun, godot::Environment* env, bool indoors) const;
-    /// Shade instantiated models without modifying the GLB shared with other views.
-    void shade(godot::Node* node, bool character = false);
+    /// Shade instantiated models without modifying the GLB shared with other views. A person
+    /// (a character, or what they ride) gets materials of its own that the water's reflection
+    /// can lift (paint_person.gdshader, WorldView3D's ReflectionLift).
+    void shade(godot::Node* node, bool character = false, bool person = false);
     godot::Ref<godot::Material> paint(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
-                                      bool character = false);
+                                      bool character = false, bool person = false);
 
     godot::MeshInstance3D* foot_shadow();
 

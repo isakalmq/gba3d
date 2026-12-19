@@ -470,6 +470,31 @@ the water without a seam. Both the terrain bevel and
 curvature shading use the visible water level to keep grassy banks flat. The bed
 still sits below the surface. Movement and encounters come from the game.
 
+### Reflections
+
+Still water mirrors the people around it where the game draws reflections: on tiles whose
+behaviour `MetatileBehavior_IsReflective` accepts (bpee.json's `reflective_behaviors`, generated
+from the decomp): ponds and Sootopolis's crater lake, not the sea. As on the GBA, only people
+(the player, NPCs, the bike they ride) are mirrored, not trees or buildings.
+`WorldPlan::reflections` lists the reflecting tiles with their surface height, and the water
+styles' alpha marks them for the shader.
+
+While such water is near where the camera looks, `WorldView3D::update_reflection` places a
+second camera in a `SubViewport` at half the view's size, mirrored in the nearest reflecting
+water's level. A camera can't be a reflection, so its X axis is turned back and the water
+shader samples the picture at `1 - x`. That camera sees only render layer 2 (`People`, which
+every person's meshes are on besides layer 1) and a sun of its own without shadows, so the
+pass costs little. Its background is transparent, and the water shows its own colour where
+no one is mirrored. Water at another level than the mirror's shows no reflection.
+
+The GBA draws a person's reflection whole on the tile below them, but at the camera's pitch a
+true mirror shows only the top of the head of someone standing a tile north of the water. So
+people on land stand `ReflectionLift` (1.5) higher in the reflection's pass: the paint shader
+(`assets/lighting/paint.gdshaderinc`) lifts them by `reflection_lift`, set on their own materials,
+when the camera sees layer 20 (`ReflectionPass`, on no node) but not the view's sun (layer 18;
+the shadow passes see every layer). Someone on the water (the player surfing) isn't lifted,
+so their reflection stays under them; the lift eases as they jump on or off.
+
 ## Buildings
 
 Littleroot's two houses and Professor Birch's lab are models of their own

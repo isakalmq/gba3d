@@ -11,8 +11,19 @@ uniform float rim_strength = 0.0;
 uniform vec2 height_range = vec2(0.0);
 varying float elevation;
 
+#ifdef PERSON
+#include "res://assets/lighting/reflection.gdshaderinc"
+// How much higher a person stands in the reflection's pass (WorldView3D's ReflectionLift).
+uniform float reflection_lift = 0.0;
+#endif
+
 void vertex() {
 	elevation = (VERTEX.y - height_range.x) * height_range.y;
+#ifdef PERSON
+	if (reflection_lift != 0.0 && reflection_pass(CAMERA_VISIBLE_LAYERS)) {
+		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, reflection_lift, 0.0);
+	}
+#endif
 }
 
 void fragment() {

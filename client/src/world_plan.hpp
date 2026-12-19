@@ -108,10 +108,16 @@ struct WorldPlan {
     GroundShade shade;
     bool shaded = false;
 
-    /// Water: per grid cell (buffer coordinates) its style (RGB: pond, ocean, water), and the
-    /// shoreline (Shoreline: RG per sample). Only when some water is drawn.
+    /// Water: per grid cell (buffer coordinates) its style (RGBA: pond, ocean, water,
+    /// reflective), and the shoreline (Shoreline: RG per sample). Only when some water is drawn.
     bool water = false;
     std::vector<uint8_t> water_styles;
+    /// The water that mirrors the world: the centre of each such tile (map coordinates) and the
+    /// height of its surface. The game draws reflections there (Data::reflective).
+    struct Reflection {
+        float x = 0, z = 0, height = 0;
+    };
+    std::vector<Reflection> reflections;
     int shore_width = 0, shore_height = 0;
     std::vector<uint8_t> shore;
     /// What the shoreline is drawn from besides the terrain's waterlines: the grid's size and

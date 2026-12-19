@@ -363,7 +363,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     // so land cannot dilute a pond at the bank or create waves at a corner.
     plan.water = !at("water").empty();
     if (plan.water) {
-        plan.water_styles.assign(3 * static_cast<size_t>(grid.width) * grid.height, 0);
+        plan.water_styles.assign(4 * static_cast<size_t>(grid.width) * grid.height, 0);
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.drawn_behavior(x, y);   // past the buffer, the border's sea
@@ -372,10 +372,16 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     (surface == Surface::Default && !d.surfable.contains(beh)))
                     continue;
                 TileClass cls = tiles.of_behavior(beh);
-                size_t i = 3 * (static_cast<size_t>(y) * grid.width + x);
+                size_t i = 4 * (static_cast<size_t>(y) * grid.width + x);
                 plan.water_styles[i] = cls == TileClass::Pond ? 255 : 0;
                 plan.water_styles[i + 1] = cls == TileClass::Ocean || surface != Surface::Default ? 255 : 0;
                 plan.water_styles[i + 2] = 255;
+                // still water the game draws reflections in (a pond, Sootopolis's crater lake)
+                if (surface == Surface::Default && d.reflective.contains(beh)) {
+                    plan.water_styles[i + 3] = 255;
+                    int mx = x - grid.offset, my = y - grid.offset;
+                    plan.reflections.push_back({mx + 0.5f, my + 0.5f, ground_of(mx, my)});
+                }
             }
     }
 

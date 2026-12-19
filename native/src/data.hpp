@@ -174,6 +174,8 @@ public:
     std::unordered_map<std::string, int> mb;
     std::map<int, std::string> mb_names;
     std::set<int> surfable, encounter;
+    /// Where the game draws people's reflections (MetatileBehavior_IsReflective).
+    std::set<int> reflective;
     std::map<int, std::string> gfx_names;
     std::unordered_map<std::string, int> movement_actions;
     std::map<int, Dir> ledge_jumps;

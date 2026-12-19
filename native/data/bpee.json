@@ -903,6 +903,14 @@
   37,
   42
  ],
+ "reflective_behaviors": [
+  16,
+  20,
+  22,
+  26,
+  32,
+  43
+ ],
  "object_gfx": {
   "BRENDAN_NORMAL": 0,
   "BRENDAN_MACH_BIKE": 1,
