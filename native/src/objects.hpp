@@ -56,10 +56,9 @@ struct ObjectModel {
 struct ObjectType {
     std::string name, label;
     /// Level: its tiles stay level ground. Free: the terrain shapes them (trees on a slope).
-    /// Water: drawn as the water it stands in (a rock in the sea). Bridge: drawn as water at
-    /// the level of the water beside it, while people stand on the model at the tile's own
-    /// height (a dock, a bridge over a pond).
-    enum class Ground { Level, Free, Water, Bridge };
+    /// Water and Shallow: draw the water the object stands in. Bridge: water follows the
+    /// adjacent water level while the model stands at the tile's own height.
+    enum class Ground { Level, Free, Water, Shallow, Bridge };
     Ground ground = Ground::Level;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;

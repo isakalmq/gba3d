@@ -6,8 +6,10 @@
 #   blender -b --factory-startup -P tools/blender/overworld/sea_rock.py [-- OUTDIR] [--blend FILE]
 #
 # writes godot/assets/overworld/sea_rock.glb. WorldView3D draws every rock as one MultiMesh of
-# the GLB's first mesh, so this is ONE mesh object: five materials (rock, its lit top, its
-# wet foot, the foam round it, the darker water round it), each a surface.
+# one of the GLB's meshes, so each rock is ONE mesh object. sea_rock has five materials (rock,
+# its lit top, its wet foot, the foam round it, the darker water round it), each a surface;
+# sea_rock_shallow is the same rock and foam without the darker water, for the one-tile rock
+# drawn into shallow water (General 0x194).
 #
 # The sprite (32 x 32 px, the rock centred where the four tiles meet): a rounded boulder about
 # a tile across (px 8-24), its upper half lit pale blue-grey (#bdcde6, specks of #dee6ee),
@@ -283,8 +285,16 @@ def main():
     kit.set_material(deep, deep_m)
 
     print("waterline radius: %.3f .. %.3f" % (min(radius), max(radius)))
+    # the same rock in shallow water, where the GBA draws no darker water round it
+    copies = []
+    for ob in (rock, foam_ob):
+        c = ob.copy()
+        c.data = ob.data.copy()
+        bpy.context.collection.objects.link(c)
+        copies.append(c)
+    shallow = kit.join(copies, "sea_rock_shallow")
     sea_rock = kit.join([rock, foam_ob, deep], "sea_rock")
-    kit.export([sea_rock], "sea_rock", out, blend)
+    kit.export([sea_rock, shallow], "sea_rock", out, blend)
 
 
 main()

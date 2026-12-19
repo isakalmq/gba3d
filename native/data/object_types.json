@@ -27,7 +27,11 @@
   },
   "sea_rock": {
    "label": "Rock in the sea", "ground": "water", "fragments": "hide",
-   "model": {"props": ["overworld/sea_rock"], "at": [1.0, 1.0], "scale_jitter": 0.18, "height_jitter": 0.42, "turn": "random"}
+   "model": {"props": ["overworld/sea_rock#sea_rock"], "at": [1.0, 1.0], "scale_jitter": 0.18, "height_jitter": 0.42, "turn": "random"}
+  },
+  "shallow_rock": {
+   "label": "Rock in shallow water", "ground": "shallow",
+   "model": {"props": ["overworld/sea_rock#sea_rock_shallow"], "at": [0.5, 0.5], "scale_jitter": 0.18, "height_jitter": 0.42, "turn": "random"}
   },
   "stairs": {
    "label": "Stairs", "stand_height": 0.5,

@@ -30,10 +30,11 @@ holds each type's label and model:
   both jitter values at zero.
 - **`ground: "free"`** lets the terrain shape the ground under it like rock (trees on a
   slope). **`ground: "water"`** draws its tiles as the water it stands in (the grey rocks in
-  the sea, `sea_rock`, whose model brings its own foam). **`ground: "bridge"`** draws its
-  tiles as water too, at the level of the water beside the whole bridge (its tiles that
-  touch), while the model stands at each tile's own height: see
-  [Bridges and docks](#bridges-and-docks). Otherwise the ground stays level.
+  the sea, `sea_rock`, whose model brings its own foam), and **`ground: "shallow"`** as
+  shallow water, one surface with the shallows round it (the one-tile grey rock drawn into
+  shallow water, `shallow_rock`). **`ground: "bridge"`** draws its tiles as water at the
+  level of the water beside the whole bridge, while the model stands at each tile's own
+  height: see [Bridges and docks](#bridges-and-docks). Otherwise the ground stays level.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate.
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs

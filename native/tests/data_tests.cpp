@@ -309,6 +309,28 @@ TEST_SUITE("data") {
         CHECK(*objects.part(g, gen3::MapOffset + 1, gen3::MapOffset + 1) == "pokemon_center");
     }
 
+    TEST_CASE("a grey rock in shallow water is one tile, standing in the shallows") {
+        // General 0x194: the one-tile rock drawn into shallow water (0x19e), Route 108 and Lilycove
+        MapGrid g = metatile_grid({
+            "19e 19e 19e",
+            "19e 194 19e",
+            "19e 19e 19e",
+        });
+        const ObjectMap& objects = Game::of(bpee()).objects;
+        auto found = objects.find(g, "TEST");
+        REQUIRE(found.size() == 1);
+        auto* rock = object_at(found, 1, 1);
+        REQUIRE(rock);
+        CHECK(rock->type == "shallow_rock");
+        CHECK((rock->width == 1 && rock->height == 1 && !rock->fragment));
+        const ObjectType* type = objects.type("shallow_rock");
+        CHECK(type->ground == ObjectType::Ground::Shallow);
+        // the same rock as in the deep sea, without the darker water round it
+        REQUIRE(type->model);
+        CHECK(type->model->props == std::vector<std::string>{"overworld/sea_rock#sea_rock_shallow"});
+        CHECK(objects.type("sea_rock")->model->props == std::vector<std::string>{"overworld/sea_rock#sea_rock"});
+    }
+
     TEST_CASE("a grey rock in the sea is one object of its 2x2 block, standing in water") {
         // the plain block, and the one against a cliff on its right (General 0x150-0x16D)
         MapGrid g = metatile_grid({
@@ -331,6 +353,8 @@ TEST_SUITE("data") {
         CHECK(type->ground == ObjectType::Ground::Water);
         CHECK_FALSE(type->ground == ObjectType::Ground::Free);
         CHECK_FALSE(objects.type("tree")->ground == ObjectType::Ground::Water);
+        CHECK_NOTHROW(
+            ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "shallow"}}})", R"({"patterns": []})", 512));
         // a ground the view can't draw doesn't parse
         CHECK_NOTHROW(
             ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "water"}}})", R"({"patterns": []})", 512));
