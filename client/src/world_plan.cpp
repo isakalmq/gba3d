@@ -286,6 +286,15 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     const ObjectMap& objects = game.objects;
     const Tiles& tiles = game.tiles;
     auto placed = objects.find(grid, map_name, Margin);
+    // Some boulder metatiles also form offshore outcrops. Leave those to the terrain.
+    std::erase_if(placed, [&](const ObjectInstance& o) {
+        const auto* type = objects.type(o.type);
+        if (!type || type->ground != ObjectType::Ground::Land) return false;
+        for (int dy = 0; dy < o.height; ++dy)
+            for (int dx = 0; dx < o.width; ++dx)
+                if (heights.rock_at(heights_map, o.x + dx, o.y + dy) & emerald::RockInSea) return true;
+        return false;
+    });
     // A ledge's inside corner is a plain blocked tile that the ledge finder recognises by the
     // ridges running into it; the object table may also list its metatile as an unnamed
     // object (Route 104's 0x06F). The ridge piece is what it draws, not a crate.

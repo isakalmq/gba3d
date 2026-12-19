@@ -59,7 +59,7 @@ struct ObjectType {
     /// Water: drawn as the water it stands in (a rock in the sea). Bridge: drawn as water at
     /// the level of the water beside it, while people stand on the model at the tile's own
     /// height (a dock, a bridge over a pond).
-    enum class Ground { Level, Free, Water, Bridge };
+    enum class Ground { Level, Free, Water, Bridge, Land };
     Ground ground = Ground::Level;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;
