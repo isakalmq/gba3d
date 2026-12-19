@@ -31,7 +31,7 @@
   },
   "shallow_rock": {
    "label": "Rock in shallow water", "ground": "shallow",
-   "model": {"props": ["overworld/sea_rock"], "at": [0.5, 0.5], "scale": 0.8, "scale_jitter": 0.18, "height_jitter": 0.42, "turn": "random"}
+   "model": {"props": ["overworld/sea_rock"], "at": [0.5, 0.5], "scale_jitter": 0.18, "height_jitter": 0.42, "turn": "random"}
   },
   "stairs": {
    "label": "Stairs", "stand_height": 0.5,
