@@ -70,22 +70,22 @@ Vector3 fly_bird_at(Vector3 player, float x, float y) {
     return player + Vector3(x, up * 0.9f, y * 0.5f);
 }
 constexpr float CameraFovDeg = 40.f;
-/// Render layers that say which camera draws: only the reflection's camera sees ReflectionPass
-/// (no node is on it: the terrain and water shaders read it from CAMERA_VISIBLE_LAYERS and clip
-/// what lies below the water) and the shadowless sun on ReflectionSun; only the view's own
-/// camera sees the sun on ViewSun.
-constexpr uint32_t ReflectionPass = 1u << 19, ReflectionSun = 1u << 18, ViewSun = 1u << 17;
+/// Render layers that say which camera draws. The reflection's camera sees only people
+/// (People, which their models are on besides layer 1) and the shadowless sun on
+/// ReflectionSun, as the GBA reflects only sprites; only the view's own camera sees the sun on
+/// ViewSun. ReflectionPass is on no node: the people's shader reads it from
+/// CAMERA_VISIBLE_LAYERS (assets/lighting/paint.gdshaderinc).
+constexpr uint32_t People = 1u << 1, ReflectionPass = 1u << 19, ReflectionSun = 1u << 18, ViewSun = 1u << 17;
 /// The reflection is drawn at this fraction of the view's size: the ripples blur it anyway.
 constexpr float ReflectionScale = 0.5f;
 /// How far from where the camera looks (in tiles) reflecting water still gets a reflection.
 constexpr float ReflectionReach = 24.f;
-/// The mirror lies this far below the water. The GBA draws a person's reflection whole, just
-/// below them, on the tile south of where they stand. A true mirror, at the camera's pitch,
-/// shows only the top of someone's head there: the water begins most of a tile south of their
-/// feet. Mirrored this much deeper, the reflection of what stands on the bank starts at the
-/// water's edge. While the player surfs, the mirror rises to the water (the reflection would
-/// stand apart from them), in about a quarter of a second.
-constexpr float ReflectionDrop = 0.75f;
+/// How much higher someone on land stands in the reflection's pass. The GBA draws a person's
+/// reflection whole, on the tile below them. A true mirror, at the camera's pitch, shows only
+/// the top of the head of someone standing a tile north of the water; lifted this much, their
+/// reflection starts at the water's edge (as if the mirror lay half as far below the water).
+/// Someone on the water (the player surfing) isn't lifted: their reflection stays under them.
+constexpr float ReflectionLift = 1.5f;
 /// How far past the game's map buffer the connected maps are drawn on (GridReader::widen),
 /// on top of its gen3::MapOffset tiles: enough that the camera doesn't see where they stop.
 constexpr int WideDepth = 20;
@@ -331,7 +331,6 @@ void WorldView3D::_ready() {
     reflection_sun_ = memnew(DirectionalLight3D);
     reflection_sun_->set_layer_mask(ReflectionSun);   // a second shadow pass costs too much
     add_child(reflection_sun_);
-    reflection_drop_ = ReflectionDrop;
     reflection_view_ = memnew(SubViewport);
     reflection_view_->set_name("Reflection");
     reflection_view_->set_transparent_background(true);   // the water's own colour shows there
@@ -339,7 +338,7 @@ void WorldView3D::_ready() {
     reflection_view_->set_size(Vector2i(64, 64));
     add_child(reflection_view_);
     reflection_camera_ = memnew(Camera3D);
-    reflection_camera_->set_cull_mask((camera_->get_cull_mask() | ReflectionPass | ReflectionSun) & ~ViewSun);
+    reflection_camera_->set_cull_mask(People | ReflectionPass | ReflectionSun);
     reflection_view_->add_child(reflection_camera_);
     reflection_camera_->set_current(true);
     env_.instantiate();
@@ -716,6 +715,17 @@ WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>&
         p.root->add_child(nose);
     }
     float top = p.model ? look->height : 1.0f;
+    // the reflection's camera sees the person (not their shadow or label)
+    std::vector<Node*> todo{p.root};
+    while (!todo.empty()) {
+        Node* n = todo.back();
+        todo.pop_back();
+        for (int i = 0; i < n->get_child_count(); i++) todo.push_back(n->get_child(i));
+        if (auto* g = Object::cast_to<GeometryInstance3D>(n); g && g != p.shadow) {
+            g->set_layer_mask(g->get_layer_mask() | People);
+            p.visuals.push_back(g);
+        }
+    }
     p.label = memnew(Label3D);
     p.label->set_position(Vector3(0, top + 0.3f, 0));
     p.label->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);
@@ -813,7 +823,7 @@ std::string WorldView3D::mount_for(const Presentation::Track& t) const {
 
 void WorldView3D::_process(double delta) {
     if (!session) {   // a map shown on its own (show_map): no game, no people
-        update_reflection(delta);
+        update_reflection();
         return;
     }
     // The grid is re-read whenever the map is loaded, so its version alone says when to
@@ -860,6 +870,14 @@ void WorldView3D::_process(double delta) {
         p.label->set_visible(session->debug_overlays && !t.is_player);
         if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
         if (t.is_player) update_fly_bird(p, p.root->get_position(), delta);
+        // on the water (surfing), the reflection stays under them; eased as they jump on or off
+        int bx = static_cast<int>(std::floor(t.to.x)) + (grid ? grid->offset : 0);
+        int by = static_cast<int>(std::floor(t.to.y)) + (grid ? grid->offset : 0);
+        bool afloat = grid && grid->defined(bx, by) && grid->data->surfable.contains(grid->behavior_at(bx, by));
+        float lift = afloat ? 0.f : ReflectionLift;
+        if (p.lift < 0) p.lift = lift;
+        else p.lift += (lift - p.lift) * static_cast<float>(1.0 - std::exp(-10.0 * delta));
+        for (auto* g : p.visuals) g->set_instance_shader_parameter("reflection_lift", p.lift);
         if (p.model) {
             p.model->update_from(t, frame, delta);
             if (t.is_player) player_animation_ = p.model->current_animation();
@@ -895,13 +913,10 @@ void WorldView3D::_process(double delta) {
     } else {
         camera_ready_ = false;
     }
-    update_reflection(delta);
+    update_reflection();
 }
 
-void WorldView3D::update_reflection(double delta) {
-    bool surfing = session && session->snapshot().player && session->snapshot().player->surfing;
-    float drop = surfing ? 0.f : ReflectionDrop;
-    reflection_drop_ += (drop - reflection_drop_) * static_cast<float>(1.0 - std::exp(-12.0 * delta));
+void WorldView3D::update_reflection() {
     // the reflecting water nearest to where the camera looks: its surface is the mirror
     const Transform3D eye = camera_->get_global_transform();
     const Vector3 forward = -eye.basis.get_column(2);
@@ -924,7 +939,7 @@ void WorldView3D::update_reflection(double delta) {
     // The camera mirrored in the plane y = h is a reflection (det -1), which a camera
     // can't be; with its X axis turned back it is a rotation again, and sees the reflection
     // mirrored left to right. The water shader reads it so (1 - x).
-    const float h = mirror->height - reflection_drop_;
+    const float h = mirror->height;
     Basis b = eye.basis;
     Vector3 x = b.get_column(0), y = b.get_column(1), z = b.get_column(2);
     b.set_column(0, Vector3(-x.x, x.y, -x.z));
@@ -944,8 +959,7 @@ void WorldView3D::update_reflection(double delta) {
     reflection_sun_->set_color(sun_->get_color());
     reflection_sun_->set_param(Light3D::PARAM_ENERGY, sun_->get_param(Light3D::PARAM_ENERGY));
     water_material_->set_shader_parameter("reflecting", 1.f);
-    water_material_->set_shader_parameter("reflection_height", mirror->height);
-    if (terrain_material_.is_valid()) terrain_material_->set_shader_parameter("reflection_height", mirror->height);
+    water_material_->set_shader_parameter("reflection_height", h);
 }
 
 Vector3 WorldView3D::camera_offset() const {

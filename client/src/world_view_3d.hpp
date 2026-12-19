@@ -97,6 +97,9 @@ private:
         godot::Label3D* label = nullptr;
         std::optional<CharacterLook> look;
         std::string mount;
+        /// What the reflection's camera draws of them, and how much higher (ReflectionLift).
+        std::vector<godot::GeometryInstance3D*> visuals;
+        float lift = -1;
     };
 
     const Model* model(const std::string& name);
@@ -128,13 +131,12 @@ private:
     /// Still water mirrors the world where the game draws reflections (WorldPlan::reflections):
     /// a second camera, mirrored in the water's surface, draws the world into reflection_view_
     /// for the water shader. Only while such water is near what the camera looks at.
-    void update_reflection(double delta);
+    void update_reflection();
     godot::SubViewport* reflection_view_ = nullptr;
     godot::Camera3D* reflection_camera_ = nullptr;
     godot::DirectionalLight3D* reflection_sun_ = nullptr; // the sun without its shadows
     std::vector<WorldPlan::Reflection> reflections_;
     godot::Ref<godot::ShaderMaterial> water_material_;
-    float reflection_drop_ = 0; // how far below the water the mirror lies now (ReflectionDrop)
     godot::Ref<godot::Environment> reflection_env_; // the world's, with a clear background
 
     WorldLighting lighting_;

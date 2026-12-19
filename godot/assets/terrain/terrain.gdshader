@@ -16,13 +16,8 @@ void vertex() {
 
 #include "res://assets/terrain/ground.gdshaderinc"
 #include "res://assets/lighting/sun.gdshaderinc"
-#include "res://assets/terrain/reflection.gdshaderinc"
 
 void fragment() {
-	// The reflection's camera sees from below the water: what lies under it would hide the world.
-	if (reflection_pass(CAMERA_VISIBLE_LAYERS) && world_pos.y < reflection_height - 0.01) {
-		discard;
-	}
 	vec3 p = world_pos + world_offset;
 	float shape = attrs.x;
 	float steep = 1.0 - clamp(world_normal.y, 0.0, 1.0);
