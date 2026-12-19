@@ -325,9 +325,10 @@ TEST_SUITE("data") {
         CHECK((rock->width == 1 && rock->height == 1 && !rock->fragment));
         const ObjectType* type = objects.type("shallow_rock");
         CHECK(type->ground == ObjectType::Ground::Shallow);
-        // the same rock as in the deep sea
+        // the same rock as in the deep sea, without the darker water round it
         REQUIRE(type->model);
-        CHECK(type->model->props == objects.type("sea_rock")->model->props);
+        CHECK(type->model->props == std::vector<std::string>{"overworld/sea_rock#sea_rock_shallow"});
+        CHECK(objects.type("sea_rock")->model->props == std::vector<std::string>{"overworld/sea_rock#sea_rock"});
     }
 
     TEST_CASE("a grey rock in the sea is one object of its 2x2 block, standing in water") {
