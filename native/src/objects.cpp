@@ -36,6 +36,16 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
     if (out.connected && (out.props.empty() || out.random_turn || out.nudge || out.scale_jitter || out.height_jitter ||
                           out.scale != 1 || out.at_x != 0.5f || out.at_z != 0.5f))
         throw std::runtime_error("object type " + type + ": connected props must stay centred and tile-sized");
+    out.across = m.value("across", "");
+    if (!out.across.empty() && !out.connected)
+        throw std::runtime_error("object type " + type + ": only a connected kit lays a mesh across its run");
+    out.waterline = m.value("waterline", "");
+    if (!out.waterline.empty() && out.across.empty())
+        throw std::runtime_error("object type " + type + ": a waterline mesh goes with an across mesh");
+    out.across_low = m.value("across_low", "");
+    out.low_clearance = m.value("low_clearance", 0.f);
+    if (!out.across_low.empty() && out.across.empty())
+        throw std::runtime_error("object type " + type + ": a low across mesh goes with an across mesh");
     return out;
 }
 
@@ -67,10 +77,11 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         ty.name = name;
         ty.label = t.value("label", name);
         std::string ground = t.value("ground", "level");
-        if (ground != "level" && ground != "free" && ground != "water")
-            throw std::runtime_error("object type " + name + ": ground is level, free or water");
+        if (ground != "level" && ground != "free" && ground != "water" && ground != "bridge")
+            throw std::runtime_error("object type " + name + ": ground is level, free, water or bridge");
         if (ground == "free") ty.ground = ObjectType::Ground::Free;
         if (ground == "water") ty.ground = ObjectType::Ground::Water;
+        if (ground == "bridge") ty.ground = ObjectType::Ground::Bridge;
         std::string frag = t.value("fragments", "crate");
         if (frag != "crate" && frag != "hide")
             throw std::runtime_error("object type " + name + ": fragments is crate or hide");

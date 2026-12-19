@@ -25,6 +25,8 @@ petalburg_house.py both sizes of Petalburg house (--variant petalburg_house|peta
                                                              -> godot/assets/overworld/petalburg_house.glb, petalburg_house_wide.glb
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
 stairs.py     a tile of the stone stairs cut into cliffs (0x0AF, 0x0CF) -> godot/assets/overworld/stairs.glb
+bridge.py     a wooden bridge or dock over water: a tile of planks for each set of open edges, with and without posts, and ripples
+                                                             -> godot/assets/overworld/bridge.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -105,6 +107,7 @@ buildings. Room files can stage an outdoor preview.
 | `petalburg_house_wide` | Wally’s 5×4 block, with the door in the third column | the middle of the 5×3 building rows |
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 | `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
+| `bridge` | one `planks_<edges>` per bridge tile (Route 104's dock and pond bridge), turned across the bridge's run and picked by the edges where it stops, and `ripples_<edges>` at the water's surface under it; the tiles are drawn as water below (`ground: "bridge"`) and people stand on the planks (`stand_height` 0.2, `DECK` in the script) | the tile's centre, at the tile's ground |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -133,6 +136,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | lamppost | 2,612, 58 KiB | 2 | none |
+| bridge | 7,680 across 32 plank tiles (16 without posts) and 12 ripple tiles (planks 40, planks_ns 312, planks_low_ns 240, ripples_ns 152), 314 KiB | 7 | none |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab

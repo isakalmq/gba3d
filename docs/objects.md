@@ -30,7 +30,10 @@ holds each type's label and model:
   both jitter values at zero.
 - **`ground: "free"`** lets the terrain shape the ground under it like rock (trees on a
   slope). **`ground: "water"`** draws its tiles as the water it stands in (the grey rocks in
-  the sea, `sea_rock`, whose model brings its own foam). Otherwise the ground stays level.
+  the sea, `sea_rock`, whose model brings its own foam). **`ground: "bridge"`** draws its
+  tiles as water too, at the level of the water beside the whole bridge (its tiles that
+  touch), while the model stands at each tile's own height: see
+  [Bridges and docks](#bridges-and-docks). Otherwise the ground stays level.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate.
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
@@ -117,7 +120,37 @@ Only placed objects count, so walkable gaps stay open. Each kit is centred on th
 tile without jitter and has six named meshes. Model `single` with both ends closed,
 `end` facing east, `straight` east–west, `corner` east–north, `tee` east–north–west
 and `cross` in all four directions. The view rotates each piece to fit and batches
-instances by mesh. Keep matching rail profiles at the tile boundaries.
+instances by mesh. Keep matching rail profiles at the tile boundaries. A kit with
+`across` is drawn as that one mesh per tile instead: modelled for a run east to west and
+turned a quarter where the run through the tile is longer north to south, it is
+`<across>_<edges>`, the edges where the kit stops (n, e, s, w as modelled, before the turn,
+in that order), or `<across>` alone where it stops nowhere. `waterline` names the same set
+laid at the water's surface under a bridge. A mesh the kit lacks is simply not drawn.
+
+## Bridges and docks
+
+The `bridge` type is any wooden walkway over water: Route 104's dock by Mr. Briney's
+cottage and the bridge over the pond further north are mapped to it so far. The game draws
+them two ways. The dock's planks are walkable ground (`MB_NORMAL`) as high as the land, with
+the sea below them; the pond bridge's are pond water (`MB_REFLECTION_UNDER_BRIDGE`) at the
+land's level, walked on at one elevation and surfed under at another. With
+`ground: "bridge"` both come out the same: water under every tile, as low as the lowest
+water beside the bridge (the sea under the dock, the pond itself under the bridge), and the
+deck at the tile's own height, people `stand_height` higher on its planks. Where people can't
+stand (the dock's tip, blocked water), the deck is as high as the tiles next to it that
+they can. A surfing player isn't raised onto the deck and passes under it.
+
+Its model is a connected kit (below) drawn as one mesh per tile, `across` (`planks`),
+instead of the six pieces: laid across the bridge's run (the longer of its row and column
+through the tile; north to south on a tie), and picked by the edges where the bridge stops,
+so the sides get side boards, nails and posts and the ends a side board and no post.
+`waterline` (`ripples`) lays the same tile's weed and foam at the surface of the water under
+it, wherever that lies. A bridge whose deck is less than `low_clearance` tiles over its water
+(the pond bridge, at the land's level) gets `across_low` (`planks_low`) instead: no posts and
+no ripples. To give another bridge or dock this look, map its metatiles to
+`bridge` with a one-cell pattern (walkable tiles need a pattern: `tiles` only names blocked
+ones). A bridge that should look different (rope rails, Fortree's) would be a
+`bridge.<name>` type with its own kit.
 
 ## Finding objects
 

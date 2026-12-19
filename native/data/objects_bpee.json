@@ -88,6 +88,13 @@
    ]
   },
   {
+   "type": "bridge",
+   "secondary": "gTileset_Rustboro",
+   "rows": [
+    "26d|26e|32e|336|33d|345|344|346|347|34c|34e|34f|350|351"
+   ]
+  },
+  {
    "type": "house.littleroot",
    "primary": "gTileset_General",
    "secondary": "gTileset_Petalburg",
