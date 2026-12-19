@@ -30,10 +30,6 @@ The boards' top is DECK above the origin, the tile's ground, which is the `bridg
 stand_height: people walk on the planks. Posts reach POST_FOOT below it, deeper than the
 water under any of Hoenn's docks, so the water cuts them wherever it lies. The boards' ends
 are square and unbevelled, so boards on neighbouring tiles read as one board.
-
-The sides of the bridge stand SIDE_IN in from the tile's edge. The GBA draws people with their
-feet near the bottom of their tile, so on the dock's south row they stand almost on its edge;
-in 3D people stand in the middle of their tile, so the deck stops a little past their feet.
 """
 
 import itertools
@@ -48,7 +44,6 @@ DECK = 0.2  # the planks' top above the origin: the bridge type's stand_height
 PLANK = 0.06  # the boards' thickness
 GAP = 0.05  # between two boards
 BOARDS = (-0.25, 0.25)  # the boards' middles
-SIDE_IN = 0.28  # how far in from the tile's edge a side of the bridge stands (see below)
 SIDE = 0.16  # the side boards' height, under the boards' ends
 SIDE_THICK = 0.06
 POST_R = 0.13  # the posts' radius: 0.26 wide, the GBA's 4 of 16 pixels
@@ -71,55 +66,43 @@ foam = kit.material("bridge_foam", "#dee6ee", rough=0.6)
 UNDER = DECK - PLANK  # the boards' underside
 
 
-def reach(edges):
-    """How far the boards reach south and north: to the tile's edge where they go on into the
-    next tile, SIDE_IN short of it at a side of the bridge."""
-    return -0.5 + (SIDE_IN if "s" in edges else 0), 0.5 - (SIDE_IN if "n" in edges else 0)
-
-
-def boards(edges):
+def boards():
     """Two boards, their long top edges chamfered and their ends square."""
     h, c = (0.5 - GAP) / 2, 0.012
-    south, north = reach(edges)
     profile = [(-h, UNDER), (h, UNDER), (h, DECK - c), (h - c, DECK), (-h + c, DECK), (-h, DECK - c)]
     for i, x in enumerate(BOARDS):
         outline = [(u + x, v) for u, v in profile]
-        ob = kit.extrude("board", outline, north - south, plane="XZ", mat=board if i == 0 else board_alt)
-        ob.location.y = (north + south) / 2
-        yield ob
+        yield kit.extrude("board", outline, 1.0, plane="XZ", mat=board if i == 0 else board_alt)
 
 
 def plank_end(sy, posts):
     """The side board under the boards' ends, their nails and the post, at the north (sy = 1)
     or south (sy = -1) side; no post on a low bridge."""
-    end = 0.5 - SIDE_IN
-    edge = sy * (end - SIDE_THICK / 2)
+    edge = sy * (0.5 - SIDE_THICK / 2)
     yield kit.box("side", (1.0, SIDE_THICK, SIDE), (0, edge, UNDER - SIDE / 2), side, bevel=0.01, segments=1)
     for x in BOARDS:
-        at = (x - 0.11, sy * (end - 0.08), DECK + 0.004)
+        at = (x - 0.11, sy * (0.5 - 0.08), DECK + 0.004)
         yield kit.cylinder("nail", NAIL_R, 0.014, at, nail, segments=8)
     if posts:
         height = UNDER - POST_FOOT
-        at = (POST_X, sy * (end - POST_IN), POST_FOOT + height / 2)
+        at = (POST_X, sy * (0.5 - POST_IN), POST_FOOT + height / 2)
         yield kit.cylinder("post", POST_R, height, at, post, segments=SEGMENTS)
 
 
-def bridge_end(sx, edges):
+def bridge_end(sx):
     """The side board under the last board where the bridge ends, east (sx = 1) or west."""
-    edge = sx * (0.5 - SIDE_THICK / 2)
-    south, north = reach(edges)
-    at = (edge, (north + south) / 2, UNDER - SIDE / 2)
-    yield kit.box("end", (SIDE_THICK, north - south, SIDE), at, side, bevel=0.01, segments=1)
+    at = (sx * (0.5 - SIDE_THICK / 2), 0, UNDER - SIDE / 2)
+    yield kit.box("end", (SIDE_THICK, 1.0, SIDE), at, side, bevel=0.01, segments=1)
 
 
 def planks(edges, low=False):
-    parts = list(boards(edges))
+    parts = list(boards())
     for edge, s in (("n", 1), ("s", -1)):
         if edge in edges:
             parts.extend(plank_end(s, not low))
     for edge, s in (("e", 1), ("w", -1)):
         if edge in edges:
-            parts.extend(bridge_end(s, edges))
+            parts.extend(bridge_end(s))
     name = "planks_low" if low else "planks"
     mesh = kit.join(parts, name + "_" + edges if edges else name)
     kit.apply_transforms(mesh)
@@ -150,7 +133,7 @@ def ripples(edges):
     parts = []
     for edge, s in (("n", 1), ("s", -1)):
         if edge in edges:
-            cy = s * (0.5 - SIDE_IN - POST_IN)
+            cy = s * (0.5 - POST_IN)
             parts.append(kit.cylinder("weed", POST_R + 0.012, 0.14, (POST_X, cy, 0.03), weed, segments=SEGMENTS))
             # a ring of foam at the post, and a fainter one spreading out from it
             parts.append(foam_ring(POST_X, cy, POST_R + 0.02))
