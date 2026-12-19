@@ -26,7 +26,8 @@ void WorldLighting::set_room(DirectionalLight3D* sun, Environment* env, bool ind
     env->set_ambient_light_energy(indoors ? 0.50f : 0.46f);
 }
 
-Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& source, bool character) {
+Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& source, bool character, bool person) {
+    person = person || character;
     using M = BaseMaterial3D;
     Ref<M> base = source;
     // Leave light sources, decals and custom shaders on their own rendering paths.
@@ -34,13 +35,17 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
         base->get_transparency() != M::TRANSPARENCY_DISABLED || base->get_shading_mode() != M::SHADING_MODE_PER_PIXEL ||
         base->get_cull_mode() == M::CULL_FRONT)
         return source;
-    // Character recolours belong to one instance, so don't retain them across warps.
-    if (!character) {
+    // Character recolours belong to one instance, so don't retain them across warps; nor a
+    // person's, whose reflection lift is theirs.
+    if (!person) {
         auto it = materials_.find({mesh, source});
         if (it != materials_.end()) return it->second;
     }
-    const char* path = base->get_cull_mode() == M::CULL_DISABLED ? "res://assets/lighting/paint_double.gdshader"
-                                                                 : "res://assets/lighting/paint.gdshader";
+    bool both_sides = base->get_cull_mode() == M::CULL_DISABLED;
+    const char* path = person       ? (both_sides ? "res://assets/lighting/paint_person_double.gdshader"
+                                                  : "res://assets/lighting/paint_person.gdshader")
+                       : both_sides ? "res://assets/lighting/paint_double.gdshader"
+                                    : "res://assets/lighting/paint.gdshader";
     Ref<ShaderMaterial> paint;
     paint.instantiate();
     paint->set_shader(ResourceLoader::get_singleton()->load(path));
@@ -66,19 +71,19 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
         paint->set_shader_parameter("relief", base->get_texture(M::TEXTURE_NORMAL));
         paint->set_shader_parameter("relief_scale", base->get_normal_scale());
     }
-    if (!character) materials_.emplace(Surface{mesh, source}, paint);
+    if (!person) materials_.emplace(Surface{mesh, source}, paint);
     return paint;
 }
 
-void WorldLighting::shade(Node* node, bool character) {
+void WorldLighting::shade(Node* node, bool character, bool person) {
     if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid()) {
         for (int i = 0; i < mi->get_mesh()->get_surface_count(); i++) {
             Ref<Material> source = mi->get_active_material(i);
-            Ref<Material> next = paint(mi->get_mesh(), source, character);
+            Ref<Material> next = paint(mi->get_mesh(), source, character, person);
             if (next != source) mi->set_surface_override_material(i, next);
         }
     }
-    for (int i = 0; i < node->get_child_count(); i++) shade(node->get_child(i), character);
+    for (int i = 0; i < node->get_child_count(); i++) shade(node->get_child(i), character, person);
 }
 
 MeshInstance3D* WorldLighting::foot_shadow() {

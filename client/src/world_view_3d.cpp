@@ -23,6 +23,7 @@
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/classes/viewport.hpp>
+#include <godot_cpp/classes/viewport_texture.hpp>
 #include <godot_cpp/classes/world_environment.hpp>
 #include <godot_cpp/core/math.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -69,6 +70,22 @@ Vector3 fly_bird_at(Vector3 player, float x, float y) {
     return player + Vector3(x, up * 0.9f, y * 0.5f);
 }
 constexpr float CameraFovDeg = 40.f;
+/// Render layers that say which camera draws. The reflection's camera sees only people
+/// (People, which their models are on besides layer 1) and the shadowless sun on
+/// ReflectionSun, as the GBA reflects only sprites; only the view's own camera sees the sun on
+/// ViewSun. ReflectionPass is on no node: the people's shader reads it from
+/// CAMERA_VISIBLE_LAYERS (assets/lighting/paint.gdshaderinc).
+constexpr uint32_t People = 1u << 1, ReflectionPass = 1u << 19, ReflectionSun = 1u << 18, ViewSun = 1u << 17;
+/// The reflection is drawn at this fraction of the view's size: the ripples blur it anyway.
+constexpr float ReflectionScale = 0.5f;
+/// How far from where the camera looks (in tiles) reflecting water still gets a reflection.
+constexpr float ReflectionReach = 24.f;
+/// How much higher someone on land stands in the reflection's pass. The GBA draws a person's
+/// reflection whole, on the tile below them. A true mirror, at the camera's pitch, shows only
+/// the top of the head of someone standing a tile north of the water; lifted this much, their
+/// reflection starts at the water's edge (as if the mirror lay half as far below the water).
+/// Someone on the water (the player surfing) isn't lifted: their reflection stays under them.
+constexpr float ReflectionLift = 1.5f;
 /// How far past the game's map buffer the connected maps are drawn on (GridReader::widen),
 /// on top of its gen3::MapOffset tiles: enough that the camera doesn't see where they stop.
 constexpr int WideDepth = 20;
@@ -308,7 +325,22 @@ void WorldView3D::_ready() {
     sun_->set_shadow(true);
     sun_->set_shadow_mode(DirectionalLight3D::SHADOW_PARALLEL_2_SPLITS);
     sun_->set_param(Light3D::PARAM_SHADOW_MAX_DISTANCE, ShadowReach);
+    sun_->set_layer_mask(ViewSun);
     add_child(sun_);
+    camera_->set_cull_mask(camera_->get_cull_mask() & ~(ReflectionPass | ReflectionSun));
+    reflection_sun_ = memnew(DirectionalLight3D);
+    reflection_sun_->set_layer_mask(ReflectionSun);   // a second shadow pass costs too much
+    add_child(reflection_sun_);
+    reflection_view_ = memnew(SubViewport);
+    reflection_view_->set_name("Reflection");
+    reflection_view_->set_transparent_background(true);   // the water's own colour shows there
+    reflection_view_->set_update_mode(SubViewport::UPDATE_DISABLED);
+    reflection_view_->set_size(Vector2i(64, 64));
+    add_child(reflection_view_);
+    reflection_camera_ = memnew(Camera3D);
+    reflection_camera_->set_cull_mask(People | ReflectionPass | ReflectionSun);
+    reflection_view_->add_child(reflection_camera_);
+    reflection_camera_->set_current(true);
     env_.instantiate();
     env_->set_background(Environment::BG_COLOR);
     env_->set_bg_color(Sky);
@@ -467,6 +499,8 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     const MapHeights* solved = heights.map(map_name);
     indoors_ = room.has_value() || (!heights.maps.empty() && !solved);
     lighting_.set_room(sun_, env_.ptr(), indoors_);
+    reflections_.clear();
+    water_material_.unref();
     if (room) {
         clear_tiles(nullptr);
         heights_map_.clear();
@@ -476,6 +510,9 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
         return;
     }
     env_->set_bg_color(Sky);
+    reflection_env_ = env_->duplicate();
+    reflection_env_->set_background(Environment::BG_CLEAR_COLOR);
+    reflection_camera_->set_environment(reflection_env_);
     WorldPlan plan =
         plan_world(grid, *game_, map_name, {origin_.first, origin_.second, origin_height_}, plan_ ? &*plan_ : nullptr);
     // the same terrain as before (a metatile changed that it doesn't draw): keep its node
@@ -527,7 +564,10 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
         water->set_shader(ResourceLoader::get_singleton()->load("res://assets/terrain/water.gdshader"));
         water->set_shader_parameter(
             "water_styles",
-            ImageTexture::create_from_image(image(plan.water_styles, grid.width, grid.height, Image::FORMAT_RGB8)));
+            ImageTexture::create_from_image(image(plan.water_styles, grid.width, grid.height, Image::FORMAT_RGBA8)));
+        water->set_shader_parameter("reflection", reflection_view_->get_texture());
+        water_material_ = water;
+        reflections_ = plan.reflections;
         water->set_shader_parameter("reach", float(Shoreline::Reach));
         water->set_shader_parameter("inland", Shoreline::Inland);
         water->set_shader_parameter("samples_per_tile", float(Shoreline::Samples));
@@ -675,6 +715,19 @@ WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>&
         p.root->add_child(nose);
     }
     float top = p.model ? look->height : 1.0f;
+    // the reflection's camera sees the person (not their shadow or label)
+    std::vector<Node*> todo{p.root};
+    while (!todo.empty()) {
+        Node* n = todo.back();
+        todo.pop_back();
+        for (int i = 0; i < n->get_child_count(); i++) todo.push_back(n->get_child(i));
+        if (auto* g = Object::cast_to<GeometryInstance3D>(n); g && g != p.shadow) {
+            g->set_layer_mask(g->get_layer_mask() | People);
+            auto* mi = Object::cast_to<MeshInstance3D>(n);
+            for (int i = 0; mi && mi->get_mesh().is_valid() && i < mi->get_mesh()->get_surface_count(); i++)
+                if (Ref<ShaderMaterial> m = mi->get_active_material(i); m.is_valid()) p.paints.push_back(m);
+        }
+    }
     p.label = memnew(Label3D);
     p.label->set_position(Vector3(0, top + 0.3f, 0));
     p.label->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);
@@ -771,7 +824,10 @@ std::string WorldView3D::mount_for(const Presentation::Track& t) const {
 }
 
 void WorldView3D::_process(double delta) {
-    if (!session) return;   // a map shown on its own (show_map): no game, no people
+    if (!session) {   // a map shown on its own (show_map): no game, no people
+        update_reflection();
+        return;
+    }
     // The grid is re-read whenever the map is loaded, so its version alone says when to
     // rebuild. (The snapshot's map id changes before the new map is loaded, during a warp.)
     // the camera sees past the game's buffer: the bridge draws the connected maps on
@@ -819,6 +875,14 @@ void WorldView3D::_process(double delta) {
         p.label->set_visible(session->debug_overlays && !t.is_player);
         if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
         if (t.is_player) update_fly_bird(p, p.root->get_position(), delta);
+        // on the water (surfing), the reflection stays under them; eased as they jump on or off
+        int bx = static_cast<int>(std::floor(t.to.x)) + (grid ? grid->offset : 0);
+        int by = static_cast<int>(std::floor(t.to.y)) + (grid ? grid->offset : 0);
+        bool afloat = grid && grid->defined(bx, by) && grid->data->surfable.contains(grid->behavior_at(bx, by));
+        float lift = afloat ? 0.f : ReflectionLift;
+        if (p.lift < 0) p.lift = lift;
+        else p.lift += (lift - p.lift) * static_cast<float>(1.0 - std::exp(-10.0 * delta));
+        for (auto& m : p.paints) m->set_shader_parameter("reflection_lift", p.lift);
         if (p.model) {
             p.model->update_from(t, frame, delta);
             if (t.is_player) player_animation_ = p.model->current_animation();
@@ -855,6 +919,53 @@ void WorldView3D::_process(double delta) {
     } else {
         camera_ready_ = false;
     }
+    update_reflection();
+}
+
+void WorldView3D::update_reflection() {
+    // the reflecting water nearest to where the camera looks: its surface is the mirror
+    const Transform3D eye = camera_->get_global_transform();
+    const Vector3 forward = -eye.basis.get_column(2);
+    const bool ortho = camera_->get_projection() == Camera3D::PROJECTION_ORTHOGONAL;
+    float reach = ortho ? camera_->get_size() : ReflectionReach * std::max(1.f, zoom);
+    const WorldPlan::Reflection* mirror = nullptr;
+    if (water_material_.is_valid() && forward.y < -0.05f) {
+        float best = reach * reach;
+        for (const auto& r : reflections_) {
+            Vector3 at = eye.origin + forward * ((r.height - eye.origin.y) / forward.y);
+            float d2 = (at.x - r.x) * (at.x - r.x) + (at.z - r.z) * (at.z - r.z);
+            if (d2 < best) best = d2, mirror = &r;
+        }
+    }
+    if (!mirror) {
+        reflection_view_->set_update_mode(SubViewport::UPDATE_DISABLED);
+        if (water_material_.is_valid()) water_material_->set_shader_parameter("reflecting", 0.f);
+        return;
+    }
+    // The camera mirrored in the plane y = h is a reflection (det -1), which a camera
+    // can't be; with its X axis turned back it is a rotation again, and sees the reflection
+    // mirrored left to right. The water shader reads it so (1 - x).
+    const float h = mirror->height;
+    Basis b = eye.basis;
+    Vector3 x = b.get_column(0), y = b.get_column(1), z = b.get_column(2);
+    b.set_column(0, Vector3(-x.x, x.y, -x.z));
+    b.set_column(1, Vector3(y.x, -y.y, y.z));
+    b.set_column(2, Vector3(z.x, -z.y, z.z));
+    reflection_camera_->set_global_transform(Transform3D(b, Vector3(eye.origin.x, 2 * h - eye.origin.y, eye.origin.z)));
+    reflection_camera_->set_projection(camera_->get_projection());
+    reflection_camera_->set_fov(camera_->get_fov());
+    reflection_camera_->set_size(camera_->get_size());
+    reflection_camera_->set_keep_aspect_mode(camera_->get_keep_aspect_mode());
+    reflection_camera_->set_near(camera_->get_near());
+    reflection_camera_->set_far(camera_->get_far());
+    Vector2 size = get_viewport()->get_visible_rect().size * ReflectionScale;
+    reflection_view_->set_size(Vector2i(std::max(1, static_cast<int>(size.x)), std::max(1, static_cast<int>(size.y))));
+    reflection_view_->set_update_mode(SubViewport::UPDATE_ALWAYS);
+    reflection_sun_->set_global_transform(sun_->get_global_transform());
+    reflection_sun_->set_color(sun_->get_color());
+    reflection_sun_->set_param(Light3D::PARAM_ENERGY, sun_->get_param(Light3D::PARAM_ENERGY));
+    water_material_->set_shader_parameter("reflecting", 1.f);
+    water_material_->set_shader_parameter("reflection_height", h);
 }
 
 Vector3 WorldView3D::camera_offset() const {

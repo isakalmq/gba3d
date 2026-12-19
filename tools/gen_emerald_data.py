@@ -406,6 +406,14 @@ def parse_tile_flags(path: Path, behaviors: dict[str, int], flag: str) -> list[i
     )
 
 
+def parse_behavior_test(path: Path, behaviors: dict[str, int], function: str) -> list[int]:
+    """The behaviours a MetatileBehavior_Is... function (src/metatile_behavior.c) is true for."""
+    text = path.read_text()
+    body = text[text.index(f"bool8 {function}(") :]
+    body = body[: body.index("}")]
+    return sorted({behaviors[name] for name in re.findall(r"\b(MB_\w+)\b", body)})
+
+
 def parse_charmap(path: Path) -> dict[int, str]:
     """Single-byte characters only; multi-byte entries are control codes."""
     out = {}
@@ -582,6 +590,10 @@ def main() -> None:
         "surfable_behaviors": parse_tile_flags(root / "src/metatile_behavior.c", behaviors, "TILE_FLAG_SURFABLE"),
         "encounter_behaviors": parse_tile_flags(
             root / "src/metatile_behavior.c", behaviors, "TILE_FLAG_HAS_ENCOUNTERS"
+        ),
+        # where the game draws people's reflections (an object standing just north of such a tile)
+        "reflective_behaviors": parse_behavior_test(
+            root / "src/metatile_behavior.c", behaviors, "MetatileBehavior_IsReflective"
         ),
         "object_gfx": {
             name.removeprefix("OBJ_EVENT_GFX_"): v

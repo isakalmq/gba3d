@@ -59,12 +59,24 @@ TEST_CASE("a map without solved heights is drawn in boxes, water where the game 
     CHECK(count(p, "floor") == 4 * 3 - 1);
     CHECK(count(p, "floor_dark") == g.blocks.size() - 4 * 3);
     REQUIRE(p.water);
-    CHECK(p.water_styles.size() == 3 * g.blocks.size());
-    size_t at = 3 * (static_cast<size_t>(gen3::MapOffset + 1) * g.width + gen3::MapOffset + 2);
+    CHECK(p.water_styles.size() == 4 * g.blocks.size());
+    size_t at = 4 * (static_cast<size_t>(gen3::MapOffset + 1) * g.width + gen3::MapOffset + 2);
     CHECK(p.water_styles[at] == 255);       // a pond
     CHECK(p.water_styles[at + 2] == 255);   // water
+    CHECK(p.water_styles[at + 3] == 255);   // it reflects (MetatileBehavior_IsReflective)
     CHECK(p.water_styles[0] == 0);
+    REQUIRE(p.reflections.size() == 1);
+    CHECK(p.reflections[0].x == 2.5f);
+    CHECK(p.reflections[0].z == 1.5f);
     CHECK(p.shore_width == g.width * gba3d::Shoreline::Samples + 1);
+}
+
+TEST_CASE("the sea doesn't mirror the world, as in the game") {
+    auto g = grid_of(4, 3, bpee().data.behavior("MB_OCEAN_WATER"));
+    WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    REQUIRE(p.water);
+    CHECK(p.reflections.empty());
+    for (size_t i = 3; i < p.water_styles.size(); i += 4) CHECK(p.water_styles[i] == 0);
 }
 
 TEST_CASE("the same map plans the same, and props are seeded where they stand in the world") {

@@ -374,6 +374,12 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             bool blocked = grid.collision(x + grid.offset, y + grid.offset) != 0;
             // objects and ledges are dressed below, in place of a box
             bool modelled = object || ledges.contains({x, y});
+            // Water the player wades through is drawn as water, one surface with the sea
+            // beside it; the Shoreline keeps it shallow. What stands in it (a crate, a
+            // rock) stands in the water too, not on an island of its own.
+            const bool shallow = cls == TileClass::Shallow && !ledges.contains({x, y}) &&
+                                 !(object && object->ground == ObjectType::Ground::Free);
+            if (shallow) surface = Surface::Shallow;
             if (terrain) {
                 // blocked ground (rock, a waterfall) and what stands on free ground (trees) is
                 // the terrain's to shape; where people stand, objects and ledges stay level
@@ -388,7 +394,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     t.sea_level = heights.rock_water_at(heights_map, x, y).value_or(0) * HalfStep;
                     t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
                     if (blocked) at("water").push_back(translate(cx, *t.sea_level - 0.05f, cz));
-                } else if (d.surfable.contains(beh) || watered) {
+                } else if (shallow || d.surfable.contains(beh) || watered) {
                     t.kind = K::Water;
                 } else if (cls == TileClass::Waterfall || (blocked && !modelled) ||
                            (object && object->ground == ObjectType::Ground::Free)) {
@@ -441,7 +447,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 if (defined_at(x + dx, y + dy)) low = std::min(low, ground_of(x + dx, y + dy));
             }
             if (h - low > 0.01f) at("cliff").push_back(translate(cx, (h + low) / 2 - 0.2f, cz).scaled(1, h - low, 1));
-            if (d.surfable.contains(beh) || watered) {
+            if (shallow || d.surfable.contains(beh) || watered) {
                 at("water").push_back(translate(cx, h - 0.05f, cz));
                 continue; // a rock standing in it is dressed below
             }
@@ -457,7 +463,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     // so land cannot dilute a pond at the bank or create waves at a corner.
     plan.water = !at("water").empty();
     if (plan.water) {
-        plan.water_styles.assign(3 * static_cast<size_t>(grid.width) * grid.height, 0);
+        plan.water_styles.assign(4 * static_cast<size_t>(grid.width) * grid.height, 0);
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.drawn_behavior(x, y);   // past the buffer, the border's sea
@@ -466,10 +472,16 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     (surface == Surface::Default && !d.surfable.contains(beh)))
                     continue;
                 TileClass cls = tiles.of_behavior(beh);
-                size_t i = 3 * (static_cast<size_t>(y) * grid.width + x);
+                size_t i = 4 * (static_cast<size_t>(y) * grid.width + x);
                 plan.water_styles[i] = cls == TileClass::Pond ? 255 : 0;
                 plan.water_styles[i + 1] = cls == TileClass::Ocean || surface != Surface::Default ? 255 : 0;
                 plan.water_styles[i + 2] = 255;
+                // still water the game draws reflections in (a pond, Sootopolis's crater lake)
+                if (surface == Surface::Default && d.reflective.contains(beh)) {
+                    plan.water_styles[i + 3] = 255;
+                    int mx = x - grid.offset, my = y - grid.offset;
+                    plan.reflections.push_back({mx + 0.5f, my + 0.5f, ground_of(mx, my)});
+                }
             }
     }
 

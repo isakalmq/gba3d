@@ -17,7 +17,7 @@
 namespace emerald {
 
 /// A behavior's class (tiles_<game>.json "behaviors").
-enum class TileClass : uint8_t { None, Door, Warp, TallGrass, Pond, Ocean, Waterfall, Ledge, LedgeCorner };
+enum class TileClass : uint8_t { None, Door, Warp, TallGrass, Pond, Ocean, Shallow, Waterfall, Ledge, LedgeCorner };
 
 class Tiles {
 public:

@@ -22,6 +22,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/directional_light3d.hpp>
@@ -34,6 +35,7 @@
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/sub_viewport.hpp>
 
 #include "characters.hpp"
 #include "data.hpp"
@@ -95,6 +97,10 @@ private:
         godot::Label3D* label = nullptr;
         std::optional<CharacterLook> look;
         std::string mount;
+        /// Their models' painted materials (WorldLighting::paint, their own but for the bike's),
+        /// and how much higher they stand in the reflection's pass (ReflectionLift).
+        std::vector<godot::Ref<godot::ShaderMaterial>> paints;
+        float lift = -1;
     };
 
     const Model* model(const std::string& name);
@@ -123,6 +129,17 @@ private:
     /// object people stand higher on (ObjectType::stand_height: stairs, a bridge's deck), that
     /// much higher, unless they are `under` it (surfing beneath a bridge).
     float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos, bool under = false) const;
+
+    /// Still water mirrors the world where the game draws reflections (WorldPlan::reflections):
+    /// a second camera, mirrored in the water's surface, draws the world into reflection_view_
+    /// for the water shader. Only while such water is near what the camera looks at.
+    void update_reflection();
+    godot::SubViewport* reflection_view_ = nullptr;
+    godot::Camera3D* reflection_camera_ = nullptr;
+    godot::DirectionalLight3D* reflection_sun_ = nullptr; // the sun without its shadows
+    std::vector<WorldPlan::Reflection> reflections_;
+    godot::Ref<godot::ShaderMaterial> water_material_;
+    godot::Ref<godot::Environment> reflection_env_; // the world's, with a clear background
 
     WorldLighting lighting_;
     godot::Camera3D* camera_ = nullptr;
