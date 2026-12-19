@@ -22,6 +22,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/directional_light3d.hpp>
@@ -35,6 +36,7 @@
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/sub_viewport.hpp>
 
 #include "characters.hpp"
 #include "data.hpp"
@@ -96,6 +98,10 @@ private:
         godot::Label3D* label = nullptr;
         std::optional<CharacterLook> look;
         std::string mount;
+        /// Their models' painted materials (WorldLighting::paint, their own but for the bike's),
+        /// and how much higher they stand in the reflection's pass (ReflectionLift).
+        std::vector<godot::Ref<godot::ShaderMaterial>> paints;
+        float lift = -1;
     };
 
     const Model* model(const std::string& name);
@@ -126,6 +132,18 @@ private:
     /// blended between the tiles around it, so people walk smoothly up and down. On an
     /// object people stand higher on (ObjectType::stand_height: stairs), that much higher.
     float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos) const;
+
+    /// Still water mirrors the world where the game draws reflections (WorldPlan::reflections):
+    /// a second camera, mirrored in the water's surface, draws the world into reflection_view_
+    /// for the water shader. Only while such water is near what the camera looks at.
+    void update_reflection();
+    godot::SubViewport* reflection_view_ = nullptr;
+    godot::Camera3D* reflection_camera_ = nullptr;
+    godot::DirectionalLight3D* reflection_sun_ = nullptr; // the sun without its shadows
+    std::vector<WorldPlan::Reflection> reflections_;
+    /// The water's material (water.gdshader): reflections, and the coast ripples keep inside.
+    godot::Ref<godot::ShaderMaterial> water_material_;
+    godot::Ref<godot::Environment> reflection_env_; // the world's, with a clear background
 
     WorldLighting lighting_;
     godot::Camera3D* camera_ = nullptr;
@@ -166,9 +184,7 @@ private:
     std::string player_animation_;
     /// The marks' batches: in the ground, on the water.
     godot::MultiMeshInstance3D* marks_[2] = {nullptr, nullptr};
-    /// The water's material (water.gdshader), whose coast ripples keep inside; and the one
-    /// the ripples last took it from.
-    godot::Ref<godot::ShaderMaterial> water_material_;
+    /// The water material (water_material_) that the ripples last took the coast from.
     const godot::ShaderMaterial* ripples_water_ = nullptr;
     godot::Node3D* bird_ = nullptr;
     godot::Vector3 bird_last_;

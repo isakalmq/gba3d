@@ -425,8 +425,9 @@ and leave a room in one session to check that daylight returns.
 ## Water
 
 Both terrain paths draw the same water batch on cells whose metatile behaviour
-is in the game's `surfable` set. The surface stays at the tile height. The thin
-sides meet the terrain below it.
+is in the game's `surfable` set, and on shallow water the player wades through
+(the `shallow` class in the [tile table](game-data.md#tile-table)). The surface
+stays at the tile height. The thin sides meet the terrain below it.
 
 On a map rebuild, `client/src/shoreline.hpp` measures distance to the nearest
 bank on the widened grid. A gentle bank (a beach, a lawn) is drawn the way the
@@ -436,9 +437,13 @@ coast. Outer corners are rounded by eroding the land tiles away from the water
 before spreading them, inner corners (water with land on two neighbouring
 sides) get a fillet, and a channel one tile wide between two beaches keeps most
 of its width. That distance is signed, negative on the land the water tiles
-draw. Steep banks (cliffs, rock rising from the water) and shallow water the
-game doesn't surf (ground classes in the water family) keep their bank at the
-tile edge. Sea rocks contribute line segments where the mesh triangles cross
+draw. Steep banks (cliffs, rock rising from the water) and other ground the
+game draws as water but doesn't surf (ground classes in the water family, such
+as puddles) keep their bank at the tile edge. Shallow water is one surface with
+the sea beside it and has no bank there. Its land side is a beach like any
+other, and its depth never goes past `ShallowDepth`. The sea beside it deepens
+away from its softened edge, so the wading water reads as a lighter shelf of
+the same sea. Sea rocks contribute line segments where the mesh triangles cross
 the solved water plane, including inside cuts. Undefined cells beyond the
 buffer do not count as land. The RG8 texture samples eight intervals per tile.
 Red tracks the signed foam distance, green controls the colour transition.
@@ -465,17 +470,44 @@ the water without a seam. Both the terrain bevel and
 curvature shading use the visible water level to keep grassy banks flat. The bed
 still sits below the surface. Movement and encounters come from the game.
 
+### Reflections
+
+Still water mirrors the people around it where the game draws reflections: on tiles whose
+behaviour `MetatileBehavior_IsReflective` accepts (bpee.json's `reflective_behaviors`, generated
+from the decomp): ponds and Sootopolis's crater lake, not the sea. As on the GBA, only people
+(the player, NPCs, the bike they ride) are mirrored, not trees or buildings.
+`WorldPlan::reflections` lists the reflecting tiles with their surface height, and the water
+styles' alpha marks them for the shader.
+
+While such water is near where the camera looks, `WorldView3D::update_reflection` places a
+second camera in a `SubViewport` at half the view's size, mirrored in the nearest reflecting
+water's level. A camera can't be a reflection, so its X axis is turned back and the water
+shader samples the picture at `1 - x`. That camera sees only render layer 2 (`People`, which
+every person's meshes are on besides layer 1) and a sun of its own without shadows, so the
+pass costs little. Its background is transparent, and the water shows its own colour where
+no one is mirrored. Water at another level than the mirror's shows no reflection.
+
+The GBA draws a person's reflection whole on the tile below them, but at the camera's pitch a
+true mirror shows only the top of the head of someone standing a tile north of the water. So
+people on land stand `ReflectionLift` (1.5) higher in the reflection's pass: the paint shader
+(`assets/lighting/paint.gdshaderinc`) lifts them by `reflection_lift`, set on their own materials,
+when the camera sees layer 20 (`ReflectionPass`, on no node) but not the view's sun (layer 18;
+the shadow passes see every layer). Someone on the water (the player surfing) isn't lifted,
+so their reflection stays under them; the lift eases as they jump on or off.
+
 ## Footprints, tire tracks and ripples
 
 The marks the game leaves behind people (`Snapshot::marks`: footprints and tire tracks on sand,
 ripples on ponds and puddles, for the player and NPCs alike) are drawn where the game puts
 them and for as long as it keeps them. `ground_marks.hpp` (no Godot, `make client-test`) says
 how each looks at a moment: footprints and tracks stay until the game starts to flicker them
-out, then fade instead of flickering; a ripple spreads and fades on the tile of whoever made
-it. `WorldView3D::update_marks` draws them in two MultiMeshes of flat quads, rebuilt every
+out, then fade instead of flickering; a ripple bubbles in place on the tile of whoever made it,
+showing the game's own sequence of pictures, blended into each other, faint and kept inside the
+coast. `WorldView3D::update_marks` draws them in two MultiMeshes of flat quads, rebuilt every
 frame: footprints and tire tracks multiplied into the ground under them
 (`assets/terrain/ground_marks.gdshader`, the prints and the straight or turning track drawn by
-the shader), and ripples as light rings on the water (`ripples.gdshader`).
+the shader), and ripples as light rings on the water (`ripples.gdshader`). Both shaders use the stencil
+buffer, newest mark first, so marks that overlap in a tile don't darken or brighten each other.
 
 ## Buildings
 

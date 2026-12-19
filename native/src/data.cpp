@@ -26,6 +26,7 @@ Data Data::parse(std::string_view text) {
     }
     for (auto& v : root.at("surfable_behaviors")) d.surfable.insert(v.get<int>());
     for (auto& v : root.at("encounter_behaviors")) d.encounter.insert(v.get<int>());
+    for (auto& v : root.at("reflective_behaviors")) d.reflective.insert(v.get<int>());
     for (auto& [name, v] : root.at("object_gfx").items()) d.gfx_names.try_emplace(v.get<int>(), name);
     for (auto& [name, v] : root.at("movement_actions").items()) d.movement_actions[name] = v.get<int>();
     const std::pair<const char*, Dir> jumps[] = {{"JUMP_2_DOWN", Dir::South},

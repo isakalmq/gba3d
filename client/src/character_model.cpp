@@ -162,7 +162,7 @@ bool CharacterModel::load(const CharacterLook& look, WorldLighting& lighting, co
     mount_ = nullptr;
     wheels_[0] = wheels_[1] = nullptr;
     if (!mount_name.empty()) mount(mount_name);
-    if (mount_) lighting.shade(mount_);
+    if (mount_) lighting.shade(mount_, false, true);
     return true;
 }
 
