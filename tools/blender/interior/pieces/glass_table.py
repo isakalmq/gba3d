@@ -30,10 +30,13 @@ W, D, H = 1.75, 1.6, 0.5
 slab = kit.extrude("glass", kit.rounded_rect(W, D, 0.25, segments=6), 0.08, plane="XY", loc=(0, 0, H - 0.08), mat=edge)
 kit.add_bevel(slab, 0.02, segments=2)
 kit.set_material(slab, glass, kit.faces_where(slab, lambda c, n: n.z > 0.9))
-frame = kit.extrude("frame", kit.rounded_rect(W - 0.3, D - 0.3, 0.15, segments=4), 0.05, plane="XY", loc=(0, 0, H - 0.13), mat=metal)
+frame = kit.extrude(
+    "frame", kit.rounded_rect(W - 0.3, D - 0.3, 0.15, segments=4), 0.05, plane="XY", loc=(0, 0, H - 0.13), mat=metal
+)
 parts = [slab, frame]
 # the sprite's two white glints, as thin bright strips across a corner of the glass
 from mathutils import Matrix  # noqa: E402
+
 for i, (off, w) in enumerate(((0.35, 0.05), (0.5, 0.025))):
     g = kit.box("glint", (0.55, w, 0.004), mat=glint)
     g.data.transform(Matrix.Rotation(0.8, 4, "Z"))
@@ -42,7 +45,20 @@ for i, (off, w) in enumerate(((0.35, 0.05), (0.5, 0.025))):
     parts.append(g)
 for sx in (-1, 1):
     for sy in (-1, 1):
-        parts.append(kit.cylinder(f"leg{sx}{sy}", 0.04, H - 0.13, (sx * (W / 2 - 0.25), sy * (D / 2 - 0.25), (H - 0.13) / 2), metal, segments=10))
-        parts.append(kit.cylinder(f"foot{sx}{sy}", 0.07, 0.04, (sx * (W / 2 - 0.25), sy * (D / 2 - 0.25), 0.02), feet, segments=12))
+        parts.append(
+            kit.cylinder(
+                f"leg{sx}{sy}",
+                0.04,
+                H - 0.13,
+                (sx * (W / 2 - 0.25), sy * (D / 2 - 0.25), (H - 0.13) / 2),
+                metal,
+                segments=10,
+            )
+        )
+        parts.append(
+            kit.cylinder(
+                f"foot{sx}{sy}", 0.07, 0.04, (sx * (W / 2 - 0.25), sy * (D / 2 - 0.25), 0.02), feet, segments=12
+            )
+        )
 ob = kit.join(parts, "glass_table")
 kit.export([ob], "glass_table", OUT, BLEND)

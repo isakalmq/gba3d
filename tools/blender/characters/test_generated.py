@@ -30,7 +30,7 @@ class CharacterAssets(unittest.TestCase):
         # animation export can still look fine when rendered in the rest pose.
         clips = {a["name"] for a in data["animations"] if a["channels"]}
         self.assertEqual(clips, {"Idle", "Walk", "Run", "Jump", "SitDown"})
-        body, = (n for n in data["nodes"] if "mesh" in n)
+        (body,) = (n for n in data["nodes"] if "mesh" in n)
         joints = {data["nodes"][i]["name"] for i in data["skins"][body["skin"]]["joints"]}
         self.assertTrue({"Head", "Hips", "Foot.L", "Foot.R"} <= joints)
         for part in data["meshes"][body["mesh"]]["primitives"]:
@@ -51,7 +51,7 @@ class CharacterAssets(unittest.TestCase):
         # The textured face must receive the same exposure as the skin around it.
         body = next(n for n in data["nodes"] if "mesh" in n)
         exposure = body["extras"]["game_exposure"]
-        self.assertEqual(materials["Face"]["baseColorFactor"], [exposure]*3 + [1])
+        self.assertEqual(materials["Face"]["baseColorFactor"], [exposure] * 3 + [1])
         tex = materials["Face"]["baseColorTexture"]["index"]
         self.assertIn("bufferView", data["images"][data["textures"][tex]["source"]])
 

@@ -2,6 +2,7 @@
 Append -- --variant petalburg_house_wide for Wally's 5x4 house. The origin is at
 (width / 2, 2.5) from the top left of either footprint, front facing -Y.
 """
+
 import math
 import sys
 from pathlib import Path
@@ -17,12 +18,20 @@ door_x = -0.5 + extension
 windows = (0.54,) if width == 4 else (-1.04, 1.04)
 kit.reset()
 palette = {
-    "slate": "#43435e", "stone": "#88859a", "gold": "#deb361", "sun": "#f8d98b",
-    "oak": "#ad7145", "door": "#cf4452", "glass": "#a0c9ee", "sky": "#70ade0",
-    "clay": "#ad3449", "coral": "#cf4357", "cap": "#f38a63", "brass": "#ffe294",
+    "slate": "#43435e",
+    "stone": "#88859a",
+    "gold": "#deb361",
+    "sun": "#f8d98b",
+    "oak": "#ad7145",
+    "door": "#cf4452",
+    "glass": "#a0c9ee",
+    "sky": "#70ade0",
+    "clay": "#ad3449",
+    "coral": "#cf4357",
+    "cap": "#f38a63",
+    "brass": "#ffe294",
 }
-mat = {n: kit.material(n, base=c, rough=0.25 if n in ("brass", "glass", "sky") else 0.78)
-       for n, c in palette.items()}
+mat = {n: kit.material(n, base=c, rough=0.25 if n in ("brass", "glass", "sky") else 0.78) for n, c in palette.items()}
 parts = []
 
 
@@ -49,14 +58,24 @@ def end_profile(name, x, width, outline, colour, segments=2):
 
 box("foundation", "slate", (0, centre, 0.07), (width - 0.14, 2.56, 0.14))
 front, back = -1.43, 1.03
-end_profile("shell", 0, width - 0.29, [(front, 0.12), (back, 0.12), (back, underside(back)),
-                                (centre, underside(centre)), (front, underside(front))], "oak")
+end_profile(
+    "shell",
+    0,
+    width - 0.29,
+    [(front, 0.12), (back, 0.12), (back, underside(back)), (centre, underside(centre)), (front, underside(front))],
+    "oak",
+)
 for side in (-1, 1):
     for i in range(8):
         a = front + i * (back - front) / 8 + 0.009
         b = front + (i + 1) * (back - front) / 8 - 0.009
-        end_profile("side board", side * (1.885 + extension), 0.083,
-                    [(a, 0.12), (b, 0.12), (b, underside(b)), (a, underside(a))], "gold")
+        end_profile(
+            "side board",
+            side * (1.885 + extension),
+            0.083,
+            [(a, 0.12), (b, 0.12), (b, underside(b)), (a, underside(a))],
+            "gold",
+        )
     for x in (1.24, 1.61):
         box("front board", "gold", (side * (x + extension), -1.466, 1.38), (0.35, 0.09, 2.52), 0.018)
     box("corner", "slate", (side * (1.855 + extension), -1.466, 1.38), (0.116, 0.09, 2.52))
@@ -64,6 +83,7 @@ for side in (-1, 1):
 back_boards = width * 3 - 1
 for i in range(back_boards):
     box("back board", "gold", ((i - (back_boards - 1) / 2) * 0.34, 1.06, 1.38), (0.322, 0.08, 2.52), segments=1)
+
 
 # Thin inlays within the front boards' depth.
 def inset(name, colour, x, z, w, h, layer):
@@ -95,23 +115,35 @@ for x in windows:
 # One six-sided cross-section closes the ridge without intersecting fascia ends.
 lip = 0.1 / math.cos(pitch)
 a, b = centre - run, centre + run
-end_profile("deck", 0, width + 0.08, [(a, eave - lip), (centre, ridge - lip), (b, eave - lip),
-                              (b, eave + lip), (centre, ridge + lip), (a, eave + lip)], "slate")
+end_profile(
+    "deck",
+    0,
+    width + 0.08,
+    [(a, eave - lip), (centre, ridge - lip), (b, eave - lip), (b, eave + lip), (centre, ridge + lip), (a, eave + lip)],
+    "slate",
+)
 for side in (-1, 1):
     angle = -side * pitch
 
     def shingle(name, colour, x, distance, outline, thickness):
         y = centre + side * distance * math.cos(pitch) - 0.095 * math.sin(angle)
         z = ridge - distance * math.sin(pitch) + 0.095 * math.cos(angle)
-        ob = kit.extrude(name, outline, thickness, plane="XY", loc=(x, y, z),
-                         mat=mat[colour], bevel=0.012, segments=1)
+        ob = kit.extrude(name, outline, thickness, plane="XY", loc=(x, y, z), mat=mat[colour], bevel=0.012, segments=1)
         ob.rotation_euler.x = angle
         parts.append(ob)
 
     step = (length - 0.08) / 3
     w, h, cut = 0.237, step / 2 - 0.012, 0.113
-    tile = [(-w + cut, -h), (w - cut, -h), (w, -h + cut), (w, h - cut),
-            (w - cut, h), (-w + cut, h), (-w, h - cut), (-w, -h + cut)]
+    tile = [
+        (-w + cut, -h),
+        (w - cut, -h),
+        (w, -h + cut),
+        (w, h - cut),
+        (w - cut, h),
+        (-w + cut, h),
+        (-w, h - cut),
+        (-w, -h + cut),
+    ]
     for row in range(3):
         for col in range(width * 2):
             shingle("tile", "coral", (col + 0.5 - width) * 0.5, 0.04 + (row + 0.5) * step, tile, 0.065)
@@ -121,8 +153,9 @@ for side in (-1, 1):
             shingle("diamond", "clay", col * 0.5, 0.04 + row * step, diamond, 0.09)
 
 # Only the upper arch of each cap is exposed. Its flat base stays above the deck joint.
-arch = [(centre + 0.19 * math.cos(i * math.pi / 12),
-         ridge + 0.069 + 0.17 * math.sin(i * math.pi / 12)) for i in range(13)]
+arch = [
+    (centre + 0.19 * math.cos(i * math.pi / 12), ridge + 0.069 + 0.17 * math.sin(i * math.pi / 12)) for i in range(13)
+]
 for i in range(width * 2):
     end_profile("ridge cap", (i + 0.5 - width) * 0.5, 0.492, arch, "cap", segments=1)
 

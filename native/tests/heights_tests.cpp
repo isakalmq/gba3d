@@ -40,280 +40,330 @@ const char* Cross = R"({"game_code": "TEST",
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("Island Cave keeps its water corners, dry ridge and walkable entrance separate") {
+        const auto& h = shipped();
+        const auto* m = h.map("ROUTE105");
+        REQUIRE(m);
+        for (auto [x, y] : {std::pair{8, 17}, {10, 17}, {7, 18}, {11, 18}}) {
+            auto corner = h.coastal_at("ROUTE105", x, y);
+            REQUIRE(corner);
+            CHECK(corner->wet);
+            CHECK(corner->base == m->at(7, 17));
+        }
+        for (int x = 8; x <= 10; ++x) {
+            auto ridge = h.coastal_at("ROUTE105", x, 18);
+            REQUIRE(ridge);
+            CHECK_FALSE(ridge->wet);
+            CHECK(m->at(x, 18) > ridge->base);
+        }
+        CHECK_FALSE(h.coastal_at("ROUTE105", 9, 20));  // entrance
+        CHECK_FALSE(h.coastal_at("ROUTE105", 9, 21));  // sand
+        CHECK_FALSE(h.coastal_at("ROUTE105", 7, 17));  // open sea
+        CHECK_FALSE(h.coastal_at("ROUTE105", 5, 15));  // isolated boulder
+    }
 
-TEST_CASE("heights are read across each connection") {
-    Heights h = Heights::parse(Cross);
-    CHECK(h.at("MID", 0, 0) == 0);
-    CHECK(h.at("MID", 2, 1) == 5);
+    TEST_CASE("cliff feet take their material from the facing water edge") {
+        const auto& h = shipped();
+        auto material = [&](const char* map, int x, int y) {
+            return h.ground_classes.at(h.ground_class_at(map, x, y).value()).name;
+        };
+        // Open ocean beside Devon, including where grass gives way to paving above.
+        for (int y : {9, 12, 16}) {
+            REQUIRE(h.coastal_at("RUSTBORO_CITY", 5, y));
+            CHECK(material("RUSTBORO_CITY", 10, 2 * y) == "rock");
+            CHECK(material("RUSTBORO_CITY", 11, 2 * y) == "rock");
+        }
+        // The narrow beach runs down the outer half of each side of Island Cave.
+        for (int qy = 38; qy < 42; ++qy) {
+            CHECK(material("ROUTE105", 14, qy) == "sand");
+            CHECK(material("ROUTE105", 15, qy) == "rock");
+            CHECK(material("ROUTE105", 22, qy) == "rock");
+            CHECK(material("ROUTE105", 23, qy) == "sand");
+        }
+        CHECK(material("ROUTE105", 18, 34) == "rock");
+        CHECK(material("ROUTE105", 18, 42) == "sand");
+        CHECK((h.rock_at("ROUTE105", 5, 15) & RockInSea) != 0);
+        CHECK(material("ROUTE105", 10, 30) == "rock");
+    }
+
+    TEST_CASE("heights are read across each connection") {
+        Heights h = Heights::parse(Cross);
+        CHECK(h.at("MID", 0, 0) == 0);
+        CHECK(h.at("MID", 2, 1) == 5);
     // NORTH starts one tile in: its bottom row lies above MID's x 1 and 2
-    CHECK(h.at("MID", 1, -1) == 12);   // c
-    CHECK(h.at("MID", 2, -2) == 11);   // b
-    CHECK(h.at("MID", 0, -1) == std::nullopt);
+        CHECK(h.at("MID", 1, -1) == 12);   // c
+        CHECK(h.at("MID", 2, -2) == 11);   // b
+        CHECK(h.at("MID", 0, -1) == std::nullopt);
     // SOUTH starts one tile before MID: MID's x 0 is SOUTH's x 1
-    CHECK(h.at("MID", 0, 2) == 37);    // B
-    CHECK(h.at("MID", 2, 2) == 39);    // D
-    CHECK(h.at("MID", 1, 3) == std::nullopt);
+        CHECK(h.at("MID", 0, 2) == 37);    // B
+        CHECK(h.at("MID", 2, 2) == 39);    // D
+        CHECK(h.at("MID", 1, 3) == std::nullopt);
     // WEST has a scale of its own, 3 half-steps above MID's
-    CHECK(h.at("MID", -1, 1) == 9 - 3);
-    CHECK(h.at("MID", -2, 0) == 6 - 3);
-    CHECK(h.at("WEST", 0, 0) == 6);
+        CHECK(h.at("MID", -1, 1) == 9 - 3);
+        CHECK(h.at("MID", -2, 0) == 6 - 3);
+        CHECK(h.at("WEST", 0, 0) == 6);
     // and FAR, two maps on, in WEST's scale and then MID's
-    CHECK(h.at("MID", -3, 0) == 33 + 2 - 3);   // x
-    CHECK(h.at("MID", -3, 1) == 34 + 2 - 3);   // y
-    CHECK(h.at("MID", -4, 0) == std::nullopt);
-    CHECK(h.at("MID", 3, 1) == 61);    // Z: EAST starts at MID's y 1
-    CHECK(h.at("MID", 3, 0) == std::nullopt);
-    CHECK(h.at("MID", -1, -1) == std::nullopt);   // past two edges
-    CHECK(h.at("NOWHERE", 0, 0) == std::nullopt);
+        CHECK(h.at("MID", -3, 0) == 33 + 2 - 3);   // x
+        CHECK(h.at("MID", -3, 1) == 34 + 2 - 3);   // y
+        CHECK(h.at("MID", -4, 0) == std::nullopt);
+        CHECK(h.at("MID", 3, 1) == 61);    // Z: EAST starts at MID's y 1
+        CHECK(h.at("MID", 3, 0) == std::nullopt);
+        CHECK(h.at("MID", -1, -1) == std::nullopt);   // past two edges
+        CHECK(h.at("NOWHERE", 0, 0) == std::nullopt);
     // styles are found the same way
-    CHECK(h.style_at("MID", 2, 1) == 1);
-    CHECK(h.style_at("MID", 3, 1) == 1);    // EAST's only tile
-    CHECK(h.style_at("MID", 2, -1) == 1);   // NORTH's (1, 1)
-    CHECK(h.style_at("MID", 1, -1) == 0);   // NORTH's (0, 1)
-    CHECK(h.style_at("MID", 3, 0) == std::nullopt);
+        CHECK(h.style_at("MID", 2, 1) == 1);
+        CHECK(h.style_at("MID", 3, 1) == 1);    // EAST's only tile
+        CHECK(h.style_at("MID", 2, -1) == 1);   // NORTH's (1, 1)
+        CHECK(h.style_at("MID", 1, -1) == 0);   // NORTH's (0, 1)
+        CHECK(h.style_at("MID", 3, 0) == std::nullopt);
     // and the rocks in the sea, where two meet: on MID, and none on a map without rocks or
     // past every map
-    CHECK(h.rock_at("MID", 1, 0) == (RockInSea | RockEdgeE));
-    CHECK(h.rock_at("MID", 2, 0) == (RockInSea | RockEdgeW));
-    CHECK(h.rock_at("MID", 0, 0) == 0);
-    CHECK_FALSE(h.rock_water_at("MID", 0, 0));
-    CHECK(h.rock_water_at("MID", 1, 0) == 0);
-    CHECK(h.rock_water_at("WEST", 0, 0) == 1);
-    CHECK(h.rock_water_at("MID", -2, 0) == -2);
-    CHECK(h.rock_at("MID", 2, -1) == 0);
-    CHECK(h.rock_at("MID", 3, 0) == 0);
-    REQUIRE(h.ground_at("MID", 2, 1));
-    CHECK(h.ground_at("MID", 2, 1)->r == 1.f);
-    CHECK(h.ground_at("MID", 2, 1)->g == doctest::Approx(0.5f).epsilon(0.01));
-    CHECK(h.ground_at("MID", 0, 0)->r == 0.f);
-    REQUIRE(h.styles.size() == 2);
-    CHECK(h.styles[0].top.r == 1.f);
-    CHECK(h.styles[0].face.b == 1.f);
-    CHECK(h.styles[1].shape == TerrainStyle::Shape::Strata);
-    CHECK(h.styles[1].bands == 3);
-}
+        CHECK(h.rock_at("MID", 1, 0) == (RockInSea | RockEdgeE));
+        CHECK(h.rock_at("MID", 2, 0) == (RockInSea | RockEdgeW));
+        CHECK(h.rock_at("MID", 0, 0) == 0);
+        CHECK_FALSE(h.rock_water_at("MID", 0, 0));
+        CHECK(h.rock_water_at("MID", 1, 0) == 0);
+        CHECK(h.rock_water_at("WEST", 0, 0) == 1);
+        CHECK(h.rock_water_at("MID", -2, 0) == -2);
+        CHECK(h.rock_at("MID", 2, -1) == 0);
+        CHECK(h.rock_at("MID", 3, 0) == 0);
+        REQUIRE(h.ground_at("MID", 2, 1));
+        CHECK(h.ground_at("MID", 2, 1)->r == 1.f);
+        CHECK(h.ground_at("MID", 2, 1)->g == doctest::Approx(0.5f).epsilon(0.01));
+        CHECK(h.ground_at("MID", 0, 0)->r == 0.f);
+        REQUIRE(h.styles.size() == 2);
+        CHECK(h.styles[0].top.r == 1.f);
+        CHECK(h.styles[0].face.b == 1.f);
+        CHECK(h.styles[1].shape == TerrainStyle::Shape::Strata);
+        CHECK(h.styles[1].bands == 3);
+    }
 
-TEST_CASE("ground classes are read per quarter tile, across connections too") {
-    Heights h = Heights::parse(Cross);
-    REQUIRE(h.ground_classes.size() == 2);
-    CHECK(h.ground_classes[1].name == "sand");
-    CHECK(h.ground_classes[1].colour.g == 1.f);
-    CHECK(h.ground_class_at("MID", 4, 0) == 1);   // tile (2, 0)'s north-west quarter
-    CHECK(h.ground_class_at("MID", 3, 0) == 0);
-    CHECK(h.ground_class_at("MID", 1, 3) == 1);   // tile (0, 1)'s south-east quarter
-    CHECK(h.ground_class_at("MID", 2, 2) == 0);
+    TEST_CASE("ground classes are read per quarter tile, across connections too") {
+        Heights h = Heights::parse(Cross);
+        REQUIRE(h.ground_classes.size() == 2);
+        CHECK(h.ground_classes[1].name == "sand");
+        CHECK(h.ground_classes[1].colour.g == 1.f);
+        CHECK(h.ground_class_at("MID", 4, 0) == 1);   // tile (2, 0)'s north-west quarter
+        CHECK(h.ground_class_at("MID", 3, 0) == 0);
+        CHECK(h.ground_class_at("MID", 1, 3) == 1);   // tile (0, 1)'s south-east quarter
+        CHECK(h.ground_class_at("MID", 2, 2) == 0);
     // WEST's quarters, west of MID: quarter -1 is WEST's last (3), -4 its first
-    CHECK(h.ground_class_at("MID", -1, 0) == 1);
-    CHECK(h.ground_class_at("MID", -3, 1) == 0);
-    CHECK(h.ground_class_at("MID", -1, 2) == 0);
-    CHECK(h.ground_class_at("MID", 2, -1) == std::nullopt);   // NORTH has no ground classes
-    CHECK(h.ground_class_at("MID", 0, -1) == std::nullopt);   // no map there
-}
+        CHECK(h.ground_class_at("MID", -1, 0) == 1);
+        CHECK(h.ground_class_at("MID", -3, 1) == 0);
+        CHECK(h.ground_class_at("MID", -1, 2) == 0);
+        CHECK(h.ground_class_at("MID", 2, -1) == std::nullopt);   // NORTH has no ground classes
+        CHECK(h.ground_class_at("MID", 0, -1) == std::nullopt);   // no map there
+    }
 
-TEST_CASE("unknown ground is filled from the ground around it") {
-    std::vector<GroundClass> classes = {{"sand", {}}, {"grass", {}}, {"water", {}, true}, {"none", {}, false, true}};
-    constexpr int S = 0, G = 1, W = 2, N = 3, U = -1;
-    SUBCASE("each cell takes its neighbours' commonest class, ring by ring") {
+    TEST_CASE("unknown ground is filled from the ground around it") {
+        std::vector<GroundClass> classes = {
+            {"sand", {}}, {"grass", {}}, {"water", {}, true}, {"none", {}, false, true}};
+        constexpr int S = 0, G = 1, W = 2, N = 3, U = -1;
+        SUBCASE("each cell takes its neighbours' commonest class, ring by ring") {
         // 5 x 2: grass on the left, sand on the right, unknown between them
-        std::vector<int> cells = {G, U, U, U, S,
-                                  G, G, U, U, S};
-        fill_ground(cells, 5, 2, classes);
+            std::vector<int> cells = {G, U, U, U, S, G, G, U, U, S};
+            fill_ground(cells, 5, 2, classes);
         // ring 1: (1, 0) grass (two grass votes), (2, 1) grass, (3, 0) and (3, 1) sand;
         // ring 2: (2, 0) has grass below and on the left, sand on the right
-        CHECK(cells == std::vector<int>{G, G, G, S, S,
-                                        G, G, G, S, S});
-    }
-    SUBCASE("ties go to the class whose name sorts first") {
-        std::vector<int> cells = {S, U, G};
-        fill_ground(cells, 3, 1, classes);
-        CHECK(cells[1] == G);   // "grass" < "sand"
-    }
-    SUBCASE("water fills only what the rest can't reach, and unknown classes are no ground") {
+            CHECK(cells == std::vector<int>{G, G, G, S, S, G, G, G, S, S});
+        }
+        SUBCASE("a plateau cannot fill the bank or an isolated intermediate level") {
+            std::vector<int> cells = {W, U, U, U, G};
+            fill_ground(cells, 5, 1, classes, {0, 0, 1, 2, 2});
+            CHECK(cells == std::vector<int>{W, W, U, G, G});
+        }
+        SUBCASE("ties go to the class whose name sorts first") {
+            std::vector<int> cells = {S, U, G};
+            fill_ground(cells, 3, 1, classes);
+            CHECK(cells[1] == G);   // "grass" < "sand"
+        }
+        SUBCASE("water fills only what the rest can't reach, and unknown classes are no ground") {
         // a tree by a pond stands on the grass: the gap next to the water takes the grass
-        std::vector<int> cells = {W, U, U, G,
-                                  W, N, N, N};
-        fill_ground(cells, 4, 2, classes);
-        CHECK(cells == std::vector<int>{W, G, G, G,
-                                        W, G, G, G});
-        std::vector<int> pond = {W, U};
-        fill_ground(pond, 2, 1, classes);
-        CHECK(pond[1] == W);
+            std::vector<int> cells = {W, U, U, G, W, N, N, N};
+            fill_ground(cells, 4, 2, classes);
+            CHECK(cells == std::vector<int>{W, G, G, G, W, G, G, G});
+            std::vector<int> pond = {W, U};
+            fill_ground(pond, 2, 1, classes);
+            CHECK(pond[1] == W);
+        }
+        SUBCASE("with nothing known, nothing is filled") {
+            std::vector<int> cells = {U, N};
+            fill_ground(cells, 2, 1, classes);
+            CHECK(cells == std::vector<int>{U, U});
+        }
     }
-    SUBCASE("with nothing known, nothing is filled") {
-        std::vector<int> cells = {U, N};
-        fill_ground(cells, 2, 1, classes);
-        CHECK(cells == std::vector<int>{U, U});
-    }
-}
 
-TEST_CASE("Route 105 keeps the interior ridge above the surrounding shelf and sea") {
-    const auto* m = shipped().map("ROUTE105");
-    REQUIRE(m);
-    // General 073 and 075 face outwards inside 17A and 17C at y=30.
-    CHECK(m->at(32, 30) == m->at(31, 30) + 2);
-    CHECK(m->at(31, 30) == m->at(30, 30) + 2);
-    CHECK(shipped().rock_water_at("ROUTE105", 32, 30) == m->at(30, 30));
-    CHECK(shipped().rock_water_at("ROUTE105", 31, 30) == m->at(30, 30));
-}
-
-TEST_CASE("a third tier rises across the Route 124 to Route 126 connection") {
-    const auto& h = shipped();
-    // The upper outline continues south across the connection at x=75.
-    auto sea = h.rock_water_at("ROUTE124", 75, 79);
-    REQUIRE(sea);
-    CHECK(h.at("ROUTE124", 75, 79) == *sea + 4);
-    CHECK(h.at("ROUTE124", 75, 80) == *sea + 6);
-    CHECK(h.rock_water_at("ROUTE124", 75, 80) == sea);
-    CHECK((h.rock_at("ROUTE124", 75, 79) & RockEdgeS) == 0);
-    CHECK((h.rock_at("ROUTE126", 75, 0) & RockEdgeN) == 0);
-}
-
-TEST_CASE("a sea rock requires a matching water plane below its surface") {
-    std::string input = Cross;
-    auto key = input.find("rock_water_rows");
-    REQUIRE(key != std::string::npos);
-    SUBCASE("missing levels") { input.replace(key, 1, "x"); }
-    SUBCASE("submerged rock") { input.replace(input.find("000", key), 3, "010"); }
-    CHECK_THROWS(Heights::parse(input));
-}
-
-TEST_CASE("adjoining sea rock shelves share a waterline even across cuts and map connections") {
-    const auto& h = shipped();
-    for (const auto& [name, m] : h.maps) {
-        if (m.rocks.empty()) continue;
-        for (int y = 0; y < m.height; ++y)
-            for (int x = 0; x < m.width; ++x) {
-                if (!m.rock(x, y)) continue;
-                auto water = h.rock_water_at(name, x, y);
-                REQUIRE(water);
-                CHECK(*water < m.at(x, y));
-                for (auto [dx, dy] : {std::pair{0, 1}, {1, 0}}) {
-                    int neighbour = h.rock_at(name, x + dx, y + dy);
-                    if (!neighbour) continue;
-                    INFO(name << " " << x << "," << y);
-                    CHECK(h.rock_water_at(name, x + dx, y + dy) == water);
-                }
-            }
-    }
-}
-
-TEST_CASE("grey sea rocks rest on one water plane across all four quarters") {
-    for (auto [name, x, y] : {std::tuple{"SLATEPORT_CITY", 3, 57}, {"SLATEPORT_CITY", 37, 57},
-                              {"BATTLE_FRONTIER_OUTSIDE_WEST", 0, 4}, {"SAFARI_ZONE_SOUTHEAST", 32, 5},
-                              {"BATTLE_FRONTIER_OUTSIDE_EAST", 66, 0}}) {
-        INFO(name << " " << x << "," << y);
-        const auto* m = shipped().map(name);
+    TEST_CASE("Route 105 keeps the interior ridge above the surrounding shelf and sea") {
+        const auto* m = shipped().map("ROUTE105");
         REQUIRE(m);
-        for (int j : {0, 1})
-            for (int i : {0, 1}) CHECK(m->at(x + i, y + j) == m->at(x, y));
+    // General 073 and 075 face outwards inside 17A and 17C at y=30.
+        CHECK(m->at(32, 30) == m->at(31, 30) + 2);
+        CHECK(m->at(31, 30) == m->at(30, 30) + 2);
+        CHECK(shipped().rock_water_at("ROUTE105", 32, 30) == m->at(30, 30));
+        CHECK(shipped().rock_water_at("ROUTE105", 31, 30) == m->at(30, 30));
     }
-}
 
-TEST_CASE("the shipped heights cover the outdoor maps") {
-    const Heights& h = shipped();
-    CHECK(h.game_code == bpee().game_code);
-    std::set<std::string> names;
-    for (auto& [id, name] : bpee().maps) names.insert(name);
-    for (auto& [name, m] : h.maps) {
-        INFO(name);
-        CHECK(names.contains(name));
-        CHECK(m.heights.size() == static_cast<size_t>(m.width * m.height));
-        for (auto& c : m.connections) CHECK(h.map(c.map) != nullptr);
+    TEST_CASE("a third tier rises across the Route 124 to Route 126 connection") {
+        const auto& h = shipped();
+    // The upper outline continues south across the connection at x=75.
+        auto sea = h.rock_water_at("ROUTE124", 75, 79);
+        REQUIRE(sea);
+        CHECK(h.at("ROUTE124", 75, 79) == *sea + 4);
+        CHECK(h.at("ROUTE124", 75, 80) == *sea + 6);
+        CHECK(h.rock_water_at("ROUTE124", 75, 80) == sea);
+        CHECK((h.rock_at("ROUTE124", 75, 79) & RockEdgeS) == 0);
+        CHECK((h.rock_at("ROUTE126", 75, 0) & RockEdgeN) == 0);
     }
+
+    TEST_CASE("a sea rock requires a matching water plane below its surface") {
+        std::string input = Cross;
+        auto key = input.find("rock_water_rows");
+        REQUIRE(key != std::string::npos);
+        SUBCASE("missing levels") { input.replace(key, 1, "x"); }
+        SUBCASE("submerged rock") { input.replace(input.find("000", key), 3, "010"); }
+        CHECK_THROWS(Heights::parse(input));
+    }
+
+    TEST_CASE("adjoining sea rock shelves share a waterline even across cuts and map connections") {
+        const auto& h = shipped();
+        for (const auto& [name, m] : h.maps) {
+            if (m.rocks.empty()) continue;
+            for (int y = 0; y < m.height; ++y)
+                for (int x = 0; x < m.width; ++x) {
+                    if (!m.rock(x, y)) continue;
+                    auto water = h.rock_water_at(name, x, y);
+                    REQUIRE(water);
+                    CHECK(*water < m.at(x, y));
+                    for (auto [dx, dy] : {std::pair{0, 1}, {1, 0}}) {
+                        int neighbour = h.rock_at(name, x + dx, y + dy);
+                        if (!neighbour) continue;
+                        INFO(name << " " << x << "," << y);
+                        CHECK(h.rock_water_at(name, x + dx, y + dy) == water);
+                    }
+                }
+        }
+    }
+
+    TEST_CASE("grey sea rocks rest on one water plane across all four quarters") {
+        for (auto [name, x, y] : {std::tuple{"SLATEPORT_CITY", 3, 57},
+                                  {"SLATEPORT_CITY", 37, 57},
+                                  {"BATTLE_FRONTIER_OUTSIDE_WEST", 0, 4},
+                                  {"SAFARI_ZONE_SOUTHEAST", 32, 5},
+                                  {"BATTLE_FRONTIER_OUTSIDE_EAST", 66, 0}}) {
+            INFO(name << " " << x << "," << y);
+            const auto* m = shipped().map(name);
+            REQUIRE(m);
+            for (int j : {0, 1})
+                for (int i : {0, 1}) CHECK(m->at(x + i, y + j) == m->at(x, y));
+        }
+    }
+
+    TEST_CASE("the shipped heights cover the outdoor maps") {
+        const Heights& h = shipped();
+        CHECK(h.game_code == bpee().game_code);
+        std::set<std::string> names;
+        for (auto& [id, name] : bpee().maps) names.insert(name);
+        for (auto& [name, m] : h.maps) {
+            INFO(name);
+            CHECK(names.contains(name));
+            CHECK(m.heights.size() == static_cast<size_t>(m.width * m.height));
+            for (auto& c : m.connections) CHECK(h.map(c.map) != nullptr);
+        }
     // sizes from the decomp's data/layouts/layouts.json
-    REQUIRE(h.map("LITTLEROOT_TOWN"));
-    CHECK(h.map("LITTLEROOT_TOWN")->width == 20);
-    CHECK(h.map("LITTLEROOT_TOWN")->height == 20);
-    REQUIRE(h.map("ROUTE101"));
-    CHECK(h.map("ROUTE101")->width == 20);
-    CHECK(h.map("ROUTE101")->height == 20);
-    CHECK(h.map("INSIDE_OF_TRUCK") == nullptr);   // indoors: no heights
-}
-
-TEST_CASE("every shipped map has a ground class for each quarter tile, none of them covered") {
-    const Heights& h = shipped();
-    REQUIRE(!h.ground_classes.empty());
-    for (auto& [name, m] : h.maps) {
-        INFO(name);
-        CHECK(m.ground_classes.size() == static_cast<size_t>(4 * m.width * m.height));
-        for (auto c : m.ground_classes) CHECK(h.ground_classes[c].name != "covered");
+        REQUIRE(h.map("LITTLEROOT_TOWN"));
+        CHECK(h.map("LITTLEROOT_TOWN")->width == 20);
+        CHECK(h.map("LITTLEROOT_TOWN")->height == 20);
+        REQUIRE(h.map("ROUTE101"));
+        CHECK(h.map("ROUTE101")->width == 20);
+        CHECK(h.map("ROUTE101")->height == 20);
+        CHECK(h.map("INSIDE_OF_TRUCK") == nullptr);   // indoors: no heights
     }
+
+    TEST_CASE("every shipped map has a ground class for each quarter tile, none of them covered") {
+        const Heights& h = shipped();
+        REQUIRE(!h.ground_classes.empty());
+        for (auto& [name, m] : h.maps) {
+            INFO(name);
+            CHECK(m.ground_classes.size() == static_cast<size_t>(4 * m.width * m.height));
+            for (auto c : m.ground_classes) CHECK(h.ground_classes[c].name != "covered");
+        }
     // Route 103's trees by its pond, at x 24 and 25 of its bottom rows, stand on grass
     // (data/layouts/Route103: grass under General's trees, the pond from x 26)
-    const MapHeights* r103 = h.map("ROUTE103");
-    REQUIRE(r103);
-    for (int y = r103->height - 6; y < r103->height; y++)
-        for (int x = 48; x < 52; x++) {
-            INFO(x << "," << y);
-            CHECK(h.ground_classes[r103->ground_class(x, 2 * y)].name == "grass");
-        }
-}
+        const MapHeights* r103 = h.map("ROUTE103");
+        REQUIRE(r103);
+        for (int y = r103->height - 6; y < r103->height; y++)
+            for (int x = 48; x < 52; x++) {
+                INFO(x << "," << y);
+                CHECK(h.ground_classes[r103->ground_class(x, 2 * y)].name == "grass");
+            }
+    }
 
-TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
+    TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
     // Littleroot connects only to Route 101 (up); west, east and south its border block,
     // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the
     // town's ground, as the 3D view does, it's grass, not unknown.
-    const Heights& h = shipped();
-    constexpr int Margin = 8, W = 2 * (20 + 2 * Margin), H = 2 * (20 + 2 * Margin);
-    std::vector<int> cells(static_cast<size_t>(W * H));
-    for (int qy = 0; qy < H; qy++)
-        for (int qx = 0; qx < W; qx++)
-            cells[static_cast<size_t>(qy) * W + qx] = h.ground_class_at("LITTLEROOT_TOWN", qx - 2 * Margin, qy - 2 * Margin).value_or(-1);
-    REQUIRE(cells[static_cast<size_t>(2 * Margin) * W] == -1);   // west of the town: no map
-    for (const auto& c : h.ground_classes) {
-        INFO(c.name);
-        CHECK(c.fill_last == (c.name.starts_with("water") || c.name == "seabed"));   // grounds_bpee.json's fill_last
-        CHECK(c.unknown == (c.name == "covered" || c.name == "none"));
-    }
-    fill_ground(cells, W, H, h.ground_classes);
-    for (int qy = 2 * Margin; qy < H; qy++)
-        for (int qx : {0, 2 * Margin - 1, W - 1}) {
-            INFO(qx << "," << qy);
-            REQUIRE(cells[static_cast<size_t>(qy) * W + qx] >= 0);
-            CHECK(h.ground_classes[static_cast<size_t>(cells[static_cast<size_t>(qy) * W + qx])].name == "grass");
+        const Heights& h = shipped();
+        constexpr int Margin = 8, W = 2 * (20 + 2 * Margin), H = 2 * (20 + 2 * Margin);
+        std::vector<int> cells(static_cast<size_t>(W * H));
+        for (int qy = 0; qy < H; qy++)
+            for (int qx = 0; qx < W; qx++)
+                cells[static_cast<size_t>(qy) * W + qx] =
+                    h.ground_class_at("LITTLEROOT_TOWN", qx - 2 * Margin, qy - 2 * Margin).value_or(-1);
+        REQUIRE(cells[static_cast<size_t>(2 * Margin) * W] == -1);   // west of the town: no map
+        for (const auto& c : h.ground_classes) {
+            INFO(c.name);
+            CHECK(c.fill_last == (c.name.starts_with("water") || c.name == "seabed")); // grounds_bpee.json's fill_last
+            CHECK(c.unknown == (c.name == "covered" || c.name == "none"));
         }
-}
-
-TEST_CASE("connections in the shipped heights are the decomp's") {
-    // data/maps/Route103/map.json: Oldale Town below at offset 0, Route 110 to the right at -60
-    const MapHeights* r103 = shipped().map("ROUTE103");
-    REQUIRE(r103);
-    REQUIRE(r103->connections.size() == 2);
-    CHECK(r103->connections[0].direction == Dir::South);
-    CHECK(r103->connections[0].offset == 0);
-    CHECK(r103->connections[0].map == "OLDALE_TOWN");
-    CHECK(r103->connections[1].direction == Dir::East);
-    CHECK(r103->connections[1].offset == -60);
-    CHECK(r103->connections[1].map == "ROUTE110");
-}
-
-TEST_CASE("heights agree across the seam between Route 101 and Littleroot Town") {
-    // Route 101's path runs south into Littleroot Town (Route101/map.json: Littleroot down,
-    // offset 0); both sides are walkable ground at x 10-11, so they stand level, seen from
-    // either map
-    const Heights& h = shipped();
-    for (int x = 10; x <= 11; x++) {
-        INFO("x " << x);
-        auto above = h.at("ROUTE101", x, 19), below = h.at("ROUTE101", x, 20);
-        REQUIRE(above);
-        REQUIRE(below);
-        CHECK(*above == *below);
-        CHECK(*h.at("LITTLEROOT_TOWN", x, -1) == *h.at("LITTLEROOT_TOWN", x, 0));
+        fill_ground(cells, W, H, h.ground_classes);
+        for (int qy = 2 * Margin; qy < H; qy++)
+            for (int qx : {0, 2 * Margin - 1, W - 1}) {
+                INFO(qx << "," << qy);
+                REQUIRE(cells[static_cast<size_t>(qy) * W + qx] >= 0);
+                CHECK(h.ground_classes[static_cast<size_t>(cells[static_cast<size_t>(qy) * W + qx])].name == "grass");
+            }
     }
-}
 
-TEST_CASE("a connection's shift is the other way's, negated") {
-    // each map has its own scale; a pair of neighbours agrees on how far apart they are
-    for (const auto& [name, m] : shipped().maps)
-        for (const auto& c : m.connections) {
-            const MapHeights* o = shipped().map(c.map);
-            REQUIRE(o);
-            for (const auto& back : o->connections)
-                if (back.map == name) {
-                    INFO(name << " <-> " << c.map);
-                    CHECK(back.shift == -c.shift);
-                }
+    TEST_CASE("connections in the shipped heights are the decomp's") {
+        // data/maps/Route103/map.json: Oldale Town below at offset 0, Route 110 to the right at -60
+        const MapHeights* r103 = shipped().map("ROUTE103");
+        REQUIRE(r103);
+        REQUIRE(r103->connections.size() == 2);
+        CHECK(r103->connections[0].direction == Dir::South);
+        CHECK(r103->connections[0].offset == 0);
+        CHECK(r103->connections[0].map == "OLDALE_TOWN");
+        CHECK(r103->connections[1].direction == Dir::East);
+        CHECK(r103->connections[1].offset == -60);
+        CHECK(r103->connections[1].map == "ROUTE110");
+    }
+
+    TEST_CASE("heights agree across the seam between Route 101 and Littleroot Town") {
+        // Route 101's path runs south into Littleroot Town (Route101/map.json: Littleroot down,
+        // offset 0); both sides are walkable ground at x 10-11, so they stand level, seen from
+        // either map
+        const Heights& h = shipped();
+        for (int x = 10; x <= 11; x++) {
+            INFO("x " << x);
+            auto above = h.at("ROUTE101", x, 19), below = h.at("ROUTE101", x, 20);
+            REQUIRE(above);
+            REQUIRE(below);
+            CHECK(*above == *below);
+            CHECK(*h.at("LITTLEROOT_TOWN", x, -1) == *h.at("LITTLEROOT_TOWN", x, 0));
         }
-}
+    }
 
-}  // TEST_SUITE
+    TEST_CASE("a connection's shift is the other way's, negated") {
+        // each map has its own scale; a pair of neighbours agrees on how far apart they are
+        for (const auto& [name, m] : shipped().maps)
+            for (const auto& c : m.connections) {
+                const MapHeights* o = shipped().map(c.map);
+                REQUIRE(o);
+                for (const auto& back : o->connections)
+                    if (back.map == name) {
+                        INFO(name << " <-> " << c.map);
+                        CHECK(back.shift == -c.shift);
+                    }
+            }
+    }
+
+} // TEST_SUITE

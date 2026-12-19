@@ -294,7 +294,9 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
 - `covered` means something stands on the ground. Covered quarters, blocked tiles (trees,
   buildings, fences, rock), cliffs (tiles with a cliff role) and unknown quarters take
   the ground around them (`grounds.resolve`): in rings outward from the known quarters,
-  each the commonest class among its neighbours. Water (`fill_last`) only fills what land
+  each the commonest class among its neighbours at the same solved elevation.
+  The same restriction applies when the view fills its border and carries land onto
+  shoreline water. Isolated cliff faces without a ground sample use stone. Water (`fill_last`) only fills what land
   can't reach, so a tree by a pond stands on the grass behind it.
 
 The export writes each map's resolved classes in `ground_class_rows` (a digit per
@@ -322,6 +324,16 @@ no Godot in it) each time the view rebuilds the map:
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
   its rock, and a mountain of many blocked tiles becomes one hill.
+- coastal rock keeps the shared cliff surface across wet and dry tiles. The exporter
+  joins blocked faces, lips, corners and rock tops where their height roles connect.
+  It samples open water on the outward sides. When these agree on a water level,
+  `coastal_rows` stores `1 + 2 * level + wet` in local half-steps (zero means no
+  coastal layer). The wet bit marks rock over water, with a traced waterline.
+  The facing edge of each water metatile determines the material at the dry foot.
+  The `sand_edges` table in `grounds_bpee.json` lists the sides that show a strip of
+  sand in the artwork. Only the matching quarters of the cliff carry sand. The
+  shoreline spreads those quarters into the water and leaves the other sides steep.
+  This keeps Island Cave's narrow beach and draws stone down to the sea in Rustboro.
 - the export marks sea rock in `rock_rows` with flag 16 and edges between
   distinct formations with north/east/south/west flags 1/2/4/8. The paired
   `rock_water_rows` give the water plane in each map's local half-steps. The
@@ -371,7 +383,10 @@ ash hills and other tilesets without roles come out flat.
 - **pret's decomp** (`decomp.py`): layouts, the maps using them and each tileset's
   metatile attributes, read from a pokeemerald checkout. Tilesets are named by symbol.
   Good for working on roles without a ROM.
-- **A ROM** (`tools/mapviewer/rom.py`): the same maps read from the ROM. Tilesets are
+- **A ROM** (`tools/mapviewer/rom.py`): the same maps read from the ROM by the bridge's
+  own `GridReader`, through `gba3d-data` (`native/tools`, built by `make data-tool`;
+  `tools/mapviewer/bridge.py` runs it). Ground classes are filled in by the bridge's
+  `fill_ground` the same way, so the 3D view and the tools can't disagree. Tilesets are
   named by the `tilesets` section of `native/data/bpee.json` (every `gTileset_*`, written
   by `tools/gen_emerald_data.py`); a tileset it doesn't name is keyed by address
   (`0x0833ABCD`).
@@ -429,25 +444,12 @@ it). Each map page then has:
   zooms to it.
 - the role, its source and the height under the cursor.
 
-## First results
-
-`tilesets.gTileset_Fallarbor` has the five cliff metatiles of Route 114's north end
-(0x268-0x26A south face rows, 0x270 and 0x278 side faces). With them and the behavior
-defaults, the terraces, the waterfall (three rows, three steps) and the lake above it
-come out right. The bends that are left point at:
-
-- **Double-width side faces.** West of the upper lake the side face is two columns of
-  0x270, which is two steps (see the decisions above), but the south faces around it
-  allow one. Some of those tiles still need other roles (corners, most likely).
-- **Diagonal staircases** with metatiles that have no role yet (0x303, 0x314, 0x31C,
-  0x2ED…).
-
 ## Next
 
 1. Fill in the cliff roles of `gTileset_General` and the secondary tilesets, a route at
    a time, until the bends left are real contradictions.
-2. Model the drops: cliff faces, side faces and corners from their metatiles instead
-   of plain boxes, and ledge pieces that drop half a step (or a full one).
+2. Ledge pieces that follow the ground when it isn't level on both sides (cliffs, faces
+   and corners are already shaped by the terrain mesh).
 3. Close the loops of maps whose heights don't add up, by fixing roles where a seam
    bends, or by solving the overworld as one program with a faster solver (min-cost
    flow).

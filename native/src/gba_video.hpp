@@ -32,7 +32,7 @@ constexpr int bg_hofs(int bg) { return BG0HOFS + 4 * bg; }
 constexpr int bg_vofs(int bg) { return BG0VOFS + 4 * bg; }
 
 struct Rgb {
-    uint8_t r, g, b;
+    uint8_t r = 0, g = 0, b = 0;
 };
 /// A 15-bit BGR colour as 8-bit R, G, B.
 constexpr Rgb rgb(int c) {
@@ -50,9 +50,9 @@ struct ScreenFade {
 
 /// A write the game's HBlank interrupt makes after `line` is drawn (for the next line).
 struct HBlankWrite {
-    int line;
-    int reg;
-    uint16_t value;
+    int line = 0;
+    int reg = 0;
+    uint16_t value = 0;
 };
 
 /// The video registers as each of the 160 lines was drawn. The values in I/O memory after a

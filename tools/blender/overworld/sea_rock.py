@@ -5,7 +5,7 @@
 #
 #   blender -b --factory-startup -P tools/blender/overworld/sea_rock.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/overworld/sea_rock.glb. World3D draws every rock as one MultiMesh of
+# writes godot/assets/overworld/sea_rock.glb. WorldView3D draws every rock as one MultiMesh of
 # the GLB's first mesh, so this is ONE mesh object: five materials (rock, its lit top, its
 # wet foot, the foam round it, the darker water round it), each a surface.
 #
@@ -17,7 +17,7 @@
 #
 # Here: a chiselled boulder, a ball flattened by plane cuts into facets (a flat-ish top, as
 # the sprite's lit top), with two smaller lumps leaning on it low down, so the seams between
-# them are the fissures. It is cut off under the water (World3D's water is opaque). The faces
+# them are the fissures. It is cut off under the water (WorldView3D's water is opaque). The faces
 # that look up are the pale top, the band just above the water is dark and wet. Dashes of
 # foam ring the waterline, and a see-through dark blue disc, fading out at its ragged edge,
 # lies on the water round it.
@@ -25,7 +25,7 @@
 # Size: 0.95 across at the waterline (the sprite's 15 px), 0.55 above the water (the player's
 # knee), the dark water 1.75 across, inside the 2x2 block.
 # Origin: where the block's four tiles meet, at the water's surface. Looks the same from every
-# side (World3D turns each rock at random).
+# side (WorldView3D turns each rock at random).
 import math
 import os
 import random
@@ -38,16 +38,16 @@ from mathutils import Matrix, Vector, noise
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
 import kit  # noqa: E402
 
-ROCK = "#9898a2"            # lift the sprite grey to compensate for side lighting
-ROCK_TOP = "#bdcde6"        # the sprite’s lit top
-ROCK_WET = "#72738b"        # its shadows, #62627b and #414a6a
+ROCK = "#9898a2"  # lift the sprite grey to compensate for side lighting
+ROCK_TOP = "#bdcde6"  # the sprite’s lit top
+ROCK_WET = "#72738b"  # its shadows, #62627b and #414a6a
 FOAM = "#dee6ee"
-DEEP = "#29418b"            # the darker water round the rock
-DEEP_ALPHA = 0.25           # how much of it covers the view's water, in the middle
+DEEP = "#29418b"  # the darker water round the rock
+DEEP_ALPHA = 0.25  # how much of it covers the view's water, in the middle
 
-CUT_Z = -0.1                # the rock is cut off here, under the water
-WET_Z = 0.1                 # faces wholly lower than this are the wet foot
-DEEP_R = 0.86               # the dark water's radius (its edge wavers by DEEP_WAVER)
+CUT_Z = -0.1  # the rock is cut off here, under the water
+WET_Z = 0.1  # faces wholly lower than this are the wet foot
+DEEP_R = 0.86  # the dark water's radius (its edge wavers by DEEP_WAVER)
 DEEP_WAVER = 0.05
 DEEP_Z = 0.004
 
@@ -64,7 +64,7 @@ def lump(bm, centre, radii, cuts, subdivisions, seed, lean=(0.0, 0.0), bumps=0.0
     planes = [(Vector(n).normalized(), d) for n, d in cuts]
     for v in sub.verts:
         p = v.co.copy()
-        for _ in range(3):              # a corner between two cuts settles in a few rounds
+        for _ in range(3):  # a corner between two cuts settles in a few rounds
             for n, d in planes:
                 k = p.dot(n) - d
                 if k > 0:
@@ -76,8 +76,7 @@ def lump(bm, centre, radii, cuts, subdivisions, seed, lean=(0.0, 0.0), bumps=0.0
         q.y += lean[1] * max(q.z, 0)
         v.co = q + Vector(centre)
     # turn it so its facets don't line up with the other lumps'
-    bmesh.ops.rotate(sub, verts=sub.verts, cent=Vector(centre),
-                     matrix=Matrix.Rotation(r.uniform(0, math.tau), 3, "Z"))
+    bmesh.ops.rotate(sub, verts=sub.verts, cent=Vector(centre), matrix=Matrix.Rotation(r.uniform(0, math.tau), 3, "Z"))
     me = bpy.data.meshes.new("lump")
     sub.to_mesh(me)
     sub.free()
@@ -136,8 +135,14 @@ def waterline(bm, z=0.015, steps=72):
         if radius[i] == 0.0:
             radius[i] = max(radius[i - 1], radius[(i + 1) % steps])
     # eased, so the foam follows the rock's outline without its every facet
-    return [max(radius[i], (radius[i - 2] + 2 * radius[i - 1] + 3 * radius[i] + 2 * radius[(i + 1) % steps]
-                            + radius[(i + 2) % steps]) / 9) for i in range(steps)]
+    return [
+        max(
+            radius[i],
+            (radius[i - 2] + 2 * radius[i - 1] + 3 * radius[i] + 2 * radius[(i + 1) % steps] + radius[(i + 2) % steps])
+            / 9,
+        )
+        for i in range(steps)
+    ]
 
 
 def radius_at(radius, a):
@@ -163,12 +168,17 @@ def foam(bm, radius, dashes=12, fill=0.7, per=5):
             taper = 0.25 + 0.75 * math.sin(math.pi * u) ** 0.5
             r = radius_at(radius, a)
             d = Vector((math.cos(a), math.sin(a), 0))
-            secs.append([bm.verts.new(d * rr + Vector((0, 0, zz))) for rr, zz in (
-                (r - 0.04, -0.01),                       # under, inside the rock
-                (r - 0.04, 0.016 * taper + 0.004),       # inside, on top
-                (r + 0.008, 0.02 * taper + 0.004),       # the crest
-                (r + width * taper, 0.003),              # outside, thin to the water
-            )])
+            secs.append(
+                [
+                    bm.verts.new(d * rr + Vector((0, 0, zz)))
+                    for rr, zz in (
+                        (r - 0.04, -0.01),  # under, inside the rock
+                        (r - 0.04, 0.016 * taper + 0.004),  # inside, on top
+                        (r + 0.008, 0.02 * taper + 0.004),  # the crest
+                        (r + width * taper, 0.003),  # outside, thin to the water
+                    )
+                ]
+            )
         for s0, s1 in zip(secs, secs[1:]):
             for j in range(4):
                 bm.faces.new((s0[j], s0[(j + 1) % 4], s1[(j + 1) % 4], s1[j]))
@@ -186,7 +196,7 @@ def deep_material():
     w, h = 4, 64
     c = [kit._inv_lin(v * kit.GAME_EXPOSURE) / 255 for v in kit.rgb(DEEP)]
     px = []
-    for row in range(h):                      # Blender's rows run bottom-up: v = row / (h - 1)
+    for row in range(h):  # Blender's rows run bottom-up: v = row / (h - 1)
         t = row / (h - 1)
         fade = 1 - t * t * (3 - 2 * t)
         px += [*c, DEEP_ALPHA * fade] * w
@@ -214,8 +224,10 @@ def deep_material():
 def deep_disc(segments=28, rings=(0.0, 0.4, 0.62, 0.8, 1.0)):
     """A flat disc on the water, its edge wavering; UV v runs from the middle (0) out (1)."""
     verts, uvs, faces = [], [], []
-    waver = [1 + DEEP_WAVER / DEEP_R * (noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, 0.5))) * 2)
-             for a in (math.tau * k / segments for k in range(segments))]
+    waver = [
+        1 + DEEP_WAVER / DEEP_R * (noise.noise(Vector((math.cos(a) * 1.7, math.sin(a) * 1.7, 0.5))) * 2)
+        for a in (math.tau * k / segments for k in range(segments))
+    ]
     verts.append((0, 0, DEEP_Z))
     uvs.append((0.5, 0.0))
     for t in rings[1:]:
@@ -258,8 +270,7 @@ def main():
     kit.set_material(rock, top_m, kit.faces_where(rock, lambda c, n: n.z > 0.62 and c.z > 0.16))
     # the wet foot: the small faces just above the water, and those that look down
     me = rock.data
-    wet = {p.index for p in me.polygons
-           if max(me.vertices[i].co.z for i in p.vertices) < WET_Z or p.normal.z < -0.3}
+    wet = {p.index for p in me.polygons if max(me.vertices[i].co.z for i in p.vertices) < WET_Z or p.normal.z < -0.3}
     kit.set_material(rock, wet_m, wet)
     kit.smooth(rock, angle=26)
 

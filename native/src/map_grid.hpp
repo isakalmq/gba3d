@@ -22,6 +22,7 @@ struct MapGrid {
         int offset = 0;              // where it starts along the shared edge, in this map's tiles
         int group = 0, num = 0;      // the other map
         int width = 0, height = 0;   // its size
+        uint32_t layout = 0;         // its MapLayout's ROM address
     };
 
     std::vector<uint16_t> blocks;     // height x width, buffer coords
@@ -38,6 +39,8 @@ struct MapGrid {
     /// The layout's 2x2 border block, drawn by the game wherever the buffer has no map
     /// (GetBorderBlockAt); for most towns that's forest.
     std::array<uint16_t, 4> border{gen3::GridUndefined, gen3::GridUndefined, gen3::GridUndefined, gen3::GridUndefined};
+    /// The behaviours of the border block's four metatiles (as in `behaviors`).
+    std::array<uint8_t, 4> border_behaviors{};
     const Data* data = nullptr;
     /// The connected maps; only GridReader::load and widen fill it in.
     std::vector<Link> links;
@@ -47,11 +50,18 @@ struct MapGrid {
     uint16_t block(int bx, int by) const { return blocks[static_cast<size_t>(by) * width + bx]; }
     int collision(int bx, int by) const;
     int elevation(int bx, int by) const;
-    int behavior_at(int bx, int by) const { return inside(bx, by) ? behaviors[static_cast<size_t>(by) * width + bx] : 0; }
-    int metatile(int bx, int by) const { return inside(bx, by) ? block(bx, by) & gen3::GridMetatileMask : gen3::GridUndefined; }
+    int behavior_at(int bx, int by) const {
+        return inside(bx, by) ? behaviors[static_cast<size_t>(by) * width + bx] : 0;
+    }
+    int metatile(int bx, int by) const {
+        return inside(bx, by) ? block(bx, by) & gen3::GridMetatileMask : gen3::GridUndefined;
+    }
     /// The metatile the game draws at (bx, by): the map buffer, or the border block outside
     /// it (GetMapGridBlockAt / GetBorderBlockAt in fieldmap.c).
     int drawn_metatile(int bx, int by) const;
+    /// The behaviour of the metatile the game draws at (bx, by): the buffer's, or the border
+    /// block's outside it (MapGridGetMetatileBehaviorAt).
+    int drawn_behavior(int bx, int by) const;
     bool defined(int bx, int by) const { return inside(bx, by) && block(bx, by) != gen3::GridUndefined; }
 
     /// (width, height) of the map proper, in map coordinates.
@@ -67,6 +77,12 @@ public:
     explicit GridReader(const Data& d) : d_(d) {}
     /// The grid, or nothing while the map buffer doesn't hold a map.
     std::optional<MapGrid> read(Memory& mem);
+    /// Whether the map buffer differs from what read() last decoded (its bytes, size, layout or
+    /// connections): one compare of raw bytes, so a caller can skip decoding an unchanged
+    /// grid, which is almost every frame.
+    bool changed(Memory& mem);
+    /// Forget what read() last decoded, so changed() says yes (its grid wasn't kept).
+    void forget() { last_.reset(); }
     /// The grid the game builds when it loads map (group, num), from the ROM's map data
     /// alone, without loading it: the map's layout in the middle of the buffer and the edges
     /// of its connected maps around it, as fieldmap.c's InitMapLayoutData lays them out.
@@ -83,11 +99,41 @@ public:
     /// map (group, num), or it isn't the size of the grid's map.
     std::optional<MapGrid> widen(Memory& rom, const MapGrid& live, int group, int num, int depth);
 
-private:
+    /// What a map's header says besides its layout, for tools that list and show maps.
+    struct HeaderInfo {
+        int layout_id = 0;   // MapHeader.mapLayoutId
+        int section = 0;     // regionMapSectionId: an index into Data::map_sections
+        int map_type = 0;    // mapType (MAP_TYPE_TOWN...)
+        uint32_t layout = 0; // its MapLayout's ROM address
+    };
+    /// Map (group, num)'s header, or nothing if the ROM has no such map.
+    std::optional<HeaderInfo> header(Memory& rom, int group, int num) const;
+    /// The metatile attributes of a layout's two tilesets, by metatile id (the behaviour in the
+    /// low byte); cached per pair of tilesets.
     const std::vector<uint16_t>& attributes(Memory& mem, uint32_t layout);
+
+private:
+    /// A map as the ROM's map data has it: its layout, size, blocks and connected maps.
+    struct RomMap {
+        uint32_t layout = 0, blocks = 0;
+        int width = 0, height = 0;
+        std::vector<MapGrid::Link> links;
+    };
+    std::optional<RomMap> rom_map(Memory& rom, int group, int num) const;
     uint32_t map_header(Memory& rom, int group, int num) const;
+    /// What the map buffer held when read() last decoded it.
+    struct RawBuffer {
+        uint32_t width = 0, height = 0, map = 0, layout = 0;
+        int connections = 0;
+        std::vector<uint8_t> bytes;
+        bool operator==(const RawBuffer&) const = default;
+    };
+    /// The buffer as it is now; nothing while it doesn't hold a map.
+    std::optional<RawBuffer> raw_buffer(Memory& mem) const;
+
     const Data& d_;
     std::map<std::pair<uint32_t, uint32_t>, std::vector<uint16_t>> attr_cache_;
+    std::optional<RawBuffer> last_;
 };
 
 }  // namespace emerald

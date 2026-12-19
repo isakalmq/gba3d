@@ -41,7 +41,7 @@ Ref<PackedScene> scene(const std::string& name) {
     // a bare name is one of the pack's models; a name with a folder is under res://assets
     // (generated characters: "characters/generated/brendan_normal")
     String path = name.find('/') != std::string::npos ? String("res://assets/") + name.c_str() + ".glb"
-                                                       : String(CharacterModel::Folder) + name.c_str() + ".glb";
+                                                      : String(CharacterModel::Folder) + name.c_str() + ".glb";
     Ref<PackedScene> s;
     if (ResourceLoader::get_singleton()->exists(path)) s = ResourceLoader::get_singleton()->load(path);
     if (s.is_null()) UtilityFunctions::push_warning("character model ", path, " not found");
@@ -162,7 +162,7 @@ bool CharacterModel::load(const CharacterLook& look, WorldLighting& lighting, co
     mount_ = nullptr;
     wheels_[0] = wheels_[1] = nullptr;
     if (!mount_name.empty()) mount(mount_name);
-    if (mount_) lighting.shade(mount_);
+    if (mount_) lighting.shade(mount_, false, true);
     return true;
 }
 
@@ -177,8 +177,10 @@ void CharacterModel::flap_wings(Node3D* model, double t) {
     // about two and a half beats a second, the wings sweeping from a little below level to
     // well above it, about the body's long axis (+Z, where the model faces)
     float a = 0.25f + 0.55f * static_cast<float>(std::sin(t * 6.2831853 * 2.5));
-    if (auto* w = Object::cast_to<Node3D>(model->find_child("wing_left", true, false))) w->set_rotation(Vector3(0, 0, -a));
-    if (auto* w = Object::cast_to<Node3D>(model->find_child("wing_right", true, false))) w->set_rotation(Vector3(0, 0, a));
+    if (auto* w = Object::cast_to<Node3D>(model->find_child("wing_left", true, false)))
+        w->set_rotation(Vector3(0, 0, -a));
+    if (auto* w = Object::cast_to<Node3D>(model->find_child("wing_right", true, false)))
+        w->set_rotation(Vector3(0, 0, a));
 }
 
 void CharacterModel::mount(const std::string& name) {

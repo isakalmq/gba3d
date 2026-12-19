@@ -12,6 +12,7 @@ The file holds:
                ("paving"), so a view without a look for it can use the family's.
   "behaviors": {MB_...: class}, the game's own word where it has one (tall grass, sand,
                water); these win over the colours when seeding.
+  "sand_edges": sides of water metatiles with a sandy bank, by tileset and metatile.
   "fill_last": [family, ...], classes that only fill in ground the others can't reach
                (water: a tree by a pond stands on the grass, not in the pond).
   "examples":  {class: ["tileset 0xMID", ...]}, metatiles that are all of a class: `seed`
@@ -28,19 +29,22 @@ is matched to the class of the example quarter most like it in which colours it 
 much of each (not where they are); too unlike all of them, it is left unknown for a person
 to decide. Entries already in the table are kept.
 """
+
 from __future__ import annotations
 
 import argparse
 import json
-from collections import Counter
+import sys
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))  # bridge.py, rom.py
+
 GROUNDS_JSON = Path(__file__).resolve().parent / "grounds_bpee.json"
-COVERED = "covered"     # something stands on it: its ground is its surroundings'
-NONE = "none"           # no ground known anywhere near
-QUARTERS = 4            # nw, ne, sw, se
-LAYER_COVERED = 1       # a metatile's layer type (its attributes >> 12) with both layers under people
-MATCH_LIMIT = 28.0      # mean colour distance (0-255 per channel) beyond which a quarter stays unknown
+COVERED = "covered"  # something stands on it: its ground is its surroundings'
+NONE = "none"  # no ground known anywhere near
+QUARTERS = 4  # nw, ne, sw, se
+LAYER_COVERED = 1  # a metatile's layer type (its attributes >> 12) with both layers under people
+MATCH_LIMIT = 28.0  # mean colour distance (0-255 per channel) beyond which a quarter stays unknown
 
 
 def family(name: str) -> str:
@@ -59,6 +63,10 @@ class GroundTable:
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.examples: dict[str, list[str]] = d.get("examples", {})
         self.fill_last: set[str] = set(d.get("fill_last", []))
+        # Sides of a water metatile whose artwork includes a strip of beach.
+        self.sand_edges = {
+            ts: {int(k, 16): v for k, v in edges.items()} for ts, edges in d.get("sand_edges", {}).items()
+        }
         self.tilesets: dict[str, dict[int, list[str | None]]] = {}
         for ts, t in d.get("tilesets", {}).items():
             self.tilesets[ts] = {int(k, 16): (v if isinstance(v, list) else [v] * QUARTERS) for k, v in t.items()}
@@ -78,9 +86,13 @@ class GroundTable:
     def save(self) -> None:
         def entry(qs):
             return qs[0] if all(q == qs[0] for q in qs) else qs
+
         out = {k: v for k, v in self.raw.items() if k != "tilesets"}
-        out["tilesets"] = {ts: {f"{mid:#05x}": entry(qs) for mid, qs in sorted(t.items())}
-                           for ts, t in sorted(self.tilesets.items()) if t}
+        out["tilesets"] = {
+            ts: {f"{mid:#05x}": entry(qs) for mid, qs in sorted(t.items())}
+            for ts, t in sorted(self.tilesets.items())
+            if t
+        }
         text = json.dumps(out, indent=1)
         self.path.write_text(text + "\n", encoding="utf-8")
 
@@ -92,6 +104,7 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
     metatile the table doesn't list (its behaviour's class then, if it has one)."""
     import rom as R
     import styles as ST
+
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
     w, h = m.width, m.height
     out: list[str | None] = [None] * (4 * w * h)
@@ -113,60 +126,68 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
     return out
 
 
-def resolve(quarters: list[str | None], w: int, h: int, last: set[str] = frozenset()) -> list[str]:
+def resolve(quarters: list[str | None], w: int, h: int, last: set[str] = frozenset(), levels=None) -> list[str]:
     """Fill each unknown cell of a w x h grid (row-major) with the ground around it: in
     rings outward from the known cells, each takes the commonest class among its known
     neighbours (four-way; ties to the class first in sorted order). Classes of the families
     in `last` (water: a tree by a pond stands on the grass behind it, not in the pond)
-    only fill what the others can't reach. Cells with no known ground in reach are NONE."""
-    out = list(quarters)
-    _fill(out, w, h, lambda c: c is not None and family(c) not in last)
-    _fill(out, w, h, lambda c: c is not None)
-    return [c if c is not None else NONE for c in out]
+    only fill what the others can't reach. With levels, only equal-height neighbours vote.
+    Cells with no known ground in reach are NONE.
+    The bridge's fill_ground does it (bridge.py), the same fill the game's 3D view uses."""
+    import bridge
+
+    names = sorted({c for c in quarters if c is not None})
+    index = {n: i for i, n in enumerate(names)}
+    cells = [index[c] if c is not None else -1 for c in quarters]
+    filled = bridge.fill_ground(cells, w, h, [(n, family(n) in last) for n in names], levels)
+    return [names[c] if c >= 0 else NONE for c in filled]
 
 
-def _fill(out: list[str | None], w: int, h: int, spreads) -> None:
-    """resolve()'s rings, from the cells whose class `spreads`."""
-    frontier = [i for i, c in enumerate(out) if c is None and any(
-        spreads(out[j]) for j in _neighbours(i, w, h))]
-    seen = set(frontier)
-    while frontier:
-        assigned = {}
-        for i in frontier:
-            votes = Counter(out[j] for j in _neighbours(i, w, h) if spreads(out[j]))
-            best = max(votes.values())
-            assigned[i] = min(c for c, n in votes.items() if n == best)
-        for i, c in assigned.items():
-            out[i] = c
-        nxt = []
-        for i in frontier:
-            for j in _neighbours(i, w, h):
-                if out[j] is None and j not in seen:
-                    seen.add(j)
-                    nxt.append(j)
-        frontier = nxt
-
-
-def _neighbours(i: int, w: int, h: int):
-    x, y = i % w, i // w
-    if x > 0:
-        yield i - 1
-    if x < w - 1:
-        yield i + 1
-    if y > 0:
-        yield i - w
-    if y < h - 1:
-        yield i + w
-
-
-def map_grounds(table: GroundTable, maps, m, roles: list[str | None] | None = None) -> tuple[list[str | None], list[str]]:
+def map_grounds(
+    table: GroundTable, maps, m, roles: list[str | None] | None = None, heights=None
+) -> tuple[list[str | None], list[str]]:
     """A map's ground classes per quarter (2w x 2h, row-major): as the table knows them
     (None: unknown), and resolved."""
     known = tile_quarters(table, maps, m, roles)
-    return known, resolve(known, 2 * m.width, 2 * m.height, table.fill_last)
+    levels = None
+    if heights is not None:
+        levels = [heights[y // 2 * m.width + x // 2] for y in range(2 * m.height) for x in range(2 * m.width)]
+    return known, resolve(known, 2 * m.width, 2 * m.height, table.fill_last, levels)
+
+
+def layered_grounds(table, maps, m, result, tops):
+    """Use the same solved layers for the map viewer and the game data."""
+    import patterns as P
+    import styles as ST
+
+    grid = result.grid
+    known, classes = map_grounds(table, maps, m, grid.roles, result.heights)
+    coast = dict(P.coastal_rocks(maps, m, result, tops, table.sand_edges))
+    tileset = P.tileset_of(maps, m)
+    for y in range(m.height):
+        for x in range(m.width):
+            role = grid.roles[grid.at(x, y)] or ""
+            mid = m.metatile(x, y)
+            own = table.of_metatile(tileset(mid), mid)
+            for q, sides in enumerate(("nw", "ne", "sw", "se")):
+                i = (2 * y + q // 2) * 2 * m.width + 2 * x + q % 2
+                if (x, y) in grid.formation.cuts:
+                    classes[i] = "rock"
+                elif (x, y) in coast:
+                    _, wet, edges = coast[x, y]
+                    classes[i] = "sand" if not wet and edges.intersection(sides) else "rock"
+                elif classes[i] == NONE:
+                    # An isolated ridge can have no walkable seed at its level.
+                    # Use its own artwork before falling back to the tile colour.
+                    if role.startswith(ST.CLIFF_ROLES):
+                        classes[i] = "rock"
+                    elif own and own[q] and own[q] != COVERED:
+                        classes[i] = own[q]
+    return known, classes, coast
 
 
 # -- seeding --
+
 
 def _quarter_pixels(px: list[tuple[int, int, int]], q: int) -> list[tuple[int, int, int]]:
     ox, oy = q % 2 * 8, q // 2 * 8
@@ -198,8 +219,8 @@ def seed(root: Path, table: GroundTable, log=print) -> int:
     roles = H.RoleTable()
     gfx = tilegfx.TileGraphics(root)
     headers = export.map_headers(root)
-    pairs: dict[str, tuple[str, str]] = {}     # a tileset with a partner to draw it with
-    used: dict[tuple[str, int], str] = {}      # walkable metatile -> its behaviour
+    pairs: dict[str, tuple[str, str]] = {}  # a tileset with a partner to draw it with
+    used: dict[tuple[str, int], str] = {}  # walkable metatile -> its behaviour
     for name in sorted(maps.list()):
         if headers[name]["map_type"] not in export.OUTDOOR:
             continue
@@ -227,7 +248,7 @@ def seed(root: Path, table: GroundTable, log=print) -> int:
         covered = i < len(attrs) and attrs[i] >> 12 == LAYER_COVERED
         return gfx.metatile(pri, sec, mid, layers=2 if covered else 1)
 
-    refs: list[tuple[list, str]] = []     # every quarter of every example
+    refs: list[tuple[list, str]] = []  # every quarter of every example
     for cls, examples in table.examples.items():
         for ex in examples:
             ts, mid = ex.split()
@@ -272,6 +293,7 @@ def main() -> int:
 
 if __name__ == "__main__":
     import sys
+
     sys.path.insert(0, str(Path(__file__).resolve().parent))
     sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))
     raise SystemExit(main())

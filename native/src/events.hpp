@@ -12,8 +12,29 @@ namespace emerald {
 
 using EventValue = std::variant<int, std::string, Dir>;
 
+enum class EventKind : int {
+    Sync,   // the first snapshot: where the game is
+    MapChanged,
+    ModeChanged,
+    ScreenChanged,
+    BattleStarted,
+    BattleEnded,
+    TextOpened,
+    TextChanged,
+    TextClosed,
+    MenuOpened,
+    MenuClosed,
+    MenuCursor,
+    PlayerStep,
+    ObjectSpawned,
+    ObjectDespawned,
+};
+
+/// The event's name in JSON and logs ("map_changed").
+const char* event_name(EventKind k);
+
 struct GameEvent {
-    std::string kind;
+    EventKind kind = EventKind::Sync;
     std::vector<std::pair<std::string, EventValue>> data;   // in order
 };
 

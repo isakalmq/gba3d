@@ -25,12 +25,6 @@ namespace gba3d {
 
 namespace {
 
-/// The game's solved tile heights, parsed once.
-const emerald::Heights& game_heights() {
-    static const emerald::Heights heights = emerald::Heights::parse(emerald::bpee_heights_json);
-    return heights;
-}
-
 std::optional<std::vector<uint8_t>> read_file(const std::string& path) {
     std::ifstream f(path, std::ios::binary);
     if (!f) return std::nullopt;
@@ -62,9 +56,10 @@ bool write_file(const std::string& path, const std::vector<uint8_t>& bytes) {
 
 GameSession::GameSession() = default;
 
-const emerald::Data& GameSession::game_data() {
-    static const emerald::Data data = emerald::Data::parse(emerald::bpee_json);
-    return data;
+std::string GameSession::unsupported_game(const std::string& code) {
+    std::string known;
+    for (const auto& c : emerald::Game::codes()) known += (known.empty() ? "" : ", ") + c;
+    return "this ROM's game code is '" + code + "'; gba3d plays " + known + " (Pokémon Emerald (US) is BPEE)";
 }
 
 GameSession::~GameSession() {
@@ -72,10 +67,6 @@ GameSession::~GameSession() {
     core_.reset();
     if (gh_) gh_close(gh_);
 }
-
-const emerald::Data& GameSession::data() const { return game_data(); }
-
-const emerald::Heights& GameSession::heights() { return game_heights(); }
 
 std::string GameSession::open(const std::string& rom, const std::string& save, const std::string& state) {
     // Nothing here throws (the web build can't catch exceptions): each step says what failed.
@@ -87,22 +78,24 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
         return why;
     };
     if (gh_color_bits() != 32) return "libmgba must be built with 32-bit color";
-    // Parse the compiled-in game data now, the only parsing that may throw (make test runs
-    // it), so it happens at startup rather than the first time a view needs it.
-    emerald::Tiles::of(game_data());
-    emerald::ObjectMap::of(game_data());
-    game_heights();
     gh_ = gh_open(rom.c_str(), save.empty() ? nullptr : save.c_str());
     if (!gh_) return save.empty() ? "could not open ROM " + rom : "could not open ROM " + rom + " with save " + save;
     core_ = std::make_unique<emerald::MgbaCore>(gh_);
-    host_ = std::make_unique<emerald::Host>(*core_, game_data());
+    // Which game it is: the cartridge header's game code picks the game's files. Parsing
+    // them is the only parsing that may throw (make test parses every game's), and it happens
+    // here, at startup, rather than the first time a view needs a table.
+    std::string code = emerald::Game::code_in(*core_);
+    game_ = emerald::Game::find(code);
+    if (!game_) return close(unsupported_game(code));
+    host_ = std::make_unique<emerald::Host>(*core_, game_->data);
     if (!host_->error().empty()) return close(host_->error());
     std::error_code ec;
     state_path = state.empty() ? std::filesystem::path(rom).replace_extension(".ss1").string() : state;
     if (!state.empty() && std::filesystem::exists(state, ec))
         if (auto err = load_state(state); !err.empty()) return close(err);
     presentation_.reset(snapshot());
-    windows = WindowStyles::load(game_data().game_code);
+    windows = WindowStyles::load(game_->code);
+    looks = CharacterLooks::load(game_->code);
     audio.start(this, gh_);
     return "";
 }
@@ -146,15 +139,18 @@ void GameSession::_physics_process(double) {
         }
         stepped_ = true;
         presentation_.update(*r.snapshot);
-        for (const auto& e : r.events)
-            if (e.kind != "player_step") add_event(intents::describe(e));
+        // only the HUD shows them, so only describe them while it's shown
+        if (debug_overlays)
+            for (const auto& e : r.events)
+                if (e.kind != emerald::EventKind::PlayerStep) add_event(intents::describe(e));
     }
     audio.pump(speed == 1);
 }
 
 void GameSession::fail(const std::string& what) {
     error_ = what;
-    UtilityFunctions::printerr(String::utf8(("the game stopped at frame " + std::to_string(snapshot().frame) + ": " + what).c_str()));
+    UtilityFunctions::printerr(
+        String::utf8(("the game stopped at frame " + std::to_string(snapshot().frame) + ": " + what).c_str()));
     set_physics_process(false);
 }
 
@@ -166,17 +162,20 @@ Ref<ImageTexture> GameSession::screen() {
     auto* src = static_cast<const uint8_t*>(gh_video(gh_, &w, &h));
     if (!src) return screen_;
     // XBGR words, R in the low byte: RGBA with the alpha set
+    // the size the core draws at (the GBA's 240x160); update() needs the texture's own size
     PackedByteArray rgba;
-    rgba.resize(240 * 160 * 4);
+    rgba.resize(static_cast<int64_t>(w) * h * 4);
     uint8_t* dst = rgba.ptrw();
-    for (int y = 0; y < 160; y++)
-        for (int x = 0; x < 240; x++) {
-            const uint8_t* s = src + (y * w + x) * 4;
-            uint8_t* d = dst + (y * 240 + x) * 4;
-            d[0] = s[0], d[1] = s[1], d[2] = s[2], d[3] = 255;
-        }
-    auto img = Image::create_from_data(240, 160, false, Image::FORMAT_RGBA8, rgba);
-    if (screen_.is_null()) screen_ = ImageTexture::create_from_image(img);
+    for (size_t i = 0, n = static_cast<size_t>(w) * h; i < n; i++) {
+        const uint8_t* s = src + i * 4;
+        uint8_t* d = dst + i * 4;
+        d[0] = s[0], d[1] = s[1], d[2] = s[2], d[3] = 255;
+    }
+    auto img =
+        Image::create_from_data(static_cast<int32_t>(w), static_cast<int32_t>(h), false, Image::FORMAT_RGBA8, rgba);
+    if (screen_.is_null() || screen_->get_width() != static_cast<int32_t>(w) ||
+        screen_->get_height() != static_cast<int32_t>(h))
+        screen_ = ImageTexture::create_from_image(img);
     else screen_->update(img);
     return screen_;
 }
@@ -193,8 +192,7 @@ void GameSession::_unhandled_input(const Ref<InputEvent>& event) {
     else if (key == KEY_M) {
         audio.muted = !audio.muted;
         add_event(audio.muted ? "sound off" : "sound on");
-    }
-    else if (key == KEY_F5 && !state_path.empty()) {
+    } else if (key == KEY_F5 && !state_path.empty()) {
         std::vector<uint8_t> buf(gh_state_size(gh_));
         if (!gh_save_state(gh_, buf.data())) add_event("could not save state");
         else if (!write_file(state_path, buf)) add_event("could not write state " + name);

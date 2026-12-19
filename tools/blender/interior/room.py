@@ -7,7 +7,7 @@
 # --game also writes the placements for the game, godot/assets/interior/rooms/<game_map>.json
 # (game_map is the map's constant as the bridge names it, e.g. LITTLEROOT_TOWN_BRENDANS_HOUSE_2F;
 # "also_maps" lists other maps with the same layout, which get the same file),
-# with the wall-standing pieces already pushed back and in Godot's axes; World3D reads it
+# with the wall-standing pieces already pushed back and in Godot's axes; WorldView3D reads it
 # when the player is on that map. --views none skips the renders.
 #
 # Room coordinates have the origin at the map's north-west corner, tile (c, r) centred on
@@ -22,10 +22,10 @@
 #
 # An outdoor scene ("outdoor": true) is put together the same way, for review only (the game
 # places outdoor models itself, from MapFeatures): it stands on grass in the GBA's colour, lit
-# by World3D's sun and a sky instead of the room's lights, and has no --game file. Its
+# by WorldView3D's sun and a sky instead of the room's lights, and has no --game file. Its
 # "player_tile" is where the game camera looks; "show_player": false leaves the player out
 # (a GBA screenshot taken while the player is hidden in a doorway).
-#   game   World3D's camera on the player standing on player_tile, as in the GBA screenshot
+#   game   WorldView3D's camera on the player standing on player_tile, as in the GBA screenshot
 #   hero   a three-quarter view from the front left
 #   top    an orthographic plan
 import json
@@ -40,7 +40,7 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit  # noqa: E402
 
-a = sys.argv[sys.argv.index("--") + 1:]
+a = sys.argv[sys.argv.index("--") + 1 :]
 
 
 def opt(name, default=None):
@@ -55,8 +55,8 @@ SAMPLES = int(opt("--samples", "32"))
 VIEWS = [v for v in opt("--views", "game,hero").split(",") if v != "none"]
 GAME = "--game" in a
 BLEND = opt("--blend")
-LIGHT = float(opt("--light", "1.0"))      # scales every light, for calibrating
-SCALE = int(opt("--percent", "100"))      # render size in percent, for quick tests
+LIGHT = float(opt("--light", "1.0"))  # scales every light, for calibrating
+SCALE = int(opt("--percent", "100"))  # render size in percent, for quick tests
 ASSETS = os.path.join(kit.ROOT, "godot", "assets", "interior")
 os.makedirs(OUT, exist_ok=True)
 E = kit.GAME_EXPOSURE
@@ -75,10 +75,10 @@ MAP_W, MAP_H = ROOM["size"]
 PIECES = [(p["name"], *p["at"], p.get("turn", 0), p.get("scale", 1.0)) for p in ROOM["pieces"]]
 OUTDOOR = ROOM.get("outdoor", False)
 if GAME and OUTDOOR:
-    sys.exit("an outdoor scene is for review only: World3D places outdoor models from the map")
-GAP = 0.03          # between a piece's back and the wall
-CX, FY = MAP_W / 2, (WALL_Y - MAP_H) / 2     # the middle of the floor
-K = max(MAP_W, MAP_H) / 9                     # camera distances were set for a 9 x 8 room
+    sys.exit("an outdoor scene is for review only: WorldView3D places outdoor models from the map")
+GAP = 0.03  # between a piece's back and the wall
+CX, FY = MAP_W / 2, (WALL_Y - MAP_H) / 2  # the middle of the floor
+K = max(MAP_W, MAP_H) / 9  # camera distances were set for a 9 x 8 room
 
 kit.reset()
 scene = bpy.context.scene
@@ -93,24 +93,25 @@ def import_glb(path):
 def bounds(objs):
     bpy.context.view_layer.update()
     pts = [o.matrix_world @ Vector(c) for o in objs if o.type == "MESH" for c in o.bound_box]
-    return (Vector([min(p[i] for p in pts) for i in range(3)]),
-            Vector([max(p[i] for p in pts) for i in range(3)]))
+    return (Vector([min(p[i] for p in pts) for i in range(3)]), Vector([max(p[i] for p in pts) for i in range(3)]))
 
 
 placed, resolved = [], []
 for name, x, y, z, turn, sc in PIECES:
-    path = os.path.join(kit.ROOT, "godot", "assets", name + ".glb") if "/" in name else os.path.join(ASSETS, name + ".glb")
+    path = (
+        os.path.join(kit.ROOT, "godot", "assets", name + ".glb") if "/" in name else os.path.join(ASSETS, name + ".glb")
+    )
     if not os.path.exists(path):
         print("missing", name)
         continue
     objs = import_glb(path)
     roots = [o for o in objs if o.parent is None]
-    if sc != 1.0:               # about the piece's origin (the middle of its foot)
+    if sc != 1.0:  # about the piece's origin (the middle of its foot)
         for r in roots:
             r.location = r.location * sc
             r.scale = r.scale * sc
     lo, hi = bounds(objs)
-    if turn:                    # the depth that meets the wall is the turned piece's
+    if turn:  # the depth that meets the wall is the turned piece's
         for r in roots:
             r.rotation_mode = "XYZ"
             r.rotation_euler.z += math.radians(turn)
@@ -118,9 +119,9 @@ for name, x, y, z, turn, sc in PIECES:
         turn_done = True
     else:
         turn_done = False
-    if y is None:               # stands against the wall: pushed back until it touches it
+    if y is None:  # stands against the wall: pushed back until it touches it
         y = wall_y_at(x) - GAP - hi.y
-    elif y == "wall":           # hangs on or is set into the wall (origin on its surface)
+    elif y == "wall":  # hangs on or is set into the wall (origin on its surface)
         y = wall_y_at(x)
     for r in roots:
         if not turn_done:
@@ -136,14 +137,14 @@ for name, x, y, z, turn, sc in PIECES:
 # furniture. Godot's Compatibility renderer has no ambient occlusion, so the room bakes its
 # own: ambient occlusion on the floor from everything placed (the player is added later),
 # softened, plus faint mottling and a few scuffs so the tiles don't repeat cleanly. The game
-# multiplies the floor by it (World3D); the renders here lay it over the floor the same way.
-SHADE_PX = 32                        # texels per tile
-SHADE_AO = 0.5                       # how dark full occlusion gets (0 = none)
-SHADE_GAIN = 2.4                     # occlusion is boosted by this, so the shadows reach out as the GBA's do
-SHADE_DIST = 1.5                     # the reach of the occlusion, in tiles
-SHADE_Y = 0.004                      # the overlay's height over the floor (rugs are thicker)
+# multiplies the floor by it (WorldView3D); the renders here lay it over the floor the same way.
+SHADE_PX = 32  # texels per tile
+SHADE_AO = 0.5  # how dark full occlusion gets (0 = none)
+SHADE_GAIN = 2.4  # occlusion is boosted by this, so the shadows reach out as the GBA's do
+SHADE_DIST = 1.5  # the reach of the occlusion, in tiles
+SHADE_Y = 0.004  # the overlay's height over the floor (rugs are thicker)
 SHADE = SHADE_AO > 0 and "--no-shade" not in a and (GAME or VIEWS) and not OUTDOOR
-Y_N = max(y for _, _, y in BACK)     # the northernmost wall face: the floor reaches it
+Y_N = max(y for _, _, y in BACK)  # the northernmost wall face: the floor reaches it
 shade_png = os.path.join(OUT, "floor_shade.png")
 
 
@@ -162,8 +163,9 @@ def blur(img, r):
 def bake_floor_shade():
     w, h = int(MAP_W * SHADE_PX), int(round((Y_N + MAP_H) * SHADE_PX))
     me = bpy.data.meshes.new("floor_shade")
-    me.from_pydata([(0, -MAP_H, SHADE_Y), (MAP_W, -MAP_H, SHADE_Y), (MAP_W, Y_N, SHADE_Y), (0, Y_N, SHADE_Y)], [],
-                   [(0, 1, 2, 3)])
+    me.from_pydata(
+        [(0, -MAP_H, SHADE_Y), (MAP_W, -MAP_H, SHADE_Y), (MAP_W, Y_N, SHADE_Y), (0, Y_N, SHADE_Y)], [], [(0, 1, 2, 3)]
+    )
     uv = me.uv_layers.new()
     for li, c in zip(range(4), ((0, 0), (1, 0), (1, 1), (0, 1))):
         uv.data[li].uv = c
@@ -186,7 +188,7 @@ def bake_floor_shade():
     ob.select_set(True)
     bpy.context.view_layer.objects.active = ob
     bpy.ops.object.bake(type="AO", margin=2)
-    ao = np.array(img.pixels[:], np.float32).reshape(h, w, 4)[..., 0]      # rows from the south
+    ao = np.array(img.pixels[:], np.float32).reshape(h, w, 4)[..., 0]  # rows from the south
     ao = blur(ao, 4)
     shade = 1 - SHADE_AO * np.clip((1 - ao) * SHADE_GAIN, 0, 1) ** 1.2
     # wear: soft mottling at two scales, and scuffs (short dark strokes) scattered over the
@@ -202,7 +204,7 @@ def bake_floor_shade():
         x0, x1, y0, y1 = int(max(cx - ln, 0)), int(min(cx + ln + 1, w)), int(max(cy - ln, 0)), int(min(cy + ln + 1, h))
         dx, dy = xx[y0:y1, x0:x1] - cx, yy[y0:y1, x0:x1] - cy
         u, v = dx * np.cos(ang) + dy * np.sin(ang), -dx * np.sin(ang) + dy * np.cos(ang)
-        scuff[y0:y1, x0:x1] += rng.uniform(0.3, 1.0) * np.exp(-(u / ln) ** 4 * 4 - (v / wd) ** 2)
+        scuff[y0:y1, x0:x1] += rng.uniform(0.3, 1.0) * np.exp(-((u / ln) ** 4) * 4 - (v / wd) ** 2)
     shade *= 1 - 0.06 * np.clip(scuff, 0, 1.5) * np.clip(ao * 1.4 - 0.4, 0, 1)
     shade = np.clip(shade, 0, 1)
     img.pixels = np.dstack([shade, shade, shade, np.ones_like(shade)]).ravel()
@@ -218,7 +220,13 @@ def bake_floor_shade():
     out = nt.nodes.new("ShaderNodeOutputMaterial")
     nt.links.new(tex.outputs["Color"], tr.inputs["Color"])
     nt.links.new(tr.outputs["BSDF"], out.inputs["Surface"])
-    for attr in ("visible_diffuse", "visible_glossy", "visible_shadow", "visible_transmission", "visible_volume_scatter"):
+    for attr in (
+        "visible_diffuse",
+        "visible_glossy",
+        "visible_shadow",
+        "visible_transmission",
+        "visible_volume_scatter",
+    ):
         setattr(ob, attr, False)
     print(f"baked the floor's shading ({w} x {h})")
 
@@ -228,13 +236,30 @@ if SHADE:
 
 if GAME:
     # Blender (x, y, z), Z up, is Godot (x, z, -y), Y up; a turn about Z is the same turn about Y
-    game = {"map": ROOM["game_map"], "source": "tools/blender/interior/rooms/" + os.path.basename(a[0]),
-            **({"floor_shade": {"image": ROOM["game_map"] + "_floor.png",
-                                "rect": [0.0, round(-Y_N, 4) + 0.0, float(MAP_W), float(MAP_H)], "height": SHADE_Y}}
-               if SHADE else {}),
-            "pieces": [{"name": n, "position": [round(x, 4) + 0.0, round(z, 4) + 0.0, round(-y, 4) + 0.0], "yaw": t,
-                        **({"scale": sc} if sc != 1.0 else {})}
-                       for n, x, y, z, t, sc in resolved]}
+    game = {
+        "map": ROOM["game_map"],
+        "source": "tools/blender/interior/rooms/" + os.path.basename(a[0]),
+        **(
+            {
+                "floor_shade": {
+                    "image": ROOM["game_map"] + "_floor.png",
+                    "rect": [0.0, round(-Y_N, 4) + 0.0, float(MAP_W), float(MAP_H)],
+                    "height": SHADE_Y,
+                }
+            }
+            if SHADE
+            else {}
+        ),
+        "pieces": [
+            {
+                "name": n,
+                "position": [round(x, 4) + 0.0, round(z, 4) + 0.0, round(-y, 4) + 0.0],
+                "yaw": t,
+                **({"scale": sc} if sc != 1.0 else {}),
+            }
+            for n, x, y, z, t, sc in resolved
+        ],
+    }
     # a layout many maps share (every town's Pokémon Center) lists the others in "also_maps":
     # each gets the same file, all pointing at the one floor shading image
     pieces = game.pop("pieces")
@@ -242,13 +267,14 @@ if GAME:
         game["map"] = m
         path = os.path.join(kit.ROOT, "godot", "assets", "interior", "rooms", m + ".json")
         os.makedirs(os.path.dirname(path), exist_ok=True)
-        with open(path, "w") as f:      # one piece per line
+        with open(path, "w") as f:  # one piece per line
             body = ",\n".join("    " + json.dumps(p) for p in pieces)
             f.write(json.dumps(game, indent=2)[:-2] + ',\n  "pieces": [\n' + body + "\n  ]\n}\n")
         print("wrote", path)
     path = os.path.join(kit.ROOT, "godot", "assets", "interior", "rooms", ROOM["game_map"] + ".json")
     if SHADE:
         import shutil
+
         shutil.copyfile(shade_png, os.path.join(os.path.dirname(path), ROOM["game_map"] + "_floor.png"))
 
 # the player on the tile the GBA screenshot centres on
@@ -276,10 +302,11 @@ if os.path.exists(PLAYER_GLB) and ROOM.get("show_player", True):
     root.scale = tuple(v * s for v in root.scale)
     root.location = (PLAYER_TILE[0] + 0.5, -(PLAYER_TILE[1] + 0.5), 0)
     root.rotation_mode = "XYZ"
-    root.rotation_euler.z += math.pi      # facing south, towards the camera
+    root.rotation_euler.z += math.pi  # facing south, towards the camera
+
 
 def outdoor_light():
-    """World3D's sun (55 degrees down, turned 35 degrees: from the south-south-east) and a sky,
+    """WorldView3D's sun (55 degrees down, turned 35 degrees: from the south-south-east) and a sky,
     set as preview.py --outdoor does: an unshaded horizontal surface renders at about its sRGB
     colour. Grass in the GBA's colour under the scene, one slab per tile."""
     sd = bpy.data.lights.new("sun", "SUN")
@@ -288,8 +315,13 @@ def outdoor_light():
     sd.color = (1.0, 0.97, 0.92)
     sun = bpy.data.objects.new("sun", sd)
     bpy.context.collection.objects.link(sun)
-    down = Vector((-math.sin(math.radians(35)) * math.cos(math.radians(55)),
-                   math.cos(math.radians(35)) * math.cos(math.radians(55)), -math.sin(math.radians(55))))
+    down = Vector(
+        (
+            -math.sin(math.radians(35)) * math.cos(math.radians(55)),
+            math.cos(math.radians(35)) * math.cos(math.radians(55)),
+            -math.sin(math.radians(55)),
+        )
+    )
     sun.rotation_euler = down.to_track_quat("-Z", "Y").to_euler()
     w = bpy.data.worlds.new("w")
     w.use_nodes = True
@@ -303,6 +335,7 @@ def outdoor_light():
         mt.node_tree.nodes["Principled BSDF"].inputs["Base Color"].default_value = (*[v * E for v in kit.rgb(c)], 1)
         mt.node_tree.nodes["Principled BSDF"].inputs["Roughness"].default_value = 0.9
         return mt
+
     bpy.ops.mesh.primitive_plane_add(size=1, location=(MAP_W / 2, -MAP_H / 2, -0.03))
     gap = bpy.context.object
     gap.scale = (MAP_W + 30, MAP_H + 30, 1)
@@ -319,7 +352,7 @@ def outdoor_light():
     bpy.data.objects.remove(tile)
 
 
-# -- light: World3D's sun (from the south-east, 55 degrees up) and ambient, plus a soft
+# -- light: WorldView3D's sun (from the south-east, 55 degrees up) and ambient, plus a soft
 #    ceiling light so the room doesn't depend on the sun alone ---------------------------------
 if OUTDOOR:
     outdoor_light()
@@ -383,7 +416,7 @@ def camera(name, loc, target, fov_v=None, ortho=None):
 
 
 def game():
-    # World3D.CameraOffset: frames the GBA's 15x10 tiles; at 3:2 the width decides
+    # WorldView3D.CameraOffset: frames the GBA's 15x10 tiles; at 3:2 the width decides
     pitch, fov = math.radians(60), math.radians(40)
     half_h = max(10 / 2 * math.sin(pitch), 15 / 2 / (RES[0] / RES[1]))
     dist = half_h / math.tan(fov / 2)
@@ -405,7 +438,9 @@ views = {
     "game": game,
     "map": whole_map,
     "hero": lambda: camera("hero", (CX - 6.7 * K, FY - 6.5 * K, 6.4 * K), (CX + 0.1, FY + 0.6, 0.8), fov_v=38),
-    "top": lambda: camera("top", (CX, -MAP_H / 2, 30), (CX, -MAP_H / 2 + 0.0001, 0), ortho=max(MAP_W, MAP_H * 1.5) * 1.07),
+    "top": lambda: camera(
+        "top", (CX, -MAP_H / 2, 30), (CX, -MAP_H / 2 + 0.0001, 0), ortho=max(MAP_W, MAP_H * 1.5) * 1.07
+    ),
 }
 done = []
 for v in VIEWS:
@@ -432,7 +467,7 @@ if REF and os.path.exists(REF):
     cell = np.zeros((H, W, 4), np.float32)
     cell[..., 3] = 1
     y0, x0 = (H - r.shape[0]) // 2, (W - r.shape[1]) // 2
-    cell[y0:y0 + r.shape[0], x0:x0 + r.shape[1]] = r
+    cell[y0 : y0 + r.shape[0], x0 : x0 + r.shape[1]] = r
     tiles.append(cell)
 tiles += [pixels(os.path.join(OUT, v + ".png")) for v in done]
 cols = 2
@@ -440,7 +475,7 @@ rows = (len(tiles) + cols - 1) // cols
 sheet = np.ones((rows * H, cols * W, 4), np.float32)
 for i, t in enumerate(tiles):
     y = (rows - 1 - i // cols) * H
-    sheet[y:y + H, (i % cols) * W:(i % cols + 1) * W] = t[:H, :W]
+    sheet[y : y + H, (i % cols) * W : (i % cols + 1) * W] = t[:H, :W]
 img = bpy.data.images.new("sheet", cols * W, rows * H)
 img.pixels = sheet.ravel()
 img.filepath_raw = os.path.join(OUT, "sheet.png")

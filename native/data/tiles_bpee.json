@@ -2,7 +2,7 @@
  "_doc": [
   "What Emerald's tiles mean to the views and the height solver, by hand. See docs/game-data.md.",
   "metatiles: how many metatiles a primary tileset has (ids from there on are the secondary's) and how many a map can use.",
-  "behaviors: a metatile behavior (bpee.json's metatile_behaviors) -> its class, for any game: door (a building's door: the 3D view puts a door there), warp (stairs, arrow warps, holes: drawn like doors in 2D), tall_grass (grass with encounters, dressed with tall grass), pond and ocean (surface appearance only), waterfall (the terrain shapes it like rock; the solver treats it as a south face), ledge_<s|n|e|w> (jumped across that way), ledge_<se|ne|nw|sw> (a ledge's outside corner: it drops both ways and can't be jumped). Behaviors not listed have no class.",
+  "behaviors: a metatile behavior (bpee.json's metatile_behaviors) -> its class, for any game: door (a building's door: the 3D view puts a door there), warp (stairs, arrow warps, holes: drawn like doors in 2D), tall_grass (grass with encounters, dressed with tall grass), pond and ocean (surface appearance only), shallow (water the player wades through on foot: the 3D view draws it as one surface with the sea, shallow), waterfall (the terrain shapes it like rock; the solver treats it as a south face), ledge_<s|n|e|w> (jumped across that way), ledge_<se|ne|nw|sw> (a ledge's outside corner: it drops both ways and can't be jumped). Behaviors not listed have no class.",
   "grass_tufts: tileset -> the metatiles of plain grass the views dress with a few tufts."
  ],
  "metatiles": {"primary": 512, "total": 1024},
@@ -19,6 +19,7 @@
   "MB_WESTWARD_CURRENT": "ocean",
   "MB_NORTHWARD_CURRENT": "ocean",
   "MB_SOUTHWARD_CURRENT": "ocean",
+  "MB_SHALLOW_WATER": "shallow",
   "MB_WATERFALL": "waterfall",
   "MB_JUMP_SOUTH": "ledge_s",
   "MB_JUMP_NORTH": "ledge_n",

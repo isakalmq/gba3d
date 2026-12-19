@@ -21,15 +21,25 @@ import kit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
-M = {k: kit.material(k, base=c, rough=r) for k, (c, r) in {
-    "case": ("#d5d5dd", 0.35), "stand": ("#8b8b9c", 0.4), "panel": ("#3c3c50", 0.3),
-    "orange": ("#f6a040", 0.2), "yellow": ("#f6e040", 0.2), "red": ("#e84838", 0.2), "blue": ("#58a0f0", 0.2),
-}.items()}
+M = {
+    k: kit.material(k, base=c, rough=r)
+    for k, (c, r) in {
+        "case": ("#d5d5dd", 0.35),
+        "stand": ("#8b8b9c", 0.4),
+        "panel": ("#3c3c50", 0.3),
+        "orange": ("#f6a040", 0.2),
+        "yellow": ("#f6e040", 0.2),
+        "red": ("#e84838", 0.2),
+        "blue": ("#58a0f0", 0.2),
+    }.items()
+}
 B = kit.box_minmax
-parts = [B("foot_l", (-0.35, -0.3, 0), (-0.15, 0.3, 0.06), M["stand"]),
-         B("foot_r", (0.15, -0.3, 0), (0.35, 0.3, 0.06), M["stand"]),
-         B("stand", (-0.22, -0.18, 0.06), (0.22, 0.18, 0.6), M["stand"], bevel=0.03, segments=2),
-         B("head", (-0.4, -0.35, 0.6), (0.4, 0.35, 0.95), M["case"], bevel=0.04, segments=2)]
+parts = [
+    B("foot_l", (-0.35, -0.3, 0), (-0.15, 0.3, 0.06), M["stand"]),
+    B("foot_r", (0.15, -0.3, 0), (0.35, 0.3, 0.06), M["stand"]),
+    B("stand", (-0.22, -0.18, 0.06), (0.22, 0.18, 0.6), M["stand"], bevel=0.03, segments=2),
+    B("head", (-0.4, -0.35, 0.6), (0.4, 0.35, 0.95), M["case"], bevel=0.04, segments=2),
+]
 # the sloping panel of lamps on top
 tilt = math.radians(-22)
 pan = B("panel", (-0.34, -0.28, -0.02), (0.34, 0.28, 0.02), M["panel"])

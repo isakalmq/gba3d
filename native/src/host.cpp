@@ -1,5 +1,7 @@
 #include "host.hpp"
 
+#include <algorithm>
+
 namespace emerald {
 
 Host::Host(Core& core, const Data& data, bool check_rom) : core_(core), data_(data), grids_(data) {
@@ -37,21 +39,50 @@ bool Host::refresh(bool continued) {
         snapshot_ = std::move(held);
         return true;
     }
-    auto snap = std::make_shared<const Snapshot>(read_snapshot(core_, data_, core_.frame(), continued ? snapshot_.get() : nullptr));
+    auto snap = std::make_shared<const Snapshot>(
+        read_snapshot(core_, data_, core_.frame(), continued ? snapshot_.get() : nullptr));
     // Whenever the map is loaded, not only when the player can act: after a warp the new map
     // fades in and the player walks out of the door with controls locked (TRANSITION), and the
     // views must already show the new map then.
+    // Decode the grid only when the buffer's bytes changed: almost every frame they haven't.
     std::optional<MapGrid> g;
-    if (snap->map_loaded) g = grids_.read(core_);
+    if (snap->map_loaded && (!grid_ || grids_.changed(core_))) g = grids_.read(core_);
     // A snapshot read with a failed read in it is not the game: keep the last good one.
-    if (!core_.error().empty()) return false;
+    if (!core_.error().empty()) {
+        grids_.forget();   // what it decoded wasn't kept
+        return false;
+    }
     snapshot_ = std::move(snap);
     if (g && (!grid_ || grid_->width != g->width || grid_->height != g->height || grid_->blocks != g->blocks ||
               grid_->connections != g->connections)) {
         grid_ = std::make_shared<const MapGrid>(std::move(*g));
+        widen();
         grid_version_++;
     }
     return false;
+}
+
+void Host::set_grid_margin(int tiles) {
+    tiles = std::max(tiles, 0);
+    if (tiles == grid_margin_) return;
+    grid_margin_ = tiles;
+    if (grid_) {
+        widen();
+        grid_version_++;
+    }
+}
+
+void Host::widen() {
+    wide_grid_ = grid_;
+    if (!grid_ || grid_margin_ == 0) return;
+    auto wide = grids_.widen(core_, *grid_, snapshot_->map_group, snapshot_->map_num, grid_margin_);
+    // A ROM read the widening couldn't make is the map data's, not the game's: keep the
+    // game's buffer alone rather than stop the game.
+    if (!core_.error().empty()) {
+        core_.clear_error();
+        return;
+    }
+    if (wide) wide_grid_ = std::make_shared<const MapGrid>(std::move(*wide));
 }
 
 FrameResult Host::step(std::optional<uint32_t> raw) {
@@ -64,8 +95,8 @@ FrameResult Host::step(std::optional<uint32_t> raw) {
         return r;
     }
     auto prev = snapshot_;
-    // Manual input in the overworld overrides a running intent.
-    if (raw_keys != 0 && controller_.current() && prev->mode == Mode::Overworld) controller_.cancel("user_input");
+    // Manual input in the overworld overrides a running intent and the ones queued after it.
+    if (raw_keys != 0 && controller_.busy() && prev->mode == Mode::Overworld) controller_.cancel("user_input");
     uint32_t k = controller_.step(prev.get()) | raw_keys;
     core_.set_keys(k);
     core_.run_frame();

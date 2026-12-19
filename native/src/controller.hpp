@@ -12,6 +12,7 @@
 #include <memory>
 #include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 #include "snapshot.hpp"
@@ -25,14 +26,39 @@ constexpr uint32_t R = 1 << 8, L = 1 << 9;
 }  // namespace keys
 
 enum class IntentStatus : int { Queued, Running, Done, Aborted };
+/// The kinds of intent, in the order of Intent::args' alternatives.
 enum class IntentKind : int { Face, Interact, AdvanceText, Choose, Press };
+
+/// Each kind of intent's arguments.
+namespace intent {
+struct Face {
+    Dir direction = Dir::None;
+};
+/// The object with `local_id`, or without one the tile (x, y), next to the player.
+struct Interact {
+    std::optional<int> local_id;
+    int x = 0, y = 0;
+};
+struct AdvanceText {
+    bool until_closed = false;
+};
+struct Choose {
+    int index = 0;   // negative: cancel with B
+};
+struct Press {
+    uint32_t buttons = 0;
+    int frames = 1;
+};
+}  // namespace intent
 
 struct Intent {
     int id = 0;   // the caller's
-    IntentKind kind = IntentKind::Press;
+    std::variant<intent::Face, intent::Interact, intent::AdvanceText, intent::Choose, intent::Press> args =
+        intent::Press{};
     IntentStatus status = IntentStatus::Queued;
     std::string reason;
     bool finished() const { return status == IntentStatus::Done || status == IntentStatus::Aborted; }
+    IntentKind kind() const { return static_cast<IntentKind>(args.index()); }
 
     /// Turn to face a direction without walking.
     static Intent face(Dir d);
@@ -47,16 +73,7 @@ struct Intent {
     /// Hold buttons (keys::A, ...) for some frames, then let go.
     static Intent press(uint32_t buttons, int frames = 1);
 
-    // arguments
-    int x = 0, y = 0;
-    std::optional<int> local_id;
-    Dir direction = Dir::None;
-    bool until_closed = false;
-    int index = 0;
-    uint32_t buttons = 0;
-    int frames = 1;
-
-    // working state
+    // working state, while the controller runs it
     int frames_run = 0, turn_wait = 0, since_press = 0, no_menu = 0, moves = 0, held = 0;
     bool pressed = false, tap_release = false;
 };
@@ -68,6 +85,7 @@ public:
 
     /// Queue an intent; with replace, abort the current one and everything queued.
     std::shared_ptr<Intent> submit(Intent intent, bool replace = true);
+    /// Abort the current intent and everything queued behind it.
     void cancel(const std::string& reason = "cancelled");
     bool busy() const { return current_ || !queue_.empty(); }
     const Intent* current() const { return current_.get(); }
@@ -80,11 +98,11 @@ public:
 private:
     void finish(Intent& it, IntentStatus status, const std::string& reason = "");
     void set_status(Intent& it, IntentStatus status, const std::string& reason);
-    uint32_t step_face(Intent& it, const Snapshot& snap);
-    uint32_t step_interact(Intent& it, const Snapshot& snap);
-    uint32_t step_advance_text(Intent& it, const Snapshot& snap);
-    uint32_t step_choose(Intent& it, const Snapshot& snap);
-    uint32_t step_press(Intent& it);
+    uint32_t step(Intent& it, const intent::Face& a, const Snapshot& snap);
+    uint32_t step(Intent& it, const intent::Interact& a, const Snapshot& snap);
+    uint32_t step(Intent& it, const intent::AdvanceText& a, const Snapshot& snap);
+    uint32_t step(Intent& it, const intent::Choose& a, const Snapshot& snap);
+    uint32_t step(Intent& it, const intent::Press& a, const Snapshot& snap);
 
     std::shared_ptr<Intent> current_;
     std::deque<std::shared_ptr<Intent>> queue_;

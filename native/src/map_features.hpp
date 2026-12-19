@@ -16,8 +16,8 @@ enum class LedgeShape : int { Straight, EndLeft, EndRight, Single, OuterCorner, 
 
 /// A feature at map coordinates. A ledge tile has its piece and turn.
 struct MapFeature {
-    FeatureKind kind;
-    int x, y;
+    FeatureKind kind{};
+    int x = 0, y = 0;
     Dir facing = Dir::None;
     LedgeShape ledge = LedgeShape::Straight;
     bool operator==(const MapFeature&) const = default;
@@ -34,6 +34,6 @@ bool is_plain_grass(const MapGrid& g, int x, int y);
 /// outside it, in the border block the game draws there, out to `margin` tiles beyond the
 /// buffer. Map coordinates.
 std::vector<MapFeature> find(const MapGrid& g, int margin = 0);
-}  // namespace features
+} // namespace features
 
-}  // namespace emerald
+} // namespace emerald

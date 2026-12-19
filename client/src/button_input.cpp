@@ -19,24 +19,29 @@ struct Named {
     uint32_t bit;
 };
 const Named Names[] = {
-    {"a", keys::A},       {"b", keys::B},         {"l", keys::L},       {"r", keys::R},
-    {"start", keys::Start}, {"select", keys::Select}, {"up", keys::Up},   {"down", keys::Down},
-    {"left", keys::Left}, {"right", keys::Right},
+    {"a", keys::A},           {"b", keys::B},   {"l", keys::L},       {"r", keys::R},       {"start", keys::Start},
+    {"select", keys::Select}, {"up", keys::Up}, {"down", keys::Down}, {"left", keys::Left}, {"right", keys::Right},
 };
 
 // Keyboard: physical keys, so the layout doesn't move them.
 const std::pair<Key, uint32_t> KeyBindings[] = {
-    {KEY_UP, keys::Up}, {KEY_DOWN, keys::Down},   {KEY_LEFT, keys::Left},      {KEY_RIGHT, keys::Right},
-    {KEY_Z, keys::A},   {KEY_X, keys::B},         {KEY_ENTER, keys::Start},    {KEY_BACKSPACE, keys::Select},
+    {KEY_UP, keys::Up}, {KEY_DOWN, keys::Down}, {KEY_LEFT, keys::Left},   {KEY_RIGHT, keys::Right},
+    {KEY_Z, keys::A},   {KEY_X, keys::B},       {KEY_ENTER, keys::Start}, {KEY_BACKSPACE, keys::Select},
     {KEY_A, keys::L},   {KEY_S, keys::R},
 };
 
 // Gamepads, by Godot's SDL names: the bottom face button is A and the right one B (as on an
 // Xbox pad's labels), the shoulders and triggers are L and R, Back/Share is Select.
 const std::pair<JoyButton, uint32_t> PadBindings[] = {
-    {JOY_BUTTON_DPAD_UP, keys::Up},   {JOY_BUTTON_DPAD_DOWN, keys::Down},   {JOY_BUTTON_DPAD_LEFT, keys::Left},
-    {JOY_BUTTON_DPAD_RIGHT, keys::Right}, {JOY_BUTTON_A, keys::A},          {JOY_BUTTON_B, keys::B},
-    {JOY_BUTTON_LEFT_SHOULDER, keys::L}, {JOY_BUTTON_RIGHT_SHOULDER, keys::R}, {JOY_BUTTON_START, keys::Start},
+    {JOY_BUTTON_DPAD_UP, keys::Up},
+    {JOY_BUTTON_DPAD_DOWN, keys::Down},
+    {JOY_BUTTON_DPAD_LEFT, keys::Left},
+    {JOY_BUTTON_DPAD_RIGHT, keys::Right},
+    {JOY_BUTTON_A, keys::A},
+    {JOY_BUTTON_B, keys::B},
+    {JOY_BUTTON_LEFT_SHOULDER, keys::L},
+    {JOY_BUTTON_RIGHT_SHOULDER, keys::R},
+    {JOY_BUTTON_START, keys::Start},
     {JOY_BUTTON_BACK, keys::Select},
 };
 constexpr float StickThreshold = 0.5f, TriggerThreshold = 0.5f;

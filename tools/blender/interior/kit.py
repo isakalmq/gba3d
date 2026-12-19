@@ -13,14 +13,14 @@
 #
 # Conventions (the same as tools/blender/littleroot_house.py):
 #   - 1 Blender unit = 1 map tile = 1 Godot unit (about a metre: the player is 1.5 tall).
-#   - Blender is Z-up; the front of a piece faces -Y (south in World3D, +Z in glTF), so a
+#   - Blender is Z-up; the front of a piece faces -Y (south in WorldView3D, +Z in glTF), so a
 #     piece that stands against the back wall has its back towards +Y.
 #   - Floor pieces: origin = middle of the footprint, at floor level.
 #     Wall pieces (picture, clock): origin on the wall surface (local Y = 0, the piece
 #     sticks out towards -Y), at floor level, so the piece is modelled at its hanging height.
 #     Pieces that sit on another (the PC on the desk): origin at the middle of the base.
 #   - Colours are given in sRGB as the GBA shows them; materials scale them by
-#     GAME_EXPOSURE because World3D lights surfaces much brighter than their base colour.
+#     GAME_EXPOSURE because WorldView3D lights surfaces much brighter than their base colour.
 #     preview.py divides its lights by the same factor.
 #   - Materials are single-sided (backface culling) and meshes closed, like the house.
 import math
@@ -51,7 +51,7 @@ _TMP = tempfile.mkdtemp(prefix="interior_")
 
 # -- command line ------------------------------------------------------------------------
 def _args():
-    return sys.argv[sys.argv.index("--") + 1:] if "--" in sys.argv else []
+    return sys.argv[sys.argv.index("--") + 1 :] if "--" in sys.argv else []
 
 
 def cli(default=None):
@@ -98,7 +98,7 @@ def rgb(c):
     """'#rrggbb' or (r, g, b) in 0..255 sRGB -> linear (r, g, b)."""
     if isinstance(c, str):
         c = c.lstrip("#")
-        c = tuple(int(c[i:i + 2], 16) for i in (0, 2, 4))
+        c = tuple(int(c[i : i + 2], 16) for i in (0, 2, 4))
     return tuple(_lin1(v) for v in c)
 
 
@@ -126,7 +126,7 @@ def derived_normal(name, strength=4.0, blur=1, invert=False):
         lum = 1.0 - lum
     s = strength * max(w, h) / 512.0
     dx = (np.roll(lum, -1, 1) - np.roll(lum, 1, 1)) * 0.5 * s
-    dy = (np.roll(lum, -1, 0) - np.roll(lum, 1, 0)) * 0.5 * s     # rows run bottom-up: +V
+    dy = (np.roll(lum, -1, 0) - np.roll(lum, 1, 0)) * 0.5 * s  # rows run bottom-up: +V
     n = np.stack([-dx, -dy, np.ones_like(lum)], -1)
     n /= np.linalg.norm(n, axis=-1, keepdims=True)
     out = np.concatenate([n * 0.5 + 0.5, np.ones((h, w, 1), np.float32)], -1)
@@ -176,9 +176,22 @@ def neutral_texture(name, level=0.8):
     return os.path.join(_TMP, base + ".jpg")
 
 
-def material(name, base="#ffffff", rough=0.6, metal=0.0, tex=None, tint=None, normal=None,
-             bump=0.0, rough_tex=None, emission=None, emission_strength=1.0, emission_tex=None,
-             alpha_tex=False, double_sided=False):
+def material(
+    name,
+    base="#ffffff",
+    rough=0.6,
+    metal=0.0,
+    tex=None,
+    tint=None,
+    normal=None,
+    bump=0.0,
+    rough_tex=None,
+    emission=None,
+    emission_strength=1.0,
+    emission_tex=None,
+    alpha_tex=False,
+    double_sided=False,
+):
     """A Principled material that survives the glTF export.
 
     base      colour when there is no texture ('#rrggbb' or 0..255 tuple, sRGB)
@@ -265,7 +278,8 @@ class Palette:
         pal = kit.Palette("books", {"blue": "#6363c6", "red": "#c64a42"}, rough=0.5)
         pal.paint(kit.box(...), "blue")      # or kit.box(..., mat=pal["blue"])
     """
-    CELL = 16       # pixels per colour: the cell's middle survives mipmapping at a distance
+
+    CELL = 16  # pixels per colour: the cell's middle survives mipmapping at a distance
 
     def __init__(self, name, colours, rough=0.6, metal=0.0, double_sided=False):
         self.keys = list(colours)
@@ -273,7 +287,7 @@ class Palette:
         px = np.ones((c, n * c, 4), np.float32)
         for i, k in enumerate(self.keys):
             col = colours[k].lstrip("#")
-            px[:, i * c:(i + 1) * c, :3] = [int(col[j:j + 2], 16) / 255 for j in (0, 2, 4)]   # sRGB, as stored
+            px[:, i * c : (i + 1) * c, :3] = [int(col[j : j + 2], 16) / 255 for j in (0, 2, 4)]  # sRGB, as stored
         img = bpy.data.images.new(name, n * c, c)
         img.pixels = px.ravel()
         path = os.path.join(_TMP, name + ".png")
@@ -358,12 +372,20 @@ def box_minmax(name, lo, hi, mat=None, bevel=0.0, segments=3):
     return box(name, hi - lo, (lo + hi) / 2, mat, bevel, segments)
 
 
-def cylinder(name, radius, depth, loc=(0, 0, 0), mat=None, segments=32, radius2=None,
-             axis="Z", bevel=0.0, bevel_segments=3):
+def cylinder(
+    name, radius, depth, loc=(0, 0, 0), mat=None, segments=32, radius2=None, axis="Z", bevel=0.0, bevel_segments=3
+):
     """A capped cylinder (or cone with radius2) centred on loc, along axis X, Y or Z."""
     bm = bmesh.new()
-    bmesh.ops.create_cone(bm, cap_ends=True, cap_tris=False, segments=segments,
-                          radius1=radius, radius2=radius if radius2 is None else radius2, depth=depth)
+    bmesh.ops.create_cone(
+        bm,
+        cap_ends=True,
+        cap_tris=False,
+        segments=segments,
+        radius1=radius,
+        radius2=radius if radius2 is None else radius2,
+        depth=depth,
+    )
     if axis != "Z":
         rot = Matrix.Rotation(math.pi / 2, 4, "Y" if axis == "X" else "X")
         bmesh.ops.transform(bm, matrix=rot, verts=bm.verts)
@@ -388,8 +410,16 @@ def lathe(name, profile, loc=(0, 0, 0), mat=None, segments=48, axis="Z"):
     bm = bmesh.new()
     vs = [bm.verts.new((r, 0, z)) for r, z in profile]
     edges = [bm.edges.new((vs[i], vs[i + 1])) for i in range(len(vs) - 1)]
-    bmesh.ops.spin(bm, geom=vs + edges, cent=(0, 0, 0), axis=(0, 0, 1), angle=2 * math.pi,
-                   steps=segments, use_merge=True, use_duplicate=False)
+    bmesh.ops.spin(
+        bm,
+        geom=vs + edges,
+        cent=(0, 0, 0),
+        axis=(0, 0, 1),
+        angle=2 * math.pi,
+        steps=segments,
+        use_merge=True,
+        use_duplicate=False,
+    )
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-6)
     bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
     if axis != "Z":
@@ -403,8 +433,12 @@ def rounded_rect(w, h, r, segments=6):
     """Counter-clockwise outline of a w x h rectangle with corner radius r, centred on 0."""
     r = min(r, w / 2 - 1e-5, h / 2 - 1e-5)
     pts = []
-    for cx, cy, a0 in ((w / 2 - r, h / 2 - r, 0), (-w / 2 + r, h / 2 - r, 90),
-                       (-w / 2 + r, -h / 2 + r, 180), (w / 2 - r, -h / 2 + r, 270)):
+    for cx, cy, a0 in (
+        (w / 2 - r, h / 2 - r, 0),
+        (-w / 2 + r, h / 2 - r, 90),
+        (-w / 2 + r, -h / 2 + r, 180),
+        (w / 2 - r, -h / 2 + r, 270),
+    ):
         for i in range(segments + 1):
             a = math.radians(a0 + 90 * i / segments)
             pts.append((cx + r * math.cos(a), cy + r * math.sin(a)))
@@ -418,16 +452,16 @@ def extrude(name, outline, depth, plane="XZ", loc=(0, 0, 0), mat=None, bevel=0.0
     n = len(outline)
     verts = []
     for side in (0, 1):
-        for (u, v) in outline:
+        for u, v in outline:
             if plane == "XZ":
                 verts.append((u, -depth / 2 + side * depth, v))
             else:
                 verts.append((u, v, side * depth))
     if plane == "XZ":
-        bottom = list(range(n))                     # front face (y = -depth/2) faces -Y
+        bottom = list(range(n))  # front face (y = -depth/2) faces -Y
         top = list(range(2 * n - 1, n - 1, -1))
     else:
-        bottom = list(range(n - 1, -1, -1))         # bottom face faces -Z
+        bottom = list(range(n - 1, -1, -1))  # bottom face faces -Z
         top = list(range(n, 2 * n))
     faces = [bottom, top]
     for i in range(n):
@@ -640,16 +674,24 @@ def apply_transforms(ob):
 
 def export(objs, name, out=None, blend=None):
     """Write OUT/<name>.glb (modifiers applied, glTF Y-up) and print a summary."""
-    if out is None:             # a script that didn't call cli() itself
+    if out is None:  # a script that didn't call cli() itself
         out, blend = cli()
     bpy.ops.object.select_all(action="DESELECT")
     for o in objs:
         o.select_set(True)
     bpy.context.view_layer.objects.active = objs[0]
     path = os.path.join(out, name + ".glb")
-    bpy.ops.export_scene.gltf(filepath=path, use_selection=True, export_format="GLB",
-                              export_yup=True, export_apply=True, export_image_format="AUTO",
-                              export_jpeg_quality=90, export_cameras=False, export_lights=False)
+    bpy.ops.export_scene.gltf(
+        filepath=path,
+        use_selection=True,
+        export_format="GLB",
+        export_yup=True,
+        export_apply=True,
+        export_image_format="AUTO",
+        export_jpeg_quality=90,
+        export_cameras=False,
+        export_lights=False,
+    )
     dg = bpy.context.evaluated_depsgraph_get()
     tris = 0
     lo, hi = Vector((1e9,) * 3), Vector((-1e9,) * 3)
@@ -666,8 +708,10 @@ def export(objs, name, out=None, blend=None):
             hi = Vector(map(max, hi, w))
         ev.to_mesh_clear()
     mats = sorted({s.material.name for o in objs for s in getattr(o, "material_slots", []) if s.material})
-    print(f"exported {path}: {os.path.getsize(path) / 1024:.0f} KiB, {tris} triangles, "
-          f"bounds {tuple(round(c, 3) for c in lo)} .. {tuple(round(c, 3) for c in hi)}, materials {mats}")
+    print(
+        f"exported {path}: {os.path.getsize(path) / 1024:.0f} KiB, {tris} triangles, "
+        f"bounds {tuple(round(c, 3) for c in lo)} .. {tuple(round(c, 3) for c in hi)}, materials {mats}"
+    )
     if blend:
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(blend))
     return path

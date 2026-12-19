@@ -390,6 +390,34 @@
    "addr": 135416020,
    "size": 32
   },
+  "gFieldEffectObjectTemplate_SandFootprints": {
+   "addr": 139513164,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_DeepSandFootprints": {
+   "addr": 139513256,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_BikeTireTracks": {
+   "addr": 139513412,
+   "size": 24
+  },
+  "gFieldEffectObjectTemplate_Ripple": {
+   "addr": 139512584,
+   "size": 24
+  },
+  "gFieldCamera": {
+   "addr": 50355664,
+   "size": 24
+  },
+  "gTotalCameraPixelOffsetX": {
+   "addr": 50355692,
+   "size": 2
+  },
+  "gTotalCameraPixelOffsetY": {
+   "addr": 50355688,
+   "size": 2
+  },
   "StartMenuPokedexCallback": {
    "addr": 134871988,
    "size": 60
@@ -543,6 +571,7 @@
   "FLAG_SYS_GAME_CLEAR": 2148,
   "FLAG_SYS_PC_LANETTE": 2219,
   "MAPHEADER_REGION_MAP_SECTION": 20,
+  "MAPHEADER_MAP_TYPE": 23,
   "DLG_FRAME_TILE_FIRST": 512,
   "DLG_FRAME_TILE_END": 532,
   "DLG_FRAME_CORNER_X": 0,
@@ -570,7 +599,29 @@
   "PLAYER_AVATAR_FLAG_SURFING": 8,
   "PLAYER_AVATAR_FLAG_DASH": 128,
   "SAVEBLOCK1_LOCATION": 4,
+  "SAVEBLOCK1_POS": 0,
+  "FIELD_CAMERA_X": 16,
+  "FIELD_CAMERA_Y": 20,
   "MAPHEADER_MAP_LAYOUT_ID": 18,
+  "MAPHEADER_MAP_LAYOUT": 0,
+  "MAPHEADER_CONNECTIONS": 12,
+  "MAP_LAYOUT_WIDTH": 0,
+  "MAP_LAYOUT_HEIGHT": 4,
+  "MAP_LAYOUT_BORDER": 8,
+  "MAP_LAYOUT_MAP": 12,
+  "MAP_LAYOUT_PRIMARY_TILESET": 16,
+  "MAP_LAYOUT_SECONDARY_TILESET": 20,
+  "MAP_CONNECTIONS_COUNT": 0,
+  "MAP_CONNECTIONS_LIST": 4,
+  "MAP_CONNECTION_SIZE": 12,
+  "MAP_CONNECTION_DIRECTION": 0,
+  "MAP_CONNECTION_OFFSET": 4,
+  "MAP_CONNECTION_GROUP": 8,
+  "MAP_CONNECTION_NUM": 9,
+  "TILESET_METATILE_ATTRIBUTES": 16,
+  "BACKUP_MAP_LAYOUT_WIDTH": 0,
+  "BACKUP_MAP_LAYOUT_HEIGHT": 4,
+  "BACKUP_MAP_LAYOUT_MAP": 8,
   "TASK_SIZE": 40,
   "TASK_IS_ACTIVE": 4,
   "TASK_DATA": 8,
@@ -596,6 +647,8 @@
   "SPRITE_POS": 32,
   "SPRITE_DATA": 46,
   "SPRITE_FLAGS": 62,
+  "SPRITE_TEMPLATE": 20,
+  "SPRITE_ANIM": 42,
   "MAX_SPRITES": 64,
   "POKEDEX_NATIONAL_MAGIC": 2,
   "POKEDEX_OWNED": 16,
@@ -882,6 +935,14 @@
   36,
   37,
   42
+ ],
+ "reflective_behaviors": [
+  16,
+  20,
+  22,
+  26,
+  32,
+  43
  ],
  "object_gfx": {
   "BRENDAN_NORMAL": 0,
@@ -2565,6 +2626,82 @@
   385,
   386
  ],
+ "ground_marks": {
+  "templates": {
+   "gFieldEffectObjectTemplate_SandFootprints": "footprints",
+   "gFieldEffectObjectTemplate_DeepSandFootprints": "deep_footprints",
+   "gFieldEffectObjectTemplate_BikeTireTracks": "tire_tracks",
+   "gFieldEffectObjectTemplate_Ripple": "ripple"
+  },
+  "footprint_dirs": [
+   "south",
+   "south",
+   "north",
+   "west",
+   "east"
+  ],
+  "tire_track_edges": [
+   [
+    "north",
+    "south"
+   ],
+   [
+    "north",
+    "south"
+   ],
+   [
+    "north",
+    "south"
+   ],
+   [
+    "west",
+    "east"
+   ],
+   [
+    "west",
+    "east"
+   ],
+   [
+    "south",
+    "east"
+   ],
+   [
+    "south",
+    "west"
+   ],
+   [
+    "north",
+    "west"
+   ],
+   [
+    "north",
+    "east"
+   ]
+  ],
+  "ripple_frames": [
+   12,
+   9,
+   9,
+   9,
+   9,
+   9,
+   11,
+   11
+  ],
+  "ripple_images": [
+   0,
+   1,
+   2,
+   3,
+   0,
+   1,
+   2,
+   4
+  ],
+  "track_timer": 1,
+  "track_flicker_from": 41,
+  "track_frames": 57
+ },
  "charmap": {
   "00": " ",
   "01": "À",

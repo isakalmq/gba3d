@@ -1,0 +1,23 @@
+# clang-tidy for the bridge: `make lint` and CI run it on the files a change touches.
+# A small set of checks that find real bugs, with no findings on main. Left out on purpose:
+#   the style families (readability-*, modernize-*, cppcoreguidelines-*), which agents
+#     "fix" with casts and noise
+#   clang-analyzer-*: slow, and its findings here were false positives
+#   bugprone-unchecked-optional-access: doesn't see doctest's REQUIRE, so every test trips it
+#   bugprone-branch-clone: flags if-else chains whose order is the point (Snapshot's mode)
+#   the rest: noisy on index arithmetic and error-message building
+Checks: >
+  -*,
+  bugprone-*,
+  performance-*,
+  -bugprone-easily-swappable-parameters,
+  -bugprone-narrowing-conversions,
+  -bugprone-implicit-widening-of-multiplication-result,
+  -bugprone-exception-escape,
+  -bugprone-unchecked-optional-access,
+  -bugprone-branch-clone,
+  -performance-inefficient-string-concatenation,
+  -performance-enum-size,
+  -performance-inefficient-vector-operation
+WarningsAsErrors: "*"
+HeaderFilterRegex: "(native|client)/(src|tests)/"

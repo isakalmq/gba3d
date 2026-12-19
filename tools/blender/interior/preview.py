@@ -9,11 +9,11 @@
 # (scaled up, pixels kept sharp) next to the views. --wall puts a back wall right behind
 # the piece (for pieces that stand against or hang on a wall). --outdoor is for the overworld
 # models (tools/blender/overworld/): grass tiles in the GBA's colour, lit by a sun from where
-# World3D's comes from (south-south-east, 55 degrees up) and a sky, instead of a room. --grid X,Y
+# WorldView3D's comes from (south-south-east, 55 degrees up) and a sky, instead of a room. --grid X,Y
 # puts a tile's centre at (X, Y), so the tiles line up with the piece's own (a one-tile piece
 # whose origin is its tile's centre: --grid 0,0); by default a tile corner is at the origin.
 # --no-player leaves the player out (he stands right of the piece, in front of the side view). Views:
-#   game   World3D's camera angle (60 degrees down, 40 degree fov), closer in
+#   game   WorldView3D's camera angle (60 degrees down, 40 degree fov), closer in
 #   hero   a three-quarter view from the front left
 #   front  an orthographic front elevation
 #   top    an orthographic plan, as the GBA's top-down view
@@ -30,7 +30,7 @@ from mathutils import Vector
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import kit  # noqa: E402
 
-a = sys.argv[sys.argv.index("--") + 1:]
+a = sys.argv[sys.argv.index("--") + 1 :]
 
 
 def opt(name, default=None):
@@ -62,8 +62,10 @@ def import_glb(path):
 def bounds(objs):
     bpy.context.view_layer.update()
     pts = [o.matrix_world @ Vector(c) for o in objs if o.type == "MESH" for c in o.bound_box]
-    return (Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))),
-            Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts))))
+    return (
+        Vector((min(p.x for p in pts), min(p.y for p in pts), min(p.z for p in pts))),
+        Vector((max(p.x for p in pts), max(p.y for p in pts), max(p.z for p in pts))),
+    )
 
 
 def mat(name, srgb, rough=0.8):
@@ -84,7 +86,7 @@ print(f"piece bounds {tuple(round(c, 3) for c in lo)} .. {tuple(round(c, 3) for 
 # -- floor: one slab per tile, the gaps show the tile grid; its top is 1 cm below z = 0 so
 #    a piece with its own floor at z = 0 (a room shell) does not coincide with it ------------
 if OUTDOOR:
-    floor_m, gap_m = mat("floor", "#73c6a5"), mat("gap", "#5fae8f")      # Littleroot's grass
+    floor_m, gap_m = mat("floor", "#73c6a5"), mat("gap", "#5fae8f")  # Littleroot's grass
 else:
     floor_m, gap_m = mat("floor", "#cfc4a4"), mat("gap", "#8f8670")
 bpy.ops.mesh.primitive_plane_add(size=40, location=(0, 0, -0.035))
@@ -93,7 +95,7 @@ bpy.ops.mesh.primitive_cube_add(size=1)
 tile = bpy.context.object
 tile.scale = (0.98, 0.98, 0.02)
 tile.data.materials.append(floor_m)
-gx, gy = (GRID[0] - 0.5, GRID[1] - 0.5) if GRID else (0.0, 0.0)     # a tile corner
+gx, gy = (GRID[0] - 0.5, GRID[1] - 0.5) if GRID else (0.0, 0.0)  # a tile corner
 for ty in range(-7, 6):
     for tx in range(-7, 8):
         t = tile.copy()
@@ -139,6 +141,7 @@ if os.path.exists(PLAYER_GLB) and PLAYER:
 else:
     player_top = 0
 
+
 # -- light: a warm key from the front left, a cool fill, a soft room ambient ------------------
 def area(name, loc, target, energy, size, colour):
     ld = bpy.data.lights.new(name, "AREA")
@@ -155,7 +158,7 @@ world = bpy.data.worlds.new("w")
 world.use_nodes = True
 scene.world = world
 if OUTDOOR:
-    # World3D's sun points 55 degrees down, turned 35 degrees: it shines from the
+    # WorldView3D's sun points 55 degrees down, turned 35 degrees: it shines from the
     # south-south-east. Sun and sky are set so an unshaded horizontal surface renders at about
     # its sRGB colour (2/3 from the sun, 1/3 from the sky), as the GBA shows it.
     sd = bpy.data.lights.new("sun", "SUN")
@@ -164,8 +167,13 @@ if OUTDOOR:
     sd.color = (1.0, 0.97, 0.92)
     sun = bpy.data.objects.new("sun", sd)
     bpy.context.collection.objects.link(sun)
-    down = Vector((-math.sin(math.radians(35)) * math.cos(math.radians(55)),
-                   math.cos(math.radians(35)) * math.cos(math.radians(55)), -math.sin(math.radians(55))))
+    down = Vector(
+        (
+            -math.sin(math.radians(35)) * math.cos(math.radians(55)),
+            math.cos(math.radians(35)) * math.cos(math.radians(55)),
+            -math.sin(math.radians(55)),
+        )
+    )
     sun.rotation_euler = down.to_track_quat("-Z", "Y").to_euler()
     world.node_tree.nodes["Background"].inputs["Color"].default_value = (*kit.rgb("#dfe8f2"), 1)
     world.node_tree.nodes["Background"].inputs["Strength"].default_value = 2.0 * 0.35
@@ -216,9 +224,13 @@ def camera(name, loc, target, fov_v=None, ortho=None):
 
 def persp(name, yaw, pitch, fov):
     d = radius / math.sin(math.radians(fov / 2)) * 1.08
-    dirn = Vector((math.sin(math.radians(yaw)) * math.cos(math.radians(pitch)),
-                   -math.cos(math.radians(yaw)) * math.cos(math.radians(pitch)),
-                   math.sin(math.radians(pitch))))
+    dirn = Vector(
+        (
+            math.sin(math.radians(yaw)) * math.cos(math.radians(pitch)),
+            -math.cos(math.radians(yaw)) * math.cos(math.radians(pitch)),
+            math.sin(math.radians(pitch)),
+        )
+    )
     camera(name, fc + dirn * d, fc, fov_v=fov)
 
 
@@ -255,13 +267,13 @@ if REF and os.path.exists(REF):
     r = pixels(os.path.abspath(REF))
     k = max(1, min(W // r.shape[1], H // r.shape[0]))
     r = np.repeat(np.repeat(r, k, 0), k, 1)
-    step = max(1, -(-r.shape[0] // H), -(-r.shape[1] // W))      # a reference bigger than a view: shrink it
+    step = max(1, -(-r.shape[0] // H), -(-r.shape[1] // W))  # a reference bigger than a view: shrink it
     r = r[::step, ::step]
     cell = np.zeros((H, W, 4), np.float32)
     cell[..., :3] = 0.12
     cell[..., 3] = 1
     y0, x0 = (H - r.shape[0]) // 2, (W - r.shape[1]) // 2
-    cell[y0:y0 + r.shape[0], x0:x0 + r.shape[1]] = r
+    cell[y0 : y0 + r.shape[0], x0 : x0 + r.shape[1]] = r
     tiles.append(cell)
 for v in done:
     tiles.append(pixels(os.path.join(OUT, v + ".png")))
@@ -272,7 +284,7 @@ for i, t in enumerate(tiles):
     rr, cc = i // cols, i % cols
     # image rows run bottom-up: the first tile goes at the top
     y = (rows - 1 - rr) * H
-    sheet[y:y + H, cc * W:(cc + 1) * W] = t[:H, :W]
+    sheet[y : y + H, cc * W : (cc + 1) * W] = t[:H, :W]
 img = bpy.data.images.new("sheet", cols * W, rows * H)
 img.pixels = sheet.ravel()
 img.filepath_raw = os.path.join(OUT, "sheet.png")

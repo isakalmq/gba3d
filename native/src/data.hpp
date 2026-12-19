@@ -25,6 +25,34 @@ namespace gen3 {
 constexpr int MapOffset = 7;   // map buffer coords = map coords + 7
 constexpr int GridMetatileMask = 0x03FF, GridCollisionMask = 0x0C00, GridCollisionShift = 10, GridElevationShift = 12,
               GridUndefined = 0x03FF;
+/// How high (pixels) a jumper is over a two-tile ledge jump, one entry per 2 of its 32 frames
+/// (event_object_movement.c: sJumpY_High), and its peak.
+constexpr int JumpHigh[] = {4, 6, 8, 10, 11, 12, 12, 12, 11, 10, 9, 8, 6, 4, 0, 0};
+constexpr int JumpHighPeak = 12;
+/// Frames a ledge jump takes, and a step walking and running when an object doesn't say.
+constexpr int JumpFrames = 32, WalkFrames = 16, RunFrames = 8;
+
+/// The side of a w x h map that (x, y), outside it, lies past (south and north first).
+constexpr Dir side_past(int x, int y, int w, int h) {
+    return y >= h ? Dir::South : y < 0 ? Dir::North : x >= w ? Dir::East : Dir::West;
+}
+
+/// (x, y), past the `side` edge of a w x h map, in the coordinates of the map connected there
+/// (`offset` along the edge, as struct MapConnection has it; ow x oh tiles). Nothing where that
+/// map doesn't reach along the edge (a map further along may).
+constexpr std::optional<std::pair<int, int>> across(int x, int y, int w, int h, Dir side, int offset, int ow, int oh) {
+    int ox = x, oy = y;
+    switch (side) {
+        case Dir::South: ox = x - offset, oy = y - h; break;
+        case Dir::North: ox = x - offset, oy = y + oh; break;
+        case Dir::East: ox = x - w, oy = y - offset; break;
+        case Dir::West: ox = x + ow, oy = y - offset; break;
+        default: return std::nullopt;
+    }
+    bool along = side == Dir::South || side == Dir::North ? ox >= 0 && ox < ow : oy >= 0 && oy < oh;
+    if (!along) return std::nullopt;
+    return std::pair{ox, oy};
+}
 }  // namespace gen3
 
 constexpr Dir Dirs[] = {Dir::South, Dir::North, Dir::West, Dir::East};
@@ -55,6 +83,7 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
 /// is compared against main callbacks and task functions). Each is resolved once, when the data
 /// is parsed (Data::symbols), so a missing one stops the game at startup rather than the first
 /// time a rare path (a battle transition, the save dialog) needs it.
+// clang-format off
 #define EMERALD_SYMBOLS(X) \
     X(gActionSelectionCursor) X(gBackupMapLayout) X(gBattleOutcome) X(gBattleTypeFlags) X(gCamera) X(gMain) \
     X(gMapHeader) X(gMenuCallback) X(gMoveSelectionCursor) X(gObjectEvents) X(gPaletteFade) X(gPlayerAvatar) \
@@ -76,13 +105,16 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(sItemStorage_OptionDescriptions) X(sMainMenuTexts) X(sMultichoiceLists) X(sPCNameStrings) \
     X(sPlayerPCMenuActions) X(sText_PokenavCallEllipsis) X(sTopMenuNumOptions) X(sTopMenuOptionOrder) \
     X(Task_FlyOut) X(Task_FlyIn) X(gSprites) X(SpriteCB_FlyBirdSwoopDown) \
-    X(Task_FieldMoveShowMonOutdoors) X(Task_FieldMoveShowMonIndoors) X(gMapGroups)
+    X(Task_FieldMoveShowMonOutdoors) X(Task_FieldMoveShowMonIndoors) X(gMapGroups) \
+    X(gFieldCamera) X(gTotalCameraPixelOffsetX) X(gTotalCameraPixelOffsetY)
+// clang-format on
 
 /// The constants (struct layouts, offsets, flags, counts) the bridge reads, resolved the same way.
+// clang-format off
 #define EMERALD_CONSTANTS(X) \
     X(DLG_FRAME_CORNER_X) X(DLG_FRAME_CORNER_Y) X(DLG_FRAME_TILE_END) X(DLG_FRAME_TILE_FIRST) X(FIELD_BGS) \
     X(FIELD_BG_PALETTES) X(FLAG_BADGE01_GET) X(FLAG_SYS_B_DASH) X(FLAG_SYS_NATIONAL_DEX) \
-    X(FLAG_SYS_POKEDEX_GET) X(MAPHEADER_REGION_MAP_SECTION) X(NATIONAL_DEX_COUNT) X(NATIONAL_DEX_MAGIC) \
+    X(FLAG_SYS_POKEDEX_GET) X(MAPHEADER_REGION_MAP_SECTION) X(MAPHEADER_MAP_TYPE) X(NATIONAL_DEX_COUNT) X(NATIONAL_DEX_MAGIC) \
     X(NATIONAL_DEX_VAR_VALUE) X(NUM_BADGES) X(NUM_DEX_FLAG_BYTES) X(SAVEBLOCK1_FLAGS) X(SAVEBLOCK1_SEEN1) \
     X(SAVEBLOCK1_SEEN2) X(SAVEBLOCK1_VARS) X(SAVEBLOCK2_OPTIONS) X(SAVEBLOCK2_PLAYER_GENDER) \
     X(SAVEBLOCK2_PLAYER_NAME) X(SAVEBLOCK2_PLAY_TIME_HOURS) X(SAVEBLOCK2_PLAY_TIME_MINUTES) \
@@ -102,7 +134,14 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(PALETTE_FADE_MODE) X(TRANSITION_DATA_BG0HOFS_LOWER) X(TRANSITION_DATA_BG0HOFS_UPPER) X(SPRITE_SIZE) \
     X(SPRITE_CALLBACK) X(SPRITE_POS) X(SPRITE_DATA) X(SPRITE_FLAGS) X(MAX_SPRITES) X(POKEDEX_NATIONAL_MAGIC) \
     X(POKEDEX_OWNED) X(POKEDEX_SEEN) X(MENU_CURSOR_POS) X(WINDOW_SIZE) X(MENU_ACTION_SIZE) \
-    X(MULTICHOICE_LIST_SIZE) X(MULTICHOICE_LIST_COUNT) X(BG_CONFIG2_TILEMAP)
+    X(MULTICHOICE_LIST_SIZE) X(MULTICHOICE_LIST_COUNT) X(BG_CONFIG2_TILEMAP) \
+    X(MAPHEADER_MAP_LAYOUT) X(MAPHEADER_CONNECTIONS) X(MAP_LAYOUT_WIDTH) X(MAP_LAYOUT_HEIGHT) X(MAP_LAYOUT_BORDER) \
+    X(MAP_LAYOUT_MAP) X(MAP_LAYOUT_PRIMARY_TILESET) X(MAP_LAYOUT_SECONDARY_TILESET) X(MAP_CONNECTIONS_COUNT) \
+    X(MAP_CONNECTIONS_LIST) X(MAP_CONNECTION_SIZE) X(MAP_CONNECTION_DIRECTION) X(MAP_CONNECTION_OFFSET) \
+    X(MAP_CONNECTION_GROUP) X(MAP_CONNECTION_NUM) X(TILESET_METATILE_ATTRIBUTES) X(BACKUP_MAP_LAYOUT_WIDTH) \
+    X(BACKUP_MAP_LAYOUT_HEIGHT) X(BACKUP_MAP_LAYOUT_MAP) \
+    X(SAVEBLOCK1_POS) X(FIELD_CAMERA_X) X(FIELD_CAMERA_Y) X(SPRITE_TEMPLATE) X(SPRITE_ANIM)
+// clang-format on
 
 /// Resolved symbol addresses (Data::symbols.gMain...).
 struct Symbols {
@@ -116,6 +155,24 @@ struct Constants {
 #define EMERALD_FIELD(name) int name = 0;
     EMERALD_CONSTANTS(EMERALD_FIELD)
 #undef EMERALD_FIELD
+};
+
+class Game;
+
+/// The marks people leave behind them: footprints in sand (deeper ones in deep sand), a bike's
+/// tire tracks, and ripples where they move on calm water.
+enum class MarkKind : int { Footprints, DeepFootprints, TireTracks, Ripple };
+
+/// How the game's marks look and last (bpee.json's ground_marks): the sprite template of each
+/// kind, what its animations mean, and how long tracks and ripples stay.
+struct MarkData {
+    std::map<uint32_t, MarkKind> templates;   // by the template's address
+    std::vector<Dir> footprint_dirs;          // the way the walker went, by animation
+    std::vector<std::pair<Dir, Dir>> tire_track_edges;   // the tile edges a track joins, by animation
+    std::vector<int> ripple_frames;           // how long each frame of the ripple lasts
+    std::vector<int> ripple_images;           // and which of its pictures it shows
+    int track_timer = 1;                      // the sprite data[] that counts a track's frames
+    int track_flicker_from = 0, track_frames = 0;
 };
 
 /// The game's data. Where a value has several names, the by-value lookups keep the first
@@ -135,6 +192,8 @@ public:
     std::unordered_map<std::string, int> mb;
     std::map<int, std::string> mb_names;
     std::set<int> surfable, encounter;
+    /// Where the game draws people's reflections (MetatileBehavior_IsReflective).
+    std::set<int> reflective;
     std::map<int, std::string> gfx_names;
     std::unordered_map<std::string, int> movement_actions;
     std::map<int, Dir> ledge_jumps;
@@ -149,6 +208,7 @@ public:
     std::vector<std::string> map_popup_themes;   // the map name pop-up's look, by map section
     std::vector<std::string> fly_out_steps, fly_in_steps;   // Fly's task states, by index
     std::vector<int> regional_dex;
+    MarkData marks;
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
     Symbols symbols;
     /// Their sizes in bytes (0 for code), for arrays whose length the bridge works out.
@@ -165,6 +225,10 @@ public:
 
     std::string map_name(int group, int num) const;
     std::string code_name(uint32_t addr) const;
+
+    /// The game these data belong to, when the Game parsed them (game.hpp: Game::of finds the
+    /// rest of the game's files from a Data either way).
+    const Game* game = nullptr;
 
 private:
     std::unordered_map<uint32_t, std::string> code_names_;

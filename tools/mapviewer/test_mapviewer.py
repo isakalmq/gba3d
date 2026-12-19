@@ -1,4 +1,5 @@
 """Run: python3 -m unittest discover -s tools/mapviewer   (EMERALD_ROM=... adds a real-ROM check)"""
+
 import os
 import sys
 import tempfile
@@ -47,7 +48,7 @@ class MapViewerTests(unittest.TestCase):
         d = R.GameData()
         self.assertEqual(d.tileset_name(d.sym["gTileset_General"]), "gTileset_General")
         self.assertGreater(len([n for n in d._tileset_names.values() if n.startswith("gTileset_")]), 50)
-        self.assertEqual(d.tileset_name(0x08494000), "0x08494000")    # the fake ROM's: no symbol
+        self.assertEqual(d.tileset_name(0x08494000), "0x08494000")  # the fake ROM's: no symbol
 
     def test_rejects_other_games(self):
         rom = bytearray(fake_rom.build())
@@ -62,7 +63,8 @@ class MapViewerTests(unittest.TestCase):
 
         def at(tx, ty):
             o = (ty * 16 * w + tx * 16 + 8) * 4
-            return rgba[o:o + 3]
+            return rgba[o : o + 3]
+
         self.assertNotEqual(at(1, 1), at(16, 5))
         self.assertEqual(at(1, 1), at(2, 10))
 
@@ -70,7 +72,7 @@ class MapViewerTests(unittest.TestCase):
         maps = fake()
         m = maps.read(0, 0)
         ids = maps.metatile_ids(m)
-        self.assertEqual(ids, [0, 1, 2, 3, 4, 5])   # the fake tileset defines six metatiles
+        self.assertEqual(ids, [0, 1, 2, 3, 4, 5])  # the fake tileset defines six metatiles
         w, h, _ = maps.render_sheet(m, ids)
         self.assertEqual((w, h), (16 * 16, 16))
         self.assertEqual(maps.attribute(m, 4) & 0xFF, maps.data.behavior_ids["MB_TALL_GRASS"])
@@ -84,15 +86,24 @@ class MapViewerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             self.assertEqual(mapviewer.write_site(fake(), out, ["SLATEPORT_CITY"]), 1)
-            for f in ("index.html", "maps.js", "viewer.js", "viewer.css", "maps/0_1.html", "maps/0_1.png", "maps/0_1_metatiles.png"):
+            for f in (
+                "index.html",
+                "maps.js",
+                "viewer.js",
+                "viewer.css",
+                "maps/0_1.html",
+                "maps/0_1.png",
+                "maps/0_1_metatiles.png",
+            ):
                 self.assertTrue((out / f).exists(), f)
             self.assertFalse((out / "maps/0_0.html").exists())
             self.assertIn('"name":"SLATEPORT_CITY"', (out / "maps/0_1.html").read_text())
             # the metatile search's index: each map's tilesets and the metatiles it uses
             import json
+
             site = json.loads((out / "maps.js").read_text().removeprefix("window.SITE = ").rstrip().rstrip(";"))
             (entry,) = site["maps"]
-            self.assertEqual(entry["u"], [2, 3])                       # the room: walls and floor
+            self.assertEqual(entry["u"], [2, 3])  # the room: walls and floor
             # a sample place for each: a wall (blocked) and the floor furthest from the edges
             self.assertEqual([a & 1 for a in entry["at"]], [1, 0])
             self.assertEqual(divmod(entry["at"][1] >> 1, 10), (2, 2))
@@ -109,48 +120,74 @@ class MapViewerTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             self.assertEqual(mapviewer.write_site(fake(), out, outdoor=True, heights=False), 1)
-            self.assertTrue((out / "maps/0_0.html").exists())          # the town (a city)
-            self.assertFalse((out / "maps/0_1.html").exists())         # the room (indoor)
+            self.assertTrue((out / "maps/0_0.html").exists())  # the town (a city)
+            self.assertFalse((out / "maps/0_1.html").exists())  # the room (indoor)
             self.assertEqual(mapviewer.write_site(fake(), out, heights=False), 2)
 
     def test_pages_carry_height_roles(self):
         import json
+
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             mapviewer.write_site(fake(), out, ["PETALBURG_CITY"])
             text = (out / "maps/0_0.html").read_text()
-            page = json.loads(text[text.index("window.MAP = ") + 13:text.index(";</script>\n<script src=\"../viewer.js")])
+            page = json.loads(
+                text[text.index("window.MAP = ") + 13 : text.index(';</script>\n<script src="../viewer.js')]
+            )
             ht = page["height"]
             self.assertEqual(len(ht["role"]), 24 * 16)
             self.assertEqual(ht["roles"][ht["role"][9 * 24 + 11]], "ledge_s")
             self.assertEqual(ht["sources"][ht["source"][9 * 24 + 11]], "behavior")
-            self.assertEqual(ht["roles"][ht["role"][0]], "")              # a wall: unknown
+            self.assertEqual(ht["roles"][ht["role"][0]], "")  # a wall: unknown
             try:
                 import scipy  # noqa: F401
             except ImportError:
                 self.assertIn("note", ht)
                 return
             self.assertEqual(len(ht["h"]), 24 * 16)
-            self.assertEqual({b[4] for b in ht["bends"]}, {"ledge.prefer"})   # the ledge can be walked around
+            self.assertEqual({b[4] for b in ht["bends"]}, {"ledge.prefer"})  # the ledge can be walked around
             mapviewer.write_site(fake(), out, ["PETALBURG_CITY"], heights=False)
             self.assertIn('"height":null', (out / "maps/0_0.html").read_text())
 
     def test_pages_show_3d_renders_when_there_are_any(self):
         import json
+
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
             mapviewer.write_site(fake(), out, ["PETALBURG_CITY"], heights=False)
             self.assertIn('"render3d":null', (out / "maps/0_0.html").read_text())
             # what the client's renderer writes (client/src/map_renderer.hpp)
             (out / "3d").mkdir()
-            (out / "3d/0_0.json").write_text(json.dumps({
-                "group": 0, "num": 0, "name": "PETALBURG_CITY", "width": 24, "height": 16, "ground": [0] * 24 * 16,
-                "views": [{"view": "se", "image": "0_0_se.png", "width": 10, "height": 5, "scale": 24,
-                           "origin": [0, 0, 0], "right": [1, 0, 0], "down": [0, 0, 1]}]}))
+            (out / "3d/0_0.json").write_text(
+                json.dumps(
+                    {
+                        "group": 0,
+                        "num": 0,
+                        "name": "PETALBURG_CITY",
+                        "width": 24,
+                        "height": 16,
+                        "ground": [0] * 24 * 16,
+                        "views": [
+                            {
+                                "view": "se",
+                                "image": "0_0_se.png",
+                                "width": 10,
+                                "height": 5,
+                                "scale": 24,
+                                "origin": [0, 0, 0],
+                                "right": [1, 0, 0],
+                                "down": [0, 0, 1],
+                            }
+                        ],
+                    }
+                )
+            )
             mapviewer.write_site(fake(), out, ["PETALBURG_CITY"], heights=False)
             text = (out / "maps/0_0.html").read_text()
-            page = json.loads(text[text.index("window.MAP = ") + 13:text.index(";</script>\n<script src=\"../viewer.js")])
-            self.assertEqual(page["render3d"]["views"][0]["image"], "../3d/0_0_se.png")   # from the page
+            page = json.loads(
+                text[text.index("window.MAP = ") + 13 : text.index(';</script>\n<script src="../viewer.js')]
+            )
+            self.assertEqual(page["render3d"]["views"][0]["image"], "../3d/0_0_se.png")  # from the page
             self.assertEqual(len(page["render3d"]["ground"]), 24 * 16)
 
     def test_chooses_maps_by_name_or_number(self):

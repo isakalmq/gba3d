@@ -1,14 +1,15 @@
 # Cloud containers
 
 `tools/setup_cloud.sh` installs everything the project uses into a fresh Ubuntu 24.04
-container, as root, so a cloud session (Claude Code on the web, CI) can build, test, model
+container, as root, so a cloud session (Claude Code on the web, CI) can build, test, lint, model
 and record without fetching tools first:
 
 | What | Where | For |
 |---|---|---|
 | g++ 13, CMake, Ninja, `libmgba-dev` | apt | `make client`, `make test` |
 | git, gcc, make, `libpng-dev`, `binutils-arm-none-eabi` | apt | `make rom` |
-| Python 3 with numpy and Pillow | apt | `tools/*.py`, `make maps` |
+| Python 3 with numpy, Pillow and scipy | apt (pip if missing) | `tools/*.py`, `make maps`, the height solver |
+| clang-format and clang-tidy 18, ruff (pinned) | apt, pip | `make lint`; the clone's pre-push hook (`core.hooksPath tools/git-hooks`) runs it |
 | ffmpeg, Xvfb, Mesa | apt | screenshots (`xvfb-run godot ...`), `tools/record.sh` |
 | Godot 4.7.2 (standard build) | `/opt/godot`, `godot` on PATH | running, importing, exporting |
 | Godot 4.7.2 web and Linux export templates | `~/.local/share/godot/export_templates` | `make web`, desktop exports |

@@ -4,7 +4,7 @@
 #include <functional>
 #include <tuple>
 
-#include "tiles.hpp"
+#include "game.hpp"
 
 namespace emerald {
 
@@ -30,17 +30,25 @@ int MapGrid::drawn_metatile(int bx, int by) const {
     return b & gen3::GridMetatileMask;
 }
 
+int MapGrid::drawn_behavior(int bx, int by) const {
+    if (inside(bx, by) && block(bx, by) != gen3::GridUndefined) return behavior_at(bx, by);
+    int gx = bx - offset + gen3::MapOffset, gy = by - offset + gen3::MapOffset;
+    return border_behaviors[((gx + 1) & 1) + (((gy + 1) & 1) << 1)];
+}
+
 const std::vector<uint16_t>& GridReader::attributes(Memory& mem, uint32_t layout) {
-    uint32_t primary = mem.u32(layout + 0x10), secondary = mem.u32(layout + 0x14);
+    const Constants& c = d_.consts;
+    uint32_t primary = mem.u32(layout + c.MAP_LAYOUT_PRIMARY_TILESET),
+             secondary = mem.u32(layout + c.MAP_LAYOUT_SECONDARY_TILESET);
     auto key = std::make_pair(primary, secondary);
     if (auto it = attr_cache_.find(key); it != attr_cache_.end()) return it->second;
-    const Tiles& tiles = Tiles::of(d_);
+    const Tiles& tiles = Game::of(d_).tiles;
     const int split = tiles.metatiles_in_primary, total = tiles.metatiles_total;
     std::vector<uint16_t> lut(static_cast<size_t>(total));
     const std::tuple<int, int, uint32_t> sets[] = {{0, split, primary}, {split, total - split, secondary}};
     for (auto [base, count, ts] : sets) {
         if (ts == 0) continue;
-        uint32_t attrs = mem.u32(ts + 0x10);
+        uint32_t attrs = mem.u32(ts + c.TILESET_METATILE_ATTRIBUTES);
         if (attrs == 0) continue;
         auto raw = mem.bytes(attrs, static_cast<uint32_t>(count) * 2);
         for (int i = 0; i < count; i++) lut[base + i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
@@ -48,46 +56,75 @@ const std::vector<uint16_t>& GridReader::attributes(Memory& mem, uint32_t layout
     return attr_cache_[key] = std::move(lut);
 }
 
-std::optional<MapGrid> GridReader::read(Memory& mem) {
-    uint32_t bml = d_.symbols.gBackupMapLayout;
-    uint32_t w = mem.u32(bml), h = mem.u32(bml + 4), ptr = mem.u32(bml + 8);
-    if (w == 0 || w > 0x200 || h == 0 || h > 0x200 || ptr < 0x02000000 || ptr >= 0x02040000) return std::nullopt;
-    auto raw = mem.bytes(ptr, w * h * 2);
-    MapGrid g;
-    g.data = &d_;
-    g.width = static_cast<int>(w);
-    g.height = static_cast<int>(h);
-    g.blocks.resize(w * h);
-    g.behaviors.resize(w * h);
-    uint32_t layout = mem.u32(d_.symbols.gMapHeader);
-    const auto& lut = attributes(mem, layout);
-    for (size_t i = 0; i < g.blocks.size(); i++) {
-        g.blocks[i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
-        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
-    }
-    uint32_t border_ptr = mem.u32(layout + 0x08);
-    if (border_ptr >= 0x08000000 && border_ptr < 0x0A000000) {
-        auto rb = mem.bytes(border_ptr, 8);
-        for (int i = 0; i < 4; i++) g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
-    }
-    g.connections = mem.u8(d_.symbols.sMapConnectionFlags);
-    g.primary_tileset = mem.u32(layout + 0x10);
-    g.secondary_tileset = mem.u32(layout + 0x14);
-    return g;
-}
-
-// -- the map buffer from ROM data (fieldmap.c: InitMapLayoutData and the Fill*Connection) --
-// Emerald's structs: MapHeader {layout 0x00, events 0x04, scripts 0x08, connections 0x0C},
-// MapLayout {width 0x00, height 0x04, border 0x08, map 0x0C, primary 0x10, secondary 0x14},
-// MapConnections {count 0x00, list 0x04} of MapConnection {direction 0x00, offset 0x04,
-// group 0x08, num 0x09}, 12 bytes each.
-
 namespace {
 
 constexpr int ConnectionSouth = 1, ConnectionNorth = 2, ConnectionWest = 3, ConnectionEast = 4;
 bool rom_pointer(uint32_t p) { return p >= 0x08000000 && p < 0x0A000000; }
 
+/// A block's metatile behavior, from the layout's metatile attribute table.
+uint8_t behavior_of(const std::vector<uint16_t>& lut, uint16_t block) {
+    return static_cast<uint8_t>(lut[std::min<size_t>(block & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
+}
+
+void fill_behaviors(MapGrid& g, const std::vector<uint16_t>& lut) {
+    g.behaviors.resize(g.blocks.size());
+    for (size_t i = 0; i < g.blocks.size(); i++) g.behaviors[i] = behavior_of(lut, g.blocks[i]);
+}
+
+/// The layout's 2x2 border block (with its behaviours) and its tilesets, into g.
+void read_layout_extras(Memory& mem, const Constants& c, uint32_t layout, const std::vector<uint16_t>& lut,
+                        MapGrid& g) {
+    uint32_t border = mem.u32(layout + c.MAP_LAYOUT_BORDER);
+    if (rom_pointer(border)) {
+        auto rb = mem.bytes(border, 8);
+        for (int i = 0; i < 4; i++) {
+            g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
+            g.border_behaviors[i] = behavior_of(lut, g.border[i]);
+        }
+    }
+    g.primary_tileset = mem.u32(layout + c.MAP_LAYOUT_PRIMARY_TILESET);
+    g.secondary_tileset = mem.u32(layout + c.MAP_LAYOUT_SECONDARY_TILESET);
+}
+
 }  // namespace
+
+std::optional<GridReader::RawBuffer> GridReader::raw_buffer(Memory& mem) const {
+    const Constants& c = d_.consts;
+    uint32_t bml = d_.symbols.gBackupMapLayout;
+    RawBuffer r;
+    r.width = mem.u32(bml + c.BACKUP_MAP_LAYOUT_WIDTH), r.height = mem.u32(bml + c.BACKUP_MAP_LAYOUT_HEIGHT);
+    r.map = mem.u32(bml + c.BACKUP_MAP_LAYOUT_MAP);
+    if (r.width == 0 || r.width > 0x200 || r.height == 0 || r.height > 0x200 || r.map < 0x02000000 ||
+        r.map >= 0x02040000)
+        return std::nullopt;
+    r.bytes = mem.bytes(r.map, r.width * r.height * 2);
+    r.layout = mem.u32(d_.symbols.gMapHeader + c.MAPHEADER_MAP_LAYOUT);
+    r.connections = mem.u8(d_.symbols.sMapConnectionFlags);
+    return r;
+}
+
+bool GridReader::changed(Memory& mem) { return raw_buffer(mem) != last_; }
+
+std::optional<MapGrid> GridReader::read(Memory& mem) {
+    last_ = raw_buffer(mem);
+    if (!last_) return std::nullopt;
+    const RawBuffer& raw = *last_;
+    MapGrid g;
+    g.data = &d_;
+    g.width = static_cast<int>(raw.width);
+    g.height = static_cast<int>(raw.height);
+    g.blocks.resize(static_cast<size_t>(raw.width) * raw.height);
+    for (size_t i = 0; i < g.blocks.size(); i++)
+        g.blocks[i] = static_cast<uint16_t>(raw.bytes[2 * i] | raw.bytes[2 * i + 1] << 8);
+    const auto& lut = attributes(mem, raw.layout);
+    fill_behaviors(g, lut);
+    read_layout_extras(mem, d_.consts, raw.layout, lut, g);
+    g.connections = raw.connections;
+    return g;
+}
+
+// -- the map buffer from ROM data (fieldmap.c: InitMapLayoutData and the Fill*Connection) --
+// The structs' field offsets are the data's (MAPHEADER_*, MAP_LAYOUT_*, MAP_CONNECTION*).
 
 uint32_t GridReader::map_header(Memory& rom, int group, int num) const {
     if (group < 0 || num < 0) return 0;
@@ -99,12 +136,49 @@ uint32_t GridReader::map_header(Memory& rom, int group, int num) const {
     return rom_pointer(header) ? header : 0;
 }
 
-std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
+std::optional<GridReader::HeaderInfo> GridReader::header(Memory& rom, int group, int num) const {
+    const Constants& c = d_.consts;
+    uint32_t h = map_header(rom, group, num);
+    if (!h) return std::nullopt;
+    return HeaderInfo{rom.u16(h + c.MAPHEADER_MAP_LAYOUT_ID), rom.u8(h + c.MAPHEADER_REGION_MAP_SECTION),
+                      rom.u8(h + c.MAPHEADER_MAP_TYPE), rom.u32(h + c.MAPHEADER_MAP_LAYOUT)};
+}
+
+std::optional<GridReader::RomMap> GridReader::rom_map(Memory& rom, int group, int num) const {
+    const Constants& c = d_.consts;
     uint32_t header = map_header(rom, group, num);
     if (!header) return std::nullopt;
-    uint32_t layout = rom.u32(header);
-    if (!rom_pointer(layout)) return std::nullopt;
-    int mw = static_cast<int>(rom.u32(layout)), mh = static_cast<int>(rom.u32(layout + 4));
+    RomMap m;
+    m.layout = rom.u32(header + c.MAPHEADER_MAP_LAYOUT);
+    if (!rom_pointer(m.layout)) return std::nullopt;
+    m.width = static_cast<int>(rom.u32(m.layout + c.MAP_LAYOUT_WIDTH));
+    m.height = static_cast<int>(rom.u32(m.layout + c.MAP_LAYOUT_HEIGHT));
+    m.blocks = rom.u32(m.layout + c.MAP_LAYOUT_MAP);
+    if (!rom_pointer(m.blocks)) return std::nullopt;
+    uint32_t conns = rom.u32(header + c.MAPHEADER_CONNECTIONS);
+    if (!rom_pointer(conns)) return m;
+    int count = static_cast<int>(rom.u32(conns + c.MAP_CONNECTIONS_COUNT));
+    uint32_t list = rom.u32(conns + c.MAP_CONNECTIONS_LIST);
+    for (int k = 0; k < count && rom_pointer(list); k++) {
+        uint32_t e = list + static_cast<uint32_t>(c.MAP_CONNECTION_SIZE * k);
+        int dir = rom.u8(e + c.MAP_CONNECTION_DIRECTION);
+        int og = rom.u8(e + c.MAP_CONNECTION_GROUP), on = rom.u8(e + c.MAP_CONNECTION_NUM);
+        uint32_t other = map_header(rom, og, on);
+        if (!other || dir < ConnectionSouth || dir > ConnectionEast) continue;
+        uint32_t ol = rom.u32(other + c.MAPHEADER_MAP_LAYOUT);
+        if (!rom_pointer(ol)) continue;
+        m.links.push_back({static_cast<Dir>(dir), static_cast<int>(rom.u32(e + c.MAP_CONNECTION_OFFSET)), og, on,
+                           static_cast<int>(rom.u32(ol + c.MAP_LAYOUT_WIDTH)),
+                           static_cast<int>(rom.u32(ol + c.MAP_LAYOUT_HEIGHT)), ol});
+    }
+    return m;
+}
+
+std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
+    const Constants& c = d_.consts;
+    auto self = rom_map(rom, group, num);
+    if (!self) return std::nullopt;
+    const int mw = self->width, mh = self->height;
     MapGrid g;
     g.data = &d_;
     g.width = mw + 2 * gen3::MapOffset + 1;   // MAP_OFFSET_W
@@ -112,136 +186,83 @@ std::optional<MapGrid> GridReader::load(Memory& rom, int group, int num) {
     g.blocks.assign(static_cast<size_t>(g.width) * g.height, static_cast<uint16_t>(gen3::GridUndefined));
     // copy `rows` rows of `cols` blocks from a layout's (x2, y2) to the buffer's (x, y)
     auto fill = [&](int x, int y, uint32_t from, int x2, int y2, int cols, int rows) {
-        int fw = static_cast<int>(rom.u32(from));
-        uint32_t map = rom.u32(from + 0x0C);
+        int fw = static_cast<int>(rom.u32(from + c.MAP_LAYOUT_WIDTH));
+        uint32_t map = rom.u32(from + c.MAP_LAYOUT_MAP);
         for (int j = 0; j < rows; j++) {
             if (y + j < 0 || y + j >= g.height || cols <= 0) continue;
             auto raw = rom.bytes(map + 2 * static_cast<uint32_t>((y2 + j) * fw + x2), static_cast<size_t>(cols) * 2);
             for (int i = 0; i < cols; i++)
-                g.blocks[static_cast<size_t>(y + j) * g.width + x + i] = static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
+                g.blocks[static_cast<size_t>(y + j) * g.width + x + i] =
+                    static_cast<uint16_t>(raw[2 * i] | raw[2 * i + 1] << 8);
         }
     };
-    fill(gen3::MapOffset, gen3::MapOffset, layout, 0, 0, mw, mh);
-    uint32_t conns = rom.u32(header + 0x0C);
-    if (rom_pointer(conns)) {
-        int count = static_cast<int>(rom.u32(conns));
-        uint32_t list = rom.u32(conns + 4);
-        for (int k = 0; k < count && rom_pointer(list); k++) {
-            uint32_t c = list + 12 * static_cast<uint32_t>(k);
-            int dir = rom.u8(c), offset = static_cast<int>(rom.u32(c + 4));
-            uint32_t other = map_header(rom, rom.u8(c + 8), rom.u8(c + 9));
-            if (!other) continue;
-            uint32_t ol = rom.u32(other);
-            int cw = static_cast<int>(rom.u32(ol)), ch = static_cast<int>(rom.u32(ol + 4));
-            if (dir >= ConnectionSouth && dir <= ConnectionEast)
-                g.links.push_back({static_cast<Dir>(dir), offset, rom.u8(c + 8), rom.u8(c + 9), cw, ch});
-            if (dir == ConnectionSouth || dir == ConnectionNorth) {
-                int x = offset + gen3::MapOffset, x2 = 0, cols;
-                if (x < 0) {
-                    x2 = -x;
-                    x += cw;
-                    cols = x < g.width ? x : g.width;
-                    x = 0;
-                } else {
-                    cols = x + cw < g.width ? cw : g.width - x;
-                }
-                if (dir == ConnectionSouth) fill(x, mh + gen3::MapOffset, ol, x2, 0, cols, gen3::MapOffset);
-                else fill(x, 0, ol, x2, ch - gen3::MapOffset, cols, gen3::MapOffset);
-                g.connections |= dir == ConnectionSouth ? 1 : 2;
-            } else if (dir == ConnectionWest || dir == ConnectionEast) {
-                int y = offset + gen3::MapOffset, y2 = 0, rows;
-                if (y < 0) {
-                    y2 = -y;
-                    rows = y + ch < g.height ? y + ch : g.height;
-                    y = 0;
-                } else {
-                    rows = y + ch < g.height ? ch : g.height - y;
-                }
-                if (dir == ConnectionWest) fill(0, y, ol, cw - gen3::MapOffset, y2, gen3::MapOffset, rows);
-                else fill(mw + gen3::MapOffset, y, ol, 0, y2, gen3::MapOffset + 1, rows);
-                g.connections |= dir == ConnectionWest ? 4 : 8;
+    fill(gen3::MapOffset, gen3::MapOffset, self->layout, 0, 0, mw, mh);
+    for (const auto& l : self->links) {
+        const int cw = l.width, ch = l.height;
+        if (l.direction == Dir::South || l.direction == Dir::North) {
+            int x = l.offset + gen3::MapOffset, x2 = 0, cols;
+            if (x < 0) {
+                x2 = -x;
+                x += cw;
+                cols = x < g.width ? x : g.width;
+                x = 0;
+            } else {
+                cols = x + cw < g.width ? cw : g.width - x;
             }
+            if (l.direction == Dir::South) fill(x, mh + gen3::MapOffset, l.layout, x2, 0, cols, gen3::MapOffset);
+            else fill(x, 0, l.layout, x2, ch - gen3::MapOffset, cols, gen3::MapOffset);
+            g.connections |= l.direction == Dir::South ? 1 : 2;
+        } else {
+            int y = l.offset + gen3::MapOffset, y2 = 0, rows;
+            if (y < 0) {
+                y2 = -y;
+                rows = y + ch < g.height ? y + ch : g.height;
+                y = 0;
+            } else {
+                rows = y + ch < g.height ? ch : g.height - y;
+            }
+            if (l.direction == Dir::West) fill(0, y, l.layout, cw - gen3::MapOffset, y2, gen3::MapOffset, rows);
+            else fill(mw + gen3::MapOffset, y, l.layout, 0, y2, gen3::MapOffset + 1, rows);
+            g.connections |= l.direction == Dir::West ? 4 : 8;
         }
+        g.links.push_back(l);
     }
-    const auto& lut = attributes(rom, layout);
-    g.behaviors.resize(g.blocks.size());
-    for (size_t i = 0; i < g.blocks.size(); i++)
-        g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(g.blocks[i] & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
-    uint32_t border = rom.u32(layout + 0x08);
-    if (rom_pointer(border)) {
-        auto rb = rom.bytes(border, 8);
-        for (int i = 0; i < 4; i++) g.border[i] = static_cast<uint16_t>(rb[2 * i] | rb[2 * i + 1] << 8);
-    }
-    g.primary_tileset = rom.u32(layout + 0x10);
-    g.secondary_tileset = rom.u32(layout + 0x14);
+    const auto& lut = attributes(rom, self->layout);
+    fill_behaviors(g, lut);
+    read_layout_extras(rom, c, self->layout, lut, g);
     return g;
 }
 
 std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int group, int num, int depth) {
-    // a map as widen walks them: its size, blocks and connections
-    struct Map {
-        int width = 0, height = 0;
-        uint32_t blocks = 0;
-        std::vector<MapGrid::Link> links;
-    };
-    std::map<std::pair<int, int>, std::optional<Map>> maps;
-    auto map = [&](int g, int n) -> const Map* {
+    std::map<std::pair<int, int>, std::optional<RomMap>> maps;
+    auto map = [&](int g, int n) -> const RomMap* {
         auto [it, added] = maps.try_emplace({g, n});
-        if (added) {
-            uint32_t header = map_header(rom, g, n);
-            uint32_t layout = header ? rom.u32(header) : 0;
-            if (!rom_pointer(layout) || !rom_pointer(rom.u32(layout + 0x0C))) return nullptr;
-            Map m{static_cast<int>(rom.u32(layout)), static_cast<int>(rom.u32(layout + 4)), rom.u32(layout + 0x0C), {}};
-            uint32_t conns = rom.u32(header + 0x0C);
-            if (rom_pointer(conns)) {
-                int count = static_cast<int>(rom.u32(conns));
-                uint32_t list = rom.u32(conns + 4);
-                for (int k = 0; k < count && rom_pointer(list); k++) {
-                    uint32_t c = list + 12 * static_cast<uint32_t>(k);
-                    int dir = rom.u8(c);
-                    uint32_t other = map_header(rom, rom.u8(c + 8), rom.u8(c + 9));
-                    if (!other || dir < ConnectionSouth || dir > ConnectionEast || !rom_pointer(rom.u32(other))) continue;
-                    uint32_t ol = rom.u32(other);
-                    m.links.push_back({static_cast<Dir>(dir), static_cast<int>(rom.u32(c + 4)), rom.u8(c + 8), rom.u8(c + 9),
-                                       static_cast<int>(rom.u32(ol)), static_cast<int>(rom.u32(ol + 4))});
-                }
-            }
-            it->second = std::move(m);
-        }
+        if (added) it->second = rom_map(rom, g, n);
         return it->second ? &*it->second : nullptr;
     };
     // the block at (x, y) of map m (its coordinates), across up to `hops` connections
-    std::function<std::optional<uint16_t>(const Map&, int, int, int)> block = [&](const Map& m, int x, int y,
-                                                                                  int hops) -> std::optional<uint16_t> {
+    std::function<std::optional<uint16_t>(const RomMap&, int, int, int)> block =
+        [&](const RomMap& m, int x, int y, int hops) -> std::optional<uint16_t> {
         if (x >= 0 && y >= 0 && x < m.width && y < m.height)
             return rom.u16(m.blocks + 2 * static_cast<uint32_t>(y * m.width + x));
         if (hops == 0) return std::nullopt;
-        Dir side = y >= m.height ? Dir::South : y < 0 ? Dir::North : x >= m.width ? Dir::East : Dir::West;
+        Dir side = gen3::side_past(x, y, m.width, m.height);
         for (const auto& l : m.links) {
             if (l.direction != side) continue;
-            const Map* o = map(l.group, l.num);
+            const RomMap* o = map(l.group, l.num);
             if (!o) continue;
-            int ox = x, oy = y;
-            switch (side) {
-                case Dir::South: ox = x - l.offset, oy = y - m.height; break;
-                case Dir::North: ox = x - l.offset, oy = y + o->height; break;
-                case Dir::East: ox = x - m.width, oy = y - l.offset; break;
-                default: ox = x + o->width, oy = y - l.offset; break;
-            }
-            // along the edge, only where the other map reaches (the next one may carry on)
-            bool along = side == Dir::South || side == Dir::North ? ox >= 0 && ox < o->width : oy >= 0 && oy < o->height;
-            if (!along) continue;
-            if (auto b = block(*o, ox, oy, hops - 1)) return b;
+            auto at = gen3::across(x, y, m.width, m.height, side, l.offset, o->width, o->height);
+            if (!at) continue;
+            if (auto b = block(*o, at->first, at->second, hops - 1)) return b;
         }
         return std::nullopt;
     };
 
-    const Map* self = map(group, num);
+    const RomMap* self = map(group, num);
     auto [mw, mh] = live.map_bounds();
     if (!self || depth < 0 || self->width != mw || self->height != mh) return std::nullopt;
-    uint32_t layout = rom.u32(map_header(rom, group, num));
     // the connected maps' blocks mean what the live map's tilesets say, as in the buffer
-    const auto& lut = attributes(rom, layout);
+    const auto& lut = attributes(rom, self->layout);
     MapGrid g = live;
     g.width = live.width + 2 * depth;
     g.height = live.height + 2 * depth;
@@ -261,7 +282,7 @@ std::optional<MapGrid> GridReader::widen(Memory& rom, const MapGrid& live, int g
             } else if (auto b = block(*self, bx - g.offset, by - g.offset, 2)) {
                 // past it, the maps connected to this one, and to those
                 g.blocks[i] = *b;
-                g.behaviors[i] = static_cast<uint8_t>(lut[std::min<size_t>(*b & gen3::GridMetatileMask, lut.size() - 1)] & 0xFF);
+                g.behaviors[i] = behavior_of(lut, *b);
             }
         }
     return g;

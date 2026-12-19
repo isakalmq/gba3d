@@ -17,19 +17,19 @@
 namespace emerald {
 
 /// A behavior's class (tiles_<game>.json "behaviors").
-enum class TileClass : uint8_t { None, Door, Warp, TallGrass, Pond, Ocean, Waterfall, Ledge, LedgeCorner };
+enum class TileClass : uint8_t { None, Door, Warp, TallGrass, Pond, Ocean, Shallow, Waterfall, Ledge, LedgeCorner };
 
 class Tiles {
 public:
     /// Parses tiles_<game>.json; behaviors are named as `d` names them (MB_...). Throws
     /// std::runtime_error (or nlohmann's errors) on an unknown class or behavior.
     static Tiles parse(std::string_view json, const Data& d);
-    /// The compiled-in table of the game `d` is: Emerald's (game_data.hpp).
-    static const Tiles& of(const Data& d);
 
     int metatiles_in_primary = 0, metatiles_total = 0;
 
-    TileClass of_behavior(int behavior) const { return behavior >= 0 && behavior < 256 ? classes_[behavior] : TileClass::None; }
+    TileClass of_behavior(int behavior) const {
+        return behavior >= 0 && behavior < 256 ? classes_[behavior] : TileClass::None;
+    }
     /// A ledge's drop (Ledge), or for an outside corner (LedgeCorner) the drop whose quarter
     /// turn counter-clockwise is the other one (ledges.hpp): South for a south-east corner.
     Dir ledge_facing(int behavior) const { return behavior >= 0 && behavior < 256 ? facing_[behavior] : Dir::None; }

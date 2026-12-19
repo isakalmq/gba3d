@@ -3,7 +3,8 @@
   "Which of Emerald's metatiles draw which object (types in object_types.json). See docs/objects.md.",
   "patterns: an object of several tiles, found where its whole block of metatiles is: rows top first, cells by space; a cell is hex metatile ids joined by | (one of them must be there), '?' first to make the cell optional (any metatile, but those ids are still parts of the object) or '.' for any metatile. Ids below 0x200 are the primary tileset's, the rest the secondary's: name the tilesets a pattern is for. mirrored: the model is drawn mirrored (May's house is Brendan's).",
   "tiles: tileset -> metatile id -> type, for objects of one tile: a blocked tile with that metatile is one.",
-  "overrides: location-based: {map, at: [x, y] (the object's top-left; omit for the whole map), type (only objects of this type; omit for any), use: the type to draw instead}. The first that fits wins."
+  "overrides: location-based: {map, at: [x, y] (the object's top-left; omit for the whole map), type (only objects of this type; omit for any), use: the type to draw instead}. The first that fits wins.",
+  "empty: tileset -> metatile ids that draw only plain ground (open water, grass, sand, paving) with nothing standing on it. The game blocks some of them (the sea past a route's edge, a map's border block); a blocked one is no object, so the 3D view draws just its ground. seed leaves them out of tiles."
  ],
  "patterns": [
   {
@@ -129,6 +130,13 @@
    "primary": "gTileset_General",
    "rows": [
     "0af|0cf"
+   ]
+  },
+  {
+   "type": "bridge",
+   "secondary": "gTileset_Rustboro",
+   "rows": [
+    "26d|26e|32e|336|33d|345|344|346|347|34c|34e|34f|350|351"
    ]
   },
   {
@@ -559,7 +567,6 @@
    "0x377": "unknown",
    "0x378": "unknown",
    "0x37a": "unknown",
-   "0x37b": "unknown",
    "0x380": "unknown",
    "0x381": "unknown",
    "0x382": "unknown",
@@ -1034,7 +1041,6 @@
    "0x274": "unknown.plant",
    "0x275": "unknown.plant",
    "0x276": "unknown.plant",
-   "0x279": "unknown",
    "0x285": "unknown",
    "0x286": "unknown",
    "0x287": "unknown",
@@ -1188,7 +1194,6 @@
    "0x30a": "unknown"
   },
   "gTileset_General": {
-   "0x001": "unknown.plant",
    "0x005": "unknown",
    "0x006": "unknown",
    "0x007": "planter",
@@ -1210,7 +1215,6 @@
    "0x021": "unknown",
    "0x026": "unknown.plant",
    "0x027": "unknown.plant",
-   "0x034": "unknown",
    "0x03d": "unknown",
    "0x03e": "unknown.plant",
    "0x03f": "unknown",
@@ -1229,16 +1233,12 @@
    "0x067": "unknown",
    "0x06e": "unknown.plant",
    "0x06f": "unknown.plant",
-   "0x0a1": "unknown",
    "0x0c6": "unknown.plant",
    "0x0c7": "unknown.plant",
    "0x0ce": "unknown.plant",
    "0x0f5": "unknown",
    "0x0f9": "unknown",
    "0x0fc": "unknown",
-   "0x123": "unknown",
-   "0x12b": "unknown",
-   "0x12c": "unknown",
    "0x132": "fence",
    "0x133": "fence",
    "0x134": "fence",
@@ -1251,25 +1251,11 @@
    "0x148": "fence",
    "0x149": "fence",
    "0x14a": "fence",
-   "0x170": "unknown",
-   "0x178": "unknown",
-   "0x179": "unknown",
-   "0x180": "unknown",
-   "0x189": "unknown",
-   "0x18a": "unknown",
-   "0x190": "unknown",
-   "0x192": "unknown",
    "0x194": "unknown",
-   "0x198": "unknown",
-   "0x1d0": "unknown.plant",
-   "0x1d2": "unknown.plant",
    "0x1d3": "unknown",
-   "0x1d8": "unknown.plant",
-   "0x1da": "unknown.plant",
    "0x1db": "unknown",
    "0x1de": "unknown.plant",
    "0x1df": "unknown.plant",
-   "0x1e9": "unknown.plant",
    "0x1ec": "unknown.plant",
    "0x1ed": "unknown.plant",
    "0x1f4": "unknown.plant",
@@ -1430,8 +1416,8 @@
    "0x253": "unknown",
    "0x254": "unknown",
    "0x255": "unknown",
-   "0x258": "unknown.plant",
-   "0x25a": "unknown.plant",
+   "0x258": "fence",
+   "0x25a": "fence",
    "0x25b": "unknown",
    "0x25c": "unknown",
    "0x25d": "unknown",
@@ -1639,11 +1625,9 @@
    "0x2ea": "unknown",
    "0x2eb": "unknown",
    "0x2ec": "unknown",
-   "0x2f0": "unknown",
    "0x2f1": "unknown",
    "0x2f2": "unknown",
    "0x2f3": "unknown",
-   "0x2f4": "unknown",
    "0x300": "unknown",
    "0x304": "unknown",
    "0x306": "unknown",
@@ -1800,19 +1784,7 @@
    "0x3fd": "unknown.plant"
   },
   "gTileset_Mossdeep": {
-   "0x207": "unknown",
-   "0x213": "unknown",
-   "0x215": "unknown",
-   "0x217": "unknown",
-   "0x21d": "unknown",
-   "0x223": "unknown",
    "0x274": "unknown",
-   "0x277": "unknown",
-   "0x27c": "unknown",
-   "0x27e": "unknown",
-   "0x27f": "unknown",
-   "0x285": "unknown",
-   "0x28c": "unknown",
    "0x290": "unknown",
    "0x291": "unknown",
    "0x292": "unknown",
@@ -2477,7 +2449,6 @@
    "0x2d4": "unknown",
    "0x2d6": "unknown",
    "0x2d8": "unknown",
-   "0x2d9": "unknown",
    "0x2da": "unknown",
    "0x2db": "unknown",
    "0x2dc": "unknown",
@@ -2556,6 +2527,57 @@
    "0x2e6": "unknown",
    "0x2e7": "unknown"
   }
+ },
+ "empty": {
+  "gTileset_BattleFrontierOutsideEast": [
+   "0x37b"
+  ],
+  "gTileset_Fallarbor": [
+   "0x279"
+  ],
+  "gTileset_General": [
+   "0x001",
+   "0x034",
+   "0x0a1",
+   "0x123",
+   "0x12b",
+   "0x12c",
+   "0x170",
+   "0x178",
+   "0x179",
+   "0x180",
+   "0x189",
+   "0x18a",
+   "0x190",
+   "0x192",
+   "0x198",
+   "0x1d0",
+   "0x1d2",
+   "0x1d8",
+   "0x1da",
+   "0x1e9"
+  ],
+  "gTileset_Mauville": [
+   "0x2f0",
+   "0x2f4"
+  ],
+  "gTileset_Mossdeep": [
+   "0x207",
+   "0x213",
+   "0x215",
+   "0x217",
+   "0x21d",
+   "0x223",
+   "0x277",
+   "0x27c",
+   "0x27e",
+   "0x27f",
+   "0x285",
+   "0x28c"
+  ],
+  "gTileset_Sootopolis": [
+   "0x2d9"
+  ]
  },
  "overrides": [],
  "connection_limits": {

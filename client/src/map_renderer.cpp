@@ -38,7 +38,8 @@ constexpr float PropHeight = 3.f;      // room above the highest ground for tree
 constexpr int SettleFrames = 1;        // frames between framing a view and reading it back (0 is enough with Mesa)
 
 const std::vector<std::string> ViewNames = {"game", "se", "sw", "ne", "nw"};
-const std::map<std::string, float> ViewYaws = {{"game", 0.f}, {"se", 45.f}, {"sw", -45.f}, {"ne", 135.f}, {"nw", -135.f}};
+const std::map<std::string, float> ViewYaws = {
+    {"game", 0.f}, {"se", 45.f}, {"sw", -45.f}, {"ne", 135.f}, {"nw", -135.f}};
 
 std::vector<std::string> split(const std::string& s) {
     std::vector<std::string> out;
@@ -57,7 +58,10 @@ std::string vec(Vector3 v) {
 }  // namespace
 
 bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
-    auto arg = [&](const char* k) { auto it = args.find(k); return it == args.end() ? std::string() : it->second; };
+    auto arg = [&](const char* k) {
+        auto it = args.find(k);
+        return it == args.end() ? std::string() : it->second;
+    };
     // Godot runs in the project's folder: relative paths are the shell's
     std::string pwd = OS::get_singleton()->get_environment("PWD").utf8().get_data();
     auto path = [&](const char* k) {
@@ -75,9 +79,16 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
         return false;
     }
     rom_ = std::make_unique<RomImage>(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
-    const Data& d = GameSession::game_data();
+    std::string code = emerald::Game::code_in(*rom_);
+    const emerald::Game* game = emerald::Game::find(code);
+    if (!game) {
+        UtilityFunctions::printerr(String::utf8(GameSession::unsupported_game(code).c_str()));
+        return false;
+    }
+    const Data& d = game->data;
     reader_ = std::make_unique<GridReader>(d);
-    if (!arg("scale").empty()) scale_ = std::max(1.f, static_cast<float>(String::utf8(arg("scale").c_str()).to_float()));
+    if (!arg("scale").empty())
+        scale_ = std::max(1.f, static_cast<float>(String::utf8(arg("scale").c_str()).to_float()));
     for (const auto& v : split(arg("views").empty() ? "game,se,sw,ne,nw" : arg("views"))) {
         auto it = ViewYaws.find(v);
         if (it == ViewYaws.end()) {
@@ -100,7 +111,7 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
 }
 
 void MapRenderer::_ready() {
-    DisplayServer::get_singleton()->window_set_vsync_mode(DisplayServer::VSYNC_DISABLED);   // don't wait for the screen
+    DisplayServer::get_singleton()->window_set_vsync_mode(DisplayServer::VSYNC_DISABLED); // don't wait for the screen
     viewport_ = memnew(SubViewport);
     viewport_->set_name("Render");
     viewport_->set_use_own_world_3d(true);
@@ -110,11 +121,11 @@ void MapRenderer::_ready() {
     add_child(viewport_);
     world_ = memnew(WorldView3D);
     world_->set_name("World3D");
-    viewport_->add_child(world_);   // _ready: its camera, sun and environment
+    viewport_->add_child(world_); // _ready: its camera, sun and environment
     Camera3D* cam = world_->camera();
     cam->set_projection(Camera3D::PROJECTION_ORTHOGONAL);
     cam->set_far(1000.f);
-    world_->environment()->set_background(Environment::BG_CLEAR_COLOR);   // with the viewport's transparency: no sky
+    world_->environment()->set_background(Environment::BG_CLEAR_COLOR); // with the viewport's transparency: no sky
     DirectionalLight3D* sun = world_->sun();
     sun->set_shadow_mode(DirectionalLight3D::SHADOW_ORTHOGONAL);
     sun->set_param(Light3D::PARAM_SHADOW_MAX_DISTANCE, 600.f);
@@ -155,8 +166,8 @@ void MapRenderer::start_map() {
             auto [w, h] = grid->map_bounds();
             map_w_ = w, map_h_ = h;
             ground_ = world_->map_ground();
-            o << "{\"group\": " << j.group << ", \"num\": " << j.num << ", \"name\": \"" << j.name << "\", \"width\": " << w
-              << ", \"height\": " << h << ", \"views\": [";
+            o << "{\"group\": " << j.group << ", \"num\": " << j.num << ", \"name\": \"" << j.name
+              << "\", \"width\": " << w << ", \"height\": " << h << ", \"views\": [";
             sidecar_ = o.str();
             frame_view();
             return;
@@ -211,8 +222,10 @@ void MapRenderer::frame_view() {
 void MapRenderer::save_view() {
     const Job& j = jobs_[job_];
     Ref<Image> img = viewport_->get_texture()->get_image();
-    if (img.is_valid() && img->get_width() != image_size_.x) img->resize(image_size_.x, image_size_.y, Image::INTERPOLATE_LANCZOS);
-    std::string path = out_ + "/" + std::to_string(j.group) + "_" + std::to_string(j.num) + "_" + views_[view_].name + ".png";
+    if (img.is_valid() && img->get_width() != image_size_.x)
+        img->resize(image_size_.x, image_size_.y, Image::INTERPOLATE_LANCZOS);
+    std::string path =
+        out_ + "/" + std::to_string(j.group) + "_" + std::to_string(j.num) + "_" + views_[view_].name + ".png";
     if (img.is_null() || img->save_png(String::utf8(path.c_str())) != OK)
         UtilityFunctions::printerr(String::utf8(("can't write " + path).c_str()));
 }
@@ -228,4 +241,4 @@ void MapRenderer::finish_map() {
     start_map();
 }
 
-}  // namespace gba3d
+} // namespace gba3d

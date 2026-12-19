@@ -22,16 +22,25 @@ import kit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
-M = {k: kit.material(k, base=c, rough=r) for k, (c, r) in {
-    "case": ("#f4f4f0", 0.35), "shade": ("#cdcdc5", 0.4), "slate": ("#52526a", 0.5),
-    "screen": ("#9cc54a", 0.15), "bezel": ("#62627b", 0.4), "key": ("#9a9aa8", 0.5),
-    "vent": ("#7a7a88", 0.5),
-}.items()}
+M = {
+    k: kit.material(k, base=c, rough=r)
+    for k, (c, r) in {
+        "case": ("#f4f4f0", 0.35),
+        "shade": ("#cdcdc5", 0.4),
+        "slate": ("#52526a", 0.5),
+        "screen": ("#9cc54a", 0.15),
+        "bezel": ("#62627b", 0.4),
+        "key": ("#9a9aa8", 0.5),
+        "vent": ("#7a7a88", 0.5),
+    }.items()
+}
 W, D, H = 0.85, 0.6, 1.75
 B = kit.box_minmax
-parts = [B("plinth", (-W / 2 + 0.03, -D / 2 + 0.03, 0), (W / 2 - 0.03, D / 2, 0.1), M["slate"]),
-         B("body", (-W / 2, -D / 2 + 0.12, 0.1), (W / 2, D / 2, H), M["case"], bevel=0.04, segments=2),
-         B("lower", (-W / 2, -D / 2, 0.1), (W / 2, D / 2, 0.85), M["case"], bevel=0.04, segments=2)]
+parts = [
+    B("plinth", (-W / 2 + 0.03, -D / 2 + 0.03, 0), (W / 2 - 0.03, D / 2, 0.1), M["slate"]),
+    B("body", (-W / 2, -D / 2 + 0.12, 0.1), (W / 2, D / 2, H), M["case"], bevel=0.04, segments=2),
+    B("lower", (-W / 2, -D / 2, 0.1), (W / 2, D / 2, 0.85), M["case"], bevel=0.04, segments=2),
+]
 # vents on the lower panel
 for i in range(4):
     z = 0.3 + i * 0.1

@@ -113,4 +113,4 @@ private:
     std::string screenshot_;
 };
 
-}  // namespace gba3d
+} // namespace gba3d

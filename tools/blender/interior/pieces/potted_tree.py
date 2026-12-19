@@ -32,23 +32,35 @@ import kit  # noqa: E402
 OUT, BLEND = kit.cli()
 kit.reset()
 
-M = {k: kit.material(k, base=c, rough=r) for k, (c, r) in {
-    "pot": ("#f2f0ea", 0.25),
-    "soil": ("#2f2b28", 1.0),
-    "trunk": ("#8a5634", 0.8),
-    "leaf": ("#a6d28a", 0.7),
-    "leaf_light": ("#bce1a2", 0.7),
-    "core": ("#96c47c", 0.8),
-}.items()}
+M = {
+    k: kit.material(k, base=c, rough=r)
+    for k, (c, r) in {
+        "pot": ("#f2f0ea", 0.25),
+        "soil": ("#2f2b28", 1.0),
+        "trunk": ("#8a5634", 0.8),
+        "leaf": ("#a6d28a", 0.7),
+        "leaf_light": ("#bce1a2", 0.7),
+        "core": ("#96c47c", 0.8),
+    }.items()
+}
 rng = random.Random(9)
 parts = []
 
 # -- pot: a straight-sided white cylinder with a rounded rim, soil inside ------------------------
 POT_R, POT_H = 0.28, 0.6
 SOIL_Z = POT_H - 0.05
-prof = [(0.0, 0.0), (POT_R - 0.03, 0.0), (POT_R - 0.008, 0.012), (POT_R, 0.04), (POT_R, POT_H - 0.02),
-        (POT_R - 0.012, POT_H), (POT_R - 0.035, POT_H - 0.005), (POT_R - 0.04, POT_H - 0.03),
-        (POT_R - 0.04, SOIL_Z - 0.01), (0.0, SOIL_Z - 0.01)]
+prof = [
+    (0.0, 0.0),
+    (POT_R - 0.03, 0.0),
+    (POT_R - 0.008, 0.012),
+    (POT_R, 0.04),
+    (POT_R, POT_H - 0.02),
+    (POT_R - 0.012, POT_H),
+    (POT_R - 0.035, POT_H - 0.005),
+    (POT_R - 0.04, POT_H - 0.03),
+    (POT_R - 0.04, SOIL_Z - 0.01),
+    (0.0, SOIL_Z - 0.01),
+]
 pot = kit.lathe("pot", prof, mat=M["pot"], segments=32)
 kit.smooth(pot, angle=50)
 parts.append(pot)
@@ -56,17 +68,20 @@ soil = kit.cylinder("soil", POT_R - 0.04, 0.02, (0, 0, SOIL_Z - 0.005), M["soil"
 parts.append(soil)
 
 # -- trunk: slim, with a kink and a stub of a branch ----------------------------------------------
-CROWN_C = Vector((0.0, 0.0, 1.45))         # high enough that the game camera (60 degrees down)
-CROWN_R = Vector((0.31, 0.31, 0.27))       # sees the stem under the crown; where the rosettes sit
-LEAF = 0.82                                # leaf size, relative to the photo-sized first build
-trunk_pts = [(0.0, 0.0, SOIL_Z - 0.02), (0.012, 0.0, SOIL_Z + 0.1), (-0.008, 0.005, SOIL_Z + 0.22),
-             (0.006, 0.0, CROWN_C.z - 0.1)]
+CROWN_C = Vector((0.0, 0.0, 1.45))  # high enough that the game camera (60 degrees down)
+CROWN_R = Vector((0.31, 0.31, 0.27))  # sees the stem under the crown; where the rosettes sit
+LEAF = 0.82  # leaf size, relative to the photo-sized first build
+trunk_pts = [
+    (0.0, 0.0, SOIL_Z - 0.02),
+    (0.012, 0.0, SOIL_Z + 0.1),
+    (-0.008, 0.005, SOIL_Z + 0.22),
+    (0.006, 0.0, CROWN_C.z - 0.1),
+]
 parts.append(kit.tube("trunk", trunk_pts, 0.032, M["trunk"], segments=10))
 parts.append(kit.tube("stub", [(0.0, 0.0, SOIL_Z + 0.2), (0.045, 0.0, SOIL_Z + 0.24)], 0.016, M["trunk"], segments=8))
 
 # -- crown core ------------------------------------------------------------------------------------
-core = kit.sphere("core", 1.0, tuple(CROWN_C), M["core"], segments=18, rings=10,
-                  scale=tuple(CROWN_R * 0.93))
+core = kit.sphere("core", 1.0, tuple(CROWN_C), M["core"], segments=18, rings=10, scale=tuple(CROWN_R * 0.93))
 parts.append(core)
 
 
@@ -74,13 +89,13 @@ parts.append(core)
 def leaf_shape(n=6):
     """A cushion leaf in its own frame: base at the origin, tip along +Y, face up +Z; unit
     length and width (scaled per leaf). Returns (verts, faces)."""
-    verts = [(0.0, 0.48, 0.32), (0.0, 0.5, -0.14)]         # top and bottom centres: a cushion
+    verts = [(0.0, 0.48, 0.32), (0.0, 0.5, -0.14)]  # top and bottom centres: a cushion
     ring = []
     for i in range(n):
         a = 2 * math.pi * i / n
         x = 0.5 * math.sin(a)
-        y = 0.5 - 0.5 * math.cos(a)                        # from 0 (base) to 1 (tip)
-        y = y ** 0.9                                        # a little fuller at the tip
+        y = 0.5 - 0.5 * math.cos(a)  # from 0 (base) to 1 (tip)
+        y = y**0.9  # a little fuller at the tip
         ring.append((x, y, 0.0))
     verts += ring
     faces = []
@@ -101,7 +116,7 @@ def add_leaf(base, direction, normal, length, width, thick, light):
     y = direction.normalized()
     z = (normal - y * normal.dot(y)).normalized()
     x = y.cross(z)
-    m = Matrix((x * width, y * length, z * thick)).transposed()   # columns: x, y, z axes scaled
+    m = Matrix((x * width, y * length, z * thick)).transposed()  # columns: x, y, z axes scaled
     vs = [bm.verts.new(base + m @ Vector(v)) for v in LEAF_V]
     for f in LEAF_F:
         bm.faces.new([vs[i] for i in f])
@@ -135,9 +150,16 @@ for i in range(N_SPIRAL):
         d = t1 * math.cos(phi) + t2 * math.sin(phi)
         lift = math.radians(rng.uniform(18, 32))
         direction = d * math.cos(lift) + n * math.sin(lift)
-        add_leaf(c + d * 0.02 + n * 0.012, direction, n, rng.uniform(0.11, 0.13) * LEAF, rng.uniform(0.07, 0.08) * LEAF, 0.07 * LEAF,
-                 rng.random() < 0.35)
-    for j in range(3):                                    # the small upright leaves in the middle
+        add_leaf(
+            c + d * 0.02 + n * 0.012,
+            direction,
+            n,
+            rng.uniform(0.11, 0.13) * LEAF,
+            rng.uniform(0.07, 0.08) * LEAF,
+            0.07 * LEAF,
+            rng.random() < 0.35,
+        )
+    for j in range(3):  # the small upright leaves in the middle
         phi = spin + 2 * math.pi * j / 3 + 0.5
         d = t1 * math.cos(phi) + t2 * math.sin(phi)
         direction = d * 0.5 + n * 0.87
@@ -146,7 +168,7 @@ for i in range(N_SPIRAL):
 # strings of leaves hanging from round the crown's lower edge, longer at the sides
 for i in range(10):
     th = 2 * math.pi * i / 10 + rng.uniform(-0.2, 0.2)
-    side = abs(math.cos(th)) ** 2                        # the photo's longest strings hang left and right
+    side = abs(math.cos(th)) ** 2  # the photo's longest strings hang left and right
     u = Vector((math.cos(th) * 0.86, math.sin(th) * 0.86, -0.5)).normalized()
     p, n = ellipsoid(u)
     out = Vector((math.cos(th), math.sin(th), 0.0))
@@ -156,7 +178,9 @@ for i in range(10):
         q = p + out * (0.015 * s) + Vector((0, 0, -0.05 * s))
         for sgn in (-1, 1):
             direction = Vector((0, 0, -0.75)) + across * (0.55 * sgn) + out * 0.25
-            add_leaf(q + across * (0.008 * sgn), direction, out, 0.08 * LEAF, 0.05 * LEAF, 0.07 * LEAF, rng.random() < 0.3)
+            add_leaf(
+                q + across * (0.008 * sgn), direction, out, 0.08 * LEAF, 0.05 * LEAF, 0.07 * LEAF, rng.random() < 0.3
+            )
 
 leaves = kit.from_bmesh("leaves", bm)
 leaves.data.materials.append(M["leaf"])

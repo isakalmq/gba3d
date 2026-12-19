@@ -16,10 +16,12 @@ namespace gba3d {
 class WorldLighting {
 public:
     void set_room(godot::DirectionalLight3D* sun, godot::Environment* env, bool indoors) const;
-    /// Shade instantiated models without modifying the GLB shared with other views.
-    void shade(godot::Node* node, bool character = false);
+    /// Shade instantiated models without modifying the GLB shared with other views. A person
+    /// (a character, or what they ride) gets materials of its own that the water's reflection
+    /// can lift (paint_person.gdshader, WorldView3D's ReflectionLift).
+    void shade(godot::Node* node, bool character = false, bool person = false);
     godot::Ref<godot::Material> paint(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
-                                     bool character = false);
+                                      bool character = false, bool person = false);
 
     godot::MeshInstance3D* foot_shadow();
 
@@ -27,20 +29,6 @@ private:
     godot::Ref<godot::PlaneMesh> shadow_mesh_;
     using Surface = std::pair<godot::Ref<godot::Mesh>, godot::Ref<godot::Material>>;
     std::map<Surface, godot::Ref<godot::Material>> materials_;
-};
-
-/// One filtered channel for the ground under stationary objects. Bake at map
-/// rebuild so the shade follows slopes and needs no per-tree draw calls.
-class GroundShade {
-public:
-    GroundShade(int x, int z, int width, int depth);
-    /// A rounded footprint in tile units. Zero half extents make a circular patch.
-    void stamp(godot::Vector3 centre, float half_x, float half_z, float reach);
-    godot::Ref<godot::ImageTexture> texture() const;
-
-private:
-    int x_, z_, width_, depth_;
-    godot::PackedByteArray shade_;
 };
 
 }  // namespace gba3d

@@ -51,8 +51,8 @@ From the arguments and the user's message:
 ### 1. Set up
 
 - Check that the tools work:
-  - `blender --version`, which should be 4.5 LTS or newer. If it is missing, install the
-    LTS build to /opt and link it to /usr/local/bin.
+  - `blender --version`, which should be 4.5 LTS or newer. If it is missing, run
+    `tools/setup_cloud.sh`, which installs it to /opt/blender (`docs/cloud.md`).
   - `python3 -c "import PIL, numpy"`.
 - Solid materials need no image service. If a texture is unavailable, continue
   with the geometry, palette and review renders. Flag any missing artwork.

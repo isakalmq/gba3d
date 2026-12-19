@@ -10,7 +10,7 @@
 // Rooms with a room
 // file (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are animated Quaternius characters (CC0)
-// chosen by sprite in characters.cpp, or capsules for sprites without one. Tiles come from the map grid (rebuilt when the host's
+// chosen by sprite in the game's looks file (characters.hpp), or capsules for sprites without one. Tiles come from the map grid (rebuilt when the host's
 // grid version changes), people from Presentation tracks.
 //
 // Coordinates: tile (x, y) occupies world [x, x+1] x [y, y+1] on the XZ plane; +Z is south.
@@ -22,6 +22,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/directional_light3d.hpp>
@@ -31,14 +32,17 @@
 #include <godot_cpp/classes/label3d.hpp>
 #include <godot_cpp/classes/mesh.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/sub_viewport.hpp>
 
 #include "characters.hpp"
 #include "data.hpp"
 #include "map_grid.hpp"
 #include "presentation.hpp"
+#include "world_plan.hpp"
 #include "world_lighting.hpp"
 
 namespace gba3d {
@@ -94,28 +98,53 @@ private:
         godot::Label3D* label = nullptr;
         std::optional<CharacterLook> look;
         std::string mount;
+        /// Their models' painted materials (WorldLighting::paint, their own but for the bike's),
+        /// and how much higher they stand in the reflection's pass (ReflectionLift).
+        std::vector<godot::Ref<godot::ShaderMaterial>> paints;
+        float lift = -1;
     };
 
     const Model* model(const std::string& name);
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
     void build_room(const struct RoomFile& room);
     /// Builds the world around the session's live grid (widened with the connected maps).
-    void build_world(const emerald::MapGrid& live);
+    /// The live world: the bridge's widened grid of the map the game has loaded.
+    void build_world(const emerald::MapGrid& grid);
     void rebuild(const emerald::MapGrid& grid, const std::string& map_name);
+    /// Frees the built world's nodes but `keep` (the terrain's, or none).
+    void clear_tiles(godot::Node* keep);
+    /// The nodes of a plan (world_plan.hpp) of `grid`, under tiles_.
+    void build(const struct WorldPlan& plan, const emerald::MapGrid& grid);
     Person make_person(const std::optional<CharacterLook>& look, const std::string& mount);
     /// What the object rides (a model under assets/: the player's bike), or nothing.
     std::string mount_for(const Presentation::Track& t) const;
     std::optional<CharacterLook> look_for(const Presentation::Track& t) const;
     /// Fly's bird (Snapshot::fly): drawn where the game shows it, or carrying the player.
     void update_fly_bird(Person& player, godot::Vector3 at, double delta);
+    /// The marks people left (Snapshot::marks): footprints and tire tracks pressed into the
+    /// ground (assets/terrain/ground_marks.gdshader), ripples on the water (ripples.gdshader).
+    void update_marks(const emerald::MapGrid* grid, double frame);
     godot::Vector3 camera_offset() const;
     /// How high the ground of tile (x, y) (map coordinates) stands: its solved height where
     /// the map has them (heights_map_), else from the game's elevation.
     float ground(const emerald::MapGrid& grid, int x, int y) const;
     /// The ground under a point between tiles (tile coordinates, as tracks give them),
     /// blended between the tiles around it, so people walk smoothly up and down. On an
-    /// object people stand higher on (ObjectType::stand_height: stairs), that much higher.
-    float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos) const;
+    /// object people stand higher on (ObjectType::stand_height: stairs, a bridge's deck), that
+    /// much higher, unless they are `under` it (surfing beneath a bridge).
+    float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos, bool under = false) const;
+
+    /// Still water mirrors the world where the game draws reflections (WorldPlan::reflections):
+    /// a second camera, mirrored in the water's surface, draws the world into reflection_view_
+    /// for the water shader. Only while such water is near what the camera looks at.
+    void update_reflection();
+    godot::SubViewport* reflection_view_ = nullptr;
+    godot::Camera3D* reflection_camera_ = nullptr;
+    godot::DirectionalLight3D* reflection_sun_ = nullptr; // the sun without its shadows
+    std::vector<WorldPlan::Reflection> reflections_;
+    /// The water's material (water.gdshader): reflections, and the coast ripples keep inside.
+    godot::Ref<godot::ShaderMaterial> water_material_;
+    godot::Ref<godot::Environment> reflection_env_; // the world's, with a clear background
 
     WorldLighting lighting_;
     godot::Camera3D* camera_ = nullptr;
@@ -126,12 +155,18 @@ private:
     godot::DirectionalLight3D* sun_ = nullptr;
     std::map<int, Person> people_;
     int built_version_ = -1;
-    /// The map whose solved heights the ground uses (GameSession::heights); empty: none.
+    /// The map whose solved heights the ground uses (game_->heights); empty: none.
     std::string heights_map_;
+    /// How high the ground stands, from the last plan.
+    GroundHeights ground_;
+    /// The plan built last (none in a room), and the node of its terrain mesh: a rebuild after
+    /// a metatile change plans from it and keeps the node when the mesh stayed the same.
+    std::optional<WorldPlan> plan_;
+    godot::Node* terrain_node_ = nullptr;
     /// Tiles (map coordinates) where people stand above the ground (ObjectType::stand_height)
     std::map<std::pair<int, int>, float> stand_heights_;
-    std::optional<emerald::MapGrid> static_grid_;   // the map show_map was given
-    std::optional<emerald::GridReader> reader_;     // widens the live grid (build_world)
+    std::optional<emerald::MapGrid> static_grid_; // the map show_map was given
+    const emerald::Game* game_ = nullptr; // the game of the grid last built (rebuild)
     /// Where map coordinates (0, 0) of the map built last (built_map_: group, num) lie in a
     /// world that carries on across connections; props are seeded in world coordinates.
     std::pair<int, int> origin_{0, 0};
@@ -139,15 +174,19 @@ private:
     std::string built_map_name_;
     /// Where height 0 of the built map's heights lies in that world, in world units.
     float origin_height_ = 0;
-    godot::Ref<godot::ShaderMaterial> terrain_material_;   // the terrain's (assets/terrain)
+    godot::Ref<godot::ShaderMaterial> terrain_material_; // the terrain's (assets/terrain)
     /// The ground's look for models standing in it (assets/terrain/ground.gdshader), and
     /// the ground colours it reads, one texel per quarter tile of the terrain's region.
     godot::Ref<godot::ShaderMaterial> ground_material_;
     godot::Ref<godot::ImageTexture> ground_texture_;
     /// MultiMesh props share a painted copy, with ground surfaces using the terrain shader.
     godot::Ref<godot::Mesh> painted(const std::string& name, const godot::Ref<godot::Mesh>& mesh);
-    std::map<std::string, godot::Ref<godot::Mesh>> painted_[2];  // without / with terrain coverage
+    std::map<std::string, godot::Ref<godot::Mesh>> painted_[2]; // without / with terrain coverage
     std::string player_animation_;
+    /// The marks' batches: in the ground, on the water.
+    godot::MultiMeshInstance3D* marks_[2] = {nullptr, nullptr};
+    /// The water material (water_material_) that the ripples last took the coast from.
+    const godot::ShaderMaterial* ripples_water_ = nullptr;
     godot::Node3D* bird_ = nullptr;
     godot::Vector3 bird_last_;
     bool bird_last_set_ = false;
@@ -157,4 +196,4 @@ private:
     std::map<std::string, godot::Ref<godot::PackedScene>> scenes_;
 };
 
-}  // namespace gba3d
+} // namespace gba3d

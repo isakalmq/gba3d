@@ -74,7 +74,8 @@ Heights Heights::parse(std::string_view text) {
             if (static_cast<int>(rs.size()) != m.height) throw std::runtime_error(name + ": wrong number of " + what);
             for (const auto& r : rs) {
                 auto row = r.get<std::string>();
-                if (static_cast<int>(row.size()) != m.width) throw std::runtime_error(name + ": a row of " + what + " of the wrong width");
+                if (static_cast<int>(row.size()) != m.width)
+                    throw std::runtime_error(name + ": a row of " + what + " of the wrong width");
                 for (char c : row) into.push_back(static_cast<uint8_t>(digit(c)));
             }
         };
@@ -82,6 +83,7 @@ Heights Heights::parse(std::string_view text) {
         read_rows(v.at("style_rows"), m.styles, "style_rows");
         for (const auto& c : v.at("ground_colors")) m.ground_colours.push_back(colour(c.get<std::string>()));
         read_rows(v.at("ground_rows"), m.ground, "ground_rows");
+        if (v.contains("coastal_rows")) read_rows(v.at("coastal_rows"), m.coastal, "coastal_rows");
         if (v.contains("rock_rows") != v.contains("rock_water_rows"))
             throw std::runtime_error(name + ": rock coverage and water levels must be supplied together");
         if (v.contains("rock_rows")) {
@@ -97,13 +99,16 @@ Heights Heights::parse(std::string_view text) {
         }
         if (v.contains("ground_class_rows")) {
             const auto& rs = v.at("ground_class_rows");
-            if (static_cast<int>(rs.size()) != 2 * m.height) throw std::runtime_error(name + ": wrong number of ground_class_rows");
+            if (static_cast<int>(rs.size()) != 2 * m.height)
+                throw std::runtime_error(name + ": wrong number of ground_class_rows");
             for (const auto& r : rs) {
                 auto row = r.get<std::string>();
-                if (static_cast<int>(row.size()) != 2 * m.width) throw std::runtime_error(name + ": a row of ground_class_rows of the wrong width");
+                if (static_cast<int>(row.size()) != 2 * m.width)
+                    throw std::runtime_error(name + ": a row of ground_class_rows of the wrong width");
                 for (char c : row) {
                     int k = digit(c);
-                    if (k >= static_cast<int>(out.ground_classes.size())) throw std::runtime_error(name + ": a ground class is out of range");
+                    if (k >= static_cast<int>(out.ground_classes.size()))
+                        throw std::runtime_error(name + ": a ground class is out of range");
                     m.ground_classes.push_back(static_cast<uint8_t>(k));
                 }
             }
@@ -111,7 +116,8 @@ Heights Heights::parse(std::string_view text) {
         for (auto s : m.styles)
             if (s >= out.styles.size()) throw std::runtime_error(name + ": a tile's style is out of range");
         for (auto g : m.ground)
-            if (g >= m.ground_colours.size()) throw std::runtime_error(name + ": a tile's ground colour is out of range");
+            if (g >= m.ground_colours.size())
+                throw std::runtime_error(name + ": a tile's ground colour is out of range");
         for (const auto& c : v.at("connections"))
             m.connections.push_back({direction(c.at("direction").get<std::string>()), c.at("offset").get<int>(),
                                      c.at("map").get<std::string>(), c.value("shift", 0)});
@@ -134,23 +140,15 @@ std::optional<Heights::Resolved> Heights::resolve(const std::string& name, int x
 std::optional<Heights::Resolved> Heights::resolve(const MapHeights& m, int x, int y, int hops) const {
     if (m.inside(x, y)) return Resolved{&m, x, y, 0};
     if (hops == 0) return std::nullopt;
-    Dir side = y >= m.height ? Dir::South : y < 0 ? Dir::North : x >= m.width ? Dir::East : Dir::West;
+    Dir side = gen3::side_past(x, y, m.width, m.height);
     for (const auto& c : m.connections) {
         if (c.direction != side) continue;
         const MapHeights* o = map(c.map);
         if (!o) continue;
-        int ox = x, oy = y;
-        switch (side) {
-            case Dir::South: ox = x - c.offset, oy = y - m.height; break;
-            case Dir::North: ox = x - c.offset, oy = y + o->height; break;
-            case Dir::East: ox = x - m.width, oy = y - c.offset; break;
-            case Dir::West: ox = x + o->width, oy = y - c.offset; break;
-            default: break;
-        }
-        // along the edge, only where the other map reaches (a map past it may carry on)
-        bool along = side == Dir::South || side == Dir::North ? ox >= 0 && ox < o->width : oy >= 0 && oy < o->height;
-        if (!along) continue;
-        if (auto r = resolve(*o, ox, oy, hops - 1)) return Resolved{r->map, r->x, r->y, r->shift + c.shift};
+        auto at = gen3::across(x, y, m.width, m.height, side, c.offset, o->width, o->height);
+        if (!at) continue;
+        if (auto r = resolve(*o, at->first, at->second, hops - 1))
+            return Resolved{r->map, r->x, r->y, r->shift + c.shift};
     }
     return std::nullopt;
 }
@@ -170,6 +168,14 @@ std::optional<int> Heights::style_at(const std::string& name, int x, int y) cons
 int Heights::rock_at(const std::string& name, int x, int y) const {
     auto r = resolve(name, x, y);
     return r ? r->map->rock(r->x, r->y) : 0;
+}
+
+std::optional<Heights::CoastalRock> Heights::coastal_at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    if (!r || r->map->coastal.empty()) return std::nullopt;
+    int code = r->map->coastal[static_cast<size_t>(r->y) * r->map->width + r->x];
+    if (!code) return std::nullopt;
+    return CoastalRock{(code - 1) / 2 + r->shift, (code - 1) % 2 != 0};
 }
 
 std::optional<int> Heights::rock_water_at(const std::string& name, int x, int y) const {
@@ -192,17 +198,45 @@ std::optional<int> Heights::ground_class_at(const std::string& name, int qx, int
     return r->map->ground_class(2 * r->x + (qx - 2 * x), 2 * r->y + (qy - 2 * y));
 }
 
+std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vector<GroundClass>& classes) {
+    auto root = nlohmann::json::parse(text.begin(), text.end());
+    const auto& looks = root.at("looks");
+    auto unit = [](const nlohmann::json& v, const std::string& what) {
+        float f = v.get<float>();
+        if (f < 0 || f > 1) throw std::runtime_error("ground looks: " + what + " out of 0-1");
+        return f;
+    };
+    std::vector<GroundLook> out(classes.size());
+    for (size_t i = 0; i < classes.size(); i++) {
+        auto it = looks.find(classes[i].name);
+        if (it == looks.end()) continue;
+        GroundLook& l = out[i];
+        if (auto v = it->find("lawn"); v != it->end()) l.lawn = unit(*v, classes[i].name + " lawn");
+        if (auto v = it->find("sand"); v != it->end()) l.sand = unit(*v, classes[i].name + " sand");
+        if (auto v = it->find("colour"); v != it->end()) {
+            if (!v->is_array() || v->size() != 3)
+                throw std::runtime_error("ground looks: " + classes[i].name + " colour is not [r, g, b]");
+            l.colour = Colour{unit(v->at(0), "colour"), unit(v->at(1), "colour"), unit(v->at(2), "colour")};
+        }
+    }
+    return out;
+}
+
 namespace {
 
 /// One fill_ground() pass: rings outward from the cells whose class `spreads`.
 template <class Spreads>
-void fill_rings(std::vector<int>& out, int w, int h, const std::vector<GroundClass>& classes, Spreads spreads) {
+void fill_rings(std::vector<int>& out, int w, int h, const std::vector<GroundClass>& classes,
+                const std::vector<int>& levels, Spreads spreads) {
     auto neighbours = [&](int i, auto&& f) {
         int x = i % w, y = i / w;
-        if (x > 0) f(i - 1);
-        if (x < w - 1) f(i + 1);
-        if (y > 0) f(i - w);
-        if (y < h - 1) f(i + w);
+        auto visit = [&](int j) {
+            if (levels.empty() || levels[i] == levels[j]) f(j);
+        };
+        if (x > 0) visit(i - 1);
+        if (x < w - 1) visit(i + 1);
+        if (y > 0) visit(i - w);
+        if (y < h - 1) visit(i + w);
     };
     std::vector<int> frontier;
     std::vector<char> seen(out.size(), 0);
@@ -226,7 +260,8 @@ void fill_rings(std::vector<int>& out, int w, int h, const std::vector<GroundCla
             });
             int best = votes[0].first, count = votes[0].second;
             for (int k = 1; k < n; k++)
-                if (votes[k].second > count || (votes[k].second == count && classes[votes[k].first].name < classes[best].name))
+                if (votes[k].second > count ||
+                    (votes[k].second == count && classes[votes[k].first].name < classes[best].name))
                     best = votes[k].first, count = votes[k].second;
             assigned.push_back({i, best});
         }
@@ -242,12 +277,14 @@ void fill_rings(std::vector<int>& out, int w, int h, const std::vector<GroundCla
 
 }  // namespace
 
-void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes) {
+void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes,
+                 const std::vector<int>& levels) {
+    if (!levels.empty() && levels.size() != cells.size()) throw std::invalid_argument("ground levels must match cells");
     const int n = static_cast<int>(classes.size());
     for (int& c : cells)
         if (c >= n || (c >= 0 && classes[c].unknown)) c = -1;
-    fill_rings(cells, w, h, classes, [&](int c) { return c >= 0 && !classes[c].fill_last; });
-    fill_rings(cells, w, h, classes, [&](int c) { return c >= 0; });
+    fill_rings(cells, w, h, classes, levels, [&](int c) { return c >= 0 && !classes[c].fill_last; });
+    fill_rings(cells, w, h, classes, levels, [&](int c) { return c >= 0; });
 }
 
 }  // namespace emerald

@@ -1,5 +1,6 @@
 """Tests for grounds.py: the table's checks and the filling in of unknown ground (no decomp
 needed)."""
+
 import json
 import tempfile
 import unittest
@@ -26,7 +27,7 @@ def grid(rows):
 def letters(cells, w):
     short = {"grass": "g", "path": "p", "water": "w", "none": "#"}
     s = "".join(short[c] for c in cells)
-    return [s[i:i + w] for i in range(0, len(s), w)]
+    return [s[i : i + w] for i in range(0, len(s), w)]
 
 
 class GroundTableTests(unittest.TestCase):
@@ -36,7 +37,12 @@ class GroundTableTests(unittest.TestCase):
         self.assertEqual(table.of_metatile("gTileset_General", 0x001), ["grass"] * 4)
 
     def test_a_class_or_one_per_quarter(self):
-        t = table({"classes": CLASSES, "tilesets": {"gTileset_A": {"0x001": "grass", "0x002": ["grass", None, "path", "path"]}}})
+        t = table(
+            {
+                "classes": CLASSES,
+                "tilesets": {"gTileset_A": {"0x001": "grass", "0x002": ["grass", None, "path", "path"]}},
+            }
+        )
         self.assertEqual(t.of_metatile("gTileset_A", 1), ["grass"] * 4)
         self.assertEqual(t.of_metatile("gTileset_A", 2), ["grass", None, "path", "path"])
         self.assertIsNone(t.of_metatile("gTileset_A", 3))
@@ -47,10 +53,15 @@ class GroundTableTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             table({"classes": CLASSES, "behaviors": {"MB_SAND": "sand"}})
         with self.assertRaises(ValueError):
-            table({"classes": {"grass": "#00ff00"}})   # no covered, no none
+            table({"classes": {"grass": "#00ff00"}})  # no covered, no none
 
     def test_save_writes_a_single_class_once(self):
-        t = table({"classes": CLASSES, "tilesets": {"gTileset_A": {"0x001": ["grass"] * 4, "0x002": ["grass", None, "path", "path"]}}})
+        t = table(
+            {
+                "classes": CLASSES,
+                "tilesets": {"gTileset_A": {"0x001": ["grass"] * 4, "0x002": ["grass", None, "path", "path"]}},
+            }
+        )
         t.save()
         saved = json.loads(t.path.read_text())["tilesets"]["gTileset_A"]
         self.assertEqual(saved, {"0x001": "grass", "0x002": ["grass", None, "path", "path"]})
@@ -61,26 +72,25 @@ class GroundTableTests(unittest.TestCase):
 
 
 class ResolveTests(unittest.TestCase):
+    def test_only_connected_ground_at_the_same_level_can_fill(self):
+        cells, w, h = grid(["w???g"])
+        filled = GR.resolve(cells, w, h, {"water"}, [0, 0, 1, 2, 2])
+        self.assertEqual(letters(filled, w), ["ww#gg"])
+
     def test_unknown_ground_takes_the_ground_around_it(self):
-        cells, w, h = grid(["gg??pp",
-                            "gg??pp"])
+        cells, w, h = grid(["gg??pp", "gg??pp"])
         self.assertEqual(letters(GR.resolve(cells, w, h), w), ["gggppp", "gggppp"])
 
     def test_the_commonest_neighbour_wins(self):
-        cells, w, h = grid(["ggg",
-                            "g?p",
-                            "ggg"])
+        cells, w, h = grid(["ggg", "g?p", "ggg"])
         self.assertEqual(letters(GR.resolve(cells, w, h), w)[1], "ggp")
 
     def test_water_only_fills_what_land_cannot_reach(self):
         # a forest by a pond: its trees stand on the grass behind them, however far
-        cells, w, h = grid(["g????ww",
-                            "g????ww"])
+        cells, w, h = grid(["g????ww", "g????ww"])
         self.assertEqual(letters(GR.resolve(cells, w, h, {"water"}), w), ["gggggww", "gggggww"])
         # a rock out at sea has only water around it
-        cells, w, h = grid(["www",
-                            "w?w",
-                            "www"])
+        cells, w, h = grid(["www", "w?w", "www"])
         self.assertEqual(letters(GR.resolve(cells, w, h, {"water"}), w)[1], "www")
 
     def test_no_ground_at_all_is_none(self):

@@ -20,26 +20,25 @@ const char* dir_name(Dir d) {
 std::string describe(const Intent& it) {
     std::string id = "#" + std::to_string(it.id);
     std::string s;
-    switch (it.kind) {
-        case IntentKind::Face: s = id + " face " + dir_name(it.direction); break;
-        case IntentKind::Interact:
-            s = it.local_id ? id + " interact npc " + std::to_string(*it.local_id)
-                            : id + " interact (" + std::to_string(it.x) + "," + std::to_string(it.y) + ")";
-            break;
-        case IntentKind::AdvanceText: s = id + " advance_text" + (it.until_closed ? " until_closed" : ""); break;
-        case IntentKind::Choose: s = id + " choose " + std::to_string(it.index); break;
-        default: {
-            char hex[16];
-            std::snprintf(hex, sizeof hex, "%x", it.buttons);
-            s = id + " press " + hex + " x" + std::to_string(it.frames);
-        }
+    if (auto* f = std::get_if<intent::Face>(&it.args)) s = id + " face " + dir_name(f->direction);
+    else if (auto* i = std::get_if<intent::Interact>(&it.args))
+        s = i->local_id ? id + " interact npc " + std::to_string(*i->local_id)
+                        : id + " interact (" + std::to_string(i->x) + "," + std::to_string(i->y) + ")";
+    else if (auto* t = std::get_if<intent::AdvanceText>(&it.args))
+        s = id + " advance_text" + (t->until_closed ? " until_closed" : "");
+    else if (auto* c = std::get_if<intent::Choose>(&it.args)) s = id + " choose " + std::to_string(c->index);
+    else if (auto* p = std::get_if<intent::Press>(&it.args)) {
+        char hex[16];
+        std::snprintf(hex, sizeof hex, "%x", p->buttons);
+        s = id + " press " + hex + " x" + std::to_string(p->frames);
     }
-    if (it.finished()) s += std::string(" -> ") + (it.status == IntentStatus::Done ? "done" : "aborted") + " " + it.reason;
+    if (it.finished())
+        s += std::string(" -> ") + (it.status == IntentStatus::Done ? "done" : "aborted") + " " + it.reason;
     return s;
 }
 
 std::string describe(const GameEvent& e) {
-    std::string s = e.kind;
+    std::string s = event_name(e.kind);
     // by key, as the C# client showed them (they came to it as a JSON object)
     auto data = e.data;
     std::stable_sort(data.begin(), data.end(), [](const auto& a, const auto& b) { return a.first < b.first; });

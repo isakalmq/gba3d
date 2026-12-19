@@ -66,58 +66,77 @@ VARIANTS = {
     "brendans_room_shell": dict(size=(9, 8), back=[(0, 9, -1.1)], stairs=[7.5], floor="boards"),
     "mays_room_shell": dict(size=(9, 8), back=[(0, 9, -1.1)], stairs=[1.5], floor="boards"),
     # the sprite's back wall comes a tile further forward over the stairs (columns 7-10)
-    "brendans_house_1f_shell": dict(size=(11, 9), back=[(0, 7, -2.0), (7, 11, -2.5)], stairs=[8.5],
-                                    floor="boards"),
-    "mays_house_1f_shell": dict(size=(11, 9), back=[(0, 4, -2.5), (4, 11, -2.0)], stairs=[2.5],
-                                floor="boards"),
+    "brendans_house_1f_shell": dict(size=(11, 9), back=[(0, 7, -2.0), (7, 11, -2.5)], stairs=[8.5], floor="boards"),
+    "mays_house_1f_shell": dict(size=(11, 9), back=[(0, 4, -2.5), (4, 11, -2.0)], stairs=[2.5], floor="boards"),
     # the lab's wall stands further back (Y = -1.1) so its 0.85-deep desks fit on row 1, where
     # the map blocks them, and leave row 2 walkable
     "birchs_lab_shell": dict(size=(13, 13), back=[(0, 13, -1.1)], stairs=[], floor="tiles"),
     # the Pokémon Center (LAYOUT_POKEMON_CENTER_1F, shared by every town): its walls are
     # orange wood panels, a tile wide, between a white crown and a darker orange skirting
-    "pokemon_center_1f_shell": dict(size=(14, 9), back=[(0, 14, -1.5)], stairs=[], floor="pc_dots",
-                                    wall=(246, 180, 115), wainscot=(222, 123, 49), kick=(189, 82, 32),
-                                    panels=(222, 123, 49)),
+    "pokemon_center_1f_shell": dict(
+        size=(14, 9),
+        back=[(0, 14, -1.5)],
+        stairs=[],
+        floor="pc_dots",
+        wall=(246, 180, 115),
+        wainscot=(222, 123, 49),
+        kick=(189, 82, 32),
+        panels=(222, 123, 49),
+    ),
     # the houses most towns share (LAYOUT_HOUSE1, LAYOUT_HOUSE2): the Littleroot houses' boards
     # and walls, a plain back wall at Y = -1.1 (row 2 is walkable, as in the bedrooms)
     "house1_shell": dict(size=(10, 9), back=[(0, 10, -1.1)], stairs=[], floor="boards"),
     "house2_shell": dict(size=(11, 8), back=[(0, 11, -1.1)], stairs=[], floor="boards"),
     # the Pokémon Center's first floor (LAYOUT_POKEMON_CENTER_2F, the Cable Club): the ground
     # floor's walls and dots without the Poké Ball, openings for the two doors at the back
-    "pokemon_center_2f_shell": dict(size=(14, 10), back=[(0, 14, -1.5)], stairs=[5.5, 9.5], floor="pc_dots",
-                                    wall=(246, 180, 115), wainscot=(222, 123, 49), kick=(189, 82, 32),
-                                    panels=(222, 123, 49), emblem=False),
+    "pokemon_center_2f_shell": dict(
+        size=(14, 10),
+        back=[(0, 14, -1.5)],
+        stairs=[5.5, 9.5],
+        floor="pc_dots",
+        wall=(246, 180, 115),
+        wainscot=(222, 123, 49),
+        kick=(189, 82, 32),
+        panels=(222, 123, 49),
+        emblem=False,
+    ),
     # the Poké Mart (LAYOUT_MART): white walls, a teal band under the crown over a navy line,
     # an orange stripe at waist height and a teal wainscot; green octagon floor tiles
-    "mart_shell": dict(size=(11, 8), back=[(0, 11, -1.5)], stairs=[], floor="octagons",
-                       wall=(250, 250, 250), wainscot=(131, 180, 180), kick=(82, 82, 106),
-                       stripes=[(1.95, 2.2, (139, 213, 222)), (1.87, 1.95, (82, 82, 106)),
-                                (0.78, 0.87, (255, 164, 123))]),
+    "mart_shell": dict(
+        size=(11, 8),
+        back=[(0, 11, -1.5)],
+        stairs=[],
+        floor="octagons",
+        wall=(250, 250, 250),
+        wainscot=(131, 180, 180),
+        kick=(82, 82, 106),
+        stripes=[(1.95, 2.2, (139, 213, 222)), (1.87, 1.95, (82, 82, 106)), (0.78, 0.87, (255, 164, 123))],
+    ),
 }
 NAME, V = kit.variant(VARIANTS)
 
-W = float(V["size"][0])            # room width
+W = float(V["size"][0])  # room width
 BACK = V["back"]
-Y_BACK = max(y for _, _, y in BACK)   # the northernmost wall face: the floor reaches it
-Y_FRONT = -float(V["size"][1])     # south edge of the floor
-H = 2.5            # wall height
-T = 0.2            # wall thickness
-HOLE_W, HOLE_H = 1.4, 2.0          # stairs opening
-CAP = 0.06         # thickness of the dark caps on the cut edges
-SLAB = 0.16        # depth of the floor slab under the boards
-VOID_NORTH = 3.0   # how far north (room Y) the black panel behind the back wall reaches
+Y_BACK = max(y for _, _, y in BACK)  # the northernmost wall face: the floor reaches it
+Y_FRONT = -float(V["size"][1])  # south edge of the floor
+H = 2.5  # wall height
+T = 0.2  # wall thickness
+HOLE_W, HOLE_H = 1.4, 2.0  # stairs opening
+CAP = 0.06  # thickness of the dark caps on the cut edges
+SLAB = 0.16  # depth of the floor slab under the boards
+VOID_NORTH = 3.0  # how far north (room Y) the black panel behind the back wall reaches
 
 
 # -- colours: sampled from the GBA screen ----------------------------------------------------
-FLOOR = (206, 198, 82)       # #cec65a board top (a touch less blue: lit wood reads paler)
-EDGE = (148, 115, 41)        # #947329 the brown strip between board rows
-GAP = (110, 84, 34)          # the same, darker: the bottom of the groove
-WALL = V.get("wall", (214, 214, 181))           # #d6d6b5
-WAINSCOT = V.get("wainscot", (181, 181, 165))   # #b5b5a5
-KICK = V.get("kick", (82, 82, 107))             # #52526b the dark line at the floor
-TRIM = (250, 250, 244)       # #ffffff, a touch off-white so it still shades
-SECTION = (58, 58, 78)       # dark slate for the cut edges (the GBA's black border)
-VOID = (10, 10, 14)          # behind the back wall: the GBA's black void over rows 0-1
+FLOOR = (206, 198, 82)  # #cec65a board top (a touch less blue: lit wood reads paler)
+EDGE = (148, 115, 41)  # #947329 the brown strip between board rows
+GAP = (110, 84, 34)  # the same, darker: the bottom of the groove
+WALL = V.get("wall", (214, 214, 181))  # #d6d6b5
+WAINSCOT = V.get("wainscot", (181, 181, 165))  # #b5b5a5
+KICK = V.get("kick", (82, 82, 107))  # #52526b the dark line at the floor
+TRIM = (250, 250, 244)  # #ffffff, a touch off-white so it still shades
+SECTION = (58, 58, 78)  # dark slate for the cut edges (the GBA's black border)
+VOID = (10, 10, 14)  # behind the back wall: the GBA's black void over rows 0-1
 
 
 matched_tint = kit.matched_tint
@@ -125,14 +144,24 @@ matched_tint = kit.matched_tint
 
 WOOD_TEX = "room_floor_wood.jpg"
 # three tones so neighbouring boards differ a little, as real boards do
-wood = [] if V["floor"] != "boards" else [kit.material(f"floor_board_{i}", tex=WOOD_TEX, tint=matched_tint(WOOD_TEX, FLOOR, g),
-                     rough=0.55, bump=2.5)
-        for i, g in enumerate([(1.0, 1.0, 1.0), (1.04, 1.035, 1.03), (0.955, 0.96, 0.94)])]
+wood = (
+    []
+    if V["floor"] != "boards"
+    else [
+        kit.material(f"floor_board_{i}", tex=WOOD_TEX, tint=matched_tint(WOOD_TEX, FLOOR, g), rough=0.55, bump=2.5)
+        for i, g in enumerate([(1.0, 1.0, 1.0), (1.04, 1.035, 1.03), (0.955, 0.96, 0.94)])
+    ]
+)
 # the stained chamfers along the boards' edges: the GBA's brown strip between rows
-edge = None if V["floor"] != "boards" else kit.material("floor_edge", tex=WOOD_TEX, tint=matched_tint(WOOD_TEX, EDGE), rough=0.6, bump=2.5)
+edge = (
+    None
+    if V["floor"] != "boards"
+    else kit.material("floor_edge", tex=WOOD_TEX, tint=matched_tint(WOOD_TEX, EDGE), rough=0.6, bump=2.5)
+)
 gap = kit.material("floor_gap", GAP, rough=0.9)
-plaster = kit.material("wall", tex="room_wall_plaster.jpg", tint=matched_tint("room_wall_plaster.jpg", WALL),
-                       rough=0.85, bump=1.5)
+plaster = kit.material(
+    "wall", tex="room_wall_plaster.jpg", tint=matched_tint("room_wall_plaster.jpg", WALL), rough=0.85, bump=1.5
+)
 wainscot = kit.material("wainscot", WAINSCOT, rough=0.45)
 kick = kit.material("kick", KICK, rough=0.5)
 trim = kit.material("trim", TRIM, rough=0.35)
@@ -148,12 +177,12 @@ stripe_mats = [kit.material(f"stripe{k}", c, rough=0.5) for k, (_, _, c) in enum
 # (8 px per board). Here each row is one board from wall to wall; the strip is a narrow
 # groove between rows whose edges are chamfered and stained brown, wider on the south edge
 # (which faces the camera), so it reads as the GBA's strip without flat colour.
-BOARD_W = 0.5      # two board rows per tile row, as on the GBA
-ROW_GAP = 0.02     # the open gap at the bottom of the groove
+BOARD_W = 0.5  # two board rows per tile row, as on the GBA
+ROW_GAP = 0.02  # the open gap at the bottom of the groove
 BOARD_T = 0.03
-CHAMFER_S = (0.06, 0.014)    # run and drop of the chamfer on a board's south edge
-CHAMFER_N = (0.03, 0.014)    # ... and on its north edge
-GRAIN = 3.0        # the wood texture repeats every GRAIN units along a board, 2 across it
+CHAMFER_S = (0.06, 0.014)  # run and drop of the chamfer on a board's south edge
+CHAMFER_N = (0.03, 0.014)  # ... and on its north edge
+GRAIN = 3.0  # the wood texture repeats every GRAIN units along a board, 2 across it
 
 
 def board(name, y_s, y_n, mat_top, mat_edge, rng):
@@ -161,7 +190,7 @@ def board(name, y_s, y_n, mat_top, mat_edge, rng):
     (cs, ds), (cn, dn) = CHAMFER_S, CHAMFER_N
     prof = [(y_s, -BOARD_T), (y_s, -ds), (y_s + cs, 0), (y_n - cn, 0), (y_n, -dn), (y_n, -BOARD_T)]
     n = len(prof)
-    x0, x1 = -0.1, W + 0.1          # the ends hide inside the side walls
+    x0, x1 = -0.1, W + 0.1  # the ends hide inside the side walls
     verts = [(x0, y, z) for y, z in prof] + [(x1, y, z) for y, z in prof]
     faces = [list(range(n - 1, -1, -1)), list(range(n, 2 * n))]
     faces += [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
@@ -173,11 +202,11 @@ def board(name, y_s, y_n, mat_top, mat_edge, rng):
     bm.free()
     # everything but the flat top is the stained edge
     kit.set_material(ob, mat_edge, kit.faces_where(ob, lambda c, nn: nn.z < 0.999))
-    kit.smooth(ob, angle=20)        # the shallow chamfers blend into the top
+    kit.smooth(ob, angle=20)  # the shallow chamfers blend into the top
     kit.uv_box(ob, scale=2.0)
     uv = ob.data.uv_layers.active.data
     du, dv = rng.random(), rng.random()
-    for d in uv:                     # grain stretched along the board, a fresh patch per row
+    for d in uv:  # grain stretched along the board, a fresh patch per row
         d.uv = (d.uv[0] * 2.0 / GRAIN + du, d.uv[1] + dv)
     return ob
 
@@ -190,7 +219,7 @@ def board_floor():
     for i in range(rows):
         y_n = Y_BACK - i * BOARD_W - ROW_GAP / 2
         y_s = Y_BACK - (i + 1) * BOARD_W + ROW_GAP / 2
-        tone = rng.choice([t for t in range(len(wood)) if t != tone])   # neighbours differ
+        tone = rng.choice([t for t in range(len(wood)) if t != tone])  # neighbours differ
         parts.append(board(f"board_{i}", y_s, y_n, wood[tone], edge, rng))
     # the slab under the boards shows dark brown through the gaps; its front is a cut edge
     slab = kit.box_minmax("slab", (-T, Y_FRONT, -SLAB), (W + T, Y_BACK + T, -0.022), gap)
@@ -205,8 +234,8 @@ def board_floor():
 # speckle for a glazed-stone surface, a slightly different tone per tile and the grout
 # sunk in by the derived normal map.
 TILE = (214, 214, 181)
-GROUT = (165, 165, 150)       # #b5b5a5, a little darker: it is in shadow in the groove
-TILE_PX, TILES = 128, 4       # pixels per floor tile, floor tiles per texture repeat
+GROUT = (165, 165, 150)  # #b5b5a5, a little darker: it is in shadow in the groove
+TILE_PX, TILES = 128, 4  # pixels per floor tile, floor tiles per texture repeat
 
 
 def tile_texture():
@@ -223,11 +252,11 @@ def tile_texture():
     p = p[np.arange(n) * ph // n][:, np.arange(n) * pw // n]
     img *= (1 + 0.35 * (p - p.mean()))[..., None]
     # grout on each tile's edges (half a line per side, so the repeat is seamless)
-    g = (np.arange(n) % TILE_PX)
+    g = np.arange(n) % TILE_PX
     line = (g < 3) | (g >= TILE_PX - 3)
     soft = (g < 5) | (g >= TILE_PX - 5)
     edge_soft = soft[:, None] | soft[None, :]
-    img[edge_soft] *= 0.93                      # the tiles' bevelled rims
+    img[edge_soft] *= 0.93  # the tiles' bevelled rims
     gm = line[:, None] | line[None, :]
     img[gm] = lin(GROUT)
     img = np.where(img <= 0.0031308, img * 12.92, 1.055 * np.clip(img, 0, 1) ** (1 / 2.4) - 0.055)
@@ -256,18 +285,36 @@ def tile_floor():
 DOT_BG, DOT = (255, 255, 197), (238, 222, 164)
 DOT_COLOURS = {"o": (246, 180, 115), "w": (255, 255, 255)}
 # (column, row) of the coloured cells in half tiles from the map's north-west corner
-PC_EMBLEM = {(13, 9): "o", (14, 9): "o", (12, 10): "o", (13, 10): "o", (14, 10): "o", (15, 10): "o",
-             (11, 11): "o", (12, 11): "o", (15, 11): "o", (16, 11): "o",
-             (11, 12): "w", (12, 12): "w", (15, 12): "w", (16, 12): "w",
-             (12, 13): "w", (13, 13): "w", (14, 13): "w", (15, 13): "w", (13, 14): "w", (14, 14): "w"}
+PC_EMBLEM = {
+    (13, 9): "o",
+    (14, 9): "o",
+    (12, 10): "o",
+    (13, 10): "o",
+    (14, 10): "o",
+    (15, 10): "o",
+    (11, 11): "o",
+    (12, 11): "o",
+    (15, 11): "o",
+    (16, 11): "o",
+    (11, 12): "w",
+    (12, 12): "w",
+    (15, 12): "w",
+    (16, 12): "w",
+    (12, 13): "w",
+    (13, 13): "w",
+    (14, 13): "w",
+    (15, 13): "w",
+    (13, 14): "w",
+    (14, 14): "w",
+}
 CELL_PX = 32
 
 
 def dots_floor():
     cols = int(W * 2)
-    y_back = Y_BACK + T                     # the floor runs under the back wall
+    y_back = Y_BACK + T  # the floor runs under the back wall
     rows = int(round((y_back - Y_FRONT) * 2))
-    r0 = int(round(-y_back * 2))            # the half-tile row at the floor's north edge
+    r0 = int(round(-y_back * 2))  # the half-tile row at the floor's north edge
     n_x, n_y = cols * CELL_PX, rows * CELL_PX
     lin = lambda c: np.array(kit.rgb(c), np.float32)
     rng = np.random.default_rng(5)
@@ -283,9 +330,9 @@ def dots_floor():
         for c in range(cols):
             col = DOT_COLOURS.get(PC_EMBLEM.get((c, r0 + r)), DOT) if V.get("emblem", True) else DOT
             tone = 1 + rng.uniform(-0.015, 0.015)
-            cell = img[r * CELL_PX:(r + 1) * CELL_PX, c * CELL_PX:(c + 1) * CELL_PX]
+            cell = img[r * CELL_PX : (r + 1) * CELL_PX, c * CELL_PX : (c + 1) * CELL_PX]
             cell[sq] = lin(col) * tone
-    img = img[::-1]                         # image rows run south to north in Blender
+    img = img[::-1]  # image rows run south to north in Blender
     img = np.where(img <= 0.0031308, img * 12.92, 1.055 * np.clip(img, 0, 1) ** (1 / 2.4) - 0.055)
     im = bpy.data.images.new("pc_floor_dots", n_x, n_y)
     im.pixels = np.concatenate([img, np.ones((n_y, n_x, 1), np.float32)], -1).ravel()
@@ -312,7 +359,7 @@ def octagon_texture():
     n = OCT_PX * 2
     lin = lambda c: np.array(kit.rgb(c), np.float32)
     yy, xx = np.mgrid[0:n, 0:n].astype(np.float32)
-    u = (xx % OCT_PX) / OCT_PX - 0.5          # -0.5 .. 0.5 within each tile
+    u = (xx % OCT_PX) / OCT_PX - 0.5  # -0.5 .. 0.5 within each tile
     v = (yy % OCT_PX) / OCT_PX - 0.5
     # octagon distance: max of the axis and diagonal distances
     d = np.maximum(np.maximum(abs(u), abs(v)), (abs(u) + abs(v)) / 1.38)
@@ -351,6 +398,7 @@ def octagon_floor():
 class Run:
     """A straight stretch of wall: its face from p0 to p1 (XY), facing `normal` (into the
     room). ext0/ext1 lengthen the mouldings past the ends at outside corners."""
+
     def __init__(self, name, p0, p1, normal, ext0=0.0, ext1=0.0):
         self.name, self.p0, self.p1, self.n = name, Vector(p0), Vector(p1), Vector(normal)
         self.ext0, self.ext1 = ext0, ext1
@@ -382,11 +430,31 @@ def prism(name, profile, run, a, b, mat):
 # profiles (d, z), counter-clockwise doesn't matter: normals are recalculated
 KICK_P = [(0, 0), (0.03, 0), (0.03, 0.048), (0.026, 0.058), (0, 0.06)]
 PANEL_P = [(0, 0.055), (0.018, 0.055), (0.018, 0.425), (0, 0.425)]
-CAP_P = [(0, 0.415), (0.022, 0.415), (0.03, 0.422), (0.034, 0.435), (0.033, 0.45), (0.026, 0.462),
-         (0.012, 0.47), (0, 0.47)]
-CROWN_P = [(0, 2.2), (0.016, 2.2), (0.022, 2.208), (0.022, 2.262), (0.013, 2.27), (0.013, 2.29),
-           (0.026, 2.296), (0.04, 2.315), (0.049, 2.345), (0.052, 2.38), (0.052, H), (0, H)]
-OUT_CORNER = 0.052    # how far mouldings run on past an outside corner (the deepest profile)
+CAP_P = [
+    (0, 0.415),
+    (0.022, 0.415),
+    (0.03, 0.422),
+    (0.034, 0.435),
+    (0.033, 0.45),
+    (0.026, 0.462),
+    (0.012, 0.47),
+    (0, 0.47),
+]
+CROWN_P = [
+    (0, 2.2),
+    (0.016, 2.2),
+    (0.022, 2.208),
+    (0.022, 2.262),
+    (0.013, 2.27),
+    (0.013, 2.29),
+    (0.026, 2.296),
+    (0.04, 2.315),
+    (0.049, 2.345),
+    (0.052, 2.38),
+    (0.052, H),
+    (0, H),
+]
+OUT_CORNER = 0.052  # how far mouldings run on past an outside corner (the deepest profile)
 
 
 def mouldings(run, a, b, top_only=False):
@@ -408,9 +476,16 @@ def runs():
         prev_y = BACK[i - 1][2] if i else None
         next_y = BACK[i + 1][2] if i + 1 < len(BACK) else None
         # a run further south than its neighbour turns an outside corner there
-        rs.append(Run(f"back{i}", (x0, y), (x1, y), (0, -1),
-                      OUT_CORNER if prev_y is not None and y < prev_y else 0.0,
-                      OUT_CORNER if next_y is not None and y < next_y else 0.0))
+        rs.append(
+            Run(
+                f"back{i}",
+                (x0, y),
+                (x1, y),
+                (0, -1),
+                OUT_CORNER if prev_y is not None and y < prev_y else 0.0,
+                OUT_CORNER if next_y is not None and y < next_y else 0.0,
+            )
+        )
         if next_y is not None:
             # the return wall faces the deeper run's side
             if next_y < y:
@@ -440,8 +515,9 @@ def walls():
         ext1 = T if r.name.startswith(("back", "return")) else 0.0
         holes = []
         if r.name.startswith("back"):
-            holes = sorted((x - HOLE_W / 2 - r.p0.x, x + HOLE_W / 2 - r.p0.x) for x in V["stairs"]
-                           if r.p0.x < x < r.p1.x)
+            holes = sorted(
+                (x - HOLE_W / 2 - r.p0.x, x + HOLE_W / 2 - r.p0.x) for x in V["stairs"] if r.p0.x < x < r.p1.x
+            )
         # plaster round the holes, mouldings stopping at them (the crown runs over)
         s = 0.0
         for i, (h0, h1) in enumerate(holes):
@@ -454,29 +530,52 @@ def walls():
         parts += mouldings(r, s - (r.ext0 if s == 0 else 0), r.len + r.ext1)
         for k, (z0, z1, _) in enumerate(V.get("stripes", [])):
             # painted bands along the wall, standing a hair proud of it
-            parts.append(prism(f"stripe{k}_{r.name}", [(0, z0), (0.006, z0), (0.006, z1), (0, z1)], r,
-                               s - (r.ext0 if s == 0 else 0), r.len + r.ext1, stripe_mats[k]))
+            parts.append(
+                prism(
+                    f"stripe{k}_{r.name}",
+                    [(0, z0), (0.006, z0), (0.006, z1), (0, z1)],
+                    r,
+                    s - (r.ext0 if s == 0 else 0),
+                    r.len + r.ext1,
+                    stripe_mats[k],
+                )
+            )
         if V.get("panels"):
             # the joints between the wall's panels, a tile apart: slim darker battens
             for k in range(1, int(r.len)):
                 p, q = r.at(k - 0.025, 0.012, 0), r.at(k + 0.025, -0.01, 0)
-                parts.append(kit.box_minmax(f"batten_{r.name}{k}", (min(p[0], q[0]), min(p[1], q[1]), 0.47),
-                                            (max(p[0], q[0]), max(p[1], q[1]), 2.2), panel))
+                parts.append(
+                    kit.box_minmax(
+                        f"batten_{r.name}{k}",
+                        (min(p[0], q[0]), min(p[1], q[1]), 0.47),
+                        (max(p[0], q[0]), max(p[1], q[1]), 2.2),
+                        panel,
+                    )
+                )
         # the dark cap on the wall's top, reaching over the mouldings
         p, q = r.at(-ext0 - 0.04, 0.06, 0), r.at(r.len + ext1 + 0.04, -T - 0.04, 0)
-        parts.append(kit.box_minmax(f"cap_{r.name}", (min(p[0], q[0]), min(p[1], q[1]), H),
-                                    (max(p[0], q[0]), max(p[1], q[1]), H + CAP), section,
-                                    bevel=0.008, segments=2))
+        parts.append(
+            kit.box_minmax(
+                f"cap_{r.name}",
+                (min(p[0], q[0]), min(p[1], q[1]), H),
+                (max(p[0], q[0]), max(p[1], q[1]), H + CAP),
+                section,
+                bevel=0.008,
+                segments=2,
+            )
+        )
     # the cut edges at the front: the side walls' ends and the floor's edge
     m = 0.06
-    caps = [("end_west", (-T - 0.04, Y_FRONT - 0.02, -SLAB), (m, Y_FRONT, H)),
-            ("end_east", (W - m, Y_FRONT - 0.02, -SLAB), (W + T + 0.04, Y_FRONT, H)),
-            ("edge_floor", (m, Y_FRONT - 0.02, -SLAB), (W - m, Y_FRONT, -0.03))]
+    caps = [
+        ("end_west", (-T - 0.04, Y_FRONT - 0.02, -SLAB), (m, Y_FRONT, H)),
+        ("end_east", (W - m, Y_FRONT - 0.02, -SLAB), (W + T + 0.04, Y_FRONT, H)),
+        ("edge_floor", (m, Y_FRONT - 0.02, -SLAB), (W - m, Y_FRONT, -0.03)),
+    ]
     for name, lo, hi in caps:
         parts.append(kit.box_minmax(name, lo, hi, section, bevel=0.008, segments=2))
     # the game camera sees over the back wall onto the wall rows (and the stairwell behind
     # it), where the GBA shows black: close that off with a matt black panel level with the
-    # wall top behind each back run, reaching far enough north for World3D's camera
+    # wall top behind each back run, reaching far enough north for WorldView3D's camera
     for i, (x0, x1, y) in enumerate(BACK):
         lo_x = x0 - (T + 0.04 if i == 0 else 0)
         hi_x = x1 + (T + 0.04 if i == len(BACK) - 1 else 0)

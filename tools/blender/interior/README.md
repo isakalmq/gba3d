@@ -79,7 +79,7 @@ roughness (glass, a glossy dome) or a texture.
 ## Conventions
 
 - 1 Blender unit = 1 map tile = 1 Godot unit, about a metre: the player is 1.5 tall.
-- Blender is Z-up; a piece's front faces -Y (south in World3D). The glTF export turns
+- Blender is Z-up; a piece's front faces -Y (south in WorldView3D). The glTF export turns
   that into Y-up with the front towards +Z.
 - Floor pieces: origin at the middle of the footprint, at floor level. Wall pieces
   (picture, clock, stairs): origin on the wall's surface (local Y = 0; the piece sticks out
@@ -88,7 +88,7 @@ roughness (glass, a glossy dome) or a texture.
 - Room shells: origin at the north-west corner of the map at floor level, so map tile
   (c, r) is centred on (c + 0.5, -(r + 0.5)).
 - Colours are written in sRGB as the GBA shows them and scaled by `GAME_EXPOSURE` (from
-  `littleroot_house.py`) on export, because World3D lights surfaces much brighter than
+  `littleroot_house.py`) on export, because WorldView3D lights surfaces much brighter than
   their base colour; `preview.py` and `room.py` divide their lights by the same factor.
 - Materials are single-sided; meshes are closed or face the camera.
 - Change the script, not the exported GLB.
@@ -152,7 +152,7 @@ ambient occlusion on the floor from everything placed (Cycles), softened and boo
 reaches out about as far as the GBA's bands (about 0.85 of the floor's brightness by a
 wall, as on the GBA), with faint mottling and a few scuffs so the tile textures don't
 repeat cleanly. It is 32 px per tile, greyscale, and multiplied over the floor:
-`World3D` draws it as an unshaded multiply quad just above the floor (`floor_shade` in the
+`WorldView3D` draws it as an unshaded multiply quad just above the floor (`floor_shade` in the
 game room file), and the renders here lay it over the floor the same way. `--game` writes
 it as `godot/assets/interior/rooms/<game_map>_floor.png`; `--no-shade` skips it. The
 tuning is at the top of the bake in `room.py` (`SHADE_*`).
@@ -165,13 +165,13 @@ blender -b --factory-startup -P tools/blender/interior/room.py -- tools/blender/
 make godot GODOT=godot
 ```
 
-`World3D` then draws that map with its furniture instead of tile boxes (see
+`WorldView3D` then draws that map with its furniture instead of tile boxes (see
 `docs/godot-client.md`, "Rooms"). Run `--game` again whenever a piece's size or place
 changes, because pieces against the wall are placed by their depth and the floor shading
 is baked from the pieces.
 
 A room file with `"outdoor": true` is a review scene only: `room.py` stands it on grass, lit
-by World3D's sun and a sky, and writes no `--game` file, because the game places outdoor
+by WorldView3D's sun and a sky, and writes no `--game` file, because the game places outdoor
 models itself from the map. Pieces from other folders are named by their path under
 `godot/assets` (`overworld/tree`, `littleroot/birch_lab`); `"show_player": false` leaves out
 the player, for a screenshot taken while the player is hidden in a doorway.

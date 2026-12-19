@@ -20,6 +20,7 @@ namespace emerald {
 
 struct Colour {
     float r = 0, g = 0, b = 0;
+    bool operator==(const Colour&) const = default;
 };
 
 /// One look of cliffs and rock (tools/heights/styles_<game>.json; colours sampled from the
@@ -41,9 +42,22 @@ struct TerrainStyle {
 struct GroundClass {
     std::string name;
     Colour colour;
-    bool fill_last = false;   // only fills ground the others can't reach (water: a tree by a pond stands on the grass)
-    bool unknown = false;     // not ground ("covered", "none"): filled in like a quarter with no class
+    bool fill_last = false; // only fills ground the others can't reach (water: a tree by a pond stands on the grass)
+    bool unknown = false; // not ground ("covered", "none"): filled in like a quarter with no class
 };
+
+/// How the views draw a ground class (native/data/ground_looks.json, for any game): how much
+/// of the 3D terrain's meadow and sand looks it gets (0-1), and a colour that replaces the
+/// class's plain one.
+struct GroundLook {
+    float lawn = 0, sand = 0;
+    std::optional<Colour> colour;
+};
+
+/// Parse ground_looks.json's text into one look per class of `classes` (by name; a class it
+/// doesn't list gets the default look). Throws std::runtime_error (or nlohmann's errors) if it
+/// isn't valid.
+std::vector<GroundLook> parse_ground_looks(std::string_view json, const std::vector<GroundClass>& classes);
 
 /// Fill in unknown ground: `cells` is a w x h grid (row-major) of ground classes, indices
 /// into `classes`, -1 (or a class marked unknown) where the ground isn't known, such as past
@@ -51,7 +65,9 @@ struct GroundClass {
 /// rings outward from the known cells, each takes the commonest class among its four
 /// neighbours (ties to the class whose name sorts first), the fill_last classes only where
 /// the others can't reach. Cells with no known ground anywhere stay -1.
-void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes);
+/// Optional levels (one per cell) keep each pass on connected ground at one elevation.
+void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes,
+                 const std::vector<int>& levels = {});
 
 /// What MapHeights::rocks says of a tile, as bits: part of a rock standing in the sea, and
 /// the sides where it meets another such rock that the game draws apart from it.
@@ -59,19 +75,20 @@ enum RockBits : uint8_t { RockEdgeN = 1, RockEdgeE = 2, RockEdgeS = 4, RockEdgeW
 
 struct MapHeights {
     struct Connection {
-        Dir direction = Dir::None;   // where the other map lies: South for the game's "down"
-        int offset = 0;              // where it starts along the shared edge, in this map's tiles
+        Dir direction = Dir::None; // where the other map lies: South for the game's "down"
+        int offset = 0; // where it starts along the shared edge, in this map's tiles
         std::string map;
-        int shift = 0;               // half-steps to add to its heights to see them from this map
+        int shift = 0; // half-steps to add to its heights to see them from this map
     };
     int width = 0, height = 0;
-    std::vector<uint8_t> heights;    // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
-    std::vector<uint8_t> styles;     // row-major, an index into Heights::styles
-    std::vector<uint8_t> ground;     // row-major, an index into ground_colours
+    std::vector<uint8_t> heights; // row-major, half-steps (in the file one digit each: 0-9, a-z, A-Z)
+    std::vector<uint8_t> styles; // row-major, an index into Heights::styles
+    std::vector<uint8_t> ground; // row-major, an index into ground_colours
     /// Row-major, bits of RockBits for each tile of a rock standing in the sea (the game gives
     /// some of its pieces water's behaviour; it is rock all the same). Empty on a map with none.
     std::vector<uint8_t> rocks;
-    std::vector<uint8_t> rock_water;   // measured water plane, in local half-steps
+    std::vector<uint8_t> coastal; // 0 absent, otherwise 1 + twice the base height + wet bit
+    std::vector<uint8_t> rock_water; // measured water plane, in local half-steps
     /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a
     /// tree's or a flower's tile takes the ground's around it).
     std::vector<Colour> ground_colours;
@@ -99,8 +116,8 @@ public:
 
     std::string game_code;
     std::vector<TerrainStyle> styles;
-    std::vector<GroundClass> ground_classes;   // (tools/heights/grounds.py)
-    std::map<std::string, MapHeights> maps;   // by map name, as Data::maps names them
+    std::vector<GroundClass> ground_classes; // (tools/heights/grounds.py)
+    std::map<std::string, MapHeights> maps; // by map name, as Data::maps names them
 
     const MapHeights* map(const std::string& name) const;
 
@@ -115,6 +132,11 @@ public:
     std::optional<int> style_at(const std::string& map, int x, int y) const;
     /// Tile (x, y)'s bits of RockBits, found the same way; 0 where no map covers it.
     int rock_at(const std::string& map, int x, int y) const;
+    struct CoastalRock {
+        int base;
+        bool wet;
+    };
+    std::optional<CoastalRock> coastal_at(const std::string& map, int x, int y) const;
     /// Water under a formation, shifted into the requesting map's height scale.
     std::optional<int> rock_water_at(const std::string& map, int x, int y) const;
     /// The ground colour of tile (x, y), found the same way.
@@ -127,11 +149,11 @@ private:
     /// The map and tile that (x, y) of `map` is, across a connection if it's past the edge,
     /// and the shift that puts its heights in `map`'s scale.
     struct Resolved {
-        const MapHeights* map;
-        int x, y, shift;
+        const MapHeights* map = nullptr;
+        int x = 0, y = 0, shift = 0;
     };
     std::optional<Resolved> resolve(const std::string& map, int x, int y) const;
     std::optional<Resolved> resolve(const MapHeights& map, int x, int y, int hops) const;
 };
 
-}  // namespace emerald
+} // namespace emerald

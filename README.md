@@ -6,7 +6,8 @@ frame at a time. Each frame it reads a **snapshot** of what is true in the game 
 player, NPCs, control mode, dialogue, menus). You move the player directly with the
 keyboard, as on a GBA; for actions around that the client sends **intents** ("talk to
 the NPC next to me", "pick option 1"), which a controller next to the emulator turns
-into button presses. Battles and menus fall back to showing the GBA screen.
+into button presses. The client draws the dialogue box and the common menus itself; battles
+and the game's other screens (bag, party, Pokédex…) fall back to showing the GBA screen.
 
 ![3D layer with the 2D view as a minimap](docs/godot-3d.png)
 
@@ -22,7 +23,8 @@ links the bridge and the emulator host in directly. It runs on Godot's standard 
 is no C# left.
 
 - Design of the bridge (contract, modes, intents, map grid):
-  [docs/emerald-bridge.md](docs/emerald-bridge.md)
+  [docs/emerald-bridge.md](docs/emerald-bridge.md); how it reads Emerald's memory, and what
+  has been checked on the real game: [docs/emerald-reader.md](docs/emerald-reader.md)
 - The Godot client (views, running, extending the 3D layer):
   [docs/godot-client.md](docs/godot-client.md)
 - Running in a browser (the web export, `make web`): [docs/web.md](docs/web.md)
@@ -101,6 +103,7 @@ native/                 the bridge in C++20, built with the host into a static l
   tests/                doctest tests (make test): libmgba on test ROMs, the GBA screen model, the data,
                         and the real ROM (rom_tests.cpp, from states rom_states reaches by playing
                         a new game with RomPlay)
+  tools/                gba3d-data (make data-tool): the bridge's map reading for the Python tools
   third_party/          nlohmann/json, doctest
 client/                 the Godot client in C++ (a GDExtension, make client): views, windows, 3D layer
   tests/                doctest tests of the parts with no Godot (make client-test)
@@ -110,13 +113,18 @@ tools/heights/          height solver: tile heights from metatile roles; export.
 tools/build_rom.sh      builds Pokémon Emerald (US) from the pokeemerald decomp (make rom)
 tools/gen_emerald_data.py   regenerates native/data/bpee.json from the pokeemerald decomp
 tools/gen_window_styles.py  regenerates the client's window styles from the decomp's frame graphics
-tools/extract_sprites.py    overworld sprite sheets of a map's characters from the decomp (build/sprites)
-tools/comfy_batch.py        sprites -> 3D models through a running ComfyUI and its "pixel art to 3d" workflow (build/comfy)
-tools/blender/          builds (and previews) the Littleroot house model in Blender
+tools/lint.sh, check_rules.py   make lint: formatting, clang-tidy, ruff and the AGENTS.md rules
+tools/render_diff.py        before/after pictures of the 3D maps for a PR (CI's renders job)
+tools/record.sh             records a vertical video of the game (docs/godot-client.md)
+tools/setup_cloud.sh        installs every tool in a fresh container (docs/cloud.md)
+tools/blender/          models built from code in Blender (Littleroot's house; preview.py renders one);
+                        check_blender_exports.py (CI) checks the committed models match their scripts
+  characters/           the parametric character generator (docs/character-generator.md)
   interior/             interior furniture and rooms: shared tooling, one script per piece, room files
   nature/               outdoor models built from code (the tree in two looks, plus check_tree.py that measures it), with the interior tooling's helpers
   overworld/            outdoor models: trees, flower beds, signs, Professor Birch's lab, ledges
-.claude/skills/model-location/   the reusable workflow for modelling a location from a screenshot
+.claude/skills/      reusable workflows: model-location (a room from a screenshot), model-building
+                        (an outdoor building)
 docs/                   design notes and screenshots
 ```
 
@@ -163,14 +171,14 @@ the Height layer shows the solved heights and every constraint the solver had to
 Roles can be picked in the Tile types mode, or category by category and then direction by
 direction in the Classify mode (a map's metatiles, or a whole tileset), and downloaded as an updated role table. The
 heights need scipy (`pip install scipy`); without it the roles still show. `--no-heights`
-skips the solver, `--roles` picks another role table. The viewer itself is pure Python
-standard library; its tests:
-`python3 -m unittest discover -s tools/mapviewer` (`EMERALD_ROM=` adds a real-ROM check).
+skips the solver, `--roles` picks another role table. The viewer is Python standard library
+plus the bridge's own map reading, `gba3d-data` (`make data-tool`, which `make maps` builds);
+its tests run with `make tools-test` (`EMERALD_ROM=` adds a real-ROM check).
 
 ## Regenerating the Emerald data
 
-`native/data/bpee.json` holds only addresses, enum values, map and object names, and the
-text encoding. It comes from the [pret/pokeemerald](https://github.com/pret/pokeemerald)
+`native/data/bpee.json` holds addresses, enum values, map and object names, the text
+encoding and the struct field offsets the reader uses. It comes from the [pret/pokeemerald](https://github.com/pret/pokeemerald)
 decomp and the `pokeemerald.sym` pret publishes on that repository's `symbols` branch:
 
 ```bash
@@ -190,6 +198,9 @@ which game information: [docs/game-data.md](docs/game-data.md).
 The client's window styles (`godot/assets/ui/windows_bpee.json`: the colours of the
 dialogue box and the 20 selectable frames) come from the same checkout's frame graphics:
 `python3 tools/gen_window_styles.py pokeemerald` (needs Pillow).
+
+`make check-data` regenerates all three from the decomp `make rom` checked out and fails if
+any differs from the committed file; CI runs it.
 
 ## Credits
 

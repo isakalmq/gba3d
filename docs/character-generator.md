@@ -1,7 +1,7 @@
 # Character generator: plan and proof of concept
 
-Status: proof of concept (tools/blender/characters). This page is the plan for taking it
-to every person sprite in Emerald, and later in other games.
+Status: in use for six sprites (tools/blender/characters). This page is the plan for taking
+it to every person sprite in Emerald, and later in other games.
 
 ## Why a generator
 
@@ -9,7 +9,7 @@ The game shows about 100 different people sprites (`graphics/object_events/pics/
 the decomp: townsfolk, trainer classes, gym leaders, Elite Four, Frontier Brains, Team
 Aqua/Magma). The default 3D view uses generated models for six resident sprites.
 Littleroot uses `TWIN`, `FAT_MAN` and `BOY_2`. Oldale uses `GIRL_3`, `MART_EMPLOYEE`
-and `MANIAC`. The client matches these by graphics name in `client/src/characters.cpp`
+and `MANIAC`. The client matches these by graphics name in `godot/assets/characters/looks_bpee.json`
 wherever they appear. The game controls their positions and visibility. For example,
 the Mart employee starts at (13, 14) before the Potion event and returns to (13, 7).
 Other looks still use the Quaternius pack or a fallback capsule by default.
@@ -47,7 +47,7 @@ chars=tools/blender/characters
 blender -b --factory-startup --python-exit-code 1 -P "$chars/generate.py"
 python3 -m unittest tools.blender.characters.test_generated
 make godot GODOT=godot
-godot --path godot -- --rom build/emerald.gba --3d --generated-characters
+godot --path godot -- --rom build/emerald.gba --generated-characters
 ```
 
 For a quick iteration, export a subset to a scratch directory. The lineup imports
@@ -132,7 +132,7 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 ## Plan
 
 1. **Recipes for every person sprite.** Write a recipe for each of the ~100 people
-   sprites, from the sprite sheets (`tools/extract_sprites.py`). Colours can be read from
+   sprites, from the sprite sheets (the decomp's `graphics/object_events/pics/people`). Colours can be read from
    the sprites' palettes automatically as a starting point (skin, hair, top, bottom by
    the palette slot each region uses), then adjusted by eye. A contact sheet, sprite above
    model, is the review step (`lineup.py` already does the model half).
@@ -141,11 +141,12 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
    Steven, Winona's long hair), outfits (swimsuits, triathlete gear, kimono, uniforms,
    backpacks for hikers and campers), props held in a hand bone (fishing rod, bug net,
    clipboard). Add them only when a sprite needs them.
-3. **Feed the looks data.** When `godot/assets/characters/looks_bpee.json` lands, a look
-   names a generated model like any other (`"model": "characters/generated/lass"`), and
-   the `--generated-characters` switch goes away. The recipes stay a build input, keyed by
-   the same graphics names, so the looks data says which model a sprite uses and the
-   recipe says what that model looks like.
+3. **Feed the looks data.** A look in `godot/assets/characters/looks_bpee.json` names a
+   generated model like any other (`"model": "characters/generated/twin"`); six do so far.
+   Once every sprite with a generated model has a look, the `--generated-characters`
+   switch goes away. The recipes stay a build input, keyed by the same graphics names, so
+   the looks data says which model a sprite uses and the recipe says what that model looks
+   like.
 4. **Expressions in the game.** Give the snapshot or Presentation a way to ask for an
    expression (for example, happy while a trainer's victory text is up, surprised on the
    "!" emote), and set the Face material's UV offset in `CharacterModel`.

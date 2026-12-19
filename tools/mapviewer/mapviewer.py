@@ -2,6 +2,8 @@
 """Writes a static, self-contained map viewer site (open index.html straight from disk).
 
   python3 tools/mapviewer/mapviewer.py --rom emerald.gba --out build/maps
+
+Maps are read by the bridge (`make data-tool` builds the gba3d-data it runs, bridge.py).
     --rom PATH   Emerald (US) ROM; without it a small built-in fake ROM is used (demo)
     --out DIR    output directory (default build/maps)
     --map SEL    only these maps; SEL is NAME (e.g. LITTLEROOT_TOWN), GROUP.NUM or a comma
@@ -29,6 +31,7 @@ surfable), elevation, behaviours, metatile id, coordinates, a grid, height roles
 heights. The viewer itself is pure standard library; the heights need scipy
 (tools/heights, docs/height-solver.md), and are left out without it.
 """
+
 from __future__ import annotations
 
 import argparse
@@ -44,8 +47,14 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "heights"))
 import fake_rom  # noqa: E402
-from rom import (ELEVATION_SHIFT, METATILE_MASK, COLLISION_MASK, WALK_CLASSES,  # noqa: E402
-                 RomMaps, png)
+from rom import (
+    ELEVATION_SHIFT,
+    METATILE_MASK,
+    COLLISION_MASK,
+    WALK_CLASSES,  # noqa: E402
+    RomMaps,
+    png,
+)
 
 WEB = Path(__file__).resolve().parent / "web"
 ROOT = Path(__file__).resolve().parents[2]
@@ -71,11 +80,14 @@ def height_data(maps, m, table) -> dict:
     source (indices into roles/sources), its solved height in half-steps, and the bent
     constraints. Without scipy: only the roles, and a note."""
     import heights as H
+
     g = table.grid(maps, m)
-    roles = sorted({r for r in g.roles if r}) + [""]          # "" = unknown, last
+    roles = sorted({r for r in g.roles if r}) + [""]  # "" = unknown, last
     out = {
-        "roles": roles, "role": [roles.index(r or "") for r in g.roles],
-        "sources": list(H.RoleTable.SOURCES), "source": [H.RoleTable.SOURCES.index(s) for s in g.sources],
+        "roles": roles,
+        "role": [roles.index(r or "") for r in g.roles],
+        "sources": list(H.RoleTable.SOURCES),
+        "source": [H.RoleTable.SOURCES.index(s) for s in g.sources],
         "walk": [int(w) for w in g.walk],
     }
     try:
@@ -90,16 +102,27 @@ def height_data(maps, m, table) -> dict:
     return out
 
 
-def ground_data(maps, m, grounds, roles=None) -> dict:
+def ground_data(maps, m, grounds, roles=None, heights=None) -> dict:
     """The map's ground classes per quarter tile (tools/heights/grounds.py) for the page:
     the class names and colours, each quarter's class as the table knows it (-1: unknown)
     and resolved (the unknown ones filled in from the ground around them)."""
     import grounds as GR
-    g = roles.grid(maps, m).roles if roles else None
-    known, resolved = GR.map_grounds(grounds, maps, m, g)
+
+    grid = roles.grid(maps, m) if roles else None
+    if grid and heights is not None:
+        import heights as H
+
+        result = H.Result(grid, heights, [])
+        known, resolved, _ = GR.layered_grounds(grounds, maps, m, result, roles.rock_tops)
+    else:
+        known, resolved = GR.map_grounds(grounds, maps, m, grid.roles if grid else None)
     index = {n: i for i, n in enumerate(grounds.names)}
-    return {"names": grounds.names, "colors": [grounds.classes[n] for n in grounds.names],
-            "known": [index[c] if c else -1 for c in known], "q": [index[c] for c in resolved]}
+    return {
+        "names": grounds.names,
+        "colors": [grounds.classes[n] for n in grounds.names],
+        "known": [index[c] if c else -1 for c in known],
+        "q": [index[c] for c in resolved],
+    }
 
 
 def render_info(path: Path) -> dict | None:
@@ -191,8 +214,20 @@ def render_3d(rom: Path, out: Path, names: list[str], godot: str | None = None, 
     print(f"rendering {len(names)} map(s) in 3D into {out}, {jobs} at a time ...")
     procs = []
     for i in range(jobs):
-        cmd = [godot, "--path", str(ROOT / "godot"), "--rendering-driver", "opengl3", "--",
-               "--render-maps", str(out.resolve()), "--rom", str(rom.resolve()), "--maps", ",".join(names[i::jobs])]
+        cmd = [
+            godot,
+            "--path",
+            str(ROOT / "godot"),
+            "--rendering-driver",
+            "opengl3",
+            "--",
+            "--render-maps",
+            str(out.resolve()),
+            "--rom",
+            str(rom.resolve()),
+            "--maps",
+            ",".join(names[i::jobs]),
+        ]
         if xvfb:
             cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24"] + cmd
         procs.append(subprocess.Popen(cmd, stdin=subprocess.DEVNULL))
@@ -221,35 +256,66 @@ def _write_page(job: tuple[int, int, str]) -> dict:
         used[b & METATILE_MASK] = used.get(b & METATILE_MASK, 0) + 1
     attrs = [maps.attribute(m, i) for i in ids]
     cells = [(x, y) for y in range(m.height) for x in range(m.width)]
+    solved = height_data(maps, m, table) if table else None
     page = {
-        "group": g, "num": n, "name": name, "section": m.section, "mapType": m.map_type,
-        "layoutId": m.layout_id, "w": m.width, "h": m.height, "image": f"{stem}.png",
+        "group": g,
+        "num": n,
+        "name": name,
+        "section": m.section,
+        "mapType": m.map_type,
+        "layoutId": m.layout_id,
+        "w": m.width,
+        "h": m.height,
+        "image": f"{stem}.png",
         "metatile": [b & METATILE_MASK for b in m.blocks],
         "elevation": [b >> ELEVATION_SHIFT for b in m.blocks],
         "collision": [(b & COLLISION_MASK) >> 10 for b in m.blocks],
         "behavior": m.behaviors,
-        "sheet": {"image": f"{stem}_metatiles.png", "cols": 16, "ids": ids,
-                  "behavior": [a & 0xFF for a in attrs], "layerType": [a >> 12 for a in attrs],
-                  "used": [used.get(i, 0) for i in ids]},
+        "sheet": {
+            "image": f"{stem}_metatiles.png",
+            "cols": 16,
+            "ids": ids,
+            "behavior": [a & 0xFF for a in attrs],
+            "layerType": [a >> 12 for a in attrs],
+            "used": [used.get(i, 0) for i in ids],
+        },
         "walk": [maps.classify(m, x, y) for x, y in cells],
-        "height": height_data(maps, m, table) if table else None,
-        "ground": ground_data(maps, m, grounds, table) if grounds else None,
+        "height": solved,
+        "ground": ground_data(maps, m, grounds, table, solved.get("h") if solved else None) if grounds else None,
         "render3d": render_info(out / "3d" / f"{stem}.json"),
     }
     (out / "maps" / f"{stem}.html").write_text(
-        PAGE.format(title=html.escape(name), data=json.dumps(page, separators=(",", ":"))), encoding="utf-8")
-    return {"g": g, "n": n, "name": name, "w": m.width, "h": m.height, "section": m.section,
-            "t": [m.primary, m.secondary], "u": sorted(used), "at": sample_places(m, sorted(used))}
+        PAGE.format(title=html.escape(name), data=json.dumps(page, separators=(",", ":"))), encoding="utf-8"
+    )
+    return {
+        "g": g,
+        "n": n,
+        "name": name,
+        "w": m.width,
+        "h": m.height,
+        "section": m.section,
+        "t": [m.primary, m.secondary],
+        "u": sorted(used),
+        "at": sample_places(m, sorted(used)),
+    }
 
 
-def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, heights: bool = True,
-               roles: Path | None = None, outdoor: bool = False, jobs: int = 1) -> int:
+def write_site(
+    maps: RomMaps,
+    out: Path,
+    selectors: list[str] | None = None,
+    heights: bool = True,
+    roles: Path | None = None,
+    outdoor: bool = False,
+    jobs: int = 1,
+) -> int:
     """Writes the site; returns the number of maps written, `jobs` at a time. The 3D renders
     in out/3d (render_3d), where there are any, are shown on their maps' pages."""
     selectors = selectors or []
     table = None
     if heights:
         import heights as H
+
         table = H.RoleTable(roles) if roles else H.RoleTable()
     chosen = chosen_maps(maps, selectors, outdoor)
     (out / "maps").mkdir(parents=True, exist_ok=True)
@@ -262,7 +328,9 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
         if name not in tilesets:
             tilesets.append(name)
         return tilesets.index(name)
+
     import grounds as GR
+
     grounds = GR.GroundTable() if GR.GROUNDS_JSON.exists() else None
     global _site
     _site = (maps, out, table, grounds)
@@ -285,6 +353,7 @@ def write_site(maps: RomMaps, out: Path, selectors: list[str] | None = None, hei
     if table:
         # for editing roles in the Tile types pane: the table as it is, and the role names
         import heights as H
+
         site["roles"] = {"file": table.path.name, "table": table.raw, "names": list(H.ROLES)}
     (out / "maps.js").write_text("window.SITE = " + json.dumps(site, separators=(",", ":")) + ";\n", encoding="utf-8")
     for f in ("viewer.js", "viewer.css", "index.html"):
@@ -311,8 +380,11 @@ def main() -> int:
         try:
             import scipy  # noqa: F401
         except ImportError:
-            print(f"warning: heights not solved: {sys.executable} has no scipy (pip install scipy);"
-                  " the pages get height roles only", file=sys.stderr)
+            print(
+                f"warning: heights not solved: {sys.executable} has no scipy (pip install scipy);"
+                " the pages get height roles only",
+                file=sys.stderr,
+            )
     try:
         if args.rom:
             rom = args.rom.read_bytes()
@@ -324,10 +396,19 @@ def main() -> int:
             chosen = chosen_maps(RomMaps(rom), sel, args.outdoor)
             todo = chosen if args.rerender else stale_renders(args.rom, args.out / "3d", chosen)
             if len(todo) < len(chosen):
-                print(f"{len(chosen) - len(todo)} map(s) already rendered in 3D and up to date (--rerender redoes them)")
+                print(
+                    f"{len(chosen) - len(todo)} map(s) already rendered in 3D and up to date (--rerender redoes them)"
+                )
             render_3d(args.rom, args.out / "3d", [name for _, _, name in todo], jobs=args.jobs)
-        n = write_site(RomMaps(rom), args.out, sel, heights=not args.no_heights, roles=args.roles,
-                       outdoor=args.outdoor, jobs=args.jobs)
+        n = write_site(
+            RomMaps(rom),
+            args.out,
+            sel,
+            heights=not args.no_heights,
+            roles=args.roles,
+            outdoor=args.outdoor,
+            jobs=args.jobs,
+        )
     except (OSError, ValueError) as e:
         print(e, file=sys.stderr)
         return 1

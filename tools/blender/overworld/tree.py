@@ -3,7 +3,7 @@
 #
 #   blender -b --factory-startup -P tools/blender/overworld/tree.py [-- OUTDIR] [--blend FILE]
 #
-# writes godot/assets/overworld/tree.glb. World3D draws all the trees of a map as one
+# writes godot/assets/overworld/tree.glb. WorldView3D draws all the trees of a map as one
 # MultiMesh from the first mesh in the GLB, so the tree is ONE mesh with three materials
 # (light leaves, dark leaves, bark) and a strict triangle budget (at most 1,500).
 #
@@ -26,7 +26,7 @@
 # out and down towards its rim (a lit top, a shaded edge) and blended with the canopy's, so
 # the crown shades as one soft mass. The faces of each part hidden inside another are
 # dropped, which spends the budget on what shows. The tree is round in plan and looks the
-# same from every side, because World3D turns every tree by a random angle. A short, thick,
+# same from every side, because WorldView3D turns every tree by a random angle. A short, thick,
 # flared trunk with three roots stands under it.
 #
 # Size: canopy 1.97-2.03 across (trees in a forest stand 2 tiles apart, so neighbouring
@@ -40,7 +40,6 @@ import random
 import sys
 
 import bmesh
-import bpy
 from mathutils import Vector, noise
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
@@ -50,35 +49,35 @@ SEED = 5
 
 # the canopy's envelope: an ellipsoid through the clumps' outer surfaces, its top half
 # taller than its bottom half (a domed top, a flatter underside)
-HALF_W = 1.0         # half the canopy's width (the clumps reach 0.98-1.01)
-CENTRE_Z = 1.42      # height of its widest point
-UP_Z = 1.18          # widest point -> top     (the clumps reach 2.55)
-DOWN_Z = 0.78        # widest point -> underside (the core's underside at 0.73)
-DEPTH = 0.15         # how far the clumps stand out of the core
+HALF_W = 1.0  # half the canopy's width (the clumps reach 0.98-1.01)
+CENTRE_Z = 1.42  # height of its widest point
+UP_Z = 1.18  # widest point -> top     (the clumps reach 2.55)
+DOWN_Z = 0.78  # widest point -> underside (the core's underside at 0.73)
+DEPTH = 0.15  # how far the clumps stand out of the core
 
-N_CLUMPS = 28        # clumps over the envelope from LOWEST_EL up to the top
-LOWEST_EL = -60      # degrees: below this the core is the underside
-CLUMP_R = 0.32       # clump radius on top; lower clumps grow towards CLUMP_R_LOW
+N_CLUMPS = 28  # clumps over the envelope from LOWEST_EL up to the top
+LOWEST_EL = -60  # degrees: below this the core is the underside
+CLUMP_R = 0.32  # clump radius on top; lower clumps grow towards CLUMP_R_LOW
 CLUMP_R_LOW = 0.37
-CLUMP_FLAT = 0.88    # vertical squash of a clump's top half
+CLUMP_FLAT = 0.88  # vertical squash of a clump's top half
 CLUMP_FLAT_LOW = 0.6  # and of its bottom half
-LUMPS = 0.05         # radial noise on the clumps
-CAP_SEGMENTS = 12    # a clump is a cap round an axis, with rings at these polar angles; the
+LUMPS = 0.05  # radial noise on the clumps
+CAP_SEGMENTS = 12  # a clump is a cap round an axis, with rings at these polar angles; the
 CAP_RINGS = (44, 78, 112)  # last ring lies inside the core, the disc inside the first is the crown
-CAP_TILT = 0.5       # a cap's axis leans from the canopy's normal towards straight up by this
-CAP_PUFF = 1.03      # cap vertices sit this far out, so its faces straddle the true surface
+CAP_TILT = 0.5  # a cap's axis leans from the canopy's normal towards straight up by this
+CAP_PUFF = 1.03  # cap vertices sit this far out, so its faces straddle the true surface
 CAP_SAG = 0.07
-CORE_SUBDIV = 2      # Blender counts the bare icosahedron as 1: 2 is 80 faces (a finer core
-                     # is hardly culled, the clumps being smaller than its faces)
-ROUNDER = 0.7        # clump normals turn this much further from the cap's axis towards its rim
-RIM_SHADE = 0.9      # and down, so each clump darkens towards its lower edge (see clump_normal)
-AS_ONE = 0.6         # then blend towards the envelope's normal, so the crown shades as one mass
-CORE_SHADE = 1.6     # how far the core's normals tilt down (see core_normal)
-CROWN_EL = 10        # clumps above this elevation (degrees, +-CROWN_JITTER) have light crowns
+CORE_SUBDIV = 2  # Blender counts the bare icosahedron as 1: 2 is 80 faces (a finer core
+# is hardly culled, the clumps being smaller than its faces)
+ROUNDER = 0.7  # clump normals turn this much further from the cap's axis towards its rim
+RIM_SHADE = 0.9  # and down, so each clump darkens towards its lower edge (see clump_normal)
+AS_ONE = 0.6  # then blend towards the envelope's normal, so the crown shades as one mass
+CORE_SHADE = 1.6  # how far the core's normals tilt down (see core_normal)
+CROWN_EL = 10  # clumps above this elevation (degrees, +-CROWN_JITTER) have light crowns
 CROWN_JITTER = 12
-TOP_R = 1.15         # the clump on top is this much bigger, to close the top
+TOP_R = 1.15  # the clump on top is this much bigger, to close the top
 
-TRUNK = [            # (height, radius, root flare) rings from below the ground up into the core
+TRUNK = [  # (height, radius, root flare) rings from below the ground up into the core
     (-0.12, 0.23, 0.17),
     (0.00, 0.23, 0.17),
     (0.12, 0.2, 0.07),
@@ -88,9 +87,10 @@ TRUNK = [            # (height, radius, root flare) rings from below the ground 
 TRUNK_SIDES = 12
 ROOTS = 3
 
-LEAF_LIGHT = "#98dc5c"    # the clumps' crowns
-LEAF_DARK = "#3a8a2c"     # the rest of the clumps, and the core
+LEAF_LIGHT = "#98dc5c"  # the clumps' crowns
+LEAF_DARK = "#3a8a2c"  # the rest of the clumps, and the core
 BARK = "#6b5a5a"
+
 
 # -- solids --------------------------------------------------------------------------------
 def frame(axis):
@@ -164,7 +164,7 @@ class Solid:
     def normal(self, p):
         q = p - self.c
         rz = self.up if q.z > 0 else self.down
-        return Vector((q.x / self.r ** 2, q.y / self.r ** 2, q.z / rz ** 2)).normalized()
+        return Vector((q.x / self.r**2, q.y / self.r**2, q.z / rz**2)).normalized()
 
 
 def envelope_point(az, el):
@@ -172,7 +172,7 @@ def envelope_point(az, el):
     rz = UP_Z if el > 0 else DOWN_Z
     d = Vector((math.cos(el) * math.cos(az), math.cos(el) * math.sin(az), math.sin(el)))
     p = d / math.sqrt((d.x / HALF_W) ** 2 + (d.y / HALF_W) ** 2 + (d.z / rz) ** 2)
-    n = Vector((p.x / HALF_W ** 2, p.y / HALF_W ** 2, p.z / rz ** 2)).normalized()
+    n = Vector((p.x / HALF_W**2, p.y / HALF_W**2, p.z / rz**2)).normalized()
     return Vector((0, 0, CENTRE_Z)) + p, n
 
 
@@ -180,7 +180,7 @@ def envelope_normal(p):
     """The envelope's normal at the point of it nearest in direction to p."""
     q = p - Vector((0, 0, CENTRE_Z))
     rz = UP_Z if q.z > 0 else DOWN_Z
-    return Vector((q.x / HALF_W ** 2, q.y / HALF_W ** 2, q.z / rz ** 2)).normalized()
+    return Vector((q.x / HALF_W**2, q.y / HALF_W**2, q.z / rz**2)).normalized()
 
 
 def clumps(rng):
@@ -190,7 +190,7 @@ def clumps(rng):
     on the upper clumps, like the light tops of the sprite's scallops; the rest is mid green."""
     out = []
     lo = math.sin(math.radians(LOWEST_EL))
-    hi = math.sin(math.radians(70))                       # below the top clump
+    hi = math.sin(math.radians(70))  # below the top clump
     golden = math.pi * (3 - math.sqrt(5))
     for i in range(N_CLUMPS):
         if i == 0:
@@ -199,7 +199,7 @@ def clumps(rng):
             t = (i - 0.5) / (N_CLUMPS - 1)
             el = math.asin(hi - t * (hi - lo)) + math.radians(rng.uniform(-3, 3))
             az = i * golden + rng.uniform(-0.15, 0.15)
-        f = max(0.0, -math.sin(el)) / max(1e-6, -lo)     # 0 at the equator and above, 1 at the bottom
+        f = max(0.0, -math.sin(el)) / max(1e-6, -lo)  # 0 at the equator and above, 1 at the bottom
         r = (CLUMP_R + (CLUMP_R_LOW - CLUMP_R) * f) * rng.uniform(0.9, 1.1) * (TOP_R if i == 0 else 1.0)
         p, n = envelope_point(az, el)
         centre = p - n * r * rng.uniform(0.95, 1.05)
@@ -207,8 +207,20 @@ def clumps(rng):
         crown = 0 if math.degrees(el) > CROWN_EL + rng.uniform(-CROWN_JITTER, CROWN_JITTER) else 1
         mesh = cap_mesh(axis, CAP_SEGMENTS, CAP_RINGS, turn=rng.uniform(0, math.tau))
         mats = [crown] * CAP_SEGMENTS + [1] * (len(mesh[1]) - CAP_SEGMENTS)
-        out.append(Solid(centre, r, r * CLUMP_FLAT, r * CLUMP_FLAT_LOW, mesh, mats,
-                         sag=CAP_SAG, lumps=LUMPS, seed=rng.uniform(0, 100), bend=clump_normal(axis)))
+        out.append(
+            Solid(
+                centre,
+                r,
+                r * CLUMP_FLAT,
+                r * CLUMP_FLAT_LOW,
+                mesh,
+                mats,
+                sag=CAP_SAG,
+                lumps=LUMPS,
+                seed=rng.uniform(0, 100),
+                bend=clump_normal(axis),
+            )
+        )
     return out
 
 
@@ -223,6 +235,7 @@ def clump_normal(axis):
         rim = 1.0 - max(0.0, n.dot(axis))
         n = (n + (n - axis) * ROUNDER + down * (RIM_SHADE * rim)).normalized()
         return n.lerp(envelope_normal(p), AS_ONE).normalized()
+
     return bend
 
 
@@ -269,8 +282,16 @@ def trunk_mesh():
 def build():
     rng = random.Random(SEED)
     solids = clumps(rng)
-    core = Solid((0, 0, CENTRE_Z), HALF_W - DEPTH, UP_Z - DEPTH, DOWN_Z - DEPTH * 0.6, ico_mesh(CORE_SUBDIV), 1,
-                 sag=0.03, bend=core_normal)
+    core = Solid(
+        (0, 0, CENTRE_Z),
+        HALF_W - DEPTH,
+        UP_Z - DEPTH,
+        DOWN_Z - DEPTH * 0.6,
+        ico_mesh(CORE_SUBDIV),
+        1,
+        sag=0.03,
+        bend=core_normal,
+    )
     parts = [(s, s.verts, s.faces, s.normals, s.mats) for s in solids]
     parts.append((core, core.verts, core.faces, core.normals, core.mats))
     tv, tf, tn = trunk_mesh()
@@ -299,8 +320,10 @@ def build():
         raise SystemExit(f"tree.py: {bad} cap rim vertices outside the core would leave holes")
     leaves = [p for s in solids for p in s.verts] + core.verts
     width = 2 * max(math.hypot(p.x, p.y) for p in leaves)
-    print(f"canopy: {width:.2f} across, underside {min(p.z for p in leaves):.2f} "
-          f"({core.c.z - core.down:.2f} at the trunk), top {max(p.z for p in leaves):.2f}")
+    print(
+        f"canopy: {width:.2f} across, underside {min(p.z for p in leaves):.2f} "
+        f"({core.c.z - core.down:.2f} at the trunk), top {max(p.z for p in leaves):.2f}"
+    )
     return verts, normals, faces, mats
 
 

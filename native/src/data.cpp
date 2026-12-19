@@ -26,10 +26,13 @@ Data Data::parse(std::string_view text) {
     }
     for (auto& v : root.at("surfable_behaviors")) d.surfable.insert(v.get<int>());
     for (auto& v : root.at("encounter_behaviors")) d.encounter.insert(v.get<int>());
+    for (auto& v : root.at("reflective_behaviors")) d.reflective.insert(v.get<int>());
     for (auto& [name, v] : root.at("object_gfx").items()) d.gfx_names.try_emplace(v.get<int>(), name);
     for (auto& [name, v] : root.at("movement_actions").items()) d.movement_actions[name] = v.get<int>();
-    const std::pair<const char*, Dir> jumps[] = {
-        {"JUMP_2_DOWN", Dir::South}, {"JUMP_2_UP", Dir::North}, {"JUMP_2_LEFT", Dir::West}, {"JUMP_2_RIGHT", Dir::East}};
+    const std::pair<const char*, Dir> jumps[] = {{"JUMP_2_DOWN", Dir::South},
+                                                 {"JUMP_2_UP", Dir::North},
+                                                 {"JUMP_2_LEFT", Dir::West},
+                                                 {"JUMP_2_RIGHT", Dir::East}};
     for (auto& [name, dir] : jumps) d.ledge_jumps[d.movement_actions.at(name)] = dir;
     for (auto& [id, frames] : root.at("step_frames").items()) d.step_frames[std::stoi(id)] = frames.get<int>();
     for (auto& [key, v] : root.at("maps").items()) {
@@ -37,7 +40,8 @@ Data Data::parse(std::string_view text) {
         if (dot == std::string::npos) throw std::runtime_error("bad map key " + key);
         d.maps[{std::stoi(key.substr(0, dot)), std::stoi(key.substr(dot + 1))}] = v.get<std::string>();
     }
-    for (auto& [key, v] : root.at("charmap").items()) d.charset.chars[std::stoi(key, nullptr, 16)] = v.get<std::string>();
+    for (auto& [key, v] : root.at("charmap").items())
+        d.charset.chars[std::stoi(key, nullptr, 16)] = v.get<std::string>();
     for (auto& [key, v] : root.at("keypad_icons").items())
         d.charset.keypad_icons[std::stoi(key, nullptr, 16)] = v.get<std::string>();
     for (auto& v : root.at("start_menu_actions")) d.start_menu_actions.push_back(v.get<std::string>());
@@ -49,6 +53,29 @@ Data Data::parse(std::string_view text) {
     for (auto& v : root.at("fly_out_steps")) d.fly_out_steps.push_back(v.get<std::string>());
     for (auto& v : root.at("fly_in_steps")) d.fly_in_steps.push_back(v.get<std::string>());
     for (auto& v : root.at("hoenn_dex")) d.regional_dex.push_back(v.get<int>());
+    {
+        const Json& m = root.at("ground_marks");
+        auto dir = [](const Json& v) {
+            static const std::map<std::string, Dir> names{
+                {"south", Dir::South}, {"north", Dir::North}, {"west", Dir::West}, {"east", Dir::East}};
+            return names.at(v.get<std::string>());
+        };
+        static const std::map<std::string, MarkKind> kinds{{"footprints", MarkKind::Footprints},
+                                                           {"deep_footprints", MarkKind::DeepFootprints},
+                                                           {"tire_tracks", MarkKind::TireTracks},
+                                                           {"ripple", MarkKind::Ripple}};
+        for (auto& [name, kind] : m.at("templates").items())
+            d.marks.templates[d.symbol(name)] = kinds.at(kind.get<std::string>());
+        for (auto& v : m.at("footprint_dirs")) d.marks.footprint_dirs.push_back(dir(v));
+        for (auto& v : m.at("tire_track_edges")) d.marks.tire_track_edges.emplace_back(dir(v.at(0)), dir(v.at(1)));
+        for (auto& v : m.at("ripple_frames")) d.marks.ripple_frames.push_back(v.get<int>());
+        for (auto& v : m.at("ripple_images")) d.marks.ripple_images.push_back(v.get<int>());
+        if (d.marks.ripple_images.size() != d.marks.ripple_frames.size())
+            throw std::runtime_error("ground_marks: a ripple picture for each frame");
+        d.marks.track_timer = m.at("track_timer").get<int>();
+        d.marks.track_flicker_from = m.at("track_flicker_from").get<int>();
+        d.marks.track_frames = m.at("track_frames").get<int>();
+    }
     for (auto& [name, v] : root.at("symbols").items()) {
         uint32_t addr = v.at("addr").get<uint32_t>();
         if (addr >= 0x08000000 && addr < 0x0A000000) d.code_names_.try_emplace(addr, name);
@@ -59,14 +86,17 @@ Data Data::parse(std::string_view text) {
         if (auto it = map.find(name); it != map.end()) field = it->second;
         else missing += std::string(missing.empty() ? "" : ", ") + kind + " " + name;
     };
-#define EMERALD_RESOLVE(name) need(d.sym, #name, d.symbols.name, "symbol"); d.sizes.name = d.sym_sizes[#name];
+#define EMERALD_RESOLVE(name)                     \
+    need(d.sym, #name, d.symbols.name, "symbol"); \
+    d.sizes.name = d.sym_sizes[#name];
     EMERALD_SYMBOLS(EMERALD_RESOLVE)
 #undef EMERALD_RESOLVE
 #define EMERALD_RESOLVE(name) need(d.constants, #name, d.consts.name, "constant");
     EMERALD_CONSTANTS(EMERALD_RESOLVE)
 #undef EMERALD_RESOLVE
     for (const char* label : {"player", "badges", "pokedex", "time"})
-        if (!d.save_info_labels.contains(label)) missing += std::string(missing.empty() ? "" : ", ") + "save info label " + label;
+        if (!d.save_info_labels.contains(label))
+            missing += std::string(missing.empty() ? "" : ", ") + "save info label " + label;
     if (!missing.empty()) throw std::runtime_error("game data for " + d.game_code + " lacks " + missing);
     return d;
 }

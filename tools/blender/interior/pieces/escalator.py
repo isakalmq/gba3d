@@ -14,7 +14,6 @@
 #
 # Origin: the middle of the footprint at floor level; X [-0.95, 0.95] (east is +X), Y
 # [-1.1, 1.1].
-import math
 import os
 import sys
 
@@ -25,18 +24,25 @@ import kit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
-M = {k: kit.material(k, base=c, rough=r) for k, (c, r) in {
-    "panel": ("#c5decd", 0.15), "edge": ("#8bb4ac", 0.3), "rail": ("#c85a28", 0.35),
-    "cap": ("#f4f4f0", 0.3), "step": ("#52526a", 0.5), "nosing": ("#9494a4", 0.35),
-    "plate": ("#a8a8b4", 0.3),
-}.items()}
+M = {
+    k: kit.material(k, base=c, rough=r)
+    for k, (c, r) in {
+        "panel": ("#c5decd", 0.15),
+        "edge": ("#8bb4ac", 0.3),
+        "rail": ("#c85a28", 0.35),
+        "cap": ("#f4f4f0", 0.3),
+        "step": ("#52526a", 0.5),
+        "nosing": ("#9494a4", 0.35),
+        "plate": ("#a8a8b4", 0.3),
+    }.items()
+}
 
-XE, XW = 0.95, -1.2            # east end (the foot) and how far west it runs (into the wall)
-FLAT = 0.4                     # the landing at the foot before the rise
-TOP = 1.2                      # height at XW
-HW = 0.7                       # half the steps' width
-BW = 0.18                      # balustrade thickness
-BH = 0.75                      # balustrade height above the steps
+XE, XW = 0.95, -1.2  # east end (the foot) and how far west it runs (into the wall)
+FLAT = 0.4  # the landing at the foot before the rise
+TOP = 1.2  # height at XW
+HW = 0.7  # half the steps' width
+BW = 0.18  # balustrade thickness
+BH = 0.75  # balustrade height above the steps
 
 
 def rise(x):

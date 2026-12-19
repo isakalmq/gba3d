@@ -3,7 +3,7 @@
 #
 #   blender -b --factory-startup -P tools/blender/preview.py -- OUTDIR [SAMPLES] [VIEWS...]
 #
-# VIEWS: view_game (World3D's camera), view_front (orthographic), view_hero, view_back,
+# VIEWS: view_game (WorldView3D's camera), view_front (orthographic), view_hero, view_back,
 # view_top; all by default. Cycles on the CPU, about a minute per view at 64 samples.
 import bpy
 import math
@@ -12,7 +12,7 @@ import re
 import sys
 from mathutils import Vector
 
-args = sys.argv[sys.argv.index("--") + 1:]
+args = sys.argv[sys.argv.index("--") + 1 :]
 OUT = os.path.abspath(args[0])
 SAMPLES = int(args[1]) if len(args) > 1 else 64
 ONLY = set(args[2:])
@@ -22,7 +22,7 @@ PLAYER_GLB = os.path.join(ASSETS, "quaternius_characters", "Casual2_Male.glb")
 # the models' colours are scaled for the game's brighter light; undo that here
 with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "littleroot_house.py")) as f:
     GAME_EXPOSURE = float(re.search(r"^GAME_EXPOSURE = ([0-9.]+)", f.read(), re.M).group(1))
-# Brendan's colours from client/src/characters.cpp
+# Brendan's colours from godot/assets/characters/looks_bpee.json
 PLAYER_COLOURS = {"Skin": 0xEDBA99, "Hair": 0xE0E0DB, "Shirt": 0xC72921, "Pants": 0x292933, "Belt": 0x1F1F1F}
 
 
@@ -52,7 +52,7 @@ def import_glb(path):
 
 
 import_glb(os.path.join(ASSETS, "littleroot", "littleroot_house.glb"))
-# the sign on the tile right of the door, dressed as World3D does: tools/blender/overworld/sign.py's,
+# the sign on the tile right of the door, dressed as WorldView3D does: tools/blender/overworld/sign.py's,
 # modelled facing south at its size
 for o in import_glb(os.path.join(ASSETS, "overworld", "sign.glb")):
     if o.parent is None:

@@ -1,6 +1,8 @@
 # Needs: libmgba-dev, a C++20 compiler, cmake and ninja, Godot 4.7.2; for `make rom` also
 # git, build-essential, libpng-dev and binutils-arm-none-eabi
 GODOT ?= godot
+# Extra CMake options for every build, e.g. CMAKE_FLAGS=-DGBA3D_WERROR=ON (CI does)
+CMAKE_FLAGS ?=
 
 all: client
 
@@ -14,20 +16,72 @@ rom:
 # their starting states in build/rom-states. Pass doctest options in TEST_ARGS, e.g.
 #   make test TEST_ARGS='-tc="*ledge*"'      (or -ts=core,video,data: the tests that need no ROM)
 test:
-	cmake -S native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release
+	cmake -S native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
 	cmake --build build/native
 	build/native/tests/bridge_tests $(TEST_ARGS)
 
+# The bridge's tests built with AddressSanitizer and UndefinedBehaviorSanitizer, in their own
+# build folder: slower, but any out-of-bounds read or undefined behaviour fails the run.
+test-sanitize:
+	cmake -S native -B build/native-sanitize -G Ninja -DCMAKE_BUILD_TYPE=RelWithDebInfo -DGBA3D_SANITIZE=ON $(CMAKE_FLAGS)
+	cmake --build build/native-sanitize
+	ASAN_OPTIONS=detect_leaks=1 UBSAN_OPTIONS=print_stacktrace=1 build/native-sanitize/tests/bridge_tests $(TEST_ARGS)
+
+# gba3d-data (native/tools): the bridge's map reading and ground fill, which the Python tools
+# run (tools/mapviewer/bridge.py) instead of keeping copies of them.
+data-tool:
+	cmake -S native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
+	cmake --build build/native --target gba3d-data
+
+# The tools' Python tests (height solver, ground classes, terrain styles, map viewer, the
+# generated characters). The height solver's need scipy.
+tools-test: data-tool
+	cd tools/heights && python3 -m unittest discover -s . -q
+	cd tools/mapviewer && python3 -m unittest discover -s . -q
+	python3 -m unittest -q tools.blender.characters.test_generated
+
+# Regenerate the generated game data from the decomp that `make rom` built and fail if any of
+# it differs from what is committed (bpee.json, heights_bpee.json, windows_bpee.json). The
+# height solver takes a minute or two and needs scipy.
+DECOMP ?= build/rom-src/pokeemerald
+check-data: data-tool
+	$(MAKE) -C $(DECOMP) pokeemerald.sym
+	mkdir -p build/check-data
+	python3 -I tools/gen_emerald_data.py $(DECOMP) $(DECOMP)/pokeemerald.sym -o build/check-data/bpee.json
+	python3 -I tools/gen_window_styles.py $(DECOMP) -o build/check-data/windows_bpee.json
+	python3 -I tools/heights/export.py $(DECOMP) --out build/check-data/heights_bpee.json
+	cmp build/check-data/bpee.json native/data/bpee.json || { echo "native/data/bpee.json is stale: rerun tools/gen_emerald_data.py"; exit 1; }
+	cmp build/check-data/windows_bpee.json godot/assets/ui/windows_bpee.json || { echo "windows_bpee.json is stale: rerun tools/gen_window_styles.py"; exit 1; }
+	cmp build/check-data/heights_bpee.json native/data/heights_bpee.json || { echo "heights_bpee.json is stale: rerun tools/heights/export.py"; exit 1; }
+
 # The client's tests (client/tests): the parts of the client that need no Godot or ROM.
 client-test:
-	cmake -S client/tests -B build/client-tests -G Ninja -DCMAKE_BUILD_TYPE=Release
+	cmake -S client/tests -B build/client-tests -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
 	cmake --build build/client-tests
 	build/client-tests/client_tests $(TEST_ARGS)
+
+# The checks to run before every push (AGENTS.md). `make lint` needs no build or ROM and takes
+# seconds: the AGENTS.md rules (tools/check_rules.py), ruff, and clang-format and clang-tidy on
+# what changed since origin/main (tools/lint.sh). `make check-fast` adds the bridge tests that
+# need no ROM; `make check` runs every test as well (the real-ROM ones need `make rom`).
+# `make hooks` makes git run `make lint` before each push (tools/setup_cloud.sh does it).
+lint:
+	tools/lint.sh
+
+check-fast: lint
+	cmake -S native -B build/native -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
+	cmake --build build/native
+	build/native/tests/bridge_tests -tse=rom
+
+check: lint test client-test tools-test
+
+hooks:
+	git config core.hooksPath tools/git-hooks
 
 # The client (GDExtension, client/) into godot/bin; it links the bridge in directly. The
 # first build fetches and builds godot-cpp, which takes a few minutes.
 client:
-	cmake -S client -B build/client -G Ninja -DCMAKE_BUILD_TYPE=Release
+	cmake -S client -B build/client -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
 	cmake --build build/client
 
 # Import the client's assets and register its extension. Needed once (and after pulling
@@ -45,7 +99,7 @@ godot: client
 # and Godot's 4.7.2 export templates installed.
 EMCMAKE ?= emcmake
 web-client:
-	$(EMCMAKE) cmake -S client -B build/web-client -G Ninja -DCMAKE_BUILD_TYPE=Release
+	$(EMCMAKE) cmake -S client -B build/web-client -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
 	# ninja, not `cmake --build`: emsdk's PATH has a cmake/ folder that make would try to run
 	ninja -C build/web-client
 
@@ -59,7 +113,7 @@ web: web-client
 # linked in (no libmgba needed to run it), then Godot's Linux export into build/linux. Needs
 # Godot's 4.7.2 Linux export templates. Without --rom it starts on a screen to pick the ROM.
 desktop-client:
-	cmake -S client -B build/desktop-client -G Ninja -DCMAKE_BUILD_TYPE=Release -DGBA3D_BUNDLED_MGBA=ON
+	cmake -S client -B build/desktop-client -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS) -DGBA3D_BUNDLED_MGBA=ON
 	cmake --build build/desktop-client
 
 desktop: desktop-client
@@ -72,10 +126,10 @@ desktop: desktop-client
 # OUTDOOR=1 keeps only outdoor ones (towns, cities, routes, ocean routes, underwater); 3D=1 also
 # renders them with the client's 3D view first (needs make client and make godot), skipping maps
 # whose renders are up to date (RERENDER=1 redoes them). JOBS=N limits how many maps run at once.
-maps:
+maps: data-tool
 	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) $(if $(OUTDOOR),--outdoor) $(if $(3D),--3d) $(if $(RERENDER),--rerender) $(if $(JOBS),--jobs $(JOBS)) --out build/maps
 
 clean:
-	rm -rf build/native build/client build/web-client build/web build/desktop-client build/linux godot/bin
+	rm -rf build/native build/native-sanitize build/check-data build/client build/web-client build/web build/desktop-client build/linux godot/bin
 
-.PHONY: all rom test client-test client web-client web desktop-client desktop godot maps clean
+.PHONY: all rom test test-sanitize data-tool tools-test check-data client-test lint check-fast check hooks client web-client web desktop-client desktop godot maps clean

@@ -19,7 +19,6 @@
 #   cabinet  z 0 .. 0.51 (feet, dark carcass, glass doors, grey top slab)
 #   TV       z 0.51 .. 1.30 (grey swivel plinth, slate body and rear tube housing,
 #            light grey top cover with vent slots, raised bezel, bulging glass screen)
-import math
 import os
 import sys
 
@@ -28,33 +27,35 @@ import bmesh
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
 
-NAME, V = kit.variant({
-    "tv": dict(cab_top=0.51, scale=1.0),
-    # the shared houses' TV (LAYOUT_HOUSE2 column 2): the same set on a taller cabinet, a
-    # little bigger, 1.62 tall like the display cabinet and chest of drawers beside it
-    "tv_tall": dict(cab_top=0.68, scale=1.1),
-})
+NAME, V = kit.variant(
+    {
+        "tv": dict(cab_top=0.51, scale=1.0),
+        # the shared houses' TV (LAYOUT_HOUSE2 column 2): the same set on a taller cabinet, a
+        # little bigger, 1.62 tall like the display cabinet and chest of drawers beside it
+        "tv_tall": dict(cab_top=0.68, scale=1.1),
+    }
+)
 kit.reset()
 OUT, BLEND = kit.cli()
 
 # -- materials: the sprite's palette -------------------------------------------------------
-grain = kit.derived_normal("tv_plastic.jpg", strength=1.5).filepath_raw   # fine plastic grain
-slate = kit.material("tv_body", "#63637b", rough=0.42, normal=grain)        # body (front 'd')
-frame = kit.material("tv_frame", "#52526b", rough=0.45, normal=grain)       # outline colour
-top_light = kit.material("tv_top", "#cecec6", rough=0.5, normal=grain)      # the light top band
-grey = kit.material("tv_grey", "#949494", rough=0.4, normal=grain)          # cabinet top, plinth
+grain = kit.derived_normal("tv_plastic.jpg", strength=1.5).filepath_raw  # fine plastic grain
+slate = kit.material("tv_body", "#63637b", rough=0.42, normal=grain)  # body (front 'd')
+frame = kit.material("tv_frame", "#52526b", rough=0.45, normal=grain)  # outline colour
+top_light = kit.material("tv_top", "#cecec6", rough=0.5, normal=grain)  # the light top band
+grey = kit.material("tv_grey", "#949494", rough=0.4, normal=grain)  # cabinet top, plinth
 vent = kit.material("tv_vent", "#2e2e3c", rough=0.7)
-slot = kit.material("tv_slot", "#8a8a92", rough=0.6)   # vent slots in the light top
+slot = kit.material("tv_slot", "#8a8a92", rough=0.6)  # vent slots in the light top
 button = kit.material("tv_button", "#d6d6b5", rough=0.35)
 led = kit.material("tv_led", "#ff5a4a", rough=0.3, emission="#ff3a2a", emission_strength=2.0)
 chrome = kit.material("tv_chrome", "#d8dce6", rough=0.18, metal=1.0)
 foot = kit.material("tv_foot", "#3a3a4a", rough=0.6)
 # a faint glow from the glass keeps the screen as light as the sprite's grey
-screen_m = kit.material("tv_screen", tex="tv_screen.jpg", rough=0.08, emission_tex="tv_screen.jpg",
-                        emission_strength=0.2)
+screen_m = kit.material(
+    "tv_screen", tex="tv_screen.jpg", rough=0.08, emission_tex="tv_screen.jpg", emission_strength=0.2
+)
 # frosted doors glow a little, as if lit through, to stay as bright as the sprite's pale blue
-glass = kit.material("tv_glass", tex="tv_glass.jpg", rough=0.22, emission_tex="tv_glass.jpg",
-                     emission_strength=0.15)
+glass = kit.material("tv_glass", tex="tv_glass.jpg", rough=0.22, emission_tex="tv_glass.jpg", emission_strength=0.15)
 
 
 # -- local mesh helpers ----------------------------------------------------------------------
@@ -71,16 +72,22 @@ def ring(name, outer, inner, depth, mat, y, z, seg=8):
     o = kit.rounded_rect(*outer, seg)
     i = kit.rounded_rect(*inner, seg)
     n = len(o)
-    verts = [(u, -depth / 2, v) for u, v in o] + [(u, -depth / 2, v) for u, v in i] + \
-            [(u, depth / 2, v) for u, v in o] + [(u, depth / 2, v) for u, v in i]
+    verts = (
+        [(u, -depth / 2, v) for u, v in o]
+        + [(u, -depth / 2, v) for u, v in i]
+        + [(u, depth / 2, v) for u, v in o]
+        + [(u, depth / 2, v) for u, v in i]
+    )
     fo, fi, bo, bi = 0, n, 2 * n, 3 * n
     faces = []
     for k in range(n):
         j = (k + 1) % n
-        faces += [(fo + k, fo + j, fi + j, fi + k),      # front
-                  (bo + k, bi + k, bi + j, bo + j),      # back
-                  (fo + k, bo + k, bo + j, fo + j),      # outer wall
-                  (fi + k, fi + j, bi + j, bi + k)]      # inner wall
+        faces += [
+            (fo + k, fo + j, fi + j, fi + k),  # front
+            (bo + k, bi + k, bi + j, bo + j),  # back
+            (fo + k, bo + k, bo + j, fo + j),  # outer wall
+            (fi + k, fi + j, bi + j, bi + k),
+        ]  # inner wall
     ob = kit.from_pydata(name, verts, faces, mat, (0, y, z))
     recalc(ob)
     kit.smooth(ob, angle=50)
@@ -111,7 +118,7 @@ def bulge(name, w, h, y_edge, depth, z, mat, nx=24, nz=16):
     for j in range(nz):
         for i in range(nx):
             a = j * (nx + 1) + i
-            faces.append((a, a + nx + 1, a + nx + 2, a + 1))      # wound to face -Y
+            faces.append((a, a + nx + 1, a + nx + 2, a + 1))  # wound to face -Y
     ob = kit.from_pydata(name, verts, faces, mat, (0, 0, z))
     for p in ob.data.polygons:
         p.use_smooth = True
@@ -120,7 +127,7 @@ def bulge(name, w, h, y_edge, depth, z, mat, nx=24, nz=16):
 
 
 parts = []
-plastic = []          # parts that get box-projected UVs for the grain normal map
+plastic = []  # parts that get box-projected UVs for the grain normal map
 
 
 def add(ob, grained=True):
@@ -152,11 +159,14 @@ for sx in (-1, 1):
 
 # -- television: a 4:3 set, its body nearly square, a deep tube housing behind ----------------
 add(kit.box_minmax("plinth", (-0.27, -0.19, CAB_TOP - 0.005), (0.27, 0.2, CAB_TOP + 0.03), grey, bevel=0.012))
-B0, B1 = CAB_TOP + 0.03, CAB_TOP + 0.77            # front body, bottom and top: 0.80 wide, 0.74 tall
+B0, B1 = CAB_TOP + 0.03, CAB_TOP + 0.77  # front body, bottom and top: 0.80 wide, 0.74 tall
 FRONT = -0.25
 add(kit.box_minmax("body", (-0.40, FRONT, B0), (0.40, 0.04, B1), slate, bevel=0.05))
-add(loft("tube", 0.03, (-0.36, 0.36, B0 + 0.05, B1 - 0.05), 0.34, (-0.21, 0.21, B0 + 0.16, B1 - 0.20),
-         slate, bevel=0.03))
+add(
+    loft(
+        "tube", 0.03, (-0.36, 0.36, B0 + 0.05, B1 - 0.05), 0.34, (-0.21, 0.21, B0 + 0.16, B1 - 0.20), slate, bevel=0.03
+    )
+)
 # the light grey top: a cover over the flat of the top, with vent slots
 add(kit.box_minmax("top_cover", (-0.35, -0.205, B1 - 0.012), (0.35, -0.005, B1 + 0.016), top_light, bevel=0.01))
 for k in range(6):
@@ -165,7 +175,7 @@ for k in range(6):
 
 # the screen in a raised bezel: the opening is exactly 4:3 (0.60 x 0.45), the glass behind
 # it 4:3 too so the texture isn't stretched
-SZ = CAB_TOP + 0.45                      # screen centre height
+SZ = CAB_TOP + 0.45  # screen centre height
 SCREEN_W, SCREEN_H = 0.60, 0.45
 add(ring("bezel", (0.68, 0.53, 0.06), (SCREEN_W, SCREEN_H, 0.04), 0.025, frame, FRONT - 0.0005, SZ), False)
 parts.append(bulge("screen", 0.624, 0.468, FRONT - 0.002, 0.028, SZ, screen_m))
@@ -185,7 +195,7 @@ for ob in plastic:
 
 tv = kit.join(parts, NAME)
 if V["scale"] != 1.0:
-    kit.apply_transforms(tv)            # scale about the origin, not the joined object's
+    kit.apply_transforms(tv)  # scale about the origin, not the joined object's
     tv.scale = (V["scale"],) * 3
     kit.apply_transforms(tv)
 kit.export([tv], NAME, OUT, BLEND)

@@ -1,0 +1,5 @@
+# Formatting-only commits, which git blame should look through:
+#   git config blame.ignoreRevsFile .git-blame-ignore-revs   (GitHub's blame view reads this file itself)
+
+# Format the C, C++ and Python with clang-format 18 and ruff format
+fa610a97032ecf4ad235f6fb878458dc42e682c2

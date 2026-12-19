@@ -24,9 +24,11 @@ door = kit.material("door", base="#8bb4de", rough=0.15)
 kick = kit.material("kick", base="#f4f4f4", rough=0.4)
 W, H, T = 1.4, 2.0, 0.2
 B = kit.box_minmax
-parts = [B("jamb_l", (-W / 2 - 0.06, -0.03, 0), (-W / 2 + 0.06, T, H + 0.06), frame),
-         B("jamb_r", (W / 2 - 0.06, -0.03, 0), (W / 2 + 0.06, T, H + 0.06), frame),
-         B("head", (-W / 2 - 0.06, -0.03, H - 0.06), (W / 2 + 0.06, T, H + 0.06), frame)]
+parts = [
+    B("jamb_l", (-W / 2 - 0.06, -0.03, 0), (-W / 2 + 0.06, T, H + 0.06), frame),
+    B("jamb_r", (W / 2 - 0.06, -0.03, 0), (W / 2 + 0.06, T, H + 0.06), frame),
+    B("head", (-W / 2 - 0.06, -0.03, H - 0.06), (W / 2 + 0.06, T, H + 0.06), frame),
+]
 for sx in (-1, 1):
     a, b = (-W / 2 + 0.06, -0.01) if sx < 0 else (0.01, W / 2 - 0.06)
     parts.append(B(f"leaf{sx}", (a, 0.08, 0.18), (b, 0.12, H - 0.06), door))

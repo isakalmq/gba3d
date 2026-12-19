@@ -26,7 +26,8 @@ void WorldLighting::set_room(DirectionalLight3D* sun, Environment* env, bool ind
     env->set_ambient_light_energy(indoors ? 0.50f : 0.46f);
 }
 
-Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& source, bool character) {
+Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& source, bool character, bool person) {
+    person = person || character;
     using M = BaseMaterial3D;
     Ref<M> base = source;
     // Leave light sources, decals and custom shaders on their own rendering paths.
@@ -34,18 +35,22 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
         base->get_transparency() != M::TRANSPARENCY_DISABLED || base->get_shading_mode() != M::SHADING_MODE_PER_PIXEL ||
         base->get_cull_mode() == M::CULL_FRONT)
         return source;
-    // Character recolours belong to one instance, so don't retain them across warps.
-    if (!character) {
+    // Character recolours belong to one instance, so don't retain them across warps; nor a
+    // person's, whose reflection lift is theirs.
+    if (!person) {
         auto it = materials_.find({mesh, source});
         if (it != materials_.end()) return it->second;
     }
-    const char* path = base->get_cull_mode() == M::CULL_DISABLED ? "res://assets/lighting/paint_double.gdshader"
-                                                                : "res://assets/lighting/paint.gdshader";
+    bool both_sides = base->get_cull_mode() == M::CULL_DISABLED;
+    const char* path = person       ? (both_sides ? "res://assets/lighting/paint_person_double.gdshader"
+                                                  : "res://assets/lighting/paint_person.gdshader")
+                       : both_sides ? "res://assets/lighting/paint_double.gdshader"
+                                    : "res://assets/lighting/paint.gdshader";
     Ref<ShaderMaterial> paint;
     paint.instantiate();
     paint->set_shader(ResourceLoader::get_singleton()->load(path));
     // The Blender kit bakes a 0.5 exposure into its linear palette. Apply the
-    // same convention to the unscaled sRGB swatches from characters.cpp.
+    // same convention to the unscaled sRGB swatches from the looks file (looks_<game>.json).
     Color c = base->get_albedo();
     if (character) c = (c.srgb_to_linear() * 0.50f).linear_to_srgb();
     // Kenney's grass is authored as fully metallic cyan. A matte material
@@ -66,19 +71,19 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
         paint->set_shader_parameter("relief", base->get_texture(M::TEXTURE_NORMAL));
         paint->set_shader_parameter("relief_scale", base->get_normal_scale());
     }
-    if (!character) materials_.emplace(Surface{mesh, source}, paint);
+    if (!person) materials_.emplace(Surface{mesh, source}, paint);
     return paint;
 }
 
-void WorldLighting::shade(Node* node, bool character) {
+void WorldLighting::shade(Node* node, bool character, bool person) {
     if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid()) {
         for (int i = 0; i < mi->get_mesh()->get_surface_count(); i++) {
             Ref<Material> source = mi->get_active_material(i);
-            Ref<Material> next = paint(mi->get_mesh(), source, character);
+            Ref<Material> next = paint(mi->get_mesh(), source, character, person);
             if (next != source) mi->set_surface_override_material(i, next);
         }
     }
-    for (int i = 0; i < node->get_child_count(); i++) shade(node->get_child(i), character);
+    for (int i = 0; i < node->get_child_count(); i++) shade(node->get_child(i), character, person);
 }
 
 MeshInstance3D* WorldLighting::foot_shadow() {
@@ -94,40 +99,6 @@ MeshInstance3D* WorldLighting::foot_shadow() {
     patch->set_mesh(shadow_mesh_);
     patch->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
     return patch;
-}
-
-namespace {
-constexpr int Samples = 6;   // per tile edge
-}
-
-GroundShade::GroundShade(int x, int z, int width, int depth)
-    : x_(x), z_(z), width_(width * Samples), depth_(depth * Samples) {
-    shade_.resize(static_cast<int64_t>(width_) * depth_);
-    shade_.fill(0);
-}
-
-void GroundShade::stamp(Vector3 centre, float half_x, float half_z, float reach) {
-    if (reach <= 0.f) return;
-    float x = centre.x - x_, z = centre.z - z_;
-    int x0 = std::max(0, static_cast<int>((x - half_x - reach) * Samples));
-    int z0 = std::max(0, static_cast<int>((z - half_z - reach) * Samples));
-    int x1 = std::min(width_, static_cast<int>(std::ceil((x + half_x + reach) * Samples)));
-    int z1 = std::min(depth_, static_cast<int>(std::ceil((z + half_z + reach) * Samples)));
-    uint8_t* bytes = shade_.ptrw();
-    for (int j = z0; j < z1; ++j) {
-        float dz = std::max(0.f, std::abs((j + 0.5f) / Samples - z) - half_z);
-        for (int i = x0; i < x1; ++i) {
-            float dx = std::max(0.f, std::abs((i + 0.5f) / Samples - x) - half_x);
-            float weight = std::max(0.f, 1.f - std::sqrt(dx * dx + dz * dz) / reach);
-            // Overlapping canopies share shade without turning the forest floor black.
-            auto& dst = bytes[j * width_ + i];
-            dst = std::max(dst, static_cast<uint8_t>(255.f * weight * weight));
-        }
-    }
-}
-
-Ref<ImageTexture> GroundShade::texture() const {
-    return ImageTexture::create_from_image(Image::create_from_data(width_, depth_, false, Image::FORMAT_R8, shade_));
 }
 
 }  // namespace gba3d

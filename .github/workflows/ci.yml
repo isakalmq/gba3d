@@ -23,11 +23,99 @@ permissions:
   contents: read
 
 jobs:
+  # The fast checks (tools/lint.sh, the same as `make lint` and the pre-push hook): the
+  # AGENTS.md rules, ruff, and clang-format and clang-tidy on what this PR or push changed.
+  # No ROM and no build, so it reports in about a minute, beside the longer jobs.
+  lint:
+    name: Lint
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Install the linters
+        run: |
+          eval "$(grep -E '^(CLANG_VERSION|RUFF_VERSION)=' tools/setup_cloud.sh)"
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends \
+            clang-format-$CLANG_VERSION clang-tidy-$CLANG_VERSION cmake ninja-build libmgba-dev
+          pipx install "ruff==$RUFF_VERSION"
+
+      # A PR is compared with its base; a push with the commit before it (with its parent when
+      # that is unknown, as for a tag).
+      - name: Lint
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="$(git rev-parse HEAD^)"; fi
+          tools/lint.sh "$(git merge-base "$BASE" HEAD)"
+
+  # The Blender models in godot/assets against the scripts that make them
+  # (tools/check_blender_exports.py): a script edited without re-exporting, or a model
+  # edited by hand, fails here. Only when a PR or push touches tools/blender or godot/assets.
+  models:
+    name: Models match their Blender scripts
+    if: github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      - name: Did the models or their scripts change?
+        id: changed
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="$(git rev-parse HEAD^)"; fi
+          if git diff --quiet "$(git merge-base "$BASE" HEAD)" HEAD -- tools/blender godot/assets; then
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Blender version
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          grep -E '^BLENDER_VERSION=' tools/setup_cloud.sh >> "$GITHUB_ENV"
+          sudo mkdir -p /opt/blender && sudo chown "$USER" /opt/blender   # the cache restores into it
+
+      - uses: actions/cache@v4
+        if: steps.changed.outputs.run == 'true'
+        with:
+          path: /opt/blender
+          key: blender-${{ env.BLENDER_VERSION }}
+
+      - name: Install Blender
+        if: steps.changed.outputs.run == 'true'
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq --no-install-recommends libgl1 libegl1 libxi6 libxxf86vm1 libxfixes3 \
+            libxrender1 libxkbcommon0 libsm6 libice6
+          dir=/opt/blender/blender-$BLENDER_VERSION-linux-x64
+          if [ ! -x "$dir/blender" ]; then
+            curl -sSL "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-$BLENDER_VERSION-linux-x64.tar.xz" |
+              tar -xJ -C /opt/blender
+          fi
+          echo "$dir" >> "$GITHUB_PATH"
+
+      - name: Re-export the models and compare
+        if: steps.changed.outputs.run == 'true'
+        run: python3 tools/check_blender_exports.py
+
   test:
     name: Tests and the desktop build
     if: github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    env:
+      # Warnings in gba3d's own C++ fail this job's builds (make passes it to every CMake
+      # configure). Not the web job's: Emscripten's clang warns about other things.
+      CMAKE_FLAGS: -DGBA3D_WERROR=ON
     steps:
       - uses: actions/checkout@v5
 
@@ -46,6 +134,13 @@ jobs:
       - name: Build the ROM
         run: make rom
 
+      # The generated game data must be what its generators make from the decomp just built.
+      - name: Generated data is up to date
+        run: make check-data
+
+      - name: Tools' Python tests
+        run: make tools-test
+
       # The savestates the real-ROM tests start from (native/tests/rom.cpp), rebuilt when a
       # route or rom_states::Version changes.
       - name: Cache test savestates
@@ -60,6 +155,7 @@ jobs:
         with:
           path: |
             build/native
+            build/native-sanitize
             build/desktop-client
           key: native-${{ hashFiles('native/CMakeLists.txt', 'native/tests/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-${{ github.sha }}
           restore-keys: native-${{ hashFiles('native/CMakeLists.txt', 'native/tests/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-
@@ -69,6 +165,10 @@ jobs:
 
       - name: Client tests
         run: make client-test
+
+      # The same bridge tests under AddressSanitizer and UndefinedBehaviorSanitizer.
+      - name: Bridge tests with sanitizers
+        run: make test-sanitize
 
       # No cache for godot/.godot: the import also extracts the models' textures next to them
       # (ignored by git), and a restored .godot skips that, so the export would lose them.
@@ -148,13 +248,130 @@ jobs:
           path: build/web
           retention-days: ${{ github.event_name == 'pull_request' && 30 || 90 }}
 
+  # Before and after pictures of the 3D view (tools/render_diff.py): a fixed set of maps
+  # rendered by the PR's base and by the PR, compared pixel by pixel. The pictures go on the
+  # PR's preview site (pr-N/renders/) and a comment on the PR lists the maps that changed.
+  # For information only: a change in the pictures is often the point of the PR.
+  renders:
+    name: Before and after renders
+    if: github.event_name == 'pull_request' && github.event.action != 'closed'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: read
+      pages: read
+      pull-requests: write
+      issues: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+
+      # Only for changes that can change a picture.
+      - name: Does this PR touch what is drawn?
+        id: scope
+        env:
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          base="$(git merge-base "$BASE_SHA" HEAD)"
+          echo "base=$base" >>"$GITHUB_OUTPUT"
+          if git diff --quiet "$base" HEAD -- client native host godot tools/render_diff.py .github/workflows/ci.yml; then
+            echo "draw=false" >>"$GITHUB_OUTPUT"; echo "Nothing drawn changed: no renders."
+          else
+            echo "draw=true" >>"$GITHUB_OUTPUT"
+          fi
+
+      - uses: ./.github/actions/setup
+        if: steps.scope.outputs.draw == 'true'
+
+      - name: Cache agbcc
+        if: steps.scope.outputs.draw == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/rom-src/agbcc
+            build/rom-src/pokeemerald/tools/agbcc
+          key: agbcc-${{ hashFiles('tools/build_rom.sh') }}
+
+      - name: Build the ROM
+        if: steps.scope.outputs.draw == 'true'
+        run: make rom
+
+      # The PR's client in build/client, the base's in build/before/build/client.
+      - name: Cache the client builds
+        if: steps.scope.outputs.draw == 'true'
+        uses: actions/cache@v4
+        with:
+          path: |
+            build/client
+            build/before-build
+          key: renders-${{ hashFiles('native/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-${{ github.sha }}
+          restore-keys: renders-${{ hashFiles('native/CMakeLists.txt', 'client/CMakeLists.txt', 'client/cmake/**', 'client/godot_build_profile.json') }}-
+
+      - name: Render the PR
+        if: steps.scope.outputs.draw == 'true'
+        run: |
+          make godot GODOT=godot
+          tools/render_diff.py render build/renders/after
+
+      - name: Render its base
+        if: steps.scope.outputs.draw == 'true'
+        run: |
+          git worktree add build/before "${{ steps.scope.outputs.base }}"
+          # the cached base build, moved into place (its paths are the worktree's)
+          if [ -d build/before-build ]; then mkdir -p build/before/build && mv build/before-build build/before/build/client; fi
+          make -C build/before godot GODOT=godot
+          tools/render_diff.py render build/renders/before --project build/before/godot
+          mv build/before/build/client build/before-build
+
+      - name: Compare
+        if: steps.scope.outputs.draw == 'true'
+        id: compare
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+          SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          site="$(gh api "repos/$GITHUB_REPOSITORY/pages" --jq .html_url 2>/dev/null || true)"
+          link=""
+          [ -z "$site" ] || [ "${{ github.event.pull_request.head.repo.full_name }}" != "$GITHUB_REPOSITORY" ] || link="${site%/}/pr-$PR/renders/"
+          tools/render_diff.py compare build/renders/before build/renders/after build/renders/out \
+            --title "3D view before and after ${SHA:0:7}" ${link:+--link "$link"}
+          python3 -I tools/check_no_rom.py build/renders/out
+
+      - name: Upload the renders
+        if: steps.scope.outputs.draw == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: gba3d-renders
+          path: build/renders/out
+          retention-days: 30
+
+      # One comment per PR, edited on every run.
+      - name: Comment on the PR
+        if: steps.scope.outputs.draw == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: |
+          marker="<!-- gba3d-renders -->"
+          body="$marker
+          $(cat build/renders/out/summary.md)"
+          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")"
+          if [ -n "$id" ]; then
+            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+          else
+            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" >/dev/null
+          fi
+
   # The whole site is deployed every time (.github/scripts/pages_site.py): main's build at the
   # root and each open PR's at pr-N/. Runs after main passes, after a PR's web build (even if
   # its tests fail: the preview helps find out why), and when a PR closes, to drop its preview.
   # PRs from forks get no preview: their runs have no token to deploy with.
   pages:
     name: Deploy to GitHub Pages
-    needs: [test, web]
+    needs: [test, web, renders]
     if: >-
       !cancelled() && (
         (github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
@@ -186,6 +403,14 @@ jobs:
           name: ${{ github.event_name == 'pull_request' && 'gba3d-web-preview' || 'gba3d-web' }}
           path: ${{ runner.temp }}/build
 
+      - name: This run's renders
+        if: github.event_name == 'pull_request' && github.event.action != 'closed' && needs.renders.result == 'success'
+        continue-on-error: true
+        uses: actions/download-artifact@v4
+        with:
+          name: gba3d-renders
+          path: ${{ runner.temp }}/renders
+
       - name: Put the site together
         id: site
         env:
@@ -196,6 +421,7 @@ jobs:
           args=()
           if [ -n "$PR" ]; then
             [ "$CLOSED" = true ] || args=(--pr "$PR" --pr-build "$RUNNER_TEMP/build")
+            [ "$CLOSED" = true ] || [ ! -d "$RUNNER_TEMP/renders" ] || args+=(--pr-renders "$RUNNER_TEMP/renders")
           else
             args=(--main-build "$RUNNER_TEMP/build")
           fi

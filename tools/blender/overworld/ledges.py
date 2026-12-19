@@ -5,7 +5,7 @@
 #
 # writes godot/assets/overworld/ledges.glb: one mesh per shape the bridge reports
 # (native/src/ledges.cpp, LedgeShape), named ledge_straight, ledge_end_left, ledge_end_right,
-# ledge_single, ledge_corner_outer and ledge_corner_inner, sharing one rock texture. World3D
+# ledge_single, ledge_corner_outer and ledge_corner_inner, sharing one rock texture. WorldView3D
 # places one per ledge tile, turned to the way it drops. tools/blender/overworld/ledges_preview.py lays
 # them out like the game for review.
 #
@@ -19,7 +19,7 @@
 # pieces meet without a seam:
 #   - Units are tiles (1 Blender unit = 1 tile = 1 Godot unit). The origin is the tile's centre
 #     at ground level; the tile spans [-0.5, 0.5] in X and Y.
-#   - Each piece is modelled dropping south (-Y, +Z in Godot) and turned by World3D. The ridge
+#   - Each piece is modelled dropping south (-Y, +Z in Godot) and turned by WorldView3D. The ridge
 #     line is travelled with the drop on the right, and it reaches the tile's edge at "ports":
 #     a straight run goes from the west port to the east port (y = -0.25); the outer corner
 #     (the high ground's south-east corner, MB_JUMP_SOUTHEAST) comes in from the west and turns
@@ -29,7 +29,7 @@
 #   - The rock's bumps repeat three times per tile along the ridge and its texture once; each
 #     piece holds whole repeats of both, so they carry on across pieces.
 # Colours follow the interior kit (tools/blender/interior/kit.py): sRGB as the GBA shows them,
-# scaled by GAME_EXPOSURE on export. With solved heights, World3D draws the grass
+# scaled by GAME_EXPOSURE on export. With solved heights, WorldView3D draws the grass
 # (ledge_grass) with the terrain's ground under it (assets/terrain/ground.gdshader), so the
 # back slope runs into the ground without a line; GRASS is its colour without them.
 import math
@@ -46,8 +46,8 @@ import kit  # noqa: E402
 
 
 # -- the cross-section ---------------------------------------------------------------------
-HEIGHT = 0.55            # the step's height at the lip (the player's hop clears it: World3D)
-BACK = 1.10              # how far behind the ridge line the high ground is back at the ground
+HEIGHT = 0.55  # the step's height at the lip (the player's hop clears it: WorldView3D)
+BACK = 1.10  # how far behind the ridge line the high ground is back at the ground
 
 
 def _high_ground(n=6, flat=0.20):
@@ -66,24 +66,34 @@ def _high_ground(n=6, flat=0.20):
 # against it; the face stands on the shade, which lies just above the ground, so no bare
 # ground shows between them.
 PROFILE = _high_ground() + [
-    (-0.02, HEIGHT + 0.006), (-0.05, HEIGHT - 0.01),                              # rock: the lip
-    (-0.075, 0.485), (-0.095, 0.40), (-0.11, 0.30), (-0.125, 0.20), (-0.14, 0.11),
-    (-0.155, 0.045), (-0.165, 0.006),                                             # rock: the face
-    (-0.175, 0.004), (-0.25, 0.004), (-0.34, 0.004), (-0.44, 0.004), (-0.56, 0.004),  # shade on the ground
+    (-0.02, HEIGHT + 0.006),
+    (-0.05, HEIGHT - 0.01),  # rock: the lip
+    (-0.075, 0.485),
+    (-0.095, 0.40),
+    (-0.11, 0.30),
+    (-0.125, 0.20),
+    (-0.14, 0.11),
+    (-0.155, 0.045),
+    (-0.165, 0.006),  # rock: the face
+    (-0.175, 0.004),
+    (-0.25, 0.004),
+    (-0.34, 0.004),
+    (-0.44, 0.004),
+    (-0.56, 0.004),  # shade on the ground
 ]
 # what each band between two profile points is
 PARTS = ["grass"] * 7 + ["top"] * 2 + ["face"] * 7 + ["shade"] * 5
-ROCK = range(7, 17)      # the points on the rock, which get its bumps
+ROCK = range(7, 17)  # the points on the rock, which get its bumps
 FOOT = 16
 # how far each shade point is from the shadow at the foot: 0 in it, 1 none left
 SHADE = [1.0] * 16 + [0.0, 0.0, 0.25, 0.6, 0.85, 1.0]
 assert len(PARTS) == len(PROFILE) - 1 and len(SHADE) == len(PROFILE)
 MATERIALS = {"grass": 0, "top": 1, "face": 2, "shade": 3}
 
-LUMP_REPEATS = 3         # the bumps repeat every third of a tile, the texture every tile
-RIDGE_Y = -0.25          # the ridge line, a quarter tile towards the drop
-CORNER_RADIUS = 0.25     # the ridge line's bend in a corner
-GRASS = "#75af5e"        # World3D's ground, Color(0.33, 0.5, 0.26), before GAME_EXPOSURE
+LUMP_REPEATS = 3  # the bumps repeat every third of a tile, the texture every tile
+RIDGE_Y = -0.25  # the ridge line, a quarter tile towards the drop
+CORNER_RADIUS = 0.25  # the ridge line's bend in a corner
+GRASS = "#75af5e"  # WorldView3D's ground, Color(0.33, 0.5, 0.26), before GAME_EXPOSURE
 # The shadow on the ground at the foot is a see-through black that fades out (alpha blended):
 # it darkens whatever ground it lies on, and where two pieces' shadows overlap (around a
 # corner) they darken together in any order, instead of two opaque surfaces at one height
@@ -99,17 +109,17 @@ def lumps(s, i):
     point i: three chunky lobes per tile, slanting with height like the GBA's diagonal rock
     chunks, with finer ripples on them."""
     if i > FOOT:
-        return lumps(s, FOOT)[0], 0.0                    # the shade follows the foot of the face
+        return lumps(s, FOOT)[0], 0.0  # the shade follows the foot of the face
     if i not in ROCK:
         return 0.0, 0.0
     k = i - ROCK[0]
-    t = s + 0.022 * k                                    # slant: the chunks lean a little as they rise
-    chunk = abs(math.sin(math.pi * (3 * t + 0.15)))      # three rounded boulders per tile, creased between
+    t = s + 0.022 * k  # slant: the chunks lean a little as they rise
+    chunk = abs(math.sin(math.pi * (3 * t + 0.15)))  # three rounded boulders per tile, creased between
     fine = 0.5 * math.sin(2 * math.pi * (6 * t + 0.3)) + 0.3 * math.sin(2 * math.pi * (12 * s + 0.6 + 0.1 * k))
     v = chunk - 0.6 + 0.25 * fine
-    face = min(1.0, max(0.0, (0.1 - PROFILE[i][0]) / 0.1))   # the face bulges, the top rises
+    face = min(1.0, max(0.0, (0.1 - PROFILE[i][0]) / 0.1))  # the face bulges, the top rises
     top = 1.0 - 0.6 * face
-    return 0.04 * v * (0.4 + face), 0.045 * v * top          # (outwards towards the drop, up)
+    return 0.04 * v * (0.4 + face), 0.045 * v * top  # (outwards towards the drop, up)
 
 
 # -- ridge lines ---------------------------------------------------------------------------
@@ -139,7 +149,7 @@ class Ridge:
         self.u1, self.u2 = (p - a).normalized(), (b - p).normalized()
         self.n1, self.n2 = _left(self.u1), _left(self.u2)
         turn = self.u1.x * self.u2.y - self.u1.y * self.u2.x
-        self.sgn = 1 if turn > 0 else -1                     # +1: a left turn, the high side inside
+        self.sgn = 1 if turn > 0 else -1  # +1: a left turn, the high side inside
         r = CORNER_RADIUS
         self.t1, self.t2 = p - self.u1 * r, p + self.u2 * r
         self.centre = p + (self.n1 + self.n2) * (r * self.sgn)
@@ -171,7 +181,7 @@ class Ridge:
         kind, t = self.samples[j]
         if self.c is None:
             return self.a.lerp(self.b, t) + self.n1 * d
-        r, e = CORNER_RADIUS, d * self.sgn                  # e > 0: inside the bend
+        r, e = CORNER_RADIUS, d * self.sgn  # e > 0: inside the bend
         # past the bend's centre the offsets of the two legs meet in a mitre; with no straight
         # legs to meet along (the inner corner), they stop at the centre instead of folding over
         mitre = self.c + (self.n1 + self.n2) * (min(e, r + min(self.legs)) * self.sgn) if e >= r else None
@@ -227,7 +237,7 @@ def sweep(name, ridge, mats, taper=None, ports=()):
             out, up = lumps(s, i)
             dd = d - out
             if dd < 0:
-                dd *= h                                      # the drop side
+                dd *= h  # the drop side
             p = ridge.point(j, dd)
             if ghost:
                 p = 2 * p - ridge.point(k[1], dd)
@@ -241,7 +251,8 @@ def sweep(name, ridge, mats, taper=None, ports=()):
         grid.append(row)
         us.append(along * n_tiles)
     rock_normals = smooth_rock_normals(
-        ([row_at(0, -1)[0]] if 0 in ports else []) + grid + ([row_at(n - 1, 1)[0]] if -1 in ports else []))
+        ([row_at(0, -1)[0]] if 0 in ports else []) + grid + ([row_at(n - 1, 1)[0]] if -1 in ports else [])
+    )
     rows = [[bm.verts.new(p) for p in row] for row in grid]
     # rock: v along the profile, so the texture isn't stretched down the face; shade: v picks
     # how dark from its gradient (kept off the edges, which wrap)
@@ -262,13 +273,13 @@ def sweep(name, ridge, mats, taper=None, ports=()):
             rock = PARTS[i] in ("top", "face")
             for loop in f.loops:
                 jj = j if loop.vert in rows[j] else j + 1
-                ii = (rows[jj].index(loop.vert))
+                ii = rows[jj].index(loop.vert)
                 loop[uv].uv = (us[jj], vs[ii] * 1.6) if rock else (0.5, 0.03 + 0.94 * SHADE[ii])
             part_of[f] = PARTS[i]
     for j in ports:
-        ring = rows[j][:FOOT + 1]                            # the ridge's cross-section; the shade is flat
+        ring = rows[j][: FOOT + 1]  # the ridge's cross-section; the shade is flat
         k = 1 if j == 0 else -2
-        outwards = (ring[0].co - rows[k][0].co)               # away from the piece, along the ridge
+        outwards = ring[0].co - rows[k][0].co  # away from the piece, along the ridge
         outwards.z = 0
         try:
             f = bm.faces.new(ring)
@@ -300,7 +311,7 @@ def smooth_rock_normals(grid):
     """The rock's smooth normals, worked out from the rows of points rather than the mesh, so
     that rows carried on past a port (ghost rows, not part of the mesh) count: two pieces then
     give the same normals where they meet, with no shading seam. Keyed by position."""
-    bands = range(ROCK[0], FOOT)                             # the rock's bands: top and face
+    bands = range(ROCK[0], FOOT)  # the rock's bands: top and face
     normals = {}
     for j in range(len(grid)):
         for i in ROCK:
@@ -311,7 +322,7 @@ def smooth_rock_normals(grid):
                 for jj in (j - 1, j):
                     if 0 <= jj < len(grid) - 1:
                         a, b1, c, d = grid[jj][b], grid[jj][b + 1], grid[jj + 1][b + 1], grid[jj + 1][b]
-                        acc += (c - a).cross(d - b1)          # area-weighted, facing out (the faces' winding)
+                        acc += (c - a).cross(d - b1)  # area-weighted, facing out (the faces' winding)
             if acc.length > 1e-12:
                 normals[_key(grid[j][i])] = acc.normalized()
     return normals
@@ -337,7 +348,7 @@ def set_normals(ob, rock_normals):
         for li in p.loop_indices:
             if p.material_index in up:
                 normals[li] = (0.0, 0.0, 1.0)
-            elif p.loop_total > 4:                          # a port's cross-section
+            elif p.loop_total > 4:  # a port's cross-section
                 normals[li] = tuple(p.normal)
             else:
                 n = rock_normals.get(_key(me.vertices[me.loops[li].vertex_index].co))
@@ -360,18 +371,23 @@ def build(mats):
         r = Ridge(_v(a, y), _v(b, y), per_tile=36)
         return sweep(name, r, taper=lambda j: ramp(r.point(j, 0).x, tip, length), ports=port, mats=mats)
 
-    pieces["end_left"] = end("ledge_end_left", tip_l, E, tip_l, (-1,))      # the west end: the ridge carries on east
-    pieces["end_right"] = end("ledge_end_right", W, tip_r, tip_r, (0,))     # the east end: it carries on west
+    pieces["end_left"] = end("ledge_end_left", tip_l, E, tip_l, (-1,))  # the west end: the ridge carries on east
+    pieces["end_right"] = end("ledge_end_right", W, tip_r, tip_r, (0,))  # the east end: it carries on west
     r1 = Ridge(_v(tip_l, y), _v(tip_r, y), per_tile=36)
     pieces["single"] = sweep(
-        "ledge_single", r1, mats=mats,
-        taper=lambda j: min(ramp(r1.point(j, 0).x, tip_l, tip_r), ramp(r1.point(j, 0).x, tip_r, tip_r)))
+        "ledge_single",
+        r1,
+        mats=mats,
+        taper=lambda j: min(ramp(r1.point(j, 0).x, tip_l, tip_r), ramp(r1.point(j, 0).x, tip_r, tip_r)),
+    )
     # corners: the ridge turns at (0.25, -0.25)
     x = -RIDGE_Y
-    pieces["corner_outer"] = sweep("ledge_corner_outer", Ridge(_v(W, y), _v(x, E), corner=_v(x, y)),
-                                   ports=(0, -1), mats=mats)
-    pieces["corner_inner"] = sweep("ledge_corner_inner", Ridge(_v(x, W), _v(E, y), corner=_v(x, y)),
-                                   ports=(0, -1), mats=mats)
+    pieces["corner_outer"] = sweep(
+        "ledge_corner_outer", Ridge(_v(W, y), _v(x, E), corner=_v(x, y)), ports=(0, -1), mats=mats
+    )
+    pieces["corner_inner"] = sweep(
+        "ledge_corner_inner", Ridge(_v(x, W), _v(E, y), corner=_v(x, y)), ports=(0, -1), mats=mats
+    )
     return pieces
 
 
@@ -381,7 +397,7 @@ def shade_material():
     taken straight from a texture is what the glTF exporter writes as alphaMode BLEND."""
     w, h = 4, 64
     px = []
-    for r in range(h):                                   # Blender's rows run bottom-up: v = r / (h - 1)
+    for r in range(h):  # Blender's rows run bottom-up: v = r / (h - 1)
         t = r / (h - 1)
         px += [0.0, 0.0, 0.0, SHADOW_ALPHA * (1 - t * t * (3 - 2 * t))] * w
     img = bpy.data.images.new("ledge_shade", w, h, alpha=True)
@@ -412,14 +428,18 @@ def main():
     rock_normal = kit.derived_normal("rock_cliff.jpg", 3.0)
     mats = [
         kit.material("ledge_grass", base=GRASS, rough=0.9),
-        kit.material("ledge_rock_top", tex="rock_cliff.jpg", tint=TOP_TINT, rough=0.85, normal=rock_normal.filepath_raw),
-        kit.material("ledge_rock_face", tex="rock_cliff.jpg", tint=FACE_TINT, rough=0.9, normal=rock_normal.filepath_raw),
+        kit.material(
+            "ledge_rock_top", tex="rock_cliff.jpg", tint=TOP_TINT, rough=0.85, normal=rock_normal.filepath_raw
+        ),
+        kit.material(
+            "ledge_rock_face", tex="rock_cliff.jpg", tint=FACE_TINT, rough=0.9, normal=rock_normal.filepath_raw
+        ),
         shade_material(),
     ]
     pieces = build(mats)
     kit.export(list(pieces.values()), "ledges", out=out)
     if blend:
-        for i, ob in enumerate(pieces.values()):   # side by side for a look in Blender
+        for i, ob in enumerate(pieces.values()):  # side by side for a look in Blender
             ob.location.x = i * 1.5
         bpy.ops.wm.save_as_mainfile(filepath=os.path.abspath(blend))
 

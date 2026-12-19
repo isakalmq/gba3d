@@ -15,8 +15,9 @@
 #include <godot_cpp/classes/node.hpp>
 
 #include "button_input.hpp"
+#include "characters.hpp"
 #include "game_audio.hpp"
-#include "heights.hpp"
+#include "game.hpp"
 #include "host.hpp"
 #include "presentation.hpp"
 #include "window_style.hpp"
@@ -35,19 +36,29 @@ public:
     /// Open the ROM (and its battery save, and a savestate if the file exists). Returns an
     /// error message, empty on success.
     std::string open(const std::string& rom, const std::string& save, const std::string& state);
+    /// What to tell the player when a ROM is a game gba3d has no files for.
+    static std::string unsupported_game(const std::string& code);
     bool is_open() const { return host_ != nullptr; }
     /// Why the game stopped, if an error in the loop stopped it (empty while it runs). The
     /// last snapshot and screen stay as they were.
     const std::string& error() const { return error_; }
 
-    emerald::Host& host() { return *host_; }
-    const emerald::Data& data() const;
-    /// Every outdoor tile's solved height (native/data/heights_bpee.json), parsed once.
-    static const emerald::Heights& heights();
-    /// The game's data, parsed once (the same as data(), without a session).
-    static const emerald::Data& game_data();
+    /// The game the ROM is, and its files (data, tiles, objects, heights), chosen by the ROM's
+    /// game code when it opened.
+    const emerald::Game& game() const { return *game_; }
+    const emerald::Data& data() const { return game_->data; }
     const emerald::Snapshot& snapshot() const { return *host_->snapshot(); }
     const emerald::MapGrid* grid() const { return host_->grid().get(); }
+    /// The grid with the connected maps drawn on past the game's buffer (Host::wide_grid), as
+    /// far as the widest margin a view asked for with need_grid_margin().
+    const emerald::MapGrid* wide_grid() const { return host_->wide_grid().get(); }
+    void need_grid_margin(int tiles) {
+        if (tiles > host_->grid_margin()) host_->set_grid_margin(tiles);
+    }
+    /// Changes whenever grid() and wide_grid() are replaced.
+    int grid_version() const { return host_->grid_version(); }
+    /// The intent the controller is carrying out, or null.
+    const emerald::Intent* current_intent() const { return host_->controller().current(); }
     const Presentation& presentation() const { return presentation_; }
     /// The current frame plus the physics interpolation fraction, for smooth rendering above 60 fps.
     double render_frame() const;
@@ -70,6 +81,8 @@ public:
     ButtonInput input;
     /// How the game's windows look (from the game's data).
     WindowStyles windows;
+    /// Which 3D character stands in for which sprite (from the game's data).
+    CharacterLooks looks;
     /// The window frame to draw with instead of the player's FRAME option (from 0).
     std::optional<int> window_frame_override;
     int window_frame() const { return window_frame_override.value_or(snapshot().window_frame); }
@@ -91,6 +104,7 @@ private:
     std::string load_state(const std::string& path);
 
     ::gh* gh_ = nullptr;
+    const emerald::Game* game_ = nullptr;
     std::unique_ptr<emerald::Core> core_;
     std::unique_ptr<emerald::Host> host_;
     Presentation presentation_;

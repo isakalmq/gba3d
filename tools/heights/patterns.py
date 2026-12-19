@@ -1,4 +1,5 @@
 """Resolve rock outlines and complete water-object footprints from metatile data."""
+
 from __future__ import annotations
 
 from collections import Counter, deque
@@ -16,6 +17,7 @@ def tileset_of(maps, m):
     """A map's metatile id -> the name of the tileset it belongs to (maps: decomp.DecompMaps
     or the map viewer's RomMaps)."""
     import rom as R
+
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
     return lambda mid: pri if mid < R.METATILES_IN_PRIMARY else sec
 
@@ -36,6 +38,7 @@ def sea(maps, m, behaviors=()):
     surfable one whatever its collision (the sea walled off at a map's edge), or one of the
     behaviours named in `behaviors` (shallow water, which the player wades through)."""
     import rom as R
+
     names = maps.data.behavior_names
     wet = set(maps.data.surfable) | {b for b, n in names.items() if n in behaviors}
     return lambda x, y: maps.classify(m, x, y) == R.SURFABLE or m.behavior(x, y) in wet
@@ -121,13 +124,17 @@ def formations(edges, outlines, wet, excluded):
 
     eligible = set()
     for blob in components(outlines, local):
+
         def coast(t):
             i, x, y = t
             w, h = edges.sizes[i]
-            return all(n in outlines or wet(n)
-                       for a in range(max(x - 1, 0), min(x + 2, w))
-                       for b in range(max(y - 1, 0), min(y + 2, h))
-                       for n in [(i, a, b)])
+            return all(
+                n in outlines or wet(n)
+                for a in range(max(x - 1, 0), min(x + 2, w))
+                for b in range(max(y - 1, 0), min(y + 2, h))
+                for n in [(i, a, b)]
+            )
+
         if all(coast(t) for t in blob):
             eligible.update(blob)
 
@@ -213,3 +220,53 @@ def water_levels(results, edges, shifts):
             i, x, y = t
             levels[i][x, y] = water - offsets[t]
     return levels
+
+
+def coastal_rocks(maps, m, result, tops, sand_edges):
+    """Match the exposed sides of blocked cliff pieces to the facing edges of
+    water tiles. Keep the land solver's profile, with a separate lower surface.
+    Sea formations already have their own profile and water plane.
+    """
+    tileset = tileset_of(maps, m)
+    wet = sea(maps, m)
+    cells = {}
+    grid = result.grid
+    for y in range(m.height):
+        for x in range(m.width):
+            if not m.collision(x, y) or (x, y) in grid.formation.cuts:
+                continue
+            mid = m.metatile(x, y)
+            role = grid.roles[grid.at(x, y)]
+            if (role or "").startswith(("face_", "corner_", "lip_")) or mid in tops.get(tileset(mid), ()):
+                cells[x, y] = open_sides(role)
+
+    def adjacent(t):
+        x, y = t
+        for d, (dx, dy) in SIDES.items():
+            n = x + dx, y + dy
+            if n in cells and d in cells[t] and OPPOSITE[d] in cells[n]:
+                yield n
+
+    for group in components(cells, adjacent):
+        levels = set()
+        beaches = {}
+        for t in group:
+            x, y = t
+            for d, (dx, dy) in SIDES.items():
+                a, b = x + dx, y + dy
+                if d in cells[t] or not (0 <= a < m.width and 0 <= b < m.height):
+                    continue
+                if m.collision(a, b) or not wet(a, b):
+                    continue
+                level = result.height(a, b)
+                if level > result.height(x, y):
+                    continue
+                levels.add(level)
+                mid = m.metatile(a, b)
+                if OPPOSITE[d] in sand_edges.get(tileset(mid), {}).get(mid, ""):
+                    beaches.setdefault(t, set()).add(d)
+        if len(levels) == 1:
+            base = levels.pop()
+            for t in group:
+                if result.height(*t) >= base:
+                    yield t, (base, wet(*t), beaches.get(t, set()))

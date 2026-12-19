@@ -34,6 +34,20 @@ struct ObjectModel {
     float height_jitter = 0;             // additional relative variation along the vertical axis
     float nudge = 0;                      // up to half of it left or right, per object
     bool connected = false;              // a kit with pieces chosen by cardinal neighbours
+    /// A connected kit drawn as one mesh per tile instead of its six pieces, turned to lie
+    /// across the longer run of the kit through the tile (a bridge's planks, modelled for a run
+    /// east to west), and picked by the tile's edges where the kit stops: `across` alone, or
+    /// `across_<edges>` with those of n, e, s, w (as modelled, before the turn) in that order.
+    /// Empty: the six pieces.
+    std::string across;
+    /// With `across`, on a bridge: the same tile's mesh (`waterline_<edges>`) laid at the
+    /// surface of the water under it (where its posts meet the water). Empty: none.
+    std::string waterline;
+    /// With `across`, on a bridge whose deck stands less than `low_clearance` tiles over the
+    /// water under it (a bridge over a pond, at the land's level): `across_low` instead, and
+    /// no waterline mesh. Empty: `across` whatever the height.
+    std::string across_low;
+    float low_clearance = 0;
     bool random_turn = false;             // turned at random (round things); else facing south
 
     std::pair<int, int> ground(int width, int height) const;
@@ -41,7 +55,11 @@ struct ObjectModel {
 
 struct ObjectType {
     std::string name, label;
-    enum class Ground { Level, Free, Water, Land };
+    /// Level: its tiles stay level ground. Free: the terrain shapes them (trees on a slope).
+    /// Water: drawn as the water it stands in (a rock in the sea). Bridge: drawn as water at
+    /// the level of the water beside it, while people stand on the model at the tile's own
+    /// height (a dock, a bridge over a pond).
+    enum class Ground { Level, Free, Water, Bridge, Land };
     Ground ground = Ground::Level;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;
@@ -100,8 +118,6 @@ public:
     /// std::runtime_error (or nlohmann's errors) on a malformed table or a type the catalogue
     /// doesn't have.
     static ObjectMap parse(std::string_view types_json, std::string_view game_json, int metatiles_in_primary);
-    /// The compiled-in tables of the game `d` is: Emerald's (game_data.hpp).
-    static const ObjectMap& of(const Data& d);
 
     const ObjectType* type(const std::string& name) const;
     const std::unordered_map<std::string, ObjectType>& types() const { return types_; }
@@ -114,15 +130,16 @@ public:
 
     /// The objects in the map buffer and, past it, in the border block the game draws there,
     /// out to `margin` tiles: whole patterns first, then single tiles and the parts of
-    /// patterns found alone (blocked ones). Overrides for `map` (a map name, without MAP_)
+    /// patterns found alone (blocked ones), never on an empty metatile. Overrides for `map` (a map name, without MAP_)
     /// apply to the objects whose top-left is on it. Map coordinates.
     std::vector<ObjectInstance> find(const MapGrid& g, const std::string& map, int margin = 0) const;
 
 private:
     std::unordered_map<std::string, ObjectType> types_;
     std::vector<Pattern> patterns_;
-    /// tileset -> metatile id -> type: single tiles, then pattern parts (parts_)
-    std::unordered_map<std::string, std::unordered_map<int, std::string>> tiles_, parts_, connection_limits_;
+    /// tileset -> metatile id -> type: single tiles, then pattern parts (parts_); empty_
+    /// maps its metatiles to ""
+    std::unordered_map<std::string, std::unordered_map<int, std::string>> tiles_, parts_, connection_limits_, empty_;
     std::vector<Override> overrides_;
     int metatiles_in_primary_ = 0;
 
@@ -131,4 +148,4 @@ private:
     const std::string& overridden(const std::string& map, int x, int y, const std::string& type) const;
 };
 
-}  // namespace emerald
+} // namespace emerald
