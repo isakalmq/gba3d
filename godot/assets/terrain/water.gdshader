@@ -2,6 +2,7 @@ shader_type spatial;
 
 #include "res://assets/terrain/ground.gdshaderinc"
 #include "res://assets/lighting/sun.gdshaderinc"
+#include "res://assets/terrain/reflection.gdshaderinc"
 
 uniform sampler2D shore : filter_linear, repeat_disable;
 uniform sampler2D water_styles : filter_linear, repeat_disable;
@@ -9,6 +10,10 @@ uniform float reach;
 uniform float inland;      // how far below zero the coast distance goes, in tiles
 uniform float samples_per_tile;
 uniform float grid_offset;
+// The world mirrored in the water (reflection.gdshaderinc), seen left to right reversed; transparent
+// where nothing is reflected. reflecting is 0 while no reflecting water is in view.
+uniform sampler2D reflection : source_color, filter_linear, repeat_disable;
+uniform float reflecting = 0.0;
 varying vec3 local_pos;
 varying vec2 shore_uv;
 varying vec2 pos;
@@ -68,11 +73,14 @@ vec3 pond_bank(vec3 surface, float edge, float aa, float amount) {
 }
 
 void fragment() {
+	if (reflection_pass(CAMERA_VISIBLE_LAYERS)) {
+		discard;   // the water doesn't mirror itself
+	}
 	// Signed distance to the drawn coast (negative on a beach's land), and depth.
 	vec2 bank_distances = texture(shore, shore_uv).rg * vec2(reach + inland, reach) - vec2(inland, 0.0);
 	float d = bank_distances.r;
 	vec2 uv_style = (local_pos.xz + grid_offset) / vec2(textureSize(water_styles, 0));
-	vec3 style = texture(water_styles, uv_style).rgb;
+	vec4 style = texture(water_styles, uv_style);
 	vec2 weights = style.rg / max(style.b, 0.001);
 	float pond = weights.r;
 	float sea = weights.g;
@@ -116,6 +124,17 @@ void fragment() {
 	float light = max(0.235 * ripple, breaking * (1.0 - pond));
 	vec3 surface = mix(water, vec3(0.68, 0.86, 0.83), light * top);
 	surface *= 1.0 - 0.16 * cover * (1.0 - smoothstep(0.0, 0.095, edge));
+	// The world mirrored where the game draws reflections, on the level of the water mirrored.
+	// Under the bank and the land a coast carries over the water.
+	float mirrored = reflecting * top * clamp(style.a / max(style.b, 0.001), 0.0, 1.0)
+	               * (1.0 - smoothstep(0.02, 0.08, abs(local_pos.y - reflection_height)));
+	if (mirrored > 0.0) {
+		vec2 at = vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y);
+		at.x += 0.003 * sin(pos.y * 9.0 + TIME * 1.3) + 0.0015 * wave;
+		vec4 image = texture(reflection, at);
+		vec3 tinted = mix(image.rgb, image.rgb * vec3(0.55, 0.8, 1.05) + water * 0.25, 0.35);
+		surface = mix(surface, tinted, image.a * mirrored * 0.75);
+	}
 	// The cut bank follows the pond even where a sand path meets it.
 	if (pond * top > 0.0 && edge < 0.49) {
 		surface = pond_bank(surface, edge, aa, pond * top);

@@ -465,6 +465,30 @@ the water without a seam. Both the terrain bevel and
 curvature shading use the visible water level to keep grassy banks flat. The bed
 still sits below the surface. Movement and encounters come from the game.
 
+### Reflections
+
+Still water mirrors the world where the game draws reflections: on tiles whose behaviour
+`MetatileBehavior_IsReflective` accepts (bpee.json's `reflective_behaviors`, generated from the
+decomp): ponds and Sootopolis's crater lake, not the sea. `WorldPlan::reflections` lists those
+tiles with their surface height, and the water styles' alpha marks them for the shader.
+
+While such water is near where the camera looks, `WorldView3D::update_reflection` places a
+second camera in a `SubViewport` at half the view's size, mirrored in the nearest reflecting
+water's level. A camera can't be a reflection, so its X axis is turned back and the water
+shader samples the picture at `1 - x`. Only that camera sees render layer 20, which no node
+is on: the terrain and water shaders read it from `CAMERA_VISIBLE_LAYERS`
+(`assets/terrain/reflection.gdshaderinc`) and clip what lies below the water (the pond's bed,
+the water itself). It draws with a sun of its own without shadows (each sun is on a layer only
+its camera sees), so the second pass costs no second shadow map. Its background is
+transparent, and the water shows its own colour where nothing is mirrored.
+
+The mirror lies `ReflectionDrop` (0.75) below the water. The GBA draws a person's reflection
+whole on the tile below them, but at the camera's pitch a true mirror shows only the top of
+the head of someone standing a tile from the water. Lowered, the reflection of what stands on
+the bank starts at the water's edge. While the player surfs, the mirror eases up to the
+water so the reflection stays attached. Water at another level than the mirror's shows no
+reflection.
+
 ## Buildings
 
 Littleroot's two houses and Professor Birch's lab are models of their own

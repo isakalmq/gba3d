@@ -22,6 +22,7 @@
 #include <map>
 #include <optional>
 #include <string>
+#include <vector>
 
 #include <godot_cpp/classes/camera3d.hpp>
 #include <godot_cpp/classes/directional_light3d.hpp>
@@ -34,6 +35,7 @@
 #include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/packed_scene.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/sub_viewport.hpp>
 
 #include "characters.hpp"
 #include "data.hpp"
@@ -122,6 +124,18 @@ private:
     /// blended between the tiles around it, so people walk smoothly up and down. On an
     /// object people stand higher on (ObjectType::stand_height: stairs), that much higher.
     float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos) const;
+
+    /// Still water mirrors the world where the game draws reflections (WorldPlan::reflections):
+    /// a second camera, mirrored in the water's surface, draws the world into reflection_view_
+    /// for the water shader. Only while such water is near what the camera looks at.
+    void update_reflection(double delta);
+    godot::SubViewport* reflection_view_ = nullptr;
+    godot::Camera3D* reflection_camera_ = nullptr;
+    godot::DirectionalLight3D* reflection_sun_ = nullptr; // the sun without its shadows
+    std::vector<WorldPlan::Reflection> reflections_;
+    godot::Ref<godot::ShaderMaterial> water_material_;
+    float reflection_drop_ = 0; // how far below the water the mirror lies now (ReflectionDrop)
+    godot::Ref<godot::Environment> reflection_env_; // the world's, with a clear background
 
     WorldLighting lighting_;
     godot::Camera3D* camera_ = nullptr;
