@@ -106,7 +106,9 @@ int fill_ground_cmd() {
     std::vector<int> cells = j.value("cells", std::vector<int>{});
     if (w <= 0 || h <= 0 || cells.size() != static_cast<size_t>(w) * h)
         return fail("fill-ground: cells must be width x height");
-    fill_ground(cells, w, h, classes);
+    auto levels = j.value("levels", std::vector<int>{});
+    if (!levels.empty() && levels.size() != cells.size()) return fail("fill-ground: levels must match cells");
+    fill_ground(cells, w, h, classes, levels);
     std::cout << Json{{"cells", cells}}.dump() << "\n";
     return 0;
 }

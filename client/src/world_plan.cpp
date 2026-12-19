@@ -387,7 +387,17 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 TerrainTile& t = terrain_tile(x, y);
                 t.style = heights.style_at(heights_map, x, y).value_or(0);
                 int rock = modelled ? 0 : heights.rock_at(heights_map, x, y);
-                if (rock & emerald::RockInSea) {
+                auto coast =
+                    blocked && !modelled && !shallow && !watered ? heights.coastal_at(heights_map, x, y) : std::nullopt;
+                if (coast) {
+                    t.kind = K::Free;
+                    t.coastal_base = coast->base * HalfStep;
+                    t.over_water = coast->wet;
+                    if (coast->wet) {
+                        surface = Surface::Outcrop;
+                        at("water").push_back(translate(cx, *t.coastal_base - 0.05f, cz));
+                    }
+                } else if (rock & emerald::RockInSea) {
                     surface = Surface::Outcrop;
                     // Walkable plateaus stay at the solved elevation.
                     t.kind = blocked ? K::Free : K::Flat;
@@ -408,18 +418,29 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     at("water").push_back(translate(cx, h - 0.05f, cz));
                     continue;
                 }
-                // Ground drawn as water (shallow water) isn't a beach for the sea to round.
+                // The exported low side records the actual shoreline artwork. A
+                // plateau behind a cliff says nothing about the bank at its foot.
                 if (surface == Surface::Default) {
                     bool wet = !heights.ground_classes.empty();
-                    for (int q = 0; q < 4 && wet; q++) {
+                    uint8_t sand = 0;
+                    for (int q = 0; q < 4 && (wet || coast); q++) {
                         auto c = heights.ground_class_at(heights_map, 2 * x + q % 2, 2 * y + q / 2);
-                        wet = c && *c >= 0 && heights.ground_classes[static_cast<size_t>(*c)].fill_last;
+                        if (!c || *c < 0) {
+                            wet = false;
+                            continue;
+                        }
+                        auto ground_index = static_cast<size_t>(*c);
+                        wet = wet && heights.ground_classes[ground_index].fill_last;
+                        if (coast && game.ground_looks[ground_index].sand > 0) sand |= 1 << q;
                     }
-                    if (wet) surface = Surface::Edge;
+                    if (coast) {
+                        surface = Shoreline::rock_bank(sand);
+                        t.stone_to_base = !sand;
+                    } else if (wet) surface = Surface::Edge;
                 }
                 // A blocked beach can use the cliff style too. Require a real
                 // drop across the face before narrowing its shallow water.
-                if (!modelled && t.kind == K::Free && !t.sea_level) {
+                if (!modelled && t.kind == K::Free && !t.sea_level && !coast) {
                     for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
                         if (!defined_at(x + dx, y + dy) || !defined_at(x - dx, y - dy)) continue;
                         if (!d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset)))
@@ -458,6 +479,47 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f)
                 grass_tuft(x, y, cx, h, cz); // a little greenery
         }
+
+    // A cliff's solved height is its foot. Where the opposite side rises to
+    // land, give its exposed face the same submerged profile as a sea rock.
+    if (terrain) {
+        for (int y = -grid.offset; y < grid.height - grid.offset; ++y)
+            for (int x = -grid.offset; x < grid.width - grid.offset; ++x) {
+                auto& t = terrain_tile(x, y);
+                if (!t.stone_to_base || t.height != t.coastal_base) continue;
+                for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
+                    const auto& sea = terrain_tile(x + dx, y + dy);
+                    const auto& land = terrain_tile(x - dx, y - dy);
+                    if (sea.kind != TerrainTile::Kind::Water || sea.height != t.height || land.height <= t.height ||
+                        (land.kind != TerrainTile::Kind::Flat && land.kind != TerrainTile::Kind::Free) ||
+                        land.sea_level)
+                        continue;
+                    t.sea_level = t.coastal_base;
+                    surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset] = Surface::Outcrop;
+                    at("water").push_back(translate(x + 0.5f, t.height - 0.05f, y + 0.5f));
+                    break;
+                }
+            }
+
+        // Two perpendicular banks can share a raised corner diagonally
+        // opposite a water tile. Continue their shoulder into that corner.
+        for (int y = -grid.offset; y < grid.height - grid.offset; ++y)
+            for (int x = -grid.offset; x < grid.width - grid.offset; ++x) {
+                auto& t = terrain_tile(x, y);
+                if (t.kind != TerrainTile::Kind::Water || grid.collision(x + grid.offset, y + grid.offset)) continue;
+                for (auto [dx, dy] : {std::pair{1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
+                    const auto& a = terrain_tile(x + dx, y);
+                    const auto& b = terrain_tile(x, y + dy);
+                    const auto& land = terrain_tile(x + dx, y + dy);
+                    if (a.stone_to_base && b.stone_to_base && a.sea_level == t.height && b.sea_level == t.height &&
+                        a.style == b.style && land.kind == TerrainTile::Kind::Flat && land.height > t.height) {
+                        t.sea_level = t.height;
+                        t.style = a.style;
+                        break;
+                    }
+                }
+            }
+    }
 
     // the water's style per cell: filtered independently of distance. Blue counts water only,
     // so land cannot dilute a pond at the bank or create waves at a corner.
@@ -498,7 +560,36 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 for (int qx = 0; qx < qw; qx++)
                     classes[static_cast<size_t>(qy) * qw + qx] =
                         heights.ground_class_at(heights_map, 2 * x0 + qx, 2 * y0 + qy).value_or(-1);
-            fill_ground(classes, qw, qh, heights.ground_classes);
+            // The border fill and the land carried onto water must respect
+            // the same elevation boundaries as the offline ground fill.
+            std::vector<int> levels(classes.size());
+            for (int qy = 0; qy < qh; ++qy)
+                for (int qx = 0; qx < qw; ++qx) {
+                    const auto& tile = tin.at(qx / 2, qy / 2);
+                    levels[static_cast<size_t>(qy) * qw + qx] =
+                        static_cast<int>(std::lround(tile.coastal_base.value_or(tile.height) / HalfStep));
+                }
+            fill_ground(classes, qw, qh, heights.ground_classes, levels);
+            // At a dry foot, sample the material of the adjoining level
+            // ground on both sides of the seam. The upper slope stays stone.
+            for (int y = 1; y + 1 < tin.height; ++y)
+                for (int x = 1; x + 1 < tin.width; ++x) {
+                    auto& t = terrain_tile(x + x0, y + y0);
+                    if (!t.coastal_base || t.over_water || t.sea_level || t.height != *t.coastal_base) continue;
+                    for (int q = 0; q < 4; ++q) {
+                        int qx = 2 * x + q % 2, qy = 2 * y + q / 2;
+                        for (auto [dx, dy] : {std::pair{2 * (q % 2) - 1, 0}, {0, 2 * (q / 2) - 1}}) {
+                            const auto& land = tin.at((qx + dx) / 2, (qy + dy) / 2);
+                            if (land.kind != TerrainTile::Kind::Flat || land.height != t.height || land.sea_level)
+                                continue;
+                            int c = classes[static_cast<size_t>(qy + dy) * qw + qx + dx];
+                            if (c < 0 || heights.ground_classes[static_cast<size_t>(c)].fill_last) continue;
+                            classes[static_cast<size_t>(qy) * qw + qx] = c;
+                            t.stone_to_base = false;
+                            break;
+                        }
+                    }
+                }
             tin.ground.resize(classes.size());
             // the ground's colour and look per quarter, into rgb and coverage
             auto textures = [&](const std::vector<int>& cells, bool keep, std::vector<uint8_t>& rgb,
@@ -529,12 +620,19 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             if (plan.water) {
                 std::vector<int> land = classes;
                 bool any = false;
-                for (int& c : land) {
-                    if (c >= 0 && heights.ground_classes[static_cast<size_t>(c)].fill_last) c = -1;
+                // The water shader samples beyond the beach, even under a
+                // neighbouring outcrop. Only exposed ground can supply the
+                // colour there. The rock itself is drawn by the terrain mesh.
+                for (size_t i = 0; i < land.size(); ++i) {
+                    auto& c = land[i];
+                    const auto& t = tin.at(static_cast<int>(i % qw) / 2, static_cast<int>(i / qw) / 2);
+                    if (t.over_water || t.sea_level || t.stone_to_base ||
+                        (c >= 0 && heights.ground_classes[static_cast<size_t>(c)].fill_last))
+                        c = -1;
                     any = any || c >= 0;
                 }
                 if (any) {
-                    fill_ground(land, qw, qh, heights.ground_classes);
+                    fill_ground(land, qw, qh, heights.ground_classes, levels);
                     textures(land, false, plan.shore_rgb, plan.shore_coverage);
                 } else {
                     plan.shore_rgb = plan.ground_rgb;

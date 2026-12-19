@@ -220,3 +220,53 @@ def water_levels(results, edges, shifts):
             i, x, y = t
             levels[i][x, y] = water - offsets[t]
     return levels
+
+
+def coastal_rocks(maps, m, result, tops, sand_edges):
+    """Match the exposed sides of blocked cliff pieces to the facing edges of
+    water tiles. Keep the land solver's profile, with a separate lower surface.
+    Sea formations already have their own profile and water plane.
+    """
+    tileset = tileset_of(maps, m)
+    wet = sea(maps, m)
+    cells = {}
+    grid = result.grid
+    for y in range(m.height):
+        for x in range(m.width):
+            if not m.collision(x, y) or (x, y) in grid.formation.cuts:
+                continue
+            mid = m.metatile(x, y)
+            role = grid.roles[grid.at(x, y)]
+            if (role or "").startswith(("face_", "corner_", "lip_")) or mid in tops.get(tileset(mid), ()):
+                cells[x, y] = open_sides(role)
+
+    def adjacent(t):
+        x, y = t
+        for d, (dx, dy) in SIDES.items():
+            n = x + dx, y + dy
+            if n in cells and d in cells[t] and OPPOSITE[d] in cells[n]:
+                yield n
+
+    for group in components(cells, adjacent):
+        levels = set()
+        beaches = {}
+        for t in group:
+            x, y = t
+            for d, (dx, dy) in SIDES.items():
+                a, b = x + dx, y + dy
+                if d in cells[t] or not (0 <= a < m.width and 0 <= b < m.height):
+                    continue
+                if m.collision(a, b) or not wet(a, b):
+                    continue
+                level = result.height(a, b)
+                if level > result.height(x, y):
+                    continue
+                levels.add(level)
+                mid = m.metatile(a, b)
+                if OPPOSITE[d] in sand_edges.get(tileset(mid), {}).get(mid, ""):
+                    beaches.setdefault(t, set()).add(d)
+        if len(levels) == 1:
+            base = levels.pop()
+            for t in group:
+                if result.height(*t) >= base:
+                    yield t, (base, wet(*t), beaches.get(t, set()))

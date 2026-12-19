@@ -65,7 +65,9 @@ std::vector<GroundLook> parse_ground_looks(std::string_view json, const std::vec
 /// rings outward from the known cells, each takes the commonest class among its four
 /// neighbours (ties to the class whose name sorts first), the fill_last classes only where
 /// the others can't reach. Cells with no known ground anywhere stay -1.
-void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes);
+/// Optional levels (one per cell) keep each pass on connected ground at one elevation.
+void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes,
+                 const std::vector<int>& levels = {});
 
 /// What MapHeights::rocks says of a tile, as bits: part of a rock standing in the sea, and
 /// the sides where it meets another such rock that the game draws apart from it.
@@ -85,6 +87,7 @@ struct MapHeights {
     /// Row-major, bits of RockBits for each tile of a rock standing in the sea (the game gives
     /// some of its pieces water's behaviour; it is rock all the same). Empty on a map with none.
     std::vector<uint8_t> rocks;
+    std::vector<uint8_t> coastal; // 0 absent, otherwise 1 + twice the base height + wet bit
     std::vector<uint8_t> rock_water; // measured water plane, in local half-steps
     /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a
     /// tree's or a flower's tile takes the ground's around it).
@@ -129,6 +132,11 @@ public:
     std::optional<int> style_at(const std::string& map, int x, int y) const;
     /// Tile (x, y)'s bits of RockBits, found the same way; 0 where no map covers it.
     int rock_at(const std::string& map, int x, int y) const;
+    struct CoastalRock {
+        int base;
+        bool wet;
+    };
+    std::optional<CoastalRock> coastal_at(const std::string& map, int x, int y) const;
     /// Water under a formation, shifted into the requesting map's height scale.
     std::optional<int> rock_water_at(const std::string& map, int x, int y) const;
     /// The ground colour of tile (x, y), found the same way.

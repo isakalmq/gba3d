@@ -100,6 +100,114 @@ TEST_CASE("the same map plans the same, and props are seeded where they stand in
           doctest::Approx(bush[1].origin[0] - std::floor(bush[1].origin[0])));
 }
 
+TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass and paving") {
+    const auto* map = bpee().heights.map("RUSTBORO_CITY");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (int y = 8; y <= 17; ++y) {
+        auto i = static_cast<size_t>(y + g.offset) * g.width + 5 + g.offset;
+        g.blocks[i] = 0x17a | (1 << gen3::GridCollisionShift);
+        g.behaviors[i - 1] = static_cast<uint8_t>(bpee().data.behavior("MB_OCEAN_WATER"));
+    }
+    // The shore steps west beside the grass at (5,18).
+    for (int y = 18; y <= 20; ++y) {
+        auto i = static_cast<size_t>(y + g.offset) * g.width + 4 + g.offset;
+        g.blocks[i] = (y == 18 ? 0x175 : 0x17a) | (1 << gen3::GridCollisionShift);
+        g.behaviors[i - 1] = static_cast<uint8_t>(bpee().data.behavior("MB_OCEAN_WATER"));
+    }
+    auto p = gba3d::plan_world(g, bpee(), "RUSTBORO_CITY");
+    const auto& in = p.terrain_input;
+    // The shoulder curves into the diagonal water tile, leaving its centre surfable.
+    const auto& mesh = *p.terrain_mesh;
+    bool submerged = false, shoulder = false;
+    for (size_t i = 0; i < mesh.positions.size(); i += 3) {
+        float x = mesh.positions[i], h = mesh.positions[i + 1], z = mesh.positions[i + 2];
+        if (x == 4.5f && z == 17.5f) submerged = h < -0.05f;
+        if (x > 4.6f && x < 4.8f && z > 17.6f && z < 17.8f) shoulder = h > 0 && h < 1;
+    }
+    CHECK(submerged);
+    CHECK(shoulder);
+    for (int y : {9, 14}) {
+        const auto& face = in.at(5 - in.x0, y - in.y0);
+        CHECK(face.stone_to_base);
+        CHECK_FALSE(face.over_water);
+        constexpr int s = gba3d::Shoreline::Samples;
+        auto row = static_cast<size_t>((y + g.offset) * s + s / 2);
+        auto pixel = row * p.shore_width + (5 + g.offset) * s - 1;
+        CHECK(p.shore.at(2 * pixel) / 255.f * (gba3d::Shoreline::Reach + gba3d::Shoreline::Inland) >
+              gba3d::Shoreline::Inland);
+    }
+}
+
+TEST_CASE("Island Cave's beach continues along both rock faces up to the water corners") {
+    const auto* map = bpee().heights.map("ROUTE105");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height, bpee().data.behavior("MB_OCEAN_WATER"));
+    for (int y = 17; y <= 21; ++y)
+        for (int x = 7; x <= 11; ++x) {
+            auto i = static_cast<size_t>(y + g.offset) * g.width + x + g.offset;
+            if (y < 21) g.blocks[i] |= 1 << gen3::GridCollisionShift;
+            if ((y == 17 && x == 9) || (y == 18 && x != 7 && x != 11) || y > 18)
+                g.behaviors[i] = static_cast<uint8_t>(bpee().data.behavior(y == 21 ? "MB_SAND" : "MB_NORMAL"));
+        }
+    auto p = gba3d::plan_world(g, bpee(), "ROUTE105");
+    // Check inside the wet corners, one mesh step back from the beach.
+    // The outer edges alone miss a thin shelf of stone above the water.
+    for (float edge : {7.f, 12.f}) {
+        const auto& xyz = p.terrain_mesh->positions;
+        bool sampled = false, joined = false;
+        for (size_t i = 0; i < xyz.size(); i += 3) {
+            float inset = std::abs(xyz[i] - edge);
+            if (inset < 0.1f || inset > 0.24f) continue;
+            if (xyz[i + 2] == 19.f) {
+                CHECK(xyz[i + 1] == 0.f);
+                joined = true;
+            }
+            if (xyz[i + 2] < 18.75f || xyz[i + 2] > 18.95f) continue;
+            CHECK(xyz[i + 1] < 0);
+            sampled = true;
+        }
+        CHECK(sampled);
+        CHECK(joined);
+    }
+    // The water shader filters across the wet/dry seam. Both texels
+    // above each sandy shoulder must carry the sand colour and coverage.
+    const auto& terrain = p.terrain_input;
+    for (int qx : {13, 14, 23, 24}) {
+        auto wet = static_cast<size_t>(37 - 2 * terrain.y0) * 2 * terrain.width + qx - 2 * terrain.x0;
+        auto beach = wet + 2 * terrain.width;
+        CHECK(p.shore_coverage[2 * wet + 1] > 0);
+        for (size_t channel = 0; channel < 3; ++channel)
+            CHECK(p.shore_rgb[3 * wet + channel] == p.shore_rgb[3 * beach + channel]);
+    }
+    // Both sides of the entrance meet the beach with the same colour and sand coverage.
+    const auto& in = p.terrain_input;
+    for (int x : {7, 8, 10, 11})
+        for (int q : {0, 1}) {
+            auto beach = static_cast<size_t>(2 * (21 - in.y0)) * 2 * in.width + 2 * (x - in.x0) + q;
+            auto foot = beach - 2 * in.width;
+            CHECK(p.ground_coverage[2 * beach + 1] > 0);
+            CHECK(in.ground[foot] == in.ground[beach]);
+            CHECK(p.ground_coverage[2 * foot + 1] == p.ground_coverage[2 * beach + 1]);
+        }
+    auto on_beach = [&](int x, int y) {
+        using gba3d::Shoreline;
+
+        float value = p.shore.at(2 * (static_cast<size_t>(y) * p.shore_width + x)) / 255.f;
+        return value * (Shoreline::Reach + Shoreline::Inland) < Shoreline::Inland;
+    };
+    // One sample beyond each face, in the neighbouring surfable tile.
+    constexpr int s = gba3d::Shoreline::Samples;
+    auto centre = [&](int tile) { return (tile + g.offset) * s + s / 2; };
+    CHECK_FALSE(on_beach(centre(9), (17 + g.offset) * s - 1));
+    for (int x : {(7 + g.offset) * s - 1, (12 + g.offset) * s + 1}) {
+        CHECK_FALSE(on_beach(x, centre(18)));
+        CHECK(on_beach(x, centre(19)));
+        CHECK(on_beach(x, centre(20)));
+        CHECK(on_beach(x, centre(21)));
+    }
+}
+
 TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks") {
     // Littleroot Town is 20x20 and has solved heights and ground classes
     auto g = grid_of(20, 20);
@@ -122,6 +230,29 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK(p.ground.at(g, 5, 5) == *solved * gba3d::HalfStep);
     // a map whose size isn't the solved layout's doesn't use them
     CHECK_FALSE(gba3d::plan_world(grid_of(21, 20), bpee(), "LITTLEROOT_TOWN").terrain);
+}
+
+TEST_CASE("Island Cave draws water below its blocked corner and leaves the beach dry") {
+    const auto* map = bpee().heights.map("ROUTE105");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    auto cell = [&](int x, int y) { return static_cast<size_t>(y + g.offset) * g.width + x + g.offset; };
+    g.blocks[cell(8, 17)] = 0x172 | (1 << gen3::GridCollisionShift);
+    g.blocks[cell(8, 18)] = 0x341 | (1 << gen3::GridCollisionShift);
+    g.behaviors[cell(8, 17)] = static_cast<uint8_t>(bpee().data.behavior("MB_OCEAN_WATER"));
+    auto p = gba3d::plan_world(g, bpee(), "ROUTE105");
+    const auto& in = p.terrain_input;
+    const auto& corner = in.at(8 - in.x0, 17 - in.y0);
+    CHECK(corner.kind == TerrainTile::Kind::Free);
+    CHECK(corner.over_water);
+    REQUIRE(corner.coastal_base);
+    CHECK(*corner.coastal_base < corner.height);
+    const auto& shoulder = in.at(8 - in.x0, 18 - in.y0);
+    CHECK(shoulder.coastal_base == corner.coastal_base);
+    CHECK_FALSE(shoulder.over_water);
+    CHECK_FALSE(in.at(9 - in.x0, 21 - in.y0).coastal_base);
+    REQUIRE(count(p, "water") == 1);
+    CHECK(p.batch("water")->xf.front().origin[1] == doctest::Approx(*corner.coastal_base - 0.05f));
 }
 
 TEST_CASE("a plan after a metatile change takes over what the change didn't touch") {
