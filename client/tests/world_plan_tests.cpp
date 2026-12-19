@@ -100,6 +100,36 @@ TEST_CASE("the same map plans the same, and props are seeded where they stand in
           doctest::Approx(bush[1].origin[0] - std::floor(bush[1].origin[0])));
 }
 
+TEST_CASE("Island Cave's beach continues along both rock faces up to the water corners") {
+    const auto* map = bpee().heights.map("ROUTE105");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height, bpee().data.behavior("MB_OCEAN_WATER"));
+    for (int y = 17; y <= 21; ++y)
+        for (int x = 7; x <= 11; ++x) {
+            auto i = static_cast<size_t>(y + g.offset) * g.width + x + g.offset;
+            if (y < 21) g.blocks[i] |= 1 << gen3::GridCollisionShift;
+            if ((y == 17 && x == 9) || (y == 18 && x != 7 && x != 11) || y > 18)
+                g.behaviors[i] = static_cast<uint8_t>(bpee().data.behavior(y == 21 ? "MB_SAND" : "MB_NORMAL"));
+        }
+    auto p = gba3d::plan_world(g, bpee(), "ROUTE105");
+    auto on_beach = [&](int x, int y) {
+        using gba3d::Shoreline;
+
+        float value = p.shore.at(2 * (static_cast<size_t>(y) * p.shore_width + x)) / 255.f;
+        return value * (Shoreline::Reach + Shoreline::Inland) < Shoreline::Inland;
+    };
+    // One sample beyond each face, in the neighbouring surfable tile.
+    constexpr int s = gba3d::Shoreline::Samples;
+    auto centre = [&](int tile) { return (tile + g.offset) * s + s / 2; };
+    CHECK_FALSE(on_beach(centre(9), (17 + g.offset) * s - 1));
+    for (int x : {(7 + g.offset) * s - 1, (12 + g.offset) * s + 1}) {
+        CHECK_FALSE(on_beach(x, centre(18)));
+        CHECK(on_beach(x, centre(19)));
+        CHECK(on_beach(x, centre(20)));
+        CHECK(on_beach(x, centre(21)));
+    }
+}
+
 TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks") {
     // Littleroot Town is 20x20 and has solved heights and ground classes
     auto g = grid_of(20, 20);

@@ -418,18 +418,32 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     at("water").push_back(translate(cx, h - 0.05f, cz));
                     continue;
                 }
+                // A coastal rock can stand on a beach. Let the sand spread around its
+                // foot even when the rock above it rises steeply (Island Cave).
+                // Sand can also be inferred underneath a high ridge. Only extend it
+                // where this tile or an adjoining dry face reaches the base.
+                bool beach = false;
+                if (t.coastal_base && !t.over_water && !heights.ground_classes.empty()) {
+                    beach = h == *t.coastal_base;
+                    for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
+                        if (beach) break;
+                        auto next = heights.coastal_at(heights_map, x + dx, y + dy);
+                        if (next && !next->wet && ground_of(x + dx, y + dy) == *t.coastal_base) beach = true;
+                    }
+                }
                 // Ground drawn as water (shallow water) isn't a beach for the sea to round.
                 if (surface == Surface::Default) {
                     bool wet = !heights.ground_classes.empty();
-                    for (int q = 0; q < 4 && wet; q++) {
+                    for (int q = 0; q < 4 && (wet || beach); q++) {
                         auto c = heights.ground_class_at(heights_map, 2 * x + q % 2, 2 * y + q / 2);
-                        wet = c && *c >= 0 && heights.ground_classes[static_cast<size_t>(*c)].fill_last;
+                        wet = wet && c && *c >= 0 && heights.ground_classes[static_cast<size_t>(*c)].fill_last;
+                        beach = beach && c && *c >= 0 && game.ground_looks[static_cast<size_t>(*c)].sand > 0;
                     }
                     if (wet) surface = Surface::Edge;
                 }
                 // A blocked beach can use the cliff style too. Require a real
                 // drop across the face before narrowing its shallow water.
-                if (!modelled && t.kind == K::Free && !t.sea_level && !t.over_water) {
+                if (!modelled && t.kind == K::Free && !t.sea_level && !t.over_water && !beach) {
                     for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
                         if (!defined_at(x + dx, y + dy) || !defined_at(x - dx, y - dy)) continue;
                         if (!d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset)))
