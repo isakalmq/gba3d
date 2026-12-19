@@ -41,7 +41,7 @@ struct ObjectModel {
 
 struct ObjectType {
     std::string name, label;
-    enum class Ground { Level, Free, Water };
+    enum class Ground { Level, Free, Water, Shallow };
     Ground ground = Ground::Level;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;

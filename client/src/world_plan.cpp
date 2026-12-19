@@ -275,9 +275,11 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             bool modelled = object || ledges.contains({x, y});
             // Water the player wades through is drawn as water, one surface with the sea
             // beside it; the Shoreline keeps it shallow. What stands in it (a crate, a
-            // rock) stands in the water too, not on an island of its own.
-            const bool shallow = cls == TileClass::Shallow && !ledges.contains({x, y}) &&
-                                 !(object && object->ground == ObjectType::Ground::Free);
+            // rock) stands in the water too, not on an island of its own. An object on
+            // shallow ground (a rock drawn into the shallows) is shallow water under it.
+            const bool shallow = (object && object->ground == ObjectType::Ground::Shallow) ||
+                                 (cls == TileClass::Shallow && !ledges.contains({x, y}) &&
+                                  !(object && object->ground == ObjectType::Ground::Free));
             if (shallow) surface = Surface::Shallow;
             if (terrain) {
                 // blocked ground (rock, a waterfall) and what stands on free ground (trees) is
