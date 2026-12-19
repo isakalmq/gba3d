@@ -8,32 +8,32 @@
  ],
  "patterns": [
   {
-   "type": "cave_entrance.rock",
+   "type": "cave_entrance",
    "primary": "gTileset_General",
    "rows": ["0a7"]
   },
   {
-   "type": "cave_entrance.ash",
+   "type": "cave_entrance",
    "secondary": "gTileset_Fallarbor",
    "rows": ["261"]
   },
   {
-   "type": "cave_entrance.volcanic",
+   "type": "cave_entrance",
    "secondary": "gTileset_Lavaridge",
    "rows": ["25e"]
   },
   {
-   "type": "cave_entrance.volcanic",
+   "type": "cave_entrance",
    "secondary": "gTileset_Fallarbor",
    "rows": ["34f"]
   },
   {
-   "type": "cave_entrance.limestone",
+   "type": "cave_entrance",
    "secondary": "gTileset_Sootopolis",
    "rows": ["221"]
   },
   {
-   "type": "cave_entrance.underwater",
+   "type": "cave_entrance",
    "secondary": "gTileset_Underwater",
    "rows": ["22e"]
   },

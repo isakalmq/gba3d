@@ -68,23 +68,40 @@ std::vector<float> heights_at(const TerrainMesh& m, float x, float z) {
 }  // namespace
 
 TEST_SUITE("data") {
-    TEST_CASE("a recessed entrance keeps the cliff perimeter and opens a level path through the centre") {
+    TEST_CASE("a recess opens into adjoining wall tiles and leaves the upper cliff intact") {
         auto in = input({"###", "###", "..."}, {"333", "222", "222"});
         auto plain = styles();
         plain[0].relief = 0;   // sample the shared edges without lateral displacement
         in.styles = &plain;
+        in.tiles[3].coastal_base = 2;  // dry island wall on the left, ordinary cliff on the right
         auto wall = build_terrain(in);
         in.tiles[4].recess = true;
         auto cut = build_terrain(in);
-        for (auto [x, z] : {std::pair{1.f, 1.5f}, {2.f, 1.5f}, {1.5f, 1.f}}) {
+        for (auto [x, z] : {std::pair{0.5f, 1.5f}, {2.5f, 1.5f}, {1.5f, 1.f}}) {
             auto edge = heights_at(wall, x, z);
             REQUIRE_FALSE(edge.empty());
             CHECK(heights_at(cut, x, z) == edge);
         }
-        for (float z : {1.5f, 2.f}) {
-            auto floor = heights_at(cut, 1.5f, z);
+        // Both copies of the shared edge and the first sample beyond it are level.
+        for (float x : {1.f - 1.f / in.detail, 1.f, 1.5f, 2.f, 2.f + 1.f / in.detail}) {
+            auto floor = heights_at(cut, x, 1.5f);
             REQUIRE_FALSE(floor.empty());
             for (float h : floor) CHECK(h == 2.f);
+        }
+    }
+
+    TEST_CASE("a recess leaves a higher neighbouring wall alone") {
+        auto in = input({"###", "###", "..."}, {"444", "323", "222"});
+        auto plain = styles();
+        plain[0].relief = 0;
+        in.styles = &plain;
+        auto wall = build_terrain(in);
+        in.tiles[4].recess = true;
+        auto cut = build_terrain(in);
+        for (float x : {1.f - 1.f / in.detail, 2.f + 1.f / in.detail}) {
+            auto side = heights_at(wall, x, 1.5f);
+            REQUIRE_FALSE(side.empty());
+            CHECK(heights_at(cut, x, 1.5f) == side);
         }
     }
 

@@ -481,6 +481,15 @@ private:
         return s;
     }
 
+    // A passage can cut a short way into the same wall on either side.
+    // Never lower a separate bank, a ledge at another level or walkable ground.
+    bool beside_recess(int x, int y, int dx) const {
+        const auto& t = in_.at(x, y);
+        const auto& door = in_.at(x + dx, y);
+        return door.recess && t.height == door.height && !t.over_water &&
+               t.coastal_base.value_or(t.height) == t.height && blends(x, y, x + dx, y);
+    }
+
     /// Tile (x, y)'s surface at (u, v). The point's shaping depends on where it is, not on
     /// which tile asks, so neighbours that blend agree on their shared edge.
     Sample surface(int x, int y, float u, float v) const {
@@ -493,11 +502,15 @@ private:
             return id < 0 ? outcrop(px, pz, t) : small_rock(peaks_[id], px, pz, t);
         }
         if (t.kind != Kind::Free) return s;
-        // Keep the cliff's perimeter and upper slope intact. Pull the floor's
-        // sides out behind the opening, leaving a steep return under the brow.
-        if (t.recess && u > 0 && u < 1 && v >= 0.25f && v < 1) {
-            s.pos.x = x + smoothstep(0, 1, u);
-            return s;
+        // Match both copies of each shared edge. Leave the north edge
+        // intact where the rock continues across the top of the passage.
+        constexpr float Reach = 0.18f;
+        if (v > 0 && v < 1) {
+            if (t.recess) {
+                if ((u > 0 || beside_recess(x - 1, y, 1)) && (u < 1 || beside_recess(x + 1, y, -1))) return s;
+            } else if ((u <= Reach && beside_recess(x, y, -1)) || (u >= 1 - Reach && beside_recess(x, y, 1))) {
+                return s;
+            }
         }
         const TerrainStyle& st = style(t);
         float gx, gz;
