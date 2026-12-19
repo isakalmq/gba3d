@@ -38,15 +38,15 @@ float ring(float d, float r, float width) {
 // pixels thick while small; the fourth has a small ring inside, the last is thin and faint.
 // x: the outer ring's radius (tiles), y: its width, z: its strength, w: the inner ring's.
 vec4 picture_ring(int picture) {
-	if (picture == 0) return vec4(0.22, 0.09, 1.0, 0.0);
-	if (picture == 1) return vec4(0.34, 0.08, 1.0, 0.0);
-	if (picture == 2) return vec4(0.42, 0.06, 1.0, 0.0);
-	if (picture == 3) return vec4(0.43, 0.06, 1.0, 0.8);
-	return vec4(0.44, 0.045, 0.55, 0.0);
+	if (picture == 0) return vec4(0.22, 0.065, 1.0, 0.0);
+	if (picture == 1) return vec4(0.34, 0.06, 1.0, 0.0);
+	if (picture == 2) return vec4(0.42, 0.045, 1.0, 0.0);
+	if (picture == 3) return vec4(0.43, 0.045, 1.0, 0.8);
+	return vec4(0.44, 0.035, 0.55, 0.0);
 }
 
 float rings(float d, vec4 r, float inner) {
-	return max(r.z * ring(d, r.x, r.y), inner * ring(d, 0.16, 0.06));
+	return max(r.z * ring(d, r.x, r.y), inner * ring(d, 0.16, 0.045));
 }
 
 void fragment() {
@@ -71,6 +71,6 @@ void fragment() {
 	}
 	m *= mark.y;
 	if (m < 0.03) discard;   // leave the stencil to the ripples under it
-	ALBEDO = vec3(0.86, 0.95, 1.0);
-	ALPHA = 0.45 * m;
+	ALBEDO = vec3(0.78, 0.9, 1.0);
+	ALPHA = 0.25 * m;
 }
