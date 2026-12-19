@@ -40,6 +40,28 @@ const char* Cross = R"({"game_code": "TEST",
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("Island Cave keeps its water corners, dry ridge and walkable entrance separate") {
+        const auto& h = shipped();
+        const auto* m = h.map("ROUTE105");
+        REQUIRE(m);
+        for (auto [x, y] : {std::pair{8, 17}, {10, 17}, {7, 18}, {11, 18}}) {
+            auto corner = h.coastal_at("ROUTE105", x, y);
+            REQUIRE(corner);
+            CHECK(corner->wet);
+            CHECK(corner->base == m->at(7, 17));
+        }
+        for (int x = 8; x <= 10; ++x) {
+            auto ridge = h.coastal_at("ROUTE105", x, 18);
+            REQUIRE(ridge);
+            CHECK_FALSE(ridge->wet);
+            CHECK(m->at(x, 18) > ridge->base);
+        }
+        CHECK_FALSE(h.coastal_at("ROUTE105", 9, 20));  // entrance
+        CHECK_FALSE(h.coastal_at("ROUTE105", 9, 21));  // sand
+        CHECK_FALSE(h.coastal_at("ROUTE105", 7, 17));  // open sea
+        CHECK_FALSE(h.coastal_at("ROUTE105", 5, 15));  // isolated boulder
+    }
+
     TEST_CASE("heights are read across each connection") {
         Heights h = Heights::parse(Cross);
         CHECK(h.at("MID", 0, 0) == 0);

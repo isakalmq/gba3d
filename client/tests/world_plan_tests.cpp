@@ -124,6 +124,29 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK_FALSE(gba3d::plan_world(grid_of(21, 20), bpee(), "LITTLEROOT_TOWN").terrain);
 }
 
+TEST_CASE("Island Cave draws water below its blocked corner and leaves the beach dry") {
+    const auto* map = bpee().heights.map("ROUTE105");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    auto cell = [&](int x, int y) { return static_cast<size_t>(y + g.offset) * g.width + x + g.offset; };
+    g.blocks[cell(8, 17)] = 0x172 | (1 << gen3::GridCollisionShift);
+    g.blocks[cell(8, 18)] = 0x341 | (1 << gen3::GridCollisionShift);
+    g.behaviors[cell(8, 17)] = static_cast<uint8_t>(bpee().data.behavior("MB_OCEAN_WATER"));
+    auto p = gba3d::plan_world(g, bpee(), "ROUTE105");
+    const auto& in = p.terrain_input;
+    const auto& corner = in.at(8 - in.x0, 17 - in.y0);
+    CHECK(corner.kind == TerrainTile::Kind::Free);
+    CHECK(corner.over_water);
+    REQUIRE(corner.coastal_base);
+    CHECK(*corner.coastal_base < corner.height);
+    const auto& shoulder = in.at(8 - in.x0, 18 - in.y0);
+    CHECK(shoulder.coastal_base == corner.coastal_base);
+    CHECK_FALSE(shoulder.over_water);
+    CHECK_FALSE(in.at(9 - in.x0, 21 - in.y0).coastal_base);
+    REQUIRE(count(p, "water") == 1);
+    CHECK(p.batch("water")->xf.front().origin[1] == doctest::Approx(*corner.coastal_base - 0.05f));
+}
+
 TEST_CASE("a plan after a metatile change takes over what the change didn't touch") {
     auto g = grid_of(20, 20);
     WorldPlan first = gba3d::plan_world(g, bpee(), "LITTLEROOT_TOWN");

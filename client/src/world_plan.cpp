@@ -387,7 +387,17 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 TerrainTile& t = terrain_tile(x, y);
                 t.style = heights.style_at(heights_map, x, y).value_or(0);
                 int rock = modelled ? 0 : heights.rock_at(heights_map, x, y);
-                if (rock & emerald::RockInSea) {
+                auto coast =
+                    blocked && !modelled && !shallow && !watered ? heights.coastal_at(heights_map, x, y) : std::nullopt;
+                if (coast) {
+                    t.kind = K::Free;
+                    t.coastal_base = coast->base * HalfStep;
+                    t.over_water = coast->wet;
+                    if (coast->wet) {
+                        surface = Surface::Outcrop;
+                        at("water").push_back(translate(cx, *t.coastal_base - 0.05f, cz));
+                    }
+                } else if (rock & emerald::RockInSea) {
                     surface = Surface::Outcrop;
                     // Walkable plateaus stay at the solved elevation.
                     t.kind = blocked ? K::Free : K::Flat;
@@ -419,7 +429,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 }
                 // A blocked beach can use the cliff style too. Require a real
                 // drop across the face before narrowing its shallow water.
-                if (!modelled && t.kind == K::Free && !t.sea_level) {
+                if (!modelled && t.kind == K::Free && !t.sea_level && !t.over_water) {
                     for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
                         if (!defined_at(x + dx, y + dy) || !defined_at(x - dx, y - dy)) continue;
                         if (!d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset)))

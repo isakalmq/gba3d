@@ -158,6 +158,19 @@ def rock_rows(grid, water):
     return {"rock_rows": rows({t: 16 | cut for t, cut in grid.formation.cuts.items()}), "rock_water_rows": rows(water)}
 
 
+def coastal_rows(maps, m, result, pieces):
+    # Zero is ordinary terrain. Each base height has a dry and a wet variant.
+    cells = {}
+    for t, base, wet in P.coastal_rocks(maps, m, result, pieces):
+        code = 1 + 2 * base + wet
+        if not 0 < code < len(DIGITS):
+            raise ValueError(f"{m.name}: coastal base outside digit range")
+        cells[t] = DIGITS[code]
+    if not cells:
+        return {}
+    return {"coastal_rows": ["".join(cells.get((x, y), "0") for x in range(m.width)) for y in range(m.height)]}
+
+
 def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str]:
     """Each tile's terrain style, as a digit indexing the file's "styles"."""
     import rom as R
@@ -268,6 +281,7 @@ def export(
     have = set(maps.list())
     names = sorted(n for n in have if headers[n]["map_type"] in OUTDOOR and (only is None or n in only))
     table = H.RoleTable(roles)
+    coastal = P.parse_ids(table.raw.get("coastal_rocks", {}))
     style_table = ST.StyleTable(styles)
     style_index = {n: i for i, n in enumerate(style_table.names)}
     ground_table = GR.GroundTable(grounds)
@@ -317,6 +331,7 @@ def export(
                 "rows": rows(r),
                 "style_rows": style_rows(maps, statics[names[g]], style_table, style_index),
                 **rock_rows(r.grid, water[local[g]]),
+                **coastal_rows(maps, statics[names[g]], r, coastal),
                 "ground_colors": ["#%02x%02x%02x" % c for c in pal],
                 "ground_rows": [
                     "".join(DIGITS[index[c]] for c in ground[y * r.grid.w : (y + 1) * r.grid.w])

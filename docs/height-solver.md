@@ -322,6 +322,13 @@ no Godot in it) each time the view rebuilds the map:
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
   its rock, and a mountain of many blocked tiles becomes one hill.
+- coastal rock keeps the shared cliff surface across wet and dry tiles. The exporter
+  groups adjacent blocked pieces listed in `coastal_rocks`, skipping isolated sea
+  formations. Where both wet and dry pieces occur and the adjacent open water agrees
+  on a level, `coastal_rows` stores `1 + 2 * level + wet` in local half-steps
+  (zero means no coastal layer). The view draws water under the wet corners, which
+  taper below the waterline. On dry tiles, stone blends into the quarter-tile ground
+  near the base. This keeps sand at the foot of Island Cave and off its ridge.
 - the export marks sea rock in `rock_rows` with flag 16 and edges between
   distinct formations with north/east/south/west flags 1/2/4/8. The paired
   `rock_water_rows` give the water plane in each map's local half-steps. The

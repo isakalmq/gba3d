@@ -41,6 +41,8 @@ struct TerrainTile {
     /// The sides (bits of RockBits: 1 north, 2 east, 4 south, 8 west) where it meets another
     /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
     uint8_t rock_edges = 0;
+    std::optional<float> coastal_base = std::nullopt;
+    bool over_water = false;
     bool operator==(const TerrainTile&) const = default;
 };
 

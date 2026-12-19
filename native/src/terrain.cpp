@@ -76,11 +76,16 @@ public:
         for (int cy = 0; cy <= in.height; cy++)
             for (int cx = 0; cx <= in.width; cx++) {
                 float h = -1e9f;
+                std::optional<float> wet_base;
                 for (int dy = -1; dy <= 0; dy++)
                     for (int dx = -1; dx <= 0; dx++) {
                         const auto& t = in.at(cx + dx, cy + dy);
-                        if (t.kind != Kind::None) h = std::max(h, t.height);
+                        // A wet corner rises toward the solid ridge. Its exposed edges
+                        // meet the seabed instead of extending the ridge over the water.
+                        if (t.over_water) wet_base = t.coastal_base;
+                        else if (t.kind != Kind::None) h = std::max(h, t.height);
                     }
+                if (wet_base && h <= *wet_base) h = *wet_base - in.water_depth * 0.35f;
                 corners_[static_cast<size_t>(cy) * static_cast<size_t>(in.width + 1) + static_cast<size_t>(cx)] =
                     h < -1e8f ? 0 : h;
             }
@@ -268,7 +273,7 @@ private:
     bool needs_detail(int x, int y) const {
         const auto& t = in_.at(x, y);
         if (t.kind != Kind::Free) return false;
-        if (t.sea_level) return true;
+        if (t.sea_level || t.coastal_base) return true;
         float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
         if (std::max({a, b, c, d}) - std::min({a, b, c, d}) > 1e-4f) return true;
         const int nx[] = {0, 1, 0, -1}, ny[] = {-1, 0, 1, 0};
@@ -598,6 +603,12 @@ private:
             float plane = smoothstep(0.35f, 1, normal.y);
             return stone(st, s, crown * (0.66f + 0.34f * plane));
         }
+        if (t.coastal_base) {
+            float above = s.pos.y - *t.coastal_base;
+            Colour rock = stone(style(t), s, smoothstep(0.f, 1.f, above));
+            if (t.over_water) return rock;
+            return mix(ground_colour(s.pos.x, s.pos.z, t.top), rock, smoothstep(0.f, 0.18f, above));
+        }
         if (t.kind == Kind::Flat) return ground_colour(s.pos.x, s.pos.z, t.top);
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
@@ -705,7 +716,8 @@ private:
                     triangle(b, d, c);
                 }
             }
-        if (auto water = in_.at(x, y).sea_level) trace_waterline(first_index, *water);
+        const auto& tile = in_.at(x, y);
+        if (auto water = tile.over_water ? tile.coastal_base : tile.sea_level) trace_waterline(first_index, *water);
         surface_tiles_.push_back({x, y, first, n, std::move(samples)});
     }
     float py(uint32_t i) const { return out_.positions[i * 3 + 1]; }

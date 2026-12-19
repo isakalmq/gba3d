@@ -68,6 +68,29 @@ std::vector<float> heights_at(const TerrainMesh& m, float x, float z) {
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("a coastal cliff rises out of water and exposes stone above the beach") {
+        auto in = input({"~###."}, {"22322"});
+        in.ground.assign(20, Colour{1, 1, 0});
+        for (int x = 1; x <= 3; ++x) in.tiles[x].coastal_base = 2;
+        in.tiles[1].over_water = true;
+        auto mesh = build_terrain(in);
+        CHECK_FALSE(mesh.waterlines.empty());
+        bool crown = false, beach = false;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, y, z] = at(mesh, i);
+            if (x > 2 && x < 3 && y > 2.9f) {
+                CHECK(mesh.colours[3 * i + 2] > 0.3f);
+                crown = true;
+            }
+            if (x >= 4 && y == 2) {
+                CHECK(mesh.colours[3 * i + 2] == 0);
+                beach = true;
+            }
+        }
+        CHECK(crown);
+        CHECK(beach);
+    }
+
     TEST_CASE("flat ground is level quads facing up") {
         auto m = build_terrain(input({"...", "..."}, {"222", "222"}));
         CHECK(m.vertex_count() == 6 * 4);

@@ -220,3 +220,33 @@ def water_levels(results, edges, shifts):
             i, x, y = t
             levels[i][x, y] = water - offsets[t]
     return levels
+
+
+def coastal_rocks(maps, m, result, pieces):
+    """Blocked rock spanning sea and land. Keep the land solver's face heights.
+    Measure the base from open water, never from a raised water-behaviour tile.
+    """
+    tileset = tileset_of(maps, m)
+    wet = sea(maps, m)
+    cells = set()
+    for y in range(m.height):
+        for x in range(m.width):
+            mid = m.metatile(x, y)
+            if m.collision(x, y) and mid in pieces.get(tileset(mid), ()) and (x, y) not in result.grid.formation.cuts:
+                cells.add((x, y))
+
+    def adjacent(t):
+        x, y = t
+        for dx, dy in SIDES.values():
+            if 0 <= x + dx < m.width and 0 <= y + dy < m.height:
+                yield x + dx, y + dy
+
+    for group in components(cells, adjacent):
+        shore = [t for t in group if wet(*t)]
+        if not shore or len(shore) == len(group):
+            continue
+        levels = {result.height(*n) for t in shore for n in adjacent(t) if not m.collision(*n) and wet(*n)}
+        if len(levels) == 1:
+            base = levels.pop()
+            for t in group:
+                yield t, base, wet(*t)
