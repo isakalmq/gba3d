@@ -723,7 +723,9 @@ WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>&
         for (int i = 0; i < n->get_child_count(); i++) todo.push_back(n->get_child(i));
         if (auto* g = Object::cast_to<GeometryInstance3D>(n); g && g != p.shadow) {
             g->set_layer_mask(g->get_layer_mask() | People);
-            p.visuals.push_back(g);
+            auto* mi = Object::cast_to<MeshInstance3D>(n);
+            for (int i = 0; mi && mi->get_mesh().is_valid() && i < mi->get_mesh()->get_surface_count(); i++)
+                if (Ref<ShaderMaterial> m = mi->get_active_material(i); m.is_valid()) p.paints.push_back(m);
         }
     }
     p.label = memnew(Label3D);
@@ -877,7 +879,7 @@ void WorldView3D::_process(double delta) {
         float lift = afloat ? 0.f : ReflectionLift;
         if (p.lift < 0) p.lift = lift;
         else p.lift += (lift - p.lift) * static_cast<float>(1.0 - std::exp(-10.0 * delta));
-        for (auto* g : p.visuals) g->set_instance_shader_parameter("reflection_lift", p.lift);
+        for (auto& m : p.paints) m->set_shader_parameter("reflection_lift", p.lift);
         if (p.model) {
             p.model->update_from(t, frame, delta);
             if (t.is_player) player_animation_ = p.model->current_animation();

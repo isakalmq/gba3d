@@ -490,7 +490,7 @@ no one is mirrored. Water at another level than the mirror's shows no reflection
 The GBA draws a person's reflection whole on the tile below them, but at the camera's pitch a
 true mirror shows only the top of the head of someone standing a tile north of the water. So
 people on land stand `ReflectionLift` (1.5) higher in the reflection's pass: the paint shader
-(`assets/lighting/paint.gdshaderinc`) lifts them by the instance uniform `reflection_lift`
+(`assets/lighting/paint.gdshaderinc`) lifts them by `reflection_lift`, set on their own materials,
 when the camera sees layer 20 (`ReflectionPass`, on no node) but not the view's sun (layer 18;
 the shadow passes see every layer). Someone on the water (the player surfing) isn't lifted,
 so their reflection stays under them; the lift eases as they jump on or off.

@@ -97,8 +97,9 @@ private:
         godot::Label3D* label = nullptr;
         std::optional<CharacterLook> look;
         std::string mount;
-        /// What the reflection's camera draws of them, and how much higher (ReflectionLift).
-        std::vector<godot::GeometryInstance3D*> visuals;
+        /// Their models' painted materials (WorldLighting::paint, their own but for the bike's),
+        /// and how much higher they stand in the reflection's pass (ReflectionLift).
+        std::vector<godot::Ref<godot::ShaderMaterial>> paints;
         float lift = -1;
     };
 
