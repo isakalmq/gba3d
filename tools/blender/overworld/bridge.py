@@ -109,7 +109,7 @@ def planks(edges, low=False):
     return mesh
 
 
-def foam_ring(cx, cy, radius, dashes=7, width=0.06, turn=0.0):
+def foam_ring(cx, cy, radius, dashes, width, turn=0.0):
     """Dashes of foam round a post at the water's surface (z = 0), thinning outwards."""
     verts, faces = [], []
     steps = 4
@@ -135,9 +135,8 @@ def ripples(edges):
         if edge in edges:
             cy = s * (0.5 - POST_IN)
             parts.append(kit.cylinder("weed", POST_R + 0.012, 0.14, (POST_X, cy, 0.03), weed, segments=SEGMENTS))
-            # a ring of foam at the post, and a fainter one spreading out from it
-            parts.append(foam_ring(POST_X, cy, POST_R + 0.02))
-            parts.append(foam_ring(POST_X, cy, POST_R + 0.11, dashes=9, width=0.035, turn=0.3))
+            # a thin, broken ring of foam at the post
+            parts.append(foam_ring(POST_X, cy, POST_R + 0.02, dashes=5, width=0.035))
     mesh = kit.join(parts, "ripples_" + edges)
     kit.apply_transforms(mesh)
     return mesh
