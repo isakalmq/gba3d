@@ -145,7 +145,10 @@ instead of the six pieces: laid across the bridge's run (the longer of its row a
 through the tile; north to south on a tie), and picked by the edges where the bridge stops,
 so the sides get side boards, nails and posts and the ends a side board and no post.
 `waterline` (`ripples`) lays the same tile's weed and foam at the surface of the water under
-it, wherever that lies. To give another bridge or dock this look, map its metatiles to
+it, wherever that lies. A bridge whose deck is less than `low_clearance` tiles over its water
+(the pond bridge, at the land's level) gets `across_low` (`planks_low`) instead: no posts and
+no ripples. The bridge's sides stand a little in from its tiles' edges, so people on its
+outside rows stand near the edge, as the GBA draws them (feet near the bottom of the tile). To give another bridge or dock this look, map its metatiles to
 `bridge` with a one-cell pattern (walkable tiles need a pattern: `tiles` only names blocked
 ones). A bridge that should look different (rope rails, Fortree's) would be a
 `bridge.<name>` type with its own kit.

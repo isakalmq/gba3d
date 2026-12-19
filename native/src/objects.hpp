@@ -43,6 +43,11 @@ struct ObjectModel {
     /// With `across`, on a bridge: the same tile's mesh (`waterline_<edges>`) laid at the
     /// surface of the water under it (where its posts meet the water). Empty: none.
     std::string waterline;
+    /// With `across`, on a bridge whose deck stands less than `low_clearance` tiles over the
+    /// water under it (a bridge over a pond, at the land's level): `across_low` instead, and
+    /// no waterline mesh. Empty: `across` whatever the height.
+    std::string across_low;
+    float low_clearance = 0;
     bool random_turn = false;             // turned at random (round things); else facing south
 
     std::pair<int, int> ground(int width, int height) const;

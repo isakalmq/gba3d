@@ -250,10 +250,13 @@ TEST_CASE("a bridge's planks turn to lie across a bridge running north to south"
         CHECK(b->xf.size() == n);
         for (const Xform& x : b->xf) CHECK(std::abs(x.basis[0][0]) == doctest::Approx(0).epsilon(1e-6));
     };
-    turned("planks_n", 4);
-    turned("planks_s", 4);
-    turned("planks_ne", 1);
-    turned("planks_nw", 1);
-    turned("planks_es", 1);
-    turned("planks_sw", 1);
+    // and at the pond's own level, low over it: the tiles without posts, and no ripples
+    turned("planks_low_n", 4);
+    turned("planks_low_s", 4);
+    turned("planks_low_ne", 1);
+    turned("planks_low_nw", 1);
+    turned("planks_low_es", 1);
+    turned("planks_low_sw", 1);
+    CHECK(count(p, "overworld/bridge#planks_n") == 0);
+    CHECK(count(p, "overworld/bridge#ripples_n") == 0);
 }

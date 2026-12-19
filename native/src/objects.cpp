@@ -42,6 +42,10 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
     out.waterline = m.value("waterline", "");
     if (!out.waterline.empty() && out.across.empty())
         throw std::runtime_error("object type " + type + ": a waterline mesh goes with an across mesh");
+    out.across_low = m.value("across_low", "");
+    out.low_clearance = m.value("low_clearance", 0.f);
+    if (!out.across_low.empty() && out.across.empty())
+        throw std::runtime_error("object type " + type + ": a low across mesh goes with an across mesh");
     return out;
 }
 
