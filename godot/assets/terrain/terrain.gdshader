@@ -1,7 +1,8 @@
 // The terrain mesh (native/src/terrain.cpp): vertex colours from the styles' palettes, and
 // each style's fine detail drawn here, per pixel, from the world position.
 // UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth),
-// UV.y its detail (rib projection for strata); UV2.x its bands, UV2.y the height within the tile for strata or crevice depth otherwise.
+// UV.y its detail (rib projection for strata); UV2.x the band count for strata or exposed stone
+// coverage otherwise, UV2.y the height within strata or the crevice depth.
 shader_type spatial;
 
 varying vec3 world_pos;
@@ -17,6 +18,19 @@ void vertex() {
 #include "res://assets/terrain/ground.gdshaderinc"
 #include "res://assets/lighting/sun.gdshaderinc"
 
+// Broken seams in the stone follow one oblique grain across the floor,
+// boulders and vertical faces. A finer layer picks out scattered chips.
+float stone_grain(vec3 p) {
+	vec3 q = vec3(p.x + 0.62 * p.z, p.y, p.z - 0.62 * p.x);
+	float bed = vnoise(q * vec3(1.1, 1.6, 1.8));
+	float grain = vnoise(q * vec3(3.2, 4.1, 6.5));
+	float chip = vnoise(q * 9.0);
+	float seam = 0.52 * bed + 0.36 * grain + 0.12 * chip;
+	float shade = 1.0 - smoothstep(0.34, 0.41, seam);
+	float fleck = smoothstep(0.66, 0.77, grain * 0.65 + chip * 0.35);
+	return 1.0 + 0.039 * (bed - 0.5) - 0.032 * shade + 0.036 * fleck + 0.026 * (chip - 0.5);
+}
+
 void fragment() {
 	vec3 p = world_pos + world_offset;
 	float shape = attrs.x;
@@ -24,9 +38,22 @@ void fragment() {
 	float rock = smoothstep(0.03, 0.18, steep);   // as terrain.cpp colours it
 	vec3 base = COLOR.rgb;
 	float k = 1.0;
-	if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
+	bool strata = shape > 0.5 && shape < 1.5;
+	if (!strata && attrs.z > 0.0) {
+		// Cool the sunlit stone slightly. The lawn can meet it at the
+		// foot, where it must use its own colour under the grass detail.
+		// Catch a narrow highlight along the sun-facing bevels.
+		float facing = dot(normalize(world_normal), normalize(vec3(0.38, 0.81, 0.44)));
+		float glint = smoothstep(0.89, 0.98, facing);
+		vec3 stone = base * vec3(0.96, 0.967, 1.095) * stone_grain(p);
+		stone += vec3(0.048, 0.045, 0.031) * glint;
+		if (attrs.z < 1.0) {
+			base = ground_detail(texture(ground_colours, ground_uv(world_pos)).rgb, world_pos, NORMAL, mat3(VIEW_MATRIX));
+		}
+		base = mix(base, stone, attrs.z);
+	} else if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
 		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
-	} else if (shape > 0.5 && shape < 1.5) {
+	} else if (strata) {
 		// Three dark beds between four light ones. The half-period and
 		// quarter-period offset leave a full light band at both ends.
 		float phase = attrs.w * (attrs.z + 0.5) + 0.25;

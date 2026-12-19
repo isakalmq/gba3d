@@ -17,6 +17,7 @@
     "gTileset_Lavaridge": {"default": "volcanic"}
   },
   "maps": {
-    "ROUTE115": {"metatiles": {"0x208": "ash"}}
+    "ROUTE114": {"metatiles": {"0x208": "ash"}},
+    "ROUTE115": {"metatiles": {"0x0E8": "ash", "0x208": "ash"}}
   }
 }

@@ -21,7 +21,8 @@ The file holds:
                or one per quarter (null: not known). "covered" means something stands on
                the ground there; like a blocked tile or a cliff, its ground is the ground
                around it (resolve()).
-  "maps":      {map: {metatile: class or quarters}}: map-specific overrides of the tileset entries.
+  "maps":      {map: {metatile: class or quarters}}: map-specific overrides, including the stone
+               on isolated cliffs. Keys can group ids and ranges as in styles.py.
 
 Seeding only looks at walkable metatiles of outdoor maps, and only at what's drawn under
 people (a "covered" metatile's two layers, else its lower one: what's drawn over them, like
@@ -70,8 +71,15 @@ class GroundTable:
         }
 
         def metatiles(key: str) -> dict[str, dict[int, list[str | None]]]:
+            from styles import parse_ranges
+
             return {
-                name: {int(k, 16): (v if isinstance(v, list) else [v] * QUARTERS) for k, v in entries.items()}
+                name: {
+                    mid: (v if isinstance(v, list) else [v] * QUARTERS)
+                    for k, v in entries.items()
+                    for lo, hi in parse_ranges(k)
+                    for mid in range(lo, hi + 1)
+                }
                 for name, entries in d.get(key, {}).items()
             }
 
@@ -180,18 +188,22 @@ def layered_grounds(table, maps, m, result, tops):
             role = grid.roles[grid.at(x, y)] or ""
             mid = m.metatile(x, y)
             own = table.of_metatile(tileset(mid), mid, m.name)
+            override = table.maps.get(m.name, {}).get(mid)
             for q, sides in enumerate(("nw", "ne", "sw", "se")):
                 i = (2 * y + q // 2) * 2 * m.width + 2 * x + q % 2
+                # A map can specify the stone of a dry bank or an isolated
+                # cliff. Water formations and beach edges keep their own material.
+                stone = override[q] if override and override[q] not in (None, COVERED) else "rock"
                 if (x, y) in grid.formation.cuts:
                     classes[i] = "rock"
                 elif (x, y) in coast:
                     _, wet, edges = coast[x, y]
-                    classes[i] = "sand" if not wet and edges.intersection(sides) else "rock"
+                    classes[i] = "rock" if wet else "sand" if edges.intersection(sides) else stone
                 elif classes[i] == NONE:
                     # An isolated ridge can have no walkable seed at its level.
                     # Use its own artwork before falling back to the tile colour.
                     if role.startswith(ST.CLIFF_ROLES):
-                        classes[i] = "rock"
+                        classes[i] = stone
                     elif own and own[q] and own[q] != COVERED:
                         classes[i] = own[q]
     return known, classes, coast

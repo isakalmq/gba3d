@@ -428,6 +428,32 @@ TEST_SUITE("data") {
             CHECK(highest(dry, x, z) == doctest::Approx(1 + highest(wet, x, z)));
         CHECK(highest(dry, 1, 1) == 1);
         CHECK(highest(dry, 1, 2) == 1);
+
+        // A stone shelf should carry the grain right through the boulder's
+        // footprint, including the flat triangles outside the peak.
+        for (auto& tile : land.tiles) tile.stone_ground = true;
+        auto shelf = build_terrain(land);
+        for (auto i : shelf.indices) CHECK(shelf.attributes[4 * i + 2] == 1);
+        CHECK(highest(shelf, 2, 2) == doctest::Approx(highest(dry, 2, 2)));
+    }
+
+    TEST_CASE("exposed stone runs from the shelf down the cliff and stops above the grass") {
+        auto in = input({"...", "###", "..."}, {"111", "000", "000"});
+        for (int x = 0; x < 3; ++x) in.tiles[x].stone_ground = true;
+        in.tiles[3].coastal_base = 0; // the bank continues inland where a lake ends
+        auto mesh = build_terrain(in);
+        bool face = false;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            float height = mesh.positions[3 * i + 1];
+            float stone = mesh.attributes[4 * i + 2];
+            if (height >= 0.1f) CHECK(stone == 1);
+            if (height <= 0.f) CHECK(stone == 0);
+            if (height > 0.2f && height < 0.8f) {
+                face = true;
+                CHECK(mesh.colours[3 * i] > styles()[0].face.r);
+            }
+        }
+        CHECK(face);
     }
 
     TEST_CASE("a long sea ridge has distinct peaks and slopes that survive a change of map origin") {

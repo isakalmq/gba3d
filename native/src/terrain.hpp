@@ -45,6 +45,7 @@ struct TerrainTile {
     bool over_water = false;
     bool stone_to_base = false;   // exposed stone meets the water directly
     bool land_boulder = false;   // a closed 2x2 peak rooted in dry ground
+    bool stone_ground = false;  // exposed rock continues across level ground
     bool operator==(const TerrainTile&) const = default;
 };
 
@@ -82,7 +83,7 @@ struct TerrainMesh {
     std::vector<float> positions, normals, colours;   // 3 floats per vertex
     /// 4 floats per vertex, for a shader that draws the rock's fine detail: the style's
     /// shape (TerrainStyle::Shape as a number; -1 for ground), its detail (rib projection for strata),
-    /// its bands, and
+    /// its bands for strata or exposed stone coverage otherwise, and
     /// the height within a strata face or the depth of a crevice for other styles (0..1).
     std::vector<float> attributes;
     std::vector<uint32_t> indices;                      // triangles, clockwise seen from the front (Godot's way)

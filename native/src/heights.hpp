@@ -52,6 +52,7 @@ struct GroundClass {
 struct GroundLook {
     float lawn = 0, sand = 0;
     std::optional<Colour> colour;
+    bool stone = false;  // continuous exposed rock on the ground and its cliffs
 };
 
 /// Parse ground_looks.json's text into one look per class of `classes` (by name; a class it

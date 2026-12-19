@@ -296,7 +296,10 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
   the ground around them (`grounds.resolve`): in rings outward from the known quarters,
   each the commonest class among its neighbours at the same solved elevation.
   The same restriction applies when the view fills its border and carries land onto
-  shoreline water. Isolated cliff faces without a ground sample use stone. Water (`fill_last`) only fills what land
+  shoreline water. The `maps` section can override a tileset entry by metatile id
+  or range, using the same range syntax as terrain styles. Dry stone banks and
+  isolated cliff faces with no same-level sample use the map override if
+  supplied, otherwise plain rock. Water (`fill_last`) only fills what land
   can't reach, so a tree by a pond stands on the grass behind it.
 
 The export writes each map's resolved classes in `ground_class_rows` (a digit per
@@ -363,7 +366,12 @@ the classes get real looks. Models that stand in the ground draw their ground su
 the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
 `assets/terrain/ground.gdshader`: it reads the same colours from a texture of one texel
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
-broad facets to all stone on land and at sea. Each layered cliff tile has
+broad facets to stone on land and at sea. Where all four quarters have the
+`stone` look, a continuous grain in world coordinates crosses walkable ground,
+blocked tiles and boulders. It also follows a cliff down to its foot, where
+the lower ground resumes. This keeps grass detail off the lip above it.
+
+Each layered cliff tile has
 three horizontal dark bands between four light ones. The mesh supplies the
 height within that face and pushes ribs outward across the bands. On straight walls,
 flat fronts meet flat recesses through angled sides with sharp edges. Most ribs
