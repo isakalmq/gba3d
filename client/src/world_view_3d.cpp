@@ -540,7 +540,16 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
     // objects (objects.hpp: trees, signs, buildings, ...), and which one stands on each tile
     const ObjectMap& objects = ObjectMap::of(d);
     const Tiles& tiles = Tiles::of(d);
-    const auto placed = objects.find(grid, map_name, Margin);
+    auto placed = objects.find(grid, map_name, Margin);
+    // Some boulder metatiles also form offshore outcrops. Leave those to the terrain.
+    std::erase_if(placed, [&](const ObjectInstance& o) {
+        const auto* type = objects.type(o.type);
+        if (!type || type->ground != ObjectType::Ground::Land) return false;
+        for (int dy = 0; dy < o.height; ++dy)
+            for (int dx = 0; dx < o.width; ++dx)
+                if (heights.rock_at(heights_map_, o.x + dx, o.y + dy) & emerald::RockInSea) return true;
+        return false;
+    });
     std::map<std::pair<int, int>, const ObjectInstance*> object_on;
     for (const auto& o : placed)
         for (int j = 0; j < o.height; j++)

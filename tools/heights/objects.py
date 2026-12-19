@@ -53,7 +53,8 @@ class ObjectTable:
                         ts = p.get("primary") if mid < R.METATILES_IN_PRIMARY else p.get("secondary")
                         if not ts:
                             raise ValueError(f'pattern {p["type"]}: name the tileset of {mid:#05x}')
-                        self.parts.setdefault(ts, {}).setdefault(mid, p["type"])
+                        if self.types[p["type"]].get("fragments") != "terrain":
+                            self.parts.setdefault(ts, {}).setdefault(mid, p["type"])
         for ts, t in self.tiles.items():
             for mid, c in t.items():
                 self._known(c, f"{ts} {mid:#05x}")

@@ -1127,6 +1127,38 @@ TEST_CASE("objects: all eight gyms line up with their door warps and gym sign ev
     }
 }
 
+TEST_CASE("objects: four land boulder corners place one prop at the map footprint") {
+    RomImage rom = rom_image();
+    const auto& d = bpee();
+    GridReader reader(d);
+    const auto& objects = ObjectMap::of(d);
+    struct Boulder { int map, x, y; const char* type; };
+    for (auto [map, x, y, type] : {
+             Boulder{26, 11, 45, "boulder"},           // Route 111 desert
+             Boulder{27, 25, 8, "boulder.volcanic"},  // Route 112
+             Boulder{29, 22, 38, "boulder.olive"},    // Route 114 grass
+             Boulder{30, 29, 40, "boulder.olive"},    // Route 115 cliff plateau
+             Boulder{35, 3, 50, "boulder"},           // Route 120 grass
+         }) {
+        CAPTURE(map);
+        auto grid = reader.load(rom, 0, map);
+        REQUIRE(grid);
+        auto found = objects.find(*grid, d.maps.at({0, map}));
+        if (map == 30) {
+            // The one-tile rock beside the Route 115 sign is drawn by the terrain.
+            CHECK(std::none_of(found.begin(), found.end(), [](const auto& o) { return o.covers(28, 38); }));
+        }
+        int covering = 0;
+        for (const auto& o : found) {
+            if (!o.covers(x, y)) continue;
+            ++covering;
+            CHECK(o.type == type);
+            CHECK((o.x == x && o.y == y && o.width == 2 && o.height == 2 && !o.fragment));
+        }
+        CHECK(covering == 1);
+    }
+}
+
 TEST_CASE("sea rock footprints stay level including those crossing a map connection") {
     RomImage rom = rom_image();
     const auto& d = bpee();
