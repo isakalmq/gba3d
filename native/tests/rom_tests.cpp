@@ -1219,7 +1219,10 @@ TEST_SUITE("rom") {
         const auto& d = bpee();
         GridReader reader(d);
         const auto& objects = Game::of(d).objects;
-        struct Boulder { int map, x, y; const char* type; };
+        struct Boulder {
+            int map, x, y;
+            const char* type;
+        };
         for (auto [map, x, y, type] : {
                  Boulder{26, 11, 45, "boulder"},           // Route 111 desert
                  Boulder{27, 25, 8, "boulder.volcanic"},  // Route 112
