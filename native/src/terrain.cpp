@@ -322,7 +322,19 @@ private:
             *gx = lerp(b - a, d - c, pv) * du;
             *gz = lerp(c - a, d - b, pu) * dv;
         }
-        return lerp(lerp(a, b, pu), lerp(c, d, pu), pv);
+        float h = lerp(lerp(a, b, pu), lerp(c, d, pu), pv);
+        // The eased rock profile flattens near a dry corner. Let submerged
+        // corners pull the foot under water at least linearly, so the last
+        // strip of the wet tile cannot form a stone shelf beside the beach.
+        if (t.over_water && t.coastal_base) {
+            auto depth = [&](float height) { return std::max(0.f, *t.coastal_base - height); };
+            auto submerged = [&](float sx, float sy) {
+                return lerp(lerp(depth(a), depth(b), sx), lerp(depth(c), depth(d), sx), sy);
+            };
+            // Keep the rock relief driven by the original slope above.
+            h -= std::max(0.f, submerged(u, v) - submerged(pu, pv));
+        }
+        return h;
     }
 
     /// Curvature follows the visible surface. At a shared edge floor() can

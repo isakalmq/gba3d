@@ -151,6 +151,19 @@ TEST_CASE("Island Cave's beach continues along both rock faces up to the water c
                 g.behaviors[i] = static_cast<uint8_t>(bpee().data.behavior(y == 21 ? "MB_SAND" : "MB_NORMAL"));
         }
     auto p = gba3d::plan_world(g, bpee(), "ROUTE105");
+    // Check inside the wet corners, one mesh step back from the beach.
+    // The outer edges alone miss a thin shelf of stone above the water.
+    for (float edge : {7.f, 12.f}) {
+        const auto& xyz = p.terrain_mesh->positions;
+        bool sampled = false;
+        for (size_t i = 0; i < xyz.size(); i += 3) {
+            float inset = std::abs(xyz[i] - edge);
+            if (inset < 0.1f || inset > 0.24f || xyz[i + 2] < 18.75f || xyz[i + 2] > 18.95f) continue;
+            CHECK(xyz[i + 1] < 0);
+            sampled = true;
+        }
+        CHECK(sampled);
+    }
     // Both sides of the entrance meet the beach with the same colour and sand coverage.
     const auto& in = p.terrain_input;
     for (int x : {7, 8, 10, 11})
