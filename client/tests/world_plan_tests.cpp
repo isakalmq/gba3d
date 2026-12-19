@@ -165,3 +165,71 @@ TEST_CASE("contact shade is darkest under an object and fades out over its reach
     CHECK(at(2.5f, 2) < at(2, 2));
     CHECK(at(3.5f, 2) == 0);
 }
+
+TEST_CASE("a dock is water under a deck of planks, people stand on it and the sea lies below") {
+    // a sea (elevation 1) with a dock three tiles long (Route 104's planks, Rustboro 0x26d, at
+    // elevation 3), as the game draws it: walkable ground the 3D view draws as a bridge
+    const Data& d = bpee().data;
+    int sea = d.behavior("MB_OCEAN_WATER");
+    auto g = grid_of(6, 5, sea);
+    for (const auto& [addr, name] : d.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_Rustboro") g.secondary_tileset = addr;
+    }
+    REQUIRE(g.secondary_tileset != 0);
+    for (auto& b : g.blocks) b = static_cast<uint16_t>(0x170 | 1 << 12);
+    auto cell = [&](int x, int y) { return static_cast<size_t>(y + gen3::MapOffset) * g.width + x + gen3::MapOffset; };
+    for (int x = 1; x <= 3; x++) {
+        g.blocks[cell(x, 2)] = static_cast<uint16_t>(0x26d | 3 << 12);
+        g.behaviors[cell(x, 2)] = static_cast<uint8_t>(d.behavior("MB_NORMAL"));
+    }
+    WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    const float deck = p.ground.at(g, 2, 2), sea_level = p.ground.at(g, 2, 3);
+    REQUIRE(deck > sea_level);
+    // every tile is water, the dock's at the sea's level
+    CHECK(count(p, "water") == g.blocks.size());
+    CHECK(count(p, "floor") == 0);
+    for (const Xform& w : p.batch("water")->xf) CHECK(w.origin[1] == doctest::Approx(sea_level - 0.05f));
+    // the frame: an end at each side, turned to its neighbour, and a straight piece between
+    const auto* ends = p.batch("overworld/bridge#end");
+    REQUIRE(ends);
+    CHECK(ends->xf.size() == 2);
+    CHECK(count(p, "overworld/bridge#straight") == 1);
+    for (const Xform& e : ends->xf) CHECK(e.origin[1] == doctest::Approx(deck));
+    // the planks lie across the dock's run, east to west: not turned
+    const auto* planks = p.batch("overworld/bridge#planks");
+    REQUIRE(planks);
+    REQUIRE(planks->xf.size() == 3);
+    for (const Xform& b : planks->xf) CHECK(b.basis[0][0] == doctest::Approx(1));
+    // people stand on the planks
+    const float stand = bpee().objects.type("bridge")->stand_height;
+    CHECK(stand > 0);
+    for (int x = 1; x <= 3; x++) CHECK(p.stand_heights.at({x, 2}) == stand);
+}
+
+TEST_CASE("a bridge's planks turn to lie across a bridge running north to south") {
+    // a pond (elevation 3, as Route 104's) and a bridge across it two tiles wide (0x34e, 0x34f)
+    const Data& d = bpee().data;
+    int pond = d.behavior("MB_POND_WATER");
+    auto g = grid_of(4, 6, pond);
+    for (const auto& [addr, name] : d.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_Rustboro") g.secondary_tileset = addr;
+    }
+    for (auto& b : g.blocks) b = static_cast<uint16_t>(0x170 | 3 << 12);
+    for (int y = 0; y < 6; y++)
+        for (int x = 1; x <= 2; x++)
+            g.blocks[static_cast<size_t>(y + gen3::MapOffset) * g.width + x + gen3::MapOffset] =
+                static_cast<uint16_t>((x == 1 ? 0x34e : 0x34f) | 3 << 12);
+    WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    // the water stays the pond's, the deck stands on it
+    for (const Xform& w : p.batch("water")->xf) CHECK(w.origin[1] == doctest::Approx(p.ground.at(g, 0, 0) - 0.05f));
+    const auto* planks = p.batch("overworld/bridge#planks");
+    REQUIRE(planks);
+    CHECK(planks->xf.size() == 12);
+    for (const Xform& b : planks->xf) CHECK(std::abs(b.basis[0][0]) == doctest::Approx(0).epsilon(1e-6));
+    // two tiles wide: each side's tiles join north, south and to the other side; at the ends,
+    // where the pond does too, only one of those
+    CHECK(count(p, "overworld/bridge#tee") == 12 - 4);
+    CHECK(count(p, "overworld/bridge#corner") == 4);
+}

@@ -34,6 +34,9 @@ struct ObjectModel {
     float height_jitter = 0;             // additional relative variation along the vertical axis
     float nudge = 0;                      // up to half of it left or right, per object
     bool connected = false;              // a kit with pieces chosen by cardinal neighbours
+    /// A connected kit's mesh laid on every one of its tiles besides the piece, turned to lie
+    /// across the longer run of the kit through the tile: a bridge's planks. Empty: none.
+    std::string across;
     bool random_turn = false;             // turned at random (round things); else facing south
 
     std::pair<int, int> ground(int width, int height) const;
@@ -41,7 +44,11 @@ struct ObjectModel {
 
 struct ObjectType {
     std::string name, label;
-    enum class Ground { Level, Free, Water };
+    /// Level: its tiles stay level ground. Free: the terrain shapes them (trees on a slope).
+    /// Water: drawn as the water it stands in (a rock in the sea). Bridge: drawn as water at
+    /// the level of the water beside it, while people stand on the model at the tile's own
+    /// height (a dock, a bridge over a pond).
+    enum class Ground { Level, Free, Water, Bridge };
     Ground ground = Ground::Level;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;

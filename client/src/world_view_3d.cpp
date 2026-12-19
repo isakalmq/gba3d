@@ -632,11 +632,11 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
 
 float WorldView3D::ground(const MapGrid& grid, int x, int y) const { return ground_.at(grid, x, y); }
 
-float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos) const {
+float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos, bool under) const {
     int x0 = static_cast<int>(std::floor(pos.x)), y0 = static_cast<int>(std::floor(pos.y));
     float fx = pos.x - x0, fy = pos.y - y0;
     auto g = [&](int x, int y) {
-        auto it = stand_heights_.find({x, y});
+        auto it = under ? stand_heights_.end() : stand_heights_.find({x, y});
         return ground(grid, x, y) + (it == stand_heights_.end() ? 0.f : it->second);
     };
     float top = g(x0, y0) + (fx > 0 ? (g(x0 + 1, y0) - g(x0, y0)) * fx : 0);
@@ -803,7 +803,10 @@ void WorldView3D::_process(double delta) {
         TileVec at = t.at(frame);
         Vector2 pos(at.x, at.y);
         // rounded half to even, as the C# client did (Mathf.RoundToInt)
-        float h = grid ? ground_at(*grid, pos) : 0;
+        // surfing, the player passes under a bridge's deck, at the water's level
+        const auto& player = session->snapshot().player;
+        const bool surfing = t.is_player && player && player->surfing;
+        float h = grid ? ground_at(*grid, pos, surfing) : 0;
         // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
         // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
         float hop = t.hop(frame) * HopHeight;
@@ -840,7 +843,8 @@ void WorldView3D::_process(double delta) {
     if (const auto* pl = pres.player()) {
         TileVec pa = pl->at(frame);
         Vector2 a(pa.x, pa.y);
-        Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a) : 0), a.y + 0.5f);
+        const auto& player = session->snapshot().player;
+        Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a, player && player->surfing) : 0), a.y + 0.5f);
         // Filter only the camera. A ~29 ms half-life keeps steps responsive at any render rate.
         if (!camera_ready_ || camera_focus_.distance_squared_to(target) > 1.5f * 1.5f) camera_focus_ = target;
         else camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));

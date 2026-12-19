@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <numbers>
 #include <optional>
 #include <set>
@@ -56,6 +57,89 @@ float yaw_of(Dir d) {
 }
 
 uint8_t byte(float v) { return static_cast<uint8_t>(std::lround(std::clamp(v, 0.f, 1.f) * 255)); }
+
+using ObjectsOn = std::map<std::pair<int, int>, const ObjectInstance*>;
+
+/// A tile of a bridge (ObjectType::Ground::Bridge): the level of the water drawn under it and
+/// the height its deck stands at.
+struct Deck {
+    float water = 0, top = 0;
+};
+
+/// The tiles of the bridges among the objects, by tile. A bridge is the tiles of one bridge type
+/// that touch: the water under all of it lies as low as the lowest water beside it (a dock's
+/// planks are the game's walkable ground, high over the sea), else at its own tiles' height
+/// (a bridge over a pond, which the game draws at the land's level). Its deck stands at each
+/// tile's own height, or where people can't stand on it (the tip of a dock), as high as the
+/// highest of its tiles next to it they can.
+std::map<std::pair<int, int>, Deck> bridge_decks(const MapGrid& grid, const Data& d, const ObjectsOn& object_on,
+                                                 const auto& type_of, const auto& ground_of) {
+    std::map<std::pair<int, int>, Deck> decks;
+    auto bridge = [&](int x, int y) -> const std::string* {
+        auto it = object_on.find({x, y});
+        if (it == object_on.end()) return nullptr;
+        const ObjectType* t = type_of(it->second->type);
+        return t && t->ground == ObjectType::Ground::Bridge ? &it->second->type : nullptr;
+    };
+    auto walkable = [&](int x, int y) {
+        return grid.defined(x + grid.offset, y + grid.offset) && grid.collision(x + grid.offset, y + grid.offset) == 0;
+    };
+    constexpr std::pair<int, int> Sides[] = {{1, 0}, {-1, 0}, {0, 1}, {0, -1}};
+    for (const auto& [at, o] : object_on) {
+        const std::string* type = bridge(at.first, at.second);
+        if (!type || decks.contains(at)) continue;
+        // the whole bridge, and the lowest water beside it
+        std::vector<std::pair<int, int>> tiles{at}, todo{at};
+        std::set<std::pair<int, int>> seen{at};
+        std::optional<float> water;
+        while (!todo.empty()) {
+            auto [x, y] = todo.back();
+            todo.pop_back();
+            for (auto [dx, dy] : Sides) {
+                std::pair<int, int> n{x + dx, y + dy};
+                if (const std::string* t = bridge(n.first, n.second); t && *t == *type) {
+                    if (seen.insert(n).second) tiles.push_back(n), todo.push_back(n);
+                } else if (grid.defined(n.first + grid.offset, n.second + grid.offset) &&
+                           d.surfable.contains(grid.behavior_at(n.first + grid.offset, n.second + grid.offset))) {
+                    float h = ground_of(n.first, n.second);
+                    water = water ? std::min(*water, h) : h;
+                }
+            }
+        }
+        for (auto [x, y] : tiles) {
+            float top = ground_of(x, y);
+            if (!walkable(x, y)) {
+                std::optional<float> beside;
+                for (auto [dx, dy] : Sides)
+                    if (seen.contains({x + dx, y + dy}) && walkable(x + dx, y + dy))
+                        beside = std::max(beside.value_or(-1e9f), ground_of(x + dx, y + dy));
+                top = beside.value_or(top);
+            }
+            decks[{x, y}] = {std::min(water.value_or(top), ground_of(x, y)), top};
+        }
+    }
+    return decks;
+}
+
+/// Whether the connected run through a piece of a kit is longer north to south than east to
+/// west, counting its joined tiles both ways (a tie, as at a junction, counts as north-south).
+bool runs_north_south(const ObjectsOn& object_on, const ObjectInstance& o) {
+    auto run = [&](unsigned forward, unsigned back, int dx, int dy) {
+        int n = 1;
+        for (auto [edge, step] : {std::pair{forward, 1}, std::pair{back, -1}}) {
+            const ObjectInstance* at = &o;
+            for (int i = 1; at->connections & edge; i++) {
+                auto it = object_on.find({o.x + dx * step * i, o.y + dy * step * i});
+                if (it == object_on.end()) break;
+                at = it->second;
+                n++;
+            }
+        }
+        return n;
+    };
+    return run(ObjectInstance::South, ObjectInstance::North, 0, 1) >=
+           run(ObjectInstance::East, ObjectInstance::West, 1, 0);
+}
 
 }  // namespace
 
@@ -201,7 +285,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 if (ledges.contains({o.x + i, o.y + j})) return true;
         return false;
     });
-    std::map<std::pair<int, int>, const ObjectInstance*> object_on;
+    ObjectsOn object_on;
     for (const auto& o : placed)
         for (int j = 0; j < o.height; j++)
             for (int i = 0; i < o.width; i++)
@@ -214,6 +298,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     };
     auto defined_at = [&](int x, int y) { return grid.defined(x + grid.offset, y + grid.offset); };
     auto ground_of = [&](int x, int y) { return plan.ground.at(grid, x, y); };
+    auto decks = bridge_decks(grid, d, object_on, [&](const std::string& t) { return objects.type(t); }, ground_of);
     // with solved heights the ground is one terrain mesh (terrain.hpp) instead of boxes
     const bool terrain = plan.ground.solved();
     plan.terrain = terrain;
@@ -264,11 +349,15 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 continue;
             }
             Surface& surface = surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset];
-            if (object && object->ground == ObjectType::Ground::Water) surface = Surface::Water;
+            // a rock in the sea, or a bridge: drawn as the water under it (a bridge over water
+            // the game has there keeps that water's look)
+            const auto deck = decks.find({x, y});
+            const bool watered = (object && object->ground == ObjectType::Ground::Water) || deck != decks.end();
             bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
             int beh = grid.behavior_at(x + grid.offset, y + grid.offset);
+            if (watered && (deck == decks.end() || !d.surfable.contains(beh))) surface = Surface::Water;
             const TileClass cls = tiles.of_behavior(beh);
-            float h = ground_of(x, y);
+            float h = deck != decks.end() ? deck->second.water : ground_of(x, y);
             float cx = x + 0.5f, cz = y + 0.5f;
             bool blocked = grid.collision(x + grid.offset, y + grid.offset) != 0;
             // objects and ledges are dressed below, in place of a box
@@ -287,7 +376,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     t.sea_level = heights.rock_water_at(heights_map, x, y).value_or(0) * HalfStep;
                     t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
                     if (blocked) at("water").push_back(translate(cx, *t.sea_level - 0.05f, cz));
-                } else if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
+                } else if (d.surfable.contains(beh) || watered) {
                     t.kind = K::Water;
                 } else if (cls == TileClass::Waterfall || (blocked && !modelled) ||
                            (object && object->ground == ObjectType::Ground::Free)) {
@@ -340,7 +429,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 if (defined_at(x + dx, y + dy)) low = std::min(low, ground_of(x + dx, y + dy));
             }
             if (h - low > 0.01f) at("cliff").push_back(translate(cx, (h + low) / 2 - 0.2f, cz).scaled(1, h - low, 1));
-            if (d.surfable.contains(beh) || (object && object->ground == ObjectType::Ground::Water)) {
+            if (d.surfable.contains(beh) || watered) {
                 at("water").push_back(translate(cx, h - 0.05f, cz));
                 continue; // a rock standing in it is dressed below
             }
@@ -481,10 +570,12 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
         int hx = o.x, hy = o.y + o.height - 1;
         auto [gx, gy] = m.ground(o.width, o.height);
         float fh = ground_of(o.x + (o.mirrored ? o.width - 1 - gx : gx), o.y + gy);
+        const auto deck = type->ground == ObjectType::Ground::Bridge ? decks.find({o.x, o.y}) : decks.end();
+        if (deck != decks.end()) fh = deck->second.top;
         float px = o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (wh(hx, hy, 1) - 0.5f) * m.nudge, pz = o.y + m.at_z;
         float turn = m.random_turn ? wh(hx, hy, 3) * Tau : 0.f;
         float scale = m.scale + (wh(hx, hy, 4) - 0.5f) * m.scale_jitter;
-        if (plan.shaded) {
+        if (plan.shaded && deck == decks.end()) {   // nothing to shade under a bridge but water
             if (m.scene.empty()) {
                 // Trunks and small props use their actual (jittered) anchor.
                 plan.shade.stamp(px, pz, 0, 0, scale * (type->ground == ObjectType::Ground::Free ? 1.15f : 0.5f));
@@ -514,6 +605,10 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 };
                 auto [mesh, turns] = pieces[o.connections];
                 prop(m.props[pick] + "#" + mesh, Xform::place(px, fh, pz, turns * Tau / 4, 1.f));
+                // laid across the run (a bridge's planks): modelled across an east-west run
+                if (!m.across.empty())
+                    prop(m.props[pick] + "#" + m.across,
+                         Xform::place(px, fh, pz, runs_north_south(object_on, o) ? Tau / 4 : 0.f, 1.f));
             } else {
                 prop(m.props[pick], xf);
             }

@@ -120,8 +120,9 @@ private:
     float ground(const emerald::MapGrid& grid, int x, int y) const;
     /// The ground under a point between tiles (tile coordinates, as tracks give them),
     /// blended between the tiles around it, so people walk smoothly up and down. On an
-    /// object people stand higher on (ObjectType::stand_height: stairs), that much higher.
-    float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos) const;
+    /// object people stand higher on (ObjectType::stand_height: stairs, a bridge's deck), that
+    /// much higher, unless they are `under` it (surfing beneath a bridge).
+    float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos, bool under = false) const;
 
     WorldLighting lighting_;
     godot::Camera3D* camera_ = nullptr;
