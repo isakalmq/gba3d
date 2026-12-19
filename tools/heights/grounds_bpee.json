@@ -38,7 +38,11 @@
   "water.hot": "#9ccce0",
   "seabed": "#4a3e90",
   "covered": "#ff00ff",
-  "none": "#202020"
+  "none": "#202020",
+  "rock.olive": "#cdcda4"
+ },
+ "maps": {
+  "ROUTE115": {"0x241": "rock.olive"}
  },
  "behaviors": {
   "MB_TALL_GRASS": "grass.tall",

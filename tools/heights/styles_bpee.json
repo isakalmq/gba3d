@@ -16,5 +16,7 @@
     "gTileset_Fallarbor": {"default": "rock", "0x268-0x27F": "strata", "0x220-0x265,0x2C0-0x351": "ash"},
     "gTileset_Lavaridge": {"default": "volcanic"}
   },
-  "maps": {}
+  "maps": {
+    "ROUTE115": {"metatiles": {"0x208": "ash"}}
+  }
 }

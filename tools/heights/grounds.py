@@ -21,6 +21,7 @@ The file holds:
                or one per quarter (null: not known). "covered" means something stands on
                the ground there; like a blocked tile or a cliff, its ground is the ground
                around it (resolve()).
+  "maps":      {map: {metatile: class or quarters}}: map-specific overrides of the tileset entries.
 
 Seeding only looks at walkable metatiles of outdoor maps, and only at what's drawn under
 people (a "covered" metatile's two layers, else its lower one: what's drawn over them, like
@@ -67,20 +68,30 @@ class GroundTable:
         self.sand_edges = {
             ts: {int(k, 16): v for k, v in edges.items()} for ts, edges in d.get("sand_edges", {}).items()
         }
-        self.tilesets: dict[str, dict[int, list[str | None]]] = {}
-        for ts, t in d.get("tilesets", {}).items():
-            self.tilesets[ts] = {int(k, 16): (v if isinstance(v, list) else [v] * QUARTERS) for k, v in t.items()}
+
+        def metatiles(key: str) -> dict[str, dict[int, list[str | None]]]:
+            return {
+                name: {int(k, 16): (v if isinstance(v, list) else [v] * QUARTERS) for k, v in entries.items()}
+                for name, entries in d.get(key, {}).items()
+            }
+
+        self.tilesets = metatiles("tilesets")
+        self.maps = metatiles("maps")
         used = list(self.behaviors.values()) + list(self.examples)
-        used += [c for t in self.tilesets.values() for qs in t.values() for c in qs if c is not None]
-        for ts, t in self.tilesets.items():
-            for mid, qs in t.items():
-                if len(qs) != QUARTERS:
-                    raise ValueError(f"{ts} {mid:#05x}: a metatile has {QUARTERS} quarters, not {len(qs)}")
+        for entries in (self.tilesets, self.maps):
+            for name, tiles in entries.items():
+                for mid, qs in tiles.items():
+                    if len(qs) != QUARTERS:
+                        raise ValueError(f"{name} {mid:#05x}: a metatile has {QUARTERS} quarters, not {len(qs)}")
+                    used.extend(c for c in qs if c is not None)
         for c in used:
             if c not in self.classes:
                 raise ValueError(f'unknown ground class "{c}" (known: {", ".join(self.names)})')
 
-    def of_metatile(self, tileset: str, mid: int) -> list[str | None] | None:
+    def of_metatile(self, tileset: str, mid: int, map_name: str = "") -> list[str | None] | None:
+        override = self.maps.get(map_name, {}).get(mid)
+        if override is not None:
+            return override
         return self.tilesets.get(tileset, {}).get(mid)
 
     def save(self) -> None:
@@ -117,7 +128,7 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
             if roles and any(p.startswith(ST.CLIFF_ROLES) for p in (roles[i] or "").split("+")):
                 continue
             mid = m.metatile(x, y)
-            qs = table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid)
+            qs = table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid, m.name)
             if qs is None:
                 beh = table.behaviors.get(maps.data.behavior_names.get(m.behavior(x, y), ""))
                 qs = [beh] * QUARTERS
@@ -168,7 +179,7 @@ def layered_grounds(table, maps, m, result, tops):
         for x in range(m.width):
             role = grid.roles[grid.at(x, y)] or ""
             mid = m.metatile(x, y)
-            own = table.of_metatile(tileset(mid), mid)
+            own = table.of_metatile(tileset(mid), mid, m.name)
             for q, sides in enumerate(("nw", "ne", "sw", "se")):
                 i = (2 * y + q // 2) * 2 * m.width + 2 * x + q % 2
                 if (x, y) in grid.formation.cuts:
