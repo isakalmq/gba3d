@@ -610,6 +610,20 @@ private:
         }
         s.pos = {px + dx * push, h + lift, pz + dz * push};
 
+        // Both sides of the wet/dry join must agree on the beach plane.
+        // Even a small lift here exposes a triangular sliver of the wet
+        // rock above the water next to the flat beach.
+        if (t.coastal_base && s.pos.y > *t.coastal_base && s.pos.y <= *t.coastal_base + GroundTolerance) {
+            auto joins_beach = [&](int tx, int ty) {
+                const auto& other = in_.at(tx, ty);
+                return other.coastal_base == t.coastal_base && other.over_water != t.over_water &&
+                       !other.stone_to_base && !t.stone_to_base;
+            };
+            if ((u == 0 && joins_beach(x - 1, y)) || (u == 1 && joins_beach(x + 1, y)) ||
+                (v == 0 && joins_beach(x, y - 1)) || (v == 1 && joins_beach(x, y + 1)))
+                s.pos.y = *t.coastal_base;
+        }
+
         // curvature of the unshaped ground: convex is a lip, concave a foot
         const float D = 0.2f;
         float k = (base_at(px + D, pz) + base_at(px - D, pz) + base_at(px, pz + D) + base_at(px, pz - D)) / 4 -

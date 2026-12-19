@@ -620,8 +620,15 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             if (plan.water) {
                 std::vector<int> land = classes;
                 bool any = false;
-                for (int& c : land) {
-                    if (c >= 0 && heights.ground_classes[static_cast<size_t>(c)].fill_last) c = -1;
+                // The water shader samples beyond the beach, even under a
+                // neighbouring outcrop. Only exposed ground can supply the
+                // colour there. The rock itself is drawn by the terrain mesh.
+                for (size_t i = 0; i < land.size(); ++i) {
+                    auto& c = land[i];
+                    const auto& t = tin.at(static_cast<int>(i % qw) / 2, static_cast<int>(i / qw) / 2);
+                    if (t.over_water || t.sea_level || t.stone_to_base ||
+                        (c >= 0 && heights.ground_classes[static_cast<size_t>(c)].fill_last))
+                        c = -1;
                     any = any || c >= 0;
                 }
                 if (any) {

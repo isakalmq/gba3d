@@ -155,14 +155,30 @@ TEST_CASE("Island Cave's beach continues along both rock faces up to the water c
     // The outer edges alone miss a thin shelf of stone above the water.
     for (float edge : {7.f, 12.f}) {
         const auto& xyz = p.terrain_mesh->positions;
-        bool sampled = false;
+        bool sampled = false, joined = false;
         for (size_t i = 0; i < xyz.size(); i += 3) {
             float inset = std::abs(xyz[i] - edge);
-            if (inset < 0.1f || inset > 0.24f || xyz[i + 2] < 18.75f || xyz[i + 2] > 18.95f) continue;
+            if (inset < 0.1f || inset > 0.24f) continue;
+            if (xyz[i + 2] == 19.f) {
+                CHECK(xyz[i + 1] == 0.f);
+                joined = true;
+            }
+            if (xyz[i + 2] < 18.75f || xyz[i + 2] > 18.95f) continue;
             CHECK(xyz[i + 1] < 0);
             sampled = true;
         }
         CHECK(sampled);
+        CHECK(joined);
+    }
+    // The water shader filters across the wet/dry seam. Both texels
+    // above each sandy shoulder must carry the sand colour and coverage.
+    const auto& terrain = p.terrain_input;
+    for (int qx : {13, 14, 23, 24}) {
+        auto wet = static_cast<size_t>(37 - 2 * terrain.y0) * 2 * terrain.width + qx - 2 * terrain.x0;
+        auto beach = wet + 2 * terrain.width;
+        CHECK(p.shore_coverage[2 * wet + 1] > 0);
+        for (size_t channel = 0; channel < 3; ++channel)
+            CHECK(p.shore_rgb[3 * wet + channel] == p.shore_rgb[3 * beach + channel]);
     }
     // Both sides of the entrance meet the beach with the same colour and sand coverage.
     const auto& in = p.terrain_input;
