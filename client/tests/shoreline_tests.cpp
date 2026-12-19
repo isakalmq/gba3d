@@ -147,15 +147,35 @@ TEST_CASE("a cut through adjoining outcrops has two banks even with no water til
     CHECK(distance_byte(shore, 2.25f, 1) == encoded(0));
 }
 
-TEST_CASE("shallow water, or a view that can't draw land on the water, keeps the bank at the tile edge") {
+TEST_CASE(
+    "ground drawn as water (a puddle), or a view that can't draw land on the water, keeps the bank at the tile edge") {
     auto grid = drawn({"#....", "#....", "#...."});
     std::vector<Shoreline::Surface> surfaces(15);
     surfaces[0] = surfaces[5] = surfaces[10] = Shoreline::Surface::Edge;
-    Shoreline shallow(grid, {1}, surfaces);
+    Shoreline puddle(grid, {1}, surfaces);
     Shoreline plain(grid, {1}, {}, {}, false);
-    for (const Shoreline* shore : {&shallow, &plain})
+    for (const Shoreline* shore : {&puddle, &plain})
         for (float x : {1.f, 1.5f, 2.f}) {
             CHECK(distance(*shore, x, 1.5f) == doctest::Approx(x - 1).epsilon(0.03));
             CHECK(distance_byte(*shore, x, 1.5f, 1) == int(std::lround((x - 1) / Shoreline::Reach * 255)));
         }
+}
+
+TEST_CASE("shallow water is one surface with the sea, a beach on its land side, and stays shallow") {
+    // sand, three tiles of wading water (not surfable: behaviour 0), then the sea
+    auto grid = drawn({"####.....", "####.....", "####....."});
+    std::vector<Shoreline::Surface> surfaces(27);
+    for (int y = 0; y < 3; ++y)
+        for (int x = 1; x < 4; ++x) surfaces[size_t(y) * 9 + x] = Shoreline::Surface::Shallow;
+    Shoreline shore(grid, {1}, surfaces);
+    auto depth = [&](float x) { return distance_byte(shore, x, 1.5f, 1) / 255.f * Shoreline::Reach; };
+    // the sand reaches into the shallows as it would into the sea
+    CHECK(distance(shore, 1, 1.5f) < 0);
+    CHECK(distance(shore, 1 + Shoreline::Spread + 0.15f, 1.5f) > 0);
+    // no bank where the shallows meet the sea
+    CHECK(distance(shore, 4, 1.5f) > 2.5f);
+    // shallow all the way across, deepening only out in the sea
+    for (float x : {2.f, 3.f, 3.5f}) CHECK(depth(x) <= Shoreline::ShallowDepth + 0.02f);
+    CHECK(depth(5) > depth(4.5f));
+    CHECK(depth(6) > Shoreline::ShallowDepth + 1);
 }

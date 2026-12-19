@@ -34,9 +34,16 @@ struct Shoreline {
     // RG8: signed distance to the drawn coast for foam and land, effective depth for colour.
     std::vector<uint8_t> pixels;
 
+    // Water the player wades through: how deep it looks, in tiles of distance to a bank,
+    // and how fast the sea beside it deepens (tiles of depth per tile out).
+    // Its edge is softened over ShallowSoften tiles so the tiles' corners don't show.
+    static constexpr float ShallowDepth = 0.35f, ShallowSlope = 2.f, ShallowSoften = 0.25f;
+
     /// Default: by its behaviour, surfable water or else a gentle bank; Edge: a gentle bank
-    /// that stays at its tile edge (shallow water, which the game draws as water too).
-    enum class Surface : uint8_t { Default, Water, Cliff, Outcrop, Edge };
+    /// that stays at its tile edge (ground the game draws as water, such as a puddle);
+    /// Shallow: water the player wades through, one surface with the sea beside it, but
+    /// never deeper than ShallowDepth.
+    enum class Surface : uint8_t { Default, Water, Cliff, Outcrop, Edge, Shallow };
 
     Shoreline(const emerald::MapGrid& grid, const std::set<int>& surfable, const std::vector<Surface>& surfaces = {},
               const std::vector<emerald::Waterline>& lines = {}, bool beaches = true)
@@ -45,7 +52,8 @@ struct Shoreline {
         auto water = [&](int x, int y) {
             if (!grid.defined(x, y)) return false;
             auto kind = surface(x, y);
-            return kind == Surface::Water || (kind == Surface::Default && surfable.contains(grid.behavior_at(x, y)));
+            return kind == Surface::Water || kind == Surface::Shallow ||
+                   (kind == Surface::Default && surfable.contains(grid.behavior_at(x, y)));
         };
         // Stamp only land touching water. Undefined cells beyond the map
         // buffer must not create artificial coastlines on the open sea.
@@ -70,6 +78,7 @@ struct Shoreline {
             }
         if (any) coast(grid.width, grid.height, gentle, wet);
         for (const auto& line : lines) trace(line, grid.offset);
+        if (!surfaces.empty()) shallows(grid, surfaces);
     }
 
 private:
@@ -222,6 +231,52 @@ private:
         for (size_t k = 0; k < count; ++k) {
             pixels[2 * k] = std::min(pixels[2 * k], encode(field[k]));
             pixels[2 * k + 1] = std::min(pixels[2 * k + 1], encode_depth(field[k]));
+        }
+    }
+
+    // Shallow water stays shallow however far it is from a bank, and the sea beside it
+    // deepens away from it as it would from a beach: no edge, one surface.
+    void shallows(const emerald::MapGrid& grid, const std::vector<Surface>& surfaces) {
+        std::vector<uint8_t> set(size_t(width) * height, 0);
+        bool any = false;
+        for (int y = 0; y < grid.height; ++y)
+            for (int x = 0; x < grid.width; ++x) {
+                if (!grid.defined(x, y) || surfaces[size_t(y) * grid.width + x] != Surface::Shallow) continue;
+                any = true;
+                for (int j = y * Samples; j <= (y + 1) * Samples; ++j)
+                    for (int i = x * Samples; i <= (x + 1) * Samples; ++i) set[size_t(j) * width + i] = 1;
+            }
+        if (!any) return;
+        // Signed distance to the shallows' edge, softened so that their tile corners
+        // don't show as steps in the colour.
+        auto outside = distance_to(set);
+        for (auto& v : set) v = !v;
+        auto inside = distance_to(set);
+        std::vector<float> field(outside.size());
+        for (size_t k = 0; k < field.size(); ++k)
+            field[k] = (outside[k] > 0 ? std::sqrt(outside[k]) : -std::sqrt(inside[k])) / Samples;
+        smooth(field, ShallowSoften);
+        for (size_t k = 0; k < field.size(); ++k) {
+            float depth = ShallowDepth + ShallowSlope * std::max(field[k], 0.f);
+            pixels[2 * k + 1] = std::min(pixels[2 * k + 1], encode_depth(depth));
+        }
+    }
+
+    // A few rounds of a [1 2 1] blur each way: about Gaussian, `tiles` wide (one sigma).
+    void smooth(std::vector<float>& field, float tiles) const {
+        const int rounds = std::max(1, int(std::lround(2 * tiles * tiles * Samples * Samples)));
+        std::vector<float> line(field.size());
+        for (int round = 0; round < rounds; ++round) {
+            for (int j = 0; j < height; ++j)
+                for (int i = 0; i < width; ++i) {
+                    auto at = [&](int ii) { return field[size_t(j) * width + std::clamp(ii, 0, width - 1)]; };
+                    line[size_t(j) * width + i] = 0.25f * at(i - 1) + 0.5f * at(i) + 0.25f * at(i + 1);
+                }
+            for (int j = 0; j < height; ++j)
+                for (int i = 0; i < width; ++i) {
+                    auto at = [&](int jj) { return line[size_t(std::clamp(jj, 0, height - 1)) * width + i]; };
+                    field[size_t(j) * width + i] = 0.25f * at(j - 1) + 0.5f * at(j) + 0.25f * at(j + 1);
+                }
         }
     }
 

@@ -233,6 +233,7 @@ TEST_SUITE("data") {
         CHECK(t.of_behavior(d.behavior("MB_OCEAN_WATER")) == TileClass::Ocean);
         CHECK(t.of_behavior(d.behavior("MB_DEEP_WATER")) == TileClass::Ocean);
         CHECK(t.of_behavior(d.behavior("MB_EASTWARD_CURRENT")) == TileClass::Ocean);
+        CHECK(t.of_behavior(d.behavior("MB_SHALLOW_WATER")) == TileClass::Shallow);
         CHECK(t.of_behavior(d.behavior("MB_WATERFALL")) == TileClass::Waterfall);
         CHECK(t.of_behavior(d.behavior("MB_JUMP_WEST")) == TileClass::Ledge);
         CHECK(t.ledge_facing(d.behavior("MB_JUMP_WEST")) == Dir::West);
