@@ -140,6 +140,33 @@ struct FieldMoveBanner {
     int species = 0;
 };
 
+/// A mark someone left on the ground or the water (MarkKind): footprints or tire tracks on
+/// sand, which the game keeps for about a second, or a ripple spreading on calm water. The game
+/// draws each as a sprite; the reader finds them by their sprite templates.
+struct GroundMark {
+    MarkKind kind = MarkKind::Footprints;
+    /// Where it lies, in tiles (map coordinates), as objects' tiles are: (3, 4) is the middle of
+    /// tile (3, 4). Footprints and tire tracks lie on the tile the walker left; a ripple at the
+    /// feet of whoever made it.
+    float x = 0, y = 0;
+    /// Footprints: the way the walker went.
+    Dir dir = Dir::None;
+    /// Tire tracks: the two edges of the tile the track joins (north and south for a straight
+    /// track going either way, south and east for a turn between them).
+    Dir edge_a = Dir::None, edge_b = Dir::None;
+    /// Ripples: which of its pictures the game shows now, from 0. Emerald's ripple doesn't
+    /// spread: it bubbles in place, a small ring growing to a tile's width twice over.
+    int picture = 0;
+    /// The picture after it (-1 after the last), and how many frames of the current picture's
+    /// `picture_frames` have gone, for a view that blends one into the next.
+    int next_picture = -1, picture_age = 0, picture_frames = 1;
+    /// How many frames ago the game made it, and how many it lasts in all. Tracks flicker out
+    /// from `fade_from` (the game blinks them).
+    int age = 0, life = 0, fade_from = 0;
+};
+/// The kind's name in JSON: "footprints", "deep_footprints", "tire_tracks", "ripple".
+const char* mark_kind_name(MarkKind k);
+
 struct BattleInfo {
     uint32_t type_flags = 0;
     int outcome = 0, action_cursor = 0, move_cursor = 0;
@@ -179,6 +206,8 @@ struct Snapshot {
     /// The map name pop-up, while any of it is on screen.
     std::optional<MapPopup> map_popup;
     std::optional<Fly> fly;
+    /// Footprints, tire tracks and ripples on the field.
+    std::vector<GroundMark> marks;
     std::optional<FieldMoveBanner> field_move_banner;
     /// While the game reworks the field's picture (a battle transition's main effect).
     std::shared_ptr<const FieldComposite> field_composite;

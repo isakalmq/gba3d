@@ -20,6 +20,16 @@ const char* mode_name(Mode m) {
 
 const char* text_kind_name(TextKind k) { return k == TextKind::Call ? "call" : "message"; }
 
+const char* mark_kind_name(MarkKind k) {
+    switch (k) {
+        case MarkKind::Footprints: return "footprints";
+        case MarkKind::DeepFootprints: return "deep_footprints";
+        case MarkKind::TireTracks: return "tire_tracks";
+        case MarkKind::Ripple: return "ripple";
+    }
+    return "";
+}
+
 std::string menu_name(const MenuInfo& m) {
     switch (m.kind) {
         case MenuKind::YesNo: return "yesno";
@@ -155,6 +165,20 @@ std::string snapshot_json(const Snapshot& s) {
     j["fly"] = s.fly ? Json{{"phase", s.fly->phase},  {"step", s.fly->step},    {"bird", s.fly->bird},
                             {"birdX", s.fly->bird_x}, {"birdY", s.fly->bird_y}, {"rider", s.fly->rider}}
                      : Json(nullptr);
+    j["marks"] = Json::array();
+    for (auto& m : s.marks)
+        j["marks"].push_back({{"kind", mark_kind_name(m.kind)},
+                              {"x", m.x},
+                              {"y", m.y},
+                              {"dir", static_cast<int>(m.dir)},
+                              {"edges", {static_cast<int>(m.edge_a), static_cast<int>(m.edge_b)}},
+                              {"picture", m.picture},
+                              {"nextPicture", m.next_picture},
+                              {"pictureAge", m.picture_age},
+                              {"pictureFrames", m.picture_frames},
+                              {"age", m.age},
+                              {"life", m.life},
+                              {"fadeFrom", m.fade_from}});
     return j.dump(-1, ' ', false, Json::error_handler_t::replace); // never throws on bad UTF-8
 }
 

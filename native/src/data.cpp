@@ -53,6 +53,29 @@ Data Data::parse(std::string_view text) {
     for (auto& v : root.at("fly_out_steps")) d.fly_out_steps.push_back(v.get<std::string>());
     for (auto& v : root.at("fly_in_steps")) d.fly_in_steps.push_back(v.get<std::string>());
     for (auto& v : root.at("hoenn_dex")) d.regional_dex.push_back(v.get<int>());
+    {
+        const Json& m = root.at("ground_marks");
+        auto dir = [](const Json& v) {
+            static const std::map<std::string, Dir> names{
+                {"south", Dir::South}, {"north", Dir::North}, {"west", Dir::West}, {"east", Dir::East}};
+            return names.at(v.get<std::string>());
+        };
+        static const std::map<std::string, MarkKind> kinds{{"footprints", MarkKind::Footprints},
+                                                           {"deep_footprints", MarkKind::DeepFootprints},
+                                                           {"tire_tracks", MarkKind::TireTracks},
+                                                           {"ripple", MarkKind::Ripple}};
+        for (auto& [name, kind] : m.at("templates").items())
+            d.marks.templates[d.symbol(name)] = kinds.at(kind.get<std::string>());
+        for (auto& v : m.at("footprint_dirs")) d.marks.footprint_dirs.push_back(dir(v));
+        for (auto& v : m.at("tire_track_edges")) d.marks.tire_track_edges.emplace_back(dir(v.at(0)), dir(v.at(1)));
+        for (auto& v : m.at("ripple_frames")) d.marks.ripple_frames.push_back(v.get<int>());
+        for (auto& v : m.at("ripple_images")) d.marks.ripple_images.push_back(v.get<int>());
+        if (d.marks.ripple_images.size() != d.marks.ripple_frames.size())
+            throw std::runtime_error("ground_marks: a ripple picture for each frame");
+        d.marks.track_timer = m.at("track_timer").get<int>();
+        d.marks.track_flicker_from = m.at("track_flicker_from").get<int>();
+        d.marks.track_frames = m.at("track_frames").get<int>();
+    }
     for (auto& [name, v] : root.at("symbols").items()) {
         uint32_t addr = v.at("addr").get<uint32_t>();
         if (addr >= 0x08000000 && addr < 0x0A000000) d.code_names_.try_emplace(addr, name);

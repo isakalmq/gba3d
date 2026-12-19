@@ -495,6 +495,20 @@ when the camera sees layer 20 (`ReflectionPass`, on no node) but not the view's 
 the shadow passes see every layer). Someone on the water (the player surfing) isn't lifted,
 so their reflection stays under them; the lift eases as they jump on or off.
 
+## Footprints, tire tracks and ripples
+
+The marks the game leaves behind people (`Snapshot::marks`: footprints and tire tracks on sand,
+ripples on ponds and puddles, for the player and NPCs alike) are drawn where the game puts
+them and for as long as it keeps them. `ground_marks.hpp` (no Godot, `make client-test`) says
+how each looks at a moment: footprints and tracks stay until the game starts to flicker them
+out, then fade instead of flickering; a ripple bubbles in place on the tile of whoever made it,
+showing the game's own sequence of pictures, blended into each other, faint and kept inside the
+coast. `WorldView3D::update_marks` draws them in two MultiMeshes of flat quads, rebuilt every
+frame: footprints and tire tracks multiplied into the ground under them
+(`assets/terrain/ground_marks.gdshader`, the prints and the straight or turning track drawn by
+the shader), and ripples as light rings on the water (`ripples.gdshader`). Both shaders use the stencil
+buffer, newest mark first, so marks that overlap in a tile don't darken or brighten each other.
+
 ## Buildings
 
 Littleroot's two houses and Professor Birch's lab are models of their own

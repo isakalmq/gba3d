@@ -129,6 +129,9 @@ steps, `jumping` over a ledge and `invisible` when the game hides it), the mode 
 - `field_composite`: during a battle transition, which pixels of the game's screen still show
   the field, and how far the field has faded (`field_fade`);
 - `window_frame`: the window frame chosen in the options.
+- `marks`: footprints and tire tracks on sand and ripples on calm water, which anyone moving
+  leaves (the player, on foot, on a bike or surfing, and NPCs): each with where it lies, which
+  way it goes, and how old it is against how long it lasts.
 
 [emerald-reader.md](emerald-reader.md) says how each is read in Emerald and what has been
 checked on the real game.

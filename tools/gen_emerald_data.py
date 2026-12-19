@@ -16,6 +16,15 @@ import json
 import re
 from pathlib import Path
 
+# The sprite templates of the marks people leave (src/data/field_effects/field_effect_objects.h),
+# by the kind of mark the snapshot calls them
+MARK_TEMPLATES = {
+    "gFieldEffectObjectTemplate_SandFootprints": "footprints",
+    "gFieldEffectObjectTemplate_DeepSandFootprints": "deep_footprints",
+    "gFieldEffectObjectTemplate_BikeTireTracks": "tire_tracks",
+    "gFieldEffectObjectTemplate_Ripple": "ripple",
+}
+
 # Symbols the snapshot reader needs. A (name, size) pair picks one of several
 # statics that share a name.
 SYMBOLS = [
@@ -147,6 +156,14 @@ SYMBOLS = [
     "gPlayerParty",
     "CB2_UpdatePartyMenu",
     "CB2_FlyMap",
+    # marks people leave on the ground and water (src/field_effect_helpers.c): footprints and
+    # tire tracks on sand and ripples on ponds are sprites made from these templates (struct
+    # Sprite's template), placed in the field's pixels (coordOffsetEnabled), which follow the
+    # camera: gFieldCamera's sub-tile offset and gTotalCameraPixelOffset (SetSpritePosToMapCoords)
+    *MARK_TEMPLATES,
+    "gFieldCamera",
+    "gTotalCameraPixelOffsetX",
+    "gTotalCameraPixelOffsetY",
 ]
 
 CONSTANTS = {
@@ -230,6 +247,11 @@ CONSTANTS = {
     "PLAYER_AVATAR_FLAG_DASH": 1 << 7,  # the step in progress (or the last one) is a run
     # struct SaveBlock1: location (struct WarpData: s8 mapGroup, s8 mapNum, ...)
     "SAVEBLOCK1_LOCATION": 0x04,
+    "SAVEBLOCK1_POS": 0x00,  # pos: s16 x, y, the camera's map position (buffer coordinates)
+    # include/field_camera.h: struct CameraObject (gFieldCamera): s32 x, y, the camera's
+    # offset into the tile it is moving across
+    "FIELD_CAMERA_X": 0x10,
+    "FIELD_CAMERA_Y": 0x14,
     # struct MapHeader
     "MAPHEADER_MAP_LAYOUT_ID": 0x12,
     # The map data the grid reader walks (include/global.fieldmap.h): struct MapHeader's layout
@@ -288,6 +310,8 @@ CONSTANTS = {
     "SPRITE_POS": 0x20,  # s16 x, y, x2, y2
     "SPRITE_DATA": 0x2E,  # s16 data[8]
     "SPRITE_FLAGS": 0x3E,  # inUse:1, coordOffsetEnabled:1, invisible:1, ...
+    "SPRITE_TEMPLATE": 0x14,
+    "SPRITE_ANIM": 0x2A,  # u8 animNum, animCmdIndex, animDelayCounter:6
     "MAX_SPRITES": 64,
     # include/pokedex.h: struct Pokedex (at SAVEBLOCK2_POKEDEX)
     "POKEDEX_NATIONAL_MAGIC": 0x02,
@@ -503,6 +527,65 @@ def parse_task_steps(root: Path, table: str) -> list[str]:
     return [re.sub(r"(?<!^)(?=[A-Z])", "_", n).lower() for n in names]
 
 
+def parse_anim_table(text: str, table: str) -> list[str]:
+    """The animations of a sprite's anim table (const union AnimCmd *const table[]), by index:
+    each one's name after its last underscore (sSandFootprintsAnim_South -> South)."""
+    body = text[text.index(table + "[] =") :]
+    body = body[body.index("{") + 1 : body.index("};")]
+    return [n.rsplit("_", 1)[1] for n in re.findall(r"\w+", body)]
+
+
+def parse_anim_frames(text: str, anim: str) -> list[tuple[int, int]]:
+    """An animation's frames: the picture each shows and how many frames it lasts
+    (ANIMCMD_FRAME(image, duration))."""
+    body = text[text.index(anim + "[] =") :]
+    body = body[: body.index("};")]
+    return [(int(i), int(d)) for i, d in re.findall(r"ANIMCMD_FRAME\(\s*(\d+)\s*,\s*(\d+)", body)]
+
+
+def parse_ground_marks(root: Path) -> dict:
+    """What the marks people leave on sand and water look like and how long they last:
+    the footprints' and tire tracks' animations (which one FldEff_SandFootprints and
+    FldEff_BikeTireTracks start says which way the walker went, or which edges of its tile the
+    track joins), the ripple's frames, and when FadeFootprintsTireTracks_Step0/1 start a
+    track's flicker and remove it (its sTimer counts frames from 0)."""
+    objects = (root / "src/data/field_effects/field_effect_objects.h").read_text()
+    dirs = {"South": "south", "North": "north", "West": "west", "East": "east"}
+    letters = {"S": "south", "N": "north", "W": "west", "E": "east"}
+
+    def foot(table: str) -> list[str]:
+        return [dirs[n] for n in parse_anim_table(objects, table)]
+
+    def edges(name: str) -> list[str]:
+        if name in ("South", "North"):
+            return ["north", "south"]
+        if name in ("West", "East"):
+            return ["west", "east"]
+        corner = re.fullmatch(r"([NS])([WE])CornerTurn", name)
+        if not corner:
+            raise SystemExit(f"tire track animation {name}: unknown shape")
+        return [letters[corner[1]], letters[corner[2]]]
+
+    footprints = foot("sAnimTable_SandFootprints")
+    if foot("sAnimTable_DeepSandFootprints") != footprints:
+        raise SystemExit("deep sand footprints animate differently from sand footprints")
+    helpers = (root / "src/field_effect_helpers.c").read_text()
+    flicker = re.search(r"\+\+sprite->sTimer > (\d+)\)\s*sprite->sState = 1", helpers)
+    gone = re.search(r"sprite->sTimer > (\d+)\)\s*FieldEffectStop", helpers)
+    if not flicker or not gone:
+        raise SystemExit("FadeFootprintsTireTracks: timings not found")
+    return {
+        "templates": MARK_TEMPLATES,
+        "footprint_dirs": footprints,
+        "tire_track_edges": [edges(n) for n in parse_anim_table(objects, "sAnimTable_BikeTireTracks")],
+        "ripple_frames": [d for _, d in parse_anim_frames(objects, "sAnim_Ripple")],
+        "ripple_images": [i for i, _ in parse_anim_frames(objects, "sAnim_Ripple")],
+        "track_timer": 1,  # sTimer is data[1]
+        "track_flicker_from": int(flicker[1]) + 1,
+        "track_frames": int(gone[1]) + 1,
+    }
+
+
 def parse_hoenn_dex(root: Path) -> list[int]:
     """National dex numbers in Hoenn dex order (sHoennToNationalOrder in src/pokemon.c), up to
     HOENN_DEX_COUNT, the last Hoenn dex entry."""
@@ -624,6 +707,8 @@ def main() -> None:
         "fly_out_steps": parse_task_steps(root, "sFlyOutFieldEffectFuncs"),
         "fly_in_steps": parse_task_steps(root, "sFlyInFieldEffectFuncs"),
         "hoenn_dex": parse_hoenn_dex(root),
+        # footprints, tire tracks and ripples (Snapshot::marks)
+        "ground_marks": parse_ground_marks(root),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
         "keypad_icons": {f"{k:02X}": v for k, v in sorted(parse_keypad_icons(root / "charmap.txt").items())},
     }
