@@ -22,7 +22,7 @@ The GBA draws two boards a tile (#d5b46a on the dock, #bdac6a on the pond bridge
 edge #decd83 and darker grain #cd9c52) with a dark gap between them, ending in a nail (a
 2x2 #eee6a4 and #83838b head near each end). Under the dock's side a dark brown board
 (#6a5a5a, #413931) runs below the boards' ends, and one post a tile, 4 of 16 pixels wide,
-right of the middle, stands in the water with green weed (#73c5a4, #41b483) at its foot.
+right of the middle, stands in the water in front of it with green weed (#73c5a4, #41b483) at its foot.
 The boards' top is DECK above the origin, the tile's ground, which is the `bridge` type's
 stand_height: people walk on the planks. Posts reach POST_FOOT below it, deeper than the
 water under any of Hoenn's docks, so the water cuts them wherever it lies. The boards' ends
@@ -45,7 +45,8 @@ SIDE = 0.16  # the side boards' height, under the boards' ends
 SIDE_THICK = 0.06
 POST_R = 0.1  # the posts' radius: 0.2 wide, a little less than the GBA's 4 of 16 pixels
 POST_X = 0.16  # right of the middle, as the GBA draws them
-POST_IN = 0.13  # the post's middle, in from the side
+POST_IN = -0.03  # the post's middle, in from the side: just past it, in front of the side board,
+# where the GBA draws the dock's posts (the row below its boards)
 POST_FOOT = -2.2  # how far the posts reach down
 NAIL_R = 0.032
 SEGMENTS = 10
