@@ -29,6 +29,26 @@
    "label": "Rock in the sea", "ground": "water", "fragments": "hide",
    "model": {"props": ["overworld/sea_rock"], "at": [1.0, 1.0], "scale_jitter": 0.18, "height_jitter": 0.42, "turn": "random"}
   },
+  "cave_entrance.rock": {
+   "label": "Cave entrance",
+   "model": {"props": ["overworld/cave_entrance#rock"]}
+  },
+  "cave_entrance.ash": {
+   "label": "Cave entrance",
+   "model": {"props": ["overworld/cave_entrance#ash"]}
+  },
+  "cave_entrance.volcanic": {
+   "label": "Cave entrance",
+   "model": {"props": ["overworld/cave_entrance#volcanic"]}
+  },
+  "cave_entrance.limestone": {
+   "label": "Cave entrance",
+   "model": {"props": ["overworld/cave_entrance#limestone"]}
+  },
+  "cave_entrance.underwater": {
+   "label": "Cave entrance",
+   "model": {"props": ["overworld/cave_entrance#underwater"]}
+  },
   "stairs": {
    "label": "Stairs", "stand_height": 0.5,
    "model": {"props": ["overworld/stairs#stairs"]}
