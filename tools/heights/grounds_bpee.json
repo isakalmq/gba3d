@@ -1,5 +1,13 @@
 {
  "_doc": "Ground classes of Emerald's outdoor metatiles (tools/heights/grounds.py): classes with a plain colour each (a rough look until the 3D view has real ones), the game's behaviours that name a class, example metatiles that `seed` matches the rest against, and per tileset each metatile's class or [nw, ne, sw, se] (null: unknown).",
+ "sand_edges": {
+  "gTileset_General": {
+   "0x11b": "es", "0x11d": "ws",
+   "0x123": "e", "0x125": "w",
+   "0x12b": "en", "0x12c": "n", "0x12d": "wn",
+   "0x145": "ne", "0x146": "nw"
+  }
+ },
  "classes": {
   "grass": "#5fb86f",
   "grass.tall": "#3e9a52",

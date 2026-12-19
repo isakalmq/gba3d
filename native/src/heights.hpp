@@ -65,7 +65,9 @@ std::vector<GroundLook> parse_ground_looks(std::string_view json, const std::vec
 /// rings outward from the known cells, each takes the commonest class among its four
 /// neighbours (ties to the class whose name sorts first), the fill_last classes only where
 /// the others can't reach. Cells with no known ground anywhere stay -1.
-void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes);
+/// Optional levels (one per cell) keep each pass on connected ground at one elevation.
+void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes,
+                 const std::vector<int>& levels = {});
 
 /// What MapHeights::rocks says of a tile, as bits: part of a rock standing in the sea, and
 /// the sides where it meets another such rock that the game draws apart from it.

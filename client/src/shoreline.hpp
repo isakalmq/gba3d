@@ -43,7 +43,13 @@ struct Shoreline {
     /// that stays at its tile edge (ground the game draws as water, such as a puddle);
     /// Shallow: water the player wades through, one surface with the sea beside it, but
     /// never deeper than ShallowDepth.
-    enum class Surface : uint8_t { Default, Water, Cliff, Outcrop, Edge, Shallow };
+    enum class Surface : uint8_t { Default, Water, Cliff, Outcrop, Edge, Shallow, Beach = 16 };
+
+    // A cliff can have beach on only one side. Preserve its NW, NE, SW,
+    // SE quarter bits in the surface and therefore in the shoreline cache key.
+    static Surface rock_bank(uint8_t quarters) {
+        return quarters ? static_cast<Surface>(static_cast<uint8_t>(Surface::Beach) | quarters) : Surface::Cliff;
+    }
 
     Shoreline(const emerald::MapGrid& grid, const std::set<int>& surfable, const std::vector<Surface>& surfaces = {},
               const std::vector<emerald::Waterline>& lines = {}, bool beaches = true)
@@ -72,7 +78,9 @@ struct Shoreline {
                 if (surface(x, y) == Surface::Cliff || surface(x, y) == Surface::Edge || !beaches) {
                     if (shore) stamp(x * Samples, y * Samples, surface(x, y) == Surface::Cliff);
                 } else {
-                    gentle[size_t(y) * grid.width + x] = 1;
+                    auto kind = surface(x, y);
+                    gentle[size_t(y) * grid.width + x] = kind >= Surface::Beach ? static_cast<uint8_t>(kind) & 15 : 15;
+                    if (shore && kind >= Surface::Beach) stamp(x * Samples, y * Samples, true);
                     any = any || shore;
                 }
             }
@@ -137,8 +145,10 @@ private:
         auto covered = [&](const std::vector<uint8_t>& tiles, int i, int j) {
             for (int ty : {j / Samples - (j % Samples == 0), j / Samples})
                 for (int tx : {i / Samples - (i % Samples == 0), i / Samples})
-                    if (tx >= 0 && ty >= 0 && tx < tiles_w && ty < tiles_h && tiles[size_t(ty) * tiles_w + tx])
-                        return true;
+                    if (tx >= 0 && ty >= 0 && tx < tiles_w && ty < tiles_h) {
+                        int q = (i - tx * Samples >= Samples / 2) + 2 * (j - ty * Samples >= Samples / 2);
+                        if (tiles[size_t(ty) * tiles_w + tx] & (1 << q)) return true;
+                    }
             return false;
         };
         auto only = [&](const std::vector<uint8_t>& tiles, int i, int j) {
@@ -172,6 +182,10 @@ private:
                 if (!is(wet, tx, ty)) continue;
                 for (auto [sx, sy] : {std::pair{-1, -1}, {1, -1}, {-1, 1}, {1, 1}}) {
                     if (!is(gentle, tx + sx, ty) || !is(gentle, tx, ty + sy)) continue;
+                    // Both quarters facing the inside corner must be land.
+                    if (!(gentle[size_t(ty) * tiles_w + tx + sx] & (1 << ((sx < 0) + 2 * (sy > 0)))) ||
+                        !(gentle[size_t(ty + sy) * tiles_w + tx] & (1 << ((sx > 0) + 2 * (sy < 0)))))
+                        continue;
                     // The corner the two land tiles meet at, and the fillet's centre.
                     float cx = (tx + (sx > 0)) * s, cy = (ty + (sy > 0)) * s;
                     float ox = cx - sx * (Spread + Concave) * s, oy = cy - sy * (Spread + Concave) * s;

@@ -43,6 +43,7 @@ struct TerrainTile {
     uint8_t rock_edges = 0;
     std::optional<float> coastal_base = std::nullopt;
     bool over_water = false;
+    bool stone_to_base = false;   // exposed stone meets the water directly
     bool operator==(const TerrainTile&) const = default;
 };
 

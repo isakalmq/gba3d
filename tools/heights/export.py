@@ -28,6 +28,7 @@ The output (never edit it by hand; rerun this) is:
                                                             another (1 n, 2 e, 4 s, 8 w); only on maps
                                                             with such rocks
                          "rock_water_rows": ["0000...", ...], local water levels under those rocks
+                         "coastal_rows": ["0012...", ...],  1 + twice the base level + wet bit, zero elsewhere
                          "ground_colors": ["#94c573", ...], the map's ground colours (ground_colours())
                          "ground_rows": ["0a0b...", ...],   each tile's, an index into them
                          "ground_class_rows": ["0011...", ...], each quarter tile's ground class, an
@@ -158,10 +159,10 @@ def rock_rows(grid, water):
     return {"rock_rows": rows({t: 16 | cut for t, cut in grid.formation.cuts.items()}), "rock_water_rows": rows(water)}
 
 
-def coastal_rows(maps, m, result, pieces):
+def coastal_rows(m, coast):
     # Zero is ordinary terrain. Each base height has a dry and a wet variant.
     cells = {}
-    for t, base, wet in P.coastal_rocks(maps, m, result, pieces):
+    for t, (base, wet, _) in coast.items():
         code = 1 + 2 * base + wet
         if not 0 < code < len(DIGITS):
             raise ValueError(f"{m.name}: coastal base outside digit range")
@@ -239,22 +240,6 @@ def ground_colours(maps, m, g: H.Grid, gfx, cache: dict) -> list[tuple[int, int,
     return out
 
 
-ROCK_GROUND = "rock"  # the ground class of a rock standing in the sea
-
-
-def ground_class_rows(table: GR.GroundTable, index: dict[str, int], maps, m, g: H.Grid, rocks=()) -> list[str]:
-    """Each quarter tile's ground class (grounds.py, resolved), as a digit indexing the
-    file's "ground_classes"; 2 * height rows of 2 * width. A rock standing in the sea
-    (`rocks`: their tiles, Grid.formation) is rock all over, though its
-    pieces are drawn mostly water round its rounded outline."""
-    _, classes = GR.map_grounds(table, maps, m, g.roles)
-    w = 2 * m.width
-    for x, y in (t for grp in rocks for t in grp):
-        for qy in (2 * y, 2 * y + 1):
-            classes[qy * w + 2 * x : qy * w + 2 * x + 2] = [ROCK_GROUND] * 2
-    return ["".join(DIGITS[index[c]] for c in classes[y * w : (y + 1) * w]) for y in range(2 * m.height)]
-
-
 def palette(colours: list[tuple[int, int, int]], size: int = len(DIGITS)) -> list[tuple[int, int, int]]:
     """At most `size` colours standing for `colours`: all of them if they fit, else the
     commonest, each rarer one merged into the nearest kept."""
@@ -281,7 +266,6 @@ def export(
     have = set(maps.list())
     names = sorted(n for n in have if headers[n]["map_type"] in OUTDOOR and (only is None or n in only))
     table = H.RoleTable(roles)
-    coastal = P.parse_ids(table.raw.get("coastal_rocks", {}))
     style_table = ST.StyleTable(styles)
     style_index = {n: i for i, n in enumerate(style_table.names)}
     ground_table = GR.GroundTable(grounds)
@@ -324,22 +308,23 @@ def export(
             index = {c: nearest(c, pal) for c in set(ground)}
             if max(r.heights, default=0) >= len(DIGITS):
                 raise SystemExit(f"{names[g]}: a height of {max(r.heights)} half-steps doesn't fit one digit")
-            rocks = [[(i % r.grid.w, i // r.grid.w) for i in block] for block in r.grid.blocks]
+            _, classes, coast = GR.layered_grounds(ground_table, maps, statics[names[g]], r, table.rock_tops)
+            qw = 2 * r.grid.w
             out_maps[names[g]] = {
                 "width": r.grid.w,
                 "height": r.grid.h,
                 "rows": rows(r),
                 "style_rows": style_rows(maps, statics[names[g]], style_table, style_index),
                 **rock_rows(r.grid, water[local[g]]),
-                **coastal_rows(maps, statics[names[g]], r, coastal),
+                **coastal_rows(statics[names[g]], coast),
                 "ground_colors": ["#%02x%02x%02x" % c for c in pal],
                 "ground_rows": [
                     "".join(DIGITS[index[c]] for c in ground[y * r.grid.w : (y + 1) * r.grid.w])
                     for y in range(r.grid.h)
                 ],
-                "ground_class_rows": ground_class_rows(
-                    ground_table, ground_index, maps, statics[names[g]], r.grid, rocks
-                ),
+                "ground_class_rows": [
+                    "".join(DIGITS[ground_index[c]] for c in classes[i : i + qw]) for i in range(0, len(classes), qw)
+                ],
                 "connections": [c for c in conns[names[g]] if c["map"] in sizes],
             }
     for name, m in out_maps.items():

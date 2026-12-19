@@ -582,9 +582,8 @@
    "0x273": ""
   }
  },
- "coastal_rocks": {
-  "gTileset_General": "064 071 079 07B 07D 088 08A 090-092 172 174 17B",
-  "gTileset_Dewford": "341 342"
+ "rock_tops": {
+  "gTileset_General": "071"
  },
  "rocks": [
   {

@@ -226,13 +226,17 @@ namespace {
 
 /// One fill_ground() pass: rings outward from the cells whose class `spreads`.
 template <class Spreads>
-void fill_rings(std::vector<int>& out, int w, int h, const std::vector<GroundClass>& classes, Spreads spreads) {
+void fill_rings(std::vector<int>& out, int w, int h, const std::vector<GroundClass>& classes,
+                const std::vector<int>& levels, Spreads spreads) {
     auto neighbours = [&](int i, auto&& f) {
         int x = i % w, y = i / w;
-        if (x > 0) f(i - 1);
-        if (x < w - 1) f(i + 1);
-        if (y > 0) f(i - w);
-        if (y < h - 1) f(i + w);
+        auto visit = [&](int j) {
+            if (levels.empty() || levels[i] == levels[j]) f(j);
+        };
+        if (x > 0) visit(i - 1);
+        if (x < w - 1) visit(i + 1);
+        if (y > 0) visit(i - w);
+        if (y < h - 1) visit(i + w);
     };
     std::vector<int> frontier;
     std::vector<char> seen(out.size(), 0);
@@ -273,12 +277,14 @@ void fill_rings(std::vector<int>& out, int w, int h, const std::vector<GroundCla
 
 }  // namespace
 
-void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes) {
+void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<GroundClass>& classes,
+                 const std::vector<int>& levels) {
+    if (!levels.empty() && levels.size() != cells.size()) throw std::invalid_argument("ground levels must match cells");
     const int n = static_cast<int>(classes.size());
     for (int& c : cells)
         if (c >= n || (c >= 0 && classes[c].unknown)) c = -1;
-    fill_rings(cells, w, h, classes, [&](int c) { return c >= 0 && !classes[c].fill_last; });
-    fill_rings(cells, w, h, classes, [&](int c) { return c >= 0; });
+    fill_rings(cells, w, h, classes, levels, [&](int c) { return c >= 0 && !classes[c].fill_last; });
+    fill_rings(cells, w, h, classes, levels, [&](int c) { return c >= 0; });
 }
 
 }  // namespace emerald

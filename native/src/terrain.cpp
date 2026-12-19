@@ -612,7 +612,7 @@ private:
         if (t.coastal_base) {
             float above = s.pos.y - *t.coastal_base;
             Colour rock = stone(style(t), s, smoothstep(0.f, 1.f, above));
-            if (t.over_water) return rock;
+            if (t.over_water || t.stone_to_base) return rock;
             return mix(ground_colour(s.pos.x, s.pos.z, t.top), rock, smoothstep(0.f, 0.18f, above));
         }
         if (t.kind == Kind::Flat) return ground_colour(s.pos.x, s.pos.z, t.top);

@@ -72,6 +72,11 @@ class GroundTableTests(unittest.TestCase):
 
 
 class ResolveTests(unittest.TestCase):
+    def test_only_connected_ground_at_the_same_level_can_fill(self):
+        cells, w, h = grid(["w???g"])
+        filled = GR.resolve(cells, w, h, {"water"}, [0, 0, 1, 2, 2])
+        self.assertEqual(letters(filled, w), ["ww#gg"])
+
     def test_unknown_ground_takes_the_ground_around_it(self):
         cells, w, h = grid(["gg??pp", "gg??pp"])
         self.assertEqual(letters(GR.resolve(cells, w, h), w), ["gggppp", "gggppp"])

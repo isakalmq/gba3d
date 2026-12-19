@@ -100,6 +100,29 @@ TEST_CASE("the same map plans the same, and props are seeded where they stand in
           doctest::Approx(bush[1].origin[0] - std::floor(bush[1].origin[0])));
 }
 
+TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass and paving") {
+    const auto* map = bpee().heights.map("RUSTBORO_CITY");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (int y = 8; y <= 17; ++y) {
+        auto i = static_cast<size_t>(y + g.offset) * g.width + 5 + g.offset;
+        g.blocks[i] = 0x17a | (1 << gen3::GridCollisionShift);
+        g.behaviors[i - 1] = static_cast<uint8_t>(bpee().data.behavior("MB_OCEAN_WATER"));
+    }
+    auto p = gba3d::plan_world(g, bpee(), "RUSTBORO_CITY");
+    const auto& in = p.terrain_input;
+    for (int y : {9, 14}) {
+        const auto& face = in.at(5 - in.x0, y - in.y0);
+        CHECK(face.stone_to_base);
+        CHECK_FALSE(face.over_water);
+        constexpr int s = gba3d::Shoreline::Samples;
+        auto row = static_cast<size_t>((y + g.offset) * s + s / 2);
+        auto pixel = row * p.shore_width + (5 + g.offset) * s - 1;
+        CHECK(p.shore.at(2 * pixel) / 255.f * (gba3d::Shoreline::Reach + gba3d::Shoreline::Inland) >
+              gba3d::Shoreline::Inland);
+    }
+}
+
 TEST_CASE("Island Cave's beach continues along both rock faces up to the water corners") {
     const auto* map = bpee().heights.map("ROUTE105");
     REQUIRE(map);
