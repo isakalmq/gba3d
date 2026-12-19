@@ -82,7 +82,7 @@ constexpr float ChunkTiles = 16.f;
 /// reaches further.
 constexpr float ShadowReach = 40.f;
 /// How far above the ground or water marks are drawn, and how wide a ripple's quad is (tiles).
-constexpr float MarkLift = 0.02f, RippleTiles = 2.f;
+constexpr float MarkLift = 0.02f, RippleTiles = 1.25f;   // ripples.gdshader QUAD_TILES
 const char* MarkShaders[2] = {"res://assets/terrain/ground_marks.gdshader", "res://assets/terrain/ripples.gdshader"};
 /// The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.
 constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
@@ -540,6 +540,7 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
         water->set_shader_parameter("shore", ImageTexture::create_from_image(image(
                                                  plan.shore, plan.shore_width, plan.shore_height, Image::FORMAT_RG8)));
     }
+    water_material_ = water;
 
     if (plan.terrain) {
         if (terrain_material_.is_null()) {
@@ -863,6 +864,7 @@ void WorldView3D::update_marks(const MapGrid* grid, double frame) {
     struct Instance {
         Transform3D xf;
         Color custom;
+        float progress;
     };
     std::vector<Instance> batches[2];
     float since = static_cast<float>(frame - session->presentation().frame());
@@ -875,10 +877,19 @@ void WorldView3D::update_marks(const MapGrid* grid, double frame) {
         Transform3D xf;
         if (ripple) xf.basis.scale(Vector3(RippleTiles, 1, RippleTiles));
         xf.origin = Vector3(at.x + 0.5f, ground_at(*grid, at) + MarkLift, at.y + 0.5f);
-        Color custom = ripple ? Color(d.progress, d.opacity, 0, 0)
-                              : Color(static_cast<float>(d.kind), static_cast<float>(d.shape), d.opacity, 0);
-        batches[ripple ? 1 : 0].push_back({xf, custom});
+        Color custom;
+        if (ripple) {
+            // on surfable water it keeps inside the coast; a puddle's ripple is its own
+            int beh = grid->behavior_at(static_cast<int>(at.x) + grid->offset, static_cast<int>(at.y) + grid->offset);
+            bool water = game_ && game_->data.surfable.contains(beh);
+            custom = Color(static_cast<float>(d.shape), d.opacity, water ? 1.f : 0.f, 0);
+        } else custom = Color(static_cast<float>(d.kind), static_cast<float>(d.shape), d.opacity, 0);
+        batches[ripple ? 1 : 0].push_back({xf, custom, d.progress});
     }
+    // newest first: where marks overlap, the first drawn keeps the pixel (the shaders' stencil)
+    for (auto& b : batches)
+        std::stable_sort(b.begin(), b.end(),
+                         [](const Instance& a, const Instance& c) { return a.progress < c.progress; });
     for (int i = 0; i < 2; i++) {
         if (!marks_[i]) {
             if (batches[i].empty()) continue;
@@ -899,6 +910,15 @@ void WorldView3D::update_marks(const MapGrid* grid, double frame) {
             marks_[i]->set_material_override(material);
             marks_[i]->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
             add_child(marks_[i]);
+        }
+        if (i == 1 && water_material_.ptr() != ripples_water_) {
+            // the coast of the world built last
+            Ref<ShaderMaterial> material = marks_[i]->get_material_override();
+            ripples_water_ = water_material_.ptr();
+            material->set_shader_parameter("has_shore", water_material_.is_valid());
+            if (water_material_.is_valid())
+                for (const char* name : {"shore", "reach", "inland", "samples_per_tile", "grid_offset"})
+                    material->set_shader_parameter(name, water_material_->get_shader_parameter(name));
         }
         Ref<MultiMesh> mm = marks_[i]->get_multimesh();
         int n = static_cast<int>(batches[i].size());

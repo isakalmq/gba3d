@@ -166,6 +166,10 @@ private:
     std::string player_animation_;
     /// The marks' batches: in the ground, on the water.
     godot::MultiMeshInstance3D* marks_[2] = {nullptr, nullptr};
+    /// The water's material (water.gdshader), whose coast ripples keep inside; and the one
+    /// the ripples last took it from.
+    godot::Ref<godot::ShaderMaterial> water_material_;
+    const godot::ShaderMaterial* ripples_water_ = nullptr;
     godot::Node3D* bird_ = nullptr;
     godot::Vector3 bird_last_;
     bool bird_last_set_ = false;

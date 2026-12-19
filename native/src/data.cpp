@@ -68,6 +68,9 @@ Data Data::parse(std::string_view text) {
         for (auto& v : m.at("footprint_dirs")) d.marks.footprint_dirs.push_back(dir(v));
         for (auto& v : m.at("tire_track_edges")) d.marks.tire_track_edges.emplace_back(dir(v.at(0)), dir(v.at(1)));
         for (auto& v : m.at("ripple_frames")) d.marks.ripple_frames.push_back(v.get<int>());
+        for (auto& v : m.at("ripple_images")) d.marks.ripple_images.push_back(v.get<int>());
+        if (d.marks.ripple_images.size() != d.marks.ripple_frames.size())
+            throw std::runtime_error("ground_marks: a ripple picture for each frame");
         d.marks.track_timer = m.at("track_timer").get<int>();
         d.marks.track_flicker_from = m.at("track_flicker_from").get<int>();
         d.marks.track_frames = m.at("track_frames").get<int>();

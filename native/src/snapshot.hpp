@@ -154,6 +154,9 @@ struct GroundMark {
     /// Tire tracks: the two edges of the tile the track joins (north and south for a straight
     /// track going either way, south and east for a turn between them).
     Dir edge_a = Dir::None, edge_b = Dir::None;
+    /// Ripples: which of its pictures the game shows now, from 0. Emerald's ripple doesn't
+    /// spread: it bubbles in place, a small ring growing to a tile's width twice over.
+    int picture = 0;
     /// How many frames ago the game made it, and how many it lasts in all. Tracks flicker out
     /// from `fade_from` (the game blinks them).
     int age = 0, life = 0, fade_from = 0;

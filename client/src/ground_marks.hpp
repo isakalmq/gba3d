@@ -14,10 +14,11 @@ struct MarkDraw {
     TileVec at;
     /// How strong it is, from 1 when it is made to 0 as the game removes it.
     float opacity = 1;
-    /// How far through its life it is, 0 to 1 (a ripple spreads as it goes).
+    /// How far through its life it is, 0 to 1.
     float progress = 0;
     /// Footprints: the way the walker went (emerald::Dir). Tire tracks: the edges of the tile
-    /// the track joins, as bits (EdgeNorth...).
+    /// the track joins, as bits (EdgeNorth...). Ripples: the picture the game shows
+    /// (GroundMark::picture).
     int shape = 0;
 };
 
@@ -25,8 +26,9 @@ constexpr int EdgeNorth = 1, EdgeSouth = 2, EdgeWest = 4, EdgeEast = 8;
 
 /// How to draw `m` `since` frames (0 to 1) after the snapshot that has it. Footprints and tire
 /// tracks stay until the game starts to flicker them out (GroundMark::fade_from), then fade
-/// away instead of flickering. A ripple fades as it spreads. A ripple lies on the tile of whoever
-/// made it: the game puts it at their feet, a little below the tile's middle on its screen.
+/// away instead of flickering. A ripple shows the game's picture at full strength, on the tile
+/// of whoever made it: the game puts it at their feet, a little below the tile's middle on its
+/// screen.
 MarkDraw mark_draw(const emerald::GroundMark& m, float since);
 
 }  // namespace gba3d

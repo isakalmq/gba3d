@@ -440,7 +440,7 @@ std::optional<Fly> read_fly(Memory& mem, const Data& d, const Tasks& tasks) {
 /// whatever the camera did since. Footprints and tire tracks lie at the middle of a tile
 /// (SetSpritePosToOffsetMapCoords, 8 pixels in); their animation says which way (Data::marks),
 /// and their data[1] counts their frames (FadeFootprintsTireTracks_Step0/1). A ripple plays
-/// its frames once (WaitFieldEffectSpriteAnim): how far it got is its age.
+/// its frames once (WaitFieldEffectSpriteAnim): how far it got is its age and its picture.
 std::vector<GroundMark> read_marks(Memory& mem, const Data& d, uint32_t sb1) {
     const Constants& c = d.consts;
     const MarkData& md = d.marks;
@@ -480,7 +480,10 @@ std::vector<GroundMark> read_marks(Memory& mem, const Data& d, uint32_t sb1) {
             for (size_t k = 0; k < md.ripple_frames.size(); k++) {
                 m.life += md.ripple_frames[k];
                 if (k < cmd) m.age += md.ripple_frames[k];
-                else if (k == cmd) m.age += std::max(0, md.ripple_frames[k] - delay);
+                else if (k == cmd) {
+                    m.age += std::max(0, md.ripple_frames[k] - delay);
+                    m.picture = md.ripple_images[k];
+                }
             }
             m.fade_from = m.life;
         } else {

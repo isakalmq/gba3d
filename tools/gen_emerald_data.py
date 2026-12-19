@@ -527,11 +527,12 @@ def parse_anim_table(text: str, table: str) -> list[str]:
     return [n.rsplit("_", 1)[1] for n in re.findall(r"\w+", body)]
 
 
-def parse_anim_frames(text: str, anim: str) -> list[int]:
-    """How many frames each of an animation's frames lasts (ANIMCMD_FRAME(image, duration))."""
+def parse_anim_frames(text: str, anim: str) -> list[tuple[int, int]]:
+    """An animation's frames: the picture each shows and how many frames it lasts
+    (ANIMCMD_FRAME(image, duration))."""
     body = text[text.index(anim + "[] =") :]
     body = body[: body.index("};")]
-    return [int(d) for d in re.findall(r"ANIMCMD_FRAME\(\s*\d+\s*,\s*(\d+)", body)]
+    return [(int(i), int(d)) for i, d in re.findall(r"ANIMCMD_FRAME\(\s*(\d+)\s*,\s*(\d+)", body)]
 
 
 def parse_ground_marks(root: Path) -> dict:
@@ -569,7 +570,8 @@ def parse_ground_marks(root: Path) -> dict:
         "templates": MARK_TEMPLATES,
         "footprint_dirs": footprints,
         "tire_track_edges": [edges(n) for n in parse_anim_table(objects, "sAnimTable_BikeTireTracks")],
-        "ripple_frames": parse_anim_frames(objects, "sAnim_Ripple"),
+        "ripple_frames": [d for _, d in parse_anim_frames(objects, "sAnim_Ripple")],
+        "ripple_images": [i for i, _ in parse_anim_frames(objects, "sAnim_Ripple")],
         "track_timer": 1,  # sTimer is data[1]
         "track_flicker_from": int(flicker[1]) + 1,
         "track_frames": int(gone[1]) + 1,

@@ -2,9 +2,12 @@
 // drawn by WorldView3D. INSTANCE_CUSTOM: kind (0 footprints, 1 deep footprints, 2 tire
 // tracks), shape (footprints: the way the walker went, as the game's DIR_SOUTH 1 .. DIR_EAST 4;
 // tire tracks: the tile edges joined, north 1, south 2, west 4, east 8), opacity.
-// Multiplication darkens whatever ground lies under the mark, lit or in shadow.
+// Multiplication darkens whatever ground lies under the mark, lit or in shadow. Where marks
+// overlap (a track ridden twice, footprints over tire tracks) the first one drawn keeps the
+// pixel (the stencil), so they don't darken each other: WorldView3D draws the newest first.
 shader_type spatial;
 render_mode unshaded, blend_mul, depth_draw_never, cull_disabled, shadows_disabled;
+stencil_mode read, write, compare_not_equal, 1;
 
 varying vec4 mark;
 varying vec2 local;   // on the quad, -0.5 to 0.5: x east, y south
@@ -49,6 +52,7 @@ void fragment() {
 	int kind = int(mark.x + 0.5);
 	int shape = int(mark.y + 0.5);
 	float m = kind == 2 ? tire_track(p, shape) : footprints(p, shape, kind == 1);
+	if (m * mark.z < 0.03) discard;   // leave the stencil to the marks under it
 	float strength = kind == 1 ? 1.2 : 1.0;   // deep sand takes deeper prints
 	ALBEDO = vec3(1.0) - vec3(0.42, 0.47, 0.55) * strength * m * mark.z;
 }

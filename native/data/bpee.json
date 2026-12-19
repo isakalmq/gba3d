@@ -2680,6 +2680,16 @@
    11,
    11
   ],
+  "ripple_images": [
+   0,
+   1,
+   2,
+   3,
+   0,
+   1,
+   2,
+   4
+  ],
   "track_timer": 1,
   "track_flicker_from": 41,
   "track_frames": 57

@@ -170,6 +170,7 @@ struct MarkData {
     std::vector<Dir> footprint_dirs;          // the way the walker went, by animation
     std::vector<std::pair<Dir, Dir>> tire_track_edges;   // the tile edges a track joins, by animation
     std::vector<int> ripple_frames;           // how long each frame of the ripple lasts
+    std::vector<int> ripple_images;           // and which of its pictures it shows
     int track_timer = 1;                      // the sprite data[] that counts a track's frames
     int track_flicker_from = 0, track_frames = 0;
 };

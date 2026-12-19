@@ -127,7 +127,15 @@ TEST_CASE("surfing a pond leaves ripples behind" * doctest::test_suite("rom")) {
         CHECK(ripples[0].y == static_cast<float>(p.second) + 6.f / 16.f);
         CHECK(ripples[0].life == life);
     }
-    // each plays once and goes
-    for (int i = 0; i < life + 2; i++) host.step(0);
+    // each plays its pictures once (sAnim_Ripple: a small ring growing to a tile's width,
+    // twice over, the second time ending on a faint wide one) and goes
+    step_to_next_tile(host, keys::Down);
+    Pos last = pos(host);
+    std::vector<int> pictures;
+    for (int i = 0; i < 2 * life; i++) {
+        for (auto& m : marks_at(*host.step(0).snapshot, MarkKind::Ripple, last.first, last.second))
+            if (pictures.empty() || pictures.back() != m.picture) pictures.push_back(m.picture);
+    }
+    CHECK(pictures == md.ripple_images);
     CHECK(host.s().marks.empty());
 }

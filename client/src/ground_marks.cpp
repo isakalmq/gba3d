@@ -28,7 +28,7 @@ MarkDraw mark_draw(const emerald::GroundMark& m, float since) {
     d.progress = std::clamp(age / life, 0.f, 1.f);
     if (m.kind == emerald::MarkKind::Ripple) {
         d.at.y = std::round(m.y);
-        d.opacity = 1 - d.progress * d.progress;
+        d.shape = m.picture;
         return d;
     }
     float fade = static_cast<float>(std::clamp(m.fade_from, 0, m.life));

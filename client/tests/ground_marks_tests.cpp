@@ -40,19 +40,15 @@ TEST_CASE("a tire track names the edges it joins") {
     CHECK(mark_draw(m, 0).shape == (gba3d::EdgeNorth | gba3d::EdgeSouth));
 }
 
-TEST_CASE("a ripple spreads and fades on the tile of whoever made it") {
+TEST_CASE("a ripple shows the game's picture on the tile of whoever made it") {
     GroundMark m;
     m.kind = MarkKind::Ripple;
     m.x = 4, m.y = 15.375f;   // at the surfer's feet, as the game places it
     m.life = m.fade_from = 79;
-    auto start = mark_draw(m, 0);
-    CHECK(start.at == gba3d::TileVec(4, 15));
-    CHECK(start.progress == 0.f);
-    CHECK(start.opacity == 1.f);
-    m.age = 40;
-    auto mid = mark_draw(m, 0);
-    CHECK(mid.progress > 0.49f);
-    CHECK(mid.opacity < 1.f);
-    m.age = 79;
-    CHECK(mark_draw(m, 0).opacity == 0.f);
+    m.age = 40, m.picture = 3;
+    auto d = mark_draw(m, 0);
+    CHECK(d.at == gba3d::TileVec(4, 15));
+    CHECK(d.shape == 3);
+    CHECK(d.opacity == 1.f);
+    CHECK(d.progress == doctest::Approx(40.f / 79));
 }
