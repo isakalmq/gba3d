@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 #include "terrain_corner.hpp"
+#include "terrain_cave.hpp"
 
 namespace emerald {
 
@@ -268,7 +269,7 @@ private:
     bool needs_detail(int x, int y) const {
         const auto& t = in_.at(x, y);
         if (t.kind != Kind::Free) return false;
-        if (t.sea_level || t.coastal_base) return true;
+        if (t.recess || t.sea_level || t.coastal_base) return true;
         float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
         if (std::max({a, b, c, d}) - std::min({a, b, c, d}) > 1e-4f) return true;
         const int nx[] = {0, 1, 0, -1}, ny[] = {-1, 0, 1, 0};
@@ -476,6 +477,15 @@ private:
         return s;
     }
 
+    // A passage can cut a short way into the same wall on either side.
+    // Never lower a separate bank, a ledge at another level or walkable ground.
+    bool beside_recess(int x, int y, int dx) const {
+        const auto& t = in_.at(x, y);
+        const auto& door = in_.at(x + dx, y);
+        return door.recess && !t.recess && !t.land_boulder && t.height == door.height && !t.over_water &&
+               t.coastal_base.value_or(t.height) == t.height && blends(x, y, x + dx, y);
+    }
+
     /// Tile (x, y)'s surface at (u, v). The point's shaping depends on where it is, not on
     /// which tile asks, so neighbours that blend agree on their shared edge.
     Sample surface(int x, int y, float u, float v) const {
@@ -608,6 +618,9 @@ private:
             }
         }
         s.pos = {px + dx * push, h + lift, pz + dz * push};
+
+        s.pos.x +=
+            cave_offset(x, u, v, t.recess, [&](int wall, int direction) { return beside_recess(wall, y, direction); });
 
         // Both sides of the wet/dry join must agree on the beach plane.
         // Even a small lift here exposes a triangular sliver of the wet
@@ -796,6 +809,24 @@ private:
         int n = detailed_[index(x, y)] ? subdivisions(x, y) : varied_[index(x, y)] ? GroundQuads : 1;
         size_t first = out_.vertex_count(), first_index = out_.indices.size();
         std::vector<Sample> samples;
+        const auto& tile = in_.at(x, y);
+        if (tile.recess) {
+            auto add = [&](Sample s) {
+                samples.push_back(s);
+                return vertex(s.pos, {}, {}, tile, s.crease, s.face_height);
+            };
+            auto inside = [&](float dx, float h, float dz, float shade) {
+                auto i = add({{x + 0.5f + dx, tile.height + h, y + 0.5f + dz}});
+                out_.shadows.push_back({i, shade});
+                return i;
+            };
+            cave_patch(
+                n, beside_recess(x - 1, y, 1), beside_recess(x + 1, y, -1),
+                [&](float u, float v) { return add(surface(x, y, u, v)); }, inside,
+                [&](uint32_t a, uint32_t b, uint32_t c) { triangle(a, b, c); });
+            surface_tiles_.push_back({x, y, first, n, static_cast<size_t>(4 * n), std::move(samples)});
+            return;
+        }
         samples.reserve(static_cast<size_t>(n + 1) * static_cast<size_t>(n + 1));
         for (int j = 0; j <= n; j++)
             for (int i = 0; i <= n; i++)
@@ -821,14 +852,13 @@ private:
                     triangle(b, d, c);
                 }
             }
-        const auto& tile = in_.at(x, y);
         if (tile.coastal_base && !tile.over_water && !tile.stone_to_base && !tile.sea_level)
             dry_floor(tile, *tile.coastal_base, first, first_index, samples);
         // Stone floors and boulders share a material and can shade continuously.
-        if (tile.land_boulder && !tile.stone_ground && small_[index(x, y)] >= 0)
+        else if (tile.land_boulder && !tile.stone_ground && small_[index(x, y)] >= 0)
             dry_floor(tile, tile.height, first, first_index, samples);
         if (auto water = tile.over_water ? tile.coastal_base : tile.sea_level) trace_waterline(first_index, *water);
-        surface_tiles_.push_back({x, y, first, n, std::move(samples)});
+        surface_tiles_.push_back({x, y, first, n, static_cast<size_t>((n + 1) * (n + 1)), std::move(samples)});
     }
     float py(uint32_t i) const { return out_.positions[i * 3 + 1]; }
     V3 pos(uint32_t i) const { return {out_.positions[i * 3], out_.positions[i * 3 + 1], out_.positions[i * 3 + 2]}; }
@@ -866,13 +896,13 @@ private:
         std::unordered_map<int64_t, V3> shared;
         // The extra vertices at rib corners deliberately shade independently.
         for (const auto& st : surface_tiles_)
-            for (size_t i = st.first; i < st.first + st.grid_size(); ++i) shared[key(i)] = shared[key(i)] + acc[i];
+            for (size_t i = st.first; i < st.first + st.shared; ++i) shared[key(i)] = shared[key(i)] + acc[i];
         for (const auto& st : surface_tiles_) {
             const auto& t = in_.at(st.x, st.y);
             bool bank = below_stone(st.x, st.y);
             for (size_t k = 0; k < st.samples.size(); k++) {
                 size_t i = st.first + k;
-                V3 nrm = k < st.grid_size() ? shared[key(i)] : acc[i];
+                V3 nrm = k < st.shared ? shared[key(i)] : acc[i];
                 float len = length(nrm);
                 nrm = len > 1e-9f ? nrm * (1 / len) : V3{0, 1, 0};
                 out_.normals[i * 3] = nrm.x, out_.normals[i * 3 + 1] = nrm.y, out_.normals[i * 3 + 2] = nrm.z;
@@ -949,8 +979,8 @@ private:
         int x, y;
         size_t first;
         int n;
+        size_t shared;
         std::vector<Sample> samples;
-        size_t grid_size() const { return static_cast<size_t>(n + 1) * static_cast<size_t>(n + 1); }
     };
 
     const TerrainInput& in_;

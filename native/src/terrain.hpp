@@ -46,6 +46,7 @@ struct TerrainTile {
     bool over_water = false;
     bool stone_to_base = false;   // exposed stone meets the water directly
     bool land_boulder = false;   // a closed 2x2 peak rooted in dry ground
+    bool recess = false;   // south-facing opening cut into a cliff
     bool stone_ground = false;  // exposed rock continues across level ground
     bool operator==(const TerrainTile&) const = default;
 };
@@ -88,6 +89,12 @@ struct TerrainMesh {
     /// the height within a strata face or the depth of a crevice for other styles (0..1).
     std::vector<float> attributes;
     std::vector<uint32_t> indices; // triangles, clockwise seen from the front (Godot's way)
+    // Sparse so maps without caves pay no per-vertex cost. Packed into colour alpha by the client.
+    struct Shadow {
+        uint32_t vertex;
+        float depth;
+    };
+    std::vector<Shadow> shadows;
     size_t vertex_count() const { return positions.size() / 3; }
 };
 

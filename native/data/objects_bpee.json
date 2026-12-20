@@ -8,6 +8,36 @@
  ],
  "patterns": [
   {
+   "type": "cave_entrance",
+   "primary": "gTileset_General",
+   "rows": ["0a7"]
+  },
+  {
+   "type": "cave_entrance.ash",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["261"]
+  },
+  {
+   "type": "cave_entrance",
+   "secondary": "gTileset_Lavaridge",
+   "rows": ["25e"]
+  },
+  {
+   "type": "cave_entrance",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["34f"]
+  },
+  {
+   "type": "cave_entrance",
+   "secondary": "gTileset_Sootopolis",
+   "rows": ["221"]
+  },
+  {
+   "type": "cave_entrance",
+   "secondary": "gTileset_Underwater",
+   "rows": ["22e"]
+  },
+  {
    "type": "tree",
    "primary": "gTileset_General",
    "rows": [

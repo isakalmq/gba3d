@@ -148,6 +148,11 @@ Ref<ArrayMesh> terrain_mesh(const TerrainMesh& t) {
         uv.set(k, Vector2(t.attributes[i * 4], t.attributes[i * 4 + 1]));
         uv2.set(k, Vector2(t.attributes[i * 4 + 2], t.attributes[i * 4 + 3]));
     }
+    for (auto [i, depth] : t.shadows) {
+        Color c = col[i];
+        c.a = 1.f - depth;
+        col.set(i, c);
+    }
     idx.resize(static_cast<int64_t>(t.indices.size()));
     for (size_t i = 0; i < t.indices.size(); i++) idx.set(static_cast<int64_t>(i), static_cast<int32_t>(t.indices[i]));
     Array arrays;

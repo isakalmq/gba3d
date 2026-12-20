@@ -100,6 +100,40 @@ TEST_CASE("the same map plans the same, and props are seeded where they stand in
           doctest::Approx(bush[1].origin[0] - std::floor(bush[1].origin[0])));
 }
 
+TEST_CASE("cave mouths replace only their own door and stand on the walkable warp tile") {
+    // Route105 and Route115 map.json warp_events, and the entrance metatiles
+    // from their layouts. A shop door can share the very same behaviour.
+    struct Entrance {
+        const char* map;
+        int x, y, tile;
+        const char* secondary;
+        const char* model;
+    };
+    for (auto e : {Entrance{"ROUTE105", 9, 20, 0x0a7, "gTileset_Dewford", "overworld/cave_entrance#rock"},
+                   Entrance{"ROUTE114", 8, 63, 0x261, "gTileset_Fallarbor", "overworld/cave_entrance#ash"},
+                   Entrance{"ROUTE115", 27, 37, 0x261, "gTileset_Fallarbor", "overworld/cave_entrance#ash"}}) {
+        CAPTURE(e.map);
+        const auto* map = bpee().heights.map(e.map);
+        REQUIRE(map);
+        auto g = grid_of(map->width, map->height);
+        for (const auto& [addr, name] : bpee().data.tileset_names) {
+            if (name == "gTileset_General") g.primary_tileset = addr;
+            if (name == e.secondary) g.secondary_tileset = addr;
+        }
+        auto i = static_cast<size_t>(e.y + g.offset) * g.width + e.x + g.offset;
+        g.blocks[i] = e.tile;
+        g.behaviors[i] = g.behaviors[i + 3] = static_cast<uint8_t>(bpee().data.behavior("MB_NON_ANIMATED_DOOR"));
+        auto plan = gba3d::plan_world(g, bpee(), e.map);
+        REQUIRE(count(plan, e.model) == 1);
+        CHECK(plan.batch(e.model)->xf.front() == Xform::translate(e.x + 0.5f, plan.ground.at(g, e.x, e.y), e.y + 0.5f));
+        const auto& tile = plan.terrain_input.at(e.x - plan.terrain_input.x0, e.y - plan.terrain_input.y0);
+        CHECK(tile.recess);
+        CHECK(tile.stone_ground == (e.tile == 0x261));
+        REQUIRE(count(plan, "door") == 1);
+        CHECK(plan.batch("door")->xf.front().origin[0] == e.x + 3.5f);
+    }
+}
+
 TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass and paving") {
     const auto* map = bpee().heights.map("RUSTBORO_CITY");
     REQUIRE(map);
