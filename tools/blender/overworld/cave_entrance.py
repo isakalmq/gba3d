@@ -24,10 +24,18 @@ PROFILE = [
 ]
 
 
-def passage_material():
+# Keep the deepest shadow shared. On the ash plateau the exposed facets
+# and rubble pick up the grey-green tones of the surrounding cliff.
+PALETTES = {
+    "rock": ("#191525", "#302339", "#553849", "#925947", "#ce926a"),
+    "ash": ("#191525", "#292638", "#4d4a4b", "#938b71", "#cdcda4"),
+}
+
+
+def passage_material(name):
     # A strip of colour from the cool back of the tunnel to sunlit stone.
-    stops = [kit.rgb(c) for c in ("#191525", "#302339", "#553849", "#925947", "#ce926a")]
-    image = bpy.data.images.new("cave_light", 4, 64, alpha=False)
+    stops = [kit.rgb(c) for c in PALETTES[name]]
+    image = bpy.data.images.new(f"cave_light_{name}", 4, 64, alpha=False)
     pixels = []
     for row in range(64):
         t = row * (len(stops) - 1) / 63
@@ -35,13 +43,13 @@ def passage_material():
         colour = [kit._inv_lin(a + (b - a) * (t - i)) / 255 for a, b in zip(stops[i], stops[i + 1])]
         pixels.extend([*colour, 1] * 4)
     image.pixels = pixels
-    image.filepath_raw = os.path.join(kit._TMP, "cave_light.png")
+    image.filepath_raw = os.path.join(kit._TMP, f"{image.name}.png")
     image.file_format = "PNG"
     image.save()
-    return kit.material("passage", tex=image.filepath_raw, rough=1)
+    return kit.material(f"passage_{name}", tex=image.filepath_raw, rough=1)
 
 
-def entrance():
+def entrance(name):
     # Break the near wall into irregular planes. The shoulders catch more
     # daylight than the underside of the overhang. The floor slopes gently
     # into shade, with a clear path between the two shoulders.
@@ -90,7 +98,7 @@ def entrance():
     fragment(-0.65, -0.445, 0.17, 0.095, 0.23)
     fragment(-0.43, -0.50, 0.085, 0.075, 0.10)
     fragment(0.61, -0.44, 0.14, 0.078, 0.15)
-    ob = kit.from_pydata("cave_entrance", vertices, faces, passage_material())
+    ob = kit.from_pydata(name, vertices, faces, passage_material(name))
     kit.smooth(ob, angle=48)
     uv = ob.data.uv_layers.new()
     for loop in ob.data.loops:
@@ -102,7 +110,7 @@ def entrance():
 def main():
     out, blend = kit.cli(kit.OVERWORLD_OUT)
     kit.reset()
-    kit.export([entrance()], "cave_entrance", out, blend)
+    kit.export([entrance(name) for name in PALETTES], "cave_entrance", out, blend)
 
 
 main()

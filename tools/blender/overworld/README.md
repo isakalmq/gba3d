@@ -106,7 +106,7 @@ buildings. Room files can stage an outdoor preview.
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
 | `pokemon_center`, `poke_mart`, `oldale_house`, `petalburg_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
 | `petalburg_house_wide` | Wally’s 5×4 block, with the door in the third column | the middle of the 5×3 building rows |
-| `cave_entrance` | a shared dark passage facing south, with the surrounding cliff forming the opening. Single-cell patterns select the cave artwork because shops also use non-animated doors | the warp tile’s centre at floor level |
+| `cave_entrance` | a south-facing passage with named rock and ash finishes. The surrounding cliff forms the opening. Single-cell patterns select the cave artwork because shops also use non-animated doors | the warp tile’s centre at floor level |
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 | `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
 | `bridge` | one `planks_<edges>` per bridge tile (Route 104's dock and pond bridge), turned across the bridge's run and picked by the edges where it stops, and `ripples_<edges>` at the water's surface under it; the tiles are drawn as water below (`ground: "bridge"`) and people stand on the planks (`stand_height` 0.2, `DECK` in the script) | the tile's centre, at the tile's ground |
@@ -135,7 +135,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | petalburg_house_wide | 13,332 | 12 | none |
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
-| cave_entrance | 684 | 1 | a 4x64 px gradient from deep shadow to sunlit stone |
+| cave_entrance | 684 per finish | 1 per finish | a 4x64 px gradient per finish from deep shadow to sunlit stone |
 | ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | lamppost | 2,612, 58 KiB | 2 | none |

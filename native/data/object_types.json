@@ -32,7 +32,12 @@
   "cave_entrance": {
    "label": "Cave entrance",
    "ground": "recess",
-   "model": {"props": ["overworld/cave_entrance"]}
+   "model": {"props": ["overworld/cave_entrance#rock"]}
+  },
+  "cave_entrance.ash": {
+   "label": "Cave entrance in ash rock",
+   "ground": "recess",
+   "model": {"props": ["overworld/cave_entrance#ash"]}
   },
   "boulder": {
    "label": "Boulder", "ground": "boulder", "fragments": "terrain"
