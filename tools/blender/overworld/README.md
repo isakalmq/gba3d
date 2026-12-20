@@ -9,6 +9,7 @@ tiles as geometry.
 
 ```
 tree.py       the General tileset's round tree               -> godot/assets/overworld/tree.glb
+evergreen.py  one-tile evergreen along route paths           -> godot/assets/overworld/evergreen.glb
 flowers.py    a flower bed tile (metatile 0x004)             -> godot/assets/overworld/flowers.glb
 planter.py    two planted troughs (General 0x007)            -> godot/assets/overworld/planter.glb
 hedge.py      Petalburg’s clipped garden hedge              -> godot/assets/overworld/hedge.glb
