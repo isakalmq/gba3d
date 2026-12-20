@@ -68,6 +68,84 @@ std::vector<float> heights_at(const TerrainMesh& m, float x, float z) {
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("a recess opens into adjoining wall tiles and leaves the upper cliff intact") {
+        auto in = input({"###", "###", "..."}, {"333", "222", "222"});
+        auto plain = styles();
+        plain[0].relief = 0;   // sample the shared edges without lateral displacement
+        in.styles = &plain;
+        in.tiles[3].coastal_base = 2;  // dry island wall on the left, ordinary cliff on the right
+        auto wall = build_terrain(in);
+        in.tiles[4].recess = true;
+        auto cut = build_terrain(in);
+        for (auto [x, z] : {std::pair{0.5f, 1.5f}, {2.5f, 1.5f}, {1.5f, 1.f}}) {
+            auto edge = heights_at(wall, x, z);
+            REQUIRE_FALSE(edge.empty());
+            CHECK(heights_at(cut, x, z) == edge);
+        }
+        // Both copies of each displaced midpoint share a normal.
+        for (float x : {0.74f, 2.26f}) {
+            std::vector<P> normals;
+            for (size_t i = 0; i < cut.vertex_count(); ++i) {
+                auto [px, h, z] = at(cut, i);
+                if (std::fabs(px - x) < 1e-4f && z == 1.5f)
+                    normals.emplace_back(cut.normals[3 * i], cut.normals[3 * i + 1], cut.normals[3 * i + 2]);
+            }
+            REQUIRE(normals.size() == 2);
+            CHECK(normals.front() == normals.back());
+        }
+
+        // A level path under a roof, with stone extending into both flanks.
+        bool floor = false, roof = false, west = false, east = false;
+        for (auto [i, depth] : cut.shadows) {
+            auto [x, h, z] = at(cut, i);
+            CHECK(h >= 2.f);
+            floor |= h == 2.f && z < 1.5f && depth == 1;
+            roof |= h > 3.3f && z > 1.f && z < 1.5f;
+            west |= x < 1.f;
+            east |= x > 2.f;
+        }
+        CHECK(floor);
+        CHECK(roof);
+        CHECK(west);
+        CHECK(east);
+
+        // Every edge inside the passage and along the three adjoining cliff
+        // edges has one oppositely wound partner, even across tile grids.
+        std::map<std::pair<P, P>, int> edges;
+        for (size_t i = 0; i < cut.indices.size(); i += 3)
+            for (size_t j = 0; j < 3; ++j) {
+                auto a = at(cut, cut.indices[i + j]);
+                auto b = at(cut, cut.indices[i + (j + 1) % 3]);
+                ++edges[{a, b}];
+            }
+        auto inside = [](P p) {
+            auto [x, h, z] = p;
+            return x > 0.7f && x < 2.3f && z >= 1 && z <= 2;
+        };
+        for (const auto& [edge, count] : edges) {
+            auto [a, b] = edge;
+            if (!inside(a) || !inside(b) || (std::get<2>(a) == 2 && std::get<2>(b) == 2)) continue;
+            CHECK(a != b);
+            CHECK(count == 1);
+            CHECK(edges.contains(std::make_pair(b, a)));
+        }
+    }
+
+    TEST_CASE("a recess leaves a higher neighbouring wall alone") {
+        auto in = input({"###", "###", "..."}, {"444", "323", "222"});
+        auto plain = styles();
+        plain[0].relief = 0;
+        in.styles = &plain;
+        auto wall = build_terrain(in);
+        in.tiles[4].recess = true;
+        auto cut = build_terrain(in);
+        for (float x : {1.f - 1.f / in.detail, 2.f + 1.f / in.detail}) {
+            auto side = heights_at(wall, x, 1.5f);
+            REQUIRE_FALSE(side.empty());
+            CHECK(heights_at(cut, x, 1.5f) == side);
+        }
+    }
+
     TEST_CASE("a coastal cliff rises out of water and exposes stone above the beach") {
         auto in = input({"~###."}, {"22322"});
         in.ground.assign(20, Colour{1, 1, 0});
@@ -404,6 +482,89 @@ TEST_SUITE("data") {
         CHECK(top(1.5f, 1.5f) < top(2, 1.5f));
         CHECK(top(1, 1) < 0);
         CHECK(top(1, 2) < 0);
+    }
+
+    TEST_CASE("a land boulder uses the sea rock profile above dry ground") {
+        auto sea = input({"~~~~", "~rr~", "~rr~", "~~~~"}, {"0000", "0110", "0110", "0000"});
+        auto land = input({"....", ".##.", ".##.", "...."}, {"1111", "1111", "1111", "1111"});
+        for (int z : {1, 2})
+            for (int x : {1, 2}) {
+                auto& tile = land.tiles[z * land.width + x];
+                tile.land_boulder = true;
+                tile.rock_edges = (x == 1 ? RockEdgeW : RockEdgeE) | (z == 1 ? RockEdgeN : RockEdgeS);
+            }
+        auto wet = build_terrain(sea);
+        auto dry = build_terrain(land);
+        CHECK(dry.waterlines.empty());
+        auto highest = [](const TerrainMesh& mesh, float x, float z) {
+            auto heights = heights_at(mesh, x, z);
+            REQUIRE_FALSE(heights.empty());
+            return *std::max_element(heights.begin(), heights.end());
+        };
+        CHECK(highest(dry, 2, 2) > 1.7f);
+        for (auto [x, z] : {std::pair{2.f, 2.f}, {2.f, 1.5f}, {1.5f, 1.5f}})
+            CHECK(highest(dry, x, z) == doctest::Approx(1 + highest(wet, x, z)));
+        CHECK(highest(dry, 1, 1) == 1);
+        CHECK(highest(dry, 1, 2) == 1);
+
+        // A stone shelf should carry the grain right through the boulder's
+        // footprint, including the flat triangles outside the peak.
+        for (auto& tile : land.tiles) tile.stone_ground = true;
+        auto shelf = build_terrain(land);
+        for (auto i : shelf.indices) CHECK(shelf.attributes[4 * i + 2] == 1);
+        CHECK(highest(shelf, 2, 2) == doctest::Approx(highest(dry, 2, 2)));
+    }
+
+    TEST_CASE("diagonal stone lips slope to the path without exposing vertical triangles") {
+        auto in = input({"..##", ".###", "####", "####"}, {"0001", "0011", "0111", "1111"});
+        for (auto& tile : in.tiles) tile.stone_ground = true;
+        auto mesh = build_terrain(in);
+        for (auto [x, z] : {std::pair{2.f, 1.f}, {1.f, 2.f}}) {
+            auto tip = heights_at(mesh, x, z);
+            REQUIRE(tip.size() >= 4);
+            for (float h : tip) CHECK(h == 0);
+        }
+        auto crest = heights_at(mesh, 2, 2);
+        REQUIRE_FALSE(crest.empty());
+        for (float h : crest) CHECK(h == 1);
+
+        // A walkable upper shelf must keep its own corner.
+        in.tiles[6].kind = TerrainTile::Kind::Flat;
+        auto heights = heights_at(build_terrain(in), 2, 1);
+        CHECK(std::find(heights.begin(), heights.end(), 1.f) != heights.end());
+    }
+
+    TEST_CASE("a rising stone flank meets the upper landing beside a stair opening") {
+        auto in = input({"...", "#..", "..."}, {"111", "000", "000"});
+        for (int x = 0; x < 3; ++x) in.tiles[x].stone_ground = true;
+        auto mesh = build_terrain(in);
+        auto rim = heights_at(mesh, 1, 1);
+        // The wall down into the opening also has a bottom vertex.
+        REQUIRE_FALSE(rim.empty());
+        for (float h : rim) CHECK((h <= 0.f || h == 1.f));
+    }
+
+    TEST_CASE("exposed stone runs from the shelf down the cliff and stops above the grass") {
+        auto in = input({"...", "###", "..."}, {"111", "000", "000"});
+        for (int x = 0; x < 3; ++x) in.tiles[x].stone_ground = true;
+        in.tiles[3].coastal_base = 0; // the bank continues inland where a lake ends
+        auto mesh = build_terrain(in);
+        bool face = false;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            float height = mesh.positions[3 * i + 1];
+            float stone = mesh.attributes[4 * i + 2];
+            if (height >= 0.1f) CHECK(stone == 1);
+            if (height <= 0.f) CHECK(stone == 0);
+            if (height == 0.f && mesh.attributes[4 * i] == 0) {
+                CHECK(mesh.attributes[4 * i + 1] == -1);
+                CHECK(mesh.colours[3 * i] > styles()[0].face.r);
+            }
+            if (height > 0.2f && height < 0.8f) {
+                face = true;
+                CHECK(mesh.colours[3 * i] > styles()[0].face.r);
+            }
+        }
+        CHECK(face);
     }
 
     TEST_CASE("a long sea ridge has distinct peaks and slopes that survive a change of map origin") {

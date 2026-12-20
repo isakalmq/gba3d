@@ -6,15 +6,19 @@
     "strata":    {"shape": "strata",  "steepness": 1.05, "relief": 0.085, "detail": 2.5, "bands": 3, "colors": {"top": "#bd948b"}},
     "ash":       {"shape": "rounded", "steepness": 1.2, "relief": 0.12, "detail": 1.0},
     "volcanic":  {"shape": "jagged",  "steepness": 2.0, "relief": 0.24, "detail": 1.05},
-    "waterfall": {"shape": "smooth",  "steepness": 1.8, "relief": 0.0,  "detail": 1.0, "keep_blue": true}
+    "waterfall": {"shape": "smooth",  "steepness": 1.8, "relief": 0.0,  "detail": 1.0, "keep_blue": true},
+    "ash_cliff": {"shape": "creased", "steepness": 1.3, "relief": 0.16, "detail": 2.5, "palette": "ash"}
   },
   "behaviors": {
     "MB_WATERFALL": "waterfall"
   },
   "tilesets": {
     "gTileset_General":   {"default": "rock", "0x0AF,0x0B3,0x0BB,0x0BC,0x0CF": "waterfall"},
-    "gTileset_Fallarbor": {"default": "rock", "0x268-0x27F": "strata", "0x220-0x265,0x2C0-0x351": "ash"},
+    "gTileset_Fallarbor": {"default": "rock", "0x268-0x27F": "strata", "0x220-0x22F,0x2C0-0x351": "ash", "0x230-0x265": "ash_cliff"},
     "gTileset_Lavaridge": {"default": "volcanic"}
   },
-  "maps": {}
+  "maps": {
+    "ROUTE114": {"metatiles": {"0x208": "ash_cliff"}},
+    "ROUTE115": {"metatiles": {"0x0E8": "ash_cliff", "0x208": "ash_cliff"}}
+  }
 }

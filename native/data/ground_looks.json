@@ -1,9 +1,10 @@
 {
- "_doc": "How the 3D view draws each ground class (tools/heights/grounds_<game>.json names them), for any game: 'lawn' and 'sand' are how much of the terrain shader's meadow and sand look a quarter tile of the class gets (0-1), 'colour' an RGB (0-1) that replaces the class's plain colour from the game's file. A class not listed is drawn in its plain colour alone. docs/game-data.md.",
+ "_doc": "How the 3D view draws each ground class (tools/heights/grounds_<game>.json names them), for any game: 'lawn' and 'sand' are how much of the terrain shader's meadow and sand look a quarter tile of the class gets (0-1), 'stone' carries a continuous rock texture over the ground and cliffs, 'colour' an RGB (0-1) that replaces the class's plain colour from the game's file. A class not listed is drawn in its plain colour alone. docs/game-data.md.",
  "looks": {
   "grass": {"lawn": 1},
   "grass.short": {"lawn": 1},
   "grass.path": {"lawn": 0.608, "colour": [0.61, 0.815, 0.68]},
-  "sand": {"sand": 1}
+  "sand": {"sand": 1},
+  "rock.olive": {"stone": true}
  }
 }

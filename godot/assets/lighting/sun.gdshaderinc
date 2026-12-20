@@ -9,6 +9,9 @@ void light() {
 	DIFFUSE_LIGHT += sun * diffuse;
 	// A trace of cool sky in the shadows also reaches dark, saturated pigments.
 	float shade = 1.0 - diffuse * ATTENUATION;
+#ifdef TERRAIN_DAYLIGHT
+	shade *= daylight;
+#endif
 	SPECULAR_LIGHT += vec3(0.021, 0.017, 0.055) * LIGHT_COLOR / PI * shade;
 
 #ifdef PAINT

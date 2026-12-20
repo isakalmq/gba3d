@@ -100,6 +100,40 @@ TEST_CASE("the same map plans the same, and props are seeded where they stand in
           doctest::Approx(bush[1].origin[0] - std::floor(bush[1].origin[0])));
 }
 
+TEST_CASE("cave mouths replace only their own door and stand on the walkable warp tile") {
+    // Route105 and Route115 map.json warp_events, and the entrance metatiles
+    // from their layouts. A shop door can share the very same behaviour.
+    struct Entrance {
+        const char* map;
+        int x, y, tile;
+        const char* secondary;
+        const char* model;
+    };
+    for (auto e : {Entrance{"ROUTE105", 9, 20, 0x0a7, "gTileset_Dewford", "overworld/cave_entrance#rock"},
+                   Entrance{"ROUTE114", 8, 63, 0x261, "gTileset_Fallarbor", "overworld/cave_entrance#ash"},
+                   Entrance{"ROUTE115", 27, 37, 0x261, "gTileset_Fallarbor", "overworld/cave_entrance#ash"}}) {
+        CAPTURE(e.map);
+        const auto* map = bpee().heights.map(e.map);
+        REQUIRE(map);
+        auto g = grid_of(map->width, map->height);
+        for (const auto& [addr, name] : bpee().data.tileset_names) {
+            if (name == "gTileset_General") g.primary_tileset = addr;
+            if (name == e.secondary) g.secondary_tileset = addr;
+        }
+        auto i = static_cast<size_t>(e.y + g.offset) * g.width + e.x + g.offset;
+        g.blocks[i] = e.tile;
+        g.behaviors[i] = g.behaviors[i + 3] = static_cast<uint8_t>(bpee().data.behavior("MB_NON_ANIMATED_DOOR"));
+        auto plan = gba3d::plan_world(g, bpee(), e.map);
+        REQUIRE(count(plan, e.model) == 1);
+        CHECK(plan.batch(e.model)->xf.front() == Xform::translate(e.x + 0.5f, plan.ground.at(g, e.x, e.y), e.y + 0.5f));
+        const auto& tile = plan.terrain_input.at(e.x - plan.terrain_input.x0, e.y - plan.terrain_input.y0);
+        CHECK(tile.recess);
+        CHECK(tile.stone_ground == (e.tile == 0x261));
+        REQUIRE(count(plan, "door") == 1);
+        CHECK(plan.batch("door")->xf.front().origin[0] == e.x + 3.5f);
+    }
+}
+
 TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass and paving") {
     const auto* map = bpee().heights.map("RUSTBORO_CITY");
     REQUIRE(map);
@@ -230,6 +264,23 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK(p.ground.at(g, 5, 5) == *solved * gba3d::HalfStep);
     // a map whose size isn't the solved layout's doesn't use them
     CHECK_FALSE(gba3d::plan_world(grid_of(21, 20), bpee(), "LITTLEROOT_TOWN").terrain);
+}
+
+TEST_CASE("the ash plateau keeps its stone across the ridges and the Route 114 connection") {
+    const auto* map = bpee().heights.map("ROUTE115");
+    REQUIRE(map);
+    auto p = gba3d::plan_world(grid_of(map->width, map->height), bpee(), "ROUTE115");
+    const auto& in = p.terrain_input;
+    auto stone = [&](int x, int y) { return in.at(x - in.x0, y - in.y0).stone_ground; };
+    // Route115/map.bin: the 0x241 floor, an isolated 0x264 cliff above
+    // Meteor Falls, and the 0x253 corner of a four-tile boulder.
+    CHECK(stone(26, 44));
+    CHECK(stone(29, 36));
+    CHECK(stone(29, 40));
+    CHECK(stone(39, 30));
+    CHECK(stone(40, 30)); // Route 114 at (0,70)
+    CHECK_FALSE(stone(26, 49)); // lawn below the stairs
+    CHECK_FALSE(stone(1, 21)); // offshore rock
 }
 
 TEST_CASE("Island Cave draws water below its blocked corner and leaves the beach dry") {

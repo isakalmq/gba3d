@@ -33,6 +33,19 @@
    "label": "Rock in shallow water", "ground": "shallow",
    "model": {"props": ["overworld/sea_rock#sea_rock_shallow"], "at": [0.5, 0.5], "scale_jitter": 0.18, "height_jitter": 0.42, "turn": "random"}
   },
+  "cave_entrance": {
+   "label": "Cave entrance",
+   "ground": "recess",
+   "model": {"props": ["overworld/cave_entrance#rock"]}
+  },
+  "cave_entrance.ash": {
+   "label": "Cave entrance in ash rock",
+   "ground": "recess",
+   "model": {"props": ["overworld/cave_entrance#ash"]}
+  },
+  "boulder": {
+   "label": "Boulder", "ground": "boulder", "fragments": "terrain"
+  },
   "stairs": {
    "label": "Stairs", "stand_height": 0.5,
    "model": {"props": ["overworld/stairs#stairs"]}
