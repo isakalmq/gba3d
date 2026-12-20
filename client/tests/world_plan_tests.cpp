@@ -263,6 +263,23 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK_FALSE(gba3d::plan_world(grid_of(21, 20), bpee(), "LITTLEROOT_TOWN").terrain);
 }
 
+TEST_CASE("the ash plateau keeps its stone across the ridges and the Route 114 connection") {
+    const auto* map = bpee().heights.map("ROUTE115");
+    REQUIRE(map);
+    auto p = gba3d::plan_world(grid_of(map->width, map->height), bpee(), "ROUTE115");
+    const auto& in = p.terrain_input;
+    auto stone = [&](int x, int y) { return in.at(x - in.x0, y - in.y0).stone_ground; };
+    // Route115/map.bin: the 0x241 floor, an isolated 0x264 cliff above
+    // Meteor Falls, and the 0x253 corner of a four-tile boulder.
+    CHECK(stone(26, 44));
+    CHECK(stone(29, 36));
+    CHECK(stone(29, 40));
+    CHECK(stone(39, 30));
+    CHECK(stone(40, 30)); // Route 114 at (0,70)
+    CHECK_FALSE(stone(26, 49)); // lawn below the stairs
+    CHECK_FALSE(stone(1, 21)); // offshore rock
+}
+
 TEST_CASE("Island Cave draws water below its blocked corner and leaves the beach dry") {
     const auto* map = bpee().heights.map("ROUTE105");
     REQUIRE(map);

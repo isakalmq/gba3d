@@ -623,7 +623,13 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                         Colour c = look.colour ? *look.colour
                                    : surface   ? surface->colour
                                                : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
-                        if (keep) tin.ground[i] = c;
+                        if (keep) {
+                            tin.ground[i] = c;
+                            // Only a solid stone floor overrides the tile's ground shader.
+                            auto& tile = tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2];
+                            if (qx % 2 == 0 && qy % 2 == 0) tile.stone_ground = look.stone;
+                            else tile.stone_ground &= look.stone;
+                        }
                         rgb[3 * i] = byte(c.r);
                         rgb[3 * i + 1] = byte(c.g);
                         rgb[3 * i + 2] = byte(c.b);

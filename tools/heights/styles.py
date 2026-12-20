@@ -34,6 +34,9 @@ class StyleTable:
             self.tilesets[ts] = (t.get("default"), ranges)
         self.maps = d.get("maps", {})
         for name, p in self.params.items():
+            palette = p.get("palette", name)
+            if palette not in self.params or "palette" in self.params[palette]:
+                raise ValueError(f'style "{name}" must share a palette with a style that defines its own')
             for k, v in p.get("colors", {}).items():
                 if k not in ("top", "lip", "face", "crease") or not (len(v) == 7 and v[0] == "#"):
                     raise ValueError(f'style "{name}": colors are top, lip, face and crease, as "#rrggbb"')
@@ -101,6 +104,8 @@ def samples(table: StyleTable, roles: dict, gfx) -> tuple[dict[str, list], dict[
                 continue
             mid = int(k, 16)
             style = table.of_metatile(ts, mid) or table.default
+            # Shapes sharing a palette contribute to the same set of samples.
+            style = table.params[style].get("palette", style)
             keep_blue = table.params[style].get("keep_blue", False)
             px = [
                 c
@@ -108,6 +113,9 @@ def samples(table: StyleTable, roles: dict, gfx) -> tuple[dict[str, list], dict[
                 if not (c[1] > c[0] and c[1] > c[2]) and (keep_blue or not c[2] > c[0] + 20)
             ]
             (lip if any(p.startswith("lip_") for p in parts) else face)[style].extend(px)
+    for name, params in table.params.items():
+        if "palette" in params:
+            face[name], lip[name] = face[params["palette"]], lip[params["palette"]]
     return face, lip
 
 

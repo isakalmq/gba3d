@@ -211,6 +211,7 @@ std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vec
         auto it = looks.find(classes[i].name);
         if (it == looks.end()) continue;
         GroundLook& l = out[i];
+        l.stone = it->value("stone", false);
         if (auto v = it->find("lawn"); v != it->end()) l.lawn = unit(*v, classes[i].name + " lawn");
         if (auto v = it->find("sand"); v != it->end()) l.sand = unit(*v, classes[i].name + " sand");
         if (auto v = it->find("colour"); v != it->end()) {
