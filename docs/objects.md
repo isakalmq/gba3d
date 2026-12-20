@@ -36,9 +36,10 @@ holds each type's label and model:
   [Bridges and docks](#bridges-and-docks). Otherwise the ground stays level.
 - **`ground: "boulder"`** raises a 2×2 rock out of the land using the same peak profile and
   stone shading as offshore outcrops. Its colour and texture follow the local cliff style.
-- **`ground: "recess"`** keeps the cliff continuous around a south-facing entrance
-  and cuts the interior down to the walkable tile height. The opening extends up to
-  0.18 tiles into adjoining dry cliff faces at the same level.
+- **`ground: "recess"`** builds a south-facing passage into the terrain mesh. The
+  arch, side walls and level floor share the cliff material and darken with depth.
+  The opening can widen into adjoining dry cliff faces at the same level.
+  Only the loose stones at the threshold come from the object model.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate by default. **`fragments: "terrain"`** leaves isolated parts in the terrain, as
   with boulder corners that also occur in cliff faces.

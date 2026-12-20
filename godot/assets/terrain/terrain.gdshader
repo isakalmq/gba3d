@@ -16,6 +16,8 @@ void vertex() {
 }
 
 #include "res://assets/terrain/ground.gdshaderinc"
+varying float daylight;
+#define TERRAIN_DAYLIGHT
 #include "res://assets/lighting/sun.gdshaderinc"
 
 // Broken seams in the stone follow one oblique grain across the floor,
@@ -102,6 +104,9 @@ void fragment() {
 		float s = fbm(vec3(p.x * 5.0, p.y * 1.2 + TIME * 2.0, p.z * 5.0));
 		k = mix(1.0, 0.8 + 0.4 * s, rock);
 	}
-	ALBEDO = to_linear(clamp(base * k, 0.0, 1.0)) * contact(world_pos);
+	// Vertex alpha is the fraction of daylight reaching the passage.
+	daylight = COLOR.a;
+	ALBEDO = to_linear(clamp(base * k, 0.0, 1.0) * daylight) * contact(world_pos);
+	EMISSION = to_linear(vec3(0.055, 0.040, 0.095)) * (1.0 - daylight);
 	ROUGHNESS = 1.0;
 }

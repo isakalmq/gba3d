@@ -82,11 +82,52 @@ TEST_SUITE("data") {
             REQUIRE_FALSE(edge.empty());
             CHECK(heights_at(cut, x, z) == edge);
         }
-        // Both copies of the shared edge and the first sample beyond it are level.
-        for (float x : {1.f - 1.f / in.detail, 1.f, 1.5f, 2.f, 2.f + 1.f / in.detail}) {
-            auto floor = heights_at(cut, x, 1.5f);
-            REQUIRE_FALSE(floor.empty());
-            for (float h : floor) CHECK(h == 2.f);
+        // Both copies of each displaced midpoint share a normal.
+        for (float x : {0.74f, 2.26f}) {
+            std::vector<P> normals;
+            for (size_t i = 0; i < cut.vertex_count(); ++i) {
+                auto [px, h, z] = at(cut, i);
+                if (std::fabs(px - x) < 1e-4f && z == 1.5f)
+                    normals.emplace_back(cut.normals[3 * i], cut.normals[3 * i + 1], cut.normals[3 * i + 2]);
+            }
+            REQUIRE(normals.size() == 2);
+            CHECK(normals.front() == normals.back());
+        }
+
+        // A level path under a roof, with stone extending into both flanks.
+        bool floor = false, roof = false, west = false, east = false;
+        for (auto [i, depth] : cut.shadows) {
+            auto [x, h, z] = at(cut, i);
+            CHECK(h >= 2.f);
+            floor |= h == 2.f && z < 1.5f && depth == 1;
+            roof |= h > 3.3f && z > 1.f && z < 1.5f;
+            west |= x < 1.f;
+            east |= x > 2.f;
+        }
+        CHECK(floor);
+        CHECK(roof);
+        CHECK(west);
+        CHECK(east);
+
+        // Every edge inside the passage and along the three adjoining cliff
+        // edges has one oppositely wound partner, even across tile grids.
+        std::map<std::pair<P, P>, int> edges;
+        for (size_t i = 0; i < cut.indices.size(); i += 3)
+            for (size_t j = 0; j < 3; ++j) {
+                auto a = at(cut, cut.indices[i + j]);
+                auto b = at(cut, cut.indices[i + (j + 1) % 3]);
+                ++edges[{a, b}];
+            }
+        auto inside = [](P p) {
+            auto [x, h, z] = p;
+            return x > 0.7f && x < 2.3f && z >= 1 && z <= 2;
+        };
+        for (const auto& [edge, count] : edges) {
+            auto [a, b] = edge;
+            if (!inside(a) || !inside(b) || (std::get<2>(a) == 2 && std::get<2>(b) == 2)) continue;
+            CHECK(a != b);
+            CHECK(count == 1);
+            CHECK(edges.contains(std::make_pair(b, a)));
         }
     }
 
