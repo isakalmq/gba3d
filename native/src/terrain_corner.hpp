@@ -1,7 +1,10 @@
 // The shared height at a grid intersection, before shaping the cliff faces.
 #pragma once
 
+#include <algorithm>
 #include <array>
+#include <utility>
+#include <vector>
 #include <optional>
 
 #include "terrain.hpp"
@@ -43,5 +46,48 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
     }
     return high.value_or(0.f);
 }
+
+// Each grid intersection has one height and one downhill tangent shared
+// by every adjoining face. The tangent is zero at real landings and rims.
+class TerrainCorners {
+    struct Node {
+        float height, slope = 0;
+    };
+    size_t stride_;
+    std::vector<Node> nodes_;
+
+public:
+    template <class Join>
+    TerrainCorners(const TerrainInput& in, Join join) : stride_(in.width + 1) {
+        nodes_.reserve(stride_ * (in.height + 1));
+        for (int y = 0; y <= in.height; ++y)
+            for (int x = 0; x <= in.width; ++x) nodes_.push_back({terrain_corner(in, x, y)});
+        for (int y = 1; y < in.height; ++y)
+            for (int x = 0; x <= in.width; ++x) {
+                auto& node = nodes_[y * stride_ + x];
+                float north = at(x, y - 1).height - node.height;
+                float south = node.height - at(x, y + 1).height;
+                if (north <= 0 || south <= 0) continue;
+                if ((x > 0 && join(x - 1, y)) || (x < in.width && join(x, y))) node.slope = -std::min(north, south);
+            }
+    }
+
+    const Node& at(int x, int y) const { return nodes_[y * stride_ + x]; }
+
+    bool sloping(int x, int y) const {
+        return at(x, y).slope || at(x + 1, y).slope || at(x, y + 1).slope || at(x + 1, y + 1).slope;
+    }
+
+    // Cubic Hermite height and derivative down one side of the tile.
+    // The smaller adjacent drop limits the tangent to prevent overshoot.
+    std::pair<float, float> column(int x, int y, float v, float eased, float derivative) const {
+        auto [top, m] = at(x, y);
+        auto [bottom, n] = at(x, y + 1);
+        float drop = bottom - top;
+        if (m == 0 && n == 0) return {top + drop * eased, drop * derivative};
+        float q = 3 * drop - 2 * m - n, r = m + n - 2 * drop;
+        return {top + v * (m + v * (q + v * r)), m + v * (2 * q + 3 * v * r)};
+    }
+};
 
 } // namespace emerald

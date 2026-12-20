@@ -74,14 +74,14 @@ struct Sample {
 
 class Builder {
 public:
-    explicit Builder(const TerrainInput& in) : in_(in) {
+    explicit Builder(const TerrainInput& in)
+        : in_(in), corners_(in, [&](int x, int y) {
+              return blends(x, y - 1, x, y) && continuous_wall(in.at(x, y - 1)) && continuous_wall(in.at(x, y));
+          }) {
         small_.resize(in.tiles.size(), -1);
         for (int y = 0; y + 1 < in.height; ++y)
             for (int x = 0; x + 1 < in.width; ++x)
                 if (in.at(x, y).sea_level || in.at(x, y).land_boulder) find_small_rock(x, y);
-        corners_.reserve(static_cast<size_t>(in.width + 1) * static_cast<size_t>(in.height + 1));
-        for (int cy = 0; cy <= in.height; cy++)
-            for (int cx = 0; cx <= in.width; cx++) corners_.push_back(terrain_corner(in, cx, cy));
         detailed_.assign(in.tiles.size(), false);
         varied_.assign(in.tiles.size(), false);
         if (!in.ground.empty()) {
@@ -132,13 +132,15 @@ private:
     size_t index(int x, int y) const {
         return static_cast<size_t>(y) * static_cast<size_t>(in_.width) + static_cast<size_t>(x);
     }
-    float corner(int cx, int cy) const {
-        return corners_[static_cast<size_t>(cy) * static_cast<size_t>(in_.width + 1) + static_cast<size_t>(cx)];
-    }
+    float corner(int cx, int cy) const { return corners_.at(cx, cy).height; }
     const TerrainStyle& style(const TerrainTile& t) const {
         static const TerrainStyle plain;
         return in_.styles && t.style >= 0 && t.style < static_cast<int>(in_.styles->size()) ? (*in_.styles)[t.style]
                                                                                             : plain;
+    }
+    bool continuous_wall(const TerrainTile& t) const {
+        auto shape = style(t).shape;
+        return !t.sea_level && !t.coastal_base && !t.land_boulder && shape != Shape::Strata && shape != Shape::Smooth;
     }
     static int layer_count(const TerrainStyle& st) { return st.bands > 0 ? st.bands : 3; }
 
@@ -301,6 +303,15 @@ private:
         float steep = style(t).steepness, du, dv;
         float pu = profile(u, steep, &du), pv = profile(v, steep, &dv);
         float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
+        if (corners_.sloping(x, y) && continuous_wall(t)) {
+            auto [left, dl] = corners_.column(x, y, v, pv, dv);
+            auto [right, dr] = corners_.column(x + 1, y, v, pv, dv);
+            if (gx) {
+                *gx = (right - left) * du;
+                *gz = lerp(dl, dr, pu);
+            }
+            return lerp(left, right, pu);
+        }
         if (gx) {
             *gx = lerp(b - a, d - c, pv) * du;
             *gz = lerp(c - a, d - b, pu) * dv;
@@ -984,7 +995,7 @@ private:
     };
 
     const TerrainInput& in_;
-    std::vector<float> corners_;
+    TerrainCorners corners_;
     static constexpr int GroundQuads = 4;   // quads along a tile's edge where its ground colour changes
     std::vector<bool> detailed_;
     std::vector<bool> varied_;
