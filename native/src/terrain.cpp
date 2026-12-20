@@ -5,6 +5,8 @@
 #include <cmath>
 #include <unordered_map>
 
+#include "terrain_corner.hpp"
+
 namespace emerald {
 
 namespace {
@@ -76,29 +78,9 @@ public:
         for (int y = 0; y + 1 < in.height; ++y)
             for (int x = 0; x + 1 < in.width; ++x)
                 if (in.at(x, y).sea_level || in.at(x, y).land_boulder) find_small_rock(x, y);
-        corners_.assign(static_cast<size_t>(in.width + 1) * static_cast<size_t>(in.height + 1), 0.f);
+        corners_.reserve(static_cast<size_t>(in.width + 1) * static_cast<size_t>(in.height + 1));
         for (int cy = 0; cy <= in.height; cy++)
-            for (int cx = 0; cx <= in.width; cx++) {
-                float h = -1e9f;
-                std::optional<float> wet_base;
-                bool dry_coast = false;
-                for (int dy = -1; dy <= 0; dy++)
-                    for (int dx = -1; dx <= 0; dx++) {
-                        const auto& t = in.at(cx + dx, cy + dy);
-                        // A wet corner rises toward the solid ridge. Its exposed edges
-                        // meet the seabed instead of extending the ridge over the water.
-                        if (t.over_water) wet_base = t.coastal_base;
-                        else if (t.kind != Kind::None) {
-                            h = std::max(h, t.height);
-                            if (t.coastal_base) dry_coast = true;
-                        }
-                    }
-                // Only the wet tile has water underneath. Sinking a shared beach
-                // corner exposes the vertical side of the water box on the dry tile.
-                if (wet_base && h <= *wet_base) h = dry_coast ? *wet_base : *wet_base - in.water_depth * 0.35f;
-                corners_[static_cast<size_t>(cy) * static_cast<size_t>(in.width + 1) + static_cast<size_t>(cx)] =
-                    h < -1e8f ? 0 : h;
-            }
+            for (int cx = 0; cx <= in.width; cx++) corners_.push_back(terrain_corner(in, cx, cy));
         detailed_.assign(in.tiles.size(), false);
         varied_.assign(in.tiles.size(), false);
         if (!in.ground.empty()) {
@@ -542,6 +524,11 @@ private:
                     const TerrainTile& other = on_a ? b : a;
                     if (mine.kind != Kind::Free || other.kind == Kind::None) continue;
                     int mx = on_a ? tx : bx, my = on_a ? ty : by;
+                    // A wall that rises beside a level opening (stairs)
+                    // must meet the upper landing without a bevel cut into it.
+                    if (other.kind == Kind::Flat && mine.height == other.height &&
+                        (mine.stone_ground || below_stone(mx, my)))
+                        continue;
                     float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
                     int ox = on_a ? bx : tx, oy = on_a ? by : ty;
                     float there = base(ox, oy, clamp01(qx - ox), clamp01(qz - oy));
@@ -678,7 +665,6 @@ private:
         if (bank || (t.stone_ground && t.kind == Kind::Free)) {
             // The shelf and the wall are one stone. Let the normal do most
             // of the shading and keep a little occlusion at the foot.
-            if (bank && s.pos.y <= t.height) return ground_colour(s.pos, t.top);
             const auto& st = style(t);
             float slope = smoothstep(0.03f, 0.18f, 1 - normal.y);
             float crown = t.land_boulder ? smoothstep(0.f, 0.95f, s.pos.y - t.height) : 1 - slope;
@@ -891,7 +877,12 @@ private:
                 nrm = len > 1e-9f ? nrm * (1 / len) : V3{0, 1, 0};
                 out_.normals[i * 3] = nrm.x, out_.normals[i * 3 + 1] = nrm.y, out_.normals[i * 3 + 2] = nrm.z;
                 const auto& sample = st.samples[k];
-                if (bank) out_.attributes[4 * i + 2] = smoothstep(0.f, 0.08f, sample.pos.y - t.height);
+                if (bank) {
+                    // Keep the vertex colour pure stone even at the foot. The
+                    // shader samples the lawn separately below the cut.
+                    out_.attributes[4 * i + 1] = -1.f;
+                    out_.attributes[4 * i + 2] = smoothstep(0.f, 0.08f, sample.pos.y - t.height);
+                }
                 Colour c = colour(t, sample, nrm, st.n > 1, bank);
                 out_.colours[i * 3] = c.r, out_.colours[i * 3 + 1] = c.g, out_.colours[i * 3 + 2] = c.b;
             }

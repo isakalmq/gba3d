@@ -243,7 +243,7 @@ hand) names the styles and gives each a shape and a few numbers:
 
 | shape | looks like | Emerald |
 |---|---|---|
-| `creased` | rock with crevices running down it | the general mountains (Routes 111, 112, 120, ...) |
+| `creased` | rock with crevices running down it | the general mountains and the ash cliffs on Routes 114 and 115 |
 | `strata` | horizontal bands across raised vertical ribs | Fallarbor's and Route 114's layered cliffs |
 | `rounded` | soft lumps | the ash-covered hills around Route 113 |
 | `jagged` | sharp ridges and deep crevices | Lavaridge and Mt Chimney |
@@ -260,7 +260,9 @@ Colours come from the game's graphics (`tilegfx.py` reads the decomp's tiles and
 palettes): for each style, the pixels of its cliff metatiles (the `face_`, `side_`,
 `corner_`, `lip_` and `door_` roles), grass and water left out, give its `crease` (the
 darkest), `face` (the upper middle), `lip` (the brightest) and `top` (the commonest lip
-colour); `colors` in the table overrides any of them. Every tile also gets a ground
+colour). Styles can pool their samples via `palette`, so the creased ash cliffs and
+rounded offshore rocks share colours while keeping their own profiles. Each style can
+override individual colours with `colors`. Every tile also gets a ground
 colour, its metatile's commonest pixel; blocked tiles without a cliff role (trees,
 rocks) take the commonest colour of the walkable ground around them, so the terrain under
 a forest reads as grass. A map stores its ground colours as a palette of up to 62 and a
@@ -326,7 +328,9 @@ no Godot in it) each time the view rebuilds the map:
 - blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *free*: each corner takes the highest tile
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
-  its rock, and a mountain of many blocked tiles becomes one hill.
+  its rock, and a mountain of many blocked tiles becomes one hill. On a diagonal
+  stone bend, the blocked lip and its two flanking faces share the low path's
+  corner so neither face exposes a vertical triangle against the path.
 - coastal rock keeps the shared cliff surface across wet and dry tiles. The exporter
   joins blocked faces, lips, corners and rock tops where their height roles connect.
   It samples open water on the outward sides. When these agree on a water level,
@@ -369,7 +373,8 @@ per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/
 broad facets to stone on land and at sea. Where all four quarters have the
 `stone` look, a continuous grain in world coordinates crosses walkable ground,
 blocked tiles and boulders. It also follows a cliff down to its foot, where
-the lower ground resumes. This keeps grass detail off the lip above it.
+the shader cuts back to the lower ground along the crevices. The two surfaces
+keep their own colours and normals up to the antialiased edge.
 
 Each layered cliff tile has
 three horizontal dark bands between four light ones. The mesh supplies the

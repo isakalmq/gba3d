@@ -340,7 +340,7 @@ def export(
         "styles": [
             {
                 "name": n,
-                **{k: v for k, v in style_table.params[n].items() if k != "colors"},
+                **{k: v for k, v in style_table.params[n].items() if k not in ("colors", "palette")},
                 "colors": {**colours[n], **style_table.params[n].get("colors", {})},
             }
             for n in style_table.names
