@@ -42,6 +42,28 @@ class StyleTableTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             table({**TABLE, "styles": {**TABLE["styles"], "rock": {"shape": "pointy"}}})
 
+    def test_shared_palette_pools_cliff_samples_without_changing_shape(self):
+        class Graphics:
+            def names(self):
+                return ["gTileset_A"]
+
+            def is_secondary(self, _):
+                return False
+
+            def metatile(self, pri, sec, mid):
+                return [(128, 112, 80)] if mid == 0x220 else [(220, 202, 180)]
+
+        styles = {**TABLE["styles"], "ash": {"shape": "rounded", "palette": "rock"}}
+        t = table({**TABLE, "styles": styles})
+        roles = {"gTileset_A": {"0x220": "face_s", "0x110": "lip_n"}}
+        colours = ST.palettes(t, roles, Graphics())
+        self.assertEqual(colours["ash"], colours["rock"])
+        self.assertEqual(colours["ash"]["face"], "#807050")
+        self.assertEqual(colours["rock"]["top"], "#dccab4")
+        self.assertEqual(t.params["ash"]["shape"], "rounded")
+        with self.assertRaises(ValueError):
+            table({**TABLE, "styles": {**styles, "ash": {"shape": "rounded", "palette": "missing"}}})
+
     def test_shipped_table_loads(self):
         ST.StyleTable()
 

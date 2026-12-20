@@ -55,6 +55,20 @@ class GroundTableTests(unittest.TestCase):
         with self.assertRaises(ValueError):
             table({"classes": {"grass": "#00ff00"}})  # no covered, no none
 
+    def test_map_ground_overrides_take_precedence_on_that_map(self):
+        t = table(
+            {
+                "classes": CLASSES,
+                "tilesets": {"gTileset_A": {"0x001": "grass", "0x002": "water"}},
+                "maps": {"ROUTE115": {"0x001,0x003-0x005": "path"}},
+            }
+        )
+        for mid in (1, 3, 4, 5):
+            self.assertEqual(t.of_metatile("gTileset_A", mid, "ROUTE115"), ["path"] * 4)
+        self.assertIsNone(t.of_metatile("gTileset_A", 6, "ROUTE115"))
+        self.assertEqual(t.of_metatile("gTileset_A", 1, "ROUTE114"), ["grass"] * 4)
+        self.assertEqual(t.of_metatile("gTileset_A", 2, "ROUTE115"), ["water"] * 4)
+
     def test_save_writes_a_single_class_once(self):
         t = table(
             {
