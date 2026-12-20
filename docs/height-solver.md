@@ -331,6 +331,11 @@ no Godot in it) each time the view rebuilds the map:
   its rock, and a mountain of many blocked tiles becomes one hill. On a diagonal
   stone bend, the blocked lip and its two flanking faces share the low path's
   corner so neither face exposes a vertical triangle against the path.
+- consecutive south-facing drops in a dry rock wall share a downhill slope at
+  each internal row. The smaller of the two drops sets that slope, so the wall
+  stays continuous above a cave arch. A real landing ends the run. East and
+  west faces keep their individual ledges, and layered cliffs and waterfalls
+  retain their own profiles.
 - coastal rock keeps the shared cliff surface across wet and dry tiles. The exporter
   joins blocked faces, lips, corners and rock tops where their height roles connect.
   It samples open water on the outward sides. When these agree on a water level,

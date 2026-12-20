@@ -68,6 +68,41 @@ std::vector<float> heights_at(const TerrainMesh& m, float x, float z) {
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("a south wall slopes through intermediate rows above a passage") {
+        auto in = input({"...", "###", "###", "###", "..."}, {"333", "222", "111", "000", "000"});
+        auto plain = styles();
+        plain[0].relief = 0;
+        in.styles = &plain;
+        in.tiles[10].recess = true;
+        auto mesh = build_terrain(in);
+        float step = 1.f / in.detail;
+        for (float z : {2.f, 3.f}) {
+            float h = 4 - z;
+            auto edge = heights_at(mesh, 1.5f, z);
+            REQUIRE(edge.size() == 2);
+            for (float y : edge) CHECK(y == h);
+            // The very next sample uphill must already be on the face.
+            CHECK(heights_at(mesh, 1.5f, z - step).at(0) > h + 0.8f * step);
+            CHECK(heights_at(mesh, 0.5f, z + step).at(0) < h - 0.8f * step);
+        }
+        CHECK(heights_at(mesh, 1.5f, 4.f).at(0) == 0);
+    }
+
+    TEST_CASE("east and west faces retain a shelf between consecutive drops") {
+        auto plain = styles();
+        plain[0].relief = 0;
+        for (auto heights : {"32100", "00123"}) {
+            auto in = input({".###."}, {heights});
+            in.styles = &plain;
+            auto mesh = build_terrain(in);
+            for (float x : {2.f, 3.f}) {
+                float h = heights_at(mesh, x, 0.5f).at(0);
+                for (float offset : {-1.f / in.detail, 1.f / in.detail})
+                    CHECK(heights_at(mesh, x + offset, 0.5f).at(0) == doctest::Approx(h));
+            }
+        }
+    }
+
     TEST_CASE("a recess opens into adjoining wall tiles and leaves the upper cliff intact") {
         auto in = input({"###", "###", "..."}, {"333", "222", "222"});
         auto plain = styles();
