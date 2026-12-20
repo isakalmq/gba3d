@@ -68,6 +68,59 @@ std::vector<float> heights_at(const TerrainMesh& m, float x, float z) {
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("a horizontal join inside a mapped wall stays rock until a real floor") {
+        auto in = input({"...", "###", "###", "..."}, {"111", "111", "111", "111"});
+        for (int i = 3; i < 9; ++i) in.tiles[i].role = SurfaceRole::Face;
+        auto m = build_terrain(in);
+        bool joined = false, transition = false, end = false;
+        for (size_t i = 0; i < m.vertex_count(); ++i) {
+            auto [x, y, z] = at(m, i);
+            if (m.attributes[4 * i + 1] != -2 || x < 1 || x > 2) continue;
+            float cover = m.attributes[4 * i + 2];
+            if (z == 2) {
+                CHECK(cover == 1);
+                CHECK(m.normals[i * 3 + 1] == doctest::Approx(1));
+                joined = true;
+            }
+            if (z == 1 || z == 3) {
+                CHECK(cover == 0);
+                end = true;
+            }
+            if (cover > 0 && cover < 1) transition = true;
+        }
+        CHECK(joined);
+        CHECK(transition);
+        CHECK(end);
+    }
+
+    TEST_CASE("a mapped turn bends all four patches together and respects fixed openings") {
+        for (int q = 0; q < 4; ++q) {
+            auto in = input({"##", "##"}, {"00", "00"});
+            in.tiles[q].height = 1;
+            in.tiles[q].role = SurfaceRole::Lip;
+            auto m = build_terrain(in);
+            CHECK(heights_at(m, 1, 1).empty());
+            // The four shared tips move toward the isolated high quadrant.
+            float x = 1 + (q & 1 ? 0.21f : -0.21f), z = 1 + (q & 2 ? 0.21f : -0.21f);
+            CHECK(heights_at(m, x, z).size() == 4);
+            in.tiles[q ^ 1].fixed_outline = true;
+            CHECK(heights_at(build_terrain(in), 1, 1).size() == 4);
+        }
+    }
+
+    TEST_CASE("collision does not change level stone coverage or colour") {
+        auto in = input({".#"}, {"00"});
+        for (auto& t : in.tiles) t.stone_ground = true;
+        in.ground.assign(8, Colour{0.6f, 0.5f, 0.4f});
+        auto m = build_terrain(in);
+        for (size_t i = 0; i < m.vertex_count(); ++i) {
+            CHECK(m.attributes[4 * i + 2] == 1);
+            CHECK(m.colours[3 * i] == doctest::Approx(0.6f));
+            CHECK(m.colours[3 * i + 1] == doctest::Approx(0.5f));
+            CHECK(m.colours[3 * i + 2] == doctest::Approx(0.4f));
+        }
+    }
+
     TEST_CASE("a south wall slopes through intermediate rows above a passage") {
         auto in = input({"...", "###", "###", "###", "..."}, {"333", "222", "111", "000", "000"});
         auto plain = styles();

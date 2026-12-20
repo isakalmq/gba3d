@@ -22,6 +22,7 @@ The output (never edit it by hand; rerun this) is:
                                                                     needs fill_last, and which are no ground
    "maps": {"ROUTE103": {"width": 80, "height": 20,
                          "rows": ["0000...", ...],          one digit per tile: 0-9, a-z, A-Z
+                         "surface_rows": ["0012...", ...], 0 ground, 1 face, 2 lip, 3 corner
                          "style_rows": ["0011...", ...],    each tile's terrain style, an index into "styles"
                          "rock_rows": ["0g0k...", ...],     each tile of a rock standing in the sea
                                                             (flag 16), and sides meeting
@@ -172,6 +173,23 @@ def coastal_rows(m, coast):
     return {"coastal_rows": ["".join(cells.get((x, y), "0") for x in range(m.width)) for y in range(m.height)]}
 
 
+def surface_rows(grid) -> dict[str, list[str]]:
+    """Retain the artwork's footprint even where several faces share a level."""
+
+    def surface(role):
+        parts = (role or "").split("+")
+        if any(p.startswith("corner_") for p in parts):
+            return "3"
+        if any(p.startswith(("face_", "side_", "door_")) for p in parts):
+            return "1"
+        return "2" if any(p.startswith("lip_") for p in parts) else "0"
+
+    cells = "".join(map(surface, grid.roles))
+    if not cells.strip("0"):
+        return {}
+    return {"surface_rows": [cells[i : i + grid.w] for i in range(0, len(cells), grid.w)]}
+
+
 def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str]:
     """Each tile's terrain style, as a digit indexing the file's "styles"."""
     import rom as R
@@ -315,6 +333,7 @@ def export(
                 "height": r.grid.h,
                 "rows": rows(r),
                 "style_rows": style_rows(maps, statics[names[g]], style_table, style_index),
+                **surface_rows(r.grid),
                 **rock_rows(r.grid, water[local[g]]),
                 **coastal_rows(statics[names[g]], coast),
                 "ground_colors": ["#%02x%02x%02x" % c for c in pal],

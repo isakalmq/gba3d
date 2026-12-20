@@ -48,6 +48,8 @@ MAPS = [
     "ROUTE112",
     "ROUTE113",
     "ROUTE115",
+    "ROUTE116",
+    "LILYCOVE_CITY",
     "FALLARBOR_TOWN",
 ]
 VIEWS = "game"

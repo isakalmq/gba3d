@@ -431,6 +431,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 } else {
                     t.kind = K::Flat;
                 }
+                t.fixed_outline = modelled;
+                if (t.kind == K::Free && !modelled && !t.sea_level && !t.over_water && !t.land_boulder)
+                    t.role = heights.surface_at(heights_map, x, y);
                 t.height = h;
                 t.top = heights.ground_at(heights_map, x, y).value_or(inside ? Ground : BorderGround);
                 if (t.kind == K::Water) {
@@ -629,7 +632,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                             tin.ground[i] = c;
                             // Only a solid stone floor overrides the tile's ground shader.
                             auto& tile = tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2];
-                            if (qx % 2 == 0 && qy % 2 == 0) tile.stone_ground = look.stone;
+                            if (qx % 2 == 0 && qy % 2 == 0)
+                                tile.stone_ground = look.stone && !tile.sea_level && !tile.over_water;
                             else tile.stone_ground &= look.stone;
                         }
                         rgb[3 * i] = byte(c.r);

@@ -24,7 +24,7 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
         else if (t.kind != Kind::None) {
             if (!high || *high < t.height) high = t.height;
             if (t.coastal_base) dry_coast = true;
-            if (t.kind == Kind::Flat && t.stone_ground && !t.coastal_base && !t.sea_level) path = i;
+            if (t.kind == Kind::Flat && !t.coastal_base && !t.sea_level) path = i;
         }
     }
 
@@ -39,8 +39,8 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
         float low = tiles[path]->height;
         auto face = [&](int offset, float height) {
             const auto& t = *tiles[path ^ offset];
-            return t.kind == Kind::Free && t.stone_ground && t.height == height && !t.land_boulder && !t.coastal_base &&
-                   !t.sea_level;
+            return t.kind == Kind::Free && !t.fixed_outline && t.height == height && !t.land_boulder &&
+                   !t.coastal_base && !t.sea_level;
         };
         if (face(1, low) && face(2, low) && face(3, *high)) return low;
     }

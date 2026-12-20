@@ -266,6 +266,25 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK_FALSE(gba3d::plan_world(grid_of(21, 20), bpee(), "LITTLEROOT_TOWN").terrain);
 }
 
+TEST_CASE("a walkable stone shelf and its blocked cliff keep the same material") {
+    const auto* map = bpee().heights.map("ROUTE116");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    // Route116/map.bin, immediately above the stairs at (53,8).
+    size_t i = static_cast<size_t>(6 + g.offset) * g.width + 53 + g.offset;
+    g.blocks[i] = 0x047c;
+    g.blocks[i + g.width] = 0x5071;
+    auto plan = gba3d::plan_world(g, bpee(), "ROUTE116");
+    const auto& in = plan.terrain_input;
+    const auto& cliff = in.at(53 - in.x0, 6 - in.y0);
+    const auto& shelf = in.at(53 - in.x0, 7 - in.y0);
+    CHECK(cliff.role == SurfaceRole::Face);
+    CHECK(cliff.kind == TerrainTile::Kind::Free);
+    CHECK(shelf.kind == TerrainTile::Kind::Flat);
+    CHECK(cliff.stone_ground);
+    CHECK(shelf.stone_ground);
+}
+
 TEST_CASE("the ash plateau keeps its stone across the ridges and the Route 114 connection") {
     const auto* map = bpee().heights.map("ROUTE115");
     REQUIRE(map);

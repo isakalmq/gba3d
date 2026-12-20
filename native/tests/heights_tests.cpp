@@ -32,7 +32,7 @@ const char* Cross = R"({"game_code": "TEST",
               {"direction": "left", "offset": 0, "map": "WEST", "shift": -3}, {"direction": "right", "offset": 1, "map": "EAST"}]},
   "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "connections": []},
   "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "style_rows": ["0000"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["0000"], "connections": []},
-  "WEST":  {"rock_rows": ["gg", "00"], "rock_water_rows": ["11", "00"], "width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": [
+  "WEST":  {"surface_rows": ["12", "30"], "rock_rows": ["gg", "00"], "rock_water_rows": ["11", "00"], "width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": [
               {"direction": "left", "offset": 0, "map": "FAR", "shift": 2}]},
   "FAR":   {"width": 1, "height": 2, "rows": ["x", "y"], "style_rows": ["0", "0"], "ground_colors": ["#000000"], "ground_rows": ["0", "0"], "connections": []},
   "EAST":  {"width": 1, "height": 1, "rows": ["Z"], "style_rows": ["1"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["1"], "connections": []}}})";
@@ -40,6 +40,14 @@ const char* Cross = R"({"game_code": "TEST",
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("cliff roles follow map connections without an elevation shift") {
+        auto h = Heights::parse(Cross);
+        CHECK(h.surface_at("MID", -2, 0) == SurfaceRole::Face);
+        CHECK(h.surface_at("MID", -1, 0) == SurfaceRole::Lip);
+        CHECK(h.surface_at("MID", -2, 1) == SurfaceRole::Corner);
+        CHECK(h.surface_at("MID", 0, 0) == SurfaceRole::Ground);
+    }
+
     TEST_CASE("Island Cave keeps its water corners, dry ridge and walkable entrance separate") {
         const auto& h = shipped();
         const auto* m = h.map("ROUTE105");

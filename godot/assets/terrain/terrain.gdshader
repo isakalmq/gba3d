@@ -1,7 +1,7 @@
 // The terrain mesh (native/src/terrain.cpp): vertex colours from the styles' palettes, and
 // each style's fine detail drawn here, per pixel, from the world position.
 // UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth),
-// UV.y its detail (-1 on a stone bank, rib projection for strata); UV2.x the band count for strata or exposed stone
+// UV.y its detail (-2 on mapped faces, -1 on a stone bank, rib projection for strata); UV2.x the band count for strata or exposed stone
 // coverage otherwise, UV2.y the height within strata or the crevice depth.
 shader_type spatial;
 
@@ -52,8 +52,9 @@ void fragment() {
 	vec3 base = COLOR.rgb;
 	float k = 1.0;
 	bool strata = shape > 0.5 && shape < 1.5;
-	bool bank = attrs.y < 0.0;
-	if (!strata && (attrs.z > 0.0 || bank)) {
+	bool mapped = attrs.y < -1.5;
+	bool bank = attrs.y < 0.0 && !mapped;
+	if (!strata && (attrs.z > 0.0 || mapped || bank)) {
 		// Cool the sunlit stone slightly. The lawn can meet it at the
 		// foot, where it must use its own colour under the grass detail.
 		// Catch a narrow highlight along the sun-facing bevels.
@@ -64,6 +65,14 @@ void fragment() {
 		if (rock > 0.0) {
 			float planes = rock_planes(p, world_normal) - 0.058 * attrs.w;
 			stone *= mix(1.0, planes, 0.76 * rock);
+		}
+		if (mapped && attrs.z < 1.0) {
+			// The mesh already blends the floor and cliff palettes. Apply
+			// texture detail and normal perturbation with the same coverage.
+			vec3 floor_normal = NORMAL;
+			vec3 floor_rgb = ground_detail(base, world_pos, floor_normal, mat3(VIEW_MATRIX));
+			stone = mix(floor_rgb, stone, attrs.z);
+			NORMAL = normalize(mix(floor_normal, NORMAL, attrs.z));
 		}
 		base = stone;
 		if (bank) {
@@ -77,7 +86,7 @@ void fragment() {
 			base = mix(lawn, stone, cover) * (1.0 - 0.14 * (1.0 - smoothstep(0.0, 0.4, abs(edge))));
 			NORMAL = normalize(mix(lawn_normal, NORMAL, cover));
 		}
-	} else if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
+	} else if (shape < -0.5 || (steep < 0.03 && any(greaterThan(texture(coverage, ground_uv(world_pos)).rg, vec2(0.0))))) {
 		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
 	} else if (strata) {
 		// Three dark beds between four light ones. The half-period and

@@ -237,6 +237,13 @@ gives the answer in `map`'s scale. The 3D view draws each map in its own scale: 
 player crosses into the next map, the ground, the people and the camera all move to the
 new scale in the same frame, so nothing visibly jumps.
 
+**Surface roles.** The solver also exports the footprint of the cliff artwork.
+Each digit of `surface_rows` represents ordinary ground (0), a face (1), a lip
+(2) or a corner (3). Maps containing only ground omit these rows.
+`Heights::surface_at` follows the same map connections as heights. A connection's
+vertical shift leaves the role unchanged. Two successive face rows describe one
+wall even when their solved elevations happen to match.
+
 **Terrain styles and colours.** The file also says how each tile's rock looks, so the 3D
 view can draw mountains of different kinds. `tools/heights/styles_bpee.json` (edited by
 hand) names the styles and gives each a shape and a few numbers:
@@ -331,6 +338,12 @@ no Godot in it) each time the view rebuilds the map:
   its rock, and a mountain of many blocked tiles becomes one hill. On a diagonal
   stone bend, the blocked lip and its two flanking faces share the low path's
   corner so neither face exposes a vertical triangle against the path.
+- on dry cliffs the mesh follows the outlines of the shelves and faces.
+  At each turn, three quadrants meet one. The shared corner moves toward
+  the lone quadrant by 0.21 tile on each axis. A quadratic falloff bends the
+  surrounding patches and any vertical closure together. The curve has no
+  influence a tile away. Model footprints, openings, water and separated rock
+  edges pin their corners.
 - consecutive south-facing drops in a dry rock wall share a downhill slope at
   each internal row. The smaller of the two drops sets that slope, so the wall
   stays continuous above a cave arch. A real landing ends the run. East and
@@ -367,9 +380,15 @@ no Godot in it) each time the view rebuilds the map:
 - where two tiles don't blend (level ground beside a free tile, water, another style)
   the higher rim is rounded off and a wall closes the drop.
 
-Slopes are coloured with the style's face and crease colours, rims with its lip, and
-level parts (of level tiles, and of free ones: under trees, on cliff tops) with the
-ground class's colour, blended between quarters' centres; a tile whose ground changes is
+For mapped dry faces and corners, the mesh measures distance to the nearest
+adjoining floor before adding relief. A floor blends into the face over 0.34
+tile, with vertical separation counting twice. An intermediate row of wall
+has no floor to sample, even where a facet points upward. Stone floors carry
+their grain across the join. The shader receives the rock coverage in UV2.x
+and a mapped face marker of −2 in UV.y. Normals control light and facets.
+Layered cliffs, waterfalls and submerged rocks retain their own profiles.
+
+Ground colours blend between quarter centres. A tile whose ground changes is
 drawn in smaller quads so the blend shows. The class colours are plain stand-ins until
 the classes get real looks. Models that stand in the ground draw their ground surfaces
 the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
@@ -377,7 +396,7 @@ the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
 broad facets to stone on land and at sea. Where all four quarters have the
 `stone` look, a continuous grain in world coordinates crosses walkable ground,
-blocked tiles and boulders. It also follows a cliff down to its foot, where
+blocked tiles and boulders. On unmarked stone banks
 the shader cuts back to the lower ground along the crevices. The two surfaces
 keep their own colours and normals up to the antialiased edge.
 
