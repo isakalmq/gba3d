@@ -66,6 +66,7 @@ struct Sample {
     V3 pos;
     float slope = 0;    // how much of a slope the point is on, 0..1
     float crease = 0;   // 0..1: how deep in a crevice (or a strata band's shadow)
+    float shelf = 0;    // coverage of a level rock top up to its rounded shoulder
     float floor_blend = 0;
     float wall = -1; // mapped rock coverage, before relief
     Colour floor_colour{};
@@ -238,7 +239,11 @@ private:
     /// game draws apart (TerrainTile::rock_edges, marked on either tile).
     bool cut(int ax, int ay, int bx, int by) const {
         int e = by < ay ? 0 : bx > ax ? 1 : by > ay ? 2 : 3;
-        return (in_.at(ax, ay).rock_edges >> e & 1) || (in_.at(bx, by).rock_edges >> ((e + 2) % 4) & 1);
+        const auto &a = in_.at(ax, ay), &b = in_.at(bx, by);
+        // A closed sea outline and an adjacent coastal wall can have
+        // water at the same elevation without sharing a rock surface.
+        if (a.sea_level && b.sea_level && a.coastal_base.has_value() != b.coastal_base.has_value()) return true;
+        return (a.rock_edges >> e & 1) || (b.rock_edges >> ((e + 2) % 4) & 1);
     }
     /// Whether the edge between neighbouring tiles is drawn as one surface: both free, of one
     /// style, and not two rocks the game draws apart.
@@ -474,6 +479,7 @@ private:
         shoulder = submerged_height(shoulder, water);
         s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
+        s.shelf = plateau * smoothstep(0.55f, 1.f, rise);
         s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
         s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
         return s;
@@ -764,7 +770,7 @@ private:
     static Colour wall_colour(const TerrainStyle& st, const Sample& s) {
         Colour rock = mix(st.face, st.top, 0.36f);
         rock = mix(rock, st.crease, 0.12f + 0.06f * s.crease + 0.09f * s.hollow);
-        return mix(rock, st.top, 0.40f * s.rim);
+        return mix(mix(rock, st.top, 0.40f * s.rim), mix(st.top, st.lip, 0.25f), 0.68f * s.shelf);
     }
 
     /// A vertex's colour. A free tile's level parts are its style's top where it's part of

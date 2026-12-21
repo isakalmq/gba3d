@@ -194,6 +194,51 @@ TEST_SUITE("data") {
         }
     }
 
+    TEST_CASE("enclosed coastal faces carry the crest to the tip but stop at a water gap") {
+        auto in = input({"~##~", "~##~", "~##~", "~##~", "~~~~", "~##~", "~##~", "~~~~"},
+                        {"0110", "0000", "0000", "0000", "0000", "0000", "0000", "0000"});
+        for (auto& t : in.tiles) {
+            if (t.kind != TerrainTile::Kind::Free) continue;
+            t.coastal_base = 0;
+            if (t.height == 0) {
+                t.role = SurfaceRole::Face;
+                t.over_water = true;
+                t.sea_level = 0;
+            }
+        }
+        auto palette = styles();
+        palette[0].relief = 0;
+        in.styles = &palette;
+        auto mesh = build_terrain(in);
+        auto top = [&](float z) {
+            auto h = heights_at(mesh, 2, z);
+            REQUIRE_FALSE(h.empty());
+            return *std::max_element(h.begin(), h.end());
+        };
+        CHECK(top(3) == doctest::Approx(1));
+        CHECK(top(3.5f) > 0);
+        CHECK(top(4) <= 0);
+        CHECK(top(6) <= 0);
+    }
+
+    TEST_CASE("a peak bounded by wet corners keeps its own waterline beside a taller sea rock") {
+        auto in =
+            input({"~~~~", "~rr~", "~rr~", "~##~", "~##~", "~~~~"}, {"0000", "0330", "0330", "0000", "0000", "0000"});
+        for (int i : {13, 14, 17, 18}) {
+            auto& t = in.tiles[i];
+            t.coastal_base = t.sea_level = 0;
+            t.over_water = true;
+            t.role = SurfaceRole::Corner;
+        }
+        auto mesh = build_terrain(in);
+        auto join = heights_at(mesh, 2, 3);
+        REQUIRE_FALSE(join.empty());
+        CHECK(*std::max_element(join.begin(), join.end()) <= 0);
+        auto top = heights_at(mesh, 2, 4);
+        REQUIRE_FALSE(top.empty());
+        CHECK(*std::max_element(top.begin(), top.end()) == doctest::Approx(1));
+    }
+
     TEST_CASE("a submerged bank shares the full profile of its dry continuation") {
         auto in = input({".#.", "~#.", "~#."}, {"001", "001", "001"});
         for (int i : {1, 4, 7}) {

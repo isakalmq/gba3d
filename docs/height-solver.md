@@ -78,6 +78,8 @@ is rows at 0 and 2, with the top at 4.
    different things on different maps).
 3. `rocks` describes which metatiles can form an outcrop and which behaviours
    count as shallow water. A local mass touching a beach keeps its land roles.
+   A closed rock against that mass can still stand in the sea when the
+   entire outline is visible locally and both sides of each join agree.
    For each connected set of maps, `tools/heights/patterns.py` follows the actual
    connection offsets and joins pieces whose facing edges are both open. A lip
    or face closes one side and an outer corner closes two. An override on any
@@ -362,7 +364,11 @@ no Godot in it) each time the view rebuilds the map:
   west faces keep their individual ledges, and layered cliffs and waterfalls
   retain their own profiles.
 - coastal faces use the same corner heights, slope profile and relief as
-  inland faces. A submerged corner stores the water surface height and
+  inland faces. Where four coastal tiles meet at the foot elevation,
+  the nearest raised crest continues through enclosed intersections of
+  the same rock style and water level. A gap in the rock stops the ridge.
+  Where four rock corners over water enclose a summit, it rises one tier
+  above the waterline. A submerged corner stores the water surface height and
   a separate flag. Only the foot sinks below that plane after shaping,
   so the seabed depth cannot steepen the exposed wall. The exporter
   joins blocked faces, lips, corners and rock tops where their height roles connect.
@@ -390,7 +396,8 @@ no Godot in it) each time the view rebuilds the map:
   if they disagree. Each slice receives that plane in its own coordinates,
   even if it has no local water. The bridge applies connection shifts to both
   surface and water elevations.
-  The view keeps walkable tiles level. On blocked tiles the mesh interpolates the
+  The view keeps walkable tiles and mapped interior shelves level, including
+  shelves blocked by collision. On the exposed rim the mesh interpolates the
   shelf and ridge heights and tapers toward the waterline in both axes. Broad
   variations in world space shift the crest between tiers. Exposed shelves
   taper across a full tile with the underwater drop confined to the foot. A closed

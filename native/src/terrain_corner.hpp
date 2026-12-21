@@ -39,7 +39,10 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submer
         if (t.kind == Kind::Flat && !t.fixed_outline) floor = std::max(floor.value_or(t.height), t.height);
         if (t.over_water || (t.coastal_base && t.sea_level)) wet_base = t.coastal_base;
         else if (t.kind != Kind::None) {
-            if (!high || *high < t.height) high = t.height;
+            // An offshore peak is shaped separately. Its outline meets
+            // the next bank at the waterline.
+            float edge = t.kind == Kind::Free && !t.coastal_base ? t.sea_level.value_or(t.height) : t.height;
+            if (!high || *high < edge) high = edge;
             if (t.coastal_base) dry_coast = true;
             if (t.kind == Kind::Flat && !t.coastal_base && !t.sea_level) path = i;
         }
@@ -89,6 +92,45 @@ class TerrainCorners {
     size_t stride_;
     std::vector<Node> nodes_;
 
+    // Coastal face tiles store the foot of the cliff. Inside a narrow
+    // spur all four samples can be feet. Carry the nearest crest through
+    // fully enclosed intersections before computing the slope tangents.
+    void extend_crests(const TerrainInput& in) {
+        std::vector<size_t> queue;
+        std::vector<std::optional<float>> bases(nodes_.size());
+        for (int y = 1; y < in.height; ++y)
+            for (int x = 1; x < in.width; ++x) {
+                const auto& t = in.at(x, y);
+                if (!t.coastal_base) continue;
+                const std::array cells{&t, &in.at(x - 1, y), &in.at(x, y - 1), &in.at(x - 1, y - 1)};
+                bool enclosed = true, summit = true;
+                for (const auto* a : cells) {
+                    enclosed &= a->kind == TerrainTile::Kind::Free && a->coastal_base == t.coastal_base &&
+                                a->style == t.style && !a->fixed_outline && !a->recess;
+                    summit &= a->over_water && a->role == SurfaceRole::Corner;
+                }
+                if (!enclosed) continue;
+                size_t k = y * stride_ + x;
+                bases[k] = t.coastal_base;
+                // Where all four corners depict rock over water, the
+                // enclosed summit rises one sea-rock tier above its foot.
+                if (summit && nodes_[k].height == *bases[k]) {
+                    nodes_[k].height += 1;
+                    nodes_[k].submerged = false;
+                }
+                if (nodes_[k].height > *bases[k]) queue.push_back(k);
+            }
+        for (size_t head = 0; head < queue.size(); ++head) {
+            size_t k = queue[head];
+            for (size_t n : {k - 1, k + 1, k - stride_, k + stride_}) {
+                if (bases[n] != bases[k] || nodes_[n].height != *bases[k]) continue;
+                nodes_[n].height = nodes_[k].height;
+                nodes_[n].submerged = false;
+                queue.push_back(n);
+            }
+        }
+    }
+
 public:
     template <class Join>
     TerrainCorners(const TerrainInput& in, Join join) : stride_(in.width + 1) {
@@ -98,6 +140,7 @@ public:
                 auto& node = nodes_.emplace_back();
                 node.height = terrain_corner(in, x, y, node.submerged);
             }
+        extend_crests(in);
         for (int y = 1; y < in.height; ++y)
             for (int x = 0; x <= in.width; ++x) {
                 auto& node = nodes_[y * stride_ + x];

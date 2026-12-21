@@ -122,6 +122,11 @@ def formations(edges, outlines, wet, excluded):
     def local(t):
         return (n for n in neighbours[t].values() if n and n[0] == t[0])
 
+    def connected(t):
+        return (
+            n for d, n in neighbours[t].items() if n in outlines and d in outlines[t] and OPPOSITE[d] in outlines[n]
+        )
+
     eligible = set()
     for blob in components(outlines, local):
 
@@ -137,12 +142,26 @@ def formations(edges, outlines, wet, excluded):
 
         if all(coast(t) for t in blob):
             eligible.update(blob)
+            continue
+
+        # A closed outline can touch a land cliff while standing in water.
+        # Only detach it when all joins agree and the full perimeter is
+        # visible locally. Partial outlines keep their land and seam rules.
+        for region in components(blob, connected):
+            cells = set(region)
+            if all(coast(t) for t in cells) and all(
+                n is not None
+                and n[0] == t[0]
+                and (d in outlines[t]) == (n in cells)
+                and (n not in outlines or (OPPOSITE[d] in outlines[n]) == (n in cells))
+                for t in cells
+                for d, n in neighbours[t].items()
+            ):
+                eligible.update(cells)
 
     # Join only matching open faces, including those on opposite sides of a seam.
     def joins(t):
-        for d, n in neighbours[t].items():
-            if n in eligible and d in outlines[t] and OPPOSITE[d] in outlines[n]:
-                yield n
+        return (n for n in connected(t) if n in eligible)
 
     part = {t: k for k, region in enumerate(components(eligible, joins)) for t in region}
     links = {k: set() for k in part.values()}

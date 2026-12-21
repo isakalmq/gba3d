@@ -416,8 +416,10 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     }
                 } else if (rock & emerald::RockInSea) {
                     surface = Surface::Outcrop;
-                    // Walkable plateaus stay at the solved elevation.
-                    t.kind = blocked ? K::Free : K::Flat;
+                    // The outline encloses a level shelf even where the player
+                    // cannot stand. Only the exposed rim slopes into the sea.
+                    t.role = heights.surface_at(heights_map, x, y);
+                    t.kind = blocked && t.role != SurfaceRole::Ground ? K::Free : K::Flat;
                     t.sea_level = heights.rock_water_at(heights_map, x, y).value_or(0) * HalfStep;
                     t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
                     if (blocked) at("water").push_back(translate(cx, *t.sea_level - 0.05f, cz));

@@ -134,6 +134,31 @@ TEST_CASE("cave mouths replace only their own door and stand on the walkable war
     }
 }
 
+TEST_CASE("a blocked interior of a sea formation keeps its level shelf") {
+    const auto* map = bpee().heights.map("ROUTE134");
+    REQUIRE(map);
+    auto grid = grid_of(map->width, map->height, bpee().data.behavior("MB_SHALLOW_WATER"));
+    for (int y = 9; y <= 11; ++y)
+        for (int x = 28; x <= 31; ++x) {
+            if (!bpee().heights.rock_at("ROUTE134", x, y)) continue;
+            grid.blocks[size_t(y + grid.offset) * grid.width + x + grid.offset] |= 1 << gen3::GridCollisionShift;
+        }
+    auto plan = gba3d::plan_world(grid, bpee(), "ROUTE134");
+    const auto& in = plan.terrain_input;
+    const auto& shelf = in.at(29 - in.x0, 10 - in.y0);
+    REQUIRE(shelf.sea_level);
+    CHECK(shelf.kind == TerrainTile::Kind::Flat);
+    CHECK(in.at(28 - in.x0, 10 - in.y0).kind == TerrainTile::Kind::Free);
+    const auto& xyz = plan.terrain_mesh->positions;
+    int samples = 0;
+    for (size_t i = 0; i < xyz.size(); i += 3) {
+        if (xyz[i] <= 29 || xyz[i] >= 30 || xyz[i + 2] <= 10 || xyz[i + 2] >= 11) continue;
+        CHECK(xyz[i + 1] == shelf.height);
+        ++samples;
+    }
+    CHECK(samples > 1);
+}
+
 TEST_CASE("a rock keeps the depth of its water when the shoreline mesh is reused") {
     const auto* map = bpee().heights.map("ROUTE134");
     REQUIRE(map);
