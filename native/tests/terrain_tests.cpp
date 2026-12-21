@@ -374,6 +374,41 @@ TEST_SUITE("data") {
         CHECK_FALSE(mesh.waterlines.empty());
     }
 
+    TEST_CASE("sandy banks and exposed lips reach sea level only on their outer edge") {
+        auto in = input({"~~~", "###", "..."}, {"000", "111", "111"});
+        for (int i = 3; i < 6; ++i) {
+            in.tiles[i].coastal_base = 0;
+            if (i == 3) in.tiles[i].role = SurfaceRole::Lip;
+            else in.tiles[i].beach = 3;
+        }
+        auto mesh = build_terrain(in);
+        for (float x : {1.f, 1.5f, 2.f}) {
+            auto edge = heights_at(mesh, x, 1);
+            REQUIRE_FALSE(edge.empty());
+            CHECK(*std::max_element(edge.begin(), edge.end()) == doctest::Approx(0));
+            auto crest = heights_at(mesh, x, 2);
+            REQUIRE_FALSE(crest.empty());
+            CHECK(*std::min_element(crest.begin(), crest.end()) == doctest::Approx(1));
+        }
+    }
+
+    TEST_CASE("receding rock lips spread their rise across the tile and share their crest") {
+        auto in = input({"...", "###", "###", "..."}, {"000", "111", "111", "111"});
+        for (int i = 3; i < 6; ++i) in.tiles[i].role = SurfaceRole::Lip;
+        auto mesh = build_terrain(in);
+        float previous = 0;
+        // Start inside the face, beyond the skirt at the lower floor.
+        for (int k = 1; k <= in.detail; ++k) {
+            auto edge = heights_at(mesh, 1, 1 + float(k) / in.detail);
+            REQUIRE(edge.size() >= 2);
+            for (float h : edge) CHECK(h == doctest::Approx(edge.front()));
+            CHECK(edge.front() >= previous);
+            CHECK(edge.front() - previous < 1.2f / in.detail);
+            previous = edge.front();
+        }
+        CHECK(previous == doctest::Approx(1));
+    }
+
     TEST_CASE("flat ground is level quads facing up") {
         auto m = build_terrain(input({"...", "..."}, {"222", "222"}));
         CHECK(m.vertex_count() == 6 * 4);

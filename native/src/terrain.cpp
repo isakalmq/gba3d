@@ -321,7 +321,7 @@ private:
         float steep = style(t).steepness, du, dv;
         float pu = profile(u, steep, &du), pv = profile(v, steep, &dv);
         float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
-        if (corners_.sloping(x, y) && continuous_wall(t)) {
+        if (continuous_wall(t) && (corners_.sloping(x, y) || c > a || d > b)) {
             auto [left, dl] = corners_.column(x, y, v, pv, dv);
             auto [right, dr] = corners_.column(x + 1, y, v, pv, dv);
             if (gx) {
@@ -450,7 +450,9 @@ private:
                     if (d < distance) {
                         distance = d;
                         diagonal = std::min(std::abs(u - clamp01(u)), std::abs(v - clamp01(v)));
-                        flat_height = a.height;
+                        // A raised coastal tile can slope down to the sea
+                        // along this very edge. Continue its actual profile.
+                        flat_height = a.coastal_base ? base(x, y, clamp01(u), clamp01(v)) : a.height;
                     }
                     continue;
                 }

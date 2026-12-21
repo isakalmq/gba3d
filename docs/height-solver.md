@@ -338,12 +338,14 @@ no Godot in it) each time the view rebuilds the map:
   its rock, and a mountain of many blocked tiles becomes one hill.
   On mapped inland cliffs, a level floor anchors the shared corner. Inside
   a receding ridge without a floor, the four surrounding heights are averaged
-  so a blocked lip cannot project a row of false shelves. Relief fades on
-  slopes that turn away from the camera.
+  so a blocked lip cannot project a row of false shelves. Receding rock
+  slopes spread the rise across the tile, easing to a flat tangent at both
+  ends. A blocked lip carrying part of a slope uses the same material
+  blending as the face. Relief fades on slopes that turn away from the camera.
 - on land and at submerged banks the mesh follows the shelf outline. Only
   on level ground does the face footprint determine the turn. At each turn,
   three quadrants meet one. The shared corner moves toward the lone quadrant
-  by 0.21 tile on each axis. A quadratic falloff in Manhattan distance bends
+  by 0.21 tile on each axis. A smooth radial falloff within 0.7 tile bends
   all adjoining patches and vertical closures together, leaving tile centres
   in place. Openings, raised structures, separate sea formations and water
   boundaries without a water plane under the bank pin the outline.
@@ -367,6 +369,11 @@ no Godot in it) each time the view rebuilds the map:
   sand in the artwork. Only the matching quarters of the cliff carry sand. The
   shoreline spreads those quarters into the water and leaves the other sides steep.
   The beach plane extends under the bent wall to cover the exposed strip.
+  Where a sandy quarter or a raised lip touches water at the bank level,
+  its outer corner meets that plane. An adjoining wet bank follows the
+  slope of the raised tile at the join. Where two submerged faces meet,
+  the shoulder extends into the diagonal water tile even when one face
+  carries water in its own artwork.
   This keeps Island Cave's narrow beach and draws stone down to the sea in Rustboro.
 - the export marks sea rock in `rock_rows` with flag 16 and edges between
   distinct formations with north/east/south/west flags 1/2/4/8. The paired

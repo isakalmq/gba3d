@@ -47,6 +47,7 @@ struct TerrainTile {
     uint8_t rock_edges = 0;
     std::optional<float> coastal_base = std::nullopt;
     bool over_water = false;
+    uint8_t beach = 0;  // sandy quarters of a coastal bank, NW NE SW SE
     bool stone_to_base = false;   // exposed stone meets the water directly
     bool land_boulder = false;   // a closed 2x2 peak rooted in dry ground
     bool recess = false;   // south-facing opening cut into a cliff

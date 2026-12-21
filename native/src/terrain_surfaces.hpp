@@ -33,8 +33,7 @@ public:
                 if (!supports(t)) continue;
                 auto& cell = cells_[k];
                 cell.wall = cliff_face(t) || t.coastal_base || (t.sea_level && t.kind == TerrainTile::Kind::Water) ||
-                            (t.kind == TerrainTile::Kind::Free && !t.land_boulder && !t.sea_level &&
-                             t.role == SurfaceRole::Ground && rises(x, y));
+                            (t.kind == TerrainTile::Kind::Free && !t.land_boulder && !t.sea_level && rises(x, y));
                 if (cell.wall) {
                     cell.source = k;
                     queue.push_back(k);

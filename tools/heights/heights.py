@@ -667,10 +667,17 @@ class RoleTable:
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.maps = d.get("maps", {})
         self.water_parts = {}
+        self.wet_tiles = {}
         if d.get("water_objects"):
             from objects import ObjectTable
 
             objects = ObjectTable()
+            # A prop in the shallows is still water around a neighbouring
+            # formation. Its own placement and collision remain independent.
+            self.wet_tiles = {
+                ts: {mid for mid, obj in tiles.items() if objects.types[obj].get("ground") in ("water", "shallow")}
+                for ts, tiles in objects.tiles.items()
+            }
             for index, pattern in enumerate(objects.patterns):
                 if objects.types[pattern["type"]].get("ground") != "water":
                     continue
@@ -735,7 +742,12 @@ class RoleTable:
                 i, x, y = t
                 mid = layouts[i].metatile(x, y)
                 ts = tilesets[i](mid)
-                return mid in self.water_parts.get(ts, ()) or mid in water.get(ts, ()) or seas[i](x, y)
+                return (
+                    mid in self.wet_tiles.get(ts, ())
+                    or mid in self.water_parts.get(ts, ())
+                    or mid in water.get(ts, ())
+                    or seas[i](x, y)
+                )
 
             for dest, src in zip(forms, P.formations(edges, outlines, wet, excluded)):
                 dest.roles.update(src.roles)

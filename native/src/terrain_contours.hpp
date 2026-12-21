@@ -4,6 +4,7 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <vector>
 
 #include "terrain.hpp"
@@ -75,17 +76,19 @@ public:
         return turns_[i].x || turns_[i + 1].x || turns_[i + stride].x || turns_[i + stride + 1].x;
     }
 
-    // One shared quadratic deformation for both sides of each edge and
+    // One shared radial deformation for both sides of each edge and
     // its vertical closure. Influence dies out within a tile of the turn.
     V3 bend(int x, int y, float u, float v) const {
         int stride = in_.width + 1;
         size_t i = y * stride + x;
-        auto weight = [](float d) {
-            float w = std::max(0.f, 1 - d);
-            return w * w;
+        // A radial falloff has no crease along either tile axis. Stop
+        // short of the tile centre, and keep the tangent flat at both ends.
+        auto weight = [](float dx, float dz) {
+            float t = std::min(1.f, std::hypot(dx, dz) / 0.7f);
+            return 1 - t * t * (3 - 2 * t);
         };
-        return turns_[i] * weight(u + v) + turns_[i + 1] * weight(1 - u + v) + turns_[i + stride] * weight(u + 1 - v) +
-               turns_[i + stride + 1] * weight(2 - u - v);
+        return turns_[i] * weight(u, v) + turns_[i + 1] * weight(1 - u, v) + turns_[i + stride] * weight(u, 1 - v) +
+               turns_[i + stride + 1] * weight(1 - u, 1 - v);
     }
 };
 } // namespace emerald

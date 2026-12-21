@@ -75,6 +75,21 @@ TEST_SUITE("data") {
         auto material = [&](const char* map, int x, int y) {
             return h.ground_classes.at(h.ground_class_at(map, x, y).value()).name;
         };
+        // The two sides of Route125's sand ring: shallow water
+        // 0x196 above the ridge, 0x1a6 below the southern face.
+        CHECK(material("ROUTE125", 106, 18) == "sand");
+        CHECK(material("ROUTE125", 106, 19) == "rock");
+        CHECK(material("ROUTE125", 110, 22) == "rock");
+        CHECK(material("ROUTE125", 110, 23) == "sand");
+        // General 0x0df is the same rock top over water and above a beach.
+        CHECK(material("ROUTE133", 32, 18) == "rock");
+        CHECK(material("ROUTE133", 80, 26) == "rock");
+        // Shallow rock 0x194 beside the 2x2 outcrop is water under a prop.
+        CHECK((h.rock_at("ROUTE133", 43, 27) & RockInSea) != 0);
+        // Route134/map.bin: separate outlines meet without an intervening tile.
+        CHECK((h.rock_at("ROUTE134", 29, 11) & RockEdgeS) != 0);
+        CHECK((h.rock_at("ROUTE134", 29, 12) & RockEdgeN) != 0);
+
         // Route104/map.bin, blocked 0x12c water south of the rock at
         // (11,47) has the same sandy north edge as open 0x12c at (7,47).
         for (auto [x, y] : {std::pair{11, 47}, {7, 46}}) {

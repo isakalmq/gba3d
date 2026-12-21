@@ -460,6 +460,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     }
                     if (coast) {
                         surface = Shoreline::rock_bank(sand);
+                        t.beach = sand;
                         // The bent foot can retreat inside the tile. Continue the beach
                         // plane underneath so the sand reaches the actual wall.
                         if (sand) at("water").push_back(translate(cx, *t.coastal_base - 0.05f, cz));
@@ -566,7 +567,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     const auto& a = terrain_tile(x + dx, y);
                     const auto& b = terrain_tile(x, y + dy);
                     const auto& land = terrain_tile(x + dx, y + dy);
-                    if (a.stone_to_base && b.stone_to_base && a.sea_level == t.height && b.sea_level == t.height &&
+                    if (a.coastal_base && b.coastal_base && a.sea_level == t.height && b.sea_level == t.height &&
                         a.style == b.style && land.kind == TerrainTile::Kind::Flat && land.height > t.height) {
                         t.sea_level = t.height;
                         t.style = a.style;

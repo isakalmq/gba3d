@@ -23,6 +23,15 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
     std::optional<float> floor;
     for (int i = 0; i < 4; ++i) {
         const auto& t = *tiles[i];
+        // The quarter touching this node is opposite the tile's
+        // quadrant. A beach or raised lip reaches the local sea at its outer edge.
+        if (t.coastal_base &&
+            ((t.beach & (1u << (3 - i))) || (t.role == SurfaceRole::Lip && t.height > *t.coastal_base))) {
+            for (int step : {1, 2}) {
+                const auto& n = *tiles[i ^ step];
+                if (n.kind == Kind::Water && n.height == *t.coastal_base) return n.height;
+            }
+        }
         if (t.land_boulder) boulder = t.height;
         interior &= (t.kind == Kind::Flat || t.kind == Kind::Free) && !t.fixed_outline && !t.sea_level &&
                     !t.coastal_base && !t.recess;
@@ -104,6 +113,16 @@ public:
         auto [top, m] = at(x, y);
         auto [bottom, n] = at(x, y + 1);
         float drop = bottom - top;
+        // A steep receding face folds over itself in the elevated view.
+        // Keep its middle linear and ease only the ends so the relief
+        // has the same zero gradient on both sides of the join.
+        if (drop > 0) {
+            constexpr float ramp = 0.125f;
+            float t = std::min(v, 1 - v);
+            float slope = std::min(t / ramp, 1.f);
+            float rise = slope * (t - 0.5f * ramp * slope) / (1 - ramp);
+            return {top + drop * (v < 0.5f ? rise : 1 - rise), drop * slope / (1 - ramp)};
+        }
         if (m == 0 && n == 0) return {top + drop * eased, drop * derivative};
         float q = 3 * drop - 2 * m - n, r = m + n - 2 * drop;
         return {top + v * (m + v * (q + v * r)), m + v * (2 * q + 3 * v * r)};

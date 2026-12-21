@@ -173,6 +173,26 @@ TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass a
     }
 }
 
+TEST_CASE("a submerged corner and a dry cliff continue across the same diagonal water tile") {
+    const auto* map = bpee().heights.map("ROUTE115");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    // Route115/map.bin: ocean to the northwest of the grassy lip,
+    // a west face to its north and a wet rock corner to its west.
+    auto nw = static_cast<size_t>(75 + g.offset) * g.width + 11 + g.offset;
+    g.behaviors[nw] = static_cast<uint8_t>(bpee().data.behavior("MB_OCEAN_WATER"));
+    g.blocks[nw + 1] = 0x17a | (1 << gen3::GridCollisionShift);
+    g.blocks[nw + g.width] = 0x172 | (1 << gen3::GridCollisionShift);
+    g.blocks[nw + g.width + 1] = 0x0d3;
+    auto plan = gba3d::plan_world(g, bpee(), "ROUTE115");
+    const auto& in = plan.terrain_input;
+    const auto& sea = in.at(11 - in.x0, 75 - in.y0);
+    CHECK(sea.kind == TerrainTile::Kind::Water);
+    CHECK(sea.sea_level == sea.height);
+    CHECK(in.at(11 - in.x0, 76 - in.y0).over_water);
+    CHECK(in.at(12 - in.x0, 75 - in.y0).stone_to_base);
+}
+
 TEST_CASE("Island Cave's beach continues along both rock faces up to the water corners") {
     const auto* map = bpee().heights.map("ROUTE105");
     REQUIRE(map);
