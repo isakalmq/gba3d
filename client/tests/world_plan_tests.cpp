@@ -266,6 +266,20 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK_FALSE(gba3d::plan_world(grid_of(21, 20), bpee(), "LITTLEROOT_TOWN").terrain);
 }
 
+TEST_CASE("placing a sign leaves the terrain beneath it unchanged") {
+    const auto* map = bpee().heights.map("ROUTE104");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (const auto& [addr, name] : bpee().data.tileset_names)
+        if (name == "gTileset_General") g.primary_tileset = addr;
+    auto bare = gba3d::plan_world(g, bpee(), "ROUTE104");
+    // Route104/map.json, RouteSignPetalburg, and its layout block.
+    g.blocks[static_cast<size_t>(66 + g.offset) * g.width + 27 + g.offset] = 0x403;
+    auto placed = gba3d::plan_world(g, bpee(), "ROUTE104");
+    CHECK(count(placed, "overworld/sign") == 1);
+    CHECK(placed.terrain_input == bare.terrain_input);
+}
+
 TEST_CASE("a walkable stone shelf and its blocked cliff keep the same material") {
     const auto* map = bpee().heights.map("ROUTE116");
     REQUIRE(map);

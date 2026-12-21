@@ -36,7 +36,7 @@ private:
         bool mapped = false;
         float high = cells[0]->height;
         for (auto t : cells) {
-            if (t->fixed_outline || t->recess || !continuous_wall(*t) || t->rock_edges ||
+            if (t->fixed_outline || t->recess || (!t->land_boulder && (!continuous_wall(*t) || t->rock_edges)) ||
                 (t->kind != TerrainTile::Kind::Flat && t->kind != TerrainTile::Kind::Free))
                 return {};
             mapped |= t->role != SurfaceRole::Ground;

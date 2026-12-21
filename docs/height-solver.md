@@ -342,7 +342,9 @@ no Godot in it) each time the view rebuilds the map:
   At each turn, three quadrants meet one. The shared corner moves toward
   the lone quadrant by 0.21 tile on each axis. A quadratic falloff bends the
   surrounding patches and any vertical closure together. The curve has no
-  influence a tile away. Model footprints, openings, water and separated rock
+  influence a tile away. Props leave the underlying curve and ground blend
+  intact, including under land boulders. Geometry that replaces the ground
+  (ledges, entrances and raised structures), water and separated sea rock
   edges pin their corners.
 - consecutive south-facing drops in a dry rock wall share a downhill slope at
   each internal row. The smaller of the two drops sets that slope, so the wall
@@ -380,13 +382,21 @@ no Godot in it) each time the view rebuilds the map:
 - where two tiles don't blend (level ground beside a free tile, water, another style)
   the higher rim is rounded off and a wall closes the drop.
 
-For mapped dry faces and corners, the mesh measures distance to the nearest
-adjoining floor before adding relief. A floor blends into the face over 0.34
-tile, with vertical separation counting twice. An intermediate row of wall
-has no floor to sample, even where a facet points upward. Stone floors carry
-their grain across the join. The shader receives the rock coverage in UV2.x
-and a mapped face marker of −2 in UV.y. Normals control light and facets.
-Layered cliffs, waterfalls and submerged rocks retain their own profiles.
+Before meshing, `TerrainSurfaces` identifies mapped faces, rising slopes
+and coastal banks. At a drop with no face tile, the higher floor owns the
+exposed rim. Each rim inherits the nearest connected wall palette by walking
+along the rim at the same elevation. Without a connected wall it uses its own
+terrain style. This also supplies the hidden side of a lip. The rock fades
+into the shelf between 0.06 and 0.42 tile from the edge, including the ends
+of adjoining segments.
+
+Dry faces and wet banks share one rock material. Ground blends into the face
+between 0.04 and 0.38 tile from the nearest adjoining floor, with vertical
+separation counting twice. An intermediate row of wall has no floor to sample,
+even where a facet points upward. Stone floors carry their grain across the
+join. The shader receives rock coverage in UV2.x and a wall marker of −2 in
+UV.y. Normals control light and facets. Layered cliffs, waterfalls and
+isolated sea rocks retain their own profiles.
 
 Ground colours blend between quarter centres. A tile whose ground changes is
 drawn in smaller quads so the blend shows. The class colours are plain stand-ins until
@@ -396,9 +406,7 @@ the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
 broad facets to stone on land and at sea. Where all four quarters have the
 `stone` look, a continuous grain in world coordinates crosses walkable ground,
-blocked tiles and boulders. On unmarked stone banks
-the shader cuts back to the lower ground along the crevices. The two surfaces
-keep their own colours and normals up to the antialiased edge.
+blocked tiles and boulders.
 
 Each layered cliff tile has
 three horizontal dark bands between four light ones. The mesh supplies the

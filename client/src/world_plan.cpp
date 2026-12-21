@@ -431,9 +431,13 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 } else {
                     t.kind = K::Flat;
                 }
-                t.fixed_outline = modelled;
-                if (t.kind == K::Free && !modelled && !t.sea_level && !t.over_water && !t.land_boulder)
-                    t.role = heights.surface_at(heights_map, x, y);
+                // Only geometry that replaces ground pins the outline.
+                // Props occupy the terrain without claiming its material.
+                t.fixed_outline = ledges.contains({x, y}) || t.recess || (object && object->stand_height != 0);
+                if (!t.fixed_outline && !t.sea_level && !t.land_boulder) {
+                    auto role = heights.surface_at(heights_map, x, y);
+                    if (t.kind == K::Free || (t.kind == K::Flat && role == SurfaceRole::Lip)) t.role = role;
+                }
                 t.height = h;
                 t.top = heights.ground_at(heights_map, x, y).value_or(inside ? Ground : BorderGround);
                 if (t.kind == K::Water) {

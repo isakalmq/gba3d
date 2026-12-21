@@ -68,6 +68,51 @@ std::vector<float> heights_at(const TerrainMesh& m, float x, float z) {
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("exposed rims borrow the connected face palette and keep their floor") {
+        auto in = input({"....", "#...", "...."}, {"0000", "0111", "1111"});
+        auto palette = styles();
+        palette.push_back(palette.front());
+        auto& wall = palette.back();
+        wall.face = wall.crease = wall.top = {1, 0, 0};
+        in.styles = &palette;
+        in.tiles[4].role = SurfaceRole::Corner;
+        in.tiles[4].style = 2;
+        for (int i = 5; i <= 7; ++i) in.tiles[i].role = SurfaceRole::Lip;
+        auto mesh = build_terrain(in);
+        bool edge = false, floor = false;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, h, z] = at(mesh, i);
+            if (x < 3 || h != 1) continue;
+            if (z == 1) {
+                CHECK(mesh.colours[3 * i] == doctest::Approx(1));
+                CHECK(mesh.attributes[4 * i + 2] == 1);
+                edge = true;
+            }
+            if (z == 1.5f) {
+                CHECK(mesh.colours[3 * i + 1] == doctest::Approx(in.tiles[7].top.g));
+                CHECK(mesh.attributes[4 * i + 2] == 0);
+                floor = true;
+            }
+        }
+        CHECK(edge);
+        CHECK(floor);
+    }
+
+    TEST_CASE("a submerged bank shares the full profile of its dry continuation") {
+        auto in = input({".#.", "~#.", "~#."}, {"001", "001", "001"});
+        for (int i : {1, 4, 7}) {
+            in.tiles[i].coastal_base = 0;
+            in.tiles[i].role = SurfaceRole::Face;
+            if (i != 1) in.tiles[i].sea_level = 0;
+        }
+        auto mesh = build_terrain(in);
+        for (int k = 1; k < in.detail; ++k) {
+            auto ys = heights_at(mesh, 1.f + float(k) / in.detail, 1.f);
+            REQUIRE(ys.size() == 2);
+            CHECK(ys.front() == doctest::Approx(ys.back()));
+        }
+    }
+
     TEST_CASE("a horizontal join inside a mapped wall stays rock until a real floor") {
         auto in = input({"...", "###", "###", "..."}, {"111", "111", "111", "111"});
         for (int i = 3; i < 9; ++i) in.tiles[i].role = SurfaceRole::Face;
@@ -344,7 +389,18 @@ TEST_SUITE("data") {
             bool has_face = false;
             for (size_t i = 0; i < mesh.vertex_count(); ++i) {
                 if (mesh.attributes[4 * i] < 0 || mesh.normals[3 * i + 1] > 0.8f) continue;
-                CHECK(mesh.colours[3 * i] >= palette[0].face.r);
+                // A steep triangle can include the adjoining floor. Check
+                // the rock palette on the wall and the floor at the foot.
+                if (shape != TerrainStyle::Shape::Strata) {
+                    CHECK(mesh.attributes[4 * i + 1] == -2);
+                    float cover = mesh.attributes[4 * i + 2];
+                    if (cover == 0) CHECK(mesh.colours[3 * i] == doctest::Approx(in.tiles.front().top.r));
+                    if (cover < 1) continue;
+                    CHECK(mesh.colours[3 * i] >= palette[0].crease.r);
+                } else {
+                    CHECK(mesh.colours[3 * i] >= palette[0].face.r);
+                }
+                CHECK(mesh.colours[3 * i] > in.tiles.front().top.r);
                 has_face = true;
             }
             CHECK(has_face);
@@ -641,11 +697,16 @@ TEST_SUITE("data") {
         for (size_t i = 0; i < mesh.vertex_count(); ++i) {
             float height = mesh.positions[3 * i + 1];
             float stone = mesh.attributes[4 * i + 2];
-            if (height >= 0.1f) CHECK(stone == 1);
-            if (height <= 0.f) CHECK(stone == 0);
+            if (height >= 0.2f) CHECK(stone == 1);
+            // Both the coast and the inland wall carry the floor's actual
+            // colour at the contact, with partial coverage inside the face.
+            if (mesh.positions[3 * i + 2] >= 2.f) {
+                CHECK(stone == 0);
+                CHECK(mesh.colours[3 * i] == doctest::Approx(in.tiles.back().top.r));
+            }
             if (height == 0.f && mesh.attributes[4 * i] == 0) {
-                CHECK(mesh.attributes[4 * i + 1] == -1);
-                CHECK(mesh.colours[3 * i] > styles()[0].face.r);
+                CHECK(mesh.attributes[4 * i + 1] == -2);
+                CHECK(stone < 0.5f);
             }
             if (height > 0.2f && height < 0.8f) {
                 face = true;

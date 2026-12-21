@@ -11,7 +11,7 @@
 //    corner with its two faces. A cliff face, a blocked tile below higher
 //    ground, so rises across its own tile, where the game draws its rock.
 //  - Surface roles describe the mapped cliff independently of collision. The
-//    shared contour bends nearby patches and skirts. On dry faces, distance
+//    shared contour bends nearby patches and skirts. On cliff faces, distance
 //    to actual floors controls material coverage before relief.
 //  - Sea formations taper to their own waterline. Enclosed ridges rise above the shelf.
 //    The same profile separates adjacent rocks whose edges are marked as cuts.
@@ -89,8 +89,8 @@ struct TerrainMesh {
     std::vector<Waterline> waterlines;
     std::vector<float> positions, normals, colours;   // 3 floats per vertex
     /// 4 floats per vertex, for a shader that draws the rock's fine detail: the style's
-    /// shape (TerrainStyle::Shape as a number; -1 for ground), its detail (-2 on mapped faces, -1 at a stone
-    /// bank, rib projection for strata),
+    /// shape (TerrainStyle::Shape as a number; -1 for ground), its detail (-2 for blended walls
+    /// and rims, rib projection for strata),
     /// its bands for strata or exposed stone coverage otherwise, and
     /// the height within a strata face or the depth of a crevice for other styles (0..1).
     std::vector<float> attributes;
