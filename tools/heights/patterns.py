@@ -228,9 +228,9 @@ def coastal_rocks(maps, m, result, tops, sand_edges):
     Sea formations already have their own profile and water plane.
     """
     tileset = tileset_of(maps, m)
-    wet = sea(maps, m)
-    cells = {}
     grid = result.grid
+    wet = sea(maps, m, grid.water_behaviors)
+    cells = {}
     for y in range(m.height):
         for x in range(m.width):
             if not m.collision(x, y) or (x, y) in grid.formation.cuts:
@@ -256,14 +256,19 @@ def coastal_rocks(maps, m, result, tops, sand_edges):
                 a, b = x + dx, y + dy
                 if d in cells[t] or not (0 <= a < m.width and 0 <= b < m.height):
                     continue
-                if m.collision(a, b) or not wet(a, b):
+                if (a, b) in cells or not wet(a, b):
+                    continue
+                # Collision can cover the beach artwork beside a dock. Hidden
+                # water without a visible edge cannot establish a sea level.
+                mid = m.metatile(a, b)
+                sandy = OPPOSITE[d] in sand_edges.get(tileset(mid), {}).get(mid, "")
+                if m.collision(a, b) and not sandy:
                     continue
                 level = result.height(a, b)
                 if level > result.height(x, y):
                     continue
                 levels.add(level)
-                mid = m.metatile(a, b)
-                if OPPOSITE[d] in sand_edges.get(tileset(mid), {}).get(mid, ""):
+                if sandy:
                     beaches.setdefault(t, set()).add(d)
         if len(levels) == 1:
             base = levels.pop()

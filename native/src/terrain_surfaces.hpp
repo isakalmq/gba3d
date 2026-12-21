@@ -13,6 +13,7 @@ namespace emerald {
 class TerrainSurfaces {
     struct Cell {
         bool wall = false;
+        bool endpoint = false;
         int source = -1;
         unsigned edges = 0;
     };
@@ -72,10 +73,34 @@ public:
                 queue.push_back(next);
             }
         }
+        // The falloff extends beyond each segment. Include all floors
+        // sharing its endpoints without extending the rim itself.
+        for (int y = 0; y < in.height; ++y)
+            for (int x = 0; x < in.width; ++x) {
+                if (!rim(x, y)) continue;
+                const auto& edge = cells_[index(x, y)];
+                for (int j = std::max(0, y - 1); j <= std::min(in.height - 1, y + 1); ++j)
+                    for (int i = std::max(0, x - 1); i <= std::min(in.width - 1, x + 1); ++i) {
+                        const auto& t = in.at(i, j);
+                        if (t.kind != TerrainTile::Kind::Flat || t.height != in.at(x, y).height || t.fixed_outline ||
+                            t.sea_level || !supports(t) || rim(i, j))
+                            continue;
+                        // A neighbour on the far side of the tile cannot
+                        // touch either end of this edge.
+                        for (int e = 0; e < 4; ++e) {
+                            if (!(edge.edges & (1u << e)) || (i - x) * dx[e] + (j - y) * dy[e] < 0) continue;
+                            auto& cell = cells_[index(i, j)];
+                            cell.endpoint = true;
+                            cell.source = edge.source;
+                            break;
+                        }
+                    }
+            }
     }
 
     bool wall(int x, int y) const { return cells_[index(x, y)].wall; }
     bool rim(int x, int y) const { return cells_[index(x, y)].edges != 0; }
+    bool samples_rim(int x, int y) const { return rim(x, y) || cells_[index(x, y)].endpoint; }
     const TerrainTile& material(int x, int y) const {
         int source = cells_[index(x, y)].source;
         return source < 0 ? in_.at(x, y) : in_.tiles[source];

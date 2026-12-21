@@ -335,17 +335,21 @@ no Godot in it) each time the view rebuilds the map:
 - blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *free*: each corner takes the highest tile
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
-  its rock, and a mountain of many blocked tiles becomes one hill. On a diagonal
-  stone bend, the blocked lip and its two flanking faces share the low path's
-  corner so neither face exposes a vertical triangle against the path.
-- on dry cliffs the mesh follows the outlines of the shelves and faces.
-  At each turn, three quadrants meet one. The shared corner moves toward
-  the lone quadrant by 0.21 tile on each axis. A quadratic falloff bends the
-  surrounding patches and any vertical closure together. The curve has no
-  influence a tile away. Props leave the underlying curve and ground blend
-  intact, including under land boulders. Geometry that replaces the ground
-  (ledges, entrances and raised structures), water and separated sea rock
-  edges pin their corners.
+  its rock, and a mountain of many blocked tiles becomes one hill.
+  On mapped inland cliffs, a level floor anchors the shared corner. Inside
+  a receding ridge without a floor, the four surrounding heights are averaged
+  so a blocked lip cannot project a row of false shelves. Relief fades on
+  slopes that turn away from the camera.
+- on land and at submerged banks the mesh follows the shelf outline. Only
+  on level ground does the face footprint determine the turn. At each turn,
+  three quadrants meet one. The shared corner moves toward the lone quadrant
+  by 0.21 tile on each axis. A quadratic falloff in Manhattan distance bends
+  all adjoining patches and vertical closures together, leaving tile centres
+  in place. Openings, raised structures, separate sea formations and water
+  boundaries without a water plane under the bank pin the outline.
+- a land boulder uses the height of the level floors along its sides when
+  those floors agree. Otherwise it keeps the solved height. Only the mesh
+  uses this adjustment. Collision and the player's elevation stay unchanged.
 - consecutive south-facing drops in a dry rock wall share a downhill slope at
   each internal row. The smaller of the two drops sets that slope, so the wall
   stays continuous above a cave arch. A real landing ends the run. East and
@@ -353,13 +357,16 @@ no Godot in it) each time the view rebuilds the map:
   retain their own profiles.
 - coastal rock keeps the shared cliff surface across wet and dry tiles. The exporter
   joins blocked faces, lips, corners and rock tops where their height roles connect.
-  It samples open water on the outward sides. When these agree on a water level,
+  It samples open water and shallows on the outward sides. Blocked water
+  contributes where its facing edge explicitly depicts a beach.
+  When the samples agree on a water level,
   `coastal_rows` stores `1 + 2 * level + wet` in local half-steps (zero means no
   coastal layer). The wet bit marks rock over water, with a traced waterline.
   The facing edge of each water metatile determines the material at the dry foot.
   The `sand_edges` table in `grounds_bpee.json` lists the sides that show a strip of
   sand in the artwork. Only the matching quarters of the cliff carry sand. The
   shoreline spreads those quarters into the water and leaves the other sides steep.
+  The beach plane extends under the bent wall to cover the exposed strip.
   This keeps Island Cave's narrow beach and draws stone down to the sea in Rustboro.
 - the export marks sea rock in `rock_rows` with flag 16 and edges between
   distinct formations with north/east/south/west flags 1/2/4/8. The paired

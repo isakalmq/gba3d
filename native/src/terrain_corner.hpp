@@ -18,8 +18,16 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
     std::optional<float> high, wet_base;
     bool dry_coast = false;
     int path = -1;
+    std::optional<float> boulder;
+    bool interior = true, mapped = false;
+    std::optional<float> floor;
     for (int i = 0; i < 4; ++i) {
         const auto& t = *tiles[i];
+        if (t.land_boulder) boulder = t.height;
+        interior &= (t.kind == Kind::Flat || t.kind == Kind::Free) && !t.fixed_outline && !t.sea_level &&
+                    !t.coastal_base && !t.recess;
+        mapped |= t.role != SurfaceRole::Ground;
+        if (t.kind == Kind::Flat && !t.fixed_outline) floor = std::max(floor.value_or(t.height), t.height);
         if (t.over_water) wet_base = t.coastal_base;
         else if (t.kind != Kind::None) {
             if (!high || *high < t.height) high = t.height;
@@ -31,6 +39,18 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
     // Only the wet tile has water underneath. Sinking a shared beach
     // corner exposes the vertical side of the water box on the dry tile.
     if (wet_base && (!high || *high <= *wet_base)) return dry_coast ? *wet_base : *wet_base - in.water_depth * 0.35f;
+
+    // A peak adds relief to the floor, even when its footprint crosses a drop.
+    if (boulder) return *boulder;
+    // Level ground constrains a shared corner more strongly than a
+    // blocked lip. Between floors, a receding ridge has no visible face
+    // in the source artwork. Centre it between its four height samples.
+    if (interior && mapped) {
+        if (floor) return *floor;
+        float north = (tiles[0]->height + tiles[1]->height) * 0.5f;
+        float south = (tiles[2]->height + tiles[3]->height) * 0.5f;
+        if (south > north) return (north + south) * 0.5f;
+    }
 
     // A diagonal cliff has two faces between the low path and a blocked
     // high lip. Raising their shared tip would expose two vertical triangles

@@ -19,10 +19,10 @@ class TerrainContours {
 
 public:
     template <class Supports>
-    TerrainContours(const TerrainInput& in, Supports continuous_wall)
+    TerrainContours(const TerrainInput& in, Supports supports)
         : in_(in), turns_(static_cast<size_t>(in.width + 1) * (in.height + 1)) {
         for (int y = 1; y < in.height; ++y)
-            for (int x = 1; x < in.width; ++x) turns_[y * (in.width + 1) + x] = contour_turn(x, y, continuous_wall);
+            for (int x = 1; x < in.width; ++x) turns_[y * (in.width + 1) + x] = contour_turn(x, y, supports);
     }
 
 private:
@@ -30,16 +30,25 @@ private:
     // other. Cut toward the isolated quadrant, whether it is high or low.
     // Use the shelf boundary first, then the face footprint on level ground.
     template <class Supports>
-    V3 contour_turn(int x, int y, Supports continuous_wall) const {
+    V3 contour_turn(int x, int y, Supports supports) const {
         std::array<const TerrainTile*, 4> cells{&in_.at(x - 1, y - 1), &in_.at(x, y - 1), &in_.at(x - 1, y),
                                                 &in_.at(x, y)};
         bool mapped = false;
-        float high = cells[0]->height;
-        for (auto t : cells) {
-            if (t->fixed_outline || t->recess || (!t->land_boulder && (!continuous_wall(*t) || t->rock_edges)) ||
-                (t->kind != TerrainTile::Kind::Flat && t->kind != TerrainTile::Kind::Free))
-                return {};
+        float high = cells[0]->height, low = high;
+        using Kind = TerrainTile::Kind;
+        for (int i = 0; i < 4; ++i) {
+            const auto* t = cells[i];
+            if (t->fixed_outline || t->recess || t->kind == Kind::None) return {};
+            if (t->kind != Kind::Water && !t->land_boulder) {
+                if (!supports(*t) || t->rock_edges || (t->sea_level && !t->coastal_base)) return {};
+                // Only bend a water boundary with a water plane beneath
+                // the bank. Pulling dry land back exposes the seabed.
+                if (!t->over_water && !t->sea_level && (!t->coastal_base || t->stone_to_base) &&
+                    (cells[i ^ 1]->kind == Kind::Water || cells[i ^ 2]->kind == Kind::Water))
+                    return {};
+            }
             mapped |= t->role != SurfaceRole::Ground;
+            low = std::min(low, t->height);
             high = std::max(high, t->height);
         }
         if (!mapped) return {};
@@ -55,8 +64,8 @@ private:
             constexpr float cut = 0.21f;
             return V3{q & 1 ? cut : -cut, 0, q & 2 ? cut : -cut};
         };
-        auto offset = turn([&](const TerrainTile& t) { return t.height == high; });
-        return offset.x ? offset : turn(cliff_face);
+        if (high != low) return turn([&](const TerrainTile& t) { return t.height == high; });
+        return turn(cliff_face);
     }
 
 public:
@@ -71,8 +80,12 @@ public:
     V3 bend(int x, int y, float u, float v) const {
         int stride = in_.width + 1;
         size_t i = y * stride + x;
-        auto row = [&](size_t j) { return turns_[j] * ((1 - u) * (1 - u)) + turns_[j + 1] * (u * u); };
-        return row(i) * ((1 - v) * (1 - v)) + row(i + stride) * (v * v);
+        auto weight = [](float d) {
+            float w = std::max(0.f, 1 - d);
+            return w * w;
+        };
+        return turns_[i] * weight(u + v) + turns_[i + 1] * weight(1 - u + v) + turns_[i + stride] * weight(u + 1 - v) +
+               turns_[i + stride + 1] * weight(2 - u - v);
     }
 };
 } // namespace emerald

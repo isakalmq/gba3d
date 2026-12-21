@@ -98,6 +98,33 @@ TEST_SUITE("data") {
         CHECK(floor);
     }
 
+    TEST_CASE("the rim fades onto the neighbouring floor beyond a segment endpoint") {
+        auto in = input({"#..", "..."}, {"000", "111"});
+        in.tiles[0].role = SurfaceRole::Corner;
+        in.tiles[4].role = SurfaceRole::Lip;
+        auto mesh = build_terrain(in);
+        bool endpoint = false, fade = false, floor = false;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, h, z] = at(mesh, i);
+            if (h != 1 || z != 1 || x > 1 || mesh.normals[3 * i + 1] <= 0) continue;
+            float cover = mesh.attributes[4 * i + 2];
+            if (x == 1) {
+                CHECK(cover == 1);
+                endpoint = true;
+            } else if (x > 0.6f) {
+                CHECK(cover > 0);
+                CHECK(cover < 1);
+                fade = true;
+            } else if (x == 0.5f) {
+                CHECK(cover == 0);
+                floor = true;
+            }
+        }
+        CHECK(endpoint);
+        CHECK(fade);
+        CHECK(floor);
+    }
+
     TEST_CASE("a submerged bank shares the full profile of its dry continuation") {
         auto in = input({".#.", "~#.", "~#."}, {"001", "001", "001"});
         for (int i : {1, 4, 7}) {
@@ -151,6 +178,29 @@ TEST_SUITE("data") {
             in.tiles[q ^ 1].fixed_outline = true;
             CHECK(heights_at(build_terrain(in), 1, 1).size() == 4);
         }
+    }
+
+    TEST_CASE("a face ending along a straight shelf does not introduce a contour turn") {
+        auto in = input({"..", ".."}, {"00", "11"});
+        in.tiles[0].kind = TerrainTile::Kind::Free;
+        in.tiles[0].role = SurfaceRole::Corner;
+        auto mesh = build_terrain(in);
+        auto edge = heights_at(mesh, 1, 1);
+        CHECK(std::find(edge.begin(), edge.end(), 1.f) != edge.end());
+        CHECK(std::find(edge.begin(), edge.end(), 0.f) != edge.end());
+    }
+
+    TEST_CASE("a coastal lip bends with its submerged neighbours and preserves tile centres") {
+        auto in = input({"~#", "#."}, {"00", "01"});
+        in.tiles[3].role = SurfaceRole::Lip;
+        for (int k : {1, 2}) {
+            in.tiles[k].role = SurfaceRole::Face;
+            in.tiles[k].coastal_base = in.tiles[k].sea_level = 0;
+        }
+        auto mesh = build_terrain(in);
+        CHECK(heights_at(mesh, 1, 1).empty());
+        CHECK(heights_at(mesh, 1.21f, 1.21f).size() >= 4);
+        CHECK_FALSE(heights_at(mesh, 0.5f, 0.5f).empty());
     }
 
     TEST_CASE("collision does not change level stone coverage or colour") {

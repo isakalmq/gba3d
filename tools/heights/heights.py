@@ -168,6 +168,7 @@ class Grid:
     # Local outlines stop at a map edge. The joined solve checks what actually
     # continues beyond it before applying an outward lip.
     wet_border: set[int] = field(default_factory=set)
+    water_behaviors: set[str] = field(default_factory=set)
 
     def water_join(self, a: int, other: "Grid", b: int, d: str) -> bool:
         if a not in self.water_cells:
@@ -798,7 +799,8 @@ class RoleTable:
         g.formation = formation
         g.water_cells = water_cells
         if self.rocks:
-            sea = P.sea(maps, m, {name for _, _, names, _ in self.rocks for name in names})
+            g.water_behaviors = {name for _, _, names, _ in self.rocks for name in names}
+            sea = P.sea(maps, m, g.water_behaviors)
             border = [(x, y) for x in range(m.width) for y in (0, m.height - 1)]
             border += [(x, y) for y in range(1, m.height - 1) for x in (0, m.width - 1)]
             g.wet_border = {g.at(x, y) for x, y in border if g.at(x, y) in water_cells or sea(x, y)}

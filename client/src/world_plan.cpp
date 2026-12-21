@@ -398,8 +398,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 TerrainTile& t = terrain_tile(x, y);
                 t.style = heights.style_at(heights_map, x, y).value_or(0);
                 int rock = modelled ? 0 : heights.rock_at(heights_map, x, y);
-                auto coast =
-                    blocked && !modelled && !shallow && !watered ? heights.coastal_at(heights_map, x, y) : std::nullopt;
+                auto coast = blocked && !modelled && !watered ? heights.coastal_at(heights_map, x, y) : std::nullopt;
                 if (boulder) {
                     t.kind = K::Free;
                     t.land_boulder = true;
@@ -461,6 +460,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     }
                     if (coast) {
                         surface = Shoreline::rock_bank(sand);
+                        // The bent foot can retreat inside the tile. Continue the beach
+                        // plane underneath so the sand reaches the actual wall.
+                        if (sand) at("water").push_back(translate(cx, *t.coastal_base - 0.05f, cz));
                         t.stone_to_base = !sand;
                     } else if (wet) surface = Surface::Edge;
                 }
@@ -506,19 +508,46 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 grass_tuft(x, y, cx, h, cz); // a little greenery
         }
 
+    // A peak is drawn on its supporting floor. Height roles can place the
+    // blocked footprint inside a wall. Use the edge-sharing floors when
+    // they agree, keeping the solved height if two shelves meet here.
+    if (terrain) {
+        for (const auto& o : placed) {
+            const auto* type = objects.type(o.type);
+            if (!type || type->ground != ObjectType::Ground::Boulder) continue;
+            std::optional<float> low, high;
+            for (int j = -1; j <= o.height; ++j)
+                for (int i = -1; i <= o.width; ++i) {
+                    if ((i < 0 || i == o.width) && (j < 0 || j == o.height)) continue;
+                    const auto& t = tin.at(o.x + i - x0, o.y + j - y0);
+                    if (t.kind != TerrainTile::Kind::Flat || t.fixed_outline) continue;
+                    low = std::min(low.value_or(t.height), t.height);
+                    high = std::max(high.value_or(t.height), t.height);
+                }
+            if (!low || low != high) continue;
+            for (int j = 0; j < o.height; ++j)
+                for (int i = 0; i < o.width; ++i)
+                    if (tin.at(o.x + i - x0, o.y + j - y0).land_boulder) terrain_tile(o.x + i, o.y + j).height = *low;
+        }
+    }
+
     // A cliff's solved height is its foot. Where the opposite side rises to
     // land, give its exposed face the same submerged profile as a sea rock.
     if (terrain) {
         for (int y = -grid.offset; y < grid.height - grid.offset; ++y)
             for (int x = -grid.offset; x < grid.width - grid.offset; ++x) {
                 auto& t = terrain_tile(x, y);
+                if (t.over_water && t.height == t.coastal_base) {
+                    t.sea_level = t.coastal_base;
+                    continue;
+                }
                 if (!t.stone_to_base || t.height != t.coastal_base) continue;
                 for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
                     const auto& sea = terrain_tile(x + dx, y + dy);
                     const auto& land = terrain_tile(x - dx, y - dy);
                     if (sea.kind != TerrainTile::Kind::Water || sea.height != t.height || land.height <= t.height ||
                         (land.kind != TerrainTile::Kind::Flat && land.kind != TerrainTile::Kind::Free) ||
-                        land.sea_level)
+                        land.sea_level || land.over_water)
                         continue;
                     t.sea_level = t.coastal_base;
                     surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset] = Surface::Outcrop;

@@ -194,8 +194,13 @@ TEST_CASE("Island Cave's beach continues along both rock faces up to the water c
             float inset = std::abs(xyz[i] - edge);
             if (inset < 0.1f || inset > 0.24f) continue;
             if (xyz[i + 2] == 19.f) {
-                CHECK(xyz[i + 1] == 0.f);
-                joined = true;
+                // Curved edges subdivide the seabed as well as the bank.
+                if (xyz[i] < 7 || xyz[i] > 12) {
+                    CHECK(xyz[i + 1] < 0.f);
+                } else {
+                    CHECK(xyz[i + 1] == 0.f);
+                    joined = true;
+                }
             }
             if (xyz[i + 2] < 18.75f || xyz[i + 2] > 18.95f) continue;
             CHECK(xyz[i + 1] < 0);
@@ -297,6 +302,31 @@ TEST_CASE("a walkable stone shelf and its blocked cliff keep the same material")
     CHECK(shelf.kind == TerrainTile::Kind::Flat);
     CHECK(cliff.stone_ground);
     CHECK(shelf.stone_ground);
+}
+
+TEST_CASE("a boulder beside a ridge sits on the level ground around its footprint") {
+    const auto* map = bpee().heights.map("ROUTE114");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (const auto& [addr, name] : bpee().data.tileset_names)
+        if (name == "gTileset_Fallarbor") g.secondary_tileset = addr;
+    // Route114/map.bin, the boulder at (26,63) between the high western
+    // shelf and the lower path touching its east and south edges.
+    constexpr int blocks[][4] = {{0x63c, 0x633, 0x655, 0x5241},
+                                 {0x655, 0x653, 0x654, 0x5241},
+                                 {0x63d, 0x65b, 0x65c, 0x5241},
+                                 {0x7234, 0x63d, 0x5241, 0x5241}};
+    for (int j = 0; j < 4; ++j)
+        for (int i = 0; i < 4; ++i)
+            g.blocks[static_cast<size_t>(62 + j + g.offset) * g.width + 25 + i + g.offset] = blocks[j][i];
+    auto plan = gba3d::plan_world(g, bpee(), "ROUTE114");
+    const auto& in = plan.terrain_input;
+    for (int y : {63, 64})
+        for (int x : {26, 27}) {
+            const auto& tile = in.at(x - in.x0, y - in.y0);
+            REQUIRE(tile.land_boulder);
+            CHECK(tile.height == in.at(28 - in.x0, y - in.y0).height);
+        }
 }
 
 TEST_CASE("the ash plateau keeps its stone across the ridges and the Route 114 connection") {

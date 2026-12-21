@@ -75,6 +75,15 @@ TEST_SUITE("data") {
         auto material = [&](const char* map, int x, int y) {
             return h.ground_classes.at(h.ground_class_at(map, x, y).value()).name;
         };
+        // Route104/map.bin, blocked 0x12c water south of the rock at
+        // (11,47) has the same sandy north edge as open 0x12c at (7,47).
+        for (auto [x, y] : {std::pair{11, 47}, {7, 46}}) {
+            CHECK(material("ROUTE104", 2 * x + 1, 2 * y) == "rock");
+            CHECK(material("ROUTE104", 2 * x + 1, 2 * y + 1) == "sand");
+        }
+        // The shallows at the foot of Mossdeep's two-tier cliff.
+        REQUIRE(h.coastal_at("MOSSDEEP_CITY", 21, 23));
+        CHECK(h.coastal_at("MOSSDEEP_CITY", 21, 23)->base == h.map("MOSSDEEP_CITY")->at(21, 24));
         // Open ocean beside Devon, including where grass gives way to paving above.
         for (int y : {9, 12, 16}) {
             REQUIRE(h.coastal_at("RUSTBORO_CITY", 5, y));
