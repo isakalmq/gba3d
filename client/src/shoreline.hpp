@@ -41,9 +41,14 @@ struct Shoreline {
 
     /// Default: by its behaviour, surfable water or else a gentle bank; Edge: a gentle bank
     /// that stays at its tile edge (ground the game draws as water, such as a puddle);
-    /// Shallow: water the player wades through, one surface with the sea beside it, but
-    /// never deeper than ShallowDepth.
-    enum class Surface : uint8_t { Default, Water, Cliff, Outcrop, Edge, Shallow, Beach = 16 };
+    enum class Surface : uint8_t { Default, Water, Cliff, Outcrop, Edge, Beach = 16 };
+
+    // The footprint sets the foam line. The water underneath it can
+    // still be shallow, even when a rock covers part of the tile.
+    struct Cell {
+        Surface surface = Surface::Default;
+        bool shallow = false;
+    };
 
     // A cliff can have beach on only one side. Preserve its NW, NE, SW,
     // SE quarter bits in the surface and therefore in the shoreline cache key.
@@ -51,15 +56,16 @@ struct Shoreline {
         return quarters ? static_cast<Surface>(static_cast<uint8_t>(Surface::Beach) | quarters) : Surface::Cliff;
     }
 
-    Shoreline(const emerald::MapGrid& grid, const std::set<int>& surfable, const std::vector<Surface>& surfaces = {},
+    Shoreline(const emerald::MapGrid& grid, const std::set<int>& surfable, const std::vector<Cell>& surfaces = {},
               const std::vector<emerald::Waterline>& lines = {}, bool beaches = true)
         : width(grid.width * Samples + 1), height(grid.height * Samples + 1), pixels(size_t(width) * height * 2, 255) {
-        auto surface = [&](int x, int y) { return surfaces.empty() ? Surface::Default : surfaces[y * grid.width + x]; };
+        auto surface = [&](int x, int y) {
+            return surfaces.empty() ? Surface::Default : surfaces[y * grid.width + x].surface;
+        };
         auto water = [&](int x, int y) {
             if (!grid.defined(x, y)) return false;
             auto kind = surface(x, y);
-            return kind == Surface::Water || kind == Surface::Shallow ||
-                   (kind == Surface::Default && surfable.contains(grid.behavior_at(x, y)));
+            return kind == Surface::Water || (kind == Surface::Default && surfable.contains(grid.behavior_at(x, y)));
         };
         // Stamp only land touching water. Undefined cells beyond the map
         // buffer must not create artificial coastlines on the open sea.
@@ -250,12 +256,12 @@ private:
 
     // Shallow water stays shallow however far it is from a bank, and the sea beside it
     // deepens away from it as it would from a beach: no edge, one surface.
-    void shallows(const emerald::MapGrid& grid, const std::vector<Surface>& surfaces) {
+    void shallows(const emerald::MapGrid& grid, const std::vector<Cell>& surfaces) {
         std::vector<uint8_t> set(size_t(width) * height, 0);
         bool any = false;
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
-                if (!grid.defined(x, y) || surfaces[size_t(y) * grid.width + x] != Surface::Shallow) continue;
+                if (!grid.defined(x, y) || !surfaces[size_t(y) * grid.width + x].shallow) continue;
                 any = true;
                 for (int j = y * Samples; j <= (y + 1) * Samples; ++j)
                     for (int i = x * Samples; i <= (x + 1) * Samples; ++i) set[size_t(j) * width + i] = 1;

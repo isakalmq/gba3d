@@ -445,7 +445,9 @@ the sea beside it and has no bank there. Its land side is a beach like any
 other, and its depth never goes past `ShallowDepth`. The sea beside it deepens
 away from its softened edge, so the wading water reads as a lighter shelf of
 the same sea. Sea rocks contribute line segments where the mesh triangles cross
-the solved water plane, including inside cuts. Undefined cells beyond the
+the solved water plane, including inside cuts. The shoreline stores shallow
+depth independently of the rock footprint, so the water around a rock in
+the shallows keeps its light colour. Undefined cells beyond the
 buffer do not count as land. The RG8 texture samples eight intervals per tile.
 Red tracks the signed foam distance, green controls the colour transition.
 Beaches fade over three tiles. At steep banks the colour reaches deep blue

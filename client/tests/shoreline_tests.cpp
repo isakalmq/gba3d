@@ -53,8 +53,8 @@ TEST_CASE("water continues across surfable behaviour changes and undefined buffe
 
 TEST_CASE("a rock with sand on its west side keeps the east side steep") {
     auto grid = drawn({"..#..", "..#..", "..#.."});
-    std::vector<Shoreline::Surface> surfaces(15);
-    for (int y = 0; y < 3; ++y) surfaces[5 * y + 2] = Shoreline::rock_bank(0b0101);
+    std::vector<Shoreline::Cell> surfaces(15);
+    for (int y = 0; y < 3; ++y) surfaces[5 * y + 2] = {Shoreline::rock_bank(0b0101)};
     Shoreline shore(grid, {1}, surfaces);
     CHECK(distance(shore, 1.875f, 1.5f) < 0);
     CHECK(distance(shore, 3.125f, 1.5f) > 0);
@@ -105,8 +105,8 @@ TEST_CASE("a channel between two beaches keeps most of its width") {
 TEST_CASE("depth rounds a projecting cliff corner and saturates offshore") {
     auto grid = ocean(6, 5);
     grid.behaviors[0] = 0;
-    std::vector<Shoreline::Surface> surfaces(30);
-    surfaces[0] = Shoreline::Surface::Cliff;
+    std::vector<Shoreline::Cell> surfaces(30);
+    surfaces[0] = {Shoreline::Surface::Cliff};
     Shoreline shore(grid, {1}, surfaces);
     CHECK(distance_byte(shore, 1, 1) == encoded(0));
     CHECK(distance_byte(shore, 2, 1) == encoded(1));
@@ -118,11 +118,11 @@ TEST_CASE("depth rounds a projecting cliff corner and saturates offshore") {
 TEST_CASE("water objects do not create banks and rock foam follows the mesh in buffer coordinates") {
     auto grid = ocean(3, 3);
     grid.behaviors[4] = 0;
-    std::vector<Shoreline::Surface> surfaces(9);
-    surfaces[4] = Shoreline::Surface::Water;
+    std::vector<Shoreline::Cell> surfaces(9);
+    surfaces[4] = {Shoreline::Surface::Water};
     Shoreline sea(grid, {1}, surfaces);
     CHECK(distance_byte(sea, 1, 1) == 255);
-    surfaces[4] = Shoreline::Surface::Outcrop;
+    surfaces[4] = {Shoreline::Surface::Outcrop};
     grid.offset = 1;
     Shoreline shore(grid, {1}, surfaces, {{0, 0.5f, 0.5f, 0}, {0.5f, 0, 1, 0}});
     CHECK(distance_byte(shore, 1, 1) == encoded(std::sqrt(0.125f)));
@@ -136,8 +136,8 @@ TEST_CASE("steep banks stay at the tile edge and reach deep blue sooner") {
     auto grid = ocean(5, 1);
     grid.behaviors[0] = 0;
     Shoreline sand(grid, {1});
-    std::vector<Shoreline::Surface> surfaces(5);
-    surfaces[0] = Shoreline::Surface::Cliff;
+    std::vector<Shoreline::Cell> surfaces(5);
+    surfaces[0] = {Shoreline::Surface::Cliff};
     Shoreline cliff(grid, {1}, surfaces);
     for (float x : {1.25f, 1.5f, 2.f}) {
         CHECK(distance(cliff, x, 0.5f) == doctest::Approx(x - 1).epsilon(0.03));
@@ -149,7 +149,7 @@ TEST_CASE("steep banks stay at the tile edge and reach deep blue sooner") {
 TEST_CASE("a cut through adjoining outcrops has two banks even with no water tile between them") {
     auto grid = ocean(4, 2);
     grid.offset = 0;
-    std::vector<Shoreline::Surface> surfaces(8, Shoreline::Surface::Outcrop);
+    std::vector<Shoreline::Cell> surfaces(8, {Shoreline::Surface::Outcrop});
     Shoreline shore(grid, {1}, surfaces, {{1.75f, 0, 1.75f, 2}, {2.25f, 0, 2.25f, 2}});
     CHECK(distance_byte(shore, 1.75f, 1) == encoded(0));
     CHECK(distance_byte(shore, 2, 1) == encoded(0.25f));
@@ -159,8 +159,8 @@ TEST_CASE("a cut through adjoining outcrops has two banks even with no water til
 TEST_CASE(
     "ground drawn as water (a puddle), or a view that can't draw land on the water, keeps the bank at the tile edge") {
     auto grid = drawn({"#....", "#....", "#...."});
-    std::vector<Shoreline::Surface> surfaces(15);
-    surfaces[0] = surfaces[5] = surfaces[10] = Shoreline::Surface::Edge;
+    std::vector<Shoreline::Cell> surfaces(15);
+    surfaces[0] = surfaces[5] = surfaces[10] = {Shoreline::Surface::Edge};
     Shoreline puddle(grid, {1}, surfaces);
     Shoreline plain(grid, {1}, {}, {}, false);
     for (const Shoreline* shore : {&puddle, &plain})
@@ -173,9 +173,9 @@ TEST_CASE(
 TEST_CASE("shallow water is one surface with the sea, a beach on its land side, and stays shallow") {
     // sand, three tiles of wading water (not surfable: behaviour 0), then the sea
     auto grid = drawn({"####.....", "####.....", "####....."});
-    std::vector<Shoreline::Surface> surfaces(27);
+    std::vector<Shoreline::Cell> surfaces(27);
     for (int y = 0; y < 3; ++y)
-        for (int x = 1; x < 4; ++x) surfaces[size_t(y) * 9 + x] = Shoreline::Surface::Shallow;
+        for (int x = 1; x < 4; ++x) surfaces[size_t(y) * 9 + x] = {Shoreline::Surface::Water, true};
     Shoreline shore(grid, {1}, surfaces);
     auto depth = [&](float x) { return distance_byte(shore, x, 1.5f, 1) / 255.f * Shoreline::Reach; };
     // the sand reaches into the shallows as it would into the sea

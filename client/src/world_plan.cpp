@@ -321,7 +321,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     const bool terrain = plan.ground.solved();
     plan.terrain = terrain;
     using Surface = Shoreline::Surface;
-    std::vector<Surface> surfaces(static_cast<size_t>(grid.width) * grid.height);
+    std::vector<Shoreline::Cell> surfaces(static_cast<size_t>(grid.width) * grid.height);
     TerrainInput& tin = plan.terrain_input;
     if (terrain) {
         tin.x0 = x0, tin.y0 = y0, tin.width = x1 - x0, tin.height = y1 - y0;
@@ -369,7 +369,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 else if (object) at("floor_dark").push_back(translate(x + 0.5f, ground_of(x, y) - 0.1f, y + 0.5f));
                 continue;
             }
-            Surface& surface = surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset];
+            auto& cell = surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset];
+            Surface& surface = cell.surface;
             // a rock in the sea, or a bridge: drawn as the water under it (a bridge over water
             // the game has there keeps that water's look)
             const auto deck = decks.find({x, y});
@@ -390,7 +391,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             const bool shallow = (object && object->ground == ObjectType::Ground::Shallow) ||
                                  (cls == TileClass::Shallow && !ledges.contains({x, y}) &&
                                   !(object && object->ground == ObjectType::Ground::Free));
-            if (shallow) surface = Surface::Shallow;
+            cell.shallow = shallow;
+            if (shallow) surface = Surface::Water;
             if (terrain) {
                 // blocked ground (rock, a waterfall) and what stands on free ground (trees) is
                 // the terrain's to shape; where people stand, objects and ledges stay level
@@ -551,7 +553,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                         land.sea_level || land.over_water)
                         continue;
                     t.sea_level = t.coastal_base;
-                    surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset] = Surface::Outcrop;
+                    surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset].surface =
+                        Surface::Outcrop;
                     at("water").push_back(translate(x + 0.5f, t.height - 0.05f, y + 0.5f));
                     break;
                 }
@@ -585,7 +588,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.drawn_behavior(x, y);   // past the buffer, the border's sea
-                auto surface = surfaces[static_cast<size_t>(y) * grid.width + x];
+                auto surface = surfaces[static_cast<size_t>(y) * grid.width + x].surface;
                 if (surface == Surface::Cliff || surface == Surface::Edge ||
                     (surface == Surface::Default && !d.surfable.contains(beh)))
                     continue;
@@ -719,9 +722,11 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
         key.reserve(key.size() + surfaces.size());
         for (int y = 0; y < grid.height; y++)
             for (int x = 0; x < grid.width; x++) {
-                auto surface = static_cast<uint8_t>(surfaces[static_cast<size_t>(y) * grid.width + x]);
+                const auto& cell = surfaces[static_cast<size_t>(y) * grid.width + x];
+                auto surface = static_cast<uint8_t>(cell.surface);
                 bool water = d.surfable.contains(grid.behavior_at(x, y));
-                key.push_back(grid.defined(x, y) ? static_cast<uint8_t>(1 + (surface << 1 | water)) : 0);
+                key.push_back(grid.defined(x, y) ? static_cast<uint8_t>(1 + (surface << 2 | cell.shallow << 1 | water))
+                                                 : 0);
             }
         // the waterlines come from the terrain mesh: the same mesh, the same lines
         if (previous && previous->water && previous->shore_input == key &&

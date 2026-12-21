@@ -134,6 +134,30 @@ TEST_CASE("cave mouths replace only their own door and stand on the walkable war
     }
 }
 
+TEST_CASE("a rock keeps the depth of its water when the shoreline mesh is reused") {
+    const auto* map = bpee().heights.map("ROUTE134");
+    REQUIRE(map);
+    auto grid = grid_of(map->width, map->height, bpee().data.behavior("MB_WESTWARD_CURRENT"));
+    // A blocked corner of an outcrop. Both behaviours are non-surfable,
+    // so only the water depth changes in the shoreline cache key.
+    int x = 29 + grid.offset, y = 12 + grid.offset;
+    auto i = size_t(y) * grid.width + x;
+    grid.blocks[i] = 0x15e | (1 << gen3::GridCollisionShift);
+    grid.behaviors[i] = 0;
+    auto deep = gba3d::plan_world(grid, bpee(), "ROUTE134");
+    grid.behaviors[i] = static_cast<uint8_t>(bpee().data.behavior("MB_SHALLOW_WATER"));
+    auto shallow = gba3d::plan_world(grid, bpee(), "ROUTE134", {}, &deep);
+    REQUIRE(shallow.terrain_mesh);
+    CHECK(shallow.terrain_mesh == deep.terrain_mesh);
+    CHECK(shallow.shore_input != deep.shore_input);
+    constexpr int s = gba3d::Shoreline::Samples;
+    auto k = 2 * (size_t(y * s + s / 2) * shallow.shore_width + x * s + s / 2);
+    REQUIRE(k + 1 < shallow.shore.size());
+    CHECK(shallow.shore[k] == deep.shore[k]);
+    CHECK(shallow.shore[k + 1] < deep.shore[k + 1]);
+    CHECK(shallow.shore[k + 1] / 255.f * gba3d::Shoreline::Reach <= gba3d::Shoreline::ShallowDepth + 0.02f);
+}
+
 TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass and paving") {
     const auto* map = bpee().heights.map("RUSTBORO_CITY");
     REQUIRE(map);
