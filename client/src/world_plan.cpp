@@ -533,7 +533,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     }
 
     // A cliff's solved height is its foot. Where the opposite side rises to
-    // land, give its exposed face the same submerged profile as a sea rock.
+    // land, mark the water beneath its exposed face.
     if (terrain) {
         for (int y = -grid.offset; y < grid.height - grid.offset; ++y)
             for (int x = -grid.offset; x < grid.width - grid.offset; ++x) {

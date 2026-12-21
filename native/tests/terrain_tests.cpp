@@ -156,6 +156,44 @@ TEST_SUITE("data") {
         CHECK(floor);
     }
 
+    TEST_CASE("water depth does not change the exposed cliff profile") {
+        auto palette = styles();
+        palette[0].steepness = 1.3f;
+        palette[0].relief = 0;
+        for (bool north : {false, true}) {
+            auto land = input({"...", "###", "..."}, north ? std::vector<std::string>{"000", "000", "111"}
+                                                           : std::vector<std::string>{"111", "000", "000"});
+            land.styles = &palette;
+            land.detail = 12;
+            for (int i = 3; i < 6; ++i) land.tiles[i].role = SurfaceRole::Face;
+            auto dry = build_terrain(land);
+            for (float depth : {0.4f, 2.f}) {
+                auto coast = land;
+                coast.water_depth = depth;
+                for (int x = 0; x < 3; ++x) {
+                    coast.tiles[(north ? 0 : 6) + x].kind = TerrainTile::Kind::Water;
+                    auto& face = coast.tiles[3 + x];
+                    face.over_water = true;
+                    face.coastal_base = face.sea_level = 0;
+                }
+                auto wet = build_terrain(coast);
+                CHECK_FALSE(wet.waterlines.empty());
+                int compared = 0;
+                for (int k = 1; k < land.detail; ++k) {
+                    float z = 1 + float(k) / land.detail;
+                    auto a = heights_at(dry, 1.5f, z);
+                    auto b = heights_at(wet, 1.5f, z);
+                    REQUIRE(a.size() == 1);
+                    REQUIRE(b.size() == 1);
+                    if (a.front() < 0.05f) continue;
+                    CHECK(b.front() == doctest::Approx(a.front()));
+                    ++compared;
+                }
+                CHECK(compared >= 8);
+            }
+        }
+    }
+
     TEST_CASE("a submerged bank shares the full profile of its dry continuation") {
         auto in = input({".#.", "~#.", "~#."}, {"001", "001", "001"});
         for (int i : {1, 4, 7}) {
@@ -753,6 +791,7 @@ TEST_SUITE("data") {
                 tile.land_boulder = true;
                 tile.rock_edges = (x == 1 ? RockEdgeW : RockEdgeE) | (z == 1 ? RockEdgeN : RockEdgeS);
             }
+        sea.water_depth = 1.5f;
         auto wet = build_terrain(sea);
         auto dry = build_terrain(land);
         CHECK(dry.waterlines.empty());

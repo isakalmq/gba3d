@@ -356,12 +356,15 @@ no Godot in it) each time the view rebuilds the map:
 - a land boulder uses the height of the level floors along its sides when
   those floors agree. Otherwise it keeps the solved height. Only the mesh
   uses this adjustment. Collision and the player's elevation stay unchanged.
-- consecutive south-facing drops in a dry rock wall share a downhill slope at
+- consecutive south-facing drops in a rock wall share a downhill slope at
   each internal row. The smaller of the two drops sets that slope, so the wall
   stays continuous above a cave arch. A real landing ends the run. East and
   west faces keep their individual ledges, and layered cliffs and waterfalls
   retain their own profiles.
-- coastal rock keeps the shared cliff surface across wet and dry tiles. The exporter
+- coastal faces use the same corner heights, slope profile and relief as
+  inland faces. A submerged corner stores the water surface height and
+  a separate flag. Only the foot sinks below that plane after shaping,
+  so the seabed depth cannot steepen the exposed wall. The exporter
   joins blocked faces, lips, corners and rock tops where their height roles connect.
   It samples open water and shallows on the outward sides. Blocked water
   contributes where its facing edge explicitly depicts a beach.
@@ -371,7 +374,7 @@ no Godot in it) each time the view rebuilds the map:
   The facing edge of each water metatile determines the material at the dry foot.
   The `sand_edges` table in `grounds_bpee.json` lists the sides that show a strip of
   sand in the artwork. Only the matching quarters of the cliff carry sand. The
-  shoreline spreads those quarters into the water and leaves the other sides steep.
+  shoreline spreads those quarters into the water and leaves the other sides exposed.
   The beach plane extends under the bent wall to cover the exposed strip.
   Where a sandy quarter or a raised lip touches water at the bank level,
   its outer corner meets that plane. An adjoining wet bank follows the
@@ -389,7 +392,8 @@ no Godot in it) each time the view rebuilds the map:
   surface and water elevations.
   The view keeps walkable tiles level. On blocked tiles the mesh interpolates the
   shelf and ridge heights and tapers toward the waterline in both axes. Broad
-  variations in world space shift the slopes and crest between tiers. A closed
+  variations in world space shift the crest between tiers. Exposed shelves
+  taper across a full tile with the underwater drop confined to the foot. A closed
   two-by-two outcrop uses one offset summit, with height, steepness and corner
   shape seeded from its world coordinates. Ordinary outcrops, land boulders and cliff faces
   share one palette, grain and lighting calculation. Ground coverage blends

@@ -153,7 +153,7 @@ private:
         return shape != Shape::Strata && shape != Shape::Smooth;
     }
     bool continuous_wall(const TerrainTile& t) const {
-        return !t.sea_level && !t.over_water && !t.land_boulder && ordinary_rock(t);
+        return (!t.sea_level || t.coastal_base || t.kind == Kind::Water) && !t.land_boulder && ordinary_rock(t);
     }
     static int layer_count(const TerrainStyle& st) { return st.bands > 0 ? st.bands : 3; }
 
@@ -313,7 +313,7 @@ private:
     /// The unshaped height of tile (x, y) at (u, v) within it, and its gradient (per tile).
     float base(int x, int y, float u, float v, float* gx = nullptr, float* gz = nullptr) const {
         const auto& t = in_.at(x, y);
-        if (t.kind != Kind::Free) {
+        if (t.kind != Kind::Free && !(t.kind == Kind::Water && t.sea_level)) {
             if (gx) *gx = *gz = 0;
             return floor_height(t);
         }
@@ -343,19 +343,7 @@ private:
             *gx = lerp(b - a, d - c, pv) * du;
             *gz = lerp(c - a, d - b, pu) * dv;
         }
-        float h = lerp(lerp(a, b, pu), lerp(c, d, pu), pv);
-        // The eased rock profile flattens near a dry corner. Let submerged
-        // corners pull the foot under water at least linearly, so the last
-        // strip of the wet tile cannot form a stone shelf beside the beach.
-        if (t.over_water && t.coastal_base) {
-            auto depth = [&](float height) { return std::max(0.f, *t.coastal_base - height); };
-            auto submerged = [&](float sx, float sy) {
-                return lerp(lerp(depth(a), depth(b), sx), lerp(depth(c), depth(d), sx), sy);
-            };
-            // Keep the rock relief driven by the original slope above.
-            h -= std::max(0.f, submerged(u, v) - submerged(pu, pv));
-        }
-        return h;
+        return lerp(lerp(a, b, pu), lerp(c, d, pu), pv);
     }
 
     /// Curvature follows the visible surface. At a shared edge floor() can
@@ -402,6 +390,12 @@ private:
             for (int i : {x, x + 1}) small_[index(i, j)] = id;
     }
 
+    // Keep bed depth out of the visible profile. Only the contact
+    // band at the bottom of the rock continues below the water plane.
+    float submerged_height(float height, float water, float wet = 1) const {
+        return height - in_.water_depth * 0.35f * wet * (1 - smoothstep(water, water + GroundTolerance, height));
+    }
+
     Sample small_rock(const Peak& peak, float px, float pz, const TerrainTile& t) const {
         // Piecewise linear slopes meet at an offset apex. Each reaches zero
         // at the original boundary, even where another rock shares that edge.
@@ -413,14 +407,12 @@ private:
         float rise = std::pow(clamp01(1 - radius), peak.exponent);
         float base = t.sea_level.value_or(t.height);
         float relief = t.land_boulder ? 1.f : t.height - base;
-        float y = lerp(base - in_.water_depth * 0.35f, base + relief * peak.height, rise);
+        float y = base + relief * peak.height * rise;
+        if (t.sea_level) y = submerged_height(y, base);
         Sample s;
-        // Preserve the unclamped profile for a soft contact shadow just
-        // outside the footprint, fading to zero before the next tile.
         s.hollow = 1 - smoothstep(base, base + 0.35f, y);
         if (t.land_boulder) {
             if (t.stone_ground) s.hollow *= smoothstep(0.f, 0.14f, rise);
-            y = std::max(y, base);
             s.floor_blend = 1 - smoothstep(0, 0.18f, y - base);
         }
         s.pos = {px, y, pz};
@@ -439,32 +431,12 @@ private:
         // Broad changes in the direction of the tilt give a ridge saddles and spurs.
         float lean = noise(wx * 0.32f, 17, wz * 0.32f);
         float crest = noise(wx * 0.46f, 31, wz * 0.46f);
-        const bool bank = t.coastal_base || t.kind == Kind::Water;
-        float distance = 1, horizontal = 1, vertical = 1, diagonal = 0;
         float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0;
         int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(pz));
         for (int y = cy - 1; y <= cy + 1; ++y)
             for (int x = cx - 1; x <= cx + 1; ++x) {
                 const auto& a = in_.at(x, y);
                 float u = px - x, v = pz - y;
-                if (bank) {
-                    // Measure from the raised land, including its diagonal
-                    // corners, so adjacent faces turn as a single shoulder.
-                    if (a.sea_level || a.over_water || (a.kind != Kind::Flat && a.kind != Kind::Free) ||
-                        a.height <= water)
-                        continue;
-                    float d = std::hypot(u - clamp01(u), v - clamp01(v));
-                    if (v >= 0 && v <= 1) horizontal = std::min(horizontal, d);
-                    if (u >= 0 && u <= 1) vertical = std::min(vertical, d);
-                    if (d < distance) {
-                        distance = d;
-                        diagonal = std::min(std::abs(u - clamp01(u)), std::abs(v - clamp01(v)));
-                        // A raised coastal tile can slope down to the sea
-                        // along this very edge. Continue its actual profile.
-                        flat_height = a.coastal_base ? base(x, y, clamp01(u), clamp01(v)) : a.height;
-                    }
-                    continue;
-                }
                 if (a.sea_level != t.sea_level || a.coastal_base || a.kind == Kind::Water) continue;
                 float w = std::max(0.f, 1 - std::abs(u - 0.5f)) * std::max(0.f, 1 - std::abs(v - 0.5f));
                 w *= (1 + 0.75f * lean * (u - 0.5f)) * (1 + 0.75f * crest * (v - 0.5f));
@@ -492,25 +464,14 @@ private:
             }
         float grain = noise(wx * st.detail * 0.32f, 0, wz * st.detail * 0.32f);
         float edge = std::hypot(side[0], side[1]);
-        if (bank) {
-            // Soften the inside of a turn where two perpendicular banks meet.
-            constexpr float radius = 0.36f;
-            float join = clamp01(1 - std::abs(horizontal - vertical) / radius);
-            distance = std::min(distance, std::min(horizontal, vertical) - radius * join * join / 4);
-            // Keep the centre of a diagonal surfable tile below the waves.
-            float width = 0.78f + 0.16f * crest + 0.06f * grain;
-            width = lerp(width, 0.70f, smoothstep(0, 0.5f, diagonal));
-            edge = smoothstep(0, width, distance);
-            plateau = 1 - smoothstep(0, 0.32f, distance);
-        }
-        // Vary shoulder width and steepness independently. At a cut the
-        // profile always sinks to the same submerged base on either side.
-        float rise = clamp01(1 - edge * (1 + 0.56f * lean * (1 - clamp01(edge))));
-        float exponent = 0.96f + 0.40f * grain;
-        float top = bank ? flat_height : sum / weight;
+        // A shelf ends one tile from the cut, just like a land face.
+        // Lean affects the tiers inland, never the run of the exposed rock.
+        float rise = 1 - clamp01(edge);
+        float top = sum / weight;
         Sample s;
-        float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, exponent));
+        float h = lerp(water, top, rise);
         float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
+        shoulder = submerged_height(shoulder, water);
         s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
         s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
@@ -598,6 +559,24 @@ private:
         }
     }
 
+    // Keep the entire exposed drop on the ordinary cliff profile. Only
+    // sink its foot, fading to zero depth along shared dry beach edges.
+    void submerge(Sample& s, const TerrainTile& t, int x, int y, float u, float v) const {
+        float water = t.coastal_base.value_or(t.height);
+        auto row = [&](int j) { return lerp(corners_.at(x, j).submerged, corners_.at(x + 1, j).submerged, u); };
+        float wet = lerp(row(y), row(y + 1), v);
+        s.pos.y = submerged_height(s.pos.y, water, wet);
+        // A diagonal extension shares both face edges, but must leave
+        // the surfable centre of the water tile clear.
+        if (t.kind == Kind::Water) {
+            float inset = 1;
+            for (int j : {0, 1})
+                for (int i : {0, 1})
+                    if (corner(x + i, y + j) > water) inset = std::min(inset, std::abs((u - i) * (v - j)));
+            s.pos.y = lerp(s.pos.y, submerged_height(water, water), smoothstep(0, 0.25f, inset));
+        }
+    }
+
     Sample shape(int x, int y, float u, float v) const {
         const auto& t = in_.at(x, y);
         float px = x + u, pz = y + v;
@@ -605,25 +584,8 @@ private:
         s.pos = {px, floor_height(t), pz};
         int peak = small_[index(x, y)];
         if (peak >= 0) return small_rock(peaks_[peak], px, pz, t);
-        if (t.sea_level) {
-            Sample wet = outcrop(px, pz, t);
-            // Where a bank continues onto land, taper the submerged
-            // profile into the same shared edge used by the dry face.
-            if (t.coastal_base) {
-                float distance = 1;
-                for (int j = y - 1; j <= y + 1; ++j)
-                    for (int i = x - 1; i <= x + 1; ++i) {
-                        const auto& a = in_.at(i, j);
-                        if (a.coastal_base != t.coastal_base || a.sea_level || a.style != t.style) continue;
-                        distance = std::min(distance, std::hypot(px - i - clamp01(px - i), pz - j - clamp01(pz - j)));
-                    }
-                constexpr float join = 0.35f;
-                if (distance < join) wet.pos.y = lerp(base(x, y, u, v), wet.pos.y, smoothstep(0, join, distance));
-            }
-            snap_beach(wet, t, x, y, u, v);
-            return wet;
-        }
-        if (t.kind != Kind::Free) return s;
+        if (t.sea_level && !t.coastal_base && t.kind != Kind::Water) return outcrop(px, pz, t);
+        if (t.kind != Kind::Free && !t.sea_level) return s;
         const TerrainStyle& st = style(t);
         float gx, gz;
         float h = base(x, y, u, v, &gx, &gz);
@@ -663,6 +625,7 @@ private:
                     int mx = on_a ? tx : bx, my = on_a ? ty : by;
                     // A mapped face already meets the floor along its
                     // profile. A second bevel cuts a notch into the crest.
+                    if (other.kind == Kind::Water && other.sea_level) continue;
                     if (other.kind == Kind::Flat &&
                         (surfaces_.wall(mx, my) || (other.fixed_outline && mine.height == other.height)))
                         continue;
@@ -676,7 +639,7 @@ private:
                         bevel = std::max(bevel, std::min(drop * 0.3f, 0.35f) * (1 - smoothstep(0.f, BevelReach, d)));
                 }
             }
-        float fade = smoothstep(0.f, 0.3f, nearest);
+        float fade = t.kind == Kind::Water ? 0.f : smoothstep(0.f, 0.3f, nearest);
         if (st.shape == Shape::Strata) {
             // The artwork repeats once per face tile, even on a half-height
             // drop. Measure before the bevel and any displacement.
@@ -759,6 +722,7 @@ private:
         s.pos.x +=
             cave_offset(x, u, v, t.recess, [&](int wall, int direction) { return beside_recess(wall, y, direction); });
 
+        if (t.over_water || t.sea_level) submerge(s, t, x, y, u, v);
         snap_beach(s, t, x, y, u, v);
 
         // curvature of the unshaped ground: convex is a lip, concave a foot

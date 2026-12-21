@@ -11,7 +11,7 @@
 
 namespace emerald {
 
-inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
+inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submerged) {
     using Kind = TerrainTile::Kind;
     // Row-major, so flipping bit 0 crosses the column and bit 1 the row.
     const std::array tiles{&in.at(cx - 1, cy - 1), &in.at(cx, cy - 1), &in.at(cx - 1, cy), &in.at(cx, cy)};
@@ -37,7 +37,7 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
                     !t.coastal_base && !t.recess;
         mapped |= t.role != SurfaceRole::Ground;
         if (t.kind == Kind::Flat && !t.fixed_outline) floor = std::max(floor.value_or(t.height), t.height);
-        if (t.over_water) wet_base = t.coastal_base;
+        if (t.over_water || (t.coastal_base && t.sea_level)) wet_base = t.coastal_base;
         else if (t.kind != Kind::None) {
             if (!high || *high < t.height) high = t.height;
             if (t.coastal_base) dry_coast = true;
@@ -47,7 +47,10 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
 
     // Only the wet tile has water underneath. Sinking a shared beach
     // corner exposes the vertical side of the water box on the dry tile.
-    if (wet_base && (!high || *high <= *wet_base)) return dry_coast ? *wet_base : *wet_base - in.water_depth * 0.35f;
+    if (wet_base && (!high || *high <= *wet_base)) {
+        submerged = !dry_coast;
+        return *wet_base;
+    }
 
     // A peak adds relief to the floor, even when its footprint crosses a drop.
     if (boulder) return *boulder;
@@ -81,6 +84,7 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
 class TerrainCorners {
     struct Node {
         float height, slope = 0;
+        bool submerged = false;
     };
     size_t stride_;
     std::vector<Node> nodes_;
@@ -90,7 +94,10 @@ public:
     TerrainCorners(const TerrainInput& in, Join join) : stride_(in.width + 1) {
         nodes_.reserve(stride_ * (in.height + 1));
         for (int y = 0; y <= in.height; ++y)
-            for (int x = 0; x <= in.width; ++x) nodes_.push_back({terrain_corner(in, x, y)});
+            for (int x = 0; x <= in.width; ++x) {
+                auto& node = nodes_.emplace_back();
+                node.height = terrain_corner(in, x, y, node.submerged);
+            }
         for (int y = 1; y < in.height; ++y)
             for (int x = 0; x <= in.width; ++x) {
                 auto& node = nodes_[y * stride_ + x];
@@ -106,8 +113,10 @@ public:
     // Cubic Hermite height and derivative down one side of the tile.
     // The smaller adjacent drop limits the tangent to prevent overshoot.
     std::pair<float, float> column(int x, int y, float v, float eased, float derivative) const {
-        auto [top, m] = at(x, y);
-        auto [bottom, n] = at(x, y + 1);
+        const auto& start = at(x, y);
+        float top = start.height, m = start.slope;
+        const auto& end = at(x, y + 1);
+        float bottom = end.height, n = end.slope;
         float drop = bottom - top;
         // A steep receding face folds over itself in the elevated view.
         // Keep its middle linear and ease only the ends so the relief
