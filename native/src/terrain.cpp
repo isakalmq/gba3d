@@ -64,7 +64,6 @@ float noise(float x, float y, float z) {
 /// A point of a tile's surface, with what colours it.
 struct Sample {
     V3 pos;
-    float land_blend = 0; // the raised ground at the top of a coastal bank
     float slope = 0;    // how much of a slope the point is on, 0..1
     float crease = 0;   // 0..1: how deep in a crevice (or a strata band's shadow)
     float floor_blend = 0;
@@ -321,12 +320,22 @@ private:
         float steep = style(t).steepness, du, dv;
         float pu = profile(u, steep, &du), pv = profile(v, steep, &dv);
         float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
-        if (continuous_wall(t) && (corners_.sloping(x, y) || c > a || d > b)) {
+        if (continuous_wall(t)) {
             auto [left, dl] = corners_.column(x, y, v, pv, dv);
             auto [right, dr] = corners_.column(x + 1, y, v, pv, dv);
+            // A flank ending at an exposed rim spans the whole last
+            // edge. Blend back into the shelf profile on the next row.
+            float twist = 0;
+            if (y > 0 && a != b && in_.at(x, y - 1).kind == Kind::Flat && cliff_face(t)) {
+                float slope;
+                float crest = profile(u, 1, &slope);
+                twist = (pu - crest) * dv;
+                pu = lerp(crest, pu, pv);
+                du = lerp(slope, du, pv);
+            }
             if (gx) {
                 *gx = (right - left) * du;
-                *gz = lerp(dl, dr, pu);
+                *gz = lerp(dl, dr, pu) + (right - left) * twist;
             }
             return lerp(left, right, pu);
         }
@@ -412,7 +421,7 @@ private:
         if (t.land_boulder) {
             if (t.stone_ground) s.hollow *= smoothstep(0.f, 0.14f, rise);
             y = std::max(y, base);
-            s.land_blend = 1 - smoothstep(0, 0.18f, y - base);
+            s.floor_blend = 1 - smoothstep(0, 0.18f, y - base);
         }
         s.pos = {px, y, pz};
         s.rim = smoothstep(0.45f, 1, rise);
@@ -502,7 +511,6 @@ private:
         Sample s;
         float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, exponent));
         float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
-        if (bank) s.land_blend = plateau;
         s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
         s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
@@ -526,7 +534,12 @@ private:
         const auto& t = in_.at(x, y);
         if (surfaces_.wall(x, y) || surfaces_.samples_rim(x, y)) {
             float h = t.sea_level ? s.pos.y : base(x, y, u, v);
-            if (surfaces_.wall(x, y)) wall_material(s, x, y, {x + u, h, y + v});
+            // Only the contact changes. An isolated peak blends into
+            // its own supporting floor, a cliff into adjacent land.
+            if (t.land_boulder) {
+                s.floor_colour = ground_colour({x + u, t.height, y + v}, t.top);
+                s.wall = t.stone_ground ? 1.f : 1 - s.floor_blend;
+            } else if (surfaces_.wall(x, y)) wall_material(s, x, y, {x + u, h, y + v});
             else {
                 s.floor_blend = 1;
                 s.floor_colour = ground_colour({x + u, t.height, y + v}, t.top);
@@ -648,10 +661,10 @@ private:
                     const TerrainTile& other = on_a ? b : a;
                     if (mine.kind != Kind::Free || other.kind == Kind::None) continue;
                     int mx = on_a ? tx : bx, my = on_a ? ty : by;
-                    // A wall that rises beside a level opening (stairs)
-                    // must meet the upper landing without a bevel cut into it.
-                    if (other.kind == Kind::Flat && mine.height == other.height &&
-                        (other.fixed_outline || surfaces_.wall(mx, my)))
+                    // A mapped face already meets the floor along its
+                    // profile. A second bevel cuts a notch into the crest.
+                    if (other.kind == Kind::Flat &&
+                        (surfaces_.wall(mx, my) || (other.fixed_outline && mine.height == other.height)))
                         continue;
                     float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
                     int ox = on_a ? bx : tx, oy = on_a ? by : ty;
@@ -677,7 +690,14 @@ private:
         float a = st.relief * s.slope * fade, f = st.detail;
         // Relief on a receding slope can fold its silhouette back over
         // itself in the elevated game view. Fade it toward the far rim.
-        if (continuous_wall(t)) a *= 1 - smoothstep(0.f, 0.8f, gz);
+        if (continuous_wall(t)) {
+            // The analytic gradient is zero right on a crest. Sample
+            // across the join as well so relief cannot spike back up
+            // between two rear-facing slopes.
+            constexpr float reach = 0.35f;
+            float rear = (h - base_at(px, pz - reach)) / reach;
+            a *= 1 - smoothstep(0.f, 0.8f, std::max(gz, rear));
+        }
         float dx = g > 1e-5f ? -gx / g : 0, dz = g > 1e-5f ? -gz / g : 0;   // downhill: out of the cliff
         float push = 0, lift = 0;
         // the noise is drawn in world coordinates, so a cliff keeps its shape whichever map
@@ -778,42 +798,15 @@ private:
     }
 
     static Colour wall_colour(const TerrainStyle& st, const Sample& s) {
-        Colour rock = mix(st.face, st.top, 0.27f);
-        rock = mix(rock, st.crease, 0.16f + 0.08f * s.crease + 0.11f * s.hollow);
-        return mix(rock, st.top, 0.45f * s.rim);
+        Colour rock = mix(st.face, st.top, 0.36f);
+        rock = mix(rock, st.crease, 0.12f + 0.06f * s.crease + 0.09f * s.hollow);
+        return mix(rock, st.top, 0.40f * s.rim);
     }
 
     /// A vertex's colour. A free tile's level parts are its style's top where it's part of
     /// a slope, else its own ground (grass under trees).
     Colour colour(const TerrainTile& t, const Sample& s, V3 normal, bool detailed) const {
         if (s.wall >= 0) return mix(wall_colour(style(t), s), s.floor_colour, s.floor_blend);
-        if (t.stone_ground && t.kind == Kind::Free) {
-            // The shelf and the wall are one stone. Let the normal do most
-            // of the shading and keep a little occlusion at the foot.
-            const auto& st = style(t);
-            float slope = smoothstep(0.03f, 0.18f, 1 - normal.y);
-            float crown = t.land_boulder ? smoothstep(0.f, 0.95f, s.pos.y - t.height) : 1 - slope;
-            Colour c = mix(stone(st, s, crown), st.top, 0.6f);
-            float floor = t.land_boulder ? s.land_blend : 1 - slope;
-            if (floor > 0) c = mix(c, ground_colour(s.pos, t.top), floor);
-            return scale(c, 1 - s.hollow * (t.land_boulder ? 0.095f : 0.035f));
-        }
-        if (t.sea_level || t.land_boulder) {
-            // The same stone runs across the rock's summit and its sloping sides.
-            const auto& st = style(t);
-            float above = s.pos.y - t.sea_level.value_or(t.height);
-            float crown = smoothstep(0.1f, 0.95f, above);
-            float plane = smoothstep(0.35f, 1, normal.y);
-            Colour rock = stone(st, s, crown * (0.66f + 0.34f * plane));
-            if (s.land_blend > 0) return mix(rock, ground_colour(s.pos, t.land_boulder ? t.top : rock), s.land_blend);
-            return rock;
-        }
-        if (t.coastal_base) {
-            float above = s.pos.y - *t.coastal_base;
-            Colour rock = stone(style(t), s, smoothstep(0.f, 1.f, above));
-            if (t.over_water || t.stone_to_base) return rock;
-            return above <= 0 ? ground_colour(s.pos, t.top) : rock;
-        }
         if (t.kind == Kind::Flat) return ground_colour(s.pos, t.top);
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
@@ -828,7 +821,7 @@ private:
             Colour face = stone(st, neutral, 0.30f * (1 - rock));
             return mix(level, face, std::max(rock, s.stone_cover));
         }
-        if (st.shape != Shape::Smooth) return mix(level, stone(st, s, 1 - rock), rock);
+        if (st.shape != Shape::Smooth) return mix(level, wall_colour(st, s), rock);
         Colour c = mix(level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * 0.5f);
         c = mix(c, st.lip, s.rim * 0.85f);

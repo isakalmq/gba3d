@@ -63,7 +63,16 @@ private:
             if (count != 1 && count != 3) return V3{};
             int q = count == 1 ? sum : 6 - sum;
             constexpr float cut = 0.21f;
-            return V3{q & 1 ? cut : -cut, 0, q & 2 ? cut : -cut};
+            V3 offset{q & 1 ? cut : -cut, 0, q & 2 ? cut : -cut};
+            // At the end of a level rim the slope itself rounds the
+            // turn. Only bend along the rim, so the crest cannot double
+            // back. Two adjoining faces still need the full corner.
+            if (count == 1 && cells[q]->kind == Kind::Flat) {
+                bool across = cliff_face(*cells[q ^ 1]), along = cliff_face(*cells[q ^ 2]);
+                if (across && !along) offset.z = 0;
+                if (along && !across) offset.x = 0;
+            }
+            return offset;
         };
         if (high != low) return turn([&](const TerrainTile& t) { return t.height == high; });
         return turn(cliff_face);

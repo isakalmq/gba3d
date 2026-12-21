@@ -103,10 +103,6 @@ public:
 
     const Node& at(int x, int y) const { return nodes_[y * stride_ + x]; }
 
-    bool sloping(int x, int y) const {
-        return at(x, y).slope || at(x + 1, y).slope || at(x, y + 1).slope || at(x + 1, y + 1).slope;
-    }
-
     // Cubic Hermite height and derivative down one side of the tile.
     // The smaller adjacent drop limits the tangent to prevent overshoot.
     std::pair<float, float> column(int x, int y, float v, float eased, float derivative) const {

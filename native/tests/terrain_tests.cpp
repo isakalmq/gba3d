@@ -98,6 +98,37 @@ TEST_SUITE("data") {
         CHECK(floor);
     }
 
+    TEST_CASE("a rising flank reaches the north lip without a notch or a backward step") {
+        for (bool mirror : {false, true}) {
+            auto in = input({"....", mirror ? "..#." : ".#..", mirror ? "..#." : ".#.."},
+                            {"0000", mirror ? "1100" : "0011", mirror ? "1100" : "0011"});
+            int flank = mirror ? 2 : 1;
+            in.tiles[4 + flank].role = SurfaceRole::Corner;
+            in.tiles[8 + flank].role = SurfaceRole::Face;
+            in.tiles[4 + (mirror ? 1 : 2)].role = SurfaceRole::Lip;
+            auto mesh = build_terrain(in);
+            // The crest along the low floor has a single increasing profile
+            // all the way up to the level landing in either orientation.
+            std::map<float, float> edge;
+            for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+                auto [x, h, z] = at(mesh, i);
+                float u = mirror ? 4 - x : x;
+                // Follow the curved closure by sampling above each bottom vertex.
+                if (h >= 0 || z < .75f || z > 1.25f || u < 1 || u > 2.25f) continue;
+                auto heights = heights_at(mesh, x, z);
+                edge[u] = *std::max_element(heights.begin(), heights.end());
+            }
+            REQUIRE(edge.size() >= size_t(in.detail + 1));
+            CHECK(edge.begin()->second == 0);
+            CHECK(edge.rbegin()->second == 1);
+            for (auto it = std::next(edge.begin()); it != edge.end(); ++it) {
+                float rise = it->second - std::prev(it)->second;
+                CHECK(rise >= 0);
+                CHECK(rise <= 1.5f / in.detail);
+            }
+        }
+    }
+
     TEST_CASE("the rim fades onto the neighbouring floor beyond a segment endpoint") {
         auto in = input({"#..", "..."}, {"000", "111"});
         in.tiles[0].role = SurfaceRole::Corner;
@@ -725,6 +756,19 @@ TEST_SUITE("data") {
         auto wet = build_terrain(sea);
         auto dry = build_terrain(land);
         CHECK(dry.waterlines.empty());
+        // Above the contact zone, moving the same peak between land and
+        // sea changes neither its palette nor any shader input.
+        auto summit = [](const TerrainMesh& mesh) {
+            size_t top = 0;
+            for (size_t i = 1; i < mesh.vertex_count(); ++i)
+                if (mesh.positions[3 * i + 1] > mesh.positions[3 * top + 1]) top = i;
+            CHECK(mesh.attributes[4 * top + 1] == -2);
+            CHECK(mesh.attributes[4 * top + 2] == 1);
+            return top;
+        };
+        auto a = summit(wet), b = summit(dry);
+        for (int k = 0; k < 3; ++k) CHECK(wet.colours[3 * a + k] == doctest::Approx(dry.colours[3 * b + k]));
+        for (int k = 0; k < 4; ++k) CHECK(wet.attributes[4 * a + k] == doctest::Approx(dry.attributes[4 * b + k]));
         auto highest = [](const TerrainMesh& mesh, float x, float z) {
             auto heights = heights_at(mesh, x, z);
             REQUIRE_FALSE(heights.empty());

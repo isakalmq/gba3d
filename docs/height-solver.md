@@ -345,7 +345,11 @@ no Godot in it) each time the view rebuilds the map:
 - on land and at submerged banks the mesh follows the shelf outline. Only
   on level ground does the face footprint determine the turn. At each turn,
   three quadrants meet one. The shared corner moves toward the lone quadrant
-  by 0.21 tile on each axis. A smooth radial falloff within 0.7 tile bends
+  by up to 0.21 tile per axis. Where one rising face meets a level rim,
+  the slope already rounds the turn in one direction, so the mesh bends only
+  along the rim. At a north lip the rise spans the full exposed edge and
+  blends back to the usual slope profile over one row. A smooth radial
+  falloff within 0.7 tile bends
   all adjoining patches and vertical closures together, leaving tile centres
   in place. Openings, raised structures, separate sea formations and water
   boundaries without a water plane under the bank pin the outline.
@@ -387,8 +391,10 @@ no Godot in it) each time the view rebuilds the map:
   shelf and ridge heights and tapers toward the waterline in both axes. Broad
   variations in world space shift the slopes and crest between tiers. A closed
   two-by-two outcrop uses one offset summit, with height, steepness and corner
-  shape seeded from its world coordinates. Both use
-  the terrain style's top, lip, face and crease colours. The same water material
+  shape seeded from its world coordinates. Ordinary outcrops, land boulders and cliff faces
+  share one palette, grain and lighting calculation. Ground coverage blends
+  the foot into the supporting floor. Water meets the same stone at the
+  waterline. The same water material
   runs under the exposed edges and between adjacent formations. Other blocked
   terrain next to water retains its normal profile.
 - the slope is then roughened by the style's shape, pushed sideways along the downhill
