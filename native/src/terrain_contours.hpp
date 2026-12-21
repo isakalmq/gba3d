@@ -35,24 +35,30 @@ private:
         std::array<const TerrainTile*, 4> cells{&in_.at(x - 1, y - 1), &in_.at(x, y - 1), &in_.at(x - 1, y),
                                                 &in_.at(x, y)};
         bool mapped = false;
-        float high = cells[0]->height, low = high;
+        auto level = [](const TerrainTile& t) { return t.sea_level.value_or(t.height); };
+        float high = level(*cells[0]), low = high;
         using Kind = TerrainTile::Kind;
+        auto sea = [](const TerrainTile& t) { return t.kind == Kind::Water || (t.sea_level && !t.coastal_base); };
+        bool wet_bank = false, water = false, offshore = false;
         for (int i = 0; i < 4; ++i) {
             const auto* t = cells[i];
             if (t->fixed_outline || t->recess || t->kind == Kind::None) return {};
-            if (t->kind != Kind::Water && !t->land_boulder) {
-                if (!supports(*t) || t->rock_edges || (t->sea_level && !t->coastal_base)) return {};
+            water |= sea(*t);
+            offshore |= sea(*t) && t->kind != Kind::Water;
+            wet_bank |= t->coastal_base && t->sea_level;
+            if (!sea(*t) && !t->land_boulder) {
+                if (!supports(*t) || t->rock_edges) return {};
                 // Only bend a water boundary with a water plane beneath
                 // the bank. Pulling dry land back exposes the seabed.
                 if (!t->over_water && !t->sea_level && (!t->coastal_base || t->stone_to_base) &&
-                    (cells[i ^ 1]->kind == Kind::Water || cells[i ^ 2]->kind == Kind::Water))
+                    (sea(*cells[i ^ 1]) || sea(*cells[i ^ 2])))
                     return {};
             }
             mapped |= t->role != SurfaceRole::Ground;
-            low = std::min(low, t->height);
-            high = std::max(high, t->height);
+            low = std::min(low, level(*t));
+            high = std::max(high, level(*t));
         }
-        if (!mapped) return {};
+        if (!mapped || (offshore && !wet_bank)) return {};
         auto turn = [&](auto inside) {
             int count = 0, sum = 0;
             for (int i = 0; i < 4; i++)
@@ -74,7 +80,10 @@ private:
             }
             return offset;
         };
-        if (high != low) return turn([&](const TerrainTile& t) { return t.height == high; });
+        // A separate summit is irrelevant to the bank. Follow the
+        // raised shelf first, then the actual water footprint at its foot.
+        if (high != low) return turn([&](const TerrainTile& t) { return level(t) == high; });
+        if (wet_bank && water) return turn(sea);
         return turn(cliff_face);
     }
 

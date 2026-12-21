@@ -416,10 +416,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     }
                 } else if (rock & emerald::RockInSea) {
                     surface = Surface::Outcrop;
-                    // The outline encloses a level shelf even where the player
-                    // cannot stand. Only the exposed rim slopes into the sea.
                     t.role = heights.surface_at(heights_map, x, y);
-                    t.kind = blocked && t.role != SurfaceRole::Ground ? K::Free : K::Flat;
+                    t.kind = blocked ? K::Free : K::Flat;
+                    t.rock_shelf = t.role == SurfaceRole::Ground;
                     t.sea_level = heights.rock_water_at(heights_map, x, y).value_or(0) * HalfStep;
                     t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
                     if (blocked) at("water").push_back(translate(cx, *t.sea_level - 0.05f, cz));
@@ -536,30 +535,28 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
         }
     }
 
-    // A cliff's solved height is its foot. Where the opposite side rises to
-    // land, mark the water beneath its exposed face.
+    // A bare foot can meet open water or the water beneath a separate
+    // outcrop. Only use mapped neighbours so wetness cannot spread along
+    // the wall across a dry beach as we traverse the grid.
     if (terrain) {
         for (int y = -grid.offset; y < grid.height - grid.offset; ++y)
             for (int x = -grid.offset; x < grid.width - grid.offset; ++x) {
                 auto& t = terrain_tile(x, y);
-                if (t.over_water && t.height == t.coastal_base) {
+                if (t.height != t.coastal_base || !(t.over_water || t.stone_to_base)) continue;
+                if (t.over_water) {
                     t.sea_level = t.coastal_base;
                     continue;
                 }
-                if (!t.stone_to_base || t.height != t.coastal_base) continue;
-                for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
-                    const auto& sea = terrain_tile(x + dx, y + dy);
-                    const auto& land = terrain_tile(x - dx, y - dy);
-                    if (sea.kind != TerrainTile::Kind::Water || sea.height != t.height || land.height <= t.height ||
-                        (land.kind != TerrainTile::Kind::Flat && land.kind != TerrainTile::Kind::Free) ||
-                        land.sea_level || land.over_water)
-                        continue;
-                    t.sea_level = t.coastal_base;
-                    surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset].surface =
-                        Surface::Outcrop;
-                    at("water").push_back(translate(x + 0.5f, t.height - 0.05f, y + 0.5f));
-                    break;
-                }
+                auto wet = [&](int dx, int dy) {
+                    const auto& n = terrain_tile(x + dx, y + dy);
+                    return (n.kind == TerrainTile::Kind::Water && n.height == t.height) ||
+                           (!n.coastal_base && n.sea_level == t.height);
+                };
+                if (!(wet(1, 0) || wet(-1, 0) || wet(0, 1) || wet(0, -1))) continue;
+                t.sea_level = t.coastal_base;
+                surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset].surface =
+                    Surface::Outcrop;
+                at("water").push_back(translate(x + 0.5f, t.height - 0.05f, y + 0.5f));
             }
 
         // Two perpendicular banks can share a raised corner diagonally

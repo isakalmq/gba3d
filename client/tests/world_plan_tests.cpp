@@ -147,7 +147,7 @@ TEST_CASE("a blocked interior of a sea formation keeps its level shelf") {
     const auto& in = plan.terrain_input;
     const auto& shelf = in.at(29 - in.x0, 10 - in.y0);
     REQUIRE(shelf.sea_level);
-    CHECK(shelf.kind == TerrainTile::Kind::Flat);
+    CHECK(shelf.rock_shelf);
     CHECK(in.at(28 - in.x0, 10 - in.y0).kind == TerrainTile::Kind::Free);
     const auto& xyz = plan.terrain_mesh->positions;
     int samples = 0;

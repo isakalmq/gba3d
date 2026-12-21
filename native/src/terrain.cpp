@@ -437,6 +437,7 @@ private:
         float lean = noise(wx * 0.32f, 17, wz * 0.32f);
         float crest = noise(wx * 0.46f, 31, wz * 0.46f);
         float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0;
+        float landing = 0, landing_height = 0;
         int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(pz));
         for (int y = cy - 1; y <= cy + 1; ++y)
             for (int x = cx - 1; x <= cx + 1; ++x) {
@@ -448,8 +449,12 @@ private:
                 sum += w * a.height;
                 weight += w;
                 float du = u - clamp01(u), dv = v - clamp01(v);
-                if (a.kind == Kind::Flat) {
+                if (a.kind == Kind::Flat || a.rock_shelf) {
                     float blend = 1 - smoothstep(0, 0.4f, std::hypot(du, dv));
+                    if (a.kind == Kind::Flat && blend > landing) {
+                        landing = blend;
+                        landing_height = a.height;
+                    }
                     if (blend > plateau) {
                         plateau = blend;
                         flat_height = a.height;
@@ -474,8 +479,11 @@ private:
         float rise = 1 - clamp01(edge);
         float top = sum / weight;
         Sample s;
-        float h = lerp(water, top, rise);
-        float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
+        // Flatten the crown before tapering to the outline. A diagonal
+        // contact with water still has to reach the waterline, even
+        // when the shelf covers this sample. Only a landing pins height.
+        float crown = lerp(top + st.relief * (1.45f * crest + 0.55f * grain), flat_height, plateau);
+        float shoulder = lerp(lerp(water, crown, rise), landing_height, landing);
         shoulder = submerged_height(shoulder, water);
         s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
@@ -657,6 +665,7 @@ private:
 
         // the style's relief: horizontal pushes out of (or into) the slope, and some lift
         float a = st.relief * s.slope * fade, f = st.detail;
+        if (t.coastal_base) a *= smoothstep(0.f, 0.4f, h - *t.coastal_base);
         // Relief on a receding slope can fold its silhouette back over
         // itself in the elevated game view. Fade it toward the far rim.
         if (continuous_wall(t)) {

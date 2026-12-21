@@ -387,6 +387,10 @@ no Godot in it) each time the view rebuilds the map:
   slope of the raised tile at the join. Where two submerged faces meet,
   the shoulder extends into the diagonal water tile even when one face
   carries water in its own artwork.
+  Bare stone at the foot also meets water under an adjacent offshore rock.
+  The contour uses that water level in place of the offshore summit. At a
+  level foot the wet footprint determines the turn. Only direct contact
+  extends water under a bare face, so it cannot spread along a dry beach.
   This keeps Island Cave's narrow beach and draws stone down to the sea in Rustboro.
 - the export marks sea rock in `rock_rows` with flag 16 and edges between
   distinct formations with north/east/south/west flags 1/2/4/8. The paired
@@ -396,9 +400,10 @@ no Godot in it) each time the view rebuilds the map:
   if they disagree. Each slice receives that plane in its own coordinates,
   even if it has no local water. The bridge applies connection shifts to both
   surface and water elevations.
-  The view keeps walkable tiles and mapped interior shelves level, including
-  shelves blocked by collision. On the exposed rim the mesh interpolates the
-  shelf and ridge heights and tapers toward the waterline in both axes. Broad
+  The view pins walkable landings to their solved elevation. A blocked
+  interior shelf flattens the crown before the mesh tapers toward the
+  waterline in both axes. This lets a shelf roll down into a diagonal
+  inlet even when all four of its sides touch rock. Broad
   variations in world space shift the crest between tiers. Exposed shelves
   taper across a full tile with the underwater drop confined to the foot. A closed
   two-by-two outcrop uses one offset summit, with height, steepness and corner

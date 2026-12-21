@@ -304,6 +304,28 @@ TEST_SUITE("data") {
         CHECK(std::find(edge.begin(), edge.end(), 0.f) != edge.end());
     }
 
+    TEST_CASE("a detached peak and open water give the same turn at a coastal foot") {
+        for (int q = 0; q < 4; ++q) {
+            auto in = input({"~~", "~~"}, {"00", "00"});
+            auto& bank = in.tiles[q];
+            bank.kind = TerrainTile::Kind::Free;
+            bank.role = SurfaceRole::Corner;
+            bank.coastal_base = bank.sea_level = 0;
+            float x = 1 + (q & 1 ? 0.21f : -0.21f), z = 1 + (q & 2 ? 0.21f : -0.21f);
+            auto coast = build_terrain(in);
+            REQUIRE_FALSE(heights_at(coast, x, z).empty());
+            auto& peak = in.tiles[q ^ 1];
+            peak.kind = TerrainTile::Kind::Free;
+            peak.height = 3;
+            peak.sea_level = 0;
+            auto beside_peak = build_terrain(in);
+            CHECK(heights_at(beside_peak, 1, 1).empty());
+            auto join = heights_at(beside_peak, x, z);
+            REQUIRE_FALSE(join.empty());
+            CHECK(*std::max_element(join.begin(), join.end()) <= 0);
+        }
+    }
+
     TEST_CASE("a coastal lip bends with its submerged neighbours and preserves tile centres") {
         auto in = input({"~#", "#."}, {"00", "01"});
         in.tiles[3].role = SurfaceRole::Lip;
@@ -999,6 +1021,29 @@ TEST_SUITE("data") {
         CHECK(heights.size() >= 3);
         CHECK(footprints.size() >= 3);
         CHECK(summits.size() >= 3);
+    }
+
+    TEST_CASE("a rock shelf touching water diagonally tapers through the inside turn") {
+        auto in = input({"rrr", "rrr", "rr~"}, {"111", "111", "110"});
+        in.tiles[4].rock_shelf = true;
+        auto palette = styles();
+        palette[0].relief = 0;
+        in.styles = &palette;
+        auto mesh = build_terrain(in);
+        float previous = 1;
+        for (int i = 0; i <= in.detail; ++i) {
+            float x = 1 + float(i) / in.detail;
+            auto edge = heights_at(mesh, x, 2);
+            REQUIRE_FALSE(edge.empty());
+            float h = *std::max_element(edge.begin(), edge.end());
+            CHECK(h <= previous);
+            CHECK(previous - h < 0.5f);
+            previous = h;
+        }
+        CHECK(previous <= 0);
+        auto top = heights_at(mesh, 1, 1);
+        REQUIRE_FALSE(top.empty());
+        CHECK(*std::max_element(top.begin(), top.end()) == doctest::Approx(1));
     }
 
     TEST_CASE("the shoulder reaches the exact elevation of a walkable rock plateau") {
