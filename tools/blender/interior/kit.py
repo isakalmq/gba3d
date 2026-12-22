@@ -666,6 +666,32 @@ def join(objs, name):
     return ob
 
 
+def cut(ob, lo, hi, mat):
+    """Cut a box out of a closed solid: a doorway to walk into. The hole's walls, floor and
+    ceiling get `mat`."""
+    bpy.context.view_layer.update()
+    hole = box_minmax("hole", lo, hi, mat)
+    md = ob.modifiers.new("Cut", "BOOLEAN")
+    md.operation, md.object, md.solver, md.material_mode = "DIFFERENCE", hole, "EXACT", "TRANSFER"
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    ob.modifiers.clear()
+    ob.data = me
+    bpy.data.objects.remove(hole)
+    return ob
+
+
+def door_leaf(parts, motion, hinge=(0, 0, 0)):
+    """Join the parts of a door into the object WorldView3D opens: `motion` is "swing_right"
+    or "swing_left" (hinged on that side as seen from the front, opening inwards) or
+    "slide_right" or "slide_left" (its own width into the wall). Its origin is the hinge's
+    foot. Export it beside the building: kit.export([building, leaf], ...)."""
+    ob = join(parts, "door_" + motion)
+    apply_transforms(ob)
+    ob.data.transform(Matrix.Translation(-Vector(hinge)))
+    ob.location = hinge
+    return ob
+
+
 def apply_transforms(ob):
     """Bake location/rotation/scale into the mesh, leaving the object at the origin."""
     ob.data.transform(ob.matrix_basis)

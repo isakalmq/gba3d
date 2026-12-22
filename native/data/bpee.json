@@ -418,6 +418,30 @@
    "addr": 50355688,
    "size": 2
   },
+  "Task_AnimateDoor": {
+   "addr": 134784596,
+   "size": 56
+  },
+  "Task_ExitDoor": {
+   "addr": 134935608,
+   "size": 280
+  },
+  "sDoorOpenAnimFrames": {
+   "addr": 139030412,
+   "size": 20
+  },
+  "sDoorCloseAnimFrames": {
+   "addr": 139030432,
+   "size": 20
+  },
+  "sBigDoorOpenAnimFrames": {
+   "addr": 139030452,
+   "size": 20
+  },
+  "sBigDoorCloseAnimFrames": {
+   "addr": 139030472,
+   "size": 20
+  },
   "StartMenuPokedexCallback": {
    "addr": 134871988,
    "size": 60

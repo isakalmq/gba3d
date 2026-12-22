@@ -56,6 +56,7 @@ const Color Sky(0.55f, 0.72f, 0.9f);
 constexpr float CameraPitchDeg = 52.f;
 constexpr float RoomPitchDeg = 55.f;
 constexpr float RoomDistanceScale = 0.91f;
+constexpr float DoorSwingDeg = 88.f;   // a wide open door stands against the side of its doorway
 constexpr float HopHeight = 0.75f;
 /// The player's bike (tools/blender/overworld/bike.py), ridden while the game says so.
 constexpr const char* BikeModel = "overworld/bike";
@@ -414,6 +415,44 @@ void WorldView3D::place_scene(const std::string& name, const Transform3D& xf, co
     lighting_.shade(node);
     node->set_transform(xf);
     tiles_->add_child(node);
+    find_doors(node, xf);
+}
+
+void WorldView3D::find_doors(Node* node, const Transform3D& xf) {
+    if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid()) {
+        const String name = mi->get_name();
+        const bool swings = name.begins_with("door_swing_"), slides = name.begins_with("door_slide_");
+        if (swings || slides) {
+            const AABB box = mi->get_mesh()->get_aabb();
+            const Vector3 at = xf.xform(box.get_center());
+            const float side = name.contains("_right") ? 1.f : -1.f;
+            DoorLeaf leaf;
+            leaf.node = mi;
+            leaf.closed = mi->get_transform();
+            leaf.x = static_cast<int>(std::floor(at.x));
+            leaf.y = static_cast<int>(std::floor(at.z));
+            // hinged on the right, the free edge is to the left and goes back (-z)
+            if (swings) leaf.turn = -side * Math::deg_to_rad(DoorSwingDeg);
+            else leaf.slide = side * box.size.x;
+            doors_.push_back(leaf);
+        }
+    }
+    for (int i = 0; i < node->get_child_count(); i++) {
+        Node* child = node->get_child(i);
+        auto* spatial = Object::cast_to<Node3D>(child);
+        find_doors(child, spatial ? xf * spatial->get_transform() : xf);
+    }
+}
+
+void WorldView3D::update_doors(double frame) {
+    for (auto& leaf : doors_) {
+        float open = session->presentation().door_open(leaf.x, leaf.y, frame);
+        if (open == leaf.open) continue;
+        leaf.open = open;
+        float eased = open * open * (3 - 2 * open);   // it starts and stops gently
+        Transform3D move(Basis(Vector3(0, 1, 0), leaf.turn * eased), Vector3(leaf.slide * eased, 0, 0));
+        leaf.node->set_transform(leaf.closed * move);
+    }
 }
 
 void WorldView3D::build_room(const RoomFile& room) {
@@ -535,6 +574,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
 }
 
 void WorldView3D::clear_tiles(Node* keep) {
+    doors_.clear();
     for (int i = 0; i < tiles_->get_child_count(); i++)
         if (Node* child = tiles_->get_child(i); child != keep) child->queue_free();
     terrain_node_ = keep;
@@ -914,6 +954,7 @@ void WorldView3D::_process(double delta) {
     }
 
     update_marks(grid, frame);
+    update_doors(frame);
 
     if (const auto* pl = pres.player()) {
         TileVec pa = pl->at(frame);

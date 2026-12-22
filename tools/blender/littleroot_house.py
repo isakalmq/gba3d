@@ -46,6 +46,8 @@ PALETTE = {
     "door": ((184, 154, 100), 0.65),
     "frame": ((66, 74, 107), 0.6),
     "glass": ((112, 186, 222), 0.12),
+    "inside": ((52, 58, 84), 0.9),  # the dark behind the open door
+    "inside_floor": ((112, 112, 122), 0.9),
     "roof_a": ((232, 160, 88), 0.75),
     "roof_b": ((219, 142, 78), 0.75),
     "deck": ((128, 80, 66), 0.9),
@@ -87,6 +89,7 @@ class Builder:
         self.name = name
         self.verts, self.faces, self.mats, self.smooth = [], [], [], []
         self.mat_names = []
+        self.origin = Vector((0, 0, 0))  # the object's, where a moving part turns
         self.pieces = []  # (first face, first vertex) of each convex piece
 
     def piece(self):
@@ -174,7 +177,7 @@ class Builder:
     def build(self, materials):
         self.orient()
         me = bpy.data.meshes.new(self.name)
-        me.from_pydata([tuple(v) for v in self.verts], [], self.faces)
+        me.from_pydata([tuple(v - self.origin) for v in self.verts], [], self.faces)
         for mn in self.mat_names:
             me.materials.append(materials[mn])
         for poly, mi, sm in zip(me.polygons, self.mats, self.smooth):
@@ -182,6 +185,7 @@ class Builder:
             poly.use_smooth = sm
         me.validate()
         ob = bpy.data.objects.new(self.name, me)
+        ob.location = self.origin
         bpy.context.collection.objects.link(ob)
         return ob
 
@@ -352,33 +356,59 @@ def window(b, origin, n, a, z0, w, h, panes=2, glass="glass", sill=True):
         b.box(at(a, z0 - 0.03, 0.06), (w + 0.12, 0.06, 0.12), "wall", r, UP)
 
 
+# -- the door ------------------------------------------------------------------------------
+ALC = 0.25  # door alcove depth
+DX0, DX1 = 0.55, 1.45  # alcove sides
+DOOR_Y = -GF_Y + ALC  # the back of the alcove, where the door hangs
+DZ0, DZ1 = 0.07, 1.82  # the door frame, from the step up
+INSIDE = 1.05  # how far the doorway goes in behind the door: the player walks into it
+
+
+def door():
+    """The door: wooden slats with a knob on the left, hinged on the right and opening
+    inwards. A mesh of its own, which WorldView3D turns about its origin, the hinge."""
+    b = Builder("door_swing_right")
+    b.origin = Vector((DX1 - 0.08, DOOR_Y, 0))
+    x0, x1, y = DX0 + 0.08, DX1 - 0.08, DOOR_Y
+    b.aabb((x0, y, DZ0), (x1, y + 0.05, DZ1 - 0.06), "door")
+    for k in (1, 2, 3):
+        x = x0 + (x1 - x0) * k / 4
+        b.aabb((x - 0.012, y - 0.015, DZ0 + 0.12), (x + 0.012, y + 0.01, DZ1 - 0.2), "frame")
+    b.aabb((x0, y - 0.015, DZ1 - 0.2), (x1, y + 0.01, DZ1 - 0.17), "frame")
+    b.cylinder((x0 + 0.07, y + 0.01, 0.95), (x0 + 0.07, y - 0.06, 0.95), 0.035, "cap", segs=8)
+    return b
+
+
 def house():
     b = Builder("LittlerootHouse")
 
     # -- ground floor ----------------------------------------------------------------
-    ALC = 0.25  # door alcove depth
-    b.aabb((-GF_X - 0.03, -GF_Y + ALC, 0), (GF_X + 0.03, GF_Y + 0.03, 0.14), "stone")  # footing
-    b.aabb((-GF_X, -GF_Y + ALC, 0), (GF_X, GF_Y, GF_H), "wall")  # core
-    DX0, DX1 = 0.55, 1.45  # alcove sides
-    b.aabb((-GF_X, -GF_Y, 0), (DX0, -GF_Y + ALC, GF_H), "wall")  # front, left of the door
-    b.aabb((DX1, -GF_Y, 0), (GF_X, -GF_Y + ALC, GF_H), "wall")  # front, right of the door
-    b.aabb((DX0, -GF_Y, 1.98), (DX1, -GF_Y + ALC, GF_H), "wall")  # over the alcove
+    # the core and its footing, built round the doorway behind the door
+    back = DOOR_Y + INSIDE
+    for x0, x1, y0 in ((-1, DX0, DOOR_Y), (DX1, 1, DOOR_Y), (DX0, DX1, back)):
+        fx0, fx1 = (-GF_X - 0.03 if x0 == -1 else x0), (GF_X + 0.03 if x1 == 1 else x1)
+        b.aabb((fx0, y0, 0), (fx1, GF_Y + 0.03, 0.14), "stone")
+        b.aabb((max(fx0, -GF_X), y0, 0), (min(fx1, GF_X), GF_Y, GF_H), "wall")
+    b.aabb((DX0, DOOR_Y, DZ1), (DX1, back, GF_H), "wall")
+    b.aabb((-GF_X, -GF_Y, 0), (DX0, DOOR_Y, GF_H), "wall")  # front, left of the door
+    b.aabb((DX1, -GF_Y, 0), (GF_X, DOOR_Y, GF_H), "wall")  # front, right of the door
+    b.aabb((DX0, -GF_Y, 1.98), (DX1, DOOR_Y, GF_H), "wall")  # over the alcove
+    # the doorway's dark lining
+    b.aabb((DX0, DOOR_Y, 0), (DX1, back, DZ0), "inside_floor")
+    b.aabb((DX0, DOOR_Y, DZ0), (DX0 + 0.02, back, DZ1), "inside")
+    b.aabb((DX1 - 0.02, DOOR_Y, DZ0), (DX1, back, DZ1), "inside")
+    b.aabb((DX0, back - 0.02, DZ0), (DX1, back, DZ1), "inside")
+    b.aabb((DX0, DOOR_Y, DZ1 - 0.02), (DX1, back, DZ1), "inside")
     # footing along the front (cut at the alcove), then the step into it
     # (ending under the pillar plinths, so no faces are coplanar with the walls)
-    b.aabb((-GF_X - 0.03, -GF_Y - 0.03, 0), (DX0 - 0.31, -GF_Y + ALC - 0.01, 0.14), "stone")
-    b.aabb((DX1 + 0.31, -GF_Y - 0.03, 0), (GF_X + 0.03, -GF_Y + ALC - 0.01, 0.14), "stone")
-    b.aabb((DX0 - 0.05, -EAVE_Y + 0.02, 0), (DX1 + 0.05, -GF_Y + ALC, 0.07), "step")
+    b.aabb((-GF_X - 0.03, -GF_Y - 0.03, 0), (DX0 - 0.31, DOOR_Y - 0.01, 0.14), "stone")
+    b.aabb((DX1 + 0.31, -GF_Y - 0.03, 0), (GF_X + 0.03, DOOR_Y - 0.01, 0.14), "stone")
+    b.aabb((DX0 - 0.05, -EAVE_Y + 0.02, 0), (DX1 + 0.05, DOOR_Y, 0.07), "step")
 
-    # door at the back of the alcove: wooden slats in a dark frame, knob on the left
-    dz0, dz1 = 0.07, 1.82
-    df = -GF_Y + ALC
-    b.aabb((DX0 + 0.03, df - 0.04, dz0), (DX1 - 0.03, df, dz1), "frame")
-    b.aabb((DX0 + 0.08, df - 0.07, dz0), (DX1 - 0.08, df - 0.03, dz1 - 0.06), "door")
-    for k in (1, 2, 3):
-        x = DX0 + 0.08 + (DX1 - DX0 - 0.16) * k / 4
-        b.aabb((x - 0.012, df - 0.085, dz0 + 0.12), (x + 0.012, df - 0.06, dz1 - 0.2), "frame")
-    b.aabb((DX0 + 0.08, df - 0.085, dz1 - 0.2), (DX1 - 0.08, df - 0.06, dz1 - 0.17), "frame")
-    b.cylinder((DX0 + 0.15, df - 0.07, 0.95), (DX0 + 0.15, df - 0.13, 0.95), 0.035, "cap", segs=8)
+    # the door's dark frame, at the back of the alcove
+    b.aabb((DX0, DOOR_Y - 0.04, DZ0), (DX0 + 0.08, DOOR_Y + 0.05, DZ1), "frame")
+    b.aabb((DX1 - 0.08, DOOR_Y - 0.04, DZ0), (DX1, DOOR_Y + 0.05, DZ1), "frame")
+    b.aabb((DX0, DOOR_Y - 0.04, DZ1 - 0.06), (DX1, DOOR_Y + 0.05, DZ1), "frame")
 
     # wooden pillars either side of the door, and the corner posts
     for x0, x1 in ((DX0 - 0.3, DX0), (DX1, DX1 + 0.3)):
@@ -438,12 +468,14 @@ def main():
     bpy.ops.wm.read_factory_settings(use_empty=True)
     materials = {k: make_material(k, rgb, r) for k, (rgb, r) in PALETTE.items()}
     h = house().build(materials)
+    leaf = door().build(materials)
     print(
         f"{h.name}: {len(h.data.vertices)} verts, {len(h.data.polygons)} faces, "
         f"{sum(len(p.vertices) - 2 for p in h.data.polygons)} tris, dims {tuple(round(x, 2) for x in h.dimensions)}"
     )
     bpy.ops.object.select_all(action="DESELECT")
     h.select_set(True)
+    leaf.select_set(True)
     bpy.ops.export_scene.gltf(
         filepath=os.path.abspath(os.path.join(OUT, "littleroot_house.glb")),
         use_selection=True,

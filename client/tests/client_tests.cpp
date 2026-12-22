@@ -125,6 +125,24 @@ TEST_SUITE("client") {
         CHECK(pres.player()->from == TileVec(4, 3));
     }
 
+    TEST_CASE("doors move between frames and hold while no map is loaded") {
+        Presentation pres;
+        auto s = field(10, 3, 3);
+        s.doors = {{5, 8, 0.5f, 0.05f}, {9, 9, 1, 0}};
+        pres.reset(s);
+        CHECK(pres.door_open(5, 8, 10) == doctest::Approx(0.5f));
+        CHECK(pres.door_open(5, 8, 10.5) == doctest::Approx(0.525f));
+        CHECK(pres.door_open(5, 8, 100) == 1);
+        CHECK(pres.door_open(9, 9, 10.5) == 1);
+        CHECK(pres.door_open(1, 1, 10) == 0);
+        Snapshot loading;
+        loading.frame = 11;
+        pres.update(loading);
+        CHECK(pres.door_open(9, 9, 11) == 1);   // the last picture, under the fade
+        pres.update(field(12, 3, 3));
+        CHECK(pres.door_open(9, 9, 12) == 0);
+    }
+
     TEST_CASE("objects that leave are dropped") {
         Presentation pres;
         auto s = field(0, 1, 1);

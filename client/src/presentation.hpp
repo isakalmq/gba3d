@@ -16,6 +16,7 @@
 #include <cstdint>
 #include <map>
 #include <utility>
+#include <vector>
 
 #include "snapshot.hpp"
 
@@ -65,6 +66,9 @@ public:
     const std::map<int, Track>& tracks() const { return tracks_; }
     const Track* player() const { return player_; }
     uint32_t frame() const { return frame_; }
+    /// How far open the door on tile (x, y) is at frame (fractional frames allowed), from 0
+    /// (closed) to 1.
+    float door_open(int x, int y, double frame) const;
 
     void reset(const emerald::Snapshot& s);
     void update(const emerald::Snapshot& s);
@@ -73,6 +77,7 @@ private:
     void sync(const emerald::Snapshot& s, bool snap);
 
     std::map<int, Track> tracks_;
+    std::vector<emerald::Door> doors_;   // as of frame_
     const Track* player_ = nullptr;
     std::pair<int, int> map_{-1, -1};
     bool stale_ = true;   // the tracks are from before a gap with no map loaded: snap on its return

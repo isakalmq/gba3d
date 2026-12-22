@@ -107,6 +107,21 @@ private:
 
     const Model* model(const std::string& name);
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
+    /// A door of a placed model: a mesh named door_swing_<side> (hinged on that side as seen
+    /// from the front, at its origin, and opening inwards) or door_slide_<side> (sliding its
+    /// own width that way, into the wall). See tools/blender/overworld/README.md, Doors.
+    struct DoorLeaf {
+        godot::Node3D* node = nullptr;
+        godot::Transform3D closed;
+        int x = 0, y = 0; // the map tile it stands on
+        float turn = 0; // how far it swings, in radians
+        float slide = 0; // or slides, along its own x
+        float open = 0; // as drawn now
+    };
+    /// Finds the doors under a placed model's node; `xf` is the node's place in the world.
+    void find_doors(godot::Node* node, const godot::Transform3D& xf);
+    /// Opens and closes them as the game does its own (Presentation::door_open).
+    void update_doors(double frame);
     void build_room(const struct RoomFile& room);
     /// Builds the world around the session's live grid (widened with the connected maps).
     /// The live world: the bridge's widened grid of the map the game has loaded.
@@ -155,6 +170,7 @@ private:
     godot::Ref<godot::Environment> env_;
     godot::DirectionalLight3D* sun_ = nullptr;
     std::map<int, Person> people_;
+    std::vector<DoorLeaf> doors_;
     int built_version_ = -1;
     /// The map whose solved heights the ground uses (game_->heights); empty: none.
     std::string heights_map_;

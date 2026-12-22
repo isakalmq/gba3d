@@ -502,6 +502,52 @@ std::vector<GroundMark> read_marks(Memory& mem, const Data& d, uint32_t sb1) {
     return out;
 }
 
+/// Doors (src/field_door.c). Task_AnimateDoor steps through a list of pictures (struct
+/// DoorAnimFrame: a u8 of how long it stays, one frame more in fact, and the picture's offset;
+/// a time of 0 ends the list), which one says whether it opens or closes: tFrameId (data[4])
+/// and tCounter (data[5]) are how far it got, tX and tY (data[6] and [7]) the door's tile in
+/// the map buffer. Between opening and closing the door just stands drawn open, with nothing
+/// in memory to say so, so it carries over from the previous snapshot. The player coming out
+/// of one starts with it open: Task_ExitDoor (src/field_screen_effect.c) draws it so in its
+/// step 0 and closes it at the end of step 2 (tState, data[0]; the tile in data[2] and [3]).
+std::vector<Door> read_doors(Memory& mem, const Data& d, const Tasks& tasks, const Snapshot& s, const Snapshot* prev) {
+    std::vector<Door> out;
+    auto known = [&](int x, int y) {
+        return std::any_of(out.begin(), out.end(), [&](const Door& o) { return o.x == x && o.y == y; });
+    };
+    const Symbols& sym = d.symbols;
+    for (const auto& t : tasks.active()) {
+        if (t.func != sym.Task_AnimateDoor) continue;
+        auto half = [&](size_t i) { return static_cast<uint32_t>(static_cast<uint16_t>(t.data[i])); };
+        uint32_t frames = half(0) << 16 | half(1);
+        bool opening = frames == sym.sDoorOpenAnimFrames || frames == sym.sBigDoorOpenAnimFrames;
+        if (!opening && frames != sym.sDoorCloseAnimFrames && frames != sym.sBigDoorCloseAnimFrames) continue;
+        constexpr int Stride = 4, MaxFrames = 8;
+        int total = 0, gone = t.data[5];
+        for (int i = 0; i < MaxFrames; i++) {
+            int time = mem.u8(frames + static_cast<uint32_t>(i * Stride));
+            if (time == 0) break;
+            if (i < t.data[4]) gone += time + 1;
+            total += time + 1;
+        }
+        if (total == 0) continue;
+        float done = std::clamp(static_cast<float>(gone) / static_cast<float>(total), 0.f, 1.f);
+        float speed = 1.f / static_cast<float>(total);
+        out.push_back({t.data[6] - gen3::MapOffset, t.data[7] - gen3::MapOffset, opening ? done : 1 - done,
+                       opening ? speed : -speed});
+    }
+    int leaving = tasks.step(sym.Task_ExitDoor);
+    if (leaving == 1 || leaving == 2) {
+        int x = tasks.data(sym.Task_ExitDoor, 2).value_or(0) - gen3::MapOffset;
+        int y = tasks.data(sym.Task_ExitDoor, 3).value_or(0) - gen3::MapOffset;
+        if (!known(x, y)) out.push_back({x, y, 1, 0});
+    }
+    if (prev && prev->map_loaded && prev->map_group == s.map_group && prev->map_num == s.map_num)
+        for (const Door& was : prev->doors)
+            if (was.speed >= 0 && !known(was.x, was.y)) out.push_back({was.x, was.y, 1, 0});
+    return out;
+}
+
 MenuInfo read_menu(Memory& mem, const Data& d, MenuKind kind, bool yes_no_items, std::string id = {}) {
     // cursorPos, minCursorPos, maxCursorPos: s8 each
     uint32_t m = d.symbols.sMenu + static_cast<uint32_t>(d.consts.MENU_CURSOR_POS);
@@ -704,6 +750,7 @@ Snapshot EmeraldReader::read(uint32_t frame, const Snapshot* prev) const {
     read_field_view(s, f, prev);
     if (f.field_shown || f.cb2 == d.symbols.BattleMainCB2) read_people(s, f);
     if (f.field_shown) s.marks = read_marks(mem, d, f.sb1);
+    if (f.in_overworld) s.doors = read_doors(mem, d, f.tasks, s, prev);
     read_field_texts(s, f, prev);
     read_menus(s, f);
     StartMenu start = read_start_menu_state(f);

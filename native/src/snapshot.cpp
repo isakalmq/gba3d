@@ -179,6 +179,9 @@ std::string snapshot_json(const Snapshot& s) {
                               {"age", m.age},
                               {"life", m.life},
                               {"fadeFrom", m.fade_from}});
+    j["doors"] = Json::array();
+    for (auto& door : s.doors)
+        j["doors"].push_back({{"x", door.x}, {"y", door.y}, {"open", door.open}, {"speed", door.speed}});
     return j.dump(-1, ' ', false, Json::error_handler_t::replace); // never throws on bad UTF-8
 }
 

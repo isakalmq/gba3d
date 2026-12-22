@@ -106,7 +106,9 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(sPlayerPCMenuActions) X(sText_PokenavCallEllipsis) X(sTopMenuNumOptions) X(sTopMenuOptionOrder) \
     X(Task_FlyOut) X(Task_FlyIn) X(gSprites) X(SpriteCB_FlyBirdSwoopDown) \
     X(Task_FieldMoveShowMonOutdoors) X(Task_FieldMoveShowMonIndoors) X(gMapGroups) \
-    X(gFieldCamera) X(gTotalCameraPixelOffsetX) X(gTotalCameraPixelOffsetY)
+    X(gFieldCamera) X(gTotalCameraPixelOffsetX) X(gTotalCameraPixelOffsetY) \
+    X(Task_AnimateDoor) X(Task_ExitDoor) X(sDoorOpenAnimFrames) X(sDoorCloseAnimFrames) \
+    X(sBigDoorOpenAnimFrames) X(sBigDoorCloseAnimFrames)
 // clang-format on
 
 /// The constants (struct layouts, offsets, flags, counts) the bridge reads, resolved the same way.

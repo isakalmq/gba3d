@@ -51,6 +51,19 @@ The generator reads all of these from the decomp. The ripple lies at the mover's
 pixels below the middle of their tile (`DoRippleFieldEffect`). The real-ROM tests walk and
 ride the Mach Bike over Route 104's beach and surf Petalburg's pond.
 
+## Doors
+
+The game draws a door opening and closing itself (`src/field_door.c`), in the tiles of the
+map: the map buffer doesn't change. `Task_AnimateDoor` steps through three pictures and the
+closed door, 5 frames each, for doors in `sDoorAnimGraphicsTable` whose tile behaves as
+`MB_ANIMATED_DOOR` or `MB_PETALBURG_GYM_DOOR`. The reader (`read_doors`) turns the task's place
+in its list of pictures into how far open the door is, evenly over those 20 frames, and tells
+opening from closing by which list it is. Between the two nothing in memory says the door is
+open, so it carries over from the previous snapshot (a state loaded in that moment shows it
+closed, except on the way out of a door, where `Task_ExitDoor` has its tile). The real-ROM
+tests go in and out of Brendan's house, and watch Mom come out of it in the opening scene. The
+Battle Tower's double door is reported by its left tile alone.
+
 ## Battle transitions
 
 A battle starts on the field: `BattleTransition_StartOnField` switches `callback2` to
