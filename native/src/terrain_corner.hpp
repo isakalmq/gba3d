@@ -12,7 +12,7 @@
 namespace emerald {
 
 inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submerged) {
-    using Kind = TerrainTile::Kind;
+    using Surface = TerrainTile::Surface;
     // Row-major, so flipping bit 0 crosses the column and bit 1 the row.
     const std::array tiles{&in.at(cx - 1, cy - 1), &in.at(cx, cy - 1), &in.at(cx - 1, cy), &in.at(cx, cy)};
     std::optional<float> high, wet_base;
@@ -25,26 +25,25 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submer
         const auto& t = *tiles[i];
         // The quarter touching this node is opposite the tile's
         // quadrant. A beach or raised lip reaches the local sea at its outer edge.
-        if (t.coastal_base &&
-            ((t.beach & (1u << (3 - i))) || (t.role == SurfaceRole::Lip && t.height > *t.coastal_base))) {
+        const bool bank = t.surface == Surface::Bank;
+        if (bank && ((t.sand & (1u << (3 - i))) || (t.role == SurfaceRole::Lip && t.height > t.foot))) {
             for (int step : {1, 2}) {
                 const auto& n = *tiles[i ^ step];
-                if (n.kind == Kind::Water && n.height == *t.coastal_base) return n.height;
+                if (n.is_water() && n.height == t.foot) return n.height;
             }
         }
-        if (t.land_boulder) boulder = t.height;
-        interior &= (t.kind == Kind::Flat || t.kind == Kind::Free) && !t.fixed_outline && !t.sea_level &&
-                    !t.coastal_base && !t.recess;
+        if (t.surface == Surface::Boulder) boulder = t.height;
+        interior &= (t.surface == Surface::Floor || t.surface == Surface::Slope) && !t.pinned;
         mapped |= t.role != SurfaceRole::Ground;
-        if (t.kind == Kind::Flat && !t.fixed_outline) floor = std::max(floor.value_or(t.height), t.height);
-        if (t.over_water || (t.coastal_base && t.sea_level)) wet_base = t.coastal_base;
-        else if (t.kind != Kind::None) {
+        if (t.surface == Surface::Floor && !t.pinned) floor = std::max(floor.value_or(t.height), t.height);
+        if (bank && t.waterline()) wet_base = t.foot;
+        else if (t.surface != Surface::None) {
             // An offshore peak is shaped separately. Its outline meets
             // the next bank at the waterline.
-            float edge = t.kind == Kind::Free && !t.coastal_base ? t.sea_level.value_or(t.height) : t.height;
+            float edge = t.sea_rock() && !t.walkable() ? t.foot : t.height;
             if (!high || *high < edge) high = edge;
-            if (t.coastal_base) dry_coast = true;
-            if (t.kind == Kind::Flat && !t.coastal_base && !t.sea_level) path = i;
+            if (bank) dry_coast = true;
+            if (t.surface == Surface::Floor) path = i;
         }
     }
 
@@ -74,8 +73,7 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submer
         float low = tiles[path]->height;
         auto face = [&](int offset, float height) {
             const auto& t = *tiles[path ^ offset];
-            return t.kind == Kind::Free && !t.fixed_outline && t.height == height && !t.land_boulder &&
-                   !t.coastal_base && !t.sea_level;
+            return t.surface == Surface::Slope && !t.pinned && t.height == height;
         };
         if (face(1, low) && face(2, low) && face(3, *high)) return low;
     }
@@ -98,20 +96,20 @@ class TerrainCorners {
     void extend_crests(const TerrainInput& in) {
         std::vector<size_t> queue;
         std::vector<std::optional<float>> bases(nodes_.size());
+        using Surface = TerrainTile::Surface;
         for (int y = 1; y < in.height; ++y)
             for (int x = 1; x < in.width; ++x) {
                 const auto& t = in.at(x, y);
-                if (!t.coastal_base) continue;
+                if (t.surface != Surface::Bank) continue;
                 const std::array cells{&t, &in.at(x - 1, y), &in.at(x, y - 1), &in.at(x - 1, y - 1)};
                 bool enclosed = true, summit = true;
                 for (const auto* a : cells) {
-                    enclosed &= a->kind == TerrainTile::Kind::Free && a->coastal_base == t.coastal_base &&
-                                a->style == t.style && !a->fixed_outline && !a->recess;
-                    summit &= a->over_water && a->role == SurfaceRole::Corner;
+                    enclosed &= a->surface == Surface::Bank && a->foot == t.foot && a->style == t.style && !a->pinned;
+                    summit &= a->meets == TerrainTile::Foot::Water && a->role == SurfaceRole::Corner;
                 }
                 if (!enclosed) continue;
                 size_t k = y * stride_ + x;
-                bases[k] = t.coastal_base;
+                bases[k] = t.foot;
                 // Where all four corners depict rock over water, the
                 // enclosed summit rises one sea-rock tier above its foot.
                 if (summit && nodes_[k].height == *bases[k]) {

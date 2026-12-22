@@ -12,6 +12,9 @@ using gba3d::Xform;
 
 namespace {
 
+using Surface = TerrainTile::Surface;
+using Foot = TerrainTile::Foot;
+
 const Game& bpee() { return *Game::find("BPEE"); }
 
 /// A grid of a map `w` x `h` tiles, as the game's buffer holds it, every tile behaviour `beh`.
@@ -127,7 +130,7 @@ TEST_CASE("cave mouths replace only their own door and stand on the walkable war
         REQUIRE(count(plan, e.model) == 1);
         CHECK(plan.batch(e.model)->xf.front() == Xform::translate(e.x + 0.5f, plan.ground.at(g, e.x, e.y), e.y + 0.5f));
         const auto& tile = plan.terrain_input.at(e.x - plan.terrain_input.x0, e.y - plan.terrain_input.y0);
-        CHECK(tile.recess);
+        CHECK(tile.surface == Surface::Recess);
         CHECK(tile.stone_ground == (e.tile == 0x261));
         REQUIRE(count(plan, "door") == 1);
         CHECK(plan.batch("door")->xf.front().origin[0] == e.x + 3.5f);
@@ -146,9 +149,8 @@ TEST_CASE("a blocked interior of a sea formation keeps its level shelf") {
     auto plan = gba3d::plan_world(grid, bpee(), "ROUTE134");
     const auto& in = plan.terrain_input;
     const auto& shelf = in.at(29 - in.x0, 10 - in.y0);
-    REQUIRE(shelf.sea_level);
-    CHECK(shelf.rock_shelf);
-    CHECK(in.at(28 - in.x0, 10 - in.y0).kind == TerrainTile::Kind::Free);
+    REQUIRE(shelf.surface == Surface::Shelf);
+    CHECK(in.at(28 - in.x0, 10 - in.y0).surface == Surface::Outcrop);
     const auto& xyz = plan.terrain_mesh->positions;
     int samples = 0;
     for (size_t i = 0; i < xyz.size(); i += 3) {
@@ -212,8 +214,8 @@ TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass a
     CHECK(shoulder);
     for (int y : {9, 14}) {
         const auto& face = in.at(5 - in.x0, y - in.y0);
-        CHECK(face.stone_to_base);
-        CHECK_FALSE(face.over_water);
+        CHECK(face.surface == Surface::Bank);
+        CHECK(face.meets == Foot::WetStone);
         constexpr int s = gba3d::Shoreline::Samples;
         auto row = static_cast<size_t>((y + g.offset) * s + s / 2);
         auto pixel = row * p.shore_width + (5 + g.offset) * s - 1;
@@ -236,10 +238,9 @@ TEST_CASE("a submerged corner and a dry cliff continue across the same diagonal 
     auto plan = gba3d::plan_world(g, bpee(), "ROUTE115");
     const auto& in = plan.terrain_input;
     const auto& sea = in.at(11 - in.x0, 75 - in.y0);
-    CHECK(sea.kind == TerrainTile::Kind::Water);
-    CHECK(sea.sea_level == sea.height);
-    CHECK(in.at(11 - in.x0, 76 - in.y0).over_water);
-    CHECK(in.at(12 - in.x0, 75 - in.y0).stone_to_base);
+    CHECK(sea.surface == Surface::Shoulder);
+    CHECK(in.at(11 - in.x0, 76 - in.y0).meets == Foot::Water);
+    CHECK(in.at(12 - in.x0, 75 - in.y0).meets == Foot::WetStone);
 }
 
 TEST_CASE("Island Cave's beach continues along both rock faces up to the water corners") {
@@ -367,8 +368,8 @@ TEST_CASE("a walkable stone shelf and its blocked cliff keep the same material")
     const auto& cliff = in.at(53 - in.x0, 6 - in.y0);
     const auto& shelf = in.at(53 - in.x0, 7 - in.y0);
     CHECK(cliff.role == SurfaceRole::Face);
-    CHECK(cliff.kind == TerrainTile::Kind::Free);
-    CHECK(shelf.kind == TerrainTile::Kind::Flat);
+    CHECK(cliff.surface == Surface::Slope);
+    CHECK(shelf.surface == Surface::Floor);
     CHECK(cliff.stone_ground);
     CHECK(shelf.stone_ground);
 }
@@ -393,7 +394,7 @@ TEST_CASE("a boulder beside a ridge sits on the level ground around its footprin
     for (int y : {63, 64})
         for (int x : {26, 27}) {
             const auto& tile = in.at(x - in.x0, y - in.y0);
-            REQUIRE(tile.land_boulder);
+            REQUIRE(tile.surface == Surface::Boulder);
             CHECK(tile.height == in.at(28 - in.x0, y - in.y0).height);
         }
 }
@@ -426,16 +427,16 @@ TEST_CASE("Island Cave draws water below its blocked corner and leaves the beach
     auto p = gba3d::plan_world(g, bpee(), "ROUTE105");
     const auto& in = p.terrain_input;
     const auto& corner = in.at(8 - in.x0, 17 - in.y0);
-    CHECK(corner.kind == TerrainTile::Kind::Free);
-    CHECK(corner.over_water);
-    REQUIRE(corner.coastal_base);
-    CHECK(*corner.coastal_base < corner.height);
+    REQUIRE(corner.surface == Surface::Bank);
+    CHECK(corner.meets == Foot::Water);
+    CHECK(corner.foot < corner.height);
     const auto& shoulder = in.at(8 - in.x0, 18 - in.y0);
-    CHECK(shoulder.coastal_base == corner.coastal_base);
-    CHECK_FALSE(shoulder.over_water);
-    CHECK_FALSE(in.at(9 - in.x0, 21 - in.y0).coastal_base);
+    CHECK(shoulder.surface == Surface::Bank);
+    CHECK(shoulder.foot == corner.foot);
+    CHECK_FALSE(shoulder.waterline());
+    CHECK(in.at(9 - in.x0, 21 - in.y0).surface != Surface::Bank);
     REQUIRE(count(p, "water") == 1);
-    CHECK(p.batch("water")->xf.front().origin[1] == doctest::Approx(*corner.coastal_base - 0.05f));
+    CHECK(p.batch("water")->xf.front().origin[1] == doctest::Approx(corner.foot - 0.05f));
 }
 
 TEST_CASE("a plan after a metatile change takes over what the change didn't touch") {

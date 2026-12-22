@@ -9,6 +9,7 @@
 
 #include "map_grid.hpp"
 #include "terrain.hpp"
+#include "terrain_plan.hpp"
 
 namespace gba3d {
 
@@ -39,22 +40,9 @@ struct Shoreline {
     // Its edge is softened over ShallowSoften tiles so the tiles' corners don't show.
     static constexpr float ShallowDepth = 0.35f, ShallowSlope = 2.f, ShallowSoften = 0.25f;
 
-    /// Default: by its behaviour, surfable water or else a gentle bank; Edge: a gentle bank
-    /// that stays at its tile edge (ground the game draws as water, such as a puddle);
-    enum class Surface : uint8_t { Default, Water, Cliff, Outcrop, Edge, Beach = 16 };
-
-    // The footprint sets the foam line. The water underneath it can
-    // still be shallow, even when a rock covers part of the tile.
-    struct Cell {
-        Surface surface = Surface::Default;
-        bool shallow = false;
-    };
-
-    // A cliff can have beach on only one side. Preserve its NW, NE, SW,
-    // SE quarter bits in the surface and therefore in the shoreline cache key.
-    static Surface rock_bank(uint8_t quarters) {
-        return quarters ? static_cast<Surface>(static_cast<uint8_t>(Surface::Beach) | quarters) : Surface::Cliff;
-    }
+    /// What the bridge decided of each cell's bank (terrain_plan.hpp).
+    using Surface = emerald::ShoreSurface;
+    using Cell = emerald::ShoreCell;
 
     Shoreline(const emerald::MapGrid& grid, const std::set<int>& surfable, const std::vector<Cell>& surfaces = {},
               const std::vector<emerald::Waterline>& lines = {}, bool beaches = true)

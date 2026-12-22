@@ -90,10 +90,13 @@ allowed, indoors for one.
 Any new view, such as real 3D models, reads the same tracks, so all views always agree.
 
 `WorldView3D` builds a map in two steps. `plan_world` (`world_plan.hpp`, no Godot) works out
-everything from the grid and the game's files: which tiles are level ground, terrain or
-water, the terrain's input and mesh, the ground's colours and looks per quarter tile, the
-water's styles and shoreline, every prop and scene with its transform (`Xform`, as Godot's
-`Transform3D`), the contact shade and where people stand higher. `WorldView3D::build` then
+everything from the grid and the game's files: the terrain's input and mesh, the ground's
+colours and looks per quarter tile, the water's styles and shoreline, every prop and scene
+with its transform (`Xform`, as Godot's `Transform3D`), the contact shade and where people
+stand higher. What each tile's surface is (level floor, slope, bank, rock in the sea, water)
+is the bridge's to decide: `plan_world` collects what the grid, the objects and the heights
+say of every tile (`TerrainFacts`) and `emerald::classify_terrain` answers once for all that
+follows ([height-solver.md](height-solver.md)). `WorldView3D::build` then
 only turns the plan into MultiMeshes, materials and textures. `make client-test` checks plans
 on hand-made grids.
 

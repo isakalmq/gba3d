@@ -70,7 +70,7 @@ inline std::vector<Gap> mesh_gaps(const TerrainInput& in, const TerrainMesh& mes
     auto drawn_around = [&](int x, int z) {
         for (int j = z - 1; j <= z + 1; ++j)
             for (int i = x - 1; i <= x + 1; ++i)
-                if (in.at(i - in.x0, j - in.y0).kind == TerrainTile::Kind::None) return false;
+                if (in.at(i - in.x0, j - in.y0).surface == TerrainTile::Surface::None) return false;
         return true;
     };
     std::vector<Gap> gaps;

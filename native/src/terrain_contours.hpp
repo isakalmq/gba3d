@@ -35,24 +35,24 @@ private:
         std::array<const TerrainTile*, 4> cells{&in_.at(x - 1, y - 1), &in_.at(x, y - 1), &in_.at(x - 1, y),
                                                 &in_.at(x, y)};
         bool mapped = false;
-        auto level = [](const TerrainTile& t) { return t.sea_level.value_or(t.height); };
+        auto level = [](const TerrainTile& t) { return t.sea_rock() ? t.foot : t.height; };
         float high = level(*cells[0]), low = high;
-        using Kind = TerrainTile::Kind;
-        auto sea = [](const TerrainTile& t) { return t.kind == Kind::Water || (t.sea_level && !t.coastal_base); };
+        using Surface = TerrainTile::Surface;
+        auto sea = [](const TerrainTile& t) { return t.is_water() || t.sea_rock(); };
         bool wet_bank = false, water = false, offshore = false;
         for (int i = 0; i < 4; ++i) {
             const auto* t = cells[i];
-            if (t->fixed_outline || t->recess || t->kind == Kind::None) return {};
+            if (t->pinned || t->surface == Surface::None) return {};
+            const bool bank = t->surface == Surface::Bank;
             water |= sea(*t);
-            offshore |= sea(*t) && t->kind != Kind::Water;
-            wet_bank |= t->coastal_base && t->sea_level;
-            if (!sea(*t) && !t->land_boulder) {
+            offshore |= t->sea_rock();
+            wet_bank |= bank && t->standing_water();
+            if (!sea(*t) && t->surface != Surface::Boulder) {
                 if (!supports(*t) || t->rock_edges) return {};
                 // Only bend a water boundary with a water plane beneath
                 // the bank. Pulling dry land back exposes the seabed.
-                if (!t->over_water && !t->sea_level && (!t->coastal_base || t->stone_to_base) &&
-                    (sea(*cells[i ^ 1]) || sea(*cells[i ^ 2])))
-                    return {};
+                bool plane = bank && t->meets != TerrainTile::Foot::Stone;
+                if (!plane && (sea(*cells[i ^ 1]) || sea(*cells[i ^ 2]))) return {};
             }
             mapped |= t->role != SurfaceRole::Ground;
             low = std::min(low, level(*t));
@@ -73,7 +73,7 @@ private:
             // At the end of a level rim the slope itself rounds the
             // turn. Only bend along the rim, so the crest cannot double
             // back. Two adjoining faces still need the full corner.
-            if (count == 1 && cells[q]->kind == Kind::Flat) {
+            if (count == 1 && cells[q]->walkable()) {
                 bool across = cliff_face(*cells[q ^ 1]), along = cliff_face(*cells[q ^ 2]);
                 if (across && !along) offset.z = 0;
                 if (along && !across) offset.x = 0;
