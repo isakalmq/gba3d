@@ -232,9 +232,8 @@ any differs from the committed file; CI runs it.
   generated with OpenAI's image API (the prompt for each beside it), the rest are drawn by
   the scripts.
 - Ledges: modelled for this project after the GBA original, built from code by
-  `tools/blender/overworld/ledges.py` (`godot/assets/overworld/`); the rock texture
-  (`tools/blender/interior/textures/rock_cliff.jpg`) was generated with OpenAI's image API
-  like the furniture's.
+  `tools/blender/overworld/ledges.py` (`godot/assets/overworld/`), which also paints the
+  rock texture.
 - Bike: modelled for this project, built from code by `tools/blender/overworld/bike.py`
   (`godot/assets/overworld/`).
 - Fly bird: modelled for this project after the GBA's bird, built from code by
