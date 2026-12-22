@@ -32,7 +32,6 @@ struct Sample {
     float floor_blend = 0;
     float wall = -1; // mapped rock coverage, before relief
     Colour floor_colour{};
-    float stone_cover = 0;  // coverage across joins between strata tiles
     float face_height = -1;  // from foot (0) to rim (1), negative outside a layered face
     float rim = 0;      // 0..1: on a convex edge (the light lip of a cliff)
     float hollow = 0;   // 0..1: at a slope's foot (darker)
@@ -48,8 +47,8 @@ public:
                               continuous_wall(in.at(x, y));
                    }),
           surfaces_(
-              in, [&](const TerrainTile& t) { return ordinary_rock(t); }, [&](int x, int y) { return rising(x, y); }),
-          contours_(in, [&](const TerrainTile& t) { return ordinary_rock(t); }) {
+              in, [&](const TerrainTile& t) { return is_rock(t); }, [&](int x, int y) { return rising(x, y); }),
+          contours_(in, [&](const TerrainTile& t) { return is_rock(t); }) {
         small_.resize(in.tiles.size(), -1);
         for (int y = 0; y + 1 < in.height; ++y)
             for (int x = 0; x + 1 < in.width; ++x) find_small_rock(x, y);
@@ -111,16 +110,16 @@ private:
         return in_.styles && t.style >= 0 && t.style < static_cast<int>(in_.styles->size()) ? (*in_.styles)[t.style]
                                                                                             : plain;
     }
-    bool ordinary_rock(const TerrainTile& t) const {
-        auto shape = style(t).shape;
-        return shape != Shape::Strata && shape != Shape::Smooth;
-    }
+    /// Rock, whatever its style: a waterfall is the one slope that is not.
+    bool is_rock(const TerrainTile& t) const { return style(t).shape != Shape::Smooth; }
+    /// A wall whose slope carries on from tile to tile. The layers of a layered cliff start
+    /// again on every tile, so each of its faces ends level instead.
     bool continuous_wall(const TerrainTile& t) const {
-        return !t.sea_rock() && t.surface != Surface::Boulder && ordinary_rock(t);
+        return !t.sea_rock() && t.surface != Surface::Boulder && is_rock(t) && !layered_wall(t);
     }
-    /// Drawn as ribs and recesses, unlike rock and boulders of the same style.
+    /// Drawn as ribs and recesses, unlike sea rock and boulders of the same style.
     bool layered_wall(const TerrainTile& t) const {
-        return style(t).shape == Shape::Strata && !t.standing_water() && t.surface != Surface::Boulder;
+        return style(t).shape == Shape::Strata && !t.sea_rock() && t.surface != Surface::Boulder;
     }
     static int layer_count(const TerrainStyle& st) { return st.bands > 0 ? st.bands : 3; }
 
@@ -672,9 +671,6 @@ private:
                   base_at(px, pz);
         s.rim = std::max(s.rim, smoothstep(0.015f, 0.08f, -k) * s.slope);
         s.hollow = smoothstep(0.015f, 0.1f, k);
-        // Keep the rock colour across level joins and inside corners. Only
-        // blend to the surrounding ground where this formation actually ends.
-        if (s.face_height >= 0) s.stone_cover = t.is_water() ? 0 : smoothstep(0.f, 0.3f, rim.nearest);
         return s;
     }
 
@@ -685,33 +681,30 @@ private:
         out_.normals.insert(out_.normals.end(), {n.x, n.y, n.z});
         out_.colours.insert(out_.colours.end(), {c.r, c.g, c.b});
         const TerrainStyle& st = style(t);
-        bool rock = t.shaped() || t.waterline();
-        bool layered = rock && st.shape == Shape::Strata;
-        float coverage = t.stone_ground ? 1.f : 0.f;
-        out_.attributes.insert(
-            out_.attributes.end(),
-            {rock ? static_cast<float>(st.shape) : -1.f, layered ? 1 - crease : st.detail,
-             layered ? static_cast<float>(layer_count(st)) : coverage, layered ? std::max(0.f, face_height) : crease});
+        const bool layered = layered_wall(t);
+        // Boulders and sea rock have no layers, whatever the wall behind them has.
+        const Shape shape = st.shape == Shape::Strata && !layered ? Shape::Creased : st.shape;
+        out_.attributes.insert(out_.attributes.end(),
+                               {t.shaped() || t.waterline() ? static_cast<float>(shape) : -1.f,
+                                layered ? static_cast<float>(layer_count(st)) : st.detail, t.stone_ground ? 1.f : 0.f,
+                                layered ? std::max(0.f, face_height) : crease});
         return i;
     }
     void triangle(uint32_t a, uint32_t b, uint32_t c) { out_.indices.insert(out_.indices.end(), {a, b, c}); }
 
-    static Colour stone(const TerrainStyle& st, const Sample& s, float crown) {
-        Colour c = mix(st.face, st.top, 0.24f + 0.76f * crown);
-        c = mix(c, st.lip, 0.12f + 0.42f * s.rim);
-        return mix(c, st.crease, s.crease * 0.065f + s.hollow * 0.13f);
-    }
-
-    static Colour wall_colour(const TerrainStyle& st, const Sample& s) {
+    /// Rock of any style, by how deep in a crevice, near a rim, at a foot or on a level top.
+    static Colour rock_colour(const TerrainStyle& st, const Sample& s) {
+        // The ribs of a layered cliff are mesh. Light both sides of the same stone.
+        const float crease = s.face_height >= 0 ? 0.5f : s.crease;
         Colour rock = mix(st.face, st.top, 0.36f);
-        rock = mix(rock, st.crease, 0.12f + 0.06f * s.crease + 0.09f * s.hollow);
+        rock = mix(rock, st.crease, 0.12f + 0.06f * crease + 0.09f * s.hollow);
         return mix(mix(rock, st.top, 0.40f * s.rim), mix(st.top, st.lip, 0.25f), 0.68f * s.shelf);
     }
 
     /// A vertex's colour. A shaped tile's level parts are its style's top where it's part of
     /// a slope, else its own ground (grass under trees).
     Colour colour(const TerrainTile& t, const Sample& s, V3 normal, bool detailed) const {
-        if (s.wall >= 0) return mix(wall_colour(style(t), s), s.floor_colour, s.floor_blend);
+        if (s.wall >= 0) return mix(rock_colour(style(t), s), s.floor_colour, s.floor_blend);
         if (t.walkable()) return ground_colour(s.pos, t.top);
         if (t.is_water()) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
@@ -719,14 +712,7 @@ private:
         // the level parts: the ground's colour where it's known, else the style's top on a slope
         Colour level = detailed ? st.top : t.top;
         if (!in_.ground.empty()) level = ground_colour(s.pos, level);
-        if (s.face_height >= 0) {
-            // The rib projection is mesh data. Light both sides of the same stone.
-            Sample neutral = s;
-            neutral.crease = 0.5f;
-            Colour face = stone(st, neutral, 0.30f * (1 - rock));
-            return mix(level, face, std::max(rock, s.stone_cover));
-        }
-        if (st.shape != Shape::Smooth) return mix(level, wall_colour(st, s), rock);
+        if (st.shape != Shape::Smooth) return mix(level, rock_colour(st, s), rock);
         Colour c = mix(level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * 0.5f);
         c = mix(c, st.lip, s.rim * 0.85f);
@@ -902,7 +888,7 @@ private:
                 out_.normals[i * 3] = nrm.x, out_.normals[i * 3 + 1] = nrm.y, out_.normals[i * 3 + 2] = nrm.z;
                 const auto& sample = st.samples[k];
                 if (sample.wall >= 0) {
-                    out_.attributes[4 * i + 1] = -2.f;
+                    if (!layered_wall(t)) out_.attributes[4 * i + 1] = -2.f;
                     out_.attributes[4 * i + 2] = sample.wall;
                 }
                 Colour c = colour(sample.wall >= 0 ? surfaces_.material(st.x, st.y) : t, sample, nrm, st.n > 1);
@@ -940,9 +926,9 @@ private:
         if (!any) return;
 
         const auto& st = style(surfaces_.material(x, y));
-        bool exposed = ordinary_rock(t);
-        Colour wall = exposed ? wall_colour(st, {}) : st.shape == Shape::Smooth ? st.face : stone(st, {}, 0.f);
-        Colour dark = mix(wall, st.crease, st.shape == Shape::Smooth ? 0.6f : 0.18f);
+        bool exposed = is_rock(t);
+        Colour wall = exposed ? rock_colour(st, {}) : st.face;
+        Colour dark = mix(wall, st.crease, exposed ? 0.18f : 0.6f);
         for (int k = 0; k < n; k++) {
             size_t a = static_cast<size_t>(k), b = a + 1;
             if (top[a] <= bottom[a] && top[b] <= bottom[b]) continue;

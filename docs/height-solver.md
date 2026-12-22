@@ -244,7 +244,9 @@ Each digit of `surface_rows` represents ordinary ground (0), a face (1), a lip
 (2) or a corner (3). Maps containing only ground omit these rows.
 `Heights::surface_at` follows the same map connections as heights. A connection's
 vertical shift leaves the role unchanged. Two successive face rows describe one
-wall even when their solved elevations happen to match.
+wall even when their solved elevations happen to match. `tools/heights/roles.py`
+is the one place that takes a role's name apart, and `RoleTable.water` the one
+that says which tiles are water.
 
 **Terrain styles and colours.** The file also says how each tile's rock looks, so the 3D
 view can draw mountains of different kinds. `tools/heights/styles_bpee.json` (edited by
@@ -373,8 +375,9 @@ The mesh is then shaped like this:
 - consecutive south-facing drops in a rock wall share a downhill slope at
   each internal row. The smaller of the two drops sets that slope, so the wall
   stays continuous above a cave arch. A real landing ends the run. East and
-  west faces keep their individual ledges, and layered cliffs and waterfalls
-  retain their own profiles.
+  west faces keep their individual ledges. The faces of a layered cliff each
+  end level, because its bands start again on every tile, and a waterfall
+  keeps its own profile.
 - coastal faces use the same corner heights, slope profile and relief as
   inland faces. Where four coastal tiles meet at the foot elevation,
   the nearest raised crest continues through enclosed intersections of
@@ -443,8 +446,9 @@ between 0.04 and 0.38 tile from the nearest adjoining floor, with vertical
 separation counting twice. An intermediate row of wall has no floor to sample,
 even where a facet points upward. Stone floors carry their grain across the
 join. The shader receives rock coverage in UV2.x and a wall marker of −2 in
-UV.y. Normals control light and facets. Layered cliffs, waterfalls and
-isolated sea rocks retain their own profiles.
+UV.y. Normals control light and facets. Layered cliffs follow the same outline,
+floor blend and colours; only their ribs and bands differ, and their UV.y holds
+the number of bands. Waterfalls and isolated sea rocks retain their own profiles.
 
 Ground colours blend between quarter centres. A tile whose ground changes is
 drawn in smaller quads so the blend shows. The class colours are plain stand-ins until

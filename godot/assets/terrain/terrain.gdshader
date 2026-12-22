@@ -1,8 +1,8 @@
 // The terrain mesh (native/src/terrain.cpp): vertex colours from the styles' palettes, and
 // each style's fine detail drawn here, per pixel, from the world position.
 // UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth),
-// UV.y its detail (-2 on continuous rock surfaces, rib projection for strata); UV2.x the band count for strata or exposed stone
-// coverage otherwise, UV2.y the height within strata or the crevice depth.
+// UV.y its detail (the band count for strata, -2 on continuous rock surfaces); UV2.x the
+// coverage of exposed stone, UV2.y the height within strata or the crevice depth.
 shader_type spatial;
 
 varying vec3 world_pos;
@@ -44,6 +44,19 @@ float rock_planes(vec3 p, vec3 normal) {
 	return 0.87 + 0.085 * facet + 0.078 * plane;
 }
 
+// Three dark beds between four light ones. The half-period and
+// quarter-period offset leave a full light band at both ends.
+float rock_layers(float height, float bands, vec3 normal) {
+	float phase = height * (bands + 0.5) + 0.25;
+	float distance_to_dark = abs(fract(phase + 0.5) - 0.5);
+	float aa = clamp(0.5 * fwidth(phase), 0.015, 0.24);
+	float width = 0.1925;
+	float light_band = smoothstep(width - aa, width + aa, distance_to_dark);
+	float facing = dot(normalize(normal), normalize(vec3(-0.65, 0.75, -0.3)));
+	float highlight = smoothstep(0.45, 0.76, facing);
+	return mix(0.79, 1.03, light_band) + 0.0425 + 0.10 * highlight;
+}
+
 void fragment() {
 	vec3 p = world_pos + world_offset;
 	float shape = attrs.x;
@@ -52,21 +65,26 @@ void fragment() {
 	vec3 base = COLOR.rgb;
 	float k = 1.0;
 	bool strata = shape > 0.5 && shape < 1.5;
-	bool mapped = attrs.y < -1.5;
-	// Every ordinary rock uses the same grain, facets and lighting.
-	// Coverage describes the contact with the floor, independent of water.
+	bool mapped = strata || attrs.y < -1.5;
+	// Coverage describes the contact with the floor, the same for every rock
+	// and independent of water. Only the pattern on the stone differs.
 	float rock_coverage = mapped ? attrs.z : max(attrs.z, shape < 0.0 ? 0.0 : rock);
-	if (!strata && shape < 3.5 && rock_coverage > 0.0) {
-		// Cool the sunlit stone slightly. The lawn can meet it at the
-		// foot, where it must use its own colour under the grass detail.
-		// Catch a narrow highlight along the sun-facing bevels.
-		float facing = dot(normalize(world_normal), normalize(vec3(0.38, 0.81, 0.44)));
-		float glint = smoothstep(0.89, 0.98, facing);
-		vec3 stone = base * vec3(0.96, 0.967, 1.095) * stone_grain(p);
-		stone += vec3(0.048, 0.045, 0.031) * glint;
-		if (rock > 0.0) {
-			float planes = rock_planes(p, world_normal) - 0.058 * attrs.w;
-			stone *= mix(1.0, planes, 0.76 * rock);
+	if (shape < 3.5 && rock_coverage > 0.0) {
+		vec3 stone;
+		if (strata) {
+			stone = base * mix(1.0, rock_layers(attrs.w, attrs.y, world_normal), rock);
+		} else {
+			// Cool the sunlit stone slightly. The lawn can meet it at the
+			// foot, where it must use its own colour under the grass detail.
+			// Catch a narrow highlight along the sun-facing bevels.
+			float facing = dot(normalize(world_normal), normalize(vec3(0.38, 0.81, 0.44)));
+			float glint = smoothstep(0.89, 0.98, facing);
+			stone = base * vec3(0.96, 0.967, 1.095) * stone_grain(p);
+			stone += vec3(0.048, 0.045, 0.031) * glint;
+			if (rock > 0.0) {
+				float planes = rock_planes(p, world_normal) - 0.058 * attrs.w;
+				stone *= mix(1.0, planes, 0.76 * rock);
+			}
 		}
 		if (rock_coverage < 1.0) {
 			// The mesh already blends the floor and cliff palettes. Apply
@@ -77,20 +95,8 @@ void fragment() {
 			NORMAL = normalize(mix(floor_normal, NORMAL, rock_coverage));
 		}
 		base = stone;
-	} else if ((!strata && shape < 3.5) || (steep < 0.03 && any(greaterThan(texture(coverage, ground_uv(world_pos)).rg, vec2(0.0))))) {
+	} else if (shape < 3.5 || (steep < 0.03 && any(greaterThan(texture(coverage, ground_uv(world_pos)).rg, vec2(0.0))))) {
 		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
-	} else if (strata) {
-		// Three dark beds between four light ones. The half-period and
-		// quarter-period offset leave a full light band at both ends.
-		float phase = attrs.w * (attrs.z + 0.5) + 0.25;
-		float distance_to_dark = abs(fract(phase + 0.5) - 0.5);
-		float aa = clamp(0.5 * fwidth(phase), 0.015, 0.24);
-		float width = 0.1925;
-		float light_band = smoothstep(width - aa, width + aa, distance_to_dark);
-		float facing = dot(normalize(world_normal), normalize(vec3(-0.65, 0.75, -0.3)));
-		float highlight = smoothstep(0.45, 0.76, facing);
-		float stone = mix(0.79, 1.03, light_band);
-		k = mix(1.0, stone + 0.0425 + 0.10 * highlight, rock);
 	} else {
 		// smooth: streaks falling down it (a waterfall)
 		float s = fbm(vec3(p.x * 5.0, p.y * 1.2 + TIME * 2.0, p.z * 5.0));
