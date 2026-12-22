@@ -25,6 +25,10 @@
    "label": "Fence",
    "model": {"props": ["overworld/fence"], "connected": true}
   },
+  "fence.rustboro": {
+   "label": "Rustboro's iron railing",
+   "model": {"props": ["overworld/iron_fence"], "connected": true}
+  },
   "sign": {
    "label": "Sign",
    "model": {"props": ["overworld/sign"]}

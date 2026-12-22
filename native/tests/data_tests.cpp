@@ -258,7 +258,8 @@ TEST_SUITE("data") {
                               "sea_rock",       "stairs",       "bridge",          "fence",
                               "hedge",          "gym",          "gym_sign",        "house.littleroot",
                               "lab.birch",      "house.oldale", "house.petalburg", "house.petalburg.wide",
-                              "pokemon_center", "poke_mart",    "evergreen",       "lamppost"}) {
+                              "pokemon_center", "poke_mart",    "evergreen",       "lamppost",
+                              "fence.rustboro"}) {
             CAPTURE(t);
             REQUIRE(objects.type(t));
             CHECK(objects.type(t)->model);

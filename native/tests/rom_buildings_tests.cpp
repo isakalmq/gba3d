@@ -83,6 +83,23 @@ TEST_SUITE("rom") {
         CHECK(doors(objects_on("SAFARI_ZONE_SOUTHWEST"), "house.petalburg", 1) == Doors{{29, 7}});
     }
 
+    TEST_CASE("objects: Rustboro's fences are its iron railing, other towns keep theirs") {
+        auto objects = objects_on("RUSTBORO_CITY");
+        // a piece of the railing at a tile, joined to these neighbours
+        auto railing = [&](int x, int y, unsigned joined) {
+            return std::any_of(objects.begin(), objects.end(), [&](const auto& o) {
+                return o.x == x && o.y == y && o.type == "fence.rustboro" && o.connections == joined;
+            });
+        };
+        using O = ObjectInstance;
+        CHECK(railing(25, 7, O::East | O::West));     // 0x2a7
+        CHECK(railing(36, 15, O::North | O::South));  // 0x319
+        CHECK(railing(2, 54, O::North | O::East));    // 0x320, a corner
+        CHECK(std::none_of(objects.begin(), objects.end(), [](const auto& o) { return o.type == "fence"; }));
+        auto verdanturf = objects_on("VERDANTURF_TOWN");
+        CHECK(std::any_of(verdanturf.begin(), verdanturf.end(), [](const auto& o) { return o.type == "fence"; }));
+    }
+
     TEST_CASE("objects: evergreens on other ground are evergreens, other tilesets' own trees are not") {
         // the General tileset's one-tile tree (0x00e) redrawn over other ground:
         CHECK(type_at("ROUTE112", {0, 22}) == "evergreen");   // 0x211: red rock behind it
