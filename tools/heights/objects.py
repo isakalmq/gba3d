@@ -21,6 +21,8 @@ import json
 import sys
 from pathlib import Path
 
+import roles as RO
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))
 import rom as R  # noqa: E402  (the game's tile table: where the secondary tileset's ids start)
 
@@ -123,7 +125,7 @@ def seed(root: Path, table: ObjectTable) -> int:
                     or mid in table.empty.get(ts, ())
                 ):
                     continue
-                if any(p.startswith(ST.CLIFF_ROLES) for p in (g.roles[y * m.width + x] or "").split("+")):
+                if RO.is_cliff(g.roles[y * m.width + x]):
                     continue
                 px = gfx.metatile(pri, sec, mid)
                 colours = rock[styles.style(name, x, y, mid, ts, beh)]

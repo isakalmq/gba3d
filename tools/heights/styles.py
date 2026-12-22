@@ -7,9 +7,10 @@ import json
 from collections import Counter
 from pathlib import Path
 
+import roles as RO
+
 STYLES_JSON = Path(__file__).resolve().parent / "styles_bpee.json"
 SHAPES = ("creased", "strata", "rounded", "jagged", "smooth")
-CLIFF_ROLES = ("face_", "side_", "corner_", "lip_", "door_")
 
 
 def parse_ranges(text: str) -> list[tuple[int, int]]:
@@ -99,8 +100,7 @@ def samples(table: StyleTable, roles: dict, gfx) -> tuple[dict[str, list], dict[
             continue
         pri, sec = (PARTNER, ts) if gfx.is_secondary(ts) else (ts, None)
         for k, role in entries.items():
-            parts = (role or "").split("+")
-            if not any(p.startswith(CLIFF_ROLES) for p in parts):
+            if not RO.is_cliff(role):
                 continue
             mid = int(k, 16)
             style = table.of_metatile(ts, mid) or table.default
@@ -112,7 +112,7 @@ def samples(table: StyleTable, roles: dict, gfx) -> tuple[dict[str, list], dict[
                 for c in gfx.metatile(pri, sec, mid)
                 if not (c[1] > c[0] and c[1] > c[2]) and (keep_blue or not c[2] > c[0] + 20)
             ]
-            (lip if any(p.startswith("lip_") for p in parts) else face)[style].extend(px)
+            (lip if RO.directions(role, "lip") else face)[style].extend(px)
     for name, params in table.params.items():
         if "palette" in params:
             face[name], lip[name] = face[params["palette"]], lip[params["palette"]]

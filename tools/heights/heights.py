@@ -26,11 +26,13 @@ import argparse
 import json
 import math
 import sys
+from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import patterns as P  # noqa: E402
+import roles as RO  # noqa: E402
 
 N, E, S, W = "N", "E", "S", "W"
 DIRS = (N, E, S, W)
@@ -168,7 +170,7 @@ class Grid:
     # Local outlines stop at a map edge. The joined solve checks what actually
     # continues beyond it before applying an outward lip.
     wet_border: set[int] = field(default_factory=set)
-    water_behaviors: set[str] = field(default_factory=set)
+    water: Callable[[int, int], bool] | None = None  # RoleTable.water
 
     def water_join(self, a: int, other: "Grid", b: int, d: str) -> bool:
         if a not in self.water_cells:
@@ -370,7 +372,7 @@ def pattern_level_terms(g: Grid) -> list[Term]:
 
 def _ledge_dirs(role: str | None) -> set[str]:
     """The directions a role's ledges drop toward (ledge_s+ledge_w: S and W)."""
-    return {p[-1].upper() for p in (role or "").split("+") if p.startswith("ledge_")}
+    return {d.upper() for d in RO.directions(role, "ledge")}
 
 
 def ledge_level_terms(g: Grid) -> list[Term]:
@@ -718,11 +720,26 @@ class RoleTable:
     # where a tile's role came from, most specific first (Grid.sources)
     SOURCES = ("tile", "map", "rock", "tileset", "behavior", "walkable", "surfable", "blocked")
 
+    def water(self, maps, m):
+        """is_water(x, y) for a map, the one meaning of water for everything that asks what a
+        rock or a coast stands in: the sea and the shallows by behaviour, the ids the rocks'
+        entries list as water, and the objects standing in water."""
+        behaviors = {name for _, _, names, _ in self.rocks for name in names}
+        by_behavior = P.sea(maps, m, behaviors)
+        tileset = P.tileset_of(maps, m)
+        listed = [self.wet_tiles, self.water_parts, *(ids for _, ids, _, _ in self.rocks)]
+
+        def wet(x, y):
+            mid = m.metatile(x, y)
+            return any(mid in ids.get(tileset(mid), ()) for ids in listed) or by_behavior(x, y)
+
+        return wet
+
     def joined_grids(self, maps, layouts, edges):
         forms = [P.Formation() for _ in layouts]
         tilesets = [P.tileset_of(maps, m) for m in layouts]
-        for pieces, water, behaviors, outline in self.rocks:
-            seas = [P.sea(maps, m, behaviors) for m in layouts]
+        waters = [self.water(maps, m) for m in layouts]
+        for pieces, _, _, outline in self.rocks:
             outlines, excluded = {}, set()
             for i, m in enumerate(layouts):
                 overrides = self.maps.get(m.name, {})
@@ -740,14 +757,7 @@ class RoleTable:
 
             def wet(t):
                 i, x, y = t
-                mid = layouts[i].metatile(x, y)
-                ts = tilesets[i](mid)
-                return (
-                    mid in self.wet_tiles.get(ts, ())
-                    or mid in self.water_parts.get(ts, ())
-                    or mid in water.get(ts, ())
-                    or seas[i](x, y)
-                )
+                return waters[i](x, y)
 
             for dest, src in zip(forms, P.formations(edges, outlines, wet, excluded)):
                 dest.roles.update(src.roles)
@@ -810,12 +820,11 @@ class RoleTable:
         g.blocks = [[g.at(*t) for t in b] for b in formation.groups.values()]
         g.formation = formation
         g.water_cells = water_cells
+        g.water = self.water(maps, m)
         if self.rocks:
-            g.water_behaviors = {name for _, _, names, _ in self.rocks for name in names}
-            sea = P.sea(maps, m, g.water_behaviors)
             border = [(x, y) for x in range(m.width) for y in (0, m.height - 1)]
             border += [(x, y) for y in range(1, m.height - 1) for x in (0, m.width - 1)]
-            g.wet_border = {g.at(x, y) for x, y in border if g.at(x, y) in water_cells or sea(x, y)}
+            g.wet_border = {g.at(x, y) for x, y in border if g.water(x, y)}
         return g
 
 

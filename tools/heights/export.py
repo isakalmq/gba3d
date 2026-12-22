@@ -60,6 +60,7 @@ import decomp  # noqa: E402
 import grounds as GR  # noqa: E402
 import heights as H  # noqa: E402
 import patterns as P  # noqa: E402
+import roles as RO  # noqa: E402
 import styles as ST  # noqa: E402
 import tilegfx  # noqa: E402
 
@@ -176,15 +177,9 @@ def coastal_rows(m, coast):
 def surface_rows(grid) -> dict[str, list[str]]:
     """Retain the artwork's footprint even where several faces share a level."""
 
-    def surface(role):
-        parts = (role or "").split("+")
-        if any(p.startswith("corner_") for p in parts):
-            return "3"
-        if any(p.startswith(("face_", "side_", "door_")) for p in parts):
-            return "1"
-        return "2" if any(p.startswith("lip_") for p in parts) else "0"
-
-    cells = "".join(map(surface, grid.roles))
+    # SurfaceRole's numbers (native/src/heights.hpp)
+    digit = {RO.GROUND: "0", RO.FACE: "1", RO.LIP: "2", RO.CORNER: "3"}
+    cells = "".join(digit[RO.surface_class(role)] for role in grid.roles)
     if not cells.strip("0"):
         return {}
     return {"surface_rows": [cells[i : i + grid.w] for i in range(0, len(cells), grid.w)]}
@@ -234,9 +229,7 @@ def ground_colours(maps, m, g: H.Grid, gfx, cache: dict) -> list[tuple[int, int,
     for y in range(h):
         for x in range(w):
             i = y * w + x
-            if kind[i] == R.BLOCKED and not any(
-                part.startswith(ST.CLIFF_ROLES) for part in (g.roles[i] or "").split("+")
-            ):
+            if kind[i] == R.BLOCKED and not RO.is_cliff(g.roles[i]):
                 for r in (1, 2, 3, 5):
                     near = Counter(
                         own[yy * w + xx]
