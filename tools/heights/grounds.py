@@ -15,6 +15,8 @@ The file holds:
   "sand_edges": sides of water metatiles with a sandy bank, by tileset and metatile.
   "fill_last": [family, ...], classes that only fill in ground the others can't reach
                (water: a tree by a pond stands on the grass, not in the pond).
+  "edges":     {class: [class, ...]}: the grounds a class's metatiles can show along their
+               sides, with a line between them that edges.py takes from the artwork.
   "examples":  {class: ["tileset 0xMID", ...]}, metatiles that are all of a class: `seed`
                matches the rest against their colours.
   "tilesets":  {tileset: {"0x1a2": class, "0x1a3": [nw, ne, sw, se]}}: a metatile's class,
@@ -66,6 +68,7 @@ class GroundTable:
                 raise ValueError(f'{self.path.name}: the classes must include "{c}"')
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.examples: dict[str, list[str]] = d.get("examples", {})
+        self.edges: dict[str, list[str]] = d.get("edges", {})
         self.fill_last: set[str] = set(d.get("fill_last", []))
         # Sides of a water metatile whose artwork includes a strip of beach.
         self.sand_edges = {
@@ -87,7 +90,8 @@ class GroundTable:
 
         self.tilesets = metatiles("tilesets")
         self.maps = metatiles("maps")
-        used = list(self.behaviors.values()) + list(self.examples)
+        used = list(self.behaviors.values()) + list(self.examples) + list(self.edges)
+        used += [other for others in self.edges.values() for other in others]
         for entries in (self.tilesets, self.maps):
             for name, tiles in entries.items():
                 for mid, qs in tiles.items():
@@ -163,24 +167,52 @@ def resolve(quarters: list[str | None], w: int, h: int, last: set[str] = frozens
     return [names[c] if c >= 0 else NONE for c in filled]
 
 
+def beside_edges(quarters: list[str | None], w: int, sides, levels=None) -> list[str | None]:
+    """`quarters` (2w wide) with the unknown ones that a tile's artwork says something of
+    filled in: past the edge of a path that ends in lawn is lawn, though the quarter next to
+    it is path. `sides`: each tile's edges.outer_sides(), or None."""
+    out = list(quarters)
+    qw = 2 * w
+    for i, c in enumerate(quarters):
+        if c is not None:
+            continue
+        x, y = i % qw, i // qw
+        votes: list[str] = []
+        for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
+            j = ny * qw + nx
+            if not (0 <= nx < qw and 0 <= j < len(quarters)) or (levels and levels[i] != levels[j]):
+                continue
+            tile = sides[ny // 2 * w + nx // 2]
+            # a neighbour in the same tile isn't across its side
+            if tile is None or (nx // 2, ny // 2) == (x // 2, y // 2):
+                continue
+            if cls := tile[ny % 2 * 2 + nx % 2][0 if ny == y else 1]:
+                votes.append(cls)
+        if votes:
+            out[i] = max(sorted(set(votes)), key=votes.count)
+    return out
+
+
 def map_grounds(
-    table: GroundTable, maps, m, roles: list[str | None] | None = None, heights=None
+    table: GroundTable, maps, m, roles: list[str | None] | None = None, heights=None, sides=None
 ) -> tuple[list[str | None], list[str]]:
     """A map's ground classes per quarter (2w x 2h, row-major): as the table knows them
-    (None: unknown), and resolved."""
+    (None: unknown), and resolved. With each tile's outer sides (beside_edges), what stands
+    beside a path stands on the ground the path ends in."""
     known = tile_quarters(table, maps, m, roles)
     levels = None
     if heights is not None:
         levels = [heights[y // 2 * m.width + x // 2] for y in range(2 * m.height) for x in range(2 * m.width)]
-    return known, resolve(known, 2 * m.width, 2 * m.height, table.fill_last, levels)
+    seeds = known if sides is None else beside_edges(known, m.width, sides, levels)
+    return known, resolve(seeds, 2 * m.width, 2 * m.height, table.fill_last, levels)
 
 
-def layered_grounds(table, maps, m, result, tops):
+def layered_grounds(table, maps, m, result, tops, sides=None):
     """Use the same solved layers for the map viewer and the game data."""
     import patterns as P
 
     grid = result.grid
-    known, classes = map_grounds(table, maps, m, grid.roles, result.heights)
+    known, classes = map_grounds(table, maps, m, grid.roles, result.heights, sides)
     coast = dict(P.coastal_rocks(maps, m, result, tops, table.sand_edges))
     tileset = P.tileset_of(maps, m)
     for y in range(m.height):
@@ -206,6 +238,16 @@ def layered_grounds(table, maps, m, result, tops):
                     elif own and own[q] and own[q] != COVERED:
                         classes[i] = own[q]
     return known, classes, coast
+
+
+def under_people(gfx, attributes, pri: str, sec: str, mid: int) -> list[tuple[int, int, int]]:
+    """What a metatile draws under people: both layers of a covered one (layer type 1), else
+    only the lower one. `attributes` are its own tileset's."""
+    import rom as R
+
+    i = mid if mid < R.METATILES_IN_PRIMARY else mid - R.METATILES_IN_PRIMARY
+    covered = i < len(attributes) and attributes[i] >> 12 == LAYER_COVERED
+    return gfx.metatile(pri, sec, mid, layers=2 if covered else 1)
 
 
 # -- seeding --
@@ -261,13 +303,7 @@ def seed(root: Path, table: GroundTable, log=print) -> int:
                 used[(ts, mid)] = maps.data.behavior_names.get(m.behavior(x, y), "")
 
     def lower(ts: str, mid: int):
-        """What's drawn under people: both layers of a covered metatile (layer type 1),
-        else only the lower one (the upper is drawn over them)."""
-        pri, sec = pairs[ts]
-        attrs = maps._attributes(ts)
-        i = mid if mid < R.METATILES_IN_PRIMARY else mid - R.METATILES_IN_PRIMARY
-        covered = i < len(attrs) and attrs[i] >> 12 == LAYER_COVERED
-        return gfx.metatile(pri, sec, mid, layers=2 if covered else 1)
+        return under_people(gfx, maps._attributes(ts), *pairs[ts], mid)
 
     refs: list[tuple[list, str]] = []  # every quarter of every example
     for cls, examples in table.examples.items():
