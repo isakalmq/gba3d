@@ -22,7 +22,7 @@ make client                    # godot/bin/libgba3d_client.so: the client, with 
 make godot GODOT=godot         # import assets and register the extension; rerun after pulling
 godot --path godot -- --rom build/emerald.gba --save emerald.sav
 make test                      # the bridge tests (build/native/tests/bridge_tests); TEST_ARGS= passes doctest options
-make client-test               # the client's tests that need no Godot (client/tests: Presentation, text icons)
+make client-test               # the client's tests that need no Godot (client/tests: Presentation, text icons, the terrain of every map)
 make test-sanitize             # the bridge tests again under ASan and UBSan (build/native-sanitize)
 make tools-test                # the Python tools' tests (height solver, map viewer, generated characters)
 make data-tool                 # build/native/tools/gba3d-data: the bridge's map reading for the Python tools

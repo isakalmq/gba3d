@@ -665,7 +665,9 @@ private:
 
         // the style's relief: horizontal pushes out of (or into) the slope, and some lift
         float a = st.relief * s.slope * fade, f = st.detail;
-        if (t.coastal_base) a *= smoothstep(0.f, 0.4f, h - *t.coastal_base);
+        // Settle toward the waterline. blends() only joins tiles that share a
+        // sea level, so both sides of a joined edge fade by the same amount.
+        if (t.sea_level) a *= smoothstep(0.f, 0.4f, h - *t.sea_level);
         // Relief on a receding slope can fold its silhouette back over
         // itself in the elevated game view. Fade it toward the far rim.
         if (continuous_wall(t)) {

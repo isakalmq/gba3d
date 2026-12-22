@@ -91,7 +91,6 @@ void fragment() {
 		float highlight = smoothstep(0.45, 0.76, facing);
 		float stone = mix(0.79, 1.03, light_band);
 		k = mix(1.0, stone + 0.0425 + 0.10 * highlight, rock);
-		base *= vec3(0.98, 1.25, 1.35);
 	} else {
 		// smooth: streaks falling down it (a waterfall)
 		float s = fbm(vec3(p.x * 5.0, p.y * 1.2 + TIME * 2.0, p.z * 5.0));

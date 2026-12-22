@@ -1,5 +1,6 @@
 # The client's tests (doctest): the parts of the client that need no Godot (Presentation,
 # the text's keypad icons, intent descriptions), built over the bridge without godot-cpp.
+# The suite rom needs build/emerald.gba (`make rom`) or EMERALD_ROM and fails without one.
 #   make client-test   (cmake -S client/tests -B build/client-tests -G Ninja && cmake --build ...)
 cmake_minimum_required(VERSION 3.24)
 project(gba3d_client_tests LANGUAGES C CXX)
@@ -8,9 +9,10 @@ set(ROOT ${CMAKE_CURRENT_SOURCE_DIR}/../..)
 add_subdirectory(${ROOT}/native ${CMAKE_CURRENT_BINARY_DIR}/native EXCLUDE_FROM_ALL)
 
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS *.cpp)
-add_executable(client_tests ${TEST_SOURCES} ${ROOT}/client/src/presentation.cpp ${ROOT}/client/src/intents.cpp
+# the ROM the terrain test reads its maps from, found as the bridge's tests find it (native/tests/rom.hpp)
+add_executable(client_tests ${TEST_SOURCES} ${ROOT}/native/tests/rom.cpp ${ROOT}/client/src/presentation.cpp ${ROOT}/client/src/intents.cpp
                             ${ROOT}/client/src/world_plan.cpp ${ROOT}/client/src/ground_marks.cpp)
-target_include_directories(client_tests PRIVATE ${ROOT}/client/src)
+target_include_directories(client_tests PRIVATE ${ROOT}/client/src ${ROOT}/native/tests)
 target_link_libraries(client_tests PRIVATE bridge)
 set_target_properties(client_tests PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
 gba3d_warnings(client_tests)

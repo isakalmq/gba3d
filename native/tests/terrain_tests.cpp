@@ -10,6 +10,7 @@
 
 #include "support.hpp"
 #include "terrain.hpp"
+#include "terrain_edges.hpp"
 
 using namespace emerald;
 
@@ -1233,6 +1234,29 @@ TEST_SUITE("data") {
             CAPTURE(z);
             CHECK(std::get<0>(colour_at(mesh, x, z)) == doctest::Approx(1));
         }
+    }
+
+    TEST_CASE("the ground beyond a rim that turns on one axis bends with it") {
+        // the upper floor's edge steps back a tile over a face: a turn along the rim only
+        for (bool across : {false, true}) {
+            auto in = input({"......", "......", "......", "......", "......", "......"},
+                            {"000000", "000000", "000000", "000111", "000111", "000111"});
+            for (int k = 3; k < 6; ++k) {
+                auto& face = in.tiles[across ? 6 * k + 2 : 12 + k];
+                face.kind = TerrainTile::Kind::Free;
+                face.role = SurfaceRole::Face;
+                for (int j = 3; j < 6; ++j) in.tiles[6 * k + j].role = SurfaceRole::Lip;
+            }
+            CAPTURE(across);
+            CHECK(test::mesh_gaps(in, build_terrain(in)).empty());
+        }
+    }
+
+    TEST_CASE("a cliff's relief carries on from a coastal tile to the dry one below it") {
+        auto in = input({".....", ".....", "#####", "#####", "....."}, {"22222", "22222", "11111", "00000", "00000"});
+        for (int k = 10; k < 20; ++k) in.tiles[k].role = SurfaceRole::Face;
+        for (int k = 10; k < 15; ++k) in.tiles[k].coastal_base = 1; // water at its foot, further along
+        CHECK(test::mesh_gaps(in, build_terrain(in)).empty());
     }
 
 }  // TEST_SUITE
