@@ -97,6 +97,13 @@ still needs naming. A lone part of a known object (a fragment) is green too.
   variant such as `pokemon_center.rustboro`. Until it has a model it is a crate, like any other
   type.
 
+## Trees on other ground
+
+Tilesets redraw the General tileset's one-tile tree (`0x00e`) over their own ground: red
+earth, water, a fence. Those are `evergreen` too. Map one only when the tree's own pixels are the
+same and just what's behind or under it differs. A tree of another shape or colour (Mossdeep's,
+Dewford's, the ash-covered ones) needs its own model and stays unnamed until it has one.
+
 ## Trees behind hedges
 
 A tree stands on a left and right trunk pair. In staggered rows the General
@@ -110,6 +117,9 @@ also show the hedge. The Petalburg patterns match those pairs under the
 The shared `fence` type selects Verdanturf’s white fence kit. Map a new built fence
 or railing to `"fence"` in `tiles`. Keep hedges and shrubs separate. The usual
 location overrides can replace the default for a map or an individual placement.
+A town whose tileset draws its own fence gets its own type: Rustboro's wrought iron
+railing is `fence.rustboro`, the blue railing of Lilycove's tileset `fence.lilycove` and the
+log fence of Mauville's `fence.mauville`. Fences join only fences of the same type.
 
 The independent `hedge` type selects Petalburg’s clipped hedge kit. Use it for
 blocked sections of continuous garden hedges. Leave isolated shrubs, tree tiles

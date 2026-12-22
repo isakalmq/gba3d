@@ -1,0 +1,133 @@
+// The buildings and trees drawn into the maps (objects.hpp), read from the real ROM's map data.
+// Where each stands comes from the decomp: a building's door from its map.json's warps, a tree's
+// tile from the map.bin.
+#include <algorithm>
+#include <fstream>
+#include <iterator>
+#include <set>
+#include <string>
+#include <vector>
+
+#include "doctest/doctest.h"
+#include "game.hpp"
+#include "rom.hpp"
+
+using namespace emerald;
+using namespace emerald::test;
+
+namespace {
+
+/// The objects on a map as the ROM's map data has it.
+std::vector<ObjectInstance> objects_on(const std::string& map) {
+    std::ifstream f(rom_states::rom(), std::ios::binary);
+    RomImage rom(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
+    const auto& d = bpee();
+    auto id = std::find_if(d.maps.begin(), d.maps.end(), [&](const auto& m) { return m.second == map; });
+    REQUIRE(id != d.maps.end());
+    auto grid = GridReader(d).load(rom, id->first.first, id->first.second);
+    REQUIRE(grid);
+    return Game::of(d).objects.find(*grid, map, 0);
+}
+
+/// The doors of a type's whole buildings, whose door is in `column` of their bottom row.
+std::set<Pos> doors(const std::vector<ObjectInstance>& objects, const std::string& type, int column) {
+    std::set<Pos> out;
+    for (const auto& o : objects)
+        if (o.type == type && !o.fragment) out.insert({o.x + column, o.y + o.height - 1});
+    return out;
+}
+
+std::string type_at(const std::string& map, Pos at) {
+    for (const auto& o : objects_on(map))
+        if (o.covers(at.first, at.second)) return o.type;
+    return "";
+}
+
+}  // namespace
+
+TEST_SUITE("rom") {
+    TEST_CASE("objects: Rustboro's buildings stand on their doors, and the city has no crates left") {
+        auto objects = objects_on("RUSTBORO_CITY");
+        using Doors = std::set<Pos>;
+        CHECK(doors(objects, "devon", 4) == Doors{{11, 15}});  // and (12, 15), the other half
+        CHECK(doors(objects, "flats.rustboro", 4) == Doors{{13, 30}});       // FLAT1
+        CHECK(doors(objects, "school.rustboro", 3) == Doors{{27, 34}});      // POKEMON_SCHOOL
+        CHECK(doors(objects, "house.rustboro", 2) == Doors{{9, 38}});        // CUTTERS_HOUSE
+        CHECK(doors(objects, "house.rustboro.wide", 2) == Doors{{26, 46}});  // HOUSE3
+        CHECK(doors(objects, "apartments.rustboro", 2) == Doors{{5, 51}});   // FLAT2
+        CHECK(doors(objects, "cottage.rustboro", 2) == Doors{{33, 19}, {30, 28}});  // HOUSE1, HOUSE2
+        // the two without a door: the narrow tower and the fountain
+        CHECK(doors(objects, "tower.rustboro", 0).size() == 1);
+        CHECK(doors(objects, "fountain.rustboro", 0).size() == 1);
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground == ObjectType::Ground::Boulder));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+    }
+
+    TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {
+        using Doors = std::set<Pos>;
+        CHECK(doors(objects_on("LAVARIDGE_TOWN"), "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});
+        CHECK(doors(objects_on("ROUTE111"), "house.petalburg", 1) == Doors{{26, 18}});
+        CHECK(doors(objects_on("ROUTE114"), "house.petalburg.wide", 2) == Doors{{27, 36}});
+        CHECK(doors(objects_on("ROUTE116"), "house.petalburg.wide", 2) == Doors{{38, 8}});
+        CHECK(doors(objects_on("ROUTE117"), "house.petalburg", 1) == Doors{{51, 5}});
+        CHECK(doors(objects_on("ROUTE119"), "house.petalburg", 1) == Doors{{33, 109}});
+        CHECK(doors(objects_on("ROUTE123"), "house.petalburg", 1) == Doors{{22, 6}});
+        CHECK(doors(objects_on("SAFARI_ZONE_SOUTHWEST"), "house.petalburg", 1) == Doors{{29, 7}});
+    }
+
+    TEST_CASE("objects: Rustboro's fences are its iron railing, other towns keep theirs") {
+        auto objects = objects_on("RUSTBORO_CITY");
+        // a piece of the railing at a tile, joined to these neighbours
+        auto railing = [&](int x, int y, unsigned joined) {
+            return std::any_of(objects.begin(), objects.end(), [&](const auto& o) {
+                return o.x == x && o.y == y && o.type == "fence.rustboro" && o.connections == joined;
+            });
+        };
+        using O = ObjectInstance;
+        CHECK(railing(25, 7, O::East | O::West));     // 0x2a7
+        CHECK(railing(36, 15, O::North | O::South));  // 0x319
+        CHECK(railing(2, 54, O::North | O::East));    // 0x320, a corner
+        CHECK(std::none_of(objects.begin(), objects.end(), [](const auto& o) { return o.type == "fence"; }));
+        auto verdanturf = objects_on("VERDANTURF_TOWN");
+        CHECK(std::any_of(verdanturf.begin(), verdanturf.end(), [](const auto& o) { return o.type == "fence"; }));
+    }
+
+    TEST_CASE("objects: Lilycove's blue railing and Mauville's logs are their own fences") {
+        using O = ObjectInstance;
+        // the fence piece at a tile of a map, joined to these neighbours
+        auto piece = [](const char* map, int x, int y, const char* type, unsigned joined) {
+            auto objects = objects_on(map);
+            return std::any_of(objects.begin(), objects.end(), [&](const auto& o) {
+                return o.x == x && o.y == y && o.type == type && o.connections == joined;
+            });
+        };
+        CHECK(piece("ROUTE121", 18, 4, "fence.lilycove", O::East | O::West));             // 0x251
+        CHECK(piece("ROUTE121", 73, 4, "fence.lilycove", O::East | O::South | O::West));  // 0x341, a tee
+        CHECK(piece("LILYCOVE_CITY", 33, 14, "fence.lilycove", O::North | O::East));      // 0x250, a corner
+        // where a run going south (0x25a) passes the start of another (0x250), they don't join
+        CHECK(piece("ROUTE121", 61, 12, "fence.lilycove", O::North | O::South));
+        CHECK(piece("MAUVILLE_CITY", 26, 2, "fence.mauville", O::East | O::West));   // 0x291
+        CHECK(piece("MAUVILLE_CITY", 25, 2, "fence.mauville", O::East | O::South));  // 0x280, a corner
+        CHECK(piece("ROUTE117", 31, 5, "fence.mauville", O::North | O::East));       // 0x290, a corner
+        CHECK(type_at("ROUTE111", {7, 137}) == "fence.mauville");                    // 0x291
+    }
+
+    TEST_CASE("objects: evergreens on other ground are evergreens, other tilesets' own trees are not") {
+        // the General tileset's one-tile tree (0x00e) redrawn over other ground:
+        CHECK(type_at("ROUTE112", {0, 22}) == "evergreen");   // 0x211: red rock behind it
+        CHECK(type_at("ROUTE112", {9, 11}) == "evergreen");   // 0x218: volcanic ground under it
+        CHECK(type_at("ROUTE117", {2, 13}) == "evergreen");   // 0x040: a fence behind it
+        CHECK(type_at("ROUTE119", {11, 15}) == "evergreen");  // 0x207: water behind it
+        // trees of another shape
+        CHECK(type_at("DEWFORD_TOWN", {0, 0}) == "unknown.plant");   // 0x243
+        CHECK(type_at("MOSSDEEP_CITY", {31, 6}) == "unknown.plant");  // 0x322
+    }
+}

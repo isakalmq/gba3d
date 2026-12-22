@@ -25,6 +25,18 @@
    "label": "Fence",
    "model": {"props": ["overworld/fence"], "connected": true}
   },
+  "fence.rustboro": {
+   "label": "Rustboro's iron railing",
+   "model": {"props": ["overworld/iron_fence"], "connected": true}
+  },
+  "fence.lilycove": {
+   "label": "Lilycove's blue railing",
+   "model": {"props": ["overworld/blue_fence"], "connected": true}
+  },
+  "fence.mauville": {
+   "label": "Mauville's log fence",
+   "model": {"props": ["overworld/log_fence"], "connected": true}
+  },
   "sign": {
    "label": "Sign",
    "model": {"props": ["overworld/sign"]}
@@ -81,6 +93,42 @@
   "house.oldale": {
    "label": "Oldale house",
    "model": {"scene": "overworld/oldale_house", "at": [2.0, 2.5]}
+  },
+  "house.rustboro": {
+   "label": "Small sand Rustboro building",
+   "model": {"scene": "overworld/rustboro_house", "at": [2.5, 3.5]}
+  },
+  "house.rustboro.wide": {
+   "label": "Wide sand Rustboro building",
+   "model": {"scene": "overworld/rustboro_house_wide", "at": [3.0, 3.5]}
+  },
+  "school.rustboro": {
+   "label": "Rustboro's Trainers' School",
+   "model": {"scene": "overworld/rustboro_school", "at": [3.5, 3.5]}
+  },
+  "flats.rustboro": {
+   "label": "Long sand Rustboro flats",
+   "model": {"scene": "overworld/rustboro_flats", "at": [4.5, 4.5]}
+  },
+  "cottage.rustboro": {
+   "label": "Slate Rustboro house",
+   "model": {"scene": "overworld/rustboro_cottage", "at": [2.5, 3.5]}
+  },
+  "tower.rustboro": {
+   "label": "Tall slate Rustboro building",
+   "model": {"scene": "overworld/rustboro_tower", "at": [2.0, 6.5]}
+  },
+  "apartments.rustboro": {
+   "label": "Slate Rustboro apartments",
+   "model": {"scene": "overworld/rustboro_apartments", "at": [3.5, 7.5]}
+  },
+  "devon": {
+   "label": "Devon Corporation",
+   "model": {"scene": "overworld/devon", "at": [5.0, 7.5]}
+  },
+  "fountain.rustboro": {
+   "label": "Rustboro's fountain",
+   "model": {"scene": "overworld/rustboro_fountain", "at": [1.5, 1.5]}
   },
   "gym": {
    "label": "Gym",

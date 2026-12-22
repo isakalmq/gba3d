@@ -350,7 +350,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | sign | `overworld/sign`, facing south |
 | tall grass | `kenney_nature/grass_large`, `kenney_nature/plant_bush` |
 | plain grass | occasional `kenney_nature/grass` tufts |
-| planter, hedge, fence | `overworld/planter`, `overworld/hedge`, `overworld/fence` (hedges and fences join their neighbours) |
+| planter, hedge, fence | `overworld/planter`, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
 | lamp post, Gym sign | `overworld/lamppost`, `overworld/gym_sign` |
 | stairs | `overworld/stairs` |
 | sea rock (grey) | `overworld/sea_rock`, at a random size, height and turn, also for the one-tile rocks in shallow water |
@@ -475,6 +475,17 @@ take the colour of the land around them, so the sand or lawn carries on over
 the water without a seam. Both the terrain bevel and
 curvature shading use the visible water level to keep grassy banks flat. The bed
 still sits below the surface. Movement and encounters come from the game.
+
+### Water in models
+
+A model's materials named `water_pool`, `water_flow` and `water_dribble` (Rustboro's fountain) are
+drawn with `assets/terrain/pool.gdshader`, `flow.gdshader` and `dribble.gdshader` instead of the paint shader
+(`WaterSurfaces` in `world_lighting.cpp`). They keep to the ponds' and sea's look, smooth
+colour with a few pale lines and star glints, in the teal the game gives its fountain. The pool's
+rings run out from the foam where the streams land; the flow is a few plump streams with white strokes moving along the UVs, whose v is
+the time a drop takes to get there, so they speed up as they fall. The
+dribble is single drops that creep down the bowl's side and drip off. The pool draws a ring where
+each lands, on the same clock (`dribble.gdshaderinc`).
 
 ### Reflections
 

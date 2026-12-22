@@ -2651,19 +2651,9 @@
    "0x29f": "water",
    "0x2b5": null,
    "0x2bb": "path",
-   "0x2bd": [
-    "path",
-    "path",
-    null,
-    "path"
-   ],
-   "0x2c3": null,
-   "0x2c4": [
-    "path",
-    null,
-    "path",
-    "path"
-   ],
+   "0x2bd": "path",
+   "0x2c3": "path",
+   "0x2c4": "path",
    "0x2cb": "path",
    "0x2cc": "path",
    "0x2d8": [
