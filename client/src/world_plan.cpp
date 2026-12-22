@@ -21,10 +21,18 @@ constexpr float Tau = 2 * std::numbers::pi_v<float>;
 /// Ground colours (sRGB) where the heights have none: past the maps, in the border.
 const Colour Ground{0.45f, 0.62f, 0.38f}, BorderGround{0.3f, 0.45f, 0.26f};
 
-// props of the kits: our overworld models (tools/blender/overworld) and, for grass, the Kenney
+// props of the kits: our overworld models (tools/blender/overworld) and, for plain grass, the Kenney
 // Nature Kit (CC0, see assets/kenney_nature/License.txt). Names are paths under assets/.
-const char *GrassTuft = "kenney_nature/grass", *TallGrass = "kenney_nature/grass_large",
-           *TallGrassBush = "kenney_nature/plant_bush";
+const char* GrassTuft = "kenney_nature/grass";
+
+/// Our mesh for a tile of tall grass, by its kind.
+const char* tall_grass(FeatureKind kind) {
+    switch (kind) {
+        case FeatureKind::LongGrass: return "overworld/tall_grass#long";
+        case FeatureKind::AshGrass: return "overworld/tall_grass#ash";
+        default: return "overworld/tall_grass#tuft";
+    }
+}
 
 /// The boxes of the view's own, made by every plan in this order (WorldView3D has their meshes).
 const char* const Boxes[] = {"floor", "floor_dark", "wall", "water", "door", "cliff", "blocked", "identified"};
@@ -638,11 +646,13 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 // the kit's pieces stand on the tile's centre and drop south; turn them to the ledge's drop
                 prop(ledge_piece(f.ledge), Xform::place(cx, h, cz, yaw_of(f.facing), 1.f));
                 break;
+            // one to a tile, in neat rows as the games draw it
             case FeatureKind::TallGrass:
-                for (int i = 0; i < 3; i++) {
-                    float px = cx + (wh(x, y, 60 + i) - 0.5f) * 0.6f, pz = cz + (wh(x, y, 70 + i) - 0.5f) * 0.6f;
-                    prop(i == 0 ? TallGrassBush : TallGrass, Xform::place(px, h, pz, wh(x, y, 80 + i) * Tau, 2.0f));
-                }
+            case FeatureKind::AshGrass:
+                prop(tall_grass(f.kind), Xform::place(cx, h, cz, wh(x, y, 60) * Tau, 0.95f + 0.1f * wh(x, y, 70)));
+                break;
+            case FeatureKind::LongGrass: // fills its square, so quarter turns only
+                prop(tall_grass(f.kind), Xform::place(cx, h, cz, std::floor(wh(x, y, 60) * 4) * Tau / 4, 1.f));
                 break;
         }
     }

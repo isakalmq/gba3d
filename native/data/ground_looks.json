@@ -4,7 +4,11 @@
   "grass": {"lawn": 1},
   "grass.short": {"lawn": 1},
   "grass.path": {"lawn": 0.608, "colour": [0.61, 0.815, 0.68]},
-  "sand": {"sand": 1},
+  "grass.tall": {"lawn": 1, "colour": [0.373, 0.722, 0.435]},
+  "grass.long": {"lawn": 1, "colour": [0.31, 0.63, 0.35]},
+  "grass.ash": {"colour": [0.72, 0.71, 0.66]},
+  "sand": {"sand": 1, "colour": [0.865, 0.825, 0.68]},
+  "sand.deep": {"colour": [0.86, 0.81, 0.65]},
   "rock": {"stone": true, "colour": [0.86, 0.735, 0.60]},
   "rock.olive": {"stone": true}
  }

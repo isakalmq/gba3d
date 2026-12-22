@@ -90,17 +90,27 @@ TEST_CASE("the same map plans the same, and props are seeded where they stand in
         CHECK(a.batches[i].name == b.batches[i].name);
         CHECK(a.batches[i].xf == b.batches[i].xf);
     }
-    // tall grass: three tufts a tile, wherever it is drawn
-    size_t tufts = count(a, "kenney_nature/grass_large") + count(a, "kenney_nature/plant_bush");
-    CHECK(tufts == 3 * g.blocks.size());
-    // seen from a map one tile west in the world, the same tile's tufts sit one tile east
+    // tall grass: one tuft in the middle of every tile, wherever it is drawn
+    CHECK(count(a, "overworld/tall_grass#tuft") == g.blocks.size());
+    const auto& tufts = a.batch("overworld/tall_grass#tuft")->xf;
+    CHECK(tufts[0].origin[0] - std::floor(tufts[0].origin[0]) == doctest::Approx(0.5));
+    // seen from a map one tile west in the world, the same tile's tuft sits one tile east
     WorldPlan shifted = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP", {1, 0, 0});
-    const auto& bush = a.batch("kenney_nature/plant_bush")->xf;
-    const auto& moved = shifted.batch("kenney_nature/plant_bush")->xf;
-    REQUIRE(bush.size() == moved.size());
-    // the bush of world tile (x + 1) in the shifted plan is the bush of tile x + 1 in the first
-    CHECK(moved[0].origin[0] - std::floor(moved[0].origin[0]) ==
-          doctest::Approx(bush[1].origin[0] - std::floor(bush[1].origin[0])));
+    const auto& moved = shifted.batch("overworld/tall_grass#tuft")->xf;
+    REQUIRE(tufts.size() == moved.size());
+    // the tuft of world tile (x + 1) in the shifted plan is turned as that of tile x + 1 in the first
+    CHECK(moved[0].basis[0][0] == doctest::Approx(tufts[1].basis[0][0]));
+    CHECK(moved[0].basis[0][0] != doctest::Approx(tufts[0].basis[0][0]));
+}
+
+TEST_CASE("long grass and grass under ash have models of their own") {
+    auto g = grid_of(4, 4, bpee().data.behavior("MB_LONG_GRASS"));
+    g.behaviors[0] = static_cast<uint8_t>(bpee().data.behavior("MB_ASHGRASS"));
+    g.behaviors[1] = static_cast<uint8_t>(bpee().data.behavior("MB_SHORT_GRASS"));   // nothing hides in it
+    WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    CHECK(count(p, "overworld/tall_grass#ash") == 1);
+    CHECK(count(p, "overworld/tall_grass#long") == g.blocks.size() - 2);
+    CHECK(count(p, "overworld/tall_grass#tuft") == 0);
 }
 
 TEST_CASE("cave mouths replace only their own door and stand on the walkable warp tile") {

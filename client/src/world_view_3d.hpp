@@ -4,9 +4,10 @@
 // emerald::ObjectMap and drawn with its type's model (native/data/object_types.json: our own
 // models in assets/overworld, assets/nature and assets/littleroot, built in Blender by
 // tools/blender/), or a crossed-out crate the size of its footprint for a type without one
-// (docs/objects.md). Tall grass and grass tufts are Kenney Nature Kit models (CC0), at the
-// places features::find finds them. Ledges are pieces of a kit (assets/overworld/ledges.glb,
-// tools/blender/overworld/ledges.py), one per ledge tile as map_features/ledges describe it.
+// (docs/objects.md). Tall grass is ours too, at the places features::find finds it; the
+// small tufts on plain grass are a Kenney Nature Kit model (CC0). Ledges are pieces of a kit
+// (assets/overworld/ledges.glb, tools/blender/overworld/ledges.py), one per ledge tile as
+// map_features/ledges describe it.
 // Rooms with a room
 // file (assets/interior/rooms/<MAP>.json, written by tools/blender/interior/room.py) are their
 // furniture models instead of tile boxes. People are animated Quaternius characters (CC0)

@@ -19,6 +19,8 @@ iron_fence.py Rustboro’s wrought iron railing and Lilycove’s blue one, the s
 log_fence.py  Mauville’s fence of short logs, the same six    -> godot/assets/overworld/log_fence.glb
 sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
 wood_sign.py  the wooden board of the trainer tips (0x01b)   -> godot/assets/overworld/wood_sign.glb
+tall_grass.py  tall grass, long grass and grass under ash, a tile's worth each
+                                                             -> godot/assets/overworld/tall_grass.glb
 ground_patches.py  puddles and beds of soft soil, nine tiles each
                                                              -> godot/assets/overworld/puddle.glb, soil_bed.glb
 sea_rock.py   the grey rock in the sea, a 2x2 block (0x150 0x151 / 0x158 0x159 and its variants)

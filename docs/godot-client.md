@@ -56,7 +56,7 @@ godot/           the Godot project
                        characters (tools/blender/characters/)
   assets/terrain/      the terrain and water shaders
   assets/lighting/     the shared lighting shader includes
-  assets/kenney_nature/  Kenney Nature Kit models (CC0): tall grass and grass tufts
+  assets/kenney_nature/  Kenney Nature Kit models (CC0): the small tufts on plain grass
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
   assets/littleroot/   Littleroot's house and Professor Birch's lab (tools/blender/littleroot_house.py,
                        tools/blender/overworld/birch_lab.py)
@@ -340,7 +340,7 @@ towns is forest, so trees are found there too and the town sits in a forest rath
 Tall grass and ledges come from tile behaviors instead (`features::find`).
 
 The models are our own, of the General tileset's sprites (`assets/overworld/`,
-`assets/nature/`, built from code by `tools/blender/`); grass uses models from the
+`assets/nature/`, built from code by `tools/blender/`); the small tufts on plain grass are from the
 [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, `assets/kenney_nature/`):
 
 | Object or feature | Model |
@@ -349,7 +349,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | flower bed | `overworld/flowers`, one clump per tile, any turn |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
 | puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles |
-| tall grass | `kenney_nature/grass_large`, `kenney_nature/plant_bush` |
+| tall grass, long grass, ash-covered grass | `overworld/tall_grass` (meshes `tuft`, `long`, `ash`), one per tile |
 | plain grass | occasional `kenney_nature/grass` tufts |
 | planter, hedge, fence | `overworld/planter`, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
 | lamp post, Gym sign | `overworld/lamppost`, `overworld/gym_sign` |
@@ -419,6 +419,8 @@ light. Games without a height table default to daylight outside modelled rooms.
   samples per tile edge on rebuild. It follows the terrain under trunks and
   buildings. The mask and coverage use local map coordinates, while the
   meadow and rock patterns use connected world coordinates.
+  Sand ends in a crisp, ragged line with a darker rim (`sand_edge` in `ground.gdshaderinc`);
+  other ground classes blend into each other.
 - Actors share a soft multiply patch underfoot. It stays on the ground during
   a ledge hop, widens on the bike and hides while flying.
 

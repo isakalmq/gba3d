@@ -211,7 +211,7 @@ any differs from the committed file; CI runs it.
 - The client's bindings: [godot-cpp](https://github.com/godotengine/godot-cpp), MIT, fetched
   at build time.
 
-- 3D grass models (tall grass, bushes, tufts): the
+- The small tufts on plain grass: the
   [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) by Kenney, CC0
   (`godot/assets/kenney_nature/License.txt`).
 - Animated characters (the player and NPCs): the
