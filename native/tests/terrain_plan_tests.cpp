@@ -109,6 +109,45 @@ TEST_SUITE("data") {
         CHECK(bridge.shore.surface == ShoreSurface::Water);
     }
 
+    TEST_CASE("a cliff that meets a bridge on both sides runs on under it") {
+        // the sea to the west, the land a step up to the east, and a dock two tiles wide
+        // (row 2 and 3) that starts on the land's edge
+        auto coast = [](const std::vector<std::string>& rows, const std::vector<std::string>& heights) {
+            auto m = map_of(rows, heights);
+            for (int y : {1, 2})
+                for (int x : {0, 1}) {
+                    auto& f = facts(m, x, y);
+                    f.object = ObjectGround::Bridge;
+                    f.under_bridge = 0.f;
+                }
+            return m;
+        };
+        const std::vector<std::string> rows{"~w.", "...", "...", "~w."}, heights{"001", "111", "111", "001"};
+        auto m = coast(rows, heights);
+        facts(m, 1, 0).style = facts(m, 1, 3).style = 2;
+        auto p = classify_terrain(m);
+        for (int y : {1, 2}) {
+            const auto& under = p.tiles[static_cast<size_t>(y) * m.width + 1];
+            CHECK(under.surface == Surface::Bank);
+            CHECK(under.role == SurfaceRole::Face);
+            CHECK(under.style == 2);
+            CHECK(under.height == 0);
+            CHECK(under.standing_water() == 0.f);
+            CHECK(p.tiles[static_cast<size_t>(y) * m.width].surface == Surface::Water);  // past the cliff
+        }
+        auto under = [&](const std::function<void(TerrainMap&)>& change) {
+            auto changed = coast(rows, heights);
+            change(changed);
+            return classify_terrain(changed).tiles[4].surface;
+        };
+        CHECK(under([](auto&) {}) == Surface::Bank);
+        // the cliff stops at the bridge, or goes on at another height
+        CHECK(under([](auto& c) { facts(c, 1, 3).coast.reset(); }) == Surface::Water);
+        CHECK(under([](auto& c) { facts(c, 1, 3).height = 1; }) == Surface::Water);
+        // two banks facing each other across the bridge: it spans the water between them
+        CHECK(under([](auto& c) { facts(c, 2, 0).height = facts(c, 2, 3).height = 0; }) == Surface::Water);
+    }
+
     TEST_CASE("a bank's foot is ground where its artwork has sand, water where it has water, else stone") {
         auto stone = alone('w'), wet = alone('W');
         auto sandy = alone('w', [](auto& f) { f.ground[2] = f.ground[3] = Sand; });

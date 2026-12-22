@@ -1525,6 +1525,7 @@ TEST_SUITE("rom") {
             CHECK(o.width == 1);
             CHECK(o.height == 1);
             CHECK(found.insert({o.x, o.y}).second);
+            CHECK(o.piece == (o.x == 11 ? "half" : ""));   // the dock's tip: 0x33d and 0x345
         }
         CHECK(found == expected);
         // people walk on all of it but the dock's tip; the bridge is over pond water, which

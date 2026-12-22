@@ -623,9 +623,35 @@ private:
     // Sink the foot, fading to zero depth along shared dry beach edges.
     void submerge(Sample& s, const TerrainTile& t, int x, int y, float u, float v) const {
         float water = t.ground_level();
-        auto row = [&](int j) { return lerp(corners_.at(x, j).submerged, corners_.at(x + 1, j).submerged, u); };
-        float wet = lerp(row(y), row(y + 1), v);
-        s.pos.y = submerged_height(s.pos.y, water, wet);
+        // Bare stone that goes from the water to a beach: the waterline eases from the wet foot
+        // to the edge of the beach. With the depth alone fading it would hardly move until the
+        // foot, level a little way in, came out of the water all at once at the tile's edge. So
+        // the stone behind the edge also rises a little there.
+        constexpr float ledge = 0.02f, behind = 0.15f;  // its height, and how far in it starts
+        float wet = 0, raised = 0;
+        for (int j : {0, 1})
+            for (int i : {0, 1}) {
+                if (!corners_.at(x + i, y + j).submerged) continue;
+                auto beach = [&](int cx, int cy) {
+                    const auto& node = corners_.at(cx, cy);
+                    return corners_.at(x + i, y + j).bare && !node.submerged && node.height <= water;
+                };
+                float du = i ? 1 - u : u, dv = j ? 1 - v : v, wu = 1 - du, wv = 1 - dv;
+                // Only a wall right behind the edge rises: elsewhere the tile's open middle would
+                // surface. Nothing rises on the tile's own edges, which its neighbours share.
+                auto ease = [&](float& weight, float along, float across, bool wall) {
+                    float line = 1 - smoothstep(0, 1, along);
+                    if (wall) raised += ledge * 4 * along * (1 - along) * smoothstep(0, behind, across) * (1 - across);
+                    weight = 0.1f * line / (1.1f - line);
+                };
+                if (beach(x + 1 - i, y + j))
+                    ease(wu, du, dv, corner(x, y + 1 - j) > water && corner(x + 1, y + 1 - j) > water);
+                if (beach(x + i, y + 1 - j))
+                    ease(wv, dv, du, corner(x + 1 - i, y) > water && corner(x + 1 - i, y + 1) > water);
+                wet += wu * wv;
+            }
+        raised *= 1 - smoothstep(water, water + GroundTolerance, s.pos.y);
+        s.pos.y = submerged_height(s.pos.y, water, wet) + raised;
         // A diagonal extension shares both face edges, but must leave
         // the surfable centre of the water tile clear.
         if (t.surface == Surface::Shoulder) {

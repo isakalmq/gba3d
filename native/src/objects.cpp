@@ -114,7 +114,7 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         pat.mirrored = p.value("mirrored", false);
         pat.piece = p.value("piece", "");
         if (const auto& model = out.types_.at(pat.type).model;
-            !pat.piece.empty() && (!model || model->props.empty() || model->connected))
+            !pat.piece.empty() && (!model || model->props.empty() || (model->connected && model->across.empty())))
             throw std::runtime_error("pattern " + pat.type + ": a piece is a mesh of the type's props");
         for (const auto& row : p.at("rows")) {
             std::stringstream in(row.get<std::string>());
@@ -237,7 +237,8 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
                     out.push_back({p.type, bx - O, by - O, p.width, p.height, p.mirrored, false, p.type, 0, p.piece});
                 for (int j = 0; j < p.height; j++)
                     for (int i = 0; i < p.width; i++) {
-                        if (connected) out.push_back({p.type, bx + i - O, by + j - O, 1, 1, false, false, p.type});
+                        if (connected)
+                            out.push_back({p.type, bx + i - O, by + j - O, 1, 1, false, false, p.type, 0, p.piece});
                         cover(bx + i, by + j);
                     }
             }

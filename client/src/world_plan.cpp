@@ -637,14 +637,17 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     const std::string edges = open_edges(o.connections, turned);
                     const std::string suffix = edges.empty() ? "" : "_" + edges;
                     const float yaw = turned ? Tau / 4 : 0.f;
-                    // low over the water (a pond bridge at the land's level): no posts
+                    // low over the water (a pond bridge at the land's level) or on the cliff
+                    // the bridge starts from: no posts
                     const bool low = !m.across_low.empty() && deck != decks.end() &&
-                                     deck->second.top - deck->second.water < m.low_clearance;
-                    prop(m.props[pick] + "#" + (low ? m.across_low : m.across) + suffix,
+                                     (deck->second.top - deck->second.water < m.low_clearance ||
+                                      !ground.tiles[window(o.x, o.y)].is_water());
+                    const std::string part = o.piece.empty() ? "" : "_" + o.piece;
+                    prop(m.props[pick] + "#" + (low ? m.across_low : m.across) + part + suffix,
                          Xform::place(px, fh, pz, yaw, 1.f));
                     // where its posts meet the water, at its surface (the top of the water's box)
                     if (!m.waterline.empty() && deck != decks.end() && !edges.empty() && !low)
-                        prop(m.props[pick] + "#" + m.waterline + suffix,
+                        prop(m.props[pick] + "#" + m.waterline + part + suffix,
                              Xform::place(px, deck->second.water, pz, yaw, 1.f));
                 }
             } else {

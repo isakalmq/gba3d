@@ -36,7 +36,9 @@ struct TerrainFacts {
     std::optional<ObjectType::Ground> object;  // the ground an object on it asks for
     bool ledge = false;
     bool raised = false;                 // the object is stood on above the ground (stairs)
-    std::optional<float> under_bridge;   // the level of the water below a bridge
+    /// The level of the water below a bridge. A cliff that meets the bridge on both sides runs
+    /// on under it instead.
+    std::optional<float> under_bridge;
     std::optional<float> coast;          // a coastal wall's foot
     bool coast_wet = false;              // its artwork has water at the foot
     std::optional<float> sea_rock;       // the level of the water around a rock in the sea

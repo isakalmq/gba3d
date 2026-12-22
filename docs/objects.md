@@ -169,13 +169,22 @@ Its model is a connected kit (below) drawn as one mesh per tile, `across` (`plan
 instead of the six pieces: laid across the bridge's run (the longer of its row and column
 through the tile; north to south on a tie), and picked by the edges where the bridge stops,
 so the sides get side boards, nails and posts and the ends a side board and no post.
-`waterline` (`ripples`) lays the same tile's weed and foam at the surface of the water under
-it, wherever that lies. A bridge whose deck is less than `low_clearance` tiles over its water
-(the pond bridge, at the land's level) gets `across_low` (`planks_low`) instead: no posts and
-no ripples. To give another bridge or dock this look, map its metatiles to
-`bridge` with a one-cell pattern (walkable tiles need a pattern: `tiles` only names blocked
-ones). A bridge that should look different (rope rails, Fortree's) would be a
-`bridge.<name>` type with its own kit.
+A pattern's `piece` picks a variant (`planks_half_<edges>`): the dock's tip is half a tile, one
+plank, so the dock has seven planks as in the game. `waterline` (`ripples`) lays the same
+tile's weed and foam at the surface of the water under it, wherever that lies. A bridge whose
+deck is less than `low_clearance` tiles over its water (the pond bridge, at the land's level)
+gets `across_low` (`planks_low`) instead: no posts and no ripples.
+
+A dock's planks also cover the edge of the land it starts from. Where a coastal cliff meets a
+bridge on both sides, facing the same way, it runs on under the planks instead of water
+(`carry_cliffs`, `native/src/terrain_plan.cpp`), and the planks there have no posts. For that,
+the cliff's metatiles right beside the dock need their role in `tools/heights/roles_bpee.json`
+(Route 104's `0x32F` and `0x277` are `face_w`), and the planks on it a `lip` toward them, so
+that they stay level with the land.
+
+To give another bridge or dock this look, map its metatiles to `bridge` with a one-cell
+pattern (walkable tiles need a pattern: `tiles` only names blocked ones). A bridge that should
+look different (rope rails, Fortree's) would be a `bridge.<name>` type with its own kit.
 
 ## Finding objects
 

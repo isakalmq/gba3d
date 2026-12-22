@@ -517,6 +517,38 @@ TEST_SUITE("data") {
         CHECK_FALSE(mesh.waterlines.empty());
     }
 
+    TEST_CASE("a wall's foot runs from the water to the beach without a step") {
+        // a wall facing west, the sea at its foot in the first two rows and sand in the others
+        auto in = input({"~#.", "~#.", "~#.", "~#."}, {"001", "001", "001", "001"});
+        for (int y = 0; y < 4; ++y) {
+            auto& t = in.tiles[static_cast<size_t>(y) * in.width + 1];
+            bank(t, 0, y < 2 ? Foot::WetStone : Foot::Ground);
+            t.role = SurfaceRole::Face;
+        }
+        auto palette = styles();
+        palette[0].relief = 0;
+        in.styles = &palette;
+        auto mesh = build_terrain(in);
+        // how far behind the tile's edge the water reaches at each row of the mesh
+        auto inset = [&](float z) {
+            float x = 0;
+            for (const auto& l : mesh.waterlines)
+                for (auto [px, pz] : {std::pair{l.x0, l.z0}, {l.x1, l.z1}})
+                    if (std::abs(pz - z) < 1e-3f) x = std::max(x, px - 1);
+            return x;
+        };
+        const float open = inset(1);
+        REQUIRE(open > 0.1f);
+        float previous = open;
+        for (int k = 1; k < in.detail; ++k) {
+            float x = inset(1 + float(k) / in.detail);
+            CHECK(x <= previous + 1e-4f);
+            CHECK(previous - x < 0.4f * open);  // spread over the tile, not all in the last row
+            previous = x;
+        }
+        CHECK(previous < 0.4f * open);
+    }
+
     TEST_CASE("sandy banks and exposed lips reach sea level only on their outer edge") {
         auto in = input({"~~~", "###", "..."}, {"000", "111", "111"});
         for (int i = 3; i < 6; ++i) {

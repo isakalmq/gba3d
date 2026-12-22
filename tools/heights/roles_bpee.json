@@ -409,6 +409,10 @@
   "gTileset_Rustboro": {
    "0x26D": "lip_s",
    "0x26E": "lip_n",
+   "0x277": "face_w",
+   "0x32E": "lip_n",
+   "0x32F": "face_w",
+   "0x336": "lip_s",
    "0x33D": "",
    "0x345": ""
   },
