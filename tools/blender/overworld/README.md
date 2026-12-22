@@ -143,7 +143,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | rustboro_house, _house_wide, _school, _flats | 3,536–5,726 | 2 | a palette of plain colours |
 | rustboro_cottage, _tower, _apartments | 2,750–6,026 | 2 | a palette of plain colours |
 | devon | 8,684 | 1 | a palette of plain colours |
-| rustboro_fountain | 6,228 | 3 | a palette of plain colours |
+| rustboro_fountain | 6,152 | 4 | a palette of plain colours |
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
@@ -199,10 +199,10 @@ and roofing marks are flat quads a hair off the surface, low in contrast, and al
 share one palette texture, so a building is two draw surfaces.
 
 The fountain's wall is plain cut blocks: upright on both sides, under a coping that slopes both ways
-from a ridge along its middle. Its water is ordinary geometry with two materials the client
-animates by name, `water_pool` (level water that something falls into) and `water_flow` (water in
-the air or running over an edge). Any model can use them if it lays its UVs out as
-`godot/assets/terrain/pool.gdshader` and `flow.gdshader` expect. Blender previews show them still.
+from a ridge along its middle. Its water is ordinary geometry with three materials the client
+animates by name: `water_pool` (level water that something falls into), `water_flow` (streams in
+the air) and `water_dribble` (single drops running down stone). Any model can use them if it lays
+its UVs out as the shaders of those names in `godot/assets/terrain` expect. Blender previews show them still.
 
 ## The ledge kit
 

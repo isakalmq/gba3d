@@ -6,15 +6,16 @@ The origin is the middle of its 3x3 tiles, a flat side to the south.
 
 The wall round the pool is plain cut blocks, a little uneven in tone: upright on both sides under a coping that slopes both
 ways from a ridge along its middle (the sprite's line round the rim). Water rises from the bowl,
-falls back into it, trickles over its lip into the pool (the game draws no overflow).
+falls back into it, dribbles over its lip into the pool (the game draws no overflow).
 
-The water moves in the game: WorldLighting draws the materials `water_pool` and `water_flow` with
-assets/terrain/pool.gdshader and flow.gdshader, which read these UVs:
+The water moves in the game: WorldLighting draws the materials `water_pool`, `water_flow` and
+`water_dribble` with the shaders of those names in assets/terrain, which read these UVs:
   water_pool  the place on the surface from the middle, 1 being where the falling water lands;
-              the second set has how far the basin's wall is, in the same units, and the
-              streams' width (FULL or TRICKLE)
-  water_flow  u counts the streams round the sheet, v is the time a drop takes, in seconds;
-              the second set has the streams' width
+              the second set has how far the basin's wall is, in the same units, and 1
+              where the jet lands in it or 0 where drops do
+  water_flow  u counts the streams round the sheet, v is the time a drop takes, in seconds
+  water_dribble  the same, counting the places that drip; the second set's u is 1 on the stone
+              and 0 in the air
 """
 
 import math
@@ -30,9 +31,9 @@ EAVES, RIDGE = 0.55, 0.69  # where the coping's slopes start and meet
 COURSES = (0.0, 0.215, 0.42)  # the wall's stones below the coping
 WATER = 0.4
 LIP = (0.56, 0.86)  # the bowl's rim: radius and height
-LANDING = 0.68  # where the water that runs over it meets the pool
-STREAMS = 8  # round the jet and round the bowl; pool.gdshader counts on it
-FULL, TRICKLE = 0.42, 0.065  # half a stream's width, as a share of its place
+LANDING = 0.555  # where the drops from it meet the pool
+STREAMS = 8  # round the jet; pool.gdshader counts on it
+DRIPS, LANDS = 13, 1.75  # as in dribble.gdshaderinc: places that drip, seconds to the pool
 BOWL_WATER = 0.835
 BOWL_LANDING = 0.29  # where the jet falls back
 JET = 1.5
@@ -115,8 +116,9 @@ def turned(name, profile, mat, segments=28):
     return ob
 
 
-def sheet(name, mat, path, width, segments=32):
-    """Water flowing down a surface of revolution; path is (radius, height, seconds)."""
+def sheet(name, mat, path, count, segments, leaves=0.0):
+    """Water flowing down a surface of revolution; path is (radius, height, seconds). It runs on
+    stone until `leaves` seconds."""
     n = len(path)
     verts = [
         (r * math.cos(2 * math.pi * i / segments), r * math.sin(2 * math.pi * i / segments), z)
@@ -128,11 +130,11 @@ def sheet(name, mat, path, width, segments=32):
         for k in range(n - 1):
             j = (i + 1) % segments
             faces.append((i * n + k, i * n + k + 1, j * n + k + 1, j * n + k))
-            u0, u1, v0, v1 = STREAMS * i / segments, STREAMS * (i + 1) / segments, path[k][2], path[k + 1][2]
+            u0, u1, v0, v1 = count * i / segments, count * (i + 1) / segments, path[k][2], path[k + 1][2]
             uvs += [(u0, 1 - v0), (u0, 1 - v1), (u1, 1 - v1), (u1, 1 - v0)]  # glTF's v runs down
     ob = with_uvs(kit.from_pydata(name, verts, faces, mat), uvs)
-    for loop in ob.data.uv_layers.new(name="Extra").data:
-        loop.uv = (width, 0.0)
+    for loop, (_, v) in zip(ob.data.uv_layers.new(name="Extra").data, uvs, strict=True):
+        loop.uv = (float(1 - v <= leaves), 0.0)
     return ob
 
 
@@ -145,7 +147,7 @@ def with_uvs(ob, uvs):
     return ob
 
 
-def surface(name, mat, radius, z, landing, width, segments, turn=0.0):
+def surface(name, mat, radius, z, landing, jet, segments, turn=0.0):
     """Level water, its UVs measured from the middle in `landing`s."""
     ring = [2 * math.pi * i / segments + turn for i in range(segments)]
     points = [(radius * math.cos(a), radius * math.sin(a)) for a in ring]
@@ -157,7 +159,7 @@ def surface(name, mat, radius, z, landing, width, segments, turn=0.0):
     )
     to_wall = radius * math.cos(math.pi / segments) / landing
     for k, loop in enumerate(ob.data.uv_layers.new(name="Extra").data):
-        loop.uv = (0.0 if k % 3 else to_wall, 1 - width)
+        loop.uv = (0.0 if k % 3 else to_wall, 1 - jet)
     return ob
 
 
@@ -175,28 +177,31 @@ def build():
     pool = kit.material("water_pool", base="#6fb2b4", rough=0.3)
     flow = kit.material("water_flow", base="#e4f5f8", rough=0.3, double_sided=True)
 
+    dribble = kit.material("water_dribble", base="#dcebed", rough=0.3, double_sided=True)
+
     parts = wall(rng, stones) + marks(stones)
     lip, top = LIP
-    foot = [(0, 0.1), (0.27, 0.1), (0.27, 0.44), (0.19, 0.48), (0.15, 0.58), (0.2, 0.66), (0, 0.66)]
+    foot = [(0, 0.1), (0.3, 0.1), (0.3, 0.43), (0.22, 0.47), (0.2, 0.56), (0, 0.56)]
     parts.append(turned("foot", foot, stones["foot"]))
-    bowl = [(0, 0.63), (0.2, 0.64), (0.4, 0.7), (lip - 0.03, 0.79), (lip, top - 0.025), (lip - 0.02, top)]
-    bowl += [(lip - 0.06, top - 0.005), (lip - 0.1, 0.8), (0, 0.76)]
-    parts.append(turned("bowl", bowl, stones["bowl"]))
+    # an upright side, which the camera sees and the drops run down
+    bowl = [(0, 0.5), (0.24, 0.51), (0.44, 0.56), (lip - 0.04, 0.62), (lip - 0.01, 0.7), (lip, top - 0.025)]
+    bowl += [(lip - 0.02, top), (lip - 0.06, top - 0.005), (lip - 0.1, 0.8), (0, 0.76)]
+    parts.append(turned("bowl", bowl, stones["bowl"], 39))
     nozzle = [(0, 0.76), (0.1, 0.76), (0.08, 0.86), (0.05, 0.9), (0.05, 0.96), (0, 0.96)]
     parts.append(turned("nozzle", nozzle, stones["foot"], 14))
 
-    parts.append(surface("pool", pool, (INNER + 0.01) / math.cos(math.pi / 8), WATER, LANDING, TRICKLE, 8, math.pi / 8))
-    parts.append(surface("bowl water", pool, lip - 0.06, BOWL_WATER, BOWL_LANDING, FULL, 28))
+    parts.append(surface("pool", pool, (INNER + 0.01) / math.cos(math.pi / 8), WATER, LANDING, 0, 8, math.pi / 8))
+    parts.append(surface("bowl water", pool, lip - 0.06, BOWL_WATER, BOWL_LANDING, 1, 28))
     # the jet, thin where it leaves the nozzle, opening as it falls
     up = math.sqrt(2 * GRAVITY * (JET - 0.95))
     rise = [
         (r * (0.35 + 0.65 * min(1, t)), z, t) for r, z, t in thrown(0.05, 0.95, BOWL_LANDING, BOWL_WATER, up, 0, 14)
     ]
-    parts.append(sheet("jet", flow, rise, FULL, 32))
-    # over the lip and down into the pool
-    over = [(lip - 0.07, BOWL_WATER + 0.004, 0.0), (lip - 0.03, top + 0.012, 0.12)]
-    over += thrown(lip + 0.012, top + 0.006, LANDING, WATER, 0, 0.2, 7)
-    parts.append(sheet("fall", flow, over, TRICKLE, 40))
+    parts.append(sheet("jet", flow, rise, STREAMS, 32))
+    # drops creep over the lip and down the bowl's side, gather speed and fall off its foot
+    over = [(lip - 0.07, BOWL_WATER + 0.004, 0.0), (lip - 0.03, top + 0.01, 0.2), (lip + 0.008, top - 0.015, 0.4)]
+    over += [(lip + 0.002, 0.7, 1.05), (lip - 0.03, 0.62, 1.35), (LANDING - 0.015, 0.54, 1.54), (LANDING, WATER, LANDS)]
+    parts.append(sheet("dribble", dribble, over, DRIPS, 39, 1.35))
     kit.export([kit.join(parts, "rustboro_fountain")], "rustboro_fountain", *kit.cli(kit.OVERWORLD_OUT))
 
 

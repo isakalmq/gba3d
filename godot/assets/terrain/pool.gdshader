@@ -2,11 +2,12 @@
 // (WorldLighting), with the simple lines of the ponds and the sea (water.gdshader) in the
 // teal the game gives its fountain.
 // UV is the place on the surface from the middle, 1 being the ring where the water lands, UV2.x
-// how far the basin's wall is, in the same units, and UV2.y the streams' width as in
-// flow.gdshader; STREAMS of them land, evenly spread (tools/blender/overworld/rustboro_fountain.py).
+// how far the basin's wall is, in the same units, and UV2.y 1 where the jet's STREAMS land and 0
+// where only drops do (dribble.gdshaderinc). See tools/blender/overworld/rustboro_fountain.py.
 shader_type spatial;
 
 #include "res://assets/lighting/sun.gdshaderinc"
+#include "res://assets/terrain/dribble.gdshaderinc"
 
 const float STREAMS = 8.0;
 const vec3 EDGE = vec3(0.43, 0.56, 0.535), MIDDLE = vec3(0.40, 0.53, 0.505), PALE = vec3(0.64, 0.73, 0.73);
@@ -42,17 +43,28 @@ void fragment() {
 	ring *= smoothstep(1.06, 1.16, r) * (1.0 - smoothstep(1.35, 1.75, r));
 	// the pale line that laps at the wall, as along the coasts
 	float lap = 1.0 - smoothstep(0.010, 0.022 + aa, abs(wall - 0.055 - 0.012 * sway));
-	water = mix(water, PALE, max(0.55 * ring, 0.42 * lap));
-	// foam where each stream lands: a scalloped collar under full streams, dots under trickles
-	float turn = fract(around / TAU * STREAMS) - 0.5;
-	float own = floor(around / TAU * STREAMS);
-	float bob = 1.0 + 0.10 * sin(TIME * 4.0 + own * 1.9);
-	float reach_along = (UV2.y + 0.065) * TAU / STREAMS;
-	vec2 from_landing = vec2(turn * TAU / STREAMS * r / reach_along, (r - 1.0) / min(0.13, reach_along));
-	float blob = length(from_landing) / bob;
-	float soft = fwidth(blob);
-	water = mix(water, FOAM_SHADE, 0.6 * (1.0 - smoothstep(1.45 - soft, 1.45 + soft, blob)));
-	ALBEDO = mix(water, FOAM, 1.0 - smoothstep(1.0 - soft, 1.0 + soft, blob));
+	water = mix(water, PALE, max(mix(0.2, 0.55, UV2.y) * ring, 0.42 * lap));
+	if (UV2.y > 0.5) {
+		// a scalloped collar of foam where the jet's streams land
+		float turn = fract(around / TAU * STREAMS) - 0.5;
+		float own = floor(around / TAU * STREAMS);
+		float bob = 1.0 + 0.10 * sin(TIME * 4.0 + own * 1.9);
+		float blob = length(vec2(turn / 0.485 * r, (r - 1.0) / 0.13)) / bob;
+		float soft = aa / 0.13;
+		water = mix(water, FOAM_SHADE, 0.6 * (1.0 - smoothstep(1.45 - soft, 1.45 + soft, blob)));
+		water = mix(water, FOAM, 1.0 - smoothstep(1.0 - soft, 1.0 + soft, blob));
+	} else {
+		// a small ring from each drop
+		float place = floor(fract(around / TAU) * DRIPS);
+		float turn = fract(fract(around / TAU) * DRIPS) - 0.5 - drip_offset(place);
+		float from_drop = length(vec2(turn * TAU / DRIPS * r, r - 1.0));
+		float age = (drip_age(place, TIME) - LANDS) / 0.85;
+		if (age > 0.0 && age < 1.0) {
+			float line = abs(from_drop - 0.03 - 0.16 * sqrt(age));
+			water = mix(water, FOAM, 0.75 * (1.0 - age) * (1.0 - smoothstep(0.012, 0.026 + aa, line)));
+		}
+	}
+	ALBEDO = water;
 	EMISSION = vec3(0.86, 0.95, 1.0) * glint(UV * 1.7 + 0.3) * step(1.12, r);
 	ROUGHNESS = 1.0;
 }

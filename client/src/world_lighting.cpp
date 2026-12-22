@@ -21,6 +21,7 @@ namespace {
 const std::map<std::string, const char*> WaterSurfaces = {
     {"water_pool", "res://assets/terrain/pool.gdshader"},
     {"water_flow", "res://assets/terrain/flow.gdshader"},
+    {"water_dribble", "res://assets/terrain/dribble.gdshader"},
 };
 }  // namespace
 
