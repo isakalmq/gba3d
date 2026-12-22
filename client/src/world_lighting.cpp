@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <string>
 
 #include <godot_cpp/classes/base_material3d.hpp>
 #include <godot_cpp/classes/image.hpp>
@@ -13,6 +14,15 @@
 using namespace godot;
 
 namespace gba3d {
+
+namespace {
+/// Moving water in models, by the name of its material in the glb. Each shader says what it
+/// reads from the UVs.
+const std::map<std::string, const char*> WaterSurfaces = {
+    {"water_pool", "res://assets/terrain/pool.gdshader"},
+    {"water_flow", "res://assets/terrain/flow.gdshader"},
+};
+}  // namespace
 
 void WorldLighting::set_room(DirectionalLight3D* sun, Environment* env, bool indoors) const {
     // Outdoors, sky light fills in the shadows. Rooms have warmer bounce and
@@ -30,6 +40,19 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
     person = person || character;
     using M = BaseMaterial3D;
     Ref<M> base = source;
+    if (base.is_valid()) {
+        auto water = WaterSurfaces.find(std::string(String(base->get_name()).utf8().get_data()));
+        if (water != WaterSurfaces.end()) {
+            auto& slot = materials_[{mesh, source}];
+            if (slot.is_null()) {
+                Ref<ShaderMaterial> flowing;
+                flowing.instantiate();
+                flowing->set_shader(ResourceLoader::get_singleton()->load(water->second));
+                slot = flowing;
+            }
+            return slot;
+        }
+    }
     // Leave light sources, decals and custom shaders on their own rendering paths.
     if (base.is_null() || base->get_feature(M::FEATURE_EMISSION) || base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR) ||
         base->get_transparency() != M::TRANSPARENCY_DISABLED || base->get_shading_mode() != M::SHADING_MODE_PER_PIXEL ||

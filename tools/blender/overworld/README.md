@@ -24,7 +24,8 @@ poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 block
 oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
 petalburg_house.py both sizes of Petalburg house (--variant petalburg_house|petalburg_house_wide)
                                                              -> godot/assets/overworld/petalburg_house.glb, petalburg_house_wide.glb
-rustboro_building.py  Rustboro's seven brick buildings, Devon's headquarters and the fountain (all, or --variant NAME)
+rustboro_building.py  Rustboro's seven brick buildings and Devon's headquarters (all, or --variant NAME)
+rustboro_fountain.py  Rustboro's fountain: a stone pool, a bowl, and water the game animates
                                                              -> godot/assets/overworld/rustboro_*.glb, devon.glb
 cave_entrance.py  loose stones at cave entrances       -> godot/assets/overworld/cave_entrance.glb
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
@@ -142,7 +143,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | rustboro_house, _house_wide, _school, _flats | 3,536–5,726 | 2 | a palette of plain colours |
 | rustboro_cottage, _tower, _apartments | 2,750–6,026 | 2 | a palette of plain colours |
 | devon | 8,684 | 1 | a palette of plain colours |
-| rustboro_fountain | 2,300 | 3 | a palette of plain colours |
+| rustboro_fountain | 7,632 | 4 | a 256 px stone texture made in the script and its derived normal maps |
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
@@ -196,6 +197,12 @@ Tall buildings are modelled lower and deeper than the sprite's walls suggest (th
 apartments stop at 6.6 tiles): at full height their roofs would reach the game's camera. The brick
 and roofing marks are flat quads a hair off the surface, low in contrast, and all the plain colours
 share one palette texture, so a building is two draw surfaces.
+
+The fountain's wall is cut stones: upright on both sides, under a coping that slopes both ways
+from a ridge along its middle. Its water is ordinary geometry with two materials the client
+animates by name, `water_pool` (level water that something falls into) and `water_flow` (water in
+the air or running over an edge). Any model can use them if it lays its UVs out as
+`godot/assets/terrain/pool.gdshader` and `flow.gdshader` expect. Blender previews show them still.
 
 ## The ledge kit
 

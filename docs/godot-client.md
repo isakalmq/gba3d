@@ -473,6 +473,14 @@ the water without a seam. Both the terrain bevel and
 curvature shading use the visible water level to keep grassy banks flat. The bed
 still sits below the surface. Movement and encounters come from the game.
 
+### Water in models
+
+A model's materials named `water_pool` and `water_flow` (Rustboro's fountain) are drawn with
+`assets/terrain/pool.gdshader` and `flow.gdshader` instead of the paint shader
+(`WaterSurfaces` in `world_lighting.cpp`). The pool's ripples run out from the ring where water
+lands, with single drops around it; the flow moves streaks along the UVs, whose v is the time a
+drop takes to get there, so they speed up as they fall.
+
 ### Reflections
 
 Still water mirrors the people around it where the game draws reflections: on tiles whose

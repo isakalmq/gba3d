@@ -1,4 +1,4 @@
-"""Rustboro City's stone buildings: the brick blocks, Devon's headquarters and the fountain.
+"""Rustboro City's stone buildings: the brick blocks and Devon's headquarters.
 
     blender -b --factory-startup -P tools/blender/overworld/rustboro_building.py \
         [-- OUTDIR] [--variant NAME] [--blend FILE]
@@ -459,64 +459,8 @@ def crest(b, y, z):
     b.parts.append(kit.sphere("jewel", 0.13, (0, y - 0.09, z + 0.03), b.mat("white"), 14, 8))
 
 
-def fountain():
-    """The octagonal fountain (0x338-0x34a). Its origin is the middle of its 3x3 tiles."""
-    b = Builder()
-    water = kit.material("water", base="#7fbcc0", rough=0.15)
-    foam = kit.material("foam", base="#f2fbff", rough=0.4)
-
-    def ring(colour, r_out, r_in, z0, z1, bevel):
-        profile = [(r_in, z0), (r_out, z0), (r_out, z1), (r_in, z1), (r_in, z0)]
-        ob = kit.lathe("ring", profile, mat=b.mat(colour), segments=8)
-        # a flat side to the south, as on the sprite
-        ob.rotation_euler.z = math.pi / 8
-        kit.add_bevel(ob, bevel, 2)
-        b.parts.append(ob)
-
-    ring("slate_base", 1.46, 1.1, 0, 0.12, 0.02)
-    ring("slate_wall", 1.4, 1.12, 0.1, 0.46, 0.02)
-    ring("slate_roof", 1.48, 1.08, 0.44, 0.6, 0.04)
-    pool = kit.lathe("pool", [(0, 0.1), (1.14, 0.1), (1.14, 0.42), (0, 0.42)], mat=water, segments=8)
-    pool.rotation_euler.z = math.pi / 8
-    b.parts.append(pool)
-    bowl = [
-        (0, 0.1),
-        (0.24, 0.1),
-        (0.2, 0.5),
-        (0.3, 0.62),
-        (0.52, 0.74),
-        (0.55, 0.84),
-        (0.47, 0.86),
-        (0.4, 0.8),
-        (0, 0.78),
-    ]
-    b.parts.append(kit.lathe("bowl", bowl, mat=b.mat("slate_trim"), segments=20))
-    kit.smooth(b.parts[-1], 40)
-    b.parts.append(kit.cylinder("bowl water", 0.45, 0.03, (0, 0, 0.82), water, 20))
-    jet = [(0, 0.8), (0.19, 0.82), (0.1, 0.92), (0.06, 1.12), (0.09, 1.26), (0.07, 1.36), (0, 1.42)]
-    b.parts.append(kit.lathe("jet", jet, mat=foam, segments=12))
-    kit.smooth(b.parts[-1], 60)
-    # where the bowl's overflow meets the pool
-    b.parts.append(
-        kit.lathe("foam", [(0.5, 0.415), (0.62, 0.415), (0.6, 0.44), (0.52, 0.44), (0.5, 0.415)], mat=foam, segments=24)
-    )
-    for i in range(8):
-        a = (i + 0.5) * math.pi / 4
-        x, y = 0.56 * math.cos(a), 0.56 * math.sin(a)
-        b.parts.append(
-            kit.tube(
-                "fall",
-                [(x * 0.95, y * 0.95, 0.85), (x * 1.02, y * 1.02, 0.72), (x * 1.03, y * 1.03, 0.42)],
-                0.022,
-                foam,
-                6,
-            )
-        )
-    b.export("rustboro_fountain", *OUT)
-
-
 OUT = kit.cli(kit.OVERWORLD_OUT)
-MODELS = {name: (lambda n=name: build_block(n)) for name in BLOCKS} | {"devon": devon, "rustboro_fountain": fountain}
+MODELS = {name: (lambda n=name: build_block(n)) for name in BLOCKS} | {"devon": devon}
 
 
 def build_block(name):
