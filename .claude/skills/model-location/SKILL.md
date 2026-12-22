@@ -151,6 +151,8 @@ reference photo, if any). Don't trust the report.
   (SendMessage to the same agent, so it keeps its context). Say what is wrong and what to
   compare, for example "the pot is too tall and the leaves are too dark; the sprite has a
   short round pot and bright green leaves".
+- If the session can't message an agent that has finished, brief a new one instead: give it
+  the full brief, the paths of the piece's script and latest sheet, and the feedback.
 - Repeat until it looks right. Only then accept it. If an agent keeps missing after a few
   rounds, brief a fresh one from scratch with the lessons so far.
 - Don't fix the piece's script in the main loop to save time. Feedback goes to the agent.
