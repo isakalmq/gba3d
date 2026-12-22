@@ -28,6 +28,8 @@ holds each type's label and model:
   its value in either direction. A grey sea rock keeps its origin at the waterline
   while its height varies independently of its footprint. Connected kits must keep
   both jitter values at zero.
+- **`flat`** is for what lies on the ground (a puddle, a bed of soil): the ground round it
+  isn't shaded as at the foot of something that stands there.
 - **`ground: "free"`** lets the terrain shape the ground under it like rock (trees on a
   slope). **`ground: "water"`** draws its tiles as the water it stands in (the grey rocks in
   the sea, `sea_rock`, whose model brings its own foam), and **`ground: "shallow"`** as
@@ -65,6 +67,10 @@ still needs naming. A lone part of a known object (a fragment) is green too.
     the object;
   - `.`: any metatile.
 
+  `piece` names the mesh of the type's props to draw. The patches that come in any size use it:
+  a puddle's nine metatiles (`nw`, `n`, `ne`, `w`, `middle` ...) are each a pattern of one tile,
+  walkable or not, and their meshes meet at the tiles' edges.
+
   Ids below `0x200` are the primary tileset's and the rest are the secondary's. Name the
   tilesets a pattern is for in `primary` and `secondary`. `mirrored: true` draws the model
   mirrored, which is how May's house is drawn from Brendan's.
@@ -78,7 +84,8 @@ still needs naming. A lone part of a known object (a fragment) is green too.
 - **`tiles`**: objects of one tile, mapped as tileset → metatile id → type. A blocked tile
   with that metatile is one.
 - **`empty`**: tileset → metatile ids that draw only plain ground (open sea, grass, sand,
-  paving) with nothing standing on it. The game blocks some of them: the sea past a
+  paving) with nothing standing on it. A warp there (the way into Petalburg Woods is a door to
+  the game) gets no door either. The game blocks some of them: the sea past a
   route's edge, the border block around a map, water by a cliff. A blocked tile with an
   empty metatile is no object, so the 3D view draws just its ground and no crate. `seed`
   leaves them out. Add a metatile here when a crate stands on tiles that show nothing.

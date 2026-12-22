@@ -120,6 +120,39 @@ TEST_SUITE("rom") {
         CHECK(type_at("ROUTE111", {7, 137}) == "fence.mauville");                    // 0x291
     }
 
+    TEST_CASE("objects: Route 104 has its shop, cottage, notice board, puddles and beds, and no crates") {
+        auto objects = objects_on("ROUTE104");
+        using Doors = std::set<Pos>;
+        CHECK(doors(objects, "shop.flower", 2) == Doors{{5, 18}});      // PRETTY_PETAL_FLOWER_SHOP
+        CHECK(doors(objects, "cottage.briney", 2) == Doors{{17, 50}});  // MR_BRINEYS_HOUSE
+        auto piece = [&](Pos at) -> std::string {
+            for (const auto& o : objects)
+                if (o.covers(at.first, at.second)) return o.type + "#" + o.piece;
+            return "";
+        };
+        CHECK(piece({17, 23}) == "sign.wood#");  // TrainerTipsDoubleBattles
+        // the berry trees of map.json grow in the beds' blocked tiles
+        for (Pos at : {Pos{34, 6}, Pos{35, 6}, Pos{36, 6}, Pos{22, 41}, Pos{23, 41}, Pos{24, 41}, Pos{3, 22}})
+            CHECK(piece(at) == "soil_bed#n");
+        for (Pos at : {Pos{3, 23}, Pos{3, 24}, Pos{3, 25}}) CHECK(piece(at) == "soil_bed#middle");
+        // the puddle of two overlapping squares: 0x0c8 0x0ca over 0x0d8 0x0d1 0x0ca over 0x0d8 0x0da
+        CHECK(piece({28, 2}) == "puddle#nw");
+        CHECK(piece({29, 3}) == "puddle#middle");
+        CHECK(piece({30, 4}) == "puddle#se");
+        // the ways into Petalburg Woods are doors to the game, with only ground in them
+        for (Pos at : {Pos{10, 38}, Pos{11, 38}, Pos{32, 42}, Pos{33, 42}}) CHECK(piece(at) == "");
+        // the General tileset's inside corner of a ledge (0x06f) is the ledge finder's to draw
+        for (const auto& o : objects) {
+            if (o.x < 0 || o.y < 0 || o.x >= 40 || o.y >= 80 || Pos{o.x, o.y} == Pos{30, 55}) continue;
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            CHECK(o.type.find("unknown") == std::string::npos);
+        }
+        // Route 120's marsh has the same puddles in soggy grass, which the game calls puddle too
+        CHECK(type_at("ROUTE120", {10, 28}) == "puddle");  // 0x275
+        CHECK(type_at("ROUTE120", {11, 28}) == "");        // 0x291
+    }
+
     TEST_CASE("objects: evergreens on other ground are evergreens, other tilesets' own trees are not") {
         // the General tileset's one-tile tree (0x00e) redrawn over other ground:
         CHECK(type_at("ROUTE112", {0, 22}) == "evergreen");   // 0x211: red rock behind it

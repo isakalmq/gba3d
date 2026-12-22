@@ -33,6 +33,7 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
     if (turn != "none" && turn != "random")
         throw std::runtime_error("object type " + type + ": turn is none or random");
     out.random_turn = turn == "random";
+    out.flat = m.value("flat", false);
     out.connected = m.value("connected", false);
     if (out.connected && (out.props.empty() || out.random_turn || out.nudge || out.scale_jitter || out.height_jitter ||
                           out.scale != 1 || out.at_x != 0.5f || out.at_z != 0.5f))
@@ -111,6 +112,10 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         pat.primary = p.value("primary", "");
         pat.secondary = p.value("secondary", "");
         pat.mirrored = p.value("mirrored", false);
+        pat.piece = p.value("piece", "");
+        if (const auto& model = out.types_.at(pat.type).model;
+            !pat.piece.empty() && (!model || model->props.empty() || model->connected))
+            throw std::runtime_error("pattern " + pat.type + ": a piece is a mesh of the type's props");
         for (const auto& row : p.at("rows")) {
             std::stringstream in(row.get<std::string>());
             int w = 0;
@@ -228,7 +233,8 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
                 if (!match) continue;
                 // A connected kit needs one piece per cell, even where another
                 // pattern (e.g. a roof above a hedge) covers the same tiles.
-                if (!connected) out.push_back({p.type, bx - O, by - O, p.width, p.height, p.mirrored, false, p.type});
+                if (!connected)
+                    out.push_back({p.type, bx - O, by - O, p.width, p.height, p.mirrored, false, p.type, 0, p.piece});
                 for (int j = 0; j < p.height; j++)
                     for (int i = 0; i < p.width; i++) {
                         if (connected) out.push_back({p.type, bx + i - O, by + j - O, 1, 1, false, false, p.type});

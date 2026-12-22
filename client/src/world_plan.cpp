@@ -436,7 +436,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             if (!defined || t.is_water() || f.object || f.ledge ||
                 (terrain && t.surface != TerrainTile::Surface::Floor))
                 continue;
-            if (tiles.of_behavior(grid.behavior_at(x + grid.offset, y + grid.offset)) == TileClass::Door)
+            if (tiles.of_behavior(grid.behavior_at(x + grid.offset, y + grid.offset)) == TileClass::Door &&
+                !objects.plain_ground(grid, x + grid.offset, y + grid.offset))
                 at("door").push_back(translate(cx, h + 0.5f, cz + 0.4f));
             else if (!terrain && f.blocked) at("wall").push_back(translate(cx, h + 0.6f, cz));
             else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f)
@@ -572,7 +573,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
         float px = o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (wh(hx, hy, 1) - 0.5f) * m.nudge, pz = o.y + m.at_z;
         float turn = m.random_turn ? wh(hx, hy, 3) * Tau : 0.f;
         float scale = m.scale + (wh(hx, hy, 4) - 0.5f) * m.scale_jitter;
-        if (plan.shaded && deck == decks.end()) {   // nothing to shade under a bridge but water
+        if (plan.shaded && !m.flat && deck == decks.end()) {   // nothing to shade under a bridge but water
             if (m.scene.empty()) {
                 // Trunks and small props use their actual (jittered) anchor.
                 plan.shade.stamp(px, pz, 0, 0, scale * (type->ground == ObjectType::Ground::Free ? 1.15f : 0.5f));
@@ -621,7 +622,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                              Xform::place(px, deck->second.water, pz, yaw, 1.f));
                 }
             } else {
-                prop(m.props[pick], xf);
+                prop(o.piece.empty() ? m.props[pick] : m.props[pick] + "#" + o.piece, xf);
             }
         } else {
             plan.scenes.push_back({m.scene, xf});

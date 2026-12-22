@@ -9,6 +9,18 @@
    "label": "Small evergreen", "ground": "free",
    "model": {"props": ["overworld/evergreen"], "scale_jitter": 0.045, "turn": "random"}
   },
+  "puddle": {
+   "label": "Puddle",
+   "model": {"props": ["overworld/puddle"], "flat": true}
+  },
+  "soil_bed": {
+   "label": "Bed of soft soil",
+   "model": {"props": ["overworld/soil_bed"], "flat": true}
+  },
+  "sign.wood": {
+   "label": "Wooden notice board",
+   "model": {"props": ["overworld/wood_sign"]}
+  },
   "flowers": {
    "label": "Flower bed",
    "model": {"props": ["overworld/flowers"], "scale_jitter": 0.1, "turn": "random"}
@@ -129,6 +141,14 @@
   "fountain.rustboro": {
    "label": "Rustboro's fountain",
    "model": {"scene": "overworld/rustboro_fountain", "at": [1.5, 1.5]}
+  },
+  "shop.flower": {
+   "label": "Pretty Petal flower shop",
+   "model": {"scene": "overworld/flower_shop", "at": [3.0, 2.5]}
+  },
+  "cottage.briney": {
+   "label": "Mr. Briney's cottage",
+   "model": {"scene": "overworld/briney_cottage", "at": [2.5, 2.5]}
   },
   "gym": {
    "label": "Gym",
