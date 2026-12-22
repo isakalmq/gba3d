@@ -249,16 +249,16 @@ with its own material:
   ground and runs into it without a line: from the game's camera the lip looks like the edge
   of higher ground. The slope reaches into the tile behind the ledge, but not to its centre,
   where a person stands;
-- the rock: a nearly flat slope about half a tile wide, as wide as the GBA's, that lies in the
+- the rock: a straight, sloping face about half a tile wide, as wide as the GBA's, that lies in the
   grass rather than on it: the grass hangs over its lip and grows into its foot in uneven waves
   (`lumps`). Its rocks stand side by side, each running the whole way from the lip to the foot as
   in the sprites, and are mostly paint, with hardly any relief. `ROCKS` lists a tile's three,
   uneven on purpose: evenly spaced ones look like a rope. `boulder` says which rock a point is
   on, for the mesh and for the texture the script paints (`rock_texture`), which is darkest
-  under the hanging grass and lighter towards the foot. Dark along both edges, it would look
-  like a tube. `ROCK_SHADES` are the sprite's mauve browns, set to come out close to the
+  in the thin shade under the hanging grass. The face is straight with a hint of a bulge:
+  curved in it looks like a ditch, and rounded off at the top like a tube. `ROCK_SHADES` are the sprite's mauve browns, set to come out close to the
   sprite under the game's light;
-- the faint shadow on the ground at the foot of the face: black, fading out through its alpha.
+- the soft shadow on the ground at the foot of the face: black, fading out through its alpha.
   It is alpha blended, so it darkens whatever ground it lies on, and where two pieces'
   shadows overlap around a corner they darken together instead of fighting over which is
   in front.
@@ -275,7 +275,7 @@ outer one) they stop at a mitre instead. At the ends of a ledge (`ramp`) the ste
 down into the ground over a third of a tile: the rock's height, its reach towards the drop and
 its shadow shrink together, rounded off near the tile's edge.
 
-The face is `HEIGHT` (0.17) tall; WorldView3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
+The face is `HEIGHT` (0.5) tall, half a step of the terrain, whose cliffs rise a tile a row; WorldView3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
 clears it. `godot/assets/overworld/ledges.glb.import` turns off Godot's automatic LODs for
 it: simplifying the thin shadow strip punches holes in it.
 
