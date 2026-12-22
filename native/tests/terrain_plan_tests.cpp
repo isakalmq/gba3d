@@ -174,7 +174,7 @@ TEST_SUITE("data") {
     TEST_CASE("a boulder stands on the floors along its sides when they agree") {
         auto height = [](const std::vector<std::string>& heights) {
             auto m = map_of({"....", ".BB.", ".BB.", "...."}, heights);
-            m.boulders = {{1, 1, 2, 2}};
+            m.boulders.push_back({1, 1, 2, 2});
             auto p = classify_terrain(m);
             CHECK(p.tiles[5].rock_edges == (RockEdgeN | RockEdgeW));
             CHECK(p.tiles[10].rock_edges == (RockEdgeS | RockEdgeE));
