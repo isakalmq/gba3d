@@ -27,6 +27,7 @@ bool shallow(const TerrainFacts& f) {
 class Classifier {
 public:
     explicit Classifier(const TerrainMap& map) : map_(map) {
+        carry_cliffs();
         plan_.tiles.resize(map.tiles.size());
         plan_.shore.resize(map.tiles.size());
     }
@@ -44,7 +45,7 @@ public:
     }
 
 private:
-    const TerrainMap& map_;
+    TerrainMap map_;  // its own copy: carry_cliffs() fills in what bridges hide
     TerrainPlan plan_;
 
     template <class F>
@@ -58,6 +59,45 @@ private:
     const TerrainTile& at(int x, int y) const {
         static const TerrainTile none;
         return inside(x, y) ? plan_.tiles[index(x, y)] : none;
+    }
+
+    // -- what a bridge hides --
+
+    static bool wall(const TerrainFacts& f) {
+        return f.coast && f.blocked && !modelled(f) && f.role == SurfaceRole::Face;
+    }
+
+    /// A dock's planks cover the edge of the land it starts from, so the game says nothing of
+    /// the cliff there. Where a coastal wall meets a bridge and carries on at its far side,
+    /// facing the same way, it runs on underneath. Walls facing each other are the two banks
+    /// the bridge crosses between, with water below.
+    void carry_cliffs() {
+        std::vector<std::pair<size_t, TerrainFacts>> carried;
+        each([&](int x, int y) {
+            if (!map_.at(x, y).under_bridge) return;
+            for (auto [dx, dy] : {std::pair{0, 1}, {1, 0}}) {
+                auto end = [&](int step) {
+                    int n = step;
+                    while (map_.at(x + n * dx, y + n * dy).under_bridge) n += step;
+                    return std::pair{x + n * dx, y + n * dy};
+                };
+                const auto [ax, ay] = end(-1);
+                const auto [bx, by] = end(1);
+                const auto &a = map_.at(ax, ay), &b = map_.at(bx, by);
+                if (!wall(a) || !wall(b) || a.height != b.height || a.coast != b.coast) continue;
+                auto rises = [&](int side) {
+                    return map_.at(ax + side * dy, ay + side * dx).height > a.height &&
+                           map_.at(bx + side * dy, by + side * dx).height > b.height;
+                };
+                if (!rises(1) && !rises(-1)) continue;
+                TerrainFacts under = a;
+                under.coast_wet = false;
+                std::fill(std::begin(under.ground), std::end(under.ground), -1);
+                carried.emplace_back(index(x, y), under);
+                return;
+            }
+        });
+        for (const auto& [i, under] : carried) map_.tiles[i] = under;
     }
 
     // -- a tile by itself --

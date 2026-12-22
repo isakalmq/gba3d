@@ -38,7 +38,8 @@ struct ObjectModel {
     /// across the longer run of the kit through the tile (a bridge's planks, modelled for a run
     /// east to west), and picked by the tile's edges where the kit stops: `across` alone, or
     /// `across_<edges>` with those of n, e, s, w (as modelled, before the turn) in that order.
-    /// Empty: the six pieces.
+    /// A pattern's `piece` picks a variant of it, `across_<piece>_<edges>` (the half tile of
+    /// planks at a dock's tip). Empty: the six pieces.
     std::string across;
     /// With `across`, on a bridge: the same tile's mesh (`waterline_<edges>`) laid at the
     /// surface of the water under it (where its posts meet the water). Empty: none.
