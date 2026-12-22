@@ -24,6 +24,8 @@ poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 block
 oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
 petalburg_house.py both sizes of Petalburg house (--variant petalburg_house|petalburg_house_wide)
                                                              -> godot/assets/overworld/petalburg_house.glb, petalburg_house_wide.glb
+rustboro_building.py  Rustboro's seven brick buildings, Devon's headquarters and the fountain (all, or --variant NAME)
+                                                             -> godot/assets/overworld/rustboro_*.glb, devon.glb
 cave_entrance.py  loose stones at cave entrances       -> godot/assets/overworld/cave_entrance.glb
 ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
 stairs.py     a tile of the stone stairs cut into cliffs (0x0AF, 0x0CF) -> godot/assets/overworld/stairs.glb
@@ -108,6 +110,8 @@ buildings. Room files can stage an outdoor preview.
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
 | `pokemon_center`, `poke_mart`, `oldale_house`, `petalburg_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
 | `petalburg_house_wide` | Wally’s 5×4 block, with the door in the third column | the middle of the 5×3 building rows |
+| `rustboro_*`, `devon` | each its own block in Rustboro, 5x5 to 10x9; the top row is roof | the middle of the width, 1.5 tiles north of the block's south edge |
+| `rustboro_fountain` | its 3x3 block in Rustboro | the block's middle |
 | `cave_entrance` | loose stones in rock and ash finishes. The terrain mesh forms the entire passage. Single-cell patterns select the cave artwork because shops also use non-animated doors | the warp tile’s centre at floor level |
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 | `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
@@ -135,6 +139,10 @@ another, so only the chimney carries the UVs its cement texture needs.
 | sea_rock | at most 1,200 | 5 | a 4x64 px fade for the darker water round it (alpha blended, like the ledges' shadow) |
 | petalburg_house | 11,088 | 12 | none |
 | petalburg_house_wide | 13,332 | 12 | none |
+| rustboro_house, _house_wide, _school, _flats | 3,536–5,726 | 2 | a palette of plain colours |
+| rustboro_cottage, _tower, _apartments | 2,750–6,026 | 2 | a palette of plain colours |
+| devon | 8,684 | 1 | a palette of plain colours |
+| rustboro_fountain | 2,300 | 3 | a palette of plain colours |
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
@@ -177,6 +185,17 @@ roof does. Each roof is one colour and material: the sprite's lighter tops and d
 are light, left to the renderer. Its corrugation is grooves pressed in every 4 sprite pixels,
 front to back, the same on both buildings and on the Center's vault, and the line round the
 band is one more groove; the Poké Ball is a disc on the band with the ball painted on.
+
+## Rustboro City
+
+Rustboro's nine buildings are seven brick blocks (`BLOCKS` in `rustboro_building.py`, one of
+them used twice) and Devon's headquarters. The blocks are one kit in two finishes, sand with a
+flat roof behind a parapet and slate with a low pantiled roof, and a block is a row of
+numbers: its size, its door's column and its windows. A town with similar buildings can add rows.
+Tall buildings are modelled lower and deeper than the sprite's walls suggest (the
+apartments stop at 6.6 tiles): at full height their roofs would reach the game's camera. The brick
+and roofing marks are flat quads a hair off the surface, low in contrast, and all the plain colours
+share one palette texture, so a building is two draw surfaces.
 
 ## The ledge kit
 

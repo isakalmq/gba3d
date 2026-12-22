@@ -97,6 +97,13 @@ still needs naming. A lone part of a known object (a fragment) is green too.
   variant such as `pokemon_center.rustboro`. Until it has a model it is a crate, like any other
   type.
 
+## Trees on other ground
+
+Tilesets redraw the General tileset's one-tile tree (`0x00e`) over their own ground: red
+earth, water, a fence. Those are `evergreen` too. Map one only when the tree's own pixels are the
+same and just what's behind or under it differs. A tree of another shape or colour (Mossdeep's,
+Dewford's, the ash-covered ones) needs its own model and stays unnamed until it has one.
+
 ## Trees behind hedges
 
 A tree stands on a left and right trunk pair. In staggered rows the General
