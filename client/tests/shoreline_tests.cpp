@@ -54,7 +54,7 @@ TEST_CASE("water continues across surfable behaviour changes and undefined buffe
 TEST_CASE("a rock with sand on its west side keeps the east side steep") {
     auto grid = drawn({"..#..", "..#..", "..#.."});
     std::vector<Shoreline::Cell> surfaces(15);
-    for (int y = 0; y < 3; ++y) surfaces[5 * y + 2] = {Shoreline::rock_bank(0b0101)};
+    for (int y = 0; y < 3; ++y) surfaces[5 * y + 2] = {emerald::rock_bank(0b0101)};
     Shoreline shore(grid, {1}, surfaces);
     CHECK(distance(shore, 1.875f, 1.5f) < 0);
     CHECK(distance(shore, 3.125f, 1.5f) > 0);

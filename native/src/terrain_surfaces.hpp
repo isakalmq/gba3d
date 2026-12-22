@@ -17,6 +17,7 @@ class TerrainSurfaces {
         int source = -1;
         unsigned edges = 0;
     };
+    using Surface = TerrainTile::Surface;
     const TerrainInput& in_;
     std::vector<Cell> cells_;
     static constexpr int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
@@ -32,8 +33,8 @@ public:
                 const auto& t = in.at(x, y);
                 if (!supports(t)) continue;
                 auto& cell = cells_[k];
-                cell.wall = cliff_face(t) || t.coastal_base || t.sea_level || t.land_boulder ||
-                            (t.kind == TerrainTile::Kind::Free && rises(x, y));
+                cell.wall = cliff_face(t) || t.waterline() || t.surface == Surface::Bank ||
+                            t.surface == Surface::Boulder || (t.shaped() && rises(x, y));
                 if (cell.wall) {
                     cell.source = k;
                     queue.push_back(k);
@@ -45,13 +46,11 @@ public:
         for (int y = 0; y < in.height; ++y)
             for (int x = 0; x < in.width; ++x) {
                 const auto& t = in.at(x, y);
-                if (wall(x, y) || t.fixed_outline || t.sea_level || t.land_boulder ||
-                    t.kind == TerrainTile::Kind::Water || t.kind == TerrainTile::Kind::None || !supports(t))
-                    continue;
+                if (wall(x, y) || t.pinned || t.is_water() || t.surface == Surface::None || !supports(t)) continue;
                 for (int e = 0; e < 4; ++e) {
                     int i = x + dx[e], j = y + dy[e];
                     const auto& n = in.at(i, j);
-                    if (n.kind != TerrainTile::Kind::None && n.height < t.height && !n.fixed_outline && !wall(i, j))
+                    if (n.surface != Surface::None && n.height < t.height && !n.pinned && !wall(i, j))
                         cells_[index(x, y)].edges |= 1u << e;
                 }
             }
@@ -63,7 +62,7 @@ public:
             for (int e = 0; e < 4; ++e) {
                 int i = x + dx[e], j = y + dy[e];
                 const auto& n = in.at(i, j);
-                if (n.kind == TerrainTile::Kind::None || !rim(i, j)) continue;
+                if (n.surface == Surface::None || !rim(i, j)) continue;
                 int next = index(i, j);
                 if (cells_[next].source >= 0) continue;
                 const auto& t = in.at(x, y);
@@ -81,8 +80,8 @@ public:
                 for (int j = std::max(0, y - 1); j <= std::min(in.height - 1, y + 1); ++j)
                     for (int i = std::max(0, x - 1); i <= std::min(in.width - 1, x + 1); ++i) {
                         const auto& t = in.at(i, j);
-                        if (t.kind != TerrainTile::Kind::Flat || t.height != in.at(x, y).height || t.fixed_outline ||
-                            t.sea_level || !supports(t) || rim(i, j))
+                        if (t.surface != Surface::Floor || t.height != in.at(x, y).height || t.pinned || !supports(t) ||
+                            rim(i, j))
                             continue;
                         // A neighbour on the far side of the tile cannot
                         // touch either end of this edge.

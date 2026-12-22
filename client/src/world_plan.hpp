@@ -18,6 +18,7 @@
 #include "map_grid.hpp"
 #include "shoreline.hpp"
 #include "terrain.hpp"
+#include "terrain_plan.hpp"
 
 namespace gba3d {
 
@@ -36,8 +37,7 @@ struct Xform {
     bool operator==(const Xform&) const = default;
 };
 
-/// World units per half-step of solved height: a cliff is a tile tall.
-constexpr float HalfStep = 0.5f;
+using emerald::HalfStep;
 /// Tiles of border drawn past the map buffer on every side.
 constexpr int BorderMargin = 6;
 

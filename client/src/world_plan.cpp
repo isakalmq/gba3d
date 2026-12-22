@@ -320,20 +320,14 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     // with solved heights the ground is one terrain mesh (terrain.hpp) instead of boxes
     const bool terrain = plan.ground.solved();
     plan.terrain = terrain;
-    using Surface = Shoreline::Surface;
-    std::vector<Shoreline::Cell> surfaces(static_cast<size_t>(grid.width) * grid.height);
     TerrainInput& tin = plan.terrain_input;
     if (terrain) {
         tin.x0 = x0, tin.y0 = y0, tin.width = x1 - x0, tin.height = y1 - y0;
-        tin.tiles.resize(static_cast<size_t>(tin.width) * tin.height);
         tin.styles = &heights.styles;
         tin.origin[0] = static_cast<float>(origin.x);
         tin.origin[1] = origin.height;
         tin.origin[2] = static_cast<float>(origin.y);
     }
-    auto terrain_tile = [&](int x, int y) -> TerrainTile& {
-        return tin.tiles[static_cast<size_t>(y - y0) * tin.width + (x - x0)];
-    };
     auto grass_tuft = [&](int x, int y, float cx, float h, float cz) {
         float px = cx + (wh(x, y, 8) - 0.5f) * 0.6f, pz = cz + (wh(x, y, 9) - 0.5f) * 0.6f;
         prop(GrassTuft, Xform::place(px, h, pz, wh(x, y, 11) * Tau, 1.4f));
@@ -351,233 +345,104 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                              return a.second < b.second;
                          })->first;
     }
+    // what the grid, the objects and the heights say of every tile, for the bridge to decide
+    // what its surface is (terrain_plan.hpp)
+    auto facts_of = [&](int x, int y) {
+        using Source = TerrainFacts::Source;
+        const int bx = x + grid.offset, by = y + grid.offset;
+        const auto it = object_on.find({x, y});
+        const ObjectType* object = it == object_on.end() ? nullptr : objects.type(it->second->type);
+        TerrainFacts f;
+        f.height = ground_of(x, y);
+        for (int q = 0; q < 4; ++q)
+            f.ground[q] = heights.ground_class_at(heights_map, 2 * x + q % 2, 2 * y + q / 2).value_or(-1);
+        if (!defined_at(x, y)) {
+            // outside the buffer the game draws the border block: the open sea past a
+            // route's edge is water; border trees get ground to stand on
+            f.water = !object && d.surfable.contains(grid.drawn_behavior(bx, by));
+            f.top = BorderGround;
+            if (f.water) f.height = border_sea;
+            if (f.water || object) f.source = Source::Border;
+            return f;
+        }
+        const int beh = grid.behavior_at(bx, by);
+        const TileClass cls = tiles.of_behavior(beh);
+        const bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
+        f.source = Source::Map;
+        f.style = heights.style_at(heights_map, x, y).value_or(0);
+        f.top = heights.ground_at(heights_map, x, y).value_or(inside ? Ground : BorderGround);
+        f.blocked = grid.collision(bx, by) != 0;
+        f.water = d.surfable.contains(beh);
+        f.shallow = cls == TileClass::Shallow;
+        f.waterfall = cls == TileClass::Waterfall;
+        if (object) f.object = object->ground;
+        f.raised = object && object->stand_height != 0;
+        f.ledge = ledges.contains({x, y});
+        if (auto deck = decks.find({x, y}); deck != decks.end()) f.under_bridge = deck->second.water;
+        if (auto coast = heights.coastal_at(heights_map, x, y)) {
+            f.coast = coast->base * HalfStep;
+            f.coast_wet = coast->wet;
+        }
+        if (int rock = heights.rock_at(heights_map, x, y); rock & emerald::RockInSea) {
+            f.sea_rock = heights.rock_water_at(heights_map, x, y).value_or(0) * HalfStep;
+            f.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
+        }
+        f.role = heights.surface_at(heights_map, x, y);
+        return f;
+    };
+    TerrainMap facts;
+    facts.width = x1 - x0, facts.height = y1 - y0;
+    facts.tiles.reserve(static_cast<size_t>(facts.width) * facts.height);
+    for (int y = y0; y < y1; y++)
+        for (int x = x0; x < x1; x++) facts.tiles.push_back(facts_of(x, y));
+    for (const auto& o : placed)
+        if (const auto* type = objects.type(o.type); type && type->ground == ObjectType::Ground::Boulder)
+            facts.boulders.push_back({o.x - x0, o.y - y0, o.width, o.height});
+    if (terrain) facts.ground_classes = heights.ground_classes, facts.ground_looks = game.ground_looks;
+    TerrainPlan ground = classify_terrain(facts);
+    auto window = [&](int x, int y) { return static_cast<size_t>(y - y0) * facts.width + (x - x0); };
+
+    using Surface = ShoreSurface;
+    std::vector<ShoreCell> surfaces;
+    surfaces.reserve(static_cast<size_t>(grid.width) * grid.height);
+    for (int y = -grid.offset; y < grid.height - grid.offset; y++)
+        for (int x = -grid.offset; x < grid.width - grid.offset; x++) {
+            auto& cell = surfaces.emplace_back(ground.shore[window(x, y)]);
+            // without solved heights the ground is boxes, with nothing steep at the water
+            if (!terrain && cell.surface != Surface::Water) cell.surface = Surface::Default;
+        }
+
     for (int y = y0; y < y1; y++)
         for (int x = x0; x < x1; x++) {
-            bool defined = defined_at(x, y);
-            auto it = object_on.find({x, y});
-            const ObjectInstance* instance = it == object_on.end() ? nullptr : it->second;
-            const ObjectType* object = instance ? objects.type(instance->type) : nullptr;
-            const bool boulder = object && object->ground == ObjectType::Ground::Boulder;
-            if (!defined) {
-                // outside the buffer the game draws the border block: the open sea past a
-                // route's edge is water; border trees get ground to stand on
-                if (!object && d.surfable.contains(grid.drawn_behavior(x + grid.offset, y + grid.offset))) {
-                    if (terrain) terrain_tile(x, y) = {TerrainTile::Kind::Water, border_sea, 0, BorderGround};
-                    at("water").push_back(translate(x + 0.5f, border_sea - 0.05f, y + 0.5f));
-                } else if (object && terrain)
-                    terrain_tile(x, y) = {TerrainTile::Kind::Flat, ground_of(x, y), 0, BorderGround};
-                else if (object) at("floor_dark").push_back(translate(x + 0.5f, ground_of(x, y) - 0.1f, y + 0.5f));
+            const TerrainFacts& f = facts.at(x - x0, y - y0);
+            const TerrainTile& t = ground.tiles[window(x, y)];
+            if (f.source == TerrainFacts::Source::Absent) continue;
+            const float cx = x + 0.5f, cz = y + 0.5f, h = t.height;
+            const bool inside = x >= 0 && y >= 0 && x < mw && y < mh, defined = f.source == TerrainFacts::Source::Map;
+            if (auto level = water_plane(t)) at("water").push_back(translate(cx, *level - 0.05f, cz));
+            if (!terrain) {
+                // a cliff box down to the lowest neighbour: solved heights step up by whole tiles
+                float low = h;
+                for (Dir dir : Dirs) {
+                    auto [dx, dy] = dir_vec(dir);
+                    if (defined && defined_at(x + dx, y + dy)) low = std::min(low, ground_of(x + dx, y + dy));
+                }
+                if (h - low > 0.01f)
+                    at("cliff").push_back(translate(cx, (h + low) / 2 - 0.2f, cz).scaled(1, h - low, 1));
+                if (!t.is_water())
+                    at(inside && defined ? "floor" : "floor_dark").push_back(translate(cx, h - 0.1f, cz));
+            }
+            // water, and what is dressed below, or shaped by the terrain
+            if (!defined || t.is_water() || f.object || f.ledge ||
+                (terrain && t.surface != TerrainTile::Surface::Floor))
                 continue;
-            }
-            auto& cell = surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset];
-            Surface& surface = cell.surface;
-            // a rock in the sea, or a bridge: drawn as the water under it (a bridge over water
-            // the game has there keeps that water's look)
-            const auto deck = decks.find({x, y});
-            const bool watered = (object && object->ground == ObjectType::Ground::Water) || deck != decks.end();
-            bool inside = x >= 0 && y >= 0 && x < mw && y < mh;
-            int beh = grid.behavior_at(x + grid.offset, y + grid.offset);
-            if (watered && (deck == decks.end() || !d.surfable.contains(beh))) surface = Surface::Water;
-            const TileClass cls = tiles.of_behavior(beh);
-            float h = deck != decks.end() ? deck->second.water : ground_of(x, y);
-            float cx = x + 0.5f, cz = y + 0.5f;
-            bool blocked = grid.collision(x + grid.offset, y + grid.offset) != 0;
-            // objects and ledges are dressed below, in place of a box
-            bool modelled = object || ledges.contains({x, y});
-            // Water the player wades through is drawn as water, one surface with the sea
-            // beside it; the Shoreline keeps it shallow. What stands in it (a crate, a
-            // rock) stands in the water too, not on an island of its own. An object on
-            // shallow ground (a rock drawn into the shallows) is shallow water under it.
-            const bool shallow = (object && object->ground == ObjectType::Ground::Shallow) ||
-                                 (cls == TileClass::Shallow && !ledges.contains({x, y}) &&
-                                  !(object && object->ground == ObjectType::Ground::Free));
-            cell.shallow = shallow;
-            if (shallow) surface = Surface::Water;
-            if (terrain) {
-                // blocked ground (rock, a waterfall) and what stands on free ground (trees) is
-                // the terrain's to shape; where people stand, objects and ledges stay level
-                using K = TerrainTile::Kind;
-                TerrainTile& t = terrain_tile(x, y);
-                t.style = heights.style_at(heights_map, x, y).value_or(0);
-                int rock = modelled ? 0 : heights.rock_at(heights_map, x, y);
-                auto coast = blocked && !modelled && !watered ? heights.coastal_at(heights_map, x, y) : std::nullopt;
-                if (boulder) {
-                    t.kind = K::Free;
-                    t.land_boulder = true;
-                    t.rock_edges =
-                        (x == instance->x ? RockEdgeW : RockEdgeE) | (y == instance->y ? RockEdgeN : RockEdgeS);
-                } else if (coast) {
-                    t.kind = K::Free;
-                    t.coastal_base = coast->base * HalfStep;
-                    t.over_water = coast->wet;
-                    if (coast->wet) {
-                        surface = Surface::Outcrop;
-                        at("water").push_back(translate(cx, *t.coastal_base - 0.05f, cz));
-                    }
-                } else if (rock & emerald::RockInSea) {
-                    surface = Surface::Outcrop;
-                    t.role = heights.surface_at(heights_map, x, y);
-                    t.kind = blocked ? K::Free : K::Flat;
-                    t.rock_shelf = t.role == SurfaceRole::Ground;
-                    t.sea_level = heights.rock_water_at(heights_map, x, y).value_or(0) * HalfStep;
-                    t.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
-                    if (blocked) at("water").push_back(translate(cx, *t.sea_level - 0.05f, cz));
-                } else if (object && object->ground == ObjectType::Ground::Recess) {
-                    t.kind = K::Free;
-                    t.recess = true;
-                } else if (shallow || d.surfable.contains(beh) || watered) {
-                    t.kind = K::Water;
-                } else if (cls == TileClass::Waterfall || (blocked && !modelled) ||
-                           (object && object->ground == ObjectType::Ground::Free)) {
-                    t.kind = K::Free;
-                } else {
-                    t.kind = K::Flat;
-                }
-                // Only geometry that replaces ground pins the outline.
-                // Props occupy the terrain without claiming its material.
-                t.fixed_outline = ledges.contains({x, y}) || t.recess || (object && object->stand_height != 0);
-                if (!t.fixed_outline && !t.sea_level && !t.land_boulder) {
-                    auto role = heights.surface_at(heights_map, x, y);
-                    if (t.kind == K::Free || (t.kind == K::Flat && role == SurfaceRole::Lip)) t.role = role;
-                }
-                t.height = h;
-                t.top = heights.ground_at(heights_map, x, y).value_or(inside ? Ground : BorderGround);
-                if (t.kind == K::Water) {
-                    at("water").push_back(translate(cx, h - 0.05f, cz));
-                    continue;
-                }
-                // The exported low side records the actual shoreline artwork. A
-                // plateau behind a cliff says nothing about the bank at its foot.
-                if (surface == Surface::Default) {
-                    bool wet = !heights.ground_classes.empty();
-                    uint8_t sand = 0;
-                    for (int q = 0; q < 4 && (wet || coast); q++) {
-                        auto c = heights.ground_class_at(heights_map, 2 * x + q % 2, 2 * y + q / 2);
-                        if (!c || *c < 0) {
-                            wet = false;
-                            continue;
-                        }
-                        auto ground_index = static_cast<size_t>(*c);
-                        wet = wet && heights.ground_classes[ground_index].fill_last;
-                        if (coast && game.ground_looks[ground_index].sand > 0) sand |= 1 << q;
-                    }
-                    if (coast) {
-                        surface = Shoreline::rock_bank(sand);
-                        t.beach = sand;
-                        // The bent foot can retreat inside the tile. Continue the beach
-                        // plane underneath so the sand reaches the actual wall.
-                        if (sand) at("water").push_back(translate(cx, *t.coastal_base - 0.05f, cz));
-                        t.stone_to_base = !sand;
-                    } else if (wet) surface = Surface::Edge;
-                }
-                // A blocked beach can use the cliff style too. Require a real
-                // drop across the face before narrowing its shallow water.
-                if (!modelled && t.kind == K::Free && !t.sea_level && !coast) {
-                    for (auto [dx, dy] : {std::pair{0, 1}, {0, -1}, {1, 0}, {-1, 0}}) {
-                        if (!defined_at(x + dx, y + dy) || !defined_at(x - dx, y - dy)) continue;
-                        if (!d.surfable.contains(grid.behavior_at(x + dx + grid.offset, y + dy + grid.offset)))
-                            continue;
-                        if (std::max(h, ground_of(x - dx, y - dy)) >= ground_of(x + dx, y + dy) + HalfStep)
-                            surface = Surface::Cliff;
-                    }
-                    // Rock rising from the water's level toward higher ground (the foot of a
-                    // mound, a corner) keeps its bank at the tile edge too: it isn't a beach.
-                    if (blocked && surface == Surface::Default)
-                        for (int dy = -1; dy <= 1; dy++)
-                            for (int dx = -1; dx <= 1; dx++)
-                                if (defined_at(x + dx, y + dy) && ground_of(x + dx, y + dy) >= h + HalfStep)
-                                    surface = Surface::Cliff;
-                }
-                if (modelled || t.kind == K::Free || t.sea_level) continue; // dressed below, or terrain
-                if (cls == TileClass::Door) at("door").push_back(translate(cx, h + 0.5f, cz + 0.4f));
-                else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f) grass_tuft(x, y, cx, h, cz);
-                continue;
-            }
-            // a cliff box down to the lowest neighbour: solved heights step up by whole tiles
-            float low = h;
-            for (Dir dir : Dirs) {
-                auto [dx, dy] = dir_vec(dir);
-                if (defined_at(x + dx, y + dy)) low = std::min(low, ground_of(x + dx, y + dy));
-            }
-            if (h - low > 0.01f) at("cliff").push_back(translate(cx, (h + low) / 2 - 0.2f, cz).scaled(1, h - low, 1));
-            if (shallow || d.surfable.contains(beh) || watered) {
-                at("water").push_back(translate(cx, h - 0.05f, cz));
-                continue; // a rock standing in it is dressed below
-            }
-            at(inside ? "floor" : "floor_dark").push_back(translate(cx, h - 0.1f, cz));
-            if (modelled) continue; // dressed below
-            if (cls == TileClass::Door) at("door").push_back(translate(cx, h + 0.5f, cz + 0.4f));
-            else if (blocked) at("wall").push_back(translate(cx, h + 0.6f, cz));
+            if (tiles.of_behavior(grid.behavior_at(x + grid.offset, y + grid.offset)) == TileClass::Door)
+                at("door").push_back(translate(cx, h + 0.5f, cz + 0.4f));
+            else if (!terrain && f.blocked) at("wall").push_back(translate(cx, h + 0.6f, cz));
             else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f)
                 grass_tuft(x, y, cx, h, cz); // a little greenery
         }
-
-    // A peak is drawn on its supporting floor. Height roles can place the
-    // blocked footprint inside a wall. Use the edge-sharing floors when
-    // they agree, keeping the solved height if two shelves meet here.
-    if (terrain) {
-        for (const auto& o : placed) {
-            const auto* type = objects.type(o.type);
-            if (!type || type->ground != ObjectType::Ground::Boulder) continue;
-            std::optional<float> low, high;
-            for (int j = -1; j <= o.height; ++j)
-                for (int i = -1; i <= o.width; ++i) {
-                    if ((i < 0 || i == o.width) && (j < 0 || j == o.height)) continue;
-                    const auto& t = tin.at(o.x + i - x0, o.y + j - y0);
-                    if (t.kind != TerrainTile::Kind::Flat || t.fixed_outline) continue;
-                    low = std::min(low.value_or(t.height), t.height);
-                    high = std::max(high.value_or(t.height), t.height);
-                }
-            if (!low || low != high) continue;
-            for (int j = 0; j < o.height; ++j)
-                for (int i = 0; i < o.width; ++i)
-                    if (tin.at(o.x + i - x0, o.y + j - y0).land_boulder) terrain_tile(o.x + i, o.y + j).height = *low;
-        }
-    }
-
-    // A bare foot can meet open water or the water beneath a separate
-    // outcrop. Only use mapped neighbours so wetness cannot spread along
-    // the wall across a dry beach as we traverse the grid.
-    if (terrain) {
-        for (int y = -grid.offset; y < grid.height - grid.offset; ++y)
-            for (int x = -grid.offset; x < grid.width - grid.offset; ++x) {
-                auto& t = terrain_tile(x, y);
-                if (t.height != t.coastal_base || !(t.over_water || t.stone_to_base)) continue;
-                if (t.over_water) {
-                    t.sea_level = t.coastal_base;
-                    continue;
-                }
-                auto wet = [&](int dx, int dy) {
-                    const auto& n = terrain_tile(x + dx, y + dy);
-                    return (n.kind == TerrainTile::Kind::Water && n.height == t.height) ||
-                           (!n.coastal_base && n.sea_level == t.height);
-                };
-                if (!(wet(1, 0) || wet(-1, 0) || wet(0, 1) || wet(0, -1))) continue;
-                t.sea_level = t.coastal_base;
-                surfaces[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset].surface =
-                    Surface::Outcrop;
-                at("water").push_back(translate(x + 0.5f, t.height - 0.05f, y + 0.5f));
-            }
-
-        // Two perpendicular banks can share a raised corner diagonally
-        // opposite a water tile. Continue their shoulder into that corner.
-        for (int y = -grid.offset; y < grid.height - grid.offset; ++y)
-            for (int x = -grid.offset; x < grid.width - grid.offset; ++x) {
-                auto& t = terrain_tile(x, y);
-                if (t.kind != TerrainTile::Kind::Water || grid.collision(x + grid.offset, y + grid.offset)) continue;
-                for (auto [dx, dy] : {std::pair{1, 1}, {1, -1}, {-1, 1}, {-1, -1}}) {
-                    const auto& a = terrain_tile(x + dx, y);
-                    const auto& b = terrain_tile(x, y + dy);
-                    const auto& land = terrain_tile(x + dx, y + dy);
-                    if (a.coastal_base && b.coastal_base && a.sea_level == t.height && b.sea_level == t.height &&
-                        a.style == b.style && land.kind == TerrainTile::Kind::Flat && land.height > t.height) {
-                        t.sea_level = t.height;
-                        t.style = a.style;
-                        break;
-                    }
-                }
-            }
-    }
+    if (terrain) tin.tiles = ground.tiles;
 
     // the water's style per cell: filtered independently of distance. Blue counts water only,
     // so land cannot dilute a pond at the bank or create waves at a corner.
@@ -607,48 +472,12 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
 
     std::vector<Waterline> waterlines;
     if (terrain) {
-        // the ground's class per quarter tile (grounds_<game>.json), coloured and covered as its
-        // look says (ground_looks.json); past the map's edge where no map is connected (the
-        // border forest), the ground around it
+        // the ground's class per quarter tile, coloured and covered as its look says
+        // (ground_looks.json)
         if (!heights.ground_classes.empty()) {
             plan.ground_textures = true;
             const int qw = 2 * tin.width, qh = 2 * tin.height;
-            std::vector<int> classes(static_cast<size_t>(qw) * qh);
-            for (int qy = 0; qy < qh; qy++)
-                for (int qx = 0; qx < qw; qx++)
-                    classes[static_cast<size_t>(qy) * qw + qx] =
-                        heights.ground_class_at(heights_map, 2 * x0 + qx, 2 * y0 + qy).value_or(-1);
-            // The border fill and the land carried onto water must respect
-            // the same elevation boundaries as the offline ground fill.
-            std::vector<int> levels(classes.size());
-            for (int qy = 0; qy < qh; ++qy)
-                for (int qx = 0; qx < qw; ++qx) {
-                    const auto& tile = tin.at(qx / 2, qy / 2);
-                    levels[static_cast<size_t>(qy) * qw + qx] =
-                        static_cast<int>(std::lround(tile.coastal_base.value_or(tile.height) / HalfStep));
-                }
-            fill_ground(classes, qw, qh, heights.ground_classes, levels);
-            // At a dry foot, sample the material of the adjoining level
-            // ground on both sides of the seam. The upper slope stays stone.
-            for (int y = 1; y + 1 < tin.height; ++y)
-                for (int x = 1; x + 1 < tin.width; ++x) {
-                    auto& t = terrain_tile(x + x0, y + y0);
-                    if (!t.coastal_base || t.over_water || t.sea_level || t.height != *t.coastal_base) continue;
-                    for (int q = 0; q < 4; ++q) {
-                        int qx = 2 * x + q % 2, qy = 2 * y + q / 2;
-                        for (auto [dx, dy] : {std::pair{2 * (q % 2) - 1, 0}, {0, 2 * (q / 2) - 1}}) {
-                            const auto& land = tin.at((qx + dx) / 2, (qy + dy) / 2);
-                            if (land.kind != TerrainTile::Kind::Flat || land.height != t.height || land.sea_level)
-                                continue;
-                            int c = classes[static_cast<size_t>(qy + dy) * qw + qx + dx];
-                            if (c < 0 || heights.ground_classes[static_cast<size_t>(c)].fill_last) continue;
-                            classes[static_cast<size_t>(qy) * qw + qx] = c;
-                            t.stone_to_base = false;
-                            break;
-                        }
-                    }
-                }
-            tin.ground.resize(classes.size());
+            tin.ground.resize(ground.ground.size());
             // the ground's colour and look per quarter, into rgb and coverage
             auto textures = [&](const std::vector<int>& cells, bool keep, std::vector<uint8_t>& rgb,
                                 std::vector<uint8_t>& coverage) {
@@ -664,14 +493,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                         Colour c = look.colour ? *look.colour
                                    : surface   ? surface->colour
                                                : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
-                        if (keep) {
-                            tin.ground[i] = c;
-                            // Only a solid stone floor overrides the tile's ground shader.
-                            auto& tile = tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2];
-                            if (qx % 2 == 0 && qy % 2 == 0)
-                                tile.stone_ground = look.stone && !tile.sea_level && !tile.over_water;
-                            else tile.stone_ground &= look.stone;
-                        }
+                        if (keep) tin.ground[i] = c;
                         rgb[3 * i] = byte(c.r);
                         rgb[3 * i + 1] = byte(c.g);
                         rgb[3 * i + 2] = byte(c.b);
@@ -679,25 +501,11 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                         coverage[2 * i + 1] = byte(look.sand);
                     }
             };
-            textures(classes, true, plan.ground_rgb, plan.ground_coverage);
+            textures(ground.ground, true, plan.ground_rgb, plan.ground_coverage);
             // The water draws a gentle coast's land where it reaches into the water tiles
             // (Shoreline): its ground is the land's, carried out over the water.
             if (plan.water) {
-                std::vector<int> land = classes;
-                bool any = false;
-                // The water shader samples beyond the beach, even under a
-                // neighbouring outcrop. Only exposed ground can supply the
-                // colour there. The rock itself is drawn by the terrain mesh.
-                for (size_t i = 0; i < land.size(); ++i) {
-                    auto& c = land[i];
-                    const auto& t = tin.at(static_cast<int>(i % qw) / 2, static_cast<int>(i / qw) / 2);
-                    if (t.over_water || t.sea_level || t.stone_to_base ||
-                        (c >= 0 && heights.ground_classes[static_cast<size_t>(c)].fill_last))
-                        c = -1;
-                    any = any || c >= 0;
-                }
-                if (any) {
-                    fill_ground(land, qw, qh, heights.ground_classes, levels);
+                if (auto land = shore_ground(facts, ground); !land.empty()) {
                     textures(land, false, plan.shore_rgb, plan.shore_coverage);
                 } else {
                     plan.shore_rgb = plan.ground_rgb;

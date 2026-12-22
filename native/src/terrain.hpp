@@ -1,15 +1,15 @@
 // Terrain for the 3D view, generated from tile heights: the ground as one mesh, with cliffs
 // and rock shaped by each tile's terrain style (heights.hpp). It knows nothing of the
-// game or of Godot: the view says per tile how high it stands, whether it's ground the
-// player stands on (flat), blocked ground the terrain may shape (free) or water, its style
-// and, for flat ground, its colour.
+// game or of Godot: each tile says how high it stands, what its surface is (level floor,
+// shaped ground, a bank, rock in the sea, water...), its style and its ground colour.
+// terrain_plan.hpp decides those from the map.
 //
 // How it's shaped:
-//  - Flat tiles are level quads at their height, so people stand where the game puts them.
-//  - A free tile takes each corner from the highest tile meeting there, and blends between
-//    its corners with the style's steepness. A diagonal lip shares the low path's
-//    corner with its two faces. A cliff face, a blocked tile below higher
-//    ground, so rises across its own tile, where the game draws its rock.
+//  - Floors are level quads at their height, so people stand where the game puts them.
+//  - A shaped tile takes its corners from the tiles meeting there, mostly the highest
+//    (terrain_corner.hpp), and blends between them with the style's steepness. A cliff
+//    face, a blocked tile below higher ground, so rises across its own tile, where the
+//    game draws its rock.
 //  - Surface roles describe the mapped cliff independently of collision. The
 //    shared contour bends nearby patches and skirts. On cliff faces, distance
 //    to actual floors controls material coverage before relief.
@@ -19,7 +19,7 @@
 //    (horizontal ledges), jagged (sharp ridges and teeth), rounded (lumps) or smooth.
 //  - Ground is coloured per quarter tile when the input says so (TerrainInput::ground),
 //    blended across quarters, so a path's edge or a beach shows where the game draws it.
-//  - Where two tiles don't blend (a flat tile, water, another style, the region's edge)
+//  - Where two tiles don't blend (a floor, water, another style, the region's edge)
 //    the higher tile's rim is rounded off and a wall closes the drop.
 // Everything is a function of world position, so tiles that blend share their edges
 // exactly, and the same map builds the same mesh every time.
@@ -35,27 +35,71 @@
 
 namespace emerald {
 
+/// One tile of the ground: what its surface is, decided once (classify_terrain in
+/// terrain_plan.hpp). The stages that build the mesh read it and never work it out again.
 struct TerrainTile {
-    enum class Kind : uint8_t { None, Flat, Free, Water };
-    Kind kind = Kind::None;   // None: not drawn (outside what the view knows)
-    float height = 0;         // world units; for water, its surface
-    int style = 0;            // index into TerrainInput::styles
-    Colour top;               // its ground colour: a flat tile's, or a free one's away from slopes
-    std::optional<float> sea_level = std::nullopt;  // sea rocks and coastal banks shaped down into the water
+    enum class Surface : uint8_t {
+        None,     // not drawn (outside what the view knows)
+        Floor,    // level ground
+        Slope,    // ground the terrain may shape: a cliff, or the ground under trees
+        Bank,     // a wall along a coast, down to its own foot
+        Recess,   // a south-facing opening cut into a cliff
+        Boulder,  // a closed 2x2 peak on dry ground
+        Outcrop,  // rock standing in the sea, apart from the land
+        Shelf,    // the level top of an outcrop
+        Landing,  // the same where people stand: exactly at its height
+        Water,
+        Shoulder,  // water that the corner between two banks reaches into
+    };
+    /// What a bank meets at its foot.
+    enum class Foot : uint8_t {
+        Ground,    // the ground carries on up to the wall
+        Stone,     // bare stone
+        WetStone,  // bare stone with water next to it
+        Water,     // the game draws water at its foot
+    };
+
+    Surface surface = Surface::None;
+    float height = 0;  // world units; for water, its surface
+    int style = 0;     // index into TerrainInput::styles
+    Colour top;        // its ground colour: a floor's, or a slope's where it is level
+    /// The level a bank or a rock in the sea rises from. A bank as high as its foot is the foot
+    /// of the wall, the taller ones are the wall above it. Other surfaces have no foot.
+    float foot = 0;
+    Foot meets = Foot::Ground;  // banks only
+    uint8_t sand = 0;           // sandy quarters of a bank's foot, NW NE SW SE
     /// The sides (bits of RockBits: 1 north, 2 east, 4 south, 8 west) where it meets another
     /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
     uint8_t rock_edges = 0;
-    bool rock_shelf = false;  // level interior, with a shoulder where it meets the outline
-    std::optional<float> coastal_base = std::nullopt;
-    bool over_water = false;
-    uint8_t beach = 0;  // sandy quarters of a coastal bank, NW NE SW SE
-    bool stone_to_base = false;   // exposed stone meets the water directly
-    bool land_boulder = false;   // a closed 2x2 peak rooted in dry ground
-    bool recess = false;   // south-facing opening cut into a cliff
     bool stone_ground = false;  // exposed rock continues across level ground
-    bool fixed_outline = false;  // placed structures and openings must meet their exact footprint
+    bool pinned = false;        // a structure or an opening must meet the tile's exact outline
     SurfaceRole role = SurfaceRole::Ground;
     bool operator==(const TerrainTile&) const = default;
+
+    bool is_water() const { return surface == Surface::Water || surface == Surface::Shoulder; }
+    /// Rock standing in the sea, apart from the land.
+    bool sea_rock() const {
+        return surface == Surface::Outcrop || surface == Surface::Shelf || surface == Surface::Landing;
+    }
+    /// Level where people stand.
+    bool walkable() const { return surface == Surface::Floor || surface == Surface::Landing; }
+    /// Rock and ground that the terrain may shape.
+    bool shaped() const { return surface != Surface::None && !walkable() && !is_water(); }
+    /// The level its ground lies at: a bank's foot, else its height.
+    float ground_level() const { return surface == Surface::Bank ? foot : height; }
+    /// The water its rock goes down into.
+    std::optional<float> waterline() const {
+        if (sea_rock() || (surface == Surface::Bank && (meets == Foot::Water || meets == Foot::WetStone))) return foot;
+        if (surface == Surface::Shoulder) return height;
+        return std::nullopt;
+    }
+    /// The same, for rock that stands in the water with the whole tile. The upper part of a
+    /// wet bank does not: it belongs to the wall above.
+    std::optional<float> standing_water() const {
+        return surface == Surface::Bank && height != foot ? std::nullopt : waterline();
+    }
+    /// Whether no ground shows on it: rock in the water, or bare down to its foot.
+    bool bare() const { return waterline() || (surface == Surface::Bank && meets == Foot::Stone); }
 };
 
 struct TerrainInput {

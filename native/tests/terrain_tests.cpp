@@ -16,6 +16,9 @@ using namespace emerald;
 
 namespace {
 
+using Surface = TerrainTile::Surface;
+using Foot = TerrainTile::Foot;
+
 const std::vector<TerrainStyle>& styles() {
     static const std::vector<TerrainStyle> s = [] {
         TerrainStyle rock;
@@ -32,8 +35,8 @@ const std::vector<TerrainStyle>& styles() {
     return s;
 }
 
-/// Tiles from rows: '.' flat, '#' free (blocked: a tree), 'r' free and bare rock, '~' water,
-/// '1' a free tile of the second style; heights per tile in `h` (rows of digits, world units).
+/// Tiles from rows: '.' floor, '#' slope (blocked: a tree), 'r' rock in a sea at height 0,
+/// '~' water, '1' a slope of the second style; heights per tile in `h` (rows of digits, world units).
 TerrainInput input(const std::vector<std::string>& kinds, const std::vector<std::string>& h) {
     TerrainInput in;
     in.height = static_cast<int>(kinds.size());
@@ -43,14 +46,29 @@ TerrainInput input(const std::vector<std::string>& kinds, const std::vector<std:
         for (int x = 0; x < in.width; x++) {
             TerrainTile t;
             char k = kinds[y][x];
-            t.kind = k == '.' ? TerrainTile::Kind::Flat : k == '~' ? TerrainTile::Kind::Water : TerrainTile::Kind::Free;
+            t.surface = k == '.'   ? Surface::Floor
+                        : k == '~' ? Surface::Water
+                        : k == 'r' ? Surface::Outcrop
+                                   : Surface::Slope;
             t.style = k == '1' ? 1 : 0;
-            if (k == 'r') t.sea_level = 0;
             t.height = static_cast<float>(h[y][x] - '0');
             t.top = {0.3f, 0.6f, 0.3f};
             in.tiles.push_back(t);
         }
     return in;
+}
+
+/// Makes a tile the bank of a coast that rises from `foot`.
+void bank(TerrainTile& t, float foot, Foot meets = Foot::Ground) {
+    t.surface = Surface::Bank;
+    t.foot = foot;
+    t.meets = meets;
+}
+
+/// Makes a tile an opening into the cliff.
+void recess(TerrainTile& t) {
+    t.surface = Surface::Recess;
+    t.pinned = true;
 }
 
 using P = std::tuple<float, float, float>;
@@ -172,10 +190,9 @@ TEST_SUITE("data") {
                 auto coast = land;
                 coast.water_depth = depth;
                 for (int x = 0; x < 3; ++x) {
-                    coast.tiles[(north ? 0 : 6) + x].kind = TerrainTile::Kind::Water;
+                    coast.tiles[(north ? 0 : 6) + x].surface = Surface::Water;
                     auto& face = coast.tiles[3 + x];
-                    face.over_water = true;
-                    face.coastal_base = face.sea_level = 0;
+                    bank(face, 0, Foot::Water);
                 }
                 auto wet = build_terrain(coast);
                 CHECK_FALSE(wet.waterlines.empty());
@@ -199,13 +216,9 @@ TEST_SUITE("data") {
         auto in = input({"~##~", "~##~", "~##~", "~##~", "~~~~", "~##~", "~##~", "~~~~"},
                         {"0110", "0000", "0000", "0000", "0000", "0000", "0000", "0000"});
         for (auto& t : in.tiles) {
-            if (t.kind != TerrainTile::Kind::Free) continue;
-            t.coastal_base = 0;
-            if (t.height == 0) {
-                t.role = SurfaceRole::Face;
-                t.over_water = true;
-                t.sea_level = 0;
-            }
+            if (!t.shaped()) continue;
+            bank(t, 0, t.height == 0 ? Foot::Water : Foot::Ground);
+            if (t.height == 0) t.role = SurfaceRole::Face;
         }
         auto palette = styles();
         palette[0].relief = 0;
@@ -227,8 +240,7 @@ TEST_SUITE("data") {
             input({"~~~~", "~rr~", "~rr~", "~##~", "~##~", "~~~~"}, {"0000", "0330", "0330", "0000", "0000", "0000"});
         for (int i : {13, 14, 17, 18}) {
             auto& t = in.tiles[i];
-            t.coastal_base = t.sea_level = 0;
-            t.over_water = true;
+            bank(t, 0, Foot::Water);
             t.role = SurfaceRole::Corner;
         }
         auto mesh = build_terrain(in);
@@ -243,9 +255,8 @@ TEST_SUITE("data") {
     TEST_CASE("a submerged bank shares the full profile of its dry continuation") {
         auto in = input({".#.", "~#.", "~#."}, {"001", "001", "001"});
         for (int i : {1, 4, 7}) {
-            in.tiles[i].coastal_base = 0;
+            bank(in.tiles[i], 0, i == 1 ? Foot::Ground : Foot::Water);
             in.tiles[i].role = SurfaceRole::Face;
-            if (i != 1) in.tiles[i].sea_level = 0;
         }
         auto mesh = build_terrain(in);
         for (int k = 1; k < in.detail; ++k) {
@@ -290,14 +301,14 @@ TEST_SUITE("data") {
             // The four shared tips move toward the isolated high quadrant.
             float x = 1 + (q & 1 ? 0.21f : -0.21f), z = 1 + (q & 2 ? 0.21f : -0.21f);
             CHECK(heights_at(m, x, z).size() == 4);
-            in.tiles[q ^ 1].fixed_outline = true;
+            in.tiles[q ^ 1].pinned = true;
             CHECK(heights_at(build_terrain(in), 1, 1).size() == 4);
         }
     }
 
     TEST_CASE("a face ending along a straight shelf does not introduce a contour turn") {
         auto in = input({"..", ".."}, {"00", "11"});
-        in.tiles[0].kind = TerrainTile::Kind::Free;
+        in.tiles[0].surface = Surface::Slope;
         in.tiles[0].role = SurfaceRole::Corner;
         auto mesh = build_terrain(in);
         auto edge = heights_at(mesh, 1, 1);
@@ -308,17 +319,14 @@ TEST_SUITE("data") {
     TEST_CASE("a detached peak and open water give the same turn at a coastal foot") {
         for (int q = 0; q < 4; ++q) {
             auto in = input({"~~", "~~"}, {"00", "00"});
-            auto& bank = in.tiles[q];
-            bank.kind = TerrainTile::Kind::Free;
-            bank.role = SurfaceRole::Corner;
-            bank.coastal_base = bank.sea_level = 0;
+            bank(in.tiles[q], 0, Foot::Water);
+            in.tiles[q].role = SurfaceRole::Corner;
             float x = 1 + (q & 1 ? 0.21f : -0.21f), z = 1 + (q & 2 ? 0.21f : -0.21f);
             auto coast = build_terrain(in);
             REQUIRE_FALSE(heights_at(coast, x, z).empty());
             auto& peak = in.tiles[q ^ 1];
-            peak.kind = TerrainTile::Kind::Free;
+            peak.surface = Surface::Outcrop;
             peak.height = 3;
-            peak.sea_level = 0;
             auto beside_peak = build_terrain(in);
             CHECK(heights_at(beside_peak, 1, 1).empty());
             auto join = heights_at(beside_peak, x, z);
@@ -332,7 +340,7 @@ TEST_SUITE("data") {
         in.tiles[3].role = SurfaceRole::Lip;
         for (int k : {1, 2}) {
             in.tiles[k].role = SurfaceRole::Face;
-            in.tiles[k].coastal_base = in.tiles[k].sea_level = 0;
+            bank(in.tiles[k], 0, Foot::Water);
         }
         auto mesh = build_terrain(in);
         CHECK(heights_at(mesh, 1, 1).empty());
@@ -358,7 +366,7 @@ TEST_SUITE("data") {
         auto plain = styles();
         plain[0].relief = 0;
         in.styles = &plain;
-        in.tiles[10].recess = true;
+        recess(in.tiles[10]);
         auto mesh = build_terrain(in);
         float step = 1.f / in.detail;
         for (float z : {2.f, 3.f}) {
@@ -393,9 +401,9 @@ TEST_SUITE("data") {
         auto plain = styles();
         plain[0].relief = 0;   // sample the shared edges without lateral displacement
         in.styles = &plain;
-        in.tiles[3].coastal_base = 2;  // dry island wall on the left, ordinary cliff on the right
+        bank(in.tiles[3], 2);  // dry island wall on the left, ordinary cliff on the right
         auto wall = build_terrain(in);
-        in.tiles[4].recess = true;
+        recess(in.tiles[4]);
         auto cut = build_terrain(in);
         for (auto [x, z] : {std::pair{0.5f, 1.5f}, {2.5f, 1.5f}, {1.5f, 1.f}}) {
             auto edge = heights_at(wall, x, z);
@@ -457,7 +465,7 @@ TEST_SUITE("data") {
         plain[0].relief = 0;
         in.styles = &plain;
         auto wall = build_terrain(in);
-        in.tiles[4].recess = true;
+        recess(in.tiles[4]);
         auto cut = build_terrain(in);
         for (float x : {1.f - 1.f / in.detail, 2.f + 1.f / in.detail}) {
             auto side = heights_at(wall, x, 1.5f);
@@ -469,8 +477,7 @@ TEST_SUITE("data") {
     TEST_CASE("a coastal cliff rises out of water and exposes stone above the beach") {
         auto in = input({"~###."}, {"22322"});
         in.ground.assign(20, Colour{1, 1, 0});
-        for (int x = 1; x <= 3; ++x) in.tiles[x].coastal_base = 2;
-        in.tiles[1].over_water = true;
+        for (int x = 1; x <= 3; ++x) bank(in.tiles[x], 2, x == 1 ? Foot::Water : Foot::Ground);
         auto mesh = build_terrain(in);
         CHECK_FALSE(mesh.waterlines.empty());
         bool crown = false, beach = false;
@@ -494,8 +501,7 @@ TEST_SUITE("data") {
         for (int y = 1; y <= 3; ++y)
             for (int x = 1; x <= 3; ++x) {
                 auto& tile = in.tiles[static_cast<size_t>(y) * in.width + x];
-                tile.coastal_base = 2;
-                tile.over_water = y == 1 && x != 2;
+                bank(tile, 2, y == 1 && x != 2 ? Foot::Water : Foot::Ground);
             }
         auto mesh = build_terrain(in);
         for (float x : {1.f, 4.f}) {
@@ -514,9 +520,9 @@ TEST_SUITE("data") {
     TEST_CASE("sandy banks and exposed lips reach sea level only on their outer edge") {
         auto in = input({"~~~", "###", "..."}, {"000", "111", "111"});
         for (int i = 3; i < 6; ++i) {
-            in.tiles[i].coastal_base = 0;
+            bank(in.tiles[i], 0);
             if (i == 3) in.tiles[i].role = SurfaceRole::Lip;
-            else in.tiles[i].beach = 3;
+            else in.tiles[i].sand = 3;
         }
         auto mesh = build_terrain(in);
         for (float x : {1.f, 1.5f, 2.f}) {
@@ -856,7 +862,7 @@ TEST_SUITE("data") {
         for (int z : {1, 2})
             for (int x : {1, 2}) {
                 auto& tile = land.tiles[z * land.width + x];
-                tile.land_boulder = true;
+                tile.surface = Surface::Boulder;
                 tile.rock_edges = (x == 1 ? RockEdgeW : RockEdgeE) | (z == 1 ? RockEdgeN : RockEdgeS);
             }
         sea.water_depth = 1.5f;
@@ -909,7 +915,7 @@ TEST_SUITE("data") {
         for (float h : crest) CHECK(h == 1);
 
         // A walkable upper shelf must keep its own corner.
-        in.tiles[6].kind = TerrainTile::Kind::Flat;
+        in.tiles[6].surface = Surface::Floor;
         auto heights = heights_at(build_terrain(in), 2, 1);
         CHECK(std::find(heights.begin(), heights.end(), 1.f) != heights.end());
     }
@@ -927,7 +933,7 @@ TEST_SUITE("data") {
     TEST_CASE("exposed stone runs from the shelf down the cliff and stops above the grass") {
         auto in = input({"...", "###", "..."}, {"111", "000", "000"});
         for (int x = 0; x < 3; ++x) in.tiles[x].stone_ground = true;
-        in.tiles[3].coastal_base = 0; // the bank continues inland where a lake ends
+        bank(in.tiles[3], 0); // the bank continues inland where a lake ends
         auto mesh = build_terrain(in);
         bool face = false;
         for (size_t i = 0; i < mesh.vertex_count(); ++i) {
@@ -995,7 +1001,7 @@ TEST_SUITE("data") {
         }
         for (auto& [point, count] : ends) CHECK(count == 2);
         for (auto& tile : in.tiles)
-            if (tile.sea_level) tile.sea_level = 0.5f;
+            if (tile.sea_rock()) tile.foot = 0.5f;
         CHECK(build_terrain(in).waterlines.front().x0 != mesh.waterlines.front().x0);
     }
 
@@ -1026,7 +1032,7 @@ TEST_SUITE("data") {
 
     TEST_CASE("a rock shelf touching water diagonally tapers through the inside turn") {
         auto in = input({"rrr", "rrr", "rr~"}, {"111", "111", "110"});
-        in.tiles[4].rock_shelf = true;
+        in.tiles[4].surface = Surface::Shelf;
         auto palette = styles();
         palette[0].relief = 0;
         in.styles = &palette;
@@ -1049,7 +1055,7 @@ TEST_SUITE("data") {
 
     TEST_CASE("the shoulder reaches the exact elevation of a walkable rock plateau") {
         auto in = input({"rrr", "r.r", "rrr"}, {"111", "121", "111"});
-        in.tiles[4].sea_level = 0;
+        in.tiles[4].surface = Surface::Landing;
         auto mesh = build_terrain(in);
         auto hs = heights_at(mesh, 1, 1.5f);
         REQUIRE(!hs.empty());
@@ -1075,8 +1081,8 @@ TEST_SUITE("data") {
         CHECK(height(3) < 0);
         CHECK(height(2) > 0.7f);
         for (auto& t : in.tiles) {
-            if (t.sea_level) {
-                t.sea_level = 2;
+            if (t.sea_rock()) {
+                t.foot = 2;
                 t.height = 4;
             }
         }
@@ -1182,7 +1188,7 @@ TEST_SUITE("data") {
 
     TEST_CASE("the dry strip inside a coastal face has its own ground material and lighting") {
         auto in = input({".#."}, {"001"});
-        in.tiles[1].coastal_base = 0;
+        bank(in.tiles[1], 0);
         split_ground(in, 4);
         auto mesh = build_terrain(in);
         bool strip = false;
@@ -1243,7 +1249,7 @@ TEST_SUITE("data") {
                             {"000000", "000000", "000000", "000111", "000111", "000111"});
             for (int k = 3; k < 6; ++k) {
                 auto& face = in.tiles[across ? 6 * k + 2 : 12 + k];
-                face.kind = TerrainTile::Kind::Free;
+                face.surface = Surface::Slope;
                 face.role = SurfaceRole::Face;
                 for (int j = 3; j < 6; ++j) in.tiles[6 * k + j].role = SurfaceRole::Lip;
             }
@@ -1255,7 +1261,7 @@ TEST_SUITE("data") {
     TEST_CASE("a cliff's relief carries on from a coastal tile to the dry one below it") {
         auto in = input({".....", ".....", "#####", "#####", "....."}, {"22222", "22222", "11111", "00000", "00000"});
         for (int k = 10; k < 20; ++k) in.tiles[k].role = SurfaceRole::Face;
-        for (int k = 10; k < 15; ++k) in.tiles[k].coastal_base = 1; // water at its foot, further along
+        for (int k = 10; k < 15; ++k) bank(in.tiles[k], 1); // water at its foot, further along
         CHECK(test::mesh_gaps(in, build_terrain(in)).empty());
     }
 

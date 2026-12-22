@@ -329,13 +329,25 @@ so a cliff is one tile tall. People and the camera follow the ground, blended be
 tiles while they move. Maps without heights still use the game's elevation and boxes.
 
 The ground is one mesh, made on the fly by `emerald::build_terrain` (`native/src/terrain.hpp`,
-no Godot in it) each time the view rebuilds the map:
+no Godot in it) each time the view rebuilds the map.
+
+What each tile is gets decided first, in one place: `emerald::classify_terrain`
+(`native/src/terrain_plan.hpp`) turns what is known of every tile (its height, collision,
+behavior class, object, coastal and sea rock data) into a `TerrainTile` with one `Surface`:
+floor, slope, bank, recess, boulder, outcrop, shelf, landing, water or shoulder. A bank also
+has the level of its foot and what it meets there (ground, stone, wet stone or water), and
+`pinned` marks tiles whose outline must not move. It decides the banks of the water around
+the terrain (`ShoreCell`) and the ground class of every quarter at the same time. The stages
+below, and the water, only read that. To change what counts as a wet bank or a rock in the
+sea, change it there; `native/tests/terrain_plan_tests.cpp` has a small map for each rule.
+
+The mesh is then shaped like this:
 
 - tiles people stand on (and signs, ledges, houses' plots) are level quads at their height;
   so are the tiles under an object ([objects.md](objects.md)); one without a model yet gets a
   white crate with a cross on each side, the size of its footprint;
-- blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *free*: each corner takes the highest tile
-  meeting there, and the tile blends between its corners along its style's steepness, so
+- blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *slopes*: each
+  corner takes the highest tile meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
   its rock, and a mountain of many blocked tiles becomes one hill.
   On mapped inland cliffs, a level floor anchors the shared corner. Inside
@@ -415,7 +427,7 @@ no Godot in it) each time the view rebuilds the map:
   terrain next to water retains its normal profile.
 - the slope is then roughened by the style's shape, pushed sideways along the downhill
   direction so the cliff tops and feet stay where the heights put them;
-- where two tiles don't blend (level ground beside a free tile, water, another style)
+- where two tiles don't blend (level ground beside a slope, water, another style)
   the higher rim is rounded off and a wall closes the drop.
 
 Before meshing, `TerrainSurfaces` identifies mapped faces, rising slopes

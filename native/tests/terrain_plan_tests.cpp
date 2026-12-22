@@ -1,0 +1,237 @@
+// What surface each tile of a map has (terrain_plan.hpp), on small hand-made maps: no ROM needed.
+#include <functional>
+#include <string>
+#include <vector>
+
+#include "support.hpp"
+#include "terrain_plan.hpp"
+
+using namespace emerald;
+
+namespace {
+
+using Surface = TerrainTile::Surface;
+using Foot = TerrainTile::Foot;
+using ObjectGround = ObjectType::Ground;
+
+// the ground classes of these maps
+enum : int { Grass, Sand, Slab, Sea };
+
+/// A map from rows of tiles, all known to the game: '.' where people walk, '#' blocked ground,
+/// '~' water, 'w' a coastal wall whose foot is at 0, 'W' one with water in its artwork, 'r' a
+/// rock in a sea at 0 and 'R' its walkable top, 'B' a boulder's tile. Heights in world units.
+TerrainMap map_of(const std::vector<std::string>& rows, const std::vector<std::string>& heights) {
+    TerrainMap m;
+    m.width = static_cast<int>(rows[0].size());
+    m.height = static_cast<int>(rows.size());
+    m.ground_classes = {{"grass", {}}, {"sand", {}}, {"slab", {}}, {"sea", {}, true}};
+    m.ground_looks.resize(m.ground_classes.size());
+    m.ground_looks[Sand].sand = 1;
+    m.ground_looks[Slab].stone = true;
+    for (int y = 0; y < m.height; ++y)
+        for (int x = 0; x < m.width; ++x) {
+            TerrainFacts f;
+            const char k = rows[y][x];
+            f.source = TerrainFacts::Source::Map;
+            f.height = static_cast<float>(heights[y][x] - '0');
+            f.blocked = k != '.' && k != '~' && k != 'R';
+            f.water = k == '~';
+            if (k == 'w' || k == 'W') f.coast = 0.f, f.coast_wet = k == 'W', f.role = SurfaceRole::Face;
+            if (k == 'r' || k == 'R') f.sea_rock = 0.f, f.role = SurfaceRole::Face;
+            if (k == 'B') f.object = ObjectGround::Boulder;
+            for (int& g : f.ground) g = k == '~' ? Sea : Grass;
+            m.tiles.push_back(f);
+        }
+    return m;
+}
+
+TerrainFacts& facts(TerrainMap& m, int x, int y) { return m.tiles[static_cast<size_t>(y) * m.width + x]; }
+
+/// The one tile of a map with nothing around it.
+struct Alone {
+    TerrainTile tile;
+    ShoreCell shore;
+};
+Alone alone(char kind, const std::function<void(TerrainFacts&)>& change = [](TerrainFacts&) {}) {
+    auto m = map_of({std::string(1, kind)}, {"1"});
+    change(m.tiles[0]);
+    auto p = classify_terrain(m);
+    return {p.tiles[0], p.shore[0]};
+}
+
+}  // namespace
+
+TEST_SUITE("data") {
+    TEST_CASE("a tile's surface follows from what the game has there") {
+        CHECK(alone('.').tile.surface == Surface::Floor);
+        CHECK(alone('#').tile.surface == Surface::Slope);
+        CHECK(alone('~').tile.surface == Surface::Water);
+        CHECK(alone('w').tile.surface == Surface::Bank);
+        CHECK(alone('r').tile.surface == Surface::Outcrop);
+        CHECK(alone('R').tile.surface == Surface::Landing);
+        CHECK(alone('B').tile.surface == Surface::Boulder);
+        CHECK(alone('r', [](auto& f) { f.role = SurfaceRole::Ground; }).tile.surface == Surface::Shelf);
+        CHECK(alone('.', [](auto& f) { f.waterfall = true; }).tile.surface == Surface::Slope);
+        CHECK(alone('.', [](auto& f) { f.shallow = true; }).tile.surface == Surface::Water);
+        CHECK(alone('.', [](auto& f) { f.source = TerrainFacts::Source::Absent; }).tile.surface == Surface::None);
+        // past the map there is only the border's sea, or ground for its trees
+        CHECK(alone('#', [](auto& f) { f.source = TerrainFacts::Source::Border; }).tile.surface == Surface::Floor);
+        CHECK(alone('~', [](auto& f) { f.source = TerrainFacts::Source::Border; }).tile.surface == Surface::Water);
+    }
+
+    TEST_CASE("an object decides the ground it stands on") {
+        auto with = [](char kind, ObjectGround ground) {
+            return alone(kind, [&](auto& f) { f.object = ground; }).tile;
+        };
+        CHECK(with('#', ObjectGround::Level).surface == Surface::Floor);
+        CHECK(with('#', ObjectGround::Free).surface == Surface::Slope);
+        CHECK(with('#', ObjectGround::Water).surface == Surface::Water);
+        CHECK(with('#', ObjectGround::Shallow).surface == Surface::Water);
+        CHECK(with('#', ObjectGround::Recess).surface == Surface::Recess);
+        // what is built on a coastal wall or a sea rock replaces it
+        CHECK(with('w', ObjectGround::Level).surface == Surface::Floor);
+        CHECK(with('r', ObjectGround::Level).surface == Surface::Floor);
+        // openings and what people climb must meet their exact outline; a sign needn't
+        CHECK(with('#', ObjectGround::Recess).pinned);
+        CHECK_FALSE(with('#', ObjectGround::Level).pinned);
+        CHECK(alone('.', [](auto& f) { f.ledge = true; }).tile.pinned);
+        CHECK(alone('.', [](auto& f) {
+                  f.object = ObjectGround::Level;
+                  f.raised = true;
+              }).tile.pinned);
+        // a bridge shows the water under it, not its own planks' height
+        auto bridge = alone('.', [](auto& f) {
+            f.object = ObjectGround::Bridge;
+            f.under_bridge = 0.f;
+        });
+        CHECK(bridge.tile.surface == Surface::Water);
+        CHECK(bridge.tile.height == 0);
+        CHECK(bridge.shore.surface == ShoreSurface::Water);
+    }
+
+    TEST_CASE("a bank's foot is ground where its artwork has sand, water where it has water, else stone") {
+        auto stone = alone('w'), wet = alone('W');
+        auto sandy = alone('w', [](auto& f) { f.ground[2] = f.ground[3] = Sand; });
+        for (const auto& t : {stone.tile, wet.tile, sandy.tile}) {
+            CHECK(t.height == 1);
+            CHECK(t.foot == 0);
+        }
+        CHECK(stone.tile.meets == Foot::Stone);
+        CHECK(wet.tile.meets == Foot::Water);
+        CHECK(sandy.tile.meets == Foot::Ground);
+        CHECK(sandy.tile.sand == 0b1100);
+        CHECK(stone.shore.surface == ShoreSurface::Cliff);
+        CHECK(wet.shore.surface == ShoreSurface::Outcrop);
+        CHECK(sandy.shore.surface == rock_bank(0b1100));
+        // water is drawn under the wet and the sandy one, at the foot
+        CHECK_FALSE(water_plane(stone.tile));
+        CHECK(water_plane(wet.tile) == 0.f);
+        CHECK(water_plane(sandy.tile) == 0.f);
+        // only a tile that is all foot stands in the water: this one is the wall above it
+        CHECK(wet.tile.waterline() == 0.f);
+        CHECK_FALSE(wet.tile.standing_water());
+    }
+
+    TEST_CASE("bare stone meets the water right beside it and no further along the wall") {
+        auto p = classify_terrain(map_of({"~wwww", "....."}, {"00001", "00000"}));
+        CHECK(p.tiles[1].meets == Foot::WetStone);
+        CHECK(p.tiles[1].standing_water() == 0.f);
+        CHECK(p.shore[1].surface == ShoreSurface::Outcrop);
+        for (int x : {2, 3, 4}) CHECK_FALSE(p.tiles[x].waterline());
+        CHECK(p.shore[4].surface == ShoreSurface::Cliff);
+        // the wall above the foot stays dry, and so does a foot over or under the water's level
+        CHECK(classify_terrain(map_of({"~w"}, {"01"})).tiles[1].meets == Foot::Stone);
+        CHECK(classify_terrain(map_of({"~w"}, {"10"})).tiles[1].meets == Foot::Stone);
+    }
+
+    TEST_CASE("bare stone also meets the water around a rock in the sea, whatever the rock's height") {
+        auto m = map_of({"rw"}, {"30"});
+        CHECK(classify_terrain(m).tiles[1].meets == Foot::WetStone);
+        facts(m, 0, 0).sea_rock = 1.f;  // another water level
+        CHECK(classify_terrain(m).tiles[1].meets == Foot::Stone);
+    }
+
+    TEST_CASE("the corner of two wet banks reaches into the water diagonally below the land") {
+        const std::vector<std::string> heights{"00", "01"};
+        auto shoulder = [&](const std::function<void(TerrainMap&)>& change) {
+            auto m = map_of({"~W", "w."}, heights);
+            facts(m, 1, 0).style = facts(m, 0, 1).style = 2;
+            change(m);
+            return classify_terrain(m).tiles[0];
+        };
+        auto t = shoulder([](auto&) {});
+        CHECK(t.surface == Surface::Shoulder);
+        CHECK(t.style == 2);  // the banks' rock
+        CHECK(t.waterline() == 0.f);
+        CHECK(water_plane(t) == 0.f);
+        CHECK(shoulder([](auto& m) { facts(m, 0, 1).style = 1; }).surface == Surface::Water);
+        CHECK(shoulder([](auto& m) { facts(m, 1, 1).height = 0; }).surface == Surface::Water);
+        CHECK(shoulder([](auto& m) { facts(m, 1, 1).blocked = true; }).surface == Surface::Water);
+        CHECK(shoulder([](auto& m) { facts(m, 0, 0).blocked = true; }).surface == Surface::Water);
+        CHECK(shoulder([](auto& m) { facts(m, 0, 1).coast.reset(); }).surface == Surface::Water);
+    }
+
+    TEST_CASE("a boulder stands on the floors along its sides when they agree") {
+        auto height = [](const std::vector<std::string>& heights) {
+            auto m = map_of({"....", ".BB.", ".BB.", "...."}, heights);
+            m.boulders = {{1, 1, 2, 2}};
+            auto p = classify_terrain(m);
+            CHECK(p.tiles[5].rock_edges == (RockEdgeN | RockEdgeW));
+            CHECK(p.tiles[10].rock_edges == (RockEdgeS | RockEdgeE));
+            CHECK(p.tiles[5].height == p.tiles[10].height);
+            return p.tiles[5].height;
+        };
+        CHECK(height({"1111", "1331", "1331", "1111"}) == 1);
+        CHECK(height({"2112", "1331", "1331", "2112"}) == 1);  // the corners don't touch it
+        CHECK(height({"1111", "1331", "1331", "1221"}) == 3);  // two shelves meet: as solved
+    }
+
+    TEST_CASE("only a real drop or a rise behind it makes blocked ground steep at the water") {
+        auto shore = [](const std::vector<std::string>& rows, const std::vector<std::string>& heights) {
+            return classify_terrain(map_of(rows, heights)).shore[1].surface;
+        };
+        CHECK(shore({"~#."}, {"000"}) == ShoreSurface::Default);
+        CHECK(shore({"~#."}, {"001"}) == ShoreSurface::Cliff);
+        CHECK(shore({"~#."}, {"011"}) == ShoreSurface::Cliff);
+        CHECK(shore({"~..", "..."}, {"011", "000"}) == ShoreSurface::Default);  // a walkable one is a beach
+        CHECK(shore({"~#.", "..."}, {"000", "001"}) == ShoreSurface::Cliff);     // a mound's corner
+        // ground drawn as water, such as a puddle
+        auto m = map_of({"~."}, {"00"});
+        for (int& g : facts(m, 1, 0).ground) g = Sea;
+        CHECK(classify_terrain(m).shore[1].surface == ShoreSurface::Edge);
+        facts(m, 1, 0).ground[3] = Grass;
+        CHECK(classify_terrain(m).shore[1].surface == ShoreSurface::Default);
+    }
+
+    TEST_CASE("the ground beside a dry foot carries on up to the wall") {
+        // sand to the south of the middle wall, sea to the west one
+        auto m = map_of({"www", "~.."}, {"000", "000"});
+        for (int& g : facts(m, 1, 1).ground) g = Sand;
+        auto p = classify_terrain(m);
+        CHECK(p.tiles[0].meets == Foot::WetStone);
+        CHECK(p.tiles[1].meets == Foot::Ground);
+        auto ground = [&](int qx, int qy) { return p.ground[static_cast<size_t>(qy) * 2 * m.width + qx]; };
+        CHECK(ground(2, 1) == Sand);
+        CHECK(ground(3, 1) == Sand);
+        CHECK(ground(2, 0) == Grass);  // the upper quarters don't touch the floor
+        // the water draws land over the bare stone and the sea, never the reverse
+        auto land = shore_ground(m, p);
+        REQUIRE(land.size() == p.ground.size());
+        for (int c : land) CHECK((c == Grass || c == Sand));
+        CHECK(shore_ground(map_of({"~~"}, {"00"}), classify_terrain(map_of({"~~"}, {"00"}))).empty());
+    }
+
+    TEST_CASE("unknown ground is filled in from its own level, and a stone floor is stone all over") {
+        auto m = map_of({"..."}, {"001"});
+        for (int& g : facts(m, 0, 0).ground) g = Slab;
+        for (int& g : facts(m, 1, 0).ground) g = -1;
+        auto p = classify_terrain(m);
+        for (int qx : {2, 3}) CHECK(p.ground[qx] == Slab);
+        CHECK(p.tiles[0].stone_ground);
+        CHECK(p.tiles[1].stone_ground);
+        CHECK_FALSE(p.tiles[2].stone_ground);
+        facts(m, 0, 0).ground[1] = Grass;
+        CHECK_FALSE(classify_terrain(m).tiles[0].stone_ground);
+    }
+
+}  // TEST_SUITE
