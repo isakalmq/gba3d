@@ -143,7 +143,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | rustboro_house, _house_wide, _school, _flats | 3,536–5,726 | 2 | a palette of plain colours |
 | rustboro_cottage, _tower, _apartments | 2,750–6,026 | 2 | a palette of plain colours |
 | devon | 8,684 | 1 | a palette of plain colours |
-| rustboro_fountain | 7,632 | 4 | a 256 px stone texture made in the script and its derived normal maps |
+| rustboro_fountain | 6,264 | 3 | a palette of plain colours |
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
@@ -198,7 +198,7 @@ apartments stop at 6.6 tiles): at full height their roofs would reach the game's
 and roofing marks are flat quads a hair off the surface, low in contrast, and all the plain colours
 share one palette texture, so a building is two draw surfaces.
 
-The fountain's wall is cut stones: upright on both sides, under a coping that slopes both ways
+The fountain's wall is plain cut blocks: upright on both sides, under a coping that slopes both ways
 from a ridge along its middle. Its water is ordinary geometry with two materials the client
 animates by name, `water_pool` (level water that something falls into) and `water_flow` (water in
 the air or running over an edge). Any model can use them if it lays its UVs out as

@@ -1,59 +1,51 @@
 // Water in a basin that a fountain falls into: a model's material named `water_pool`
-// (WorldLighting). UV is the place on the surface from the middle, 1 being the ring where the
-// water lands (tools/blender/overworld/rustboro_fountain.py). Ripples run out from there.
+// (WorldLighting), in the colours and simple lines of the ponds and the sea (water.gdshader).
+// UV is the place on the surface from the middle, 1 being the ring where the water lands, and
+// UV2.x how far the basin's wall is, in the same units
+// (tools/blender/overworld/rustboro_fountain.py).
 shader_type spatial;
 
 #include "res://assets/lighting/sun.gdshaderinc"
 
-const int DROPS = 9;
-
-float hash(float n) {
-	return fract(sin(n * 12.9898) * 43758.5453);
+float seed(vec2 cell) {
+	vec3 v = fract(cell.xyx * vec3(0.1031, 0.1030, 0.0973));
+	v += dot(v, v.yzx + 33.33);
+	return fract((v.x + v.y) * v.z);
 }
 
-float vnoise(vec2 p) {
-	vec2 i = floor(p), f = fract(p);
-	f = f * f * (3.0 - 2.0 * f);
-	vec4 h = fract(sin(vec4(0.0, 1.0, 57.0, 58.0) + i.x + i.y * 57.0) * 43758.5453);
-	return mix(mix(h.x, h.y, f.x), mix(h.z, h.w, f.x), f.y);
-}
-
-// The height of the water: rings from the landing, bent so they aren't true circles, and
-// rounder ones where single drops hit it.
-float height(vec2 p) {
-	float r = length(p) + 0.09 * (vnoise(p * 3.1 + TIME * 0.25) - 0.5);
-	float out_from = abs(r - 1.0);
-	float h = sin(out_from * 27.0 - TIME * 6.0) * exp(-out_from * 3.4);
-	h += 0.35 * (vnoise(p * 5.0 + vec2(TIME * 0.7, -TIME * 0.5)) - 0.5);
-	for (int i = 0; i < DROPS; i++) {
-		float n = float(i);
-		float beat = TIME * 0.62 + n / float(DROPS);
-		float age = fract(beat);
-		float seed = n * 7.3 + mod(floor(beat), 97.0) * 3.1;
-		float a = 6.2832 * hash(seed);
-		vec2 at = (0.95 + 0.4 * hash(seed + 1.7)) * vec2(cos(a), sin(a));
-		float d = distance(p, at) - 0.5 * age;
-		h += 0.8 * (1.0 - age) * smoothstep(0.0, 0.1, age) * sin(d * 40.0) * exp(-d * d * 260.0);
-	}
-	return h;
+// The sea's star glints.
+float glint(vec2 p) {
+	vec2 cell = floor(p);
+	float r = seed(cell);
+	vec2 q = abs(fract(p) - 0.22 - 0.56 * vec2(r, seed(cell + 17.0)));
+	float pulse = smoothstep(0.93, 1.0, sin(TIME * 1.8 + r * 57.0));
+	return pulse * (1.0 - smoothstep(0.15, 0.30, sqrt(q.x) + sqrt(q.y * 0.77)));
 }
 
 void fragment() {
-	vec2 p = UV;
-	float r = length(p);
-	const float STEP = 0.012;
-	float h = height(p);
-	vec2 slope = vec2(height(p + vec2(STEP, 0.0)) - h, height(p + vec2(0.0, STEP)) - h) / STEP;
-	// the light side and the dark side of each ripple
-	float lit = dot(slope, vec2(-0.42, -0.9)) * 0.055;
-	vec3 deep = vec3(0.315, 0.49, 0.505), shallow = vec3(0.44, 0.61, 0.61);
-	vec3 water = mix(shallow, deep, smoothstep(0.75, 1.5, r));
-	water += vec3(0.095, 0.105, 0.10) * clamp(lit, -1.0, 1.0);
-	water = mix(water, vec3(0.80, 0.93, 0.93), 0.55 * smoothstep(0.62, 1.2, lit));
-	// broken foam where the water lands
-	float churn = vnoise(p * 13.0 + vec2(0.0, TIME * 2.3)) + 0.6 * vnoise(p * 25.0 - TIME * 3.1);
-	float foam = (1.0 - smoothstep(0.02, 0.17, abs(r - 1.01))) * smoothstep(0.45, 1.05, churn + 0.12);
-	ALBEDO = mix(water, vec3(0.88, 0.96, 0.96), foam * 0.85);
-	NORMAL = normalize(NORMAL + mat3(VIEW_MATRIX) * vec3(-slope.x, 0.0, -slope.y) * 0.006);
+	float r = length(UV), around = atan(UV.y, UV.x), wall = UV2.x;
+	float aa = fwidth(r);
+	float sway = sin(around * 3.0 + TIME * 0.9) + sin(around * 5.0 - TIME * 1.3);
+	vec3 water = mix(vec3(0.245, 0.603, 0.60), vec3(0.235, 0.50, 0.66), smoothstep(0.02, 0.42, wall + 0.02 * sway));
+	// rings that widen from the landing, each an arc or two rather than a whole circle
+	const float APART = 0.27;
+	float step_out = (r + 0.012 * sway - 1.0) / APART - TIME * 0.55;
+	float id = floor(step_out);
+	float line = abs(fract(step_out) - 0.5) * APART;
+	float arc = smoothstep(-0.25, 0.55, sin(around * 2.0 + id * 2.4) + 0.4 * sin(around * 3.0 - id));
+	float ring = arc * (1.0 - smoothstep(0.010, 0.022 + aa, line / (0.4 + 0.6 * arc)));
+	ring *= smoothstep(1.06, 1.16, r) * (1.0 - smoothstep(1.35, 1.75, r));
+	// the pale line that laps at the wall, as along the coasts
+	float lap = 1.0 - smoothstep(0.010, 0.022 + aa, abs(wall - 0.055 - 0.012 * sway));
+	water = mix(water, vec3(0.68, 0.86, 0.83), max(0.55 * ring, 0.42 * lap));
+	// a scalloped collar of foam where the water lands
+	float bob = 0.5 + 0.5 * sin(TIME * 4.0 + floor(around * 2.0) * 1.9);
+	float scallop = abs(sin(around * 7.0 + 0.35 * sin(TIME * 1.1)));
+	float outer = 1.03 + 0.075 * scallop + 0.02 * bob;
+	float foam = smoothstep(0.90, 0.90 + aa, r) * (1.0 - smoothstep(outer - aa, outer + aa, r));
+	float halo = smoothstep(0.84, 0.86, r) * (1.0 - smoothstep(outer + 0.05, outer + 0.07 + aa, r));
+	water = mix(water, vec3(0.40, 0.70, 0.76), 0.6 * halo);
+	ALBEDO = mix(water, vec3(0.80, 0.90, 0.92), foam);
+	EMISSION = vec3(0.86, 0.95, 1.0) * glint(UV * 1.7 + 0.3) * step(1.12, r);
 	ROUGHNESS = 1.0;
 }
