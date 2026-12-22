@@ -422,7 +422,8 @@ void WorldView3D::find_doors(Node* node, const Transform3D& xf) {
     if (auto* mi = Object::cast_to<MeshInstance3D>(node); mi && mi->get_mesh().is_valid()) {
         const String name = mi->get_name();
         const bool swings = name.begins_with("door_swing_"), slides = name.begins_with("door_slide_");
-        if (swings || slides) {
+        const bool narrows = name.begins_with("door_narrow_");
+        if (swings || slides || narrows) {
             const AABB box = mi->get_mesh()->get_aabb();
             const Vector3 at = xf.xform(box.get_center());
             const float side = name.contains("_right") ? 1.f : -1.f;
@@ -433,7 +434,8 @@ void WorldView3D::find_doors(Node* node, const Transform3D& xf) {
             leaf.y = static_cast<int>(std::floor(at.z));
             // hinged on the right, the free edge is to the left and goes back (-z)
             if (swings) leaf.turn = -side * Math::deg_to_rad(DoorSwingDeg);
-            else leaf.slide = side * box.size.x;
+            else if (slides) leaf.slide = side * box.size.x;
+            else leaf.narrow = true;
             doors_.push_back(leaf);
         }
     }
@@ -451,6 +453,8 @@ void WorldView3D::update_doors(double frame) {
         leaf.open = open;
         float eased = open * open * (3 - 2 * open);   // it starts and stops gently
         Transform3D move(Basis(Vector3(0, 1, 0), leaf.turn * eased), Vector3(leaf.slide * eased, 0, 0));
+        // all but nothing: a width of 0 would have no normals to light
+        if (leaf.narrow) move.basis = Basis::from_scale(Vector3(std::max(1 - eased, 0.01f), 1, 1));
         leaf.node->set_transform(leaf.closed * move);
     }
 }

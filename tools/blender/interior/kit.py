@@ -666,6 +666,9 @@ def join(objs, name):
     return ob
 
 
+DOOR_INSIDE = "#343a54"  # the dark behind an open door
+
+
 def cut(ob, lo, hi, mat):
     """Cut a box out of a closed solid: a doorway to walk into. The hole's walls, floor and
     ceiling get `mat`."""
@@ -682,9 +685,11 @@ def cut(ob, lo, hi, mat):
 
 def door_leaf(parts, motion, hinge=(0, 0, 0)):
     """Join the parts of a door into the object WorldView3D opens: `motion` is "swing_right"
-    or "swing_left" (hinged on that side as seen from the front, opening inwards) or
-    "slide_right" or "slide_left" (its own width into the wall). Its origin is the hinge's
-    foot. Export it beside the building: kit.export([building, leaf], ...)."""
+    or "swing_left" (hinged on that side as seen from the front, opening inwards),
+    "slide_right" or "slide_left" (its own width into the wall), or "narrow_right" or
+    "narrow_left" (drawn in towards that side, as if sliding into a wall too short for it).
+    `hinge` becomes its origin: the edge on that side, which it turns or narrows about.
+    Export it beside the building: kit.export([building, leaf], ...)."""
     ob = join(parts, "door_" + motion)
     apply_transforms(ob)
     ob.data.transform(Matrix.Translation(-Vector(hinge)))

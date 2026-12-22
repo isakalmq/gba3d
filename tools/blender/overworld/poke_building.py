@@ -65,7 +65,7 @@ PALETTE = {
     "footing": ("#83838b", 0.9),
     "navy": ("#414a6a", 0.6),
     "glass": ("#62acee", 0.12),
-    "inside": ("#343a54", 0.9),  # the dark behind the open door
+    "inside": (kit.DOOR_INSIDE, 0.9),  # the dark behind the open door
     "pale": ("#dee6ee", 0.6),
     "white": ("#ffffff", 0.5),
     "lettering": ("#cd4152", 0.5),

@@ -102,11 +102,13 @@ on the silhouette, entrances and roof edges first.
 ### Doors
 
 A door the game animates is a separate object in the building's GLB, so WorldView3D can open
-it. Its name says how: `door_swing_right` or `door_swing_left` (hinged on that side as seen from
-the front, opening inwards about its origin), `door_slide_right` or `door_slide_left` (sliding
-its own width that way). `kit.door_leaf` makes one from its parts. Follow the sprite's frames in
-the decomp's `graphics/door_anims`: Hoenn's houses hinge on the right, the Center's and Mart's
-pane slides right, a gym's two panes part.
+it. Its name says how: `door_swing_right` or `door_swing_left` (hinged on that side as seen
+from the front, opening inwards about its origin), `door_slide_right` or `door_slide_left`
+(sliding its own width that way), `door_narrow_right` or `door_narrow_left` (narrowing towards
+its origin on that side, which looks the same as sliding for a pane with only level bands on
+it, where the wall is too short to slide into: the gym). `kit.door_leaf` makes one from its
+parts. Follow the sprite's frames in the decomp's `graphics/door_anims`: Hoenn's houses hinge
+on the right, the Center's and Mart's pane slides right, a gym's two panes part.
 
 - Behind the door goes a dark doorway about a tile deep (material `inside`), since the player
   walks to the middle of the door's tile before the game hides them. `kit.cut` cuts it out of

@@ -50,6 +50,7 @@ PALETTE = {
     "footing": ("#83838b", 0.9),
     "shadow": ("#62627b", 0.85),  # the band under the eaves, the roof deck, fascia
     "navy": ("#414a6a", 0.6),
+    "inside": (kit.DOOR_INSIDE, 0.9),  # the dark behind the open door
     "door": ("#cd8b6a", 0.6),
     "door_frame": ("#f6a483", 0.6),
     "glass": ("#8ec4f4", 0.12),  # one glass: the sprite's lighter and deeper panes are light
@@ -143,15 +144,32 @@ parts += boards("board_e", FY, BACK_Y, "east")
 parts += boards("board_b", SIDE_X0 - BOARD_T, SIDE_X1 + BOARD_T, "back")
 
 # -- door: X -1 .. 0 ---------------------------------------------------------------------------
+# hinged on the right and opening inwards, into a dark doorway the player walks into
 DX0, DX1, DZ = -0.94, -0.06, 2.0
-parts.append(B("door_outline", (DX0 - 0.04, FY - 0.03, 0.1), (DX1 + 0.04, FY + 0.01, DZ + 0.04), MAT["navy"]))
-parts.append(B("door_frame", (DX0, FY - 0.05, 0.1), (DX1, FY - 0.02, DZ), MAT["door_frame"]))
-parts.append(
-    B("door", (DX0 + 0.06, FY - 0.07, 0.1), (DX1 - 0.04, FY - 0.04, DZ - 0.06), MAT["door"], bevel=0.01, segments=1)
+L0, L1, LZ, YD = DX0 + 0.06, DX1 - 0.06, DZ - 0.06, FY + 0.02  # the leaf, and its face
+INSIDE = 1.05
+for solid in [p for p in parts if p.name in ("footing", "wall", "wainscot")]:
+    kit.cut(solid, (L0, Y0 - 0.2, -0.2), (L1, FY + INSIDE, LZ), MAT["inside"])
+parts.append(B("doorway_floor", (L0, Y0, 0.0), (L1, FY + INSIDE, 0.03), MAT["footing"]))
+for name, x0, x1, z0, z1 in (
+    ("left", DX0, L0, 0.0, DZ),
+    ("right", L1, DX1, 0.0, DZ),
+    ("top", DX0, DX1, LZ, DZ),
+):
+    edge = 0.04
+    o0, o1 = (x0 - edge if name != "right" else x0), (x1 + edge if name != "left" else x1)
+    parts.append(B(f"door_outline_{name}", (o0, FY - 0.01, z0), (o1, FY + 0.05, z1 + edge), MAT["navy"]))
+    parts.append(B(f"door_frame_{name}", (x0, FY - 0.02, z0), (x1, FY + 0.06, z1), MAT["door_frame"]))
+leaf = kit.door_leaf(
+    [
+        B("door", (L0, YD, 0.03), (L1, YD + 0.04, LZ), MAT["door"], bevel=0.01, segments=1),
+        B("door_glass_rim", (DX0 + 0.16, YD - 0.01, 1.38), (DX1 - 0.14, YD + 0.01, 1.74), MAT["navy"]),
+        B("door_glass", (DX0 + 0.2, YD - 0.02, 1.42), (DX1 - 0.18, YD, 1.7), MAT["glass"]),
+        kit.sphere("knob", 0.045, (DX0 + 0.13, YD - 0.03, 1.0), MAT["knob"], segments=10, rings=6),
+    ],
+    "swing_right",
+    (L1, YD, 0),
 )
-parts.append(B("door_glass_rim", (DX0 + 0.16, FY - 0.08, 1.38), (DX1 - 0.14, FY - 0.06, 1.74), MAT["navy"]))
-parts.append(B("door_glass", (DX0 + 0.2, FY - 0.09, 1.42), (DX1 - 0.18, FY - 0.07, 1.7), MAT["glass"]))
-parts.append(kit.sphere("knob", 0.045, (DX0 + 0.13, FY - 0.1, 1.0), MAT["knob"], segments=10, rings=6))
 
 # -- window: X 0 .. 1 -----------------------------------------------------------------------------
 WX0, WX1, WZ0, WZ1 = 0.06, 0.94, 0.9, 2.2
@@ -281,4 +299,4 @@ kit.smooth(ridge, angle=40)
 parts.append(ridge)
 
 house = kit.join(parts, "oldale_house")
-kit.export([house], "oldale_house", OUT, BLEND)
+kit.export([house, leaf], "oldale_house", OUT, BLEND)

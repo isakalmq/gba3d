@@ -27,6 +27,7 @@ import kit  # noqa: E402
 FRONT = -1.44  # the front wall's face: just inside the footprint's south edge
 DOORWAY = (1.0, 2.0)  # width and height of the opening a door is set in
 RECESS = 0.16  # and how far its back stands behind the wall's face
+INSIDE = 0.98  # how far the dark behind the door goes in: the player walks into it
 
 # width, depth and wall height; the door's column; windows as (column, height of the middle);
 # window height; whether the roof has the shaft
@@ -87,7 +88,9 @@ class Builder:
         kit.reset()
         self.palette = kit.Palette("rustboro", COLOURS, rough=0.8)
         self.glass = kit.material("glass", base="#8ec0e8", rough=0.25)
+        self.inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
         self.parts = []
+        self.leaves = []  # doors, meshes of their own
 
     def mat(self, colour):
         return self.glass if colour == "glass" else self.palette[colour]
@@ -139,7 +142,7 @@ class Builder:
     def export(self, name, out, blend):
         model = kit.join(self.parts, name)
         kit.apply_transforms(model)
-        kit.export([model], name, out, blend)
+        kit.export([model, *self.leaves], name, out, blend)
 
 
 def arch(w, h, steps=8):
@@ -179,12 +182,14 @@ def door(b, finish, x, y):
     (see walls): the frame is flush with the wall and the leaf stands back from it."""
     w, h = DOORWAY[0] / 2, DOORWAY[1]
     back = y + RECESS
-    b.box("steel", (x - w, back - 0.03, 0), (x + w, back + 0.02, h))
     i, top = w - 0.1, h - 0.1
     frame = [(w, 0), (w, h), (-w, h), (-w, 0), (-i, 0), (-i, top), (i, top), (i, 0)]
     b.shape(finish + "_trim", frame, x, y + 0.01, 0, RECESS)
     b.box(finish + "_base", (x - i, y + 0.01, 0), (x + i, back, 0.05))
-    b.box("navy", (x - 0.36, back - 0.05, 0.05), (x + 0.36, back, 1.84))
+    b.box(finish + "_base", (x - i, back, 0), (x + i, back + INSIDE, 0.05))
+    # the leaf, hinged on the right and opening inwards
+    fixed, b.parts = b.parts, []
+    b.box("navy", (x - i, back - 0.05, 0.05), (x + i, back, top))
     b.box("steel", (x - 0.3, back - 0.06, 0.13), (x + 0.3, back, 1.78))
     b.box("navy", (x - 0.25, back - 0.067, 0.18), (x + 0.25, back, 1.73))
     cx, cz, t = 0.25, 0.775, 0.055
@@ -193,6 +198,8 @@ def door(b, finish, x, y):
         bar = [(max(-0.25, min(0.25, u)), v) for u, v in bar]
         b.shape(finish + "_trim", bar, x, back - 0.085, 0.955, 0.03)
     b.shape(finish + "_trim", [(0, -0.17), (0.13, 0), (0, 0.17), (-0.13, 0)], x, back - 0.095, 0.955, 0.03)
+    b.leaves.append(kit.door_leaf(b.parts, "swing_right", (x + i, back - 0.05, 0)))
+    b.parts = fixed
 
 
 def walls(b, finish, x0, x1, y0, y1, height, openings, door_x=None):
@@ -205,10 +212,15 @@ def walls(b, finish, x0, x1, y0, y1, height, openings, door_x=None):
         left, right, top = door_x - DOORWAY[0] / 2, door_x + DOORWAY[0] / 2, DOORWAY[1]
         outline += [(left, 0), (left, top), (right, top), (right, 0)]
         b.box(base, (x0 - 0.086, y0 + RECESS, 0), (x1 + 0.086, y1 + 0.09, 0.336), 0.03, 2)
+        plinth = b.parts[-1]
         b.box(base, (x0 - 0.09, y0 - 0.09, 0), (left, y0 + RECESS + 0.1, 0.34), 0.03, 2)
         b.box(base, (right, y0 - 0.09, 0), (x1 + 0.09, y0 + RECESS + 0.1, 0.34), 0.03, 2)
     b.shape(finish + "_wall", outline, 0, y0, 0, RECESS)
     b.box(finish + "_wall", (x0, y0 + RECESS, 0), (x1, y1, height))
+    if door_x is not None:  # the dark doorway, through the plinth and the wall
+        for solid in (plinth, b.parts[-1]):
+            hole = (door_x - 0.4, y0, -0.2), (door_x + 0.4, y0 + RECESS + INSIDE, DOORWAY[1] - 0.1)
+            kit.cut(solid, *hole, b.inside)
     for face, a0, a1, plane in (
         ("south", x0, x1, y0),
         ("north", x0, x1, y1),

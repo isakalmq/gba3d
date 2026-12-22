@@ -82,6 +82,7 @@ PALETTE = {
     "grey": ("#84848c", 0.9),  # roof deck (the tile joints), footing, kick plate
     "glass": ("#6bbdc6", 0.12),
     "glass_light": ("#a5d6e7", 0.15),
+    "inside": (kit.DOOR_INSIDE, 0.9),  # the dark behind the open door
     "green": ("#73ad39", 0.6),  # awnings, door
     "white": ("#efeff7", 0.5),  # awning edges
     "frosted": ("#d6dead", 0.7),  # wainscot battens, lock plate
@@ -379,13 +380,25 @@ LEFT = Wall((-SX, 0, 0), (-1, 0, 0))  # a = -Y
 
 
 # -- body: plaster solids under the roof, the door bay set back ------------------------------
-def body(x0, x1, y0):
+def body(x0, x1, y0, z0=0.0):
     zf, zr, zb = deck_under(y0) - 0.01, deck_under(0) - 0.02, deck_under(FY) - 0.01
-    m.prism([(x0, y0, 0), (x0, FY, 0), (x0, FY, zb), (x0, 0, zr), (x0, y0, zf)], (x1 - x0, 0, 0), "plaster")
+    m.prism([(x0, y0, z0), (x0, FY, z0), (x0, FY, zb), (x0, 0, zr), (x0, y0, zf)], (x1 - x0, 0, 0), "plaster")
 
 
 body(-SX, BAY0, -FY)
-body(BAY0, BAY1, -FY + BAY_D)
+YB = -FY + BAY_D  # back of the bay, where the door hangs
+INSIDE = 1.05  # how far the doorway goes in behind the door: the player walks into it
+body(BAY0, DOOR0, YB)
+body(DOOR1, BAY1, YB)
+body(DOOR0, DOOR1, YB, DOOR_TOP)
+m.box((DOOR0, YB + INSIDE, 0), (DOOR1, FY, DOOR_TOP), "plaster")
+for lo, hi in (
+    ((DOOR0, YB, FOOT), (DOOR0 + 0.02, YB + INSIDE, DOOR_TOP)),
+    ((DOOR1 - 0.02, YB, FOOT), (DOOR1, YB + INSIDE, DOOR_TOP)),
+    ((DOOR0, YB + INSIDE - 0.02, FOOT), (DOOR1, YB + INSIDE, DOOR_TOP)),
+    ((DOOR0, YB, DOOR_TOP - 0.02), (DOOR1, YB + INSIDE, DOOR_TOP)),
+):
+    m.box(lo, hi, "inside")
 body(BAY1, SX, -FY)
 m.box((BAY0, -FY - 0.025, LINTEL), (BAY1, -FY + BAY_D, deck_under(-FY) - 0.01), "slate")  # over the bay
 
@@ -506,31 +519,33 @@ window(BACK, 1.5, False)
 
 # -- door bay: two pairs of slim light columns flush with the wall, slate between and behind,
 #    the door under an olive panel ---------------------------------------------------------------
-YB = -FY + BAY_D  # back of the bay
-m.box((BAY0, YB - 0.015, FOOT), (BAY1, YB, LINTEL), "slate")
+m.box((BAY0, YB - 0.015, FOOT), (DOOR0, YB, LINTEL), "slate")
+m.box((DOOR1, YB - 0.015, FOOT), (BAY1, YB, LINTEL), "slate")
+m.box((DOOR0, YB - 0.015, DOOR_TOP), (DOOR1, YB, LINTEL), "slate")
 m.box((BAY0, -FY - 0.02, FOOT), (BAY0 + 0.015, YB, LINTEL), "slate")
 m.box((BAY1 - 0.015, -FY - 0.02, FOOT), (BAY1, YB, LINTEL), "slate")
 for x in (0.125, 0.375, 1.625, 1.875):
     m.box((x - 0.065, -FY - 0.02, PLINTH), (x + 0.065, -FY + 0.11, LINTEL), "plaster")
     m.box((x - 0.075, -FY - 0.03, FOOT), (x + 0.075, -FY + 0.12, PLINTH), "navy")
 m.box((0.42, -EY - 0.02, 0), (1.58, YB, 0.08), "pillar")  # step
-# door: navy frame, green leaf with a grey lower panel, glass slit and pull bar on the right
-m.box((DOOR0, YB - 0.03, FOOT), (DOOR1, YB - 0.01, DOOR_TOP), "navy")
+# door: a navy frame, and in it the green leaf with a grey lower panel, glass slit and pull bar,
+# a mesh of its own hinged on the right
 for x0, x1, z0, z1 in (
     (DOOR0, DOOR0 + 0.0625, FOOT, DOOR_TOP),
     (DOOR1 - 0.0625, DOOR1, FOOT, DOOR_TOP),
     (DOOR0, DOOR1, DOOR_TOP - 0.06, DOOR_TOP),
 ):
-    m.box((x0, YB - 0.09, z0), (x1, YB - 0.01, z1), "navy")
-D0, D1 = DOOR0 + 0.0625, DOOR1 - 0.0625
-m.box((D0, YB - 0.06, 0.08), (D1, YB - 0.03, 0.46), "grey")
-m.box((D0, YB - 0.06, 0.46), (D1, YB - 0.03, DOOR_TOP - 0.06), "green")
-m.box((1.0625, YB - 0.075, 0.34), (1.3125, YB - 0.06, 1.72), "slate")  # slit frame
-m.box((1.11, YB - 0.085, 0.39), (1.1875, YB - 0.075, 1.67), "glass")
-m.box((1.1875, YB - 0.085, 0.39), (1.265, YB - 0.075, 1.67), "glass_light")
-m.box((1.0, YB - 0.1, 0.58), (1.04, YB - 0.06, 1.56), "olive")  # pull bar
-m.box((0.585, YB - 0.07, 0.88), (0.705, YB - 0.06, 1.0), "navy")  # lock plate
-m.box((0.6, YB - 0.095, 0.895), (0.69, YB - 0.07, 0.985), "frosted")
+    m.box((x0, YB - 0.03, z0), (x1, YB + 0.06, z1), "navy")
+D0, D1, YD = DOOR0 + 0.0625, DOOR1 - 0.0625, YB + 0.02
+leaf = Mesh()
+leaf.box((D0, YD, 0.08), (D1, YD + 0.04, 0.46), "grey")
+leaf.box((D0, YD, 0.46), (D1, YD + 0.04, DOOR_TOP - 0.06), "green")
+leaf.box((1.0625, YD - 0.015, 0.34), (1.3125, YD, 1.72), "slate")  # slit frame
+leaf.box((1.11, YD - 0.025, 0.39), (1.1875, YD - 0.015, 1.67), "glass")
+leaf.box((1.1875, YD - 0.025, 0.39), (1.265, YD - 0.015, 1.67), "glass_light")
+leaf.box((1.0, YD - 0.04, 0.58), (1.04, YD, 1.56), "olive")  # pull bar
+leaf.box((0.585, YD - 0.01, 0.88), (0.705, YD, 1.0), "navy")  # lock plate
+leaf.box((0.6, YD - 0.035, 0.895), (0.69, YD - 0.01, 0.985), "frosted")
 m.box((DOOR0, YB - 0.05, DOOR_TOP), (DOOR1, YB - 0.01, LINTEL), "olive")  # panel above
 
 
@@ -671,4 +686,5 @@ print(
     f"roof: gable {PITCH:.0f} deg, ridge deck Z {Z_R:.3f}, tile row {ROW:.3f}, ridge band {RIDGE}; "
     f"chimney axis ({VX}, 0), housing top {Z_HT:.2f}, rim top {Z_RIM:.2f}, depth {Z_RIM - Z_FLOOR:.2f}"
 )
-kit.export([lab, chimney], "birch_lab", OUT, BLEND)
+door = kit.door_leaf([leaf.build("leaf")], "swing_right", (D1, YD, 0))
+kit.export([lab, chimney, door], "birch_lab", OUT, BLEND)
