@@ -54,7 +54,8 @@ check-data: data-tool
 	cmp build/check-data/windows_bpee.json godot/assets/ui/windows_bpee.json || { echo "windows_bpee.json is stale: rerun tools/gen_window_styles.py"; exit 1; }
 	cmp build/check-data/heights_bpee.json native/data/heights_bpee.json || { echo "heights_bpee.json is stale: rerun tools/heights/export.py"; exit 1; }
 
-# The client's tests (client/tests): the parts of the client that need no Godot or ROM.
+# The client's tests (client/tests): the parts of the client that need no Godot. The
+# suite rom checks every map's terrain for holes, on the same ROM as `make test`.
 client-test:
 	cmake -S client/tests -B build/client-tests -G Ninja -DCMAKE_BUILD_TYPE=Release $(CMAKE_FLAGS)
 	cmake --build build/client-tests

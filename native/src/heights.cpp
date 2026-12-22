@@ -80,6 +80,12 @@ Heights Heights::parse(std::string_view text) {
             }
         };
         read_rows(rows, m.heights, "rows");
+        if (v.contains("surface_rows")) {
+            read_rows(v.at("surface_rows"), m.surfaces, "surface_rows");
+            for (auto role : m.surfaces)
+                if (role > static_cast<uint8_t>(SurfaceRole::Corner))
+                    throw std::runtime_error(name + ": unknown terrain surface");
+        }
         read_rows(v.at("style_rows"), m.styles, "style_rows");
         for (const auto& c : v.at("ground_colors")) m.ground_colours.push_back(colour(c.get<std::string>()));
         read_rows(v.at("ground_rows"), m.ground, "ground_rows");
@@ -163,6 +169,12 @@ std::optional<int> Heights::style_at(const std::string& name, int x, int y) cons
     auto r = resolve(name, x, y);
     if (!r) return std::nullopt;
     return r->map->style(r->x, r->y);
+}
+
+SurfaceRole Heights::surface_at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    if (!r || r->map->surfaces.empty()) return SurfaceRole::Ground;
+    return static_cast<SurfaceRole>(r->map->surfaces[static_cast<size_t>(r->y) * r->map->width + r->x]);
 }
 
 int Heights::rock_at(const std::string& name, int x, int y) const {

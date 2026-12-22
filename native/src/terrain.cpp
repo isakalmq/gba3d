@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 #include "terrain_corner.hpp"
+#include "terrain_surfaces.hpp"
 #include "terrain_cave.hpp"
 
 namespace emerald {
@@ -63,9 +64,12 @@ float noise(float x, float y, float z) {
 /// A point of a tile's surface, with what colours it.
 struct Sample {
     V3 pos;
-    float land_blend = 0; // the raised ground at the top of a coastal bank
     float slope = 0;    // how much of a slope the point is on, 0..1
     float crease = 0;   // 0..1: how deep in a crevice (or a strata band's shadow)
+    float shelf = 0;    // coverage of a level rock top up to its rounded shoulder
+    float floor_blend = 0;
+    float wall = -1; // mapped rock coverage, before relief
+    Colour floor_colour{};
     float stone_cover = 0;  // coverage across joins between strata tiles
     float face_height = -1;  // from foot (0) to rim (1), negative outside a layered face
     float rim = 0;      // 0..1: on a convex edge (the light lip of a cliff)
@@ -75,9 +79,15 @@ struct Sample {
 class Builder {
 public:
     explicit Builder(const TerrainInput& in)
-        : in_(in), corners_(in, [&](int x, int y) {
-              return blends(x, y - 1, x, y) && continuous_wall(in.at(x, y - 1)) && continuous_wall(in.at(x, y));
-          }) {
+        : in_(in),
+          corners_(in,
+                   [&](int x, int y) {
+                       return blends(x, y - 1, x, y) && continuous_wall(in.at(x, y - 1)) &&
+                              continuous_wall(in.at(x, y));
+                   }),
+          surfaces_(
+              in, [&](const TerrainTile& t) { return ordinary_rock(t); }, [&](int x, int y) { return rising(x, y); }),
+          contours_(in, [&](const TerrainTile& t) { return ordinary_rock(t); }) {
         small_.resize(in.tiles.size(), -1);
         for (int y = 0; y + 1 < in.height; ++y)
             for (int x = 0; x + 1 < in.width; ++x)
@@ -103,7 +113,8 @@ public:
             for (int x = 0; x < in.width; x++) needs[index(x, y)] = needs_detail(x, y);
         for (int y = 0; y < in.height; y++)
             for (int x = 0; x < in.width; x++) {
-                if (in.at(x, y).sea_level || in.at(x, y).land_boulder) {
+                if (surfaces_.samples_rim(x, y) || contours_.curved(x, y) || in.at(x, y).sea_level ||
+                    in.at(x, y).land_boulder) {
                     detailed_[index(x, y)] = true;
                     continue;
                 }
@@ -138,9 +149,12 @@ private:
         return in_.styles && t.style >= 0 && t.style < static_cast<int>(in_.styles->size()) ? (*in_.styles)[t.style]
                                                                                             : plain;
     }
-    bool continuous_wall(const TerrainTile& t) const {
+    bool ordinary_rock(const TerrainTile& t) const {
         auto shape = style(t).shape;
-        return !t.sea_level && !t.coastal_base && !t.land_boulder && shape != Shape::Strata && shape != Shape::Smooth;
+        return shape != Shape::Strata && shape != Shape::Smooth;
+    }
+    bool continuous_wall(const TerrainTile& t) const {
+        return (!t.sea_level || t.coastal_base || t.kind == Kind::Water) && !t.land_boulder && ordinary_rock(t);
     }
     static int layer_count(const TerrainStyle& st) { return st.bands > 0 ? st.bands : 3; }
 
@@ -225,7 +239,11 @@ private:
     /// game draws apart (TerrainTile::rock_edges, marked on either tile).
     bool cut(int ax, int ay, int bx, int by) const {
         int e = by < ay ? 0 : bx > ax ? 1 : by > ay ? 2 : 3;
-        return (in_.at(ax, ay).rock_edges >> e & 1) || (in_.at(bx, by).rock_edges >> ((e + 2) % 4) & 1);
+        const auto &a = in_.at(ax, ay), &b = in_.at(bx, by);
+        // A closed sea outline and an adjacent coastal wall can have
+        // water at the same elevation without sharing a rock surface.
+        if (a.sea_level && b.sea_level && a.coastal_base.has_value() != b.coastal_base.has_value()) return true;
+        return (a.rock_edges >> e & 1) || (b.rock_edges >> ((e + 2) % 4) & 1);
     }
     /// Whether the edge between neighbouring tiles is drawn as one surface: both free, of one
     /// style, and not two rocks the game draws apart.
@@ -268,12 +286,16 @@ private:
         return t.kind == Kind::Water ? t.height - in_.water_depth : t.height;
     }
 
+    bool rising(int x, int y) const {
+        auto [lo, hi] = std::minmax({corner(x, y), corner(x + 1, y), corner(x, y + 1), corner(x + 1, y + 1)});
+        return hi - lo > 1e-4f;
+    }
+
     bool needs_detail(int x, int y) const {
         const auto& t = in_.at(x, y);
         if (t.kind != Kind::Free) return false;
-        if (t.recess || t.sea_level || t.coastal_base) return true;
-        float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
-        if (std::max({a, b, c, d}) - std::min({a, b, c, d}) > 1e-4f) return true;
+        if (cliff_face(t) || t.recess || t.sea_level || t.coastal_base) return true;
+        if (rising(x, y)) return true;
         const int nx[] = {0, 1, 0, -1}, ny[] = {-1, 0, 1, 0};
         for (int e = 0; e < 4; e++) {   // a rim to round off: toward lower ground, or another rock
             int ox = x + nx[e], oy = y + ny[e];
@@ -296,19 +318,29 @@ private:
     /// The unshaped height of tile (x, y) at (u, v) within it, and its gradient (per tile).
     float base(int x, int y, float u, float v, float* gx = nullptr, float* gz = nullptr) const {
         const auto& t = in_.at(x, y);
-        if (t.kind != Kind::Free) {
+        if (t.kind != Kind::Free && !(t.kind == Kind::Water && t.sea_level)) {
             if (gx) *gx = *gz = 0;
             return floor_height(t);
         }
         float steep = style(t).steepness, du, dv;
         float pu = profile(u, steep, &du), pv = profile(v, steep, &dv);
         float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
-        if (corners_.sloping(x, y) && continuous_wall(t)) {
+        if (continuous_wall(t)) {
             auto [left, dl] = corners_.column(x, y, v, pv, dv);
             auto [right, dr] = corners_.column(x + 1, y, v, pv, dv);
+            // A flank ending at an exposed rim spans the whole last
+            // edge. Blend back into the shelf profile on the next row.
+            float twist = 0;
+            if (y > 0 && a != b && in_.at(x, y - 1).kind == Kind::Flat && cliff_face(t)) {
+                float slope;
+                float crest = profile(u, 1, &slope);
+                twist = (pu - crest) * dv;
+                pu = lerp(crest, pu, pv);
+                du = lerp(slope, du, pv);
+            }
             if (gx) {
                 *gx = (right - left) * du;
-                *gz = lerp(dl, dr, pu);
+                *gz = lerp(dl, dr, pu) + (right - left) * twist;
             }
             return lerp(left, right, pu);
         }
@@ -316,19 +348,7 @@ private:
             *gx = lerp(b - a, d - c, pv) * du;
             *gz = lerp(c - a, d - b, pu) * dv;
         }
-        float h = lerp(lerp(a, b, pu), lerp(c, d, pu), pv);
-        // The eased rock profile flattens near a dry corner. Let submerged
-        // corners pull the foot under water at least linearly, so the last
-        // strip of the wet tile cannot form a stone shelf beside the beach.
-        if (t.over_water && t.coastal_base) {
-            auto depth = [&](float height) { return std::max(0.f, *t.coastal_base - height); };
-            auto submerged = [&](float sx, float sy) {
-                return lerp(lerp(depth(a), depth(b), sx), lerp(depth(c), depth(d), sx), sy);
-            };
-            // Keep the rock relief driven by the original slope above.
-            h -= std::max(0.f, submerged(u, v) - submerged(pu, pv));
-        }
-        return h;
+        return lerp(lerp(a, b, pu), lerp(c, d, pu), pv);
     }
 
     /// Curvature follows the visible surface. At a shared edge floor() can
@@ -375,6 +395,12 @@ private:
             for (int i : {x, x + 1}) small_[index(i, j)] = id;
     }
 
+    // Keep bed depth out of the visible profile. Only the contact
+    // band at the bottom of the rock continues below the water plane.
+    float submerged_height(float height, float water, float wet = 1) const {
+        return height - in_.water_depth * 0.35f * wet * (1 - smoothstep(water, water + GroundTolerance, height));
+    }
+
     Sample small_rock(const Peak& peak, float px, float pz, const TerrainTile& t) const {
         // Piecewise linear slopes meet at an offset apex. Each reaches zero
         // at the original boundary, even where another rock shares that edge.
@@ -386,15 +412,13 @@ private:
         float rise = std::pow(clamp01(1 - radius), peak.exponent);
         float base = t.sea_level.value_or(t.height);
         float relief = t.land_boulder ? 1.f : t.height - base;
-        float y = lerp(base - in_.water_depth * 0.35f, base + relief * peak.height, rise);
+        float y = base + relief * peak.height * rise;
+        if (t.sea_level) y = submerged_height(y, base);
         Sample s;
-        // Preserve the unclamped profile for a soft contact shadow just
-        // outside the footprint, fading to zero before the next tile.
         s.hollow = 1 - smoothstep(base, base + 0.35f, y);
         if (t.land_boulder) {
             if (t.stone_ground) s.hollow *= smoothstep(0.f, 0.14f, rise);
-            y = std::max(y, base);
-            s.land_blend = 1 - smoothstep(0, 0.18f, y - base);
+            s.floor_blend = 1 - smoothstep(0, 0.18f, y - base);
         }
         s.pos = {px, y, pz};
         s.rim = smoothstep(0.45f, 1, rise);
@@ -412,36 +436,25 @@ private:
         // Broad changes in the direction of the tilt give a ridge saddles and spurs.
         float lean = noise(wx * 0.32f, 17, wz * 0.32f);
         float crest = noise(wx * 0.46f, 31, wz * 0.46f);
-        const bool bank = t.coastal_base || t.kind == Kind::Water;
-        float distance = 1, horizontal = 1, vertical = 1, diagonal = 0;
         float side[2] = {}, sum = 0, weight = 0, plateau = 0, flat_height = 0;
+        float landing = 0, landing_height = 0;
         int cx = static_cast<int>(std::floor(px)), cy = static_cast<int>(std::floor(pz));
         for (int y = cy - 1; y <= cy + 1; ++y)
             for (int x = cx - 1; x <= cx + 1; ++x) {
                 const auto& a = in_.at(x, y);
                 float u = px - x, v = pz - y;
-                if (bank) {
-                    // Measure from the raised land, including its diagonal
-                    // corners, so adjacent faces turn as a single shoulder.
-                    if (a.sea_level || (a.kind != Kind::Flat && a.kind != Kind::Free) || a.height <= water) continue;
-                    float d = std::hypot(u - clamp01(u), v - clamp01(v));
-                    if (v >= 0 && v <= 1) horizontal = std::min(horizontal, d);
-                    if (u >= 0 && u <= 1) vertical = std::min(vertical, d);
-                    if (d < distance) {
-                        distance = d;
-                        diagonal = std::min(std::abs(u - clamp01(u)), std::abs(v - clamp01(v)));
-                        flat_height = a.height;
-                    }
-                    continue;
-                }
                 if (a.sea_level != t.sea_level || a.coastal_base || a.kind == Kind::Water) continue;
                 float w = std::max(0.f, 1 - std::abs(u - 0.5f)) * std::max(0.f, 1 - std::abs(v - 0.5f));
                 w *= (1 + 0.75f * lean * (u - 0.5f)) * (1 + 0.75f * crest * (v - 0.5f));
                 sum += w * a.height;
                 weight += w;
                 float du = u - clamp01(u), dv = v - clamp01(v);
-                if (a.kind == Kind::Flat) {
+                if (a.kind == Kind::Flat || a.rock_shelf) {
                     float blend = 1 - smoothstep(0, 0.4f, std::hypot(du, dv));
+                    if (a.kind == Kind::Flat && blend > landing) {
+                        landing = blend;
+                        landing_height = a.height;
+                    }
                     if (blend > plateau) {
                         plateau = blend;
                         flat_height = a.height;
@@ -461,28 +474,20 @@ private:
             }
         float grain = noise(wx * st.detail * 0.32f, 0, wz * st.detail * 0.32f);
         float edge = std::hypot(side[0], side[1]);
-        if (bank) {
-            // Soften the inside of a turn where two perpendicular banks meet.
-            constexpr float radius = 0.36f;
-            float join = clamp01(1 - std::abs(horizontal - vertical) / radius);
-            distance = std::min(distance, std::min(horizontal, vertical) - radius * join * join / 4);
-            // Keep the centre of a diagonal surfable tile below the waves.
-            float width = 0.78f + 0.16f * crest + 0.06f * grain;
-            width = lerp(width, 0.70f, smoothstep(0, 0.5f, diagonal));
-            edge = smoothstep(0, width, distance);
-            plateau = 1 - smoothstep(0, 0.32f, distance);
-        }
-        // Vary shoulder width and steepness independently. At a cut the
-        // profile always sinks to the same submerged base on either side.
-        float rise = clamp01(1 - edge * (1 + 0.56f * lean * (1 - clamp01(edge))));
-        float exponent = 0.96f + 0.40f * grain;
-        float top = bank ? flat_height : sum / weight;
+        // A shelf ends one tile from the cut, just like a land face.
+        // Lean affects the tiers inland, never the run of the exposed rock.
+        float rise = 1 - clamp01(edge);
+        float top = sum / weight;
         Sample s;
-        float h = lerp(water - in_.water_depth * 0.35f, top, std::pow(rise, exponent));
-        float shoulder = lerp(h + st.relief * (1.45f * crest + 0.55f * grain) * rise, flat_height, plateau);
-        if (bank) s.land_blend = plateau;
+        // Flatten the crown before tapering to the outline. A diagonal
+        // contact with water still has to reach the waterline, even
+        // when the shelf covers this sample. Only a landing pins height.
+        float crown = lerp(top + st.relief * (1.45f * crest + 0.55f * grain), flat_height, plateau);
+        float shoulder = lerp(lerp(water, crown, rise), landing_height, landing);
+        shoulder = submerged_height(shoulder, water);
         s.pos = {px, t.kind == Kind::Flat ? t.height : shoulder, pz};
         s.crease = 1 - smoothstep(0, 0.3f, std::abs(grain));
+        s.shelf = plateau * smoothstep(0.55f, 1.f, rise);
         s.rim = smoothstep(0.5f, 1, rise) * 0.65f;
         s.hollow = 1 - smoothstep(water, water + 0.35f, s.pos.y);
         return s;
@@ -500,14 +505,101 @@ private:
     /// Tile (x, y)'s surface at (u, v). The point's shaping depends on where it is, not on
     /// which tile asks, so neighbours that blend agree on their shared edge.
     Sample surface(int x, int y, float u, float v) const {
+        Sample s = shape(x, y, u, v);
+        const auto& t = in_.at(x, y);
+        if (surfaces_.wall(x, y) || surfaces_.samples_rim(x, y)) {
+            float h = t.sea_level ? s.pos.y : base(x, y, u, v);
+            // Only the contact changes. An isolated peak blends into
+            // its own supporting floor, a cliff into adjacent land.
+            if (t.land_boulder) {
+                s.floor_colour = ground_colour({x + u, t.height, y + v}, t.top);
+                s.wall = t.stone_ground ? 1.f : 1 - s.floor_blend;
+            } else if (surfaces_.wall(x, y)) wall_material(s, x, y, {x + u, h, y + v});
+            else {
+                s.floor_blend = 1;
+                s.floor_colour = ground_colour({x + u, t.height, y + v}, t.top);
+                s.wall = t.stone_ground ? 1.f : 0.f;
+            }
+            float floor_weight = smoothstep(0.06f, 0.42f, surfaces_.rim_distance(x, y, x + u, y + v, h));
+            s.floor_blend *= floor_weight;
+            s.wall = 1 - (1 - s.wall) * floor_weight;
+        }
+        s.pos = s.pos + contours_.bend(x, y, u, v);
+        return s;
+    }
+
+    // A mapped wall only meets ground where a real floor reaches it.
+    // Measure against adjacent floor rectangles in the undeformed grid,
+    // including the vertical distance so grass cannot cross a drop.
+    void wall_material(Sample& s, int x, int y, V3 p) const {
+        constexpr float width = 0.38f;
+        float nearest = width * width;
+        s.wall = 1;
+        for (int j = y - 1; j <= y + 1; ++j)
+            for (int i = x - 1; i <= x + 1; ++i) {
+                const auto& floor = in_.at(i, j);
+                if (floor.kind == Kind::Water || floor.kind == Kind::None || floor.fixed_outline || floor.recess ||
+                    floor.sea_level || surfaces_.wall(i, j))
+                    continue;
+                V3 q{std::clamp(p.x, i + 0.f, i + 1.f), floor.height, std::clamp(p.z, j + 0.f, j + 1.f)};
+                V3 d = p - q;
+                float dist = d.x * d.x + d.z * d.z + 4 * d.y * d.y;
+                if (dist >= nearest) continue;
+                nearest = dist;
+                // Sample inside the floor. The face may have inherited a
+                // completely different ground class at its lower elevation.
+                q.x = std::clamp(q.x, i + 0.25f, i + 0.75f);
+                q.z = std::clamp(q.z, j + 0.25f, j + 0.75f);
+                s.floor_colour = ground_colour(q, floor.top);
+                s.wall = floor.stone_ground ? 1.f : 0.f;
+            }
+        s.floor_blend = 1 - smoothstep(0.04f, width, std::sqrt(nearest));
+        if (s.wall == 0) s.wall = 1 - s.floor_blend;
+    }
+
+    void snap_beach(Sample& s, const TerrainTile& t, int x, int y, float u, float v) const {
+        // Both sides of the wet/dry join must agree on the beach plane.
+        // Even a small lift here exposes a triangular sliver of the wet
+        // rock above the water next to the flat beach.
+        if (t.coastal_base && s.pos.y > *t.coastal_base && s.pos.y <= *t.coastal_base + GroundTolerance) {
+            auto joins_beach = [&](int tx, int ty) {
+                const auto& other = in_.at(tx, ty);
+                return other.coastal_base == t.coastal_base && other.over_water != t.over_water &&
+                       !other.stone_to_base && !t.stone_to_base;
+            };
+            if ((u == 0 && joins_beach(x - 1, y)) || (u == 1 && joins_beach(x + 1, y)) ||
+                (v == 0 && joins_beach(x, y - 1)) || (v == 1 && joins_beach(x, y + 1)))
+                s.pos.y = *t.coastal_base;
+        }
+    }
+
+    // Keep the entire exposed drop on the ordinary cliff profile. Only
+    // sink its foot, fading to zero depth along shared dry beach edges.
+    void submerge(Sample& s, const TerrainTile& t, int x, int y, float u, float v) const {
+        float water = t.coastal_base.value_or(t.height);
+        auto row = [&](int j) { return lerp(corners_.at(x, j).submerged, corners_.at(x + 1, j).submerged, u); };
+        float wet = lerp(row(y), row(y + 1), v);
+        s.pos.y = submerged_height(s.pos.y, water, wet);
+        // A diagonal extension shares both face edges, but must leave
+        // the surfable centre of the water tile clear.
+        if (t.kind == Kind::Water) {
+            float inset = 1;
+            for (int j : {0, 1})
+                for (int i : {0, 1})
+                    if (corner(x + i, y + j) > water) inset = std::min(inset, std::abs((u - i) * (v - j)));
+            s.pos.y = lerp(s.pos.y, submerged_height(water, water), smoothstep(0, 0.25f, inset));
+        }
+    }
+
+    Sample shape(int x, int y, float u, float v) const {
         const auto& t = in_.at(x, y);
         float px = x + u, pz = y + v;
         Sample s;
         s.pos = {px, floor_height(t), pz};
         int peak = small_[index(x, y)];
         if (peak >= 0) return small_rock(peaks_[peak], px, pz, t);
-        if (t.sea_level) return outcrop(px, pz, t);
-        if (t.kind != Kind::Free) return s;
+        if (t.sea_level && !t.coastal_base && t.kind != Kind::Water) return outcrop(px, pz, t);
+        if (t.kind != Kind::Free && !t.sea_level) return s;
         const TerrainStyle& st = style(t);
         float gx, gz;
         float h = base(x, y, u, v, &gx, &gz);
@@ -545,10 +637,11 @@ private:
                     const TerrainTile& other = on_a ? b : a;
                     if (mine.kind != Kind::Free || other.kind == Kind::None) continue;
                     int mx = on_a ? tx : bx, my = on_a ? ty : by;
-                    // A wall that rises beside a level opening (stairs)
-                    // must meet the upper landing without a bevel cut into it.
-                    if (other.kind == Kind::Flat && mine.height == other.height &&
-                        (mine.stone_ground || below_stone(mx, my)))
+                    // A mapped face already meets the floor along its
+                    // profile. A second bevel cuts a notch into the crest.
+                    if (other.kind == Kind::Water && other.sea_level) continue;
+                    if (other.kind == Kind::Flat &&
+                        (surfaces_.wall(mx, my) || (other.fixed_outline && mine.height == other.height)))
                         continue;
                     float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
                     int ox = on_a ? bx : tx, oy = on_a ? by : ty;
@@ -560,7 +653,7 @@ private:
                         bevel = std::max(bevel, std::min(drop * 0.3f, 0.35f) * (1 - smoothstep(0.f, BevelReach, d)));
                 }
             }
-        float fade = smoothstep(0.f, 0.3f, nearest);
+        float fade = t.kind == Kind::Water ? 0.f : smoothstep(0.f, 0.3f, nearest);
         if (st.shape == Shape::Strata) {
             // The artwork repeats once per face tile, even on a half-height
             // drop. Measure before the bevel and any displacement.
@@ -572,6 +665,19 @@ private:
 
         // the style's relief: horizontal pushes out of (or into) the slope, and some lift
         float a = st.relief * s.slope * fade, f = st.detail;
+        // Settle toward the waterline. blends() only joins tiles that share a
+        // sea level, so both sides of a joined edge fade by the same amount.
+        if (t.sea_level) a *= smoothstep(0.f, 0.4f, h - *t.sea_level);
+        // Relief on a receding slope can fold its silhouette back over
+        // itself in the elevated game view. Fade it toward the far rim.
+        if (continuous_wall(t)) {
+            // The analytic gradient is zero right on a crest. Sample
+            // across the join as well so relief cannot spike back up
+            // between two rear-facing slopes.
+            constexpr float reach = 0.35f;
+            float rear = (h - base_at(px, pz - reach)) / reach;
+            a *= 1 - smoothstep(0.f, 0.8f, std::max(gz, rear));
+        }
         float dx = g > 1e-5f ? -gx / g : 0, dz = g > 1e-5f ? -gz / g : 0;   // downhill: out of the cliff
         float push = 0, lift = 0;
         // the noise is drawn in world coordinates, so a cliff keeps its shape whichever map
@@ -633,19 +739,8 @@ private:
         s.pos.x +=
             cave_offset(x, u, v, t.recess, [&](int wall, int direction) { return beside_recess(wall, y, direction); });
 
-        // Both sides of the wet/dry join must agree on the beach plane.
-        // Even a small lift here exposes a triangular sliver of the wet
-        // rock above the water next to the flat beach.
-        if (t.coastal_base && s.pos.y > *t.coastal_base && s.pos.y <= *t.coastal_base + GroundTolerance) {
-            auto joins_beach = [&](int tx, int ty) {
-                const auto& other = in_.at(tx, ty);
-                return other.coastal_base == t.coastal_base && other.over_water != t.over_water &&
-                       !other.stone_to_base && !t.stone_to_base;
-            };
-            if ((u == 0 && joins_beach(x - 1, y)) || (u == 1 && joins_beach(x + 1, y)) ||
-                (v == 0 && joins_beach(x, y - 1)) || (v == 1 && joins_beach(x, y + 1)))
-                s.pos.y = *t.coastal_base;
-        }
+        if (t.over_water || t.sea_level) submerge(s, t, x, y, u, v);
+        snap_beach(s, t, x, y, u, v);
 
         // curvature of the unshaped ground: convex is a lip, concave a foot
         const float D = 0.2f;
@@ -683,36 +778,16 @@ private:
         return mix(c, st.crease, s.crease * 0.065f + s.hollow * 0.13f);
     }
 
+    static Colour wall_colour(const TerrainStyle& st, const Sample& s) {
+        Colour rock = mix(st.face, st.top, 0.36f);
+        rock = mix(rock, st.crease, 0.12f + 0.06f * s.crease + 0.09f * s.hollow);
+        return mix(mix(rock, st.top, 0.40f * s.rim), mix(st.top, st.lip, 0.25f), 0.68f * s.shelf);
+    }
+
     /// A vertex's colour. A free tile's level parts are its style's top where it's part of
     /// a slope, else its own ground (grass under trees).
-    Colour colour(const TerrainTile& t, const Sample& s, V3 normal, bool detailed, bool bank) const {
-        if (bank || (t.stone_ground && t.kind == Kind::Free)) {
-            // The shelf and the wall are one stone. Let the normal do most
-            // of the shading and keep a little occlusion at the foot.
-            const auto& st = style(t);
-            float slope = smoothstep(0.03f, 0.18f, 1 - normal.y);
-            float crown = t.land_boulder ? smoothstep(0.f, 0.95f, s.pos.y - t.height) : 1 - slope;
-            Colour c = mix(stone(st, s, crown), st.top, 0.6f);
-            float floor = t.land_boulder ? s.land_blend : 1 - slope;
-            if (!bank && floor > 0) c = mix(c, ground_colour(s.pos, c), floor);
-            return scale(c, 1 - s.hollow * (t.land_boulder ? 0.095f : 0.035f));
-        }
-        if (t.sea_level || t.land_boulder) {
-            // The same stone runs across the rock's summit and its sloping sides.
-            const auto& st = style(t);
-            float above = s.pos.y - t.sea_level.value_or(t.height);
-            float crown = smoothstep(0.1f, 0.95f, above);
-            float plane = smoothstep(0.35f, 1, normal.y);
-            Colour rock = stone(st, s, crown * (0.66f + 0.34f * plane));
-            if (s.land_blend > 0) return mix(rock, ground_colour(s.pos, t.land_boulder ? t.top : rock), s.land_blend);
-            return rock;
-        }
-        if (t.coastal_base) {
-            float above = s.pos.y - *t.coastal_base;
-            Colour rock = stone(style(t), s, smoothstep(0.f, 1.f, above));
-            if (t.over_water || t.stone_to_base) return rock;
-            return above <= 0 ? ground_colour(s.pos, t.top) : rock;
-        }
+    Colour colour(const TerrainTile& t, const Sample& s, V3 normal, bool detailed) const {
+        if (s.wall >= 0) return mix(wall_colour(style(t), s), s.floor_colour, s.floor_blend);
         if (t.kind == Kind::Flat) return ground_colour(s.pos, t.top);
         if (t.kind == Kind::Water) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
@@ -727,7 +802,7 @@ private:
             Colour face = stone(st, neutral, 0.30f * (1 - rock));
             return mix(level, face, std::max(rock, s.stone_cover));
         }
-        if (st.shape != Shape::Smooth) return mix(level, stone(st, s, 1 - rock), rock);
+        if (st.shape != Shape::Smooth) return mix(level, wall_colour(st, s), rock);
         Colour c = mix(level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * 0.5f);
         c = mix(c, st.lip, s.rim * 0.85f);
@@ -863,7 +938,7 @@ private:
                     triangle(b, d, c);
                 }
             }
-        if (tile.coastal_base && !tile.over_water && !tile.stone_to_base && !tile.sea_level)
+        if (!cliff_face(tile) && tile.coastal_base && !tile.over_water && !tile.stone_to_base && !tile.sea_level)
             dry_floor(tile, *tile.coastal_base, first, first_index, samples);
         // Stone floors and boulders share a material and can shade continuously.
         else if (tile.land_boulder && !tile.stone_ground && small_[index(x, y)] >= 0)
@@ -873,21 +948,6 @@ private:
     }
     float py(uint32_t i) const { return out_.positions[i * 3 + 1]; }
     V3 pos(uint32_t i) const { return {out_.positions[i * 3], out_.positions[i * 3 + 1], out_.positions[i * 3 + 2]}; }
-
-    // A cliff tile belongs to the lower floor. Carry exposed stone from
-    // the upper shelf down the slope, leaving the grass at its foot.
-    bool below_stone(int x, int y) const {
-        const auto& t = in_.at(x, y);
-        if (t.kind != Kind::Free || t.stone_ground || t.sea_level || t.over_water || t.land_boulder ||
-            style(t).shape == Shape::Strata || style(t).shape == Shape::Smooth)
-            return false;
-        for (int dz = -1; dz <= 1; ++dz)
-            for (int dx = -1; dx <= 1; ++dx) {
-                const auto& other = in_.at(x + dx, y + dz);
-                if (other.height > t.height && other.stone_ground) return true;
-            }
-        return false;
-    }
 
     /// Normals from the triangles, averaged over every vertex at the same place (so tiles
     /// that blend shade as one), then the colours, which depend on them.
@@ -910,7 +970,6 @@ private:
             for (size_t i = st.first; i < st.first + st.shared; ++i) shared[key(i)] = shared[key(i)] + acc[i];
         for (const auto& st : surface_tiles_) {
             const auto& t = in_.at(st.x, st.y);
-            bool bank = below_stone(st.x, st.y);
             for (size_t k = 0; k < st.samples.size(); k++) {
                 size_t i = st.first + k;
                 V3 nrm = k < st.shared ? shared[key(i)] : acc[i];
@@ -918,13 +977,11 @@ private:
                 nrm = len > 1e-9f ? nrm * (1 / len) : V3{0, 1, 0};
                 out_.normals[i * 3] = nrm.x, out_.normals[i * 3 + 1] = nrm.y, out_.normals[i * 3 + 2] = nrm.z;
                 const auto& sample = st.samples[k];
-                if (bank) {
-                    // Keep the vertex colour pure stone even at the foot. The
-                    // shader samples the lawn separately below the cut.
-                    out_.attributes[4 * i + 1] = -1.f;
-                    out_.attributes[4 * i + 2] = smoothstep(0.f, 0.08f, sample.pos.y - t.height);
+                if (sample.wall >= 0) {
+                    out_.attributes[4 * i + 1] = -2.f;
+                    out_.attributes[4 * i + 2] = sample.wall;
                 }
-                Colour c = colour(t, sample, nrm, st.n > 1, bank);
+                Colour c = colour(sample.wall >= 0 ? surfaces_.material(st.x, st.y) : t, sample, nrm, st.n > 1);
                 out_.colours[i * 3] = c.r, out_.colours[i * 3 + 1] = c.g, out_.colours[i * 3 + 2] = c.b;
             }
         }
@@ -953,34 +1010,32 @@ private:
         bool any = false;
         for (int k = 0; k <= n; k++) {
             auto [u, v] = uv(k);
-            top[static_cast<size_t>(k)] = surface(x, y, u, v).pos.y;
-            bottom[static_cast<size_t>(k)] = surface(ox, oy, u - nx[e], v - ny[e]).pos.y - 0.02f;
+            top[static_cast<size_t>(k)] = shape(x, y, u, v).pos.y;
+            bottom[static_cast<size_t>(k)] = shape(ox, oy, u - nx[e], v - ny[e]).pos.y - 0.02f;
             any |= top[static_cast<size_t>(k)] > bottom[static_cast<size_t>(k)] + 0.03f;
         }
         if (!any) return;
-        V3 normal{static_cast<float>(nx[e]), 0, static_cast<float>(ny[e])};
-        const auto& st = style(t);
-        Colour wall = st.shape == Shape::Smooth ? st.face : stone(st, {}, 0.f);
+
+        const auto& st = style(surfaces_.material(x, y));
+        bool exposed = ordinary_rock(t);
+        Colour wall = exposed ? wall_colour(st, {}) : st.shape == Shape::Smooth ? st.face : stone(st, {}, 0.f);
         Colour dark = mix(wall, st.crease, st.shape == Shape::Smooth ? 0.6f : 0.18f);
-        if (t.stone_ground) {
-            // A vertical drop beside a step still belongs to the shelf,
-            // even if the step has a different terrain style.
-            Colour shelf = in_.ground.empty() ? t.top : ground_quarter(2 * x, 2 * y);
-            wall = mix(wall, shelf, 0.75f);
-            dark = scale(wall, 0.96f);
-        }
         for (int k = 0; k < n; k++) {
             size_t a = static_cast<size_t>(k), b = a + 1;
             if (top[a] <= bottom[a] && top[b] <= bottom[b]) continue;
             auto [u0, v0] = uv(k);
             auto [u1, v1] = uv(k + 1);
-            float x0 = x + u0, z0 = y + v0, x1 = x + u1, z1 = y + v1;
+            auto p0 = V3{x + u0, 0, y + v0} + contours_.bend(x, y, u0, v0);
+            auto p1 = V3{x + u1, 0, y + v1} + contours_.bend(x, y, u1, v1);
+            V3 tangent = p1 - p0;
+            V3 normal = V3{-tangent.z, 0, tangent.x} * (1.f / length(tangent));
             TerrainTile as_rock = t;
+            if (exposed) as_rock.stone_ground = true;
             as_rock.kind = Kind::Free;   // a wall is rock, whatever stands on top
-            uint32_t ta = vertex({x0, top[a], z0}, normal, wall, as_rock, 0, 1),
-                     tb = vertex({x1, top[b], z1}, normal, wall, as_rock, 0, 1);
-            uint32_t ba = vertex({x0, std::min(bottom[a], top[a]), z0}, normal, dark, as_rock, 0.5f);
-            uint32_t bb = vertex({x1, std::min(bottom[b], top[b]), z1}, normal, dark, as_rock, 0.5f);
+            uint32_t ta = vertex({p0.x, top[a], p0.z}, normal, wall, as_rock, 0, 1),
+                     tb = vertex({p1.x, top[b], p1.z}, normal, wall, as_rock, 0, 1);
+            uint32_t ba = vertex({p0.x, std::min(bottom[a], top[a]), p0.z}, normal, dark, as_rock, 0.5f);
+            uint32_t bb = vertex({p1.x, std::min(bottom[b], top[b]), p1.z}, normal, dark, as_rock, 0.5f);
             triangle(ta, tb, bb);
             triangle(ta, bb, ba);
         }
@@ -996,6 +1051,8 @@ private:
 
     const TerrainInput& in_;
     TerrainCorners corners_;
+    TerrainSurfaces surfaces_;
+    TerrainContours<V3> contours_;
     static constexpr int GroundQuads = 4;   // quads along a tile's edge where its ground colour changes
     std::vector<bool> detailed_;
     std::vector<bool> varied_;

@@ -5,6 +5,7 @@
   "grass.short": {"lawn": 1},
   "grass.path": {"lawn": 0.608, "colour": [0.61, 0.815, 0.68]},
   "sand": {"sand": 1},
+  "rock": {"stone": true, "colour": [0.86, 0.735, 0.60]},
   "rock.olive": {"stone": true}
  }
 }

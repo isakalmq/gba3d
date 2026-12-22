@@ -7,9 +7,12 @@
 // How it's shaped:
 //  - Flat tiles are level quads at their height, so people stand where the game puts them.
 //  - A free tile takes each corner from the highest tile meeting there, and blends between
-//    its corners with the style's steepness. A diagonal stone lip shares the low path's
+//    its corners with the style's steepness. A diagonal lip shares the low path's
 //    corner with its two faces. A cliff face, a blocked tile below higher
 //    ground, so rises across its own tile, where the game draws its rock.
+//  - Surface roles describe the mapped cliff independently of collision. The
+//    shared contour bends nearby patches and skirts. On cliff faces, distance
+//    to actual floors controls material coverage before relief.
 //  - Sea formations taper to their own waterline. Enclosed ridges rise above the shelf.
 //    The same profile separates adjacent rocks whose edges are marked as cuts.
 //  - The slope is then roughened by the style: creases (vertical crevices), strata
@@ -42,12 +45,16 @@ struct TerrainTile {
     /// The sides (bits of RockBits: 1 north, 2 east, 4 south, 8 west) where it meets another
     /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
     uint8_t rock_edges = 0;
+    bool rock_shelf = false;  // level interior, with a shoulder where it meets the outline
     std::optional<float> coastal_base = std::nullopt;
     bool over_water = false;
+    uint8_t beach = 0;  // sandy quarters of a coastal bank, NW NE SW SE
     bool stone_to_base = false;   // exposed stone meets the water directly
     bool land_boulder = false;   // a closed 2x2 peak rooted in dry ground
     bool recess = false;   // south-facing opening cut into a cliff
     bool stone_ground = false;  // exposed rock continues across level ground
+    bool fixed_outline = false;  // placed structures and openings must meet their exact footprint
+    SurfaceRole role = SurfaceRole::Ground;
     bool operator==(const TerrainTile&) const = default;
 };
 
@@ -60,8 +67,8 @@ struct TerrainInput {
     float water_depth = 0.6f; // how far below its surface a water tile's bed lies
     /// Optional: the ground's colour per quarter tile (2 * width by 2 * height, row-major;
     /// quarter (2x, 2y) is tile (x, y)'s north-west one), blended between quarters' centres.
-    /// Level ground takes it, and so do the level parts of a shaped tile (rock only where it
-    /// slopes). Empty: each tile's own top colour.
+    /// Level ground takes it, including floors meeting a mapped wall. Empty
+    /// input uses each tile's own top colour.
     std::vector<Colour> ground;
     /// Where these coordinates lie in the world that the rock's relief noise is drawn from
     /// (x, height, z, added to tile coordinates and heights): a view that rebuilds the same
@@ -84,7 +91,8 @@ struct TerrainMesh {
     std::vector<Waterline> waterlines;
     std::vector<float> positions, normals, colours;   // 3 floats per vertex
     /// 4 floats per vertex, for a shader that draws the rock's fine detail: the style's
-    /// shape (TerrainStyle::Shape as a number; -1 for ground), its detail (-1 at a stone bank, rib projection for strata),
+    /// shape (TerrainStyle::Shape as a number; -1 for ground), its detail (-2 for blended walls
+    /// and rims, rib projection for strata),
     /// its bands for strata or exposed stone coverage otherwise, and
     /// the height within a strata face or the depth of a crevice for other styles (0..1).
     std::vector<float> attributes;

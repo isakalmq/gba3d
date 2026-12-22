@@ -134,6 +134,55 @@ TEST_CASE("cave mouths replace only their own door and stand on the walkable war
     }
 }
 
+TEST_CASE("a blocked interior of a sea formation keeps its level shelf") {
+    const auto* map = bpee().heights.map("ROUTE134");
+    REQUIRE(map);
+    auto grid = grid_of(map->width, map->height, bpee().data.behavior("MB_SHALLOW_WATER"));
+    for (int y = 9; y <= 11; ++y)
+        for (int x = 28; x <= 31; ++x) {
+            if (!bpee().heights.rock_at("ROUTE134", x, y)) continue;
+            grid.blocks[size_t(y + grid.offset) * grid.width + x + grid.offset] |= 1 << gen3::GridCollisionShift;
+        }
+    auto plan = gba3d::plan_world(grid, bpee(), "ROUTE134");
+    const auto& in = plan.terrain_input;
+    const auto& shelf = in.at(29 - in.x0, 10 - in.y0);
+    REQUIRE(shelf.sea_level);
+    CHECK(shelf.rock_shelf);
+    CHECK(in.at(28 - in.x0, 10 - in.y0).kind == TerrainTile::Kind::Free);
+    const auto& xyz = plan.terrain_mesh->positions;
+    int samples = 0;
+    for (size_t i = 0; i < xyz.size(); i += 3) {
+        if (xyz[i] <= 29 || xyz[i] >= 30 || xyz[i + 2] <= 10 || xyz[i + 2] >= 11) continue;
+        CHECK(xyz[i + 1] == shelf.height);
+        ++samples;
+    }
+    CHECK(samples > 1);
+}
+
+TEST_CASE("a rock keeps the depth of its water when the shoreline mesh is reused") {
+    const auto* map = bpee().heights.map("ROUTE134");
+    REQUIRE(map);
+    auto grid = grid_of(map->width, map->height, bpee().data.behavior("MB_WESTWARD_CURRENT"));
+    // A blocked corner of an outcrop. Both behaviours are non-surfable,
+    // so only the water depth changes in the shoreline cache key.
+    int x = 29 + grid.offset, y = 12 + grid.offset;
+    auto i = size_t(y) * grid.width + x;
+    grid.blocks[i] = 0x15e | (1 << gen3::GridCollisionShift);
+    grid.behaviors[i] = 0;
+    auto deep = gba3d::plan_world(grid, bpee(), "ROUTE134");
+    grid.behaviors[i] = static_cast<uint8_t>(bpee().data.behavior("MB_SHALLOW_WATER"));
+    auto shallow = gba3d::plan_world(grid, bpee(), "ROUTE134", {}, &deep);
+    REQUIRE(shallow.terrain_mesh);
+    CHECK(shallow.terrain_mesh == deep.terrain_mesh);
+    CHECK(shallow.shore_input != deep.shore_input);
+    constexpr int s = gba3d::Shoreline::Samples;
+    auto k = 2 * (size_t(y * s + s / 2) * shallow.shore_width + x * s + s / 2);
+    REQUIRE(k + 1 < shallow.shore.size());
+    CHECK(shallow.shore[k] == deep.shore[k]);
+    CHECK(shallow.shore[k + 1] < deep.shore[k + 1]);
+    CHECK(shallow.shore[k + 1] / 255.f * gba3d::Shoreline::Reach <= gba3d::Shoreline::ShallowDepth + 0.02f);
+}
+
 TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass and paving") {
     const auto* map = bpee().heights.map("RUSTBORO_CITY");
     REQUIRE(map);
@@ -173,6 +222,26 @@ TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass a
     }
 }
 
+TEST_CASE("a submerged corner and a dry cliff continue across the same diagonal water tile") {
+    const auto* map = bpee().heights.map("ROUTE115");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    // Route115/map.bin: ocean to the northwest of the grassy lip,
+    // a west face to its north and a wet rock corner to its west.
+    auto nw = static_cast<size_t>(75 + g.offset) * g.width + 11 + g.offset;
+    g.behaviors[nw] = static_cast<uint8_t>(bpee().data.behavior("MB_OCEAN_WATER"));
+    g.blocks[nw + 1] = 0x17a | (1 << gen3::GridCollisionShift);
+    g.blocks[nw + g.width] = 0x172 | (1 << gen3::GridCollisionShift);
+    g.blocks[nw + g.width + 1] = 0x0d3;
+    auto plan = gba3d::plan_world(g, bpee(), "ROUTE115");
+    const auto& in = plan.terrain_input;
+    const auto& sea = in.at(11 - in.x0, 75 - in.y0);
+    CHECK(sea.kind == TerrainTile::Kind::Water);
+    CHECK(sea.sea_level == sea.height);
+    CHECK(in.at(11 - in.x0, 76 - in.y0).over_water);
+    CHECK(in.at(12 - in.x0, 75 - in.y0).stone_to_base);
+}
+
 TEST_CASE("Island Cave's beach continues along both rock faces up to the water corners") {
     const auto* map = bpee().heights.map("ROUTE105");
     REQUIRE(map);
@@ -194,8 +263,13 @@ TEST_CASE("Island Cave's beach continues along both rock faces up to the water c
             float inset = std::abs(xyz[i] - edge);
             if (inset < 0.1f || inset > 0.24f) continue;
             if (xyz[i + 2] == 19.f) {
-                CHECK(xyz[i + 1] == 0.f);
-                joined = true;
+                // Curved edges subdivide the seabed as well as the bank.
+                if (xyz[i] < 7 || xyz[i] > 12) {
+                    CHECK(xyz[i + 1] < 0.f);
+                } else {
+                    CHECK(xyz[i + 1] == 0.f);
+                    joined = true;
+                }
             }
             if (xyz[i + 2] < 18.75f || xyz[i + 2] > 18.95f) continue;
             CHECK(xyz[i + 1] < 0);
@@ -264,6 +338,64 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK(p.ground.at(g, 5, 5) == *solved * gba3d::HalfStep);
     // a map whose size isn't the solved layout's doesn't use them
     CHECK_FALSE(gba3d::plan_world(grid_of(21, 20), bpee(), "LITTLEROOT_TOWN").terrain);
+}
+
+TEST_CASE("placing a sign leaves the terrain beneath it unchanged") {
+    const auto* map = bpee().heights.map("ROUTE104");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (const auto& [addr, name] : bpee().data.tileset_names)
+        if (name == "gTileset_General") g.primary_tileset = addr;
+    auto bare = gba3d::plan_world(g, bpee(), "ROUTE104");
+    // Route104/map.json, RouteSignPetalburg, and its layout block.
+    g.blocks[static_cast<size_t>(66 + g.offset) * g.width + 27 + g.offset] = 0x403;
+    auto placed = gba3d::plan_world(g, bpee(), "ROUTE104");
+    CHECK(count(placed, "overworld/sign") == 1);
+    CHECK(placed.terrain_input == bare.terrain_input);
+}
+
+TEST_CASE("a walkable stone shelf and its blocked cliff keep the same material") {
+    const auto* map = bpee().heights.map("ROUTE116");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    // Route116/map.bin, immediately above the stairs at (53,8).
+    size_t i = static_cast<size_t>(6 + g.offset) * g.width + 53 + g.offset;
+    g.blocks[i] = 0x047c;
+    g.blocks[i + g.width] = 0x5071;
+    auto plan = gba3d::plan_world(g, bpee(), "ROUTE116");
+    const auto& in = plan.terrain_input;
+    const auto& cliff = in.at(53 - in.x0, 6 - in.y0);
+    const auto& shelf = in.at(53 - in.x0, 7 - in.y0);
+    CHECK(cliff.role == SurfaceRole::Face);
+    CHECK(cliff.kind == TerrainTile::Kind::Free);
+    CHECK(shelf.kind == TerrainTile::Kind::Flat);
+    CHECK(cliff.stone_ground);
+    CHECK(shelf.stone_ground);
+}
+
+TEST_CASE("a boulder beside a ridge sits on the level ground around its footprint") {
+    const auto* map = bpee().heights.map("ROUTE114");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (const auto& [addr, name] : bpee().data.tileset_names)
+        if (name == "gTileset_Fallarbor") g.secondary_tileset = addr;
+    // Route114/map.bin, the boulder at (26,63) between the high western
+    // shelf and the lower path touching its east and south edges.
+    constexpr int blocks[][4] = {{0x63c, 0x633, 0x655, 0x5241},
+                                 {0x655, 0x653, 0x654, 0x5241},
+                                 {0x63d, 0x65b, 0x65c, 0x5241},
+                                 {0x7234, 0x63d, 0x5241, 0x5241}};
+    for (int j = 0; j < 4; ++j)
+        for (int i = 0; i < 4; ++i)
+            g.blocks[static_cast<size_t>(62 + j + g.offset) * g.width + 25 + i + g.offset] = blocks[j][i];
+    auto plan = gba3d::plan_world(g, bpee(), "ROUTE114");
+    const auto& in = plan.terrain_input;
+    for (int y : {63, 64})
+        for (int x : {26, 27}) {
+            const auto& tile = in.at(x - in.x0, y - in.y0);
+            REQUIRE(tile.land_boulder);
+            CHECK(tile.height == in.at(28 - in.x0, y - in.y0).height);
+        }
 }
 
 TEST_CASE("the ash plateau keeps its stone across the ridges and the Route 114 connection") {

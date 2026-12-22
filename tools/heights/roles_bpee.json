@@ -1014,13 +1014,13 @@
   }
  },
  "rock_tops": {
-  "gTileset_General": "071"
+  "gTileset_General": "071 0DF"
  },
  "rocks": [
   {
    "_comment": "the brown rocks standing in the sea or in shallow water, of any size (one tile tall, four pieces, 3x3 round boulders, chains of them, the big outcrops of Routes 124 to 134; Mossdeep's pointed tops over the General tileset's bottoms; the pieces drawn over shallow water at their foot): the same pieces in an outcrop that touches land (a beach, an island's sand) keep their tileset roles. Pieces join where both go on toward each other by their roles (roles here, for the pieces without a tileset role), so rocks the game draws side by side stay apart",
    "pieces": {
-    "gTileset_General": "06B-06D 071 073-075 079 07B-07D 089 091 093 094 09B 09C 0A9 0B4 0BE 0BF 0EE 0EF 157 15E 15F 166 167 16E 16F 172-176 17A-17E 182 184 1FA 1FB",
+    "gTileset_General": "06B-06D 071 073-075 079 07B-07D 089 091 093 094 09B 09C 0A9 0B4 0BE 0BF 0DF 0EE 0EF 157 15E 15F 166 167 16E 16F 172-176 17A-17E 182 184 18F 1FA 1FB",
     "gTileset_Mossdeep": "202 203 33B-33E"
    },
    "water_behaviors": [

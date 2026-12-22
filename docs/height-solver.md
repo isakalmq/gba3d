@@ -78,6 +78,8 @@ is rows at 0 and 2, with the top at 4.
    different things on different maps).
 3. `rocks` describes which metatiles can form an outcrop and which behaviours
    count as shallow water. A local mass touching a beach keeps its land roles.
+   A closed rock against that mass can still stand in the sea when the
+   entire outline is visible locally and both sides of each join agree.
    For each connected set of maps, `tools/heights/patterns.py` follows the actual
    connection offsets and joins pieces whose facing edges are both open. A lip
    or face closes one side and an outer corner closes two. An override on any
@@ -237,6 +239,13 @@ gives the answer in `map`'s scale. The 3D view draws each map in its own scale: 
 player crosses into the next map, the ground, the people and the camera all move to the
 new scale in the same frame, so nothing visibly jumps.
 
+**Surface roles.** The solver also exports the footprint of the cliff artwork.
+Each digit of `surface_rows` represents ordinary ground (0), a face (1), a lip
+(2) or a corner (3). Maps containing only ground omit these rows.
+`Heights::surface_at` follows the same map connections as heights. A connection's
+vertical shift leaves the role unchanged. Two successive face rows describe one
+wall even when their solved elevations happen to match.
+
 **Terrain styles and colours.** The file also says how each tile's rock looks, so the 3D
 view can draw mountains of different kinds. `tools/heights/styles_bpee.json` (edited by
 hand) names the styles and gives each a shape and a few numbers:
@@ -328,23 +337,60 @@ no Godot in it) each time the view rebuilds the map:
 - blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *free*: each corner takes the highest tile
   meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
-  its rock, and a mountain of many blocked tiles becomes one hill. On a diagonal
-  stone bend, the blocked lip and its two flanking faces share the low path's
-  corner so neither face exposes a vertical triangle against the path.
-- consecutive south-facing drops in a dry rock wall share a downhill slope at
+  its rock, and a mountain of many blocked tiles becomes one hill.
+  On mapped inland cliffs, a level floor anchors the shared corner. Inside
+  a receding ridge without a floor, the four surrounding heights are averaged
+  so a blocked lip cannot project a row of false shelves. Receding rock
+  slopes spread the rise across the tile, easing to a flat tangent at both
+  ends. A blocked lip carrying part of a slope uses the same material
+  blending as the face. Relief fades on slopes that turn away from the camera.
+- on land and at submerged banks the mesh follows the shelf outline. Only
+  on level ground does the face footprint determine the turn. At each turn,
+  three quadrants meet one. The shared corner moves toward the lone quadrant
+  by up to 0.21 tile per axis. Where one rising face meets a level rim,
+  the slope already rounds the turn in one direction, so the mesh bends only
+  along the rim. At a north lip the rise spans the full exposed edge and
+  blends back to the usual slope profile over one row. A smooth radial
+  falloff within 0.7 tile bends
+  all adjoining patches and vertical closures together, leaving tile centres
+  in place. Openings, raised structures, separate sea formations and water
+  boundaries without a water plane under the bank pin the outline.
+- a land boulder uses the height of the level floors along its sides when
+  those floors agree. Otherwise it keeps the solved height. Only the mesh
+  uses this adjustment. Collision and the player's elevation stay unchanged.
+- consecutive south-facing drops in a rock wall share a downhill slope at
   each internal row. The smaller of the two drops sets that slope, so the wall
   stays continuous above a cave arch. A real landing ends the run. East and
   west faces keep their individual ledges, and layered cliffs and waterfalls
   retain their own profiles.
-- coastal rock keeps the shared cliff surface across wet and dry tiles. The exporter
+- coastal faces use the same corner heights, slope profile and relief as
+  inland faces. Where four coastal tiles meet at the foot elevation,
+  the nearest raised crest continues through enclosed intersections of
+  the same rock style and water level. A gap in the rock stops the ridge.
+  Where four rock corners over water enclose a summit, it rises one tier
+  above the waterline. A submerged corner stores the water surface height and
+  a separate flag. Only the foot sinks below that plane after shaping,
+  so the seabed depth cannot steepen the exposed wall. The exporter
   joins blocked faces, lips, corners and rock tops where their height roles connect.
-  It samples open water on the outward sides. When these agree on a water level,
+  It samples open water and shallows on the outward sides. Blocked water
+  contributes where its facing edge explicitly depicts a beach.
+  When the samples agree on a water level,
   `coastal_rows` stores `1 + 2 * level + wet` in local half-steps (zero means no
   coastal layer). The wet bit marks rock over water, with a traced waterline.
   The facing edge of each water metatile determines the material at the dry foot.
   The `sand_edges` table in `grounds_bpee.json` lists the sides that show a strip of
   sand in the artwork. Only the matching quarters of the cliff carry sand. The
-  shoreline spreads those quarters into the water and leaves the other sides steep.
+  shoreline spreads those quarters into the water and leaves the other sides exposed.
+  The beach plane extends under the bent wall to cover the exposed strip.
+  Where a sandy quarter or a raised lip touches water at the bank level,
+  its outer corner meets that plane. An adjoining wet bank follows the
+  slope of the raised tile at the join. Where two submerged faces meet,
+  the shoulder extends into the diagonal water tile even when one face
+  carries water in its own artwork.
+  Bare stone at the foot also meets water under an adjacent offshore rock.
+  The contour uses that water level in place of the offshore summit. At a
+  level foot the wet footprint determines the turn. Only direct contact
+  extends water under a bare face, so it cannot spread along a dry beach.
   This keeps Island Cave's narrow beach and draws stone down to the sea in Rustboro.
 - the export marks sea rock in `rock_rows` with flag 16 and edges between
   distinct formations with north/east/south/west flags 1/2/4/8. The paired
@@ -354,12 +400,17 @@ no Godot in it) each time the view rebuilds the map:
   if they disagree. Each slice receives that plane in its own coordinates,
   even if it has no local water. The bridge applies connection shifts to both
   surface and water elevations.
-  The view keeps walkable tiles level. On blocked tiles the mesh interpolates the
-  shelf and ridge heights and tapers toward the waterline in both axes. Broad
-  variations in world space shift the slopes and crest between tiers. A closed
+  The view pins walkable landings to their solved elevation. A blocked
+  interior shelf flattens the crown before the mesh tapers toward the
+  waterline in both axes. This lets a shelf roll down into a diagonal
+  inlet even when all four of its sides touch rock. Broad
+  variations in world space shift the crest between tiers. Exposed shelves
+  taper across a full tile with the underwater drop confined to the foot. A closed
   two-by-two outcrop uses one offset summit, with height, steepness and corner
-  shape seeded from its world coordinates. Both use
-  the terrain style's top, lip, face and crease colours. The same water material
+  shape seeded from its world coordinates. Ordinary outcrops, land boulders and cliff faces
+  share one palette, grain and lighting calculation. Ground coverage blends
+  the foot into the supporting floor. Water meets the same stone at the
+  waterline. The same water material
   runs under the exposed edges and between adjacent formations. Other blocked
   terrain next to water retains its normal profile.
 - the slope is then roughened by the style's shape, pushed sideways along the downhill
@@ -367,9 +418,23 @@ no Godot in it) each time the view rebuilds the map:
 - where two tiles don't blend (level ground beside a free tile, water, another style)
   the higher rim is rounded off and a wall closes the drop.
 
-Slopes are coloured with the style's face and crease colours, rims with its lip, and
-level parts (of level tiles, and of free ones: under trees, on cliff tops) with the
-ground class's colour, blended between quarters' centres; a tile whose ground changes is
+Before meshing, `TerrainSurfaces` identifies mapped faces, rising slopes
+and coastal banks. At a drop with no face tile, the higher floor owns the
+exposed rim. Each rim inherits the nearest connected wall palette by walking
+along the rim at the same elevation. Without a connected wall it uses its own
+terrain style. This also supplies the hidden side of a lip. The rock fades
+into the shelf between 0.06 and 0.42 tile from the edge, including the ends
+of adjoining segments.
+
+Dry faces and wet banks share one rock material. Ground blends into the face
+between 0.04 and 0.38 tile from the nearest adjoining floor, with vertical
+separation counting twice. An intermediate row of wall has no floor to sample,
+even where a facet points upward. Stone floors carry their grain across the
+join. The shader receives rock coverage in UV2.x and a wall marker of −2 in
+UV.y. Normals control light and facets. Layered cliffs, waterfalls and
+isolated sea rocks retain their own profiles.
+
+Ground colours blend between quarter centres. A tile whose ground changes is
 drawn in smaller quads so the blend shows. The class colours are plain stand-ins until
 the classes get real looks. Models that stand in the ground draw their ground surfaces
 the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
@@ -377,9 +442,7 @@ the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
 broad facets to stone on land and at sea. Where all four quarters have the
 `stone` look, a continuous grain in world coordinates crosses walkable ground,
-blocked tiles and boulders. It also follows a cliff down to its foot, where
-the shader cuts back to the lower ground along the crevices. The two surfaces
-keep their own colours and normals up to the antialiased edge.
+blocked tiles and boulders.
 
 Each layered cliff tile has
 three horizontal dark bands between four light ones. The mesh supplies the

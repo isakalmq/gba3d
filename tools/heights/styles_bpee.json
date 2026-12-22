@@ -1,9 +1,9 @@
 {
-  "_comment": "How each tile's cliffs and rock look in 3D (docs/height-solver.md, Terrain styles). A tile's style comes from, most specific first: maps.<MAP>.tiles (\"x,y\"), maps.<MAP>.metatiles, behaviors, its tileset's ranges, its tileset's default, then default. Ranges are hex metatile ids, \"0x220-0x265,0x2D6\". Each style's colours are sampled from the game's graphics of its own metatiles that have a cliff role (face, side, corner, lip) in roles_bpee.json; shape and the numbers are by hand, and \"colors\" may set any of top, lip, face and crease instead (strata has no lips to sample its top from: it is the dirt of Route 114).",
+  "_comment": "How each tile's cliffs and rock look in 3D (docs/height-solver.md, Terrain styles). A tile's style comes from, most specific first: maps.<MAP>.tiles (\"x,y\"), maps.<MAP>.metatiles, behaviors, its tileset's ranges, its tileset's default, then default. Ranges are hex metatile ids, \"0x220-0x265,0x2D6\". Each style's colours are sampled from the game's graphics of its own metatiles that have a cliff role (face, side, corner, lip) in roles_bpee.json; shape and the numbers are by hand, and \"colors\" may set any of top, lip, face and crease instead (strata has no lips to sample its top from: it is the dirt of Route 114; its other colours are the sampled ones with the red toned down).",
   "default": "rock",
   "styles": {
     "rock":      {"shape": "creased", "steepness": 1.3, "relief": 0.16, "detail": 2.5},
-    "strata":    {"shape": "strata",  "steepness": 1.05, "relief": 0.085, "detail": 2.5, "bands": 3, "colors": {"top": "#bd948b"}},
+    "strata":    {"shape": "strata",  "steepness": 1.05, "relief": 0.085, "detail": 2.5, "bands": 3, "colors": {"top": "#b9b9bc", "lip": "#d3a671", "face": "#9d6f2e", "crease": "#38280b"}},
     "ash":       {"shape": "rounded", "steepness": 1.2, "relief": 0.12, "detail": 1.0},
     "volcanic":  {"shape": "jagged",  "steepness": 2.0, "relief": 0.24, "detail": 1.05},
     "waterfall": {"shape": "smooth",  "steepness": 1.8, "relief": 0.0,  "detail": 1.0, "keep_blue": true},

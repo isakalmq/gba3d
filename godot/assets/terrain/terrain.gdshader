@@ -1,7 +1,7 @@
 // The terrain mesh (native/src/terrain.cpp): vertex colours from the styles' palettes, and
 // each style's fine detail drawn here, per pixel, from the world position.
 // UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth),
-// UV.y its detail (-1 on a stone bank, rib projection for strata); UV2.x the band count for strata or exposed stone
+// UV.y its detail (-2 on continuous rock surfaces, rib projection for strata); UV2.x the band count for strata or exposed stone
 // coverage otherwise, UV2.y the height within strata or the crevice depth.
 shader_type spatial;
 
@@ -52,8 +52,11 @@ void fragment() {
 	vec3 base = COLOR.rgb;
 	float k = 1.0;
 	bool strata = shape > 0.5 && shape < 1.5;
-	bool bank = attrs.y < 0.0;
-	if (!strata && (attrs.z > 0.0 || bank)) {
+	bool mapped = attrs.y < -1.5;
+	// Every ordinary rock uses the same grain, facets and lighting.
+	// Coverage describes the contact with the floor, independent of water.
+	float rock_coverage = mapped ? attrs.z : max(attrs.z, shape < 0.0 ? 0.0 : rock);
+	if (!strata && shape < 3.5 && rock_coverage > 0.0) {
 		// Cool the sunlit stone slightly. The lawn can meet it at the
 		// foot, where it must use its own colour under the grass detail.
 		// Catch a narrow highlight along the sun-facing bevels.
@@ -65,19 +68,16 @@ void fragment() {
 			float planes = rock_planes(p, world_normal) - 0.058 * attrs.w;
 			stone *= mix(1.0, planes, 0.76 * rock);
 		}
-		base = stone;
-		if (bank) {
-			// A broken, pixel-wide edge follows the crevices at the foot.
-			float edge = attrs.z - 0.35 - 0.25 * attrs.w + 0.44 * (vnoise(p * 4.5) - 0.5);
-			float aa = clamp(0.5 * fwidth(edge), 0.001, 0.14);
-			float cover = smoothstep(-aa, aa, edge);
-			vec3 lawn_normal = VIEW_MATRIX[1].xyz;
-			vec3 lawn = ground_detail(texture(ground_colours, ground_uv(world_pos)).rgb, world_pos, lawn_normal, mat3(VIEW_MATRIX));
-			// A short contact shadow anchors the cliff without tinting the grass.
-			base = mix(lawn, stone, cover) * (1.0 - 0.14 * (1.0 - smoothstep(0.0, 0.4, abs(edge))));
-			NORMAL = normalize(mix(lawn_normal, NORMAL, cover));
+		if (rock_coverage < 1.0) {
+			// The mesh already blends the floor and cliff palettes. Apply
+			// texture detail and normal perturbation with the same coverage.
+			vec3 floor_normal = NORMAL;
+			vec3 floor_rgb = ground_detail(base, world_pos, floor_normal, mat3(VIEW_MATRIX));
+			stone = mix(floor_rgb, stone, rock_coverage);
+			NORMAL = normalize(mix(floor_normal, NORMAL, rock_coverage));
 		}
-	} else if (shape < -0.5 || (steep < 0.03 && texture(coverage, ground_uv(world_pos)).r > 0.0)) {
+		base = stone;
+	} else if ((!strata && shape < 3.5) || (steep < 0.03 && any(greaterThan(texture(coverage, ground_uv(world_pos)).rg, vec2(0.0))))) {
 		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
 	} else if (strata) {
 		// Three dark beds between four light ones. The half-period and
@@ -91,14 +91,6 @@ void fragment() {
 		float highlight = smoothstep(0.45, 0.76, facing);
 		float stone = mix(0.79, 1.03, light_band);
 		k = mix(1.0, stone + 0.0425 + 0.10 * highlight, rock);
-		base *= vec3(0.98, 1.25, 1.35);
-	} else if (shape < 3.5) {
-		k = rock_planes(p, world_normal);
-		if (shape > 1.5 && shape < 2.5) {
-			k = mix(1.0, k, 0.65);
-		} else if (shape > 2.5) {
-			k *= 1.0 - 0.09 * attrs.w * rock;
-		}
 	} else {
 		// smooth: streaks falling down it (a waterfall)
 		float s = fbm(vec3(p.x * 5.0, p.y * 1.2 + TIME * 2.0, p.z * 5.0));

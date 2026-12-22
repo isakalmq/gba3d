@@ -32,7 +32,7 @@ const char* Cross = R"({"game_code": "TEST",
               {"direction": "left", "offset": 0, "map": "WEST", "shift": -3}, {"direction": "right", "offset": 1, "map": "EAST"}]},
   "NORTH": {"width": 2, "height": 2, "rows": ["ab", "cd"], "style_rows": ["00", "01"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "01"], "connections": []},
   "SOUTH": {"width": 4, "height": 1, "rows": ["ABCD"], "style_rows": ["0000"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["0000"], "connections": []},
-  "WEST":  {"rock_rows": ["gg", "00"], "rock_water_rows": ["11", "00"], "width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": [
+  "WEST":  {"surface_rows": ["12", "30"], "rock_rows": ["gg", "00"], "rock_water_rows": ["11", "00"], "width": 2, "height": 2, "rows": ["67", "89"], "style_rows": ["00", "00"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["00", "00"], "ground_class_rows": ["0011", "0011", "0000", "0000"], "connections": [
               {"direction": "left", "offset": 0, "map": "FAR", "shift": 2}]},
   "FAR":   {"width": 1, "height": 2, "rows": ["x", "y"], "style_rows": ["0", "0"], "ground_colors": ["#000000"], "ground_rows": ["0", "0"], "connections": []},
   "EAST":  {"width": 1, "height": 1, "rows": ["Z"], "style_rows": ["1"], "ground_colors": ["#000000", "#ff8000"], "ground_rows": ["1"], "connections": []}}})";
@@ -40,6 +40,14 @@ const char* Cross = R"({"game_code": "TEST",
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("cliff roles follow map connections without an elevation shift") {
+        auto h = Heights::parse(Cross);
+        CHECK(h.surface_at("MID", -2, 0) == SurfaceRole::Face);
+        CHECK(h.surface_at("MID", -1, 0) == SurfaceRole::Lip);
+        CHECK(h.surface_at("MID", -2, 1) == SurfaceRole::Corner);
+        CHECK(h.surface_at("MID", 0, 0) == SurfaceRole::Ground);
+    }
+
     TEST_CASE("Island Cave keeps its water corners, dry ridge and walkable entrance separate") {
         const auto& h = shipped();
         const auto* m = h.map("ROUTE105");
@@ -67,6 +75,30 @@ TEST_SUITE("data") {
         auto material = [&](const char* map, int x, int y) {
             return h.ground_classes.at(h.ground_class_at(map, x, y).value()).name;
         };
+        // The two sides of Route125's sand ring: shallow water
+        // 0x196 above the ridge, 0x1a6 below the southern face.
+        CHECK(material("ROUTE125", 106, 18) == "sand");
+        CHECK(material("ROUTE125", 106, 19) == "rock");
+        CHECK(material("ROUTE125", 110, 22) == "rock");
+        CHECK(material("ROUTE125", 110, 23) == "sand");
+        // General 0x0df is the same rock top over water and above a beach.
+        CHECK(material("ROUTE133", 32, 18) == "rock");
+        CHECK(material("ROUTE133", 80, 26) == "rock");
+        // Shallow rock 0x194 beside the 2x2 outcrop is water under a prop.
+        CHECK((h.rock_at("ROUTE133", 43, 27) & RockInSea) != 0);
+        // Route134/map.bin: separate outlines meet without an intervening tile.
+        CHECK((h.rock_at("ROUTE134", 29, 11) & RockEdgeS) != 0);
+        CHECK((h.rock_at("ROUTE134", 29, 12) & RockEdgeN) != 0);
+
+        // Route104/map.bin, blocked 0x12c water south of the rock at
+        // (11,47) has the same sandy north edge as open 0x12c at (7,47).
+        for (auto [x, y] : {std::pair{11, 47}, {7, 46}}) {
+            CHECK(material("ROUTE104", 2 * x + 1, 2 * y) == "rock");
+            CHECK(material("ROUTE104", 2 * x + 1, 2 * y + 1) == "sand");
+        }
+        // The shallows at the foot of Mossdeep's two-tier cliff.
+        REQUIRE(h.coastal_at("MOSSDEEP_CITY", 21, 23));
+        CHECK(h.coastal_at("MOSSDEEP_CITY", 21, 23)->base == h.map("MOSSDEEP_CITY")->at(21, 24));
         // Open ocean beside Devon, including where grass gives way to paving above.
         for (int y : {9, 12, 16}) {
             REQUIRE(h.coastal_at("RUSTBORO_CITY", 5, y));

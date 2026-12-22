@@ -355,6 +355,29 @@ class RoleTableTests(unittest.TestCase):
         self.assertEqual(override.blocks, [])
         self.assertEqual(override.sources[override.at(1, 1)], "tile")
 
+    def test_closed_rock_beside_a_land_face_has_its_own_shore(self):
+        import patterns as P
+
+        edges = P.MapEdges([(5, 4)], [])
+        outlines = {
+            (0, 1, 1): {"w", "s"},
+            (0, 1, 2): {"w", "n"},
+            (0, 2, 1): {"e", "s"},
+            (0, 2, 2): {"e", "n"},
+            (0, 3, 1): {"w", "s"},
+            (0, 3, 2): {"w", "n"},
+        }
+        # The west face touches land. The four pieces to its east close
+        # on all sides and touch only that face and water.
+        (rock,) = P.formations(edges, outlines, lambda t: t[1] > 0, set())
+        self.assertEqual(set(rock.tiers), {(2, 1), (2, 2), (3, 1), (3, 2)})
+        self.assertIn("lip_w", rock.roles[2, 1])
+
+        # An open side facing the cliff makes the outline ambiguous.
+        outlines[0, 2, 1].add("w")
+        (attached,) = P.formations(edges, outlines, lambda t: t[1] > 0, set())
+        self.assertFalse(attached.tiers)
+
     def test_enclosed_outline_is_a_ridge_even_on_a_map_filled_with_rock(self):
         import patterns as P
 
@@ -622,6 +645,12 @@ class SeamTests(unittest.TestCase):
 
 
 class ExportTests(unittest.TestCase):
+    def test_surface_footprints_are_independent_of_walkability(self):
+        import export as X
+
+        self.assertEqual(X.surface_rows(grid(".T~v")), {})
+        self.assertEqual(X.surface_rows(grid("n^c.", "[]TC")), {"surface_rows": ["2130", "1103"]})
+
     def test_seams_follow_connection_offsets(self):
         import export as X
 

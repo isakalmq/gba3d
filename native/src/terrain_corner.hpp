@@ -11,26 +11,61 @@
 
 namespace emerald {
 
-inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
+inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submerged) {
     using Kind = TerrainTile::Kind;
     // Row-major, so flipping bit 0 crosses the column and bit 1 the row.
     const std::array tiles{&in.at(cx - 1, cy - 1), &in.at(cx, cy - 1), &in.at(cx - 1, cy), &in.at(cx, cy)};
     std::optional<float> high, wet_base;
     bool dry_coast = false;
     int path = -1;
+    std::optional<float> boulder;
+    bool interior = true, mapped = false;
+    std::optional<float> floor;
     for (int i = 0; i < 4; ++i) {
         const auto& t = *tiles[i];
-        if (t.over_water) wet_base = t.coastal_base;
+        // The quarter touching this node is opposite the tile's
+        // quadrant. A beach or raised lip reaches the local sea at its outer edge.
+        if (t.coastal_base &&
+            ((t.beach & (1u << (3 - i))) || (t.role == SurfaceRole::Lip && t.height > *t.coastal_base))) {
+            for (int step : {1, 2}) {
+                const auto& n = *tiles[i ^ step];
+                if (n.kind == Kind::Water && n.height == *t.coastal_base) return n.height;
+            }
+        }
+        if (t.land_boulder) boulder = t.height;
+        interior &= (t.kind == Kind::Flat || t.kind == Kind::Free) && !t.fixed_outline && !t.sea_level &&
+                    !t.coastal_base && !t.recess;
+        mapped |= t.role != SurfaceRole::Ground;
+        if (t.kind == Kind::Flat && !t.fixed_outline) floor = std::max(floor.value_or(t.height), t.height);
+        if (t.over_water || (t.coastal_base && t.sea_level)) wet_base = t.coastal_base;
         else if (t.kind != Kind::None) {
-            if (!high || *high < t.height) high = t.height;
+            // An offshore peak is shaped separately. Its outline meets
+            // the next bank at the waterline.
+            float edge = t.kind == Kind::Free && !t.coastal_base ? t.sea_level.value_or(t.height) : t.height;
+            if (!high || *high < edge) high = edge;
             if (t.coastal_base) dry_coast = true;
-            if (t.kind == Kind::Flat && t.stone_ground && !t.coastal_base && !t.sea_level) path = i;
+            if (t.kind == Kind::Flat && !t.coastal_base && !t.sea_level) path = i;
         }
     }
 
     // Only the wet tile has water underneath. Sinking a shared beach
     // corner exposes the vertical side of the water box on the dry tile.
-    if (wet_base && (!high || *high <= *wet_base)) return dry_coast ? *wet_base : *wet_base - in.water_depth * 0.35f;
+    if (wet_base && (!high || *high <= *wet_base)) {
+        submerged = !dry_coast;
+        return *wet_base;
+    }
+
+    // A peak adds relief to the floor, even when its footprint crosses a drop.
+    if (boulder) return *boulder;
+    // Level ground constrains a shared corner more strongly than a
+    // blocked lip. Between floors, a receding ridge has no visible face
+    // in the source artwork. Centre it between its four height samples.
+    if (interior && mapped) {
+        if (floor) return *floor;
+        float north = (tiles[0]->height + tiles[1]->height) * 0.5f;
+        float south = (tiles[2]->height + tiles[3]->height) * 0.5f;
+        if (south > north) return (north + south) * 0.5f;
+    }
 
     // A diagonal cliff has two faces between the low path and a blocked
     // high lip. Raising their shared tip would expose two vertical triangles
@@ -39,8 +74,8 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
         float low = tiles[path]->height;
         auto face = [&](int offset, float height) {
             const auto& t = *tiles[path ^ offset];
-            return t.kind == Kind::Free && t.stone_ground && t.height == height && !t.land_boulder && !t.coastal_base &&
-                   !t.sea_level;
+            return t.kind == Kind::Free && !t.fixed_outline && t.height == height && !t.land_boulder &&
+                   !t.coastal_base && !t.sea_level;
         };
         if (face(1, low) && face(2, low) && face(3, *high)) return low;
     }
@@ -52,16 +87,60 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy) {
 class TerrainCorners {
     struct Node {
         float height, slope = 0;
+        bool submerged = false;
     };
     size_t stride_;
     std::vector<Node> nodes_;
+
+    // Coastal face tiles store the foot of the cliff. Inside a narrow
+    // spur all four samples can be feet. Carry the nearest crest through
+    // fully enclosed intersections before computing the slope tangents.
+    void extend_crests(const TerrainInput& in) {
+        std::vector<size_t> queue;
+        std::vector<std::optional<float>> bases(nodes_.size());
+        for (int y = 1; y < in.height; ++y)
+            for (int x = 1; x < in.width; ++x) {
+                const auto& t = in.at(x, y);
+                if (!t.coastal_base) continue;
+                const std::array cells{&t, &in.at(x - 1, y), &in.at(x, y - 1), &in.at(x - 1, y - 1)};
+                bool enclosed = true, summit = true;
+                for (const auto* a : cells) {
+                    enclosed &= a->kind == TerrainTile::Kind::Free && a->coastal_base == t.coastal_base &&
+                                a->style == t.style && !a->fixed_outline && !a->recess;
+                    summit &= a->over_water && a->role == SurfaceRole::Corner;
+                }
+                if (!enclosed) continue;
+                size_t k = y * stride_ + x;
+                bases[k] = t.coastal_base;
+                // Where all four corners depict rock over water, the
+                // enclosed summit rises one sea-rock tier above its foot.
+                if (summit && nodes_[k].height == *bases[k]) {
+                    nodes_[k].height += 1;
+                    nodes_[k].submerged = false;
+                }
+                if (nodes_[k].height > *bases[k]) queue.push_back(k);
+            }
+        for (size_t head = 0; head < queue.size(); ++head) {
+            size_t k = queue[head];
+            for (size_t n : {k - 1, k + 1, k - stride_, k + stride_}) {
+                if (bases[n] != bases[k] || nodes_[n].height != *bases[k]) continue;
+                nodes_[n].height = nodes_[k].height;
+                nodes_[n].submerged = false;
+                queue.push_back(n);
+            }
+        }
+    }
 
 public:
     template <class Join>
     TerrainCorners(const TerrainInput& in, Join join) : stride_(in.width + 1) {
         nodes_.reserve(stride_ * (in.height + 1));
         for (int y = 0; y <= in.height; ++y)
-            for (int x = 0; x <= in.width; ++x) nodes_.push_back({terrain_corner(in, x, y)});
+            for (int x = 0; x <= in.width; ++x) {
+                auto& node = nodes_.emplace_back();
+                node.height = terrain_corner(in, x, y, node.submerged);
+            }
+        extend_crests(in);
         for (int y = 1; y < in.height; ++y)
             for (int x = 0; x <= in.width; ++x) {
                 auto& node = nodes_[y * stride_ + x];
@@ -74,16 +153,24 @@ public:
 
     const Node& at(int x, int y) const { return nodes_[y * stride_ + x]; }
 
-    bool sloping(int x, int y) const {
-        return at(x, y).slope || at(x + 1, y).slope || at(x, y + 1).slope || at(x + 1, y + 1).slope;
-    }
-
     // Cubic Hermite height and derivative down one side of the tile.
     // The smaller adjacent drop limits the tangent to prevent overshoot.
     std::pair<float, float> column(int x, int y, float v, float eased, float derivative) const {
-        auto [top, m] = at(x, y);
-        auto [bottom, n] = at(x, y + 1);
+        const auto& start = at(x, y);
+        float top = start.height, m = start.slope;
+        const auto& end = at(x, y + 1);
+        float bottom = end.height, n = end.slope;
         float drop = bottom - top;
+        // A steep receding face folds over itself in the elevated view.
+        // Keep its middle linear and ease only the ends so the relief
+        // has the same zero gradient on both sides of the join.
+        if (drop > 0) {
+            constexpr float ramp = 0.125f;
+            float t = std::min(v, 1 - v);
+            float slope = std::min(t / ramp, 1.f);
+            float rise = slope * (t - 0.5f * ramp * slope) / (1 - ramp);
+            return {top + drop * (v < 0.5f ? rise : 1 - rise), drop * slope / (1 - ramp)};
+        }
         if (m == 0 && n == 0) return {top + drop * eased, drop * derivative};
         float q = 3 * drop - 2 * m - n, r = m + n - 2 * drop;
         return {top + v * (m + v * (q + v * r)), m + v * (2 * q + 3 * v * r)};

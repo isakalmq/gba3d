@@ -168,6 +168,7 @@ class Grid:
     # Local outlines stop at a map edge. The joined solve checks what actually
     # continues beyond it before applying an outward lip.
     wet_border: set[int] = field(default_factory=set)
+    water_behaviors: set[str] = field(default_factory=set)
 
     def water_join(self, a: int, other: "Grid", b: int, d: str) -> bool:
         if a not in self.water_cells:
@@ -666,10 +667,17 @@ class RoleTable:
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.maps = d.get("maps", {})
         self.water_parts = {}
+        self.wet_tiles = {}
         if d.get("water_objects"):
             from objects import ObjectTable
 
             objects = ObjectTable()
+            # A prop in the shallows is still water around a neighbouring
+            # formation. Its own placement and collision remain independent.
+            self.wet_tiles = {
+                ts: {mid for mid, obj in tiles.items() if objects.types[obj].get("ground") in ("water", "shallow")}
+                for ts, tiles in objects.tiles.items()
+            }
             for index, pattern in enumerate(objects.patterns):
                 if objects.types[pattern["type"]].get("ground") != "water":
                     continue
@@ -734,7 +742,12 @@ class RoleTable:
                 i, x, y = t
                 mid = layouts[i].metatile(x, y)
                 ts = tilesets[i](mid)
-                return mid in self.water_parts.get(ts, ()) or mid in water.get(ts, ()) or seas[i](x, y)
+                return (
+                    mid in self.wet_tiles.get(ts, ())
+                    or mid in self.water_parts.get(ts, ())
+                    or mid in water.get(ts, ())
+                    or seas[i](x, y)
+                )
 
             for dest, src in zip(forms, P.formations(edges, outlines, wet, excluded)):
                 dest.roles.update(src.roles)
@@ -798,7 +811,8 @@ class RoleTable:
         g.formation = formation
         g.water_cells = water_cells
         if self.rocks:
-            sea = P.sea(maps, m, {name for _, _, names, _ in self.rocks for name in names})
+            g.water_behaviors = {name for _, _, names, _ in self.rocks for name in names}
+            sea = P.sea(maps, m, g.water_behaviors)
             border = [(x, y) for x in range(m.width) for y in (0, m.height - 1)]
             border += [(x, y) for y in range(1, m.height - 1) for x in (0, m.width - 1)]
             g.wet_border = {g.at(x, y) for x, y in border if g.at(x, y) in water_cells or sea(x, y)}
