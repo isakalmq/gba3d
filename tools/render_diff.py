@@ -34,8 +34,9 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 # Outdoor maps that between them show most of what the 3D view draws: buildings and props
 # (Littleroot, Oldale, Petalburg, Rustboro), grass and trees (Route 101, 104), sea, beaches
-# and sea rocks (Route 104, 105, 109), cliffs and ledges (Route 113, Fallarbor, Mt. Chimney's
-# foot on Route 112), ash (Route 113) and the stone plateau and boulders (Route 115).
+# and sea rocks (Route 104, 105, 109), cliffs and ledges (Route 113, Fallarbor, Mt. Chimney
+# and its foot on Route 112), tiers of cliffs down to water (Route 119, Mossdeep), layered
+# cliffs (Route 114), ash (Route 113) and the stone plateau and boulders (Route 115).
 MAPS = [
     "LITTLEROOT_TOWN",
     "OLDALE_TOWN",
@@ -47,10 +48,14 @@ MAPS = [
     "ROUTE109",
     "ROUTE112",
     "ROUTE113",
+    "ROUTE114",
     "ROUTE115",
     "ROUTE116",
+    "ROUTE119",
     "LILYCOVE_CITY",
     "FALLARBOR_TOWN",
+    "MOSSDEEP_CITY",
+    "MT_CHIMNEY",
 ]
 VIEWS = "game"
 THRESHOLD = 8  # a channel difference above this counts as a changed pixel

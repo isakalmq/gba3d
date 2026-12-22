@@ -91,7 +91,9 @@ public:
     bool curved(int x, int y) const {
         int stride = in_.width + 1;
         size_t i = y * stride + x;
-        return turns_[i].x || turns_[i + 1].x || turns_[i + stride].x || turns_[i + stride + 1].x;
+        // Along a level rim a turn moves on one axis only.
+        auto turned = [&](size_t node) { return turns_[node].x || turns_[node].z; };
+        return turned(i) || turned(i + 1) || turned(i + stride) || turned(i + stride + 1);
     }
 
     // One shared radial deformation for both sides of each edge and
