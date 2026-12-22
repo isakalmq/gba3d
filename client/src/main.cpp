@@ -6,6 +6,7 @@
 #include <optional>
 
 #include <godot_cpp/classes/display_server.hpp>
+#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
 #include <godot_cpp/classes/label.hpp>
@@ -37,6 +38,7 @@
 #include "start_menu.hpp"
 #include "rom_launcher.hpp"
 #include "touch_controls.hpp"
+#include "view_sharpness.hpp"
 #include "world_view_3d.hpp"
 
 using namespace godot;
@@ -116,6 +118,10 @@ constexpr const char* Options[] = {"rom",
                                    "maps",
                                    "views",
                                    "scale"};
+
+/// The 3D view's sharpness the player chose, as a number. A phone's and a desktop's differ, but
+/// each keeps its own user://.
+const char* SharpnessFile = "user://view_sharpness";
 
 /// Says which options it doesn't know, so a mistyped or retired one isn't silently ignored.
 void warn_unknown(const std::map<std::string, std::string>& args) {
@@ -333,8 +339,19 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     touch_->session = session_;
     touch_->on_toggle_view = [this] { set_view(!use3d_); };
     touch_->toggle_label = [this] { return use3d_ ? "2D" : "3D"; };
+    touch_->on_cycle_sharpness = [this] { cycle_sharpness(); };
+    // only where there is something to choose: the 3D view on a dense screen
+    touch_->sharpness_label = [this] {
+        return use3d_ && sharpness::next(1.f, full_sharpness()) > 1.f ? sharpness::label(sharpness_) : std::string();
+    };
     add_child(touch_);
     touch_->set_active(args.contains("touch") || DisplayServer::get_singleton()->is_touchscreen_available());
+
+    float full = full_sharpness();
+    sharpness_ = sharpness::initial(full);
+    if (FileAccess::file_exists(SharpnessFile))
+        if (auto kept = parse_float(FileAccess::get_file_as_string(SharpnessFile).utf8().get_data()))
+            sharpness_ = sharpness::fit(*kept, full);
 
     // 3D, portrait and no minimap unless asked otherwise
     hide_minimap_ = !args.contains("minimap");
@@ -413,6 +430,7 @@ void Gba3dMain::set_view(bool use3d) {
         stage_->add_child(container);
         stage_->move_child(container, 0);   // behind the 2D minimap and the big GBA screen
         view3d_ = container;
+        set_sharpness(sharpness_);
     }
     if (view3d_) view3d_->set_visible(use3d);
     if (use3d) {
@@ -431,12 +449,40 @@ void Gba3dMain::set_view(bool use3d) {
     }
 }
 
+float Gba3dMain::full_sharpness() const { return std::max(1.f, get_window()->get_content_scale_factor()); }
+
+void Gba3dMain::set_sharpness(float sharpness) {
+    sharpness_ = sharpness;
+    if (!view3d_) return;
+    // The container gives its viewport a pixel for each of its own units, so it is laid out
+    // that many times the stage's size and scaled back down onto it.
+    view3d_->set_anchor(SIDE_RIGHT, sharpness);
+    view3d_->set_anchor(SIDE_BOTTOM, sharpness);
+    for (Side side : {SIDE_LEFT, SIDE_TOP, SIDE_RIGHT, SIDE_BOTTOM}) view3d_->set_offset(side, 0);
+    view3d_->set_scale(Vector2(1, 1) / sharpness);
+    // at the screen's own resolution pixels map one to one; below it they are smoothed
+    bool exact = Math::is_equal_approx(sharpness, full_sharpness());
+    view3d_->set_texture_filter(exact ? CanvasItem::TEXTURE_FILTER_NEAREST : CanvasItem::TEXTURE_FILTER_LINEAR);
+}
+
+void Gba3dMain::cycle_sharpness() {
+    float full = full_sharpness();
+    if (sharpness::next(1.f, full) <= 1.f) return;   // a plain screen has only one
+    set_sharpness(sharpness::next(sharpness_, full));
+    // closing the file also stores it in the browser (docs/web.md)
+    Ref<FileAccess> f = FileAccess::open(SharpnessFile, FileAccess::WRITE);
+    if (f.is_null()) return;
+    f->store_string(String::num(sharpness_));
+    f->close();
+}
+
 void Gba3dMain::_unhandled_input(const Ref<InputEvent>& event) {
     Ref<InputEventKey> k = event;
     if (k.is_null() || !k->is_pressed() || k->is_echo()) return;
     switch (k->get_physical_keycode()) {
         case KEY_F3: set_view(!use3d_); break;
         case KEY_F2: hide_minimap_ = !hide_minimap_; break;
+        case KEY_F7: cycle_sharpness(); break;
         case KEY_F11: toggle_fullscreen_gameplay(); break;
         case KEY_F4:
             if (!fullscreen_gameplay_) {

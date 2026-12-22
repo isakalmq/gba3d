@@ -67,7 +67,16 @@ void TouchControls::layout() {
     Vector2 shoulder(unit * 1.4f, unit * 0.5f);
     l_ = Rect2(o + Vector2(edge, edge), shoulder);
     r_ = Rect2(o + Vector2(s.x - edge - shoulder.x, edge), shoulder);
-    view_ = pill(o + Vector2(s.x / 2, edge + shoulder.y / 2), Vector2(unit * 0.9f, shoulder.y));
+    Vector2 top_middle = o + Vector2(s.x / 2, edge + shoulder.y / 2);
+    if (sharpness_text_.empty()) {
+        view_ = pill(top_middle, Vector2(unit * 0.9f, shoulder.y));
+        sharpness_ = Rect2();
+    } else {
+        // side by side, a little narrower to fit between L and R
+        Vector2 half(unit * 0.8f, shoulder.y), step(unit * 0.45f, 0);
+        view_ = pill(top_middle - step, half);
+        sharpness_ = pill(top_middle + step, half);
+    }
     float bottom = o.y + s.y - edge;
     // in a panel the pad and buttons sit in its middle, over the game they sit low
     float above = edge + shoulder.y + edge * 0.6f + unit, below = unit + edge * 0.6f + small.y + edge;
@@ -104,6 +113,9 @@ TouchControls::Part TouchControls::hit(Vector2 p) const {
     if (near(r_)) return Part::R;
     if (near(start_)) return Part::Start;
     if (near(select_)) return Part::Select;
+    // before the small buttons' slack: the two are neighbours
+    if (view_.has_point(p)) return Part::View;
+    if (!sharpness_text_.empty() && near(sharpness_)) return Part::Sharpness;
     if (near(view_)) return Part::View;
     return Part::None;
 }
@@ -164,15 +176,15 @@ void TouchControls::touch(int index, Vector2 p, bool pressed, bool moved) {
         if (part == Part::View) {
             if (on_toggle_view) on_toggle_view();
             queue_redraw();
-        }
+        } else if (part == Part::Sharpness && on_cycle_sharpness) on_cycle_sharpness();
         fingers_[index] = {part, keys_for(part, p)};
     } else {
         if (it == fingers_.end()) return;
         Finger& f = it->second;
         // the D-pad keeps its finger wherever it goes; a button's finger can slide to another button
-        if (f.part != Part::Pad && f.part != Part::View) {
+        if (f.part != Part::Pad && !tapped(f.part)) {
             Part part = hit(p);
-            if (part != Part::Pad && part != Part::View) f.part = part;
+            if (part != Part::Pad && !tapped(part)) f.part = part;
         }
         f.keys = keys_for(f.part, p);
     }
@@ -190,6 +202,11 @@ void TouchControls::update_keys() {
 
 void TouchControls::_process(double) {
     if (!active_ || !session) return;
+    if (std::string text = sharpness_label ? sharpness_label() : ""; text != sharpness_text_) {
+        sharpness_text_ = text;
+        layout();
+        queue_redraw();
+    }
     // the window lost the touches (the page was hidden, an alert): don't leave buttons held
     if (!get_window()->has_focus() && !fingers_.empty()) {
         fingers_.clear();
@@ -273,6 +290,7 @@ void TouchControls::_draw() {
     rounded(select_, keys_ & keys::Select, "SELECT");
     rounded(start_, keys_ & keys::Start, "START");
     rounded(view_, false, toggle_label ? toggle_label() : "3D");
+    if (!sharpness_text_.empty()) rounded(sharpness_, false, sharpness_text_.c_str());
 }
 
 }  // namespace gba3d
