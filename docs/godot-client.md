@@ -347,7 +347,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 |---|---|
 | tree (2x2 tiles) | `nature/tree` or `nature/tree_b` (picked per tree), between its two trunk tiles, at 0.97 ± 0.05 of its modelled size and any turn |
 | flower bed | `overworld/flowers`, one clump per tile, any turn |
-| sign | `overworld/sign`, facing south |
+| sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
+| puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles |
 | tall grass | `kenney_nature/grass_large`, `kenney_nature/plant_bush` |
 | plain grass | occasional `kenney_nature/grass` tufts |
 | planter, hedge, fence | `overworld/planter`, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
@@ -485,7 +486,8 @@ colour with a few pale lines and star glints, in the teal the game gives its fou
 rings run out from the foam where the streams land; the flow is a few plump streams with white strokes moving along the UVs, whose v is
 the time a drop takes to get there, so they speed up as they fall. The
 dribble is single drops that creep down the bowl's side and drip off. The pool draws a ring where
-each lands, on the same clock (`dribble.gdshaderinc`).
+each lands, on the same clock (`dribble.gdshaderinc`). `water_puddle` (`puddle.gdshader`) is the still, light
+blue water of the puddles, with a pale line along the bank.
 
 ### Reflections
 

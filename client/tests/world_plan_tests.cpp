@@ -125,6 +125,7 @@ TEST_CASE("cave mouths replace only their own door and stand on the walkable war
         }
         auto i = static_cast<size_t>(e.y + g.offset) * g.width + e.x + g.offset;
         g.blocks[i] = e.tile;
+        g.blocks[i + 3] = 0x061;   // the Pokémon Center's door
         g.behaviors[i] = g.behaviors[i + 3] = static_cast<uint8_t>(bpee().data.behavior("MB_NON_ANIMATED_DOOR"));
         auto plan = gba3d::plan_world(g, bpee(), e.map);
         REQUIRE(count(plan, e.model) == 1);
@@ -135,6 +136,21 @@ TEST_CASE("cave mouths replace only their own door and stand on the walkable war
         REQUIRE(count(plan, "door") == 1);
         CHECK(plan.batch("door")->xf.front().origin[0] == e.x + 3.5f);
     }
+}
+
+TEST_CASE("the way into a wood is a door to the game, but there is no door to draw") {
+    // Route 104's openings into Petalburg Woods: shaded grass between the trees
+    auto g = grid_of(8, 8);
+    for (const auto& [addr, name] : bpee().data.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_Rustboro") g.secondary_tileset = addr;
+    }
+    auto i = static_cast<size_t>(4 + g.offset) * g.width + 4 + g.offset;
+    g.behaviors[i] = static_cast<uint8_t>(bpee().data.behavior("MB_NON_ANIMATED_DOOR"));
+    g.blocks[i] = 0x262;   // the flower shop's door
+    CHECK(count(gba3d::plan_world(g, bpee(), "NO_SUCH_MAP"), "door") == 1);
+    g.blocks[i] = 0x30f;
+    CHECK(count(gba3d::plan_world(g, bpee(), "NO_SUCH_MAP"), "door") == 0);
 }
 
 TEST_CASE("a blocked interior of a sea formation keeps its level shelf") {

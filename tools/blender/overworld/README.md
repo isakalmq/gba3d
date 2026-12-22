@@ -18,6 +18,9 @@ iron_fence.py Rustboro’s wrought iron railing and Lilycove’s blue one, the s
                                                              -> godot/assets/overworld/iron_fence.glb, blue_fence.glb
 log_fence.py  Mauville’s fence of short logs, the same six    -> godot/assets/overworld/log_fence.glb
 sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
+wood_sign.py  the wooden board of the trainer tips (0x01b)   -> godot/assets/overworld/wood_sign.glb
+ground_patches.py  puddles and beds of soft soil, nine tiles each
+                                                             -> godot/assets/overworld/puddle.glb, soil_bed.glb
 sea_rock.py   the grey rock in the sea, a 2x2 block (0x150 0x151 / 0x158 0x159 and its variants)
                                                              -> godot/assets/overworld/sea_rock.glb
 gym.py        town gym and sign (--variant gym|gym_sign)    -> godot/assets/overworld/gym.glb, gym_sign.glb
@@ -27,6 +30,8 @@ poke_building.py  the Pokémon Center and the Poké Mart, every town's 4x4 block
 oldale_house.py   Oldale Town's house, a 4x4 block            -> godot/assets/overworld/oldale_house.glb
 petalburg_house.py both sizes of Petalburg house (--variant petalburg_house|petalburg_house_wide)
                                                              -> godot/assets/overworld/petalburg_house.glb, petalburg_house_wide.glb
+route104_building.py  the Pretty Petal flower shop and Mr. Briney's cottage (both, or --variant NAME)
+                                                             -> godot/assets/overworld/flower_shop.glb, briney_cottage.glb
 rustboro_building.py  Rustboro's seven brick buildings and Devon's headquarters (all, or --variant NAME)
 rustboro_fountain.py  Rustboro's fountain: a stone pool, a bowl, and water the game animates
                                                              -> godot/assets/overworld/rustboro_*.glb, devon.glb
@@ -107,6 +112,9 @@ buildings. Room files can stage an outdoor preview.
 | `hedge` | one connected piece per blocked garden hedge tile | the tile’s centre |
 | `fence`, `iron_fence`, `blue_fence`, `log_fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
+| `wood_sign` | one per trainer-tips board (General 0x01b), facing south | the tile's centre |
+| `puddle`, `soil_bed` | one of nine meshes (`nw`, `n` ... `se`) per tile of a puddle or berry bed, by the `piece` of its pattern; people walk over them | the tile's centre |
+| `flower_shop`, `briney_cottage` | their blocks on Route 104, 6x4 and 5x4; the top row is roof | the middle of the width, 1.5 tiles north of the block's south edge |
 | `sea_rock` | one per 2x2 rock block in the sea, where its four tiles meet; its tiles are drawn as water (`ground: "water"`); any turn, size 0.91-1.09, height varied independently by up to 21% | the block's middle, at the water's surface |
 | `shallow_rock` | the same rock and foam without the darker water (`sea_rock#sea_rock_shallow`), at the same size, on each one-tile rock drawn into shallow water (General 0x194); its tile is drawn as shallow water (`ground: "shallow"`) | the tile's centre, at the water's surface |
 | `gym` | all eight 6×5 gym blocks, door in column four of the bottom row | (3, 3) from the top left, half a tile west of the door centre |
@@ -150,6 +158,11 @@ another, so only the chimney carries the UVs its cement texture needs.
 | rustboro_cottage, _tower, _apartments | 2,750–6,026 | 2 | a palette of plain colours |
 | devon | 8,684 | 1 | a palette of plain colours |
 | rustboro_fountain | 6,152 | 4 | a palette of plain colours |
+| flower_shop | 6,830 | 2 | a palette of plain colours |
+| briney_cottage | 6,070 | 1 | a palette of plain colours |
+| wood_sign | 780 | 1 | a palette of plain colours |
+| puddle | at most 110 per piece, 490 across nine meshes | 2 | a palette of plain colours |
+| soil_bed | at most 898 per piece, 2,914 across nine meshes | 1 | a palette of plain colours |
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |

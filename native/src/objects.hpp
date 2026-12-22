@@ -49,6 +49,7 @@ struct ObjectModel {
     std::string across_low;
     float low_clearance = 0;
     bool random_turn = false;             // turned at random (round things); else facing south
+    bool flat = false;                    // lies on the ground (a puddle), with no foot to shade the ground round
 
     std::pair<int, int> ground(int width, int height) const;
 };
@@ -86,6 +87,8 @@ struct ObjectInstance {
     enum Edge { East = 1, North = 2, West = 4, South = 8 };
     unsigned connections = 0;
 
+    std::string piece{};   // its part of a patch put together from tiles ("nw" of a puddle): Pattern::piece
+
     bool covers(int tx, int ty) const { return tx >= x && ty >= y && tx < x + width && ty < y + height; }
     bool operator==(const ObjectInstance&) const = default;
 };
@@ -103,6 +106,7 @@ public:
         int width = 0, height = 0;
         std::vector<Cell> cells;          // row-major, top row first
         bool mirrored = false;
+        std::string piece;                // the mesh of the type's props that draws it; empty: the props as named
         const Cell& at(int i, int j) const { return cells[static_cast<size_t>(j) * width + i]; }
     };
     /// Another type for the objects at a map, or at one place on it.
@@ -127,6 +131,12 @@ public:
     /// The type a metatile of the grid draws a part of, by its tileset: a pattern's cell or
     /// the single-tile table. nullptr for none. Buffer coordinates, the border outside.
     const std::string* part(const MapGrid& g, int bx, int by) const;
+
+    /// Whether a metatile of the grid draws only plain ground ("empty"): the opening of a wood
+    /// that is a door to the game has nothing to stand in it. Buffer coordinates.
+    bool plain_ground(const MapGrid& g, int bx, int by) const {
+        return lookup(empty_, g, g.drawn_metatile(bx, by)) != nullptr;
+    }
 
     /// The objects in the map buffer and, past it, in the border block the game draws there,
     /// out to `margin` tiles: whole patterns first, then single tiles and the parts of

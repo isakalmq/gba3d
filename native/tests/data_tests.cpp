@@ -276,7 +276,12 @@ TEST_SUITE("data") {
                               "lamppost",
                               "fence.rustboro",
                               "fence.lilycove",
-                              "fence.mauville"}) {
+                              "fence.mauville",
+                              "puddle",
+                              "soil_bed",
+                              "sign.wood",
+                              "shop.flower",
+                              "cottage.briney"}) {
             CAPTURE(t);
             REQUIRE(objects.type(t));
             CHECK(objects.type(t)->model);
@@ -292,6 +297,11 @@ TEST_SUITE("data") {
             R"({"patterns": [{"type": "spaceship", "primary": "gTileset_General", "rows": ["003"]}]})", 512));
         CHECK_THROWS(ObjectMap::parse(object_types_json,
                                       R"({"patterns": [], "overrides": [{"map": "X", "use": "spaceship"}]})", 512));
+        // a pattern's piece is a mesh of the type's props, so a type without them has none
+        CHECK_THROWS(ObjectMap::parse(
+            object_types_json,
+            R"({"patterns": [{"type": "poke_mart", "piece": "nw", "primary": "gTileset_General", "rows": ["003"]}]})",
+            512));
         // an empty metatile (plain ground) can't also be an object tile
         CHECK_THROWS(ObjectMap::parse(
             object_types_json,
