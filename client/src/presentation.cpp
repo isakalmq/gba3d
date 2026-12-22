@@ -88,6 +88,7 @@ void Presentation::sync(const Snapshot& s, bool snap) {
         t.trainer_type = o.trainer_type;
         t.is_player = o.is_player;
         t.facing = o.facing;
+        t.level = o.level;
         t.visible = !o.invisible;
         if (t.game_tile != tile) {
             float dist = std::abs(tile.x - t.game_tile.x) + std::abs(tile.y - t.game_tile.y);

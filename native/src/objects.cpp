@@ -81,14 +81,15 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         ty.label = t.value("label", name);
         std::string ground = t.value("ground", "level");
         if (ground != "level" && ground != "free" && ground != "water" && ground != "shallow" && ground != "bridge" &&
-            ground != "boulder" && ground != "recess")
+            ground != "boulder" && ground != "recess" && ground != "overpass")
             throw std::runtime_error("object type " + name +
-                                     ": ground is level, free, water, shallow, bridge, boulder or recess");
+                                     ": ground is level, free, water, shallow, bridge, boulder, recess or overpass");
         if (ground == "free") ty.ground = ObjectType::Ground::Free;
         if (ground == "recess") ty.ground = ObjectType::Ground::Recess;
         if (ground == "water") ty.ground = ObjectType::Ground::Water;
         if (ground == "shallow") ty.ground = ObjectType::Ground::Shallow;
         if (ground == "bridge") ty.ground = ObjectType::Ground::Bridge;
+        if (ground == "overpass") ty.ground = ObjectType::Ground::Overpass;
         if (ground == "boulder") ty.ground = ObjectType::Ground::Boulder;
         std::string frag = t.value("fragments", "crate");
         if (frag != "crate" && frag != "hide" && frag != "terrain")
@@ -98,6 +99,7 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         ty.stand_height = t.value("stand_height", 0.f);
         if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
         ty.identified = t.value("identified", true);
+        ty.drawn = t.value("drawn", true);
         out.types_.emplace(name, std::move(ty));
     }
     auto known = [&](const std::string& type, const std::string& where) {

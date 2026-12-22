@@ -61,7 +61,9 @@ struct ObjectType {
     /// Water and Shallow: draw the water the object stands in. Bridge: water follows the
     /// adjacent water level while the model stands at the tile's own height.
     /// Recess: continue the cliff along the tile edges with a level opening to the south.
-    enum class Ground { Level, Free, Water, Shallow, Bridge, Boulder, Recess };
+    /// Overpass: a bridge people also pass under. The ground beside it carries on below, and
+    /// the model stands on a deck with a height of its own (Heights::deck_at).
+    enum class Ground { Level, Free, Water, Shallow, Bridge, Boulder, Recess, Overpass };
     Ground ground = Ground::Level;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;
@@ -69,6 +71,9 @@ struct ObjectType {
     /// stairs, whose tiles are the foot of the cliff they climb. 0 for most things.
     float stand_height = 0;
     std::optional<ObjectModel> model;   // none yet: a crate
+    /// Nothing stands there to draw, model or crate: only its ground matters (water the game
+    /// walls off as plain ground).
+    bool drawn = true;
     /// We know what it is (false for "unknown": blocked metatiles nobody has named yet); the
     /// 3D view draws a known type without a model as a green crate, an unknown one white.
     bool identified = true;

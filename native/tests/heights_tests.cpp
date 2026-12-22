@@ -170,6 +170,31 @@ TEST_SUITE("data") {
         CHECK(h.styles[1].bands == 3);
     }
 
+    TEST_CASE("a bridge's deck is found across a connection, in the asking map's scale") {
+        // EAST lies right of WEST, a row down and 3 half-steps up in WEST's scale
+        const std::string two =
+            R"({"game_code": "TEST", "styles": [{"name": "rock", "shape": "creased", "colors": {"top": "#ffffff", "lip": "#ffffff", "face": "#ffffff", "crease": "#ffffff"}}], "maps": {
+  "WEST": {"width": 2, "height": 3, "rows": ["00", "00", "00"], "style_rows": ["00", "00", "00"], "ground_colors": ["#000000"], "ground_rows": ["00", "00", "00"], "decks": [[1, 1, 4, 1, 0]], "connections": [
+            {"direction": "right", "offset": 1, "map": "EAST", "shift": 3}]},
+  "EAST": {"width": 2, "height": 2, "rows": ["00", "00"], "style_rows": ["00", "00"], "ground_colors": ["#000000"], "ground_rows": ["00", "00"], "decks": [[0, 1, 6, 1, 1]], "connections": []}}})";
+        Heights h = Heights::parse(two);
+        auto here = h.deck_at("WEST", 1, 1), there = h.deck_at("WEST", 2, 2);
+        REQUIRE(here);
+        CHECK(here->height == 4);
+        CHECK(std::pair{here->under_x, here->under_y} == std::pair{1, 0});
+        REQUIRE(there);
+        CHECK(there->height == 6 + 3);
+        CHECK(std::pair{there->under_x, there->under_y} == std::pair{3, 2});
+        CHECK_FALSE(h.deck_at("WEST", 0, 0));
+        CHECK_FALSE(h.deck_at("WEST", 9, 9));
+        // a deck, or the ground under it, that isn't on the map doesn't parse
+        for (const char* bad : {"[[2, 1, 4, 1, 0]]", "[[1, 1, 4, 1, 3]]"}) {
+            std::string t = two;
+            t.replace(t.find("[[1, 1, 4, 1, 0]]"), 17, bad);
+            CHECK_THROWS(Heights::parse(t));
+        }
+    }
+
     TEST_CASE("ground classes are read per quarter tile, across connections too") {
         Heights h = Heights::parse(Cross);
         REQUIRE(h.ground_classes.size() == 2);

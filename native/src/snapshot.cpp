@@ -84,6 +84,7 @@ Json to_json(const ObjectInfo& o) {
             {"prevX", o.prev_x},
             {"prevY", o.prev_y},
             {"elevation", o.elevation},
+            {"level", o.level},
             {"facing", static_cast<int>(o.facing)},
             {"movementDir", static_cast<int>(o.movement_dir)},
             {"movementType", o.movement_type},

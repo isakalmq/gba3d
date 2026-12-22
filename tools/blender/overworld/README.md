@@ -42,6 +42,8 @@ ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/ov
 stairs.py     a tile of the stone stairs cut into cliffs (0x0AF, 0x0CF) -> godot/assets/overworld/stairs.glb
 bridge.py     a wooden bridge or dock over water: a tile of planks for each set of open edges, with and without posts, and ripples
                                                              -> godot/assets/overworld/bridge.glb
+log_bridge.py  the log bridge people also pass under (Routes 119, 120): a tile of logs for each set of open edges
+                                                             -> godot/assets/overworld/log_bridge.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
