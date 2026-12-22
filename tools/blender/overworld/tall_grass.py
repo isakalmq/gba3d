@@ -2,13 +2,13 @@
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/tall_grass.py
 
-  tuft  tall grass (General 0x00d): a star of broad leaves with pale tips
+  tuft  tall grass (General 0x00d): a clump of thin blades bending outwards, darker than
+        the lawn, some with pale tips
   long  long grass (General 0x015, Routes 119 and 120): tall upright blades that fill the tile
   ash   grass under volcanic ash (Fallarbor 0x20a, Route 113): the tuft in grey, a little lower
 
-A leaf is a strip folded along its middle, one half lighter than the other. The normals are those
-of a dome over the tile rather than the leaves' own, so a field of tufts is lit evenly from the
-game's camera instead of flickering between bright and dark leaves.
+The normals are those of a dome over the tile rather than the blades' own, so a field of tufts is
+lit evenly from the game's camera instead of flickering between bright and dark blades.
 """
 
 import math
@@ -24,43 +24,49 @@ import kit  # noqa: E402
 out, blend = kit.cli(kit.OVERWORLD_OUT)
 kit.reset()
 
-# per kind: the shades from a leaf's foot to its tip, as (left half, right half)
+# per kind: the ramps its blades take turns with, each from a blade's foot to its tip
 SHADES = {
-    "tuft": (("#2f9a58", "#27884c"), ("#38b56a", "#2ba05b"), ("#5ccf88", "#45bb74"), ("#b4ecc6", "#97dcb0")),
-    "long": (("#3b8a32", "#327a2c"), ("#55ad45", "#479c3b"), ("#8fd566", "#79c456"), ("#c8f99a", "#b2ec84")),
-    "ash": (("#77755a", "#686650"), ("#a19c80", "#8f8a70"), ("#c4c1a0", "#b3af90"), ("#ecebd2", "#dddbc0")),
+    "tuft": (
+        ("#22602c", "#1f9058", "#27ab70", "#62c396"),
+        ("#286a30", "#28a268", "#43c08a", "#98d9ba"),
+        ("#1f5426", "#1a7d48", "#20945c", "#37b57f"),
+    ),
+    "long": (
+        ("#2f6e26", "#439a38", "#74c052", "#b6f088"),
+        ("#3a7f2f", "#55ad45", "#8fd566", "#c8f99a"),
+        ("#27601f", "#378630", "#55a544", "#8fd566"),
+    ),
+    "ash": (
+        ("#5f5d45", "#8a876c", "#b0ad90", "#dddbc0"),
+        ("#6a684e", "#a19c80", "#c9c6a8", "#f0efd8"),
+        ("#55533d", "#787558", "#97937a", "#b8b598"),
+    ),
 }
 
 
-def leaf(foot, yaw, reach, height, width, droop, shades):
-    """Faces of one leaf: (colour, points). It leaves `foot` along `yaw`, rises to `height` and
-    ends `reach` out, its tip `droop` below the top."""
+def blade(foot, yaw, reach, height, width, droop, shades):
+    """Faces of one blade of grass: (colour, points). It leaves `foot` along `yaw`, rises to
+    `height` and bends over, its tip `reach` out and `droop` below the top."""
     ahead, side = Vector((math.cos(yaw), math.sin(yaw), 0)), Vector((-math.sin(yaw), math.cos(yaw), 0))
     rows = []
-    for t, breadth in ((0.0, 0.6), (0.3, 1.0), (0.58, 0.92), (0.82, 0.58), (1.0, 0.0)):
-        rise = height * math.sin(min(t / 0.75, 1.0) * math.pi / 2) - droop * max(0.0, (t - 0.6) / 0.4) ** 2
-        middle = Vector((*foot, 0)) + ahead * reach * t**1.25 + Vector((0, 0, rise))
-        wide = side * width / 2 * breadth
-        crease = Vector((0, 0, -0.22 * width * breadth))
-        rows.append((middle + wide, middle + crease, middle - wide))
+    for t, breadth in ((0.0, 0.8), (0.35, 1.0), (0.65, 0.8), (0.86, 0.45), (1.0, 0.0)):
+        rise = height * math.sin(min(t / 0.8, 1.0) * math.pi / 2) - droop * max(0.0, (t - 0.55) / 0.45) ** 2
+        middle = Vector((*foot, 0)) + ahead * reach * t**1.7 + Vector((0, 0, rise))
+        rows.append((middle + side * width / 2 * breadth, middle - side * width / 2 * breadth))
     faces = []
-    for (a, b), (left, right) in zip(zip(rows, rows[1:], strict=False), shades, strict=True):
-        for i, colour in ((0, left), (1, right)):
-            points = [a[i], a[i + 1], b[i + 1], b[i]]
-            if b[0] == b[2]:
-                points = [a[i], a[i + 1], b[1]]
-            faces.append((colour, points))
+    for a, b, colour in zip(rows, rows[1:], shades, strict=False):
+        faces.append((colour, [a[0], a[1], b[1], b[0]] if b[0] != b[1] else [a[0], a[1], b[0]]))
     return faces
 
 
-def mesh(name, leaves, dome):
-    """Join the leaves' faces with the normals of a dome of radius `dome`. Each has its own back:
+def mesh(name, blades, dome):
+    """Join the blades' faces with the normals of a dome of radius `dome`. Each has its own back:
     a double-sided material would turn the normals round on it, and leave it dark."""
-    palette = kit.Palette(f"grass_{name}", {c: c for pair in SHADES[name] for c in pair}, rough=0.95)
+    palette = kit.Palette(f"grass_{name}", {c: c for ramp in SHADES[name] for c in ramp}, rough=0.95)
     parts = []
-    for colour in dict.fromkeys(c for c, _ in leaves):
+    for colour in dict.fromkeys(c for c, _ in blades):
         verts, faces = [], []
-        for c, points in leaves:
+        for c, points in blades:
             if c != colour:
                 continue
             for side in (points, points[::-1]):
@@ -79,30 +85,33 @@ def mesh(name, leaves, dome):
 
 def tuft(name, low=1.0):
     rng = random.Random(7)
-    leaves = []
-    for count, foot, reach, height, width, droop, turn in (
-        (9, 0.06, 0.40, 0.31, 0.20, 0.13, 0.0),  # the star
-        (8, 0.04, 0.29, 0.47, 0.18, 0.09, 0.5),
-        (6, 0.02, 0.15, 0.60, 0.15, 0.04, 0.2),  # the upright heart
+    blades = []
+    for count, foot, reach, height, droop in (
+        (15, 0.15, 0.33, 0.34, 0.15),  # bending out over the ground
+        (12, 0.10, 0.25, 0.46, 0.10),
+        (8, 0.05, 0.13, 0.57, 0.04),  # nearly upright
     ):
         for i in range(count):
-            yaw = math.tau * (i + turn + rng.uniform(-0.22, 0.22)) / count
-            k = rng.uniform(0.82, 1.1)
+            yaw = math.tau * (i + rng.uniform(-0.35, 0.35)) / count
+            k = rng.uniform(0.78, 1.12)
             at = (foot * math.cos(yaw), foot * math.sin(yaw))
-            leaves += leaf(at, yaw, reach * k, height * k * low, width, droop * low, SHADES[name])
-    return mesh(name, leaves, 0.7)
+            # a blade doesn't point straight away from the middle
+            yaw += rng.uniform(-0.45, 0.45)
+            shades = SHADES[name][i % 3]
+            blades += blade(at, yaw, reach * k, height * k * low, 0.075, droop * low, shades)
+    return mesh(name, blades, 0.7)
 
 
 def long():
     rng = random.Random(11)
-    leaves = []
-    for i in range(5):
-        for j in range(5):
-            at = (-0.4 + 0.2 * i + rng.uniform(-0.05, 0.05), -0.4 + 0.2 * j + rng.uniform(-0.05, 0.05))
-            yaw = rng.uniform(0, math.tau)
-            k = rng.uniform(0.82, 1.08)
-            leaves += leaf(at, yaw, 0.17 * k, 0.86 * k, 0.15, 0.06, SHADES["long"])
-    return mesh("long", leaves, 1.0)
+    blades = []
+    for i in range(6):
+        for j in range(6):
+            at = (-0.42 + 0.168 * i + rng.uniform(-0.05, 0.05), -0.42 + 0.168 * j + rng.uniform(-0.05, 0.05))
+            k = rng.uniform(0.8, 1.1)
+            shades = SHADES["long"][rng.randrange(3)]
+            blades += blade(at, rng.uniform(0, math.tau), 0.17 * k, 0.86 * k, 0.09, 0.06, shades)
+    return mesh("long", blades, 1.0)
 
 
 kit.export([tuft("tuft"), long(), tuft("ash", 0.8)], "tall_grass", out, blend)

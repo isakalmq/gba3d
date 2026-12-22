@@ -118,7 +118,7 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec3 leaf = texture(meadow, uv, 0.65).rgb;
 	vec3 sand = texture(meadow, uv + vec2(0.5, 0.0), 0.65).rgb;
 	float blades = dot(leaf - vec3(0.61, 0.82, 0.28), vec3(0.78, 0.52, 0.32));
-	vec3 grass_detail = vec3(blades * 0.16) + vec3(0.13, 0.02, 0.125);
+	vec3 grass_detail = vec3(blades * 0.16);   // the lawn's colour is its class's (ground_looks.json)
 	// the painted sand's light and dark patches and its pebbles, without its orange
 	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
 	return base * ground_mottle(p) + weights.r * grass_detail + weights.g * sand_detail;
