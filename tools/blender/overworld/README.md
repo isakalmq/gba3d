@@ -160,8 +160,8 @@ another, so only the chimney carries the UVs its cement texture needs.
 | rustboro_cottage, _tower, _apartments | 2,750–6,026 | 2 | a palette of plain colours |
 | devon | 8,684 | 1 | a palette of plain colours |
 | rustboro_fountain | 6,152 | 4 | a palette of plain colours |
-| flower_shop | 6,680 | 2 | a palette of plain colours |
-| briney_cottage | 6,060 | 1 | a palette of plain colours |
+| flower_shop | 6,830 | 2 | a palette of plain colours |
+| briney_cottage | 6,070 | 1 | a palette of plain colours |
 | wood_sign | 780 | 1 | a palette of plain colours |
 | puddle | at most 110 per piece, 490 across nine meshes | 2 | a palette of plain colours |
 | soil_bed | at most 898 per piece, 2,914 across nine meshes | 1 | a palette of plain colours |

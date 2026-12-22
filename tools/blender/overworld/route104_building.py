@@ -4,9 +4,9 @@ cottage.
     blender -b --factory-startup -P tools/blender/overworld/route104_building.py \
         [-- OUTDIR] [--variant flower_shop|briney_cottage] [--blend FILE]
 
-  flower_shop     (0x248-0x265, 6x4) a corrugated orange roof over a red fascia, pale green
+  flower_shop     (0x248-0x265, 6x4) a flat roof of corrugated orange sheet with a deep red fascia, pale green
                   boards, a striped awning over the door and flower boxes along the front
-  briney_cottage  (0x268-0x284, 5x4) a low gable of wide weathered planks, a blue striped
+  briney_cottage  (0x268-0x284, 5x4) an even gable of wide weathered planks, a blue striped
                   valance, walls of bamboo and two oars leaning beside the open door
 
 Units are tiles and the front faces -Y. The origin is the middle of the footprint's width, 1.5
@@ -191,23 +191,24 @@ def flower_shop():
         lap = [(a0 + i * w, 1.64), (a0 + i * w, 1.52), (a0 + (i + 0.25) * w, 1.47)]
         lap += [(a0 + (i + 0.75) * w, 1.47), (a0 + (i + 1) * w, 1.52), (a0 + (i + 1) * w, 1.64)]
         b.front(colour, lap, low[0] - 0.015, 0.03)
-    # the roof: a corrugated slope each side of the ridge, and the red fascia under the front
+    # the roof: flat, corrugated sheet running front to back, a deep red fascia all round and a
+    # low rim, broader and lighter along the back
     r0, r1 = x0 - 0.12, x1 + 0.12
-    ridge = (0.55, 3.62)
-    south, north = (FRONT - 0.12, 2.74), (BACK + 0.12, 2.74)
-    gable = [(south[0] + 0.06, eave - 0.02), (north[0] - 0.06, eave - 0.02), (north[0] - 0.06, north[1]), ridge]
-    b.side("wall", [*gable, (south[0] + 0.06, south[1])], r0 + 0.08, r1 - 0.08)
-    for foot in (south, north):
-        b.side("roof", slab(foot, ridge, 0.07), r0, r1, 0.01)
-        n = 21
-        for i in range(n):
-            x = r0 + 0.3 + (i + 0.5) * (r1 - r0 - 0.6) / n
-            b.side("rib", slab(foot, ridge, 0.035, 0.02, 0.9, 0.065), x - 0.062, x + 0.03)
-            b.side("groove", slab(foot, ridge, 0.012, 0.02, 0.9, 0.065), x + 0.03, x + 0.085)
-        face = sorted((foot[0], foot[0] + (0.08 if foot is south else -0.08)))
-        b.box("fascia", (r0, face[0], eave - 0.02), (r1, face[1], south[1] + 0.07), 0.012)
-        b.box("navy", (r0 - 0.012, face[0] - 0.012, eave - 0.07), (r1 + 0.012, face[1] + 0.012, eave - 0.01))
-    b.box("rib", (r0 - 0.01, ridge[0] - 0.13, ridge[1] + 0.0), (r1 + 0.01, ridge[0] + 0.13, ridge[1] + 0.13), 0.04)
+    y0, y1, deck = FRONT - 0.12, BACK + 0.12, 2.84
+    b.box("navy", (r0 - 0.012, y0 - 0.012, eave - 0.07), (r1 + 0.012, y1 + 0.012, eave))
+    b.box("fascia", (r0, y0, eave - 0.01), (r1, y1, deck - 0.02), 0.012)
+    b.box("roof", (r0 + 0.04, y0 + 0.04, deck - 0.05), (r1 - 0.04, y1 - 0.04, deck))
+    n = 21
+    pitch = (r1 - r0 - 0.7) / n
+    for i in range(n):
+        x = r0 + 0.35 + (i + 0.5) * pitch
+        b.box("rib", (x - 0.062, y0 + 0.1, deck - 0.01), (x + 0.03, y1 - 0.2, deck + 0.018), 0.006)
+        b.box("groove", (x + 0.03, y0 + 0.1, deck - 0.01), (x + 0.085, y1 - 0.2, deck + 0.006))
+    rim = deck + 0.07
+    b.box("groove", (r0 - 0.01, y0 - 0.01, deck - 0.05), (r1 + 0.01, y0 + 0.07, rim), 0.015)
+    for lo, hi in ((r0 - 0.01, r0 + 0.07), (r1 - 0.07, r1 + 0.01)):
+        b.box("roof", (lo, y0 + 0.06, deck - 0.05), (hi, y1 - 0.18, rim), 0.015)
+    b.box("rib", (r0 - 0.01, y1 - 0.2, deck - 0.05), (r1 + 0.01, y1 + 0.01, rim + 0.02), 0.02)
     b.export("flower_shop", *OUT)
 
 
@@ -267,11 +268,13 @@ def briney_cottage():
         x = x0 + 0.05 + i * w
         b.side("lilac" if i % 2 else "blue", slab((FRONT - 0.3, 1.5), (FRONT, 1.86), 0.03), x, x + w)
         b.box("lilac" if i % 2 else "blue", (x, FRONT - 0.315, 1.4), (x + w, FRONT - 0.285, 1.52))
-    # the plank roof: a low gable, so the sprite's far slope shows over the ridge. The same ten
-    # planks run down both sides from under the ridge's capping boards
+    # the plank roof: a gable with its ridge over the middle, both slopes alike, so the far one
+    # just shows over the ridge as in the sprite. The same ten planks run down both sides from
+    # under the ridge's capping boards
     r0, r1 = x0 - 0.14, x1 + 0.14
-    south, ridge, north = (FRONT - 0.22, 2.0), (0.5, 2.92), (BACK + 0.2, 2.62)
-    gable = [(south[0] + 0.12, eave - 0.06), (north[0] - 0.12, eave - 0.06), (north[0] - 0.12, north[1]), ridge]
+    south, north = (FRONT - 0.22, 2.0), (BACK + 0.22, 2.0)
+    ridge = ((south[0] + north[0]) / 2, 2.86)
+    gable = [(south[0] + 0.12, eave - 0.06), (north[0] - 0.12, eave - 0.06), (north[0] - 0.12, north[1] + 0.02), ridge]
     b.side("steel", [*gable, (south[0] + 0.12, south[1] + 0.02)], r0 + 0.12, r1 - 0.12)
     shades = ("plank", "plank_light", "plank", "plank_dark", "plank_light")
     count, thick = 10, 0.075
@@ -329,7 +332,8 @@ def briney_cottage():
     for x in (r0 - 0.02, r1 - 0.03):
         for foot in (south, north):
             b.side("post", slab(foot, ridge, 0.16, 0.0, 1.0, -0.11), x, x + 0.05, 0.008)
-    b.box("navy", (r0 + 0.05, south[0] + 0.02, south[1] - 0.12), (r1 - 0.05, south[0] + 0.1, south[1] + 0.02))
+    for ys in ((south[0] + 0.02, south[0] + 0.1), (north[0] - 0.1, north[0] - 0.02)):
+        b.box("navy", (r0 + 0.05, ys[0], south[1] - 0.12), (r1 - 0.05, ys[1], south[1] + 0.02))
     b.export("briney_cottage", *OUT)
 
 
