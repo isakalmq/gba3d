@@ -103,11 +103,11 @@ TEST_CASE("the same map plans the same, and props are seeded where they stand in
     WorldPlan shifted = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP", {1, 0, 0});
     auto tuft_at = [](const WorldPlan& p, float x, float y) {
         std::pair<std::string, float> found;   // the shape, and its turn
-        for (const auto& b : p.batches)
-            if (b.name.starts_with("overworld/tall_grass"))
-                for (const Xform& xf : b.xf)
+        for (const auto& batch : p.batches)
+            if (batch.name.starts_with("overworld/tall_grass"))
+                for (const Xform& xf : batch.xf)
                     if (std::floor(xf.origin[0]) == x && std::floor(xf.origin[2]) == y)
-                        found = {b.name, xf.basis[0][0]};
+                        found = {batch.name, xf.basis[0][0]};
         return found;
     };
     CHECK_FALSE(tuft_at(a, 2, 2).first.empty());
