@@ -99,6 +99,27 @@ Then check the building beside its neighbours in Godot at the same zoom and
 lighting. Simplify details that disappear at that distance and spend geometry
 on the silhouette, entrances and roof edges first.
 
+### Doors
+
+A door the game animates is a separate object in the building's GLB, so WorldView3D can open
+it. Its name says how: `door_swing_right` or `door_swing_left` (hinged on that side as seen
+from the front, opening inwards about its origin), `door_slide_right` or `door_slide_left`
+(sliding its own width that way), `door_narrow_right` or `door_narrow_left` (narrowing towards
+its origin on that side, which looks the same as sliding for a pane with only level bands on
+it, where the wall is too short to slide into: the gym). `kit.door_leaf` makes one from its
+parts. Follow the sprite's frames in the decomp's `graphics/door_anims`: Hoenn's houses hinge
+on the right, the Center's and Mart's pane slides right, a gym's two panes part.
+
+- Behind the door goes a dark doorway about a tile deep (material `inside`), since the player
+  walks to the middle of the door's tile before the game hides them. `kit.cut` cuts it out of
+  the building's solids.
+- Set the door back in its doorway, never in front of the wall. A sliding pane moves into the
+  wall behind its face, so nothing else is needed to hide it.
+- The door's middle must be over the map's door tile: that is how the view knows it.
+- Set `meshes/generate_lods=false` in the model's `.glb.import`. With Godot's simplified meshes,
+  a cut doorway could make buildings lose their ground shadow when seen from far away, in the
+  map pictures (the new Rustboro house took it from the house across town).
+
 ## How the game places them
 
 The [object mapping guide](../../../docs/objects.md) describes how `ObjectMap`

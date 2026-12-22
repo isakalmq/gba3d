@@ -65,6 +65,7 @@ PALETTE = {
     "footing": ("#83838b", 0.9),
     "navy": ("#414a6a", 0.6),
     "glass": ("#62acee", 0.12),
+    "inside": (kit.DOOR_INSIDE, 0.9),  # the dark behind the open door
     "pale": ("#dee6ee", 0.6),
     "white": ("#ffffff", 0.5),
     "lettering": ("#cd4152", 0.5),
@@ -164,25 +165,33 @@ def extrude_profile(name, prof, y0, y1, mat, base_z):
 parts = []
 
 # -- body ---------------------------------------------------------------------------------------
-parts.append(loft("footing", [(outline(0.0), 0.0), (outline(0.0), FOOT_H)], MAT["footing"], cap_bottom=False))
-parts.append(
-    loft("wall", [(outline(WALL_IN), FOOT_H), (outline(WALL_IN), EAVE_Z)], MAT["wall"], cap_bottom=False, cap_top=False)
-)
+body = [
+    loft("footing", [(outline(0.0), 0.0), (outline(0.0), FOOT_H)], MAT["footing"]),
+    loft("wall", [(outline(WALL_IN), FOOT_H), (outline(WALL_IN), EAVE_Z)], MAT["wall"]),
+]
 FY = Y0 + WALL_IN  # the front wall's face
 # two grey lines round the body, slim trims: one at the height of the door's top (the
 # sprite's row 44), one just under the sign (row 56); both carry on diagonally across the
 # cut corners in the sprite, so they run all the way round
 for k, (z0, z1) in enumerate(((1.97, 2.04), (0.78, 0.85))):
-    parts.append(
-        loft(f"grey_line{k}", [(outline(WALL_IN - 0.015), z0), (outline(WALL_IN - 0.015), z1)], MAT["footing"])
-    )
+    body.append(loft(f"grey_line{k}", [(outline(WALL_IN - 0.015), z0), (outline(WALL_IN - 0.015), z1)], MAT["footing"]))
 
-# -- door: X -1 .. 0, one pane of glass in its frame, top to bottom ------------------------------
+# -- door: X -1 .. 0, one pane of glass in its frame, top to bottom. The doorway goes in a tile
+#    deep, for the player to walk into; the pane slides right, into the wall -----------------------
 DX0, DX1, DZ1 = -0.98, -0.02, 1.95
-parts.append(kit.box_minmax("door_frame", (DX0, FY - 0.04, FOOT_H), (DX1, FY + 0.01, DZ1), MAT["navy"]))
-parts.append(
-    kit.box_minmax("glass", (DX0 + 0.06, FY - 0.06, FOOT_H + 0.04), (DX1 - 0.06, FY - 0.03, DZ1 - 0.06), MAT["glass"])
-)
+DOORWAY_D = 1.05
+for solid in body:
+    kit.cut(solid, (DX0, Y0 - 0.2, -0.2), (DX1, FY + DOORWAY_D, DZ1), MAT["inside"])
+parts += body
+parts.append(kit.box_minmax("doorway_floor", (DX0, FY, 0.0), (DX1, FY + DOORWAY_D, 0.03), MAT["footing"]))
+for name, lo, hi in (
+    ("jamb_l", (DX0, 0.0), (DX0 + 0.06, DZ1)),
+    ("jamb_r", (DX1 - 0.06, 0.0), (DX1, DZ1)),
+    ("lintel", (DX0, DZ1 - 0.06), (DX1, DZ1)),
+):
+    parts.append(kit.box_minmax("door_frame_" + name, (lo[0], FY - 0.02, lo[1]), (hi[0], FY + 0.1, hi[1]), MAT["navy"]))
+pane = kit.box_minmax("glass", (DX0 + 0.05, FY + 0.03, 0.03), (DX1 - 0.05, FY + 0.07, DZ1 - 0.05), MAT["glass"])
+leaf = kit.door_leaf([pane], "slide_right")
 parts.append(kit.box_minmax("threshold", (DX0 - 0.04, FY - 0.22, 0.0), (DX1 + 0.04, FY, 0.035), MAT["pale"]))
 
 # -- sign: X 0.5 .. 1.5 ------------------------------------------------------------------------------
@@ -367,4 +376,4 @@ kit.smooth(disc, angle=30)
 parts.append(disc)
 
 building = kit.join(parts, NAME)
-kit.export([building], NAME, OUT, BLEND)
+kit.export([building, leaf], NAME, OUT, BLEND)

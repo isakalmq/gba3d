@@ -30,6 +30,7 @@ palette = {
     "coral": "#cf4357",
     "cap": "#f38a63",
     "brass": "#ffe294",
+    "inside": kit.DOOR_INSIDE,
 }
 mat = {n: kit.material(n, base=c, rough=0.25 if n in ("brass", "glass", "sky") else 0.78) for n, c in palette.items()}
 parts = []
@@ -86,20 +87,32 @@ for i in range(back_boards):
 
 
 # Thin inlays within the front boards' depth.
-def inset(name, colour, x, z, w, h, layer):
-    box(name, colour, (x, -1.435 - layer * 0.011, z), (w, 0.012, h), 0.003, segments=1)
+def inset(name, colour, x, z, w, h, layer, back=0.0):
+    box(name, colour, (x, -1.435 - layer * 0.011 + back, z), (w, 0.012, h), 0.003, segments=1)
 
 
 inset("recess", "stone", 0, 1.38, width - 1.86, 2.56, 0)
 inset("lintel", "slate", 0, 2.52, width - 1.84, 0.23, 1)
 inset("jamb", "slate", door_x, 1.11, 1.05, 2.13, 1)
-inset("door", "door", door_x, 1.10, 0.89, 1.96, 2)
-inset("light frame", "oak", door_x, 1.55, 0.69, 0.62, 3)
-inset("glass", "sky", door_x, 1.55, 0.56, 0.46, 4)
+# The door opens inwards, hinged on the right, into a dark doorway the player walks into.
+for solid in [p for p in parts if p.name.startswith(("foundation", "shell", "recess", "jamb"))]:
+    # each is cut in its own space, where the shell lies turned a quarter
+    lo, hi = (door_x - 0.445, -1.7, -0.2), (door_x + 0.445, front + 1.05, 2.08)
+    kit.cut(solid, lo, hi, mat["inside"])
+parts.append(
+    kit.box_minmax("doorway floor", (door_x - 0.445, -1.48, 0), (door_x + 0.445, front + 1.05, 0.03), mat["stone"])
+)
+house_parts, parts = parts, []
+SET_BACK = 0.05
+box("door", "door", (door_x, front + 0.02, 1.055), (0.89, 0.04, 2.05), 0.003, segments=1)
+inset("light frame", "oak", door_x, 1.55, 0.69, 0.62, 3, SET_BACK - 0.015)
+inset("glass", "sky", door_x, 1.55, 0.56, 0.46, 4, SET_BACK - 0.015)
 for i in range(5):
-    inset("lozenge", "cap", door_x - 0.32 + i * 0.16, 1.10, 0.088, 0.088, 3)
+    inset("lozenge", "cap", door_x - 0.32 + i * 0.16, 1.10, 0.088, 0.088, 3, SET_BACK - 0.015)
     parts[-1].rotation_euler.y = math.pi / 4
-parts.append(kit.sphere("knob", 0.059, (door_x - 0.36, -1.50, 0.91), mat["brass"], segments=12, rings=8))
+parts.append(kit.sphere("knob", 0.059, (door_x - 0.36, -1.46, 0.91), mat["brass"], segments=12, rings=8))
+leaf = kit.door_leaf(parts, "swing_right", (door_x + 0.445, front, 0))
+parts = house_parts
 
 for x in windows:
     inset("apron", "gold", x, 0.44, 1.02, 0.61, 1)
@@ -161,4 +174,4 @@ for i in range(width * 2):
 
 house = kit.join(parts, model)
 kit.apply_transforms(house)
-kit.export([house], model, out, blend)
+kit.export([house, leaf], model, out, blend)

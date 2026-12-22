@@ -167,6 +167,16 @@ struct GroundMark {
 /// The kind's name in JSON: "footprints", "deep_footprints", "tire_tracks", "ripple".
 const char* mark_kind_name(MarkKind k);
 
+/// A door the game has open, or is opening or closing: the player's as they walk through it, or
+/// one a script opens for someone.
+struct Door {
+    int x = 0, y = 0;   // its tile (the one walked into)
+    /// How far open it is, from 0 (closed) to 1.
+    float open = 0;
+    /// How much `open` changes each frame: above 0 opening, below 0 closing, 0 standing open.
+    float speed = 0;
+};
+
 struct BattleInfo {
     uint32_t type_flags = 0;
     int outcome = 0, action_cursor = 0, move_cursor = 0;
@@ -208,6 +218,8 @@ struct Snapshot {
     std::optional<Fly> fly;
     /// Footprints, tire tracks and ripples on the field.
     std::vector<GroundMark> marks;
+    /// The doors that aren't closed.
+    std::vector<Door> doors;
     std::optional<FieldMoveBanner> field_move_banner;
     /// While the game reworks the field's picture (a battle transition's main effect).
     std::shared_ptr<const FieldComposite> field_composite;

@@ -16,6 +16,7 @@ import kit
 kit.reset()
 out, blend = kit.cli(kit.OVERWORLD_OUT)
 parts = []
+doors = []  # the two sliding doors, meshes of their own
 
 navy = kit.material("Ink", "#444e70")
 steel = kit.material("Steel", "#788aae")
@@ -27,6 +28,7 @@ glass = kit.material("Sky glass", "#519fea", rough=0.28)
 glint = kit.material("Reflection", "#a6defe")
 gold = kit.material("Honey", "#f6c465")
 amber = kit.material("Amber", "#d99640")
+inside = kit.material("Inside", kit.DOOR_INSIDE, rough=0.9)
 dots = kit.material("Stamped gold", "#e7ae54")
 
 
@@ -147,17 +149,27 @@ def window(x):
 
 def entrance():
     # Splayed cheeks step out from the hall, with the doors half a tile east of centre.
+    first = len(parts)
     for z, h, y, mat in [(0, 0.29, -1.88, steel), (0.25, 2.12, -1.85, white), (2.34, 0.24, -1.88, silver)]:
         shape = [(-0.15, y), (1.15, y), (1.51, -1.31), (1.51, -0.81), (-0.51, -0.81), (-0.51, -1.31)]
         parts.append(kit.extrude("Lobby", shape, h, "XY", (0, 0, z), mat, 0.046, 3))
     box("Entry frame", (1.19, 0.13, 2.12), (0.5, -1.862, 1.106), navy, 0.033)
     box("Threshold", (1.33, 0.24, 0.085), (0.5, -1.911, 0.043), silver, 0.021)
-    for s in (-1, 1):
-        x = 0.5 + s * 0.266
-        box("Sliding door", (0.50, 0.045, 1.96), (x, -1.923, 1.087), glass)
-        box("Kick plate", (0.50, 0.04, 0.21), (x, -1.935, 0.218), silver)
-        box("Safety stripe", (0.50, 0.018, 0.072), (x, -1.948, 0.85), glint, 0.005)
-        box("Top reflection", (0.49, 0.018, 0.17), (x, -1.948, 1.965), glint, 0.005)
+    # A dark doorway behind the doors, for the player to walk into
+    for solid in parts[first:]:
+        if not solid.name.startswith("Threshold"):
+            kit.cut(solid, (-0.02, -2.1, -0.2), (1.02, -0.95, 2.07), inside)
+    box("Doorway floor", (1.04, 0.9, 0.03), (0.5, -1.40, 0.015), steel, 0)
+    # The doors part. The lobby is too narrow to take them, so they narrow into its cheeks.
+    for s, side in ((-1, "left"), (1, "right")):
+        x, w = 0.5 + s * 0.2625, 0.515
+        leaf = [
+            kit.box("Sliding door", (w, 0.045, 2.03), (x, -1.875, 1.055), glass),
+            kit.box("Kick plate", (w, 0.012, 0.21), (x, -1.903, 0.218), silver),
+            kit.box("Safety stripe", (w, 0.012, 0.072), (x, -1.903, 0.85), glint),
+            kit.box("Top reflection", (w, 0.012, 0.17), (x, -1.903, 1.965), glint),
+        ]
+        doors.append(kit.door_leaf(leaf, f"narrow_{side}", (x + s * w / 2, -1.875, 0)))
     box("Lintel", (1.34, 0.18, 0.13), (0.5, -1.857, 2.227), steel, 0.032)
     box("Door sensor", (0.28, 0.04, 0.074), (0.5, -1.951, 2.22), navy, 0.014)
 
@@ -189,4 +201,4 @@ name, build = kit.variant({"gym": gym, "gym_sign": sign})
 build()
 model = kit.join(parts, name)
 kit.apply_transforms(model)
-kit.export([model], name, out, blend)
+kit.export([model, *doors], name, out, blend)

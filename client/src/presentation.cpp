@@ -29,8 +29,16 @@ float Presentation::Track::hop(double frame) const {
     return jump_y(i) + (jump_y(i + 1) - jump_y(i)) * (k - i);
 }
 
+float Presentation::door_open(int x, int y, double frame) const {
+    for (const Door& door : doors_)
+        if (door.x == x && door.y == y)
+            return std::clamp(door.open + door.speed * static_cast<float>(frame - frame_), 0.f, 1.f);
+    return 0;
+}
+
 void Presentation::reset(const Snapshot& s) {
     tracks_.clear();
+    doors_.clear();
     player_ = nullptr;
     frame_ = s.frame;
     stale_ = true;
@@ -56,6 +64,7 @@ void Presentation::update(const Snapshot& s) {
         snap = false;
     }
     stale_ = false;
+    doors_ = s.doors;
     map_ = {s.map_group, s.map_num};
     sync(s, snap);
 }

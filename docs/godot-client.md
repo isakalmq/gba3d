@@ -553,6 +553,13 @@ like any other. `WorldView3D` stands the model where its type's `at` says, on th
 building's bottom row (the top row is roof the player walks behind, as on the GBA). It
 mirrors the model for May's house and draws no boxes on the building's tiles.
 
+The doors that the game animates open and close in step with it (`Snapshot::doors`, through
+`Presentation::door_open`). A model's door is a mesh of its own beside the building's,
+named for how it moves (`door_swing_right`, `door_slide_right`; see
+[the overworld models' README](../tools/blender/overworld/README.md#doors)). `WorldView3D`
+finds them as it places a model (`find_doors`), and moves the ones on the tile of a door the
+game has open. A building without such a mesh keeps its door shut.
+
 The models are built entirely from code in Blender (4.5 LTS), so they can be changed and
 rebuilt without editing meshes by hand:
 

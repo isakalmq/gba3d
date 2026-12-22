@@ -164,6 +164,15 @@ SYMBOLS = [
     "gFieldCamera",
     "gTotalCameraPixelOffsetX",
     "gTotalCameraPixelOffsetY",
+    # doors opening and closing (src/field_door.c): Task_AnimateDoor steps through one of these
+    # frame lists (struct DoorAnimFrame); Task_ExitDoor (src/field_screen_effect.c) starts with
+    # the door open when the player comes out of one
+    "Task_AnimateDoor",
+    "Task_ExitDoor",
+    "sDoorOpenAnimFrames",
+    "sDoorCloseAnimFrames",
+    "sBigDoorOpenAnimFrames",
+    "sBigDoorCloseAnimFrames",
 ]
 
 CONSTANTS = {

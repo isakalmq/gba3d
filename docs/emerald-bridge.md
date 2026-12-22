@@ -128,10 +128,12 @@ steps, `jumping` over a ledge and `invisible` when the game hides it), the mode 
 - `field_move_banner`: the part of the screen a field move's banner covers;
 - `field_composite`: during a battle transition, which pixels of the game's screen still show
   the field, and how far the field has faded (`field_fade`);
-- `window_frame`: the window frame chosen in the options.
+- `window_frame`: the window frame chosen in the options;
 - `marks`: footprints and tire tracks on sand and ripples on calm water, which anyone moving
   leaves (the player, on foot, on a bike or surfing, and NPCs): each with where it lies, which
-  way it goes, and how old it is against how long it lasts.
+  way it goes, and how old it is against how long it lasts;
+- `doors`: every door that isn't closed, with its tile, how far open it is (0 to 1) and how
+  fast that changes: the player's as they go in or come out, or one a script opens.
 
 [emerald-reader.md](emerald-reader.md) says how each is read in Emerald and what has been
 checked on the real game.
