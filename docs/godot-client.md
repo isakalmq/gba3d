@@ -349,7 +349,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | flower bed | `overworld/flowers`, one clump per tile, any turn |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
 | puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles |
-| tall grass, long grass, ash-covered grass | `overworld/tall_grass` (meshes `tuft`, `long`, `ash`), one per tile |
+| tall grass, long grass, ash-covered grass | `overworld/tall_grass` (meshes `long`, and `tuft_0` and `ash_0` to `_3`, picked and turned per tile), one per tile |
 | plain grass | occasional `kenney_nature/grass` tufts |
 | planter, hedge, fence | `overworld/planter`, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
 | lamp post, Gym sign | `overworld/lamppost`, `overworld/gym_sign` |

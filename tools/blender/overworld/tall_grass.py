@@ -1,11 +1,11 @@
-"""The grass wild Pokemon hide in, one mesh per kind, each a tile's worth.
+"""The grass wild Pokemon hide in, each mesh a tile's worth.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/tall_grass.py
 
-  tuft  tall grass (General 0x00d): a clump of thin blades bending outwards, darker than
-        the lawn, some with pale tips
+  tuft  tall grass (General 0x00d): clumps of blades that fill the tile, darker than the
+        lawn, some with pale tips; tuft_0 to tuft_3 are different shapes
   long  long grass (General 0x015, Routes 119 and 120): tall upright blades that fill the tile
-  ash   grass under volcanic ash (Fallarbor 0x20a, Route 113): the tuft in grey, a little lower
+  ash   grass under volcanic ash (Fallarbor 0x20a, Route 113): the tufts in grey, a little lower
 
 The normals are those of a dome over the tile rather than the blades' own, so a field of tufts is
 lit evenly from the game's camera instead of flickering between bright and dark blades.
@@ -23,6 +23,8 @@ import kit  # noqa: E402
 
 out, blend = kit.cli(kit.OVERWORLD_OUT)
 kit.reset()
+
+VARIANTS = 4  # of the tufts, which world_plan.cpp picks from
 
 # per kind: the ramps its blades take turns with, each from a blade's foot to its tip
 SHADES = {
@@ -49,9 +51,9 @@ def blade(foot, yaw, reach, height, width, droop, shades):
     `height` and bends over, its tip `reach` out and `droop` below the top."""
     ahead, side = Vector((math.cos(yaw), math.sin(yaw), 0)), Vector((-math.sin(yaw), math.cos(yaw), 0))
     rows = []
-    for t, breadth in ((0.0, 0.8), (0.35, 1.0), (0.65, 0.8), (0.86, 0.45), (1.0, 0.0)):
+    for t, breadth in ((0.0, 0.8), (0.24, 1.0), (0.58, 0.85), (0.86, 0.45), (1.0, 0.0)):
         rise = height * math.sin(min(t / 0.8, 1.0) * math.pi / 2) - droop * max(0.0, (t - 0.55) / 0.45) ** 2
-        middle = Vector((*foot, 0)) + ahead * reach * t**1.7 + Vector((0, 0, rise))
+        middle = Vector((*foot, 0)) + ahead * reach * t**1.4 + Vector((0, 0, rise))
         rows.append((middle + side * width / 2 * breadth, middle - side * width / 2 * breadth))
     faces = []
     for a, b, colour in zip(rows, rows[1:], shades, strict=False):
@@ -62,7 +64,7 @@ def blade(foot, yaw, reach, height, width, droop, shades):
 def mesh(name, blades, dome):
     """Join the blades' faces with the normals of a dome of radius `dome`. Each has its own back:
     a double-sided material would turn the normals round on it, and leave it dark."""
-    palette = kit.Palette(f"grass_{name}", {c: c for ramp in SHADES[name] for c in ramp}, rough=0.95)
+    palette = kit.Palette(f"grass_{name}", {c: c for ramp in SHADES[name.split("_")[0]] for c in ramp}, rough=0.95)
     parts = []
     for colour in dict.fromkeys(c for c, _ in blades):
         verts, faces = [], []
@@ -83,23 +85,28 @@ def mesh(name, blades, dome):
     return ob
 
 
-def tuft(name, low=1.0):
-    rng = random.Random(7)
+def tuft(kind, variant, low=1.0):
+    """A tile's worth of grass: clumps of different sizes around the middle that grow into each
+    other and reach the tile's sides, so that no two variants have the same outline."""
+    rng = random.Random(70 + variant)
+    clumps = [(rng.uniform(-0.05, 0.05), rng.uniform(-0.05, 0.05), 1.0, 26)]
+    turn = rng.uniform(0, math.tau)
+    for i in range(6):
+        yaw = turn + math.tau * (i + rng.uniform(-0.3, 0.3)) / 6
+        out_from_middle = rng.uniform(0.29, 0.38)
+        clumps.append((out_from_middle * math.cos(yaw), out_from_middle * math.sin(yaw), rng.uniform(0.62, 0.85), 12))
     blades = []
-    for count, foot, reach, height, droop in (
-        (15, 0.15, 0.33, 0.34, 0.15),  # bending out over the ground
-        (12, 0.10, 0.25, 0.46, 0.10),
-        (8, 0.05, 0.13, 0.57, 0.04),  # nearly upright
-    ):
+    for x, y, size, count in clumps:
         for i in range(count):
-            yaw = math.tau * (i + rng.uniform(-0.35, 0.35)) / count
-            k = rng.uniform(0.78, 1.12)
-            at = (foot * math.cos(yaw), foot * math.sin(yaw))
-            # a blade doesn't point straight away from the middle
-            yaw += rng.uniform(-0.45, 0.45)
-            shades = SHADES[name][i % 3]
-            blades += blade(at, yaw, reach * k, height * k * low, 0.075, droop * low, shades)
-    return mesh(name, blades, 0.7)
+            yaw = math.tau * (i + rng.uniform(-0.45, 0.45)) / count
+            lean = rng.uniform(0.3, 1.0)  # from nearly upright to bending over the ground
+            foot = 0.09 * size * lean
+            at = (x + foot * math.cos(yaw), y + foot * math.sin(yaw))
+            k = size * rng.uniform(0.85, 1.12)
+            shades = SHADES[kind][rng.choice((0, 1, 1, 2, 2))]
+            height = (0.56 - 0.28 * lean) * k * low
+            blades += blade(at, yaw, 0.38 * lean * k, height, 0.068, 0.16 * lean * k * low, shades)
+    return mesh(f"{kind}_{variant}", blades, 0.7)
 
 
 def long():
@@ -114,4 +121,6 @@ def long():
     return mesh("long", blades, 1.0)
 
 
-kit.export([tuft("tuft"), long(), tuft("ash", 0.8)], "tall_grass", out, blend)
+tufts = [tuft("tuft", v) for v in range(VARIANTS)]
+ashen = [tuft("ash", v, 0.8) for v in range(VARIANTS)]
+kit.export([*tufts, long(), *ashen], "tall_grass", out, blend)
