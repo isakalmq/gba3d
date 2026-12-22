@@ -1,13 +1,15 @@
-"""Rustboro City's wrought iron railing, one mesh per connection shape (`fence.rustboro`).
+"""The iron railings of Rustboro City (`fence.rustboro`) and of Lilycove's tileset
+(`fence.lilycove`: Lilycove City, Route 121, the Safari Zone), one mesh per connection shape.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/iron_fence.py
 
-The sprite (0x2a7) has, per tile, one post and two upright oval links, each on a stem between a
-double top rail and a bottom rail, in the navy iron of the lamp posts. It is 14 px tall to the
-player's 21. Bars are a little thicker than the sprite's so they hold at the game's zoom.
+Both sprites have a double top rail, a bottom rail and one post per tile, 14 px tall to the
+player's 21. Rustboro's (0x2a7), in the navy iron of the lamp posts, has two upright oval links
+between its posts, each on a stem. Lilycove's (0x251) is blue with plain upright bars, five a
+tile with the post. Bars are a little thicker than the sprites' so they hold at the game's zoom.
 
-The post stands in the middle of the tile and an arm with one link reaches each joined
-neighbour, so the same arm serves runs, corners and junctions, and a run repeats every tile.
+The post stands in the middle of the tile and an arm reaches each joined neighbour, so the same
+arm serves runs, corners and junctions, and a run repeats every tile.
 """
 
 import math
@@ -23,14 +25,19 @@ UNDER_RAIL = (0.70, 0.76)  # the darker line under the top rail
 LINK_X, LINK_Z = 0.25, 0.445  # a link's middle along its arm
 LINK_W, LINK_H = 0.085, 0.185  # half its size, to the middle of the bar
 BAR, DEPTH = 0.042, 0.05
+UPRIGHTS = (0.2, 0.4)  # Lilycove's bars along an arm: with the next arm's, one every 0.2
 END = 0.42  # how far an open end reaches past its post
 
-kit.reset()
 out, blend = kit.cli(kit.OVERWORLD_OUT)
-iron = kit.Palette("iron", {"rail": "#66708f", "bar": "#4e5878", "shade": "#414a69"}, rough=0.45)
+IRON = {"rail": "#66708f", "bar": "#4e5878", "shade": "#414a69"}
+BLUE = {"rail": "#7f96dc", "bar": "#5f78c6", "shade": "#465489"}
 
 
-def link(x):
+def box(colour, x0, x1, half, z0, z1, bevel=0.0):
+    return kit.box_minmax("bar", (x0, -half, z0), (x1, half, z1), colours[colour], bevel, 1)
+
+
+def oval(x):
     """The oval: a flat bar bent round, open in the middle."""
     n, half, verts, faces = 14, DEPTH / 2, [], []
     for i in range(n):
@@ -40,28 +47,35 @@ def link(x):
     for i in range(n):
         j = (i + 1) % n
         faces += [(4 * i + k, 4 * j + k, 4 * j + (k + 1) % 4, 4 * i + (k + 1) % 4) for k in range(4)]
-    ob = kit.from_pydata("link", verts, faces, iron["bar"])
+    ob = kit.from_pydata("link", verts, faces, colours["bar"])
     kit._fix_normals(ob)
     return ob
 
 
-def box(colour, x0, x1, half, z0, z1, bevel=0.0):
-    return kit.box_minmax("bar", (x0, -half, z0), (x1, half, z1), iron[colour], bevel, 1)
+def links():
+    x = LINK_X
+    return [
+        oval(x),
+        box("bar", x - 0.022, x + 0.022, 0.024, BOTTOM_RAIL[1], LINK_Z - LINK_H),
+        box("bar", x - 0.022, x + 0.022, 0.024, LINK_Z + LINK_H, UNDER_RAIL[0]),
+        # the knots where stem and link meet
+        box("rail", x - 0.045, x + 0.045, 0.036, LINK_Z - LINK_H - 0.03, LINK_Z - LINK_H + 0.02),
+        box("rail", x - 0.045, x + 0.045, 0.036, LINK_Z + LINK_H - 0.02, LINK_Z + LINK_H + 0.03),
+    ]
 
 
-def arm(reach, turn):
+def uprights():
+    return [box("bar", x - 0.025, x + 0.025, 0.025, BOTTOM_RAIL[1], UNDER_RAIL[0]) for x in UPRIGHTS]
+
+
+def arm(reach, turn, filling):
     """From the post to `reach`, turned to its side (0 east, 1 north...). The end is square so
     neighbouring rails meet."""
     parts = [
         box("rail", 0, reach, 0.048, UNDER_RAIL[1], TOP - 0.02),
         box("shade", 0, reach, 0.032, *UNDER_RAIL),
         box("bar", 0, reach, 0.034, *BOTTOM_RAIL),
-        link(LINK_X),
-        box("bar", LINK_X - 0.022, LINK_X + 0.022, 0.024, BOTTOM_RAIL[1], LINK_Z - LINK_H),
-        box("bar", LINK_X - 0.022, LINK_X + 0.022, 0.024, LINK_Z + LINK_H, UNDER_RAIL[0]),
-        # the knots where stem and link meet
-        box("rail", LINK_X - 0.045, LINK_X + 0.045, 0.036, LINK_Z - LINK_H - 0.03, LINK_Z - LINK_H + 0.02),
-        box("rail", LINK_X - 0.045, LINK_X + 0.045, 0.036, LINK_Z + LINK_H - 0.02, LINK_Z + LINK_H + 0.03),
+        *filling(),
     ]
     for ob in parts:
         kit.apply_transforms(ob)  # so it turns about the post, not its own middle
@@ -79,21 +93,25 @@ def post(x):
 
 # Blender +X is east and +Y is north. WorldView3D rotates these shapes for the other directions.
 E, N, W, S = range(4)
-pieces = []
-for name, joined, ends in (
+SHAPES = (
     ("straight", (E, W), ()),
     ("end", (E,), (W,)),
     ("single", (), (E, W)),
     ("corner", (E, N), ()),
     ("tee", (E, N, W), ()),
     ("cross", (E, N, W, S), ()),
-):
-    parts = post(0)
-    for side in joined:
-        parts += arm(0.5, side)
-    for side in ends:
-        parts += arm(END, side) + post(END if side == E else -END)
-    mesh = kit.join(parts, name)
-    kit.apply_transforms(mesh)
-    pieces.append(mesh)
-kit.export(pieces, "iron_fence", out, blend)
+)
+for model, palette, filling in (("iron_fence", IRON, links), ("blue_fence", BLUE, uprights)):
+    kit.reset()
+    colours = kit.Palette(model, palette, rough=0.45)
+    pieces = []
+    for name, joined, ends in SHAPES:
+        parts = post(0)
+        for side in joined:
+            parts += arm(0.5, side, filling)
+        for side in ends:
+            parts += arm(END, side, filling) + post(END if side == E else -END)
+        mesh = kit.join(parts, name)
+        kit.apply_transforms(mesh)
+        pieces.append(mesh)
+    kit.export(pieces, model, out, blend)

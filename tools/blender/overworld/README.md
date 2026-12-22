@@ -14,7 +14,9 @@ flowers.py    a flower bed tile (metatile 0x004)             -> godot/assets/ove
 planter.py    two planted troughs (General 0x007)            -> godot/assets/overworld/planter.glb
 hedge.py      Petalburg’s clipped garden hedge              -> godot/assets/overworld/hedge.glb
 fence.py      Verdanturf’s white fence, six joining pieces    -> godot/assets/overworld/fence.glb
-iron_fence.py Rustboro’s wrought iron railing, the same six   -> godot/assets/overworld/iron_fence.glb
+iron_fence.py Rustboro’s wrought iron railing and Lilycove’s blue one, the same six
+                                                             -> godot/assets/overworld/iron_fence.glb, blue_fence.glb
+log_fence.py  Mauville’s fence of short logs, the same six    -> godot/assets/overworld/log_fence.glb
 sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
 sea_rock.py   the grey rock in the sea, a 2x2 block (0x150 0x151 / 0x158 0x159 and its variants)
                                                              -> godot/assets/overworld/sea_rock.glb
@@ -103,7 +105,7 @@ buildings. Room files can stage an outdoor preview.
 | `flowers` | one per flower tile; any turn, size 0.95-1.05 | the tile's centre |
 | `planter` | two east–west troughs on a single blocked General 0x007 tile, one on each half | the tile’s centre |
 | `hedge` | one connected piece per blocked garden hedge tile | the tile’s centre |
-| `fence`, `iron_fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
+| `fence`, `iron_fence`, `blue_fence`, `log_fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
 | `sea_rock` | one per 2x2 rock block in the sea, where its four tiles meet; its tiles are drawn as water (`ground: "water"`); any turn, size 0.91-1.09, height varied independently by up to 21% | the block's middle, at the water's surface |
 | `shallow_rock` | the same rock and foam without the darker water (`sea_rock#sea_rock_shallow`), at the same size, on each one-tile rock drawn into shallow water (General 0x194); its tile is drawn as shallow water (`ground: "shallow"`) | the tile's centre, at the water's surface |
@@ -137,6 +139,8 @@ another, so only the chimney carries the UVs its cement texture needs.
 | planter | 1,432 per pair | 5 | none |
 | hedge | 488–566 per piece, 3,128 across six meshes | 4 per piece | none |
 | iron_fence | 492 straight or corner, 592 end, 692 single, 688 tee, 884 cross, 3,840 across six meshes | 1 | a palette of plain colours |
+| blue_fence | 220 straight or corner, 320 end, 420 single, 280 tee, 340 cross, 1,800 across six meshes | 1 | a palette of plain colours |
+| log_fence | 456 straight, end or single, 684 corner, 912 tee, 1,140 cross, 4,104 across six meshes | 1 | a palette of plain colours |
 | fence | 508 straight, end or single, 776 corner, 1,016 tee, 1,256 cross | 3 per piece | none |
 | sign | at most 1,500 | 6 | none |
 | sea_rock | at most 1,200 | 5 | a 4x64 px fade for the darker water round it (alpha blended, like the ledges' shadow) |

@@ -347,7 +347,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | sign | `overworld/sign`, facing south |
 | tall grass | `kenney_nature/grass_large`, `kenney_nature/plant_bush` |
 | plain grass | occasional `kenney_nature/grass` tufts |
-| planter, hedge, fence | `overworld/planter`, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro (hedges and fences join their neighbours) |
+| planter, hedge, fence | `overworld/planter`, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
 | lamp post, Gym sign | `overworld/lamppost`, `overworld/gym_sign` |
 | stairs | `overworld/stairs` |
 | sea rock (grey) | `overworld/sea_rock`, at a random size, height and turn, also for the one-tile rocks in shallow water |

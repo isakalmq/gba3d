@@ -254,12 +254,29 @@ TEST_SUITE("data") {
 
     TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {
         const ObjectMap& objects = Game::of(bpee()).objects;
-        for (const char* t : {"tree",           "flowers",      "planter",         "sign",
-                              "sea_rock",       "stairs",       "bridge",          "fence",
-                              "hedge",          "gym",          "gym_sign",        "house.littleroot",
-                              "lab.birch",      "house.oldale", "house.petalburg", "house.petalburg.wide",
-                              "pokemon_center", "poke_mart",    "evergreen",       "lamppost",
-                              "fence.rustboro"}) {
+        for (const char* t : {"tree",
+                              "flowers",
+                              "planter",
+                              "sign",
+                              "sea_rock",
+                              "stairs",
+                              "bridge",
+                              "fence",
+                              "hedge",
+                              "gym",
+                              "gym_sign",
+                              "house.littleroot",
+                              "lab.birch",
+                              "house.oldale",
+                              "house.petalburg",
+                              "house.petalburg.wide",
+                              "pokemon_center",
+                              "poke_mart",
+                              "evergreen",
+                              "lamppost",
+                              "fence.rustboro",
+                              "fence.lilycove",
+                              "fence.mauville"}) {
             CAPTURE(t);
             REQUIRE(objects.type(t));
             CHECK(objects.type(t)->model);

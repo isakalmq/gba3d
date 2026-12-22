@@ -100,6 +100,26 @@ TEST_SUITE("rom") {
         CHECK(std::any_of(verdanturf.begin(), verdanturf.end(), [](const auto& o) { return o.type == "fence"; }));
     }
 
+    TEST_CASE("objects: Lilycove's blue railing and Mauville's logs are their own fences") {
+        using O = ObjectInstance;
+        // the fence piece at a tile of a map, joined to these neighbours
+        auto piece = [](const char* map, int x, int y, const char* type, unsigned joined) {
+            auto objects = objects_on(map);
+            return std::any_of(objects.begin(), objects.end(), [&](const auto& o) {
+                return o.x == x && o.y == y && o.type == type && o.connections == joined;
+            });
+        };
+        CHECK(piece("ROUTE121", 18, 4, "fence.lilycove", O::East | O::West));             // 0x251
+        CHECK(piece("ROUTE121", 73, 4, "fence.lilycove", O::East | O::South | O::West));  // 0x341, a tee
+        CHECK(piece("LILYCOVE_CITY", 33, 14, "fence.lilycove", O::North | O::East));      // 0x250, a corner
+        // where a run going south (0x25a) passes the start of another (0x250), they don't join
+        CHECK(piece("ROUTE121", 61, 12, "fence.lilycove", O::North | O::South));
+        CHECK(piece("MAUVILLE_CITY", 26, 2, "fence.mauville", O::East | O::West));   // 0x291
+        CHECK(piece("MAUVILLE_CITY", 25, 2, "fence.mauville", O::East | O::South));  // 0x280, a corner
+        CHECK(piece("ROUTE117", 31, 5, "fence.mauville", O::North | O::East));       // 0x290, a corner
+        CHECK(type_at("ROUTE111", {7, 137}) == "fence.mauville");                    // 0x291
+    }
+
     TEST_CASE("objects: evergreens on other ground are evergreens, other tilesets' own trees are not") {
         // the General tileset's one-tile tree (0x00e) redrawn over other ground:
         CHECK(type_at("ROUTE112", {0, 22}) == "evergreen");   // 0x211: red rock behind it

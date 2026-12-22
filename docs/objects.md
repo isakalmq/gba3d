@@ -118,7 +118,8 @@ The shared `fence` type selects Verdanturf’s white fence kit. Map a new built 
 or railing to `"fence"` in `tiles`. Keep hedges and shrubs separate. The usual
 location overrides can replace the default for a map or an individual placement.
 A town whose tileset draws its own fence gets its own type: Rustboro's wrought iron
-railing is `fence.rustboro`. Fences join only fences of the same type.
+railing is `fence.rustboro`, the blue railing of Lilycove's tileset `fence.lilycove` and the
+log fence of Mauville's `fence.mauville`. Fences join only fences of the same type.
 
 The independent `hedge` type selects Petalburg’s clipped hedge kit. Use it for
 blocked sections of continuous garden hedges. Leave isolated shrubs, tree tiles
