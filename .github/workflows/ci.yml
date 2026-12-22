@@ -15,8 +15,10 @@ on:
     tags: ["v*"]
   workflow_dispatch:
 
+# A PR's newer run replaces its older one. PRs are grouped by number, not by ref: when a PR is
+# merged, its `closed` run has main as its ref, and would cancel the build of main it started.
 concurrency:
-  group: ci-${{ github.ref }}
+  group: ci-${{ github.event_name == 'pull_request' && format('pr-{0}', github.event.pull_request.number) || github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
