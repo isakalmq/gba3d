@@ -389,7 +389,7 @@ jobs:
       issues: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
     concurrency:
       group: pages
       cancel-in-progress: false
@@ -428,12 +428,44 @@ jobs:
           python3 -I .github/scripts/pages_site.py "$RUNNER_TEMP/site" "${args[@]}"
           python3 -I tools/check_no_rom.py "$RUNNER_TEMP/site"
 
+      # Named after the attempt: a run keeps the artifacts of its earlier attempts, and
+      # deploy-pages refuses to choose between two of one name when the job is re-run.
       - uses: actions/upload-pages-artifact@v3
         with:
+          name: github-pages-${{ github.run_attempt }}
           path: ${{ runner.temp }}/site
 
-      - id: deploy
+      # Up to three tries: deploy-pages looks the artifact up right after the upload, sometimes
+      # before GitHub lists it, and then fails at once ("No artifacts named ... were found").
+      - name: Publish
+        id: deploy1
+        continue-on-error: true
         uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Wait before the second try
+        if: steps.deploy1.outcome == 'failure'
+        run: sleep 20
+
+      - name: Publish (second try)
+        id: deploy2
+        if: steps.deploy1.outcome == 'failure'
+        continue-on-error: true
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
+
+      - name: Wait before the last try
+        if: steps.deploy2.outcome == 'failure'
+        run: sleep 60
+
+      - name: Publish (last try)
+        id: deploy3
+        if: steps.deploy2.outcome == 'failure'
+        uses: actions/deploy-pages@v4
+        with:
+          artifact_name: github-pages-${{ github.run_attempt }}
 
       # One comment per PR, edited on every deploy.
       - name: Link the preview on the PR
@@ -443,7 +475,7 @@ jobs:
           PR: ${{ github.event.pull_request.number }}
           SHA: ${{ github.event.pull_request.head.sha }}
           CLOSED: ${{ github.event.action == 'closed' }}
-          URL: ${{ steps.deploy.outputs.page_url }}
+          URL: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
           PREVIEWS: ${{ steps.site.outputs.previews }}
         run: |
           marker="<!-- gba3d-preview -->"

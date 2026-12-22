@@ -31,6 +31,9 @@ Previews are exported with the custom feature `preview`, which gives them their 
 `user://` (`config/custom_user_dir_name.preview` in `godot/project.godot`): on the shared
 site, the browser keeps their stored ROM and save apart from the main build's.
 
+Publishing tries up to three times, 20 and 60 seconds apart: GitHub sometimes hasn't listed the
+site's artifact yet when `deploy-pages` looks for it, which fails the job at once.
+
 PRs from forks get no preview, since their runs have no token to deploy with. A PR's
 preview uses that PR's own workflow, so a branch made before previews existed needs main
 merged into it first.
