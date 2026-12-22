@@ -603,9 +603,18 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
                 image(plan.ground_rgb, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGB8));
             ground_material_->set_shader_parameter("world_offset", world_offset);
             Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
+            auto edge_texture = [&](const GroundEdges& e) {
+                return ImageTexture::create_from_image(image(e.texels, e.width, e.height, Image::FORMAT_RGBA8));
+            };
+            Ref<ImageTexture> edges = edge_texture(plan.ground_edges);
+            Ref<ImageTexture> palette =
+                ImageTexture::create_from_image(image(plan.ground_palette, plan.palette_width, 4, Image::FORMAT_RGBA8));
             for (const auto& material : {ground_material_, terrain_material_, water}) {
                 if (material.is_null()) continue;
                 material->set_shader_parameter("meadow", meadow);
+                material->set_shader_parameter("ground_palette", palette);
+                material->set_shader_parameter("ground_edges",
+                                               material == water ? edge_texture(plan.shore_edges) : edges);
                 if (material == water) {
                     // the land's ground carried out over the water (WorldPlan::shore_rgb)
                     material->set_shader_parameter(

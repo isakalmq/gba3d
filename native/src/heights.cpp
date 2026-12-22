@@ -65,6 +65,22 @@ Heights Heights::parse(std::string_view text) {
         for (const auto& c : root.at("ground_classes"))
             out.ground_classes.push_back({c.at("name").get<std::string>(), colour(c.at("color").get<std::string>()),
                                           c.value("fill_last", false), c.value("unknown", false)});
+    auto ground_class = [&](char c, const std::string& where) {
+        int k = digit(c);
+        if (k >= static_cast<int>(out.ground_classes.size()))
+            throw std::runtime_error(where + ": a ground class is out of range");
+        return static_cast<uint8_t>(k);
+    };
+    if (root.contains("ground_outlines"))
+        for (const auto& rs : root.at("ground_outlines")) {
+            std::string cells;
+            for (const auto& r : rs) cells += r.get<std::string>();
+            GroundOutline o;
+            if (rs.size() != GroundOutline::Size || cells.size() != o.classes.size())
+                throw std::runtime_error("a ground outline of the wrong size");
+            for (size_t i = 0; i < cells.size(); i++) o.classes[i] = ground_class(cells[i], "ground outlines");
+            out.outlines.push_back(o);
+        }
     for (auto& [name, v] : root.at("maps").items()) {
         MapHeights m;
         m.width = v.at("width").get<int>();
@@ -111,12 +127,18 @@ Heights Heights::parse(std::string_view text) {
                 auto row = r.get<std::string>();
                 if (static_cast<int>(row.size()) != 2 * m.width)
                     throw std::runtime_error(name + ": a row of ground_class_rows of the wrong width");
-                for (char c : row) {
-                    int k = digit(c);
-                    if (k >= static_cast<int>(out.ground_classes.size()))
-                        throw std::runtime_error(name + ": a ground class is out of range");
-                    m.ground_classes.push_back(static_cast<uint8_t>(k));
-                }
+                for (char c : row) m.ground_classes.push_back(ground_class(c, name));
+            }
+        }
+        if (v.contains("outline_rows")) {
+            auto used = v.at("outlines").get<std::vector<size_t>>();
+            for (auto i : used)
+                if (i >= out.outlines.size()) throw std::runtime_error(name + ": a ground outline is out of range");
+            std::vector<uint8_t> tiles;
+            read_rows(v.at("outline_rows"), tiles, "outline_rows");
+            for (auto t : tiles) {
+                if (t > used.size()) throw std::runtime_error(name + ": a tile's ground outline is out of range");
+                m.outlines.push_back(t ? static_cast<uint16_t>(used[t - 1u] + 1) : uint16_t{0});
             }
         }
         for (auto s : m.styles)
@@ -210,6 +232,13 @@ std::optional<int> Heights::ground_class_at(const std::string& name, int qx, int
     return r->map->ground_class(2 * r->x + (qx - 2 * x), 2 * r->y + (qy - 2 * y));
 }
 
+const GroundOutline* Heights::outline_at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    if (!r || r->map->outlines.empty()) return nullptr;
+    int i = r->map->outlines[static_cast<size_t>(r->y) * r->map->width + r->x];
+    return i ? &outlines[static_cast<size_t>(i - 1)] : nullptr;
+}
+
 std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vector<GroundClass>& classes) {
     auto root = nlohmann::json::parse(text.begin(), text.end());
     const auto& looks = root.at("looks");
@@ -226,11 +255,26 @@ std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vec
         l.stone = it->value("stone", false);
         if (auto v = it->find("lawn"); v != it->end()) l.lawn = unit(*v, classes[i].name + " lawn");
         if (auto v = it->find("sand"); v != it->end()) l.sand = unit(*v, classes[i].name + " sand");
-        if (auto v = it->find("colour"); v != it->end()) {
-            if (!v->is_array() || v->size() != 3)
-                throw std::runtime_error("ground looks: " + classes[i].name + " colour is not [r, g, b]");
-            l.colour = Colour{unit(v->at(0), "colour"), unit(v->at(1), "colour"), unit(v->at(2), "colour")};
-        }
+        auto rgb = [&](const nlohmann::json& v, const char* what) {
+            if (!v.is_array() || v.size() != 3)
+                throw std::runtime_error("ground looks: " + classes[i].name + " " + what + " is not [r, g, b]");
+            return Colour{unit(v.at(0), what), unit(v.at(1), what), unit(v.at(2), what)};
+        };
+        if (auto v = it->find("colour"); v != it->end()) l.colour = rgb(*v, "colour");
+        if (auto v = it->find("edges"); v != it->end())
+            for (size_t k = 0; k < classes.size(); k++) {
+                if (k == i) continue;
+                // the most exact entry: the class, its family, any
+                const std::string& other = classes[k].name;
+                auto e = v->find(other);
+                if (e == v->end()) e = v->find(other.substr(0, other.find('.')));
+                if (e == v->end()) e = v->find("*");
+                if (e == v->end()) continue;
+                GroundEdge edge;
+                if (auto c = e->find("rim"); c != e->end()) edge.rim = rgb(*c, "rim");
+                if (auto c = e->find("band"); c != e->end()) edge.band = rgb(*c, "band");
+                l.edges[static_cast<int>(k)] = edge;
+            }
     }
     return out;
 }

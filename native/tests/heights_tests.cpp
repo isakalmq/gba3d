@@ -356,6 +356,52 @@ TEST_SUITE("data") {
             }
     }
 
+    TEST_CASE("a path's rounded corner is outlined as the tileset draws it") {
+        const Heights& h = shipped();
+        auto name = [&](const GroundOutline& o, int px, int py) {
+            return h.ground_classes[o.classes[static_cast<size_t>(py) * GroundOutline::Size + static_cast<size_t>(px)]]
+                .name;
+        };
+        // General 0x1d0, the pale path's north-west corner (data/tilesets/primary/general): the
+        // lawn fills six pixels of its top row and one of its left column's middle. Oldale Town
+        // has it at (9, 0) (data/layouts/OldaleTown/map.bin).
+        const auto* path = h.outline_at("OLDALE_TOWN", 9, 0);
+        REQUIRE(path);
+        CHECK(name(*path, 5, 0) == "grass");
+        CHECK(name(*path, 6, 0) == "grass.path");
+        CHECK(name(*path, 0, 6) == "grass");
+        CHECK(name(*path, 1, 6) == "grass.path");
+        CHECK(name(*path, 15, 15) == "grass.path");
+        // General 0x118, the same corner of sand: Route 104 at (15, 2)
+        const auto* sand = h.outline_at("ROUTE104", 15, 2);
+        REQUIRE(sand);
+        CHECK(name(*sand, 0, 0) == "grass");
+        CHECK(name(*sand, 15, 0) == "sand");
+        CHECK(name(*sand, 8, 8) == "sand");
+        // plain grass has no line in it, and the next map's tiles are found across the connection
+        // (Route 103's lower side is Oldale Town at offset 0: data/maps/Route103/map.json)
+        CHECK(h.outline_at("LITTLEROOT_TOWN", 0, 0) == nullptr);
+        CHECK(h.outline_at("ROUTE103", 9, h.map("ROUTE103")->height) == path);
+        for (const auto& o : h.outlines)
+            for (auto c : o.classes) CHECK(!h.ground_classes[c].unknown);
+    }
+
+    TEST_CASE("a look's edges name a class, its family or any, the most exact first") {
+        std::vector<GroundClass> classes = {{"grass", {}}, {"grass.path", {}}, {"paving.slab", {}}, {"sand", {}}};
+        auto looks = parse_ground_looks(R"({"looks": {"sand": {"edges": {
+            "*": {"rim": [0.5, 0, 0]}, "grass": {"rim": [0.25, 0, 0]}, "grass.path": {"rim": [0, 0, 0]}}},
+            "grass.path": {"edges": {"grass": {}}}}})",
+                                        classes);
+        CHECK(looks[3].edges.at(0).rim.r == 0.25f);
+        CHECK(looks[3].edges.at(1).rim.r == 0.f);
+        CHECK(looks[3].edges.at(2).rim.r == 0.5f);
+        CHECK_FALSE(looks[3].edges.contains(3)); // not against itself
+        CHECK(looks[1].edges.size() == 1);
+        CHECK(looks[1].edges.at(0).rim.r == 1.f);
+        CHECK(looks[0].edges.empty());
+        CHECK_THROWS(parse_ground_looks(R"({"looks": {"sand": {"edges": {"*": {"rim": [2, 0, 0]}}}}})", classes));
+    }
+
     TEST_CASE("connections in the shipped heights are the decomp's") {
         // data/maps/Route103/map.json: Oldale Town below at offset 0, Route 110 to the right at -60
         const MapHeights* r103 = shipped().map("ROUTE103");

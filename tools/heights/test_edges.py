@@ -1,0 +1,67 @@
+"""Tests for edges.py: the line between two grounds taken from a metatile's pixels (no decomp
+needed)."""
+
+import unittest
+
+import edges as ED
+import grounds as GR
+
+G, S, RIM = "green", "yellow", "brown"  # pixel colours: the grass, the sand, the sand's rim
+
+
+def tile(rows):
+    """Pixels from 16 rows: g grass, s sand, r rim."""
+    assert len(rows) == ED.SIZE and all(len(r) == ED.SIZE for r in rows)
+    return [{"g": G, "s": S, "r": RIM}[c] for r in rows for c in r]
+
+
+def rows(cells):
+    s = "".join(c[0] for c in cells)
+    return [s[i : i + ED.SIZE] for i in range(0, len(s), ED.SIZE)]
+
+
+CORNER = ["ggggrrrrrrrrrrrr", "ggrrssssssssssss", "grssssssssssssss"] + ["rsssssssssssssss"] * 13
+
+
+class OutlineTests(unittest.TestCase):
+    def test_the_outer_ground_is_cut_from_the_corner_and_the_rim_stays_inside(self):
+        cells = ED.outline(tile(CORNER), ["sand"] * 4, {"grass": {G}})
+        self.assertEqual(rows(cells), ["ggggssssssssssss", "ggssssssssssssss", "gsssssssssssssss"] + ["s" * 16] * 13)
+
+    def test_an_unknown_quarter_takes_the_tiles_own_class(self):
+        cells = ED.outline(tile(CORNER), [None, "sand", "sand", "sand"], {"grass": {G}})
+        self.assertEqual(rows(cells)[1], "gg" + "s" * 14)
+
+    def test_specks_and_gaps_in_a_dotted_rim_are_not_the_outer_ground(self):
+        art = ["rgrgrgrgrgrgrgrg"] + ["s" * 16] * 7 + ["ssssggssssssssss"] * 3 + ["s" * 16] * 5
+        self.assertIsNone(ED.outline(tile(art), ["sand"] * 4, {"grass": {G}}))
+
+    def test_a_strip_along_the_whole_side(self):
+        art = ["grssssssssssssss", "ggrsssssssssssss"] * 8
+        cells = ED.outline(tile(art), ["sand"] * 4, {"grass": {G}})
+        self.assertEqual(rows(cells), ["gsssssssssssssss", "ggssssssssssssss"] * 8)
+
+    def test_quarters_keep_their_own_classes(self):
+        cells = ED.outline(tile(CORNER), ["sand", "path", "sand", "path"], {"grass": {G}})
+        self.assertEqual(rows(cells)[0], "gggg" + "s" * 4 + "p" * 8)
+
+    def test_nothing_known_has_no_outline(self):
+        self.assertIsNone(ED.outline(tile(CORNER), [None] * 4, {"grass": {G}}))
+
+    def test_a_side_of_rim_and_gaps_ends_the_ground(self):
+        art = ["rgrgrgrgrgrgrgrg"] + ["s" * 15 + "g"] + ["s" * 16] * 14
+        sides = ED.outer_sides(tile(art), ["sand"] * 4, {"sand": {S}}, {"grass": {G}})
+        self.assertEqual(sides, [(None, "grass"), (None, "grass"), (None, None), (None, None)])
+
+    def test_what_stands_beside_the_end_of_a_ground_stands_on_the_next(self):
+        ends = [(None, None), ("grass", None)] * 2  # its east side ends in grass
+        known = ["sand", "sand", None, None] * 2  # a tile of sand and a sign to its right
+        self.assertEqual(GR.beside_edges(known, 2, [ends, None])[:4], ["sand", "sand", "grass", None])
+        # not on another level, and not past the sides where the sand goes on
+        self.assertEqual(GR.beside_edges(known, 2, [ends, None], [0, 0, 1, 1] * 2), known)
+        flipped = [None, None, "sand", "sand"] * 2
+        self.assertEqual(GR.beside_edges(flipped, 2, [None, ends]), flipped)
+
+
+if __name__ == "__main__":
+    unittest.main()
