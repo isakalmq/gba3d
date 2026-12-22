@@ -249,17 +249,19 @@ with its own material:
   ground and runs into it without a line: from the game's camera the lip looks like the edge
   of higher ground. The slope reaches into the tile behind the ledge, but not to its centre,
   where a person stands;
-- the rock: a slope of rounded boulders about half a tile wide, as wide as the GBA's. `boulder`
-  says which rock of `BOULDERS` a point is on; the mesh bulges with it (`lumps`) and the script
-  paints the texture from it (`rock_texture`), light on each rock's upper shoulder and dark in
-  the creases, so the paint always sits on the shape. `ROCK_SHADES` are the sprite's
-  mauve browns, set so that they come out like the sprite under the game's light;
+- the rock: a slope about half a tile wide, as wide as the GBA's, of rocks standing side by
+  side. As in the sprites, each rock runs the whole way from the lip to the foot, so every
+  crease does too. `ROCKS` lists a tile's three, uneven on purpose: evenly spaced ones look
+  like a rope. `boulder` says which rock a point is on; the mesh bulges with it (`lumps`) and
+  the script paints the texture from it (`rock_texture`), so the paint always sits on the
+  shape: a light top, a light left and a darker right side, dark creases. `ROCK_SHADES` are
+  the sprite's mauve browns, set to come out close to the sprite under the game's light;
 - the shadow on the ground at the foot of the face: black, fading out through its alpha.
   It is alpha blended, so it darkens whatever ground it lies on, and where two pieces'
   shadows overlap around a corner they darken together instead of fighting over which is
   in front.
 
-The boulders repeat every tile, in the mesh and in the texture. Each
+The rocks repeat every tile, in the mesh and in the texture. Each
 piece holds whole repeats, stretched a little to fit (the inner corner's short
 bend most), so they carry on from piece to piece. The rock's normals are worked out with
 the ridge carried on past each port, so two pieces shade alike where they meet, and lean

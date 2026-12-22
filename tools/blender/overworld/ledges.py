@@ -10,7 +10,7 @@
 # them out like the game for review.
 #
 # A ledge is the edge of a step down: the grass of the high side runs flat to a rock lip, and a
-# slope of boulders half a tile wide drops to the low side, as the GBA draws it (a band of rock with grass right up
+# slope of rocks half a tile wide drops to the low side, as the GBA draws it (a band of rock with grass right up
 # to its top). The game keeps both sides at one height, so behind the lip the high ground comes
 # down again in a long, gentle slope that is lit like flat ground and so can't be seen from the
 # game's camera. On the GBA the ledge runs through the half of the tile it drops to (the lower
@@ -26,7 +26,7 @@
 #     north (x = +0.25); the inner corner (the low ground's north-west corner, Route 101's 0x06E)
 #     comes up from the south and turns east. At the ends of a ledge the step comes down into
 #     the ground, rounded off like the GBA's rock band.
-#   - The rock's boulders (BOULDERS) repeat every tile along the ridge, in its shape and in its
+#   - The rocks (ROCKS) repeat every tile along the ridge, in its shape and in its
 #     texture; each piece holds whole repeats, so they carry on across pieces.
 # Colours follow the interior kit (tools/blender/interior/kit.py): sRGB as the GBA shows them,
 # scaled by GAME_EXPOSURE on export. With solved heights, WorldView3D draws the grass
@@ -63,20 +63,20 @@ def _high_ground(n=6, flat=0.42):
 
 # (d, z): d is the distance from the ridge line towards the high side (negative: towards the
 # drop), z the height. From the foot of the high ground's back slope up to the lip, over the
-# rock's thin top and down its face of boulders, and out over the shaded ground at its foot, as the
+# rock's thin top and down its sloping face, and out over the shaded ground at its foot, as the
 # GBA draws a shadow under a ledge. The slope dips 1 cm below the ground so no gap shows
 # against it; the face stands on the shade, which lies just above the ground, so no bare
 # ground shows between them.
 PROFILE = _high_ground() + [
     (0.225, HEIGHT + 0.012),
-    (0.180, HEIGHT + 0.005),  # rock: the lip
-    (0.125, 0.262),
-    (0.065, 0.231),
-    (0.000, 0.190),
-    (-0.065, 0.143),
-    (-0.130, 0.092),
-    (-0.185, 0.043),
-    (-0.230, 0.004),  # rock: the face, a slope of boulders
+    (0.180, HEIGHT + 0.010),  # rock: the lip
+    (0.125, 0.284),
+    (0.070, 0.272),  # the rocks' tops, nearly level
+    (0.020, 0.222),
+    (-0.045, 0.165),
+    (-0.110, 0.108),
+    (-0.175, 0.052),
+    (-0.230, 0.004),  # rock: the face
     (-0.27, 0.004),
     (-0.35, 0.004),
     (-0.43, 0.004),
@@ -101,38 +101,49 @@ GRASS = "#75af5e"  # WorldView3D's ground, Color(0.33, 0.5, 0.26), before GAME_E
 # fighting over who is in front. The most it takes away from the light below it:
 SHADOW_ALPHA = 0.4
 # The rock's own texture (rock_texture) is painted in the GBA's mauve browns, from the light
-# catching a boulder's shoulder to the crease between two:
+# catching a rock's top to the crease between two:
 ROCK_SHADES = ("#eecdb7", "#c9a497", "#a07b75", "#805d59", "#684a50")
-SLANT = 0.34  # how far along the ridge (in tiles) the rocks lean from the lip to the foot
-# The middles of a tile's rocks: (tiles along the ridge, lip 0 to foot 1). Uneven on purpose:
-# two level rows look like a brick wall.
-BOULDERS = ((0.06, 0.22), (0.40, 0.45), (0.70, 0.10), (0.20, 0.88), (0.60, 1.00), (0.86, 0.62))
+# A tile's rocks, side by side along the ridge. Every rock runs the whole way from the lip to the
+# foot, as the GBA draws them. For each: where the crease on its left lies at the lip, halfway down
+# and at the foot (tiles along the ridge); how far across it its edge runs, between the side that
+# catches the light and the side that doesn't; how far down its light top reaches; and how far it
+# stands out (tiles). All uneven, so they look like broken rock and not like a rope.
+ROCKS = (
+    ((0.05, 0.00, 0.02), 0.60, 0.46, 0.040),
+    ((0.47, 0.44, 0.36), 0.45, 0.34, 0.000),
+    ((0.70, 0.71, 0.63), 0.35, 0.54, 0.025),
+)
 
 
 def boulder(s, v):
     """The rock a point of the face is on, s in tiles along the ridge and v from the lip (0) to the
-    foot (1): how far in from its edge the point is (0 in the crease between two rocks), and where
-    it lies from the rock's middle, along the ridge and down the face, all in tiles."""
-    near = []
-    for bs, bv in BOULDERS:
-        along = (s + SLANT * (v - bv) - bs + 0.5) % 1.0 - 0.5  # the pattern repeats every tile
-        down = 0.5 * (v - bv)  # the face is about half a tile from lip to foot
-        near.append((math.hypot(along, down), along, down))
-    near.sort()
-    return (near[1][0] - near[0][0]) / 2, near[0][1], near[0][2]
+    foot (1): its row in ROCKS, how far in from its creases the point is, in tiles, and how far
+    across the rock it lies (0 to 1 along the ridge)."""
+    past = []  # how far each rock's left crease is behind the point; the pattern repeats every tile
+    for (lip, middle, foot), *_ in ROCKS:
+        at = lip + (middle - lip) * 2 * v if v < 0.5 else middle + (foot - middle) * (2 * v - 1)
+        past.append((s - at) % 1.0)
+    k = min(range(len(ROCKS)), key=past.__getitem__)
+    before, after = past[k], 1.0 - max(past)
+    return ROCKS[k], min(before, after), before / (before + after)
 
 
 def lumps(s, i):
     """Bumps of the rock along the ridge (s in tiles, periodic over a tile) at profile point i:
-    rounded rocks with creases between them, which also give the lip its scalloped line."""
+    rocks with a blunt edge down them and creases between them, which also give the lip its
+    uneven line."""
     if i > FOOT:
         return lumps(s, FOOT)[0], 0.0  # the shade follows the foot of the face
     if i not in ROCK:
         return 0.0, 0.0
     v = (i - ROCK[0]) / (FOOT - ROCK[0])
-    round_ = 1.0 - (1.0 - min(1.0, boulder(s, v)[0] / 0.09)) ** 2  # steep at the crease, flat on top
-    out = 0.07 * (round_ - 0.6)
-    return out, 0.03 * (round_ - 0.6) * (1.0 - v)  # (outwards towards the drop, up)
+    (_, edge, _, stands_out), inset, across = boulder(s, v)
+    facet = across / edge if across < edge else (1 - across) / (1 - edge)  # 0 in a crease, 1 on the edge
+    solid = min(1.0, inset / (0.05 + 0.03 * v))  # 0 at the bottom of a crease, 1 on the rock
+    out = (0.10 + 0.04 * facet + stands_out) * solid - 0.10
+    up = 0.5 * out * (1.0 - v)
+    out *= min(1.0, 0.15 + 2.0 * v)  # little at the lip, or the creases bite spikes into the grass
+    return out, up  # (outwards towards the drop, up)
 
 
 # -- ridge lines ---------------------------------------------------------------------------
@@ -339,7 +350,7 @@ def smooth_rock_normals(grid):
                         acc += (c - a).cross(d - b1)  # area-weighted, facing out (the faces' winding)
             if acc.length > 1e-12:
                 # half towards the sky, so a ledge isn't much darker for the way it faces
-                normals[_key(grid[j][i])] = (acc.normalized() + Vector((0.0, 0.0, 1.2))).normalized()
+                normals[_key(grid[j][i])] = (acc.normalized() + Vector((0.0, 0.0, 0.8))).normalized()
     return normals
 
 
@@ -417,11 +428,13 @@ def rock_texture():
         v = min(1.0, max(0.0, ((y + 0.5) / h - 0.02) / 0.96))
         for x in range(w):
             s = (x + 0.5) / w
-            edge, along, down = boulder(s, v)
-            # 0 the lightest shade .. 4 the crease: a rock is light up on its left, and the
-            # face darkens towards the foot
-            tone = 1.35 + 6.5 * along + 5.0 * down + 0.8 * v
-            tone = max(tone, 4.0 - edge / 0.012)
+            (_, edge, top, _), inset, across = boulder(s, v)
+            # 0 the lightest shade .. 4 the crease: a rock is light on its left, darker on its
+            # right, lightest at its top and dark along its foot
+            tone = 1.6 if across < edge else 2.6
+            tone -= 1.1 * min(1.0, max(0.0, (top - 0.12 * across - v) / 0.04))
+            tone += 0.8 * min(1.0, max(0.0, (v - 0.80 - 0.10 * across) / 0.08))
+            tone = max(tone, 4.0 - inset / (0.016 + 0.030 * v * v))  # creases open into dark wedges at the foot
             tone = min(3.999, max(0.0, tone))
             k = int(tone)
             f = min(1.0, max(0.0, (tone - k - 0.5) / 0.3 + 0.5))  # flat shades with a soft step
