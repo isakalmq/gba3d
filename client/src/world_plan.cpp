@@ -486,6 +486,10 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             const int qw = 2 * tin.width, qh = 2 * tin.height;
             tin.ground.resize(ground.ground.size());
             // the ground's colour and look per quarter, into rgb and coverage
+            auto look_colour = [&](int cls) {
+                const auto& own = game.ground_looks[static_cast<size_t>(cls)].colour;
+                return own ? *own : heights.ground_classes[static_cast<size_t>(cls)].colour;
+            };
             auto textures = [&](const std::vector<int>& cells, bool keep, std::vector<uint8_t>& rgb,
                                 std::vector<uint8_t>& coverage) {
                 rgb.resize(cells.size() * 3);
@@ -494,12 +498,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     for (int qx = 0; qx < qw; qx++) {
                         size_t i = static_cast<size_t>(qy) * qw + qx;
                         int cls = cells[i];
-                        const GroundClass* surface =
-                            cls >= 0 ? &heights.ground_classes[static_cast<size_t>(cls)] : nullptr;
                         const GroundLook look = cls >= 0 ? game.ground_looks[static_cast<size_t>(cls)] : GroundLook{};
-                        Colour c = look.colour ? *look.colour
-                                   : surface   ? surface->colour
-                                               : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
+                        Colour c = cls >= 0 ? look_colour(cls)
+                                            : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
                         if (keep) tin.ground[i] = c;
                         rgb[3 * i] = byte(c.r);
                         rgb[3 * i + 1] = byte(c.g);
@@ -509,14 +510,18 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                     }
             };
             textures(ground.ground, true, plan.ground_rgb, plan.ground_coverage);
+            plan.ground_cells = ground.ground;
+            plan.ground_palette = ground_palette(game.ground_looks, look_colour, plan.palette_width);
             // The water draws a gentle coast's land where it reaches into the water tiles
             // (Shoreline): its ground is the land's, carried out over the water.
             if (plan.water) {
                 if (auto land = shore_ground(facts, ground); !land.empty()) {
                     textures(land, false, plan.shore_rgb, plan.shore_coverage);
+                    plan.shore_cells = std::move(land);
                 } else {
                     plan.shore_rgb = plan.ground_rgb;
                     plan.shore_coverage = plan.ground_coverage;
+                    plan.shore_cells = plan.ground_cells;
                 }
             }
         }
@@ -524,6 +529,21 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
             plan.terrain_mesh = previous->terrain_mesh;
         else plan.terrain_mesh = std::make_shared<const TerrainMesh>(build_terrain(tin));
         waterlines = plan.terrain_mesh->waterlines;
+        if (plan.ground_textures) {
+            // the same terrain and ground as before: the same lines
+            const WorldPlan* same = previous && previous->terrain_mesh == plan.terrain_mesh ? previous : nullptr;
+            std::vector<float> levels;
+            for (const auto& t : tin.tiles) levels.push_back(t.height);
+            auto edges = [&](const std::vector<int>& cells) {
+                if (same && same->ground_cells == cells) return same->ground_edges;
+                if (same && same->shore_cells == cells) return same->shore_edges;
+                auto outline = [&](int x, int y) { return heights.outline_at(heights_map, x + x0, y + y0); };
+                return ground_edges(tin.width, tin.height, cells, levels, outline, game.ground_looks);
+            };
+            plan.ground_edges = edges(plan.ground_cells);
+            if (plan.shore_cells == plan.ground_cells) plan.shore_edges = plan.ground_edges;
+            else if (!plan.shore_cells.empty()) plan.shore_edges = edges(plan.shore_cells);
+        }
     }
 
     if (plan.water) {

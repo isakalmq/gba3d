@@ -20,6 +20,9 @@ The output (never edit it by hand; rerun this) is:
                       {"name": "water", ..., "fill_last": true},    map's edge the view fills unknown ground
                       {"name": "none", ..., "unknown": true}],      the way grounds.resolve() does, so it
                                                                     needs fill_last, and which are no ground
+   "ground_outlines": [["00001...", ...], ...],         the lines between two grounds inside a
+                                                        tile: 16 rows of 16 pixels, a digit each,
+                                                        an index into "ground_classes" (edges.py)
    "maps": {"ROUTE103": {"width": 80, "height": 20,
                          "rows": ["0000...", ...],          one digit per tile: 0-9, a-z, A-Z
                          "surface_rows": ["0012...", ...], 0 ground, 1 face, 2 lip, 3 corner
@@ -37,6 +40,9 @@ The output (never edit it by hand; rerun this) is:
                                                             map's size each way (grounds.py: where
                                                             something covers the ground, or a cliff,
                                                             the ground around it)
+                         "outlines": [4, 7, ...],           the ground_outlines on this map, and
+                         "outline_rows": ["0012...", ...],  each tile's: 0 none, else 1 + its place in
+                                                            "outlines"; only on maps with some
                          "connections": [{"direction": "down", "offset": 0, "map": "OLDALE_TOWN",
                                           "shift": -2}, ...]}}}
 
@@ -57,6 +63,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import decomp  # noqa: E402
+import edges as ED  # noqa: E402
 import grounds as GR  # noqa: E402
 import heights as H  # noqa: E402
 import patterns as P  # noqa: E402
@@ -185,6 +192,18 @@ def surface_rows(grid) -> dict[str, list[str]]:
     return {"surface_rows": [cells[i : i + grid.w] for i in range(0, len(cells), grid.w)]}
 
 
+def outline_rows(m, tiles: list[int | None]) -> dict[str, list]:
+    """Each tile's ground outline, as a digit indexing the map's own list of them."""
+    used = sorted({t for t in tiles if t is not None})
+    if not used:
+        return {}
+    if len(used) >= len(DIGITS):
+        raise ValueError(f"{m.name}: {len(used)} ground outlines don't fit one digit")
+    digit = {None: DIGITS[0]} | {t: DIGITS[i + 1] for i, t in enumerate(used)}
+    cells = "".join(digit[t] for t in tiles)
+    return {"outlines": used, "outline_rows": [cells[i : i + m.width] for i in range(0, len(cells), m.width)]}
+
+
 def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str]:
     """Each tile's terrain style, as a digit indexing the file's "styles"."""
     import rom as R
@@ -282,6 +301,7 @@ def export(
     ground_table = GR.GroundTable(grounds)
     ground_index = {n: i for i, n in enumerate(ground_table.names)}
     gfx = tilegfx.TileGraphics(root)
+    outlines = ED.Outlines(ground_table, maps, gfx)
     colours = ST.palettes(style_table, table.raw.get("tilesets", {}), gfx)
     statics = {n: maps.read(n) for n in names}
     sizes = {n: (m.width, m.height) for n, m in statics.items()}
@@ -319,7 +339,11 @@ def export(
             index = {c: nearest(c, pal) for c in set(ground)}
             if max(r.heights, default=0) >= len(DIGITS):
                 raise SystemExit(f"{names[g]}: a height of {max(r.heights)} half-steps doesn't fit one digit")
-            _, classes, coast = GR.layered_grounds(ground_table, maps, statics[names[g]], r, table.rock_tops)
+            m = statics[names[g]]
+            tile_outlines, sides = outlines.of_map(m, r.grid.roles)
+            _, classes, coast = GR.layered_grounds(ground_table, maps, m, r, table.rock_tops, sides)
+            for x, y in coast:  # rock and beach with a ground of their own
+                tile_outlines[y * m.width + x] = None
             qw = 2 * r.grid.w
             out_maps[names[g]] = {
                 "width": r.grid.w,
@@ -337,6 +361,7 @@ def export(
                 "ground_class_rows": [
                     "".join(DIGITS[ground_index[c]] for c in classes[i : i + qw]) for i in range(0, len(classes), qw)
                 ],
+                **outline_rows(m, tile_outlines),
                 "connections": [c for c in conns[names[g]] if c["map"] in sizes],
             }
     for name, m in out_maps.items():
@@ -365,6 +390,10 @@ def export(
                 **({"unknown": True} if n in (GR.COVERED, GR.NONE) else {}),
             }
             for n in ground_table.names
+        ],
+        "ground_outlines": [
+            ["".join(DIGITS[ground_index[c]] for c in cells[i : i + ED.SIZE]) for i in range(0, len(cells), ED.SIZE)]
+            for cells in outlines.found
         ],
         "maps": out_maps,
     }

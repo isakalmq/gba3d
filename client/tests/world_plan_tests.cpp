@@ -382,6 +382,38 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK_FALSE(gba3d::plan_world(grid_of(21, 20), bpee(), "LITTLEROOT_TOWN").terrain);
 }
 
+TEST_CASE("Oldale's path ends in the line its tiles draw, also beside its sign") {
+    auto g = grid_of(20, 20);
+    WorldPlan p = gba3d::plan_world(g, bpee(), "OLDALE_TOWN");
+    const auto& tin = p.terrain_input;
+    const auto& e = p.ground_edges;
+    REQUIRE(e.width == tin.width * gba3d::GroundEdges::Samples);
+    auto cls = [](const char* name) {
+        const auto& all = bpee().heights.ground_classes;
+        for (size_t i = 0; i < all.size(); i++)
+            if (all[i].name == name) return static_cast<int>(i);
+        return -1;
+    };
+    /// The ground at a point of the map, in tiles.
+    auto at = [&](float x, float y) {
+        auto tx = static_cast<size_t>((x - tin.x0) * gba3d::GroundEdges::Samples);
+        auto ty = static_cast<size_t>((y - tin.y0) * gba3d::GroundEdges::Samples);
+        const uint8_t* t = &e.texels[4 * (ty * e.width + tx)];
+        REQUIRE(t[3] != gba3d::GroundEdges::Blended);
+        return static_cast<int>(t[2] > 127 ? t[0] : t[1]);
+    };
+    // General 0x1d0, the path's north-west corner, at (9, 0) (data/layouts/OldaleTown/map.bin)
+    CHECK(at(9.05f, 0.05f) == cls("grass"));
+    CHECK(at(9.5f, 0.5f) == cls("grass.path"));
+    // the sign at (11, 9) stands on the lawn in the middle of the path, whose edge (0x1d8, at
+    // (12, 9)) starts a pixel or two into the next tile
+    CHECK(at(11.95f, 9.5f) == cls("grass"));
+    CHECK(at(12.3f, 9.5f) == cls("grass.path"));
+    // nothing changed: nothing worked out again gives anything else
+    WorldPlan again = gba3d::plan_world(g, bpee(), "OLDALE_TOWN", {}, &p);
+    CHECK(again.ground_edges.texels == e.texels);
+}
+
 TEST_CASE("placing a sign leaves the terrain beneath it unchanged") {
     const auto* map = bpee().heights.map("ROUTE104");
     REQUIRE(map);

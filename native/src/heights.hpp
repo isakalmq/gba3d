@@ -7,6 +7,8 @@
 // quarter of a tile a ground class (grass, sand, paving ...; tools/heights/grounds.py).
 #pragma once
 
+#include <array>
+#include <cstdint>
 #include <map>
 #include <optional>
 #include <string>
@@ -46,13 +48,28 @@ struct GroundClass {
     bool unknown = false; // not ground ("covered", "none"): filled in like a quarter with no class
 };
 
+/// Where two grounds meet inside a tile, as the artwork draws the line (tools/heights/edges.py):
+/// the ground class (an index into Heights::ground_classes) of each of its pixels, row-major.
+struct GroundOutline {
+    static constexpr int Size = 16;   // a tile's pixels each way
+    std::array<uint8_t, Size * Size> classes{};
+};
+
+/// The line along the edge of a ground where it meets another: factors on its own colour, for
+/// a narrow rim and a softer band behind it.
+struct GroundEdge {
+    Colour rim{1, 1, 1}, band{1, 1, 1};
+    bool operator==(const GroundEdge&) const = default;
+};
+
 /// How the views draw a ground class (native/data/ground_looks.json, for any game): how much
-/// of the 3D terrain's meadow and sand looks it gets (0-1), and a colour that replaces the
-/// class's plain one.
+/// of the 3D terrain's meadow and sand looks it gets (0-1), a colour that replaces the
+/// class's plain one, and the lines it ends in.
 struct GroundLook {
     float lawn = 0, sand = 0;
     std::optional<Colour> colour;
     bool stone = false;  // continuous exposed rock on the ground and its cliffs
+    std::map<int, GroundEdge> edges;   // by the class it meets; with any other it blends
 };
 
 /// Parse ground_looks.json's text into one look per class of `classes` (by name; a class it
@@ -102,6 +119,9 @@ struct MapHeights {
     /// one). Where something covers the ground, or a cliff, it's the ground around it.
     /// Empty if the file has none.
     std::vector<uint8_t> ground_classes;
+    /// Each tile's ground outline: 0 none, otherwise 1 + an index into Heights::outlines.
+    /// Row-major; empty on a map with none.
+    std::vector<uint16_t> outlines;
     std::vector<Connection> connections;
 
     bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < width && y < height; }
@@ -122,6 +142,7 @@ public:
     std::string game_code;
     std::vector<TerrainStyle> styles;
     std::vector<GroundClass> ground_classes; // (tools/heights/grounds.py)
+    std::vector<GroundOutline> outlines;
     std::map<std::string, MapHeights> maps; // by map name, as Data::maps names them
 
     const MapHeights* map(const std::string& name) const;
@@ -150,6 +171,9 @@ public:
     /// The ground class (an index into ground_classes) of quarter (qx, qy), in quarter
     /// coordinates of `map` (tile x covers quarters 2x and 2x + 1), found the same way.
     std::optional<int> ground_class_at(const std::string& map, int qx, int qy) const;
+    /// The line between two grounds that tile (x, y)'s artwork draws, found the same way;
+    /// nullptr where it draws none (the quarters' classes are all there is to know).
+    const GroundOutline* outline_at(const std::string& map, int x, int y) const;
 
 private:
     /// The map and tile that (x, y) of `map` is, across a connection if it's past the edge,

@@ -420,8 +420,12 @@ light. Games without a height table default to daylight outside modelled rooms.
   samples per tile edge on rebuild. It follows the terrain under trunks and
   buildings. The mask and coverage use local map coordinates, while the
   meadow and rock patterns use connected world coordinates.
-  Sand ends in a crisp, ragged line with a darker rim (`sand_edge` in `ground.gdshaderinc`);
-  other ground classes blend into each other.
+  Where the ground's look has an edge against its neighbour (`ground_looks.json`'s `edges`:
+  sand against anything, the pale paths against grass), the two meet in a crisp, slightly
+  ragged line with a darker rim, in the shape the artwork gives it
+  ([ground outlines](height-solver.md#ground-outlines)). `ground_edges.cpp` works out that shape
+  as a texture and `ground_edge` in `ground.gdshaderinc` draws it. Other ground classes blend
+  into each other.
 - Actors share a soft multiply patch underfoot. It stays on the ground during
   a ledge hop, widens on the bike and hides while flying.
 

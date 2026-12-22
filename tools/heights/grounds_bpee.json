@@ -1,5 +1,5 @@
 {
- "_doc": "Ground classes of Emerald's outdoor metatiles (tools/heights/grounds.py): classes with a plain colour each (a rough look until the 3D view has real ones), the game's behaviours that name a class, example metatiles that `seed` matches the rest against, and per tileset each metatile's class or [nw, ne, sw, se] (null: unknown).",
+ "_doc": "Ground classes of Emerald's outdoor metatiles (tools/heights/grounds.py): classes with a plain colour each (a rough look until the 3D view has real ones), the game's behaviours that name a class, which grounds meet others with a line that tools/heights/edges.py takes from the artwork, example metatiles that `seed` matches the rest against, and per tileset each metatile's class or [nw, ne, sw, se] (null: unknown).",
  "sand_edges": {
   "gTileset_General": {
    "0x11b": "es", "0x11d": "ws",
@@ -94,6 +94,14 @@
   "MB_PACIFIDLOG_VERTICAL_LOG_BOTTOM": "wood.log",
   "MB_PACIFIDLOG_VERTICAL_LOG_TOP": "wood.log",
   "MB_BIKE_BRIDGE_OVER_BARRIER": "metal"
+ },
+ "edges": {
+  "sand": [
+   "grass"
+  ],
+  "grass.path": [
+   "grass"
+  ]
  },
  "fill_last": [
   "water",
