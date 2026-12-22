@@ -190,7 +190,7 @@ band is one more groove; the Poké Ball is a disc on the band with the ball pain
 
 Rustboro's nine buildings are seven brick blocks (`BLOCKS` in `rustboro_building.py`, one of
 them used twice) and Devon's headquarters. The blocks are one kit in two finishes, sand with a
-flat roof behind a parapet and slate with a low pantiled roof, and a block is a row of
+flat roof behind a parapet and slate with a flat slated roof inside a low rim, and a block is a row of
 numbers: its size, its door's column and its windows. A town with similar buildings can add rows.
 Tall buildings are modelled lower and deeper than the sprite's walls suggest (the
 apartments stop at 6.6 tiles): at full height their roofs would reach the game's camera. The brick

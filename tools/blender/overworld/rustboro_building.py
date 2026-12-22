@@ -8,8 +8,8 @@ blocks are one kit in two finishes, read off the Rustboro tileset (16 px a tile)
 
   sand   (metatiles 0x220-0x243) flat roof behind a parapet, a dentil band under it, arched
          windows, and on some a square ventilation shaft at the roof's right end
-  slate  (metatiles 0x214-0x23e) low pantiled roof between raised verges, cross windows
-         under a stone hood
+  slate  (metatiles 0x214-0x23e) flat slated roof inside a low rim, cross windows under a
+         stone hood
 
 Units are tiles and the front faces -Y. The origin is the middle of the footprint's width,
 1.5 tiles north of its south edge at ground level, as for the Petalburg houses. Heights are
@@ -25,6 +25,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import kit  # noqa: E402
 
 FRONT = -1.44  # the front wall's face: just inside the footprint's south edge
+DOORWAY = (1.0, 2.0)  # width and height of the opening a door is set in
+RECESS = 0.16  # and how far its back stands behind the wall's face
 
 # width, depth and wall height; the door's column; windows as (column, height of the middle);
 # window height; whether the roof has the shaft
@@ -173,24 +175,40 @@ def slate_window(b, x, z, h, y):
 
 
 def door(b, finish, x, y):
-    """The iron door with a crossed grille, in a stone frame."""
-    b.box("steel", (x - 0.5, y - 0.11, 0), (x + 0.5, y, 2.0), 0.014)
-    b.box(finish + "_trim", (x - 0.45, y - 0.13, 0), (x + 0.45, y, 1.95), 0.012)
-    b.box("navy", (x - 0.34, y - 0.145, 0.1), (x + 0.34, y, 1.84))
-    b.box("steel", (x - 0.28, y - 0.155, 0.16), (x + 0.28, y, 1.78))
-    b.box("navy", (x - 0.23, y - 0.162, 0.21), (x + 0.23, y, 1.73))
-    cx, cz, t = 0.23, 0.76, 0.055
+    """The iron door with a crossed grille, in a stone frame, set into the wall's doorway
+    (see walls): the frame is flush with the wall and the leaf stands back from it."""
+    w, h = DOORWAY[0] / 2, DOORWAY[1]
+    back = y + RECESS
+    b.box("steel", (x - w, back - 0.03, 0), (x + w, back + 0.02, h))
+    i, top = w - 0.1, h - 0.1
+    frame = [(w, 0), (w, h), (-w, h), (-w, 0), (-i, 0), (-i, top), (i, top), (i, 0)]
+    b.shape(finish + "_trim", frame, x, y + 0.01, 0, RECESS)
+    b.box(finish + "_base", (x - i, y + 0.01, 0), (x + i, back, 0.05))
+    b.box("navy", (x - 0.36, back - 0.05, 0.05), (x + 0.36, back, 1.84))
+    b.box("steel", (x - 0.3, back - 0.06, 0.13), (x + 0.3, back, 1.78))
+    b.box("navy", (x - 0.25, back - 0.067, 0.18), (x + 0.25, back, 1.73))
+    cx, cz, t = 0.25, 0.775, 0.055
     for s in (-1, 1):
         bar = [(-s * cx - t, -cz), (-s * cx + t, -cz), (s * cx + t, cz), (s * cx - t, cz)]
-        bar = [(max(-0.23, min(0.23, u)), v) for u, v in bar]
-        b.shape(finish + "_trim", bar, x, y - 0.18, 0.97, 0.03)
-    b.shape(finish + "_trim", [(0, -0.17), (0.13, 0), (0, 0.17), (-0.13, 0)], x, y - 0.19, 0.97, 0.03)
-    b.box(finish + "_base", (x - 0.55, y - 0.22, 0), (x + 0.55, y, 0.07), 0.014)
+        bar = [(max(-0.25, min(0.25, u)), v) for u, v in bar]
+        b.shape(finish + "_trim", bar, x, back - 0.085, 0.955, 0.03)
+    b.shape(finish + "_trim", [(0, -0.17), (0.13, 0), (0, 0.17), (-0.13, 0)], x, back - 0.095, 0.955, 0.03)
 
 
-def walls(b, finish, x0, x1, y0, y1, height, openings):
-    """Brick walls with corner piers and a plinth."""
-    b.box(finish + "_wall", (x0, y0, 0), (x1, y1, height))
+def walls(b, finish, x0, x1, y0, y1, height, openings, door_x=None):
+    """Brick walls with corner piers and a plinth, and a doorway RECESS deep at door_x."""
+    outline = [(x1, 0), (x1, height), (x0, height), (x0, 0)]
+    base = finish + "_base"
+    if door_x is None:
+        b.box(base, (x0 - 0.09, y0 - 0.09, 0), (x1 + 0.09, y1 + 0.09, 0.34), 0.03, 2)
+    else:
+        left, right, top = door_x - DOORWAY[0] / 2, door_x + DOORWAY[0] / 2, DOORWAY[1]
+        outline += [(left, 0), (left, top), (right, top), (right, 0)]
+        b.box(base, (x0 - 0.086, y0 + RECESS, 0), (x1 + 0.086, y1 + 0.09, 0.336), 0.03, 2)
+        b.box(base, (x0 - 0.09, y0 - 0.09, 0), (left, y0 + RECESS + 0.1, 0.34), 0.03, 2)
+        b.box(base, (right, y0 - 0.09, 0), (x1 + 0.09, y0 + RECESS + 0.1, 0.34), 0.03, 2)
+    b.shape(finish + "_wall", outline, 0, y0, 0, RECESS)
+    b.box(finish + "_wall", (x0, y0 + RECESS, 0), (x1, y1, height))
     for face, a0, a1, plane in (
         ("south", x0, x1, y0),
         ("north", x0, x1, y1),
@@ -204,15 +222,14 @@ def walls(b, finish, x0, x1, y0, y1, height, openings):
             sx, sy = (1 if x == x1 else -1), (1 if y == y1 else -1)
             xs, ys = sorted((x + sx * 0.05, x - sx * 0.34)), sorted((y + sy * 0.05, y - sy * 0.34))
             b.box(finish + "_trim", (xs[0], ys[0], 0), (xs[1], ys[1], height), 0.025, 2)
-    b.box(finish + "_base", (x0 - 0.09, y0 - 0.09, 0), (x1 + 0.09, y1 + 0.09, 0.34), 0.03, 2)
 
 
 def parapet(b, colour, x0, x1, y0, y1, z0, z1, thick, bevel=0.03):
-    """Four walls round a flat roof."""
+    """Four walls round a flat roof. The side walls are a hair smaller, so no faces coincide."""
     b.box(colour, (x0, y0, z0), (x1, y0 + thick, z1), bevel, 2)
     b.box(colour, (x0, y1 - thick, z0), (x1, y1, z1), bevel, 2)
-    b.box(colour, (x0, y0 + thick / 2, z0), (x0 + thick, y1 - thick / 2, z1), bevel, 2)
-    b.box(colour, (x1 - thick, y0 + thick / 2, z0), (x1, y1 - thick / 2, z1), bevel, 2)
+    b.box(colour, (x0 + 0.004, y0 + thick / 2, z0), (x0 + thick, y1 - thick / 2, z1 - 0.004), bevel, 2)
+    b.box(colour, (x1 - thick, y0 + thick / 2, z0), (x1 - 0.004, y1 - thick / 2, z1 - 0.004), bevel, 2)
 
 
 def sand_roof(b, x0, x1, y0, y1, height, shaft):
@@ -259,50 +276,29 @@ def sand_roof(b, x0, x1, y0, y1, height, shaft):
 
 
 def slate_roof(b, x0, x1, y0, y1, height):
-    """A low gable with its ridge near the back, so that the camera sees one broad slope."""
-    x0, x1, y0, y1 = x0 - 0.1, x1 + 0.1, y0 - 0.16, y1 + 0.12
-    ridge_y, rise = y1 - 0.75, 0.62
-    eave = height + 0.12
-    b.box("navy", (x0 + 0.05, y0 + 0.09, height - 0.06), (x1 - 0.05, y1 - 0.07, height + 0.02))
-
-    def section(colour, xa, xb, lift, grow=0.0):
-        line = [(y0 - grow, eave + lift), (ridge_y, eave + rise + lift), (y1 + grow, eave + lift)]
-        outline = [(y0 - grow, height), (y1 + grow, height), *reversed(line)]
-        ob = kit.extrude("roof", outline, xb - xa, loc=((xa + xb) / 2, 0, 0), mat=b.mat(colour), bevel=0.02, segments=2)
-        ob.rotation_euler.z = math.pi / 2
-        b.parts.append(ob)
-
-    section("slate_roof", x0 + 0.08, x1 - 0.08, 0)
-    for xa, xb in ((x0, x0 + 0.24), (x1 - 0.24, x1)):
-        section("white", xa, xb, 0.11, 0.02)
-    # slate marks: short dashes in staggered courses down both slopes
-    quads = []
-    for ya, yb, step in ((y0, ridge_y, 1), (y1, ridge_y, -1)):
-        run = abs(yb - ya)
-        rows = max(1, round((run - 0.5) / 0.26))
-        for row in range(rows):
-            d = 0.36 + (row + 0.5) * (run - 0.52) / rows
-            cols = round((x1 - x0 - 0.7) / 0.5)
-            for col in range(cols):
-                x = x0 + 0.35 + (col + (0.3 if row % 2 else 0.7)) * (x1 - x0 - 0.7) / cols
-                pts = [(x - 0.13, d - 0.05), (x + 0.13, d - 0.05), (x + 0.13, d + 0.05), (x - 0.13, d + 0.05)]
-                if step < 0:
-                    pts.reverse()
-                quads.append([(u, ya + step * v, eave + rise * v / run + 0.008) for u, v in pts])
-    b.quads("slate_line", quads)
-    # round pantile ends along the eave, and the ridge tiles
-    n = round((x1 - x0 - 0.5) / 0.5)
+    """A flat slated roof inside a low white rim, over a row of tile ends front and back."""
+    x0, x1, y0, y1 = x0 - 0.1, x1 + 0.1, y0 - 0.1, y1 + 0.1
+    b.box("navy", (x0 + 0.04, y0 + 0.04, height - 0.06), (x1 - 0.04, y1 - 0.04, height + 0.02))
+    b.box("slate_base", (x0, y0, height), (x1, y1, height + 0.26), 0.015)
+    n = round((x1 - x0 - 0.3) / 0.5)
     for i in range(n):
-        x = x0 + 0.25 + (i + 0.5) * (x1 - x0 - 0.5) / n
-        slope = math.atan2(rise, ridge_y - y0)
-        tile = kit.cylinder("tile", 0.15, 0.42, (x, y0 + 0.17, eave + 0.05), b.mat("slate_trim"), 10, axis="Y")
-        tile.rotation_euler.x = slope
-        b.parts.append(tile)
-        cap = kit.cylinder(
-            "cap", 0.13, (x1 - x0 - 0.5) / n - 0.03, (x, ridge_y, eave + rise + 0.02), b.mat("slate_trim"), 10, axis="X"
-        )
-        b.parts.append(cap)
-    b.box("slate_base", (x0 + 0.02, y0 + 0.03, height), (x1 - 0.02, y0 + 0.1, eave + 0.02))
+        x = x0 + 0.15 + (i + 0.5) * (x1 - x0 - 0.3) / n
+        for ya, yb in ((y0 - 0.05, y0 + 0.05), (y1 - 0.05, y1 + 0.05)):
+            b.box("slate_trim", (x - 0.14, ya, height + 0.03), (x + 0.14, yb, height + 0.24), 0.025)
+    deck = height + 0.28
+    b.box("slate_roof", (x0 + 0.1, y0 + 0.1, height + 0.2), (x1 - 0.1, y1 - 0.1, deck))
+    parapet(b, "white", x0 - 0.02, x1 + 0.02, y0 - 0.06, y1 + 0.06, height + 0.24, height + 0.42, 0.24)
+    # short dashes in staggered courses
+    ix0, ix1, iy0, iy1 = x0 + 0.34, x1 - 0.34, y0 + 0.3, y1 - 0.3
+    rows, cols = round((iy1 - iy0) / 0.3), round((ix1 - ix0) / 0.5)
+    quads = []
+    for row in range(rows):
+        y = iy0 + (row + 0.5) * (iy1 - iy0) / rows
+        for col in range(cols):
+            x = ix0 + (col + (0.3 if row % 2 else 0.7)) * (ix1 - ix0) / cols
+            corners = ((-0.13, -0.05), (0.13, -0.05), (0.13, 0.05), (-0.13, 0.05))
+            quads.append([(x + u, y + v, deck + 0.006) for u, v in corners])
+    b.quads("slate_line", quads)
 
 
 def block(b, finish, width, depth, height, door_column, windows, window_height, shaft):
@@ -315,12 +311,13 @@ def block(b, finish, width, depth, height, door_column, windows, window_height, 
     ]
     if door_column is not None:
         openings.append((column[door_column] - 0.52, 0, column[door_column] + 0.52, 2.02))
-    walls(b, finish, x0, x1, y0, y1, height, openings)
+    door_x = None if door_column is None else column[door_column]
+    walls(b, finish, x0, x1, y0, y1, height, openings, door_x)
     window = {"sand": sand_window, "slate": slate_window}[finish]
     for c, z in windows:
         window(b, column[c], z, window_height, y0)
     if door_column is not None:
-        door(b, finish, column[door_column], y0)
+        door(b, finish, door_x, y0)
     if finish == "sand":
         sand_roof(b, x0, x1, y0, y1, height, shaft)
     else:
@@ -377,7 +374,17 @@ def devon():
 
     # -- the hall
     x1, y0, y1, height = 1.86, FRONT + 0.1, FRONT + 5.8, 5.7
-    b.box("gold", (-x1, y0, 0), (x1, y1, height))
+    # the pair of open archways is cut into the front wall
+    front = [(x1, 0), (x1, height), (-x1, height), (-x1, 0)]
+    for x in (-0.5, 0.5):
+        opening = [(x + u, v) for u, v in arch(0.92, 1.94)]
+        front += [opening[0], *reversed(opening[2:]), opening[1]]
+        inner = arch(0.76, 1.86)
+        rim = [*opening[1:], opening[0], *[(x + u, v) for u, v in (inner[0], *reversed(inner[2:]), inner[1])]]
+        b.shape("sand_trim", rim, 0, y0 + 0.01, 0, RECESS)
+    b.shape("gold", front, 0, y0, 0, RECESS)
+    b.box("gold", (-x1, y0 + RECESS, 0), (x1, y1, height))
+    b.box("navy", (-0.97, y0 + RECESS - 0.02, 0), (0.97, y0 + RECESS + 0.05, 1.96))
     for s in (-1, 1):
         b.bricks("sand_brick", y0 + 0.2, y0 + 0.9, 0.5, height - 0.3, "east" if s > 0 else "west", s * x1)
         b.box(
@@ -388,15 +395,10 @@ def devon():
             2,
         )
         b.box("sand_base", (min(s * 1.94, s * 0.98), y0 - 0.17, 0), (max(s * 1.94, s * 0.98), y0 + 0.3, 0.42), 0.03, 2)
-        # the pair of open archways
-        b.shape("white", arch(0.94, 1.94), s * 0.5, y0 - 0.06, 0, 0.08)
-        b.shape("steel", arch(0.84, 1.86), s * 0.5, y0 - 0.075, 0, 0.08)
-        b.shape("navy", arch(0.74, 1.78), s * 0.5, y0 - 0.09, 0, 0.08)
     b.bricks("gold_brick", -1.4, 1.4, 0.5, 2.0, "south", y0, [(-1.0, 0, 1.0, 1.98)])
     b.box("bronze", (-1.5, y0 - 0.09, 2.12), (1.5, y0, 2.3), 0.015)
     for x in (-1, 0, 1):
         b.box("steel", (x - 0.12, y0 - 0.14, 2.0), (x + 0.12, y0, 2.14), 0.02)
-    b.box("sand_trim", (-0.09, y0 - 0.12, 0), (0.09, y0, 1.1), 0.02)
     for z in (2.42, 4.02):
         cornice(b, -x1, x1, y0, y1, z)
         b.box("sand_base", (-1.52, y0 - 0.05, z + 0.12), (1.52, y0, z + 0.3), 0.015)
