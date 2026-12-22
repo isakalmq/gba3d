@@ -5,14 +5,14 @@
   "grass.short": {"lawn": 1, "colour": [0.60, 0.77, 0.66]},
   "grass.path": {
    "lawn": 0.608, "colour": [0.689, 0.827, 0.756],
-   "edges": {"grass": {"rim": [0.72, 0.86, 0.80]}}
+   "edges": {"grass": {"rim": [0.85, 0.93, 0.90]}}
   },
   "grass.tall": {"lawn": 1, "colour": [0.64, 0.785, 0.705]},
   "grass.long": {"lawn": 1, "colour": [0.53, 0.69, 0.54]},
   "grass.ash": {"colour": [0.72, 0.71, 0.66]},
   "sand": {
    "sand": 1, "colour": [0.845, 0.815, 0.66],
-   "edges": {"*": {"rim": [0.93, 0.85, 0.74], "band": [0.98, 0.95, 0.90]}}
+   "edges": {"*": {"rim": [0.965, 0.92, 0.86], "band": [0.99, 0.975, 0.95]}}
   },
   "sand.deep": {"colour": [0.835, 0.80, 0.64]},
   "rock": {"stone": true, "colour": [0.86, 0.735, 0.60]},
