@@ -637,13 +637,17 @@ private:
                     return corners_.at(x + i, y + j).bare && !node.submerged && node.height <= water;
                 };
                 float du = i ? 1 - u : u, dv = j ? 1 - v : v, wu = 1 - du, wv = 1 - dv;
-                auto ease = [&](float& weight, float along, float across) {
+                // Only a wall right behind the edge rises: elsewhere the tile's open middle would
+                // surface. Nothing rises on the tile's own edges, which its neighbours share.
+                auto ease = [&](float& weight, float along, float across, bool wall) {
                     float line = 1 - smoothstep(0, 1, along);
-                    raised += ledge * 4 * along * (1 - along) * smoothstep(0, behind, across) * (1 - across);
+                    if (wall) raised += ledge * 4 * along * (1 - along) * smoothstep(0, behind, across) * (1 - across);
                     weight = 0.1f * line / (1.1f - line);
                 };
-                if (beach(x + 1 - i, y + j)) ease(wu, du, dv);
-                if (beach(x + i, y + 1 - j)) ease(wv, dv, du);
+                if (beach(x + 1 - i, y + j))
+                    ease(wu, du, dv, corner(x, y + 1 - j) > water && corner(x + 1, y + 1 - j) > water);
+                if (beach(x + i, y + 1 - j))
+                    ease(wv, dv, du, corner(x + 1 - i, y) > water && corner(x + 1 - i, y + 1) > water);
                 wet += wu * wv;
             }
         raised *= 1 - smoothstep(water, water + GroundTolerance, s.pos.y);
