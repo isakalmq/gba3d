@@ -325,6 +325,35 @@ the 3D view gives that the ground around it, the town's grass, with the trees on
 map viewer's **Ground class** layer shows them (faint: filled in), and hovering a tile
 lists its four quarters'.
 
+### Ground outlines
+
+A class per quarter tile can't say that a path stops two pixels inside its tile, or how its
+corner is rounded. So where the artwork of a tile shows two grounds meeting, the export also
+writes an *outline* (`tools/heights/edges.py`): a class for each of the tile's 16x16 pixels
+(`ground_outlines`, each different one once, and each map's `outline_rows`).
+`Heights::outline_at` finds a tile's.
+
+`edges` in `grounds_bpee.json` says which classes have outlines, and against what: the metatiles
+of `sand` and `grass.path` can show `grass`. The outer ground is found by its colour (its
+`examples`' commonest pixel), joined to the tile's side in a patch of at least four pixels. The
+rim the game draws belongs to the inner ground.
+
+The artwork also says what lies past the tile's side: a sign beside the edge of a path stands on
+the lawn the path ends in, so the export fills its ground with lawn (`edges.outer_sides`,
+`grounds.beside_edges`). The map viewer has no tile graphics to tell it, and fills such a tile from the quarters alone.
+
+To give another pair of grounds the game's shape:
+
+1. Add the pair to `edges` in `grounds_bpee.json`, and an example of the outer ground if it has
+   none, and rerun `export.py`.
+2. Give the inner ground's look an `edges` entry in `native/data/ground_looks.json`, by the other
+   class, its family or `*`, with the colours of its rim. Without one the two still blend. With
+   one but no outlines, the line follows the quarter tiles, its corners slightly rounded.
+
+The 3D view draws the line in the terrain's shader, so it needs no code per pair.
+
+### Terrain in the 3D view
+
 **In the 3D view.** `WorldView3D` uses the solved heights when the current map has them
 (and its size matches the buffer's): a tile's ground stands half a unit per half-step,
 so a cliff is one tile tall. People and the camera follow the ground, blended between

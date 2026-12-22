@@ -15,6 +15,7 @@
 #include <vector>
 
 #include "game.hpp"
+#include "ground_edges.hpp"
 #include "map_grid.hpp"
 #include "shoreline.hpp"
 #include "terrain.hpp"
@@ -105,6 +106,14 @@ struct WorldPlan {
     /// The same for the water, where water quarters take the land's ground around them: the
     /// water draws it where a gentle coast reaches over it (Shoreline). Only with water.
     std::vector<uint8_t> shore_rgb, shore_coverage;
+    /// The ground class of each of those quarters (-1: none), on land and as the water draws it.
+    std::vector<int> ground_cells, shore_cells;
+    /// The lines between grounds that end crisply (ground_edges.hpp), on the terrain and on
+    /// the shore's ground, and the palette they are drawn with: a texel per ground class, its
+    /// colour then its look (RGBA: meadow, sand), and per line its rim then its band.
+    GroundEdges ground_edges, shore_edges;
+    int palette_width = 0;
+    std::vector<uint8_t> ground_palette;   // RGBA, four rows of palette_width
     GroundShade shade;
     bool shaded = false;
 

@@ -1,0 +1,86 @@
+// The lines between grounds (ground_edges.hpp), on hand-made ground.
+#include <vector>
+
+#include "doctest/doctest.h"
+#include "ground_edges.hpp"
+
+using emerald::GroundEdge;
+using emerald::GroundLook;
+using emerald::GroundOutline;
+using gba3d::GroundEdges;
+
+namespace {
+
+constexpr int Grass = 0, Sand = 1, Stone = 2;
+
+/// Sand ends in a line against grass; the other grounds blend.
+std::vector<GroundLook> looks() {
+    std::vector<GroundLook> l(3);
+    l[Sand].edges[Grass] = {{0.5f, 0.5f, 0.5f}, {1, 1, 1}};
+    return l;
+}
+
+/// 2 x 1 tiles, each all of one class.
+std::vector<int> two_tiles(int left, int right) { return {left, left, right, right, left, left, right, right}; }
+
+struct Texel {
+    int over, other, share, line;
+};
+Texel at(const GroundEdges& e, int x, int y) {
+    const uint8_t* t = &e.texels[4 * (static_cast<size_t>(y) * e.width + x)];
+    return {t[0], t[1], t[2], t[3]};
+}
+
+const GroundOutline* no_outline(int, int) { return nullptr; }
+
+}  // namespace
+
+TEST_CASE("the line between two grounds runs where their quarters meet when there is no outline") {
+    auto e = gba3d::ground_edges(2, 1, two_tiles(Grass, Sand), {0, 0}, no_outline, looks());
+    REQUIRE(e.width == 2 * GroundEdges::Samples);
+    // either side of the tiles' border, the same two grounds, sand first: it has the line
+    Texel left = at(e, 7, 4), right = at(e, 8, 4);
+    for (const Texel& t : {left, right}) {
+        CHECK(t.over == Sand);
+        CHECK(t.other == Grass);
+        CHECK(t.line == 1);
+    }
+    CHECK(left.share < 127);
+    CHECK(left.share + right.share == doctest::Approx(255).epsilon(0.01));
+    // half a tile away the ground is left to the blend, between them it is one ground's own
+    CHECK(at(e, 0, 4).line == GroundEdges::Blended);
+    CHECK(at(e, 12, 4).line == GroundEdges::Blended);
+    CHECK(at(e, 11, 4).line == GroundEdges::Plain);
+    CHECK(at(e, 11, 4).over == Sand);
+}
+
+TEST_CASE("a tile's outline moves the line to where the artwork has it") {
+    GroundOutline o;
+    for (int i = 0; i < 256; i++) o.classes[static_cast<size_t>(i)] = i % 16 < 4 ? Grass : Sand;
+    auto e = gba3d::ground_edges(
+        2, 1, two_tiles(Grass, Sand), {0, 0}, [&](int x, int) { return x == 1 ? &o : nullptr; }, looks());
+    // four pixels, two texels, into the sand's tile
+    CHECK(at(e, 9, 4).share < 127);
+    CHECK(at(e, 10, 4).share > 127);
+    CHECK(at(e, 9, 4).share + at(e, 10, 4).share == doctest::Approx(255).epsilon(0.01));
+}
+
+TEST_CASE("grounds without a line between them, or on other levels, keep the blend") {
+    auto stone = gba3d::ground_edges(2, 1, two_tiles(Stone, Sand), {0, 0}, no_outline, looks());
+    for (int x = 0; x < stone.width; x++) CHECK(at(stone, x, 4).line == GroundEdges::Blended);
+    auto step = gba3d::ground_edges(2, 1, two_tiles(Grass, Sand), {1, 0}, no_outline, looks());
+    for (int x = 0; x < step.width; x++) CHECK(at(step, x, 4).line == GroundEdges::Blended);
+}
+
+TEST_CASE("the palette holds each ground's colour and look, and each line's rim") {
+    auto l = looks();
+    l[Sand].sand = 1;
+    int width = 0;
+    auto p = gba3d::ground_palette(l, [](int c) { return emerald::Colour{c == Sand ? 1.f : 0.f, 0, 0}; }, width);
+    REQUIRE(width == 3);
+    REQUIRE(p.size() == 4 * 4 * 3);
+    CHECK(p[4 * Sand] == 255);
+    CHECK(p[4 * Grass] == 0);
+    CHECK(p[4 * (3 + Sand) + 1] == 255);   // row 1: the look's sand
+    CHECK(p[4 * 6] == 128);                // row 2: line 0's rim
+}
