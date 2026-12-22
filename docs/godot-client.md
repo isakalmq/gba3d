@@ -477,9 +477,10 @@ still sits below the surface. Movement and encounters come from the game.
 
 A model's materials named `water_pool` and `water_flow` (Rustboro's fountain) are drawn with
 `assets/terrain/pool.gdshader` and `flow.gdshader` instead of the paint shader
-(`WaterSurfaces` in `world_lighting.cpp`). They keep to the ponds' and sea's look: smooth
-colour, a few pale lines and star glints. The pool's rings run out from a collar of foam where the
-water lands; the flow is a few plump streams with white strokes moving along the UVs, whose v is
+(`WaterSurfaces` in `world_lighting.cpp`). They keep to the ponds' and sea's look, smooth
+colour with a few pale lines and star glints, in the teal the game gives its fountain. The pool's
+rings run out from the foam where the streams land; the flow is a few streams, as wide as the
+model's second UV set says (a full jet, or trickles over the bowl's lip), with white strokes moving along the UVs, whose v is
 the time a drop takes to get there, so they speed up as they fall.
 
 ### Reflections

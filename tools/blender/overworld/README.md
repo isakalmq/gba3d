@@ -143,7 +143,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | rustboro_house, _house_wide, _school, _flats | 3,536–5,726 | 2 | a palette of plain colours |
 | rustboro_cottage, _tower, _apartments | 2,750–6,026 | 2 | a palette of plain colours |
 | devon | 8,684 | 1 | a palette of plain colours |
-| rustboro_fountain | 6,264 | 3 | a palette of plain colours |
+| rustboro_fountain | 6,228 | 3 | a palette of plain colours |
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
