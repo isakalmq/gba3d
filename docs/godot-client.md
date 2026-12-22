@@ -652,7 +652,7 @@ Arguments after `--`:
 Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
 Select, A/S are L/R, all passed straight to the game. Space advances text, 0–9 answers a menu, Tab toggles 4× speed
 (silent while it lasts), M mutes the sound,
-F3 switches 2D/3D, F2 shows or hides the 3D view's minimap, F4 switches between the portrait and landscape layouts, F1 shows
+F3 switches 2D/3D, F7 changes the 3D view's sharpness (in a browser on a dense screen), F2 shows or hides the 3D view's minimap, F4 switches between the portrait and landscape layouts, F1 shows
 the debug overlays, and the mouse wheel zooms the 3D camera. Press **F11** to fill the desktop screen with gameplay
 and hide the separate GBA panel. Menus and battles still appear over the game. Press F11 again to
 restore the previous layout. On the web the game fills the canvas.
@@ -678,7 +678,8 @@ The bindings are tables in `button_input.cpp`:
 The buttons are the GBA's, so nothing in it is a particular game's.
 
 `TouchControls` draws a D-pad, A, B, L, R, Start and Select, and a 2D/3D button (there is no
-F3 on a phone). It shows by itself when Godot finds a touch screen (or at the first touch, or
+F3 on a phone). On a dense screen a second small button, beside it, shows and changes the 3D
+view's sharpness (F7; `docs/web.md`, "Phones and tablets"). It shows by itself when Godot finds a touch screen (or at the first touch, or
 with `--touch`). It takes several fingers at once (walk and hold B to run); a finger on the
 D-pad steers by angle, with the diagonals in the 30° between two directions, and a finger on
 a button can slide to another one. With touch on, the layout follows the screen's shape: held

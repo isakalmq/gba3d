@@ -66,6 +66,10 @@ public:
     void set_portrait(bool portrait);
     /// Switch between the 2D view and the 3D layer.
     void set_view(bool use3d);
+    /// The 3D view's pixels per UI pixel (view_sharpness.hpp).
+    void set_sharpness(float sharpness);
+    /// Go on to the next sharpness this screen has, and keep it for the next start.
+    void cycle_sharpness();
     /// Show or hide the debug overlays (GameSession::debug_overlays and the HUD).
     void set_debug(bool debug);
 
@@ -83,6 +87,8 @@ private:
     /// Lay the touch controls out (and the game around them) for the window's shape.
     void layout_touch();
     void toggle_fullscreen_gameplay();
+    /// The screen's pixels per UI pixel: the sharpest the 3D view can get.
+    float full_sharpness() const;
 
     GameSession* session_ = nullptr;
     godot::BoxContainer* root_ = nullptr;
@@ -103,6 +109,7 @@ private:
     bool gameplay() const { return fullscreen_gameplay_ || windowed_gameplay_; }
     bool use3d_ = false, portrait_ = false, hide_minimap_ = false;
     float zoom_ = 1.f;
+    float sharpness_ = 1.f;
     std::string player_model_;
     bool generated_characters_ = false;
 

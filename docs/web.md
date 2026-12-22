@@ -67,7 +67,10 @@ On a touch screen the client shows the GBA's buttons on screen and lays itself o
 screen's shape (`TouchControls`, see `docs/godot-client.md`, "Input"). Gamepads work through
 the browser's Gamepad API. The canvas is in device pixels, so on the web the window's content
 scale is the screen's devicePixelRatio: the UI is laid out in CSS pixels (the launcher's
-text would be unreadable otherwise), and the 3D view renders at that resolution too. The
+text would be unreadable otherwise). The 3D view has its own resolution
+(`Gba3dMain::set_sharpness`): twice the CSS one at most to start with, because the screen's
+own can be nine times the pixels. The button beside 2D/3D (F7 on a keyboard) goes round 1x,
+2x and the screen's own, and the choice is kept in `user://view_sharpness`. The
 page must be served over HTTPS (or localhost) for a phone to run it.
 
 A phone has no developer tools, so PR previews (the "Web preview" preset) put the console on
