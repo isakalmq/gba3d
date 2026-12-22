@@ -86,6 +86,7 @@ class TerrainCorners {
     struct Node {
         float height, slope = 0;
         bool submerged = false;
+        bool bare = false;  // submerged, and no artwork around it draws water: only bare stone
     };
     size_t stride_;
     std::vector<Node> nodes_;
@@ -137,6 +138,11 @@ public:
             for (int x = 0; x <= in.width; ++x) {
                 auto& node = nodes_.emplace_back();
                 node.height = terrain_corner(in, x, y, node.submerged);
+                node.bare = node.submerged;
+                for (int i : {0, 1, 2, 3}) {
+                    const auto& t = in.at(x - i % 2, y - i / 2);
+                    node.bare &= t.surface != TerrainTile::Surface::Bank || t.meets != TerrainTile::Foot::Water;
+                }
             }
         extend_crests(in);
         for (int y = 1; y < in.height; ++y)
