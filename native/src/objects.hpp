@@ -87,7 +87,7 @@ struct ObjectInstance {
     enum Edge { East = 1, North = 2, West = 4, South = 8 };
     unsigned connections = 0;
 
-    std::string piece;   // its part of a patch put together from tiles ("nw" of a puddle): Pattern::piece
+    std::string piece{};   // its part of a patch put together from tiles ("nw" of a puddle): Pattern::piece
 
     bool covers(int tx, int ty) const { return tx >= x && ty >= y && tx < x + width && ty < y + height; }
     bool operator==(const ObjectInstance&) const = default;
