@@ -12,6 +12,7 @@
 #include "game_data.hpp"
 #include "nlohmann/json.hpp"
 #include "ledges.hpp"
+#include "map_features.hpp"
 #include "objects.hpp"
 #include "tiles.hpp"
 #include "rom.hpp"
@@ -246,10 +247,13 @@ TEST_SUITE("data") {
             R"({"metatiles": {"primary": 512, "total": 1024}, "behaviors": {"MB_TALL_GRASS": "lava"}})", d));
         CHECK_THROWS(
             Tiles::parse(R"({"metatiles": {"primary": 512, "total": 1024}, "behaviors": {"MB_NO_SUCH": "door"}})", d));
-        // every encounter behavior with grass in its name, the old guess, is tall grass
+        CHECK(features::grass_kind(d, d.behavior("MB_LONG_GRASS")) == FeatureKind::LongGrass);
+        CHECK(features::grass_kind(d, d.behavior("MB_ASHGRASS")) == FeatureKind::AshGrass);
+        CHECK_FALSE(features::grass_kind(d, d.behavior("MB_SHORT_GRASS")));
+        // every encounter behavior with grass in its name is some kind of tall grass
         for (int b : d.encounter)
             if (!d.surfable.contains(b) && d.mb_names.at(b).find("GRASS") != std::string::npos)
-                CHECK(t.of_behavior(b) == TileClass::TallGrass);
+                CHECK(features::grass_kind(d, b));
     }
 
     TEST_CASE("the object tables parse, and every type they map to is in the catalogue") {

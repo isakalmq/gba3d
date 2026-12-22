@@ -3,13 +3,13 @@
 importer="scene"
 importer_version=1
 type="PackedScene"
-uid="uid://bkabqufqnkqmm"
-path="res://.godot/imported/plant_bush.glb-ed98c2256e673afacaa4b1bf90b22f31.scn"
+uid="uid://j37a4umxhx1o"
+path="res://.godot/imported/tall_grass.glb-8dcf366d3afe1b4ce627d6cd085aec13.scn"
 
 [deps]
 
-source_file="res://assets/kenney_nature/plant_bush.glb"
-dest_files=["res://.godot/imported/plant_bush.glb-ed98c2256e673afacaa4b1bf90b22f31.scn"]
+source_file="res://assets/overworld/tall_grass.glb"
+dest_files=["res://.godot/imported/tall_grass.glb-8dcf366d3afe1b4ce627d6cd085aec13.scn"]
 
 [params]
 
@@ -40,6 +40,6 @@ materials/extract=0
 materials/extract_format=0
 materials/extract_path=""
 _subresources={}
-gltf/naming_version=1
+gltf/naming_version=2
 gltf/embedded_image_handling=1
-gltf/texture_map_mode=0
+gltf/texture_map_mode=1

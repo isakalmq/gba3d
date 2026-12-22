@@ -211,7 +211,7 @@ any differs from the committed file; CI runs it.
 - The client's bindings: [godot-cpp](https://github.com/godotengine/godot-cpp), MIT, fetched
   at build time.
 
-- 3D grass models (tall grass, bushes, tufts): the
+- The small tufts on plain grass: the
   [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) by Kenney, CC0
   (`godot/assets/kenney_nature/License.txt`).
 - Animated characters (the player and NPCs): the
@@ -232,9 +232,8 @@ any differs from the committed file; CI runs it.
   generated with OpenAI's image API (the prompt for each beside it), the rest are drawn by
   the scripts.
 - Ledges: modelled for this project after the GBA original, built from code by
-  `tools/blender/overworld/ledges.py` (`godot/assets/overworld/`); the rock texture
-  (`tools/blender/interior/textures/rock_cliff.jpg`) was generated with OpenAI's image API
-  like the furniture's.
+  `tools/blender/overworld/ledges.py` (`godot/assets/overworld/`), which also paints the
+  rock texture.
 - Bike: modelled for this project, built from code by `tools/blender/overworld/bike.py`
   (`godot/assets/overworld/`).
 - Fly bird: modelled for this project after the GBA's bird, built from code by

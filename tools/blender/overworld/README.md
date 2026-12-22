@@ -19,6 +19,8 @@ iron_fence.py Rustboro’s wrought iron railing and Lilycove’s blue one, the s
 log_fence.py  Mauville’s fence of short logs, the same six    -> godot/assets/overworld/log_fence.glb
 sign.py       the metal signboard (metatile 0x003)           -> godot/assets/overworld/sign.glb
 wood_sign.py  the wooden board of the trainer tips (0x01b)   -> godot/assets/overworld/wood_sign.glb
+tall_grass.py  tall grass, long grass and grass under ash, a tile's worth each
+                                                             -> godot/assets/overworld/tall_grass.glb
 ground_patches.py  puddles and beds of soft soil, nine tiles each
                                                              -> godot/assets/overworld/puddle.glb, soil_bed.glb
 sea_rock.py   the grey rock in the sea, a 2x2 block (0x150 0x151 / 0x158 0x159 and its variants)
@@ -166,7 +168,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
-| ledges | about 7,400 for the six pieces (390 KiB) | 4 | the 512 px rock texture, its derived normal map and a 4x64 px shadow gradient |
+| ledges | about 9,200 for the six pieces (260 KiB) | 3 | the 512x256 px rock texture and a 4x64 px shadow gradient |
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | lamppost | 2,612, 58 KiB | 2 | none |
 | bridge | 7,680 across 32 plank tiles (16 without posts) and 12 ripple tiles (planks 40, planks_ns 312, planks_low_ns 240, ripples_ns 152), 314 KiB | 7 | none |
@@ -238,7 +240,7 @@ one's corners up close, or every piece side by side.
 Each piece is the same cross-section (`PROFILE` in `ledges.py`) swept along the tile's
 ridge line, so the pieces join into a ledge of any length and shape. They are modelled
 dropping south and turned by WorldView3D. The cross-section is the edge of a step down, as the
-GBA draws a ledge (a band of rock with the grass right up to its top), in four parts, each
+GBA draws a ledge (a band of rock with the grass right up to its top), in three parts, each
 with its own material:
 
 - the high ground: grass, WorldView3D's ground colour, level from the lip back a little and
@@ -247,26 +249,33 @@ with its own material:
   ground and runs into it without a line: from the game's camera the lip looks like the edge
   of higher ground. The slope reaches into the tile behind the ledge, but not to its centre,
   where a person stands;
-- the rock's thin top (lighter) along the lip, and its steep face (darker), both from
-  `rock_cliff.jpg`, a generated tileable texture in `../interior/textures/` (its prompt is
-  beside it), tinted towards the GBA's mauve. Its bumps are rounded boulders;
-- the shadow on the ground at the foot of the face: black, fading out through its alpha.
+- the rock: a straight, sloping face about half a tile wide, as wide as the GBA's, that lies in the
+  grass rather than on it: the grass hangs over its lip and grows into its foot in uneven waves
+  (`lumps`). Its rocks stand side by side, each running the whole way from the lip to the foot as
+  in the sprites, and are mostly paint, with hardly any relief. `ROCKS` lists a tile's three,
+  uneven on purpose: evenly spaced ones look like a rope. `boulder` says which rock a point is
+  on, for the mesh and for the texture the script paints (`rock_texture`), which is darkest
+  in the thin shade under the hanging grass. The face is straight with a hint of a bulge:
+  curved in it looks like a ditch, and rounded off at the top like a tube. `ROCK_SHADES` are the sprite's mauve browns, set to come out close to the
+  sprite under the game's light;
+- the soft shadow on the ground at the foot of the face: black, fading out through its alpha.
   It is alpha blended, so it darkens whatever ground it lies on, and where two pieces'
   shadows overlap around a corner they darken together instead of fighting over which is
   in front.
 
-The rock's bumps (`lumps`) repeat every third of a tile and the texture every tile. Each
-piece holds whole repeats of both, stretched a little to fit (the inner corner's short
+The rocks repeat every tile, in the mesh and in the texture. Each
+piece holds whole repeats, stretched a little to fit (the inner corner's short
 bend most), so they carry on from piece to piece. The rock's normals are worked out with
-the ridge carried on past each port, so two pieces shade alike where they meet. Where a
+the ridge carried on past each port, so two pieces shade alike where they meet, and lean
+towards the sky, so a ledge isn't much darker for the way it faces. Where a
 piece's ridge leaves the tile it gets a cross-section face, which hides inside the
 neighbour's ridge. The corners bend with a quarter-tile radius; where offsets inside a bend
 would fold over themselves (the shadow inside an inner corner, the high ground inside an
 outer one) they stop at a mitre instead. At the ends of a ledge (`ramp`) the step comes
-down into the ground over half a tile: the rock's height, its reach towards the drop and
-its shadow shrink together, to a point near the tile's edge.
+down into the ground over a third of a tile: the rock's height, its reach towards the drop and
+its shadow shrink together, rounded off near the tile's edge.
 
-The face is `HEIGHT` (0.55) tall; WorldView3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
+The face is `HEIGHT` (0.5) tall, half a step of the terrain, whose cliffs rise a tile a row; WorldView3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
 clears it. `godot/assets/overworld/ledges.glb.import` turns off Godot's automatic LODs for
 it: simplifying the thin shadow strip punches holes in it.
 

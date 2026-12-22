@@ -47,7 +47,7 @@ Color MapView2D::tile_color(const MapGrid& grid, int x, int y, const Data& d) {
     }
     if (grid.collision(bx, by) != 0) return cls == TileClass::Ledge || cls == TileClass::LedgeCorner ? Ledge : Wall;
     if (d.surfable.contains(beh)) return Water;
-    if (features::is_grass(d, beh)) return Grass;
+    if (features::grass_kind(d, beh)) return Grass;
     float e = grid.elevation(bx, by) * 0.025f;
     return Color(0.13f + e, 0.14f + e, 0.17f + e);
 }

@@ -56,7 +56,7 @@ godot/           the Godot project
                        characters (tools/blender/characters/)
   assets/terrain/      the terrain and water shaders
   assets/lighting/     the shared lighting shader includes
-  assets/kenney_nature/  Kenney Nature Kit models (CC0): tall grass and grass tufts
+  assets/kenney_nature/  Kenney Nature Kit models (CC0): the small tufts on plain grass
   assets/quaternius_characters/  Quaternius animated characters (CC0): player and NPCs
   assets/littleroot/   Littleroot's house and Professor Birch's lab (tools/blender/littleroot_house.py,
                        tools/blender/overworld/birch_lab.py)
@@ -340,7 +340,7 @@ towns is forest, so trees are found there too and the town sits in a forest rath
 Tall grass and ledges come from tile behaviors instead (`features::find`).
 
 The models are our own, of the General tileset's sprites (`assets/overworld/`,
-`assets/nature/`, built from code by `tools/blender/`); grass uses models from the
+`assets/nature/`, built from code by `tools/blender/`); the small tufts on plain grass are from the
 [Kenney Nature Kit](https://kenney.nl/assets/nature-kit) (CC0, `assets/kenney_nature/`):
 
 | Object or feature | Model |
@@ -349,7 +349,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | flower bed | `overworld/flowers`, one clump per tile, any turn |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
 | puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles |
-| tall grass | `kenney_nature/grass_large`, `kenney_nature/plant_bush` |
+| tall grass, long grass, ash-covered grass | `overworld/tall_grass` (meshes `long`, and `tuft_0` and `ash_0` to `_3`, picked and turned per tile), one per tile |
 | plain grass | occasional `kenney_nature/grass` tufts |
 | planter, hedge, fence | `overworld/planter`, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
 | lamp post, Gym sign | `overworld/lamppost`, `overworld/gym_sign` |
@@ -379,12 +379,13 @@ ledge one tile long, an outer or an inner corner), read from which neighbours it
 `WorldView3D` places one piece of a kit per ledge tile (`assets/overworld/ledges.glb`, one mesh
 per shape, batched like the props) and turns it to the drop. The pieces are one
 cross-section swept along the ridge line, shaped as the edge of a step down, the way the
-GBA draws a ledge: the grass of the high side runs level to a rock lip, a steep mauve rock
-face drops about half a tile, and a soft shadow lies on the ground below it. The game keeps
+GBA draws a ledge: the grass of the high side hangs unevenly over a rock lip, a sloping
+face of mauve-brown rocks about half a tile wide, each running from the lip to the foot, drops
+half a tile (half a terrain step), and a soft shadow lies on the ground below it. The game keeps
 both sides at one height, so behind the lip the high ground slopes back down to the ground
 over a tile, lit like flat ground so the game's camera can't see it. At the ends of a ledge
 the step comes down into the ground. As on the GBA, the ledge runs through the half of the
-tile it drops to. Each piece holds whole repeats of the rock's bumps and texture, so the
+tile it drops to. Each piece holds whole repeats of the rocks, so the
 pieces join without a seam. The shadow is a see-through black, so it darkens whatever
 ground it lies on and overlapping shadows at a corner don't fight. A ledge hop peaks at
 3/4 of a tile (`HopHeight`, as on the GBA), which clears the lip. The kit is built from
@@ -419,6 +420,8 @@ light. Games without a height table default to daylight outside modelled rooms.
   samples per tile edge on rebuild. It follows the terrain under trunks and
   buildings. The mask and coverage use local map coordinates, while the
   meadow and rock patterns use connected world coordinates.
+  Sand ends in a crisp, ragged line with a darker rim (`sand_edge` in `ground.gdshaderinc`);
+  other ground classes blend into each other.
 - Actors share a soft multiply patch underfoot. It stays on the ground during
   a ledge hop, widens on the bike and hides while flying.
 

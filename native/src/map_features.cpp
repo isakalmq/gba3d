@@ -5,7 +5,14 @@
 
 namespace emerald::features {
 
-bool is_grass(const Data& d, int behavior) { return Game::of(d).tiles.of_behavior(behavior) == TileClass::TallGrass; }
+std::optional<FeatureKind> grass_kind(const Data& d, int behavior) {
+    switch (Game::of(d).tiles.of_behavior(behavior)) {
+        case TileClass::TallGrass: return FeatureKind::TallGrass;
+        case TileClass::LongGrass: return FeatureKind::LongGrass;
+        case TileClass::AshGrass: return FeatureKind::AshGrass;
+        default: return std::nullopt;
+    }
+}
 
 bool is_plain_grass(const MapGrid& g, int x, int y) {
     const Data& d = *g.data;
@@ -21,8 +28,8 @@ std::vector<MapFeature> find(const MapGrid& g, int margin) {
     const int O = g.offset;
     for (int by = -margin; by < g.height + margin; by++)
         for (int bx = -margin; bx < g.width + margin; bx++)
-            if (g.defined(bx, by) && g.collision(bx, by) == 0 && is_grass(*g.data, g.behavior_at(bx, by)))
-                out.push_back({FeatureKind::TallGrass, bx - O, by - O});
+            if (g.defined(bx, by) && g.collision(bx, by) == 0)
+                if (auto grass = grass_kind(*g.data, g.behavior_at(bx, by))) out.push_back({*grass, bx - O, by - O});
     auto ledges = ledges::find(g);
     out.insert(out.end(), ledges.begin(), ledges.end());
     return out;

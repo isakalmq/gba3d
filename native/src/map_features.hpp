@@ -3,13 +3,14 @@
 // are objects.hpp's, from data.
 #pragma once
 
+#include <optional>
 #include <vector>
 
 #include "map_grid.hpp"
 
 namespace emerald {
 
-enum class FeatureKind : int { TallGrass, Ledge };
+enum class FeatureKind : int { TallGrass, LongGrass, AshGrass, Ledge };
 
 /// Which piece of a ledge a tile is, seen from its low side (see ledges.hpp).
 enum class LedgeShape : int { Straight, EndLeft, EndRight, Single, OuterCorner, InnerCorner };
@@ -24,8 +25,9 @@ struct MapFeature {
 };
 
 namespace features {
-/// Tall grass (TileClass::TallGrass in the game's tiles_<game>.json).
-bool is_grass(const Data& d, int behavior);
+/// The kind of tall grass (tall_grass, long_grass and ash_grass in the game's tiles_<game>.json),
+/// or nothing.
+std::optional<FeatureKind> grass_kind(const Data& d, int behavior);
 /// Plain grass the views dress with tufts (tiles_<game>.json "grass_tufts"), at map
 /// coordinates.
 bool is_plain_grass(const MapGrid& g, int x, int y);

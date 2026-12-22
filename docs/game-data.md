@@ -52,7 +52,7 @@ tools (`tools/mapviewer/rom.py`'s `GameData.tile_classes`).
   |---|---|---|
   | `door` | a building's door | 3D: a door model; 2D: drawn as a door |
   | `warp` | stairs, ladders, arrow warps, holes | 2D: drawn as a door |
-  | `tall_grass` | grass with encounters | both views: tall grass |
+  | `tall_grass`, `long_grass`, `ash_grass` | grass with encounters | 2D: tall grass; 3D: a tuft per tile, tall blades, a tuft under ash |
   | `pond` | still freshwater | 3D pond shading and earthen banks |
   | `ocean` | open sea, deep sea, seaweed and ocean currents | 3D swells and breaking foam |
   | `shallow` | water the player wades through on foot | 3D: drawn as water, one surface with the sea, lighter and with a beach on its land side |

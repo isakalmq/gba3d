@@ -55,6 +55,8 @@ vec2 meadow_uv(vec2 point) {
 	return (uv * 0.94 + 0.03) * vec2(0.5, 1.0);
 }
 
+const vec3 SAND_RIM = vec3(0.93, 0.85, 0.74), SAND_BAND = vec3(0.98, 0.95, 0.90);
+
 uniform float grass_normal_strength : hint_range(0.0, 2.0, 0.05) = 0.55;
 
 // Derive a smooth normal from the painted grass. Sample in world space so
@@ -63,8 +65,47 @@ float grass_height(vec2 point) {
 	return dot(texture(meadow, meadow_uv(point), 1.5).rgb, vec3(0.55, 0.35, 0.10));
 }
 
+// Sand ends in a crisp, slightly ragged line, darker along its rim, as in the games. The ground's
+// textures hold a colour per quarter tile, blended between their middles: where some of the four
+// around p are sand and some aren't, take the sand's colour or the others' instead of the blend.
+// `base` holds the blend already. Where it doesn't, the terrain has coloured the spot itself (a
+// cliff, a bank), and the line would be drawn over that: leave it.
+vec3 sand_edge(vec3 base, vec3 p, inout vec2 weights) {
+	ivec2 last = textureSize(coverage, 0) - 1;
+	vec2 at = ground_uv(p) * vec2(last + 1) - 0.5;
+	float aa = max(0.7 * length(fwidth(at)), 0.01);   // before any return: derivatives need every pixel
+	if (weights.g < 0.002 || weights.g > 0.998) return base;
+	vec2 f = fract(at);
+	vec4 sand = vec4(0.0), other = vec4(0.0);   // colour, share
+	float lawn = 0.0;
+	for (int i = 0; i < 4; i++) {
+		ivec2 corner = ivec2(i & 1, i >> 1);
+		ivec2 texel = clamp(ivec2(floor(at)) + corner, ivec2(0), last);
+		vec2 share = mix(1.0 - f, f, vec2(corner));
+		vec2 look = texelFetch(coverage, texel, 0).rg;
+		vec4 colour = vec4(texelFetch(ground_colours, texel, 0).rgb, 1.0) * share.x * share.y;
+		sand += colour * look.g;
+		other += colour * (1.0 - look.g);
+		lawn += look.r * share.x * share.y;
+	}
+	vec3 blend = sand.rgb + other.rgb;
+	float own = smoothstep(0.05, 0.10, distance(base, blend));
+	if (sand.a < 0.002 || other.a < 0.002 || own > 0.99) return base;
+	vec3 fixed_p = p + world_offset;
+	float ragged = vnoise(vec3(fixed_p.x * 8.0, 0.0, fixed_p.z * 8.0)) - 0.5;
+	float line = sand.a + 0.26 * ragged;
+	float inside = smoothstep(0.5 - aa, 0.5 + aa, line);
+	vec3 shore = sand.rgb / sand.a;
+	// the rim, and a softer band behind it
+	shore *= mix(SAND_RIM, vec3(1.0), smoothstep(0.58 - aa, 0.62 + aa, line));
+	shore *= mix(SAND_BAND, vec3(1.0), smoothstep(0.66, 0.86, line + 0.1 * ragged));
+	weights = mix(vec2(lawn / other.a * (1.0 - inside), inside), weights, own);
+	return mix(mix(other.rgb / other.a, shore, inside), base, own);
+}
+
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec2 weights = texture(coverage, ground_uv(p)).rg;
+	base = sand_edge(base, p, weights);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
 	vec2 uv = meadow_uv(p.xz);
@@ -77,7 +118,8 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec3 leaf = texture(meadow, uv, 0.65).rgb;
 	vec3 sand = texture(meadow, uv + vec2(0.5, 0.0), 0.65).rgb;
 	float blades = dot(leaf - vec3(0.61, 0.82, 0.28), vec3(0.78, 0.52, 0.32));
-	vec3 grass_detail = vec3(blades * 0.16) + vec3(0.13, 0.02, 0.125);
-	vec3 sand_detail = (sand - vec3(0.97, 0.78, 0.46)) * 0.32;
+	vec3 grass_detail = vec3(blades * 0.16);   // the lawn's colour is its class's (ground_looks.json)
+	// the painted sand's light and dark patches and its pebbles, without its orange
+	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
 	return base * ground_mottle(p) + weights.r * grass_detail + weights.g * sand_detail;
 }
