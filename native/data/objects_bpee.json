@@ -218,6 +218,60 @@
    ]
   },
   {
+   "type": "bridge.cycling",
+   "secondary": "gTileset_Mauville",
+   "rows": [
+    "2c5|2c6|2d5|2d6|2e5|2e6|2f5|2f6|2f7|2fd|2fe|2ff|3eb|3ec|3ed"
+   ]
+  },
+  {
+   "type": "bridge.cycling",
+   "piece": "ramp",
+   "secondary": "gTileset_Mauville",
+   "rows": [
+    "2d4"
+   ]
+  },
+  {
+   "type": "bridge.cycling",
+   "piece": "east",
+   "secondary": "gTileset_Mauville",
+   "rows": [
+    "2ce|2dd|2fa|2fb|302"
+   ]
+  },
+  {
+   "type": "bridge.cycling.pillar",
+   "piece": "pillar_w",
+   "secondary": "gTileset_Mauville",
+   "rows": [
+    "338|33a|300|361"
+   ]
+  },
+  {
+   "type": "bridge.cycling.pillar",
+   "piece": "pillar_e",
+   "secondary": "gTileset_Mauville",
+   "rows": [
+    "339|33b|304|362"
+   ]
+  },
+  {
+   "type": "bridge.cycling.pillar",
+   "piece": "pillar_s",
+   "secondary": "gTileset_Mauville",
+   "rows": [
+    "30d"
+   ]
+  },
+  {
+   "type": "bridge.cycling.side",
+   "secondary": "gTileset_Mauville",
+   "rows": [
+    "2e7|2ef|2f0|2f1|2f2|2f3|2f4|2f8|2fc|306|307|308|309|30a|30b|30c|30e|30f|310|311|312|313|314|315|317|31c|31d|31e|31f|324|325|326|327|328|329|32a|32b|32c|32d|330|331|332|333|334|335|336|337|33c|33d|33f|340|341|342|343|344|345|346|347|348|349|34a|34b|34c|34f|350|351|352|353|354|355|356|358|359|35a|35b|35c|35d|35e|360|363|364|368|369|36a|36b|36c|36d|370|371|372|373|374|375|37b|37c|37d|37e|3a8|3a9|3aa|3ab"
+   ]
+  },
+  {
    "type": "bridge.shadow",
    "secondary": "gTileset_Fortree",
    "rows": [
@@ -1818,107 +1872,13 @@
    "0x2ea": "unknown",
    "0x2eb": "unknown",
    "0x2ec": "unknown",
-   "0x2f1": "unknown",
-   "0x2f2": "unknown",
-   "0x2f3": "unknown",
-   "0x300": "unknown",
-   "0x304": "unknown",
-   "0x306": "unknown",
-   "0x307": "unknown",
-   "0x308": "unknown",
-   "0x309": "unknown",
-   "0x30a": "unknown",
-   "0x30b": "unknown",
-   "0x30c": "unknown",
-   "0x30d": "unknown",
-   "0x30e": "unknown",
-   "0x30f": "unknown",
-   "0x310": "unknown",
-   "0x311": "unknown",
-   "0x312": "unknown",
-   "0x313": "unknown",
-   "0x314": "unknown",
-   "0x315": "unknown",
-   "0x317": "unknown",
-   "0x31c": "unknown",
-   "0x31d": "unknown",
-   "0x31e": "unknown",
-   "0x31f": "unknown",
    "0x323": "fence",
-   "0x324": "unknown",
-   "0x325": "unknown",
-   "0x326": "unknown",
-   "0x327": "unknown",
-   "0x328": "unknown",
-   "0x329": "unknown",
-   "0x32a": "unknown",
-   "0x32b": "unknown",
-   "0x32c": "unknown",
-   "0x32d": "unknown",
-   "0x330": "unknown",
-   "0x331": "unknown",
-   "0x332": "unknown",
-   "0x333": "unknown",
-   "0x334": "unknown",
-   "0x335": "unknown",
-   "0x338": "unknown",
-   "0x339": "unknown",
-   "0x33a": "unknown",
-   "0x33b": "unknown",
-   "0x33c": "unknown",
-   "0x33d": "unknown",
-   "0x33f": "unknown",
-   "0x340": "unknown",
-   "0x341": "unknown",
-   "0x342": "unknown",
-   "0x343": "unknown",
-   "0x344": "unknown",
-   "0x346": "unknown",
-   "0x347": "unknown",
-   "0x348": "unknown",
-   "0x349": "unknown",
-   "0x34a": "unknown",
-   "0x34b": "unknown",
-   "0x34c": "unknown",
    "0x34d": "fence",
    "0x34e": "fence",
-   "0x34f": "unknown",
-   "0x350": "unknown.plant",
-   "0x351": "unknown",
-   "0x352": "unknown",
-   "0x353": "unknown.plant",
-   "0x354": "unknown",
-   "0x355": "unknown",
-   "0x356": "unknown",
-   "0x357": "unknown.plant",
-   "0x358": "unknown.plant",
-   "0x359": "unknown",
-   "0x35a": "unknown",
-   "0x35b": "unknown.plant",
-   "0x35c": "unknown.plant",
-   "0x360": "unknown",
-   "0x361": "unknown",
-   "0x362": "unknown",
-   "0x363": "unknown",
-   "0x364": "unknown.plant",
-   "0x367": "unknown.plant",
-   "0x368": "unknown",
-   "0x369": "unknown",
-   "0x36a": "unknown",
-   "0x36b": "unknown",
-   "0x36d": "unknown.plant",
-   "0x370": "unknown.plant",
-   "0x371": "unknown",
-   "0x372": "unknown",
-   "0x373": "unknown.plant",
-   "0x374": "unknown.plant",
-   "0x375": "unknown.plant",
+   "0x357": "unknown",
+   "0x367": "unknown",
    "0x376": "evergreen",
    "0x377": "evergreen",
-   "0x37b": "unknown.plant",
-   "0x37c": "unknown",
-   "0x37d": "unknown",
-   "0x37e": "unknown.plant",
    "0x381": "fence",
    "0x390": "unknown.plant",
    "0x391": "unknown.plant",
@@ -1928,10 +1888,6 @@
    "0x3a1": "unknown",
    "0x3a6": "unknown",
    "0x3a7": "unknown",
-   "0x3a8": "unknown",
-   "0x3a9": "unknown",
-   "0x3aa": "unknown",
-   "0x3ab": "unknown",
    "0x3ad": "unknown.plant",
    "0x3ae": "unknown",
    "0x3b0": "fence",
@@ -2654,7 +2610,17 @@
    "0x2d9"
   ]
  },
- "overrides": [],
+ "overrides": [
+  {
+   "map": "ROUTE110",
+   "at": [
+    9,
+    51
+   ],
+   "type": "sign",
+   "use": "bridge.cycling.sign"
+  }
+ ],
  "connection_limits": {
   "gTileset_General": {
    "0x140": "NS"

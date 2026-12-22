@@ -47,6 +47,7 @@ class ObjectTable:
         self.overrides = d.get("overrides", [])
         self.empty = {ts: {int(k, 16) for k in ids} for ts, ids in d.get("empty", {}).items()}
         self.parts: dict[str, dict[int, str]] = {}
+        self.pieces: dict[str, dict[int, str]] = {}  # the piece (mesh of its type's kit) a metatile is
         for p in self.patterns:
             self._known(p["type"], "pattern")
             widths = {len(r.split()) for r in p["rows"]}
@@ -60,6 +61,8 @@ class ObjectTable:
                             raise ValueError(f"pattern {p['type']}: name the tileset of {mid:#05x}")
                         if self.types[p["type"]].get("fragments") != "terrain":
                             self.parts.setdefault(ts, {}).setdefault(mid, p["type"])
+                            if "piece" in p:
+                                self.pieces.setdefault(ts, {}).setdefault(mid, p["piece"])
         for ts, t in self.tiles.items():
             for mid, c in t.items():
                 self._known(c, f"{ts} {mid:#05x}")

@@ -44,6 +44,8 @@ bridge.py     a wooden bridge or dock over water: a tile of planks for each set 
                                                              -> godot/assets/overworld/bridge.glb
 log_bridge.py  the log bridge people also pass under (Routes 119, 120): a tile of logs for each set of open edges
                                                              -> godot/assets/overworld/log_bridge.glb
+cycling_road.py  Route 110's raised Cycling Road: a tile of deck for each set of open edges, its ramps and pillars
+                                                             -> godot/assets/overworld/cycling_road.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb

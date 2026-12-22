@@ -712,6 +712,61 @@ TEST_CASE("Route 119's long bridge stands over the path and the river, which car
     CHECK(count(p, "blocked") == 0);
 }
 
+TEST_CASE("Route 110's Cycling Road is a deck two tiles up, with a ramp and a sign on it") {
+    const auto* map = bpee().heights.map("ROUTE110");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (const auto& [addr, name] : bpee().data.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_Mauville") g.secondary_tileset = addr;
+    }
+    auto put = [&](int x, int y, int metatile, int elevation, bool blocked = false) {
+        g.blocks[static_cast<size_t>(y + g.offset) * g.width + x + g.offset] = static_cast<uint16_t>(
+            metatile | elevation << gen3::GridElevationShift | (blocked ? 1 << gen3::GridCollisionShift : 0));
+    };
+    // Route110/map.bin: the ramp by the north gate, x 21 and 22 of y 10 to 14
+    for (int x : {21, 22}) {
+        put(x, 10, 0x2fe, 4);
+        put(x, 11, 0x2d4, 4);
+        put(x, 12, 0x2d4, 4);
+        put(x, 13, 0x2d4, 0);
+        put(x, 14, 0x001, 3);
+    }
+    // and the sign on the wide part, at (9, 51), between 0x2f5 and 0x2f6 and over 0x2fe
+    put(8, 51, 0x2f5, 4);
+    put(9, 51, 0x003, 0, true);
+    put(10, 51, 0x2f6, 4);
+    put(9, 52, 0x2fe, 4);
+    WorldPlan p = gba3d::plan_world(g, bpee(), "ROUTE110");
+    const float land = p.ground.at(g, 21, 14);
+    auto deck = [&](int x, int y) { return p.decks.at({x, y}); };
+    CHECK(deck(21, 10).height == doctest::Approx(land + 2));
+    // three tiles of ramp come down from there to the land, evenly
+    float top = land + 2;
+    for (int y : {11, 12, 13}) {
+        CAPTURE(y);
+        const auto d = deck(21, y);
+        CHECK(d.rise_x == 0);
+        CHECK(d.height - d.rise_y / 2 == doctest::Approx(top).epsilon(0.01));
+        top = d.height + d.rise_y / 2;
+        CHECK_FALSE(d.under); // nobody passes below it, whatever level they come from
+    }
+    CHECK(top == doctest::Approx(land).epsilon(0.01));
+    // rails at its sides, none at its foot; it slants with the deck
+    CHECK(count(p, "overworld/cycling_road#deck_ramp_w") == 3);
+    CHECK(count(p, "overworld/cycling_road#deck_ramp_e") == 3);
+    CHECK(p.batch("overworld/cycling_road#deck_ramp_w")->xf[0].basis[1][2] == doctest::Approx(deck(21, 11).rise_y));
+    CHECK(p.batch("overworld/cycling_road#deck_ramp_w")->xf[0].basis[1][1] == doctest::Approx(1));
+    // the sign's tile is part of the deck, and the sign stands on it
+    const auto* under_sign = p.batch("overworld/cycling_road#deck_n");
+    REQUIRE(under_sign);
+    CHECK(under_sign->xf.size() == 1);
+    const auto* sign = p.batch("overworld/sign");
+    REQUIRE(sign);
+    REQUIRE(sign->xf.size() == 1);
+    CHECK(sign->xf[0].origin[1] == doctest::Approx(deck(9, 51).height));
+}
+
 TEST_CASE("a bridge's planks turn to lie across a bridge running north to south") {
     // a pond (elevation 3, as Route 104's) and a bridge across it two tiles wide (0x34e, 0x34f)
     const Data& d = bpee().data;

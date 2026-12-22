@@ -41,6 +41,10 @@ struct ObjectModel {
     /// A pattern's `piece` picks a variant of it, `across_<piece>_<edges>` (the half tile of
     /// planks at a dock's tip). Empty: the six pieces.
     std::string across;
+    /// Turned with the run as above; else as modelled wherever it lies (a kit whose tileset
+    /// draws which way each tile goes, told apart by `piece`).
+    bool turned = true;
+    std::string carries;   // a prop standing on a kit's tile (a sign on a road's deck)
     /// With `across`, on a bridge: the same tile's mesh (`waterline_<edges>`) laid at the
     /// surface of the water under it (where its posts meet the water). Empty: none.
     std::string waterline;
@@ -74,6 +78,8 @@ struct ObjectType {
     /// Nothing stands there to draw, model or crate: only its ground matters (water the game
     /// walls off as plain ground).
     bool drawn = true;
+    /// The type whose kit it is a tile of, joined to its neighbours as one of them.
+    std::string joins;
     /// We know what it is (false for "unknown": blocked metatiles nobody has named yet); the
     /// 3D view draws a known type without a model as a green crate, an unknown one white.
     bool identified = true;
@@ -89,7 +95,7 @@ struct ObjectInstance {
     bool fragment = false;
     std::string mapped;   // the type the game's table gives it, before overrides
 
-    // Tile edges joined to adjacent objects of the same type, counterclockwise from east.
+    // Tile edges joined to adjacent objects of the same kit, counterclockwise from east.
     enum Edge { East = 1, North = 2, West = 4, South = 8 };
     unsigned connections = 0;
 

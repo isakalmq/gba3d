@@ -287,9 +287,6 @@ struct StepDir {
     int dx, dy;
 };
 
-/// ELEVATION_MULTI_LEVEL (include/global.fieldmap.h): a bridge people also pass under
-constexpr int MultiLevel = 15;
-
 constexpr StepDir Steps[] = {
     {Dir::North, keys::Up, 0, -1},
     {Dir::South, keys::Down, 0, 1},
@@ -403,8 +400,8 @@ std::optional<uint32_t> RomPlay::next_step(int x, int y) const {
             if (!walkable(n.first, n.second, goal)) continue;
             // src/event_object_movement.c IsElevationMismatchAt and ObjectEventUpdateElevation
             int e = elevation_at(g, n.first, n.second);
-            if (e != 0 && e != MultiLevel && c.elevation != 0 && c.elevation != e) continue;
-            At next{n, e == MultiLevel ? c.elevation : e};
+            if (e != 0 && e != gen3::MultiLevel && c.elevation != 0 && c.elevation != e) continue;
+            At next{n, e == gen3::MultiLevel ? c.elevation : e};
             if (from.emplace(next, c).second) queue.push_back(next);
         }
     }

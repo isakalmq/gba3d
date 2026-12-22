@@ -41,6 +41,10 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
     out.across = m.value("across", "");
     if (!out.across.empty() && !out.connected)
         throw std::runtime_error("object type " + type + ": only a connected kit lays a mesh across its run");
+    out.turned = m.value("turned", true);
+    out.carries = m.value("carries", "");
+    if (!out.carries.empty() && out.across.empty())
+        throw std::runtime_error("object type " + type + ": only a tile of an across mesh carries a prop");
     out.waterline = m.value("waterline", "");
     if (!out.waterline.empty() && out.across.empty())
         throw std::runtime_error("object type " + type + ": a waterline mesh goes with an across mesh");
@@ -100,6 +104,7 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
         ty.identified = t.value("identified", true);
         ty.drawn = t.value("drawn", true);
+        ty.joins = t.value("joins", "");
         out.types_.emplace(name, std::move(ty));
     }
     auto known = [&](const std::string& type, const std::string& where) {
@@ -273,10 +278,14 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
         int mt = g.drawn_metatile(o.x + O, o.y + O);
         links.emplace(std::pair{o.x, o.y}, Link{&o, lookup(connection_limits_, g, mt)});
     }
+    auto kit = [&](const std::string& type) -> const std::string& {
+        const std::string& joins = types_.at(type).joins;
+        return joins.empty() ? type : joins;
+    };
     for (const auto& [pos, a] : links) {
         auto join = [&](int x, int y, char from, char to, unsigned edge, unsigned opposite) {
             auto b = links.find({x, y});
-            if (b == links.end() || b->second.object->type != a.object->type || !a.allows(from) ||
+            if (b == links.end() || kit(b->second.object->type) != kit(a.object->type) || !a.allows(from) ||
                 !b->second.allows(to))
                 return;
             a.object->connections |= edge;

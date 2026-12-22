@@ -36,6 +36,9 @@ struct Xform {
     Xform scaled(float sx, float sy, float sz) const;
     /// The basis scaled along its own axes (basis * Basis::from_scale): its columns times (sx, sy, sz).
     Xform scaled_local(float sx, float sy, float sz) const;
+    /// Slanted along the world's axes: `east` higher for each tile east of the origin, `south` for
+    /// each tile south. What stands on it stays upright.
+    Xform sloped(float east, float south) const;
     bool operator==(const Xform&) const = default;
 };
 
@@ -92,8 +95,9 @@ struct WorldPlan {
     /// The tiles of bridges that carry on over the ground (ObjectType::Ground::Overpass).
     /// `ground` is the height of what lies under them.
     struct Deck {
-        float height = 0;
-        int under = 0;   // the game's elevation of who passes below; anyone else is on the deck
+        float height = 0;               // in the tile's middle
+        std::optional<int> under;       // the game's elevation of who passes below, if anyone can
+        float rise_x = 0, rise_y = 0;   // a ramp's: tiles up a tile east, a tile south
     };
     std::map<std::pair<int, int>, Deck> decks;
     /// The grid without those bridges, the metatiles of the ground under them in their place;

@@ -4,13 +4,19 @@ import heights as H
 import overpasses as OV
 import rom as R
 
-GROUND, WATER, LOGS, FACE_E, FACE_W = 1, 2, 3, 4, 5
-BLOCKED = {FACE_E, FACE_W}
+GROUND, WATER, LOGS, FACE_E, FACE_W, ROAD, RAMP, RAIL, SIGN = range(1, 10)
+BLOCKED = {FACE_E, FACE_W, RAIL, SIGN}
 
 
 class Table:
-    types = {"logs": {"ground": "overpass"}}
-    parts = {"T": {LOGS: "logs"}}
+    types = {
+        "logs": {"ground": "overpass", "model": {"connected": True}},
+        "road": {"ground": "overpass", "model": {"connected": True}, "deck_height": 2},
+        "rail": {"ground": "overpass", "drawn": False},
+    }
+    parts = {"T": {LOGS: "logs", ROAD: "road", RAMP: "road", RAIL: "rail"}}
+    pieces = {"T": {RAMP: "ramp"}}
+    overrides = []
 
 
 class Maps:
@@ -27,7 +33,8 @@ class Maps:
 
 def tile(ch):
     """. land (elevation 4), - path below (3), ~ water (1), = logs of one level (4) and # of
-    two (15), [ and ] cliff faces."""
+    two (15), [ and ] cliff faces; a raised road: D of one level, R of two, V its ramp and v
+    the ramp's foot (0), | its rails, S a sign."""
     mid, level = {
         ".": (GROUND, 4),
         "-": (GROUND, 3),
@@ -36,6 +43,12 @@ def tile(ch):
         "#": (LOGS, 15),
         "[": (FACE_E, 0),
         "]": (FACE_W, 0),
+        "D": (ROAD, 4),
+        "R": (ROAD, 15),
+        "V": (RAMP, 4),
+        "v": (RAMP, 0),
+        "|": (RAIL, 0),
+        "S": (SIGN, 0),
     }[ch]
     return mid | (1 << 10 if mid in BLOCKED else 0) | level << 12
 
@@ -51,6 +64,21 @@ GORGE = static(
     "..=##=.",
     "..[~-].",
 )
+
+
+# a road over a path, two tiles up
+ROAD_MAP = static(
+    "-|DD|-",
+    "--RR--",
+    "-|SD|-",
+    "-|VV|-",
+    "-|vv|-",
+    "------",
+)
+
+
+class SignTable(Table):
+    overrides = [{"map": "M", "at": [2, 2], "use": "road"}]
 
 
 class OverpassTest(unittest.TestCase):
@@ -70,7 +98,23 @@ class OverpassTest(unittest.TestCase):
     def test_a_deck_is_level_with_its_ends(self):
         (bridge,) = OV.find(Maps, GORGE, Table)
         levels = {(1, 1): 4, (1, 2): 4, (6, 1): 4, (6, 2): 6}
-        self.assertEqual(bridge.height(lambda x, y: levels[x, y]), 4)
+        self.assertEqual(bridge.land(lambda x, y: levels[x, y]), 4)
+
+    def test_a_raised_road_comes_down_by_its_ramp(self):
+        (road,) = OV.find(Maps, ROAD_MAP, SignTable)
+        self.assertEqual(road.ends, [(2, 5), (3, 5)])
+        rows = {(x, y): rest for x, y, *rest in road.rows(lambda x, y: 1)}
+        self.assertEqual(rows[2, 0], [5, 0, 0])  # two tiles over the land, whose ground is under it
+        self.assertEqual(rows[2, 1], [5, 1, 1])
+        self.assertEqual(rows[2, 2], [5, 0, 2])  # the sign stands on the road
+        # each tile's middle, and the slope down south, half the way each
+        self.assertEqual(rows[2, 3], [4, 0, 3, 0, -2])
+        self.assertEqual(rows[2, 4], [2, 0, 4, 0, -2])
+        self.assertNotIn(1, [x for x, y in road.ends])
+
+    def test_a_ramp_that_leads_nowhere_is_an_error(self):
+        with self.assertRaises(ValueError):
+            OV.find(Maps, static("-DVD-"), Table)
 
     def test_the_banks_of_a_gorge_stand_level_over_its_water(self):
         # one step down on the west side, two columns of face up to the east bank's own
