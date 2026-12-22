@@ -139,7 +139,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | planter | 1,432 per pair | 5 | none |
 | hedge | 488–566 per piece, 3,128 across six meshes | 4 per piece | none |
 | iron_fence | 492 straight or corner, 592 end, 692 single, 688 tee, 884 cross, 3,840 across six meshes | 1 | a palette of plain colours |
-| blue_fence | 220 straight or corner, 320 end, 420 single, 280 tee, 340 cross, 1,800 across six meshes | 1 | a palette of plain colours |
+| blue_fence | 244 straight or corner, 344 end, 444 single, 316 tee, 388 cross, 1,980 across six meshes | 1 | a palette of plain colours |
 | log_fence | 456 straight, end or single, 684 corner, 912 tee, 1,140 cross, 4,104 across six meshes | 1 | a palette of plain colours |
 | fence | 508 straight, end or single, 776 corner, 1,016 tee, 1,256 cross | 3 per piece | none |
 | sign | at most 1,500 | 6 | none |

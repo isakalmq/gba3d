@@ -5,8 +5,9 @@
 
 Both sprites have a double top rail, a bottom rail and one post per tile, 14 px tall to the
 player's 21. Rustboro's (0x2a7), in the navy iron of the lamp posts, has two upright oval links
-between its posts, each on a stem. Lilycove's (0x251) is blue with plain upright bars, five a
-tile with the post. Bars are a little thicker than the sprites' so they hold at the game's zoom.
+between its posts, each on a stem. Lilycove's (0x251) is blue: between its posts stand two
+pairs of upright bars, each pair joined by a short crossbar, like an H. Bars are a
+little thicker than the sprites' so they hold at the game's zoom.
 
 The post stands in the middle of the tile and an arm reaches each joined neighbour, so the same
 arm serves runs, corners and junctions, and a run repeats every tile.
@@ -25,7 +26,8 @@ UNDER_RAIL = (0.70, 0.76)  # the darker line under the top rail
 LINK_X, LINK_Z = 0.25, 0.445  # a link's middle along its arm
 LINK_W, LINK_H = 0.085, 0.185  # half its size, to the middle of the bar
 BAR, DEPTH = 0.042, 0.05
-UPRIGHTS = (0.2, 0.4)  # Lilycove's bars along an arm: with the next arm's, one every 0.2
+UPRIGHTS = (0.19, 0.39)  # Lilycove's H along an arm: its two bars
+CROSSBAR = (0.42, 0.48)  # lower than the sprite's, or the top rail hides the gap above it
 END = 0.42  # how far an open end reaches past its post
 
 out, blend = kit.cli(kit.OVERWORLD_OUT)
@@ -65,7 +67,12 @@ def links():
 
 
 def uprights():
-    return [box("bar", x - 0.025, x + 0.025, 0.025, BOTTOM_RAIL[1], UNDER_RAIL[0]) for x in UPRIGHTS]
+    left, right = UPRIGHTS
+    return [
+        box("bar", left - 0.025, left + 0.025, 0.025, BOTTOM_RAIL[1], UNDER_RAIL[0]),
+        box("bar", right - 0.025, right + 0.025, 0.025, BOTTOM_RAIL[1], UNDER_RAIL[0]),
+        box("bar", left, right, 0.022, *CROSSBAR),
+    ]
 
 
 def arm(reach, turn, filling):
