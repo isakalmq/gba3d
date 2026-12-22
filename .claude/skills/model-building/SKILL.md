@@ -68,6 +68,7 @@ client or bridge code is needed for a new building. The rules are in
 4. **Set it back.** The leaf is flush with the wall or slightly behind its face, never in front.
 5. **Export both**: `kit.export([building, leaf], NAME, OUT, BLEND)`. Joining the leaf into the
    building stops it from opening.
+   Set `meshes/generate_lods=false` in its `.glb.import`, or ground shadows can vanish from far away.
 6. **Check it in Godot.** After `make godot GODOT=godot`, start from a savestate below the door
    and walk in and out. The door is half open about 20 frames after the player starts up:
 

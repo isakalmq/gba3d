@@ -116,6 +116,9 @@ on the right, the Center's and Mart's pane slides right, a gym's two panes part.
 - Set the door back in its doorway, never in front of the wall. A sliding pane moves into the
   wall behind its face, so nothing else is needed to hide it.
 - The door's middle must be over the map's door tile: that is how the view knows it.
+- Set `meshes/generate_lods=false` in the model's `.glb.import`. With Godot's simplified meshes,
+  a cut doorway could make buildings lose their ground shadow when seen from far away, in the
+  map pictures (the new Rustboro house took it from the house across town).
 
 ## How the game places them
 
