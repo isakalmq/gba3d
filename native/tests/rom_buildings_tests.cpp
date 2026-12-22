@@ -71,6 +71,35 @@ TEST_SUITE("rom") {
         }
     }
 
+    TEST_CASE("objects: Verdanturf's houses, Battle Tent, flowers and rose boxes, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("VERDANTURF_TOWN");
+        CHECK(doors(objects, "house.verdanturf", 1) == Doors{{1, 14}, {17, 15}});  // FRIENDSHIP_RATERS_HOUSE, HOUSE
+        CHECK(doors(objects, "house.verdanturf.wide", 2) == Doors{{10, 14}});      // WANDAS_HOUSE
+        CHECK(doors(objects, "battle_tent", 2) == Doors{{3, 7}});                  // BATTLE_TENT_LOBBY
+        // the same tent in the other two towns that have one
+        CHECK(doors(objects_on("SLATEPORT_CITY"), "battle_tent", 2) == Doors{{10, 12}});
+        CHECK(doors(objects_on("FALLARBOR_TOWN"), "battle_tent", 2) == Doors{{8, 7}});
+        CHECK(doors(objects, "planter.roses.long", 0) == Doors{{0, 16}});              // 0x2b4 over 0x2bc
+        CHECK(doors(objects, "planter.roses", 0) == Doors{{15, 18}, {16, 18}, {17, 18}});  // 0x2b3
+        CHECK(type_at("VERDANTURF_TOWN", {7, 6}) == "flowers.tall.yellow");                // 0x211
+        // map.bin has 12 yellow clumps in town, and 22 yellow and 30 pink ones on Route 117
+        CHECK(doors(objects, "flowers.tall.yellow", 0).size() == 12);
+        auto route = objects_on("ROUTE117");
+        CHECK(doors(route, "flowers.tall.yellow", 0).size() == 22);
+        CHECK(doors(route, "flowers.tall.pink", 0).size() == 30);
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground != ObjectType::Ground::Level));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+    }
+
     TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {
         using Doors = std::set<Pos>;
         CHECK(doors(objects_on("LAVARIDGE_TOWN"), "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});

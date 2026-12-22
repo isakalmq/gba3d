@@ -285,7 +285,14 @@ TEST_SUITE("data") {
                               "soil_bed",
                               "sign.wood",
                               "shop.flower",
-                              "cottage.briney"}) {
+                              "cottage.briney",
+                              "house.verdanturf",
+                              "house.verdanturf.wide",
+                              "battle_tent",
+                              "planter.roses",
+                              "planter.roses.long",
+                              "flowers.tall.yellow",
+                              "flowers.tall.pink"}) {
             CAPTURE(t);
             REQUIRE(objects.type(t));
             CHECK(objects.type(t)->model);
