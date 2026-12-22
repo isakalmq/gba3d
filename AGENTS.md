@@ -1,9 +1,19 @@
 # Notes for AI agents
 
 gba3d plays Pokémon Emerald (US) through its own 2D/3D view while the real game runs
-underneath in an embedded mGBA. Read `README.md` first, then
-`docs/emerald-bridge.md` (the bridge's contract), `docs/emerald-reader.md` (how it reads
-Emerald) and `docs/godot-client.md` (the client) before making larger changes.
+underneath in an embedded mGBA.
+
+Before a larger change, read the docs for the part you are changing, not all of them. The
+long ones have a heading per feature: list the headings (`grep '^#'`) and read the sections
+you need.
+
+- **The project's layout and quick start** — `README.md`
+- **The bridge's contract** (snapshots, intents, modes) — `docs/emerald-bridge.md`
+- **Reading something from Emerald's memory** — `docs/emerald-reader.md`
+- **The client** (views, menus, water, lighting, sound) — `docs/godot-client.md`
+- **Game data files** — `docs/game-data.md`; map objects and their models — `docs/objects.md`
+- **Terrain heights** — `docs/height-solver.md`
+- **The web build** — `docs/web.md`; CI and releases — `docs/ci.md`
 
 ## Versions
 
