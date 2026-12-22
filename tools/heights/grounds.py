@@ -39,6 +39,8 @@ import json
 import sys
 from pathlib import Path
 
+import roles as RO
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))  # bridge.py, rom.py
 
 GROUNDS_JSON = Path(__file__).resolve().parent / "grounds_bpee.json"
@@ -122,7 +124,6 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
     with a cliff role in `roles`, the height solver's), something covering the ground, or a
     metatile the table doesn't list (its behaviour's class then, if it has one)."""
     import rom as R
-    import styles as ST
 
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
     w, h = m.width, m.height
@@ -133,7 +134,7 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
             walk = maps.classify(m, x, y)
             if walk == R.BLOCKED:
                 continue
-            if roles and any(p.startswith(ST.CLIFF_ROLES) for p in (roles[i] or "").split("+")):
+            if roles and RO.is_cliff(roles[i]):
                 continue
             mid = m.metatile(x, y)
             qs = table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid, m.name)
@@ -177,7 +178,6 @@ def map_grounds(
 def layered_grounds(table, maps, m, result, tops):
     """Use the same solved layers for the map viewer and the game data."""
     import patterns as P
-    import styles as ST
 
     grid = result.grid
     known, classes = map_grounds(table, maps, m, grid.roles, result.heights)
@@ -185,7 +185,6 @@ def layered_grounds(table, maps, m, result, tops):
     tileset = P.tileset_of(maps, m)
     for y in range(m.height):
         for x in range(m.width):
-            role = grid.roles[grid.at(x, y)] or ""
             mid = m.metatile(x, y)
             own = table.of_metatile(tileset(mid), mid, m.name)
             override = table.maps.get(m.name, {}).get(mid)
@@ -202,7 +201,7 @@ def layered_grounds(table, maps, m, result, tops):
                 elif classes[i] == NONE:
                     # An isolated ridge can have no walkable seed at its level.
                     # Use its own artwork before falling back to the tile colour.
-                    if role.startswith(ST.CLIFF_ROLES):
+                    if RO.is_cliff(grid.roles[grid.at(x, y)]):
                         classes[i] = stone
                     elif own and own[q] and own[q] != COVERED:
                         classes[i] = own[q]
@@ -235,7 +234,6 @@ def seed(root: Path, table: GroundTable, log=print) -> int:
     import export
     import heights as H
     import rom as R
-    import styles as ST
     import tilegfx
 
     maps = decomp.DecompMaps(root)
@@ -256,7 +254,7 @@ def seed(root: Path, table: GroundTable, log=print) -> int:
             for x in range(m.width):
                 if maps.classify(m, x, y) == R.BLOCKED:
                     continue
-                if any(p.startswith(ST.CLIFF_ROLES) for p in (g.roles[y * m.width + x] or "").split("+")):
+                if RO.is_cliff(g.roles[y * m.width + x]):
                     continue
                 mid = m.metatile(x, y)
                 ts = pri if mid < R.METATILES_IN_PRIMARY else sec

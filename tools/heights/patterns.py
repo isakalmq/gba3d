@@ -5,6 +5,8 @@ from __future__ import annotations
 from collections import Counter, deque
 from dataclasses import dataclass, field
 
+import roles as RO
+
 
 def parse_rows(rows: list[str]) -> list[list[set[int]]]:
     cells = [[{int(i, 16) for i in c.split("|")} for c in row.split()] for row in rows]
@@ -34,7 +36,7 @@ def parse_ids(by_tileset: dict[str, str]) -> dict[str, set[int]]:
 
 
 def sea(maps, m, behaviors=()):
-    """is_water for rocks(): a tile the player surfs on, a tile whose behaviour is a
+    """The water by behaviour (RoleTable.water adds what stands in it): a tile the player surfs on, a tile whose behaviour is a
     surfable one whatever its collision (the sea walled off at a map's edge), or one of the
     behaviours named in `behaviors` (shallow water, which the player wades through)."""
     import rom as R
@@ -54,8 +56,7 @@ def open_sides(role: str | None) -> set[str]:
     ground toward se) its edge on the other two (n and w); flat ground, an inner corner or
     no role at all goes on every way. Roles combine with '+'."""
     closed: set[str] = set()
-    for part in (role or "").split("+"):
-        kind, _, d = part.rpartition("_")
+    for kind, d in RO.parts(role):
         if kind in ("lip", "face") and d in SIDES:
             closed.add(d)
         elif kind == "corner_out" and len(d) == 2:
@@ -248,7 +249,7 @@ def coastal_rocks(maps, m, result, tops, sand_edges):
     """
     tileset = tileset_of(maps, m)
     grid = result.grid
-    wet = sea(maps, m, grid.water_behaviors)
+    wet = grid.water
     cells = {}
     for y in range(m.height):
         for x in range(m.width):
@@ -256,7 +257,7 @@ def coastal_rocks(maps, m, result, tops, sand_edges):
                 continue
             mid = m.metatile(x, y)
             role = grid.roles[grid.at(x, y)]
-            if (role or "").startswith(("face_", "corner_", "lip_")) or mid in tops.get(tileset(mid), ()):
+            if RO.is_cliff(role) or mid in tops.get(tileset(mid), ()):
                 cells[x, y] = open_sides(role)
 
     def adjacent(t):

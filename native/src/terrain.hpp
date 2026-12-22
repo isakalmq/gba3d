@@ -134,11 +134,11 @@ struct Waterline {
 struct TerrainMesh {
     std::vector<Waterline> waterlines;
     std::vector<float> positions, normals, colours;   // 3 floats per vertex
-    /// 4 floats per vertex, for a shader that draws the rock's fine detail: the style's
-    /// shape (TerrainStyle::Shape as a number; -1 for ground), its detail (-2 for blended walls
-    /// and rims, rib projection for strata),
-    /// its bands for strata or exposed stone coverage otherwise, and
-    /// the height within a strata face or the depth of a crevice for other styles (0..1).
+    /// 4 floats per vertex, for a shader that draws the rock's fine detail:
+    ///  - the style's shape (TerrainStyle::Shape as a number; -1 for ground),
+    ///  - its bands for strata, else its detail, or -2 where the next one is the rock's coverage,
+    ///  - how much of the surface is rock and not the ground meeting it (0..1),
+    ///  - the height within a strata face, else the depth of a crevice (0..1).
     std::vector<float> attributes;
     std::vector<uint32_t> indices; // triangles, clockwise seen from the front (Godot's way)
     // Sparse so maps without caves pay no per-vertex cost. Packed into colour alpha by the client.

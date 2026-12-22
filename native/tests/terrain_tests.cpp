@@ -619,15 +619,11 @@ TEST_SUITE("data") {
                 if (mesh.attributes[4 * i] < 0 || mesh.normals[3 * i + 1] > 0.8f) continue;
                 // A steep triangle can include the adjoining floor. Check
                 // the rock palette on the wall and the floor at the foot.
-                if (shape != TerrainStyle::Shape::Strata) {
-                    CHECK(mesh.attributes[4 * i + 1] == -2);
-                    float cover = mesh.attributes[4 * i + 2];
-                    if (cover == 0) CHECK(mesh.colours[3 * i] == doctest::Approx(in.tiles.front().top.r));
-                    if (cover < 1) continue;
-                    CHECK(mesh.colours[3 * i] >= palette[0].crease.r);
-                } else {
-                    CHECK(mesh.colours[3 * i] >= palette[0].face.r);
-                }
+                if (shape != TerrainStyle::Shape::Strata) CHECK(mesh.attributes[4 * i + 1] == -2);
+                float cover = mesh.attributes[4 * i + 2];
+                if (cover == 0) CHECK(mesh.colours[3 * i] == doctest::Approx(in.tiles.front().top.r));
+                if (cover < 1) continue;
+                CHECK(mesh.colours[3 * i] >= palette[0].crease.r);
                 CHECK(mesh.colours[3 * i] > in.tiles.front().top.r);
                 has_face = true;
             }
@@ -816,7 +812,7 @@ TEST_SUITE("data") {
             for (size_t i = 0; i < mesh.vertex_count(); ++i) {
                 if (mesh.attributes[4 * i] != static_cast<float>(TerrainStyle::Shape::Strata)) continue;
                 auto [x, h, z] = at(mesh, i);
-                CHECK(mesh.attributes[4 * i + 2] == 3);
+                CHECK(mesh.attributes[4 * i + 1] == 3);
                 float level = mesh.attributes[4 * i + 3];
                 CHECK(level == doctest::Approx(h / drop));
                 levels.insert(level);
@@ -839,6 +835,40 @@ TEST_SUITE("data") {
             CHECK(mesh.colours[3 * i] >= styles()[1].face.r);
         }
         CHECK(ends == std::set<float>{0, 1});
+    }
+
+    TEST_CASE("a layered cliff meets the floor like any other rock") {
+        const std::vector<std::string> heights{"1111", "0000", "0000"};
+        // Rock coverage at the ends and middle of the wall's foot and rim.
+        auto coverage = [&](char kind) {
+            auto mesh = build_terrain(input({"....", std::string(4, kind), "...."}, heights));
+            std::map<P, float> out;
+            for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+                auto [x, h, z] = at(mesh, i);
+                if ((z == 1 || z == 2) && x == std::floor(x) && mesh.attributes[4 * i] >= 0)
+                    out[{x, h, z}] = mesh.attributes[4 * i + 2];
+            }
+            return out;
+        };
+        auto layered = coverage('1');
+        REQUIRE(!layered.empty());
+        CHECK(layered == coverage('#'));
+        for (const auto& [where, rock] : layered) CHECK(rock == 0);
+    }
+
+    TEST_CASE("a layered cliff keeps its layers down to the water") {
+        auto in = input({"...", "111", "~~~"}, {"111", "000", "000"});
+        for (int x = 0; x < 3; ++x) bank(in.tiles[3 + x], 0, Foot::Water);
+        auto mesh = build_terrain(in);
+        int wall = 0;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, h, z] = at(mesh, i);
+            if (z <= 1 || z >= 2) continue;
+            ++wall;
+            CHECK(mesh.attributes[4 * i] == static_cast<float>(TerrainStyle::Shape::Strata));
+            CHECK(mesh.attributes[4 * i + 1] == 3);
+        }
+        CHECK(wall > 0);
     }
 
     TEST_CASE("sea rock tapers from a summit to a submerged rounded footprint") {
