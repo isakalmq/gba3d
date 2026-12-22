@@ -379,9 +379,9 @@ ledge one tile long, an outer or an inner corner), read from which neighbours it
 `WorldView3D` places one piece of a kit per ledge tile (`assets/overworld/ledges.glb`, one mesh
 per shape, batched like the props) and turns it to the drop. The pieces are one
 cross-section swept along the ridge line, shaped as the edge of a step down, the way the
-GBA draws a ledge: the grass of the high side runs level to a rock lip, a slope of
-mauve-brown rocks about half a tile wide, each running from the lip to the foot, drops a
-quarter of a tile, and a soft shadow lies on the ground below it. The game keeps
+GBA draws a ledge: the grass of the high side runs level to an uneven rock lip, a slope of
+mauve-brown rocks about half a tile wide, each running from the lip to the foot, drops
+a fifth of a tile, and a soft shadow lies on the ground below it. The game keeps
 both sides at one height, so behind the lip the high ground slopes back down to the ground
 over a tile, lit like flat ground so the game's camera can't see it. At the ends of a ledge
 the step comes down into the ground. As on the GBA, the ledge runs through the half of the

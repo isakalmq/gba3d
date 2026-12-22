@@ -168,7 +168,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
-| ledges | about 7,300 for the six pieces (250 KiB) | 3 | the 512x256 px rock texture and a 4x64 px shadow gradient |
+| ledges | about 8,300 for the six pieces (250 KiB) | 3 | the 512x256 px rock texture and a 4x64 px shadow gradient |
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | lamppost | 2,612, 58 KiB | 2 | none |
 | bridge | 7,680 across 32 plank tiles (16 without posts) and 12 ripple tiles (planks 40, planks_ns 312, planks_low_ns 240, ripples_ns 152), 314 KiB | 7 | none |
@@ -254,7 +254,9 @@ with its own material:
   crease does too. `ROCKS` lists a tile's three, uneven on purpose: evenly spaced ones look
   like a rope. `boulder` says which rock a point is on; the mesh bulges with it (`lumps`) and
   the script paints the texture from it (`rock_texture`), so the paint always sits on the
-  shape: a light top, a light left and a darker right side, dark creases. `ROCK_SHADES` are
+  shape: a light top, a light left and a darker right side, dark creases. The rocks' rounded
+  tops reach into the grass, and the grass runs down into the creases, so the lip is
+  scalloped like the sprite's and not a straight cut. `ROCK_SHADES` are
   the sprite's mauve browns, set to come out close to the sprite under the game's light;
 - the shadow on the ground at the foot of the face: black, fading out through its alpha.
   It is alpha blended, so it darkens whatever ground it lies on, and where two pieces'
@@ -273,7 +275,7 @@ outer one) they stop at a mitre instead. At the ends of a ledge (`ramp`) the ste
 down into the ground over a third of a tile: the rock's height, its reach towards the drop and
 its shadow shrink together, rounded off near the tile's edge.
 
-The face is `HEIGHT` (0.28) tall; WorldView3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
+The face is `HEIGHT` (0.22) tall; WorldView3D's ledge hop (`HopHeight`, 0.75 as on the GBA)
 clears it. `godot/assets/overworld/ledges.glb.import` turns off Godot's automatic LODs for
 it: simplifying the thin shadow strip punches holes in it.
 
