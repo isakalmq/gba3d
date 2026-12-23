@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://bqb7ftwpffpfc"
-path="res://.godot/imported/LITTLEROOT_TOWN_BRENDANS_HOUSE_1F_floor.png-deeb37f0f8515c432d8afa7fc534d0af.ctex"
+uid="uid://048wpsyeuqof"
+path="res://.godot/imported/LITTLEROOT_TOWN_BRENDANS_HOUSE_1F_light.webp-6855479e4cf8c8be5160bdecd841b73a.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/interior/rooms/LITTLEROOT_TOWN_BRENDANS_HOUSE_1F_floor.png"
-dest_files=["res://.godot/imported/LITTLEROOT_TOWN_BRENDANS_HOUSE_1F_floor.png-deeb37f0f8515c432d8afa7fc534d0af.ctex"]
+source_file="res://assets/interior/rooms/LITTLEROOT_TOWN_BRENDANS_HOUSE_1F_light.webp"
+dest_files=["res://.godot/imported/LITTLEROOT_TOWN_BRENDANS_HOUSE_1F_light.webp-6855479e4cf8c8be5160bdecd841b73a.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

@@ -16,6 +16,7 @@ preview.py    renders one GLB for review: the game's camera, a three-quarter vie
               elevations, on a tile grid with the player for scale, next to a reference crop
 texgen.py     generates a texture with OpenAI's image API, optionally following reference
               images, and writes the prompt beside it (textures/<name>.json)
+sunlit.py     the palette, wood and export of the sunlit rooms' pieces (see "Sunlit rooms")
 room.py       puts a room together from a room file and renders it next to the GBA screen
 build.sh      rebuilds every piece (or the ones named) and all their variants
 pieces/       one script per model, each writing godot/assets/interior/<piece>.glb; pieces
@@ -157,6 +158,28 @@ game room file), and the renders here lay it over the floor the same way. `--gam
 it as `godot/assets/interior/rooms/<game_map>_floor.png`; `--no-shade` skips it. The
 tuning is at the top of the bake in `room.py` (`SHADE_*`).
 
+### Sunlit rooms
+
+Brendan's ground floor has all its light baked, as a trial for the other rooms: the sun over the
+west wall, the patches it throws through the windows, the colour that bounces between the
+surfaces and the dark where they meet. A room file asks for it with `"sunlit": {}`, which takes
+optionally the way the sun shines (`"sun": [x, y, z]`), its strength (`"sun_energy"`) and the
+light from everywhere else (`"sky"`).
+
+- **Pieces** come from `sunlit.py`: one warm palette (honey oak, cream, silver), painted grain,
+  chunky shapes with rounded edges, and `sunlit.export`, which adds a second UV layer with a
+  place for every face. Colours are what a surface shows in full light. A piece that rooms place
+  turned needs `turns=True`, or its back stays unlit.
+- **The bake** (`bake_light` in `room.py`, part of `--game`) puts every placement into one image,
+  `godot/assets/interior/rooms/<game_map>_light.webp`, 64 texels a tile, and writes each
+  placement's rectangle into the game room file. The windows' light comes from the pieces named
+  `window*`. It takes about two minutes on four cores; `--light-samples 16` makes a draft.
+- **The game** multiplies the paint by that light (`godot/assets/lighting/baked.gdshader`) and
+  adds the people's shadows, which fall the way the baked ones do. Nothing is lit twice, so
+  what the bake shows is what the player sees.
+- Bake again whenever a piece, a place or a light changes. The light image's `.import` is
+  committed: it keeps the image at its full size.
+
 To put a room in the game, write its placements for Godot, then import:
 
 ```bash
@@ -218,6 +241,12 @@ stairs (columns 7-10) the sprite's wall comes a row further forward, so the shel
 steps to Y = -2.5 there, with a return wall between, and `room.py` puts each piece against
 the wall at its own X (`"back"` in the room file). May's is Brendan's mirrored
 (x' = 11 - x), with her yellow tablecloth and pink rug.
+
+The table has May's pieces. Brendan's stand in the same places, but his room is a sunlit one
+with pieces of its own: `sunlit_shell.py`, `fridge.py` (`fridge_silver`), `kitchen_counter_oak.py`,
+`dish_cabinet_oak.py`, `window_sunlit.py`, `stairs_oak.py`, `sideboard_white.py`, `tv_silver.py`,
+`dining_table.py` (`dining_table_oak`) and `dining_chair_oak.py`. The rug and the exit mat are the
+table's.
 
 | Piece | Script | Brendan's: tiles (column, row) | Origin |
 |---|---|---|---|
@@ -361,7 +390,8 @@ left out. Not in the demo (no warp to it yet).
 |---|---|---|---|---|---|
 | Brendan's room | 11 | 74k | 84 | 19.4 | 5.8 MB |
 | May's room | 11 | 74k | 84 | 19.0 | 5.3 MB |
-| Brendan's / May's ground floor | 17 | 73k | 84 | 20.1 | 4.2 MB |
+| May's ground floor | 17 | 73k | 84 | 20.1 | 4.2 MB |
+| Brendan's ground floor, sunlit | 17 | 38k | 54 | 2.8 (its light) | 1.8 MB |
 | Birch's lab | 39 | 98k | 110 | 10.5 | 3.3 MB |
 
 The texture and GLB columns count each model once, however often the room places it.

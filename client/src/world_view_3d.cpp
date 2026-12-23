@@ -266,6 +266,16 @@ struct RoomPiece {
     float yaw = 0;
     /// Uniform scale about the piece's origin (optional; 1 when absent).
     float scale = 1.f;
+    /// In a room with baked light: each mesh's place in its image, by the mesh's name.
+    std::map<std::string, Vector4> light;
+};
+
+/// A sunlit room's baked light (room.py): the image with the light on every surface, the
+/// brightest light it holds, and the way its sun shines, for the people's shadows.
+struct RoomLight {
+    std::string image;
+    float range = 1;
+    Vector3 sun;
 };
 
 /// The room's baked floor shading (room.py): a greyscale image multiplied over the floor
@@ -280,6 +290,7 @@ struct RoomFile {
     std::string map;
     std::vector<RoomPiece> pieces;
     std::optional<FloorShade> floor_shade;
+    std::optional<RoomLight> light;
 };
 
 namespace {
@@ -308,10 +319,18 @@ std::optional<RoomFile> load_room(const std::string& map) {
         piece.position = Vector3(pos[0], pos[1], pos[2]);
         piece.yaw = J::number(p, "yaw", 0.f);
         piece.scale = J::number(p, "scale", 1.f);
+        if (const auto& places = J::field(p, "light"); places.is_object())
+            for (const auto& [mesh, place] : places.items())
+                if (auto r = J::numbers(places, mesh.c_str()); r.size() == 4)
+                    piece.light[mesh] = Vector4(r[0], r[1], r[2], r[3]);
         room.pieces.push_back(std::move(piece));
     }
     if (const auto& fs = J::field(j, "floor_shade"); fs.is_object())
         room.floor_shade = FloorShade{J::string(fs, "image", ""), J::numbers(fs, "rect"), J::number(fs, "height", 0.f)};
+    if (const auto& l = J::field(j, "light"); l.is_object())
+        if (auto sun = J::numbers(l, "sun"); sun.size() == 3)
+            room.light =
+                RoomLight{J::string(l, "image", ""), J::number(l, "range", 1.f), Vector3(sun[0], sun[1], sun[2])};
     return room;
 }
 
@@ -401,7 +420,7 @@ Ref<Mesh> WorldView3D::painted(const WorldPlan::Batch& batch, const Ref<Mesh>& m
     return copy;
 }
 
-void WorldView3D::place_scene(const std::string& name, const Transform3D& xf, const char* dir) {
+Node3D* WorldView3D::instance_scene(const std::string& name, const char* dir) {
     String path = String(dir) + gstr(name) + ".glb";
     std::string key = path.utf8().get_data();
     auto it = scenes_.find(key);
@@ -411,8 +430,11 @@ void WorldView3D::place_scene(const std::string& name, const Transform3D& xf, co
         if (s.is_null()) UtilityFunctions::push_warning("model ", gstr(name), " not found");
         it = scenes_.emplace(key, s).first;
     }
-    if (it->second.is_null()) return;
-    auto* node = Object::cast_to<Node3D>(it->second->instantiate());
+    return it->second.is_valid() ? Object::cast_to<Node3D>(it->second->instantiate()) : nullptr;
+}
+
+void WorldView3D::place_scene(const std::string& name, const Transform3D& xf, const char* dir) {
+    Node3D* node = instance_scene(name, dir);
     if (!node) return;
     lighting_.shade(node);
     node->set_transform(xf);
@@ -464,8 +486,29 @@ void WorldView3D::update_doors(double frame) {
 void WorldView3D::build_room(const RoomFile& room) {
     // Room coordinates are map coordinates: tile (x, y) spans [x, x+1] x [y, y+1], as for the
     // tiles, so the pieces need no offset.
-    for (const auto& p : room.pieces)
-        place_scene(p.name, place(p.position, Math::deg_to_rad(p.yaw), p.scale), InteriorAssets);
+    WorldLighting::BakedLight light;
+    if (room.light) {
+        String path = String(InteriorAssets) + "rooms/" + gstr(room.light->image);
+        if (ResourceLoader::get_singleton()->exists(path)) light.image = ResourceLoader::get_singleton()->load(path);
+        if (light.image.is_null()) UtilityFunctions::push_warning("the room's light ", path, " not found");
+        light.range = room.light->range;
+        // the people's shadows fall the way the baked ones do
+        sun_->set_basis(Basis::looking_at(room.light->sun));
+    }
+    for (const auto& p : room.pieces) {
+        const Transform3D xf = place(p.position, Math::deg_to_rad(p.yaw), p.scale);
+        if (light.image.is_null()) {
+            place_scene(p.name, xf, InteriorAssets);
+            continue;
+        }
+        Node3D* node = instance_scene(p.name, InteriorAssets);
+        if (!node) continue;
+        for (const auto& [mesh, rect] : p.light)
+            if (auto* mi = Object::cast_to<MeshInstance3D>(node->find_child(gstr(mesh), true, false)))
+                lighting_.bake(mi, light, rect);
+        node->set_transform(xf);
+        tiles_->add_child(node);
+    }
     if (room.floor_shade && room.floor_shade->rect.size() == 4 &&
         ResourceLoader::get_singleton()->exists(String(InteriorAssets) + "rooms/" + gstr(room.floor_shade->image))) {
         // contact shadows and wear, as the GBA draws them into its floor tiles; Godot's

@@ -107,6 +107,7 @@ private:
 
     const Model* model(const std::string& name);
     void place_scene(const std::string& name, const godot::Transform3D& xf, const char* dir);
+    godot::Node3D* instance_scene(const std::string& name, const char* dir);
     /// A door of a placed model: a mesh named door_swing_<side> (hinged on that side as seen
     /// from the front, at its origin, and opening inwards) or door_slide_<side> (sliding its
     /// own width that way, into the wall) or door_narrow_<side> (narrowing towards its origin on
