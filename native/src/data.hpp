@@ -25,6 +25,9 @@ namespace gen3 {
 constexpr int MapOffset = 7;   // map buffer coords = map coords + 7
 constexpr int GridMetatileMask = 0x03FF, GridCollisionMask = 0x0C00, GridCollisionShift = 10, GridElevationShift = 12,
               GridUndefined = 0x03FF;
+/// The elevation of a tile of two levels, a bridge people also pass under (ELEVATION_MULTI_LEVEL):
+/// who comes onto it keeps the elevation they had.
+constexpr int MultiLevel = 15;
 /// How high (pixels) a jumper is over a two-tile ledge jump, one entry per 2 of its 32 frames
 /// (event_object_movement.c: sJumpY_High), and its peak.
 constexpr int JumpHigh[] = {4, 6, 8, 10, 11, 12, 12, 12, 11, 10, 9, 8, 6, 4, 0, 0};

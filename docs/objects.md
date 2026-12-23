@@ -53,6 +53,8 @@ holds each type's label and model:
   stand on the foot of the cliff they climb (their metatiles are a row of its face), so
   people on them stand halfway up (`0.5`), and walk up and down the flight smoothly.
 
+- **`joins`** names a type whose connected kit this one's tile is part of, and a kit's
+  **`carries`** a prop that stands on its tile: a sign on a road's deck.
 - **`drawn: false`** draws neither a model nor a crate, for a type that only says what its
   ground is: `water`, for water the game walls off as plain blocked ground (the river's edge
   on Route 119).
@@ -206,15 +208,26 @@ a type with `ground: "overpass"`, `tools/heights/overpasses.py` works out two th
   ground classes and the 3D view (`WorldPlan::under_decks`) all work on the map with those
   tiles in the bridge's place.
 - **The deck's height** is that of the land at the bridge's ends, which the solver keeps level
-  with each other.
+  with each other, or `deck_height` tiles above it. The metatiles with the piece `ramp` lead
+  from an end up to such a deck, evenly.
 
-A person on one of these tiles is under the bridge if their level (`ObjectInfo::level`: the
+A person on a tile of two levels is under the bridge if their level (`ObjectInfo::level`: the
 elevation they came from) is that of the ground there, and on it otherwise
-(`WorldPlan::Deck`). The deck hides who is under it, as in the game.
+(`WorldPlan::Deck`). Nobody passes under its other tiles. The deck hides who is under it, as in
+the game.
 
 The kit (`log_bridge.py`) is one mesh of logs per tile, `across` as above. `bridge.shadow` is
 the same without a model, for a tile of plain water the game draws under a bridge's edge
 (Route 120), which would otherwise be solved and drawn as ground of its own.
+
+`bridge.cycling` is Route 110's Cycling Road (`cycling_road.py`). The map is level, so how high
+it stands is ours to say: two tiles, room for a person below. Its tileset draws which way the
+road goes, so its kit isn't turned with the run (`"turned": false`): the lines along it are the
+default or the piece `east`. What the game draws round the deck is part of the bridge but not
+of the kit people stand on: `bridge.cycling.side` (rails and the deck's side, which the
+kit has already) isn't drawn, and `bridge.cycling.pillar` hangs a pillar from the deck's edge. The
+sign on its wide part is a tile of its own type, `bridge.cycling.sign`, by a location override:
+`joins` makes it part of the road's kit, and the model `carries` the sign.
 
 To map another one, give its metatiles patterns of such a type, all of the bridge's, also the
 ones at its ends that nobody passes under, regenerate the heights and look at the map

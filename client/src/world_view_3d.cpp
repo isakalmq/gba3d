@@ -737,14 +737,28 @@ float WorldView3D::ground(const MapGrid& grid, int x, int y) const { return grou
 float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos, bool afloat, std::optional<int> level) const {
     int x0 = static_cast<int>(std::floor(pos.x)), y0 = static_cast<int>(std::floor(pos.y));
     float fx = pos.x - x0, fy = pos.y - y0;
+    // the deck they're on over a tile, if any
+    auto deck = [&](int x, int y) -> const WorldPlan::Deck* {
+        if (!plan_ || !level) return nullptr;
+        auto it = plan_->decks.find({x, y});
+        return it == plan_->decks.end() || it->second.under == level ? nullptr : &it->second;
+    };
     auto g = [&](int x, int y) {
         auto it = afloat ? stand_heights_.end() : stand_heights_.find({x, y});
-        float base = ground(grid, x, y), stand = it == stand_heights_.end() ? 0.f : it->second;
-        if (!plan_) return base + stand;
-        auto deck = plan_->decks.find({x, y});
-        if (deck == plan_->decks.end()) return base + stand;
-        return level && *level != deck->second.under ? deck->second.height + stand : base;
+        const float stand = it == stand_heights_.end() ? 0.f : it->second;
+        if (const auto* on = deck(x, y)) return on->height + stand;
+        return ground(grid, x, y) + (plan_ && plan_->decks.contains({x, y}) ? 0.f : stand);
     };
+    // on a bridge's ramp and its ends: the slope under their feet, which bends between the tiles' middles
+    auto ramp = [&](int x, int y) {
+        const auto* on = deck(x, y);
+        return on && (on->rise_x != 0 || on->rise_y != 0);
+    };
+    if (ramp(x0, y0) || (fx > 0 && ramp(x0 + 1, y0)) || (fy > 0 && ramp(x0, y0 + 1))) {
+        const int x = x0 + (fx >= 0.5f), y = y0 + (fy >= 0.5f);
+        const auto* on = deck(x, y);
+        return g(x, y) + (on ? on->rise_x * (pos.x - x) + on->rise_y * (pos.y - y) : 0.f);
+    }
     float top = g(x0, y0) + (fx > 0 ? (g(x0 + 1, y0) - g(x0, y0)) * fx : 0);
     if (fy <= 0) return top;
     float bottom = g(x0, y0 + 1) + (fx > 0 ? (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * fx : 0);
