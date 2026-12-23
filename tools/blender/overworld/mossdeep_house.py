@@ -33,7 +33,7 @@ COLOURS = {
     "navy": "#474f6e",
     "slate": "#666680",
     "seam": "#8a8aa2",
-    "plaster": "#c3c4cf",
+    "plaster": "#d2cfca",
     "timber": "#d69673",
     "stone": "#a9a998",
     "moss": "#437f5c",
@@ -44,10 +44,11 @@ COLOURS = {
     "kick": "#cf4654",
     "inlay": "#ffc07c",
     "knob": "#dfe7f4",
-    "board": "#bd5252",
+    "board": "#a23f45",
+    "eave": "#cf5650",
 }
 HOUSES = {  # width in tiles, the smaller roof's half width, and the roof's colours
-    "mossdeep_house": (4, 1.5, {"cover": "#bcbdc8", "pan": "#bd5252", "cap": "#dcdde4", "end": "#f7942f"}),
+    "mossdeep_house": (4, 1.5, {"cover": "#b2b3b8", "pan": "#c44f4f", "cap": "#d8d8da", "end": "#f7942f"}),
     "mossdeep_house_wide": (5, 2.0, {"cover": "#bccde6", "pan": "#cb4253", "cap": "#eef1f7", "end": "#eef1f7"}),
 }
 # the wall's face, the back wall's, the ridge, the eaves' reach from it and their height
@@ -59,7 +60,7 @@ APRON = 1.02  # how far from the ridge the slate apron round its foot comes
 DOOR = (0.88, 1.92)
 FOOTING, PLATE = 0.42, 2.34  # the footing's top, and the underside of the plate under the eaves
 INSIDE = 1.0  # how far the dark behind the door goes in
-ROLL = 0.12  # a cover tile's radius
+ROLL = 0.095  # a cover tile's radius
 
 
 class House:
@@ -262,7 +263,7 @@ def door(h):
     return leaf
 
 
-def slope(h, side, top, run, half, courses, columns, start=0.0):
+def slope(h, side, top, run, half, courses, columns, start=0.0, board=False):
     """One side of a roof: the red tiles in courses that step down it, and a row of round cover
     tiles over each of `columns`."""
     sin, cos = math.sin(PITCH), math.cos(PITCH)
@@ -277,15 +278,20 @@ def slope(h, side, top, run, half, courses, columns, start=0.0):
     for i in range(courses):
         saw += [at(i * step, 0.05), at((i + 1) * step, 0.095)]
     h.profile("pan", [at(0, -0.05), *saw, at(long, -0.05)], -half, half)
-    # the lower edge: a deep red board along the eaves
-    y0, y1 = sorted((RIDGE + side * (run - 0.09), RIDGE + side * (run - 0.005)))
+    # the lower edge: on the main roof a deep board in two reds, which the cover tiles run into
     low = top - long * sin
-    h.box("board", (-half - 0.01, y0, low - 0.15), (half + 0.01, y1, low + 0.03), 0.018)
+    y0, y1 = sorted((RIDGE + side * (run - 0.09), RIDGE + side * (run - 0.005)))
+    h.box("board", (-half - 0.01, y0, low - 0.17), (half + 0.01, y1, low + 0.03), 0.018)
+    if board:
+        y0, y1 = sorted((RIDGE + side * (run - 0.12), RIDGE + side * (run + 0.045)))
+        h.box("eave", (-half - 0.03, y0, low - 0.05), (half + 0.03, y1, low + 0.17), 0.035)
     out = Vector(at(0, 1, 0)) - Vector(at(0, 0, 0))
     for x in columns:
         first = start if abs(x) < h.upper else 0.0
-        a, b = at(first, 0.085, x), at(long + 0.05, 0.085, x)
+        a, b = at(first, 0.085, x), at(long + (-0.06 if board else 0.05), 0.085, x)
         h.rod("cover", a, b, out, ROLL, max(1, round((long - first) / step)))
+        if board:
+            continue
         # the last tile's round end
         end = Vector(b) - Vector(at(0.03, 0, 0)) + Vector(at(0, 0, 0))
         ob = kit.cylinder("end", ROLL * 0.93, 0.05, (0, 0, 0), h.mat("cover"), 12)
@@ -316,7 +322,7 @@ def roof(h):
     columns = [0.25 + 0.5 * i - h.width / 2 for i in range(2 * h.width)]
     a, b = RIDGE - RUN, RIDGE + RUN
     for side in (-1, 1):
-        slope(h, side, TOP, RUN, half - 0.02, 3, columns, start=APRON / math.cos(PITCH) - 0.03)
+        slope(h, side, TOP, RUN, half - 0.02, 3, columns, start=APRON / math.cos(PITCH) - 0.03, board=True)
     under, over = 0.17, 0.12
     for s in (-1, 1):  # the boards along the gables' edges
         edge = [(a, EAVE - under), (RIDGE, TOP - under), (b, EAVE - under)]

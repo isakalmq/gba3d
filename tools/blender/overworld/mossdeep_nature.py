@@ -6,14 +6,14 @@
 writes all three to godot/assets/overworld, or only --variant's:
 
   mossdeep_tree      two tiles by two (0x31a 0x31b over 0x322 0x323, and the same over sand, a cliff's
-                     edge and shallow water, also on Route 127): three scalloped tiers, each lying
-                     over the next, on a short trunk with its roots spread like a star
-  mossdeep_tree_big  three by three (0x302-0x304 over 0x30a-0x30c over 0x312-0x314): a dome of round
-                     clumps in rows, under a cap with a scalloped edge
+                     edge and shallow water, also on Route 127): a dome of plump round lobes in four
+                     tiers, each hanging over the next, on a short trunk with its roots spread
+  mossdeep_tree_big  three by three (0x302-0x304 over 0x30a-0x30c over 0x312-0x314): the same in six
   white_rock         one boulder (0x300) in a few large faces
 
 In a wood the small trees stand two tiles apart in rows a tile apart, so that mesh is kept small.
-The leaves are one colour with a dark lower edge; the paler tops in the drawing are light.
+The leaves are one colour with a dark lower lip, which draws the scallops; the paler tops in the
+drawing are light.
 
 Units are tiles, the front faces -Y, and the origin is the trunk's (or the rock's) foot.
 """
@@ -25,29 +25,42 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import bmesh  # noqa: E402
 import kit  # noqa: E402
-from mathutils import Matrix, Vector  # noqa: E402
+from mathutils import Vector  # noqa: E402
 
 COLOURS = {
-    "leaf": "#88d262",
-    "rim": "#3f8c3a",
-    "under": "#347a32",
-    "bark": "#7a6666",
+    "leaf": "#86d060",
+    "rim": "#3a8a3a",
+    "under": "#2f6f30",
+    "bark": "#6f6258",
     "root": "#a5665c",
 }
-STONE = "#ecece2"
-# the tiers from the bottom up: radius, height of the edge and of the middle, scallops and their turn
-TIERS = ((0.95, 1.08, 1.52, 9, 0.0), (0.69, 1.50, 1.90, 8, 0.5), (0.38, 1.89, 2.18, 6, 0.0))
-CAP = (0.62, 2.42, 2.92, 6, 0.0)
-# the big tree's clumps, a row at a time from the bottom: how far out, how high, how many, how big
-CLUMPS = ((1.02, 1.28, 10, 0.42), (1.06, 1.68, 11, 0.42), (0.86, 2.08, 9, 0.42), (0.56, 2.38, 7, 0.38))
+STONE = "#e4e2d4"
+# the tiers from the bottom up: radius, height of the edge, how tall, lobes and their turn, and how
+# far in the tier above covers it. Together they round off into a dome.
+TIERS = (
+    (0.93, 0.92, 0.42, 10, 0.0, 0.70),
+    (0.80, 1.24, 0.42, 10, 0.5, 0.66),
+    (0.58, 1.55, 0.38, 8, 0.0, 0.45),
+    (0.32, 1.84, 0.26, 5, 0.5),
+)
+BIG_TIERS = (
+    (1.20, 0.94, 0.50, 11, 0.0, 0.75),
+    (1.36, 1.28, 0.54, 13, 0.0, 0.75),
+    (1.22, 1.70, 0.54, 12, 0.5, 0.70),
+    (0.95, 2.12, 0.50, 10, 0.0, 0.60),
+    (0.62, 2.50, 0.42, 7, 0.5),
+    (0.24, 2.88, 0.14, 5, 0.0),
+)
 WHITE_ROCK = (
-    ((-0.30, -0.18, 1.0), 0.80),  # the broad top, tipped to the front left
-    ((0.55, -0.55, 0.85), 0.86),  # the face to the sun
-    ((0.90, 0.35, 0.45), 0.90),
-    ((-0.80, -0.75, 0.30), 0.98),  # the left front corner, turned from the sun
-    ((0.75, -1.0, -0.10), 1.06),
-    ((-1.0, 0.45, 0.35), 0.92),
-    ((0.30, 1.0, 0.50), 0.90),
+    ((-0.20, -0.15, 1.0), 0.78),  # the broad top, tipped to the front left
+    ((0.50, -0.70, 0.90), 0.84),  # the face to the sun
+    ((-0.70, -0.65, 0.75), 0.88),
+    ((0.95, 0.20, 0.60), 0.88),
+    ((-0.85, -0.70, 0.05), 0.98),  # the left front corner, turned from the sun
+    ((0.75, -0.90, -0.05), 1.0),
+    ((-1.0, 0.45, 0.45), 0.88),
+    ((0.30, 1.0, 0.55), 0.86),
+    ((0.90, 0.80, 0.0), 1.02),
 )
 
 
@@ -72,40 +85,39 @@ class Plant:
         self.parts.append(ob)
 
 
-def tier(plant, radius, edge, middle, scallops, turn, closed=False):
-    """A round of leaves whose edge hangs in scallops: up from under the edge, over it and in to
-    the middle. `closed` gives it an underside."""
-    per = 4  # points along a scallop
-    n = scallops * per
-    # (how far out, how high from the edge to the middle, how deep the scallops cut there)
-    rings = ((0.80, -0.16, 0.5), (0.97, -0.06, 1.0), (1.0, 0.30, 1.0), (0.87, 0.60, 0.8), (0.56, 0.87, 0.45))
+def tier(plant, radius, edge, tall, lobes, turn, inner=0.0, under=False):
+    """A ring of plump round lobes that hang over what is below: up from under their edge, round
+    their bellies and in towards the trunk, as far as `inner` of the radius (0 closes the top). Only the lowest needs its underside (`under`)."""
+    per = 5  # points along a lobe
+    n = lobes * per
+    # (how far out, how high, how deep the notches between the lobes cut there)
+    rings = [(0.80, -0.10, 0.4)] if under else []
+    rings += [(0.97, 0.0, 1.0), (1.0, 0.34, 1.0), (0.89, 0.68, 0.9)]
+    if inner < 0.7:
+        rings.append((0.68, 0.88, 0.5))
+    rings.append((max(inner, 0.3), 1.0, 0.15))
     bm = bmesh.new()
     loops = []
     for out, up, cut in rings:
         loop = []
         for i in range(n):
-            across = (i % per) / per * 2 - 1  # -1 at the notch between two scallops, 0 in the middle
-            bulge = math.sqrt(1 - across * across)
-            r = radius * out * (1 - 0.2 * cut * (1 - bulge))
-            z = edge + (middle - edge) * (up - 0.16 * cut * (1 - bulge))
-            t = math.tau * (i / n + turn / scallops)
+            across = (i % per) / per * 2 - 1  # -1 in the notch between two lobes, 0 in the middle
+            dent = cut * (1 - math.sqrt(1 - across * across))
+            r = radius * out * (1 - 0.15 * dent)
+            z = edge + tall * up - 0.3 * tall * dent * up
+            t = math.tau * (i / n + turn / lobes)
             loop.append(bm.verts.new((r * math.cos(t), r * math.sin(t), z)))
         loops.append(loop)
-    top = bm.verts.new((0, 0, middle))
-    dark = set()
+    colours = {}
     for k, (a, b) in enumerate(zip(loops, loops[1:])):
         for i in range(n):
             j = (i + 1) % n
-            face = bm.faces.new((a[i], a[j], b[j], b[i]))
-            if k < 2:
-                dark.add(face)
-    for i in range(n):
-        bm.faces.new((loops[-1][i], loops[-1][(i + 1) % n], top))
-    if closed:
-        foot = bm.verts.new((0, 0, edge - 0.1))
+            colours[bm.faces.new((a[i], a[j], b[j], b[i]))] = "rim" if k <= under else "leaf"
+    if not inner:
+        top = bm.verts.new((0, 0, edge + tall * 1.03))
         for i in range(n):
-            dark.add(bm.faces.new((loops[0][(i + 1) % n], loops[0][i], foot)))
-    plant.add(bm, lambda f: "rim" if f in dark else "leaf", 70)
+            bm.faces.new((loops[-1][i], loops[-1][(i + 1) % n], top))
+    plant.add(bm, lambda f: colours.get(f, "leaf"), 75)
 
 
 def cone(plant, colour, rings, sides):
@@ -144,34 +156,20 @@ def roots(plant, count, reach, tall, red=()):
 def small():
     plant = Plant("mossdeep_tree")
     for spec in TIERS:
-        tier(plant, *spec)
-    cone(plant, "under", ((0.78, 1.03), (0.52, 0.80), (0.24, 0.58)), 16)
-    cone(plant, "bark", ((0.22, 0.66), (0.19, 0.40), (0.27, 0.13), (0.34, -0.04)), 10)
-    roots(plant, 7, 0.62, 0.3)
+        tier(plant, *spec, under=spec == TIERS[0])
+    cone(plant, "under", ((0.80, 0.93), (0.55, 0.70), (0.24, 0.52)), 12)
+    cone(plant, "bark", ((0.23, 0.6), (0.20, 0.36), (0.28, 0.13), (0.36, -0.04)), 8)
+    roots(plant, 7, 0.56, 0.26)
     return plant
 
 
 def big():
     plant = Plant("mossdeep_tree_big")
-    for out, high, count, size in CLUMPS:
-        for i in range(count):
-            t = math.tau * (i + 0.5 * (CLUMPS.index((out, high, count, size)) % 2)) / count
-            bm = bmesh.new()
-            bmesh.ops.create_uvsphere(bm, u_segments=10, v_segments=7, radius=size)
-            lean = Matrix.Rotation(t, 4, "Z") @ Matrix.Rotation(0.5, 4, "Y") @ Matrix.Diagonal((0.92, 1.0, 0.8, 1))
-            bmesh.ops.transform(bm, matrix=lean, verts=bm.verts)
-            bm.normal_update()
-            # what faces the trunk is never seen
-            inside = Vector((-math.cos(t), -math.sin(t), -0.5)).normalized()
-            hidden = [f for f in bm.faces if f.normal.dot(inside) > 0.55]
-            bmesh.ops.delete(bm, geom=hidden, context="FACES")
-            bmesh.ops.translate(bm, vec=(out * math.cos(t), out * math.sin(t), high), verts=bm.verts)
-            plant.add(bm, lambda f: "rim" if f.normal.z < 0.05 else "leaf", 180)
-    tier(plant, *CAP)
-    # the dark between the clumps, and the trunk
-    cone(plant, "under", ((0.3, 2.75), (0.85, 2.25), (1.12, 1.65), (1.05, 1.15), (0.62, 0.86), (0.33, 0.60)), 18)
-    cone(plant, "bark", ((0.33, 0.68), (0.28, 0.44), (0.39, 0.14), (0.48, -0.04)), 12)
-    roots(plant, 9, 0.86, 0.36, red=(0, 3, 5, 8))
+    for spec in BIG_TIERS:
+        tier(plant, *spec, under=spec == BIG_TIERS[0])
+    cone(plant, "under", ((1.02, 0.98), (0.62, 0.72), (0.32, 0.52)), 18)
+    cone(plant, "bark", ((0.33, 0.6), (0.28, 0.40), (0.39, 0.14), (0.48, -0.04)), 12)
+    roots(plant, 9, 0.80, 0.32, red=(0, 3, 5, 8))
     return plant
 
 
@@ -183,7 +181,7 @@ def tree(plant):
 
 def white_rock():
     kit.reset()
-    lumps = (((0.0, 0.0), (0.46, 0.44, 0.66), WHITE_ROCK, 0.0),)
+    lumps = (((0.0, 0.0), (0.50, 0.47, 0.60), WHITE_ROCK, 0.0),)
     model = kit.rock(lumps, kit.material("white_stone", base=STONE, rough=0.8))
     model.name = model.data.name = "white_rock"
     return model

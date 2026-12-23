@@ -26,19 +26,20 @@ from mathutils import Matrix, Vector  # noqa: E402
 
 COLOURS = {
     "navy": "#474f6e",
-    "slate": "#666680",
-    "grey": "#93939d",
-    "pale": "#c9c9c3",
-    "stone": "#b6b6a8",
+    "slate": "#70707f",
+    "grey": "#aaa9a8",
+    "pale": "#d6d5cb",
+    "stone": "#cfccba",
     "white": "#f6f6f6",
-    "olive": "#9a9a50",
-    "dark": "#6e671f",
-    "lime": "#cdd583",
+    "olive": "#b0ad55",
+    "dark": "#857c2f",
+    "lime": "#d5dc86",
     "lamp": "#f79a2c",
     "gold": "#cfc25c",
     "red": "#cf4654",
     "orange": "#ee9473",
     "blue": "#94a4ee",
+    "glint": "#bcdcff",
     "concrete": "#b9b9b4",
 }
 HALF = 4.44  # half the building's width
@@ -58,7 +59,7 @@ class Builder:
     def __init__(self):
         kit.reset()
         self.palette = kit.Palette("space_center", COLOURS, rough=0.7)
-        self.glass = kit.material("glass", base="#a2b8f2", rough=0.2)
+        self.glass = kit.material("glass", base="#8fa6ee", rough=0.15)
         self.paint = kit.Palette("space_center_paint", {k: COLOURS[k] for k in ("white", "pale", "blue")}, rough=0.35)
         self.inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
         self.parts = []
@@ -136,6 +137,7 @@ def body(b):
         for z in (3.02, 4.0):
             b.box("navy", (x0, WALL - 0.03, z), (x1, WALL + 0.02, z + 0.62))
             b.box("glass", (x0 + 0.03, WALL - 0.05, z + 0.05), (x1 - 0.03, WALL + 0.02, z + 0.57))
+            glints(b, pane(x0 + 0.03, x1 - 0.03, z + 0.05, z + 0.57), WALL - 0.053, ((0.32, 0.13), (0.62, 0.05)))
             b.box("lime", (x0, WALL - 0.12, z - 0.09), (x1, WALL + 0.02, z), 0.012)
     for s in (-1, 1):  # the ledges beside the tower
         x0, x1 = sorted((s * 0.46, s * 0.94))
@@ -170,6 +172,38 @@ def body(b):
         b.box("grey", (x - 0.28, BACK - 0.1, low), (x + 0.28, BACK + 0.06, HIGH - 0.12), 0.04)
     b.box("grey", (-HALF, BACK - 0.1, 1.86), (HALF, BACK + 0.08, 2.4), 0.04)
     b.box("slate", (-0.55, BACK - 0.05, 0), (0.55, BACK + 0.03, 1.7), 0.02)  # the way out to the pad
+
+
+def glints(b, outline, y, places, slant=0.55):
+    """Slanting streaks of light on a pane, as the drawing has on all its glass. `outline` is the
+    pane's convex (x, z) outline, counter-clockwise; each of `places` is (where a streak crosses the
+    pane, 0 to 1 from the left, and how wide it is in tiles)."""
+    xs, zs = [p[0] for p in outline], [p[1] for p in outline]
+    reach = (max(zs) - min(zs)) * slant
+    for where, wide in places:
+        x = min(xs) - reach + where * (max(xs) - min(xs) + reach)
+        streak = [(x, min(zs)), (x + wide, min(zs)), (x + wide + reach, max(zs)), (x + reach, max(zs))]
+        for (ax, az), (bx, bz) in zip(outline, outline[1:] + outline[:1]):  # keep what is on the pane
+            inside = [(bx - ax) * (z - az) - (bz - az) * (px - ax) for px, z in streak]
+            kept = []
+            for i, (p, side) in enumerate(zip(streak, inside)):
+                q, other = streak[(i + 1) % len(streak)], inside[(i + 1) % len(streak)]
+                if side >= 0:
+                    kept.append(p)
+                if side * other < 0:
+                    cut = side / (side - other)
+                    kept.append((p[0] + (q[0] - p[0]) * cut, p[1] + (q[1] - p[1]) * cut))
+            streak = kept
+            if len(streak) < 3:
+                break
+        if len(streak) >= 3:
+            bm = bmesh.new()
+            bm.faces.new([bm.verts.new((px, y, z)) for px, z in streak])
+            b.add(kit.from_bmesh("glint", bm, b.mat("glint")))
+
+
+def pane(x0, x1, z0, z1):
+    return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
 
 
 def slabs(b):
@@ -208,7 +242,9 @@ def tower(b):
     for i in range(3):
         z1 = HIGH + 0.02 - i * (tall + 0.06)
         b.shape("navy", octagon(0, z1 - tall, z1, half - 0.03, 0.2), y - 0.02, y + 0.05)
-        b.shape("glass", octagon(0, z1 - tall + 0.05, z1 - 0.05, half - 0.075, 0.185), y - 0.035, y + 0.05)
+        glass = octagon(0, z1 - tall + 0.05, z1 - 0.05, half - 0.075, 0.185)
+        b.shape("glass", glass, y - 0.035, y + 0.05)
+        glints(b, glass, y - 0.038, ((0.36, 0.2), (0.62, 0.07)))
     # its gabled end, over the edge of the roof
     b.shape("grey", [(-half, HIGH), (half, HIGH), (half, HIGH + 0.14), (0, HIGH + 0.4), (-half, HIGH + 0.14)], y, 0.0)
     b.shape("glass", [(-0.2, HIGH + 0.1), (0.2, HIGH + 0.1), (0, HIGH + 0.29)], y - 0.012, y + 0.05)
@@ -242,6 +278,7 @@ def lobby(b):
         b.box("navy", (x0, y + 0.02, 0), (x1, y + 0.1, DOOR_TOP))
         x0, x1 = sorted((s * (DOOR + 0.07), s * (LOBBY - 0.05)))
         b.box("glass", (x0, y, 0.1), (x1, y + 0.06, DOOR_TOP - 0.05))
+        glints(b, pane(x0, x1, 0.1, DOOR_TOP - 0.05), y - 0.003, ((0.5, 0.14), (0.72, 0.05)))
         x0, x1 = sorted((s * (LOBBY - 0.05), s * LOBBY))
         b.box("slate", (x0, y, 0), (x1, WALL + 0.05, DOOR_TOP + 0.02))
         x0, x1 = sorted((s * (LOBBY - 0.02), s * (LOBBY + 0.01)))
@@ -257,6 +294,7 @@ def lobby(b):
         b.box("navy", (x0, y + 0.11, 0.035), (x1, y + 0.15, DOOR_TOP - 0.01))
         x0, x1 = sorted((s * 0.045, s * DOOR))
         b.box("glass", (x0, y + 0.095, 0.1), (x1, y + 0.14, DOOR_TOP - 0.06))
+        glints(b, pane(x0, x1, 0.1, DOOR_TOP - 0.06), y + 0.092, ((0.5, 0.14), (0.72, 0.05)))
         leaves.append(kit.door_leaf(b.parts, motion, (s * (DOOR + 0.03), y + 0.11, 0)))
     b.parts = fixed
     return leaves

@@ -253,12 +253,12 @@ another, so only the chimney carries the UVs its cement texture needs.
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
 | olive_stone | 136 across two meshes | 1 | none, one plain colour |
 | crater | 751 | 1 | a palette of plain colours |
-| mossdeep_house | 7,340 | 4 | a palette of plain colours |
-| mossdeep_house_wide | 10,268 | 4 | a palette of plain colours |
-| space_center | 14,758 | 4 | two palettes of plain colours |
-| mossdeep_tree | 980 | 1 | a palette of plain colours |
-| mossdeep_tree_big | 3,612 | 1 | a palette of plain colours |
-| white_rock | 40 | 1 | none, one plain colour |
+| mossdeep_house | 6,724 | 4 | a palette of plain colours |
+| mossdeep_house_wide | 9,476 | 4 | a palette of plain colours |
+| space_center | 14,852 | 4 | two palettes of plain colours |
+| mossdeep_tree | 1,469 | 1 | a palette of plain colours |
+| mossdeep_tree_big | 2,310 | 1 | a palette of plain colours |
+| white_rock | 44 | 1 | none, one plain colour |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -358,17 +358,19 @@ The dug fields, the paths and the soil the crater lies in are ground classes, no
 
 The two houses are one script. Their roof is red pans under grey cover tiles, and those are two materials,
 not light on one: past the ridge, where the sun is stronger, the drawing has the grey turn white and the
-red turn orange. The smaller roof on the ridge is the same tiles again.
+red turn orange. The covers are a third of their spacing, so that the roof reads as red, and run into a
+deep red board along the eaves. The smaller roof on the ridge is the same tiles again.
 
 The Space Center's drawing gives the front five of its eight rows. At the height that asks for, the
 building is three and a half tiles deep from the game's camera, so the rest of its block is the launch
 pad: the rocket and its three towers stand on the ground behind the building and show over its roof, as
-drawn. People walk along the north side of the pad.
+drawn. People walk along the north side of the pad. All glass on the front has the drawing's slanting
+streaks (`glints`), thin faces just before the pane.
 
-The small tree has three tiers with scalloped edges, one colour of leaves over a dark edge. It stands in
-woods like Fallarbor's, so it is one small mesh. Those in shallow water are their own object type, with
-shallow water as their ground. The big tree is a dome of round clumps under the same scalloped cap. The
-white rock is cut like Fallarbor's (`kit.rock`), into one boulder.
+The trees are domes of plump round lobes in tiers (`tier` in `mossdeep_nature.py`), four on the small one
+and six on the big one. The leaves are one colour, and each lobe has a dark lower lip, which draws the
+scallops as the sprite's outlines do. The small tree stands in woods like Fallarbor's, so its mesh is small. Those in shallow water are their own object type, with
+shallow water as their ground. The white rock is cut like Fallarbor's (`kit.rock`), into one boulder.
 
 ## The ledge kit
 
