@@ -684,7 +684,7 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
         terrain_material_->set_shader_parameter("world_offset", world_offset);
         if (plan.ground_textures) {
             Ref<ImageTexture> coverage = ImageTexture::create_from_image(
-                image(plan.ground_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGB8));
+                image(plan.ground_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
             if (ground_material_.is_null()) {
                 ground_material_.instantiate();
                 ground_material_->set_shader(ResourceLoader::get_singleton()->load(GroundShader));
@@ -708,8 +708,8 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
                 if (material == water) {
                     // the land's ground carried out over the water (WorldPlan::shore_rgb)
                     material->set_shader_parameter(
-                        "coverage", ImageTexture::create_from_image(
-                                        image(plan.shore_coverage, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGB8)));
+                        "coverage", ImageTexture::create_from_image(image(plan.shore_coverage, 2 * tin.width,
+                                                                          2 * tin.height, Image::FORMAT_RGBA8)));
                     material->set_shader_parameter(
                         "ground_colours", ImageTexture::create_from_image(image(plan.shore_rgb, 2 * tin.width,
                                                                                 2 * tin.height, Image::FORMAT_RGB8)));

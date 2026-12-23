@@ -348,6 +348,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | tree (2x2 tiles) | `nature/tree` or `nature/tree_b` (picked per tree), between its two trunk tiles, at 0.97 ± 0.05 of its modelled size and any turn |
 | flower bed | `overworld/flowers`, one clump per tile, any turn |
 | tall flowers (Verdanturf, Route 117) | `overworld/tall_flowers_yellow`, `overworld/tall_flowers_pink`, one clump per tile, any turn |
+| tree of Fallarbor and Routes 113 and 114 | `overworld/fallarbor_tree`, on its pair of trunk halves, always the same way round |
+| sprouts, rocks and crater there | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
 | puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles |
 | tall grass, long grass, ash-covered grass | `overworld/tall_grass` (meshes `long`, and `tuft_0` and `ash_0` to `_3`, picked and turned per tile), one per tile |
@@ -429,13 +431,15 @@ light. Games without a height table default to daylight outside modelled rooms.
   meadow and rock patterns use connected world coordinates.
   Where the ground's look has an edge against its neighbour (`ground_looks.json`'s `edges`:
   sand against anything, the pale paths against grass), the two meet in a crisp, slightly
-  ragged line with a darker rim, in the shape the artwork gives it
+  ragged line with a darker or lighter rim, in the shape the artwork gives it
   ([ground outlines](height-solver.md#ground-outlines)). `ground_edges.cpp` works out that shape
   as a texture and `ground_edge` in `ground.gdshaderinc` draws it. Other ground classes blend
   into each other.
 - A ground class with `litter` in its look (Fortree's ground) has fallen leaves on it:
   `fallen_leaves` in `ground.gdshaderinc` strews them over three turned grids, fewer where the
   litter ends. Seen from too far away for single leaves they become a tint.
+- `stones` in the look (Fallarbor's soil and dug fields) strews small flat stones and clods over it
+  in the soil's own colour (`small_stones`), for the dashes the games draw there.
 - Actors share a soft multiply patch underfoot. It stays on the ground during
   a ledge hop, widens on the bike and hides while flying.
 

@@ -58,6 +58,12 @@ fortree.py    Fortree's tree houses with their platforms and ladders, and its gi
                                                              -> godot/assets/overworld/treehouse.glb, fortree_tree.glb
 rope_bridge.py  the rope bridge between them: a tile of slats for each set of ends, and the same lowered under a person
                                                              -> godot/assets/overworld/rope_bridge.glb
+fallarbor_house.py  Fallarbor's plank house, plain, with Cozmo's telescope and under Route 113's ash (all, or --variant NAME)
+                                                             -> godot/assets/overworld/fallarbor_house.glb, fallarbor_house_telescope.glb, fallarbor_house_ash.glb
+fallarbor_tree.py   the clipped tree of Fallarbor and Routes 113 and 114
+                                                             -> godot/assets/overworld/fallarbor_tree.glb
+fallarbor_ground.py  the sprouts, grey-green rocks and small crater on the soil there (all, or --variant NAME)
+                                                             -> godot/assets/overworld/sprout.glb, olive_stone.glb, crater.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -174,6 +180,11 @@ buildings. Room files can stage an outdoor preview.
 | `treehouse` | a kit for Fortree's six houses: `house` on the door's tile, `back`, `middle` and `front` per row of the platform, `ramp` for the ladder | `house` the door tile's centre; the platform the middle of its row; the ladder its upper tile's centre; all at the deck's height, two tiles up |
 | `rope_bridge` | one `slats_<edges>` per bridge tile, `slats_low_<edges>` for the one a person stands on | the tile's centre, at the deck's height |
 | `fortree_tree` | `tall` on a trunk the map shows (0x251 over 0x241), `low` where only the crown shows (0x251 over 0x25c) | the middle of the two tiles, on the ground |
+| `fallarbor_house`, `_telescope`, `_ash` | their 4x4 blocks (the walls are 0x285-0x297 of the Fallarbor tileset, the ash-covered one is 0x2de-0x30f); the top row is roof, the door in the second column | the middle of the width, 1.5 tiles north of the block's south edge |
+| `fallarbor_tree` | one per pair of trunk halves, also where only part of the crown shows; always the same way round, as drawn, size 0.94-1.06 | between the two trunk tiles, a little south of their middle |
+| `sprout` | `ne`, `sw` or `both` for the quarters of the tile it grows in (0x29f or 0x2fc, 0x2a7 or 0x2ec, 0x29b) | the tile's centre |
+| `olive_stone` | `stone` (0x219, 0x223) or `pair` (0x21a) | the tile's centre |
+| `crater` | its 3x3 block (0x325-0x337); people walk over it | the block's middle |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -225,6 +236,12 @@ another, so only the chimney carries the UVs its cement texture needs.
 | treehouse | 6,108 across five meshes, 184 KiB | 2 | two palettes of plain colours |
 | fortree_tree | 4,680 across two meshes, 154 KiB | 2 | two palettes of plain colours |
 | rope_bridge | 3,296 across eight meshes, 114 KiB | 1 | a palette of plain colours |
+| fallarbor_house, _ash | 5,824 | 6 | a palette of plain colours |
+| fallarbor_house_telescope | 7,780 | 6 | a palette of plain colours |
+| fallarbor_tree | 1,330 | 1 | a palette of plain colours |
+| sprout | 864 across three meshes | 1 | a palette of plain colours |
+| olive_stone | 136 across two meshes | 1 | none, one plain colour |
+| crater | 751 | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -297,6 +314,28 @@ and the giant trees' use the same leaf function: rings of long pointed leaves.
 
 `rope_bridge.py` is slats on two ropes, two to a tile and one more over each end. The game lowers the tile a person stands
 on, so each piece has a `low` twin.
+
+## Fallarbor Town
+
+The three houses are one drawing in two sets of colours, so they are one script: a hut of upright
+boards under a gable of barrel tiles. The sprite's yellow stripes down the roof, and those on the awning,
+are light on its shape, so there are no strips on it: the tiles are one surface in one colour with round
+rolls (`tiles` in `fallarbor_house.py`), a little glossy to catch the sun. Cozmo's has the telescope on
+its roof, on a saddle over the ridge that is higher than the rolls and three of them wide, so that no tile
+pokes through it.
+
+A wood of `fallarbor_tree` has hundreds of trees in view, two tiles apart in rows a tile apart. So the tree
+is small (one surface, 1,330 triangles), and its three cushions step back as they rise, which shows all
+three from the game's camera as the sprite does. Each is a smooth clipped shape in soft clumps, not single
+leaves: with leaves the trees looked like lettuces. The trees of Mt. Chimney, Jagged Pass and Route 112
+are another sprite (pink evergreens) and need a model of their own.
+
+The grey-green rocks are blocks cut by a few planes (`BOULDER`, `CHIP` in `fallarbor_ground.py`) into large
+flat faces with sharp edges. They are all one colour: a face is pale or dark by how it stands to the sun, so
+turn a cut rather than tint a face.
+
+The dug fields, the paths and the soil the crater lies in are ground classes, not models
+([ground outlines](../../../docs/height-solver.md#ground-outlines)).
 
 ## The ledge kit
 

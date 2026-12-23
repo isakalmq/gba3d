@@ -351,7 +351,7 @@ TEST_CASE("Island Cave's beach continues along both rock faces up to the water c
     for (int qx : {13, 14, 23, 24}) {
         auto wet = static_cast<size_t>(37 - 2 * terrain.y0) * 2 * terrain.width + qx - 2 * terrain.x0;
         auto beach = wet + 2 * terrain.width;
-        CHECK(p.shore_coverage[3 * wet + 1] > 0);
+        CHECK(p.shore_coverage[4 * wet + 1] > 0);
         for (size_t channel = 0; channel < 3; ++channel)
             CHECK(p.shore_rgb[3 * wet + channel] == p.shore_rgb[3 * beach + channel]);
     }
@@ -361,9 +361,9 @@ TEST_CASE("Island Cave's beach continues along both rock faces up to the water c
         for (int q : {0, 1}) {
             auto beach = static_cast<size_t>(2 * (21 - in.y0)) * 2 * in.width + 2 * (x - in.x0) + q;
             auto foot = beach - 2 * in.width;
-            CHECK(p.ground_coverage[3 * beach + 1] > 0);
+            CHECK(p.ground_coverage[4 * beach + 1] > 0);
             CHECK(in.ground[foot] == in.ground[beach]);
-            CHECK(p.ground_coverage[3 * foot + 1] == p.ground_coverage[3 * beach + 1]);
+            CHECK(p.ground_coverage[4 * foot + 1] == p.ground_coverage[4 * beach + 1]);
         }
     auto on_beach = [&](int x, int y) {
         using gba3d::Shoreline;
@@ -396,7 +396,7 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK(p.terrain_mesh->vertex_count() > 0);
     REQUIRE(p.ground_textures);
     CHECK(p.ground_rgb.size() == 3 * 4 * tin.tiles.size());
-    CHECK(p.ground_coverage.size() == 3 * 4 * tin.tiles.size());
+    CHECK(p.ground_coverage.size() == 4 * 4 * tin.tiles.size());
     CHECK(p.shaded);
     CHECK(p.shade.width == tin.width * gba3d::GroundShade::Samples);
     // the heights are the solved ones, in half-steps of HalfStep

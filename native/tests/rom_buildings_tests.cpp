@@ -17,8 +17,9 @@ using namespace emerald::test;
 
 namespace {
 
-/// The objects on a map as the ROM's map data has it.
-std::vector<ObjectInstance> objects_on(const std::string& map) {
+/// The objects on a map as the ROM's map data has it, with those of the strips of its neighbours
+/// and the border around it; with `own`, only those whose bottom row is on the map itself.
+std::vector<ObjectInstance> objects_on(const std::string& map, bool own = false) {
     std::ifstream f(rom_states::rom(), std::ios::binary);
     RomImage rom(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
     const auto& d = bpee();
@@ -26,7 +27,16 @@ std::vector<ObjectInstance> objects_on(const std::string& map) {
     REQUIRE(id != d.maps.end());
     auto grid = GridReader(d).load(rom, id->first.first, id->first.second);
     REQUIRE(grid);
-    return Game::of(d).objects.find(*grid, map, 0);
+    auto objects = Game::of(d).objects.find(*grid, map, 0);
+    if (own) {
+        // the buffer is the map and gen3::MapOffset tiles round it, one more in the east (fieldmap.h)
+        int width = grid->width - 2 * grid->offset - 1, height = grid->height - 2 * grid->offset;
+        std::erase_if(objects, [&](const ObjectInstance& o) {
+            int bottom = o.y + o.height - 1;
+            return o.x < 0 || o.x + o.width > width || bottom < 0 || bottom >= height;
+        });
+    }
+    return objects;
 }
 
 /// The doors of a type's whole buildings, whose door is in `column` of their bottom row.
@@ -98,6 +108,46 @@ TEST_SUITE("rom") {
             CHECK((type->model || type->ground != ObjectType::Ground::Level));
             CHECK((!o.fragment || type->hide_fragments));
         }
+    }
+
+    TEST_CASE("objects: Fallarbor's houses, trees, rocks, sprouts and crater, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto all = objects_on("FALLARBOR_TOWN"), objects = objects_on("FALLARBOR_TOWN", true);
+        CHECK(doors(objects, "house.fallarbor", 1) == Doors{{1, 6}});             // MOVE_RELEARNERS_HOUSE
+        CHECK(doors(objects, "house.fallarbor.telescope", 1) == Doors{{6, 17}});  // COZMOS_HOUSE
+        CHECK(doors(objects, "crater", 0) == Doors{{1, 16}});                     // 0x325 to 0x337
+        CHECK(doors(objects, "stone.olive", 0) == Doors{{5, 6}, {5, 7}, {11, 6}, {11, 7}});  // 0x223
+        // map.bin has 13 tiles with a sprout in the north-east (0x29f) and 2 in the south-west (0x2a7)
+        auto sprouts = [](const std::vector<ObjectInstance>& on, const std::string& piece) {
+            return std::count_if(on.begin(), on.end(),
+                                 [&](const auto& o) { return o.type == "sprout" && o.piece == piece; });
+        };
+        CHECK(sprouts(objects, "ne") == 13);
+        CHECK(sprouts(objects, "sw") == 2);
+        // a tree by each pair of trunk halves in map.bin, such as 0x2ca 0x2cb under 0x2c2 0x2c3 by the cliff
+        CHECK(doors(objects, "tree.fallarbor", 0).size() == 9);
+        CHECK(doors(objects, "tree.fallarbor", 0).contains({4, 4}));
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : all) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground != ObjectType::Ground::Level));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+        // the same tileset's other two maps
+        auto east = objects_on("ROUTE113", true), west = objects_on("ROUTE114", true);
+        CHECK(doors(east, "house.fallarbor.ash", 1) == Doors{{33, 5}});  // GLASS_WORKSHOP
+        CHECK(doors(west, "house.fallarbor", 1) == Doors{{29, 5}});      // FOSSIL_MANIACS_HOUSE
+        CHECK(doors(east, "tree.fallarbor", 0).size() == 243);
+        CHECK(doors(west, "tree.fallarbor", 0).size() == 96);
+        CHECK(doors(west, "tree.fallarbor", 0).contains({3, 13}));  // 0x26e 0x2ce
+        CHECK(doors(west, "tree.fallarbor", 0).contains({5, 13}));  // 0x2cf 0x2ce
+        CHECK(sprouts(east, "both") == 7);
+        CHECK(doors(east, "stone.olive", 0).size() == 11);
+        CHECK(doors(east, "stone.olive.pair", 0).size() == 11);
     }
 
     TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {

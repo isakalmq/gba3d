@@ -14,7 +14,7 @@
   },
   "tilesets": {
     "gTileset_General":   {"default": "rock", "0x0AF,0x0B3,0x0BB,0x0BC,0x0CF": "waterfall"},
-    "gTileset_Fallarbor": {"default": "rock", "0x268-0x27F": "strata", "0x220-0x22F,0x2C0-0x351": "ash", "0x230-0x265": "ash_cliff"},
+    "gTileset_Fallarbor": {"default": "rock", "0x268-0x27F,0x2C2-0x2C3": "strata", "0x220-0x22F,0x2C0-0x351": "ash", "0x230-0x265": "ash_cliff"},
     "gTileset_Lavaridge": {"default": "volcanic"}
   },
   "maps": {

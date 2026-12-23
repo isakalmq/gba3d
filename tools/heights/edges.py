@@ -11,7 +11,9 @@ grounds_<game>.json's "edges" says which classes have one, and against what:
 The pixels of the ground outside (grass) are those in its colour (the commonest pixel of its
 `examples`) joined to the tile's side in a patch of MIN_PATCH or more: the outer ground's
 colour is also used for lone specks on the inner ground, and in the gaps of its dotted rim.
-The rest of the tile keeps the class of its quarter.
+The rest of the tile keeps the class of its quarter, except for marks the outer ground has of its
+own (the ash soil's dashes): patches up to MAX_MARK that are cut off from the rest. A ground
+whose edge fades out in dots of another colour names it in "fades"; it counts as outside too.
 
 To give more grounds outlines, add them to "edges" (and how the 3D view draws the line, to
 native/data/ground_looks.json), then rerun export.py.
@@ -23,30 +25,42 @@ from collections import Counter
 
 SIZE = 16  # a metatile's pixels each way
 MIN_PATCH = 4  # pixels; fewer are specks of the inner ground, or gaps in its rim
+MAX_MARK = 12  # pixels; the most a mark on the outer ground has
 
 
-def outside(pixels: list, colours: set, min_patch: int = MIN_PATCH) -> set[int]:
-    """The pixels (indices, row-major) in one of `colours` that are joined, side by side, to
-    the edge of the tile in a patch of at least `min_patch`."""
-    out: set[int] = set()
-    seen: set[int] = set()
-    for start, c in enumerate(pixels):
-        if start in seen or c not in colours:
+def patches(among: set[int]) -> list[list[int]]:
+    """The pixels `among` (indices, row-major) in patches joined side by side."""
+    out, left = [], set(among)
+    for start in sorted(among):
+        if start not in left:
             continue
-        patch, todo, at_side = [], [start], False
-        seen.add(start)
+        left.discard(start)
+        patch, todo = [], [start]
         while todo:
             i = todo.pop()
             patch.append(i)
             x, y = i % SIZE, i // SIZE
-            at_side = at_side or x in (0, SIZE - 1) or y in (0, SIZE - 1)
             for nx, ny in ((x - 1, y), (x + 1, y), (x, y - 1), (x, y + 1)):
                 j = ny * SIZE + nx
-                if 0 <= nx < SIZE and 0 <= ny < SIZE and j not in seen and pixels[j] in colours:
-                    seen.add(j)
+                if 0 <= nx < SIZE and 0 <= ny < SIZE and j in left:
+                    left.discard(j)
                     todo.append(j)
-        if at_side and len(patch) >= min_patch:
+        out.append(patch)
+    return out
+
+
+def outside(pixels: list, colours: set, min_patch: int = MIN_PATCH) -> set[int]:
+    """The pixels (indices, row-major) in one of `colours` that are joined, side by side, to
+    the edge of the tile in a patch of at least `min_patch`, and the outer ground's own marks
+    among them."""
+    at_side = {i for i in range(SIZE * SIZE) if i % SIZE in (0, SIZE - 1) or i // SIZE in (0, SIZE - 1)}
+    out: set[int] = set()
+    for patch in patches({i for i, c in enumerate(pixels) if c in colours}):
+        if len(patch) >= min_patch and at_side.intersection(patch):
             out.update(patch)
+    if out:
+        rest = sorted(patches(set(range(SIZE * SIZE)) - out), key=len)
+        out.update(i for patch in rest[:-1] if len(patch) <= MAX_MARK for i in patch)
     return out
 
 
@@ -148,7 +162,8 @@ class Outlines:
         key = (pri, sec, mid, tuple(quarters))
         if key not in self._metatiles:
             pixels, colours = self._ground(pri, sec, mid), {o: self._colours[o] for o in others}
-            cells = outline(pixels, quarters, colours)
+            fades = set().union(*(self.table.fades.get(q, ()) for q in quarters if q))
+            cells = outline(pixels, quarters, {o: c | fades for o, c in colours.items()})
             index = None
             if cells is not None:
                 index = self._index.setdefault(tuple(cells), len(self.found))

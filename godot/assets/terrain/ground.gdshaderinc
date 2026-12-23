@@ -72,7 +72,7 @@ float grass_height(vec2 point) {
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
 // `base` holds the ground's blend already. Where it doesn't, the terrain has coloured the spot
 // itself (a cliff, a bank), and the line would be drawn over that: leave it.
-vec3 ground_edge(vec3 base, vec3 p, inout vec3 weights) {
+vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights) {
 	ivec2 size = textureSize(ground_edges, 0);
 	vec2 at = ground_uv(p) * vec2(size) - 0.5;
 	float aa = max(0.12 * length(fwidth(at)), 0.02);   // before any return: derivatives need every pixel
@@ -106,13 +106,14 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec3 weights) {
 	vec3 colour = texelFetch(ground_palette, ivec2(over, 0), 0).rgb;
 	if (over != other && number < 255) {
 		// the rim, and a softer band behind it
-		vec3 rim = texelFetch(ground_palette, ivec2(number - 1, 2), 0).rgb;
-		vec3 band = texelFetch(ground_palette, ivec2(number - 1, 3), 0).rgb;
+		vec4 rim_texel = texelFetch(ground_palette, ivec2(number - 1, 2), 0);
+		vec4 band_texel = texelFetch(ground_palette, ivec2(number - 1, 3), 0);
+		vec3 rim = rim_texel.rgb / rim_texel.a, band = band_texel.rgb / band_texel.a;   // over 1 lightens
 		colour *= mix(rim, vec3(1.0), smoothstep(0.62 - aa, 0.70 + aa, line + 0.16 * ragged));
 		colour *= mix(band, vec3(1.0), smoothstep(0.75, 1.0, line + 0.1 * ragged));
 	}
 	colour = mix(texelFetch(ground_palette, ivec2(other, 0), 0).rgb, colour, inside);
-	vec3 look = mix(texelFetch(ground_palette, ivec2(other, 1), 0).rgb, texelFetch(ground_palette, ivec2(over, 1), 0).rgb, inside);
+	vec4 look = mix(texelFetch(ground_palette, ivec2(other, 1), 0), texelFetch(ground_palette, ivec2(over, 1), 0), inside);
 	weights = mix(look, weights, own);
 	return mix(colour, base, own);
 }
@@ -145,8 +146,36 @@ vec3 fallen_leaves(vec3 base, vec2 point, float thick) {
 	return mix(seen, mix(base, vec3(0.76, 0.78, 0.53), 0.45 * thick), smoothstep(0.35, 0.9, pixel));
 }
 
+// Small flat stones and clods in the soil at `point`, `thick` of them (0-1), in the soil's own
+// colour: lighter where the light falls on their far side, and dark along the near one, as the
+// games' dashes are. Two sizes, each on a grid with every other row shifted. Too small to see,
+// they even out to the soil's colour.
+vec3 small_stones(vec3 base, vec2 point, float thick) {
+	const vec2 grids[2] = vec2[](vec2(2.3, 3.4), vec2(4.7, 6.6));   // squares along a tile, east and south
+	float pixel = max(length(fwidth(point)), 0.0001);   // before the return: derivatives need every pixel
+	if (thick < 0.01) return base;
+	vec3 seen = base;
+	for (int i = 0; i < 2; i++) {
+		vec2 at = point * grids[i] + 5.3 * float(i);
+		at.x += 0.5 * mod(floor(at.y), 2.0);
+		vec3 cell = vec3(floor(at), 31.0 + float(i) * 17.0);
+		if (hash(cell + 3.1) > thick * 0.62) continue;
+		vec2 off = fract(at) - 0.5 - 0.34 * (vec2(hash(cell + 11.7), hash(cell + 23.9)) - 0.5);
+		off.y += 0.22 * (hash(cell + 41.3) - 0.5) * off.x;   // lying a little askew
+		vec2 size = vec2(0.20 + 0.13 * hash(cell + 57.1), 0.17 + 0.07 * hash(cell + 71.9));
+		float soft = pixel * grids[i].y / size.y;
+		float body = length(off / size) + 0.12 * (vnoise(vec3(at * 5.0, 9.0)) - 0.5);
+		float under = length((off - vec2(0.02, 0.07)) / (size * 1.04));
+		float shown = 1.0 - smoothstep(0.25, 0.8, pixel * grids[i].y);
+		seen = mix(seen, base * vec3(0.84, 0.81, 0.83), shown * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, under)));
+		vec3 stone = base * mix(vec3(1.10, 1.10, 1.09), vec3(0.98, 0.97, 0.98), smoothstep(-0.7, 0.5, off.y / size.y));
+		seen = mix(seen, stone, shown * (1.0 - smoothstep(1.0 - soft, 1.0 + soft, body)));
+	}
+	return seen;
+}
+
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
-	vec3 weights = texture(coverage, ground_uv(p)).rgb;
+	vec4 weights = texture(coverage, ground_uv(p));
 	base = ground_edge(base, p, weights);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
@@ -164,5 +193,5 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	// the painted sand's light and dark patches and its pebbles, without its orange
 	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
 	base = base * ground_mottle(p) + weights.r * grass_detail + weights.g * sand_detail;
-	return fallen_leaves(base, p.xz, weights.b);
+	return fallen_leaves(small_stones(base, p.xz, weights.a), p.xz, weights.b);
 }

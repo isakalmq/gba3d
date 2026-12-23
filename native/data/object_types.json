@@ -9,6 +9,22 @@
    "label": "Small evergreen", "ground": "free",
    "model": {"props": ["overworld/evergreen"], "scale_jitter": 0.045, "turn": "random"}
   },
+  "tree.fallarbor": {
+   "label": "Fallarbor's clipped tree", "ground": "free", "fragments": "hide",
+   "model": {"props": ["overworld/fallarbor_tree"], "at": [1.0, 1.65], "ground": [0, 1], "scale_jitter": 0.06}
+  },
+  "sprout": {
+   "label": "Sprouts in the ash", "model": {"props": ["overworld/sprout"], "flat": true}
+  },
+  "stone.olive": {
+   "label": "Grey-green rock", "model": {"props": ["overworld/olive_stone#stone"]}
+  },
+  "stone.olive.pair": {
+   "label": "Grey-green rock and two small ones", "model": {"props": ["overworld/olive_stone#pair"]}
+  },
+  "crater": {
+   "label": "Small crater", "model": {"props": ["overworld/crater"], "at": [1.5, 1.5], "flat": true}
+  },
   "puddle": {
    "label": "Puddle",
    "model": {"props": ["overworld/puddle"], "flat": true}
@@ -174,6 +190,15 @@
   "house.verdanturf.wide": {
    "label": "Wide Verdanturf house",
    "model": {"scene": "overworld/verdanturf_house_wide", "at": [2.5, 2.5]}
+  },
+  "house.fallarbor": {
+   "label": "Fallarbor house", "model": {"scene": "overworld/fallarbor_house", "at": [2.0, 2.5]}
+  },
+  "house.fallarbor.telescope": {
+   "label": "Fallarbor house with a telescope", "model": {"scene": "overworld/fallarbor_house_telescope", "at": [2.0, 2.5]}
+  },
+  "house.fallarbor.ash": {
+   "label": "Ash-covered Fallarbor house", "model": {"scene": "overworld/fallarbor_house_ash", "at": [2.0, 2.5]}
   },
   "battle_tent": {
    "label": "Battle Tent",

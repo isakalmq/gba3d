@@ -263,11 +263,13 @@ std::optional<MapHeights::Deck> Heights::deck_at(const std::string& name, int x,
 std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vector<GroundClass>& classes) {
     auto root = nlohmann::json::parse(text.begin(), text.end());
     const auto& looks = root.at("looks");
-    auto unit = [](const nlohmann::json& v, const std::string& what) {
+    auto number = [](const nlohmann::json& v, const std::string& what, float most) {
         float f = v.get<float>();
-        if (f < 0 || f > 1) throw std::runtime_error("ground looks: " + what + " out of 0-1");
+        if (f < 0 || f > most)
+            throw std::runtime_error("ground looks: " + what + " out of 0-" + (most > 1 ? "1.5" : "1"));
         return f;
     };
+    auto unit = [&](const nlohmann::json& v, const std::string& what) { return number(v, what, 1); };
     std::vector<GroundLook> out(classes.size());
     for (size_t i = 0; i < classes.size(); i++) {
         auto it = looks.find(classes[i].name);
@@ -277,10 +279,11 @@ std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vec
         if (auto v = it->find("lawn"); v != it->end()) l.lawn = unit(*v, classes[i].name + " lawn");
         if (auto v = it->find("sand"); v != it->end()) l.sand = unit(*v, classes[i].name + " sand");
         if (auto v = it->find("litter"); v != it->end()) l.litter = unit(*v, classes[i].name + " litter");
-        auto rgb = [&](const nlohmann::json& v, const char* what) {
+        if (auto v = it->find("stones"); v != it->end()) l.stones = unit(*v, classes[i].name + " stones");
+        auto rgb = [&](const nlohmann::json& v, const char* what, float most = 1) {
             if (!v.is_array() || v.size() != 3)
                 throw std::runtime_error("ground looks: " + classes[i].name + " " + what + " is not [r, g, b]");
-            return Colour{unit(v.at(0), what), unit(v.at(1), what), unit(v.at(2), what)};
+            return Colour{number(v.at(0), what, most), number(v.at(1), what, most), number(v.at(2), what, most)};
         };
         if (auto v = it->find("colour"); v != it->end()) l.colour = rgb(*v, "colour");
         if (auto v = it->find("edges"); v != it->end())
@@ -293,8 +296,8 @@ std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vec
                 if (e == v->end()) e = v->find("*");
                 if (e == v->end()) continue;
                 GroundEdge edge;
-                if (auto c = e->find("rim"); c != e->end()) edge.rim = rgb(*c, "rim");
-                if (auto c = e->find("band"); c != e->end()) edge.band = rgb(*c, "band");
+                if (auto c = e->find("rim"); c != e->end()) edge.rim = rgb(*c, "rim", 1.5f);
+                if (auto c = e->find("band"); c != e->end()) edge.band = rgb(*c, "band", 1.5f);
                 l.edges[static_cast<int>(k)] = edge;
             }
     }

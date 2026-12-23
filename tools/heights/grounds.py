@@ -17,6 +17,9 @@ The file holds:
                (water: a tree by a pond stands on the grass, not in the pond).
   "edges":     {class: [class, ...]}: the grounds a class's metatiles can show along their
                sides, with a line between them that edges.py takes from the artwork.
+  "fades":     {class: ["#rrggbb", ...]}: the colours its edge fades into those grounds with.
+               Along a side they count as the ground outside, or a strip of it a few pixels
+               wide between two fields would be lost.
   "examples":  {class: ["tileset 0xMID", ...]}, metatiles that are all of a class: `seed`
                matches the rest against their colours.
   "tilesets":  {tileset: {"0x1a2": class, "0x1a3": [nw, ne, sw, se]}}: a metatile's class,
@@ -69,6 +72,9 @@ class GroundTable:
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.examples: dict[str, list[str]] = d.get("examples", {})
         self.edges: dict[str, list[str]] = d.get("edges", {})
+        self.fades = {
+            c: {tuple(bytes.fromhex(v.removeprefix("#"))) for v in colours} for c, colours in d.get("fades", {}).items()
+        }
         self.fill_last: set[str] = set(d.get("fill_last", []))
         # Sides of a water metatile whose artwork includes a strip of beach.
         self.sand_edges = {
@@ -90,7 +96,7 @@ class GroundTable:
 
         self.tilesets = metatiles("tilesets")
         self.maps = metatiles("maps")
-        used = list(self.behaviors.values()) + list(self.examples) + list(self.edges)
+        used = list(self.behaviors.values()) + list(self.examples) + list(self.edges) + list(self.fades)
         used += [other for others in self.edges.values() for other in others]
         for entries in (self.tilesets, self.maps):
             for name, tiles in entries.items():

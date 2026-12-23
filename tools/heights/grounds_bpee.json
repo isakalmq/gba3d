@@ -45,7 +45,8 @@
   "none": "#202020",
   "rock.olive": "#cdcda4",
   "grass.shade": "#3a9650",
-  "grass.litter": "#8cbc8a"
+  "grass.litter": "#8cbc8a",
+  "earth.dug": "#835a5a"
  },
  "maps": {
   "ROUTE114": {"0x208,0x220-0x222,0x228,0x22a,0x233-0x265": "rock.olive"},
@@ -102,6 +103,17 @@
   ],
   "grass.path": [
    "grass"
+  ],
+  "path.dirt": [
+   "earth"
+  ],
+  "earth.dug": [
+   "earth"
+  ]
+ },
+ "fades": {
+  "earth.dug": [
+   "#9c7373"
   ]
  },
  "fill_last": [
@@ -169,6 +181,9 @@
   "earth": [
    "gTileset_Fallarbor 0x279",
    "gTileset_Lavaridge 0x271"
+  ],
+  "earth.dug": [
+   "gTileset_Fallarbor 0x291"
   ]
  },
  "tilesets": {
@@ -970,30 +985,20 @@
    "0x279": "earth",
    "0x27d": "earth",
    "0x27e": "earth",
-   "0x288": null,
-   "0x289": null,
-   "0x28a": null,
+   "0x288": "earth.dug",
+   "0x289": "earth.dug",
+   "0x28a": "earth.dug",
    "0x28b": null,
-   "0x290": null,
-   "0x291": null,
-   "0x292": null,
+   "0x290": "earth.dug",
+   "0x291": "earth.dug",
+   "0x292": "earth.dug",
    "0x293": null,
-   "0x298": null,
-   "0x299": null,
-   "0x29a": null,
-   "0x29b": null,
-   "0x29f": [
-    "earth",
-    null,
-    "earth",
-    "earth"
-   ],
-   "0x2a7": [
-    "earth",
-    "earth",
-    null,
-    "earth"
-   ],
+   "0x298": "earth.dug",
+   "0x299": "earth.dug",
+   "0x29a": "earth.dug",
+   "0x29b": "earth.dug",
+   "0x29f": "earth",
+   "0x2a7": "earth",
    "0x2a8": "earth",
    "0x2bb": "earth",
    "0x2bc": "earth",
@@ -1006,13 +1011,13 @@
    "0x2d3": "ash",
    "0x2da": "ash",
    "0x2db": "ash",
-   "0x2de": "earth",
-   "0x2df": "earth",
+   "0x2de": "ash",
+   "0x2df": "ash",
    "0x2e2": "ash",
    "0x2e8": "path.dirt",
    "0x2e9": "path.dirt",
    "0x2ea": "path.dirt",
-   "0x2ec": null,
+   "0x2ec": "earth.dug",
    "0x2f0": "path.dirt",
    "0x2f1": "path.dirt",
    "0x2f2": "path.dirt",
@@ -1020,7 +1025,7 @@
    "0x2f8": "path.dirt",
    "0x2f9": "path.dirt",
    "0x2fa": "path.dirt",
-   "0x2fc": null,
+   "0x2fc": "earth.dug",
    "0x2fd": [
     "earth",
     null,
@@ -1067,44 +1072,24 @@
    ],
    "0x320": "earth",
    "0x321": "earth",
-   "0x325": [
-    "earth",
-    null,
-    null,
-    null
-   ],
-   "0x326": null,
-   "0x327": [
-    null,
-    "earth",
-    null,
-    null
-   ],
+   "0x325": "earth.dug",
+   "0x326": "earth.dug",
+   "0x327": "earth.dug",
    "0x328": "earth",
    "0x329": "earth",
    "0x32c": null,
-   "0x32d": null,
-   "0x32e": null,
-   "0x32f": null,
+   "0x32d": "earth.dug",
+   "0x32e": "earth.dug",
+   "0x32f": "earth.dug",
    "0x334": [
     null,
     "grass",
     null,
     "grass"
    ],
-   "0x335": [
-    null,
-    null,
-    "earth",
-    null
-   ],
-   "0x336": null,
-   "0x337": [
-    null,
-    null,
-    null,
-    "earth"
-   ],
+   "0x335": "earth.dug",
+   "0x336": "earth.dug",
+   "0x337": "earth.dug",
    "0x338": [
     "grass",
     "grass",

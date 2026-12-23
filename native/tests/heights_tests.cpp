@@ -430,7 +430,12 @@ TEST_SUITE("data") {
         CHECK(looks[1].edges.size() == 1);
         CHECK(looks[1].edges.at(0).rim.r == 1.f);
         CHECK(looks[0].edges.empty());
+        // a rim can be lighter than its ground, but a colour is at most 1
+        CHECK(parse_ground_looks(R"({"looks": {"sand": {"edges": {"*": {"rim": [1.25, 1, 1]}}}}})", classes)[3]
+                  .edges.at(0)
+                  .rim.r == 1.25f);
         CHECK_THROWS(parse_ground_looks(R"({"looks": {"sand": {"edges": {"*": {"rim": [2, 0, 0]}}}}})", classes));
+        CHECK_THROWS(parse_ground_looks(R"({"looks": {"sand": {"colour": [1.25, 0, 0]}}})", classes));
     }
 
     TEST_CASE("connections in the shipped heights are the decomp's") {
