@@ -6,8 +6,9 @@
 writes godot/assets/overworld/battle_tent.glb. What the sprite shows (5x5 tiles; Mauville
 0x3b2-0x3d6 and the same drawing in the Slateport and Fallarbor tilesets):
 
-  the hall    a squat dome with broad shoulders in three puffed bands, pale, blue and white,
-              on a grey eight-sided plinth, and a wide blue top with a flat white cap
+  the hall    three bands round one axis, on a grey eight-sided plinth: a straight pale one, a tall
+              blue one that is straight and then leans in, and a white one that turns over a round
+              shoulder into a wide, nearly flat top; on it a blue top with a flat white cap
   the canopy  orange beams that lie on the white of the dome, all of one colour: the sprite's
               other shades are light and shadow. They are two revolves round the hall's axis. The
               first is the side view of a pillar, cut into eight with flat sides; the two in
@@ -46,8 +47,10 @@ COLOURS = {
     "cloth": "#ee9473",  # the middle one of the sprite's shades, which are its light and shadow
 }
 CENTRE = -0.08  # the hall stands a little south of the footprint's middle, close to the porch
-RADIUS = 1.95
-WHITE = (1.42, 2.74)  # where the dome's white band starts, and where it would close
+WALL = 2.0  # the radius of the two bands below the white one
+# The white band: the radius of its side, the height where that starts and how high the top would
+# close above it, and how square its shoulder is (2 is an ellipse)
+RADIUS, WHITE, RISE, SQUARE = 1.88, 1.6, 0.94, 3.6
 FRONT, DOOR_Y, WALL_TOP, ROOF_TOP = -2.42, -2.08, 1.86, 2.16
 DOORWAY = (0.5, 1.7)  # half its width, and its height
 CREST = 0.92  # the crest's size
@@ -67,15 +70,17 @@ def lerp(a, b, t):
 
 
 # -- the hall ------------------------------------------------------------------------------
-def radius_at(z):
-    """The white band's radius at height z: full at the shoulder, closing fast near the top."""
-    t = min(1.0, max(0.0, (z - WHITE[0]) / (WHITE[1] - WHITE[0])))
-    return RADIUS * (1 - t**2.8) ** 0.46
+def shoulder(angle):
+    """The point (radius, height) of the white band that faces `angle` up from level."""
+    r, z = ((size * f(angle)) ** (1 / (SQUARE - 1)) for size, f in ((RADIUS, math.cos), (RISE, math.sin)))
+    whole = (r**SQUARE + z**SQUARE) ** (1 / SQUARE)
+    return np.array([RADIUS * r / whole, WHITE + RISE * z / whole])
 
 
-def puff(r, z0, z1, bulge, n=5):
-    """A band's profile, swelling by `bulge` between its two seams."""
-    return [(r - bulge + bulge * math.sin(math.pi * i / n) ** 0.6, lerp(z0, z1, i / n)) for i in range(n + 1)]
+def shoulders(last, n):
+    """`n` angles from level to `last` for `shoulder`, closer together at both ends, where the
+    line is almost straight and a small turn is a long way."""
+    return [last * t * t * (3 - 2 * t) for t in (i / (n - 1) for i in range(n))]
 
 
 def hall(inside):
@@ -92,12 +97,17 @@ def hall(inside):
     for ob in (plinth, top):  # a flat side to the front, not a corner
         ob.rotation_euler.z = math.pi / 8
     # a dark core shows in the seams between the bands
-    core = [(1.88, 0.1), (1.88, 1.42), *((radius_at(z) - 0.08, z) for z in (1.6, 1.9, 2.2, 2.45))]
-    lathe("navy", [(0, 0.1), *core, (0, 2.45)])
-    lathe("pale", [(0, 0.12), *puff(1.99, 0.12, 0.68, 0.07), (0, 0.68)])
-    lathe("blue", [(0, 0.73), *puff(2.01, 0.73, 1.4, 0.08), (0, 1.4)])
-    zs = [WHITE[0] + 0.03 + i * 1.13 / 12 for i in range(13)]
-    lathe("white", [(0, zs[0]), (RADIUS - 0.09, zs[0]), *((radius_at(z), z) for z in zs[1:]), (0, zs[-1])])
+    lathe(
+        "navy", [(0, 0.1), (WALL - 0.12, 0.1), (WALL - 0.12, 1.3), (RADIUS - 0.08, 1.5), (RADIUS - 0.08, 1.9), (0, 1.9)]
+    )
+    lathe("pale", [(0, 0.12), (WALL, 0.12), (WALL, 0.6), (WALL - 0.02, 0.62), (0, 0.62)])
+    lean = [(WALL - 0.11 * t**2, lerp(1.08, WHITE - 0.06, t)) for t in (i / 6 for i in range(7))]
+    lathe(
+        "blue",
+        [(0, 0.66), (WALL - 0.02, 0.66), (WALL, 0.68), *lean, (lean[-1][0] - 0.02, WHITE - 0.04), (0, WHITE - 0.04)],
+    )
+    white = [shoulder(a) for a in shoulders(math.radians(84), 14)]
+    lathe("white", [(0, WHITE), (RADIUS - 0.02, WHITE), (RADIUS, WHITE + 0.02), *white[1:], (0, white[-1][1])])
     # The doorway goes through all of them. Their own cut faces would lie on top of each other,
     # so they are dropped for one lining: the sides, the back and the ceiling, facing in.
     w, y0, y1, height = 0.47, DOOR_Y, DOOR_Y + INSIDE, DOORWAY[1]
@@ -137,30 +147,31 @@ FRONT_PILLAR = 21  # degrees to either side of the door
 PAIRS = ((62, 114), (150, 210), (246, 298))  # the pillars that are joined, in degrees from the front
 
 
-def above(z):
-    """The point on a pillar's outer line square out from the dome where the dome is z high,
-    (radius, height), and the direction out."""
-    dr = (radius_at(z + 0.001) - radius_at(z - 0.001)) / 0.002
-    out = np.array([1, -dr]) / math.hypot(1, dr)
+def above(angle):
+    """The point (radius, height) on a pillar's outer line over the dome's `shoulder(angle)`."""
+    return thicken(shoulder(angle), angle)
+
+
+def thicken(point, angle):
+    """The point on a pillar's outer line square out from a point of the wall that faces `angle`."""
     more = FOOT[0] - RADIUS - THICK  # how much thicker the foot is
-    thick = THICK + more * (max(0, WIDEN - z) / (WIDEN - FOOT[1])) ** 2
-    return np.array([radius_at(z), z]) + thick * out, out
+    thick = THICK + more * (max(0, WIDEN - point[1]) / (WIDEN - FOOT[1])) ** 1.35
+    return point + thick * np.array([math.cos(angle), math.sin(angle)])
 
 
-def touch(z):
-    """The D that a pillar's outer line runs into without a bend where the dome is z high: the
-    middle of its flat side, and the angle on it where they touch."""
-    point, out = above(z)
-    a = math.atan2(out[1] * RING_HEIGHT, out[0] * RING_HALF)
-    return point - (RING_HALF * math.cos(a), RING_HEIGHT * math.sin(a)), a
+def touch(angle):
+    """The D that a pillar's outer line runs into without a bend over `shoulder(angle)`: the middle
+    of its flat side, and the angle on it where they touch."""
+    a = math.atan2(math.sin(angle) * RING_HEIGHT, math.cos(angle) * RING_HALF)
+    return above(angle) - (RING_HALF * math.cos(a), RING_HEIGHT * math.sin(a)), a
 
 
 def fit():
-    """The height of the dome where that D ends at RING_INNER."""
-    low, high = 2.2, 2.65
+    """The angle of the dome where that D ends at RING_INNER."""
+    low, high = 0.5, math.radians(89)
     for _ in range(40):
-        z = (low + high) / 2
-        low, high = (z, high) if touch(z)[0][0] - RING_HALF > RING_INNER else (low, z)
+        angle = (low + high) / 2
+        low, high = (angle, high) if touch(angle)[0][0] - RING_HALF > RING_INNER else (low, angle)
     return low
 
 
@@ -175,7 +186,8 @@ def side_view():
     """A pillar from the ground up: the foot, the part that narrows, one thickness over the dome,
     and the D."""
     end = fit()
-    over = [above(z)[0] for z in np.linspace(FOOT[1], end, 26)]
+    wall = [thicken(np.array([RADIUS, z]), 0) for z in np.linspace(FOOT[1], WHITE, 9)[:-1]]
+    over = [*wall, *(above(a) for a in shoulders(end, 18))]
     return [(FOOT[0], 0), *over, *ring(touch(end)[1], math.pi, 10)[1:]]
 
 
