@@ -128,10 +128,10 @@ def hall(inside):
 
 # -- the canopy ----------------------------------------------------------------------------
 THICK = 0.37  # how far a pillar stands out from the dome, square to it, from the height WIDEN up
-WIDEN = 2.05  # below this height of the dome a pillar gets thicker, down to its foot
+WIDEN = 2.05  # below this height of the dome a pillar gets thicker, ever faster, down to its foot
 # The D that joins two pillars: the radius of its side by the blue top, half its width, its height
 RING_INNER, RING_HALF, RING_HEIGHT = 1.02, 0.3, 0.4
-FOOT = (2.45, 0.7)  # the radius of a pillar's upright foot, and its height
+FOOT = (2.6, 1.0)  # the radius of a pillar's upright foot, and its height
 HALF = 0.25  # half a pillar's width
 FRONT_PILLAR = 21  # degrees to either side of the door
 PAIRS = ((62, 114), (150, 210), (246, 298))  # the pillars that are joined, in degrees from the front
@@ -143,10 +143,7 @@ def above(z):
     dr = (radius_at(z + 0.001) - radius_at(z - 0.001)) / 0.002
     out = np.array([1, -dr]) / math.hypot(1, dr)
     more = FOOT[0] - RADIUS - THICK  # how much thicker the foot is
-    # Eased at both ends, and slow enough that the outer line only ever bends in towards the top:
-    # a foot that sticks out shows as a bump against the ground behind the tent.
-    t = min(1, max(0, (WIDEN - z) / (WIDEN - FOOT[1])))
-    thick = THICK + more * t * t * (3 - 2 * t)
+    thick = THICK + more * (max(0, WIDEN - z) / (WIDEN - FOOT[1])) ** 2
     return np.array([radius_at(z), z]) + thick * out, out
 
 
