@@ -11,9 +11,10 @@ writes godot/assets/overworld/battle_tent.glb. What the sprite shows (5x5 tiles;
   the canopy  orange beams that lie on the white of the dome, all of one colour: the sprite's
               other shades are light and shadow. They are two revolves round the hall's axis. The
               first is the side view of a pillar, a thick foot, a step, and one thickness from
-              there to its end at the blue top, and is cut into eight pillars with flat sides; the
-              two in front end on the porch. The second is a D lying on its back, which runs round
-              the blue top and joins the pillars in pairs, left, right and behind
+              there to the top, and is cut into eight pillars with flat sides; the two in front
+              end on the porch. The second is a D lying on its back, which runs round the blue top
+              and joins the pillars in pairs, left, right and behind. A pillar comes up to the
+              D's highest line and goes down to the blue top in the D's own curve
   the porch   a grey slab with a white edge on two red pillars, striped white, whose inner
               sides slant in to the doors, and the tents' crest in front of the slab
 
@@ -112,26 +113,26 @@ def hall(inside):
     parts.extend(solids)
     corners = [(x, y, z) for x in (-w, w) for y in (y0, y1) for z in (0, height)]
     parts.append(kit.from_pydata("lining", corners, [(0, 2, 3, 1), (2, 6, 7, 3), (6, 4, 5, 7), (1, 3, 7, 5)], inside))
-    # the wide blue top: a rolled edge, a pale ring round it, and the flat white cap
-    ring = [(0, 2.4), (1.2, 2.4), (1.27, 2.47), (1.24, 2.56), (1.1, 2.6), (0, 2.6)]
+    # the wide blue top: a rolled edge, and the flat white cap in its rim
     disc = [(0, 2.45), (1.1, 2.45), (1.17, 2.54), (1.17, 2.62), (1.1, 2.72), (0.9, 2.81), (0.62, 2.87), (0, 2.88)]
     rim = [(0, 2.8), (0.55, 2.8), (0.55, 2.92), (0.52, 2.94), (0, 2.94)]
     cap = [(0, 2.85), (0.49, 2.85), (0.49, 2.95), (0.4, 2.985), (0.2, 3.005), (0, 3.01)]
-    for colour, profile in (("pale", ring), ("blue", disc), ("steel", rim), ("white", cap)):
-        # squeezed front to back, as the sprite draws it, so the dome shows before and behind it
-        ob = kit.lathe("top", profile, loc=(0, CENTRE + 0.12, 0), mat=palette[colour], segments=48)
-        ob.scale.y = 0.78
+    for colour, profile in (("blue", disc), ("steel", rim), ("white", cap)):
+        # a little squeezed front to back, as the sprite draws it, but wide enough to meet the canopy
+        ob = kit.lathe("top", profile, loc=(0, CENTRE, 0), mat=palette[colour], segments=48)
+        ob.scale.y = 0.9
         kit.smooth(ob, 50)
         parts.append(ob)
 
 
 # -- the canopy ----------------------------------------------------------------------------
-# The side view of a pillar, (radius, height) from the ground to its end at the blue top
+# The D that joins two pillars: its middle's radius, half its width, and the heights of its sides
+# and its top
+RING, RING_HALF, RING_SIDE, RING_TOP = 1.32, 0.3, 2.5, 2.9
+# The side view of a pillar, (radius, height) from the ground to the D's highest line
 PILLAR = [(2.6, 0), (2.6, 1.2), (2.47, 1.33), (2.38, 1.49), (2.33, 1.7), (2.31, 1.92), (2.25, 2.17)]
-PILLAR += [(2.13, 2.42), (1.95, 2.62), (1.72, 2.77), (1.45, 2.88), (1.2, 2.93), (1.04, 2.93)]
+PILLAR += [(2.13, 2.42), (1.95, 2.62), (1.73, 2.78), (1.5, 2.88), (RING, RING_TOP)]
 HALF = 0.25  # half a pillar's width
-# The D that joins two pillars: the radii it lies between, and the heights of its sides and its top
-RING = (1.02, 1.62, 2.5, 2.88)
 FRONT_PILLAR = 21  # degrees to either side of the door
 PAIRS = ((62, 114), (150, 210), (246, 298))  # the pillars that are joined, in degrees from the front
 
@@ -145,6 +146,15 @@ def curve(points, n):
         for t in (i / n for i in range(n)):
             line.append(b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))))
     return [*line, points[-2]]
+
+
+def ring(first, last, n):
+    """`n` points on the D, (radius, height), between two angles: 0 is its outer side, a half turn
+    the one by the blue top."""
+    return [
+        (RING + RING_HALF * math.cos(a), RING_SIDE + (RING_TOP - RING_SIDE) * math.sin(a))
+        for a in np.linspace(first, last, n)
+    ]
 
 
 def solid(rows):
@@ -169,7 +179,7 @@ def pillar(deg, bottom=0.0):
         return (far * math.sin(a) + w * math.cos(a), w * math.sin(a) - far * math.cos(a), z)
 
     rows = []
-    for r, z in [PILLAR[0], *curve(PILLAR[1:], 3)]:
+    for r, z in [PILLAR[0], *curve(PILLAR[1:], 3), *ring(math.pi / 2, math.pi, 7)[1:]]:
         if z >= bottom:
             deep, low = min(1.75, r), float(np.interp(z, [0, 1.92, 2.94], [0, 1.6, 2.16]))  # out of sight in the hall
             rows.append([at(deep, HALF, low), *(at(r, w, z) for w in (HALF, 0, -HALF)), at(deep, -HALF, low)])
@@ -177,13 +187,18 @@ def pillar(deg, bottom=0.0):
 
 
 def join(first, last):
-    """The second revolve, from the middle of one pillar to the middle of the other."""
-    r0, r1, side, top = RING
-    arc = [math.pi * i / 12 for i in range(13)]
-    profile = [((r0 + r1) / 2 - (r1 - r0) / 2 * math.cos(a), side + (top - side) * math.sin(a)) for a in arc]
-    profile = [(r0, 2.2), *profile, (r1, 2.2)]
-    turns = [math.radians(d) for d in np.linspace(first, last, 17)]
-    solid([[(r * math.sin(a), -r * math.cos(a), z) for r, z in profile] for a in turns])
+    """The part of the second revolve between two pillars, from the side of one to the side of the
+    other."""
+    profile = [(RING + RING_HALF, 2.2), *ring(0, math.pi, 13), (RING - RING_HALF, 2.2)]
+    rows = []
+    for t in np.linspace(0, 1, 13):
+        row = []
+        for r, z in profile:
+            side = math.asin((HALF - 0.01) / r)  # just inside the pillar
+            a = lerp(math.radians(first) + side, math.radians(last) - side, t)
+            row.append((r * math.sin(a), -r * math.cos(a), z))
+        rows.append(row)
+    solid(rows)
 
 
 def canopy():
