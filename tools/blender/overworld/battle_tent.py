@@ -8,12 +8,13 @@ writes godot/assets/overworld/battle_tent.glb. What the sprite shows (5x5 tiles;
 
   the hall    a squat dome with broad shoulders in three puffed bands, pale, blue and white,
               on a grey eight-sided plinth, and a wide blue top with a flat white cap
-  the canopy  thick orange beams that lie on the white of the dome, straight pieces with flat
-              sides, sharp edges and a corner at each bend, all of one colour: the sprite's
-              other shades are light and shadow. On each side the front and the rear leg are one
-              beam that bends beside the blue top, and the two legs behind the top are one as
-              well, with two humps and a dip where they meet. Two short straps, joined to
-              nothing, come out from under the blue top and end on the porch
+  the canopy  orange beams that lie on the white of the dome, all of one colour: the sprite's
+              other shades are light and shadow. A leg rises from the ground as a rectangle in
+              cross-section, with flat side panels: a thick foot, a step, and a thinner part that
+              bends in over the dome. On top it lies flat, a D on its back. On each side the front
+              and the rear leg are one beam that bends beside the blue top, and the two legs behind
+              the top are one as well, with two humps and a dip between them. Two short straps,
+              joined to nothing, come out from under the blue top and end on the porch
   the porch   a grey slab with a white edge on two red pillars, striped white, whose inner
               sides slant in to the doors, and the tents' crest in front of the slab
 
@@ -49,8 +50,9 @@ WHITE = (1.42, 2.74)  # where the dome's white band starts, and where it would c
 FRONT, DOOR_Y, WALL_TOP, ROOF_TOP = -2.42, -2.08, 1.86, 2.16
 DOORWAY = (0.5, 1.7)  # half its width, and its height
 CREST = 0.92  # the crest's size
-# a beam's cross-section, in half widths and thicknesses: a flat top, two slopes and flat sides
-SECTION = ((-1, -0.3), (-1, 0.42), (-0.5, 1), (0.5, 1), (1, 0.42), (1, -0.3))
+# The angles of the points round a beam's cross-section: a corner is the two points beside 45
+# degrees, close enough together to be a narrow bevel.
+ROUND = [math.radians(a) for a in (0, 22, 42, 48, 66, 90, 114, 132, 138, 158, 180)]
 INSIDE = 1.0  # how far the dark behind the doors goes in
 
 parts = []
@@ -128,37 +130,65 @@ def hall(inside):
 
 
 # -- the beams -----------------------------------------------------------------------------
-def bed(way):
-    """Where a beam lies `way` tiles up from the ground, on the white part of the dome and below it
-    on a foot that spreads to the ground, and which way is out: (radius, height, sideways, up)."""
-    line = [(2.28, 0.0), (2.17, 0.75), *((radius_at(1.55 + 0.05 * i), 1.55 + 0.05 * i) for i in range(22))]
-    for (r0, z0), (r1, z1) in zip(line, line[1:], strict=False):
-        length = math.hypot(r1 - r0, z1 - z0)
-        if way <= length:
-            t = way / length
-            return lerp(r0, r1, t), lerp(z0, z1, t), (z1 - z0) / length, (r0 - r1) / length
-        way -= length
-    raise ValueError("past the top of the hall")
+# A leg's side panel: (radius, height) of its inner line, which lies in the hall's wall, and of
+# its outer line, half the leg's width there, and how round the top of its cross-section is. A
+# thick foot, a sloped step, and a thinner part that leans in with the dome.
+FOOT = [(1.9, 0, 2.68, 0, 0.33, 0), (1.9, 1.05, 2.66, 1.2, 0.32, 0)]
+LEG = [
+    (1.9, 1.2, 2.53, 1.33, 0.3, 0),
+    (1.89, 1.4, 2.43, 1.5, 0.29, 0),
+    (1.87, 1.62, 2.38, 1.76, 0.28, 0),
+    (1.82, 1.8, 2.31, 2.06, 0.28, 0),
+    (1.74, 1.9, 2.16, 2.38, 0.3, 0),
+]
+
+
+def leg(deg, turn, reach):
+    """A leg's stations from the ground up, on the hall `deg` round from the front. `turn` is the
+    direction of the beam's width, in degrees from +X, and `reach` how far it stands out."""
+    a = math.radians(deg)
+
+    def at(r, z):
+        return r * math.sin(a), CENTRE - r * math.cos(a), z
+
+    return [
+        [(*at(r0, z0), *at(RADIUS + (r1 - RADIUS) * reach, z1), turn, half, d) for r0, z0, r1, z1, half, d in part]
+        for part in (FOOT, LEG)
+    ]
+
+
+def over(x, y, z, turn, d=1.0):
+    """A station on top of the dome, where a beam lies flat: its cross-section is a D on its back."""
+    return (x, y, z - 0.85, x, y, z, turn, 0.32, d)
+
+
+def curve(points, n=4):
+    """A smooth line through the points (Catmull-Rom), `n` steps to a stretch."""
+    points = [np.array(p, float) for p in points]
+    points = [2 * points[0] - points[1], *points, 2 * points[-1] - points[-2]]
+    line = []
+    for a, b, c, d in zip(points, points[1:], points[2:], points[3:], strict=False):
+        for t in (i / n for i in range(n)):
+            line.append(b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))))
+    return [*line, points[-2]]
 
 
 def beam(stations):
-    """A beam of straight pieces lying on the hall, with flat sides and sharp edges. Each corner
-    of its path is (degrees round from the front, radius, height, sideways and up of the way out,
-    half width, thickness), on the middle of its underside."""
-    at, out = [], []
-    for deg, r, z, side, up, _, _ in stations:
-        a = math.radians(deg)
-        at.append(np.array([r * math.sin(a), CENTRE - r * math.cos(a), z]))
-        out.append(np.array([side * math.sin(a), -side * math.cos(a), up]))
-    way = [(b - a) / np.linalg.norm(b - a) for a, b in zip(at, at[1:], strict=False)]
+    """A beam through its cross-sections. Each is (underside, x y z; top, x y z; direction of its
+    width; half width; how round it is): a rectangle at 0, a D on its back at 1."""
     verts = []
-    for i, (*_, half, thick) in enumerate(stations):
-        before, after = way[max(0, i - 1)], way[min(len(way) - 1, i)]
-        along = (before + after) / np.linalg.norm(before + after)
-        across = np.cross(along, out[i])
-        across *= half / np.linalg.norm(across) / max(0.75, float(along @ after))  # as wide past a corner
-        verts += [tuple(at[i] + across * u + out[i] * v * thick) for u, v in SECTION]
-    n, k = len(stations), len(SECTION)
+    for s in stations:
+        under, top, (turn, half, d) = s[:3], s[3:6], s[6:]
+        across = half * np.array([math.cos(math.radians(turn)), math.sin(math.radians(turn)), 0])
+        start = 1 - min(0.9, 0.36 / np.linalg.norm(top - under))  # where its sides end and the arc starts
+        ring = [(1, 0)]
+        for a in ROUND:
+            c, v = math.cos(a), math.sin(a)
+            square = max(abs(c), v)
+            ring.append((lerp(c / square, c, d), lerp(start, 1, lerp(v / square, v, d))))
+        ring.append((-1, 0))
+        verts += [tuple(under + (top - under) * v + across * u) for u, v in ring]
+    n, k = len(stations), len(ROUND) + 2
     faces = [tuple(range(k)), tuple(range((n - 1) * k, n * k))]
     for i in range(n - 1):
         for j in range(k):
@@ -166,31 +196,46 @@ def beam(stations):
             faces.append((i * k + j, i * k + m, (i + 1) * k + m, (i + 1) * k + j))
     ob = kit.from_pydata("beam", verts, faces, palette["cloth"])
     kit._fix_normals(ob)
+    kit.smooth(ob, 30)
     parts.append(ob)
+
+
+def arch(first, top, last):
+    """Two legs, (degrees round, direction of the width, reach), that are one beam over the dome."""
+    (foot, up), (end, down) = leg(*first), leg(*last)
+    line = curve([foot[1], *up, *top, *down[::-1], end[1]])
+    beam([np.array(foot[0], float), *line, np.array(end[0], float)])
+
+
+def mirrored(station):
+    x0, y0, z0, x1, y1, z1, turn, half, d = station
+    return (-x0, y0, z0, -x1, y1, z1, 180 - turn, half, d)
 
 
 def canopy():
     """Three arches and two straps, all lying on the dome: on each side the front and the rear
     leg are one beam that bends beside the blue top, and so are the two behind it. The two in
     front stand alone."""
-    # each corner: degrees round, tiles up along the hall, half width, thickness
-    side = [(61, 0, 0.29, 0.38), (60, 0.75, 0.29, 0.4), (58, 1.66, 0.3, 0.43), (55, 2.12, 0.32, 0.48)]
-    side += [(58, 2.5, 0.33, 0.58), (71, 2.76, 0.35, 0.7), (89, 2.78, 0.35, 0.7), (105, 2.52, 0.33, 0.54)]
-    side += [(113, 2.12, 0.3, 0.46), (117, 1.66, 0.28, 0.4), (122, 0.75, 0.28, 0.36), (123, 0, 0.28, 0.34)]
-    rear = [(151, 0, 0.29, 0.34), (150, 0.75, 0.29, 0.36), (147, 1.66, 0.3, 0.42), (145, 2.12, 0.32, 0.5)]
-    rear += [(148, 2.55, 0.33, 0.62), (159, 2.77, 0.33, 0.64), (172, 2.81, 0.33, 0.46)]
-    rear += [(360 - deg, *rest) for deg, *rest in reversed(rear)]
-
-    def lay(path):
-        return [(deg, *bed(way), half, thick) for deg, way, half, thick in path]
-
-    beam(lay(side))
-    beam([(-deg, *rest) for deg, *rest in lay(side)])
-    beam(lay(rear))
+    side = [over(1.4, -0.81, 2.7, 42, 0.25), over(1.27, -0.53, 2.9, 12), over(1.31, -0.22, 2.95, -14)]
+    side += [over(1.4, 0.12, 2.96, -34), over(1.55, 0.41, 2.82, -56, 0.4)]
+    arch((62, 62, 0.97), side, (112, -68, 0.74))
+    arch((-62, 118, 0.97), [mirrored(s) for s in side], (-112, 248, 0.74))
+    rear = [over(0.86, 1.3, 2.9, 134, 0.4), over(0.68, 1.18, 3.06, 114), over(0.4, 1.1, 3.03, 100)]
+    top = [*rear, over(0, 1.08, 2.95, 90), *[mirrored(s) for s in rear[::-1]]]
+    arch((147, 147, 0.8), top, (213, 33, 0.8))
     # the straps come out from under the blue top, down the dome and over the porch to its front
-    run = [(0.8, 2.58, 0, 1), (1.3, 2.51, 0.3, 0.95), (1.66, 2.21, 0.45, 0.89), (2.28, 2.17, 0, 1)]
     for s in (-1, 1):
-        beam([(s * lerp(24, 18, i / 3), *at, 0.25, 0.2) for i, at in enumerate(run)])
+        run = [
+            (0.8, 2.4, 0.8, 2.78, 24),
+            (1.3, 2.3, 1.36, 2.7, 22),
+            (1.6, 2.0, 1.75, 2.42, 20),
+            (2.28, 2.1, 2.28, 2.37, 18),
+        ]
+        line = []
+        for r0, z0, r1, z1, deg in run:
+            x, y = math.sin(math.radians(deg)), math.cos(math.radians(deg))
+            line.append((s * r0 * x, CENTRE - r0 * y, z0, s * r1 * x, CENTRE - r1 * y, z1, s * deg, 0.25, 0))
+        beam(curve(line))
 
 
 # -- the porch -----------------------------------------------------------------------------
