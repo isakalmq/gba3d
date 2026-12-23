@@ -312,7 +312,9 @@ def telescope(h):
     bar = z + 0.45
     h.cylinder("tube", 0.19, 0.3, (x, y, z + 0.13))
     h.cylinder("plate", 0.15, 0.2, (x, y, z + 0.32), bevel=0.0)
-    h.cylinder("tube", 0.17, 0.53, (x, y, bar), axis="X", bevel=0.0)  # as far as the tubes' walls
+    # its ends stop inside the tubes' walls: the round walls curve away from it at the sides, so shorter
+    # ones would show there, and longer ones would come out in the hollow
+    h.cylinder("tube", 0.16, 0.59, (x, y, bar), axis="X", bevel=0.0)
     for s in (-1, 1):
         outside, inside = 0.26, 0.19
         foot, top = bar - 0.37, bar + 0.4
