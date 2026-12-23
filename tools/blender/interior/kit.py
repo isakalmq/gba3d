@@ -310,7 +310,7 @@ class Palette:
         me.materials.append(self.material)
         for p in me.polygons:
             p.material_index = 0
-        uv = _uv_layer(me)
+        uv = uv_layer(me)
         u = (self.keys.index(key) + 0.5) / len(self.keys)
         for lp in uv.data:
             lp.uv = (u, 0.5)
@@ -584,7 +584,7 @@ def faces_where(ob, pred):
 
 
 # -- UVs ---------------------------------------------------------------------------------
-def _uv_layer(me):
+def uv_layer(me):
     return me.uv_layers.active or me.uv_layers.new(name="UVMap")
 
 
@@ -593,7 +593,7 @@ def uv_box(ob, scale=1.0, world=True, offset=(0.0, 0.0), faces=None):
     every `scale` units (world space by default, so wood grain runs on across parts)."""
     bpy.context.view_layer.update()
     me = ob.data
-    uv = _uv_layer(me)
+    uv = uv_layer(me)
     mw = ob.matrix_world if world else Matrix.Identity(4)
     rot = mw.to_3x3()
     for p in me.polygons:
@@ -620,7 +620,7 @@ def uv_fit(ob, axis="-Y", faces=None, rect=None, margin=0.0):
     its centre in the object's location, so apply_transforms() it first to give a rect
     in room units."""
     me = ob.data
-    uv = _uv_layer(me)
+    uv = uv_layer(me)
     sign = -1 if axis[0] == "-" else 1
     a = "XYZ".index(axis[-1])
 
@@ -641,6 +641,101 @@ def uv_fit(ob, axis="-Y", faces=None, rect=None, margin=0.0):
         for li in p.loop_indices:
             u, v = proj(me.vertices[me.loops[li].vertex_index].co)
             uv.data[li].uv = ((u - u0) / (u1 - u0), (v - v0) / (v1 - v0))
+
+
+def uv_grain(ob, rep=2.0, offset=(0.0, 0.0)):
+    """Wood UVs: the texture's grain (its U) along the part's longest side, whichever way each
+    face looks, repeating every `rep` units both ways."""
+    bpy.context.view_layer.update()
+    me, mw = ob.data, ob.matrix_world
+    pts = [mw @ v.co for v in me.vertices]
+    ext = [max(p[i] for p in pts) - min(p[i] for p in pts) for i in range(3)]
+    along = max(range(3), key=lambda i: ext[i])
+    uv, rot = uv_layer(me), mw.to_3x3()
+    for p in me.polygons:
+        n = rot @ p.normal
+        look = max(range(3), key=lambda i: abs(n[i]))
+        a, b = [i for i in range(3) if i != look]
+        if along == b:
+            a, b = b, a
+        for li in p.loop_indices:
+            co = mw @ me.vertices[me.loops[li].vertex_index].co
+            uv.data[li].uv = (co[a] / rep + offset[0], co[b] / rep + offset[1])
+
+
+# -- the light map's UVs -------------------------------------------------------------------
+LIGHT_UV = "LightUV"
+LIGHT_GAP = 0.06  # between the places of two faces, in units: about 4 texels of the light map
+HIDDEN_SCALE = 0.06  # how big the faces the game's camera never sees are in the light map
+
+
+def light_uv(ob, flat=False, turns=False):
+    """A second UV layer that gives every face of `ob` its own place in 0..1, for the light
+    room.py bakes ("sunlit" rooms). Faces the game's camera never sees (it looks north and
+    down) get next to no room; `turns` says that the piece also stands turned, so only its
+    underside is never seen. `flat` lays the object out as seen from above instead, for a floor.
+    Modifiers have to be applied (join does it)."""
+    me = ob.data
+    uv_layer(me)  # the textures' UVs stay the first layer, also where there are none
+    first = me.uv_layers.active.name
+    uv = me.uv_layers.new(name=LIGHT_UV)
+    if flat:
+        lo, hi = [[f(v.co[i] for v in me.vertices) for i in range(2)] for f in (min, max)]
+        for lp, d in zip(me.loops, uv.data):
+            co = me.vertices[lp.vertex_index].co
+            d.uv = [(co[i] - lo[i]) / max(hi[0] - lo[0], hi[1] - lo[1]) for i in range(2)]
+    else:
+        # each face as seen along the axis it looks along the most, at its true size; faces that
+        # touch and look the same way stay together as one island
+        mw = ob.matrix_world
+        rot = mw.to_3x3()
+        looks = []
+        for p in me.polygons:
+            n = rot @ p.normal
+            axis = max(range(3), key=lambda i: abs(n[i]))
+            looks.append((axis, n[axis] > 0))
+        island, by_edge = list(range(len(looks))), {}
+
+        def root(i):
+            while island[i] != i:
+                island[i] = island[island[i]]
+                i = island[i]
+            return i
+
+        for p in me.polygons:
+            for key in p.edge_keys:
+                other = by_edge.setdefault((key, looks[p.index]), p.index)
+                island[root(p.index)] = root(other)
+        corners = {}  # each island's loops and where they are
+        for p in me.polygons:
+            axis, _ = look = looks[p.index]
+            u, v = [i for i in range(3) if i != axis]
+            k = HIDDEN_SCALE if look == (2, False) or (look == (1, True) and not turns) else 1.0
+            for li in p.loop_indices:
+                co = mw @ me.vertices[me.loops[li].vertex_index].co
+                corners.setdefault(root(p.index), []).append((li, co[u] * k, co[v] * k))
+        # laid in rows, tallest first, in about a square
+        boxes = []
+        for i, pts in corners.items():
+            lo = [min(c[j] for c in pts) for j in (1, 2)]
+            size = [max(c[j] for c in pts) - lo[j - 1] for j in (1, 2)]
+            flip = size[1] > size[0]
+            pts = [(li, *((v - lo[1], u - lo[0]) if flip else (u - lo[0], v - lo[1]))) for li, u, v in pts]
+            boxes.append((min(size) + LIGHT_GAP, max(size) + LIGHT_GAP, i, pts))
+        boxes.sort(key=lambda b: (-b[0], -b[1], b[2]))
+        width = max(max(b[1] for b in boxes), 1.05 * math.sqrt(sum(b[0] * b[1] for b in boxes)))
+        x = y = row = 0.0
+        placed = []
+        for h, w, _, pts in boxes:
+            if x and x + w > width:
+                x, y, row = 0.0, y + row, 0.0
+            placed += [(li, u + x, v + y) for li, u, v in pts]
+            x, row = x + w, max(row, h)
+        side = max(width, y + row)
+        for li, u, v in placed:
+            uv.data[li].uv = (u / side, v / side)
+    me.uv_layers.active = me.uv_layers[first]
+    me.uv_layers[first].active_render = True
 
 
 # -- assembling and exporting --------------------------------------------------------------

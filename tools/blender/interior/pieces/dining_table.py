@@ -27,6 +27,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 NAME, V = kit.variant(
     {
@@ -35,6 +36,8 @@ NAME, V = kit.variant(
         # the shared houses' table (LAYOUT_HOUSE1 / HOUSE2): no cloth, its top painted the
         # sprite's pale yellow (#f6f6a4) over the same olive legs
         "dining_table_bare": dict(cloth=None, top="#ece6a0"),
+        # the sunlit rooms': stout oak legs and a pink cloth with two pale stripes round it
+        "dining_table_oak": dict(cloth="#fbb0c0", stripes="#fdccd6", leg=0.19, sunlit=True),
     }
 )
 OUT, BLEND = kit.cli()
@@ -43,7 +46,7 @@ kit.reset()
 TW, TD = 1.66, 1.5  # table top
 TOP = 0.72
 SLAB = 0.045
-LEG = 0.1  # leg section at the top (they taper to 0.08)
+LEG = V.get("leg", 0.1) * 2**0.5 if V.get("sunlit") else 0.1  # leg section at the top (they taper to 0.08)
 APRON = 0.09
 CLOTH_HALF_DIAG = 1.22  # the cloth's corners reach this far from the middle along X and Y
 DROP_R = 0.035  # bend radius of the cloth over the table's edge
@@ -51,8 +54,13 @@ CLOTH_T = 0.006
 BORDER = 0.07  # where the lace runs, in from the cloth's edge (units)
 
 WOOD = "desk_wood.jpg"
-top_m = kit.material("table_top", tex=WOOD, tint=kit.matched_tint(WOOD, V.get("top", "#d8d2b2")), rough=0.45, bump=1.2)
-leg_m = kit.material("table_leg", tex=WOOD, tint=kit.matched_tint(WOOD, "#ad8c39"), rough=0.5, bump=1.2)
+if V.get("sunlit"):
+    top_m, leg_m = sunlit.wood("table_top", sunlit.OAK), sunlit.wood("table_leg", sunlit.OAK_DARK)
+else:
+    top_m = kit.material(
+        "table_top", tex=WOOD, tint=kit.matched_tint(WOOD, V.get("top", "#d8d2b2")), rough=0.45, bump=1.2
+    )
+    leg_m = kit.material("table_leg", tex=WOOD, tint=kit.matched_tint(WOOD, "#ad8c39"), rough=0.5, bump=1.2)
 
 
 def cloth_texture():
@@ -70,6 +78,10 @@ def cloth_texture():
     e = np.minimum(np.minimum(xx, n - 1 - xx), np.minimum(yy, n - 1 - yy)) / n * side  # distance to the edge
     col = np.array(kit.rgb(V["cloth"]), np.float32)
     img = col[None, None, :] * p[..., None]
+    if V.get("sunlit"):
+        img = np.broadcast_to(col, img.shape) * (0.9 + 0.1 * p[..., None])
+        band = sum(np.clip((w - np.abs(e - at)) / 0.006, 0, 1) for at, w in ((0.08, 0.02), (0.17, 0.035)))[..., None]
+        return sunlit.save_image(img * (1 - band) + np.array(kit.rgb(V["stripes"])) * band, "table_cloth")
     lace = np.clip(1 - np.abs(e - BORDER) / 0.014, 0, 1)[..., None]
     img = img * (1 - lace) + np.array(kit.rgb("#ffffff"), np.float32) * p[..., None] * lace
     hem = np.clip(1 - e / 0.012, 0, 1)[..., None]  # a slightly darker hem
@@ -90,7 +102,10 @@ parts = []
 
 
 def wood(ob, rep=0.9):
-    kit.uv_box(ob, scale=rep)
+    if V.get("sunlit"):
+        kit.uv_grain(ob)
+    else:
+        kit.uv_box(ob, scale=rep)
     parts.append(ob)
     return ob
 
@@ -182,4 +197,4 @@ kit.smooth(cloth, angle=60)
 parts.append(cloth)
 
 table = kit.join(parts, NAME)
-kit.export([table], NAME, OUT, BLEND)
+(sunlit if V.get("sunlit") else kit).export([table], NAME, OUT, BLEND)
