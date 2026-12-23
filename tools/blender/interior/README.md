@@ -245,8 +245,8 @@ the wall at its own X (`"back"` in the room file). May's is Brendan's mirrored
 The table has May's pieces. Brendan's stand in the same places, but his room is a sunlit one
 with pieces of its own: `sunlit_shell.py`, `fridge.py` (`fridge_silver`), `kitchen_counter_oak.py`,
 `dish_cabinet_oak.py`, `window_sunlit.py`, `stairs_oak.py`, `sideboard_white.py`, `tv_silver.py`,
-`dining_table.py` (`dining_table_oak`), `dining_chair_oak.py` and `rug.py` (`rug_woven_blue`,
-`door_mat_woven`).
+`dining_table.py` (`dining_table_oak`) and `dining_chair_oak.py`. The rug and the exit mat are the
+table's.
 
 | Piece | Script | Brendan's: tiles (column, row) | Origin |
 |---|---|---|---|
@@ -391,7 +391,7 @@ left out. Not in the demo (no warp to it yet).
 | Brendan's room | 11 | 74k | 84 | 19.4 | 5.8 MB |
 | May's room | 11 | 74k | 84 | 19.0 | 5.3 MB |
 | May's ground floor | 17 | 73k | 84 | 20.1 | 4.2 MB |
-| Brendan's ground floor, sunlit | 17 | 38k | 54 | 2.8 (its light) | 1.6 MB |
+| Brendan's ground floor, sunlit | 17 | 38k | 54 | 2.8 (its light) | 1.8 MB |
 | Birch's lab | 39 | 98k | 110 | 10.5 | 3.3 MB |
 
 The texture and GLB columns count each model once, however often the room places it.

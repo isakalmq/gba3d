@@ -18,12 +18,12 @@
     {"name": "stairs_oak", "at": [8.5, "wall", 0.0]},
     {"name": "sideboard_white", "at": [3.0, -4.5, 0.0], "note": "on row 4, which the map blocks, beside the TV"},
     {"name": "tv_silver", "at": [4.5, -4.5, 0.0], "note": "the TV interaction (MB_TELEVISION) is its tile on row 4; the player watches from row 5"},
-    {"name": "rug_woven_blue", "at": [4.0, -7.25, 0.0]},
+    {"name": "rug_house_blue", "at": [4.0, -7.25, 0.0]},
     {"name": "dining_table_oak", "at": [4.0, -7.05, 0.0]},
     {"name": "dining_chair_oak", "at": [2.5, -6.5, 0.0], "turn": -90, "note": "facing east, towards the table (the chair faces +Y)"},
     {"name": "dining_chair_oak", "at": [2.5, -7.5, 0.0], "turn": -90},
     {"name": "dining_chair_oak", "at": [5.5, -6.5, 0.0], "turn": 90, "note": "facing west, towards the table (the chair faces +Y)"},
     {"name": "dining_chair_oak", "at": [5.5, -7.5, 0.0], "turn": 90},
-    {"name": "door_mat_woven", "at": [9.0, -8.5, 0.0]}
+    {"name": "door_mat", "at": [9.0, -8.5, 0.0]}
   ]
 }
