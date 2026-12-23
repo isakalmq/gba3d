@@ -236,11 +236,11 @@ another, so only the chimney carries the UVs its cement texture needs.
 | treehouse | 6,108 across five meshes, 184 KiB | 2 | two palettes of plain colours |
 | fortree_tree | 4,680 across two meshes, 154 KiB | 2 | two palettes of plain colours |
 | rope_bridge | 3,296 across eight meshes, 114 KiB | 1 | a palette of plain colours |
-| fallarbor_house, _ash | 3,700 | 4 | a palette of plain colours |
-| fallarbor_house_telescope | 5,488 | 4 | a palette of plain colours |
-| fallarbor_tree | 850 | 1 | a palette of plain colours |
+| fallarbor_house, _ash | 5,824 | 6 | a palette of plain colours |
+| fallarbor_house_telescope | 7,612 | 6 | a palette of plain colours |
+| fallarbor_tree | 1,330 | 1 | a palette of plain colours |
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
-| olive_stone | 756 across two meshes | 1 | a palette of plain colours |
+| olive_stone | 964 across two meshes | 1 | a palette of plain colours |
 | crater | 751 | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
@@ -318,12 +318,15 @@ on, so each piece has a `low` twin.
 ## Fallarbor Town
 
 The three houses are one drawing in two sets of colours, so they are one script: a hut of upright
-boards under a gable of long tiles, the ridge a band of its own, with battens running down both slopes.
-Cozmo's has the telescope on its roof.
+boards under a gable of barrel tiles. The sprite's yellow stripes down the roof, and those on the awning,
+are light on its shape, so there are no strips on it: the tiles are one surface in one colour with round
+rolls (`tiles` in `fallarbor_house.py`), a little glossy to catch the sun. Cozmo's has the telescope on
+its roof.
 
 A wood of `fallarbor_tree` has hundreds of trees in view, two tiles apart in rows a tile apart. So the tree
-is small (one surface, 850 triangles), and its three cushions step back as they rise, which shows all
-three from the game's camera as the sprite does. The trees of Mt. Chimney, Jagged Pass and Route 112
+is small (one surface, 1,330 triangles), and its three cushions step back as they rise, which shows all
+three from the game's camera as the sprite does. Each is a smooth clipped shape in soft clumps, not single
+leaves: with leaves the trees looked like lettuces. The trees of Mt. Chimney, Jagged Pass and Route 112
 are another sprite (pink evergreens) and need a model of their own.
 
 The dug fields, the paths and the soil the crater lies in are ground classes, not models

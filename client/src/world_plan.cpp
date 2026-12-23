@@ -534,7 +534,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             auto textures = [&](const std::vector<int>& cells, bool keep, std::vector<uint8_t>& rgb,
                                 std::vector<uint8_t>& coverage) {
                 rgb.resize(cells.size() * 3);
-                coverage.resize(cells.size() * 3);
+                coverage.resize(cells.size() * 4);
                 for (int qy = 0; qy < qh; qy++)
                     for (int qx = 0; qx < qw; qx++) {
                         size_t i = static_cast<size_t>(qy) * qw + qx;
@@ -546,9 +546,10 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                         rgb[3 * i] = byte(c.r);
                         rgb[3 * i + 1] = byte(c.g);
                         rgb[3 * i + 2] = byte(c.b);
-                        coverage[3 * i] = byte(look.lawn);
-                        coverage[3 * i + 1] = byte(look.sand);
-                        coverage[3 * i + 2] = byte(look.litter);
+                        coverage[4 * i] = byte(look.lawn);
+                        coverage[4 * i + 1] = byte(look.sand);
+                        coverage[4 * i + 2] = byte(look.litter);
+                        coverage[4 * i + 3] = byte(look.stones);
                     }
             };
             textures(ground.ground, true, plan.ground_rgb, plan.ground_coverage);

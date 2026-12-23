@@ -1,4 +1,4 @@
-"""Fallarbor's houses: green boards under a roof of orange sheets held down by yellow battens.
+"""Fallarbor's houses: green boards under a roof of orange barrel tiles.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/fallarbor_house.py \
         [-- OUTDIR] [--variant NAME] [--blend FILE]
@@ -11,8 +11,9 @@ writes all three to godot/assets/overworld, or only --variant's:
 
 Read off the Fallarbor tileset (0x27d-0x2a6, 0x2de-0x30f, 0x320-0x329, 16 px a tile): one drawing,
 four tiles wide, with the door in the second column and a window under a striped awning right of
-it. A roof slope is three courses of sheets with a batten every half tile, under a smooth cap along
-the ridge. Units are tiles and the front faces -Y. The origin is the middle of the footprint's
+it. The yellow stripes down the roof are the light on it, not strips of their own: a slope is three
+courses of tiles, each a shallow pan between round rolls half a tile apart, all in one colour and a
+little glossy so that the rolls catch the sun. The awning is the same in small. Units are tiles and the front faces -Y. The origin is the middle of the footprint's
 width, 1.5 tiles north of its south edge, as for the Verdanturf and Petalburg houses, whose depth,
 pitch and door height these share. The footprint's top row is roof the player walks behind.
 """
@@ -22,7 +23,9 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
+import bmesh  # noqa: E402
 import kit  # noqa: E402
+from mathutils import Vector  # noqa: E402
 
 COLOURS = {
     "navy": "#474f6e",
@@ -34,26 +37,20 @@ COLOURS = {
     "door": "#abb558",
     "inlay": "#cddd88",
     "knob": "#ffb42c",
-    "sheet": "#e4812c",
-    "lap": "#a9632c",
-    "batten": "#ffcf58",
     "fascia": "#474f6e",
-    "awning": "#e4812c",
-    "awning_low": "#a9632c",
     "steel": "#9aa3bd",
     # the telescope
-    "mount": "#5fb0b0",
-    "ring": "#8cc9e4",
+    "mount": "#6cbcc2",
     "plate": "#84848f",
     "tube": "#b9c97a",
     "lip": "#e2ecab",
     "lens": "#474f6e",
 }
-ASH = {"sheet": "#81815a", "lap": "#5d5d3e", "batten": "#b3b394"}
-HOUSES = {
-    "fallarbor_house": ({}, False),
-    "fallarbor_house_telescope": ({}, True),
-    "fallarbor_house_ash": (ASH, False),
+TILE, AWNING = "#ec8a30", "#ec8a30"
+HOUSES = {  # the roof's colour, and whether the telescope stands on it
+    "fallarbor_house": (TILE, False),
+    "fallarbor_house_telescope": (TILE, True),
+    "fallarbor_house_ash": ("#9c9b76", False),
 }
 WIDTH = 4.0
 END = WIDTH / 2 - 0.13  # the end walls' faces
@@ -73,10 +70,12 @@ SCOPE_X = 0.72
 class House:
     def __init__(self, name):
         kit.reset()
-        colours, self.telescope = HOUSES[name]
+        tile, self.telescope = HOUSES[name]
         self.name = name
-        self.palette = kit.Palette("fallarbor_house", COLOURS | colours, rough=0.75)
-        self.glass = {
+        self.palette = kit.Palette("fallarbor_house", COLOURS, rough=0.75)
+        self.own = {
+            "tile": kit.material("tile", base=tile, rough=0.3),
+            "awning": kit.material("awning", base=AWNING, rough=0.3),
             "glass": kit.material("glass", base="#84c6e0", rough=0.25),
             "glass_low": kit.material("glass_low", base="#62aeb0", rough=0.25),
         }
@@ -84,7 +83,7 @@ class House:
         self.parts = []
 
     def mat(self, colour):
-        return self.glass.get(colour) or self.palette[colour]
+        return self.own.get(colour) or self.palette[colour]
 
     def box(self, colour, lo, hi, bevel=0.0):
         self.parts.append(kit.box_minmax("box", lo, hi, self.mat(colour), bevel, 1))
@@ -105,17 +104,44 @@ class House:
         self.parts.append(ob)
         return ob
 
-    def on_slope(self, colour, side, x, down, size, lift, bevel=0.012):
-        """A box lying on a slope of the roof: `side` -1 is the front, `down` its span from the
-        ridge, `size` its width and thickness, `lift` how far its underside is off the deck."""
-        width, thick = size
-        middle, away = (down[0] + down[1]) / 2, lift + thick / 2
-        y = RIDGE + side * (middle * math.cos(PITCH) + away * math.sin(PITCH))
-        z = TOP - middle * math.sin(PITCH) + away * math.cos(PITCH)
-        ob = kit.box("sheet", (width, down[1] - down[0], thick), mat=self.mat(colour), bevel=bevel, segments=1)
-        ob.rotation_euler.x = -side * PITCH
-        ob.location = (x, y, z)
-        self.parts.append(ob)
+    def tiles(self, colour, width, rolls, courses, height, place):
+        """Barrel tiles over a slope `width` wide: a roll `height` high in the middle of each of
+        `rolls` columns, with a shallow pan either side of it. `courses` are the (upper, lower) ends
+        of each course down the slope, and each laps over the next. `place` puts (across, down,
+        off the deck) in the house."""
+        pitch, steps, lap = width / rolls, 6, 0.45 * height
+        profile = []  # (across, how much of a roll's height)
+        for i in range(rolls):
+            middle = (i + 0.5) * pitch - width / 2
+            profile.append((middle - pitch / 2, -0.12))
+            for k in range(steps + 1):
+                turn = math.pi * k / steps
+                profile.append((middle - 0.23 * pitch * math.cos(turn), math.sin(turn)))
+        profile.append((width / 2, -0.12))
+
+        def row(bm, down, lift, size):
+            return [bm.verts.new(place(x, down, lift + height * size * z)) for x, z in profile]
+
+        def strip(bm, a, b):
+            for i in range(len(a) - 1):
+                bm.faces.new((a[i], a[i + 1], b[i + 1], b[i]))
+
+        bm, dark = bmesh.new(), bmesh.new()
+        for k, (upper, lower) in enumerate(courses):
+            strip(bm, row(bm, upper, 0.0, 0.8), row(bm, lower, lap, 1.0))
+            last = k == len(courses) - 1
+            # the lower edge's thickness, down to the course below, or at the eaves the edge
+            # itself and the dark under the rolls
+            strip(bm, row(bm, lower, lap, 1.0), row(bm, lower - 0.01, 0.0, 0.72 if last else 0.78))
+        lower = courses[-1][1] - 0.02
+        strip(dark, row(dark, lower, 0.0, 0.9), [dark.verts.new(place(x, lower, -0.3 * height)) for x, _ in profile])
+        out = place(0, 0, 1) - place(0, 0, 0)
+        for mesh, own in ((bm, colour), (dark, "navy")):
+            mesh.normal_update()
+            if next(iter(mesh.faces)).normal.dot(out + place(0, 1, 0) - place(0, 0, 0)) < 0:
+                bmesh.ops.reverse_faces(mesh, faces=mesh.faces)
+            self.parts.append(kit.from_bmesh("tiles", mesh, self.mat(own)))
+            kit.smooth(self.parts[-1], 40)
 
 
 def underside(y):
@@ -130,42 +156,45 @@ def walls(h):
     top = 2.62
     for i, (x0, x1) in enumerate(zip(BOARDS, BOARDS[1:])):
         if i == 3:  # the door's
-            h.box("mark", (x0 + 0.012, FRONT - 0.03, DOOR[1] + 0.1), (x1 - 0.012, FRONT + 0.05, top), 0.012)
+            h.box("board", (x0 + 0.016, FRONT - 0.035, DOOR[1] + 0.1), (x1 - 0.016, FRONT + 0.05, top), 0.03)
             continue
-        colour = "corner" if i in (0, len(BOARDS) - 2) else "board"
-        h.box(colour, (x0 + 0.014, FRONT - 0.035, 0.1), (x1 - 0.014, FRONT + 0.05, top), 0.018)
-        if i in (1, 2, 5, 6):  # short marks of the grain, zigzag down the board
-            for k in range(5):
-                x = (x0 + x1) / 2 + (0.045 if k % 2 else -0.045)
-                z = 0.62 + 0.37 * k + (0.08 if i % 2 else 0)
-                h.box("mark", (x - 0.03, FRONT - 0.039, z), (x + 0.03, FRONT - 0.02, z + 0.2))
+        if i in (0, len(BOARDS) - 2):  # the corner posts stand out
+            h.box("corner", (x0 - 0.03 * (i == 0), FRONT - 0.1, 0.1), (x1 + 0.03 * (i > 0), FRONT + 0.05, top), 0.035)
+            continue
+        h.box("board", (x0 + 0.016, FRONT - 0.035, 0.1), (x1 - 0.016, FRONT + 0.05, top), 0.03)
+        if i in (1, 2, 5, 6):  # the grain, a few slits down the board
+            for k in range(3):
+                x = (x0 + x1) / 2 + (0.05 if k % 2 else -0.05)
+                z = 0.42 + 0.66 * k + (0.16 if i % 2 else 0)
+                h.box("mark", (x - 0.013, FRONT - 0.039, z), (x + 0.013, FRONT - 0.02, z + 0.42))
+    h.box("slate", (-END + 0.2, FRONT - 0.075, top - 0.16), (END - 0.2, FRONT + 0.02, top), 0.02)  # the wall plate
     # the back and the gable ends, whose boards run up under the roof
     n = 8
     step = 2 * END / n
     for i in range(n):
         x = -END + i * step
-        h.box("board", (x + 0.014, BACK - 0.05, 0.1), (x + step - 0.014, BACK + 0.035, top), 0.018)
+        h.box("board", (x + 0.016, BACK - 0.05, 0.1), (x + step - 0.016, BACK + 0.035, top), 0.03)
     edges = [FRONT - 0.03, FRONT + 0.24]
     n = 6
     edges += [edges[1] + (BACK - 0.21 - edges[1]) * (i + 1) / n for i in range(n)] + [BACK + 0.03]
     for y0, y1 in zip(edges, edges[1:]):
-        y0, y1 = y0 + 0.014, y1 - 0.014
+        y0, y1 = y0 + 0.016, y1 - 0.016
         ys = [y0, RIDGE, y1] if y0 < RIDGE < y1 else [y0, y1]
         outline = [(y0, 0.1), (y1, 0.1)] + [(y, underside(max(FRONT, min(BACK, y))) - 0.02) for y in ys[::-1]]
         colour = "corner" if y0 < FRONT + 0.1 or y1 > BACK - 0.1 else "board"
         for s in (-1, 1):
-            h.profile(colour, outline, s * (END - 0.03), 0.09, 0.015)
+            h.profile(colour, outline, s * (END - 0.03), 0.09, 0.026)
     # the sill the boards stand on, with a gap for the door
     for x0, x1 in ((-END - 0.03, d0 - 0.07), (d1 + 0.07, END + 0.03)):
-        h.box("slate", (x0, FRONT - 0.065, 0), (x1, FRONT + 0.1, 0.12), 0.012)
+        h.box("slate", (x0 - 0.03, FRONT - 0.13, 0), (x1 + 0.03, FRONT + 0.1, 0.15), 0.03)
     for s in (-1, 1):
-        x0, x1 = sorted((s * (END - 0.1), s * (END + 0.03)))
-        h.box("slate", (x0, FRONT, 0), (x1, BACK + 0.06, 0.12), 0.012)
-    h.box("slate", (-END, BACK - 0.1, 0), (END, BACK + 0.065, 0.12), 0.012)
+        x0, x1 = sorted((s * (END - 0.1), s * (END + 0.06)))
+        h.box("slate", (x0, FRONT, 0), (x1, BACK + 0.06, 0.15), 0.03)
+    h.box("slate", (-END, BACK - 0.1, 0), (END, BACK + 0.065, 0.15), 0.03)
 
 
 def window(h):
-    """Two panes in a navy frame, over a pale sill and under an awning of striped sheet."""
+    """Two panes in a navy frame, over a pale sill and under a tiled awning."""
     x, y, z0, z1, w = WINDOW_X, FRONT - 0.035, 0.86, 1.98, 0.42
     h.box("navy", (x - w, y - 0.045, z0), (x + w, y + 0.03, z1), 0.012)
     low = z0 + 0.36
@@ -176,17 +205,14 @@ def window(h):
     for s in (-1, 1):  # the seams between the boards under it
         h.box("seam", (x + s * 0.17 - 0.014, y - 0.004, 0.12), (x + s * 0.17 + 0.014, y + 0.02, z0))
     h.box("inlay", (x - w - 0.02, y - 0.09, z0 - 0.02), (x + w + 0.02, y + 0.02, z0 + 0.09), 0.014)
-    reach, drop, top = 0.3, 0.24, 2.36
-    slope = math.atan2(drop, reach)
-    n = 5
-    for i in range(2 * n + 1):
-        wide = 0.98 / (2 * n + 1)
-        cx = x - 0.49 + (i + 0.5) * wide
-        thick = 0.05 if i % 2 else 0.032
-        ob = kit.box("awning", (wide, math.hypot(reach, drop), thick), mat=h.mat("awning" if i % 2 else "awning_low"))
-        ob.rotation_euler.x = slope
-        ob.location = (cx, FRONT - reach / 2 - 0.02, top - drop / 2)
-        h.parts.append(ob)
+    reach, drop, top = 0.32, 0.24, 2.36
+    slope, long = math.atan2(drop, reach), math.hypot(reach, drop)
+
+    def place(across, down, off):
+        y = FRONT - down * math.cos(slope) - off * math.sin(slope)
+        return Vector((x + across, y, top - down * math.sin(slope) + off * math.cos(slope)))
+
+    h.tiles("awning", 1.0, 5, ((0.0, long),), 0.055, place)
     for s in (-1, 1):  # its brackets
         h.profile(
             "navy",
@@ -227,23 +253,25 @@ def roof(h):
     a, b = RIDGE - RUN, RIDGE + RUN
     deck = [(a, EAVE - t), (RIDGE, TOP - t), (b, EAVE - t), (b, EAVE + t), (RIDGE, TOP + t), (a, EAVE + t)]
     h.profile("fascia", deck, 0, 2 * half)
-    battens = 8
-    pitch = 2 * half / battens
+    for x in (-half, half):  # the boards along the gables' edges
+        under, over = 0.17 / math.cos(PITCH), 0.13 / math.cos(PITCH)
+        edge = [(a, EAVE - under), (RIDGE, TOP - under), (b, EAVE - under)]
+        edge += [(b, EAVE + over), (RIDGE, TOP + over), (a, EAVE + over)]
+        h.profile("fascia", edge, x, 0.09, 0.02)
+    long = (LENGTH + 0.07) / 3
     for side in (-1, 1):
-        start, stop = 0.0, LENGTH + 0.05
-        step = (stop - start) / 3
-        for row in range(3):  # each course laps over the one below it
-            d0, d1 = start + row * step, start + (row + 1) * step
-            h.on_slope("lap", side, 0, (max(0.0, d0 - 0.02), d1), (2 * half - 0.02, 0.03), 0.045, 0.0)
-            h.on_slope("sheet", side, 0, (d0, d1 - 0.045), (2 * half - 0.02, 0.03), 0.07)
-        for i in range(battens):
-            h.on_slope("batten", side, (i + 0.5) * pitch - half, (0.05, stop + 0.025), (0.13, 0.085), 0.07, 0.025)
-    # the smooth cap along the ridge, a flat bar with its edges rounded off
-    lap = 0.2
-    z = TOP + 0.1
-    cap = [(RIDGE - lap, z - 0.09), (RIDGE + lap, z - 0.09), (RIDGE + lap, z + 0.0), (RIDGE + 0.09, z + 0.075)]
-    cap += [(RIDGE - 0.09, z + 0.075), (RIDGE - lap, z + 0.0)]
-    h.profile("batten", cap, 0, 2 * half + 0.05, 0.025)
+
+        def place(across, down, off, side=side):
+            off += 0.1
+            y = RIDGE + side * (down * math.cos(PITCH) + off * math.sin(PITCH))
+            return Vector((across, y, TOP - down * math.sin(PITCH) + off * math.cos(PITCH)))
+
+        h.tiles("tile", 2 * half - 0.06, 8, [(k * long, (k + 1) * long) for k in range(3)], 0.15, place)
+    # round tiles along the ridge, with a collar where two meet
+    z = TOP + 0.12
+    h.cylinder("tile", 0.17, 2 * half + 0.04, (0, RIDGE, z), axis="X", segments=16)
+    for i in range(9):
+        h.cylinder("tile", 0.2, 0.09, ((i - 4) * (half - 0.02) / 4, RIDGE, z), axis="X", segments=16)
 
 
 def telescope(h):
@@ -252,10 +280,10 @@ def telescope(h):
     h.box("plate", (x - 0.7, y - 0.55, z - 0.42), (x + 0.7, y + 0.55, z - 0.04), 0.02)
     h.box("mount", (x - 0.75, y - 0.62, z - 0.06), (x + 0.75, y + 0.62, z + 0.12), 0.04)
     for s in (-1, 1):  # the bolts on its front
-        h.box("ring", (x + s * 0.45 - 0.07, y - 0.66, z - 0.12), (x + s * 0.45 + 0.07, y - 0.5, z + 0.04), 0.02)
+        h.box("mount", (x + s * 0.45 - 0.07, y - 0.66, z - 0.12), (x + s * 0.45 + 0.07, y - 0.5, z + 0.04), 0.02)
     z += 0.12
-    for colour, radius, height in (("ring", 0.6, 0.12), ("mount", 0.47, 0.12), ("ring", 0.35, 0.1)):
-        h.cylinder(colour, radius, height, (x, y, z + height / 2), segments=28, bevel=0.03)
+    for radius, height in ((0.6, 0.13), (0.47, 0.13), (0.35, 0.1)):
+        h.cylinder("mount", radius, height, (x, y, z + height / 2), segments=28, bevel=0.045)
         z += height
     h.cylinder("tube", 0.22, 0.4, (x, y, z + 0.2))
     bar = z + 0.46

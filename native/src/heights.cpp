@@ -279,6 +279,7 @@ std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vec
         if (auto v = it->find("lawn"); v != it->end()) l.lawn = unit(*v, classes[i].name + " lawn");
         if (auto v = it->find("sand"); v != it->end()) l.sand = unit(*v, classes[i].name + " sand");
         if (auto v = it->find("litter"); v != it->end()) l.litter = unit(*v, classes[i].name + " litter");
+        if (auto v = it->find("stones"); v != it->end()) l.stones = unit(*v, classes[i].name + " stones");
         auto rgb = [&](const nlohmann::json& v, const char* what, float most = 1) {
             if (!v.is_array() || v.size() != 3)
                 throw std::runtime_error("ground looks: " + classes[i].name + " " + what + " is not [r, g, b]");

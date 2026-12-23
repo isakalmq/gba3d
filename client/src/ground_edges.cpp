@@ -58,6 +58,7 @@ std::vector<uint8_t> ground_palette(const std::vector<GroundLook>& looks,
     for (size_t i = 0; i < looks.size(); i++) {
         put(i, 0, colour(static_cast<int>(i)));
         put(i, 1, {looks[i].lawn, looks[i].sand, looks[i].litter});
+        out[4 * (static_cast<size_t>(width) + i) + 3] = static_cast<uint8_t>(std::lround(255 * looks[i].stones));
     }
     // A factor over 1 (a rim lighter than its ground) is stored as a share of the largest, whose
     // inverse goes in alpha.

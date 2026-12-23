@@ -438,6 +438,8 @@ light. Games without a height table default to daylight outside modelled rooms.
 - A ground class with `litter` in its look (Fortree's ground) has fallen leaves on it:
   `fallen_leaves` in `ground.gdshaderinc` strews them over three turned grids, fewer where the
   litter ends. Seen from too far away for single leaves they become a tint.
+- `stones` in the look (Fallarbor's soil and dug fields) strews small flat stones and clods over it
+  in the soil's own colour (`small_stones`), for the dashes the games draw there.
 - Actors share a soft multiply patch underfoot. It stays on the ground during
   a ledge hop, widens on the bike and hides while flying.
 

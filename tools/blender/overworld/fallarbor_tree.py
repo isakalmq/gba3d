@@ -19,7 +19,7 @@ import random
 import sys
 
 import bmesh
-from mathutils import Vector, noise
+from mathutils import Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
 import kit  # noqa: E402
@@ -38,24 +38,28 @@ CUSHIONS = (
     ((0.45, -0.02, 1.14), (0.53, 0.45), (0.29, 0.22)),
     ((-0.02, 0.30, 1.62), (0.57, 0.46), (0.30, 0.22)),
 )
-SIDES = 16
-RINGS = (72, 46, 22, 4, -28, -62)  # degrees above the middle: the lower two bands are the dark rim
-RIM = 3  # the ring it starts under
+SIDES = 22
+RINGS = (74, 57, 41, 26, 11, -4, -30, -62)  # degrees above the middle: the lower bands are the dark rim
+RIM = 5  # the ring it starts under
+LUMPS = ((0, 1), (34, 6), (66, 9))  # clumps of leaves: how far down from the top, and how many there
 
 
 def cushion(add, palette, middle, across, tall, seed):
-    """A plump oval of leaves with a gently scalloped edge, dark below, and a dusting of light
-    leaves along the far edge of its top."""
+    """A plump oval of leaves in soft round clumps, which scallop its edge, dark below, and with a
+    dusting of light leaves along the far edge of its top."""
     middle = Vector(middle)
     scale = lambda up: Vector((*across, tall[0] if up > 0 else tall[1]))  # noqa: E731
 
+    lumps = []
+    for k, (down, count) in enumerate(LUMPS):
+        for i in range(count):
+            up, turn = math.radians(88 - down * 1.25), math.tau * (i + k % 2 / 2) / count + 0.5 * seed
+            lumps.append(Vector((math.cos(up) * math.cos(turn), math.cos(up) * math.sin(turn), math.sin(up))))
+
     def point(up, turn, out=1.0):
         ball = Vector((math.cos(up) * math.cos(turn), math.cos(up) * math.sin(turn), math.sin(up)))
-        out *= (
-            1
-            + 0.03 * math.cos(turn * SIDES / 2) * math.cos(up)
-            + 0.09 * noise.noise(1.6 * ball + Vector((7.0 * seed, 0, 0)))
-        )
+        near = min((ball - lump).length for lump in lumps)
+        out *= 0.8 + 0.26 * math.sqrt(max(0.0, 1 - (near / 0.42) ** 2))
         return middle + ball * scale(up) * out
 
     bm = bmesh.new()

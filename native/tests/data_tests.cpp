@@ -604,7 +604,7 @@ TEST_CASE("ground looks are read by class name") {
                                         {"grass.path", {}, false, false},
                                         {"rock", {}, false, false}};
     auto looks = parse_ground_looks(R"({"looks": {"grass": {"lawn": 1}, "sand": {"sand": 0.5},
-        "grass.path": {"lawn": 0.25, "litter": 0.5, "colour": [0.5, 0.75, 1]}, "water": {"lawn": 1}}})",
+        "grass.path": {"lawn": 0.25, "litter": 0.5, "stones": 0.25, "colour": [0.5, 0.75, 1]}, "water": {"lawn": 1}}})",
                                     classes);
     REQUIRE(looks.size() == 4);
     CHECK(looks[0].lawn == 1);
@@ -614,6 +614,8 @@ TEST_CASE("ground looks are read by class name") {
     CHECK(looks[2].lawn == 0.25f);
     CHECK(looks[2].litter == 0.5f);
     CHECK(looks[0].litter == 0);
+    CHECK(looks[2].stones == 0.25f);
+    CHECK(looks[0].stones == 0);
     REQUIRE(looks[2].colour);
     CHECK(looks[2].colour->g == 0.75f);
     CHECK(looks[3].lawn == 0); // rock: no look, its plain colour
