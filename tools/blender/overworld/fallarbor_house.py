@@ -64,7 +64,7 @@ WINDOW_X = 0.5
 INSIDE = 1.0  # how far the dark behind the door goes in
 # the boards' edges on the front: a corner post and two boards on either side
 BOARDS = (-END, -END + 0.27, -END + 0.58, -1.0, 0.0, 1.0, END - 0.58, END - 0.27, END)
-SCOPE_X = 0.72
+SCOPE_X = 0.731  # the middle of the third roll from the right
 
 
 class House:
@@ -274,26 +274,51 @@ def roof(h):
         h.cylinder("tile", 0.2, 0.09, ((i - 4) * (half - 0.02) / 4, RIDGE, z), axis="X", segments=16)
 
 
+def saddle(low, high, reach, flat):
+    """The (y, z) outline of a slab bent over the ridge: from `low` to `high` off the slopes,
+    `reach` down each of them, and level on top at `flat` above the ridge."""
+
+    def at(side, down, off):
+        y = RIDGE + side * (down * math.cos(PITCH) + off * math.sin(PITCH))
+        return (y, TOP - down * math.sin(PITCH) + off * math.cos(PITCH))
+
+    level = (high / math.cos(PITCH) - flat) / math.tan(PITCH)
+    under = [at(-1, reach, low), (RIDGE, TOP + low / math.cos(PITCH)), at(1, reach, low)]
+    return under + [at(1, reach, high), (RIDGE + level, TOP + flat), (RIDGE - level, TOP + flat), at(-1, reach, high)]
+
+
 def telescope(h):
-    """Two upright tubes, hollow and open at the top, on a crossbar over a round stepped mount."""
-    x, y, z = SCOPE_X, RIDGE - 0.08, TOP + 0.12
-    h.box("plate", (x - 0.7, y - 0.55, z - 0.42), (x + 0.7, y + 0.55, z - 0.04), 0.02)
-    h.box("mount", (x - 0.75, y - 0.62, z - 0.06), (x + 0.75, y + 0.62, z + 0.12), 0.04)
-    for s in (-1, 1):  # the bolts on its front
-        h.box("mount", (x + s * 0.45 - 0.07, y - 0.66, z - 0.12), (x + s * 0.45 + 0.07, y - 0.5, z + 0.04), 0.02)
-    z += 0.12
-    for radius, height in ((0.6, 0.13), (0.47, 0.13), (0.35, 0.1)):
-        h.cylinder("mount", radius, height, (x, y, z + height / 2), segments=28, bevel=0.045)
-        z += height
-    h.cylinder("tube", 0.22, 0.4, (x, y, z + 0.2))
-    bar = z + 0.46
-    h.cylinder("tube", 0.19, 0.53, (x, y, bar), axis="X", bevel=0.0)  # as far as the tubes' walls
+    """Two upright tubes, hollow and open at the top, on a crossbar over a round stepped mount.
+    The mount stands on a saddle over the ridge, higher than the tiles' rolls and three of them
+    wide, so that its sides come down in the pans and every roll ends against it."""
+    x, y = SCOPE_X, RIDGE
+    h.profile("plate", saddle(0.0, 0.4, 0.64, 0.44), x, 1.46, 0.03)
+    h.profile("mount", saddle(0.3, 0.47, 0.5, 0.5), x, 1.26, 0.03)
+    for s in (-1, 1):  # the clamps over its front edge, clear of the rolls
+        clamp = [q for q in saddle(0.345, 0.45, 0.68, 0.45) if q[0] < RIDGE - 0.6]
+        clamp += [q for q in saddle(0.345, 0.45, 0.48, 0.45) if q[0] < RIDGE - 0.4][::-1]
+        h.profile("mount", clamp, x + s * 0.44, 0.15, 0.02)
+    # round steps, one closed outline from the top down
+    steps, bevel = ((0.36, 0.76), (0.47, 0.67), (0.58, 0.58)), 0.035
+    outline = [(0.0, TOP + steps[0][1])]
+    for i, (radius, top) in enumerate(steps):
+        outline += [(radius - bevel, TOP + top), (radius, TOP + top - bevel)]
+        outline.append((radius, TOP + (steps[i + 1][1] if i < 2 else 0.1)))
+    outline.append((0.0, TOP + 0.1))
+    ob = kit.lathe("mount", outline[::-1], (x, y, 0), h.mat("mount"), 36)
+    kit.smooth(ob, 40)
+    h.parts.append(ob)
+    z = TOP + steps[0][1]
+    bar = z + 0.45
+    h.cylinder("tube", 0.19, 0.3, (x, y, z + 0.13))
+    h.cylinder("plate", 0.15, 0.2, (x, y, z + 0.32), bevel=0.0)
+    h.cylinder("tube", 0.17, 0.53, (x, y, bar), axis="X", bevel=0.0)  # as far as the tubes' walls
     for s in (-1, 1):
         outside, inside = 0.26, 0.19
-        foot, top = bar - 0.42, bar + 0.6
+        foot, top = bar - 0.37, bar + 0.4
         # one closed outline, up the outside, over the lip and down the inside to a floor: an open
         # one leaves it to chance which way a wall faces, and those facing away aren't drawn
-        lip, floor = top - 0.13, bar - 0.3
+        lip, floor = top - 0.13, foot + 0.1
         outline = [(0.0, foot), (outside - 0.04, foot), (outside, foot + 0.04), (outside, lip)]
         outline += [(outside + 0.035, lip + 0.03), (outside + 0.035, top - 0.02), (outside, top), (inside, top)]
         outline += [(inside, floor), (0.0, floor)]

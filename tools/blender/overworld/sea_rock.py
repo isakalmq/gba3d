@@ -35,7 +35,7 @@ import sys
 
 import bmesh
 import bpy
-from mathutils import Vector, noise
+from mathutils import Matrix, Vector, noise
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
 import kit  # noqa: E402
@@ -57,15 +57,54 @@ rng = random.Random(11)
 
 
 # -- the rock ------------------------------------------------------------------------------
+def lump(bm, centre, radii, cuts, subdivisions, seed, lean=(0.0, 0.0), bumps=0.025):
+    """A chiselled lump: an icosphere pressed flat by `cuts` planes (each (normal, distance)
+    in the unit sphere's space), stretched to `radii`, leaned and roughened a little."""
+    r = random.Random(seed)
+    sub = bmesh.new()
+    bmesh.ops.create_icosphere(sub, subdivisions=subdivisions, radius=1.0)
+    planes = [(Vector(n).normalized(), d) for n, d in cuts]
+    for v in sub.verts:
+        p = v.co.copy()
+        for _ in range(3):  # a corner between two cuts settles in a few rounds
+            for n, d in planes:
+                k = p.dot(n) - d
+                if k > 0:
+                    p -= n * k
+        n = noise.noise(p * 2.3 + Vector((seed, 0, 0)))
+        p *= 1 + bumps * n
+        q = Vector((p.x * radii[0], p.y * radii[1], p.z * radii[2]))
+        q.x += lean[0] * max(q.z, 0)
+        q.y += lean[1] * max(q.z, 0)
+        v.co = q + Vector(centre)
+    # turn it so its facets don't line up with the other lumps'
+    bmesh.ops.rotate(sub, verts=sub.verts, cent=Vector(centre), matrix=Matrix.Rotation(r.uniform(0, math.tau), 3, "Z"))
+    me = bpy.data.meshes.new("lump")
+    sub.to_mesh(me)
+    sub.free()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+
+
+def chisel(n, top=(0.08, -0.05, 1.0, 0.74), seed=0, lo=0.72, hi=0.88):
+    """n plane cuts round the sides (mostly above the waterline) and one across the top."""
+    r = random.Random(seed)
+    cuts = [(top[:3], top[3])]
+    for i in range(n):
+        a = math.tau * (i + r.uniform(-0.3, 0.3)) / n
+        z = r.uniform(-0.2, 0.75)
+        s = math.sqrt(1 - z * z)
+        cuts.append(((s * math.cos(a), s * math.sin(a), z), r.uniform(lo, hi)))
+    return cuts
+
+
 def rock_bmesh():
     bm = bmesh.new()
     # the boulder: widest just above the water, 0.55 above it
-    kit.lump(bm, (0, 0, 0.0), (0.47, 0.44, 0.66), kit.chisel(14, seed=3), 3, seed=1, lean=(0.05, 0.03))
+    lump(bm, (0, 0, 0.0), (0.47, 0.44, 0.66), chisel(14, seed=3), 3, seed=1, lean=(0.05, 0.03))
     # two smaller lumps leaning on it low down, front left and back right
-    kit.lump(
-        bm, (-0.23, -0.22, -0.02), (0.28, 0.26, 0.36), kit.chisel(8, top=(0.3, -0.2, 1.0, 0.78), seed=5), 2, seed=2
-    )
-    kit.lump(bm, (0.26, 0.17, -0.03), (0.26, 0.27, 0.32), kit.chisel(8, top=(-0.2, 0.3, 1.0, 0.8), seed=8), 2, seed=3)
+    lump(bm, (-0.23, -0.22, -0.02), (0.28, 0.26, 0.36), chisel(8, top=(0.3, -0.2, 1.0, 0.78), seed=5), 2, seed=2)
+    lump(bm, (0.26, 0.17, -0.03), (0.26, 0.27, 0.32), chisel(8, top=(-0.2, 0.3, 1.0, 0.8), seed=8), 2, seed=3)
     # cut off under the water, and closed
     geom = bm.verts[:] + bm.edges[:] + bm.faces[:]
     cut = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, CUT_Z), plane_no=(0, 0, 1), clear_inner=True)

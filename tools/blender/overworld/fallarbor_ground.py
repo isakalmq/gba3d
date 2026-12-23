@@ -22,13 +22,14 @@ import random
 import sys
 
 import bmesh
+import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
 import kit  # noqa: E402
 
 SPROUT = {"leaf": "#97bd5a", "tip": "#ccf79c", "heart": "#5f7430"}
-STONE = {"stone": "#a19e79", "top": "#cbcba4", "foot": "#7d7b58"}
+STONE = "#b3b088"
 CRATER = {"rim": "#bf968e", "slope": "#966b69", "floor": "#a07674", "scorch": "#684857", "pebble": "#c9a69d"}
 
 
@@ -95,57 +96,64 @@ def sprouts():
 
 
 # -- rocks -------------------------------------------------------------------------------------
-# A piece's rocks, chiselled like the grey one in the sea (sea_rock.py) and lit the same way: each
-# (middle, half its size each way, its cuts, seed, lean, turn). `SLOPE` is the boulder's own shape: a
-# broad top that slopes to the viewer over two steep faces.
-SLOPE = ((0.12, -0.40, 1.0), 0.66), ((-0.62, -0.80, 0.30), 0.74), ((0.55, -0.86, 0.22), 0.76)
-
-
-def cuts(shape, seed):
-    """`shape`'s cuts, and smaller ones all round."""
-    return [*shape, *kit.chisel(11, top=(*shape[0][0], shape[0][1]), seed=seed, lo=0.68, hi=0.84)]
-
-
-def chip(count, east, north, seed):
-    """The cuts of a small rock whose top slopes to the `east` and `north`."""
-    return kit.chisel(count, top=(east, north, 1.0, 0.74), seed=seed)
-
-
+# A rock is a block cut by a few planes into large flat faces with sharp edges, all in one colour:
+# which faces are pale and which dark is left to the light. A cut is (direction, distance from the
+# middle) in a rock whose half size is 1 each way.
+BOULDER = (
+    ((-0.12, 0.22, 1.0), 0.72),  # the blunt top
+    ((0.06, -0.62, 1.0), 0.74),  # the broad face to the sun and the viewer
+    ((0.80, 0.30, 0.70), 0.78),  # its far right side, which slopes away
+    ((-0.95, -0.20, 0.55), 0.80),  # the left shoulder
+    ((-1.0, -0.70, -0.05), 0.86),  # and the face under it, turned from the sun
+    ((0.16, -1.0, -0.04), 0.86),  # the front
+    ((1.0, -0.50, 0.12), 0.88),
+    ((-0.50, 1.0, 0.35), 0.86),
+)
+CHIP = (
+    ((0.35, -0.20, 1.0), 0.70),
+    ((-1.0, -0.50, 0.10), 0.72),
+    ((0.50, -1.0, 0.25), 0.74),
+    ((1.0, 0.50, 0.30), 0.80),
+    ((-0.35, 1.0, 0.40), 0.78),
+)
+# each piece's rocks: (middle, half its size each way, its cuts, turn)
 ROCKS = {
-    "stone": (((0.0, 0.0, 0.0), (0.44, 0.40, 0.64), cuts(SLOPE, 3), 3, 4, (0.03, 0.05), 0.0),),
+    "stone": (((0.0, 0.0), (0.45, 0.42, 0.64), BOULDER, 0.0),),
     "pair": (
-        ((0.04, 0.16, 0.0), (0.32, 0.27, 0.45), cuts(SLOPE, 8), 3, 9, (0.03, 0.05), 0.2),
-        ((-0.22, -0.20, -0.02), (0.19, 0.18, 0.24), chip(8, -0.2, -0.3, 5), 2, 5, (0, 0), 0.6),
-        ((0.27, -0.23, -0.02), (0.13, 0.13, 0.16), chip(7, 0.2, -0.2, 8), 2, 6, (0, 0), 0.2),
+        ((0.05, 0.16), (0.33, 0.28, 0.48), BOULDER, 0.15),
+        ((-0.24, -0.20), (0.20, 0.19, 0.27), CHIP, 0.3),
+        ((0.27, -0.23), (0.15, 0.14, 0.19), CHIP, -0.35),
     ),
 }
 
 
-def rock(palette, lumps):
-    bm = bmesh.new()
-    for middle, half, planes, fine, seed, lean, turn in lumps:
-        kit.lump(bm, middle, half, planes, fine, seed, lean, turn=turn)
-    geom = [*bm.verts, *bm.edges, *bm.faces]
-    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, -0.04), plane_no=(0, 0, 1), clear_inner=True)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    ob = kit.from_bmesh("rock", bm, palette["stone"])
-    verts, uv = ob.data.vertices, ob.data.uv_layers.active.data
-    for face in ob.data.polygons:
-        # the faces that look up are pale, and the foot is dull where the soil stains it
-        high = max(verts[i].co.z for i in face.vertices)
-        colour = "top" if face.normal.z > 0.62 else "foot" if high < 0.15 else "stone"
-        for k in face.loop_indices:
-            uv[k].uv = ((palette.keys.index(colour) + 0.5) / len(palette.keys), 0.5)
-    kit.smooth(ob, 26)
-    return ob
+def rock(lumps, mat):
+    whole = bmesh.new()
+    for middle, half, planes, turn in lumps:
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=2)
+        for direction, distance in (*planes, ((0, 0, -1), 0.06)):  # the last is the foot, in the soil
+            normal = Vector(direction).normalized()
+            geom = [*bm.verts, *bm.edges, *bm.faces]
+            cut = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=normal * distance, plane_no=normal, clear_outer=True)
+            edges = [e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+            if edges:
+                bmesh.ops.contextual_create(bm, geom=edges)
+        place = Matrix.Translation((*middle, 0)) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Diagonal((*half, 1))
+        bmesh.ops.transform(bm, matrix=place, verts=bm.verts)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        mesh = bpy.data.meshes.new("rock")
+        bm.to_mesh(mesh)
+        whole.from_mesh(mesh)
+    return kit.from_bmesh("rock", whole, mat)
 
 
 def stones():
     kit.reset()
-    palette = kit.Palette("olive_stone", STONE, rough=0.8)
+    mat = kit.material("stone", base=STONE, rough=0.8)
     pieces = []
     for name, lumps in ROCKS.items():
-        piece = rock(palette, lumps)
+        piece = rock(lumps, mat)
         piece.name = piece.data.name = name
         pieces.append(piece)
     return pieces

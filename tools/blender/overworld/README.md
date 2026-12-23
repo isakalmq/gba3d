@@ -237,10 +237,10 @@ another, so only the chimney carries the UVs its cement texture needs.
 | fortree_tree | 4,680 across two meshes, 154 KiB | 2 | two palettes of plain colours |
 | rope_bridge | 3,296 across eight meshes, 114 KiB | 1 | a palette of plain colours |
 | fallarbor_house, _ash | 5,824 | 6 | a palette of plain colours |
-| fallarbor_house_telescope | 7,660 | 6 | a palette of plain colours |
+| fallarbor_house_telescope | 7,780 | 6 | a palette of plain colours |
 | fallarbor_tree | 1,330 | 1 | a palette of plain colours |
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
-| olive_stone | 574 across two meshes | 1 | a palette of plain colours |
+| olive_stone | 136 across two meshes | 1 | none, one plain colour |
 | crater | 751 | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
@@ -321,7 +321,8 @@ The three houses are one drawing in two sets of colours, so they are one script:
 boards under a gable of barrel tiles. The sprite's yellow stripes down the roof, and those on the awning,
 are light on its shape, so there are no strips on it: the tiles are one surface in one colour with round
 rolls (`tiles` in `fallarbor_house.py`), a little glossy to catch the sun. Cozmo's has the telescope on
-its roof.
+its roof, on a saddle over the ridge that is higher than the rolls and three of them wide, so that no tile
+pokes through it.
 
 A wood of `fallarbor_tree` has hundreds of trees in view, two tiles apart in rows a tile apart. So the tree
 is small (one surface, 1,330 triangles), and its three cushions step back as they rise, which shows all
@@ -329,8 +330,9 @@ three from the game's camera as the sprite does. Each is a smooth clipped shape 
 leaves: with leaves the trees looked like lettuces. The trees of Mt. Chimney, Jagged Pass and Route 112
 are another sprite (pink evergreens) and need a model of their own.
 
-The grey-green rocks are chiselled as the grey one in the sea is (`kit.lump`, `kit.chisel`): soft facets, a
-pale top and a dull foot. The big one is a single boulder, as drawn, with a broad top sloping to the viewer.
+The grey-green rocks are blocks cut by a few planes (`BOULDER`, `CHIP` in `fallarbor_ground.py`) into large
+flat faces with sharp edges. They are all one colour: a face is pale or dark by how it stands to the sun, so
+turn a cut rather than tint a face.
 
 The dug fields, the paths and the soil the crater lies in are ground classes, not models
 ([ground outlines](../../../docs/height-solver.md#ground-outlines)).
