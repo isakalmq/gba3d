@@ -22,7 +22,6 @@ import random
 import sys
 
 import bmesh
-import bpy
 from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
@@ -127,33 +126,12 @@ ROCKS = {
 }
 
 
-def rock(lumps, mat):
-    whole = bmesh.new()
-    for middle, half, planes, turn in lumps:
-        bm = bmesh.new()
-        bmesh.ops.create_cube(bm, size=2)
-        for direction, distance in (*planes, ((0, 0, -1), 0.06)):  # the last is the foot, in the soil
-            normal = Vector(direction).normalized()
-            geom = [*bm.verts, *bm.edges, *bm.faces]
-            cut = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=normal * distance, plane_no=normal, clear_outer=True)
-            edges = [e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
-            if edges:
-                bmesh.ops.contextual_create(bm, geom=edges)
-        place = Matrix.Translation((*middle, 0)) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Diagonal((*half, 1))
-        bmesh.ops.transform(bm, matrix=place, verts=bm.verts)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        mesh = bpy.data.meshes.new("rock")
-        bm.to_mesh(mesh)
-        whole.from_mesh(mesh)
-    return kit.from_bmesh("rock", whole, mat)
-
-
 def stones():
     kit.reset()
     mat = kit.material("stone", base=STONE, rough=0.8)
     pieces = []
     for name, lumps in ROCKS.items():
-        piece = rock(lumps, mat)
+        piece = kit.rock(lumps, mat)
         piece.name = piece.data.name = name
         pieces.append(piece)
     return pieces

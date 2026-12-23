@@ -13,6 +13,21 @@
    "label": "Fallarbor's clipped tree", "ground": "free", "fragments": "hide",
    "model": {"props": ["overworld/fallarbor_tree"], "at": [1.0, 1.65], "ground": [0, 1], "scale_jitter": 0.06}
   },
+  "tree.mossdeep": {
+   "label": "Mossdeep's clipped tree", "ground": "free", "fragments": "hide",
+   "model": {"props": ["overworld/mossdeep_tree"], "at": [1.0, 1.6], "ground": [0, 1], "scale_jitter": 0.06, "turn": "random"}
+  },
+  "tree.mossdeep.water": {
+   "label": "Mossdeep's clipped tree in shallow water", "ground": "shallow",
+   "model": {"props": ["overworld/mossdeep_tree"], "at": [1.0, 0.6], "scale_jitter": 0.06, "turn": "random"}
+  },
+  "tree.mossdeep.big": {
+   "label": "Mossdeep's big clipped tree", "ground": "free",
+   "model": {"props": ["overworld/mossdeep_tree_big"], "at": [1.5, 2.3], "ground": [1, 2], "turn": "random"}
+  },
+  "rock.white": {
+   "label": "White rock", "model": {"props": ["overworld/white_rock"]}
+  },
   "sprout": {
    "label": "Sprouts in the ash", "model": {"props": ["overworld/sprout"], "flat": true}
   },
@@ -190,6 +205,15 @@
   "house.verdanturf.wide": {
    "label": "Wide Verdanturf house",
    "model": {"scene": "overworld/verdanturf_house_wide", "at": [2.5, 2.5]}
+  },
+  "house.mossdeep": {
+   "label": "Mossdeep house", "model": {"scene": "overworld/mossdeep_house", "at": [2.0, 2.5]}
+  },
+  "house.mossdeep.wide": {
+   "label": "Wide Mossdeep house", "model": {"scene": "overworld/mossdeep_house_wide", "at": [2.5, 3.5]}
+  },
+  "space_center": {
+   "label": "Space Center and its rocket", "model": {"scene": "overworld/space_center", "at": [4.5, 6.5]}
   },
   "house.fallarbor": {
    "label": "Fallarbor house", "model": {"scene": "overworld/fallarbor_house", "at": [2.0, 2.5]}
