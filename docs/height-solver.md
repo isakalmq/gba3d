@@ -154,7 +154,7 @@ a rock, diagonals too, that make no claims (water, flat ground, unknown) are tie
 Rocks in a row touch corner to corner and wall off pools of sea (Route 124); without it
 each pool could float to a level of its own, and the maps around would bend to fit.
 
-**Bridges people also pass under** (Routes 119 and 120) are left out: the solver works on the
+**Bridges people also pass under** (Routes 119 and 120, Fortree's with its tree houses) are left out: the solver works on the
 map laid open, with the ground beside a bridge carried on under it
 ([objects.md](objects.md#bridges-with-ground-under-them), `overpasses.py`). The tiles people
 step onto a bridge from, its ends, are tied level (`deck.level`), since a deck is flat.

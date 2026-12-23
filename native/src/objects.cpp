@@ -121,6 +121,11 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         ty.hide_fragments = frag == "hide";
         ty.stand_height = t.value("stand_height", 0.f);
         if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
+        const bool overpass = ty.ground == ObjectType::Ground::Overpass;
+        ty.deck = t.value("deck", overpass && ty.model && ty.model->connected);
+        ty.objects_under = t.value("objects_under", false);
+        if ((ty.deck || ty.objects_under) && !overpass)
+            throw std::runtime_error("object type " + name + ": only an overpass has a deck and objects under it");
         ty.identified = t.value("identified", true);
         ty.drawn = t.value("drawn", true);
         ty.joins = t.value("joins", "");

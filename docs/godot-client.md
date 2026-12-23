@@ -433,6 +433,9 @@ light. Games without a height table default to daylight outside modelled rooms.
   ([ground outlines](height-solver.md#ground-outlines)). `ground_edges.cpp` works out that shape
   as a texture and `ground_edge` in `ground.gdshaderinc` draws it. Other ground classes blend
   into each other.
+- A ground class with `litter` in its look (Fortree's ground) has fallen leaves on it:
+  `fallen_leaves` in `ground.gdshaderinc` strews them over three turned grids, fewer where the
+  litter ends. Seen from too far away for single leaves they become a tint.
 - Actors share a soft multiply patch underfoot. It stays on the ground during
   a ledge hop, widens on the bike and hides while flying.
 

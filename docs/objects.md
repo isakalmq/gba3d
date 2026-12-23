@@ -55,6 +55,9 @@ holds each type's label and model:
   stand on the foot of the cliff they climb (their metatiles are a row of its face), so
   people on them stand halfway up (`0.5`), and walk up and down the flight smoothly.
 
+- **`deck`** and **`objects_under`** are for an `overpass` only. `deck` says whether people stand
+  on it (by default on a connected kit, and not on what stands beside it), and `objects_under`
+  carries what stands on one tile of the ground beside it on under it, as a wood's trees.
 - **`joins`** names a type whose connected kit this one's tile is part of, and a kit's
   **`carries`** a prop that stands on its tile: a sign on a road's deck.
 - **`drawn: false`** draws neither a model nor a crate, for a type that only says what its
@@ -202,7 +205,7 @@ that they stay level with the land.
 
 To give another bridge or dock this look, map its metatiles to `bridge` with a one-cell
 pattern (walkable tiles need a pattern: `tiles` only names blocked ones). A bridge that should
-look different (rope rails, Fortree's) would be a `bridge.<name>` type with its own kit.
+look different is a `bridge.<name>` type with its own kit.
 
 ## Bridges with ground under them
 
@@ -237,6 +240,22 @@ of the kit people stand on: `bridge.cycling.side` (rails and the deck's side, wh
 kit has already) isn't drawn, and `bridge.cycling.pillar` hangs a pillar from the deck's edge. The
 sign on its wide part is a tile of its own type, `bridge.cycling.sign`, by a location override:
 `joins` makes it part of the road's kit, and the model `carries` the sign.
+
+Fortree City's houses and bridges are up in the trees in the same way, two tiles over a town
+that is one level (`fortree.py`, `rope_bridge.py`). Its metatiles are drawn over trees or grass and
+say nothing of a height, so they have no roles for the solver.
+
+- `treehouse.platform` is a pattern per row of the platform (`back`, `middle`, `front`), since the
+  front is one or two tiles deep. It is no connected kit, so it says `"deck": true`.
+- `treehouse` is the house on it, placed by its door (`0x235`), the one tile all six share.
+- `treehouse.ladder` is the pattern of the ladder's two tiles, with the piece `ramp`. The house
+  that has none is reached over its bridges.
+- `bridge.rope` is the bridge between them. The game lowers the tile a person stands on by
+  changing its metatile (`FortreeBridgePerStepCallback`: `0x24f` for `0x24e` and `0x257` for
+  `0x256`), so those have a pattern with the piece `low`, whose slats hang a little lower.
+  They are never in the map's file, only in the game's memory.
+- `tree.fortree` is the giant tree the houses are built in, standing on its own: `tall` where the
+  map shows its trunk and `low` where only its crown shows over the wood.
 
 To map another one, give its metatiles patterns of such a type, all of the bridge's, also the
 ones at its ends that nobody passes under, regenerate the heights and look at the map

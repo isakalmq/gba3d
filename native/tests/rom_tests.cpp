@@ -1578,6 +1578,54 @@ TEST_SUITE("rom") {
         }
     }
 
+    TEST_CASE("objects: Fortree's tree houses, rope bridges and giant trees") {
+        RomImage rom = rom_image();
+        Data d = Data::parse(bpee_json);
+        const Game& game = Game::of(d);
+        std::pair<int, int> id{-1, -1};
+        for (const auto& [k, n] : d.maps)
+            if (n == "FORTREE_CITY") id = k;
+        auto g = GridReader(d).load(rom, id.first, id.second);
+        REQUIRE(g);
+        REQUIRE(g->map_bounds() == Pos{40, 20});
+        const auto objects = game.objects.find(*g, "FORTREE_CITY");
+        auto places = [&](const std::string& type, const std::string& piece) {
+            std::set<Pos> out;
+            for (const auto& o : of_type(objects, type))
+                if (o.piece == piece && !o.fragment) out.insert({o.x, o.y});
+            return out;
+        };
+        // the doors of FortreeCity/map.json's warps to HOUSE1 to HOUSE5 and the DECORATION_SHOP
+        const std::set<Pos> doors = {{10, 3}, {17, 3}, {25, 3}, {32, 2}, {12, 13}, {37, 13}};
+        CHECK(places("treehouse", "house") == doors);
+        // each has the back of its platform behind the door, and a ladder where people walk up
+        // (data/layouts/FortreeCity/map.bin: 0x245 over 0x24d; the second house has none)
+        std::set<Pos> backs;
+        for (auto [x, y] : doors) backs.insert({x - 2, y - 1});
+        CHECK(places("treehouse.platform", "back") == backs);
+        CHECK(places("treehouse.ladder", "ramp") == std::set<Pos>{{10, 5}, {25, 5}, {32, 5}, {12, 15}, {37, 15}});
+        // the bridges along y 4 and 14: 0x24e over grass and 0x256 over the trees
+        std::set<Pos> slats;
+        for (int x : {13, 14, 20, 21, 22, 28, 29}) slats.insert({x, 4});
+        for (int x = 15; x <= 34; x++) slats.insert({x, 14});
+        CHECK(places("bridge.rope", "") == slats);
+        CHECK(places("tree.fortree", "tall") == std::set<Pos>{{13, 7}, {29, 7}});
+        CHECK(places("tree.fortree", "low") == std::set<Pos>{{2, 2}, {15, 17}, {28, 18}});
+        // the town is one level: its ground is at elevation 3 everywhere, and everything at 4
+        // (or 15, where people pass under) is a deck two tiles up
+        for (int y = 0; y < g->map_bounds().second; y++)
+            for (int x = 0; x < g->map_bounds().first; x++) {
+                CAPTURE(x);
+                CAPTURE(y);
+                CHECK(game.heights.at("FORTREE_CITY", x, y) == 0);
+                const int elevation = elevation_at(*g, x, y);
+                if (collision_at(*g, x, y) != 0 || (elevation != 4 && elevation != 15)) continue;
+                const auto deck = game.heights.deck_at("FORTREE_CITY", x, y);
+                REQUIRE(deck);
+                CHECK(deck->height == 4);   // half-steps
+            }
+    }
+
     TEST_CASE("the Pokémon Center has its own room") {
         auto hp = open(State::RunningShoes);
         auto& host = *hp;
@@ -1897,6 +1945,35 @@ TEST_CASE("a person on a bridge and one under it are told apart") {
     play.walk_to(27, 84);
     CHECK(elevation_at(host.grid(), 27, 84) == 15);
     CHECK(me().level == 3);
+}
+
+TEST_CASE("Fortree's rope bridges are walked over, sagging under the player, and walked under") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    fly_to(host, 12, 0, "FORTREE_CITY");
+    RomPlay play(host);
+    auto level = [&] {
+        auto& o = host.s().objects;
+        return std::find_if(o.begin(), o.end(), [](auto& x) { return x.is_player; })->level;
+    };
+    auto bridge_at = [&](int x, int y) {
+        for (const auto& o : of_type(Game::of(host.data()).objects.find(host.grid(), "FORTREE_CITY"), "bridge.rope"))
+            if (o.x == x && o.y == y) return o.piece;
+        return std::string("none");
+    };
+    // up the first house's ladder, whose tiles lead between the levels (0), to the bridge at 4
+    play.walk_to(14, 4);
+    CHECK(level() == 4);
+    // the game lowers the tile a person stands on (FortreeBridgePerStepCallback: 0x257 for 0x256)
+    CHECK(bridge_at(14, 4) == "low");
+    CHECK(bridge_at(13, 4) == "");
+    play.walk_to(15, 4);
+    CHECK(bridge_at(14, 4) == "");
+    // under the long one, at 3, the grass's elevation: nothing sags
+    play.walk_to(32, 14);
+    CHECK(elevation_at(host.grid(), 32, 14) == 15);
+    CHECK(level() == 3);
+    CHECK(bridge_at(32, 14) == "");
 }
 
 TEST_CASE("Route 110's Cycling Road is ridden over and walked under") {

@@ -1,5 +1,5 @@
 {
- "_doc": "How the 3D view draws each ground class (tools/heights/grounds_<game>.json names them), for any game: 'lawn' and 'sand' are how much of the terrain shader's meadow and sand look a quarter tile of the class gets (0-1), 'stone' carries a continuous rock texture over the ground and cliffs, 'colour' an RGB (0-1) that replaces the class's plain colour from the game's file. 'edges' says which grounds it ends against in a crisp line, by class, by family (the part before the dot) or '*' for any: 'rim' and 'band' are factors (RGB, 0-1) on its colour in a narrow rim along the line and a softer band behind it. Where neither ground has an edge against the other, they blend. A class not listed is drawn in its plain colour alone. docs/game-data.md.",
+ "_doc": "How the 3D view draws each ground class (tools/heights/grounds_<game>.json names them), for any game: 'lawn' and 'sand' are how much of the terrain shader's meadow and sand look a quarter tile of the class gets (0-1), 'litter' how thickly fallen leaves lie on it (0-1), 'stone' carries a continuous rock texture over the ground and cliffs, 'colour' an RGB (0-1) that replaces the class's plain colour from the game's file. 'edges' says which grounds it ends against in a crisp line, by class, by family (the part before the dot) or '*' for any: 'rim' and 'band' are factors (RGB, 0-1) on its colour in a narrow rim along the line and a softer band behind it. Where neither ground has an edge against the other, they blend. A class not listed is drawn in its plain colour alone. docs/game-data.md.",
  "looks": {
   "grass": {"lawn": 1, "colour": [0.64, 0.785, 0.705]},
   "grass.short": {"lawn": 1, "colour": [0.60, 0.77, 0.66]},
@@ -9,6 +9,7 @@
   },
   "grass.tall": {"lawn": 1, "colour": [0.64, 0.785, 0.705]},
   "grass.long": {"lawn": 1, "colour": [0.53, 0.69, 0.54]},
+  "grass.litter": {"lawn": 0.8, "litter": 1, "colour": [0.65, 0.775, 0.665]},
   "grass.ash": {"colour": [0.72, 0.71, 0.66]},
   "sand": {
    "sand": 1, "colour": [0.845, 0.815, 0.66],

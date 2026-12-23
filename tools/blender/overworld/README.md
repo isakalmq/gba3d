@@ -54,6 +54,10 @@ log_bridge.py  the log bridge people also pass under (Routes 119, 120): a tile o
                                                              -> godot/assets/overworld/log_bridge.glb
 cycling_road.py  Route 110's raised Cycling Road: a tile of deck for each set of open edges, its ramps and pillars
                                                              -> godot/assets/overworld/cycling_road.glb
+fortree.py    Fortree's tree houses with their platforms and ladders, and its giant trees (both, or --variant NAME)
+                                                             -> godot/assets/overworld/treehouse.glb, fortree_tree.glb
+rope_bridge.py  the rope bridge between them: a tile of slats for each set of ends, and the same lowered under a person
+                                                             -> godot/assets/overworld/rope_bridge.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -167,6 +171,9 @@ buildings. Room files can stage an outdoor preview.
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 | `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
 | `bridge` | one `planks_<edges>` per bridge tile (Route 104's dock and pond bridge), turned across the bridge's run and picked by the edges where it stops, and `ripples_<edges>` at the water's surface under it; the tiles are drawn as water below (`ground: "bridge"`) and people stand on the planks (`stand_height` 0.2, `DECK` in the script) | the tile's centre, at the tile's ground |
+| `treehouse` | a kit for Fortree's six houses: `house` on the door's tile, `back`, `middle` and `front` per row of the platform, `ramp` for the ladder | `house` the door tile's centre; the platform the middle of its row; the ladder its upper tile's centre; all at the deck's height, two tiles up |
+| `rope_bridge` | one `slats_<edges>` per bridge tile, `slats_low_<edges>` for the one a person stands on | the tile's centre, at the deck's height |
+| `fortree_tree` | `tall` on a trunk the map shows (0x251 over 0x241), `low` where only the crown shows (0x251 over 0x25c) | the middle of the two tiles, on the ground |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -215,6 +222,9 @@ another, so only the chimney carries the UVs its cement texture needs.
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | lamppost | 2,612, 58 KiB | 2 | none |
 | bridge | 7,680 across 32 plank tiles (16 without posts) and 12 ripple tiles (planks 40, planks_ns 312, planks_low_ns 240, ripples_ns 152), 314 KiB | 7 | none |
+| treehouse | 6,108 across five meshes, 184 KiB | 2 | two palettes of plain colours |
+| fortree_tree | 4,680 across two meshes, 154 KiB | 2 | two palettes of plain colours |
+| rope_bridge | 3,296 across eight meshes, 114 KiB | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -271,6 +281,22 @@ its UVs out as the shaders of those names in `godot/assets/terrain` expect. Blen
 Flowers sway in the game's view without anything in the model: the client leans what stands above
 `sways_from` in the steps of the game's own frames ([object mapping guide](../../../docs/objects.md)).
 Such a model stands upright, with single-sided materials.
+
+## Fortree City
+
+The town's ground is one level, a wood with leaves on the floor, and its houses stand two tiles up
+in giant trees. The game draws all of that in one picture, so what is ground and what is in the air
+comes from the object types (`docs/objects.md`, "Bridges with ground under them"), and the
+models are hung at the deck's height: a platform's top is `z = 0` in `fortree.py`, with the
+posts and the ladder below it.
+
+All six houses are the same drawing, and only the platform's depth and the ladder differ, so they
+are one kit. The house is the hut in its tree: slanting sides with a window each, wrapped poles at
+the corners, the crown as its roof, and an open doorway, since the game draws no door. The crown
+and the giant trees' use the same leaf function: rings of long pointed leaves.
+
+`rope_bridge.py` is slats on two ropes, two to a tile and one more over each end. The game lowers the tile a person stands
+on, so each piece has a `low` twin.
 
 ## The ledge kit
 

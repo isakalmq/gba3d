@@ -121,7 +121,7 @@ struct WorldPlan {
     /// a view can tell by the pointer that the terrain it built still stands.
     std::shared_ptr<const emerald::TerrainMesh> terrain_mesh;
     /// Per quarter tile of the terrain (2 * width x 2 * height, row-major): the ground's colour
-    /// (RGB) and its look (RG: meadow, sand), when the heights have ground classes.
+    /// (RGB) and its look (RGB: meadow, sand, litter), when the heights have ground classes.
     bool ground_textures = false;
     std::vector<uint8_t> ground_rgb, ground_coverage;
     /// The same for the water, where water quarters take the land's ground around them: the
@@ -131,7 +131,7 @@ struct WorldPlan {
     std::vector<int> ground_cells, shore_cells;
     /// The lines between grounds that end crisply (ground_edges.hpp), on the terrain and on
     /// the shore's ground, and the palette they are drawn with: a texel per ground class, its
-    /// colour then its look (RGBA: meadow, sand), and per line its rim then its band.
+    /// colour then its look (RGBA: meadow, sand, litter), and per line its rim then its band.
     GroundEdges ground_edges, shore_edges;
     int palette_width = 0;
     std::vector<uint8_t> ground_palette;   // RGBA, four rows of palette_width

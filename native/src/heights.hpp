@@ -64,10 +64,10 @@ struct GroundEdge {
 };
 
 /// How the views draw a ground class (native/data/ground_looks.json, for any game): how much
-/// of the 3D terrain's meadow and sand looks it gets (0-1), a colour that replaces the
-/// class's plain one, and the lines it ends in.
+/// of the 3D terrain's meadow and sand looks it gets (0-1), how thickly fallen leaves lie on it
+/// (0-1), a colour that replaces the class's plain one, and the lines it ends in.
 struct GroundLook {
-    float lawn = 0, sand = 0;
+    float lawn = 0, sand = 0, litter = 0;
     std::optional<Colour> colour;
     bool stone = false;  // continuous exposed rock on the ground and its cliffs
     std::map<int, GroundEdge> edges;   // by the class it meets; with any other it blends
