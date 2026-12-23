@@ -248,17 +248,14 @@ say nothing of a height, so they have no roles for the solver.
 - `treehouse.platform` is a pattern per row of the platform (`back`, `middle`, `front`), since the
   front is one or two tiles deep. It is no connected kit, so it says `"deck": true`.
 - `treehouse` is the house on it, placed by its door (`0x235`), the one tile all six share.
-  `treehouse.b` and `treehouse.c` are the same with other crowns, given out by `overrides` so
-  that no two neighbours are alike.
 - `treehouse.ladder` is the pattern of the ladder's two tiles, with the piece `ramp`. The house
   that has none is reached over its bridges.
 - `bridge.rope` is the bridge between them. The game lowers the tile a person stands on by
   changing its metatile (`FortreeBridgePerStepCallback`: `0x24f` for `0x24e` and `0x257` for
   `0x256`), so those have a pattern with the piece `low`, whose slats hang a little lower.
   They are never in the map's file, only in the game's memory.
-- `tree.fortree` is the giant tree the houses are built in, standing on its own where the map
-  shows its trunk, and `tree.fortree.low` where only its crown shows over the wood. Each has a few
-  meshes to pick from.
+- `tree.fortree` is the giant tree the houses are built in, standing on its own: `tall` where the
+  map shows its trunk and `low` where only its crown shows over the wood.
 
 To map another one, give its metatiles patterns of such a type, all of the bridge's, also the
 ones at its ends that nobody passes under, regenerate the heights and look at the map

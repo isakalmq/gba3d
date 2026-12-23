@@ -171,9 +171,9 @@ buildings. Room files can stage an outdoor preview.
 | `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
 | `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
 | `bridge` | one `planks_<edges>` per bridge tile (Route 104's dock and pond bridge), turned across the bridge's run and picked by the edges where it stops, and `ripples_<edges>` at the water's surface under it; the tiles are drawn as water below (`ground: "bridge"`) and people stand on the planks (`stand_height` 0.2, `DECK` in the script) | the tile's centre, at the tile's ground |
-| `treehouse` | a kit for Fortree's six houses: `house`, `house_b` or `house_c` (they differ in their crowns) on the door's tile, `back`, `middle` and `front` per row of the platform, `ramp` for the ladder | `house` the door tile's centre; the platform the middle of its row; the ladder its upper tile's centre; all at the deck's height, two tiles up |
+| `treehouse` | a kit for Fortree's six houses: `house` on the door's tile, `back`, `middle` and `front` per row of the platform, `ramp` for the ladder | `house` the door tile's centre; the platform the middle of its row; the ladder its upper tile's centre; all at the deck's height, two tiles up |
 | `rope_bridge` | one `slats_<edges>` per bridge tile, `slats_low_<edges>` for the one a person stands on | the tile's centre, at the deck's height |
-| `fortree_tree` | `tall` or `tall_b` on a trunk the map shows (0x251 over 0x241), `low`, `low_b` or `low_c` where only the crown shows (0x251 over 0x25c) | the middle of the two tiles, on the ground |
+| `fortree_tree` | `tall` on a trunk the map shows (0x251 over 0x241), `low` where only the crown shows (0x251 over 0x25c) | the middle of the two tiles, on the ground |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -222,8 +222,8 @@ another, so only the chimney carries the UVs its cement texture needs.
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | lamppost | 2,612, 58 KiB | 2 | none |
 | bridge | 7,680 across 32 plank tiles (16 without posts) and 12 ripple tiles (planks 40, planks_ns 312, planks_low_ns 240, ripples_ns 152), 314 KiB | 7 | none |
-| treehouse | 17,798 across seven meshes (a house about 5,600), 508 KiB | 2 | two palettes of plain colours |
-| fortree_tree | 14,498 across five meshes, 450 KiB | 2 | two palettes of plain colours |
+| treehouse | 6,108 across five meshes, 184 KiB | 2 | two palettes of plain colours |
+| fortree_tree | 4,680 across two meshes, 154 KiB | 2 | two palettes of plain colours |
 | rope_bridge | 3,296 across eight meshes, 114 KiB | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
@@ -293,9 +293,7 @@ posts and the ladder below it.
 All six houses are the same drawing, and only the platform's depth and the ladder differ, so they
 are one kit. The house is the hut in its tree: slanting sides with a window each, wrapped poles at
 the corners, the crown as its roof, and an open doorway, since the game draws no door. The crown
-and the giant trees' are one class, `Crown`: long pointed leaves in tiers, uneven in length, width,
-droop and direction, with the whole crown fuller on one side. A seed is a crown of its own, so
-three houses and five trees (`HOUSES`, `TREES`) keep the town from looking stamped.
+and the giant trees' use the same leaf function: rings of long pointed leaves.
 
 `rope_bridge.py` is slats on two ropes, two to a tile and one more over each end. The game lowers the tile a person stands
 on, so each piece has a `low` twin.
