@@ -743,12 +743,16 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
 
 float WorldView3D::ground(const MapGrid& grid, int x, int y) const { return ground_.at(grid, x, y); }
 
-float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos, bool under) const {
+float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos, bool afloat, std::optional<int> level) const {
     int x0 = static_cast<int>(std::floor(pos.x)), y0 = static_cast<int>(std::floor(pos.y));
     float fx = pos.x - x0, fy = pos.y - y0;
     auto g = [&](int x, int y) {
-        auto it = under ? stand_heights_.end() : stand_heights_.find({x, y});
-        return ground(grid, x, y) + (it == stand_heights_.end() ? 0.f : it->second);
+        auto it = afloat ? stand_heights_.end() : stand_heights_.find({x, y});
+        float base = ground(grid, x, y), stand = it == stand_heights_.end() ? 0.f : it->second;
+        if (!plan_) return base + stand;
+        auto deck = plan_->decks.find({x, y});
+        if (deck == plan_->decks.end()) return base + stand;
+        return level && *level != deck->second.under ? deck->second.height + stand : base;
     };
     float top = g(x0, y0) + (fx > 0 ? (g(x0 + 1, y0) - g(x0, y0)) * fx : 0);
     if (fy <= 0) return top;
@@ -933,7 +937,7 @@ void WorldView3D::_process(double delta) {
         // surfing, the player passes under a bridge's deck, at the water's level
         const auto& player = session->snapshot().player;
         const bool surfing = t.is_player && player && player->surfing;
-        float h = grid ? ground_at(*grid, pos, surfing) : 0;
+        float h = grid ? ground_at(*grid, pos, surfing, t.level) : 0;
         // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
         // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
         float hop = t.hop(frame) * HopHeight;
@@ -982,7 +986,8 @@ void WorldView3D::_process(double delta) {
         TileVec pa = pl->at(frame);
         Vector2 a(pa.x, pa.y);
         const auto& player = session->snapshot().player;
-        Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a, player && player->surfing) : 0), a.y + 0.5f);
+        Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a, player && player->surfing, pl->level) : 0),
+                       a.y + 0.5f);
         // Filter only the camera. A ~29 ms half-life keeps steps responsive at any render rate.
         if (!camera_ready_ || camera_focus_.distance_squared_to(target) > 1.5f * 1.5f) camera_focus_ = target;
         else camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));
@@ -1052,6 +1057,8 @@ void WorldView3D::update_marks(const MapGrid* grid, double frame) {
     float since = static_cast<float>(frame - session->presentation().frame());
     for (const auto& m : session->snapshot().marks) {
         if (!grid) break;
+        // the marks of a bridge people also pass under are on the ground below it
+        const MapGrid& below = plan_ && plan_->under_decks ? *plan_->under_decks : *grid;
         MarkDraw d = mark_draw(m, since);
         if (d.opacity <= 0) continue;
         bool ripple = d.kind == emerald::MarkKind::Ripple;
@@ -1062,7 +1069,7 @@ void WorldView3D::update_marks(const MapGrid* grid, double frame) {
         Color custom;
         if (ripple) {
             // on surfable water it keeps inside the coast; a puddle's ripple is its own
-            int beh = grid->behavior_at(static_cast<int>(at.x) + grid->offset, static_cast<int>(at.y) + grid->offset);
+            int beh = below.behavior_at(static_cast<int>(at.x) + below.offset, static_cast<int>(at.y) + below.offset);
             bool water = game_ && game_->data.surfable.contains(beh);
             // w: the next picture + 1 in its whole part, how far toward it in its fraction
             float next = static_cast<float>(d.next_shape + 1) + std::min(d.shape_blend, 0.999f);

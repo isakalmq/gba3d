@@ -1545,6 +1545,39 @@ TEST_SUITE("rom") {
         CHECK(type->model->across_low == "planks_low");
     }
 
+    TEST_CASE("objects: the log bridges of Routes 119 and 120") {
+        // data/layouts/Route119 and Route120/map.bin, Fortree's secondary tileset: two rows
+        // of planks each, 0x210 to 0x21f and their kin
+        RomImage rom = rom_image();
+        Data d = Data::parse(bpee_json);
+        GridReader reader(d);
+        const ObjectMap& map = Game::of(d).objects;
+        struct Span {
+            const char* map;
+            int x0, x1, y;
+        };
+        std::map<std::string, std::set<Pos>> expected, found;
+        for (const Span& b :
+             {Span{"ROUTE119", 14, 22, 33}, {"ROUTE119", 7, 33, 84}, {"ROUTE120", 8, 27, 15}, {"ROUTE120", 23, 32, 67}})
+            for (int x = b.x0; x <= b.x1; x++)
+                for (int y : {b.y, b.y + 1}) expected[b.map].insert({x, y});
+        for (const auto& [name, tiles] : expected) {
+            CAPTURE(name);
+            std::pair<int, int> id{-1, -1};
+            for (const auto& [k, n] : d.maps)
+                if (n == name) id = k;
+            auto g = reader.load(rom, id.first, id.second);
+            REQUIRE(g);
+            for (const auto& o : of_type(map.find(*g, name), "bridge.logs")) found[name].insert({o.x, o.y});
+            CHECK(found[name] == tiles);
+            // every tile of two levels is one of theirs, and each has a deck
+            for (int y = 0; y < g->map_bounds().second; y++)
+                for (int x = 0; x < g->map_bounds().first; x++)
+                    if (elevation_at(*g, x, y) == 15) CHECK(tiles.contains({x, y}));
+            for (auto [x, y] : tiles) CHECK(Game::of(d).heights.deck_at(name, x, y));
+        }
+    }
+
     TEST_CASE("the Pokémon Center has its own room") {
         auto hp = open(State::RunningShoes);
         auto& host = *hp;
@@ -1683,13 +1716,14 @@ int party_species(GameHost& host, int slot) {
     return static_cast<int>((c.u32(growth) ^ key) & 0xFFFF);
 }
 
-}  // namespace
+/// Press a key as a person does: 4 frames on, 4 off.
+void tap(GameHost& host, uint32_t key) {
+    for (int i = 0; i < 4; i++) host.step(key);
+    for (int i = 0; i < 4; i++) host.step(0);
+}
 
-TEST_CASE("flying takes off on a bird and lands with it") {
-    auto hp = rom_states::finished();
-    auto& host = *hp;
-    std::string from = host.s().map_name;
-
+/// Open the map to pick where to fly to, in a finished game. Returns the party slot that flies.
+int open_fly_map(GameHost& host) {
     // the party menu (the start menu's POKéMON), the Pokémon that knows FLY (include/constants/
     // moves.h: MOVE_FLY 19), and FLY in its menu: SUMMARY first, then its field moves in the
     // order it knows them (SetPartyMonFieldSelectionActions; src/party_menu.c sFieldMoves)
@@ -1706,10 +1740,6 @@ TEST_CASE("flying takes off on a bird and lands with it") {
         }
     }
     REQUIRE(slot >= 0);
-    auto tap = [&](uint32_t key) {
-        for (int i = 0; i < 4; i++) host.step(key);
-        for (int i = 0; i < 4; i++) host.step(0);
-    };
     auto wait_for = [&](const std::string& screen) {
         return host.run_until([&](const FrameResult& r) { return r.snapshot->screen == screen; }, 600).has_value();
     };
@@ -1718,17 +1748,27 @@ TEST_CASE("flying takes off on a bird and lands with it") {
     host.run_intent(Intent::choose(1));
     REQUIRE(wait_for("CB2_UpdatePartyMenu"));
     for (int i = 0; i < 40; i++) host.step(0);
-    for (int i = 0; i < slot; i++) tap(keys::Down);
-    tap(keys::A);
+    for (int i = 0; i < slot; i++) tap(host, keys::Down);
+    tap(host, keys::A);
     for (int i = 0; i < 20; i++) host.step(0);
-    for (int i = 0; i < item; i++) tap(keys::Down);
-    tap(keys::A);
+    for (int i = 0; i < item; i++) tap(host, keys::Down);
+    tap(host, keys::A);
     REQUIRE(wait_for("CB2_FlyMap"));
     for (int i = 0; i < 60; i++) host.step(0);
+    return slot;
+}
+
+}  // namespace
+
+TEST_CASE("flying takes off on a bird and lands with it") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    std::string from = host.s().map_name;
+    int slot = open_fly_map(host);
     // up the map until a place the player has been to, and fly there
     for (int t = 0; t < 12 && host.s().screen == "CB2_FlyMap"; t++) {
-        tap(keys::Up);
-        tap(keys::A);
+        tap(host, keys::Up);
+        tap(host, keys::A);
         for (int i = 0; i < 4 && host.s().screen == "CB2_FlyMap"; i++) host.step(0);
     }
     REQUIRE(host.s().screen != "CB2_FlyMap");
@@ -1812,4 +1852,44 @@ TEST_CASE("flying takes off on a bird and lands with it") {
     CHECK(banners.back().bottom - banners.back().top < 80);
     CHECK(banners.front().species == party_species(host, slot));
     CHECK(std::all_of(banners.begin(), banners.end(), [&](auto& b) { return b.species == banners.front().species; }));
+}
+
+TEST_CASE("a person on a bridge and one under it are told apart") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    open_fly_map(host);
+    // Fortree City's place on the map: (12, 0) (src/data/region_map/region_map_sections.json),
+    // counted from the map's top left corner, which the cursor stops at
+    for (int i = 0; i < 16; i++) tap(host, keys::Up);
+    for (int i = 0; i < 28; i++) tap(host, keys::Left);
+    for (int i = 0; i < 12; i++) tap(host, keys::Right);
+    tap(host, keys::A);
+    REQUIRE(host.run_until(
+        [](const FrameResult& r) {
+            return r.snapshot->map_name == "FORTREE_CITY" && r.snapshot->mode == Mode::Overworld && !r.snapshot->fly;
+        },
+        2000));
+
+    RomPlay play(host);
+    auto me = [&] {
+        auto& o = host.s().objects;
+        return *std::find_if(o.begin(), o.end(), [](auto& x) { return x.is_player; });
+    };
+    play.cross(keys::Left, "ROUTE119");
+    CHECK(me().level == 3);
+    // the bridge over the north river: 4 at its ends, 15 (ELEVATION_MULTI_LEVEL) between
+    // (data/layouts/Route119/map.bin)
+    play.walk_to(18, 33);
+    CHECK(elevation_at(host.grid(), 18, 33) == 15);
+    CHECK(me().level == 4);
+    // the long bridge at y 84 and 85, over a path at x 26 and 27: across it, round, and
+    // back under it at 3, the path's elevation
+    play.walk_to(26, 84);
+    CHECK(elevation_at(host.grid(), 26, 84) == 15);
+    CHECK(me().level == 4);
+    play.walk_to(27, 88);
+    CHECK(me().level == 3);
+    play.walk_to(27, 84);
+    CHECK(elevation_at(host.grid(), 27, 84) == 15);
+    CHECK(me().level == 3);
 }

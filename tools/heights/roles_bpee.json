@@ -533,6 +533,8 @@
    "0x3B8": ""
   },
   "gTileset_Fortree": {
+   "0x206": "water",
+   "0x20F": "water",
    "0x224": "",
    "0x225": "",
    "0x226": "",
@@ -584,6 +586,8 @@
    "0x268": "flat",
    "0x269": "flat",
    "0x26A": "flat",
+   "0x26C": "lip_n",
+   "0x26D": "face_e",
    "0x273": ""
   },
   "gTileset_Lilycove": {
@@ -1067,6 +1071,15 @@
    "metatiles": {
     "0x0A7": "door_s",
     "0x28E": "lip_n"
+   }
+  },
+  "ROUTE119": {
+   "metatiles": {
+    "0x0ED": "",
+    "0x0F0": "",
+    "0x0F1": "",
+    "0x0F2": "",
+    "0x0FB": ""
    }
   },
   "ROUTE117": {

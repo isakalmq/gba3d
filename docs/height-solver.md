@@ -154,6 +154,11 @@ a rock, diagonals too, that make no claims (water, flat ground, unknown) are tie
 Rocks in a row touch corner to corner and wall off pools of sea (Route 124); without it
 each pool could float to a level of its own, and the maps around would bend to fit.
 
+**Bridges people also pass under** (Routes 119 and 120) are left out: the solver works on the
+map laid open, with the ground beside a bridge carried on under it
+([objects.md](objects.md#bridges-with-ground-under-them), `overpasses.py`). The tiles people
+step onto a bridge from, its ends, are tied level (`deck.level`), since a deck is flat.
+
 Hard terms have a cost too, a large one, so a contradictory map still solves and the
 report says where it broke.
 
@@ -167,6 +172,7 @@ Per half-step bent, cheapest first:
 | `smooth.hidden` | 5 | a full step between two unknowns (a cliff hidden in trees) |
 | `ledge.prefer` | 20 | a ledge drops 0 (drawn as a mound) or a full step |
 | `ledge.level` | 500 | the ground below one ledge isn't all level |
+| `deck.level` | 500 | the land at a bridge's ends isn't all level |
 | `pattern.level` | 500 | the ground around a formation isn't all level |
 | `lip.prefer` | 50 | a drop of unknown size is more than one step |
 | `side.prefer` | 100 | a side face rises more than one step (a steeper hill) |
@@ -284,6 +290,10 @@ connections as `at` does.
 it: a tree, a fence or a building, found by its metatiles (`native/data/objects_bpee.json`;
 see [objects.md](objects.md)). The view finds objects in the map buffer itself, so the
 heights file doesn't carry them.
+
+**Bridges.** `decks` lists the tiles of the bridges people also pass under, each with its
+deck's height and the tile whose metatile lies under it. Everything else in the file is of the
+ground below. `Heights::deck_at` looks one up.
 
 **Ground classes.** What the ground is, per quarter tile (8x8 pixels): `grass`,
 `grass.tall`, `grass.path` (the pale grass paths of routes and Oldale), `path` (the

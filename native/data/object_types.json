@@ -1,5 +1,5 @@
 {
- "_doc": "The object types the 3D view knows, for any game: what stands on a map (a tree, a sign, a Pokémon Center) and the model that dresses it. A game's mapping (objects_<game>.json) says which metatiles draw which type. A type without a model is drawn as a crossed-out crate the size of its footprint until it gets one: green for a type we know (identified, the default), white for the unknowns (identified: false), the blocked metatiles nobody has named yet. stand_height: how far above its tiles' ground people stand on it, in tiles (halfway up a flight of stairs, which stands on the foot of the cliff it climbs; on a bridge's deck). ground: level (the default), free (the terrain shapes its tiles), water (its tiles are drawn as the water it stands in) or bridge (its tiles are drawn as water at the level of the water beside it, and its model stands at the tiles' own height: a dock, a bridge). A connected model's across: one mesh of its kit per tile instead of the pieces, laid across the run and picked by the edges where the kit stops; waterline: its mesh at the water's surface under a bridge; across_low: the mesh for a bridge less than low_clearance tiles over its water, with no waterline. A dotted name is a variant (pokemon_center.rustboro) that a location override picks; it is a type of its own, with its own model or none. See docs/objects.md.",
+ "_doc": "The object types the 3D view knows, for any game: what stands on a map (a tree, a sign, a Pokémon Center) and the model that dresses it. A game's mapping (objects_<game>.json) says which metatiles draw which type. A type without a model is drawn as a crossed-out crate the size of its footprint until it gets one: green for a type we know (identified, the default), white for the unknowns (identified: false), the blocked metatiles nobody has named yet. stand_height: how far above its tiles' ground people stand on it, in tiles (halfway up a flight of stairs, which stands on the foot of the cliff it climbs; on a bridge's deck). ground: level (the default), free (the terrain shapes its tiles), water (its tiles are drawn as the water it stands in) or bridge (its tiles are drawn as water at the level of the water beside it, and its model stands at the tiles' own height: a dock, a bridge) or overpass (a bridge people also pass under: the ground beside it carries on below, and its model stands at the height of the bridge's ends). drawn: false for a type that only says what its ground is, with neither a model nor a crate. A connected model's across: one mesh of its kit per tile instead of the pieces, laid across the run and picked by the edges where the kit stops; waterline: its mesh at the water's surface under a bridge; across_low: the mesh for a bridge less than low_clearance tiles over its water, with no waterline. A dotted name is a variant (pokemon_center.rustboro) that a location override picks; it is a type of its own, with its own model or none. See docs/objects.md.",
  "types": {
   "tree": {
    "label": "Tree", "ground": "free", "fragments": "hide",
@@ -97,6 +97,16 @@
   "bridge": {
    "label": "Wooden bridge", "ground": "bridge", "stand_height": 0.2,
    "model": {"props": ["overworld/bridge"], "connected": true, "across": "planks", "waterline": "ripples", "across_low": "planks_low", "low_clearance": 0.5}
+  },
+  "bridge.logs": {
+   "label": "Log bridge", "ground": "overpass", "stand_height": 0.1,
+   "model": {"props": ["overworld/log_bridge"], "connected": true, "across": "logs"}
+  },
+  "bridge.shadow": {
+   "label": "Water by a bridge", "ground": "overpass", "drawn": false
+  },
+  "water": {
+   "label": "Water that is plain ground to the game", "ground": "water", "drawn": false
   },
   "lamppost": {
    "label": "Lamp post",

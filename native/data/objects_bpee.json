@@ -212,6 +212,20 @@
    ]
   },
   {
+   "type": "bridge.logs",
+   "secondary": "gTileset_Fortree",
+   "rows": [
+    "210|211|213|214|215|216|217|218|219|21b|21c|21d|21e|21f|2fe|306|285|286|287|28d|28e|28f|295|296|297|29d|29e|29f|2ef|2f5|2f7|2fb|2fc|303|304|30b|30c|313|314"
+   ]
+  },
+  {
+   "type": "bridge.shadow",
+   "secondary": "gTileset_Fortree",
+   "rows": [
+    "2f4"
+   ]
+  },
+  {
    "type": "house.littleroot",
    "primary": "gTileset_General",
    "secondary": "gTileset_Petalburg",
@@ -1298,11 +1312,11 @@
    "0x346": "unknown"
   },
   "gTileset_Fortree": {
-   "0x206": "unknown",
+   "0x206": "water",
    "0x207": "evergreen",
    "0x20c": "unknown.plant",
    "0x20e": "unknown.plant",
-   "0x20f": "unknown",
+   "0x20f": "water",
    "0x222": "evergreen",
    "0x223": "evergreen",
    "0x224": "unknown.plant",
@@ -1314,7 +1328,7 @@
    "0x232": "unknown.plant",
    "0x239": "unknown.plant",
    "0x243": "unknown.plant",
-   "0x244": "unknown.plant",
+   "0x244": "evergreen",
    "0x246": "unknown.plant",
    "0x247": "unknown.plant",
    "0x248": "unknown.plant",

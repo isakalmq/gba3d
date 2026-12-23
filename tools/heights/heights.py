@@ -31,8 +31,10 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import overpasses as OV  # noqa: E402
 import patterns as P  # noqa: E402
 import roles as RO  # noqa: E402
+from objects import ObjectTable  # noqa: E402
 
 N, E, S, W = "N", "E", "S", "W"
 DIRS = (N, E, S, W)
@@ -53,6 +55,7 @@ COST = {
     "side.prefer": 100,  # an east/west face rises more than one step (a steeper hill)
     "corner.steep": 100,  # a corner's high side is more than a step up (a taller cliff)
     "ridge": 100,  # the two sides of a ridge (faces or lips back to back) are not level
+    "deck.level": 500,  # the ends of one bridge aren't all level
     "water.level": 1_000_000,  # one rigid object spanning several water tiles
     "hard": 10_000,  # anything else: flats, south faces, the ranges of ledges and lips
 }
@@ -171,6 +174,8 @@ class Grid:
     # continues beyond it before applying an outward lip.
     wet_border: set[int] = field(default_factory=set)
     water: Callable[[int, int], bool] | None = None  # RoleTable.water
+    # The bridges over the ground the grid describes: it is that of the map without them.
+    overpasses: list[OV.Overpass] = field(default_factory=list)
 
     def water_join(self, a: int, other: "Grid", b: int, d: str) -> bool:
         if a not in self.water_cells:
@@ -336,6 +341,18 @@ def build_terms(g: Grid) -> list[Term]:
                     terms += edge_terms(claims[a], claims[b], g.walk[a], g.walk[b], a, b, d)
     terms += ledge_level_terms(g)
     terms += pattern_level_terms(g)
+    terms += deck_level_terms(g)
+    return terms
+
+
+def deck_level_terms(g: Grid) -> list[Term]:
+    """A bridge is level, so the ground it is walked onto from is as high at all its ends."""
+    terms = []
+    for bridge in g.overpasses:
+        ends = [g.at(x, y) for x, y in bridge.ends]
+        for b in ends[1:]:
+            weight = COST["deck.level"] * WALK_FACTOR ** (g.walk[ends[0]] + g.walk[b])
+            terms.append(Term(ends[0], b, 0, 0, weight, "deck.level"))
     return terms
 
 
@@ -670,10 +687,8 @@ class RoleTable:
         self.maps = d.get("maps", {})
         self.water_parts = {}
         self.wet_tiles = {}
+        objects = self.objects = ObjectTable()
         if d.get("water_objects"):
-            from objects import ObjectTable
-
-            objects = ObjectTable()
             # A prop in the shallows is still water around a neighbouring
             # formation. Its own placement and collision remain independent.
             self.wet_tiles = {
@@ -736,6 +751,8 @@ class RoleTable:
         return wet
 
     def joined_grids(self, maps, layouts, edges):
+        overpasses = [OV.find(maps, m, self.objects) for m in layouts]
+        layouts = [OV.laid_open(m, bridges) for m, bridges in zip(layouts, overpasses)]
         forms = [P.Formation() for _ in layouts]
         tilesets = [P.tileset_of(maps, m) for m in layouts]
         waters = [self.water(maps, m) for m in layouts]
@@ -765,7 +782,10 @@ class RoleTable:
                 dest.cuts.update(src.cuts)
                 for group in src.groups.values():
                     dest.groups[len(dest.groups)] = group
-        return [self._grid(maps, m, f) for m, f in zip(layouts, forms)]
+        grids = [self._grid(maps, m, f) for m, f in zip(layouts, forms)]
+        for g, bridges in zip(grids, overpasses):
+            g.overpasses = bridges
+        return grids
 
     def grid(self, maps, m) -> Grid:
         return self.joined_grids(maps, [m], P.MapEdges([(m.width, m.height)], []))[0]

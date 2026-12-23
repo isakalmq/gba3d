@@ -679,6 +679,63 @@ TEST_CASE("Route 104's dock starts on the cliff, which runs on under its planks"
     CHECK(count(p, "overworld/bridge#ripples_ne") == 0);
 }
 
+TEST_CASE("Route 119's long bridge stands over the path and the river, which carry on under it") {
+    const auto* map = bpee().heights.map("ROUTE119");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (const auto& [addr, name] : bpee().data.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_Fortree") g.secondary_tileset = addr;
+    }
+    // Route119/map.bin, x 21 to 27 of y 83 to 86: the bridge (elevation 4 and, where people
+    // pass under it, 15), the river (0x034, and 0x20f shaded) and the path (elevation 3)
+    const uint16_t blocks[4][7] = {{0x034, 0x034, 0x034, 0x2bb, 0x00e | 3 << 12, 0x001 | 3 << 12, 0x001 | 3 << 12},
+                                   {0x210 | 15 << 12, 0x210 | 15 << 12, 0x210 | 15 << 12, 0x215 | 4 << 12,
+                                    0x214 | 4 << 12, 0x213 | 15 << 12, 0x213 | 15 << 12},
+                                   {0x218 | 15 << 12, 0x218 | 15 << 12, 0x218 | 15 << 12, 0x21d | 4 << 12,
+                                    0x21c | 4 << 12, 0x21b | 15 << 12, 0x21b | 15 << 12},
+                                   {0x20f, 0x20f, 0x20f, 0x2c3, 0x244, 0x001 | 3 << 12, 0x001 | 3 << 12}};
+    auto cell = [&](int x, int y) { return static_cast<size_t>(y + g.offset) * g.width + x + g.offset; };
+    for (int y = 0; y < 4; y++)
+        for (int x = 0; x < 7; x++) {
+            const bool blocked = blocks[y][x] >> gen3::GridElevationShift == 0;
+            g.blocks[cell(21 + x, 83 + y)] =
+                static_cast<uint16_t>(blocks[y][x] | (blocked ? 1 << gen3::GridCollisionShift : 0));
+        }
+    for (int x = 21; x <= 23; x++) {
+        g.behaviors[cell(x, 83)] = static_cast<uint8_t>(bpee().data.behavior("MB_OCEAN_WATER"));
+        for (int y : {84, 85})
+            g.behaviors[cell(x, y)] = static_cast<uint8_t>(bpee().data.behavior("MB_BRIDGE_OVER_OCEAN"));
+    }
+    WorldPlan p = gba3d::plan_world(g, bpee(), "ROUTE119");
+    const float river = p.ground.at(g, 22, 83), path = p.ground.at(g, 26, 83);
+    const auto& deck = p.decks.at({26, 84});
+    CHECK(deck.height > path);
+    CHECK(path > river);
+    CHECK(deck.under == 3); // who walks the path; people on the bridge are at 4
+    for (int y : {84, 85}) {
+        CHECK(p.decks.at({22, y}).height == deck.height);
+        CHECK(p.ground.at(g, 22, y) == river);
+        CHECK(p.ground.at(g, 26, y) == path);
+        const auto& in = p.terrain_input;
+        CHECK(in.at(22 - in.x0, y - in.y0).surface == Surface::Water);
+        CHECK(in.at(26 - in.x0, y - in.y0).surface != Surface::Water);
+    }
+    // a tile of logs on each, at the deck's height
+    size_t logs = 0;
+    for (const auto& b : p.batches)
+        if (b.name.starts_with("overworld/log_bridge#"))
+            for (const Xform& t : b.xf) {
+                logs++;
+                CHECK(t.origin[1] == doctest::Approx(deck.height));
+            }
+    CHECK(logs == 14);
+    CHECK(p.stand_heights.at({26, 84}) == bpee().objects.type("bridge.logs")->stand_height);
+    // the blocked water has no crate
+    CHECK(count(p, "identified") == 0);
+    CHECK(count(p, "blocked") == 0);
+}
+
 TEST_CASE("a bridge's planks turn to lie across a bridge running north to south") {
     // a pond (elevation 3, as Route 104's) and a bridge across it two tiles wide (0x34e, 0x34f)
     const Data& d = bpee().data;

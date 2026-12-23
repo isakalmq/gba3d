@@ -265,6 +265,7 @@ TEST_SUITE("data") {
                               "sea_rock",
                               "stairs",
                               "bridge",
+                              "bridge.logs",
                               "fence",
                               "hedge",
                               "gym",
@@ -302,6 +303,9 @@ TEST_SUITE("data") {
         CHECK_FALSE(objects.type("unknown")->model);
         CHECK_FALSE(objects.type("unknown")->identified);
         CHECK(objects.type("pokemon_center")->identified);
+        // most types are drawn; one that only says what its ground is isn't
+        CHECK(objects.type("bridge.logs")->drawn);
+        CHECK_FALSE(objects.type("water")->drawn);
         // a table naming a type the catalogue lacks doesn't parse
         CHECK_THROWS(ObjectMap::parse(
             object_types_json,

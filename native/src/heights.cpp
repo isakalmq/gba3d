@@ -1,5 +1,6 @@
 #include "heights.hpp"
 
+#include <array>
 #include <stdexcept>
 #include <utility>
 
@@ -146,6 +147,13 @@ Heights Heights::parse(std::string_view text) {
         for (auto g : m.ground)
             if (g >= m.ground_colours.size())
                 throw std::runtime_error(name + ": a tile's ground colour is out of range");
+        if (v.contains("decks"))
+            for (const auto& d : v.at("decks")) {
+                auto [x, y, height, ux, uy] = d.get<std::array<int, 5>>();
+                if (!m.inside(x, y) || !m.inside(ux, uy))
+                    throw std::runtime_error(name + ": a bridge's deck outside the map");
+                m.decks[{x, y}] = {height, ux, uy};
+            }
         for (const auto& c : v.at("connections"))
             m.connections.push_back({direction(c.at("direction").get<std::string>()), c.at("offset").get<int>(),
                                      c.at("map").get<std::string>(), c.value("shift", 0)});
@@ -237,6 +245,15 @@ const GroundOutline* Heights::outline_at(const std::string& name, int x, int y) 
     if (!r || r->map->outlines.empty()) return nullptr;
     int i = r->map->outlines[static_cast<size_t>(r->y) * r->map->width + r->x];
     return i ? &outlines[static_cast<size_t>(i - 1)] : nullptr;
+}
+
+std::optional<MapHeights::Deck> Heights::deck_at(const std::string& name, int x, int y) const {
+    auto r = resolve(name, x, y);
+    if (!r) return std::nullopt;
+    auto it = r->map->decks.find({r->x, r->y});
+    if (it == r->map->decks.end()) return std::nullopt;
+    const auto& d = it->second;
+    return MapHeights::Deck{d.height + r->shift, x + d.under_x - r->x, y + d.under_y - r->y};
 }
 
 std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vector<GroundClass>& classes) {

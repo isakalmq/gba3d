@@ -253,7 +253,7 @@ const WorldPlan::Batch* WorldPlan::batch(const std::string& name) const {
 
 // -- the plan -------------------------------------------------------------------------------
 
-WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& map_name, WorldOrigin origin,
+WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& map_name, WorldOrigin origin,
                      const WorldPlan* previous) {
     WorldPlan plan;
     const Data& d = game.data;
@@ -276,14 +276,14 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     };
     auto translate = [](float x, float y, float z) { return Xform::translate(x, y, z); };
 
-    auto [mw, mh] = grid.map_bounds();
+    auto [mw, mh] = drawn.map_bounds();
     // Use solved heights only for the layout the buffer holds.
     plan.ground = GroundHeights(&heights, solved && solved->width == mw && solved->height == mh ? map_name : "");
     const std::string& heights_map = plan.ground.map();
     constexpr int Margin = BorderMargin;
-    int x0 = -grid.offset - Margin, y0 = -grid.offset - Margin;
-    int x1 = mw + grid.offset + 1 + Margin, y1 = mh + grid.offset + Margin;
-    auto found = features::find(grid, Margin);
+    int x0 = -drawn.offset - Margin, y0 = -drawn.offset - Margin;
+    int x1 = mw + drawn.offset + 1 + Margin, y1 = mh + drawn.offset + Margin;
+    auto found = features::find(drawn, Margin);
     // ledge tiles: a ridge piece instead of a wall box (dressed below)
     std::set<std::pair<int, int>> ledges;
     for (const auto& f : found)
@@ -291,7 +291,7 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     // objects (objects.hpp: trees, signs, buildings, ...), and which one stands on each tile
     const ObjectMap& objects = game.objects;
     const Tiles& tiles = game.tiles;
-    auto placed = objects.find(grid, map_name, Margin);
+    auto placed = objects.find(drawn, map_name, Margin);
     // Some boulder metatiles also form offshore outcrops. Leave those to the terrain.
     std::erase_if(placed, [&](const ObjectInstance& o) {
         const auto* type = objects.type(o.type);
@@ -320,6 +320,25 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                 if (object_on.try_emplace({o.x + i, o.y + j}, &o).second)
                     if (const ObjectType* t = objects.type(o.type); t && t->stand_height != 0)
                         plan.stand_heights[{o.x + i, o.y + j}] = t->stand_height;
+    // from here on the grid is the ground's: that beside a bridge carries on under it
+    std::map<std::pair<int, int>, std::pair<int, int>> under;   // where the ground of a deck's tile comes from
+    for (const auto& o : placed) {
+        const ObjectType* t = objects.type(o.type);
+        if (!t || t->ground != ObjectType::Ground::Overpass) continue;
+        auto deck = heights.deck_at(heights_map, o.x, o.y);
+        const int bx = o.x + drawn.offset, by = o.y + drawn.offset;
+        if (!deck || !drawn.defined(bx, by)) continue;
+        const int ux = deck->under_x + drawn.offset, uy = deck->under_y + drawn.offset;
+        if (t->drawn) plan.decks[{o.x, o.y}] = {deck->height * HalfStep, drawn.elevation(ux, uy)};
+        if (!drawn.defined(ux, uy)) continue;
+        if (!plan.under_decks) plan.under_decks = drawn;
+        MapGrid& open = *plan.under_decks;
+        const auto to = static_cast<size_t>(by) * drawn.width + bx, from = static_cast<size_t>(uy) * drawn.width + ux;
+        open.blocks[to] = drawn.blocks[from];
+        open.behaviors[to] = drawn.behaviors[from];
+        under[{o.x, o.y}] = {deck->under_x, deck->under_y};
+    }
+    const MapGrid& grid = plan.under_decks ? *plan.under_decks : drawn;
     auto defined_at = [&](int x, int y) { return grid.defined(x + grid.offset, y + grid.offset); };
     auto ground_of = [&](int x, int y) { return plan.ground.at(grid, x, y); };
     auto decks = bridge_decks(grid, d, object_on, [&](const std::string& t) { return objects.type(t); }, ground_of);
@@ -356,7 +375,8 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     auto facts_of = [&](int x, int y) {
         using Source = TerrainFacts::Source;
         const int bx = x + grid.offset, by = y + grid.offset;
-        const auto it = object_on.find({x, y});
+        const auto below = under.find({x, y});
+        const auto it = object_on.find(below == under.end() ? std::pair{x, y} : below->second);
         const ObjectType* object = it == object_on.end() ? nullptr : objects.type(it->second->type);
         TerrainFacts f;
         f.height = ground_of(x, y);
@@ -580,7 +600,9 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
     if (plan.shaded) plan.shade = GroundShade(x0, y0, tin.width, tin.height);
     for (const auto& o : placed) {
         const ObjectType* type = objects.type(o.type);
-        if (!type || type->ground == ObjectType::Ground::Boulder || (o.fragment && type->hide_fragments)) continue;
+        if (!type || !type->drawn || type->ground == ObjectType::Ground::Boulder ||
+            (o.fragment && type->hide_fragments))
+            continue;
         if (!type->model || o.fragment) {
             // nothing modelled yet: a crossed-out crate over its footprint, green when we know what it is
             float fh = ground_of(o.x + o.width / 2, o.y + o.height - 1);
@@ -596,10 +618,13 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
         float fh = ground_of(o.x + (o.mirrored ? o.width - 1 - gx : gx), o.y + gy);
         const auto deck = type->ground == ObjectType::Ground::Bridge ? decks.find({o.x, o.y}) : decks.end();
         if (deck != decks.end()) fh = deck->second.top;
+        const auto over = plan.decks.find({o.x, o.y});
+        const bool overpass = type->ground == ObjectType::Ground::Overpass && over != plan.decks.end();
+        if (overpass) fh = over->second.height;
         float px = o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (wh(hx, hy, 1) - 0.5f) * m.nudge, pz = o.y + m.at_z;
         float turn = m.random_turn ? wh(hx, hy, 3) * Tau : 0.f;
         float scale = m.scale + (wh(hx, hy, 4) - 0.5f) * m.scale_jitter;
-        if (plan.shaded && !m.flat && deck == decks.end()) {   // nothing to shade under a bridge but water
+        if (plan.shaded && !m.flat && deck == decks.end() && !overpass) {   // a bridge has no foot
             if (m.scene.empty()) {
                 // Trunks and small props use their actual (jittered) anchor.
                 plan.shade.stamp(px, pz, 0, 0, scale * (type->ground == ObjectType::Ground::Free ? 1.15f : 0.5f));

@@ -109,6 +109,10 @@ def ground_data(maps, m, grounds, roles=None, heights=None) -> dict:
     import grounds as GR
 
     grid = roles.grid(maps, m) if roles else None
+    if grid:
+        import overpasses as OV
+
+        m = OV.laid_open(m, grid.overpasses)  # the ground under the bridges, as the grid
     if grid and heights is not None:
         import heights as H
 

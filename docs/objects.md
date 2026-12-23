@@ -38,7 +38,10 @@ holds each type's label and model:
   shallow water, one surface with the shallows round it (the one-tile grey rock drawn into
   shallow water, `shallow_rock`). **`ground: "bridge"`** draws its tiles as water at the
   level of the water beside the whole bridge, while the model stands at each tile's own
-  height: see [Bridges and docks](#bridges-and-docks). Otherwise the ground stays level.
+  height: see [Bridges and docks](#bridges-and-docks). **`ground: "overpass"`** lets the
+  ground beside it carry on below a deck with a height of its own: see
+  [Bridges with ground under them](#bridges-with-ground-under-them). Otherwise the ground
+  stays level.
 - **`ground: "boulder"`** raises a 2×2 rock out of the land using the same peak profile and
   stone shading as offshore outcrops. Its colour and texture follow the local cliff style.
 - **`ground: "recess"`** builds a south-facing passage into the terrain mesh. The
@@ -51,6 +54,10 @@ holds each type's label and model:
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
   stand on the foot of the cliff they climb (their metatiles are a row of its face), so
   people on them stand halfway up (`0.5`), and walk up and down the flight smoothly.
+
+- **`drawn: false`** draws neither a model nor a crate, for a type that only says what its
+  ground is: `water`, for water the game walls off as plain blocked ground (the river's edge
+  on Route 119).
 
 A type with no `model` is drawn as a crate with a cross on each side, the size of its
 footprint. Adding a model later is a one-line change. The crate is green for a type we
@@ -194,6 +201,34 @@ that they stay level with the land.
 To give another bridge or dock this look, map its metatiles to `bridge` with a one-cell
 pattern (walkable tiles need a pattern: `tiles` only names blocked ones). A bridge that should
 look different (rope rails, Fortree's) would be a `bridge.<name>` type with its own kit.
+
+## Bridges with ground under them
+
+`bridge.logs` is the log bridge of Routes 119 and 120: it crosses a gorge, and people walk or
+surf below it. The game says so with an elevation, 15 (`ELEVATION_MULTI_LEVEL`), on the tiles
+that are both crossed and passed under; its metatiles say nothing of what they cover. So for
+a type with `ground: "overpass"`, `tools/heights/overpasses.py` works out two things, which
+`heights_bpee.json` holds as `decks` ([height-solver.md](height-solver.md)):
+
+- **The ground under each tile** is that of the nearest tile the bridge doesn't cover, across
+  its shorter way: the river, its banks and the path carry on from beside it. The solver, the
+  ground classes and the 3D view (`WorldPlan::under_decks`) all work on the map with those
+  tiles in the bridge's place.
+- **The deck's height** is that of the land at the bridge's ends, which the solver keeps level
+  with each other.
+
+A person on one of these tiles is under the bridge if their level (`ObjectInfo::level`: the
+elevation they came from) is that of the ground there, and on it otherwise
+(`WorldPlan::Deck`). The deck hides who is under it, as in the game.
+
+The kit (`log_bridge.py`) is one mesh of logs per tile, `across` as above. `bridge.shadow` is
+the same without a model, for a tile of plain water the game draws under a bridge's edge
+(Route 120), which would otherwise be solved and drawn as ground of its own.
+
+To map another one, give its metatiles patterns of such a type, all of the bridge's, also the
+ones at its ends that nobody passes under, regenerate the heights and look at the map
+(`--render-maps`): a cliff or river metatile beside it that lacks its role ties the gorge to
+its banks.
 
 ## Finding objects
 

@@ -32,6 +32,10 @@ struct ObjectInfo {
     int slot = 0, local_id = 0, gfx_id = 0;
     std::string gfx;
     int x = 0, y = 0, prev_x = 0, prev_y = 0, elevation = 0;
+    /// The elevation it was last at that wasn't a way between two (stairs, 0): the level the
+    /// game draws it at. On a tile of two levels (a bridge people also pass under) both stay
+    /// what they were before it, so this says whether it's on the bridge or below.
+    int level = 0;
     Dir facing = Dir::None, movement_dir = Dir::None;
     int movement_type = 0, trainer_type = 0;
     bool moving = false, invisible = false, offscreen = false, is_player = false;

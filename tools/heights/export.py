@@ -43,6 +43,11 @@ The output (never edit it by hand; rerun this) is:
                          "outlines": [4, 7, ...],           the ground_outlines on this map, and
                          "outline_rows": ["0012...", ...],  each tile's: 0 none, else 1 + its place in
                                                             "outlines"; only on maps with some
+                         "decks": [[8, 15, 4, 8, 14], ...], a bridge over the ground (overpasses.py): the
+                                                            tile it covers, its deck's height, and the
+                                                            tile whose metatile, and so ground, lies
+                                                            under it; everything above is of the ground
+                                                            under it; only on maps with some
                          "connections": [{"direction": "down", "offset": 0, "map": "OLDALE_TOWN",
                                           "shift": -2}, ...]}}}
 
@@ -66,6 +71,7 @@ import decomp  # noqa: E402
 import edges as ED  # noqa: E402
 import grounds as GR  # noqa: E402
 import heights as H  # noqa: E402
+import overpasses as OV  # noqa: E402
 import patterns as P  # noqa: E402
 import roles as RO  # noqa: E402
 import styles as ST  # noqa: E402
@@ -204,6 +210,15 @@ def outline_rows(m, tiles: list[int | None]) -> dict[str, list]:
     return {"outlines": used, "outline_rows": [cells[i : i + m.width] for i in range(0, len(cells), m.width)]}
 
 
+def deck_rows(r: H.Result) -> dict:
+    """The bridges over the ground: the tiles they cover, by rows."""
+    decks = []
+    for bridge in r.grid.overpasses:
+        h = bridge.height(r.height)
+        decks += [[x, y, h, *under] for (x, y), under in bridge.under.items()]
+    return {"decks": sorted(decks, key=lambda d: (d[1], d[0]))} if decks else {}
+
+
 def style_rows(maps, m, table: ST.StyleTable, index: dict[str, int]) -> list[str]:
     """Each tile's terrain style, as a digit indexing the file's "styles"."""
     import rom as R
@@ -315,6 +330,8 @@ def export(
         sub = [H.Seam(local[s.a], s.ax, s.ay, local[s.b], s.bx, s.by, s.d) for s in all_seams if s.a in local]
         edges = P.MapEdges([sizes[names[g]] for g in group], sub)
         grids = table.joined_grids(maps, [statics[names[g]] for g in group], edges)
+        for g, grid in zip(group, grids):  # from here on, the ground under the bridges
+            statics[names[g]] = OV.laid_open(statics[names[g]], grid.overpasses)
         t0 = time.time()
         results, pair_shift, seam_bends = H.solve_joined(grids, sub)
         for (la, lb), k in pair_shift.items():  # each connection's shift, both ways
@@ -362,6 +379,7 @@ def export(
                     "".join(DIGITS[ground_index[c]] for c in classes[i : i + qw]) for i in range(0, len(classes), qw)
                 ],
                 **outline_rows(m, tile_outlines),
+                **deck_rows(r),
                 "connections": [c for c in conns[names[g]] if c["map"] in sizes],
             }
     for name, m in out_maps.items():

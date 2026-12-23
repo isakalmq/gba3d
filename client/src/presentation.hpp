@@ -48,6 +48,7 @@ public:
         /// The tile the game last put the object on. Usually `to`, but during a ledge jump the
         /// game holds it on the ledge tile until halfway while `to` is the landing tile.
         TileVec game_tile;
+        int level = 0;   // which of a bridge's two levels it is on (ObjectInfo::level)
         uint32_t start_frame = 0;
         int duration = 16;
         bool jump = false;
