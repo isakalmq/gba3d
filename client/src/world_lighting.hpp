@@ -10,6 +10,8 @@
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/plane_mesh.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
+#include <godot_cpp/classes/texture2d.hpp>
+#include <godot_cpp/variant/vector4.hpp>
 
 #include "objects.hpp"
 
@@ -28,6 +30,15 @@ public:
     /// height `from` (paint_sway.gdshader). How many steps late a plant is, is its instance's custom data. Its materials are single-sided and painted.
     godot::Ref<godot::Material> sway(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
                                      const emerald::Sway& sway, float from);
+
+    /// The light of a sunlit room, baked by tools/blender/interior/room.py.
+    struct BakedLight {
+        godot::Ref<godot::Texture2D> image;
+        float range = 1.f; // the brightest light the image holds
+    };
+    /// Paint a mesh with its baked light only (baked.gdshader). `place` is its rectangle in the
+    /// image: x, y, width, height. The meshes cast no shadows: theirs are in the image.
+    void bake(godot::MeshInstance3D* mi, const BakedLight& light, const godot::Vector4& place) const;
 
     godot::MeshInstance3D* foot_shadow();
 

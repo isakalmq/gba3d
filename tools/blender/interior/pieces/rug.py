@@ -27,6 +27,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 # rug: Brendan's (its design generated, see above); the others are drawn here from the
 # sprite, pixel by pixel (one sprite pixel = 1/16 tile), over a wool pile:
@@ -43,6 +44,8 @@ import kit  # noqa: E402
 #   door_mat_red     the red mat inside Birch's lab door (32 x 13 px), a pale pink line
 #                    just inside its edge
 #   door_mat_orange  the Pokémon Center's exit mat (30 x 14 px): orange, a light orange line
+#   rug_woven_blue   the sunlit rooms' (sunlit.py): a denim blue weave, one pale line round it
+#   door_mat_woven   the sunlit rooms' exit mat: orange, a pale zigzag frame round a red middle
 #   door_mat_mart    the Poké Mart's (30 x 14 px): red-orange with a tan line
 NAME, V = kit.variant(
     {
@@ -54,6 +57,8 @@ NAME, V = kit.variant(
         "door_mat_red": dict(px=(32, 13), style="frame", field="#ce6b6b", line="#ffc6c6", thick=0.02),
         "door_mat_orange": dict(px=(30, 14), style="frame", field="#de7b31", line="#f6b473", thick=0.02),
         "rug_house_orange": dict(px=(106, 60), style="lines_round", field="#ffcd8b", line="#fff6b0", radius=5),
+        "rug_woven_blue": dict(px=(94, 53), style="woven", field="#7ba9c8", line="#a5cbdd", radius=0.6),
+        "door_mat_woven": dict(px=(30, 15), style="woven_mat", field="#f0743a", line="#f8b766", radius=1.6, thick=0.03),
         "door_mat_mart": dict(px=(30, 14), style="frame", field="#f05a30", line="#f0c890", thick=0.02),
     }
 )
@@ -240,10 +245,51 @@ def drawn_design():
     return path
 
 
+def woven_design():
+    """The sunlit rooms' rugs: short strands woven both ways in shades of the field, one pale
+    line set in from the edge (the rug) or a stepped frame round a deeper middle (the mat)."""
+    pw, ph = V["px"]
+    k = 8  # texels per sprite pixel
+    w, h = pw * k, ph * k
+    y, x = (np.mgrid[0:h, 0:w].astype(np.float32) + 0.5) / k
+    lin = lambda c: np.array(kit.rgb(c))
+    across, along = sunlit.noise(h, w, 1.0, 4.0, 1), sunlit.noise(h, w, 4.0, 1.0, 2)
+    pick = sunlit.noise(h, w, 3.0, 3.0, 3) > 0
+    weave = np.where(pick, across, along)[..., None]
+    img = lin(V["field"]) * (1 + 0.13 * weave + 0.05 * sunlit.noise(h, w, 40, 40, 4)[..., None])
+    edge = np.minimum(np.minimum(x, pw - x), np.minimum(y, ph - y))
+
+    def paint(mask, colour, strength):
+        nonlocal img
+        m = (np.clip(mask, 0, 1) * strength)[..., None]
+        img = img * (1 - m) + lin(colour) * (1 + 0.06 * weave) * m
+
+    if V["style"] == "woven":
+        paint((0.6 - np.abs(edge - 4.4)) * 4, V["line"], 0.8)
+        img = img * (0.86 + 0.14 * smoothstep(0.2, 1.4, edge))[..., None]
+    else:
+        # distances from the middle: a lozenge with its points cut off, and its outline
+        u, v = np.abs(x - pw / 2), np.abs(y - ph / 2)
+        lozenge = np.maximum(u * 0.72 + v * 0.9, np.maximum(u * 0.82, v * 1.75))
+        paint((8.6 - lozenge) * 3, "#e2502c", 0.6)
+        for at in (9.6, 11.2):
+            paint((0.36 - np.abs(lozenge - at)) * 4, V["line"], 0.85)
+        paint((0.3 - np.abs(edge - 1.3)) * 4, V["line"], 0.75)
+        for cx in (4.4, pw - 4.4):
+            for cy in (3.6, ph - 3.6):
+                d = np.abs(np.abs(x - cx) + np.abs(y - cy) - 1.2)
+                paint((0.35 - d) * 4, V["line"], 0.8)
+        img = img * (0.8 + 0.2 * smoothstep(0.1, 0.8, edge))[..., None]
+    return sunlit.save_image(img[::-1], NAME)
+
+
 def main():
     out, blend = kit.cli()
     kit.reset()
-    if V["style"] is None:
+    woven = (V["style"] or "").startswith("woven")
+    if woven:
+        wool = kit.material("rug_wool", tex=woven_design(), rough=0.95)
+    elif V["style"] is None:
         wool = kit.material("rug_wool", tex=prepare_design(), bump=4.5, rough=0.95)
     else:
         wool = kit.material("rug_wool", tex=drawn_design(), bump=3.0, rough=0.95)
@@ -253,7 +299,7 @@ def main():
     kit.uv_fit(rug, axis="+Z", rect=(-SX / 2, -SY / 2, SX / 2, SY / 2))
     edge_uvs(rug)
     kit.add_bevel(rug, EDGE_BEVEL, segments=4, angle=30)
-    kit.export([rug], NAME, out, blend)
+    (sunlit if woven else kit).export([rug], NAME, out, blend)
 
 
 main()

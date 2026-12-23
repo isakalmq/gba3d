@@ -128,6 +128,36 @@ void WorldLighting::shade(Node* node, bool character, bool person) {
     for (int i = 0; i < node->get_child_count(); i++) shade(node->get_child(i), character, person);
 }
 
+void WorldLighting::bake(MeshInstance3D* mi, const BakedLight& light, const Vector4& place) const {
+    using M = BaseMaterial3D;
+    mi->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+    for (int i = 0; i < mi->get_mesh()->get_surface_count(); i++) {
+        Ref<M> base = mi->get_active_material(i);
+        if (base.is_null()) continue;
+        Ref<ShaderMaterial> paint;
+        paint.instantiate();
+        paint->set_shader(ResourceLoader::get_singleton()->load("res://assets/lighting/baked.gdshader"));
+        // the Blender kit scales its paint for the other rooms' light (GAME_EXPOSURE): undo it
+        const Color c = base->get_albedo().srgb_to_linear() * 2.f;
+        paint->set_shader_parameter("pigment", Vector3(c.r, c.g, c.b));
+        if (auto texture = base->get_texture(M::TEXTURE_ALBEDO); texture.is_valid())
+            paint->set_shader_parameter("paint_map", texture);
+        paint->set_shader_parameter("surface_roughness", base->get_roughness());
+        paint->set_shader_parameter("metal", base->get_metallic());
+        if (base->get_feature(M::FEATURE_EMISSION)) {
+            // an image's glow replaces the colour, which the importer leaves black then
+            auto texture = base->get_texture(M::TEXTURE_EMISSION);
+            const Color e = texture.is_valid() ? Color(1, 1, 1) : base->get_emission().srgb_to_linear();
+            paint->set_shader_parameter("glow", Vector3(e.r, e.g, e.b) * base->get_emission_energy_multiplier());
+            if (texture.is_valid()) paint->set_shader_parameter("glow_map", texture);
+        }
+        paint->set_shader_parameter("light_map", light.image);
+        paint->set_shader_parameter("light_place", place);
+        paint->set_shader_parameter("light_range", light.range);
+        mi->set_surface_override_material(i, paint);
+    }
+}
+
 MeshInstance3D* WorldLighting::foot_shadow() {
     if (shadow_mesh_.is_null()) {
         shadow_mesh_.instantiate();

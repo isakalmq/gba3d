@@ -20,6 +20,10 @@
 # works while the room is being built. A name is a GLB in godot/assets/interior, or a path under
 # godot/assets with its folder ("overworld/tree", "littleroot/birch_lab").
 #
+# A sunlit room ("sunlit": {...} in the room file) has all its light baked instead: --game also
+# writes <game_map>_light.webp, the light on every surface, and each piece's place in it. See
+# bake_light below. Its pieces have to carry the light map's UVs (sunlit.py's export).
+#
 # An outdoor scene ("outdoor": true) is put together the same way, for review only (the game
 # places outdoor models itself, from MapFeatures): it stands on grass in the GBA's colour, lit
 # by WorldView3D's sun and a sky instead of the room's lights, and has no --game file. Its
@@ -31,6 +35,7 @@
 import json
 import math
 import os
+import shutil
 import sys
 
 import bpy
@@ -74,6 +79,7 @@ def wall_y_at(x):
 MAP_W, MAP_H = ROOM["size"]
 PIECES = [(p["name"], *p["at"], p.get("turn", 0), p.get("scale", 1.0)) for p in ROOM["pieces"]]
 OUTDOOR = ROOM.get("outdoor", False)
+SUNLIT = ROOM.get("sunlit")
 if GAME and OUTDOOR:
     sys.exit("an outdoor scene is for review only: WorldView3D places outdoor models from the map")
 GAP = 0.03  # between a piece's back and the wall
@@ -97,6 +103,7 @@ def bounds(objs):
 
 
 placed, resolved = [], []
+meshes = []  # of each placed piece
 for name, x, y, z, turn, sc in PIECES:
     path = (
         os.path.join(kit.ROOT, "godot", "assets", name + ".glb") if "/" in name else os.path.join(ASSETS, name + ".glb")
@@ -130,6 +137,7 @@ for name, x, y, z, turn, sc in PIECES:
         r.location = Vector((x, y, z)) + r.location
     placed.append(name)
     resolved.append((name, x, y, z, turn, sc))
+    meshes.append([o for o in objs if o.type == "MESH"])
     print(f"placed {name} at ({x:.2f}, {y:.2f}, {z:.2f})")
 
 # -- the floor's shading: contact shadows and wear, baked into a texture laid over the floor --
@@ -143,7 +151,7 @@ SHADE_AO = 0.5  # how dark full occlusion gets (0 = none)
 SHADE_GAIN = 2.4  # occlusion is boosted by this, so the shadows reach out as the GBA's do
 SHADE_DIST = 1.5  # the reach of the occlusion, in tiles
 SHADE_Y = 0.004  # the overlay's height over the floor (rugs are thicker)
-SHADE = SHADE_AO > 0 and "--no-shade" not in a and (GAME or VIEWS) and not OUTDOOR
+SHADE = SHADE_AO > 0 and "--no-shade" not in a and (GAME or VIEWS) and not OUTDOOR and not SUNLIT
 Y_N = max(y for _, _, y in BACK)  # the northernmost wall face: the floor reaches it
 shade_png = os.path.join(OUT, "floor_shade.png")
 
@@ -234,6 +242,198 @@ def bake_floor_shade():
 if SHADE:
     bake_floor_shade()
 
+# -- a sunlit room's light, baked ---------------------------------------------------------------
+# Everything the light does to the room is worked out here once: the sun over the open west
+# wall, the patches it throws through the windows, the colour that bounces off the floor onto
+# the walls, and the dark where things meet. It is kept as what a white surface would show
+# (1 = the paint's own colour), so the game only multiplies (assets/lighting/baked.gdshader).
+LIGHT_PX = 64  # texels per tile
+LIGHT_ATLAS = 1280  # the image's width; its height follows
+LIGHT_PAD = 4  # texels round each piece's place
+LIGHT_RANGE = 2.5  # the brightest light the image can hold, stored as its square root
+light_image = os.path.join(OUT, "light.webp")
+light_rects = []  # for each placed piece, its meshes' places: {name: [x, y, w, h]} from the top left
+SUN_DOWN = Vector(SUNLIT.get("sun", (0.42, 0.13, -0.9))).normalized() if SUNLIT else None
+
+
+def sunlit_rig(gain=1.0):
+    """The lights of a sunlit room, for surfaces in their own colours times 1 / gain."""
+    lights = []
+
+    def light(name, kind, energy, colour, at=(0, 0, 0), towards=(0, 0, -1), **settings):
+        d = bpy.data.lights.new(name, kind)
+        d.energy, d.color = energy * gain, colour
+        for k, v in settings.items():
+            setattr(d, k, v)
+        ob = bpy.data.objects.new(name, d)
+        ob.location = at
+        ob.rotation_euler = Vector(towards).to_track_quat("-Z", "Y").to_euler()
+        bpy.context.collection.objects.link(ob)
+        lights.append(ob)
+
+    light("sun", "SUN", SUNLIT.get("sun_energy", 1.9), (1.0, 0.93, 0.80), towards=SUN_DOWN, angle=math.radians(4))
+    for name, x, y, *_ in resolved:
+        if not name.startswith("window"):
+            continue
+        # a patch on the floor for each pane, and the glow of the bright glass on the wall round it
+        for dx in (-0.21, 0.21):
+            light(
+                "pane", "AREA", 3.6, (1.0, 0.92, 0.74), (x + dx, y - 0.1, 1.6), (0.05, -0.62, -0.8),
+                shape="RECTANGLE", size=0.28, size_y=0.55, spread=math.radians(20),
+            )  # fmt: skip
+        light("glow", "AREA", 8, (1.0, 0.86, 0.62), (x, y - 0.5, 1.45), (0, 1, 0.05), shape="DISK", size=0.9)
+    world = bpy.data.worlds.new("sunlit")
+    world.use_nodes = True
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (1.0, 0.94, 0.88, 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = SUNLIT.get("sky", 0.42) * gain
+    scene.world = world
+    return lights
+
+
+def paint_only(mat, target):
+    """A stand-in for `mat` for the bake: its paint, matt, at its own brightness (the pieces carry
+    GAME_EXPOSURE), with the image to bake to selected."""
+    new = mat.copy()
+    nt = new.node_tree
+    bsdf = next(n for n in nt.nodes if n.type == "BSDF_PRINCIPLED")
+    colour, glow = bsdf.inputs["Base Color"], bsdf.inputs["Emission Color"]
+    shines = bool(glow.links) or max(glow.default_value[:3]) * bsdf.inputs["Emission Strength"].default_value > 0
+    out = nt.nodes.new("ShaderNodeOutputMaterial")
+    out.is_active_output = True
+    diffuse = nt.nodes.new("ShaderNodeBsdfDiffuse")
+    bright = nt.nodes.new("ShaderNodeVectorMath")
+    bright.operation = "SCALE"
+    bright.inputs["Scale"].default_value = 0.0 if shines else 1 / E
+    if colour.links:
+        nt.links.new(colour.links[0].from_socket, bright.inputs[0])
+    else:
+        bright.inputs[0].default_value = colour.default_value[:3]
+    muted = nt.nodes.new("ShaderNodeHueSaturation")  # or the floor would paint the walls orange
+    muted.inputs["Saturation"].default_value = 0.75
+    nt.links.new(bright.outputs[0], muted.inputs["Color"])
+    nt.links.new(muted.outputs[0], diffuse.inputs["Color"])
+    nt.links.new(diffuse.outputs[0], out.inputs["Surface"])
+    image = nt.nodes.new("ShaderNodeTexImage")
+    image.image = target
+    nt.nodes.active = image
+    return new
+
+
+def light_places():
+    """A place in the light image for every mesh, by its surface: rows of pieces, tallest first.
+    Moves each mesh's light UVs (its second layer) there; returns the image's height."""
+    todo = []
+    for i, objs in enumerate(meshes):
+        light_rects.append({})
+        for o in objs:
+            if len(o.data.uv_layers) < 2:
+                sys.exit(f"{resolved[i][0]} has no light map UVs: export it with sunlit.export")
+            n = len(o.data.loops)
+            uv = np.empty(n * 2, np.float32)
+            o.data.uv_layers[1].uv.foreach_get("vector", uv)
+            uv = uv.reshape(n, 2)
+            # texels per UV unit: the faces are laid out at one scale, smaller where they lean
+            # away and where they are never seen (kit.light_uv), so the largest ratio is it
+            scale = 0.0
+            for p in o.data.polygons:
+                c = uv[list(p.loop_indices)]
+                d = np.roll(c, -1, 0)
+                if p.area > 1e-4:
+                    scale = max(scale, abs((c[:, 0] * d[:, 1] - d[:, 0] * c[:, 1]).sum()) / 2 / p.area)
+            k = LIGHT_PX * resolved[i][5] / math.sqrt(scale)
+            w, h = (int(math.ceil(v * k)) for v in uv.max(0))
+            if w + 2 * LIGHT_PAD > LIGHT_ATLAS:
+                sys.exit(f"{o.name} is too wide for the light image: {w} texels")
+            todo.append((h, w, k, i, o, uv))
+    x = y = row = 0
+    spots = []
+    for h, w, k, i, o, uv in sorted(todo, key=lambda t: (-t[0], -t[1])):
+        if x + w + 2 * LIGHT_PAD > LIGHT_ATLAS:
+            x, y, row = 0, y + row, 0
+        spots.append((x + LIGHT_PAD, y + LIGHT_PAD, k, i, o, uv))
+        x, row = x + w + 2 * LIGHT_PAD, max(row, h + 2 * LIGHT_PAD)
+    height = (y + row + 3) // 4 * 4
+    size = np.array([LIGHT_ATLAS, height], np.float32)
+    for px, py, k, i, o, uv in spots:
+        layer = o.data.uv_layers[1]
+        layer.uv.foreach_set("vector", ((uv * k + (px, py)) / size).astype(np.float32).ravel())
+        o.data.uv_layers.active = layer
+        o.data.uv_layers[0].active_render = True
+        # the image's rows run down, and so does the glTF's V: 1 - v
+        name = o.name.split(".")[0]
+        light_rects[i][name] = [px / LIGHT_ATLAS, 1 - (py + k) / height, k / LIGHT_ATLAS, k / height]
+    return height
+
+
+def denoised(img):
+    """The image through Blender's denoiser (OpenImageDenoise), in the compositor."""
+    w, h = img.size
+    s = bpy.data.scenes.new("denoise")
+    s.render.resolution_x, s.render.resolution_y, s.render.resolution_percentage = w, h, 100
+    s.view_settings.view_transform = "Raw"
+    s.render.image_settings.file_format = "OPEN_EXR"
+    s.render.image_settings.color_depth = "32"
+    s.render.filepath = os.path.join(OUT, "light_denoised.exr")
+    s.use_nodes = True
+    nt = s.node_tree
+    nt.nodes.clear()
+    src, dn, out = (nt.nodes.new("CompositorNode" + n) for n in ("Image", "Denoise", "Composite"))
+    src.image = img
+    dn.use_hdr = True
+    nt.links.new(src.outputs[0], dn.inputs[0])
+    nt.links.new(dn.outputs[0], out.inputs[0])
+    s.collection.objects.link(bpy.data.objects.new("cam", bpy.data.cameras.new("cam")))
+    s.camera = s.collection.objects[0]
+    bpy.ops.render.render(write_still=True, scene=s.name)
+    done = bpy.data.images.load(s.render.filepath)
+    px = np.array(done.pixels[:], np.float32).reshape(h, w, 4)[..., :3]
+    bpy.data.scenes.remove(s)
+    return px
+
+
+def bake_light():
+    height = light_places()
+    img = bpy.data.images.new("light", LIGHT_ATLAS, height, float_buffer=True)
+    img.colorspace_settings.name = "Non-Color"
+    objs = [o for ms in meshes for o in ms]
+    painted, kept = {}, []
+    for o in objs:
+        for slot in o.material_slots:
+            m = slot.material
+            kept.append((slot, m))
+            if m not in painted:
+                painted[m] = paint_only(m, img)
+            slot.material = painted[m]
+    rig = sunlit_rig()
+    scene.render.engine = "CYCLES"
+    scene.cycles.device = "CPU"
+    scene.cycles.samples = int(opt("--light-samples", "192"))
+    scene.cycles.max_bounces = 5
+    scene.cycles.sample_clamp_indirect = 4
+    bpy.ops.object.select_all(action="DESELECT")
+    for o in objs:
+        o.select_set(True)
+    bpy.context.view_layer.objects.active = objs[0]
+    bpy.ops.object.bake(
+        type="DIFFUSE", pass_filter={"DIRECT", "INDIRECT"}, margin=LIGHT_PAD - 1, margin_type="EXTEND"
+    )  # fmt: skip
+    for slot, m in kept:
+        slot.material = m
+    for ob in rig:
+        bpy.data.objects.remove(ob)
+    light = np.clip(denoised(img) / LIGHT_RANGE, 0, 1) ** 0.5
+    out = bpy.data.images.new("light_out", LIGHT_ATLAS, height)
+    out.colorspace_settings.name = "Non-Color"
+    out.pixels = np.dstack([light, np.ones(light.shape[:2], np.float32)]).ravel()
+    out.filepath_raw = light_image
+    out.file_format = "WEBP"
+    out.save(quality=95)
+    print(f"baked the room's light ({LIGHT_ATLAS} x {height})")
+
+
+if SUNLIT and GAME:
+    bake_light()
+
 if GAME:
     # Blender (x, y, z), Z up, is Godot (x, z, -y), Y up; a turn about Z is the same turn about Y
     game = {
@@ -250,14 +450,26 @@ if GAME:
             if SHADE
             else {}
         ),
+        **(
+            {
+                "light": {
+                    "image": ROOM["game_map"] + "_light.webp",
+                    "range": LIGHT_RANGE,
+                    "sun": [round(v, 4) for v in (SUN_DOWN.x, SUN_DOWN.z, -SUN_DOWN.y)],
+                }
+            }
+            if SUNLIT
+            else {}
+        ),
         "pieces": [
             {
                 "name": n,
                 "position": [round(x, 4) + 0.0, round(z, 4) + 0.0, round(-y, 4) + 0.0],
                 "yaw": t,
                 **({"scale": sc} if sc != 1.0 else {}),
+                **({"light": {k: [round(v, 6) for v in r] for k, r in light_rects[i].items()}} if SUNLIT else {}),
             }
-            for n, x, y, z, t, sc in resolved
+            for i, (n, x, y, z, t, sc) in enumerate(resolved)
         ],
     }
     # a layout many maps share (every town's Pokémon Center) lists the others in "also_maps":
@@ -273,9 +485,9 @@ if GAME:
         print("wrote", path)
     path = os.path.join(kit.ROOT, "godot", "assets", "interior", "rooms", ROOM["game_map"] + ".json")
     if SHADE:
-        import shutil
-
         shutil.copyfile(shade_png, os.path.join(os.path.dirname(path), ROOM["game_map"] + "_floor.png"))
+    if SUNLIT:
+        shutil.copyfile(light_image, os.path.join(os.path.dirname(path), ROOM["game_map"] + "_light.webp"))
 
 # the player on the tile the GBA screenshot centres on
 PLAYER_GLB = os.path.join(kit.ROOT, "godot", "assets", "quaternius_characters", "Casual2_Male.glb")
@@ -356,7 +568,9 @@ def outdoor_light():
 #    ceiling light so the room doesn't depend on the sun alone ---------------------------------
 if OUTDOOR:
     outdoor_light()
-if not OUTDOOR:
+elif SUNLIT:
+    sunlit_rig(LIGHT / E)
+else:
     sun_d = bpy.data.lights.new("sun", "SUN")
     sun_d.energy = 1.2 * LIGHT / E
     sun_d.angle = math.radians(8)

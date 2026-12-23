@@ -1,33 +1,32 @@
 {
   "map": "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F",
   "source": "tools/blender/interior/rooms/brendans_house_1f.json",
-  "floor_shade": {
-    "image": "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F_floor.png",
-    "rect": [
-      0.0,
-      2.0,
-      11.0,
-      9.0
-    ],
-    "height": 0.004
+  "light": {
+    "image": "LITTLEROOT_TOWN_BRENDANS_HOUSE_1F_light.webp",
+    "range": 2.5,
+    "sun": [
+      0.4193,
+      -0.8985,
+      -0.1298
+    ]
   },
   "pieces": [
-    {"name": "brendans_house_1f_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
-    {"name": "fridge", "position": [0.5, 0.0, 2.36], "yaw": 0},
-    {"name": "kitchen_counter", "position": [2.0, 0.0, 2.34], "yaw": 0},
-    {"name": "dish_cabinet", "position": [3.77, 0.0, 2.26], "yaw": 0},
-    {"name": "window", "position": [2.47, 0.0, 2.0], "yaw": 0},
-    {"name": "window", "position": [5.47, 0.0, 2.0], "yaw": 0},
-    {"name": "window", "position": [6.47, 0.0, 2.0], "yaw": 0},
-    {"name": "stairs_up", "position": [8.5, 0.0, 2.5], "yaw": 0},
-    {"name": "low_cabinet", "position": [3.0, 0.0, 4.5], "yaw": 0},
-    {"name": "tv", "position": [4.5, 0.0, 4.5], "yaw": 0},
-    {"name": "rug_house_blue", "position": [4.0, 0.0, 7.25], "yaw": 0},
-    {"name": "dining_table_pink", "position": [4.0, 0.0, 7.05], "yaw": 0},
-    {"name": "dining_chair", "position": [2.5, 0.0, 6.5], "yaw": -90},
-    {"name": "dining_chair", "position": [2.5, 0.0, 7.5], "yaw": -90},
-    {"name": "dining_chair", "position": [5.5, 0.0, 6.5], "yaw": 90},
-    {"name": "dining_chair", "position": [5.5, 0.0, 7.5], "yaw": 90},
-    {"name": "door_mat", "position": [9.0, 0.0, 8.5], "yaw": 0}
+    {"name": "sunlit_brendans_house_1f_shell", "position": [0.0, 0.0, 0.0], "yaw": 0, "light": {"walls": [0.003125, 0.592763, 0.689178, 0.405399], "floor": [0.003125, 0.267004, 0.549999, 0.323529]}},
+    {"name": "fridge_silver", "position": [0.5, 0.0, 2.36], "yaw": 0, "light": {"fridge_silver": [0.471094, 0.227599, 0.210738, 0.123963]}},
+    {"name": "kitchen_counter_oak", "position": [2.0, 0.0, 2.39], "yaw": 0, "light": {"kitchen_counter_oak": [0.239844, 0.216287, 0.229968, 0.135276]}},
+    {"name": "dish_cabinet_oak", "position": [3.77, 0.0, 2.31], "yaw": 0, "light": {"dish_cabinet_oak": [0.003125, 0.196661, 0.263333, 0.154902]}},
+    {"name": "window_sunlit", "position": [2.47, 0.0, 2.0], "yaw": 0, "light": {"window_sunlit": [0.6375, 0.113698, 0.137183, 0.080696]}},
+    {"name": "window_sunlit", "position": [5.47, 0.0, 2.0], "yaw": 0, "light": {"window_sunlit": [0.728125, 0.113698, 0.137183, 0.080696]}},
+    {"name": "window_sunlit", "position": [6.47, 0.0, 2.0], "yaw": 0, "light": {"window_sunlit": [0.81875, 0.113698, 0.137183, 0.080696]}},
+    {"name": "stairs_oak", "position": [8.5, 0.0, 2.5], "yaw": 0, "light": {"stairs_oak": [0.559375, 0.360848, 0.390464, 0.229685]}},
+    {"name": "sideboard_white", "position": [3.0, 0.0, 4.5], "yaw": 0, "light": {"sideboard_white": [0.307031, 0.079923, 0.1946, 0.114471]}},
+    {"name": "tv_silver", "position": [4.5, 0.0, 4.5], "yaw": 0, "light": {"tv_silver": [0.458594, 0.081454, 0.191997, 0.112939]}},
+    {"name": "rug_woven_blue", "position": [4.0, 0.0, 7.25], "yaw": 0, "light": {"rug": [0.003125, 0.017893, 0.300051, 0.176501]}},
+    {"name": "dining_table_oak", "position": [4.0, 0.0, 7.05], "yaw": 0, "light": {"dining_table_oak": [0.632812, 0.233507, 0.200694, 0.118055]}},
+    {"name": "dining_chair_oak", "position": [2.5, 0.0, 6.5], "yaw": -90, "light": {"dining_chair_oak": [0.003125, 0.001895, 0.126466, 0.074392]}},
+    {"name": "dining_chair_oak", "position": [2.5, 0.0, 7.5], "yaw": -90, "light": {"dining_chair_oak": [0.110156, 0.001895, 0.126466, 0.074392]}},
+    {"name": "dining_chair_oak", "position": [5.5, 0.0, 6.5], "yaw": 90, "light": {"dining_chair_oak": [0.217188, 0.001895, 0.126466, 0.074392]}},
+    {"name": "dining_chair_oak", "position": [5.5, 0.0, 7.5], "yaw": 90, "light": {"dining_chair_oak": [0.324219, 0.001895, 0.126466, 0.074392]}},
+    {"name": "door_mat_woven", "position": [9.0, 0.0, 8.5], "yaw": 0, "light": {"rug": [0.43125, 0.017394, 0.100118, 0.058893]}}
   ]
 }

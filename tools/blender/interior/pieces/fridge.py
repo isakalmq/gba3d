@@ -11,6 +11,9 @@
 # two-door fridge with softly rounded edges in satin greige, a white top, recessed door
 # gaps, slate bar handles on stand-offs and a dark kick plate. Plain colours, no textures.
 #
+# Variant fridge_silver (--variant): the sunlit rooms' (sunlit.py), silver all over, with
+# rounder edges and pale handles.
+#
 # Units are tiles. Origin: middle of the footprint at floor level, the back towards +Y.
 # 0.86 wide, 0.66 deep, 1.74 high.
 import os
@@ -18,7 +21,16 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
+NAME, V = kit.variant(
+    {
+        "fridge": dict(body="#c2c2b2", door="#bdbdad", top="#f4f4ee", handle="#52526b", metal=0.4, bevel=0.016),
+        "fridge_silver": dict(
+            body=sunlit.SILVER, door=sunlit.SILVER, top="#d5d5dc", handle="#dcdde4", metal=0.3, bevel=0.035, sunlit=True
+        ),
+    }
+)
 OUT, BLEND = kit.cli()
 kit.reset()
 
@@ -28,10 +40,10 @@ SPLIT = 1.0  # the gap between the freezer (above) and the fridge door
 GAP = 0.012
 DOOR_T = 0.05  # the doors' thickness, in front of the cabinet
 
-body_m = kit.material("fridge_body", "#c2c2b2", rough=0.38)
-door_m = kit.material("fridge_door", "#bdbdad", rough=0.32)
-top_m = kit.material("fridge_top", "#f4f4ee", rough=0.4)
-slate_m = kit.material("fridge_slate", "#52526b", rough=0.3, metal=0.4)
+body_m = kit.material("fridge_body", V["body"], rough=0.38)
+door_m = kit.material("fridge_door", V["door"], rough=0.32)
+top_m = kit.material("fridge_top", V["top"], rough=0.4)
+slate_m = kit.material("fridge_slate", V["handle"], rough=0.3, metal=V["metal"])
 dark_m = kit.material("fridge_dark", "#2e2e3a", rough=0.7)
 light_m = kit.material("fridge_light", "#e8e8f0", rough=0.25, metal=0.6)
 
@@ -58,7 +70,7 @@ doors = [("freezer", SPLIT + GAP / 2, H - 0.05), ("fridge", KICK + 0.01, SPLIT -
 for name, z0, z1 in doors:
     parts.append(
         kit.box_minmax(
-            name, (-W / 2 + 0.006, -D / 2, z0), (W / 2 - 0.006, front + 0.001, z1), door_m, bevel=0.016, segments=3
+            name, (-W / 2 + 0.006, -D / 2, z0), (W / 2 - 0.006, front + 0.001, z1), door_m, bevel=V["bevel"], segments=3
         )
     )
 parts.append(
@@ -89,5 +101,5 @@ for name, z0, z1 in (("h_freezer", SPLIT + 0.08, SPLIT + 0.36), ("h_fridge", SPL
         )
     )
 
-fridge = kit.join(parts, "fridge")
-kit.export([fridge], "fridge", OUT, BLEND)
+fridge = kit.join(parts, NAME)
+(sunlit if V.get("sunlit") else kit).export([fridge], NAME, OUT, BLEND)
