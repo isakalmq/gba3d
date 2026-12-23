@@ -36,8 +36,7 @@ COLOURS = {
     "lime": "#d5dc86",
     "lamp": "#f79a2c",
     "gold": "#cfc25c",
-    "red": "#cf4654",
-    "orange": "#ee9473",
+    "red": "#dc5a55",
     "blue": "#94a4ee",
     "glint": "#bcdcff",
     "concrete": "#b9b9b4",
@@ -48,6 +47,7 @@ FACE = -1.42  # how far forward the lobby, the slabs and the tower come
 LOBBY, LOBBY_TOP = 0.97, 1.76
 DOOR, DOOR_TOP = 0.47, 1.68  # the width of each of the door's two panes, and their height
 INSIDE = 1.0
+SET = 0.12  # how far behind the wall its windows are
 DOME = (-2.25, 0.5, 1.14)  # the observatory's middle and radius
 DISH = (2.0, 0.56, 1.14)
 SMALL_DISH = (3.86, -0.52, 0.42)
@@ -126,52 +126,55 @@ def body(b):
         b.box("dark", (x0, WALL - 0.02, 0.0), (x1, BACK, 0.2))
     shell = b.box("olive", (-HALF + 0.04, WALL, 0.05), (HALF - 0.04, BACK - 0.03, HIGH - 0.06))
     kit.cut(shell, (-LOBBY + 0.1, WALL - 0.5, -0.2), (LOBBY - 0.1, FACE + 0.04 + INSIDE, DOOR_TOP), b.inside)
-    # buttresses with a sloping top and foot, the windows between them
+    # buttresses, each a slab with one flat facet sloping back at the top and one at the foot, and the
+    # windows between them
     low, high = 2.64, HIGH + 0.02
     for x0, x1 in ((1, 8.4), (15, 24), (31, 40), (47, 56), (87, 96), (103, 112), (119, 128), (134.6, 142)):
-        outline = [(WALL + 0.02, low - 0.1), (WALL - 0.12, low), (FACE + 0.03, low + 0.26), (FACE + 0.03, high - 0.5)]
-        outline += [(WALL - 0.1, high), (WALL + 0.02, high)]
-        b.profile("grey", outline, column(x0), column(x1), 0.02)
+        outline = [(WALL + 0.02, low), (WALL - 0.14, low), (FACE, low + 0.34), (FACE, high - 0.42)]
+        outline += [(WALL, high), (WALL + 0.02, high)]
+        b.profile("grey", outline, column(x0), column(x1))
     for x0, x1 in ((8.4, 15), (24, 31), (40, 47), (96, 103), (112, 119), (128, 134.6)):
         x0, x1 = column(x0), column(x1)
         for z in (3.02, 4.0):
-            b.box("navy", (x0, WALL - 0.03, z), (x1, WALL + 0.02, z + 0.62))
-            b.box("glass", (x0 + 0.03, WALL - 0.05, z + 0.05), (x1 - 0.03, WALL + 0.02, z + 0.57))
-            glints(b, pane(x0 + 0.03, x1 - 0.03, z + 0.05, z + 0.57), WALL - 0.053, ((0.32, 0.13), (0.62, 0.05)))
-            b.box("lime", (x0, WALL - 0.12, z - 0.09), (x1, WALL + 0.02, z), 0.012)
+            kit.cut(shell, (x0 + 0.01, WALL - 0.1, z), (x1 - 0.01, WALL + SET, z + 0.62), b.mat("navy"))
+            b.box("glass", (x0 + 0.04, WALL + SET - 0.02, z + 0.03), (x1 - 0.04, WALL + SET + 0.02, z + 0.58))
+            glints(b, pane(x0 + 0.04, x1 - 0.04, z + 0.03, z + 0.58), WALL + SET - 0.023, ((0.32, 0.13), (0.62, 0.05)))
+            b.box("lime", (x0, WALL - 0.07, z - 0.09), (x1, WALL + 0.02, z), 0.012)
     for s in (-1, 1):  # the ledges beside the tower
         x0, x1 = sorted((s * 0.46, s * 0.94))
         for z in (3.06, 4.04):
             b.box("lime", (x0, WALL - 0.13, z), (x1, WALL + 0.02, z + 0.13), 0.015)
     slabs(b)
-    # the ground floor: round columns and square blocks before the wall
+    # the ground floor: flat rectangles on the wall, which hardly stand out from it: a plinth, tall
+    # strips and low blocks
+    for s in (-1, 1):
+        x0, x1 = sorted((s * (LOBBY - 0.05), s * HALF))
+        b.box("grey", (x0, WALL - 0.03, 0), (x1, WALL + 0.02, 0.46), 0.01)
+        b.box("dark", (x0, WALL - 0.012, 0.46), (x1, WALL + 0.02, 0.51))
+        b.box("dark", (x0, WALL - 0.02, 1.2), (x1, WALL + 0.02, 1.3))
     for p in (11.5, 19.5, 35.5, 108.5, 124, 132):
-        b.round("stone", 0.15, (column(p), WALL - 0.17, 0), (column(p), WALL - 0.17, 1.72))
+        b.box("stone", (column(p) - 0.15, WALL - 0.06, 0), (column(p) + 0.15, WALL, 1.14), 0.012)
     for p in (28, 44, 52, 91.5, 100.5, 116):
-        b.box("stone", (column(p) - 0.18, WALL - 0.32, 0), (column(p) + 0.18, WALL, 0.42), 0.035)
-    for z in (0.62, 1.3):
-        for s in (-1, 1):
-            x0, x1 = sorted((s * (LOBBY - 0.05), s * (HALF - 0.04)))
-            b.box("dark", (x0, WALL - 0.012, z), (x1, WALL + 0.02, z + 0.05))
-    b.box("slate", (-HALF, WALL - 0.36, 0), (-LOBBY, WALL, 0.1), 0.02)
-    b.box("slate", (LOBBY, WALL - 0.36, 0), (HALF, WALL, 0.1), 0.02)
+        b.box("stone", (column(p) - 0.17, WALL - 0.06, 0), (column(p) + 0.17, WALL, 0.34), 0.012)
     # the ends and the back carry the same buttresses and slabs' line, plainer
     for s in (-1, 1):
         for y in (-0.55, 0.45, 1.45):
             x0, x1 = sorted((s * (HALF - 0.1), s * (HALF + 0.05)))
             b.box("grey", (x0, y - 0.27, low), (x1, y + 0.27, HIGH - 0.12), 0.04)
-            b.box("stone", (x0, y - 0.13, 0), (x1, y + 0.13, 1.9), 0.03)
+            b.box("stone", (x0, y - 0.13, 0), (x1, y + 0.13, 1.14), 0.012)
         x0, x1 = sorted((s * (HALF - 0.1), s * (HALF + 0.02)))
-        b.box("slate", (x0, WALL, 0), (x1, BACK, 0.1), 0.02)
+        b.box("grey", (x0, WALL - 0.03, 0), (x1, BACK, 0.46), 0.01)
         for y in (-0.05, 0.95):
             for z in (3.02, 4.0):
-                x0, x1 = sorted((s * (HALF - 0.1), s * (HALF - 0.02)))
-                b.box("glass", (x0, y - 0.2, z), (x1, y + 0.2, z + 0.6))
+                x0, x1 = sorted((s * (HALF - 0.04 - SET), s * (HALF + 0.1)))
+                kit.cut(shell, (x0, y - 0.21, z), (x1, y + 0.21, z + 0.62), b.mat("navy"))
+                x0, x1 = sorted((s * (HALF - 0.06 - SET), s * (HALF - 0.02 - SET)))
+                b.box("glass", (x0, y - 0.18, z + 0.03), (x1, y + 0.18, z + 0.58))
     for i in range(8):
         x = (i - 3.5) * 1.12
         b.box("grey", (x - 0.28, BACK - 0.1, low), (x + 0.28, BACK + 0.06, HIGH - 0.12), 0.04)
     b.box("grey", (-HALF, BACK - 0.1, 1.86), (HALF, BACK + 0.08, 2.4), 0.04)
-    b.box("slate", (-0.55, BACK - 0.05, 0), (0.55, BACK + 0.03, 1.7), 0.02)  # the way out to the pad
+    kit.cut(shell, (-0.55, BACK - 0.03 - SET, 0.02), (0.55, BACK + 0.2, 1.7), b.mat("slate"))  # the way out to the pad
 
 
 def glints(b, outline, y, places, slant=0.55):
@@ -207,17 +210,18 @@ def pane(x0, x1, z0, z1):
 
 
 def slabs(b):
-    """Two long slabs one over the other either side of the tower, cut off at a slant by it."""
-    for z0, z1, y in ((2.24, 2.62, FACE + 0.1), (1.8, 2.18, FACE)):
+    """Two long flat bands one over the other either side of the tower, cut off at a slant by it."""
+    for z0, z1, y in ((2.2, 2.58, WALL - 0.06), (1.76, 2.14, WALL - 0.06)):
         for s in (-1, 1):
             a, inner = s * (HALF + 0.03), s * 0.78
             outline = [(a, z0), (inner + s * 0.24, z0), (inner, z0 + 0.2), (inner, z1), (a, z1)]
-            b.shape("grey", outline[::-s], y, WALL + 0.05, 0.025)
+            b.shape("grey", outline[::-s], y, WALL + 0.05, 0.012)
             x0, x1 = sorted((s * (HALF - 0.12), s * (HALF + 0.03)))
             b.box("grey", (x0, WALL, z0), (x1, BACK - 0.02, z1), 0.025)
     for s in (-1, 1):
         x0, x1 = sorted((s * 0.8, s * (HALF - 0.02)))
-        b.box("dark", (x0, FACE + 0.14, 2.16), (x1, WALL + 0.05, 2.26))
+        for z in (1.7, 2.14):  # the shade under each
+            b.box("dark", (x0, WALL - 0.015, z), (x1, WALL + 0.05, z + 0.07))
 
 
 def octagon(cx, z0, z1, half, cut):
@@ -237,14 +241,16 @@ def tower(b):
     """The glass shaft up the middle of the front, its panes with their corners cut off, and the
     ribbed roof that runs back from it."""
     half, y = 0.48, FACE + 0.06
-    b.box("stone", (-half, y, LOBBY_TOP + 0.2), (half, WALL + 0.1, HIGH + 0.1), 0.03)
+    shaft = b.box("stone", (-half, y, LOBBY_TOP + 0.2), (half, WALL + 0.1, HIGH + 0.1), 0.03)
     tall = 0.86
     for i in range(3):
         z1 = HIGH + 0.02 - i * (tall + 0.06)
-        b.shape("navy", octagon(0, z1 - tall, z1, half - 0.03, 0.2), y - 0.02, y + 0.05)
-        glass = octagon(0, z1 - tall + 0.05, z1 - 0.05, half - 0.075, 0.185)
-        b.shape("glass", glass, y - 0.035, y + 0.05)
-        glints(b, glass, y - 0.038, ((0.36, 0.2), (0.62, 0.07)))
+        opening = octagon(0, z1 - tall, z1, half - 0.04, 0.2)
+        depth = 0.3 + SET
+        kit.carve(shaft, kit.extrude("hole", opening, depth, loc=(0, y - 0.3 + depth / 2, 0), mat=b.mat("navy")))
+        glass = octagon(0, z1 - tall + 0.03, z1 - 0.03, half - 0.07, 0.19)
+        b.shape("glass", glass, y + SET - 0.02, y + SET + 0.02)
+        glints(b, glass, y + SET - 0.023, ((0.36, 0.2), (0.62, 0.07)))
     # its gabled end, over the edge of the roof
     b.shape("grey", [(-half, HIGH), (half, HIGH), (half, HIGH + 0.14), (0, HIGH + 0.4), (-half, HIGH + 0.14)], y, 0.0)
     b.shape("glass", [(-0.2, HIGH + 0.1), (0.2, HIGH + 0.1), (0, HIGH + 0.29)], y - 0.012, y + 0.05)
@@ -274,15 +280,20 @@ def lobby(b):
         x = (i - 3) * 0.155
         b.box("pale" if i == 3 else "lamp", (x - 0.05, y - 0.062, 1.98), (x + 0.05, y, 2.07))
     for s in (-1, 1):
-        x0, x1 = sorted((s * (DOOR + 0.03), s * LOBBY))
-        b.box("navy", (x0, y + 0.02, 0), (x1, y + 0.1, DOOR_TOP))
-        x0, x1 = sorted((s * (DOOR + 0.07), s * (LOBBY - 0.05)))
-        b.box("glass", (x0, y, 0.1), (x1, y + 0.06, DOOR_TOP - 0.05))
-        glints(b, pane(x0, x1, 0.1, DOOR_TOP - 0.05), y - 0.003, ((0.5, 0.14), (0.72, 0.05)))
-        x0, x1 = sorted((s * (LOBBY - 0.05), s * LOBBY))
-        b.box("slate", (x0, y, 0), (x1, WALL + 0.05, DOOR_TOP + 0.02))
-        x0, x1 = sorted((s * (LOBBY - 0.02), s * (LOBBY + 0.01)))
-        b.box("glass", (x0, y + 0.06, 0.12), (x1, WALL - 0.03, DOOR_TOP - 0.06))
+        # each fixed pane stands back in its frame: two posts and a rail at its foot
+        for a, c, back in ((DOOR + 0.03, DOOR + 0.08, y + 0.1), (LOBBY - 0.07, LOBBY, y + 0.1)):
+            x0, x1 = sorted((s * a, s * c))
+            b.box("slate", (x0, y, 0), (x1, back, DOOR_TOP + 0.02))
+        x0, x1 = sorted((s * (DOOR + 0.05), s * (LOBBY - 0.02)))
+        b.box("slate", (x0, y, 0), (x1, y + 0.1, 0.1))
+        b.box("glass", (x0, y + 0.07, 0.05), (x1, y + 0.1, DOOR_TOP + 0.02))
+        x0, x1 = sorted((s * (DOOR + 0.08), s * (LOBBY - 0.07)))
+        glints(b, pane(x0, x1, 0.1, DOOR_TOP), y + 0.067, ((0.5, 0.14), (0.72, 0.05)))
+        # and the porch's side, the same
+        x0, x1 = sorted((s * (LOBBY - 0.07), s * LOBBY))
+        b.box("slate", (x0, y + 0.05, 0), (x1, WALL + 0.05, 0.1))
+        x0, x1 = sorted((s * (LOBBY - 0.09), s * (LOBBY - 0.06)))
+        b.box("glass", (x0, y + 0.08, 0.05), (x1, WALL + 0.05, DOOR_TOP + 0.02))
     b.box("grey", (-LOBBY, y - 0.03, 0), (LOBBY, FACE + 0.03 + INSIDE, 0.03))
     lo, hi = (-LOBBY + 0.05, y + 0.1, DOOR_TOP - 0.01), (LOBBY - 0.05, WALL + 0.02, DOOR_TOP + 0.01)
     b.parts.append(kit.box_minmax("ceiling", lo, hi, b.inside))
@@ -291,11 +302,11 @@ def lobby(b):
     for s, motion in ((-1, "slide_left"), (1, "slide_right")):
         b.parts = []
         x0, x1 = sorted((s * 0.012, s * (DOOR + 0.03)))
-        b.box("navy", (x0, y + 0.11, 0.035), (x1, y + 0.15, DOOR_TOP - 0.01))
+        b.box("navy", (x0, y + 0.125, 0.035), (x1, y + 0.165, DOOR_TOP - 0.01))
         x0, x1 = sorted((s * 0.045, s * DOOR))
-        b.box("glass", (x0, y + 0.095, 0.1), (x1, y + 0.14, DOOR_TOP - 0.06))
-        glints(b, pane(x0, x1, 0.1, DOOR_TOP - 0.06), y + 0.092, ((0.5, 0.14), (0.72, 0.05)))
-        leaves.append(kit.door_leaf(b.parts, motion, (s * (DOOR + 0.03), y + 0.11, 0)))
+        b.box("glass", (x0, y + 0.112, 0.1), (x1, y + 0.155, DOOR_TOP - 0.06))
+        glints(b, pane(x0, x1, 0.1, DOOR_TOP - 0.06), y + 0.109, ((0.5, 0.14), (0.72, 0.05)))
+        leaves.append(kit.door_leaf(b.parts, motion, (s * (DOOR + 0.03), y + 0.125, 0)))
     b.parts = fixed
     return leaves
 
@@ -303,7 +314,7 @@ def lobby(b):
 # -- the roof --------------------------------------------------------------------------------------
 def roof(b):
     cut = 0.42  # the back corners are cut off
-    front = WALL - 0.08
+    front = WALL - 0.01
     outline = [(-HALF, front), (HALF, front), (HALF, BACK - cut), (HALF - cut, BACK)]
     outline += [(-HALF + cut, BACK), (-HALF, BACK - cut)]
     ob = kit.extrude("roof", outline, 0.12, "XY", (0, 0, HIGH - 0.12), b.mat("lime"), 0.0)
@@ -481,12 +492,12 @@ def rocket(b):
 
 
 def gantry(b, first, last, top, arms):
-    """A red lattice tower between two pixel columns, up to pixel row `top`, with arms at the given
-    pixel rows reaching towards the rocket."""
+    """A lattice tower, all in one red, between two pixel columns, up to pixel row `top`, with arms at
+    the given pixel rows reaching towards the rocket."""
     x = (column(first) + column(last)) / 2
     half, y = 0.4, PAD_Y
     head = height(top + 13)
-    b.box("slate", (x - half - 0.1, y - half - 0.1, 0), (x + half + 0.1, y + half + 0.1, 0.14), 0.02)
+    b.box("red", (x - half - 0.1, y - half - 0.1, 0), (x + half + 0.1, y + half + 0.1, 0.14), 0.02)
     for sx in (-1, 1):
         for sy in (-1, 1):
             b.box(
@@ -504,9 +515,8 @@ def gantry(b, first, last, top, arms):
                 b.bar("red", turn @ Vector((-s * half, -half, z0)), turn @ Vector((s * half, -half, z1)), 0.07)
             b.bar("red", turn @ Vector((-half, -half, z1)), turn @ Vector((half, -half, z1)), 0.07)
     high = height(top)
-    b.box("orange", (x - half - 0.09, y - half - 0.09, head), (x + half + 0.09, y + half + 0.09, high), 0.04)
-    b.box("navy", (x - 0.25, y - half - 0.1, head + 0.28), (x + 0.25, y, high - 0.18))
-    b.box("grey", (x - 0.19, y - half - 0.108, head + 0.46), (x + 0.19, y, high - 0.24))
+    cabin = b.box("red", (x - half - 0.09, y - half - 0.09, head), (x + half + 0.09, y + half + 0.09, high), 0.04)
+    kit.cut(cabin, (x - 0.25, y - half - 0.3, head + 0.28), (x + 0.25, y - half + 0.1, high - 0.18), b.mat("red"))
     side = 1 if x < ROCKET_X else -1
     for row in arms:
         z = height(row + 2.5)
@@ -514,7 +524,7 @@ def gantry(b, first, last, top, arms):
         x0, x1 = sorted((a, a + side * 0.2))
         b.box("red", (x0, y - 0.18, z - 0.28), (x1, y + 0.18, z + 0.22), 0.02)
         x0, x1 = sorted((a + side * 0.12, a + side * 0.98))
-        b.box("orange", (x0, y - 0.13, z - 0.16), (x1, y + 0.13, z + 0.18), 0.035)
+        b.box("red", (x0, y - 0.13, z - 0.16), (x1, y + 0.13, z + 0.18), 0.035)
 
 
 def pad(b):

@@ -8,11 +8,13 @@ writes both to godot/assets/overworld, or only --variant's:
   mossdeep_house       the town's five small houses
   mossdeep_house_wide  the Game Corner's old house, a column wider
 
-Read off the Mossdeep tileset (0x290-0x2a7 and 0x358-0x36e, 16 px a tile). Round cover tiles run
-down a red roof, half a tile apart, and a smaller roof of the same tiles stands on its ridge with a
-slot under its eaves. The covers and the red are two materials, not light and shade: beyond the
+Read off the Mossdeep tileset (0x290-0x2a7 and 0x358-0x36e, 16 px a tile). Cover tiles run down a
+red roof, half a tile apart: round ones on the small house, which the drawing shades, and flat ones
+like the ribs of a corrugated sheet on the wide one, which it doesn't. A smaller roof of the same
+tiles stands on its ridge with a slot under its eaves. The covers and the red are two materials, not light and shade: beyond the
 ridge, where the sun is stronger, the game draws the one white and the other orange. The house's
-corners are rough stones with moss between them, and the footing has vents in the shape of a plus.
+corners are rough grey stones with bits of moss, and the footing has vents in the shape of a plus.
+Doors, windows and vents are all set back into the wall.
 
 Units are tiles and the front faces -Y. The origin is the middle of the footprint's width, 1.5 tiles
 north of its south edge, as for the Fallarbor and Petalburg houses. The footprint's top row is roof
@@ -35,8 +37,9 @@ COLOURS = {
     "seam": "#8a8aa2",
     "plaster": "#d2cfca",
     "timber": "#d69673",
-    "stone": "#a9a998",
-    "moss": "#437f5c",
+    "stone": "#b0afa6",
+    "mortar": "#85847f",
+    "moss": "#4f8a63",
     "sill": "#f4f4f4",
     "frame": "#a9a998",
     "door": "#de6e5c",
@@ -60,7 +63,10 @@ APRON = 1.02  # how far from the ridge the slate apron round its foot comes
 DOOR = (0.88, 1.92)
 FOOTING, PLATE = 0.42, 2.34  # the footing's top, and the underside of the plate under the eaves
 INSIDE = 1.0  # how far the dark behind the door goes in
-ROLL = 0.095  # a cover tile's radius
+ROLL = 0.095  # a round cover tile's radius
+RIB = (0.115, 0.075, 0.07)  # half a flat rib's width at its foot and on top, and its height
+SET = 0.05, 0.13  # how far behind the wall a window's frame and its glass are
+DOOR_SET = 0.1  # and the door
 
 
 class House:
@@ -68,6 +74,7 @@ class House:
         kit.reset()
         self.name = name
         self.width, self.upper, roof = HOUSES[name]
+        self.flat = self.width == 5  # flat tiles, like a corrugated sheet's ribs, not round ones
         self.end = self.width / 2 - 0.13  # the end walls' faces
         self.door_x = 1.5 - self.width / 2  # over the footprint's second column
         self.palette = kit.Palette("mossdeep_house", COLOURS, rough=0.75)
@@ -88,6 +95,12 @@ class House:
         """An upright slab whose front face stands at y, `depth` deep."""
         loc = (x, y + depth / 2, z)
         self.parts.append(kit.extrude("shape", outline, depth, loc=loc, mat=self.mat(colour), bevel=bevel, segments=1))
+
+    def recess(self, solids, colour, outline, x, z, depth):
+        """Carve an upright (x, z) outline into the front of `solids`, to `depth` behind the wall."""
+        for ob in solids:
+            y0, y1 = FRONT - 0.3, FRONT + depth
+            kit.carve(ob, kit.extrude("hole", outline, y1 - y0, loc=(x, (y0 + y1) / 2, z), mat=self.mat(colour)))
 
     def profile(self, colour, outline, x0, x1, bevel=0.0):
         """A (y, z) outline extruded along x."""
@@ -141,10 +154,15 @@ def underside(y):
     return TOP - abs(y - RIDGE) * RISE / RUN - 0.06
 
 
+# the moss on each of a corner's stones, from the foot up: from where to where it grows along the
+# stone's lower edge (-1 to 1, from the outer end) and how tall it is
+MOSS = (((0.35, 1.0, 0.13),), ((-0.7, 0.1, 0.08),), (), ((0.1, 0.95, 0.12),), ((-0.2, 0.4, 0.07),))
+
+
 def corner(h, side):
-    """A column of rough stones, wide and narrow in turn, with moss in the gaps."""
+    """A column of rough grey stones, wide and narrow in turn, with bits of moss under some."""
     x = side * (h.end - 0.17)
-    h.box("moss", (x - 0.19, FRONT - 0.05, FOOTING - 0.02), (x + 0.19, FRONT + 0.2, PLATE), 0.02)
+    h.box("mortar", (x - 0.19, FRONT - 0.05, FOOTING - 0.02), (x + 0.19, FRONT + 0.2, PLATE), 0.02)
     count = 5
     step = (PLATE - FOOTING) / count
     for i in range(count):
@@ -154,6 +172,9 @@ def corner(h, side):
         lo = (x + off - wide, FRONT - 0.12, z + 0.035)
         hi = (x + off + wide, FRONT + 0.24, z + step - 0.055)
         h.box("stone", lo, hi, 0.045)
+        for a, b, tall in MOSS[i] if side < 0 else MOSS[-1 - i]:  # hangs from the stone's lower edge
+            m0, m1 = sorted((x + off - side * a * wide, x + off - side * b * wide))
+            h.box("moss", (m0, FRONT - 0.135, z + 0.02), (m1, FRONT, z + 0.02 + tall), 0.02)
 
 
 def walls(h):
@@ -161,9 +182,12 @@ def walls(h):
     gable = [(FRONT, 0.02), (BACK, 0.02), (BACK, underside(BACK)), (RIDGE, underside(RIDGE)), (FRONT, underside(FRONT))]
     shell = h.profile("plaster", gable, -end + 0.03, end - 0.03)
     kit.cut(shell, (d0, FRONT - 0.5, -0.2), (d1, FRONT + INSIDE, DOOR[1]), h.inside)
+    h.shell = shell
     # the footing, with a gap for the door, and its vents
+    footing = []
     for x0, x1 in ((-end - 0.04, d0 - 0.07), (d1 + 0.07, end + 0.04)):
         h.box("plaster", (x0, FRONT - 0.12, 0), (x1, FRONT + 0.1, FOOTING), 0.03)
+        footing.append(h.parts[-1])
     for s in (-1, 1):
         x0, x1 = sorted((s * (end - 0.1), s * (end + 0.04)))
         h.box("plaster", (x0, FRONT + 0.02, 0), (x1, BACK + 0.07, FOOTING), 0.03)
@@ -172,10 +196,22 @@ def walls(h):
     h.box("plaster", (-end, BACK - 0.1, 0), (end, BACK + 0.07, FOOTING), 0.03)
     vents = [-1.25, 0.25, 0.75, 1.25] if h.width == 4 else [-1.75, -0.25, 0.25, 0.75, 1.25, 1.75]
     for x in vents:
-        z = 0.22
-        y = FRONT - 0.127
-        h.box("navy", (x - 0.13, y, z - 0.042), (x + 0.13, FRONT, z + 0.042))
-        h.box("navy", (x - 0.048, y - 0.002, z - 0.115), (x + 0.048, FRONT, z + 0.115))
+        a, b, c, d = 0.048, 0.13, 0.042, 0.115
+        plus = [
+            (a, c),
+            (a, d),
+            (-a, d),
+            (-a, c),
+            (-b, c),
+            (-b, -c),
+            (-a, -c),
+            (-a, -d),
+            (a, -d),
+            (a, -c),
+            (b, -c),
+            (b, c),
+        ]
+        h.recess([footing[x > h.door_x]], "navy", plus, x, 0.22, -0.07)
     h.box("slate", (-end + 0.02, FRONT - 0.07, PLATE), (end - 0.02, FRONT + 0.05, EAVE), 0.02)  # the plate
     for s in (-1, 1):
         corner(h, s)
@@ -202,9 +238,11 @@ def small_front(h):
     for off in (-0.25, 0.25):
         post(h, x + off, 0.13, z1 - 0.05)
     y = FRONT - 0.03
-    h.shape("frame", kit.rounded_rect(w, z1 - z0, 0.13, 3), x, y - 0.03, (z0 + z1) / 2, 0.08, 0.012)
-    h.shape("glass", kit.rounded_rect(w - 0.15, z1 - z0 - 0.15, 0.09, 3), x, y - 0.04, (z0 + z1) / 2, 0.08)
-    h.box("sill", (x - w / 2 - 0.03, y - 0.11, z0 - 0.02), (x + w / 2 + 0.03, y + 0.03, z0 + 0.12), 0.02)
+    h.recess([h.shell], "frame", kit.rounded_rect(w, z1 - z0, 0.13, 3), x, (z0 + z1) / 2, SET[0])
+    pane = kit.rounded_rect(w - 0.15, z1 - z0 - 0.15, 0.09, 3)
+    h.recess([h.shell], "frame", pane, x, (z0 + z1) / 2, SET[1])
+    h.shape("glass", pane, x, FRONT + SET[1] - 0.01, (z0 + z1) / 2, 0.03)
+    h.box("sill", (x - w / 2 + 0.02, y - 0.03, z0 - 0.02), (x + w / 2 - 0.02, FRONT + SET[1], z0 + 0.12), 0.02)
     h.box("timber", (x - 0.1, y - 0.07, z0 - 0.2), (x + 0.1, y + 0.03, z0 - 0.02), 0.025)
     for off in (-0.42, 0.42):
         post(h, x + off, 0.08, z0 - 0.24, z0)
@@ -234,9 +272,11 @@ def wide_front(h):
         h.shape("timber", arch(0.98, PLATE - FOOTING - 0.02), x, y - 0.02, FOOTING, 0.07, 0.012)
         h.shape("plaster", arch(0.8, PLATE - FOOTING - 0.11), x, y - 0.032, FOOTING, 0.07)
         z0, tall = 1.02, 1.04
-        h.shape("frame", arch(0.74, tall), x, y - 0.05, z0, 0.07)
-        h.shape("glass", arch(0.62, tall - 0.06), x, y - 0.06, z0, 0.07)
-        h.box("sill", (x - 0.39, y - 0.13, z0 - 0.04), (x + 0.39, y + 0.03, z0 + 0.11), 0.02)
+        wall = [*h.parts[-2:], h.shell]
+        h.recess(wall, "frame", arch(0.70, tall), x, z0, SET[0])
+        h.recess([h.shell], "frame", arch(0.56, tall - 0.07), x, z0, SET[1])
+        h.shape("glass", arch(0.56, tall - 0.07), x, FRONT + SET[1] - 0.01, z0, 0.03)
+        h.box("sill", (x - 0.34, y - 0.07, z0 - 0.02), (x + 0.34, FRONT + SET[1], z0 + 0.11), 0.02)
         h.box("timber", (x - 0.1, y - 0.09, z0 - 0.22), (x + 0.1, y + 0.03, z0 - 0.04), 0.025)
 
 
@@ -245,11 +285,12 @@ def door(h):
     x, w, top = h.door_x, DOOR[0] / 2, DOOR[1]
     y = FRONT
     for x0, x1 in ((x - w - 0.08, x - w), (x + w, x + w + 0.08)):
-        h.box("navy", (x0, y - 0.07, 0), (x1, y + 0.1, PLATE), 0.012)
-    h.box("navy", (x - w, y - 0.07, top), (x + w, y + 0.1, top + 0.08), 0.012)
+        h.box("navy", (x0, y - 0.05, 0), (x1, y + 0.1, PLATE), 0.012)
+    h.box("navy", (x - w, y - 0.05, top), (x + w, y + 0.1, top + 0.08), 0.012)
     h.box("seam", (x - w, y - 0.035, top + 0.08), (x + w, y + 0.1, PLATE))
     h.box("seam", (x - w, y - 0.06, 0), (x + w, y + INSIDE, 0.03))
     fixed, h.parts = h.parts, []
+    y += DOOR_SET
     h.box("door", (x - w + 0.005, y, 0.035), (x + w - 0.005, y + 0.06, top - 0.005), 0.01)
     h.box("panel", (x - w + 0.17, y - 0.016, 0.62), (x + w - 0.17, y + 0.02, top - 0.12), 0.012)
     h.box("kick", (x - w + 0.17, y - 0.016, 0.14), (x + w - 0.17, y + 0.02, 0.5), 0.012)
@@ -289,8 +330,22 @@ def slope(h, side, top, run, half, courses, columns, start=0.0, board=False):
     for x in columns:
         first = start if abs(x) < h.upper else 0.0
         a, b = at(first, 0.085, x), at(long + (-0.06 if board else 0.05), 0.085, x)
+        if h.flat:
+            for i in range(courses):
+                down = max(first, i * step)
+                if (i + 1) * step - down > 0.05:
+                    rib(
+                        h,
+                        x,
+                        at,
+                        down,
+                        min((i + 1) * step + 0.02, long - 0.06 if board else long + 0.04),
+                        i * step,
+                        step,
+                    )
+            continue
         h.rod("cover", a, b, out, ROLL, max(1, round((long - first) / step)))
-        if board:
+        if board or h.flat:
             continue
         # the last tile's round end
         end = Vector(b) - Vector(at(0.03, 0, 0)) + Vector(at(0, 0, 0))
@@ -298,6 +353,22 @@ def slope(h, side, top, run, half, courses, columns, start=0.0, board=False):
         ob.rotation_euler.x = side * (math.pi / 2 - PITCH)
         ob.location = end
         h.parts.append(ob)
+
+
+def rib(h, x, at, a, b, start, step):
+    """One flat tile of a corrugated roof, from `a` to `b` down the slope: a rib with a level top and
+    slanting sides, a little higher at its lower end, where it lies over the next."""
+    foot, top, tall = RIB
+    ends = []
+    for down in (a, b):
+        off = 0.05 + 0.045 * (down - start) / step
+        ends.append([at(down, u, x + v) for v, u in ((-foot, 0.0), (foot, 0.0), (top, off + tall), (-top, off + tall))])
+    bm = bmesh.new()
+    p, q = ([bm.verts.new(v) for v in end] for end in ends)
+    for face in (p, q[::-1], *((p[i], q[i], q[(i + 1) % 4], p[(i + 1) % 4]) for i in range(4))):
+        bm.faces.new(face)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    h.parts.append(kit.from_bmesh("rib", bm, h.mat("cover")))
 
 
 def ridge(h, x0, x1, y, z, radius, ends):
@@ -331,11 +402,10 @@ def roof(h):
         h.profile("board", edge, x0, x1, 0.015)
         x0, x1 = sorted((s * h.upper, s * (half + 0.01)))
         ridge(h, x0, x1, RIDGE, TOP + 0.17, 0.13, ((s * (half + 0.01), s),))
-        if h.width == 5:  # and the second row of caps, across the end's front and back
-            for t in (-1, 1):
-                down = 0.52
-                y, z = RIDGE + t * (down * math.cos(PITCH)), TOP - down * math.sin(PITCH)
-                ridge(h, x0, x1, y, z + 0.2, 0.12, ((s * (half + 0.01), s),))
+        if h.width == 5:  # and a second pipe before it
+            down = 0.52
+            y, z = RIDGE - down * math.cos(PITCH), TOP - down * math.sin(PITCH)
+            ridge(h, x0, x1, y, z + 0.2, 0.12, ((s * (half + 0.01), s),))
     # the smaller roof on the ridge, over a slot with a pale sill
     top, w = TOP + LIFT, h.upper
     wall = REACH - 0.16

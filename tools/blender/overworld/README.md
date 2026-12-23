@@ -110,8 +110,8 @@ columns of shingles per slope.
   recognisable with a rounded lip and a few clear seams.
 - **Openings.** Align the doorway with the map's entrance tile. For a small house,
   start with a door roughly one tile wide and two high. Compare sill heights,
-  window proportions and frame widths with neighbouring houses. Keep doors and
-  windows nearly flush with the wall.
+  window proportions and frame widths with neighbouring houses. Set doors and
+  windows back into the wall, about 0.1 tile (`kit.carve`, `kit.cut`).
 - **Palette.** Reuse warm wall and wood tones, cool blue glass and muted slate
   trim. Reserve stronger colours for roofs, doors and signs. Preserve the red
   Center and blue Mart roofs so players can identify them at a glance.
@@ -253,9 +253,9 @@ another, so only the chimney carries the UVs its cement texture needs.
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
 | olive_stone | 136 across two meshes | 1 | none, one plain colour |
 | crater | 751 | 1 | a palette of plain colours |
-| mossdeep_house | 6,724 | 4 | a palette of plain colours |
-| mossdeep_house_wide | 9,476 | 4 | a palette of plain colours |
-| space_center | 14,852 | 4 | two palettes of plain colours |
+| mossdeep_house | 7,180 | 4 | a palette of plain colours |
+| mossdeep_house_wide | 7,072 | 4 | a palette of plain colours |
+| space_center | 14,754 | 4 | two palettes of plain colours |
 | mossdeep_tree | 1,469 | 1 | a palette of plain colours |
 | mossdeep_tree_big | 2,310 | 1 | a palette of plain colours |
 | white_rock | 44 | 1 | none, one plain colour |
@@ -358,14 +358,17 @@ The dug fields, the paths and the soil the crater lies in are ground classes, no
 
 The two houses are one script. Their roof is red pans under grey cover tiles, and those are two materials,
 not light on one: past the ridge, where the sun is stronger, the drawing has the grey turn white and the
-red turn orange. The covers are a third of their spacing, so that the roof reads as red, and run into a
-deep red board along the eaves. The smaller roof on the ridge is the same tiles again.
+red turn orange. The covers run into a deep red board along the eaves. The small house's are round, since
+the drawing shades them. The wide one's are flat ribs, like a corrugated sheet's (`rib`), and it has two
+round pipes across each end of the lower roof. The corners are grey stones with a little moss. The smaller roof on the ridge is the same tiles again.
 
 The Space Center's drawing gives the front five of its eight rows. At the height that asks for, the
 building is three and a half tiles deep from the game's camera, so the rest of its block is the launch
 pad: the rocket and its three towers stand on the ground behind the building and show over its roof, as
 drawn. People walk along the north side of the pad. All glass on the front has the drawing's slanting
-streaks (`glints`), thin faces just before the pane.
+streaks (`glints`), thin faces just before the pane. The upright slabs between the windows have one flat
+facet at the top and one at the foot, and what is on the wall below them is flat rectangles that hardly
+stand out. The rocket's towers are one red: the orange in the drawing is light.
 
 The trees are domes of plump round lobes in tiers (`tier` in `mossdeep_nature.py`), four on the small one
 and six on the big one. The leaves are one colour, and each lobe has a dark lower lip, which draws the

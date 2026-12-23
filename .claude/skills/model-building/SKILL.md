@@ -26,6 +26,12 @@ For rooms and furniture use [model-location](../model-location/SKILL.md).
 - Adapt the closest script in `tools/blender/overworld/` using the shared Blender
   kit. Match the mapped origin and tile scale. Check the silhouette, door and
   windows against the player before adding trim or shingles.
+- **Set every window and door back into the wall**, about 0.1 tile, frame included: never flush, and
+  never stuck on the front. Cut the opening with `kit.carve(wall, hole)` (any outline) or `kit.cut`
+  (a box) and put the glass or the door at the back of it. Only a sill may stand out.
+- Read the sprite's colours before modelling a part. A change of colour across one object is usually
+  light on its shape: give the part one colour and model the facet instead. A part drawn with a pale
+  and a dark side is round, one drawn in a single tone is flat.
 - Apply the guide's bevels and palette. Start with solid materials and let the
   renderer shade overhangs. Check the [overworld budget](../../../tools/blender/overworld/README.md#budget)
   and record triangles, surfaces and texture sizes for the exported GLB.
@@ -65,7 +71,7 @@ client or bridge code is needed for a new building. The rules are in
    call `leaf = kit.door_leaf(parts, "swing_right", hinge)`. The motion is `swing_`, `slide_`
    or `narrow_` with `right` or `left`, as seen from the front. `hinge` is the foot of the edge
    it turns about. Two sliding panes are two leaves.
-4. **Set it back.** The leaf is flush with the wall or slightly behind its face, never in front.
+4. **Set it back.** The leaf stands about 0.1 tile behind the wall's face, never flush or in front.
 5. **Export both**: `kit.export([building, leaf], NAME, OUT, BLEND)`. Joining the leaf into the
    building stops it from opening.
    Set `meshes/generate_lods=false` in its `.glb.import`, or ground shadows can vanish from far away.

@@ -792,8 +792,13 @@ DOOR_INSIDE = "#343a54"  # the dark behind an open door
 def cut(ob, lo, hi, mat):
     """Cut a box out of a closed solid: a doorway to walk into. The hole's walls, floor and
     ceiling get `mat`."""
+    return carve(ob, box_minmax("hole", lo, hi, mat))
+
+
+def carve(ob, hole):
+    """Take the closed solid `hole` out of the closed solid `ob`, such as a window's opening out of a
+    wall. What it leaves gets the hole's material, and the hole itself is used up."""
     bpy.context.view_layer.update()
-    hole = box_minmax("hole", lo, hi, mat)
     md = ob.modifiers.new("Cut", "BOOLEAN")
     md.operation, md.object, md.solver, md.material_mode = "DIFFERENCE", hole, "EXACT", "TRANSFER"
     me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
