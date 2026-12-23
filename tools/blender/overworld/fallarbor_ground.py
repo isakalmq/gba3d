@@ -8,7 +8,7 @@ writes all three to godot/assets/overworld, or only --variant's. Read off the Fa
 
   sprout       four round leaves in a cross, half a tile across: in the tile's north-east quarter
                (`ne`, 0x29f), its south-west one (`sw`, 0x2a7) or in both (`both`, 0x29b)
-  olive_stone  `stone` a broken boulder with smaller blocks at its foot, a tile across (0x219, 0x223),
+  olive_stone  `stone` a split boulder with smaller rocks at its foot, a tile across (0x219, 0x223),
                `pair` a smaller one with two more before it (0x21a)
   crater       where something fell, 3x3 tiles (0x325-0x337): a low ring thrown up round a hollow,
                with scorched streaks away from it. The dug soil round it is a ground class.
@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import kit  # noqa: E402
 
 SPROUT = {"leaf": "#97bd5a", "tip": "#ccf79c", "heart": "#5f7430"}
-STONE = {"stone": "#94946e", "top": "#bcbc96", "edge": "#b6b690"}
+STONE = {"stone": "#a19e79", "top": "#cbcba4", "foot": "#7d7b58"}
 CRATER = {"rim": "#bf968e", "slope": "#966b69", "floor": "#a07674", "scorch": "#684857", "pebble": "#c9a69d"}
 
 
@@ -95,84 +95,65 @@ def sprouts():
 
 
 # -- rocks -------------------------------------------------------------------------------------
-# the planes a block is cut by: the way each faces (east, north, up) and how far out it is, as a
-# share of the block's half width. A broad top, a steep front and slanting shoulders, as drawn.
-CUTS = (
-    ((0.05, -0.14, 1.0), 0.98),
-    ((0.03, -1.0, 0.24), 0.92),
-    ((-0.72, -0.72, 0.22), 0.98),
-    ((0.74, -0.62, 0.20), 0.97),
-    ((-1.0, 0.16, 0.16), 0.98),
-    ((1.0, 0.10, 0.14), 0.98),
-    ((-0.62, 0.78, 0.36), 0.96),
-    ((0.60, 0.80, 0.34), 0.96),
-    ((0.0, 1.0, 0.40), 0.94),
-    ((-0.66, -0.22, 0.86), 1.02),
-    ((0.62, -0.36, 0.84), 1.03),
-    ((-0.10, 0.72, 0.80), 1.02),
-    ((0.12, -0.76, 0.78), 1.04),
-)
+# A piece's lumps, chiselled like the grey rock in the sea (sea_rock.py) and lit the same way: each
+# (middle, half its size each way, its cuts, seed, lean, turn). What sets these apart is the split
+# boulder: a slab with a broad sloping top (`SLOPE`), and a taller one that leans away behind it.
+SLOPE = ((0.12, -0.40, 1.0), 0.66), ((-0.62, -0.80, 0.30), 0.74), ((0.55, -0.86, 0.22), 0.76)
+PEAK = ((0.30, -0.30, 1.0), 0.78), ((-0.75, -0.45, 0.62), 0.74), ((0.85, -0.10, 0.50), 0.76)
 
 
-def block(palette, at, half, height, turn, seed):
-    """A block of stone cut by planes, its edges worn to pale narrow faces. `half` is its half
-    width, `height` how high it stands beside that, `turn` how it is turned."""
-    rng = random.Random(seed)
-    bm = bmesh.new()
-    bmesh.ops.create_cube(bm, size=4)
-    spin = Matrix.Rotation(turn, 3, "Z")
-    for way, out in (*CUTS, ((0, 0, -1), 0.06)):
-        way = Vector(way)
-        if way.z > -1:
-            way = spin @ (way + Vector([rng.uniform(-0.09, 0.09) for _ in range(3)]))
-            out *= rng.uniform(0.94, 1.05)
-        way.normalize()
-        geom = [*bm.verts, *bm.edges, *bm.faces]
-        cut = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=way * out, plane_no=way, clear_outer=True)["geom_cut"]
-        edges = [e for e in cut if isinstance(e, bmesh.types.BMEdge)]
-        if edges:
-            bmesh.ops.contextual_create(bm, geom=edges)
-    bmesh.ops.dissolve_degenerate(bm, edges=bm.edges, dist=0.03)
-    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-    worn = bmesh.ops.bevel(
-        bm, geom=[*bm.edges, *bm.verts], offset=0.042, offset_type="OFFSET", segments=1, affect="EDGES", profile=0.5
-    )["faces"]
-    worn = {f for f in worn if f.is_valid}
-    bm.faces.index_update()
-    pale = {f.index for f in worn}
-    bmesh.ops.scale(bm, verts=bm.verts, vec=(half, half, height))
-    bmesh.ops.translate(bm, verts=bm.verts, vec=(*at, 0))
-    ob = kit.from_bmesh("block", bm, palette["stone"])
-    for face in ob.data.polygons:
-        colour = "edge" if face.index in pale else "top" if face.normal.z > 0.8 else "stone"
-        u = (palette.keys.index(colour) + 0.5) / len(palette.keys)
-        for k in face.loop_indices:
-            ob.data.uv_layers.active.data[k].uv = (u, 0.5)
-    return ob
+def cuts(shape, seed):
+    """`shape`'s cuts, and smaller ones all round."""
+    return [*shape, *kit.chisel(11, top=(*shape[0][0], shape[0][1]), seed=seed, lo=0.68, hi=0.84)]
 
 
-ROCKS = {  # each block: its place, half width, height, turn and seed
+def chip(count, east, north, seed):
+    """The cuts of a small rock whose top slopes to the `east` and `north`."""
+    return kit.chisel(count, top=(east, north, 1.0, 0.74), seed=seed)
+
+
+ROCKS = {
     "stone": (
-        ((0.03, 0.07), 0.36, 0.50, 0.0, 4),
-        ((-0.23, -0.10), 0.21, 0.27, 0.5, 11),
-        ((0.27, -0.14), 0.15, 0.16, -0.4, 6),
-        ((0.06, -0.30), 0.07, 0.07, 0.9, 3),
+        ((0.08, -0.03, 0.0), (0.36, 0.30, 0.50), cuts(SLOPE, 3), 3, 4, (0.03, 0.05), 0.0),
+        ((-0.12, 0.13, 0.0), (0.35, 0.25, 0.64), cuts(PEAK, 5), 3, 2, (-0.04, 0.03), 0.15),
+        ((0.33, 0.13, -0.02), (0.14, 0.15, 0.27), chip(8, 0.4, -0.3, 6), 2, 7, (0, 0), 0.4),
+        ((-0.28, -0.17, -0.02), (0.15, 0.13, 0.18), chip(7, -0.2, -0.3, 9), 2, 3, (0, 0), 1.1),
     ),
     "pair": (
-        ((0.05, 0.14), 0.29, 0.38, 0.2, 9),
-        ((-0.22, -0.23), 0.18, 0.21, 0.6, 5),
-        ((0.27, -0.24), 0.11, 0.12, -0.3, 7),
+        ((0.11, 0.11, 0.0), (0.27, 0.23, 0.37), cuts(SLOPE, 8), 3, 9, (0.03, 0.05), 0.2),
+        ((-0.04, 0.22, 0.0), (0.25, 0.18, 0.47), cuts(PEAK, 4), 3, 6, (-0.04, 0.03), 0.2),
+        ((-0.22, -0.20, -0.02), (0.19, 0.18, 0.24), chip(8, -0.2, -0.3, 5), 2, 5, (0, 0), 0.6),
+        ((0.27, -0.23, -0.02), (0.13, 0.13, 0.16), chip(7, 0.2, -0.2, 8), 2, 6, (0, 0), 0.2),
     ),
 }
 
 
+def rock(palette, lumps):
+    bm = bmesh.new()
+    for middle, half, planes, fine, seed, lean, turn in lumps:
+        kit.lump(bm, middle, half, planes, fine, seed, lean, turn=turn)
+    geom = [*bm.verts, *bm.edges, *bm.faces]
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, -0.04), plane_no=(0, 0, 1), clear_inner=True)
+    bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+    ob = kit.from_bmesh("rock", bm, palette["stone"])
+    verts, uv = ob.data.vertices, ob.data.uv_layers.active.data
+    for face in ob.data.polygons:
+        # the faces that look up are pale, and the foot is dull where the soil stains it
+        high = max(verts[i].co.z for i in face.vertices)
+        colour = "top" if face.normal.z > 0.62 else "foot" if high < 0.15 else "stone"
+        for k in face.loop_indices:
+            uv[k].uv = ((palette.keys.index(colour) + 0.5) / len(palette.keys), 0.5)
+    kit.smooth(ob, 26)
+    return ob
+
+
 def stones():
     kit.reset()
-    palette = kit.Palette("olive_stone", STONE, rough=0.85)
+    palette = kit.Palette("olive_stone", STONE, rough=0.8)
     pieces = []
-    for name, blocks in ROCKS.items():
-        piece = kit.join([block(palette, *spec) for spec in blocks], name)
-        kit.apply_transforms(piece)
+    for name, lumps in ROCKS.items():
+        piece = rock(palette, lumps)
+        piece.name = piece.data.name = name
         pieces.append(piece)
     return pieces
 

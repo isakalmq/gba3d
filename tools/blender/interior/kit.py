@@ -25,6 +25,7 @@
 #   - Materials are single-sided (backface culling) and meshes closed, like the house.
 import math
 import os
+import random
 import re
 import sys
 import tempfile
@@ -32,7 +33,7 @@ import tempfile
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
@@ -472,6 +473,53 @@ def extrude(name, outline, depth, plane="XZ", loc=(0, 0, 0), mat=None, bevel=0.0
     if bevel:
         add_bevel(ob, bevel, segments)
     return ob
+
+
+def lump(bm, centre, radii, cuts, subdivisions, seed, lean=(0.0, 0.0), bumps=0.025, turn=None):
+    """A chiselled lump: an icosphere pressed flat by `cuts` planes (each (normal, distance)
+    in the unit sphere's space), stretched to `radii`, leaned and roughened a little. The rocks' own style: several
+    leaning on each other, with a paler material on the faces that look up."""
+    r = random.Random(seed)
+    sub = bmesh.new()
+    bmesh.ops.create_icosphere(sub, subdivisions=subdivisions, radius=1.0)
+    planes = [(Vector(n).normalized(), d) for n, d in cuts]
+    for v in sub.verts:
+        p = v.co.copy()
+        for _ in range(3):  # a corner between two cuts settles in a few rounds
+            for n, d in planes:
+                k = p.dot(n) - d
+                if k > 0:
+                    p -= n * k
+        n = noise.noise(p * 2.3 + Vector((seed, 0, 0)))
+        p *= 1 + bumps * n
+        q = Vector((p.x * radii[0], p.y * radii[1], p.z * radii[2]))
+        q.x += lean[0] * max(q.z, 0)
+        q.y += lean[1] * max(q.z, 0)
+        v.co = q + Vector(centre)
+    # turned (at random without a `turn`) so its facets don't line up with the other lumps'
+    bmesh.ops.rotate(
+        sub,
+        verts=sub.verts,
+        cent=Vector(centre),
+        matrix=Matrix.Rotation(r.uniform(0, math.tau) if turn is None else turn, 3, "Z"),
+    )
+    me = bpy.data.meshes.new("lump")
+    sub.to_mesh(me)
+    sub.free()
+    bm.from_mesh(me)
+    bpy.data.meshes.remove(me)
+
+
+def chisel(n, top=(0.08, -0.05, 1.0, 0.74), seed=0, lo=0.72, hi=0.88):
+    """n plane cuts round the sides (mostly above the waterline) and one across the top."""
+    r = random.Random(seed)
+    cuts = [(top[:3], top[3])]
+    for i in range(n):
+        a = math.tau * (i + r.uniform(-0.3, 0.3)) / n
+        z = r.uniform(-0.2, 0.75)
+        s = math.sqrt(1 - z * z)
+        cuts.append(((s * math.cos(a), s * math.sin(a), z), r.uniform(lo, hi)))
+    return cuts
 
 
 def tube(name, points, radius, mat=None, segments=12, closed=False, loc=(0, 0, 0)):
