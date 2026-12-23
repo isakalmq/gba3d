@@ -1,31 +1,30 @@
 {
   "map": "MAUVILLE_CITY_HOUSE1",
   "source": "tools/blender/interior/rooms/house2.json",
-  "floor_shade": {
-    "image": "OLDALE_TOWN_HOUSE2_floor.png",
-    "rect": [
-      0.0,
-      1.1,
-      11.0,
-      8.0
-    ],
-    "height": 0.004
+  "light": {
+    "image": "OLDALE_TOWN_HOUSE2_light.webp",
+    "range": 2.5,
+    "sun": [
+      0.4193,
+      -0.8985,
+      -0.1298
+    ]
   },
   "pieces": [
-    {"name": "house2_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
-    {"name": "display_cabinet", "position": [0.98, 0.0, 1.38], "yaw": 0},
-    {"name": "tv_tall", "position": [2.5, 0.0, 1.504], "yaw": 0},
-    {"name": "window_curtains", "position": [5.5, 0.0, 1.1], "yaw": 0},
-    {"name": "chest_of_drawers_low", "position": [7.5, 0.0, 1.38], "yaw": 0},
-    {"name": "kitchen_counter", "position": [9.0, 0.0, 1.44], "yaw": 0},
-    {"name": "fridge", "position": [10.5, 0.0, 1.46], "yaw": 0},
-    {"name": "dining_table_bare", "position": [6.0, 0.0, 5.0], "yaw": 0},
-    {"name": "dining_chair_red", "position": [4.5, 0.0, 4.5], "yaw": -90, "scale": 1.2},
-    {"name": "dining_chair_red", "position": [4.5, 0.0, 5.5], "yaw": -90, "scale": 1.2},
-    {"name": "dining_chair_red", "position": [7.5, 0.0, 4.5], "yaw": 90, "scale": 1.2},
-    {"name": "dining_chair_red", "position": [7.5, 0.0, 5.5], "yaw": 90, "scale": 1.2},
-    {"name": "potted_tree", "position": [0.5, 0.0, 7.5], "yaw": 0, "scale": 0.95},
-    {"name": "potted_tree", "position": [10.5, 0.0, 7.5], "yaw": 0, "scale": 0.95},
-    {"name": "door_mat", "position": [4.0, 0.0, 7.5], "yaw": 0}
+    {"name": "house2_shell", "position": [0.0, 0.0, 0.0], "yaw": 0, "light": {"walls": [0.003125, 0.606909, 0.724094, 0.391402], "floor": [0.003125, 0.296708, 0.56984, 0.308022]}},
+    {"name": "display_cabinet", "position": [0.98, 0.0, 1.38], "yaw": 0, "light": {"display_cabinet": [0.576562, 0.431479, 0.320513, 0.173251]}},
+    {"name": "tv_tall", "position": [2.5, 0.0, 1.504], "yaw": 0, "light": {"tv_tall": [0.003125, 0.082054, 0.200543, 0.108402]}},
+    {"name": "window_curtains", "position": [5.5, 0.0, 1.1], "yaw": 0, "light": {"window_curtains": [0.321094, 0.098305, 0.170479, 0.092151]}},
+    {"name": "chest_of_drawers_low", "position": [7.5, 0.0, 1.38], "yaw": 0, "light": {"chest_of_drawers_low": [0.476562, 0.105601, 0.156982, 0.084855]}},
+    {"name": "kitchen_counter", "position": [9.0, 0.0, 1.44], "yaw": 0, "light": {"kitchen_counter": [0.003125, 0.192246, 0.277158, 0.149815]}},
+    {"name": "fridge", "position": [10.5, 0.0, 1.46], "yaw": 0, "light": {"fridge": [0.803906, 0.226148, 0.214439, 0.115913]}},
+    {"name": "dining_table_bare", "position": [6.0, 0.0, 5.0], "yaw": 0, "light": {"dining_table_bare": [0.184375, 0.089272, 0.187191, 0.101184]}},
+    {"name": "dining_chair_red", "position": [4.5, 0.0, 4.5], "yaw": -90, "scale": 1.2, "light": {"desk_chair": [0.602344, 0.110427, 0.148055, 0.08003]}},
+    {"name": "dining_chair_red", "position": [4.5, 0.0, 5.5], "yaw": -90, "scale": 1.2, "light": {"desk_chair": [0.746094, 0.110427, 0.148055, 0.08003]}},
+    {"name": "dining_chair_red", "position": [7.5, 0.0, 4.5], "yaw": 90, "scale": 1.2, "light": {"desk_chair": [0.003125, 0.000207, 0.148055, 0.08003]}},
+    {"name": "dining_chair_red", "position": [7.5, 0.0, 5.5], "yaw": 90, "scale": 1.2, "light": {"desk_chair": [0.146875, 0.000207, 0.148055, 0.08003]}},
+    {"name": "potted_tree", "position": [0.5, 0.0, 7.5], "yaw": 0, "scale": 0.95, "light": {"potted_tree": [0.247656, 0.193615, 0.274625, 0.148446]}},
+    {"name": "potted_tree", "position": [10.5, 0.0, 7.5], "yaw": 0, "scale": 0.95, "light": {"potted_tree": [0.525781, 0.193615, 0.274625, 0.148446]}},
+    {"name": "door_mat", "position": [4.0, 0.0, 7.5], "yaw": 0, "light": {"rug": [0.290625, 0.011903, 0.126416, 0.068333]}}
   ]
 }

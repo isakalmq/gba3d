@@ -148,7 +148,8 @@ little taller than the player.
 ### Floor shading
 
 The GBA draws shadows into its floor tiles: grey bands along the walls and under the
-furniture. Godot's Compatibility renderer has no ambient occlusion, so `room.py` bakes it:
+furniture. Godot's Compatibility renderer has no ambient occlusion, so `room.py` bakes it (for rooms that
+aren't sunlit, see below):
 ambient occlusion on the floor from everything placed (Cycles), softened and boosted so it
 reaches out about as far as the GBA's bands (about 0.85 of the floor's brightness by a
 wall, as on the GBA), with faint mottling and a few scuffs so the tile textures don't
@@ -160,25 +161,37 @@ tuning is at the top of the bake in `room.py` (`SHADE_*`).
 
 ### Sunlit rooms
 
-Brendan's ground floor has all its light baked, as a trial for the other rooms: the sun over the
-west wall, the patches it throws through the windows, the colour that bounces between the
-surfaces and the dark where they meet. A room file asks for it with `"sunlit": {}`, which takes
-optionally the way the sun shines (`"sun": [x, y, z]`), its strength (`"sun_energy"`) and the
-light from everywhere else (`"sky"`).
+Brendan's ground floor and the shared layouts (both Pokémon Center floors, the Mart, HOUSE1 and
+HOUSE2) have all their light baked instead: the sun over the west wall, the patches it throws
+through the windows, the colour that bounces between the surfaces and the dark where they meet.
+A room file asks for it with `"sunlit": {}`. The settings, all optional:
 
-- **Pieces** come from `sunlit.py`: one warm palette (honey oak, cream, silver), painted grain,
-  chunky shapes with rounded edges, and `sunlit.export`, which adds a second UV layer with a
-  place for every face. Colours are what a surface shows in full light. A piece that rooms place
-  turned needs `turns=True`, or its back stays unlit.
+| Setting | What it is | Default |
+|---|---|---|
+| `sun` | the way the sun shines, `[x, y, z]` | `[0.42, 0.13, -0.9]` |
+| `sun_energy` | its strength | 1.9 |
+| `sky` | the light from everywhere else | 0.42 |
+| `warmth` | how golden both are: 0 is white (the shops are cooler), 2 golden | 1 |
+| `windows` | the strength of the windows' light; less where curtains hang in it | 1 |
+
+- **Pieces** are any whose script ends in `sunlit.export` instead of `kit.export`. It adds a
+  second UV layer with a place for every face, moves faces of two parts that share a plane
+  0.002 apart (each would keep the light off the other and come out black) and turns leaves and
+  curtains towards the camera. Colours are what a surface shows in full light. A piece that
+  rooms place turned needs `turns=True`, or its back stays unlit; materials whose light doesn't
+  matter (the black behind the walls) can be named in `unlit` to save room.
+- **The palette** in `sunlit.py` (honey oak, cream, silver, painted grain) is the look of
+  Brendan's ground floor. Other rooms keep the sprites' colours.
 - **The bake** (`bake_light` in `room.py`, part of `--game`) puts every placement into one image,
   `godot/assets/interior/rooms/<game_map>_light.webp`, 64 texels a tile, and writes each
   placement's rectangle into the game room file. The windows' light comes from the pieces named
-  `window*`. It takes about two minutes on four cores; `--light-samples 16` makes a draft.
-- **The game** multiplies the paint by that light (`godot/assets/lighting/baked.gdshader`) and
+  `window*`. It takes two to four minutes on four cores; `--light-samples 16` makes a draft.
+- **The game** multiplies the paint by that light (`godot/assets/lighting/baked.gdshaderinc`) and
   adds the people's shadows, which fall the way the baked ones do. Nothing is lit twice, so
   what the bake shows is what the player sees.
 - Bake again whenever a piece, a place or a light changes. The light image's `.import` is
-  committed: it keeps the image at its full size.
+  committed: it keeps the image at its full size. For a new room, copy the `[params]` of another
+  room's, or Godot shrinks the image to 256 px.
 
 To put a room in the game, write its placements for Godot, then import:
 

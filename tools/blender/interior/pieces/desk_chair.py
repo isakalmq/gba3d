@@ -28,6 +28,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 kit.reset()
 
@@ -216,4 +217,4 @@ deform(bp, back_shape)
 parts.append(bp)
 
 chair = kit.join(parts, "desk_chair")
-kit.export([chair], NAME)
+sunlit.export([chair], NAME, turns=True)

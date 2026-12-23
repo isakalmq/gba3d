@@ -17,6 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 NAME, V = kit.variant(
     {
@@ -40,4 +41,4 @@ kit.smooth(body, angle=50)
 base = kit.extrude("plinth", kit.rounded_rect(S - 0.12, S - 0.12, 0.12, segments=4), 0.07, plane="XY", mat=plinth)
 btn = kit.cylinder("button", 0.045, 0.03, (0, 0, H + 0.005), button, segments=12)
 ob = kit.join([body, base, btn], NAME)
-kit.export([ob], NAME, OUT, BLEND)
+sunlit.export([ob], NAME, OUT, BLEND)

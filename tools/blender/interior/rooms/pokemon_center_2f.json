@@ -28,6 +28,7 @@
     7,
     6
   ],
+  "sunlit": {"warmth": 0.8},
   "notes": "LAYOUT_POKEMON_CENTER_2F, the Cable Club, shared by every Pokémon Center (also_maps from the decomp's map.json files). Rows 0-1 are the back wall seen face-on (Y = -1.5), with the doors to the Union Room and Trade Center at columns 5 and 9. The desks run along row 3; the attendants stand behind them in row 2.",
   "pieces": [
     {

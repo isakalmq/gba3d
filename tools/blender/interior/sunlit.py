@@ -1,6 +1,6 @@
-# The sunlit look: rooms whose light is baked (room.py, "sunlit" in the room file) and whose
-# pieces share one warm palette: honey oak, cream walls, silver metal. Its pieces are ordinary
-# interior pieces (README.md) that also carry UVs for the light map.
+# For rooms whose light is baked (room.py, "sunlit" in the room file): export(), which gives a
+# piece the UVs of the light map, and the palette of Brendan's ground floor, whose own pieces
+# share one warm look: honey oak, cream walls, silver metal.
 #
 # A colour here is what the surface shows in full light: the game multiplies it by the baked
 # light and nothing else (assets/lighting/baked.gdshader).
@@ -89,13 +89,15 @@ def fade(name, colour, to_black=(0.0, 1.0)):
     return kit.material(name, tex=save_image(grain() * np.array(kit.rgb(colour)) * k, name), rough=0.9)
 
 
-def export(objs, name, out, blend, flat=(), turns=False):
+def export(objs, name, out=None, blend=None, flat=(), turns=False, unlit=()):
     """kit.export with the light map's UVs on every object. `flat` names the objects laid out
-    from above (floors); `turns` is for a piece that rooms place turned (kit.light_uv)."""
+    from above (floors); `turns` is for a piece that rooms place turned, and `unlit` names
+    materials whose light doesn't matter (kit.light_uv)."""
     done = []
     for o in objs:
         ob = kit.join([o], o.name)  # applies the modifiers
         kit.apply_transforms(ob)
-        kit.light_uv(ob, flat=ob.name in flat, turns=turns)
+        kit.ready_for_light(ob)
+        kit.light_uv(ob, flat=ob.name in flat, turns=turns, unlit=unlit)
         done.append(ob)
     return kit.export(done, name, out, blend)

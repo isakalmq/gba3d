@@ -18,6 +18,7 @@ from mathutils import Matrix
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -72,4 +73,4 @@ for k in range(3):
         kit.apply_transforms(g)
         parts.append(g)
 ob = kit.join(parts, "drinks_fridge")
-kit.export([ob], "drinks_fridge", OUT, BLEND)
+sunlit.export([ob], "drinks_fridge", OUT, BLEND)

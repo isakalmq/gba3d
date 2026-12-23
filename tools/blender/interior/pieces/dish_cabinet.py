@@ -25,6 +25,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 NAME, V = kit.variant(
     {
@@ -195,4 +196,4 @@ if LEG_H < 0.1:
     # standing on the floor: a plinth under the drawers instead of the open shelf
     wood(kit.box_minmax("plinth", (-W / 2 + 0.04, F + 0.02, 0.0), (W / 2 - 0.04, D / 2 - 0.03, LEG_H), wood_m))
 cabinet = kit.join(parts, NAME)
-kit.export([cabinet], NAME, OUT, BLEND)
+sunlit.export([cabinet], NAME, OUT, BLEND)

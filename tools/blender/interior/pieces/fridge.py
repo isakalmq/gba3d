@@ -27,7 +27,7 @@ NAME, V = kit.variant(
     {
         "fridge": dict(body="#c2c2b2", door="#bdbdad", top="#f4f4ee", handle="#52526b", metal=0.4, bevel=0.016),
         "fridge_silver": dict(
-            body=sunlit.SILVER, door=sunlit.SILVER, top="#d5d5dc", handle="#dcdde4", metal=0.3, bevel=0.035, sunlit=True
+            body=sunlit.SILVER, door=sunlit.SILVER, top="#d5d5dc", handle="#dcdde4", metal=0.3, bevel=0.035
         ),
     }
 )
@@ -102,4 +102,4 @@ for name, z0, z1 in (("h_freezer", SPLIT + 0.08, SPLIT + 0.36), ("h_fridge", SPL
     )
 
 fridge = kit.join(parts, NAME)
-(sunlit if V.get("sunlit") else kit).export([fridge], NAME, OUT, BLEND)
+sunlit.export([fridge], NAME, OUT, BLEND)

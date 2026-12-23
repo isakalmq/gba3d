@@ -16,6 +16,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -49,4 +50,4 @@ for i in range(3):
             )
         )
 ob = kit.join(parts, "first_aid_cabinet")
-kit.export([ob], "first_aid_cabinet", OUT, BLEND)
+sunlit.export([ob], "first_aid_cabinet", OUT, BLEND)
