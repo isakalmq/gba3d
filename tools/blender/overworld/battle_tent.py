@@ -10,11 +10,12 @@ writes godot/assets/overworld/battle_tent.glb. What the sprite shows (5x5 tiles;
               on a grey eight-sided plinth, and a wide blue top with a flat white cap
   the canopy  orange beams that lie on the white of the dome, all of one colour: the sprite's
               other shades are light and shadow. They are two revolves round the hall's axis. The
-              first is the side view of a pillar, a thick foot, a step, and one thickness from
-              there to the top, measured square to the dome, and is cut into eight pillars with flat sides; the two in front
-              end on the porch. The second is a D lying on its back, which runs round the blue top
-              and joins the pillars in pairs, left, right and behind. A pillar runs
-              into the D's curve without a bend and follows it over the top to the blue
+              first is the side view of a pillar, cut into eight with flat sides; the two in
+              front end on the porch. A pillar has one thickness over the dome, measured square
+              to it, and from the shoulder down it widens to a thick foot. The second is a D
+              lying on its back, which runs round the blue top and joins the pillars in pairs,
+              left, right and behind. A pillar runs into the D's curve without a bend and
+              follows it over the top to the blue
   the porch   a grey slab with a white edge on two red pillars, striped white, whose inner
               sides slant in to the doors, and the tents' crest in front of the slab
 
@@ -126,22 +127,24 @@ def hall(inside):
 
 
 # -- the canopy ----------------------------------------------------------------------------
-THICK = 0.37  # how far a pillar stands out from the dome above its step, square to the dome
+THICK = 0.37  # how far a pillar stands out from the dome, square to it, from the height WIDEN up
+WIDEN = 2.05  # below this height of the dome a pillar gets thicker, ever faster, down to its foot
 # The D that joins two pillars: the radius of its side by the blue top, half its width, its height
 RING_INNER, RING_HALF, RING_HEIGHT = 1.02, 0.3, 0.4
-FOOT = [(2.6, 0), (2.6, 1.2)]  # the side view of a pillar's foot, (radius, height)
-STEP_END = 1.6  # the height of the dome where the step has come in to THICK
+FOOT = (2.6, 1.0)  # the radius of a pillar's upright foot, and its height
 HALF = 0.25  # half a pillar's width
 FRONT_PILLAR = 21  # degrees to either side of the door
 PAIRS = ((62, 114), (150, 210), (246, 298))  # the pillars that are joined, in degrees from the front
 
 
 def above(z):
-    """The point THICK out from the dome where the dome is z high, (radius, height), and the
-    direction out."""
+    """The point on a pillar's outer line square out from the dome where the dome is z high,
+    (radius, height), and the direction out."""
     dr = (radius_at(z + 0.001) - radius_at(z - 0.001)) / 0.002
     out = np.array([1, -dr]) / math.hypot(1, dr)
-    return np.array([radius_at(z), z]) + THICK * out, out
+    more = FOOT[0] - RADIUS - THICK  # how much thicker the foot is
+    thick = THICK + more * (max(0, WIDEN - z) / (WIDEN - FOOT[1])) ** 2
+    return np.array([radius_at(z), z]) + thick * out, out
 
 
 def touch(z):
@@ -169,14 +172,11 @@ def ring(first, last, n):
 
 
 def side_view():
-    """A pillar from the ground up: the foot, the step, one thickness over the dome, and the D."""
+    """A pillar from the ground up: the foot, the part that narrows, one thickness over the dome,
+    and the D."""
     end = fit()
-    over = [above(z)[0] for z in np.linspace(STEP_END, end, 18)]
-    # the step bends one way only and arrives along the dome, so it leaves no dent above it
-    foot, out = np.array(FOOT[1]), above(STEP_END)[1]
-    middle = over[0] - 0.2 * np.array([-out[1], out[0]])
-    step = [lerp(lerp(foot, middle, t), lerp(middle, over[0], t), t) for t in np.linspace(0, 1, 9)]
-    return [FOOT[0], *step, *over[1:], *ring(touch(end)[1], math.pi, 10)[1:]]
+    over = [above(z)[0] for z in np.linspace(FOOT[1], end, 26)]
+    return [(FOOT[0], 0), *over, *ring(touch(end)[1], math.pi, 10)[1:]]
 
 
 def solid(rows):
