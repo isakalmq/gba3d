@@ -51,8 +51,24 @@ struct ObjectModel {
     float low_clearance = 0;
     bool random_turn = false;             // turned at random (round things); else facing south
     bool flat = false;                    // lies on the ground (a puddle), with no foot to shade the ground round
+    float sways_from = 0;                 // where the game sways it (Sway): the height its still foot ends, in tiles
 
     std::pair<int, int> ground(int width, int height) const;
+};
+
+/// How the game's own frames sway a plant in the wind: the same few steps over and over. A gust
+/// passes over a field where neighbours are drawn with metatiles that run a step apart.
+struct Sway {
+    static constexpr size_t MaxSteps = 32;
+    /// Where its top stands in each step, in pixels from upright: to the east and down the screen.
+    std::vector<std::pair<float, float>> steps;
+    int frames = 0;           // how long a step lasts
+    /// The first metatile of each run of `variants`, every one a step later than the one before.
+    std::vector<int> runs;
+    int variants = 1;
+    /// How many steps later than the first of its run a metatile is; 0 outside the runs.
+    int later(int metatile) const;
+    bool operator==(const Sway&) const = default;
 };
 
 struct ObjectType {
@@ -69,6 +85,7 @@ struct ObjectType {
     /// stairs, whose tiles are the foot of the cliff they climb. 0 for most things.
     float stand_height = 0;
     std::optional<ObjectModel> model;   // none yet: a crate
+    std::optional<Sway> sway;           // none: it stands still
     /// We know what it is (false for "unknown": blocked metatiles nobody has named yet); the
     /// 3D view draws a known type without a model as a green crate, an unknown one white.
     bool identified = true;

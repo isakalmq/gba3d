@@ -11,6 +11,8 @@
 #include <godot_cpp/classes/plane_mesh.hpp>
 #include <godot_cpp/classes/shader_material.hpp>
 
+#include "objects.hpp"
+
 namespace gba3d {
 
 class WorldLighting {
@@ -22,6 +24,10 @@ public:
     void shade(godot::Node* node, bool character = false, bool person = false);
     godot::Ref<godot::Material> paint(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
                                       bool character = false, bool person = false);
+    /// The paint of a plant that sways in the wind as the game's frames of it do, above the
+    /// height `from` (paint_sway.gdshader). How many steps late a plant is, is its instance's custom data. Its materials are single-sided and painted.
+    godot::Ref<godot::Material> sway(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
+                                     const emerald::Sway& sway, float from);
 
     godot::MeshInstance3D* foot_shadow();
 
@@ -31,4 +37,4 @@ private:
     std::map<Surface, godot::Ref<godot::Material>> materials_;
 };
 
-}  // namespace gba3d
+} // namespace gba3d

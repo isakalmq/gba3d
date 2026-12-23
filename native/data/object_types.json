@@ -31,11 +31,11 @@
   },
   "flowers.tall.yellow": {
    "label": "Tall yellow and blue flowers",
-   "model": {"props": ["overworld/tall_flowers_yellow"], "scale_jitter": 0.1, "turn": "random"}
+   "model": {"props": ["overworld/tall_flowers_yellow"], "scale_jitter": 0.1, "turn": "random", "sways_from": 0.12}
   },
   "flowers.tall.pink": {
    "label": "Tall pink and white flowers",
-   "model": {"props": ["overworld/tall_flowers_pink"], "scale_jitter": 0.1, "turn": "random"}
+   "model": {"props": ["overworld/tall_flowers_pink"], "scale_jitter": 0.1, "turn": "random", "sways_from": 0.12}
   },
   "planter.roses": {
    "label": "Box of roses",

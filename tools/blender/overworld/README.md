@@ -200,7 +200,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | soil_bed | at most 898 per piece, 2,914 across nine meshes | 1 | a palette of plain colours |
 | verdanturf_house | 10,448 | 4 | a palette of plain colours |
 | verdanturf_house_wide | 12,620 | 4 | a palette of plain colours |
-| battle_tent | 10,140 | 3 | a palette of plain colours |
+| battle_tent | 13,840 | 4 | a palette of plain colours, and the shades of the canopy painted on a 512x512 px picture |
 | flower_box | 2,520 | 1 | a palette of plain colours |
 | flower_box_long | 4,312 | 1 | a palette of plain colours |
 | tall_flowers_yellow, _pink | 692 | 1 | a palette of plain colours |
@@ -263,6 +263,10 @@ from a ridge along its middle. Its water is ordinary geometry with three materia
 animates by name: `water_pool` (level water that something falls into), `water_flow` (streams in
 the air) and `water_dribble` (single drops running down stone). Any model can use them if it lays
 its UVs out as the shaders of those names in `godot/assets/terrain` expect. Blender previews show them still.
+
+Flowers sway in the game's view without anything in the model: the client leans what stands above
+`sways_from` in the steps of the game's own frames ([object mapping guide](../../../docs/objects.md)).
+Such a model stands upright, with single-sided materials.
 
 ## The ledge kit
 

@@ -417,6 +417,10 @@ light. Games without a height table default to daylight outside modelled rooms.
   palette gets the Blender kit's exposure and a soft rim after recolouring.
   Decals, emissive materials and unlit surfaces keep their imported materials.
   Surface overrides and copies of batched meshes keep the GLBs unchanged.
+- `paint_sway.gdshader` is the same paint for flowers. It leans them in the wind as the
+  game's frames do (`sways` in `objects_<game>.json`, [object mapping](objects.md)): by the
+  same distance, step by step with a soft ease between, each clump as many steps late as the
+  metatile the game draws there. Every clump leans the same way however it is turned.
 - `GroundShade` bakes the mapped footprints into a single-channel mask at six
   samples per tile edge on rebuild. It follows the terrain under trunks and
   buildings. The mask and coverage use local map coordinates, while the

@@ -128,6 +128,30 @@ TEST_CASE("long grass and grass under ash have models of their own") {
     for (const auto& b : p.batches) CHECK_FALSE(b.name.starts_with("overworld/tall_grass#tuft"));
 }
 
+TEST_CASE("each clump of tall flowers sways as late as the game's metatile of it") {
+    auto g = grid_of(4, 4);
+    for (const auto& [addr, name] : bpee().data.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_Mauville") g.secondary_tileset = addr;
+    }
+    auto at = [&](int x, int y) -> decltype(auto) {
+        return g.blocks[static_cast<size_t>(y + g.offset) * g.width + x + g.offset];
+    };
+    // Verdanturf's (7, 6), (4, 13) and (5, 14) (map.bin), and one of Route 117's pink ones
+    at(0, 1) = 0x211, at(1, 1) = 0x214, at(2, 1) = 0x215, at(3, 2) = 0x20b;
+    WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    const auto* yellow = p.batch("overworld/tall_flowers_yellow");
+    const auto* pink = p.batch("overworld/tall_flowers_pink");
+    REQUIRE(yellow);
+    REQUIRE(pink);
+    CHECK(yellow->sway);
+    CHECK(yellow->later == std::vector{1, 4, 5});
+    CHECK(pink->later == std::vector{3});
+    CHECK(pink->later_of(0) == 3);
+    for (const auto& b : p.batches)
+        if (&b != yellow && &b != pink) CHECK_FALSE(b.sway);
+}
+
 TEST_CASE("cave mouths replace only their own door and stand on the walkable warp tile") {
     // Route105 and Route115 map.json warp_events, and the entrance metatiles
     // from their layouts. A shop door can share the very same behaviour.

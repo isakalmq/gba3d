@@ -200,7 +200,7 @@ private:
     godot::Ref<godot::ShaderMaterial> ground_material_;
     godot::Ref<godot::ImageTexture> ground_texture_;
     /// MultiMesh props share a painted copy, with ground surfaces using the terrain shader.
-    godot::Ref<godot::Mesh> painted(const std::string& name, const godot::Ref<godot::Mesh>& mesh);
+    godot::Ref<godot::Mesh> painted(const WorldPlan::Batch& batch, const godot::Ref<godot::Mesh>& mesh);
     std::map<std::string, godot::Ref<godot::Mesh>> painted_[2]; // without / with terrain coverage
     std::string player_animation_;
     /// The marks' batches: in the ground, on the water.

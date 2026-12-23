@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -17,6 +18,7 @@
 #include "game.hpp"
 #include "ground_edges.hpp"
 #include "map_grid.hpp"
+#include "objects.hpp"
 #include "shoreline.hpp"
 #include "terrain.hpp"
 #include "terrain_plan.hpp"
@@ -78,6 +80,11 @@ struct WorldPlan {
     struct Batch {
         std::string name;
         std::vector<Xform> xf;
+        /// How the wind moves it (a flower), and the height up to which it stands still.
+        std::optional<emerald::Sway> sway = {};
+        float sways_from = 0;
+        std::vector<int> later = {};   // with sway: how many steps late each instance is (Sway::later)
+        int later_of(size_t i) const { return i < later.size() ? later[i] : 0; }
     };
     /// A whole scene under assets/ (a building), placed once.
     struct Scene {

@@ -651,7 +651,14 @@ WorldPlan plan_world(const MapGrid& grid, const Game& game, const std::string& m
                              Xform::place(px, deck->second.water, pz, yaw, 1.f));
                 }
             } else {
-                prop(o.piece.empty() ? m.props[pick] : m.props[pick] + "#" + o.piece, xf);
+                const std::string name = o.piece.empty() ? m.props[pick] : m.props[pick] + "#" + o.piece;
+                prop(name, xf);
+                if (type->sway) {
+                    auto& batch = plan.batches[index[name]];
+                    batch.sway = type->sway, batch.sways_from = m.sways_from;
+                    batch.later.resize(batch.xf.size());
+                    batch.later.back() = type->sway->later(grid.drawn_metatile_at(o.x, o.y));
+                }
             }
         } else {
             plan.scenes.push_back({m.scene, xf});

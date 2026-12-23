@@ -3,6 +3,7 @@
   "Which of Emerald's metatiles draw which object (types in object_types.json). See docs/objects.md.",
   "patterns: an object of several tiles, found where its whole block of metatiles is: rows top first, cells by space; a cell is hex metatile ids joined by | (one of them must be there), '?' first to make the cell optional (any metatile, but those ids are still parts of the object) or '.' for any metatile. Ids below 0x200 are the primary tileset's, the rest the secondary's: name the tilesets a pattern is for. mirrored: the model is drawn mirrored (May's house is Brendan's).",
   "tiles: tileset -> metatile id -> type, for objects of one tile: a blocked tile with that metatile is one.",
+  "sways: how the tileset animations (src/tileset_anims.c) sway a type's tiles in the wind: per step of `frames` frames, how many pixels its top stands [east, down the screen] of upright in the drawn frame; runs: the first metatile of each run of `variants` that draw the same plant, each a step later than the one before; fields are laid out with them so that a gust passes over.",
   "overrides: location-based: {map, at: [x, y] (the object's top-left; omit for the whole map), type (only objects of this type; omit for any), use: the type to draw instead}. The first that fits wins.",
   "empty: tileset -> metatile ids that draw only plain ground (open water, grass, sand, paving) with nothing standing on it. The game blocks some of them (the sea past a route's edge, a map's border block); a blocked one is no object, so the 3D view draws just its ground. seed leaves them out of tiles."
  ],
@@ -2603,6 +2604,24 @@
    "0x2d9"
   ]
  },
+ "sways": [
+  {
+   "types": ["flowers"],
+   "frames": 16,
+   "steps": [[0, 0], [1, 0], [0, 0], [-1, 0]]
+  },
+  {
+   "types": ["flowers.tall.yellow", "flowers.tall.pink"],
+   "frames": 8,
+   "runs": ["0x208", "0x210"],
+   "variants": 8,
+   "steps": [
+    [0, 0], [0, 0], [-1, 1], [-1, 2], [-1, 3], [-1, 3], [-1, 3], [-1, 3], [-1, 3], [-1, 3], [-1, 2], [-1, 1],
+    [0, 0], [0, 0], [-1, 0], [-1, 0], [0, 0], [0, 0], [-1, 0], [-1, 0], [0, 0], [0, 0],
+    [-1, 0], [-1, 0], [0, 0], [0, 0], [-1, 0], [-1, 0], [0, 0], [0, 0], [-1, 0], [-1, 0]
+   ]
+  }
+ ],
  "overrides": [],
  "connection_limits": {
   "gTileset_General": {
