@@ -117,11 +117,31 @@
   "bridge.cycling.side": {
    "label": "Rail or side of a raised cycling road", "ground": "overpass", "drawn": false
   },
+  "bridge.rope": {
+   "label": "Rope bridge between tree houses", "ground": "overpass", "deck_height": 2, "objects_under": true,
+   "model": {"props": ["overworld/rope_bridge"], "connected": true, "across": "slats"}
+  },
   "bridge.shadow": {
    "label": "Water by a bridge", "ground": "overpass", "drawn": false
   },
   "water": {
    "label": "Water that is plain ground to the game", "ground": "water", "drawn": false
+  },
+  "treehouse": {
+   "label": "Fortree house", "ground": "overpass", "deck_height": 2,
+   "model": {"props": ["overworld/treehouse"]}
+  },
+  "treehouse.platform": {
+   "label": "Platform of a tree house", "ground": "overpass", "deck_height": 2, "deck": true, "objects_under": true,
+   "model": {"props": ["overworld/treehouse"], "at": [2.5, 0.5]}
+  },
+  "treehouse.ladder": {
+   "label": "Ladder to a tree house", "ground": "overpass", "deck_height": 2, "deck": true,
+   "model": {"props": ["overworld/treehouse"]}
+  },
+  "tree.fortree": {
+   "label": "Fortree's giant tree", "ground": "free",
+   "model": {"props": ["overworld/fortree_tree"], "at": [0.5, 1.0]}
   },
   "lamppost": {
    "label": "Lamp post",

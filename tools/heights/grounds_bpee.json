@@ -44,7 +44,8 @@
   "covered": "#ff00ff",
   "none": "#202020",
   "rock.olive": "#cdcda4",
-  "grass.shade": "#3a9650"
+  "grass.shade": "#3a9650",
+  "grass.litter": "#8cbc8a"
  },
  "maps": {
   "ROUTE114": {"0x208,0x220-0x222,0x228,0x22a,0x233-0x265": "rock.olive"},
@@ -1221,35 +1222,35 @@
    "0x23d": "wood.deck",
    "0x23e": "wood.deck",
    "0x23f": null,
-   "0x241": null,
-   "0x24b": null,
-   "0x24c": null,
+   "0x241": "covered",
+   "0x24b": "covered",
+   "0x24c": "covered",
    "0x24e": "wood.bridge",
-   "0x255": null,
+   "0x255": "covered",
    "0x256": "wood.bridge",
    "0x258": [
     "grass",
-    null,
-    null,
-    null
+    "grass.litter",
+    "grass.litter",
+    "grass.litter"
    ],
-   "0x259": null,
-   "0x260": null,
-   "0x261": null,
-   "0x262": null,
+   "0x259": "grass.litter",
+   "0x260": "grass.litter",
+   "0x261": "grass.litter",
+   "0x262": "grass.litter",
    "0x266": "water",
    "0x267": "water",
    "0x268": [
-    null,
-    null,
+    "grass.litter",
+    "grass.litter",
     "grass",
-    null
+    "grass.litter"
    ],
-   "0x269": null,
+   "0x269": "grass.litter",
    "0x26a": [
-    null,
-    null,
-    null,
+    "grass.litter",
+    "grass.litter",
+    "grass.litter",
     "grass"
    ],
    "0x26c": null,

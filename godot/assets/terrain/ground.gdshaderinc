@@ -72,7 +72,7 @@ float grass_height(vec2 point) {
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
 // `base` holds the ground's blend already. Where it doesn't, the terrain has coloured the spot
 // itself (a cliff, a bank), and the line would be drawn over that: leave it.
-vec3 ground_edge(vec3 base, vec3 p, inout vec2 weights) {
+vec3 ground_edge(vec3 base, vec3 p, inout vec3 weights) {
 	ivec2 size = textureSize(ground_edges, 0);
 	vec2 at = ground_uv(p) * vec2(size) - 0.5;
 	float aa = max(0.12 * length(fwidth(at)), 0.02);   // before any return: derivatives need every pixel
@@ -112,13 +112,41 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec2 weights) {
 		colour *= mix(band, vec3(1.0), smoothstep(0.75, 1.0, line + 0.1 * ragged));
 	}
 	colour = mix(texelFetch(ground_palette, ivec2(other, 0), 0).rgb, colour, inside);
-	vec2 look = mix(texelFetch(ground_palette, ivec2(other, 1), 0).rg, texelFetch(ground_palette, ivec2(over, 1), 0).rg, inside);
+	vec3 look = mix(texelFetch(ground_palette, ivec2(other, 1), 0).rgb, texelFetch(ground_palette, ivec2(over, 1), 0).rgb, inside);
 	weights = mix(look, weights, own);
 	return mix(colour, base, own);
 }
 
+// Fallen leaves lying on the ground at `point`, `thick` of them (0-1): three to a square of a grid
+// each, small pointed ovals turned any way, in the colours of the game's speckles. Where the
+// litter ends there are fewer of them, not fainter ones. Too small to see, they are a tint.
+const vec3 leaf_colours[4] = vec3[](vec3(0.76, 0.75, 0.60), vec3(0.85, 0.84, 0.62), vec3(0.66, 0.67, 0.44), vec3(0.78, 0.85, 0.46));
+
+vec3 fallen_leaves(vec3 base, vec2 point, float thick) {
+	const float squares = 4.6;   // of the grid, along a tile
+	vec2 at = point * squares;
+	float pixel = max(length(fwidth(at)), 0.0001);   // before the return: derivatives need every pixel
+	if (thick < 0.01) return base;
+	vec3 seen = base;
+	for (int i = 0; i < 3; i++) {
+		// each layer's grid is turned and shifted, so no rows show
+		float turn = 0.4 + 1.1 * float(i);
+		vec2 grid = mat2(vec2(cos(turn), sin(turn)), vec2(-sin(turn), cos(turn))) * at + 7.3 * float(i);
+		vec3 cell = vec3(floor(grid), float(i) * 17.0);
+		if (hash(cell + 3.1) > thick * 0.92) continue;
+		vec2 off = fract(grid) - 0.5 - 0.36 * (vec2(hash(cell + 11.7), hash(cell + 23.9)) - 0.5);
+		float way = 6.2832 * hash(cell + 41.3);
+		off = vec2(cos(way) * off.x + sin(way) * off.y, cos(way) * off.y - sin(way) * off.x);
+		float along = off.x / 0.31;
+		float edge = 0.115 * (1.0 - along * along) - abs(off.y);
+		vec3 leaf = leaf_colours[int(hash(cell + 57.1) * 3.999)];
+		seen = mix(seen, leaf * (off.y > 0.0 ? 1.0 : 0.93), smoothstep(-0.5 * pixel, 0.5 * pixel, edge));
+	}
+	return mix(seen, mix(base, vec3(0.76, 0.78, 0.53), 0.45 * thick), smoothstep(0.35, 0.9, pixel));
+}
+
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
-	vec2 weights = texture(coverage, ground_uv(p)).rg;
+	vec3 weights = texture(coverage, ground_uv(p)).rgb;
 	base = ground_edge(base, p, weights);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
@@ -135,5 +163,6 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec3 grass_detail = vec3(blades * 0.16);   // the lawn's colour is its class's (ground_looks.json)
 	// the painted sand's light and dark patches and its pebbles, without its orange
 	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
-	return base * ground_mottle(p) + weights.r * grass_detail + weights.g * sand_detail;
+	base = base * ground_mottle(p) + weights.r * grass_detail + weights.g * sand_detail;
+	return fallen_leaves(base, p.xz, weights.b);
 }

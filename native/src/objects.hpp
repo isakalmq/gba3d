@@ -90,6 +90,12 @@ struct ObjectType {
     /// How far above its tiles' ground people stand on it, in tiles: halfway up a flight of
     /// stairs, whose tiles are the foot of the cliff they climb. 0 for most things.
     float stand_height = 0;
+    /// Overpass only: people stand on it, on its deck (by default if its model is a connected
+    /// kit), and not only beside it as with a rail or a pillar.
+    bool deck = false;
+    /// Overpass only: what stands on one tile of the ground beside it (a wood's trees) stands
+    /// under it too, as the ground does.
+    bool objects_under = false;
     std::optional<ObjectModel> model;   // none yet: a crate
     std::optional<Sway> sway;           // none: it stands still
     /// Nothing stands there to draw, model or crate: only its ground matters (water the game

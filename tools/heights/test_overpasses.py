@@ -4,7 +4,7 @@ import heights as H
 import overpasses as OV
 import rom as R
 
-GROUND, WATER, LOGS, FACE_E, FACE_W, ROAD, RAMP, RAIL, SIGN = range(1, 10)
+GROUND, WATER, LOGS, FACE_E, FACE_W, ROAD, RAMP, RAIL, SIGN, HOUSE = range(1, 11)
 BLOCKED = {FACE_E, FACE_W, RAIL, SIGN}
 
 
@@ -13,8 +13,9 @@ class Table:
         "logs": {"ground": "overpass", "model": {"connected": True}},
         "road": {"ground": "overpass", "model": {"connected": True}, "deck_height": 2},
         "rail": {"ground": "overpass", "drawn": False},
+        "platform": {"ground": "overpass", "deck": True, "deck_height": 2},
     }
-    parts = {"T": {LOGS: "logs", ROAD: "road", RAMP: "road", RAIL: "rail"}}
+    parts = {"T": {LOGS: "logs", ROAD: "road", RAMP: "road", RAIL: "rail", HOUSE: "platform"}}
     pieces = {"T": {RAMP: "ramp"}}
     overrides = []
 
@@ -34,7 +35,7 @@ class Maps:
 def tile(ch):
     """. land (elevation 4), - path below (3), ~ water (1), = logs of one level (4) and # of
     two (15), [ and ] cliff faces; a raised road: D of one level, R of two, V its ramp and v
-    the ramp's foot (0), | its rails, S a sign."""
+    the ramp's foot (0), | its rails, S a sign; H a platform (4) that isn't a kit's."""
     mid, level = {
         ".": (GROUND, 4),
         "-": (GROUND, 3),
@@ -49,6 +50,7 @@ def tile(ch):
         "v": (RAMP, 0),
         "|": (RAIL, 0),
         "S": (SIGN, 0),
+        "H": (HOUSE, 4),
     }[ch]
     return mid | (1 << 10 if mid in BLOCKED else 0) | level << 12
 
@@ -111,6 +113,13 @@ class OverpassTest(unittest.TestCase):
         self.assertEqual(rows[2, 3], [4, 0, 3, 0, -2])
         self.assertEqual(rows[2, 4], [2, 0, 4, 0, -2])
         self.assertNotIn(1, [x for x, y in road.ends])
+
+    def test_a_platform_people_stand_on_is_part_of_the_deck(self):
+        (house,) = OV.find(Maps, static("HHDD", "HVD[", "[v[[", "----"), Table)
+        self.assertEqual(house.ends, [(1, 3)])
+        rows = {(x, y): rest for x, y, *rest in house.rows(lambda x, y: 0)}
+        self.assertEqual(rows[0, 0][0], 4)
+        self.assertEqual(rows[1, 1][0], 3)
 
     def test_a_ramp_that_leads_nowhere_is_an_error(self):
         with self.assertRaises(ValueError):

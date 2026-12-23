@@ -328,26 +328,36 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                         plan.stand_heights[{o.x + i, o.y + j}] = t->stand_height;
     // from here on the grid is the ground's: that beside a bridge carries on under it
     std::map<std::pair<int, int>, std::pair<int, int>> under;   // where the ground of a deck's tile comes from
-    for (const auto& o : placed) {
-        const ObjectType* t = objects.type(o.type);
-        if (!t || t->ground != ObjectType::Ground::Overpass) continue;
-        auto deck = heights.deck_at(heights_map, o.x, o.y);
-        const int bx = o.x + drawn.offset, by = o.y + drawn.offset;
-        if (!deck || !drawn.defined(bx, by)) continue;
+    std::map<std::pair<int, int>, ObjectInstance> below_decks;   // and the objects that stand on it there
+    auto lay_open = [&](const ObjectType& type, int x, int y) {
+        auto deck = heights.deck_at(heights_map, x, y);
+        const int bx = x + drawn.offset, by = y + drawn.offset;
+        if (!deck || !drawn.defined(bx, by)) return;
         const int ux = deck->under_x + drawn.offset, uy = deck->under_y + drawn.offset;
-        // people stand on its connected kit; its other parts (rails, pillars) are only beside it
-        if (t->model && t->model->connected) {
-            auto& on = plan.decks[{o.x, o.y}] = {deck->height * HalfStep, std::nullopt, deck->rise_x * HalfStep,
-                                                 deck->rise_y * HalfStep};
+        if (type.deck) {   // its other parts (rails, pillars) are only beside it
+            auto& on = plan.decks[{x, y}] = {deck->height * HalfStep, std::nullopt, deck->rise_x * HalfStep,
+                                             deck->rise_y * HalfStep};
             if (drawn.elevation(bx, by) == gen3::MultiLevel) on.under = drawn.elevation(ux, uy);
         }
-        if (!drawn.defined(ux, uy)) continue;
+        if (!drawn.defined(ux, uy)) return;
         if (!plan.under_decks) plan.under_decks = drawn;
         MapGrid& open = *plan.under_decks;
         const auto to = static_cast<size_t>(by) * drawn.width + bx, from = static_cast<size_t>(uy) * drawn.width + ux;
         open.blocks[to] = drawn.blocks[from];
         open.behaviors[to] = drawn.behaviors[from];
-        under[{o.x, o.y}] = {deck->under_x, deck->under_y};
+        under[{x, y}] = {deck->under_x, deck->under_y};
+        const auto beside = object_on.find({deck->under_x, deck->under_y});
+        if (!type.objects_under || beside == object_on.end()) return;
+        const ObjectInstance& o = *beside->second;
+        if (o.width != 1 || o.height != 1 || o.fragment) return;
+        auto& same = below_decks[{x, y}] = o;
+        same.x = x, same.y = y;
+    };
+    for (const auto& o : placed) {
+        const ObjectType* t = objects.type(o.type);
+        if (!t || t->ground != ObjectType::Ground::Overpass) continue;
+        for (int j = 0; j < o.height; j++)
+            for (int i = 0; i < o.width; i++) lay_open(*t, o.x + i, o.y + j);
     }
     const MapGrid& grid = plan.under_decks ? *plan.under_decks : drawn;
     auto defined_at = [&](int x, int y) { return grid.defined(x + grid.offset, y + grid.offset); };
@@ -524,7 +534,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             auto textures = [&](const std::vector<int>& cells, bool keep, std::vector<uint8_t>& rgb,
                                 std::vector<uint8_t>& coverage) {
                 rgb.resize(cells.size() * 3);
-                coverage.resize(cells.size() * 2);
+                coverage.resize(cells.size() * 3);
                 for (int qy = 0; qy < qh; qy++)
                     for (int qx = 0; qx < qw; qx++) {
                         size_t i = static_cast<size_t>(qy) * qw + qx;
@@ -536,8 +546,9 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                         rgb[3 * i] = byte(c.r);
                         rgb[3 * i + 1] = byte(c.g);
                         rgb[3 * i + 2] = byte(c.b);
-                        coverage[2 * i] = byte(look.lawn);
-                        coverage[2 * i + 1] = byte(look.sand);
+                        coverage[3 * i] = byte(look.lawn);
+                        coverage[3 * i + 1] = byte(look.sand);
+                        coverage[3 * i + 2] = byte(look.litter);
                     }
             };
             textures(ground.ground, true, plan.ground_rgb, plan.ground_coverage);
@@ -609,7 +620,11 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
 
     plan.shaded = terrain && !heights.ground_classes.empty();
     if (plan.shaded) plan.shade = GroundShade(x0, y0, tin.width, tin.height);
-    for (const auto& o : placed) {
+    std::vector<const ObjectInstance*> standing;
+    for (const auto& o : placed) standing.push_back(&o);
+    for (const auto& [tile, o] : below_decks) standing.push_back(&o);
+    for (const auto* object : standing) {
+        const ObjectInstance& o = *object;
         const ObjectType* type = objects.type(o.type);
         if (!type || !type->drawn || type->ground == ObjectType::Ground::Boulder ||
             (o.fragment && type->hide_fragments))

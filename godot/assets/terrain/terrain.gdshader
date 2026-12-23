@@ -95,7 +95,7 @@ void fragment() {
 			NORMAL = normalize(mix(floor_normal, NORMAL, rock_coverage));
 		}
 		base = stone;
-	} else if (shape < 3.5 || (steep < 0.03 && any(greaterThan(texture(coverage, ground_uv(world_pos)).rg, vec2(0.0))))) {
+	} else if (shape < 3.5 || (steep < 0.03 && any(greaterThan(texture(coverage, ground_uv(world_pos)).rgb, vec3(0.0))))) {
 		base = ground_detail(base, world_pos, NORMAL, mat3(VIEW_MATRIX));
 	} else {
 		// smooth: streaks falling down it (a waterfall)

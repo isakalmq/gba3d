@@ -1,6 +1,7 @@
 // The 3D view's plan of a map (world_plan.hpp), on hand-made grids of Emerald's game files.
 #include <cmath>
 #include <numbers>
+#include <set>
 
 #include "doctest/doctest.h"
 #include "game.hpp"
@@ -350,7 +351,7 @@ TEST_CASE("Island Cave's beach continues along both rock faces up to the water c
     for (int qx : {13, 14, 23, 24}) {
         auto wet = static_cast<size_t>(37 - 2 * terrain.y0) * 2 * terrain.width + qx - 2 * terrain.x0;
         auto beach = wet + 2 * terrain.width;
-        CHECK(p.shore_coverage[2 * wet + 1] > 0);
+        CHECK(p.shore_coverage[3 * wet + 1] > 0);
         for (size_t channel = 0; channel < 3; ++channel)
             CHECK(p.shore_rgb[3 * wet + channel] == p.shore_rgb[3 * beach + channel]);
     }
@@ -360,9 +361,9 @@ TEST_CASE("Island Cave's beach continues along both rock faces up to the water c
         for (int q : {0, 1}) {
             auto beach = static_cast<size_t>(2 * (21 - in.y0)) * 2 * in.width + 2 * (x - in.x0) + q;
             auto foot = beach - 2 * in.width;
-            CHECK(p.ground_coverage[2 * beach + 1] > 0);
+            CHECK(p.ground_coverage[3 * beach + 1] > 0);
             CHECK(in.ground[foot] == in.ground[beach]);
-            CHECK(p.ground_coverage[2 * foot + 1] == p.ground_coverage[2 * beach + 1]);
+            CHECK(p.ground_coverage[3 * foot + 1] == p.ground_coverage[3 * beach + 1]);
         }
     auto on_beach = [&](int x, int y) {
         using gba3d::Shoreline;
@@ -395,7 +396,7 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK(p.terrain_mesh->vertex_count() > 0);
     REQUIRE(p.ground_textures);
     CHECK(p.ground_rgb.size() == 3 * 4 * tin.tiles.size());
-    CHECK(p.ground_coverage.size() == 2 * 4 * tin.tiles.size());
+    CHECK(p.ground_coverage.size() == 3 * 4 * tin.tiles.size());
     CHECK(p.shaded);
     CHECK(p.shade.width == tin.width * gba3d::GroundShade::Samples);
     // the heights are the solved ones, in half-steps of HalfStep
@@ -789,6 +790,59 @@ TEST_CASE("Route 110's Cycling Road is a deck two tiles up, with a ramp and a si
     REQUIRE(sign);
     REQUIRE(sign->xf.size() == 1);
     CHECK(sign->xf[0].origin[1] == doctest::Approx(deck(9, 51).height));
+}
+
+TEST_CASE("Fortree's tree houses stand on decks two tiles up, over the wood that carries on under them") {
+    const auto* map = bpee().heights.map("FORTREE_CITY");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (const auto& [addr, name] : bpee().data.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_Fortree") g.secondary_tileset = addr;
+    }
+    auto put = [&](int x, int y, int metatile, int elevation, bool blocked = false) {
+        g.blocks[static_cast<size_t>(y + g.offset) * g.width + x + g.offset] = static_cast<uint16_t>(
+            metatile | elevation << gen3::GridElevationShift | (blocked ? 1 << gen3::GridCollisionShift : 0));
+    };
+    // FortreeCity/map.bin, x 28 to 34 of y 0 to 6: the last house of the north side in the trees
+    // (0x0c6 is one tile of them), the bridge to it, and its ladder
+    for (int y = 0; y < 7; y++)
+        for (int x = 27; x < 36; x++) put(x, y, 0x0c6, 0, true);
+    for (int i = 0; i < 5; i++) put(30 + i, 1, 0x22b + i, 0, true);
+    for (int i = 0; i < 5; i++) put(30 + i, 2, 0x233 + i, 0, i != 2);
+    const int front[2][5] = {{0x233, 0x23c, 0x23e, 0x23e, 0x237}, {0x23b, 0x23c, 0x23e, 0x23e, 0x237}};
+    for (int y : {3, 4})
+        for (int i = 0; i < 5; i++) put(30 + i, y, front[y - 3][i], 4);
+    put(28, 4, 0x256, 4), put(29, 4, 0x256, 4);
+    put(32, 5, 0x245, 0), put(32, 6, 0x24d, 0);
+    WorldPlan p = gba3d::plan_world(g, bpee(), "FORTREE_CITY");
+    const float land = p.ground.at(g, 32, 7);
+    // the platform is one piece a row, the house on it, all at the deck's height
+    for (const auto& [mesh, n] : {std::pair{"back", 1}, {"front", 2}, {"house", 1}}) {
+        CAPTURE(mesh);
+        const auto* b = p.batch(std::string("overworld/treehouse#") + mesh);
+        REQUIRE(b);
+        CHECK(b->xf.size() == static_cast<size_t>(n));
+        CHECK(b->xf[0].origin[1] == doctest::Approx(land + 2));
+    }
+    for (int x = 28; x <= 34; x++) {
+        CAPTURE(x);
+        CHECK(p.decks.at({x, 4}).height == doctest::Approx(land + 2));
+        CHECK(p.ground.at(g, x, 4) == land);
+    }
+    // the ladder leads up to it from the land, a tile of height for each of its two
+    CHECK(p.decks.at({32, 6}).height == doctest::Approx(land + 0.5));
+    CHECK(p.decks.at({32, 5}).height == doctest::Approx(land + 1.5));
+    CHECK(p.decks.at({32, 5}).rise_y == doctest::Approx(-1));
+    // the trees beside the platform and the bridge stand under them too, but not in the ladder
+    std::set<std::pair<int, int>> trees;
+    for (const auto& b : p.batches)
+        if (b.name.starts_with("overworld/evergreen"))
+            for (const Xform& t : b.xf)
+                trees.insert({static_cast<int>(std::floor(t.origin[0])), static_cast<int>(std::floor(t.origin[2]))});
+    for (int x : {28, 29, 30, 34}) CHECK(trees.contains({x, 4}));
+    for (int y : {5, 6}) CHECK_FALSE(trees.contains({32, y}));
+    CHECK(count(p, "identified") == 0);
 }
 
 TEST_CASE("a bridge's planks turn to lie across a bridge running north to south") {

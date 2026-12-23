@@ -442,6 +442,19 @@ TEST_SUITE("data") {
             ObjectMap::parse(R"({"types": {"x": {"label": "X", "ground": "lava"}}})", R"({"patterns": []})", 512));
     }
 
+    TEST_CASE("objects: only an overpass has a deck and objects under it") {
+        const auto parse = [](const std::string& rest) {
+            return ObjectMap::parse(R"({"types": {"x": {"label": "X", )" + rest + "}}}", R"({"patterns": []})", 512);
+        };
+        CHECK_THROWS(parse(R"("deck": true)"));
+        CHECK_THROWS(parse(R"("ground": "bridge", "objects_under": true)"));
+        CHECK(parse(R"("ground": "overpass", "deck": true, "objects_under": true)").type("x")->deck);
+        // by default people stand on a connected kit, and not on what stands beside it
+        CHECK(parse(R"("ground": "overpass", "model": {"props": ["x"], "connected": true})").type("x")->deck);
+        CHECK_FALSE(parse(R"("ground": "overpass", "model": {"props": ["x"]})").type("x")->deck);
+        CHECK_FALSE(parse(R"("ground": "overpass", "drawn": false)").type("x")->objects_under);
+    }
+
     TEST_CASE("objects: height variation cannot invert a model or split a connected kit") {
         const auto parse = [](const char* json) { return ObjectMap::parse(json, R"({"patterns": []})", 512); };
         CHECK_THROWS(parse(R"({"types":{"x":{"label":"X","model":{"props":["x"],"height_jitter":2}}}})"));
@@ -583,7 +596,7 @@ TEST_CASE("ground looks are read by class name") {
                                         {"grass.path", {}, false, false},
                                         {"rock", {}, false, false}};
     auto looks = parse_ground_looks(R"({"looks": {"grass": {"lawn": 1}, "sand": {"sand": 0.5},
-        "grass.path": {"lawn": 0.25, "colour": [0.5, 0.75, 1]}, "water": {"lawn": 1}}})",
+        "grass.path": {"lawn": 0.25, "litter": 0.5, "colour": [0.5, 0.75, 1]}, "water": {"lawn": 1}}})",
                                     classes);
     REQUIRE(looks.size() == 4);
     CHECK(looks[0].lawn == 1);
@@ -591,10 +604,13 @@ TEST_CASE("ground looks are read by class name") {
     CHECK_FALSE(looks[0].colour);
     CHECK(looks[1].sand == 0.5f);
     CHECK(looks[2].lawn == 0.25f);
+    CHECK(looks[2].litter == 0.5f);
+    CHECK(looks[0].litter == 0);
     REQUIRE(looks[2].colour);
     CHECK(looks[2].colour->g == 0.75f);
     CHECK(looks[3].lawn == 0); // rock: no look, its plain colour
     CHECK_THROWS(parse_ground_looks(R"({"looks": {"grass": {"lawn": 2}}})", classes));
+    CHECK_THROWS(parse_ground_looks(R"({"looks": {"grass": {"litter": -1}}})", classes));
     CHECK_THROWS(parse_ground_looks(R"({"looks": {"grass": {"colour": [1, 1]}}})", classes));
     // Emerald's: the meadow on lawns, the path a lighter lawn of its own colour
     const Game& g = *Game::find("BPEE");

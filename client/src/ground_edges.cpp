@@ -57,7 +57,7 @@ std::vector<uint8_t> ground_palette(const std::vector<GroundLook>& looks,
     };
     for (size_t i = 0; i < looks.size(); i++) {
         put(i, 0, colour(static_cast<int>(i)));
-        put(i, 1, {looks[i].lawn, looks[i].sand, 0});
+        put(i, 1, {looks[i].lawn, looks[i].sand, looks[i].litter});
     }
     for (size_t i = 0; i < edges.size(); i++) put(i, 2, edges[i].rim), put(i, 3, edges[i].band);
     return out;

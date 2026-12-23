@@ -8,8 +8,8 @@ the view all work on. The deck is as high as the land it is walked onto from (it
 its type's "deck_height" tiles higher, with ramps (the pieces "ramp") from there up to it.
 
 The metatiles are those of the object types with "ground": "overpass" (object_types.json). The
-ones people stand on are a connected kit; the others are what the game draws round it (rails,
-pillars, a shadow).
+ones people stand on are a connected kit or say so ("deck": a tree house's platform); the others
+are what the game draws round it (rails, pillars, a shadow).
 """
 
 from __future__ import annotations
@@ -80,7 +80,8 @@ def find(maps, m, table) -> list[Overpass]:
 
     def deck(x: int, y: int) -> bool:
         """People stand on it: not a rail, a pillar or a shadow."""
-        return ((part(x, y) or {}).get("model") or {}).get("connected", False)
+        kind = part(x, y) or {}
+        return kind.get("deck", (kind.get("model") or {}).get("connected", False))
 
     def ramp(x: int, y: int) -> bool:
         mid = m.metatile(x, y) if deck(x, y) else None

@@ -36,7 +36,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # (Littleroot, Oldale, Petalburg, Rustboro), grass and trees (Route 101, 104), sea, beaches
 # and sea rocks (Route 104, 105, 109), cliffs and ledges (Route 113, Fallarbor, Mt. Chimney
 # and its foot on Route 112), tiers of cliffs down to water (Route 119, Mossdeep), layered
-# cliffs (Route 114), ash (Route 113) and the stone plateau and boulders (Route 115).
+# cliffs (Route 114), ash (Route 113), the stone plateau and boulders (Route 115) and houses
+# and bridges up in the trees (Fortree).
 MAPS = [
     "LITTLEROOT_TOWN",
     "OLDALE_TOWN",
@@ -52,6 +53,7 @@ MAPS = [
     "ROUTE115",
     "ROUTE116",
     "ROUTE119",
+    "FORTREE_CITY",
     "LILYCOVE_CITY",
     "FALLARBOR_TOWN",
     "MOSSDEEP_CITY",

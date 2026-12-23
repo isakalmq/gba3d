@@ -219,6 +219,87 @@
    ]
   },
   {
+   "type": "bridge.rope",
+   "secondary": "gTileset_Fortree",
+   "rows": [
+    "24e|256"
+   ]
+  },
+  {
+   "type": "bridge.rope",
+   "secondary": "gTileset_Fortree",
+   "piece": "low",
+   "rows": [
+    "24f|257"
+   ]
+  },
+  {
+   "type": "treehouse.platform",
+   "secondary": "gTileset_Fortree",
+   "piece": "back",
+   "rows": [
+    "22b 22c 22d 22e 22f"
+   ]
+  },
+  {
+   "type": "treehouse.platform",
+   "secondary": "gTileset_Fortree",
+   "piece": "middle",
+   "rows": [
+    "233 234 235 236 237"
+   ]
+  },
+  {
+   "type": "treehouse.platform",
+   "secondary": "gTileset_Fortree",
+   "piece": "front",
+   "rows": [
+    "233|23b 23c 23d|23e 23e 237|23f"
+   ]
+  },
+  {
+   "type": "treehouse",
+   "secondary": "gTileset_Fortree",
+   "piece": "house",
+   "rows": [
+    "235"
+   ]
+  },
+  {
+   "type": "treehouse.ladder",
+   "secondary": "gTileset_Fortree",
+   "piece": "ramp",
+   "rows": [
+    "245",
+    "24d"
+   ]
+  },
+  {
+   "type": "tree.fortree",
+   "secondary": "gTileset_Fortree",
+   "piece": "tall",
+   "rows": [
+    "251",
+    "241"
+   ]
+  },
+  {
+   "type": "evergreen",
+   "secondary": "gTileset_Fortree",
+   "rows": [
+    "25c"
+   ]
+  },
+  {
+   "type": "tree.fortree",
+   "secondary": "gTileset_Fortree",
+   "piece": "low",
+   "rows": [
+    "251",
+    "25c"
+   ]
+  },
+  {
    "type": "bridge.cycling",
    "secondary": "gTileset_Mauville",
    "rows": [
@@ -1373,26 +1454,24 @@
    "0x20f": "water",
    "0x222": "evergreen",
    "0x223": "evergreen",
-   "0x224": "unknown.plant",
-   "0x225": "unknown.plant",
-   "0x226": "unknown.plant",
+   "0x224": "evergreen",
+   "0x225": "evergreen",
+   "0x226": "evergreen",
    "0x227": "evergreen",
    "0x22a": "evergreen",
    "0x230": "unknown.plant",
    "0x232": "unknown.plant",
    "0x239": "unknown.plant",
-   "0x243": "unknown.plant",
+   "0x243": "evergreen",
    "0x244": "evergreen",
-   "0x246": "unknown.plant",
-   "0x247": "unknown.plant",
-   "0x248": "unknown.plant",
-   "0x249": "unknown.plant",
-   "0x24a": "unknown.plant",
-   "0x250": "unknown.plant",
-   "0x251": "unknown.plant",
-   "0x252": "unknown.plant",
+   "0x246": "evergreen",
+   "0x247": "evergreen",
+   "0x248": "evergreen",
+   "0x249": "evergreen",
+   "0x24a": "evergreen",
+   "0x250": "evergreen",
+   "0x252": "evergreen",
    "0x253": "evergreen",
-   "0x25c": "evergreen",
    "0x26c": "unknown.plant",
    "0x270": "unknown.plant",
    "0x271": "unknown.plant",
