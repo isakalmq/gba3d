@@ -1597,7 +1597,13 @@ TEST_SUITE("rom") {
         };
         // the doors of FortreeCity/map.json's warps to HOUSE1 to HOUSE5 and the DECORATION_SHOP
         const std::set<Pos> doors = {{10, 3}, {17, 3}, {25, 3}, {32, 2}, {12, 13}, {37, 13}};
-        CHECK(places("treehouse", "house") == doors);
+        std::set<Pos> houses;
+        for (const char* type : {"treehouse", "treehouse.b", "treehouse.c"}) {
+            const auto some = places(type, "");
+            CHECK(some.size() == 2);   // three crowns, so that neighbours differ
+            houses.insert(some.begin(), some.end());
+        }
+        CHECK(houses == doors);
         // each has the back of its platform behind the door, and a ladder where people walk up
         // (data/layouts/FortreeCity/map.bin: 0x245 over 0x24d; the second house has none)
         std::set<Pos> backs;
@@ -1609,8 +1615,8 @@ TEST_SUITE("rom") {
         for (int x : {13, 14, 20, 21, 22, 28, 29}) slats.insert({x, 4});
         for (int x = 15; x <= 34; x++) slats.insert({x, 14});
         CHECK(places("bridge.rope", "") == slats);
-        CHECK(places("tree.fortree", "tall") == std::set<Pos>{{13, 7}, {29, 7}});
-        CHECK(places("tree.fortree", "low") == std::set<Pos>{{2, 2}, {15, 17}, {28, 18}});
+        CHECK(places("tree.fortree", "") == std::set<Pos>{{13, 7}, {29, 7}});
+        CHECK(places("tree.fortree.low", "") == std::set<Pos>{{2, 2}, {15, 17}, {28, 18}});
         // the town is one level: its ground is at elevation 3 everywhere, and everything at 4
         // (or 15, where people pass under) is a deck two tiles up
         for (int y = 0; y < g->map_bounds().second; y++)

@@ -260,7 +260,6 @@
   {
    "type": "treehouse",
    "secondary": "gTileset_Fortree",
-   "piece": "house",
    "rows": [
     "235"
    ]
@@ -277,7 +276,6 @@
   {
    "type": "tree.fortree",
    "secondary": "gTileset_Fortree",
-   "piece": "tall",
    "rows": [
     "251",
     "241"
@@ -291,9 +289,8 @@
    ]
   },
   {
-   "type": "tree.fortree",
+   "type": "tree.fortree.low",
    "secondary": "gTileset_Fortree",
-   "piece": "low",
    "rows": [
     "251",
     "25c"
@@ -2680,6 +2677,42 @@
    ],
    "type": "sign",
    "use": "bridge.cycling.sign"
+  },
+  {
+   "map": "FORTREE_CITY",
+   "at": [
+    17,
+    3
+   ],
+   "type": "treehouse",
+   "use": "treehouse.b"
+  },
+  {
+   "map": "FORTREE_CITY",
+   "at": [
+    12,
+    13
+   ],
+   "type": "treehouse",
+   "use": "treehouse.b"
+  },
+  {
+   "map": "FORTREE_CITY",
+   "at": [
+    25,
+    3
+   ],
+   "type": "treehouse",
+   "use": "treehouse.c"
+  },
+  {
+   "map": "FORTREE_CITY",
+   "at": [
+    37,
+    13
+   ],
+   "type": "treehouse",
+   "use": "treehouse.c"
   }
  ],
  "connection_limits": {

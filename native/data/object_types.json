@@ -129,7 +129,15 @@
   },
   "treehouse": {
    "label": "Fortree house", "ground": "overpass", "deck_height": 2,
-   "model": {"props": ["overworld/treehouse"]}
+   "model": {"props": ["overworld/treehouse#house"]}
+  },
+  "treehouse.b": {
+   "label": "Fortree house", "ground": "overpass", "deck_height": 2,
+   "model": {"props": ["overworld/treehouse#house_b"]}
+  },
+  "treehouse.c": {
+   "label": "Fortree house", "ground": "overpass", "deck_height": 2,
+   "model": {"props": ["overworld/treehouse#house_c"]}
   },
   "treehouse.platform": {
    "label": "Platform of a tree house", "ground": "overpass", "deck_height": 2, "deck": true, "objects_under": true,
@@ -141,7 +149,11 @@
   },
   "tree.fortree": {
    "label": "Fortree's giant tree", "ground": "free",
-   "model": {"props": ["overworld/fortree_tree"], "at": [0.5, 1.0]}
+   "model": {"props": ["overworld/fortree_tree#tall", "overworld/fortree_tree#tall_b"], "at": [0.5, 1.0]}
+  },
+  "tree.fortree.low": {
+   "label": "Fortree's giant tree, its crown over the wood", "ground": "free",
+   "model": {"props": ["overworld/fortree_tree#low", "overworld/fortree_tree#low_b", "overworld/fortree_tree#low_c"], "at": [0.5, 1.0]}
   },
   "lamppost": {
    "label": "Lamp post",
