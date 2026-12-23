@@ -129,23 +129,11 @@ def hall(inside):
 THICK = 0.37  # how far a pillar stands out from the dome above its step, square to the dome
 # The D that joins two pillars: the radius of its side by the blue top, half its width, its height
 RING_INNER, RING_HALF, RING_HEIGHT = 1.02, 0.3, 0.4
-# The side view of a pillar, (radius, height), from the ground to the end of its step
-FOOT = (2.6, 0)
-STEP = [(2.6, 1.2), (2.47, 1.33), (2.38, 1.49)]
+FOOT = [(2.6, 0), (2.6, 1.2)]  # the side view of a pillar's foot, (radius, height)
+STEP_END = 1.6  # the height of the dome where the step has come in to THICK
 HALF = 0.25  # half a pillar's width
 FRONT_PILLAR = 21  # degrees to either side of the door
 PAIRS = ((62, 114), (150, 210), (246, 298))  # the pillars that are joined, in degrees from the front
-
-
-def curve(points, n):
-    """A smooth line through the points (Catmull-Rom), `n` steps to a stretch."""
-    points = [np.array(p, float) for p in points]
-    points = [2 * points[0] - points[1], *points, 2 * points[-1] - points[-2]]
-    line = []
-    for a, b, c, d in zip(points, points[1:], points[2:], points[3:], strict=False):
-        for t in (i / n for i in range(n)):
-            line.append(b + 0.5 * t * (c - a + t * (2 * a - 5 * b + 4 * c - d + t * (3 * (b - c) + d - a))))
-    return [*line, points[-2]]
 
 
 def above(z):
@@ -183,8 +171,12 @@ def ring(first, last, n):
 def side_view():
     """A pillar from the ground up: the foot, the step, one thickness over the dome, and the D."""
     end = fit()
-    over = [above(z)[0] for z in np.linspace(1.72, end, 16)]
-    return [FOOT, *curve([*STEP, over[0]], 3), *over[1:], *ring(touch(end)[1], math.pi, 10)[1:]]
+    over = [above(z)[0] for z in np.linspace(STEP_END, end, 18)]
+    # the step bends one way only and arrives along the dome, so it leaves no dent above it
+    foot, out = np.array(FOOT[1]), above(STEP_END)[1]
+    middle = over[0] - 0.2 * np.array([-out[1], out[0]])
+    step = [lerp(lerp(foot, middle, t), lerp(middle, over[0], t), t) for t in np.linspace(0, 1, 9)]
+    return [FOOT[0], *step, *over[1:], *ring(touch(end)[1], math.pi, 10)[1:]]
 
 
 def solid(rows):
