@@ -29,6 +29,22 @@
    "label": "Garden planters",
    "model": {"props": ["overworld/planter"]}
   },
+  "flowers.tall.yellow": {
+   "label": "Tall yellow and blue flowers",
+   "model": {"props": ["overworld/tall_flowers_yellow"], "scale_jitter": 0.1, "turn": "random", "sways_from": 0.12}
+  },
+  "flowers.tall.pink": {
+   "label": "Tall pink and white flowers",
+   "model": {"props": ["overworld/tall_flowers_pink"], "scale_jitter": 0.1, "turn": "random", "sways_from": 0.12}
+  },
+  "planter.roses": {
+   "label": "Box of roses",
+   "model": {"props": ["overworld/flower_box"]}
+  },
+  "planter.roses.long": {
+   "label": "Long box of roses",
+   "model": {"props": ["overworld/flower_box_long"], "at": [0.5, 1.0]}
+  },
   "hedge": {
    "label": "Hedge",
    "model": {"props": ["overworld/hedge"], "connected": true}
@@ -130,6 +146,18 @@
   "house.oldale": {
    "label": "Oldale house",
    "model": {"scene": "overworld/oldale_house", "at": [2.0, 2.5]}
+  },
+  "house.verdanturf": {
+   "label": "Small Verdanturf house",
+   "model": {"scene": "overworld/verdanturf_house", "at": [2.0, 2.5]}
+  },
+  "house.verdanturf.wide": {
+   "label": "Wide Verdanturf house",
+   "model": {"scene": "overworld/verdanturf_house_wide", "at": [2.5, 2.5]}
+  },
+  "battle_tent": {
+   "label": "Battle Tent",
+   "model": {"scene": "overworld/battle_tent", "at": [2.5, 2.5]}
   },
   "house.rustboro": {
    "label": "Small sand Rustboro building",

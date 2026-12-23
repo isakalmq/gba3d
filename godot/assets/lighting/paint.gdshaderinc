@@ -17,12 +17,37 @@ varying float elevation;
 uniform float reflection_lift = 0.0;
 #endif
 
+#ifdef SWAY
+// The steps of the game's own animation: where the plant's top stands in each, in tiles from
+// upright, to the east and down the screen (emerald::Sway).
+uniform vec2 sway_steps[32];
+uniform int sway_count = 1;
+uniform float sway_seconds = 1.0; // a step's length
+uniform vec2 sway_range = vec2(0.0, 1.0); // the heights its lean grows between, from none to whole
+
+// The lean `at` steps into the animation, easing from one step to the next.
+vec2 sway(float at) {
+	int step = int(floor(at));
+	vec2 now = sway_steps[(step % sway_count + sway_count) % sway_count];
+	vec2 next = sway_steps[((step + 1) % sway_count + sway_count) % sway_count];
+	return mix(now, next, smoothstep(0.0, 1.0, fract(at)));
+}
+#endif
+
 void vertex() {
 	elevation = (VERTEX.y - height_range.x) * height_range.y;
 #ifdef PERSON
 	if (reflection_lift != 0.0 && reflection_pass(CAMERA_VISIBLE_LAYERS)) {
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, reflection_lift, 0.0);
 	}
+#endif
+#ifdef SWAY
+	float bend = smoothstep(sway_range.x, sway_range.y, VERTEX.y);
+	// All lean the same way in the world, however each one is turned. Down the screen is
+	// towards the camera, and a stem that leans also dips.
+	vec2 lean = sway(TIME / sway_seconds - INSTANCE_CUSTOM.x) * vec2(1.0, 1.15) * bend;
+	float dip = dot(lean, lean) / max(VERTEX.y, 0.1);
+	VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(lean.x, -dip, lean.y);
 #endif
 }
 

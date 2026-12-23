@@ -185,13 +185,17 @@ def dome(bm, profile, segments, matrix=Matrix.Identity(4)):
 
 
 # -- blossoms ------------------------------------------------------------------------------
-def blossom(bm_petal, bm_centre, at, spin, tilt_dir, per=6, cup=0.026, under=0.028, crease=0.006):
+def blossom(
+    bm_petal, bm_centre, at, spin, tilt_dir, per=6, cup=0.026, under=0.028, crease=0.006, size=1.0, tilt=BLOSSOM_TILT
+):
     """Five round petals as one scalloped, cupped disc with a lens-shaped underside, and a
-    domed centre, at `at`, turned by `spin` and tilted towards `tilt_dir`."""
+    domed centre, at `at`, turned by `spin` and tilted by `tilt` towards `tilt_dir`. `size` scales it."""
     R = BLOSSOM_R
     c, p = 0.55 * R, 0.45 * R  # petals: circles of radius p, c from the middle
     axis = Vector((0, 0, 1)).cross(Vector((*tilt_dir, 0)))
-    m = Matrix.Translation(at) @ (Matrix.Rotation(BLOSSOM_TILT, 4, axis) if axis.length > 1e-6 else Matrix())
+    m = Matrix.Translation(at) @ (Matrix.Rotation(tilt, 4, axis) if axis.length > 1e-6 else Matrix())
+    if size != 1:
+        m = m @ Matrix.Scale(size, 4)
     half, rim = [], []
     for k in range(5 * per):
         d = math.radians(-36 + 72 * (k % per) / per)  # from the petal's middle

@@ -34,6 +34,7 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
         throw std::runtime_error("object type " + type + ": turn is none or random");
     out.random_turn = turn == "random";
     out.flat = m.value("flat", false);
+    out.sways_from = m.value("sways_from", 0.f);
     out.connected = m.value("connected", false);
     if (out.connected && (out.props.empty() || out.random_turn || out.nudge || out.scale_jitter || out.height_jitter ||
                           out.scale != 1 || out.at_x != 0.5f || out.at_z != 0.5f))
@@ -55,6 +56,18 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
     return out;
 }
 
+Sway parse_sway(const Json& s) {
+    Sway out;
+    out.frames = s.at("frames").get<int>();
+    for (const auto& step : s.at("steps")) out.steps.emplace_back(step.at(0).get<float>(), step.at(1).get<float>());
+    if (auto runs = s.find("runs"); runs != s.end())
+        for (const auto& first : *runs) out.runs.push_back(std::stoi(first.get<std::string>(), nullptr, 16));
+    out.variants = s.value("variants", 1);
+    if (out.frames < 1 || out.variants < 1 || out.steps.empty() || out.steps.size() > Sway::MaxSteps)
+        throw std::runtime_error("a sway has 1 to 32 steps, of a frame or more each");
+    return out;
+}
+
 /// "1dc|1e4", "?048", ".": a pattern cell.
 ObjectMap::Pattern::Cell parse_cell(std::string s) {
     ObjectMap::Pattern::Cell c;
@@ -68,6 +81,12 @@ ObjectMap::Pattern::Cell parse_cell(std::string s) {
     return c;
 }
 }  // namespace
+
+int Sway::later(int metatile) const {
+    for (int first : runs)
+        if (metatile >= first && metatile < first + variants) return metatile - first;
+    return 0;
+}
 
 std::pair<int, int> ObjectModel::ground(int width, int height) const {
     if (ground_cell) return *ground_cell;
@@ -166,6 +185,12 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
                 if (!out.tiles_[ts].contains(mt) || sides.find_first_not_of("ENWS") != std::string::npos)
                     throw std::runtime_error("invalid connection limits for " + ts + " " + id);
                 out.connection_limits_[ts][mt] = sides;
+            }
+    if (auto sways = game.find("sways"); sways != game.end())
+        for (const auto& s : *sways)
+            for (const auto& type : s.at("types")) {
+                known(type.get<std::string>(), "sways");
+                out.types_.at(type.get<std::string>()).sway = parse_sway(s);
             }
     if (auto ov = game.find("overrides"); ov != game.end())
         for (const auto& o : *ov) {

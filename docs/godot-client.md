@@ -347,11 +347,12 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 |---|---|
 | tree (2x2 tiles) | `nature/tree` or `nature/tree_b` (picked per tree), between its two trunk tiles, at 0.97 ± 0.05 of its modelled size and any turn |
 | flower bed | `overworld/flowers`, one clump per tile, any turn |
+| tall flowers (Verdanturf, Route 117) | `overworld/tall_flowers_yellow`, `overworld/tall_flowers_pink`, one clump per tile, any turn |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
 | puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles |
 | tall grass, long grass, ash-covered grass | `overworld/tall_grass` (meshes `long`, and `tuft_0` and `ash_0` to `_3`, picked and turned per tile), one per tile |
 | plain grass | occasional `kenney_nature/grass` tufts |
-| planter, hedge, fence | `overworld/planter`, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
+| planter, hedge, fence | `overworld/planter`, `overworld/flower_box` in Verdanturf, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
 | lamp post, Gym sign | `overworld/lamppost`, `overworld/gym_sign` |
 | stairs | `overworld/stairs` |
 | sea rock (grey) | `overworld/sea_rock`, at a random size, height and turn, also for the one-tile rocks in shallow water |
@@ -418,6 +419,10 @@ light. Games without a height table default to daylight outside modelled rooms.
   palette gets the Blender kit's exposure and a soft rim after recolouring.
   Decals, emissive materials and unlit surfaces keep their imported materials.
   Surface overrides and copies of batched meshes keep the GLBs unchanged.
+- `paint_sway.gdshader` is the same paint for flowers. It leans them in the wind as the
+  game's frames do (`sways` in `objects_<game>.json`, [object mapping](objects.md)): by the
+  same distance, step by step with a soft ease between, each clump as many steps late as the
+  metatile the game draws there. Every clump leans the same way however it is turned.
 - `GroundShade` bakes the mapped footprints into a single-channel mask at six
   samples per tile edge on rebuild. It follows the terrain under trunks and
   buildings. The mask and coverage use local map coordinates, while the

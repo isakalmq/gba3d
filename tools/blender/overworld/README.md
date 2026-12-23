@@ -12,6 +12,10 @@ tree.py       the General tileset's round tree               -> godot/assets/ove
 evergreen.py  one-tile evergreen along route paths           -> godot/assets/overworld/evergreen.glb
 flowers.py    a flower bed tile (metatile 0x004)             -> godot/assets/overworld/flowers.glb
 planter.py    two planted troughs (General 0x007)            -> godot/assets/overworld/planter.glb
+flower_box.py Verdanturf's boxes of roses, one tile and two tiles deep (both, or --variant NAME)
+                                                             -> godot/assets/overworld/flower_box.glb, flower_box_long.glb
+tall_flowers.py  two blossoms on stems, yellow and blue or pink and white (both, or --variant NAME)
+                                                             -> godot/assets/overworld/tall_flowers_yellow.glb, tall_flowers_pink.glb
 hedge.py      Petalburg’s clipped garden hedge              -> godot/assets/overworld/hedge.glb
 fence.py      Verdanturf’s white fence, six joining pieces    -> godot/assets/overworld/fence.glb
 iron_fence.py Rustboro’s wrought iron railing and Lilycove’s blue one, the same six
@@ -34,6 +38,10 @@ petalburg_house.py both sizes of Petalburg house (--variant petalburg_house|peta
                                                              -> godot/assets/overworld/petalburg_house.glb, petalburg_house_wide.glb
 route104_building.py  the Pretty Petal flower shop and Mr. Briney's cottage (both, or --variant NAME)
                                                              -> godot/assets/overworld/flower_shop.glb, briney_cottage.glb
+verdanturf_house.py  both sizes of Verdanturf's log house (both, or --variant NAME)
+                                                             -> godot/assets/overworld/verdanturf_house.glb, verdanturf_house_wide.glb
+battle_tent.py  the Battle Tent of Verdanturf, Slateport and Fallarbor, a 5x5 block
+                                                             -> godot/assets/overworld/battle_tent.glb
 rustboro_building.py  Rustboro's seven brick buildings and Devon's headquarters (all, or --variant NAME)
 rustboro_fountain.py  Rustboro's fountain: a stone pool, a bowl, and water the game animates
                                                              -> godot/assets/overworld/rustboro_*.glb, devon.glb
@@ -136,6 +144,8 @@ buildings. Room files can stage an outdoor preview.
 | `tree` | one per 2x2 tree block, between its two trunk tiles, 0.35 into the trunk row; any turn, size 0.97-1.07 (smaller opens gaps in a forest) | the trunk's base |
 | `flowers` | one per flower tile; any turn, size 0.95-1.05 | the tile's centre |
 | `planter` | two east–west troughs on a single blocked General 0x007 tile, one on each half | the tile’s centre |
+| `flower_box`, `flower_box_long` | one per box: Mauville 0x2b3, and 0x2b4 over 0x2bc | the middle of its one or two tiles |
+| `tall_flowers_yellow`, `tall_flowers_pink` | one per tile of Mauville 0x210-0x217 or 0x208-0x20f (Verdanturf, Route 117); any turn, size 0.95-1.05 | the tile's centre |
 | `hedge` | one connected piece per blocked garden hedge tile | the tile’s centre |
 | `fence`, `iron_fence`, `blue_fence`, `log_fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
@@ -149,6 +159,8 @@ buildings. Room files can stage an outdoor preview.
 | `birch_lab` | the lab's 7x5 block; the top row is roof the player walks behind | the middle of the 7x4 building rows |
 | `pokemon_center`, `poke_mart`, `oldale_house`, `petalburg_house` | their 4x4 block; the top row is roof | the middle of the 4x3 building rows |
 | `petalburg_house_wide` | Wally’s 5×4 block, with the door in the third column | the middle of the 5×3 building rows |
+| `verdanturf_house`, `verdanturf_house_wide` | their 4x4 and 5x4 blocks; the top row is roof, the door in the second or third column | the middle of the width, 1.5 tiles north of the block's south edge |
+| `battle_tent` | its 5x5 block in three towns, the door in the third column of the bottom row | the block's middle |
 | `rustboro_*`, `devon` | each its own block in Rustboro, 5x5 to 10x9; the top row is roof | the middle of the width, 1.5 tiles north of the block's south edge |
 | `rustboro_fountain` | its 3x3 block in Rustboro | the block's middle |
 | `cave_entrance` | loose stones in rock and ash finishes. The terrain mesh forms the entire passage. Single-cell patterns select the cave artwork because shops also use non-animated doors | the warp tile’s centre at floor level |
@@ -190,6 +202,12 @@ another, so only the chimney carries the UVs its cement texture needs.
 | wood_sign | 780 | 1 | a palette of plain colours |
 | puddle | at most 110 per piece, 490 across nine meshes | 2 | a palette of plain colours |
 | soil_bed | at most 898 per piece, 2,914 across nine meshes | 1 | a palette of plain colours |
+| verdanturf_house | 10,448 | 4 | a palette of plain colours |
+| verdanturf_house_wide | 12,620 | 4 | a palette of plain colours |
+| battle_tent | 10,682 | 3 | a palette of plain colours |
+| flower_box | 2,520 | 1 | a palette of plain colours |
+| flower_box_long | 4,312 | 1 | a palette of plain colours |
+| tall_flowers_yellow, _pink | 692 | 1 | a palette of plain colours |
 | gym | 10,922 | 11 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
@@ -249,6 +267,10 @@ from a ridge along its middle. Its water is ordinary geometry with three materia
 animates by name: `water_pool` (level water that something falls into), `water_flow` (streams in
 the air) and `water_dribble` (single drops running down stone). Any model can use them if it lays
 its UVs out as the shaders of those names in `godot/assets/terrain` expect. Blender previews show them still.
+
+Flowers sway in the game's view without anything in the model: the client leans what stands above
+`sways_from` in the steps of the game's own frames ([object mapping guide](../../../docs/objects.md)).
+Such a model stands upright, with single-sided materials.
 
 ## The ledge kit
 

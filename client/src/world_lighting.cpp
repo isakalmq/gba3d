@@ -24,6 +24,7 @@ const std::map<std::string, const char*> WaterSurfaces = {
     {"water_dribble", "res://assets/terrain/dribble.gdshader"},
     {"water_puddle", "res://assets/terrain/puddle.gdshader"},
 };
+constexpr float PixelsPerTile = 16, FramesPerSecond = 60;
 }  // namespace
 
 void WorldLighting::set_room(DirectionalLight3D* sun, Environment* env, bool indoors) const {
@@ -97,6 +98,22 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
         paint->set_shader_parameter("relief_scale", base->get_normal_scale());
     }
     if (!person) materials_.emplace(Surface{mesh, source}, paint);
+    return paint;
+}
+
+Ref<Material> WorldLighting::sway(const Ref<Mesh>& mesh, const Ref<Material>& source, const emerald::Sway& sway,
+                                  float from) {
+    Ref<ShaderMaterial> paint = this->paint(mesh, source);
+    if (paint.is_null()) return source;
+    paint->set_shader(ResourceLoader::get_singleton()->load("res://assets/lighting/paint_sway.gdshader"));
+    PackedVector2Array steps;
+    for (auto [east, down] : sway.steps) steps.push_back(Vector2(east, down) / PixelsPerTile);
+    steps.resize(emerald::Sway::MaxSteps);
+    paint->set_shader_parameter("sway_steps", steps);
+    paint->set_shader_parameter("sway_count", static_cast<int>(sway.steps.size()));
+    paint->set_shader_parameter("sway_seconds", static_cast<float>(sway.frames) / FramesPerSecond);
+    const AABB bounds = mesh->get_aabb();
+    paint->set_shader_parameter("sway_range", Vector2(from, bounds.position.y + bounds.size.y));
     return paint;
 }
 

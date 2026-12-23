@@ -383,19 +383,21 @@ const WorldView3D::Model* WorldView3D::model(const std::string& name) {
     return slot ? &*slot : nullptr;
 }
 
-Ref<Mesh> WorldView3D::painted(const std::string& name, const Ref<Mesh>& mesh) {
+Ref<Mesh> WorldView3D::painted(const WorldPlan::Batch& batch, const Ref<Mesh>& mesh) {
     bool grounded = !heights_map_.empty() && ground_material_.is_valid();
     auto& cache = painted_[grounded];
-    if (auto it = cache.find(name); it != cache.end()) return it->second;
+    if (auto it = cache.find(batch.name); it != cache.end()) return it->second;
     Ref<ArrayMesh> copy = mesh->duplicate();
     if (copy.is_null()) return mesh;
     for (int i = 0; i < copy->get_surface_count(); i++) {
         Ref<Material> m = copy->surface_get_material(i);
         if (grounded && m.is_valid() && GroundSurfaces.contains(std::string(m->get_name().utf8().get_data())))
             copy->surface_set_material(i, ground_material_);
-        else copy->surface_set_material(i, lighting_.paint(mesh, m));
+        else
+            copy->surface_set_material(
+                i, batch.sway ? lighting_.sway(mesh, m, *batch.sway, batch.sways_from) : lighting_.paint(mesh, m));
     }
-    cache[name] = copy;
+    cache[batch.name] = copy;
     return copy;
 }
 
@@ -592,7 +594,8 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
         Ref<Material> material;
         Transform3D local;   // the prop's place within its model
     };
-    auto look_of = [&](const std::string& name) -> std::optional<Look> {
+    auto look_of = [&](const WorldPlan::Batch& batch) -> std::optional<Look> {
+        const std::string& name = batch.name;
         if (name == "floor") return Look{box(Vector3(1, 0.2f, 1)), mat(Color(0.33f, 0.5f, 0.26f)), {}};
         if (name == "floor_dark") return Look{box(Vector3(1, 0.2f, 1)), mat(Color(0.24f, 0.38f, 0.2f)), {}};
         if (name == "wall") return Look{box(Vector3(1, 1.2f, 1)), mat(Color(0.5f, 0.48f, 0.46f)), {}};
@@ -606,7 +609,7 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
             return Look{marker_box(0.9f), marker_material(Color(0.45f, 0.82f, 0.42f), Color(0.13f, 0.38f, 0.14f)), {}};
         const Model* m = model(name);
         if (!m) return std::nullopt;
-        return Look{painted(name, m->mesh), Ref<Material>(), m->local};
+        return Look{painted(batch, m->mesh), Ref<Material>(), m->local};
     };
     const TerrainInput& tin = plan.terrain_input;
     const Vector3 world_offset(static_cast<float>(origin_.first), origin_height_, static_cast<float>(origin_.second));
@@ -705,7 +708,7 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
     // non-square chunks were at most about 10% faster, with up to 65% more draw calls.
     for (const auto& b : plan.batches) {
         if (b.xf.empty()) continue;
-        auto look = look_of(b.name);
+        auto look = look_of(b);
         if (!look) continue;   // a prop with no model in the kits
         std::map<std::pair<int, int>, std::vector<const Xform*>> chunks;
         for (const Xform& xf : b.xf) {
@@ -719,10 +722,16 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
             Ref<MultiMesh> mm;
             mm.instantiate();
             mm->set_transform_format(MultiMesh::TRANSFORM_3D);
+            mm->set_use_custom_data(b.sway.has_value());
             mm->set_mesh(look->mesh);
             mm->set_instance_count(static_cast<int>(xfs.size()));
-            for (size_t i = 0; i < xfs.size(); i++)
+            for (size_t i = 0; i < xfs.size(); i++) {
                 mm->set_instance_transform(static_cast<int>(i), xform(*xfs[i]) * look->local);
+                if (b.sway) {
+                    const float later = static_cast<float>(b.later_of(static_cast<size_t>(xfs[i] - b.xf.data())));
+                    mm->set_instance_custom_data(static_cast<int>(i), Color(later, 0, 0, 0));
+                }
+            }
             auto* mmi = memnew(MultiMeshInstance3D);
             mmi->set_name(gstr(name));
             mmi->set_multimesh(mm);

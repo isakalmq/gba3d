@@ -289,7 +289,14 @@ TEST_SUITE("data") {
                               "soil_bed",
                               "sign.wood",
                               "shop.flower",
-                              "cottage.briney"}) {
+                              "cottage.briney",
+                              "house.verdanturf",
+                              "house.verdanturf.wide",
+                              "battle_tent",
+                              "planter.roses",
+                              "planter.roses.long",
+                              "flowers.tall.yellow",
+                              "flowers.tall.pink"}) {
             CAPTURE(t);
             REQUIRE(objects.type(t));
             CHECK(objects.type(t)->model);
@@ -318,6 +325,38 @@ TEST_SUITE("data") {
             object_types_json,
             R"({"patterns": [], "tiles": {"gTileset_General": {"0x170": "unknown"}}, "empty": {"gTileset_General": ["0x170"]}})",
             512));
+    }
+
+    TEST_CASE("flowers sway in the steps of the game's tileset animations") {
+        // src/tileset_anims.c: QueueAnimTiles_General_Flower shows frames 0, 1, 0, 2, a new one every 16 frames
+        const ObjectMap& objects = Game::find("BPEE")->objects;
+        const auto& bed = objects.type("flowers")->sway;
+        REQUIRE(bed);
+        CHECK(bed->frames == 16);
+        CHECK(bed->steps.size() == 4);
+        CHECK(bed->steps[0] == bed->steps[2]);
+        CHECK(bed->later(0x004) == 0);
+        // QueueAnimTiles_Mauville_Flowers: every 8 frames of the counter's 256, and a metatile's
+        // tiles n (VDests[n]) run n steps late: the 12 steps of Flower1, then Flower1_B over and over
+        const auto& tall = objects.type("flowers.tall.yellow")->sway;
+        REQUIRE(tall);
+        CHECK(tall->frames == 8);
+        REQUIRE(tall->steps.size() == 256 / 8);
+        const int gust[] = {0, 0, 1, 2, 3, 3, 3, 3, 3, 3, 2, 1}, rest[] = {0, 0, 4, 4};
+        auto frame = [&](size_t t) { return t < 12 ? gust[t] : rest[t % 4]; };
+        for (size_t a = 0; a < 32; a++)
+            for (size_t b = 0; b < 32; b++) CHECK((tall->steps[a] == tall->steps[b]) == (frame(a) == frame(b)));
+        CHECK(tall->steps[0] == std::pair{0.f, 0.f});
+        CHECK(tall->later(0x210) == 0);
+        CHECK(tall->later(0x217) == 7);
+        CHECK(tall->later(0x20a) == 2);
+        CHECK(objects.type("flowers.tall.pink")->sway == tall);
+        CHECK_FALSE(objects.type("planter.roses")->sway); // its tiles are still
+        for (const char* sway : {R"("types": ["spaceship"], "frames": 8, "steps": [[0, 0]])",
+                                 R"("types": ["flowers"], "frames": 0, "steps": [[0, 0]])",
+                                 R"("types": ["flowers"], "frames": 8, "steps": [])"})
+            CHECK_THROWS(ObjectMap::parse(object_types_json,
+                                          R"({"patterns": [], "sways": [{)" + std::string(sway) + "}]}", 512));
     }
 
     TEST_CASE("objects are found by their whole block of metatiles; a part alone is a fragment") {

@@ -30,6 +30,8 @@ holds each type's label and model:
   both jitter values at zero.
 - **`flat`** is for what lies on the ground (a puddle, a bed of soil): the ground round it
   isn't shaded as at the foot of something that stands there.
+- **`sways_from`** is for a plant that the game sways in the wind (`sways` below): the height
+  in tiles up to which it stands still. Above it, the lean grows to the model's top.
 - **`ground: "free"`** lets the terrain shape the ground under it like rock (trees on a
   slope). **`ground: "water"`** draws its tiles as the water it stands in (the grey rocks in
   the sea, `sea_rock`, whose model brings its own foam), and **`ground: "shallow"`** as
@@ -101,6 +103,13 @@ still needs naming. A lone part of a known object (a fragment) is green too.
 - **`connection_limits`** optionally restricts which edges of a single-tile object can join
   its neighbours. Use tileset → metatile id → allowed directions. General `0x140` uses
   `"NS"` to keep the parallel fences on Route 123 separate. By default all sides can join.
+- **`sways`**: how the game's tile animation sways a type's plants in the wind. `steps` are
+  its frames in order, each lasting `frames` frames: how many pixels the plant's top stands
+  `[east, down the screen]` of where it is upright, measured on the drawn frames. Where the
+  tileset has a run of `variants` metatiles of the same plant, each a step later than the one
+  before, `runs` names the first of each: Route 117's fields are laid out with them so that a
+  gust passes over from the east. The 3D view leans its models by the same amounts, at the same
+  pace and in the same order.
 - **`overrides`**: location-based. Each override is
   `{"map": "RUSTBORO_CITY", "at": [12, 5], "type": "pokemon_center", "use": "pokemon_center.rustboro"}`:
   - `map` is a map name, without `MAP_`;
