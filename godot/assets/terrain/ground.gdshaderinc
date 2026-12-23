@@ -106,8 +106,9 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec3 weights) {
 	vec3 colour = texelFetch(ground_palette, ivec2(over, 0), 0).rgb;
 	if (over != other && number < 255) {
 		// the rim, and a softer band behind it
-		vec3 rim = texelFetch(ground_palette, ivec2(number - 1, 2), 0).rgb;
-		vec3 band = texelFetch(ground_palette, ivec2(number - 1, 3), 0).rgb;
+		vec4 rim_texel = texelFetch(ground_palette, ivec2(number - 1, 2), 0);
+		vec4 band_texel = texelFetch(ground_palette, ivec2(number - 1, 3), 0);
+		vec3 rim = rim_texel.rgb / rim_texel.a, band = band_texel.rgb / band_texel.a;   // over 1 lightens
 		colour *= mix(rim, vec3(1.0), smoothstep(0.62 - aa, 0.70 + aa, line + 0.16 * ragged));
 		colour *= mix(band, vec3(1.0), smoothstep(0.75, 1.0, line + 0.1 * ragged));
 	}

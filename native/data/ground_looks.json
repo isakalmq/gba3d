@@ -1,5 +1,5 @@
 {
- "_doc": "How the 3D view draws each ground class (tools/heights/grounds_<game>.json names them), for any game: 'lawn' and 'sand' are how much of the terrain shader's meadow and sand look a quarter tile of the class gets (0-1), 'litter' how thickly fallen leaves lie on it (0-1), 'stone' carries a continuous rock texture over the ground and cliffs, 'colour' an RGB (0-1) that replaces the class's plain colour from the game's file. 'edges' says which grounds it ends against in a crisp line, by class, by family (the part before the dot) or '*' for any: 'rim' and 'band' are factors (RGB, 0-1) on its colour in a narrow rim along the line and a softer band behind it. Where neither ground has an edge against the other, they blend. A class not listed is drawn in its plain colour alone. docs/game-data.md.",
+ "_doc": "How the 3D view draws each ground class (tools/heights/grounds_<game>.json names them), for any game: 'lawn' and 'sand' are how much of the terrain shader's meadow and sand look a quarter tile of the class gets (0-1), 'litter' how thickly fallen leaves lie on it (0-1), 'stone' carries a continuous rock texture over the ground and cliffs, 'colour' an RGB (0-1) that replaces the class's plain colour from the game's file. 'edges' says which grounds it ends against in a crisp line, by class, by family (the part before the dot) or '*' for any: 'rim' and 'band' are factors (RGB, 0-1.5) on its colour in a narrow rim along the line and a softer band behind it. Where neither ground has an edge against the other, they blend. A class not listed is drawn in its plain colour alone. docs/game-data.md.",
  "looks": {
   "grass": {"lawn": 1, "colour": [0.64, 0.785, 0.705]},
   "grass.short": {"lawn": 1, "colour": [0.60, 0.77, 0.66]},
@@ -16,6 +16,9 @@
    "edges": {"*": {"rim": [0.965, 0.92, 0.86], "band": [0.99, 0.975, 0.95]}}
   },
   "sand.deep": {"colour": [0.835, 0.80, 0.64]},
+  "earth": {"sand": 1, "colour": [0.765, 0.705, 0.68]},
+  "earth.dug": {"sand": 0.4, "colour": [0.675, 0.595, 0.58], "edges": {"earth": {}}},
+  "path.dirt": {"sand": 0.6, "colour": [0.865, 0.78, 0.67], "edges": {"earth": {"rim": [1.04, 1.09, 1.15]}}},
   "rock": {"stone": true, "colour": [0.86, 0.735, 0.60]},
   "rock.olive": {"stone": true}
  }

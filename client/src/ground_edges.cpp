@@ -59,7 +59,14 @@ std::vector<uint8_t> ground_palette(const std::vector<GroundLook>& looks,
         put(i, 0, colour(static_cast<int>(i)));
         put(i, 1, {looks[i].lawn, looks[i].sand, looks[i].litter});
     }
-    for (size_t i = 0; i < edges.size(); i++) put(i, 2, edges[i].rim), put(i, 3, edges[i].band);
+    // A factor over 1 (a rim lighter than its ground) is stored as a share of the largest, whose
+    // inverse goes in alpha.
+    auto put_factor = [&](size_t x, int row, emerald::Colour c) {
+        const float most = std::max({c.r, c.g, c.b, 1.f});
+        put(x, row, {c.r / most, c.g / most, c.b / most});
+        out[4 * (static_cast<size_t>(row) * width + x) + 3] = static_cast<uint8_t>(std::lround(255 / most));
+    };
+    for (size_t i = 0; i < edges.size(); i++) put_factor(i, 2, edges[i].rim), put_factor(i, 3, edges[i].band);
     return out;
 }
 

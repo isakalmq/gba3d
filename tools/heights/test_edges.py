@@ -36,6 +36,18 @@ class OutlineTests(unittest.TestCase):
         art = ["rgrgrgrgrgrgrgrg"] + ["s" * 16] * 7 + ["ssssggssssssssss"] * 3 + ["s" * 16] * 5
         self.assertIsNone(ED.outline(tile(art), ["sand"] * 4, {"grass": {G}}))
 
+    def test_the_outer_grounds_own_marks_belong_to_it(self):
+        # a dash (r) of the grass cut off from the sand, whose own rim stays with it
+        art = ["g" * 16, "ggrrrrrrgggggggg", "g" * 16, "r" * 16] + ["s" * 16] * 12
+        cells = ED.outline(tile(art), ["sand"] * 4, {"grass": {G}})
+        self.assertEqual(rows(cells), ["g" * 16] * 3 + ["s" * 16] * 13)
+
+    def test_the_colour_an_edge_fades_out_in_is_outside_only_along_a_side(self):
+        # two fields a thin strip apart: hardly any pixel of it has the grass's own colour
+        art = ["rrssssssrrssssss", "grssssssrrssssss"] * 8
+        cells = ED.outline(tile(art), ["sand"] * 4, {"grass": {G} | {RIM}})
+        self.assertEqual(rows(cells), ["gg" + "s" * 6 + "gg" + "s" * 6] * 16)
+
     def test_a_strip_along_the_whole_side(self):
         art = ["grssssssssssssss", "ggrsssssssssssss"] * 8
         cells = ED.outline(tile(art), ["sand"] * 4, {"grass": {G}})

@@ -346,7 +346,10 @@ writes an *outline* (`tools/heights/edges.py`): a class for each of the tile's 1
 `edges` in `grounds_bpee.json` says which classes have outlines, and against what: the metatiles
 of `sand` and `grass.path` can show `grass`. The outer ground is found by its colour (its
 `examples`' commonest pixel), joined to the tile's side in a patch of at least four pixels. The
-rim the game draws belongs to the inner ground.
+rim the game draws belongs to the inner ground, and so do lone specks of the outer colour on it. Small
+marks the outer ground has of its own (the ash soil's dashes) belong to that. A ground whose edge
+fades out in dots of another colour names the colour in `fades`, and it counts as outside too:
+Fallarbor's dug fields lie a strip of three pixels apart, half of them such dots.
 
 The artwork also says what lies past the tile's side: a sign beside the edge of a path stands on
 the lawn the path ends in, so the export fills its ground with lawn (`edges.outer_sides`,
@@ -357,7 +360,7 @@ To give another pair of grounds the game's shape:
 1. Add the pair to `edges` in `grounds_bpee.json`, and an example of the outer ground if it has
    none, and rerun `export.py`.
 2. Give the inner ground's look an `edges` entry in `native/data/ground_looks.json`, by the other
-   class, its family or `*`, with the colours of its rim. Without one the two still blend. With
+   class, its family or `*`, with the colours of its rim (above 1 for a lighter one). Without one the two still blend. With
    one but no outlines, the line follows the quarter tiles, its corners slightly rounded.
 
 The 3D view draws the line in the terrain's shader, so it needs no code per pair.

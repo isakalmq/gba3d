@@ -83,4 +83,17 @@ TEST_CASE("the palette holds each ground's colour and look, and each line's rim"
     CHECK(p[4 * Grass] == 0);
     CHECK(p[4 * (3 + Sand) + 1] == 255);   // row 1: the look's sand
     CHECK(p[4 * 6] == 128);                // row 2: line 0's rim
+    CHECK(p[4 * 6 + 3] == 255);
+}
+
+TEST_CASE("a rim lighter than its ground is stored as a share, its inverse in alpha") {
+    auto l = looks();
+    for (auto& [other, edge] : l[Sand].edges) edge.rim = {1.25f, 1.f, 0.5f};
+    int width = 0;
+    auto p = gba3d::ground_palette(l, [](int) { return emerald::Colour{}; }, width);
+    const uint8_t* rim = &p[4 * 2 * static_cast<size_t>(width)];
+    CHECK(rim[0] == 255);
+    CHECK(rim[1] == 204);   // 1 / 1.25
+    CHECK(rim[2] == 102);
+    CHECK(rim[3] == 204);
 }

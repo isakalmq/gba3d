@@ -438,6 +438,49 @@
    ]
   },
   {
+   "type": "tree.fallarbor",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["?204|206|214|2c2|2cc ?205|207|215|2c3|2cd", "20c|20e|26c|26e|273|275|2ca|2cf 20d|20f|26b|26d|274|276|2cb|2ce"]
+  },
+  {
+   "type": "house.fallarbor.telescope",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["27d 27e 328 329", "285 286 286 287", "28d 29d 29e 28f", "295 2a5 2a6 297"]
+  },
+  {
+   "type": "house.fallarbor",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["322|344 323|345 323|345 324|346", "285 286 286 287", "28d 29d 29e 28f", "295 2a5 2a6 297"]
+  },
+  {
+   "type": "house.fallarbor.ash",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["2de 2df 2df 2fe", "2e6 2e7 2e7 306", "2ee 2ef 2ff 30e", "2f6 2f7 307 30f"]
+  },
+  {
+   "type": "crater",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["325 326 327", "32d 32e 32f", "335 336 337"]
+  },
+  {
+   "type": "sprout",
+   "piece": "ne",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["29f|2fc"]
+  },
+  {
+   "type": "sprout",
+   "piece": "sw",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["2a7|2ec"]
+  },
+  {
+   "type": "sprout",
+   "piece": "both",
+   "secondary": "gTileset_Fallarbor",
+   "rows": ["29b"]
+  },
+  {
    "type": "house.verdanturf",
    "secondary": "gTileset_Mauville",
    "rows": ["388 389 389 38a", "390 391 391 392", "398 399 38b 38c", "3a0 3a1 393 394"]
@@ -1397,54 +1440,19 @@
    "0x343": "unknown"
   },
   "gTileset_Fallarbor": {
-   "0x205": "unknown.plant",
-   "0x20c": "unknown",
-   "0x20e": "unknown",
-   "0x26b": "unknown.plant",
-   "0x26c": "unknown.plant",
-   "0x26d": "unknown.plant",
-   "0x26e": "unknown.plant",
+   "0x219": "stone.olive",
+   "0x21a": "stone.olive.pair",
+   "0x223": "stone.olive",
    "0x26f": "unknown",
-   "0x273": "unknown.plant",
-   "0x274": "unknown.plant",
-   "0x275": "unknown.plant",
-   "0x276": "unknown.plant",
-   "0x285": "unknown",
-   "0x286": "unknown",
-   "0x287": "unknown",
-   "0x28d": "unknown",
-   "0x28f": "unknown",
-   "0x295": "unknown.plant",
-   "0x297": "unknown.plant",
-   "0x29d": "unknown",
-   "0x29e": "unknown",
    "0x2a0": "unknown",
    "0x2a1": "unknown",
    "0x2a2": "unknown",
    "0x2a3": "unknown",
-   "0x2a5": "unknown.plant",
-   "0x2a6": "unknown",
    "0x2a9": "unknown",
    "0x2aa": "unknown",
    "0x2ab": "unknown",
-   "0x2ca": "unknown",
-   "0x2ce": "unknown.plant",
-   "0x2cf": "unknown.plant",
-   "0x2ee": "unknown",
-   "0x2ef": "unknown",
-   "0x2f6": "unknown.plant",
-   "0x2f7": "unknown.plant",
-   "0x307": "unknown",
-   "0x30e": "unknown",
-   "0x30f": "unknown.plant",
-   "0x322": "unknown",
-   "0x323": "unknown",
-   "0x324": "unknown",
    "0x330": "unknown.plant",
-   "0x331": "unknown.plant",
-   "0x344": "unknown",
-   "0x345": "unknown",
-   "0x346": "unknown"
+   "0x331": "unknown.plant"
   },
   "gTileset_Fortree": {
    "0x206": "water",
