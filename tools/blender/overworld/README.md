@@ -202,7 +202,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | soil_bed | at most 898 per piece, 2,914 across nine meshes | 1 | a palette of plain colours |
 | verdanturf_house | 10,448 | 4 | a palette of plain colours |
 | verdanturf_house_wide | 12,620 | 4 | a palette of plain colours |
-| battle_tent | 13,840 | 4 | a palette of plain colours, and the shades of the canopy painted on a 512x512 px picture |
+| battle_tent | 11,684 | 3 | a palette of plain colours |
 | flower_box | 2,520 | 1 | a palette of plain colours |
 | flower_box_long | 4,312 | 1 | a palette of plain colours |
 | tall_flowers_yellow, _pink | 692 | 1 | a palette of plain colours |
