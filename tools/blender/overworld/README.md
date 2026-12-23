@@ -237,7 +237,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | fortree_tree | 4,680 across two meshes, 154 KiB | 2 | two palettes of plain colours |
 | rope_bridge | 3,296 across eight meshes, 114 KiB | 1 | a palette of plain colours |
 | fallarbor_house, _ash | 5,824 | 6 | a palette of plain colours |
-| fallarbor_house_telescope | 7,612 | 6 | a palette of plain colours |
+| fallarbor_house_telescope | 7,660 | 6 | a palette of plain colours |
 | fallarbor_tree | 1,330 | 1 | a palette of plain colours |
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
 | olive_stone | 574 across two meshes | 1 | a palette of plain colours |

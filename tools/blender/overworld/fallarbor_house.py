@@ -275,7 +275,7 @@ def roof(h):
 
 
 def telescope(h):
-    """Two upright tubes, open at the top, on a crossbar over a round stepped mount."""
+    """Two upright tubes, hollow and open at the top, on a crossbar over a round stepped mount."""
     x, y, z = SCOPE_X, RIDGE - 0.08, TOP + 0.12
     h.box("plate", (x - 0.7, y - 0.55, z - 0.42), (x + 0.7, y + 0.55, z - 0.04), 0.02)
     h.box("mount", (x - 0.75, y - 0.62, z - 0.06), (x + 0.75, y + 0.62, z + 0.12), 0.04)
@@ -287,30 +287,31 @@ def telescope(h):
         z += height
     h.cylinder("tube", 0.22, 0.4, (x, y, z + 0.2))
     bar = z + 0.46
-    h.cylinder("tube", 0.19, 1.0, (x, y, bar), axis="X", bevel=0.0)
+    h.cylinder("tube", 0.19, 0.53, (x, y, bar), axis="X", bevel=0.0)  # as far as the tubes' walls
     for s in (-1, 1):
         outside, inside = 0.26, 0.19
         foot, top = bar - 0.42, bar + 0.6
-        rim = [(0.0, foot), (outside - 0.04, foot), (outside, foot + 0.04), (outside, top - 0.12)]
-        parts = (
-            ("tube", rim + [(outside, top - 0.13)]),
-            (
-                "lip",
-                [
-                    (outside, top - 0.13),
-                    (outside + 0.035, top - 0.1),
-                    (outside + 0.035, top - 0.02),
-                    (outside, top),
-                    (inside, top),
-                    (inside, top - 0.1),
-                ],
-            ),
-            ("lens", [(inside, top - 0.1), (0.0, top - 0.06)]),
-        )
-        for colour, outline in parts:
-            ob = kit.lathe("tube", outline, (x + s * 0.49, y, 0), h.mat(colour), 20)
-            kit.smooth(ob, 40)
-            h.parts.append(ob)
+        # one closed outline, up the outside, over the lip and down the inside to a floor: an open
+        # one leaves it to chance which way a wall faces, and those facing away aren't drawn
+        lip, floor = top - 0.13, bar - 0.3
+        outline = [(0.0, foot), (outside - 0.04, foot), (outside, foot + 0.04), (outside, lip)]
+        outline += [(outside + 0.035, lip + 0.03), (outside + 0.035, top - 0.02), (outside, top), (inside, top)]
+        outline += [(inside, floor), (0.0, floor)]
+        ob = kit.lathe("tube", outline, (x + s * 0.49, y, 0), h.mat("tube"), 24)
+        uv = ob.data.uv_layers.active.data
+        for face in ob.data.polygons:
+            middle = face.center
+            away = math.hypot(middle.x, middle.y)
+            if away < inside and middle.z > floor - 0.01:
+                colour = "lens" if middle.z < floor + 0.01 else "plate"
+            elif middle.z > lip:
+                colour = "lip"
+            else:
+                continue
+            for k in face.loop_indices:
+                uv[k].uv = ((h.palette.keys.index(colour) + 0.5) / len(h.palette.keys), 0.5)
+        kit.smooth(ob, 40)
+        h.parts.append(ob)
 
 
 def build(name, out, blend):
