@@ -11,10 +11,10 @@ writes godot/assets/overworld/battle_tent.glb. What the sprite shows (5x5 tiles;
   the canopy  orange beams that lie on the white of the dome, all of one colour: the sprite's
               other shades are light and shadow. They are two revolves round the hall's axis. The
               first is the side view of a pillar, a thick foot, a step, and one thickness from
-              there to the top, and is cut into eight pillars with flat sides; the two in front
+              there to the top, measured square to the dome, and is cut into eight pillars with flat sides; the two in front
               end on the porch. The second is a D lying on its back, which runs round the blue top
-              and joins the pillars in pairs, left, right and behind. A pillar comes up to the
-              D's highest line and goes down to the blue top in the D's own curve
+              and joins the pillars in pairs, left, right and behind. A pillar runs
+              into the D's curve without a bend and follows it over the top to the blue
   the porch   a grey slab with a white edge on two red pillars, striped white, whose inner
               sides slant in to the doors, and the tents' crest in front of the slab
 
@@ -126,12 +126,12 @@ def hall(inside):
 
 
 # -- the canopy ----------------------------------------------------------------------------
-# The D that joins two pillars: its middle's radius, half its width, and the heights of its sides
-# and its top
-RING, RING_HALF, RING_SIDE, RING_TOP = 1.32, 0.3, 2.5, 2.9
-# The side view of a pillar, (radius, height) from the ground to the D's highest line
-PILLAR = [(2.6, 0), (2.6, 1.2), (2.47, 1.33), (2.38, 1.49), (2.33, 1.7), (2.31, 1.92), (2.25, 2.17)]
-PILLAR += [(2.13, 2.42), (1.95, 2.62), (1.73, 2.78), (1.5, 2.88), (RING, RING_TOP)]
+THICK = 0.37  # how far a pillar stands out from the dome above its step, square to the dome
+# The D that joins two pillars: the radius of its side by the blue top, half its width, its height
+RING_INNER, RING_HALF, RING_HEIGHT = 1.02, 0.3, 0.4
+# The side view of a pillar, (radius, height), from the ground to the end of its step
+FOOT = (2.6, 0)
+STEP = [(2.6, 1.2), (2.47, 1.33), (2.38, 1.49)]
 HALF = 0.25  # half a pillar's width
 FRONT_PILLAR = 21  # degrees to either side of the door
 PAIRS = ((62, 114), (150, 210), (246, 298))  # the pillars that are joined, in degrees from the front
@@ -148,13 +148,43 @@ def curve(points, n):
     return [*line, points[-2]]
 
 
+def above(z):
+    """The point THICK out from the dome where the dome is z high, (radius, height), and the
+    direction out."""
+    dr = (radius_at(z + 0.001) - radius_at(z - 0.001)) / 0.002
+    out = np.array([1, -dr]) / math.hypot(1, dr)
+    return np.array([radius_at(z), z]) + THICK * out, out
+
+
+def touch(z):
+    """The D that a pillar's outer line runs into without a bend where the dome is z high: the
+    middle of its flat side, and the angle on it where they touch."""
+    point, out = above(z)
+    a = math.atan2(out[1] * RING_HEIGHT, out[0] * RING_HALF)
+    return point - (RING_HALF * math.cos(a), RING_HEIGHT * math.sin(a)), a
+
+
+def fit():
+    """The height of the dome where that D ends at RING_INNER."""
+    low, high = 2.2, 2.65
+    for _ in range(40):
+        z = (low + high) / 2
+        low, high = (z, high) if touch(z)[0][0] - RING_HALF > RING_INNER else (low, z)
+    return low
+
+
 def ring(first, last, n):
     """`n` points on the D, (radius, height), between two angles: 0 is its outer side, a half turn
     the one by the blue top."""
-    return [
-        (RING + RING_HALF * math.cos(a), RING_SIDE + (RING_TOP - RING_SIDE) * math.sin(a))
-        for a in np.linspace(first, last, n)
-    ]
+    (r, z), _ = touch(fit())
+    return [(r + RING_HALF * math.cos(a), z + RING_HEIGHT * math.sin(a)) for a in np.linspace(first, last, n)]
+
+
+def side_view():
+    """A pillar from the ground up: the foot, the step, one thickness over the dome, and the D."""
+    end = fit()
+    over = [above(z)[0] for z in np.linspace(1.72, end, 16)]
+    return [FOOT, *curve([*STEP, over[0]], 3), *over[1:], *ring(touch(end)[1], math.pi, 10)[1:]]
 
 
 def solid(rows):
@@ -179,7 +209,7 @@ def pillar(deg, bottom=0.0):
         return (far * math.sin(a) + w * math.cos(a), w * math.sin(a) - far * math.cos(a), z)
 
     rows = []
-    for r, z in [PILLAR[0], *curve(PILLAR[1:], 3), *ring(math.pi / 2, math.pi, 7)[1:]]:
+    for r, z in side_view():
         if z >= bottom:
             deep, low = min(1.75, r), float(np.interp(z, [0, 1.92, 2.94], [0, 1.6, 2.16]))  # out of sight in the hall
             rows.append([at(deep, HALF, low), *(at(r, w, z) for w in (HALF, 0, -HALF)), at(deep, -HALF, low)])
@@ -189,7 +219,8 @@ def pillar(deg, bottom=0.0):
 def join(first, last):
     """The part of the second revolve between two pillars, from the side of one to the side of the
     other."""
-    profile = [(RING + RING_HALF, 2.2), *ring(0, math.pi, 13), (RING - RING_HALF, 2.2)]
+    arc = ring(0, math.pi, 13)
+    profile = [(arc[0][0], 2.2), *arc, (arc[-1][0], 2.2)]
     rows = []
     for t in np.linspace(0, 1, 13):
         row = []
