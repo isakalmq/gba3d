@@ -8,7 +8,7 @@ writes all three to godot/assets/overworld, or only --variant's. Read off the Fa
 
   sprout       four round leaves in a cross, half a tile across: in the tile's north-east quarter
                (`ne`, 0x29f), its south-west one (`sw`, 0x2a7) or in both (`both`, 0x29b)
-  olive_stone  `stone` a split boulder with smaller rocks at its foot, a tile across (0x219, 0x223),
+  olive_stone  `stone` a single boulder, a tile across (0x219, 0x223),
                `pair` a smaller one with two more before it (0x21a)
   crater       where something fell, 3x3 tiles (0x325-0x337): a low ring thrown up round a hollow,
                with scorched streaks away from it. The dug soil round it is a ground class.
@@ -95,11 +95,10 @@ def sprouts():
 
 
 # -- rocks -------------------------------------------------------------------------------------
-# A piece's lumps, chiselled like the grey rock in the sea (sea_rock.py) and lit the same way: each
-# (middle, half its size each way, its cuts, seed, lean, turn). What sets these apart is the split
-# boulder: a slab with a broad sloping top (`SLOPE`), and a taller one that leans away behind it.
+# A piece's rocks, chiselled like the grey one in the sea (sea_rock.py) and lit the same way: each
+# (middle, half its size each way, its cuts, seed, lean, turn). `SLOPE` is the boulder's own shape: a
+# broad top that slopes to the viewer over two steep faces.
 SLOPE = ((0.12, -0.40, 1.0), 0.66), ((-0.62, -0.80, 0.30), 0.74), ((0.55, -0.86, 0.22), 0.76)
-PEAK = ((0.30, -0.30, 1.0), 0.78), ((-0.75, -0.45, 0.62), 0.74), ((0.85, -0.10, 0.50), 0.76)
 
 
 def cuts(shape, seed):
@@ -113,15 +112,9 @@ def chip(count, east, north, seed):
 
 
 ROCKS = {
-    "stone": (
-        ((0.08, -0.03, 0.0), (0.36, 0.30, 0.50), cuts(SLOPE, 3), 3, 4, (0.03, 0.05), 0.0),
-        ((-0.12, 0.13, 0.0), (0.35, 0.25, 0.64), cuts(PEAK, 5), 3, 2, (-0.04, 0.03), 0.15),
-        ((0.33, 0.13, -0.02), (0.14, 0.15, 0.27), chip(8, 0.4, -0.3, 6), 2, 7, (0, 0), 0.4),
-        ((-0.28, -0.17, -0.02), (0.15, 0.13, 0.18), chip(7, -0.2, -0.3, 9), 2, 3, (0, 0), 1.1),
-    ),
+    "stone": (((0.0, 0.0, 0.0), (0.44, 0.40, 0.64), cuts(SLOPE, 3), 3, 4, (0.03, 0.05), 0.0),),
     "pair": (
-        ((0.11, 0.11, 0.0), (0.27, 0.23, 0.37), cuts(SLOPE, 8), 3, 9, (0.03, 0.05), 0.2),
-        ((-0.04, 0.22, 0.0), (0.25, 0.18, 0.47), cuts(PEAK, 4), 3, 6, (-0.04, 0.03), 0.2),
+        ((0.04, 0.16, 0.0), (0.32, 0.27, 0.45), cuts(SLOPE, 8), 3, 9, (0.03, 0.05), 0.2),
         ((-0.22, -0.20, -0.02), (0.19, 0.18, 0.24), chip(8, -0.2, -0.3, 5), 2, 5, (0, 0), 0.6),
         ((0.27, -0.23, -0.02), (0.13, 0.13, 0.16), chip(7, 0.2, -0.2, 8), 2, 6, (0, 0), 0.2),
     ),

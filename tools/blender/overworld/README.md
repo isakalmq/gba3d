@@ -240,7 +240,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | fallarbor_house_telescope | 7,612 | 6 | a palette of plain colours |
 | fallarbor_tree | 1,330 | 1 | a palette of plain colours |
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
-| olive_stone | 1,160 across two meshes | 1 | a palette of plain colours |
+| olive_stone | 574 across two meshes | 1 | a palette of plain colours |
 | crater | 751 | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
@@ -330,7 +330,7 @@ leaves: with leaves the trees looked like lettuces. The trees of Mt. Chimney, Ja
 are another sprite (pink evergreens) and need a model of their own.
 
 The grey-green rocks are chiselled as the grey one in the sea is (`kit.lump`, `kit.chisel`): soft facets, a
-pale top, a dull foot and smaller rocks leaning on them. Their own shape is a boulder split in two.
+pale top and a dull foot. The big one is a single boulder, as drawn, with a broad top sloping to the viewer.
 
 The dug fields, the paths and the soil the crater lies in are ground classes, not models
 ([ground outlines](../../../docs/height-solver.md#ground-outlines)).
