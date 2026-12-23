@@ -12,8 +12,9 @@ writes godot/assets/overworld/battle_tent.glb. What the sprite shows (5x5 tiles;
               sprite's other shades are light and shadow. The shell is the side view of a beam
               spun round the hall (a revolve): a thick foot, a step, and one thickness from there
               to its flat end at the blue top. The openings leave three pairs of legs, left, right
-              and behind, each joined beside the blue top. Two short straps, joined to nothing,
-              come out from under the blue top and end on the porch
+              and behind, each joined beside the blue top, and two short legs in front, joined to
+              nothing, that end on the porch. A leg has flat sides and sharp edges; at the top the
+              edges are round, so that a beam is a D on its back there
   the porch   a grey slab with a white edge on two red pillars, striped white, whose inner
               sides slant in to the doors, and the tents' crest in front of the slab
 
@@ -126,17 +127,18 @@ def hall(inside):
 
 
 # -- the canopy ----------------------------------------------------------------------------
-# The side view of a beam, (radius, height) from the ground to the top: its outer line, and the
-# inner one, which is out of sight in the hall.
-FOOT = [(2.6, 0), (2.6, 1.2)]
-BEAM = [(2.47, 1.33), (2.38, 1.49), (2.33, 1.7), (2.31, 1.92), (2.25, 2.17), (2.13, 2.42), (1.95, 2.62)]
-TOP = [(1.72, 2.77), (1.45, 2.88), (1.2, 2.93), (1.04, 2.94)]
-INNER = [(1.04, 2.4), (1.5, 2.15), (1.75, 1.8), (1.75, 0)]
-HALF = 0.3  # half a leg's width
-OPENING, CORNER = 1.4, 0.2  # how near the axis an opening comes, and the radius of its corners
+# The side view of a beam, (radius, height) from the ground to the top. The shell is this line
+# spun round the hall.
+SIDE_VIEW = [(2.6, 0), (2.6, 1.2), (2.47, 1.33), (2.38, 1.49), (2.33, 1.7), (2.31, 1.92), (2.25, 2.17)]
+SIDE_VIEW += [(2.13, 2.42), (1.95, 2.62), (1.72, 2.77), (1.45, 2.88), (1.2, 2.93), (0.8, 2.94)]
+HALF = 0.25  # half a leg's width
+TOP = 1.04  # the shell's edge at the blue top
+OPENING = 1.55  # how near the axis an opening between two legs comes
+ROUND = (2.3, 2.75, 0.18)  # the heights between which the edges turn round, and how tall the D is
+ACROSS = [math.pi * i / 8 for i in range(9)]  # the points across a beam, as angles of the D
 
 
-def curve(points, n=4):
+def curve(points, n):
     """A smooth line through the points (Catmull-Rom), `n` steps to a stretch."""
     points = [np.array(p, float) for p in points]
     points = [2 * points[0] - points[1], *points, 2 * points[-1] - points[-2]]
@@ -147,67 +149,117 @@ def curve(points, n=4):
     return [*line, points[-2]]
 
 
-def shell():
-    """The side view of a beam, spun all round the hall."""
-    line = [FOOT[0], *(tuple(p) for p in curve([FOOT[1], *BEAM, *TOP], 2)), *INNER, FOOT[0]]
-    return kit.lathe("canopy", line, loc=(0, CENTRE, 0), segments=96)
+LINE = [SIDE_VIEW[0], *curve(SIDE_VIEW[1:], 3)]
 
 
-def pair(first, last):
-    """Two legs, at `first` and `last` degrees round from the front, and what joins them at the
-    top: the part of the shell over a U in plan, with flat sides along both legs."""
-    middle, spread = math.radians((first + last) / 2), math.radians((last - first) / 2)
-    # the U is drawn as (ahead, sideways) from the axis, with the opening ahead; one half of it first
-    along = np.array([math.cos(spread), math.sin(spread)])
-    side = np.array([-along[1], along[0]])
-    # a corner of the opening is a circle that touches the leg's side and the opening's round end
-    off = HALF + CORNER
-    centre = along * math.sqrt((OPENING + CORNER) ** 2 - off**2) - side * off
-    start, bend = math.atan2(side[1], side[0]), math.atan2(centre[1], centre[0])
-    turn = (bend + math.pi - start) % (2 * math.pi)
-    corner = [centre + CORNER * np.array([math.cos(a), math.sin(a)]) for a in np.linspace(start, start + turn, 6)]
-    end = [OPENING * np.array([math.cos(a), math.sin(a)]) for a in np.linspace(bend, 0, 5)[1:]]
-    half = [along * 3.5 + side * HALF, along * 3.5 - side * HALF, *corner, *end]
-    plan = [np.array([-HALF / math.sin(spread), 0]), *half, *(p * (1, -1) for p in half[-2::-1])]
-    ahead = np.array([math.sin(middle), -math.cos(middle)])
-    across = np.array([math.cos(middle), math.sin(middle)])
-    outline = [ahead * u + across * v for u, v in plan]
-    cutter = kit.extrude("plan", outline, 4, "XY", loc=(0, CENTRE, -0.5))
-    ob = kit.intersect(shell(), cutter, palette["cloth"])
-    kit.smooth(ob, 30)
-    parts.append(ob)
+def shell(r):
+    """The shell's height at radius r, above the foot's upright side."""
+    return float(np.interp(-r, [-p[0] for p in LINE[1:]], [p[1] for p in LINE[1:]]))
 
 
-def strap(s):
-    """One of the two in front, on side `s`: from under the blue top, down the dome and over the
-    porch to its front."""
-    run = curve([(0.8, 2.56, 24), (1.3, 2.47, 22), (1.68, 2.2, 20), (2.28, 2.16, 18)])
-    half, thick, sunk, bevel = 0.25, 0.2, 0.2, 0.03
-    verts = []
-    for i, (r, z, deg) in enumerate(run):
-        a = math.radians(s * deg)
-        before, after = run[max(i - 1, 0)], run[min(i + 1, len(run) - 1)]
-        dr, dz = after[0] - before[0], after[1] - before[1]
-        up = np.array([-dz * math.sin(a), dz * math.cos(a), dr]) / math.hypot(dr, dz)
-        across = np.array([math.cos(a), math.sin(a), 0])
-        at = np.array([r * math.sin(a), CENTRE - r * math.cos(a), z])
-        side = [(half, -sunk), (half, thick - bevel), (half - bevel, thick)]
-        verts += [tuple(at + across * u + up * v) for u, v in [*side, *((-u, v) for u, v in side[::-1])]]
-    n, k = len(run), 6
+def inside(z):
+    """Where a beam ends out of sight in the hall, below height z on the shell."""
+    return float(np.interp(z, [0, 1.92, 2.94], [0, 1.6, 2.16]))
+
+
+# Below, a point in plan is (ahead, sideways) from the hall's axis, and a row is the points across
+# a beam from its outer side, which ends by the blue top, to its inner one, by the opening.
+def rounded(row):
+    """The row's points, (ahead, sideways, height) on the shell, with its edges taken down to a D
+    lying on its back near the top."""
+    made = []
+    for (u, v, z), a in zip(row, ACROSS, strict=True):
+        r = math.hypot(u, v)
+        t = min(1, max(0, (z - ROUND[0]) / (ROUND[1] - ROUND[0])))
+        drop = t * t * (3 - 2 * t) * ROUND[2] * (1 - math.sin(a))
+        slope = (shell(r - 0.02) - shell(r + 0.02)) / 0.04
+        flat = math.hypot(slope, 1)  # the drop goes straight into the shell
+        made.append((u - drop * slope / flat * u / r, v - drop * slope / flat * v / r, z - drop / flat))
+    return made
+
+
+def leg_row(r, z, angle, middle=0.0):
+    """The row where a leg crosses radius r. The leg runs out at `angle`, with flat sides, along
+    a line that passes the axis at `middle`."""
+    out, side = (math.cos(angle), math.sin(angle)), (-math.sin(angle), math.cos(angle))
+
+    def at(radius, w, height):
+        far = math.sqrt(radius**2 - w**2)
+        return (out[0] * far + side[0] * w, out[1] * far + side[1] * w, height)
+
+    ways = [middle + HALF * math.cos(a) for a in ACROSS]
+    deep = min(1.75, r)
+    return [at(deep, ways[0], inside(z)), *rounded([at(r, w, z) for w in ways]), at(deep, ways[-1], inside(z))]
+
+
+def outline(angle, start, line, r, corner, n=13):
+    """One side of a beam in plan, `n` points: from radius `start` in along a leg's side, `line`
+    beside the leg's middle, round a corner, and at radius r round the axis to straight ahead."""
+    out, side = np.array([math.cos(angle), math.sin(angle)]), np.array([-math.sin(angle), math.cos(angle)])
+    w = line - corner
+    centre = out * math.sqrt((r + corner) ** 2 - w**2) + side * w
+    bend = math.atan2(centre[1], centre[0])
+    path = [out * math.sqrt(start**2 - line**2) + side * line]
+    for a in np.linspace(angle + math.pi / 2, bend + math.pi, 7):
+        path.append(centre + corner * np.array([math.cos(a), math.sin(a)]))
+    path += [r * np.array([math.cos(a), math.sin(a)]) for a in np.linspace(bend, 0, 9)[1:]]
+    way = np.concatenate([[0], np.cumsum(np.linalg.norm(np.diff(path, axis=0), axis=1))])
+    return [[float(np.interp(w, way, [p[k] for p in path])) for k in (0, 1)] for w in np.linspace(0, way[-1], n)]
+
+
+def mirrored(rows):
+    return [[(u, -v, z) for u, v, z in row] for row in rows]
+
+
+def beam(rows, middle):
+    """The solid through rows, with `middle` degrees round from the front straight ahead."""
+    a = math.radians(middle)
+    verts = [
+        (u * math.sin(a) + v * math.cos(a), CENTRE - u * math.cos(a) + v * math.sin(a), z)
+        for row in rows
+        for u, v, z in row
+    ]
+    n, k = len(rows), len(rows[0])
     faces = [tuple(range(k)), tuple(range((n - 1) * k, n * k))]
     for i in range(n - 1):
         faces += [(i * k + j, i * k + (j + 1) % k, (i + 1) * k + (j + 1) % k, (i + 1) * k + j) for j in range(k)]
-    ob = kit.from_pydata("strap", verts, faces, palette["cloth"])
+    ob = kit.from_pydata("beam", verts, faces, palette["cloth"])
     kit._fix_normals(ob)
     kit.smooth(ob, 30)
     parts.append(ob)
 
 
+def pair(middle, spread):
+    """Two legs, `spread` degrees to either side of `middle`, joined beside the blue top."""
+    angle, start = math.radians(spread), 1.72  # the radius where the legs' sides start to turn
+    rows = [leg_row(r, z, angle) for r, z in LINE if r > start + 0.03]
+    by_top = outline(angle, start, HALF, TOP, 0.2)
+    by_opening = outline(angle, start, -HALF, OPENING, 0.2)
+    for p, q in zip(by_top, by_opening, strict=True):
+        points = [[lerp(p[k], q[k], (1 - math.cos(a)) / 2) for k in (0, 1)] for a in ACROSS]
+        row = [(u, v, shell(math.hypot(u, v))) for u, v in points]
+        rows.append([(*p, inside(row[0][2])), *rounded(row), (*q, inside(row[-1][2]))])
+    beam([*rows, *mirrored(rows[-2::-1])], middle)
+
+
+def front():
+    """The two in front, cut off by the porch and at the edge of the blue top, where they end
+    round."""
+    angle, middle, end, nose = math.radians(13), 0.21, 0.88, 0.14
+    line = [(r, z) for r, z in LINE if z > 2 and r > end + nose]
+    for a in (0.4, 0.8, 1.2, math.pi / 2):
+        r = end + nose * (1 - math.sin(a))
+        line.append((r, shell(r) - nose * (1 - math.cos(a))))
+    rows = [leg_row(r, z, angle, middle) for r, z in line]
+    beam(rows, 0)
+    beam(mirrored(rows), 0)
+
+
 def canopy():
-    for first, last in ((62, 114), (150, 210), (-114, -62)):
-        pair(first, last)
-    strap(-1)
-    strap(1)
+    pair(88, 26)
+    pair(-88, 26)
+    pair(180, 30)
+    front()
 
 
 # -- the porch -----------------------------------------------------------------------------

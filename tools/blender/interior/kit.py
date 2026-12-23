@@ -669,43 +669,18 @@ def join(objs, name):
 DOOR_INSIDE = "#343a54"  # the dark behind an open door
 
 
-def _boolean(ob, other, operation):
-    """Apply a boolean with a closed solid, which is used up. The new faces keep its material."""
-    bpy.context.view_layer.update()
-    md = ob.modifiers.new("Cut", "BOOLEAN")
-    md.operation, md.object, md.solver, md.material_mode = operation, other, "EXACT", "TRANSFER"
-    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
-    ob.modifiers.clear()
-    ob.data = me
-    bpy.data.objects.remove(other)
-    return ob
-
-
 def cut(ob, lo, hi, mat):
     """Cut a box out of a closed solid: a doorway to walk into. The hole's walls, floor and
     ceiling get `mat`."""
-    return _boolean(ob, box_minmax("hole", lo, hi, mat), "DIFFERENCE")
-
-
-def intersect(ob, other, mat):
-    """The part of a closed solid that is inside another one, as a new object in `mat`. Both
-    solids are used up."""
-    _boolean(ob, other, "INTERSECT")
-    # The solver gives its vertices and faces in another order every time, and with it another
-    # triangulation. Sorted, the export is the same in every run.
-    at = [tuple(round(c, 5) + 0.0 for c in v.co) for v in ob.data.vertices]
-    verts = sorted(set(at))
-    index = {p: i for i, p in enumerate(verts)}
-    faces = []
-    for f in ob.data.polygons:
-        loop = [index[at[i]] for i in f.vertices]
-        loop = [v for i, v in enumerate(loop) if v != loop[i - 1]]
-        if len(loop) > 2:
-            first = loop.index(min(loop))
-            faces.append(tuple(loop[first:] + loop[:first]))
-    name, loc = ob.name, tuple(ob.location)
-    bpy.data.objects.remove(ob)
-    return from_pydata(name, verts, sorted(faces), mat, loc)
+    bpy.context.view_layer.update()
+    hole = box_minmax("hole", lo, hi, mat)
+    md = ob.modifiers.new("Cut", "BOOLEAN")
+    md.operation, md.object, md.solver, md.material_mode = "DIFFERENCE", hole, "EXACT", "TRANSFER"
+    me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))
+    ob.modifiers.clear()
+    ob.data = me
+    bpy.data.objects.remove(hole)
+    return ob
 
 
 def door_leaf(parts, motion, hinge=(0, 0, 0)):
