@@ -116,7 +116,8 @@ intent and the ones queued behind it (`aborted: user_input`).
 ## What the snapshot carries
 
 Besides the map, the player and the objects (each with its facing, `step_frames` while it
-steps, `jumping` over a ledge and `invisible` when the game hides it), the mode and the screen
+steps, `jumping` over a ledge, `invisible` when the game hides it, and its `level`: the
+elevation it came from, which tells who is on a bridge from who is under it), the mode and the screen
 `fade`, the snapshot has a field for each thing on screen that a view draws itself:
 
 - `text`: the message box (or a PokéNav call), `full` and `shown` so far, `waiting` at a

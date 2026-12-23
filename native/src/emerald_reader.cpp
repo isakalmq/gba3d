@@ -102,7 +102,9 @@ std::optional<ObjectInfo> read_object(Memory& mem, const Data& d, int slot) {
     o.y = mem.s16(at + 2) - gen3::MapOffset;
     o.prev_x = mem.s16(prev) - gen3::MapOffset;
     o.prev_y = mem.s16(prev + 2) - gen3::MapOffset;
-    o.elevation = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_ELEVATION)) & 0xF;
+    int elevations = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_ELEVATION));   // current:4, previous:4
+    o.elevation = elevations & 0xF;
+    o.level = elevations >> 4;
     o.facing = dir_from_byte(dirs & 0xF);
     o.movement_dir = dir_from_byte((dirs >> 4) & 0xF);
     o.movement_type = mem.u8(b + static_cast<uint32_t>(c.OBJECT_EVENT_MOVEMENT_TYPE));

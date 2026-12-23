@@ -10,6 +10,7 @@
 #include <cstdint>
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -88,6 +89,16 @@ struct WorldPlan {
     GroundHeights ground;
     /// Where people stand above the ground (ObjectType::stand_height), by tile.
     std::map<std::pair<int, int>, float> stand_heights;
+    /// The tiles of bridges that carry on over the ground (ObjectType::Ground::Overpass).
+    /// `ground` is the height of what lies under them.
+    struct Deck {
+        float height = 0;
+        int under = 0;   // the game's elevation of who passes below; anyone else is on the deck
+    };
+    std::map<std::pair<int, int>, Deck> decks;
+    /// The grid without those bridges, the metatiles of the ground under them in their place;
+    /// nothing on a map with none.
+    std::optional<emerald::MapGrid> under_decks;
     /// The boxes first, then the props in the order they were first placed.
     std::vector<Batch> batches;
     std::vector<Scene> scenes;

@@ -150,8 +150,11 @@ private:
     /// The ground under a point between tiles (tile coordinates, as tracks give them),
     /// blended between the tiles around it, so people walk smoothly up and down. On an
     /// object people stand higher on (ObjectType::stand_height: stairs, a bridge's deck), that
-    /// much higher, unless they are `under` it (surfing beneath a bridge).
-    float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos, bool under = false) const;
+    /// much higher, unless they are `afloat` (surfing beneath a bridge). Where a bridge people
+    /// also pass under covers the ground (WorldPlan::decks), `level` says which they are on
+    /// (Presentation::Track::level); none: the ground below.
+    float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos, bool afloat = false,
+                    std::optional<int> level = std::nullopt) const;
 
     /// Still water mirrors the world where the game draws reflections (WorldPlan::reflections):
     /// a second camera, mirrored in the water's surface, draws the world into reflection_view_

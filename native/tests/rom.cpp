@@ -287,6 +287,9 @@ struct StepDir {
     int dx, dy;
 };
 
+/// ELEVATION_MULTI_LEVEL (include/global.fieldmap.h): a bridge people also pass under
+constexpr int MultiLevel = 15;
+
 constexpr StepDir Steps[] = {
     {Dir::North, keys::Up, 0, -1},
     {Dir::South, keys::Down, 0, 1},
@@ -371,25 +374,38 @@ bool RomPlay::walkable(int x, int y, Pos goal) const {
 }
 
 std::optional<uint32_t> RomPlay::next_step(int x, int y) const {
+    // Where the walk stands: a tile, and the elevation the player has on it. A bridge people
+    // also pass under is one tile at two elevations.
+    struct At {
+        Pos tile;
+        int elevation;
+        auto operator<=>(const At&) const = default;
+    };
+    auto& g = h_.grid();
     auto& p = *s().player;
-    Pos start{p.x, p.y}, goal{x, y};
-    std::map<Pos, Pos> from{{start, start}};
-    std::deque<Pos> queue{start};
+    auto me = std::find_if(s().objects.begin(), s().objects.end(), [](auto& o) { return o.is_player; });
+    At start{{p.x, p.y}, me != s().objects.end() ? me->elevation : 0};
+    Pos goal{x, y};
+    std::map<At, At> from{{start, start}};
+    std::deque<At> queue{start};
     while (!queue.empty()) {
-        Pos c = queue.front();
+        At c = queue.front();
         queue.pop_front();
-        if (c == goal) {
-            while (from[c] != start) c = from[c];
+        if (c.tile == goal) {
+            while (from.at(c) != start) c = from.at(c);
             for (auto& st : Steps)
-                if (st.dx == c.first - start.first && st.dy == c.second - start.second) return st.key;
+                if (st.dx == c.tile.first - start.tile.first && st.dy == c.tile.second - start.tile.second)
+                    return st.key;
             return std::nullopt;
         }
         for (auto& st : Steps) {
-            Pos n{c.first + st.dx, c.second + st.dy};
-            if (!from.contains(n) && walkable(n.first, n.second, goal)) {
-                from[n] = c;
-                queue.push_back(n);
-            }
+            Pos n{c.tile.first + st.dx, c.tile.second + st.dy};
+            if (!walkable(n.first, n.second, goal)) continue;
+            // src/event_object_movement.c IsElevationMismatchAt and ObjectEventUpdateElevation
+            int e = elevation_at(g, n.first, n.second);
+            if (e != 0 && e != MultiLevel && c.elevation != 0 && c.elevation != e) continue;
+            At next{n, e == MultiLevel ? c.elevation : e};
+            if (from.emplace(next, c).second) queue.push_back(next);
         }
     }
     return std::nullopt;

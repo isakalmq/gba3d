@@ -14,6 +14,7 @@
 #include <string>
 #include <string_view>
 #include <tuple>
+#include <utility>
 #include <vector>
 
 #include "data.hpp"
@@ -122,6 +123,13 @@ struct MapHeights {
     /// Each tile's ground outline: 0 none, otherwise 1 + an index into Heights::outlines.
     /// Row-major; empty on a map with none.
     std::vector<uint16_t> outlines;
+    /// The bridges people cross and pass under, by the tiles they cover. All of the above is
+    /// of the ground under them.
+    struct Deck {
+        int height = 0;                 // half-steps
+        int under_x = 0, under_y = 0;   // the tile whose metatile lies under it, as the game doesn't say
+    };
+    std::map<std::pair<int, int>, Deck> decks;
     std::vector<Connection> connections;
 
     bool inside(int x, int y) const { return x >= 0 && y >= 0 && x < width && y < height; }
@@ -174,6 +182,9 @@ public:
     /// The line between two grounds that tile (x, y)'s artwork draws, found the same way;
     /// nullptr where it draws none (the quarters' classes are all there is to know).
     const GroundOutline* outline_at(const std::string& map, int x, int y) const;
+    /// The bridge's deck over tile (x, y), found the same way, with the tile under it in
+    /// `map`'s coordinates; nothing where none is.
+    std::optional<MapHeights::Deck> deck_at(const std::string& map, int x, int y) const;
 
 private:
     /// The map and tile that (x, y) of `map` is, across a connection if it's past the edge,
