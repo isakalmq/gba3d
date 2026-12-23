@@ -46,8 +46,10 @@ The output (never edit it by hand; rerun this) is:
                          "decks": [[8, 15, 4, 8, 14], ...], a bridge over the ground (overpasses.py): the
                                                             tile it covers, its deck's height, and the
                                                             tile whose metatile, and so ground, lies
-                                                            under it; everything above is of the ground
-                                                            under it; only on maps with some
+                                                            under it, and on a ramp how much it rises a
+                                                            tile east and a tile south; everything above
+                                                            is of the ground under it; only on maps with
+                                                            some
                          "connections": [{"direction": "down", "offset": 0, "map": "OLDALE_TOWN",
                                           "shift": -2}, ...]}}}
 
@@ -212,10 +214,7 @@ def outline_rows(m, tiles: list[int | None]) -> dict[str, list]:
 
 def deck_rows(r: H.Result) -> dict:
     """The bridges over the ground: the tiles they cover, by rows."""
-    decks = []
-    for bridge in r.grid.overpasses:
-        h = bridge.height(r.height)
-        decks += [[x, y, h, *under] for (x, y), under in bridge.under.items()]
+    decks = [row for bridge in r.grid.overpasses for row in bridge.rows(r.height)]
     return {"decks": sorted(decks, key=lambda d: (d[1], d[0]))} if decks else {}
 
 

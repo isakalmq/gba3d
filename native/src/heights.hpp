@@ -126,8 +126,9 @@ struct MapHeights {
     /// The bridges people cross and pass under, by the tiles they cover. All of the above is
     /// of the ground under them.
     struct Deck {
-        int height = 0;                 // half-steps
+        float height = 0;               // half-steps, in the tile's middle
         int under_x = 0, under_y = 0;   // the tile whose metatile lies under it, as the game doesn't say
+        float rise_x = 0, rise_y = 0;   // a ramp's: half-steps up a tile east, a tile south
     };
     std::map<std::pair<int, int>, Deck> decks;
     std::vector<Connection> connections;

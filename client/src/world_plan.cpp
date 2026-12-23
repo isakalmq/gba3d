@@ -195,6 +195,12 @@ Xform Xform::scaled_local(float sx, float sy, float sz) const {
     return t;
 }
 
+Xform Xform::sloped(float east, float south) const {
+    Xform t = *this;
+    for (int j = 0; j < 3; j++) t.basis[1][j] += east * basis[0][j] + south * basis[2][j];
+    return t;
+}
+
 // -- ground ---------------------------------------------------------------------------------
 
 float GroundHeights::at(const MapGrid& grid, int x, int y) const {
@@ -329,7 +335,12 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         const int bx = o.x + drawn.offset, by = o.y + drawn.offset;
         if (!deck || !drawn.defined(bx, by)) continue;
         const int ux = deck->under_x + drawn.offset, uy = deck->under_y + drawn.offset;
-        if (t->drawn) plan.decks[{o.x, o.y}] = {deck->height * HalfStep, drawn.elevation(ux, uy)};
+        // people stand on its connected kit; its other parts (rails, pillars) are only beside it
+        if (t->model && t->model->connected) {
+            auto& on = plan.decks[{o.x, o.y}] = {deck->height * HalfStep, std::nullopt, deck->rise_x * HalfStep,
+                                                 deck->rise_y * HalfStep};
+            if (drawn.elevation(bx, by) == gen3::MultiLevel) on.under = drawn.elevation(ux, uy);
+        }
         if (!drawn.defined(ux, uy)) continue;
         if (!plan.under_decks) plan.under_decks = drawn;
         MapGrid& open = *plan.under_decks;
@@ -618,9 +629,9 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         float fh = ground_of(o.x + (o.mirrored ? o.width - 1 - gx : gx), o.y + gy);
         const auto deck = type->ground == ObjectType::Ground::Bridge ? decks.find({o.x, o.y}) : decks.end();
         if (deck != decks.end()) fh = deck->second.top;
-        const auto over = plan.decks.find({o.x, o.y});
-        const bool overpass = type->ground == ObjectType::Ground::Overpass && over != plan.decks.end();
-        if (overpass) fh = over->second.height;
+        const bool overpass = type->ground == ObjectType::Ground::Overpass;
+        const auto over = overpass ? heights.deck_at(heights_map, o.x, o.y) : std::nullopt;
+        if (over) fh = over->height * HalfStep;
         float px = o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (wh(hx, hy, 1) - 0.5f) * m.nudge, pz = o.y + m.at_z;
         float turn = m.random_turn ? wh(hx, hy, 3) * Tau : 0.f;
         float scale = m.scale + (wh(hx, hy, 4) - 0.5f) * m.scale_jitter;
@@ -658,8 +669,13 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                 } else {
                     // one mesh laid across the run (a bridge's planks), modelled across a run
                     // east to west and turned a quarter (west to north) for one north to south
-                    const bool turned = runs_north_south(object_on, o);
-                    const std::string edges = open_edges(o.connections, turned);
+                    const bool turned = m.turned && runs_north_south(object_on, o);
+                    // a ramp is open where it comes down to the land
+                    unsigned joined = o.connections;
+                    const float east = over ? over->rise_x * HalfStep : 0, south = over ? over->rise_y * HalfStep : 0;
+                    if (east != 0) joined |= east > 0 ? ObjectInstance::West : ObjectInstance::East;
+                    if (south != 0) joined |= south > 0 ? ObjectInstance::North : ObjectInstance::South;
+                    const std::string edges = open_edges(joined, turned);
                     const std::string suffix = edges.empty() ? "" : "_" + edges;
                     const float yaw = turned ? Tau / 4 : 0.f;
                     // low over the water (a pond bridge at the land's level) or on the cliff
@@ -669,7 +685,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                                       !ground.tiles[window(o.x, o.y)].is_water());
                     const std::string part = o.piece.empty() ? "" : "_" + o.piece;
                     prop(m.props[pick] + "#" + (low ? m.across_low : m.across) + part + suffix,
-                         Xform::place(px, fh, pz, yaw, 1.f));
+                         Xform::place(px, fh, pz, yaw, 1.f).sloped(east, south));
+                    if (!m.carries.empty()) prop(m.carries, Xform::place(px, fh + type->stand_height, pz, 0, 1.f));
                     // where its posts meet the water, at its surface (the top of the water's box)
                     if (!m.waterline.empty() && deck != decks.end() && !edges.empty() && !low)
                         prop(m.props[pick] + "#" + m.waterline + part + suffix,

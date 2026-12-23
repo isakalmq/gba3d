@@ -176,7 +176,7 @@ TEST_SUITE("data") {
             R"({"game_code": "TEST", "styles": [{"name": "rock", "shape": "creased", "colors": {"top": "#ffffff", "lip": "#ffffff", "face": "#ffffff", "crease": "#ffffff"}}], "maps": {
   "WEST": {"width": 2, "height": 3, "rows": ["00", "00", "00"], "style_rows": ["00", "00", "00"], "ground_colors": ["#000000"], "ground_rows": ["00", "00", "00"], "decks": [[1, 1, 4, 1, 0]], "connections": [
             {"direction": "right", "offset": 1, "map": "EAST", "shift": 3}]},
-  "EAST": {"width": 2, "height": 2, "rows": ["00", "00"], "style_rows": ["00", "00"], "ground_colors": ["#000000"], "ground_rows": ["00", "00"], "decks": [[0, 1, 6, 1, 1]], "connections": []}}})";
+  "EAST": {"width": 2, "height": 2, "rows": ["00", "00"], "style_rows": ["00", "00"], "ground_colors": ["#000000"], "ground_rows": ["00", "00"], "decks": [[0, 1, 6, 1, 1], [1, 1, 4.5, 1, 0, 0, -1.5]], "connections": []}}})";
         Heights h = Heights::parse(two);
         auto here = h.deck_at("WEST", 1, 1), there = h.deck_at("WEST", 2, 2);
         REQUIRE(here);
@@ -185,6 +185,12 @@ TEST_SUITE("data") {
         REQUIRE(there);
         CHECK(there->height == 6 + 3);
         CHECK(std::pair{there->under_x, there->under_y} == std::pair{3, 2});
+        CHECK(there->rise_y == 0);
+        auto ramp = h.deck_at("WEST", 3, 2);   // half a step up a tile and a half north
+        REQUIRE(ramp);
+        CHECK(ramp->height == 4.5f + 3);
+        CHECK(ramp->rise_x == 0);
+        CHECK(ramp->rise_y == -1.5f);
         CHECK_FALSE(h.deck_at("WEST", 0, 0));
         CHECK_FALSE(h.deck_at("WEST", 9, 9));
         // a deck, or the ground under it, that isn't on the map doesn't parse

@@ -1758,6 +1758,22 @@ int open_fly_map(GameHost& host) {
     return slot;
 }
 
+/// Fly to a town, by its square on the map (src/data/region_map/region_map_sections.json).
+void fly_to(GameHost& host, int x, int y, const std::string& map) {
+    open_fly_map(host);
+    // counted from the map's top left corner, which the cursor stops at
+    for (int i = 0; i < 16; i++) tap(host, keys::Up);
+    for (int i = 0; i < 28; i++) tap(host, keys::Left);
+    for (int i = 0; i < x; i++) tap(host, keys::Right);
+    for (int i = 0; i < y; i++) tap(host, keys::Down);
+    tap(host, keys::A);
+    REQUIRE(host.run_until(
+        [&](const FrameResult& r) {
+            return r.snapshot->map_name == map && r.snapshot->mode == Mode::Overworld && !r.snapshot->fly;
+        },
+        2000));
+}
+
 }  // namespace
 
 TEST_CASE("flying takes off on a bird and lands with it") {
@@ -1857,18 +1873,7 @@ TEST_CASE("flying takes off on a bird and lands with it") {
 TEST_CASE("a person on a bridge and one under it are told apart") {
     auto hp = rom_states::finished();
     auto& host = *hp;
-    open_fly_map(host);
-    // Fortree City's place on the map: (12, 0) (src/data/region_map/region_map_sections.json),
-    // counted from the map's top left corner, which the cursor stops at
-    for (int i = 0; i < 16; i++) tap(host, keys::Up);
-    for (int i = 0; i < 28; i++) tap(host, keys::Left);
-    for (int i = 0; i < 12; i++) tap(host, keys::Right);
-    tap(host, keys::A);
-    REQUIRE(host.run_until(
-        [](const FrameResult& r) {
-            return r.snapshot->map_name == "FORTREE_CITY" && r.snapshot->mode == Mode::Overworld && !r.snapshot->fly;
-        },
-        2000));
+    fly_to(host, 12, 0, "FORTREE_CITY");
 
     RomPlay play(host);
     auto me = [&] {
@@ -1892,4 +1897,55 @@ TEST_CASE("a person on a bridge and one under it are told apart") {
     play.walk_to(27, 84);
     CHECK(elevation_at(host.grid(), 27, 84) == 15);
     CHECK(me().level == 3);
+}
+
+TEST_CASE("Route 110's Cycling Road is ridden over and walked under") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    fly_to(host, 8, 6, "MAUVILLE_CITY");
+    RomPlay play(host);
+    auto level = [&] {
+        auto& o = host.s().objects;
+        return std::find_if(o.begin(), o.end(), [](auto& x) { return x.is_player; })->level;
+    };
+    play.settle();
+    play.cross(keys::Down, "ROUTE110");
+    play.walk_to(15, 17);
+    const auto at_the_gate = host.save_state();
+    // data/layouts/Route110/map.bin: the grass at 3 runs on under the road at y 69 to 71
+    play.walk_to(17, 70, 400);
+    CHECK(elevation_at(host.grid(), 17, 70) == 15);
+    CHECK(level() == 3);
+
+    // on the Mach Bike (SELECT, as the save registers it) through the gate, a tile at a time so
+    // that it doesn't coast
+    host.load_state(at_the_gate);
+    host.step(0);
+    tap(host, keys::Select);
+    for (int i = 0; i < 90; i++) host.step(0);
+    auto ride = [&](uint32_t key, int x, int y) {
+        auto there = [&] { return host.s().player && pos(host) == Pos{x, y}; };
+        for (int i = 0; i < 60 && !there(); i++)
+            for (int f = 0; f < 24; f++) host.step(f < 2 ? key : 0);
+        CAPTURE(x);
+        CAPTURE(y);
+        REQUIRE(there());
+        for (int f = 0; f < 60; f++) host.step(0);
+    };
+    ride(keys::Up, 1, 5);   // Route110_SeasideCyclingRoadNorthEntrance: in at its west door
+    ride(keys::Up, 1, 4);
+    ride(keys::Right, 12, 4);
+    ride(keys::Down, 18, 17);   // and out at its east one
+    ride(keys::Right, 21, 17);
+    ride(keys::Up, 21, 13);
+    // the ramp's foot is a way between levels (0): the rider still has the ground's there
+    CHECK(elevation_at(host.grid(), 21, 13) == 0);
+    CHECK(level() == 3);
+    ride(keys::Up, 21, 12);
+    CHECK(level() == 4);
+    ride(keys::Up, 21, 8);
+    ride(keys::Right, 27, 8);
+    ride(keys::Down, 27, 15);   // over the path at 3 that passes here
+    CHECK(elevation_at(host.grid(), 27, 15) == 15);
+    CHECK(level() == 4);
 }

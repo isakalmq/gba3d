@@ -292,7 +292,7 @@ see [objects.md](objects.md)). The view finds objects in the map buffer itself, 
 heights file doesn't carry them.
 
 **Bridges.** `decks` lists the tiles of the bridges people also pass under, each with its
-deck's height and the tile whose metatile lies under it. Everything else in the file is of the
+deck's height, the tile whose metatile lies under it and, on a ramp, its slope. Everything else in the file is of the
 ground below. `Heights::deck_at` looks one up.
 
 **Ground classes.** What the ground is, per quarter tile (8x8 pixels): `grass`,
