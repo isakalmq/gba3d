@@ -349,6 +349,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | flower bed | `overworld/flowers`, one clump per tile, any turn |
 | tall flowers (Verdanturf, Route 117) | `overworld/tall_flowers_yellow`, `overworld/tall_flowers_pink`, one clump per tile, any turn |
 | tree of Fallarbor and Routes 113 and 114 | `overworld/fallarbor_tree`, on its pair of trunk halves, always the same way round |
+| tree of Mossdeep and Route 127, big tree, white rock | `overworld/mossdeep_tree`, any turn; `overworld/mossdeep_tree_big`; `overworld/white_rock` |
 | sprouts, rocks and crater there | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
 | puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles |

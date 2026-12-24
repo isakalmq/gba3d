@@ -429,6 +429,31 @@ def lathe(name, profile, loc=(0, 0, 0), mat=None, segments=48, axis="Z"):
     return ob
 
 
+def rock(lumps, mat):
+    """Faceted rocks: each of `lumps` is (middle, half its size each way, its cuts, turn), a block
+    whose foot is on the ground, cut by a few planes into large flat faces with sharp edges. A cut
+    is (direction, distance from the middle) in a block whose half size is 1 each way. Give them
+    one colour: which faces are pale and which dark is left to the light."""
+    whole = bmesh.new()
+    for middle, half, planes, turn in lumps:
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=2)
+        for direction, distance in (*planes, ((0, 0, -1), 0.06)):  # the last is the foot, in the soil
+            normal = Vector(direction).normalized()
+            geom = [*bm.verts, *bm.edges, *bm.faces]
+            cut = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=normal * distance, plane_no=normal, clear_outer=True)
+            edges = [e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+            if edges:
+                bmesh.ops.contextual_create(bm, geom=edges)
+        place = Matrix.Translation((*middle, 0)) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Diagonal((*half, 1))
+        bmesh.ops.transform(bm, matrix=place, verts=bm.verts)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        mesh = bpy.data.meshes.new("rock")
+        bm.to_mesh(mesh)
+        whole.from_mesh(mesh)
+    return from_bmesh("rock", whole, mat)
+
+
 def rounded_rect(w, h, r, segments=6):
     """Counter-clockwise outline of a w x h rectangle with corner radius r, centred on 0."""
     r = min(r, w / 2 - 1e-5, h / 2 - 1e-5)
@@ -843,8 +868,13 @@ DOOR_INSIDE = "#343a54"  # the dark behind an open door
 def cut(ob, lo, hi, mat):
     """Cut a box out of a closed solid: a doorway to walk into. The hole's walls, floor and
     ceiling get `mat`."""
+    return carve(ob, box_minmax("hole", lo, hi, mat))
+
+
+def carve(ob, hole):
+    """Take the closed solid `hole` out of the closed solid `ob`, such as a window's opening out of a
+    wall. What it leaves gets the hole's material, and the hole itself is used up."""
     bpy.context.view_layer.update()
-    hole = box_minmax("hole", lo, hi, mat)
     md = ob.modifiers.new("Cut", "BOOLEAN")
     md.operation, md.object, md.solver, md.material_mode = "DIFFERENCE", hole, "EXACT", "TRANSFER"
     me = bpy.data.meshes.new_from_object(ob.evaluated_get(bpy.context.evaluated_depsgraph_get()))

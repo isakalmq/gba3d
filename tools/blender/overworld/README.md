@@ -64,6 +64,12 @@ fallarbor_tree.py   the clipped tree of Fallarbor and Routes 113 and 114
                                                              -> godot/assets/overworld/fallarbor_tree.glb
 fallarbor_ground.py  the sprouts, grey-green rocks and small crater on the soil there (all, or --variant NAME)
                                                              -> godot/assets/overworld/sprout.glb, olive_stone.glb, crater.glb
+mossdeep_house.py  both sizes of Mossdeep's house (both, or --variant NAME)
+                                                             -> godot/assets/overworld/mossdeep_house.glb, mossdeep_house_wide.glb
+space_center.py  Mossdeep's Space Center, with the rocket on its pad behind it
+                                                             -> godot/assets/overworld/space_center.glb
+mossdeep_nature.py  Mossdeep's clipped trees, small and big, and its white rock (all, or --variant NAME)
+                                                             -> godot/assets/overworld/mossdeep_tree.glb, mossdeep_tree_big.glb, white_rock.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -104,8 +110,8 @@ columns of shingles per slope.
   recognisable with a rounded lip and a few clear seams.
 - **Openings.** Align the doorway with the map's entrance tile. For a small house,
   start with a door roughly one tile wide and two high. Compare sill heights,
-  window proportions and frame widths with neighbouring houses. Keep doors and
-  windows nearly flush with the wall.
+  window proportions and frame widths with neighbouring houses. Set doors and
+  windows back into the wall, about 0.1 tile (`kit.carve`, `kit.cut`).
 - **Palette.** Reuse warm wall and wood tones, cool blue glass and muted slate
   trim. Reserve stronger colours for roofs, doors and signs. Preserve the red
   Center and blue Mart roofs so players can identify them at a glance.
@@ -185,6 +191,11 @@ buildings. Room files can stage an outdoor preview.
 | `sprout` | `ne`, `sw` or `both` for the quarters of the tile it grows in (0x29f or 0x2fc, 0x2a7 or 0x2ec, 0x29b) | the tile's centre |
 | `olive_stone` | `stone` (0x219, 0x223) or `pair` (0x21a) | the tile's centre |
 | `crater` | its 3x3 block (0x325-0x337); people walk over it | the block's middle |
+| `mossdeep_house`, `mossdeep_house_wide` | their 4x4 and 5x5 blocks (0x290-0x2a7, 0x358-0x36e); the door in the second column of the bottom row | the middle of the width, 1.5 tiles north of the block's south edge |
+| `space_center` | its 9x8 block (0x3a0-0x3c5 over 0x2da-0x2ef), the door in the middle of the bottom row; the block's back rows are the launch pad | the middle of the width, 1.5 tiles north of the block's south edge |
+| `mossdeep_tree` | one per pair of trunk halves (Mossdeep and Route 127), in shallow water by its trunk row alone; any turn, size 0.97-1.03 | between the two trunk tiles, a little north of their middle |
+| `mossdeep_tree_big` | its 3x3 block (0x302-0x314) | a little north of the middle of its bottom row |
+| `white_rock` | one per tile 0x300 | the tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -242,6 +253,12 @@ another, so only the chimney carries the UVs its cement texture needs.
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
 | olive_stone | 136 across two meshes | 1 | none, one plain colour |
 | crater | 751 | 1 | a palette of plain colours |
+| mossdeep_house | 6,780 | 4 | a palette of plain colours |
+| mossdeep_house_wide | 7,024 | 4 | a palette of plain colours |
+| space_center | 14,286 | 4 | two palettes of plain colours |
+| mossdeep_tree | 1,469 | 1 | a palette of plain colours |
+| mossdeep_tree_big | 2,310 | 1 | a palette of plain colours |
+| white_rock | 44 | 1 | none, one plain colour |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -330,12 +347,36 @@ three from the game's camera as the sprite does. Each is a smooth clipped shape 
 leaves: with leaves the trees looked like lettuces. The trees of Mt. Chimney, Jagged Pass and Route 112
 are another sprite (pink evergreens) and need a model of their own.
 
-The grey-green rocks are blocks cut by a few planes (`BOULDER`, `CHIP` in `fallarbor_ground.py`) into large
+The grey-green rocks are blocks cut by a few planes (`kit.rock`, `BOULDER` in `fallarbor_ground.py`) into large
 flat faces with sharp edges. They are all one colour: a face is pale or dark by how it stands to the sun, so
 turn a cut rather than tint a face.
 
 The dug fields, the paths and the soil the crater lies in are ground classes, not models
 ([ground outlines](../../../docs/height-solver.md#ground-outlines)).
+
+## Mossdeep City
+
+The two houses are one script. Their roof is red pans under grey cover tiles, and those are two materials,
+not light on one: past the ridge, where the sun is stronger, the drawing has the grey turn white and the
+red turn orange. The covers run into a deep red board along the eaves. The small house's are round, since
+the drawing shades them. The wide one's are flat ribs, like a corrugated sheet's (`rib`), and its
+lower roof has a flat top (`DECK`) with a round pipe along each edge. The corners are grey stones with a little moss. The
+orange timber is painted on the walls (`PAINT`). The smaller roof on the ridge is the same tiles again. It stands
+on low upright walls (`WALL`).
+
+The Space Center's drawing gives the front five of its eight rows. At the height that asks for, the
+building is three and a half tiles deep from the game's camera, so the rest of its block is the launch
+pad: the rocket and its three towers stand on the ground behind the building and show over its roof, as
+drawn. People walk along the north side of the pad. All glass on the front has the drawing's slanting
+streaks (`glints`), thin faces just before the pane. The upright slabs between the windows have one flat
+facet at the top and one at the foot, and what is on the wall below them is flat rectangles that hardly
+stand out. The rocket's towers are one red (the orange in the drawing is light) and hollow: crossed bars
+the whole way up to a rim round a hole.
+
+The trees are domes of plump round lobes in tiers (`tier` in `mossdeep_nature.py`), four on the small one
+and six on the big one. The leaves are one colour, and each lobe has a dark lower lip, which draws the
+scallops as the sprite's outlines do. The small tree stands in woods like Fallarbor's, so its mesh is small. Those in shallow water are their own object type, with
+shallow water as their ground. The white rock is cut like Fallarbor's (`kit.rock`), into one boulder.
 
 ## The ledge kit
 

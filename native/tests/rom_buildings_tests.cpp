@@ -150,6 +150,36 @@ TEST_SUITE("rom") {
         CHECK(doors(east, "stone.olive.pair", 0).size() == 11);
     }
 
+    TEST_CASE("objects: Mossdeep's houses, Space Center, trees and white rock, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("MOSSDEEP_CITY", true);
+        // HOUSE1, HOUSE2, HOUSE3, STEVENS_HOUSE, HOUSE4
+        CHECK(doors(objects, "house.mossdeep", 1) == Doors{{28, 9}, {67, 25}, {49, 6}, {19, 10}, {18, 16}});
+        CHECK(doors(objects, "house.mossdeep.wide", 1) == Doors{{36, 24}});  // GAME_CORNER_1F
+        CHECK(doors(objects, "space_center", 4) == Doors{{64, 15}});         // SPACE_CENTER_1F
+        CHECK(doors(objects, "rock.white", 0) == Doors{{57, 21}});           // 0x300
+        CHECK(doors(objects, "tree.mossdeep.big", 0) == Doors{{56, 5}, {42, 14}, {48, 21}, {68, 28}});  // 0x312
+        // a tree by each pair of trunk halves in map.bin, such as 0x322 0x323; those in shallow
+        // water are 0x2f8 or 0x324 beside 0x2f9 or 0x325
+        CHECK(doors(objects, "tree.mossdeep", 0).size() == 28);
+        CHECK(doors(objects, "tree.mossdeep", 0).contains({24, 7}));
+        CHECK(doors(objects, "tree.mossdeep.water", 0).size() == 31);
+        CHECK(doors(objects, "tree.mossdeep.water", 0).contains({36, 30}));
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground != ObjectType::Ground::Level));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+        auto south = objects_on("ROUTE127", true);
+        CHECK(doors(south, "tree.mossdeep.water", 0).size() == 31);
+        CHECK(doors(south, "tree.mossdeep.water", 0).contains({12, 17}));
+    }
+
     TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {
         using Doors = std::set<Pos>;
         CHECK(doors(objects_on("LAVARIDGE_TOWN"), "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});
@@ -159,6 +189,7 @@ TEST_SUITE("rom") {
         CHECK(doors(objects_on("ROUTE117"), "house.petalburg", 1) == Doors{{51, 5}});
         CHECK(doors(objects_on("ROUTE119"), "house.petalburg", 1) == Doors{{33, 109}});
         CHECK(doors(objects_on("ROUTE123"), "house.petalburg", 1) == Doors{{22, 6}});
+        CHECK(doors(objects_on("ROUTE124", true), "house.petalburg", 1) == Doors{{70, 48}});
         CHECK(doors(objects_on("SAFARI_ZONE_SOUTHWEST"), "house.petalburg", 1) == Doors{{29, 7}});
     }
 
@@ -240,6 +271,6 @@ TEST_SUITE("rom") {
         CHECK(type_at("ROUTE119", {11, 15}) == "evergreen");  // 0x207: water behind it
         // trees of another shape
         CHECK(type_at("DEWFORD_TOWN", {0, 0}) == "unknown.plant");   // 0x243
-        CHECK(type_at("MOSSDEEP_CITY", {31, 6}) == "unknown.plant");  // 0x322
+        CHECK(type_at("MOSSDEEP_CITY", {31, 6}) == "tree.mossdeep");  // 0x322
     }
 }
