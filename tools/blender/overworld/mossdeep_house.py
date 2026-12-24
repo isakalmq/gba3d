@@ -11,7 +11,7 @@ writes both to godot/assets/overworld, or only --variant's:
 Read off the Mossdeep tileset (0x290-0x2a7 and 0x358-0x36e, 16 px a tile). Cover tiles run down a
 red roof, half a tile apart: round ones on the small house, which the drawing shades, and flat ones
 like the ribs of a corrugated sheet on the wide one, which it doesn't. A smaller roof of the same
-tiles stands on its ridge with a slot under its eaves. The covers and the red are two materials, not light and shade: beyond the
+tiles stands over its ridge on low upright walls. The covers and the red are two materials, not light and shade: beyond the
 ridge, where the sun is stronger, the game draws the one white and the other orange. The house's
 corners are rough grey stones with bits of moss, and the footing has vents in the shape of a plus.
 Doors, windows and vents are all set back into the wall.
@@ -58,8 +58,8 @@ HOUSES = {  # width in tiles, the smaller roof's half width, and the roof's colo
 FRONT, BACK, RIDGE, RUN, EAVE, RISE = -1.36, 1.0, -0.2, 1.42, 2.5, 0.8
 PITCH = math.atan2(RISE, RUN)
 TOP = EAVE + RISE
-LIFT, REACH = 0.44, 0.76  # the smaller roof: its ridge over the main one, and its eaves' reach
-APRON = 1.02  # how far from the ridge the slate apron round its foot comes
+LIFT, REACH = 0.66, 0.92  # the smaller roof: its ridge over the main one, and its eaves' reach
+WALL = 0.86  # how far from the ridge the upright walls it stands on are
 DOOR = (0.88, 1.92)
 FOOTING, PLATE = 0.42, 2.34  # the footing's top, and the underside of the plate under the eaves
 INSIDE = 1.0  # how far the dark behind the door goes in
@@ -221,6 +221,7 @@ def walls(h):
         x0, x1 = sorted((s * (end - 0.05), s * (end - 0.03 + PAINT)))
         for y in (-0.72, RIDGE, 0.32, 0.86):
             h.box("timber", (x0, y - 0.06, FOOTING), (x1, y + 0.06, underside(y) - 0.02))
+        x0, x1 = sorted((s * (end - 0.05), s * (end - 0.03 + 2 * PAINT)))
         h.box("timber", (x0, FRONT + 0.26, PLATE - 0.1), (x1, BACK, PLATE + 0.02))
     for i in range(6):
         x = (i - 2.5) * (2 * end - 0.3) / 5
@@ -394,40 +395,27 @@ def roof(h):
     columns = [0.25 + 0.5 * i - h.width / 2 for i in range(2 * h.width)]
     a, b = RIDGE - RUN, RIDGE + RUN
     for side in (-1, 1):
-        slope(h, side, TOP, RUN, half - 0.02, 3, columns, start=APRON / math.cos(PITCH) - 0.03, board=True)
+        slope(h, side, TOP, RUN, half - 0.02, 3, columns, start=WALL / math.cos(PITCH) - 0.05, board=True)
     under, over = 0.17, 0.12
     for s in (-1, 1):  # the boards along the gables' edges
         edge = [(a, EAVE - under), (RIDGE, TOP - under), (b, EAVE - under)]
         edge += [(b, EAVE + over), (RIDGE, TOP + over), (a, EAVE + over)]
         x0, x1 = sorted((s * half, s * (half - 0.07)))
         h.profile("board", edge, x0, x1, 0.015)
-        x0, x1 = sorted((s * h.upper, s * (half + 0.01)))
+        x0, x1 = sorted((s * (h.upper - 0.12), s * (half + 0.01)))
         ridge(h, x0, x1, RIDGE, TOP + 0.17, 0.13, ((s * (half + 0.01), s),))
         if h.width == 5:  # and a second pipe before it
             down = 0.52
             y, z = RIDGE - down * math.cos(PITCH), TOP - down * math.sin(PITCH)
             ridge(h, x0, x1, y, z + 0.2, 0.12, ((s * (half + 0.01), s),))
-    # the smaller roof on the ridge, over a slate apron: the pale line along that in the
-    # drawing is light
+    # the smaller roof on the ridge, on upright walls that rise from the main one. The pale line along
+    # their foot in the drawing is light
     top, w = TOP + LIFT, h.upper
-    wall = REACH - 0.16
-    foot = TOP - wall * RISE / RUN
+    foot = TOP - WALL * RISE / RUN
     eave = top - REACH * RISE / RUN
-    peak = top - 0.08
-    outline = [(RIDGE - wall, foot - 0.1), (RIDGE + wall, foot - 0.1), (RIDGE + wall, eave + 0.02), (RIDGE, peak)]
-    h.profile("slate", [*outline, (RIDGE - wall, eave + 0.02)], -w + 0.12, w - 0.12)
-    for t in (-1, 1):  # the apron on the main roof round its foot
-        tan = RISE / RUN
-
-        def at(run, off, t=t):
-            return (RIDGE + t * run, TOP - run * tan + off)
-
-        h.profile(
-            "slate",
-            [at(wall - 0.1, -0.02), at(wall - 0.1, 0.17), at(APRON - 0.02, 0.17), at(APRON - 0.02, -0.02)],
-            -w + 0.06,
-            w - 0.06,
-        )
+    under_eave = top - WALL * RISE / RUN - 0.02
+    outline = [(RIDGE - WALL, foot - 0.1), (RIDGE + WALL, foot - 0.1), (RIDGE + WALL, under_eave), (RIDGE, top - 0.08)]
+    h.profile("slate", [*outline, (RIDGE - WALL, under_eave)], -w + 0.08, w - 0.08)
     inner = [x for x in columns if abs(x) < w]
     for side in (-1, 1):
         slope(h, side, top, REACH, w - 0.02, 2, inner)
