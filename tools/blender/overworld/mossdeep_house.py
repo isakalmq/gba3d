@@ -59,6 +59,7 @@ FRONT, BACK, RIDGE, RUN, EAVE, RISE = -1.36, 1.0, -0.2, 1.42, 2.5, 0.8
 PITCH = math.atan2(RISE, RUN)
 TOP = EAVE + RISE
 LIFT, REACH = 0.66, 0.92  # the smaller roof: its ridge over the main one, and its eaves' reach
+DECK = 0.44  # half the depth of the flat top the wide house's main roof has instead of a ridge
 WALL = 0.86  # how far from the ridge the upright walls it stands on are
 DOOR = (0.88, 1.92)
 FOOTING, PLATE = 0.42, 2.34  # the footing's top, and the underside of the plate under the eaves
@@ -75,6 +76,7 @@ class House:
         kit.reset()
         self.name = name
         self.width, self.upper, roof = HOUSES[name]
+        self.deck = DECK if self.width == 5 else 0.0
         self.flat = self.width == 5  # flat tiles, like a corrugated sheet's ribs, not round ones
         self.end = self.width / 2 - 0.13  # the end walls' faces
         self.door_x = 1.5 - self.width / 2  # over the footprint's second column
@@ -151,8 +153,8 @@ class House:
         self.parts.append(ob)
 
 
-def underside(y):
-    return TOP - abs(y - RIDGE) * RISE / RUN - 0.06
+def underside(h, y):
+    return TOP - max(abs(y - RIDGE), h.deck) * RISE / RUN - 0.06
 
 
 # the moss on each of a corner's stones, from the foot up: from where to where it grows along the
@@ -180,7 +182,8 @@ def corner(h, side):
 
 def walls(h):
     end, d0, d1 = h.end, h.door_x - DOOR[0] / 2, h.door_x + DOOR[0] / 2
-    gable = [(FRONT, 0.02), (BACK, 0.02), (BACK, underside(BACK)), (RIDGE, underside(RIDGE)), (FRONT, underside(FRONT))]
+    peak = (RIDGE + h.deck, RIDGE - h.deck) if h.deck else (RIDGE,)
+    gable = [(FRONT, 0.02), (BACK, 0.02), *((y, underside(h, y)) for y in (BACK, *peak, FRONT))]
     shell = h.profile("plaster", gable, -end + 0.03, end - 0.03)
     kit.cut(shell, (d0, FRONT - 0.5, -0.2), (d1, FRONT + INSIDE, DOOR[1]), h.inside)
     h.shell = shell
@@ -220,7 +223,7 @@ def walls(h):
     for s in (-1, 1):
         x0, x1 = sorted((s * (end - 0.05), s * (end - 0.03 + PAINT)))
         for y in (-0.72, RIDGE, 0.32, 0.86):
-            h.box("timber", (x0, y - 0.06, FOOTING), (x1, y + 0.06, underside(y) - 0.02))
+            h.box("timber", (x0, y - 0.06, FOOTING), (x1, y + 0.06, underside(h, y) - 0.02))
         x0, x1 = sorted((s * (end - 0.05), s * (end - 0.03 + 2 * PAINT)))
         h.box("timber", (x0, FRONT + 0.26, PLATE - 0.1), (x1, BACK, PLATE + 0.02))
     for i in range(6):
@@ -306,21 +309,21 @@ def door(h):
     return leaf
 
 
-def slope(h, side, top, run, half, courses, columns, start=0.0, board=False):
-    """One side of a roof: the red tiles in courses that step down it, and a row of round cover
-    tiles over each of `columns`."""
+def slope(h, side, top, run, half, courses, columns, start=0.0, board=False, deck=0.0):
+    """One side of a roof: the red tiles in courses that step down it, and a row of cover tiles over
+    each of `columns`. `deck` is how far from the ridge line it begins, below a flat top."""
     sin, cos = math.sin(PITCH), math.cos(PITCH)
 
     def at(down, off, x=None):
         y, z = RIDGE + side * (down * cos + off * sin), top - down * sin + off * cos
         return (y, z) if x is None else (x, y, z)
 
-    long = run / cos
-    step = long / courses
+    long, head = run / cos, deck / cos
+    step = (long - head) / courses
     saw = []
     for i in range(courses):
-        saw += [at(i * step, 0.05), at((i + 1) * step, 0.095)]
-    h.profile("pan", [at(0, -0.05), *saw, at(long, -0.05)], -half, half)
+        saw += [at(head + i * step, 0.05), at(head + (i + 1) * step, 0.095)]
+    h.profile("pan", [at(head, -0.05), *saw, at(long, -0.05)], -half, half)
     # the lower edge: on the main roof a deep board in two reds, which the cover tiles run into
     low = top - long * sin
     y0, y1 = sorted((RIDGE + side * (run - 0.09), RIDGE + side * (run - 0.005)))
@@ -330,21 +333,14 @@ def slope(h, side, top, run, half, courses, columns, start=0.0, board=False):
         h.box("eave", (-half - 0.03, y0, low - 0.05), (half + 0.03, y1, low + 0.17), 0.035)
     out = Vector(at(0, 1, 0)) - Vector(at(0, 0, 0))
     for x in columns:
-        first = start if abs(x) < h.upper else 0.0
+        first = start if abs(x) < h.upper else head
         a, b = at(first, 0.085, x), at(long + (-0.06 if board else 0.05), 0.085, x)
         if h.flat:
             for i in range(courses):
-                down = max(first, i * step)
-                if (i + 1) * step - down > 0.05:
-                    rib(
-                        h,
-                        x,
-                        at,
-                        down,
-                        min((i + 1) * step + 0.02, long - 0.06 if board else long + 0.04),
-                        i * step,
-                        step,
-                    )
+                begin, end = head + i * step, head + (i + 1) * step
+                last = long - 0.06 if board else long + 0.04
+                if end - first > 0.05:
+                    rib(h, x, at, max(first, begin), min(end + 0.02, last), begin, step)
             continue
         h.rod("cover", a, b, out, ROLL, max(1, round((long - first) / step)))
         if board or h.flat:
@@ -394,20 +390,25 @@ def roof(h):
     half = h.width / 2 - 0.02
     columns = [0.25 + 0.5 * i - h.width / 2 for i in range(2 * h.width)]
     a, b = RIDGE - RUN, RIDGE + RUN
+    level = TOP - h.deck * RISE / RUN  # of the ridge, or of the flat top
     for side in (-1, 1):
-        slope(h, side, TOP, RUN, half - 0.02, 3, columns, start=WALL / math.cos(PITCH) - 0.05, board=True)
+        start = WALL / math.cos(PITCH) - 0.05
+        slope(h, side, TOP, RUN, half - 0.02, 3, columns, start=start, board=True, deck=h.deck)
+    if h.deck:
+        h.box("pan", (-half + 0.02, RIDGE - h.deck, level - 0.05), (half - 0.02, RIDGE + h.deck, level + 0.07))
+        for x in columns:
+            if abs(x) > h.upper:
+                rib(h, x, lambda y, up, x: (x, RIDGE + y, level + up), -h.deck, h.deck, -h.deck, 2 * h.deck)
+    peak = (-h.deck, h.deck) if h.deck else (0.0,)
     under, over = 0.17, 0.12
     for s in (-1, 1):  # the boards along the gables' edges
-        edge = [(a, EAVE - under), (RIDGE, TOP - under), (b, EAVE - under)]
-        edge += [(b, EAVE + over), (RIDGE, TOP + over), (a, EAVE + over)]
+        edge = [(a, EAVE - under), *((RIDGE + y, level - under) for y in peak), (b, EAVE - under)]
+        edge += [(b, EAVE + over), *((RIDGE + y, level + over) for y in peak[::-1]), (a, EAVE + over)]
         x0, x1 = sorted((s * half, s * (half - 0.07)))
         h.profile("board", edge, x0, x1, 0.015)
         x0, x1 = sorted((s * (h.upper - 0.12), s * (half + 0.01)))
-        ridge(h, x0, x1, RIDGE, TOP + 0.17, 0.13, ((s * (half + 0.01), s),))
-        if h.width == 5:  # and a second pipe before it
-            down = 0.52
-            y, z = RIDGE - down * math.cos(PITCH), TOP - down * math.sin(PITCH)
-            ridge(h, x0, x1, y, z + 0.2, 0.12, ((s * (half + 0.01), s),))
+        for y in peak:  # a pipe along the ridge, or along each edge of the flat top
+            ridge(h, x0, x1, RIDGE + y, level + 0.17, 0.13, ((s * (half + 0.01), s),))
     # the smaller roof on the ridge, on upright walls that rise from the main one. The pale line along
     # their foot in the drawing is light
     top, w = TOP + LIFT, h.upper
@@ -430,7 +431,7 @@ def roof(h):
     else:  # the ball at either end
         ridge(h, -w - 0.01, w + 0.01, RIDGE, top + 0.17, 0.14, ())
         for s in (-1, 1):
-            ball = kit.sphere("ball", 0.22, (s * (w - 0.1), RIDGE, top + 0.3), h.mat("cap"), segments=16, rings=10)
+            ball = kit.sphere("ball", 0.175, (s * (w - 0.1), RIDGE, top + 0.24), h.mat("cap"), segments=16, rings=10)
             h.parts.append(ball)
 
 

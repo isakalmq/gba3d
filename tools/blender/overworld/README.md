@@ -254,7 +254,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | olive_stone | 136 across two meshes | 1 | none, one plain colour |
 | crater | 751 | 1 | a palette of plain colours |
 | mossdeep_house | 6,780 | 4 | a palette of plain colours |
-| mossdeep_house_wide | 6,968 | 4 | a palette of plain colours |
+| mossdeep_house_wide | 7,024 | 4 | a palette of plain colours |
 | space_center | 14,286 | 4 | two palettes of plain colours |
 | mossdeep_tree | 1,469 | 1 | a palette of plain colours |
 | mossdeep_tree_big | 2,310 | 1 | a palette of plain colours |
@@ -359,8 +359,8 @@ The dug fields, the paths and the soil the crater lies in are ground classes, no
 The two houses are one script. Their roof is red pans under grey cover tiles, and those are two materials,
 not light on one: past the ridge, where the sun is stronger, the drawing has the grey turn white and the
 red turn orange. The covers run into a deep red board along the eaves. The small house's are round, since
-the drawing shades them. The wide one's are flat ribs, like a corrugated sheet's (`rib`), and it has two
-round pipes across each end of the lower roof. The corners are grey stones with a little moss. The
+the drawing shades them. The wide one's are flat ribs, like a corrugated sheet's (`rib`), and its
+lower roof has a flat top (`DECK`) with a round pipe along each edge. The corners are grey stones with a little moss. The
 orange timber is painted on the walls (`PAINT`). The smaller roof on the ridge is the same tiles again. It stands
 on low upright walls (`WALL`).
 
