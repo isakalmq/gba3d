@@ -33,11 +33,11 @@ COLOURS = {
     "timber": "#62719c",
     "mat": "#7cc0a4",
 }
-END, FRONT, BACK = 3.8, -1.32, 3.3  # the walls' faces
-RIDGE, EAVE, PITCH = 1.95, 3.0, 0.46
-REACH_FRONT, REACH_BACK = 3.38, 1.5  # from the ridge to the eaves
+END, FRONT, BACK = 3.8, -1.32, 3.34  # the walls' faces
+RIDGE, EAVE, PITCH = 1.01, 3.0, 0.6
+REACH = 2.44  # from the ridge to the eaves, the same on both sides
 HALF = 3.97
-TOP = EAVE + REACH_FRONT * PITCH
+TOP = EAVE + REACH * PITCH
 SKYLIGHTS = ((-3.0, -2.0), (2.0, 3.0))
 SKY_Y = (RIDGE - 1.2, RIDGE + 0.32)  # they reach over the ridge
 DOOR_X, DOORWAY = -1.5, (0.48, 1.78)
@@ -95,10 +95,9 @@ def walls(p):
 
 
 def roof(p):
-    front, back = RIDGE - REACH_FRONT, RIDGE + REACH_BACK
-    low = roof_z(back)
+    front, back = RIDGE - REACH, RIDGE + REACH
     t = 0.12
-    outline = [(front, EAVE - t), (RIDGE, TOP - t), (back, low - t), (back, low), (RIDGE, TOP), (front, EAVE)]
+    outline = [(front, EAVE - t), (RIDGE, TOP - t), (back, EAVE - t), (back, EAVE), (RIDGE, TOP), (front, EAVE)]
     bed = p.side("groove", outline, -HALF + 0.05, HALF - 0.05)
     y0, y1 = SKY_Y
     for x0, x1 in SKYLIGHTS:
@@ -128,14 +127,19 @@ def roof(p):
         ]
         p.side("cap", shape, x + 0.015, to - 0.015)
     for s in (-1, 1):  # ochre boards along the gables' edges
-        edge = [(front - 0.04, EAVE - 0.24), (RIDGE, TOP - 0.24), (back + 0.04, low - 0.24), (back + 0.04, low + 0.11)]
+        edge = [
+            (front - 0.04, EAVE - 0.24),
+            (RIDGE, TOP - 0.24),
+            (back + 0.04, EAVE - 0.24),
+            (back + 0.04, EAVE + 0.11),
+        ]
         edge += [(RIDGE, TOP + 0.11), (front - 0.04, EAVE + 0.11)]
         x0, x1 = sorted((s * HALF, s * (HALF - 0.2)))
         p.side("ochre", edge, x0, x1, 0.02)
     # under the eave: the board the sheets end on, with its lower edge
     p.box("ochre", (-HALF + 0.03, front - 0.02, EAVE - 0.15), (HALF - 0.03, front + 0.1, EAVE - 0.01), 0.012)
     p.box("beam", (-HALF + 0.03, front + 0.01, EAVE - 0.22), (HALF - 0.03, front + 0.11, EAVE - 0.15), 0.012)
-    p.box("ochre", (-HALF + 0.03, back - 0.1, low - 0.2), (HALF - 0.03, back + 0.02, low - 0.01), 0.012)
+    p.box("ochre", (-HALF + 0.03, back - 0.1, EAVE - 0.2), (HALF - 0.03, back + 0.02, EAVE - 0.01), 0.012)
 
 
 def skylight(p, x0, x1):

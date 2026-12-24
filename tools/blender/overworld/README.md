@@ -278,8 +278,8 @@ another, so only the chimney carries the UVs its cement texture needs.
 | mossdeep_tree | 1,469 | 1 | a palette of plain colours |
 | mossdeep_tree_big | 2,310 | 1 | a palette of plain colours |
 | white_rock | 44 | 1 | none, one plain colour |
-| slateport_house, _wide | 2,460–3,292 | 3 | a palette of plain colours |
-| seashore_house | 2,730 | 2 | a palette of plain colours |
+| slateport_house, _wide | 2,694–3,654 | 3 | a palette of plain colours |
+| seashore_house | 3,028 | 2 | a palette of plain colours |
 | slateport_harbor, _museum, _shipyard, _fan_club, _lighthouse | 1,464–4,994 | 2–3 | a palette of plain colours |
 | market_stall | at most 1,428 per piece, 3,584 across three meshes | 1 | a palette of plain colours |
 | market_goods | at most 1,724 per piece, 11,878 across twelve meshes | 1 | a palette of plain colours |
@@ -422,8 +422,10 @@ from its sprite. The main ones:
   shadow, so there are dark gaps between the planks (`GAP`). The skylights are sunk in and reach over the ridge.
 - **Market.** The paler and darker sides of the blue cloths are light on a hipped shape in one blue.
 
-The roofs' back edges end where the drawing ends as the game's camera sees it. A roof further back would
-hide the fence, the trees or the wall behind the building.
+Every roof is the same at the front and the back: the ridge is in the middle and both eaves are at one height.
+The drawings show far more of the front slope than of the back one, but that is the view from above, not
+the roof's shape. The back edges end where the drawing ends as the game's camera sees it. A roof further back
+would hide the fence, the trees or the wall behind the building.
 
 The cliffs above the beach have height roles (`roles_bpee.json`), so the wall stands on the cliff's edge.
 

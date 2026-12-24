@@ -36,7 +36,7 @@ COLOURS = {
     "step": "#d4d2e0",
     "tread": "#eeeef4",
 }
-FRONT, BACK, END, CUT = -1.2, 1.5, 2.86, 0.55  # the wall's faces, and how far its corners are cut
+FRONT, BACK, END, CUT = -1.2, 1.55, 2.86, 0.55  # the wall's faces, and how far its corners are cut
 TOP = 2.75  # the wall's height, where the roof's slab begins
 RIM, FIELD = 3.32, 3.18  # the heights of the roof's rim and of the sunk field inside it
 ROOF = (3.0, -1.5, 1.85)  # half its width, its front and its back
@@ -122,7 +122,7 @@ def steps(p):
 
 def pillars(p):
     for x in PILLARS:
-        for y, s in ((-1.42, -1), (1.75, 1)):
+        for y, s in ((-1.42, -1), (1.77, 1)):
             p.box("pillar", (x - 0.21, y - 0.2, 0.16), (x + 0.21, y + 0.2, TOP + 0.02), 0.03)
             p.box("pillar", (x - 0.25, y - 0.24, 0), (x + 0.25, y + 0.24, 0.2), 0.03)
             face = y + s * 0.2  # a raised strip up the middle of the face

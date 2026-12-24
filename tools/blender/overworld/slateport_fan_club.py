@@ -34,12 +34,12 @@ COLOURS = {
     "porch": "#d2b76e",
     "post": "#d6d4ba",
 }
-FRONT, BACK = -1.3, 1.6  # the walls' faces
+FRONT, BACK = -1.3, 1.64  # the walls' faces
 CUT, END = 0.52, 2.3  # how far the corners are cut, and the end walls' faces
 EAVE = 2.42
 LOW = (2.47, -1.46, 1.8)  # the roof's lower edge: half its width, front, back
-HIGH = (1.72, -1.0, 1.5)  # and the edge of its upper face, which rises a little to the back
-UPPER = (2.92, 3.08)  # that face's height at its front and back
+HIGH = (1.72, -1.0, 1.34)  # and the edge where it turns flatter
+BEND, RIDGE = 2.94, (1.5, 3.12)  # that edge's height; half the ridge's length, and its height
 DOORWAY = (0.44, 1.62)
 PORCH = (0.76, -1.86, 1.70, 2.24)  # half its width, its front, and the heights of its eaves and its ridge
 PAINT = 0.008
@@ -89,22 +89,32 @@ def window(p, shell, x, w, panes):
 
 
 def roof(p):
-    def ring(box, front, back):
-        half, y0, y1 = box
-        return [(-half, y0, front), (half, y0, front), (half, y1, back), (-half, y1, back)]
+    """Hipped, steep at the edge and flatter above it, the same at the front and the back."""
 
-    low, high = ring(LOW, EAVE, EAVE), ring(HIGH, *UPPER)
-    faces = [(3, 2, 1, 0), (4, 5, 6, 7), *((i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4))]
-    # the bed under the courses, a little lower: the end slopes are twisted, as the upper face leans
-    bed = [(x, y, z - 0.07) for x, y, z in low + high]
+    def ring(box, z):
+        half, y0, y1 = box
+        return [(-half, y0, z), (half, y0, z), (half, y1, z), (-half, y1, z)]
+
+    low, high = ring(LOW, EAVE), ring(HIGH, BEND)
+    long, top = RIDGE
+    middle = (HIGH[1] + HIGH[2]) / 2
+    ridge = [(-long, middle, top), (long, middle, top)]
+    faces = [(3, 2, 1, 0), *((i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4))]
+    faces += [(4, 5, 9, 8), (5, 6, 9), (6, 7, 8, 9), (7, 4, 8)]
+    bed = [(x, y, z - 0.03) for x, y, z in low + high + ridge]  # a little under the courses
     p.add(kit.from_pydata("roof", bed, faces, p.mat("under")))
     for i in range(4):
         j = (i + 1) % 4
         p.courses("roof", (high[i], high[j], low[j], low[i]), 4, 0.075)
-    p.courses("roof", (high[3], high[2], high[1], high[0]), 7, 0.065)
+    p.courses("roof", (ridge[0], ridge[1], high[1], high[0]), 4, 0.065)
+    p.courses("roof", (ridge[1], ridge[0], high[3], high[2]), 4, 0.065)
+    for a, b, c in ((high[1], high[2], ridge[1]), (high[3], high[0], ridge[0])):
+        p.plate("roof", (a, b, c), 0.05)
+    p.add(kit.tube("ridge", [(x, y, z + 0.05) for x, y, z in ridge], 0.05, p.mat("roof"), 8))
     half, y0, y1 = LOW
     p.box("under", (-half, y0, EAVE - 0.14), (half, y1, EAVE - 0.01), 0.02)
-    for a, b in zip(low, high):  # caps along the hips
+    ends = [ridge[0], ridge[1], ridge[1], ridge[0]]
+    for a, b in [*zip(low, high), *zip(high, ends)]:  # caps along the hips
         lift = (0, 0, 0.05)
         p.add(kit.tube("hip", [tuple(u + v for u, v in zip(q, lift)) for q in (a, b)], 0.045, p.mat("roof"), 8))
 

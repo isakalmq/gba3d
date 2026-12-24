@@ -43,10 +43,10 @@ COLOURS = {
     "knob": "#dfe7f4",
 }
 WIDTHS = {"slateport_house": 4, "slateport_house_wide": 6, "seashore_house": 5}
-FRONT, BACK = -1.32, 1.0  # the walls' faces
-RIDGE, EAVE, PITCH = 0.04, 2.48, 0.56  # the ridge's y, the front eave's height, rise per tile
-REACH_FRONT, REACH_BACK = 1.52, 1.22  # from the ridge to the eaves
-TOP = EAVE + REACH_FRONT * PITCH
+FRONT, BACK = -1.32, 1.1  # the walls' faces
+RIDGE, EAVE, PITCH = -0.11, 2.48, 0.6  # the ridge's y, the eaves' height, rise per tile
+REACH = 1.37  # from the ridge to the eaves, the same on both sides
+TOP = EAVE + REACH * PITCH
 FOOTING, PLATE = 0.56, 2.46
 DOOR = (0.86, 1.92)
 INSIDE = 1.0  # how far the dark behind the door goes in
@@ -228,19 +228,25 @@ def slates(p, side, half, reach, seams):
 
 
 def roof(p, half):
-    front, back = RIDGE - REACH_FRONT, RIDGE + REACH_BACK
-    low = TOP - REACH_BACK * PITCH
-    outline = [(front, EAVE - 0.06), (RIDGE, TOP - 0.06), (back, low - 0.06), (back, low), (RIDGE, TOP), (front, EAVE)]
+    front, back = RIDGE - REACH, RIDGE + REACH
+    outline = [
+        (front, EAVE - 0.06),
+        (RIDGE, TOP - 0.06),
+        (back, EAVE - 0.06),
+        (back, EAVE),
+        (RIDGE, TOP),
+        (front, EAVE),
+    ]
     p.side("gap", outline, -half + 0.03, half - 0.03)
-    slates(p, -1, half, REACH_FRONT, (0.29, 0.69))
-    slates(p, 1, half, REACH_BACK, (0.5,))
+    for s in (-1, 1):
+        slates(p, s, half, REACH, (0.29, 0.69))
     for s in (-1, 1):  # the boards along the gables' edges
-        edge = [(front, EAVE - 0.17), (RIDGE, TOP - 0.17), (back, low - 0.17), (back, low + 0.1)]
+        edge = [(front, EAVE - 0.17), (RIDGE, TOP - 0.17), (back, EAVE - 0.17), (back, EAVE + 0.1)]
         edge += [(RIDGE, TOP + 0.1), (front, EAVE + 0.1)]
         x0, x1 = sorted((s * half, s * (half - 0.12)))
         p.side("trim", edge, x0, x1, 0.018)
     p.box("trim", (-half + 0.02, front - 0.03, EAVE - 0.15), (half - 0.02, front + 0.07, EAVE + 0.09), 0.018)
-    p.box("trim", (-half + 0.02, back - 0.07, low - 0.15), (half - 0.02, back + 0.03, low + 0.09), 0.018)
+    p.box("trim", (-half + 0.02, back - 0.07, EAVE - 0.15), (half - 0.02, back + 0.03, EAVE + 0.09), 0.018)
     # the ridge: a row of caps on a dark bed
     p.box("trim", (-half + 0.05, RIDGE - 0.2, TOP - 0.1), (half - 0.05, RIDGE + 0.2, TOP + 0.04), 0.02)
     count = round((2 * half - 0.3) / STEP)

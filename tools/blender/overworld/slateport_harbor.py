@@ -37,10 +37,10 @@ COLOURS = {
     "white": "#f4f6fa",
     "navy": "#474f6e",
 }
-END, FRONT, BACK = 3.32, -1.3, 2.4  # the walls' faces
+END, FRONT, BACK = 3.32, -1.3, 2.46  # the walls' faces
 EAVE, DECK = 3.0, 3.8  # the heights of the roof's lower edge and of its flat top
 LOW = (-3.47, 3.47, -1.44, 2.6)  # the roof's lower edge: x, x, front, back
-HIGH = (-3.02, 3.02, -0.92, 2.1)  # and the flat top's
+HIGH = (-3.02, 3.02, -0.92, 2.08)  # and the flat top's
 PORTAL = (0.98, 2.18)  # half its width, and its height
 DOORWAY = (0.56, 1.72)
 BAND = (0.62, 1.12)

@@ -103,18 +103,13 @@ def flaps(p, half, front, back, eave):
 
 
 def gate(p):
-    """A flat cloth, a little higher at the back, with a scalloped edge hanging down all round."""
-    half, front, back = 1.98, -0.2, 1.25
-    low, high = 2.2, 2.36
-
-    def z(y):
-        return low + (high - low) * (y - front) / (back - front)
-
-    p.side("orange", [(front, low - 0.05), (back, high - 0.05), (back, high), (front, low)], -half, half)
+    """A level cloth with a scalloped edge hanging down all round."""
+    half, front, back, top = 1.98, -0.2, 1.25, 2.28
+    p.box("orange", (-half, front, top - 0.05), (half, back, top))
     # the lattice: cream, but for diamonds half a tile apart and smaller ones between them
 
     def patch(colour, points, lift):
-        verts = [(x, y, z(y) + lift) for x, y in points]
+        verts = [(x, y, top + lift) for x, y in points]
         p.add(kit.from_pydata("patch", verts, [tuple(range(len(verts)))], p.mat(colour)))
 
     def diamond(colour, x, y, u, v, lift):
@@ -144,13 +139,13 @@ def gate(p):
         return [*[q for i, q in enumerate(edge) if i % 5 or i == 0], (long / 2, 0), (-long / 2, 0)]
 
     for y in (front, back):
-        p.front("orange", scallops(2 * half), (0, y - 0.02, z(y)), 0.04)
+        p.front("orange", scallops(2 * half), (0, y - 0.02, top), 0.04)
     for x in (-half, half):
         ob = p.front("orange", scallops(back - front), (0, -0.02, 0), 0.04)
-        ob.matrix_world = Matrix.Translation((x, (front + back) / 2, low)) @ Matrix.Rotation(math.pi / 2, 4, "Z")
+        ob.matrix_world = Matrix.Translation((x, (front + back) / 2, top)) @ Matrix.Rotation(math.pi / 2, 4, "Z")
     for x in (-half + 0.18, half - 0.18):
-        post(p, x, 0, low - 0.03)
-        post(p, x, back - 0.32, low + 0.04)
+        post(p, x, 0, top - 0.03)
+        post(p, x, back - 0.2, top - 0.03)
 
 
 # -- goods --------------------------------------------------------------------------------
