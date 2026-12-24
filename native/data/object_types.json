@@ -215,6 +215,66 @@
   "space_center": {
    "label": "Space Center and its rocket", "model": {"scene": "overworld/space_center", "at": [4.5, 6.5]}
   },
+  "house.slateport": {
+   "label": "Slateport house", "model": {"scene": "overworld/slateport_house", "at": [2.0, 2.5]}
+  },
+  "house.slateport.wide": {
+   "label": "Wide Slateport house", "model": {"scene": "overworld/slateport_house_wide", "at": [3.0, 2.5]}
+  },
+  "house.seashore": {
+   "label": "Seashore House on Route 109", "model": {"scene": "overworld/seashore_house", "at": [2.5, 2.5]}
+  },
+  "harbor": {
+   "label": "Slateport Harbor", "model": {"scene": "overworld/slateport_harbor", "at": [3.5, 4.5]}
+  },
+  "museum": {
+   "label": "Oceanic Museum", "model": {"scene": "overworld/slateport_museum", "at": [3.0, 3.5]}
+  },
+  "shipyard": {
+   "label": "Stern's Shipyard", "model": {"scene": "overworld/slateport_shipyard", "at": [4.0, 5.5]}
+  },
+  "fan_club": {
+   "label": "Pokémon Fan Club", "model": {"scene": "overworld/slateport_fan_club", "at": [2.5, 3.5]}
+  },
+  "lighthouse": {
+   "label": "Lighthouse", "model": {"scene": "overworld/slateport_lighthouse", "at": [1.0, 2.0]}
+  },
+  "market.stall": {
+   "label": "Market stall", "model": {"props": ["overworld/market_stall#wide"], "at": [2.5, 2.72]}
+  },
+  "market.stall.narrow": {
+   "label": "Narrow market stall", "model": {"props": ["overworld/market_stall#narrow"], "at": [2.0, 2.72]}
+  },
+  "market.gate": {
+   "label": "Canopy over a way into the market", "model": {"props": ["overworld/market_stall#gate"], "at": [2.5, 2.7]}
+  },
+  "market.goods": {
+   "label": "Goods for sale", "model": {"props": ["overworld/market_goods"]}
+  },
+  "market.goods.stack": {
+   "label": "Stack of crates", "model": {"props": ["overworld/market_goods"], "at": [0.5, 1.5]}
+  },
+  "sailboat": {
+   "label": "Sailing boat", "ground": "water", "fragments": "hide", "model": {"props": ["overworld/sailboat#one"], "at": [1.66, 1.5]}
+  },
+  "sailboat.pair": {
+   "label": "Two sailing boats", "ground": "water", "fragments": "hide", "model": {"props": ["overworld/sailboat#pair"], "at": [1.66, 3.42]}
+  },
+  "rowboat": {
+   "label": "Rowing boat on trestles", "model": {"props": ["overworld/rowboat"], "at": [1.5, 1.25]}
+  },
+  "sea_wall": {
+   "label": "Low white wall along a quay", "model": {"props": ["overworld/sea_wall"], "flat": true}
+  },
+  "sea_wall.cliff": {
+   "label": "Low white wall at the edge of a cliff", "ground": "free", "model": {"props": ["overworld/sea_wall"], "ground": [0, -1], "flat": true}
+  },
+  "bollard": {
+   "label": "Mooring bollard", "model": {"props": ["overworld/bollard"]}
+  },
+  "bush.round": {
+   "label": "Clipped round bush", "model": {"props": ["overworld/round_bush"], "scale_jitter": 0.04, "turn": "random"}
+  },
   "house.fallarbor": {
    "label": "Fallarbor house", "model": {"scene": "overworld/fallarbor_house", "at": [2.0, 2.5]}
   },

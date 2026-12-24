@@ -839,6 +839,95 @@ def light_uv(ob, flat=False, turns=False, unlit=()):
     me.uv_layers[first].active_render = True
 
 
+# -- building with parts --------------------------------------------------------------------
+class Parts:
+    """The parts of an outdoor model as they are made, each in a named colour of one of its
+    materials: `Parts(palette, glass=material, ...)`, where a colour is a cell of the Palette or
+    the name of a material of its own. `take()` hands over what was made since the last one, for
+    a door leaf or a mesh of its own."""
+
+    def __init__(self, palette, **materials):
+        self.palette, self.materials, self.made = palette, materials, []
+
+    def mat(self, colour):
+        return self.materials[colour] if colour in self.materials else self.palette[colour]
+
+    def add(self, ob, angle=None):
+        """Keep `ob`, smooth where its faces meet at less than `angle` degrees. Returns it."""
+        if angle:
+            smooth(ob, angle)
+        self.made.append(ob)
+        return ob
+
+    def take(self):
+        made, self.made = self.made, []
+        return made
+
+    def box(self, colour, lo, hi, bevel=0.0):
+        return self.add(box_minmax("box", lo, hi, self.mat(colour), bevel, 1))
+
+    def front(self, colour, outline, at, depth, bevel=0.0):
+        """An upright slab drawn as (x, z) from the front, its face at y = at[1], `depth` deep."""
+        loc = (at[0], at[1] + depth / 2, at[2])
+        return self.add(extrude("front", outline, depth, loc=loc, mat=self.mat(colour), bevel=bevel, segments=1))
+
+    def side(self, colour, outline, x0, x1, bevel=0.0):
+        """A profile drawn as (y, z), run along x."""
+        ob = extrude("side", outline, x1 - x0, mat=self.mat(colour), bevel=bevel, segments=1)
+        ob.rotation_euler.z = math.pi / 2
+        ob.location.x = (x0 + x1) / 2
+        apply_transforms(ob)
+        return self.add(ob)
+
+    def plan(self, colour, outline, z0, z1, bevel=0.0):
+        """A shape drawn as (x, y) from above, from z0 up to z1."""
+        return self.add(extrude("plan", outline, z1 - z0, "XY", (0, 0, z0), self.mat(colour), bevel, 1))
+
+    def lathe(self, colour, profile, at=(0, 0, 0), segments=24, angle=40):
+        """A closed profile of (radius, height), from the axis to the axis, spun round it."""
+        return self.add(lathe("lathe", profile, at, self.mat(colour), segments), angle)
+
+    def plate(self, colour, points, thick, inset=0.012):
+        """A thin slab on a flat, convex outline in space (counter-clockwise as seen from
+        outside), its upper edges drawn in by `inset`: a slate, a sheet of roofing, paint."""
+        points = [Vector(p) for p in points]
+        out = Vector((0, 0, 0))
+        for p, q in zip(points, points[1:] + points[:1]):
+            out += p.cross(q)
+        out.normalize()
+        n = len(points)
+        top = []
+        for i, p in enumerate(points):
+            back, on = (points[i - 1] - p).normalized(), (points[(i + 1) % n] - p).normalized()
+            reach = inset / max(math.sqrt((1 - back.dot(on)) / 2), 0.2)
+            top.append(p + (back + on).normalized() * reach + out * thick)
+        sides = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+        faces = [tuple(range(n, 2 * n)), *sides]
+        return self.add(from_pydata("plate", points + top, faces, self.mat(colour)))
+
+    def courses(self, colour, quad, count, thick):
+        """A sloping face laid in `count` overlapping courses. `quad` is its corners: upper left,
+        upper right, lower right, lower left, as seen from outside. Each course stands `thick`
+        off the face at its lower edge, which throws a shadow on the next."""
+        a, b, c, d = (Vector(p) for p in quad)
+        out = (d - a).cross(c - a).normalized()
+        for i in range(count):
+            s, t = i / count, (i + 1) / count
+            left, right = a.lerp(d, s), b.lerp(c, s)
+            low_left, low_right = a.lerp(d, t), b.lerp(c, t)
+            foot = [left, low_left, low_right, right]
+            up = [left + out * 0.004, low_left + out * thick, low_right + out * thick, right + out * 0.004]
+            faces = [(4, 5, 6, 7), (0, 1, 5, 4), (1, 2, 6, 5), (2, 3, 7, 6)]
+            self.add(from_pydata("course", foot + up, faces, self.mat(colour)))
+
+    def recess(self, solids, colour, outline, at, depth):
+        """Carve an upright (x, z) outline into the front of `solids`, to `depth` behind y = at[1]."""
+        for ob in solids:
+            y0, y1 = at[1] - 0.4, at[1] + depth
+            hole = extrude("hole", outline, y1 - y0, loc=(at[0], (y0 + y1) / 2, at[2]), mat=self.mat(colour))
+            carve(ob, hole)
+
+
 # -- assembling and exporting --------------------------------------------------------------
 def join(objs, name):
     """Join objects into one (one draw call per material in Godot). Modifiers are applied."""

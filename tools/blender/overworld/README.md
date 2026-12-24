@@ -70,6 +70,16 @@ space_center.py  Mossdeep's Space Center, with the rocket on its pad behind it
                                                              -> godot/assets/overworld/space_center.glb
 mossdeep_nature.py  Mossdeep's clipped trees, small and big, and its white rock (all, or --variant NAME)
                                                              -> godot/assets/overworld/mossdeep_tree.glb, mossdeep_tree_big.glb, white_rock.glb
+slateport_house.py  Slateport's house, small and wide, and the Seashore House on Route 109 (all, or --variant NAME)
+                                                             -> godot/assets/overworld/slateport_house.glb, slateport_house_wide.glb, seashore_house.glb
+slateport_harbor.py, slateport_museum.py, slateport_shipyard.py, slateport_fan_club.py, slateport_lighthouse.py
+              Slateport's big buildings, one each          -> godot/assets/overworld/<script's name>.glb
+market.py     the market's stalls and gate, and its goods (both, or --variant NAME)
+                                                             -> godot/assets/overworld/market_stall.glb, market_goods.glb
+boats.py      the sailing boats and the rowing boat on its trestles (both, or --variant NAME)
+                                                             -> godot/assets/overworld/sailboat.glb, rowboat.glb
+quay.py       the low white wall along quays and causeways, the bollard and the round bush (all, or --variant NAME)
+                                                             -> godot/assets/overworld/sea_wall.glb, bollard.glb, round_bush.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -196,6 +206,15 @@ buildings. Room files can stage an outdoor preview.
 | `mossdeep_tree` | one per pair of trunk halves (Mossdeep and Route 127), in shallow water by its trunk row alone; any turn, size 0.97-1.03 | between the two trunk tiles, a little north of their middle |
 | `mossdeep_tree_big` | its 3x3 block (0x302-0x314) | a little north of the middle of its bottom row |
 | `white_rock` | one per tile 0x300 | the tile's centre |
+| `slateport_house`, `slateport_house_wide`, `seashore_house` | their 4x4, 6x4 and 5x4 blocks (0x2c0-0x2dc over the General tileset's 0x013-0x022); the small house's door (0x2dc) in the second column of the bottom row, the Seashore House's open doorway (0x2db) in the middle one | the middle of the width, 1.5 tiles north of the block's south edge |
+| `slateport_harbor`, `_museum`, `_shipyard`, `_fan_club` | their blocks (0x295-0x2d7, 0x308-0x32c, 0x290-0x2b4, 0x240-0x262) | the middle of the width, 1.5 tiles north of the block's south edge |
+| `slateport_lighthouse` | its 2 tiles wide block (0x25e and 0x25f at the foot) | the middle of its foot |
+| `market_stall` | `wide` and `narrow` for the blue stalls, `gate` for the orange canopies over the ways in; people walk under all three | the middle of the width, between the front posts |
+| `market_goods` | a mesh per kind of goods, `stack` and `stack_marked` for the crates two tiles tall | the tile's centre, for a stack the lower one's |
+| `sailboat` | `one` (0x338-0x342) or `pair` (0x346-0x380), in the water | the middle of the hull, for a pair of the front one's |
+| `rowboat` | its 3x2 block (0x220-0x22a) | the middle of the trestles |
+| `sea_wall` | one per wall tile, with a mesh per side of the tile it runs along (`n`, `e`, `s`, `w`) and per corner (`nw`, `ne`, `sw`, `se`); above the beach the wall and the cliff share a tile, so it stands at the height of the tile north of it | the tile's centre |
+| `bollard`, `round_bush` | one per tile (0x32d, 0x243) | the tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -259,6 +278,16 @@ another, so only the chimney carries the UVs its cement texture needs.
 | mossdeep_tree | 1,469 | 1 | a palette of plain colours |
 | mossdeep_tree_big | 2,310 | 1 | a palette of plain colours |
 | white_rock | 44 | 1 | none, one plain colour |
+| slateport_house, _wide | 2,460–3,292 | 3 | a palette of plain colours |
+| seashore_house | 2,730 | 2 | a palette of plain colours |
+| slateport_harbor, _museum, _shipyard, _fan_club, _lighthouse | 1,464–4,994 | 2–3 | a palette of plain colours |
+| market_stall | at most 1,428 per piece, 3,584 across three meshes | 1 | a palette of plain colours |
+| market_goods | at most 1,724 per piece, 11,878 across twelve meshes | 1 | a palette of plain colours |
+| sailboat | 1,742 for one, 3,484 for the pair | 1 | a palette of plain colours |
+| rowboat | 1,156 | 1 | a palette of plain colours |
+| sea_wall | 56 for a side, 112 for a corner | 1 | a palette of plain colours |
+| bollard | 516 | 1 | a palette of plain colours |
+| round_bush | 1,278 | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -377,6 +406,26 @@ The trees are domes of plump round lobes in tiers (`tier` in `mossdeep_nature.py
 and six on the big one. The leaves are one colour, and each lobe has a dark lower lip, which draws the
 scallops as the sprite's outlines do. The small tree stands in woods like Fallarbor's, so its mesh is small. Those in shallow water are their own object type, with
 shallow water as their ground. The white rock is cut like Fallarbor's (`kit.rock`), into one boulder.
+
+## Slateport City
+
+These are read by where the drawing's shadows fall, with the sun in the north west. What throws a shadow
+to its right or below stands out, and what has none is paint. Each script's docstring says what was read
+from its sprite. The main ones:
+
+- **House.** The roof is one purple; its far side is only drawn paler for the sun. The round posts and the
+  footing have a pale and a dark edge and stand out. The brickwork has none and is painted.
+- **Harbor.** The entrance, its life ring and the band along the wall's foot throw shadows and stand out. The
+  blue spots on the band and the red stripe over the door have none and are paint. The portholes are set back.
+- **Museum.** The balls and the pillars throw shadows and stand out. The dashes on the roof are paint.
+- **Shipyard.** Each plank has a shadow under its lower edge. From the game's camera a lap hides its own
+  shadow, so there are dark gaps between the planks (`GAP`). The skylights are sunk in and reach over the ridge.
+- **Market.** The paler and darker sides of the blue cloths are light on a hipped shape in one blue.
+
+The roofs' back edges end where the drawing ends as the game's camera sees it. A roof further back would
+hide the fence, the trees or the wall behind the building.
+
+The cliffs above the beach have height roles (`roles_bpee.json`), so the wall stands on the cliff's edge.
 
 ## The ledge kit
 

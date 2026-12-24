@@ -180,6 +180,63 @@ TEST_SUITE("rom") {
         CHECK(doors(south, "tree.mossdeep.water", 0).contains({12, 17}));
     }
 
+    TEST_CASE("objects: Slateport's buildings, market, boats and sea wall, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("SLATEPORT_CITY", true);
+        // NAME_RATERS_HOUSE, HOUSE
+        CHECK(doors(objects, "house.slateport", 1) == Doors{{5, 19}, {21, 44}});
+        // 0x020, no door
+        CHECK(doors(objects, "house.slateport.wide", 0) == Doors{{24, 44}});
+        // HARBOR
+        CHECK(doors(objects, "harbor", 3) == Doors{{28, 12}});
+        // STERNS_SHIPYARD_1F
+        CHECK(doors(objects, "shipyard", 2) == Doors{{26, 38}});
+        // POKEMON_FAN_CLUB
+        CHECK(doors(objects, "fan_club", 2) == Doors{{4, 26}});
+        // OCEANIC_MUSEUM_1F, the left of two
+        CHECK(doors(objects, "museum", 2) == Doors{{30, 26}});
+        // the metatiles in map.bin: a stall by its left post, a boat by the left of its bottom row
+        // 0x25e
+        CHECK(doors(objects, "lighthouse", 0) == Doors{{32, 54}});
+        // 0x23d
+        CHECK(doors(objects, "market.stall", 0) == Doors{{2, 43}, {2, 47}, {2, 51}});
+        // 0x26b
+        CHECK(doors(objects, "market.stall.narrow", 0) == Doors{{10, 43}, {10, 47}, {10, 51}});
+        // 0x263
+        CHECK(doors(objects, "market.gate", 0) == Doors{{16, 9}, {8, 32}});
+        // 0x336, 0x337
+        CHECK(doors(objects, "market.goods.stack", 0) == Doors{{4, 34}, {12, 35}, {8, 56}, {9, 56}});
+        // 0x340
+        CHECK(doors(objects, "sailboat", 0) == Doors{{36, 38}, {34, 45}, {35, 49}});
+        // 0x35e
+        CHECK(doors(objects, "sailboat.pair", 0) == Doors{{33, 38}});
+        // 0x228
+        CHECK(doors(objects, "rowboat", 0) == Doors{{21, 36}});
+        // 0x32d
+        CHECK(doors(objects, "bollard", 0) == Doors{{33, 34}, {37, 34}, {36, 39}, {38, 41}, {31, 47}});
+        // 0x243
+        CHECK(doors(objects, "bush.round", 0).size() == 10);
+        CHECK(doors(objects, "sea_wall", 0).size() == 104);
+        // 0x2b8-0x2bb and 0x27e, above the beach
+        CHECK(doors(objects, "sea_wall.cliff", 0).size() == 32);
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground != ObjectType::Ground::Level));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+        // SEASHORE_HOUSE
+        CHECK(doors(objects_on("ROUTE109", true), "house.seashore", 2) == Doors{{12, 5}});
+        // Route 110's wall goes on beside the Cycling Road in Mauville's tileset (0x357, 0x367)
+        auto wall = doors(objects_on("ROUTE110", true), "sea_wall", 0);
+        CHECK(wall.size() == 178);
+        for (Pos at : {Pos{15, 38}, Pos{15, 42}, Pos{20, 68}, Pos{20, 72}}) CHECK(wall.contains(at));
+    }
+
     TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {
         using Doors = std::set<Pos>;
         CHECK(doors(objects_on("LAVARIDGE_TOWN"), "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});

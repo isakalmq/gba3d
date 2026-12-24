@@ -685,6 +685,8 @@ class RoleTable:
         self.tilesets = {ts: {int(k, 16): v for k, v in t.items()} for ts, t in d.get("tilesets", {}).items()}
         self.behaviors: dict[str, str] = d.get("behaviors", {})
         self.maps = d.get("maps", {})
+        import rom as R
+
         self.water_parts = {}
         self.wet_tiles = {}
         objects = self.objects = ObjectTable()
@@ -698,10 +700,11 @@ class RoleTable:
             for index, pattern in enumerate(objects.patterns):
                 if objects.types[pattern["type"]].get("ground") != "water":
                     continue
-                parts = self.water_parts.setdefault(pattern["primary"], {})
                 for y, row in enumerate(P.parse_rows(pattern["rows"])):
                     for x, cell in enumerate(row):
                         for mid in cell:
+                            ts = pattern["primary" if mid < R.METATILES_IN_PRIMARY else "secondary"]
+                            parts = self.water_parts.setdefault(ts, {})
                             if mid in parts:
                                 raise ValueError(f"ambiguous water object cell {mid:#x}")
                             parts[mid] = (index, x, y)

@@ -50,7 +50,8 @@
  },
  "maps": {
   "ROUTE114": {"0x208,0x220-0x222,0x228,0x22a,0x233-0x265": "rock.olive"},
-  "ROUTE115": {"0x0e8,0x208,0x233-0x265,0x32a-0x32b,0x332-0x333": "rock.olive"}
+  "ROUTE115": {"0x0e8,0x208,0x233-0x265,0x32a-0x32b,0x332-0x333": "rock.olive"},
+  "SLATEPORT_CITY": {"0x275-0x276,0x27e,0x2b8-0x2bc,0x2c4": "sand"}
  },
  "behaviors": {
   "MB_TALL_GRASS": "grass.tall",
@@ -2748,18 +2749,13 @@
    "0x207": "paving.cobble",
    "0x208": [
     null,
-    "paving.slab",
+    "paving.cobble",
     "paving.cobble",
     "paving.cobble"
    ],
-   "0x209": [
-    "paving.slab",
-    "paving.slab",
-    "paving.cobble",
-    "paving.cobble"
-   ],
+   "0x209": "paving.cobble",
    "0x20a": [
-    "paving.slab",
+    "paving.cobble",
     null,
     "paving.cobble",
     "paving.cobble"
@@ -2780,18 +2776,13 @@
     "paving.cobble",
     "paving.cobble",
     null,
-    "paving.slab"
+    "paving.cobble"
    ],
-   "0x219": [
-    "paving.cobble",
-    "paving.cobble",
-    "paving.slab",
-    "paving.slab"
-   ],
+   "0x219": "paving.cobble",
    "0x21a": [
     "paving.cobble",
     "paving.cobble",
-    "paving.slab",
+    "paving.cobble",
     null
    ],
    "0x21e": null,
@@ -2851,7 +2842,7 @@
    ],
    "0x24c": [
     null,
-    "paving.slab",
+    "paving.cobble",
     "paving.cobble",
     "paving.cobble"
    ],
@@ -2871,6 +2862,12 @@
    "0x279": "grass",
    "0x27a": "grass",
    "0x27d": null,
+   "0x27e": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
    "0x27f": [
     null,
     "sand",
@@ -2916,37 +2913,41 @@
    ],
    "0x2ac": null,
    "0x2b4": null,
+   "0x2b8": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x2b9": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x2ba": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
+   "0x2bb": [
+    null,
+    null,
+    "sand",
+    "sand"
+   ],
    "0x2bc": "sand",
    "0x2c0": "grass",
    "0x2c1": "grass",
    "0x2c2": "grass",
    "0x2c4": "sand",
    "0x2c6": null,
-   "0x2d5": [
-    "paving.cobble",
-    "paving.slab",
-    "paving.slab",
-    "paving.slab"
-   ],
-   "0x2d6": [
-    "paving.slab",
-    "paving.cobble",
-    "paving.slab",
-    "paving.slab"
-   ],
+   "0x2d5": "paving.slab",
+   "0x2d6": "paving.slab",
    "0x2db": null,
-   "0x2dd": [
-    "paving.slab",
-    "paving.slab",
-    "paving.cobble",
-    "paving.slab"
-   ],
-   "0x2de": [
-    "paving.slab",
-    "paving.slab",
-    "paving.slab",
-    "paving.cobble"
-   ],
+   "0x2dd": "paving.slab",
+   "0x2de": "paving.slab",
    "0x2e0": [
     "sand",
     "sand",
@@ -3035,33 +3036,18 @@
     "grass",
     "grass"
    ],
-   "0x33b": [
-    null,
-    "paving.slab",
-    "paving.cobble",
-    "paving.slab"
-   ],
+   "0x33b": null,
    "0x33c": "paving.slab",
    "0x33d": [
     "paving.slab",
     null,
     "paving.slab",
-    "paving.cobble"
-   ],
-   "0x343": [
-    "paving.cobble",
-    "paving.slab",
-    "paving.cobble",
     "paving.slab"
    ],
-   "0x345": [
-    "paving.slab",
-    "paving.cobble",
-    "paving.slab",
-    "paving.cobble"
-   ],
+   "0x343": "paving.slab",
+   "0x345": "paving.slab",
    "0x34b": [
-    "paving.cobble",
+    "paving.slab",
     "paving.slab",
     null,
     "paving.slab"
@@ -3069,7 +3055,7 @@
    "0x34c": "paving.slab",
    "0x34d": [
     "paving.slab",
-    "paving.cobble",
+    "paving.slab",
     "paving.slab",
     null
    ],
