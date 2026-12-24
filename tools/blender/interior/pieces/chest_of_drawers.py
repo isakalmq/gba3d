@@ -21,6 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 NAME, V = kit.variant(
     {
@@ -93,4 +94,4 @@ for ob in parts:
         continue
     kit.uv_box(ob, scale=1.5)
 ob = kit.join(parts, NAME)
-kit.export([ob], NAME, OUT, BLEND)
+sunlit.export([ob], NAME, OUT, BLEND)

@@ -15,6 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -32,4 +33,4 @@ line = kit.extrude(
     "line", kit.rounded_rect(S + 0.04, S + 0.04, 0.24, segments=5), 0.05, plane="XY", loc=(0, 0, 0.9), mat=dark
 )
 ob = kit.join([col, collar, line], "white_pillar")
-kit.export([ob], "white_pillar", OUT, BLEND)
+sunlit.export([ob], "white_pillar", OUT, BLEND)

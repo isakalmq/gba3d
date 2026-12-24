@@ -21,6 +21,7 @@ from mathutils import Matrix
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -84,4 +85,4 @@ parts.append(B("till_screen", (-0.3, 2.5, H + 0.32), (0.3, 2.8, H + 0.52), M["da
 kp = B("keypad", (-0.32, 2.2, H + 0.32), (0.05, 2.48, H + 0.34), M["keys"])
 parts.append(kp)
 ob = kit.join(parts, "mart_counter")
-kit.export([ob], "mart_counter", OUT, BLEND)
+sunlit.export([ob], "mart_counter", OUT, BLEND)

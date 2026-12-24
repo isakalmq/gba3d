@@ -19,6 +19,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -64,4 +65,4 @@ parts.append(B("bezel", (-W / 2 + 0.07, -D / 2 + 0.1, 1.05), (W / 2 - 0.07, -D /
 parts.append(B("screen", (-W / 2 + 0.12, -D / 2 + 0.09, 1.1), (W / 2 - 0.12, -D / 2 + 0.11, 1.5), M["screen"]))
 parts.append(B("hood", (-W / 2, -D / 2 + 0.02, 1.58), (W / 2, D / 2, H), M["case"], bevel=0.03, segments=2))
 ob = kit.join(parts, "pc_terminal")
-kit.export([ob], "pc_terminal", OUT, BLEND)
+sunlit.export([ob], "pc_terminal", OUT, BLEND)

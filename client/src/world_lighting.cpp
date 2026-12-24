@@ -136,7 +136,9 @@ void WorldLighting::bake(MeshInstance3D* mi, const BakedLight& light, const Vect
         if (base.is_null()) continue;
         Ref<ShaderMaterial> paint;
         paint.instantiate();
-        paint->set_shader(ResourceLoader::get_singleton()->load("res://assets/lighting/baked.gdshader"));
+        paint->set_shader(ResourceLoader::get_singleton()->load(base->get_cull_mode() == M::CULL_DISABLED
+                                                                    ? "res://assets/lighting/baked_double.gdshader"
+                                                                    : "res://assets/lighting/baked.gdshader"));
         // the Blender kit scales its paint for the other rooms' light (GAME_EXPOSURE): undo it
         const Color c = base->get_albedo().srgb_to_linear() * 2.f;
         paint->set_shader_parameter("pigment", Vector3(c.r, c.g, c.b));

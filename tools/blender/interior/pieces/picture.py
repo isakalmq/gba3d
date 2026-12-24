@@ -24,6 +24,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import numpy as np  # noqa: E402
 
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 W, H = 1.0, 0.66  # outer size of the frame (the sprite's 15:10)
 BAND = 0.126  # frame width all round: leaves an 11:6 opening, as in the sprite
@@ -135,7 +136,7 @@ def main():
     ob, art_face, _ = frame_and_art([navy, blue, art])
     frame_uvs(ob, art_face)
     kit.smooth(ob, angle=35)
-    kit.export([ob], "picture")
+    sunlit.export([ob], "picture")
 
 
 main()

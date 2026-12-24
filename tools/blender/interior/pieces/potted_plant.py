@@ -20,6 +20,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -129,4 +130,4 @@ for ring, (n, rise, length, width, droop) in enumerate(
         )
 
 plant = kit.join(parts, "potted_plant")
-kit.export([plant], "potted_plant", OUT, BLEND)
+sunlit.export([plant], "potted_plant", OUT, BLEND)

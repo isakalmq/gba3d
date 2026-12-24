@@ -45,18 +45,13 @@ import sunlit  # noqa: E402
 #                    just inside its edge
 #   door_mat_orange  the Pokémon Center's exit mat (30 x 14 px): orange, a light orange line
 #   door_mat_mart    the Poké Mart's (30 x 14 px): red-orange with a tan line
-# `sunlit` ones also lie in rooms with baked light (sunlit.py), so they carry its UVs.
 NAME, V = kit.variant(
     {
         "rug": dict(px=(58, 58), style=None),
-        "rug_house_blue": dict(
-            px=(90, 50), style="lines", field="#6b94c6", line="#8cbdf7", corner="#bddeff", sunlit=True
-        ),
+        "rug_house_blue": dict(px=(90, 50), style="lines", field="#6b94c6", line="#8cbdf7", corner="#bddeff"),
         "rug_house_pink": dict(px=(90, 50), style="dots", field="#d67bad", line="#f7ceef", corner="#e7a5ce"),
         "rug_pink": dict(px=(58, 58), style="dots", field="#d67bad", line="#f7ceef", corner="#e7a5ce"),
-        "door_mat": dict(
-            px=(30, 15), style="mat", field="#ffc64a", line="#c67b52", corner="#e79421", thick=0.02, sunlit=True
-        ),
+        "door_mat": dict(px=(30, 15), style="mat", field="#ffc64a", line="#c67b52", corner="#e79421", thick=0.02),
         "door_mat_red": dict(px=(32, 13), style="frame", field="#ce6b6b", line="#ffc6c6", thick=0.02),
         "door_mat_orange": dict(px=(30, 14), style="frame", field="#de7b31", line="#f6b473", thick=0.02),
         "rug_house_orange": dict(px=(106, 60), style="lines_round", field="#ffcd8b", line="#fff6b0", radius=5),
@@ -259,7 +254,7 @@ def main():
     kit.uv_fit(rug, axis="+Z", rect=(-SX / 2, -SY / 2, SX / 2, SY / 2))
     edge_uvs(rug)
     kit.add_bevel(rug, EDGE_BEVEL, segments=4, angle=30)
-    (sunlit if V.get("sunlit") else kit).export([rug], NAME, out, blend)
+    sunlit.export([rug], NAME, out, blend)
 
 
 main()

@@ -134,7 +134,7 @@ for name, lo, hi in [
 
 if V["cloth"] is None:  # the bare table
     table = kit.join(parts, NAME)
-    kit.export([table], NAME, OUT, BLEND)
+    sunlit.export([table], NAME, OUT, BLEND)
     sys.exit(0)
 
 
@@ -197,4 +197,4 @@ kit.smooth(cloth, angle=60)
 parts.append(cloth)
 
 table = kit.join(parts, NAME)
-(sunlit if V.get("sunlit") else kit).export([table], NAME, OUT, BLEND)
+sunlit.export([table], NAME, OUT, BLEND)

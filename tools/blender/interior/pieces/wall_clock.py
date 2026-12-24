@@ -21,6 +21,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 Z_CENTRE = 1.65
 # the sprite's rings are chunky (outline, blue rim and inner ring each a pixel, the face
@@ -181,7 +182,7 @@ def main():
             )
         )
     ob = kit.join(parts, "wall_clock")
-    kit.export([ob], NAME, out, blend)
+    sunlit.export([ob], NAME, out, blend)
 
 
 main()

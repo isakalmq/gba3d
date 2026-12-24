@@ -17,6 +17,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -61,4 +62,4 @@ for sx in (-1, 1):
             )
         )
 ob = kit.join(parts, "glass_table")
-kit.export([ob], "glass_table", OUT, BLEND)
+sunlit.export([ob], "glass_table", OUT, BLEND)

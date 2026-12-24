@@ -26,6 +26,7 @@ import bmesh
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 NAME, V = kit.variant(
     {
@@ -198,4 +199,4 @@ if V["scale"] != 1.0:
     kit.apply_transforms(tv)  # scale about the origin, not the joined object's
     tv.scale = (V["scale"],) * 3
     kit.apply_transforms(tv)
-kit.export([tv], NAME, OUT, BLEND)
+sunlit.export([tv], NAME, OUT, BLEND)

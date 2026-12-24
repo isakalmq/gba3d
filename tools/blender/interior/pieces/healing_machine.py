@@ -18,6 +18,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -95,4 +96,4 @@ parts.append(B("cross_h", (-0.16, -D / 2 - 0.065, 0.12), (0.16, -D / 2 - 0.04, 0
 parts.append(B("cross_v", (-0.035, -D / 2 - 0.065, 0.04), (0.035, -D / 2 - 0.04, 0.27), M["cross"]))
 
 ob = kit.join(parts, "healing_machine")
-kit.export([ob], "healing_machine", OUT, BLEND)
+sunlit.export([ob], "healing_machine", OUT, BLEND)

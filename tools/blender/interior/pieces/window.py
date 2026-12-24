@@ -30,6 +30,7 @@ import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 NAME, V = kit.variant(
     {
@@ -219,4 +220,4 @@ elif V["dressing"] == "curtains":
     parts.append(fabric("sheer", 60, 10, sheer_cloth, sheer))
 
 window = kit.join(parts, NAME)
-kit.export([window], NAME, OUT, BLEND)
+sunlit.export([window], NAME, OUT, BLEND)

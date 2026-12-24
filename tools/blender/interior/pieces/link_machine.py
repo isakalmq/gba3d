@@ -18,6 +18,7 @@ from mathutils import Matrix
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -59,4 +60,4 @@ for i in range(3):
 # a wedge under the panel so the head slopes up to it at the back
 parts.append(B("riser", (-0.38, -0.1, 0.95), (0.38, 0.33, 1.1), M["case"], bevel=0.02, segments=2))
 ob = kit.join(parts, "link_machine")
-kit.export([ob], "link_machine", OUT, BLEND)
+sunlit.export([ob], "link_machine", OUT, BLEND)

@@ -1,34 +1,33 @@
 {
   "map": "DEWFORD_TOWN_POKEMON_CENTER_1F",
   "source": "tools/blender/interior/rooms/pokemon_center_1f.json",
-  "floor_shade": {
-    "image": "OLDALE_TOWN_POKEMON_CENTER_1F_floor.png",
-    "rect": [
-      0.0,
-      1.5,
-      14.0,
-      9.0
-    ],
-    "height": 0.004
+  "light": {
+    "image": "OLDALE_TOWN_POKEMON_CENTER_1F_light.webp",
+    "range": 2.5,
+    "sun": [
+      0.4193,
+      -0.8985,
+      -0.1298
+    ]
   },
   "pieces": [
-    {"name": "pokemon_center_1f_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
-    {"name": "potted_plant", "position": [1.5, 0.0, 2.0715], "yaw": 0, "scale": 1.25},
-    {"name": "bookshelf", "position": [3.0, 0.0, 1.751], "yaw": 0, "scale": 0.85},
-    {"name": "healing_machine", "position": [6.0, 0.0, 1.88], "yaw": 0},
-    {"name": "first_aid_cabinet", "position": [8.5, 0.0, 1.78], "yaw": 0},
-    {"name": "pc_counter", "position": [7.0, 0.0, 2.68], "yaw": 0},
-    {"name": "wall_monitor", "position": [7.75, 0.0, 1.5], "yaw": 0},
-    {"name": "pc_terminal", "position": [10.5, 0.0, 1.83], "yaw": 0},
-    {"name": "picture", "position": [12.0, -0.85, 1.5], "yaw": 0, "scale": 1.7},
-    {"name": "stool_pink", "position": [1.5, 0.0, 3.5], "yaw": 0},
-    {"name": "stool_yellow", "position": [2.5, 0.0, 3.5], "yaw": 0},
-    {"name": "stool_yellow", "position": [10.5, 0.0, 6.5], "yaw": 0},
-    {"name": "stool_pink", "position": [10.5, 0.0, 7.5], "yaw": 0},
-    {"name": "stool_pink", "position": [11.5, 0.0, 8.5], "yaw": 0},
-    {"name": "stool_yellow", "position": [12.5, 0.0, 8.5], "yaw": 0},
-    {"name": "glass_table", "position": [12.0, 0.0, 7.0], "yaw": 0},
-    {"name": "escalator", "position": [0.95, 0.0, 6.3], "yaw": 0},
-    {"name": "door_mat_orange", "position": [7.0, 0.0, 8.5], "yaw": 0}
+    {"name": "pokemon_center_1f_shell", "position": [0.0, 0.0, 0.0], "yaw": 0, "light": {"walls": [0.003125, 0.668032, 0.812272, 0.330696], "floor": [0.003125, 0.184021, 0.722999, 0.294351]}},
+    {"name": "potted_plant", "position": [1.5, 0.0, 2.0715], "yaw": 0, "scale": 1.25, "light": {"potted_plant": [0.4625, 0.054676, 0.16492, 0.067143]}},
+    {"name": "bookshelf", "position": [3.0, 0.0, 1.751], "yaw": 0, "scale": 0.85, "light": {"bookshelf": [0.385156, 0.148252, 0.360075, 0.146595]}},
+    {"name": "healing_machine", "position": [6.0, 0.0, 1.882], "yaw": 0, "light": {"healing_machine": [0.719531, 0.190974, 0.25514, 0.103874]}},
+    {"name": "first_aid_cabinet", "position": [8.5, 0.0, 1.782], "yaw": 0, "light": {"first_aid_cabinet": [0.611719, 0.061506, 0.148145, 0.060314]}},
+    {"name": "pc_counter", "position": [7.0, 0.0, 2.682], "yaw": 0, "light": {"pc_counter": [0.003125, 0.479778, 0.459046, 0.186889]}},
+    {"name": "wall_monitor", "position": [7.75, 0.0, 1.5], "yaw": 0, "light": {"wall_monitor": [0.732812, 0.066669, 0.135463, 0.05515]}},
+    {"name": "pc_terminal", "position": [10.5, 0.0, 1.832], "yaw": 0, "light": {"pc_terminal": [0.153906, 0.044708, 0.189405, 0.077112]}},
+    {"name": "picture", "position": [12.0, -0.85, 1.5], "yaw": 0, "scale": 1.7, "light": {"picture": [0.330469, 0.046048, 0.186113, 0.075771]}},
+    {"name": "stool_pink", "position": [1.5, 0.0, 3.5], "yaw": 0, "light": {"stool_pink": [0.003125, 0.000189, 0.094066, 0.038297]}},
+    {"name": "stool_yellow", "position": [2.5, 0.0, 3.5], "yaw": 0, "light": {"stool_yellow": [0.090625, 0.000189, 0.094066, 0.038297]}},
+    {"name": "stool_yellow", "position": [10.5, 0.0, 6.5], "yaw": 0, "light": {"stool_yellow": [0.178125, 0.000189, 0.094066, 0.038297]}},
+    {"name": "stool_pink", "position": [10.5, 0.0, 7.5], "yaw": 0, "light": {"stool_pink": [0.265625, 0.000189, 0.094066, 0.038297]}},
+    {"name": "stool_pink", "position": [11.5, 0.0, 8.5], "yaw": 0, "light": {"stool_pink": [0.353125, 0.000189, 0.094066, 0.038297]}},
+    {"name": "stool_yellow", "position": [12.5, 0.0, 8.5], "yaw": 0, "light": {"stool_yellow": [0.440625, 0.000189, 0.094066, 0.038297]}},
+    {"name": "glass_table", "position": [12.0, 0.0, 7.0], "yaw": 0, "light": {"glass_table": [0.003125, 0.040023, 0.200912, 0.081796]}},
+    {"name": "escalator", "position": [0.95, 0.0, 6.3], "yaw": 0, "light": {"escalator": [0.003125, 0.123453, 0.420988, 0.171395]}},
+    {"name": "door_mat_orange", "position": [7.0, 0.0, 8.5], "yaw": 0, "light": {"rug": [0.830469, 0.072854, 0.12027, 0.048965]}}
   ]
 }

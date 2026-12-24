@@ -52,6 +52,7 @@ from mathutils import Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -585,4 +586,4 @@ def walls():
 
 FLOORS = {"boards": board_floor, "tiles": tile_floor, "pc_dots": dots_floor, "octagons": octagon_floor}
 objs = [FLOORS[V["floor"]](), walls()]
-kit.export(objs, NAME, OUT, BLEND)
+sunlit.export(objs, NAME, OUT, BLEND, unlit=("void", "floor_gap"))

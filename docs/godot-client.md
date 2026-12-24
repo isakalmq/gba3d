@@ -609,10 +609,12 @@ multiplies the floor by it: contact shadows and wear baked in Blender, as the GB
 shadows into its floor tiles, since the Compatibility renderer has no ambient occlusion.
 The collision, warps and people still come from the game as everywhere else.
 
-A room file with a `light` (Brendan's ground floor) has all its light baked instead: an image
+A room file with a `light` (Brendan's ground floor, the Pokémon Centers, the Marts and the
+shared houses) has all its light baked instead: an image
 with the light on every surface, the brightest light it holds (`range`) and the way its sun
 shines (`sun`). Each piece lists its meshes' rectangles in that image, looked up with the
-meshes' second UVs. `WorldLighting::bake` gives them `assets/lighting/baked.gdshader`, which
+meshes' second UVs. `WorldLighting::bake` gives them `assets/lighting/baked.gdshader` (or
+`baked_double.gdshader` for leaves and curtains), which
 multiplies the paint by that light and undoes the tone mapping, so the room looks as it was
 baked. The scene's sun turns to shine the same way and lights the people; on the room it only
 draws their shadows. The furniture casts none in the game, so such a room costs less to draw

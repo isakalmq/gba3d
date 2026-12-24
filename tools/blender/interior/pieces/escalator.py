@@ -21,6 +21,7 @@ import bmesh
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -82,4 +83,4 @@ for side, y in (("n", HW + BW / 2), ("s", -HW - BW / 2)):
     parts.append(kit.tube(f"rail_{side}", pts, 0.06, M["rail"], segments=8))
     parts.append(kit.sphere(f"cap_{side}", 0.075, (XE - 0.05, y, BH + 0.02), M["cap"], segments=10, rings=6))
 ob = kit.join(parts, "escalator")
-kit.export([ob], "escalator", OUT, BLEND)
+sunlit.export([ob], "escalator", OUT, BLEND)

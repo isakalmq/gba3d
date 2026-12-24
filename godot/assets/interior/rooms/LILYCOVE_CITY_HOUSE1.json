@@ -1,29 +1,28 @@
 {
   "map": "LILYCOVE_CITY_HOUSE1",
   "source": "tools/blender/interior/rooms/house1.json",
-  "floor_shade": {
-    "image": "OLDALE_TOWN_HOUSE1_floor.png",
-    "rect": [
-      0.0,
-      1.1,
-      10.0,
-      9.0
-    ],
-    "height": 0.004
+  "light": {
+    "image": "OLDALE_TOWN_HOUSE1_light.webp",
+    "range": 2.5,
+    "sun": [
+      0.4193,
+      -0.8985,
+      -0.1298
+    ]
   },
   "pieces": [
-    {"name": "house1_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
-    {"name": "display_cabinet", "position": [0.98, 0.0, 1.38], "yaw": 0},
-    {"name": "chest_of_drawers", "position": [2.8, 0.0, 1.38], "yaw": 0},
-    {"name": "window_valance", "position": [5.5, 0.0, 1.1], "yaw": 0},
-    {"name": "potted_tree", "position": [8.5, 0.0, 2.5], "yaw": 0, "scale": 0.95},
-    {"name": "potted_tree", "position": [9.5, 0.0, 2.5], "yaw": 0, "scale": 0.95},
-    {"name": "rug_house_orange", "position": [4.5, 0.0, 5.0], "yaw": 0},
-    {"name": "dining_table_bare", "position": [3.0, 0.0, 5.0], "yaw": 0},
-    {"name": "mug", "position": [3.3, 0.72, 4.8], "yaw": 0},
-    {"name": "dining_chair_red", "position": [4.5, 0.0, 4.5], "yaw": 90, "scale": 1.2},
-    {"name": "dining_chair_red", "position": [4.5, 0.0, 5.5], "yaw": 90, "scale": 1.2},
-    {"name": "potted_tree", "position": [9.5, 0.0, 8.5], "yaw": 0, "scale": 0.95},
-    {"name": "door_mat", "position": [4.0, 0.0, 8.5], "yaw": 0}
+    {"name": "house1_shell", "position": [0.0, 0.0, 0.0], "yaw": 0, "light": {"walls": [0.003125, 0.524588, 1.073979, 0.474032], "floor": [0.003125, 0.28081, 0.548165, 0.241949]}},
+    {"name": "display_cabinet", "position": [0.98, 0.0, 1.38], "yaw": 0, "light": {"display_cabinet": [0.545312, 0.381291, 0.320513, 0.141468]}},
+    {"name": "chest_of_drawers", "position": [2.8, 0.0, 1.38], "yaw": 0, "light": {"chest_of_drawers": [0.344531, 0.077858, 0.19079, 0.084211]}},
+    {"name": "window_valance", "position": [5.5, 0.0, 1.1], "yaw": 0, "light": {"window_valance": [0.003125, 0.000865, 0.134758, 0.05948]}},
+    {"name": "potted_tree", "position": [8.5, 0.0, 2.5], "yaw": 0, "scale": 0.95, "light": {"potted_tree": [0.003125, 0.158097, 0.274625, 0.121214]}},
+    {"name": "potted_tree", "position": [9.5, 0.0, 2.5], "yaw": 0, "scale": 0.95, "light": {"potted_tree": [0.28125, 0.158097, 0.274625, 0.121214]}},
+    {"name": "rug_house_orange", "position": [4.5, 0.0, 5.0], "yaw": 0, "light": {"rug": [0.003125, 0.01306, 0.337599, 0.149009]}},
+    {"name": "dining_table_bare", "position": [3.0, 0.0, 5.0], "yaw": 0, "light": {"dining_table_bare": [0.511719, 0.079447, 0.187191, 0.082622]}},
+    {"name": "mug", "position": [3.3, 0.72, 4.8], "yaw": 0, "light": {"mug": [0.232813, 0.042006, 0.041549, 0.018339]}},
+    {"name": "dining_chair_red", "position": [4.5, 0.0, 4.5], "yaw": 90, "scale": 1.2, "light": {"desk_chair": [0.648438, 0.096721, 0.148055, 0.065348]}},
+    {"name": "dining_chair_red", "position": [4.5, 0.0, 5.5], "yaw": 90, "scale": 1.2, "light": {"desk_chair": [0.792188, 0.096721, 0.148055, 0.065348]}},
+    {"name": "potted_tree", "position": [9.5, 0.0, 8.5], "yaw": 0, "scale": 0.95, "light": {"potted_tree": [0.559375, 0.158097, 0.274625, 0.121214]}},
+    {"name": "door_mat", "position": [4.0, 0.0, 8.5], "yaw": 0, "light": {"rug": [0.115625, 0.004547, 0.126416, 0.055798]}}
   ]
 }

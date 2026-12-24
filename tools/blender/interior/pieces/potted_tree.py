@@ -28,6 +28,7 @@ from mathutils import Matrix, Vector
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -191,4 +192,4 @@ kit.smooth(leaves, angle=75)
 parts.append(leaves)
 
 tree = kit.join(parts, "potted_tree")
-kit.export([tree], "potted_tree", OUT, BLEND)
+sunlit.export([tree], "potted_tree", OUT, BLEND)

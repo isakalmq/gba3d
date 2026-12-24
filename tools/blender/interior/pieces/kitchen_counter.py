@@ -22,6 +22,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -197,4 +198,4 @@ parts.append(
 )
 
 counter = kit.join(parts, "kitchen_counter")
-kit.export([counter], "kitchen_counter", OUT, BLEND)
+sunlit.export([counter], "kitchen_counter", OUT, BLEND)

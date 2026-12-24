@@ -2,22 +2,22 @@
 
 importer="texture"
 type="CompressedTexture2D"
-uid="uid://rnra3b6cc0vh"
-path="res://.godot/imported/OLDALE_TOWN_MART_floor.png-54228153abd6270861cbb9e08acd47d2.ctex"
+uid="uid://l5giet3c8vrf"
+path="res://.godot/imported/OLDALE_TOWN_HOUSE1_light.webp-89c371ee72b6e8600d833d92231f49aa.ctex"
 metadata={
 "vram_texture": false
 }
 
 [deps]
 
-source_file="res://assets/interior/rooms/OLDALE_TOWN_MART_floor.png"
-dest_files=["res://.godot/imported/OLDALE_TOWN_MART_floor.png-54228153abd6270861cbb9e08acd47d2.ctex"]
+source_file="res://assets/interior/rooms/OLDALE_TOWN_HOUSE1_light.webp"
+dest_files=["res://.godot/imported/OLDALE_TOWN_HOUSE1_light.webp-89c371ee72b6e8600d833d92231f49aa.ctex"]
 
 [params]
 
-compress/mode=0
+compress/mode=1
 compress/high_quality=false
-compress/lossy_quality=0.7
+compress/lossy_quality=0.92
 compress/uastc_level=0
 compress/rdo_quality_loss=0.0
 compress/hdr_compression=1
@@ -37,4 +37,4 @@ process/normal_map_invert_y=false
 process/hdr_as_srgb=false
 process/hdr_clamp_exposure=false
 process/size_limit=0
-detect_3d/compress_to=1
+detect_3d/compress_to=0

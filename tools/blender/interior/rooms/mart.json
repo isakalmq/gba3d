@@ -24,6 +24,7 @@
     4,
     6
   ],
+  "sunlit": {"warmth": 0.4},
   "notes": "LAYOUT_MART, shared by every town's Poké Mart: game_map is Oldale's, also_maps the other maps with this layout (from the decomp's map.json files). Rows 0-1 are the back wall seen face-on; the wall stands half a tile into row 1 (Y = -1.5). The counter's origin is the corner of its L, tile (2, 4).",
   "pieces": [
     {

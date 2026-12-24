@@ -79,7 +79,8 @@ def wall_y_at(x):
 MAP_W, MAP_H = ROOM["size"]
 PIECES = [(p["name"], *p["at"], p.get("turn", 0), p.get("scale", 1.0)) for p in ROOM["pieces"]]
 OUTDOOR = ROOM.get("outdoor", False)
-SUNLIT = ROOM.get("sunlit")
+SUNLIT = "sunlit" in ROOM  # light it by the settings in LIT
+LIT = ROOM.get("sunlit", {})
 if GAME and OUTDOOR:
     sys.exit("an outdoor scene is for review only: WorldView3D places outdoor models from the map")
 GAP = 0.03  # between a piece's back and the wall
@@ -253,12 +254,16 @@ LIGHT_PAD = 4  # texels round each piece's place
 LIGHT_RANGE = 2.5  # the brightest light the image can hold, stored as its square root
 light_image = os.path.join(OUT, "light.webp")
 light_rects = []  # for each placed piece, its meshes' places: {name: [x, y, w, h]} from the top left
-SUN_DOWN = Vector(SUNLIT.get("sun", (0.42, 0.13, -0.9))).normalized() if SUNLIT else None
+SUN_DOWN = Vector(LIT.get("sun", (0.42, 0.13, -0.9))).normalized() if SUNLIT else None
 
 
 def sunlit_rig(gain=1.0):
     """The lights of a sunlit room, for surfaces in their own colours times 1 / gain."""
     lights = []
+    warm, window = LIT.get("warmth", 1.0), LIT.get("windows", 1.0)
+
+    def tinted(*colour):
+        return tuple(1 + warm * (c - 1) for c in colour)
 
     def light(name, kind, energy, colour, at=(0, 0, 0), towards=(0, 0, -1), **settings):
         d = bpy.data.lights.new(name, kind)
@@ -271,21 +276,21 @@ def sunlit_rig(gain=1.0):
         bpy.context.collection.objects.link(ob)
         lights.append(ob)
 
-    light("sun", "SUN", SUNLIT.get("sun_energy", 1.9), (1.0, 0.93, 0.80), towards=SUN_DOWN, angle=math.radians(4))
+    light("sun", "SUN", LIT.get("sun_energy", 1.9), tinted(1.0, 0.93, 0.80), towards=SUN_DOWN, angle=math.radians(4))
     for name, x, y, *_ in resolved:
         if not name.startswith("window"):
             continue
         # a patch on the floor for each pane, and the glow of the bright glass on the wall round it
         for dx in (-0.21, 0.21):
             light(
-                "pane", "AREA", 3.6, (1.0, 0.92, 0.74), (x + dx, y - 0.1, 1.6), (0.05, -0.62, -0.8),
+                "pane", "AREA", 3.6 * window, (1.0, 0.92, 0.74), (x + dx, y - 0.1, 1.6), (0.05, -0.62, -0.8),
                 shape="RECTANGLE", size=0.28, size_y=0.55, spread=math.radians(20),
             )  # fmt: skip
-        light("glow", "AREA", 8, (1.0, 0.86, 0.62), (x, y - 0.5, 1.45), (0, 1, 0.05), shape="DISK", size=0.9)
+        light("glow", "AREA", 8 * window, (1.0, 0.86, 0.62), (x, y - 0.5, 1.45), (0, 1, 0.05), shape="DISK", size=0.9)
     world = bpy.data.worlds.new("sunlit")
     world.use_nodes = True
-    world.node_tree.nodes["Background"].inputs["Color"].default_value = (1.0, 0.94, 0.88, 1)
-    world.node_tree.nodes["Background"].inputs["Strength"].default_value = SUNLIT.get("sky", 0.42) * gain
+    world.node_tree.nodes["Background"].inputs["Color"].default_value = (*tinted(1.0, 0.94, 0.88), 1)
+    world.node_tree.nodes["Background"].inputs["Strength"].default_value = LIT.get("sky", 0.42) * gain
     scene.world = world
     return lights
 

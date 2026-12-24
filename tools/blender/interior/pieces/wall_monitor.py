@@ -15,6 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -31,4 +32,4 @@ s = kit.extrude(
     "screen", kit.rounded_rect(W - 0.14, H - 0.14, 0.05, segments=4), 0.01, plane="XZ", loc=(0, -0.072, Z), mat=screen
 )
 ob = kit.join([f, r, s], "wall_monitor")
-kit.export([ob], "wall_monitor", OUT, BLEND)
+sunlit.export([ob], "wall_monitor", OUT, BLEND)

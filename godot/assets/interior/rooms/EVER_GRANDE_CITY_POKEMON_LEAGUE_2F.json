@@ -1,41 +1,40 @@
 {
   "map": "EVER_GRANDE_CITY_POKEMON_LEAGUE_2F",
   "source": "tools/blender/interior/rooms/pokemon_center_2f.json",
-  "floor_shade": {
-    "image": "OLDALE_TOWN_POKEMON_CENTER_2F_floor.png",
-    "rect": [
-      0.0,
-      1.5,
-      14.0,
-      10.0
-    ],
-    "height": 0.004
+  "light": {
+    "image": "OLDALE_TOWN_POKEMON_CENTER_2F_light.webp",
+    "range": 2.5,
+    "sun": [
+      0.4193,
+      -0.8985,
+      -0.1298
+    ]
   },
   "pieces": [
-    {"name": "pokemon_center_2f_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
-    {"name": "glass_doorway", "position": [5.5, 0.0, 1.5], "yaw": 0},
-    {"name": "glass_doorway", "position": [9.5, 0.0, 1.5], "yaw": 0},
-    {"name": "white_pillar", "position": [3.5, 0.0, 2.1], "yaw": 0},
-    {"name": "white_pillar", "position": [8.5, 0.0, 2.1], "yaw": 0},
-    {"name": "white_pillar", "position": [12.5, 0.0, 2.1], "yaw": 0},
-    {"name": "counter_run_3", "position": [1.5, 0.0, 3.45], "yaw": 0},
-    {"name": "pc_terminal", "position": [3.5, 0.0, 3.6], "yaw": 0},
-    {"name": "counter_run_1", "position": [4.48, 0.0, 3.45], "yaw": 0},
-    {"name": "counter_gate", "position": [5.5, 0.0, 3.45], "yaw": 0},
-    {"name": "counter_run_2", "position": [7.0, 0.0, 3.45], "yaw": 0},
-    {"name": "link_machine", "position": [8.5, 0.0, 3.9], "yaw": 0},
-    {"name": "counter_gate", "position": [9.5, 0.0, 3.45], "yaw": 0},
-    {"name": "counter_run_2", "position": [11.0, 0.0, 3.45], "yaw": 0},
-    {"name": "link_machine", "position": [12.5, 0.0, 3.9], "yaw": 0},
-    {"name": "escalator", "position": [0.95, 0.0, 6.4], "yaw": 0},
-    {"name": "stool_yellow", "position": [3.5, 0.0, 9.45], "yaw": 0},
-    {"name": "potted_plant", "position": [5.5, 0.0, 9.45], "yaw": 0, "scale": 1.25},
-    {"name": "potted_plant", "position": [6.5, 0.0, 9.45], "yaw": 0, "scale": 1.25},
-    {"name": "stool_yellow", "position": [7.5, 0.0, 9.45], "yaw": 0},
-    {"name": "stool_pink", "position": [8.5, 0.0, 9.45], "yaw": 0},
-    {"name": "potted_plant", "position": [9.5, 0.0, 9.45], "yaw": 0, "scale": 1.25},
-    {"name": "potted_plant", "position": [10.5, 0.0, 9.45], "yaw": 0, "scale": 1.25},
-    {"name": "stool_pink", "position": [11.5, 0.0, 9.45], "yaw": 0},
-    {"name": "stool_yellow", "position": [12.5, 0.0, 9.45], "yaw": 0}
+    {"name": "pokemon_center_2f_shell", "position": [0.0, 0.0, 0.0], "yaw": 0, "light": {"walls": [0.003125, 0.582578, 1.086084, 0.416224], "floor": [0.003125, 0.30406, 0.722999, 0.277077]}},
+    {"name": "glass_doorway", "position": [5.5, 0.0, 1.5], "yaw": 0, "light": {"glass_doorway": [0.003125, 0.132528, 0.241686, 0.092622]}},
+    {"name": "glass_doorway", "position": [9.5, 0.0, 1.5], "yaw": 0, "light": {"glass_doorway": [0.189062, 0.132528, 0.241686, 0.092622]}},
+    {"name": "white_pillar", "position": [3.5, 0.0, 2.1], "yaw": 0, "light": {"white_pillar": [0.701562, 0.157969, 0.1753, 0.067181]}},
+    {"name": "white_pillar", "position": [8.5, 0.0, 2.1], "yaw": 0, "light": {"white_pillar": [0.003125, 0.063957, 0.1753, 0.067181]}},
+    {"name": "white_pillar", "position": [12.5, 0.0, 2.1], "yaw": 0, "light": {"white_pillar": [0.157031, 0.063957, 0.1753, 0.067181]}},
+    {"name": "counter_run_3", "position": [1.5, 0.0, 3.45], "yaw": 0, "light": {"counter_run_3": [0.385156, 0.286891, 0.263895, 0.101133]}},
+    {"name": "pc_terminal", "position": [3.5, 0.0, 3.6], "yaw": 0, "light": {"pc_terminal": [0.525, 0.152563, 0.189405, 0.072586]}},
+    {"name": "counter_run_1", "position": [4.48, 0.0, 3.45], "yaw": 0, "light": {"counter_run_1": [0.375, 0.151404, 0.19243, 0.073746]}},
+    {"name": "counter_gate", "position": [5.5, 0.0, 3.45], "yaw": 0, "light": {"counter_gate": [0.003125, 0.000666, 0.161542, 0.061908]}},
+    {"name": "counter_run_2", "position": [7.0, 0.0, 3.45], "yaw": 0, "light": {"counter_run_2": [0.602344, 0.293021, 0.247899, 0.095003]}},
+    {"name": "link_machine", "position": [8.5, 0.0, 3.9], "yaw": 0, "light": {"link_machine": [0.25, 0.00902, 0.139745, 0.053555]}},
+    {"name": "counter_gate", "position": [9.5, 0.0, 3.45], "yaw": 0, "light": {"counter_gate": [0.126562, 0.000666, 0.161542, 0.061908]}},
+    {"name": "counter_run_2", "position": [11.0, 0.0, 3.45], "yaw": 0, "light": {"counter_run_2": [0.786719, 0.293021, 0.247899, 0.095003]}},
+    {"name": "link_machine", "position": [12.5, 0.0, 3.9], "yaw": 0, "light": {"link_machine": [0.382031, 0.00902, 0.139745, 0.053555]}},
+    {"name": "escalator", "position": [0.95, 0.0, 6.4], "yaw": 0, "light": {"escalator": [0.003125, 0.226687, 0.420988, 0.161337]}},
+    {"name": "stool_yellow", "position": [3.5, 0.0, 9.45], "yaw": 0, "light": {"stool_yellow": [0.514062, 0.026526, 0.094066, 0.036049]}},
+    {"name": "potted_plant", "position": [5.5, 0.0, 9.45], "yaw": 0, "scale": 1.25, "light": {"potted_plant": [0.310937, 0.067935, 0.16492, 0.063203]}},
+    {"name": "potted_plant", "position": [6.5, 0.0, 9.45], "yaw": 0, "scale": 1.25, "light": {"potted_plant": [0.460156, 0.067935, 0.16492, 0.063203]}},
+    {"name": "stool_yellow", "position": [7.5, 0.0, 9.45], "yaw": 0, "light": {"stool_yellow": [0.601562, 0.026526, 0.094066, 0.036049]}},
+    {"name": "stool_pink", "position": [8.5, 0.0, 9.45], "yaw": 0, "light": {"stool_pink": [0.689063, 0.026526, 0.094066, 0.036049]}},
+    {"name": "potted_plant", "position": [9.5, 0.0, 9.45], "yaw": 0, "scale": 1.25, "light": {"potted_plant": [0.609375, 0.067935, 0.16492, 0.063203]}},
+    {"name": "potted_plant", "position": [10.5, 0.0, 9.45], "yaw": 0, "scale": 1.25, "light": {"potted_plant": [0.758594, 0.067935, 0.16492, 0.063203]}},
+    {"name": "stool_pink", "position": [11.5, 0.0, 9.45], "yaw": 0, "light": {"stool_pink": [0.776563, 0.026526, 0.094066, 0.036049]}},
+    {"name": "stool_yellow", "position": [12.5, 0.0, 9.45], "yaw": 0, "light": {"stool_yellow": [0.864062, 0.026526, 0.094066, 0.036049]}}
   ]
 }

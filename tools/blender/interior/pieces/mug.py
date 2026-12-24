@@ -15,6 +15,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
@@ -47,4 +48,4 @@ handle = kit.tube(
 )
 kit.smooth(handle, 60)
 mug = kit.join([body, coffee, handle], "mug")
-kit.export([mug], "mug", OUT, BLEND)
+sunlit.export([mug], "mug", OUT, BLEND)

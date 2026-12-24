@@ -1,27 +1,26 @@
 {
   "map": "FALLARBOR_TOWN_MART",
   "source": "tools/blender/interior/rooms/mart.json",
-  "floor_shade": {
-    "image": "OLDALE_TOWN_MART_floor.png",
-    "rect": [
-      0.0,
-      1.5,
-      11.0,
-      8.0
-    ],
-    "height": 0.004
+  "light": {
+    "image": "OLDALE_TOWN_MART_light.webp",
+    "range": 2.5,
+    "sun": [
+      0.4193,
+      -0.8985,
+      -0.1298
+    ]
   },
   "pieces": [
-    {"name": "mart_shell", "position": [0.0, 0.0, 0.0], "yaw": 0},
-    {"name": "wall_clock", "position": [1.5, 0.0, 1.5], "yaw": 0},
-    {"name": "drinks_fridge", "position": [4.5, 0.0, 1.805], "yaw": 0},
-    {"name": "mart_shelf_wall", "position": [7.0, 0.0, 1.84], "yaw": 0},
-    {"name": "mart_shelf_wall", "position": [9.0, 0.0, 1.84], "yaw": 0},
-    {"name": "potted_plant", "position": [10.5, 0.0, 3.4], "yaw": 0, "scale": 1.25},
-    {"name": "mart_counter", "position": [2.5, 0.0, 4.5], "yaw": 0},
-    {"name": "mart_shelf_gondola", "position": [6.5, 0.0, 5.6], "yaw": 0},
-    {"name": "mart_shelf_gondola", "position": [7.5, 0.0, 5.6], "yaw": 0},
-    {"name": "mart_shelf_gondola", "position": [10.5, 0.0, 5.6], "yaw": 0},
-    {"name": "door_mat_mart", "position": [4.0, 0.0, 7.5], "yaw": 0}
+    {"name": "mart_shell", "position": [0.0, 0.0, 0.0], "yaw": 0, "light": {"walls": [0.003125, 0.601015, 0.821028, 0.397472], "floor": [0.367188, 0.321695, 0.572999, 0.277398]}},
+    {"name": "wall_clock", "position": [1.5, 0.0, 1.5], "yaw": 0, "light": {"wall_clock": [0.003125, 0.000193, 0.127727, 0.061834]}},
+    {"name": "drinks_fridge", "position": [4.5, 0.0, 1.805], "yaw": 0, "light": {"drinks_fridge": [0.003125, 0.222539, 0.359848, 0.174208]}},
+    {"name": "mart_shelf_wall", "position": [7.0, 0.0, 1.842], "yaw": 0, "light": {"mart_shelf_wall": [0.302344, 0.095766, 0.258434, 0.125112]}},
+    {"name": "mart_shelf_wall", "position": [9.0, 0.0, 1.842], "yaw": 0, "light": {"mart_shelf_wall": [0.544531, 0.095766, 0.258434, 0.125112]}},
+    {"name": "potted_plant", "position": [10.5, 0.0, 3.4], "yaw": 0, "scale": 1.25, "light": {"potted_plant": [0.786719, 0.141037, 0.16492, 0.07984]}},
+    {"name": "mart_counter", "position": [2.5, 0.0, 4.5], "yaw": 0, "light": {"mart_counter": [0.003125, 0.398444, 0.414464, 0.200648]}},
+    {"name": "mart_shelf_gondola", "position": [6.5, 0.0, 5.6], "yaw": 0, "light": {"mart_shelf_gondola": [0.3375, 0.239785, 0.324226, 0.156963]}},
+    {"name": "mart_shelf_gondola", "position": [7.5, 0.0, 5.6], "yaw": 0, "light": {"mart_shelf_gondola": [0.636719, 0.239785, 0.324226, 0.156963]}},
+    {"name": "mart_shelf_gondola", "position": [10.5, 0.0, 5.6], "yaw": 0, "light": {"mart_shelf_gondola": [0.003125, 0.063915, 0.324226, 0.156963]}},
+    {"name": "door_mat_mart", "position": [4.0, 0.0, 7.5], "yaw": 0, "light": {"rug": [0.114844, 0.003803, 0.12027, 0.058225]}}
   ]
 }

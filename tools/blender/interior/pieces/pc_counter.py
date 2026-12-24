@@ -23,6 +23,7 @@ import sys
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
+import sunlit  # noqa: E402
 
 NAME, V = kit.variant(
     {
@@ -98,7 +99,7 @@ if V.get("gate"):
         B("rail", (X0, YF + 0.05, 0.62), (X1, YB - 0.05, 0.7), gate, bevel=0.02, segments=2),
     ]
     ob = kit.join(parts, NAME)
-    kit.export([ob], NAME, OUT, BLEND)
+    sunlit.export([ob], NAME, OUT, BLEND)
     sys.exit(0)
 parts += block("bar", X0, YF, X1, min(YF + BAR, YB))
 if V["wings"]:
@@ -133,4 +134,4 @@ if V["wings"]:
     )
 
 ob = kit.join(parts, NAME)
-kit.export([ob], NAME, OUT, BLEND)
+sunlit.export([ob], NAME, OUT, BLEND)
