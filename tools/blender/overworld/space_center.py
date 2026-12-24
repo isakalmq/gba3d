@@ -496,27 +496,29 @@ def gantry(b, first, last, top, arms):
     the given pixel rows reaching towards the rocket."""
     x = (column(first) + column(last)) / 2
     half, y = 0.4, PAD_Y
-    head = height(top + 13)
+    high, rim = height(top), 0.18
     b.box("red", (x - half - 0.1, y - half - 0.1, 0), (x + half + 0.1, y + half + 0.1, 0.14), 0.02)
     for sx in (-1, 1):
         for sy in (-1, 1):
             b.box(
                 "red",
                 (x + sx * half - 0.065, y + sy * half - 0.065, 0.1),
-                (x + sx * half + 0.065, y + sy * half + 0.065, head),
+                (x + sx * half + 0.065, y + sy * half + 0.065, high - 0.05),
             )
-    cells = max(1, round(head / 1.0))
-    tall = head / cells
+    # crossed bars on all four sides, the whole way up
+    cells = max(1, round((high - rim) / 1.0))
+    tall = (high - rim) / cells
     for i in range(cells):
         z0, z1 = i * tall + 0.1 * (i == 0), (i + 1) * tall
         for side in range(4):
             turn = Matrix.Translation((x, y, 0)) @ Matrix.Rotation(side * math.pi / 2, 4, "Z")
             for s in (-1, 1):
                 b.bar("red", turn @ Vector((-s * half, -half, z0)), turn @ Vector((s * half, -half, z1)), 0.07)
-            b.bar("red", turn @ Vector((-half, -half, z1)), turn @ Vector((half, -half, z1)), 0.07)
-    high = height(top)
-    cabin = b.box("red", (x - half - 0.09, y - half - 0.09, head), (x + half + 0.09, y + half + 0.09, high), 0.04)
-    kit.cut(cabin, (x - 0.25, y - half - 0.3, head + 0.28), (x + 0.25, y - half + 0.1, high - 0.18), b.mat("red"))
+    # the tower is hollow: its top is a broad rim round a hole
+    top_rim = b.box(
+        "red", (x - half - 0.09, y - half - 0.09, high - rim), (x + half + 0.09, y + half + 0.09, high), 0.03
+    )
+    kit.cut(top_rim, (x - 0.27, y - 0.27, high - 1), (x + 0.27, y + 0.27, high + 1), b.mat("red"))
     side = 1 if x < ROCKET_X else -1
     for row in arms:
         z = height(row + 2.5)

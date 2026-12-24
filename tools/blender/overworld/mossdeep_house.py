@@ -67,6 +67,7 @@ ROLL = 0.095  # a round cover tile's radius
 RIB = (0.115, 0.075, 0.07)  # half a flat rib's width at its foot and on top, and its height
 SET = 0.05, 0.13  # how far behind the wall a window's frame and its glass are
 DOOR_SET = 0.1  # and the door
+PAINT = 0.01  # the timber is painted on: just clear of the wall, so that the two don't flicker
 
 
 class House:
@@ -215,19 +216,19 @@ def walls(h):
     h.box("slate", (-end + 0.02, FRONT - 0.07, PLATE), (end - 0.02, FRONT + 0.05, EAVE), 0.02)  # the plate
     for s in (-1, 1):
         corner(h, s)
-    # the ends and the back: timber posts, and a beam across the gable
+    # the ends and the back: painted posts, and a beam across the gable
     for s in (-1, 1):
-        x0, x1 = sorted((s * (end - 0.05), s * (end + 0.012)))
+        x0, x1 = sorted((s * (end - 0.05), s * (end - 0.03 + PAINT)))
         for y in (-0.72, RIDGE, 0.32, 0.86):
             h.box("timber", (x0, y - 0.06, FOOTING), (x1, y + 0.06, underside(y) - 0.02))
-        h.box("timber", (x0, FRONT + 0.26, PLATE - 0.1), (x1 + 0.004 * s, BACK, PLATE + 0.02))
+        h.box("timber", (x0, FRONT + 0.26, PLATE - 0.1), (x1, BACK, PLATE + 0.02))
     for i in range(6):
         x = (i - 2.5) * (2 * end - 0.3) / 5
-        h.box("timber", (x - 0.06, BACK - 0.05, FOOTING), (x + 0.06, BACK + 0.015, PLATE + 0.1))
+        h.box("timber", (x - 0.06, BACK - 0.05, FOOTING), (x + 0.06, BACK + PAINT, PLATE + 0.1))
 
 
 def post(h, x, width, z0=FOOTING, z1=PLATE):
-    h.box("timber", (x - width / 2, FRONT - 0.03, z0), (x + width / 2, FRONT + 0.03, z1), 0.01)
+    h.box("timber", (x - width / 2, FRONT - PAINT, z0), (x + width / 2, FRONT + 0.03, z1))
 
 
 def small_front(h):
@@ -236,14 +237,14 @@ def small_front(h):
         post(h, x, width)
     x, w, z0, z1 = 1.0, 0.86, 0.96, 1.98
     for off in (-0.25, 0.25):
-        post(h, x + off, 0.13, z1 - 0.05)
+        post(h, x + off, 0.13, z1)
     y = FRONT - 0.03
     h.recess([h.shell], "frame", kit.rounded_rect(w, z1 - z0, 0.13, 3), x, (z0 + z1) / 2, SET[0])
     pane = kit.rounded_rect(w - 0.15, z1 - z0 - 0.15, 0.09, 3)
     h.recess([h.shell], "frame", pane, x, (z0 + z1) / 2, SET[1])
     h.shape("glass", pane, x, FRONT + SET[1] - 0.01, (z0 + z1) / 2, 0.03)
     h.box("sill", (x - w / 2 + 0.02, y - 0.03, z0 - 0.02), (x + w / 2 - 0.02, FRONT + SET[1], z0 + 0.12), 0.02)
-    h.box("timber", (x - 0.1, y - 0.07, z0 - 0.2), (x + 0.1, y + 0.03, z0 - 0.02), 0.025)
+    post(h, x, 0.2, z0 - 0.2, z0)
     for off in (-0.42, 0.42):
         post(h, x + off, 0.08, z0 - 0.24, z0)
 
@@ -269,15 +270,15 @@ def wide_front(h):
             z += tall
     y = FRONT - 0.03
     for x in (0.52, 1.5):
-        h.shape("timber", arch(0.98, PLATE - FOOTING - 0.02), x, y - 0.02, FOOTING, 0.07, 0.012)
-        h.shape("plaster", arch(0.8, PLATE - FOOTING - 0.11), x, y - 0.032, FOOTING, 0.07)
+        h.shape("timber", arch(0.98, PLATE - FOOTING - 0.02), x, FRONT - PAINT, FOOTING, 0.04)
+        h.shape("plaster", arch(0.8, PLATE - FOOTING - 0.11), x, FRONT - 2 * PAINT, FOOTING, 0.04)
         z0, tall = 1.02, 1.04
         wall = [*h.parts[-2:], h.shell]
         h.recess(wall, "frame", arch(0.70, tall), x, z0, SET[0])
         h.recess([h.shell], "frame", arch(0.56, tall - 0.07), x, z0, SET[1])
         h.shape("glass", arch(0.56, tall - 0.07), x, FRONT + SET[1] - 0.01, z0, 0.03)
         h.box("sill", (x - 0.34, y - 0.07, z0 - 0.02), (x + 0.34, FRONT + SET[1], z0 + 0.11), 0.02)
-        h.box("timber", (x - 0.1, y - 0.09, z0 - 0.22), (x + 0.1, y + 0.03, z0 - 0.04), 0.025)
+        h.box("timber", (x - 0.1, FRONT - 3 * PAINT, z0 - 0.22), (x + 0.1, FRONT, z0))
 
 
 def door(h):
@@ -406,7 +407,8 @@ def roof(h):
             down = 0.52
             y, z = RIDGE - down * math.cos(PITCH), TOP - down * math.sin(PITCH)
             ridge(h, x0, x1, y, z + 0.2, 0.12, ((s * (half + 0.01), s),))
-    # the smaller roof on the ridge, over a slot with a pale sill
+    # the smaller roof on the ridge, over a slate apron: the pale line along that in the
+    # drawing is light
     top, w = TOP + LIFT, h.upper
     wall = REACH - 0.16
     foot = TOP - wall * RISE / RUN
@@ -414,7 +416,7 @@ def roof(h):
     peak = top - 0.08
     outline = [(RIDGE - wall, foot - 0.1), (RIDGE + wall, foot - 0.1), (RIDGE + wall, eave + 0.02), (RIDGE, peak)]
     h.profile("slate", [*outline, (RIDGE - wall, eave + 0.02)], -w + 0.12, w - 0.12)
-    for t in (-1, 1):  # the apron on the main roof round its foot, which ends in the pale sill
+    for t in (-1, 1):  # the apron on the main roof round its foot
         tan = RISE / RUN
 
         def at(run, off, t=t):
@@ -426,8 +428,6 @@ def roof(h):
             -w + 0.06,
             w - 0.06,
         )
-        sill = [at(APRON - 0.08, -0.02), at(APRON - 0.08, 0.22), at(APRON, 0.22), at(APRON, -0.02)]
-        h.profile("cover", sill, -w + 0.03, w - 0.03, 0.02)
     inner = [x for x in columns if abs(x) < w]
     for side in (-1, 1):
         slope(h, side, top, REACH, w - 0.02, 2, inner)
