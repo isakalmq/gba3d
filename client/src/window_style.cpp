@@ -63,9 +63,7 @@ const WindowStyle& WindowStyle::plain() {
         Color::html("d5d5cd"),
         Color::html("e00808"),
         Color::html("3b3d45"),
-        false,
-        Color(),
-        Color(),
+        "",
     };
     return s;
 }
@@ -116,9 +114,7 @@ WindowStyles WindowStyles::load(const std::string& game_code) {
         style.shadow = hex(J::string(s, "shadow", "d0d0d0"));
         style.arrow = hex(J::string(s, "arrow", "e00808"));
         style.arrow_outline = hex(J::string(s, "arrow_outline", "404040"));
-        style.has_icon = s.is_object() && s.contains("icon");
-        style.icon = hex(J::string(s, "icon", "ffc573"));
-        style.icon_outline = hex(J::string(s, "icon_outline", "ac6229"));
+        style.icon = J::string(s, "icon", "");
         ws.styles_[name] = std::move(style);
     }
     return ws;

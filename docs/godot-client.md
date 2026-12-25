@@ -161,7 +161,9 @@ While the game shows a message, `DialogueBox` draws it over the stage (2D and 3D
 of leaving it to the small GBA screen: `TextInfo::box()`, the page the game is printing,
 so the text types out at the game's own speed, pages turn when the game turns them and
 scrolled lines move up. It uses Nunito (a rounded sans, `assets/fonts/`, weight 650) at a
-size that follows the window, with the GBA's light drop shadow. When there's more text, the
+size that follows the window (`window_layout.hpp`), with the GBA's light drop shadow. On a
+phone the size gives way so that the save window still fits above the dialogue box. The box
+keeps its size whatever it says; a rare line too wide for it is drawn smaller. When there's more text, the
 game's down arrow bobs just after the last character on the page, where the game's text
 printer stopped, while it waits for A: red with a dark outline, in the
 shape and colours of `graphics/fonts/down_arrow.png`. The last page waits without it, as on
@@ -177,8 +179,9 @@ frame, as on the GBA (see below). Other list menus get one too (see "Other menus
 A call on the PokéNav (Match Call: a trainer phoning in while the player walks) is text of
 kind `TextKind::Call` in the snapshot. `DialogueBox` draws it like a message, page by page as the game
 prints it, but in the call window's style (`calls` in the style file, `match_call` in Emerald:
-the PokéNav window's green frame), with the PokéNav's icon turning at its left where the GBA
-spins it. A advances it, and the last A hangs up.
+the PokéNav window's green frame), with the PokéNav turning at its left as the GBA's icon
+does: a model (`tools/blender/overworld/pokenav.py`) in a small view of its own, drawn only
+during a call. A advances it, and the last A hangs up.
 
 ### Window styles
 
@@ -193,7 +196,7 @@ decomp's `graphics/text_window/`:
   bands from the outside in with their colour and width in GBA pixels on the side and
   top edges, the page colour, and the text and shadow colours and the down arrow's fill and outline.
 - `dialogue`, `menus` and `calls`: which style each kind of window uses, a style name or
-  `"frame"` for the player's choice (a style with `icon` colours draws the phone's icon). In Emerald the dialogue box is always the message box frame
+  `"frame"` for the player's choice (a style with an `icon`, a model under `assets/`, draws the phone). In Emerald the dialogue box is always the message box frame
   (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);
   a game whose choice styles its dialogue box says `"dialogue": "frame"`.
 

@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/text_server_manager.hpp>
 
 #include "game_session.hpp"
+#include "window_layout.hpp"
 
 using namespace godot;
 
@@ -45,8 +46,8 @@ void GameWindow::in_style(const WindowStyle& s, const std::function<void()>& dra
     style_ = keep;
 }
 
-void GameWindow::measure(float font_size) {
-    font_size_ = font_size > 0 ? font_size : std::clamp(get_size().y * 0.042f, 17.f, 30.f);
+void GameWindow::measure() {
+    font_size_ = window_layout::font_size(get_size().x, get_size().y);
     line_height_ = font_->get_height(static_cast<int>(font_size_)) * 1.08f;
     px_ = line_height_ / session->windows.line_px;
 }
