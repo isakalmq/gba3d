@@ -507,21 +507,21 @@
    "0x29E": "face_s",
    "0x29F": "",
    "0x2A0": "flat",
-   "0x2A1": "",
+   "0x2A1": "flat",
    "0x2A3": "flat",
-   "0x2A5": "",
+   "0x2A5": "flat",
    "0x2A7": "flat",
    "0x2A8": "flat",
-   "0x2A9": "",
+   "0x2A9": "flat",
    "0x2AA": "flat",
    "0x2AC": "flat",
-   "0x2AD": "",
+   "0x2AD": "flat",
    "0x2AE": "flat",
-   "0x2B1": "",
-   "0x2B2": "",
-   "0x2B3": "",
-   "0x2B4": "",
-   "0x2B5": "",
+   "0x2B1": "flat",
+   "0x2B2": "flat",
+   "0x2B3": "flat",
+   "0x2B4": "flat",
+   "0x2B5": "flat",
    "0x2B9": "flat",
    "0x2BA": "flat",
    "0x2BB": "flat",
@@ -1095,6 +1095,12 @@
   "ROUTE115": {
    "metatiles": {
     "0x002": "lip_n"
+   }
+  },
+  "LAVARIDGE_TOWN": {
+   "metatiles": {
+    "0x29A": "face_s",
+    "0x29B": "face_s"
    }
   },
   "SLATEPORT_CITY": {

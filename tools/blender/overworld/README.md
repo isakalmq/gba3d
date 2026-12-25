@@ -101,6 +101,9 @@ mauville_house.py  Mauville's houses, the cycle shop and the flat-roofed block, 
                                                              -> godot/assets/overworld/mauville_house.glb, _house_shut, _house_iron, _bike_shop, _block, trick_house.glb, cycling_road_gate.glb, winstrate_house.glb
 mauville_game_corner.py  Mauville's Game Corner            -> godot/assets/overworld/mauville_game_corner.glb
 parked_bikes.py  two of the bicycles outside the cycle shop -> godot/assets/overworld/parked_bikes.glb
+hot_spring.py  Lavaridge's hot spring in its ring of rocks, the duckboards and steps to it, the heaps of hot sand
+              and the steam (all, or --variant NAME)
+                                                             -> godot/assets/overworld/hot_spring.glb, duckboard.glb, sand_heap.glb, steam.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -252,6 +255,10 @@ buildings. Room files can stage an outdoor preview.
 | `mauville_block`, `cycling_road_gate`, `winstrate_house` | their 4x5, 6x5 and 5x5 blocks (0x27e-0x2b7), in Mauville, twice on Route 110 and on Route 111; the doors are 0x289 | the same |
 | `mauville_game_corner` | its 7x4 block (0x2d1-0x2ec), the way in (0x2d3) in the middle of the bottom row; the arch reaches half a tile onto the row before it | the same |
 | `parked_bikes` | two per run of three tiles (0x298-0x29a) | the middle of the three tiles |
+| `hot_spring` | its 6x4 block (0x2a1-0x2b5); its back row of rocks stands on the row behind (0x299-0x29d), at the foot of the cliff | the middle of the 6x5 tiles it is drawn on |
+| `duckboard` | `boards` per walkable tile (0x2ae), `steps` on 0x29e and `steps_wet` on 0x29c, which come down the cliff and reach a little over the next tile, `post` on 0x24a | the tile's centre, for the steps at the foot of the cliff |
+| `sand_heap` | one per 0x298, over the legs of who stands there and onto the tile south of it (0x2a0) | a little north of the edge between the two |
+| `steam` | `pool_a` or `pool_b` on the water (0x2bb, 0x2bc), `sand_a` or `sand_b` on the sand (0x2b9, 0x2ba) | the tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -340,6 +347,10 @@ another, so only the chimney carries the UVs its cement texture needs.
 | mauville_block, winstrate_house, cycling_road_gate | 2,536–3,998 | 2–3 | a palette of plain colours |
 | mauville_game_corner | 6,538 | 5 | a palette of plain colours |
 | parked_bikes | 4,624 | 1 | a palette of plain colours |
+| hot_spring | 20,426 | 3 | the stones' paint and relief (768x384), drawn by its script |
+| duckboard | 88–816 per piece | 1 | a palette of plain colours |
+| sand_heap | 306 | 1 | none |
+| steam | 400 per puff | 1 | none |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 1 | a palette of plain colours |
 | floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |

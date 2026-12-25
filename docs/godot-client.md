@@ -360,6 +360,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | steps up to Lilycove's museum, white beacon | `overworld/lilycove_museum_steps` (`upper`, `lower`), `overworld/beacon` |
 | Pacifidlog's houses, rafts and the steps down from them | `overworld/pacifidlog_house`, `overworld/raft` (`reeds_<edges>`, `reeds_under_<edges>`, `steps`) |
 | Pacifidlog's floating logs | `overworld/floating_logs`: `log`, its `foam`, and `deep`, the streak seen when it is under water ([Floating logs](#floating-logs)) |
+| Lavaridge's hot spring and the steps into it, the duckboards and their steps, the sand baths, steam | `overworld/hot_spring`, `overworld/duckboard` (`boards`, `steps`, `steps_wet`, `post`), `overworld/sand_heap`, `overworld/steam` (a mesh per place it comes up from and half of the puffs) |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
@@ -520,7 +521,9 @@ rings run out from the foam where the streams land; the flow is a few plump stre
 the time a drop takes to get there, so they speed up as they fall. The
 dribble is single drops that creep down the bowl's side and drip off. The pool draws a ring where
 each lands, on the same clock (`dribble.gdshaderinc`). `water_puddle` (`puddle.gdshader`) is the still, light
-blue water of the puddles, with a pale line along the bank.
+blue water of the puddles, with a pale line along the bank. `water_spring` (`spring.gdshader`) is Lavaridge's hot
+spring: the same, with rings where bubbles come up. `steam` (`steam.gdshader`) is the puffs over it, which rise,
+spread and break up with the four frames of the tileset's animation.
 
 ### Reflections
 

@@ -391,6 +391,21 @@ TEST_SUITE("data") {
         CHECK(h.ground_classes[city->ground_class(34, 12)].name == "grass");
     }
 
+    TEST_CASE("Lavaridge's hot spring is level with the town, a cliff below the duckboards") {
+        const Heights& h = shipped();
+        // the water (0x2a3), the lawn behind the Pokemon Center (0x24a), the hot sand (0x2a8), the paths
+        // from the Center's and the Mart's doors (0x120), and the lawn by the houses (0x001)
+        for (auto [x, y] : {std::pair{3, 3}, {8, 3}, {4, 8}, {9, 7}, {15, 6}, {9, 16}})
+            CHECK(h.at("LAVARIDGE_TOWN", x, y) == h.at("LAVARIDGE_TOWN", 5, 5));
+        // one row of cliff face (0x274 at (8, 2)) up to the boards (0x2ae)
+        CHECK(h.at("LAVARIDGE_TOWN", 8, 1) == h.at("LAVARIDGE_TOWN", 5, 5).value() + 2);
+        const MapHeights* town = h.map("LAVARIDGE_TOWN");
+        REQUIRE(town);
+        CHECK(h.ground_classes[town->ground_class(8, 16)].name == "sand.hot");
+        CHECK(h.ground_classes[town->ground_class(20, 20)].name == "sand");
+        CHECK(h.ground_classes[town->ground_class(18, 6)].name == "grass");  // not the path at its front
+    }
+
     TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
     // Littleroot connects only to Route 101 (up); west, east and south its border block,
     // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the
