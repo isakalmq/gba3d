@@ -57,7 +57,7 @@ jobs:
 
   # The Blender models in godot/assets against the scripts that make them
   # (tools/check_blender_exports.py): a script edited without re-exporting, or a model
-  # edited by hand, fails here. Only when a PR or push touches tools/blender or godot/assets.
+  # edited by hand, fails here. Only when a PR or push touches them or the check itself.
   models:
     name: Models match their Blender scripts
     if: github.event.action != 'closed'
@@ -74,7 +74,7 @@ jobs:
           BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
         run: |
           if [ -z "$BASE" ] || ! git cat-file -e "$BASE^{commit}" 2>/dev/null; then BASE="$(git rev-parse HEAD^)"; fi
-          if git diff --quiet "$(git merge-base "$BASE" HEAD)" HEAD -- tools/blender godot/assets; then
+          if git diff --quiet "$(git merge-base "$BASE" HEAD)" HEAD -- tools/blender tools/check_blender_exports.py godot/assets; then
             echo "run=false" >> "$GITHUB_OUTPUT"
           else
             echo "run=true" >> "$GITHUB_OUTPUT"
