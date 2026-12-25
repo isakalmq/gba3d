@@ -133,6 +133,12 @@
    "label": "Stairs", "stand_height": 0.5,
    "model": {"props": ["overworld/stairs#stairs"]}
   },
+  "waterfall": {
+   "label": "Waterfall", "ground": "water", "stand_height": 0.5, "model": {"props": ["overworld/waterfall"], "flat": true}
+  },
+  "waterfall.foam": {
+   "label": "Foam at a waterfall's foot", "ground": "water", "model": {"props": ["overworld/waterfall"], "flat": true}
+  },
   "bridge": {
    "label": "Wooden bridge", "ground": "bridge", "stand_height": 0.2,
    "model": {"props": ["overworld/bridge"], "connected": true, "across": "planks", "waterline": "ripples", "across_low": "planks_low", "low_clearance": 0.5}
@@ -397,6 +403,29 @@
   },
   "bush.round": {
    "label": "Clipped round bush", "model": {"props": ["overworld/round_bush"], "scale_jitter": 0.04, "turn": "random"}
+  },
+  "pokemon_league": {
+   "label": "Pokémon League", "stand_height": 0.1, "model": {"scene": "overworld/pokemon_league", "at": [5.5, 4.5]}
+  },
+  "pokemon_league.porch": {
+   "label": "Pokémon League's porch", "stand_height": 0.1, "drawn": false
+  },
+  "gate.league": {
+   "label": "Gate on the way to the League", "model": {"props": ["overworld/league_gate#wide"], "at": [3.5, 4.0], "flat": true}
+  },
+  "gate.league.narrow": {
+   "label": "Narrow gate on the way to the League", "model": {"props": ["overworld/league_gate#narrow"], "at": [2.5, 4.0], "flat": true}
+  },
+  "wall.cobble": {
+   "label": "Cobblestone wall", "model": {"props": ["overworld/cobble_wall"], "connected": true}
+  },
+  "flowers.low.pink": {
+   "label": "Low pink and orange flowers",
+   "model": {"props": ["overworld/low_flowers_pink"], "scale_jitter": 0.06, "sways_from": 0.1}
+  },
+  "flowers.low.yellow": {
+   "label": "Low yellow and blue flowers",
+   "model": {"props": ["overworld/low_flowers_yellow"], "scale_jitter": 0.06, "sways_from": 0.1}
   },
   "house.fallarbor": {
    "label": "Fallarbor house", "model": {"scene": "overworld/fallarbor_house", "at": [2.0, 2.5]}

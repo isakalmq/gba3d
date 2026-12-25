@@ -450,6 +450,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         f.water = d.surfable.contains(beh);
         f.shallow = cls == TileClass::Shallow;
         f.waterfall = cls == TileClass::Waterfall;
+        if (f.waterfall) plan.falls.insert({x, y});
         if (object) f.object = object->ground;
         f.raised = object && object->stand_height != 0;
         f.ledge = ledges.contains({x, y});

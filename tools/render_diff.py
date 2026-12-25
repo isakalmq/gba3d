@@ -61,6 +61,7 @@ MAPS = [
     "DEWFORD_TOWN",
     "MAUVILLE_CITY",
     "LAVARIDGE_TOWN",
+    "EVER_GRANDE_CITY",
     "MT_CHIMNEY",
 ]
 VIEWS = "game"

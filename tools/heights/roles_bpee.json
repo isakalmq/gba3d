@@ -1097,6 +1097,19 @@
     "0x002": "lip_n"
    }
   },
+  "EVER_GRANDE_CITY": {
+   "metatiles": {
+    "0x232": "flat",
+    "0x233": "flat",
+    "0x234": "flat",
+    "0x235": "flat",
+    "0x236": "flat",
+    "0x237": "flat",
+    "0x23A": "flat",
+    "0x263": "flat",
+    "0x273": "flat"
+   }
+  },
   "LAVARIDGE_TOWN": {
    "metatiles": {
     "0x29A": "face_s",

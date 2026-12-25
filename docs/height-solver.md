@@ -347,7 +347,7 @@ writes an *outline* (`tools/heights/edges.py`): a class for each of the tile's 1
 `Heights::outline_at` finds a tile's.
 
 `edges` in `grounds_bpee.json` says which classes have outlines, and against what: the metatiles
-of `sand`, `grass.path` and Slateport's pavings can show `grass`. The outer ground is found by its colour (its
+of `sand`, `grass.path`, `paving.brick` and Slateport's pavings can show `grass`. The outer ground is found by its colour (its
 `examples`' commonest pixel), joined to the tile's side in a patch of at least four pixels. The
 rim the game draws belongs to the inner ground, and so do lone specks of the outer colour on it. Small
 marks the outer ground has of its own (the ash soil's dashes) belong to that. A ground whose edge

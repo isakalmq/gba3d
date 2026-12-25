@@ -11,6 +11,7 @@
 #include <map>
 #include <memory>
 #include <optional>
+#include <set>
 #include <string>
 #include <utility>
 #include <vector>
@@ -108,6 +109,9 @@ struct WorldPlan {
     GroundHeights ground;
     /// Where people stand above the ground (ObjectType::stand_height), by tile.
     std::map<std::pair<int, int>, float> stand_heights;
+    /// The tiles of waterfalls: a surfer is as high on their slope as `stand_heights` says, where
+    /// other water is level under them.
+    std::set<std::pair<int, int>> falls;
     /// The tiles of bridges that carry on over the ground (ObjectType::Ground::Overpass).
     /// `ground` is the height of what lies under them.
     struct Deck {

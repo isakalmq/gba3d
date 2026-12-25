@@ -104,6 +104,12 @@ parked_bikes.py  two of the bicycles outside the cycle shop -> godot/assets/over
 hot_spring.py  Lavaridge's hot spring in its ring of rocks, the duckboards and steps to it, the heaps of hot sand
               and the steam (all, or --variant NAME)
                                                              -> godot/assets/overworld/hot_spring.glb, duckboard.glb, sand_heap.glb, steam.glb
+pokemon_league.py  the Pokémon League with its porch and sliding door -> godot/assets/overworld/pokemon_league.glb
+league_gate.py  the two gates on the way to the League, wide and narrow -> godot/assets/overworld/league_gate.glb
+cobble_wall.py  Ever Grande's low stone wall, a mesh per way it joins its neighbours -> godot/assets/overworld/cobble_wall.glb
+low_flowers.py  Ever Grande's low flowers, two plants to a tile (all, or --variant NAME)
+                                                             -> godot/assets/overworld/low_flowers_pink.glb, low_flowers_yellow.glb
+waterfall.py  the waterfalls of the General tileset, a tile at a time -> godot/assets/overworld/waterfall.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -259,6 +265,11 @@ buildings. Room files can stage an outdoor preview.
 | `duckboard` | `boards` per walkable tile (0x2ae), `steps` on 0x29e and `steps_wet` on 0x29c, which come down the cliff and reach a little over the next tile, `post` on 0x24a | the tile's centre, for the steps at the foot of the cliff |
 | `sand_heap` | one per 0x298, over the legs of who stands there and onto the tile south of it (0x2a0) | a little north of the edge between the two |
 | `steam` | `pool_a` or `pool_b` on the water (0x2bb, 0x2bc), `sand_a` or `sand_b` on the sand (0x2b9, 0x2ba) | the tile's centre |
+| `pokemon_league` | its 11x6 block (0x200-0x243), the door (0x21d) in the middle of the bottom row; the platform of its porch reaches over the row before it (0x223-0x227) | one and a half tiles north of the block's south edge |
+| `league_gate` | `wide` on 7x5 tiles and `narrow` on 5x5 (0x248-0x26c): it stands on the last two rows, whose first and last tiles are its pillars | the middle of the last two rows |
+| `cobble_wall` | one per wall tile (0x232-0x237, 0x23a, 0x263, 0x273), the piece by which neighbours are wall too | the tile's centre |
+| `low_flowers_pink`, `low_flowers_yellow` | one per flower tile (0x288-0x28f and 0x298-0x29f, 0x290-0x297 and 0x2a0-0x2a7) | the tile's centre |
+| `waterfall` | `brink` where the water goes over (0x0b3, 0x0bb, 0x0bc), `sheet` per tile of the fall (0x0b9), `foam` at its foot (0x0c1); also on Routes 114 and 119 | the tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -351,6 +362,11 @@ another, so only the chimney carries the UVs its cement texture needs.
 | duckboard | 88–816 per piece | 1 | a palette of plain colours |
 | sand_heap | 306 | 1 | none |
 | steam | 400 per puff | 1 | none |
+| pokemon_league | 12,060 with the door | 5 | a palette of plain colours |
+| league_gate | 3,916 wide, 3,604 narrow | 1 | a palette of plain colours |
+| cobble_wall | 779–941 per piece | 1 | a palette of plain colours |
+| low_flowers | 768 per tile | 1 | a palette of plain colours |
+| waterfall | 48–128 per tile | 1 | none (`waterfall.gdshader`, `foam.gdshader`) |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 1 | a palette of plain colours |
 | floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |

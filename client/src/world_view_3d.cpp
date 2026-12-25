@@ -830,7 +830,8 @@ float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos, bool afloat, std:
         return it == plan_->decks.end() || it->second.under == level ? nullptr : &it->second;
     };
     auto g = [&](int x, int y) {
-        auto it = afloat ? stand_heights_.end() : stand_heights_.find({x, y});
+        const bool level_water = afloat && !(plan_ && plan_->falls.contains({x, y}));
+        auto it = level_water ? stand_heights_.end() : stand_heights_.find({x, y});
         float stand = it == stand_heights_.end() ? 0.f : it->second;
         if (it != stand_heights_.end() && session && !at_rest)
             stand = session->presentation().float_top(x, y, session->render_frame()).value_or(stand);

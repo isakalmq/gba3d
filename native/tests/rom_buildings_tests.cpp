@@ -338,6 +338,38 @@ TEST_SUITE("rom") {
         }
     }
 
+    TEST_CASE("objects: Ever Grande's League, gates, walls, flowers and waterfall, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("EVER_GRANDE_CITY", true);
+        // map.json's warps to the League and the Center
+        CHECK(doors(objects, "pokemon_league", 5) == Doors{{18, 5}});
+        CHECK(doors(objects, "pokemon_center", 1) == Doors{{27, 48}});
+        // the metatiles in map.bin: 0x223, and the feet of the gates' west pillars, 0x26c
+        CHECK(doors(objects, "pokemon_league.porch", 0) == Doors{{16, 6}});
+        CHECK(doors(objects, "gate.league", 0) == Doors{{15, 15}});
+        CHECK(doors(objects, "gate.league.narrow", 0) == Doors{{24, 23}});
+        std::map<std::string, int> tiles;
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            tiles[o.type] += o.width * o.height;
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || !type->drawn || type->ground != ObjectType::Ground::Level));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+        CHECK(tiles["wall.cobble"] == 77);          // 0x232 to 0x237, 0x23a, 0x263 and 0x273 in map.bin
+        CHECK(tiles["bush.round"] == 26);           // 0x220, 0x23b and 0x23f
+        CHECK(tiles["flowers.low.pink"] == 221);    // 0x288 to 0x28f and 0x298 to 0x29f
+        CHECK(tiles["flowers.low.yellow"] == 120);  // 0x290 to 0x297 and 0x2a0 to 0x2a7
+        CHECK(tiles["waterfall"] == 96);            // twelve wide: 0x0bb, 0x0b3 and 0x0bc over seven rows of 0x0b9
+        CHECK(tiles["waterfall.foam"] == 12);       // 0x0c1
+        CHECK(type_at("ROUTE114", {9, 10}) == "waterfall");   // the same fall elsewhere: 0x0bb
+        CHECK(type_at("ROUTE119", {21, 82}) == "waterfall");  // 0x0b9
+    }
+
     TEST_CASE("objects: Lilycove's buildings, steps and beacon, and no crates left") {
         using Doors = std::set<Pos>;
         auto objects = objects_on("LILYCOVE_CITY", true);
