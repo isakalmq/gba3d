@@ -18,7 +18,7 @@ north west:
               inside, seen through the glass, so they are painted on it. The pillars at the ends are
               pink with darker sides: round. The grilles on the blue board have no shadow: painted.
   the roof    one violet, darker at the ends because they slope. The rest is level, down to the frame,
-              with skylights in it. Its back edge is notched behind each of them but the outer two.
+              with skylights in it. Indents are cut into its back edge, behind each of them but the outer two.
 
 Units are tiles and the front faces -Y. The origin is the middle of the footprint's width, 1.5 tiles
 north of its south edge. The footprint's top row is roof the player walks behind, and the arch stands
@@ -201,8 +201,14 @@ def roof(p):
     """Level on top with skylights in it, and a sloping side at each end: the frame's outline, carried
     through to the back."""
     front, back, half = FRAME + 0.15, BACK + 0.05, HALF - 0.03
-    low, flat = TOP - DROP, half - LEAN
-    p.front("roof", [(-half, low - 0.02), (half, low - 0.02), *end_wall(TOP - 0.02, half)], (0, front, 0), back - front)
+    low = TOP - DROP
+    slab = p.front(
+        "roof", [(-half, low - 0.02), (half, low - 0.02), *end_wall(TOP - 0.02, half)], (0, front, 0), back - front
+    )
+    # indents in the back edge, one behind every skylight but the outer two
+    for k in range(10):
+        x = (k - 4.5) * 0.5
+        kit.cut(slab, (x - 0.125, back - 0.24, TOP - 0.1), (x + 0.125, back + 0.1, TOP + 0.1), p.mat("slate"))
     # a board under the slopes and along the back
     p.box("brown", (-half - 0.02, back - 0.1, low - 0.14), (half + 0.02, back + 0.03, low), 0.015)
     for s in (-1, 1):
@@ -210,7 +216,7 @@ def roof(p):
         p.box("brown", (a, FACE + 0.1, low - 0.14), (b, back - 0.1, low), 0.015)
     # the skylights: glass a little below its frame's edge
     f, z, w = 0.06, TOP - 0.02, 0.14
-    y0, y1 = front + 0.12, back - 0.3
+    y0, y1 = front + 0.1, back - 0.35
     for k in range(12):
         x = (k - 5.5) * 0.5
         p.box("glass", (x - w + 0.02, y0 + 0.02, z - 0.02), (x + w - 0.02, y1 - 0.02, z + 0.015))
@@ -230,12 +236,6 @@ def roof(p):
                 points.append((s * x, y + v, low - 0.02 + DROP * t + PAINT * LEAN / n))
             shapes.append(points if s > 0 else points[::-1])
         p.paint("navy", shapes)
-    # the edge at the back: a kerb with a dark notch behind every skylight but the outer two
-    y0, y1 = back - 0.14, back + 0.02
-    p.box("slate", (-flat + 0.03, y0 + 0.02, z - 0.02), (flat - 0.03, y1 - 0.02, z + 0.04))
-    edges = [-flat, *(u for k in range(10) for u in ((k - 4.5) * 0.5 - 0.125, (k - 4.5) * 0.5 + 0.125)), flat]
-    for x0, x1 in zip(edges[::2], edges[1::2]):
-        p.box("roof", (x0, y0, z - 0.02), (x1, y1, z + 0.14), 0.02)
 
 
 if __name__ == "__main__":
