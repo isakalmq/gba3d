@@ -8,8 +8,9 @@ writes all four to godot/assets/overworld, or only --variant's. Read off the Lav
 
   hot_spring  the ring of rocks and its water, a 6x5 block (0x299-0x29d over 0x2b1-0x2b5). The drawing
               has two courses: pale stones round the water's edge, and before them on the outside a lower
-              row in their shade, dark blue. Each stone's sides are darker than its top, so that the ring
-              keeps the drawing's contrast, and a nearly black core shows in the gaps.
+              row in their shade, dark blue, with small pale stones wedged between the two. Each stone has
+              cracks, chipped corners and pale worn edges, and sides darker than its top, so that
+              the ring keeps the drawing's contrast. A nearly black core shows in the gaps.
   duckboard   `boards` two racks of slats on a bearer each (0x2ae), `steps` two treads down from them to
               the Center's door (0x29e), `steps_wet` the same into the pool, the lower one just above
               the water (0x29c), and `post` the stub of wood beside the door (0x24a)
@@ -36,11 +37,18 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import bmesh  # noqa: E402
+import bpy  # noqa: E402
 import kit  # noqa: E402
+from mathutils import Matrix, Vector  # noqa: E402
 
-# the tops and the sides of the course round the water and of the one in its shade, and the gaps
-STONE, SHADED, CORE = ("#a6a696", "#62636c"), ("#5c6080", "#343a5c"), "#1f2546"
-STEEP = 0.68  # a face whose normal rises less than this is a side
+# the stones round the water and those outside them, which lie in their shade: the tones of a stone's
+# top, shoulders, sides, worn edges and cracks. CORE shows in the gaps.
+TONES = {
+    "inner": ("#a9a998", "#84857f", "#5b5c68", "#c5c5ac", "#29315a"),
+    "outer": ("#62647f", "#4b5174", "#343a5e", "#7f8197", "#1a2042"),
+}
+CORE = "#1f2546"
+CRACK = 0.02  # half its width, of a stone's half size
 WOOD, FRAME = "#d9b862", "#5d4a3c"
 SAND = "#ecd184"
 
@@ -85,7 +93,7 @@ def ring(out, step=None, turn=0.0):
 
 
 def cuts(rng):
-    """The planes that make a plump stone with large flat faces, no two alike: a tipped top, four
+    """The planes that make a stone with large flat faces, no two alike: a tipped top, four
     broad shoulders and the corners off its sides."""
     planes = [((rng.uniform(-0.22, 0.22), rng.uniform(-0.25, 0.1), 1.0), rng.uniform(0.80, 0.90))]
     start = rng.uniform(0, 90)
@@ -95,22 +103,118 @@ def cuts(rng):
     for k in range(4):
         a = math.radians(45 + 90 * k + rng.uniform(-12, 12))
         planes.append(((math.cos(a), math.sin(a), rng.uniform(0.0, 0.2)), rng.uniform(1.08, 1.18)))
-    return tuple(planes)
+    return planes
+
+
+def slice_off(bm, normal, distance):
+    """Cuts away what lies more than `distance` from the middle along `normal`, and closes the cut."""
+    normal = Vector(normal).normalized()
+    geom = [*bm.verts, *bm.edges, *bm.faces]
+    cut = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=normal * distance, plane_no=normal, clear_outer=True)
+    edges = [e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
+    if edges:
+        bmesh.ops.contextual_create(bm, geom=edges)
+
+
+def boulder(rng, half, cracks):
+    """A weathered stone, `half` its size each way, its foot on the ground, with chipped corners and
+    worn edges: whole, or broken by one or two slanting `cracks`, each piece a little further in or
+    lower than the next. Faces have the index of their tone in TONES."""
+    planes = cuts(rng)
+    pieces = [[]]
+    if cracks:
+        # one crack down through it, and one that takes the side off the larger piece
+        a = rng.uniform(0, math.tau)
+        lean, off = Vector((math.cos(a), math.sin(a), rng.uniform(-0.35, 0.35))), rng.uniform(0.15, 0.35)
+        pieces = [[(-lean, -off - CRACK)], [(lean, off - CRACK)]]
+    if cracks > 1:
+        a += rng.choice((-1, 1)) * rng.uniform(1.2, 1.9)
+        shelf, high = Vector((math.cos(a), math.sin(a), rng.uniform(0.9, 1.6))), rng.uniform(0.45, 0.62)
+        pieces.append([*pieces[1], (-shelf, -high - CRACK)])
+        pieces[1].append((shelf, high - CRACK))
+    whole = bmesh.new()
+    size = Matrix.Diagonal((*half, 1))
+
+    def add(bm):
+        mesh = bpy.data.meshes.new("piece")
+        bm.to_mesh(mesh)
+        bm.free()
+        whole.from_mesh(mesh)
+        bpy.data.meshes.remove(mesh)
+
+    for own in pieces:
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=2)
+        for normal, distance in planes:
+            slice_off(bm, normal, distance * rng.uniform(0.95, 1.02))
+        for normal, distance in own:
+            slice_off(bm, normal, distance / Vector(normal).length)
+        slice_off(bm, (0, 0, -1), 0.06)  # the foot, in the ground
+        if len(bm.faces) < 4:
+            bm.free()
+            continue
+        # chips off some of the corners one sees
+        corners = [v.co.copy() for v in bm.verts if v.co.z > 0.1]
+        middle = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
+        for corner in rng.sample(corners, min(len(corners), 5 - cracks)):
+            way = (corner - middle).normalized() + Vector([rng.uniform(-0.45, 0.45) for _ in range(3)])
+            way.normalize()
+            slice_off(bm, way, max(v.co.dot(way) for v in bm.verts) - rng.uniform(0.08, 0.17))
+        bmesh.ops.transform(bm, matrix=size, verts=bm.verts)
+        bmesh.ops.dissolve_degenerate(bm, dist=0.012, edges=bm.edges)
+        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
+        bm.normal_update()
+        walls = [Vector([n / h for n, h in zip(normal, half)]).normalized() for normal, _ in own]
+        for face in bm.faces:
+            rise = face.normal.z + rng.uniform(-0.08, 0.08)
+            face.material_index = 0 if rise > 0.80 else 1 if rise > 0.52 else 2
+            if any(face.normal.dot(wall) > 0.999 for wall in walls):
+                face.material_index = 4
+        worn = [e for e in bm.edges if max(f.normal.z for f in e.link_faces) > 0.45 and e.calc_length() > 0.05]
+        bmesh.ops.bevel(
+            bm, geom=worn, offset=0.011, segments=1, affect="EDGES", profile=0.5, material=3, clamp_overlap=True
+        )
+        add(bm)
+    if cracks:  # the bottom of the cracks
+        bm = bmesh.new()
+        bmesh.ops.create_cube(bm, size=1.6)
+        for normal, distance in planes:
+            slice_off(bm, normal, distance * 0.95 - 0.2)
+        slice_off(bm, (0, 0, -1), 0.0)
+        for face in bm.faces:
+            face.material_index = 4
+        bmesh.ops.transform(bm, matrix=size, verts=bm.verts)
+        add(bm)
+    return whole
 
 
 def hot_spring(out, blend):
     rng = random.Random(4)
-    core, courses = kit.material("core", base=CORE, rough=0.95), []
-    for i, (name, colour, (off, along, across, tall)) in enumerate(zip(("stone", "shaded"), (STONE, SHADED), STONES)):
-        lumps = []
+    colours = {f"{course}{i}": colour for course, tones in TONES.items() for i, colour in enumerate(tones)}
+    palette = kit.Palette("hot_spring", {**colours, "core": CORE}, rough=0.9)
+    rocks = []
+
+    def lay(course, x, y, foot, half, turn, cracks):
+        ob = kit.from_bmesh(course, boulder(rng, half, cracks))
+        ob.location, ob.rotation_euler.z = (x, y, foot), turn
+        tones = [p.material_index for p in ob.data.polygons]
+        palette.paint(ob, "core")
+        uv = kit.uv_layer(ob.data).data
+        for face, tone in zip(ob.data.polygons, tones):
+            for i in face.loop_indices:
+                uv[i].uv = ((palette.keys.index(f"{course}{tone}") + 0.5) / len(palette.keys), 0.5)
+        kit.apply_transforms(ob)
+        rocks.append(ob)
+
+    for i, (course, (off, *size)) in enumerate(zip(TONES, STONES)):
         for x, y, a in ring(off, APART, i * 0.5):
-            wide, deep, high = (v * rng.uniform(0.93, 1.07) for v in (along, across, tall))
-            lumps.append(((x, y), (wide, deep, high), cuts(rng), a + math.pi / 2 + rng.uniform(-0.15, 0.15)))
-        rocks = kit.rock(lumps, kit.material(name, base=colour[0], rough=0.85))
-        rocks.data.materials.append(kit.material(f"{name}_side", base=colour[1], rough=0.85))
-        for face in rocks.data.polygons:
-            face.material_index = int(face.normal.z < STEEP)
-        courses.append(rocks)
+            half = [v * rng.uniform(0.90, 1.10) for v in size]
+            lay(course, x, y, 0, half, a + math.pi / 2 + rng.uniform(-0.2, 0.2), rng.choice((0, 1, 1, 2, 2)))
+    # small stones wedged between the courses, as drawn
+    for x, y, a in ring(0.20, APART / 2, 0.5):
+        if rng.random() < 0.6:
+            half = (rng.uniform(0.07, 0.11), rng.uniform(0.06, 0.09), rng.uniform(0.10, 0.15))
+            lay("inner", x, y, rng.uniform(0.25, 0.32), half, a + rng.uniform(0, math.tau), 0)
     # the core under both courses, from just behind the water's edge
     solid = bmesh.new()
     inner, outer = ring(-0.05), ring(OUT + 0.08)
@@ -122,7 +226,7 @@ def hot_spring(out, blend):
         for i in range(len(a)):
             j = (i + 1) % len(a)
             solid.faces.new((a[i], a[j], b[j], b[i]))
-    model = kit.join([*courses, kit.from_bmesh("core", solid, core)], "hot_spring")
+    model = kit.join([*rocks, kit.from_bmesh("core", solid, palette["core"])], "hot_spring")
     kit.apply_transforms(model)
     kit.export([model, pool()], "hot_spring", out, blend)
 
