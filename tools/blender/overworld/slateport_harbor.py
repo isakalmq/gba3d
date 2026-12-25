@@ -23,8 +23,8 @@ import kit  # noqa: E402
 
 NAME = "slateport_harbor"
 COLOURS = {
-    "roof": "#ee8558",
-    "groove": "#a8423f",
+    "roof": "#fab883",
+    "groove": "#c5464f",
     "slate": "#5c6080",
     "eave": "#cc4a50",
     "wall": "#c3d1ea",

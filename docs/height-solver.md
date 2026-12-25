@@ -298,7 +298,8 @@ ground below. `Heights::deck_at` looks one up.
 **Ground classes.** What the ground is, per quarter tile (8x8 pixels): `grass`,
 `grass.tall`, `grass.path` (the pale grass paths of routes and Oldale), `path` (the
 pale paved paths of cities), `path.dirt`, `earth`, `sand`, `rock`, `ash`, the pavings
-(`paving.cobble`, `paving.slab`, `paving.brick`, `paving.tile`), wood (`wood.deck`,
+(`paving.cobble`, `paving.slab`, `paving.brick`, `paving.tile`, and Slateport's pale
+`paving.cobble.pale` and `paving.slab.pale`), wood (`wood.deck`,
 `wood.log`, `wood.bridge`), water and so on (`tools/heights/grounds_bpee.json`, which
 lists them with a plain colour each). A dotted name belongs to a family (`paving`), for
 a view without a look for the exact class. Most outdoor ground is `MB_NORMAL`, so the
@@ -344,7 +345,7 @@ writes an *outline* (`tools/heights/edges.py`): a class for each of the tile's 1
 `Heights::outline_at` finds a tile's.
 
 `edges` in `grounds_bpee.json` says which classes have outlines, and against what: the metatiles
-of `sand` and `grass.path` can show `grass`. The outer ground is found by its colour (its
+of `sand`, `grass.path` and Slateport's pavings can show `grass`. The outer ground is found by its colour (its
 `examples`' commonest pixel), joined to the tile's side in a patch of at least four pixels. The
 rim the game draws belongs to the inner ground, and so do lone specks of the outer colour on it. Small
 marks the outer ground has of its own (the ash soil's dashes) belong to that. A ground whose edge

@@ -5,7 +5,8 @@
 
 Read off the Slateport tileset (0x240-0x262, five tiles by five), whose sun stands in the north west.
 The roof is one green: its left side is pale and its front and right ones dark for the way they face.
-The brown line under every course is the shadow of the one above, so the courses overlap. The
+The brown line under every course is the shadow of the one above, so the courses overlap. The top
+is flat, laid in level boards, and slopes down to the eaves on all four sides. The
 porch is a little roof of its own, as its pale left and dark right slope show, laid the same way,
 and hollow: the dark under it is the way in, on two pale posts. The posts at the wall's corners are
 round. The wall's corners are cut off, with a window in each. The game never opens a door here.
@@ -20,6 +21,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import kit  # noqa: E402
+from mathutils import Vector  # noqa: E402
 
 NAME = "slateport_fan_club"
 COLOURS = {
@@ -38,8 +40,10 @@ FRONT, BACK = -1.3, 1.64  # the walls' faces
 CUT, END = 0.52, 2.3  # how far the corners are cut, and the end walls' faces
 EAVE = 2.42
 LOW = (2.47, -1.46, 1.8)  # the roof's lower edge: half its width, front, back
-HIGH = (1.72, -1.0, 1.34)  # and the edge where it turns flatter
-BEND, RIDGE = 2.94, (1.5, 3.12)  # that edge's height; half the ridge's length, and its height
+HIGH = (1.78, -0.86, 1.2)  # and the edge of its flat top
+TOP = 3.1  # the height of the top
+BOARDS, GAP, LEDGE = 7, 0.1, 0.05  # the top's boards, the dark gaps between them, and their thickness
+COURSES, SHORT = 4, 0.32  # the slopes' courses, and the share of each left open below it
 DOORWAY = (0.44, 1.62)
 PORCH = (0.76, -1.86, 1.70, 2.24)  # half its width, its front, and the heights of its eaves and its ridge
 PAINT = 0.008
@@ -89,34 +93,34 @@ def window(p, shell, x, w, panes):
 
 
 def roof(p):
-    """Hipped, steep at the edge and flatter above it, the same at the front and the back."""
+    """Flat on top, with a slope down to the eaves on every side, the same at the front and the back."""
 
     def ring(box, z):
         half, y0, y1 = box
         return [(-half, y0, z), (half, y0, z), (half, y1, z), (-half, y1, z)]
 
-    low, high = ring(LOW, EAVE), ring(HIGH, BEND)
-    long, top = RIDGE
-    middle = (HIGH[1] + HIGH[2]) / 2
-    ridge = [(-long, middle, top), (long, middle, top)]
-    faces = [(3, 2, 1, 0), *((i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4))]
-    faces += [(4, 5, 9, 8), (5, 6, 9), (6, 7, 8, 9), (7, 4, 8)]
-    bed = [(x, y, z - 0.03) for x, y, z in low + high + ridge]  # a little under the courses
+    low, high = ring(LOW, EAVE), ring(HIGH, TOP)
+    faces = [(3, 2, 1, 0), (4, 5, 6, 7), *((i, (i + 1) % 4, 4 + (i + 1) % 4, 4 + i) for i in range(4))]
+    bed = [(x, y, z - 0.03) for x, y, z in low + high]  # a little under the courses
     p.add(kit.from_pydata("roof", bed, faces, p.mat("under")))
     for i in range(4):
         j = (i + 1) % 4
-        p.courses("roof", (high[i], high[j], low[j], low[i]), 4, 0.075)
-    p.courses("roof", (ridge[0], ridge[1], high[1], high[0]), 4, 0.065)
-    p.courses("roof", (ridge[1], ridge[0], high[3], high[2]), 4, 0.065)
-    for a, b, c in ((high[1], high[2], ridge[1]), (high[3], high[0], ridge[0])):
-        p.plate("roof", (a, b, c), 0.05)
-    p.add(kit.tube("ridge", [(x, y, z + 0.05) for x, y, z in ridge], 0.05, p.mat("roof"), 8))
+        a, b, c, d = (Vector(q) for q in (high[i], high[j], low[j], low[i]))
+        for k in range(COURSES):  # each stops short of the next, so that the dark between them shows from above
+            s, t = k / COURSES, (k + 1 - (SHORT if k < COURSES - 1 else 0)) / COURSES
+            p.courses("roof", (a.lerp(d, s), b.lerp(c, s), b.lerp(c, t), a.lerp(d, t)), 1, 0.1)
+    # the top is level: boards along it, each with a dark gap in front, since a level lap throws no shadow
+    half, y0, y1 = HIGH
+    pitch = (y1 - y0) / BOARDS
+    for i in range(BOARDS):
+        y = y0 + pitch * i
+        p.box("roof", (-half, y + GAP / 2, TOP - 0.06), (half, y + pitch - GAP / 2, TOP + LEDGE), 0.015)
+    lift = (0, 0, 0.07)
     half, y0, y1 = LOW
     p.box("under", (-half, y0, EAVE - 0.14), (half, y1, EAVE - 0.01), 0.02)
-    ends = [ridge[0], ridge[1], ridge[1], ridge[0]]
-    for a, b in [*zip(low, high), *zip(high, ends)]:  # caps along the hips
-        lift = (0, 0, 0.05)
-        p.add(kit.tube("hip", [tuple(u + v for u, v in zip(q, lift)) for q in (a, b)], 0.045, p.mat("roof"), 8))
+    for i in range(4):  # caps along the hips and round the top
+        for a, b in ((low[i], high[i]), (high[i], high[(i + 1) % 4])):
+            p.add(kit.tube("hip", [tuple(u + v for u, v in zip(q, lift)) for q in (a, b)], 0.05, p.mat("roof"), 8))
 
 
 def porch(p):

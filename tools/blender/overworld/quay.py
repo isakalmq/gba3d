@@ -13,8 +13,8 @@ writes all three to godot/assets/overworld, or only --variant's:
 
 The wall is a row of white blocks half a tile wide, one to a tile, with a joint between: its south and
 east sides are drawn grey because they face away from the sun in the north west. The bollard is a
-post whose head leans over to one side, also all white. The bush is one green: pale on top and
-dark below for the light.
+post whose head leans over to one side, also all white. The bush is a ball of leaf clumps in rows:
+the drawing's dark checks are the shade under each clump.
 
 Units are tiles, the front faces -Y, and the origin is the middle of the tile, on the ground.
 """
@@ -30,6 +30,16 @@ from mathutils import Vector  # noqa: E402
 
 HEIGHT, WIDE = 0.34, 0.46  # the wall's
 JOINT = 0.022
+# the bush's rows of leaf clumps from the top down: how far up the ball (radians), how many, their turn
+# in clumps, and their size
+CLUMPS = (
+    (math.pi / 2, 1, 0.0, 0.16),
+    (0.95, 6, 0.25, 0.155),
+    (0.42, 9, 0.25, 0.15),
+    (-0.10, 10, 0.75, 0.15),
+    (-0.62, 8, 0.0, 0.15),
+)
+DOME = 0.7  # how tall a clump is, against its width
 
 
 def sea_wall(out, blend):
@@ -94,34 +104,52 @@ def bollard(out, blend):
 
 
 def round_bush(out, blend):
-    """A ball clipped in soft clumps: the surface swells round points spread evenly over it."""
-    p = kit.Parts(kit.Palette("round_bush", {"leaf": "#86cc58", "under": "#4f9440"}, rough=0.8))
-    count = 46
+    """A ball of round leaf clumps in rows, each clump's lower lip dark, which draws the scallops."""
+    p = kit.Parts(kit.Palette("round_bush", {"leaf": "#92d863", "lip": "#4b9a40", "under": "#2f6f30"}, rough=0.8))
+    middle, radius, squash = 0.40, 0.33, 0.92
+    core = [(math.sin(t) * radius, middle - math.cos(t) * radius * squash) for t in (k * math.pi / 8 for k in range(9))]
+    core[0], core[-1] = (0, core[0][1]), (0, core[-1][1])
+    p.lathe("under", core, segments=16, angle=80)
     clumps = []
-    for i in range(count):
-        z = 1 - 2 * (i + 0.5) / count
-        t = i * math.pi * (3 - math.sqrt(5))
-        r = math.sqrt(1 - z * z)
-        clumps.append(Vector((r * math.cos(t), r * math.sin(t), z)))
-    bm = bmesh.new()
-    bmesh.ops.create_icosphere(bm, subdivisions=4, radius=1)
-    for v in bm.verts:
-        d = v.co.normalized()
-        near = sorted((d - c).length for c in clumps)[:2]
-        gap = min((near[1] - near[0]) / 0.16, 1.0)  # 0 in the crease between two clumps
-        r = 0.445 * (0.905 + 0.095 * math.sqrt(gap))
-        v.co = Vector((d.x * r, d.y * r, 0.40 + d.z * r * 0.92))
-    bmesh.ops.dissolve_limit(bm, angle_limit=math.radians(4), verts=bm.verts, edges=bm.edges)
-    bmesh.ops.triangulate(bm, faces=bm.faces)
-    bm.faces.index_update()
-    dark = {f.index for f in bm.faces if f.calc_center_median().z < 0.27}
-    ob = kit.from_bmesh("bush", bm, p.mat("leaf"))
-    uv = ob.data.uv_layers.active.data
-    for f in ob.data.polygons:
-        if f.index in dark:
-            for loop in f.loop_indices:
-                uv[loop].uv = (0.75, 0.5)
-    p.add(ob, 70)
+    for up, count, turn, size in CLUMPS:
+        for i in range(count):
+            t = math.tau * (i + turn) / count
+            out_of = Vector((math.cos(up) * math.cos(t), math.cos(up) * math.sin(t), math.sin(up)))
+            clumps.append((up, t, size, out_of, Vector((0, 0, 1)).rotation_difference(out_of).to_matrix()))
+
+    def within(co, clump):
+        _, _, size, out_of, spin = clump
+        q = spin.transposed() @ (co - out_of * radius)
+        return Vector((q.x, q.y, q.z / DOME)).length < size
+
+    for clump in clumps:
+        up, t, size, out_of, spin = clump
+        down = Vector((math.sin(up) * math.cos(t), math.sin(up) * math.sin(t), -math.cos(up)))
+        bm = bmesh.new()
+        bmesh.ops.create_icosphere(bm, subdivisions=2, radius=size)
+        for v in bm.verts:
+            v.co = spin @ Vector((v.co.x, v.co.y, v.co.z * DOME)) + out_of * radius
+        others = [c for c in clumps if c is not clump]
+        hidden = [
+            f
+            for f in bm.faces
+            if f.calc_center_median().length < radius or any(all(within(v.co, c) for v in f.verts) for c in others)
+        ]
+        bmesh.ops.delete(bm, geom=hidden, context="FACES")
+        edge = out_of * radius + down * size * 0.3  # where the clump's lip begins
+        if up < 1.5:
+            bmesh.ops.bisect_plane(bm, geom=[*bm.verts, *bm.edges, *bm.faces], plane_co=edge, plane_no=down)
+        bm.faces.index_update()
+        lips = {f.index for f in bm.faces if up < 1.5 and (f.calc_center_median() - edge).dot(down) > 0}
+        for v in bm.verts:
+            v.co.z = middle + v.co.z * squash
+        ob = kit.from_bmesh("clump", bm, p.mat("leaf"))
+        uv = ob.data.uv_layers.active.data
+        for f in ob.data.polygons:
+            if f.index in lips:
+                for loop in f.loop_indices:
+                    uv[loop].uv = (0.5, 0.5)  # the palette's middle cell, the lip
+        p.add(ob, 80)
     kit.export([kit.join(p.take(), "round_bush")], "round_bush", out, blend)
 
 

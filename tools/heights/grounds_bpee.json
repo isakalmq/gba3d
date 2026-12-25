@@ -46,11 +46,14 @@
   "rock.olive": "#cdcda4",
   "grass.shade": "#3a9650",
   "grass.litter": "#8cbc8a",
-  "earth.dug": "#835a5a"
+  "earth.dug": "#835a5a",
+  "paving.cobble.pale": "#dadae6",
+  "paving.slab.pale": "#d7d7e4"
  },
  "maps": {
   "ROUTE114": {"0x208,0x220-0x222,0x228,0x22a,0x233-0x265": "rock.olive"},
   "ROUTE115": {"0x0e8,0x208,0x233-0x265,0x32a-0x32b,0x332-0x333": "rock.olive"},
+  "ROUTE109": {"0x2c0-0x2c2": "covered"},
   "SLATEPORT_CITY": {"0x275-0x276,0x27e,0x2b8-0x2bc,0x2c4": "sand"}
  },
  "behaviors": {
@@ -110,6 +113,12 @@
   ],
   "earth.dug": [
    "earth"
+  ],
+  "paving.cobble.pale": [
+   "grass"
+  ],
+  "paving.slab.pale": [
+   "grass"
   ]
  },
  "fades": {
@@ -153,12 +162,16 @@
   "ash": [
    "gTileset_Fallarbor 0x218"
   ],
+  "paving.cobble.pale": [
+   "gTileset_Slateport 0x211"
+  ],
+  "paving.slab.pale": [
+   "gTileset_Slateport 0x202"
+  ],
   "paving.cobble": [
-   "gTileset_Slateport 0x211",
    "gTileset_BattleFrontierOutsideWest 0x204"
   ],
   "paving.slab": [
-   "gTileset_Slateport 0x202",
    "gTileset_Sootopolis 0x207"
   ],
   "paving.brick": [
@@ -2744,107 +2757,107 @@
    "0x357": "wood.deck"
   },
   "gTileset_Slateport": {
-   "0x202": "paving.slab",
-   "0x205": "paving.cobble",
-   "0x207": "paving.cobble",
+   "0x202": "paving.slab.pale",
+   "0x205": "paving.cobble.pale",
+   "0x207": "paving.cobble.pale",
    "0x208": [
     null,
-    "paving.cobble",
-    "paving.cobble",
-    "paving.cobble"
+    "paving.cobble.pale",
+    "paving.cobble.pale",
+    "paving.cobble.pale"
    ],
-   "0x209": "paving.cobble",
+   "0x209": "paving.cobble.pale",
    "0x20a": [
-    "paving.cobble",
+    "paving.cobble.pale",
     null,
-    "paving.cobble",
-    "paving.cobble"
+    "paving.cobble.pale",
+    "paving.cobble.pale"
    ],
-   "0x20d": "paving.cobble",
-   "0x20e": "paving.cobble",
-   "0x20f": "paving.cobble",
-   "0x210": "paving.cobble",
-   "0x211": "paving.cobble",
-   "0x212": "paving.cobble",
+   "0x20d": "paving.cobble.pale",
+   "0x20e": "paving.cobble.pale",
+   "0x20f": "paving.cobble.pale",
+   "0x210": "paving.cobble.pale",
+   "0x211": "paving.cobble.pale",
+   "0x212": "paving.cobble.pale",
    "0x216": [
-    "paving.cobble",
-    "paving.cobble",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
     null,
     null
    ],
    "0x218": [
-    "paving.cobble",
-    "paving.cobble",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
     null,
-    "paving.cobble"
+    "paving.cobble.pale"
    ],
-   "0x219": "paving.cobble",
+   "0x219": "paving.cobble.pale",
    "0x21a": [
-    "paving.cobble",
-    "paving.cobble",
-    "paving.cobble",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
     null
    ],
    "0x21e": null,
    "0x225": [
-    "paving.cobble",
-    "paving.cobble",
-    "paving.cobble",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
     null
    ],
    "0x227": [
-    "paving.cobble",
-    "paving.cobble",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
     null,
-    "paving.cobble"
+    "paving.cobble.pale"
    ],
    "0x22d": [
-    "paving.cobble",
+    "paving.cobble.pale",
     null,
-    "paving.cobble",
+    "paving.cobble.pale",
     null
    ],
    "0x22f": [
     null,
-    "paving.cobble",
+    "paving.cobble.pale",
     null,
-    "paving.cobble"
+    "paving.cobble.pale"
    ],
-   "0x232": "paving.cobble",
-   "0x233": "paving.cobble",
+   "0x232": "paving.cobble.pale",
+   "0x233": "paving.cobble.pale",
    "0x235": [
-    "paving.cobble",
-    "paving.cobble",
-    "paving.cobble",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
     null
    ],
    "0x237": [
-    "paving.cobble",
-    "paving.cobble",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
     null,
-    "paving.cobble"
+    "paving.cobble.pale"
    ],
-   "0x23a": "paving.cobble",
-   "0x23b": "paving.cobble",
+   "0x23a": "paving.cobble.pale",
+   "0x23b": "paving.cobble.pale",
    "0x244": [
     null,
     null,
-    "paving.cobble",
-    "paving.cobble"
+    "paving.cobble.pale",
+    "paving.cobble.pale"
    ],
-   "0x246": "paving.slab",
-   "0x247": "paving.slab",
+   "0x246": "paving.slab.pale",
+   "0x247": "paving.slab.pale",
    "0x24b": [
     null,
     null,
-    "paving.cobble",
-    "paving.cobble"
+    "paving.cobble.pale",
+    "paving.cobble.pale"
    ],
    "0x24c": [
     null,
-    "paving.cobble",
-    "paving.cobble",
-    "paving.cobble"
+    "paving.cobble.pale",
+    "paving.cobble.pale",
+    "paving.cobble.pale"
    ],
    "0x24e": "grass",
    "0x24f": "grass",
@@ -2857,7 +2870,7 @@
    "0x272": "grass",
    "0x275": "sand",
    "0x276": "sand",
-   "0x277": "paving.cobble",
+   "0x277": "paving.cobble.pale",
    "0x278": "grass",
    "0x279": "grass",
    "0x27a": "grass",
@@ -2876,16 +2889,16 @@
    ],
    "0x285": null,
    "0x286": [
-    "paving.cobble",
+    "paving.cobble.pale",
     null,
-    "paving.cobble",
+    "paving.cobble.pale",
     null
    ],
    "0x287": [
     null,
-    "paving.cobble",
+    "paving.cobble.pale",
     null,
-    "paving.cobble"
+    "paving.cobble.pale"
    ],
    "0x290": [
     null,
@@ -2943,11 +2956,11 @@
    "0x2c2": "grass",
    "0x2c4": "sand",
    "0x2c6": null,
-   "0x2d5": "paving.slab",
-   "0x2d6": "paving.slab",
+   "0x2d5": "paving.slab.pale",
+   "0x2d6": "paving.slab.pale",
    "0x2db": null,
-   "0x2dd": "paving.slab",
-   "0x2de": "paving.slab",
+   "0x2dd": "paving.slab.pale",
+   "0x2de": "paving.slab.pale",
    "0x2e0": [
     "sand",
     "sand",
@@ -2988,20 +3001,20 @@
    "0x2f6": "sand",
    "0x2f7": "sand",
    "0x2f8": [
-    "paving.cobble",
-    "paving.cobble",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
     null,
     null
    ],
    "0x2f9": [
-    "paving.cobble",
-    "paving.cobble",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
     null,
     null
    ],
    "0x2fa": [
-    "paving.cobble",
-    "paving.cobble",
+    "paving.cobble.pale",
+    "paving.cobble.pale",
     null,
     null
    ],
@@ -3037,26 +3050,26 @@
     "grass"
    ],
    "0x33b": null,
-   "0x33c": "paving.slab",
+   "0x33c": "paving.slab.pale",
    "0x33d": [
-    "paving.slab",
+    "paving.slab.pale",
     null,
-    "paving.slab",
-    "paving.slab"
+    "paving.slab.pale",
+    "paving.slab.pale"
    ],
-   "0x343": "paving.slab",
-   "0x345": "paving.slab",
+   "0x343": "paving.slab.pale",
+   "0x345": "paving.slab.pale",
    "0x34b": [
-    "paving.slab",
-    "paving.slab",
+    "paving.slab.pale",
+    "paving.slab.pale",
     null,
-    "paving.slab"
+    "paving.slab.pale"
    ],
-   "0x34c": "paving.slab",
+   "0x34c": "paving.slab.pale",
    "0x34d": [
-    "paving.slab",
-    "paving.slab",
-    "paving.slab",
+    "paving.slab.pale",
+    "paving.slab.pale",
+    "paving.slab.pale",
     null
    ],
    "0x351": null,

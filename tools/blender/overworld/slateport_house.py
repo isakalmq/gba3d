@@ -27,8 +27,8 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import kit  # noqa: E402
 
 COLOURS = {
-    "slate": "#8a6cb4",
-    "gap": "#54546c",
+    "slate": "#8171a4",
+    "gap": "#5c5a72",
     "ridge": "#b5abc4",
     "trim": "#6c6c86",
     "brick": "#e4cf86",

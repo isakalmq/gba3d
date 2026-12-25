@@ -280,14 +280,14 @@ another, so only the chimney carries the UVs its cement texture needs.
 | white_rock | 44 | 1 | none, one plain colour |
 | slateport_house, _wide | 2,694–3,654 | 3 | a palette of plain colours |
 | seashore_house | 3,028 | 2 | a palette of plain colours |
-| slateport_harbor, _museum, _shipyard, _fan_club, _lighthouse | 1,464–4,994 | 2–3 | a palette of plain colours |
+| slateport_harbor, _museum, _shipyard, _fan_club, _lighthouse | 1,796–4,994 | 2–3 | a palette of plain colours |
 | market_stall | at most 1,428 per piece, 3,584 across three meshes | 1 | a palette of plain colours |
 | market_goods | at most 1,724 per piece, 11,878 across twelve meshes | 1 | a palette of plain colours |
 | sailboat | 1,742 for one, 3,484 for the pair | 1 | a palette of plain colours |
 | rowboat | 1,156 | 1 | a palette of plain colours |
 | sea_wall | 56 for a side, 112 for a corner | 1 | a palette of plain colours |
 | bollard | 516 | 1 | a palette of plain colours |
-| round_bush | 1,278 | 1 | a palette of plain colours |
+| round_bush | 2,117 | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
