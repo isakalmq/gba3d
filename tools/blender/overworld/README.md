@@ -323,8 +323,8 @@ another, so only the chimney carries the UVs its cement texture needs.
 | lilycove_museum_steps | 824 across two meshes | 1 | a palette of plain colours |
 | lilycove_store, _contest_hall, _motel, _harbor | 3,700–5,692 | 3–4 | a palette of plain colours; the harbor's roof has a metal of its own |
 | beacon | 1,112 | 1 | a palette of plain colours |
-| pacifidlog_house | 14,860 with its door | 2 | a palette of plain colours |
-| raft | 20–572 per piece, 4,630 across twenty meshes | 1 | a palette of plain colours |
+| pacifidlog_house | 10,060 with its door | 2 | a palette of plain colours |
+| raft | 20–366 per piece, 3,266 across twenty meshes | 1 | a palette of plain colours |
 | floating_logs | 638–642 afloat or awash, 100–118 sunk, 5,558 across twelve meshes | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
@@ -502,11 +502,12 @@ Every roof is the same at the front and the back.
 Everything floats: five huts and the Pokémon Center on rafts, joined by logs. What the drawings show:
 
 - **Hut.** Its corners are cut off, with a stout post at each cut, and a tall opening in each slanted wall.
-  All posts are bamboo, and the chequered ones by the door are two thin canes each. The roof is thatch in
+  The chequered posts by the door are two thin bamboo canes each. The roof is thatch in
   three rows, all one green: its front is only in the shade. Its stems are bound with rope at the top and
   end in a ball of stems. The drawing doesn't show the back: a plain wall between the same posts.
 - **Raft.** The straw is one colour, and the darker lines are the grooves between reeds and bundles.
-  The reeds run all the way out to the edge, with no frame round them.
+  The reeds are flat and run all the way out to the edge, cut off straight, with no frame round them. The
+  raft's corners are cut off diagonally.
 - **Logs.** Two by two, with a pale band cut round each end. They go under where the player stands, as in the
   game.
 

@@ -1,4 +1,4 @@
-"""Pacifidlog Town's house: a small hut of bamboo and straw under a round thatched roof.
+"""Pacifidlog Town's house: a small hut of timber and straw under a round thatched roof.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/pacifidlog_house.py
 
@@ -11,8 +11,8 @@ Read off the Pacifidlog tileset (0x202 to 0x21b, 16 px a tile), whose sun stands
   and a narrow slanted wall on either side of it. The left one is the paler of the two, which is light.
 - A stout post stands at each cut corner, pale on the side of the slanted wall and dark on the side of the
   front: one post, seen on two of its sides. Beside the door stand two thin posts, chequered pale and dark
-  between a brown head and foot: a pair of canes side by side, their joints at different heights. All the
-  posts are bamboo (Isak's wish).
+  between a brown head and foot: a pair of bamboo canes side by side, their joints at different heights
+  (Isak's wish, for these two only).
 - In each slanted wall is a tall dark opening over a sill that catches the light.
 - The door is a brown frame round three slats with dark gaps between them, its latch on the left. In
   the game's own frames it turns about its right side.
@@ -37,6 +37,7 @@ import kit  # noqa: E402
 
 COLOURS = {
     "straw": "#ecc46a",
+    "timber": "#d09a45",
     "brown": "#875433",
     "slat": "#c9972f",
     "groove": "#4a3a30",
@@ -91,8 +92,8 @@ def walls(p):
     # the stout posts, at all four cut corners, and thin ones where the slanted walls meet the sides
     for x in (-1, 1):
         for y, back in ((FRONT, 1), (BACK, -1)):
-            cane(p, (x * (SIDE - CUT[0]), y + back * 0.03), POST, 0, WALL, 0.42, 0.20, 10)
-            cane(p, (x * (SIDE - 0.02), y + back * CUT[1]), 0.07, 0, WALL, 0.42, 0.38, 8)
+            p.lathe("timber", rod(POST, 0, WALL), (x * (SIDE - CUT[0]), y + back * 0.03, 0), 10, 30)
+            p.lathe("timber", rod(0.07, 0, WALL), (x * (SIDE - 0.02), y + back * CUT[1], 0), 8, 30)
         door_post(p, x * 0.60)
         window(p, shell, x)
 
