@@ -154,6 +154,8 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
             if (pat.height++ == 0) pat.width = w;
             else if (w != pat.width) throw std::runtime_error("pattern " + pat.type + ": rows of different widths");
         }
+        // false for what lies under another object's own metatiles: a lone one is still that object's
+        const bool names_parts = p.value("part", true);
         bool any_required = false;
         for (const auto& c : pat.cells) {
             any_required |= c.required;
@@ -161,7 +163,7 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
                 const std::string& ts = id < metatiles_in_primary ? pat.primary : pat.secondary;
                 if (ts.empty())
                     throw std::runtime_error("pattern " + pat.type + ": name the tileset of its metatile ids");
-                if (!terrain_fragments.contains(pat.type)) out.parts_[ts].try_emplace(id, pat.type);
+                if (names_parts && !terrain_fragments.contains(pat.type)) out.parts_[ts].try_emplace(id, pat.type);
             }
         }
         if (!any_required || pat.width == 0) throw std::runtime_error("pattern " + pat.type + ": no metatile it needs");

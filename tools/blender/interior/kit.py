@@ -25,6 +25,7 @@
 #   - Materials are single-sided (backface culling) and meshes closed, like the house.
 import math
 import os
+import random
 import re
 import sys
 import tempfile
@@ -452,6 +453,36 @@ def rock(lumps, mat):
         bm.to_mesh(mesh)
         whole.from_mesh(mesh)
     return from_bmesh("rock", whole, mat)
+
+
+def foam_line(points, mat, seed=0, dash=0.4, gap=0.1, width=0.05):
+    """Dashes of foam at the water's surface (z = 0) along the waterline `points` (x, y) of what
+    stands in it, which lies to their left: each a low strip with an uneven edge, thin at its ends."""
+    r = random.Random(seed)
+    spans = [math.dist(a, b) for a, b in zip(points, points[1:])]
+
+    def at(s):
+        """The point `s` along the line and the way out of the solid there."""
+        for i, span in enumerate(spans):
+            if s <= span or i == len(spans) - 1:
+                (ax, ay), (bx, by) = points[i], points[i + 1]
+                t = min(s / span, 1)
+                return ax + (bx - ax) * t, ay + (by - ay) * t, (by - ay) / span, (ax - bx) / span
+            s -= span
+
+    total, start = sum(spans), gap * r.random()
+    verts, faces = [], []
+    while start < total - gap:
+        long = min(dash * r.uniform(0.6, 1.4), total - start)
+        first, steps = len(verts), max(4, round(long / 0.06))
+        for k in range(steps + 1):
+            x, y, ox, oy = at(start + long * k / steps)
+            thick = math.sin(math.pi * k / steps) ** 0.6 * r.uniform(0.7, 1.1) + 0.08
+            for off, z in ((-0.02, 0.008 + 0.012 * thick), (width * thick, 0.006)):
+                verts.append((x + ox * off, y + oy * off, z))
+        faces += [(first + 2 * k, first + 2 * k + 1, first + 2 * k + 3, first + 2 * k + 2) for k in range(steps)]
+        start += long + gap * r.uniform(0.6, 1.5)
+    return from_pydata("foam", verts, faces, mat)
 
 
 def rounded_rect(w, h, r, segments=6):

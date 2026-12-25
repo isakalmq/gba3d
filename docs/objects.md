@@ -53,7 +53,9 @@ holds each type's label and model:
   with boulder corners that also occur in cliff faces.
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
   stand on the foot of the cliff they climb (their metatiles are a row of its face), so
-  people on them stand halfway up (`0.5`), and walk up and down the flight smoothly.
+  people on them stand halfway up (`0.5`), and walk up and down the flight smoothly. It can be
+  below 0: Pacifidlog's logs are a little under water while someone stands on them. An object
+  that stands on another's tiles (a house or a sign on a raft) is drawn that much higher too.
 
 - **`deck`** and **`objects_under`** are for an `overpass` only. `deck` says whether people stand
   on it (by default on a connected kit, and not on what stands beside it), and `objects_under`
@@ -88,6 +90,12 @@ still needs naming. A lone part of a known object (a fragment) is green too.
   Ids below `0x200` are the primary tileset's and the rest are the secondary's. Name the
   tilesets a pattern is for in `primary` and `secondary`. `mirrored: true` draws the model
   mirrored, which is how May's house is drawn from Brendan's.
+
+  Two patterns may cover the same tile, as a raft and the house on it. The one listed first says
+  what ground the tile has and how high people stand there, so what carries goes before what it
+  carries. The first one also says what a lone metatile is part of, on every map. `"part": false`
+  leaves that to the other pattern: `0x050` is part of a Pokémon Center, though Pacifidlog has raft
+  under it. The height solver then doesn't take those metatiles for things standing in water either.
 
   ```json
   {"type": "tree", "primary": "gTileset_General",
@@ -207,6 +215,20 @@ that they stay level with the land.
 To give another bridge or dock this look, map its metatiles to `bridge` with a one-cell
 pattern (walkable tiles need a pattern: `tiles` only names blocked ones). A bridge that should
 look different is a `bridge.<name>` type with its own kit.
+
+## Rafts and floating logs
+
+Pacifidlog's `raft` is a connected kit over water like a bridge, and always a tile's own mesh
+(`across`, `turned: false`), since its reeds lie east to west everywhere. The town is as high as
+the sea to the terrain, so the tiles are water and `stand_height` lifts people and houses onto the
+deck. The house and the Pokémon Center cover some of the raft's tiles, so those ids are `raft`
+patterns too, listed before them. The Center's model is a row deeper than its drawing. The raft
+there is the `under` piece, which only reaches the Center's back wall.
+
+The game swaps a floating log's metatiles as the player walks (`PacifidlogBridgePerStepCallback`),
+so each state is a type of its own with its own `stand_height`: `logs.afloat`, `logs.awash` for
+eight frames while it goes down, and `logs.sunk` under the player. Nothing in the client knows
+about logs: it draws the map the game has at that moment.
 
 ## Bridges with ground under them
 

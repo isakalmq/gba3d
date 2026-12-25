@@ -648,10 +648,16 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         const bool overpass = type->ground == ObjectType::Ground::Overpass;
         const auto over = overpass ? heights.deck_at(heights_map, o.x, o.y) : std::nullopt;
         if (over) fh = over->height * HalfStep;
+        // what stands on another object people stand on (a house on a raft) stands as high as they do
+        const auto floor = object_on.find({o.x + (o.mirrored ? o.width - 1 - gx : gx), o.y + gy});
+        const ObjectType* floor_type =
+            floor == object_on.end() || floor->second == &o ? nullptr : objects.type(floor->second->type);
+        const bool on_object = floor_type && floor_type->stand_height != 0;
+        if (on_object) fh += floor_type->stand_height;
         float px = o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (wh(hx, hy, 1) - 0.5f) * m.nudge, pz = o.y + m.at_z;
         float turn = m.random_turn ? wh(hx, hy, 3) * Tau : 0.f;
         float scale = m.scale + (wh(hx, hy, 4) - 0.5f) * m.scale_jitter;
-        if (plan.shaded && !m.flat && deck == decks.end() && !overpass) {   // a bridge has no foot
+        if (plan.shaded && !m.flat && deck == decks.end() && !overpass && !on_object) {   // a bridge has no foot
             if (m.scene.empty()) {
                 // Trunks and small props use their actual (jittered) anchor.
                 plan.shade.stamp(px, pz, 0, 0, scale * (type->ground == ObjectType::Ground::Free ? 1.15f : 0.5f));

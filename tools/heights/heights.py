@@ -698,8 +698,8 @@ class RoleTable:
                 for ts, tiles in objects.tiles.items()
             }
             for index, pattern in enumerate(objects.patterns):
-                if objects.types[pattern["type"]].get("ground") != "water":
-                    continue
+                if objects.types[pattern["type"]].get("ground") != "water" or not pattern.get("part", True):
+                    continue  # or another object's own metatiles, which stand on land on other maps
                 for y, row in enumerate(P.parse_rows(pattern["rows"])):
                     for x, cell in enumerate(row):
                         for mid in cell:

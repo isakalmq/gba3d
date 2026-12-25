@@ -329,6 +329,12 @@ TEST_SUITE("data") {
                               "motel",
                               "harbor.lilycove",
                               "beacon",
+                              "raft",
+                              "raft.steps",
+                              "logs.afloat",
+                              "logs.awash",
+                              "logs.sunk",
+                              "house.pacifidlog",
                               "house.slateport",
                               "house.slateport.wide",
                               "house.seashore",
@@ -413,6 +419,18 @@ TEST_SUITE("data") {
                                  R"("types": ["flowers"], "frames": 8, "steps": [])"})
             CHECK_THROWS(ObjectMap::parse(object_types_json,
                                           R"({"patterns": [], "sways": [{)" + std::string(sway) + "}]}", 512));
+    }
+
+    TEST_CASE("a pattern can leave what its metatiles are part of to another") {
+        // a raft drawn under the General tileset's shop, in one town, listed before the shop itself
+        const ObjectMap objects = ObjectMap::parse(R"({"types": {"raft": {}, "shop": {}}})",
+                                                   R"({"patterns": [
+                {"type": "raft", "primary": "gTileset_General", "secondary": "gTileset_Pacifidlog",
+                 "part": false, "rows": ["050 051"]},
+                {"type": "shop", "primary": "gTileset_General", "rows": ["050 051"]}]})",
+                                                   512);
+        MapGrid g = metatile_grid({"001 050"});
+        CHECK(*objects.part(g, gen3::MapOffset + 1, gen3::MapOffset) == "shop");
     }
 
     TEST_CASE("objects are found by their whole block of metatiles; a part alone is a fragment") {

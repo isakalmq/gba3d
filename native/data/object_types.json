@@ -169,6 +169,29 @@
   "water": {
    "label": "Water that is plain ground to the game", "ground": "water", "drawn": false
   },
+  "raft": {
+   "label": "Raft of reeds", "ground": "water", "stand_height": 0.4,
+   "model": {"props": ["overworld/raft"], "connected": true, "across": "reeds", "turned": false}
+  },
+  "raft.steps": {
+   "label": "Steps from a raft down to the water", "ground": "water", "stand_height": 0.2,
+   "model": {"props": ["overworld/raft#steps"]}
+  },
+  "logs.afloat": {
+   "label": "Floating logs to walk on", "ground": "water", "stand_height": 0.13,
+   "model": {"props": ["overworld/floating_logs"]}
+  },
+  "logs.awash": {
+   "label": "Floating logs going down as someone steps on them", "ground": "water", "stand_height": 0.05,
+   "model": {"props": ["overworld/floating_logs"]}
+  },
+  "logs.sunk": {
+   "label": "Floating logs pressed under water by someone on them", "ground": "water", "stand_height": -0.05,
+   "model": {"props": ["overworld/floating_logs"]}
+  },
+  "house.pacifidlog": {
+   "label": "Pacifidlog house", "model": {"scene": "overworld/pacifidlog_house", "at": [1.5, 0.5]}
+  },
   "treehouse": {
    "label": "Fortree house", "ground": "overpass", "deck_height": 2,
    "model": {"props": ["overworld/treehouse"]}

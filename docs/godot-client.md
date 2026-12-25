@@ -357,6 +357,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | tree of Dewford and Routes 105 to 107 | `overworld/dewford_tree`, one tile wide, any turn |
 | Lilycove's houses, museum, Department Store, Contest Hall, motel and harbor | `overworld/lilycove_house`, `_house_wide`, `_museum`, `_store`, `_contest_hall`, `_motel`, `_harbor` |
 | steps up to Lilycove's museum, white beacon | `overworld/lilycove_museum_steps` (`upper`, `lower`), `overworld/beacon` |
+| Pacifidlog's houses, rafts and the steps down from them | `overworld/pacifidlog_house`, `overworld/raft` (`reeds_<edges>`, `reeds_under_<edges>`, `steps`) |
+| Pacifidlog's floating logs | `overworld/floating_logs`, a mesh for each half (`top`, `bottom`, `left`, `right`), also `_half` (awash) and `_sunk` |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |

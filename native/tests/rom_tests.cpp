@@ -1976,6 +1976,37 @@ TEST_CASE("Fortree's rope bridges are walked over, sagging under the player, and
     CHECK(bridge_at(32, 14) == "");
 }
 
+TEST_CASE("Pacifidlog's logs go down under the player and come up behind them") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    fly_to(host, 17, 10, "PACIFIDLOG_TOWN");
+    RomPlay play(host);
+    auto logs_at = [&](int x, int y) {
+        for (const auto& o : Game::of(host.data()).objects.find(host.grid(), "PACIFIDLOG_TOWN"))
+            if (o.x == x && o.y == y && o.type.starts_with("logs.")) return o.type + "#" + o.piece;
+        return std::string("none");
+    };
+    // south of the Pokemon Center's raft: logs of two tiles, at y 19 and 20, 21 and 22
+    play.walk_to(8, 18);
+    CHECK(logs_at(8, 19) == "logs.afloat#top");
+    // a log goes down at both ends (PacifidlogBridgePerStepCallback: 0x25a and 0x262)
+    play.walk_to(8, 19);
+    play.frames(20);
+    CHECK(logs_at(8, 19) == "logs.sunk#top_sunk");
+    CHECK(logs_at(8, 20) == "logs.sunk#bottom_sunk");
+    CHECK(logs_at(8, 21) == "logs.afloat#top");
+    // and is afloat again when they step onto the next, which is awash (0x259 and 0x261) before it sinks
+    play.walk_to(8, 20);
+    bool awash = false;
+    for (int i = 0; i < 40; i++) {
+        host.step(i < 16 ? keys::Down : 0);
+        awash |= logs_at(8, 21) == "logs.awash#top_half" && logs_at(8, 22) == "logs.awash#bottom_half";
+    }
+    CHECK(awash);
+    CHECK(logs_at(8, 20) == "logs.afloat#bottom");
+    CHECK(logs_at(8, 21) == "logs.sunk#top_sunk");
+}
+
 TEST_CASE("Route 110's Cycling Road is ridden over and walked under") {
     auto hp = rom_states::finished();
     auto& host = *hp;
