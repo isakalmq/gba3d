@@ -313,7 +313,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | lilycove_house, _wide | 3,456–4,124 | 3 | a palette of plain colours |
 | lilycove_museum | 7,590 | 3 | a palette of plain colours |
 | lilycove_museum_steps | 824 across two meshes | 1 | a palette of plain colours |
-| lilycove_store, _contest_hall, _motel, _harbor | 5,454–5,692 | 3–4 | a palette of plain colours; the harbor's roof has a metal of its own |
+| lilycove_store, _contest_hall, _motel, _harbor | 3,700–5,692 | 3–4 | a palette of plain colours; the harbor's roof has a metal of its own |
 | beacon | 1,112 | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
@@ -477,7 +477,7 @@ its sprite. The main ones:
   strip along the wall's foot has no shadow and is painted. The motel's roofs are built by the same `Gable`.
 - **Museum.** The roof's field is sunk behind its rim, and the rings on it are paint. The dashes on the
   porch's roof come back as pale ones on the floor below, so they are slots that let the light through.
-- **Harbor.** The roof is flat, of corrugated sheet metal. The wavy line along its front is the sheets'
+- **Harbor.** The roof is level, of sheet metal folded into flat ribs. The wavy line along its front is the sheets'
   edge, over the red board that carries them.
 - **Contest Hall.** The spots on the roof are pale on their lower right side, so they are dimples, not studs.
 - **Department Store.** All the stripes on the wall are paint. The drawing runs out of the top of the map,

@@ -4,17 +4,17 @@
         [-- OUTDIR] [--blend FILE]                       # -> godot/assets/overworld/lilycove_harbor.glb
 
 Read off the Lilycove tileset (0x348-0x35e, seven tiles by six), whose sun stands in the north west. The
-roof is one orange: across it, each half tile goes from pale through orange to red, so it is sheet metal in
-round waves. It is flat: the wavy line along its front is the sheets' edge, over the upright red board that
-carries them. The windows have a pale edge on their right and lower side, so they are sunk in, like the way
-in. The entrance, its life ring and the wall's foot stand out; the red stripe over the way in and the blue
-waves along the wall have no shadow, so they are painted on. The game never opens a door here.
+roof is one orange: across it, each half tile goes from pale through orange to red, so it is sheet metal
+folded into ribs, flat on top with sloping sides. The roof is level: the wavy line along its front is the
+sheets' edge, over the upright red board that carries them. The windows have a pale edge on their right and
+lower side, so they are sunk in, like the way in. The entrance, its life ring and the wall's foot stand out;
+the red stripe over the way in and the blue waves along the wall have no shadow, so they are painted on. The
+game never opens a door here.
 
 Units are tiles and the front faces -Y. The origin is the middle of the footprint's width, 1.5 tiles
 north of its south edge.
 """
 
-import math
 import sys
 from pathlib import Path
 
@@ -43,8 +43,9 @@ COLOURS = {
 END, FRONT, BACK = 3.36, -1.3, 2.4  # the walls' faces
 EAVE = 2.95
 MIDDLE, DEPTH = 0.55, 2.02  # the roof's middle, and how far it reaches to the front and the back of it
-SHEET = 3.34  # the height of the roof's sheets, halfway up their waves
-WAVE = (0.5, 0.085)  # how far apart their waves are, and half their height
+SHEET = 3.31  # the height of the roof's sheets, between their ribs
+RIB, TALL = 0.5, 0.095  # how far apart their ribs are, and how high
+FLAT = 0.35  # the part of that which is flat on top of a rib, and as much again between two
 THICK, LAP = 0.03, 0.3  # how thick a sheet is, and how far the front one lies over the back one
 HALF = 3.5  # half the roof's length
 PORTAL = (0.98, 2.1)  # half its width, and its height
@@ -60,22 +61,23 @@ def roof(p):
     y0, y1 = MIDDLE - DEPTH, MIDDLE + DEPTH
     p.box("eave", (-HALF - 0.02, y0 + 0.08, EAVE - 0.25), (HALF + 0.02, y1 - 0.08, EAVE - 0.16), 0.02)
     p.box("slate", (-HALF + 0.05, y0 + 0.13, EAVE - 0.17), (HALF - 0.05, y1 - 0.13, EAVE - 0.04), 0.01)
-    p.box("eave", (-HALF + 0.02, y0 + 0.08, EAVE - 0.05), (HALF - 0.02, y1 - 0.08, SHEET - WAVE[1]), 0.015)
+    p.box("eave", (-HALF + 0.02, y0 + 0.08, EAVE - 0.05), (HALF - 0.02, y1 - 0.08, SHEET - THICK / 2), 0.01)
     sheet(p, MIDDLE - LAP / 2, y1, SHEET)
     sheet(p, y0, MIDDLE + LAP / 2, SHEET + THICK)  # the front one lies over the back one's edge
-    pitch, tall = WAVE
-    for i in range(round(2 * HALF / pitch)):
-        x = -HALF + pitch * (i + 0.5)
+    for i in range(round(2 * HALF / RIB)):
+        x = -HALF + RIB * (i + 0.5)
         for y, z in ((y0 + 0.22, SHEET + THICK), (MIDDLE, SHEET + THICK), (y1 - 0.22, SHEET)):
-            p.add(kit.cylinder("screw", 0.035, 0.03, (x, y, z + tall + 0.01), p.mat("screw"), 6))
+            p.add(kit.cylinder("screw", 0.035, 0.03, (x, y, z + TALL + 0.01), p.mat("screw"), 6))
 
 
 def sheet(p, y0, y1, z):
-    """One thin sheet in round waves from `y0` to `y1`, its middle at `z`, a wave's crest between two troughs."""
-    pitch, tall = WAVE
-    count = round(2 * HALF / pitch) * 12
-    xs = [-HALF + 2 * HALF * i / count for i in range(count + 1)]
-    line = [(x, z - tall * math.cos(2 * math.pi * (x + HALF) / pitch)) for x in xs]
+    """One thin sheet folded into flat ribs with sloping sides, from `y0` to `y1`, lying at `z`."""
+    foot, top = RIB * (0.5 - FLAT / 2), RIB * FLAT / 2  # from a rib's middle, where its side starts and ends
+    line = [(-HALF, z)]
+    for i in range(round(2 * HALF / RIB)):
+        x = -HALF + RIB * (i + 0.5)
+        line += [(x - foot, z), (x - top, z + TALL), (x + top, z + TALL), (x + foot, z)]
+    line.append((HALF, z))
     verts = [(x, y, h - d) for d in (0, THICK) for y in (y0, y1) for x, h in line]
     n = len(line)
     front, back, under, behind = 0, n, 2 * n, 3 * n
@@ -86,7 +88,7 @@ def sheet(p, y0, y1, z):
         faces.append((under + c, under + a, behind + a, behind + c))
         faces.append((under + a, under + c, front + c, front + a))
         faces.append((behind + c, behind + a, back + a, back + c))
-    p.add(kit.from_pydata("sheet", verts, faces, p.mat("metal")), 40)
+    p.add(kit.from_pydata("sheet", verts, faces, p.mat("metal")), 20)
 
 
 def walls(p):
