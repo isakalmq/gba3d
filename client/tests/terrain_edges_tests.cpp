@@ -1,5 +1,6 @@
 // The terrain of every map with solved heights, planned from the real ROM's map data
 // (build/emerald.gba or EMERALD_ROM; fails without one): neighbouring tiles must meet.
+#include <algorithm>
 #include <fstream>
 #include <iterator>
 #include <string>
@@ -34,5 +35,25 @@ TEST_SUITE("rom") {
                                 << gap.z << ")");
         }
         CHECK(maps == game.heights.maps.size());
+    }
+
+    TEST_CASE("a cliff corner the game left open is rock when nobody can get to it") {
+        std::ifstream file(test::rom_states::rom(), std::ios::binary);
+        RomImage rom(std::vector<uint8_t>(std::istreambuf_iterator<char>(file), {}));
+        const Game& game = *Game::find("BPEE");
+        auto id = std::find_if(game.data.maps.begin(), game.data.maps.end(),
+                               [](const auto& m) { return m.second == "ROUTE126"; });
+        REQUIRE(id != game.data.maps.end());
+        auto grid = GridReader(game.data).load(rom, id->first.first, id->first.second);
+        REQUIRE(grid);
+        auto plan = gba3d::plan_world(*grid, game, "ROUTE126");
+        const TerrainInput& in = plan.terrain_input;
+        // Route126/map.bin: 0x2a5 without collision, its four neighbours all with
+        for (auto [x, y] : {std::pair{17, 22}, {38, 40}, {52, 48}, {70, 70}}) {
+            CAPTURE(x);
+            CAPTURE(y);
+            CHECK(grid->collision(x + grid->offset, y + grid->offset) == 0);
+            CHECK_FALSE(in.at(x - in.x0, y - in.y0).walkable());
+        }
     }
 }

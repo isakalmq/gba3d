@@ -37,7 +37,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # and sea rocks (Route 104, 105, 109), cliffs and ledges (Route 113, Fallarbor, Mt. Chimney
 # and its foot on Route 112), tiers of cliffs down to water (Route 119, Mossdeep), layered
 # cliffs (Route 114), ash (Route 113), the stone plateau and boulders (Route 115) houses
-# and bridges up in the trees (Fortree) and a wood on an island (Dewford).
+# and bridges up in the trees (Fortree), a wood on an island (Dewford) and the white crater,
+# inside (Sootopolis) and out (Route 126).
 MAPS = [
     "LITTLEROOT_TOWN",
     "OLDALE_TOWN",
@@ -61,6 +62,8 @@ MAPS = [
     "DEWFORD_TOWN",
     "MAUVILLE_CITY",
     "LAVARIDGE_TOWN",
+    "SOOTOPOLIS_CITY",
+    "ROUTE126",
     "MT_CHIMNEY",
 ]
 VIEWS = "game"

@@ -378,6 +378,19 @@ class RoleTableTests(unittest.TestCase):
         (attached,) = P.formations(edges, outlines, lambda t: t[1] > 0, set())
         self.assertFalse(attached.tiers)
 
+    def test_an_open_tile_is_walled_in_only_with_all_four_sides_blocked(self):
+        import patterns as P
+        import rom as R
+
+        rows = ["#####", "#.#..", "#####"]
+        blocks = [(1 if ch == "#" else 0) << 10 for row in rows for ch in row]
+        m = R.StaticMap(0, 0, "ROCK", "", 0, 0, 5, 3, blocks, [0] * 15, 1, 2)
+        self.assertTrue(P.walled_in(m, 1, 1))
+        self.assertFalse(P.walled_in(m, 3, 1))  # open to the east
+        self.assertFalse(P.walled_in(m, 4, 1))  # at the map's edge
+        self.assertTrue(P.corner("corner_in_nw"))
+        self.assertFalse(P.corner("face_s"))
+
     def test_enclosed_outline_is_a_ridge_even_on_a_map_filled_with_rock(self):
         import patterns as P
 

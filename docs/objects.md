@@ -64,7 +64,7 @@ holds each type's label and model:
   **`carries`** a prop that stands on its tile: a sign on a road's deck.
 - **`drawn: false`** draws neither a model nor a crate, for a type that only says what its
   ground is: `water`, for water the game walls off as plain blocked ground (the river's edge
-  on Route 119).
+  on Route 119, the water round Kyogre in Sootopolis).
 
 A type with no `model` is drawn as a crate with a cross on each side, the size of its
 footprint. Adding a model later is a one-line change. The crate is green for a type we
@@ -329,7 +329,9 @@ cliff roles, waterfalls, ledge corners and anything drawn mostly in its style's 
 object:
 
 1. Add its type to the catalogue, with or without a model.
-2. Write a pattern for it, or give its tiles the type.
+2. Write a pattern for it, or give its tiles the type. A pattern's tiles are drawn level, those
+   in its `?` cells too, so leave out a row of roof that is drawn on the cliff behind a building
+   (Lilycove's and Sootopolis's houses): the cliff then carries on there.
 3. Remove its metatiles from `tiles`.
 
 The map viewer's metatile ids layer shows which ids an object is drawn with. The bridge's

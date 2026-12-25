@@ -398,6 +398,40 @@
   "bush.round": {
    "label": "Clipped round bush", "model": {"props": ["overworld/round_bush"], "scale_jitter": 0.04, "turn": "random"}
   },
+  "house.sootopolis": {
+   "label": "Sootopolis house", "model": {"scene": "overworld/sootopolis_house", "at": [1.5, 1.5]}
+  },
+  "house.sootopolis.shutters": {
+   "label": "Sootopolis house, pointed window", "model": {"scene": "overworld/sootopolis_house_shutters", "at": [1.5, 1.5]}
+  },
+  "house.sootopolis.diamond": {
+   "label": "Sootopolis house, diamond window", "model": {"scene": "overworld/sootopolis_house_diamond", "at": [1.5, 1.5]}
+  },
+  "tower.sootopolis": {
+   "label": "Sootopolis tower house", "model": {"scene": "overworld/sootopolis_tower", "at": [1.5, 1.5]}
+  },
+  "tower.sootopolis.shutters": {
+   "label": "Sootopolis tower house, pointed window", "model": {"scene": "overworld/sootopolis_tower_shutters", "at": [1.5, 1.5]}
+  },
+  "tower.sootopolis.diamond": {
+   "label": "Sootopolis tower house, diamond window", "model": {"scene": "overworld/sootopolis_tower_diamond", "at": [1.5, 1.5]}
+  },
+  "wall.sootopolis": {
+   "label": "Low stone wall on Sootopolis's terraces", "model": {"props": ["overworld/sootopolis_wall"], "flat": true}
+  },
+  "wall.sootopolis.steps": {
+   "label": "End of a low stone wall beside steps", "ground": "free",
+   "model": {"props": ["overworld/sootopolis_wall"], "ground": [0, -1], "flat": true}
+  },
+  "stairs.sootopolis": {
+   "label": "Sootopolis's stone steps", "stand_height": 0.5, "model": {"props": ["overworld/sootopolis_steps"]}
+  },
+  "gate.sootopolis": {
+   "label": "Gate of the Cave of Origin", "model": {"props": ["overworld/sootopolis_gate"], "at": [2.5, 1.5], "flat": true}
+  },
+  "post.sootopolis": {
+   "label": "Two round-headed stone posts", "model": {"props": ["overworld/sootopolis_post"]}
+  },
   "house.fallarbor": {
    "label": "Fallarbor house", "model": {"scene": "overworld/fallarbor_house", "at": [2.0, 2.5]}
   },

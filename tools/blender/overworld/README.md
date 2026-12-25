@@ -104,6 +104,10 @@ parked_bikes.py  two of the bicycles outside the cycle shop -> godot/assets/over
 hot_spring.py  Lavaridge's hot spring in its ring of rocks, the duckboards and steps to it, the heaps of hot sand
               and the steam (all, or --variant NAME)
                                                              -> godot/assets/overworld/hot_spring.glb, duckboard.glb, sand_heap.glb, steam.glb
+sootopolis_building.py  Sootopolis's houses and tower houses, each with a door, a pointed window or a diamond
+              window (all, or --variant NAME)                -> godot/assets/overworld/sootopolis_house.glb, sootopolis_tower.glb, each also _shutters and _diamond
+sootopolis_stone.py  Sootopolis's low walls, its steps, the Cave of Origin's gate and the posts before it
+                                                             -> godot/assets/overworld/sootopolis_wall.glb, _steps.glb, _gate.glb, _post.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -259,6 +263,11 @@ buildings. Room files can stage an outdoor preview.
 | `duckboard` | `boards` per walkable tile (0x2ae), `steps` on 0x29e and `steps_wet` on 0x29c, which come down the cliff and reach a little over the next tile, `post` on 0x24a | the tile's centre, for the steps at the foot of the cliff |
 | `sand_heap` | one per 0x298, over the legs of who stands there and onto the tile south of it (0x2a0) | a little north of the edge between the two |
 | `steam` | `pool_a` or `pool_b` on the water (0x2bb, 0x2bc), `sand_a` or `sand_b` on the sand (0x2b9, 0x2ba) | the tile's centre |
+| `sootopolis_house`, `sootopolis_tower`, each also `_shutters`, `_diamond` | their 3x3 blocks (0x204-0x23f), the door (0x21e, 0x21c) in the middle of the bottom row. The roof's back row is drawn on the cliff behind and isn't part of the block, so the cliff carries on there | the middle of the block |
+| `sootopolis_wall` | a mesh per tile of wall: `end_w`, `middle`, `end_e` along the south of it, `west`, `east`, `end_s` down a side, corners (`nw_west` turns at the north-west along the tile's west side), and `steps_west`, `steps_east` beside a flight, on the ground at its head | the tile's centre |
+| `sootopolis_steps` | one per tile of a flight (0x244, 0x245) | the tile's centre, up the cliff it climbs |
+| `sootopolis_gate` | its 5x2 block (0x228-0x232); people walk under it (0x229 is drawn over them) | the middle of the width, on the line between the two rows |
+| `sootopolis_post` | two posts per tile (0x280) | the tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -351,6 +360,10 @@ another, so only the chimney carries the UVs its cement texture needs.
 | duckboard | 88–816 per piece | 1 | a palette of plain colours |
 | sand_heap | 306 | 1 | none |
 | steam | 400 per puff | 1 | none |
+| sootopolis_house, _shutters, _diamond | 986–1,744 | 1–2 | a palette of plain colours |
+| sootopolis_tower, _shutters, _diamond | 772–1,438 | 1–2 | a palette of plain colours |
+| sootopolis_wall | 832 across sixteen meshes | 1 | a palette of plain colours |
+| sootopolis_steps, _gate, _post | 80, 416, 304 | 1 | a palette of plain colours |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 1 | a palette of plain colours |
 | floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
