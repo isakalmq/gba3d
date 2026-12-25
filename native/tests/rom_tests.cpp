@@ -1492,6 +1492,7 @@ TEST_SUITE("rom") {
         }
     // people stand halfway up them
         CHECK(map.type("stairs")->stand_height == doctest::Approx(0.5f));
+        CHECK(map.type("stairs")->risers.size() == 2);
     }
 
     TEST_CASE("objects: Route 104's dock and the bridge over its pond") {

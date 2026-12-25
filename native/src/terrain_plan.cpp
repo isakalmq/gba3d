@@ -122,14 +122,14 @@ private:
             t.sand = f.coast_wet ? 0 : sand(f);
             t.meets = f.coast_wet ? Foot::Water : t.sand ? Foot::Ground : Foot::Stone;
         } else if (f.sea_rock && !modelled(f)) {
-            t.surface = !f.blocked                      ? Surface::Landing
-                        : f.role == SurfaceRole::Ground ? Surface::Shelf
-                                                        : Surface::Outcrop;
+            t.surface = !f.blocked                          ? Surface::Landing
+                        : role_of(f) == SurfaceRole::Ground ? Surface::Shelf
+                                                            : Surface::Outcrop;
             t.foot = *f.sea_rock;
             t.rock_edges = f.rock_edges;
         } else if (f.object == ObjectGround::Recess) t.surface = Surface::Recess;
         else if (shallow(f) || f.water || watered) t.surface = Surface::Water;
-        else if (f.waterfall || (f.blocked && !modelled(f)) || f.object == ObjectGround::Free)
+        else if (f.waterfall || (f.blocked && !modelled(f) && !plateau(f)) || f.object == ObjectGround::Free)
             t.surface = Surface::Slope;
         else t.surface = Surface::Floor;
 
@@ -139,7 +139,20 @@ private:
         // A floor can be a cliff's lip. The other roles belong to rock.
         const bool rock = t.surface == Surface::Slope || t.surface == Surface::Bank;
         if (t.sea_rock() || (!t.pinned && (rock || (t.surface == Surface::Floor && f.role == SurfaceRole::Lip))))
-            t.role = f.role;
+            t.role = role_of(f);
+    }
+
+    /// Its part in a cliff. One nobody has named has none.
+    static SurfaceRole role_of(const TerrainFacts& f) {
+        return f.role == SurfaceRole::Unknown ? SurfaceRole::Ground : f.role;
+    }
+
+    /// Blocked ground that the game draws like the ground people walk on, on top of a cliff they
+    /// can't climb. It is as level as theirs: only the faces and lips around it slope.
+    bool plateau(const TerrainFacts& f) const {
+        return f.role == SurfaceRole::Ground && std::all_of(std::begin(f.ground), std::end(f.ground), [&](int c) {
+                   return ground_class(c) && !ground_class(c)->fill_last;
+               });
     }
 
     const GroundClass* ground_class(int c) const {

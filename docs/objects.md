@@ -53,7 +53,8 @@ holds each type's label and model:
   with boulder corners that also occur in cliff faces.
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
   stand on the foot of the cliff they climb (their metatiles are a row of its face), so
-  people on them stand halfway up (`0.5`), and walk up and down the flight smoothly. Below zero
+  people on them stand halfway up (`0.5`). `risers` says where the flight's steps rise, in tiles
+  from the tile's south edge, and people step up there (`client/src/stair_climb.hpp`). Below zero
   they sit in it: in Lavaridge's hot spring and its sand baths, whose models hide the rest. An object
   that stands on another's tiles (a house or a sign on a raft) is drawn that much higher too.
 

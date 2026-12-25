@@ -102,9 +102,10 @@ void fragment() {
 		float s = fbm(vec3(p.x * 5.0, p.y * 1.2 + TIME * 2.0, p.z * 5.0));
 		k = mix(1.0, 0.8 + 0.4 * s, rock);
 	}
-	// Vertex alpha is the fraction of daylight reaching the passage.
+	// Vertex alpha is the fraction of daylight reaching the passage. Its end is the game's dark
+	// grey, not black: a cave goes on in there.
 	daylight = COLOR.a;
 	ALBEDO = to_linear(clamp(base * k, 0.0, 1.0) * daylight) * contact(world_pos);
-	EMISSION = to_linear(vec3(0.055, 0.040, 0.095)) * (1.0 - daylight);
+	EMISSION = vec3(0.22, 0.17, 0.23) * (1.0 - daylight);
 	ROUGHNESS = 1.0;
 }

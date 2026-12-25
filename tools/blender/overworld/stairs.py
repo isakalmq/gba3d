@@ -16,12 +16,15 @@
 # per tread, are the cliff's shadow on the steps, not part of them: they are left to the
 # lighting.
 #
-# Geometry: the tiles sit in a cliff's face row, where the ground rises one tile. The piece
-# covers its tile, X and Y in [-0.5, 0.5], with its origin at the tile's centre at the foot of
-# the cliff (Z = 0); the flight rises northwards (+Y) from Z = 0 at the south edge to Z = 1 at
-# the north edge, where the upper ground starts. STEPS steps per tile, two as the sprite draws
-# them (rise and run half a tile): the first riser stands on the south edge, the top tread
-# ends at the north edge. From WorldView3D's camera (60 degrees down) a step's tread and riser
+# Geometry: the tiles sit in a cliff's face row, where the ground rises one tile. The piece is
+# a tile wide and deep, with its origin at the tile's centre at the foot of the cliff (Z = 0);
+# the flight rises northwards (+Y) from Z = 0 to Z = 1, the upper ground. It is set back into
+# the cliff by RECESS: the walls beside it stand forward of it, a strip of the lower ground
+# shows in front of the first riser, and the top tread is let into the upper ground. That
+# also puts the tile's centre, where people stop, well onto the first tread. The game's
+# data knows where the risers stand ("risers" in native/data/object_types.json), so that people
+# step up at them. STEPS steps per tile, two as the sprite draws them (rise and run half a
+# tile). From WorldView3D's camera (60 degrees down) a step's tread and riser
 # then take about the sprite's 5 : 3 of its height on screen, and the white nosing and the
 # darker band at the back of the tread are sized as fractions of the step to take about one
 # of its 8 rows each, so they keep their look if STEPS changes. Pieces join side by
@@ -31,7 +34,7 @@
 # a little darker than the treads. The treads are TREAD_LIFT proud of their tile's heights so
 # the top one doesn't fight the upper ground. The piece is a closed solid down to Z = BOTTOM,
 # so the terrain under it (a level quad at Z = 0, a rock wall on the north edge) is hidden
-# and nothing shows through from any side; it stays inside its tile.
+# and nothing shows through from any side.
 #
 # Colours follow the sprite, scaled by GAME_EXPOSURE on export. The risers face the sun
 # (WorldView3D's comes from the south-south-east), which the GBA's dark risers don't, so their
@@ -48,6 +51,7 @@ import kit  # noqa: E402
 STEPS = 2  # steps per tile (one row of cliff), as the sprite draws them
 TREAD_LIFT = 0.01  # treads proud of the tile's heights (the top one of the upper ground)
 BOTTOM = -0.05  # the solid's floor, under the ground
+RECESS = 0.35  # how far the flight stands back from its tile's south edge, into the cliff
 STEP = 1.0 / STEPS  # a step's rise and run
 # Seen from the game camera a step is STEP * (sin 60 + cos 60) high on screen; the sprite gives
 # the white nosing and the tread's darker back row one of its 8 rows each.
@@ -72,14 +76,15 @@ def step_profile():
     up the treads, down the back, along the floor), with each segment's colour and the
     indices of the nosing corners to round."""
     run = rise = STEP
-    pts, cells, noses = [(-0.5, BOTTOM)], [], []
+    south, north = RECESS - 0.5, RECESS + 0.5
+    pts, cells, noses = [(south, BOTTOM)], [], []
 
     def to(p, cell):
         cells.append(cell)  # the segment from the last point to p
         pts.append(p)
 
     for k in range(STEPS):
-        y, z = -0.5 + k * run, (k + 1) * rise + TREAD_LIFT
+        y, z = south + k * run, (k + 1) * rise + TREAD_LIFT
         if k > 0:
             to((y, z - rise), "tread_back")  # the inner corner
         to((y, z - NOSE_RISER), "riser")
@@ -87,8 +92,8 @@ def step_profile():
         noses.append(len(pts) - 1)
         to((y + NOSE_TREAD, z), "nosing")
         to((y + run - TREAD_BACK, z), "tread")
-    to((0.5, 1.0 + TREAD_LIFT), "tread_back")
-    to((0.5, BOTTOM), "under")
+    to((north, 1.0 + TREAD_LIFT), "tread_back")
+    to((north, BOTTOM), "under")
     cells.append("under")  # the floor, back to the start
     return pts, cells, noses
 

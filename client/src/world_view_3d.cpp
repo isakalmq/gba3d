@@ -36,6 +36,7 @@
 #include "map_view_2d.hpp"
 #include "objects.hpp"
 #include "shoreline.hpp"
+#include "stair_climb.hpp"
 #include "terrain.hpp"
 #include "game.hpp"
 #include "tiles.hpp"
@@ -850,7 +851,13 @@ float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos, bool afloat, std:
     float top = g(x0, y0) + (fx > 0 ? (g(x0 + 1, y0) - g(x0, y0)) * fx : 0);
     if (fy <= 0) return top;
     float bottom = g(x0, y0 + 1) + (fx > 0 ? (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * fx : 0);
-    return top + (bottom - top) * fy;
+    static const std::vector<float> none;
+    auto risers = [&](int y) -> const std::vector<float>& {
+        if (!plan_ || afloat) return none;
+        auto it = plan_->risers.find({static_cast<int>(std::floor(pos.x + 0.5f)), y});
+        return it == plan_->risers.end() ? none : it->second;
+    };
+    return bottom + (top - bottom) * climbed(1 - fy, risers(y0 + 1), risers(y0));
 }
 
 WorldView3D::Person WorldView3D::make_person(const std::optional<CharacterLook>& look, const std::string& mount) {
