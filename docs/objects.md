@@ -149,6 +149,11 @@ other trunk halves. Behind Wally’s house, the lower few pixels of the trees
 also show the hedge. The Petalburg patterns match those pairs under the
 `0x1d4 0x1d5` canopy. The hedge itself starts on the next row.
 
+Where something else stands in front of a tree (a row of evergreens, a roof, a wall), the metatile
+below its canopy shows that and no trunk. Those trees are `tree.behind`: the same tree, standing
+under its canopy, clear of what hides its foot. Match the canopy over the metatile in front, with
+`"part": false`, and put it after the pattern of what is in front, which keeps its own object.
+
 ## Connected fences and hedges
 
 The shared `fence` type selects Verdanturf’s white fence kit. Map a new built fence

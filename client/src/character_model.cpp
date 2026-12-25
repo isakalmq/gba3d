@@ -24,6 +24,8 @@ namespace {
 // Playback speeds that keep the feet roughly in step with a 16-frame (walk) and an 8-frame
 // (run) tile. Animation lengths: Walk 1.25 s, Run 0.875 s.
 constexpr float WalkSpeed = 1.45f, RunSpeed = 1.25f;
+constexpr float Turn = 6.2831853f;
+constexpr float PedalGear = 0.4f;   // turns of a bike's cranks for each turn of its wheels
 constexpr int IdleAfterFrames = 4;   // steps are back to back; don't flicker to Idle between them
 
 // The Jump clip, as fractions of its length: the leap leaves the ground at 0.18 and lands at
@@ -161,6 +163,7 @@ bool CharacterModel::load(const CharacterLook& look, WorldLighting& lighting, co
     if (mount_) mount_->queue_free();
     mount_ = nullptr;
     wheels_[0] = wheels_[1] = nullptr;
+    rider_.clear();
     if (!mount_name.empty()) mount(mount_name);
     if (mount_) lighting.shade(mount_, false, true);
     return true;
@@ -199,7 +202,7 @@ void CharacterModel::mount(const std::string& name) {
     auto* saddle = Object::cast_to<Node3D>(mount_->find_child("saddle", true, false));
     if (!player_ || !skeleton_ || !player_->has_animation("SitDown")) return;
     // the clip ends seated: hold its last pose
-    player_->play("SitDown");
+    player_->play("SitDown", 0);   // no blend from the clip before: this pose stays
     player_->set_speed_scale(0.f);
     player_->seek(player_->get_current_animation_length(), true);
     int hips = bone(skeleton_, "Hips", "Hips");
@@ -209,6 +212,9 @@ void CharacterModel::mount(const std::string& name) {
         if (auto* n3 = Object::cast_to<Node3D>(n)) to_model = n3->get_transform() * to_model;
     Vector3 at = model_->get_transform().xform((to_model * skeleton_->get_bone_global_pose(hips)).origin);
     model_->set_position(saddle->get_position() - at);
+    // the pose is the rider's from here on, not the clip's
+    player_->set_active(false);
+    rider_.sit(skeleton_, (model_->get_transform() * to_model).affine_inverse(), mount_);
 }
 
 float CharacterModel::lower_foot() const {
@@ -236,9 +242,13 @@ void CharacterModel::update_from(const Presentation::Track& t, double frame, dou
         float moved = last_at_set_ ? (at - last_at_).length() : 0.f;
         last_at_ = at;
         last_at_set_ = true;
-        if (moved < 1.f) wheel_turn_ = std::fmod(wheel_turn_ + moved / wheel_radius_, 6.2831853f);
+        if (moved < 1.f) {
+            wheel_turn_ = std::fmod(wheel_turn_ + moved / wheel_radius_, Turn);
+            crank_turn_ = std::fmod(crank_turn_ + moved / wheel_radius_ * PedalGear, Turn);
+        }
         for (auto* w : wheels_)
             if (w) w->set_rotation(Vector3(wheel_turn_, 0, 0));
+        rider_.pedal(crank_turn_);
         flap_time_ += delta;
         flap_wings(mount_, flap_time_);
         return;

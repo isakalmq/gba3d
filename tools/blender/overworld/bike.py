@@ -17,6 +17,8 @@
 #   frame         the frame, fork, handlebar, saddle and cranks: one mesh
 #   wheel_front   a wheel, its origin on its hub, spinning about its local X axis
 #   wheel_back    the other
+#   cranks        the cranks and chainring, turning about their local X axis
+#   pedal_left, pedal_right   a pedal, its origin in its middle, carried round by the cranks
 #   saddle        an empty on the top of the saddle, where the rider's hips go
 #   grips         an empty between the handlebar's grips, where the rider's hands go
 #
@@ -118,14 +120,24 @@ saddle = kit.box(
     "saddle_pad", (0.085, 0.16, 0.035), loc=(0, SEAT[0] + 0.005, SEAT[1] + 0.05), mat=navy, bevel=0.015, segments=2
 )
 frame.append(saddle)
-# cranks and pedals
-for sx, a in ((-1, 0.0), (1, math.pi)):
-    end = (BB[0] + 0.07 * math.cos(a + 0.6), BB[1] - 0.07 * math.sin(a + 0.6))
-    frame.append(kit.tube("crank", [p(BB[0], BB[1], sx * 0.035), p(end[0], end[1], sx * 0.045)], 0.012, navy))
-    frame.append(kit.box("pedal", (0.05, 0.035, 0.012), loc=(sx * 0.07, end[0], end[1]), mat=black))
-frame.append(kit.cylinder("chainring", 0.045, 0.012, loc=(0.03, BB[0], BB[1]), mat=red_dark, segments=16, axis="X"))
 frame = kit.join(frame, "frame")
 kit.apply_transforms(frame)
+
+
+# cranks, level fore and aft, and the pedals at their ends: a pedal stays level as they turn
+CRANK = 0.075
+cranks = [kit.cylinder("chainring", 0.045, 0.012, loc=(0.03, 0, 0), mat=red_dark, segments=16, axis="X")]
+for sx, y in ((-1, CRANK), (1, -CRANK)):
+    cranks.append(kit.tube("crank", [(sx * 0.035, 0, 0), (sx * 0.045, y, 0)], 0.012, navy))
+cranks = kit.join(cranks, "cranks")
+kit.apply_transforms(cranks)
+cranks.location = p(*BB)
+pedals = []
+for name, x, y in (("pedal_right", -0.08, CRANK), ("pedal_left", 0.08, -CRANK)):
+    pedal = kit.box(name, (0.07, 0.05, 0.014), mat=black)
+    kit.apply_transforms(pedal)
+    pedal.location = (x, BB[0] + y, BB[1])
+    pedals.append(pedal)
 
 
 def wheel(name, y):
@@ -160,4 +172,4 @@ def empty(name, loc):
 
 
 marks = [empty("saddle", (0, SEAT[0] + 0.005, SEAT[1] + 0.068)), empty("grips", (0, stem_top[1] + 0.03, BAR_Z))]
-kit.export([frame, front, back] + marks, "bike", out, blend)
+kit.export([frame, cranks, *pedals, front, back] + marks, "bike", out, blend)

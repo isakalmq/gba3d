@@ -504,6 +504,28 @@ TEST_SUITE("rom") {
         CHECK(type_at("ROUTE120", {11, 28}) == "");        // 0x291
     }
 
+    TEST_CASE("objects: a tree whose trunk something in front hides is a tree all the same") {
+        // where the map.bins have a canopy (0x1D4 or 0x1D6) over a metatile without its trunk
+        auto behind = [](const std::string& map) {
+            std::set<Pos> out;
+            for (const auto& o : objects_on(map, true))
+                if (o.type == "tree.behind") out.insert({o.x, o.y});
+            return out;
+        };
+        using Trees = std::set<Pos>;
+        // rows of evergreens in front, and the flower shop's roof
+        CHECK(behind("ROUTE104") ==
+              Trees{{4, 14}, {6, 14}, {32, 25}, {34, 25}, {36, 27}, {2, 28}, {4, 28}, {0, 30}, {38, 31}});
+        // evergreens, and a house's roof
+        CHECK(behind("ROUTE116") == Trees{{23, 2}, {33, 2}, {31, 4}, {35, 4}, {37, 4}, {39, 4}});
+        // the evergreens in front stay
+        CHECK(type_at("ROUTE104", {0, 32}) == "evergreen");
+        int evergreens = 0;
+        for (const auto& o : objects_on("ROUTE104"))
+            evergreens += o.type == "evergreen" && o.y == 29 && o.x >= 2 && o.x <= 5;
+        CHECK(evergreens == 4);
+    }
+
     TEST_CASE("objects: evergreens on other ground are evergreens, other tilesets' own trees are not") {
         // the General tileset's one-tile tree (0x00e) redrawn over other ground:
         CHECK(type_at("ROUTE112", {0, 22}) == "evergreen");   // 0x211: red rock behind it
