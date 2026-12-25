@@ -130,7 +130,7 @@ still needs naming. A lone part of a known object (a fragment) is green too.
 Tilesets redraw the General tileset's one-tile tree (`0x00e`) over their own ground: red
 earth, water, a fence. Those are `evergreen` too. Map one only when the tree's own pixels are the
 same and just what's behind or under it differs. A tree of another shape or colour needs its own model
-(Fallarbor's and Mossdeep's have theirs) and stays unnamed until it has one (Dewford's, the pink ones on
+(Fallarbor's, Mossdeep's and Dewford's have theirs) and stays unnamed until it has one (the pink ones on
 Mt. Chimney).
 
 ## Trees behind hedges

@@ -237,6 +237,38 @@ TEST_SUITE("rom") {
         for (Pos at : {Pos{15, 38}, Pos{15, 42}, Pos{20, 68}, Pos{20, 72}}) CHECK(wall.contains(at));
     }
 
+    TEST_CASE("objects: Dewford's houses, hall, dock, trees and rocks, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("DEWFORD_TOWN", true);
+        CHECK(doors(objects, "house.dewford", 1) == Doors{{17, 14}, {8, 8}});  // HOUSE1, HOUSE2
+        CHECK(doors(objects, "hall.dewford", 2) == Doors{{3, 3}});             // HALL
+        // the metatiles in map.bin: 0x228 to 0x231
+        CHECK(doors(objects, "bridge", 0) == Doors{{11, 9}, {12, 9}, {13, 9}, {11, 10}, {12, 10}, {13, 10}});
+        CHECK(doors(objects, "rock.brown", 0) == Doors{{18, 15}, {13, 18}, {19, 18}});  // 0x0e2
+        // a tree wherever a crown (such as 0x239, 0x243) stands over a trunk (0x23a) or what hides it: the
+        // next crown (0x243) or a house's roof (0x211, 0x212, 0x218). Seven of them have theirs on Route 106.
+        auto trees = doors(objects, "tree.dewford", 0);
+        CHECK(trees.size() == 58);
+        for (Pos at : {Pos{0, 0}, Pos{0, 5}, Pos{9, 5}, Pos{10, 5}, Pos{16, 18}}) CHECK(trees.contains(at));
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground != ObjectType::Ground::Level));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+        // the same trees on the routes round it, some crowns drawn over the sea (0x219) or a cliff (0x242)
+        CHECK(doors(objects_on("ROUTE105", true), "tree.dewford", 0).size() == 53);
+        CHECK(doors(objects_on("ROUTE106", true), "tree.dewford", 0).size() == 42);
+        CHECK(doors(objects_on("ROUTE107", true), "tree.dewford", 0).size() == 65);
+        // the brown rock is the General tileset's
+        CHECK(doors(objects_on("ROUTE106", true), "rock.brown", 0) == Doors{{53, 12}, {51, 13}, {51, 15}});
+        CHECK(doors(objects_on("ROUTE111", true), "rock.brown", 0).size() == 14);
+    }
+
     TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {
         using Doors = std::set<Pos>;
         CHECK(doors(objects_on("LAVARIDGE_TOWN"), "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});
@@ -327,7 +359,7 @@ TEST_SUITE("rom") {
         CHECK(type_at("ROUTE117", {2, 13}) == "evergreen");   // 0x040: a fence behind it
         CHECK(type_at("ROUTE119", {11, 15}) == "evergreen");  // 0x207: water behind it
         // trees of another shape
-        CHECK(type_at("DEWFORD_TOWN", {0, 0}) == "unknown.plant");   // 0x243
+        CHECK(type_at("DEWFORD_TOWN", {0, 0}) == "tree.dewford");   // 0x243
         CHECK(type_at("MOSSDEEP_CITY", {31, 6}) == "tree.mossdeep");  // 0x322
     }
 }

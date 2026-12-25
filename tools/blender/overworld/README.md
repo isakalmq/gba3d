@@ -80,6 +80,10 @@ boats.py      the sailing boats and the rowing boat on its trestles (both, or --
                                                              -> godot/assets/overworld/sailboat.glb, rowboat.glb
 quay.py       the low white wall along quays and causeways, the bollard and the round bush (all, or --variant NAME)
                                                              -> godot/assets/overworld/sea_wall.glb, bollard.glb, round_bush.glb
+dewford_house.py  Dewford's house and its Town Hall, a tile wider (both, or --variant NAME)
+                                                             -> godot/assets/overworld/dewford_house.glb, dewford_hall.glb
+dewford_nature.py  Dewford's slim tree, and the brown rock of beaches and the desert (both, or --variant NAME)
+                                                             -> godot/assets/overworld/dewford_tree.glb, brown_rock.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -215,6 +219,9 @@ buildings. Room files can stage an outdoor preview.
 | `rowboat` | its 3x2 block (0x220-0x22a) | the middle of the trestles |
 | `sea_wall` | one per wall tile, with a mesh per side of the tile it runs along (`n`, `e`, `s`, `w`) and per corner (`nw`, `ne`, `sw`, `se`); above the beach the wall and the cliff share a tile, so it stands at the height of the tile north of it | the tile's centre |
 | `bollard`, `round_bush` | one per tile (0x32d, 0x243) | the tile's centre |
+| `dewford_house`, `dewford_hall` | their 4x4 and 5x4 blocks (0x20b-0x227); the door (0x225) in the second or third column of the bottom row | the middle of the width, 1.5 tiles north of the block's south edge |
+| `dewford_tree` | one per crown (0x219, 0x239, 0x242, 0x243, 0x247, 0x287, 0x28f) over a trunk (0x23a) or what hides it (0x243, or a house's roof); any turn, size 0.97-1.03 | the trunk tile, a little south of its middle |
+| `brown_rock` | one per tile 0x0e2 of the General tileset; any turn, size 0.96-1.04 | the tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -288,6 +295,9 @@ another, so only the chimney carries the UVs its cement texture needs.
 | sea_wall | 56 for a side, 112 for a corner | 1 | a palette of plain colours |
 | bollard | 516 | 1 | a palette of plain colours |
 | round_bush | 2,117 | 1 | a palette of plain colours |
+| dewford_house, _hall | 6,012–6,956 | 3 | a palette of plain colours |
+| dewford_tree | 685 | 1 | a palette of plain colours |
+| brown_rock | 48 | 1 | none, one plain colour |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -428,6 +438,18 @@ the roof's shape. The back edges end where the drawing ends as the game's camera
 would hide the fence, the trees or the wall behind the building.
 
 The cliffs above the beach have height roles (`roles_bpee.json`), so the wall stands on the cliff's edge.
+
+## Dewford Town
+
+`dewford_house.py` is read off the Dewford tileset like Slateport's houses, by where the drawing's shadows
+fall. The posts stand out of the wall and carry the beam. Everything there turns darker towards the ground,
+which is light, so posts and door are one colour. The wall's lowest strip could be either, so it is flat paint.
+The roof is one blue, cover tiles over flat ones that lie deeper, the same at the front and the back.
+
+A tree is one tile wide and two tall. In a wood each crown hides the trunk behind it, so the pattern takes a
+crown (0x243) as the lower tile too. The two behind the house at (7, 5) have their trunks behind its roof.
+
+The dock (0x228-0x231) is the `bridge` type, like Route 104's.
 
 ## The ledge kit
 
