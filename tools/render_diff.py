@@ -60,6 +60,7 @@ MAPS = [
     "SLATEPORT_CITY",
     "DEWFORD_TOWN",
     "MAUVILLE_CITY",
+    "LAVARIDGE_TOWN",
     "MT_CHIMNEY",
 ]
 VIEWS = "game"

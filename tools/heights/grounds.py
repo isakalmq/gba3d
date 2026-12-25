@@ -28,6 +28,8 @@ The file holds:
                around it (resolve()).
   "maps":      {map: {metatile: class or quarters}}: map-specific overrides, including the stone
                on isolated cliffs. Keys can group ids and ranges as in styles.py.
+  "blocked":   the same, for what a map's blocked tiles stand on where the ground around them
+               is the wrong guess: the lawn behind a building with a path to its front door.
 
 Seeding only looks at walkable metatiles of outdoor maps, and only at what's drawn under
 people (a "covered" metatile's two layers, else its lower one: what's drawn over them, like
@@ -96,9 +98,10 @@ class GroundTable:
 
         self.tilesets = metatiles("tilesets")
         self.maps = metatiles("maps")
+        self.blocked = metatiles("blocked")
         used = list(self.behaviors.values()) + list(self.examples) + list(self.edges) + list(self.fades)
         used += [other for others in self.edges.values() for other in others]
-        for entries in (self.tilesets, self.maps):
+        for entries in (self.tilesets, self.maps, self.blocked):
             for name, tiles in entries.items():
                 for mid, qs in tiles.items():
                     if len(qs) != QUARTERS:
@@ -130,9 +133,10 @@ class GroundTable:
 
 def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = None) -> list[str | None]:
     """Each quarter's class as the table says, before resolve(): a grid twice the map's size
-    each way, row-major. None where the ground isn't known: a blocked tile, a cliff (a tile
-    with a cliff role in `roles`, the height solver's), something covering the ground, or a
-    metatile the table doesn't list (its behaviour's class then, if it has one)."""
+    each way, row-major. None where the ground isn't known: a blocked tile the table's
+    "blocked" doesn't list, a cliff (a tile with a cliff role in `roles`, the height
+    solver's), something covering the ground, or a metatile the table doesn't list (its
+    behaviour's class then, if it has one)."""
     import rom as R
 
     pri, sec = maps.data.tileset_name(m.primary), maps.data.tileset_name(m.secondary)
@@ -141,13 +145,13 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
     for y in range(h):
         for x in range(w):
             i = y * w + x
-            walk = maps.classify(m, x, y)
-            if walk == R.BLOCKED:
-                continue
             if roles and RO.is_cliff(roles[i]):
                 continue
             mid = m.metatile(x, y)
-            qs = table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid, m.name)
+            if maps.classify(m, x, y) == R.BLOCKED:
+                qs = table.blocked.get(m.name, {}).get(mid, [None] * QUARTERS)
+            else:
+                qs = table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid, m.name)
             if qs is None:
                 beh = table.behaviors.get(maps.data.behavior_names.get(m.behavior(x, y), ""))
                 qs = [beh] * QUARTERS

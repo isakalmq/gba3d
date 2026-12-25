@@ -49,7 +49,8 @@
   "earth.dug": "#835a5a",
   "paving.cobble.pale": "#dadae6",
   "paving.slab.pale": "#d7d7e4",
-  "paving.tile.beige": "#cfcdac"
+  "paving.tile.beige": "#cfcdac",
+  "sand.hot": "#debd63"
  },
  "maps": {
   "ROUTE114": {"0x208,0x220-0x222,0x228,0x22a,0x233-0x265": "rock.olive"},
@@ -57,6 +58,9 @@
   "ROUTE109": {"0x2c0-0x2c2": "covered"},
   "SLATEPORT_CITY": {"0x275-0x276,0x27e,0x2b8-0x2bc,0x2c4": "sand"},
   "LILYCOVE_CITY": {"0x003-0x004,0x1ce-0x1f3,0x212-0x213,0x261-0x262,0x2a2": "grass"}
+ },
+ "blocked": {
+  "LAVARIDGE_TOWN": {"0x248-0x24a,0x24d": "grass"}
  },
  "behaviors": {
   "MB_TALL_GRASS": "grass.tall",
@@ -121,6 +125,9 @@
   ],
   "paving.slab.pale": [
    "grass"
+  ],
+  "sand.hot": [
+   "grass"
   ]
  },
  "fades": {
@@ -151,7 +158,6 @@
   ],
   "sand": [
    "gTileset_General 0x124",
-   "gTileset_Lavaridge 0x2a8",
    "gTileset_Pacifidlog 0x2ba"
   ],
   "rock": [
@@ -202,6 +208,9 @@
   ],
   "earth.dug": [
    "gTileset_Fallarbor 0x291"
+  ],
+  "sand.hot": [
+   "gTileset_Lavaridge 0x2a8"
   ]
  },
  "tilesets": {
@@ -1773,20 +1782,20 @@
    "0x25c": "rock",
    "0x271": "rock",
    "0x28a": [
-    "sand",
+    "sand.hot",
     "grass",
-    "sand",
+    "sand.hot",
     "grass"
    ],
    "0x28c": [
-    "sand",
-    "sand",
-    "sand",
+    "sand.hot",
+    "sand.hot",
+    "sand.hot",
     "grass"
    ],
    "0x291": [
-    "sand",
-    "sand",
+    "sand.hot",
+    "sand.hot",
     "grass",
     "grass"
    ],
@@ -1796,21 +1805,21 @@
     "grass",
     "grass"
    ],
-   "0x298": "sand",
+   "0x298": "sand.hot",
    "0x2a0": [
     null,
     null,
-    "sand",
-    "sand"
+    "sand.hot",
+    "sand.hot"
    ],
    "0x2a3": "water.hot",
-   "0x2a8": "sand",
+   "0x2a8": "sand.hot",
    "0x2aa": "water.hot",
    "0x2ac": "water.hot",
    "0x2ae": null,
    "0x2af": null,
-   "0x2b9": "sand",
-   "0x2ba": "sand",
+   "0x2b9": "sand.hot",
+   "0x2ba": "sand.hot",
    "0x2bb": "water.hot",
    "0x2bc": "water.hot",
    "0x2c4": "rock",

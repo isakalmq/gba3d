@@ -53,7 +53,8 @@ holds each type's label and model:
   with boulder corners that also occur in cliff faces.
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
   stand on the foot of the cliff they climb (their metatiles are a row of its face), so
-  people on them stand halfway up (`0.5`), and walk up and down the flight smoothly. An object
+  people on them stand halfway up (`0.5`), and walk up and down the flight smoothly. Below zero
+  they sit in it: in Lavaridge's hot spring and its sand baths, whose models hide the rest. An object
   that stands on another's tiles (a house or a sign on a raft) is drawn that much higher too.
 
 - **`deck`** and **`objects_under`** are for an `overpass` only. `deck` says whether people stand
@@ -234,6 +235,13 @@ there is the `under` piece, which only reaches the Center's back wall.
 - `sink`: how far the player pushes a log down, in tiles, from its `stand_height`.
 - `tilt`: how steeply it tilts under them at its end.
 - `bob` and `damping`: how many times a second it bobs, and how soon that dies down (0 to 1).
+
+## Steam
+
+`steam` is a puff of steam over a tile, a pattern per metatile that the game animates one on
+(Lavaridge's `0x2b9` to `0x2bc`). Its `piece` says where it comes up from, the ground or the hot
+spring's water, and which half of the puffs it rises with: the tileset animates two sets of tiles
+half a turn apart. `steam.gdshader` moves it, at the game's pace ([godot-client.md](godot-client.md#water-in-models)).
 
 ## Bridges with ground under them
 
