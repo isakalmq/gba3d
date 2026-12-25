@@ -94,7 +94,7 @@ beacon.py     the white beacon on Lilycove's cape          -> godot/assets/overw
 pacifidlog_house.py  Pacifidlog's hut under its thatched roof -> godot/assets/overworld/pacifidlog_house.glb
 raft.py       Pacifidlog's rafts of reed, a mesh per set of edges, and the steps down to the logs
                                                              -> godot/assets/overworld/raft.glb
-floating_logs.py  Pacifidlog's floating logs: each half afloat, awash and sunk
+floating_logs.py  one of Pacifidlog's floating logs, in the parts the game moves
                                                              -> godot/assets/overworld/floating_logs.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
@@ -241,7 +241,7 @@ buildings. Room files can stage an outdoor preview.
 | `beacon` | 0x240 over 0x2a2 | the lower tile's centre |
 | `pacifidlog_house` | its 3x2 block (0x211-0x21b), the door (0x21a) in the middle of the bottom row; the roof reaches over the row behind | the middle of the width, 1.5 tiles north of the block's south edge, on the raft's deck |
 | `raft` | a tile of raft each (0x210-0x224, 0x248, 0x24b, and the tiles of the Pokémon Center and the sign on it), and `steps` on 0x22a | the tile's centre, at the water's surface |
-| `floating_logs` | one per half log (0x250-0x262) | the tile's centre, at the water's surface |
+| `floating_logs` | two per pair of tiles (0x250-0x262) | the pair's middle, a quarter tile to each side; moved every frame |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -325,7 +325,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | beacon | 1,112 | 1 | a palette of plain colours |
 | pacifidlog_house | 10,060 with its door | 2 | a palette of plain colours |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 1 | a palette of plain colours |
-| floating_logs | 638–642 afloat or awash, 100–118 sunk, 5,558 across twelve meshes | 1 | a palette of plain colours |
+| floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -509,7 +509,7 @@ Everything floats: five huts and the Pokémon Center on rafts, joined by logs. W
   The reeds are flat and run all the way out to the edge, cut off straight, with no frame round them. The
   raft's corners are cut off diagonally.
 - **Logs.** Two by two, with a pale band cut round each end. They go under where the player stands, as in the
-  game.
+  game, but as bodies that sink, tilt and bob.
 
 People, houses and signs stand at the raft's `DECK`, which is the `raft` type's `stand_height`.
 

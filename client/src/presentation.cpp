@@ -36,8 +36,17 @@ float Presentation::door_open(int x, int y, double frame) const {
     return 0;
 }
 
+std::optional<std::pair<float, float>> Presentation::footing(double frame) const {
+    if (!player_) return std::nullopt;
+    const TileVec at = player_->at(frame);
+    return std::pair{at.x, at.y};
+}
+
+float Presentation::ahead(double frame) const { return std::clamp(static_cast<float>(frame - frame_), 0.f, 1.f); }
+
 void Presentation::reset(const Snapshot& s) {
     tracks_.clear();
+    floats_.clear();
     doors_.clear();
     player_ = nullptr;
     frame_ = s.frame;
@@ -46,6 +55,7 @@ void Presentation::reset(const Snapshot& s) {
 }
 
 void Presentation::update(const Snapshot& s) {
+    const bool passed = s.frame != frame_;
     frame_ = s.frame;
     if (!s.map_loaded) {
         stale_ = true;   // hold the last picture
@@ -67,6 +77,8 @@ void Presentation::update(const Snapshot& s) {
     doors_ = s.doors;
     map_ = {s.map_group, s.map_num};
     sync(s, snap);
+    if (map_changed) floats_.clear();   // until the new map's are placed
+    if (passed) floats_.step(footing(frame_));
 }
 
 void Presentation::sync(const Snapshot& s, bool snap) {

@@ -154,8 +154,10 @@ private:
     /// much higher, unless they are `afloat` (surfing beneath a bridge). Where a bridge people
     /// also pass under covers the ground (WorldPlan::decks), `level` says which they are on
     /// (Presentation::Track::level); none: the ground below.
+    /// What gives under them (Presentation::float_top) is as high as it is just now, or, `at_rest`,
+    /// as with nobody on it.
     float ground_at(const emerald::MapGrid& grid, godot::Vector2 pos, bool afloat = false,
-                    std::optional<int> level = std::nullopt) const;
+                    std::optional<int> level = std::nullopt, bool at_rest = false) const;
 
     /// Still water mirrors the world where the game draws reflections (WorldPlan::reflections):
     /// a second camera, mirrored in the water's surface, draws the world into reflection_view_
@@ -178,6 +180,15 @@ private:
     godot::DirectionalLight3D* sun_ = nullptr;
     std::map<int, Person> people_;
     std::vector<DoorLeaf> doors_;
+    /// The nodes of one log of what floats (WorldPlan::floats), moved every frame.
+    struct FloatNodes {
+        size_t body = 0, log = 0; // of plan_->floats
+        godot::Node3D *trunk = nullptr, *foam = nullptr, *deep = nullptr;
+    };
+    std::vector<FloatNodes> floats_;
+    /// Lays them as they are at `frame` (Presentation::float_pose).
+    void update_floats(double frame);
+    std::optional<emerald::MapGrid> built_grid_; // what build_world built
     int built_version_ = -1;
     /// The map whose solved heights the ground uses (game_->heights); empty: none.
     std::string heights_map_;

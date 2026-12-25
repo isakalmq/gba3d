@@ -143,6 +143,30 @@ TEST_SUITE("client") {
         CHECK(pres.door_open(9, 9, 12) == 0);
     }
 
+    TEST_CASE("logs sink under the player's steps, frame by frame, and are gone on another map") {
+        Presentation pres;
+        pres.reset(field(10, 5, 4));
+        const std::vector<gba3d::FloatingBody> logs{{5, 5, 1, 2, 0.13f, {{0.f}, 0.15f, 0.15f, 0.2f, 1.f, 0.4f}}};
+        pres.place_floats(logs);
+        const float rest = *pres.float_top(5, 5, 10);
+        auto s = field(11, 5, 5);
+        s.objects[0].step_frames = 16;
+        pres.update(s);
+        CHECK(*pres.float_top(5, 5, 11) == doctest::Approx(rest).epsilon(0.1));   // they have only set off
+        for (uint32_t f = 12; f < 72; f++) {
+            s.frame = f;
+            pres.update(s);
+        }
+        const float sunk = *pres.float_top(5, 5, 71);
+        CHECK(sunk < rest - 0.1f);
+        pres.update(s);   // the same frame again: no time has passed
+        CHECK(*pres.float_top(5, 5, 71) == sunk);
+        s.frame = 72;
+        s.map_num = 10;
+        pres.update(s);
+        CHECK_FALSE(pres.float_top(5, 5, 72));
+    }
+
     TEST_CASE("objects that leave are dropped") {
         Presentation pres;
         auto s = field(0, 1, 1);

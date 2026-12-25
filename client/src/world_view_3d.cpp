@@ -470,6 +470,19 @@ void WorldView3D::find_doors(Node* node, const Transform3D& xf) {
     }
 }
 
+void WorldView3D::update_floats(double frame) {
+    if (!plan_) return;
+    for (const auto& f : floats_) {
+        const auto& spot = plan_->floats[f.body];
+        const auto pose = session->presentation().float_pose(spot.body.x, spot.body.y, f.log, frame);
+        if (!pose) continue;   // beyond the game's own buffer: it lies still
+        const FloatParts at = float_parts(spot, f.log, *pose);
+        f.trunk->set_transform(xform(at.log));
+        f.foam->set_transform(xform(at.foam));
+        f.deep->set_transform(xform(at.deep));
+    }
+}
+
 void WorldView3D::update_doors(double frame) {
     for (auto& leaf : doors_) {
         float open = session->presentation().door_open(leaf.x, leaf.y, frame);
@@ -624,6 +637,7 @@ void WorldView3D::rebuild(const MapGrid& grid, const std::string& map_name) {
 
 void WorldView3D::clear_tiles(Node* keep) {
     doors_.clear();
+    floats_.clear();
     for (int i = 0; i < tiles_->get_child_count(); i++)
         if (Node* child = tiles_->get_child(i); child != keep) child->queue_free();
     terrain_node_ = keep;
@@ -743,6 +757,25 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
 
     for (const auto& s : plan.scenes) place_scene(s.name, xform(s.xf), Assets);
 
+    for (size_t i = 0; i < plan.floats.size(); i++) {
+        const auto& f = plan.floats[i];
+        auto part = [&](const char* mesh, const Xform& at) -> Node3D* {
+            const WorldPlan::Batch batch{f.model + "#" + mesh, {}};
+            auto look = look_of(batch);
+            auto* mi = memnew(MeshInstance3D);
+            if (look) mi->set_mesh(look->mesh);
+            mi->set_transform(xform(at));
+            if (std::string_view(mesh) != "log")
+                mi->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+            tiles_->add_child(mi);
+            return mi;
+        };
+        for (size_t log = 0; log < f.body.buoyancy.logs.size(); log++) {
+            const FloatParts at = float_parts(f, log, {f.body.rest, 0});
+            floats_.push_back({i, log, part("log", at.log), part("foam", at.foam), part("deep", at.deep)});
+        }
+    }
+
     // Each batch is cut into square chunks of the world: Godot culls a MultiMesh as a whole,
     // by its bounds, so one MultiMesh for all of a map's trees (over a thousand where a forest
     // rings the map and its widened neighbours) is drawn whole every frame, and again for
@@ -786,7 +819,8 @@ void WorldView3D::build(const WorldPlan& plan, const MapGrid& grid) {
 
 float WorldView3D::ground(const MapGrid& grid, int x, int y) const { return ground_.at(grid, x, y); }
 
-float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos, bool afloat, std::optional<int> level) const {
+float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos, bool afloat, std::optional<int> level,
+                             bool at_rest) const {
     int x0 = static_cast<int>(std::floor(pos.x)), y0 = static_cast<int>(std::floor(pos.y));
     float fx = pos.x - x0, fy = pos.y - y0;
     // the deck they're on over a tile, if any
@@ -797,7 +831,9 @@ float WorldView3D::ground_at(const MapGrid& grid, Vector2 pos, bool afloat, std:
     };
     auto g = [&](int x, int y) {
         auto it = afloat ? stand_heights_.end() : stand_heights_.find({x, y});
-        const float stand = it == stand_heights_.end() ? 0.f : it->second;
+        float stand = it == stand_heights_.end() ? 0.f : it->second;
+        if (it != stand_heights_.end() && session && !at_rest)
+            stand = session->presentation().float_top(x, y, session->render_frame()).value_or(stand);
         if (const auto* on = deck(x, y)) return on->height + stand;
         return ground(grid, x, y) + (plan_ && plan_->decks.contains({x, y}) ? 0.f : stand);
     };
@@ -966,7 +1002,11 @@ void WorldView3D::_process(double delta) {
     session->need_grid_margin(WideDepth);
     const MapGrid* grid = session->grid();
     if (const MapGrid* wide = session->wide_grid(); wide && session->grid_version() != built_version_) {
-        build_world(*wide);
+        // the game sank or raised a log: that is drawn as it moves (update_floats)
+        if (!built_grid_ || std::pair{session->snapshot().map_group, session->snapshot().map_num} != built_map_ ||
+            !same_but_floats(*built_grid_, *wide, session->game()))
+            build_world(*wide);
+        built_grid_ = *wide;
         built_version_ = session->grid_version();
     }
     const auto& pres = session->presentation();
@@ -1038,13 +1078,15 @@ void WorldView3D::_process(double delta) {
 
     update_marks(grid, frame);
     update_doors(frame);
+    update_floats(frame);
 
     if (const auto* pl = pres.player()) {
         TileVec pa = pl->at(frame);
         Vector2 a(pa.x, pa.y);
         const auto& player = session->snapshot().player;
-        Vector3 target(a.x + 0.5f, 0.5f + (grid ? ground_at(*grid, a, player && player->surfing, pl->level) : 0),
-                       a.y + 0.5f);
+        // the camera doesn't bob with what floats under them
+        const float under = grid ? ground_at(*grid, a, player && player->surfing, pl->level, true) : 0;
+        Vector3 target(a.x + 0.5f, 0.5f + under, a.y + 0.5f);
         // Filter only the camera. A ~29 ms half-life keeps steps responsive at any render rate.
         if (!camera_ready_ || camera_focus_.distance_squared_to(target) > 1.5f * 1.5f) camera_focus_ = target;
         else camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));

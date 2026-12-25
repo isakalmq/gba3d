@@ -316,7 +316,9 @@ TEST_SUITE("rom") {
         CHECK(doors(objects, "raft.steps", 0) == Doors{{3, 15}, {16, 15}, {8, 18}, {3, 24}, {17, 23}, {12, 26}});
         // people walk at elevation 3 there, and all of it is raft, steps or logs
         const auto raft = doors(objects, "raft", 0), steps = doors(objects, "raft.steps", 0);
-        auto logs = doors(objects, "logs.afloat", 0);
+        Doors logs;
+        for (const auto& o : objects)
+            if (o.type == "logs") logs.insert({o.x, o.y}), logs.insert({o.x + o.width - 1, o.y + o.height - 1});
         for (int y = 0; y < 40; y++)
             for (int x = 0; x < 20; x++) {
                 CAPTURE(x);
@@ -327,10 +329,10 @@ TEST_SUITE("rom") {
         // one raft of 5x4, four of 5x3, the Center's of 6x4, and the row its back wall stands in
         CHECK(raft.size() == 20 + 4 * 15 + 24 + 4);
         // logs lie in twos: 0x258 over 0x260, 0x250 beside 0x251
-        std::map<std::string, int> halves;
+        std::map<Pos, int> sizes;
         for (const auto& o : objects)
-            if (o.type == "logs.afloat") halves[o.piece]++;
-        CHECK(halves == std::map<std::string, int>{{"top", 10}, {"bottom", 10}, {"left", 9}, {"right", 9}});
+            if (o.type == "logs") sizes[{o.width, o.height}]++;
+        CHECK(sizes == std::map<Pos, int>{{{1, 2}, 10}, {{2, 1}, 9}});
         const ObjectMap& table = Game::of(bpee()).objects;
         for (const auto& o : objects) {
             CAPTURE(o.type);

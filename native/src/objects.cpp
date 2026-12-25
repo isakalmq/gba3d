@@ -68,6 +68,21 @@ Sway parse_sway(const Json& s) {
     return out;
 }
 
+Buoyancy parse_buoyancy(const std::string& type, const Json& b) {
+    Buoyancy out;
+    for (const auto& at : b.at("logs")) out.logs.push_back(at.get<float>());
+    out.girth = b.at("girth").get<float>();
+    out.sink = b.at("sink").get<float>();
+    out.tilt = b.value("tilt", 0.f);
+    out.bob = b.value("bob", out.bob);
+    out.damping = b.value("damping", out.damping);
+    // the client steps it 60 times a second: a faster bob would never settle
+    if (out.logs.empty() || out.girth <= 0 || out.bob <= 0 || out.bob > 4 || out.damping < 0 || out.damping > 1)
+        throw std::runtime_error("object type " + type +
+                                 ": buoyancy needs logs with a girth, a bob up to 4 and a damping from 0 to 1");
+    return out;
+}
+
 /// "1dc|1e4", "?048", ".": a pattern cell.
 ObjectMap::Pattern::Cell parse_cell(std::string s) {
     ObjectMap::Pattern::Cell c;
@@ -121,6 +136,11 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         ty.hide_fragments = frag == "hide";
         ty.stand_height = t.value("stand_height", 0.f);
         if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
+        if (auto b = t.find("buoyancy"); b != t.end()) {
+            ty.buoyancy = parse_buoyancy(name, *b);
+            if (ty.ground != ObjectType::Ground::Water || !ty.model || ty.model->props.size() != 1)
+                throw std::runtime_error("object type " + name + ": what floats is one prop on water");
+        }
         const bool overpass = ty.ground == ObjectType::Ground::Overpass;
         ty.deck = t.value("deck", overpass && ty.model && ty.model->connected);
         ty.objects_under = t.value("objects_under", false);

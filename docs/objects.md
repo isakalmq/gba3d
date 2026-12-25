@@ -53,8 +53,7 @@ holds each type's label and model:
   with boulder corners that also occur in cliff faces.
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
   stand on the foot of the cliff they climb (their metatiles are a row of its face), so
-  people on them stand halfway up (`0.5`), and walk up and down the flight smoothly. It can be
-  below 0: Pacifidlog's logs are a little under water while someone stands on them. An object
+  people on them stand halfway up (`0.5`), and walk up and down the flight smoothly. An object
   that stands on another's tiles (a house or a sign on a raft) is drawn that much higher too.
 
 - **`deck`** and **`objects_under`** are for an `overpass` only. `deck` says whether people stand
@@ -225,10 +224,16 @@ deck. The house and the Pokémon Center cover some of the raft's tiles, so those
 patterns too, listed before them. The Center's model is a row deeper than its drawing. The raft
 there is the `under` piece, which only reaches the Center's back wall.
 
-The game swaps a floating log's metatiles as the player walks (`PacifidlogBridgePerStepCallback`),
-so each state is a type of its own with its own `stand_height`: `logs.afloat`, `logs.awash` for
-eight frames while it goes down, and `logs.sunk` under the player. Nothing in the client knows
-about logs: it draws the map the game has at that moment.
+`logs` are the walkways between the rafts. The game swaps a log's metatiles as the player walks
+(`PacifidlogBridgePerStepCallback`: afloat, awash for eight frames, sunk). All of them are the same
+`logs` object here, because the type has a **`buoyancy`**: the client moves it under the player itself
+([godot-client.md](godot-client.md#floating-logs)). Its fields:
+
+- `logs`: how far each log lies from the middle, across, in tiles. Each is a body of its own.
+- `girth`: a log's radius.
+- `sink`: how far the player pushes a log down, in tiles, from its `stand_height`.
+- `tilt`: how steeply it tilts under them at its end.
+- `bob` and `damping`: how many times a second it bobs, and how soon that dies down (0 to 1).
 
 ## Bridges with ground under them
 

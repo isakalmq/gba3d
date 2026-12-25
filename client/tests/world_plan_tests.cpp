@@ -678,13 +678,31 @@ TEST_CASE("Pacifidlog's rafts float on the sea, with a house on them and logs be
     REQUIRE(p.scenes.size() == 1);
     CHECK(p.scenes[0].name == "overworld/pacifidlog_house");
     CHECK(p.scenes[0].xf.origin[1] == doctest::Approx(p.ground.at(g, 3, 2) + stand));
-    // the steps lie between the raft and the logs, and a log someone is on is under water
+    // the steps lie between the raft and the logs
     const float steps = p.stand_heights.at({3, 4});
     CHECK(steps < stand);
-    CHECK(steps > bpee().objects.type("logs.afloat")->stand_height);
-    CHECK(count(p, "overworld/floating_logs#top_sunk") == 1);
-    CHECK(count(p, "overworld/floating_logs#bottom_sunk") == 1);
-    CHECK(p.stand_heights.at({3, 5}) < 0);
+    CHECK(steps > p.stand_heights.at({3, 5}));
+    CHECK(p.stand_heights.at({3, 5}) == p.stand_heights.at({3, 6}));
+    // the logs, which the game had sunk (0x25a, 0x262), are one thing that floats, for the view to move
+    REQUIRE(p.floats.size() == 1);
+    const auto& f = p.floats[0];
+    CHECK(f.model == "overworld/floating_logs");
+    CHECK(std::tuple(f.body.x, f.body.y, f.body.width, f.body.height) == std::tuple(3, 5, 1, 2));
+    // lying still, a log's top is at its rest height in the middle of its two tiles
+    const auto still = gba3d::float_parts(f, 0, {f.body.rest, 0});
+    CHECK(still.log.origin[0] == doctest::Approx(3.5f + f.body.buoyancy.logs[0]));
+    CHECK(still.log.origin[1] == doctest::Approx(f.surface + f.body.rest));
+    CHECK(still.log.origin[2] == doctest::Approx(6));
+    CHECK(still.foam.origin[1] == doctest::Approx(f.surface));
+    CHECK(still.foam.basis[0][0] == doctest::Approx(1));
+    CHECK(still.deep.origin[1] < f.surface - 0.03f); // out of sight
+    // sunk, its foam is drawn in and the dark streak is at the surface
+    const auto sunk = gba3d::float_parts(f, 0, {-0.06f, 0});
+    CHECK(sunk.foam.basis[0][0] < 0.5f);
+    CHECK(sunk.deep.origin[1] == doctest::Approx(f.surface));
+    // tilted, its south end is the higher one
+    const auto tilted = gba3d::float_parts(f, 0, {0, 0.1f});
+    CHECK(tilted.log.basis[1][2] == doctest::Approx(0.1f).epsilon(0.02));
 }
 
 TEST_CASE("Route 104's dock starts on the cliff, which runs on under its planks") {

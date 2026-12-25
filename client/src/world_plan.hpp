@@ -15,6 +15,7 @@
 #include <utility>
 #include <vector>
 
+#include "floats.hpp"
 #include "game.hpp"
 #include "ground_edges.hpp"
 #include "map_grid.hpp"
@@ -95,6 +96,15 @@ struct WorldPlan {
         Xform xf;
     };
 
+    /// Something afloat that moves under people (floats.hpp): its model has the meshes `log`, one
+    /// log with its top at height 0, `foam`, round it at the water's surface, and `deep`, what is
+    /// seen of it from above when it is under water.
+    struct Float {
+        FloatingBody body;
+        std::string model;
+        float surface = 0;   // the water's height
+    };
+
     GroundHeights ground;
     /// Where people stand above the ground (ObjectType::stand_height), by tile.
     std::map<std::pair<int, int>, float> stand_heights;
@@ -112,6 +122,7 @@ struct WorldPlan {
     /// The boxes first, then the props in the order they were first placed.
     std::vector<Batch> batches;
     std::vector<Scene> scenes;
+    std::vector<Float> floats;
 
     /// With solved heights, the ground is one terrain mesh, its input and the ground textures
     /// below; without, boxes (floor, wall, cliff).
@@ -170,6 +181,12 @@ struct WorldOrigin {
 /// those are most of a plan's time.
 WorldPlan plan_world(const emerald::MapGrid& grid, const emerald::Game& game, const std::string& map_name,
                      WorldOrigin origin = {}, const WorldPlan* previous = nullptr);
+
+/// Where the meshes of log `log` of a floating thing are when it lies so.
+struct FloatParts {
+    Xform log, foam, deep;
+};
+FloatParts float_parts(const WorldPlan::Float& f, size_t log, FloatPose pose);
 
 /// Stable pseudo-random value in [0, 1) per tile and salt, so props don't reshuffle on rebuild.
 float tile_hash(int x, int y, int salt);

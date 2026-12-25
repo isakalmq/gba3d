@@ -331,9 +331,7 @@ TEST_SUITE("data") {
                               "beacon",
                               "raft",
                               "raft.steps",
-                              "logs.afloat",
-                              "logs.awash",
-                              "logs.sunk",
+                              "logs",
                               "house.pacifidlog",
                               "house.slateport",
                               "house.slateport.wide",
@@ -419,6 +417,22 @@ TEST_SUITE("data") {
                                  R"("types": ["flowers"], "frames": 8, "steps": [])"})
             CHECK_THROWS(ObjectMap::parse(object_types_json,
                                           R"({"patterns": [], "sways": [{)" + std::string(sway) + "}]}", 512));
+    }
+
+    TEST_CASE("what floats says how it gives, and stands in water") {
+        const ObjectType& logs = *Game::find("BPEE")->objects.type("logs");
+        REQUIRE(logs.buoyancy);
+        CHECK(logs.buoyancy->logs.size() == 2); // side by side, as drawn
+        CHECK(logs.ground == ObjectType::Ground::Water);
+        auto parse = [](const std::string& ground, const std::string& buoyancy) {
+            return ObjectMap::parse(R"({"types": {"logs": {"ground": ")" + ground +
+                                        R"(", "model": {"props": ["log"]}, "buoyancy": )" + buoyancy + "}}}",
+                                    R"({"patterns": []})", 512);
+        };
+        CHECK(parse("water", R"({"logs": [0], "girth": 0.1, "sink": 0.1})").type("logs")->buoyancy);
+        CHECK_THROWS(parse("level", R"({"logs": [0], "girth": 0.1, "sink": 0.1})"));
+        CHECK_THROWS(parse("water", R"({"logs": [], "girth": 0.1, "sink": 0.1})"));
+        CHECK_THROWS(parse("water", R"({"logs": [0], "girth": 0.1, "sink": 0.1, "damping": 2})"));
     }
 
     TEST_CASE("a pattern can leave what its metatiles are part of to another") {

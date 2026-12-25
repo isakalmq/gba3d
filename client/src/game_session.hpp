@@ -107,7 +107,10 @@ private:
     const emerald::Game* game_ = nullptr;
     std::unique_ptr<emerald::Core> core_;
     std::unique_ptr<emerald::Host> host_;
+    /// Tells the Presentation what floats on the map, when the grid is new.
+    void place_floats();
     Presentation presentation_;
+    int floats_version_ = -1;   // of the grid whose floats it has
     bool stepped_ = false;
     std::string error_;
     int next_intent_id_ = 0;
