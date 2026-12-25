@@ -8,9 +8,9 @@ writes all four to godot/assets/overworld, or only --variant's. Read off the Lav
 
   hot_spring  the ring of rocks and its water, a 6x5 block (0x299-0x29d over 0x2b1-0x2b5). The drawing
               has two courses: pale stones round the water's edge, and before them on the outside a lower
-              row in their shade, dark blue, with small pale stones wedged between the two. Each stone has
-              cracks, chipped corners and pale worn edges, and sides darker than its top, so that
-              the ring keeps the drawing's contrast. A nearly black core shows in the gaps.
+              row in their shade, dark blue, with small stones sunk in the notches between the two. The
+              stones are rounded and rough, with a paint and a relief of their own (`paint_stones`)
+              that go from a pale top to a dark foot and keep the drawing's contrast.
   duckboard   `boards` two racks of slats on a bearer each (0x2ae), `steps` two treads down from them to
               the Center's door (0x29e), `steps_wet` the same into the pool, the lower one just above
               the water (0x29c), and `post` the stub of wood beside the door (0x24a)
@@ -31,6 +31,7 @@ Units are tiles, the front faces -Y, and the origin is on the ground in the midd
 """
 
 import math
+import os
 import random
 import sys
 from pathlib import Path
@@ -39,16 +40,22 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import bmesh  # noqa: E402
 import bpy  # noqa: E402
 import kit  # noqa: E402
-from mathutils import Matrix, Vector  # noqa: E402
+import numpy as np  # noqa: E402
+from mathutils import Vector, noise  # noqa: E402
 
-# the stones round the water and those outside them, which lie in their shade: the tones of a stone's
-# top, shoulders, sides, worn edges and cracks. CORE shows in the gaps.
+# the paint of the stones round the water and of those outside them, which lie in their shade: from
+# the hollows and the foot to the top. CORE shows in the gaps.
 TONES = {
-    "inner": ("#a9a998", "#84857f", "#5b5c68", "#c5c5ac", "#29315a"),
-    "outer": ("#62647f", "#4b5174", "#343a5e", "#7f8197", "#1a2042"),
+    "inner": ("#1c2140", "#33374f", "#51535c", "#7c7d74", "#a3a38f"),
+    "outer": ("#12172f", "#1f2545", "#303658", "#474d6b", "#666a82"),
+    "small": ("#1c2140", "#30344c", "#50535f", "#777872", "#98988a"),
 }
-CORE = "#1f2546"
-CRACK = 0.02  # half its width, of a stone's half size
+TONES = {course: [[int(c[i : i + 2], 16) / 255 for i in (1, 3, 5)] for c in tones] for course, tones in TONES.items()}
+CORE = "#1a2040"
+CELLS, PIXELS = 6, 128  # how many stones are painted for each course, and how large
+LOWEST = math.radians(112)  # how far down from its top a stone goes, to its foot
+RIM_UV = 0.84  # how much of its cell a stone's paint fills
+SMALL = 0.17  # how far out the small stones between the courses lie
 WOOD, FRAME = "#d9b862", "#5d4a3c"
 SAND = "#ecd184"
 
@@ -59,7 +66,7 @@ SUNK = 0.5  # how far people sit below the ground in the pool: `stand_height` in
 RIM = (2.27, 1.90, -1.80, 0.62)
 OUT = 0.30  # from there to the outer course
 APART = 0.5  # the stones, as drawn: one every 8 px
-STONES = ((0.0, 0.265, 0.235, 0.62), (OUT, 0.265, 0.20, 0.37))  # each course: how far out, and a stone's half size
+STONES = ((0.0, 0.31, 0.26, 0.60), (OUT, 0.295, 0.225, 0.37))  # each course: how far out, and a stone's half size
 
 
 def ring(out, step=None, turn=0.0):
@@ -92,141 +99,129 @@ def ring(out, step=None, turn=0.0):
     return points
 
 
-def cuts(rng):
-    """The planes that make a stone with large flat faces, no two alike: a tipped top, four
-    broad shoulders and the corners off its sides."""
-    planes = [((rng.uniform(-0.22, 0.22), rng.uniform(-0.25, 0.1), 1.0), rng.uniform(0.80, 0.90))]
-    start = rng.uniform(0, 90)
-    for k in range(4):
-        a = math.radians(start + 90 * k + rng.uniform(-16, 16))
-        planes.append(((math.cos(a), math.sin(a), rng.uniform(0.7, 1.1)), rng.uniform(0.95, 1.05)))
-    for k in range(4):
-        a = math.radians(45 + 90 * k + rng.uniform(-12, 12))
-        planes.append(((math.cos(a), math.sin(a), rng.uniform(0.0, 0.2)), rng.uniform(1.08, 1.18)))
-    return planes
+def bumps(way, cell):
+    """How far the stones of `cell` stand out in the direction `way`, about -1 to 1: broad lumps with
+    rough ones on them."""
+    at = Vector((way.x + 7.3 * cell, way.y + 3.1, way.z * 1.5))
+    broad = noise.noise(at * 1.5)
+    # ridges and hollows with an edge to them, not waves
+    rough = sum(k * (1 - 2.4 * abs(noise.noise(at * f))) for f, k in ((2.6, 0.5), (5.5, 0.35), (11, 0.2)))
+    return 0.6 * broad + 0.7 * (rough - 0.55)
 
 
-def slice_off(bm, normal, distance):
-    """Cuts away what lies more than `distance` from the middle along `normal`, and closes the cut."""
-    normal = Vector(normal).normalized()
+def paint_stones():
+    """The stones' paint, and its relief: a row of CELLS stones for each course in TONES. Each is a
+    stone seen from right above and flattened out, its top in the middle and its foot at the rim
+    (see `flat`), dark at the foot, pale on top, its hollows darker and its bumps paler."""
+    wide, high = CELLS * PIXELS, len(TONES) * PIXELS
+    colour, relief = np.ones((high, wide, 4), np.float32), np.ones((high, wide, 4), np.float32)
+    for cell in range(CELLS):
+        for v in range(PIXELS):
+            for u in range(PIXELS):
+                x, y = (2 * (u + 0.5) / PIXELS - 1) / RIM_UV, (2 * (v + 0.5) / PIXELS - 1) / RIM_UV
+                r = min(math.hypot(x, y), 1.2)
+                down = r * LOWEST
+                turn = math.atan2(y, x)
+                way = Vector((math.sin(down) * math.cos(turn), math.sin(down) * math.sin(turn), math.cos(down)))
+                bump = bumps(way, cell)
+                grain = noise.noise(way * 22 + Vector((cell, 9, 0)))
+                tone = 0.16 + 0.74 * max(way.z, 0) + 0.32 * bump + 0.16 * grain
+                for row, tones in enumerate(TONES.values()):
+                    at = max(0.0, min(tone, 1.0)) * (len(tones) - 1)
+                    k = min(int(at), len(tones) - 2)
+                    # steps between the tones rather than an even slope: painted, not photographed
+                    t = min(max((at - k - 0.3) / 0.4, 0), 1)
+                    colour[row * PIXELS + v, cell * PIXELS + u, :3] = [
+                        p + (q - p) * t for p, q in zip(tones[k], tones[k + 1])
+                    ]
+                    relief[row * PIXELS + v, cell * PIXELS + u, :3] = 0.5 + 0.35 * bump + 0.08 * grain
+    paths = []
+    for name, pixels in (("hot_spring_stone", colour), ("hot_spring_relief", relief)):
+        image = bpy.data.images.new(name, wide, high)
+        image.pixels = pixels.ravel()
+        image.filepath_raw = os.path.join(kit._TMP, name + ".png")
+        image.file_format = "PNG"
+        image.save()
+        paths.append(image.filepath_raw)
+    normal = kit.derived_normal(paths[1], 14.0)
+    return kit.material("stone", tex=paths[0], normal=normal.filepath_raw, rough=0.95)
+
+
+def flat(way, cell, row):
+    """Where the direction `way` from a stone's middle lies in the paint of its cell."""
+    down = min(math.acos(max(-1, min(way.z, 1))) / LOWEST, 1.15) * RIM_UV / 2
+    turn = math.atan2(way.y, way.x)
+    return (cell + 0.5 + down * math.cos(turn)) / CELLS, (row + 0.5 + down * math.sin(turn)) / len(TONES)
+
+
+def boulder(rng, half, row, fine=3):
+    """A rough, rounded stone, `half` its size each way, its foot on the ground: a ball pressed a
+    little square and flat in places, with the bumps its paint shows."""
+    cell = rng.randrange(CELLS)
+    presses = [(Vector((rng.uniform(-0.3, 0.3), rng.uniform(-0.3, 0.3), 1)).normalized(), rng.uniform(0.74, 0.86))]
+    for k in range(4):
+        a = math.radians(90 * k + rng.uniform(-35, 35))
+        way = Vector((math.cos(a), math.sin(a), rng.uniform(0.2, 1.1))).normalized()
+        presses.append((way, rng.uniform(0.78, 0.94)))
+    bm = bmesh.new()
+    bmesh.ops.create_icosphere(bm, subdivisions=fine, radius=1)
     geom = [*bm.verts, *bm.edges, *bm.faces]
-    cut = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=normal * distance, plane_no=normal, clear_outer=True)
-    edges = [e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
-    if edges:
-        bmesh.ops.contextual_create(bm, geom=edges)
-
-
-def boulder(rng, half, cracks):
-    """A weathered stone, `half` its size each way, its foot on the ground, with chipped corners and
-    worn edges: whole, or broken by one or two slanting `cracks`, each piece a little further in or
-    lower than the next. Faces have the index of their tone in TONES."""
-    planes = cuts(rng)
-    pieces = [[]]
-    if cracks:
-        # one crack down through it, and one that takes the side off the larger piece
-        a = rng.uniform(0, math.tau)
-        lean, off = Vector((math.cos(a), math.sin(a), rng.uniform(-0.35, 0.35))), rng.uniform(0.15, 0.35)
-        pieces = [[(-lean, -off - CRACK)], [(lean, off - CRACK)]]
-    if cracks > 1:
-        a += rng.choice((-1, 1)) * rng.uniform(1.2, 1.9)
-        shelf, high = Vector((math.cos(a), math.sin(a), rng.uniform(0.9, 1.6))), rng.uniform(0.45, 0.62)
-        pieces.append([*pieces[1], (-shelf, -high - CRACK)])
-        pieces[1].append((shelf, high - CRACK))
-    whole = bmesh.new()
-    size = Matrix.Diagonal((*half, 1))
-
-    def add(bm):
-        mesh = bpy.data.meshes.new("piece")
-        bm.to_mesh(mesh)
-        bm.free()
-        whole.from_mesh(mesh)
-        bpy.data.meshes.remove(mesh)
-
-    for own in pieces:
-        bm = bmesh.new()
-        bmesh.ops.create_cube(bm, size=2)
-        for normal, distance in planes:
-            slice_off(bm, normal, distance * rng.uniform(0.95, 1.02))
-        for normal, distance in own:
-            slice_off(bm, normal, distance / Vector(normal).length)
-        slice_off(bm, (0, 0, -1), 0.06)  # the foot, in the ground
-        if len(bm.faces) < 4:
-            bm.free()
-            continue
-        # chips off some of the corners one sees
-        corners = [v.co.copy() for v in bm.verts if v.co.z > 0.1]
-        middle = sum((v.co for v in bm.verts), Vector()) / len(bm.verts)
-        for corner in rng.sample(corners, min(len(corners), 5 - cracks)):
-            way = (corner - middle).normalized() + Vector([rng.uniform(-0.45, 0.45) for _ in range(3)])
-            way.normalize()
-            slice_off(bm, way, max(v.co.dot(way) for v in bm.verts) - rng.uniform(0.08, 0.17))
-        bmesh.ops.transform(bm, matrix=size, verts=bm.verts)
-        bmesh.ops.dissolve_degenerate(bm, dist=0.012, edges=bm.edges)
-        bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
-        bm.normal_update()
-        walls = [Vector([n / h for n, h in zip(normal, half)]).normalized() for normal, _ in own]
-        for face in bm.faces:
-            rise = face.normal.z + rng.uniform(-0.08, 0.08)
-            face.material_index = 0 if rise > 0.80 else 1 if rise > 0.52 else 2
-            if any(face.normal.dot(wall) > 0.999 for wall in walls):
-                face.material_index = 4
-        worn = [e for e in bm.edges if max(f.normal.z for f in e.link_faces) > 0.45 and e.calc_length() > 0.05]
-        bmesh.ops.bevel(
-            bm, geom=worn, offset=0.011, segments=1, affect="EDGES", profile=0.5, material=3, clamp_overlap=True
-        )
-        add(bm)
-    if cracks:  # the bottom of the cracks
-        bm = bmesh.new()
-        bmesh.ops.create_cube(bm, size=1.6)
-        for normal, distance in planes:
-            slice_off(bm, normal, distance * 0.95 - 0.2)
-        slice_off(bm, (0, 0, -1), 0.0)
-        for face in bm.faces:
-            face.material_index = 4
-        bmesh.ops.transform(bm, matrix=size, verts=bm.verts)
-        add(bm)
-    return whole
+    bmesh.ops.bisect_plane(bm, geom=geom, plane_co=(0, 0, math.cos(LOWEST)), plane_no=(0, 0, -1), clear_outer=True)
+    ways = {v: v.co.normalized() for v in bm.verts}
+    uv = bm.loops.layers.uv.new("UVMap")
+    for face in bm.faces:
+        for loop in face.loops:
+            loop[uv].uv = flat(ways[loop.vert], cell, row)
+    low = -math.cos(LOWEST)
+    for v, way in ways.items():
+        at = way / sum(abs(c) ** 2.7 for c in way) ** (1 / 2.7)
+        for normal, distance in presses:
+            over = at.dot(normal) - distance
+            if over > 0:
+                at -= normal * over * 0.95
+        at *= 1 + 0.22 * bumps(way, cell)
+        v.co = Vector((at.x * half[0], at.y * half[1], (at.z + low) / (1 + low) * half[2]))
+    for face in bm.faces:
+        face.smooth = True
+    return bm
 
 
 def hot_spring(out, blend):
     rng = random.Random(4)
-    colours = {f"{course}{i}": colour for course, tones in TONES.items() for i, colour in enumerate(tones)}
-    palette = kit.Palette("hot_spring", {**colours, "core": CORE}, rough=0.9)
+    stone, core = paint_stones(), kit.material("core", base=CORE, rough=0.95)
     rocks = []
 
-    def lay(course, x, y, foot, half, turn, cracks):
-        ob = kit.from_bmesh(course, boulder(rng, half, cracks))
+    def lay(row, x, y, foot, half, turn, fine=3):
+        ob = kit.from_bmesh("rock", boulder(rng, half, row, fine), stone)
         ob.location, ob.rotation_euler.z = (x, y, foot), turn
-        tones = [p.material_index for p in ob.data.polygons]
-        palette.paint(ob, "core")
-        uv = kit.uv_layer(ob.data).data
-        for face, tone in zip(ob.data.polygons, tones):
-            for i in face.loop_indices:
-                uv[i].uv = ((palette.keys.index(f"{course}{tone}") + 0.5) / len(palette.keys), 0.5)
         kit.apply_transforms(ob)
         rocks.append(ob)
 
-    for i, (course, (off, *size)) in enumerate(zip(TONES, STONES)):
-        for x, y, a in ring(off, APART, i * 0.5):
-            half = [v * rng.uniform(0.90, 1.10) for v in size]
-            lay(course, x, y, 0, half, a + math.pi / 2 + rng.uniform(-0.2, 0.2), rng.choice((0, 1, 1, 2, 2)))
-    # small stones wedged between the courses, as drawn
-    for x, y, a in ring(0.20, APART / 2, 0.5):
-        if rng.random() < 0.6:
-            half = (rng.uniform(0.07, 0.11), rng.uniform(0.06, 0.09), rng.uniform(0.10, 0.15))
-            lay("inner", x, y, rng.uniform(0.25, 0.32), half, a + rng.uniform(0, math.tau), 0)
+    for row, (off, *size) in enumerate(STONES):
+        for x, y, a in ring(off, APART, row * 0.5):
+            half = [v * rng.uniform(0.92, 1.08) for v in size]
+            lay(row, x, y, -0.03, half, a + math.pi / 2 + rng.uniform(-0.2, 0.2))
+    # small stones in most of the notches between two stones of the inner course, sunk between them and
+    # the outer one: one, or a second that is smaller still beside it
+    for x, y, a in ring(SMALL, APART, 0.5):
+        if rng.random() < 0.8:
+            size, side = rng.uniform(0.085, 0.125), rng.choice((-1, 1))
+            for scale, along in ((1, 0), (0.62, side * size * 1.75))[: rng.choice((1, 1, 2))]:
+                half = [scale * size * k for k in (rng.uniform(1.15, 1.4), rng.uniform(0.9, 1.05), 1.5)]
+                at = x - along * math.sin(a), y + along * math.cos(a)
+                lay(2, *at, rng.uniform(0.24, 0.28), half, a + math.pi / 2 + rng.uniform(-0.5, 0.5), 2)
     # the core under both courses, from just behind the water's edge
     solid = bmesh.new()
-    inner, outer = ring(-0.05), ring(OUT + 0.08)
+    inner, outer = ring(0.02), ring(OUT + 0.05)
     loops = [
         [solid.verts.new((x, y, z)) for x, y, _ in line]
-        for line, z in ((outer, -0.05), (outer, 0.16), (inner, 0.40), (inner, 0.0))
+        for line, z in ((outer, -0.05), (outer, 0.12), (inner, 0.29), (inner, 0.0))
     ]
     for a, b in zip(loops, loops[1:]):
         for i in range(len(a)):
             j = (i + 1) % len(a)
             solid.faces.new((a[i], a[j], b[j], b[i]))
-    model = kit.join([*rocks, kit.from_bmesh("core", solid, palette["core"])], "hot_spring")
+    model = kit.join([*rocks, kit.from_bmesh("core", solid, core)], "hot_spring")
     kit.apply_transforms(model)
     kit.export([model, pool()], "hot_spring", out, blend)
 
@@ -237,7 +232,7 @@ def pool():
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     half, north, south, _ = RIM
-    insets = (-0.05, 0.12, 0.3, 0.55)
+    insets = (-0.04, 0.12, 0.3, 0.55)
     rows = [[(x, y, d) for x, y, _ in ring(-d)] for d in insets]
 
     def face(points):
