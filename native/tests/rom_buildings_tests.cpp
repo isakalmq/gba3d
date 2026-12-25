@@ -277,6 +277,37 @@ TEST_SUITE("rom") {
         CHECK(doors(objects_on("ROUTE111", true), "rock.brown", 0).size() == 14);
     }
 
+    TEST_CASE("objects: Mauville's buildings and bicycles, the same houses on the routes, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("MAUVILLE_CITY", true);
+        CHECK(doors(objects, "house.mauville", 1) == Doors{{19, 14}});       // HOUSE2
+        CHECK(doors(objects, "house.mauville.iron", 1) == Doors{{32, 14}});  // HOUSE1
+        CHECK(doors(objects, "shop.bikes", 1) == Doors{{35, 5}});            // BIKE_SHOP
+        CHECK(doors(objects, "game_corner", 3) == Doors{{8, 13}});           // GAME_CORNER
+        // the metatiles in map.bin: 0x29e, no door, and 0x298
+        CHECK(doors(objects, "house.mauville.flat", 0) == Doors{{36, 15}});
+        CHECK(doors(objects, "bikes.parked", 0) == Doors{{26, 3}, {30, 3}, {26, 4}, {30, 4}});
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground != ObjectType::Ground::Level));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+        auto south = objects_on("ROUTE110", true);
+        // SEASIDE_CYCLING_ROAD_NORTH_ENTRANCE and _SOUTH_ENTRANCE, each by both its doors
+        CHECK(doors(south, "gate.cycling_road", 1) == Doors{{15, 16}, {16, 88}});
+        CHECK(doors(south, "gate.cycling_road", 4) == Doors{{18, 16}, {19, 88}});
+        CHECK(doors(south, "house.trick", 2) == Doors{{11, 66}});  // TRICK_HOUSE_ENTRANCE
+        // WINSTRATE_FAMILYS_HOUSE
+        CHECK(doors(objects_on("ROUTE111", true), "house.winstrate", 2) == Doors{{13, 113}});
+        // 0x29b, no door
+        CHECK(doors(objects_on("ROUTE118", true), "house.mauville.shut", 0) == Doors{{0, 17}});
+    }
+
     TEST_CASE("objects: Lilycove's buildings, steps and beacon, and no crates left") {
         using Doors = std::set<Pos>;
         auto objects = objects_on("LILYCOVE_CITY", true);

@@ -233,6 +233,36 @@
    "label": "Wide Verdanturf house",
    "model": {"scene": "overworld/verdanturf_house_wide", "at": [2.5, 2.5]}
   },
+  "house.mauville": {
+   "label": "Mauville house", "model": {"scene": "overworld/mauville_house", "at": [2.0, 2.5]}
+  },
+  "house.mauville.shut": {
+   "label": "Mauville house without a door", "model": {"scene": "overworld/mauville_house_shut", "at": [2.0, 2.5]}
+  },
+  "house.mauville.iron": {
+   "label": "Mauville house of iron sheets", "model": {"scene": "overworld/mauville_house_iron", "at": [2.5, 2.5]}
+  },
+  "house.mauville.flat": {
+   "label": "Mauville building with a flat roof", "model": {"scene": "overworld/mauville_block", "at": [2.0, 3.5]}
+  },
+  "house.winstrate": {
+   "label": "The Winstrates' house", "model": {"scene": "overworld/winstrate_house", "at": [2.5, 3.5]}
+  },
+  "house.trick": {
+   "label": "Trick House", "model": {"scene": "overworld/trick_house", "at": [2.5, 4.5]}
+  },
+  "shop.bikes": {
+   "label": "Rydel's Cycles", "model": {"scene": "overworld/mauville_bike_shop", "at": [2.5, 2.5]}
+  },
+  "game_corner": {
+   "label": "Mauville Game Corner", "model": {"scene": "overworld/mauville_game_corner", "at": [3.5, 2.5]}
+  },
+  "gate.cycling_road": {
+   "label": "Gate house of the Cycling Road", "model": {"scene": "overworld/cycling_road_gate", "at": [3.0, 3.5]}
+  },
+  "bikes.parked": {
+   "label": "Two parked bicycles", "model": {"props": ["overworld/parked_bikes"], "at": [1.5, 0.5]}
+  },
   "house.mossdeep": {
    "label": "Mossdeep house", "model": {"scene": "overworld/mossdeep_house", "at": [2.0, 2.5]}
   },

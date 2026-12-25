@@ -485,6 +485,33 @@ def foam_line(points, mat, seed=0, dash=0.4, gap=0.1, width=0.05):
     return from_pydata("foam", verts, faces, mat)
 
 
+def corrugated(x0, x1, ribs, a, b, mat, thick=0.03, name="sheet"):
+    """Corrugated sheet metal from x0 to x1: one thin sheet folded into `ribs` flat ribs with sloping
+    sides. It reaches from `a` to `b`, both (y, z) between the ribs and `b` further back, and is
+    level or a straight slope. Of a rib's width 0.35 is flat on top, as much lies between two, and it
+    is 0.19 high."""
+    wide = (x1 - x0) / ribs
+    foot, top, tall = wide * 0.325, wide * 0.175, wide * 0.19
+    line = [(x0, 0.0)]
+    for i in range(ribs):
+        x = x0 + wide * (i + 0.5)
+        line += [(x - foot, 0.0), (x - top, tall), (x + top, tall), (x + foot, 0.0)]
+    line.append((x1, 0.0))
+    long = math.dist(a, b)
+    up_y, up_z = (a[1] - b[1]) / long, (b[0] - a[0]) / long
+    verts = [(x, y + up_y * (h - d), z + up_z * (h - d)) for d in (0, thick) for y, z in (a, b) for x, h in line]
+    n = len(line)
+    front, back, under, behind = 0, n, 2 * n, 3 * n
+    faces = [(under, front, back, behind), (front + n - 1, under + n - 1, behind + n - 1, back + n - 1)]
+    for i in range(n - 1):
+        k = i + 1
+        faces.append((front + i, front + k, back + k, back + i))
+        faces.append((under + k, under + i, behind + i, behind + k))
+        faces.append((under + i, under + k, front + k, front + i))
+        faces.append((behind + k, behind + i, back + i, back + k))
+    return from_pydata(name, verts, faces, mat)
+
+
 def rounded_rect(w, h, r, segments=6):
     """Counter-clockwise outline of a w x h rectangle with corner radius r, centred on 0."""
     r = min(r, w / 2 - 1e-5, h / 2 - 1e-5)

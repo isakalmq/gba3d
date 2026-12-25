@@ -96,6 +96,11 @@ raft.py       Pacifidlog's rafts of reed, a mesh per set of edges, and the steps
                                                              -> godot/assets/overworld/raft.glb
 floating_logs.py  one of Pacifidlog's floating logs, in the parts the game moves
                                                              -> godot/assets/overworld/floating_logs.glb
+mauville_house.py  Mauville's houses, the cycle shop and the flat-roofed block, and in the same style the Trick
+              House, the Cycling Road's gate houses and the Winstrates' house (all, or --variant NAME)
+                                                             -> godot/assets/overworld/mauville_house.glb, _house_shut, _house_iron, _bike_shop, _block, trick_house.glb, cycling_road_gate.glb, winstrate_house.glb
+mauville_game_corner.py  Mauville's Game Corner            -> godot/assets/overworld/mauville_game_corner.glb
+parked_bikes.py  two of the bicycles outside the cycle shop -> godot/assets/overworld/parked_bikes.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -242,6 +247,11 @@ buildings. Room files can stage an outdoor preview.
 | `pacifidlog_house` | its 3x2 block (0x211-0x21b), the door (0x21a) in the middle of the bottom row; the roof reaches over the row behind | the middle of the width, 1.5 tiles north of the block's south edge, on the raft's deck |
 | `raft` | a tile of raft each (0x210-0x224, 0x248, 0x24b, and the tiles of the Pokémon Center and the sign on it), and `steps` on 0x22a | the tile's centre, at the water's surface |
 | `floating_logs` | two per pair of tiles (0x250-0x262) | the pair's middle, a quarter tile to each side; moved every frame |
+| `mauville_house`, `_shut`, `_iron`, `mauville_bike_shop` | their 4x4 and 5x4 blocks (0x26f-0x2ad), `_shut` on Route 118; the door (0x2ac) in the second column of the bottom row | the middle of the width, 1.5 tiles north of the block's south edge |
+| `trick_house` | its 5x6 block on Route 110, the door in the middle | the same |
+| `mauville_block`, `cycling_road_gate`, `winstrate_house` | their 4x5, 6x5 and 5x5 blocks (0x27e-0x2b7), in Mauville, twice on Route 110 and on Route 111; the doors are 0x289 | the same |
+| `mauville_game_corner` | its 7x4 block (0x2d1-0x2ec), the way in (0x2d3) in the middle of the bottom row; the arch reaches half a tile onto the row before it | the same |
+| `parked_bikes` | two per run of three tiles (0x298-0x29a) | the middle of the three tiles |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -324,6 +334,12 @@ another, so only the chimney carries the UVs its cement texture needs.
 | lilycove_store, _contest_hall, _motel, _harbor | 3,700–5,692 | 3–4 | a palette of plain colours; the harbor's roof has a metal of its own |
 | beacon | 1,112 | 1 | a palette of plain colours |
 | pacifidlog_house | 10,060 with its door | 2 | a palette of plain colours |
+| mauville_house, _shut, _bike_shop | 1,872–2,652 | 3–4 | a palette of plain colours |
+| mauville_house_iron | 3,972 | 4 | a palette of plain colours |
+| trick_house | 5,268 | 4 | a palette of plain colours |
+| mauville_block, winstrate_house, cycling_road_gate | 2,536–3,998 | 2–3 | a palette of plain colours |
+| mauville_game_corner | 6,538 | 5 | a palette of plain colours |
+| parked_bikes | 4,624 | 1 | a palette of plain colours |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 1 | a palette of plain colours |
 | floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
@@ -512,6 +528,25 @@ Everything floats: five huts and the Pokémon Center on rafts, joined by logs. W
   game, but as bodies that sink, tilt and bob.
 
 People, houses and signs stand at the raft's `DECK`, which is the `raft` type's `stand_height`.
+
+## Mauville City
+
+Read by where the drawing's shadows fall, like Slateport. Routes 110, 111 and 118 use the same parts, so
+`mauville_house.py` builds their houses too, one row of `HOUSES` each. What the drawings show:
+
+- **Violet roof.** Two flat sides of corrugated sheet metal (`kit.corrugated`, as on Lilycove's harbor): the
+  pale far side and the dark strip along the eaves are only light. The Trick House has a second, smaller
+  storey with the same roof.
+- **Brick walls.** Round posts stand in front, and the corners are smooth piers. The bricks' joints are paint.
+- **Iron walls.** Upright ribs, pinched in at even heights.
+- **Flat roof.** A parapet, every other block of it a little higher, round a floor that lies lower.
+- **Game Corner.** A level roof with skylights and with indents cut into its back edge, whose two ends
+  slope down as the frame's corners do. Two
+  frames of square light bulbs that stand out, the arch half a tile before the other. The
+  dark squares on the glass are what stands inside, painted on it. The sign lies flat on the
+  level top of the arch.
+
+No drawing shows a building's back: the roofs are the same there, and the walls have no windows.
 
 ## The ledge kit
 
