@@ -1,14 +1,14 @@
-"""Lilycove's harbor: the ferry terminal, white boards under a corrugated orange roof.
+"""Lilycove's harbor: the ferry terminal, white boards under a flat roof of orange corrugated metal.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/lilycove_harbor.py \
         [-- OUTDIR] [--blend FILE]                       # -> godot/assets/overworld/lilycove_harbor.glb
 
 Read off the Lilycove tileset (0x348-0x35e, seven tiles by six), whose sun stands in the north west. The
-roof is one orange: across it, each half tile goes from pale through orange to red, so it is a sheet
-in round waves, and its front turns red where it bends down to the eaves, along a wavy line. The windows have a
-pale edge on their right and lower side, so they are sunk in, like the way in. The entrance, its life
-ring and the wall's foot stand out; the red stripe over the way in and the blue waves along the wall
-have no shadow, so they are painted on. The game never opens a door here.
+roof is one orange: across it, each half tile goes from pale through orange to red, so it is sheet metal in
+round waves. It is flat: the wavy line along its front is the sheets' edge, over the upright red board that
+carries them. The windows have a pale edge on their right and lower side, so they are sunk in, like the way
+in. The entrance, its life ring and the wall's foot stand out; the red stripe over the way in and the blue
+waves along the wall have no shadow, so they are painted on. The game never opens a door here.
 
 Units are tiles and the front faces -Y. The origin is the middle of the footprint's width, 1.5 tiles
 north of its south edge.
@@ -25,7 +25,6 @@ from slateport_harbor import life_ring  # noqa: E402
 
 NAME = "lilycove_harbor"
 COLOURS = {
-    "roof": "#f29a6c",
     "eave": "#cd4152",
     "slate": "#5c6080",
     "wall": "#c3d1ea",
@@ -39,13 +38,15 @@ COLOURS = {
     "red": "#e2685e",
     "white": "#f4f6fa",
     "navy": "#414a6a",
+    "screw": "#c9774f",
 }
 END, FRONT, BACK = 3.36, -1.3, 2.4  # the walls' faces
 EAVE = 2.95
-MIDDLE = 0.55  # the ridge's y
-SLOPE = [(2.02, 2.95), (1.66, 3.55), (1.54, 3.68), (1.38, 3.76), (0.7, 3.84), (0, 3.87)]  # from the ridge, and height
-WAVE = (0.5, 0.085)  # how far apart the roof's waves are, and half their height
-HALF = 3.47  # half the roof's length
+MIDDLE, DEPTH = 0.55, 2.02  # the roof's middle, and how far it reaches to the front and the back of it
+SHEET = 3.34  # the height of the roof's sheets, halfway up their waves
+WAVE = (0.5, 0.085)  # how far apart their waves are, and half their height
+THICK, LAP = 0.03, 0.3  # how thick a sheet is, and how far the front one lies over the back one
+HALF = 3.5  # half the roof's length
 PORTAL = (0.98, 2.1)  # half its width, and its height
 DOORWAY = (0.55, 1.62)
 BASE = 0.55
@@ -55,44 +56,37 @@ PAINT = 0.008
 
 
 def roof(p):
-    """A corrugated sheet over the ridge from eave to eave, the same at the front and the back."""
-    line = [(MIDDLE - y, z) for y, z in SLOPE] + [(MIDDLE + y, z) for y, z in SLOPE[-2::-1]]
+    """A level roof: corrugated sheets laid from front to back over a red board all the way round."""
+    y0, y1 = MIDDLE - DEPTH, MIDDLE + DEPTH
+    p.box("eave", (-HALF - 0.02, y0 + 0.08, EAVE - 0.25), (HALF + 0.02, y1 - 0.08, EAVE - 0.16), 0.02)
+    p.box("slate", (-HALF + 0.05, y0 + 0.13, EAVE - 0.17), (HALF - 0.05, y1 - 0.13, EAVE - 0.04), 0.01)
+    p.box("eave", (-HALF + 0.02, y0 + 0.08, EAVE - 0.05), (HALF - 0.02, y1 - 0.08, SHEET - WAVE[1]), 0.015)
+    sheet(p, MIDDLE - LAP / 2, y1, SHEET)
+    sheet(p, y0, MIDDLE + LAP / 2, SHEET + THICK)  # the front one lies over the back one's edge
     pitch, tall = WAVE
-    steps = 8
-    count = round(2 * HALF / pitch * steps)
+    for i in range(round(2 * HALF / pitch)):
+        x = -HALF + pitch * (i + 0.5)
+        for y, z in ((y0 + 0.22, SHEET + THICK), (MIDDLE, SHEET + THICK), (y1 - 0.22, SHEET)):
+            p.add(kit.cylinder("screw", 0.035, 0.03, (x, y, z + tall + 0.01), p.mat("screw"), 6))
+
+
+def sheet(p, y0, y1, z):
+    """One thin sheet in round waves from `y0` to `y1`, its middle at `z`, a wave's crest between two troughs."""
+    pitch, tall = WAVE
+    count = round(2 * HALF / pitch) * 12
     xs = [-HALF + 2 * HALF * i / count for i in range(count + 1)]
-    normals = []
-    for i in range(len(line)):
-        (y0, z0), (y1, z1) = line[max(i - 1, 0)], line[min(i + 1, len(line) - 1)]
-        n = math.hypot(y1 - y0, z1 - z0)
-        normals.append((-(z1 - z0) / n, (y1 - y0) / n))
-    verts = []
-    for sheet in (0, -0.16):  # the sheet, and its flat underside
-        for (y, z), (ny, nz) in zip(line, normals):
-            for x in xs:
-                off = sheet if sheet else tall * math.cos(2 * math.pi * x / pitch)
-                verts.append((x, y + ny * off, z + nz * off))
-    w, rows = len(xs), len(line)
-    faces = []
-    for r in range(rows - 1):
-        for i in range(w - 1):
-            a = r * w + i
-            faces.append((a, a + 1, a + w + 1, a + w))
-    under = rows * w
-    faces += [(under + b, under + a, a, b) for a, b in zip(range(w - 1), range(1, w))]
-    last = (rows - 1) * w
-    faces += [(under + last + a, under + last + b, last + b, last + a) for a, b in zip(range(w - 1), range(1, w))]
-    for r in range(rows - 1):
-        a, b = r * w, (r + 1) * w
-        faces += [(a, b, under + b, under + a), (b + w - 1, a + w - 1, under + a + w - 1, under + b + w - 1)]
-        faces.append((under + a, under + b, under + b + w - 1, under + a + w - 1))
-    p.add(kit.from_pydata("sheet", verts, faces, p.mat("roof")), 50)
-    # the gable ends, and the board under the eaves
-    gable = [(y * 0.96 + MIDDLE * 0.04, z - 0.14) for y, z in line]
-    p.side("wall", [(gable[0][0], EAVE - 0.16), (gable[-1][0], EAVE - 0.16), *gable[::-1]], -END, END)
-    y0, y1 = line[0][0], line[-1][0]
-    p.box("slate", (-HALF + 0.03, y0 + 0.05, EAVE - 0.17), (HALF - 0.03, y1 - 0.05, EAVE - 0.05), 0.015)
-    p.box("eave", (-HALF - 0.02, y0 + 0.02, EAVE - 0.25), (HALF + 0.02, y1 - 0.02, EAVE - 0.16), 0.02)
+    line = [(x, z - tall * math.cos(2 * math.pi * (x + HALF) / pitch)) for x in xs]
+    verts = [(x, y, h - d) for d in (0, THICK) for y in (y0, y1) for x, h in line]
+    n = len(line)
+    front, back, under, behind = 0, n, 2 * n, 3 * n
+    faces = [(under, front, back, behind), (front + n - 1, under + n - 1, behind + n - 1, back + n - 1)]
+    for a in range(n - 1):
+        c = a + 1
+        faces.append((front + a, front + c, back + c, back + a))
+        faces.append((under + c, under + a, behind + a, behind + c))
+        faces.append((under + a, under + c, front + c, front + a))
+        faces.append((behind + c, behind + a, back + a, back + c))
+    p.add(kit.from_pydata("sheet", verts, faces, p.mat("metal")), 40)
 
 
 def walls(p):
@@ -158,6 +152,7 @@ if __name__ == "__main__":
         kit.Palette(NAME, COLOURS, rough=0.65),
         glass=kit.material("glass", base="#6fb6ee", rough=0.2),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
+        metal=kit.material("metal", base="#f29a6c", rough=0.28, metal=0.6),
     )
     walls(p)
     entrance(p)
