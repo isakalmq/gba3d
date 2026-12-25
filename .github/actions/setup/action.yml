@@ -1,11 +1,15 @@
 # Installs the build tools with tools/setup_cloud.sh --ci (the same script cloud sessions use),
-# keeping Godot, its export templates and Emscripten in the Actions cache between runs.
+# keeping Godot, its export templates, Emscripten and compiled objects (ccache) in the Actions
+# cache between runs.
 name: Set up gba3d tools
 description: apt packages, Godot 4.7.2 with web and Linux templates, and optionally Emscripten
 inputs:
   emsdk:
     description: Also install Emscripten (for the web build)
     default: "false"
+  ccache:
+    description: The name of this job's compiler cache; none without one
+    default: ""
 runs:
   using: composite
   steps:
@@ -38,3 +42,23 @@ runs:
       run: |
         sudo env HOME="$HOME" tools/setup_cloud.sh --ci ${{ inputs.emsdk == 'true' && ' ' || '--no-emsdk' }}
         sudo chown -R "$USER" /opt/godot /opt/emsdk "$HOME/.local/share/godot"
+
+    # What this job compiled before, by content: a checkout gives every file a new time, so a
+    # restored CMake build folder would compile everything again, but ccache doesn't look at
+    # times. The Makefile turns it on. Each run saves its own; the newest one is restored, a PR's
+    # own first and then main's.
+    - name: Cache compiled objects
+      if: inputs.ccache != ''
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ccache
+        key: ccache-${{ inputs.ccache }}-${{ github.sha }}
+        restore-keys: ccache-${{ inputs.ccache }}-
+
+    - name: Set up ccache
+      if: inputs.ccache != ''
+      shell: bash
+      run: |
+        echo "CCACHE_DIR=$HOME/.cache/ccache" >>"$GITHUB_ENV"
+        echo "CCACHE_MAXSIZE=200M" >>"$GITHUB_ENV"
+        CCACHE_DIR="$HOME/.cache/ccache" ccache --zero-stats

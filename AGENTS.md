@@ -42,6 +42,10 @@ make check-fast                # lint + the bridge tests that need no ROM (about
 make check                     # lint + every test and the Python tools' tests (needs make rom)
 ```
 
+ccache, when installed (`tools/setup_cloud.sh` does), makes a rebuild of unchanged sources take
+seconds, also after a clean or in another worktree. The tests run in parallel processes
+(`tools/run_tests.py`), so a test must not depend on another or write to a fixed path.
+
 CI runs all of these, and builds with `CMAKE_FLAGS=-DGBA3D_WERROR=ON`: a warning in our own C++
 fails the build. New CMake targets call `gba3d_warnings(target)` (`native/CMakeLists.txt`).
 

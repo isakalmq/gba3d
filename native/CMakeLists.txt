@@ -48,8 +48,9 @@ set_target_properties(bridge PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF POSIT
                                         CXX_VISIBILITY_PRESET hidden C_VISIBILITY_PRESET hidden)
 gba3d_warnings(bridge)
 if(GBA3D_SANITIZE)
-    # PUBLIC, so whatever links the bridge (the tests) is built and linked the same way
-    target_compile_options(bridge PUBLIC -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined)
+    # PUBLIC, so whatever links the bridge (the tests) is built and linked the same way. -O1 and
+    # line numbers only: it builds in half the time of -O2 -g, and the tests run about as fast.
+    target_compile_options(bridge PUBLIC -O1 -g1 -fsanitize=address,undefined -fno-omit-frame-pointer -fno-sanitize-recover=undefined)
     target_link_options(bridge PUBLIC -fsanitize=address,undefined)
 endif()
 

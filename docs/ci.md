@@ -10,11 +10,18 @@ builds.
 |---|---|---|
 | `lint` | PRs, main, tags | `tools/lint.sh` (as `make lint`): the AGENTS.md rules (`tools/check_rules.py`), ruff and ruff format, and clang-format and clang-tidy on the C++ and bridge files the PR or push changed. No ROM or build: it reports in about a minute |
 | `models` | PRs and pushes that change `tools/blender/` or `godot/assets/` | `tools/check_blender_exports.py`: re-exports the overworld, Littleroot and interior models with headless Blender and fails when a committed `.glb` isn't what its script makes now (compared as triangles, materials and nodes, since Blender versions write different bytes) |
-| `test` | PRs, main, tags | `make rom`, `make check-data` (the generated game data must match its generators), `make tools-test` (the Python tools' tests), `make test` (every suite), `make client-test`, `make test-sanitize` (the bridge tests under ASan and UBSan), all with warnings as errors (`CMAKE_FLAGS=-DGBA3D_WERROR=ON`), `make desktop`, a smoke run (the exported game boots the `RunningShoes` savestate in the 3D view under Xvfb for 300 frames and must exit cleanly with a picture on screen), the ROM check, and `gba3d-linux-x86_64.tar.gz` as an artifact (7 days) |
+| `test` | PRs, main, tags | `make rom`, `make test` (every suite) and `make client-test` |
+| `data` | PRs, main, tags | `make rom`, `make check-data` (the generated game data must match its generators) and `make tools-test` (the Python tools' tests) |
+| `sanitize` | PRs, main, tags | `make rom` and `make test-sanitize` (the bridge tests under ASan and UBSan) |
+| `desktop` | PRs, main, tags | `make rom`, `make desktop`, a smoke run (the exported game boots the `RunningShoes` savestate in the 3D view under Xvfb for 300 frames and must exit cleanly with a picture on screen), the ROM check, and `gba3d-linux-x86_64.tar.gz` as an artifact (7 days) |
 | `web` | PRs, main, tags | `make godot`, `make web`, the ROM check, and the export as an artifact: `gba3d-web` (kept 90 days) or, on a PR, `gba3d-web-preview` (30 days, exported with the "Web preview" preset) |
-| `renders` | PRs that change `client/`, `native/`, `host/` or `godot/` | renders 11 outdoor maps in the 3D view with the PR's base and with the PR (`tools/render_diff.py`, Godot with `--fixed-fps` so the pictures repeat exactly), compares them, uploads `gba3d-renders` (30 days) and comments the changed maps on the PR, linking the side-by-side pictures at `pr-N/renders/`. For information only: it never fails a PR for a changed picture |
+| `renders` | PRs that change `client/`, `native/`, `host/` or `godot/` | renders a set of outdoor maps in the 3D view with the PR's base and with the PR, both at once (`tools/render_diff.py`, Godot with `--fixed-fps` so the pictures repeat exactly), compares them, uploads `gba3d-renders` (30 days) and comments the changed maps on the PR, linking the side-by-side pictures at `pr-N/renders/`. For information only: it never fails a PR for a changed picture |
 | `pages` | main once it passes; a PR once its web build is done, and when it closes | puts the whole site together and deploys it (below), then comments the preview's link on the PR |
 | `release` | `v*` tags | checks both builds for the ROM again and publishes them as a GitHub Release: `gba3d-linux-x86_64.tar.gz` and `gba3d-web.zip` |
+
+Those four and `web` run side by side, so a run takes as long as its slowest job. The first four
+build with warnings as errors (`CMAKE_FLAGS=-DGBA3D_WERROR=ON`), and each builds the ROM for
+itself (below).
 
 To release, tag main and push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
 
@@ -52,17 +59,17 @@ Windows and macOS builds are not set up yet. Both need a `gba3d.gdextension` ent
 runner of their own; macOS also needs signing to open without Gatekeeper warnings.
 
 Tools come from `tools/setup_cloud.sh --ci` (the same script cloud sessions use, without
-Blender) through `.github/actions/setup`, with Godot, its templates and Emscripten kept in the
+Blender, ffmpeg and the linters) through `.github/actions/setup`, with Godot, its templates and Emscripten kept in the
 Actions cache.
 
 ## The ROM
 
-The tests need Emerald, so `test` builds it from the pinned pret decomp (`tools/build_rom.sh`
+The tests and renders need Emerald, so each job that uses it builds it (`.github/actions/rom`) from the pinned pret decomp (`tools/build_rom.sh`
 checks its SHA-1). It must never be published:
 
 - Only agbcc, the decomp's compiler, is cached. The decomp and the ROM are rebuilt every run,
   so the cache never holds a copy of the ROM. (The test savestates in `build/rom-states` are
-  cached; they hold the game's RAM and its 16-byte cartridge header, not the ROM.)
+  cached, by `test`; they hold the game's RAM and its 16-byte cartridge header, not the ROM.)
 - Nothing under `build/` is uploaded except the web and desktop exports, and `tools/check_no_rom.py` fails
   the job if anything uploaded is a known ROM or holds a GBA cartridge header of a supported
   game (also inside zips). Run it on any new upload or release archive.
@@ -78,7 +85,12 @@ checks its SHA-1). It must never be published:
 | agbcc | `tools/build_rom.sh` | the decomp's compiler builds on one core |
 | Blender (`models` only) | Blender version | |
 | `build/rom-states` | `native/tests/rom.*`, `tools/build_rom.sh` | the real-ROM tests' starting states; the first run without them plays a new game |
-| `build/native`, `build/desktop-client`, `build/client`, `build/web-client` | CMake files and the godot-cpp build profile, then the commit | godot-cpp and mGBA aren't rebuilt; our own sources are |
+| ccache, one for each job that compiles | the job's name, then the commit | compiled objects of godot-cpp, mGBA and our own sources, found by content |
+
+The CMake build folders are not cached: a checkout gives every source file a new time, so ninja
+would build everything again, godot-cpp included. ccache compares contents instead. The Makefile
+uses it wherever it is installed, so it speeds up local builds too: a clean build, a branch
+switch or a worktree reuses what was compiled before.
 
 The asset import is not cached: it also extracts the models' textures next to them (ignored by
 git), and a restored `godot/.godot` makes Godot skip that, so the export would ship without
