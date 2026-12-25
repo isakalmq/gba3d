@@ -15,9 +15,11 @@
 
 #include <cstdint>
 #include <map>
+#include <optional>
 #include <utility>
 #include <vector>
 
+#include "floats.hpp"
 #include "snapshot.hpp"
 
 namespace gba3d {
@@ -71,15 +73,28 @@ public:
     /// (closed) to 1.
     float door_open(int x, int y, double frame) const;
 
+    /// What floats on this map and gives under people (floats.hpp). The bodies are the grid's:
+    /// place them again whenever it changes.
+    void place_floats(const std::vector<FloatingBody>& bodies) { floats_.place(bodies, footing(frame_)); }
+    /// How a log lies at frame, and how high people stand on tile (x, y) of one (Floats).
+    std::optional<FloatPose> float_pose(int x, int y, size_t log, double frame) const {
+        return floats_.pose(x, y, log, ahead(frame));
+    }
+    std::optional<float> float_top(int x, int y, double frame) const { return floats_.top(x, y, ahead(frame)); }
+
     void reset(const emerald::Snapshot& s);
     void update(const emerald::Snapshot& s);
 
 private:
     void sync(const emerald::Snapshot& s, bool snap);
+    /// Where the player's weight is.
+    std::optional<std::pair<float, float>> footing(double frame) const;
+    float ahead(double frame) const;
 
     std::map<int, Track> tracks_;
     std::vector<emerald::Door> doors_;   // as of frame_
     const Track* player_ = nullptr;
+    Floats floats_;
     std::pair<int, int> map_{-1, -1};
     bool stale_ = true;   // the tracks are from before a gap with no map loaded: snap on its return
     uint32_t frame_ = 0;

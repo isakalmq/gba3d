@@ -329,6 +329,10 @@ TEST_SUITE("data") {
                               "motel",
                               "harbor.lilycove",
                               "beacon",
+                              "raft",
+                              "raft.steps",
+                              "logs",
+                              "house.pacifidlog",
                               "house.slateport",
                               "house.slateport.wide",
                               "house.seashore",
@@ -413,6 +417,34 @@ TEST_SUITE("data") {
                                  R"("types": ["flowers"], "frames": 8, "steps": [])"})
             CHECK_THROWS(ObjectMap::parse(object_types_json,
                                           R"({"patterns": [], "sways": [{)" + std::string(sway) + "}]}", 512));
+    }
+
+    TEST_CASE("what floats says how it gives, and stands in water") {
+        const ObjectType& logs = *Game::find("BPEE")->objects.type("logs");
+        REQUIRE(logs.buoyancy);
+        CHECK(logs.buoyancy->logs.size() == 2); // side by side, as drawn
+        CHECK(logs.ground == ObjectType::Ground::Water);
+        auto parse = [](const std::string& ground, const std::string& buoyancy) {
+            return ObjectMap::parse(R"({"types": {"logs": {"ground": ")" + ground +
+                                        R"(", "model": {"props": ["log"]}, "buoyancy": )" + buoyancy + "}}}",
+                                    R"({"patterns": []})", 512);
+        };
+        CHECK(parse("water", R"({"logs": [0], "girth": 0.1, "sink": 0.1})").type("logs")->buoyancy);
+        CHECK_THROWS(parse("level", R"({"logs": [0], "girth": 0.1, "sink": 0.1})"));
+        CHECK_THROWS(parse("water", R"({"logs": [], "girth": 0.1, "sink": 0.1})"));
+        CHECK_THROWS(parse("water", R"({"logs": [0], "girth": 0.1, "sink": 0.1, "damping": 2})"));
+    }
+
+    TEST_CASE("a pattern can leave what its metatiles are part of to another") {
+        // a raft drawn under the General tileset's shop, in one town, listed before the shop itself
+        const ObjectMap objects = ObjectMap::parse(R"({"types": {"raft": {}, "shop": {}}})",
+                                                   R"({"patterns": [
+                {"type": "raft", "primary": "gTileset_General", "secondary": "gTileset_Pacifidlog",
+                 "part": false, "rows": ["050 051"]},
+                {"type": "shop", "primary": "gTileset_General", "rows": ["050 051"]}]})",
+                                                   512);
+        MapGrid g = metatile_grid({"001 050"});
+        CHECK(*objects.part(g, gen3::MapOffset + 1, gen3::MapOffset) == "shop");
     }
 
     TEST_CASE("objects are found by their whole block of metatiles; a part alone is a fragment") {

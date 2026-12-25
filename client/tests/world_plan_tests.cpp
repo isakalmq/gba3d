@@ -637,6 +637,74 @@ TEST_CASE("a dock is water under a deck of planks, people stand on it and the se
     for (int x = 1; x <= 3; x++) CHECK(p.stand_heights.at({x, 2}) == stand);
 }
 
+TEST_CASE("Pacifidlog's rafts float on the sea, with a house on them and logs between them") {
+    const Data& d = bpee().data;
+    auto g = grid_of(9, 9, d.behavior("MB_OCEAN_WATER"));
+    for (const auto& [addr, name] : d.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_Pacifidlog") g.secondary_tileset = addr;
+    }
+    for (auto& b : g.blocks) b = static_cast<uint16_t>(0x170 | 1 << gen3::GridElevationShift);
+    // PacifidlogTown/map.bin, x 1 to 5 of y 21 to 25: a raft with its house, the steps and a log
+    const int raft[6][5] = {{0x210, 0x211, 0x212, 0x213, 0x214}, {0x218, 0x219, 0x21a, 0x21b, 0x21c},
+                            {0x220, 0x221, 0x221, 0x221, 0x224}, {0x228, 0x229, 0x22a, 0x229, 0x22c},
+                            {0x170, 0x170, 0x25a, 0x170, 0x170}, {0x170, 0x170, 0x262, 0x170, 0x170}};
+    for (int y = 0; y < 6; y++)
+        for (int x = 0; x < 5; x++) {
+            const auto at = static_cast<size_t>(y + 1 + g.offset) * g.width + x + 1 + g.offset;
+            const bool house = y < 2 && x > 0 && x < 4, water = y >= 3 && x != 2;
+            g.blocks[at] = static_cast<uint16_t>(raft[y][x] | (water ? 1 : 3) << gen3::GridElevationShift |
+                                                 (house ? 1 << gen3::GridCollisionShift : 0));
+            if (!water) g.behaviors[at] = static_cast<uint8_t>(d.behavior("MB_NORMAL"));
+        }
+    WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    CHECK(count(p, "water") == g.blocks.size());
+    CHECK(count(p, "blocked") + count(p, "identified") + count(p, "door") == 0);
+    const float stand = bpee().objects.type("raft")->stand_height;
+    // a piece per tile, by the edges where the raft stops, never turned; also under the house
+    for (const char* mesh : {"reeds_nw", "reeds_ne", "reeds_w", "reeds_e", "reeds_sw", "reeds_es"}) {
+        CAPTURE(mesh);
+        const auto* b = p.batch(std::string("overworld/raft#") + mesh);
+        REQUIRE(b);
+        CHECK(b->xf.size() == 1);
+        CHECK(b->xf[0].basis[0][0] == doctest::Approx(1));
+    }
+    CHECK(count(p, "overworld/raft#reeds_n") == 3);
+    CHECK(count(p, "overworld/raft#reeds") == 3);
+    CHECK(count(p, "overworld/raft#reeds_s") == 3);
+    // people stand on it, and the house stands as high as they do
+    CHECK(stand > 0);
+    CHECK(p.stand_heights.at({3, 3}) == stand);
+    REQUIRE(p.scenes.size() == 1);
+    CHECK(p.scenes[0].name == "overworld/pacifidlog_house");
+    CHECK(p.scenes[0].xf.origin[1] == doctest::Approx(p.ground.at(g, 3, 2) + stand));
+    // the steps lie between the raft and the logs
+    const float steps = p.stand_heights.at({3, 4});
+    CHECK(steps < stand);
+    CHECK(steps > p.stand_heights.at({3, 5}));
+    CHECK(p.stand_heights.at({3, 5}) == p.stand_heights.at({3, 6}));
+    // the logs, which the game had sunk (0x25a, 0x262), are one thing that floats, for the view to move
+    REQUIRE(p.floats.size() == 1);
+    const auto& f = p.floats[0];
+    CHECK(f.model == "overworld/floating_logs");
+    CHECK(std::tuple(f.body.x, f.body.y, f.body.width, f.body.height) == std::tuple(3, 5, 1, 2));
+    // lying still, a log's top is at its rest height in the middle of its two tiles
+    const auto still = gba3d::float_parts(f, 0, {f.body.rest, 0});
+    CHECK(still.log.origin[0] == doctest::Approx(3.5f + f.body.buoyancy.logs[0]));
+    CHECK(still.log.origin[1] == doctest::Approx(f.surface + f.body.rest));
+    CHECK(still.log.origin[2] == doctest::Approx(6));
+    CHECK(still.foam.origin[1] == doctest::Approx(f.surface));
+    CHECK(still.foam.basis[0][0] == doctest::Approx(1));
+    CHECK(still.deep.origin[1] < f.surface - 0.03f); // out of sight
+    // sunk, its foam is drawn in and the dark streak is at the surface
+    const auto sunk = gba3d::float_parts(f, 0, {-0.06f, 0});
+    CHECK(sunk.foam.basis[0][0] < 0.5f);
+    CHECK(sunk.deep.origin[1] == doctest::Approx(f.surface));
+    // tilted, its south end is the higher one
+    const auto tilted = gba3d::float_parts(f, 0, {0, 0.1f});
+    CHECK(tilted.log.basis[1][2] == doctest::Approx(0.1f).epsilon(0.02));
+}
+
 TEST_CASE("Route 104's dock starts on the cliff, which runs on under its planks") {
     const auto* map = bpee().heights.map("ROUTE104");
     REQUIRE(map);

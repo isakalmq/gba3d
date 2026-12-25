@@ -94,6 +94,8 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
     if (!state.empty() && std::filesystem::exists(state, ec))
         if (auto err = load_state(state); !err.empty()) return close(err);
     presentation_.reset(snapshot());
+    floats_version_ = -1;
+    place_floats();
     windows = WindowStyles::load(game_->code);
     looks = CharacterLooks::load(game_->code);
     audio.start(this, gh_);
@@ -106,6 +108,13 @@ std::string GameSession::load_state(const std::string& path) {
         return "could not load state " + path;
     audio.clear();
     return host_->reset("state_loaded");
+}
+
+void GameSession::place_floats() {
+    const emerald::MapGrid* map = grid();
+    if (!map || !snapshot().map_loaded || grid_version() == floats_version_) return;
+    floats_version_ = grid_version();
+    presentation_.place_floats(floating_bodies(*map, *game_, snapshot().map_name));
 }
 
 double GameSession::render_frame() const {
@@ -139,6 +148,7 @@ void GameSession::_physics_process(double) {
         }
         stepped_ = true;
         presentation_.update(*r.snapshot);
+        place_floats();
         // only the HUD shows them, so only describe them while it's shown
         if (debug_overlays)
             for (const auto& e : r.events)
@@ -203,6 +213,8 @@ void GameSession::_unhandled_input(const Ref<InputEvent>& event) {
             return;
         }
         presentation_.reset(snapshot());
+        floats_version_ = -1;
+        place_floats();
         add_event("loaded state " + name);
     } else return;
     get_viewport()->set_input_as_handled();

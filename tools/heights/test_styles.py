@@ -93,6 +93,15 @@ class ObjectTableTests(unittest.TestCase):
         with self.assertRaises(ValueError):  # a secondary id with no secondary tileset named
             OB.ObjectTable(_write({"patterns": [{"type": "sign", "primary": "gTileset_A", "rows": ["210"]}]}))
 
+    def test_what_lies_under_an_object_leaves_its_metatiles_to_it(self):
+        import objects as OB
+
+        raft = {"type": "raft", "primary": "gTileset_A", "rows": ["010"]}
+        sign = {"type": "sign", "primary": "gTileset_A", "rows": ["010"]}
+        self.assertEqual(OB.ObjectTable(_write({"patterns": [raft, sign]})).of_metatile("gTileset_A", 0x10), "raft")
+        t = OB.ObjectTable(_write({"patterns": [{**raft, "part": False}, sign]}))
+        self.assertEqual(t.of_metatile("gTileset_A", 0x10), "sign")
+
     def test_shipped_table_loads(self):
         import objects as OB
 

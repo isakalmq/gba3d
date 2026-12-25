@@ -60,6 +60,18 @@ struct ObjectModel {
     std::pair<int, int> ground(int width, int height) const;
 };
 
+/// How a thing afloat gives under people (ObjectType::buoyancy): one or more logs side by side,
+/// each a body of its own that weight pushes down and that bobs back up.
+struct Buoyancy {
+    std::vector<float> logs;   // how far each log lies from the middle, across, in tiles
+    float girth = 0;           // a log's radius, in tiles
+    float sink = 0;            // how far someone on it pushes it down, in tiles
+    float tilt = 0;            // how steeply they tilt it standing at its end: tiles down for each tile along
+    float bob = 1;             // how many times a second it bobs
+    float damping = 0.4f;      // how soon that dies down: 0 never, 1 without bobbing at all
+    bool operator==(const Buoyancy&) const = default;
+};
+
 /// How the game's own frames sway a plant in the wind: the same few steps over and over. A gust
 /// passes over a field where neighbours are drawn with metatiles that run a step apart.
 struct Sway {
@@ -98,6 +110,7 @@ struct ObjectType {
     bool objects_under = false;
     std::optional<ObjectModel> model;   // none yet: a crate
     std::optional<Sway> sway;           // none: it stands still
+    std::optional<Buoyancy> buoyancy;   // none: it doesn't give under people
     /// Nothing stands there to draw, model or crate: only its ground matters (water the game
     /// walls off as plain ground).
     bool drawn = true;

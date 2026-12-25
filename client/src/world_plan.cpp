@@ -179,6 +179,34 @@ Xform Xform::place(float x, float y, float z, float yaw, float scale) {
     return t;
 }
 
+FloatParts float_parts(const WorldPlan::Float& f, size_t log, FloatPose pose) {
+    const FloatingBody& b = f.body;
+    const float r = b.buoyancy.girth, across = b.buoyancy.logs[log];
+    const bool east = b.lies_east();
+    // the model lies north to south; one lying east to west has its south end in the east
+    auto lying = [&](float height, float slope, float wide) {
+        Xform t = Xform::translate(static_cast<float>(b.x) + static_cast<float>(b.width) / 2 + (east ? 0 : across),
+                                   f.surface + height,
+                                   static_cast<float>(b.y) + static_cast<float>(b.height) / 2 + (east ? across : 0));
+        const float n = std::sqrt(1 + slope * slope);
+        const float side[3] = {east ? 0.f : 1.f, 0, east ? -1.f : 0.f};
+        const float along[3] = {east ? 1 / n : 0, slope / n, east ? 0 : 1 / n};
+        const float up[3] = {east ? -slope / n : 0, 1 / n, east ? 0 : -slope / n};
+        for (int i = 0; i < 3; i++) t.basis[i][0] = side[i] * wide, t.basis[i][1] = up[i], t.basis[i][2] = along[i];
+        return t;
+    };
+    // the foam keeps to the log's sides: how wide the log is at the water's surface
+    auto width_at = [&](float top) { return std::sqrt(std::max(0.f, r * r - (r - top) * (r - top))); };
+    const float wide = std::max(width_at(std::min(pose.height, r)) / width_at(std::min(b.rest, r)), 0.3f);
+    // the dark streak where it lies under water comes up as the log goes under, at each end for itself
+    auto shown = [](float top) {
+        const float t = std::clamp((0.02f - top) / 0.07f, 0.f, 1.f);
+        return -0.045f * (1 - t * t * (3 - 2 * t));
+    };
+    const float north = shown(pose.height - pose.slope * 0.5f), south = shown(pose.height + pose.slope * 0.5f);
+    return {lying(pose.height, pose.slope, 1), lying(0, 0, wide), lying((north + south) / 2, south - north, 1)};
+}
+
 Xform Xform::scaled(float sx, float sy, float sz) const {
     Xform t = *this;
     const float s[3] = {sx, sy, sz};
@@ -639,6 +667,12 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             continue;
         }
         const ObjectModel& m = *type->model;
+        if (type->buoyancy) {
+            plan.floats.push_back({{o.x, o.y, o.width, o.height, type->stand_height, *type->buoyancy},
+                                   m.props.front(),
+                                   ground_of(o.x, o.y)});
+            continue;
+        }
         // the bottom-left tile seeds its look: a tree is the same tree wherever it's seen from
         int hx = o.x, hy = o.y + o.height - 1;
         auto [gx, gy] = m.ground(o.width, o.height);
@@ -648,10 +682,16 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         const bool overpass = type->ground == ObjectType::Ground::Overpass;
         const auto over = overpass ? heights.deck_at(heights_map, o.x, o.y) : std::nullopt;
         if (over) fh = over->height * HalfStep;
+        // what stands on another object people stand on (a house on a raft) stands as high as they do
+        const auto floor = object_on.find({o.x + (o.mirrored ? o.width - 1 - gx : gx), o.y + gy});
+        const ObjectType* floor_type =
+            floor == object_on.end() || floor->second == &o ? nullptr : objects.type(floor->second->type);
+        const bool on_object = floor_type && floor_type->stand_height != 0;
+        if (on_object) fh += floor_type->stand_height;
         float px = o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (wh(hx, hy, 1) - 0.5f) * m.nudge, pz = o.y + m.at_z;
         float turn = m.random_turn ? wh(hx, hy, 3) * Tau : 0.f;
         float scale = m.scale + (wh(hx, hy, 4) - 0.5f) * m.scale_jitter;
-        if (plan.shaded && !m.flat && deck == decks.end() && !overpass) {   // a bridge has no foot
+        if (plan.shaded && !m.flat && deck == decks.end() && !overpass && !on_object) {   // a bridge has no foot
             if (m.scene.empty()) {
                 // Trunks and small props use their actual (jittered) anchor.
                 plan.shade.stamp(px, pz, 0, 0, scale * (type->ground == ObjectType::Ground::Free ? 1.15f : 0.5f));

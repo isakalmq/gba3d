@@ -18,6 +18,7 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   CMakeLists.txt     fetches godot-cpp at a pinned commit; adds native/ for the bridge
   src/game_session.*   owns the emulator and the bridge's Host; one GBA frame per physics tick (60 Hz)
   src/presentation.*   shared visual state: interpolated positions between tiles
+  src/floats.*         how what floats gives under the player (Pacifidlog's logs), part of Presentation
   src/map_view_2d.*    the simple 2D view (also used as the minimap)
   src/world_view_3d.*  the optional 3D layer (WorldView3D: Godot has a World3D of its own)
   src/world_plan.*     what the 3D layer builds for a map, without Godot (tested in client/tests)
@@ -357,6 +358,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | tree of Dewford and Routes 105 to 107 | `overworld/dewford_tree`, one tile wide, any turn |
 | Lilycove's houses, museum, Department Store, Contest Hall, motel and harbor | `overworld/lilycove_house`, `_house_wide`, `_museum`, `_store`, `_contest_hall`, `_motel`, `_harbor` |
 | steps up to Lilycove's museum, white beacon | `overworld/lilycove_museum_steps` (`upper`, `lower`), `overworld/beacon` |
+| Pacifidlog's houses, rafts and the steps down from them | `overworld/pacifidlog_house`, `overworld/raft` (`reeds_<edges>`, `reeds_under_<edges>`, `steps`) |
+| Pacifidlog's floating logs | `overworld/floating_logs`: `log`, its `foam`, and `deep`, the streak seen when it is under water ([Floating logs](#floating-logs)) |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
@@ -543,6 +546,23 @@ people on land stand `ReflectionLift` (1.5) higher in the reflection's pass: the
 when the camera sees layer 20 (`ReflectionPass`, on no node) but not the view's sun (layer 18;
 the shadow passes see every layer). Someone on the water (the player surfing) isn't lifted,
 so their reflection stays under them; the lift eases as they jump on or off.
+
+### Floating logs
+
+Pacifidlog's logs give under the player. The game only swaps their metatiles (afloat, awash, sunk),
+so the client moves them itself: `Floats` (`src/floats.*`), part of `Presentation`. Each log is a body
+on a damped spring. The player's weight pushes it down and tilts it where they stand, going from
+one log to the next as they step, and it bobs back up after. A little swell keeps them all moving. How
+a type gives is its `buoyancy` ([objects.md](objects.md#rafts-and-floating-logs)).
+
+`GameSession` places the bodies whenever the grid changes, and they step with the game's frames.
+`WorldView3D::update_floats` lays the models there, and the player stands on them (`ground_at`). The
+camera stays at the logs' resting height, so the picture doesn't bob. The water can't be seen
+through, so a log that goes under is cut off by its surface, its foam closes in and a dark streak
+comes up (`float_parts`).
+
+The view doesn't build the world again when only such metatiles changed (`same_but_floats`): that
+took about 20 ms at every step.
 
 ## Footprints, tire tracks and ripples
 

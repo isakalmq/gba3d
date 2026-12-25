@@ -1976,6 +1976,32 @@ TEST_CASE("Fortree's rope bridges are walked over, sagging under the player, and
     CHECK(bridge_at(32, 14) == "");
 }
 
+TEST_CASE("Pacifidlog's logs are the same logs while the game sinks them under the player") {
+    auto hp = rom_states::finished();
+    auto& host = *hp;
+    fly_to(host, 17, 10, "PACIFIDLOG_TOWN");
+    RomPlay play(host);
+    const auto& objects = Game::of(host.data()).objects;
+    auto logs_at = [&](int x, int y) {
+        for (const auto& o : objects.find(host.grid(), "PACIFIDLOG_TOWN"))
+            if (o.x == x && o.y == y && o.type == "logs" && !o.fragment) return o.height;
+        return 0;
+    };
+    // south of the Pokemon Center's raft: logs of two tiles, at y 19 and 20, 21 and 22
+    play.walk_to(8, 18);
+    auto metatile = [&](int x, int y) { return host.grid().drawn_metatile_at(x, y); };
+    CHECK(metatile(8, 19) == 0x258);
+    // METATILE_Pacifidlog_*Logs_VerticalTop: afloat, awash for some frames, then sunk
+    std::set<int> seen;
+    for (int i = 0; i < 40; i++) {
+        host.step(i < 16 ? keys::Down : 0);
+        seen.insert(metatile(8, 19));
+        CHECK(logs_at(8, 19) == 2);
+        CHECK(logs_at(8, 21) == 2);
+    }
+    CHECK(seen == std::set<int>{0x258, 0x259, 0x25a});
+}
+
 TEST_CASE("Route 110's Cycling Road is ridden over and walked under") {
     auto hp = rom_states::finished();
     auto& host = *hp;
