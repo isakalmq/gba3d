@@ -350,7 +350,10 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | tall flowers (Verdanturf, Route 117) | `overworld/tall_flowers_yellow`, `overworld/tall_flowers_pink`, one clump per tile, any turn |
 | tree of Fallarbor and Routes 113 and 114 | `overworld/fallarbor_tree`, on its pair of trunk halves, always the same way round |
 | tree of Mossdeep and Route 127, big tree, white rock | `overworld/mossdeep_tree`, any turn; `overworld/mossdeep_tree_big`; `overworld/white_rock` |
-| sprouts, rocks and crater there | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
+| Slateport's market | `overworld/market_stall` (`wide`, `narrow`, and `gate` over the ways in), `overworld/market_goods` (a mesh per kind) |
+| sailing boat, rowing boat, bollard, round bush | `overworld/sailboat` (`one`, `pair`), `overworld/rowboat`, `overworld/bollard`, `overworld/round_bush` |
+| low white wall (Slateport, Routes 110, 122 and 123, Battle Frontier) | `overworld/sea_wall`, a mesh per side or corner of the tile it runs along |
+| sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
 | puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles |
 | tall grass, long grass, ash-covered grass | `overworld/tall_grass` (meshes `long`, and `tuft_0` and `ash_0` to `_3`, picked and turned per tile), one per tile |

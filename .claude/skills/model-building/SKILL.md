@@ -29,6 +29,16 @@ For rooms and furniture use [model-location](../model-location/SKILL.md).
 - **Set every window and door back into the wall**, about 0.1 tile, frame included: never flush, and
   never stuck on the front. Cut the opening with `kit.carve(wall, hole)` (any outline) or `kit.cut`
   (a box) and put the glass or the door at the back of it. Only a sill may stand out.
+- **Look at how the shadows fall in the sprite.** The game's sun generally stands in the north west, so
+  what faces up, north or west is drawn pale, what faces south or east is drawn darker, and a part that
+  stands out throws its shadow to its right and below it. (That is the drawing's light. The 3D view's
+  own sun stands elsewhere and shades the model by itself.) Zoom in on the sprite's pixels, and for each
+  part note where its pale and dark edges and its shadow are, before deciding its shape.
+- **Tell paint from parts that stick out**, mostly by those shadows. A part with a dark edge or a shadow
+  on its right or lower side stands out from the wall or roof: model it. A dark edge along its top and
+  left side, inside its outline, means it is sunk in. A patch of another colour with no shadow is painted
+  on: put it flat on the surface, about 0.01 tile off it. When the pixels don't settle it, treat it as
+  paint and say so when you show the model.
 - Read the sprite's colours before modelling a part. A change of colour across one object is usually
   light on its shape: give the part one colour and model the facet instead. A part drawn with a pale
   and a dark side is round, one drawn in a single tone is flat.

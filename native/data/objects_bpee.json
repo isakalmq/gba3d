@@ -813,6 +813,274 @@
     "?212|213",
     "21a|21b"
    ]
+  },
+  {
+   "type": "house.slateport",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Slateport",
+   "rows": ["2c0 2c1 2c1 2c2", "2c8 2c9 2c9 2ca", "2d0 2d4 2d1 2d2", "020 2dc 013 022"]
+  },
+  {
+   "type": "house.slateport.wide",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Slateport",
+   "rows": ["2c0 2c1 2c1 2c1 2c1 2c2", "2c8 2c9 2c9 2c9 2c9 2ca", "2d0 2d1 2cb 2d1 2cb 2d2", "020 013 014 013 014 022"]
+  },
+  {
+   "type": "house.seashore",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Slateport",
+   "rows": ["2c0 2c1 2c1 2c1 2c2", "2c8 2c9 2c9 2c9 2ca", "2d8 2d1 2d3 2d1 2da", "2cd 013 2db 013 2ce"]
+  },
+  {
+   "type": "harbor",
+   "secondary": "gTileset_Slateport",
+   "rows": ["295 296 296 296 296 296 297", "29d 29e 29e 29e 29e 29e 29f", "29d 29e 29e 29e 29e 29e 29f", "2a5 2a6 2a6 2a6 2a6 2a6 2a7", "2ad 268 2bd 2be 2bf 269 2af", "2b5 2b6 2c5 2c6 2d7 2b6 2b7"]
+  },
+  {
+   "type": "museum",
+   "secondary": "gTileset_Slateport",
+   "rows": ["308 309 30a 30a 30b 30c", "310 311 312 2fb 313 314", "318 319 31a 303 31b 31c", "320 321 322 322 323 324", "328 329 32a 32a 32b 32c"]
+  },
+  {
+   "type": "shipyard",
+   "secondary": "gTileset_Slateport",
+   "rows": ["290 293 291 291 291 291 293 292", "298 29b 299 299 299 299 29b 29a", "300 301 301 301 301 301 301 302", "300 301 301 301 301 301 301 302", "2a0 2a1 2a1 2a1 2ab 2a1 2ab 2a2", "2a8 2a9 2ac 2a9 2a9 2a9 2a9 2aa", "2b0 2b1 2b4 2b1 2b1 2b1 2b1 2b2"]
+  },
+  {
+   "type": "fan_club",
+   "secondary": "gTileset_Slateport",
+   "rows": ["260 261 261 261 262", "240 241 241 241 242", "248 249 249 249 24a", "250 251 252 253 254", "258 259 25a 25b 25c"]
+  },
+  {
+   "type": "lighthouse",
+   "secondary": "gTileset_Slateport",
+   "rows": ["24e 24f", "256 257", "25e 25f"]
+  },
+  {
+   "type": "market.stall",
+   "secondary": "gTileset_Slateport",
+   "rows": ["205 20d 20e 20f 227", "235 2f8 2f9 2fa 22f", "23d . . . 26c"]
+  },
+  {
+   "type": "market.stall.narrow",
+   "secondary": "gTileset_Slateport",
+   "rows": ["225 20d 20f 207", "22d 2f8 2fa 237", "26b . . 23f|26c"]
+  },
+  {
+   "type": "market.gate",
+   "secondary": "gTileset_Slateport",
+   "rows": ["270 216|271 216|271 216|271 272", "278 21e|279 21e|279 21e|279 27a", "263 . . . 264"]
+  },
+  {
+   "type": "market.goods",
+   "secondary": "gTileset_Slateport",
+   "piece": "crate",
+   "rows": ["33f"]
+  },
+  {
+   "type": "market.goods",
+   "secondary": "gTileset_Slateport",
+   "piece": "crate_marked",
+   "rows": ["33e"]
+  },
+  {
+   "type": "market.goods",
+   "secondary": "gTileset_Slateport",
+   "piece": "tub_green",
+   "rows": ["21b|21c"]
+  },
+  {
+   "type": "market.goods",
+   "secondary": "gTileset_Slateport",
+   "piece": "tub_orange",
+   "rows": ["22b"]
+  },
+  {
+   "type": "market.goods",
+   "secondary": "gTileset_Slateport",
+   "piece": "tub_red",
+   "rows": ["223"]
+  },
+  {
+   "type": "market.goods",
+   "secondary": "gTileset_Slateport",
+   "piece": "jar",
+   "rows": ["20c|28e"]
+  },
+  {
+   "type": "market.goods",
+   "secondary": "gTileset_Slateport",
+   "piece": "flowers",
+   "rows": ["213|214"]
+  },
+  {
+   "type": "market.goods",
+   "secondary": "gTileset_Slateport",
+   "piece": "bottles",
+   "rows": ["20b|28d"]
+  },
+  {
+   "type": "market.goods",
+   "secondary": "gTileset_Slateport",
+   "piece": "balloons",
+   "rows": ["344"]
+  },
+  {
+   "type": "market.goods",
+   "secondary": "gTileset_Slateport",
+   "piece": "board",
+   "rows": ["366"]
+  },
+  {
+   "type": "market.goods.stack",
+   "secondary": "gTileset_Slateport",
+   "piece": "stack",
+   "rows": ["32e", "336"]
+  },
+  {
+   "type": "market.goods.stack",
+   "secondary": "gTileset_Slateport",
+   "piece": "stack_marked",
+   "rows": ["32f", "337"]
+  },
+  {
+   "type": "sailboat",
+   "secondary": "gTileset_Slateport",
+   "rows": ["338 339 33a", "340 341 342"]
+  },
+  {
+   "type": "sailboat.pair",
+   "secondary": "gTileset_Slateport",
+   "rows": ["346 347 368", "34e 34f 370", "356 357 378", "35e 35f 380"]
+  },
+  {
+   "type": "water",
+   "secondary": "gTileset_Slateport",
+   "rows": ["348 349 34a"]
+  },
+  {
+   "type": "rowboat",
+   "secondary": "gTileset_Slateport",
+   "rows": ["220 221 222", "228 229 22a"]
+  },
+  {
+   "type": "sea_wall",
+   "primary": "gTileset_General",
+   "piece": "n",
+   "rows": ["03e"]
+  },
+  {
+   "type": "sea_wall",
+   "secondary": "gTileset_Slateport",
+   "piece": "n",
+   "rows": ["245"]
+  },
+  {
+   "type": "sea_wall",
+   "primary": "gTileset_General",
+   "piece": "e",
+   "rows": ["047"]
+  },
+  {
+   "type": "sea_wall",
+   "secondary": "gTileset_Slateport",
+   "piece": "e",
+   "rows": ["23c|2cf"]
+  },
+  {
+   "type": "sea_wall",
+   "primary": "gTileset_General",
+   "piece": "s",
+   "rows": ["04e"]
+  },
+  {
+   "type": "sea_wall",
+   "secondary": "gTileset_Slateport",
+   "piece": "s",
+   "rows": ["25d"]
+  },
+  {
+   "type": "sea_wall",
+   "primary": "gTileset_General",
+   "piece": "w",
+   "rows": ["045"]
+  },
+  {
+   "type": "sea_wall",
+   "secondary": "gTileset_Slateport",
+   "piece": "w",
+   "rows": ["234|2c7"]
+  },
+  {
+   "type": "sea_wall",
+   "primary": "gTileset_General",
+   "piece": "nw",
+   "rows": ["03d"]
+  },
+  {
+   "type": "sea_wall",
+   "secondary": "gTileset_Slateport",
+   "piece": "nw",
+   "rows": ["255"]
+  },
+  {
+   "type": "sea_wall",
+   "primary": "gTileset_General",
+   "piece": "ne",
+   "rows": ["03f"]
+  },
+  {
+   "type": "sea_wall",
+   "secondary": "gTileset_Slateport",
+   "piece": "ne",
+   "rows": ["24d"]
+  },
+  {
+   "type": "sea_wall",
+   "primary": "gTileset_General",
+   "piece": "sw",
+   "rows": ["04d"]
+  },
+  {
+   "type": "sea_wall",
+   "secondary": "gTileset_Slateport",
+   "piece": "sw",
+   "rows": ["2fe"]
+  },
+  {
+   "type": "sea_wall",
+   "primary": "gTileset_General",
+   "piece": "se",
+   "rows": ["04f"]
+  },
+  {
+   "type": "sea_wall",
+   "secondary": "gTileset_Slateport",
+   "piece": "se",
+   "rows": ["2ff"]
+  },
+  {
+   "type": "sea_wall",
+   "secondary": "gTileset_Mauville",
+   "piece": "n",
+   "rows": [
+    "357"
+   ]
+  },
+  {
+   "type": "sea_wall",
+   "secondary": "gTileset_Mauville",
+   "piece": "s",
+   "rows": [
+    "367"
+   ]
+  },
+  {
+   "type": "sea_wall.cliff",
+   "secondary": "gTileset_Slateport",
+   "piece": "n",
+   "rows": ["2b8|2b9|2ba|2bb|27e"]
   }
  ],
  "tiles": {
@@ -1618,15 +1886,7 @@
    "0x021": "unknown",
    "0x026": "unknown.plant",
    "0x027": "unknown.plant",
-   "0x03d": "unknown",
-   "0x03e": "unknown.plant",
-   "0x03f": "unknown",
    "0x040": "evergreen",
-   "0x045": "unknown.plant",
-   "0x047": "unknown.plant",
-   "0x04d": "unknown",
-   "0x04e": "unknown.plant",
-   "0x04f": "unknown",
    "0x055": "unknown",
    "0x056": "unknown",
    "0x057": "unknown",
@@ -2030,8 +2290,6 @@
    "0x323": "fence",
    "0x34d": "fence",
    "0x34e": "fence",
-   "0x357": "unknown",
-   "0x367": "unknown",
    "0x376": "evergreen",
    "0x377": "evergreen",
    "0x381": "fence",
@@ -2198,177 +2456,20 @@
    "0x35d": "unknown"
   },
   "gTileset_Slateport": {
-   "0x20b": "unknown",
-   "0x20c": "unknown",
-   "0x213": "unknown",
-   "0x214": "unknown",
-   "0x21b": "unknown",
-   "0x21c": "unknown",
-   "0x220": "unknown",
-   "0x221": "unknown",
-   "0x222": "unknown",
-   "0x223": "unknown",
-   "0x228": "unknown.plant",
-   "0x229": "unknown",
-   "0x22a": "unknown",
-   "0x22b": "unknown",
-   "0x234": "unknown",
-   "0x23c": "unknown",
-   "0x23d": "unknown",
-   "0x23f": "unknown",
-   "0x240": "unknown.plant",
-   "0x241": "unknown.plant",
-   "0x242": "unknown.plant",
-   "0x243": "unknown.plant",
-   "0x245": "unknown",
-   "0x248": "unknown.plant",
-   "0x249": "unknown.plant",
-   "0x24a": "unknown.plant",
-   "0x24d": "unknown",
-   "0x250": "unknown",
-   "0x251": "unknown",
-   "0x252": "unknown",
-   "0x253": "unknown",
-   "0x254": "unknown",
-   "0x255": "unknown",
-   "0x256": "unknown",
-   "0x257": "unknown",
-   "0x258": "unknown",
-   "0x259": "unknown",
-   "0x25b": "unknown",
-   "0x25c": "unknown",
-   "0x25d": "unknown",
-   "0x25e": "unknown",
-   "0x25f": "unknown",
-   "0x263": "unknown.plant",
-   "0x264": "unknown.plant",
-   "0x268": "unknown",
-   "0x269": "unknown",
-   "0x26b": "unknown",
-   "0x26c": "unknown",
-   "0x27e": "unknown",
-   "0x28d": "unknown",
-   "0x28e": "unknown",
-   "0x295": "unknown",
-   "0x296": "unknown",
-   "0x297": "unknown",
-   "0x298": "unknown",
-   "0x299": "unknown",
-   "0x29a": "unknown",
-   "0x29b": "unknown",
-   "0x29d": "unknown",
-   "0x29e": "unknown",
-   "0x29f": "unknown",
-   "0x2a0": "unknown",
-   "0x2a1": "unknown",
-   "0x2a2": "unknown",
-   "0x2a5": "unknown",
-   "0x2a6": "unknown",
-   "0x2a7": "unknown",
-   "0x2a8": "unknown",
-   "0x2a9": "unknown",
-   "0x2aa": "unknown",
-   "0x2ab": "unknown",
-   "0x2ad": "unknown",
-   "0x2af": "unknown",
-   "0x2b0": "unknown",
-   "0x2b1": "unknown",
-   "0x2b2": "unknown",
-   "0x2b5": "unknown",
-   "0x2b6": "unknown",
-   "0x2b7": "unknown",
-   "0x2bb": "unknown",
-   "0x2bd": "unknown",
-   "0x2be": "unknown",
-   "0x2bf": "unknown",
-   "0x2c5": "unknown",
-   "0x2c7": "unknown",
-   "0x2c8": "unknown",
-   "0x2c9": "unknown",
-   "0x2ca": "unknown",
-   "0x2cf": "unknown",
-   "0x2d0": "unknown",
-   "0x2d1": "unknown",
-   "0x2d2": "unknown",
-   "0x2d3": "unknown",
-   "0x2d4": "unknown",
-   "0x2d7": "unknown",
-   "0x2d8": "unknown",
-   "0x2da": "unknown",
-   "0x2dc": "unknown",
-   "0x2fb": "unknown.plant",
-   "0x2fe": "unknown",
-   "0x2ff": "unknown",
-   "0x300": "unknown",
-   "0x301": "unknown",
-   "0x302": "unknown",
-   "0x303": "unknown.plant",
-   "0x308": "unknown",
-   "0x309": "unknown",
-   "0x30a": "unknown",
-   "0x30b": "unknown",
-   "0x30c": "unknown",
-   "0x310": "unknown.plant",
-   "0x311": "unknown.plant",
-   "0x312": "unknown.plant",
-   "0x313": "unknown.plant",
-   "0x314": "unknown.plant",
-   "0x318": "unknown.plant",
-   "0x319": "unknown.plant",
-   "0x31a": "unknown.plant",
-   "0x31b": "unknown.plant",
-   "0x31c": "unknown.plant",
-   "0x320": "unknown",
-   "0x321": "unknown",
-   "0x322": "unknown.plant",
-   "0x323": "unknown",
-   "0x324": "unknown",
-   "0x328": "unknown",
-   "0x329": "unknown",
-   "0x32b": "unknown",
-   "0x32c": "unknown",
-   "0x32d": "unknown",
-   "0x32e": "unknown",
-   "0x32f": "unknown",
-   "0x336": "unknown",
-   "0x337": "unknown",
-   "0x338": "unknown",
-   "0x339": "unknown",
-   "0x33a": "unknown",
-   "0x33e": "unknown",
-   "0x33f": "unknown",
-   "0x340": "unknown",
-   "0x341": "unknown",
-   "0x342": "unknown",
-   "0x344": "unknown",
-   "0x346": "unknown",
-   "0x347": "unknown",
-   "0x348": "unknown",
-   "0x349": "unknown",
-   "0x34a": "unknown",
-   "0x34e": "unknown",
-   "0x34f": "unknown",
-   "0x356": "unknown",
-   "0x357": "unknown",
+   "0x243": "bush.round",
+   "0x32d": "bollard",
    "0x358": "unknown",
    "0x359": "unknown",
    "0x35a": "unknown",
    "0x35b": "unknown",
    "0x35c": "unknown",
    "0x35d": "unknown",
-   "0x35e": "unknown",
-   "0x35f": "unknown",
    "0x360": "unknown",
    "0x361": "unknown",
    "0x362": "unknown",
    "0x363": "unknown",
    "0x364": "unknown",
-   "0x365": "unknown",
-   "0x366": "unknown",
-   "0x368": "unknown",
-   "0x370": "unknown",
-   "0x378": "unknown",
-   "0x380": "unknown"
+   "0x365": "unknown"
   },
   "gTileset_Sootopolis": {
    "0x201": "unknown",

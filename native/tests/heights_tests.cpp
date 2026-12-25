@@ -361,6 +361,19 @@ TEST_SUITE("data") {
             }
     }
 
+    TEST_CASE("the beach house stands on sand, though its tiles are drawn over Slateport's lawn") {
+        // Route 109's beach house covers (10, 2) to (14, 5), with sand (0x124) all round it
+        // (data/layouts/Route109/map.bin)
+        const Heights& h = shipped();
+        const MapHeights* beach = h.map("ROUTE109");
+        REQUIRE(beach);
+        for (int qy = 2; qy < 14; qy++)
+            for (int qx = 18; qx < 32; qx++) {
+                INFO(qx << "," << qy);
+                CHECK(h.ground_classes[beach->ground_class(qx, qy)].name == "sand");
+            }
+    }
+
     TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
     // Littleroot connects only to Route 101 (up); west, east and south its border block,
     // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the
@@ -409,6 +422,14 @@ TEST_SUITE("data") {
         CHECK(name(*sand, 0, 0) == "grass");
         CHECK(name(*sand, 15, 0) == "sand");
         CHECK(name(*sand, 8, 8) == "sand");
+        // Slateport 0x208, the same corner of the pale cobbles (data/tilesets/secondary/slateport):
+        // the city's northern street at (17, 10) (data/layouts/SlateportCity/map.bin)
+        const auto* cobble = h.outline_at("SLATEPORT_CITY", 17, 10);
+        REQUIRE(cobble);
+        CHECK(name(*cobble, 2, 2) == "grass");
+        CHECK(name(*cobble, 3, 2) == "paving.cobble.pale");
+        CHECK(name(*cobble, 0, 13) == "grass");
+        CHECK(name(*cobble, 15, 15) == "paving.cobble.pale");
         // plain grass has no line in it, and the next map's tiles are found across the connection
         // (Route 103's lower side is Oldale Town at offset 0: data/maps/Route103/map.json)
         CHECK(h.outline_at("LITTLEROOT_TOWN", 0, 0) == nullptr);

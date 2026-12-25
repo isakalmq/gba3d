@@ -889,6 +889,17 @@
    "0x3C4": "",
    "0x3C5": ""
   },
+  "gTileset_Slateport": {
+   "0x275": "corner_out_ne",
+   "0x276": "corner_out_nw",
+   "0x27E": "face_s",
+   "0x2B8": "corner_in_nw",
+   "0x2B9": "face_s",
+   "0x2BA": "corner_in_ne",
+   "0x2BB": "face_s",
+   "0x2BC": "face_w",
+   "0x2C4": "face_e"
+  },
   "gTileset_Sootopolis": {
    "0x202": "",
    "0x203": "flat",
@@ -1083,6 +1094,12 @@
   "ROUTE115": {
    "metatiles": {
     "0x002": "lip_n"
+   }
+  },
+  "SLATEPORT_CITY": {
+   "tiles": {
+    "38,55": "flat",
+    "38,56": "face_s"
    }
   },
   "LILYCOVE_CITY": {
