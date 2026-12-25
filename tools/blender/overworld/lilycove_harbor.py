@@ -45,7 +45,6 @@ EAVE = 2.95
 MIDDLE, DEPTH = 0.55, 2.02  # the roof's middle, and how far it reaches to the front and the back of it
 SHEET = 3.31  # the height of the roof's sheets, between their ribs
 RIB, TALL = 0.5, 0.095  # how far apart their ribs are, and how high
-FLAT = 0.35  # the part of that which is flat on top of a rib, and as much again between two
 THICK, LAP = 0.03, 0.3  # how thick a sheet is, and how far the front one lies over the back one
 HALF = 3.5  # half the roof's length
 PORTAL = (0.98, 2.1)  # half its width, and its height
@@ -71,24 +70,8 @@ def roof(p):
 
 
 def sheet(p, y0, y1, z):
-    """One thin sheet folded into flat ribs with sloping sides, from `y0` to `y1`, lying at `z`."""
-    foot, top = RIB * (0.5 - FLAT / 2), RIB * FLAT / 2  # from a rib's middle, where its side starts and ends
-    line = [(-HALF, z)]
-    for i in range(round(2 * HALF / RIB)):
-        x = -HALF + RIB * (i + 0.5)
-        line += [(x - foot, z), (x - top, z + TALL), (x + top, z + TALL), (x + foot, z)]
-    line.append((HALF, z))
-    verts = [(x, y, h - d) for d in (0, THICK) for y in (y0, y1) for x, h in line]
-    n = len(line)
-    front, back, under, behind = 0, n, 2 * n, 3 * n
-    faces = [(under, front, back, behind), (front + n - 1, under + n - 1, behind + n - 1, back + n - 1)]
-    for a in range(n - 1):
-        c = a + 1
-        faces.append((front + a, front + c, back + c, back + a))
-        faces.append((under + c, under + a, behind + a, behind + c))
-        faces.append((under + a, under + c, front + c, front + a))
-        faces.append((behind + c, behind + a, back + a, back + c))
-    p.add(kit.from_pydata("sheet", verts, faces, p.mat("metal")), 20)
+    """One corrugated sheet from `y0` to `y1`, lying at `z`."""
+    p.add(kit.corrugated(-HALF, HALF, round(2 * HALF / RIB), (y0, z), (y1, z), p.mat("metal"), THICK), 20)
 
 
 def walls(p):

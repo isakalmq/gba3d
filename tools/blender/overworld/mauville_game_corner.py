@@ -1,5 +1,5 @@
 """Mauville City's Game Corner: a shop front in a frame of light bulbs, an arched entrance before it
-and a violet roof with tall windows.
+and a flat violet roof with skylights and sloping ends.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/mauville_game_corner.py \
         [-- OUTDIR] [--blend FILE]
@@ -9,16 +9,16 @@ writes godot/assets/overworld/mauville_game_corner.glb.
 Read off the Mauville tileset (0x2d1-0x2ec, 0x320 and 0x321, 16 px a tile), whose sun stands in the
 north west:
 
-  the frame   one brown band up both sides and across, its upper corners cut off. Every bulb has a
-              shadow to its right and below, so they stand out. It has a dark edge on its inner side,
-              where the shop front lies further back.
+  the frame   one brown band up both sides and across, its upper corners cut off. Every bulb is a
+              square with a shadow to its right and below, so they stand out. The band has a dark edge
+              on its inner side, where the shop front lies further back.
   the arch    the same again, half a tile further out (its feet are drawn 8 px lower). The two globes
               have a shadow below them and stand out, and so do the lamps over the arch.
   the front   mint glass with a white blind. The darker squares behind the orange stripe are what stands
               inside, seen through the glass, so they are painted on it. The pillars at the ends are
               pink with darker sides: round. The grilles on the blue board have no shadow: painted.
-  the roof    one violet, darker at the ends for the light. Its windows are flat, and the ridge is
-              notched above each of them but the outer two.
+  the roof    one violet, darker at the ends because they slope. The rest is level, down to the frame,
+              with skylights in it. Its back edge is notched behind each of them but the outer two.
 
 Units are tiles and the front faces -Y. The origin is the middle of the footprint's width, 1.5 tiles
 north of its south edge. The footprint's top row is roof the player walks behind, and the arch stands
@@ -48,9 +48,9 @@ COLOURS = {
     "sign": "#eebcf4",
 }
 HALF = 3.47  # half the frame's width
-FRAME, FACE, BACK = -1.5, -1.28, 0.6  # the frame's face, the shop front's and the back wall's
+FRAME, FACE, BACK = -1.5, -1.28, 0.25  # the frame's face, the shop front's and the back wall's
 LEG, TOP, BAND = 0.44, 3.9, 0.55  # the frame's width at the sides, its height and that of its top band
-EAVE, RIDGE, PEAK, LEAN = 3.85, -0.38, 4.74, 0.45  # the roof; LEAN is how far its ends lean in
+LEAN, DROP = 0.45, 0.55  # the roof's sloping ends: how far they lean in, and how high they are
 ARCH, ARCH_HALF, DOOR = -2.0, 0.98, 0.52  # the arch's face, half its width and half the opening's
 INSIDE = -0.2  # how far back the dark in the entrance reaches
 PAINT = 0.008
@@ -65,7 +65,7 @@ def build(name, out, blend):
         lamp=kit.material("lamp", base="#ffd878", rough=0.2, emission="#f6c562", emission_strength=0.45),
         inside=kit.material("inside", base="#413141", rough=0.9),
     )
-    body = p.box("wall", (-HALF + 0.17, FACE, 0), (HALF - 0.17, BACK, EAVE - 0.2))
+    body = p.box("wall", (-HALF + 0.17, FACE, 0), (HALF - 0.17, BACK, TOP - DROP))
     kit.cut(body, (-DOOR, FACE - 0.5, -0.2), (DOOR, INSIDE, 2.4), p.mat("inside"))
     shop_front(p, body)
     frame(p)
@@ -76,8 +76,13 @@ def build(name, out, blend):
     kit.export([model], name, out, blend)
 
 
-def bulb(p, x, y, z, r=0.068):
-    p.add(kit.sphere("bulb", r, (x, y, z), p.mat("bulb"), segments=8, rings=5))
+def bulb(p, x, y, z, r=0.0625):
+    p.box("bulb", (x - r, y - 0.05, z - r), (x + r, y + 0.03, z + r), 0.012)
+
+
+def end_wall(top, half):
+    """The upper corners the frame and the roof have in common, from the right to the left."""
+    return [(half, top - DROP), (half - LEAN, top), (LEAN - half, top), (-half, top - DROP)]
 
 
 def frame(p):
@@ -86,7 +91,7 @@ def frame(p):
     low = TOP - BAND
     outline = [(-HALF, 0), (-inner, 0), (-inner, low - cut), (-inner + cut, low)]
     outline += [(inner - cut, low), (inner, low - cut), (inner, 0), (HALF, 0)]
-    outline += [(HALF, TOP - 0.42), (HALF - 0.42, TOP), (0.42 - HALF, TOP), (-HALF, TOP - 0.42)]
+    outline += end_wall(TOP, HALF)
     p.front("brown", outline, (0, FRAME, 0), FACE - FRAME + 0.1, 0.02)
     y = FRAME - 0.015
     for k in range(24):
@@ -193,62 +198,44 @@ def entrance(p):
 
 
 def roof(p):
-    """Both long sides and the ends lean in to a notched ridge, windows on the front and the back."""
-    front, back = FRAME + 0.08, 2 * RIDGE - FRAME - 0.08
-    low, wide, ridge = EAVE - 0.4, HALF - 0.05, 0.14
-
-    def end(z):
-        """Half the roof's length at a height."""
-        return wide - LEAN * (z - low) / (PEAK - low)
-
-    verts, rings = [], ((low, front, back), (EAVE, front, back), (PEAK, RIDGE - ridge, RIDGE + ridge))
-    for z, y0, y1 in rings:
-        verts += [(-end(z), y0, z), (end(z), y0, z), (end(z), y1, z), (-end(z), y1, z)]
-    faces = [(3, 2, 1, 0), (0, 1, 5, 4), (4, 5, 9, 8), (2, 3, 7, 6), (6, 7, 11, 10), (8, 9, 10, 11)]
-    faces += [(1, 2, 6, 10, 9, 5), (3, 0, 4, 8, 11, 7)]
-    p.add(kit.from_pydata("roof", verts, faces, p.mat("roof")))
-    # a board under the eaves where the frame isn't: the ends and the back
-    p.box("brown", (-wide - 0.03, back - 0.1, low - 0.12), (wide + 0.03, back + 0.04, low + 0.03), 0.015)
+    """Level on top with skylights in it, and a sloping side at each end: the frame's outline, carried
+    through to the back."""
+    front, back, half = FRAME + 0.15, BACK + 0.05, HALF - 0.03
+    low, flat = TOP - DROP, half - LEAN
+    p.front("roof", [(-half, low - 0.02), (half, low - 0.02), *end_wall(TOP - 0.02, half)], (0, front, 0), back - front)
+    # a board under the slopes and along the back
+    p.box("brown", (-half - 0.02, back - 0.1, low - 0.14), (half + 0.02, back + 0.03, low), 0.015)
     for s in (-1, 1):
-        a, b = sorted((s * (wide - 0.2), s * (wide + 0.03)))
-        p.box("brown", (a, FACE + 0.1, low - 0.12), (b, back - 0.1, low + 0.03), 0.015)
-
-    run, rise = RIDGE - ridge - front, PEAK - EAVE
-    long = math.hypot(run, rise)
-
-    def slab(colour, side, x0, x1, t0, t1, off, thick):
-        """A flat piece on a long side (-1 the front), from t0 to t1 of the way up."""
-        points = []
-        for x, t in ((x0, t0), (x1, t0), (x1, t1), (x0, t1)):
-            y = front + run * t - off * rise / long
-            points.append((x, y if side < 0 else 2 * RIDGE - y, EAVE + rise * t + off * run / long))
-        p.plate(colour, points if side < 0 else points[::-1], thick, 0.0)
-
-    f = 0.055
-    for side in (-1, 1):
-        for k in range(12):
-            x, w, t0, t1 = (k - 5.5) * 0.5, 0.135, 0.12, 0.9
-            slab("glass", side, x - w + 0.02, x + w - 0.02, t0 + 0.02, t1 - 0.02, 0.0, 0.012)
-            for a, b in ((x - w, x - w + f), (x + w - f, x + w)):
-                slab("brown", side, a, b, t0, t1, 0.0, 0.05)
-            for t in (t0, (t0 + t1) / 2, t1):
-                slab("brown", side, x - w + f / 2, x + w - f / 2, t - 0.022, t + 0.022, 0.0, 0.046)
-    # the vents in the ends
+        a, b = sorted((s * (half - 0.2), s * (half + 0.02)))
+        p.box("brown", (a, FACE + 0.1, low - 0.14), (b, back - 0.1, low), 0.015)
+    # the skylights: glass a little below its frame's edge
+    f, z, w = 0.06, TOP - 0.02, 0.14
+    y0, y1 = front + 0.12, back - 0.3
+    for k in range(12):
+        x = (k - 5.5) * 0.5
+        p.box("glass", (x - w + 0.02, y0 + 0.02, z - 0.02), (x + w - 0.02, y1 - 0.02, z + 0.015))
+        for a, b in ((x - w, x - w + f), (x + w - f, x + w)):
+            p.box("brown", (a, y0, z - 0.02), (b, y1, z + 0.06), 0.008)
+        for y in (y0, (y0 + y1 - f) / 2, y1 - f):
+            p.box("brown", (x - w + f, y, z - 0.02), (x + w - f, y + f, z + 0.055))
+    # the vents in the slopes
+    n = math.hypot(LEAN, DROP)
     for s in (-1, 1):
         shapes = []
         for k in range(6):
-            y, z0, z1 = RIDGE + (k - 2.5) * 0.25, 3.62, 4.08
-            x0, x1 = (s * (end(z) + PAINT) for z in (z0, z1))
-            shape = [(x0, y - 0.045, z0), (x0, y + 0.045, z0), (x1, y + 0.045, z1), (x1, y - 0.045, z1)]
-            shapes.append(shape if s > 0 else shape[::-1])
+            y = (front + back) / 2 + (k - 2.5) * 0.25
+            points = []
+            for t, v in ((0.25, -0.05), (0.25, 0.05), (0.85, 0.05), (0.85, -0.05)):
+                x = half - LEAN * t + PAINT * DROP / n
+                points.append((s * x, y + v, low - 0.02 + DROP * t + PAINT * LEAN / n))
+            shapes.append(points if s > 0 else points[::-1])
         p.paint("navy", shapes)
-    # the ridge: dark in its notches, which lie over all windows but the outer two
-    z, half = PEAK - 0.01, end(PEAK)
-    p.box("slate", (-half + 0.03, RIDGE - ridge + 0.02, z), (half - 0.03, RIDGE + ridge - 0.02, z + 0.04))
-    edges = [-half - 0.01, *(u for k in range(10) for u in ((k - 4.5) * 0.5 - 0.125, (k - 4.5) * 0.5 + 0.125))]
-    edges.append(half + 0.01)
+    # the edge at the back: a kerb with a dark notch behind every skylight but the outer two
+    y0, y1 = back - 0.14, back + 0.02
+    p.box("slate", (-flat + 0.03, y0 + 0.02, z - 0.02), (flat - 0.03, y1 - 0.02, z + 0.04))
+    edges = [-flat, *(u for k in range(10) for u in ((k - 4.5) * 0.5 - 0.125, (k - 4.5) * 0.5 + 0.125)), flat]
     for x0, x1 in zip(edges[::2], edges[1::2]):
-        p.box("roof", (x0, RIDGE - ridge - 0.02, z), (x1, RIDGE + ridge + 0.02, z + 0.14), 0.02)
+        p.box("roof", (x0, y0, z - 0.02), (x1, y1, z + 0.14), 0.02)
 
 
 if __name__ == "__main__":

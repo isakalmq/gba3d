@@ -1,5 +1,5 @@
 """Mauville City's houses, and those drawn from the same parts on the routes round it: yellow brick or
-iron sheets, under a ribbed violet roof or a flat one behind a parapet.
+iron sheets, under a violet roof of corrugated metal or a flat one behind a parapet.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/mauville_house.py \
         [-- OUTDIR] [--variant NAME] [--blend FILE]
@@ -8,10 +8,9 @@ writes all of HOUSES to godot/assets/overworld, or only --variant's.
 
 Read off the Mauville tileset (0x26f-0x2af, 16 px a tile), whose sun stands in the north west:
 
-  the roof   one violet: the far side is only paler and the lip along the eaves only darker for the
-             light. The broad ribs stand up from the sheet, since their upper ends are drawn a pixel
-             higher and their lower ones a pixel lower than the channels between them. The ridge has
-             a cap with a pale top and a dark front.
+  the roof   one violet, two flat sides of corrugated sheet metal: the far side is only paler and the
+             strip along the eaves only darker for the light. The ribs' upper ends are drawn a pixel
+             higher and their lower ones a pixel lower than the sheet between them.
   the wall   the posts are round (pale down the middle) and stand in front, for their feet are drawn a
              pixel lower. The corners are smooth piers. The footing has a pale line along its top, so
              it stands out. The bricks' joints have no shadow: they are painted on.
@@ -31,8 +30,6 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import kit  # noqa: E402
 
 COLOURS = {
-    "roof": "#c88acc",
-    "sheet": "#b06ea4",
     "slate": "#62627b",
     "navy": "#414a6a",
     "brick": "#eeea5a",
@@ -80,10 +77,9 @@ INSIDE = 1.0  # how far the dark behind the door goes in
 DOOR = (0.84, 1.9)
 FOOTING = 0.5
 PIER = 0.36  # how wide the corners are
-# the ribbed roof, the same at the front and the back: how far its eaves stand out from the wall, their
-# height, how far they are from the ridge, the lip along them (how deep and how high) and the slope
-OUT, EAVE, REACH, LIP, PITCH = 0.21, 2.62, 1.28, (0.16, 0.4), 0.62
-RIB = (0.3, 0.11)  # a rib's width and height; they stand half a tile apart
+# the sheet metal roof, the same at the front and the back, a rib every half tile: how far its eaves
+# stand out from the wall, their height, how far they are from the ridge, and the slope
+OUT, EAVE, REACH, PITCH = 0.21, 2.62, 1.28, 0.85
 # the flat roof: the wall's top, the parapet's and that of its higher blocks, the floor, its thickness
 WALL, PARAPET, BLOCK, FLOOR, THICK = 3.66, 4.12, 4.26, 3.9, 0.3
 FLAT_BACK = 0.98
@@ -98,6 +94,7 @@ def build(name, out, blend):
         kit.Palette("mauville_house", COLOURS, rough=0.7),
         glass=kit.material("glass", base="#a4cdea", rough=0.25),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
+        metal=kit.material("metal", base="#b86cb2", rough=0.35, metal=0.6),
     )
     end = house["width"] / 2 - 0.1
     openings = [doorway(x) for x in house["doors"]]
@@ -127,12 +124,12 @@ def build(name, out, blend):
         for x in house["windows"]:
             arched_window(p, shell, x, 1.62 if house["flat"] else 0.84)
     for x in house["posts"]:
-        r, y, high = 0.18, FRONT - 0.02, EAVE + 0.02
+        r, y, high = 0.18, FRONT - 0.02, EAVE - 0.06
         p.lathe("post", [(0, 0.06), (r, 0.06), (r, high), (0, high)], (x, y, 0), 20)
         p.lathe("navy", [(0, 0), (r + 0.03, 0), (r + 0.03, 0.06), (0, 0.06)], (x, y, 0), 20)
     if not house["flat"]:  # the beam under the eaves
         for y0, y1 in ((FRONT - 0.075, FRONT + 0.05), (back - 0.05, back + 0.075)):
-            p.box("slate", (-end - 0.03, y0, 2.46), (end + 0.03, y1, EAVE + 0.1))
+            p.box("slate", (-end - 0.03, y0, 2.46), (end + 0.03, y1, EAVE + 0.05))
     leaves = []
     for x in house["doors"]:
         door_frame(p, x)
@@ -165,7 +162,7 @@ def clear(x0, x1, z, taken):
 
 
 def gabled(p, colour, half, front, z0, cover):
-    """The walls under a ribbed roof, from z0 up, the same at the front and the back."""
+    """The walls under a sheet metal roof, from z0 up, the same at the front and the back."""
     back = 2 * cover.ridge - front
     shape = [(front, z0), (back, z0), *((y, cover.under(y)) for y in (back, cover.ridge, front))]
     return p.side(colour, shape, -half, half)
@@ -181,7 +178,7 @@ def loft(p, cover):
     corrugation(p, half, front, back, z0, upper.under, [])
     for x in (-0.75, 0.75):
         p.lathe(
-            "post", [(0, z0), (0.17, z0), (0.17, upper.eave + 0.02), (0, upper.eave + 0.02)], (x, front - 0.02, 0), 20
+            "post", [(0, z0), (0.17, z0), (0.17, upper.eave - 0.06), (0, upper.eave - 0.06)], (x, front - 0.02, 0), 20
         )
     upper.lay(p, 3)
 
@@ -236,7 +233,8 @@ def corrugation(p, end, front, back, foot_z, top, openings):
     """The iron walls' upright ribs from foot_z up, pinched in every 0.87 tiles."""
     wide, foot, deep = 0.17, 0.215, 0.085
 
-    def rib(place, z0, z1):
+    def rib(place, z0, z1, slant=lambda u: 0.0):
+        """`slant`: how much higher than z1 the rib ends, `u` beside its middle."""
         cuts = {z0: 1.0, z1: 1.0}
         for k in range(3):
             middle = 0.42 + 0.87 * k
@@ -245,13 +243,9 @@ def corrugation(p, end, front, back, foot_z, top, openings):
                     cuts[middle + off] = w
         verts, faces = [], []
         for z in sorted(cuts):
-            w = cuts[z]
-            verts += [
-                place(-foot * w, 0, z),
-                place(-wide * w, deep, z),
-                place(wide * w, deep, z),
-                place(foot * w, 0, z),
-            ]
+            for u, off in ((-foot, 0), (-wide, deep), (wide, deep), (foot, 0)):
+                u *= cuts[z]
+                verts.append(place(u, off, z + slant(u) if z == z1 else z))
         for r in range(len(cuts) - 1):
             faces += [(4 * r + i, 4 * r + i + 1, 4 * r + i + 5, 4 * r + i + 4) for i in range(3)]
         last = 4 * (len(cuts) - 1)
@@ -271,8 +265,14 @@ def corrugation(p, end, front, back, foot_z, top, openings):
     count = int((back - front - 0.3) / 2 / 0.45)
     for i in range(-count, count + 1):
         y = middle + i * 0.45
-        rib(lambda u, off, z, y=y: (e + off, y + u, z), foot_z, top(y) - 0.07)
-        rib(lambda u, off, z, y=y: (-e - off, y - u, z), foot_z, top(y) - 0.07)
+        for s in (-1, 1):  # cut off along the roof's slope, the middle one level below the ridge
+            z1 = top(y + (foot if i == 0 else 0)) - 0.02
+            rib(
+                lambda u, off, z, y=y, s=s: (s * (e + off), y + s * u, z),
+                foot_z,
+                z1,
+                lambda u, y=y, s=s, z1=z1, i=i: top(y + s * u) - 0.02 - z1 if i else 0.0,
+            )
 
 
 # -- windows and doors ---------------------------------------------------------------------------------
@@ -350,51 +350,35 @@ def door(p, x):
 
 # -- roofs ---------------------------------------------------------------------------------------------
 class Roof:
-    """The ribbed sheet: down both sides from the ridge, then bent steeply down at the eaves."""
+    """Two flat sides of corrugated sheet metal that meet in a ridge, alike at the front and the back."""
 
     def __init__(self, ridge, eave, reach):
         self.ridge, self.eave, self.reach = ridge, eave, reach
-        self.bend = reach - LIP[0]  # from the ridge to the bend
-        self.top = eave + LIP[1] + self.bend * PITCH
+        self.top = eave + reach * PITCH
 
-    def line(self, off):
-        """The sheet's profile (y, z) from the back eaves over the ridge to the front ones, moved out by
-        `off`. The eaves' ends stay level."""
-        points = [(self.reach, self.eave), (self.bend, self.eave + LIP[1]), (0, self.top)]
-        normals = []
-        for (a, b), (c, d) in zip(points, points[1:]):
-            n = math.hypot(a - c, d - b)
-            normals.append(((d - b) / n, (a - c) / n))
-        (ax, az), (bx, bz) = normals
-        k = off / (1 + ax * bx + az * bz)
-        half = [
-            (points[0][0] + off / ax, points[0][1]),
-            (points[1][0] + (ax + bx) * k, points[1][1] + (az + bz) * k),
-            (0, points[2][1] + off / bz),
-        ]
-        return [(self.ridge + d, z) for d, z in half] + [(self.ridge - d, z) for d, z in half[1::-1]]
+    def line(self, off, reach=None):
+        """The slopes' profile (y, z), moved out by `off`, as far as `reach` from the ridge: the back's
+        end, the ridge, the front's end."""
+        n = math.hypot(1, PITCH)
+        d = self.reach if reach is None else reach
+        y, z = d + off * PITCH / n, self.top - d * PITCH + off / n
+        return [(self.ridge + y, z), (self.ridge, self.top + off * n), (self.ridge - y, z)]
 
     def under(self, y):
-        d = abs(y - self.ridge)
-        return self.top - d * PITCH - max(0, d - self.bend) * (LIP[1] / LIP[0] - PITCH) - 0.07
+        """The height the walls below reach to: into the sheet's thickness."""
+        return self.top - abs(y - self.ridge) * PITCH - 0.03
 
     def lay(self, p, width):
         half = width / 2 - 0.03
-
-        def strip(colour, low, high, x0, x1, bevel=0.0):
-            return p.side(colour, self.line(high)[::-1] + self.line(low), x0, x1, bevel)
-
-        strip("sheet", -0.05, 0.0, -half, half)
+        front, ridge, back = (self.ridge - self.reach, self.eave), (self.ridge, self.top), self.line(0)[0]
+        for a, b in ((front, ridge), (ridge, back)):
+            p.add(kit.corrugated(-half, half, 2 * width, a, b, p.mat("metal")), 20)
         for s in (-1, 1):  # the boards under the gables' edges
             x0, x1 = sorted((s * (half - 0.09), s * (half - 0.01)))
-            strip("slate", -0.15, -0.04, x0, x1)
-        w, high = RIB
-        for k in range(width * 2):
-            x = (k + 0.5 - width) * 0.5
-            x0 = max(x - w / 2, -half - 0.01)
-            strip("roof", -0.02, high, x0, min(x + w / 2, half + 0.01), 0.022)
-        cap = [(-0.2, 0.0), (0.2, 0.0), (0.2, 0.03), (0.13, 0.17), (-0.13, 0.17), (-0.2, 0.03)]
-        p.side("roof", [(self.ridge + y, self.top + z) for y, z in cap], -half - 0.03, half + 0.03, 0.02)
+            p.side("slate", self.line(-0.032)[::-1] + self.line(-0.15), x0, x1)
+        # the ridge's cap, bent over the ribs and closed below
+        tall = 0.19 * 2 * half / (2 * width)
+        p.side("metal", self.line(tall + 0.03, 0.2)[::-1] + self.line(0, 0.2), -half - 0.01, half + 0.01)
 
 
 def flat_roof(p, half, back):

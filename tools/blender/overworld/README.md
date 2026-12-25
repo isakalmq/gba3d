@@ -334,11 +334,11 @@ another, so only the chimney carries the UVs its cement texture needs.
 | lilycove_store, _contest_hall, _motel, _harbor | 3,700–5,692 | 3–4 | a palette of plain colours; the harbor's roof has a metal of its own |
 | beacon | 1,112 | 1 | a palette of plain colours |
 | pacifidlog_house | 10,060 with its door | 2 | a palette of plain colours |
-| mauville_house, _shut, _bike_shop | 2,246–3,100 | 2–3 | a palette of plain colours |
-| mauville_house_iron | 4,416 | 3 | a palette of plain colours |
-| trick_house | 6,012 | 3 | a palette of plain colours |
+| mauville_house, _shut, _bike_shop | 1,872–2,652 | 3–4 | a palette of plain colours |
+| mauville_house_iron | 3,972 | 4 | a palette of plain colours |
+| trick_house | 5,268 | 4 | a palette of plain colours |
 | mauville_block, winstrate_house, cycling_road_gate | 2,536–3,998 | 2–3 | a palette of plain colours |
-| mauville_game_corner | 7,694 | 5 | a palette of plain colours |
+| mauville_game_corner | 6,838 | 5 | a palette of plain colours |
 | parked_bikes | 4,624 | 1 | a palette of plain colours |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 1 | a palette of plain colours |
 | floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
@@ -534,12 +534,14 @@ People, houses and signs stand at the raft's `DECK`, which is the `raft` type's 
 Read by where the drawing's shadows fall, like Slateport. Routes 110, 111 and 118 use the same parts, so
 `mauville_house.py` builds their houses too, one row of `HOUSES` each. What the drawings show:
 
-- **Ribbed roof.** One violet: the pale far side and the dark lip along the eaves are only light. The broad
-  ribs stand up from the sheet between them. The Trick House has a second, smaller storey with the same roof.
+- **Violet roof.** Two flat sides of corrugated sheet metal (`kit.corrugated`, as on Lilycove's harbor): the
+  pale far side and the dark strip along the eaves are only light. The Trick House has a second, smaller
+  storey with the same roof.
 - **Brick walls.** Round posts stand in front, and the corners are smooth piers. The bricks' joints are paint.
 - **Iron walls.** Upright ribs, pinched in at even heights.
 - **Flat roof.** A parapet, every other block of it a little higher, round a floor that lies lower.
-- **Game Corner.** Two frames of light bulbs that stand out, the arch half a tile before the other. The
+- **Game Corner.** A level roof with skylights, whose two ends slope down as the frame's corners do. Two
+  frames of square light bulbs that stand out, the arch half a tile before the other. The
   dark squares on the glass are what stands inside, painted on it. The sign over the arch leans back so that
   it can be read from above.
 
