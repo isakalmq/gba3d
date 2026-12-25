@@ -13,7 +13,8 @@ north west:
               square with a shadow to its right and below, so they stand out. The band has a dark edge
               on its inner side, where the shop front lies further back.
   the arch    the same again, half a tile further out (its feet are drawn 8 px lower). The two globes
-              have a shadow below them and stand out, and so do the lamps over the arch.
+              have a shadow below them and stand out, and so do the lamps over the arch. The
+              sign lies flat on the arch's level top.
   the front   mint glass with a white blind. The darker squares behind the orange stripe are what stands
               inside, seen through the glass, so they are painted on it. The pillars at the ends are
               pink with darker sides: round. The grilles on the blue board have no shadow: painted.
@@ -48,10 +49,11 @@ COLOURS = {
     "sign": "#eebcf4",
 }
 HALF = 3.47  # half the frame's width
-FRAME, FACE, BACK = -1.5, -1.28, 0.25  # the frame's face, the shop front's and the back wall's
-LEG, TOP, BAND = 0.44, 3.9, 0.55  # the frame's width at the sides, its height and that of its top band
-LEAN, DROP = 0.45, 0.55  # the roof's sloping ends: how far they lean in, and how high they are
+FRAME, FACE, BACK = -1.5, -1.28, 0.7  # the frame's face, the shop front's and the back wall's
+LEG, TOP, BAND = 0.44, 3.0, 0.5  # the frame's width at the sides, its height and that of its top band
+LEAN, DROP = 0.45, 0.45  # the roof's sloping ends: how far they lean in, and how high they are
 ARCH, ARCH_HALF, DOOR = -2.0, 0.98, 0.52  # the arch's face, half its width and half the opening's
+PORCH, HALL = 2.2, 1.86  # the height of its level top, and of the way in behind it
 INSIDE = -0.2  # how far back the dark in the entrance reaches
 PAINT = 0.008
 
@@ -66,7 +68,7 @@ def build(name, out, blend):
         inside=kit.material("inside", base="#413141", rough=0.9),
     )
     body = p.box("wall", (-HALF + 0.17, FACE, 0), (HALF - 0.17, BACK, TOP - DROP))
-    kit.cut(body, (-DOOR, FACE - 0.5, -0.2), (DOOR, INSIDE, 2.4), p.mat("inside"))
+    kit.cut(body, (-DOOR, FACE - 0.5, -0.2), (DOOR, INSIDE, HALL), p.mat("inside"))
     shop_front(p, body)
     frame(p)
     entrance(p)
@@ -95,19 +97,19 @@ def frame(p):
     p.front("brown", outline, (0, FRAME, 0), FACE - FRAME + 0.1, 0.02)
     y = FRAME - 0.015
     for k in range(24):
-        bulb(p, (k - 11.5) * 0.25, y, TOP - 0.25)
+        bulb(p, (k - 11.5) * 0.25, y, TOP - 0.23)
     for s in (-1, 1):
         x = s * (HALF - LEG / 2)
         for k in range(7):
-            bulb(p, x, y, 0.42 + 0.43 * k)
-        bulb(p, s * (HALF - 0.33), y, TOP - 0.47)
+            bulb(p, x, y, 0.33 + 0.315 * k)
+        bulb(p, s * (HALF - 0.32), y, TOP - 0.44)
         p.box("board", (x - LEG / 2 - 0.03, FRAME - 0.04, 0), (x + LEG / 2 + 0.03, FACE, 0.14), 0.015)
         p.box("navy", (x - LEG / 2 - 0.035, FRAME - 0.045, 0), (x + LEG / 2 + 0.035, FACE, 0.04))
 
 
 def shop_front(p, body):
     """Glass, pillars and the board over them, between the frame's sides and the arch."""
-    z0, z1 = 0.2, 2.22
+    z0, z1 = 0.2, 1.62
     for s in (-1, 1):
         middle, half = s * 1.75, 0.76
         p.recess([body], "wall", kit.rounded_rect(2 * half, z1 - z0, 0.01, 1), (middle, FACE, (z0 + z1) / 2), 0.1)
@@ -118,29 +120,29 @@ def shop_front(p, body):
             p.paint(colour, [[(x0 + a, y - off, c), (x0 + b, y - off, c), (x0 + b, y - off, d), (x0 + a, y - off, d)]])
 
         for k in range(3):
-            mark("machine", 0.16 + 0.48 * k, 0.4 + 0.48 * k, z0, 1.36, PAINT)
-        mark("stripe", 0, 2 * half, 0.72, 0.88, 2 * PAINT)
-        p.box("blind", (x0, y - 0.04, z1 - 0.26), (x1, y + 0.01, z1))
+            mark("machine", 0.16 + 0.48 * k, 0.4 + 0.48 * k, z0, 1.14, PAINT)
+        mark("stripe", 0, 2 * half, 0.6, 0.74, 2 * PAINT)
+        p.box("blind", (x0, y - 0.04, z1 - 0.2), (x1, y + 0.01, z1))
         p.box("grey", (x0 - 0.02, FACE - 0.08, 0), (x1 + 0.02, FACE + 0.05, z0 - 0.02), 0.015)
         # the round pillar beside the frame, on its base
         x, at, r = s * 2.77, FACE - 0.02, 0.2
-        p.lathe("wall", [(0, 0.3), (r, 0.3), (r, 2.4), (0, 2.4)], (x, at, 0), 18)
+        p.lathe("wall", [(0, 0.3), (r, 0.3), (r, 1.76), (0, 1.76)], (x, at, 0), 18)
         p.lathe("navy", [(0, 0.24), (r + 0.03, 0.24), (r + 0.03, 0.31), (0, 0.31)], (x, at, 0), 18)
         p.lathe("wall", [(0, 0), (r + 0.02, 0), (r + 0.02, 0.24), (0, 0.24)], (x, at, 0), 18)
     # the board: a grey border round blue fields with three grilles each
-    inner, low, high = HALF - LEG, 2.3, TOP - BAND + 0.05
+    inner, low, high = HALF - LEG, 1.7, TOP - BAND + 0.05
     face = FACE - 0.08
     p.box("grey", (-inner - 0.05, face, low), (inner + 0.05, FACE + 0.05, high), 0.01)
     p.box("navy", (-inner - 0.05, face + 0.02, low - 0.06), (inner + 0.05, FACE + 0.05, low))
     y = face - PAINT
-    a, b, c, d = inner - 0.07, 0.9, low + 0.09, high - 0.22
+    a, b, c, d = inner - 0.07, 0.9, low + 0.08, high - 0.2
 
     def quad(x0, x1, z0, z1, off=0.0):
         return [(x0, y - off, z0), (x1, y - off, z0), (x1, y - off, z1), (x0, y - off, z1)]
 
     fields = [
-        [(-a, y, c), (-b, y, c), (-b, y, d), (-a + 0.35, y, d), (-a, y, d - 0.35)],
-        [(b, y, c), (a, y, c), (a, y, d - 0.35), (a - 0.35, y, d), (b, y, d)],
+        [(-a, y, c), (-b, y, c), (-b, y, d), (-a + 0.28, y, d), (-a, y, d - 0.28)],
+        [(b, y, c), (a, y, c), (a, y, d - 0.28), (a - 0.28, y, d), (b, y, d)],
     ]
     p.paint("board", fields)
     grilles, bars = [], []
@@ -148,53 +150,44 @@ def shop_front(p, body):
         for x in (1.24, 1.74, 2.24):
             u = s * x
             grilles.append(quad(u - 0.19, u + 0.19, c + 0.06, d - 0.06, 0.005))
-            for z in (c + 0.17, c + 0.39):
-                bars.append(quad(u - 0.12, u + 0.12, z, z + 0.12, 0.01))
+            for z in (c + 0.13, c + 0.32):
+                bars.append(quad(u - 0.12, u + 0.12, z, z + 0.1, 0.01))
     p.paint("grey", grilles)
     p.paint("board", bars)
 
 
 def entrance(p):
     """The arch with its own bulbs, the lit sign and the two globes over it."""
-    top, spring, rise = 2.92, 2.02, 0.42
+    top, spring, rise = PORCH, 1.42, 0.4
     arch = [(DOOR * math.cos(t), spring + rise * math.sin(t)) for t in (math.pi * (1 - i / 10) for i in range(11))]
     outline = [(-ARCH_HALF, 0), (-DOOR, 0), *arch, (DOOR, 0), (ARCH_HALF, 0)]
-    outline += [(ARCH_HALF, top - 0.42), (ARCH_HALF - 0.4, top), (0.4 - ARCH_HALF, top), (-ARCH_HALF, top - 0.42)]
+    outline += [(ARCH_HALF, top - 0.38), (ARCH_HALF - 0.38, top), (0.38 - ARCH_HALF, top), (-ARCH_HALF, top - 0.38)]
     p.front("brown", outline, (0, ARCH, 0), 0.24, 0.02)
-    hall = p.box("wall", (-ARCH_HALF + 0.07, ARCH + 0.2, 0), (ARCH_HALF - 0.07, FACE + 0.05, top - 0.46))
-    kit.cut(hall, (-DOOR, ARCH - 0.5, -0.2), (DOOR, FACE + 0.5, 2.4), p.mat("inside"))
+    hall = p.box("wall", (-ARCH_HALF + 0.07, ARCH + 0.2, 0), (ARCH_HALF - 0.07, FACE + 0.05, top - 0.34))
+    kit.cut(hall, (-DOOR, ARCH - 0.5, -0.2), (DOOR, FACE + 0.5, HALL - 0.02), p.mat("inside"))
     p.box("inside", (-DOOR, FRAME, 0), (DOOR, INSIDE, 0.03))
-    # its roof slopes in like the arch's shoulders
-    roof = [(-ARCH_HALF + 0.05, top - 0.46), (ARCH_HALF - 0.05, top - 0.46), (ARCH_HALF - 0.43, top - 0.03)]
-    p.front("wall", [*roof, (0.43 - ARCH_HALF, top - 0.03)], (0, ARCH + 0.2, 0), FACE - ARCH - 0.2)
+    # its roof slopes in like the arch's shoulders, up to a level top
+    roof = [(-ARCH_HALF + 0.05, top - 0.36), (ARCH_HALF - 0.05, top - 0.36), (ARCH_HALF - 0.41, top - 0.03)]
+    p.front("wall", [*roof, (0.41 - ARCH_HALF, top - 0.03)], (0, ARCH + 0.2, 0), FACE - ARCH - 0.2)
+    p.box("brown", (0.4 - ARCH_HALF, ARCH + 0.2, top - 0.05), (ARCH_HALF - 0.4, FACE, top))
     y = ARCH - 0.015
     for s in (-1, 1):
         x = s * (DOOR + ARCH_HALF) / 2
         for k in range(5):
-            bulb(p, x, y, 0.38 + 0.43 * k)
-        bulb(p, s * 0.645, y, 2.5)
+            bulb(p, x, y, 0.31 + 0.31 * k)
+        bulb(p, s * 0.645, y, 1.86)
         p.box("board", (x - 0.26, ARCH - 0.04, 0), (x + 0.26, ARCH + 0.28, 0.14), 0.015)
         p.box("navy", (x - 0.265, ARCH - 0.045, 0), (x + 0.265, ARCH + 0.285, 0.04))
         # a globe on its bracket
         g = s * 0.74
-        p.lathe("slate", [(0, 2.6), (0.1, 2.62), (0.15, 2.92), (0, 2.94)], (g, ARCH + 0.12, 0), 14)
-        p.add(kit.sphere("globe", 0.235, (g, ARCH + 0.12, 3.12), p.mat("lamp"), segments=16, rings=10))
-    # the sign between the globes, and the three lamps under it
-    z0, z1, slant = top - 0.05, top + 0.64, 0.4  # it leans back, to be read from above
-    wedge = [(ARCH + 0.03, z0), (FACE, z0), (FACE, z1), (ARCH + 0.03 + slant, z1)]
-    p.side("brown", wedge, -0.56, 0.56, 0.02)
-
-    def panel(colour, x, a, b, off):
-        """A plate on the leaning face, from a to b of the way up it, `off` in front of it."""
-        n = math.hypot(slant, z1 - z0)
-        dy, dz = -off * (z1 - z0) / n, off * slant / n
-        low, high = ((ARCH + 0.03 + slant * t + dy, z0 + (z1 - z0) * t + dz) for t in (a, b))
-        p.plate(colour, [(-x, *low), (x, *low), (x, *high), (-x, *high)], 0.02, 0.008)
-
-    panel("border", 0.47, 0.14, 0.9, 0.0)
-    panel("sign", 0.39, 0.25, 0.79, 0.012)
+        p.lathe("slate", [(0, top - 0.32), (0.1, top - 0.3), (0.15, top - 0.02), (0, top)], (g, ARCH + 0.12, 0), 14)
+        p.add(kit.sphere("globe", 0.235, (g, ARCH + 0.12, top + 0.16), p.mat("lamp"), segments=16, rings=10))
+    # the sign lies flat on it, between the globes; the three lamps are below, over the way in
+    y0, y1 = ARCH + 0.06, FRAME - 0.04
+    p.box("border", (-0.47, y0, top - 0.02), (0.47, y1, top + 0.04), 0.012)
+    p.box("sign", (-0.39, y0 + 0.07, top), (0.39, y1 - 0.07, top + 0.052), 0.008)
     for x, w in ((-0.32, 0.12), (0, 0.27), (0.32, 0.12)):
-        p.box("lamp", (x - w / 2, ARCH - 0.07, 2.56), (x + w / 2, ARCH + 0.05, 2.68), 0.025)
+        p.box("lamp", (x - w / 2, ARCH - 0.07, 1.96), (x + w / 2, ARCH + 0.05, 2.08), 0.025)
 
 
 def roof(p):
@@ -229,7 +222,7 @@ def roof(p):
     for s in (-1, 1):
         shapes = []
         for k in range(6):
-            y = (front + back) / 2 + (k - 2.5) * 0.25
+            y = (front + back) / 2 + (k - 2.5) * (back - front) / 6.6
             points = []
             for t, v in ((0.25, -0.05), (0.25, 0.05), (0.85, 0.05), (0.85, -0.05)):
                 x = half - LEAN * t + PAINT * DROP / n

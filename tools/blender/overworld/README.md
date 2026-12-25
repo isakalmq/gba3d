@@ -338,7 +338,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | mauville_house_iron | 3,972 | 4 | a palette of plain colours |
 | trick_house | 5,268 | 4 | a palette of plain colours |
 | mauville_block, winstrate_house, cycling_road_gate | 2,536–3,998 | 2–3 | a palette of plain colours |
-| mauville_game_corner | 6,494 | 5 | a palette of plain colours |
+| mauville_game_corner | 6,538 | 5 | a palette of plain colours |
 | parked_bikes | 4,624 | 1 | a palette of plain colours |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 1 | a palette of plain colours |
 | floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
@@ -543,8 +543,8 @@ Read by where the drawing's shadows fall, like Slateport. Routes 110, 111 and 11
 - **Game Corner.** A level roof with skylights and with indents cut into its back edge, whose two ends
   slope down as the frame's corners do. Two
   frames of square light bulbs that stand out, the arch half a tile before the other. The
-  dark squares on the glass are what stands inside, painted on it. The sign over the arch leans back so that
-  it can be read from above.
+  dark squares on the glass are what stands inside, painted on it. The sign lies flat on the
+  level top of the arch.
 
 No drawing shows a building's back: the roofs are the same there, and the walls have no windows.
 
