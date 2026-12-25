@@ -10,6 +10,7 @@
 
 #include "doctest/doctest.h"
 #include "game.hpp"
+#include "map_features.hpp"
 #include "rom.hpp"
 
 using namespace emerald;
@@ -17,9 +18,8 @@ using namespace emerald::test;
 
 namespace {
 
-/// The objects on a map as the ROM's map data has it, with those of the strips of its neighbours
-/// and the border around it; with `own`, only those whose bottom row is on the map itself.
-std::vector<ObjectInstance> objects_on(const std::string& map, bool own = false) {
+/// A map's grid as the ROM's map data has it.
+MapGrid grid_of(const std::string& map) {
     std::ifstream f(rom_states::rom(), std::ios::binary);
     RomImage rom(std::vector<uint8_t>(std::istreambuf_iterator<char>(f), {}));
     const auto& d = bpee();
@@ -27,10 +27,17 @@ std::vector<ObjectInstance> objects_on(const std::string& map, bool own = false)
     REQUIRE(id != d.maps.end());
     auto grid = GridReader(d).load(rom, id->first.first, id->first.second);
     REQUIRE(grid);
-    auto objects = Game::of(d).objects.find(*grid, map, 0);
+    return *grid;
+}
+
+/// The objects on a map as the ROM's map data has it, with those of the strips of its neighbours
+/// and the border around it; with `own`, only those whose bottom row is on the map itself.
+std::vector<ObjectInstance> objects_on(const std::string& map, bool own = false) {
+    const MapGrid grid = grid_of(map);
+    auto objects = Game::of(bpee()).objects.find(grid, map, 0);
     if (own) {
         // the buffer is the map and gen3::MapOffset tiles round it, one more in the east (fieldmap.h)
-        int width = grid->width - 2 * grid->offset - 1, height = grid->height - 2 * grid->offset;
+        int width = grid.width - 2 * grid.offset - 1, height = grid.height - 2 * grid.offset;
         std::erase_if(objects, [&](const ObjectInstance& o) {
             int bottom = o.y + o.height - 1;
             return o.x < 0 || o.x + o.width > width || bottom < 0 || bottom >= height;
@@ -267,6 +274,48 @@ TEST_SUITE("rom") {
         // the brown rock is the General tileset's
         CHECK(doors(objects_on("ROUTE106", true), "rock.brown", 0) == Doors{{53, 12}, {51, 13}, {51, 15}});
         CHECK(doors(objects_on("ROUTE111", true), "rock.brown", 0).size() == 14);
+    }
+
+    TEST_CASE("objects: Lilycove's buildings, steps and beacon, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("LILYCOVE_CITY", true);
+        // MOVE_DELETERS_HOUSE and HOUSE1 to HOUSE4
+        CHECK(doors(objects, "house.lilycove", 1) == Doors{{36, 6}, {42, 6}, {55, 15}, {11, 22}, {12, 14}});
+        CHECK(doors(objects, "house.lilycove.wide", 2) == Doors{{39, 14}});  // POKEMON_TRAINER_FAN_CLUB
+        CHECK(doors(objects, "department_store", 4) == Doors{{27, 6}});      // DEPARTMENT_STORE_1F
+        CHECK(doors(objects, "contest_hall", 3) == Doors{{23, 24}});         // CONTEST_LOBBY
+        CHECK(doors(objects, "motel", 1) == Doors{{37, 24}});                // COVE_LILY_MOTEL_1F
+        CHECK(doors(objects, "harbor.lilycove", 3) == Doors{{12, 32}});      // HARBOR
+        // LILYCOVE_MUSEUM_1F is (11, 5) and (12, 5), at the back of a landing with the steps below it
+        CHECK(doors(objects, "museum.lilycove", 4) == Doors{{11, 6}});
+        CHECK(doors(objects, "museum.steps.upper", 0) == Doors{{11, 7}});  // 0x21a
+        CHECK(doors(objects, "museum.steps.lower", 1) == Doors{{11, 8}});  // 0x222
+        CHECK(doors(objects, "beacon", 0) == Doors{{61, 34}});             // 0x2a2
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || !type->drawn));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+    }
+
+    TEST_CASE("a ledge that runs on into a cliff turns there") {
+        // Lilycove's 0x06f at (46, 16), beside the cliff's 0x2b3 and over the ledge that drops west (0x085):
+        // the low ground's north-east corner. Its mirror image is 0x06e, on Route 118 at (19, 2) over 0x086.
+        auto ledge_at = [&](const std::string& map, Pos at) {
+            auto grid = grid_of(map);
+            for (const auto& f : features::find(grid))
+                if (f.kind == FeatureKind::Ledge && Pos{f.x, f.y} == at) return f;
+            return MapFeature{};
+        };
+        CHECK(ledge_at("LILYCOVE_CITY", {46, 16}) ==
+              MapFeature{FeatureKind::Ledge, 46, 16, Dir::West, LedgeShape::InnerCorner});
+        CHECK(ledge_at("ROUTE118", {19, 2}) ==
+              MapFeature{FeatureKind::Ledge, 19, 2, Dir::South, LedgeShape::InnerCorner});
     }
 
     TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {

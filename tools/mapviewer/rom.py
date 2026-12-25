@@ -47,9 +47,10 @@ class GameData:
         self._tileset_names = {addr: name for name, addr in d.get("tilesets", {}).items()}
         # what the game's behaviors mean (tiles_<game>.json beside it): MB_JUMP_SOUTH -> ledge_s
         tiles = Path(path).parent / f"tiles_{Path(path).stem}.json"
-        self.tile_classes: dict[str, str] = (
-            json.loads(tiles.read_text(encoding="utf-8"))["behaviors"] if tiles.exists() else {}
-        )
+        table = json.loads(tiles.read_text(encoding="utf-8")) if tiles.exists() else {}
+        self.tile_classes: dict[str, str] = table.get("behaviors", {})
+        # the metatiles that draw a ledge's inside corner, by tileset symbol
+        self.ledge_corners = {ts: {int(i, 16) for i in ids} for ts, ids in table.get("ledge_corners", {}).items()}
 
     def tileset_name(self, addr: int) -> str:
         """A tileset's symbol (gTileset_Fallarbor), or its address as 0x0833ABCD if unknown."""

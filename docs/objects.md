@@ -290,7 +290,7 @@ under a `free` type. Blocked tiles with no object are rock.
 
 `python3 tools/heights/objects.py seed ../pokeemerald` adds the blocked metatiles of outdoor
 maps that no pattern or tile entry names, as `unknown` or `unknown.plant`. It leaves out
-cliff roles, waterfalls and anything drawn mostly in its style's cliff colours. To name an
+cliff roles, waterfalls, ledge corners and anything drawn mostly in its style's cliff colours. To name an
 object:
 
 1. Add its type to the catalogue, with or without a model.

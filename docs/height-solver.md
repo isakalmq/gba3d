@@ -298,9 +298,9 @@ ground below. `Heights::deck_at` looks one up.
 **Ground classes.** What the ground is, per quarter tile (8x8 pixels): `grass`,
 `grass.tall`, `grass.path` (the pale grass paths of routes and Oldale), `path` (the
 pale paved paths of cities), `path.dirt`, `earth`, `sand`, `rock`, `ash`, the pavings
-(`paving.cobble`, `paving.slab`, `paving.brick`, `paving.tile`, and Slateport's pale
-`paving.cobble.pale` and `paving.slab.pale`), wood (`wood.deck`,
-`wood.log`, `wood.bridge`), water and so on (`tools/heights/grounds_bpee.json`, which
+(`paving.cobble`, `paving.slab`, `paving.brick`, `paving.tile`, Slateport's pale
+`paving.cobble.pale` and `paving.slab.pale`, and Lilycove's `paving.tile.beige`), wood
+(`wood.deck`, `wood.log`, `wood.bridge`), water and so on (`tools/heights/grounds_bpee.json`, which
 lists them with a plain colour each). A dotted name belongs to a family (`paving`), for
 a view without a look for the exact class. Most outdoor ground is `MB_NORMAL`, so the
 game doesn't say: the table gives each metatile a class, or one per quarter

@@ -905,6 +905,15 @@ class Parts:
         faces = [tuple(range(n, 2 * n)), *sides]
         return self.add(from_pydata("plate", points + top, faces, self.mat(colour)))
 
+    def paint(self, colour, shapes):
+        """Many flat marks as one mesh: `shapes` are outlines in space, counter-clockwise as seen
+        from outside, already a hair off the surface they are painted on."""
+        verts, faces = [], []
+        for shape in shapes:
+            faces.append(tuple(range(len(verts), len(verts) + len(shape))))
+            verts.extend(shape)
+        return self.add(from_pydata("paint", verts, faces, self.mat(colour)))
+
     def courses(self, colour, quad, count, thick):
         """A sloping face laid in `count` overlapping courses. `quad` is its corners: upper left,
         upper right, lower right, lower left, as seen from outside. Each course stands `thick`

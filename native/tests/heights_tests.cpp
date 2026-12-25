@@ -374,6 +374,23 @@ TEST_SUITE("data") {
             }
     }
 
+    TEST_CASE("Lilycove's museum stands a cliff above the street, and its steps climb it") {
+        // data/layouts/LilycoveCity/map.bin: the landing (0x212) at (11, 6), the steps (0x21a, 0x222) on
+        // rows 7 and 8, the street from row 9 on, and the cliff (0x079) beside the steps on row 7
+        const Heights& h = shipped();
+        for (int x : {11, 12}) {
+            CHECK(h.at("LILYCOVE_CITY", x, 6) == h.at("LILYCOVE_CITY", x, 9).value() + 2);
+            CHECK(h.at("LILYCOVE_CITY", x, 7) == h.at("LILYCOVE_CITY", x, 9));
+            CHECK(h.at("LILYCOVE_CITY", x, 8) == h.at("LILYCOVE_CITY", x, 9));
+        }
+        for (int x : {9, 10, 13, 14}) CHECK(h.surface_at("LILYCOVE_CITY", x, 7) == SurfaceRole::Face);
+        // the street is paved (0x23b), and the flowers over it stand on grass (0x004 at (17, 6))
+        const MapHeights* city = h.map("LILYCOVE_CITY");
+        REQUIRE(city);
+        CHECK(h.ground_classes[city->ground_class(18, 16)].name == "paving.tile.beige");
+        CHECK(h.ground_classes[city->ground_class(34, 12)].name == "grass");
+    }
+
     TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
     // Littleroot connects only to Route 101 (up); west, east and south its border block,
     // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the

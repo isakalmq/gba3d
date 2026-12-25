@@ -25,6 +25,7 @@ class _Data:
         self.behavior_names = game.behavior_names
         self.surfable = game.surfable
         self.tile_classes = game.tile_classes
+        self.ledge_corners = game.ledge_corners
         # a StaticMap's tileset "address" is an index into this list (from 1)
         self._tilesets = tilesets
 

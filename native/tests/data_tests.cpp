@@ -242,7 +242,14 @@ TEST_SUITE("data") {
         CHECK(t.ledge_facing(d.behavior("MB_JUMP_NORTHEAST")) == Dir::East);
         CHECK(t.grass_tuft(0x001, "gTileset_General", "gTileset_Petalburg"));
         CHECK_FALSE(t.grass_tuft(0x001, "gTileset_Building", "gTileset_Petalburg"));
-        // a class or a behavior the table doesn't know doesn't parse
+        // Route 101's 0x06E draws a ridge from the east that turns south, 0x06F its mirror image
+        CHECK(t.ledge_corner(0x06E, "gTileset_General", "gTileset_Petalburg") == Dir::South);
+        CHECK(t.ledge_corner(0x06F, "gTileset_General", "gTileset_Petalburg") == Dir::West);
+        CHECK(t.ledge_corner(0x06F, "gTileset_Building", "gTileset_Petalburg") == Dir::None);
+        // a class, a behavior or a corner the table doesn't know doesn't parse
+        CHECK_THROWS(Tiles::parse(R"({"metatiles": {"primary": 512, "total": 1024}, "behaviors": {},
+                                      "ledge_corners": {"gTileset_General": {"0x06e": "north"}}})",
+                                  d));
         CHECK_THROWS(Tiles::parse(
             R"({"metatiles": {"primary": 512, "total": 1024}, "behaviors": {"MB_TALL_GRASS": "lava"}})", d));
         CHECK_THROWS(
@@ -312,6 +319,16 @@ TEST_SUITE("data") {
                               "hall.dewford",
                               "tree.dewford",
                               "rock.brown",
+                              "house.lilycove",
+                              "house.lilycove.wide",
+                              "museum.lilycove",
+                              "museum.steps.upper",
+                              "museum.steps.lower",
+                              "department_store",
+                              "contest_hall",
+                              "motel",
+                              "harbor.lilycove",
+                              "beacon",
                               "house.slateport",
                               "house.slateport.wide",
                               "house.seashore",

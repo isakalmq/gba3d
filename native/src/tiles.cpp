@@ -32,6 +32,15 @@ constexpr Named Classes[] = {
     {"ledge_nw", TileClass::LedgeCorner, Dir::North},
     {"ledge_sw", TileClass::LedgeCorner, Dir::West},
 };
+
+/// An inside corner's turn (ledges.hpp) by which corner of the low ground it is.
+Dir corner_turn(std::string_view corner) {
+    if (corner == "nw") return Dir::South;
+    if (corner == "sw") return Dir::East;
+    if (corner == "se") return Dir::North;
+    if (corner == "ne") return Dir::West;
+    return Dir::None;
+}
 }  // namespace
 
 Tiles Tiles::parse(std::string_view text, const Data& d) {
@@ -57,12 +66,27 @@ Tiles Tiles::parse(std::string_view text, const Data& d) {
     if (auto tufts = root.find("grass_tufts"); tufts != root.end())
         for (const auto& [ts, ids] : tufts->items())
             for (const auto& id : ids) t.tufts_[ts].insert(std::stoi(id.get<std::string>(), nullptr, 16));
+    if (auto corners = root.find("ledge_corners"); corners != root.end())
+        for (const auto& [ts, ids] : corners->items())
+            for (const auto& [id, v] : ids.items()) {
+                auto corner = v.get<std::string>();
+                const Dir turn = corner_turn(corner);
+                if (turn == Dir::None) throw std::runtime_error("tiles: unknown ledge corner " + corner + " for " + id);
+                t.corners_[ts][std::stoi(id, nullptr, 16)] = turn;
+            }
     return t;
 }
 
 bool Tiles::grass_tuft(int mt, const std::string& primary, const std::string& secondary) const {
     auto it = tufts_.find(mt < metatiles_in_primary ? primary : secondary);
     return it != tufts_.end() && it->second.contains(mt);
+}
+
+Dir Tiles::ledge_corner(int mt, const std::string& primary, const std::string& secondary) const {
+    auto ts = corners_.find(mt < metatiles_in_primary ? primary : secondary);
+    if (ts == corners_.end()) return Dir::None;
+    auto it = ts->second.find(mt);
+    return it != ts->second.end() ? it->second : Dir::None;
 }
 
 }  // namespace emerald

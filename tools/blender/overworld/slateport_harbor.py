@@ -154,7 +154,11 @@ def entrance(p):
             for u, v in ((0.085, 0.03), (0.03, 0.085)):
                 x = s * (half + w) / 2
                 p.plate("grey", [(x - u, y, z - v), (x + u, y, z - v), (x + u, y, z + v), (x - u, y, z + v)], PAINT, 0)
-    # the life ring, in four red and four white parts
+    life_ring(p, y, top + 0.2)
+
+
+def life_ring(p, y, z):
+    """The life ring over the door, its middle at (y, z), in four red and four white parts."""
     n, big, thin = 24, 0.225, 0.085
     for k in range(8):
         verts, faces = [], []
@@ -163,14 +167,14 @@ def entrance(p):
             for j in range(8):
                 b = 2 * math.pi * j / 8
                 r = big + thin * math.cos(b)
-                verts.append((r * math.cos(a), y - 0.05 + thin * math.sin(b), top + 0.2 + r * math.sin(a)))
+                verts.append((r * math.cos(a), y - 0.05 + thin * math.sin(b), z + r * math.sin(a)))
         for i in range(3):
             faces += [(i * 8 + j, i * 8 + 8 + j, i * 8 + 8 + (j + 1) % 8, i * 8 + (j + 1) % 8) for j in range(8)]
         faces += [tuple(range(8)), tuple(range(31, 23, -1))]
         ob = kit.from_pydata("ring", verts, faces, p.mat("white" if k % 2 else "red"))
         kit._fix_normals(ob)
         p.add(ob, 50)
-    p.front("grey", circle(0.1, 10), (0, y - 0.03, top + 0.2), 0.05)
+    p.front("grey", circle(0.1, 10), (0, y - 0.03, z), 0.05)
 
 
 if __name__ == "__main__":
