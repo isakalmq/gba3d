@@ -344,8 +344,8 @@ jobs:
           make client
           make -C build/before client
 
-      # Both at once, which takes about half as long as in turn: Godot's import and the map
-      # building use one core. One Xvfb for both, since two starting together can pick the
+      # Both at once, which takes about a third less time than in turn: Godot's import and the
+      # map building use one core. One Xvfb for both, since two starting together can pick the
       # same display.
       - name: Render both
         if: steps.scope.outputs.draw == 'true'

@@ -86,6 +86,7 @@ checks its SHA-1). It must never be published:
 | Blender (`models` only) | Blender version | |
 | `build/rom-states` | `native/tests/rom.*`, `tools/build_rom.sh` | the real-ROM tests' starting states; the first run without them plays a new game |
 | ccache, one for each job that compiles | the job's name, then the commit | compiled objects of godot-cpp, mGBA and our own sources, found by content |
+| sources, one for each job that compiles | the job's name, `native/CMakeLists.txt`, `client/CMakeLists.txt` | godot-cpp and mGBA's clones |
 
 The CMake build folders are not cached: a checkout gives every source file a new time, so ninja
 would build everything again, godot-cpp included. ccache compares contents instead. The Makefile

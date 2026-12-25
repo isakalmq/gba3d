@@ -55,6 +55,17 @@ runs:
         key: ccache-${{ inputs.ccache }}-${{ github.sha }}
         restore-keys: ccache-${{ inputs.ccache }}-
 
+    # godot-cpp and mGBA's sources, which CMake's FetchContent clones at pinned versions: a clone
+    # from GitHub usually takes seconds, but now and then minutes.
+    - name: Cache fetched sources
+      if: inputs.ccache != ''
+      uses: actions/cache@v4
+      with:
+        path: |
+          build/*/_deps/*-src
+          build/*/_deps/*-subbuild
+        key: sources-${{ inputs.ccache }}-${{ hashFiles('native/CMakeLists.txt', 'client/CMakeLists.txt') }}
+
     - name: Set up ccache
       if: inputs.ccache != ''
       shell: bash
