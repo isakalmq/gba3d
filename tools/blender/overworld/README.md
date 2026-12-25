@@ -347,7 +347,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | mauville_block, winstrate_house, cycling_road_gate | 2,536–3,998 | 2–3 | a palette of plain colours |
 | mauville_game_corner | 6,538 | 5 | a palette of plain colours |
 | parked_bikes | 4,624 | 1 | a palette of plain colours |
-| hot_spring | 3,458 | 3 | none |
+| hot_spring | 3,458 | 6 | none |
 | duckboard | 88–816 per piece | 1 | a palette of plain colours |
 | sand_heap | 306 | 1 | none |
 | steam | 400 per puff | 1 | none |

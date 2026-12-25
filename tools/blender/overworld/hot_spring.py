@@ -8,8 +8,8 @@ writes all four to godot/assets/overworld, or only --variant's. Read off the Lav
 
   hot_spring  the ring of rocks and its water, a 6x5 block (0x299-0x29d over 0x2b1-0x2b5). The drawing
               has two courses: pale stones round the water's edge, and before them on the outside a lower
-              row that is dark because it lies in their shade. All are one colour here, over a dark core
-              that shows in the gaps.
+              row in their shade, dark blue. Each stone's sides are darker than its top, so that the ring
+              keeps the drawing's contrast, and a nearly black core shows in the gaps.
   duckboard   `boards` two racks of slats on a bearer each (0x2ae), `steps` two treads down from them to
               the Center's door (0x29e), `steps_wet` the same into the pool, the lower one just above
               the water (0x29c), and `post` the stub of wood beside the door (0x24a)
@@ -38,7 +38,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import bmesh  # noqa: E402
 import kit  # noqa: E402
 
-STONE, CORE = "#b3b2a1", "#434861"
+# the tops and the sides of the course round the water and of the one in its shade, and the gaps
+STONE, SHADED, CORE = ("#a6a696", "#62636c"), ("#5c6080", "#343a5c"), "#1f2546"
+STEEP = 0.68  # a face whose normal rises less than this is a side
 WOOD, FRAME = "#d9b862", "#5d4a3c"
 SAND = "#ecd184"
 
@@ -98,12 +100,17 @@ def cuts(rng):
 
 def hot_spring(out, blend):
     rng = random.Random(4)
-    stone, core = kit.material("stone", base=STONE, rough=0.85), kit.material("core", base=CORE, rough=0.95)
-    lumps = []
-    for i, (off, along, across, tall) in enumerate(STONES):
+    core, courses = kit.material("core", base=CORE, rough=0.95), []
+    for i, (name, colour, (off, along, across, tall)) in enumerate(zip(("stone", "shaded"), (STONE, SHADED), STONES)):
+        lumps = []
         for x, y, a in ring(off, APART, i * 0.5):
             wide, deep, high = (v * rng.uniform(0.93, 1.07) for v in (along, across, tall))
             lumps.append(((x, y), (wide, deep, high), cuts(rng), a + math.pi / 2 + rng.uniform(-0.15, 0.15)))
+        rocks = kit.rock(lumps, kit.material(name, base=colour[0], rough=0.85))
+        rocks.data.materials.append(kit.material(f"{name}_side", base=colour[1], rough=0.85))
+        for face in rocks.data.polygons:
+            face.material_index = int(face.normal.z < STEEP)
+        courses.append(rocks)
     # the core under both courses, from just behind the water's edge
     solid = bmesh.new()
     inner, outer = ring(-0.05), ring(OUT + 0.08)
@@ -115,7 +122,7 @@ def hot_spring(out, blend):
         for i in range(len(a)):
             j = (i + 1) % len(a)
             solid.faces.new((a[i], a[j], b[j], b[i]))
-    model = kit.join([kit.rock(lumps, stone), kit.from_bmesh("core", solid, core)], "hot_spring")
+    model = kit.join([*courses, kit.from_bmesh("core", solid, core)], "hot_spring")
     kit.apply_transforms(model)
     kit.export([model, pool()], "hot_spring", out, blend)
 
