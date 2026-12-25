@@ -25,6 +25,14 @@
    "label": "Mossdeep's big clipped tree", "ground": "free",
    "model": {"props": ["overworld/mossdeep_tree_big"], "at": [1.5, 2.3], "ground": [1, 2], "turn": "random"}
   },
+  "tree.dewford": {
+   "label": "Dewford's slim tree", "ground": "free", "fragments": "hide",
+   "model": {"props": ["overworld/dewford_tree"], "at": [0.5, 1.6], "ground": [0, 1], "scale_jitter": 0.06, "turn": "random"}
+  },
+  "rock.brown": {
+   "label": "Brown boulder",
+   "model": {"props": ["overworld/brown_rock"], "scale_jitter": 0.08, "turn": "random"}
+  },
   "rock.white": {
    "label": "White rock", "model": {"props": ["overworld/white_rock"]}
   },
@@ -214,6 +222,14 @@
   },
   "space_center": {
    "label": "Space Center and its rocket", "model": {"scene": "overworld/space_center", "at": [4.5, 6.5]}
+  },
+  "house.dewford": {
+   "label": "Dewford house",
+   "model": {"scene": "overworld/dewford_house", "at": [2.0, 2.5]}
+  },
+  "hall.dewford": {
+   "label": "Dewford Town Hall",
+   "model": {"scene": "overworld/dewford_hall", "at": [2.5, 2.5]}
   },
   "house.slateport": {
    "label": "Slateport house", "model": {"scene": "overworld/slateport_house", "at": [2.0, 2.5]}

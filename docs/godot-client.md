@@ -353,6 +353,9 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | Slateport's market | `overworld/market_stall` (`wide`, `narrow`, and `gate` over the ways in), `overworld/market_goods` (a mesh per kind) |
 | sailing boat, rowing boat, bollard, round bush | `overworld/sailboat` (`one`, `pair`), `overworld/rowboat`, `overworld/bollard`, `overworld/round_bush` |
 | low white wall (Slateport, Routes 110, 122 and 123, Battle Frontier) | `overworld/sea_wall`, a mesh per side or corner of the tile it runs along |
+| Dewford's houses and Town Hall | `overworld/dewford_house`, `overworld/dewford_hall` |
+| tree of Dewford and Routes 105 to 107 | `overworld/dewford_tree`, one tile wide, any turn |
+| brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
 | puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles |

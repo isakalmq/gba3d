@@ -205,6 +205,27 @@
   },
   {
    "type": "bridge",
+   "secondary": "gTileset_Dewford",
+   "rows": ["228|229|230|231"]
+  },
+  {
+   "type": "house.dewford",
+   "secondary": "gTileset_Dewford",
+   "rows": ["?20b ?20c ?20c|212 ?20d|218", "213 214 214 215", "20e 21d 21e 20f", "216 225 226 217"]
+  },
+  {
+   "type": "hall.dewford",
+   "secondary": "gTileset_Dewford",
+   "rows": ["?20b|211 ?20c|212 ?20c ?20c ?20d", "213 214 214 214 215", "20e 21f 21d 21e 20f", "216 227 225 226 217"]
+  },
+  {
+   "type": "tree.dewford",
+   "secondary": "gTileset_Dewford",
+   "rows": ["219|239|242|243|247|287|28f", "23a|243|211|212|218"]
+  },
+  {"type": "rock.brown", "primary": "gTileset_General", "rows": ["0e2"]},
+  {
+   "type": "bridge",
    "secondary": "gTileset_Rustboro",
    "piece": "half",
    "rows": [
@@ -1660,26 +1681,7 @@
   },
   "gTileset_Dewford": {
    "0x209": "unknown",
-   "0x20a": "unknown",
-   "0x20e": "unknown",
-   "0x20f": "unknown",
-   "0x211": "unknown",
-   "0x212": "unknown",
-   "0x213": "unknown",
-   "0x214": "unknown",
-   "0x215": "unknown",
-   "0x218": "unknown",
-   "0x21d": "unknown",
-   "0x21e": "unknown",
-   "0x21f": "unknown",
-   "0x226": "unknown",
-   "0x227": "unknown",
-   "0x231": "unknown",
-   "0x239": "unknown.plant",
-   "0x23a": "unknown",
-   "0x242": "unknown.plant",
-   "0x243": "unknown.plant",
-   "0x247": "unknown.plant"
+   "0x20a": "unknown"
   },
   "gTileset_EverGrande": {
    "0x200": "unknown",
