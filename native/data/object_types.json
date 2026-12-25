@@ -163,6 +163,9 @@
   "bridge.shadow": {
    "label": "Water by a bridge", "ground": "overpass", "drawn": false
   },
+  "roof.back": {
+   "label": "Ground behind a building, under the far edge of its roof", "drawn": false
+  },
   "water": {
    "label": "Water that is plain ground to the game", "ground": "water", "drawn": false
   },
@@ -230,6 +233,38 @@
   "hall.dewford": {
    "label": "Dewford Town Hall",
    "model": {"scene": "overworld/dewford_hall", "at": [2.5, 2.5]}
+  },
+  "house.lilycove": {
+   "label": "Lilycove house", "model": {"scene": "overworld/lilycove_house", "at": [2.0, 1.5]}
+  },
+  "house.lilycove.wide": {
+   "label": "Wide Lilycove house", "model": {"scene": "overworld/lilycove_house_wide", "at": [2.5, 1.5]}
+  },
+  "museum.lilycove": {
+   "label": "Lilycove Museum", "model": {"scene": "overworld/lilycove_museum", "at": [5.0, 3.5]}
+  },
+  "museum.steps.upper": {
+   "label": "Upper half of the museum's steps", "stand_height": 0.75,
+   "model": {"props": ["overworld/lilycove_museum_steps#upper"], "at": [1.0, 0.5]}
+  },
+  "museum.steps.lower": {
+   "label": "Lower half of the museum's steps", "stand_height": 0.25,
+   "model": {"props": ["overworld/lilycove_museum_steps#lower"], "at": [2.0, 0.5]}
+  },
+  "department_store": {
+   "label": "Department Store", "model": {"scene": "overworld/lilycove_store", "at": [4.5, 5.5]}
+  },
+  "contest_hall": {
+   "label": "Contest Hall", "model": {"scene": "overworld/lilycove_contest_hall", "at": [3.5, 5.5]}
+  },
+  "motel": {
+   "label": "Cove Lily Motel", "model": {"scene": "overworld/lilycove_motel", "at": [3.0, 3.5]}
+  },
+  "harbor.lilycove": {
+   "label": "Lilycove Harbor", "model": {"scene": "overworld/lilycove_harbor", "at": [3.5, 4.5]}
+  },
+  "beacon": {
+   "label": "White beacon", "model": {"props": ["overworld/beacon"], "at": [0.5, 1.5]}
   },
   "house.slateport": {
    "label": "Slateport house", "model": {"scene": "overworld/slateport_house", "at": [2.0, 2.5]}

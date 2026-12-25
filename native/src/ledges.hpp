@@ -6,7 +6,8 @@
 // ...), which look like ledges but can't be jumped; the game's tiles_<game>.json says which
 // behaviors are which (TileClass::Ledge, LedgeCorner). Inside corners, where a ridge turns
 // back on the high side, are plain blocked tiles (Route 101's 0x06E). Their shape is read
-// from the tiles around them, so none of this needs a tileset's metatile ids.
+// from the two ridges that meet there. Where only one does, because the ledge runs on into a
+// cliff (Lilycove City), the metatile says it: tiles_<game>.json's ledge_corners.
 //
 // On the GBA the ridge runs through a ledge tile on the side it drops to (the lower half of
 // a south ledge), with the high ground behind it. Each piece's ridge reaches its tile's edge

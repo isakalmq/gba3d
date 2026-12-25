@@ -310,7 +310,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
     });
     // A ledge's inside corner is a plain blocked tile that the ledge finder recognises by the
     // ridges running into it; the object table may also list its metatile as an unnamed
-    // object (Route 104's 0x06F). The ridge piece is what it draws, not a crate.
+    // object. The ridge piece is what it draws, not a crate.
     std::erase_if(placed, [&](const ObjectInstance& o) {
         const ObjectType* t = objects.type(o.type);
         if (t && t->identified) return false;

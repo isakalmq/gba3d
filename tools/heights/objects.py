@@ -11,7 +11,8 @@ outdoor map, with no cliff role and not a waterfall, that no pattern or tile ent
 is added as a single tile when less than half of its pixels are colours of its terrain
 style's cliff tiles: "unknown.plant" when mostly green, else "unknown". Name them by
 moving them into a pattern or giving them a type. Metatiles listed under "empty" (plain
-ground with nothing on it, such as open sea the game blocks) are never added.
+ground with nothing on it, such as open sea the game blocks) and ledge corners
+(tiles_bpee.json) are never added.
 """
 
 from __future__ import annotations
@@ -126,6 +127,7 @@ def seed(root: Path, table: ObjectTable) -> int:
                     maps.data.tile_classes.get(beh) == "waterfall"
                     or table.of_metatile(ts, mid)
                     or mid in table.empty.get(ts, ())
+                    or mid in maps.data.ledge_corners.get(ts, ())
                 ):
                     continue
                 if RO.is_cliff(g.roles[y * m.width + x]):

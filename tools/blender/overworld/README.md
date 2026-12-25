@@ -84,6 +84,13 @@ dewford_house.py  Dewford's house and its Town Hall, a tile wider (both, or --va
                                                              -> godot/assets/overworld/dewford_house.glb, dewford_hall.glb
 dewford_nature.py  Dewford's slim tree, and the brown rock of beaches and the desert (both, or --variant NAME)
                                                              -> godot/assets/overworld/dewford_tree.glb, brown_rock.glb
+lilycove_house.py  Lilycove's house, and the Trainer Fan Club, a tile wider (both, or --variant NAME)
+                                                             -> godot/assets/overworld/lilycove_house.glb, lilycove_house_wide.glb
+lilycove_museum.py  the Lilycove Museum and the flight of steps up to it (both, or --variant NAME)
+                                                             -> godot/assets/overworld/lilycove_museum.glb, lilycove_museum_steps.glb
+lilycove_store.py, lilycove_contest_hall.py, lilycove_motel.py, lilycove_harbor.py
+              Lilycove's other big buildings, one each     -> godot/assets/overworld/<script's name>.glb
+beacon.py     the white beacon on Lilycove's cape          -> godot/assets/overworld/beacon.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -222,6 +229,11 @@ buildings. Room files can stage an outdoor preview.
 | `dewford_house`, `dewford_hall` | their 4x4 and 5x4 blocks (0x20b-0x227); the door (0x225) in the second or third column of the bottom row | the middle of the width, 1.5 tiles north of the block's south edge |
 | `dewford_tree` | one per crown (0x219, 0x239, 0x242, 0x243, 0x247, 0x287, 0x28f) over a trunk (0x23a) or what hides it (0x243, or a house's roof); any turn, size 0.97-1.03 | the trunk tile, a little south of its middle |
 | `brown_rock` | one per tile 0x0e2 of the General tileset; any turn, size 0.96-1.04 | the tile's centre |
+| `lilycove_house`, `lilycove_house_wide` | their 4x3 and 5x3 blocks (0x235-0x267); the door (0x246) in the second or third column of the bottom row. The roof's far edge is drawn on the row behind, which isn't part of the block: people walk there, or it is a cliff | the middle of the width, 1.5 tiles north of the block's south edge |
+| `lilycove_museum` | its 10x5 block (0x200-0x281), the landing before its door in the middle of the bottom row | the middle of the width, 1.5 tiles north of the block's south edge |
+| `lilycove_museum_steps` | `upper` on its two walkable tiles (0x21a, 0x21b), with the cliff carrying on under its side walls, and `lower` on 0x221-0x224 | the middle of its own row, on the lower ground |
+| `lilycove_store`, `_contest_hall`, `_motel`, `_harbor` | their blocks (0x2ed-0x30f, 0x2c0-0x2e4, 0x293-0x2bf, 0x348-0x35e) | the middle of the width, 1.5 tiles north of the block's south edge |
+| `beacon` | 0x240 over 0x2a2 | the lower tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -298,6 +310,11 @@ another, so only the chimney carries the UVs its cement texture needs.
 | dewford_house, _hall | 6,012–6,956 | 3 | a palette of plain colours |
 | dewford_tree | 685 | 1 | a palette of plain colours |
 | brown_rock | 48 | 1 | none, one plain colour |
+| lilycove_house, _wide | 3,456–4,124 | 3 | a palette of plain colours |
+| lilycove_museum | 7,590 | 3 | a palette of plain colours |
+| lilycove_museum_steps | 824 across two meshes | 1 | a palette of plain colours |
+| lilycove_store, _contest_hall, _motel, _harbor | 4,668–5,692 | 3 | a palette of plain colours |
+| beacon | 1,112 | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
 ## Littleroot Town around the lab
@@ -450,6 +467,22 @@ A tree is one tile wide and two tall. In a wood each crown hides the trunk behin
 crown (0x243) as the lower tile too. The two behind the house at (7, 5) have their trunks behind its roof.
 
 The dock (0x228-0x231) is the `bridge` type, like Route 104's.
+
+## Lilycove City
+
+Read by where the drawing's shadows fall, like Slateport. Each script's docstring says what was read from
+its sprite. The main ones:
+
+- **Houses.** The roof is one blue. The two pillars by the door are round and stand free of the wall. The
+  strip along the wall's foot has no shadow and is painted. The motel's roofs are built by the same `Gable`.
+- **Museum.** The roof's field is sunk behind its rim, and the rings on it are paint. The dashes on the
+  porch's roof come back as pale ones on the floor below, so they are slots that let the light through.
+- **Contest Hall.** The spots on the roof are pale on their lower right side, so they are dimples, not studs.
+- **Department Store.** All the stripes on the wall are paint. The drawing runs out of the top of the map,
+  so its roof is made up. It has two rows of arched windows closer together than drawn, which keeps it low
+  enough for the landscape camera.
+
+Every roof is the same at the front and the back.
 
 ## The ledge kit
 

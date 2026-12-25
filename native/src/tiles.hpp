@@ -49,11 +49,15 @@ public:
     /// Plain grass that the views dress with a few tufts: metatile `mt` of a map whose
     /// tilesets are named `primary` and `secondary` (tileset symbols).
     bool grass_tuft(int mt, const std::string& primary, const std::string& secondary) const;
+    /// The turn of the inside ledge corner that metatile `mt` draws (ledges.hpp: South for the
+    /// low ground's north-west corner), or None if it draws none.
+    Dir ledge_corner(int mt, const std::string& primary, const std::string& secondary) const;
 
 private:
     std::array<TileClass, 256> classes_{};
     std::array<Dir, 256> facing_{};
     std::unordered_map<std::string, std::set<int>> tufts_;   // tileset -> metatile ids
+    std::unordered_map<std::string, std::unordered_map<int, Dir>> corners_;   // tileset -> metatile id -> turn
 };
 
 }  // namespace emerald

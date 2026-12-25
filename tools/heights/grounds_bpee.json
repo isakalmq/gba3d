@@ -48,13 +48,15 @@
   "grass.litter": "#8cbc8a",
   "earth.dug": "#835a5a",
   "paving.cobble.pale": "#dadae6",
-  "paving.slab.pale": "#d7d7e4"
+  "paving.slab.pale": "#d7d7e4",
+  "paving.tile.beige": "#cfcdac"
  },
  "maps": {
   "ROUTE114": {"0x208,0x220-0x222,0x228,0x22a,0x233-0x265": "rock.olive"},
   "ROUTE115": {"0x0e8,0x208,0x233-0x265,0x32a-0x32b,0x332-0x333": "rock.olive"},
   "ROUTE109": {"0x2c0-0x2c2": "covered"},
-  "SLATEPORT_CITY": {"0x275-0x276,0x27e,0x2b8-0x2bc,0x2c4": "sand"}
+  "SLATEPORT_CITY": {"0x275-0x276,0x27e,0x2b8-0x2bc,0x2c4": "sand"},
+  "LILYCOVE_CITY": {"0x003-0x004,0x1ce-0x1f3,0x212-0x213,0x261-0x262,0x2a2": "grass"}
  },
  "behaviors": {
   "MB_TALL_GRASS": "grass.tall",
@@ -179,8 +181,10 @@
    "gTileset_Rustboro 0x2cb"
   ],
   "paving.tile": [
-   "gTileset_Lilycove 0x23a",
    "gTileset_BattleFrontierOutsideWest 0x269"
+  ],
+  "paving.tile.beige": [
+   "gTileset_Lilycove 0x23a"
   ],
   "wood.deck": [
    "gTileset_Fortree 0x23e",
@@ -1896,14 +1900,14 @@
    "0x212": [
     "paving.slab",
     "paving.slab",
-    "paving.tile",
-    "paving.tile"
+    "paving.tile.beige",
+    "paving.tile.beige"
    ],
    "0x213": [
     "paving.slab",
     "paving.slab",
-    "paving.tile",
-    "paving.tile"
+    "paving.tile.beige",
+    "paving.tile.beige"
    ],
    "0x21a": null,
    "0x21b": null,
@@ -1912,22 +1916,22 @@
    "0x223": null,
    "0x228": "water",
    "0x229": "water",
-   "0x22a": "paving.tile",
-   "0x22b": "paving.tile",
-   "0x22c": "paving.tile",
+   "0x22a": "paving.tile.beige",
+   "0x22b": "paving.tile.beige",
+   "0x22c": "paving.tile.beige",
    "0x22d": "grass",
    "0x22e": "grass",
    "0x22f": "grass",
    "0x230": "water",
    "0x231": "water",
-   "0x232": "paving.tile",
-   "0x233": "paving.tile",
-   "0x234": "paving.tile",
+   "0x232": "paving.tile.beige",
+   "0x233": "paving.tile.beige",
+   "0x234": "paving.tile.beige",
    "0x238": "water",
    "0x239": "water",
-   "0x23a": "paving.tile",
-   "0x23b": "paving.tile",
-   "0x23c": "paving.tile",
+   "0x23a": "paving.tile.beige",
+   "0x23b": "paving.tile.beige",
+   "0x23c": "paving.tile.beige",
    "0x240": "water.shallow",
    "0x260": [
     "grass",

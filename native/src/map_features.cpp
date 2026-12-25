@@ -16,11 +16,8 @@ std::optional<FeatureKind> grass_kind(const Data& d, int behavior) {
 
 bool is_plain_grass(const MapGrid& g, int x, int y) {
     const Data& d = *g.data;
-    auto name = [&](uint32_t ts) {
-        auto it = d.tileset_names.find(ts);
-        return it != d.tileset_names.end() ? it->second : std::string();
-    };
-    return Game::of(d).tiles.grass_tuft(g.drawn_metatile_at(x, y), name(g.primary_tileset), name(g.secondary_tileset));
+    return Game::of(d).tiles.grass_tuft(g.drawn_metatile_at(x, y), d.tileset_name(g.primary_tileset),
+                                        d.tileset_name(g.secondary_tileset));
 }
 
 std::vector<MapFeature> find(const MapGrid& g, int margin) {

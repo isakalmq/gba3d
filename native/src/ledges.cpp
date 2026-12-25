@@ -52,8 +52,11 @@ std::vector<Port> ports(LedgeShape shape, Dir f) {
 
 std::vector<MapFeature> find(const MapGrid& g) {
     const Tiles& tiles = Game::of(*g.data).tiles;
+    const std::string primary = g.data->tileset_name(g.primary_tileset);
+    const std::string secondary = g.data->tileset_name(g.secondary_tileset);
 
-    // 1. what the behaviors say (tiles_<game>.json): runs (shape settled below) and outside corners
+    // 1. what tiles_<game>.json says: of the behaviors, runs (shape settled below) and outside
+    // corners; of the metatiles, inside corners
     Pieces pieces;
     for (int by = 0; by < g.height; by++)
         for (int bx = 0; bx < g.width; bx++) {
@@ -63,9 +66,11 @@ std::vector<MapFeature> find(const MapGrid& g) {
             if (cls == TileClass::Ledge) pieces[{bx, by}] = {LedgeShape::Straight, tiles.ledge_facing(beh)};
             else if (cls == TileClass::LedgeCorner)
                 pieces[{bx, by}] = {LedgeShape::OuterCorner, tiles.ledge_facing(beh)};
+            else if (Dir turn = tiles.ledge_corner(g.metatile(bx, by), primary, secondary); turn != Dir::None)
+                pieces[{bx, by}] = {LedgeShape::InnerCorner, turn};
         }
 
-    // 2. corners with no ledge behavior: a blocked tile two ridges run into at a right angle
+    // 2. corners the tables don't name: a blocked tile two ridges run into at a right angle
     Pieces inferred;
     const ObjectMap& objects = Game::of(*g.data).objects;
     for (int by = 0; by < g.height; by++)

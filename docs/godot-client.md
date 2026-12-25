@@ -355,6 +355,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | low white wall (Slateport, Routes 110, 122 and 123, Battle Frontier) | `overworld/sea_wall`, a mesh per side or corner of the tile it runs along |
 | Dewford's houses and Town Hall | `overworld/dewford_house`, `overworld/dewford_hall` |
 | tree of Dewford and Routes 105 to 107 | `overworld/dewford_tree`, one tile wide, any turn |
+| Lilycove's houses, museum, Department Store, Contest Hall, motel and harbor | `overworld/lilycove_house`, `_house_wide`, `_museum`, `_store`, `_contest_hall`, `_motel`, `_harbor` |
+| steps up to Lilycove's museum, white beacon | `overworld/lilycove_museum_steps` (`upper`, `lower`), `overworld/beacon` |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
@@ -379,11 +381,11 @@ To try other models, drop GLB files into `assets/` and change the type's model (
 ## Ledges
 
 Ledges (the one-way ridges you can jump down but not climb) come from `native/src/ledges.cpp`,
-which `features::find` calls. It needs only the tiles' behaviors, not a tileset's
-metatile ids: `MB_JUMP_SOUTH` and the other three are the ridge itself, and
+which `features::find` calls. It goes by the tiles' behaviors: `MB_JUMP_SOUTH` and the other three are the ridge itself, and
 `MB_JUMP_SOUTHEAST` and the others are its outside corners (they can't be jumped). An
 inside corner, where a ridge turns back around the low ground (Route 101's `0x06E`), is a
-plain blocked tile, so it is recognised by the two ridges that run into it. Each ledge
+plain blocked tile, so it is recognised by the two ridges that run into it, or where one of
+them is a cliff (Lilycove City) by its metatile (`ledge_corners` in `tiles_bpee.json`). Each ledge
 tile becomes a `FeatureKind::Ledge` with the way it drops (`facing`) and which piece of
 the ridge it is (`LedgeShape`: a straight run, its left or right end seen from below, a
 ledge one tile long, an outer or an inner corner), read from which neighbours it joins.

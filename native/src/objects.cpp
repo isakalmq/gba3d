@@ -242,11 +242,8 @@ const std::string& ObjectMap::overridden(const std::string& map, int x, int y, c
 std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string& map, int margin) const {
     std::vector<ObjectInstance> out;
     if (!g.data) return out;
-    auto tileset = [&](uint32_t addr) {
-        auto it = g.data->tileset_names.find(addr);
-        return it == g.data->tileset_names.end() ? std::string() : it->second;
-    };
-    const std::string primary = tileset(g.primary_tileset), secondary = tileset(g.secondary_tileset);
+    const std::string primary = g.data->tileset_name(g.primary_tileset);
+    const std::string secondary = g.data->tileset_name(g.secondary_tileset);
     const int O = g.offset;
     const int x0 = -margin, y0 = -margin, w = g.width + 2 * margin, h = g.height + 2 * margin;
     std::vector<bool> covered(static_cast<size_t>(w) * h);

@@ -64,6 +64,9 @@ tools (`tools/mapviewer/rom.py`'s `GameData.tile_classes`).
   code never guesses from a behaviour's name (`MB_INDOOR_ENCOUNTER` has "DOOR" in it).
 - `grass_tufts`: per tileset, the metatiles of plain grass that the views dress with a few
   tufts.
+- `ledge_corners`: per tileset, the metatiles that draw a ledge turning back around the low
+  ground, and which corner of it (`nw`, `ne`, `sw`, `se`). Where two ledges meet, `ledges.cpp`
+  sees the corner itself; this is for ledges that run on into a cliff.
 
 The height solver's behaviour defaults come from these classes (`CLASS_ROLES` in
 `tools/heights/heights.py`). `roles_<game>.json`'s own `behaviors` section is still

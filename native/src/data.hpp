@@ -193,6 +193,11 @@ public:
     std::unordered_map<std::string, uint32_t> sym_sizes;
     /// Tileset names (gTileset_General, ...) by ROM address, for the tables keyed by tileset.
     std::unordered_map<uint32_t, std::string> tileset_names;
+    /// The symbol of the tileset at a ROM address, or "" if none is known there.
+    std::string tileset_name(uint32_t address) const {
+        auto it = tileset_names.find(address);
+        return it != tileset_names.end() ? it->second : std::string();
+    }
     std::unordered_map<std::string, int> constants;
     std::unordered_map<std::string, int> mb;
     std::map<int, std::string> mb_names;
