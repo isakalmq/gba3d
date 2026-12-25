@@ -323,8 +323,10 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
   shoreline water. The `maps` section can override a tileset entry by metatile id
   or range, using the same range syntax as terrain styles. Dry stone banks and
   isolated cliff faces with no same-level sample use the map override if
-  supplied, otherwise plain rock. Water (`fill_last`) only fills what land
-  can't reach, so a tree by a pond stands on the grass behind it.
+  supplied, otherwise plain rock. The `blocked` section says what a map's blocked tiles
+  stand on where that guess is wrong: the lawn behind a building with a path to its door.
+  Water (`fill_last`) only fills what land can't reach, so a tree by a pond stands on the
+  grass behind it.
 
 The export writes each map's resolved classes in `ground_class_rows` (a digit per
 quarter, twice the map's size each way) and the classes in `ground_classes`;

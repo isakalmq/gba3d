@@ -308,6 +308,36 @@ TEST_SUITE("rom") {
         CHECK(doors(objects_on("ROUTE118", true), "house.mauville.shut", 0) == Doors{{0, 17}});
     }
 
+    TEST_CASE("objects: Lavaridge's hot spring, duckboards, sand baths and steam, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("LAVARIDGE_TOWN", true);
+        // map.json's warps to the houses, the Mart, the Center and the Gym
+        CHECK(doors(objects, "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});
+        CHECK(doors(objects, "poke_mart", 1) == Doors{{15, 5}});
+        CHECK(doors(objects, "pokemon_center", 1) == Doors{{9, 6}});
+        CHECK(doors(objects, "gym", 3) == Doors{{5, 15}});
+        CHECK(doors(objects, "duckboard.steps", 0) == Doors{{9, 2}});  // the Center's back door
+        // the metatiles in map.bin: 0x2b1, 0x29c, 0x2ae, 0x24a
+        CHECK(doors(objects, "hot_spring", 0) == Doors{{2, 6}});
+        CHECK(doors(objects, "hot_spring.steps", 0) == Doors{{6, 2}});
+        CHECK(doors(objects, "duckboard", 0) == Doors{{6, 1}, {7, 1}, {8, 1}, {9, 1}});
+        CHECK(doors(objects, "duckboard.post", 0) == Doors{{8, 3}});
+        // 0x298, one of them where map.json has the OLD_MAN
+        CHECK(doors(objects, "sand_bath", 0) == Doors{{3, 8}, {5, 8}});
+        // 0x2bb and 0x2bc on the water, 0x2b9 and 0x2ba on the sand
+        CHECK(doors(objects, "steam", 0) == Doors{{3, 4}, {6, 4}, {4, 3}, {5, 5}, {6, 7}, {2, 7}});
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground != ObjectType::Ground::Level));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+    }
+
     TEST_CASE("objects: Lilycove's buildings, steps and beacon, and no crates left") {
         using Doors = std::set<Pos>;
         auto objects = objects_on("LILYCOVE_CITY", true);

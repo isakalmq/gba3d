@@ -16,13 +16,15 @@ using namespace godot;
 namespace gba3d {
 
 namespace {
-/// Moving water in models, by the name of its material in the glb. Each shader says what it
+/// Moving water and steam in models, by the name of its material in the glb. Each shader says what it
 /// reads from the UVs.
 const std::map<std::string, const char*> WaterSurfaces = {
     {"water_pool", "res://assets/terrain/pool.gdshader"},
     {"water_flow", "res://assets/terrain/flow.gdshader"},
     {"water_dribble", "res://assets/terrain/dribble.gdshader"},
     {"water_puddle", "res://assets/terrain/puddle.gdshader"},
+    {"water_spring", "res://assets/terrain/spring.gdshader"},
+    {"steam", "res://assets/terrain/steam.gdshader"},
 };
 constexpr float PixelsPerTile = 16, FramesPerSecond = 60;
 }  // namespace

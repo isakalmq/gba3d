@@ -185,6 +185,32 @@
   "house.pacifidlog": {
    "label": "Pacifidlog house", "model": {"scene": "overworld/pacifidlog_house", "at": [1.5, 0.5]}
   },
+  "hot_spring": {
+   "label": "Lavaridge's hot spring", "stand_height": -0.5,
+   "model": {"scene": "overworld/hot_spring", "at": [3.0, 1.5]}
+  },
+  "hot_spring.steps": {
+   "label": "Steps into the hot spring", "ground": "free", "stand_height": 0.72,
+   "model": {"props": ["overworld/duckboard#steps_wet"], "flat": true}
+  },
+  "duckboard": {
+   "label": "Duckboards", "stand_height": 0.14,
+   "model": {"props": ["overworld/duckboard#boards"], "flat": true}
+  },
+  "duckboard.steps": {
+   "label": "Steps up to the duckboards", "ground": "free", "stand_height": 0.78,
+   "model": {"props": ["overworld/duckboard#steps"], "flat": true}
+  },
+  "duckboard.post": {
+   "label": "Wooden post", "model": {"props": ["overworld/duckboard#post"], "flat": true}
+  },
+  "sand_bath": {
+   "label": "Heap of hot sand over a bather", "stand_height": -0.35,
+   "model": {"props": ["overworld/sand_heap"], "at": [0.5, 0.9]}
+  },
+  "steam": {
+   "label": "Puff of steam", "model": {"props": ["overworld/steam"], "flat": true}
+  },
   "treehouse": {
    "label": "Fortree house", "ground": "overpass", "deck_height": 2,
    "model": {"props": ["overworld/treehouse"]}

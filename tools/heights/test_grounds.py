@@ -69,6 +69,19 @@ class GroundTableTests(unittest.TestCase):
         self.assertEqual(t.of_metatile("gTileset_A", 1, "ROUTE114"), ["grass"] * 4)
         self.assertEqual(t.of_metatile("gTileset_A", 2, "ROUTE115"), ["water"] * 4)
 
+    def test_blocked_ground_is_kept_apart_from_what_people_walk_on(self):
+        t = table(
+            {
+                "classes": CLASSES,
+                "tilesets": {"gTileset_A": {"0x001": "path"}},
+                "blocked": {"LAVARIDGE_TOWN": {"0x001-0x002": "grass"}},
+            }
+        )
+        self.assertEqual(t.blocked["LAVARIDGE_TOWN"], {1: ["grass"] * 4, 2: ["grass"] * 4})
+        self.assertEqual(t.of_metatile("gTileset_A", 1, "LAVARIDGE_TOWN"), ["path"] * 4)
+        with self.assertRaises(ValueError):
+            table({"classes": CLASSES, "blocked": {"LAVARIDGE_TOWN": {"0x001": "lava"}}})
+
     def test_save_writes_a_single_class_once(self):
         t = table(
             {
