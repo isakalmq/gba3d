@@ -14,10 +14,10 @@ as water, and WorldView3D lays one of these meshes on each, at the water's surfa
 
 Read off the tileset, 16 px a tile. The deck is bundles of reeds, half a tile each: a dark groove every
 8 px, and between two grooves pale reeds with a darker line between them. That is one straw colour and
-its own shade. Along the north, east and west the deck ends in a line of shade; along the south it
-turns down through three darker rows to a black line at the water: the edge is a thick, round roll, and
-the front one is seen from the side. The corners are round. Foam lies along the waterline. The steps are
-two boards of the same pale wood, each dark along its back and its right side, on two legs.
+its own shade. Every reed runs all the way out to the raft's edge, where its round end shows (Isak's wish:
+the drawing has a line of shade there, which is no frame). Under the deck lies a darker, thick layer down
+to the water. The corners are round. Foam lies along the waterline. The steps are two boards of the same
+pale wood, each dark along its back and its right side, on two legs.
 
 DECK is how high people stand on it: the raft type's stand_height.
 """
@@ -32,21 +32,21 @@ import kit  # noqa: E402
 
 DECK = 0.40  # the reeds' top over the water
 FOOT = -0.12  # how far the roll reaches under water
-EDGE = {"n": 0.46, "e": 0.45, "s": 0.70, "w": 0.45}  # how far out the raft reaches from the tile's middle
-CORNER = 0.52  # the corners' radius
+EDGE = {"n": 0.4375, "e": 0.45, "s": 0.6875, "w": 0.45}  # how far out the raft reaches from the tile's middle
+CORNER = 0.50  # the corners' radius
 ARC = 7  # steps round a corner
-REED = 0.125  # a reed's width, four to a bundle
-DIP, GROOVE = 0.030, 0.060  # how deep it is between two reeds, and between two bundles
-# the roll along the edge: how far in from the outermost line, and how high
-ROLL = [(0.17, DECK - 0.05), (0.145, DECK - 0.012), (0.10, DECK - 0.008), (0.045, DECK - 0.045)]
-ROLL += [(0.008, DECK - 0.13), (0.0, DECK - 0.22), (0.03, 0.02), (0.09, FOOT)]
-INNER = 0.135  # where the reeds end, under the roll
+REED, FIRST = 0.125, 0.0625  # a reed's width, four to a bundle, and where one starts: whole reeds at both edges
+DIP, GROOVE = 0.034, 0.060  # how deep it is between two reeds, and between two bundles
+THICK = 0.12  # a reed's thickness, seen at its end
+# the layer under the deck: how far in from the outermost line, and how high
+ROLL = [(0.07, DECK - 0.07), (0.035, DECK - 0.12), (0.02, DECK - 0.20), (0.03, 0.03), (0.08, FOOT)]
 STEPS = ((0.27, 0.22, -0.05), (0.13, -0.07, -0.34))  # each board's top, back and front
 
 COLOURS = {
     "reed": "#efd084",
     "groove": "#c99a45",
-    "roll": "#e2b75c",
+    "cut": "#d9a94e",
+    "roll": "#b98636",
     "board": "#eec566",
     "timber": "#94692c",
     "foam": "#dee6ee",
@@ -92,7 +92,7 @@ def joined(runs):
 
 
 def roll(p, runs):
-    """The round edge: ROLL carried along the outline."""
+    """What the deck lies on: ROLL carried along the outline."""
     for run in runs:
         verts = [(x - o[0] * d, y - o[1] * d, z) for x, y, o in run for d, z in ROLL]
         n = len(ROLL)
@@ -104,36 +104,48 @@ def roll(p, runs):
 
 
 def reeds(p, edges):
-    """The deck: reeds running east to west, their ends following the raft's outline."""
-    north = EDGE["n"] - INNER if "n" in edges else 0.5
-    south = -(EDGE["s"] - INNER) if "s" in edges else -0.5
+    """The deck: reeds running east to west, out to the raft's outline, and their cut ends."""
+    north = EDGE["n"] if "n" in edges else 0.5
+    south = -EDGE["s"] if "s" in edges else -0.5
     lines = []
-    for i in range(math.floor(south / REED), math.ceil(north / REED) + 1):
-        y = i * REED
-        lines.append((y, DECK - (GROOVE if i % 4 == 0 else DIP)))
-        lines += [(y + REED * 0.25, DECK - 0.003), (y + REED * 0.75, DECK - 0.003)]
-    kept = [(y, z) for y, z in lines if south < y < north]
-    kept = [(south, DECK - 0.03 if "s" in edges else DECK - GROOVE), *kept]
-    kept += [(north, DECK - 0.03 if "n" in edges else DECK - GROOVE)]
+    for i in range(math.floor((south - FIRST) / REED), math.ceil((north - FIRST) / REED) + 1):
+        y = FIRST + i * REED
+        lines.append((y, GROOVE if i % 4 == 0 else DIP))
+        lines += [(y + REED * 0.2, 0.006), (y + REED * 0.5, 0), (y + REED * 0.8, 0.006)]
+    # and right at the edge, for the round corners
+    lines += [(south + 0.008, DIP * 0.7)] * ("s" in edges) + [(north - 0.008, DIP * 0.7)] * ("n" in edges)
+    kept = [(y, low) for y, low in sorted(lines) if south + 1e-6 < y < north - 1e-6]
+    # half a reed's height where the tiles meet in the middle of one, a rounded shoulder at the raft's edge
+    kept = [(south, DIP if "s" in edges else 0), *kept, (north, DIP if "n" in edges else 0)]
 
     def end(side, y):
         """How far the reeds at y reach that way."""
         if side not in edges:
             return 0.5
-        reach, r = EDGE[side] - INNER, CORNER - INNER
         for across, limit in (("n", north), ("s", -south)):
-            into = (y if across == "n" else -y) - (limit - r)
+            into = (y if across == "n" else -y) - (limit - CORNER)
             if across in edges and into > 0:
-                return reach - r + math.sqrt(max(r * r - into * into, 0))
-        return reach
+                return EDGE[side] - CORNER + math.sqrt(max(CORNER * CORNER - into * into, 0))
+        return EDGE[side]
 
-    verts = [(s * end(side, y), y, z) for y, z in kept for s, side in ((-1, "w"), (1, "e"))]
+    verts = [(s * end(side, y), y, DECK - low) for y, low in kept for s, side in ((-1, "w"), (1, "e"))]
     strips = {"reed": [], "groove": []}
     for i in range(len(kept) - 1):
-        deep = min(kept[i][1], kept[i + 1][1]) < DECK - DIP - 1e-6
+        deep = max(kept[i][1], kept[i + 1][1]) > DIP + 1e-6
         strips["groove" if deep else "reed"].append((2 * i, 2 * i + 1, 2 * i + 3, 2 * i + 2))
     for colour, faces in strips.items():
         p.add(kit.from_pydata("reeds", verts, faces, p.mat(colour)))
+    # the reeds' ends: round above and below
+    n = len(kept)
+    under = [(x, y, 2 * DECK - THICK - z) for x, y, z in verts]
+    for side, k in (("w", 0), ("e", 1)):
+        if side in edges:
+            quads = [(2 * i + k, 2 * n + 2 * i + k, 2 * n + 2 * i + 2 + k, 2 * i + 2 + k) for i in range(n - 1)]
+            p.add(kit.from_pydata("ends", verts + under, quads if k == 0 else [q[::-1] for q in quads], p.mat("cut")))
+    for side, i in (("s", 0), ("n", n - 1)):
+        if side in edges:  # the outermost reed's side
+            quad = (2 * i, 2 * n + 2 * i, 2 * n + 2 * i + 1, 2 * i + 1)
+            p.add(kit.from_pydata("side", verts + under, [quad if side == "s" else quad[::-1]], p.mat("cut")))
 
 
 def raft(p, edges):
@@ -151,7 +163,7 @@ def under(p, edges):
     north there, to the Center's back wall, and no further out at the sides than the wall."""
     back, side = 0.0, 0.25
     x0, x1 = -side if "w" in edges else -0.5, side if "e" in edges else 0.5
-    p.plan("reed", [(x0 + 0.1, -0.5), (x1 - 0.1, -0.5), (x1 - 0.1, back - 0.1), (x0 + 0.1, back - 0.1)], 0, DECK - 0.02)
+    p.plan("reed", [(x0, -0.5), (x1, -0.5), (x1, back), (x0, back)], DECK - THICK, DECK - 0.01)
     north = (0, 1)
     notch = EDGE["n"] - 1  # the edge of the tiles beside it
     slant = math.sqrt(0.5)
@@ -169,7 +181,7 @@ def under(p, edges):
 def steps(p):
     for top, back, front in STEPS:
         p.box("board", (-0.43, front, top - 0.055), (0.43, back, top), 0.012)
-        p.box("timber", (-0.40, front + 0.03, -0.1), (0.40, front + 0.07, top - 0.05))
+        p.box("timber", (-0.36, front + 0.03, -0.1), (0.36, front + 0.07, top - 0.05))
     for s in (-1, 1):
         x0, x1 = sorted((s * 0.36, s * 0.44))
         first, second = STEPS

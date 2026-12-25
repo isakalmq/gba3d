@@ -1,4 +1,4 @@
-"""Pacifidlog Town's house: a small hut of timber and straw under a round roof of big leaves.
+"""Pacifidlog Town's house: a small hut of bamboo and straw under a round thatched roof.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/pacifidlog_house.py
 
@@ -11,38 +11,44 @@ Read off the Pacifidlog tileset (0x202 to 0x21b, 16 px a tile), whose sun stands
   and a narrow slanted wall on either side of it. The left one is the paler of the two, which is light.
 - A stout post stands at each cut corner, pale on the side of the slanted wall and dark on the side of the
   front: one post, seen on two of its sides. Beside the door stand two thin posts, chequered pale and dark
-  between a brown head and foot: bound with rope.
+  between a brown head and foot: a pair of canes side by side, their joints at different heights. All the
+  posts are bamboo (Isak's wish).
 - In each slanted wall is a tall dark opening over a sill that catches the light.
 - The door is a brown frame round three slats with dark gaps between them, its latch on the left. In
   the game's own frames it turns about its right side.
 - The roof is a round hat, sloping gently and then turning down at the rim. Dark lines part it into
-  big leaves in three rows, each lying over the joint of the row below. Its front is darker than its
-  sides, evenly, which is light again: the leaves are one green.
-- The leaves' stalks are bound with two turns of rope at the top and end in a green ball with a hole in it.
+  bundles in three rows, each lying over the joint of the row below. Its front is darker than its sides,
+  evenly, which is light: the roof has one green. It is thatch (Isak's wish): stems laid down the slope,
+  bundle by bundle, their ends uneven.
+- The stems are gathered at the top, bound with two turns of rope, and swell above it into a ball, their ends
+  tucked into the hole in its top.
 
 Units are tiles and the front faces -Y. The origin is the middle of the footprint's width, 1.5 tiles north
 of its south edge. The roof reaches over the row behind the footprint, which is open water.
 """
 
 import math
+import random
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
-import bmesh  # noqa: E402
 import kit  # noqa: E402
 
 COLOURS = {
     "straw": "#ecc46a",
-    "timber": "#d09a45",
     "brown": "#875433",
     "slat": "#c9972f",
     "groove": "#4a3a30",
     "board": "#b27a3c",
     "rope": "#efcf80",
-    "rope_dark": "#c4933c",
-    "leaf": "#bbc67f",
+    "stem": "#bbc67f",
+    "stem_pale": "#cad38f",
+    "stem_deep": "#a4b06a",
     "seam": "#525b26",
+    "cane": "#d8a850",
+    "cane_joint": "#f0d48c",
+    "cane_dark": "#8a5a2a",
     "latch": "#efc563",
     "sill": "#f0d890",
 }
@@ -59,9 +65,10 @@ MIDDLE = (FRONT + BACK) / 2
 # the roof, from its top: how far out (a share of its half width and half depth) and how high
 ROOF = [(0.13, 3.97), (0.24, 3.83), (0.42, 3.58), (0.62, 3.31), (0.80, 3.07), (0.92, 2.87), (0.985, 2.68), (1.0, 2.47)]
 HALF = (1.48, 1.12)  # the roof's half width and half depth
-ROWS = ((0.02, 0.40), (0.34, 0.73), (0.67, 1.0))  # where each row of leaves starts and ends down the slope
-LEAVES = 8
-LEAF = (8, 6)  # a leaf's faces across and down
+ROWS = ((0.0, 0.40), (0.30, 0.72), (0.62, 1.0))  # where each row of thatch starts and ends down the slope
+BUNDLES = 14  # to a row
+STEMS = 5  # to a bundle
+DOWN = 4  # a stem's faces down the slope
 
 
 def ground_plan(grow=0.0):
@@ -84,9 +91,9 @@ def walls(p):
     # the stout posts, at all four cut corners, and thin ones where the slanted walls meet the sides
     for x in (-1, 1):
         for y, back in ((FRONT, 1), (BACK, -1)):
-            p.lathe("timber", rod(POST, 0, WALL), (x * (SIDE - CUT[0]), y + back * 0.03, 0), 10, 30)
-            p.lathe("timber", rod(0.07, 0, WALL), (x * (SIDE - 0.02), y + back * CUT[1], 0), 8, 30)
-        bound_post(p, x * 0.60)
+            cane(p, (x * (SIDE - CUT[0]), y + back * 0.03), POST, 0, WALL, 0.42, 0.20, 10)
+            cane(p, (x * (SIDE - 0.02), y + back * CUT[1]), 0.07, 0, WALL, 0.42, 0.38, 8)
+        door_post(p, x * 0.60)
         window(p, shell, x)
 
 
@@ -94,15 +101,26 @@ def rod(r, z0, z1):
     return [(0, z0), (r, z0), (r, z1), (0, z1)]
 
 
-def bound_post(p, x):
-    """A thin post beside the door, bound with rope between its head and its foot."""
-    at = (x, FRONT - 0.05, 0)
-    p.lathe("brown", rod(0.075, 0, DOOR[1] + 0.02), at, 10, 30)
-    z0, turn, count = 0.20, 0.106, 15
-    for i in range(count):
-        a, b = z0 + i * turn, z0 + (i + 1) * turn
-        ring = [(0.07, a), (0.10, a + 0.02), (0.10, b - 0.02), (0.07, b)]
-        p.lathe("rope_dark" if i % 2 else "rope", [(0, a), *ring, (0, b)], at, 10, 60)
+def cane(p, at, r, z0, z1, length, first, segments=10):
+    """A bamboo cane from z0 to z1: a pale swollen joint every `length`, the first `first` above its foot, with
+    a dark line under it, and the cane a little slimmer between two joints."""
+    at = (*at, 0)
+    tube, z, joint = [(r, z0)], z0, z0 + first
+    while joint < z1 - 0.06:
+        tube += [(r * 0.93, (z + joint) / 2), (r, joint)]
+        p.lathe("cane_dark", [(r, joint - 0.03), (r * 1.05, joint - 0.03), (r * 1.05, joint)], at, segments)
+        p.lathe("cane_joint", [(r, joint - 0.01), (r * 1.18, joint + 0.006), (r, joint + 0.03)], at, segments, 60)
+        z, joint = joint, joint + length
+    p.lathe("cane", [*tube, (r * 0.94, (z + z1) / 2), (r, z1)], at, segments, 40)
+
+
+def door_post(p, x):
+    """Two thin canes side by side by the door, in a brown foot and under a brown head."""
+    y = FRONT - 0.05
+    for side, first in ((-1, 0.10), (1, 0.24)):
+        cane(p, (x + side * 0.058, y), 0.058, 0.08, DOOR[1] - 0.06, 0.28, first, 8)
+    for z0, z1 in ((0, 0.12), (DOOR[1] - 0.10, DOOR[1] + 0.02)):
+        p.box("brown", (x - 0.13, y - 0.075, z0), (x + 0.13, y + 0.08, z1), 0.015)
 
 
 def window(p, shell, side):
@@ -171,38 +189,76 @@ def on_roof(turn, t, off):
     return (x * (r * HALF[0] + out), MIDDLE + y * (r * HALF[1] + out), z + dr / n * off)
 
 
-def leaf(p, turn, start, end, wide):
-    """One leaf: its upper end under the row above, its lower end round and standing off the roof."""
-    across, down = LEAF
-    bm = bmesh.new()
-    rows = []
-    for j in range(down + 1):
-        v = j / down
-        row = []
-        for i in range(across + 1):
-            u = 2 * i / across - 1
-            # the lower corners are rounded: the leaf's edge curves up towards its sides
-            t = start + (end - start) * v * (1 - 0.20 * abs(u) ** 3)
-            off = 0.015 + 0.055 * v + 0.045 * (1 - u * u)
-            row.append(bm.verts.new(on_roof(turn + u * wide * (1 - 0.10 * v * v), t, off)))
-        rows.append(row)
-    for a, b in zip(rows, rows[1:]):
-        for i in range(across):
-            bm.faces.new((a[i], b[i], b[i + 1], a[i + 1]))
-    # its thickness, along the sides and the lower end
-    edge = [row[0] for row in rows] + rows[-1][1:-1] + [row[-1] for row in reversed(rows)]
-    under = []
-    for v in edge:
-        d = (v.co.x, v.co.y - MIDDLE)
-        n = math.hypot(*d)
-        under.append(bm.verts.new((v.co.x - d[0] / n * 0.05, v.co.y - d[1] / n * 0.05, v.co.z - 0.07)))
-    for a, b, c, d in zip(edge, edge[1:], under[1:], under):
-        bm.faces.new((a, d, c, b))
-    p.add(kit.from_bmesh("leaf", bm, p.mat("leaf")), 50)
+def thatch(p, row, start, end):
+    """One row of thatch: stems down the slope, each a ridge, bundle by bundle. The bundles' ends are round and
+    the stems' own a little uneven; their upper ends lie under the row above."""
+    r = random.Random(row)
+    parts = {"stem": [], "stem_pale": [], "stem_deep": []}
+    verts = []
+    count = BUNDLES * STEMS
+    for i in range(count):
+        # every other row has a bundle in the middle of the front, the others a joint
+        bundle = (i % STEMS + 0.5) / STEMS * 2 - 1  # -1 to 1 across the bundle
+        turn = math.tau * (i + 0.5 + (STEMS / 2 if row % 2 == 0 else 0)) / count - math.tau / BUNDLES / 2
+        half = math.pi / count
+        last = end - 0.045 * bundle**2 - r.uniform(0, 0.028)
+        lift = 0.035 * (1 - bundle * bundle) + r.uniform(0, 0.012)
+        first = len(verts)
+        for j in range(DOWN + 1):
+            v = j / DOWN
+            t = start + (last - start) * v
+            off = 0.012 + 0.075 * v + lift * (0.3 + 0.7 * v)
+            verts += [on_roof(turn - half, t, off - 0.028), on_roof(turn, t, off), on_roof(turn + half, t, off - 0.028)]
+        verts += [on_roof(turn + k * half * 0.9, last - 0.015, 0.0) for k in (-1, 0, 1)]
+        faces = []
+        for j in range(DOWN + 1):  # the last ones are the stem's cut end
+            a, b = first + 3 * j, first + 3 * j + 3
+            faces += [(a, b, b + 1, a + 1), (a + 1, b + 1, b + 2, a + 2)]
+        # the sides, seen where a stem reaches further or lies higher than the next
+        j0 = first + 3 * DOWN
+        for k in (0, 2):
+            side = (j0 - 3 + k, j0 + 3 + k, j0 + k)
+            faces.append(side if k == 0 else side[::-1])
+        shade = r.random()
+        parts["stem_pale" if shade < 0.18 else "stem_deep" if shade > 0.80 else "stem"] += faces
+    for colour, faces in parts.items():
+        p.add(kit.from_pydata("thatch", verts, faces, p.mat(colour)))
+
+
+def ball(p, top):
+    """The ball on the roof: the thatch's stems, swelling out over the rope with a twist, and gathered again
+    round the hole in its top, where their ends stick up."""
+    profile = [(0.15, -0.02), (0.15, 0.30), (0.25, 0.36), (0.34, 0.48), (0.375, 0.62), (0.35, 0.77), (0.27, 0.89)]
+    profile += [(0.17, 0.95), (0.13, 1.0)]
+    count, twist, r = 26, 0.9, random.Random(7)
+    for i in range(count):
+        verts = []
+        swell, tip = r.uniform(-0.012, 0.014), r.uniform(-0.03, 0.06)
+        line = [(d + swell * (d > 0.2), z) for d, z in profile[:-1]] + [(profile[-1][0], profile[-1][1] + tip)]
+        for (d, z), (d0, z0), (d1, z1) in zip(line, [line[0], *line], [*line[1:], line[-1]]):
+            n = math.hypot(d1 - d0, z1 - z0)
+            ox, oz = (z1 - z0) / n, -(d1 - d0) / n  # the way out of the ball
+            turn = math.tau * (i + 0.5) / count + twist * max(z - 0.3, 0)
+            half = math.pi / count
+            for across, out in ((-1, -0.015), (0, 0.024), (1, -0.015)):
+                far, a = d + ox * out, turn + across * half * 1.05
+                verts.append((far * math.sin(a), MIDDLE - far * math.cos(a), top + z + oz * out))
+        faces = [
+            (3 * j + k, 3 * j + k + 1, 3 * j + k + 4, 3 * j + k + 3) for j in range(len(line) - 1) for k in range(2)
+        ]
+        shade = r.random()
+        colour = "stem_deep" if shade < 0.25 else "stem_pale" if shade > 0.72 else "stem"
+        # and their backs, seen across the hole
+        end = 3 * (len(line) - 2)
+        faces += [(end + 1, end, end + 3, end + 4), (end + 2, end + 1, end + 4, end + 5)]
+        p.add(kit.from_pydata("stem", verts, faces, p.mat(colour)), 40)
+    # the dark between the stems and in the hole
+    inside = [(0.13, 0), (0.13, 0.30), (0.33, 0.50), (0.35, 0.65), (0.26, 0.86), (0.14, 0.90), (0, 0.90)]
+    p.lathe("seam", [(d, top + z) for d, z in inside], (0, MIDDLE, 0), 16, 60)
 
 
 def roof(p):
-    # what shows between the leaves, and the roof's underside
+    # what shows between the bundles, and the roof's underside
     outside = [(r * HALF[0], z) for r, z in reversed(ROOF)]
     core = kit.lathe(
         "core", [(0, WALL - 0.02), (outside[0][0] - 0.10, WALL - 0.02), *outside, (0, ROOF[0][1])], (0, 0, 0), None, 32
@@ -212,29 +268,13 @@ def roof(p):
     core.location.y = MIDDLE
     p.add(core, 50)
     kit.apply_transforms(core)
-    for k, (start, end) in enumerate(ROWS):
-        for i in range(LEAVES):
-            # the middle row has a leaf in the middle of the front, the others a joint
-            turn = math.tau * (i + (0 if k == 1 else 0.5)) / LEAVES
-            leaf(p, turn, start, end, math.pi / LEAVES * 0.94)
-    # the rope round the stalks, and the ball they end in
+    for row, (start, end) in enumerate(ROWS):
+        thatch(p, row, start, end)
     top = ROOF[0][1]
-    at = (0, MIDDLE, 0)
-    p.lathe("leaf", rod(0.16, top - 0.1, top + 0.45), at, 16)
-    for z in (top + 0.09, top + 0.23):
-        turn = [
-            (0, z - 0.055),
-            (0.18, z - 0.055),
-            (0.235, z - 0.03),
-            (0.235, z + 0.03),
-            (0.18, z + 0.055),
-            (0, z + 0.055),
-        ]
-        p.lathe("rope", turn, at, 16, 60)
-    ball = [(0, 0.31), (0.16, 0.32), (0.29, 0.42), (0.375, 0.58), (0.375, 0.75), (0.30, 0.91), (0.21, 1.0)]
-    ball += [(0.16, 1.01), (0.125, 0.98)]
-    p.lathe("leaf", [(r, top + z) for r, z in [*ball, (0, 0.98)]], at, 20, 60)
-    p.lathe("seam", rod(0.123, top + 0.87, top + 0.985), at, 16)
+    ball(p, top)
+    for z in (top + 0.07, top + 0.21):  # the rope round the stems
+        turn = [(0.18, z - 0.055), (0.235, z - 0.03), (0.235, z + 0.03), (0.18, z + 0.055)]
+        p.lathe("rope", [(0, z - 0.055), *turn, (0, z + 0.055)], (0, MIDDLE, 0), 16, 60)
 
 
 def build(out, blend):

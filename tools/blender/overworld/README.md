@@ -91,7 +91,7 @@ lilycove_museum.py  the Lilycove Museum and the flight of steps up to it (both, 
 lilycove_store.py, lilycove_contest_hall.py, lilycove_motel.py, lilycove_harbor.py
               Lilycove's other big buildings, one each     -> godot/assets/overworld/<script's name>.glb
 beacon.py     the white beacon on Lilycove's cape          -> godot/assets/overworld/beacon.glb
-pacifidlog_house.py  Pacifidlog's hut under its roof of leaves -> godot/assets/overworld/pacifidlog_house.glb
+pacifidlog_house.py  Pacifidlog's hut under its thatched roof -> godot/assets/overworld/pacifidlog_house.glb
 raft.py       Pacifidlog's rafts of reed, a mesh per set of edges, and the steps down to the logs
                                                              -> godot/assets/overworld/raft.glb
 floating_logs.py  Pacifidlog's floating logs: each half afloat, awash and sunk
@@ -323,8 +323,8 @@ another, so only the chimney carries the UVs its cement texture needs.
 | lilycove_museum_steps | 824 across two meshes | 1 | a palette of plain colours |
 | lilycove_store, _contest_hall, _motel, _harbor | 3,700–5,692 | 3–4 | a palette of plain colours; the harbor's roof has a metal of its own |
 | beacon | 1,112 | 1 | a palette of plain colours |
-| pacifidlog_house | 8,016 with its door | 2 | a palette of plain colours |
-| raft | 48–584 per piece, 4,012 across twenty meshes | 1 | a palette of plain colours |
+| pacifidlog_house | 14,860 with its door | 2 | a palette of plain colours |
+| raft | 20–572 per piece, 4,630 across twenty meshes | 1 | a palette of plain colours |
 | floating_logs | 638–642 afloat or awash, 100–118 sunk, 5,558 across twelve meshes | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 
@@ -502,10 +502,11 @@ Every roof is the same at the front and the back.
 Everything floats: five huts and the Pokémon Center on rafts, joined by logs. What the drawings show:
 
 - **Hut.** Its corners are cut off, with a stout post at each cut, and a tall opening in each slanted wall.
-  The thin posts by the door are bound with rope. The leaves of the roof are one green: its front is
-  only in the shade. The drawing doesn't show the back: a plain wall between the same posts.
+  All posts are bamboo, and the chequered ones by the door are two thin canes each. The roof is thatch in
+  three rows, all one green: its front is only in the shade. Its stems are bound with rope at the top and
+  end in a ball of stems. The drawing doesn't show the back: a plain wall between the same posts.
 - **Raft.** The straw is one colour, and the darker lines are the grooves between reeds and bundles.
-  The edge is a thick round roll.
+  The reeds run all the way out to the edge, with no frame round them.
 - **Logs.** Two by two, with a pale band cut round each end. They go under where the player stands, as in the
   game.
 
