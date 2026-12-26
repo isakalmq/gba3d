@@ -28,6 +28,7 @@ yours, then compare (a worktree keeps main's build apart):
 """
 
 import argparse
+import hashlib
 import html
 import json
 import os
@@ -72,6 +73,16 @@ VIEWS = "game"
 THRESHOLD = 8  # a channel difference above this counts as a changed pixel
 
 
+def user_folder(project: Path, job: int) -> dict[str, str]:
+    """The environment that gives one render process its own user folder, kept in build/. Godot's
+    shader cache is in there, and it isn't safe to share: a process that reads a shader another
+    is still writing can go on without it, and draw its maps without shadows."""
+    name = f"{hashlib.sha256(str(project).encode()).hexdigest()[:12]}-{job}"
+    folder = ROOT / "build/render-user" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    return {**os.environ, "XDG_DATA_HOME": str(folder)}
+
+
 def render(args):
     if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
         # one Xvfb for every Godot: two starting together can pick the same display
@@ -83,12 +94,13 @@ def render(args):
     rom = Path(args.rom).resolve()
     if not rom.exists():
         sys.exit(f"render_diff: no ROM at {rom} (make rom)")
+    project = Path(args.project).resolve()
     cmd = [
         args.godot,
         "--fixed-fps",
         "60",
         "--path",
-        str(Path(args.project).resolve()),
+        str(project),
         "--rendering-driver",
         "opengl3",
         "--",
@@ -103,7 +115,10 @@ def render(args):
     # Every --jobs'th map to each process
     names = [m for m in args.maps.split(",") if m]
     jobs = max(1, min(args.jobs, len(names)))
-    procs = [subprocess.Popen(cmd + [",".join(names[i::jobs])], stdin=subprocess.DEVNULL) for i in range(jobs)]
+    procs = [
+        subprocess.Popen(cmd + [",".join(names[i::jobs])], stdin=subprocess.DEVNULL, env=user_folder(project, i))
+        for i in range(jobs)
+    ]
     if any([p.wait() != 0 for p in procs]):
         sys.exit("render_diff: the renderer failed (did `make client` and `make godot` run for that project?)")
 
