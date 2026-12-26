@@ -23,9 +23,13 @@ How it works, in short:
 from __future__ import annotations
 
 import argparse
+import hashlib
+import inspect
 import json
 import math
+import os
 import sys
+import time
 from collections.abc import Callable
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -478,8 +482,40 @@ class Result:
         return ["".join(digits[min(self.height(x, y), 35)] for x in range(self.grid.w)) for y in range(self.grid.h)]
 
 
+# A folder that keeps every solution (export.py sets it): solving takes nearly all of an export,
+# and an edit to the roles or patterns changes the terms of only a few maps.
+SOLUTIONS: Path | None = None
+KEEP_DAYS = 14  # how long a solution nothing asked for stays there
+
+
 def solve_terms(n: int, terms: list[Term]) -> list[int]:
-    """Whole half-step heights for n tiles that cost the least under `terms`."""
+    """Whole half-step heights for n tiles that cost the least under `terms`: from SOLUTIONS
+    when this very problem was solved before, by this code and this scipy."""
+    if SOLUTIONS is None:
+        return _solve_terms(n, terms)
+    import scipy
+
+    problem = [(t.a, t.b, t.lo, t.hi, t.weight) for t in terms]
+    key = repr((scipy.__version__, inspect.getsource(_solve_terms), EPSILON, n, problem))
+    file = SOLUTIONS / f"{hashlib.sha256(key.encode()).hexdigest()}.json"
+    if file.exists():
+        file.touch()  # still in use (drop_old_solutions)
+        return json.loads(file.read_text())
+    heights = _solve_terms(n, terms)
+    SOLUTIONS.mkdir(parents=True, exist_ok=True)
+    part = file.with_suffix(f".{os.getpid()}")
+    part.write_text(json.dumps(heights))
+    part.replace(file)
+    return heights
+
+
+def drop_old_solutions() -> None:
+    for file in SOLUTIONS.glob("*.json") if SOLUTIONS else ():
+        if time.time() - file.stat().st_mtime > KEEP_DAYS * 86400:
+            file.unlink(missing_ok=True)
+
+
+def _solve_terms(n: int, terms: list[Term]) -> list[int]:
     try:
         from scipy.optimize import linprog
         from scipy.sparse import coo_matrix

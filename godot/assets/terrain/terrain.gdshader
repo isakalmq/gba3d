@@ -2,17 +2,20 @@
 // each style's fine detail drawn here, per pixel, from the world position.
 // UV.x is the style's shape (-1 ground, 0 creased, 1 strata, 2 rounded, 3 jagged, 4 smooth),
 // UV.y its detail (the band count for strata, -2 on continuous rock surfaces); UV2.x the
-// coverage of exposed stone, UV2.y the height within strata or the crevice depth.
+// coverage of exposed stone, UV2.y the height within strata or the crevice depth. CUSTOM0 is the
+// share of a ground that ends in a line there (TerrainMesh::crisp), zero elsewhere.
 shader_type spatial;
 
 varying vec3 world_pos;
 varying vec3 world_normal;
 varying vec4 attrs;
+varying vec4 crisp;
 
 void vertex() {
 	world_pos = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 	world_normal = normalize((MODEL_MATRIX * vec4(NORMAL, 0.0)).xyz);
 	attrs = vec4(UV, UV2);
+	crisp = CUSTOM0;
 }
 
 #include "res://assets/terrain/ground.gdshaderinc"
@@ -69,6 +72,16 @@ void fragment() {
 	// Coverage describes the contact with the floor, the same for every rock
 	// and independent of water. Only the pattern on the stone differs.
 	float rock_coverage = mapped ? attrs.z : max(attrs.z, shape < 0.0 ? 0.0 : rock);
+	// A crisp ground (sand) stops at a slightly ragged line up the rock: the vertices carry its
+	// share of their colour, so the two can be taken apart again. A mesh without any reads black.
+	if (crisp.a > 0.004 && crisp.r > 0.0) {
+		float at = crisp.a + 0.22 * (vnoise(p * 7.0) - 0.5);
+		float aa = max(fwidth(at), 0.02);
+		float ground = smoothstep(0.5 - aa, 0.5 + aa, at);
+		vec3 stone = (base - crisp.rgb) / max(1.0 - crisp.a, 0.05);
+		base = mix(clamp(stone, 0.0, 1.0), crisp.rgb / crisp.a, ground);
+		rock_coverage = clamp(rock_coverage + crisp.a - ground, 0.0, 1.0);
+	}
 	if (shape < 3.5 && rock_coverage > 0.0) {
 		vec3 stone;
 		if (strata) {
@@ -102,9 +115,10 @@ void fragment() {
 		float s = fbm(vec3(p.x * 5.0, p.y * 1.2 + TIME * 2.0, p.z * 5.0));
 		k = mix(1.0, 0.8 + 0.4 * s, rock);
 	}
-	// Vertex alpha is the fraction of daylight reaching the passage.
+	// Vertex alpha is the fraction of daylight reaching the passage. Its end is the game's dark
+	// grey, not black: a cave goes on in there.
 	daylight = COLOR.a;
 	ALBEDO = to_linear(clamp(base * k, 0.0, 1.0) * daylight) * contact(world_pos);
-	EMISSION = to_linear(vec3(0.055, 0.040, 0.095)) * (1.0 - daylight);
+	EMISSION = vec3(0.22, 0.17, 0.23) * (1.0 - daylight);
 	ROUGHNESS = 1.0;
 }

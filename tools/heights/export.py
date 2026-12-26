@@ -25,7 +25,7 @@ The output (never edit it by hand; rerun this) is:
                                                         an index into "ground_classes" (edges.py)
    "maps": {"ROUTE103": {"width": 80, "height": 20,
                          "rows": ["0000...", ...],          one digit per tile: 0-9, a-z, A-Z
-                         "surface_rows": ["0012...", ...], 0 ground, 1 face, 2 lip, 3 corner
+                         "surface_rows": ["0012...", ...], 0 ground, 1 face, 2 lip, 3 corner, 4 unknown
                          "style_rows": ["0011...", ...],    each tile's terrain style, an index into "styles"
                          "rock_rows": ["0g0k...", ...],     each tile of a rock standing in the sea
                                                             (flag 16), and sides meeting
@@ -81,6 +81,7 @@ import tilegfx  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "native/data/heights_bpee.json"
+SOLUTIONS = ROOT / "build/height-solutions"  # maps solved before (heights.py)
 SIDES = ("up", "down", "left", "right")
 
 
@@ -190,12 +191,13 @@ def coastal_rows(m, coast):
 
 
 def surface_rows(grid) -> dict[str, list[str]]:
-    """Retain the artwork's footprint even where several faces share a level."""
+    """Retain the artwork's footprint even where several faces share a level. A tile without a
+    role (a blocked one the solver inferred) is unknown: it may be ground or anything else."""
 
     # SurfaceRole's numbers (native/src/heights.hpp)
     digit = {RO.GROUND: "0", RO.FACE: "1", RO.LIP: "2", RO.CORNER: "3"}
-    cells = "".join(digit[RO.surface_class(role)] for role in grid.roles)
-    if not cells.strip("0"):
+    cells = "".join("4" if role is None else digit[RO.surface_class(role)] for role in grid.roles)
+    if not cells.strip("04"):
         return {}
     return {"surface_rows": [cells[i : i + grid.w] for i in range(0, len(cells), grid.w)]}
 
@@ -425,7 +427,10 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("-v", "--verbose", action="store_true", help="list every bent seam term, not only hard ones")
     ap.add_argument("--map", help="NAME,NAME: only these maps (and only seams between them); for trying things")
+    ap.add_argument("--fresh", action="store_true", help="solve every map, using no earlier solutions")
     args = ap.parse_args()
+    if not args.fresh:
+        H.SOLUTIONS = SOLUTIONS
     data = export(
         args.decomp,
         args.roles,
@@ -436,6 +441,7 @@ def main() -> int:
     )
     text = json.dumps(data, indent=1) + "\n"
     args.out.write_text(text, encoding="utf-8")
+    H.drop_old_solutions()
     print(f"wrote {args.out} ({len(data['maps'])} maps, {len(text) // 1024} KiB)")
     return 0
 

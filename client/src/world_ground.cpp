@@ -1,6 +1,9 @@
 #include "world_ground.hpp"
 
 #include <cmath>
+#include <vector>
+
+#include "stair_climb.hpp"
 
 using namespace emerald;
 
@@ -42,7 +45,13 @@ float WorldGround::under(const MapGrid& grid, TileVec pos, bool afloat, std::opt
     float top = g(x0, y0) + (fx > 0 ? (g(x0 + 1, y0) - g(x0, y0)) * fx : 0);
     if (fy <= 0) return top;
     float bottom = g(x0, y0 + 1) + (fx > 0 ? (g(x0 + 1, y0 + 1) - g(x0, y0 + 1)) * fx : 0);
-    return top + (bottom - top) * fy;
+    static const std::vector<float> none;
+    auto risers = [&](int y) -> const std::vector<float>& {
+        if (!plan_ || afloat) return none;
+        auto it = plan_->risers.find({static_cast<int>(std::floor(pos.x + 0.5f)), y});
+        return it == plan_->risers.end() ? none : it->second;
+    };
+    return bottom + (top - bottom) * climbed(1 - fy, risers(y0 + 1), risers(y0));
 }
 
 }  // namespace gba3d

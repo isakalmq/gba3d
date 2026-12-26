@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/text_server_manager.hpp>
 
 #include "game_session.hpp"
+#include "window_layout.hpp"
 
 using namespace godot;
 
@@ -45,9 +46,18 @@ void GameWindow::in_style(const WindowStyle& s, const std::function<void()>& dra
     style_ = keep;
 }
 
-void GameWindow::measure(float font_size) {
-    font_size_ = font_size > 0 ? font_size : std::clamp(get_size().y * 0.042f, 17.f, 30.f);
-    line_height_ = font_->get_height(static_cast<int>(font_size_)) * 1.08f;
+void GameWindow::measure() {
+    constexpr float LineSpacing = 1.08f;
+    const WindowStyles& w = session->windows;
+    window_layout::Measures m;
+    m.margin = margin();
+    m.line = font_->get_height(100) / 100.f * LineSpacing;
+    // the thickest frame the player can choose, so the text keeps its size whichever it is
+    for (int i = 0; i < std::max(1, w.frames); i++)
+        m.menu_frame = std::max(m.menu_frame, w.style_for(WindowKind::Menu, i).thickness().y / w.line_px);
+    m.dialogue_frame = w.style_for(WindowKind::Dialogue, session->window_frame()).thickness().y / w.line_px;
+    font_size_ = window_layout::font_size(get_size().x, get_size().y, m);
+    line_height_ = font_->get_height(static_cast<int>(font_size_)) * LineSpacing;
     px_ = line_height_ / session->windows.line_px;
 }
 
@@ -69,7 +79,9 @@ float GameWindow::text_width(const std::string& s) const {
     return w;
 }
 
-Vector2 GameWindow::pad() const { return style_->thickness() * px_ + Vector2(font_size_ * 0.75f, font_size_ * 0.5f); }
+Vector2 GameWindow::pad() const {
+    return style_->thickness() * px_ + Vector2(font_size_ * 0.75f, font_size_ * window_layout::TextPad);
+}
 
 float GameWindow::cursor_x() const { return style_->thickness().x * px_ + font_size_ * 0.5f; }
 

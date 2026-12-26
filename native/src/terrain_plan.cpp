@@ -2,7 +2,9 @@
 
 #include <algorithm>
 #include <cmath>
+#include <set>
 #include <utility>
+#include <vector>
 
 namespace emerald {
 
@@ -39,6 +41,7 @@ public:
         // free and wetness cannot spread along a wall across a dry beach.
         each([&](int x, int y) { wet_foot(x, y); });
         each([&](int x, int y) { shoulder(x, y); });
+        banks();
         each([&](int x, int y) { shore(x, y); });
         if (!map_.ground_classes.empty()) ground();
         return std::move(plan_);
@@ -47,6 +50,7 @@ public:
 private:
     TerrainMap map_;  // its own copy: carry_cliffs() fills in what bridges hide
     TerrainPlan plan_;
+    std::vector<uint8_t> banked_;  // by tile: water in a cut bank (banks())
 
     template <class F>
     void each(F f) const {
@@ -122,14 +126,14 @@ private:
             t.sand = f.coast_wet ? 0 : sand(f);
             t.meets = f.coast_wet ? Foot::Water : t.sand ? Foot::Ground : Foot::Stone;
         } else if (f.sea_rock && !modelled(f)) {
-            t.surface = !f.blocked                      ? Surface::Landing
-                        : f.role == SurfaceRole::Ground ? Surface::Shelf
-                                                        : Surface::Outcrop;
+            t.surface = !f.blocked                          ? Surface::Landing
+                        : role_of(f) == SurfaceRole::Ground ? Surface::Shelf
+                                                            : Surface::Outcrop;
             t.foot = *f.sea_rock;
             t.rock_edges = f.rock_edges;
         } else if (f.object == ObjectGround::Recess) t.surface = Surface::Recess;
         else if (shallow(f) || f.water || watered) t.surface = Surface::Water;
-        else if (f.waterfall || (f.blocked && !modelled(f)) || f.object == ObjectGround::Free)
+        else if (f.waterfall || (f.blocked && !modelled(f) && !plateau(f)) || f.object == ObjectGround::Free)
             t.surface = Surface::Slope;
         else t.surface = Surface::Floor;
 
@@ -139,7 +143,20 @@ private:
         // A floor can be a cliff's lip. The other roles belong to rock.
         const bool rock = t.surface == Surface::Slope || t.surface == Surface::Bank;
         if (t.sea_rock() || (!t.pinned && (rock || (t.surface == Surface::Floor && f.role == SurfaceRole::Lip))))
-            t.role = f.role;
+            t.role = role_of(f);
+    }
+
+    /// Its part in a cliff. One nobody has named has none.
+    static SurfaceRole role_of(const TerrainFacts& f) {
+        return f.role == SurfaceRole::Unknown ? SurfaceRole::Ground : f.role;
+    }
+
+    /// Blocked ground that the game draws like the ground people walk on, on top of a cliff they
+    /// can't climb. It is as level as theirs: only the faces and lips around it slope.
+    bool plateau(const TerrainFacts& f) const {
+        return f.role == SurfaceRole::Ground && std::all_of(std::begin(f.ground), std::end(f.ground), [&](int c) {
+                   return ground_class(c) && !ground_class(c)->fill_last;
+               });
     }
 
     const GroundClass* ground_class(int c) const {
@@ -214,6 +231,7 @@ private:
         const auto& t = at(x, y);
         auto& cell = plan_.shore[index(x, y)];
         cell.shallow = shallow(f);
+        cell.banked = banked_[index(x, y)] != 0;
         if (t.surface == Surface::Bank) cell.surface = t.waterline() ? ShoreSurface::Outcrop : rock_bank(t.sand);
         else if (t.sea_rock()) cell.surface = ShoreSurface::Outcrop;
         // A bridge over water the game has there keeps that water's look.
@@ -224,6 +242,63 @@ private:
         else if (drawn_as_water(f)) cell.surface = ShoreSurface::Edge;
         else if (t.surface == Surface::Slope && !modelled(f) && f.blocked && below_a_rise(x, y))
             cell.surface = ShoreSurface::Cliff;
+        // So is the lip of a cliff whose face the game doesn't draw.
+        else if (t.surface == Surface::Floor && t.role == SurfaceRole::Lip && above_water(x, y))
+            cell.surface = ShoreSurface::Cliff;
+    }
+
+    // Which water lies in a cut bank. Most of it says so itself, but where a rock or a building
+    // stands at the water the metatile draws that instead, and at the land's outer corners it is
+    // the open water's: there the bank carries on between the stretches it joins.
+    void banks() {
+        banked_.assign(map_.tiles.size(), 0);
+        auto wet = [](const TerrainFacts& f) { return f.water || f.object == ObjectGround::Water; };
+        auto water = [&](int x, int y) { return inside(x, y) && wet(map_.at(x, y)); };
+        auto land = [&](int x, int y) {
+            const auto& f = map_.at(x, y);
+            return f.source == Source::Map && !wet(f);
+        };
+        each([&](int x, int y) {
+            const auto &f = map_.at(x, y), &south = map_.at(x, y + 1);
+            banked_[index(x, y)] = f.water && (f.cut_bank || (south.bank_lip && !wet(south)));
+        });
+        auto open = [&](int x, int y) {
+            if (!water(x, y) || banked_[index(x, y)]) return false;
+            const auto& f = map_.at(x, y);
+            bool shore = false, hidden = f.object.has_value();
+            for (auto [dx, dy] : Sides)
+                if (land(x + dx, y + dy)) shore = true, hidden = hidden || map_.at(x + dx, y + dy).object.has_value();
+            if (shore) return hidden;
+            for (int dx : {-1, 1})
+                for (int dy : {-1, 1})
+                    if (land(x + dx, y + dy)) return true;
+            return false;
+        };
+        std::vector<uint8_t> seen(banked_.size(), 0);
+        std::vector<size_t> filled;
+        each([&](int x, int y) {
+            if (seen[index(x, y)] || !open(x, y)) return;
+            std::vector<std::pair<int, int>> gap{{x, y}};
+            std::set<std::pair<int, int>> ends;
+            seen[index(x, y)] = 1;
+            for (size_t i = 0; i < gap.size(); ++i)
+                for (auto [dx, dy] : Sides) {
+                    const int nx = gap[i].first + dx, ny = gap[i].second + dy;
+                    if (!water(nx, ny)) continue;
+                    if (banked_[index(nx, ny)]) ends.insert({nx, ny});
+                    else if (!seen[index(nx, ny)] && open(nx, ny)) seen[index(nx, ny)] = 1, gap.push_back({nx, ny});
+                }
+            if (ends.size() < 2) return;
+            for (auto [gx, gy] : gap) filled.push_back(index(gx, gy));
+        });
+        for (size_t i : filled) banked_[i] = 1;
+    }
+
+    bool above_water(int x, int y) const {
+        return std::any_of(std::begin(Sides), std::end(Sides), [&](auto side) {
+            const auto& n = at(x + side.first, y + side.second);
+            return n.surface == Surface::Water && n.height < at(x, y).height;
+        });
     }
 
     bool drawn_as_water(const TerrainFacts& f) const {

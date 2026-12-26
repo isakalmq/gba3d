@@ -74,8 +74,7 @@
    "shadow": "#d0d0c8",
    "arrow": "#e00808",
    "arrow_outline": "#606060",
-   "icon": "#ffc573",
-   "icon_outline": "#ac6229"
+   "icon": "overworld/pokenav"
   },
   "frame_1": {
    "bands": [

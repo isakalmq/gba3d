@@ -1,9 +1,17 @@
 {
- "_doc": "The object types the 3D view knows, for any game: what stands on a map (a tree, a sign, a Pokémon Center) and the model that dresses it. A game's mapping (objects_<game>.json) says which metatiles draw which type. A type without a model is drawn as a crossed-out crate the size of its footprint until it gets one: green for a type we know (identified, the default), white for the unknowns (identified: false), the blocked metatiles nobody has named yet. stand_height: how far above its tiles' ground people stand on it, in tiles (halfway up a flight of stairs, which stands on the foot of the cliff it climbs; on a bridge's deck). ground: level (the default), free (the terrain shapes its tiles), water (its tiles are drawn as the water it stands in) or bridge (its tiles are drawn as water at the level of the water beside it, and its model stands at the tiles' own height: a dock, a bridge) or overpass (a bridge people also pass under: the ground beside it carries on below, and its model stands at the height of the bridge's ends, or deck_height tiles above them). drawn: false for a type that only says what its ground is, with neither a model nor a crate. joins: the type whose connected kit its tile is part of. A connected model's across: one mesh of its kit per tile instead of the pieces, laid across the run and picked by the edges where the kit stops (turned: false keeps it as modelled); carries: a prop standing on it; waterline: its mesh at the water's surface under a bridge; across_low: the mesh for a bridge less than low_clearance tiles over its water, with no waterline. A dotted name is a variant (pokemon_center.rustboro) that a location override picks; it is a type of its own, with its own model or none. See docs/objects.md.",
+ "_doc": "The object types the 3D view knows, for any game: what stands on a map (a tree, a sign, a Pokémon Center) and the model that dresses it. A game's mapping (objects_<game>.json) says which metatiles draw which type. A type without a model is drawn as a crossed-out crate the size of its footprint until it gets one: green for a type we know (identified, the default), white for the unknowns (identified: false), the blocked metatiles nobody has named yet. stand_height: how far above its tiles' ground people stand on it, in tiles (halfway up a flight of stairs, which stands on the foot of the cliff it climbs; on a bridge's deck). risers: where the steps of a flight of stairs up north rise, in tiles from each tile's south edge; people step up there. ground: level (the default), free (the terrain shapes its tiles), water (its tiles are drawn as the water it stands in) or bridge (its tiles are drawn as water at the level of the water beside it, and its model stands at the tiles' own height: a dock, a bridge) or overpass (a bridge people also pass under: the ground beside it carries on below, and its model stands at the height of the bridge's ends, or deck_height tiles above them). drawn: false for a type that only says what its ground is, with neither a model nor a crate. joins: the type whose connected kit its tile is part of. A connected model's across: one mesh of its kit per tile instead of the pieces, laid across the run and picked by the edges where the kit stops (turned: false keeps it as modelled); carries: a prop standing on it; waterline: its mesh at the water's surface under a bridge; across_low: the mesh for a bridge less than low_clearance tiles over its water, with no waterline. A dotted name is a variant (pokemon_center.rustboro) that a location override picks; it is a type of its own, with its own model or none. See docs/objects.md.",
  "types": {
   "tree": {
    "label": "Tree", "ground": "free", "fragments": "hide",
    "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.35], "ground": [0, 1], "scale": 0.97, "scale_jitter": 0.1, "nudge": 0.1, "turn": "random"}
+  },
+  "tree.behind": {
+   "label": "Tree behind something", "ground": "free", "fragments": "hide",
+   "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.35], "ground": [0, 0], "scale": 0.97, "scale_jitter": 0.1, "nudge": 0.1, "turn": "random"}
+  },
+  "tree.behind.evergreens": {
+   "label": "Tree behind evergreens", "ground": "free", "fragments": "hide",
+   "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.0], "ground": [0, 0], "scale": 0.82, "scale_jitter": 0.1, "nudge": 0.05, "turn": "random"}
   },
   "evergreen": {
    "label": "Small evergreen", "ground": "free",
@@ -130,7 +138,7 @@
    "label": "Boulder", "ground": "boulder", "fragments": "terrain"
   },
   "stairs": {
-   "label": "Stairs", "stand_height": 0.5,
+   "label": "Stairs", "stand_height": 0.5, "risers": [0.35, 0.85],
    "model": {"props": ["overworld/stairs#stairs"]}
   },
   "waterfall": {

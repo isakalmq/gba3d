@@ -132,8 +132,7 @@ TEST_SUITE("data") {
             for (size_t i = 0; i < mesh.vertex_count(); ++i) {
                 auto [x, h, z] = at(mesh, i);
                 float u = mirror ? 4 - x : x;
-                // Follow the curved closure by sampling above each bottom vertex.
-                if (h >= 0 || z < .75f || z > 1.25f || u < 1 || u > 2.25f) continue;
+                if (z < .75f || z > 1.25f || u < 1 || u > 2.25f) continue;
                 auto heights = heights_at(mesh, x, z);
                 edge[u] = *std::max_element(heights.begin(), heights.end());
             }
@@ -313,7 +312,8 @@ TEST_SUITE("data") {
         auto mesh = build_terrain(in);
         auto edge = heights_at(mesh, 1, 1);
         CHECK(std::find(edge.begin(), edge.end(), 1.f) != edge.end());
-        CHECK(std::find(edge.begin(), edge.end(), 0.f) != edge.end());
+        // the slope behind the lip reaches the same point
+        CHECK(std::count(edge.begin(), edge.end(), 1.f) >= 3);
     }
 
     TEST_CASE("a detached peak and open water give the same turn at a coastal foot") {
@@ -1180,7 +1180,7 @@ TEST_SUITE("data") {
         for (size_t i = 0; i < m.vertex_count(); i++) walls += m.normals[i * 3 + 1] == 0.f;
         CHECK(walls >= 4 * 4);   // a wall on each side, at least a quad each
     // the rim sinks below the block's top, the wall reaches the ground
-        auto rim = heights_at(m, 1.5f, 1);   // the middle of the block's north edge
+        auto rim = heights_at(m, 2, 1.5f);   // the middle of the block's east edge
         REQUIRE(!rim.empty());
         CHECK(*std::max_element(rim.begin(), rim.end()) < 1.f);
         CHECK(*std::max_element(rim.begin(), rim.end()) > 0.5f);

@@ -112,6 +112,8 @@ struct WorldPlan {
     /// The tiles of waterfalls: a surfer is as high on their slope as `stand_heights` says, where
     /// other water is level under them.
     std::set<std::pair<int, int>> falls;
+    /// Where people step up on a flight of stairs (ObjectType::risers), by tile.
+    std::map<std::pair<int, int>, std::vector<float>> risers;
     /// The tiles of bridges that carry on over the ground (ObjectType::Ground::Overpass).
     /// `ground` is the height of what lies under them.
     struct Deck {
@@ -157,6 +159,10 @@ struct WorldPlan {
     /// reflective), and the shoreline (Shoreline: RG per sample). Only when some water is drawn.
     bool water = false;
     std::vector<uint8_t> water_styles;
+    /// Per grid cell, 255 where the water has a low ledge along its walls (Tiles::water_ledge).
+    std::vector<uint8_t> water_ledges;
+    /// Per grid cell, 255 where the sea lies in a cut bank (ShoreCell::banked); a pond always does.
+    std::vector<uint8_t> water_banks;
     /// The water that mirrors the world: the centre of each such tile (map coordinates) and the
     /// height of its surface. The game draws reflections there (Data::reflective).
     struct Reflection {

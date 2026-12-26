@@ -99,7 +99,7 @@ Heights Heights::parse(std::string_view text) {
         if (v.contains("surface_rows")) {
             read_rows(v.at("surface_rows"), m.surfaces, "surface_rows");
             for (auto role : m.surfaces)
-                if (role > static_cast<uint8_t>(SurfaceRole::Corner))
+                if (role > static_cast<uint8_t>(SurfaceRole::Unknown))
                     throw std::runtime_error(name + ": unknown terrain surface");
         }
         read_rows(v.at("style_rows"), m.styles, "style_rows");
@@ -204,7 +204,7 @@ std::optional<int> Heights::style_at(const std::string& name, int x, int y) cons
 
 SurfaceRole Heights::surface_at(const std::string& name, int x, int y) const {
     auto r = resolve(name, x, y);
-    if (!r || r->map->surfaces.empty()) return SurfaceRole::Ground;
+    if (!r || r->map->surfaces.empty()) return SurfaceRole::Unknown;
     return static_cast<SurfaceRole>(r->map->surfaces[static_cast<size_t>(r->y) * r->map->width + r->x]);
 }
 
@@ -286,7 +286,8 @@ std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vec
             return Colour{number(v.at(0), what, most), number(v.at(1), what, most), number(v.at(2), what, most)};
         };
         if (auto v = it->find("colour"); v != it->end()) l.colour = rgb(*v, "colour");
-        if (auto v = it->find("edges"); v != it->end())
+        if (auto v = it->find("edges"); v != it->end()) {
+            l.crisp = v->contains("*");
             for (size_t k = 0; k < classes.size(); k++) {
                 if (k == i) continue;
                 // the most exact entry: the class, its family, any
@@ -300,6 +301,7 @@ std::vector<GroundLook> parse_ground_looks(std::string_view text, const std::vec
                 if (auto c = e->find("band"); c != e->end()) edge.band = rgb(*c, "band", 1.5f);
                 l.edges[static_cast<int>(k)] = edge;
             }
+        }
     }
     return out;
 }

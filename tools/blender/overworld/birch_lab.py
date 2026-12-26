@@ -12,7 +12,7 @@
 #
 # Read off the sprite (112 x 80 px; X below is the model's, 16 px per tile):
 #   front wall, from the left: a square slate corner pillar (X -3.38 .. -3.0, lit #9c9cb5)
-#     with three ribbed bands (two dark grooves each); lavender plaster (#ced6ef) with tan
+#     with three pairs of slate stripes (#636b7b); lavender plaster (#ced6ef) with tan
 #     bricks (#bdbd84) showing through in a repeating 8 x 8 px pattern; two windows
 #     (X -2.44 .. -1.56 and -1.44 .. -0.56): navy frames, 2 x 2 panes with the transom high
 #     up, cyan glass whose lower panes fade to a light band and an olive sill line, each under
@@ -458,20 +458,18 @@ bricks(BACK, -PX0, -2.01, -PX0, Z_BRICK_LO)
 bricks(BACK, -0.99, 0.99, -PX0, Z_BRICK_LO)
 bricks(BACK, 2.01, PX0, -PX0, Z_BRICK_LO)
 
-# -- corner pillars: slate, with three ribbed bands of two grooves each ------------------------
-GROOVES = []
-for zc in (0.50, 1.27, 2.04):
-    GROOVES += [(zc - 0.065, zc - 0.03), (zc + 0.03, zc + 0.065)]
+# -- corner pillars, with three pairs of slate stripes round each: one px a stripe, one between.
+#    Painted on, a hair proud: grooves this fine close up under the game's camera -----------------
+STRIPE = 1 / 16
+STRIPES = [zc + d for zc in (0.33, 1.13, 1.93) for d in (-STRIPE, STRIPE)]
 for sx in (-1, 1):
     for sy in (-1, 1):
         x0, x1 = sorted((sx * PX0, sx * PX1))
         y0, y1 = sorted((sy * PY0, sy * PY1))
-        top = BAND_TOP
-        m.box((x0 + 0.025, y0 + 0.025, 0), (x1 - 0.025, y1 - 0.025, top), "navy")
-        z = 0.0
-        for g0, g1 in [g for g in GROOVES if g[1] < top] + [(top, top)]:
-            m.box((x0, y0, z), (x1, y1, g0), "pillar")
-            z = g1
+        m.box((x0, y0, 0), (x1, y1, BAND_TOP), "pillar")
+        for zc in STRIPES:
+            lo, hi = zc - STRIPE / 2, zc + STRIPE / 2
+            m.box((x0 - 0.008, y0 - 0.008, lo), (x1 + 0.008, y1 + 0.008, hi), "slate")
 
 
 # -- windows: navy frames, 2 x 2 panes with the transom high up; a green awning at the front,
