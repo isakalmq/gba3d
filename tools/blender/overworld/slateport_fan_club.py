@@ -28,13 +28,13 @@ COLOURS = {
     "roof": "#93b650",
     "under": "#5f6a38",
     "ridge": "#b9c480",
-    "wood": "#a9822e",
+    "wood": kit.wood("#a9822e"),
     "wall": "#cdb765",
     "stone": "#a2a2aa",
     "sill": "#e6d6a2",
     "slate": "#5c6080",
-    "porch": "#d2b76e",
-    "post": "#d6d4ba",
+    "porch": kit.wood("#d2b76e"),
+    "post": kit.wood("#d6d4ba"),
 }
 FRONT, BACK = -1.3, 1.64  # the walls' faces
 CUT, END = 0.52, 2.3  # how far the corners are cut, and the end walls' faces
@@ -149,7 +149,7 @@ if __name__ == "__main__":
     kit.reset()
     p = kit.Parts(
         kit.Palette(NAME, COLOURS, rough=0.75),
-        glass=kit.material("glass", base="#8fc9fb", rough=0.2),
+        glass=kit.glass("#8fc9fb"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     walls(p)

@@ -21,12 +21,12 @@ import kit  # noqa: E402
 
 COLOURS = {
     "tyre": "#414a6a",
-    "rim": "#d8b468",
-    "frame": "#9cb4de",
-    "stem": "#dee6ee",
+    "rim": kit.metal("#d8b468"),
+    "frame": kit.painted_metal("#9cb4de"),
+    "stem": kit.painted_metal("#dee6ee"),
     "grip": "#414a6a",
     "saddle": "#e4eaf0",
-    "steel": "#83838b",
+    "steel": kit.metal("#83838b"),
 }
 MIDDLES = (-0.8, 0.7)  # of the two bikes, in x
 Y = -0.28  # their wheels' line: the drawing has them on the tile's lower edge

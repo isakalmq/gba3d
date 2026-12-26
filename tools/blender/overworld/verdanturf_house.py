@@ -28,12 +28,12 @@ HOUSES = {
 COLOURS = {
     "navy": "#474f6e",
     "slate": "#6b6b80",
-    "board": "#ecd68a",
+    "board": kit.wood("#ecd68a"),
     "seam": "#cb9450",
-    "log": "#f4e19a",
+    "log": kit.wood("#f4e19a"),
     "log_end": "#c08f50",
     "trim": "#f8ecb4",
-    "frame": "#dcb068",
+    "frame": kit.wood("#dcb068"),
     "plinth": "#cad8ee",
     "plinth_top": "#a9bce4",
     "tile": "#48aa66",
@@ -59,8 +59,8 @@ class House:
         kit.reset()
         self.palette = kit.Palette("verdanturf_house", COLOURS, rough=0.75)
         self.glass = {
-            "glass": kit.material("glass", base="#6db4f0", rough=0.25),
-            "glass_low": kit.material("glass_low", base="#a9bbe6", rough=0.25),
+            "glass": kit.glass("#6db4f0"),
+            "glass_low": kit.glass("#a9bbe6"),
         }
         self.inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
         self.parts = []

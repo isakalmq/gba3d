@@ -306,7 +306,7 @@ def main():
     palette = kit.Palette("pokemon_league", COLOURS, rough=0.65)
     p = kit.Parts(
         palette,
-        glass=kit.material("glass", base="#84c5de", rough=0.15),
+        glass=kit.glass("#84c5de"),
         gloss=kit.material("gloss", base=COLOURS["band"], rough=0.25),
         glint=kit.material("glint", base=COLOURS["pale"], rough=0.3),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),

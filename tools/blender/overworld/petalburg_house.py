@@ -32,7 +32,10 @@ palette = {
     "brass": "#ffe294",
     "inside": kit.DOOR_INSIDE,
 }
-mat = {n: kit.material(n, base=c, rough=0.25 if n in ("brass", "glass", "sky") else 0.78) for n, c in palette.items()}
+mat = {
+    n: kit.glass(c) if n in ("glass", "sky") else kit.material(n, base=c, rough=0.25 if n == "brass" else 0.78)
+    for n, c in palette.items()
+}
 parts = []
 
 

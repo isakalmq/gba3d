@@ -30,16 +30,16 @@ COLOURS = {
     "cover": "#dcbc74",
     "straw": "#c08f4a",
     "stitch": "#6d5a52",
-    "log": "#e6d28e",
+    "log": kit.wood("#e6d28e"),
     "ring": "#f4ecc4",
     "slate": "#62627b",
     "navy": "#414a6a",
-    "post": "#d9b76c",
-    "bark": "#e4cd88",
+    "post": kit.wood("#d9b76c"),
+    "bark": kit.wood("#e4cd88"),
     "wall": "#bdcde6",
     "strip": "#9cb4de",
     "zigzag": "#e9eff5",
-    "door": "#cf9f56",
+    "door": kit.wood("#cf9f56"),
     "stone": "#83838b",
     "steel": "#dfe6f2",
 }
@@ -215,7 +215,7 @@ if __name__ == "__main__":
     kit.reset()
     p = kit.Parts(
         kit.Palette(NAME, COLOURS, rough=0.75),
-        glass=kit.material("glass", base="#62acee", rough=0.2),
+        glass=kit.glass("#62acee"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     walls(p)

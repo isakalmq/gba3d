@@ -34,7 +34,7 @@ COLOURS = {
     "pan": "#4c719e",
     "navy": "#414a6a",
     "slate": "#62627b",
-    "timber": "#dcb868",
+    "timber": kit.wood("#dcb868"),
     "groove": "#8a7a62",
     "plaster": "#e8eae8",
     "strip": "#bccbe0",
@@ -63,7 +63,7 @@ def build(name, out, blend):
     palette = kit.Palette("dewford_house", COLOURS, rough=0.7)
     p = kit.Parts(
         palette,
-        glass=kit.material("glass", base="#84bdf0", rough=0.25),
+        glass=kit.glass("#84bdf0"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     end = width / 2 - 0.125

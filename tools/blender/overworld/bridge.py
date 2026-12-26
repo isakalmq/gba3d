@@ -59,11 +59,15 @@ SEGMENTS = 10
 
 kit.reset()
 out, blend = kit.cli(kit.OVERWORLD_OUT)
-board = kit.material("bridge_board", "#d2b068", rough=0.82)
-board_alt = kit.material("bridge_board_alt", "#c8a35c", rough=0.84)
-side = kit.material("bridge_side", "#7a5c48", rough=0.86)
-post = kit.material("bridge_post", "#6c5a4e", rough=0.9)
-nail = kit.material("bridge_nail", "#c9c6bc", rough=0.45, metal=0.4)
+COLOURS = {
+    "board": kit.wood("#d2b068"),
+    "board_alt": kit.wood("#c8a35c"),
+    "side": kit.wood("#7a5c48"),
+    "post": kit.wood("#6c5a4e"),
+    "nail": kit.metal("#c9c6bc"),
+}
+palette = kit.Palette("bridge", COLOURS)
+board, board_alt, side, post, nail = (palette[colour] for colour in COLOURS)
 weed = kit.material("bridge_weed", "#3fae80", rough=0.8)
 foam = kit.material("bridge_foam", "#dee6ee", rough=0.6)
 
