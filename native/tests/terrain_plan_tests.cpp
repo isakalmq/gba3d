@@ -79,6 +79,24 @@ TEST_SUITE("data") {
         CHECK(alone('~', [](auto& f) { f.source = TerrainFacts::Source::Border; }).tile.surface == Surface::Water);
     }
 
+    TEST_CASE("the top of a cliff is as level as the ground people walk on") {
+        const auto kind = [](SurfaceRole role, int ground_class) {
+            auto m = map_of({"#"}, {"1"});
+            m.ground_classes = {{"ground.ash", {}}, {"water", {}}};
+            m.ground_classes[1].fill_last = true;
+            m.ground_looks.resize(2);
+            m.tiles[0].role = role;
+            std::fill(std::begin(m.tiles[0].ground), std::end(m.tiles[0].ground), ground_class);
+            return classify_terrain(m).tiles[0].surface;
+        };
+        CHECK(kind(SurfaceRole::Ground, 0) == Surface::Floor);
+        // the cliff's own tiles slope, and so does what nobody has named or what shows no ground
+        for (auto role : {SurfaceRole::Face, SurfaceRole::Lip, SurfaceRole::Corner, SurfaceRole::Unknown})
+            CHECK(kind(role, 0) == Surface::Slope);
+        CHECK(kind(SurfaceRole::Ground, -1) == Surface::Slope);
+        CHECK(kind(SurfaceRole::Ground, 1) == Surface::Slope);
+    }
+
     TEST_CASE("an object decides the ground it stands on") {
         auto with = [](char kind, ObjectGround ground) {
             return alone(kind, [&](auto& f) { f.object = ground; }).tile;

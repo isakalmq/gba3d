@@ -2,7 +2,7 @@
 # Installs everything gba3d needs into a fresh Ubuntu 24.04 container (as root), so cloud
 # sessions can build, test, model and record without downloading tools first:
 #
-#   apt:      C++20 toolchain, CMake, Ninja, libmgba-dev, the ROM's toolchain (git, gcc, make,
+#   apt:      C++20 toolchain, CMake, Ninja, ccache, libmgba-dev, the ROM's toolchain (git, gcc, make,
 #             libpng-dev, binutils-arm-none-eabi), Python 3 with numpy and Pillow, ffmpeg,
 #             Xvfb and Mesa (screenshots and recordings), the libraries Blender and Godot load
 #   godot     Godot 4.7.2 (standard build) in /opt/godot, and its web export templates
@@ -12,7 +12,7 @@
 #
 #   tools/setup_cloud.sh            # tools only
 #   tools/setup_cloud.sh --build    # then also make rom, make client and the asset import
-#   tools/setup_cloud.sh --ci       # tools only, without Blender (GitHub Actions: .github/)
+#   tools/setup_cloud.sh --ci       # tools only, without Blender, ffmpeg and the linters (GitHub Actions: .github/)
 #   tools/setup_cloud.sh --ci --no-emsdk    # ... and without Emscripten
 #
 # Safe to run again: each part is skipped when it is already installed. The cloud
@@ -51,29 +51,56 @@ fetch() {   # url
     echo "$dir/${1##*/}"
 }
 
+# Where to keep the package lists and .debs between runs (CI: .github/actions/setup). With them
+# there, nothing is downloaded: Ubuntu's mirror has stalled CI jobs for ten minutes.
+APT_KEEP="${APT_KEEP:-}"
+apt_opts=(-qq -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+if [ -n "$APT_KEEP" ]; then
+    mkdir -p "$APT_KEEP/lists/partial" "$APT_KEEP/archives/partial"
+    apt_opts+=(-o "Dir::State::Lists=$APT_KEEP/lists" -o "Dir::Cache::Archives=$APT_KEEP/archives")
+fi
+
+# Runs an apt-get command that only downloads, and starts it again when it takes over two
+# minutes. apt keeps what it already fetched. The last try has no limit, for a slow connection.
+apt_download() {   # apt-get arguments...
+    timeout -k 5 120 apt-get "${apt_opts[@]}" "$@" || timeout -k 5 120 apt-get "${apt_opts[@]}" "$@" ||
+        apt-get "${apt_opts[@]}" "$@"
+}
+
 step "apt packages"
-apt-get update -qq
-apt-get install -y -qq --no-install-recommends \
-    git curl ca-certificates unzip xz-utils build-essential g++ cmake ninja-build pkg-config \
-    libmgba-dev libpng-dev binutils-arm-none-eabi \
-    python3 python3-numpy python3-pil python3-scipy \
-    ffmpeg xvfb xauth mesa-utils libgl1 libgl1-mesa-dri libegl1 libglu1-mesa \
-    libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6 \
+packages=(
+    git curl ca-certificates unzip xz-utils build-essential g++ cmake ninja-build ccache pkg-config
+    libmgba-dev libpng-dev binutils-arm-none-eabi
+    python3 python3-numpy python3-pil python3-scipy
+    xvfb xauth libgl1 libgl1-mesa-dri libegl1 libglu1-mesa
+    libxi6 libxxf86vm1 libxfixes3 libxrender1 libxkbcommon0 libxkbcommon-x11-0 libsm6 libice6
     libxcursor1 libxinerama1 libxrandr2 libfontconfig1 libdbus-1-3 libasound2t64 libpulse0
+)
+[ -n "$ci" ] || packages+=(ffmpeg mesa-utils)
+apt_install=(apt-get "${apt_opts[@]}" install -y --no-install-recommends)
+if ! { [ -n "$APT_KEEP" ] && [ -f "$APT_KEEP/complete" ] && "${apt_install[@]}" --no-download "${packages[@]}"; }; then
+    apt_download update
+    apt_download install -y --no-install-recommends --download-only "${packages[@]}"
+    "${apt_install[@]}" "${packages[@]}"
+    [ -z "$APT_KEEP" ] || touch "$APT_KEEP/complete"
+fi
 # tools/ scripts run as python3; when another python3 comes first on PATH, give it the same modules
 # (scipy: the height solver, tools/heights)
 if ! python3 -c 'import numpy, PIL, scipy' 2>/dev/null; then
     python3 -m pip install -q numpy pillow scipy || echo "setup_cloud: pip install numpy pillow scipy failed" >&2
 fi
 
-step "linters"
-apt-get install -y -qq --no-install-recommends clang-format-$CLANG_VERSION clang-tidy-$CLANG_VERSION
-if [ "$(ruff --version 2>/dev/null)" != "ruff $RUFF_VERSION" ]; then
-    python3 -m pip install -q --break-system-packages "ruff==$RUFF_VERSION" 2>/dev/null ||
-        python3 -m pip install -q "ruff==$RUFF_VERSION" || echo "setup_cloud: pip install ruff failed" >&2
+# CI's lint job installs its own
+if [ -z "$ci" ]; then
+    step "linters"
+    apt-get install -y -qq --no-install-recommends clang-format-$CLANG_VERSION clang-tidy-$CLANG_VERSION
+    if [ "$(ruff --version 2>/dev/null)" != "ruff $RUFF_VERSION" ]; then
+        python3 -m pip install -q --break-system-packages "ruff==$RUFF_VERSION" 2>/dev/null ||
+            python3 -m pip install -q "ruff==$RUFF_VERSION" || echo "setup_cloud: pip install ruff failed" >&2
+    fi
+    # `make lint` before every push (tools/git-hooks/pre-push), in the clone this script belongs to
+    git -C "$root" config core.hooksPath tools/git-hooks
 fi
-# `make lint` before every push (tools/git-hooks/pre-push), in the clone this script belongs to
-[ -n "$ci" ] || git -C "$root" config core.hooksPath tools/git-hooks
 
 # The four installs download and unpack (network and one core each), and the ROM and client
 # builds compile (every core): run them all at once, each logging to its own file.
