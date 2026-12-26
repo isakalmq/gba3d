@@ -17,6 +17,7 @@
 #include "button_input.hpp"
 #include "characters.hpp"
 #include "debug_options.hpp"
+#include "tile_facts.hpp"
 #include "game_audio.hpp"
 #include "game.hpp"
 #include "host.hpp"
@@ -78,6 +79,12 @@ public:
     /// What the debug mode shows (the debug panel, F1; --debug). All off by default, so they
     /// stay out of screenshots and recordings.
     DebugOptions debug;
+    /// What the bridge knows about tile (x, y) of the live grid (map coordinates), for the
+    /// debug mode's inspector and tile layers; null before the game has a map.
+    const emerald::TileInfo* tile(int x, int y) {
+        if (!host_ || !grid() || !stepped_) return nullptr;
+        return &facts_.at(*grid(), game(), snapshot().map_name, grid_version(), x, y);
+    }
     /// The quick savestate's file (--state, or next to the ROM).
     std::string state_path;
     /// Save the emulator's state to state_path, or load it back. They say how it went, and
@@ -134,6 +141,7 @@ private:
     int floats_version_ = -1;   // of the grid whose floats it has
     bool stepped_ = false;
     uint64_t steps_ = 0;
+    TileFacts facts_;
     std::string error_;
     int next_intent_id_ = 0;
     std::deque<std::shared_ptr<emerald::Intent>> recent_intents_;

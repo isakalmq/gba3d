@@ -95,6 +95,24 @@ void MapView2D::_draw() {
             draw_rect(Rect2(to_screen(Vector2(x, y)), Vector2(tile_ - 1, tile_ - 1)), c);
         }
 
+    // the debug mode's tile layer over the tiles
+    if (TileLayer layer = session->debug.layer; layer != TileLayer::None)
+        for (int y = y0; y <= y1; y++)
+            for (int x = x0; x <= x1; x++) {
+                const emerald::TileInfo* t = session->tile(x, y);
+                if (!t) continue;
+                int quarters = layer_by_quarter(layer) ? 4 : 1;
+                for (int q = 0; q < quarters; q++) {
+                    std::string v = layer_value(layer, *t, q);
+                    if (v.empty()) continue;
+                    Color c = layer_colour(layer, v, *t, session->game(), q);
+                    c.a = 0.6f;
+                    Vector2 at = to_screen(Vector2(x, y));
+                    if (quarters == 1) draw_rect(Rect2(at, Vector2(tile_ - 1, tile_ - 1)), c);
+                    else draw_rect(Rect2(at + Vector2(q & 1, q >> 1) * tile_ / 2, Vector2(tile_, tile_) / 2), c);
+                }
+            }
+
     // objects at their interpolated positions
     for (const auto& [_, t] : pres.tracks()) {
         if (!t.visible) continue;

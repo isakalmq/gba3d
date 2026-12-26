@@ -20,6 +20,7 @@
 #include <godot_cpp/classes/check_button.hpp>
 #include <godot_cpp/classes/label.hpp>
 #include <godot_cpp/classes/panel_container.hpp>
+#include <godot_cpp/classes/rich_text_label.hpp>
 #include <godot_cpp/classes/v_box_container.hpp>
 
 #include "objects.hpp"
@@ -58,6 +59,7 @@ private:
     void load_state();
     void show_states(bool show);
     void reset_camera();
+    void next_layer();
     void sync();
     void save_options() const;
     godot::CheckButton* add_check(godot::Node* parent, const char* text);
@@ -65,7 +67,7 @@ private:
 
     godot::CheckButton *stats_ = nullptr, *status_ = nullptr, *ids_ = nullptr, *grid_ = nullptr, *inspector_ = nullptr,
                        *orbit_ = nullptr, *fast_ = nullptr;
-    godot::Button *load_ = nullptr, *reset_camera_ = nullptr;
+    godot::Button *load_ = nullptr, *reset_camera_ = nullptr, *layer_ = nullptr;
     godot::Label* message_ = nullptr;
     godot::VBoxContainer* options_ = nullptr;
 
@@ -99,10 +101,23 @@ private:
     std::string line_;   // what Copy copies
     double since_ = 0;
     std::optional<std::pair<int, int>> shown_;
-    // ObjectMap::find for the grid of this version and map (finding them is the slow part)
-    int objects_version_ = -1;
-    std::string objects_map_;
-    std::vector<emerald::ObjectInstance> objects_;
+};
+
+/// What the tile layer's colours stand for, on the tiles round the player.
+class LayerLegend : public godot::RichTextLabel {
+    GDCLASS(LayerLegend, godot::RichTextLabel)
+
+public:
+    GameSession* session = nullptr;
+
+    void _ready() override;
+    void _process(double delta) override;
+
+protected:
+    static void _bind_methods() {}
+
+private:
+    double since_ = 1;
 };
 
 class DebugStats : public godot::Label {

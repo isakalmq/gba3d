@@ -39,6 +39,7 @@ void initialize(ModuleInitializationLevel level) {
     GDREGISTER_RUNTIME_CLASS(gba3d::DebugPanel);
     GDREGISTER_RUNTIME_CLASS(gba3d::DebugStats);
     GDREGISTER_RUNTIME_CLASS(gba3d::TileInspector);
+    GDREGISTER_RUNTIME_CLASS(gba3d::LayerLegend);
     GDREGISTER_RUNTIME_CLASS(gba3d::GbaTileOverlay);
     GDREGISTER_RUNTIME_CLASS(gba3d::GameWindow);
     GDREGISTER_RUNTIME_CLASS(gba3d::DialogueBox);

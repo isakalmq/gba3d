@@ -335,6 +335,10 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     stats_->session = session_;
     stats_->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
     debug_overlay_->add_child(stats_);
+    auto* legend = memnew(LayerLegend);
+    legend->set_name("LayerLegend");
+    legend->session = session_;
+    debug_overlay_->add_child(legend);
     inspector_ = memnew(TileInspector);
     inspector_->set_name("TileInspector");
     inspector_->session = session_;
@@ -709,6 +713,17 @@ std::string Gba3dMain::run_script() {
                 return "";
             }
         return bad;
+    }
+    if (name == "layer") {
+        // layer:NAME  the debug mode's tile layer, by its name in the panel ("height", "tile class")
+        bool found = false;
+        for (int i = 0; i < TileLayerCount; i++)
+            if (trim(rest) == layer_name(static_cast<TileLayer>(i))) {
+                session_->debug.layer = static_cast<TileLayer>(i);
+                found = true;
+            }
+        if (!found) return bad;
+        return "";
     }
     std::vector<int> nums;
     if (!rest.empty())
