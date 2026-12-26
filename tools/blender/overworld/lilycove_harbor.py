@@ -38,7 +38,8 @@ COLOURS = {
     "red": "#e2685e",
     "white": "#f4f6fa",
     "navy": "#414a6a",
-    "screw": "#c9774f",
+    "screw": kit.metal("#c9774f"),
+    "metal": kit.painted_metal("#f29a6c"),
 }
 END, FRONT, BACK = 3.36, -1.3, 2.4  # the walls' faces
 EAVE = 2.95
@@ -135,9 +136,8 @@ if __name__ == "__main__":
     kit.reset()
     p = kit.Parts(
         kit.Palette(NAME, COLOURS, rough=0.65),
-        glass=kit.material("glass", base="#6fb6ee", rough=0.2),
+        glass=kit.glass("#6fb6ee"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
-        metal=kit.material("metal", base="#f29a6c", rough=0.28, metal=0.6),
     )
     walls(p)
     entrance(p)
