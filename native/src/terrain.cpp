@@ -44,14 +44,15 @@ class Builder {
 public:
     explicit Builder(const TerrainInput& in)
         : in_(in),
+          far_(in),
           corners_(in,
                    [&](int x, int y) {
                        return blends(x, y - 1, x, y) && continuous_wall(in.at(x, y - 1)) &&
                               continuous_wall(in.at(x, y));
                    }),
           surfaces_(
-              in, [&](const TerrainTile& t) { return is_rock(t); }, [&](int x, int y) { return rising(x, y); }),
-          contours_(in, [&](const TerrainTile& t) { return is_rock(t); }) {
+              in, far_, [&](const TerrainTile& t) { return is_rock(t); }, [&](int x, int y) { return rising(x, y); }),
+          contours_(in, far_, [&](const TerrainTile& t) { return is_rock(t); }) {
         small_.resize(in.tiles.size(), -1);
         for (int y = 0; y + 1 < in.height; ++y)
             for (int x = 0; x + 1 < in.width; ++x) find_small_rock(x, y);
@@ -158,7 +159,8 @@ private:
     bool blends(int ax, int ay, int bx, int by) const {
         const auto &a = in_.at(ax, ay), &b = in_.at(bx, by);
         return a.shaped() && b.shaped() && a.style == b.style && a.standing_water() == b.standing_water() &&
-               (a.surface == Surface::Boulder) == (b.surface == Surface::Boulder) && !cut(ax, ay, bx, by);
+               (a.surface == Surface::Boulder) == (b.surface == Surface::Boulder) && !far_.at(ax, ay).side &&
+               !far_.at(bx, by).side && !cut(ax, ay, bx, by);
     }
     /// A quarter's ground colour (clamped to the region).
     const Colour& ground_quarter(int qx, int qy) const {
@@ -233,6 +235,15 @@ private:
             if (gx) *gx = *gz = 0;
             return floor_height(t);
         }
+        if (const auto& far = far_.at(x, y); far.side) {
+            const float low = corner(far.side > 0 ? x + 1 : x, y), drop = low - far.level;
+            if (gx) {
+                constexpr float e = 0.01f;
+                *gx = drop * (far.fall(u + e, v) - far.fall(u - e, v)) / (2 * e);
+                *gz = drop * (far.fall(u, v + e) - far.fall(u, v - e)) / (2 * e);
+            }
+            return far.level + drop * far.fall(u, v);
+        }
         float steep = style(t).steepness, du, dv;
         float pu = profile(u, steep, &du), pv = profile(v, steep, &dv);
         float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
@@ -277,7 +288,7 @@ private:
         return NorthLip::rise(u, v, [&](int e) -> std::optional<float> {
             const int beside = e ? x + 1 : x - 1;
             const auto& n = in_.at(beside, y);
-            if (n.surface == Surface::None || n.pinned) return std::nullopt;
+            if (n.surface == Surface::None || n.pinned || far_.at(beside, y).side) return std::nullopt;
             // the foot of a face, which rises to the same corner over its whole tile
             if (n.shaped()) return clamp01((base(beside, y, 1.f - e, v) - t.height) / (high - t.height));
             if (n.height > t.height || behind_lip(beside, y)) return std::nullopt;
@@ -509,6 +520,9 @@ private:
         constexpr float width = 0.38f;
         float nearest = width * width;
         s.wall = 1;
+        // The ground on top reaches out over a far corner, to its rim.
+        const auto& far = far_.at(x, y);
+        const float beyond = far.side ? std::max(0.f, far.out(p.x - x, p.z - y) - 1) : 0;
         for (int j = y - 1; j <= y + 1; ++j)
             for (int i = x - 1; i <= x + 1; ++i) {
                 const auto& floor = in_.at(i, j);
@@ -516,7 +530,8 @@ private:
                     continue;
                 V3 q{std::clamp(p.x, i + 0.f, i + 1.f), floor.height, std::clamp(p.z, j + 0.f, j + 1.f)};
                 V3 d = p - q;
-                float dist = d.x * d.x + d.z * d.z + 4 * d.y * d.y;
+                const bool top = far.side && floor.height == far.level;
+                float dist = (top ? beyond * beyond : d.x * d.x + d.z * d.z) + 4 * d.y * d.y;
                 if (dist >= nearest) continue;
                 nearest = dist;
                 // Sample inside the floor. The face may have inherited a
@@ -573,7 +588,7 @@ private:
                     int mx = on_a ? tx : bx, my = on_a ? ty : by;
                     // A mapped face already meets the floor along its
                     // profile. A second rim.bevel cuts a notch into the crest.
-                    if (other.surface == Surface::Shoulder) continue;
+                    if (other.surface == Surface::Shoulder || far_.at(mx, my).side) continue;
                     float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
                     if (other.walkable()) flush = std::min(flush, d + std::abs(here - other.height));
                     if (other.walkable() && (surfaces_.wall(mx, my) || (other.pinned && mine.height == other.height)))
@@ -1102,6 +1117,7 @@ private:
     };
 
     const TerrainInput& in_;
+    FarCorners far_;
     TerrainCorners corners_;
     TerrainSurfaces surfaces_;
     TerrainContours<V3> contours_;

@@ -6,6 +6,8 @@
 #include <utility>
 #include <vector>
 
+#include "terrain_far_corner.hpp"
+
 namespace emerald {
 
 namespace {
@@ -39,7 +41,6 @@ public:
         for (const auto& b : map_.boulders) settle(b);
         // Both read only what the passes before them settled, so the order of the tiles is
         // free and wetness cannot spread along a wall across a dry beach.
-        each([&](int x, int y) { lip_corner(x, y); });
         drains();
         each([&](int x, int y) { wet_foot(x, y); });
         each([&](int x, int y) { shoulder(x, y); });
@@ -264,26 +265,6 @@ private:
         });
     }
 
-    /// Where the high sides of an outer corner are both lips, its cliff faces away like the ones behind
-    /// them, and the game draws only the edge. What is there is the low ground, up to the lips' own corner.
-    void lip_corner(int x, int y) {
-        auto& t = tile(x, y);
-        if (t.role != SurfaceRole::Corner || t.surface != Surface::Bank) return;
-        auto lip = [&](int i, int j) {
-            const auto& n = at(i, j);
-            return n.surface == Surface::Floor && n.role == SurfaceRole::Lip && n.height > t.foot;
-        };
-        for (int dx : {-1, 1})
-            for (int dy : {-1, 1}) {
-                const auto &a = at(x - dx, y), &b = at(x, y - dy);
-                if (!lip(x + dx, y) || !lip(x, y + dy) || !a.is_water() || !b.is_water() || a.height != t.foot ||
-                    b.height != t.foot)
-                    continue;
-                t = a;
-                return;
-            }
-    }
-
     /// Two perpendicular banks can share a raised corner diagonally opposite a water tile.
     /// Continue their shoulder into that corner.
     void shoulder(int x, int y) {
@@ -470,6 +451,9 @@ void Classifier::ground() {
                     t.meets = Foot::Ground;
                     break;
                 }
+        // The ground on top reaches out over a far corner.
+        if (const auto far = far_corner([&](int i, int j) -> const TerrainTile& { return at(i, j); }, x, y); far.side)
+            for (int q = 0; q < 4; ++q) quarter(x, y, q) = quarter(x - far.side, y, (q & 2) | (far.side > 0 ? 1 : 0));
         // Only a solid stone floor overrides the tile's ground shader.
         t.stone_ground = !t.waterline();
         for (int q = 0; q < 4; ++q) {

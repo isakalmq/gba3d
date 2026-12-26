@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "terrain.hpp"
+#include "terrain_far_corner.hpp"
 
 namespace emerald {
 
@@ -16,12 +17,13 @@ inline bool cliff_face(const TerrainTile& t) { return t.role == SurfaceRole::Fac
 template <class V3>
 class TerrainContours {
     const TerrainInput& in_;
+    const FarCorners& far_;
     std::vector<V3> turns_;
 
 public:
     template <class Supports>
-    TerrainContours(const TerrainInput& in, Supports supports)
-        : in_(in), turns_(static_cast<size_t>(in.width + 1) * (in.height + 1)) {
+    TerrainContours(const TerrainInput& in, const FarCorners& far, Supports supports)
+        : in_(in), far_(far), turns_(static_cast<size_t>(in.width + 1) * (in.height + 1)) {
         for (int y = 1; y < in.height; ++y)
             for (int x = 1; x < in.width; ++x) turns_[y * (in.width + 1) + x] = contour_turn(x, y, supports);
     }
@@ -35,6 +37,9 @@ private:
         std::array<const TerrainTile*, 4> cells{&in_.at(x - 1, y - 1), &in_.at(x, y - 1), &in_.at(x - 1, y),
                                                 &in_.at(x, y)};
         bool mapped = false;
+        // A far corner has the turn at each of its ends in its own shape.
+        for (int i = 0; i < 4; ++i)
+            if (far_.at(x - 1 + i % 2, y - 1 + i / 2).side) return {};
         auto level = [](const TerrainTile& t) { return t.sea_rock() ? t.foot : t.height; };
         float high = level(*cells[0]), low = high;
         using Surface = TerrainTile::Surface;

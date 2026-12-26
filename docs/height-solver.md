@@ -429,8 +429,10 @@ The mesh is then shaped like this:
   itself, and rock draws back only over the sand in its artwork.
 - the coast at a cliff is the edge of the mesh there, as bent (`TerrainTile::sheer`), so the foam
   and the depth follow it.
-- where the two high sides of a corner tile are both lips, its cliff faces away like the ones
-  behind them and the game draws only the edge. The tile is the water below it.
+- a corner between two lips faces away from the view (`terrain_far_corner.hpp`). As in the
+  artwork, the ground on top reaches round into its tile: the rim is a quarter circle from one lip
+  to the other, with the lips' rock along it, and the face falls away beyond. It is the same over
+  sand, grass and water, and a staircase of such corners keeps a notch between each two.
 - a wall beside lower ground or water has its edge bevelled by the drop that shows. Beside water
   that comes down from higher water (a waterfall) that is the drop to the falling water, so the
   rock along a fall keeps its edge. The bevel fades out next to a floor as high as the wall, so

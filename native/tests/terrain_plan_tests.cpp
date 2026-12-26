@@ -227,21 +227,6 @@ TEST_SUITE("data") {
         CHECK_FALSE(water_plane(classify_terrain(map_of({"~."}, {"31"})).tiles[1]));
     }
 
-    TEST_CASE("the corner between two lips over the water is water") {
-        // the lips lie west and south of it, as on Route 119 at (19, 44)
-        auto m = map_of({"~~~", ".w~", "..."}, {"000", "200", "222"});
-        facts(m, 1, 1).role = SurfaceRole::Corner;
-        auto surface = [&] { return classify_terrain(m).tiles[4].surface; };
-        CHECK(surface() == Surface::Bank);
-        facts(m, 0, 1).role = SurfaceRole::Lip;
-        CHECK(surface() == Surface::Bank);
-        facts(m, 1, 2).role = SurfaceRole::Lip;
-        CHECK(surface() == Surface::Water);
-        CHECK(classify_terrain(m).shore[4].surface == ShoreSurface::Water);
-        facts(m, 2, 1).water = false;
-        CHECK(surface() == Surface::Bank);
-    }
-
     TEST_CASE("bare stone also meets the water around a rock in the sea, whatever the rock's height") {
         auto m = map_of({"rw"}, {"30"});
         CHECK(classify_terrain(m).tiles[1].meets == Foot::WetStone);
@@ -321,6 +306,21 @@ TEST_SUITE("data") {
         REQUIRE(land.size() == p.ground.size());
         for (int c : land) CHECK((c == Grass || c == Sand));
         CHECK(shore_ground(map_of({"~~"}, {"00"}), classify_terrain(map_of({"~~"}, {"00"}))).empty());
+    }
+
+    TEST_CASE("a corner between two lips has the ground on top, not that at its foot") {
+        // as on Route 115 at (14, 61), where lawn meets the beach
+        auto m = map_of({"....", ".w..", "...."}, {"0000", "0011", "1111"});
+        for (auto [x, y] : {std::pair{0, 0}, {1, 0}, {2, 0}, {3, 0}, {0, 1}, {1, 1}})
+            for (int& g : facts(m, x, y).ground) g = Sand;
+        auto corner = [&] {
+            auto p = classify_terrain(m);
+            return std::vector{p.ground[2 * 8 + 2], p.ground[2 * 8 + 3], p.ground[3 * 8 + 2], p.ground[3 * 8 + 3]};
+        };
+        CHECK(corner() == std::vector<int>(4, Sand));
+        facts(m, 1, 1).role = SurfaceRole::Corner;
+        facts(m, 2, 1).role = facts(m, 1, 2).role = SurfaceRole::Lip;
+        CHECK(corner() == std::vector<int>(4, Grass));
     }
 
     TEST_CASE("unknown ground is filled in from its own level, and a stone floor is stone all over") {

@@ -19,13 +19,15 @@ class TerrainSurfaces {
     };
     using Surface = TerrainTile::Surface;
     const TerrainInput& in_;
+    const FarCorners& far_;
     std::vector<Cell> cells_;
     static constexpr int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
     int index(int x, int y) const { return y * in_.width + x; }
 
 public:
     template <class Supports, class Rise>
-    TerrainSurfaces(const TerrainInput& in, Supports supports, Rise rises) : in_(in), cells_(in.tiles.size()) {
+    TerrainSurfaces(const TerrainInput& in, const FarCorners& far, Supports supports, Rise rises)
+        : in_(in), far_(far), cells_(in.tiles.size()) {
         std::vector<int> queue;
         for (int y = 0; y < in.height; ++y)
             for (int x = 0; x < in.width; ++x) {
@@ -80,9 +82,14 @@ public:
                 for (int j = std::max(0, y - 1); j <= std::min(in.height - 1, y + 1); ++j)
                     for (int i = std::max(0, x - 1); i <= std::min(in.width - 1, x + 1); ++i) {
                         const auto& t = in.at(i, j);
-                        if (t.surface != Surface::Floor || t.height != in.at(x, y).height || t.pinned || !supports(t) ||
+                        if (t.surface != Surface::Floor || t.height != rim_level(x, y) || t.pinned || !supports(t) ||
                             rim(i, j))
                             continue;
+                        if (far.at(x, y).side) {
+                            cells_[index(i, j)].endpoint = true;
+                            if (cells_[index(i, j)].source < 0) cells_[index(i, j)].source = edge.source;
+                            continue;
+                        }
                         // A neighbour on the far side of the tile cannot
                         // touch either end of this edge.
                         for (int e = 0; e < 4; ++e) {
@@ -97,7 +104,9 @@ public:
     }
 
     bool wall(int x, int y) const { return cells_[index(x, y)].wall; }
-    bool rim(int x, int y) const { return cells_[index(x, y)].edges != 0; }
+    /// Whether ground ends at an edge of the tile, or across it: the rim carries on round a far corner,
+    /// from the lip on one side to the one on the other.
+    bool rim(int x, int y) const { return cells_[index(x, y)].edges != 0 || far_.at(x, y).side; }
     bool samples_rim(int x, int y) const { return rim(x, y) || cells_[index(x, y)].endpoint; }
     const TerrainTile& material(int x, int y) const {
         int source = cells_[index(x, y)].source;
@@ -111,7 +120,7 @@ public:
             for (int i = std::max(0, x - 1); i <= std::min(in_.width - 1, x + 1); ++i) {
                 if (!rim(i, j)) continue;
                 float u = std::clamp(px - i, 0.f, 1.f), v = std::clamp(pz - j, 0.f, 1.f);
-                float du = px - i - u, dv = pz - j - v, dh = height - in_.at(i, j).height;
+                float du = px - i - u, dv = pz - j - v, dh = height - rim_level(i, j);
                 float distance = edge_distance(i, j, u, v);
                 nearest = std::min(nearest, std::sqrt(du * du + dv * dv + distance * distance + dh * dh));
             }
@@ -119,10 +128,15 @@ public:
     }
 
 private:
+    float rim_level(int x, int y) const {
+        const auto& far = far_.at(x, y);
+        return far.side ? far.level : in_.at(x, y).height;
+    }
     float edge_distance(int x, int y, float u, float v) const {
         unsigned edges = cells_[index(x, y)].edges;
         float distances[] = {v, 1 - u, 1 - v, u};
         float d = 1;
+        if (const auto& far = far_.at(x, y); far.side) d = std::max(0.f, 1 - far.out(u, v));
         for (int e = 0; e < 4; ++e)
             if (edges & (1u << e)) d = std::min(d, distances[e]);
         return d;

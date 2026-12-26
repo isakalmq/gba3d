@@ -371,6 +371,47 @@ TEST_SUITE("data") {
         CHECK(along.size() >= 4);
     }
 
+    TEST_CASE("the ground on top reaches round into a corner between two lips, over land and water alike") {
+        // two steps down the edge, as on Route 119 at (19, 44) and (20, 45)
+        for (bool water : {false, true})
+            for (bool mirrored : {false, true}) {
+                CAPTURE(water);
+                CAPTURE(mirrored);
+                std::vector<std::string> kinds{"~~~~~", ".#~~~", "..#~~", "....."};
+                std::vector<std::string> heights{"00000", "10000", "11000", "11111"};
+                if (!water)
+                    for (auto& row : kinds) std::replace(row.begin(), row.end(), '~', '.');
+                if (mirrored)
+                    for (auto* rows : {&kinds, &heights})
+                        for (auto& row : *rows) std::reverse(row.begin(), row.end());
+                auto in = input(kinds, heights);
+                auto across = [&](float x) { return mirrored ? 5 - x : x; };
+                auto tile = [&](int x, int y) -> TerrainTile& { return in.tiles[5 * y + (mirrored ? 4 - x : x)]; };
+                for (auto [x, y] : {std::pair{0, 1}, {1, 2}, {2, 3}, {3, 3}, {4, 3}})
+                    tile(x, y).role = SurfaceRole::Lip;
+                for (int k : {1, 2}) {
+                    tile(k, k).role = SurfaceRole::Corner;
+                    bank(tile(k, k), 0, water ? Foot::Water : Foot::Ground);
+                }
+                auto mesh = build_terrain(in);
+                const float d = 1.f / in.detail;
+                auto top = [&](float x, float z) {
+                    auto h = heights_at(mesh, across(x), z);
+                    return h.empty() ? -9.f : *std::max_element(h.begin(), h.end());
+                };
+                for (int k : {1, 2}) {
+                    const float x = static_cast<float>(k), z = static_cast<float>(k);
+                    for (int j = 0; j <= in.detail; ++j)
+                        for (int i = 0; i <= in.detail; ++i) {
+                            const float r = std::hypot(i * d, 1 - j * d);
+                            if (r <= 1) CHECK(top(x + i * d, z + j * d) == doctest::Approx(1));
+                        }
+                    CHECK(top(x + 1, z) < 0.1f);      // the far end has come down
+                    CHECK(top(x + 1, z + 1) == 1.f);  // and the notch is where the tiles meet
+                }
+            }
+    }
+
     TEST_CASE("a lip that ends at a wall runs straight up to it") {
         auto in = input({"#~~", "#..", "#.."}, {"100", "111", "111"});
         for (int k : {0, 3, 6}) in.tiles[k].role = SurfaceRole::Face;
