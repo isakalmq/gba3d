@@ -14,7 +14,7 @@ Read off the Sootopolis tileset (0x201-0x25a, 16 px a tile), whose sun stands in
   and the door a stepped stone surround.
 - The tower is eight-sided. Its walls are one colour, white on the left and dark on the right for the
   sun. They end in a parapet, and inside that stands the roof: one eight-sided cone with straight sides
-  from its foot to its tip. The two dark lines round it are painted on. The door stands between two slate
+  from its foot to its tip. The two dark lines round it are grooves. The door stands between two slate
   pillars.
 - The small hood over the doors has a shadow, so it stands out. The dashes beside the pointed window
   have none: they are painted on. The four squares round the diamond are dark above and pale below: they
@@ -54,8 +54,8 @@ HOUSE = (1.42, 2.8)  # half its width, and its height
 TOWER = (1.44, 2.5, 0.44)  # half its width, its walls' height, and how much is cut off its corners
 PARAPET = 0.16
 ROOF = (2.5, 5.15)  # the height of the roof's foot and of its tip
-LINES = (0.27, 0.51)  # how far up it its two dark lines are, as shares of its height
-LINE = 0.028  # and how thick they are
+GROOVES = (0.265, 0.505)  # how far up it its two grooves start, as shares of its height
+GROOVE = (0.04, 0.09)  # how wide they are, the same way, and how deep
 
 
 def build(name, out, blend):
@@ -151,24 +151,31 @@ def tower(p, opening):
 
 
 def roof(p):
-    """The slate cone: eight flat faces, straight from the parapet to the tip."""
+    """The slate cone: eight flat faces, straight from the parapet to the tip, with two grooves round it."""
     foot, tip = ROOF
     inner = octagon(grow=-PARAPET - 0.01)
+    half = max(x for x, _ in inner)
     mid = (FRONT + BACK) / 2
+    n = len(inner)
 
-    def ring(up, out=0.0):
-        """The cone's outline from above a share of the way up, a little `out` of its faces."""
-        s = 1 - up + out
+    def ring(up, deep=0.0):
+        """The cone's outline from above a share of the way up, `deep` into its faces."""
+        s = 1 - up - deep / half
         return [(x * s, mid + (y - mid) * s, foot + (tip - foot) * up) for x, y in inner]
 
-    n = len(inner)
-    faces = [(i, (i + 1) % n, n) for i in range(n)] + [tuple(range(n))[::-1]]
-    p.add(kit.from_pydata("roof", [*ring(0), (0, mid, tip)], faces, p.mat("slate")))
-    marks = []
-    for up in LINES:
-        low, high = ring(up, 0.004), ring(up + LINE, 0.004)
-        marks += [[low[i], low[(i + 1) % n], high[(i + 1) % n], high[i]] for i in range(n)]
-    p.paint("gap", marks)
+    def band(colour, low, high):
+        faces = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
+        p.add(kit.from_pydata("roof", low + high, faces, p.mat(colour)))
+
+    wide, deep = GROOVE
+    at = 0.0
+    for up in GROOVES:
+        band("slate", ring(at), ring(up))
+        band("gap", ring(up), ring(up + 0.2 * wide, deep))
+        band("gap", ring(up + 0.2 * wide, deep), ring(up + 0.8 * wide, deep))
+        at = up + wide
+        band("gap", ring(up + 0.8 * wide, deep), ring(at))
+    p.add(kit.from_pydata("tip", [*ring(at), (0, mid, tip)], [(i, (i + 1) % n, n) for i in range(n)], p.mat("slate")))
 
 
 # -- doors and windows ----------------------------------------------------------------------

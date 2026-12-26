@@ -385,7 +385,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | sand_heap | 306 | 1 | none |
 | steam | 400 per puff | 1 | none |
 | sootopolis_house, _shutters, _diamond | 986–1,744 | 2–4 | a palette of plain colours |
-| sootopolis_tower, _shutters, _diamond | 604–1,270 | 2–4 | a palette of plain colours |
+| sootopolis_tower, _shutters, _diamond | 694–1,360 | 2–4 | a palette of plain colours |
 | sootopolis_wall | 832 across sixteen meshes | 1 | a palette of plain colours |
 | sootopolis_steps, _gate, _post | 80, 416, 304 | 1 | a palette of plain colours |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 2 | a palette of plain colours |
