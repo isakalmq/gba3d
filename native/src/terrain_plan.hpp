@@ -102,7 +102,7 @@ TerrainPlan classify_terrain(const TerrainMap& map);
 std::vector<int> shore_ground(const TerrainMap& map, const TerrainPlan& plan);
 
 /// The level of the water plane drawn in a tile. A sandy bank has one too: its bent foot can
-/// draw back inside the tile, and the beach carries on underneath.
+/// draw back inside the tile, and the beach carries on underneath. So has a lip over the water.
 std::optional<float> water_plane(const TerrainTile& t);
 
 }  // namespace emerald

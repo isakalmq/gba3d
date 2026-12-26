@@ -321,7 +321,7 @@ buildings. Room files can stage an outdoor preview.
 | `league_gate` | `wide` on 7x5 tiles and `narrow` on 5x5 (0x248-0x26c): it stands on the last two rows, whose first and last tiles are its pillars | the middle of the last two rows |
 | `cobble_wall` | one per wall tile (0x232-0x237, 0x23a, 0x263, 0x273), the piece by which neighbours are wall too | the tile's centre |
 | `low_flowers_pink`, `low_flowers_yellow` | one per flower tile (0x288-0x28f and 0x298-0x29f, 0x290-0x297 and 0x2a0-0x2a7) | the tile's centre |
-| `waterfall` | `brink` where the water goes over (0x0b3, 0x0bb, 0x0bc), `sheet` per tile of the fall (0x0b9), `foam` at its foot (0x0c1); also on Routes 114 and 119 | the tile's centre |
+| `waterfall` | `brink` where the water goes over (0x0b3), `brink_w` and `brink_e` at its ends (0x0bb, 0x0bc), `sheet` per tile of the fall (0x0b9), `foam` at its foot (0x0c1); also on Routes 114 and 119 | the tile's centre |
 | `weather_institute` | its 9x6 block (0x2e1-0x2d5), the door (0x2ca) in the middle of the bottom row. The bottom right tile (0x2d5) can be walked on, so it is optional in the match | the middle of the width, one and a half tiles north of the block's south edge |
 | `secret_tree` | the 2x2 block of the General tileset's 0x01e, 0x01f over 0x026, 0x027 (0x036, 0x037 with a base in it), on seven routes | the middle of the width, over the trunk |
 | `secret_shrub` | `three` or `four` tiles in a row (0x270-0x272; 0x278 with a base in it), on Routes 119 and 120 | the centre of its first tile |

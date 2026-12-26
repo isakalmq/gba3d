@@ -660,16 +660,18 @@ TEST_CASE("a waterfall is a sheet on the water, and who surfs it is as high as t
         if (name == "gTileset_EverGrande") g.secondary_tileset = addr;
     }
     for (auto& b : g.blocks) b = static_cast<uint16_t>(0x170 | 1 << gen3::GridElevationShift);
-    // as in EverGrandeCity/map.bin: the brink, the fall and the foam at its foot
-    const int column[4] = {0x0b3, 0x0b9, 0x0b9, 0x0c1};
+    // as in EverGrandeCity/map.bin: the brink with its ends, the fall and the foam at its foot
+    const int brink[3] = {0x0bb, 0x0b3, 0x0bc}, column[4] = {0, 0x0b9, 0x0b9, 0x0c1};
     for (int y = 0; y < 4; y++)
         for (int x = 1; x <= 3; x++) {
             const auto at = static_cast<size_t>(y + 2 + g.offset) * g.width + x + g.offset;
-            g.blocks[at] = static_cast<uint16_t>(column[y] | 1 << gen3::GridElevationShift);
+            g.blocks[at] = static_cast<uint16_t>((y ? column[y] : brink[x - 1]) | 1 << gen3::GridElevationShift);
             if (y < 3) g.behaviors[at] = static_cast<uint8_t>(fall);
         }
     WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
-    CHECK(count(p, "overworld/waterfall#brink") == 3);
+    CHECK(count(p, "overworld/waterfall#brink_w") == 1);
+    CHECK(count(p, "overworld/waterfall#brink") == 1);
+    CHECK(count(p, "overworld/waterfall#brink_e") == 1);
     CHECK(count(p, "overworld/waterfall#sheet") == 6);
     CHECK(count(p, "overworld/waterfall#foam") == 3);
     CHECK(count(p, "blocked") + count(p, "identified") == 0);

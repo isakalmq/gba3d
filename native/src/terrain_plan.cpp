@@ -41,6 +41,7 @@ public:
         // free and wetness cannot spread along a wall across a dry beach.
         each([&](int x, int y) { wet_foot(x, y); });
         each([&](int x, int y) { shoulder(x, y); });
+        each([&](int x, int y) { overlook(x, y); });
         banks();
         each([&](int x, int y) { shore(x, y); });
         if (!map_.ground_classes.empty()) ground();
@@ -137,6 +138,8 @@ private:
             t.surface = Surface::Slope;
         else t.surface = Surface::Floor;
 
+        t.fall = f.waterfall && t.surface == Surface::Water;
+
         // Only geometry that replaces ground pins the outline. Props occupy the terrain
         // without claiming its material.
         t.pinned = f.ledge || f.raised || t.surface == Surface::Recess;
@@ -196,10 +199,19 @@ private:
             }
     }
 
-    /// Bare stone also meets water next to it, open or beneath a separate outcrop.
+    /// Bare stone also meets water next to it, open or beneath a separate outcrop. Not where it
+    /// runs on level to a drop (beside the edge of a waterfall): the water would run off there.
     void wet_foot(int x, int y) {
         const auto& t = at(x, y);
-        if (t.surface != Surface::Bank || t.meets != Foot::Stone || t.height != t.foot) return;
+        auto level = [&](const TerrainTile& n) {
+            return n.surface == Surface::Bank && n.meets != Foot::Water && n.height == n.foot && n.foot == t.foot;
+        };
+        if (!level(t) || t.meets != Foot::Stone) return;
+        for (auto [dx, dy] : Sides) {
+            int i = x + dx, j = y + dy;
+            while (inside(i, j) && level(at(i, j))) i += dx, j += dy;
+            if (const auto& n = at(i, j); n.shaped() && !n.sea_rock() && n.height < t.foot) return;
+        }
         for (auto [dx, dy] : Sides) {
             const auto& n = at(x + dx, y + dy);
             if ((n.surface == Surface::Water && n.height == t.foot) || (n.sea_rock() && n.foot == t.foot)) {
@@ -207,6 +219,15 @@ private:
                 return;
             }
         }
+    }
+
+    /// The cliff below a lip over the water faces away, and the game doesn't draw it.
+    void overlook(int x, int y) {
+        auto& t = tile(x, y);
+        if (t.surface != Surface::Floor || t.role != SurfaceRole::Lip) return;
+        for (auto [dx, dy] : Sides)
+            if (const auto& n = at(x + dx, y + dy); n.surface == Surface::Water && n.height < t.height)
+                t.overlooks = std::max(t.overlooks.value_or(n.height), n.height);
     }
 
     /// Two perpendicular banks can share a raised corner diagonally opposite a water tile.
@@ -414,6 +435,7 @@ std::vector<int> shore_ground(const TerrainMap& map, const TerrainPlan& plan) {
 std::optional<float> water_plane(const TerrainTile& t) {
     if (t.is_water()) return t.height;
     if (t.surface == Surface::Landing) return std::nullopt;
+    if (t.overlooks) return t.overlooks;
     if (t.surface == Surface::Bank && t.sand) return t.foot;
     return t.waterline();
 }

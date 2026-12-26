@@ -526,6 +526,9 @@ private:
     Rim rim_at(float px, float pz, float reach) const {
         int cx = static_cast<int>(std::lround(px)), cy = static_cast<int>(std::lround(pz));
         Rim rim;
+        // How far the nearest floor at the wall's own height is. The bevel ends before it, so that the crest
+        // runs on into the floor's lip without a notch.
+        float flush = reach;
         for (int ty = cy - 1; ty <= cy; ty++)
             for (int tx = cx - 1; tx <= cx; tx++) {
                 const auto& a = in_.at(tx, ty);
@@ -553,10 +556,12 @@ private:
                     int mx = on_a ? tx : bx, my = on_a ? ty : by;
                     // A mapped face already meets the floor along its
                     // profile. A second rim.bevel cuts a notch into the crest.
-                    if (other.surface == Surface::Shoulder) continue;
+                    // So does the sheet of a waterfall, which comes down along the rock.
+                    if (other.surface == Surface::Shoulder || other.fall) continue;
+                    float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
+                    if (other.walkable()) flush = std::min(flush, d + std::abs(here - other.height));
                     if (other.walkable() && (surfaces_.wall(mx, my) || (other.pinned && mine.height == other.height)))
                         continue;
-                    float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
                     int ox = on_a ? bx : tx, oy = on_a ? by : ty;
                     float there = base(ox, oy, clamp01(qx - ox), clamp01(qz - oy));
                     // Only the visible drop rounds the bank. Using the submerged bed
@@ -566,6 +571,7 @@ private:
                         rim.bevel = std::max(rim.bevel, std::min(drop * 0.3f, 0.35f) * (1 - smoothstep(0.f, reach, d)));
                 }
             }
+        rim.bevel *= smoothstep(0.f, reach, flush);
         return rim;
     }
 

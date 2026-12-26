@@ -72,6 +72,11 @@ TEST_SUITE("data") {
         CHECK(alone('B').tile.surface == Surface::Boulder);
         CHECK(alone('r', [](auto& f) { f.role = SurfaceRole::Ground; }).tile.surface == Surface::Shelf);
         CHECK(alone('.', [](auto& f) { f.waterfall = true; }).tile.surface == Surface::Slope);
+        // a model draws the sheet of water over it
+        auto fall = alone('.', [](auto& f) { f.waterfall = true, f.object = ObjectGround::Water; }).tile;
+        CHECK(fall.surface == Surface::Water);
+        CHECK(fall.fall);
+        CHECK_FALSE(alone('~').tile.fall);
         CHECK(alone('.', [](auto& f) { f.shallow = true; }).tile.surface == Surface::Water);
         CHECK(alone('.', [](auto& f) { f.source = TerrainFacts::Source::Absent; }).tile.surface == Surface::None);
         // past the map there is only the border's sea, or ground for its trees
@@ -199,6 +204,35 @@ TEST_SUITE("data") {
         // the wall above the foot stays dry, and so does a foot over or under the water's level
         CHECK(classify_terrain(map_of({"~w"}, {"01"})).tiles[1].meets == Foot::Stone);
         CHECK(classify_terrain(map_of({"~w"}, {"10"})).tiles[1].meets == Foot::Stone);
+    }
+
+    TEST_CASE("stone that runs on level to a drop holds no water") {
+        // a pool in the west, over the edge of a waterfall: the two rows of rock beside it are level
+        const std::vector<std::string> rows{"~w", "~w", "~w"};
+        const auto m = [&](const char* below) {
+            auto map = map_of(rows, {"11", "11", below});
+            for (int y : {0, 1}) facts(map, 1, y).coast = 1.f;
+            return map;
+        };
+        auto falls = classify_terrain(m("00"));
+        for (int y : {0, 1}) CHECK(falls.tiles[2 * y + 1].meets == Foot::Stone);
+        auto level = m("11");
+        facts(level, 1, 2).coast = 1.f;
+        auto lies = classify_terrain(level);
+        for (int y : {0, 1, 2}) CHECK(lies.tiles[2 * y + 1].meets == Foot::WetStone);
+    }
+
+    TEST_CASE("a lip looks over the water below it, and water is drawn on under it") {
+        const auto lip = [](const char* heights, SurfaceRole role) {
+            auto m = map_of({"~."}, {heights});
+            facts(m, 1, 0).role = role;
+            return classify_terrain(m).tiles[1];
+        };
+        CHECK(lip("13", SurfaceRole::Lip).overlooks == 1.f);
+        CHECK(water_plane(lip("13", SurfaceRole::Lip)) == 1.f);
+        CHECK_FALSE(lip("33", SurfaceRole::Lip).overlooks);
+        CHECK_FALSE(lip("13", SurfaceRole::Ground).overlooks);
+        CHECK_FALSE(water_plane(lip("13", SurfaceRole::Ground)));
     }
 
     TEST_CASE("bare stone also meets the water around a rock in the sea, whatever the rock's height") {

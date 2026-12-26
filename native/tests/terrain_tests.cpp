@@ -348,6 +348,54 @@ TEST_SUITE("data") {
         CHECK_FALSE(heights_at(mesh, 0.5f, 0.5f).empty());
     }
 
+    TEST_CASE("a lip that steps down along the water ends in one straight diagonal") {
+        auto in = input({"..~~~~", "...~~~", "....~~", ".....~", "......"},
+                        {"110000", "111000", "111100", "111110", "111111"});
+        for (int y = 0; y < 4; ++y) {
+            auto& t = in.tiles[6 * y + y + 1];
+            t.role = SurfaceRole::Lip, t.overlooks = 0.f;
+        }
+        auto mesh = build_terrain(in);
+        // Away from the ends every point of the rim lies on the line through the middles of the steps.
+        std::set<float> along;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, h, z] = at(mesh, i);
+            if (h != 1 || x + z < 5 || x + z > 6) continue;
+            CHECK(x - z < 1.5f + 1e-3f);
+            if (x - z > 1.5f - 1e-3f) along.insert(std::round(100 * (x + z)));
+        }
+        CHECK(along.size() >= 4);
+    }
+
+    TEST_CASE("a lip that ends at a wall runs straight up to it") {
+        auto in = input({"#~~", "#..", "#.."}, {"100", "111", "111"});
+        for (int k : {0, 3, 6}) in.tiles[k].role = SurfaceRole::Face;
+        bank(in.tiles[0], 0, Foot::Water);
+        for (int k : {4, 5}) in.tiles[k].role = SurfaceRole::Lip, in.tiles[k].overlooks = 0.f;
+        CHECK_FALSE(heights_at(build_terrain(in), 1, 1).empty());
+    }
+
+    TEST_CASE("a wall's crest meets a floor of its height without a notch") {
+        // floor, wall and lower ground from west to east, open water behind
+        auto in = input({"~~~", ".#.", ".#."}, {"000", "110", "110"});
+        in.tiles[3].role = SurfaceRole::Lip;
+        for (int k : {4, 7}) in.tiles[k].role = SurfaceRole::Face;
+        auto crest = heights_at(build_terrain(in), 1, 1);
+        REQUIRE_FALSE(crest.empty());
+        CHECK(*std::min_element(crest.begin(), crest.end()) > 0.95f);
+    }
+
+    TEST_CASE("the rock beside a waterfall keeps its edge, where a drop to other water bevels it") {
+        auto in = input({"##~", "##~", "##~"}, {"110", "110", "110"});
+        auto edge = [&] {
+            auto h = heights_at(build_terrain(in), 2, 1.5f);
+            return h.empty() ? -1.f : *std::max_element(h.begin(), h.end());
+        };
+        CHECK(edge() < 0.9f);
+        for (int k : {2, 5, 8}) in.tiles[k].fall = true;
+        CHECK(edge() == doctest::Approx(1));
+    }
+
     TEST_CASE("collision does not change level stone coverage or colour") {
         auto in = input({".#"}, {"00"});
         for (auto& t : in.tiles) t.stone_ground = true;

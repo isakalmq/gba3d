@@ -425,6 +425,15 @@ The mesh is then shaped like this:
   all adjoining patches and vertical closures together, leaving tile centres
   in place. Openings, raised structures, separate sea formations and water
   boundaries without a water plane under the bank pin the outline.
+- a floor's lip over lower water (`TerrainTile::overlooks`) is a bare edge, where every wobble
+  shows. Water is drawn on under it, and its corners move 0.25 tile with a falloff that makes one
+  corner round and a staircase of them a straight diagonal. Where the lip ends at a wall it runs
+  straight up to it.
+- a wall beside lower ground or water has its edge bevelled. The bevel fades out next to a
+  floor as high as the wall, so the crest meets the floor's lip without a notch, and there is none
+  beside a waterfall, whose sheet comes down along the rock.
+- level rock beside water meets it with a wet foot, but not where it runs on to a drop: beside a
+  pool that ends in a waterfall the rock stays dry.
 - a land boulder uses the height of the level floors along its sides when
   those floors agree. Otherwise it keeps the solved height. Only the mesh
   uses this adjustment. Collision and the player's elevation stay unchanged.

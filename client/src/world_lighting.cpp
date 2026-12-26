@@ -25,6 +25,7 @@ const std::map<std::string, const char*> MovingSurfaces = {
     {"water_puddle", "res://assets/terrain/puddle.gdshader"},
     {"water_spring", "res://assets/terrain/spring.gdshader"},
     {"water_fall", "res://assets/terrain/waterfall.gdshader"},
+    {"water_fall_pool", "res://assets/terrain/waterfall_pool.gdshader"},
     {"water_foam", "res://assets/terrain/foam.gdshader"},
     {"steam", "res://assets/terrain/steam.gdshader"},
     {"flag", "res://assets/terrain/flag.gdshader"},

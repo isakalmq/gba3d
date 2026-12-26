@@ -68,9 +68,13 @@ struct TerrainTile {
     float foot = 0;
     Foot meets = Foot::Ground;  // banks only
     uint8_t sand = 0;           // sandy quarters of a bank's foot, NW NE SW SE
+    /// The level of the water below a floor that ends in a lip over it: where the lip's corners
+    /// are rounded, the water shows past them.
+    std::optional<float> overlooks;
     /// The sides (bits of RockBits: 1 north, 2 east, 4 south, 8 west) where it meets another
     /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
     uint8_t rock_edges = 0;
+    bool fall = false;          // the water of a waterfall, drawn as a sheet that slopes down along its sides
     bool stone_ground = false;  // exposed rock continues across level ground
     bool pinned = false;        // a structure or an opening must meet the tile's exact outline
     SurfaceRole role = SurfaceRole::Ground;
