@@ -281,7 +281,8 @@ palettes): for each style, the pixels of its cliff metatiles (the `face_`, `side
 darkest), `face` (the upper middle), `lip` (the brightest) and `top` (the commonest lip
 colour). Styles can pool their samples via `palette`, so the creased ash cliffs and
 rounded offshore rocks share colours while keeping their own profiles. Each style can
-override individual colours with `colors`. Every tile also gets a ground
+override individual colours with `colors` (`limestone`, the white crater of Sootopolis and
+Route 126, and `limestone.shade`, the dark inside of its hole). Every tile also gets a ground
 colour, its metatile's commonest pixel; blocked tiles without a cliff role (trees,
 rocks) take the commonest colour of the walkable ground around them, so the terrain under
 a forest reads as grass. A map stores its ground colours as a palette of up to 62 and a
@@ -302,7 +303,8 @@ ground below. `Heights::deck_at` looks one up.
 pale paved paths of cities), `path.dirt`, `earth`, `sand`, `rock`, `ash`, the pavings
 (`paving.cobble`, `paving.slab`, `paving.brick`, `paving.tile`, Slateport's pale
 `paving.cobble.pale` and `paving.slab.pale`, and Lilycove's `paving.tile.beige`), wood
-(`wood.deck`, `wood.log`, `wood.bridge`), water and so on (`tools/heights/grounds_bpee.json`, which
+(`wood.deck`, `wood.log`, `wood.bridge`), the white crater's `rock.pale` and the `chasm` its hole is
+from above, water and so on (`tools/heights/grounds_bpee.json`, which
 lists them with a plain colour each). A dotted name belongs to a family (`paving`), for
 a view without a look for the exact class. Most outdoor ground is `MB_NORMAL`, so the
 game doesn't say: the table gives each metatile a class, or one per quarter
@@ -460,7 +462,9 @@ The mesh is then shaped like this:
   extends water under a bare face, so it cannot spread along a dry beach.
   This keeps Island Cave's narrow beach and draws stone down to the sea in Rustboro.
 - the export marks sea rock in `rock_rows` with flag 16 and edges between
-  distinct formations with north/east/south/west flags 1/2/4/8. The paired
+  distinct formations with north/east/south/west flags 1/2/4/8. A cliff's corner that the game
+  left open, though all four tiles beside it are blocked (`patterns.walled_in`, mostly Route 126),
+  is rock like them, here and in the view. The paired
   `rock_water_rows` give the water plane in each map's local half-steps. The
   exporter samples the solved shoreline along each connected mass, translates
   the samples through the connection shifts, and uses the most common elevation

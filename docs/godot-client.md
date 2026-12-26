@@ -379,6 +379,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | Lavaridge's hot spring and the steps into it, the duckboards and their steps, the sand baths, steam | `overworld/hot_spring`, `overworld/duckboard` (`boards`, `steps`, `steps_wet`, `post`), `overworld/sand_heap`, `overworld/steam` (a mesh per place it comes up from and half of the puffs) |
 | the Pokémon League, the gates before it, Ever Grande's stone walls and low flowers | `overworld/pokemon_league`, `overworld/league_gate` (`wide`, `narrow`), `overworld/cobble_wall` (a piece per way it joins), `overworld/low_flowers_pink`, `_yellow` |
 | waterfalls | `overworld/waterfall`: `brink`, `sheet` and `foam`, a tile each ([Water in models](#water-in-models)) |
+| Sootopolis's houses and tower houses | `overworld/sootopolis_house`, `overworld/sootopolis_tower`, each also `_shutters` and `_diamond` for those without a door |
+| Sootopolis's low walls and steps, the Cave of Origin's gate and its posts | `overworld/sootopolis_wall` (a mesh per tile of wall), `overworld/sootopolis_steps`, `overworld/sootopolis_gate`, `overworld/sootopolis_post` |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |

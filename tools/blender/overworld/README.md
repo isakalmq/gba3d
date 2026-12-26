@@ -110,6 +110,10 @@ cobble_wall.py  Ever Grande's low stone wall, a mesh per way it joins its neighb
 low_flowers.py  Ever Grande's low flowers, two plants to a tile (all, or --variant NAME)
                                                              -> godot/assets/overworld/low_flowers_pink.glb, low_flowers_yellow.glb
 waterfall.py  the waterfalls of the General tileset, a tile at a time -> godot/assets/overworld/waterfall.glb
+sootopolis_building.py  Sootopolis's houses and tower houses, each with a door, a pointed window or a diamond
+              window (all, or --variant NAME)                -> godot/assets/overworld/sootopolis_house.glb, sootopolis_tower.glb, each also _shutters and _diamond
+sootopolis_stone.py  Sootopolis's low walls, its steps, the Cave of Origin's gate and the posts before it
+                                                             -> godot/assets/overworld/sootopolis_wall.glb, _steps.glb, _gate.glb, _post.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -294,6 +298,11 @@ buildings. Room files can stage an outdoor preview.
 | `cobble_wall` | one per wall tile (0x232-0x237, 0x23a, 0x263, 0x273), the piece by which neighbours are wall too | the tile's centre |
 | `low_flowers_pink`, `low_flowers_yellow` | one per flower tile (0x288-0x28f and 0x298-0x29f, 0x290-0x297 and 0x2a0-0x2a7) | the tile's centre |
 | `waterfall` | `brink` where the water goes over (0x0b3, 0x0bb, 0x0bc), `sheet` per tile of the fall (0x0b9), `foam` at its foot (0x0c1); also on Routes 114 and 119 | the tile's centre |
+| `sootopolis_house`, `sootopolis_tower`, each also `_shutters`, `_diamond` | their 3x3 blocks (0x204-0x23f), the door (0x21e, 0x21c) in the middle of the bottom row. The roof's back row is drawn on the cliff behind and isn't part of the block, so the cliff carries on there | the middle of the block |
+| `sootopolis_wall` | a mesh per tile of wall: `end_w`, `middle`, `end_e` along the south of it, `west`, `east`, `end_s` down a side, corners (`nw_west` turns at the north-west along the tile's west side), and `steps_west`, `steps_east` beside a flight, on the ground at its head | the tile's centre |
+| `sootopolis_steps` | one per tile of a flight (0x244, 0x245), set back into its cliff like `stairs` | the tile's centre, up the cliff it climbs |
+| `sootopolis_gate` | its 5x2 block (0x228-0x232); people walk under it (0x229 is drawn over them) | the middle of the width, on the line between the two rows |
+| `sootopolis_post` | two posts per tile (0x280) | the tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -391,6 +400,10 @@ another, so only the chimney carries the UVs its cement texture needs.
 | cobble_wall | 1,117–1,625 per piece | 1 | a palette of plain colours |
 | low_flowers | 768 per tile | 1 | a palette of plain colours |
 | waterfall | 48–128 per tile | 1 | none (`waterfall.gdshader`, `foam.gdshader`) |
+| sootopolis_house, _shutters, _diamond | 986–1,744 | 2–4 | a palette of plain colours |
+| sootopolis_tower, _shutters, _diamond | 694–1,360 | 2–4 | a palette of plain colours |
+| sootopolis_wall | 832 across sixteen meshes | 1 | a palette of plain colours |
+| sootopolis_steps, _gate, _post | 80, 416, 304 | 1 | a palette of plain colours |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 2 | a palette of plain colours |
 | floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |

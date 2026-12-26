@@ -118,6 +118,20 @@ TEST_SUITE("data") {
         CHECK(material("ROUTE105", 10, 30) == "rock");
     }
 
+    TEST_CASE("the white crater is pale rock, inside and out") {
+        const auto& h = shipped();
+        auto material = [&](const char* map, int x, int y) {
+            return h.ground_classes.at(h.ground_class_at(map, 2 * x, 2 * y).value()).name;
+        };
+        CHECK(material("SOOTOPOLIS_CITY", 45, 7) == "rock.pale");  // 0x207, below HOUSE2's door
+        // Route126/map.bin: 0x33f, the crater seen from above, too deep to make anything out
+        CHECK(material("ROUTE126", 41, 43) == "chasm");
+        CHECK(material("ROUTE126", 44, 44) == "chasm");
+        // 0x338, a rock of two by two tiles with only sea round it
+        for (auto [x, y] : {std::pair{34, 19}, {17, 33}, {60, 39}, {12, 64}})
+            CHECK((h.rock_at("ROUTE126", x, y) & RockInSea) != 0);
+    }
+
     TEST_CASE("heights are read across each connection") {
         Heights h = Heights::parse(Cross);
         CHECK(h.at("MID", 0, 0) == 0);
