@@ -64,7 +64,7 @@ check-data: data-tool
 	mkdir -p build/check-data
 	python3 -I tools/gen_emerald_data.py $(DECOMP) $(DECOMP)/pokeemerald.sym -o build/check-data/bpee.json
 	python3 -I tools/gen_window_styles.py $(DECOMP) -o build/check-data/windows_bpee.json
-	python3 -I tools/heights/export.py $(DECOMP) --out build/check-data/heights_bpee.json
+	python3 -I tools/heights/export.py $(DECOMP) --fresh --out build/check-data/heights_bpee.json
 	cmp build/check-data/bpee.json native/data/bpee.json || { echo "native/data/bpee.json is stale: rerun tools/gen_emerald_data.py"; exit 1; }
 	cmp build/check-data/windows_bpee.json godot/assets/ui/windows_bpee.json || { echo "windows_bpee.json is stale: rerun tools/gen_window_styles.py"; exit 1; }
 	cmp build/check-data/heights_bpee.json native/data/heights_bpee.json || { echo "heights_bpee.json is stale: rerun tools/heights/export.py"; exit 1; }

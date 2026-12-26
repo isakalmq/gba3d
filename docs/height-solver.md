@@ -208,7 +208,9 @@ python3 tools/heights/export.py ../pokeemerald      # -> native/data/heights_bpe
 `export.py` solves every outdoor map of a pokeemerald checkout (towns, cities, routes,
 ocean routes, underwater) with `roles_bpee.json` and writes one height per tile. Rerun
 it after changing roles or the solver, and commit the result with them; never edit the
-file by hand. It takes about a minute.
+file by hand. The first run takes about a minute. Solutions are kept in
+`build/height-solutions`, so a rerun after an edit solves only the maps it touched, in about
+10 seconds; `--fresh` (which `make check-data` uses) solves them all.
 
 **Seams.** Maps that touch (their `map.json` connections up, down, left and right; not
 dive or emerge) agree where the player walks from one into the next: from Route 101, the

@@ -25,12 +25,36 @@ permissions:
   contents: read
 
 jobs:
+  # On main: did these exact files already pass on the PR that was just merged? Then the site goes
+  # live without waiting for the tests, and they are skipped unless C++ changed
+  # (.github/scripts/passed_on_pr.py). If this fails or doesn't run, they run as usual.
+  already:
+    name: Did this pass on its PR?
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      actions: read
+      contents: read
+    outputs:
+      passed: ${{ steps.look.outputs.passed }}
+      skip_tests: ${{ steps.look.outputs.skip_tests }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Look for the PR's pass
+        id: look
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 -I .github/scripts/passed_on_pr.py "$GITHUB_SHA" --since "${{ github.event.before }}"
+
   # The fast checks (tools/lint.sh, the same as `make lint` and the pre-push hook): the
   # AGENTS.md rules, ruff, and clang-format and clang-tidy on what this PR or push changed.
   # No ROM and no build, so it reports in about a minute, beside the longer jobs.
   lint:
     name: Lint
-    if: github.event.action != 'closed'
+    needs: already
+    if: ${{ !cancelled() && github.event.action != 'closed' && needs.already.outputs.skip_tests != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
@@ -60,7 +84,8 @@ jobs:
   # edited by hand, fails here. Only when a PR or push touches them or the check itself.
   models:
     name: Models match their Blender scripts
-    if: github.event.action != 'closed'
+    needs: already
+    if: ${{ !cancelled() && github.event.action != 'closed' && needs.already.outputs.skip_tests != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -113,7 +138,8 @@ jobs:
   # ROM for itself (about a minute): it is never uploaded or cached, so it can't be passed on.
   test:
     name: Tests
-    if: github.event.action != 'closed'
+    needs: already
+    if: ${{ !cancelled() && github.event.action != 'closed' && needs.already.outputs.skip_tests != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -148,7 +174,8 @@ jobs:
 
   data:
     name: Generated data and tools
-    if: github.event.action != 'closed'
+    needs: already
+    if: ${{ !cancelled() && github.event.action != 'closed' && needs.already.outputs.skip_tests != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -172,7 +199,8 @@ jobs:
   # The same bridge tests under AddressSanitizer and UndefinedBehaviorSanitizer.
   sanitize:
     name: Tests with sanitizers
-    if: github.event.action != 'closed'
+    needs: already
+    if: ${{ !cancelled() && github.event.action != 'closed' && needs.already.outputs.skip_tests != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -197,7 +225,8 @@ jobs:
 
   desktop:
     name: Desktop build
-    if: github.event.action != 'closed'
+    needs: already
+    if: ${{ !cancelled() && github.event.action != 'closed' && needs.already.outputs.skip_tests != 'true' }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
@@ -303,6 +332,8 @@ jobs:
     if: github.event_name == 'pull_request' && github.event.action != 'closed'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
+    outputs:
+      drew: ${{ steps.uploaded.outcome == 'success' }}
     permissions:
       contents: read
       pages: read
@@ -377,6 +408,7 @@ jobs:
           python3 -I tools/check_no_rom.py build/renders/out
 
       - name: Upload the renders
+        id: uploaded
         if: steps.scope.outputs.draw == 'true'
         uses: actions/upload-artifact@v4
         with:
@@ -402,19 +434,43 @@ jobs:
             gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" >/dev/null
           fi
 
-  # The whole site is deployed every time (.github/scripts/pages_site.py): main's build at the
-  # root and each open PR's at pr-N/. Runs after main passes, after a PR's web build (even if
-  # its tests fail: the preview helps find out why), and when a PR closes, to drop its preview.
-  # PRs from forks get no preview: their runs have no token to deploy with.
+  # A PR whose checks all passed leaves a note of the exact files they passed on, the git tree of
+  # its merge with main (.github/scripts/passed_on_pr.py), which main's run looks for.
+  passed:
+    name: All checks passed
+    # spelled out: `already` is skipped on a PR, which would skip this too
+    if: >-
+      !cancelled() && github.event_name == 'pull_request' && github.event.action != 'closed' &&
+      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped')
+    needs: [lint, models, test, data, sanitize, desktop, web]
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Name the files that passed
+        id: tree
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tree="$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$GITHUB_SHA" --jq .tree.sha)"
+          echo "$GITHUB_SHA" >passed.txt
+          echo "tree=$tree" >>"$GITHUB_OUTPUT"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: passed-${{ steps.tree.outputs.tree }}
+          path: passed.txt
+          retention-days: 90
+          overwrite: true
+
+  # The whole site is deployed every time (.github/actions/deploy-site), by one of two jobs. This
+  # one waits only for the web build: a PR's preview (even if its tests fail: the preview helps
+  # find out why), a closed PR, to drop its preview, and main when its files already passed on the
+  # PR. PRs from forks get no preview: their runs have no token to deploy with.
   pages:
     name: Deploy to GitHub Pages
-    needs: [test, data, sanitize, desktop, web, renders]
+    needs: [already, web]
     if: >-
       !cancelled() && (
-        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
-         needs.test.result == 'success' && needs.data.result == 'success' &&
-         needs.sanitize.result == 'success' && needs.desktop.result == 'success' &&
-         needs.web.result == 'success') ||
+        (needs.already.outputs.passed == 'true' && needs.web.result == 'success') ||
         (github.event_name == 'pull_request' &&
          github.event.pull_request.head.repo.full_name == github.repository &&
          (github.event.action == 'closed' || needs.web.result == 'success')))
@@ -428,119 +484,67 @@ jobs:
       issues: write
     environment:
       name: github-pages
-      url: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
+      url: ${{ steps.site.outputs.page_url }}
+    # Every deploy waits its turn. Without queue: max a third one would cancel the second.
     concurrency:
       group: pages
       cancel-in-progress: false
+      queue: max
     steps:
       - uses: actions/checkout@v5
 
-      - name: This run's web build
-        if: github.event.action != 'closed'
-        uses: actions/download-artifact@v4
-        with:
-          name: ${{ github.event_name == 'pull_request' && 'gba3d-web-preview' || 'gba3d-web' }}
-          path: ${{ runner.temp }}/build
-
-      - name: This run's renders
-        if: github.event_name == 'pull_request' && github.event.action != 'closed' && needs.renders.result == 'success'
-        continue-on-error: true
-        uses: actions/download-artifact@v4
-        with:
-          name: gba3d-renders
-          path: ${{ runner.temp }}/renders
-
-      - name: Put the site together
+      - uses: ./.github/actions/deploy-site
         id: site
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          CLOSED: ${{ github.event.action == 'closed' }}
-        run: |
-          args=()
-          if [ -n "$PR" ]; then
-            [ "$CLOSED" = true ] || args=(--pr "$PR" --pr-build "$RUNNER_TEMP/build")
-            [ "$CLOSED" = true ] || [ ! -d "$RUNNER_TEMP/renders" ] || args+=(--pr-renders "$RUNNER_TEMP/renders")
-          else
-            args=(--main-build "$RUNNER_TEMP/build")
-          fi
-          python3 -I .github/scripts/pages_site.py "$RUNNER_TEMP/site" "${args[@]}"
-          python3 -I tools/check_no_rom.py "$RUNNER_TEMP/site"
-
-      # Named after the attempt: a run keeps the artifacts of its earlier attempts, and
-      # deploy-pages refuses to choose between two of one name when the job is re-run.
-      - uses: actions/upload-pages-artifact@v3
         with:
-          name: github-pages-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/site
+          token: ${{ github.token }}
 
-      # Up to three tries: deploy-pages looks the artifact up right after the upload, sometimes
-      # before GitHub lists it, and then fails at once ("No artifacts named ... were found").
-      - name: Publish
-        id: deploy1
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
+  # The deploys that wait for more: main once every check passed, and a PR's again with its
+  # before and after renders, when it made some.
+  pages-late:
+    name: Deploy to GitHub Pages after the checks
+    needs: [already, test, data, sanitize, desktop, web, renders]
+    if: >-
+      !cancelled() && (
+        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+         needs.already.outputs.passed != 'true' &&
+         needs.test.result == 'success' && needs.data.result == 'success' &&
+         needs.sanitize.result == 'success' && needs.desktop.result == 'success' &&
+         needs.web.result == 'success') ||
+        (github.event_name == 'pull_request' &&
+         github.event.pull_request.head.repo.full_name == github.repository &&
+         needs.renders.outputs.drew == 'true' && needs.web.result == 'success'))
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+      pull-requests: write
+      issues: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    # Every deploy waits its turn. Without queue: max a third one would cancel the second.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/deploy-site
+        id: site
         with:
-          artifact_name: github-pages-${{ github.run_attempt }}
-
-      - name: Wait before the second try
-        if: steps.deploy1.outcome == 'failure'
-        run: sleep 20
-
-      - name: Publish (second try)
-        id: deploy2
-        if: steps.deploy1.outcome == 'failure'
-        continue-on-error: true
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-${{ github.run_attempt }}
-
-      - name: Wait before the last try
-        if: steps.deploy2.outcome == 'failure'
-        run: sleep 60
-
-      - name: Publish (last try)
-        id: deploy3
-        if: steps.deploy2.outcome == 'failure'
-        uses: actions/deploy-pages@v4
-        with:
-          artifact_name: github-pages-${{ github.run_attempt }}
-
-      # One comment per PR, edited on every deploy.
-      - name: Link the preview on the PR
-        if: github.event_name == 'pull_request'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          PR: ${{ github.event.pull_request.number }}
-          SHA: ${{ github.event.pull_request.head.sha }}
-          CLOSED: ${{ github.event.action == 'closed' }}
-          URL: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
-          PREVIEWS: ${{ steps.site.outputs.previews }}
-        run: |
-          marker="<!-- gba3d-preview -->"
-          if [ "$CLOSED" = true ]; then
-            body="$marker
-          The web preview of this PR was removed when it closed."
-          elif [[ " $PREVIEWS " == *" $PR "* ]]; then
-            body="$marker
-          **Web preview** of ${SHA:0:7}: ${URL}pr-$PR/
-
-          Bring your own ROM. The preview keeps its ROM and save apart from the main build's."
-          else
-            body="$marker
-          No web preview for ${SHA:0:7}: the Pages site is full (1 GB) with more recently updated PRs."
-          fi
-          id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
-            --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")"
-          if [ -n "$id" ]; then
-            gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
-          elif [ "$CLOSED" != true ]; then
-            gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" >/dev/null
-          fi
+          token: ${{ github.token }}
+          renders: ${{ needs.renders.outputs.drew == 'true' }}
 
   release:
     name: GitHub Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    # spelled out: `already` is skipped for a tag, which would skip this too
+    if: >-
+      !cancelled() && startsWith(github.ref, 'refs/tags/v') &&
+      needs.test.result == 'success' && needs.data.result == 'success' &&
+      needs.sanitize.result == 'success' && needs.desktop.result == 'success' && needs.web.result == 'success'
     needs: [test, data, sanitize, desktop, web]
     runs-on: ubuntu-24.04
     permissions:

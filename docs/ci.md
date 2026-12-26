@@ -16,20 +16,30 @@ builds.
 | `desktop` | PRs, main, tags | `make rom`, `make desktop`, a smoke run (the exported game boots the `RunningShoes` savestate in the 3D view under Xvfb for 300 frames and must exit cleanly with a picture on screen), the ROM check, and `gba3d-linux-x86_64.tar.gz` as an artifact (7 days) |
 | `web` | PRs, main, tags | `make godot`, `make web`, the ROM check, and the export as an artifact: `gba3d-web` (kept 90 days) or, on a PR, `gba3d-web-preview` (30 days, exported with the "Web preview" preset) |
 | `renders` | PRs that change `client/`, `native/`, `host/` or `godot/` | renders a set of outdoor maps in the 3D view with the PR's base and with the PR, both at once (`tools/render_diff.py`, Godot with `--fixed-fps` so the pictures repeat exactly), compares them, uploads `gba3d-renders` (30 days) and comments the changed maps on the PR, linking the side-by-side pictures at `pr-N/renders/`. For information only: it never fails a PR for a changed picture |
-| `pages` | main once it passes; a PR once its web build is done, and when it closes | puts the whole site together and deploys it (below), then comments the preview's link on the PR |
+| `already` | main | looks up whether the merged files already passed on their PR (below) |
+| `passed` | PRs | when every job but `renders` passed, notes the files that did, as the artifact `passed-<git tree>` |
+| `pages` | a PR once its web build is done, and when it closes; main once its web build is done, if its files passed on the PR | puts the whole site together and deploys it (`.github/actions/deploy-site`, below), then comments the preview's link on the PR |
+| `pages-late` | main once every job passed, if they hadn't on a PR; a PR again once its renders are done | the same deploy |
 | `release` | `v*` tags | checks both builds for the ROM again and publishes them as a GitHub Release: `gba3d-linux-x86_64.tar.gz` and `gba3d-web.zip` |
 
 Those four and `web` run side by side, so a run takes as long as its slowest job. The first four
 build with warnings as errors (`CMAKE_FLAGS=-DGBA3D_WERROR=ON`), and each builds the ROM for
 itself (below).
 
+A PR's run tests its merge with main. If main hasn't moved when the PR is merged, main gets
+exactly those files (the same git tree), so its run doesn't test them again before going live:
+`already` (`.github/scripts/passed_on_pr.py`) finds the PR's note, and only the web build and the
+deploy run. When the push changed C or C++, the other jobs run too, without holding up the
+deploy, because they fill the compiler caches new PRs start from. A PR merged after main moved
+is tested on main as before.
+
 To release, tag main and push the tag: `git tag v0.1.0 && git push origin v0.1.0`.
 
 ## The site and PR previews
 
 With "GitHub Actions" as its source, Pages replaces the whole site on every deploy, so the
-`pages` job puts it together each time (`.github/scripts/pages_site.py`): at the root the
-`gba3d-web` build of the newest passing run on main, and in `pr-N/` the newest
+deploying jobs put it together each time (`.github/scripts/pages_site.py`): at the root the
+`gba3d-web` build of the newest run on main that passed (or whose files had, on their PR), and in `pr-N/` the newest
 `gba3d-web-preview` build of each open PR's branch. A closed PR's deploy leaves its preview
 out. A site may hold 1 GB and a build is about 100 MB, so only the most recently updated
 PRs (about eight) get one; the comment says when a PR was left out.
@@ -37,6 +47,10 @@ PRs (about eight) get one; the comment says when a PR was left out.
 Previews are exported with the custom feature `preview`, which gives them their own
 `user://` (`config/custom_user_dir_name.preview` in `godot/project.godot`): on the shared
 site, the browser keeps their stored ROM and save apart from the main build's.
+
+A PR's preview is up as soon as its web build is, so its renders page shows the previous run's
+pictures until this run's are done and deployed. Deploys queue (`queue: max`), so none cancels
+another.
 
 Publishing tries up to three times, 20 and 60 seconds apart: GitHub sometimes hasn't listed the
 site's artifact yet when `deploy-pages` looks for it, which fails the job at once.
