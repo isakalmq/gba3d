@@ -687,6 +687,20 @@ std::string Gba3dMain::run_script() {
         script_hold_ = script_wait_ = static_cast<int>(*frames);
         return "";
     }
+    if (name == "state-save" || name == "state-load") {
+        // state-save:NAME  state-load:NAME  a named state in the debug panel's list (a test
+        // checkpoint loads by its name too); stops the script when it fails
+        std::string said =
+            name == "state-save" ? debug_panel_->states->save(trim(rest)) : debug_panel_->states->load(trim(rest));
+        UtilityFunctions::print(String::utf8(said.c_str()));
+        return said.rfind(name == "state-save" ? "saved" : "loaded", 0) == 0 ? "" : said;
+    }
+    if (name == "states") {
+        // states  the debug panel open at its savestate list
+        debug_panel_->open(true);
+        debug_panel_->open_states();
+        return "";
+    }
     if (name == "face") {
         // face:up|down|left|right  turn without walking
         const std::pair<const char*, emerald::Dir> dirs[] = {{"up", emerald::Dir::North},

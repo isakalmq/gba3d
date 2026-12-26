@@ -75,7 +75,13 @@ void GameAudio::pump(bool play) {
 }
 
 void GameAudio::clear() {
-    if (playback_.is_valid()) playback_->clear_buffer();
+    // A generator's buffer can't be cleared while it plays (Godot refuses: "active is true"), so
+    // start the player over, which makes a new, empty playback.
+    if (!player_) return;
+    player_->stop();
+    player_->play();
+    playback_ = player_->get_stream_playback();
+    if (gh_) gh_read_audio(gh_, samples_.data(), samples_.size() / 2);   // and drop what the emulator holds
 }
 
 }  // namespace gba3d

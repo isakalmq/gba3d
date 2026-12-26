@@ -46,6 +46,7 @@ void DebugPanel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("_save_state"), &DebugPanel::save_state);
     ClassDB::bind_method(D_METHOD("_load_state"), &DebugPanel::load_state);
     ClassDB::bind_method(D_METHOD("_reset_camera"), &DebugPanel::reset_camera);
+    ClassDB::bind_method(D_METHOD("_open_states"), &DebugPanel::open_states);
     ClassDB::bind_method(D_METHOD("_next_layer"), &DebugPanel::next_layer);
 }
 
@@ -102,8 +103,15 @@ Button* DebugPanel::add_button(Node* parent, const char* text, const char* metho
 void DebugPanel::_ready() {
     set_visible(false);
     add_theme_stylebox_override("panel", dark_box(0.96f, 10));
-    auto* rows = memnew(VBoxContainer);
-    add_child(rows);
+    auto* pages = memnew(VBoxContainer);
+    add_child(pages);
+    auto* rows = options_ = memnew(VBoxContainer);
+    pages->add_child(rows);
+    states = memnew(StateList);
+    states->session = session;
+    states->on_back = [this] { show_states(false); };
+    states->set_visible(false);
+    pages->add_child(states);
 
     auto* title_row = memnew(HBoxContainer);
     rows->add_child(title_row);
@@ -130,6 +138,7 @@ void DebugPanel::_ready() {
     rows->add_child(state_row);
     add_button(state_row, "Save state", "_save_state");
     load_ = add_button(state_row, "Load state", "_load_state");
+    add_button(state_row, "All states", "_open_states");
 
     message_ = memnew(Label);
     message_->add_theme_font_size_override("font_size", FontSize - 2);
@@ -142,7 +151,16 @@ void DebugPanel::open(bool open) {
         message_->set_text("");
         sync();
     }
+    show_states(false);
     set_visible(open);
+}
+
+void DebugPanel::show_states(bool show) {
+    if (show) states->refresh();
+    options_->set_visible(!show);
+    states->set_visible(show);
+    reset_size();   // main lays the panel out by its minimum size
+    if (on_changed) on_changed();
 }
 
 void DebugPanel::sync() {
