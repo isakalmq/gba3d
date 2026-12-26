@@ -4,7 +4,8 @@
 
 writes godot/assets/overworld/cobble_wall.glb: `single`, `end`, `straight`, `corner`, `tee` and `cross`, as
 fence.py's kit. The Ever Grande tileset draws it as 0x232-0x237, 0x23a, 0x263 and 0x273: from above a bed of
-pale cobbles 14 px wide, and to the south a face 11 px tall of dark stones with some pale ones among them.
+pale cobbles 14 px wide, and to the south a face 11 px tall that is darker. That is the sun's shade, so the sides
+are of the same stones as the top, and the view's own sun darkens them.
 
 The stones are the cells round a few points on each face, each its own block standing out of a dark
 core. A cell that reaches over an open edge of the tile is cut there. The points beside the edge
@@ -26,8 +27,6 @@ COLOURS = {
     "pale": "#dcdcbc",
     "cream": "#c4c59c",
     "moss": "#a5ad7b",
-    "slate": "#74758f",
-    "dusk": "#585d7c",
 }
 HALF, HIGH = 0.43, 0.68  # half the wall's width, and its height
 PROUD = 0.04  # how far the stones stand out of the core
@@ -41,9 +40,9 @@ TOP = (
 )  # fmt: skip
 # the stones of an upright face, (along, up): the bottom and top rows have one across each edge
 FACE = (
-    (-0.18, 0.09), (0.16, 0.11),
-    (-0.34, 0.33), (0.02, 0.32), (0.33, 0.35),
-    (-0.17, 0.57), (0.19, 0.56),
+    (-0.27, 0.08), (0.02, 0.10), (0.28, 0.07),
+    (-0.36, 0.32), (-0.13, 0.33), (0.13, 0.35), (0.36, 0.33),
+    (-0.25, 0.57), (0.01, 0.58), (0.27, 0.56),
 )  # fmt: skip
 FACE_EDGE = (0.10, 0.57)
 
@@ -159,11 +158,16 @@ class Place:
 
 
 class Colours:
-    def __init__(self, own, pick):
-        self.own, self.pick = own, pick
+    """A stone's colour, on top and on the sides alike: the first `own` stones are the piece's, any
+    colour, and the others lie across the tile's edge, where every piece has to have the same."""
+
+    def __init__(self, own):
+        self.own = own
 
     def __call__(self, i, rng):
-        return self.pick(i, rng)
+        if i >= self.own:
+            return ("cream", "pale", "cream")[(i - self.own) % 3]
+        return rng.choice("pale pale cream cream moss".split())
 
 
 def piece(name, arms, palette):
@@ -195,28 +199,13 @@ def piece(name, arms, palette):
     if "N" in arms or "S" in arms:
         regions.append((-HALF, -reach["S"], HALF, reach["N"], [way[k] for k in "NS" if k in arms]))
 
-    def cobble(i, r):
-        return (
-            ("cream", "pale", "cream")[(i - len(TOP)) % 3]
-            if i >= len(TOP)
-            else r.choice("pale pale cream cream moss".split())
-        )
-
     steps = ((0, 0), (0.012, PROUD * 0.65), (0.05, PROUD))
-    wall.bed(seeds + mirrored, len(seeds), regions, steps, Colours(len(TOP), cobble), Place(), rng)
+    wall.bed(seeds + mirrored, len(seeds), regions, steps, Colours(len(TOP)), Place(), rng)
     # the upright faces: where there is no arm a whole one, and beside an arm the bit between it and the edge
     edge = [(s * 0.5, up) for s in (-1, 1) for up in FACE_EDGE]
     beyond = [(s - x, up) for s in (-1, 1) for x, up in FACE]
     all_seeds = [*FACE, *edge, *beyond]
 
-    def ashlar(i, r):
-        if i >= len(FACE):
-            return ("slate", "moss")[(i - len(FACE)) % 2]
-        return (
-            r.choice("moss moss slate cream".split()) if FACE[i][1] > 0.5 else r.choice("slate dusk dusk moss".split())
-        )
-
-    steps = ((0, 0), (0.03, PROUD))
     for turn, (facing, left, right) in enumerate((("S", "W", "E"), ("E", "S", "N"), ("N", "E", "W"), ("W", "N", "S"))):
         if facing not in arms:
             spans = [(-reach[left], reach[right])]
@@ -225,7 +214,7 @@ def piece(name, arms, palette):
         for a, b in spans:
             sides = [n for n, at in (((-1, 0), a), ((1, 0), b)) if abs(at) == 0.5]
             region = [(a, -0.03, b, HIGH - 0.03, sides)]
-            wall.bed(all_seeds, len(FACE) + 4, region, steps, Colours(len(FACE), ashlar), Place(turn), rng)
+            wall.bed(all_seeds, len(FACE) + 4, region, steps, Colours(len(FACE)), Place(turn), rng)
     for turn, (facing, left, right) in enumerate((("S", "W", "E"), ("E", "S", "N"), ("N", "E", "W"), ("W", "N", "S"))):
         if facing not in arms:
             continue
@@ -233,7 +222,7 @@ def piece(name, arms, palette):
             if side in arms:
                 a, b = sorted((s * HALF, s * 0.5))
                 region = [(a, -0.03, b, HIGH - 0.03, [(s, 0)])]
-                wall.bed(all_seeds, len(FACE) + 4, region, steps, Colours(len(FACE), ashlar), Place(turn), rng)
+                wall.bed(all_seeds, len(FACE) + 4, region, steps, Colours(len(FACE)), Place(turn), rng)
     return wall.finish(name)
 
 

@@ -11,17 +11,22 @@ From the drawing's light: the roof is all one orange. Its wings are low and flat
 west one lit, the east one in shade) to a crown with a beam along each side, and between the beams lies
 a lower panel, whose shade side is by the west beam. The wings and slopes are boards with grooves between
 them, and the ground shows through the panel's three slots. Under the crown its front end is open, with a
-row of studs in the dark. The pillars are three blocks each, with a pale rim round a sunk face. Made up:
-the back, which is like the front.
+row of studs in the dark. The pillars are three blocks each, and each block has a ledge at its foot and an edge
+up each corner round a sunk face. They are all of one stone (the greys and pale tones in the drawing are its
+light and shade), whose faint mottling and pits the script draws. Made up: the back, which is like the front.
 
 Units are tiles, the front faces -Y, and the origin is on the ground in the middle of the pillars' two rows.
 """
 
 import math
+import os
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
+import numpy as np  # noqa: E402
+
+import bpy  # noqa: E402
 import kit  # noqa: E402
 
 COLOURS = {
@@ -31,10 +36,6 @@ COLOURS = {
     "navy": "#424a6b",
     "steel": "#6b6b84",
     "rivet": "#8c8c98",
-    "face": "#84848e",
-    "slate": "#63637b",
-    "pale": "#dedec6",
-    "olive": "#b4b88c",
 }
 DEEP = 0.98  # half the roof's depth
 BEAM, EAVE, WING, CROWN = 2.06, 2.20, 2.36, 2.80  # heights: the steel beam, the roof on it, its wings, its crown
@@ -42,11 +43,13 @@ WING_WIDE, SLOPE_WIDE, RAIL = 0.45, 0.38, 0.32  # the wing's width, the slope's,
 GROOVES = (0.31, 0.81, 1.31, 1.81)  # their middles, from the roof's back edge, and half their width
 GROOVE = 0.055
 SLOTS = ((0.40, 0.68), (0.90, 1.18), (1.40, 1.68))  # from the back edge
+STONE = "#cac9ba"
+SUNK = 0.17  # how far the pillars' ledges and edges stand out of their faces
 PANEL = 0.08  # how far the panel lies below the beams beside it
 
 
-def gate(name, tiles, slot, palette):
-    p = kit.Parts(palette)
+def gate(name, tiles, slot, palette, rock):
+    p = kit.Parts(palette, stone=rock)
     half = tiles / 2 - 0.08
     wing, crown = half - WING_WIDE, half - WING_WIDE - SLOPE_WIDE
     roof(p, half, wing, crown, slot)
@@ -124,33 +127,69 @@ def steel(p, half):
         p.box("rivet", (u - 0.045, -DEEP + 0.02, BEAM + 0.02), (u + 0.045, -DEEP + 0.05, BEAM + 0.075))
 
 
+def stone():
+    """The pillars' stone, a tile of it: broad soft mottling and a few pits, the same on every side."""
+    size, rng = 256, np.random.default_rng(7)
+    at = (np.arange(size) + 0.5) / size
+
+    def clouds(cells):  # smooth noise that repeats from tile to tile
+        grid = rng.uniform(-1, 1, (cells, cells))
+        i = np.floor(at * cells).astype(int)
+        f = at * cells - i
+        f, j = f * f * (3 - 2 * f), (i + 1) % cells
+        rows = grid[i] * (1 - f)[:, None] + grid[j] * f[:, None]
+        return rows[:, i] * (1 - f) + rows[:, j] * f
+
+    broad, grain = 0.6 * clouds(5) + 0.4 * clouds(11), clouds(48)
+    pits = np.zeros((size, size))
+    for u, v, r in zip(rng.uniform(0, 1, 26), rng.uniform(0, 1, 26), rng.uniform(0.008, 0.022, 26)):
+        du, dv = np.abs(at - u), np.abs(at - v)
+        far = np.hypot(np.minimum(du, 1 - du)[None, :], 1.4 * np.minimum(dv, 1 - dv)[:, None])
+        pits = np.maximum(pits, np.clip(1.4 - far / r, 0, 1))
+    tone = 1 + 0.07 * broad + 0.025 * grain - 0.16 * pits
+    relief = 0.6 + 0.12 * broad + 0.05 * grain - 0.3 * pits
+    base = np.array([int(STONE[k : k + 2], 16) / 255 for k in (1, 3, 5)])
+    paths = []
+    for name, picture in (("pillar_stone", tone[..., None] * base), ("pillar_relief", relief[..., None] * np.ones(3))):
+        pixels = np.ones((size, size, 4), np.float32)
+        pixels[..., :3] = np.clip(picture, 0, 1)
+        image = bpy.data.images.new(name, size, size)
+        image.pixels = pixels.ravel()
+        image.filepath_raw = os.path.join(kit._TMP, name + ".png")
+        image.file_format = "PNG"
+        image.save()
+        paths.append(image.filepath_raw)
+    normal = kit.derived_normal(paths[1], 5.0)
+    return kit.material("pillar_stone", tex=paths[0], normal=normal.filepath_raw, rough=0.95)
+
+
 def pillar(p, x):
-    """Three blocks one on the other, the lowest broader and on a plinth. Each has a pale ledge at its foot
-    and pale edges up its corners, round faces that lie deeper."""
-    for z0, z1, w, d, foot in (
-        (0.16, 0.90, 0.46, 0.92, 0.15),
-        (0.93, 1.43, 0.40, 0.84, 0.09),
-        (1.46, 1.96, 0.40, 0.84, 0.09),
-    ):
-        p.box("face", (x - w + 0.05, -d + 0.05, z0), (x + w - 0.05, d - 0.05, z1))
-        p.box("olive" if foot > 0.1 else "pale", (x - w, -d, z0), (x + w, d, z0 + foot), 0.015)
-        if foot > 0.1:
-            p.box("pale", (x - w + 0.02, -d + 0.02, z0 + foot), (x + w - 0.02, d - 0.02, z0 + foot + 0.05), 0.01)
+    """Three blocks one on the other, the lowest broader and on a plinth. Each has a ledge at its foot
+    and an edge up each corner, round faces that lie deep between them."""
+
+    def block(w, d, z0, z1, bevel=0.0):
+        ob = p.box("stone", (x - w, -d, z0), (x + w, d, z1), bevel)
+        kit.uv_box(ob)
+
+    block(0.50, 0.98, 0, 0.13, 0.03)
+    blocks = ((0.13, 0.88, 0.48, 0.96, 0.24), (0.96, 1.42, 0.45, 0.91, 0.16), (1.50, 1.94, 0.45, 0.91, 0.16))
+    for z0, z1, w, d, foot in blocks:
+        block(w - SUNK, d - SUNK, z0, z1 + 0.09)  # the sunk faces, and the joint over the block
+        block(w, d, z0, z0 + foot, 0.045)
         for sx in (-1, 1):
             for sy in (-1, 1):
-                a, b = sorted((x + sx * (w - 0.005), x + sx * (w - 0.075)))
-                c, e = sorted((sy * (d - 0.005), sy * (d - 0.075)))
-                p.box("pale", (a, c, z0 + foot - 0.01), (b, e, z1), 0.01)
-        p.box("navy", (x - w + 0.06, -d + 0.06, z1 - 0.01), (x + w - 0.06, d - 0.06, z1 + 0.04))
-    p.box("slate", (x - 0.46, -0.92, 0), (x + 0.46, 0.92, 0.17), 0.015)
-    p.box("slate", (x - 0.37, -0.81, 1.95), (x + 0.37, 0.81, BEAM + 0.01), 0.01)
+                a, b = sorted((x + sx * (w - 0.025), x + sx * (w - SUNK - 0.02)))
+                c, e = sorted((sy * (d - 0.025), sy * (d - SUNK - 0.02)))
+                kit.uv_box(p.box("stone", (a, c, z0 + foot - 0.05), (b, e, z1), 0.03))
+    block(0.41, 0.86, 1.98, BEAM + 0.01, 0.015)
 
 
 def main():
     out, blend = kit.cli(kit.OVERWORLD_OUT)
     kit.reset()
     palette = kit.Palette("league_gate", COLOURS, rough=0.6)
-    kit.export([gate("wide", 7, 1.98, palette), gate("narrow", 5, 1.0, palette)], "league_gate", out, blend)
+    rock = stone()
+    kit.export([gate("wide", 7, 1.98, palette, rock), gate("narrow", 5, 1.0, palette, rock)], "league_gate", out, blend)
 
 
 main()
