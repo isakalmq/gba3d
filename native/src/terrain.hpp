@@ -68,9 +68,11 @@ struct TerrainTile {
     float foot = 0;
     Foot meets = Foot::Ground;  // banks only
     uint8_t sand = 0;           // sandy quarters of a bank's foot, NW NE SW SE
+    std::optional<float> water;  // the level of the water beside it, which carries on under it
     /// The sides (bits of RockBits: 1 north, 2 east, 4 south, 8 west) where it meets another
     /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
     uint8_t rock_edges = 0;
+    uint8_t sheer = 0;          // sides (RockEdgeN...) where water ends at the edge, as bent (ShoreSurface::Cliff)
     bool stone_ground = false;  // exposed rock continues across level ground
     bool pinned = false;        // a structure or an opening must meet the tile's exact outline
     SurfaceRole role = SurfaceRole::Ground;

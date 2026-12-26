@@ -117,6 +117,11 @@ cobble_wall.py  Ever Grande's low stone wall, a mesh per way it joins its neighb
 low_flowers.py  Ever Grande's low flowers, two plants to a tile (all, or --variant NAME)
                                                              -> godot/assets/overworld/low_flowers_pink.glb, low_flowers_yellow.glb
 waterfall.py  the waterfalls of the General tileset, a tile at a time -> godot/assets/overworld/waterfall.glb
+weather_institute.py  Route 119's Weather Institute: a hall between two round towers of glass with domes on top
+                                                             -> godot/assets/overworld/weather_institute.glb
+secret_base.py  the big pointed tree and the long shrub that Secret Power opens into a secret base
+                                                             -> godot/assets/overworld/secret_tree.glb, secret_shrub.glb
+acro_rail.py  the white rail for the Acro Bike, a tile of it each way -> godot/assets/overworld/acro_rail.glb
 sootopolis_building.py  Sootopolis's houses and tower houses, each with a door, a pointed window or a diamond
               window (all, or --variant NAME)                -> godot/assets/overworld/sootopolis_house.glb, sootopolis_tower.glb, each also _shutters and _diamond
 sootopolis_stone.py  Sootopolis's low walls, its steps, the Cave of Origin's gate and the posts before it
@@ -316,7 +321,11 @@ buildings. Room files can stage an outdoor preview.
 | `league_gate` | `wide` on 7x5 tiles and `narrow` on 5x5 (0x248-0x26c): it stands on the last two rows, whose first and last tiles are its pillars | the middle of the last two rows |
 | `cobble_wall` | one per wall tile (0x232-0x237, 0x23a, 0x263, 0x273), the piece by which neighbours are wall too | the tile's centre |
 | `low_flowers_pink`, `low_flowers_yellow` | one per flower tile (0x288-0x28f and 0x298-0x29f, 0x290-0x297 and 0x2a0-0x2a7) | the tile's centre |
-| `waterfall` | `brink` where the water goes over (0x0b3, 0x0bb, 0x0bc), `sheet` per tile of the fall (0x0b9), `foam` at its foot (0x0c1); also on Routes 114 and 119 | the tile's centre |
+| `waterfall` | `brink` where the water goes over (0x0b3), `brink_w` and `brink_e` at its ends (0x0bb, 0x0bc), `sheet` per tile of the fall (0x0b9), `foam` at its foot (0x0c1); also on Routes 114 and 119 | the tile's centre |
+| `weather_institute` | its 9x6 block (0x2e1-0x2d5), the door (0x2ca) in the middle of the bottom row. The bottom right tile (0x2d5) can be walked on, so it is optional in the match | the middle of the width, one and a half tiles north of the block's south edge |
+| `secret_tree` | the 2x2 block of the General tileset's 0x01e, 0x01f over 0x026, 0x027 (0x036, 0x037 with a base in it), on seven routes | the middle of the width, over the trunk |
+| `secret_shrub` | `three` or `four` tiles in a row (0x270-0x272; 0x278 with a base in it), on Routes 119 and 120 | the centre of its first tile |
+| `acro_rail` | `east` or `north` per tile of rail over the water, by which way the metatile's rail runs | the tile's centre |
 | `sootopolis_house`, `sootopolis_tower`, each also `_shutters`, `_diamond` | their 3x3 blocks (0x204-0x23f), the door (0x21e, 0x21c) in the middle of the bottom row. The roof's back row is drawn on the cliff behind and isn't part of the block, so the cliff carries on there | the middle of the block |
 | `sootopolis_wall` | a mesh per tile of wall: `end_w`, `middle`, `end_e` along the south of it, `west`, `east`, `end_s` down a side, corners (`nw_west` turns at the north-west along the tile's west side), and `steps_west`, `steps_east` beside a flight, on the ground at its head | the tile's centre |
 | `sootopolis_steps` | one per tile of a flight (0x244, 0x245), set back into its cliff like `stairs` | the tile's centre, up the cliff it climbs |
@@ -428,6 +437,10 @@ another, so only the chimney carries the UVs its cement texture needs.
 | cobble_wall | 1,117–1,625 per piece | 1 | a palette of plain colours |
 | low_flowers | 768 per tile | 1 | a palette of plain colours |
 | waterfall | 48–128 per tile | 1 | none (`waterfall.gdshader`, `foam.gdshader`) |
+| weather_institute | 13,860 | 4 | a palette of plain colours |
+| secret_tree | 2,112 | 1 | a palette of plain colours |
+| secret_shrub | 6,620 across two meshes | 1 | a palette of plain colours |
+| acro_rail | 224 across two meshes | 1 | a palette of plain colours |
 | sootopolis_house, _shutters, _diamond | 986–1,744 | 2–4 | a palette of plain colours |
 | sootopolis_tower, _shutters, _diamond | 694–1,360 | 2–4 | a palette of plain colours |
 | sootopolis_wall | 832 across sixteen meshes | 1 | a palette of plain colours |

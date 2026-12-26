@@ -49,8 +49,14 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submer
 
     // Only the wet tile has water underneath. Sinking a shared beach
     // corner exposes the vertical side of the water box on the dry tile.
+    // Rock away from the water stands clear of it, and so does rock at a drop: the water would run off.
     if (wet_base && (!high || *high <= *wet_base)) {
-        submerged = !dry_coast;
+        bool water = false, drop = false;
+        for (const auto* t : tiles) {
+            if (t->is_water() || t->sea_rock()) water |= (t->is_water() ? t->height : t->foot) >= *wet_base;
+            else if (t->surface != Surface::None) drop |= t->ground_level() < *wet_base;
+        }
+        submerged = !dry_coast && water && !drop;
         return *wet_base;
     }
 

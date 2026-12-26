@@ -895,8 +895,11 @@
    "0x0E8": "face_s",
    "0x0EE": "face_w",
    "0x0EF": "face_e",
-   "0x0F5": "flat",
+   "0x0F5": "water",
+   "0x0F8": "face_e",
+   "0x0F9": "water",
    "0x0FA": "face_w",
+   "0x0FC": "water",
    "0x10C": "flat",
    "0x119": "flat",
    "0x120": "flat",
@@ -1200,7 +1203,17 @@
    "0x26A": "flat",
    "0x26C": "lip_n",
    "0x26D": "face_e",
-   "0x273": ""
+   "0x273": "",
+   "0x28B": "water",
+   "0x28C": "water",
+   "0x2A0": "face_s",
+   "0x2A1": "face_s",
+   "0x2A2": "face_s",
+   "0x2A4": "face_s",
+   "0x2A5": "face_s",
+   "0x2AE": "face_s",
+   "0x2D9": "face_s",
+   "0x2DA": "face_s"
   },
   "gTileset_Lilycove": {
    "0x200": "",
@@ -1943,11 +1956,19 @@
   },
   "ROUTE119": {
    "metatiles": {
-    "0x0ED": "",
-    "0x0F0": "",
-    "0x0F1": "",
-    "0x0F2": "",
-    "0x0FB": ""
+    "0x01D": "lip_n"
+   },
+   "tiles": {
+    "7,13": "face_e",
+    "15,16": "face_e",
+    "7,16": "lip_n",
+    "8,16": "lip_n",
+    "9,16": "lip_n",
+    "10,16": "lip_n",
+    "11,15": "lip_n",
+    "12,15": "lip_n",
+    "13,15": "lip_n",
+    "14,15": "lip_n"
    }
   },
   "ROUTE117": {

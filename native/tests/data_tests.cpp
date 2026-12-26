@@ -246,6 +246,8 @@ TEST_SUITE("data") {
         CHECK(t.water_ledge(0x189, "gTileset_General", "gTileset_Lilycove"));
         CHECK_FALSE(t.water_ledge(0x170, "gTileset_General", "gTileset_Lilycove"));
         CHECK_FALSE(t.water_ledge(0x189, "gTileset_Building", "gTileset_Lilycove"));
+        CHECK(t.water_ledge(0x28b, "gTileset_General", "gTileset_Fortree"));
+        CHECK_FALSE(t.water_ledge(0x28b, "gTileset_General", "gTileset_Lilycove"));
         // the lawn east of Slateport's harbor has a brown lip to the north (0x002), plain grass none
         CHECK(t.bank_lip(0x002, "gTileset_General", "gTileset_Slateport"));
         CHECK_FALSE(t.bank_lip(0x001, "gTileset_General", "gTileset_Slateport"));

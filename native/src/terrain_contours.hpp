@@ -49,10 +49,6 @@ private:
             wet_bank |= bank && t->standing_water();
             if (!sea(*t) && t->surface != Surface::Boulder) {
                 if (!supports(*t) || t->rock_edges) return {};
-                // Only bend a water boundary with a water plane beneath
-                // the bank. Pulling dry land back exposes the seabed.
-                bool plane = bank && t->meets != TerrainTile::Foot::Stone;
-                if (!plane && (sea(*cells[i ^ 1]) || sea(*cells[i ^ 2]))) return {};
             }
             mapped |= t->role != SurfaceRole::Ground;
             low = std::min(low, level(*t));
@@ -68,16 +64,21 @@ private:
                 }
             if (count != 1 && count != 3) return V3{};
             int q = count == 1 ? sum : 6 - sum;
-            constexpr float cut = 0.21f;
+            // The isolated quadrant draws back. Beside water that shows what is under it: the water, if it
+            // carries on there. On a level beach it draws the sand on that, where the artwork has some.
+            const auto& back = *cells[q];
+            const bool sandy = back.sand & (1u << (3 - q));
+            if (water && !sea(back) && !back.waterline() && (!back.water || (high == low && !sandy))) return V3{};
+            // Water is drawn in whole tiles: its edge over lower ground stays where it is.
+            for (const auto* t : cells)
+                if (t->is_water() && t->height > (sea(back) ? low : level(back))) return V3{};
+            constexpr float cut = 0.25f;
             V3 offset{q & 1 ? cut : -cut, 0, q & 2 ? cut : -cut};
-            // At the end of a level rim the slope itself rounds the
-            // turn. Only bend along the rim, so the crest cannot double
-            // back. Two adjoining faces still need the full corner.
-            if (count == 1 && cells[q]->walkable()) {
-                bool across = cliff_face(*cells[q ^ 1]), along = cliff_face(*cells[q ^ 2]);
-                if (across && !along) offset.z = 0;
-                if (along && !across) offset.x = 0;
-            }
+            // Where a face ends at a rim, its slope already rounds the turn. Only bend along the
+            // rim, so the crest cannot double back. Two adjoining faces need the full corner.
+            bool across = cliff_face(*cells[q ^ 1]), along = cliff_face(*cells[q ^ 2]);
+            if (across && !along) offset.z = 0;
+            if (along && !across) offset.x = 0;
             return offset;
         };
         // A separate summit is irrelevant to the bank. Follow the
@@ -101,11 +102,12 @@ public:
     V3 bend(int x, int y, float u, float v) const {
         int stride = in_.width + 1;
         size_t i = y * stride + x;
-        // A radial falloff has no crease along either tile axis. Stop
-        // short of the tile centre, and keep the tangent flat at both ends.
+        // A radial falloff has no crease along either tile axis. With a cut of a quarter tile a turn
+        // runs round through its corner, and since weight(d) - weight(1 - d) is 1 - 2d, a staircase
+        // of turns is one straight diagonal.
         auto weight = [](float dx, float dz) {
-            float t = std::min(1.f, std::hypot(dx, dz) / 0.7f);
-            return 1 - t * t * (3 - 2 * t);
+            float left = std::max(0.f, 1 - std::hypot(dx, dz));
+            return left * left;
         };
         return turns_[i] * weight(u, v) + turns_[i + 1] * weight(1 - u, v) + turns_[i + stride] * weight(u, 1 - v) +
                turns_[i + stride + 1] * weight(1 - u, 1 - v);

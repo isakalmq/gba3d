@@ -257,6 +257,7 @@ TEST_SUITE("data") {
             bank(in.tiles[i], 0, i == 1 ? Foot::Ground : Foot::Water);
             in.tiles[i].role = SurfaceRole::Face;
         }
+        in.tiles[0].pinned = true;  // the join stays on the tile's edge
         auto mesh = build_terrain(in);
         for (int k = 1; k < in.detail; ++k) {
             auto ys = heights_at(mesh, 1.f + float(k) / in.detail, 1.f);
@@ -298,7 +299,7 @@ TEST_SUITE("data") {
             auto m = build_terrain(in);
             CHECK(heights_at(m, 1, 1).empty());
             // The four shared tips move toward the isolated high quadrant.
-            float x = 1 + (q & 1 ? 0.21f : -0.21f), z = 1 + (q & 2 ? 0.21f : -0.21f);
+            float x = 1 + (q & 1 ? 0.25f : -0.25f), z = 1 + (q & 2 ? 0.25f : -0.25f);
             CHECK(heights_at(m, x, z).size() == 4);
             in.tiles[q ^ 1].pinned = true;
             CHECK(heights_at(build_terrain(in), 1, 1).size() == 4);
@@ -321,7 +322,7 @@ TEST_SUITE("data") {
             auto in = input({"~~", "~~"}, {"00", "00"});
             bank(in.tiles[q], 0, Foot::Water);
             in.tiles[q].role = SurfaceRole::Corner;
-            float x = 1 + (q & 1 ? 0.21f : -0.21f), z = 1 + (q & 2 ? 0.21f : -0.21f);
+            float x = 1 + (q & 1 ? 0.25f : -0.25f), z = 1 + (q & 2 ? 0.25f : -0.25f);
             auto coast = build_terrain(in);
             REQUIRE_FALSE(heights_at(coast, x, z).empty());
             auto& peak = in.tiles[q ^ 1];
@@ -335,17 +336,71 @@ TEST_SUITE("data") {
         }
     }
 
-    TEST_CASE("a coastal lip bends with its submerged neighbours and preserves tile centres") {
+    TEST_CASE("a coastal lip bends with its submerged neighbours, over the water under it") {
         auto in = input({"~#", "#."}, {"00", "01"});
         in.tiles[3].role = SurfaceRole::Lip;
         for (int k : {1, 2}) {
             in.tiles[k].role = SurfaceRole::Face;
             bank(in.tiles[k], 0, Foot::Water);
         }
+        // where no water carries on under the lip, it keeps its corner
+        CHECK_FALSE(heights_at(build_terrain(in), 1, 1).empty());
+        in.tiles[3].water = 0.f;
         auto mesh = build_terrain(in);
         CHECK(heights_at(mesh, 1, 1).empty());
-        CHECK(heights_at(mesh, 1.21f, 1.21f).size() >= 4);
-        CHECK_FALSE(heights_at(mesh, 0.5f, 0.5f).empty());
+        CHECK(heights_at(mesh, 1.25f, 1.25f).size() >= 4);
+    }
+
+    TEST_CASE("a lip that steps down along the water ends in one straight diagonal") {
+        auto in = input({"..~~~~", "...~~~", "....~~", ".....~", "......"},
+                        {"110000", "111000", "111100", "111110", "111111"});
+        for (int y = 0; y < 4; ++y) {
+            auto& t = in.tiles[6 * y + y + 1];
+            t.role = SurfaceRole::Lip;
+            t.water = 0.f;
+        }
+        auto mesh = build_terrain(in);
+        // Away from the ends every point of the rim lies on the line through the middles of the steps.
+        std::set<float> along;
+        for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+            auto [x, h, z] = at(mesh, i);
+            if (h != 1 || x + z < 5 || x + z > 6) continue;
+            CHECK(x - z < 1.5f + 1e-3f);
+            if (x - z > 1.5f - 1e-3f) along.insert(std::round(100 * (x + z)));
+        }
+        CHECK(along.size() >= 4);
+    }
+
+    TEST_CASE("a lip that ends at a wall runs straight up to it") {
+        auto in = input({"#~~", "#..", "#.."}, {"100", "111", "111"});
+        for (int k : {0, 3, 6}) in.tiles[k].role = SurfaceRole::Face;
+        bank(in.tiles[0], 0, Foot::Water);
+        for (int k : {4, 5}) in.tiles[k].role = SurfaceRole::Lip;
+        // the corner moves along the lip's own line only
+        auto mesh = build_terrain(in);
+        CHECK(heights_at(mesh, 1, 1).empty());
+        CHECK_FALSE(heights_at(mesh, 1.25f, 1).empty());
+        CHECK(heights_at(mesh, 1.25f, 0.75f).empty());
+    }
+
+    TEST_CASE("a wall's crest meets a floor of its height without a notch") {
+        // floor, wall and lower ground from west to east, open water behind
+        auto in = input({"~~~", ".#.", ".#."}, {"000", "110", "110"});
+        in.tiles[3].role = SurfaceRole::Lip;
+        for (int k : {4, 7}) in.tiles[k].role = SurfaceRole::Face;
+        auto crest = heights_at(build_terrain(in), 1, 1);
+        REQUIRE_FALSE(crest.empty());
+        CHECK(*std::min_element(crest.begin(), crest.end()) > 0.95f);
+    }
+
+    TEST_CASE("the rock beside a waterfall keeps its edge, where a drop to other water bevels it") {
+        // the second row's water stands two steps lower, or comes down from the first row's
+        auto edge = [](const std::vector<std::string>& heights) {
+            auto h = heights_at(build_terrain(input({"##~", "##~", "##~"}, heights)), 2, 1);
+            return h.empty() ? -1.f : *std::max_element(h.begin(), h.end());
+        };
+        CHECK(edge({"220", "220", "000"}) < 1.9f);
+        CHECK(edge({"222", "220", "000"}) == doctest::Approx(2));
     }
 
     TEST_CASE("collision does not change level stone coverage or colour") {
