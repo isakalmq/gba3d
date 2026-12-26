@@ -406,7 +406,7 @@ void Gba3dMain::set_portrait(bool requested) {
     }
 }
 
-std::string Gba3dMain::player_animation() const { return use3d_ && world_ ? world_->player_animation() : ""; }
+std::string Gba3dMain::player_animation() const { return use3d_ && world_ ? world_->people().player_animation() : ""; }
 
 void Gba3dMain::set_view(bool use3d) {
     use3d_ = use3d;
@@ -423,8 +423,8 @@ void Gba3dMain::set_view(bool use3d) {
         world_->set_name("World3D");
         world_->session = session_;
         world_->zoom = zoom_;
-        world_->player_model_override = player_model_;
-        world_->generated_characters = generated_characters_;
+        world_->people().player_model_override = player_model_;
+        world_->people().generated_characters = generated_characters_;
         vp->add_child(world_);
         container->add_child(vp);
         stage_->add_child(container);

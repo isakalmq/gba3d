@@ -11,7 +11,7 @@ add_subdirectory(${ROOT}/native ${CMAKE_CURRENT_BINARY_DIR}/native EXCLUDE_FROM_
 file(GLOB TEST_SOURCES CONFIGURE_DEPENDS *.cpp)
 # the ROM the terrain test reads its maps from, found as the bridge's tests find it (native/tests/rom.hpp)
 add_executable(client_tests ${TEST_SOURCES} ${ROOT}/native/tests/rom.cpp ${ROOT}/client/src/presentation.cpp ${ROOT}/client/src/floats.cpp ${ROOT}/client/src/intents.cpp
-                            ${ROOT}/client/src/world_plan.cpp ${ROOT}/client/src/ground_edges.cpp ${ROOT}/client/src/ground_marks.cpp)
+                            ${ROOT}/client/src/world_plan.cpp ${ROOT}/client/src/world_ground.cpp ${ROOT}/client/src/ground_edges.cpp ${ROOT}/client/src/ground_marks.cpp)
 target_include_directories(client_tests PRIVATE ${ROOT}/client/src ${ROOT}/native/tests)
 target_link_libraries(client_tests PRIVATE bridge)
 set_target_properties(client_tests PROPERTIES CXX_STANDARD 20 CXX_EXTENSIONS OFF)
