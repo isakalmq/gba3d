@@ -377,6 +377,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | Pacifidlog's houses, rafts and the steps down from them | `overworld/pacifidlog_house`, `overworld/raft` (`reeds_<edges>`, `reeds_under_<edges>`, `steps`) |
 | Pacifidlog's floating logs | `overworld/floating_logs`: `log`, its `foam`, and `deep`, the streak seen when it is under water ([Floating logs](#floating-logs)) |
 | Lavaridge's hot spring and the steps into it, the duckboards and their steps, the sand baths, steam | `overworld/hot_spring`, `overworld/duckboard` (`boards`, `steps`, `steps_wet`, `post`), `overworld/sand_heap`, `overworld/steam` (a mesh per place it comes up from and half of the puffs) |
+| Sootopolis's houses and tower houses | `overworld/sootopolis_house`, `overworld/sootopolis_tower`, each also `_shutters` and `_diamond` for those without a door |
+| Sootopolis's low walls and steps, the Cave of Origin's gate and its posts | `overworld/sootopolis_wall` (a mesh per tile of wall), `overworld/sootopolis_steps`, `overworld/sootopolis_gate`, `overworld/sootopolis_post` |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |

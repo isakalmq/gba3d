@@ -338,21 +338,83 @@ TEST_SUITE("rom") {
         }
     }
 
+    TEST_CASE("objects: Sootopolis's houses, towers, walls, steps and gate, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("SOOTOPOLIS_CITY", true);
+        // map.json's warps: HOUSE2, LOTAD_AND_SEEDOT_HOUSE, HOUSE5, HOUSE6, HOUSE7, MYSTERY_EVENTS_HOUSE_1F
+        CHECK(doors(objects, "house.sootopolis", 1) == Doors{{45, 6}, {48, 25}, {9, 26}, {53, 28}, {8, 35}, {51, 36}});
+        CHECK(doors(objects, "tower.sootopolis", 1) == Doors{{9, 6}, {9, 17}, {44, 17}});  // HOUSE1, HOUSE3, HOUSE4
+        CHECK(doors(objects, "pokemon_center", 1) == Doors{{43, 31}});
+        CHECK(doors(objects, "poke_mart", 1) == Doors{{17, 29}});
+        CHECK(doors(objects, "gym", 3) == Doors{{31, 32}});
+        // the houses without a door, by the window's metatile in map.bin: 0x23f, 0x23e, 0x20c, 0x21a
+        CHECK(doors(objects, "house.sootopolis.shutters", 1) == Doors{{31, 4}, {57, 20}, {5, 21}});
+        CHECK(doors(objects, "house.sootopolis.diamond", 1) == Doors{{3, 9}, {2, 27}});
+        CHECK(doors(objects, "tower.sootopolis.shutters", 1) == Doors{{23, 5}, {55, 5}, {53, 12}});
+        CHECK(doors(objects, "tower.sootopolis.diamond", 1) == Doors{{28, 4}, {52, 4}, {54, 19}, {1, 20}, {54, 37}});
+        // the gate one tile below CAVE_OF_ORIGIN_ENTRANCE's warp (31, 16), its legs (0x230, 0x232) a tile lower
+        CHECK(doors(objects, "gate.sootopolis", 2) == Doors{{31, 18}});
+        CHECK(doors(objects, "post.sootopolis", 0) == Doors{{30, 19}, {32, 19}, {30, 20}, {32, 20}}); // 0x280
+        CHECK(doors(objects, "stairs.sootopolis", 0).size() == 52); // 0x244, 0x245
+        CHECK(doors(objects, "wall.sootopolis", 0).size() == 130); // 0x240 to 0x242, 0x246 and so on
+        // 0x263 and 0x262
+        CHECK(doors(objects, "wall.sootopolis.steps", 0) ==
+              Doors{{8, 8}, {10, 8}, {28, 8}, {31, 8}, {24, 15}, {27, 15}, {24, 19}, {27, 19}});
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground != ObjectType::Ground::Level));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+        // no crates either on Route 126, whose white rock is the crater's outside
+        for (const auto& o : objects_on("ROUTE126", true)) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground != ObjectType::Ground::Level));
+        }
+    }
+
+    TEST_CASE("objects: Sootopolis has no crates while Groudon and Kyogre fight there") {
+        // SootopolisCity_LegendsBattle/map.bin is the city's map.bin with these blocks changed
+        // (layouts.json); the game swaps the layout and keeps the map.
+        MapGrid grid = grid_of("SOOTOPOLIS_CITY");
+        auto set = [&](int x, int y, int block) {
+            grid.blocks.at((y + grid.offset) * grid.width + x + grid.offset) = static_cast<uint16_t>(block);
+        };
+        const int roof[] = {0x1298, 0x1299, 0x1299, 0x1299, 0x1299, 0x12a0};
+        for (int i = 0; i < 6; ++i) set(28 + i, 28, roof[i]);
+        for (int row = 0; row < 3; ++row)
+            for (int i = 0; i < 4; ++i) {
+                set(27 + i, 43 + row, 0x16b4 + 8 * row + i); // the rock Groudon stands on, blocked
+                set(32 + i, 43 + row, 0x16b0 + 8 * row + i); // the dark water round Kyogre, blocked
+            }
+        auto objects = Game::of(bpee()).objects.find(grid, "SOOTOPOLIS_CITY", 0);
+        CHECK(doors(objects, "gym", 3) == std::set<Pos>{{31, 32}});
+        CHECK(doors(objects, "water", 0).size() == 24);
+    }
+
     TEST_CASE("objects: Lilycove's buildings, steps and beacon, and no crates left") {
         using Doors = std::set<Pos>;
         auto objects = objects_on("LILYCOVE_CITY", true);
         // MOVE_DELETERS_HOUSE and HOUSE1 to HOUSE4
         CHECK(doors(objects, "house.lilycove", 1) == Doors{{36, 6}, {42, 6}, {55, 15}, {11, 22}, {12, 14}});
-        CHECK(doors(objects, "house.lilycove.wide", 2) == Doors{{39, 14}});  // POKEMON_TRAINER_FAN_CLUB
-        CHECK(doors(objects, "department_store", 4) == Doors{{27, 6}});      // DEPARTMENT_STORE_1F
-        CHECK(doors(objects, "contest_hall", 3) == Doors{{23, 24}});         // CONTEST_LOBBY
-        CHECK(doors(objects, "motel", 1) == Doors{{37, 24}});                // COVE_LILY_MOTEL_1F
-        CHECK(doors(objects, "harbor.lilycove", 3) == Doors{{12, 32}});      // HARBOR
+        CHECK(doors(objects, "house.lilycove.wide", 2) == Doors{{39, 14}}); // POKEMON_TRAINER_FAN_CLUB
+        CHECK(doors(objects, "department_store", 4) == Doors{{27, 6}}); // DEPARTMENT_STORE_1F
+        CHECK(doors(objects, "contest_hall", 3) == Doors{{23, 24}}); // CONTEST_LOBBY
+        CHECK(doors(objects, "motel", 1) == Doors{{37, 24}}); // COVE_LILY_MOTEL_1F
+        CHECK(doors(objects, "harbor.lilycove", 3) == Doors{{12, 32}}); // HARBOR
         // LILYCOVE_MUSEUM_1F is (11, 5) and (12, 5), at the back of a landing with the steps below it
         CHECK(doors(objects, "museum.lilycove", 4) == Doors{{11, 6}});
-        CHECK(doors(objects, "museum.steps.upper", 0) == Doors{{11, 7}});  // 0x21a
-        CHECK(doors(objects, "museum.steps.lower", 1) == Doors{{11, 8}});  // 0x222
-        CHECK(doors(objects, "beacon", 0) == Doors{{61, 34}});             // 0x2a2
+        CHECK(doors(objects, "museum.steps.upper", 0) == Doors{{11, 7}}); // 0x21a
+        CHECK(doors(objects, "museum.steps.lower", 1) == Doors{{11, 8}}); // 0x222
+        CHECK(doors(objects, "beacon", 0) == Doors{{61, 34}}); // 0x2a2
         const ObjectMap& table = Game::of(bpee()).objects;
         for (const auto& o : objects) {
             CAPTURE(o.type);
@@ -372,7 +434,7 @@ TEST_SUITE("rom") {
         // map.json's warps to HOUSE1 to HOUSE5
         CHECK(doors(objects, "house.pacifidlog", 1) == Doors{{16, 13}, {3, 22}, {12, 24}, {2, 12}, {17, 21}});
         CHECK(doors(objects, "pokemon_center", 1) == Doors{{8, 15}});
-        CHECK(doors(objects, "sign", 0) == Doors{{7, 16}});  // PacifidlogTown_EventScript_TownSign
+        CHECK(doors(objects, "sign", 0) == Doors{{7, 16}}); // PacifidlogTown_EventScript_TownSign
         // map.bin's 0x22a, on each raft's south side
         CHECK(doors(objects, "raft.steps", 0) == Doors{{3, 15}, {16, 15}, {8, 18}, {3, 24}, {17, 23}, {12, 26}});
         // people walk at elevation 3 there, and all of it is raft, steps or logs
@@ -443,9 +505,9 @@ TEST_SUITE("rom") {
             });
         };
         using O = ObjectInstance;
-        CHECK(railing(25, 7, O::East | O::West));     // 0x2a7
-        CHECK(railing(36, 15, O::North | O::South));  // 0x319
-        CHECK(railing(2, 54, O::North | O::East));    // 0x320, a corner
+        CHECK(railing(25, 7, O::East | O::West)); // 0x2a7
+        CHECK(railing(36, 15, O::North | O::South)); // 0x319
+        CHECK(railing(2, 54, O::North | O::East)); // 0x320, a corner
         CHECK(std::none_of(objects.begin(), objects.end(), [](const auto& o) { return o.type == "fence"; }));
         auto verdanturf = objects_on("VERDANTURF_TOWN");
         CHECK(std::any_of(verdanturf.begin(), verdanturf.end(), [](const auto& o) { return o.type == "fence"; }));
@@ -460,28 +522,28 @@ TEST_SUITE("rom") {
                 return o.x == x && o.y == y && o.type == type && o.connections == joined;
             });
         };
-        CHECK(piece("ROUTE121", 18, 4, "fence.lilycove", O::East | O::West));             // 0x251
-        CHECK(piece("ROUTE121", 73, 4, "fence.lilycove", O::East | O::South | O::West));  // 0x341, a tee
-        CHECK(piece("LILYCOVE_CITY", 33, 14, "fence.lilycove", O::North | O::East));      // 0x250, a corner
+        CHECK(piece("ROUTE121", 18, 4, "fence.lilycove", O::East | O::West)); // 0x251
+        CHECK(piece("ROUTE121", 73, 4, "fence.lilycove", O::East | O::South | O::West)); // 0x341, a tee
+        CHECK(piece("LILYCOVE_CITY", 33, 14, "fence.lilycove", O::North | O::East)); // 0x250, a corner
         // where a run going south (0x25a) passes the start of another (0x250), they don't join
         CHECK(piece("ROUTE121", 61, 12, "fence.lilycove", O::North | O::South));
-        CHECK(piece("MAUVILLE_CITY", 26, 2, "fence.mauville", O::East | O::West));   // 0x291
-        CHECK(piece("MAUVILLE_CITY", 25, 2, "fence.mauville", O::East | O::South));  // 0x280, a corner
-        CHECK(piece("ROUTE117", 31, 5, "fence.mauville", O::North | O::East));       // 0x290, a corner
-        CHECK(type_at("ROUTE111", {7, 137}) == "fence.mauville");                    // 0x291
+        CHECK(piece("MAUVILLE_CITY", 26, 2, "fence.mauville", O::East | O::West)); // 0x291
+        CHECK(piece("MAUVILLE_CITY", 25, 2, "fence.mauville", O::East | O::South)); // 0x280, a corner
+        CHECK(piece("ROUTE117", 31, 5, "fence.mauville", O::North | O::East)); // 0x290, a corner
+        CHECK(type_at("ROUTE111", {7, 137}) == "fence.mauville"); // 0x291
     }
 
     TEST_CASE("objects: Route 104 has its shop, cottage, notice board, puddles and beds, and no crates") {
         auto objects = objects_on("ROUTE104");
         using Doors = std::set<Pos>;
-        CHECK(doors(objects, "shop.flower", 2) == Doors{{5, 18}});      // PRETTY_PETAL_FLOWER_SHOP
-        CHECK(doors(objects, "cottage.briney", 2) == Doors{{17, 50}});  // MR_BRINEYS_HOUSE
+        CHECK(doors(objects, "shop.flower", 2) == Doors{{5, 18}}); // PRETTY_PETAL_FLOWER_SHOP
+        CHECK(doors(objects, "cottage.briney", 2) == Doors{{17, 50}}); // MR_BRINEYS_HOUSE
         auto piece = [&](Pos at) -> std::string {
             for (const auto& o : objects)
                 if (o.covers(at.first, at.second)) return o.type + "#" + o.piece;
             return "";
         };
-        CHECK(piece({17, 23}) == "sign.wood#");  // TrainerTipsDoubleBattles
+        CHECK(piece({17, 23}) == "sign.wood#"); // TrainerTipsDoubleBattles
         // the berry trees of map.json grow in the beds' blocked tiles
         for (Pos at : {Pos{34, 6}, Pos{35, 6}, Pos{36, 6}, Pos{22, 41}, Pos{23, 41}, Pos{24, 41}, Pos{3, 22}})
             CHECK(piece(at) == "soil_bed#n");
@@ -500,8 +562,8 @@ TEST_SUITE("rom") {
             CHECK(o.type.find("unknown") == std::string::npos);
         }
         // Route 120's marsh has the same puddles in soggy grass, which the game calls puddle too
-        CHECK(type_at("ROUTE120", {10, 28}) == "puddle");  // 0x275
-        CHECK(type_at("ROUTE120", {11, 28}) == "");        // 0x291
+        CHECK(type_at("ROUTE120", {10, 28}) == "puddle"); // 0x275
+        CHECK(type_at("ROUTE120", {11, 28}) == ""); // 0x291
     }
 
     TEST_CASE("objects: a tree whose trunk something in front hides is a tree all the same") {
@@ -530,12 +592,12 @@ TEST_SUITE("rom") {
 
     TEST_CASE("objects: evergreens on other ground are evergreens, other tilesets' own trees are not") {
         // the General tileset's one-tile tree (0x00e) redrawn over other ground:
-        CHECK(type_at("ROUTE112", {0, 22}) == "evergreen");   // 0x211: red rock behind it
-        CHECK(type_at("ROUTE112", {9, 11}) == "evergreen");   // 0x218: volcanic ground under it
-        CHECK(type_at("ROUTE117", {2, 13}) == "evergreen");   // 0x040: a fence behind it
-        CHECK(type_at("ROUTE119", {11, 15}) == "evergreen");  // 0x207: water behind it
+        CHECK(type_at("ROUTE112", {0, 22}) == "evergreen"); // 0x211: red rock behind it
+        CHECK(type_at("ROUTE112", {9, 11}) == "evergreen"); // 0x218: volcanic ground under it
+        CHECK(type_at("ROUTE117", {2, 13}) == "evergreen"); // 0x040: a fence behind it
+        CHECK(type_at("ROUTE119", {11, 15}) == "evergreen"); // 0x207: water behind it
         // trees of another shape
-        CHECK(type_at("DEWFORD_TOWN", {0, 0}) == "tree.dewford");   // 0x243
-        CHECK(type_at("MOSSDEEP_CITY", {31, 6}) == "tree.mossdeep");  // 0x322
+        CHECK(type_at("DEWFORD_TOWN", {0, 0}) == "tree.dewford"); // 0x243
+        CHECK(type_at("MOSSDEEP_CITY", {31, 6}) == "tree.mossdeep"); // 0x322
     }
 }
