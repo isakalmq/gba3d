@@ -249,7 +249,7 @@ new scale in the same frame, so nothing visibly jumps.
 
 **Surface roles.** The solver also exports the footprint of the cliff artwork.
 Each digit of `surface_rows` represents ordinary ground (0), a face (1), a lip
-(2) or a corner (3). Maps containing only ground omit these rows.
+(2), a corner (3) or a blocked tile without a role (4). Maps without cliffs omit these rows.
 `Heights::surface_at` follows the same map connections as heights. A connection's
 vertical shift leaves the role unchanged. Two successive face rows describe one
 wall even when their solved elevations happen to match. `tools/heights/roles.py`
@@ -395,7 +395,9 @@ The mesh is then shaped like this:
 - tiles people stand on (and signs, ledges, houses' plots) are level quads at their height;
   so are the tiles under an object ([objects.md](objects.md)); one without a model yet gets a
   white crate with a cross on each side, the size of its footprint;
-- blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *slopes*: each
+- so are blocked tiles whose role is plain ground (`flat` in the role table): the tops of
+  cliffs people can't climb are as level as the ground they walk on;
+- other blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *slopes*: each
   corner takes the highest tile meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
   its rock, and a mountain of many blocked tiles becomes one hill.

@@ -108,6 +108,8 @@ struct WorldPlan {
     GroundHeights ground;
     /// Where people stand above the ground (ObjectType::stand_height), by tile.
     std::map<std::pair<int, int>, float> stand_heights;
+    /// Where people step up on a flight of stairs (ObjectType::risers), by tile.
+    std::map<std::pair<int, int>, std::vector<float>> risers;
     /// The tiles of bridges that carry on over the ground (ObjectType::Ground::Overpass).
     /// `ground` is the height of what lies under them.
     struct Deck {

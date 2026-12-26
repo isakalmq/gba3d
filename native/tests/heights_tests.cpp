@@ -45,7 +45,7 @@ TEST_SUITE("data") {
         CHECK(h.surface_at("MID", -2, 0) == SurfaceRole::Face);
         CHECK(h.surface_at("MID", -1, 0) == SurfaceRole::Lip);
         CHECK(h.surface_at("MID", -2, 1) == SurfaceRole::Corner);
-        CHECK(h.surface_at("MID", 0, 0) == SurfaceRole::Ground);
+        CHECK(h.surface_at("MID", 0, 0) == SurfaceRole::Unknown); // no surface_rows
     }
 
     TEST_CASE("Island Cave keeps its water corners, dry ridge and walkable entrance separate") {

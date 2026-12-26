@@ -102,6 +102,9 @@ struct ObjectType {
     /// How far above its tiles' ground people stand on it, in tiles: halfway up a flight of
     /// stairs, whose tiles are the foot of the cliff they climb. 0 for most things.
     float stand_height = 0;
+    /// A flight of stairs up north: where its risers stand, in tiles from each tile's south
+    /// edge (more than 1: on the tile north of it). People step up at them. Empty: no stairs.
+    std::vector<float> risers;
     /// Overpass only: people stand on it, on its deck (by default if its model is a connected
     /// kit), and not only beside it as with a rail or a pillar.
     bool deck = false;

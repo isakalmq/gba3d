@@ -352,8 +352,10 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         for (int j = 0; j < o.height; j++)
             for (int i = 0; i < o.width; i++)
                 if (object_on.try_emplace({o.x + i, o.y + j}, &o).second)
-                    if (const ObjectType* t = objects.type(o.type); t && t->stand_height != 0)
-                        plan.stand_heights[{o.x + i, o.y + j}] = t->stand_height;
+                    if (const ObjectType* t = objects.type(o.type)) {
+                        if (t->stand_height != 0) plan.stand_heights[{o.x + i, o.y + j}] = t->stand_height;
+                        if (!t->risers.empty()) plan.risers[{o.x + i, o.y + j}] = t->risers;
+                    }
     // from here on the grid is the ground's: that beside a bridge carries on under it
     std::map<std::pair<int, int>, std::pair<int, int>> under;   // where the ground of a deck's tile comes from
     std::map<std::pair<int, int>, ObjectInstance> below_decks;   // and the objects that stand on it there

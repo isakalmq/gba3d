@@ -92,8 +92,9 @@ void fill_ground(std::vector<int>& cells, int w, int h, const std::vector<Ground
 /// the sides where it meets another such rock that the game draws apart from it.
 enum RockBits : uint8_t { RockEdgeN = 1, RockEdgeE = 2, RockEdgeS = 4, RockEdgeW = 8, RockEdges = 15, RockInSea = 16 };
 
-/// Footprint of the mapped cliff, independent of elevation and collision.
-enum class SurfaceRole : uint8_t { Ground, Face, Lip, Corner };
+/// Footprint of the mapped cliff, independent of elevation and collision. Unknown: blocked, and
+/// nobody has said what its artwork is.
+enum class SurfaceRole : uint8_t { Ground, Face, Lip, Corner, Unknown };
 
 struct MapHeights {
     struct Connection {
@@ -109,7 +110,7 @@ struct MapHeights {
     /// Row-major, bits of RockBits for each tile of a rock standing in the sea (the game gives
     /// some of its pieces water's behaviour; it is rock all the same). Empty on a map with none.
     std::vector<uint8_t> rocks;
-    std::vector<uint8_t> surfaces; // SurfaceRole, empty for all ground
+    std::vector<uint8_t> surfaces; // SurfaceRole, empty where the map has no cliffs (all Unknown)
     std::vector<uint8_t> coastal; // 0 absent, otherwise 1 + twice the base height + wet bit
     std::vector<uint8_t> rock_water; // measured water plane, in local half-steps
     /// The colours the map's ground is drawn in: each tile's metatile's commonest pixel (a

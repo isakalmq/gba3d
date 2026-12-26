@@ -650,7 +650,8 @@ class ExportTests(unittest.TestCase):
         import export as X
 
         self.assertEqual(X.surface_rows(grid(".T~v")), {})
-        self.assertEqual(X.surface_rows(grid("n^c.", "[]TC")), {"surface_rows": ["2130", "1103"]})
+        # T is blocked and has no role: unknown
+        self.assertEqual(X.surface_rows(grid("n^c.", "[]TC")), {"surface_rows": ["2130", "1143"]})
 
     def test_seams_follow_connection_offsets(self):
         import export as X

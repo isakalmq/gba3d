@@ -43,7 +43,7 @@ struct TerrainFacts {
     bool coast_wet = false;              // its artwork has water at the foot
     std::optional<float> sea_rock;       // the level of the water around a rock in the sea
     uint8_t rock_edges = 0;              // the sides where that rock meets another (RockBits)
-    SurfaceRole role = SurfaceRole::Ground;
+    SurfaceRole role = SurfaceRole::Unknown;
     int ground[4] = {-1, -1, -1, -1};    // ground class per quarter, NW NE SW SE; -1 unknown
 };
 
