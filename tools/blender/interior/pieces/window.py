@@ -52,7 +52,7 @@ SILL = (W + 0.08, 0.07, 0.03)
 SLATE = "#52526b"
 GLASS = "#8cbdf7"
 frame_m = kit.material("window_frame", SLATE, rough=0.35, metal=0.3)
-glass_m = kit.material("window_glass", GLASS, rough=0.22)
+glass_m = kit.glass(GLASS)
 sill_m = kit.material("window_sill", "#f4f4ee", rough=0.4)
 
 x0, x1, z0, z1 = -W / 2, W / 2, ZC - H / 2, ZC + H / 2

@@ -27,7 +27,6 @@ kit.reset()
 M = {
     k: kit.material(k, base=c, rough=r)
     for k, (c, r) in {
-        "glass": ("#a8daf0", 0.05),
         "frame": ("#acacbd", 0.35),
         "dark": ("#52526a", 0.5),
         "top": ("#f6f6fa", 0.3),
@@ -39,6 +38,7 @@ M = {
         "keys": ("#6ab090", 0.4),
     }.items()
 }
+M["glass"] = kit.glass("#a8daf0")
 H = 0.95
 B = kit.box_minmax
 parts = []

@@ -23,7 +23,7 @@ stand_m = kit.material("tv_stand", "#b3b7cd", rough=0.45)
 trim = kit.Palette("tv_trim", {"dark": "#3f4250", "bezel": "#6d7084", "key": "#d5d6de", "slot": "#8b8da0"}, rough=0.5)
 
 
-glass_m = kit.material("tv_glass", "#364052", rough=0.12)
+glass_m = kit.glass("#364052")
 parts = []
 
 

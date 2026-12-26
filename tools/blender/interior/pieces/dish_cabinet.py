@@ -97,7 +97,7 @@ def glass_texture():
     return path
 
 
-glass_m = kit.material("cabinet_glass", tex=glass_texture(), rough=0.12)
+glass_m = kit.glass(tex=glass_texture())
 
 parts = []
 

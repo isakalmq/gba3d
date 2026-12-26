@@ -35,11 +35,16 @@ const std::map<std::string, const char*> SharedFinishes = {
     {"set_painted_metal", "res://assets/lighting/paint_painted_metal.gdshader"},
 };
 
-/// The finish's shader, or null. A model with two colours of one finish has a "set_glass" and a
-/// "set_glass.001".
-const char* finish_shader(const Ref<BaseMaterial3D>& material) {
+/// The material's name without its number: a model with two colours of one finish has a
+/// "set_glass" and a "set_glass.001".
+std::string finish_name(const Ref<BaseMaterial3D>& material) {
     const std::string name = String(material->get_name()).utf8().get_data();
-    auto it = SharedFinishes.find(name.substr(0, name.find('.')));
+    return name.substr(0, name.find('.'));
+}
+
+/// The finish's shader, or null.
+const char* finish_shader(const Ref<BaseMaterial3D>& material) {
+    auto it = SharedFinishes.find(finish_name(material));
     return it == SharedFinishes.end() ? nullptr : it->second;
 }
 
@@ -166,6 +171,7 @@ void WorldLighting::bake(MeshInstance3D* mi, const BakedLight& light, const Vect
             paint->set_shader_parameter("paint_map", texture);
         paint->set_shader_parameter("surface_roughness", base->get_roughness());
         paint->set_shader_parameter("metal", base->get_metallic());
+        paint->set_shader_parameter("glass", finish_name(base) == "set_glass");
         if (base->get_feature(M::FEATURE_EMISSION)) {
             // an image's glow replaces the colour, which the importer leaves black then
             auto texture = base->get_texture(M::TEXTURE_EMISSION);

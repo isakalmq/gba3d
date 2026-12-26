@@ -8,6 +8,8 @@ uniform vec3 glow = vec3(0.0); // light of its own: a window pane
 uniform sampler2D glow_map : hint_default_white, filter_linear_mipmap;
 uniform float surface_roughness = 1.0;
 uniform float metal = 0.0;
+uniform bool glass = false; // a pane or a screen: it mirrors the sky (glass.gdshaderinc)
+#include "res://assets/lighting/glass.gdshaderinc"
 
 // The room's light, stored as the square root of light / light_range, and this piece's place in
 // it (x, y, width, height).
@@ -17,9 +19,11 @@ uniform float light_range = 1.0;
 
 varying vec2 light_uv;
 varying vec3 seen;
+varying vec3 pane_at;
 
 void vertex() {
 	light_uv = light_place.xy + UV2 * light_place.zw;
+	pane_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 }
 
 vec3 to_linear(vec3 c) {
@@ -50,6 +54,13 @@ void fragment() {
 	vec3 room = light * (0.25 + 0.9 * window * window);
 	vec3 tint = mix(vec3(1.0), pigment, metal);
 	colour += tint * room * gloss * (0.05 + 0.16 * metal + 0.25 * grazing);
+
+	if (glass) {
+		mat3 to_world = mat3(INV_VIEW_MATRIX);
+		float sky = glass_reflection(pane_at, normalize(to_world * NORMAL), normalize(to_world * VIEW));
+		// a dark corner of the room doesn't darken what the pane mirrors as much as its paint
+		colour = mix(colour, to_linear(SKY) * mix(vec3(0.5), light, 0.6), GLASS_MIRRORS * sky);
+	}
 
 	colour += glow * to_linear(texture(glow_map, UV).rgb);
 	// Bright patches roll off towards white instead of clipping.

@@ -30,7 +30,7 @@ led = kit.material("pc_led", base="#e79421", rough=0.3, emission="#ff9426", emis
 
 
 # the switched-off glass; the sprite's glare is left to the lights
-screen = kit.material("pc_screen", "#686880", rough=0.15)
+screen = kit.glass("#686880")
 
 parts = []
 

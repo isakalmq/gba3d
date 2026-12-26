@@ -11,7 +11,7 @@
 # with a white glare in its top-left corner, three small buttons under the screen, a strip
 # of grey cabinet top in front of the set, and a cabinet of two pale-blue glass doors
 # (white glare on the left edge, deeper blue on the right) in a thin dark frame. The glare is
-# left to the lights: the glass is one colour.
+# the shared glass's reflection, not paint.
 #
 # A 4:3 set: the screen opening is 0.60 x 0.45, the body nearly square (0.80 x 0.74) with a
 # deep tube housing behind, on a cabinet as wide as the set (as in the sprite).
@@ -52,10 +52,8 @@ button = kit.material("tv_button", "#d6d6b5", rough=0.35)
 led = kit.material("tv_led", "#ff5a4a", rough=0.3, emission="#ff3a2a", emission_strength=2.0)
 chrome = kit.material("tv_chrome", "#d8dce6", rough=0.18, metal=1.0)
 foot = kit.material("tv_foot", "#3a3a4a", rough=0.6)
-# a faint glow from the glass keeps the screen as light as the sprite's grey
-screen_m = kit.material("tv_screen", "#949494", rough=0.08, emission="#949494", emission_strength=0.2)
-# frosted doors glow a little, as if lit through, to stay as bright as the sprite's pale blue
-glass = kit.material("tv_glass", "#93c4f5", rough=0.22, emission="#93c4f5", emission_strength=0.3)
+screen_m = kit.glass("#949494")
+glass = kit.glass("#bddeff")
 
 
 # -- local mesh helpers ----------------------------------------------------------------------

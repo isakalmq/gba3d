@@ -21,7 +21,7 @@ import sunlit  # noqa: E402
 
 OUT, BLEND = kit.cli()
 kit.reset()
-glass = kit.material("glass", base="#d2e8dc", rough=0.05)
+glass = kit.glass("#d2e8dc")
 edge = kit.material("glass_edge", base="#8bb4ac", rough=0.05)
 metal = kit.material("frame", base="#8c8ca0", rough=0.3, metal=0.6)
 feet = kit.material("feet", base="#52526a", rough=0.5)

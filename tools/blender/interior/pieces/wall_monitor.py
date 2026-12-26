@@ -21,7 +21,7 @@ OUT, BLEND = kit.cli()
 kit.reset()
 frame = kit.material("frame", base="#52526a", rough=0.4)
 rim = kit.material("rim", base="#94949c", rough=0.4)
-screen = kit.material("screen", base="#9494b4", rough=0.1)
+screen = kit.glass("#9494b4")
 W, H, Z = 1.15, 0.72, 1.95
 f = kit.extrude("frame", kit.rounded_rect(W, H, 0.1, segments=4), 0.06, plane="XZ", loc=(0, -0.03, Z), mat=frame)
 kit.add_bevel(f, 0.015, segments=2)

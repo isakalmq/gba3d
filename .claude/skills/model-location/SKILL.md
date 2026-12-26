@@ -73,8 +73,9 @@ From the arguments and the user's message:
     wall, and the dark dashes are board gaps, not nails.
   - Drawn-in shadows are left to the lighting.
   - So are glare and reflections on glass and screens: white streaks, a pale corner or edge, a
-    lighter band. Don't paint them into a texture or model them as strips. Glass is one plain
-    colour, with only what stands behind it (plates, bottles) added.
+    lighter band. Don't paint them into a texture or model them as strips. Glass and screens are
+    `kit.glass` in one plain colour, with only what stands behind it (plates) added; its shader
+    draws a reflection that moves with the camera.
 - **Find the interaction tiles before placing anything.** Be extra careful here: the game
   acts by tile, so a book, PC, sign or machine modelled one tile off breaks the room.
   Read the map's `bg_events`, `object_events` and `coord_events` in the decomp's

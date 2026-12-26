@@ -180,9 +180,11 @@ on the silhouette, entrances and roof edges first.
 The glb holds only the colours, in materials named `set_glass`, `set_wood`, `set_metal` and
 `set_painted_metal`. The client draws those with their own shaders
 (`godot/assets/lighting/paint_<finish>.gdshader`, the looks in `finishes.gdshaderinc`): grain in
-wood, a sheen on what is round in metal. Glass is its plain colour, and only the sun and sky shine
-on it. To change how glass looks, change its shader, and every window follows with nothing exported again. Blender's own
-previews show the plain colours. Each finish a model uses is one more draw surface.
+wood, a sheen on what is round in metal. Glass is its plain colour with a reflection of a bright sky
+on it (`glass.gdshaderinc`), soft slanting patches that slide over the pane as the camera moves.
+Glass and screens in rooms use it too. To change how glass looks, change its shader, and every
+window follows with nothing exported again. Blender's own previews show the plain colours. Each
+finish a model uses is one more draw surface.
 
 The grain runs along each loose piece's longest edge (`lay_grain` in `interior/finish.py`), so
 model boards as separate pieces. A new finish needs a line in `finish.py`'s table, a shader and

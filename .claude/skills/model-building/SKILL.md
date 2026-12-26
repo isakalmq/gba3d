@@ -46,8 +46,8 @@ For rooms and furniture use [model-location](../model-location/SKILL.md).
   and a dark side is round, one drawn in a single tone is flat.
 - **Leave out the light drawn on glass.** White streaks across a pane, a pale band at its foot or top and
   panes of two blues are reflections: in 3D they look like stripes stuck on the window. Don't paint
-  them, model them or add them to a shader. A pane is one flat piece of one `kit.glass` colour, the
-  middle tone of the sprite's, and the engine's light shines on it. Model only what is really there: the
+  them or model them. A pane is one flat piece of one `kit.glass` colour, the middle tone of the
+  sprite's, and its shader adds a reflection that moves with the camera. Model only what is really there: the
   frame, the bars, a curtain or a blind. If the pixels could be either, it is a reflection.
 - Leave out drawn shadows in the same way: the engine casts them.
 - Apply the guide's bevels and palette. Start with solid materials and let the
