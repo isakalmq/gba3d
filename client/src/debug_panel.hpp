@@ -52,14 +52,15 @@ private:
     void close() { open(false); }
     void save_state();
     void load_state();
+    void reset_camera();
     void sync();
     void save_options() const;
     godot::CheckButton* add_check(godot::Node* parent, const char* text);
     godot::Button* add_button(godot::Node* parent, const char* text, const char* method);
 
     godot::CheckButton *stats_ = nullptr, *status_ = nullptr, *ids_ = nullptr, *grid_ = nullptr, *inspector_ = nullptr,
-                       *fast_ = nullptr;
-    godot::Button* load_ = nullptr;
+                       *orbit_ = nullptr, *fast_ = nullptr;
+    godot::Button *load_ = nullptr, *reset_camera_ = nullptr;
     godot::Label* message_ = nullptr;
 };
 

@@ -20,6 +20,11 @@ struct DebugOptions {
     /// A tap or click on a tile (GBA screen, 2D view, 3D view) shows what is known about it
     /// (TileInspector) instead of going to the game.
     bool inspector = false;
+    /// A drag on the 3D view turns its camera around the player (instead of nothing).
+    bool orbit = false;
+    /// How far the 3D camera is turned from the game's view: round the player, clockwise seen
+    /// from above, and tilted up (towards looking straight down) or down, in degrees.
+    float camera_turn = 0, camera_tilt = 0;
     /// The tile the inspector shows (map coordinates), once one was picked.
     std::optional<std::pair<int, int>> picked;
 };

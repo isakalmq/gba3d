@@ -8,6 +8,7 @@
 // Command line (after `--`):
 //   --rom PATH [--save PATH] [--state PATH]   run a ROM
 //   --2d                                      start in the 2D view instead of the 3D one (F3 toggles)
+//   --camera TURN,TILT                        turn the 3D camera round the player and tilt it, in degrees
 //   --zoom F                                  3D camera distance (the mouse wheel changes it too)
 //   --minimap                                 show the 2D minimap over the 3D view (F2 toggles; off by default)
 //   --debug                                   show every debug overlay: frame rate, status panel, NPC ids, tile grid

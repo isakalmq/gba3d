@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/input_event_mouse.hpp>
 #include <godot_cpp/classes/input_event_screen_drag.hpp>
 #include <godot_cpp/classes/input_event_screen_touch.hpp>
 #include <godot_cpp/classes/viewport.hpp>
@@ -152,6 +153,16 @@ uint32_t TouchControls::keys_for(Part part, Vector2 p) const {
 }
 
 void TouchControls::_input(const Ref<InputEvent>& event) {
+    // A touch also comes as a mouse event (Godot's emulation, for the first finger), and that
+    // comes first. On a control it is ours: the views mustn't take it as a click or a drag
+    // (the tile inspector, the debug camera).
+    if (Ref<InputEventMouse> m = event; m.is_valid() && m->get_device() == InputEvent::DEVICE_ID_EMULATION) {
+        if (!active_) return;
+        Vector2 p = get_global_transform_with_canvas().affine_inverse().xform(m->get_position());
+        bool blocked = std::any_of(blocked_.begin(), blocked_.end(), [&](const Rect2& r) { return r.has_point(p); });
+        if (fingers_.contains(0) || (!blocked && hit(p) != Part::None)) get_viewport()->set_input_as_handled();
+        return;
+    }
     Ref<InputEventScreenTouch> t = event;
     Ref<InputEventScreenDrag> d = event;
     if (t.is_null() && d.is_null()) return;

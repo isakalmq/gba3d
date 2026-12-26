@@ -96,29 +96,11 @@ std::optional<float> parse_float(const std::string& s) {
 
 /// The options the client reads (docs/godot-client.md lists them); the map renderer's with
 /// --render-maps. Anything else is a typo or an option that has gone (--3d, --portrait).
-constexpr const char* Options[] = {"rom",
-                                   "save",
-                                   "state",
-                                   "intents",
-                                   "frames",
-                                   "screenshot",
-                                   "seed",
-                                   "debug",
-                                   "2d",
-                                   "landscape",
-                                   "minimap",
-                                   "gameplay",
-                                   "fullscreen-gameplay",
-                                   "touch",
-                                   "mute",
-                                   "zoom",
-                                   "window-frame",
-                                   "player-model",
-                                   "generated-characters",
-                                   "render-maps",
-                                   "maps",
-                                   "views",
-                                   "scale"};
+constexpr const char* Options[] = {
+    "rom",   "save",  "state",     "intents",      "frames",       "screenshot",           "seed",
+    "debug", "2d",    "landscape", "minimap",      "gameplay",     "fullscreen-gameplay",  "touch",
+    "mute",  "zoom",  "camera",    "window-frame", "player-model", "generated-characters", "render-maps",
+    "maps",  "views", "scale"};
 
 /// The 3D view's sharpness the player chose, as a number. A phone's and a desktop's differ, but
 /// each keeps its own user://.
@@ -228,6 +210,14 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
             auto z = parse_float(arg(args, "zoom"));
             bad |= !z;
             if (z) zoom_ = *z;
+        }
+        if (args.contains("camera")) {
+            // --camera TURN,TILT  the debug mode's camera turn and tilt, in degrees
+            auto tt = split(arg(args, "camera"), ',');
+            auto turn = tt.size() == 2 ? parse_float(tt[0]) : std::nullopt;
+            auto tilt = tt.size() == 2 ? parse_float(tt[1]) : std::nullopt;
+            bad |= !turn || !tilt;
+            if (turn && tilt) session_->debug.camera_turn = *turn, session_->debug.camera_tilt = *tilt;
         }
         if (args.contains("seed")) UtilityFunctions::seed(int_arg("seed"));
         if (bad) {
