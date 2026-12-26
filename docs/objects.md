@@ -284,6 +284,11 @@ kit has already) isn't drawn, and `bridge.cycling.pillar` hangs a pillar from th
 sign on its wide part is a tile of its own type, `bridge.cycling.sign`, by a location override:
 `joins` makes it part of the road's kit, and the model `carries` the sign.
 
+`bridge.rail` is the white rail over Route 119's pools that only an Acro Bike can ride
+(`acro_rail.py`). Its metatiles are drawn over water and say nothing of a height, so it is an
+overpass too: its deck is level with the banks, and the water carries on under it. Each tile's
+metatile says which way its rail runs, so it is no connected kit and says `"deck": true`.
+
 Fortree City's houses and bridges are up in the trees in the same way, two tiles over a town
 that is one level (`fortree.py`, `rope_bridge.py`). Its metatiles are drawn over trees or grass and
 say nothing of a height, so they have no roles for the solver.
