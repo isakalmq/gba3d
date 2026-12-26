@@ -104,6 +104,13 @@ parked_bikes.py  two of the bicycles outside the cycle shop -> godot/assets/over
 hot_spring.py  Lavaridge's hot spring in its ring of rocks, the duckboards and steps to it, the heaps of hot sand
               and the steam (all, or --variant NAME)
                                                              -> godot/assets/overworld/hot_spring.glb, duckboard.glb, sand_heap.glb, steam.glb
+battle_tower.py, battle_dome.py, battle_factory.py, battle_pyramid.py, battle_palace.py, battle_arena.py, battle_pike.py
+              the Battle Frontier's seven facilities, one each (battle_arena.py also the gate before it, or --variant NAME)
+                                                             -> godot/assets/overworld/<script's name>.glb, battle_arena_gate.glb
+frontier_building.py  the Battle Frontier's houses, lounges, Exchange Service Corner, Ranking Hall and reception gate
+              (all, or --variant NAME)                     -> godot/assets/overworld/frontier_house.glb, frontier_house_wide.glb, frontier_lounge.glb, exchange_corner.glb, ranking_hall.glb, reception_gate.glb
+frontier_props.py  the arches over the Battle Frontier's road, the flags on its walls and its troughs of flowers
+              (all, or --variant NAME)                     -> godot/assets/overworld/frontier_arch.glb, frontier_flag.glb, flower_trough.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -168,7 +175,8 @@ it. Its name says how: `door_swing_right` or `door_swing_left` (hinged on that s
 from the front, opening inwards about its origin), `door_slide_right` or `door_slide_left`
 (sliding its own width that way), `door_narrow_right` or `door_narrow_left` (narrowing towards
 its origin on that side, which looks the same as sliding for a pane with only level bands on
-it, where the wall is too short to slide into: the gym). `kit.door_leaf` makes one from its
+it, where the wall is too short to slide into: the gym), `door_slide_up` (sliding its own height
+up, the Battle Factory's shutter). `kit.door_leaf` makes one from its
 parts. Follow the sprite's frames in the decomp's `graphics/door_anims`: Hoenn's houses hinge
 on the right, the Center's and Mart's pane slides right, a gym's two panes part.
 
@@ -176,7 +184,8 @@ on the right, the Center's and Mart's pane slides right, a gym's two panes part.
   walks to the middle of the door's tile before the game hides them. `kit.cut` cuts it out of
   the building's solids.
 - Set the door back in its doorway, never in front of the wall. A sliding pane moves into the
-  wall behind its face, so nothing else is needed to hide it.
+  wall behind its face, so nothing else is needed to hide it, unless it passes a window: set it
+  further back than the glass.
 - The door's middle must be over the map's door tile: that is how the view knows it.
 - Set `meshes/generate_lods=false` in the model's `.glb.import`. With Godot's simplified meshes,
   a cut doorway could make buildings lose their ground shadow when seen from far away, in the
@@ -259,6 +268,14 @@ buildings. Room files can stage an outdoor preview.
 | `duckboard` | `boards` per walkable tile (0x2ae), `steps` on 0x29e and `steps_wet` on 0x29c, which come down the cliff and reach a little over the next tile, `post` on 0x24a | the tile's centre, for the steps at the foot of the cliff |
 | `sand_heap` | one per 0x298, over the legs of who stands there and onto the tile south of it (0x2a0) | a little north of the edge between the two |
 | `steam` | `pool_a` or `pool_b` on the water (0x2bb, 0x2bc), `sand_a` or `sand_b` on the sand (0x2b9, 0x2ba) | the tile's centre |
+| `battle_dome`, `_factory`, `_pike` | their 11x12, 13x6 and 5x8 blocks on the Battle Frontier's west half, the way in in the bottom row | the middle of the width, 1.5 tiles north of the block's south edge |
+| `battle_tower`, `_pyramid`, `_arena`, `_palace` | their 17x15, 13x9, 13x8 and 11x6 blocks on the east half | the same; the Palace's half a tile north of it, as its porch stands a row further out |
+| `battle_arena_gate`, `frontier_arch` | the row their feet stand on (0x26a-0x26b, 0x226), as people walk under the rest | the middle of the width, half a tile north of that row |
+| `frontier_house`, `_wide`, `frontier_lounge` | their 3x4 and 6x4 blocks, on both halves | the middle of the width, 1.5 tiles north of the block's south edge |
+| `exchange_corner`, `ranking_hall`, `reception_gate` | their 7x4 blocks, less the gate's back row, where the road above ends | the same |
+| `frontier_flag` | one per wall tile with a flag (0x3d6, 0x3f9, 0x3fd, 0x3f5), a mesh per edge the wall runs along; the cloth waves over the next tile | the tile's centre |
+| `flower_trough` | a tile of trough each, of any size (0x208-0x21a, 0x2c8-0x307) | the tile's centre |
+| `planter_block` | one planter beside a white block on a tile of the General tileset (0x005, 0x006), a mesh for each half it stands in | the tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -351,6 +368,15 @@ another, so only the chimney carries the UVs its cement texture needs.
 | duckboard | 88–816 per piece | 1 | a palette of plain colours |
 | sand_heap | 306 | 1 | none |
 | steam | 400 per puff | 1 | none |
+| battle_dome, _factory, _palace, _pyramid, _tower | 4,138–6,716 with their doors | 2–5 | a palette of plain colours |
+| battle_pike | 10,456 | 1 | a palette of plain colours |
+| battle_arena, _gate | 5,812 with its doors, 1,288 | 2, 1 | a palette of plain colours |
+| frontier_house, _wide, frontier_lounge | 1,648–1,688 | 3 | a palette of plain colours |
+| exchange_corner, ranking_hall, reception_gate | 2,564–3,076 | 2–3 | a palette of plain colours |
+| frontier_arch | 3,024 | 1 | a palette of plain colours |
+| frontier_flag | 336 per piece | 2 | a palette of plain colours; the emblem is drawn by the cloth's shader |
+| flower_trough | at most 640 per piece, 3,830 across nine meshes | 1 | a palette of plain colours |
+| planter_block | 760 per piece | 6 | none |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 1 | a palette of plain colours |
 | floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
@@ -558,6 +584,25 @@ Read by where the drawing's shadows fall, like Slateport. Routes 110, 111 and 11
   level top of the arch.
 
 No drawing shows a building's back: the roofs are the same there, and the walls have no windows.
+
+## Battle Frontier
+
+Two maps, read by where the drawings' shadows fall, like Slateport. What they show:
+
+- **The common buildings.** One style: an orange roof with a red front edge and four red studs, white
+  corner columns, and the Frontier's emblem on a raised middle on the three big ones.
+- **Tower.** The drawing runs out of the map, so its roof is made up. It stands on the map's north edge and
+  is lower than drawn: from the game's camera only its front is seen.
+- **Dome.** A white shell with five ribs lying over it, in an orange ring, behind two storeys of glass.
+- **Factory.** Three stacked storeys with chamfered corners. The brown and orange bands are level and
+  without a shadow: paint. Its door is drawn up into the wall.
+- **Pyramid.** Stepped on all four sides, with a gallery of columns in its foot.
+- **Palace.** Four pyramid roofs of thatch with gilt ridges on red walls.
+- **Arena.** A tiled gable roof over a timber hall with paper windows, on a railed deck. Its gate stands apart.
+- **Pike.** A Seviper, its tongue the way in.
+
+No drawing shows a building's back: the roofs are symmetrical where the shape allows it, and the walls
+there are plain.
 
 ## The ledge kit
 

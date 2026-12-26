@@ -47,6 +47,10 @@ class GroundTableTests(unittest.TestCase):
         self.assertEqual(t.of_metatile("gTileset_A", 2), ["grass", None, "path", "path"])
         self.assertIsNone(t.of_metatile("gTileset_A", 3))
 
+    def test_an_example_is_a_metatile_or_one_quarter_of_it(self):
+        self.assertEqual(GR.parse_example("gTileset_General 0x05e"), ("gTileset_General", 0x05E, [0, 1, 2, 3]))
+        self.assertEqual(GR.parse_example("gTileset_General 0x05e sw"), ("gTileset_General", 0x05E, [2]))
+
     def test_unknown_classes_are_refused(self):
         with self.assertRaises(ValueError):
             table({"classes": CLASSES, "tilesets": {"gTileset_A": {"0x001": "lava"}}})

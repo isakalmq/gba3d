@@ -1,6 +1,8 @@
-"""General 0x007: two terracotta planters of leafy rosettes, one mesh per tile.
+"""General 0x007: two terracotta planters of leafy rosettes, one mesh per tile. And one of them beside a
+low white block, the Battle Frontier's 0x005 and 0x006: `planter_block`, whose piece `n` has the
+block in the tile's north half and `s` in its south half.
 
-    blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/planter.py
+    blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/planter.py [-- OUTDIR]
 
 The tile centre is the ground origin. Each trough runs east-west, with a
 quarter tile between its centre and the nearest north or south seam.
@@ -60,18 +62,22 @@ def trough(y, clay, lip, soil):
     return ob
 
 
-def main():
-    out, blend = kit.cli(kit.OVERWORLD_OUT)
-    kit.reset()
+FANS = ((-0.186, -0.25, 0.15), (0.186, -0.25, 0.85), (-0.186, 0.25, 0.52), (0.186, 0.25, 0.02))
+
+
+def planters(rows):
+    """The parts of the troughs at `rows` (y), with their plants."""
     clay = kit.material("planter_clay", "#ab6050", rough=0.82)
     lip = kit.material("planter_rim", "#e79a70", rough=0.75)
     soil = kit.material("planter_soil", "#543b32", rough=0.92)
-    parts = [trough(y, clay, lip, soil) for y in (-0.25, 0.25)]
+    parts = [trough(y, clay, lip, soil) for y in rows]
 
     # Use the flower bed's folded leaves, with an outer skirt and lighter
     # upright shoots. Offset the four fans to keep the rows from lining up.
     outer, young = bmesh.new(), bmesh.new()
-    for x, y, angle in ((-0.186, -0.25, 0.15), (0.186, -0.25, 0.85), (-0.186, 0.25, 0.52), (0.186, 0.25, 0.02)):
+    for x, y, angle in FANS:
+        if y not in rows:
+            continue
         for i in range(6):
             yaw = angle + math.tau * i / 6
             leaf(
@@ -107,7 +113,21 @@ def main():
         kit.smooth(ob, angle=70)
         parts.append(ob)
 
-    kit.export([kit.join(parts, "planter")], "planter", out, blend)
+    return parts
+
+
+def main():
+    out, blend = kit.cli(kit.OVERWORLD_OUT)
+    kit.reset()
+    kit.export([kit.join(planters((-0.25, 0.25)), "planter")], "planter", out, blend)
+    kit.reset()
+    white = kit.material("planter_block", "#f2f2f4", rough=0.7)
+    pieces = []
+    for piece, y in (("n", 0.25), ("s", -0.25)):
+        block = kit.box_minmax("block", (-0.48, y - 0.23, 0), (0.48, y + 0.23, 0.34), white, 0.035, 1)
+        pieces.append(kit.join([*planters((-y,)), block], piece))
+        kit.apply_transforms(pieces[-1])
+    kit.export(pieces, "planter_block", out, blend)
 
 
 if __name__ == "__main__":

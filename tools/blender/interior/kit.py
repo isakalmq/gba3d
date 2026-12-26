@@ -945,6 +945,26 @@ class Parts:
         """A closed profile of (radius, height), from the axis to the axis, spun round it."""
         return self.add(lathe("lathe", profile, at, self.mat(colour), segments), angle)
 
+    def loft(self, colour, rings, angle=None):
+        """A closed solid through `rings` from the bottom up: outlines of as many points (x, y, z) each,
+        counter-clockwise as seen from above. Its faces are the foot, the top, then ring by ring."""
+        n = len(rings[0])
+        verts = [point for ring in rings for point in ring]
+        faces = [tuple(range(n - 1, -1, -1)), tuple(range(len(verts) - n, len(verts)))]
+        for k in range(0, len(verts) - n, n):
+            faces += [(k + i, k + (i + 1) % n, k + n + (i + 1) % n, k + n + i) for i in range(n)]
+        return self.add(from_pydata("loft", verts, faces, self.mat(colour)), angle)
+
+    def repaint(self, ob, colour, where):
+        """Another of the palette's colours for some faces of `ob`: a set of their indices, or those whose
+        (centre, normal) satisfy `where`."""
+        u = (self.palette.keys.index(colour) + 0.5) / len(self.palette.keys)
+        uv, faces = uv_layer(ob.data), where if isinstance(where, set) else faces_where(ob, where)
+        for f in ob.data.polygons:
+            for loop in f.loop_indices if f.index in faces else ():
+                uv.data[loop].uv = (u, 0.5)
+        return ob
+
     def plate(self, colour, points, thick, inset=0.012):
         """A thin slab on a flat, convex outline in space (counter-clockwise as seen from
         outside), its upper edges drawn in by `inset`: a slate, a sheet of roofing, paint."""

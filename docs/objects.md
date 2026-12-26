@@ -28,8 +28,8 @@ holds each type's label and model:
   its value in either direction. A grey sea rock keeps its origin at the waterline
   while its height varies independently of its footprint. Connected kits must keep
   both jitter values at zero.
-- **`flat`** is for what lies on the ground (a puddle, a bed of soil): the ground round it
-  isn't shaded as at the foot of something that stands there.
+- **`flat`** is for what lies on the ground (a puddle, a bed of soil) or is open underneath (an
+  arch): the ground round it isn't shaded as at the foot of something that stands there.
 - **`sways_from`** is for a plant that the game sways in the wind (`sways` below): the height
   in tiles up to which it stands still. Above it, the lean grows to the model's top.
 - **`ground: "free"`** lets the terrain shape the ground under it like rock (trees on a

@@ -110,15 +110,16 @@ private:
     godot::Node3D* instance_scene(const std::string& name, const char* dir);
     /// A door of a placed model: a mesh named door_swing_<side> (hinged on that side as seen
     /// from the front, at its origin, and opening inwards) or door_slide_<side> (sliding its
-    /// own width that way, into the wall) or door_narrow_<side> (narrowing towards its origin on
-    /// that side, for a plain pane whose wall is too short to slide into).
+    /// own width that way, into the wall; door_slide_up its own height) or door_narrow_<side>
+    /// (narrowing towards its origin on that side, for a plain pane whose wall is too short to
+    /// slide into).
     /// See tools/blender/overworld/README.md, Doors.
     struct DoorLeaf {
         godot::Node3D* node = nullptr;
         godot::Transform3D closed;
         int x = 0, y = 0; // the map tile it stands on
         float turn = 0; // how far it swings, in radians
-        float slide = 0; // or slides, along its own x
+        godot::Vector3 slide; // or slides, along its own axes
         bool narrow = false; // or narrows to nothing, about its origin
         float open = 0; // as drawn now
     };

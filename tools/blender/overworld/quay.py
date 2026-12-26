@@ -42,8 +42,11 @@ CLUMPS = (
 DOME = 0.7  # how tall a clump is, against its width
 
 
-def sea_wall(out, blend):
-    p = kit.Parts(kit.Palette("sea_wall", {"white": "#f2f2f4", "joint": "#bcbcc4"}, rough=0.7))
+WALL = {"white": "#f2f2f4", "joint": "#bcbcc4"}
+
+
+def wall_piece(p, edge):
+    """A tile of the wall along `edge` (n, e, s or w) or round a corner (nw, ne, sw or se)."""
     e = 0.5 - 0.02  # the wall's outer face, just inside the tile's edge
     i = e - WIDE
 
@@ -52,29 +55,31 @@ def sea_wall(out, blend):
         p.box("white", (x0, y0, 0), (x1, y1, HEIGHT), 0.035)
         p.box("joint", core[:2] + (0,), core[2:] + (HEIGHT - 0.05,))
 
-    def piece(edge):
-        j, c = 0.5 - JOINT, 0.05
-        spans = {  # an edge's block, end to end, and its core
-            "n": ((-j, i, j, e), (-0.5, i + c, 0.5, e - c)),
-            "s": ((-j, -e, j, -i), (-0.5, c - e, 0.5, -i - c)),
-            "e": ((i, -j, e, j), (i + c, -0.5, e - c, 0.5)),
-            "w": ((-e, -j, -i, j), (c - e, -0.5, -i - c, 0.5)),
-        }
-        if len(edge) == 1:
-            block(*spans[edge][0], spans[edge][1])
-            return
-        # a corner: the block along the north or south edge runs through, the other ends at it
-        block(*spans[edge[0]][0], spans[edge[0]][1])
-        (x0, y0, x1, y1), core = spans[edge[1]]
-        if edge[0] == "n":
-            y1, core = i - 2 * JOINT, (*core[:3], i)
-        else:
-            y0, core = 2 * JOINT - i, (core[0], -i, *core[2:])
-        block(x0, y0, x1, y1, core)
+    j, c = 0.5 - JOINT, 0.05
+    spans = {  # an edge's block, end to end, and its core
+        "n": ((-j, i, j, e), (-0.5, i + c, 0.5, e - c)),
+        "s": ((-j, -e, j, -i), (-0.5, c - e, 0.5, -i - c)),
+        "e": ((i, -j, e, j), (i + c, -0.5, e - c, 0.5)),
+        "w": ((-e, -j, -i, j), (c - e, -0.5, -i - c, 0.5)),
+    }
+    if len(edge) == 1:
+        block(*spans[edge][0], spans[edge][1])
+        return
+    # a corner: the block along the north or south edge runs through, the other ends at it
+    block(*spans[edge[0]][0], spans[edge[0]][1])
+    (x0, y0, x1, y1), core = spans[edge[1]]
+    if edge[0] == "n":
+        y1, core = i - 2 * JOINT, (*core[:3], i)
+    else:
+        y0, core = 2 * JOINT - i, (core[0], -i, *core[2:])
+    block(x0, y0, x1, y1, core)
 
+
+def sea_wall(out, blend):
+    p = kit.Parts(kit.Palette("sea_wall", WALL, rough=0.7))
     pieces = []
     for edge in ("n", "e", "s", "w", "nw", "ne", "sw", "se"):
-        piece(edge)
+        wall_piece(p, edge)
         pieces.append(kit.join(p.take(), edge))
         kit.apply_transforms(pieces[-1])
     kit.export(pieces, "sea_wall", out, blend)

@@ -361,6 +361,9 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | Pacifidlog's houses, rafts and the steps down from them | `overworld/pacifidlog_house`, `overworld/raft` (`reeds_<edges>`, `reeds_under_<edges>`, `steps`) |
 | Pacifidlog's floating logs | `overworld/floating_logs`: `log`, its `foam`, and `deep`, the streak seen when it is under water ([Floating logs](#floating-logs)) |
 | Lavaridge's hot spring and the steps into it, the duckboards and their steps, the sand baths, steam | `overworld/hot_spring`, `overworld/duckboard` (`boards`, `steps`, `steps_wet`, `post`), `overworld/sand_heap`, `overworld/steam` (a mesh per place it comes up from and half of the puffs) |
+| the Battle Frontier's facilities | `overworld/battle_tower`, `_dome`, `_factory`, `_pyramid`, `_palace`, `_arena`, `_arena_gate`, `_pike` |
+| its houses, lounges, Exchange Service Corner, Ranking Hall and reception gate | `overworld/frontier_house`, `_house_wide`, `_lounge`, `overworld/exchange_corner`, `overworld/ranking_hall`, `overworld/reception_gate` |
+| its arches, flags, troughs of flowers, and planters beside a white block | `overworld/frontier_arch`, `overworld/frontier_flag` (a mesh per edge of the wall), `overworld/flower_trough` (a mesh for each of a trough's nine tiles), `overworld/planter_block` (`n`, `s`) |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
@@ -515,7 +518,7 @@ still sits below the surface. Movement and encounters come from the game.
 
 A model's materials named `water_pool`, `water_flow` and `water_dribble` (Rustboro's fountain) are
 drawn with `assets/terrain/pool.gdshader`, `flow.gdshader` and `dribble.gdshader` instead of the paint shader
-(`WaterSurfaces` in `world_lighting.cpp`). They keep to the ponds' and sea's look, smooth
+(`MovingSurfaces` in `world_lighting.cpp`). They keep to the ponds' and sea's look, smooth
 colour with a few pale lines and star glints, in the teal the game gives its fountain. The pool's
 rings run out from the foam where the streams land; the flow is a few plump streams with white strokes moving along the UVs, whose v is
 the time a drop takes to get there, so they speed up as they fall. The
@@ -523,7 +526,8 @@ dribble is single drops that creep down the bowl's side and drip off. The pool d
 each lands, on the same clock (`dribble.gdshaderinc`). `water_puddle` (`puddle.gdshader`) is the still, light
 blue water of the puddles, with a pale line along the bank. `water_spring` (`spring.gdshader`) is Lavaridge's hot
 spring: the same, with rings where bubbles come up. `steam` (`steam.gdshader`) is the puffs over it, which rise,
-spread and break up with the four frames of the tileset's animation.
+spread and break up with the four frames of the tileset's animation. `flag` (`flag.gdshader`) is no water but the
+cloth of the Battle Frontier's flags: it waves more towards its loose end, and the shader paints the emblem on it.
 
 ### Reflections
 

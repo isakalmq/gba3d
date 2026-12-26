@@ -274,7 +274,8 @@ TEST_SUITE("rom") {
         CHECK(doors(objects_on("ROUTE107", true), "tree.dewford", 0).size() == 65);
         // the brown rock is the General tileset's
         CHECK(doors(objects_on("ROUTE106", true), "rock.brown", 0) == Doors{{53, 12}, {51, 13}, {51, 15}});
-        CHECK(doors(objects_on("ROUTE111", true), "rock.brown", 0).size() == 14);
+        // map.bin: 14 on sand (0x0e2) and 10 on grass (0x0e0)
+        CHECK(doors(objects_on("ROUTE111", true), "rock.brown", 0).size() == 24);
     }
 
     TEST_CASE("objects: Mauville's buildings and bicycles, the same houses on the routes, and no crates left") {
@@ -336,6 +337,52 @@ TEST_SUITE("rom") {
             CHECK((type->model || type->ground != ObjectType::Ground::Level));
             CHECK((!o.fragment || type->hide_fragments));
         }
+    }
+
+    TEST_CASE("objects: the Battle Frontier's facilities, houses, arches and flags, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto west = objects_on("BATTLE_FRONTIER_OUTSIDE_WEST", true),
+             east = objects_on("BATTLE_FRONTIER_OUTSIDE_EAST", true);
+        auto at = [](const std::vector<ObjectInstance>& objects, int x, int y) {
+            for (const auto& o : objects)
+                if (o.covers(x, y) && !o.fragment) return o.type;
+            return std::string();
+        };
+        // each map.json's warps, named by where they lead
+        CHECK(at(west, 19, 17) == "battle_dome");           // BATTLE_DOME_LOBBY
+        CHECK(at(west, 11, 38) == "battle_factory");        // BATTLE_FACTORY_LOBBY
+        CHECK(at(west, 42, 27) == "battle_pike");           // BATTLE_PIKE_LOBBY
+        CHECK(at(west, 26, 65) == "reception_gate");        // RECEPTION_GATE
+        CHECK(at(west, 45, 44) == "frontier_house.wide");   // LOUNGE2
+        CHECK(at(west, 51, 51) == "poke_mart");             // MART
+        CHECK(doors(west, "frontier_house", 1) == Doors{{44, 5}});              // SCOTTS_HOUSE
+        CHECK(doors(west, "frontier_lounge", 1) == Doors{{53, 44}, {5, 20}});   // LOUNGE4, LOUNGE7
+        CHECK(at(east, 16, 14) == "battle_tower");          // BATTLE_TOWER_LOBBY
+        CHECK(at(east, 39, 29) == "battle_arena");          // BATTLE_ARENA_LOBBY
+        // BATTLE_PALACE_LOBBY is (45, 56), in the porch, a row in front of the building's block
+        CHECK(at(east, 45, 55) == "battle_palace");
+        CHECK(at(east, 58, 14) == "battle_pyramid");        // BATTLE_PYRAMID_LOBBY
+        CHECK(at(east, 35, 12) == "ranking_hall");          // RANKING_HALL
+        CHECK(at(east, 10, 28) == "exchange_corner");       // EXCHANGE_SERVICE_CORNER
+        CHECK(at(east, 22, 51) == "frontier_house.wide");   // LOUNGE5
+        CHECK(at(east, 3, 51) == "pokemon_center");         // POKEMON_CENTER_1F
+        CHECK(doors(east, "frontier_house", 1) == Doors{{65, 31}});                      // LOUNGE3
+        CHECK(doors(east, "frontier_lounge", 1) == Doors{{4, 44}, {5, 8}, {14, 51}});    // LOUNGE1, LOUNGE6, LOUNGE8
+        // the metatiles in map.bin: 0x226, an arch's west foot, and 0x3f5, a flag on a west wall
+        CHECK(doors(west, "frontier_arch", 0) == Doors{{24, 50}, {24, 55}, {24, 60}});
+        for (auto [x, y] : Doors{{23, 32}, {23, 35}, {23, 38}, {23, 41}, {6, 47}, {6, 50}, {45, 54}})
+            CHECK(at(west, x, y) == "sea_wall.flag");
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto* objects : {&west, &east})
+            for (const auto& o : *objects) {
+                CAPTURE(o.type);
+                CAPTURE(o.x);
+                CAPTURE(o.y);
+                const ObjectType* type = table.type(o.type);
+                REQUIRE(type);
+                CHECK((type->model || !type->drawn || type->ground != ObjectType::Ground::Level));
+                CHECK((!o.fragment || type->hide_fragments));
+            }
     }
 
     TEST_CASE("objects: Lilycove's buildings, steps and beacon, and no crates left") {
