@@ -2,6 +2,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
 #include <cstdio>
 
 #include <godot_cpp/classes/config_file.hpp>
@@ -45,6 +46,7 @@ void DebugPanel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("_save_state"), &DebugPanel::save_state);
     ClassDB::bind_method(D_METHOD("_load_state"), &DebugPanel::load_state);
     ClassDB::bind_method(D_METHOD("_reset_camera"), &DebugPanel::reset_camera);
+    ClassDB::bind_method(D_METHOD("_next_layer"), &DebugPanel::next_layer);
 }
 
 void DebugPanel::load_options(GameSession& session) {
@@ -57,6 +59,8 @@ void DebugPanel::load_options(GameSession& session) {
     session.debug.grid = cfg->get_value("debug", "grid", false);
     session.debug.inspector = cfg->get_value("debug", "inspector", false);
     session.debug.orbit = cfg->get_value("debug", "orbit", false);
+    int layer = cfg->get_value("debug", "layer", 0);
+    if (layer >= 0 && layer < TileLayerCount) session.debug.layer = static_cast<TileLayer>(layer);
 }
 
 void DebugPanel::save_options() const {
@@ -68,6 +72,7 @@ void DebugPanel::save_options() const {
     cfg->set_value("debug", "grid", session->debug.grid);
     cfg->set_value("debug", "inspector", session->debug.inspector);
     cfg->set_value("debug", "orbit", session->debug.orbit);
+    cfg->set_value("debug", "layer", static_cast<int>(session->debug.layer));
     cfg->save(OptionsFile);   // through Godot's FileAccess, so a browser keeps it too
 }
 
@@ -115,6 +120,7 @@ void DebugPanel::_ready() {
     ids_ = add_check(rows, "Person ids");
     grid_ = add_check(rows, "Tile grid on the GBA screen");
     inspector_ = add_check(rows, "Tap a tile to inspect it");
+    layer_ = add_button(rows, "", "_next_layer");
     orbit_ = add_check(rows, "Drag to turn the 3D camera");
     fast_ = add_check(rows, "Fast forward (4x)");
 
@@ -147,6 +153,7 @@ void DebugPanel::sync() {
     grid_->set_pressed_no_signal(session->debug.grid);
     inspector_->set_pressed_no_signal(session->debug.inspector);
     orbit_->set_pressed_no_signal(session->debug.orbit);
+    layer_->set_text(String("Tile colours: ") + layer_name(session->debug.layer));
     reset_camera_->set_disabled(session->debug.camera_turn == 0 && session->debug.camera_tilt == 0);
     fast_->set_pressed_no_signal(session->speed > 1);
     load_->set_disabled(!session->has_quick_state());
@@ -167,6 +174,12 @@ void DebugPanel::toggled(bool) {
     session->speed = fast_->is_pressed() ? 4 : 1;
     save_options();
     if (on_changed) on_changed();
+}
+
+void DebugPanel::next_layer() {
+    auto& layer = session->debug.layer;
+    layer = static_cast<TileLayer>((static_cast<int>(layer) + 1) % TileLayerCount);
+    save_options();
 }
 
 void DebugPanel::reset_camera() { session->debug.camera_turn = session->debug.camera_tilt = 0; }
@@ -223,16 +236,11 @@ void TileInspector::_process(double delta) {
 }
 
 void TileInspector::describe() {
-    const emerald::MapGrid& grid = *session->grid();
     const auto& s = session->snapshot();
-    const emerald::Game& game = session->game();
-    if (objects_version_ != session->grid_version() || objects_map_ != s.map_name) {
-        objects_ = game.objects.find(grid, s.map_name);
-        objects_version_ = session->grid_version();
-        objects_map_ = s.map_name;
-    }
     auto [x, y] = *shown_;
-    auto info = emerald::describe_tile(grid, game, s.map_name, x, y, objects_);
+    const emerald::TileInfo* tile = session->tile(x, y);
+    if (!tile) return;
+    const emerald::TileInfo& info = *tile;
     std::string text = s.map_name;
     for (const auto& [label, value] : info.lines()) text += "\n" + label + ": " + value;
     // the people on it, by the tile they stand on or are stepping onto
@@ -252,6 +260,39 @@ void TileInspector::copy() {
 }
 
 void TileInspector::close() { session->debug.picked.reset(); }
+
+void LayerLegend::_ready() {
+    set_use_bbcode(true);
+    set_fit_content(true);
+    set_scroll_active(false);
+    set_mouse_filter(MOUSE_FILTER_IGNORE);
+    add_theme_font_size_override("normal_font_size", 13);
+    add_theme_stylebox_override("normal", dark_box(0.65f, 4));
+    set_visible(false);
+}
+
+void LayerLegend::_process(double delta) {
+    TileLayer layer = session->debug.layer;
+    const auto* player = session->stepped() ? session->presentation().player() : nullptr;
+    bool on = layer != TileLayer::None && player && session->grid();
+    set_visible(on);
+    since_ += delta;
+    if (!on || since_ < 0.25) return;
+    since_ = 0;
+    // the values on the tiles round the player (about the GBA's screen), each with its colour
+    std::map<std::string, Color> seen;
+    int px = static_cast<int>(std::floor(player->to.x)), py = static_cast<int>(std::floor(player->to.y));
+    for (int y = py - 6; y <= py + 6; y++)
+        for (int x = px - 8; x <= px + 8; x++)
+            if (const emerald::TileInfo* t = session->tile(x, y))
+                for (int q = 0; q < (layer_by_quarter(layer) ? 4 : 1); q++)
+                    if (auto v = layer_value(layer, *t, q); !v.empty())
+                        seen.try_emplace(v, layer_colour(layer, v, *t, session->game(), q));
+    std::string text = std::string(layer_name(layer)) + ":";
+    for (const auto& [value, colour] : seen)
+        text += "  [color=#" + std::string(colour.to_html(false).utf8().get_data()) + "]■[/color] " + value;
+    set_text(String::utf8(text.c_str()));
+}
 
 void DebugStats::_ready() {
     set_mouse_filter(MOUSE_FILTER_IGNORE);

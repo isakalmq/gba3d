@@ -757,7 +757,7 @@ Arguments after `--`:
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
 | `--generated-characters` | use the generated model (`assets/characters/generated/`) for every sprite that has one, instead of its look (see `docs/character-generator.md`) |
-| `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d`, `view2d`, `debug-panel` (opens or closes it) and `pick:X,Y` (shows tile X,Y in the inspector) (scripting, tests) |
+| `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d`, `view2d`, `debug-panel` (opens or closes it), `pick:X,Y` (shows tile X,Y in the inspector) and `layer:NAME` (the tile colours by the panel's name for them) (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |
 | `--render-maps OUT [--maps A,B] [--views game,se,sw,ne,nw] [--scale 24]` | render maps offline for the map viewer instead of playing (`client/src/map_renderer.hpp`; `make maps 3D=1` runs it) |
@@ -849,6 +849,13 @@ touch controls leave the taps on it to the panel. It turns on and off:
   solved height, surface and terrain style, the ground of each quarter, rocks, a bridge's deck,
   the object it is part of, and the people on it. **Copy** puts it on one line on the
   clipboard; while the inspector is on, taps on the views pick tiles instead of going to the game.
+- **Tile colours** (a button that steps through the layers): colours every tile by one of the
+  inspector's facts, over the GBA screen and the 2D view and laid on the 3D ground for 16 tiles
+  round the player, with a legend of what is on screen: walkable (blocked, surfable), elevation,
+  tile class, solved height (its number on each tile of the GBA screen, as is the elevation's),
+  cliff role, ground class (per quarter, in the class's own colour) and object type. The facts are
+  `describe_tile`'s, kept per grid (`TileFacts`, `client/src/tile_facts.hpp`), which only adds the
+  colours.
 - **Drag to turn the 3D camera**: a drag on the 3D view (a finger, or the left or middle mouse
   button) turns the camera round the player and tilts it (`DebugOptions::camera_turn`,
   `camera_tilt`), between 10° and 89° above the ground. **Camera back to the game's view** undoes

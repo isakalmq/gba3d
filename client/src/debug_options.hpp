@@ -8,6 +8,10 @@
 
 namespace gba3d {
 
+/// What the tile layer colours each tile by (tile_facts.hpp).
+enum class TileLayer { None, Collision, Elevation, Class, Height, Surface, Ground, Object };
+constexpr int TileLayerCount = 8;
+
 struct DebugOptions {
     /// The frame rate, the game's speed and what the renderer draws (DebugStats).
     bool stats = false;
@@ -20,6 +24,8 @@ struct DebugOptions {
     /// A tap or click on a tile (GBA screen, 2D view, 3D view) shows what is known about it
     /// (TileInspector) instead of going to the game.
     bool inspector = false;
+    /// The tile layer drawn over the GBA screen, the 2D view and the 3D terrain.
+    TileLayer layer = TileLayer::None;
     /// A drag on the 3D view turns its camera around the player (instead of nothing).
     bool orbit = false;
     /// How far the 3D camera is turned from the game's view: round the player, clockwise seen

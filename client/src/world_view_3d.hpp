@@ -20,6 +20,7 @@
 // neighbour; elsewhere it comes from the game's elevation.
 #pragma once
 
+#include <array>
 #include <optional>
 #include <string>
 #include <utility>
@@ -30,6 +31,7 @@
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/input_event.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/multi_mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 
 #include "map_grid.hpp"
@@ -88,6 +90,8 @@ private:
     std::optional<std::pair<int, int>> tile_under(godot::Vector2 screen) const;
     /// Mark the tile the inspector shows (GameSession::debug.picked).
     void update_pick_mark();
+    /// Lay the debug mode's tile layer (GameSession::debug.layer) on the ground round the player.
+    void update_layer(double delta);
 
     WorldLighting lighting_;
     WorldModels models_;
@@ -102,6 +106,10 @@ private:
 
     godot::Camera3D* camera_ = nullptr;
     godot::MeshInstance3D* pick_mark_ = nullptr;
+    godot::MultiMeshInstance3D* layer_mesh_ = nullptr;
+    using LayerKey = std::array<int, 4>; // layer, player x and y, grid version
+    std::optional<LayerKey> layer_key_;
+    double layer_age_ = 0;
     godot::Vector3 camera_focus_;
     bool camera_ready_ = false, indoors_ = false;
     godot::Node3D* tiles_ = nullptr;
