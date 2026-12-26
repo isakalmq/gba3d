@@ -13,7 +13,7 @@ varying float elevation;
 
 #ifdef PERSON
 #include "res://assets/lighting/reflection.gdshaderinc"
-// How much higher a person stands in the reflection's pass (WorldView3D's ReflectionLift).
+// How much higher a person stands in the reflection's pass (WorldPeople's ReflectionLift).
 uniform float reflection_lift = 0.0;
 #endif
 
