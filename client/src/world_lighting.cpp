@@ -83,10 +83,10 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
             return slot;
         }
     }
-    // Leave light sources, decals and custom shaders on their own rendering paths.
-    if (base.is_null() || base->get_feature(M::FEATURE_EMISSION) || base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR) ||
-        base->get_transparency() != M::TRANSPARENCY_DISABLED || base->get_shading_mode() != M::SHADING_MODE_PER_PIXEL ||
-        base->get_cull_mode() == M::CULL_FRONT)
+    // Leave light sources, decals and custom shaders on their own rendering paths. Lit glass still mirrors the sky.
+    if (base.is_null() || (base->get_feature(M::FEATURE_EMISSION) && finish_name(base) != "set_glass") ||
+        base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR) || base->get_transparency() != M::TRANSPARENCY_DISABLED ||
+        base->get_shading_mode() != M::SHADING_MODE_PER_PIXEL || base->get_cull_mode() == M::CULL_FRONT)
         return source;
     // Character recolours belong to one instance, so don't retain them across warps; nor a
     // person's, whose reflection lift is theirs.
@@ -124,6 +124,10 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
     if (base->get_feature(M::FEATURE_NORMAL_MAPPING) && base->get_texture(M::TEXTURE_NORMAL).is_valid()) {
         paint->set_shader_parameter("relief", base->get_texture(M::TEXTURE_NORMAL));
         paint->set_shader_parameter("relief_scale", base->get_normal_scale());
+    }
+    if (base->get_feature(M::FEATURE_EMISSION)) {
+        const Color e = base->get_emission();
+        paint->set_shader_parameter("glow", Vector3(e.r, e.g, e.b) * base->get_emission_energy_multiplier());
     }
     if (!person) materials_.emplace(Surface{mesh, source}, paint);
     return paint;
@@ -204,4 +208,4 @@ MeshInstance3D* WorldLighting::foot_shadow() {
     return patch;
 }
 
-}  // namespace gba3d
+} // namespace gba3d

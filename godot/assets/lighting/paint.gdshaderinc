@@ -19,6 +19,7 @@ varying vec3 world_at;
 #ifdef GLASS
 #include "res://assets/lighting/glass.gdshaderinc"
 varying vec3 pane_at;
+uniform vec3 glow = vec3(0.0); // light from inside, behind the glass
 #endif
 
 #ifdef PERSON
@@ -83,7 +84,9 @@ void fragment() {
 	ALBEDO -= 0.43 * max(ALBEDO - vec3(0.65), vec3(0.0));
 #ifdef GLASS
 	mat3 to_world = mat3(INV_VIEW_MATRIX);
-	ALBEDO = mix(ALBEDO, SKY, GLASS_MIRRORS * glass_reflection(pane_at, normalize(to_world * NORMAL), normalize(to_world * VIEW)));
+	float mirrored = GLASS_MIRRORS * glass_reflection(pane_at, normalize(to_world * NORMAL), normalize(to_world * VIEW));
+	ALBEDO = mix(ALBEDO, SKY, mirrored);
+	EMISSION = glow * (1.0 - mirrored);
 #endif
 	ROUGHNESS = surface_roughness;
 	if (relief_scale > 0.0) {

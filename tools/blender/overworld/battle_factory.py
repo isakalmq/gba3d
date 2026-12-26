@@ -139,7 +139,7 @@ def build(name, out, blend):
     kit.reset()
     p = kit.Parts(
         kit.Palette(name, COLOURS, rough=0.65),
-        glass=kit.material("lit_yellow", base="#ffe23a", rough=0.25, emission="#ffd820", emission_strength=0.12),
+        glass=kit.glass("#ffe23a", glow=0.17),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     solids = [tower(p, block, 0.006 * (i % 4)) for i, block in enumerate(BLOCKS)][0]
