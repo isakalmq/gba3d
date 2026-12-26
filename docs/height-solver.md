@@ -429,6 +429,9 @@ The mesh is then shaped like this:
   itself, and rock draws back only over the sand in its artwork.
 - the coast at a cliff is the edge of the mesh there, as bent (`TerrainTile::sheer`), so the foam
   and the depth follow it.
+- a wall that falls away to a side can end at a lip (`wall_ends_at_lip`). As in the artwork, the lip
+  is drawn straight on under the wall, with a square corner: the wall keeps its profile down to it
+  instead of rising to the lip's level, and its relief settles over its last tile.
 - a corner between two lips faces away from the view (`terrain_far_corner.hpp`). As in the
   artwork, the ground on top reaches round into its tile: the rim is a quarter circle from one lip
   to the other, with the lips' rock along it, and the face falls away beyond. It is the same over

@@ -609,9 +609,14 @@ private:
     /// How far the style's relief stands out at a point. Everything that holds it back is
     /// here: the slope itself, the hard edges, the water and the far side of a ridge. Each is
     /// a function of the position and of what joined tiles share, so neighbours agree.
-    float relief_strength(const TerrainTile& t, const Sample& s, float h, float gz, float nearest) const {
+    float relief_strength(int x, int y, float u, float v, const Sample& s, float h, float gz, float nearest) const {
+        const auto& t = in_.at(x, y);
         if (t.is_water()) return 0;
         float a = style(t).relief * s.slope * smoothstep(0.f, 0.3f, nearest);
+        // Toward a lip that the wall ends at it settles over the whole tile: a crevice that stops short of
+        // the lip looks like a corner cut off the wall.
+        const float settled = v * lerp(corners_.at(x, y + 1).wall_ends, corners_.at(x + 1, y + 1).wall_ends, u);
+        a *= std::pow(1 - settled, 3.f);
         // Settle toward the waterline. blends() only joins tiles that stand in the
         // same water, so both sides of a joined edge fade by the same amount.
         if (auto water = t.standing_water()) a *= smoothstep(0.f, 0.4f, h - *water);
@@ -789,7 +794,7 @@ private:
         }
         h -= rim.bevel;
         if (rim.bevel > 0) s.rim = 0.6f * (1 - smoothstep(0.f, reach, rim.nearest));
-        relieve(s, x, y, u, v, h, gx, gz, relief_strength(t, s, h, gz, rim.nearest));
+        relieve(s, x, y, u, v, h, gx, gz, relief_strength(x, y, u, v, s, h, gz, rim.nearest));
         s.pos.x += cave_offset(x, u, v, t.surface == Surface::Recess,
                                [&](int wall, int direction) { return beside_recess(wall, y, direction); });
         meet_foot(s, t, x, y, u, v);

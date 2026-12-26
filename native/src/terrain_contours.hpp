@@ -9,6 +9,7 @@
 
 #include "terrain.hpp"
 #include "terrain_far_corner.hpp"
+#include "terrain_lips.hpp"
 
 namespace emerald {
 
@@ -72,6 +73,8 @@ private:
             // The isolated quadrant draws back. Beside water that shows what is under it: the water, if it
             // carries on there. On a level beach it draws the sand on that, where the artwork has some.
             const auto& back = *cells[q];
+            // A wall that ends at a lip ends square, as it is drawn: the lip runs on under it.
+            if (!(q & 2) && wall_ends_at_lip(in_, x - 1 + q, y)) return V3{};
             const bool sandy = back.sand & (1u << (3 - q));
             if (water && !sea(back) && !back.waterline() && (!back.water || (high == low && !sandy))) return V3{};
             // Water is drawn in whole tiles: its edge over lower ground stays where it is.

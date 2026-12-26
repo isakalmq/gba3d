@@ -8,8 +8,14 @@
 #include <optional>
 
 #include "terrain.hpp"
+#include "terrain_lips.hpp"
 
 namespace emerald {
+
+/// Whether a wall north of a grid intersection ends there, at a lip.
+inline bool wall_ends_at(const TerrainInput& in, int cx, int cy) {
+    return wall_ends_at_lip(in, cx - 1, cy) || wall_ends_at_lip(in, cx, cy);
+}
 
 inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submerged) {
     using Surface = TerrainTile::Surface;
@@ -19,10 +25,13 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submer
     bool dry_coast = false;
     int path = -1;
     std::optional<float> boulder;
-    bool interior = true, mapped = false;
+    // A wall that ends at a lip runs on below it. Drawn up to the lip, its last tile would fold.
+    const bool wall_ends = wall_ends_at(in, cx, cy);
+    bool interior = !wall_ends, mapped = false;
     std::optional<float> floor;
     for (int i = 0; i < 4; ++i) {
         const auto& t = *tiles[i];
+        if (i >= 2 && wall_ends) continue;
         // The quarter touching this node is opposite the tile's
         // quadrant. A beach or raised lip reaches the local sea at its outer edge.
         const bool bank = t.surface == Surface::Bank;
@@ -93,6 +102,7 @@ class TerrainCorners {
         float height, slope = 0;
         bool submerged = false;
         bool bare = false;  // submerged, and no artwork around it draws water: only bare stone
+        float wall_ends = 0;  // 1 where the wall north of it ends at a lip
     };
     size_t stride_;
     std::vector<Node> nodes_;
@@ -144,6 +154,7 @@ public:
             for (int x = 0; x <= in.width; ++x) {
                 auto& node = nodes_.emplace_back();
                 node.height = terrain_corner(in, x, y, node.submerged);
+                node.wall_ends = wall_ends_at(in, x, y);
                 node.bare = node.submerged;
                 for (int i : {0, 1, 2, 3}) {
                     const auto& t = in.at(x - i % 2, y - i / 2);

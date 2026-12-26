@@ -412,6 +412,40 @@ TEST_SUITE("data") {
             }
     }
 
+    TEST_CASE("a wall that ends at a lip runs straight on down to it, with the lip's rock under it") {
+        // as on Route 119 at (14, 43): the bank of the river, and the lip along the lawn south of it
+        auto in = input({".##~~", ".##~~", ".##~~", ".....", "....."}, {"31000", "31000", "31000", "33333", "33333"});
+        auto smooth = styles();
+        for (auto& style : smooth) style.relief = 0;
+        in.styles = &smooth;
+        for (int y : {0, 1, 2})
+            for (int x : {1, 2}) in.tiles[5 * y + x].role = SurfaceRole::Face;
+        for (int y : {0, 1, 2}) bank(in.tiles[5 * y + 2], 0, Foot::Water);
+        for (int x : {1, 2, 3, 4}) in.tiles[15 + x].role = SurfaceRole::Lip;
+        auto mesh = build_terrain(in);
+        const float d = 1.f / in.detail;
+        auto top = [&](float x, float z) {
+            auto h = heights_at(mesh, x, z);
+            return h.empty() ? -9.f : *std::max_element(h.begin(), h.end());
+        };
+        for (int j = 0; j < in.detail; ++j)
+            for (int i = 0; i <= 2 * in.detail; ++i) {
+                CAPTURE(i);
+                CAPTURE(j);
+                CHECK(top(1 + i * d, 2 + j * d) == doctest::Approx(top(1 + i * d, 1 + j * d)));
+            }
+        // The lawn's edge is square, and its rock starts where the wall does.
+        auto rock = [&](float x) {
+            bool found = false, any = false;
+            for (size_t i = 0; i < mesh.vertex_count(); ++i)
+                if (at(mesh, i) == P{x, 3.f, 3.f}) found = true, any |= mesh.attributes[4 * i + 2] == 1;
+            CHECK(found);
+            return any;
+        };
+        CHECK(!rock(0.5f));
+        for (float x : {1.5f, 2.f, 2.5f, 3.f, 4.f}) CHECK(rock(x));
+    }
+
     TEST_CASE("a lip that ends at a wall runs straight up to it") {
         auto in = input({"#~~", "#..", "#.."}, {"100", "111", "111"});
         for (int k : {0, 3, 6}) in.tiles[k].role = SurfaceRole::Face;

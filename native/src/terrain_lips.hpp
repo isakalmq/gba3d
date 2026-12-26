@@ -12,6 +12,17 @@
 
 namespace emerald {
 
+/// Whether a wall that falls away to a side ends at tile (x, y), a lip on level ground. The game draws
+/// the lip straight on under the wall. Where the wall turns along the lip instead, it has a corner tile.
+inline bool wall_ends_at_lip(const TerrainInput& in, int x, int y) {
+    using Surface = TerrainTile::Surface;
+    const auto &t = in.at(x, y), &wall = in.at(x, y - 1);
+    auto level = [&](const TerrainTile& n) { return n.surface == Surface::Floor && !n.pinned && n.height == t.height; };
+    return t.role == SurfaceRole::Lip && level(t) && level(in.at(x - 1, y)) && level(in.at(x + 1, y)) &&
+           (wall.surface == Surface::Slope || wall.surface == Surface::Bank) && wall.role == SurfaceRole::Face &&
+           !wall.pinned && wall.height < t.height;
+}
+
 struct NorthLip {
     /// How much of the lower tile the slope takes, from its southern edge.
     static constexpr float Run = 1 / 3.f;
