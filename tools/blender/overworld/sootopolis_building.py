@@ -13,8 +13,9 @@ Read off the Sootopolis tileset (0x201-0x25a, 16 px a tile), whose sun stands in
   left edge and a dark lower and right one, so they stand up. Its front has a pilaster at each corner,
   and the door a stepped stone surround.
 - The tower is eight-sided. Its walls are one colour, white on the left and dark on the right for the
-  sun. They end in a parapet, and inside that stand the roof's three tiers, each with a shadow under its
-  edge: a skirt, a second one and a spire. The door stands between two slate pillars.
+  sun. They end in a parapet, and inside that stands the roof: one eight-sided cone with straight sides
+  from its foot to its tip. The two dark lines round it are painted on. The door stands between two slate
+  pillars.
 - The small hood over the doors has a shadow, so it stands out. The dashes beside the pointed window
   have none: they are painted on. The four squares round the diamond are dark above and pale below: they
   are sunk into the wall.
@@ -52,9 +53,9 @@ INSIDE = 1.0  # how far the dark behind the door goes in
 HOUSE = (1.42, 2.8)  # half its width, and its height
 TOWER = (1.44, 2.5, 0.44)  # half its width, its walls' height, and how much is cut off its corners
 PARAPET = 0.16
-# The roof's tiers, as (share of the parapet's inside, height) at their foot and top
-TIERS = [((1.0, 2.5), (0.66, 3.16)), ((0.75, 3.1), (0.42, 3.78)), ((0.5, 3.7), (0.0, 5.15))]
-EAVE = 0.07  # the tiers' thickness at the edge
+ROOF = (2.5, 5.15)  # the height of the roof's foot and of its tip
+LINES = (0.27, 0.51)  # how far up it its two dark lines are, as shares of its height
+LINE = 0.028  # and how thick they are
 
 
 def build(name, out, blend):
@@ -139,8 +140,7 @@ def tower(p, opening):
     foot = p.plan("shade", octagon(grow=0.03), 0, 0.09, 0.012)
     rim = p.plan("cream", octagon(grow=0.035), top - 0.14, top + 0.12, 0.03)
     kit.carve(rim, kit.extrude("hole", octagon(grow=-PARAPET), 0.5, "XY", (0, 0, top - 0.02), p.mat("shade")))
-    for i, tier in enumerate(TIERS):
-        roof(p, tier, last=i == len(TIERS) - 1)
+    roof(p)
     if opening == "door":
         doorway(p, [p.shell, foot], FRONT)
         for s in (-1, 1):
@@ -150,34 +150,25 @@ def tower(p, opening):
         hood(p, FRONT, 1.98)
 
 
-def roof(p, tier, last):
-    """One tier of slate: eight flat faces from a thick lower edge up to the next tier, or to a point."""
-    (share, z0), (up, z1) = tier
+def roof(p):
+    """The slate cone: eight flat faces, straight from the parapet to the tip."""
+    foot, tip = ROOF
     inner = octagon(grow=-PARAPET - 0.01)
     mid = (FRONT + BACK) / 2
 
-    def ring(s, z):
-        return [(x * s, mid + (y - mid) * s, z) for x, y in inner]
+    def ring(up, out=0.0):
+        """The cone's outline from above a share of the way up, a little `out` of its faces."""
+        s = 1 - up + out
+        return [(x * s, mid + (y - mid) * s, foot + (tip - foot) * up) for x, y in inner]
 
-    rings = [ring(share * 0.9, z0 - 0.02), ring(share, z0), ring(share, z0 + EAVE)]
-    if not last:
-        rings.append(ring(up, z1))
-    verts = [v for r in rings for v in r]
-    n, faces = 8, []
-    for k in range(len(rings) - 1):
-        faces += [(k * n + i, k * n + (i + 1) % n, (k + 1) * n + (i + 1) % n, (k + 1) * n + i) for i in range(n)]
-    faces.append(tuple(range(n))[::-1])
-    k = (len(rings) - 1) * n
-    if last:
-        verts.append((0, mid, z1))
-        faces += [(k + i, k + (i + 1) % n, len(verts) - 1) for i in range(n)]
-    else:
-        faces.append(tuple(range(k, k + n)))
-    p.add(kit.from_pydata("tier", verts, faces, p.mat("slate")))
-    # the edge, dark as its line in the drawing
-    band = [ring(share + 0.006, z0 - 0.02), ring(share + 0.006, z0 + EAVE * 0.75)]
-    faces = [(i, (i + 1) % n, n + (i + 1) % n, n + i) for i in range(n)]
-    p.add(kit.from_pydata("edge", band[0] + band[1], faces, p.mat("gap")))
+    n = len(inner)
+    faces = [(i, (i + 1) % n, n) for i in range(n)] + [tuple(range(n))[::-1]]
+    p.add(kit.from_pydata("roof", [*ring(0), (0, mid, tip)], faces, p.mat("slate")))
+    marks = []
+    for up in LINES:
+        low, high = ring(up, 0.004), ring(up + LINE, 0.004)
+        marks += [[low[i], low[(i + 1) % n], high[(i + 1) % n], high[i]] for i in range(n)]
+    p.paint("gap", marks)
 
 
 # -- doors and windows ----------------------------------------------------------------------
@@ -276,7 +267,9 @@ def diamond(p):
             p.recess([p.shell], "shade", square, (s * 0.34, FRONT, z + up * 0.56), 0.06)
 
 
-VARIANTS = [f"sootopolis_{kind}{opening}" for kind in ("house", "tower") for opening in ("", "_shutters", "_diamond")]
+VARIANTS = {
+    f"sootopolis_{kind}{opening}": {} for kind in ("house", "tower") for opening in ("", "_shutters", "_diamond")
+}
 
 if __name__ == "__main__":
     out, blend = kit.cli(kit.OVERWORLD_OUT)
