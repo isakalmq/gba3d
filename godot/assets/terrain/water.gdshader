@@ -5,6 +5,8 @@ shader_type spatial;
 
 uniform sampler2D shore : filter_linear, repeat_disable;
 uniform sampler2D water_styles : filter_linear, repeat_disable;
+uniform sampler2D water_ledges : filter_linear, repeat_disable;
+uniform sampler2D water_banks : filter_linear, repeat_disable;
 uniform float reach;
 uniform float inland;      // how far below zero the coast distance goes, in tiles
 uniform float samples_per_tile;
@@ -56,8 +58,8 @@ float glint(vec2 p, float t) {
 }
 
 // A continuous cut through the turf. Shallow variations in the exposed
-// soil stay fixed while the pond moves. Wet earth darkens at the waterline.
-vec3 pond_bank(vec3 surface, float edge, float aa, float amount) {
+// soil stay fixed while the water moves. Wet earth darkens at the waterline.
+vec3 cut_bank(vec3 surface, float edge, float aa, float amount) {
 	float cut = vnoise(vec3(pos * 3.2, 1.7));
 	float grain = vnoise(vec3(pos * 8.5, 2.4));
 	float width = 0.175 + 0.07 * cut + 0.024 * (grain - 0.5);
@@ -66,11 +68,22 @@ vec3 pond_bank(vec3 surface, float edge, float aa, float amount) {
 	vec3 soil = mix(vec3(0.475, 0.319, 0.242), vec3(0.269, 0.163, 0.146),
 	                smoothstep(0.08, 0.95, face + streak));
 	soil *= 0.82 + 0.18 * smoothstep(0.0, 0.20, face) + streak;
-	// Keep a band of cool shadow just beyond the foot of the bank.
-	float shadow = 1.0 - smoothstep(0.105, 0.225, edge - width);
-	vec3 shaded = mix(surface, vec3(0.128, 0.247, 0.415), shadow * 0.88);
-	vec3 bank = mix(soil, shaded, smoothstep(width - aa, width + aa, edge));
+	vec3 bank = mix(soil, surface, smoothstep(width - aa, width + aa, edge));
 	return mix(surface, bank, amount);
+}
+
+// A low ledge of the wall's rock along its foot, with a broken pale rim: the game draws it in the
+// water's tiles. The dark water it draws beyond is the wall's shadow, which is left to the light.
+vec3 wall_ledge(vec3 surface, float edge, float aa, float amount) {
+	float cut = vnoise(vec3(pos * 2.6, 3.1));
+	float grain = vnoise(vec3(pos * 9.0, 5.2));
+	float width = 0.20 + 0.08 * cut + 0.03 * (grain - 0.5);
+	float face = edge / width;
+	vec3 rock = mix(vec3(0.17, 0.085, 0.10), vec3(0.36, 0.20, 0.205), smoothstep(0.0, 0.45, face));
+	rock *= 0.78 + 0.44 * vnoise(vec3(pos * 5.0, 8.3));
+	float rim = smoothstep(0.56, 0.72, face + 0.3 * (grain - 0.5)) * (1.0 - smoothstep(0.86, 0.96, face));
+	rock = mix(rock, vec3(0.74, 0.50, 0.45), 0.8 * rim);
+	return mix(surface, mix(rock, surface, smoothstep(width - aa, width + aa, edge)), amount);
 }
 
 void fragment() {
@@ -119,7 +132,9 @@ void fragment() {
 	// Break up the bright rim where waves meet steep stone.
 	float steep = smoothstep(0.15, 0.8, bank_distances.g - d);
 	breaking *= mix(1.0, 0.34 + 0.5 * irregular, steep);
-	float light = max(0.235 * ripple, breaking * (1.0 - pond));
+	// The sea in a cut bank, where it isn't a wall's foot.
+	float bank = smoothstep(0.3, 0.7, texture(water_banks, uv_style).r / max(style.b, 0.001)) * (1.0 - steep);
+	float light = max(0.235 * ripple, breaking * (1.0 - max(pond, bank)));
 	vec3 surface = mix(water, vec3(0.68, 0.86, 0.83), light * top);
 	surface *= 1.0 - 0.16 * cover * (1.0 - smoothstep(0.0, 0.095, edge));
 	// The people mirrored where the game draws reflections, on the level of the water mirrored.
@@ -135,7 +150,20 @@ void fragment() {
 	}
 	// The cut bank follows the pond even where a sand path meets it.
 	if (pond * top > 0.0 && edge < 0.49) {
-		surface = pond_bank(surface, edge, aa, pond * top);
+		surface = cut_bank(surface, edge, aa, pond * top);
+	}
+	if (bank * top > 0.0 && edge < 0.49) {
+		surface = cut_bank(surface, edge, aa, bank * top);
+	}
+	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001)) * steep * top;
+	if (ledge > 0.0 && edge < 0.65) {
+		// None in front of a wall to the south: its lip hides the foot.
+		vec2 step_z = vec2(0.0, 0.125 * samples_per_tile / float(textureSize(shore, 0).y));
+		float southward = (texture(shore, shore_uv - step_z).r - texture(shore, shore_uv + step_z).r)
+		                * (reach + inland) / 0.25;
+		ledge *= 1.0 - smoothstep(0.35, 0.75, southward);
+		surface = wall_ledge(surface, edge, aa, ledge);
+		shine *= mix(1.0, smoothstep(0.4, 0.65, edge), ledge);
 	}
 	land *= 1.0 - 0.24 * smoothstep(-0.05, 0.018, edge);
 	float ground = cover * (1.0 - smoothstep(-aa, aa, edge));

@@ -252,6 +252,10 @@ TEST_SUITE("data") {
         CHECK(shore({"~#."}, {"011"}) == ShoreSurface::Cliff);
         CHECK(shore({"~..", "..."}, {"011", "000"}) == ShoreSurface::Default);  // a walkable one is a beach
         CHECK(shore({"~#.", "..."}, {"000", "001"}) == ShoreSurface::Cliff);     // a mound's corner
+        // the lip of a cliff that drops into the water on its far side, its face not drawn
+        auto lip = map_of({"~."}, {"01"});
+        facts(lip, 1, 0).role = SurfaceRole::Lip;
+        CHECK(classify_terrain(lip).shore[1].surface == ShoreSurface::Cliff);
         // ground drawn as water, such as a puddle
         auto m = map_of({"~."}, {"00"});
         for (int& g : facts(m, 1, 0).ground) g = Sea;
@@ -289,6 +293,37 @@ TEST_SUITE("data") {
         CHECK_FALSE(p.tiles[2].stone_ground);
         facts(m, 0, 0).ground[1] = Grass;
         CHECK_FALSE(classify_terrain(m).tiles[0].stone_ground);
+    }
+
+    TEST_CASE("the sea lies in a cut bank where its tiles or the land's lip draw one") {
+        // a lawn in the sea: its lip to the north, marked water on its other sides
+        auto m = map_of({"~~~~", "~..~", "~..~", "~~~~"}, {"0000", "0000", "0000", "0000"});
+        auto banked = [&](int x, int y) {
+            return classify_terrain(m).shore[static_cast<size_t>(y) * m.width + x].banked;
+        };
+        CHECK_FALSE(banked(1, 0));
+        for (int x : {1, 2}) facts(m, x, 1).bank_lip = true, facts(m, x, 3).cut_bank = true;
+        for (int y : {1, 2}) facts(m, 0, y).cut_bank = facts(m, 3, y).cut_bank = true;
+        for (int x : {1, 2}) CHECK(banked(x, 0));
+        CHECK_FALSE(banked(1, 1));   // the lawn itself
+        for (int x : {0, 3})
+            for (int y : {0, 3}) CHECK(banked(x, y));   // the open water at its corners
+
+        // a rock at the shore hides its tile's bank, and the bank carries on past it
+        facts(m, 3, 1).cut_bank = false;
+        CHECK_FALSE(banked(3, 1));
+        facts(m, 3, 1).object = ObjectGround::Water;
+        facts(m, 3, 1).water = false;   // as the game has it: nobody surfs there
+        CHECK(banked(3, 1));
+    }
+
+    TEST_CASE("a bank with a beach at its other end stops there") {
+        auto m = map_of({"~~~~", "...."}, {"0000", "0000"});
+        facts(m, 0, 1).bank_lip = true;
+        facts(m, 1, 1).object = ObjectGround::Free;
+        auto p = classify_terrain(m);
+        CHECK(p.shore[0].banked);
+        for (int x : {1, 2, 3}) CHECK_FALSE(p.shore[x].banked);
     }
 
 }  // TEST_SUITE

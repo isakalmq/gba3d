@@ -32,6 +32,8 @@ struct TerrainFacts {
     bool blocked = false;    // nobody can walk there
     bool water = false;      // by its behavior, the game's surfable water
     bool shallow = false;    // water the player wades through
+    bool cut_bank = false;   // water drawn with the cut bank of the level land beside it
+    bool bank_lip = false;   // level land drawn with a cut bank's lip along its north edge
     bool waterfall = false;
     std::optional<ObjectType::Ground> object;  // the ground an object on it asks for
     bool ledge = false;
@@ -75,6 +77,7 @@ enum class ShoreSurface : uint8_t {
 struct ShoreCell {
     ShoreSurface surface = ShoreSurface::Default;
     bool shallow = false;  // the water there is shallow, also under a rock covering part of it
+    bool banked = false;   // water in a cut bank (a pond, some of the sea): the bank starts at the tile's edge
     bool operator==(const ShoreCell&) const = default;
 };
 

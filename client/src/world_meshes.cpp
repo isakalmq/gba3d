@@ -42,6 +42,16 @@ Ref<ArrayMesh> terrain_mesh(const TerrainMesh& t) {
         c.a = 1.f - depth;
         col.set(i, c);
     }
+    PackedFloat32Array crisp;
+    if (!t.crisp.empty()) {
+        crisp.resize(static_cast<int64_t>(4 * n));
+        crisp.fill(0);
+        float* out = crisp.ptrw();
+        for (const auto& f : t.crisp) {
+            const float v[] = {f.colour.r, f.colour.g, f.colour.b, f.share};
+            for (int k = 0; k < 4; k++) out[4 * f.vertex + k] = v[k];
+        }
+    }
     idx.resize(static_cast<int64_t>(t.indices.size()));
     for (size_t i = 0; i < t.indices.size(); i++) idx.set(static_cast<int64_t>(i), static_cast<int32_t>(t.indices[i]));
     Array arrays;
@@ -51,10 +61,12 @@ Ref<ArrayMesh> terrain_mesh(const TerrainMesh& t) {
     arrays[Mesh::ARRAY_COLOR] = col;
     arrays[Mesh::ARRAY_TEX_UV] = uv;
     arrays[Mesh::ARRAY_TEX_UV2] = uv2;
+    if (!crisp.is_empty()) arrays[Mesh::ARRAY_CUSTOM0] = crisp;
     arrays[Mesh::ARRAY_INDEX] = idx;
     Ref<ArrayMesh> mesh;
     mesh.instantiate();
-    if (n) mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays);
+    const auto floats = static_cast<int64_t>(Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
+    if (n) mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, {}, {}, crisp.is_empty() ? 0 : floats);
     return mesh;
 }
 

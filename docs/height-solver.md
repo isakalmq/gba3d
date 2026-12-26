@@ -407,6 +407,9 @@ The mesh is then shaped like this:
   slopes spread the rise across the tile, easing to a flat tangent at both
   ends. A blocked lip carrying part of a slope uses the same material
   blending as the face. Relief fades on slopes that turn away from the camera.
+- a floor that drops to the north has no face in the artwork, only its lip. The mesh stands a
+  narrow slope behind it, in the last third of the lower tile (`terrain_lips.hpp`). The lip hides
+  it from the game's view; without it the edge would cut notches into the faces beside it.
 - on land and at submerged banks the mesh follows the shelf outline. Only
   on level ground does the face footprint determine the turn. At each turn,
   three quadrants meet one. The shared corner moves toward the lone quadrant
