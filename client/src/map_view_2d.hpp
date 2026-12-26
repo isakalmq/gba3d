@@ -26,6 +26,8 @@ public:
     void _ready() override;
     void _process(double delta) override;
     void _draw() override;
+    /// A tap or click picks the tile under it for the tile inspector (when it is on).
+    void _gui_input(const godot::Ref<godot::InputEvent>& event) override;
 
 protected:
     static void _bind_methods() {}

@@ -750,13 +750,13 @@ Arguments after `--`:
 | `--fullscreen-gameplay` | start in fullscreen gameplay (F11 toggles) |
 | `--gameplay` | fill the current window with gameplay, useful for captures at a specific resolution |
 | `--touch` | show the on-screen buttons (they come on by themselves on a touch screen, or at the first touch) |
-| `--debug` | show every debug overlay: the frame rate, the status panel and NPC id labels (see [Debug mode](#debug-mode)). Off by default, so screenshots and recordings stay clean |
+| `--debug` | show every debug overlay: the frame rate, the status panel, NPC id labels and the tile grid (see [Debug mode](#debug-mode)). Off by default, so screenshots and recordings stay clean |
 | `--mute` | start with the sound off; M toggles |
 | `--zoom F` | 3D camera distance (1 = default framing for the current map, based on 15×10 tiles outdoors; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
 | `--generated-characters` | use the generated model (`assets/characters/generated/`) for every sprite that has one, instead of its look (see `docs/character-generator.md`) |
-| `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d`, `view2d` and `debug-panel` (opens or closes it; scripting, tests) |
+| `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d`, `view2d`, `debug-panel` (opens or closes it) and `pick:X,Y` (shows tile X,Y in the inspector) (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |
 | `--render-maps OUT [--maps A,B] [--views game,se,sw,ne,nw] [--scale 24]` | render maps offline for the map viewer instead of playing (`client/src/map_renderer.hpp`; `make maps 3D=1` runs it) |
@@ -837,6 +837,17 @@ touch controls leave the taps on it to the panel. It turns on and off:
   GBA screen in the landscape layout, otherwise over the view's top half.
 - **Person ids**: each person's local id in both views.
 - **Fast forward (4x)**, the same as Tab.
+- **Tile grid on the GBA screen** (`GbaTileOverlay`): the metatile grid as the game's camera
+  lays it, from where the player is in the frame the picture shows (the camera keeps the
+  player's tile at (112, 72), the map drawn 8 pixels up: `field_camera.c`). A camera pan
+  (the bike's, a script's) isn't followed.
+- **Tap a tile to inspect it** (`TileInspector`): a tap or click on the GBA screen, the 2D view
+  or the 3D view (a ray down to the ground) picks a tile, marks it in all three, and lists what
+  the bridge knows about it (`emerald::describe_tile`, `native/src/tile_info.hpp`): metatile
+  and tileset, behaviour and its tile class, collision and elevation, the data's marks, the
+  solved height, surface and terrain style, the ground of each quarter, rocks, a bridge's deck,
+  the object it is part of, and the people on it. **Copy** puts it on one line on the
+  clipboard; while the inspector is on, taps on the views pick tiles instead of going to the game.
 
 and saves or loads the quick savestate (`--state`, or next to the ROM), the same as F5/F9. In a
 browser the state is flushed to the page's storage, so it outlives a reload.

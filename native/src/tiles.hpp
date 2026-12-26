@@ -45,6 +45,10 @@ public:
     }
     /// A ledge's drop (Ledge), or for an outside corner (LedgeCorner) the drop whose quarter
     /// turn counter-clockwise is the other one (ledges.hpp): South for a south-east corner.
+    /// The name of a behavior's class in tiles_<game>.json ("door", "ledge_s"), or "" for none.
+    const char* class_name(int behavior) const {
+        return behavior >= 0 && behavior < 256 && class_names_[behavior] ? class_names_[behavior] : "";
+    }
     Dir ledge_facing(int behavior) const { return behavior >= 0 && behavior < 256 ? facing_[behavior] : Dir::None; }
     /// Plain grass that the views dress with a few tufts: metatile `mt` of a map whose
     /// tilesets are named `primary` and `secondary` (tileset symbols).
@@ -61,6 +65,7 @@ public:
 private:
     std::array<TileClass, 256> classes_{};
     std::array<Dir, 256> facing_{};
+    std::array<const char*, 256> class_names_{};
     using Metatiles = std::unordered_map<std::string, std::set<int>>;   // tileset -> metatile ids
     bool listed(const Metatiles& in, int mt, const std::string& primary, const std::string& secondary) const;
     Metatiles tufts_, water_ledges_, bank_lips_;

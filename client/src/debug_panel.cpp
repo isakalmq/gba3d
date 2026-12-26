@@ -1,9 +1,11 @@
 #include "debug_panel.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 
 #include <godot_cpp/classes/config_file.hpp>
+#include <godot_cpp/classes/display_server.hpp>
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/h_box_container.hpp>
 #include <godot_cpp/classes/rendering_server.hpp>
@@ -11,7 +13,9 @@
 #include <godot_cpp/classes/v_box_container.hpp>
 #include <godot_cpp/core/class_db.hpp>
 
+#include "game.hpp"
 #include "game_session.hpp"
+#include "tile_info.hpp"
 
 using namespace godot;
 
@@ -49,6 +53,8 @@ void DebugPanel::load_options(GameSession& session) {
     session.debug.stats = cfg->get_value("debug", "stats", false);
     session.debug.status = cfg->get_value("debug", "status", false);
     session.debug.npc_ids = cfg->get_value("debug", "npc_ids", false);
+    session.debug.grid = cfg->get_value("debug", "grid", false);
+    session.debug.inspector = cfg->get_value("debug", "inspector", false);
 }
 
 void DebugPanel::save_options() const {
@@ -57,6 +63,8 @@ void DebugPanel::save_options() const {
     cfg->set_value("debug", "stats", session->debug.stats);
     cfg->set_value("debug", "status", session->debug.status);
     cfg->set_value("debug", "npc_ids", session->debug.npc_ids);
+    cfg->set_value("debug", "grid", session->debug.grid);
+    cfg->set_value("debug", "inspector", session->debug.inspector);
     cfg->save(OptionsFile);   // through Godot's FileAccess, so a browser keeps it too
 }
 
@@ -102,6 +110,8 @@ void DebugPanel::_ready() {
     stats_ = add_check(rows, "Frame rate and draw calls");
     status_ = add_check(rows, "Status panel");
     ids_ = add_check(rows, "Person ids");
+    grid_ = add_check(rows, "Tile grid on the GBA screen");
+    inspector_ = add_check(rows, "Tap a tile to inspect it");
     fast_ = add_check(rows, "Fast forward (4x)");
 
     auto* state_row = memnew(HBoxContainer);
@@ -128,6 +138,8 @@ void DebugPanel::sync() {
     stats_->set_pressed_no_signal(session->debug.stats);
     status_->set_pressed_no_signal(session->debug.status);
     ids_->set_pressed_no_signal(session->debug.npc_ids);
+    grid_->set_pressed_no_signal(session->debug.grid);
+    inspector_->set_pressed_no_signal(session->debug.inspector);
     fast_->set_pressed_no_signal(session->speed > 1);
     load_->set_disabled(!session->has_quick_state());
 }
@@ -140,6 +152,9 @@ void DebugPanel::toggled(bool) {
     session->debug.stats = stats_->is_pressed();
     session->debug.status = status_->is_pressed();
     session->debug.npc_ids = ids_->is_pressed();
+    session->debug.grid = grid_->is_pressed();
+    session->debug.inspector = inspector_->is_pressed();
+    if (!session->debug.inspector) session->debug.picked.reset();
     session->speed = fast_->is_pressed() ? 4 : 1;
     save_options();
     if (on_changed) on_changed();
@@ -148,6 +163,84 @@ void DebugPanel::toggled(bool) {
 void DebugPanel::save_state() { message_->set_text(String::utf8(session->save_quick_state().c_str())); }
 
 void DebugPanel::load_state() { message_->set_text(String::utf8(session->load_quick_state().c_str())); }
+
+void TileInspector::_bind_methods() {
+    ClassDB::bind_method(D_METHOD("_copy"), &TileInspector::copy);
+    ClassDB::bind_method(D_METHOD("_close"), &TileInspector::close);
+}
+
+void TileInspector::_ready() {
+    set_visible(false);
+    add_theme_stylebox_override("panel", dark_box(0.85f, 8));
+    auto* rows = memnew(VBoxContainer);
+    add_child(rows);
+    text_ = memnew(Label);
+    text_->add_theme_font_size_override("font_size", 13);
+    rows->add_child(text_);
+    auto* buttons = memnew(HBoxContainer);
+    rows->add_child(buttons);
+    for (auto [label, method] : {std::pair{"Copy", "_copy"}, std::pair{"Close", "_close"}}) {
+        auto* b = memnew(Button);
+        b->set_text(label);
+        b->set_custom_minimum_size(Vector2(72, RowHeight));
+        b->add_theme_font_size_override("font_size", FontSize - 2);
+        b->set_focus_mode(FOCUS_NONE);
+        b->connect("pressed", Callable(this, method));
+        buttons->add_child(b);
+    }
+    note_ = memnew(Label);
+    note_->add_theme_font_size_override("font_size", 13);
+    note_->add_theme_color_override("font_color", Color(0.6f, 0.72f, 0.8f));
+    buttons->add_child(note_);
+}
+
+void TileInspector::_process(double delta) {
+    const auto& debug = session->debug;
+    bool on = debug.inspector && debug.picked && session->grid() && session->stepped();
+    set_visible(on);
+    if (!on) {
+        shown_.reset();
+        return;
+    }
+    // again when another tile is picked, else a few times a second (people walk on and off it)
+    since_ += delta;
+    if (shown_ == debug.picked && since_ < 0.25) return;
+    if (shown_ != debug.picked) note_->set_text("");
+    since_ = 0;
+    shown_ = debug.picked;
+    describe();
+}
+
+void TileInspector::describe() {
+    const emerald::MapGrid& grid = *session->grid();
+    const auto& s = session->snapshot();
+    const emerald::Game& game = session->game();
+    if (objects_version_ != session->grid_version() || objects_map_ != s.map_name) {
+        objects_ = game.objects.find(grid, s.map_name);
+        objects_version_ = session->grid_version();
+        objects_map_ = s.map_name;
+    }
+    auto [x, y] = *shown_;
+    auto info = emerald::describe_tile(grid, game, s.map_name, x, y, objects_);
+    std::string text = s.map_name;
+    for (const auto& [label, value] : info.lines()) text += "\n" + label + ": " + value;
+    // the people on it, by the tile they stand on or are stepping onto
+    std::string people;
+    for (const auto& [_, t] : session->presentation().tracks())
+        if (t.visible && static_cast<int>(std::floor(t.to.x)) == x && static_cast<int>(std::floor(t.to.y)) == y)
+            people +=
+                (people.empty() ? "" : ", ") + (t.is_player ? std::string("player") : "#" + std::to_string(t.local_id));
+    if (!people.empty()) text += "\npeople: " + people;
+    line_ = info.one_line(s.map_name) + (people.empty() ? "" : "  people: " + people);
+    text_->set_text(String::utf8(text.c_str()));
+}
+
+void TileInspector::copy() {
+    DisplayServer::get_singleton()->clipboard_set(String::utf8(line_.c_str()));
+    note_->set_text("copied");
+}
+
+void TileInspector::close() { session->debug.picked.reset(); }
 
 void DebugStats::_ready() {
     set_mouse_filter(MOUSE_FILTER_IGNORE);

@@ -177,7 +177,8 @@ void TouchControls::touch(int index, Vector2 p, bool pressed, bool moved) {
         return;
     }
     if (!moved) {
-        Part part = blocked_.has_point(p) ? Part::None : hit(p);
+        bool blocked = std::any_of(blocked_.begin(), blocked_.end(), [&](const Rect2& r) { return r.has_point(p); });
+        Part part = blocked ? Part::None : hit(p);
         if (part == Part::None) return;   // not ours: let the rest of the UI have it
         if (part == Part::View) {
             if (on_toggle_view) on_toggle_view();
