@@ -446,7 +446,9 @@ jobs:
     # spelled out: `already` is skipped on a PR, which would skip this too
     if: >-
       !cancelled() && github.event_name == 'pull_request' && github.event.action != 'closed' &&
-      !contains(needs.*.result, 'failure') && !contains(needs.*.result, 'cancelled') && !contains(needs.*.result, 'skipped')
+      needs.lint.result == 'success' && needs.models.result == 'success' && needs.test.result == 'success' &&
+      needs.data.result == 'success' && needs.sanitize.result == 'success' &&
+      needs.desktop.result == 'success' && needs.web.result == 'success'
     needs: [lint, models, test, data, sanitize, desktop, web]
     runs-on: ubuntu-24.04
     steps:
