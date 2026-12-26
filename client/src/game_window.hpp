@@ -36,8 +36,8 @@ protected:
     void update_style();
     /// Runs `draw` (layout or drawing) with `s` as the style.
     void in_style(const WindowStyle& s, const std::function<void()>& draw);
-    /// Text size from the stage's height, and the line height and frame scale with it.
-    void measure(float font_size = 0);
+    /// Text size from the stage's (window_layout.hpp), and the line height and frame scale with it.
+    void measure();
     float margin() const;
     float text_width(const std::string& s) const;
     /// From the outside of a box to its text: the frame, then some room.

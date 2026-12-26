@@ -73,6 +73,18 @@ TEST_CASE("a beach reaches into the water tiles beside it, and its land is drawn
     CHECK(distance_byte(shore, 4, 2.5f, 1) > distance_byte(shore, 3, 2.5f, 1));
 }
 
+TEST_CASE("a pond's coast is its tiles' edge, with only its inner corners filled") {
+    auto grid = drawn({"###", "#..", "#.."});
+    std::vector<Shoreline::Cell> cells(9);
+    for (int i : {4, 5, 7, 8}) cells[i].banked = true;
+    Shoreline pond(grid, {1}, cells), sea(grid, {1});
+    CHECK(distance(pond, 1, 2) <= 0.01f);
+    CHECK(distance(pond, 1.125f, 2.5f) > 0);
+    CHECK(distance(sea, 1.125f, 2.5f) < 0);   // where a beach reaches in
+    CHECK(distance(pond, 1, 1) < 0);
+    CHECK(distance(pond, 1.25f, 1.25f) > 0);
+}
+
 TEST_CASE("a beach's staircase of tile corners is drawn as a curving coast") {
     auto grid = drawn({
         "..####",

@@ -3,6 +3,7 @@
 #include <algorithm>
 
 #include "game_session.hpp"
+#include "window_layout.hpp"
 
 using namespace godot;
 using namespace emerald;
@@ -30,7 +31,8 @@ void SaveInfoWindow::_draw() {
     float gap = font_size_ * 1.5f, w = text_width(info_->location);
     for (const auto& r : info_->rows) w = std::max(w, text_width(r.label) + gap + text_width(r.value));
     w = std::max(w, font_size_ * 9.f);   // a steady width, as the game's fixed-size window
-    Rect2 box(margin(), margin() * 0.8f, w + 2 * pad().x, 2 * pad().y + (info_->rows.size() + 1) * line_height_);
+    Rect2 box(margin(), margin() * window_layout::EdgeMargin, w + 2 * pad().x,
+              2 * pad().y + (info_->rows.size() + 1) * line_height_);
     style_->draw(this, box, px_);
     Vector2 at = box.position + pad();
     draw_text(info_->location, at);

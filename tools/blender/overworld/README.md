@@ -289,7 +289,7 @@ buildings. Room files can stage an outdoor preview.
 | `steam` | `pool_a` or `pool_b` on the water (0x2bb, 0x2bc), `sand_a` or `sand_b` on the sand (0x2b9, 0x2ba) | the tile's centre |
 | `sootopolis_house`, `sootopolis_tower`, each also `_shutters`, `_diamond` | their 3x3 blocks (0x204-0x23f), the door (0x21e, 0x21c) in the middle of the bottom row. The roof's back row is drawn on the cliff behind and isn't part of the block, so the cliff carries on there | the middle of the block |
 | `sootopolis_wall` | a mesh per tile of wall: `end_w`, `middle`, `end_e` along the south of it, `west`, `east`, `end_s` down a side, corners (`nw_west` turns at the north-west along the tile's west side), and `steps_west`, `steps_east` beside a flight, on the ground at its head | the tile's centre |
-| `sootopolis_steps` | one per tile of a flight (0x244, 0x245) | the tile's centre, up the cliff it climbs |
+| `sootopolis_steps` | one per tile of a flight (0x244, 0x245), set back into its cliff like `stairs` | the tile's centre, up the cliff it climbs |
 | `sootopolis_gate` | its 5x2 block (0x228-0x232); people walk under it (0x229 is drawn over them) | the middle of the width, on the line between the two rows |
 | `sootopolis_post` | two posts per tile (0x280) | the tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |

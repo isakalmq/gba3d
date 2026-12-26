@@ -53,7 +53,8 @@ holds each type's label and model:
   with boulder corners that also occur in cliff faces.
 - **`stand_height`** is how far above its tiles' ground people stand on it, in tiles. Stairs
   stand on the foot of the cliff they climb (their metatiles are a row of its face), so
-  people on them stand halfway up (`0.5`), and walk up and down the flight smoothly. Below zero
+  people on them stand halfway up (`0.5`). `risers` says where the flight's steps rise, in tiles
+  from the tile's south edge, and people step up there (`client/src/stair_climb.hpp`). Below zero
   they sit in it: in Lavaridge's hot spring and its sand baths, whose models hide the rest. An object
   that stands on another's tiles (a house or a sign on a raft) is drawn that much higher too.
 
@@ -148,6 +149,12 @@ tileset uses `0x1f3` on the left and `0x1f2` on the right, sometimes alongside
 other trunk halves. Behind Wally’s house, the lower few pixels of the trees
 also show the hedge. The Petalburg patterns match those pairs under the
 `0x1d4 0x1d5` canopy. The hedge itself starts on the next row.
+
+Where something else stands in front of a tree (a row of evergreens, a roof, a wall), the metatile
+below its canopy shows that and no trunk. Behind a building those trees are `tree.behind`: the same
+tree in the same place. Behind evergreens they are `tree.behind.evergreens`: further back and
+smaller, so the tree clears the evergreens and its top still lines up with the trees beside it. Match the canopy over the metatile in front, with
+`"part": false`, and put it after the pattern of what is in front, which keeps its own object.
 
 ## Connected fences and hedges
 

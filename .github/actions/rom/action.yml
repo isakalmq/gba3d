@@ -1,0 +1,20 @@
+# Builds Pokémon Emerald from the pret decomp (make rom: build/emerald.gba) for the tests and
+# renders. Run ./.github/actions/setup first.
+name: Build the ROM
+description: make rom, with only agbcc (the decomp's compiler) kept in the Actions cache
+runs:
+  using: composite
+  steps:
+    # Only agbcc (one core, slow to build). The decomp and the ROM are built fresh in every job
+    # that needs them, so no copy of the ROM is ever in the cache or passed between jobs.
+    - name: Cache agbcc
+      uses: actions/cache@v4
+      with:
+        path: |
+          build/rom-src/agbcc
+          build/rom-src/pokeemerald/tools/agbcc
+        key: agbcc-${{ hashFiles('tools/build_rom.sh') }}
+
+    - name: Build the ROM
+      shell: bash
+      run: make rom

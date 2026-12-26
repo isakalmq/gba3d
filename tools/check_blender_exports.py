@@ -17,10 +17,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import os
 import struct
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -125,44 +127,53 @@ def committed_models(name: str) -> list[Path]:
     return sorted(ASSETS.rglob(name))
 
 
+def check(script: Path, blender: str) -> tuple[bool, str]:
+    """Re-exports one script's models: whether they all match, and what to print."""
+    lines = []
+    ok = True
+    with tempfile.TemporaryDirectory() as tmp:
+        run = subprocess.run(
+            [blender, "-b", "--factory-startup", "-P", str(script), "--", tmp],
+            capture_output=True,
+            text=True,
+            check=False,
+        )
+        made = sorted(Path(tmp).glob("*.glb"))
+        name = Path(script).relative_to(ROOT) if Path(script).is_absolute() else script
+        if run.returncode != 0 or not made:
+            return False, f"{name}: Blender failed\n{run.stdout[-1500:]}{run.stderr[-1500:]}"
+        for glb in made:
+            candidates = committed_models(glb.name)
+            if not candidates:
+                lines.append(f"{name}: {glb.name} isn't committed under godot/assets")
+                ok = False
+                continue
+            # where a name is used twice, the script's model is the one that matches
+            found = [(c, differences(glb, c)) for c in candidates]
+            match = next((c for c, problems in found if not problems), None)
+            if match:
+                lines.append(f"ok  {match.relative_to(ROOT)}")
+                continue
+            ok = False
+            for c, problems in found:
+                lines.append(f"{c.relative_to(ROOT)} is not what {name} makes now:")
+                lines += [f"  {p}" for p in problems]
+            lines.append(f"  re-export: blender -b --factory-startup -P {name}")
+    return ok, "\n".join(lines)
+
+
 def main() -> int:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("scripts", nargs="*", type=Path)
     ap.add_argument("--blender", default="blender")
+    ap.add_argument("--jobs", type=int, default=os.cpu_count() or 1, help="Blenders to run at once")
     args = ap.parse_args()
     failed = 0
-    for script in args.scripts or DEFAULT:
-        with tempfile.TemporaryDirectory() as tmp:
-            run = subprocess.run(
-                [args.blender, "-b", "--factory-startup", "-P", str(script), "--", tmp],
-                capture_output=True,
-                text=True,
-                check=False,
-            )
-            made = sorted(Path(tmp).glob("*.glb"))
-            name = Path(script).relative_to(ROOT) if Path(script).is_absolute() else script
-            if run.returncode != 0 or not made:
-                print(f"{name}: Blender failed\n{run.stdout[-1500:]}{run.stderr[-1500:]}")
-                failed += 1
-                continue
-            for glb in made:
-                candidates = committed_models(glb.name)
-                if not candidates:
-                    print(f"{name}: {glb.name} isn't committed under godot/assets")
-                    failed += 1
-                    continue
-                # where a name is used twice, the script's model is the one that matches
-                found = [(c, differences(glb, c)) for c in candidates]
-                match = next((c for c, problems in found if not problems), None)
-                if match:
-                    print(f"ok  {match.relative_to(ROOT)}")
-                    continue
-                failed += 1
-                for c, problems in found:
-                    print(f"{c.relative_to(ROOT)} is not what {name} makes now:")
-                    for p in problems:
-                        print(f"  {p}")
-                print(f"  re-export: blender -b --factory-startup -P {name}")
+    # each script gets a Blender of its own, one per core; printed in the scripts' order
+    with ThreadPoolExecutor(args.jobs) as pool:
+        for ok, report in pool.map(lambda script: check(script, args.blender), args.scripts or DEFAULT):
+            print(report, flush=True)
+            failed += not ok
     return 1 if failed else 0
 
 

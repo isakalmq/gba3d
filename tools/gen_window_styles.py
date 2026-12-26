@@ -105,17 +105,11 @@ def call_style(pokeemerald: Path, ink: str, shadow: str, arrow: tuple[str, str])
     window.png, 8 tiles (top-left corner, top edge, top-right, left edge, right edge, bottom-left,
     bottom edge, bottom-right; DrawMatchCallTextBoxBorder_Internal), and its inside is colour 8
     of that palette (FillWindowPixelBuffer with PIXEL_FILL(8)). At the left of the window the
-    PokéNav's icon spins (nav_icon.png): its body's colour and outline. The text has the
-    message box's colours."""
+    PokéNav spins (nav_icon.png): `icon` is the client's model of it
+    (tools/blender/overworld/pokenav.py). The text has the message box's colours."""
     im = Image.open(pokeemerald / "graphics/pokenav/match_call/window.png")
     px, pal = im.load(), im.getpalette()
     side, top = runs([px[3 * 8 + x, 4] for x in range(8)]), runs([px[1 * 8 + 4, y] for y in range(8)])
-    icon = Image.open(pokeemerald / "graphics/pokenav/match_call/nav_icon.png")
-    ipx, ipal = icon.load(), icon.getpalette()
-    used = [ipx[x, y] for y in range(32) for x in range(32)]  # the first of its 8 frames
-    clear = max(set(used), key=used.count)  # the background around the icon
-    outline = next(i for i in used if i != clear)  # the first pixel in from the top is its edge
-    body = max({i for i in used if i not in (clear, outline)}, key=used.count)
     return {
         "bands": [{"color": hexcolor(pal, c), "side": s, "top": t} for c, s, t in merge(side, top)],
         "page": hexcolor(pal, 8),
@@ -123,8 +117,7 @@ def call_style(pokeemerald: Path, ink: str, shadow: str, arrow: tuple[str, str])
         "shadow": shadow,
         "arrow": arrow[0],
         "arrow_outline": arrow[1],
-        "icon": hexcolor(ipal, body),
-        "icon_outline": hexcolor(ipal, outline),
+        "icon": "overworld/pokenav",
     }
 
 

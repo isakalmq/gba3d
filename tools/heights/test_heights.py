@@ -4,6 +4,7 @@ import json
 import sys
 import tempfile
 import unittest
+import unittest.mock
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -662,7 +663,8 @@ class ExportTests(unittest.TestCase):
         import export as X
 
         self.assertEqual(X.surface_rows(grid(".T~v")), {})
-        self.assertEqual(X.surface_rows(grid("n^c.", "[]TC")), {"surface_rows": ["2130", "1103"]})
+        # T is blocked and has no role: unknown
+        self.assertEqual(X.surface_rows(grid("n^c.", "[]TC")), {"surface_rows": ["2130", "1143"]})
 
     def test_seams_follow_connection_offsets(self):
         import export as X
@@ -685,6 +687,27 @@ class ExportTests(unittest.TestCase):
                 (0, 3, 2, 2, 0, 4, "E"),
             },
         )
+
+
+class SolutionsTests(unittest.TestCase):
+    """Solutions kept between exports (heights.SOLUTIONS)."""
+
+    def setUp(self):
+        folder = tempfile.TemporaryDirectory()
+        self.addCleanup(folder.cleanup)
+        self.addCleanup(setattr, H, "SOLUTIONS", None)
+        H.SOLUTIONS = Path(folder.name)
+
+    def test_the_same_problem_is_solved_once(self):
+        first = solve("...", "^^^", "...").heights
+        with unittest.mock.patch("scipy.optimize.linprog", side_effect=AssertionError("solved again")):
+            self.assertEqual(solve("...", "^^^", "...").heights, first)
+
+    def test_another_problem_is_not_mistaken_for_it(self):
+        cliff = solve("...", "^^^", "...").heights
+        self.assertNotEqual(solve("...", "...", "...").heights, cliff)
+        H.SOLUTIONS = None
+        self.assertEqual(solve("...", "^^^", "...").heights, cliff)
 
 
 if __name__ == "__main__":

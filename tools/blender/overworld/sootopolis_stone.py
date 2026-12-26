@@ -72,6 +72,7 @@ WALLS = {
     "steps_east": (EAST, (0.12, JOIN), None),
 }
 STEPS = 2  # a tile of a flight, one tile high
+RECESS = 0.35  # how far a flight is set back into its cliff, as stairs.py's
 RING = (1.94, 0.33)  # half the gate's width, and its bars' width
 GATE = (-0.3, 2.1)  # its front and its back
 BARS = (1.74, 2.12)  # the height of its bars
@@ -146,12 +147,14 @@ def wall(p, out, blend):
 
 
 def steps(p, out, blend):
-    """Two steps a tile, their pale edges rounded. The flight's sides are flat, so tiles join."""
+    """Two steps a tile, their pale edges rounded. The flight's sides are flat, so tiles join. Its risers
+    stand where "risers" in native/data/object_types.json says, for people to step up there."""
     size = 1 / STEPS
+    back = 0.5 + RECESS
     for k in range(STEPS):
-        y, z = -0.5 + k * size, (k + 1) * size + 0.01
-        p.box("riser", (-0.5, y + 0.012, -0.05), (0.5, 0.5, z - 0.04))
-        p.side("tread", [(y + 0.05, z - 0.05), (0.5, z - 0.05), (0.5, z), (y + 0.05, z)], -0.5, 0.5)
+        y, z = RECESS - 0.5 + k * size, (k + 1) * size + 0.01
+        p.box("riser", (-0.5, y + 0.012, -0.05), (0.5, back, z - 0.04))
+        p.side("tread", [(y + 0.05, z - 0.05), (back, z - 0.05), (back, z), (y + 0.05, z)], -0.5, 0.5)
         nose = [(y + 0.09, z - 0.06), (y + 0.09, z + 0.002), (y + 0.02, z + 0.002), (y, z - 0.018), (y, z - 0.06)]
         p.side("white", nose, -0.5, 0.5)
     model = kit.join(p.take(), "sootopolis_steps")
