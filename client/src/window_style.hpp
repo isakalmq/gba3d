@@ -31,9 +31,8 @@ struct WindowStyle {
     godot::Color page, ink, shadow;
     /// The "more text" arrow at a page prompt: its fill and outline.
     godot::Color arrow, arrow_outline;
-    /// A call's window shows the phone's icon at its left (has_icon): its body and outline.
-    bool has_icon = false;
-    godot::Color icon, icon_outline;
+    /// A call's window shows the phone turning at its left: its model under assets/, or empty.
+    std::string icon;
 
     /// The frame's thickness in GBA pixels (left/right, top/bottom).
     godot::Vector2 thickness() const;

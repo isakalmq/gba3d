@@ -242,6 +242,13 @@ TEST_SUITE("data") {
         CHECK(t.ledge_facing(d.behavior("MB_JUMP_NORTHEAST")) == Dir::East);
         CHECK(t.grass_tuft(0x001, "gTileset_General", "gTileset_Petalburg"));
         CHECK_FALSE(t.grass_tuft(0x001, "gTileset_Building", "gTileset_Petalburg"));
+        // Route 121's sea wall ends in a ledge (0x189), the open sea (0x170) has none
+        CHECK(t.water_ledge(0x189, "gTileset_General", "gTileset_Lilycove"));
+        CHECK_FALSE(t.water_ledge(0x170, "gTileset_General", "gTileset_Lilycove"));
+        CHECK_FALSE(t.water_ledge(0x189, "gTileset_Building", "gTileset_Lilycove"));
+        // the lawn east of Slateport's harbor has a brown lip to the north (0x002), plain grass none
+        CHECK(t.bank_lip(0x002, "gTileset_General", "gTileset_Slateport"));
+        CHECK_FALSE(t.bank_lip(0x001, "gTileset_General", "gTileset_Slateport"));
         // Route 101's 0x06E draws a ridge from the east that turns south, 0x06F its mirror image
         CHECK(t.ledge_corner(0x06E, "gTileset_General", "gTileset_Petalburg") == Dir::South);
         CHECK(t.ledge_corner(0x06F, "gTileset_General", "gTileset_Petalburg") == Dir::West);

@@ -135,6 +135,7 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         if (frag == "terrain") terrain_fragments.insert(name);
         ty.hide_fragments = frag == "hide";
         ty.stand_height = t.value("stand_height", 0.f);
+        ty.risers = t.value("risers", std::vector<float>{});
         if (auto m = t.find("model"); m != t.end()) ty.model = parse_model(name, *m);
         if (auto b = t.find("buoyancy"); b != t.end()) {
             ty.buoyancy = parse_buoyancy(name, *b);

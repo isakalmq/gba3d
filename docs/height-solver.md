@@ -208,7 +208,9 @@ python3 tools/heights/export.py ../pokeemerald      # -> native/data/heights_bpe
 `export.py` solves every outdoor map of a pokeemerald checkout (towns, cities, routes,
 ocean routes, underwater) with `roles_bpee.json` and writes one height per tile. Rerun
 it after changing roles or the solver, and commit the result with them; never edit the
-file by hand. It takes about a minute.
+file by hand. The first run takes about a minute. Solutions are kept in
+`build/height-solutions`, so a rerun after an edit solves only the maps it touched, in about
+10 seconds; `--fresh` (which `make check-data` uses) solves them all.
 
 **Seams.** Maps that touch (their `map.json` connections up, down, left and right; not
 dive or emerge) agree where the player walks from one into the next: from Route 101, the
@@ -247,7 +249,7 @@ new scale in the same frame, so nothing visibly jumps.
 
 **Surface roles.** The solver also exports the footprint of the cliff artwork.
 Each digit of `surface_rows` represents ordinary ground (0), a face (1), a lip
-(2) or a corner (3). Maps containing only ground omit these rows.
+(2), a corner (3) or a blocked tile without a role (4). Maps without cliffs omit these rows.
 `Heights::surface_at` follows the same map connections as heights. A connection's
 vertical shift leaves the role unchanged. Two successive face rows describe one
 wall even when their solved elevations happen to match. `tools/heights/roles.py`
@@ -395,7 +397,9 @@ The mesh is then shaped like this:
 - tiles people stand on (and signs, ledges, houses' plots) are level quads at their height;
   so are the tiles under an object ([objects.md](objects.md)); one without a model yet gets a
   white crate with a cross on each side, the size of its footprint;
-- blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *slopes*: each
+- so are blocked tiles whose role is plain ground (`flat` in the role table): the tops of
+  cliffs people can't climb are as level as the ground they walk on;
+- other blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *slopes*: each
   corner takes the highest tile meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
   its rock, and a mountain of many blocked tiles becomes one hill.
@@ -405,6 +409,9 @@ The mesh is then shaped like this:
   slopes spread the rise across the tile, easing to a flat tangent at both
   ends. A blocked lip carrying part of a slope uses the same material
   blending as the face. Relief fades on slopes that turn away from the camera.
+- a floor that drops to the north has no face in the artwork, only its lip. The mesh stands a
+  narrow slope behind it, in the last third of the lower tile (`terrain_lips.hpp`). The lip hides
+  it from the game's view; without it the edge would cut notches into the faces beside it.
 - on land and at submerged banks the mesh follows the shelf outline. Only
   on level ground does the face footprint determine the turn. At each turn,
   three quadrants meet one. The shared corner moves toward the lone quadrant

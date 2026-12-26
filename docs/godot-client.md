@@ -128,7 +128,9 @@ On a bike (`PlayerInfo::on_bike`) the 3D player rides the bike model
 (`godot/assets/overworld/bike.glb`, `tools/blender/overworld/bike.py`): `CharacterModel`
 puts it under the character, sits the character on it in the last frame of the pack's
 `SitDown` clip with its hips on the bike's `saddle` mark, and turns the wheels as far as the
-player moved. Getting on or off rebuilds the player's model, like a change of sprite.
+player moved. The cranks turn with them, 0.4 times for each turn of the wheels, and `BikeRider`
+bends the legs and arms so that the feet follow the pedals and the hands hold the handlebar. Getting on or off rebuilds the player's
+model, like a change of sprite.
 
 ![The player on the bike](godot-bike.png)
 
@@ -171,7 +173,10 @@ While the game shows a message, `DialogueBox` draws it over the stage (2D and 3D
 of leaving it to the small GBA screen: `TextInfo::box()`, the page the game is printing,
 so the text types out at the game's own speed, pages turn when the game turns them and
 scrolled lines move up. It uses Nunito (a rounded sans, `assets/fonts/`, weight 650) at a
-size that follows the window, with the GBA's light drop shadow. When there's more text, the
+size that follows the window (`window_layout.hpp`), with the GBA's light drop shadow. On a
+phone the size gives way so that the save window still ends above the dialogue box, whichever
+frame the player chose. The box
+keeps its size whatever it says; a rare line too wide for it is drawn smaller. When there's more text, the
 game's down arrow bobs just after the last character on the page, where the game's text
 printer stopped, while it waits for A: red with a dark outline, in the
 shape and colours of `graphics/fonts/down_arrow.png`. The last page waits without it, as on
@@ -187,8 +192,9 @@ frame, as on the GBA (see below). Other list menus get one too (see "Other menus
 A call on the PokéNav (Match Call: a trainer phoning in while the player walks) is text of
 kind `TextKind::Call` in the snapshot. `DialogueBox` draws it like a message, page by page as the game
 prints it, but in the call window's style (`calls` in the style file, `match_call` in Emerald:
-the PokéNav window's green frame), with the PokéNav's icon turning at its left where the GBA
-spins it. A advances it, and the last A hangs up.
+the PokéNav window's green frame), with the PokéNav turning at its left as the GBA's icon
+does: a model (`tools/blender/overworld/pokenav.py`) in a small view of its own, drawn only
+during a call. A advances it, and the last A hangs up.
 
 ### Window styles
 
@@ -203,7 +209,7 @@ decomp's `graphics/text_window/`:
   bands from the outside in with their colour and width in GBA pixels on the side and
   top edges, the page colour, and the text and shadow colours and the down arrow's fill and outline.
 - `dialogue`, `menus` and `calls`: which style each kind of window uses, a style name or
-  `"frame"` for the player's choice (a style with `icon` colours draws the phone's icon). In Emerald the dialogue box is always the message box frame
+  `"frame"` for the player's choice (a style with an `icon`, a model under `assets/`, draws the phone). In Emerald the dialogue box is always the message box frame
   (`DrawDialogueFrame`) and the choice styles menus and yes/no boxes (`DrawStdWindowFrame`);
   a game whose choice styles its dialogue box says `"dialogue": "frame"`.
 
@@ -462,7 +468,9 @@ light. Games without a height table default to daylight outside modelled rooms.
   sand against anything, the pale paths against grass), the two meet in a crisp, slightly
   ragged line with a darker or lighter rim, in the shape the artwork gives it
   ([ground outlines](height-solver.md#ground-outlines)). `ground_edges.cpp` works out that shape
-  as a texture and `ground_edge` in `ground.gdshaderinc` draws it. Other ground classes blend
+  as a texture and `ground_edge` in `ground.gdshaderinc` draws it. A ground with an edge against
+  anything (sand) ends in such a line at a wall's foot too: `TerrainMesh::crisp` carries its share
+  of the colour there and `terrain.gdshader` draws the line. Other ground classes blend
   into each other.
 - A ground class with `litter` in its look (Fortree's ground) has fallen leaves on it:
   `fallen_leaves` in `ground.gdshaderinc` strews them over three turned grids, fewer where the
@@ -491,7 +499,12 @@ water tiles beside it, and the staircase of tile corners becomes a curving
 coast. Outer corners are rounded by eroding the land tiles away from the water
 before spreading them, inner corners (water with land on two neighbouring
 sides) get a fillet, and a channel one tile wide between two beaches keeps most
-of its width. That distance is signed, negative on the land the water tiles
+of its width. The coast of water in a cut bank (`ShoreCell::banked`: ponds, and the sea
+where the game draws a brown edge along level land, by `water_ledges` and
+`bank_lips` in the tile table) stays on the tiles' edge, because the bank is
+drawn over the water from there; only its inner corners get a small fillet. The
+bank carries on past rocks and buildings at the shore, whose tiles hide it.
+That distance is signed, negative on the land the water tiles
 draw. Steep banks (cliffs, rock rising from the water) and other ground the
 game draws as water but doesn't surf (ground classes in the water family, such
 as puddles) keep their bank at the tile edge. Shallow water is one surface with
@@ -511,9 +524,13 @@ A second texture holds pond, ocean and total water coverage per metatile.
 The shader divides the filtered style channels by water coverage to keep
 land from diluting a style along the shore. Pond tiles have slow, sparse
 ripples and a continuous bank of exposed brown soil. The soil darkens
-at the waterline and casts a narrow blue shadow onto the pond. Ocean tiles
+at the waterline. The game also paints the banks' and walls' shadows on the water; ours doesn't,
+shadows are left to the light. Ocean tiles
 have travelling swells and breaking foam. Other surfable behaviours retain
-the base water treatment. The [tile table](game-data.md#tile-table) selects
+the base water treatment. Along some walls the game's water tiles draw a low rock ledge
+(`water_ledges` in the tile table); a third texture marks them and `wall_ledge`
+draws it over the first half tile, except where the wall is to the south. Beside level land
+the sea gets the ponds' brown bank instead (`cut_bank`, marked by a fourth texture). The [tile table](game-data.md#tile-table) selects
 styles on each tile, including on routes with both kinds of water.
 
 `assets/terrain/water.gdshader` samples that distance in map coordinates for
