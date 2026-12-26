@@ -112,7 +112,7 @@ void WorldPeople::update_person(Person& p, const GameSession& session, const Pre
     p.shadow->set_position(Vector3(0, 0.025f - hop, 0));
     float size = (p.mount == BikeModel ? 1.3f : 1.f) - 0.5f * hop;
     p.shadow->set_scale(Vector3(size, 1, size));
-    p.label->set_visible(session.debug_overlays && !t.is_player);
+    p.label->set_visible(session.debug.npc_ids && !t.is_player);
     if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
     if (t.is_player) update_fly_bird(session, p, p.root->get_position(), delta, parent);
     // on the water (surfing), the reflection stays under them; eased as they jump on or off

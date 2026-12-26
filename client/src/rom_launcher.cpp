@@ -94,6 +94,12 @@ bool write_file(const char* path, const PackedByteArray& bytes) {
 
 }  // namespace
 
+void RomLauncher::sync_storage() {
+    if (!OS::get_singleton()->has_feature("web")) return;
+    Ref<FileAccess> f = FileAccess::open(SyncFile, FileAccess::WRITE);
+    if (f.is_valid()) f->close();
+}
+
 std::string RomLauncher::rom_path() { return global(RomFile); }
 std::string RomLauncher::save_path() { return global(SaveFile); }
 
@@ -348,8 +354,7 @@ void RomLauncher::_process(double delta) {
     auto t = std::filesystem::last_write_time(save_path(), ec);
     if (ec || t == save_time_) return;
     save_time_ = t;
-    Ref<FileAccess> f = FileAccess::open(SyncFile, FileAccess::WRITE);
-    if (f.is_valid()) f->close();
+    sync_storage();
     UtilityFunctions::print("save written; browser storage synced");
 }
 

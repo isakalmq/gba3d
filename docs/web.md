@@ -108,7 +108,9 @@ preset's `html/head_include`). The launcher also shows each step of loading a RO
   which looks the same at the game's camera distance. Lossy WebP shrank them further but
   showed blocks on plain walls. Loading assets per zone (resource packs fetched as the player
   nears them) is possible but not worth it at this size.
-- No savestates: F5/F9 write next to the ROM in `user://`, which is not flushed to IndexedDB.
+- Savestates: the debug panel's Save state and Load state buttons (and F5/F9) write next to the
+  ROM in `user://`, and the client then flushes it to IndexedDB (`RomLauncher::sync_storage`),
+  so a state outlives a reload. The page may still take F5 as a reload: use the panel.
 - Sound plays through Godot's mixer in Stream mode (Web Audio samples can't be fed by a
   generator); with no audio thread it mixes between frames, so its buffer is 0.25 s rather
   than the desktop's 0.1 s. A browser starts it only after the first click, touch or key press.

@@ -93,7 +93,7 @@ void MapView2D::_draw() {
         draw_circle(c, r, color);
         auto [dx, dy] = dir_vec(t.facing);
         draw_line(c, c + Vector2(dx, dy) * r, Color(0, 0, 0), std::max(2.f, tile_ * 0.12f));
-        if (session->debug_overlays && !t.is_player && tile_ >= 12)
+        if (session->debug.npc_ids && !t.is_player && tile_ >= 12)
             draw_string(fallback, c + Vector2(-4, -r - 2), String::num_int64(t.local_id), HORIZONTAL_ALIGNMENT_LEFT, -1,
                         12);
     }
