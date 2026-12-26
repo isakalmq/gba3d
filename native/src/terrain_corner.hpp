@@ -17,6 +17,18 @@ inline bool wall_ends_at(const TerrainInput& in, int cx, int cy) {
     return wall_ends_at_lip(in, cx - 1, cy) || wall_ends_at_lip(in, cx, cy);
 }
 
+/// Whether level land meets water in a cut bank at a grid intersection. The bank is drawn over the water from
+/// the tiles' edges, so the land and the rock behind it stand there: they neither sink nor draw back.
+template <class Tiles>
+bool at_cut_bank(const Tiles& tiles, float level) {
+    bool land = false, cut = false;
+    for (const TerrainTile* t : tiles) {
+        land |= t->surface == TerrainTile::Surface::Floor && t->height == level;
+        cut |= t->cut_bank && t->height == level;
+    }
+    return land && cut;
+}
+
 inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submerged) {
     using Surface = TerrainTile::Surface;
     // Row-major, so flipping bit 0 crosses the column and bit 1 the row.
@@ -65,7 +77,7 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submer
             if (t->is_water() || t->sea_rock()) water |= (t->is_water() ? t->height : t->foot) >= *wet_base;
             else if (t->surface != Surface::None) drop |= t->ground_level() < *wet_base;
         }
-        submerged = !dry_coast && water && !drop;
+        submerged = !dry_coast && water && !drop && !at_cut_bank(tiles, *wet_base);
         return *wet_base;
     }
 

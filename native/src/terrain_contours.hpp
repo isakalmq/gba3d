@@ -8,6 +8,7 @@
 #include <vector>
 
 #include "terrain.hpp"
+#include "terrain_corner.hpp"
 #include "terrain_far_corner.hpp"
 #include "terrain_lips.hpp"
 
@@ -61,6 +62,7 @@ private:
             high = std::max(high, level(*t));
         }
         if (!mapped || (offshore && !wet_bank)) return {};
+        if (wet_bank && at_cut_bank(cells, low)) return {};
         auto turn = [&](auto inside) {
             int count = 0, sum = 0;
             for (int i = 0; i < 4; i++)

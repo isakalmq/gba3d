@@ -73,6 +73,7 @@ struct TerrainTile {
     /// rock that the game draws apart from it (MapHeights::rocks): the two don't blend.
     uint8_t rock_edges = 0;
     uint8_t sheer = 0;          // sides (RockEdgeN...) where water ends at the edge, as bent (ShoreSurface::Cliff)
+    bool cut_bank = false;      // water whose level land ends in a cut bank, on the tile's edge (ShoreCell::banked)
     bool stone_ground = false;  // exposed rock continues across level ground
     bool pinned = false;        // a structure or an opening must meet the tile's exact outline
     SurfaceRole role = SurfaceRole::Ground;

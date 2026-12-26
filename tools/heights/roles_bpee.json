@@ -1212,6 +1212,8 @@
    "0x2A4": "face_s",
    "0x2A5": "face_s",
    "0x2AE": "face_s",
+   "0x2BB": "face_w",
+   "0x2C3": "face_w",
    "0x2D9": "face_s",
    "0x2DA": "face_s"
   },

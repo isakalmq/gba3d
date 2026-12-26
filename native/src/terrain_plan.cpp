@@ -297,6 +297,7 @@ private:
         auto& cell = plan_.shore[index(x, y)];
         cell.shallow = shallow(f);
         cell.banked = banked_[index(x, y)] != 0;
+        tile(x, y).cut_bank = cell.banked && t.is_water();
         if (t.surface == Surface::Bank) cell.surface = t.waterline() ? ShoreSurface::Outcrop : rock_bank(t.sand);
         else if (t.sea_rock()) cell.surface = ShoreSurface::Outcrop;
         // A bridge over water the game has there keeps that water's look.

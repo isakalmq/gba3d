@@ -71,7 +71,10 @@ is rows at 0 and 2, with the top at 4.
 
 ### The role table
 
-`tools/heights/roles_bpee.json`, written by hand. Lookup, most specific first:
+`tools/heights/roles_bpee.json`, written by hand. A secondary tileset can have its own copy of a
+cliff metatile, for example in a bridge's shadow (Fortree's 0x2BB and 0x2C3 are General's 0x17A).
+Give the copy the same role, or the cliff stops there. The same goes for water drawn with a bank
+(`water_ledges` in the tile table). Lookup, most specific first:
 
 1. `maps.<MAP>.tiles["x,y"]`: one tile on one map.
 2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
@@ -427,6 +430,8 @@ The mesh is then shaped like this:
   falls away on another side, where it would run out. Water is drawn in whole tiles, so ground
   can't bend the edge of water that lies above it. On a level beach the water draws the coast
   itself, and rock draws back only over the sand in its artwork.
+- land that ends in a cut bank stands at the tile's edge (`at_cut_bank`), and so does the rock behind
+  it: the bank is drawn over the water from there, so neither sinks nor draws back.
 - the coast at a cliff is the edge of the mesh there, as bent (`TerrainTile::sheer`), so the foam
   and the depth follow it.
 - a wall that falls away to a side can end at a lip (`wall_ends_at_lip`). As in the artwork, the lip

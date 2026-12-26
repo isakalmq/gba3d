@@ -10,6 +10,7 @@
 
 #include "support.hpp"
 #include "terrain.hpp"
+#include "terrain_corner.hpp"
 #include "terrain_edges.hpp"
 
 using namespace emerald;
@@ -1471,6 +1472,31 @@ TEST_SUITE("data") {
             CAPTURE(across);
             CHECK(test::mesh_gaps(in, build_terrain(in)).empty());
         }
+    }
+
+    TEST_CASE("land and the rock behind it stand at the edge of a cut bank") {
+        // rock over a lawn and the water beside it: its foot sinks into the water, but not at a cut bank
+        auto in = input({"##", ".~"}, {"11", "00"});
+        for (int k : {0, 1}) {
+            in.tiles[k].role = SurfaceRole::Face;
+            bank(in.tiles[k], 0, Foot::Water);
+        }
+        bool submerged = false;
+        CHECK(terrain_corner(in, 1, 1, submerged) == 0);
+        CHECK(submerged);
+        in.tiles[3].cut_bank = true;
+        CHECK(terrain_corner(in, 1, 1, submerged) == 0);
+        CHECK_FALSE(submerged);
+
+        // the water's corner in level rock is rounded off, but not at a cut bank
+        in = input({"##", ".~"}, {"00", "00"});
+        for (int k : {0, 1}) {
+            in.tiles[k].role = SurfaceRole::Face;
+            bank(in.tiles[k], 0, Foot::Water);
+        }
+        CHECK(heights_at(build_terrain(in), 1, 1).empty());
+        in.tiles[3].cut_bank = true;
+        CHECK_FALSE(heights_at(build_terrain(in), 1, 1).empty());
     }
 
     TEST_CASE("a cliff's relief carries on from a coastal tile to the dry one below it") {

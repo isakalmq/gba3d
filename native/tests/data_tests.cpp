@@ -248,6 +248,10 @@ TEST_SUITE("data") {
         CHECK_FALSE(t.water_ledge(0x189, "gTileset_Building", "gTileset_Lilycove"));
         CHECK(t.water_ledge(0x28b, "gTileset_General", "gTileset_Fortree"));
         CHECK_FALSE(t.water_ledge(0x28b, "gTileset_General", "gTileset_Lilycove"));
+        // Route 119's river has its bank right up to the waterfall (0x02c, 0x03c at (17, 29) and (19, 29)),
+        // and past the bridge south of it (0x266, 0x267); the water between the banks (0x034) has none
+        for (int id : {0x02c, 0x03c, 0x266, 0x267}) CHECK(t.water_ledge(id, "gTileset_General", "gTileset_Fortree"));
+        CHECK_FALSE(t.water_ledge(0x034, "gTileset_General", "gTileset_Fortree"));
         // the lawn east of Slateport's harbor has a brown lip to the north (0x002), plain grass none
         CHECK(t.bank_lip(0x002, "gTileset_General", "gTileset_Slateport"));
         CHECK_FALSE(t.bank_lip(0x001, "gTileset_General", "gTileset_Slateport"));

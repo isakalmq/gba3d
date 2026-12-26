@@ -405,6 +405,12 @@ TEST_SUITE("data") {
         CHECK(h.ground_classes[city->ground_class(34, 12)].name == "grass");
     }
 
+    TEST_CASE("Route 119's river bank runs on in the shadow of the bridge") {
+        // data/layouts/Route119/map.bin: the east bank's cliff (0x17a) from (24, 88) on, and its shaded
+        // copies on both sides of the bridge on rows 84 and 85 (0x2bb at y 83, 0x2c3 at y 86 and 87)
+        for (int y : {83, 86, 87, 88, 89}) CHECK(shipped().surface_at("ROUTE119", 24, y) == SurfaceRole::Face);
+    }
+
     TEST_CASE("Lavaridge's hot spring is level with the town, a cliff below the duckboards") {
         const Heights& h = shipped();
         // the water (0x2a3), the lawn behind the Pokemon Center (0x24a), the hot sand (0x2a8), the paths
