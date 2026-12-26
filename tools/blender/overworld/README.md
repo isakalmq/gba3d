@@ -437,7 +437,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | cobble_wall | 1,117–1,625 per piece | 1 | a palette of plain colours |
 | low_flowers | 768 per tile | 1 | a palette of plain colours |
 | waterfall | 48–128 per tile | 1 | none (`waterfall.gdshader`, `foam.gdshader`) |
-| weather_institute | 12,068 | 4 | a palette of plain colours |
+| weather_institute | 13,860 | 4 | a palette of plain colours |
 | secret_tree | 2,112 | 1 | a palette of plain colours |
 | secret_shrub | 6,620 across two meshes | 1 | a palette of plain colours |
 | acro_rail | 224 across two meshes | 1 | a palette of plain colours |

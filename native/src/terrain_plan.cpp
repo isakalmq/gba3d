@@ -260,7 +260,7 @@ private:
         };
         each([&](int x, int y) {
             const auto &f = map_.at(x, y), &south = map_.at(x, y + 1);
-            banked_[index(x, y)] = f.water && (f.cut_bank || (south.bank_lip && !wet(south)));
+            banked_[index(x, y)] = wet(f) && (f.cut_bank || (south.bank_lip && !wet(south)));
         });
         auto open = [&](int x, int y) {
             if (!water(x, y) || banked_[index(x, y)]) return false;

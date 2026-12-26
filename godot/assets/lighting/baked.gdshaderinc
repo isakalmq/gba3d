@@ -20,10 +20,12 @@ uniform float light_range = 1.0;
 varying vec2 light_uv;
 varying vec3 seen;
 varying vec3 pane_at;
+varying flat vec3 pane_model; // the origin of the model it is part of
 
 void vertex() {
 	light_uv = light_place.xy + UV2 * light_place.zw;
 	pane_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+	pane_model = MODEL_MATRIX[3].xyz;
 }
 
 vec3 to_linear(vec3 c) {
@@ -57,7 +59,8 @@ void fragment() {
 
 	if (glass) {
 		mat3 to_world = mat3(INV_VIEW_MATRIX);
-		float sky = glass_reflection(pane_at, normalize(to_world * NORMAL), normalize(to_world * VIEW));
+		float sky = glass_reflection(
+			pane_at, pane_model, normalize(to_world * NORMAL), normalize(to_world * VIEW));
 		// a dark corner of the room doesn't darken what the pane mirrors as much as its paint
 		colour = mix(colour, to_linear(SKY) * mix(vec3(0.5), light, 0.6), GLASS_MIRRORS * sky);
 	}

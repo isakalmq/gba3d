@@ -324,6 +324,13 @@ TEST_SUITE("data") {
         auto p = classify_terrain(m);
         CHECK(p.shore[0].banked);
         for (int x : {1, 2, 3}) CHECK_FALSE(p.shore[x].banked);
+
+        // water nobody surfs can draw the bank itself, as Route 119's does above its waterfall
+        facts(m, 1, 0).object = ObjectGround::Water;
+        facts(m, 1, 0).water = false;
+        CHECK_FALSE(classify_terrain(m).shore[1].banked);
+        facts(m, 1, 0).cut_bank = true;
+        CHECK(classify_terrain(m).shore[1].banked);
     }
 
 }  // TEST_SUITE

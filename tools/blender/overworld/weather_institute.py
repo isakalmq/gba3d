@@ -48,6 +48,7 @@ FRONT, BACK = -1.1, 2.75  # the hall's faces, between the pillars
 WINDOWS = -0.72  # the wall with the windows, behind the balconies
 SLANT_X, TOWER_X, SLANT_Y = 2.49, 3.52, 0.45  # where the slanting walls start and end, and how far they lead back
 TOWER_Y, TOWER = (FRONT + BACK) / 2, 1.44  # the towers' middles, north to south, and their radius
+ROUND = 48  # what a tower's circle is made of: enough that its glass reads as one bent pane
 PILLARS, PILLAR = (-2.26, -0.76, 0.76, 2.26), 0.225  # their middles and half their width
 BAYS = ((-2.035, -0.985), (-0.535, 0.535), (0.985, 2.035))
 BELTS = ((0.0, 0.3), (1.72, 1.98))  # at the foot and between the storeys
@@ -204,7 +205,7 @@ def tower(p, s):
 
     def ring(colour, r, z0, z1, lip=0.0):
         edge = [(r, z1 - lip), (r - lip, z1)] if lip else [(r, z1)]
-        p.lathe(colour, [(0, z0), (r, z0), *edge, (0, z1)], at, 32)
+        p.lathe(colour, [(0, z0), (r, z0), *edge, (0, z1)], at, ROUND)
 
     storeys = ((BELTS[0][1], BELTS[1][0]), (BELTS[1][1], 3.1))
     ring("glass", TOWER - 0.07, 0.1, 3.2)
@@ -222,7 +223,7 @@ def tower(p, s):
     dome = [
         (TOWER * math.cos(t), HIGH + 0.02 + 0.26 * math.sin(t)) for t in (math.radians(a) for a in range(0, 90, 15))
     ]
-    p.lathe("dome", [(0, HIGH), *dome, (0, HIGH + 0.28)], at, 32)
+    p.lathe("dome", [(0, HIGH), *dome, (0, HIGH + 0.28)], at, ROUND)
     radome(p, (at[0], at[1] + 0.05, HIGH + 0.92), 0.84)
     for x, y, r in ((0.82, -0.72, 0.37), (0.0, -1.0, 0.28)):
         p.add(kit.sphere("ball", r, (at[0] + s * x, at[1] + y, HIGH + 0.12 + r * 0.72), p.mat("ball"), 16, 10), 40)
