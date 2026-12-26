@@ -35,6 +35,8 @@ import bpy
 import numpy as np
 from mathutils import Matrix, Vector
 
+import finish
+
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.abspath(os.path.join(HERE, "..", "..", ".."))
 TEXTURES = os.path.join(HERE, "textures")
@@ -269,12 +271,21 @@ def material(
     return m
 
 
+# colours of a Palette that are made of something
+wood, painted_metal, metal = finish.wood, finish.painted_metal, finish.metal
+
+
+def glass(colour):
+    """The shared glass (finish.py) in this colour."""
+    return material(finish.material_name("glass"), base=colour, rough=finish.ROUGHNESS["glass"])
+
+
 class Palette:
     """Many plain colours in one material: a small image with a cell per colour, each part's
     UVs pointing at its colour's cell. A prop made of many plain-coloured parts (books,
     boxes, a machine) then costs one draw surface instead of one per colour. All the
     colours share the roughness and metalness; give a part that needs its own (glass, a
-    lamp) its own material.
+    lamp) its own material, or a shared finish: kit.wood("#d9b76c") as a colour (finish.py).
 
         pal = kit.Palette("books", {"blue": "#6363c6", "red": "#c64a42"}, rough=0.5)
         pal.paint(kit.box(...), "blue")      # or kit.box(..., mat=pal["blue"])
@@ -298,14 +309,22 @@ class Palette:
         bpy.data.images.remove(img)
         self.material = material(name, tex=path, rough=rough, metal=metal, double_sided=double_sided)
         self._tagged = {}
+        # the colours of a shared finish (finish.py) go in that finish's own material
+        self.finish, self._finishes = None, {}
+        for made_of, group in finish.by_finish(colours).items():
+            pal = Palette(f"{name}_{made_of}", group, rough=finish.ROUGHNESS[made_of])
+            pal.finish, pal.material.name = made_of, finish.material_name(made_of)
+            self._finishes.update(dict.fromkeys(group, pal))
 
     def __getitem__(self, key):
         """A stand-in to pass as `mat` to the mesh helpers: the part gets the palette's
         material, and its UVs are pointed at `key`'s cell by paint() or join()."""
-        return _PaletteSlot(self, key)
+        return _PaletteSlot(self._finishes.get(key, self), key)
 
     def paint(self, ob, key):
         """Give `ob` the palette's material, all its UVs on `key`'s cell. Returns ob."""
+        if key in self._finishes:
+            return self._finishes[key].paint(ob, key)
         me = ob.data
         me.materials.clear()
         me.materials.append(self.material)
@@ -315,6 +334,8 @@ class Palette:
         u = (self.keys.index(key) + 0.5) / len(self.keys)
         for lp in uv.data:
             lp.uv = (u, 0.5)
+        if self.finish == "wood":
+            finish.lay_grain(me)
         return ob
 
 

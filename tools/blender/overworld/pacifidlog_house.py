@@ -37,11 +37,11 @@ import kit  # noqa: E402
 
 COLOURS = {
     "straw": "#ecc46a",
-    "timber": "#d09a45",
-    "brown": "#875433",
-    "slat": "#c9972f",
+    "timber": kit.wood("#d09a45"),
+    "brown": kit.wood("#875433"),
+    "slat": kit.wood("#c9972f"),
     "groove": "#4a3a30",
-    "board": "#b27a3c",
+    "board": kit.wood("#b27a3c"),
     "rope": "#efcf80",
     "stem": "#bbc67f",
     "stem_pale": "#cad38f",

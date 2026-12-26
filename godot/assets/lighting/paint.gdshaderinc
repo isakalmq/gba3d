@@ -11,9 +11,14 @@ uniform float rim_strength = 0.0;
 uniform vec2 height_range = vec2(0.0);
 varying float elevation;
 
+#ifdef FINISH
+#include "res://assets/lighting/finishes.gdshaderinc"
+varying vec3 world_at;
+#endif
+
 #ifdef PERSON
 #include "res://assets/lighting/reflection.gdshaderinc"
-// How much higher a person stands in the reflection's pass (WorldView3D's ReflectionLift).
+// How much higher a person stands in the reflection's pass (WorldPeople's ReflectionLift).
 uniform float reflection_lift = 0.0;
 #endif
 
@@ -36,6 +41,9 @@ vec2 sway(float at) {
 
 void vertex() {
 	elevation = (VERTEX.y - height_range.x) * height_range.y;
+#ifdef FINISH
+	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
 #ifdef PERSON
 	if (reflection_lift != 0.0 && reflection_pass(CAMERA_VISIBLE_LAYERS)) {
 		VERTEX += inverse(mat3(MODEL_MATRIX)) * vec3(0.0, reflection_lift, 0.0);
@@ -52,7 +60,13 @@ void vertex() {
 }
 
 void fragment() {
+#ifdef FINISH
+	// a cell of the palette is one colour from top to bottom, and wood's V is its grain
+	ALBEDO = pigment * texture(paint_map, vec2(UV.x, 0.5)).rgb;
+	ALBEDO = finish(ALBEDO, UV, world_at, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+#else
 	ALBEDO = pigment * texture(paint_map, UV).rgb;
+#endif
 	if (height_range.y > 0.0) {
 		float sky = smoothstep(0.05, 0.95, elevation);
 		ALBEDO *= mix(vec3(0.88, 0.89, 0.945), vec3(1.055, 1.045, 1.02), sky);

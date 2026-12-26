@@ -9,7 +9,7 @@ uniform float reach;
 uniform float inland;      // how far below zero the coast distance goes, in tiles
 uniform float samples_per_tile;
 uniform float grid_offset;
-// The people mirrored in the water at reflection_height (WorldView3D::update_reflection), seen
+// The people mirrored in the water at reflection_height (WorldReflection::update), seen
 // left to right reversed; transparent where no one is. reflecting is 0 while no reflecting
 // water is in view.
 uniform sampler2D reflection : source_color, filter_linear, repeat_disable;

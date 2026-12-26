@@ -103,8 +103,8 @@ R_GLOBE = 3.7 * PX  # 7 px: the panes' top, corner to corner
 R_FOOT = 2.3 * PX  # the panes' foot (row 10, 5 px with the tray's rim)
 R_BRIM = 5.2 * PX  # 11 px
 
-IRON = kit.material("lamp_iron", "#4e5878", rough=0.32)  # the sprite's navy, lit
-GLASS = kit.material("lamp_glass", "#dde6f2", rough=0.2)  # its white, a little bluer
+IRON = kit.Palette("lamppost", {"iron": kit.painted_metal("#4e5878")})["iron"]  # the sprite's navy, lit
+GLASS = kit.glass("#dde6f2")  # its white, a little bluer
 
 
 # -- profiles ---------------------------------------------------------------------------------

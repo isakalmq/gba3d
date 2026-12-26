@@ -123,7 +123,7 @@ def build(name, out, blend):
     width, door_x, windows = HOUSES[name]
     p = kit.Parts(
         kit.Palette("lilycove_house", COLOURS, rough=0.7),
-        glass=kit.material("glass", base="#83c5d5", rough=0.25),
+        glass=kit.glass("#83c5d5"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     roof = Gable(RIDGE, EAVE, REACH, PITCH)

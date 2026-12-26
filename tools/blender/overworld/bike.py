@@ -50,11 +50,13 @@ FORK_X = 0.04  # half the gap between the fork's (and stays') legs
 BAR_Z = 0.52  # the handlebar's height
 BAR_W = 0.17  # half its width
 
-red = kit.material("bike_red", "#c54141", rough=0.35)
-red_dark = kit.material("bike_red_dark", "#7b4141", rough=0.4)
+palette = kit.Palette(
+    "bike",
+    {"red": kit.painted_metal("#c54141"), "red_dark": kit.painted_metal("#7b4141"), "rim": kit.metal("#dee6ee")},
+)
+red, red_dark, rim = (palette[colour] for colour in ("red", "red_dark", "rim"))
 black = kit.material("bike_black", "#102039", rough=0.7)
 navy = kit.material("bike_navy", "#293962", rough=0.5)
-rim = kit.material("bike_rim", "#dee6ee", rough=0.25, metal=0.6)
 
 
 def p(y, z, x=0.0):

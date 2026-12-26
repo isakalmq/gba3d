@@ -88,7 +88,7 @@ PALETTE = {
     "frosted": ("#d6dead", 0.7),  # wainscot battens, lock plate
     "ridge": ("#8a8f6c", 0.8),  # the ridge: the tiles' olive, darker
 }
-MAT = {k: kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
+MAT = {k: kit.glass(c) if k.startswith("glass") else kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
 
 
 def cement_texture(path, n=256, seed=11):
