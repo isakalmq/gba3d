@@ -11,6 +11,7 @@
 #include "game_window.hpp"
 #include "gba_screen.hpp"
 #include "debug_panel.hpp"
+#include "state_list.hpp"
 #include "hud.hpp"
 #include "list_menu.hpp"
 #include "main.hpp"
@@ -34,6 +35,7 @@ void initialize(ModuleInitializationLevel level) {
     GDREGISTER_RUNTIME_CLASS(gba3d::MapView2D);
     GDREGISTER_RUNTIME_CLASS(gba3d::GbaScreen);
     GDREGISTER_RUNTIME_CLASS(gba3d::Hud);
+    GDREGISTER_RUNTIME_CLASS(gba3d::StateList);
     GDREGISTER_RUNTIME_CLASS(gba3d::DebugPanel);
     GDREGISTER_RUNTIME_CLASS(gba3d::DebugStats);
     GDREGISTER_RUNTIME_CLASS(gba3d::TileInspector);

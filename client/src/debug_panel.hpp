@@ -20,8 +20,10 @@
 #include <godot_cpp/classes/check_button.hpp>
 #include <godot_cpp/classes/label.hpp>
 #include <godot_cpp/classes/panel_container.hpp>
+#include <godot_cpp/classes/v_box_container.hpp>
 
 #include "objects.hpp"
+#include "state_list.hpp"
 
 namespace gba3d {
 
@@ -40,6 +42,8 @@ public:
 
     void open(bool open);
     bool is_open() const { return is_visible(); }
+    /// Show the savestate page (the Savestates button).
+    void open_states() { show_states(true); }
 
     void _ready() override;
     void _process(double delta) override;
@@ -52,6 +56,7 @@ private:
     void close() { open(false); }
     void save_state();
     void load_state();
+    void show_states(bool show);
     void reset_camera();
     void sync();
     void save_options() const;
@@ -62,6 +67,11 @@ private:
                        *orbit_ = nullptr, *fast_ = nullptr;
     godot::Button *load_ = nullptr, *reset_camera_ = nullptr;
     godot::Label* message_ = nullptr;
+    godot::VBoxContainer* options_ = nullptr;
+
+public:
+    /// The savestate page, shown in place of the options by the Savestates button.
+    StateList* states = nullptr;
 };
 
 /// What is known about the tile the inspector shows (GameSession::debug.picked): the bridge's

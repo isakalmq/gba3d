@@ -757,7 +757,7 @@ Arguments after `--`:
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
 | `--generated-characters` | use the generated model (`assets/characters/generated/`) for every sprite that has one, instead of its look (see `docs/character-generator.md`) |
-| `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d`, `view2d`, `debug-panel` (opens or closes it) and `pick:X,Y` (shows tile X,Y in the inspector) (scripting, tests) |
+| `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d`, `view2d`, `debug-panel` (opens or closes it) `pick:X,Y` (shows tile X,Y in the inspector), `state-save:NAME`, `state-load:NAME` and `states` (the debug panel's savestate list) (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |
 | `--render-maps OUT [--maps A,B] [--views game,se,sw,ne,nw] [--scale 24]` | render maps offline for the map viewer instead of playing (`client/src/map_renderer.hpp`; `make maps 3D=1` runs it) |
@@ -861,6 +861,17 @@ makes of them, so a tap on A never picks a tile and a thumb on the D-pad never t
 
 and saves or loads the quick savestate (`--state`, or next to the ROM), the same as F5/F9. In a
 browser the state is flushed to the page's storage, so it outlives a reload.
+
+**All states** opens the savestate list (`StateList`, `client/src/state_list.hpp`, over
+`StateLibrary`, `client/src/state_library.hpp`) in the panel's place. **Save** keeps the game
+under the typed name, or the map's ("Littleroot Town", "Littleroot Town 2"...), in a `states`
+folder beside the quick state, with a picture of the GBA screen beside it; a typed name that is
+already there is replaced. Each row has **Load**, and **Delete**, which asks "Sure?" on the first
+tap (no dialog: one would stop the game in a browser). Below them come the real-ROM tests'
+checkpoints (`rom_states`, cached in `build/rom-states` beside the ROM), when they were made from
+the same ROM; they load like the others and are never changed here. Names keep letters, digits,
+spaces, `-` and `_`. While the name field has the keyboard, the keys don't reach the game.
+The script commands `state-save:NAME` and `state-load:NAME` do the same (`states` shows the list).
 
 The choices live in `GameSession::debug` (`DebugOptions`), which the views and the HUD read;
 nothing in the game changes. They are kept in `user://debug.cfg` for the next start. `--debug`

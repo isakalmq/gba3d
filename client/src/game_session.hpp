@@ -21,6 +21,7 @@
 #include "game.hpp"
 #include "host.hpp"
 #include "presentation.hpp"
+#include "state_library.hpp"
 #include "window_style.hpp"
 
 struct gh;
@@ -84,6 +85,13 @@ public:
     std::string save_quick_state();
     std::string load_quick_state();
     bool has_quick_state() const;
+    /// The named states and the tests' checkpoints (the debug panel's list); null before open().
+    const StateLibrary* states() const { return states_.get(); }
+    /// Save the state under a name in the library, with a picture of the GBA screen, or load or
+    /// delete one. They say how it went, like the quick ones.
+    std::string save_named_state(const std::string& name);
+    std::string load_saved_state(const SavedState& state);
+    std::string delete_saved_state(const SavedState& state);
     /// How many frames the game has stepped since it opened (several per tick when fast).
     uint64_t steps() const { return steps_; }
     /// The player's buttons (keyboard, gamepads, touch, script), passed to the game as raw input.
@@ -111,11 +119,15 @@ private:
     void fail(const std::string& what);
     /// Empty on success, else what went wrong.
     std::string load_state(const std::string& path);
+    /// Save the emulator's state to a file, or load one and start the views over from it.
+    std::string save_state_to(const std::string& path, const std::string& name);
+    std::string load_state_from(const std::string& path, const std::string& name);
 
     ::gh* gh_ = nullptr;
     const emerald::Game* game_ = nullptr;
     std::unique_ptr<emerald::Core> core_;
     std::unique_ptr<emerald::Host> host_;
+    std::unique_ptr<StateLibrary> states_;
     /// Tells the Presentation what floats on the map, when the grid is new.
     void place_floats();
     Presentation presentation_;
