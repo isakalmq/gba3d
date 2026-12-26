@@ -59,7 +59,7 @@ float glint(vec2 p, float t) {
 
 // A continuous cut through the turf. Shallow variations in the exposed
 // soil stay fixed while the water moves. Wet earth darkens at the waterline.
-vec3 cut_bank(vec3 surface, vec3 shade, float edge, float aa, float amount) {
+vec3 cut_bank(vec3 surface, float edge, float aa, float amount) {
 	float cut = vnoise(vec3(pos * 3.2, 1.7));
 	float grain = vnoise(vec3(pos * 8.5, 2.4));
 	float width = 0.175 + 0.07 * cut + 0.024 * (grain - 0.5);
@@ -68,15 +68,12 @@ vec3 cut_bank(vec3 surface, vec3 shade, float edge, float aa, float amount) {
 	vec3 soil = mix(vec3(0.475, 0.319, 0.242), vec3(0.269, 0.163, 0.146),
 	                smoothstep(0.08, 0.95, face + streak));
 	soil *= 0.82 + 0.18 * smoothstep(0.0, 0.20, face) + streak;
-	// Keep a band of cool shadow just beyond the foot of the bank.
-	float shadow = 1.0 - smoothstep(0.105, 0.225, edge - width);
-	vec3 shaded = mix(surface, shade, shadow * 0.88);
-	vec3 bank = mix(soil, shaded, smoothstep(width - aa, width + aa, edge));
+	vec3 bank = mix(soil, surface, smoothstep(width - aa, width + aa, edge));
 	return mix(surface, bank, amount);
 }
 
-// A low ledge of the wall's rock along its foot, with a broken pale rim, and the wall's shade on
-// the water beyond it: the game draws both in the water's tiles.
+// A low ledge of the wall's rock along its foot, with a broken pale rim: the game draws it in the
+// water's tiles. The dark water it draws beyond is the wall's shadow, which is left to the light.
 vec3 wall_ledge(vec3 surface, float edge, float aa, float amount) {
 	float cut = vnoise(vec3(pos * 2.6, 3.1));
 	float grain = vnoise(vec3(pos * 9.0, 5.2));
@@ -86,10 +83,7 @@ vec3 wall_ledge(vec3 surface, float edge, float aa, float amount) {
 	rock *= 0.78 + 0.44 * vnoise(vec3(pos * 5.0, 8.3));
 	float rim = smoothstep(0.56, 0.72, face + 0.3 * (grain - 0.5)) * (1.0 - smoothstep(0.86, 0.96, face));
 	rock = mix(rock, vec3(0.74, 0.50, 0.45), 0.8 * rim);
-	rock = mix(rock, vec3(0.12, 0.07, 0.10), smoothstep(0.90, 0.97, face));
-	float shade = 1.0 - smoothstep(0.17, 0.30, edge - width);
-	vec3 shaded = mix(surface, vec3(0.022, 0.075, 0.27), 0.72 * shade);
-	return mix(surface, mix(rock, shaded, smoothstep(width - aa, width + aa, edge)), amount);
+	return mix(surface, mix(rock, surface, smoothstep(width - aa, width + aa, edge)), amount);
 }
 
 void fragment() {
@@ -156,10 +150,10 @@ void fragment() {
 	}
 	// The cut bank follows the pond even where a sand path meets it.
 	if (pond * top > 0.0 && edge < 0.49) {
-		surface = cut_bank(surface, vec3(0.128, 0.247, 0.415), edge, aa, pond * top);
+		surface = cut_bank(surface, edge, aa, pond * top);
 	}
 	if (bank * top > 0.0 && edge < 0.49) {
-		surface = cut_bank(surface, vec3(0.04, 0.13, 0.36), edge, aa, bank * top);
+		surface = cut_bank(surface, edge, aa, bank * top);
 	}
 	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001)) * steep * top;
 	if (ledge > 0.0 && edge < 0.65) {

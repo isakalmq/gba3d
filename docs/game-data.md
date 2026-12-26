@@ -65,7 +65,7 @@ tools (`tools/mapviewer/rom.py`'s `GameData.tile_classes`).
 - `grass_tufts`: per tileset, the metatiles of plain grass that the views dress with a few
   tufts.
 - `water_ledges`: per tileset, the metatiles of water drawn with a low rock ledge along the
-  walls beside it and their shade beyond (`water.gdshader`'s `wall_ledge`). Beside level land the
+  walls beside it (`water.gdshader`'s `wall_ledge`). Beside level land the
   same tiles are the cut bank that land ends in (`cut_bank`).
 - `bank_lips`: per tileset, the metatiles of level land drawn with a cut bank's lip along their
   north edge. The water north of one has the open water's metatile, so the land has to say it.

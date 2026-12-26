@@ -49,7 +49,7 @@ public:
     /// Plain grass that the views dress with a few tufts: metatile `mt` of a map whose
     /// tilesets are named `primary` and `secondary` (tileset symbols).
     bool grass_tuft(int mt, const std::string& primary, const std::string& secondary) const;
-    /// Water drawn with a low rock ledge along the walls beside it, and their shade beyond. Beside
+    /// Water drawn with a low rock ledge along the walls beside it. Beside
     /// level land it is the cut bank that land ends in.
     bool water_ledge(int mt, const std::string& primary, const std::string& secondary) const;
     /// Level land drawn with the lip of a cut bank along its north edge.
