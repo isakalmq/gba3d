@@ -19,7 +19,8 @@ builds.
 | `already` | main | looks up whether the merged files already passed on their PR (below) |
 | `passed` | PRs | when every job but `renders` passed, notes the files that did, as the artifact `passed-<git tree>` |
 | `pages` | a PR once its web build is done, and when it closes; main once its web build is done, if its files passed on the PR | puts the whole site together and deploys it (`.github/actions/deploy-site`, below), then comments the preview's link on the PR |
-| `pages-late` | main once every job passed, if they hadn't on a PR; a PR again once its renders are done | the same deploy |
+| `pages-renders` | a PR, once its renders are done | the same deploy again, with the renders |
+| `pages-checked` | main, when its files hadn't passed on a PR, once every job passed | the same deploy |
 | `release` | `v*` tags | checks both builds for the ROM again and publishes them as a GitHub Release: `gba3d-linux-x86_64.tar.gz` and `gba3d-web.zip` |
 
 Those four and `web` run side by side, so a run takes as long as its slowest job. The first four

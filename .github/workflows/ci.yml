@@ -24,6 +24,11 @@ concurrency:
 permissions:
   contents: read
 
+env:
+  # A cache download that stalls is given up after two minutes, not ten: the job then builds
+  # what the cache would have held.
+  SEGMENT_DOWNLOAD_TIMEOUT_MINS: 2
+
 jobs:
   # On main: did these exact files already pass on the PR that was just merged? Then the site goes
   # live without waiting for the tests, and they are skipped unless C++ changed
@@ -461,8 +466,8 @@ jobs:
           retention-days: 90
           overwrite: true
 
-  # The whole site is deployed every time (.github/actions/deploy-site), by one of two jobs. This
-  # one waits only for the web build: a PR's preview (even if its tests fail: the preview helps
+  # The whole site is deployed every time (.github/actions/deploy-site), by three jobs. This one
+  # waits only for the web build: a PR's preview (even if its tests fail: the preview helps
   # find out why), a closed PR, to drop its preview, and main when its files already passed on the
   # PR. PRs from forks get no preview: their runs have no token to deploy with.
   pages:
@@ -498,21 +503,14 @@ jobs:
         with:
           token: ${{ github.token }}
 
-  # The deploys that wait for more: main once every check passed, and a PR's again with its
-  # before and after renders, when it made some.
-  pages-late:
-    name: Deploy to GitHub Pages after the checks
-    needs: [already, test, data, sanitize, desktop, web, renders]
+  # A PR's site again, once its before and after renders are there too, when it made some.
+  pages-renders:
+    name: Deploy the renders to GitHub Pages
+    needs: [web, renders]
     if: >-
-      !cancelled() && (
-        (github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
-         needs.already.outputs.passed != 'true' &&
-         needs.test.result == 'success' && needs.data.result == 'success' &&
-         needs.sanitize.result == 'success' && needs.desktop.result == 'success' &&
-         needs.web.result == 'success') ||
-        (github.event_name == 'pull_request' &&
-         github.event.pull_request.head.repo.full_name == github.repository &&
-         needs.renders.outputs.drew == 'true' && needs.web.result == 'success'))
+      !cancelled() && github.event_name == 'pull_request' &&
+      github.event.pull_request.head.repo.full_name == github.repository &&
+      needs.renders.outputs.drew == 'true' && needs.web.result == 'success'
     runs-on: ubuntu-24.04
     permissions:
       actions: read
@@ -536,7 +534,41 @@ jobs:
         id: site
         with:
           token: ${{ github.token }}
-          renders: ${{ needs.renders.outputs.drew == 'true' }}
+          renders: "true"
+
+  # Main when its files didn't pass on a PR: once every check has passed here.
+  pages-checked:
+    name: Deploy to GitHub Pages after the checks
+    needs: [already, test, data, sanitize, desktop, web]
+    if: >-
+      !cancelled() && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' &&
+      needs.already.outputs.passed != 'true' &&
+      needs.test.result == 'success' && needs.data.result == 'success' &&
+      needs.sanitize.result == 'success' && needs.desktop.result == 'success' &&
+      needs.web.result == 'success'
+    runs-on: ubuntu-24.04
+    permissions:
+      actions: read
+      contents: read
+      pages: write
+      id-token: write
+      pull-requests: write
+      issues: write
+    environment:
+      name: github-pages
+      url: ${{ steps.site.outputs.page_url }}
+    # Every deploy waits its turn. Without queue: max a third one would cancel the second.
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+      queue: max
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: ./.github/actions/deploy-site
+        id: site
+        with:
+          token: ${{ github.token }}
 
   release:
     name: GitHub Release

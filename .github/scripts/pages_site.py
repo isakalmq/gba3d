@@ -28,6 +28,7 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -108,24 +109,36 @@ def main():
     prs.sort(key=lambda p: p["updated_at"], reverse=True)
     if args.pr and not any(p["number"] == args.pr for p in prs):
         prs.insert(0, {"number": args.pr, "head": {"ref": None}})
-    shown, left_out = [], []
-    for pr in prs:
-        n = pr["number"]
+
+    def add(pr):
+        """Puts the PR's preview and renders in the site; whether it has a preview."""
+        n, branch = pr["number"], pr["head"]["ref"]
         dest = out / f"pr-{n}"
         if n == args.pr and args.pr_build:
             shutil.copytree(args.pr_build, dest)
         else:
-            a = next((a for a in previews if a["workflow_run"].get("head_branch") == pr["head"]["ref"]), None)
+            a = next((a for a in previews if a["workflow_run"].get("head_branch") == branch), None)
             if not a:
-                print(f"pr-{n}: no preview build")
-                continue
+                return False
             unpack(a, dest)
         if n == args.pr and args.pr_renders:
             shutil.copytree(args.pr_renders, dest / "renders")
         else:
-            r = next((r for r in renders if r["workflow_run"].get("head_branch") == pr["head"]["ref"]), None)
+            r = next((r for r in renders if r["workflow_run"].get("head_branch") == branch), None)
             if r:
                 unpack(r, dest / "renders")
+        return True
+
+    # a build takes several seconds to download and unpack: a few at once
+    with ThreadPoolExecutor(6) as pool:
+        added = list(pool.map(add, prs))
+    shown, left_out = [], []
+    for pr, has_preview in zip(prs, added):
+        n = pr["number"]
+        dest = out / f"pr-{n}"
+        if not has_preview:
+            print(f"pr-{n}: no preview build")
+            continue
         if used + size(dest) > BUDGET:
             shutil.rmtree(dest)
             left_out.append(n)
