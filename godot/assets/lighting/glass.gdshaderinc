@@ -1,10 +1,10 @@
 // What glass mirrors: a sky with a broad and a narrow bright patch, slanting, over and over. It
 // hangs at a distance, so it moves with the eye: a pane is crossed by a patch or has none
 // depending on where it is seen from, and no two windows show the same.
-const float SKY_AWAY = 7.0;  // tiles from the pane; further away it follows the eye more closely
+const float SKY_AWAY = 1.6;  // tiles from the pane; further away it slides faster when the player runs
 const float SKY_EVERY = 3.1; // tiles from one pair of patches to the next
 const vec3 SKY = vec3(0.86, 0.95, 1.0);
-const float GLASS_MIRRORS = 0.42; // how strongly a pane shows it
+const float GLASS_MIRRORS = 0.22; // how strongly a pane shows it; more draws the eye from the game
 
 // How much of the sky's light the glass at `at` shows, 0 to 1. All in world space; `to_eye` and
 // `normal` have length 1.
