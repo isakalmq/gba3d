@@ -19,7 +19,8 @@ builds.
 | `already` | main | looks up whether the merged files already passed on their PR (below) |
 | `passed` | PRs | when every job but `renders` passed, notes the files that did, as the artifact `passed-<git tree>` |
 | `pages` | a PR once its web build is done, and when it closes; main once its web build is done, if its files passed on the PR | puts the whole site together and deploys it (`.github/actions/deploy-site`, below), then comments the preview's link on the PR |
-| `pages-late` | main once every job passed, if they hadn't on a PR; a PR again once its renders are done | the same deploy |
+| `pages-renders` | a PR, once its renders are done | the same deploy again, with the renders |
+| `pages-checked` | main, when its files hadn't passed on a PR, once every job passed | the same deploy |
 | `release` | `v*` tags | checks both builds for the ROM again and publishes them as a GitHub Release: `gba3d-linux-x86_64.tar.gz` and `gba3d-web.zip` |
 
 Those four and `web` run side by side, so a run takes as long as its slowest job. The first four
@@ -97,6 +98,7 @@ checks its SHA-1). It must never be published:
 | Godot, web and Linux templates | Godot version | about 1 GB |
 | Emscripten (`web` only) | emsdk version | |
 | agbcc | `tools/build_rom.sh` | the decomp's compiler builds on one core |
+| apt packages | the runner image, `tools/setup_cloud.sh` | the package lists and `.deb`s, so a stalled Ubuntu mirror doesn't hold up a job |
 | Blender (`models` only) | Blender version | |
 | `build/rom-states` | `native/tests/rom.*`, `tools/build_rom.sh` | the real-ROM tests' starting states; the first run without them plays a new game |
 | ccache, one for each job that compiles | the job's name, then the commit | compiled objects of godot-cpp, mGBA and our own sources, found by content |

@@ -1,6 +1,6 @@
 # Puts the whole site together and publishes it on GitHub Pages: main's build at the root and each
 # open PR's at pr-N/ (.github/scripts/pages_site.py, docs/ci.md), then links a PR's preview on it.
-# For ci.yml's two deploying jobs, which check out the repository first.
+# For ci.yml's deploying jobs, which check out the repository first.
 name: Deploy the site
 description: Assemble main's build and the PR previews, and publish them on GitHub Pages
 inputs:
