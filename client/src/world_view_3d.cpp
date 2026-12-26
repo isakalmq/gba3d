@@ -4,6 +4,9 @@
 #include <cmath>
 
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
+#include <godot_cpp/classes/standard_material3d.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/box_mesh.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/world_environment.hpp>
 #include <godot_cpp/core/math.hpp>
@@ -217,6 +220,7 @@ void WorldView3D::_process(double delta) {
     } else {
         camera_ready_ = false;
     }
+    update_pick_mark();
     reflection_.update(camera_, sun_, zoom);
 }
 
@@ -233,10 +237,61 @@ Vector3 WorldView3D::camera_offset() const {
     return Vector3(0, std::sin(pitch), std::cos(pitch)) * distance;
 }
 
+std::optional<std::pair<int, int>> WorldView3D::tile_under(Vector2 screen) const {
+    const MapGrid* grid = session ? session->grid() : nullptr;
+    if (!grid || !camera_ready_) return std::nullopt;
+    // walk along the ray until it is below the ground of the tile it is over
+    Vector3 from = camera_->project_ray_origin(screen), dir = camera_->project_ray_normal(screen);
+    constexpr float Step = 0.05f, Reach = 120;
+    for (float t = 0; t < Reach; t += Step) {
+        Vector3 p = from + dir * t;
+        int x = static_cast<int>(std::floor(p.x)), y = static_cast<int>(std::floor(p.z));
+        if (p.y <= ground_.at(*grid, x, y)) return std::pair{x, y};
+    }
+    return std::nullopt;
+}
+
+void WorldView3D::update_pick_mark() {
+    const auto& debug = session->debug;
+    const MapGrid* grid = session->grid();
+    bool shown = debug.inspector && debug.picked && grid;
+    if (!shown) {
+        if (pick_mark_) pick_mark_->set_visible(false);
+        return;
+    }
+    if (!pick_mark_) {
+        Ref<BoxMesh> box;
+        box.instantiate();
+        box->set_size(Vector3(1, 0.06f, 1));
+        Ref<StandardMaterial3D> m;
+        m.instantiate();
+        m->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
+        m->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA);
+        m->set_albedo(Color(1, 0.85f, 0.2f, 0.55f));
+        m->set_flag(BaseMaterial3D::FLAG_DISABLE_DEPTH_TEST, true);   // seen through what covers it
+        box->set_material(m);
+        pick_mark_ = memnew(MeshInstance3D);
+        pick_mark_->set_name("PickedTile");
+        pick_mark_->set_mesh(box);
+        pick_mark_->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+        add_child(pick_mark_);
+    }
+    auto [x, y] = *debug.picked;
+    pick_mark_->set_position(Vector3(x + 0.5f, ground_.at(*grid, x, y) + 0.03f, y + 0.5f));
+    pick_mark_->set_visible(true);
+}
+
 void WorldView3D::_unhandled_input(const Ref<InputEvent>& event) {
     if (!session) return;
     Ref<InputEventMouseButton> mb = event;
     if (mb.is_null() || !mb->is_pressed()) return;
+    if (mb->get_button_index() == MOUSE_BUTTON_LEFT && session->debug.inspector) {
+        if (auto tile = tile_under(mb->get_position())) {
+            session->debug.picked = tile;
+            get_viewport()->set_input_as_handled();
+        }
+        return;
+    }
     if (mb->get_button_index() == MOUSE_BUTTON_WHEEL_UP || mb->get_button_index() == MOUSE_BUTTON_WHEEL_DOWN) {
         zoom = std::clamp(zoom * (mb->get_button_index() == MOUSE_BUTTON_WHEEL_UP ? 0.9f : 1.1f), 0.6f, 4.f);
         get_viewport()->set_input_as_handled();

@@ -333,18 +333,23 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     hud_->set_v_size_flags(Control::SIZE_EXPAND_FILL);
     side_->add_child(hud_);
 
-    // over the view's top left corner: the frame rate, and the status panel when there is no
-    // room for it beside the GBA screen (portrait, a phone turned sideways)
+    // over the view's top left corner, down over the GBA screen in portrait: the frame rate,
+    // the tile inspector, and the status panel when there is no room for it beside the GBA
+    // screen (portrait, a phone turned sideways)
     debug_overlay_ = memnew(VBoxContainer);
     debug_overlay_->set_name("DebugOverlay");
     debug_overlay_->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
-    debug_overlay_->set_anchors_preset(Control::PRESET_FULL_RECT);
-    stage_->add_child(debug_overlay_);
+    add_child(debug_overlay_);
     stats_ = memnew(DebugStats);
     stats_->set_name("DebugStats");
     stats_->session = session_;
     stats_->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
     debug_overlay_->add_child(stats_);
+    inspector_ = memnew(TileInspector);
+    inspector_->set_name("TileInspector");
+    inspector_->session = session_;
+    inspector_->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
+    debug_overlay_->add_child(inspector_);
 
     // the on-screen buttons, over everything: on from the start on a touch screen (or with
     // --touch), otherwise from the first touch
@@ -377,8 +382,10 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     add_child(debug_panel_);
     // --debug shows every overlay; a scripted run (tests, screenshots) shows none unless asked;
     // otherwise what the panel was left at last time
-    if (args.contains("debug")) session_->debug = {true, true, true};
-    else if (!args.contains("frames") && !args.contains("intents")) DebugPanel::load_options(*session_);
+    if (args.contains("debug")) {
+        auto& d = session_->debug;
+        d.stats = d.status = d.npc_ids = d.grid = true;
+    } else if (!args.contains("frames") && !args.contains("intents")) DebugPanel::load_options(*session_);
     session_->audio.muted = args.contains("mute");
     portrait_ = !args.contains("landscape");
     if (args.contains("fullscreen-gameplay")) toggle_fullscreen_gameplay();
@@ -557,11 +564,12 @@ void Gba3dMain::layout_debug(bool minimap) {
     }
     hud_->set_visible(session_->debug.status);
     hud_->show_keys = !touch_->active();
-    // clear of the minimap in the top left corner
-    debug_overlay_->set_offset(SIDE_LEFT, 8);
-    debug_overlay_->set_offset(SIDE_RIGHT, -8);
-    debug_overlay_->set_offset(SIDE_TOP, minimap ? map_->get_position().y + map_->get_size().y + 8 : 8);
-    debug_overlay_->set_offset(SIDE_BOTTOM, -8);
+    // from the view's top left corner, clear of the minimap, down to the foot of the game (the
+    // GBA screen's in portrait, above the touch controls' panel)
+    Rect2 view = stage_->get_global_rect(), game = root_->get_global_rect();
+    float top = view.position.y + 8 + (minimap ? map_->get_position().y + map_->get_size().y : 0);
+    debug_overlay_->set_position(Vector2(view.position.x + 8, top));
+    debug_overlay_->set_size(Vector2(view.size.x - 16, std::max(0.f, game.get_end().y - 8 - top)));
     // the panel in the top right corner, below the touch controls' DBG button over the game; the
     // touch controls leave the taps on it to the panel
     Vector2 win = get_viewport()->get_visible_rect().size;
@@ -569,7 +577,10 @@ void Gba3dMain::layout_debug(bool minimap) {
     debug_panel_->set_size(size);
     debug_panel_->set_position(
         Vector2(std::max(0.f, win.x - size.x - 8), touch_->active() && !root_->is_vertical() ? 56 : 8));
-    touch_->set_blocked(debug_panel_->is_open() ? debug_panel_->get_rect() : Rect2());
+    std::vector<Rect2> blocked;
+    if (debug_panel_->is_open()) blocked.push_back(debug_panel_->get_global_rect());
+    if (inspector_->is_visible_in_tree()) blocked.push_back(inspector_->get_global_rect());
+    touch_->set_blocked(std::move(blocked));
 }
 
 void Gba3dMain::show_error(const std::string& error) {
@@ -710,7 +721,14 @@ std::string Gba3dMain::run_script() {
     else if (name == "wait" && !nums.empty()) script_wait_ = nums[0];
     else if (name == "view3d") set_view(true);
     else if (name == "view2d") set_view(false);
-    else if (name == "debug-panel") debug_panel_->open(!debug_panel_->is_open());
+    else if (name == "pick") {
+        // pick:X,Y  the tile the inspector shows (it turns the inspector on)
+        auto xy = split(rest, ',');
+        auto x = xy.size() == 2 ? parse_int(xy[0]) : std::nullopt, y = xy.size() == 2 ? parse_int(xy[1]) : std::nullopt;
+        if (!x || !y) return bad;
+        session_->debug.inspector = true;
+        session_->debug.picked = std::pair{static_cast<int>(*x), static_cast<int>(*y)};
+    } else if (name == "debug-panel") debug_panel_->open(!debug_panel_->is_open());
     else if (name == "interact" || name == "choose" || name == "wait") return bad;
     else return "unknown script command " + cmd;
     return "";

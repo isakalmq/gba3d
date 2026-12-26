@@ -3,6 +3,9 @@
 // HUD read them, nothing in the game changes.
 #pragma once
 
+#include <optional>
+#include <utility>
+
 namespace gba3d {
 
 struct DebugOptions {
@@ -12,6 +15,13 @@ struct DebugOptions {
     bool status = false;
     /// Each person's local id, in both views.
     bool npc_ids = false;
+    /// The metatile grid over the GBA screen.
+    bool grid = false;
+    /// A tap or click on a tile (GBA screen, 2D view, 3D view) shows what is known about it
+    /// (TileInspector) instead of going to the game.
+    bool inspector = false;
+    /// The tile the inspector shows (map coordinates), once one was picked.
+    std::optional<std::pair<int, int>> picked;
 };
 
 }  // namespace gba3d

@@ -10,7 +10,7 @@
 //   --2d                                      start in the 2D view instead of the 3D one (F3 toggles)
 //   --zoom F                                  3D camera distance (the mouse wheel changes it too)
 //   --minimap                                 show the 2D minimap over the 3D view (F2 toggles; off by default)
-//   --debug                                   show every debug overlay: frame rate, status panel, NPC ids
+//   --debug                                   show every debug overlay: frame rate, status panel, NPC ids, tile grid
 //                                             (F1 or the DBG button opens the debug panel that toggles them)
 //   --landscape                               put the GBA screen beside the view instead of under it (F4 toggles)
 //   --gameplay                                fill the window with the game
@@ -46,6 +46,7 @@ namespace gba3d {
 class DebugPanel;
 class DebugStats;
 class GameSession;
+class TileInspector;
 class MapView2D;
 class GbaScreen;
 class Hud;
@@ -107,6 +108,7 @@ private:
     godot::VBoxContainer* debug_overlay_ = nullptr;
     DebugStats* stats_ = nullptr;
     DebugPanel* debug_panel_ = nullptr;
+    TileInspector* inspector_ = nullptr;
     godot::Control* view3d_ = nullptr;
     WorldView3D* world_ = nullptr;
     TouchControls* touch_ = nullptr;

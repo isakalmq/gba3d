@@ -11,12 +11,17 @@
 #pragma once
 
 #include <functional>
+#include <optional>
 #include <string>
+#include <utility>
+#include <vector>
 
 #include <godot_cpp/classes/button.hpp>
 #include <godot_cpp/classes/check_button.hpp>
 #include <godot_cpp/classes/label.hpp>
 #include <godot_cpp/classes/panel_container.hpp>
+
+#include "objects.hpp"
 
 namespace gba3d {
 
@@ -52,9 +57,41 @@ private:
     godot::CheckButton* add_check(godot::Node* parent, const char* text);
     godot::Button* add_button(godot::Node* parent, const char* text, const char* method);
 
-    godot::CheckButton *stats_ = nullptr, *status_ = nullptr, *ids_ = nullptr, *fast_ = nullptr;
+    godot::CheckButton *stats_ = nullptr, *status_ = nullptr, *ids_ = nullptr, *grid_ = nullptr, *inspector_ = nullptr,
+                       *fast_ = nullptr;
     godot::Button* load_ = nullptr;
     godot::Label* message_ = nullptr;
+};
+
+/// What is known about the tile the inspector shows (GameSession::debug.picked): the bridge's
+/// facts (emerald::describe_tile) and the people standing on it. A Copy button puts it all on
+/// one line on the clipboard.
+class TileInspector : public godot::PanelContainer {
+    GDCLASS(TileInspector, godot::PanelContainer)
+
+public:
+    GameSession* session = nullptr;
+
+    void _ready() override;
+    void _process(double delta) override;
+
+protected:
+    static void _bind_methods();
+
+private:
+    void copy();
+    void close();
+    void describe();
+
+    godot::Label* text_ = nullptr;
+    godot::Label* note_ = nullptr;
+    std::string line_;   // what Copy copies
+    double since_ = 0;
+    std::optional<std::pair<int, int>> shown_;
+    // ObjectMap::find for the grid of this version and map (finding them is the slow part)
+    int objects_version_ = -1;
+    std::string objects_map_;
+    std::vector<emerald::ObjectInstance> objects_;
 };
 
 class DebugStats : public godot::Label {

@@ -62,6 +62,7 @@ Tiles Tiles::parse(std::string_view text, const Data& d) {
         if (it->second < 0 || it->second >= 256) throw std::runtime_error("tiles: behavior out of range " + beh);
         t.classes_[it->second] = named->cls;
         t.facing_[it->second] = named->facing;
+        t.class_names_[it->second] = named->name;
     }
     auto metatiles = [&](const char* key, Metatiles& out) {
         if (auto list = root.find(key); list != root.end())

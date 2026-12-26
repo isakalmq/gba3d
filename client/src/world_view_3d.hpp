@@ -29,6 +29,7 @@
 #include <godot_cpp/classes/directional_light3d.hpp>
 #include <godot_cpp/classes/environment.hpp>
 #include <godot_cpp/classes/input_event.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/node3d.hpp>
 
 #include "map_grid.hpp"
@@ -83,6 +84,10 @@ private:
     /// Frees the built world's nodes, but for the terrain's with `keep_terrain`.
     void clear_tiles(bool keep_terrain);
     godot::Vector3 camera_offset() const;
+    /// The tile (map coordinates) whose ground a point of the view shows, for the tile inspector.
+    std::optional<std::pair<int, int>> tile_under(godot::Vector2 screen) const;
+    /// Mark the tile the inspector shows (GameSession::debug.picked).
+    void update_pick_mark();
 
     WorldLighting lighting_;
     WorldModels models_;
@@ -96,6 +101,7 @@ private:
     WorldGround ground_;
 
     godot::Camera3D* camera_ = nullptr;
+    godot::MeshInstance3D* pick_mark_ = nullptr;
     godot::Vector3 camera_focus_;
     bool camera_ready_ = false, indoors_ = false;
     godot::Node3D* tiles_ = nullptr;

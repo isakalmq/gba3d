@@ -5,6 +5,7 @@
 #include <string>
 
 #include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/input_event_mouse_button.hpp>
 #include <godot_cpp/classes/theme_db.hpp>
 
 #include "game_session.hpp"
@@ -34,7 +35,20 @@ void MapView2D::_ready() {
     set_mouse_filter(MOUSE_FILTER_IGNORE);
 }
 
-void MapView2D::_process(double) { queue_redraw(); }
+void MapView2D::_process(double) {
+    // takes taps only while the tile inspector wants them
+    set_mouse_filter(session->debug.inspector ? MOUSE_FILTER_STOP : MOUSE_FILTER_IGNORE);
+    queue_redraw();
+}
+
+void MapView2D::_gui_input(const Ref<InputEvent>& event) {
+    Ref<InputEventMouseButton> mb = event;
+    if (mb.is_null() || !mb->is_pressed() || mb->get_button_index() != MOUSE_BUTTON_LEFT) return;
+    if (!session->debug.inspector || !session->grid()) return;
+    Vector2 t = to_tile(mb->get_position());
+    session->debug.picked = std::pair{static_cast<int>(std::floor(t.x)), static_cast<int>(std::floor(t.y))};
+    accept_event();
+}
 
 Color MapView2D::tile_color(const MapGrid& grid, int x, int y, const Data& d) {
     int bx = x + grid.offset, by = y + grid.offset;
@@ -96,6 +110,10 @@ void MapView2D::_draw() {
         if (session->debug.npc_ids && !t.is_player && tile_ >= 12)
             draw_string(fallback, c + Vector2(-4, -r - 2), String::num_int64(t.local_id), HORIZONTAL_ALIGNMENT_LEFT, -1,
                         12);
+    }
+    if (const auto& picked = session->debug.picked; picked && session->debug.inspector) {
+        Rect2 r(to_screen(Vector2(picked->first, picked->second)), Vector2(tile_, tile_));
+        draw_rect(r, Color(1, 0.85f, 0.2f), false, std::max(2.f, tile_ * 0.1f));
     }
     draw_rect(Rect2(Vector2(), size), Color(1, 1, 1, 0.15f), false);
 }

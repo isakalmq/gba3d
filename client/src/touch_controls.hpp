@@ -16,6 +16,8 @@
 #include <cstdint>
 #include <functional>
 #include <map>
+#include <utility>
+#include <vector>
 #include <string>
 
 #include <godot_cpp/classes/control.hpp>
@@ -48,8 +50,8 @@ public:
     void set_active(bool active);
     /// Where the buttons go (local coordinates), and whether that is a panel of its own.
     void set_area(godot::Rect2 area, bool panel);
-    /// A part of the screen whose touches go to the UI there (the debug panel), not the buttons.
-    void set_blocked(godot::Rect2 rect) { blocked_ = rect; }
+    /// Parts of the screen whose touches go to the UI there (the debug panels), not the buttons.
+    void set_blocked(std::vector<godot::Rect2> rects) { blocked_ = std::move(rects); }
 
     void _ready() override;
     void _process(double delta) override;
@@ -77,7 +79,8 @@ private:
 
     bool active_ = false;
     bool panel_ = false;
-    godot::Rect2 area_, blocked_;
+    godot::Rect2 area_;
+    std::vector<godot::Rect2> blocked_;
     // the layout, from area_
     godot::Vector2 pad_centre_;
     float pad_radius_ = 0, button_radius_ = 0;
