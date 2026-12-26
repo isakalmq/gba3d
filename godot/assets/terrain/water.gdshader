@@ -6,6 +6,7 @@ shader_type spatial;
 uniform sampler2D shore : filter_linear, repeat_disable;
 uniform sampler2D water_styles : filter_linear, repeat_disable;
 uniform sampler2D water_ledges : filter_linear, repeat_disable;
+uniform sampler2D water_banks : filter_linear, repeat_disable;
 uniform float reach;
 uniform float inland;      // how far below zero the coast distance goes, in tiles
 uniform float samples_per_tile;
@@ -57,8 +58,8 @@ float glint(vec2 p, float t) {
 }
 
 // A continuous cut through the turf. Shallow variations in the exposed
-// soil stay fixed while the pond moves. Wet earth darkens at the waterline.
-vec3 pond_bank(vec3 surface, float edge, float aa, float amount) {
+// soil stay fixed while the water moves. Wet earth darkens at the waterline.
+vec3 cut_bank(vec3 surface, vec3 shade, float edge, float aa, float amount) {
 	float cut = vnoise(vec3(pos * 3.2, 1.7));
 	float grain = vnoise(vec3(pos * 8.5, 2.4));
 	float width = 0.175 + 0.07 * cut + 0.024 * (grain - 0.5);
@@ -69,7 +70,7 @@ vec3 pond_bank(vec3 surface, float edge, float aa, float amount) {
 	soil *= 0.82 + 0.18 * smoothstep(0.0, 0.20, face) + streak;
 	// Keep a band of cool shadow just beyond the foot of the bank.
 	float shadow = 1.0 - smoothstep(0.105, 0.225, edge - width);
-	vec3 shaded = mix(surface, vec3(0.128, 0.247, 0.415), shadow * 0.88);
+	vec3 shaded = mix(surface, shade, shadow * 0.88);
 	vec3 bank = mix(soil, shaded, smoothstep(width - aa, width + aa, edge));
 	return mix(surface, bank, amount);
 }
@@ -137,7 +138,9 @@ void fragment() {
 	// Break up the bright rim where waves meet steep stone.
 	float steep = smoothstep(0.15, 0.8, bank_distances.g - d);
 	breaking *= mix(1.0, 0.34 + 0.5 * irregular, steep);
-	float light = max(0.235 * ripple, breaking * (1.0 - pond));
+	// The sea in a cut bank, where it isn't a wall's foot.
+	float bank = smoothstep(0.3, 0.7, texture(water_banks, uv_style).r / max(style.b, 0.001)) * (1.0 - steep);
+	float light = max(0.235 * ripple, breaking * (1.0 - max(pond, bank)));
 	vec3 surface = mix(water, vec3(0.68, 0.86, 0.83), light * top);
 	surface *= 1.0 - 0.16 * cover * (1.0 - smoothstep(0.0, 0.095, edge));
 	// The people mirrored where the game draws reflections, on the level of the water mirrored.
@@ -153,7 +156,10 @@ void fragment() {
 	}
 	// The cut bank follows the pond even where a sand path meets it.
 	if (pond * top > 0.0 && edge < 0.49) {
-		surface = pond_bank(surface, edge, aa, pond * top);
+		surface = cut_bank(surface, vec3(0.128, 0.247, 0.415), edge, aa, pond * top);
+	}
+	if (bank * top > 0.0 && edge < 0.49) {
+		surface = cut_bank(surface, vec3(0.04, 0.13, 0.36), edge, aa, bank * top);
 	}
 	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001)) * steep * top;
 	if (ledge > 0.0 && edge < 0.65) {

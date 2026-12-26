@@ -419,6 +419,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                              return a.second < b.second;
                          })->first;
     }
+    const std::string primary = d.tileset_name(grid.primary_tileset);
+    const std::string secondary = d.tileset_name(grid.secondary_tileset);
     // what the grid, the objects and the heights say of every tile, for the bridge to decide
     // what its surface is (terrain_plan.hpp)
     auto facts_of = [&](int x, int y) {
@@ -449,7 +451,9 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         f.blocked = grid.collision(bx, by) != 0;
         f.water = d.surfable.contains(beh);
         f.shallow = cls == TileClass::Shallow;
-        f.pond = cls == TileClass::Pond;
+        const int mt = grid.drawn_metatile(bx, by);
+        f.cut_bank = cls == TileClass::Pond || tiles.water_ledge(mt, primary, secondary);
+        f.bank_lip = tiles.bank_lip(mt, primary, secondary);
         f.waterfall = cls == TileClass::Waterfall;
         if (object) f.object = object->ground;
         f.raised = object && object->stand_height != 0;
@@ -527,8 +531,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
     if (plan.water) {
         plan.water_styles.assign(4 * static_cast<size_t>(grid.width) * grid.height, 0);
         plan.water_ledges.assign(static_cast<size_t>(grid.width) * grid.height, 0);
-        const std::string primary = d.tileset_name(grid.primary_tileset);
-        const std::string secondary = d.tileset_name(grid.secondary_tileset);
+        plan.water_banks.assign(plan.water_ledges.size(), 0);
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.drawn_behavior(x, y);   // past the buffer, the border's sea
@@ -542,6 +545,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                 plan.water_styles[i + 1] = cls == TileClass::Ocean || surface != Surface::Default ? 255 : 0;
                 plan.water_styles[i + 2] = 255;
                 if (tiles.water_ledge(grid.drawn_metatile(x, y), primary, secondary)) plan.water_ledges[i / 4] = 255;
+                if (surfaces[i / 4].banked && cls != TileClass::Pond) plan.water_banks[i / 4] = 255;
                 // still water the game draws reflections in (a pond, Sootopolis's crater lake)
                 if (surface == Surface::Default && d.reflective.contains(beh)) {
                     plan.water_styles[i + 3] = 255;
@@ -653,8 +657,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                 const auto& cell = surfaces[static_cast<size_t>(y) * grid.width + x];
                 auto surface = static_cast<uint8_t>(cell.surface);
                 bool water = d.surfable.contains(grid.behavior_at(x, y));
-                key.push_back(grid.defined(x, y) ? static_cast<uint8_t>(
-                                                       1 + (cell.pond << 7 | surface << 2 | cell.shallow << 1 | water))
+                key.push_back(grid.defined(x, y) ? static_cast<uint8_t>(1 + (cell.banked << 7 | surface << 2 |
+                                                                             cell.shallow << 1 | water))
                                                  : 0);
             }
         // the waterlines come from the terrain mesh: the same mesh, the same lines

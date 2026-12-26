@@ -70,6 +70,7 @@ Tiles Tiles::parse(std::string_view text, const Data& d) {
     };
     metatiles("grass_tufts", t.tufts_);
     metatiles("water_ledges", t.water_ledges_);
+    metatiles("bank_lips", t.bank_lips_);
     if (auto corners = root.find("ledge_corners"); corners != root.end())
         for (const auto& [ts, ids] : corners->items())
             for (const auto& [id, v] : ids.items()) {
@@ -92,6 +93,10 @@ bool Tiles::grass_tuft(int mt, const std::string& primary, const std::string& se
 
 bool Tiles::water_ledge(int mt, const std::string& primary, const std::string& secondary) const {
     return listed(water_ledges_, mt, primary, secondary);
+}
+
+bool Tiles::bank_lip(int mt, const std::string& primary, const std::string& secondary) const {
+    return listed(bank_lips_, mt, primary, secondary);
 }
 
 Dir Tiles::ledge_corner(int mt, const std::string& primary, const std::string& secondary) const {

@@ -85,6 +85,8 @@ TEST_CASE("water with a ledge is marked by its metatile") {
     REQUIRE(p.water_ledges.size() == g.blocks.size());
     CHECK(p.water_ledges[at] == 255);
     CHECK(p.water_ledges[at + 1] == 0);
+    CHECK(p.water_banks[at] == 255);   // and it is a bank beside level land
+    CHECK(p.water_banks[at + 1] == 0);
 }
 
 TEST_CASE("the sea doesn't mirror the world, as in the game") {

@@ -29,9 +29,9 @@ struct Shoreline {
     // A beach's drawn coast, in tiles: how far it reaches into the water tiles, how
     // round its outer corners are (on top of the reach) and how round its inner ones.
     static constexpr float Spread = 0.25f, Convex = 0.25f, Concave = 0.5f;
-    // A pond's coast is its tiles' edge: the cut bank is drawn over the water from there. Only
-    // its inner corners are filled, so far.
-    static constexpr float PondConcave = 0.25f;
+    // The coast of water in a cut bank (a pond, the sea along some lawns) is its tiles' edge: the
+    // bank is drawn over the water from there. Only its inner corners are filled, so far.
+    static constexpr float BankConcave = 0.25f;
     // Half the width of water kept along a channel one tile wide, banked on both sides.
     static constexpr float Channel = 0.4f;
     int width, height;
@@ -83,14 +83,14 @@ struct Shoreline {
             }
         if (!surfaces.empty())
             for (size_t i = 0; i < wet.size(); ++i)
-                if (wet[i] && surfaces[i].pond) wet[i] = Pond;
+                if (wet[i] && surfaces[i].banked) wet[i] = Banked;
         if (any) coast(grid.width, grid.height, gentle, wet);
         for (const auto& line : lines) trace(line, grid.offset);
         if (!surfaces.empty()) shallows(grid, surfaces);
     }
 
 private:
-    static constexpr uint8_t Pond = 2;   // of a cell with water in it: a pond's
+    static constexpr uint8_t Banked = 2;   // of a cell with water in it: in a cut bank
     static uint8_t encode(float tiles) {
         return static_cast<uint8_t>(std::lround(std::clamp((tiles + Inland) / (Reach + Inland), 0.f, 1.f) * 255));
     }
@@ -152,7 +152,7 @@ private:
                     }
             return false;
         };
-        // The kind of water a sample has all around it, a pond's before others, or 0.
+        // The kind of water a sample has all around it, banked before others, or 0.
         auto only = [&](const std::vector<uint8_t>& tiles, int i, int j) {
             int kind = 0;
             for (int ty : {j / Samples - (j % Samples == 0), std::min(j / Samples, tiles_h - 1)})
@@ -190,8 +190,8 @@ private:
                     if (!(gentle[size_t(ty) * tiles_w + tx + sx] & (1 << ((sx < 0) + 2 * (sy > 0)))) ||
                         !(gentle[size_t(ty + sy) * tiles_w + tx] & (1 << ((sx > 0) + 2 * (sy < 0)))))
                         continue;
-                    const bool pond = wet[size_t(ty) * tiles_w + tx] == Pond;
-                    const float spread = pond ? 0 : Spread, round = pond ? PondConcave : Concave;
+                    const bool banked = wet[size_t(ty) * tiles_w + tx] == Banked;
+                    const float spread = banked ? 0 : Spread, round = banked ? BankConcave : Concave;
                     // The corner the two land tiles meet at, and the fillet's centre.
                     float cx = (tx + (sx > 0)) * s, cy = (ty + (sy > 0)) * s;
                     float ox = cx - sx * (spread + round) * s, oy = cy - sy * (spread + round) * s;

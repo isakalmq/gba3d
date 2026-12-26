@@ -4,7 +4,8 @@
   "metatiles: how many metatiles a primary tileset has (ids from there on are the secondary's) and how many a map can use.",
   "behaviors: a metatile behavior (bpee.json's metatile_behaviors) -> its class, for any game: door (a building's door: the 3D view puts a door there), warp (stairs, arrow warps, holes: drawn like doors in 2D), tall_grass, long_grass and ash_grass (grass with encounters: the 3D view puts a tuft, tall blades or an ash-covered tuft on it), pond and ocean (surface appearance only), shallow (water the player wades through on foot: the 3D view draws it as one surface with the sea, shallow), waterfall (the terrain shapes it like rock; the solver treats it as a south face), ledge_<s|n|e|w> (jumped across that way), ledge_<se|ne|nw|sw> (a ledge's outside corner: it drops both ways and can't be jumped). Behaviors not listed have no class.",
   "grass_tufts: tileset -> the metatiles of plain grass the views dress with a few tufts.",
-  "water_ledges: tileset -> the metatiles of water drawn with a low rock ledge along the walls beside it, and their shade beyond.",
+  "water_ledges: tileset -> the metatiles of water drawn with a low rock ledge along the walls beside it, and their shade beyond. Beside level land it is the cut bank that land ends in.",
+  "bank_lips: tileset -> the metatiles of level land drawn with the lip of a cut bank along their north edge: water to the north of one has its bank there, though its own metatile is the open water's.",
   "ledge_corners: tileset -> metatile -> which corner of the low ground (nw, ne, sw, se) a ledge turns back around there. Most such corners are plain where two ledges meet, but one that runs on into a cliff only shows in its metatile."
  ],
  "metatiles": {"primary": 512, "total": 1024},
@@ -63,6 +64,13 @@
  },
  "water_ledges": {
   "gTileset_General": ["0x178", "0x179", "0x180", "0x181", "0x188", "0x189", "0x18a", "0x190", "0x192", "0x198", "0x19a"]
+ },
+ "bank_lips": {
+  "gTileset_General": ["0x002", "0x01d", "0x0d3", "0x0d4", "0x0f6", "0x134", "0x1e8", "0x1e9", "0x1fc", "0x1fd"],
+  "gTileset_Fortree": ["0x20e", "0x239", "0x26c", "0x284"],
+  "gTileset_Mossdeep": ["0x395"],
+  "gTileset_Pacifidlog": ["0x2b7"],
+  "gTileset_Petalburg": ["0x250", "0x251"]
  },
  "ledge_corners": {
   "gTileset_General": {"0x06e": "nw", "0x06f": "ne"}

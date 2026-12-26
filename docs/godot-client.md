@@ -490,8 +490,12 @@ water tiles beside it, and the staircase of tile corners becomes a curving
 coast. Outer corners are rounded by eroding the land tiles away from the water
 before spreading them, inner corners (water with land on two neighbouring
 sides) get a fillet, and a channel one tile wide between two beaches keeps most
-of its width. A pond's coast (`ShoreCell::pond`) stays on the tiles' edge, because its cut bank is
-drawn over the water from there; only its inner corners get a small fillet. That distance is signed, negative on the land the water tiles
+of its width. The coast of water in a cut bank (`ShoreCell::banked`: ponds, and the sea
+where the game draws a brown edge along level land, by `water_ledges` and
+`bank_lips` in the tile table) stays on the tiles' edge, because the bank is
+drawn over the water from there; only its inner corners get a small fillet. The
+bank carries on past rocks and buildings at the shore, whose tiles hide it.
+That distance is signed, negative on the land the water tiles
 draw. Steep banks (cliffs, rock rising from the water) and other ground the
 game draws as water but doesn't surf (ground classes in the water family, such
 as puddles) keep their bank at the tile edge. Shallow water is one surface with
@@ -515,7 +519,8 @@ at the waterline and casts a narrow blue shadow onto the pond. Ocean tiles
 have travelling swells and breaking foam. Other surfable behaviours retain
 the base water treatment. Along some walls the game's water tiles draw a low rock ledge and the
 wall's shade (`water_ledges` in the tile table); a third texture marks them and `wall_ledge`
-draws both over the first half tile, except where the wall is to the south. The [tile table](game-data.md#tile-table) selects
+draws both over the first half tile, except where the wall is to the south. Beside level land
+the sea gets the ponds' brown bank instead (`cut_bank`, marked by a fourth texture). The [tile table](game-data.md#tile-table) selects
 styles on each tile, including on routes with both kinds of water.
 
 `assets/terrain/water.gdshader` samples that distance in map coordinates for

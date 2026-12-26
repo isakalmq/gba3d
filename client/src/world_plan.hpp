@@ -155,6 +155,8 @@ struct WorldPlan {
     std::vector<uint8_t> water_styles;
     /// Per grid cell, 255 where the water has a low ledge along its walls (Tiles::water_ledge).
     std::vector<uint8_t> water_ledges;
+    /// Per grid cell, 255 where the sea lies in a cut bank (ShoreCell::banked); a pond always does.
+    std::vector<uint8_t> water_banks;
     /// The water that mirrors the world: the centre of each such tile (map coordinates) and the
     /// height of its surface. The game draws reflections there (Data::reflective).
     struct Reflection {

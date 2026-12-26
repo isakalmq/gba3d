@@ -38,6 +38,8 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
             ImageTexture::create_from_image(image(plan.water_styles, grid.width, grid.height, Image::FORMAT_RGBA8)));
         water->set_shader_parameter("water_ledges", ImageTexture::create_from_image(image(
                                                         plan.water_ledges, grid.width, grid.height, Image::FORMAT_R8)));
+        water->set_shader_parameter("water_banks", ImageTexture::create_from_image(image(
+                                                       plan.water_banks, grid.width, grid.height, Image::FORMAT_R8)));
         water->set_shader_parameter("reflection", reflection);
         water->set_shader_parameter("reach", float(Shoreline::Reach));
         water->set_shader_parameter("inland", Shoreline::Inland);
