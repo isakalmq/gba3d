@@ -35,6 +35,19 @@ TEST_CASE("people walk up onto an object little by little, and swim below it") {
     CHECK(ground.under(grid, {2, 2}, true) == doctest::Approx(low));
 }
 
+TEST_CASE("who surfs a waterfall is as high as its slope, down to the level water") {
+    const MapGrid grid = flat();
+    WorldPlan plan;
+    plan.stand_heights[{2, 2}] = 0.5f;
+    plan.falls.insert({2, 2});
+    WorldGround ground;
+    ground.set_plan(&plan);
+    const float low = ground.at(grid, 2, 2);
+    CHECK(ground.under(grid, {2, 2}, true) == doctest::Approx(low + 0.5f));
+    CHECK(ground.under(grid, {2, 2.5f}, true) == doctest::Approx(low + 0.25f));
+    CHECK(ground.under(grid, {2, 3}, true) == doctest::Approx(low));
+}
+
 TEST_CASE("what floats gives under people, but not at rest") {
     const MapGrid grid = flat();
     WorldPlan plan;

@@ -457,6 +457,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         f.cut_bank = cls == TileClass::Pond || tiles.water_ledge(mt, primary, secondary);
         f.bank_lip = tiles.bank_lip(mt, primary, secondary);
         f.waterfall = cls == TileClass::Waterfall;
+        if (f.waterfall) plan.falls.insert({x, y});
         if (object) f.object = object->ground;
         f.raised = object && object->stand_height != 0;
         f.ledge = ledges.contains({x, y});

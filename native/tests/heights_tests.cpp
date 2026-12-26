@@ -420,6 +420,17 @@ TEST_SUITE("data") {
         CHECK(h.ground_classes[town->ground_class(18, 6)].name == "grass");  // not the path at its front
     }
 
+    TEST_CASE("Ever Grande's stone walls stand on the level ground of the path they line") {
+        const Heights& h = shipped();
+        // the wall south of the path (0x234), at the foot of the rock behind it (0x069), and the path (0x23d)
+        for (int x = 21; x <= 30; x++) CHECK(h.at("EVER_GRANDE_CITY", x, 32) == h.at("EVER_GRANDE_CITY", 22, 29));
+        CHECK(h.at("EVER_GRANDE_CITY", 22, 33) > h.at("EVER_GRANDE_CITY", 22, 32));
+        const MapHeights* city = h.map("EVER_GRANDE_CITY");
+        REQUIRE(city);
+        CHECK(h.ground_classes[city->ground_class(44, 58)].name == "paving.brick");
+        CHECK(h.ground_classes[city->ground_class(38, 56)].name == "grass");  // 0x001
+    }
+
     TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
     // Littleroot connects only to Route 101 (up); west, east and south its border block,
     // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the

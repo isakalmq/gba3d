@@ -25,7 +25,8 @@ float WorldGround::under(const MapGrid& grid, TileVec pos, bool afloat, std::opt
     };
     auto g = [&](int x, int y) {
         float stand = 0;
-        if (plan_ && !afloat)
+        // other water is level under who swims in it; a waterfall slopes
+        if (plan_ && (!afloat || plan_->falls.contains({x, y})))
             if (auto it = plan_->stand_heights.find({x, y}); it != plan_->stand_heights.end())
                 stand = at_rest || !float_top ? it->second : float_top(x, y).value_or(it->second);
         if (const auto* on = deck(x, y)) return on->height + stand;

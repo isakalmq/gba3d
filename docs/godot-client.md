@@ -377,6 +377,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | Pacifidlog's houses, rafts and the steps down from them | `overworld/pacifidlog_house`, `overworld/raft` (`reeds_<edges>`, `reeds_under_<edges>`, `steps`) |
 | Pacifidlog's floating logs | `overworld/floating_logs`: `log`, its `foam`, and `deep`, the streak seen when it is under water ([Floating logs](#floating-logs)) |
 | Lavaridge's hot spring and the steps into it, the duckboards and their steps, the sand baths, steam | `overworld/hot_spring`, `overworld/duckboard` (`boards`, `steps`, `steps_wet`, `post`), `overworld/sand_heap`, `overworld/steam` (a mesh per place it comes up from and half of the puffs) |
+| the Pokémon League, the gates before it, Ever Grande's stone walls and low flowers | `overworld/pokemon_league`, `overworld/league_gate` (`wide`, `narrow`), `overworld/cobble_wall` (a piece per way it joins), `overworld/low_flowers_pink`, `_yellow` |
+| waterfalls | `overworld/waterfall`: `brink`, `sheet` and `foam`, a tile each ([Water in models](#water-in-models)) |
 | Sootopolis's houses and tower houses | `overworld/sootopolis_house`, `overworld/sootopolis_tower`, each also `_shutters` and `_diamond` for those without a door |
 | Sootopolis's low walls and steps, the Cave of Origin's gate and its posts | `overworld/sootopolis_wall` (a mesh per tile of wall), `overworld/sootopolis_steps`, `overworld/sootopolis_gate`, `overworld/sootopolis_post` |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
@@ -556,6 +558,12 @@ each lands, on the same clock (`dribble.gdshaderinc`). `water_puddle` (`puddle.g
 blue water of the puddles, with a pale line along the bank. `water_spring` (`spring.gdshader`) is Lavaridge's hot
 spring: the same, with rings where bubbles come up. `steam` (`steam.gdshader`) is the puffs over it, which rise,
 spread and break up with the four frames of the tileset's animation.
+
+`water_fall` (`waterfall.gdshader`) and `water_foam` (`foam.gdshader`) are the waterfalls. They draw by where
+the water is in the world, so the bands and the foam run on from one tile's mesh to the next. To the terrain a
+waterfall is steps of level water, one per row, and the sheet lies over them as a slope: a surfer on one of
+its tiles (`WorldPlan::falls`) is raised by the type's `stand_height`, half a step, which other water
+doesn't do.
 
 ### Reflections
 
