@@ -26,6 +26,7 @@
 		"Font",
 		"FontFile",
 		"FontVariation",
+		"GeometryInstance3D",
 		"Image",
 		"ImageTexture",
 		"Input",
