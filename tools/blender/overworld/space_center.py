@@ -38,7 +38,6 @@ COLOURS = {
     "gold": "#cfc25c",
     "red": "#dc5a55",
     "blue": "#94a4ee",
-    "glint": "#bcdcff",
     "concrete": "#b9b9b4",
 }
 HALF = 4.44  # half the building's width
@@ -138,7 +137,6 @@ def body(b):
         for z in (3.02, 4.0):
             kit.cut(shell, (x0 + 0.01, WALL - 0.1, z), (x1 - 0.01, WALL + SET, z + 0.62), b.mat("navy"))
             b.box("glass", (x0 + 0.04, WALL + SET - 0.02, z + 0.03), (x1 - 0.04, WALL + SET + 0.02, z + 0.58))
-            glints(b, pane(x0 + 0.04, x1 - 0.04, z + 0.03, z + 0.58), WALL + SET - 0.023, ((0.32, 0.13), (0.62, 0.05)))
             b.box("lime", (x0, WALL - 0.07, z - 0.09), (x1, WALL + 0.02, z), 0.012)
     for s in (-1, 1):  # the ledges beside the tower
         x0, x1 = sorted((s * 0.46, s * 0.94))
@@ -175,38 +173,6 @@ def body(b):
         b.box("grey", (x - 0.28, BACK - 0.1, low), (x + 0.28, BACK + 0.06, HIGH - 0.12), 0.04)
     b.box("grey", (-HALF, BACK - 0.1, 1.86), (HALF, BACK + 0.08, 2.4), 0.04)
     kit.cut(shell, (-0.55, BACK - 0.03 - SET, 0.02), (0.55, BACK + 0.2, 1.7), b.mat("slate"))  # the way out to the pad
-
-
-def glints(b, outline, y, places, slant=0.55):
-    """Slanting streaks of light on a pane, as the drawing has on all its glass. `outline` is the
-    pane's convex (x, z) outline, counter-clockwise; each of `places` is (where a streak crosses the
-    pane, 0 to 1 from the left, and how wide it is in tiles)."""
-    xs, zs = [p[0] for p in outline], [p[1] for p in outline]
-    reach = (max(zs) - min(zs)) * slant
-    for where, wide in places:
-        x = min(xs) - reach + where * (max(xs) - min(xs) + reach)
-        streak = [(x, min(zs)), (x + wide, min(zs)), (x + wide + reach, max(zs)), (x + reach, max(zs))]
-        for (ax, az), (bx, bz) in zip(outline, outline[1:] + outline[:1]):  # keep what is on the pane
-            inside = [(bx - ax) * (z - az) - (bz - az) * (px - ax) for px, z in streak]
-            kept = []
-            for i, (p, side) in enumerate(zip(streak, inside)):
-                q, other = streak[(i + 1) % len(streak)], inside[(i + 1) % len(streak)]
-                if side >= 0:
-                    kept.append(p)
-                if side * other < 0:
-                    cut = side / (side - other)
-                    kept.append((p[0] + (q[0] - p[0]) * cut, p[1] + (q[1] - p[1]) * cut))
-            streak = kept
-            if len(streak) < 3:
-                break
-        if len(streak) >= 3:
-            bm = bmesh.new()
-            bm.faces.new([bm.verts.new((px, y, z)) for px, z in streak])
-            b.add(kit.from_bmesh("glint", bm, b.mat("glint")))
-
-
-def pane(x0, x1, z0, z1):
-    return [(x0, z0), (x1, z0), (x1, z1), (x0, z1)]
 
 
 def slabs(b):
@@ -250,7 +216,6 @@ def tower(b):
         kit.carve(shaft, kit.extrude("hole", opening, depth, loc=(0, y - 0.3 + depth / 2, 0), mat=b.mat("navy")))
         glass = octagon(0, z1 - tall + 0.03, z1 - 0.03, half - 0.07, 0.19)
         b.shape("glass", glass, y + SET - 0.02, y + SET + 0.02)
-        glints(b, glass, y + SET - 0.023, ((0.36, 0.2), (0.62, 0.07)))
     # its gabled end, over the edge of the roof
     b.shape("grey", [(-half, HIGH), (half, HIGH), (half, HIGH + 0.14), (0, HIGH + 0.4), (-half, HIGH + 0.14)], y, 0.0)
     b.shape("glass", [(-0.2, HIGH + 0.1), (0.2, HIGH + 0.1), (0, HIGH + 0.29)], y - 0.012, y + 0.05)
@@ -287,8 +252,6 @@ def lobby(b):
         x0, x1 = sorted((s * (DOOR + 0.05), s * (LOBBY - 0.02)))
         b.box("slate", (x0, y, 0), (x1, y + 0.1, 0.1))
         b.box("glass", (x0, y + 0.07, 0.05), (x1, y + 0.1, DOOR_TOP + 0.02))
-        x0, x1 = sorted((s * (DOOR + 0.08), s * (LOBBY - 0.07)))
-        glints(b, pane(x0, x1, 0.1, DOOR_TOP), y + 0.067, ((0.5, 0.14), (0.72, 0.05)))
         # and the porch's side, the same
         x0, x1 = sorted((s * (LOBBY - 0.07), s * LOBBY))
         b.box("slate", (x0, y + 0.05, 0), (x1, WALL + 0.05, 0.1))
@@ -305,7 +268,6 @@ def lobby(b):
         b.box("navy", (x0, y + 0.125, 0.035), (x1, y + 0.165, DOOR_TOP - 0.01))
         x0, x1 = sorted((s * 0.045, s * DOOR))
         b.box("glass", (x0, y + 0.112, 0.1), (x1, y + 0.155, DOOR_TOP - 0.06))
-        glints(b, pane(x0, x1, 0.1, DOOR_TOP - 0.06), y + 0.109, ((0.5, 0.14), (0.72, 0.05)))
         leaves.append(kit.door_leaf(b.parts, motion, (s * (DOOR + 0.03), y + 0.125, 0)))
     b.parts = fixed
     return leaves

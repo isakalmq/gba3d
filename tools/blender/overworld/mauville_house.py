@@ -48,7 +48,6 @@ COLOURS = {
     "slot": "#94626a",
     "surround": "#f0c8f8",
     "bars": "#94949c",
-    "curtain": "#f8f3a0",
     "knob": "#d5d5d5",
 }
 # the footprint's width and the middles of the doors, windows and posts, read off the sprites'
@@ -286,7 +285,8 @@ def arch_outline(w, h, rise, steps=8):
 
 
 def arched_window(p, shell, x, sill):
-    """Two casements at the back of an arched opening in a lilac surround, a curtain in their lower half."""
+    """Two casements at the back of an arched opening in a lilac surround. The yellow in
+    the lower half of the drawn panes is light on the glass."""
     w, h, rise = 0.62, 1.34, 0.3
     edge = 0.105
     out = [(u, v - edge) for u, v in arch_outline(w + 2 * edge, h + 2 * edge, rise + edge)]
@@ -294,8 +294,7 @@ def arched_window(p, shell, x, sill):
     p.recess([surround, shell], "surround", arch_outline(w, h, rise), (x, FRONT, sill), SET)
     y = FRONT + SET
     p.front("glass", arch_outline(w + 0.02, h + 0.02, rise), (x, y - 0.012, sill - 0.01), 0.05)
-    p.box("curtain", (x - w / 2 - 0.01, y - 0.02, sill - 0.01), (x + w / 2 + 0.01, y + 0.02, sill + 0.52))
-    # the casements' bars, in front of both
+    # the casements' bars, in front of it
     f, near, far = 0.06, y - 0.05, y
     ring = arch_outline(w - 0.004, h - 0.004, rise)
     bars = p.front("bars", ring, (x, near, sill + 0.002), far - near)

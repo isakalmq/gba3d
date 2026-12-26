@@ -9,7 +9,7 @@
 # with rounded corners and two white glints, on short dark feet. Here a 1.75 x 1.6 slab of
 # green-tinted glass, 0.08 thick, with rounded corners, on a slim metal frame and four
 # feet, 0.5 high. The glass is opaque and glossy (no transparency, for the Compatibility
-# renderer); the glints come from the lights.
+# renderer); the glints are left to the lights.
 #
 # Origin: the middle of the base at floor level.
 import os
@@ -22,7 +22,6 @@ import sunlit  # noqa: E402
 OUT, BLEND = kit.cli()
 kit.reset()
 glass = kit.material("glass", base="#d2e8dc", rough=0.05)
-glint = kit.material("glint", base="#ffffff", rough=0.1)
 edge = kit.material("glass_edge", base="#8bb4ac", rough=0.05)
 metal = kit.material("frame", base="#8c8ca0", rough=0.3, metal=0.6)
 feet = kit.material("feet", base="#52526a", rough=0.5)
@@ -35,15 +34,6 @@ frame = kit.extrude(
     "frame", kit.rounded_rect(W - 0.3, D - 0.3, 0.15, segments=4), 0.05, plane="XY", loc=(0, 0, H - 0.13), mat=metal
 )
 parts = [slab, frame]
-# the sprite's two white glints, as thin bright strips across a corner of the glass
-from mathutils import Matrix  # noqa: E402
-
-for i, (off, w) in enumerate(((0.35, 0.05), (0.5, 0.025))):
-    g = kit.box("glint", (0.55, w, 0.004), mat=glint)
-    g.data.transform(Matrix.Rotation(0.8, 4, "Z"))
-    g.location = (W / 2 - off, -D / 2 + off, H + 0.002)
-    kit.apply_transforms(g)
-    parts.append(g)
 for sx in (-1, 1):
     for sy in (-1, 1):
         parts.append(

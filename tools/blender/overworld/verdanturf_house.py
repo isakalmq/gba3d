@@ -60,7 +60,6 @@ class House:
         self.palette = kit.Palette("verdanturf_house", COLOURS, rough=0.75)
         self.glass = {
             "glass": kit.glass("#6db4f0"),
-            "glass_low": kit.glass("#a9bbe6"),
         }
         self.inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
         self.parts = []
@@ -136,9 +135,9 @@ def window(h, x):
     h.box("frame", (x - w + 0.04, y - 0.045, z0 + 0.04), (x + w - 0.04, y + 0.03, z1 - 0.04), 0.012)
     h.box("trim", (x - w + 0.09, y - 0.055, z0 + 0.1), (x + w - 0.09, y + 0.03, z1 - 0.1), 0.008)
     mid = (z0 + z1) / 2 + 0.01
-    for colour, lo, hi in (("glass_low", z0 + 0.17, mid - 0.04), ("glass", mid + 0.04, z1 - 0.17)):
+    for lo, hi in ((z0 + 0.17, mid - 0.04), (mid + 0.04, z1 - 0.17)):
         h.box("slate", (x - w + 0.14, y - 0.06, lo - 0.02), (x + w - 0.14, y, hi + 0.02))
-        h.box(colour, (x - w + 0.16, y - 0.066, lo), (x + w - 0.16, y, hi))
+        h.box("glass", (x - w + 0.16, y - 0.066, lo), (x + w - 0.16, y, hi))
     h.box("frame", (x - w + 0.09, y - 0.075, mid - 0.025), (x + w - 0.09, y, mid + 0.025), 0.008)
     h.box("trim", (x - w - 0.02, y - 0.085, z0 - 0.02), (x + w + 0.02, y + 0.02, z0 + 0.06), 0.012)
 
@@ -155,8 +154,7 @@ def door(h):
     h.box("log", (x - w + 0.005, y, 0.035), (x + w - 0.005, y + 0.05, top - 0.005), 0.01)
     h.box("frame", (x - w + 0.1, y - 0.01, 0.3), (x + w - 0.1, y + 0.02, top - 0.13), 0.008)
     h.box("slate", (x - w + 0.13, y - 0.014, 0.36), (x + w - 0.13, y + 0.02, top - 0.16))
-    h.box("glass", (x - w + 0.17, y - 0.02, 0.6), (x + w - 0.17, y + 0.02, top - 0.2))
-    h.box("glass_low", (x - w + 0.17, y - 0.02, 0.42), (x + w - 0.17, y + 0.02, 0.6))
+    h.box("glass", (x - w + 0.17, y - 0.02, 0.42), (x + w - 0.17, y + 0.02, top - 0.2))
     h.parts.append(kit.sphere("knob", 0.05, (x - w + 0.065, y - 0.03, 0.93), h.mat("steel"), segments=10, rings=6))
     leaf = kit.door_leaf(h.parts, "swing_right", (x + w - 0.005, y, 0))
     h.parts = fixed

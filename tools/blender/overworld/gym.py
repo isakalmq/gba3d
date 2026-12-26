@@ -25,7 +25,6 @@ white = kit.material("Enamel", "#f7faff")
 red = kit.material("Lettering", "#de3849")
 wall = kit.material("Periwinkle", "#a0b9dc")
 glass = kit.glass("#519fea")
-glint = kit.material("Reflection", "#a6defe")
 gold = kit.material("Honey", "#f6c465")
 amber = kit.material("Amber", "#d99640")
 inside = kit.material("Inside", kit.DOOR_INSIDE, rough=0.9)
@@ -142,9 +141,6 @@ def window(x):
     box("Reveal", (0.95, 0.10, 0.56), (x, -0.934, 1.91), silver, 0.039)
     box("Gasket", (0.84, 0.06, 0.46), (x, -0.974, 1.91), navy, 0.025)
     box("Pane", (0.73, 0.035, 0.35), (x, -0.997, 1.91), glass, 0.015)
-    for dx, w in [(-0.3, 0.15), (-0.09, 0.05)]:
-        shape = [(dx, -0.17), (dx + w, -0.17), (dx + w + 0.22, 0.17), (dx + 0.22, 0.17)]
-        parts.append(kit.extrude("Sky", shape, 0.009, loc=(x, -1.016, 1.91), mat=glint))
 
 
 def entrance():
@@ -163,12 +159,8 @@ def entrance():
     # The doors part. The lobby is too narrow to take them, so they narrow into its cheeks.
     for s, side in ((-1, "left"), (1, "right")):
         x, w = 0.5 + s * 0.2625, 0.515
-        leaf = [
-            kit.box("Sliding door", (w, 0.045, 2.03), (x, -1.875, 1.055), glass),
-            kit.box("Kick plate", (w, 0.012, 0.21), (x, -1.903, 0.218), silver),
-            kit.box("Safety stripe", (w, 0.012, 0.072), (x, -1.903, 0.85), glint),
-            kit.box("Top reflection", (w, 0.012, 0.17), (x, -1.903, 1.965), glint),
-        ]
+        # one pane each: the paler band at the foot of the drawn ones is light
+        leaf = [kit.box("Sliding door", (w, 0.045, 2.03), (x, -1.875, 1.055), glass)]
         doors.append(kit.door_leaf(leaf, f"narrow_{side}", (x + s * w / 2, -1.875, 0)))
     box("Lintel", (1.34, 0.18, 0.13), (0.5, -1.857, 2.227), steel, 0.032)
     box("Door sensor", (0.28, 0.04, 0.074), (0.5, -1.951, 2.22), navy, 0.014)

@@ -67,16 +67,13 @@ knob_m = kit.material("cabinet_knob", "#efef94", rough=0.25, metal=0.5)
 
 
 def glass_texture():
-    """The doors' glass: lavender, darker under the top rail, with the plates standing on
-    two shelves behind it and diagonal glints, as the sprite draws them. One image spans
-    both doors (u across the pair, v up)."""
+    """The doors' glass: lavender, with the plates standing on two shelves behind it. The sprite's
+    glints and the shade under the top rail are left to the light. One image spans both doors (u across the pair, v up)."""
     w, h = 512, 256
     v, u = np.mgrid[0:h, 0:w].astype(np.float32)
     u, v = u / w, v / h  # v = 0 at the bottom (Blender's rows run up)
     lin = lambda c: np.array(kit.rgb(c), np.float32)
     img = np.broadcast_to(lin("#bdbdf7"), (h, w, 3)).copy()
-    shade = np.clip((v - 0.72) / 0.28, 0, 1)[..., None]  # under the top rail
-    img = img * (1 - shade) + lin("#9494c6") * shade
     # plates standing on two shelves behind the glass, two per door and shelf, only a
     # little paler than the glass: seen through it, as the sprite hints at them
     for shelf_v, r in ((0.06, 0.19), (0.53, 0.17)):
@@ -90,12 +87,6 @@ def glass_texture():
                 img[plate] = img[plate] * 0.45 + lin("#e4e2f6") * 0.55
                 ring = plate & (d > r * 0.6) & (d < r * 0.68)
                 img[ring] = img[ring] * 0.6 + lin("#b0aee0") * 0.4
-    # glints: two white diagonal streaks across each door
-    for door in (0, 1):
-        dd = (u - door * 0.5) * 2 - v
-        for c, wd in ((0.15, 0.05), (0.32, 0.025)):
-            k = np.clip(1 - np.abs(dd - c) / wd, 0, 1)[..., None] ** 0.7
-            img = img * (1 - 0.8 * k) + lin("#ffffff") * 0.8 * k
     img = np.where(img <= 0.0031308, img * 12.92, 1.055 * np.clip(img, 0, 1) ** (1 / 2.4) - 0.055)
     im = bpy.data.images.new("cabinet_glass", w, h)
     im.pixels = np.concatenate([img, np.ones((h, w, 1), np.float32)], -1).ravel()

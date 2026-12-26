@@ -17,7 +17,6 @@
 import os
 import sys
 
-from mathutils import Matrix
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
@@ -33,7 +32,6 @@ M = {
         "dark": ("#52526a", 0.5),
         "top": ("#f6f6fa", 0.3),
         "goods": ("#83bda4", 0.5),
-        "glint": ("#ffffff", 0.1),
         "paper": ("#f4f4f8", 0.6),
         "ink": ("#9a9ab0", 0.6),
         "sticker": ("#f8e020", 0.4),
@@ -46,9 +44,8 @@ B = kit.box_minmax
 parts = []
 
 
-def case(name, x0, y0, x1, y1, front):
-    """A glass case: dark base, glass sides, a shelf of goods, a white top. `front` is the
-    side towards the camera, -Y, or -X for... the glass shows on every outer face."""
+def case(name, x0, y0, x1, y1):
+    """A glass case: dark base, glass on every side, a shelf of goods, a white top."""
     out = [
         B(name + "_base", (x0, y0, 0), (x1, y1, 0.12), M["dark"]),
         B(name + "_glass", (x0 + 0.03, y0 + 0.03, 0.12), (x1 - 0.03, y1 - 0.03, H - 0.06), M["glass"]),
@@ -58,20 +55,12 @@ def case(name, x0, y0, x1, y1, front):
         out.append(B(f"{name}_post{i}", (a - 0.03, b - 0.03, 0.12), (a + 0.03, b + 0.03, H - 0.06), M["frame"]))
     # a frame rail at mid height and a row of goods showing through the glass on it
     out.append(B(name + "_rail", (x0 + 0.02, y0 + 0.02, 0.5), (x1 - 0.02, y1 - 0.02, 0.53), M["frame"]))
-    # glints: two thin white diagonals on the front face
-    if front == "y":
-        for k, (u, w) in enumerate(((0.25, 0.04), (0.6, 0.025))):
-            g = kit.box(f"{name}_glint{k}", (w, 0.004, 0.5), mat=M["glint"])
-            g.data.transform(Matrix.Rotation(-0.7, 4, "Y"))
-            g.location = (x0 + (x1 - x0) * u, y0 + 0.025, 0.55)
-            kit.apply_transforms(g)
-            out.append(g)
     return out
 
 
 # the short arm (columns 0-1, row 4) and the long arm (column 2, rows 1-4); origin at (2.5, -4.5)
-parts += case("short", -2.5, -0.42, -0.45, 0.42, "y")
-parts += case("long", -0.45, -0.42, 0.42, 2.95, "y")
+parts += case("short", -2.5, -0.42, -0.45, 0.42)
+parts += case("long", -0.45, -0.42, 0.42, 2.95)
 parts.append(B("goods_short", (-2.4, -0.3, 0.53), (-0.55, 0.3, 0.72), M["goods"]))
 parts.append(B("goods_long", (-0.35, -0.3, 0.53), (0.32, 2.8, 0.72), M["goods"]))
 # the notepad on the short arm, the sticker on the long one

@@ -155,8 +155,6 @@ def flower_shop():
         b.box("navy", (x - w, FRONT - 0.045, z0), (x + w, FRONT, z1))
         b.box("glass", (x - w + 0.05, FRONT - 0.055, z0 + 0.4), (x + w - 0.05, FRONT, z1 - 0.05))
         b.box("glass", (x - w + 0.05, FRONT - 0.055, z0 + 0.09), (x + w - 0.05, FRONT, z0 + 0.34))
-        shine = [(x - 0.2, z0 + 0.5), (x - 0.1, z0 + 0.5), (x + 0.16, z1 - 0.12), (x + 0.06, z1 - 0.12)]
-        b.front("white", shine, FRONT - 0.058, 0.01)
     # flower boxes along the front, either side of the door
     for a0, a1 in ((x0 + 0.24, -1.32), (0.36, x1 - 0.24)):
         b.box("leaf", (a0, FRONT - 0.13, 0), (a1, FRONT, 0.2), 0.015)
