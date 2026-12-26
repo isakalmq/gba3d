@@ -41,17 +41,17 @@ import kit  # noqa: E402
 
 DECK = 2.0
 COLOURS = {
-    "wall": "#cf7a58",
+    "wall": kit.wood("#cf7a58"),
     "grain": "#a4614c",
-    "frame": "#b2644a",
-    "lintel": "#dc9870",
+    "frame": kit.wood("#b2644a"),
+    "lintel": kit.wood("#dc9870"),
     "pole": "#b8ae36",
     "glass": "#4d5570",
     "window": "#8a5646",
     "inside": "#2c325c",
-    "board": "#e0d45e",
+    "board": kit.wood("#e0d45e"),
     "nail": "#9c9436",
-    "beam": "#8d8438",
+    "beam": kit.wood("#8d8438"),
     "shade": "#5b5a3a",
     "rail": "#b0a63a",
     "rung": "#d8ca52",

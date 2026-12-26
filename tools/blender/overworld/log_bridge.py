@@ -38,11 +38,15 @@ BEAM_Y = 0.3
 
 kit.reset()
 out, blend = kit.cli(kit.OVERWORLD_OUT)
-bark = kit.material("log_bridge_bark", "#b3857a", rough=0.9)
-bark_alt = kit.material("log_bridge_bark_alt", "#a97a70", rough=0.9)
-band = kit.material("log_bridge_band", "#e2bbab", rough=0.85)
-cut = kit.material("log_bridge_cut", "#7a5350", rough=0.9)
-beam = kit.material("log_bridge_beam", "#6a4850", rough=0.9)
+COLOURS = {
+    "bark": kit.wood("#b3857a"),
+    "bark_alt": kit.wood("#a97a70"),
+    "band": "#e2bbab",
+    "cut": "#7a5350",
+    "beam": kit.wood("#6a4850"),
+}
+palette = kit.Palette("log_bridge", COLOURS, rough=0.9)
+bark, bark_alt, band, cut, beam = (palette[colour] for colour in COLOURS)
 
 CENTRE = DECK - TALL
 

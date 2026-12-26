@@ -30,13 +30,13 @@ import kit  # noqa: E402
 COLOURS = {
     "hull": "#eae6cc",
     "strake": "#5c6080",
-    "deck": "#d3cba2",
+    "deck": kit.wood("#d3cba2"),
     "seam": "#a29c7c",
     "well": "#a3987a",
     "teal": "#86d2c2",
     "cream": "#f1eed8",
-    "mast": "#d6cfa8",
-    "wood": "#c4bc92",
+    "mast": kit.wood("#d6cfa8"),
+    "wood": kit.wood("#c4bc92"),
     "inner": "#8f8874",
 }
 BOW, STERN = -1.38, 1.32

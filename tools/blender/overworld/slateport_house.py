@@ -60,7 +60,7 @@ def build(name, out, blend):
     palette = kit.Palette("slateport_house", COLOURS, rough=0.7)
     p = kit.Parts(
         palette,
-        glass=kit.material("glass", base="#6fb6ee", rough=0.25),
+        glass=kit.glass("#6fb6ee"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     end = width / 2 - 0.13

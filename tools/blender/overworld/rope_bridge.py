@@ -33,7 +33,7 @@ SAG = 0.07  # how far a tile hangs down under somebody
 
 kit.reset()
 out, blend = kit.cli(kit.OVERWORLD_OUT)
-palette = kit.Palette("rope_bridge", {"slat": "#d2d9ac", "rope": "#5a5c70"}, rough=0.8)
+palette = kit.Palette("rope_bridge", {"slat": kit.wood("#d2d9ac"), "rope": "#5a5c70"}, rough=0.8)
 
 
 def sag(x):

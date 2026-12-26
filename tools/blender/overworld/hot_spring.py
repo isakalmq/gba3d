@@ -56,7 +56,7 @@ CELLS, PIXELS = 6, 128  # how many stones are painted for each course, and how l
 LOWEST = math.radians(112)  # how far down from its top a stone goes, to its foot
 RIM_UV = 0.84  # how much of its cell a stone's paint fills
 SMALL = 0.17  # how far out the small stones between the courses lie
-WOOD, FRAME = "#d9b862", "#5d4a3c"
+WOOD, FRAME = kit.wood("#d9b862"), kit.wood("#5d4a3c")
 SAND = "#ecd184"
 
 # -- the pool ------------------------------------------------------------------------------------

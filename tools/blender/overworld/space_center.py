@@ -59,7 +59,7 @@ class Builder:
     def __init__(self):
         kit.reset()
         self.palette = kit.Palette("space_center", COLOURS, rough=0.7)
-        self.glass = kit.material("glass", base="#8fa6ee", rough=0.15)
+        self.glass = kit.glass("#8fa6ee")
         self.paint = kit.Palette("space_center_paint", {k: COLOURS[k] for k in ("white", "pale", "blue")}, rough=0.35)
         self.inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
         self.parts = []

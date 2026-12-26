@@ -48,12 +48,12 @@ SHOP = {
 COTTAGE = {
     "navy": "#474f6e",
     "steel": "#6a6a80",
-    "plank": "#b59c62",
-    "plank_light": "#c0a66c",
-    "plank_dark": "#ab935b",
-    "worn": "#9d7c52",
+    "plank": kit.wood("#b59c62"),
+    "plank_light": kit.wood("#c0a66c"),
+    "plank_dark": kit.wood("#ab935b"),
+    "worn": kit.wood("#9d7c52"),
     "grain": "#a99160",
-    "edge": "#d8bd84",
+    "edge": kit.wood("#d8bd84"),
     "blue": "#7aaed0",
     "lilac": "#b8bcec",
     "bamboo": "#bcbc4e",
@@ -70,7 +70,7 @@ class Builder:
     def __init__(self, name, colours):
         kit.reset()
         self.palette = kit.Palette(name, colours, rough=0.8)
-        self.glass = kit.material("glass", base="#9cc8ec", rough=0.25)
+        self.glass = kit.glass("#9cc8ec")
         self.parts = []
 
     def mat(self, colour):
