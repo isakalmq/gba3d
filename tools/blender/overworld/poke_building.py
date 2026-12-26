@@ -71,7 +71,7 @@ PALETTE = {
     "lettering": ("#cd4152", 0.5),
     "roof": (V["roof"], 0.45),
 }
-MAT = {k: kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
+MAT = {k: kit.glass(c) if k == "glass" else kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
 
 # -- dimensions -------------------------------------------------------------------------------
 X0, X1, Y0, Y1 = -1.95, 1.95, -1.5, 1.0  # the footprint (front Y0); shallower than its

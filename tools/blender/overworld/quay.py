@@ -81,7 +81,7 @@ def sea_wall(out, blend):
 
 
 def bollard(out, blend):
-    p = kit.Parts(kit.Palette("bollard", {"white": "#eef1f8", "foot": "#b9c4da"}, rough=0.45))
+    p = kit.Parts(kit.Palette("bollard", {"white": kit.painted_metal("#eef1f8"), "foot": "#b9c4da"}, rough=0.45))
     p.lathe("foot", [(0, 0), (0.29, 0), (0.29, 0.04), (0.25, 0.07), (0, 0.07)], segments=20)
     # the post and its head as one round body, swept along a line that bends over to the east
     line = [(0, 0.02, 0.21), (0, 0.18, 0.19), (0.0, 0.36, 0.18), (0.015, 0.48, 0.195), (0.04, 0.58, 0.235)]

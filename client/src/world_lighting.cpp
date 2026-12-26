@@ -26,6 +26,23 @@ const std::map<std::string, const char*> WaterSurfaces = {
     {"water_spring", "res://assets/terrain/spring.gdshader"},
     {"steam", "res://assets/terrain/steam.gdshader"},
 };
+/// The finishes models share (tools/blender/interior/finish.py), by the name of their material in the
+/// glb. Each shader draws its finish over the model's own colour.
+const std::map<std::string, const char*> SharedFinishes = {
+    {"set_glass", "res://assets/lighting/paint_glass.gdshader"},
+    {"set_wood", "res://assets/lighting/paint_wood.gdshader"},
+    {"set_metal", "res://assets/lighting/paint_metal.gdshader"},
+    {"set_painted_metal", "res://assets/lighting/paint_painted_metal.gdshader"},
+};
+
+/// The finish's shader, or null. A model with two colours of one finish has a "set_glass" and a
+/// "set_glass.001".
+const char* finish_shader(const Ref<BaseMaterial3D>& material) {
+    const std::string name = String(material->get_name()).utf8().get_data();
+    auto it = SharedFinishes.find(name.substr(0, name.find('.')));
+    return it == SharedFinishes.end() ? nullptr : it->second;
+}
+
 constexpr float PixelsPerTile = 16, FramesPerSecond = 60;
 }  // namespace
 
@@ -74,6 +91,7 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
                                                   : "res://assets/lighting/paint_person.gdshader")
                        : both_sides ? "res://assets/lighting/paint_double.gdshader"
                                     : "res://assets/lighting/paint.gdshader";
+    if (const char* finish = person || both_sides ? nullptr : finish_shader(base)) path = finish;
     Ref<ShaderMaterial> paint;
     paint.instantiate();
     paint->set_shader(ResourceLoader::get_singleton()->load(path));

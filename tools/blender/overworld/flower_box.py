@@ -24,9 +24,9 @@ import kit  # noqa: E402
 from flowers import blossom, leaf  # noqa: E402
 
 COLOURS = {
-    "frame": "#6d5555",
-    "board": "#dc8e6c",
-    "rim": "#fabd8c",
+    "frame": kit.wood("#6d5555"),
+    "board": kit.wood("#dc8e6c"),
+    "rim": kit.wood("#fabd8c"),
     "soil": "#4c3a36",
     "leaf": "#3d8f34",
     "young": "#8fd460",

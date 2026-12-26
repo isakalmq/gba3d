@@ -36,7 +36,7 @@ COLOURS = {
     "slate": "#666680",
     "seam": "#8a8aa2",
     "plaster": "#d2cfca",
-    "timber": "#d69673",
+    "timber": kit.wood("#d69673"),
     "stone": "#b0afa6",
     "mortar": "#85847f",
     "moss": "#4f8a63",
@@ -51,8 +51,26 @@ COLOURS = {
     "eave": "#cf5650",
 }
 HOUSES = {  # width in tiles, the smaller roof's half width, and the roof's colours
-    "mossdeep_house": (4, 1.5, {"cover": "#b2b3b8", "pan": "#c44f4f", "cap": "#d8d8da", "end": "#f7942f"}),
-    "mossdeep_house_wide": (5, 2.0, {"cover": "#bccde6", "pan": "#cb4253", "cap": "#eef1f7", "end": "#eef1f7"}),
+    "mossdeep_house": (
+        4,
+        1.5,
+        {
+            "cover": "#b2b3b8",
+            "pan": "#c44f4f",
+            "cap": kit.painted_metal("#d8d8da"),
+            "end": kit.painted_metal("#f7942f"),
+        },
+    ),
+    "mossdeep_house_wide": (
+        5,
+        2.0,
+        {
+            "cover": "#bccde6",
+            "pan": "#cb4253",
+            "cap": kit.painted_metal("#eef1f7"),
+            "end": kit.painted_metal("#eef1f7"),
+        },
+    ),
 }
 # the wall's face, the back wall's, the ridge, the eaves' reach from it and their height
 FRONT, BACK, RIDGE, RUN, EAVE, RISE = -1.36, 1.0, -0.2, 1.42, 2.5, 0.8
@@ -82,7 +100,7 @@ class House:
         self.door_x = 1.5 - self.width / 2  # over the footprint's second column
         self.palette = kit.Palette("mossdeep_house", COLOURS, rough=0.75)
         self.glaze = kit.Palette(name + "_roof", roof, rough=0.4)
-        self.glass = kit.material("glass", base="#3f4868", rough=0.2)
+        self.glass = kit.glass("#3f4868")
         self.inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
         self.parts = []
 

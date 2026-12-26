@@ -309,7 +309,7 @@ def flight(p, name, foot):
 def materials():
     return kit.Parts(
         kit.Palette("lilycove_museum", COLOURS, rough=0.65),
-        glass=kit.material("glass", base="#8fb0ec", rough=0.25),
+        glass=kit.glass("#8fb0ec"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
 
