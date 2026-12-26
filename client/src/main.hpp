@@ -10,7 +10,8 @@
 //   --2d                                      start in the 2D view instead of the 3D one (F3 toggles)
 //   --zoom F                                  3D camera distance (the mouse wheel changes it too)
 //   --minimap                                 show the 2D minimap over the 3D view (F2 toggles; off by default)
-//   --debug                                   show NPC id labels and the status panel (F1 toggles; off by default)
+//   --debug                                   show every debug overlay: frame rate, status panel, NPC ids
+//                                             (F1 or the DBG button opens the debug panel that toggles them)
 //   --landscape                               put the GBA screen beside the view instead of under it (F4 toggles)
 //   --gameplay                                fill the window with the game
 //   --fullscreen-gameplay                     enter fullscreen gameplay (F11 toggles)
@@ -42,6 +43,8 @@
 
 namespace gba3d {
 
+class DebugPanel;
+class DebugStats;
 class GameSession;
 class MapView2D;
 class GbaScreen;
@@ -70,8 +73,6 @@ public:
     void set_sharpness(float sharpness);
     /// Go on to the next sharpness this screen has, and keep it for the next start.
     void cycle_sharpness();
-    /// Show or hide the debug overlays (GameSession::debug_overlays and the HUD).
-    void set_debug(bool debug);
 
 protected:
     static void _bind_methods();
@@ -87,6 +88,8 @@ private:
     /// Lay the touch controls out (and the game around them) for the window's shape.
     void layout_touch();
     void toggle_fullscreen_gameplay();
+    /// Place the debug panel, the frame rate and the status panel for the layout.
+    void layout_debug(bool minimap);
     /// The screen's pixels per UI pixel: the sharpest the 3D view can get.
     float full_sharpness() const;
 
@@ -101,6 +104,9 @@ private:
     godot::VBoxContainer* side_ = nullptr;
     GbaScreen* gba_ = nullptr;
     Hud* hud_ = nullptr;
+    godot::VBoxContainer* debug_overlay_ = nullptr;
+    DebugStats* stats_ = nullptr;
+    DebugPanel* debug_panel_ = nullptr;
     godot::Control* view3d_ = nullptr;
     WorldView3D* world_ = nullptr;
     TouchControls* touch_ = nullptr;

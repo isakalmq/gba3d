@@ -24,6 +24,7 @@
 #include <godot_cpp/variant/utility_functions.hpp>
 
 #include "battle_transition_overlay.hpp"
+#include "debug_panel.hpp"
 #include "dialogue_box.hpp"
 #include "game_session.hpp"
 #include "gba_screen.hpp"
@@ -332,6 +333,19 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     hud_->set_v_size_flags(Control::SIZE_EXPAND_FILL);
     side_->add_child(hud_);
 
+    // over the view's top left corner: the frame rate, and the status panel when there is no
+    // room for it beside the GBA screen (portrait, a phone turned sideways)
+    debug_overlay_ = memnew(VBoxContainer);
+    debug_overlay_->set_name("DebugOverlay");
+    debug_overlay_->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+    debug_overlay_->set_anchors_preset(Control::PRESET_FULL_RECT);
+    stage_->add_child(debug_overlay_);
+    stats_ = memnew(DebugStats);
+    stats_->set_name("DebugStats");
+    stats_->session = session_;
+    stats_->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
+    debug_overlay_->add_child(stats_);
+
     // the on-screen buttons, over everything: on from the start on a touch screen (or with
     // --touch), otherwise from the first touch
     touch_ = memnew(TouchControls);
@@ -344,6 +358,7 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     touch_->sharpness_label = [this] {
         return use3d_ && sharpness::next(1.f, full_sharpness()) > 1.f ? sharpness::label(sharpness_) : std::string();
     };
+    touch_->on_toggle_debug = [this] { debug_panel_->open(!debug_panel_->is_open()); };
     add_child(touch_);
     touch_->set_active(args.contains("touch") || DisplayServer::get_singleton()->is_touchscreen_available());
 
@@ -355,7 +370,15 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
 
     // 3D, portrait and no minimap unless asked otherwise
     hide_minimap_ = !args.contains("minimap");
-    session_->debug_overlays = args.contains("debug");
+    // the debug panel, over everything (F1, or the DBG button)
+    debug_panel_ = memnew(DebugPanel);
+    debug_panel_->set_name("DebugPanel");
+    debug_panel_->session = session_;
+    add_child(debug_panel_);
+    // --debug shows every overlay; a scripted run (tests, screenshots) shows none unless asked;
+    // otherwise what the panel was left at last time
+    if (args.contains("debug")) session_->debug = {true, true, true};
+    else if (!args.contains("frames") && !args.contains("intents")) DebugPanel::load_options(*session_);
     session_->audio.muted = args.contains("mute");
     portrait_ = !args.contains("landscape");
     if (args.contains("fullscreen-gameplay")) toggle_fullscreen_gameplay();
@@ -385,7 +408,6 @@ void Gba3dMain::set_portrait(bool requested) {
     const bool portrait = requested && !gameplay();
     side_->set_visible(!gameplay() && (!touch_->active() || portrait));
     root_->set_vertical(portrait);
-    hud_->set_visible(!portrait && session_->debug_overlays);
     side_->set_h_size_flags(portrait ? Control::SIZE_EXPAND_FILL : Control::SIZE_FILL);
     stage_->set_h_size_flags(Control::SIZE_EXPAND_FILL);
     stage_->set_v_size_flags(portrait ? Control::SIZE_SHRINK_BEGIN : Control::SIZE_FILL);
@@ -490,7 +512,7 @@ void Gba3dMain::_unhandled_input(const Ref<InputEvent>& event) {
                 set_portrait(!portrait_);
             }
             break;
-        case KEY_F1: set_debug(!session_->debug_overlays); break;
+        case KEY_F1: debug_panel_->open(!debug_panel_->is_open()); break;
         default: return;
     }
     get_viewport()->set_input_as_handled();
@@ -514,9 +536,40 @@ void Gba3dMain::layout_touch() {
     }
 }
 
-void Gba3dMain::set_debug(bool debug) {
-    session_->debug_overlays = debug;
-    hud_->set_visible(debug && !portrait_);
+void Gba3dMain::layout_debug(bool minimap) {
+    // the status panel beside the GBA screen when the side column is shown in landscape,
+    // otherwise over the view, under the frame rate, down to half its height
+    bool beside = side_->is_visible() && !root_->is_vertical();
+    Node* home = beside ? static_cast<Node*>(side_) : debug_overlay_;
+    if (hud_->get_parent() != home) {
+        hud_->get_parent()->remove_child(hud_);
+        home->add_child(hud_);
+        if (!beside) {
+            auto* rest = memnew(Control);   // the other half: the view stays clear
+            rest->set_name("Rest");
+            rest->set_mouse_filter(Control::MOUSE_FILTER_IGNORE);
+            rest->set_v_size_flags(Control::SIZE_EXPAND_FILL);
+            debug_overlay_->add_child(rest);
+        } else if (auto* rest = debug_overlay_->get_node_or_null("Rest")) {
+            debug_overlay_->remove_child(rest);
+            rest->queue_free();
+        }
+    }
+    hud_->set_visible(session_->debug.status);
+    hud_->show_keys = !touch_->active();
+    // clear of the minimap in the top left corner
+    debug_overlay_->set_offset(SIDE_LEFT, 8);
+    debug_overlay_->set_offset(SIDE_RIGHT, -8);
+    debug_overlay_->set_offset(SIDE_TOP, minimap ? map_->get_position().y + map_->get_size().y + 8 : 8);
+    debug_overlay_->set_offset(SIDE_BOTTOM, -8);
+    // the panel in the top right corner, below the touch controls' DBG button over the game; the
+    // touch controls leave the taps on it to the panel
+    Vector2 win = get_viewport()->get_visible_rect().size;
+    Vector2 size = debug_panel_->get_combined_minimum_size();
+    debug_panel_->set_size(size);
+    debug_panel_->set_position(
+        Vector2(std::max(0.f, win.x - size.x - 8), touch_->active() && !root_->is_vertical() ? 56 : 8));
+    touch_->set_blocked(debug_panel_->is_open() ? debug_panel_->get_rect() : Rect2());
 }
 
 void Gba3dMain::show_error(const std::string& error) {
@@ -567,6 +620,7 @@ void Gba3dMain::_process(double) {
     // in 2D the map is the view itself; the touch buttons over the 3D view in landscape need its corner
     bool no_minimap = hide_minimap_ || (touch_->active() && (gameplay() || !portrait_));
     map_->set_visible(!screen && !(use3d_ && no_minimap));
+    layout_debug(map_->is_visible() && use3d_);
     fade_->set_visible(s.fade.amount > 0 && !screen);
     fade_->set_color(Color(s.fade.r / 255.f, s.fade.g / 255.f, s.fade.b / 255.f, s.fade.amount));
 }
@@ -656,6 +710,7 @@ std::string Gba3dMain::run_script() {
     else if (name == "wait" && !nums.empty()) script_wait_ = nums[0];
     else if (name == "view3d") set_view(true);
     else if (name == "view2d") set_view(false);
+    else if (name == "debug-panel") debug_panel_->open(!debug_panel_->is_open());
     else if (name == "interact" || name == "choose" || name == "wait") return bad;
     else return "unknown script command " + cmd;
     return "";

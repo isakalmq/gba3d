@@ -731,20 +731,20 @@ Arguments after `--`:
 |---|---|
 | `--rom PATH` | Pokémon Emerald (US); required |
 | `--save PATH` | battery save (created if missing) |
-| `--state PATH` | savestate loaded at start; F5/F9 save/load it (default: next to the ROM) |
+| `--state PATH` | savestate loaded at start; F5/F9 or the debug panel save/load it (default: next to the ROM) |
 | `--2d` | start in the 2D view instead of the 3D one (the default); F3 toggles |
 | `--minimap` | show the 2D view as a minimap over the 3D view (off by default); F2 toggles |
 | `--landscape` | put the GBA screen beside the view, with room for the status panel, instead of under it (the portrait layout, the default); F4 toggles |
 | `--fullscreen-gameplay` | start in fullscreen gameplay (F11 toggles) |
 | `--gameplay` | fill the current window with gameplay, useful for captures at a specific resolution |
 | `--touch` | show the on-screen buttons (they come on by themselves on a touch screen, or at the first touch) |
-| `--debug` | show the debug overlays: NPC id labels in both views and the status panel beside the GBA screen (landscape only); F1 toggles. Off by default, so screenshots and recordings stay clean |
+| `--debug` | show every debug overlay: the frame rate, the status panel and NPC id labels (see [Debug mode](#debug-mode)). Off by default, so screenshots and recordings stay clean |
 | `--mute` | start with the sound off; M toggles |
 | `--zoom F` | 3D camera distance (1 = default framing for the current map, based on 15×10 tiles outdoors; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
 | `--generated-characters` | use the generated model (`assets/characters/generated/`) for every sprite that has one, instead of its look (see `docs/character-generator.md`) |
-| `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d` and `view2d` (scripting, tests) |
+| `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d`, `view2d` and `debug-panel` (opens or closes it; scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
 | `--seed N` | seed the random numbers (NPCs start their idle animations at a random point), for repeatable screenshots |
 | `--render-maps OUT [--maps A,B] [--views game,se,sw,ne,nw] [--scale 24]` | render maps offline for the map viewer instead of playing (`client/src/map_renderer.hpp`; `make maps 3D=1` runs it) |
@@ -752,8 +752,8 @@ Arguments after `--`:
 Controls: arrows move (hold X to run), Z is A, X is B, Enter is Start, Backspace is
 Select, A/S are L/R, all passed straight to the game. Space advances text, 0–9 answers a menu, Tab toggles 4× speed
 (silent while it lasts), M mutes the sound,
-F3 switches 2D/3D, F7 changes the 3D view's sharpness (in a browser on a dense screen), F2 shows or hides the 3D view's minimap, F4 switches between the portrait and landscape layouts, F1 shows
-the debug overlays, and the mouse wheel zooms the 3D camera. Press **F11** to fill the desktop screen with gameplay
+F3 switches 2D/3D, F7 changes the 3D view's sharpness (in a browser on a dense screen), F2 shows or hides the 3D view's minimap, F4 switches between the portrait and landscape layouts, F1 opens
+the debug panel, and the mouse wheel zooms the 3D camera. Press **F11** to fill the desktop screen with gameplay
 and hide the separate GBA panel. Menus and battles still appear over the game. Press F11 again to
 restore the previous layout. On the web the game fills the canvas.
 
@@ -810,6 +810,29 @@ so it stays in step with the picture. `--mute` records a silent track.
 tools/record.sh clip.mp4 --save emerald.sav --minimap
 tools/record.sh clip.mp4 --state STATE.ss1 --frames 600 --intents "hold:right,40"   # scripted, quits at the end
 ```
+
+## Debug mode
+
+F1, or the DBG button among the touch controls, opens the debug panel (`DebugPanel`,
+`client/src/debug_panel.hpp`) in the top right corner. It is ordinary Godot buttons sized for a
+finger, so it works the same with a mouse, on a phone and in a browser; while it is open the
+touch controls leave the taps on it to the panel. It turns on and off:
+
+- **Frame rate and draw calls** (`DebugStats`): frames per second, the slowest frame of the last
+  half second, how many GBA frames per second the game ran (59.7 at full speed, about 240 fast
+  forwarded), and the renderer's draw calls and triangles in the last frame.
+- **Status panel** (`Hud`): mode, map, player, intents, menus and recent events. Beside the
+  GBA screen in the landscape layout, otherwise over the view's top half.
+- **Person ids**: each person's local id in both views.
+- **Fast forward (4x)**, the same as Tab.
+
+and saves or loads the quick savestate (`--state`, or next to the ROM), the same as F5/F9. In a
+browser the state is flushed to the page's storage, so it outlives a reload.
+
+The choices live in `GameSession::debug` (`DebugOptions`), which the views and the HUD read;
+nothing in the game changes. They are kept in `user://debug.cfg` for the next start. `--debug`
+turns every overlay on, and a scripted run (`--frames`, `--intents`) ignores the saved choices
+so its pictures stay clean.
 
 ## Status
 

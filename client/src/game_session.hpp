@@ -16,6 +16,7 @@
 
 #include "button_input.hpp"
 #include "characters.hpp"
+#include "debug_options.hpp"
 #include "game_audio.hpp"
 #include "game.hpp"
 #include "host.hpp"
@@ -73,10 +74,18 @@ public:
     int speed = 1;
     /// The game's sound (muted with M or --mute; silent while fast-forwarding).
     GameAudio audio;
-    /// Show the debug overlays: NPC id labels in the views and the HUD's status panel (F1,
-    /// --debug). Off by default, so they stay out of screenshots and recordings.
-    bool debug_overlays = false;
+    /// What the debug mode shows (the debug panel, F1; --debug). All off by default, so they
+    /// stay out of screenshots and recordings.
+    DebugOptions debug;
+    /// The quick savestate's file (--state, or next to the ROM).
     std::string state_path;
+    /// Save the emulator's state to state_path, or load it back. They say how it went, and
+    /// the panel and the event list show it.
+    std::string save_quick_state();
+    std::string load_quick_state();
+    bool has_quick_state() const;
+    /// How many frames the game has stepped since it opened (several per tick when fast).
+    uint64_t steps() const { return steps_; }
     /// The player's buttons (keyboard, gamepads, touch, script), passed to the game as raw input.
     ButtonInput input;
     /// How the game's windows look (from the game's data).
@@ -112,6 +121,7 @@ private:
     Presentation presentation_;
     int floats_version_ = -1;   // of the grid whose floats it has
     bool stepped_ = false;
+    uint64_t steps_ = 0;
     std::string error_;
     int next_intent_id_ = 0;
     std::deque<std::shared_ptr<emerald::Intent>> recent_intents_;

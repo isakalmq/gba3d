@@ -32,6 +32,9 @@ public:
     /// Where the picked ROM and its battery save live (in the emulator's file system).
     static std::string rom_path();
     static std::string save_path();
+    /// In a browser, make Godot write user:// through to the page's storage (IndexedDB) after
+    /// a file there was written outside Godot's FileAccess. Does nothing elsewhere.
+    static void sync_storage();
 
     void _ready() override;
     void _process(double delta) override;

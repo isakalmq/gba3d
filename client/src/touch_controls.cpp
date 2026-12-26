@@ -101,6 +101,11 @@ void TouchControls::layout() {
         l_.position = Vector2(pad_centre_.x - shoulder.x / 2, top);
         r_.position = Vector2(buttons.x - shoulder.x / 2, top);
     }
+    // the debug panel's button, small and out of the thumbs' way: in the panel's bottom right
+    // corner, beside Start; over the game, in the top right corner
+    Vector2 dbg(unit * 0.8f, small.y);
+    debug_ = panel_ ? pill(Vector2(o.x + s.x - edge - dbg.x / 2, bottom - dbg.y / 2), dbg)
+                    : pill(Vector2(o.x + s.x - edge - dbg.x / 2, o.y + edge + dbg.y / 2), dbg);
 }
 
 TouchControls::Part TouchControls::hit(Vector2 p) const {
@@ -117,6 +122,7 @@ TouchControls::Part TouchControls::hit(Vector2 p) const {
     if (view_.has_point(p)) return Part::View;
     if (!sharpness_text_.empty() && near(sharpness_)) return Part::Sharpness;
     if (near(view_)) return Part::View;
+    if (near(debug_)) return Part::Debug;
     return Part::None;
 }
 
@@ -171,12 +177,13 @@ void TouchControls::touch(int index, Vector2 p, bool pressed, bool moved) {
         return;
     }
     if (!moved) {
-        Part part = hit(p);
+        Part part = blocked_.has_point(p) ? Part::None : hit(p);
         if (part == Part::None) return;   // not ours: let the rest of the UI have it
         if (part == Part::View) {
             if (on_toggle_view) on_toggle_view();
             queue_redraw();
         } else if (part == Part::Sharpness && on_cycle_sharpness) on_cycle_sharpness();
+        else if (part == Part::Debug && on_toggle_debug) on_toggle_debug();
         fingers_[index] = {part, keys_for(part, p)};
     } else {
         if (it == fingers_.end()) return;
@@ -291,6 +298,7 @@ void TouchControls::_draw() {
     rounded(start_, keys_ & keys::Start, "START");
     rounded(view_, false, toggle_label ? toggle_label() : "3D");
     if (!sharpness_text_.empty()) rounded(sharpness_, false, sharpness_text_.c_str());
+    rounded(debug_, false, "DBG");
 }
 
 }  // namespace gba3d

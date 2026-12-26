@@ -17,6 +17,7 @@
 #include "gbahost.h"
 #include "intents.hpp"
 #include "objects.hpp"
+#include "rom_launcher.hpp"
 #include "tiles.hpp"
 
 using namespace godot;
@@ -147,10 +148,11 @@ void GameSession::_physics_process(double) {
             return;
         }
         stepped_ = true;
+        steps_++;
         presentation_.update(*r.snapshot);
         place_floats();
         // only the HUD shows them, so only describe them while it's shown
-        if (debug_overlays)
+        if (debug.status)
             for (const auto& e : r.events)
                 if (e.kind != emerald::EventKind::PlayerStep) add_event(intents::describe(e));
     }
@@ -194,30 +196,50 @@ void GameSession::_unhandled_input(const Ref<InputEvent>& event) {
     Ref<InputEventKey> k = event;
     if (!host_ || !error_.empty() || k.is_null() || !k->is_pressed() || k->is_echo()) return;
     Key key = k->get_physical_keycode();
-    std::string name = std::filesystem::path(state_path).filename().string();
-    std::error_code ec;
     if (key == KEY_SPACE) submit(emerald::Intent::advance_text());
     else if (key >= KEY_0 && key <= KEY_9) submit(emerald::Intent::choose(key - KEY_0));
     else if (key == KEY_TAB) speed = speed == 1 ? 4 : 1;
     else if (key == KEY_M) {
         audio.muted = !audio.muted;
         add_event(audio.muted ? "sound off" : "sound on");
-    } else if (key == KEY_F5 && !state_path.empty()) {
-        std::vector<uint8_t> buf(gh_state_size(gh_));
-        if (!gh_save_state(gh_, buf.data())) add_event("could not save state");
-        else if (!write_file(state_path, buf)) add_event("could not write state " + name);
-        else add_event("saved state " + name);
-    } else if (key == KEY_F9 && std::filesystem::exists(state_path, ec)) {
-        if (auto err = load_state(state_path); !err.empty()) {
-            add_event(err);
-            return;
-        }
-        presentation_.reset(snapshot());
-        floats_version_ = -1;
-        place_floats();
-        add_event("loaded state " + name);
-    } else return;
+    } else if (key == KEY_F5) save_quick_state();
+    else if (key == KEY_F9) load_quick_state();
+    else return;
     get_viewport()->set_input_as_handled();
+}
+
+bool GameSession::has_quick_state() const {
+    std::error_code ec;
+    return !state_path.empty() && std::filesystem::exists(state_path, ec);
+}
+
+std::string GameSession::save_quick_state() {
+    if (!host_ || state_path.empty()) return "no state file";
+    std::string name = std::filesystem::path(state_path).filename().string(), said;
+    std::vector<uint8_t> buf(gh_state_size(gh_));
+    if (!gh_save_state(gh_, buf.data())) said = "could not save state";
+    else if (!write_file(state_path, buf)) said = "could not write state " + name;
+    else {
+        said = "saved state " + name;
+        RomLauncher::sync_storage();   // in a browser, so the state outlives the page
+    }
+    add_event(said);
+    return said;
+}
+
+std::string GameSession::load_quick_state() {
+    if (!host_ || !error_.empty()) return "the game has stopped";
+    std::string name = std::filesystem::path(state_path).filename().string();
+    if (!has_quick_state()) return "no saved state yet";
+    if (auto err = load_state(state_path); !err.empty()) {
+        add_event(err);
+        return err;
+    }
+    presentation_.reset(snapshot());
+    floats_version_ = -1;
+    place_floats();
+    add_event("loaded state " + name);
+    return "loaded state " + name;
 }
 
 }  // namespace gba3d

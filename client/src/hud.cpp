@@ -5,6 +5,7 @@
 #include <cstdio>
 
 #include <godot_cpp/classes/font.hpp>
+#include <godot_cpp/classes/style_box_flat.hpp>
 #include <godot_cpp/classes/theme.hpp>
 #include <godot_cpp/classes/theme_db.hpp>
 
@@ -62,6 +63,13 @@ void Hud::_ready() {
     set_mouse_filter(MOUSE_FILTER_IGNORE);
     add_theme_font_size_override("normal_font_size", 13);
     add_theme_font_size_override("bold_font_size", 13);
+    // dark behind the text, so it reads over the view too (portrait, a phone turned sideways)
+    Ref<StyleBoxFlat> box;
+    box.instantiate();
+    box->set_bg_color(Color(0.06f, 0.06f, 0.08f, 0.75f));
+    box->set_corner_radius_all(6);
+    box->set_content_margin_all(6);
+    add_theme_stylebox_override("normal", box);
 }
 
 void Hud::_process(double) {
@@ -110,9 +118,10 @@ void Hud::_process(double) {
     int events = 0;
     for (const auto& e : session->recent_events())
         if (events++ < 8) sb += "[color=#96b4c8]" + escape(e) + "[/color]\n";
-    sb +=
-        "[color=#777777]arrows: move  X: run/B  Z: A  Enter: Start  right-click: talk to adjacent\n"
-        "space: text  0-9: menu  Tab: 4x  F3: 2d/3d  F5/F9: save/load state  F1: hide this[/color]";
+    if (show_keys)
+        sb +=
+            "[color=#777777]arrows: move  X: run/B  Z: A  Enter: Start  right-click: talk to adjacent\n"
+            "space: text  0-9: menu  Tab: 4x  F3: 2d/3d  F5/F9: save/load state  F1: debug panel[/color]";
     set_text(String::utf8(sb.c_str()));
 }
 
