@@ -98,6 +98,7 @@ checks its SHA-1). It must never be published:
 | Godot, web and Linux templates | Godot version | about 1 GB |
 | Emscripten (`web` only) | emsdk version | |
 | agbcc | `tools/build_rom.sh` | the decomp's compiler builds on one core |
+| apt packages | the runner image, `tools/setup_cloud.sh` | the package lists and `.deb`s, so a stalled Ubuntu mirror doesn't hold up a job |
 | Blender (`models` only) | Blender version | |
 | `build/rom-states` | `native/tests/rom.*`, `tools/build_rom.sh` | the real-ROM tests' starting states; the first run without them plays a new game |
 | ccache, one for each job that compiles | the job's name, then the commit | compiled objects of godot-cpp, mGBA and our own sources, found by content |

@@ -19,6 +19,7 @@ runs:
       run: |
         sed -nE 's/^(GODOT|EMSDK)_VERSION=(.*)/\L\1\E=\2/p' tools/setup_cloud.sh >>"$GITHUB_OUTPUT"
         # The script installs as root; let the cache (which runs as this user) restore into place.
+        echo "image=$ImageOS-$ImageVersion" >>"$GITHUB_OUTPUT"
         sudo mkdir -p /opt/godot /opt/emsdk "$HOME/.local/share/godot"
         sudo chown -R "$USER" /opt/godot /opt/emsdk "$HOME/.local/share/godot"
 
@@ -37,11 +38,19 @@ runs:
         path: /opt/emsdk
         key: emsdk-${{ steps.versions.outputs.emsdk }}
 
+    # The lists and .debs, so that jobs don't depend on Ubuntu's mirror, which has stalled them for
+    # ten minutes. Per runner image: which packages are missing depends on what it comes with.
+    - name: Cache apt packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/gba3d-apt
+        key: apt-${{ steps.versions.outputs.image }}-${{ hashFiles('tools/setup_cloud.sh') }}
+
     - name: Install tools
       shell: bash
       run: |
-        sudo env HOME="$HOME" tools/setup_cloud.sh --ci ${{ inputs.emsdk == 'true' && ' ' || '--no-emsdk' }}
-        sudo chown -R "$USER" /opt/godot /opt/emsdk "$HOME/.local/share/godot"
+        sudo env HOME="$HOME" APT_KEEP="$HOME/.cache/gba3d-apt" tools/setup_cloud.sh --ci ${{ inputs.emsdk == 'true' && ' ' || '--no-emsdk' }}
+        sudo chown -R "$USER" /opt/godot /opt/emsdk "$HOME/.local/share/godot" "$HOME/.cache"
 
     # What this job compiled before, by content: a checkout gives every file a new time, so a
     # restored CMake build folder would compile everything again, but ccache doesn't look at

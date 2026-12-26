@@ -51,16 +51,23 @@ fetch() {   # url
     echo "$dir/${1##*/}"
 }
 
+# Where to keep the package lists and .debs between runs (CI: .github/actions/setup). With them
+# there, nothing is downloaded: Ubuntu's mirror has stalled CI jobs for ten minutes.
+APT_KEEP="${APT_KEEP:-}"
+apt_opts=(-qq -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
+if [ -n "$APT_KEEP" ]; then
+    mkdir -p "$APT_KEEP/lists/partial" "$APT_KEEP/archives/partial"
+    apt_opts+=(-o "Dir::State::Lists=$APT_KEEP/lists" -o "Dir::Cache::Archives=$APT_KEEP/archives")
+fi
+
 # Runs an apt-get command that only downloads, and starts it again when it takes over two
-# minutes: a mirror sometimes stalls (CI once waited 11 minutes). apt keeps what it already
-# fetched. The last try has no limit, for a connection that is just slow.
+# minutes. apt keeps what it already fetched. The last try has no limit, for a slow connection.
 apt_download() {   # apt-get arguments...
-    local opts=(-qq -o Acquire::Retries=3 -o Acquire::http::Timeout=20 -o Acquire::https::Timeout=20)
-    timeout 120 apt-get "${opts[@]}" "$@" || timeout 120 apt-get "${opts[@]}" "$@" || apt-get "${opts[@]}" "$@"
+    timeout -k 5 120 apt-get "${apt_opts[@]}" "$@" || timeout -k 5 120 apt-get "${apt_opts[@]}" "$@" ||
+        apt-get "${apt_opts[@]}" "$@"
 }
 
 step "apt packages"
-apt_download update
 packages=(
     git curl ca-certificates unzip xz-utils build-essential g++ cmake ninja-build ccache pkg-config
     libmgba-dev libpng-dev binutils-arm-none-eabi
@@ -70,8 +77,13 @@ packages=(
     libxcursor1 libxinerama1 libxrandr2 libfontconfig1 libdbus-1-3 libasound2t64 libpulse0
 )
 [ -n "$ci" ] || packages+=(ffmpeg mesa-utils)
-apt_download install -y --no-install-recommends --download-only "${packages[@]}"
-apt-get install -y -qq --no-install-recommends "${packages[@]}"
+apt_install=(apt-get "${apt_opts[@]}" install -y --no-install-recommends)
+if ! { [ -n "$APT_KEEP" ] && [ -f "$APT_KEEP/complete" ] && "${apt_install[@]}" --no-download "${packages[@]}"; }; then
+    apt_download update
+    apt_download install -y --no-install-recommends --download-only "${packages[@]}"
+    "${apt_install[@]}" "${packages[@]}"
+    [ -z "$APT_KEEP" ] || touch "$APT_KEEP/complete"
+fi
 # tools/ scripts run as python3; when another python3 comes first on PATH, give it the same modules
 # (scipy: the height solver, tools/heights)
 if ! python3 -c 'import numpy, PIL, scipy' 2>/dev/null; then
