@@ -149,6 +149,10 @@ columns of shingles per slope.
 - **Palette.** Reuse warm wall and wood tones, cool blue glass and muted slate
   trim. Reserve stronger colours for roofs, doors and signs. Preserve the red
   Center and blue Mart roofs so players can identify them at a glance.
+- **Materials.** Glass, wood, bare metal and painted metal are shared by every model: the
+  script picks the colour and `kit.glass`, `kit.wood`, `kit.metal` or `kit.painted_metal`
+  says what it is ([shared finishes](#shared-finishes)). Don't model streaks on a window or
+  grain on a board.
 - **Overhangs.** Let the roof cast a soft shadow onto the upper wall. Check that
   doors and signs remain legible in shade. Avoid painting a dark stripe into
   the wall material, which would double the shadow under directional light.
@@ -160,6 +164,26 @@ Review the front and side with the player visible in the outdoor preview above.
 Then check the building beside its neighbours in Godot at the same zoom and
 lighting. Simplify details that disappear at that distance and spend geometry
 on the silhouette, entrances and roof edges first.
+
+### Shared finishes
+
+`kit.glass("#6fb6ee")` is a material of its own. The other three mark a colour of a
+`kit.Palette`, which keeps them in one material per finish:
+
+    COLOURS = {"wall": "#cad8ee", "log": kit.wood("#f4e19a"), "rail": kit.painted_metal("#4e5878")}
+    p = kit.Parts(kit.Palette(NAME, COLOURS), glass=kit.glass("#6db4f0"))
+
+The glb holds only the colours, in materials named `set_glass`, `set_wood`, `set_metal` and
+`set_painted_metal`. The client draws those with their own shaders
+(`godot/assets/lighting/paint_<finish>.gdshader`, the looks in `finishes.gdshaderinc`): slanting
+streaks of sky on glass, grain in wood, a sheen on what is round in metal. To change how glass
+looks, change its shader, and every window follows with nothing exported again. Blender's own
+previews show the plain colours. Each finish a model uses is one more draw surface.
+
+The grain runs along each loose piece's longest edge (`lay_grain` in `interior/finish.py`), so
+model boards as separate pieces. A new finish needs a line in `finish.py`'s table, a shader and
+a line in `SharedFinishes` (`client/src/world_lighting.cpp`); `test_finishes.py` checks that they
+agree.
 
 ### Doors
 
@@ -279,45 +303,45 @@ another, so only the chimney carries the UVs its cement texture needs.
 | hedge | 488–566 per piece, 3,128 across six meshes | 4 per piece | none |
 | iron_fence | 492 straight or corner, 592 end, 692 single, 688 tee, 884 cross, 3,840 across six meshes | 1 | a palette of plain colours |
 | blue_fence | 244 straight or corner, 344 end, 444 single, 316 tee, 388 cross, 1,980 across six meshes | 1 | a palette of plain colours |
-| log_fence | 456 straight, end or single, 684 corner, 912 tee, 1,140 cross, 4,104 across six meshes | 1 | a palette of plain colours |
+| log_fence | 456 straight, end or single, 684 corner, 912 tee, 1,140 cross, 4,104 across six meshes | 2 | a palette of plain colours |
 | fence | 508 straight, end or single, 776 corner, 1,016 tee, 1,256 cross | 3 per piece | none |
 | sign | at most 1,500 | 6 | none |
 | sea_rock | at most 1,200 | 5 | a 4x64 px fade for the darker water round it (alpha blended, like the ledges' shadow) |
-| petalburg_house | 11,088 | 12 | none |
-| petalburg_house_wide | 13,332 | 12 | none |
+| petalburg_house | 11,088 | 13 | none |
+| petalburg_house_wide | 13,332 | 13 | none |
 | rustboro_house, _house_wide, _school, _flats | 3,536–5,726 | 2 | a palette of plain colours |
 | rustboro_cottage, _tower, _apartments | 2,750–6,026 | 2 | a palette of plain colours |
 | devon | 8,684 | 1 | a palette of plain colours |
 | rustboro_fountain | 6,152 | 4 | a palette of plain colours |
 | flower_shop | 6,830 | 2 | a palette of plain colours |
-| briney_cottage | 6,070 | 1 | a palette of plain colours |
-| wood_sign | 780 | 1 | a palette of plain colours |
+| briney_cottage | 6,070 | 2 | a palette of plain colours |
+| wood_sign | 780 | 2 | a palette of plain colours |
 | puddle | at most 110 per piece, 490 across nine meshes | 2 | a palette of plain colours |
 | soil_bed | at most 898 per piece, 2,914 across nine meshes | 1 | a palette of plain colours |
-| verdanturf_house | 10,448 | 4 | a palette of plain colours |
-| verdanturf_house_wide | 12,620 | 4 | a palette of plain colours |
+| verdanturf_house | 10,448 | 5 | a palette of plain colours |
+| verdanturf_house_wide | 12,620 | 5 | a palette of plain colours |
 | battle_tent | 10,682 | 3 | a palette of plain colours |
-| flower_box | 2,520 | 1 | a palette of plain colours |
-| flower_box_long | 4,312 | 1 | a palette of plain colours |
+| flower_box | 2,520 | 2 | a palette of plain colours |
+| flower_box_long | 4,312 | 2 | a palette of plain colours |
 | tall_flowers_yellow, _pink | 692 | 1 | a palette of plain colours |
-| gym | 10,922 | 11 | none |
+| gym | 10,922 | 12 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
 | ledges | about 9,200 for the six pieces (260 KiB) | 3 | the 512x256 px rock texture and a 4x64 px shadow gradient |
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | lamppost | 2,612, 58 KiB | 2 | none |
-| bridge | 7,680 across 32 plank tiles (16 without posts) and 12 ripple tiles (planks 40, planks_ns 312, planks_low_ns 240, ripples_ns 152), 314 KiB | 7 | none |
-| treehouse | 6,108 across five meshes, 184 KiB | 2 | two palettes of plain colours |
+| bridge | 7,680 across 32 plank tiles (16 without posts) and 12 ripple tiles (planks 40, planks_ns 312, planks_low_ns 240, ripples_ns 152), 314 KiB | 4 | none |
+| treehouse | 6,108 across five meshes, 184 KiB | 3 | two palettes of plain colours |
 | fortree_tree | 4,680 across two meshes, 154 KiB | 2 | two palettes of plain colours |
-| rope_bridge | 3,296 across eight meshes, 114 KiB | 1 | a palette of plain colours |
+| rope_bridge | 3,296 across eight meshes, 114 KiB | 2 | a palette of plain colours |
 | fallarbor_house, _ash | 5,824 | 6 | a palette of plain colours |
-| fallarbor_house_telescope | 7,780 | 6 | a palette of plain colours |
+| fallarbor_house_telescope | 7,780 | 8 | a palette of plain colours |
 | fallarbor_tree | 1,330 | 1 | a palette of plain colours |
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
 | olive_stone | 136 across two meshes | 1 | none, one plain colour |
 | crater | 751 | 1 | a palette of plain colours |
-| mossdeep_house | 6,780 | 4 | a palette of plain colours |
-| mossdeep_house_wide | 7,024 | 4 | a palette of plain colours |
+| mossdeep_house | 6,780 | 6 | a palette of plain colours |
+| mossdeep_house_wide | 7,024 | 6 | a palette of plain colours |
 | space_center | 14,286 | 4 | two palettes of plain colours |
 | mossdeep_tree | 1,469 | 1 | a palette of plain colours |
 | mossdeep_tree_big | 2,310 | 1 | a palette of plain colours |
@@ -325,12 +349,12 @@ another, so only the chimney carries the UVs its cement texture needs.
 | slateport_house, _wide | 2,694–3,654 | 3 | a palette of plain colours |
 | seashore_house | 3,028 | 2 | a palette of plain colours |
 | slateport_harbor, _museum, _shipyard, _fan_club, _lighthouse | 1,796–4,994 | 2–3 | a palette of plain colours |
-| market_stall | at most 1,428 per piece, 3,584 across three meshes | 1 | a palette of plain colours |
-| market_goods | at most 1,724 per piece, 11,878 across twelve meshes | 1 | a palette of plain colours |
-| sailboat | 1,742 for one, 3,484 for the pair | 1 | a palette of plain colours |
-| rowboat | 1,156 | 1 | a palette of plain colours |
+| market_stall | at most 1,428 per piece, 3,584 across three meshes | 2 | a palette of plain colours |
+| market_goods | at most 1,724 per piece, 11,878 across twelve meshes | 2 | a palette of plain colours |
+| sailboat | 1,742 for one, 3,484 for the pair | 2 | a palette of plain colours |
+| rowboat | 1,156 | 2 | a palette of plain colours |
 | sea_wall | 56 for a side, 112 for a corner | 1 | a palette of plain colours |
-| bollard | 516 | 1 | a palette of plain colours |
+| bollard | 516 | 2 | a palette of plain colours |
 | round_bush | 2,117 | 1 | a palette of plain colours |
 | dewford_house, _hall | 6,012–6,956 | 3 | a palette of plain colours |
 | dewford_tree | 685 | 1 | a palette of plain colours |
@@ -339,19 +363,19 @@ another, so only the chimney carries the UVs its cement texture needs.
 | lilycove_museum | 7,590 | 3 | a palette of plain colours |
 | lilycove_museum_steps | 824 across two meshes | 1 | a palette of plain colours |
 | lilycove_store, _contest_hall, _motel, _harbor | 3,700–5,692 | 3–4 | a palette of plain colours; the harbor's roof has a metal of its own |
-| beacon | 1,112 | 1 | a palette of plain colours |
-| pacifidlog_house | 10,060 with its door | 2 | a palette of plain colours |
+| beacon | 1,112 | 2 | a palette of plain colours |
+| pacifidlog_house | 10,060 with its door | 3 | a palette of plain colours |
 | mauville_house, _shut, _bike_shop | 1,872–2,652 | 3–4 | a palette of plain colours |
-| mauville_house_iron | 3,972 | 4 | a palette of plain colours |
-| trick_house | 5,268 | 4 | a palette of plain colours |
+| mauville_house_iron | 3,972 | 5 | a palette of plain colours |
+| trick_house | 5,268 | 5 | a palette of plain colours |
 | mauville_block, winstrate_house, cycling_road_gate | 2,536–3,998 | 2–3 | a palette of plain colours |
 | mauville_game_corner | 6,538 | 5 | a palette of plain colours |
-| parked_bikes | 4,624 | 1 | a palette of plain colours |
+| parked_bikes | 4,624 | 3 | a palette of plain colours |
 | hot_spring | 20,426 | 3 | the stones' paint and relief (768x384), drawn by its script |
 | duckboard | 88–816 per piece | 1 | a palette of plain colours |
 | sand_heap | 306 | 1 | none |
 | steam | 400 per puff | 1 | none |
-| raft | 20–366 per piece, 3,266 across twenty meshes | 1 | a palette of plain colours |
+| raft | 20–366 per piece, 3,266 across twenty meshes | 2 | a palette of plain colours |
 | floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |
 

@@ -62,7 +62,7 @@ def build(name, out, blend):
     kit.reset()
     p = kit.Parts(
         kit.Palette("mauville_game_corner", COLOURS, rough=0.65),
-        glass=kit.material("glass", base="#86c8f0", rough=0.25),
+        glass=kit.glass("#86c8f0"),
         bulb=kit.material("bulb", base="#a8e0ff", rough=0.2, emission="#94deff", emission_strength=0.2),
         lamp=kit.material("lamp", base="#ffd878", rough=0.2, emission="#f6c562", emission_strength=0.45),
         inside=kit.material("inside", base="#413141", rough=0.9),

@@ -53,7 +53,7 @@ data-tool:
 tools-test: data-tool
 	cd tools/heights && python3 -m unittest discover -s . -q
 	cd tools/mapviewer && python3 -m unittest discover -s . -q
-	python3 -m unittest -q tools.blender.characters.test_generated
+	python3 -m unittest -q tools.blender.characters.test_generated tools.blender.interior.test_finishes
 
 # Regenerate the generated game data from the decomp that `make rom` built and fail if any of
 # it differs from what is committed (bpee.json, heights_bpee.json, windows_bpee.json). The

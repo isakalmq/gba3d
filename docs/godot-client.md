@@ -20,7 +20,17 @@ client/          the client (C++, a GDExtension): make client builds godot/bin/l
   src/presentation.*   shared visual state: interpolated positions between tiles
   src/floats.*         how what floats gives under the player (Pacifidlog's logs), part of Presentation
   src/map_view_2d.*    the simple 2D view (also used as the minimap)
-  src/world_view_3d.*  the optional 3D layer (WorldView3D: Godot has a World3D of its own)
+  src/world_view_3d.*  the optional 3D layer (WorldView3D: Godot has a World3D of its own): the camera,
+                       when to rebuild the map, and the parts below
+  src/world_terrain.*  its ground, cliffs and water: the terrain mesh and the materials
+  src/world_props.*    what stands on the ground: batches of props, buildings, floating logs
+  src/world_people.*   the player, the NPCs, what they ride and Fly's bird
+  src/world_ground.*   how high people stand anywhere on the map, without Godot
+  src/world_rooms.*    rooms modelled piece by piece
+  src/world_doors.*    the doors of placed models
+  src/world_marks.*    footprints, tire tracks and ripples
+  src/world_reflection.*  the people mirrored in still water
+  src/world_models.*   loading models, and world_meshes.* the plain meshes and materials
   src/world_plan.*     what the 3D layer builds for a map, without Godot (tested in client/tests)
   src/world_lighting.*  daylight, rooms, painted materials and contact shadows
   src/map_renderer.*   renders maps offline with WorldView3D for the map viewer (--render-maps)
@@ -97,7 +107,7 @@ with its transform (`Xform`, as Godot's `Transform3D`), the contact shade and wh
 stand higher. What each tile's surface is (level floor, slope, bank, rock in the sea, water)
 is the bridge's to decide: `plan_world` collects what the grid, the objects and the heights
 say of every tile (`TerrainFacts`) and `emerald::classify_terrain` answers once for all that
-follows ([height-solver.md](height-solver.md)). `WorldView3D::build` then
+follows ([height-solver.md](height-solver.md)). `WorldTerrain::build` and `WorldProps::build` then
 only turns the plan into MultiMeshes, materials and textures. `make client-test` checks plans
 on hand-made grids.
 
@@ -434,6 +444,9 @@ light. Games without a height table default to daylight outside modelled rooms.
   palette gets the Blender kit's exposure and a soft rim after recolouring.
   Decals, emissive materials and unlit surfaces keep their imported materials.
   Surface overrides and copies of batched meshes keep the GLBs unchanged.
+- The [finishes models share](../tools/blender/overworld/README.md#shared-finishes) are the same
+  paint with a look on top (`finishes.gdshaderinc`): `paint_glass`, `paint_wood`, `paint_metal`
+  and `paint_painted_metal.gdshader`, picked by the material's name, `set_glass` and so on.
 - `paint_sway.gdshader` is the same paint for flowers. It leans them in the wind as the
   game's frames do (`sways` in `objects_<game>.json`, [object mapping](objects.md)): by the
   same distance, step by step with a soft ease between, each clump as many steps late as the
@@ -534,7 +547,7 @@ from the decomp): ponds and Sootopolis's crater lake, not the sea. As on the GBA
 `WorldPlan::reflections` lists the reflecting tiles with their surface height, and the water
 styles' alpha marks them for the shader.
 
-While such water is near where the camera looks, `WorldView3D::update_reflection` places a
+While such water is near where the camera looks, `WorldReflection::update` places a
 second camera in a `SubViewport` at half the view's size, mirrored in the nearest reflecting
 water's level. A camera can't be a reflection, so its X axis is turned back and the water
 shader samples the picture at `1 - x`. That camera sees only render layer 2 (`People`, which
@@ -559,7 +572,7 @@ one log to the next as they step, and it bobs back up after. A little swell keep
 a type gives is its `buoyancy` ([objects.md](objects.md#rafts-and-floating-logs)).
 
 `GameSession` places the bodies whenever the grid changes, and they step with the game's frames.
-`WorldView3D::update_floats` lays the models there, and the player stands on them (`ground_at`). The
+`WorldProps::update_floats` lays the models there, and the player stands on them (`WorldGround::under`). The
 camera stays at the logs' resting height, so the picture doesn't bob. The water can't be seen
 through, so a log that goes under is cut off by its surface, its foam closes in and a dark streak
 comes up (`float_parts`).
@@ -575,7 +588,7 @@ them and for as long as it keeps them. `ground_marks.hpp` (no Godot, `make clien
 how each looks at a moment: footprints and tracks stay until the game starts to flicker them
 out, then fade instead of flickering; a ripple bubbles in place on the tile of whoever made it,
 showing the game's own sequence of pictures, blended into each other, faint and kept inside the
-coast. `WorldView3D::update_marks` draws them in two MultiMeshes of flat quads, rebuilt every
+coast. `WorldMarks::update` draws them in two MultiMeshes of flat quads, rebuilt every
 frame: footprints and tire tracks multiplied into the ground under them
 (`assets/terrain/ground_marks.gdshader`, the prints and the straight or turning track drawn by
 the shader), and ripples as light rings on the water (`ripples.gdshader`). Both shaders use the stencil

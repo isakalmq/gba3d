@@ -15,9 +15,9 @@ import kit  # noqa: E402
 
 LEAN = math.radians(14)
 COLOURS = {
-    "frame": "#6b4252",
-    "lit": "#a5736b",
-    "board": "#dcb09f",
+    "frame": kit.wood("#6b4252"),
+    "lit": kit.wood("#a5736b"),
+    "board": kit.wood("#dcb09f"),
     "paper": "#f3dad0",
     "ink": "#5d3b4a",
 }

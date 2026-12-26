@@ -19,10 +19,10 @@ import kit  # noqa: E402
 RADIUS, HEIGHT = 0.155, 0.56
 SIDES = 12
 COLOURS = {
-    "bark": "#a0665a",
-    "groove": "#7c5450",
+    "bark": kit.wood("#a0665a"),
+    "groove": kit.wood("#7c5450"),
     "rim": "#d99a74",
-    "wood": "#f7c79a",
+    "wood": kit.wood("#f7c79a"),
     "ring": "#e3a77f",
 }
 

@@ -87,7 +87,7 @@ class Builder:
     def __init__(self):
         kit.reset()
         self.palette = kit.Palette("rustboro", COLOURS, rough=0.8)
-        self.glass = kit.material("glass", base="#8ec0e8", rough=0.25)
+        self.glass = kit.glass("#8ec0e8")
         self.inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
         self.parts = []
         self.leaves = []  # doors, meshes of their own
