@@ -386,7 +386,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | duckboard | 88–816 per piece | 1 | a palette of plain colours |
 | sand_heap | 306 | 1 | none |
 | steam | 400 per puff | 1 | none |
-| pokemon_league | 12,060 with the door | 5 | a palette of plain colours |
+| pokemon_league | 11,944 with the door | 4 | a palette of plain colours |
 | league_gate | 3,916 wide, 3,604 narrow | 1 | a palette of plain colours |
 | cobble_wall | 779–941 per piece | 1 | a palette of plain colours |
 | low_flowers | 768 per tile | 1 | a palette of plain colours |

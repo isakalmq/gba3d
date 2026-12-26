@@ -80,9 +80,9 @@ class Face:
         ob.matrix_basis = Matrix.Translation(self.a) @ turn @ ob.matrix_basis
         return ob
 
-    def mark(self, u0, u1, z0, z1, drop=0.0, out=0.01):
-        """A flat mark, its right end `drop` lower than its left."""
-        return [self.at(u0, z0, out), self.at(u1, z0 - drop, out), self.at(u1, z1 - drop, out), self.at(u0, z1, out)]
+    def mark(self, u0, u1, z0, z1, out):
+        """A flat mark `out` from the wall."""
+        return [self.at(u0, z0, out), self.at(u1, z0, out), self.at(u1, z1, out), self.at(u0, z1, out)]
 
 
 def faces():
@@ -127,11 +127,11 @@ def window(p, wall, x, z0, z1):
     p.box("slate", (x - half + 0.07, y - 0.035, middle - 0.025), (x + half - 0.07, y + 0.01, middle + 0.025))
 
 
-def tiled(p, face, bays, lean, start=0.0, end=0.0):
-    """A face of glossy orange tiles in `bays` between posts, with streaks of light down to the right
-    (lean 1) or to the left (-1), and a grille along its foot."""
+def tiled(p, face, bays, start=0.0, end=0.0):
+    """A face of glossy orange tiles in `bays` between posts, with a grille along its foot. The streaks of
+    light drawn over them are left out: a glare painted on stands still when the view moves."""
     wide = (face.long - start - end) / bays
-    lines, streaks, holes = [], [], []
+    lines, holes = [], []
     for i in range(bays):
         u0, u1 = start + i * wide + 0.09, start + (i + 1) * wide - 0.09
         face.box(p, "gloss", u0 - 0.02, u1 + 0.02, 0, ROOF, 0.0)
@@ -141,11 +141,6 @@ def tiled(p, face, bays, lean, start=0.0, end=0.0):
         for k in range(1, 11):
             z = 0.75 + (ROOF - 0.75) * k / 11
             lines.append(face.mark(u0, u1, z - 0.012, z + 0.012, out=0.006))
-        fall = (u1 - u0) * lean
-        for z, thick in ((7.95, 0.27), (7.5, 0.07), (5.35, 0.27), (4.9, 0.07), (2.75, 0.27), (2.3, 0.07)):
-            z -= (u0 - start) * lean if lean > 0 else (u0 - start - face.long) * lean
-            if min(z, z - fall) - thick > 0.8 and max(z, z - fall) < ROOF:
-                streaks.append(face.mark(u0, u1, z - thick, z, fall, 0.01))
         columns, rows = 5, 6
         du, dz = (u1 - u0) / columns, 0.66 / rows
         for r in range(rows):
@@ -157,7 +152,6 @@ def tiled(p, face, bays, lean, start=0.0, end=0.0):
         face.box(p, "slate", u0, u1, 0, 0.09, 0.05, bevel=0.01)
         face.box(p, "band", u0, u1, 0.75 - 0.02, 0.75 + 0.03, 0.03)
     p.paint("line", lines)
-    p.paint("glint", streaks)
     p.paint("grey", holes)
     for i in range(bays + 1):
         u = start + i * wide
@@ -175,12 +169,12 @@ def walls(p):
     kit.cut(body, (-GLASS, FRONT - 0.5, -0.2), (GLASS, FRONT + 0.75, DOOR_TOP), p.mat("inside"))
     front(p)
     right, east, back_right, _, back_left, west, left = others
-    tiled(p, right, 2, -1, start=0.12)
-    tiled(p, left, 2, 1, end=0.12)
-    tiled(p, east, 4, -1)
-    tiled(p, west, 4, 1)
-    tiled(p, back_right, 2, -1, end=0.12)
-    tiled(p, back_left, 2, 1, start=0.12)
+    tiled(p, right, 2, start=0.12)
+    tiled(p, left, 2, end=0.12)
+    tiled(p, east, 4)
+    tiled(p, west, 4)
+    tiled(p, back_right, 2, end=0.12)
+    tiled(p, back_left, 2, start=0.12)
     for y in (FRONT, BACK):  # the white posts at the corners
         for s in (-1, 1):
             x0, x1 = sorted((s * (CORNER - 0.27), s * (CORNER + 0.03)))
@@ -308,7 +302,6 @@ def main():
         palette,
         glass=kit.glass("#84c5de"),
         gloss=kit.material("gloss", base=COLOURS["band"], rough=0.25),
-        glint=kit.material("glint", base=COLOURS["pale"], rough=0.3),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     leaves = door(p)
