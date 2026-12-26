@@ -446,6 +446,29 @@ TEST_SUITE("data") {
         for (float x : {1.5f, 2.f, 2.5f, 3.f, 4.f}) CHECK(rock(x));
     }
 
+    TEST_CASE("the lip under a wall carries its rock on to a corner between two lips") {
+        // as on Mt. Chimney, with the corner right beside the wall
+        auto in = input({".##~~", ".##~~", "...#~", "....."}, {"31000", "31000", "33300", "33333"});
+        for (int k : {1, 2, 6, 7}) in.tiles[k].role = SurfaceRole::Face;
+        for (int k : {11, 12, 18, 19}) in.tiles[k].role = SurfaceRole::Lip;
+        in.tiles[13].role = SurfaceRole::Corner;
+        for (int k : {2, 7, 13}) bank(in.tiles[k], 0, Foot::Water);
+        auto mesh = build_terrain(in);
+        for (int i = 3; i <= 2 * in.detail; ++i) {
+            const float x = 1 + i / static_cast<float>(in.detail);
+            bool found = false, rock = false;
+            for (size_t k = 0; k < mesh.vertex_count(); ++k) {
+                auto [px, py, pz] = at(mesh, k);
+                if (std::fabs(px - x) > 1e-4f || py != 3 || pz != 2) continue;
+                found = true;
+                rock |= mesh.attributes[4 * k + 2] == 1;
+            }
+            CAPTURE(x);
+            CHECK(found);
+            CHECK(rock);
+        }
+    }
+
     TEST_CASE("a lip that ends at a wall runs straight up to it") {
         auto in = input({"#~~", "#..", "#.."}, {"100", "111", "111"});
         for (int k : {0, 3, 6}) in.tiles[k].role = SurfaceRole::Face;
