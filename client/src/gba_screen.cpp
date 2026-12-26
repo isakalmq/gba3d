@@ -2,7 +2,9 @@
 
 #include <cmath>
 
+#include <godot_cpp/classes/font.hpp>
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
+#include <godot_cpp/classes/theme_db.hpp>
 
 #include "game_session.hpp"
 
@@ -67,12 +69,13 @@ std::optional<Vector2> GbaTileOverlay::tile_origin() const {
 
 void GbaTileOverlay::_draw() {
     const auto& debug = session->debug;
-    if (!debug.grid && !debug.picked) return;
+    if (!debug.grid && !debug.picked && debug.layer == TileLayer::None) return;
     auto origin = tile_origin();
     if (!origin) return;
     Rect2 pic = picture();
     float scale = pic.size.x / GbaWidth;
     auto to_local = [&](Vector2 gba) { return pic.position + gba * scale; };
+    if (debug.layer != TileLayer::None) draw_layer(*origin, pic);
     if (debug.grid) {
         Color line(1, 1, 1, 0.35f);
         float x0 = std::fmod(origin->x, TilePixels), y0 = std::fmod(origin->y, TilePixels);
@@ -91,6 +94,41 @@ void GbaTileOverlay::_draw() {
             draw_rect(tile, Color(1, 0.85f, 0.2f), false, std::max(2.f, scale));
         }
     }
+}
+
+void GbaTileOverlay::draw_layer(Vector2 origin, Rect2 pic) {
+    const TileLayer layer = session->debug.layer;
+    float scale = pic.size.x / GbaWidth, cell = TilePixels * scale;
+    Ref<Font> font = ThemeDB::get_singleton()->get_fallback_font();
+    int x0 = static_cast<int>(std::floor(-origin.x / TilePixels)),
+        y0 = static_cast<int>(std::floor(-origin.y / TilePixels));
+    for (int y = y0; y <= y0 + 11; y++)
+        for (int x = x0; x <= x0 + 16; x++) {
+            const emerald::TileInfo* t = session->tile(x, y);
+            if (!t) continue;
+            Vector2 corner = pic.position + (origin + Vector2(x, y) * TilePixels) * scale;
+            int quarters = layer_by_quarter(layer) ? 4 : 1;
+            for (int q = 0; q < quarters; q++) {
+                std::string v = layer_value(layer, *t, q);
+                if (v.empty()) continue;
+                Color c = layer_colour(layer, v, *t, session->game(), q);
+                c.a = 0.45f;
+                Rect2 r = quarters == 1 ? Rect2(corner, Vector2(cell, cell))
+                                        : Rect2(corner + Vector2(q & 1, q >> 1) * cell / 2, Vector2(cell, cell) / 2);
+                r = r.intersection(pic);
+                if (r.has_area()) draw_rect(r, c);
+            }
+            // the number itself, where there is room for it
+            if ((layer == TileLayer::Height && t->height) || layer == TileLayer::Elevation) {
+                if (cell < 18 || !pic.encloses(Rect2(corner, Vector2(cell, cell)))) continue;
+                String n = String::num_int64(layer == TileLayer::Height ? *t->height : t->elevation);
+                int px = static_cast<int>(cell * 0.45f);
+                Vector2 sz = font->get_string_size(n, HORIZONTAL_ALIGNMENT_LEFT, -1, px);
+                Vector2 at = corner + Vector2((cell - sz.x) / 2, (cell + font->get_ascent(px)) / 2 - 1);
+                draw_string(font, at + Vector2(1, 1), n, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(0, 0, 0, 0.8f));
+                draw_string(font, at, n, HORIZONTAL_ALIGNMENT_LEFT, -1, px, Color(1, 1, 1));
+            }
+        }
 }
 
 void GbaTileOverlay::_gui_input(const Ref<InputEvent>& event) {

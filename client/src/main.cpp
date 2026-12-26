@@ -335,6 +335,10 @@ void Gba3dMain::start(std::map<std::string, std::string> args) {
     stats_->session = session_;
     stats_->set_h_size_flags(Control::SIZE_SHRINK_BEGIN);
     debug_overlay_->add_child(stats_);
+    auto* legend = memnew(LayerLegend);
+    legend->set_name("LayerLegend");
+    legend->session = session_;
+    debug_overlay_->add_child(legend);
     inspector_ = memnew(TileInspector);
     inspector_->set_name("TileInspector");
     inspector_->session = session_;
@@ -683,6 +687,20 @@ std::string Gba3dMain::run_script() {
         script_hold_ = script_wait_ = static_cast<int>(*frames);
         return "";
     }
+    if (name == "state-save" || name == "state-load") {
+        // state-save:NAME  state-load:NAME  a named state in the debug panel's list (a test
+        // checkpoint loads by its name too); stops the script when it fails
+        std::string said =
+            name == "state-save" ? debug_panel_->states->save(trim(rest)) : debug_panel_->states->load(trim(rest));
+        UtilityFunctions::print(String::utf8(said.c_str()));
+        return said.rfind(name == "state-save" ? "saved" : "loaded", 0) == 0 ? "" : said;
+    }
+    if (name == "states") {
+        // states  the debug panel open at its savestate list
+        debug_panel_->open(true);
+        debug_panel_->open_states();
+        return "";
+    }
     if (name == "face") {
         // face:up|down|left|right  turn without walking
         const std::pair<const char*, emerald::Dir> dirs[] = {{"up", emerald::Dir::North},
@@ -695,6 +713,17 @@ std::string Gba3dMain::run_script() {
                 return "";
             }
         return bad;
+    }
+    if (name == "layer") {
+        // layer:NAME  the debug mode's tile layer, by its name in the panel ("height", "tile class")
+        bool found = false;
+        for (int i = 0; i < TileLayerCount; i++)
+            if (trim(rest) == layer_name(static_cast<TileLayer>(i))) {
+                session_->debug.layer = static_cast<TileLayer>(i);
+                found = true;
+            }
+        if (!found) return bad;
+        return "";
     }
     std::vector<int> nums;
     if (!rest.empty())

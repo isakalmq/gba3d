@@ -9,6 +9,7 @@
 #include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/input_event_key.hpp>
+#include <godot_cpp/classes/line_edit.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/window.hpp>
 #include <godot_cpp/variant/utility_functions.hpp>
@@ -92,6 +93,7 @@ std::string GameSession::open(const std::string& rom, const std::string& save, c
     if (!host_->error().empty()) return close(host_->error());
     std::error_code ec;
     state_path = state.empty() ? std::filesystem::path(rom).replace_extension(".ss1").string() : state;
+    states_ = std::make_unique<StateLibrary>(state_path, rom);
     if (!state.empty() && std::filesystem::exists(state, ec))
         if (auto err = load_state(state); !err.empty()) return close(err);
     presentation_.reset(snapshot());
@@ -138,7 +140,9 @@ void GameSession::add_event(std::string e) {
 
 void GameSession::_physics_process(double) {
     if (!host_ || !error_.empty()) return;
-    uint32_t raw = input.held(get_window()->has_focus());
+    // not the keys typed into a text field (the debug panel's state name)
+    Control* focus = get_viewport()->gui_get_focus_owner();
+    uint32_t raw = input.held(get_window()->has_focus() && !Object::cast_to<LineEdit>(focus));
     // The bridge doesn't throw: a read it can't make ends the frame with an error, and the
     // game can't go on from there, so stop stepping and let the client say why.
     for (int i = 0; i < speed; i++) {
@@ -214,11 +218,44 @@ bool GameSession::has_quick_state() const {
 }
 
 std::string GameSession::save_quick_state() {
-    if (!host_ || state_path.empty()) return "no state file";
-    std::string name = std::filesystem::path(state_path).filename().string(), said;
+    if (state_path.empty()) return "no state file";
+    return save_state_to(state_path, std::filesystem::path(state_path).filename().string());
+}
+
+std::string GameSession::load_quick_state() {
+    if (!has_quick_state()) return "no saved state yet";
+    return load_state_from(state_path, std::filesystem::path(state_path).filename().string());
+}
+
+std::string GameSession::save_named_state(const std::string& wanted) {
+    if (!states_) return "the game has not started";
+    std::string name = StateLibrary::clean(wanted);
+    std::error_code ec;
+    std::filesystem::create_directories(states_->folder(), ec);
+    std::string said = save_state_to(states_->path_of(name).string(), name);
+    // the GBA screen beside it, to tell states apart in the list
+    Ref<ImageTexture> shot = screen();
+    if (shot.is_valid() && shot->get_image().is_valid())
+        shot->get_image()->save_png(String::utf8(states_->picture_of(name).string().c_str()));
+    RomLauncher::sync_storage();
+    return said;
+}
+
+std::string GameSession::load_saved_state(const SavedState& state) { return load_state_from(state.path, state.name); }
+
+std::string GameSession::delete_saved_state(const SavedState& state) {
+    if (!states_ || !states_->remove(state)) return "could not delete " + state.name;
+    RomLauncher::sync_storage();
+    add_event("deleted state " + state.name);
+    return "deleted state " + state.name;
+}
+
+std::string GameSession::save_state_to(const std::string& path, const std::string& name) {
+    if (!host_) return "the game has not started";
+    std::string said;
     std::vector<uint8_t> buf(gh_state_size(gh_));
     if (!gh_save_state(gh_, buf.data())) said = "could not save state";
-    else if (!write_file(state_path, buf)) said = "could not write state " + name;
+    else if (!write_file(path, buf)) said = "could not write state " + name;
     else {
         said = "saved state " + name;
         RomLauncher::sync_storage();   // in a browser, so the state outlives the page
@@ -227,11 +264,9 @@ std::string GameSession::save_quick_state() {
     return said;
 }
 
-std::string GameSession::load_quick_state() {
+std::string GameSession::load_state_from(const std::string& path, const std::string& name) {
     if (!host_ || !error_.empty()) return "the game has stopped";
-    std::string name = std::filesystem::path(state_path).filename().string();
-    if (!has_quick_state()) return "no saved state yet";
-    if (auto err = load_state(state_path); !err.empty()) {
+    if (auto err = load_state(path); !err.empty()) {
         add_event(err);
         return err;
     }
