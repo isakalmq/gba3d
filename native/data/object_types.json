@@ -542,6 +542,63 @@
    "label": "Poké Mart",
    "model": {"scene": "overworld/poke_mart", "at": [2.0, 2.5]}
   },
+  "frontier_house": {
+   "label": "Battle Frontier house", "model": {"scene": "overworld/frontier_house", "at": [1.5, 2.5]}
+  },
+  "frontier_house.wide": {
+   "label": "Wide Battle Frontier house", "model": {"scene": "overworld/frontier_house_wide", "at": [3.0, 2.5]}
+  },
+  "frontier_lounge": {
+   "label": "Battle Frontier lounge", "model": {"scene": "overworld/frontier_lounge", "at": [1.5, 2.5]}
+  },
+  "exchange_corner": {
+   "label": "Exchange Service Corner", "model": {"scene": "overworld/exchange_corner", "at": [3.5, 2.5]}
+  },
+  "ranking_hall": {
+   "label": "Ranking Hall", "model": {"scene": "overworld/ranking_hall", "at": [3.5, 2.5]}
+  },
+  "reception_gate": {
+   "label": "Battle Frontier reception gate", "model": {"scene": "overworld/reception_gate", "at": [3.5, 1.5]}
+  },
+  "battle_dome": {
+   "label": "Battle Dome", "model": {"scene": "overworld/battle_dome", "at": [5.5, 10.5]}
+  },
+  "battle_factory": {
+   "label": "Battle Factory", "model": {"scene": "overworld/battle_factory", "at": [6.5, 4.5]}
+  },
+  "battle_pike": {
+   "label": "Battle Pike", "model": {"scene": "overworld/battle_pike", "at": [2.5, 6.5]}
+  },
+  "battle_tower": {
+   "label": "Battle Tower", "model": {"scene": "overworld/battle_tower", "at": [8.5, 13.5]}
+  },
+  "battle_pyramid": {
+   "label": "Battle Pyramid", "model": {"scene": "overworld/battle_pyramid", "at": [6.5, 7.5]}
+  },
+  "battle_arena": {
+   "label": "Battle Arena on its deck", "stand_height": 0.06, "model": {"scene": "overworld/battle_arena", "at": [6.5, 4.5]}
+  },
+  "battle_arena.gate": {
+   "label": "Gate before the Battle Arena", "model": {"scene": "overworld/battle_arena_gate", "at": [3.5, -0.5], "flat": true}
+  },
+  "battle_palace": {
+   "label": "Battle Palace", "model": {"scene": "overworld/battle_palace", "at": [5.5, 5.5]}
+  },
+  "frontier_arch": {
+   "label": "Arch over the Battle Frontier's road", "model": {"scene": "overworld/frontier_arch", "at": [2.5, -0.5], "flat": true}
+  },
+  "footprint": {
+   "label": "Ground that the building behind it stands out over", "drawn": false
+  },
+  "flower_trough": {
+   "label": "Trough of red flowers", "model": {"props": ["overworld/flower_trough"], "flat": true}
+  },
+  "planter.block": {
+   "label": "Garden planter beside a white block", "model": {"props": ["overworld/planter_block"]}
+  },
+  "sea_wall.flag": {
+   "label": "Low white wall with a flag on it", "model": {"props": ["overworld/frontier_flag"], "flat": true}
+  },
   "unknown": {"label": "Unnamed object", "identified": false},
   "unknown.plant": {"label": "Unnamed plant", "identified": false}
  }

@@ -16,9 +16,9 @@ using namespace godot;
 namespace gba3d {
 
 namespace {
-/// Moving water and steam in models, by the name of its material in the glb. Each shader says what it
+/// Moving water, steam and cloth in models, by the name of its material in the glb. Each shader says what it
 /// reads from the UVs.
-const std::map<std::string, const char*> WaterSurfaces = {
+const std::map<std::string, const char*> MovingSurfaces = {
     {"water_pool", "res://assets/terrain/pool.gdshader"},
     {"water_flow", "res://assets/terrain/flow.gdshader"},
     {"water_dribble", "res://assets/terrain/dribble.gdshader"},
@@ -27,6 +27,7 @@ const std::map<std::string, const char*> WaterSurfaces = {
     {"water_fall", "res://assets/terrain/waterfall.gdshader"},
     {"water_foam", "res://assets/terrain/foam.gdshader"},
     {"steam", "res://assets/terrain/steam.gdshader"},
+    {"flag", "res://assets/terrain/flag.gdshader"},
 };
 /// The finishes models share (tools/blender/interior/finish.py), by the name of their material in the
 /// glb. Each shader draws its finish over the model's own colour.
@@ -65,14 +66,14 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
     using M = BaseMaterial3D;
     Ref<M> base = source;
     if (base.is_valid()) {
-        auto water = WaterSurfaces.find(std::string(String(base->get_name()).utf8().get_data()));
-        if (water != WaterSurfaces.end()) {
+        auto moving = MovingSurfaces.find(std::string(String(base->get_name()).utf8().get_data()));
+        if (moving != MovingSurfaces.end()) {
             auto& slot = materials_[{mesh, source}];
             if (slot.is_null()) {
-                Ref<ShaderMaterial> flowing;
-                flowing.instantiate();
-                flowing->set_shader(ResourceLoader::get_singleton()->load(water->second));
-                slot = flowing;
+                Ref<ShaderMaterial> own;
+                own.instantiate();
+                own->set_shader(ResourceLoader::get_singleton()->load(moving->second));
+                slot = own;
             }
             return slot;
         }

@@ -127,14 +127,15 @@ class Outlines:
 
     def _colours_of(self, cls: str) -> set:
         """What a ground is mostly drawn in: the commonest pixel of each of its examples."""
+        import grounds as GR
         import rom as R
 
         found = set()
         for example in self.table.examples[cls]:
-            ts, mid = example.split()
-            mid = int(mid, 16)
+            ts, mid, quarters = GR.parse_example(example)
             pri, sec = (ts, "") if mid < R.METATILES_IN_PRIMARY else (self._primary_with(ts), ts)
-            found.add(Counter(self._ground(pri, sec, mid)).most_common(1)[0][0])
+            pixels = self._ground(pri, sec, mid)
+            found.add(Counter(c for q in quarters for c in GR.quarter_pixels(pixels, q)).most_common(1)[0][0])
         return found
 
     def _primary_with(self, secondary: str) -> str:

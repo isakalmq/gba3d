@@ -21,7 +21,8 @@ The file holds:
                Along a side they count as the ground outside, or a strip of it a few pixels
                wide between two fields would be lost.
   "examples":  {class: ["tileset 0xMID", ...]}, metatiles that are all of a class: `seed`
-               matches the rest against their colours.
+               matches the rest against their colours. "tileset 0xMID ne" is one quarter of a
+               metatile, for a ground that fills none.
   "tilesets":  {tileset: {"0x1a2": class, "0x1a3": [nw, ne, sw, se]}}: a metatile's class,
                or one per quarter (null: not known). "covered" means something stands on
                the ground there; like a blocked tile or a cliff, its ground is the ground
@@ -54,6 +55,7 @@ GROUNDS_JSON = Path(__file__).resolve().parent / "grounds_bpee.json"
 COVERED = "covered"  # something stands on it: its ground is its surroundings'
 NONE = "none"  # no ground known anywhere near
 QUARTERS = 4  # nw, ne, sw, se
+QUARTER_NAMES = ("nw", "ne", "sw", "se")
 LAYER_COVERED = 1  # a metatile's layer type (its attributes >> 12) with both layers under people
 MATCH_LIMIT = 28.0  # mean colour distance (0-255 per channel) beyond which a quarter stays unknown
 
@@ -263,7 +265,13 @@ def under_people(gfx, attributes, pri: str, sec: str, mid: int) -> list[tuple[in
 # -- seeding --
 
 
-def _quarter_pixels(px: list[tuple[int, int, int]], q: int) -> list[tuple[int, int, int]]:
+def parse_example(example: str) -> tuple[str, int, list[int]]:
+    """An entry of `examples`: its tileset, its metatile and the quarters it stands for."""
+    ts, mid, *quarter = example.split()
+    return ts, int(mid, 16), [QUARTER_NAMES.index(q) for q in quarter] or list(range(QUARTERS))
+
+
+def quarter_pixels(px: list[tuple[int, int, int]], q: int) -> list[tuple[int, int, int]]:
     ox, oy = q % 2 * 8, q // 2 * 8
     return [px[(oy + y) * 16 + ox + x] for y in range(8) for x in range(8)]
 
@@ -318,11 +326,11 @@ def seed(root: Path, table: GroundTable, log=print) -> int:
     refs: list[tuple[list, str]] = []  # every quarter of every example
     for cls, examples in table.examples.items():
         for ex in examples:
-            ts, mid = ex.split()
+            ts, mid, quarters = parse_example(ex)
             if ts not in pairs:
                 raise ValueError(f'example "{ex}" of {cls}: tileset {ts} isn\'t used by an outdoor map')
-            px = lower(ts, int(mid, 16))
-            refs += [(_signature(_quarter_pixels(px, q)), cls) for q in range(QUARTERS)]
+            px = lower(ts, mid)
+            refs += [(_signature(quarter_pixels(px, q)), cls) for q in quarters]
 
     added, unknown = 0, 0
     for (ts, mid), beh in sorted(used.items()):
@@ -334,7 +342,7 @@ def seed(root: Path, table: GroundTable, log=print) -> int:
             px = lower(ts, mid)
             qs = []
             for q in range(QUARTERS):
-                sig = _signature(_quarter_pixels(px, q))
+                sig = _signature(quarter_pixels(px, q))
                 best = min(((_distance(sig, r), c) for r, c in refs), default=None)
                 qs.append(best[1] if best and best[0] <= MATCH_LIMIT else None)
             unknown += qs.count(None)
