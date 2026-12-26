@@ -162,7 +162,8 @@ of leaving it to the small GBA screen: `TextInfo::box()`, the page the game is p
 so the text types out at the game's own speed, pages turn when the game turns them and
 scrolled lines move up. It uses Nunito (a rounded sans, `assets/fonts/`, weight 650) at a
 size that follows the window (`window_layout.hpp`), with the GBA's light drop shadow. On a
-phone the size gives way so that the save window still fits above the dialogue box. The box
+phone the size gives way so that the save window still ends above the dialogue box, whichever
+frame the player chose. The box
 keeps its size whatever it says; a rare line too wide for it is drawn smaller. When there's more text, the
 game's down arrow bobs just after the last character on the page, where the game's text
 printer stopped, while it waits for A: red with a dark outline, in the

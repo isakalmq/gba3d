@@ -14,6 +14,7 @@
 
 #include "game_session.hpp"
 #include "intents.hpp"
+#include "window_layout.hpp"
 
 using namespace godot;
 using namespace emerald;
@@ -68,7 +69,7 @@ void DialogueBox::layout() {
     float max_w = size.x - 2 * margin();
     float w = std::min(max_w, font_size_ * 26.f);
     float h = 2 * pad().y + 2 * line_height_;
-    box_ = Rect2((size.x - w) / 2, size.y - h - margin() * 0.8f, w, h);
+    box_ = Rect2((size.x - w) / 2, size.y - h - margin() * window_layout::EdgeMargin, w, h);
     text_at_ = box_.position + Vector2(text_left(), pad().y);
     if (menu_) {
         Vector2 ms;
