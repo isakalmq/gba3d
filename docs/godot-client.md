@@ -752,6 +752,7 @@ Arguments after `--`:
 | `--touch` | show the on-screen buttons (they come on by themselves on a touch screen, or at the first touch) |
 | `--debug` | show every debug overlay: the frame rate, the status panel, NPC id labels and the tile grid (see [Debug mode](#debug-mode)). Off by default, so screenshots and recordings stay clean |
 | `--mute` | start with the sound off; M toggles |
+| `--camera TURN,TILT` | turn the 3D camera round the player (degrees, clockwise seen from above) and tilt it up or down from the game's angle, as the debug panel's drag does |
 | `--zoom F` | 3D camera distance (1 = default framing for the current map, based on 15×10 tiles outdoors; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
 | `--player-model NAME` | use another character from `assets/quaternius_characters/` |
@@ -848,6 +849,15 @@ touch controls leave the taps on it to the panel. It turns on and off:
   solved height, surface and terrain style, the ground of each quarter, rocks, a bridge's deck,
   the object it is part of, and the people on it. **Copy** puts it on one line on the
   clipboard; while the inspector is on, taps on the views pick tiles instead of going to the game.
+- **Drag to turn the 3D camera**: a drag on the 3D view (a finger, or the left or middle mouse
+  button) turns the camera round the player and tilts it (`DebugOptions::camera_turn`,
+  `camera_tilt`), between 10° and 89° above the ground. **Camera back to the game's view** undoes
+  it; `--camera TURN,TILT` sets it from the command line, for screenshots from another side.
+  The game itself still moves on the GBA's axes: up on the D-pad is north, whichever way the
+  camera looks.
+
+Touches that land on the on-screen buttons are the buttons' only, also as the mouse events Godot
+makes of them, so a tap on A never picks a tile and a thumb on the D-pad never turns the camera.
 
 and saves or loads the quick savestate (`--state`, or next to the ROM), the same as F5/F9. In a
 browser the state is flushed to the page's storage, so it outlives a reload.

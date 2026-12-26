@@ -4,6 +4,7 @@
 #include <cmath>
 
 #include <godot_cpp/classes/input_event_mouse_button.hpp>
+#include <godot_cpp/classes/input_event_mouse_motion.hpp>
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/box_mesh.hpp>
@@ -31,6 +32,8 @@ const Color Sky(0.55f, 0.72f, 0.9f);
 /// Camera tilt below the horizon; the GBA is top-down, so fairly steep.
 constexpr float CameraPitchDeg = 52.f;
 constexpr float RoomPitchDeg = 55.f;
+// how far the debug mode's camera may tilt, and how fast a drag turns it
+constexpr float MinPitchDeg = 10.f, MaxPitchDeg = 89.f, DragDegPerPixel = 0.4f;
 constexpr float RoomDistanceScale = 0.91f;
 constexpr float CameraFovDeg = 40.f;
 /// How far past the game's map buffer the connected maps are drawn on (GridReader::widen),
@@ -230,11 +233,16 @@ Vector3 WorldView3D::camera_offset() const {
     // foreshortened by sin(pitch).
     Vector2 size = get_viewport()->get_visible_rect().size;
     float aspect = size.y > 0 ? size.x / size.y : 1.5f;
-    float pitch = Math::deg_to_rad(indoors_ ? RoomPitchDeg : CameraPitchDeg);
+    float pitch_deg = indoors_ ? RoomPitchDeg : CameraPitchDeg, turn = 0;
+    if (session) {   // the debug mode's camera (DebugOptions::camera_turn, camera_tilt)
+        pitch_deg = std::clamp(pitch_deg + session->debug.camera_tilt, MinPitchDeg, MaxPitchDeg);
+        turn = Math::deg_to_rad(session->debug.camera_turn);
+    }
+    float pitch = Math::deg_to_rad(pitch_deg);
     float half_height = std::max(GbaTilesDown / 2 * std::sin(pitch), GbaTilesAcross / 2 / aspect);
     float distance = half_height / std::tan(Math::deg_to_rad(CameraFovDeg) / 2);
     if (indoors_) distance *= RoomDistanceScale;
-    return Vector3(0, std::sin(pitch), std::cos(pitch)) * distance;
+    return Vector3(std::sin(turn) * std::cos(pitch), std::sin(pitch), std::cos(turn) * std::cos(pitch)) * distance;
 }
 
 std::optional<std::pair<int, int>> WorldView3D::tile_under(Vector2 screen) const {
@@ -284,6 +292,20 @@ void WorldView3D::update_pick_mark() {
 void WorldView3D::_unhandled_input(const Ref<InputEvent>& event) {
     if (!session) return;
     Ref<InputEventMouseButton> mb = event;
+    if (Ref<InputEventMouseMotion> mm = event; mm.is_valid()) {
+        // a drag (a finger on a phone, the left or middle button) turns the camera round the player
+        auto& debug = session->debug;
+        if (!debug.orbit || !(mm->get_button_mask().has_flag(MOUSE_BUTTON_MASK_LEFT) ||
+                              mm->get_button_mask().has_flag(MOUSE_BUTTON_MASK_MIDDLE)))
+            return;
+        Vector2 move = mm->get_relative();
+        debug.camera_turn = std::fmod(debug.camera_turn - move.x * DragDegPerPixel, 360.f);
+        float base = indoors_ ? RoomPitchDeg : CameraPitchDeg;
+        debug.camera_tilt =
+            std::clamp(debug.camera_tilt + move.y * DragDegPerPixel, MinPitchDeg - base, MaxPitchDeg - base);
+        get_viewport()->set_input_as_handled();
+        return;
+    }
     if (mb.is_null() || !mb->is_pressed()) return;
     if (mb->get_button_index() == MOUSE_BUTTON_LEFT && session->debug.inspector) {
         if (auto tile = tile_under(mb->get_position())) {

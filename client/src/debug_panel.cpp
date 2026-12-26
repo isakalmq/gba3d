@@ -44,6 +44,7 @@ void DebugPanel::_bind_methods() {
     ClassDB::bind_method(D_METHOD("_close"), &DebugPanel::close);
     ClassDB::bind_method(D_METHOD("_save_state"), &DebugPanel::save_state);
     ClassDB::bind_method(D_METHOD("_load_state"), &DebugPanel::load_state);
+    ClassDB::bind_method(D_METHOD("_reset_camera"), &DebugPanel::reset_camera);
 }
 
 void DebugPanel::load_options(GameSession& session) {
@@ -55,6 +56,7 @@ void DebugPanel::load_options(GameSession& session) {
     session.debug.npc_ids = cfg->get_value("debug", "npc_ids", false);
     session.debug.grid = cfg->get_value("debug", "grid", false);
     session.debug.inspector = cfg->get_value("debug", "inspector", false);
+    session.debug.orbit = cfg->get_value("debug", "orbit", false);
 }
 
 void DebugPanel::save_options() const {
@@ -65,6 +67,7 @@ void DebugPanel::save_options() const {
     cfg->set_value("debug", "npc_ids", session->debug.npc_ids);
     cfg->set_value("debug", "grid", session->debug.grid);
     cfg->set_value("debug", "inspector", session->debug.inspector);
+    cfg->set_value("debug", "orbit", session->debug.orbit);
     cfg->save(OptionsFile);   // through Godot's FileAccess, so a browser keeps it too
 }
 
@@ -112,7 +115,10 @@ void DebugPanel::_ready() {
     ids_ = add_check(rows, "Person ids");
     grid_ = add_check(rows, "Tile grid on the GBA screen");
     inspector_ = add_check(rows, "Tap a tile to inspect it");
+    orbit_ = add_check(rows, "Drag to turn the 3D camera");
     fast_ = add_check(rows, "Fast forward (4x)");
+
+    reset_camera_ = add_button(rows, "Camera back to the game's view", "_reset_camera");
 
     auto* state_row = memnew(HBoxContainer);
     rows->add_child(state_row);
@@ -140,6 +146,8 @@ void DebugPanel::sync() {
     ids_->set_pressed_no_signal(session->debug.npc_ids);
     grid_->set_pressed_no_signal(session->debug.grid);
     inspector_->set_pressed_no_signal(session->debug.inspector);
+    orbit_->set_pressed_no_signal(session->debug.orbit);
+    reset_camera_->set_disabled(session->debug.camera_turn == 0 && session->debug.camera_tilt == 0);
     fast_->set_pressed_no_signal(session->speed > 1);
     load_->set_disabled(!session->has_quick_state());
 }
@@ -154,11 +162,14 @@ void DebugPanel::toggled(bool) {
     session->debug.npc_ids = ids_->is_pressed();
     session->debug.grid = grid_->is_pressed();
     session->debug.inspector = inspector_->is_pressed();
+    session->debug.orbit = orbit_->is_pressed();
     if (!session->debug.inspector) session->debug.picked.reset();
     session->speed = fast_->is_pressed() ? 4 : 1;
     save_options();
     if (on_changed) on_changed();
 }
+
+void DebugPanel::reset_camera() { session->debug.camera_turn = session->debug.camera_tilt = 0; }
 
 void DebugPanel::save_state() { message_->set_text(String::utf8(session->save_quick_state().c_str())); }
 
