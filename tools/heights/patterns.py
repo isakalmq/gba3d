@@ -242,6 +242,18 @@ def water_levels(results, edges, shifts):
     return levels
 
 
+def corner(role):
+    return any(kind.startswith("corner") for kind, _ in RO.parts(role))
+
+
+def walled_in(m, x, y):
+    """Whether nobody can get onto a tile the game left open: all four beside it are blocked. Mossdeep's
+    white cliff corner 0x2a5 is often one such, on Route 126. As in client/src/world_plan.cpp."""
+    return all(
+        0 <= x + dx < m.width and 0 <= y + dy < m.height and m.collision(x + dx, y + dy) for dx, dy in SIDES.values()
+    )
+
+
 def coastal_rocks(maps, m, result, tops, sand_edges):
     """Match the exposed sides of blocked cliff pieces to the facing edges of
     water tiles. Keep the land solver's profile, with a separate lower surface.
@@ -253,10 +265,12 @@ def coastal_rocks(maps, m, result, tops, sand_edges):
     cells = {}
     for y in range(m.height):
         for x in range(m.width):
-            if not m.collision(x, y) or (x, y) in grid.formation.cuts:
+            if (x, y) in grid.formation.cuts:
                 continue
             mid = m.metatile(x, y)
             role = grid.roles[grid.at(x, y)]
+            if not m.collision(x, y) and not (corner(role) and walled_in(m, x, y)):
+                continue
             if RO.is_cliff(role) or mid in tops.get(tileset(mid), ()):
                 cells[x, y] = open_sides(role)
 

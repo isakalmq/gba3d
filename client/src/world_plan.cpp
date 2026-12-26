@@ -470,6 +470,10 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             f.rock_edges = static_cast<uint8_t>(rock & emerald::RockEdges);
         }
         f.role = heights.surface_at(heights_map, x, y);
+        // A cliff's corner the game left open, though nobody can get to it (Route 126), is rock too.
+        if (!f.blocked && !object && f.role == SurfaceRole::Corner)
+            f.blocked = grid.collision(bx - 1, by) && grid.collision(bx + 1, by) && grid.collision(bx, by - 1) &&
+                        grid.collision(bx, by + 1);
         return f;
     };
     TerrainMap facts;

@@ -25,6 +25,7 @@
   "path.dirt": {"sand": 0.6, "colour": [0.865, 0.78, 0.67], "edges": {"earth": {"rim": [1.04, 1.09, 1.15]}}},
   "rock": {"stone": true, "colour": [0.86, 0.735, 0.60]},
   "rock.olive": {"stone": true},
+  "rock.pale": {"stone": true, "colour": [0.88, 0.868, 0.755]},
   "paving.cobble.pale": {"colour": [0.825, 0.825, 0.82], "edges": {"grass": {"rim": [1.06, 1.06, 1.05]}}},
   "paving.tile.beige": {"colour": [0.80, 0.80, 0.69], "edges": {"grass": {"rim": [1.05, 1.05, 1.05]}}},
   "paving.slab.pale": {"colour": [0.825, 0.825, 0.82], "edges": {"grass": {"rim": [1.06, 1.06, 1.05]}}},

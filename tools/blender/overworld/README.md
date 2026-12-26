@@ -111,6 +111,10 @@ frontier_building.py  the Battle Frontier's houses, lounges, Exchange Service Co
               (all, or --variant NAME)                     -> godot/assets/overworld/frontier_house.glb, frontier_house_wide.glb, frontier_lounge.glb, exchange_corner.glb, ranking_hall.glb, reception_gate.glb
 frontier_props.py  the arches over the Battle Frontier's road, the flags on its walls and its troughs of flowers
               (all, or --variant NAME)                     -> godot/assets/overworld/frontier_arch.glb, frontier_flag.glb, flower_trough.glb
+sootopolis_building.py  Sootopolis's houses and tower houses, each with a door, a pointed window or a diamond
+              window (all, or --variant NAME)                -> godot/assets/overworld/sootopolis_house.glb, sootopolis_tower.glb, each also _shutters and _diamond
+sootopolis_stone.py  Sootopolis's low walls, its steps, the Cave of Origin's gate and the posts before it
+                                                             -> godot/assets/overworld/sootopolis_wall.glb, _steps.glb, _gate.glb, _post.glb
 lamppost.py   Rustboro's street lamp (0x212 or 0x213 over 0x21a)       -> godot/assets/overworld/lamppost.glb
 bike.py       the player's bike (frame, two wheels, saddle and grips marks)
                                                              -> godot/assets/overworld/bike.glb
@@ -300,6 +304,11 @@ buildings. Room files can stage an outdoor preview.
 | `frontier_flag` | one per wall tile with a flag (0x3d6, 0x3f9, 0x3fd, 0x3f5), a mesh per edge the wall runs along; the cloth waves over the next tile | the tile's centre |
 | `flower_trough` | a tile of trough each, of any size (0x208-0x21a, 0x2c8-0x307) | the tile's centre |
 | `planter_block` | one planter beside a white block on a tile of the General tileset (0x005, 0x006), a mesh for each half it stands in | the tile's centre |
+| `sootopolis_house`, `sootopolis_tower`, each also `_shutters`, `_diamond` | their 3x3 blocks (0x204-0x23f), the door (0x21e, 0x21c) in the middle of the bottom row. The roof's back row is drawn on the cliff behind and isn't part of the block, so the cliff carries on there | the middle of the block |
+| `sootopolis_wall` | a mesh per tile of wall: `end_w`, `middle`, `end_e` along the south of it, `west`, `east`, `end_s` down a side, corners (`nw_west` turns at the north-west along the tile's west side), and `steps_west`, `steps_east` beside a flight, on the ground at its head | the tile's centre |
+| `sootopolis_steps` | one per tile of a flight (0x244, 0x245), set back into its cliff like `stairs` | the tile's centre, up the cliff it climbs |
+| `sootopolis_gate` | its 5x2 block (0x228-0x232); people walk under it (0x229 is drawn over them) | the middle of the width, on the line between the two rows |
+| `sootopolis_post` | two posts per tile (0x280) | the tile's centre |
 | `lamppost` | one per 1x2 lamp pattern: the head (Rustboro 0x212 or 0x213, walkable) over the post (0x21a, blocked) | the post tile's centre |
 
 The props (tree, flowers, planter, sign, gym_sign, sea_rock) are drawn as one MultiMesh per model, made from the first
@@ -401,6 +410,10 @@ another, so only the chimney carries the UVs its cement texture needs.
 | frontier_flag | 336 per piece | 2 | a palette of plain colours; the emblem is drawn by the cloth's shader |
 | flower_trough | at most 640 per piece, 3,830 across nine meshes | 1 | a palette of plain colours |
 | planter_block | 760 per piece | 6 | none |
+| sootopolis_house, _shutters, _diamond | 986–1,744 | 2–4 | a palette of plain colours |
+| sootopolis_tower, _shutters, _diamond | 694–1,360 | 2–4 | a palette of plain colours |
+| sootopolis_wall | 832 across sixteen meshes | 1 | a palette of plain colours |
+| sootopolis_steps, _gate, _post | 80, 416, 304 | 1 | a palette of plain colours |
 | raft | 20–366 per piece, 3,266 across twenty meshes | 2 | a palette of plain colours |
 | floating_logs | 722 per log: the log, its foam and its streak | 1 | a palette of plain colours |
 | building | at most ~15k | ~14 | none (the house has none either), except the lab's chimney (a 256 px cement texture) and the Pokémon Center's and Mart's Poké Ball disc (a 256 px emblem), both drawn by their scripts |

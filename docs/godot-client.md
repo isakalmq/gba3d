@@ -380,6 +380,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | the Battle Frontier's facilities | `overworld/battle_tower`, `_dome`, `_factory`, `_pyramid`, `_palace`, `_arena`, `_arena_gate`, `_pike` |
 | its houses, lounges, Exchange Service Corner, Ranking Hall and reception gate | `overworld/frontier_house`, `_house_wide`, `_lounge`, `overworld/exchange_corner`, `overworld/ranking_hall`, `overworld/reception_gate` |
 | its arches, flags, troughs of flowers, and planters beside a white block | `overworld/frontier_arch`, `overworld/frontier_flag` (a mesh per edge of the wall), `overworld/flower_trough` (a mesh for each of a trough's nine tiles), `overworld/planter_block` (`n`, `s`) |
+| Sootopolis's houses and tower houses | `overworld/sootopolis_house`, `overworld/sootopolis_tower`, each also `_shutters` and `_diamond` for those without a door |
+| Sootopolis's low walls and steps, the Cave of Origin's gate and its posts | `overworld/sootopolis_wall` (a mesh per tile of wall), `overworld/sootopolis_steps`, `overworld/sootopolis_gate`, `overworld/sootopolis_post` |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |

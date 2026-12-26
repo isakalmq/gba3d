@@ -28,6 +28,7 @@ yours, then compare (a worktree keeps main's build apart):
 """
 
 import argparse
+import hashlib
 import html
 import json
 import os
@@ -42,7 +43,8 @@ ROOT = Path(__file__).resolve().parent.parent
 # and sea rocks (Route 104, 105, 109), cliffs and ledges (Route 113, Fallarbor, Mt. Chimney
 # and its foot on Route 112), tiers of cliffs down to water (Route 119, Mossdeep), layered
 # cliffs (Route 114), ash (Route 113), the stone plateau and boulders (Route 115) houses
-# and bridges up in the trees (Fortree) and a wood on an island (Dewford).
+# and bridges up in the trees (Fortree), a wood on an island (Dewford) and the white crater,
+# inside (Sootopolis) and out (Route 126).
 MAPS = [
     "LITTLEROOT_TOWN",
     "OLDALE_TOWN",
@@ -66,12 +68,24 @@ MAPS = [
     "DEWFORD_TOWN",
     "MAUVILLE_CITY",
     "LAVARIDGE_TOWN",
+    "SOOTOPOLIS_CITY",
+    "ROUTE126",
     "MT_CHIMNEY",
     "BATTLE_FRONTIER_OUTSIDE_WEST",
     "BATTLE_FRONTIER_OUTSIDE_EAST",
 ]
 VIEWS = "game"
 THRESHOLD = 8  # a channel difference above this counts as a changed pixel
+
+
+def user_folder(project: Path, job: int) -> dict[str, str]:
+    """The environment that gives one render process its own user folder, kept in build/. Godot's
+    shader cache is in there, and it isn't safe to share: a process that reads a shader another
+    is still writing can go on without it, and draw its maps without shadows."""
+    name = f"{hashlib.sha256(str(project).encode()).hexdigest()[:12]}-{job}"
+    folder = ROOT / "build/render-user" / name
+    folder.mkdir(parents=True, exist_ok=True)
+    return {**os.environ, "XDG_DATA_HOME": str(folder)}
 
 
 def render(args):
@@ -85,12 +99,13 @@ def render(args):
     rom = Path(args.rom).resolve()
     if not rom.exists():
         sys.exit(f"render_diff: no ROM at {rom} (make rom)")
+    project = Path(args.project).resolve()
     cmd = [
         args.godot,
         "--fixed-fps",
         "60",
         "--path",
-        str(Path(args.project).resolve()),
+        str(project),
         "--rendering-driver",
         "opengl3",
         "--",
@@ -105,7 +120,10 @@ def render(args):
     # Every --jobs'th map to each process
     names = [m for m in args.maps.split(",") if m]
     jobs = max(1, min(args.jobs, len(names)))
-    procs = [subprocess.Popen(cmd + [",".join(names[i::jobs])], stdin=subprocess.DEVNULL) for i in range(jobs)]
+    procs = [
+        subprocess.Popen(cmd + [",".join(names[i::jobs])], stdin=subprocess.DEVNULL, env=user_folder(project, i))
+        for i in range(jobs)
+    ]
     if any([p.wait() != 0 for p in procs]):
         sys.exit("render_diff: the renderer failed (did `make client` and `make godot` run for that project?)")
 
