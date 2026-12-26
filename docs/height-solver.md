@@ -498,7 +498,7 @@ the number of bands. Waterfalls and isolated sea rocks retain their own profiles
 Ground colours blend between quarter centres. A tile whose ground changes is
 drawn in smaller quads so the blend shows. The class colours are plain stand-ins until
 the classes get real looks. Models that stand in the ground draw their ground surfaces
-the same way (the ledges' grass: `GroundSurfaces` in `world_view_3d.cpp`), with
+the same way (the ledges' grass: `GroundSurfaces` in `world_props.cpp`), with
 `assets/terrain/ground.gdshader`: it reads the same colours from a texture of one texel
 per quarter tile and shares the terrain's mottle (`ground.gdshaderinc`). `godot/assets/terrain/terrain.gdshader` adds
 broad facets to stone on land and at sea. Where all four quarters have the
