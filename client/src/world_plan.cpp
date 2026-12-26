@@ -449,6 +449,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         f.blocked = grid.collision(bx, by) != 0;
         f.water = d.surfable.contains(beh);
         f.shallow = cls == TileClass::Shallow;
+        f.pond = cls == TileClass::Pond;
         f.waterfall = cls == TileClass::Waterfall;
         if (object) f.object = object->ground;
         f.raised = object && object->stand_height != 0;
@@ -525,6 +526,9 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
     plan.water = !at("water").empty();
     if (plan.water) {
         plan.water_styles.assign(4 * static_cast<size_t>(grid.width) * grid.height, 0);
+        plan.water_ledges.assign(static_cast<size_t>(grid.width) * grid.height, 0);
+        const std::string primary = d.tileset_name(grid.primary_tileset);
+        const std::string secondary = d.tileset_name(grid.secondary_tileset);
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.drawn_behavior(x, y);   // past the buffer, the border's sea
@@ -537,12 +541,29 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                 plan.water_styles[i] = cls == TileClass::Pond ? 255 : 0;
                 plan.water_styles[i + 1] = cls == TileClass::Ocean || surface != Surface::Default ? 255 : 0;
                 plan.water_styles[i + 2] = 255;
+                if (tiles.water_ledge(grid.drawn_metatile(x, y), primary, secondary)) plan.water_ledges[i / 4] = 255;
                 // still water the game draws reflections in (a pond, Sootopolis's crater lake)
                 if (surface == Surface::Default && d.reflective.contains(beh)) {
                     plan.water_styles[i + 3] = 255;
                     int mx = x - grid.offset, my = y - grid.offset;
                     plan.reflections.push_back({mx + 0.5f, my + 0.5f, ground_of(mx, my)});
                 }
+            }
+        // The ledge starts at the drawn waterline, which can lie inside the wall's own tile: carry
+        // the mark over the walls (not the rocks standing in the sea), so it isn't filtered away there.
+        const auto marked = plan.water_ledges;
+        auto ledge = [&](int x, int y) {
+            return x >= 0 && y >= 0 && x < grid.width && y < grid.height &&
+                   marked[static_cast<size_t>(y) * grid.width + x] != 0;
+        };
+        for (int y = 0; y < grid.height; ++y)
+            for (int x = 0; x < grid.width; ++x) {
+                const size_t i = static_cast<size_t>(y) * grid.width + x;
+                const auto& f = facts.at(x - grid.offset - x0, y - grid.offset - y0);
+                if (surfaces[i].surface != Surface::Outcrop || f.sea_rock) continue;
+                for (int dy = -1; dy <= 1; ++dy)
+                    for (int dx = -1; dx <= 1; ++dx)
+                        if (ledge(x + dx, y + dy)) plan.water_ledges[i] = 255;
             }
     }
 
@@ -554,6 +575,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             plan.ground_textures = true;
             const int qw = 2 * tin.width, qh = 2 * tin.height;
             tin.ground.resize(ground.ground.size());
+            for (int cls : ground.ground)
+                tin.crisp.push_back(cls >= 0 && game.ground_looks[static_cast<size_t>(cls)].crisp);
             // the ground's colour and look per quarter, into rgb and coverage
             auto look_colour = [&](int cls) {
                 const auto& own = game.ground_looks[static_cast<size_t>(cls)].colour;
@@ -630,7 +653,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                 const auto& cell = surfaces[static_cast<size_t>(y) * grid.width + x];
                 auto surface = static_cast<uint8_t>(cell.surface);
                 bool water = d.surfable.contains(grid.behavior_at(x, y));
-                key.push_back(grid.defined(x, y) ? static_cast<uint8_t>(1 + (surface << 2 | cell.shallow << 1 | water))
+                key.push_back(grid.defined(x, y) ? static_cast<uint8_t>(
+                                                       1 + (cell.pond << 7 | surface << 2 | cell.shallow << 1 | water))
                                                  : 0);
             }
         // the waterlines come from the terrain mesh: the same mesh, the same lines

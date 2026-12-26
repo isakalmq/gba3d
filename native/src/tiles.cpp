@@ -63,9 +63,13 @@ Tiles Tiles::parse(std::string_view text, const Data& d) {
         t.classes_[it->second] = named->cls;
         t.facing_[it->second] = named->facing;
     }
-    if (auto tufts = root.find("grass_tufts"); tufts != root.end())
-        for (const auto& [ts, ids] : tufts->items())
-            for (const auto& id : ids) t.tufts_[ts].insert(std::stoi(id.get<std::string>(), nullptr, 16));
+    auto metatiles = [&](const char* key, Metatiles& out) {
+        if (auto list = root.find(key); list != root.end())
+            for (const auto& [ts, ids] : list->items())
+                for (const auto& id : ids) out[ts].insert(std::stoi(id.get<std::string>(), nullptr, 16));
+    };
+    metatiles("grass_tufts", t.tufts_);
+    metatiles("water_ledges", t.water_ledges_);
     if (auto corners = root.find("ledge_corners"); corners != root.end())
         for (const auto& [ts, ids] : corners->items())
             for (const auto& [id, v] : ids.items()) {
@@ -77,9 +81,17 @@ Tiles Tiles::parse(std::string_view text, const Data& d) {
     return t;
 }
 
+bool Tiles::listed(const Metatiles& in, int mt, const std::string& primary, const std::string& secondary) const {
+    auto it = in.find(mt < metatiles_in_primary ? primary : secondary);
+    return it != in.end() && it->second.contains(mt);
+}
+
 bool Tiles::grass_tuft(int mt, const std::string& primary, const std::string& secondary) const {
-    auto it = tufts_.find(mt < metatiles_in_primary ? primary : secondary);
-    return it != tufts_.end() && it->second.contains(mt);
+    return listed(tufts_, mt, primary, secondary);
+}
+
+bool Tiles::water_ledge(int mt, const std::string& primary, const std::string& secondary) const {
+    return listed(water_ledges_, mt, primary, secondary);
 }
 
 Dir Tiles::ledge_corner(int mt, const std::string& primary, const std::string& secondary) const {

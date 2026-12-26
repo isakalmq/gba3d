@@ -5,6 +5,7 @@ shader_type spatial;
 
 uniform sampler2D shore : filter_linear, repeat_disable;
 uniform sampler2D water_styles : filter_linear, repeat_disable;
+uniform sampler2D water_ledges : filter_linear, repeat_disable;
 uniform float reach;
 uniform float inland;      // how far below zero the coast distance goes, in tiles
 uniform float samples_per_tile;
@@ -73,6 +74,23 @@ vec3 pond_bank(vec3 surface, float edge, float aa, float amount) {
 	return mix(surface, bank, amount);
 }
 
+// A low ledge of the wall's rock along its foot, with a broken pale rim, and the wall's shade on
+// the water beyond it: the game draws both in the water's tiles.
+vec3 wall_ledge(vec3 surface, float edge, float aa, float amount) {
+	float cut = vnoise(vec3(pos * 2.6, 3.1));
+	float grain = vnoise(vec3(pos * 9.0, 5.2));
+	float width = 0.20 + 0.08 * cut + 0.03 * (grain - 0.5);
+	float face = edge / width;
+	vec3 rock = mix(vec3(0.17, 0.085, 0.10), vec3(0.36, 0.20, 0.205), smoothstep(0.0, 0.45, face));
+	rock *= 0.78 + 0.44 * vnoise(vec3(pos * 5.0, 8.3));
+	float rim = smoothstep(0.56, 0.72, face + 0.3 * (grain - 0.5)) * (1.0 - smoothstep(0.86, 0.96, face));
+	rock = mix(rock, vec3(0.74, 0.50, 0.45), 0.8 * rim);
+	rock = mix(rock, vec3(0.12, 0.07, 0.10), smoothstep(0.90, 0.97, face));
+	float shade = 1.0 - smoothstep(0.17, 0.30, edge - width);
+	vec3 shaded = mix(surface, vec3(0.022, 0.075, 0.27), 0.72 * shade);
+	return mix(surface, mix(rock, shaded, smoothstep(width - aa, width + aa, edge)), amount);
+}
+
 void fragment() {
 	// Signed distance to the drawn coast (negative on a beach's land), and depth.
 	vec2 bank_distances = texture(shore, shore_uv).rg * vec2(reach + inland, reach) - vec2(inland, 0.0);
@@ -136,6 +154,16 @@ void fragment() {
 	// The cut bank follows the pond even where a sand path meets it.
 	if (pond * top > 0.0 && edge < 0.49) {
 		surface = pond_bank(surface, edge, aa, pond * top);
+	}
+	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001)) * steep * top;
+	if (ledge > 0.0 && edge < 0.65) {
+		// None in front of a wall to the south: its lip hides the foot.
+		vec2 step_z = vec2(0.0, 0.125 * samples_per_tile / float(textureSize(shore, 0).y));
+		float southward = (texture(shore, shore_uv - step_z).r - texture(shore, shore_uv + step_z).r)
+		                * (reach + inland) / 0.25;
+		ledge *= 1.0 - smoothstep(0.35, 0.75, southward);
+		surface = wall_ledge(surface, edge, aa, ledge);
+		shine *= mix(1.0, smoothstep(0.4, 0.65, edge), ledge);
 	}
 	land *= 1.0 - 0.24 * smoothstep(-0.05, 0.018, edge);
 	float ground = cover * (1.0 - smoothstep(-aa, aa, edge));

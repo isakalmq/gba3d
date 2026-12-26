@@ -153,6 +153,8 @@ struct WorldPlan {
     /// reflective), and the shoreline (Shoreline: RG per sample). Only when some water is drawn.
     bool water = false;
     std::vector<uint8_t> water_styles;
+    /// Per grid cell, 255 where the water has a low ledge along its walls (Tiles::water_ledge).
+    std::vector<uint8_t> water_ledges;
     /// The water that mirrors the world: the centre of each such tile (map coordinates) and the
     /// height of its surface. The game draws reflections there (Data::reflective).
     struct Reflection {

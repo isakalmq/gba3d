@@ -446,7 +446,9 @@ light. Games without a height table default to daylight outside modelled rooms.
   sand against anything, the pale paths against grass), the two meet in a crisp, slightly
   ragged line with a darker or lighter rim, in the shape the artwork gives it
   ([ground outlines](height-solver.md#ground-outlines)). `ground_edges.cpp` works out that shape
-  as a texture and `ground_edge` in `ground.gdshaderinc` draws it. Other ground classes blend
+  as a texture and `ground_edge` in `ground.gdshaderinc` draws it. A ground with an edge against
+  anything (sand) ends in such a line at a wall's foot too: `TerrainMesh::crisp` carries its share
+  of the colour there and `terrain.gdshader` draws the line. Other ground classes blend
   into each other.
 - A ground class with `litter` in its look (Fortree's ground) has fallen leaves on it:
   `fallen_leaves` in `ground.gdshaderinc` strews them over three turned grids, fewer where the
@@ -475,7 +477,8 @@ water tiles beside it, and the staircase of tile corners becomes a curving
 coast. Outer corners are rounded by eroding the land tiles away from the water
 before spreading them, inner corners (water with land on two neighbouring
 sides) get a fillet, and a channel one tile wide between two beaches keeps most
-of its width. That distance is signed, negative on the land the water tiles
+of its width. A pond's coast (`ShoreCell::pond`) stays on the tiles' edge, because its cut bank is
+drawn over the water from there; only its inner corners get a small fillet. That distance is signed, negative on the land the water tiles
 draw. Steep banks (cliffs, rock rising from the water) and other ground the
 game draws as water but doesn't surf (ground classes in the water family, such
 as puddles) keep their bank at the tile edge. Shallow water is one surface with
@@ -497,7 +500,9 @@ land from diluting a style along the shore. Pond tiles have slow, sparse
 ripples and a continuous bank of exposed brown soil. The soil darkens
 at the waterline and casts a narrow blue shadow onto the pond. Ocean tiles
 have travelling swells and breaking foam. Other surfable behaviours retain
-the base water treatment. The [tile table](game-data.md#tile-table) selects
+the base water treatment. Along some walls the game's water tiles draw a low rock ledge and the
+wall's shade (`water_ledges` in the tile table); a third texture marks them and `wall_ledge`
+draws both over the first half tile, except where the wall is to the south. The [tile table](game-data.md#tile-table) selects
 styles on each tile, including on routes with both kinds of water.
 
 `assets/terrain/water.gdshader` samples that distance in map coordinates for

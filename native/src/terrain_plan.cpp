@@ -214,6 +214,7 @@ private:
         const auto& t = at(x, y);
         auto& cell = plan_.shore[index(x, y)];
         cell.shallow = shallow(f);
+        cell.pond = f.pond && t.is_water();
         if (t.surface == Surface::Bank) cell.surface = t.waterline() ? ShoreSurface::Outcrop : rock_bank(t.sand);
         else if (t.sea_rock()) cell.surface = ShoreSurface::Outcrop;
         // A bridge over water the game has there keeps that water's look.
@@ -224,6 +225,16 @@ private:
         else if (drawn_as_water(f)) cell.surface = ShoreSurface::Edge;
         else if (t.surface == Surface::Slope && !modelled(f) && f.blocked && below_a_rise(x, y))
             cell.surface = ShoreSurface::Cliff;
+        // So is the lip of a cliff whose face the game doesn't draw.
+        else if (t.surface == Surface::Floor && t.role == SurfaceRole::Lip && above_water(x, y))
+            cell.surface = ShoreSurface::Cliff;
+    }
+
+    bool above_water(int x, int y) const {
+        return std::any_of(std::begin(Sides), std::end(Sides), [&](auto side) {
+            const auto& n = at(x + side.first, y + side.second);
+            return n.surface == Surface::Water && n.height < at(x, y).height;
+        });
     }
 
     bool drawn_as_water(const TerrainFacts& f) const {

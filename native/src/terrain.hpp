@@ -114,6 +114,9 @@ struct TerrainInput {
     /// Level ground takes it, including floors meeting a mapped wall. Empty
     /// input uses each tile's own top colour.
     std::vector<Colour> ground;
+    /// Optional: which of those quarters end in a line where they meet a wall's rock (sand),
+    /// instead of blending into it.
+    std::vector<uint8_t> crisp;
     /// Where these coordinates lie in the world that the rock's relief noise is drawn from
     /// (x, height, z, added to tile coordinates and heights): a view that rebuilds the same
     /// place from another map's coordinates passes the offset between them, so its cliffs
@@ -140,6 +143,15 @@ struct TerrainMesh {
     ///  - how much of the surface is rock and not the ground meeting it (0..1),
     ///  - the height within a strata face, else the depth of a crevice (0..1).
     std::vector<float> attributes;
+    /// Where a crisp ground meets rock (TerrainInput::crisp): its colour times its share of the
+    /// vertex colour, then that share. A shader takes the two apart and draws the line between
+    /// them where the share is a half.
+    struct CrispFloor {
+        uint32_t vertex;
+        Colour colour;
+        float share;
+    };
+    std::vector<CrispFloor> crisp;
     std::vector<uint32_t> indices; // triangles, clockwise seen from the front (Godot's way)
     // Sparse so maps without caves pay no per-vertex cost. Packed into colour alpha by the client.
     struct Shadow {

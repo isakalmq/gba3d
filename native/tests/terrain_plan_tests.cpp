@@ -234,6 +234,10 @@ TEST_SUITE("data") {
         CHECK(shore({"~#."}, {"011"}) == ShoreSurface::Cliff);
         CHECK(shore({"~..", "..."}, {"011", "000"}) == ShoreSurface::Default);  // a walkable one is a beach
         CHECK(shore({"~#.", "..."}, {"000", "001"}) == ShoreSurface::Cliff);     // a mound's corner
+        // the lip of a cliff that drops into the water on its far side, its face not drawn
+        auto lip = map_of({"~."}, {"01"});
+        facts(lip, 1, 0).role = SurfaceRole::Lip;
+        CHECK(classify_terrain(lip).shore[1].surface == ShoreSurface::Cliff);
         // ground drawn as water, such as a puddle
         auto m = map_of({"~."}, {"00"});
         for (int& g : facts(m, 1, 0).ground) g = Sea;

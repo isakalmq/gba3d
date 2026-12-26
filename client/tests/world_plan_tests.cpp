@@ -75,6 +75,18 @@ TEST_CASE("a map without solved heights is drawn in boxes, water where the game 
     CHECK(p.shore_width == g.width * gba3d::Shoreline::Samples + 1);
 }
 
+TEST_CASE("water with a ledge is marked by its metatile") {
+    auto g = grid_of(4, 3, bpee().data.behavior("MB_OCEAN_WATER"));
+    for (const auto& [address, name] : bpee().data.tileset_names)
+        if (name == "gTileset_General") g.primary_tileset = address;
+    const size_t at = static_cast<size_t>(gen3::MapOffset + 1) * g.width + gen3::MapOffset + 2;
+    g.blocks[at] = 0x189;   // Route 121's water below a wall
+    WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    REQUIRE(p.water_ledges.size() == g.blocks.size());
+    CHECK(p.water_ledges[at] == 255);
+    CHECK(p.water_ledges[at + 1] == 0);
+}
+
 TEST_CASE("the sea doesn't mirror the world, as in the game") {
     auto g = grid_of(4, 3, bpee().data.behavior("MB_OCEAN_WATER"));
     WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
