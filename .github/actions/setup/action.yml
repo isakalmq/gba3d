@@ -10,6 +10,9 @@ inputs:
   ccache:
     description: The name of this job's compiler cache; none without one
     default: ""
+  ccache-fallback:
+    description: Another job whose compiler cache to start from when this one has none
+    default: ""
 runs:
   using: composite
   steps:
@@ -53,7 +56,9 @@ runs:
       with:
         path: ~/.cache/ccache
         key: ccache-${{ inputs.ccache }}-${{ github.sha }}
-        restore-keys: ccache-${{ inputs.ccache }}-
+        restore-keys: |
+          ccache-${{ inputs.ccache }}-
+          ccache-${{ inputs.ccache-fallback || inputs.ccache }}-
 
     # godot-cpp and mGBA's sources, which CMake's FetchContent clones at pinned versions: a clone
     # from GitHub usually takes seconds, but now and then minutes.

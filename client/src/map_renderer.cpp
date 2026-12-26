@@ -1,6 +1,7 @@
 #include "map_renderer.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <fstream>
 #include <iterator>
@@ -10,7 +11,9 @@
 #include <godot_cpp/classes/dir_access.hpp>
 #include <godot_cpp/classes/directional_light3d.hpp>
 #include <godot_cpp/classes/display_server.hpp>
+#include <godot_cpp/classes/engine.hpp>
 #include <godot_cpp/classes/environment.hpp>
+#include <godot_cpp/classes/file_access.hpp>
 #include <godot_cpp/classes/image.hpp>
 #include <godot_cpp/classes/os.hpp>
 #include <godot_cpp/classes/scene_tree.hpp>
@@ -35,7 +38,7 @@ constexpr float DimetricDeg = 30.f;    // 30° down: a level tile is twice as wi
 constexpr float GameDeg = 45.f, GameStretch = 1.41421356f, GameScale = 32.f;   // 2x the GBA's 16 px a tile
 constexpr int MaxPixels = 8192;        // per side; bigger maps are drawn at a smaller scale
 constexpr float PropHeight = 3.f;      // room above the highest ground for trees and houses
-constexpr int SettleFrames = 1;        // frames between framing a view and reading it back (0 is enough with Mesa)
+constexpr int SettleFrames = 0; // frames between framing a view and reading it back, beyond the one that draws it
 
 const std::vector<std::string> ViewNames = {"game", "se", "sw", "ne", "nw"};
 const std::map<std::string, float> ViewYaws = {
@@ -55,7 +58,58 @@ std::string vec(Vector3 v) {
     return o.str();
 }
 
-}  // namespace
+void put32(PackedByteArray& out, uint32_t v) {
+    for (int shift = 24; shift >= 0; shift -= 8) out.push_back(static_cast<uint8_t>(v >> shift));
+}
+
+void put_chunk(PackedByteArray& out, const char* type, const PackedByteArray& data) {
+    static const auto table = [] {
+        std::array<uint32_t, 256> t{};
+        for (uint32_t i = 0; i < 256; i++) {
+            t[i] = i;
+            for (int k = 0; k < 8; k++) t[i] = t[i] & 1 ? 0xEDB88320u ^ (t[i] >> 1) : t[i] >> 1;
+        }
+        return t;
+    }();
+    put32(out, static_cast<uint32_t>(data.size()));
+    int64_t start = out.size();
+    for (int i = 0; i < 4; i++) out.push_back(static_cast<uint8_t>(type[i]));
+    out.append_array(data);
+    uint32_t crc = 0xFFFFFFFFu;
+    const uint8_t* p = out.ptr();
+    for (int64_t i = start; i < out.size(); i++) crc = table[(crc ^ p[i]) & 0xFF] ^ (crc >> 8);
+    put32(out, ~crc);
+}
+
+/// Writes an RGBA picture as a PNG. Image::save_png took longer than drawing the map: it tries
+/// every row filter and compresses hard. Here each row is stored as its difference from the one
+/// above, and Godot's deflate runs at the level project.godot sets (the fastest).
+bool write_png(const Ref<Image>& img, const String& path) {
+    img->convert(Image::FORMAT_RGBA8);
+    const int64_t w = img->get_width(), h = img->get_height(), row = w * 4;
+    const PackedByteArray pixels = img->get_data();
+    if (pixels.size() < row * h) return false;
+    PackedByteArray rows;
+    rows.resize((row + 1) * h);
+    const uint8_t* in = pixels.ptr();
+    uint8_t* to = rows.ptrw();
+    for (int64_t y = 0; y < h; y++, in += row) {
+        *to++ = 2; // PNG's "up" filter; above the first row is all zero
+        for (int64_t x = 0; x < row; x++) *to++ = static_cast<uint8_t>(in[x] - (y ? in[x - row] : 0));
+    }
+    PackedByteArray png, header;
+    for (uint8_t b : {0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}) png.push_back(b);
+    put32(header, static_cast<uint32_t>(w));
+    put32(header, static_cast<uint32_t>(h));
+    for (uint8_t b : {8, 6, 0, 0, 0}) header.push_back(b); // 8 bits, RGBA, not interlaced
+    put_chunk(png, "IHDR", header);
+    put_chunk(png, "IDAT", rows.compress(FileAccess::COMPRESSION_DEFLATE));
+    put_chunk(png, "IEND", {});
+    Ref<FileAccess> f = FileAccess::open(path, FileAccess::WRITE);
+    return f.is_valid() && f->store_buffer(png);
+}
+
+} // namespace
 
 bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
     auto arg = [&](const char* k) {
@@ -112,6 +166,9 @@ bool MapRenderer::configure(const std::map<std::string, std::string>& args) {
 
 void MapRenderer::_ready() {
     DisplayServer::get_singleton()->window_set_vsync_mode(DisplayServer::VSYNC_DISABLED); // don't wait for the screen
+    // Shaders' clock stands still, so the water in a picture doesn't depend on how many maps
+    // were drawn before it, and the maps can be split over several processes.
+    Engine::get_singleton()->set_time_scale(0.0);
     viewport_ = memnew(SubViewport);
     viewport_->set_name("Render");
     viewport_->set_use_own_world_3d(true);
@@ -226,7 +283,7 @@ void MapRenderer::save_view() {
         img->resize(image_size_.x, image_size_.y, Image::INTERPOLATE_LANCZOS);
     std::string path =
         out_ + "/" + std::to_string(j.group) + "_" + std::to_string(j.num) + "_" + views_[view_].name + ".png";
-    if (img.is_null() || img->save_png(String::utf8(path.c_str())) != OK)
+    if (img.is_null() || !write_png(img, String::utf8(path.c_str())))
         UtilityFunctions::printerr(String::utf8(("can't write " + path).c_str()));
 }
 
