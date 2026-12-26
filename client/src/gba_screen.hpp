@@ -56,6 +56,8 @@ private:
     /// up). Nothing off the field (no player: battles, menus).
     std::optional<godot::Vector2> tile_origin() const;
     bool field_shown() const;
+    /// The tile layer's colours (GameSession::debug.layer) over the field's tiles.
+    void draw_layer(godot::Vector2 origin, godot::Rect2 picture);
 };
 
 }  // namespace gba3d

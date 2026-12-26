@@ -8,6 +8,9 @@
 #include <godot_cpp/classes/standard_material3d.hpp>
 #include <godot_cpp/classes/mesh_instance3d.hpp>
 #include <godot_cpp/classes/box_mesh.hpp>
+#include <godot_cpp/classes/multi_mesh.hpp>
+#include <godot_cpp/classes/multi_mesh_instance3d.hpp>
+#include <godot_cpp/classes/plane_mesh.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 #include <godot_cpp/classes/world_environment.hpp>
 #include <godot_cpp/core/math.hpp>
@@ -224,6 +227,7 @@ void WorldView3D::_process(double delta) {
         camera_ready_ = false;
     }
     update_pick_mark();
+    update_layer(delta);
     reflection_.update(camera_, sun_, zoom);
 }
 
@@ -287,6 +291,77 @@ void WorldView3D::update_pick_mark() {
     auto [x, y] = *debug.picked;
     pick_mark_->set_position(Vector3(x + 0.5f, ground_.at(*grid, x, y) + 0.03f, y + 0.5f));
     pick_mark_->set_visible(true);
+}
+
+void WorldView3D::update_layer(double delta) {
+    const TileLayer layer = session->debug.layer;
+    const MapGrid* grid = session->grid();
+    const auto* player = session->presentation().player();
+    if (layer == TileLayer::None || !grid || !player) {
+        if (layer_mesh_) layer_mesh_->set_visible(false);
+        layer_key_.reset();
+        return;
+    }
+    // again when the layer, the player's tile or the grid changes, and now and then (the
+    // ground's height settles as the world is built)
+    const int px = static_cast<int>(std::floor(player->to.x)), py = static_cast<int>(std::floor(player->to.y));
+    LayerKey key{static_cast<int>(layer), px, py, session->grid_version()};
+    layer_age_ += delta;
+    if (layer_key_ == key && layer_age_ < 1.0) return;
+    layer_key_ = key;
+    layer_age_ = 0;
+    if (!layer_mesh_) {
+        Ref<PlaneMesh> plane;
+        plane.instantiate();
+        plane->set_size(Vector2(1, 1));
+        Ref<StandardMaterial3D> m;
+        m.instantiate();
+        m->set_shading_mode(BaseMaterial3D::SHADING_MODE_UNSHADED);
+        m->set_transparency(BaseMaterial3D::TRANSPARENCY_ALPHA);
+        m->set_flag(BaseMaterial3D::FLAG_ALBEDO_FROM_VERTEX_COLOR, true);
+        m->set_cull_mode(BaseMaterial3D::CULL_DISABLED);
+        plane->set_material(m);
+        Ref<MultiMesh> mm;
+        mm.instantiate();
+        mm->set_transform_format(MultiMesh::TRANSFORM_3D);
+        mm->set_use_colors(true);
+        mm->set_mesh(plane);
+        layer_mesh_ = memnew(MultiMeshInstance3D);
+        layer_mesh_->set_name("TileLayer");
+        layer_mesh_->set_multimesh(mm);
+        layer_mesh_->set_cast_shadows_setting(GeometryInstance3D::SHADOW_CASTING_SETTING_OFF);
+        add_child(layer_mesh_);
+    }
+    struct Patch {
+        Transform3D xf;
+        Color colour;
+    };
+    std::vector<Patch> patches;
+    constexpr int Reach = 16;   // tiles round the player
+    for (int y = py - Reach; y <= py + Reach; y++)
+        for (int x = px - Reach; x <= px + Reach; x++) {
+            const emerald::TileInfo* t = session->tile(x, y);
+            if (!t) continue;
+            const float h = ground_.at(*grid, x, y) + 0.06f;
+            const int quarters = layer_by_quarter(layer) ? 4 : 1;
+            for (int q = 0; q < quarters; q++) {
+                std::string v = layer_value(layer, *t, q);
+                if (v.empty()) continue;
+                Color c = layer_colour(layer, v, *t, session->game(), q);
+                c.a = 0.5f;
+                Vector3 centre = quarters == 1 ? Vector3(x + 0.5f, h, y + 0.5f)
+                                               : Vector3(x + 0.25f + 0.5f * (q & 1), h, y + 0.25f + 0.5f * (q >> 1));
+                float size = quarters == 1 ? 0.96f : 0.48f;
+                patches.push_back({Transform3D(Basis().scaled(Vector3(size, 1, size)), centre), c});
+            }
+        }
+    Ref<MultiMesh> mm = layer_mesh_->get_multimesh();
+    mm->set_instance_count(static_cast<int32_t>(patches.size()));
+    for (size_t i = 0; i < patches.size(); i++) {
+        mm->set_instance_transform(static_cast<int32_t>(i), patches[i].xf);
+        mm->set_instance_color(static_cast<int32_t>(i), patches[i].colour);
+    }
+    layer_mesh_->set_visible(true);
 }
 
 void WorldView3D::_unhandled_input(const Ref<InputEvent>& event) {
