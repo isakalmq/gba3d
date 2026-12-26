@@ -401,12 +401,12 @@ another, so only the chimney carries the UVs its cement texture needs.
 | duckboard | 88–816 per piece | 1 | a palette of plain colours |
 | sand_heap | 306 | 1 | none |
 | steam | 400 per puff | 1 | none |
-| battle_dome, _factory, _palace, _pyramid, _tower | 4,138–6,716 with their doors | 2–5 | a palette of plain colours |
+| battle_dome, _factory, _palace, _pyramid, _tower | 4,138–8,674 with their doors | 2–5 | a palette of plain colours |
 | battle_pike | 10,456 | 1 | a palette of plain colours |
 | battle_arena, _gate | 5,812 with its doors, 1,288 | 3, 2 | a palette of plain colours |
 | frontier_house, _wide, frontier_lounge | 1,648–1,688 | 3 | a palette of plain colours |
 | exchange_corner, ranking_hall, reception_gate | 2,564–3,076 | 2–3 | a palette of plain colours |
-| frontier_arch | 3,024 | 1 | a palette of plain colours |
+| frontier_arch | 2,572 | 1 | a palette of plain colours |
 | frontier_flag | 336 per piece | 2 | a palette of plain colours; the emblem is drawn by the cloth's shader |
 | flower_trough | at most 640 per piece, 3,830 across nine meshes | 1 | a palette of plain colours |
 | planter_block | 760 per piece | 6 | none |
@@ -630,7 +630,8 @@ Two maps, read by where the drawings' shadows fall, like Slateport. What they sh
   corner columns, and the Frontier's emblem on a raised middle on the three big ones.
 - **Tower.** The drawing runs out of the map, so its roof is made up. It stands on the map's north edge and
   is lower than drawn: from the game's camera only its front is seen.
-- **Dome.** A white shell with five ribs lying over it, in an orange ring, behind two storeys of glass.
+- **Dome.** A white shell with five ribs lying over it, in an orange ring, behind two storeys of glass. Its
+  sides are one long curve, widest in the middle, down to the corners of the glass.
 - **Factory.** Three stacked storeys with chamfered corners. The brown and orange bands are level and
   without a shadow: paint. Its door is drawn up into the wall.
 - **Pyramid.** Stepped on all four sides, with a gallery of columns in its foot.

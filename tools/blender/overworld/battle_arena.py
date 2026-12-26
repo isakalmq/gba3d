@@ -184,14 +184,14 @@ def deck(p):
     runs = [((-side, back), (side, back), 9), ((-side, front), (-1.78, front), 9), ((1.78, front), (side, front), 9)]
     runs += [((-side, front), (-side, back), 15), ((side, front), (side, back), 15)]
     for (ax, ay), (bx, by), bars in runs:
-        for z, r in ((0.62, 0.05), (0.36, 0.04)):
+        for z, r in ((1.1, 0.055), (0.62, 0.045)):
             p.add(kit.tube("rail", [(ax, ay, z), (bx, by, z)], r, p.mat("wood_pale"), 8))
         for i in range(1, bars):
             u, v = ax + (bx - ax) * i / bars, ay + (by - ay) * i / bars
-            p.box("wood", (u - 0.035, v - 0.035, DECK), (u + 0.035, v + 0.035, 0.36))
+            p.box("wood", (u - 0.035, v - 0.035, DECK), (u + 0.035, v + 0.035, 0.62))
     for u, v in ((-side, back), (side, back), (-side, front), (side, front), (-1.78, front), (1.78, front)):
-        p.lathe("wood_pale", [(0, 0), (0.15, 0), (0.15, 0.82), (0, 0.82)], (u, v, 0), 14)
-        cap = [(0, 0.8), (0.19, 0.8), (0.2, 0.92), (0.13, 1.0), (0, 1.02)]
+        p.lathe("wood_pale", [(0, 0), (0.16, 0), (0.16, 1.3), (0, 1.3)], (u, v, 0), 14)
+        cap = [(0, 1.27), (0.2, 1.27), (0.215, 1.44), (0.14, 1.54), (0, 1.57)]
         p.lathe("cap", cap, (u, v, 0), 14)
 
 

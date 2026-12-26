@@ -7,8 +7,9 @@ and the troughs of red flowers.
 writes all three to godot/assets/overworld, or only --variant's. Read off the Battle Frontier's tilesets,
 16 px a tile:
 
-  frontier_arch   five tiles wide (0x20b-0x226). Its top goes up in steps, each drawn with its level top
-                  and none of it leaning; the front is one blue. The columns are drawn with dark lines
+  frontier_arch   five tiles wide (0x20b-0x226). Its top is one smooth curve over the opening, with two level
+                  shoulders at each end; the front is one blue. The lines over the top have no shadow: they
+                  are the joints of its stones, painted. The columns are drawn with dark lines
                   down them: flutes. They stand on a pedestal with a sunk panel, under a bowl. The emblem
                   hangs in front.
   frontier_flag   a tile of the low white wall (quay.py) with a flag on it: `n` and `n_east` on the north
@@ -41,10 +42,12 @@ from mathutils import Vector  # noqa: E402
 
 # -- the arch ------------------------------------------------------------------------------------
 STONE = {"pale": "#dee6ee", "light": "#bdcde6", "blue": "#9cacdd", "groove": "#6d7396", "panel": "#7f8fc4"}
-SPAN, SPRING = 1.48, 2.05  # half the opening, and where its curve begins
-CROWN = 3.02  # the top of the opening
-# the steps of its top from the middle out: how far they reach, and how high they are
-STEPS = [(0.5, 3.62), (1.0, 3.5), (1.46, 3.26), (1.98, 2.92), (2.46, 2.5)]
+SPAN, SPRING, CROWN = 1.48, 2.36, 3.0  # half the opening, where its curve begins and the opening's top
+FEET = 2.03  # where the arch rests on its columns
+CURVE = (3.13, 3.56)  # the height of the curved top at its ends and in the middle
+# the level shoulders beyond the curve: how far they reach, and how high they are
+SHOULDERS = [(1.98, 2.94), (2.46, 2.5)]
+JOINTS = (0.5, 1.0)  # the joints between the curve's stones
 DEEP = 0.46  # half its depth
 MIDDLE = -1.0  # y, the middle of the row its feet stand on
 
@@ -54,33 +57,63 @@ def arch(name, out, blend):
     y0, y1 = MIDDLE - DEEP, MIDDLE + DEEP
 
     def under(x):
-        """The height of the opening's edge."""
         return SPRING + (CROWN - SPRING) * math.sqrt(max(0.0, 1 - (x / SPAN) ** 2))
 
-    inner = 0.0
-    for reach, high in STEPS:
-        for s in (-1, 1):
-            xs = [inner + (min(reach, SPAN) - inner) * k / 4 for k in range(5)] if inner < SPAN else [inner]
-            low = [(x, under(x)) for x in xs]
-            if reach > SPAN:
-                low += [(max(SPAN, inner), SPRING), (reach, SPRING)] if inner < SPAN else [(reach, SPRING)]
-            low[0] = (inner, SPRING if inner >= SPAN else under(inner))
-            outline = [*low, (reach, high), (inner, high)]
-            outline = [(s * x, z) for x, z in outline]
-            p.front("blue", outline if s > 0 else outline[::-1], (0, y0, 0), y1 - y0)
-            # its level top: a pale slab with a lighter edge to the front and the back
-            if not inner and s > 0:
-                continue  # the middle one is one slab
-            a, b = sorted((s * (inner + 0.012), s * (reach + 0.02))) if inner else (-reach - 0.02, reach + 0.02)
-            p.box("light", (a, y0 - 0.03, high - 0.07), (b, y1 + 0.03, high + 0.02), 0.015)
-            p.box("pale", (a + 0.02, y0 + 0.2, high), (b - 0.02, y1 - 0.2, high + 0.035), 0.01)
+    def over(x):
+        wide = 1.1 * SPAN  # an ellipse a little wider than the opening, so its ends don't drop straight down
+        bend = (1 - math.sqrt(1 - (x / wide) ** 2)) / (1 - math.sqrt(1 - (SPAN / wide) ** 2))
+        return CURVE[1] - (CURVE[1] - CURVE[0]) * bend
+
+    # across it: x, the height of its underside and of its top
+    profile = [(x, under(x), over(x)) for x in (SPAN * math.sin(math.pi / 2 * k / 20) for k in range(21))]
+    inner = SPAN
+    for reach, high in SHOULDERS:
+        profile += [(inner, FEET, high), (reach, FEET, high)]
         inner = reach
+    profile = [(-x, low, high) for x, low, high in reversed(profile[1:])] + profile
+    span(p, profile, y0, y1)
+    joints = []
+    for x in (s * x for x in JOINTS for s in (-1, 1)):
+        a, b = ((x + d, over(x + d) + 0.004) for d in (-0.014, 0.014))
+        joints.append([(a[0], y0, a[1]), (b[0], y0, b[1]), (b[0], y1, b[1]), (a[0], y1, a[1])])
+    p.paint("groove", joints)
     for s in (-1, 1):
         column(p, s * 1.98)
     emblem(p, (0, y0 - 0.02, 3.02), 1.24, 0.0, 0.09)
     model = kit.join(p.take(), name)
     kit.apply_transforms(model)
     kit.export([model], name, out, blend)
+
+
+def span(p, profile, y0, y1):
+    """The arch itself: `profile` gives (x, underside, top) from left to right, the same x twice at a step.
+    Its top is pale with a lighter edge to the front and the back."""
+    rows = (y0, y0 + 0.2, y1 - 0.2, y1)
+    verts, faces, colours = [], [], []
+    for x, low, high in profile:
+        verts += [(x, y0, low), *((x, y, high) for y in rows), (x, y1, low)]
+    n = len(verts) // len(profile)
+
+    def face(colour, *corners):
+        faces.append(corners)
+        colours.append(colour)
+
+    for k, ((x0, low0, high0), (x1, low1, high1)) in enumerate(zip(profile, profile[1:])):
+        a, b = k * n, (k + 1) * n
+        if x1 > x0:
+            face("blue", a, b, b + 1, a + 1)
+            face("blue", b + 5, a + 5, a + 4, b + 4)
+        if (x0, high0) != (x1, high1):
+            for i, colour in ((1, "light"), (2, "pale"), (3, "light")):
+                face(colour if x1 > x0 else "blue", a + i, b + i, b + i + 1, a + i + 1)
+        if (x0, low0) != (x1, low1):
+            face("blue", a, a + 5, b + 5, b)
+    last = len(verts) - n
+    face("blue", 0, 1, 2, 3, 4, 5)
+    face("blue", *(last + i for i in reversed(range(6))))
+    ob = p.add(kit.from_pydata("span", verts, faces, p.mat("blue")), 30)
+    for colour in ("light", "pale"):
+        p.repaint(ob, colour, {i for i, c in enumerate(colours) if c == colour})
 
 
 def column(p, x):
@@ -103,7 +136,7 @@ def column(p, x):
     bowl = [(0, 1.32), (0.25, 1.32), (0.36, 1.42), (0.42, 1.56), (0.44, 1.7), (0, 1.7)]
     p.lathe("light", bowl, (x, y, 0), 24, 50)
     p.lathe("groove", [(0, 1.3), (0.285, 1.3), (0.285, 1.345), (0, 1.345)], (x, y, 0), 24)
-    p.box("blue", (x - 0.48, y - DEEP - 0.02, 1.69), (x + 0.48, y + DEEP + 0.02, SPRING), 0.015)
+    p.box("blue", (x - 0.48, y - DEEP - 0.02, 1.69), (x + 0.48, y + DEEP + 0.02, FEET), 0.015)
 
 
 # -- the flags -----------------------------------------------------------------------------------
