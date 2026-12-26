@@ -36,6 +36,8 @@ public:
     godot::Ref<godot::Texture2D> texture() const { return view_->get_texture(); }
     /// Follows the view's camera, at its zoom, and its sun.
     void update(const godot::Camera3D* camera, const godot::DirectionalLight3D* sun, float zoom);
+    /// The view isn't on screen: draw no picture until the next update.
+    void pause() { view_->set_update_mode(godot::SubViewport::UPDATE_DISABLED); }
 
 private:
     godot::SubViewport* view_ = nullptr;

@@ -99,18 +99,28 @@ private:
     }
 
     // Squared Euclidean distance, in samples, from each sample to the nearest one
-    // that is set (Felzenszwalb and Huttenlocher's two-pass transform).
+    // that is set: down each column by scanning it, then along each row (Felzenszwalb
+    // and Huttenlocher's transform).
     std::vector<float> distance_to(const std::vector<uint8_t>& set) const {
         constexpr double Far = 1e10, Infinity = std::numeric_limits<double>::infinity();
-        std::vector<double> d(set.size());
-        for (size_t i = 0; i < set.size(); ++i) d[i] = set[i] ? 0 : Far;
-        int n = std::max(width, height);
-        std::vector<double> f(n), z(n + 1), out(n);
-        std::vector<int> v(n);
-        auto pass = [&](int count) {
+        // The columns side by side, row by row: how far up, then down, the nearest set sample is.
+        constexpr int None = 1 << 20;   // in a column without one; far more than any map's height
+        std::vector<int> away(set.size());
+        const size_t w = size_t(width);
+        for (size_t i = 0; i < w; ++i) away[i] = set[i] ? 0 : None;
+        for (size_t i = w; i < set.size(); ++i) away[i] = set[i] ? 0 : std::min(away[i - w] + 1, None);
+        for (size_t i = set.size() - w; i-- > 0;) away[i] = std::min(away[i], away[i + w] + 1);
+
+        std::vector<double> f(w), z(w + 1);
+        std::vector<int> v(w);
+        std::vector<float> result(set.size());
+        for (int y = 0; y < height; ++y) {
+            const int* row = away.data() + size_t(y) * w;
+            float* out = result.data() + size_t(y) * w;
+            for (int x = 0; x < width; ++x) f[x] = row[x] >= None ? Far : double(row[x]) * row[x];
             int k = 0;
             v[0] = 0, z[0] = -Infinity, z[1] = Infinity;
-            for (int q = 1; q < count; ++q) {
+            for (int q = 1; q < width; ++q) {
                 auto meet = [&](int p) { return ((f[q] + double(q) * q) - (f[p] + double(p) * p)) / (2.0 * (q - p)); };
                 double s = meet(v[k]);
                 while (s <= z[k]) s = meet(v[--k]);
@@ -118,22 +128,11 @@ private:
                 v[k] = q, z[k] = s, z[k + 1] = Infinity;
             }
             k = 0;
-            for (int q = 0; q < count; ++q) {
+            for (int q = 0; q < width; ++q) {
                 while (z[k + 1] < q) ++k;
                 double dq = q - v[k];
-                out[q] = dq * dq + f[v[k]];
+                out[q] = float(dq * dq + f[v[k]]);
             }
-        };
-        for (int x = 0; x < width; ++x) {
-            for (int y = 0; y < height; ++y) f[y] = d[size_t(y) * width + x];
-            pass(height);
-            for (int y = 0; y < height; ++y) d[size_t(y) * width + x] = out[y];
-        }
-        std::vector<float> result(d.size());
-        for (int y = 0; y < height; ++y) {
-            std::copy_n(d.begin() + ptrdiff_t(y) * width, width, f.begin());
-            pass(width);
-            for (int x = 0; x < width; ++x) result[size_t(y) * width + x] = float(out[x]);
         }
         return result;
     }

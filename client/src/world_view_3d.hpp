@@ -57,6 +57,8 @@ public:
     GameSession* session = nullptr;
     /// Camera distance multiplier on top of the GBA-sized framing (mouse wheel), 0.6 .. 4.
     float zoom = 1.f;
+    /// Whether the view is on screen; when it isn't, nothing of it needs drawing.
+    bool on_screen = true;
     /// The player and the NPCs, and how they are drawn.
     WorldPeople& people() { return people_; }
 
@@ -85,9 +87,12 @@ private:
     void rebuild(const emerald::MapGrid& grid, const std::string& map_name);
     /// Frees the built world's nodes, but for the terrain's with `keep_terrain`.
     void clear_tiles(bool keep_terrain);
-    godot::Vector3 camera_offset() const;
     /// The tile (map coordinates) whose ground a point of the view shows, for the tile inspector.
     std::optional<std::pair<int, int>> tile_under(godot::Vector2 screen) const;
+    /// How far from the camera the sun casts shadows: as far as the view shows ground.
+    /// `offset` is the camera's place from the player.
+    float shadow_reach(godot::Vector3 offset) const;
+    godot::Vector3 camera_offset() const;
     /// Mark the tile the inspector shows (GameSession::debug.picked).
     void update_pick_mark();
     /// Lay the debug mode's tile layer (GameSession::debug.layer) on the ground round the player.

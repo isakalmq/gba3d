@@ -14,12 +14,16 @@
 
 namespace gba3d {
 
+/// The side, in tiles, of the square chunks props (a MultiMesh each) and the terrain are drawn
+/// in, so that Godot can leave out those the camera and the sun's shadows don't see.
+constexpr float ChunkTiles = 8.f;
+
 /// A matte material in one colour.
 godot::Ref<godot::StandardMaterial3D> plain_material(godot::Color c);
 
-/// The terrain mesh as Godot's: its shader (assets/terrain) reads the rock's detail
-/// attributes from UV and UV2.
-godot::Ref<godot::ArrayMesh> terrain_mesh(const emerald::TerrainMesh& t);
+/// The terrain mesh as Godot's, cut into its chunks (ChunkTiles): its shader (assets/terrain)
+/// reads the rock's detail attributes from UV and UV2.
+std::vector<godot::Ref<godot::ArrayMesh>> terrain_meshes(const emerald::TerrainMesh& t);
 
 /// A blocked tile with nothing modelled on it: a white box, a cross on each side.
 godot::Ref<godot::ArrayMesh> marker_box(float size);
@@ -37,4 +41,4 @@ godot::Transform3D xform(const Xform& t);
 /// An image of a plan's bytes.
 godot::Ref<godot::Image> image(const std::vector<uint8_t>& bytes, int width, int height, godot::Image::Format format);
 
-}  // namespace gba3d
+} // namespace gba3d
