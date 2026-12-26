@@ -34,7 +34,8 @@ void WorldDoors::find(Node* node, const Transform3D& xf) {
             leaf.y = static_cast<int>(std::floor(at.z));
             // hinged on the right, the free edge is to the left and goes back (-z)
             if (swings) leaf.turn = -side * Math::deg_to_rad(DoorSwingDeg);
-            else if (slides) leaf.slide = side * box.size.x;
+            else if (slides && name.contains("_up")) leaf.slide.y = box.size.y;
+            else if (slides) leaf.slide.x = side * box.size.x;
             else leaf.narrow = true;
             leaves_.push_back(leaf);
         }
@@ -52,7 +53,7 @@ void WorldDoors::update(const Presentation& presentation, double frame) {
         if (open == leaf.open) continue;
         leaf.open = open;
         float eased = open * open * (3 - 2 * open);   // it starts and stops gently
-        Transform3D move(Basis(Vector3(0, 1, 0), leaf.turn * eased), Vector3(leaf.slide * eased, 0, 0));
+        Transform3D move(Basis(Vector3(0, 1, 0), leaf.turn * eased), leaf.slide * eased);
         // all but nothing: a width of 0 would have no normals to light
         if (leaf.narrow) move.basis = Basis::from_scale(Vector3(std::max(1 - eased, 0.01f), 1, 1));
         leaf.node->set_transform(leaf.closed * move);

@@ -314,7 +314,8 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
 - `python3 tools/heights/grounds.py seed ../pokeemerald` fills in the walkable metatiles
   of outdoor maps the table doesn't list: by behaviour where the game has a word for it
   (tall grass, sand, water, bridges), else each quarter as the class of the most alike
-  quarter of the table's `examples` (which colours it has, and how much of each). Only
+  quarter of the table's `examples` (which colours it has, and how much of each; an example can
+  be one quarter of a metatile, `"gTileset_X 0x269 nw"`). Only
   what's drawn under people counts: both layers of a "covered" metatile, else the lower
   one (a tree's crown or a roof's eaves drawn over people aren't ground). A quarter too
   unlike every example stays unknown (`null`). Edit the guesses by hand; seeding keeps
@@ -351,7 +352,8 @@ writes an *outline* (`tools/heights/edges.py`): a class for each of the tile's 1
 `Heights::outline_at` finds a tile's.
 
 `edges` in `grounds_bpee.json` says which classes have outlines, and against what: the metatiles
-of `sand`, `grass.path`, `paving.brick` and Slateport's pavings can show `grass`. The outer ground is found by its colour (its
+of `sand`, `grass.path`, `paving.brick` and Slateport's pavings can show `grass`, and the Battle
+Frontier's blue squares the pale octagons round them. The outer ground is found by its colour (its
 `examples`' commonest pixel), joined to the tile's side in a patch of at least four pixels. The
 rim the game draws belongs to the inner ground, and so do lone specks of the outer colour on it. Small
 marks the outer ground has of its own (the ash soil's dashes) belong to that. A ground whose edge

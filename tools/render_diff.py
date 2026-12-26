@@ -72,6 +72,8 @@ MAPS = [
     "SOOTOPOLIS_CITY",
     "ROUTE126",
     "MT_CHIMNEY",
+    "BATTLE_FRONTIER_OUTSIDE_WEST",
+    "BATTLE_FRONTIER_OUTSIDE_EAST",
 ]
 VIEWS = "game"
 THRESHOLD = 8  # a channel difference above this counts as a changed pixel
