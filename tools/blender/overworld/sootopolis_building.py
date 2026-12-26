@@ -37,11 +37,11 @@ COLOURS = {
     "shade": "#b4b494",
     "white": "#fbfbf4",
     "slate": "#747d75",
-    "plank": "#7b857c",
-    "rail": "#99a39a",
+    "plank": kit.wood("#7b857c"),
+    "rail": kit.wood("#99a39a"),
+    "cap": "#99a39a",
     "gap": "#454d47",
     "navy": "#414a6a",
-    "pane": "#8c8c9a",
     "hood": "#83838b",
 }
 FRONT, BACK = -1.35, 0.95  # the walls' faces
@@ -60,7 +60,12 @@ EAVE = 0.07  # the tiers' thickness at the edge
 def build(name, out, blend):
     kit.reset()
     palette = kit.Palette("sootopolis", COLOURS, rough=0.75)
-    p = kit.Parts(palette, inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9))
+    p = kit.Parts(
+        palette,
+        inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
+        glass=kit.glass("#8c8c9a"),
+        glass_dark=kit.glass("#414a6a"),
+    )
     _, kind, *opening = name.split("_")
     opening = opening[0] if opening else "door"
     if kind == "house":
@@ -141,7 +146,7 @@ def tower(p, opening):
         for s in (-1, 1):
             x0, x1 = sorted((s * 0.58, s * 0.97))
             p.box("slate", (x0, FRONT - 0.13, 0), (x1, FRONT + 0.05, 2.22), 0.03)
-            p.box("rail", (x0 - 0.025, FRONT - 0.155, 2.2), (x1 + 0.025, FRONT + 0.05, 2.3), 0.02)
+            p.box("cap", (x0 - 0.025, FRONT - 0.155, 2.2), (x1 + 0.025, FRONT + 0.05, 2.3), 0.02)
         hood(p, FRONT, 1.98)
 
 
@@ -207,7 +212,7 @@ def door(p):
         p.box("rail", (-w, y - 0.012, z0), (w, y + 0.05, z1), 0.01)
     for x0, x1 in ((-w, -w + 0.07), (-0.04, 0.04), (w - 0.07, w)):
         p.box("rail", (x0, y - 0.008, top - 0.36), (x1, y + 0.05, top - 0.07), 0.01)
-    p.box("navy", (-w + 0.05, y + 0.02, top - 0.36), (w - 0.05, y + 0.06, top - 0.07))
+    p.box("glass_dark", (-w + 0.05, y + 0.02, top - 0.36), (w - 0.05, y + 0.06, top - 0.07))
     wide = 2 * w / 6
     for i in range(6):
         p.box("plank", (-w + i * wide + 0.008, y, foot), (-w + (i + 1) * wide - 0.008, y + 0.05, top - 0.41), 0.01)
@@ -258,11 +263,11 @@ def diamond(p):
         return [(0, -h * k), (w * k, 0), (0, h * k), (-w * k, 0)]
 
     p.recess([p.shell], "navy", shape(1), (0, FRONT, z), SET + 0.05)
-    p.front("pane", shape(0.84), (0, FRONT + SET, z), 0.06)
+    p.front("glass", shape(0.84), (0, FRONT + SET, z), 0.06)
     p.box("gap", (-0.035, FRONT + SET - 0.03, z - 0.44), (0.035, FRONT + SET + 0.03, z + 0.44), 0.01)
     for s in (-1, 1):
         x = sorted((s * 0.12, s * 0.17))
-        p.box("rail", (x[0], FRONT + SET - 0.02, z - 0.03), (x[1], FRONT + SET + 0.03, z + 0.04), 0.008)
+        p.box("cap", (x[0], FRONT + SET - 0.02, z - 0.03), (x[1], FRONT + SET + 0.03, z + 0.04), 0.008)
         # the lower edge of the opening is a white sill
         sill = [(0, -h - 0.075), (s * (w + 0.045), -0.01), (s * w, 0.02), (0, -h + 0.02)]
         p.front("white", sill[::s], (0, FRONT - 0.035, z), 0.12, 0.01)

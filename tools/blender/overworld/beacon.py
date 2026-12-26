@@ -17,7 +17,12 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import kit  # noqa: E402
 
 NAME = "beacon"
-COLOURS = {"white": "#eceaf8", "neck": "#7d819f", "lamp": "#f5ea58", "foot": "#8a8a94"}
+COLOURS = {
+    "white": kit.painted_metal("#eceaf8"),
+    "neck": kit.painted_metal("#7d819f"),
+    "lamp": "#f5ea58",
+    "foot": "#8a8a94",
+}
 
 if __name__ == "__main__":
     out, blend = kit.cli(kit.OVERWORLD_OUT)

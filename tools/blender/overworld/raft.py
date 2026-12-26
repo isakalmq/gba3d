@@ -48,8 +48,8 @@ COLOURS = {
     "groove": "#c0903d",
     "cut": "#d9a94e",
     "roll": "#b98636",
-    "board": "#eec566",
-    "timber": "#94692c",
+    "board": kit.wood("#eec566"),
+    "timber": kit.wood("#94692c"),
     "foam": "#dee6ee",
 }
 

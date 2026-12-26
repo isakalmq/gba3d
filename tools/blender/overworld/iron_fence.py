@@ -31,8 +31,16 @@ CROSSBAR = (0.42, 0.48)  # lower than the sprite's, or the top rail hides the ga
 END = 0.42  # how far an open end reaches past its post
 
 out, blend = kit.cli(kit.OVERWORLD_OUT)
-IRON = {"rail": "#66708f", "bar": "#4e5878", "shade": "#414a69"}
-BLUE = {"rail": "#7f96dc", "bar": "#5f78c6", "shade": "#465489"}
+IRON = {
+    "rail": kit.painted_metal("#66708f"),
+    "bar": kit.painted_metal("#4e5878"),
+    "shade": kit.painted_metal("#414a69"),
+}
+BLUE = {
+    "rail": kit.painted_metal("#7f96dc"),
+    "bar": kit.painted_metal("#5f78c6"),
+    "shade": kit.painted_metal("#465489"),
+}
 
 
 def box(colour, x0, x1, half, z0, z1, bevel=0.0):
