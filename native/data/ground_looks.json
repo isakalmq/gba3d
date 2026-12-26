@@ -28,6 +28,7 @@
   "rock.pale": {"stone": true, "colour": [0.88, 0.868, 0.755]},
   "paving.cobble.pale": {"colour": [0.825, 0.825, 0.82], "edges": {"grass": {"rim": [1.06, 1.06, 1.05]}}},
   "paving.tile.beige": {"colour": [0.80, 0.80, 0.69], "edges": {"grass": {"rim": [1.05, 1.05, 1.05]}}},
+  "paving.brick": {"colour": [0.80, 0.71, 0.64], "edges": {"grass": {"rim": [0.95, 0.92, 0.80]}}},
   "paving.slab.pale": {"colour": [0.825, 0.825, 0.82], "edges": {"grass": {"rim": [1.06, 1.06, 1.05]}}},
   "paving.tile.blue": {"colour": [0.755, 0.785, 0.825], "edges": {"paving.slab.pale": {"rim": [1.0, 1.0, 1.0]}, "grass": {"rim": [1.06, 1.06, 1.05]}}}
  }

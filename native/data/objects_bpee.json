@@ -46,6 +46,21 @@
   {"type": "steam", "secondary": "gTileset_Lavaridge", "piece": "pool_b", "rows": ["2bc"]},
   {"type": "steam", "secondary": "gTileset_Lavaridge", "piece": "sand_a", "rows": ["2b9"]},
   {"type": "steam", "secondary": "gTileset_Lavaridge", "piece": "sand_b", "rows": ["2ba"]},
+  {"type": "waterfall", "primary": "gTileset_General", "secondary": "gTileset_EverGrande", "part": false, "piece": "brink", "rows": ["0b3|0bb|0bc"]},
+  {"type": "waterfall", "primary": "gTileset_General", "secondary": "gTileset_EverGrande", "part": false, "piece": "sheet", "rows": ["0b9"]},
+  {"type": "waterfall.foam", "primary": "gTileset_General", "secondary": "gTileset_EverGrande", "part": false, "piece": "foam", "rows": ["0c1"]},
+  {"type": "waterfall", "primary": "gTileset_General", "secondary": "gTileset_Fallarbor", "part": false, "piece": "brink", "rows": ["0b3|0bb|0bc"]},
+  {"type": "waterfall", "primary": "gTileset_General", "secondary": "gTileset_Fallarbor", "part": false, "piece": "sheet", "rows": ["0b9"]},
+  {"type": "waterfall.foam", "primary": "gTileset_General", "secondary": "gTileset_Fallarbor", "part": false, "piece": "foam", "rows": ["0c1"]},
+  {"type": "waterfall", "primary": "gTileset_General", "secondary": "gTileset_Fortree", "part": false, "piece": "brink", "rows": ["0b3|0bb|0bc"]},
+  {"type": "waterfall", "primary": "gTileset_General", "secondary": "gTileset_Fortree", "part": false, "piece": "sheet", "rows": ["0b9"]},
+  {"type": "waterfall.foam", "primary": "gTileset_General", "secondary": "gTileset_Fortree", "part": false, "piece": "foam", "rows": ["0c1"]},
+  {"type": "waterfall", "primary": "gTileset_General", "secondary": "gTileset_BattleFrontierOutsideEast", "part": false, "piece": "brink", "rows": ["0b3|0bb|0bc"]},
+  {"type": "waterfall", "primary": "gTileset_General", "secondary": "gTileset_BattleFrontierOutsideEast", "part": false, "piece": "sheet", "rows": ["0b9"]},
+  {"type": "waterfall.foam", "primary": "gTileset_General", "secondary": "gTileset_BattleFrontierOutsideEast", "part": false, "piece": "foam", "rows": ["0c1"]},
+  {"type": "waterfall", "primary": "gTileset_General", "secondary": "gTileset_Lilycove", "part": false, "piece": "brink", "rows": ["0b3|0bb|0bc"]},
+  {"type": "waterfall", "primary": "gTileset_General", "secondary": "gTileset_Lilycove", "part": false, "piece": "sheet", "rows": ["0b9"]},
+  {"type": "waterfall.foam", "primary": "gTileset_General", "secondary": "gTileset_Lilycove", "part": false, "piece": "foam", "rows": ["0c1"]},
   {
    "type": "cave_entrance",
    "primary": "gTileset_General",
@@ -769,6 +784,43 @@
    "secondary": "gTileset_Mauville",
    "rows": ["210|211|212|213|214|215|216|217"]
   },
+  {
+   "type": "pokemon_league",
+   "secondary": "gTileset_EverGrande",
+   "rows": [
+    "208 201 202 202 202 202 202 202 202 228 231",
+    "242 211 212 212 212 212 212 212 212 238 243",
+    "200 201 202 202 202 202 202 202 202 228 229",
+    "208 209 20a 20b 20c 20d 20e 20f 20a 230 231",
+    "210 211 212 213 214 215 216 217 212 238 239",
+    "218 219 21a 21b 21c 21d 21e 21f 21a 240 241"
+   ]
+  },
+  {"type": "pokemon_league.porch", "secondary": "gTileset_EverGrande", "rows": ["223 224 225 226 227"]},
+  {
+   "type": "gate.league",
+   "secondary": "gTileset_EverGrande",
+   "rows": [
+    "248 24d 24a 24a 24a 24f 24c",
+    "250 255 252 252 252 257 254",
+    "258 25d 25a 25a 25a 25f 25c",
+    "260 . . . . . 264",
+    "26c . . . . . 26c"
+   ]
+  },
+  {
+   "type": "gate.league.narrow",
+   "secondary": "gTileset_EverGrande",
+   "rows": [
+    "248 249 24a 24b 24c",
+    "250 251 252 253 254",
+    "258 259 25a 25b 25c",
+    "260 . . . 264",
+    "26c . . . 26c"
+   ]
+  },
+  {"type": "flowers.low.pink", "secondary": "gTileset_EverGrande", "rows": ["288|289|28a|28b|28c|28d|28e|28f|298|299|29a|29b|29c|29d|29e|29f"]},
+  {"type": "flowers.low.yellow", "secondary": "gTileset_EverGrande", "rows": ["290|291|292|293|294|295|296|297|2a0|2a1|2a2|2a3|2a4|2a5|2a6|2a7"]},
   {
    "type": "house.rustboro",
    "secondary": "gTileset_Rustboro",
@@ -1663,61 +1715,19 @@
    "0x20a": "unknown"
   },
   "gTileset_EverGrande": {
-   "0x200": "unknown",
-   "0x201": "unknown",
-   "0x202": "unknown",
-   "0x208": "unknown",
-   "0x209": "unknown",
-   "0x20a": "unknown",
-   "0x20b": "unknown",
-   "0x20c": "unknown",
-   "0x20d": "unknown",
-   "0x20e": "unknown",
-   "0x20f": "unknown",
-   "0x210": "unknown",
-   "0x211": "unknown",
-   "0x212": "unknown",
-   "0x213": "unknown",
-   "0x214": "unknown.plant",
-   "0x215": "unknown",
-   "0x216": "unknown.plant",
-   "0x217": "unknown",
-   "0x218": "unknown.plant",
-   "0x219": "unknown",
-   "0x21a": "unknown",
-   "0x21b": "unknown",
-   "0x21c": "unknown",
-   "0x21d": "unknown",
-   "0x21e": "unknown",
-   "0x21f": "unknown",
-   "0x220": "unknown.plant",
-   "0x228": "unknown",
-   "0x229": "unknown",
-   "0x230": "unknown",
-   "0x231": "unknown",
-   "0x232": "unknown",
-   "0x233": "unknown",
-   "0x234": "unknown",
-   "0x235": "unknown",
-   "0x236": "unknown",
-   "0x237": "unknown",
-   "0x238": "unknown",
-   "0x239": "unknown",
-   "0x23a": "unknown",
-   "0x23b": "unknown.plant",
-   "0x23f": "unknown.plant",
-   "0x240": "unknown",
-   "0x241": "unknown.plant",
-   "0x242": "unknown",
-   "0x243": "unknown",
-   "0x258": "unknown",
-   "0x25c": "unknown",
-   "0x260": "unknown",
-   "0x263": "unknown",
-   "0x264": "unknown",
+   "0x220": "bush.round",
+   "0x232": "wall.cobble",
+   "0x233": "wall.cobble",
+   "0x234": "wall.cobble",
+   "0x235": "wall.cobble",
+   "0x236": "wall.cobble",
+   "0x237": "wall.cobble",
+   "0x23a": "wall.cobble",
+   "0x23b": "bush.round",
+   "0x23f": "bush.round",
+   "0x263": "wall.cobble",
    "0x26a": "evergreen",
-   "0x26c": "unknown",
-   "0x273": "unknown"
+   "0x273": "wall.cobble"
   },
   "gTileset_Facility": {
    "0x324": "unknown",
@@ -2357,6 +2367,13 @@
     [0, 0], [0, 0], [-1, 0], [-1, 0], [0, 0], [0, 0], [-1, 0], [-1, 0], [0, 0], [0, 0],
     [-1, 0], [-1, 0], [0, 0], [0, 0], [-1, 0], [-1, 0], [0, 0], [0, 0], [-1, 0], [-1, 0]
    ]
+  },
+  {
+   "types": ["flowers.low.pink", "flowers.low.yellow"],
+   "frames": 8,
+   "runs": ["0x288", "0x290", "0x298", "0x2a0"],
+   "variants": 8,
+   "steps": [[0, 0], [0, 0], [1, 0], [1, 0], [0, 0], [0, 0], [-1, 0], [-1, 0]]
   }
  ],
  "overrides": [

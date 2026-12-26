@@ -111,6 +111,12 @@ frontier_building.py  the Battle Frontier's houses, lounges, Exchange Service Co
               (all, or --variant NAME)                     -> godot/assets/overworld/frontier_house.glb, frontier_house_wide.glb, frontier_lounge.glb, exchange_corner.glb, ranking_hall.glb, reception_gate.glb
 frontier_props.py  the arches over the Battle Frontier's road, the flags on its walls and its troughs of flowers
               (all, or --variant NAME)                     -> godot/assets/overworld/frontier_arch.glb, frontier_flag.glb, flower_trough.glb
+pokemon_league.py  the Pokémon League with its porch and sliding door -> godot/assets/overworld/pokemon_league.glb
+league_gate.py  the two gates on the way to the League, wide and narrow -> godot/assets/overworld/league_gate.glb
+cobble_wall.py  Ever Grande's low stone wall, a mesh per way it joins its neighbours -> godot/assets/overworld/cobble_wall.glb
+low_flowers.py  Ever Grande's low flowers, two plants to a tile (all, or --variant NAME)
+                                                             -> godot/assets/overworld/low_flowers_pink.glb, low_flowers_yellow.glb
+waterfall.py  the waterfalls of the General tileset, a tile at a time -> godot/assets/overworld/waterfall.glb
 sootopolis_building.py  Sootopolis's houses and tower houses, each with a door, a pointed window or a diamond
               window (all, or --variant NAME)                -> godot/assets/overworld/sootopolis_house.glb, sootopolis_tower.glb, each also _shutters and _diamond
 sootopolis_stone.py  Sootopolis's low walls, its steps, the Cave of Origin's gate and the posts before it
@@ -304,6 +310,11 @@ buildings. Room files can stage an outdoor preview.
 | `frontier_flag` | one per wall tile with a flag (0x3d6, 0x3f9, 0x3fd, 0x3f5), a mesh per edge the wall runs along; the cloth waves over the next tile | the tile's centre |
 | `flower_trough` | a tile of trough each, of any size (0x208-0x21a, 0x2c8-0x307) | the tile's centre |
 | `planter_block` | one planter beside a white block on a tile of the General tileset (0x005, 0x006), a mesh for each half it stands in | the tile's centre |
+| `pokemon_league` | its 11x6 block (0x200-0x243), the door (0x21d) in the middle of the bottom row; the platform of its porch reaches over the row before it (0x223-0x227) | one and a half tiles north of the block's south edge |
+| `league_gate` | `wide` on 7x5 tiles and `narrow` on 5x5 (0x248-0x26c): it stands on the last two rows, whose first and last tiles are its pillars | the middle of the last two rows |
+| `cobble_wall` | one per wall tile (0x232-0x237, 0x23a, 0x263, 0x273), the piece by which neighbours are wall too | the tile's centre |
+| `low_flowers_pink`, `low_flowers_yellow` | one per flower tile (0x288-0x28f and 0x298-0x29f, 0x290-0x297 and 0x2a0-0x2a7) | the tile's centre |
+| `waterfall` | `brink` where the water goes over (0x0b3, 0x0bb, 0x0bc), `sheet` per tile of the fall (0x0b9), `foam` at its foot (0x0c1); also on Routes 114 and 119 | the tile's centre |
 | `sootopolis_house`, `sootopolis_tower`, each also `_shutters`, `_diamond` | their 3x3 blocks (0x204-0x23f), the door (0x21e, 0x21c) in the middle of the bottom row. The roof's back row is drawn on the cliff behind and isn't part of the block, so the cliff carries on there | the middle of the block |
 | `sootopolis_wall` | a mesh per tile of wall: `end_w`, `middle`, `end_e` along the south of it, `west`, `east`, `end_s` down a side, corners (`nw_west` turns at the north-west along the tile's west side), and `steps_west`, `steps_east` beside a flight, on the ground at its head | the tile's centre |
 | `sootopolis_steps` | one per tile of a flight (0x244, 0x245), set back into its cliff like `stairs` | the tile's centre, up the cliff it climbs |
@@ -410,6 +421,11 @@ another, so only the chimney carries the UVs its cement texture needs.
 | frontier_flag | 336 per piece | 2 | a palette of plain colours; the emblem is drawn by the cloth's shader |
 | flower_trough | at most 640 per piece, 3,830 across nine meshes | 1 | a palette of plain colours |
 | planter_block | 760 per piece | 6 | none |
+| pokemon_league | 11,944 with the door | 4 | a palette of plain colours |
+| league_gate | 2,540 wide, 2,228 narrow | 2 | a palette of plain colours, and the pillars' stone (256 px with its relief), drawn by its script |
+| cobble_wall | 1,117–1,625 per piece | 1 | a palette of plain colours |
+| low_flowers | 768 per tile | 1 | a palette of plain colours |
+| waterfall | 48–128 per tile | 1 | none (`waterfall.gdshader`, `foam.gdshader`) |
 | sootopolis_house, _shutters, _diamond | 986–1,744 | 2–4 | a palette of plain colours |
 | sootopolis_tower, _shutters, _diamond | 694–1,360 | 2–4 | a palette of plain colours |
 | sootopolis_wall | 832 across sixteen meshes | 1 | a palette of plain colours |

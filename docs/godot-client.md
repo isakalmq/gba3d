@@ -380,6 +380,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | the Battle Frontier's facilities | `overworld/battle_tower`, `_dome`, `_factory`, `_pyramid`, `_palace`, `_arena`, `_arena_gate`, `_pike` |
 | its houses, lounges, Exchange Service Corner, Ranking Hall and reception gate | `overworld/frontier_house`, `_house_wide`, `_lounge`, `overworld/exchange_corner`, `overworld/ranking_hall`, `overworld/reception_gate` |
 | its arches, flags, troughs of flowers, and planters beside a white block | `overworld/frontier_arch`, `overworld/frontier_flag` (a mesh per edge of the wall), `overworld/flower_trough` (a mesh for each of a trough's nine tiles), `overworld/planter_block` (`n`, `s`) |
+| the Pokémon League, the gates before it, Ever Grande's stone walls and low flowers | `overworld/pokemon_league`, `overworld/league_gate` (`wide`, `narrow`), `overworld/cobble_wall` (a piece per way it joins), `overworld/low_flowers_pink`, `_yellow` |
+| waterfalls | `overworld/waterfall`: `brink`, `sheet` and `foam`, a tile each ([Water in models](#water-in-models)) |
 | Sootopolis's houses and tower houses | `overworld/sootopolis_house`, `overworld/sootopolis_tower`, each also `_shutters` and `_diamond` for those without a door |
 | Sootopolis's low walls and steps, the Cave of Origin's gate and its posts | `overworld/sootopolis_wall` (a mesh per tile of wall), `overworld/sootopolis_steps`, `overworld/sootopolis_gate`, `overworld/sootopolis_post` |
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
@@ -560,6 +562,12 @@ blue water of the puddles, with a pale line along the bank. `water_spring` (`spr
 spring: the same, with rings where bubbles come up. `steam` (`steam.gdshader`) is the puffs over it, which rise,
 spread and break up with the four frames of the tileset's animation. `flag` (`flag.gdshader`) is no water but the
 cloth of the Battle Frontier's flags: it waves more towards its loose end, and the shader paints the emblem on it.
+
+`water_fall` (`waterfall.gdshader`) and `water_foam` (`foam.gdshader`) are the waterfalls. They draw by where
+the water is in the world, so the bands and the foam run on from one tile's mesh to the next. To the terrain a
+waterfall is steps of level water, one per row, and the sheet lies over them as a slope: a surfer on one of
+its tiles (`WorldPlan::falls`) is raised by the type's `stand_height`, half a step, which other water
+doesn't do.
 
 ### Reflections
 
