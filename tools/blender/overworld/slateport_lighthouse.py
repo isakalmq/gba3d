@@ -46,7 +46,7 @@ WINDOWS = 8
 if __name__ == "__main__":
     out, blend = kit.cli(kit.OVERWORLD_OUT)
     kit.reset()
-    p = kit.Parts(kit.Palette(NAME, COLOURS, rough=0.5), glass=kit.material("glass", base="#343a5c", rough=0.2))
+    p = kit.Parts(kit.Palette(NAME, COLOURS, rough=0.5), glass=kit.glass("#343a5c"))
     for colour, outline in PARTS:
         p.lathe(colour, outline, segments=36)
     body = p.lathe("white", BODY, segments=36)

@@ -37,7 +37,8 @@ COLOURS = {
     "pier": "#faf684",
     "footing": "#d6cc58",
     "post": "#faeeb8",
-    "iron": "#bebec2",
+    "metal": kit.painted_metal("#b86cb2"),
+    "iron": kit.metal("#bebec2"),
     "stone": "#bcbcc2",
     "floor": "#d2d2d4",
     "fleck": "#b4b4bc",
@@ -92,9 +93,8 @@ def build(name, out, blend):
     house = {"doors": [], "windows": [], "posts": [], "iron": False, "flat": False, "reach": REACH, **HOUSES[name]}
     p = kit.Parts(
         kit.Palette("mauville_house", COLOURS, rough=0.7),
-        glass=kit.material("glass", base="#a4cdea", rough=0.25),
+        glass=kit.glass("#a4cdea"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
-        metal=kit.material("metal", base="#b86cb2", rough=0.35, metal=0.6),
     )
     end = house["width"] / 2 - 0.1
     openings = [doorway(x) for x in house["doors"]]

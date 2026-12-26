@@ -24,7 +24,9 @@ For rooms and furniture use [model-location](../model-location/SKILL.md).
 ## Build and review
 
 - Adapt the closest script in `tools/blender/overworld/` using the shared Blender
-  kit. Match the mapped origin and tile scale. Check the silhouette, door and
+  kit. Say what a colour is made of with `kit.glass`, `kit.wood`, `kit.metal` and
+  `kit.painted_metal` ([shared finishes](../../../tools/blender/overworld/README.md#shared-finishes)).
+  Match the mapped origin and tile scale. Check the silhouette, door and
   windows against the player before adding trim or shingles.
 - **Set every window and door back into the wall**, about 0.1 tile, frame included: never flush, and
   never stuck on the front. Cut the opening with `kit.carve(wall, hole)` (any outline) or `kit.cut`

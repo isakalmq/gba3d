@@ -69,7 +69,7 @@ BUILDINGS = {
 def parts(name):
     return kit.Parts(
         kit.Palette(name, COLOURS | EMBLEM, rough=0.6),
-        glass=kit.material("glass", base="#62acee", rough=0.15),
+        glass=kit.glass("#62acee"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
 

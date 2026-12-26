@@ -249,7 +249,7 @@ if __name__ == "__main__":
     kit.reset()
     p = kit.Parts(
         kit.Palette(NAME, COLOURS, rough=0.65),
-        glass=kit.material("glass", base="#73bdf6", rough=0.2),
+        glass=kit.glass("#73bdf6"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     walls(p)

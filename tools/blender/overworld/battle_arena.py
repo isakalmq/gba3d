@@ -27,13 +27,13 @@ COLOURS = {
     "rib": "#4a5174",
     "navy": "#2f3a62",
     "white": "#ffffff",
-    "wood": "#d5a85c",
-    "wood_dark": "#c08f48",
-    "wood_pale": "#eee39c",
-    "deck": "#dfcb84",
+    "wood": kit.wood("#d5a85c"),
+    "wood_dark": kit.wood("#c08f48"),
+    "wood_pale": kit.wood("#eee39c"),
+    "deck": kit.wood("#dfcb84"),
     "seam": "#c89c56",
     "cap": "#5a5a72",
-    "plaque": "#d9b05c",
+    "plaque": kit.wood("#d9b05c"),
 }
 DECK = 0.06  # the deck's top, which people stand on
 FACE = -1.42  # the hall's wall

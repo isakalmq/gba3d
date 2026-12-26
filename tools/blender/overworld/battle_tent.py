@@ -372,7 +372,7 @@ def main():
     hall(inside)
     canopy()
     porch()
-    leaves = doors(kit.material("glass", base="#6db4f0", rough=0.25))
+    leaves = doors(kit.glass("#6db4f0"))
     crest()
     model = kit.join(parts, "battle_tent")
     kit.apply_transforms(model)

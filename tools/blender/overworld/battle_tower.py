@@ -249,9 +249,9 @@ def build(name, out, blend):
     kit.reset()
     p = kit.Parts(
         kit.Palette(name, COLOURS, rough=0.7),
-        glass=kit.material("glass", base="#4b7cc0", rough=0.2),
-        bright=kit.material("glass_bright", base="#6cb6f4", rough=0.2),
-        pale=kit.material("glass_pale", base="#a9c0e6", rough=0.2),
+        glass=kit.glass("#4b7cc0"),
+        bright=kit.glass("#6cb6f4"),
+        pale=kit.glass("#a9c0e6"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     shaft(p)

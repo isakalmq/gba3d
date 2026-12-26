@@ -37,12 +37,12 @@ STALL_COLOURS = {
     "blue": "#7f97f2",
     "orange": "#f0a472",
     "cream": "#f7e6ae",
-    "post": "#a8713c",
-    "foot": "#c58748",
+    "post": kit.wood("#a8713c"),
+    "foot": kit.wood("#c58748"),
 }
 GOODS_COLOURS = {
-    "board": "#d9c58c",
-    "crate": "#a3875a",
+    "board": kit.wood("#d9c58c"),
+    "crate": kit.wood("#a3875a"),
     "dark": "#5a4c3a",
     "label": "#3fa479",
     "letters": "#1fd8a4",

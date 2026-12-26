@@ -447,6 +447,9 @@ light. Games without a height table default to daylight outside modelled rooms.
   palette gets the Blender kit's exposure and a soft rim after recolouring.
   Decals, emissive materials and unlit surfaces keep their imported materials.
   Surface overrides and copies of batched meshes keep the GLBs unchanged.
+- The [finishes models share](../tools/blender/overworld/README.md#shared-finishes) are the same
+  paint with a look on top (`finishes.gdshaderinc`): `paint_glass`, `paint_wood`, `paint_metal`
+  and `paint_painted_metal.gdshader`, picked by the material's name, `set_glass` and so on.
 - `paint_sway.gdshader` is the same paint for flowers. It leans them in the wind as the
   game's frames do (`sways` in `objects_<game>.json`, [object mapping](objects.md)): by the
   same distance, step by step with a soft ease between, each clump as many steps late as the

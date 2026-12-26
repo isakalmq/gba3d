@@ -22,12 +22,12 @@ import kit  # noqa: E402
 
 NAME = "slateport_shipyard"
 COLOURS = {
-    "sheet": "#a9a3b0",
+    "sheet": kit.metal("#a9a3b0"),
     "groove": "#62627c",
     "cap": "#c9c2d2",
     "ochre": "#c0a55e",
     "beam": "#8a6cae",
-    "plank": "#b8aeb9",
+    "plank": kit.wood("#b8aeb9"),
     "post": "#cdbcc4",
     "slate": "#5c6080",
     "timber": "#62719c",
@@ -175,7 +175,7 @@ if __name__ == "__main__":
     kit.reset()
     p = kit.Parts(
         kit.Palette(NAME, COLOURS, rough=0.7),
-        glass=kit.material("glass", base="#343f74", rough=0.2),
+        glass=kit.glass("#343f74"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     walls(p)

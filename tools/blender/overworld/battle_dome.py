@@ -199,7 +199,7 @@ def build(name, out, blend):
     kit.reset()
     p = kit.Parts(
         kit.Palette(name, COLOURS, rough=0.5),
-        glass=kit.material("glass", base="#62acee", rough=0.15),
+        glass=kit.glass("#62acee"),
         inside=kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9),
     )
     shell(p)
