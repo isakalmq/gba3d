@@ -8,14 +8,11 @@
 # Origin: the middle of the base, at the bottom of the feet; it stands on the desk top
 # (z = 0.75) over the desk's left half, back to the wall. Front faces -Y.
 # Footprint 0.66 x 0.54, 0.74 tall; the screen is 4:3 (0.46 x 0.345).
-# Textures: textures/pc_plastic.jpg (tileable plastic grain), textures/pc_screen.jpg
-# (the switched-off CRT glass with its glare, after the sprite).
+# Textures: textures/pc_plastic.jpg (tileable plastic grain).
 import os
 import sys
 
 import bmesh
-import bpy
-import numpy as np
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 import kit  # noqa: E402
@@ -32,29 +29,8 @@ rubber = kit.material("pc_rubber", base="#3a3a42", rough=0.9)
 led = kit.material("pc_led", base="#e79421", rough=0.3, emission="#ff9426", emission_strength=4.0)
 
 
-def levels(name, lo, hi):
-    """A copy of a texture with its levels stretched (lo -> black, hi -> white), written to a
-    temp file: the screen's glare as an emission map, so it reads as on the sprite."""
-    src = kit.load_image(name)
-    w, h = src.size
-    px = np.array(src.pixels[:], dtype=np.float32).reshape(h, w, 4)
-    px[..., :3] = np.clip((px[..., :3] - lo) / (hi - lo), 0, 1) ** 1.2
-    img = bpy.data.images.new(name + "_glow", w, h)
-    img.pixels = px.ravel()
-    img.filepath_raw = os.path.join(kit._TMP, "pc_screen_glow.jpg")
-    img.file_format = "JPEG"
-    img.save(quality=90)
-    return img.filepath_raw
-
-
-screen = kit.material(
-    "pc_screen",
-    tex="pc_screen.jpg",
-    tint="#ffffff",
-    rough=0.15,
-    emission_tex=levels("pc_screen.jpg", 0.47, 0.72),
-    emission_strength=0.8,
-)
+# the switched-off glass; the sprite's glare is left to the lights
+screen = kit.glass("#686880")
 
 parts = []
 
@@ -213,12 +189,6 @@ for j in range(nz):
         faces.append((a, a + 1, a + nx + 2, a + nx + 1))  # faces -Y
 glass = kit.from_pydata("glass", verts, faces, screen)
 kit.smooth(glass, angle=180)
-kit.uv_fit(glass, axis="-Y")
-# the screen texture is square: use its full width and the top part of its height, so the
-# glare stays square and in the top-right corner
-crop = (GW / GH) ** -1
-for d in glass.data.uv_layers.active.data:
-    d.uv = (d.uv.x, 1 - crop + d.uv.y * crop)
 part(glass, False)
 
 # the tube's tapered back

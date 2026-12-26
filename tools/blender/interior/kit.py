@@ -275,9 +275,13 @@ def material(
 wood, painted_metal, metal = finish.wood, finish.painted_metal, finish.metal
 
 
-def glass(colour):
-    """The shared glass (finish.py) in this colour."""
-    return material(finish.material_name("glass"), base=colour, rough=finish.ROUGHNESS["glass"])
+def glass(colour=None, tex=None, glow=0.0):
+    """The shared glass (finish.py) in this colour, or showing an image of what stands behind it. `glow` is
+    how strongly a light inside shines through in that colour."""
+    paint = {"tex": tex} if tex else {"base": colour}
+    if glow:
+        paint |= {"emission": colour, "emission_strength": glow}
+    return material(finish.material_name("glass"), rough=finish.ROUGHNESS["glass"], **paint)
 
 
 class Palette:

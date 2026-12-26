@@ -15,7 +15,7 @@
 #     with three pairs of slate stripes (#636b7b); lavender plaster (#ced6ef) with tan
 #     bricks (#bdbd84) showing through in a repeating 8 x 8 px pattern; two windows
 #     (X -2.44 .. -1.56 and -1.44 .. -0.56): navy frames, 2 x 2 panes with the transom high
-#     up, cyan glass whose lower panes fade to a light band and an olive sill line, each under
+#     up, cyan glass (the light band low on it is a reflection) over an olive sill line, each under
 #     a green awning (#73ad39) with a pale front edge; the door bay (X 0 .. 2): two pairs of
 #     slim light columns (X 0 .. 0.5 and 1.5 .. 2) with dark slate between and behind, the door
 #     between the pairs (X 0.5 .. 1.5) under an olive panel (#a5ad7b); the door is green
@@ -81,7 +81,6 @@ PALETTE = {
     "navy": ("#424a6b", 0.6),  # frames, plinth, eave line, vent slots, the chimney's bottom
     "grey": ("#84848c", 0.9),  # roof deck (the tile joints), footing, kick plate
     "glass": ("#6bbdc6", 0.12),
-    "glass_light": ("#a5d6e7", 0.15),
     "inside": (kit.DOOR_INSIDE, 0.9),  # the dark behind the open door
     "green": ("#73ad39", 0.6),  # awnings, door
     "white": ("#efeff7", 0.5),  # awning edges
@@ -479,10 +478,9 @@ def window(w, a, awning, width=0.875, z0=SILL, z1=WIN_TOP):
     fr = 0.0625
     w.box(m, h0 + 0.03, h1 - 0.03, z0 + 0.03, z1 - 0.03, -0.01, 0.012, "glass", open_back=True)
     zt = z1 - (z1 - z0) * 0.3  # transom
-    # lower panes: a light band, and the room's sill seen through the glass at the foot
+    # the room's sill, seen through the glass at the foot
     lo = z0 + fr
     w.box(m, h0 + fr, h1 - fr, lo, lo + 0.17, -0.005, 0.016, "olive", open_back=True)
-    w.box(m, h0 + fr, h1 - fr, lo + 0.17, lo + 0.26, -0.005, 0.016, "glass_light", open_back=True)
     for b0, b1, c0, c1 in (
         (h0, h0 + fr, z0, z1),
         (h1 - fr, h1, z0, z1),
@@ -539,8 +537,7 @@ leaf = Mesh()
 leaf.box((D0, YD, 0.08), (D1, YD + 0.04, 0.46), "grey")
 leaf.box((D0, YD, 0.46), (D1, YD + 0.04, DOOR_TOP - 0.06), "green")
 leaf.box((1.0625, YD - 0.015, 0.34), (1.3125, YD, 1.72), "slate")  # slit frame
-leaf.box((1.11, YD - 0.025, 0.39), (1.1875, YD - 0.015, 1.67), "glass")
-leaf.box((1.1875, YD - 0.025, 0.39), (1.265, YD - 0.015, 1.67), "glass_light")
+leaf.box((1.11, YD - 0.025, 0.39), (1.265, YD - 0.015, 1.67), "glass")
 leaf.box((1.0, YD - 0.04, 0.58), (1.04, YD, 1.56), "olive")  # pull bar
 leaf.box((0.585, YD - 0.01, 0.88), (0.705, YD, 1.0), "navy")  # lock plate
 leaf.box((0.6, YD - 0.035, 0.895), (0.69, YD - 0.01, 0.985), "frosted")

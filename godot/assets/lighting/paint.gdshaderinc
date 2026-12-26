@@ -16,6 +16,12 @@ varying float elevation;
 varying vec3 world_at;
 #endif
 
+#ifdef GLASS
+#include "res://assets/lighting/glass.gdshaderinc"
+varying vec3 pane_at;
+uniform vec3 glow = vec3(0.0); // light from inside, behind the glass
+#endif
+
 #ifdef PERSON
 #include "res://assets/lighting/reflection.gdshaderinc"
 // How much higher a person stands in the reflection's pass (WorldPeople's ReflectionLift).
@@ -43,6 +49,9 @@ void vertex() {
 	elevation = (VERTEX.y - height_range.x) * height_range.y;
 #ifdef FINISH
 	world_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
+#endif
+#ifdef GLASS
+	pane_at = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz;
 #endif
 #ifdef PERSON
 	if (reflection_lift != 0.0 && reflection_pass(CAMERA_VISIBLE_LAYERS)) {
@@ -73,6 +82,12 @@ void fragment() {
 	}
 	// Roll off the very lightest paint before the sun washes out the detail.
 	ALBEDO -= 0.43 * max(ALBEDO - vec3(0.65), vec3(0.0));
+#ifdef GLASS
+	mat3 to_world = mat3(INV_VIEW_MATRIX);
+	float mirrored = GLASS_MIRRORS * glass_reflection(pane_at, normalize(to_world * NORMAL), normalize(to_world * VIEW));
+	ALBEDO = mix(ALBEDO, SKY, mirrored);
+	EMISSION = glow * (1.0 - mirrored);
+#endif
 	ROUGHNESS = surface_roughness;
 	if (relief_scale > 0.0) {
 		NORMAL_MAP = texture(relief, UV).rgb;

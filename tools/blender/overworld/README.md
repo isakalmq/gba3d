@@ -168,8 +168,8 @@ columns of shingles per slope.
   Center and blue Mart roofs so players can identify them at a glance.
 - **Materials.** Glass, wood, bare metal and painted metal are shared by every model: the
   script picks the colour and `kit.glass`, `kit.wood`, `kit.metal` or `kit.painted_metal`
-  says what it is ([shared finishes](#shared-finishes)). Don't model streaks on a window or
-  grain on a board.
+  says what it is ([shared finishes](#shared-finishes)). Don't model or paint the reflections the
+  sprite draws on glass (streaks, a paler band, panes of two blues), or grain on a board.
 - **Overhangs.** Let the roof cast a soft shadow onto the upper wall. Check that
   doors and signs remain legible in shade. Avoid painting a dark stripe into
   the wall material, which would double the shadow under directional light.
@@ -192,10 +192,12 @@ on the silhouette, entrances and roof edges first.
 
 The glb holds only the colours, in materials named `set_glass`, `set_wood`, `set_metal` and
 `set_painted_metal`. The client draws those with their own shaders
-(`godot/assets/lighting/paint_<finish>.gdshader`, the looks in `finishes.gdshaderinc`): slanting
-streaks of sky on glass, grain in wood, a sheen on what is round in metal. To change how glass
-looks, change its shader, and every window follows with nothing exported again. Blender's own
-previews show the plain colours. Each finish a model uses is one more draw surface.
+(`godot/assets/lighting/paint_<finish>.gdshader`, the looks in `finishes.gdshaderinc`): grain in
+wood, a sheen on what is round in metal. Glass is its plain colour with a reflection of a bright sky
+on it (`glass.gdshaderinc`), soft slanting patches that slide over the pane as the camera moves.
+Glass and screens in rooms use it too. To change how glass looks, change its shader, and every
+window follows with nothing exported again. Blender's own previews show the plain colours. Each
+finish a model uses is one more draw surface.
 
 The grain runs along each loose piece's longest edge (`lay_grain` in `interior/finish.py`), so
 model boards as separate pieces. A new finish needs a line in `finish.py`'s table, a shader and
@@ -540,8 +542,8 @@ on low upright walls (`WALL`).
 The Space Center's drawing gives the front five of its eight rows. At the height that asks for, the
 building is three and a half tiles deep from the game's camera, so the rest of its block is the launch
 pad: the rocket and its three towers stand on the ground behind the building and show over its roof, as
-drawn. People walk along the north side of the pad. All glass on the front has the drawing's slanting
-streaks (`glints`), thin faces just before the pane. The upright slabs between the windows have one flat
+drawn. People walk along the north side of the pad. The slanting streaks drawn on all its glass are
+reflections, so they are left out. The upright slabs between the windows have one flat
 facet at the top and one at the foot, and what is on the wall below them is flat rectangles that hardly
 stand out. The rocket's towers are one red (the orange in the drawing is light) and hollow: crossed bars
 the whole way up to a rim round a hole.

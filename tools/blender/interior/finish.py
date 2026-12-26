@@ -1,7 +1,7 @@
-"""The materials every outdoor model shares: glass, wood, bare metal and painted metal.
+"""The materials the models share: glass, wood, bare metal and painted metal.
 
-A model only chooses the colour. How each finish looks (the streaks of sky on glass, the grain
-in wood, the sheen on metal) is its shader's, godot/assets/lighting/paint_<finish>.gdshader,
+A model only chooses the colour. How each finish looks (the grain in wood, the sheen on metal,
+the sky mirrored in glass) is its shader's, godot/assets/lighting/paint_<finish>.gdshader,
 which the client picks by the material's name, `set_<finish>` (client/src/world_lighting.cpp).
 So a change to a finish there reaches every model, with nothing to export again.
 

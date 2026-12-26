@@ -77,7 +77,6 @@ class House:
             "tile": kit.material("tile", base=tile, rough=0.3),
             "awning": kit.material("awning", base=AWNING, rough=0.3),
             "glass": kit.glass("#84c6e0"),
-            "glass_low": kit.glass("#62aeb0"),
         }
         self.inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
         self.parts = []
@@ -197,11 +196,9 @@ def window(h):
     """Two panes in a navy frame, over a pale sill and under a tiled awning."""
     x, y, z0, z1, w = WINDOW_X, FRONT - 0.035, 0.86, 1.98, 0.42
     h.box("navy", (x - w, y - 0.045, z0), (x + w, y + 0.03, z1), 0.012)
-    low = z0 + 0.36
     for s in (-1, 1):
         a, b = sorted((x + s * 0.05, x + s * (w - 0.055)))
-        h.box("glass_low", (a, y - 0.052, z0 + 0.13), (b, y, low))
-        h.box("glass", (a, y - 0.052, low), (b, y, z1 - 0.06))
+        h.box("glass", (a, y - 0.052, z0 + 0.13), (b, y, z1 - 0.06))
     for s in (-1, 1):  # the seams between the boards under it
         h.box("seam", (x + s * 0.17 - 0.014, y - 0.004, 0.12), (x + s * 0.17 + 0.014, y + 0.02, z0))
     h.box("inlay", (x - w - 0.02, y - 0.09, z0 - 0.02), (x + w + 0.02, y + 0.02, z0 + 0.09), 0.014)

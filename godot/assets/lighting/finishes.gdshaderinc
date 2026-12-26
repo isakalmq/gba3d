@@ -12,27 +12,6 @@ float finish_noise(vec2 p) {
 			mix(finish_hash(cell + vec2(0.0, 1.0)), finish_hash(cell + vec2(1.0, 1.0)), f.x), f.y);
 }
 
-#ifdef GLASS
-// Two slanting streaks of sky, a broad and a narrow one, on every tile of glass.
-const float STREAK_EVERY = 0.9; // tiles between two pairs
-const vec3 SKY = vec3(0.86, 0.95, 1.0);
-
-float streak(float at, float middle, float half_width, float soft) {
-	return 1.0 - smoothstep(half_width - soft, half_width + soft, abs(at - middle));
-}
-
-vec3 finish(vec3 colour, vec2 uv, vec3 at, vec3 normal) {
-	// along the pane: sideways on an upright one, east on one that lies flat
-	vec3 side = abs(normal.y) > 0.9 ? vec3(1.0, 0.0, 0.0) : normalize(vec3(normal.z, 0.0, -normal.x));
-	float up = abs(normal.y) > 0.9 ? -at.z : at.y;
-	float slant = dot(at, side) * 0.8 - up * 0.6;
-	float soft = max(fwidth(slant), 0.006);
-	float cycle = mod(slant, STREAK_EVERY);
-	float sky = max(streak(cycle, 0.30, 0.075, soft), 0.7 * streak(cycle, 0.46, 0.022, soft));
-	return mix(colour, SKY, 0.30 * sky);
-}
-#endif
-
 #ifdef WOOD
 // Darker and paler lines along the grain. V runs across it, in tiles (finish.py's lay_grain).
 const float GRAIN = 20.0; // lines to a tile, about

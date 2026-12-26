@@ -72,6 +72,10 @@ From the arguments and the user's message:
   - Check what really spans the room. In Brendan's room every board runs from wall to
     wall, and the dark dashes are board gaps, not nails.
   - Drawn-in shadows are left to the lighting.
+  - So are glare and reflections on glass and screens: white streaks, a pale corner or edge, a
+    lighter band. Don't paint them into a texture or model them as strips. Glass and screens are
+    `kit.glass` in one plain colour, with only what stands behind it (plates) added; its shader
+    draws a reflection that moves with the camera.
 - **Find the interaction tiles before placing anything.** Be extra careful here: the game
   acts by tile, so a book, PC, sign or machine modelled one tile off breaks the room.
   Read the map's `bg_events`, `object_events` and `coord_events` in the decomp's
@@ -263,7 +267,7 @@ conversation, so include every path and fact it needs:
 > budget and conventions in `tools/blender/interior/README.md`. The telling details to
 > keep from the sprite are `<...>`. Match the room palette and bevels. Start with
 > solid colours. Only add restrained textures for details visible in the game view.
-> Leave cast shadows to the renderer.
+> Leave cast shadows and the glare on glass and screens to the renderer: neither painted nor modelled.
 >
 > Render it with `preview.py --ref <crop> [--wall] --samples 32` into
 > `$SCRATCH/previews/<piece>/`, compare it with the sprite crop, and iterate at least twice.

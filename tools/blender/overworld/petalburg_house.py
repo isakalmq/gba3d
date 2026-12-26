@@ -24,8 +24,7 @@ palette = {
     "sun": "#f8d98b",
     "oak": "#ad7145",
     "door": "#cf4452",
-    "glass": "#a0c9ee",
-    "sky": "#70ade0",
+    "glass": "#84bae8",
     "clay": "#ad3449",
     "coral": "#cf4357",
     "cap": "#f38a63",
@@ -33,7 +32,7 @@ palette = {
     "inside": kit.DOOR_INSIDE,
 }
 mat = {
-    n: kit.glass(c) if n in ("glass", "sky") else kit.material(n, base=c, rough=0.25 if n == "brass" else 0.78)
+    n: kit.glass(c) if n == "glass" else kit.material(n, base=c, rough=0.25 if n == "brass" else 0.78)
     for n, c in palette.items()
 }
 parts = []
@@ -109,7 +108,7 @@ house_parts, parts = parts, []
 SET_BACK = 0.05
 box("door", "door", (door_x, front + 0.02, 1.055), (0.89, 0.04, 2.05), 0.003, segments=1)
 inset("light frame", "oak", door_x, 1.55, 0.69, 0.62, 3, SET_BACK - 0.015)
-inset("glass", "sky", door_x, 1.55, 0.56, 0.46, 4, SET_BACK - 0.015)
+inset("glass", "glass", door_x, 1.55, 0.56, 0.46, 4, SET_BACK - 0.015)
 for i in range(5):
     inset("lozenge", "cap", door_x - 0.32 + i * 0.16, 1.10, 0.088, 0.088, 3, SET_BACK - 0.015)
     parts[-1].rotation_euler.y = math.pi / 4
@@ -123,7 +122,7 @@ for x in windows:
     inset("mullions", "slate", x, 1.56, 0.92, 1.39, 2)
     for dx in (-0.21, 0.21):
         for row in range(3):
-            inset("pane", "glass" if row else "sky", x + dx, 1.13 + row * 0.43, 0.345, 0.346, 3)
+            inset("pane", "glass", x + dx, 1.13 + row * 0.43, 0.345, 0.346, 3)
     inset("sill", "sun", x, 0.77, 1.02, 0.085, 2)
 
 # A continuous pitched deck supports three courses of clipped-corner tiles.

@@ -38,11 +38,16 @@ const std::map<std::string, const char*> SharedFinishes = {
     {"set_painted_metal", "res://assets/lighting/paint_painted_metal.gdshader"},
 };
 
-/// The finish's shader, or null. A model with two colours of one finish has a "set_glass" and a
-/// "set_glass.001".
-const char* finish_shader(const Ref<BaseMaterial3D>& material) {
+/// The material's name without its number: a model with two colours of one finish has a
+/// "set_glass" and a "set_glass.001".
+std::string finish_name(const Ref<BaseMaterial3D>& material) {
     const std::string name = String(material->get_name()).utf8().get_data();
-    auto it = SharedFinishes.find(name.substr(0, name.find('.')));
+    return name.substr(0, name.find('.'));
+}
+
+/// The finish's shader, or null.
+const char* finish_shader(const Ref<BaseMaterial3D>& material) {
+    auto it = SharedFinishes.find(finish_name(material));
     return it == SharedFinishes.end() ? nullptr : it->second;
 }
 
@@ -78,10 +83,10 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
             return slot;
         }
     }
-    // Leave light sources, decals and custom shaders on their own rendering paths.
-    if (base.is_null() || base->get_feature(M::FEATURE_EMISSION) || base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR) ||
-        base->get_transparency() != M::TRANSPARENCY_DISABLED || base->get_shading_mode() != M::SHADING_MODE_PER_PIXEL ||
-        base->get_cull_mode() == M::CULL_FRONT)
+    // Leave light sources, decals and custom shaders on their own rendering paths. Lit glass still mirrors the sky.
+    if (base.is_null() || (base->get_feature(M::FEATURE_EMISSION) && finish_name(base) != "set_glass") ||
+        base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR) || base->get_transparency() != M::TRANSPARENCY_DISABLED ||
+        base->get_shading_mode() != M::SHADING_MODE_PER_PIXEL || base->get_cull_mode() == M::CULL_FRONT)
         return source;
     // Character recolours belong to one instance, so don't retain them across warps; nor a
     // person's, whose reflection lift is theirs.
@@ -119,6 +124,10 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
     if (base->get_feature(M::FEATURE_NORMAL_MAPPING) && base->get_texture(M::TEXTURE_NORMAL).is_valid()) {
         paint->set_shader_parameter("relief", base->get_texture(M::TEXTURE_NORMAL));
         paint->set_shader_parameter("relief_scale", base->get_normal_scale());
+    }
+    if (base->get_feature(M::FEATURE_EMISSION)) {
+        const Color e = base->get_emission();
+        paint->set_shader_parameter("glow", Vector3(e.r, e.g, e.b) * base->get_emission_energy_multiplier());
     }
     if (!person) materials_.emplace(Surface{mesh, source}, paint);
     return paint;
@@ -169,6 +178,7 @@ void WorldLighting::bake(MeshInstance3D* mi, const BakedLight& light, const Vect
             paint->set_shader_parameter("paint_map", texture);
         paint->set_shader_parameter("surface_roughness", base->get_roughness());
         paint->set_shader_parameter("metal", base->get_metallic());
+        paint->set_shader_parameter("glass", finish_name(base) == "set_glass");
         if (base->get_feature(M::FEATURE_EMISSION)) {
             // an image's glow replaces the colour, which the importer leaves black then
             auto texture = base->get_texture(M::TEXTURE_EMISSION);
@@ -198,4 +208,4 @@ MeshInstance3D* WorldLighting::foot_shadow() {
     return patch;
 }
 
-}  // namespace gba3d
+} // namespace gba3d

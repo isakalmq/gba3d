@@ -10,7 +10,8 @@
 # Read off the sprite (16 x 27 px): a dark slate body with a light grey top, a grey screen
 # with a white glare in its top-left corner, three small buttons under the screen, a strip
 # of grey cabinet top in front of the set, and a cabinet of two pale-blue glass doors
-# (white glare on the left edge, deeper blue on the right) in a thin dark frame.
+# (white glare on the left edge, deeper blue on the right) in a thin dark frame. The glare is
+# the shared glass's reflection, not paint.
 #
 # A 4:3 set: the screen opening is 0.60 x 0.45, the body nearly square (0.80 x 0.74) with a
 # deep tube housing behind, on a cabinet as wide as the set (as in the sprite).
@@ -51,12 +52,8 @@ button = kit.material("tv_button", "#d6d6b5", rough=0.35)
 led = kit.material("tv_led", "#ff5a4a", rough=0.3, emission="#ff3a2a", emission_strength=2.0)
 chrome = kit.material("tv_chrome", "#d8dce6", rough=0.18, metal=1.0)
 foot = kit.material("tv_foot", "#3a3a4a", rough=0.6)
-# a faint glow from the glass keeps the screen as light as the sprite's grey
-screen_m = kit.material(
-    "tv_screen", tex="tv_screen.jpg", rough=0.08, emission_tex="tv_screen.jpg", emission_strength=0.2
-)
-# frosted doors glow a little, as if lit through, to stay as bright as the sprite's pale blue
-glass = kit.material("tv_glass", tex="tv_glass.jpg", rough=0.22, emission_tex="tv_glass.jpg", emission_strength=0.15)
+screen_m = kit.glass("#949494")
+glass = kit.glass("#bddeff")
 
 
 # -- local mesh helpers ----------------------------------------------------------------------
@@ -123,7 +120,6 @@ def bulge(name, w, h, y_edge, depth, z, mat, nx=24, nz=16):
     ob = kit.from_pydata(name, verts, faces, mat, (0, 0, z))
     for p in ob.data.polygons:
         p.use_smooth = True
-    kit.uv_fit(ob, axis="-Y")
     return ob
 
 
@@ -149,7 +145,6 @@ for sx in (-1, 1):
     # a glass door: a thin slab standing just proud of the carcass front, framed by it
     x0, x1 = (0.016, 0.40) if sx > 0 else (-0.40, -0.016)
     door = kit.box_minmax("door", (x0, -0.326, 0.068), (x1, -0.306, CAB_TOP - 0.062), glass, bevel=0.006)
-    kit.uv_fit(door, axis="-Y", faces=kit.faces_where(door, lambda c, n: n.y < -0.5))
     parts.append(door)
     # a slim chrome pull next to the middle divider
     hx = 0.05 * sx
@@ -175,7 +170,7 @@ for k in range(6):
     add(kit.box("vent", (0.38, 0.009, 0.004), (0, y, B1 + 0.0165), slot), False)
 
 # the screen in a raised bezel: the opening is exactly 4:3 (0.60 x 0.45), the glass behind
-# it 4:3 too so the texture isn't stretched
+# it a little larger
 SZ = CAB_TOP + 0.45  # screen centre height
 SCREEN_W, SCREEN_H = 0.60, 0.45
 add(ring("bezel", (0.68, 0.53, 0.06), (SCREEN_W, SCREEN_H, 0.04), 0.025, frame, FRONT - 0.0005, SZ), False)
