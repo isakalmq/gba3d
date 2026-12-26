@@ -6,12 +6,14 @@
 Pages (with "GitHub Actions" as its source) replaces the whole site on every deploy, so each
 deploy puts it together again from the builds the CI runs keep as artifacts:
 
-- the root: `gba3d-web` from the newest successful push run on main, or DIR when this run is
-  main's (it has passed its tests, or it wouldn't deploy);
+- the root: `gba3d-web` from the newest push run on main that passed, or whose files had passed
+  on their PR (passed_on_pr.py: such a run goes live before it ends), or DIR when this run is
+  main's (it may go live, or it wouldn't deploy);
 - pr-N/: `gba3d-web-preview` from the newest run on each open PR's branch (PRs from forks
   have no previews), or DIR for the PR whose run this is (its artifact is in this run);
 - pr-N/renders/: the PR's before and after pictures of the 3D view, `gba3d-renders` from the
   newest run on its branch that made them (tools/render_diff.py), or --pr-renders for this run.
+  A PR's run first deploys without its own, which take longer, so until then the last ones stay.
 
 A Pages site may hold 1 GB, and a build is about 100 MB, so the most recently updated PRs
 come first and the rest are left out. Writes `previews` and `left_out` (space-separated PR
@@ -26,7 +28,11 @@ import shutil
 import subprocess
 import sys
 import zipfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+from passed_on_pr import passed  # noqa: E402
 
 BUDGET = 900 * 1024 * 1024  # leaves room under the 1 GB limit
 REPO = os.environ["GITHUB_REPOSITORY"]
@@ -82,7 +88,7 @@ def main():
         run = a["workflow_run"]
         if run.get("head_branch") != "main":
             continue
-        if api(f"repos/{REPO}/actions/runs/{run['id']}")["conclusion"] == "success":
+        if api(f"repos/{REPO}/actions/runs/{run['id']}")["conclusion"] == "success" or passed(run["head_sha"]):
             print(f"main: run {run['id']} ({run['head_sha'][:7]})")
             unpack(a, out)
             break
@@ -103,24 +109,36 @@ def main():
     prs.sort(key=lambda p: p["updated_at"], reverse=True)
     if args.pr and not any(p["number"] == args.pr for p in prs):
         prs.insert(0, {"number": args.pr, "head": {"ref": None}})
-    shown, left_out = [], []
-    for pr in prs:
-        n = pr["number"]
+
+    def add(pr):
+        """Puts the PR's preview and renders in the site; whether it has a preview."""
+        n, branch = pr["number"], pr["head"]["ref"]
         dest = out / f"pr-{n}"
         if n == args.pr and args.pr_build:
             shutil.copytree(args.pr_build, dest)
         else:
-            a = next((a for a in previews if a["workflow_run"].get("head_branch") == pr["head"]["ref"]), None)
+            a = next((a for a in previews if a["workflow_run"].get("head_branch") == branch), None)
             if not a:
-                print(f"pr-{n}: no preview build")
-                continue
+                return False
             unpack(a, dest)
         if n == args.pr and args.pr_renders:
             shutil.copytree(args.pr_renders, dest / "renders")
-        elif n != args.pr or not args.pr_build:
-            r = next((r for r in renders if r["workflow_run"].get("head_branch") == pr["head"]["ref"]), None)
+        else:
+            r = next((r for r in renders if r["workflow_run"].get("head_branch") == branch), None)
             if r:
                 unpack(r, dest / "renders")
+        return True
+
+    # a build takes several seconds to download and unpack: a few at once
+    with ThreadPoolExecutor(6) as pool:
+        added = list(pool.map(add, prs))
+    shown, left_out = [], []
+    for pr, has_preview in zip(prs, added):
+        n = pr["number"]
+        dest = out / f"pr-{n}"
+        if not has_preview:
+            print(f"pr-{n}: no preview build")
+            continue
         if used + size(dest) > BUDGET:
             shutil.rmtree(dest)
             left_out.append(n)

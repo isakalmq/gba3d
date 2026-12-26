@@ -29,6 +29,9 @@ struct Shoreline {
     // A beach's drawn coast, in tiles: how far it reaches into the water tiles, how
     // round its outer corners are (on top of the reach) and how round its inner ones.
     static constexpr float Spread = 0.25f, Convex = 0.25f, Concave = 0.5f;
+    // The coast of water in a cut bank (a pond, the sea along some lawns) is its tiles' edge: the
+    // bank is drawn over the water from there. Only its inner corners are filled, so far.
+    static constexpr float BankConcave = 0.25f;
     // Half the width of water kept along a channel one tile wide, banked on both sides.
     static constexpr float Channel = 0.4f;
     int width, height;
@@ -78,12 +81,16 @@ struct Shoreline {
                     any = any || shore;
                 }
             }
+        if (!surfaces.empty())
+            for (size_t i = 0; i < wet.size(); ++i)
+                if (wet[i] && surfaces[i].banked) wet[i] = Banked;
         if (any) coast(grid.width, grid.height, gentle, wet);
         for (const auto& line : lines) trace(line, grid.offset);
         if (!surfaces.empty()) shallows(grid, surfaces);
     }
 
 private:
+    static constexpr uint8_t Banked = 2;   // of a cell with water in it: in a cut bank
     static uint8_t encode(float tiles) {
         return static_cast<uint8_t>(std::lround(std::clamp((tiles + Inland) / (Reach + Inland), 0.f, 1.f) * 255));
     }
@@ -145,17 +152,20 @@ private:
                     }
             return false;
         };
+        // The kind of water a sample has all around it, banked before others, or 0.
         auto only = [&](const std::vector<uint8_t>& tiles, int i, int j) {
+            int kind = 0;
             for (int ty : {j / Samples - (j % Samples == 0), std::min(j / Samples, tiles_h - 1)})
                 for (int tx : {i / Samples - (i % Samples == 0), std::min(i / Samples, tiles_w - 1)})
-                    if (tx < 0 || ty < 0 || !tiles[size_t(ty) * tiles_w + tx]) return false;
-            return true;
+                    if (tx < 0 || ty < 0 || !tiles[size_t(ty) * tiles_w + tx]) return 0;
+                    else kind = std::max(kind, int(tiles[size_t(ty) * tiles_w + tx]));
+            return kind;
         };
         std::vector<uint8_t> land(count), sea(count), mask(count);
         for (int j = 0; j < height; ++j)
             for (int i = 0; i < width; ++i) {
                 land[size_t(j) * width + i] = covered(gentle, i, j);
-                sea[size_t(j) * width + i] = only(wet, i, j);
+                sea[size_t(j) * width + i] = static_cast<uint8_t>(only(wet, i, j));
             }
         const float s = Samples;
         auto within = [&](const std::vector<float>& d2, size_t k, float tiles) {
@@ -165,7 +175,7 @@ private:
         auto from_sea = distance_to(sea);
         for (size_t k = 0; k < count; ++k) mask[k] = land[k] && !within(from_sea, k, Convex);
         auto from_core = distance_to(mask);
-        for (size_t k = 0; k < count; ++k) mask[k] = land[k] || (sea[k] && within(from_core, k, Convex + Spread));
+        for (size_t k = 0; k < count; ++k) mask[k] = land[k] || (sea[k] == 1 && within(from_core, k, Convex + Spread));
         // Inner corners: where a water tile has land on two neighbouring sides, a
         // fillet tangent to both spread edges. Only there, so a channel stays open.
         auto is = [&](const std::vector<uint8_t>& tiles, int tx, int ty) {
@@ -180,15 +190,17 @@ private:
                     if (!(gentle[size_t(ty) * tiles_w + tx + sx] & (1 << ((sx < 0) + 2 * (sy > 0)))) ||
                         !(gentle[size_t(ty + sy) * tiles_w + tx] & (1 << ((sx > 0) + 2 * (sy < 0)))))
                         continue;
+                    const bool banked = wet[size_t(ty) * tiles_w + tx] == Banked;
+                    const float spread = banked ? 0 : Spread, round = banked ? BankConcave : Concave;
                     // The corner the two land tiles meet at, and the fillet's centre.
                     float cx = (tx + (sx > 0)) * s, cy = (ty + (sy > 0)) * s;
-                    float ox = cx - sx * (Spread + Concave) * s, oy = cy - sy * (Spread + Concave) * s;
+                    float ox = cx - sx * (spread + round) * s, oy = cy - sy * (spread + round) * s;
                     int i0 = int(std::floor(std::min(cx, ox))), i1 = int(std::ceil(std::max(cx, ox)));
                     int j0 = int(std::floor(std::min(cy, oy))), j1 = int(std::ceil(std::max(cy, oy)));
                     for (int j = std::max(0, j0); j <= std::min(height - 1, j1); ++j)
                         for (int i = std::max(0, i0); i <= std::min(width - 1, i1); ++i) {
                             float di = i - ox, dj = j - oy;
-                            if (di * di + dj * dj >= Concave * Concave * s * s) mask[size_t(j) * width + i] = 1;
+                            if (di * di + dj * dj >= round * round * s * s) mask[size_t(j) * width + i] = 1;
                         }
                 }
             }

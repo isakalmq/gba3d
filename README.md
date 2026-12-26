@@ -38,7 +38,7 @@ Godot 4.7.2 (the standard build). Building the ROM from the decomp also needs gi
 compiler, `libpng-dev` and `binutils-arm-none-eabi`.
 
 ```bash
-sudo apt install libmgba-dev build-essential cmake ninja-build libpng-dev binutils-arm-none-eabi
+sudo apt install libmgba-dev build-essential cmake ninja-build ccache libpng-dev binutils-arm-none-eabi
 make rom                                     # build/emerald.gba, built from the pret decomp
 make client                                  # godot/bin: the client (the first build fetches godot-cpp)
 make godot GODOT=godot                       # import assets (once, and after pulling)
@@ -52,7 +52,7 @@ and its compiler at pinned commits into `build/rom-src`, builds the game and che
 the retail Pokémon Emerald (US) ROM's SHA-1. The ROM is never committed (`build/` is ignored).
 The real-ROM tests (`native/tests/rom_tests.cpp`) use it, and fail without it; their first run plays a new game
 from boot to cache the states they start from in `build/rom-states`, which takes about half a
-minute. `make test TEST_ARGS=-ts=core,video,data` runs only the tests that need no ROM.
+minute. The tests run in several processes at once (`tools/run_tests.py`; `JOBS=1` for one). `make test TEST_ARGS=-ts=core,video,data` runs only the tests that need no ROM.
 Tests of late-game things (PokéNav calls, Fly) start from a finished game's battery save,
 `native/tests/saves/emerald_finished.sav`.
 

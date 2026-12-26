@@ -10,13 +10,18 @@ the client and shows what changed, side by side (CI's `renders` job posts them o
         after | changed pixels in red) for each map that changed, and OUT/summary.md for a
         PR comment
 
-Rendering runs Godot with --fixed-fps, so the water and other animated shaders stand still
-and the same build gives the same pictures; any pixel that differs is the change's.
+The map renderer stops the shaders' clock, so the water and other animated shaders stand still
+and the same build gives the same pictures; any pixel that differs is the change's. Render both
+sides with the same --maps and --jobs: which maps a process drew before can flip a few pixels
+where two surfaces lie at the same depth.
 
 For a local before and after of your own change: render with main's client, then with
 yours, then compare (a worktree keeps main's build apart):
 
-    git worktree add build/before origin/main && make -C build/before client godot
+    git worktree add build/before origin/main
+    tools/import_state.sh save build/import.tar     # optional: import only what differs
+    tools/import_state.sh load build/import.tar build/before
+    make -C build/before client godot
     tools/render_diff.py render /tmp/before --project build/before/godot
     tools/render_diff.py render /tmp/after
     tools/render_diff.py compare /tmp/before /tmp/after /tmp/renders   # open /tmp/renders/index.html
@@ -68,6 +73,10 @@ THRESHOLD = 8  # a channel difference above this counts as a changed pixel
 
 
 def render(args):
+    if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
+        # one Xvfb for every Godot: two starting together can pick the same display
+        xvfb = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24", sys.executable]
+        sys.exit(subprocess.run(xvfb + sys.argv).returncode)
     out = Path(args.out).resolve()
     shutil.rmtree(out, ignore_errors=True)
     out.mkdir(parents=True)
@@ -87,15 +96,15 @@ def render(args):
         str(out),
         "--rom",
         str(rom),
-        "--maps",
-        args.maps,
         "--views",
         args.views,
+        "--maps",
     ]
-    if not os.environ.get("DISPLAY") and not os.environ.get("WAYLAND_DISPLAY"):
-        cmd = ["xvfb-run", "-a", "-s", "-screen 0 1280x800x24"] + cmd
-    r = subprocess.run(cmd, stdin=subprocess.DEVNULL)
-    if r.returncode != 0:
+    # Every --jobs'th map to each process
+    names = [m for m in args.maps.split(",") if m]
+    jobs = max(1, min(args.jobs, len(names)))
+    procs = [subprocess.Popen(cmd + [",".join(names[i::jobs])], stdin=subprocess.DEVNULL) for i in range(jobs)]
+    if any([p.wait() != 0 for p in procs]):
         sys.exit("render_diff: the renderer failed (did `make client` and `make godot` run for that project?)")
 
 
@@ -212,6 +221,7 @@ def main():
     r.add_argument("out")
     r.add_argument("--maps", default=",".join(MAPS))
     r.add_argument("--views", default=VIEWS)
+    r.add_argument("--jobs", type=int, default=3, help="Godot processes to split the maps over")
     r.add_argument("--godot", default=os.environ.get("GODOT", "godot"))
     r.add_argument("--project", default=str(ROOT / "godot"))
     r.add_argument("--rom", default=os.environ.get("EMERALD_ROM", str(ROOT / "build/emerald.gba")))

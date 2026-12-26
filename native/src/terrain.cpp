@@ -6,6 +6,7 @@
 #include <unordered_map>
 
 #include "terrain_corner.hpp"
+#include "terrain_lips.hpp"
 #include "terrain_ribs.hpp"
 #include "terrain_surfaces.hpp"
 #include "terrain_cave.hpp"
@@ -32,6 +33,7 @@ struct Sample {
     float floor_blend = 0;
     float wall = -1; // mapped rock coverage, before relief
     Colour floor_colour{};
+    bool crisp = false;  // the floor ends in a line there
     float face_height = -1;  // from foot (0) to rim (1), negative outside a layered face
     float rim = 0;      // 0..1: on a convex edge (the light lip of a cliff)
     float hollow = 0;   // 0..1: at a slope's foot (darker)
@@ -74,7 +76,7 @@ public:
         for (int y = 0; y < in.height; y++)
             for (int x = 0; x < in.width; x++) {
                 const auto& t = in.at(x, y);
-                if (surfaces_.samples_rim(x, y) || contours_.curved(x, y) || t.standing_water() ||
+                if (surfaces_.samples_rim(x, y) || behind_lip(x, y) || contours_.curved(x, y) || t.standing_water() ||
                     t.surface == Surface::Boulder) {
                     detailed_[index(x, y)] = true;
                     continue;
@@ -121,6 +123,8 @@ private:
     bool layered_wall(const TerrainTile& t) const {
         return style(t).shape == Shape::Strata && !t.sea_rock() && t.surface != Surface::Boulder;
     }
+    /// The tile whose rock shows on tile (x, y): behind a lip, the lip's.
+    const TerrainTile& rock_at(int x, int y) const { return surfaces_.material(x, behind_lip(x, y) ? y + 1 : y); }
     static int layer_count(const TerrainStyle& st) { return st.bands > 0 ? st.bands : 3; }
 
     bool level_along(int x, int y, bool along_x) const {
@@ -180,6 +184,13 @@ private:
                 total += wgt;
             }
         return total > 0 ? scale(sum, 1 / total) : own;
+    }
+
+    bool crisp_ground(float px, float pz) const {
+        if (in_.crisp.empty()) return false;
+        int qx = std::clamp(static_cast<int>(px * 2), 0, 2 * in_.width - 1);
+        int qy = std::clamp(static_cast<int>(pz * 2), 0, 2 * in_.height - 1);
+        return in_.crisp[static_cast<size_t>(qy) * 2 * in_.width + qx] != 0;
     }
 
     float floor_height(const TerrainTile& t) const { return t.is_water() ? t.height - in_.water_depth : t.height; }
@@ -246,6 +257,29 @@ private:
             *gz = lerp(c - a, d - b, pu) * dv;
         }
         return lerp(lerp(a, b, pu), lerp(c, d, pu), pv);
+    }
+
+    float lip_top(int x, int y) const {
+        const auto& s = in_.at(x, y + 1);
+        return s.shaped() ? std::max(corner(x, y + 1), corner(x + 1, y + 1)) : s.height;
+    }
+    bool behind_lip(int x, int y) const {
+        return inside(x, y) && inside(x, y + 1) && NorthLip::behind(in_, x, y, lip_top(x, y));
+    }
+
+    /// How far up the slope behind a northern lip a point is, 0 to 1 (NorthLip).
+    float lip_rise(int x, int y, float u, float v) const {
+        const auto& t = in_.at(x, y);
+        const float high = lip_top(x, y);
+        return NorthLip::rise(u, v, [&](int e) -> std::optional<float> {
+            const int beside = e ? x + 1 : x - 1;
+            const auto& n = in_.at(beside, y);
+            if (n.surface == Surface::None || n.pinned) return std::nullopt;
+            // the foot of a face, which rises to the same corner over its whole tile
+            if (n.shaped()) return clamp01((base(beside, y, 1.f - e, v) - t.height) / (high - t.height));
+            if (n.height > t.height || behind_lip(beside, y)) return std::nullopt;
+            return 0.f;
+        });
     }
 
     /// Curvature follows the visible surface. At a shared edge floor() can
@@ -419,13 +453,36 @@ private:
                 s.floor_blend = 1;
                 s.floor_colour = ground_colour({x + u, t.height, y + v}, t.top);
                 s.wall = t.stone_ground ? 1.f : 0.f;
+                s.crisp = !t.stone_ground && crisp_ground(x + u, y + v);
             }
             float floor_weight = smoothstep(0.06f, 0.42f, surfaces_.rim_distance(x, y, x + u, y + v, h));
             s.floor_blend *= floor_weight;
             s.wall = 1 - (1 - s.wall) * floor_weight;
         }
+        if (behind_lip(x, y)) lip_material(s, x, y, u, v);
         s.pos = s.pos + contours_.bend(x, y, u, v);
         return s;
+    }
+
+    /// The slope behind a lip is the lip's rock, down to the ground or into the water.
+    void lip_material(Sample& s, int x, int y, float u, float v) const {
+        const auto& t = in_.at(x, y);
+        const float low = floor_height(t), drop = lip_top(x, y) - low;
+        if (s.wall < 0) s.wall = t.stone_ground ? 1.f : 0.f, s.floor_blend = 1;
+        if (t.is_water()) {
+            s.wall = 1, s.floor_blend = 0;
+            return;
+        }
+        s.floor_colour = ground_colour({x + u, t.height, y + v}, t.top);
+        s.crisp = !t.stone_ground && crisp_ground(x + u, y + v);
+        if (s.crisp) {
+            // the line lies at the slope's foot, and fades where the lip itself comes down
+            const float line = clamp01(0.5f - 3 * (v - (1 - NorthLip::Run)));
+            const float top = (shape(x, y + 1, u, 0).pos.y - low) * lip_rise(x, y, u, 1);
+            const float up = (s.pos.y - low) / drop;
+            s.floor_blend *= std::min(lerp(1, line, smoothstep(0.1f * drop, 0.5f * drop, top)), clamp01(1 - 5 * up));
+        } else s.floor_blend *= 1 - smoothstep(0.f, 0.35f, (s.pos.y - low) / drop);
+        s.wall = t.stone_ground ? 1.f : 1 - s.floor_blend;
     }
 
     // A mapped wall only meets ground where a real floor reaches it.
@@ -451,8 +508,12 @@ private:
                 q.z = std::clamp(q.z, j + 0.25f, j + 0.75f);
                 s.floor_colour = ground_colour(q, floor.top);
                 s.wall = floor.stone_ground ? 1.f : 0.f;
+                s.crisp = !floor.stone_ground && crisp_ground(q.x, q.z);
             }
-        s.floor_blend = 1 - smoothstep(0.04f, width, std::sqrt(nearest));
+        // the line of a crisp floor lies a tenth of a tile up the wall, where the share is a half
+        constexpr float line = 0.2f;
+        s.floor_blend =
+            s.crisp ? clamp01(1 - std::sqrt(nearest) / line) : 1 - smoothstep(0.04f, width, std::sqrt(nearest));
         if (s.wall == 0) s.wall = 1 - s.floor_blend;
     }
 
@@ -671,6 +732,11 @@ private:
         if (t.sea_rock()) return outcrop(px, pz, t);
         Sample s;
         s.pos = {px, floor_height(t), pz};
+        if (behind_lip(x, y)) {
+            // up to the lip as it is drawn, with its rounded corners
+            const float up = lip_rise(x, y, u, v);
+            if (up > 0) s.pos.y = lerp(s.pos.y, std::max(s.pos.y, shape(x, y + 1, u, 0).pos.y), up);
+        }
         if (!t.shaped() && t.surface != Surface::Shoulder) return s;
         const TerrainStyle& st = style(t);
         float gx, gz;
@@ -763,6 +829,8 @@ private:
 
     int subdivisions(int x, int y) const {
         if (!detailed_[index(x, y)]) return 1;
+        // the slope behind a lip shares the lip's edge, vertex for vertex
+        if (behind_lip(x, y)) return std::max(in_.detail, subdivisions(x, y + 1));
         const auto& t = in_.at(x, y);
         if (layered_wall(t)) {
             int steps = Rib::Steps * ribs_per_tile(style(t));
@@ -917,7 +985,10 @@ private:
                     if (!layered_wall(t)) out_.attributes[4 * i + 1] = -2.f;
                     out_.attributes[4 * i + 2] = sample.wall;
                 }
-                Colour c = colour(sample.wall >= 0 ? surfaces_.material(st.x, st.y) : t, sample, nrm, st.n > 1);
+                Colour c = colour(sample.wall >= 0 ? rock_at(st.x, st.y) : t, sample, nrm, st.n > 1);
+                if (sample.crisp && sample.floor_blend > 0)
+                    out_.crisp.push_back(
+                        {static_cast<uint32_t>(i), scale(sample.floor_colour, sample.floor_blend), sample.floor_blend});
                 out_.colours[i * 3] = c.r, out_.colours[i * 3 + 1] = c.g, out_.colours[i * 3 + 2] = c.b;
             }
         }

@@ -205,7 +205,7 @@ std::vector<uint8_t> get(State state) {
         bytes = build(state);
         fs::create_directories(file.parent_path());
         fs::path tmp = file;
-        tmp += ".tmp";
+        tmp += "." + std::to_string(::getpid()) + ".tmp";   // several test processes may be making it
         std::ofstream(tmp, std::ios::binary)
             .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         fs::rename(tmp, file);
@@ -266,7 +266,7 @@ std::unique_ptr<GameHost> finished() {
         auto bytes = host->save_state();
         fs::create_directories(file.parent_path());
         fs::path tmp = file;
-        tmp += ".tmp";
+        tmp += "." + std::to_string(::getpid()) + ".tmp";   // several test processes may be making it
         std::ofstream(tmp, std::ios::binary)
             .write(reinterpret_cast<const char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
         fs::rename(tmp, file);
