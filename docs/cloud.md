@@ -6,7 +6,7 @@ and record without fetching tools first:
 
 | What | Where | For |
 |---|---|---|
-| g++ 13, CMake, Ninja, `libmgba-dev` | apt | `make client`, `make test` |
+| g++ 13, CMake, Ninja, ccache, `libmgba-dev` | apt | `make client`, `make test`; with ccache, what was compiled before is reused |
 | git, gcc, make, `libpng-dev`, `binutils-arm-none-eabi` | apt | `make rom` |
 | Python 3 with numpy, Pillow and scipy | apt (pip if missing) | `tools/*.py`, `make maps`, the height solver |
 | clang-format and clang-tidy 18, ruff (pinned) | apt, pip | `make lint`; the clone's pre-push hook (`core.hooksPath tools/git-hooks`) runs it |
@@ -22,7 +22,7 @@ system ones. Before `make web`, run `source /opt/emsdk/emsdk_env.sh` in that she
 ```bash
 tools/setup_cloud.sh            # the tools only
 tools/setup_cloud.sh --build    # then make rom and make godot (client build and asset import)
-tools/setup_cloud.sh --ci       # tools only, without Blender (CI, see docs/ci.md); add --no-emsdk to skip Emscripten
+tools/setup_cloud.sh --ci       # tools only, without Blender, ffmpeg and the linters (CI, see docs/ci.md); add --no-emsdk to skip Emscripten
 ```
 
 Each part is skipped when it is already there, so running it again takes a few seconds.

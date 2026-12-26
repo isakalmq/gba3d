@@ -1,0 +1,125 @@
+# Puts the whole site together and publishes it on GitHub Pages: main's build at the root and each
+# open PR's at pr-N/ (.github/scripts/pages_site.py, docs/ci.md), then links a PR's preview on it.
+# For ci.yml's deploying jobs, which check out the repository first.
+name: Deploy the site
+description: Assemble main's build and the PR previews, and publish them on GitHub Pages
+inputs:
+  token:
+    description: The job's github.token
+    required: true
+  renders:
+    description: This run made before and after renders to publish with the PR's preview
+    default: "false"
+outputs:
+  page_url:
+    description: The site's address
+    value: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
+runs:
+  using: composite
+  steps:
+    - name: This run's web build
+      if: github.event.action != 'closed'
+      uses: actions/download-artifact@v4
+      with:
+        name: ${{ github.event_name == 'pull_request' && 'gba3d-web-preview' || 'gba3d-web' }}
+        path: ${{ runner.temp }}/build
+
+    - name: This run's renders
+      if: inputs.renders == 'true'
+      continue-on-error: true
+      uses: actions/download-artifact@v4
+      with:
+        name: gba3d-renders
+        path: ${{ runner.temp }}/renders
+
+    - name: Put the site together
+      id: site
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR: ${{ github.event.pull_request.number }}
+        CLOSED: ${{ github.event.action == 'closed' }}
+      shell: bash
+      run: |
+        args=()
+        if [ -n "$PR" ]; then
+          [ "$CLOSED" = true ] || args=(--pr "$PR" --pr-build "$RUNNER_TEMP/build")
+          [ "$CLOSED" = true ] || [ ! -d "$RUNNER_TEMP/renders" ] || args+=(--pr-renders "$RUNNER_TEMP/renders")
+        else
+          args=(--main-build "$RUNNER_TEMP/build")
+        fi
+        python3 -I .github/scripts/pages_site.py "$RUNNER_TEMP/site" "${args[@]}"
+        python3 -I tools/check_no_rom.py "$RUNNER_TEMP/site"
+
+    # Named after the job and attempt: a run keeps the artifacts of its other deploys, and
+    # deploy-pages refuses to choose between two of one name.
+    - uses: actions/upload-pages-artifact@v3
+      with:
+        name: github-pages-${{ github.job }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/site
+
+    # Up to three tries: deploy-pages looks the artifact up right after the upload, sometimes
+    # before GitHub lists it, and then fails at once ("No artifacts named ... were found").
+    - name: Publish
+      id: deploy1
+      continue-on-error: true
+      uses: actions/deploy-pages@v4
+      with:
+        artifact_name: github-pages-${{ github.job }}-${{ github.run_attempt }}
+
+    - name: Wait before the second try
+      if: steps.deploy1.outcome == 'failure'
+      shell: bash
+      run: sleep 20
+
+    - name: Publish (second try)
+      id: deploy2
+      if: steps.deploy1.outcome == 'failure'
+      continue-on-error: true
+      uses: actions/deploy-pages@v4
+      with:
+        artifact_name: github-pages-${{ github.job }}-${{ github.run_attempt }}
+
+    - name: Wait before the last try
+      if: steps.deploy2.outcome == 'failure'
+      shell: bash
+      run: sleep 60
+
+    - name: Publish (last try)
+      id: deploy3
+      if: steps.deploy2.outcome == 'failure'
+      uses: actions/deploy-pages@v4
+      with:
+        artifact_name: github-pages-${{ github.job }}-${{ github.run_attempt }}
+
+    # One comment per PR, edited on every deploy.
+    - name: Link the preview on the PR
+      if: github.event_name == 'pull_request'
+      env:
+        GH_TOKEN: ${{ inputs.token }}
+        PR: ${{ github.event.pull_request.number }}
+        SHA: ${{ github.event.pull_request.head.sha }}
+        CLOSED: ${{ github.event.action == 'closed' }}
+        URL: ${{ steps.deploy1.outputs.page_url || steps.deploy2.outputs.page_url || steps.deploy3.outputs.page_url }}
+        PREVIEWS: ${{ steps.site.outputs.previews }}
+      shell: bash
+      run: |
+        marker="<!-- gba3d-preview -->"
+        if [ "$CLOSED" = true ]; then
+          body="$marker
+        The web preview of this PR was removed when it closed."
+        elif [[ " $PREVIEWS " == *" $PR "* ]]; then
+          body="$marker
+        **Web preview** of ${SHA:0:7}: ${URL}pr-$PR/
+
+        Bring your own ROM. The preview keeps its ROM and save apart from the main build's."
+        else
+          body="$marker
+        No web preview for ${SHA:0:7}: the Pages site is full (1 GB) with more recently updated PRs."
+        fi
+        id="$(gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments?per_page=100" \
+          --jq "[.[] | select(.user.login == \"github-actions[bot]\" and (.body | startswith(\"$marker\")))][0].id // empty")"
+        if [ -n "$id" ]; then
+          gh api -X PATCH "repos/$GITHUB_REPOSITORY/issues/comments/$id" -f body="$body" >/dev/null
+        elif [ "$CLOSED" != true ]; then
+          gh api "repos/$GITHUB_REPOSITORY/issues/$PR/comments" -f body="$body" >/dev/null
+        fi

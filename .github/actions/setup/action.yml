@@ -1,11 +1,15 @@
 # Installs the build tools with tools/setup_cloud.sh --ci (the same script cloud sessions use),
-# keeping Godot, its export templates and Emscripten in the Actions cache between runs.
+# keeping Godot, its export templates, Emscripten and compiled objects (ccache) in the Actions
+# cache between runs.
 name: Set up gba3d tools
 description: apt packages, Godot 4.7.2 with web and Linux templates, and optionally Emscripten
 inputs:
   emsdk:
     description: Also install Emscripten (for the web build)
     default: "false"
+  ccache:
+    description: The name of this job's compiler cache; none without one
+    default: ""
 runs:
   using: composite
   steps:
@@ -15,6 +19,7 @@ runs:
       run: |
         sed -nE 's/^(GODOT|EMSDK)_VERSION=(.*)/\L\1\E=\2/p' tools/setup_cloud.sh >>"$GITHUB_OUTPUT"
         # The script installs as root; let the cache (which runs as this user) restore into place.
+        echo "image=$ImageOS-$ImageVersion" >>"$GITHUB_OUTPUT"
         sudo mkdir -p /opt/godot /opt/emsdk "$HOME/.local/share/godot"
         sudo chown -R "$USER" /opt/godot /opt/emsdk "$HOME/.local/share/godot"
 
@@ -33,8 +38,47 @@ runs:
         path: /opt/emsdk
         key: emsdk-${{ steps.versions.outputs.emsdk }}
 
+    # The lists and .debs, so that jobs don't depend on Ubuntu's mirror, which has stalled them for
+    # ten minutes. Per runner image: which packages are missing depends on what it comes with.
+    - name: Cache apt packages
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/gba3d-apt
+        key: apt-${{ steps.versions.outputs.image }}-${{ hashFiles('tools/setup_cloud.sh') }}
+
     - name: Install tools
       shell: bash
       run: |
-        sudo env HOME="$HOME" tools/setup_cloud.sh --ci ${{ inputs.emsdk == 'true' && ' ' || '--no-emsdk' }}
-        sudo chown -R "$USER" /opt/godot /opt/emsdk "$HOME/.local/share/godot"
+        sudo env HOME="$HOME" APT_KEEP="$HOME/.cache/gba3d-apt" tools/setup_cloud.sh --ci ${{ inputs.emsdk == 'true' && ' ' || '--no-emsdk' }}
+        sudo chown -R "$USER" /opt/godot /opt/emsdk "$HOME/.local/share/godot" "$HOME/.cache"
+
+    # What this job compiled before, by content: a checkout gives every file a new time, so a
+    # restored CMake build folder would compile everything again, but ccache doesn't look at
+    # times. The Makefile turns it on. Each run saves its own; the newest one is restored, a PR's
+    # own first and then main's.
+    - name: Cache compiled objects
+      if: inputs.ccache != ''
+      uses: actions/cache@v4
+      with:
+        path: ~/.cache/ccache
+        key: ccache-${{ inputs.ccache }}-${{ github.sha }}
+        restore-keys: ccache-${{ inputs.ccache }}-
+
+    # godot-cpp and mGBA's sources, which CMake's FetchContent clones at pinned versions: a clone
+    # from GitHub usually takes seconds, but now and then minutes.
+    - name: Cache fetched sources
+      if: inputs.ccache != ''
+      uses: actions/cache@v4
+      with:
+        path: |
+          build/*/_deps/*-src
+          build/*/_deps/*-subbuild
+        key: sources-${{ inputs.ccache }}-${{ hashFiles('native/CMakeLists.txt', 'client/CMakeLists.txt') }}
+
+    - name: Set up ccache
+      if: inputs.ccache != ''
+      shell: bash
+      run: |
+        echo "CCACHE_DIR=$HOME/.cache/ccache" >>"$GITHUB_ENV"
+        echo "CCACHE_MAXSIZE=200M" >>"$GITHUB_ENV"
+        CCACHE_DIR="$HOME/.cache/ccache" ccache --zero-stats

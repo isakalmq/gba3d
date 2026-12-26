@@ -81,6 +81,7 @@ import tilegfx  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "native/data/heights_bpee.json"
+SOLUTIONS = ROOT / "build/height-solutions"  # maps solved before (heights.py)
 SIDES = ("up", "down", "left", "right")
 
 
@@ -425,7 +426,10 @@ def main() -> int:
     ap.add_argument("--out", type=Path, default=OUT)
     ap.add_argument("-v", "--verbose", action="store_true", help="list every bent seam term, not only hard ones")
     ap.add_argument("--map", help="NAME,NAME: only these maps (and only seams between them); for trying things")
+    ap.add_argument("--fresh", action="store_true", help="solve every map, using no earlier solutions")
     args = ap.parse_args()
+    if not args.fresh:
+        H.SOLUTIONS = SOLUTIONS
     data = export(
         args.decomp,
         args.roles,
@@ -436,6 +440,7 @@ def main() -> int:
     )
     text = json.dumps(data, indent=1) + "\n"
     args.out.write_text(text, encoding="utf-8")
+    H.drop_old_solutions()
     print(f"wrote {args.out} ({len(data['maps'])} maps, {len(text) // 1024} KiB)")
     return 0
 
