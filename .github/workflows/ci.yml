@@ -309,6 +309,20 @@ jobs:
       - name: Build the client and import assets
         run: make godot GODOT=godot
 
+      # What the import made, for the renders job (tools/import_state.sh). This job doesn't start
+      # from it itself, so an export never depends on an older import.
+      - name: Keep the imported assets for the renders
+        id: imported
+        run: |
+          echo "key=import-$(git ls-tree -r HEAD godot tools/setup_cloud.sh | sha1sum | cut -c1-40)" >>"$GITHUB_OUTPUT"
+          tools/import_state.sh save build/import.tar
+
+      - uses: actions/cache/save@v4
+        continue-on-error: true
+        with:
+          path: build/import.tar
+          key: ${{ steps.imported.outputs.key }}
+
       # A PR's build is its preview: the "preview" feature keeps its stored ROM and save
       # apart from the main build's, which shares the site (godot/project.godot).
       - name: Build and export for the web
@@ -367,6 +381,16 @@ jobs:
         if: steps.scope.outputs.draw == 'true'
         with:
           ccache: renders
+          # this job doesn't run on main, where the web job builds the same client
+          ccache-fallback: web
+
+      # The newest import a web job kept, this PR's or main's: Godot then imports only what differs.
+      - uses: actions/cache/restore@v4
+        if: steps.scope.outputs.draw == 'true'
+        with:
+          path: build/import.tar
+          key: import-newest
+          restore-keys: import-
 
       - uses: ./.github/actions/rom
         if: steps.scope.outputs.draw == 'true'
@@ -380,12 +404,14 @@ jobs:
           make client
           make -C build/before client
 
-      # Both at once, which takes about a third less time than in turn: Godot's import and the
-      # map building use one core. One Xvfb for both, since two starting together can pick the
-      # same display.
+      # Both at once: Godot's import and the map building use one core. One Xvfb for both, since
+      # two starting together can pick the same display.
       - name: Render both
         if: steps.scope.outputs.draw == 'true'
         run: |
+          if [ -f build/import.tar ]; then
+            for tree in . build/before; do tools/import_state.sh load build/import.tar "$tree"; done
+          fi
           cat >"$RUNNER_TEMP/render.sh" <<'END'
           set -euo pipefail
           make -C "$1" godot GODOT=godot
