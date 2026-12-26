@@ -68,7 +68,7 @@ struct TerrainMap {
 enum class ShoreSurface : uint8_t {
     Default,  // by its behavior: surfable water, or else a gentle bank
     Water,    // water whatever its behavior
-    Cliff,    // a steep bank at the tile's edge
+    Cliff,    // a steep bank at the tile's edge, which the terrain's mesh bends and traces
     Outcrop,  // rock in the water: its traced waterline is the coast
     Edge,     // a gentle bank that stays at the tile's edge (ground drawn as water, a puddle)
     Beach = 16,  // a cliff with sand at its foot, plus the sandy quarters' bits (NW NE SW SE)
@@ -101,8 +101,8 @@ TerrainPlan classify_terrain(const TerrainMap& map);
 /// around carried out over water and bare rock. Empty when the map shows no land.
 std::vector<int> shore_ground(const TerrainMap& map, const TerrainPlan& plan);
 
-/// The level of the water plane drawn in a tile. A sandy bank has one too: its bent foot can
-/// draw back inside the tile, and the beach carries on underneath. So has a lip over the water.
+/// The level of the water plane drawn in a tile. The land beside water has one too: its rounded
+/// corners draw back inside the tile, and the water or the beach carries on underneath.
 std::optional<float> water_plane(const TerrainTile& t);
 
 }  // namespace emerald

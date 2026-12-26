@@ -72,11 +72,6 @@ TEST_SUITE("data") {
         CHECK(alone('B').tile.surface == Surface::Boulder);
         CHECK(alone('r', [](auto& f) { f.role = SurfaceRole::Ground; }).tile.surface == Surface::Shelf);
         CHECK(alone('.', [](auto& f) { f.waterfall = true; }).tile.surface == Surface::Slope);
-        // a model draws the sheet of water over it
-        auto fall = alone('.', [](auto& f) { f.waterfall = true, f.object = ObjectGround::Water; }).tile;
-        CHECK(fall.surface == Surface::Water);
-        CHECK(fall.fall);
-        CHECK_FALSE(alone('~').tile.fall);
         CHECK(alone('.', [](auto& f) { f.shallow = true; }).tile.surface == Surface::Water);
         CHECK(alone('.', [](auto& f) { f.source = TerrainFacts::Source::Absent; }).tile.surface == Surface::None);
         // past the map there is only the border's sea, or ground for its trees
@@ -185,10 +180,9 @@ TEST_SUITE("data") {
         CHECK(stone.shore.surface == ShoreSurface::Cliff);
         CHECK(wet.shore.surface == ShoreSurface::Outcrop);
         CHECK(sandy.shore.surface == rock_bank(0b1100));
-        // water is drawn under the wet and the sandy one, at the foot
+        // water is drawn under the wet one, at the foot
         CHECK_FALSE(water_plane(stone.tile));
         CHECK(water_plane(wet.tile) == 0.f);
-        CHECK(water_plane(sandy.tile) == 0.f);
         // only a tile that is all foot stands in the water: this one is the wall above it
         CHECK(wet.tile.waterline() == 0.f);
         CHECK_FALSE(wet.tile.standing_water());
@@ -206,33 +200,46 @@ TEST_SUITE("data") {
         CHECK(classify_terrain(map_of({"~w"}, {"10"})).tiles[1].meets == Foot::Stone);
     }
 
-    TEST_CASE("stone that runs on level to a drop holds no water") {
-        // a pool in the west, over the edge of a waterfall: the two rows of rock beside it are level
-        const std::vector<std::string> rows{"~w", "~w", "~w"};
-        const auto m = [&](const char* below) {
-            auto map = map_of(rows, {"11", "11", below});
-            for (int y : {0, 1}) facts(map, 1, y).coast = 1.f;
-            return map;
+    TEST_CASE("level rock that runs on to a drop stays dry, up to the foot of a wall") {
+        // the water at 1, two tiles of rock as high, and lower ground behind them
+        auto foot = [](const char* wall, int x) {
+            auto m = map_of({"#ww#", "~ww#"}, {wall, "1110"});
+            for (auto& f : m.tiles)
+                if (f.coast) f.coast = 1.f;
+            const auto p = classify_terrain(m);
+            const auto& t = p.tiles[4 + static_cast<size_t>(x)];
+            CHECK(water_plane(t).has_value() == (t.meets == Foot::WetStone));
+            return t.meets;
         };
-        auto falls = classify_terrain(m("00"));
-        for (int y : {0, 1}) CHECK(falls.tiles[2 * y + 1].meets == Foot::Stone);
-        auto level = m("11");
-        facts(level, 1, 2).coast = 1.f;
-        auto lies = classify_terrain(level);
-        for (int y : {0, 1, 2}) CHECK(lies.tiles[2 * y + 1].meets == Foot::WetStone);
+        CHECK(foot("1110", 1) == Foot::Stone);
+        CHECK(foot("1110", 2) == Foot::Stone);
+        CHECK(foot("2110", 1) == Foot::WetStone);
+        CHECK(foot("2110", 2) == Foot::Stone);
+        CHECK(foot("1111", 1) == Foot::Stone);  // the drop is still beside the lower one
+        CHECK(classify_terrain(map_of({"~w."}, {"000"})).tiles[1].meets == Foot::WetStone);  // no drop
     }
 
-    TEST_CASE("a lip looks over the water below it, and water is drawn on under it") {
-        const auto lip = [](const char* heights, SurfaceRole role) {
-            auto m = map_of({"~."}, {heights});
-            facts(m, 1, 0).role = role;
-            return classify_terrain(m).tiles[1];
-        };
-        CHECK(lip("13", SurfaceRole::Lip).overlooks == 1.f);
-        CHECK(water_plane(lip("13", SurfaceRole::Lip)) == 1.f);
-        CHECK_FALSE(lip("33", SurfaceRole::Lip).overlooks);
-        CHECK_FALSE(lip("13", SurfaceRole::Ground).overlooks);
-        CHECK_FALSE(water_plane(lip("13", SurfaceRole::Ground)));
+    TEST_CASE("water carries on under the higher ground beside it, unless that falls away on another side") {
+        auto p = classify_terrain(map_of({"~..", "~..", "~..", "~.."}, {"133", "133", "133", "130"}));
+        CHECK(water_plane(p.tiles[1]) == 1.f);
+        CHECK_FALSE(water_plane(p.tiles[2]));  // away from the water
+        CHECK_FALSE(water_plane(p.tiles[7]));  // the low tile is beside it
+        CHECK_FALSE(water_plane(classify_terrain(map_of({"~."}, {"31"})).tiles[1]));
+    }
+
+    TEST_CASE("the corner between two lips over the water is water") {
+        // the lips lie west and south of it, as on Route 119 at (19, 44)
+        auto m = map_of({"~~~", ".w~", "..."}, {"000", "200", "222"});
+        facts(m, 1, 1).role = SurfaceRole::Corner;
+        auto surface = [&] { return classify_terrain(m).tiles[4].surface; };
+        CHECK(surface() == Surface::Bank);
+        facts(m, 0, 1).role = SurfaceRole::Lip;
+        CHECK(surface() == Surface::Bank);
+        facts(m, 1, 2).role = SurfaceRole::Lip;
+        CHECK(surface() == Surface::Water);
+        CHECK(classify_terrain(m).shore[4].surface == ShoreSurface::Water);
+        facts(m, 2, 1).water = false;
+        CHECK(surface() == Surface::Bank);
     }
 
     TEST_CASE("bare stone also meets the water around a rock in the sea, whatever the rock's height") {

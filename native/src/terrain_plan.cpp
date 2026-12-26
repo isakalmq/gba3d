@@ -39,9 +39,11 @@ public:
         for (const auto& b : map_.boulders) settle(b);
         // Both read only what the passes before them settled, so the order of the tiles is
         // free and wetness cannot spread along a wall across a dry beach.
+        each([&](int x, int y) { lip_corner(x, y); });
+        drains();
         each([&](int x, int y) { wet_foot(x, y); });
         each([&](int x, int y) { shoulder(x, y); });
-        each([&](int x, int y) { overlook(x, y); });
+        each([&](int x, int y) { water_below(x, y); });
         banks();
         each([&](int x, int y) { shore(x, y); });
         if (!map_.ground_classes.empty()) ground();
@@ -52,6 +54,7 @@ private:
     TerrainMap map_;  // its own copy: carry_cliffs() fills in what bridges hide
     TerrainPlan plan_;
     std::vector<uint8_t> banked_;  // by tile: water in a cut bank (banks())
+    std::vector<bool> drained_;   // level rock that no water stands on
 
     template <class F>
     void each(F f) const {
@@ -138,8 +141,6 @@ private:
             t.surface = Surface::Slope;
         else t.surface = Surface::Floor;
 
-        t.fall = f.waterfall && t.surface == Surface::Water;
-
         // Only geometry that replaces ground pins the outline. Props occupy the terrain
         // without claiming its material.
         t.pinned = f.ledge || f.raised || t.surface == Surface::Recess;
@@ -199,19 +200,40 @@ private:
             }
     }
 
-    /// Bare stone also meets water next to it, open or beneath a separate outcrop. Not where it
-    /// runs on level to a drop (beside the edge of a waterfall): the water would run off there.
+    /// Level bare rock, which water beside it would cover.
+    static bool level_rock(const TerrainTile& t) {
+        return t.surface == Surface::Bank && t.meets == Foot::Stone && t.height == t.foot;
+    }
+
+    /// Which level rock the water runs off: a shelf that ends at a drop anywhere (the rock beside the edge of
+    /// a waterfall) stays dry as far as it goes, up to the foot of a wall.
+    void drains() {
+        drained_.assign(plan_.tiles.size(), false);
+        std::vector<std::pair<int, int>> shelf;
+        auto foot_of_wall = [&](int x, int y) {
+            return any_around(
+                x, y, [&](const TerrainTile& n) { return !n.is_water() && !n.sea_rock() && n.height > at(x, y).foot; });
+        };
+        auto drain = [&](int x, int y) {
+            if (!drained_[index(x, y)]) drained_[index(x, y)] = true, shelf.push_back({x, y});
+        };
+        each([&](int x, int y) {
+            if (level_rock(at(x, y)) && runs_off(x, y, at(x, y).foot)) drain(x, y);
+        });
+        while (!shelf.empty()) {
+            const auto [x, y] = shelf.back();
+            shelf.pop_back();
+            for (auto [dx, dy] : Sides)
+                if (const auto& n = at(x + dx, y + dy);
+                    level_rock(n) && n.foot == at(x, y).foot && !foot_of_wall(x + dx, y + dy))
+                    drain(x + dx, y + dy);
+        }
+    }
+
+    /// Bare stone also meets water next to it, open or beneath a separate outcrop.
     void wet_foot(int x, int y) {
         const auto& t = at(x, y);
-        auto level = [&](const TerrainTile& n) {
-            return n.surface == Surface::Bank && n.meets != Foot::Water && n.height == n.foot && n.foot == t.foot;
-        };
-        if (!level(t) || t.meets != Foot::Stone) return;
-        for (auto [dx, dy] : Sides) {
-            int i = x + dx, j = y + dy;
-            while (inside(i, j) && level(at(i, j))) i += dx, j += dy;
-            if (const auto& n = at(i, j); n.shaped() && !n.sea_rock() && n.height < t.foot) return;
-        }
+        if (!level_rock(t) || drained_[index(x, y)]) return;
         for (auto [dx, dy] : Sides) {
             const auto& n = at(x + dx, y + dy);
             if ((n.surface == Surface::Water && n.height == t.foot) || (n.sea_rock() && n.foot == t.foot)) {
@@ -221,13 +243,45 @@ private:
         }
     }
 
-    /// The cliff below a lip over the water faces away, and the game doesn't draw it.
-    void overlook(int x, int y) {
+    /// The ground carries on over the water beside it: a rounded corner draws back and shows it.
+    void water_below(int x, int y) {
         auto& t = tile(x, y);
-        if (t.surface != Surface::Floor || t.role != SurfaceRole::Lip) return;
-        for (auto [dx, dy] : Sides)
-            if (const auto& n = at(x + dx, y + dy); n.surface == Surface::Water && n.height < t.height)
-                t.overlooks = std::max(t.overlooks.value_or(n.height), n.height);
+        if (t.is_water() || t.surface == Surface::None || t.surface == Surface::Landing || drained_[index(x, y)])
+            return;
+        const float ground = t.ground_level();
+        std::optional<float> level;
+        any_around(x, y, [&](const TerrainTile& n) {
+            if (n.is_water() && n.height <= ground) level = std::max(level.value_or(n.height), n.height);
+            return false;
+        });
+        if (level && !runs_off(x, y, *level)) t.water = level;
+    }
+
+    /// Whether the ground falls away beside a tile, so that water at `level` on it would run out there.
+    bool runs_off(int x, int y, float level) const {
+        return any_around(x, y, [&](const TerrainTile& n) {
+            return !n.is_water() && n.surface != Surface::None && n.ground_level() < level;
+        });
+    }
+
+    /// Where the high sides of an outer corner are both lips, its cliff faces away like the ones behind
+    /// them, and the game draws only the edge. What is there is the low ground, up to the lips' own corner.
+    void lip_corner(int x, int y) {
+        auto& t = tile(x, y);
+        if (t.role != SurfaceRole::Corner || t.surface != Surface::Bank) return;
+        auto lip = [&](int i, int j) {
+            const auto& n = at(i, j);
+            return n.surface == Surface::Floor && n.role == SurfaceRole::Lip && n.height > t.foot;
+        };
+        for (int dx : {-1, 1})
+            for (int dy : {-1, 1}) {
+                const auto &a = at(x - dx, y), &b = at(x, y - dy);
+                if (!lip(x + dx, y) || !lip(x, y + dy) || !a.is_water() || !b.is_water() || a.height != t.foot ||
+                    b.height != t.foot)
+                    continue;
+                t = a;
+                return;
+            }
     }
 
     /// Two perpendicular banks can share a raised corner diagonally opposite a water tile.
@@ -246,6 +300,15 @@ private:
         }
     }
 
+    /// Whether `is` holds for one of the eight tiles around.
+    template <class F>
+    bool any_around(int x, int y, F is) const {
+        for (int dy : {-1, 0, 1})
+            for (int dx : {-1, 0, 1})
+                if ((dx || dy) && is(at(x + dx, y + dy))) return true;
+        return false;
+    }
+
     void shore(int x, int y) {
         const auto& f = map_.at(x, y);
         if (f.source != Source::Map) return;
@@ -258,7 +321,7 @@ private:
         // A bridge over water the game has there keeps that water's look.
         else if (cell.shallow || f.object == ObjectGround::Water || (f.under_bridge && !f.water))
             cell.surface = ShoreSurface::Water;
-        else if (t.is_water()) return;
+        else if (t.is_water()) cell.surface = f.water ? ShoreSurface::Default : ShoreSurface::Water;
         else if (t.surface == Surface::Slope && !modelled(f) && steep(x, y)) cell.surface = ShoreSurface::Cliff;
         else if (drawn_as_water(f)) cell.surface = ShoreSurface::Edge;
         else if (t.surface == Surface::Slope && !modelled(f) && f.blocked && below_a_rise(x, y))
@@ -266,6 +329,16 @@ private:
         // So is the lip of a cliff whose face the game doesn't draw.
         else if (t.surface == Surface::Floor && t.role == SurfaceRole::Lip && above_water(x, y))
             cell.surface = ShoreSurface::Cliff;
+        if (cell.surface != ShoreSurface::Cliff) return;
+        uint8_t sides = 0;
+        bool coast = false;   // only the border's sea beyond the map's edge makes none
+        auto side = [&](int dx, int dy, uint8_t edge) {
+            if (!at(x + dx, y + dy).is_water()) return;
+            sides |= edge;
+            coast |= map_.at(x + dx, y + dy).source == Source::Map;
+        };
+        side(0, -1, RockEdgeN), side(1, 0, RockEdgeE), side(0, 1, RockEdgeS), side(-1, 0, RockEdgeW);
+        if (coast) tile(x, y).sheer = sides;
     }
 
     // Which water lies in a cut bank. Most of it says so itself, but where a rock or a building
@@ -435,9 +508,7 @@ std::vector<int> shore_ground(const TerrainMap& map, const TerrainPlan& plan) {
 std::optional<float> water_plane(const TerrainTile& t) {
     if (t.is_water()) return t.height;
     if (t.surface == Surface::Landing) return std::nullopt;
-    if (t.overlooks) return t.overlooks;
-    if (t.surface == Surface::Bank && t.sand) return t.foot;
-    return t.waterline();
+    return t.water ? t.water : t.waterline();
 }
 
 }  // namespace emerald
