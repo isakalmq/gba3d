@@ -81,7 +81,7 @@
    "primary": "gTileset_General",
    "rows": [
     "?1d4|1d6|1ce|1dc|1e4|1e6 ?1d5|1d7|1cf|1dd|1e5|1e7",
-    "1dc|1e4|1e6|1f3 1dd|1e5|1e7|1f2"
+    "1dc|1e4|1e6|1f3|1de 1dd|1e5|1e7|1f2|1df"
    ]
   },
   {
@@ -1280,6 +1280,78 @@
    "secondary": "gTileset_Slateport",
    "piece": "n",
    "rows": ["2b8|2b9|2ba|2bb|27e"]
+  },
+  {
+   "type": "evergreen",
+   "primary": "gTileset_General",
+   "rows": [
+    "1ec"
+   ]
+  },
+  {
+   "type": "evergreen",
+   "primary": "gTileset_General",
+   "rows": [
+    "1ed"
+   ]
+  },
+  {
+   "type": "tree.behind.evergreens",
+   "primary": "gTileset_General",
+   "part": false,
+   "rows": [
+    "1d4|1d6 1d5|1d7",
+    "1ec 1ed|008"
+   ]
+  },
+  {
+   "type": "tree.behind",
+   "primary": "gTileset_General",
+   "part": false,
+   "rows": [
+    "1d4|1d6 1d5|1d7",
+    "009 009|00a"
+   ]
+  },
+  {
+   "type": "tree.behind",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Rustboro",
+   "part": false,
+   "rows": [
+    "1d4|1d6 1d5|1d7",
+    "249|24b 24a|24c"
+   ]
+  },
+  {
+   "type": "tree.behind",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Lilycove",
+   "part": false,
+   "rows": [
+    "1d4|1d6 1d5|1d7",
+    "329|32a 329|1e5"
+   ]
+  },
+  {
+   "type": "tree",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Lilycove",
+   "part": false,
+   "rows": [
+    "1d4|1d6 1d5|1d7",
+    "1e4 22d"
+   ]
+  },
+  {
+   "type": "tree",
+   "primary": "gTileset_General",
+   "secondary": "gTileset_Petalburg",
+   "part": false,
+   "rows": [
+    "1d4|1d6 1d5|1d7",
+    "285 1e5"
+   ]
   }
  ],
  "tiles": {
@@ -2096,10 +2168,6 @@
    "0x194": "shallow_rock",
    "0x1d3": "unknown",
    "0x1db": "unknown",
-   "0x1de": "unknown.plant",
-   "0x1df": "unknown.plant",
-   "0x1ec": "evergreen",
-   "0x1ed": "evergreen",
    "0x1f4": "evergreen",
    "0x1f5": "evergreen",
    "0x1fc": "unknown.plant",

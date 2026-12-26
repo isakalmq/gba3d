@@ -5,6 +5,14 @@
    "label": "Tree", "ground": "free", "fragments": "hide",
    "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.35], "ground": [0, 1], "scale": 0.97, "scale_jitter": 0.1, "nudge": 0.1, "turn": "random"}
   },
+  "tree.behind": {
+   "label": "Tree behind something", "ground": "free", "fragments": "hide",
+   "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.35], "ground": [0, 0], "scale": 0.97, "scale_jitter": 0.1, "nudge": 0.1, "turn": "random"}
+  },
+  "tree.behind.evergreens": {
+   "label": "Tree behind evergreens", "ground": "free", "fragments": "hide",
+   "model": {"props": ["nature/tree", "nature/tree_b"], "at": [1.0, 1.0], "ground": [0, 0], "scale": 0.82, "scale_jitter": 0.1, "nudge": 0.05, "turn": "random"}
+  },
   "evergreen": {
    "label": "Small evergreen", "ground": "free",
    "model": {"props": ["overworld/evergreen"], "scale_jitter": 0.045, "turn": "random"}

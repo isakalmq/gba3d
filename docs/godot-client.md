@@ -128,7 +128,9 @@ On a bike (`PlayerInfo::on_bike`) the 3D player rides the bike model
 (`godot/assets/overworld/bike.glb`, `tools/blender/overworld/bike.py`): `CharacterModel`
 puts it under the character, sits the character on it in the last frame of the pack's
 `SitDown` clip with its hips on the bike's `saddle` mark, and turns the wheels as far as the
-player moved. Getting on or off rebuilds the player's model, like a change of sprite.
+player moved. The cranks turn with them, 0.4 times for each turn of the wheels, and `BikeRider`
+bends the legs and arms so that the feet follow the pedals and the hands hold the handlebar. Getting on or off rebuilds the player's
+model, like a change of sprite.
 
 ![The player on the bike](godot-bike.png)
 
