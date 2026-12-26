@@ -30,17 +30,17 @@ from mathutils import Vector  # noqa: E402
 COLOURS = {
     "navy": "#474f6e",
     "slate": "#6b6b80",
-    "board": "#abb558",
-    "corner": "#b8c462",
+    "board": kit.wood("#abb558"),
+    "corner": kit.wood("#b8c462"),
     "seam": "#606c47",
     "mark": "#8e9947",
-    "door": "#abb558",
+    "door": kit.wood("#abb558"),
     "inlay": "#cddd88",
     "knob": "#ffb42c",
     "fascia": "#474f6e",
     "steel": "#9aa3bd",
     # the telescope
-    "mount": "#6cbcc2",
+    "mount": kit.painted_metal("#6cbcc2"),
     "plate": "#84848f",
     "tube": "#b9c97a",
     "lip": "#e2ecab",
@@ -76,8 +76,8 @@ class House:
         self.own = {
             "tile": kit.material("tile", base=tile, rough=0.3),
             "awning": kit.material("awning", base=AWNING, rough=0.3),
-            "glass": kit.material("glass", base="#84c6e0", rough=0.25),
-            "glass_low": kit.material("glass_low", base="#62aeb0", rough=0.25),
+            "glass": kit.glass("#84c6e0"),
+            "glass_low": kit.glass("#62aeb0"),
         }
         self.inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
         self.parts = []

@@ -59,7 +59,7 @@ PALETTE = {
     "tile": ("#b87c5c", 0.7),  # brownish red clay, the whole roof
     "board": ("#d2b87e", 0.75),  # the sprite's tan; the bevels' light sets the boards apart
 }
-MAT = {k: kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
+MAT = {k: kit.glass(c) if k == "glass" else kit.material(k, base=c, rough=r) for k, (c, r) in PALETTE.items()}
 
 X0, X1, Y0, Y1 = -1.95, 1.95, -1.45, 1.0
 EAVE = 2.7
