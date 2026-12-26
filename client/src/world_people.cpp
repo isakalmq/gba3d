@@ -1,0 +1,257 @@
+#include "world_people.hpp"
+
+#include <algorithm>
+#include <cctype>
+#include <cmath>
+#include <set>
+
+#include <godot_cpp/classes/capsule_mesh.hpp>
+#include <godot_cpp/classes/geometry_instance3d.hpp>
+#include <godot_cpp/classes/resource_loader.hpp>
+#include <godot_cpp/classes/standard_material3d.hpp>
+
+#include "character_model.hpp"
+#include "data.hpp"
+#include "game_session.hpp"
+#include "world_meshes.hpp"
+#include "world_reflection.hpp"
+#include "world_view_3d.hpp"
+
+using namespace godot;
+using namespace emerald;
+
+namespace gba3d {
+
+namespace {
+
+/// How high a ledge hop goes, in tiles.
+constexpr float HopHeight = 0.75f;
+/// The player's bike (tools/blender/overworld/bike.py), ridden while the game says so.
+constexpr const char* BikeModel = "overworld/bike";
+// the bird the player flies on (tools/blender/overworld/fly_bird.py)
+constexpr const char* FlyBirdModel = "overworld/fly_bird";
+
+/// Where the fly bird is in the world, from where the snapshot says it is on the GBA screen (in
+/// tiles from the player's tile): east-west as it is, and as it goes up the screen it climbs as
+/// well as heading north, since the GBA's top-down screen shows flying away as going up it. At
+/// the player's tile it is on the ground, where the player gets on and off.
+Vector3 fly_bird_at(Vector3 player, float x, float y) {
+    float up = std::max(0.f, -y);
+    return player + Vector3(x, up * 0.9f, y * 0.5f);
+}
+
+/// How much higher someone on land stands in the reflection's pass. The GBA draws a person's
+/// reflection whole, on the tile below them. A true mirror, at the camera's pitch, shows only
+/// the top of the head of someone standing a tile north of the water; lifted this much, their
+/// reflection starts at the water's edge (as if the mirror lay half as far below the water).
+/// Someone on the water (the player surfing) isn't lifted: their reflection stays under them.
+constexpr float ReflectionLift = 1.5f;
+
+/// With --generated-characters: the generated model for a sprite, if there is one
+/// (tools/blender/characters), at the height of the hand-made look or the player's.
+/// A proof of concept; the real switch belongs in the looks data.
+std::optional<CharacterLook> generated(const std::string& gfx, const CharacterLook* hand_made) {
+    std::string name = gfx;
+    for (char& c : name) c = char(std::tolower(static_cast<unsigned char>(c)));
+    std::string model = "characters/generated/" + name;
+    if (!ResourceLoader::get_singleton()->exists(String("res://assets/") + model.c_str() + ".glb")) return std::nullopt;
+    CharacterLook look;
+    look.model = model;
+    if (hand_made) look.height = hand_made->height;
+    return look;
+}
+
+}  // namespace
+
+void WorldPeople::update(const GameSession& session, const MapGrid* grid, const WorldGround& ground, double frame,
+                         double delta, Node* parent) {
+    std::set<int> seen;
+    player_animation_.clear();
+    for (const auto& [slot, t] : session.presentation().tracks()) {
+        seen.insert(slot);
+        update_person(person_for(slot, session, t, parent), session, t, grid, ground, frame, delta, parent);
+    }
+    for (auto it = people_.begin(); it != people_.end();) {
+        if (seen.contains(it->first)) ++it;
+        else {
+            it->second.root->queue_free();
+            it = people_.erase(it);
+        }
+    }
+}
+
+WorldPeople::Person& WorldPeople::person_for(int slot, const GameSession& session, const Presentation::Track& t,
+                                             Node* parent) {
+    auto look = look_for(session, t);
+    auto mount = mount_for(session, t);
+    if (auto it = people_.find(slot); it != people_.end() && (it->second.look != look || it->second.mount != mount)) {
+        // sprite changed (or the player's gender, or they got on or off the bike): rebuild
+        it->second.root->queue_free();
+        people_.erase(it);
+    }
+    auto it = people_.find(slot);
+    if (it == people_.end()) it = people_.emplace(slot, make_person(look, mount, parent)).first;
+    return it->second;
+}
+
+void WorldPeople::update_person(Person& p, const GameSession& session, const Presentation::Track& t,
+                                const MapGrid* grid, const WorldGround& ground, double frame, double delta,
+                                Node* parent) {
+    p.root->set_visible(t.visible);
+    TileVec at = t.at(frame);
+    // surfing, the player passes under a bridge's deck, at the water's level
+    const auto& player = session.snapshot().player;
+    const bool surfing = t.is_player && player && player->surfing;
+    float h = grid ? ground.under(*grid, at, surfing, t.level) : 0;
+    // a ledge hop peaks at 3/4 of a tile, as the GBA's (12 of 16 pixels): it clears the ledge
+    // models' lip (tools/blender/overworld/ledges.py, HEIGHT) as it passes over it
+    float hop = t.hop(frame) * HopHeight;
+    p.root->set_position(Vector3(at.x + 0.5f, h + hop, at.y + 0.5f));
+    // Stay just above the floor (including rugs), even during a jump.
+    p.shadow->set_visible(p.mount != FlyBirdModel);
+    p.shadow->set_position(Vector3(0, 0.025f - hop, 0));
+    float size = (p.mount == BikeModel ? 1.3f : 1.f) - 0.5f * hop;
+    p.shadow->set_scale(Vector3(size, 1, size));
+    p.label->set_visible(session.debug_overlays && !t.is_player);
+    if (p.label->is_visible()) p.label->set_text(String::num_int64(t.local_id));
+    if (t.is_player) update_fly_bird(session, p, p.root->get_position(), delta, parent);
+    // on the water (surfing), the reflection stays under them; eased as they jump on or off
+    int bx = static_cast<int>(std::floor(t.to.x)) + (grid ? grid->offset : 0);
+    int by = static_cast<int>(std::floor(t.to.y)) + (grid ? grid->offset : 0);
+    bool afloat = grid && grid->defined(bx, by) && grid->data->surfable.contains(grid->behavior_at(bx, by));
+    float lift = afloat ? 0.f : ReflectionLift;
+    if (p.lift < 0) p.lift = lift;
+    else p.lift += (lift - p.lift) * static_cast<float>(1.0 - std::exp(-10.0 * delta));
+    for (auto& m : p.paints) m->set_shader_parameter("reflection_lift", p.lift);
+    if (p.model) {
+        p.model->update_from(t, frame, delta);
+        if (t.is_player) player_animation_ = p.model->current_animation();
+        if (t.is_player && !p.mount.empty() && p.mount == FlyBirdModel) p.model->face(bird_yaw_);
+        return;
+    }
+    p.root->set_rotation(Vector3(0, WorldView3D::yaw(t.facing), 0));
+    Color color = t.is_player           ? Color(1, 1, 1)
+                  : t.trainer_type != 0 ? Color(0.9f, 0.47f, 0.35f)
+                                        : Color(0.75f, 0.55f, 0.95f);
+    Ref<StandardMaterial3D> m = p.body->get_material_override();
+    if (m.is_null() || m->get_albedo() != color) p.body->set_material_override(plain_material(color));
+}
+
+WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>& look, const std::string& mount,
+                                             Node* parent) {
+    Person p;
+    p.root = memnew(Node3D);
+    p.shadow = lighting_.foot_shadow();
+    p.root->add_child(p.shadow);
+    p.look = look;
+    p.mount = mount;
+    if (look) {
+        auto* m = memnew(CharacterModel);
+        if (m->load(*look, lighting_, mount)) {
+            p.model = m;
+            p.root->add_child(m);
+        } else memdelete(m);
+    }
+    if (!p.model) {
+        Ref<CapsuleMesh> capsule;
+        capsule.instantiate();
+        capsule->set_radius(0.3f);
+        capsule->set_height(1.0f);
+        p.body = memnew(MeshInstance3D);
+        p.body->set_mesh(capsule);
+        p.body->set_position(Vector3(0, 0.5f, 0));
+        auto* nose = memnew(MeshInstance3D);
+        nose->set_mesh(box(Vector3(0.15f, 0.15f, 0.25f)));
+        nose->set_position(Vector3(0, 0.75f, 0.3f));
+        nose->set_material_override(plain_material(Color(0, 0, 0)));
+        p.root->add_child(p.body);
+        p.root->add_child(nose);
+    }
+    float top = p.model ? look->height : 1.0f;
+    // the reflection's camera sees the person (not their shadow or label)
+    std::vector<Node*> todo{p.root};
+    while (!todo.empty()) {
+        Node* n = todo.back();
+        todo.pop_back();
+        for (int i = 0; i < n->get_child_count(); i++) todo.push_back(n->get_child(i));
+        if (auto* g = Object::cast_to<GeometryInstance3D>(n); g && g != p.shadow) {
+            g->set_layer_mask(g->get_layer_mask() | People);
+            auto* mi = Object::cast_to<MeshInstance3D>(n);
+            for (int i = 0; mi && mi->get_mesh().is_valid() && i < mi->get_mesh()->get_surface_count(); i++)
+                if (Ref<ShaderMaterial> m = mi->get_active_material(i); m.is_valid()) p.paints.push_back(m);
+        }
+    }
+    p.label = memnew(Label3D);
+    p.label->set_position(Vector3(0, top + 0.3f, 0));
+    p.label->set_billboard_mode(BaseMaterial3D::BILLBOARD_ENABLED);
+    p.label->set_font_size(48);
+    p.label->set_pixel_size(0.006f);
+    p.root->add_child(p.label);
+    parent->add_child(p.root);
+    return p;
+}
+
+std::optional<CharacterLook> WorldPeople::look_for(const GameSession& session, const Presentation::Track& t) const {
+    if (!t.is_player) {
+        const auto& names = session.data().gfx_names;
+        auto it = names.find(t.gfx_id);
+        if (it == names.end()) return std::nullopt;
+        const CharacterLook* l = session.looks.for_gfx(it->second);
+        if (generated_characters)
+            if (auto g = generated(it->second, l)) return g;
+        if (l) return *l;
+        return std::nullopt;
+    }
+    const auto& player = session.snapshot().player;
+    int gender = player ? player->gender : 0;
+    const CharacterLook* found = session.looks.for_player(gender);
+    if (!found) return std::nullopt;
+    CharacterLook look = *found;
+    if (generated_characters)
+        if (auto g = generated(session.looks.player_gfx(gender), &look)) look = *g;
+    if (!player_model_override.empty()) look.model = player_model_override;
+
+    return look;
+}
+
+std::string WorldPeople::mount_for(const GameSession& session, const Presentation::Track& t) const {
+    if (!t.is_player) return "";
+    if (const auto& fly = session.snapshot().fly; fly && fly->bird && fly->rider) return FlyBirdModel;
+    const auto& player = session.snapshot().player;
+    return player && player->on_bike ? BikeModel : "";
+}
+
+void WorldPeople::update_fly_bird(const GameSession& session, Person& player, Vector3 at, double delta, Node* parent) {
+    const auto& fly = session.snapshot().fly;
+    bool out = fly && fly->bird;
+    if (out && !bird_) {
+        bird_ = models_.instance(FlyBirdModel);
+        if (bird_) {
+            lighting_.shade(bird_);
+            parent->add_child(bird_);
+        }
+    }
+    if (!out) {
+        bird_last_set_ = false;
+        if (bird_) bird_->set_visible(false);
+        return;
+    }
+    Vector3 b = fly_bird_at(at, fly->bird_x, fly->bird_y);
+    // it faces the way it flies
+    if (bird_last_set_) {
+        Vector3 v = b - bird_last_;
+        if (Vector2(v.x, v.z).length() > 0.01f) bird_yaw_ = std::atan2(v.x, v.z);
+    }
+    bird_last_ = b;
+    bird_last_set_ = true;
+    bird_time_ += delta;
+    if (fly->rider) player.root->set_position(b);   // the player is drawn on the bird
+    if (bird_) {
+        bird_->set_visible(!fly->rider);
+        bird_->set_position(b);
+        bird_->set_rotation(Vector3(0, bird_yaw_, 0));
+        CharacterModel::flap_wings(bird_, bird_time_);
+    }
+}
+
+}  // namespace gba3d

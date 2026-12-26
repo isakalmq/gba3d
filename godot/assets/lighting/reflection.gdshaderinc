@@ -1,4 +1,4 @@
-// Still water mirrors the people around it (WorldView3D::update_reflection): a second camera,
+// Still water mirrors the people around it (WorldReflection::update): a second camera,
 // mirrored in the water, draws them for the water shader. Only that camera sees the
 // ReflectionPass layer (bit 19) and not the view's sun (bit 17). The shadow passes see every
 // layer, so the second bit tells them apart.
