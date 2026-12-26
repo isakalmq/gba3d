@@ -387,7 +387,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | sand_heap | 306 | 1 | none |
 | steam | 400 per puff | 1 | none |
 | pokemon_league | 11,944 with the door | 4 | a palette of plain colours |
-| league_gate | 3,756 wide, 3,444 narrow | 2 | a palette of plain colours, and the pillars' stone (256 px with its relief), drawn by its script |
+| league_gate | 2,540 wide, 2,228 narrow | 2 | a palette of plain colours, and the pillars' stone (256 px with its relief), drawn by its script |
 | cobble_wall | 1,117–1,625 per piece | 1 | a palette of plain colours |
 | low_flowers | 768 per tile | 1 | a palette of plain colours |
 | waterfall | 48–128 per tile | 1 | none (`waterfall.gdshader`, `foam.gdshader`) |

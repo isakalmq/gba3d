@@ -11,9 +11,10 @@ From the drawing's light: the roof is all one orange. Its wings are low and flat
 west one lit, the east one in shade) to a crown with a beam along each side, and between the beams lies
 a lower panel, whose shade side is by the west beam. The wings and slopes are boards with grooves between
 them, and the ground shows through the panel's three slots. Under the crown its front end is open, with a
-row of studs in the dark. The pillars are three blocks each, and each block has a ledge at its foot and an edge
-up each corner round a sunk face. They are all of one stone (the greys and pale tones in the drawing are its
-light and shade), whose faint mottling and pits the script draws. Made up: the back, which is like the front.
+row of studs in the dark. The pillars are plain shafts, each with a broad base and two bands around it: the
+pale U shapes in the drawing are the tops of these, seen from above on three sides of the shaft.
+They are all of one stone (the greys and pale tones in the drawing are its light and shade), whose faint
+mottling and pits the script draws. Made up: the back, which is like the front.
 
 Units are tiles, the front faces -Y, and the origin is on the ground in the middle of the pillars' two rows.
 """
@@ -44,7 +45,7 @@ GROOVES = (0.31, 0.81, 1.31, 1.81)  # their middles, from the roof's back edge, 
 GROOVE = 0.055
 SLOTS = ((0.40, 0.68), (0.90, 1.18), (1.40, 1.68))  # from the back edge
 STONE = "#cac9ba"
-SUNK = 0.17  # how far the pillars' ledges and edges stand out of their faces
+SHAFT = (0.34, 0.82)  # half a pillar's width and depth, without its base and bands
 PANEL = 0.08  # how far the panel lies below the beams beside it
 
 
@@ -164,24 +165,15 @@ def stone():
 
 
 def pillar(p, x):
-    """Three blocks one on the other, the lowest broader and on a plinth. Each has a ledge at its foot
-    and an edge up each corner, round faces that lie deep between them."""
-
-    def block(w, d, z0, z1, bevel=0.0):
-        ob = p.box("stone", (x - w, -d, z0), (x + w, d, z1), bevel)
-        kit.uv_box(ob)
-
-    block(0.50, 0.98, 0, 0.13, 0.03)
-    blocks = ((0.13, 0.88, 0.48, 0.96, 0.24), (0.96, 1.42, 0.45, 0.91, 0.16), (1.50, 1.94, 0.45, 0.91, 0.16))
-    for z0, z1, w, d, foot in blocks:
-        block(w - SUNK, d - SUNK, z0, z1 + 0.09)  # the sunk faces, and the joint over the block
-        block(w, d, z0, z0 + foot, 0.045)
-        for sx in (-1, 1):
-            for sy in (-1, 1):
-                a, b = sorted((x + sx * (w - 0.025), x + sx * (w - SUNK - 0.02)))
-                c, e = sorted((sy * (d - 0.025), sy * (d - SUNK - 0.02)))
-                kit.uv_box(p.box("stone", (a, c, z0 + foot - 0.05), (b, e, z1), 0.03))
-    block(0.41, 0.86, 1.98, BEAM + 0.01, 0.015)
+    """A plain shaft on a broad base, with two bands around it."""
+    w, d = SHAFT
+    for z0, z1, out, bevel in (
+        (0, BEAM + 0.01, 0, 0.02),
+        (0, 0.32, 0.16, 0.04),
+        (0.98, 1.16, 0.12, 0.04),
+        (1.48, 1.66, 0.12, 0.04),
+    ):
+        kit.uv_box(p.box("stone", (x - w - out, -d - out, z0), (x + w + out, d + out, z1), bevel))
 
 
 def main():
