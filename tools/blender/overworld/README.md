@@ -104,6 +104,12 @@ parked_bikes.py  two of the bicycles outside the cycle shop -> godot/assets/over
 hot_spring.py  Lavaridge's hot spring in its ring of rocks, the duckboards and steps to it, the heaps of hot sand
               and the steam (all, or --variant NAME)
                                                              -> godot/assets/overworld/hot_spring.glb, duckboard.glb, sand_heap.glb, steam.glb
+pokemon_league.py  the Pokémon League with its porch and sliding door -> godot/assets/overworld/pokemon_league.glb
+league_gate.py  the two gates on the way to the League, wide and narrow -> godot/assets/overworld/league_gate.glb
+cobble_wall.py  Ever Grande's low stone wall, a mesh per way it joins its neighbours -> godot/assets/overworld/cobble_wall.glb
+low_flowers.py  Ever Grande's low flowers, two plants to a tile (all, or --variant NAME)
+                                                             -> godot/assets/overworld/low_flowers_pink.glb, low_flowers_yellow.glb
+waterfall.py  the waterfalls of the General tileset, a tile at a time -> godot/assets/overworld/waterfall.glb
 sootopolis_building.py  Sootopolis's houses and tower houses, each with a door, a pointed window or a diamond
               window (all, or --variant NAME)                -> godot/assets/overworld/sootopolis_house.glb, sootopolis_tower.glb, each also _shutters and _diamond
 sootopolis_stone.py  Sootopolis's low walls, its steps, the Cave of Origin's gate and the posts before it
@@ -289,6 +295,11 @@ buildings. Room files can stage an outdoor preview.
 | `duckboard` | `boards` per walkable tile (0x2ae), `steps` on 0x29e and `steps_wet` on 0x29c, which come down the cliff and reach a little over the next tile, `post` on 0x24a | the tile's centre, for the steps at the foot of the cliff |
 | `sand_heap` | one per 0x298, over the legs of who stands there and onto the tile south of it (0x2a0) | a little north of the edge between the two |
 | `steam` | `pool_a` or `pool_b` on the water (0x2bb, 0x2bc), `sand_a` or `sand_b` on the sand (0x2b9, 0x2ba) | the tile's centre |
+| `pokemon_league` | its 11x6 block (0x200-0x243), the door (0x21d) in the middle of the bottom row; the platform of its porch reaches over the row before it (0x223-0x227) | one and a half tiles north of the block's south edge |
+| `league_gate` | `wide` on 7x5 tiles and `narrow` on 5x5 (0x248-0x26c): it stands on the last two rows, whose first and last tiles are its pillars | the middle of the last two rows |
+| `cobble_wall` | one per wall tile (0x232-0x237, 0x23a, 0x263, 0x273), the piece by which neighbours are wall too | the tile's centre |
+| `low_flowers_pink`, `low_flowers_yellow` | one per flower tile (0x288-0x28f and 0x298-0x29f, 0x290-0x297 and 0x2a0-0x2a7) | the tile's centre |
+| `waterfall` | `brink` where the water goes over (0x0b3, 0x0bb, 0x0bc), `sheet` per tile of the fall (0x0b9), `foam` at its foot (0x0c1); also on Routes 114 and 119 | the tile's centre |
 | `sootopolis_house`, `sootopolis_tower`, each also `_shutters`, `_diamond` | their 3x3 blocks (0x204-0x23f), the door (0x21e, 0x21c) in the middle of the bottom row. The roof's back row is drawn on the cliff behind and isn't part of the block, so the cliff carries on there | the middle of the block |
 | `sootopolis_wall` | a mesh per tile of wall: `end_w`, `middle`, `end_e` along the south of it, `west`, `east`, `end_s` down a side, corners (`nw_west` turns at the north-west along the tile's west side), and `steps_west`, `steps_east` beside a flight, on the ground at its head | the tile's centre |
 | `sootopolis_steps` | one per tile of a flight (0x244, 0x245), set back into its cliff like `stairs` | the tile's centre, up the cliff it climbs |
@@ -386,6 +397,11 @@ another, so only the chimney carries the UVs its cement texture needs.
 | duckboard | 88–816 per piece | 1 | a palette of plain colours |
 | sand_heap | 306 | 1 | none |
 | steam | 400 per puff | 1 | none |
+| pokemon_league | 11,944 with the door | 4 | a palette of plain colours |
+| league_gate | 2,540 wide, 2,228 narrow | 2 | a palette of plain colours, and the pillars' stone (256 px with its relief), drawn by its script |
+| cobble_wall | 1,117–1,625 per piece | 1 | a palette of plain colours |
+| low_flowers | 768 per tile | 1 | a palette of plain colours |
+| waterfall | 48–128 per tile | 1 | none (`waterfall.gdshader`, `foam.gdshader`) |
 | sootopolis_house, _shutters, _diamond | 986–1,744 | 2–4 | a palette of plain colours |
 | sootopolis_tower, _shutters, _diamond | 694–1,360 | 2–4 | a palette of plain colours |
 | sootopolis_wall | 832 across sixteen meshes | 1 | a palette of plain colours |

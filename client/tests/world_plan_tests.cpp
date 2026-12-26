@@ -651,6 +651,38 @@ TEST_CASE("a dock is water under a deck of planks, people stand on it and the se
     for (int x = 1; x <= 3; x++) CHECK(p.stand_heights.at({x, 2}) == stand);
 }
 
+TEST_CASE("a waterfall is a sheet on the water, and who surfs it is as high as the sheet") {
+    const Data& d = bpee().data;
+    const auto sea = d.behavior("MB_OCEAN_WATER"), fall = d.behavior("MB_WATERFALL");
+    auto g = grid_of(5, 7, sea);
+    for (const auto& [addr, name] : d.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_EverGrande") g.secondary_tileset = addr;
+    }
+    for (auto& b : g.blocks) b = static_cast<uint16_t>(0x170 | 1 << gen3::GridElevationShift);
+    // as in EverGrandeCity/map.bin: the brink, the fall and the foam at its foot
+    const int column[4] = {0x0b3, 0x0b9, 0x0b9, 0x0c1};
+    for (int y = 0; y < 4; y++)
+        for (int x = 1; x <= 3; x++) {
+            const auto at = static_cast<size_t>(y + 2 + g.offset) * g.width + x + g.offset;
+            g.blocks[at] = static_cast<uint16_t>(column[y] | 1 << gen3::GridElevationShift);
+            if (y < 3) g.behaviors[at] = static_cast<uint8_t>(fall);
+        }
+    WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
+    CHECK(count(p, "overworld/waterfall#brink") == 3);
+    CHECK(count(p, "overworld/waterfall#sheet") == 6);
+    CHECK(count(p, "overworld/waterfall#foam") == 3);
+    CHECK(count(p, "blocked") + count(p, "identified") == 0);
+    const float stand = bpee().objects.type("waterfall")->stand_height;
+    CHECK(stand > 0);
+    CHECK(p.falls.size() == 9);
+    for (int y = 2; y <= 4; y++) {
+        CHECK(p.falls.contains({2, y}));
+        CHECK(p.stand_heights.at({2, y}) == stand);
+    }
+    CHECK(!p.falls.contains({2, 5})); // the foam is level water
+}
+
 TEST_CASE("Pacifidlog's rafts float on the sea, with a house on them and logs between them") {
     const Data& d = bpee().data;
     auto g = grid_of(9, 9, d.behavior("MB_OCEAN_WATER"));
