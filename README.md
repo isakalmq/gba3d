@@ -240,3 +240,5 @@ any differs from the committed file; CI runs it.
   (`godot/assets/overworld/`).
 - Fly bird: modelled for this project after the GBA's bird, built from code by
   `tools/blender/overworld/fly_bird.py` (`godot/assets/overworld/`).
+- Surfing Pokémon: modelled for this project after the GBA's, built from code by
+  `tools/blender/overworld/surf_pokemon.py` (`godot/assets/overworld/`).

@@ -28,6 +28,9 @@ MARK_TEMPLATES = {
 # The sprite template of the clouds mirrored in still water (src/field_weather_effect.c)
 CLOUD_TEMPLATE = "sCloudSpriteTemplate"
 
+# The sprite template of the Pokémon the player surfs on (src/field_effect_helpers.c)
+SURF_MOUNT_TEMPLATE = "gFieldEffectObjectTemplate_SurfBlob"
+
 # Symbols the snapshot reader needs. A (name, size) pair picks one of several
 # statics that share a name.
 SYMBOLS = [
@@ -166,6 +169,8 @@ SYMBOLS = [
     *MARK_TEMPLATES,
     # the clouds mirrored in still water (src/field_weather_effect.c): sprites placed the same way
     CLOUD_TEMPLATE,
+    # the Pokémon the player surfs on (src/field_effect_helpers.c): a sprite placed the same way
+    SURF_MOUNT_TEMPLATE,
     "gFieldCamera",
     "gTotalCameraPixelOffsetX",
     "gTotalCameraPixelOffsetY",
@@ -617,6 +622,35 @@ def parse_clouds(root: Path) -> dict:
     return {"template": CLOUD_TEMPLATE, "step_timer": int(step[1]), "step_frames": 2, "step_pixels": -1}
 
 
+def parse_surf_mount(root: Path) -> dict:
+    """The Pokémon the player surfs on: which sprite it is, which of its data[] say whether the
+    player rides it and how it bobs, and the masks UpdateBobbingEffect counts its frames with."""
+    source = (root / "src/field_effect_helpers.c").read_text()
+    fields = re.search(r"// Sprite data for FLDEFF_SURF_BLOB\n((?:#define s\w+\s+data\[\d+\]\n)+)", source)
+    if not fields:
+        raise SystemExit("FLDEFF_SURF_BLOB's sprite data: not found")
+    data = {name: int(i) for name, i in re.findall(r"#define s(\w+)\s+data\[(\d+)\]", fields[1])}
+    start = source.index(
+        "static void UpdateBobbingEffect(struct ObjectEvent *playerObj, struct Sprite *playerSprite, "
+        "struct Sprite *sprite)\n{"
+    )
+    masks = re.search(r"u16 intervals\[\] = \{(0x\w+), (0x\w+)\};", source[start:])
+    if not masks:
+        raise SystemExit("UpdateBobbingEffect: its intervals not found")
+    states = re.search(r"enum \{([^}]*BOB_NONE[^}]*)\}", (root / "include/field_effect_helpers.h").read_text())
+    names = re.findall(r"BOB_\w+", states[1])
+    return {
+        "template": SURF_MOUNT_TEMPLATE,
+        "state": data["Bitfield"],  # its low 4 bits: one of the two states below, or neither
+        "ridden_state": names.index("BOB_PLAYER_AND_MON"),
+        "alone_state": names.index("BOB_JUST_MON"),
+        "velocity": data["Velocity"],
+        "timer": data["Timer"],
+        "interval": data["IntervalIdx"],
+        "interval_masks": [int(m, 16) for m in masks.groups()],
+    }
+
+
 def parse_hoenn_dex(root: Path) -> list[int]:
     """National dex numbers in Hoenn dex order (sHoennToNationalOrder in src/pokemon.c), up to
     HOENN_DEX_COUNT, the last Hoenn dex entry."""
@@ -638,7 +672,8 @@ def parse_hoenn_dex(root: Path) -> list[int]:
 # the MovementAction_*_Step0 functions start a step at a speed (InitMovementNormal's MOVE_SPEED_*,
 # InitWalkSlow, the Acro Bike's moves at speed 1), and a step at each speed lasts as many frames
 # as sStepTimes says: NORMAL 16, FAST_1 8, FAST_2 6, FASTER 4, FASTEST 2; a slow walk 32, a
-# two-tile jump 32. On a Mach Bike the player speeds up from WALK_NORMAL to WALK_FAST to
+# two-tile jump 32, and so does the jump of one tile onto the Pokémon the player surfs on and off
+# it (DoJumpSpecialSpriteMovement: JUMP_DISTANCE_NORMAL). On a Mach Bike the player speeds up from WALK_NORMAL to WALK_FAST to
 # WALK_FASTER (src/bike.c).
 STEP_FRAMES = {
     "WALK_SLOW": 32,
@@ -649,6 +684,7 @@ STEP_FRAMES = {
     "WALK_FASTER": 4,
     "SLIDE": 2,
     "JUMP_2": 32,
+    "JUMP_SPECIAL": 32,
     "ACRO_POP_WHEELIE_MOVE": 8,
     "ACRO_WHEELIE_MOVE": 8,
     "ACRO_END_WHEELIE_MOVE": 8,
@@ -742,6 +778,8 @@ def main() -> None:
         "ground_marks": parse_ground_marks(root),
         # the clouds in still water (Snapshot::clouds)
         "clouds": parse_clouds(root),
+        # the Pokémon the player surfs on (Snapshot::surf_mount)
+        "surf_mount": parse_surf_mount(root),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
         "keypad_icons": {f"{k:02X}": v for k, v in sorted(parse_keypad_icons(root / "charmap.txt").items())},
     }

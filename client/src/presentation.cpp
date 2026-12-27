@@ -87,7 +87,10 @@ void Presentation::sync(const Snapshot& s, bool snap) {
         seen.insert(o.slot);
         TileVec tile(static_cast<float>(o.x), static_cast<float>(o.y));
         auto it = tracks_.find(o.slot);
-        if (it == tracks_.end() || it->second.gfx_id != o.gfx_id || it->second.local_id != o.local_id) {
+        // another sprite in the slot is someone else, but the player changes theirs mid-step (Surf, a bike)
+        const bool same = it != tracks_.end() && it->second.local_id == o.local_id &&
+                          (it->second.gfx_id == o.gfx_id || (o.is_player && it->second.is_player));
+        if (!same) {
             Track fresh;
             fresh.from = fresh.to = fresh.game_tile = tile;
             fresh.start_frame = s.frame;
@@ -113,9 +116,10 @@ void Presentation::sync(const Snapshot& s, bool snap) {
                 t.from = t.at(s.frame);
                 // A ledge jump moves the game's coordinates onto the ledge tile first and on to
                 // the landing tile halfway through, so the step goes one more tile along; the
-                // second move lands on `to` and needs nothing.
-                t.jump = o.jumping && dist == 1;
-                t.to = t.jump ? tile + (tile - was) : tile;
+                // second move lands on `to` and needs nothing. The jump onto the Pokémon the player
+                // surfs on, or off it, is as high and as long but goes one tile.
+                t.jump = (o.jumping || o.mounting) && dist == 1;
+                t.to = t.jump && o.jumping ? tile + (tile - was) : tile;
                 t.start_frame = s.frame;
                 // the game's own word on running: holding B walks where running isn't allowed (indoors)
                 bool running = o.is_player && s.player && s.player->running && !s.player->surfing;

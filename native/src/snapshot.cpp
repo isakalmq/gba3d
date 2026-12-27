@@ -94,6 +94,7 @@ Json to_json(const ObjectInfo& o) {
             {"offscreen", o.offscreen},
             {"isPlayer", o.is_player},
             {"jumping", o.jumping},
+            {"mounting", o.mounting},
             {"stepFrames", o.step_frames}};
 }
 
@@ -166,6 +167,13 @@ std::string snapshot_json(const Snapshot& s) {
     j["fly"] = s.fly ? Json{{"phase", s.fly->phase},  {"step", s.fly->step},    {"bird", s.fly->bird},
                             {"birdX", s.fly->bird_x}, {"birdY", s.fly->bird_y}, {"rider", s.fly->rider}}
                      : Json(nullptr);
+    j["surfMount"] = s.surf_mount ? Json{{"x", s.surf_mount->x},
+                                         {"y", s.surf_mount->y},
+                                         {"facing", static_cast<int>(s.surf_mount->facing)},
+                                         {"ridden", s.surf_mount->ridden},
+                                         {"rise", s.surf_mount->rise},
+                                         {"riseSpeed", s.surf_mount->rise_speed}}
+                                  : Json(nullptr);
     j["marks"] = Json::array();
     for (auto& m : s.marks)
         j["marks"].push_back({{"kind", mark_kind_name(m.kind)},

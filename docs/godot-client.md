@@ -97,7 +97,8 @@ client-side state and it's purely visual: it turns tile changes into smooth move
 timed to the game's step lengths: each object's `step_frames` from the snapshot (16 frames
 walking, 8 running, 8 to 4 on a bike), or 16/8 when it has none, and 32 for a ledge jump.
 A ledge jump is the step an object takes while it reports `jumping`: it goes on to the
-landing tile, a tile past the one the game moves it to first.
+landing tile, a tile past the one the game moves it to first. The jump onto the Pokémon the player surfs on,
+or off it (`mounting`), looks the same but goes one tile.
 Whether the player's step is a run comes from the snapshot's `PlayerInfo::running` (the game's
 `PLAYER_AVATAR_FLAG_DASH`), not from B being held: the game walks where running isn't
 allowed, indoors for one.
@@ -131,7 +132,7 @@ On a bike (`PlayerInfo::on_bike`) the 3D player rides the bike model
 (`godot/assets/overworld/bike.glb`, `tools/blender/overworld/bike.py`): `CharacterModel`
 puts it under the character, sits the character on it in the last frame of the pack's
 `SitDown` clip with its hips on the bike's `saddle` mark, and turns the wheels as far as the
-player moved. The cranks turn with them, 0.4 times for each turn of the wheels, and `BikeRider`
+player moved. The cranks turn with them, 0.4 times for each turn of the wheels, and `MountRider`
 bends the legs and arms so that the feet follow the pedals and the hands hold the handlebar. Getting on or off rebuilds the player's
 model, like a change of sprite.
 
@@ -287,6 +288,20 @@ as climbing as well as heading north (the top-down screen shows flying away as g
 the ground at the player's tile. It faces the way it flies and flaps its wings. While the
 player rides it (`rider`), the player is drawn on it instead, seated like on the bike (the
 bird is the player's mount, with a `saddle` mark), and faces where it flies.
+
+## Surf
+
+`WorldPeople` draws the Pokémon the player surfs on (`Snapshot::surf_mount`,
+`godot/assets/overworld/surf_pokemon.glb` from `tools/blender/overworld/surf_pokemon.py`): the round, dark
+blue one the game draws whichever Pokémon knows the move. It waits on its tile while the player jumps
+onto its back or off it. Ridden, it is the player's mount, as the bike is: it goes and turns with
+them, and `MountRider` rests their hands and feet on its `hand_` and `foot_` marks. It bobs when the
+GBA's does, half as high as the GBA's screen shows (`SurfBob`), and the player with it. It and its rider are mirrored in ponds like
+other people.
+
+The jump on and off is a step while the player reports `mounting`: as high and as long as a ledge
+jump, but one tile. The player's sprite changes as it starts, so `Presentation` keeps the player's
+track through a change of sprite.
 
 ## Field move banner
 

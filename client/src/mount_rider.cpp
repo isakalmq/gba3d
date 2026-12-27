@@ -1,4 +1,4 @@
-#include "bike_rider.hpp"
+#include "mount_rider.hpp"
 
 #include <algorithm>
 #include <cmath>
@@ -11,7 +11,7 @@ namespace gba3d {
 
 namespace {
 
-constexpr float Lean = 0.38f;        // how far the rider leans over the handlebar, radians
+constexpr float Lean = 0.38f;        // how far the rider leans over a handlebar, radians
 constexpr float GripSpread = 0.13f;  // the hands' distance from the handlebar's middle
 constexpr float AnkleUp = 0.02f, AnkleBack = 0.06f;    // the ankle, over a pedal under the ball of the foot
 constexpr float WristUp = 0.045f, WristBack = 0.055f;  // the wrist, over a grip in the fist
@@ -33,7 +33,7 @@ Vector3 bend_limb(Vector3 root, Vector3 target, float upper, float lower, Vector
     return root + along * a + side.normalized() * out;
 }
 
-BikeRider::Limb BikeRider::limb(const char* upper, const char* lower, const char* end) const {
+MountRider::Limb MountRider::limb(const char* upper, const char* lower, const char* end) const {
     Limb l{skeleton_->find_bone(upper), skeleton_->find_bone(lower), skeleton_->find_bone(end)};
     if (l.upper < 0 || l.lower < 0 || l.end < 0) return {};
     auto at = [&](int bone) { return skeleton_->get_bone_global_rest(bone).origin; };
@@ -42,7 +42,7 @@ BikeRider::Limb BikeRider::limb(const char* upper, const char* lower, const char
     return l;
 }
 
-void BikeRider::sit(Skeleton3D* skeleton, const Transform3D& to_skeleton, Node3D* mount) {
+void MountRider::sit(Skeleton3D* skeleton, const Transform3D& to_skeleton, Node3D* mount) {
     skeleton_ = skeleton;
     to_skeleton_ = to_skeleton;
     if (!skeleton_) return;
@@ -50,7 +50,8 @@ void BikeRider::sit(Skeleton3D* skeleton, const Transform3D& to_skeleton, Node3D
     cranks_ = part("cranks");
     auto* bar = part("grips");
     int hips = skeleton_->find_bone("Hips");
-    bool whole = cranks_ && bar && hips >= 0;
+    const bool pedals = cranks_ && bar;
+    bool whole = hips >= 0;
     for (int i = 0; i < 2; i++) {
         const String s = i == 0 ? "L" : "R";
         auto named = [&](const char* bone) { return (String(bone) + "." + s).utf8(); };
@@ -63,25 +64,33 @@ void BikeRider::sit(Skeleton3D* skeleton, const Transform3D& to_skeleton, Node3D
         legs_[i] = either("UpperLeg", "LowerLeg", "Foot");
         arms_[i] = either("UpperArm", "LowerArm", "Fist");
         pedals_[i] = part(String("pedal_") + Sides[i]);
-        whole = whole && pedals_[i] && legs_[i].upper >= 0 && arms_[i].upper >= 0;
+        auto* foot = part(String("foot_") + Sides[i]);
+        auto* hand = part(String("hand_") + Sides[i]);
+        whole = whole && (pedals ? pedals_[i] != nullptr : foot && hand) && legs_[i].upper >= 0 && arms_[i].upper >= 0;
         if (!whole) break;
-        pedal_rest_[i] = pedals_[i]->get_position() - cranks_->get_position();
         foot_level_[i] = skeleton_->get_bone_global_rest(legs_[i].end).basis.get_rotation_quaternion();
-        grips_[i] =
-            to_skeleton_.xform(bar->get_position() + Vector3(i == 0 ? GripSpread : -GripSpread, WristUp, -WristBack));
+        if (pedals) {
+            pedal_rest_[i] = pedals_[i]->get_position() - cranks_->get_position();
+            const Vector3 wrist(i == 0 ? GripSpread : -GripSpread, WristUp, -WristBack);
+            hands_[i] = to_skeleton_.xform(bar->get_position() + wrist);
+        } else {
+            feet_[i] = foot->get_position();
+            hands_[i] = to_skeleton_.xform(hand->get_position());
+        }
     }
     if (!whole) {
         skeleton_ = nullptr;
         return;
     }
+    if (!pedals) cranks_ = nullptr;
     hips_ = hips;
     neck_ = skeleton_->find_bone("Neck");
     if (neck_ >= 0) head_up_ = skeleton_->get_bone_global_pose(neck_).basis;
     seated_ = skeleton_->get_bone_global_pose(hips);
-    seated_.basis = Basis(Vector3(1, 0, 0), Lean) * seated_.basis;
+    if (pedals) seated_.basis = Basis(Vector3(1, 0, 0), Lean) * seated_.basis;
 }
 
-void BikeRider::pedal(float angle) {
+void MountRider::pose(float angle) {
     if (!skeleton_) return;
     place(hips_, seated_);
     if (neck_ >= 0) {   // looking ahead, not at the ground
@@ -89,25 +98,29 @@ void BikeRider::pedal(float angle) {
         neck.basis = head_up_;
         place(neck_, neck);
     }
-    for (int i = 0; i < 2; i++) reach(arms_[i], grips_[i], Vector3(i == 0 ? 0.7f : -0.7f, -1, -0.3f));
-    cranks_->set_rotation(Vector3(angle, 0, 0));
+    for (int i = 0; i < 2; i++) reach(arms_[i], hands_[i], Vector3(i == 0 ? 0.7f : -0.7f, -1, -0.3f));
+    if (cranks_) cranks_->set_rotation(Vector3(angle, 0, 0));
     for (int i = 0; i < 2; i++) {
-        Vector3 at = cranks_->get_position() + pedal_rest_[i].rotated(Vector3(1, 0, 0), angle);
-        pedals_[i]->set_position(at);
-        Vector3 ankle = to_skeleton_.xform(at + Vector3(0, AnkleUp, -AnkleBack));
+        Vector3 foot = feet_[i];
+        if (cranks_) {
+            Vector3 at = cranks_->get_position() + pedal_rest_[i].rotated(Vector3(1, 0, 0), angle);
+            pedals_[i]->set_position(at);
+            foot = at + Vector3(0, AnkleUp, -AnkleBack);
+        }
+        Vector3 ankle = to_skeleton_.xform(foot);
         reach(legs_[i], ankle, Vector3(i == 0 ? 0.25f : -0.25f, 0.4f, 1));
         place(legs_[i].end, Transform3D(Basis(foot_level_[i]), ankle));
     }
 }
 
-void BikeRider::reach(const Limb& l, Vector3 target, Vector3 pole) {
+void MountRider::reach(const Limb& l, Vector3 target, Vector3 pole) {
     Vector3 root = skeleton_->get_bone_global_pose(l.upper).origin;
     Vector3 middle = bend_limb(root, target, l.upper_length, l.lower_length, pole);
     aim(l.upper, middle);
     aim(l.lower, target);
 }
 
-void BikeRider::aim(int bone, Vector3 at) {
+void MountRider::aim(int bone, Vector3 at) {
     Transform3D pose = skeleton_->get_bone_global_pose(bone);
     Vector3 now = pose.basis.get_column(1).normalized(), want = (at - pose.origin).normalized();
     if (want.length_squared() < 0.5f) return;
@@ -115,7 +128,7 @@ void BikeRider::aim(int bone, Vector3 at) {
     place(bone, pose);
 }
 
-void BikeRider::place(int bone, const Transform3D& pose) {
+void MountRider::place(int bone, const Transform3D& pose) {
     int parent = skeleton_->get_bone_parent(bone);
     Transform3D local = parent < 0 ? pose : skeleton_->get_bone_global_pose(parent).affine_inverse() * pose;
     skeleton_->set_bone_pose_position(bone, local.origin);
