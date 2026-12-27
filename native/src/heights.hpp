@@ -70,7 +70,7 @@ struct GroundLook {
     float lawn = 0, sand = 0, litter = 0, stones = 0;
     std::optional<Colour> colour;
     // Stored in the colour texture's alpha channel for ground.gdshaderinc.
-    enum class Pattern : uint8_t { Plain, Herringbone, Cobbles, Quay, FineGravel };
+    enum class Pattern : uint8_t { Plain, Herringbone, Cobbles, Quay, FineGravel, DiamondSetts };
     Pattern pattern = Pattern::Plain;
     bool stone = false;  // continuous exposed rock on the ground and its cliffs
     std::map<int, GroundEdge> edges;   // by the class it meets; with any other it blends

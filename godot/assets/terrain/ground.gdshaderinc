@@ -55,12 +55,16 @@ vec4 pattern_weights(float index) {
 	return vec4(float(pattern == 1), float(pattern == 2), float(pattern == 3), float(pattern == 4));
 }
 
+float diamond_weight(float index) {
+	return float(int(index * 255.0 + 0.5) == 5);
+}
+
 // Some grounds end in a crisp, slightly ragged line with a darker rim, as in the games (sand, a
 // pale path in the grass: ground_looks.json's "edges"). ground_edges (client/src/ground_edges.hpp)
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
 // `base` holds the ground's blend already. Where it doesn't, the terrain has coloured the spot
 // itself (a cliff, a bank), and the line would be drawn over that: leave it.
-vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns) {
+vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns, inout float diamonds) {
 	ivec2 size = textureSize(ground_edges, 0);
 	vec2 at = ground_uv(p) * vec2(size) - 0.5;
 	float aa = max(0.12 * length(fwidth(at)), 0.02);   // before any return: derivatives need every pixel
@@ -94,6 +98,7 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns) {
 	vec4 front = texelFetch(ground_palette, ivec2(over, 0), 0);
 	vec4 back = texelFetch(ground_palette, ivec2(other, 0), 0);
 	patterns = mix(mix(pattern_weights(back.a), pattern_weights(front.a), inside), patterns, own);
+	diamonds = mix(mix(diamond_weight(back.a), diamond_weight(front.a), inside), diamonds, own);
 	vec3 colour = front.rgb;
 	if (over != other && number < 255) {
 		// the rim, and a softer band behind it
@@ -220,15 +225,33 @@ float quay(vec2 point, float pixel) {
 	return (shade - 0.040 * joint) * (1.0 - smoothstep(0.08, 0.18, pixel));
 }
 
+// Staggered diamonds of pale setts with short, grass-filled gaps between them.
+vec3 diamond_setts(vec3 base, vec2 point, float pixel) {
+	vec2 grid = point + vec2(0.5, 0.25);
+	vec2 a = abs(fract(grid) - 0.5);
+	vec2 b = abs(fract(grid + 0.5) - 0.5);
+	float distance_to_centre = min(a.x + 2.0 * a.y, b.x + 2.0 * b.y);
+	float feather = max(pixel * 1.7, 0.03);
+	float face = 1.0 - smoothstep(0.46 - feather, 0.46 + feather, distance_to_centre);
+	float visible = 1.0 - smoothstep(0.09, 0.20, pixel);
+	float grooves = cos(point.x * 6.283185 * 8.0) * (1.0 - smoothstep(0.03, 0.085, pixel));
+	vec3 stone = base + vec3(0.034 + 0.021 * grooves, 0.022 + 0.021 * grooves, 0.024 + 0.014 * grooves);
+	vec3 moss = base + vec3(-0.15, -0.024, -0.015);
+	return mix(base, mix(moss, stone, face), visible);
+}
+
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec4 weights = texture(coverage, ground_uv(p));
 	ivec2 size = textureSize(ground_colours, 0);
 	ivec2 cell = clamp(ivec2(ground_uv(p) * vec2(size)), ivec2(0), size - 1);
-	vec4 patterns = pattern_weights(texelFetch(ground_colours, cell, 0).a);
-	base = ground_edge(base, p, weights, patterns);
+	float index = texelFetch(ground_colours, cell, 0).a;
+	vec4 patterns = pattern_weights(index);
+	float diamonds = diamond_weight(index);
+	base = ground_edge(base, p, weights, patterns, diamonds);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
 	float pixel = length(fwidth(p.xz));
+	if (diamonds > 0.0) base = mix(base, diamond_setts(base, p.xz, pixel), diamonds);
 	if (patterns.x > 0.0) base += vec3(patterns.x * herringbone(p.xz, pixel));
 	if (patterns.y > 0.0) base += vec3(patterns.y * cobbles(p.xz, pixel));
 	if (patterns.z > 0.0) base += vec3(patterns.z * quay(p.xz, pixel));
@@ -255,7 +278,7 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec3 grass_detail = vec3(blades * 0.16);   // the lawn's colour is its class's (ground_looks.json)
 	// the painted sand's light and dark patches and its pebbles, without its orange
 	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
-	float mottle = mix(ground_mottle(p), 1.0, patterns.x + 0.75 * patterns.w);
+	float mottle = mix(ground_mottle(p), 1.0, patterns.x + 0.75 * patterns.w + 0.8 * diamonds);
 	base = base * mottle + weights.r * grass_detail + weights.g * sand_detail;
 	return fallen_leaves(small_stones(base, p.xz, weights.a), p.xz, weights.b);
 }
