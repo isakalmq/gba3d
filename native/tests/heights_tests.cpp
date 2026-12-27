@@ -420,12 +420,12 @@ TEST_SUITE("data") {
         CHECK(h.surface_at("ROUTE120", 24, 22) == SurfaceRole::Lip);                             // 0x20e
         const MapHeights* route = h.map("ROUTE120");
         REQUIRE(route);
-        // the lawn whose far edge has a lip (0x0d3), and the bare rock on top of the small rock (0x231)
         // The line at the north of a lawn (0x002) is a step down to the next lawn, and a level bank by the lake.
         for (int y : {77, 78}) CHECK(h.surface_at("ROUTE120", 33, y) == SurfaceRole::Lip);
         CHECK(h.at("ROUTE120", 33, 78) == h.at("ROUTE120", 33, 77).value() + 2);
         CHECK(h.surface_at("ROUTE120", 26, 79) == SurfaceRole::Ground);
         CHECK(h.at("ROUTE120", 26, 79) == h.at("ROUTE120", 26, 80));
+        // the two lawns with a lip at their far edge (0x26c, 0x0d3), and the bare rock on the small rock (0x231)
         for (auto [x, y, ground] : {std::tuple{32, 77, "grass"}, {32, 78, "grass"}, {7, 52, "rock"}})
             for (int q = 0; q < 4; q++)
                 CHECK(h.ground_classes[route->ground_class(2 * x + q % 2, 2 * y + q / 2)].name == ground);
