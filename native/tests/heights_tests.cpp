@@ -418,6 +418,10 @@ TEST_SUITE("data") {
             CHECK(h.surface_at("ROUTE120", x, y) == SurfaceRole::Corner);
         for (int y : {79, 80, 81}) CHECK(h.surface_at("ROUTE120", 29, y) == SurfaceRole::Face);  // 0x238
         CHECK(h.surface_at("ROUTE120", 24, 22) == SurfaceRole::Lip);                             // 0x20e
+        for (int x = 32; x <= 38; x++) {   // the wall's lower row, behind the crowns of trees (0x0ce)
+            CHECK(h.surface_at("ROUTE120", x, 85) == SurfaceRole::Face);
+            CHECK(h.at("ROUTE120", x, 85) == h.at("ROUTE120", x, 86));
+        }
         const MapHeights* route = h.map("ROUTE120");
         REQUIRE(route);
         // The line at the north of a lawn (0x002) is a step down to the next lawn, and a level bank by the lake.

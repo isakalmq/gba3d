@@ -756,27 +756,35 @@ TEST_SUITE("rom") {
             return out;
         };
         using Trees = std::set<Pos>;
-        const std::string evergreens_in_front = "tree.behind.evergreens";
-        CHECK(behind("ROUTE104", evergreens_in_front) ==
-              Trees{{32, 25}, {34, 25}, {36, 27}, {2, 28}, {4, 28}, {0, 30}, {38, 31}});
-        CHECK(behind("ROUTE116", evergreens_in_front) == Trees{{23, 2}, {33, 2}, {31, 4}, {35, 4}});
-        // the flower shop's roof, and a house's (an evergreen hides half of the tree at 35, 4)
-        CHECK(behind("ROUTE104", "tree.behind") == Trees{{4, 14}, {6, 14}});
-        CHECK(behind("ROUTE116", "tree.behind") == Trees{{37, 4}, {39, 4}});
-        // the evergreens in front stay
-        CHECK(type_at("ROUTE104", {0, 32}) == "evergreen");
-        int evergreens = 0;
-        for (const auto& o : objects_on("ROUTE104"))
-            evergreens += o.type == "evergreen" && o.y == 29 && o.x >= 2 && o.x <= 5;
-        CHECK(evergreens == 4);
+        // behind the flower shop's roof, and behind evergreens
+        CHECK(behind("ROUTE104", "tree.behind") ==
+              Trees{{4, 14}, {6, 14}, {32, 25}, {34, 25}, {36, 27}, {2, 28}, {4, 28}, {0, 30}, {38, 31}});
+        // behind a house's roof (37 and 39, 4), and evergreens
+        CHECK(behind("ROUTE116", "tree.behind") == Trees{{23, 2}, {33, 2}, {31, 4}, {35, 4}, {37, 4}, {39, 4}});
+        // the evergreens in front stay: their crowns (0x1ec, 0x1ed) are over the trees' feet
+        for (int x : {2, 3, 4, 5}) {
+            CHECK(type_at("ROUTE104", {x, 29}) == "evergreen.crown");
+            CHECK(type_at("ROUTE104", {x, 30}) == "evergreen");
+        }
+    }
+
+    TEST_CASE("objects: an evergreen is two tiles tall and stands on the lower one") {
+        // Route 120's lawn above the lake, x = 33: a crown (0x00f), two tiles with the foot of one tree and
+        // the crown of the next (0x0c6), and a trunk (0x017). Three trees.
+        CHECK(type_at("ROUTE120", {33, 79}) == "evergreen.crown");
+        for (int y : {80, 81, 82}) CHECK(type_at("ROUTE120", {33, y}) == "evergreen");
+        // two tiles, one tree, whose crown hides the foot of the cliff (0x0ce)
+        CHECK(type_at("ROUTE120", {34, 85}) == "evergreen.crown");
+        CHECK(type_at("ROUTE120", {34, 86}) == "evergreen");
+        CHECK_FALSE(Game::of(bpee()).objects.type("evergreen.crown")->drawn);
     }
 
     TEST_CASE("objects: evergreens on other ground are evergreens, other tilesets' own trees are not") {
-        // the General tileset's one-tile tree (0x00e) redrawn over other ground:
-        CHECK(type_at("ROUTE112", {0, 22}) == "evergreen"); // 0x211: red rock behind it
+        // the General tileset's small tree (0x00e over 0x017) redrawn over other ground:
+        CHECK(type_at("ROUTE112", {0, 22}) == "evergreen.crown"); // 0x211: red rock behind it
         CHECK(type_at("ROUTE112", {9, 11}) == "evergreen"); // 0x218: volcanic ground under it
-        CHECK(type_at("ROUTE117", {2, 13}) == "evergreen"); // 0x040: a fence behind it
-        CHECK(type_at("ROUTE119", {11, 15}) == "evergreen"); // 0x207: water behind it
+        CHECK(type_at("ROUTE119", {11, 15}) == "evergreen.crown"); // 0x207: water behind it
+        CHECK(type_at("ROUTE117", {2, 13}) == "fence"); // 0x040: a fence with a crown before it
         // trees of another shape
         CHECK(type_at("DEWFORD_TOWN", {0, 0}) == "tree.dewford"); // 0x243
         CHECK(type_at("MOSSDEEP_CITY", {31, 6}) == "tree.mossdeep"); // 0x322
