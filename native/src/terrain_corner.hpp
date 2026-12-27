@@ -8,8 +8,26 @@
 #include <optional>
 
 #include "terrain.hpp"
+#include "terrain_lips.hpp"
 
 namespace emerald {
+
+/// Whether a wall north of a grid intersection ends there, at a lip.
+inline bool wall_ends_at(const TerrainInput& in, int cx, int cy) {
+    return wall_ends_at_lip(in, cx - 1, cy) || wall_ends_at_lip(in, cx, cy);
+}
+
+/// Whether level land meets water in a cut bank at a grid intersection. The bank is drawn over the water from
+/// the tiles' edges, so the land and the rock behind it stand there: they neither sink nor draw back.
+template <class Tiles>
+bool at_cut_bank(const Tiles& tiles, float level) {
+    bool land = false, cut = false;
+    for (const TerrainTile* t : tiles) {
+        land |= t->surface == TerrainTile::Surface::Floor && t->height == level;
+        cut |= t->cut_bank && t->height == level;
+    }
+    return land && cut;
+}
 
 inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submerged) {
     using Surface = TerrainTile::Surface;
@@ -19,10 +37,13 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submer
     bool dry_coast = false;
     int path = -1;
     std::optional<float> boulder;
-    bool interior = true, mapped = false;
+    // A wall that ends at a lip runs on below it. Drawn up to the lip, its last tile would fold.
+    const bool wall_ends = wall_ends_at(in, cx, cy);
+    bool interior = !wall_ends, mapped = false;
     std::optional<float> floor;
     for (int i = 0; i < 4; ++i) {
         const auto& t = *tiles[i];
+        if (i >= 2 && wall_ends) continue;
         // The quarter touching this node is opposite the tile's
         // quadrant. A beach or raised lip reaches the local sea at its outer edge.
         const bool bank = t.surface == Surface::Bank;
@@ -49,8 +70,14 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submer
 
     // Only the wet tile has water underneath. Sinking a shared beach
     // corner exposes the vertical side of the water box on the dry tile.
+    // Rock away from the water stands clear of it, and so does rock at a drop: the water would run off.
     if (wet_base && (!high || *high <= *wet_base)) {
-        submerged = !dry_coast;
+        bool water = false, drop = false;
+        for (const auto* t : tiles) {
+            if (t->is_water() || t->sea_rock()) water |= (t->is_water() ? t->height : t->foot) >= *wet_base;
+            else if (t->surface != Surface::None) drop |= t->ground_level() < *wet_base;
+        }
+        submerged = !dry_coast && water && !drop && !at_cut_bank(tiles, *wet_base);
         return *wet_base;
     }
 
@@ -87,6 +114,7 @@ class TerrainCorners {
         float height, slope = 0;
         bool submerged = false;
         bool bare = false;  // submerged, and no artwork around it draws water: only bare stone
+        float wall_ends = 0;  // 1 where the wall north of it ends at a lip
     };
     size_t stride_;
     std::vector<Node> nodes_;
@@ -138,6 +166,7 @@ public:
             for (int x = 0; x <= in.width; ++x) {
                 auto& node = nodes_.emplace_back();
                 node.height = terrain_corner(in, x, y, node.submerged);
+                node.wall_ends = wall_ends_at(in, x, y);
                 node.bare = node.submerged;
                 for (int i : {0, 1, 2, 3}) {
                     const auto& t = in.at(x - i % 2, y - i / 2);

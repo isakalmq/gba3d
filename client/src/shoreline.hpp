@@ -73,7 +73,9 @@ struct Shoreline {
                 bool shore = water(x - 1, y) || water(x + 1, y) || water(x, y - 1) || water(x, y + 1);
                 // Without `beaches` the view can't draw land on the water: every bank stays put.
                 if (surface(x, y) == Surface::Cliff || surface(x, y) == Surface::Edge || !beaches) {
-                    if (shore) stamp(x * Samples, y * Samples, surface(x, y) == Surface::Cliff);
+                    // The terrain has traced the edge of a cliff, with its corners bent.
+                    const bool cliff = surface(x, y) == Surface::Cliff;
+                    if (shore && !(cliff && !lines.empty())) stamp(x * Samples, y * Samples, cliff);
                 } else {
                     auto kind = surface(x, y);
                     gentle[size_t(y) * grid.width + x] = kind >= Surface::Beach ? static_cast<uint8_t>(kind) & 15 : 15;

@@ -71,7 +71,10 @@ is rows at 0 and 2, with the top at 4.
 
 ### The role table
 
-`tools/heights/roles_bpee.json`, written by hand. Lookup, most specific first:
+`tools/heights/roles_bpee.json`, written by hand. A secondary tileset can have its own copy of a
+cliff metatile, for example in a bridge's shadow (Fortree's 0x2BB and 0x2C3 are General's 0x17A).
+Give the copy the same role, or the cliff stops there. The same goes for water drawn with a bank
+(`water_ledges` in the tile table). Lookup, most specific first:
 
 1. `maps.<MAP>.tiles["x,y"]`: one tile on one map.
 2. `maps.<MAP>.metatiles["0x17A"]`: a metatile on one map (for metatiles that mean
@@ -414,17 +417,37 @@ The mesh is then shaped like this:
 - a floor that drops to the north has no face in the artwork, only its lip. The mesh stands a
   narrow slope behind it, in the last third of the lower tile (`terrain_lips.hpp`). The lip hides
   it from the game's view; without it the edge would cut notches into the faces beside it.
-- on land and at submerged banks the mesh follows the shelf outline. Only
-  on level ground does the face footprint determine the turn. At each turn,
-  three quadrants meet one. The shared corner moves toward the lone quadrant
-  by up to 0.21 tile per axis. Where one rising face meets a level rim,
-  the slope already rounds the turn in one direction, so the mesh bends only
-  along the rim. At a north lip the rise spans the full exposed edge and
-  blends back to the usual slope profile over one row. A smooth radial
-  falloff within 0.7 tile bends
-  all adjoining patches and vertical closures together, leaving tile centres
-  in place. Openings, raised structures, separate sea formations and water
-  boundaries without a water plane under the bank pin the outline.
+- the mesh follows the outline of the shelves, on land and over water alike
+  (`terrain_contours.hpp`). Only on level ground does the face footprint determine the turn. At
+  each turn three quadrants meet one, and the shared corner moves toward the lone quadrant by a
+  quarter tile per axis. Where one rising face meets a level rim, the slope already rounds the
+  turn in one direction, so the mesh bends only along the rim. The falloff, `(1 - d)²` within a
+  tile, bends all adjoining patches and vertical closures together. With it one corner is round
+  and a staircase of corners is a straight diagonal. Openings, raised structures and separate sea
+  formations pin the outline.
+- ground beside water draws back only where something is drawn under it. The water carries on
+  under every tile that touches it at its level or above (`TerrainTile::water`), unless the ground
+  falls away on another side, where it would run out. Water is drawn in whole tiles, so ground
+  can't bend the edge of water that lies above it. On a level beach the water draws the coast
+  itself, and rock draws back only over the sand in its artwork.
+- land that ends in a cut bank stands at the tile's edge (`at_cut_bank`), and so does the rock behind
+  it: the bank is drawn over the water from there, so neither sinks nor draws back.
+- the coast at a cliff is the edge of the mesh there, as bent (`TerrainTile::sheer`), so the foam
+  and the depth follow it.
+- a wall that falls away to a side can end at a lip (`wall_ends_at_lip`). As in the artwork, the lip
+  is drawn straight on under the wall, with a square corner: the wall keeps its profile down to it
+  instead of rising to the lip's level, and its relief settles over its last tile.
+- a corner between two lips faces away from the view (`terrain_far_corner.hpp`). As in the
+  artwork, the ground on top reaches round into its tile: the rim is a quarter circle from one lip
+  to the other, with the lips' rock along it, and the face falls away beyond. It is the same over
+  sand, grass and water, and a staircase of such corners keeps a notch between each two.
+- a wall beside lower ground or water has its edge bevelled by the drop that shows. Beside water
+  that comes down from higher water (a waterfall) that is the drop to the falling water, so the
+  rock along a fall keeps its edge. The bevel fades out next to a floor as high as the wall, so
+  the crest meets the floor's lip without a notch.
+- level rock beside water meets it with a wet foot. A shelf of level rock that ends at a drop
+  drains and stays dry as far as it goes, up to the foot of a wall. So the rock beside a pool
+  that ends in a waterfall is dry.
 - a land boulder uses the height of the level floors along its sides when
   those floors agree. Otherwise it keeps the solved height. Only the mesh
   uses this adjustment. Collision and the player's elevation stay unchanged.

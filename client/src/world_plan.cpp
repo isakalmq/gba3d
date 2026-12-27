@@ -506,7 +506,11 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             if (f.source == TerrainFacts::Source::Absent) continue;
             const float cx = x + 0.5f, cz = y + 0.5f, h = t.height;
             const bool inside = x >= 0 && y >= 0 && x < mw && y < mh, defined = f.source == TerrainFacts::Source::Map;
-            if (auto level = water_plane(t)) at("water").push_back(translate(cx, *level - 0.05f, cz));
+            // A box a tenth high, its top at the water's level: over wet rock, which goes down into it, but
+            // just under dry ground as low. Boxes have no bent edges to carry it on under.
+            const float below = t.waterline() ? 0.05f : 0.054f;
+            if (auto level = water_plane(t); level && (terrain || t.is_water()))
+                at("water").push_back(translate(cx, *level - below, cz));
             if (!terrain) {
                 // a cliff box down to the lowest neighbour: solved heights step up by whole tiles
                 float low = h;
@@ -541,7 +545,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         plan.water_banks.assign(plan.water_ledges.size(), 0);
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
-                int beh = grid.drawn_behavior(x, y);   // past the buffer, the border's sea
+                int beh = grid.drawn_behavior(x, y); // past the buffer, the border's sea
                 auto surface = surfaces[static_cast<size_t>(y) * grid.width + x].surface;
                 if (surface == Surface::Cliff || surface == Surface::Edge ||
                     (surface == Surface::Default && !d.surfable.contains(beh)))
@@ -571,7 +575,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             for (int x = 0; x < grid.width; ++x) {
                 const size_t i = static_cast<size_t>(y) * grid.width + x;
                 const auto& f = facts.at(x - grid.offset - x0, y - grid.offset - y0);
-                if (surfaces[i].surface != Surface::Outcrop || f.sea_rock) continue;
+                if ((surfaces[i].surface != Surface::Outcrop && surfaces[i].surface != Surface::Cliff) || f.sea_rock)
+                    continue;
                 for (int dy = -1; dy <= 1; ++dy)
                     for (int dx = -1; dx <= 1; ++dx)
                         if (ledge(x + dx, y + dy)) plan.water_ledges[i] = 255;
@@ -726,7 +731,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         float px = o.x + (o.mirrored ? o.width - m.at_x : m.at_x) + (wh(hx, hy, 1) - 0.5f) * m.nudge, pz = o.y + m.at_z;
         float turn = m.random_turn ? wh(hx, hy, 3) * Tau : 0.f;
         float scale = m.scale + (wh(hx, hy, 4) - 0.5f) * m.scale_jitter;
-        if (plan.shaded && !m.flat && deck == decks.end() && !overpass && !on_object) {   // a bridge has no foot
+        if (plan.shaded && !m.flat && deck == decks.end() && !overpass && !on_object) { // a bridge has no foot
             if (m.scene.empty()) {
                 // Trunks and small props use their actual (jittered) anchor.
                 plan.shade.stamp(px, pz, 0, 0, scale * (type->ground == ObjectType::Ground::Free ? 1.15f : 0.5f));

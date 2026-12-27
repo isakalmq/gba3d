@@ -27,6 +27,7 @@ constexpr float GroundTolerance = 0.05f;
 /// A point of a tile's surface, with what colours it.
 struct Sample {
     V3 pos;
+    V3 unbent;          // before the contour bent it (TerrainContours): the tile it is of lies there
     float slope = 0;    // how much of a slope the point is on, 0..1
     float crease = 0;   // 0..1: how deep in a crevice (or a strata band's shadow)
     float shelf = 0;    // coverage of a level rock top up to its rounded shoulder
@@ -43,14 +44,15 @@ class Builder {
 public:
     explicit Builder(const TerrainInput& in)
         : in_(in),
+          far_(in),
           corners_(in,
                    [&](int x, int y) {
                        return blends(x, y - 1, x, y) && continuous_wall(in.at(x, y - 1)) &&
                               continuous_wall(in.at(x, y));
                    }),
           surfaces_(
-              in, [&](const TerrainTile& t) { return is_rock(t); }, [&](int x, int y) { return rising(x, y); }),
-          contours_(in, [&](const TerrainTile& t) { return is_rock(t); }) {
+              in, far_, [&](const TerrainTile& t) { return is_rock(t); }, [&](int x, int y) { return rising(x, y); }),
+          contours_(in, far_, [&](const TerrainTile& t) { return is_rock(t); }) {
         small_.resize(in.tiles.size(), -1);
         for (int y = 0; y + 1 < in.height; ++y)
             for (int x = 0; x + 1 < in.width; ++x) find_small_rock(x, y);
@@ -97,6 +99,8 @@ public:
             for (int x = 0; x < in_.width; x++)
                 if (in_.at(x, y).surface != Surface::None)
                     for (int e = 0; e < 4; e++) skirt(x, y, e);
+        for (int y = 0; y < in_.height; y++)
+            for (int x = 0; x < in_.width; x++) trace_edge(x, y);
         return std::move(out_);
     }
 
@@ -155,7 +159,8 @@ private:
     bool blends(int ax, int ay, int bx, int by) const {
         const auto &a = in_.at(ax, ay), &b = in_.at(bx, by);
         return a.shaped() && b.shaped() && a.style == b.style && a.standing_water() == b.standing_water() &&
-               (a.surface == Surface::Boulder) == (b.surface == Surface::Boulder) && !cut(ax, ay, bx, by);
+               (a.surface == Surface::Boulder) == (b.surface == Surface::Boulder) && !far_.at(ax, ay).side &&
+               !far_.at(bx, by).side && !cut(ax, ay, bx, by);
     }
     /// A quarter's ground colour (clamped to the region).
     const Colour& ground_quarter(int qx, int qy) const {
@@ -230,6 +235,15 @@ private:
             if (gx) *gx = *gz = 0;
             return floor_height(t);
         }
+        if (const auto& far = far_.at(x, y); far.side) {
+            const float low = corner(far.side > 0 ? x + 1 : x, y), drop = low - far.level;
+            if (gx) {
+                constexpr float e = 0.01f;
+                *gx = drop * (far.fall(u + e, v) - far.fall(u - e, v)) / (2 * e);
+                *gz = drop * (far.fall(u, v + e) - far.fall(u, v - e)) / (2 * e);
+            }
+            return far.level + drop * far.fall(u, v);
+        }
         float steep = style(t).steepness, du, dv;
         float pu = profile(u, steep, &du), pv = profile(v, steep, &dv);
         float a = corner(x, y), b = corner(x + 1, y), c = corner(x, y + 1), d = corner(x + 1, y + 1);
@@ -274,7 +288,7 @@ private:
         return NorthLip::rise(u, v, [&](int e) -> std::optional<float> {
             const int beside = e ? x + 1 : x - 1;
             const auto& n = in_.at(beside, y);
-            if (n.surface == Surface::None || n.pinned) return std::nullopt;
+            if (n.surface == Surface::None || n.pinned || far_.at(beside, y).side) return std::nullopt;
             // the foot of a face, which rises to the same corner over its whole tile
             if (n.shaped()) return clamp01((base(beside, y, 1.f - e, v) - t.height) / (high - t.height));
             if (n.height > t.height || behind_lip(beside, y)) return std::nullopt;
@@ -289,6 +303,19 @@ private:
         int y = std::clamp(static_cast<int>(std::floor(pz)), 0, in_.height - 1);
         const auto& t = in_.at(x, y);
         return t.is_water() ? t.height : base(x, y, px - x, pz - y);
+    }
+
+    /// The surface that shows at a point of a tile: over the bed, the water's. Where higher water lies beside
+    /// it the water comes down from there across the tile (a waterfall).
+    float visible(int x, int y, float u, float v) const {
+        const auto& t = in_.at(x, y);
+        if (!t.is_water()) return base(x, y, u, v);
+        const float away[] = {v, 1 - u, 1 - v, u};
+        float level = t.height;
+        for (int e = 0; e < 4; ++e)
+            if (const auto& n = in_.at(x + SideX[e], y + SideY[e]); n.is_water() && n.height > t.height)
+                level = std::max(level, lerp(n.height, t.height, away[e]));
+        return level;
     }
 
     // -- the shaped surface --
@@ -460,6 +487,7 @@ private:
             s.wall = 1 - (1 - s.wall) * floor_weight;
         }
         if (behind_lip(x, y)) lip_material(s, x, y, u, v);
+        s.unbent = s.pos;
         s.pos = s.pos + contours_.bend(x, y, u, v);
         return s;
     }
@@ -492,6 +520,9 @@ private:
         constexpr float width = 0.38f;
         float nearest = width * width;
         s.wall = 1;
+        // The ground on top reaches out over a far corner, to its rim.
+        const auto& far = far_.at(x, y);
+        const float beyond = far.side ? std::max(0.f, far.out(p.x - x, p.z - y) - 1) : 0;
         for (int j = y - 1; j <= y + 1; ++j)
             for (int i = x - 1; i <= x + 1; ++i) {
                 const auto& floor = in_.at(i, j);
@@ -499,7 +530,8 @@ private:
                     continue;
                 V3 q{std::clamp(p.x, i + 0.f, i + 1.f), floor.height, std::clamp(p.z, j + 0.f, j + 1.f)};
                 V3 d = p - q;
-                float dist = d.x * d.x + d.z * d.z + 4 * d.y * d.y;
+                const bool top = far.side && floor.height == far.level;
+                float dist = (top ? beyond * beyond : d.x * d.x + d.z * d.z) + 4 * d.y * d.y;
                 if (dist >= nearest) continue;
                 nearest = dist;
                 // Sample inside the floor. The face may have inherited a
@@ -526,6 +558,9 @@ private:
     Rim rim_at(float px, float pz, float reach) const {
         int cx = static_cast<int>(std::lround(px)), cy = static_cast<int>(std::lround(pz));
         Rim rim;
+        // How far the nearest floor at the wall's own height is. The bevel ends before it, so that the crest
+        // runs on into the floor's lip without a notch.
+        float flush = reach;
         for (int ty = cy - 1; ty <= cy; ty++)
             for (int tx = cx - 1; tx <= cx; tx++) {
                 const auto& a = in_.at(tx, ty);
@@ -553,28 +588,35 @@ private:
                     int mx = on_a ? tx : bx, my = on_a ? ty : by;
                     // A mapped face already meets the floor along its
                     // profile. A second rim.bevel cuts a notch into the crest.
-                    if (other.surface == Surface::Shoulder) continue;
+                    if (other.surface == Surface::Shoulder || far_.at(mx, my).side) continue;
+                    float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
+                    if (other.walkable()) flush = std::min(flush, d + std::abs(here - other.height));
                     if (other.walkable() && (surfaces_.wall(mx, my) || (other.pinned && mine.height == other.height)))
                         continue;
-                    float here = base(mx, my, clamp01(qx - mx), clamp01(qz - my));
                     int ox = on_a ? bx : tx, oy = on_a ? by : ty;
-                    float there = base(ox, oy, clamp01(qx - ox), clamp01(qz - oy));
+                    float there = visible(ox, oy, clamp01(qx - ox), clamp01(qz - oy));
                     // Only the visible drop rounds the bank. Using the submerged bed
                     // here exposes a strip of rock under otherwise level trees.
-                    float drop = here - (other.is_water() ? other.height : there);
+                    float drop = here - there;
                     if (drop > 0)
                         rim.bevel = std::max(rim.bevel, std::min(drop * 0.3f, 0.35f) * (1 - smoothstep(0.f, reach, d)));
                 }
             }
+        rim.bevel *= smoothstep(0.f, reach, flush);
         return rim;
     }
 
     /// How far the style's relief stands out at a point. Everything that holds it back is
     /// here: the slope itself, the hard edges, the water and the far side of a ridge. Each is
     /// a function of the position and of what joined tiles share, so neighbours agree.
-    float relief_strength(const TerrainTile& t, const Sample& s, float h, float gz, float nearest) const {
+    float relief_strength(int x, int y, float u, float v, const Sample& s, float h, float gz, float nearest) const {
+        const auto& t = in_.at(x, y);
         if (t.is_water()) return 0;
         float a = style(t).relief * s.slope * smoothstep(0.f, 0.3f, nearest);
+        // Toward a lip that the wall ends at it settles over the whole tile: a crevice that stops short of
+        // the lip looks like a corner cut off the wall.
+        const float settled = v * lerp(corners_.at(x, y + 1).wall_ends, corners_.at(x + 1, y + 1).wall_ends, u);
+        a *= std::pow(1 - settled, 3.f);
         // Settle toward the waterline. blends() only joins tiles that stand in the
         // same water, so both sides of a joined edge fade by the same amount.
         if (auto water = t.standing_water()) a *= smoothstep(0.f, 0.4f, h - *water);
@@ -752,7 +794,7 @@ private:
         }
         h -= rim.bevel;
         if (rim.bevel > 0) s.rim = 0.6f * (1 - smoothstep(0.f, reach, rim.nearest));
-        relieve(s, x, y, u, v, h, gx, gz, relief_strength(t, s, h, gz, rim.nearest));
+        relieve(s, x, y, u, v, h, gx, gz, relief_strength(x, y, u, v, s, h, gz, rim.nearest));
         s.pos.x += cave_offset(x, u, v, t.surface == Surface::Recess,
                                [&](int wall, int direction) { return beside_recess(wall, y, direction); });
         meet_foot(s, t, x, y, u, v);
@@ -797,13 +839,14 @@ private:
     /// a slope, else its own ground (grass under trees).
     Colour colour(const TerrainTile& t, const Sample& s, V3 normal, bool detailed) const {
         if (s.wall >= 0) return mix(rock_colour(style(t), s), s.floor_colour, s.floor_blend);
-        if (t.walkable()) return ground_colour(s.pos, t.top);
+        // where a bent corner reaches over lower ground, the colour of the corner's own
+        if (t.walkable()) return ground_colour(s.pos, ground_colour(s.unbent, t.top));
         if (t.is_water()) return {0.12f, 0.16f, 0.26f};
         const TerrainStyle& st = style(t);
         float rock = smoothstep(0.03f, 0.18f, 1 - normal.y);   // a slope of 20° is rock, 35° all rock
         // the level parts: the ground's colour where it's known, else the style's top on a slope
         Colour level = detailed ? st.top : t.top;
-        if (!in_.ground.empty()) level = ground_colour(s.pos, level);
+        if (!in_.ground.empty()) level = ground_colour(s.pos, ground_colour(s.unbent, level));
         if (st.shape != Shape::Smooth) return mix(level, rock_colour(st, s), rock);
         Colour c = mix(level, st.face, rock);
         c = mix(c, st.crease, rock * s.crease * 0.5f);
@@ -824,6 +867,24 @@ private:
             }
             if (count == 2 && (hit[0].x != hit[1].x || hit[0].z != hit[1].z))
                 out_.waterlines.push_back({hit[0].x, hit[0].z, hit[1].x, hit[1].z});
+        }
+    }
+
+    /// The coast along a cliff that stands at the water's edge: that edge, as bent.
+    void trace_edge(int x, int y) {
+        const auto sides = in_.at(x, y).sheer;
+        if (!sides) return;
+        const int n = subdivisions(x, y);
+        for (int e = 0; e < 4; ++e) {
+            if (!(sides & 1 << e)) continue;   // RockEdgeN, E, S, W
+            V3 from{};
+            for (int k = 0; k <= n; ++k) {
+                const float s = static_cast<float>(k) / n;
+                const float u = SideX[e] ? (e == 1 ? 1.f : 0.f) : s, v = SideX[e] ? s : (e == 2 ? 1.f : 0.f);
+                const V3 to = V3{x + u, 0, y + v} + contours_.bend(x, y, u, v);
+                if (k > 0) out_.waterlines.push_back({from.x + in_.x0, from.z + in_.y0, to.x + in_.x0, to.z + in_.y0});
+                from = to;
+            }
         }
     }
 
@@ -906,7 +967,9 @@ private:
                 return vertex(s.pos, {}, {}, tile, s.crease, s.face_height);
             };
             auto inside = [&](float dx, float h, float dz, float shade) {
-                auto i = add({{x + 0.5f + dx, tile.height + h, y + 0.5f + dz}});
+                Sample s;
+                s.pos = {x + 0.5f + dx, tile.height + h, y + 0.5f + dz};
+                auto i = add(s);
                 out_.shadows.push_back({i, shade});
                 return i;
             };
@@ -1013,10 +1076,13 @@ private:
             }
         };
         std::vector<float> top(static_cast<size_t>(n + 1)), bottom(top.size());
+        const auto water = o.is_water() ? std::optional(o.height) : o.water;
         bool any = false;
         for (int k = 0; k <= n; k++) {
             auto [u, v] = uv(k);
             top[static_cast<size_t>(k)] = shape(x, y, u, v).pos.y;
+            // Ground as low as the water beside it shows no wall: it starts under the water, off the edge.
+            if (water && top[static_cast<size_t>(k)] <= *water) top[static_cast<size_t>(k)] -= 0.01f;
             bottom[static_cast<size_t>(k)] = shape(ox, oy, u - SideX[e], v - SideY[e]).pos.y - 0.02f;
             any |= top[static_cast<size_t>(k)] > bottom[static_cast<size_t>(k)] + 0.03f;
         }
@@ -1056,6 +1122,7 @@ private:
     };
 
     const TerrainInput& in_;
+    FarCorners far_;
     TerrainCorners corners_;
     TerrainSurfaces surfaces_;
     TerrainContours<V3> contours_;

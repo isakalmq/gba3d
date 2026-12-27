@@ -9,8 +9,28 @@
 #include <optional>
 
 #include "terrain.hpp"
+#include "terrain_far_corner.hpp"
 
 namespace emerald {
+
+/// Whether a wall that falls away to a side ends at tile (x, y), a lip on level ground. The game draws
+/// the lip straight on under the wall, up to a corner between two lips (FarCorner) as well. Where the wall
+/// turns along the lip instead, it has a corner tile.
+inline bool wall_ends_at_lip(const TerrainInput& in, int x, int y) {
+    using Surface = TerrainTile::Surface;
+    const auto &t = in.at(x, y), &wall = in.at(x, y - 1);
+    if (t.role != SurfaceRole::Lip || t.surface != Surface::Floor || t.pinned) return false;
+    if ((wall.surface != Surface::Slope && wall.surface != Surface::Bank) || wall.role != SurfaceRole::Face ||
+        wall.pinned || wall.height >= t.height)
+        return false;
+    auto level = [&](int i) {
+        const auto& n = in.at(i, y);
+        if (n.surface == Surface::Floor) return !n.pinned && n.height == t.height;
+        const auto far = far_corner([&](int a, int b) -> const TerrainTile& { return in.at(a, b); }, i, y);
+        return far.side && far.level == t.height;
+    };
+    return level(x - 1) && level(x + 1);
+}
 
 struct NorthLip {
     /// How much of the lower tile the slope takes, from its southern edge.

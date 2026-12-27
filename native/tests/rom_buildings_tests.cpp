@@ -562,6 +562,63 @@ TEST_SUITE("rom") {
               MapFeature{FeatureKind::Ledge, 19, 2, Dir::South, LedgeShape::InnerCorner});
     }
 
+    TEST_CASE("objects: Route 119's Weather Institute and rails, the secret bases' trees and shrubs, no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("ROUTE119", true);
+        CHECK(doors(objects, "weather_institute", 4) == Doors{{6, 32}}); // WEATHER_INSTITUTE_1F
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            CHECK_FALSE(o.type.starts_with("unknown"));
+        }
+        // each tree's two trunk tiles and each shrub's inner tiles are the secret_base bg events of
+        // the map.json's (SECRET_BASE_TREE and SECRET_BASE_SHRUB); a tree is two tiles wide
+        const std::map<std::string, Doors> trees = {
+            {"ROUTE110", {{16, 25}}}, {"ROUTE111", {{13, 19}}}, {"ROUTE114", {{11, 27}}}, {"ROUTE115", {{7, 20}}},
+            {"ROUTE118", {{46, 5}}},  {"ROUTE119", {{18, 76}}}, {"ROUTE121", {{42, 7}}},
+        };
+        for (const auto& [map, at] : trees) {
+            CAPTURE(map);
+            CHECK(doors(objects_on(map, true), "tree.secret", 0) == at);
+        }
+        using Shrubs = std::map<Pos, std::string>;
+        auto shrubs = [](const std::string& map) {
+            Shrubs out;
+            for (const auto& o : objects_on(map, true))
+                if (o.type == "shrub.secret") out[{o.x + 1, o.y}] = o.fragment ? "fragment" : o.piece;
+            return out;
+        };
+        // "four" where two of the inner tiles are bg events
+        CHECK(shrubs("ROUTE119") == Shrubs{{{5, 2}, "four"},
+                                           {{4, 15}, "four"},
+                                           {{34, 24}, "three"},
+                                           {{31, 73}, "three"},
+                                           {{4, 89}, "three"},
+                                           {{7, 101}, "three"}});
+        CHECK(shrubs("ROUTE120") == Shrubs{{{26, 10}, "three"},
+                                           {{31, 23}, "three"},
+                                           {{38, 54}, "three"},
+                                           {{5, 76}, "three"},
+                                           {{29, 85}, "three"}});
+        // the rails run the way of their metatiles' behaviour (metatile_behaviors.h): 0xd3 and 0xd5
+        // (MB_ISOLATED_VERTICAL_RAIL, MB_VERTICAL_RAIL) north, 0xd4 and 0xd6 (the horizontal ones) east.
+        // A row of water at their south end has the behaviour too, but the water's elevation.
+        const MapGrid grid = grid_of("ROUTE119");
+        std::map<Pos, std::string> rails, expected;
+        for (const auto& o : objects)
+            if (o.type == "bridge.rail") rails[{o.x, o.y}] = o.piece;
+        for (int y = 0; y < grid.map_bounds().second; y++)
+            for (int x = 0; x < grid.map_bounds().first; x++) {
+                if (elevation_at(grid, x, y) != 4) continue;
+                int behavior = behavior_at(grid, x, y);
+                if (behavior == 0xd3 || behavior == 0xd5) expected[{x, y}] = "north";
+                if (behavior == 0xd4 || behavior == 0xd6) expected[{x, y}] = "east";
+            }
+        CHECK(rails == expected);
+        CHECK(rails.size() == 51); // in map.bin
+    }
+
     TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {
         using Doors = std::set<Pos>;
         CHECK(doors(objects_on("LAVARIDGE_TOWN"), "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});

@@ -287,7 +287,7 @@ TEST_CASE("the Rustboro waterfront is stone down to the sea beneath both grass a
     bool submerged = false, shoulder = false;
     for (size_t i = 0; i < mesh.positions.size(); i += 3) {
         float x = mesh.positions[i], h = mesh.positions[i + 1], z = mesh.positions[i + 2];
-        if (x == 4.5f && z == 17.5f) submerged = h < -0.05f;
+        if (std::hypot(x - 4.5f, z - 17.5f) < 0.05f) submerged = h < -0.05f;
         if (x > 4.6f && x < 4.8f && z > 17.6f && z < 17.8f) shoulder = h > 0 && h < 1;
     }
     CHECK(submerged);
@@ -628,7 +628,7 @@ TEST_CASE("a dock is water under a deck of planks, people stand on it and the se
     // every tile is water, the dock's at the sea's level
     CHECK(count(p, "water") == g.blocks.size());
     CHECK(count(p, "floor") == 0);
-    for (const Xform& w : p.batch("water")->xf) CHECK(w.origin[1] == doctest::Approx(sea_level - 0.05f));
+    for (const Xform& w : p.batch("water")->xf) CHECK(w.origin[1] == doctest::Approx(sea_level - 0.054f));
     // a tile of planks each, at the deck's height, across the dock's run (east to west): not
     // turned. The sides are open along all of it (n, s), and the ends west and east
     for (const char* mesh :
@@ -660,16 +660,18 @@ TEST_CASE("a waterfall is a sheet on the water, and who surfs it is as high as t
         if (name == "gTileset_EverGrande") g.secondary_tileset = addr;
     }
     for (auto& b : g.blocks) b = static_cast<uint16_t>(0x170 | 1 << gen3::GridElevationShift);
-    // as in EverGrandeCity/map.bin: the brink, the fall and the foam at its foot
-    const int column[4] = {0x0b3, 0x0b9, 0x0b9, 0x0c1};
+    // as in EverGrandeCity/map.bin: the brink with its ends, the fall and the foam at its foot
+    const int brink[3] = {0x0bb, 0x0b3, 0x0bc}, column[4] = {0, 0x0b9, 0x0b9, 0x0c1};
     for (int y = 0; y < 4; y++)
         for (int x = 1; x <= 3; x++) {
             const auto at = static_cast<size_t>(y + 2 + g.offset) * g.width + x + g.offset;
-            g.blocks[at] = static_cast<uint16_t>(column[y] | 1 << gen3::GridElevationShift);
+            g.blocks[at] = static_cast<uint16_t>((y ? column[y] : brink[x - 1]) | 1 << gen3::GridElevationShift);
             if (y < 3) g.behaviors[at] = static_cast<uint8_t>(fall);
         }
     WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
-    CHECK(count(p, "overworld/waterfall#brink") == 3);
+    CHECK(count(p, "overworld/waterfall#brink_w") == 1);
+    CHECK(count(p, "overworld/waterfall#brink") == 1);
+    CHECK(count(p, "overworld/waterfall#brink_e") == 1);
     CHECK(count(p, "overworld/waterfall#sheet") == 6);
     CHECK(count(p, "overworld/waterfall#foam") == 3);
     CHECK(count(p, "blocked") + count(p, "identified") == 0);
@@ -975,7 +977,7 @@ TEST_CASE("a bridge's planks turn to lie across a bridge running north to south"
                 static_cast<uint16_t>((x == 1 ? 0x34e : 0x34f) | 3 << 12);
     WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
     // the water stays the pond's, the deck stands on it
-    for (const Xform& w : p.batch("water")->xf) CHECK(w.origin[1] == doctest::Approx(p.ground.at(g, 0, 0) - 0.05f));
+    for (const Xform& w : p.batch("water")->xf) CHECK(w.origin[1] == doctest::Approx(p.ground.at(g, 0, 0) - 0.054f));
     // turned a quarter, west to north: the west side's open edge is the planks' north as
     // modelled, the east side's their south, and the ends at the map's edges their east and west
     auto turned = [&](const char* mesh, size_t n) {

@@ -3,18 +3,22 @@
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/waterfall.py [-- OUTDIR] [--blend FILE]
 
 writes godot/assets/overworld/waterfall.glb. The General tileset draws it: 0x0b3 (0x0bb and 0x0bc at its
-ends) is the edge, 0x0b9 the sheet and 0x0c1 the foam. The map drops a tile per row, so a tile of the
+west and east ends) is the edge, 0x0b9 the sheet and 0x0c1 the foam. The map drops a tile per row, so a tile of the
 sheet comes down from one tile up at its north edge to its own height at the south one, and the tiles
 of a waterfall make one slope.
 
-  brink   the first tile: level where it leaves the pool above, bending over into the slope
+  brink   the first tile: level where it leaves the pool above, bending over into the slope. A thin
+          sheet from it lies over the end of the pool, and fades out there
+  brink_w, brink_e
+          the same at the fall's ends, where the pool's bank curves out into the cliff
   sheet   the slope
   foam    a tile of white water where the fall lands
 
-The shaders move them (`water_fall`, waterfall.gdshader, and `water_foam`, foam.gdshader) by where they are
-in the world, so the bands and the foam run on from tile to tile. In `brink` and `sheet` UV.y (V as glTF
-and Godot count it) is how far down the slope a point is, 0 to 1, and in `brink` UV.x is 1, so that the shader can draw its bright edge.
-In `foam` UV.x is how high the foam stands there (0-1).
+The shaders move them (`water_fall`, waterfall.gdshader, `water_fall_pool`, waterfall_pool.gdshader, and
+`water_foam`, foam.gdshader) by where they are in the world, so the bands and the foam run on from tile to
+tile. UV.y (V as glTF and Godot count it) is how far down the slope a point is, 0 to 1, and over the pool how
+near its edge. UV.x is 0 in `sheet`. In the brinks it is 1 and how far the point is from the pool's bank, so
+that the shader can draw the bright edge and the bank. In `foam` UV.x is how high the foam stands there (0-1).
 
 Units are tiles, the front faces -Y, and the origin is the middle of the tile, on its ground.
 """
@@ -29,22 +33,36 @@ import kit  # noqa: E402
 STEPS = 8  # from north to south
 SKIRT = 0.7  # how far the sheet's sides reach down, where a cliff beside it leaves a gap
 FOAM = 0.3  # how high the foam stands at the foot of the fall
+OVER = 0.7  # how far the brink's thin sheet reaches out over the pool
+LIFT = 0.012  # and how high the edge is over the pool's water
+FAR = 2  # from the bank: none here
 OUT = 0.86  # how far it reaches out over the tile
 
 
-def slope(name, falls, brink, mat):
-    """The sheet, `falls(t)` high at `t` from its north edge to the south one."""
+def slope(name, falls, mat, bank=None, over=None):
+    """The sheet, `falls(t)` high at `t` from its north edge to the south one. `bank(x)` is how far `x` is
+    from the bank of the pool it comes from, for a brink, and `over` the material of its thin sheet."""
     verts, uvs, faces = [], [], []
     for k in range(STEPS + 1):
         t = k / STEPS
         for x, down in ((-0.5, SKIRT), (-0.5, 0), (0.5, 0), (0.5, SKIRT)):
             verts.append((x, 0.5 - t, falls(t) - down))
-            uvs.append((brink, 1 - t))
+            uvs.append((1 + bank(x) if bank else 0, 1 - t))
     for k in range(STEPS):
         for i in range(3):
             a = 4 * k + i
             faces.append((a, a + 4, a + 5, a + 1))
-    return surface(name, verts, uvs, faces, mat)
+    ob = surface(name, verts, uvs, faces, mat)
+    if not bank:
+        return ob
+    pool = surface(
+        name + "_pool",
+        [(x, 0.5 + y, falls(0)) for y in (OVER, 0) for x in (-0.5, 0.5)],
+        [(1 + bank(x), v) for v in (1, 0) for x in (-0.5, 0.5)],
+        [(0, 2, 3, 1)],
+        over,
+    )
+    return kit.join([ob, pool], name)
 
 
 def foam():
@@ -78,11 +96,12 @@ def main():
     kit.reset()
     water = kit.material("water_fall", "#8ba4de", rough=1.0)
     # level at the edge, and as steep as the sheet where it goes over into it
+    pool = kit.material("water_fall_pool", "#8ba4de", rough=1.0)
+    banks = {"brink": lambda x: FAR, "brink_w": lambda x: 0.5 + x, "brink_e": lambda x: 0.5 - x}
     pieces = [
-        slope("brink", lambda t: 1 - 2 * t * t + t**3, 1.0, water),
-        slope("sheet", lambda t: 1 - t, 0.0, water),
-        foam(),
+        slope(name, lambda t: 1 + LIFT * (1 - t) - 2 * t * t + t**3, water, bank, pool) for name, bank in banks.items()
     ]
+    pieces += [slope("sheet", lambda t: 1 - t, water), foam()]
     kit.export(pieces, "waterfall", out, blend)
 
 

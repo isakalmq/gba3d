@@ -7,6 +7,7 @@
 #include <vector>
 
 #include "terrain_contours.hpp"
+#include "terrain_lips.hpp"
 
 namespace emerald {
 
@@ -16,16 +17,19 @@ class TerrainSurfaces {
         bool endpoint = false;
         int source = -1;
         unsigned edges = 0;
+        float west = 0, east = 1;  // where the northern edge starts and ends
     };
     using Surface = TerrainTile::Surface;
     const TerrainInput& in_;
+    const FarCorners& far_;
     std::vector<Cell> cells_;
     static constexpr int dx[] = {0, 1, 0, -1}, dy[] = {-1, 0, 1, 0};
     int index(int x, int y) const { return y * in_.width + x; }
 
 public:
     template <class Supports, class Rise>
-    TerrainSurfaces(const TerrainInput& in, Supports supports, Rise rises) : in_(in), cells_(in.tiles.size()) {
+    TerrainSurfaces(const TerrainInput& in, const FarCorners& far, Supports supports, Rise rises)
+        : in_(in), far_(far), cells_(in.tiles.size()) {
         std::vector<int> queue;
         for (int y = 0; y < in.height; ++y)
             for (int x = 0; x < in.width; ++x) {
@@ -50,8 +54,13 @@ public:
                 for (int e = 0; e < 4; ++e) {
                     int i = x + dx[e], j = y + dy[e];
                     const auto& n = in.at(i, j);
-                    if (n.surface != Surface::None && n.height < t.height && !n.pinned && !wall(i, j))
-                        cells_[index(x, y)].edges |= 1u << e;
+                    if (n.surface == Surface::None || n.height >= t.height || n.pinned) continue;
+                    if (wall(i, j) && (e != 0 || !wall_ends_at_lip(in, x, y))) continue;
+                    auto& cell = cells_[index(x, y)];
+                    cell.edges |= 1u << e;
+                    // The wall comes down from ground as high as the lip: the rock starts with it.
+                    if (wall(i, j) && ground_beside(x - 1, y, t.height)) cell.west = Start;
+                    if (wall(i, j) && ground_beside(x + 1, y, t.height)) cell.east = 1 - Start;
                 }
             }
 
@@ -80,9 +89,14 @@ public:
                 for (int j = std::max(0, y - 1); j <= std::min(in.height - 1, y + 1); ++j)
                     for (int i = std::max(0, x - 1); i <= std::min(in.width - 1, x + 1); ++i) {
                         const auto& t = in.at(i, j);
-                        if (t.surface != Surface::Floor || t.height != in.at(x, y).height || t.pinned || !supports(t) ||
+                        if (t.surface != Surface::Floor || t.height != rim_level(x, y) || t.pinned || !supports(t) ||
                             rim(i, j))
                             continue;
+                        if (far.at(x, y).side) {
+                            cells_[index(i, j)].endpoint = true;
+                            if (cells_[index(i, j)].source < 0) cells_[index(i, j)].source = edge.source;
+                            continue;
+                        }
                         // A neighbour on the far side of the tile cannot
                         // touch either end of this edge.
                         for (int e = 0; e < 4; ++e) {
@@ -97,7 +111,9 @@ public:
     }
 
     bool wall(int x, int y) const { return cells_[index(x, y)].wall; }
-    bool rim(int x, int y) const { return cells_[index(x, y)].edges != 0; }
+    /// Whether ground ends at an edge of the tile, or across it: the rim carries on round a far corner,
+    /// from the lip on one side to the one on the other.
+    bool rim(int x, int y) const { return cells_[index(x, y)].edges != 0 || far_.at(x, y).side; }
     bool samples_rim(int x, int y) const { return rim(x, y) || cells_[index(x, y)].endpoint; }
     const TerrainTile& material(int x, int y) const {
         int source = cells_[index(x, y)].source;
@@ -108,23 +124,40 @@ public:
     float rim_distance(int x, int y, float px, float pz, float height) const {
         float nearest = 1;
         for (int j = std::max(0, y - 1); j <= std::min(in_.height - 1, y + 1); ++j)
-            for (int i = std::max(0, x - 1); i <= std::min(in_.width - 1, x + 1); ++i) {
-                if (!rim(i, j)) continue;
-                float u = std::clamp(px - i, 0.f, 1.f), v = std::clamp(pz - j, 0.f, 1.f);
-                float du = px - i - u, dv = pz - j - v, dh = height - in_.at(i, j).height;
-                float distance = edge_distance(i, j, u, v);
-                nearest = std::min(nearest, std::sqrt(du * du + dv * dv + distance * distance + dh * dh));
-            }
+            for (int i = std::max(0, x - 1); i <= std::min(in_.width - 1, x + 1); ++i)
+                if (rim(i, j))
+                    nearest =
+                        std::min(nearest, std::hypot(edge_distance(i, j, px - i, pz - j), height - rim_level(i, j)));
         return nearest;
     }
 
 private:
+    /// How far along a lip its rock takes to start, beside ground that carries on past the wall: as far as
+    /// the wall's own rock does.
+    static constexpr float Start = 0.4f;
+    /// Whether the ground is level across the corner between tile (x, y) and the one north of it.
+    bool ground_beside(int x, int y, float level) const {
+        const auto &a = in_.at(x, y), &b = in_.at(x, y - 1);
+        return a.surface == Surface::Floor && b.surface == Surface::Floor && a.height == level && b.height == level;
+    }
+    float rim_level(int x, int y) const {
+        const auto& far = far_.at(x, y);
+        return far.side ? far.level : in_.at(x, y).height;
+    }
+    /// How far the nearest edge of tile (x, y) is from a point in or around it, in the tile's coordinates.
     float edge_distance(int x, int y, float u, float v) const {
-        unsigned edges = cells_[index(x, y)].edges;
-        float distances[] = {v, 1 - u, 1 - v, u};
+        const auto& cell = cells_[index(x, y)];
+        auto off = [](float t, float from, float to) { return std::max({from - t, t - to, 0.f}); };
+        const float beside_u = off(u, 0, 1), beside_v = off(v, 0, 1);
         float d = 1;
-        for (int e = 0; e < 4; ++e)
-            if (edges & (1u << e)) d = std::min(d, distances[e]);
+        if (const auto& far = far_.at(x, y); far.side) {
+            const float inside = 1 - far.out(std::clamp(u, 0.f, 1.f), std::clamp(v, 0.f, 1.f));
+            d = std::hypot(beside_u, beside_v, std::max(0.f, inside));
+        }
+        if (cell.edges & 1) d = std::min(d, std::hypot(off(u, cell.west, cell.east), v));
+        if (cell.edges & 2) d = std::min(d, std::hypot(1 - u, beside_v));
+        if (cell.edges & 4) d = std::min(d, std::hypot(beside_u, 1 - v));
+        if (cell.edges & 8) d = std::min(d, std::hypot(u, beside_v));
         return d;
     }
 };
