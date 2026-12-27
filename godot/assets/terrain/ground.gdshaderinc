@@ -176,9 +176,12 @@ float herringbone(vec2 point, float pixel) {
 	if (!across) local = local.yx;
 	local.x += across ? band : 3.0 - band;
 	vec2 edge = min(local, vec2(2.0, 1.0) - local);
-	float aa = max(pixel * 1.4, 0.001);
-	float joint = 1.0 - smoothstep(0.048 - aa, 0.048 + aa, min(edge.x, edge.y));
-	return -0.075 * joint * (1.0 - smoothstep(0.08, 0.2, pixel));
+	// Worn mortar varies along the joint while the faces stay even.
+	float wear = vnoise(vec3(point * 9.0, 4.0));
+	float width = mix(0.034, 0.083, wear);
+	float feather = sqrt(0.085 * 0.085 + 2.0 * pixel * pixel);
+	float joint = 1.0 - smoothstep(width - feather, width + feather, min(edge.x, edge.y));
+	return -0.055 * joint * (1.0 - smoothstep(0.08, 0.2, pixel));
 }
 
 // Flat grains about two pixels wide at map zoom. Scatter them in world space
@@ -230,8 +233,14 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	if (patterns.y > 0.0) base += vec3(patterns.y * cobbles(p.xz, pixel));
 	if (patterns.z > 0.0) base += vec3(patterns.z * quay(p.xz, pixel));
 	if (patterns.x + patterns.w > 0.0) {
-		float dirt = grit(p.xz, pixel, mix(0.045, 0.24, patterns.w));
+		float dirt = grit(p.xz, pixel, mix(0.065, 0.42, patterns.w));
 		base -= vec3(0.042 * dirt * (patterns.x + patterns.w));
+	}
+	if (patterns.w > 0.0) {
+		// Patches of fine grains collect between the larger flecks.
+		float grit_density = vnoise(vec3(p.xz * 2.6, 8.0));
+		float grains = grit(p.xz * 1.55 + 3.7, pixel * 1.55, grit_density * 0.84);
+		base += vec3(patterns.w * (0.024 * (0.5 - grit_density) - 0.038 * grains));
 	}
 	vec2 uv = meadow_uv(p.xz);
 	vec2 dx = vec2(0.045, 0.0);
