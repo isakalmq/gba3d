@@ -136,8 +136,8 @@ class GroundTable:
 def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = None) -> list[str | None]:
     """Each quarter's class as the table says, before resolve(): a grid twice the map's size
     each way, row-major. None where the ground isn't known: a blocked tile the table's
-    "blocked" doesn't list, a cliff (a tile with a cliff role in `roles`, the height
-    solver's), something covering the ground, or a metatile the table doesn't list (its
+    "blocked" doesn't list, a cliff's face or corner (by the tile's role in `roles`, the height
+    solver's; a lip has the ground on top of the cliff), something covering the ground, or a metatile the table doesn't list (its
     behaviour's class then, if it has one)."""
     import rom as R
 
@@ -147,10 +147,11 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
     for y in range(h):
         for x in range(w):
             i = y * w + x
-            if roles and RO.is_cliff(roles[i]):
+            lip = bool(roles) and RO.surface_class(roles[i]) == RO.LIP
+            if roles and RO.is_cliff(roles[i]) and not lip:
                 continue
             mid = m.metatile(x, y)
-            if maps.classify(m, x, y) == R.BLOCKED:
+            if maps.classify(m, x, y) == R.BLOCKED and not lip:
                 qs = table.blocked.get(m.name, {}).get(mid, [None] * QUARTERS)
             else:
                 qs = table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid, m.name)

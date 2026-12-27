@@ -1,9 +1,9 @@
-"""The plants a secret base can be made in: the big pointed tree and the wide shrub.
+"""What a secret base can be made in: the big pointed tree, the wide shrub and the recess in a cliff.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/secret_base.py \\
         [-- OUTDIR] [--variant NAME] [--blend FILE]
 
-writes both to godot/assets/overworld, or only --variant's:
+writes all three to godot/assets/overworld, or only --variant's:
 
   secret_tree   two tiles by two (General 0x01e 0x01f over 0x026 0x027), on seven routes: five storeys
                 of pointed sprays, each a star seen from above, wide and dark at the foot and pale
@@ -11,13 +11,17 @@ writes both to godot/assets/overworld, or only --variant's:
   secret_shrub  three or four tiles wide and one deep (Fortree 0x270 0x271 0x272, with its crown on
                 the row behind), on Routes 119 and 120: a long mound of the same leaves, a mesh per
                 width, `three` and `four`
+  secret_cave   half a tile wide (General 0x1a0, 0x1a8 and 0x1b0, and Fallarbor 0x208 in ash rock), in
+                the cliffs of twelve routes: a square cut in the rock face with a smaller, dark
+                hole in it. A mesh per kind of rock, `rock` and `ash`
 
-The game draws both in the colours of the small evergreens they stand among, so they are built of the
+The game draws the plants in the colours of the small evergreens they stand among, so they are built of the
 same sprays (evergreen.py). The pale patches on the shrub's top are light on the lumps there, one to
 each tile between the ends.
 
 Units are tiles, the front faces -Y. The tree's origin is its trunk's foot, the shrub's the middle of
-its westernmost tile.
+its westernmost tile. The recess lies on the slope that a cliff's face is in 3D, and its origin is the
+slope's foot in the middle of the tile.
 """
 
 import math
@@ -47,6 +51,11 @@ SHRUB = (
 )
 SPRIGS = 22  # the pale leaves along its ridge
 DEEP = 0.54  # half its depth, at the most
+
+# the recess: how far each ring of it is from the middle, and how far it stands out of the cliff's slope
+RECESS = ((0.34, -0.20), (0.25, 0.14), (0.165, 0.14), (0.15, 0.05))
+FACE = math.radians(60)  # how steep that slope is halfway up
+STONE = {"rock": ("#86646c", "#413141"), "ash": ("#77785a", "#2c2f3c")}  # the rock, and the dark in the hole
 
 
 def tree():
@@ -108,7 +117,31 @@ def shrubs():
     return [shrub(3, mat), shrub(4, mat)]
 
 
-MODELS = {"secret_tree": tree, "secret_shrub": shrubs}
+def recess(name):
+    """Square rings from the rock around it in to the hole, on a plane as steep as the cliff."""
+    along, out = Vector((0, math.cos(FACE), math.sin(FACE))), Vector((0, -math.sin(FACE), math.cos(FACE)))
+    verts = [
+        Vector((u * half, 0, 0.5)) + along * (v * half) + out * proud
+        for half, proud in RECESS
+        for u, v in ((-1, -1), (1, -1), (1, 1), (-1, 1))
+    ]
+    last = 4 * (len(RECESS) - 1)
+    faces = [(k + i, k + (i + 1) % 4, k + 4 + (i + 1) % 4, k + 4 + i) for k in range(0, last, 4) for i in range(4)]
+    stone, dark = STONE[name]
+    model = kit.from_pydata(
+        name, verts, [*faces, tuple(range(last, last + 4))], kit.material(f"{name}_stone", stone, rough=1)
+    )
+    kit.set_material(model, kit.material(f"{name}_dark", dark, rough=1), [len(faces)])
+    kit.add_bevel(model, 0.018, segments=2, angle=30)
+    return model
+
+
+def recesses():
+    kit.reset()
+    return [recess(name) for name in STONE]
+
+
+MODELS = {"secret_tree": tree, "secret_shrub": shrubs, "secret_cave": recesses}
 
 if __name__ == "__main__":
     out, blend = kit.cli(kit.OVERWORLD_OUT)

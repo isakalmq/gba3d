@@ -89,6 +89,29 @@ TEST_CASE("water with a ledge is marked by its metatile") {
     CHECK(p.water_banks[at + 1] == 0);
 }
 
+TEST_CASE("the water under a rock's foot is the pond's in a pond and the sea's in the sea") {
+    // Route 105's rock in the sea; the same rock with a pond around it
+    const auto* map = bpee().heights.map("ROUTE105");
+    REQUIRE(map);
+    int rx = -1, ry = -1;
+    for (int y = 1; y < map->height - 1 && rx < 0; ++y)
+        for (int x = 1; x < map->width - 1 && rx < 0; ++x)
+            if (bpee().heights.rock_at("ROUTE105", x, y) & emerald::RockInSea) rx = x, ry = y;
+    REQUIRE(rx >= 0);
+    for (bool pond : {false, true}) {
+        CAPTURE(pond);
+        auto g = grid_of(map->width, map->height, bpee().data.behavior(pond ? "MB_POND_WATER" : "MB_OCEAN_WATER"));
+        const auto i = static_cast<size_t>(ry + g.offset) * g.width + rx + g.offset;
+        g.behaviors[i] = static_cast<uint8_t>(bpee().data.behavior("MB_NORMAL"));
+        g.blocks[i] |= 1 << gen3::GridCollisionShift;
+        WorldPlan p = gba3d::plan_world(g, bpee(), "ROUTE105");
+        REQUIRE(p.water_styles.size() > 4 * i);
+        CHECK(p.water_styles[4 * i + 2] == 255);
+        CHECK(p.water_styles[4 * i] == (pond ? 255 : 0));
+        CHECK(p.water_styles[4 * i + 1] == (pond ? 0 : 255));
+    }
+}
+
 TEST_CASE("the sea doesn't mirror the world, as in the game") {
     auto g = grid_of(4, 3, bpee().data.behavior("MB_OCEAN_WATER"));
     WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");

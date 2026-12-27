@@ -118,8 +118,12 @@ void fragment() {
 	// Break up the bright rim where waves meet steep stone.
 	float steep = smoothstep(0.15, 0.8, bank_distances.g - d);
 	breaking *= mix(1.0, 0.34 + 0.5 * irregular, steep);
-	// The sea in a cut bank, where it isn't a wall's foot.
-	float bank = smoothstep(0.3, 0.7, texture(water_banks, uv_style).r / max(style.b, 0.001)) * (1.0 - steep);
+	// Where the nearest shore is a wall's foot.
+	float wall = smoothstep(0.03, 0.2, bank_distances.g - d);
+	// A cut bank keeps to level land: it runs straight on to a wall's foot and doesn't turn along it.
+	float bank_edge = max(d, bank_distances.g) - rim;
+	// The sea in a cut bank.
+	float bank = smoothstep(0.3, 0.7, texture(water_banks, uv_style).r / max(style.b, 0.001));
 	float light = max(0.235 * ripple, breaking * (1.0 - max(pond, bank)));
 	vec3 surface = mix(water, vec3(0.68, 0.86, 0.83), light * top);
 	surface *= 1.0 - 0.16 * cover * (1.0 - smoothstep(0.0, 0.095, edge));
@@ -134,14 +138,14 @@ void fragment() {
 		vec3 tinted = mix(image.rgb, image.rgb * vec3(0.55, 0.8, 1.05) + water * 0.25, 0.35);
 		surface = mix(surface, tinted, image.a * mirrored * 0.75);
 	}
-	// The cut bank follows the pond even where a sand path meets it.
-	if (pond * top > 0.0 && edge < 0.49) {
-		surface = cut_bank(surface, pos, edge, aa, pond * top);
+	// The cut bank follows the pond even where a sand path meets it, up to a wall's foot.
+	if (pond * top > 0.0 && bank_edge < 0.49) {
+		surface = cut_bank(surface, pos, bank_edge, aa, pond * top);
 	}
-	if (bank * top > 0.0 && edge < 0.49) {
-		surface = cut_bank(surface, pos, edge, aa, bank * top);
+	if (bank * top > 0.0 && bank_edge < 0.49) {
+		surface = cut_bank(surface, pos, bank_edge, aa, bank * top);
 	}
-	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001)) * steep * top;
+	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001)) * wall * top;
 	if (ledge > 0.0 && edge < 0.65) {
 		// None in front of a wall to the south: its lip hides the foot.
 		vec2 step_z = vec2(0.0, 0.125 * samples_per_tile / float(textureSize(shore, 0).y));

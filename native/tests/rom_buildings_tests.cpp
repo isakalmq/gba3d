@@ -619,6 +619,51 @@ TEST_SUITE("rom") {
         CHECK(rails.size() == 51); // in map.bin
     }
 
+    TEST_CASE("objects: Route 120 has no crates, and a cave mouth in its lake") {
+        for (const auto& o : objects_on("ROUTE120", true)) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            CHECK_FALSE(o.type.starts_with("unknown"));
+        }
+        CHECK(type_at("ROUTE120", {19, 23}) == "cave_entrance"); // the warp to SCORCHED_SLAB
+    }
+
+    TEST_CASE("objects: the recesses in the cliffs that secret bases are made in") {
+        // the secret_base bg events of each map.json whose base is a cave (SECRET_BASE_RED_CAVE...);
+        // the ones in ash rock are on the routes with Fallarbor's tileset
+        using At = std::set<Pos>;
+        const std::map<std::string, At> rock = {
+            {"ROUTE111", {{24, 36}, {27, 27}, {33, 34}, {34, 50}, {35, 1}, {35, 31}}},
+            {"ROUTE116", {{55, 15}, {56, 6}, {71, 4}, {79, 11}}},
+            {"ROUTE118", {{29, 5}, {47, 14}, {67, 6}}},
+            {"ROUTE119", {{16, 28}, {16, 81}, {26, 81}}},
+            {"ROUTE120", {{18, 12}, {28, 62}, {30, 62}}},
+            {"ROUTE121", {{18, 13}, {40, 11}}},
+            {"ROUTE123", {{47, 3}, {49, 3}, {57, 5}}},
+            {"ROUTE125", {{7, 25}, {24, 32}, {53, 10}, {55, 11}}},
+            {"ROUTE127", {{45, 24}, {59, 67}, {59, 72}, {61, 21}, {67, 63}}},
+        };
+        for (const auto& [map, at] : rock) {
+            CAPTURE(map);
+            CHECK(doors(objects_on(map, true), "cave.secret", 0) == at);
+        }
+        const std::map<std::string, At> either = {
+            {"ROUTE113", {{49, 8}}},
+            {"ROUTE114", {{9, 47}, {11, 62}, {19, 70}, {30, 51}, {32, 57}}},
+            {"ROUTE115", {{8, 30}, {20, 53}, {21, 18}, {23, 8}, {25, 24}, {26, 15}, {32, 6}, {32, 39}, {32, 46}}},
+        };
+        for (const auto& [map, at] : either) {
+            CAPTURE(map);
+            const auto objects = objects_on(map, true);
+            At found = doors(objects, "cave.secret", 0);
+            found.merge(doors(objects, "cave.secret.ash", 0));
+            CHECK(found == at);
+        }
+        CHECK(type_at("ROUTE113", {49, 8}) == "cave.secret"); // 0x1a0, 0x1a8 or 0x1b0
+        CHECK(type_at("ROUTE114", {9, 47}) == "cave.secret.ash"); // 0x208
+    }
+
     TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {
         using Doors = std::set<Pos>;
         CHECK(doors(objects_on("LAVARIDGE_TOWN"), "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});

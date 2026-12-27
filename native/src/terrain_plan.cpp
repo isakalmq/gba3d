@@ -145,6 +145,7 @@ private:
         // Only geometry that replaces ground pins the outline. Props occupy the terrain
         // without claiming its material.
         t.pinned = f.ledge || f.raised || t.surface == Surface::Recess;
+        t.inset = f.inset;
         // A floor can be a cliff's lip. The other roles belong to rock.
         const bool rock = t.surface == Surface::Slope || t.surface == Surface::Bank;
         if (t.sea_rock() || (!t.pinned && (rock || (t.surface == Surface::Floor && f.role == SurfaceRole::Lip))))

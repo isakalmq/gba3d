@@ -527,7 +527,7 @@ within a tile, so rock segments only need to contribute within that radius.
 A second texture holds pond, ocean and total water coverage per metatile.
 The shader divides the filtered style channels by water coverage to keep
 land from diluting a style along the shore. Pond tiles have slow, sparse
-ripples and a continuous bank of exposed brown soil. The soil darkens
+ripples and a continuous bank of exposed brown soil, up to the foot of a wall. The soil darkens
 at the waterline. The game also paints the banks' and walls' shadows on the water; ours doesn't,
 shadows are left to the light. Ocean tiles
 have travelling swells and breaking foam. Other surfable behaviours retain

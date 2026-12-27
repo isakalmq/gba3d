@@ -1117,6 +1117,52 @@ TEST_SUITE("data") {
         CHECK(highest(shelf, 2, 2) == doctest::Approx(highest(dry, 2, 2)));
     }
 
+    TEST_CASE("a cliff beside a boulder blends into the ground they both stand on") {
+        auto in = input({"....", "####", "....", "...."}, {"3333", "1111", "1111", "1111"});
+        for (int x = 0; x < 4; ++x) in.tiles[4 + x].role = SurfaceRole::Face;
+        auto coverage = [](const TerrainMesh& mesh, float x, float z) {
+            std::vector<float> rock;
+            for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+                auto [px, py, pz] = at(mesh, i);
+                if (std::fabs(px - x) < 1e-4f && std::fabs(pz - z) < 1e-4f) rock.push_back(mesh.attributes[4 * i + 2]);
+            }
+            REQUIRE_FALSE(rock.empty());
+            return *std::min_element(rock.begin(), rock.end());
+        };
+        const auto open = build_terrain(in);
+        auto& boulder = in.tiles[2 * 4 + 1];
+        boulder.surface = Surface::Boulder;
+        boulder.rock_edges = RockEdgeN | RockEdgeE | RockEdgeS | RockEdgeW;
+        const auto beside = build_terrain(in);
+        CHECK(coverage(open, 1.5f, 2) == 0);
+        CHECK(coverage(beside, 1.5f, 2) == 0);
+    }
+
+    TEST_CASE("a cliff lies smooth under what is set in it and keeps its relief round it") {
+        auto in = input({"...", "###", "..."}, {"333", "111", "111"});
+        for (int x = 0; x < 3; ++x) in.tiles[3 + x].role = SurfaceRole::Face;
+        auto smooth = styles();
+        for (auto& style : smooth) style.relief = 0;
+        const auto rough = build_terrain(in);
+        in.tiles[4].inset = true;
+        const auto set = build_terrain(in);
+        in.styles = &smooth;
+        const auto bare = build_terrain(in);
+        REQUIRE(set.vertex_count() == bare.vertex_count());
+        REQUIRE(set.vertex_count() == rough.vertex_count());
+        bool relief = false;
+        for (size_t i = 0; i < set.vertex_count(); ++i) {
+            const auto [x, y, z] = at(bare, i);
+            if (std::max(std::fabs(x - 1.5f), std::fabs(z - 1.5f)) < 0.3f)
+                CHECK(std::get<1>(at(set, i)) == doctest::Approx(y));
+            else if (x <= 1 || x >= 2) {
+                CHECK(at(set, i) == at(rough, i));
+                relief |= at(rough, i) != at(bare, i);
+            }
+        }
+        CHECK(relief);
+    }
+
     TEST_CASE("diagonal stone lips slope to the path without exposing vertical triangles") {
         auto in = input({"..##", ".###", "####", "####"}, {"0001", "0011", "0111", "1111"});
         for (auto& tile : in.tiles) tile.stone_ground = true;

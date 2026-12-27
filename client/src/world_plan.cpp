@@ -458,7 +458,9 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         f.bank_lip = tiles.bank_lip(mt, primary, secondary);
         f.waterfall = cls == TileClass::Waterfall;
         if (f.waterfall) plan.falls.insert({x, y});
-        if (object) f.object = object->ground;
+        // What is set in a cliff leaves the tile to the terrain.
+        if (object && object->ground == ObjectType::Ground::Cliff) f.inset = true;
+        else if (object) f.object = object->ground;
         f.raised = object && object->stand_height != 0;
         f.ledge = ledges.contains({x, y});
         if (auto deck = decks.find({x, y}); deck != decks.end()) f.under_bridge = deck->second.water;
@@ -543,6 +545,12 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         plan.water_styles.assign(4 * static_cast<size_t>(grid.width) * grid.height, 0);
         plan.water_ledges.assign(static_cast<size_t>(grid.width) * grid.height, 0);
         plan.water_banks.assign(plan.water_ledges.size(), 0);
+        auto in_pond = [&](int x, int y) {
+            for (int dy = -1; dy <= 1; ++dy)
+                for (int dx = -1; dx <= 1; ++dx)
+                    if (tiles.of_behavior(grid.drawn_behavior(x + dx, y + dy)) == TileClass::Pond) return true;
+            return false;
+        };
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
                 int beh = grid.drawn_behavior(x, y); // past the buffer, the border's sea
@@ -551,9 +559,12 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                     (surface == Surface::Default && !d.surfable.contains(beh)))
                     continue;
                 TileClass cls = tiles.of_behavior(beh);
+                // the water under a rock's foot is the pond's or the sea's around it
+                if (surface != Surface::Default && !d.surfable.contains(beh) && in_pond(x, y)) cls = TileClass::Pond;
                 size_t i = 4 * (static_cast<size_t>(y) * grid.width + x);
-                plan.water_styles[i] = cls == TileClass::Pond ? 255 : 0;
-                plan.water_styles[i + 1] = cls == TileClass::Ocean || surface != Surface::Default ? 255 : 0;
+                const bool pond = cls == TileClass::Pond;
+                plan.water_styles[i] = pond ? 255 : 0;
+                plan.water_styles[i + 1] = cls == TileClass::Ocean || (surface != Surface::Default && !pond) ? 255 : 0;
                 plan.water_styles[i + 2] = 255;
                 if (tiles.water_ledge(grid.drawn_metatile(x, y), primary, secondary)) plan.water_ledges[i / 4] = 255;
                 if (surfaces[i / 4].banked && cls != TileClass::Pond) plan.water_banks[i / 4] = 255;

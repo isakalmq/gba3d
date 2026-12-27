@@ -526,8 +526,9 @@ private:
         for (int j = y - 1; j <= y + 1; ++j)
             for (int i = x - 1; i <= x + 1; ++i) {
                 const auto& floor = in_.at(i, j);
-                if (floor.is_water() || floor.surface == Surface::None || floor.pinned || surfaces_.wall(i, j))
-                    continue;
+                // The ground runs on around a boulder's foot.
+                const bool rock = surfaces_.wall(i, j) && floor.surface != Surface::Boulder;
+                if (floor.is_water() || floor.surface == Surface::None || floor.pinned || rock) continue;
                 V3 q{std::clamp(p.x, i + 0.f, i + 1.f), floor.height, std::clamp(p.z, j + 0.f, j + 1.f)};
                 V3 d = p - q;
                 const bool top = far.side && floor.height == far.level;
@@ -617,6 +618,8 @@ private:
         // the lip looks like a corner cut off the wall.
         const float settled = v * lerp(corners_.at(x, y + 1).wall_ends, corners_.at(x + 1, y + 1).wall_ends, u);
         a *= std::pow(1 - settled, 3.f);
+        // Smooth under what is set in the face, and as rough as ever at the tile's edges.
+        if (t.inset) a *= smoothstep(0.3f, 0.5f, std::max(std::abs(u - 0.5f), std::abs(v - 0.5f)));
         // Settle toward the waterline. blends() only joins tiles that stand in the
         // same water, so both sides of a joined edge fade by the same amount.
         if (auto water = t.standing_water()) a *= smoothstep(0.f, 0.4f, h - *water);

@@ -102,6 +102,33 @@ class GroundTableTests(unittest.TestCase):
         self.assertEqual(GR.family("grass"), "grass")
 
 
+class TileQuartersTests(unittest.TestCase):
+    def test_a_lip_keeps_its_ground_and_a_face_has_none(self):
+        import fake_rom
+        import rom as R
+
+        maps = R.RomMaps(fake_rom.build())
+        m = maps.read(0, 0)
+        i = next(
+            y * m.width + x
+            for y in range(m.height)
+            for x in range(m.width)
+            if maps.classify(m, x, y) == R.BLOCKED and m.metatile(x, y) < R.METATILES_IN_PRIMARY
+        )
+        x, y = i % m.width, i // m.width
+        t = table(
+            {
+                "classes": CLASSES,
+                "tilesets": {maps.data.tileset_name(m.primary): {f"{m.metatile(x, y):#05x}": "grass"}},
+            }
+        )
+        for role, ground in ((None, None), ("face_s", None), ("corner_out_se", None), ("lip_n", "grass")):
+            roles = [None] * (m.width * m.height)
+            roles[i] = role
+            with self.subTest(role=role):
+                self.assertEqual(GR.tile_quarters(t, maps, m, roles)[2 * y * 2 * m.width + 2 * x], ground)
+
+
 class ResolveTests(unittest.TestCase):
     def test_only_connected_ground_at_the_same_level_can_fill(self):
         cells, w, h = grid(["w???g"])

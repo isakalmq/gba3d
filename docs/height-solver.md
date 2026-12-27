@@ -324,7 +324,8 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
   unlike every example stays unknown (`null`). Edit the guesses by hand; seeding keeps
   what's there.
 - `covered` means something stands on the ground. Covered quarters, blocked tiles (trees,
-  buildings, fences, rock), cliffs (tiles with a cliff role) and unknown quarters take
+  buildings, fences, rock), cliffs (tiles with a face's or a corner's role; a lip keeps the
+  class of its metatile, the ground on top) and unknown quarters take
   the ground around them (`grounds.resolve`): in rings outward from the known quarters,
   each the commonest class among its neighbours at the same solved elevation.
   The same restriction applies when the view fills its border and carries land onto
@@ -525,7 +526,7 @@ of adjoining segments.
 Dry faces and wet banks share one rock material. Ground blends into the face
 between 0.04 and 0.38 tile from the nearest adjoining floor, with vertical
 separation counting twice. An intermediate row of wall has no floor to sample,
-even where a facet points upward. Stone floors carry their grain across the
+even where a facet points upward. The ground a boulder stands on is a floor too. Stone floors carry their grain across the
 join. The shader receives rock coverage in UV2.x and a wall marker of −2 in
 UV.y. Normals control light and facets. Layered cliffs follow the same outline,
 floor blend and colours; only their ribs and bands differ, and their UV.y holds

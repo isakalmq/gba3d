@@ -411,6 +411,21 @@ TEST_SUITE("data") {
         for (int y : {83, 86, 87, 88, 89}) CHECK(shipped().surface_at("ROUTE119", 24, y) == SurfaceRole::Face);
     }
 
+    TEST_CASE("Route 120's cliffs turn at their corners, and its lawns stay green up to their edges") {
+        const Heights& h = shipped();
+        // data/layouts/Route120/map.bin: the small rock with 0x230, 0x232 over 0x240, 0x242
+        for (auto [x, y] : {std::pair{3, 50}, {4, 50}, {3, 51}, {4, 51}})
+            CHECK(h.surface_at("ROUTE120", x, y) == SurfaceRole::Corner);
+        for (int y : {79, 80, 81}) CHECK(h.surface_at("ROUTE120", 29, y) == SurfaceRole::Face);  // 0x238
+        CHECK(h.surface_at("ROUTE120", 24, 22) == SurfaceRole::Lip);                             // 0x20e
+        const MapHeights* route = h.map("ROUTE120");
+        REQUIRE(route);
+        // the lawn whose far edge has a lip (0x0d3), and the bare rock on top of the small rock (0x231)
+        for (auto [x, y, ground] : {std::tuple{32, 78, "grass"}, {7, 52, "rock"}})
+            for (int q = 0; q < 4; q++)
+                CHECK(h.ground_classes[route->ground_class(2 * x + q % 2, 2 * y + q / 2)].name == ground);
+    }
+
     TEST_CASE("Lavaridge's hot spring is level with the town, a cliff below the duckboards") {
         const Heights& h = shipped();
         // the water (0x2a3), the lawn behind the Pokemon Center (0x24a), the hot sand (0x2a8), the paths

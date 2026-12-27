@@ -119,8 +119,8 @@ low_flowers.py  Ever Grande's low flowers, two plants to a tile (all, or --varia
 waterfall.py  the waterfalls of the General tileset, a tile at a time -> godot/assets/overworld/waterfall.glb
 weather_institute.py  Route 119's Weather Institute: a hall between two round towers of glass with domes on top
                                                              -> godot/assets/overworld/weather_institute.glb
-secret_base.py  the big pointed tree and the long shrub that Secret Power opens into a secret base
-                                                             -> godot/assets/overworld/secret_tree.glb, secret_shrub.glb
+secret_base.py  the big pointed tree, the long shrub and the square recess in a cliff that Secret Power opens into a
+              secret base (all, or --variant NAME)           -> godot/assets/overworld/secret_tree.glb, secret_shrub.glb, secret_cave.glb
 acro_rail.py  the white rail for the Acro Bike, a tile of it each way -> godot/assets/overworld/acro_rail.glb
 sootopolis_building.py  Sootopolis's houses and tower houses, each with a door, a pointed window or a diamond
               window (all, or --variant NAME)                -> godot/assets/overworld/sootopolis_house.glb, sootopolis_tower.glb, each also _shutters and _diamond
@@ -325,6 +325,7 @@ buildings. Room files can stage an outdoor preview.
 | `weather_institute` | its 9x6 block (0x2e1-0x2d5), the door (0x2ca) in the middle of the bottom row. The bottom right tile (0x2d5) can be walked on, so it is optional in the match | the middle of the width, one and a half tiles north of the block's south edge |
 | `secret_tree` | the 2x2 block of the General tileset's 0x01e, 0x01f over 0x026, 0x027 (0x036, 0x037 with a base in it), on seven routes | the middle of the width, over the trunk |
 | `secret_shrub` | `three` or `four` tiles in a row (0x270-0x272; 0x278 with a base in it), on Routes 119 and 120 | the centre of its first tile |
+| `secret_cave` | `rock` or `ash` on the cliff's tile (0x1a0, 0x1a8, 0x1b0; Fallarbor's 0x208), on twelve routes. With a base in it the tile is a `cave_entrance` | the tile's centre, tilted as steep as the cliff |
 | `acro_rail` | `east` or `north` per tile of rail over the water, by which way the metatile's rail runs | the tile's centre |
 | `sootopolis_house`, `sootopolis_tower`, each also `_shutters`, `_diamond` | their 3x3 blocks (0x204-0x23f), the door (0x21e, 0x21c) in the middle of the bottom row. The roof's back row is drawn on the cliff behind and isn't part of the block, so the cliff carries on there | the middle of the block |
 | `sootopolis_wall` | a mesh per tile of wall: `end_w`, `middle`, `end_e` along the south of it, `west`, `east`, `end_s` down a side, corners (`nw_west` turns at the north-west along the tile's west side), and `steps_west`, `steps_east` beside a flight, on the ground at its head | the tile's centre |
@@ -440,6 +441,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | weather_institute | 13,860 | 4 | a palette of plain colours |
 | secret_tree | 2,112 | 1 | a palette of plain colours |
 | secret_shrub | 6,620 across two meshes | 1 | a palette of plain colours |
+| secret_cave | 356 across two meshes | 2 | plain colours |
 | acro_rail | 224 across two meshes | 1 | a palette of plain colours |
 | sootopolis_house, _shutters, _diamond | 986–1,744 | 2–4 | a palette of plain colours |
 | sootopolis_tower, _shutters, _diamond | 694–1,360 | 2–4 | a palette of plain colours |

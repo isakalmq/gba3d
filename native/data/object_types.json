@@ -24,6 +24,14 @@
   "shrub.secret": {
    "label": "Shrub a secret base can be made in", "fragments": "hide", "model": {"props": ["overworld/secret_shrub"]}
   },
+  "cave.secret": {
+   "label": "Recess in a cliff that a secret base can be made in", "ground": "cliff", "flat": true,
+   "model": {"props": ["overworld/secret_cave#rock"], "at": [0.5, 0.5]}
+  },
+  "cave.secret.ash": {
+   "label": "Recess in ash rock that a secret base can be made in", "ground": "cliff", "flat": true,
+   "model": {"props": ["overworld/secret_cave#ash"], "at": [0.5, 0.5]}
+  },
   "tree.fallarbor": {
    "label": "Fallarbor's clipped tree", "ground": "free", "fragments": "hide",
    "model": {"props": ["overworld/fallarbor_tree"], "at": [1.0, 1.65], "ground": [0, 1], "scale_jitter": 0.06}
