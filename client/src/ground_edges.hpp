@@ -34,7 +34,7 @@ struct GroundEdges {
 std::vector<emerald::GroundEdge> ground_edge_looks(const std::vector<emerald::GroundLook>& looks);
 
 /// What the shader draws the lines with: RGBA, four rows of `width` texels. A texel per class
-/// in the first two (its colour, as `colour` gives it, and its look: meadow, sand) and per
+/// in the first two (colour with pattern index, then meadow, sand, litter and stones) and per
 /// line in the others (its rim, its band: factors, each to be divided by its alpha).
 std::vector<uint8_t> ground_palette(const std::vector<emerald::GroundLook>& looks,
                                     const std::function<emerald::Colour(int)>& colour, int& width);

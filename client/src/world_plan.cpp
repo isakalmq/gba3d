@@ -605,43 +605,60 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             tin.ground.resize(ground.ground.size());
             for (int cls : ground.ground)
                 tin.crisp.push_back(cls >= 0 && game.ground_looks[static_cast<size_t>(cls)].crisp);
-            // the ground's colour and look per quarter, into rgb and coverage
+            // the ground's colour and look per quarter, into rgba and coverage
             auto look_colour = [&](int cls) {
                 const auto& own = game.ground_looks[static_cast<size_t>(cls)].colour;
                 return own ? *own : heights.ground_classes[static_cast<size_t>(cls)].colour;
             };
-            auto textures = [&](const std::vector<int>& cells, bool keep, std::vector<uint8_t>& rgb,
+            const auto& classes = heights.ground_classes;
+            auto lawn =
+                std::find_if(classes.begin(), classes.end(), [](const GroundClass& c) { return c.name == "grass"; });
+            auto setts = std::find_if(game.ground_looks.begin(), game.ground_looks.end(), [](const GroundLook& look) {
+                return look.pattern == GroundLook::Pattern::DiamondSetts;
+            });
+            const int sett_class = setts == game.ground_looks.end() || lawn == classes.end()
+                                       ? -1
+                                       : static_cast<int>(setts - game.ground_looks.begin());
+            Colour lawn_colour{};
+            if (sett_class >= 0) {
+                lawn_colour = look_colour(static_cast<int>(lawn - classes.begin()));
+                auto stone = look_colour(sett_class);
+                plan.sett_tint = {stone.r - lawn_colour.r, stone.g - lawn_colour.g, stone.b - lawn_colour.b};
+            }
+            auto base_colour = [&](int cls) { return cls == sett_class ? lawn_colour : look_colour(cls); };
+            auto textures = [&](const std::vector<int>& cells, bool keep, std::vector<uint8_t>& rgba,
                                 std::vector<uint8_t>& coverage) {
-                rgb.resize(cells.size() * 3);
+                rgba.resize(cells.size() * 4);
                 coverage.resize(cells.size() * 4);
                 for (int qy = 0; qy < qh; qy++)
                     for (int qx = 0; qx < qw; qx++) {
                         size_t i = static_cast<size_t>(qy) * qw + qx;
                         int cls = cells[i];
                         const GroundLook look = cls >= 0 ? game.ground_looks[static_cast<size_t>(cls)] : GroundLook{};
-                        Colour c = cls >= 0 ? look_colour(cls)
+                        Colour c = cls >= 0 ? base_colour(cls)
                                             : tin.tiles[static_cast<size_t>(qy / 2) * tin.width + qx / 2].top;
                         if (keep) tin.ground[i] = c;
-                        rgb[3 * i] = byte(c.r);
-                        rgb[3 * i + 1] = byte(c.g);
-                        rgb[3 * i + 2] = byte(c.b);
+                        rgba[4 * i] = byte(c.r);
+                        rgba[4 * i + 1] = byte(c.g);
+                        rgba[4 * i + 2] = byte(c.b);
+                        rgba[4 * i + 3] = static_cast<uint8_t>(look.pattern);
                         coverage[4 * i] = byte(look.lawn);
                         coverage[4 * i + 1] = byte(look.sand);
                         coverage[4 * i + 2] = byte(look.litter);
                         coverage[4 * i + 3] = byte(look.stones);
                     }
             };
-            textures(ground.ground, true, plan.ground_rgb, plan.ground_coverage);
+            textures(ground.ground, true, plan.ground_rgba, plan.ground_coverage);
             plan.ground_cells = ground.ground;
-            plan.ground_palette = ground_palette(game.ground_looks, look_colour, plan.palette_width);
+            plan.ground_palette = ground_palette(game.ground_looks, base_colour, plan.palette_width);
             // The water draws a gentle coast's land where it reaches into the water tiles
             // (Shoreline): its ground is the land's, carried out over the water.
             if (plan.water) {
                 if (auto land = shore_ground(facts, ground); !land.empty()) {
-                    textures(land, false, plan.shore_rgb, plan.shore_coverage);
+                    textures(land, false, plan.shore_rgba, plan.shore_coverage);
                     plan.shore_cells = std::move(land);
                 } else {
-                    plan.shore_rgb = plan.ground_rgb;
+                    plan.shore_rgba = plan.ground_rgba;
                     plan.shore_coverage = plan.ground_coverage;
                     plan.shore_cells = plan.ground_cells;
                 }

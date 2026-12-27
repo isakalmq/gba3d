@@ -36,6 +36,17 @@ float stone_grain(vec3 p) {
 	return 1.0 + 0.039 * (bed - 0.5) - 0.032 * shade + 0.036 * fleck + 0.026 * (chip - 0.5);
 }
 
+// Shallow, broken fissures and fine mineral flecks on exposed limestone.
+float limestone_grain(vec3 p) {
+	vec3 q = vec3(p.x + 0.48 * p.z, p.y, p.z - 0.48 * p.x);
+	float bed = vnoise(q * vec3(1.7, 2.3, 3.2));
+	float fracture = vnoise(q * vec3(2.6, 4.0, 7.5));
+	float chip = vnoise(p * 14.0);
+	float seam = 1.0 - smoothstep(0.10, 0.175, abs(fracture + 0.3 * bed - 0.53));
+	float fleck = smoothstep(0.62, 0.82, chip);
+	return 1.0 + 0.038 * (bed - 0.5) - 0.044 * seam + 0.024 * fleck;
+}
+
 float rock_planes(vec3 p, vec3 normal) {
 	// Broad planes of sunlit stone.
 	float facing = dot(normalize(normal), normalize(vec3(-0.6, 0.8, -0.35)));
@@ -92,7 +103,16 @@ void fragment() {
 			// Catch a narrow highlight along the sun-facing bevels.
 			float facing = dot(normalize(world_normal), normalize(vec3(0.38, 0.81, 0.44)));
 			float glint = smoothstep(0.89, 0.98, facing);
-			stone = base * vec3(0.96, 0.967, 1.095) * stone_grain(p);
+			float grain = stone_grain(p);
+			if (attrs.z > 0.0 && steep < 0.18) {
+				ivec2 size = textureSize(ground_colours, 0);
+				ivec2 cell = clamp(ivec2(ground_uv(world_pos) * vec2(size)), ivec2(0), size - 1);
+				float pattern = texelFetch(ground_colours, cell, 0).a;
+				// GroundLook::Pattern::Limestone. Ease into the existing cliff grain.
+				if (int(pattern * 255.0 + 0.5) == 6)
+					grain = mix(grain, limestone_grain(p), attrs.z * (1.0 - rock));
+			}
+			stone = base * vec3(0.96, 0.967, 1.095) * grain;
 			stone += vec3(0.048, 0.045, 0.031) * glint;
 			if (rock > 0.0) {
 				float planes = rock_planes(p, world_normal) - 0.058 * attrs.w;
