@@ -6,6 +6,7 @@ shader_type spatial;
 
 #define WATER_DRY 0.0
 #include "res://assets/lighting/sun.gdshaderinc"
+#include "res://assets/terrain/clouds.gdshaderinc"
 
 const vec3 EDGE = vec3(0.28, 0.51, 0.68), MIDDLE = vec3(0.25, 0.48, 0.66), PALE = vec3(0.52, 0.70, 0.80);
 
@@ -27,6 +28,7 @@ void fragment() {
 	float r = fract(sin(dot(cell, vec2(12.9898, 78.233))) * 43758.5453);
 	float dash = (1.0 - smoothstep(0.05, 0.12, abs(q.y))) * (1.0 - smoothstep(0.12, 0.3, abs(q.x)));
 	water = mix(water, PALE, 0.55 * dash * step(0.62, r) * smoothstep(0.14, 0.3, UV.x));
-	ALBEDO = water;
+	vec4 sky = mirrored_clouds(world.xz + vec2(0.012 * sin(world.z * 5.0 + TIME * 1.1), 0.0));
+	ALBEDO = mix(water, sky.rgb, sky.a);
 	ROUGHNESS = 1.0;
 }

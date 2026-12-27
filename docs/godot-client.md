@@ -606,6 +606,14 @@ when the camera sees layer 20 (`ReflectionPass`, on no node) but not the view's 
 the shadow passes see every layer). Someone on the water (the player surfing) isn't lifted,
 so their reflection stays under them; the lift eases as they jump on or off.
 
+In the weather where the game mirrors clouds in such water (Route 120's south, Faraway Island), they
+drift over it here too: `WorldReflection::set_clouds` hands `Snapshot::clouds` to the water's shaders
+as global shader parameters (`project.godot`), and `mirrored_clouds` (`clouds.gdshaderinc`) draws
+them after the game's picture, as rounded puffs. `water.gdshader` shows them on the reflecting tiles,
+under the bank and behind the people mirrored, and `puddle.gdshader` in the puddles. They lie
+on the map where the game has them, at the same moment, so a pond shows the same cloud in both
+pictures.
+
 ### Floating logs
 
 Pacifidlog's logs give under the player. The game only swaps their metatiles (afloat, awash, sunk),

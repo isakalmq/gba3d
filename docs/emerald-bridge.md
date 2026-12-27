@@ -133,6 +133,8 @@ elevation it came from, which tells who is on a bridge from who is under it), th
 - `marks`: footprints and tire tracks on sand and ripples on calm water, which anyone moving
   leaves (the player, on foot, on a bike or surfing, and NPCs): each with where it lies, which
   way it goes, and how old it is against how long it lasts;
+- `clouds`: the clouds mirrored in still water in some weather: where each is on the map, how
+  far apart its copies lie (`repeat_x`, `repeat_y`), how fast they drift and how strongly they show;
 - `doors`: every door that isn't closed, with its tile, how far open it is (0 to 1) and how
   fast that changes: the player's as they go in or come out, or one a script opens.
 

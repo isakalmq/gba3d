@@ -180,6 +180,15 @@ struct MarkData {
     int track_flicker_from = 0, track_frames = 0;
 };
 
+/// The clouds the game mirrors in still water (bpee.json's clouds): sprites made from one
+/// template, which move a step to the side every few frames.
+struct CloudData {
+    uint32_t sprite_template = 0;
+    int step_timer = 0;    // the sprite data[] that counts to the next step, 0 when one is due
+    int step_frames = 1;   // how many frames a step takes
+    int step_pixels = 0;   // how far it goes, west negative
+};
+
 /// The game's data. Where a value has several names, the by-value lookups keep the first
 /// one in the file.
 class Data {
@@ -219,6 +228,7 @@ public:
     std::vector<std::string> fly_out_steps, fly_in_steps;   // Fly's task states, by index
     std::vector<int> regional_dex;
     MarkData marks;
+    CloudData clouds;
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
     Symbols symbols;
     /// Their sizes in bytes (0 for code), for arrays whose length the bridge works out.

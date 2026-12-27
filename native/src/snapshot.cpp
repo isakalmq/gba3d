@@ -180,6 +180,13 @@ std::string snapshot_json(const Snapshot& s) {
                               {"age", m.age},
                               {"life", m.life},
                               {"fadeFrom", m.fade_from}});
+    Json clouds = Json::array();
+    for (auto& c : s.clouds.clouds) clouds.push_back({{"x", c.x}, {"y", c.y}});
+    j["clouds"] = {{"clouds", std::move(clouds)},
+                   {"repeatX", s.clouds.repeat_x},
+                   {"repeatY", s.clouds.repeat_y},
+                   {"speed", s.clouds.speed},
+                   {"opacity", s.clouds.opacity}};
     j["doors"] = Json::array();
     for (auto& door : s.doors)
         j["doors"].push_back({{"x", door.x}, {"y", door.y}, {"open", door.open}, {"speed", door.speed}});

@@ -171,6 +171,21 @@ struct GroundMark {
 /// The kind's name in JSON: "footprints", "deep_footprints", "tire_tracks", "ripple".
 const char* mark_kind_name(MarkKind k);
 
+/// The clouds the game mirrors in still water in some weather, drifting over the map. Each comes
+/// round again every `repeat_x` tiles across and `repeat_y` down, so there is one over water
+/// anywhere.
+struct CloudReflections {
+    /// The middle of a cloud in tiles (map coordinates), as GroundMark's: the copy of it nearest
+    /// the map's north west corner.
+    struct Cloud {
+        float x = 0, y = 0;
+    };
+    std::vector<Cloud> clouds;   // in the order the game made them
+    float repeat_x = 1, repeat_y = 1;
+    float speed = 0;     // tiles a frame, west negative
+    float opacity = 0;   // 0 to 1: how much of a cloud's colour covers the water's
+};
+
 /// A door the game has open, or is opening or closing: the player's as they walk through it, or
 /// one a script opens for someone.
 struct Door {
@@ -222,6 +237,7 @@ struct Snapshot {
     std::optional<Fly> fly;
     /// Footprints, tire tracks and ripples on the field.
     std::vector<GroundMark> marks;
+    CloudReflections clouds;
     /// The doors that aren't closed.
     std::vector<Door> doors;
     std::optional<FieldMoveBanner> field_move_banner;

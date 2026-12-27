@@ -2,9 +2,11 @@
 
 #include <algorithm>
 #include <array>
+#include <cmath>
 #include <cstdio>
 #include <tuple>
 
+#include "gba_video.hpp"
 #include "nlohmann/json.hpp"
 #include "text.hpp"
 
@@ -434,46 +436,78 @@ std::optional<Fly> read_fly(Memory& mem, const Data& d, const Tasks& tasks) {
     return f;
 }
 
+/// The map pixel that sprites of the field are placed on, found again from where they are now.
+/// SetSpritePosToMapCoords places them: a map position's pixel, less the camera's
+/// (gSaveBlock1Ptr->pos), gTotalCameraPixelOffset and how far gFieldCamera is into a step (a tile
+/// more while it moves). Turned round, that gives each sprite's place on the map whatever the
+/// camera did since.
+class FieldSprites {
+public:
+    FieldSprites(Memory& mem, const Data& d, uint32_t sb1) : mem_(mem), d_(d) {
+        const Constants& c = d.consts;
+        auto camera = [&](int fc, int total, int pos) {
+            // SetSpritePosToMapCoords: a sprite's x is ((mapX - pos.x) << 4) - total - fc + (16 if
+            // fc > 0, -16 if fc < 0), in s16 arithmetic
+            int adjust = fc > 0 ? 16 : fc < 0 ? -16 : 0;
+            return std::pair{static_cast<int>(static_cast<int16_t>(total + fc - adjust)), pos * 16};
+        };
+        uint32_t cam = d.symbols.gFieldCamera;
+        std::tie(dx_, px_) =
+            camera(static_cast<int32_t>(mem.u32(cam + static_cast<uint32_t>(c.FIELD_CAMERA_X))),
+                   mem.u16(d.symbols.gTotalCameraPixelOffsetX), mem.s16(sb1 + static_cast<uint32_t>(c.SAVEBLOCK1_POS)));
+        std::tie(dy_, py_) = camera(static_cast<int32_t>(mem.u32(cam + static_cast<uint32_t>(c.FIELD_CAMERA_Y))),
+                                    mem.u16(d.symbols.gTotalCameraPixelOffsetY),
+                                    mem.s16(sb1 + static_cast<uint32_t>(c.SAVEBLOCK1_POS + 2)));
+    }
+
+    /// The addresses of the sprites in use that follow the camera (coordOffsetEnabled).
+    std::vector<uint32_t> all() const {
+        const Constants& c = d_.consts;
+        std::vector<uint32_t> out;
+        for (int i = 0; i < c.MAX_SPRITES; i++) {
+            uint32_t sp = d_.symbols.gSprites + static_cast<uint32_t>(i * c.SPRITE_SIZE);
+            uint8_t flags = mem_.u8(sp + static_cast<uint32_t>(c.SPRITE_FLAGS));
+            if ((flags & 1) && (flags & 2)) out.push_back(sp);   // inUse, coordOffsetEnabled
+        }
+        return out;
+    }
+
+    /// Which template a sprite was made from.
+    uint32_t made_from(uint32_t sp) const { return mem_.u32(sp + static_cast<uint32_t>(d_.consts.SPRITE_TEMPLATE)); }
+
+    /// The map pixel of a sprite's middle, from the map's north west corner.
+    std::pair<int, int> pixel(uint32_t sp) const {
+        uint32_t pos = sp + static_cast<uint32_t>(d_.consts.SPRITE_POS);
+        return {static_cast<int16_t>(mem_.s16(pos) + mem_.s16(pos + 4) + dx_) + px_ - 16 * gen3::MapOffset,
+                static_cast<int16_t>(mem_.s16(pos + 2) + mem_.s16(pos + 6) + dy_) + py_ - 16 * gen3::MapOffset};
+    }
+
+private:
+    Memory& mem_;
+    const Data& d_;
+    int dx_ = 0, dy_ = 0, px_ = 0, py_ = 0;
+};
+
 /// Footprints, tire tracks and ripples (src/field_effect_helpers.c): sprites made from the
-/// templates in Data::marks, among all the game's sprites. They sit in the field's pixels
-/// (coordOffsetEnabled), placed by SetSpritePosToMapCoords: a map position's pixel, less the
-/// camera's (gSaveBlock1Ptr->pos), gTotalCameraPixelOffset and how far gFieldCamera is into a
-/// step (a tile more while it moves). Turned round, that gives each sprite's place on the map
-/// whatever the camera did since. Footprints and tire tracks lie at the middle of a tile
-/// (SetSpritePosToOffsetMapCoords, 8 pixels in); their animation says which way (Data::marks),
-/// and their data[1] counts their frames (FadeFootprintsTireTracks_Step0/1). A ripple plays
-/// its frames once (WaitFieldEffectSpriteAnim): how far it got is its age and its picture.
+/// templates in Data::marks, among all the game's sprites. Footprints and tire tracks lie at the
+/// middle of a tile (SetSpritePosToOffsetMapCoords, 8 pixels in); their animation says which way
+/// (Data::marks), and their data[1] counts their frames (FadeFootprintsTireTracks_Step0/1). A
+/// ripple plays its frames once (WaitFieldEffectSpriteAnim): how far it got is its age and its
+/// picture.
 std::vector<GroundMark> read_marks(Memory& mem, const Data& d, uint32_t sb1) {
     const Constants& c = d.consts;
     const MarkData& md = d.marks;
     std::vector<GroundMark> out;
     if (!in_wram(sb1)) return out;
-    auto camera = [&](int fc, int total, int pos) {
-        // SetSpritePosToMapCoords: a sprite's x is ((mapX - pos.x) << 4) - total - fc + (16 if
-        // fc > 0, -16 if fc < 0), in s16 arithmetic
-        int adjust = fc > 0 ? 16 : fc < 0 ? -16 : 0;
-        return std::pair{static_cast<int>(static_cast<int16_t>(total + fc - adjust)), pos * 16};
-    };
-    uint32_t cam = d.symbols.gFieldCamera;
-    auto [dx, px] =
-        camera(static_cast<int32_t>(mem.u32(cam + static_cast<uint32_t>(c.FIELD_CAMERA_X))),
-               mem.u16(d.symbols.gTotalCameraPixelOffsetX), mem.s16(sb1 + static_cast<uint32_t>(c.SAVEBLOCK1_POS)));
-    auto [dy, py] =
-        camera(static_cast<int32_t>(mem.u32(cam + static_cast<uint32_t>(c.FIELD_CAMERA_Y))),
-               mem.u16(d.symbols.gTotalCameraPixelOffsetY), mem.s16(sb1 + static_cast<uint32_t>(c.SAVEBLOCK1_POS + 2)));
-    for (int i = 0; i < c.MAX_SPRITES; i++) {
-        uint32_t sp = d.symbols.gSprites + static_cast<uint32_t>(i * c.SPRITE_SIZE);
-        uint8_t flags = mem.u8(sp + static_cast<uint32_t>(c.SPRITE_FLAGS));
-        if (!(flags & 1) || !(flags & 2)) continue;   // inUse, coordOffsetEnabled
-        auto kind = md.templates.find(mem.u32(sp + static_cast<uint32_t>(c.SPRITE_TEMPLATE)));
+    const FieldSprites sprites(mem, d, sb1);
+    for (uint32_t sp : sprites.all()) {
+        auto kind = md.templates.find(sprites.made_from(sp));
         if (kind == md.templates.end()) continue;
         GroundMark m;
         m.kind = kind->second;
-        uint32_t pos = sp + static_cast<uint32_t>(c.SPRITE_POS);
-        int x = static_cast<int16_t>(mem.s16(pos) + mem.s16(pos + 4) + dx) + px;
-        int y = static_cast<int16_t>(mem.s16(pos + 2) + mem.s16(pos + 6) + dy) + py;
-        m.x = static_cast<float>(x - 8) / 16.f - static_cast<float>(gen3::MapOffset);
-        m.y = static_cast<float>(y - 8) / 16.f - static_cast<float>(gen3::MapOffset);
+        auto [x, y] = sprites.pixel(sp);
+        m.x = static_cast<float>(x - 8) / 16.f;
+        m.y = static_cast<float>(y - 8) / 16.f;
         uint32_t anim = sp + static_cast<uint32_t>(c.SPRITE_ANIM);
         auto num = static_cast<size_t>(mem.u8(anim));
         if (m.kind == MarkKind::Ripple) {
@@ -501,6 +535,34 @@ std::vector<GroundMark> read_marks(Memory& mem, const Data& d, uint32_t sb1) {
         }
         out.push_back(m);
     }
+    return out;
+}
+
+/// The clouds mirrored in still water (src/field_weather_effect.c, WEATHER_SUNNY_CLOUDS): sprites
+/// made from one template, which UpdateCloudSprite moves a pixel west every other frame. They
+/// blend with the water behind them (ST_OAM_OBJ_BLEND), as much as the weather last set BLDALPHA
+/// to, which fades them in and out. Nothing ever takes one back to the east: the hardware keeps
+/// only 9 bits of a sprite's x and 8 of its y, so each comes round again every 512 by 256 pixels.
+CloudReflections read_clouds(Memory& mem, const Data& d, uint32_t sb1) {
+    constexpr int RepeatX = 512, RepeatY = 256;
+    const CloudData& cd = d.clouds;
+    CloudReflections out;
+    if (!in_wram(sb1)) return out;
+    out.repeat_x = RepeatX / 16.f;
+    out.repeat_y = RepeatY / 16.f;
+    out.speed = static_cast<float>(cd.step_pixels) / static_cast<float>(cd.step_frames) / 16.f;
+    const FieldSprites sprites(mem, d, sb1);
+    for (uint32_t sp : sprites.all()) {
+        if (sprites.made_from(sp) != cd.sprite_template) continue;
+        auto [x, y] = sprites.pixel(sp);
+        // between two steps it is on its way to the next (data[0] is 1 on the frame it steps)
+        int since = mem.s16(sp + static_cast<uint32_t>(d.consts.SPRITE_DATA + cd.step_timer * 2)) == 1 ? 0 : 1;
+        float at = static_cast<float>(x - 8) / 16.f + static_cast<float>(since) * out.speed;
+        float across = std::fmod(at, out.repeat_x), down = std::fmod(static_cast<float>(y - 8) / 16.f, out.repeat_y);
+        out.clouds.push_back({across < 0 ? across + out.repeat_x : across, down < 0 ? down + out.repeat_y : down});
+    }
+    if (!out.clouds.empty())
+        out.opacity = static_cast<float>(std::min(mem.u16(gba::Io + gba::BLDALPHA) & 31, 16)) / 16.f;
     return out;
 }
 
@@ -751,7 +813,10 @@ Snapshot EmeraldReader::read(uint32_t frame, const Snapshot* prev) const {
     f.loading_map = is_map_load(d.symbols, f.cb2);
     read_field_view(s, f, prev);
     if (f.field_shown || f.cb2 == d.symbols.BattleMainCB2) read_people(s, f);
-    if (f.field_shown) s.marks = read_marks(mem, d, f.sb1);
+    if (f.field_shown) {
+        s.marks = read_marks(mem, d, f.sb1);
+        s.clouds = read_clouds(mem, d, f.sb1);
+    }
     if (f.in_overworld) s.doors = read_doors(mem, d, f.tasks, s, prev);
     read_field_texts(s, f, prev);
     read_menus(s, f);

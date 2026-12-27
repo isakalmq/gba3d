@@ -1,5 +1,6 @@
 #include "data.hpp"
 
+#include <algorithm>
 #include <cstdio>
 #include <stdexcept>
 
@@ -75,6 +76,13 @@ Data Data::parse(std::string_view text) {
         d.marks.track_timer = m.at("track_timer").get<int>();
         d.marks.track_flicker_from = m.at("track_flicker_from").get<int>();
         d.marks.track_frames = m.at("track_frames").get<int>();
+    }
+    {
+        const Json& c = root.at("clouds");
+        d.clouds.sprite_template = d.symbol(c.at("template").get<std::string>());
+        d.clouds.step_timer = c.at("step_timer").get<int>();
+        d.clouds.step_frames = std::max(1, c.at("step_frames").get<int>());
+        d.clouds.step_pixels = c.at("step_pixels").get<int>();
     }
     for (auto& [name, v] : root.at("symbols").items()) {
         uint32_t addr = v.at("addr").get<uint32_t>();

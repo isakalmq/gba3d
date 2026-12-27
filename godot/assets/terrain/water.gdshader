@@ -2,6 +2,7 @@ shader_type spatial;
 
 #include "res://assets/terrain/ground.gdshaderinc"
 #include "res://assets/terrain/bank.gdshaderinc"
+#include "res://assets/terrain/clouds.gdshaderinc"
 varying float dry;   // how much of the pixel is land, for the light
 #define WATER_DRY dry
 #include "res://assets/lighting/sun.gdshaderinc"
@@ -113,9 +114,13 @@ void fragment() {
 	float light = max(0.235 * ripple, breaking * (1.0 - max(pond, bank)));
 	vec3 surface = mix(water, vec3(0.68, 0.86, 0.83), light * top);
 	surface *= 1.0 - 0.16 * cover * (1.0 - smoothstep(0.0, 0.095, edge));
-	// The people mirrored where the game draws reflections, on the level of the water mirrored.
-	// Under the bank and the land a coast carries over the water.
-	float mirrored = reflecting * top * clamp(style.a / max(style.b, 0.001), 0.0, 1.0)
+	// Clouds and people mirrored where the game draws reflections, under the bank and the land a
+	// coast carries over the water.
+	float mirror = top * clamp(style.a / max(style.b, 0.001), 0.0, 1.0);
+	vec4 sky = mirrored_clouds(local_pos.xz + vec2(0.02 * sin(pos.y * 5.0 + TIME * 1.1), 0.012 * wave));
+	surface = mix(surface, sky.rgb, sky.a * mirror);
+	// The people on the level of the water mirrored, in front of the clouds.
+	float mirrored = reflecting * mirror
 	               * (1.0 - smoothstep(0.02, 0.08, abs(local_pos.y - reflection_height)));
 	if (mirrored > 0.0) {
 		vec2 at = vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y);
