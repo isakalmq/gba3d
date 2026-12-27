@@ -151,6 +151,7 @@ struct WorldPlan {
     /// colour then its look (RGBA: meadow, sand, litter, stones), and per line its rim then its band.
     GroundEdges ground_edges, shore_edges;
     int palette_width = 0;
+    emerald::Colour sett_tint{};  // the stones' colour relative to the lawn underneath
     std::vector<uint8_t> ground_palette;   // RGBA, four rows of palette_width
     GroundShade shade;
     bool shaded = false;

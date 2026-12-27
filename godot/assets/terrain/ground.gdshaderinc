@@ -25,6 +25,7 @@ uniform sampler2D coverage : filter_linear, repeat_disable;
 uniform sampler2D ground_edges : hint_default_transparent, filter_nearest, repeat_disable;
 // a texel per ground class (row 0 its colour, row 1 its look) and per line (row 2 its rim, row 3 its band)
 uniform sampler2D ground_palette : filter_nearest, repeat_disable;
+uniform vec3 sett_tint;
 
 vec2 ground_uv(vec3 p) {
 	return (p.xz - ground_origin) / ground_size;
@@ -225,8 +226,8 @@ float quay(vec2 point, float pixel) {
 	return (shade - 0.040 * joint) * (1.0 - smoothstep(0.08, 0.18, pixel));
 }
 
-// Staggered diamonds of pale setts with short, grass-filled gaps between them.
-vec3 diamond_setts(vec3 base, vec2 point, float pixel) {
+// Staggered stones set into the same lawn that surrounds the paving.
+vec3 diamond_setts(vec3 base, vec2 point, float pixel, float diamonds, inout float lawn_weight) {
 	vec2 grid = point + vec2(0.5, 0.25);
 	vec2 a = abs(fract(grid) - 0.5);
 	vec2 b = abs(fract(grid + 0.5) - 0.5);
@@ -235,23 +236,26 @@ vec3 diamond_setts(vec3 base, vec2 point, float pixel) {
 	float face = 1.0 - smoothstep(0.46 - feather, 0.46 + feather, distance_to_centre);
 	float visible = 1.0 - smoothstep(0.09, 0.20, pixel);
 	float grooves = cos(point.x * 6.283185 * 8.0) * (1.0 - smoothstep(0.03, 0.085, pixel));
-	vec3 stone = base + vec3(0.034 + 0.021 * grooves, 0.022 + 0.021 * grooves, 0.024 + 0.014 * grooves);
-	vec3 moss = base + vec3(-0.15, -0.024, -0.015);
-	return mix(base, mix(moss, stone, face), visible);
+	// A shallow contact shadow beds each stone into the turf.
+	float contact_shadow = max(0.0, 1.0 - smoothstep(0.46, 0.58 + feather, distance_to_centre) - face);
+	float stone = mix(0.42, face, visible);
+	lawn_weight += diamonds * (1.0 - stone);
+	vec3 stone_detail = vec3(0.034, 0.022, 0.024) + vec3(0.021, 0.021, 0.014) * grooves;
+	return base + diamonds * (stone * (sett_tint + stone_detail) - 0.026 * visible * contact_shadow);
 }
 
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec4 weights = texture(coverage, ground_uv(p));
 	ivec2 size = textureSize(ground_colours, 0);
 	ivec2 cell = clamp(ivec2(ground_uv(p) * vec2(size)), ivec2(0), size - 1);
-	float index = texelFetch(ground_colours, cell, 0).a;
-	vec4 patterns = pattern_weights(index);
-	float diamonds = diamond_weight(index);
+	vec4 material = texelFetch(ground_colours, cell, 0);
+	vec4 patterns = pattern_weights(material.a);
+	float diamonds = diamond_weight(material.a);
 	base = ground_edge(base, p, weights, patterns, diamonds);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
 	float pixel = length(fwidth(p.xz));
-	if (diamonds > 0.0) base = mix(base, diamond_setts(base, p.xz, pixel), diamonds);
+	if (diamonds > 0.0) base = diamond_setts(base, p.xz, pixel, diamonds, weights.r);
 	if (patterns.x > 0.0) base += vec3(patterns.x * herringbone(p.xz, pixel));
 	if (patterns.y > 0.0) base += vec3(patterns.y * cobbles(p.xz, pixel));
 	if (patterns.z > 0.0) base += vec3(patterns.z * quay(p.xz, pixel));
@@ -278,7 +282,7 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec3 grass_detail = vec3(blades * 0.16);   // the lawn's colour is its class's (ground_looks.json)
 	// the painted sand's light and dark patches and its pebbles, without its orange
 	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
-	float mottle = mix(ground_mottle(p), 1.0, patterns.x + 0.75 * patterns.w + 0.8 * diamonds);
+	float mottle = mix(ground_mottle(p), 1.0, patterns.x + 0.75 * patterns.w);
 	base = base * mottle + weights.r * grass_detail + weights.g * sand_detail;
 	return fallen_leaves(small_stones(base, p.xz, weights.a), p.xz, weights.b);
 }

@@ -79,6 +79,8 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
                 if (material.is_null()) continue;
                 material->set_shader_parameter("meadow", meadow);
                 material->set_shader_parameter("ground_palette", palette);
+                const auto& tint = plan.sett_tint;
+                material->set_shader_parameter("sett_tint", Vector3(tint.r, tint.g, tint.b));
                 material->set_shader_parameter("ground_edges",
                                                material == water ? edge_texture(plan.shore_edges) : edges);
                 if (material == water) {
