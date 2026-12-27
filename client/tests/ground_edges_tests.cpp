@@ -136,3 +136,20 @@ TEST_CASE("Slateport's cobbled street meets the staggered quay at the shipyard")
     CHECK(cobbles.edges.contains(*dock));
     CHECK(game.heights.ground_class_at("SLATEPORT_CITY", 18, 62) == street);
 }
+
+TEST_CASE("Mauville's silver gravel is shared by the same outdoor paths") {
+    const auto& game = *emerald::Game::find("BPEE");
+    const auto& heights = game.heights;
+    const auto gravel = heights.ground_class_at("MAUVILLE_CITY", 32, 0); // 0x05e
+    REQUIRE(gravel);
+    CHECK(heights.ground_classes.at(static_cast<size_t>(*gravel)).name == "path.silver");
+    CHECK(heights.ground_class_at("ROUTE111", 44, 256) == gravel); // 0x109
+    CHECK(heights.ground_class_at("ROUTE121", 58, 28) == gravel); // 0x05e
+    CHECK(heights.ground_class_at("SOUTHERN_ISLAND_EXTERIOR", 30, 38) == gravel); // 0x05e
+    CHECK(heights.ground_class_at("BATTLE_FRONTIER_OUTSIDE_WEST", 34, 52) == gravel); // 0x05e
+    CHECK(heights.ground_class_at("BATTLE_FRONTIER_OUTSIDE_EAST", 24, 68) == gravel); // 0x05e
+
+    const auto octagon = heights.ground_class_at("BATTLE_FRONTIER_OUTSIDE_WEST", 19, 8); // 0x269, NE
+    REQUIRE(octagon);
+    CHECK(heights.ground_classes.at(static_cast<size_t>(*octagon)).name == "paving.slab.pale");
+}
