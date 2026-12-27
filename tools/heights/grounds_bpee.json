@@ -56,7 +56,8 @@
   "paving.tile.blue": "#c4d1e8",
   "paving.herringbone": "#eeeed5",
   "path.silver": "#dee6ee",
-  "paving.quay": "#d6d6e4"
+  "paving.quay": "#d6d6e4",
+  "sand.path": "#decd83"
  },
  "maps": {
   "RUSTBORO_CITY": {
@@ -72,6 +73,7 @@
    "0x216,0x21e,0x285-0x287": "paving.cobble.pale",
    "0x33b": "paving.quay"
   },
+  "MOSSDEEP_CITY": {"0x118-0x11a,0x120-0x122,0x128-0x12a,0x358-0x35a": "sand.path"},
   "LILYCOVE_CITY": {"0x003-0x004,0x1ce-0x1f3,0x212-0x213,0x261-0x262,0x2a2": "grass"},
   "SOOTOPOLIS_CITY": {"0x2cd-0x2dc,0x2e0-0x2ec,0x2f3-0x2fd": "rock.pale"},
   "ROUTE126": {"0x33f": "chasm", "0x274,0x2a4-0x2bb,0x338-0x33a,0x340-0x344,0x346-0x352": "rock.pale"},
@@ -138,6 +140,7 @@
   "MB_BIKE_BRIDGE_OVER_BARRIER": "metal"
  },
  "edges": {
+  "sand.path": ["grass"],
   "paving.quay": ["grass"],
   "paving.herringbone": ["grass"],
   "path.silver": ["paving.herringbone", "grass"],
@@ -181,6 +184,7 @@
   "seabed"
  ],
  "examples": {
+  "sand.path": ["gTileset_General 0x121"],
   "paving.herringbone": ["gTileset_Rustboro 0x2bb"],
   "path.silver": ["gTileset_General 0x05e"],
   "grass": [
