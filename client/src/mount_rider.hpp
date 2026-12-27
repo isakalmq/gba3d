@@ -32,6 +32,9 @@ private:
         float upper_length = 0, lower_length = 0;
     };
     Limb limb(const char* upper, const char* lower, const char* end) const;
+    /// A resting foot's place in the mount's space: `foot`, or as far towards it at that height as
+    /// the leg is long. Riders' legs differ, and a foot isn't to come off its leg.
+    godot::Vector3 within_reach(const Limb& leg, godot::Vector3 foot) const;
     void reach(const Limb& limb, godot::Vector3 target, godot::Vector3 pole);
     /// Turns a bone about its joint so that it points at `at` (bones point along their Y).
     void aim(int bone, godot::Vector3 at);

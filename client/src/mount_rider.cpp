@@ -15,9 +15,10 @@ constexpr float Lean = 0.38f;        // how far the rider leans over a handlebar
 constexpr float GripSpread = 0.13f;  // the hands' distance from the handlebar's middle
 constexpr float AnkleUp = 0.02f, AnkleBack = 0.06f;    // the ankle, over a pedal under the ball of the foot
 constexpr float WristUp = 0.045f, WristBack = 0.055f;  // the wrist, over a grip in the fist
+constexpr float LegReach = 0.97f; // of a leg's length: how far from the hip a resting foot goes, the knee a little bent
 const char* Sides[2] = {"left", "right"};
 
-}  // namespace
+} // namespace
 
 Vector3 bend_limb(Vector3 root, Vector3 target, float upper, float lower, Vector3 pole) {
     Vector3 way = target - root;
@@ -93,7 +94,7 @@ void MountRider::sit(Skeleton3D* skeleton, const Transform3D& to_skeleton, Node3
 void MountRider::pose(float angle) {
     if (!skeleton_) return;
     place(hips_, seated_);
-    if (neck_ >= 0) {   // looking ahead, not at the ground
+    if (neck_ >= 0) { // looking ahead, not at the ground
         Transform3D neck = skeleton_->get_bone_global_pose(neck_);
         neck.basis = head_up_;
         place(neck_, neck);
@@ -101,8 +102,9 @@ void MountRider::pose(float angle) {
     for (int i = 0; i < 2; i++) reach(arms_[i], hands_[i], Vector3(i == 0 ? 0.7f : -0.7f, -1, -0.3f));
     if (cranks_) cranks_->set_rotation(Vector3(angle, 0, 0));
     for (int i = 0; i < 2; i++) {
-        Vector3 foot = feet_[i];
-        if (cranks_) {
+        Vector3 foot;
+        if (!cranks_) foot = within_reach(legs_[i], feet_[i]);
+        else {
             Vector3 at = cranks_->get_position() + pedal_rest_[i].rotated(Vector3(1, 0, 0), angle);
             pedals_[i]->set_position(at);
             foot = at + Vector3(0, AnkleUp, -AnkleBack);
@@ -111,6 +113,17 @@ void MountRider::pose(float angle) {
         reach(legs_[i], ankle, Vector3(i == 0 ? 0.25f : -0.25f, 0.4f, 1));
         place(legs_[i].end, Transform3D(Basis(foot_level_[i]), ankle));
     }
+}
+
+Vector3 MountRider::within_reach(const Limb& leg, Vector3 foot) const {
+    const Transform3D to_mount = to_skeleton_.affine_inverse();
+    const Vector3 hip = to_mount.xform(skeleton_->get_bone_global_pose(leg.upper).origin);
+    const float most = LegReach * (leg.upper_length + leg.lower_length) * to_mount.basis.get_scale().y;
+    const float down = foot.y - hip.y;
+    const Vector3 along(foot.x - hip.x, 0, foot.z - hip.z);
+    const float far = along.length(), level = std::sqrt(std::max(0.f, most * most - down * down));
+    if (far <= level) return foot;
+    return Vector3(hip.x, foot.y, hip.z) + along * (level / far);
 }
 
 void MountRider::reach(const Limb& l, Vector3 target, Vector3 pole) {
@@ -135,4 +148,4 @@ void MountRider::place(int bone, const Transform3D& pose) {
     skeleton_->set_bone_pose_rotation(bone, local.basis.get_rotation_quaternion());
 }
 
-}  // namespace gba3d
+} // namespace gba3d

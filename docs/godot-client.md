@@ -295,7 +295,8 @@ bird is the player's mount, with a `saddle` mark), and faces where it flies.
 `godot/assets/overworld/surf_pokemon.glb` from `tools/blender/overworld/surf_pokemon.py`): the round, dark
 blue one the game draws whichever Pokémon knows the move. It waits on its tile while the player jumps
 onto its back or off it. Ridden, it is the player's mount, as the bike is: it goes and turns with
-them, and `MountRider` rests their hands and feet on its `hand_` and `foot_` marks. It bobs when the
+them, and `MountRider` rests their hands and feet on its `hand_` and `foot_` marks. A foot goes only as far towards its mark as the
+leg is long, so that riders of any build fit. It bobs when the
 GBA's does, half as high as the GBA's screen shows (`SurfBob`), and the player with it. It and its rider are mirrored in ponds like
 other people.
 
