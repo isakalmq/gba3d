@@ -25,6 +25,12 @@ class RolesTest(unittest.TestCase):
                 self.assertEqual(RO.surface_class(role), surface)
                 self.assertEqual(RO.is_cliff(role), surface != RO.GROUND)
 
+    def test_a_bank_to_the_north_is_a_lip_over_land(self):
+        self.assertEqual(RO.over("bank_n", wet=True), "flat")
+        self.assertEqual(RO.over("bank_n", wet=False), "lip_n")
+        for role in (None, "flat", "lip_n", "face_s"):
+            self.assertEqual(RO.over(role, wet=True), role)
+
 
 if __name__ == "__main__":
     unittest.main()

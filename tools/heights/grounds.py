@@ -226,8 +226,12 @@ def layered_grounds(table, maps, m, result, tops, sides=None):
 
     grid = result.grid
     known, classes = map_grounds(table, maps, m, grid.roles, result.heights, sides)
-    coast = dict(P.coastal_rocks(maps, m, result, tops, table.sand_edges))
     tileset = P.tileset_of(maps, m)
+    coast = dict(
+        P.coastal_rocks(
+            maps, m, result, tops, table.sand_edges, lambda mid: table.of_metatile(tileset(mid), mid, m.name)
+        )
+    )
     for y in range(m.height):
         for x in range(m.width):
             mid = m.metatile(x, y)

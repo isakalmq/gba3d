@@ -158,10 +158,14 @@ private:
     }
 
     /// Blocked ground that the game draws like the ground people walk on, on top of a cliff they
-    /// can't climb. It is as level as theirs: only the faces and lips around it slope.
+    /// can't climb. It is as level as theirs, a lawn also at its lip. Bare rock rounds off at the
+    /// lip instead, so that the elevated view shows who stands behind it.
     bool plateau(const TerrainFacts& f) const {
-        return f.role == SurfaceRole::Ground && std::all_of(std::begin(f.ground), std::end(f.ground), [&](int c) {
-                   return ground_class(c) && !ground_class(c)->fill_last;
+        const bool lip = f.role == SurfaceRole::Lip;
+        return (f.role == SurfaceRole::Ground || lip) &&
+               std::all_of(std::begin(f.ground), std::end(f.ground), [&](int c) {
+                   return ground_class(c) && !ground_class(c)->fill_last &&
+                          !(lip && map_.ground_looks[static_cast<size_t>(c)].stone);
                });
     }
 

@@ -82,16 +82,22 @@ TEST_SUITE("data") {
     TEST_CASE("the top of a cliff is as level as the ground people walk on") {
         const auto kind = [](SurfaceRole role, int ground_class) {
             auto m = map_of({"#"}, {"1"});
-            m.ground_classes = {{"ground.ash", {}}, {"water", {}}};
+            m.ground_classes = {{"ground.ash", {}}, {"water", {}}, {"rock", {}}};
             m.ground_classes[1].fill_last = true;
-            m.ground_looks.resize(2);
+            m.ground_looks.resize(3);
+            m.ground_looks[2].stone = true;
             m.tiles[0].role = role;
             std::fill(std::begin(m.tiles[0].ground), std::end(m.tiles[0].ground), ground_class);
             return classify_terrain(m).tiles[0].surface;
         };
         CHECK(kind(SurfaceRole::Ground, 0) == Surface::Floor);
+        CHECK(kind(SurfaceRole::Ground, 2) == Surface::Floor);
+        // a lawn is level up to its lip, and bare rock rounds off there
+        CHECK(kind(SurfaceRole::Lip, 0) == Surface::Floor);
+        CHECK(kind(SurfaceRole::Lip, 2) == Surface::Slope);
+        CHECK(kind(SurfaceRole::Lip, 1) == Surface::Slope);
         // the cliff's own tiles slope, and so does what nobody has named or what shows no ground
-        for (auto role : {SurfaceRole::Face, SurfaceRole::Lip, SurfaceRole::Corner, SurfaceRole::Unknown})
+        for (auto role : {SurfaceRole::Face, SurfaceRole::Corner, SurfaceRole::Unknown})
             CHECK(kind(role, 0) == Surface::Slope);
         CHECK(kind(SurfaceRole::Ground, -1) == Surface::Slope);
         CHECK(kind(SurfaceRole::Ground, 1) == Surface::Slope);

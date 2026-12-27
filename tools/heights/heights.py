@@ -758,7 +758,7 @@ class RoleTable:
         ]
         for role in self._all_roles():
             if role:  # "" is unknown
-                role_claims(role)  # fail early on a typo
+                role_claims(RO.over(role, wet=False))  # fail early on a typo
 
     def _all_roles(self):
         yield from self.behaviors.values()
@@ -845,6 +845,11 @@ class RoleTable:
         classes = getattr(maps.data, "tile_classes", {})
         by_class = {b: CLASS_ROLES[c] for b, c in classes.items() if c in CLASS_ROLES}
         roles, walk, sources = [], [], []
+        water = self.water(maps, m)
+
+        def wet(x, y):
+            return water(x, y) or maps.classify(m, x, y) == R.SURFABLE
+
         for y in range(m.height):
             for x in range(m.width):
                 mid, cls = m.metatile(x, y), maps.classify(m, x, y)
@@ -868,6 +873,7 @@ class RoleTable:
                     role, src = None, "blocked"
                 else:
                     role, src = "flat", "walkable"
+                role = RO.over(role, wet=y == 0 or wet(x, y - 1))
                 cell = self.water_parts.get(tileset_of(mid), {}).get(mid)
                 if cell is not None and src not in ("tile", "map"):
                     water_cells[len(roles)] = cell
@@ -879,7 +885,7 @@ class RoleTable:
         g.blocks = [[g.at(*t) for t in b] for b in formation.groups.values()]
         g.formation = formation
         g.water_cells = water_cells
-        g.water = self.water(maps, m)
+        g.water = water
         if self.rocks:
             border = [(x, y) for x in range(m.width) for y in (0, m.height - 1)]
             border += [(x, y) for y in range(1, m.height - 1) for x in (0, m.width - 1)]

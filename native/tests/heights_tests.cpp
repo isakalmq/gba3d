@@ -421,7 +421,12 @@ TEST_SUITE("data") {
         const MapHeights* route = h.map("ROUTE120");
         REQUIRE(route);
         // the lawn whose far edge has a lip (0x0d3), and the bare rock on top of the small rock (0x231)
-        for (auto [x, y, ground] : {std::tuple{32, 78, "grass"}, {7, 52, "rock"}})
+        // The line at the north of a lawn (0x002) is a step down to the next lawn, and a level bank by the lake.
+        for (int y : {77, 78}) CHECK(h.surface_at("ROUTE120", 33, y) == SurfaceRole::Lip);
+        CHECK(h.at("ROUTE120", 33, 78) == h.at("ROUTE120", 33, 77).value() + 2);
+        CHECK(h.surface_at("ROUTE120", 26, 79) == SurfaceRole::Ground);
+        CHECK(h.at("ROUTE120", 26, 79) == h.at("ROUTE120", 26, 80));
+        for (auto [x, y, ground] : {std::tuple{32, 77, "grass"}, {32, 78, "grass"}, {7, 52, "rock"}})
             for (int q = 0; q < 4; q++)
                 CHECK(h.ground_classes[route->ground_class(2 * x + q % 2, 2 * y + q / 2)].name == ground);
     }
@@ -438,7 +443,7 @@ TEST_SUITE("data") {
         REQUIRE(town);
         CHECK(h.ground_classes[town->ground_class(8, 16)].name == "sand.hot");
         CHECK(h.ground_classes[town->ground_class(20, 20)].name == "sand");
-        CHECK(h.ground_classes[town->ground_class(18, 6)].name == "grass");  // not the path at its front
+        CHECK(h.ground_classes[town->ground_class(18, 6)].name == "grass"); // not the path at its front
     }
 
     TEST_CASE("Ever Grande's stone walls stand on the level ground of the path they line") {
@@ -449,13 +454,13 @@ TEST_SUITE("data") {
         const MapHeights* city = h.map("EVER_GRANDE_CITY");
         REQUIRE(city);
         CHECK(h.ground_classes[city->ground_class(44, 58)].name == "paving.brick");
-        CHECK(h.ground_classes[city->ground_class(38, 56)].name == "grass");  // 0x001
+        CHECK(h.ground_classes[city->ground_class(38, 56)].name == "grass"); // 0x001
     }
 
     TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
-    // Littleroot connects only to Route 101 (up); west, east and south its border block,
-    // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the
-    // town's ground, as the 3D view does, it's grass, not unknown.
+        // Littleroot connects only to Route 101 (up); west, east and south its border block,
+        // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the
+        // town's ground, as the 3D view does, it's grass, not unknown.
         const Heights& h = shipped();
         constexpr int Margin = 8, W = 2 * (20 + 2 * Margin), H = 2 * (20 + 2 * Margin);
         std::vector<int> cells(static_cast<size_t>(W * H));
@@ -463,7 +468,7 @@ TEST_SUITE("data") {
             for (int qx = 0; qx < W; qx++)
                 cells[static_cast<size_t>(qy) * W + qx] =
                     h.ground_class_at("LITTLEROOT_TOWN", qx - 2 * Margin, qy - 2 * Margin).value_or(-1);
-        REQUIRE(cells[static_cast<size_t>(2 * Margin) * W] == -1);   // west of the town: no map
+        REQUIRE(cells[static_cast<size_t>(2 * Margin) * W] == -1); // west of the town: no map
         for (const auto& c : h.ground_classes) {
             INFO(c.name);
             CHECK(c.fill_last == (c.name.starts_with("water") || c.name == "seabed")); // grounds_bpee.json's fill_last

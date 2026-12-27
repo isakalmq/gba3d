@@ -748,7 +748,7 @@
   },
   "gTileset_General": {
    "0x001": "flat",
-   "0x002": "flat",
+   "0x002": "bank_n",
    "0x003": "flat",
    "0x004": "flat",
    "0x005": "flat",
@@ -769,6 +769,7 @@
    "0x019": "",
    "0x01A": "",
    "0x01B": "flat",
+   "0x01D": "bank_n",
    "0x020": "",
    "0x021": "flat",
    "0x022": "",
@@ -888,6 +889,7 @@
    "0x0CE": "",
    "0x0CF": "face_s",
    "0x0D3": "lip_n",
+   "0x0D4": "bank_n",
    "0x0DF": "flat",
    "0x0E0": "flat",
    "0x0E1": "flat",
@@ -896,6 +898,7 @@
    "0x0EE": "face_w",
    "0x0EF": "face_e",
    "0x0F5": "water",
+   "0x0F6": "bank_n",
    "0x0F8": "face_e",
    "0x0F9": "water",
    "0x0FA": "face_w",
@@ -913,7 +916,7 @@
    "0x131": "flat",
    "0x132": "flat",
    "0x133": "flat",
-   "0x134": "flat",
+   "0x134": "bank_n",
    "0x138": "flat",
    "0x139": "flat",
    "0x13A": "flat",
@@ -1026,7 +1029,7 @@
    "0x1E6": "flat",
    "0x1E7": "flat",
    "0x1E8": "lip_n",
-   "0x1E9": "flat",
+   "0x1E9": "bank_n",
    "0x1EC": "",
    "0x1ED": "",
    "0x1EE": "face_s",
@@ -1213,6 +1216,7 @@
    "0x26C": "lip_n",
    "0x26D": "face_e",
    "0x273": "",
+   "0x284": "bank_n",
    "0x28B": "water",
    "0x28C": "water",
    "0x2A0": "face_s",
@@ -1993,11 +1997,6 @@
     "0x290": "flat",
     "0x291": "flat",
     "0x2BA": "flat"
-   }
-  },
-  "ROUTE115": {
-   "metatiles": {
-    "0x002": "lip_n"
    }
   },
   "EVER_GRANDE_CITY": {
