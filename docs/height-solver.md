@@ -488,6 +488,8 @@ The mesh is then shaped like this:
   The `sand_edges` table in `grounds_bpee.json` lists the sides that show a strip of
   sand in the artwork. Only the matching quarters of the cliff carry sand. The
   shoreline spreads those quarters into the water and leaves the other sides exposed.
+  A coast's cliff that looks out over sand on land at its own level, with no water by it,
+  isn't part of the coast: that sand carries on to its foot.
   The beach plane extends under the bent wall to cover the exposed strip.
   Where a sandy quarter or a raised lip touches water at the bank level,
   its outer corner meets that plane. An adjoining wet bank follows the

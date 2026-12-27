@@ -153,6 +153,9 @@
    "label": "Stairs", "stand_height": 0.5, "risers": [0.35, 0.85],
    "model": {"props": ["overworld/stairs#stairs"]}
   },
+  "stairs.rock": {
+   "label": "Steps worn in the rock", "stand_height": 0.5, "risers": [0.35, 0.85], "model": {"props": ["overworld/rock_stairs"]}
+  },
   "waterfall": {
    "label": "Waterfall", "ground": "water", "stand_height": 0.5, "model": {"props": ["overworld/waterfall"], "flat": true}
   },
@@ -587,6 +590,18 @@
   },
   "battle_pike": {
    "label": "Battle Pike", "model": {"scene": "overworld/battle_pike", "at": [2.5, 6.5]}
+  },
+  "mirage_tower": {
+   "label": "Mirage Tower", "model": {"scene": "overworld/mirage_tower", "at": [1.5, 5.5]}
+  },
+  "trainer_hill": {
+   "label": "Trainer Hill", "ground": "free", "model": {"scene": "overworld/trainer_hill", "at": [2.5, 4.5]}
+  },
+  "trainer_hill.gate": {
+   "label": "Trainer Hill's gate in the cliff", "ground": "recess", "model": {"scene": "overworld/trainer_hill_gate"}
+  },
+  "trainer_hill.gate.around": {
+   "label": "Rock beside and over Trainer Hill's gate", "ground": "free", "drawn": false
   },
   "battle_tower": {
    "label": "Battle Tower", "model": {"scene": "overworld/battle_tower", "at": [8.5, 13.5]}

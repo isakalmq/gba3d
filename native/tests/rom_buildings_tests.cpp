@@ -274,8 +274,8 @@ TEST_SUITE("rom") {
         CHECK(doors(objects_on("ROUTE107", true), "tree.dewford", 0).size() == 65);
         // the brown rock is the General tileset's
         CHECK(doors(objects_on("ROUTE106", true), "rock.brown", 0) == Doors{{53, 12}, {51, 13}, {51, 15}});
-        // map.bin: 14 on sand (0x0e2) and 10 on grass (0x0e0)
-        CHECK(doors(objects_on("ROUTE111", true), "rock.brown", 0).size() == 24);
+        // map.bin: 14 on sand (0x0e2), 10 on grass (0x0e0) and 8 on bare rock (0x0e1)
+        CHECK(doors(objects_on("ROUTE111", true), "rock.brown", 0).size() == 32);
     }
 
     TEST_CASE("objects: Mauville's buildings and bicycles, the same houses on the routes, and no crates left") {
@@ -627,6 +627,45 @@ TEST_SUITE("rom") {
             CHECK_FALSE(o.type.starts_with("unknown"));
         }
         CHECK(type_at("ROUTE120", {19, 23}) == "cave_entrance"); // the warp to SCORCHED_SLAB
+    }
+
+    TEST_CASE("objects: Route 111's Mirage Tower, Trainer Hill, steps, boulders and stones, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("ROUTE111", true);
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            CHECK_FALSE(o.type.starts_with("unknown"));
+        }
+        // map.json's warps to MIRAGE_TOWER_1F and TRAINER_HILL_ENTRANCE, and the middle of the hall's
+        // bottom row (0x3ac) in map.bin
+        CHECK(doors(objects, "mirage_tower", 1) == Doors{{19, 58}});
+        CHECK(doors(objects, "trainer_hill.gate", 0) == Doors{{31, 113}});
+        CHECK(doors(objects, "trainer_hill", 2) == Doors{{31, 110}});
+        // the metatile in map.bin, on all the maps that have it: 0x0e8
+        const std::map<std::string, Doors> steps = {
+            {"ROUTE111", {{29, 6}, {29, 7}, {17, 36}, {17, 37}}},
+            {"ROUTE115", {{28, 8}, {28, 9}}},
+            {"ROUTE119", {{6, 54}, {6, 55}}},
+        };
+        for (const auto& [map, at] : steps) {
+            CAPTURE(map);
+            CHECK(doors(objects_on(map, true), "stairs.rock", 0) == at);
+        }
+        // the desert's boulders (0x24b, the upper left tile of each), and the one on pale grass (0x21b)
+        for (auto [x, y] :
+             Doors{{18, 42}, {29, 46}, {12, 51}, {34, 55}, {35, 68}, {25, 82}, {32, 82}, {23, 86}, {34, 86}, {3, 92}}) {
+            CAPTURE(x);
+            CAPTURE(y);
+            CHECK(type_at("ROUTE111", {x, y}) == "boulder");
+        }
+        // the small stones on the bare rock (0x0e1)
+        for (auto [x, y] : Doors{{19, 95}, {22, 95}, {3, 96}, {21, 97}, {12, 98}, {6, 99}, {10, 101}, {13, 102}}) {
+            CAPTURE(x);
+            CAPTURE(y);
+            CHECK(type_at("ROUTE111", {x, y}) == "rock.brown");
+        }
     }
 
     TEST_CASE("objects: the niches in the cliffs that secret bases are made in") {
