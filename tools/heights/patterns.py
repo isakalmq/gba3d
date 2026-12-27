@@ -258,8 +258,8 @@ def coastal_rocks(maps, m, result, tops, sand_edges, ground=lambda mid: None):
     """Match the exposed sides of blocked cliff pieces to the facing edges of
     water tiles. Keep the land solver's profile, with a separate lower surface.
     Sea formations already have their own profile and water plane.
-    A lip that shows ground of its own is that ground, up to its edge, and no part of the
-    rock: `ground` gives a metatile's class per quarter, or None.
+    A lip with something on it, such as a lawn, is that ground up to its edge, and no part
+    of the rock: `ground` gives a metatile's class per quarter, or None for bare rock.
     """
     tileset = tileset_of(maps, m)
     grid = result.grid

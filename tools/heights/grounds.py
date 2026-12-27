@@ -52,6 +52,7 @@ import roles as RO
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))  # bridge.py, rom.py
 
 GROUNDS_JSON = Path(__file__).resolve().parent / "grounds_bpee.json"
+LOOKS_JSON = Path(__file__).resolve().parents[2] / "native/data/ground_looks.json"
 COVERED = "covered"  # something stands on it: its ground is its surroundings'
 NONE = "none"  # no ground known anywhere near
 QUARTERS = 4  # nw, ne, sw, se
@@ -79,6 +80,8 @@ class GroundTable:
         self.fades = {
             c: {tuple(bytes.fromhex(v.removeprefix("#"))) for v in colours} for c, colours in d.get("fades", {}).items()
         }
+        looks = json.loads(LOOKS_JSON.read_text(encoding="utf-8"))["looks"]
+        self.stone = {c for c, look in looks.items() if look.get("stone")}  # bare rock
         self.fill_last: set[str] = set(d.get("fill_last", []))
         # Sides of a water metatile whose artwork includes a strip of beach.
         self.sand_edges = {
@@ -227,11 +230,12 @@ def layered_grounds(table, maps, m, result, tops, sides=None):
     grid = result.grid
     known, classes = map_grounds(table, maps, m, grid.roles, result.heights, sides)
     tileset = P.tileset_of(maps, m)
-    coast = dict(
-        P.coastal_rocks(
-            maps, m, result, tops, table.sand_edges, lambda mid: table.of_metatile(tileset(mid), mid, m.name)
-        )
-    )
+
+    def on_top(mid):
+        """What grows or lies on a cliff's lip: None where it is bare rock, as the rest of the cliff."""
+        return [None if c in table.stone else c for c in table.of_metatile(tileset(mid), mid, m.name) or [None]]
+
+    coast = dict(P.coastal_rocks(maps, m, result, tops, table.sand_edges, on_top))
     for y in range(m.height):
         for x in range(m.width):
             mid = m.metatile(x, y)

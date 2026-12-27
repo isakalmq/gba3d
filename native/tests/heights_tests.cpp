@@ -99,6 +99,9 @@ TEST_SUITE("data") {
         // The shallows at the foot of Mossdeep's two-tier cliff.
         REQUIRE(h.coastal_at("MOSSDEEP_CITY", 21, 23));
         CHECK(h.coastal_at("MOSSDEEP_CITY", 21, 23)->base == h.map("MOSSDEEP_CITY")->at(21, 24));
+        // The white rock's far edge on Route 126 (metatiles 0x339 and 0x2b4) stands in the open sea like
+        // its face (0x342): bare rock is no beach, though its top has a ground class of its own.
+        for (auto [x, y] : {std::pair{6, 49}, {7, 50}, {8, 51}}) CHECK(h.coastal_at("ROUTE126", x, y));
         // Open ocean beside Devon, including where grass gives way to paving above.
         for (int y : {9, 12, 16}) {
             REQUIRE(h.coastal_at("RUSTBORO_CITY", 5, y));
