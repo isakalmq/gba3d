@@ -74,7 +74,11 @@ void fragment() {
 #ifdef FINISH
 	// a cell of the palette is one colour from top to bottom, and wood's V is its grain
 	ALBEDO = pigment * texture(paint_map, vec2(UV.x, 0.5)).rgb;
-	ALBEDO = finish(ALBEDO, UV, world_at, normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz));
+	vec3 world_normal = normalize((INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz);
+	ALBEDO = finish(ALBEDO, UV, world_at, world_normal);
+#ifdef STONE
+	NORMAL = normalize((VIEW_MATRIX * vec4(stone_normal(world_at, world_normal, length(fwidth(world_at))), 0.0)).xyz);
+#endif
 #else
 	ALBEDO = pigment * texture(paint_map, UV).rgb;
 #endif

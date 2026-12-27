@@ -14,7 +14,7 @@ This module holds what needs no materials; the kit makes those. See overworld/RE
 import bmesh
 from mathutils import Vector
 
-ROUGHNESS = {"glass": 0.2, "wood": 0.8, "metal": 0.3, "painted_metal": 0.4, "stone": 0.9}
+ROUGHNESS = {"glass": 0.2, "wood": 0.8, "metal": 0.3, "painted_metal": 0.4, "stone": 1.0}
 
 
 class Finish(str):

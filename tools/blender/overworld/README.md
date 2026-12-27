@@ -203,8 +203,9 @@ loose rocks of, in the colours of the sprite's lit top and dark sides. The other
 The glb holds only the colours, in materials named `set_glass`, `set_wood`, `set_metal`,
 `set_painted_metal` and `set_stone`. The client draws those with their own shaders
 (`godot/assets/lighting/paint_<finish>.gdshader`, the looks in `finishes.gdshaderinc`): grain in
-wood, a sheen on what is round in metal, and on stone the cliffs' painted look: a pale top that breaks off
-into dark sides, broad planes and a few cracks, from the world position, so no two rocks look the same. Glass is its plain colour with a reflection of a bright sky
+wood, a sheen on what is round in metal, and on stone a rough, matte grain in the cliffs' colours: a pale
+top that breaks off raggedly into dark sides, pits and grit, from the world position, so no two rocks look
+the same. Glass is its plain colour with a reflection of a bright sky
 on it (`glass.gdshaderinc`), soft slanting patches that slide over the pane as the camera moves.
 Glass and screens in rooms use it too. To change how glass looks, change its shader, and every
 window follows with nothing exported again. Blender's own previews show the plain colours. Each

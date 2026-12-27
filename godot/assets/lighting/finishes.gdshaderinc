@@ -44,22 +44,34 @@ vec3 finish(vec3 colour, vec2 uv, vec3 at, vec3 normal) {
 #ifdef STONE
 #include "res://assets/terrain/noise.gdshaderinc"
 
-// Stone painted as the terrain's cliffs are (terrain.gdshader): a pale top that breaks off into dark
-// sides, broad planes a shade apart, a few cracks between them and flecks where the sun catches it.
+// Rough, matte stone in the colours of the terrain's cliffs: a pale top that breaks off raggedly into
+// dark sides, with pits and grit all over. It has no highlights: a soft one makes it look like clay.
 // Drawn from the world position, so no two rocks of one model look the same.
+
+float stone_height(vec3 p) {
+	return 0.68 * vnoise(p * 7.0) + 0.32 * vnoise(p * 15.0 + 3.7);
+}
+
+// The world normal of the rough surface, on which the light breaks up. `pixel`: a pixel's size there.
+vec3 stone_normal(vec3 p, vec3 normal, float pixel) {
+	const float along = 0.012;
+	float here = stone_height(p);
+	vec3 slope = vec3(stone_height(p + vec3(along, 0.0, 0.0)), stone_height(p + vec3(0.0, along, 0.0)),
+			stone_height(p + vec3(0.0, 0.0, along))) - here;
+	slope *= 0.09 / along * (1.0 - smoothstep(0.03, 0.10, pixel));
+	return normalize(normal - (slope - normal * dot(slope, normal)));
+}
+
 // The palette's two cells are the top's colour and the sides' (kit.stone).
 vec3 finish(vec3 colour, vec2 uv, vec3 at, vec3 normal) {
-	vec3 p = at + 0.10 * vec3(vnoise(at * 4.0), vnoise(at * 4.0 + 5.0), vnoise(at * 4.0 + 9.0));
-	vec3 q = vec3(p.x + 0.52 * p.z, p.y * 0.8, p.z - 0.46 * p.x);
-	float broad = vnoise(q * 3.1), fine = vnoise(q * 7.3);
-	float top = smoothstep(0.30, 0.72, normal.y + 0.30 * (broad - 0.5) + 0.16 * (fine - 0.5));
+	float near = 1.0 - smoothstep(0.03, 0.08, length(fwidth(at)));
+	float broad = vnoise(at * 5.0), chip = vnoise(at * 13.0 + 2.3), grit = vnoise(at * 24.0);
+	float top = smoothstep(0.34, 0.56, normal.y + 0.20 * (broad - 0.5) + 0.22 * (chip - 0.5) + 0.14 * (grit - 0.5));
 	vec3 sides = colour * textureLod(paint_map, vec2(0.75, 0.5), 0.0).rgb / textureLod(paint_map, vec2(0.25, 0.5), 0.0).rgb;
-	vec3 stone = mix(sides, colour, top);
-	float plane = smoothstep(0.44, 0.52, broad) + smoothstep(0.60, 0.68, vnoise(q * 3.1 + 11.0));
-	stone *= 0.90 + 0.095 * plane;
-	float crack = abs(vnoise(q * 2.7 + 23.0) - 0.5);
-	stone *= 1.0 - 0.16 * (1.0 - smoothstep(0.012, 0.045, crack)) * smoothstep(0.35, 0.6, fine);
-	float sunlit = smoothstep(0.80, 0.97, dot(normal, normalize(vec3(-0.45, 0.85, 0.1))));
-	return stone * (1.0 + 0.08 * sunlit * smoothstep(0.45, 0.6, fine));
+	vec3 stone = mix(sides, colour, 0.12 + 0.80 * top);
+	// worn patches a shade darker, pits and pale grains
+	stone *= 1.0 - 0.09 * smoothstep(0.50, 0.62, vnoise(at * 8.0 + 11.0));
+	stone *= 1.0 - near * 0.16 * smoothstep(0.66, 0.76, 0.6 * chip + 0.4 * grit);
+	return stone * (1.0 + near * 0.09 * smoothstep(0.62, 0.74, 0.35 * broad + 0.65 * vnoise(at * 19.0 + 5.0)));
 }
 #endif

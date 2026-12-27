@@ -35,7 +35,7 @@ COLOURS = {
     "bark": "#9c8670",
     "root": "#c07c70",
 }
-ROCK = ("#deaa98", "#865a64")  # its sunlit top and its sides
+ROCK = ("#d6ab98", "#835b5c")  # its sunlit top and its sides
 # the whorls from the bottom up: their colour, how far the leaves reach, the height they grow from, how far their
 # tips hang below that, how many, and their turn in steps
 WHORLS = (

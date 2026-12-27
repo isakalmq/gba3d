@@ -463,24 +463,26 @@ def lathe(name, profile, loc=(0, 0, 0), mat=None, segments=48, axis="Z"):
 
 def rock(lumps, stone):
     """Weathered rocks: each of `lumps` is (middle, half its size each way, its cuts, turn), a round
-    boulder with its foot in the ground, worn flatter along a few planes that ease into each other. A cut
+    boulder with its foot in the ground, broken flatter along a few planes and chipped all over. A cut
     is (direction, distance from the middle) in a boulder whose half size is 1 each way. `stone` is
-    a kit.stone: its shader paints their pale tops, dark sides and cracks."""
+    a kit.stone: its shader paints their pale tops, dark sides and rough grain."""
     whole = bmesh.new()
-    middle_at, sharp, foot = 0.22, 22, -0.05  # how high its widest part is, how hard the cuts' edges are
+    middle_at, sharp, foot = 0.22, 30, -0.05  # how high its widest part is, how hard the cuts' edges are
+    chips = random.Random(4)
     for number, (middle, half, planes, turn) in enumerate(lumps):
         bm = bmesh.new()
         bmesh.ops.create_icosphere(bm, subdivisions=4 if half[0] > 0.25 else 3, radius=1)
-        cuts = [(Vector(direction).normalized(), distance) for direction, distance in planes]
+        cuts = [(Vector(direction).normalized(), 0.90 * distance) for direction, distance in planes]
+        for _ in range(26):  # smaller chips broken off all round
+            chip = Vector([chips.gauss(0, 1) for _ in range(3)]).normalized()
+            cuts.append((chip, chips.uniform(0.86, 0.97)))
         for v in bm.verts:
             out = v.co.normalized()
             # the nearest of the cuts and the ball round them, eased where two are as near
-            reach = [max(0.0, out.dot(normal)) / (0.92 * distance) for normal, distance in cuts]
+            reach = [max(0.0, out.dot(normal)) / distance for normal, distance in cuts]
             r = (1 + sum(k**sharp for k in reach)) ** (-1 / sharp)
-            seed = Vector((number * 3.7, 0, 0))
-            split = abs(noise.noise(out * 1.5 + seed + Vector((0, 5, 0))))  # where the stone has cracked
-            worn = 0.035 * noise.noise(out * 2.4 + seed) - 0.05 * max(0.0, 1 - split / 0.07) ** 2
-            v.co = out * r * (1 + worn)
+            at = out + Vector((number * 3.7, 0, 0))
+            v.co = out * r * (1 + 0.05 * noise.noise(at * 3.1) + 0.03 * noise.noise(at * 7.3))
             v.co.z = middle_at + v.co.z * (1 - middle_at if v.co.z > 0 else 1)
         bmesh.ops.bisect_plane(
             bm,
@@ -496,7 +498,7 @@ def rock(lumps, stone):
         bm.to_mesh(mesh)
         whole.from_mesh(mesh)
     ob = stone.paint(from_bmesh("rock", whole), "top")
-    smooth(ob, 180)
+    smooth(ob, 180)  # its roughness close up is the shader's
     return ob
 
 
