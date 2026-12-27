@@ -760,6 +760,14 @@ TEST_CASE("ground looks are read by class name") {
         return size_t(0);
     };
     CHECK(g.ground_looks[index("grass")].lawn == 1);
-    CHECK(g.ground_looks[index("sand")].sand == 1);
+    const auto& sand_path = g.ground_looks[index("sand.path")];
+    CHECK(sand_path.pattern == GroundLook::Pattern::FineGravel);
+    CHECK(sand_path.sand == 0.18f);
+    for (const char* name : {"sand", "sand.deep", "sand.hot"}) {
+        const auto& sand = g.ground_looks[index(name)];
+        CAPTURE(name);
+        CHECK(sand.pattern == sand_path.pattern);
+        CHECK(sand.sand == sand_path.sand);
+    }
     CHECK(g.ground_looks[index("grass.path")].colour.has_value());
 }

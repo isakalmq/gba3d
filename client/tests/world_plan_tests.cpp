@@ -367,7 +367,7 @@ TEST_CASE("Island Cave's beach continues along both rock faces up to the water c
         auto beach = wet + 2 * terrain.width;
         CHECK(p.shore_coverage[4 * wet + 1] > 0);
         for (size_t channel = 0; channel < 3; ++channel)
-            CHECK(p.shore_rgb[3 * wet + channel] == p.shore_rgb[3 * beach + channel]);
+            CHECK(p.shore_rgba[4 * wet + channel] == p.shore_rgba[4 * beach + channel]);
     }
     // Both sides of the entrance meet the beach with the same colour and sand coverage.
     const auto& in = p.terrain_input;
@@ -409,7 +409,7 @@ TEST_CASE("a map with solved heights is one terrain mesh with its ground's looks
     CHECK(tin.height == 20 + 2 * (gen3::MapOffset + gba3d::BorderMargin));
     CHECK(p.terrain_mesh->vertex_count() > 0);
     REQUIRE(p.ground_textures);
-    CHECK(p.ground_rgb.size() == 3 * 4 * tin.tiles.size());
+    CHECK(p.ground_rgba.size() == 4 * 4 * tin.tiles.size());
     CHECK(p.ground_coverage.size() == 4 * 4 * tin.tiles.size());
     CHECK(p.shaded);
     CHECK(p.shade.width == tin.width * gba3d::GroundShade::Samples);

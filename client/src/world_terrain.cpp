@@ -66,7 +66,7 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
                 ground_->set_shader(ResourceLoader::get_singleton()->load(GroundShader));
             }
             ground_texture_ = ImageTexture::create_from_image(
-                image(plan.ground_rgb, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGB8));
+                image(plan.ground_rgba, 2 * tin.width, 2 * tin.height, Image::FORMAT_RGBA8));
             ground_->set_shader_parameter("world_offset", world_offset);
             Ref<Texture2D> meadow = ResourceLoader::get_singleton()->load("res://assets/terrain/meadow.png");
             auto edge_texture = [&](const GroundEdges& e) {
@@ -79,16 +79,18 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
                 if (material.is_null()) continue;
                 material->set_shader_parameter("meadow", meadow);
                 material->set_shader_parameter("ground_palette", palette);
+                const auto& tint = plan.sett_tint;
+                material->set_shader_parameter("sett_tint", Vector3(tint.r, tint.g, tint.b));
                 material->set_shader_parameter("ground_edges",
                                                material == water ? edge_texture(plan.shore_edges) : edges);
                 if (material == water) {
-                    // the land's ground carried out over the water (WorldPlan::shore_rgb)
+                    // the land's ground carried out over the water (WorldPlan::shore_rgba)
                     material->set_shader_parameter(
                         "coverage", ImageTexture::create_from_image(image(plan.shore_coverage, 2 * tin.width,
                                                                           2 * tin.height, Image::FORMAT_RGBA8)));
                     material->set_shader_parameter(
-                        "ground_colours", ImageTexture::create_from_image(image(plan.shore_rgb, 2 * tin.width,
-                                                                                2 * tin.height, Image::FORMAT_RGB8)));
+                        "ground_colours", ImageTexture::create_from_image(image(plan.shore_rgba, 2 * tin.width,
+                                                                                2 * tin.height, Image::FORMAT_RGBA8)));
                 } else {
                     material->set_shader_parameter("coverage", coverage);
                     material->set_shader_parameter("ground_colours", ground_texture_);
