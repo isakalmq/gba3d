@@ -65,6 +65,25 @@ class OutlineTests(unittest.TestCase):
         sides = ED.outer_sides(tile(art), ["sand"] * 4, {"sand": {S}}, {"grass": {G}})
         self.assertEqual(sides, [(None, "grass"), (None, "grass"), (None, None), (None, None)])
 
+    def test_the_ground_runs_on_under_a_cliffs_foot(self):
+        edge = ["g" * 16, "r" * 16] + ["s" * 16] * 14
+        cells = ED.outline(tile(edge), ["sand"] * 4, {"grass": {G}})
+        self.assertEqual(rows(ED.run_on(cells, frozenset({0, 1}))), ["s" * 16] * 16)
+        # under a corner of the rock only in the half it stands along, so the tile's own corner stays round
+        cells = ED.outline(tile(CORNER), ["sand"] * 4, {"grass": {G}})
+        self.assertEqual(ED.run_on(cells, frozenset({1})), cells)
+        cells = ED.outline(tile(edge), ["sand"] * 4, {"grass": {G}})
+        self.assertEqual(rows(ED.run_on(cells, frozenset({1})))[0], "g" * 8 + "s" * 8)
+
+    def test_only_a_narrow_edge_gives_way_to_the_ground_before_a_cliff(self):
+        cells = ["grass"] * (6 * ED.SIZE) + ["sand"] * (10 * ED.SIZE)
+        self.assertEqual(ED.run_on(cells, frozenset({0, 1})), cells)
+
+    def test_a_path_that_ends_under_a_rocks_corner_keeps_its_round_end(self):
+        art = ["g" * 16, "s" * 13 + "ggg"] + ["s" * 14 + "gg"] * 14
+        cells = ED.outline(tile(art), ["sand"] * 4, {"grass": {G}})
+        self.assertEqual(ED.run_on(cells, frozenset({1})), cells)
+
     def test_what_stands_beside_the_end_of_a_ground_stands_on_the_next(self):
         ends = [(None, None), ("grass", None)] * 2  # its east side ends in grass
         known = ["sand", "sand", None, None] * 2  # a tile of sand and a sign to its right

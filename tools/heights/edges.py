@@ -15,6 +15,9 @@ The rest of the tile keeps the class of its quarter, except for marks the outer 
 own (the ash soil's dashes): patches up to MAX_MARK that are cut off from the rest. A ground
 whose edge fades out in dots of another colour names it in "fades"; it counts as outside too.
 
+Under a cliff's foot the edge is left out (run_on): the artwork ends the sand a pixel before the
+rock, where the face covers it, and in 3D that pixel would be a strip of lawn along the rock.
+
 To give more grounds outlines, add them to "edges" (and how the 3D view draws the line, to
 native/data/ground_looks.json), then rerun export.py.
 """
@@ -25,6 +28,10 @@ from collections import Counter
 
 SIZE = 16  # a metatile's pixels each way
 MIN_PATCH = 4  # pixels; fewer are specks of the inner ground, or gaps in its rim
+EDGE = 4  # pixels; the most an edge along a tile's side takes of it
+# The halves (0 west, 1 east) of a cliff piece's south side its rock stands along, by its height
+# role: a corner's other half is rounded off.
+FEET = {("face", "s"): (0, 1), ("corner_out", "ne"): (1,), ("corner_out", "nw"): (0,)}
 MAX_MARK = 12  # pixels; the most a mark on the outer ground has
 
 
@@ -64,6 +71,12 @@ def outside(pixels: list, colours: set, min_patch: int = MIN_PATCH) -> set[int]:
     return out
 
 
+def per_pixel(quarters: list[str | None], main: str) -> list[str]:
+    """Each pixel's class where a metatile's quarters say it all, `main` for an unknown one."""
+    half = SIZE // 2
+    return [quarters[y // half * 2 + x // half] or main for y in range(SIZE) for x in range(SIZE)]
+
+
 def outline(pixels: list, quarters: list[str | None], others: dict[str, set]) -> list[str] | None:
     """A class per pixel of a metatile whose quarters are of the classes `quarters`, where
     `others` gives the colours of each ground it can show along its sides. None if it shows
@@ -72,8 +85,7 @@ def outline(pixels: list, quarters: list[str | None], others: dict[str, set]) ->
     if not known:
         return None
     main = Counter(known).most_common(1)[0][0]
-    half = SIZE // 2
-    cells = [quarters[y // half * 2 + x // half] or main for y in range(SIZE) for x in range(SIZE)]
+    cells = per_pixel(quarters, main)
     shown = False
     for name, colours in others.items():
         for i in outside(pixels, colours):
@@ -100,6 +112,23 @@ def outer_sides(pixels: list, quarters: list[str | None], inner: dict[str, set],
             most = max(sorted(others), key=lambda o: sum(c in others[o] for c in side))
             past.append(most if sum(c in others[most] for c in side) > own else None)
         out.append(tuple(past))
+    return out
+
+
+def run_on(cells: list[str], feet: frozenset[int]) -> list[str]:
+    """An outline (outline()) with the ground running on under a cliff's foot north of the tile, in
+    those of its two halves (0 west, 1 east) the rock stands along (`feet`): a narrow edge of
+    another ground there gives way to what lies south of it. Under a corner of the rock only where
+    the tile's ground goes on along the foot: the end of a path stays round."""
+    middle = SIZE // 2 * SIZE
+    if len(feet) == 1 and cells[middle + (SIZE - 1) * min(feet)] != cells[middle + SIZE // 2]:
+        return cells
+    out = list(cells)
+    for x in range(SIZE):
+        below = [out[y * SIZE + x] for y in range(EDGE, SIZE // 2 + 1)]
+        if x // (SIZE // 2) in feet and len(set(below)) == 1:
+            for y in range(EDGE):
+                out[y * SIZE + x] = below[0]
     return out
 
 
@@ -146,9 +175,9 @@ class Outlines:
                 return self.maps.data.tileset_name(m.primary)
         raise ValueError(f"no map uses {secondary}")
 
-    def of_metatile(self, m, mid: int) -> tuple[int | None, list | None]:
+    def of_metatile(self, m, mid: int, feet: frozenset[int] = frozenset()) -> tuple[int | None, list | None]:
         """Metatile `mid` on map `m`: its outline (an index into `found`) and its
-        outer_sides(), None for those it hasn't."""
+        outer_sides(), None for those it hasn't. `feet`: see run_on()."""
         import grounds as GR
         import rom as R
 
@@ -160,29 +189,58 @@ class Outlines:
         others = sorted({o for q in quarters if q for o in self.table.edges.get(q, ())})
         if not others:
             return None, None
-        key = (pri, sec, mid, tuple(quarters))
+        key = (pri, sec, mid, tuple(quarters), feet)
         if key not in self._metatiles:
             pixels, colours = self._ground(pri, sec, mid), {o: self._colours[o] for o in others}
             fades = set().union(*(self.table.fades.get(q, ()) for q in quarters if q))
             cells = outline(pixels, quarters, {o: c | fades for o, c in colours.items()})
+            main = Counter(q for q in quarters if q).most_common(1)[0][0]
+            sides = outer_sides(pixels, [q or main for q in quarters], self._colours, colours)
+            if feet:
+                cells = cells and run_on(cells, feet)
+                # an edge too thin for an outline has its outer sides too
+                top = (cells or per_pixel(quarters, main))[:SIZE]
+                for q in feet:
+                    along = top[q * SIZE // 2 : (q + 1) * SIZE // 2]
+                    sides[q] = (sides[q][0], Counter(along).most_common(1)[0][0])
             index = None
             if cells is not None:
                 index = self._index.setdefault(tuple(cells), len(self.found))
                 if index == len(self.found):
                     self.found.append(tuple(cells))
-            main = Counter(q for q in quarters if q).most_common(1)[0][0]
-            self._metatiles[key] = index, outer_sides(pixels, [q or main for q in quarters], self._colours, colours)
+            self._metatiles[key] = index, sides
         return self._metatiles[key]
 
-    def of_map(self, m, roles) -> tuple[list[int | None], list]:
+    def drawn(self, m, tiles: list[int | None]) -> list[str | None]:
+        """What each quarter of a map's tiles mostly is by their outlines (of_map's), None for tiles
+        without: a grid as grounds.tile_quarters()'s."""
+        half, out = SIZE // 2, [None] * (4 * len(tiles))
+        for i, index in enumerate(tiles):
+            if index is None:
+                continue
+            for q in range(4):
+                left, top = q % 2 * half, q // 2 * half
+                cells = [self.found[index][(top + b) * SIZE + left + a] for b in range(half) for a in range(half)]
+                x, y = 2 * (i % m.width) + q % 2, 2 * (i // m.width) + q // 2
+                out[y * 2 * m.width + x] = Counter(cells).most_common(1)[0][0]
+        return out
+
+    def of_map(self, m, roles, heights) -> tuple[list[int | None], list]:
         """Each tile's outline and outer sides, row-major. Blocked tiles and cliffs have none:
         their ground is the ground around them."""
         import roles as RO
         import rom as R
 
+        def feet(x: int, y: int) -> frozenset[int]:
+            """The halves of a tile's north side that a cliff's foot stands along, on its own level."""
+            north = (y - 1) * m.width + x
+            if y == 0 or heights[north] != heights[north + m.width]:
+                return frozenset()
+            return frozenset(q for part in RO.parts(roles[north]) for q in FEET.get(part, ()))
+
         tiles = []
         for y in range(m.height):
             for x in range(m.width):
                 bare = self.maps.classify(m, x, y) == R.BLOCKED or RO.is_cliff(roles[len(tiles)])
-                tiles.append((None, None) if bare else self.of_metatile(m, m.metatile(x, y)))
+                tiles.append((None, None) if bare else self.of_metatile(m, m.metatile(x, y), feet(x, y)))
         return [t[0] for t in tiles], [t[1] for t in tiles]

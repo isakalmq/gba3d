@@ -65,6 +65,10 @@ def family(name: str) -> str:
     return name.split(".", 1)[0]
 
 
+def is_sand(c: str | None) -> bool:
+    return c is not None and family(c) == "sand"
+
+
 class GroundTable:
     def __init__(self, path: Path = GROUNDS_JSON):
         self.path = Path(path)
@@ -210,12 +214,15 @@ def beside_edges(quarters: list[str | None], w: int, sides, levels=None) -> list
 
 
 def map_grounds(
-    table: GroundTable, maps, m, roles: list[str | None] | None = None, heights=None, sides=None
+    table: GroundTable, maps, m, roles: list[str | None] | None = None, heights=None, sides=None, drawn=None
 ) -> tuple[list[str | None], list[str]]:
     """A map's ground classes per quarter (2w x 2h, row-major): as the table knows them
     (None: unknown), and resolved. With each tile's outer sides (beside_edges), what stands
-    beside a path stands on the ground the path ends in."""
+    beside a path stands on the ground the path ends in. `drawn`: what their outlines say of the
+    quarters the table leaves out (edges.Outlines.drawn), a path's edge mostly."""
     known = tile_quarters(table, maps, m, roles)
+    if drawn is not None:
+        known = [c or d for c, d in zip(known, drawn)]
     levels = None
     if heights is not None:
         levels = [heights[y // 2 * m.width + x // 2] for y in range(2 * m.height) for x in range(2 * m.width)]
@@ -223,12 +230,12 @@ def map_grounds(
     return known, resolve(seeds, 2 * m.width, 2 * m.height, table.fill_last, levels)
 
 
-def layered_grounds(table, maps, m, result, tops, sides=None):
+def layered_grounds(table, maps, m, result, tops, sides=None, drawn=None):
     """Use the same solved layers for the map viewer and the game data."""
     import patterns as P
 
     grid = result.grid
-    known, classes = map_grounds(table, maps, m, grid.roles, result.heights, sides)
+    known, classes = map_grounds(table, maps, m, grid.roles, result.heights, sides, drawn)
     tileset = P.tileset_of(maps, m)
 
     def on_top(mid):
@@ -236,6 +243,21 @@ def layered_grounds(table, maps, m, result, tops, sides=None):
         return [None if c in table.stone else c for c in table.of_metatile(tileset(mid), mid, m.name) or [None]]
 
     coast = dict(P.coastal_rocks(maps, m, result, tops, table.sand_edges, on_top))
+
+    def on_sand(x, y):
+        """Whether a piece of a coast's rock looks out over sand at its own level, with no water by it:
+        then it stands in that sand like any cliff."""
+        out = [P.SIDES[d] for d in set(P.SIDES) - P.open_sides(grid.roles[grid.at(x, y)])]
+        beside = [(x + dx, y + dy) for dx, dy in out if 0 <= x + dx < m.width and 0 <= y + dy < m.height]
+        around = [(a, b) for a in range(x - 1, x + 2) for b in range(y - 1, y + 2)]
+        sandy = any(
+            is_sand(classes[(2 * b + q // 2) * 2 * m.width + 2 * a + q % 2]) for a, b in beside for q in range(4)
+        )
+        level = all(result.height(*t) == result.height(x, y) for t in beside)
+        dry = not any(grid.water(a, b) for a, b in around if 0 <= a < m.width and 0 <= b < m.height)
+        return sandy and level and dry
+
+    coast = {t: rock for t, rock in coast.items() if not on_sand(*t)}
     for y in range(m.height):
         for x in range(m.width):
             mid = m.metatile(x, y)
