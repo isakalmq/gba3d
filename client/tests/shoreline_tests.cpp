@@ -182,6 +182,21 @@ TEST_CASE(
         }
 }
 
+TEST_CASE("a pond at the map's edge has a bank against the land the game draws past it, the open sea has none") {
+    // the west column is past the map, where the game draws its border block
+    auto grid = ocean(5, 3);
+    for (int y = 0; y < 3; ++y) grid.blocks[size_t(y) * 5] = emerald::gen3::GridUndefined;
+    grid.border = {1, 1, 1, 1};
+    grid.border_behaviors = {0, 0, 0, 0};   // trees
+    std::vector<Shoreline::Cell> surfaces(15);
+    for (int i = 0; i < 15; ++i) surfaces[size_t(i)].banked = i % 5 != 0;
+    CHECK(distance(Shoreline(grid, {1}, surfaces), 1.5f, 1.5f) == doctest::Approx(0.5f).epsilon(0.05));
+    const std::vector<Shoreline::Cell> sea(15);
+    for (auto pixel : Shoreline(grid, {1}, sea).pixels) CHECK(pixel == 255);
+    grid.border_behaviors = {1, 1, 1, 1};   // more of the pond
+    for (auto pixel : Shoreline(grid, {1}, surfaces).pixels) CHECK(pixel == 255);
+}
+
 TEST_CASE("shallow water is one surface with the sea, a beach on its land side, and stays shallow") {
     // sand, three tiles of wading water (not surfable: behaviour 0), then the sea
     auto grid = drawn({"####.....", "####.....", "####....."});

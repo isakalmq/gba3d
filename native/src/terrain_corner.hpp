@@ -29,6 +29,20 @@ bool at_cut_bank(const Tiles& tiles, float level) {
     return land && cut;
 }
 
+/// Whether the outline of a cliff's far side runs through a grid intersection from one corner tile to
+/// the next, a tier up. The game draws it as one line, so the cliff is as high there as the lower tier's top.
+inline bool between_far_corners(const std::array<const TerrainTile*, 4>& tiles) {
+    using Surface = TerrainTile::Surface;
+    auto corner = [&](int i) { return tiles[i]->role == SurfaceRole::Corner && tiles[i]->surface == Surface::Slope; };
+    for (int i : {0, 1}) {   // the ground beyond is to the north, the cliff opposite
+        const auto &beyond = *tiles[i], &cliff = *tiles[i ^ 3];
+        if (beyond.surface == Surface::Floor && cliff.surface == Surface::Slope && cliff.height > beyond.height &&
+            corner(i ^ 1) && corner(i ^ 2))
+            return true;
+    }
+    return false;
+}
+
 inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submerged) {
     using Surface = TerrainTile::Surface;
     // Row-major, so flipping bit 0 crosses the column and bit 1 the row.
@@ -87,7 +101,7 @@ inline float terrain_corner(const TerrainInput& in, int cx, int cy, bool& submer
     // blocked lip. Between floors, a receding ridge has no visible face
     // in the source artwork. Centre it between its four height samples.
     if (interior && mapped) {
-        if (floor) return *floor;
+        if (floor && !between_far_corners(tiles)) return *floor;
         float north = (tiles[0]->height + tiles[1]->height) * 0.5f;
         float south = (tiles[2]->height + tiles[3]->height) * 0.5f;
         if (south > north) return (north + south) * 0.5f;

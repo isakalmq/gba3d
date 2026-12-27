@@ -119,16 +119,25 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         ty.label = t.value("label", name);
         std::string ground = t.value("ground", "level");
         if (ground != "level" && ground != "free" && ground != "water" && ground != "shallow" && ground != "bridge" &&
-            ground != "boulder" && ground != "recess" && ground != "overpass")
-            throw std::runtime_error("object type " + name +
-                                     ": ground is level, free, water, shallow, bridge, boulder, recess or overpass");
+            ground != "boulder" && ground != "recess" && ground != "overpass" && ground != "cliff")
+            throw std::runtime_error(
+                "object type " + name +
+                ": ground is level, free, water, shallow, bridge, boulder, recess, overpass or cliff");
         if (ground == "free") ty.ground = ObjectType::Ground::Free;
         if (ground == "recess") ty.ground = ObjectType::Ground::Recess;
         if (ground == "water") ty.ground = ObjectType::Ground::Water;
         if (ground == "shallow") ty.ground = ObjectType::Ground::Shallow;
         if (ground == "bridge") ty.ground = ObjectType::Ground::Bridge;
         if (ground == "overpass") ty.ground = ObjectType::Ground::Overpass;
+        if (ground == "cliff") ty.ground = ObjectType::Ground::Cliff;
         if (ground == "boulder") ty.ground = ObjectType::Ground::Boulder;
+        ty.wet = t.value("wet", false);
+        const std::string opening = t.value("opening", "");
+        if (opening == "niche") ty.opening = Opening::Niche;
+        if (opening == "burrow") ty.opening = Opening::Burrow;
+        if ((ty.ground == ObjectType::Ground::Cliff) != (ty.opening != Opening::None) ||
+            (!opening.empty() && ty.opening == Opening::None))
+            throw std::runtime_error("object type " + name + ": in a cliff there is an opening, a niche or a burrow");
         std::string frag = t.value("fragments", "crate");
         if (frag != "crate" && frag != "hide" && frag != "terrain")
             throw std::runtime_error("object type " + name + ": fragments is crate, hide or terrain");

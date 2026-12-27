@@ -32,6 +32,13 @@ inline bool wall_ends_at_lip(const TerrainInput& in, int x, int y) {
     return level(x - 1) && level(x + 1);
 }
 
+/// Whether tile (x, y) is a lip on level ground with lower ground, not a cliff's rock, north of it.
+inline bool lip_over_ground(const TerrainInput& in, int x, int y) {
+    const auto &t = in.at(x, y), &n = in.at(x, y - 1);
+    return t.role == SurfaceRole::Lip && t.surface == TerrainTile::Surface::Floor && !t.pinned &&
+           n.surface == TerrainTile::Surface::Slope && n.role == SurfaceRole::Ground && n.height < t.height;
+}
+
 struct NorthLip {
     /// How much of the lower tile the slope takes, from its southern edge.
     static constexpr float Run = 1 / 3.f;

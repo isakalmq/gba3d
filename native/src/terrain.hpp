@@ -32,6 +32,7 @@
 #include <vector>
 
 #include "heights.hpp"
+#include "terrain_opening.hpp"
 
 namespace emerald {
 
@@ -75,6 +76,7 @@ struct TerrainTile {
     uint8_t sheer = 0;          // sides (RockEdgeN...) where water ends at the edge, as bent (ShoreSurface::Cliff)
     bool cut_bank = false;      // water whose level land ends in a cut bank, on the tile's edge (ShoreCell::banked)
     bool stone_ground = false;  // exposed rock continues across level ground
+    Opening opening = Opening::None;  // cut into the rock face, which lies smooth around it
     bool pinned = false;        // a structure or an opening must meet the tile's exact outline
     SurfaceRole role = SurfaceRole::Ground;
     bool operator==(const TerrainTile&) const = default;

@@ -390,7 +390,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
-| puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles |
+| puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles, and for a bed's north and south rows where it lies lower in them |
 | tall grass, long grass, ash-covered grass | `overworld/tall_grass` (meshes `long`, and `tuft_0` and `ash_0` to `_3`, picked and turned per tile), one per tile |
 | plain grass | occasional `kenney_nature/grass` tufts |
 | planter, hedge, fence | `overworld/planter`, `overworld/flower_box` in Verdanturf, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
@@ -525,8 +525,9 @@ away from its softened edge, so the wading water reads as a lighter shelf of
 the same sea. Sea rocks contribute line segments where the mesh triangles cross
 the solved water plane, including inside cuts. The shoreline stores shallow
 depth independently of the rock footprint, so the water around a rock in
-the shallows keeps its light colour. Undefined cells beyond the
-buffer do not count as land. The RG8 texture samples eight intervals per tile.
+the shallows keeps its light colour. Beyond the map, water in
+a cut bank has one where the game's border block is land (a pond at the edge of Route 120). The
+open sea has no coast there. The RG8 texture samples eight intervals per tile.
 Red tracks the signed foam distance, green controls the colour transition.
 Beaches fade over three tiles. At steep banks the colour reaches deep blue
 within a tile, so rock segments only need to contribute within that radius.
@@ -534,14 +535,15 @@ within a tile, so rock segments only need to contribute within that radius.
 A second texture holds pond, ocean and total water coverage per metatile.
 The shader divides the filtered style channels by water coverage to keep
 land from diluting a style along the shore. Pond tiles have slow, sparse
-ripples and a continuous bank of exposed brown soil. The soil darkens
-at the waterline. The game also paints the banks' and walls' shadows on the water; ours doesn't,
-shadows are left to the light. Ocean tiles
+ripples and a continuous bank of exposed brown soil (`cut_bank`). The soil darkens
+at the waterline. The game also paints the banks' and walls' shadows on the water; ours doesn't, and the
+sun's shadows don't fall on it either (`WATER_DRY` in `sun.gdshaderinc`): they end with the land and
+the bank. Ocean tiles
 have travelling swells and breaking foam. Other surfable behaviours retain
-the base water treatment. Along some walls the game's water tiles draw a low rock ledge
-(`water_ledges` in the tile table); a third texture marks them and `wall_ledge`
-draws it over the first half tile, except where the wall is to the south. Beside level land
-the sea gets the ponds' brown bank instead (`cut_bank`, marked by a fourth texture). The [tile table](game-data.md#tile-table) selects
+the base water treatment. The sea has the ponds' bank where it lies in a cut bank, which a
+third texture marks. Along a wall's foot the bank carries on where the game's water tiles draw a low
+ledge (`water_ledges` in the tile table, a fourth texture), except where the wall is to the south.
+All of it is one line at the same distance from the shore. The [tile table](game-data.md#tile-table) selects
 styles on each tile, including on routes with both kinds of water.
 
 `assets/terrain/water.gdshader` samples that distance in map coordinates for
@@ -604,6 +606,14 @@ when the camera sees layer 20 (`ReflectionPass`, on no node) but not the view's 
 the shadow passes see every layer). Someone on the water (the player surfing) isn't lifted,
 so their reflection stays under them; the lift eases as they jump on or off.
 
+In the weather where the game mirrors clouds in such water (Route 120's south, Faraway Island), they
+drift over it here too: `WorldReflection::set_clouds` hands `Snapshot::clouds` to the water's shaders
+as global shader parameters (`project.godot`), and `mirrored_clouds` (`clouds.gdshaderinc`) draws
+them after the game's picture, as rounded puffs. `water.gdshader` shows them on the reflecting tiles,
+under the bank and behind the people mirrored, and `puddle.gdshader` in the puddles. They lie
+on the map where the game has them, at the same moment, so a pond shows the same cloud in both
+pictures.
+
 ### Floating logs
 
 Pacifidlog's logs give under the player. The game only swaps their metatiles (afloat, awash, sunk),
@@ -629,7 +639,7 @@ them and for as long as it keeps them. `ground_marks.hpp` (no Godot, `make clien
 how each looks at a moment: footprints and tracks stay until the game starts to flicker them
 out, then fade instead of flickering; a ripple bubbles in place on the tile of whoever made it,
 showing the game's own sequence of pictures, blended into each other, faint and kept inside the
-coast. `WorldMarks::update` draws them in two MultiMeshes of flat quads, rebuilt every
+coast, and only on what is drawn as water (`WorldGround::wet`): the game also makes them on soggy grass. `WorldMarks::update` draws them in two MultiMeshes of flat quads, rebuilt every
 frame: footprints and tire tracks multiplied into the ground under them
 (`assets/terrain/ground_marks.gdshader`, the prints and the straight or turning track drawn by
 the shader), and ripples as light rings on the water (`ripples.gdshader`). Both shaders use the stencil

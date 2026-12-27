@@ -2053,3 +2053,50 @@ TEST_CASE("Route 110's Cycling Road is ridden over and walked under") {
     CHECK(elevation_at(host.grid(), 27, 15) == 15);
     CHECK(level() == 4);
 }
+
+// Route 120's south has WEATHER_SUNNY_CLOUDS (Route120_EventScript_SetWeather, from y 61 on), which
+// mirrors three clouds in its ponds (src/field_weather_effect.c): sCloudSpriteMapCoords puts the
+// middle of each on the north west corner of the tiles below, UpdateCloudSprite moves it a pixel
+// west every other frame, and Weather_SetTargetBlendCoeffs(12, 8, 1) fades it in to 12 of 16.
+TEST_CASE("clouds drift over Route 120's still water") {
+    auto hp = rom_states::finished();
+    GameHost& host = *hp;
+    fly_to(host, 18, 3, "LILYCOVE_CITY");
+    CHECK(host.s().clouds.clouds.empty());
+    RomPlay play(host);
+    play.cross(keys::Left, "ROUTE121");
+    CHECK(host.s().clouds.clouds.empty());
+    CHECK(host.s().clouds.opacity == 0);
+    play.cross(keys::Left, "ROUTE120");
+    REQUIRE(host.s().player->y >= 61);
+    REQUIRE((host.s().clouds.clouds.size() == 3 ||
+             host.run_until([](const FrameResult& r) { return r.snapshot->clouds.clouds.size() == 3; }, 300)));
+
+    // a sprite's x has 9 bits on the hardware and its y 8: 32 by 16 tiles
+    const CloudReflections first = host.s().clouds;
+    CHECK(first.repeat_x == 32.f);
+    CHECK(first.repeat_y == 16.f);
+    CHECK(first.speed == -1.f / 32.f);
+    const std::vector<Pos> tiles{{0, 66}, {5, 73}, {10, 78}};
+    auto apart = [](float a, float b, float repeat) { return std::abs(std::remainder(a - b, repeat)); };
+    for (size_t i = 0; i < tiles.size(); i++) {
+        CHECK(apart(first.clouds[i].y, static_cast<float>(tiles[i].second) - 0.5f, 16) == 0);
+        // side by side as they were made: they all move alike
+        CHECK(apart(first.clouds[i].x - first.clouds[0].x, static_cast<float>(tiles[i].first), 32) == 0);
+    }
+
+    // over the map, whatever the camera does: the player walks north meanwhile
+    int from = host.s().player->y;
+    float before = first.clouds[0].x;
+    for (int f = 1; f <= 96; f++) {
+        host.step(keys::Up);
+        const CloudReflections& now = host.s().clouds;
+        REQUIRE(now.clouds.size() == 3);
+        CHECK(apart(now.clouds[0].x, before - 1.f / 32.f, 32) == 0);
+        CHECK(now.clouds[0].y == first.clouds[0].y);
+        CHECK(now.opacity <= 12.f / 16.f);
+        before = now.clouds[0].x;
+    }
+    CHECK(host.s().player->y < from);
+    CHECK(host.s().clouds.opacity == 12.f / 16.f);
+}

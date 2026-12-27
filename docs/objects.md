@@ -28,6 +28,8 @@ holds each type's label and model:
   its value in either direction. A grey sea rock keeps its origin at the waterline
   while its height varies independently of its footprint. Connected kits must keep
   both jitter values at zero.
+- **`wet`** marks water people walk through (a puddle): their rings spread on it. Where the game calls
+  other ground a puddle, as Route 120's marsh, there are none.
 - **`flat`** is for what lies on the ground (a puddle, a bed of soil) or is open underneath (an
   arch): the ground round it isn't shaded as at the foot of something that stands there.
 - **`sways_from`** is for a plant that the game sways in the wind (`sways` below): the height
@@ -48,6 +50,10 @@ holds each type's label and model:
   arch, side walls and level floor share the cliff material and darken with depth.
   The opening can widen into adjoining dry cliff faces at the same level.
   Only the loose stones at the threshold come from the object model.
+- **`ground: "cliff"`** is for an opening the terrain cuts into a rock face, with no model of its
+  own (`terrain_opening.hpp`). `opening` says which: `niche`, the square hole that a secret base can be
+  made in, or `burrow`, the wide, rough hole down to the ground it becomes with a base in it. The rock lies smooth around it,
+  and it is as deep and dark on every kind of cliff.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate by default. **`fragments: "terrain"`** leaves isolated parts in the terrain, as
   with boulder corners that also occur in cliff faces.
@@ -136,8 +142,15 @@ still needs naming. A lone part of a known object (a fragment) is green too.
 
 ## Trees on other ground
 
-Tilesets redraw the General tileset's one-tile tree (`0x00e`) over their own ground: red
-earth, water, a fence. Those are `evergreen` too. Map one only when the tree's own pixels are the
+The General tileset's small tree is one tile wide and two tall: a crown (`0x00e`) over a trunk
+(`0x017`). In a column of them each tile between has the foot of one tree and the crown of the next
+(`0x0c6`). The tree stands on the tile with its foot, so a metatile that shows only a crown is
+`evergreen.crown`, which draws nothing: with a tree there too, every column has one too many. What
+the crown is drawn over still belongs to its tile: a cliff's foot has its height role
+(`0x0ce` is `face_s`), and a fence is a `fence` (`0x040`).
+
+Tilesets redraw it over their own ground: red
+earth, water, a fence. Those are `evergreen` and `evergreen.crown` too. Map one only when the tree's own pixels are the
 same and just what's behind or under it differs. A tree of another shape or colour needs its own model
 (Fallarbor's, Mossdeep's and Dewford's have theirs) and stays unnamed until it has one (the pink ones on
 Mt. Chimney).
@@ -151,9 +164,8 @@ also show the hedge. The Petalburg patterns match those pairs under the
 `0x1d4 0x1d5` canopy. The hedge itself starts on the next row.
 
 Where something else stands in front of a tree (a row of evergreens, a roof, a wall), the metatile
-below its canopy shows that and no trunk. Behind a building those trees are `tree.behind`: the same
-tree in the same place. Behind evergreens they are `tree.behind.evergreens`: further back and
-smaller, so the tree clears the evergreens and its top still lines up with the trees beside it. Match the canopy over the metatile in front, with
+below its canopy shows that and no trunk. Those trees are `tree.behind`: the same
+tree in the same place. Match the canopy over the metatile in front, with
 `"part": false`, and put it after the pattern of what is in front, which keeps its own object.
 
 ## Connected fences and hedges

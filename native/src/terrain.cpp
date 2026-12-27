@@ -38,7 +38,23 @@ struct Sample {
     float face_height = -1;  // from foot (0) to rim (1), negative outside a layered face
     float rim = 0;      // 0..1: on a convex edge (the light lip of a cliff)
     float hollow = 0;   // 0..1: at a slope's foot (darker)
+    std::optional<V3> normal;  // where the triangles' own would show how the mesh is cut
 };
+
+/// The sample a share t of the way from a to b.
+Sample between(const Sample& a, const Sample& b, float t) {
+    Sample s = a;
+    s.pos = a.pos + (b.pos - a.pos) * t;
+    s.unbent = a.unbent + (b.unbent - a.unbent) * t;
+    for (float Sample::*part : {&Sample::slope, &Sample::crease, &Sample::shelf, &Sample::floor_blend, &Sample::wall,
+                                &Sample::face_height, &Sample::rim, &Sample::hollow})
+        s.*part = lerp(a.*part, b.*part, t);
+    // only what shows of either ground
+    const float ground = (1 - t) * a.floor_blend + t * b.floor_blend;
+    if (ground > 0) s.floor_colour = mix(a.floor_colour, b.floor_colour, t * b.floor_blend / ground);
+    if (a.normal && b.normal) s.normal = *a.normal + (*b.normal - *a.normal) * t;
+    return s;
+}
 
 class Builder {
 public:
@@ -53,6 +69,7 @@ public:
           surfaces_(
               in, far_, [&](const TerrainTile& t) { return is_rock(t); }, [&](int x, int y) { return rising(x, y); }),
           contours_(in, far_, [&](const TerrainTile& t) { return is_rock(t); }) {
+        openings_ = std::ranges::any_of(in.tiles, [](const auto& t) { return t.opening != Opening::None; });
         small_.resize(in.tiles.size(), -1);
         for (int y = 0; y + 1 < in.height; ++y)
             for (int x = 0; x + 1 < in.width; ++x) find_small_rock(x, y);
@@ -526,8 +543,9 @@ private:
         for (int j = y - 1; j <= y + 1; ++j)
             for (int i = x - 1; i <= x + 1; ++i) {
                 const auto& floor = in_.at(i, j);
-                if (floor.is_water() || floor.surface == Surface::None || floor.pinned || surfaces_.wall(i, j))
-                    continue;
+                if (floor.is_water() || floor.surface == Surface::None || floor.pinned) continue;
+                // The ground runs on around a boulder's foot.
+                if (surfaces_.wall(i, j) && floor.surface != Surface::Boulder) continue;
                 V3 q{std::clamp(p.x, i + 0.f, i + 1.f), floor.height, std::clamp(p.z, j + 0.f, j + 1.f)};
                 V3 d = p - q;
                 const bool top = far.side && floor.height == far.level;
@@ -617,6 +635,11 @@ private:
         // the lip looks like a corner cut off the wall.
         const float settled = v * lerp(corners_.at(x, y + 1).wall_ends, corners_.at(x + 1, y + 1).wall_ends, u);
         a *= std::pow(1 - settled, 3.f);
+        // Smooth round an opening in the face, on this tile or beside it.
+        for (int j = y - 1; openings_ && j <= y + 1; ++j)
+            for (int i = x - 1; i <= x + 1; ++i)
+                if (const auto kind = in_.at(i, j).opening; kind != Opening::None)
+                    a *= opening_relief(kind, x + u - i - 0.5f, y + v - j - 0.5f);
         // Settle toward the waterline. blends() only joins tiles that stand in the
         // same water, so both sides of a joined edge fade by the same amount.
         if (auto water = t.standing_water()) a *= smoothstep(0.f, 0.4f, h - *water);
@@ -955,6 +978,86 @@ private:
         }
     }
 
+    /// A tile of a cliff's face with an opening cut into it.
+    void open_face(int x, int y, int n, size_t first, std::vector<Sample>& samples) {
+        const auto& tile = in_.at(x, y);
+        auto add = [&](const Sample& s) {
+            samples.push_back(s);
+            return vertex(s.pos, {}, {}, tile, s.crease, s.face_height);
+        };
+        // The face as the closed tile would have it: the same points, and between them the same shading.
+        std::vector<Sample> grid;
+        for (int j = 0; j <= n; ++j)
+            for (int i = 0; i <= n; ++i) {
+                const float u = static_cast<float>(i) / n, v = static_cast<float>(j) / n;
+                auto along = [&](float du, float dv) {
+                    return surface(x, y, clamp01(u + du), clamp01(v + dv)).pos -
+                           surface(x, y, clamp01(u - du), clamp01(v - dv)).pos;
+                };
+                const V3 normal = cross(along(0, 0.5f / n), along(0.5f / n, 0));
+                grid.push_back(surface(x, y, u, v));
+                grid.back().normal = normal * (1 / std::max(length(normal), 1e-9f));
+            }
+        auto face = [&](float u, float v) {
+            const int i = std::clamp(static_cast<int>(u * n), 0, n - 1),
+                      j = std::clamp(static_cast<int>(v * n), 0, n - 1);
+            auto row = [&](int k) {
+                const auto* at = &grid[static_cast<size_t>(k) * (n + 1) + i];
+                return between(at[0], at[1], u * n - i);
+            };
+            return between(row(j), row(j + 1), v * n - j);
+        };
+        const float foot = face(0.5f, 1).pos.y, top = face(0.5f, 0).pos.y;
+        auto height = [&](OpeningPoint p) { return lerp(foot, top, p.up); };
+        // where the face, which rises to the north, is as high as a point of the outline
+        auto uv = [&](OpeningPoint p) {
+            const float u = 0.5f + p.across;
+            float low = 1, high = 0;
+            for (int i = 0; i < 12; ++i) {
+                const float v = (low + high) / 2;
+                (face(u, v).pos.y <= height(p) ? low : high) = v;
+            }
+            return std::pair{u, low};
+        };
+        // It is cut straight into the face, whichever way the rock leans on either side.
+        std::array<float, 17> profile{};
+        for (size_t k = 0; k < profile.size(); ++k)
+            for (float across : {-0.25f, 0.f, 0.25f}) {
+                const auto [u, v] = uv({across, static_cast<float>(k) / (profile.size() - 1)});
+                profile[k] += face(u, v).pos.z / 3;
+            }
+        auto z = [&](float up) {
+            const float at = clamp01(up) * (profile.size() - 1);
+            const auto k = std::min(static_cast<size_t>(at), profile.size() - 2);
+            return lerp(profile[k], profile[k + 1], at - static_cast<float>(k));
+        };
+        // A niche goes in square to the slope, a burrow level into the cliff.
+        V3 in{0, 0, -1};
+        if (tile.opening == Opening::Niche) {
+            const float bottom = 0.3f, up = 0.75f;
+            const float run = z(bottom) - z(up), rise = height({0, up}) - height({0, bottom});
+            in = V3{0, -run, -rise} * (1 / std::hypot(run, rise));
+        }
+        opening_patch(
+            tile.opening, n,
+            [&](float u, float v, float near) {
+                Sample s = face(u, v);
+                s.pos.z = lerp(s.pos.z, z((s.pos.y - foot) / std::max(top - foot, 1e-3f)), near * near);
+                return add(s);
+            },
+            uv,
+            [&](OpeningPoint p, float depth, float dark) {
+                Sample s = face(0.5f + p.across, uv(p).second);
+                if (depth > 0) s.normal.reset();
+                s.pos = V3{x + 0.5f + p.across, height(p), z(p.up)} + in * depth;
+                const auto i = add(s);
+                out_.shadows.push_back({i, dark});
+                return i;
+            },
+            [&](uint32_t a, uint32_t b, uint32_t c) { triangle(a, b, c); });
+        surface_tiles_.push_back({x, y, first, n, static_cast<size_t>(4 * n), std::move(samples)});
+    }
+
     /// The surface of one tile: a grid of quads (one quad if nothing shapes it).
     void tile(int x, int y) {
         int n = detailed_[index(x, y)] ? subdivisions(x, y) : varied_[index(x, y)] ? GroundQuads : 1;
@@ -978,6 +1081,10 @@ private:
                 [&](float u, float v) { return add(surface(x, y, u, v)); }, inside,
                 [&](uint32_t a, uint32_t b, uint32_t c) { triangle(a, b, c); });
             surface_tiles_.push_back({x, y, first, n, static_cast<size_t>(4 * n), std::move(samples)});
+            return;
+        }
+        if (tile.opening != Opening::None) {
+            open_face(x, y, n, first, samples);
             return;
         }
         samples.reserve(static_cast<size_t>(n + 1) * static_cast<size_t>(n + 1));
@@ -1034,12 +1141,17 @@ private:
         std::unordered_map<int64_t, V3> shared;
         // The extra vertices at rib corners deliberately shade independently.
         for (const auto& st : surface_tiles_)
-            for (size_t i = st.first; i < st.first + st.shared; ++i) shared[key(i)] = shared[key(i)] + acc[i];
+            for (size_t k = 0; k < st.shared; ++k) {
+                const size_t i = st.first + k;
+                // as much as the quads it stands for
+                const auto& own = st.samples[k].normal;
+                shared[key(i)] = shared[key(i)] + (own ? *own * (1.f / static_cast<float>(st.n * st.n)) : acc[i]);
+            }
         for (const auto& st : surface_tiles_) {
             const auto& t = in_.at(st.x, st.y);
             for (size_t k = 0; k < st.samples.size(); k++) {
                 size_t i = st.first + k;
-                V3 nrm = k < st.shared ? shared[key(i)] : acc[i];
+                V3 nrm = k < st.shared ? shared[key(i)] : st.samples[k].normal.value_or(acc[i]);
                 float len = length(nrm);
                 nrm = len > 1e-9f ? nrm * (1 / len) : V3{0, 1, 0};
                 out_.normals[i * 3] = nrm.x, out_.normals[i * 3 + 1] = nrm.y, out_.normals[i * 3 + 2] = nrm.z;
@@ -1129,6 +1241,7 @@ private:
     static constexpr int GroundQuads = 4;   // quads along a tile's edge where its ground colour changes
     std::vector<bool> detailed_;
     std::vector<bool> varied_;
+    bool openings_ = false;  // whether any tile has one
     std::vector<SurfaceTile> surface_tiles_;
     TerrainMesh out_;
 };

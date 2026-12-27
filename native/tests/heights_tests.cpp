@@ -99,6 +99,9 @@ TEST_SUITE("data") {
         // The shallows at the foot of Mossdeep's two-tier cliff.
         REQUIRE(h.coastal_at("MOSSDEEP_CITY", 21, 23));
         CHECK(h.coastal_at("MOSSDEEP_CITY", 21, 23)->base == h.map("MOSSDEEP_CITY")->at(21, 24));
+        // The white rock's far edge on Route 126 (metatiles 0x339 and 0x2b4) stands in the open sea like
+        // its face (0x342): bare rock is no beach, though its top has a ground class of its own.
+        for (auto [x, y] : {std::pair{6, 49}, {7, 50}, {8, 51}}) CHECK(h.coastal_at("ROUTE126", x, y));
         // Open ocean beside Devon, including where grass gives way to paving above.
         for (int y : {9, 12, 16}) {
             REQUIRE(h.coastal_at("RUSTBORO_CITY", 5, y));
@@ -116,6 +119,18 @@ TEST_SUITE("data") {
         CHECK(material("ROUTE105", 18, 42) == "sand");
         CHECK((h.rock_at("ROUTE105", 5, 15) & RockInSea) != 0);
         CHECK(material("ROUTE105", 10, 30) == "rock");
+    }
+
+    TEST_CASE("the ground of long grass ends with the grass") {
+        const auto& h = shipped();
+        auto material = [&](const char* map, int x, int y) {
+            return h.ground_classes.at(h.ground_class_at(map, 2 * x, 2 * y).value()).name;
+        };
+        // Route120/map.bin: 0x015 is MB_LONG_GRASS, and 0x208 (MB_LONG_GRASS_SOUTH_EDGE) the lawn south of it
+        CHECK(material("ROUTE120", 29, 59) == "grass.long");
+        CHECK(material("ROUTE120", 29, 60) == "grass");
+        CHECK(material("ROUTE119", 31, 24) == "grass.long");
+        CHECK(material("ROUTE119", 31, 25) == "grass");
     }
 
     TEST_CASE("the white crater is pale rock, inside and out") {
@@ -411,6 +426,30 @@ TEST_SUITE("data") {
         for (int y : {83, 86, 87, 88, 89}) CHECK(shipped().surface_at("ROUTE119", 24, y) == SurfaceRole::Face);
     }
 
+    TEST_CASE("Route 120's cliffs turn at their corners, and its lawns stay green up to their edges") {
+        const Heights& h = shipped();
+        // data/layouts/Route120/map.bin: the small rock with 0x230, 0x232 over 0x240, 0x242
+        for (auto [x, y] : {std::pair{3, 50}, {4, 50}, {3, 51}, {4, 51}})
+            CHECK(h.surface_at("ROUTE120", x, y) == SurfaceRole::Corner);
+        for (int y : {79, 80, 81}) CHECK(h.surface_at("ROUTE120", 29, y) == SurfaceRole::Face);  // 0x238
+        CHECK(h.surface_at("ROUTE120", 24, 22) == SurfaceRole::Lip);                             // 0x20e
+        for (int x = 32; x <= 38; x++) {   // the wall's lower row, behind the crowns of trees (0x0ce)
+            CHECK(h.surface_at("ROUTE120", x, 85) == SurfaceRole::Face);
+            CHECK(h.at("ROUTE120", x, 85) == h.at("ROUTE120", x, 86));
+        }
+        const MapHeights* route = h.map("ROUTE120");
+        REQUIRE(route);
+        // The line at the north of a lawn (0x002) is a step down to the next lawn, and a level bank by the lake.
+        for (int y : {77, 78}) CHECK(h.surface_at("ROUTE120", 33, y) == SurfaceRole::Lip);
+        CHECK(h.at("ROUTE120", 33, 78) == h.at("ROUTE120", 33, 77).value() + 2);
+        CHECK(h.surface_at("ROUTE120", 26, 79) == SurfaceRole::Ground);
+        CHECK(h.at("ROUTE120", 26, 79) == h.at("ROUTE120", 26, 80));
+        // the two lawns with a lip at their far edge (0x26c, 0x0d3), and the bare rock on the small rock (0x231)
+        for (auto [x, y, ground] : {std::tuple{32, 77, "grass"}, {32, 78, "grass"}, {7, 52, "rock"}})
+            for (int q = 0; q < 4; q++)
+                CHECK(h.ground_classes[route->ground_class(2 * x + q % 2, 2 * y + q / 2)].name == ground);
+    }
+
     TEST_CASE("Lavaridge's hot spring is level with the town, a cliff below the duckboards") {
         const Heights& h = shipped();
         // the water (0x2a3), the lawn behind the Pokemon Center (0x24a), the hot sand (0x2a8), the paths
@@ -423,7 +462,7 @@ TEST_SUITE("data") {
         REQUIRE(town);
         CHECK(h.ground_classes[town->ground_class(8, 16)].name == "sand.hot");
         CHECK(h.ground_classes[town->ground_class(20, 20)].name == "sand");
-        CHECK(h.ground_classes[town->ground_class(18, 6)].name == "grass");  // not the path at its front
+        CHECK(h.ground_classes[town->ground_class(18, 6)].name == "grass"); // not the path at its front
     }
 
     TEST_CASE("Ever Grande's stone walls stand on the level ground of the path they line") {
@@ -434,13 +473,13 @@ TEST_SUITE("data") {
         const MapHeights* city = h.map("EVER_GRANDE_CITY");
         REQUIRE(city);
         CHECK(h.ground_classes[city->ground_class(44, 58)].name == "paving.brick");
-        CHECK(h.ground_classes[city->ground_class(38, 56)].name == "grass");  // 0x001
+        CHECK(h.ground_classes[city->ground_class(38, 56)].name == "grass"); // 0x001
     }
 
     TEST_CASE("past Littleroot Town's edges the border forest stands on grass") {
-    // Littleroot connects only to Route 101 (up); west, east and south its border block,
-    // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the
-    // town's ground, as the 3D view does, it's grass, not unknown.
+        // Littleroot connects only to Route 101 (up); west, east and south its border block,
+        // trees (data/layouts/LittlerootTown: border.bin), fill the view. Filled in from the
+        // town's ground, as the 3D view does, it's grass, not unknown.
         const Heights& h = shipped();
         constexpr int Margin = 8, W = 2 * (20 + 2 * Margin), H = 2 * (20 + 2 * Margin);
         std::vector<int> cells(static_cast<size_t>(W * H));
@@ -448,7 +487,7 @@ TEST_SUITE("data") {
             for (int qx = 0; qx < W; qx++)
                 cells[static_cast<size_t>(qy) * W + qx] =
                     h.ground_class_at("LITTLEROOT_TOWN", qx - 2 * Margin, qy - 2 * Margin).value_or(-1);
-        REQUIRE(cells[static_cast<size_t>(2 * Margin) * W] == -1);   // west of the town: no map
+        REQUIRE(cells[static_cast<size_t>(2 * Margin) * W] == -1); // west of the town: no map
         for (const auto& c : h.ground_classes) {
             INFO(c.name);
             CHECK(c.fill_last == (c.name.starts_with("water") || c.name == "seabed")); // grounds_bpee.json's fill_last

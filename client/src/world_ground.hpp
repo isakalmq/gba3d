@@ -31,6 +31,9 @@ public:
     /// as with nobody on it.
     float under(const emerald::MapGrid& grid, TileVec pos, bool afloat = false, std::optional<int> level = std::nullopt,
                 bool at_rest = false) const;
+    /// Whether tile (x, y) is drawn as water: surfable, or a puddle. The game also calls soggy ground a
+    /// puddle (Route 120's marsh), which is drawn as grass. True of any tile where the map's ground isn't known.
+    bool wet(const emerald::MapGrid& grid, int x, int y) const;
     /// The grid of the ground below the bridges people also pass under.
     const emerald::MapGrid& below(const emerald::MapGrid& grid) const {
         return plan_ && plan_->under_decks ? *plan_->under_decks : grid;

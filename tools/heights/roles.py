@@ -37,3 +37,10 @@ def is_cliff(role: str | None) -> bool:
 def directions(role: str | None, kind: str) -> set[str]:
     """The directions of a role's parts of one kind ("ledge_s+ledge_w", "ledge": s and w)."""
     return {d for k, d in parts(role) if k == kind}
+
+
+def over(role: str | None, wet: bool) -> str | None:
+    """A role for what lies north of its tile. The game draws one brown line where ground ends to
+    the north, above water and above lower ground alike: "bank_n" is a bank, level with the
+    water, or else a lip."""
+    return role if role != "bank_n" else "flat" if wet else "lip_n"

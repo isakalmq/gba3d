@@ -62,6 +62,8 @@ struct MapGrid {
     /// The behaviour of the metatile the game draws at (bx, by): the buffer's, or the border
     /// block's outside it (MapGridGetMetatileBehaviorAt).
     int drawn_behavior(int bx, int by) const;
+    /// Whether the game draws anything past the map (the border block).
+    bool has_border() const { return border[0] != gen3::GridUndefined; }
     bool defined(int bx, int by) const { return inside(bx, by) && block(bx, by) != gen3::GridUndefined; }
 
     /// (width, height) of the map proper, in map coordinates.

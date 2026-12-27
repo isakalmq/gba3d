@@ -7,6 +7,7 @@
 
 #include "support.hpp"
 #include "terrain.hpp"
+#include "terrain_corner.hpp"
 #include "terrain_edges.hpp"
 #include "terrain_lips.hpp"
 
@@ -74,6 +75,26 @@ TEST_SUITE("data") {
         CHECK_FALSE(NorthLip::behind(in, 1, 0, 0));
         in.tiles[4].pinned = true;
         CHECK_FALSE(NorthLip::behind(in, 1, 0, 1));
+    }
+
+    TEST_CASE("the outline of a rock's far side runs on between the corners of its tiers") {
+        // the cave rock on Route 120: a tier of four tiles, and one of two behind it
+        const std::vector<std::string> kinds{"......", "..##..", ".####.", ".####."};
+        for (bool mirrored : {false, true}) {
+            CAPTURE(mirrored);
+            auto in = input(kinds, {"000000", "001100", "001100", "000000"});
+            for (int x : {1, 2, 3, 4}) in.tiles[6 * 2 + x].role = SurfaceRole::Corner;
+            for (int x : {2, 3}) {
+                in.tiles[6 * 1 + x].role = SurfaceRole::Corner;
+                in.tiles[6 * 2 + x].role = SurfaceRole::Ground;
+            }
+            const int x = mirrored ? 4 : 2;
+            bool submerged = false;
+            CHECK(terrain_corner(in, x, 2, submerged) == 1);
+            // without the next tier's corner it is the ground's
+            in.tiles[6 * 1 + (mirrored ? 3 : 2)].role = SurfaceRole::Face;
+            CHECK(terrain_corner(in, x, 2, submerged) == 0);
+        }
     }
 
     TEST_CASE("a crisp ground's share of the rock at its foot can be taken apart again") {

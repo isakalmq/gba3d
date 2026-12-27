@@ -89,6 +89,29 @@ TEST_CASE("water with a ledge is marked by its metatile") {
     CHECK(p.water_banks[at + 1] == 0);
 }
 
+TEST_CASE("the water under a rock's foot is the pond's in a pond and the sea's in the sea") {
+    // Route 105's rock in the sea; the same rock with a pond around it
+    const auto* map = bpee().heights.map("ROUTE105");
+    REQUIRE(map);
+    int rx = -1, ry = -1;
+    for (int y = 1; y < map->height - 1 && rx < 0; ++y)
+        for (int x = 1; x < map->width - 1 && rx < 0; ++x)
+            if (bpee().heights.rock_at("ROUTE105", x, y) & emerald::RockInSea) rx = x, ry = y;
+    REQUIRE(rx >= 0);
+    for (bool pond : {false, true}) {
+        CAPTURE(pond);
+        auto g = grid_of(map->width, map->height, bpee().data.behavior(pond ? "MB_POND_WATER" : "MB_OCEAN_WATER"));
+        const auto i = static_cast<size_t>(ry + g.offset) * g.width + rx + g.offset;
+        g.behaviors[i] = static_cast<uint8_t>(bpee().data.behavior("MB_NORMAL"));
+        g.blocks[i] |= 1 << gen3::GridCollisionShift;
+        WorldPlan p = gba3d::plan_world(g, bpee(), "ROUTE105");
+        REQUIRE(p.water_styles.size() > 4 * i);
+        CHECK(p.water_styles[4 * i + 2] == 255);
+        CHECK(p.water_styles[4 * i] == (pond ? 255 : 0));
+        CHECK(p.water_styles[4 * i + 1] == (pond ? 0 : 255));
+    }
+}
+
 TEST_CASE("the sea doesn't mirror the world, as in the game") {
     auto g = grid_of(4, 3, bpee().data.behavior("MB_OCEAN_WATER"));
     WorldPlan p = gba3d::plan_world(g, bpee(), "NO_SUCH_MAP");
@@ -199,6 +222,39 @@ TEST_CASE("cave mouths replace only their own door and stand on the walkable war
         CHECK(tile.stone_ground == (e.tile == 0x261));
         REQUIRE(count(plan, "door") == 1);
         CHECK(plan.batch("door")->xf.front().origin[0] == e.x + 3.5f);
+    }
+}
+
+TEST_CASE("a secret base in a cliff is cut into the terrain, lower than a cave's mouth when it is open") {
+    // sSecretBaseEntranceMetatiles in secret_base.c: the closed metatiles and the open ones
+    // Route 120's map.json has a place for a base at (28, 62).
+    const int x = 28, y = 62;
+    const auto* map = bpee().heights.map("ROUTE120");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (const auto& [addr, name] : bpee().data.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_Fallarbor") g.secondary_tileset = addr;
+    }
+    using emerald::Opening;
+    for (auto [metatile, opening] : {std::pair{0x1a0, Opening::Niche},
+                                     {0x1a8, Opening::Niche},
+                                     {0x1b0, Opening::Niche},
+                                     {0x208, Opening::Niche},
+                                     {0x1a1, Opening::Burrow},
+                                     {0x1a9, Opening::Burrow},
+                                     {0x1b1, Opening::Burrow},
+                                     {0x210, Opening::Burrow}}) {
+        CAPTURE(metatile);
+        auto i = static_cast<size_t>(y + g.offset) * g.width + x + g.offset;
+        g.blocks[i] = static_cast<uint16_t>(metatile | 1 << 10);   // blocked
+        auto plan = gba3d::plan_world(g, bpee(), "ROUTE120");
+        const auto& tile = plan.terrain_input.at(x - plan.terrain_input.x0, y - plan.terrain_input.y0);
+        CHECK((tile.surface == Surface::Slope || tile.surface == Surface::Bank));   // rock, by the lake
+        CHECK(tile.opening == opening);
+        for (const char* model :
+             {"identified", "blocked", "overworld/cave_entrance#rock", "overworld/cave_entrance#ash"})
+            CHECK(count(plan, model) == 0);
     }
 }
 

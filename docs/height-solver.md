@@ -37,6 +37,7 @@ edge, what `h(neighbour) - h(tile)` is: a hard range plus a preferred value.
 | `door_s` | N | 2 | | a door or cave mouth in a south face: heights treat it as `face_s`, but the player walks into it (the client will let them through) |
 | `face_e`, `face_w` | W, E | ≥ 2 | 2 | a side face looking east (high ground west) or west: one step, more if the map needs it |
 | `lip_n`, `lip_e`, `lip_s`, `lip_w` | that way | ≤ -2 | -2 | the top of a drop you can't see the face of: at least a step down |
+| `bank_n` | | | | the brown line where a lawn ends to the north. The game draws the same line above water and above lower ground, so what lies there decides (`roles.over`): over water the tile is `flat`, a bank level with it, else `lip_n` |
 | `ledge_n`, `ledge_e`, `ledge_s`, `ledge_w` | that way | -2 to 0 | -1 | a ledge: half a step down; none (a mound), or a full step where it continues a cliff (Route 115) |
 | `corner_in_ne`, `_nw`, `_se`, `_sw` | all four | 0 or higher toward the high ground (more than 2 is `corner.steep`), 0 or lower away | 2 toward, 0 away | an inner corner: the cliff bends around low ground, high ground beside it on two sides |
 | `corner_out_ne`, `_nw`, `_se`, `_sw` | all four | 0 or higher toward the high ground (more than 2 is `corner.steep`), 0 or lower away | 0 | a plateau's own corner: high ground only diagonally behind it |
@@ -324,7 +325,8 @@ the game draws it. How a 3D view draws the meeting of two classes is up to the v
   unlike every example stays unknown (`null`). Edit the guesses by hand; seeding keeps
   what's there.
 - `covered` means something stands on the ground. Covered quarters, blocked tiles (trees,
-  buildings, fences, rock), cliffs (tiles with a cliff role) and unknown quarters take
+  buildings, fences, rock), cliffs (tiles with a face's or a corner's role; a lip keeps the
+  class of its metatile, the ground on top) and unknown quarters take
   the ground around them (`grounds.resolve`): in rings outward from the known quarters,
   each the commonest class among its neighbours at the same solved elevation.
   The same restriction applies when the view fills its border and carries land onto
@@ -405,7 +407,10 @@ The mesh is then shaped like this:
   so are the tiles under an object ([objects.md](objects.md)); one without a model yet gets a
   white crate with a cross on each side, the size of its footprint;
 - so are blocked tiles whose role is plain ground (`flat` in the role table): the tops of
-  cliffs people can't climb are as level as the ground they walk on;
+  cliffs people can't climb are as level as the ground they walk on. A lawn stays level up to its
+  lip. Bare rock (a ground class whose look is `stone`) rounds off at its lip instead, so that
+  someone standing right behind it shows in the view from the south. Trees on a lawn's lip don't
+  change that;
 - other blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *slopes*: each
   corner takes the highest tile meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
@@ -416,9 +421,14 @@ The mesh is then shaped like this:
   slopes spread the rise across the tile, easing to a flat tangent at both
   ends. A blocked lip carrying part of a slope uses the same material
   blending as the face. Relief fades on slopes that turn away from the camera.
+  The outline of a rock's far side runs from the corner tile of one tier to the corner of the next
+  (`between_far_corners`). Where they touch, the rock is as high as the lower tier's top, though
+  the ground beyond meets there too: brought down to it, the outline would have a notch.
 - a floor that drops to the north has no face in the artwork, only its lip. The mesh stands a
   narrow slope behind it, in the last third of the lower tile (`terrain_lips.hpp`). The lip hides
-  it from the game's view; without it the edge would cut notches into the faces beside it.
+  it from the game's view; without it the edge would cut notches into the faces beside it. The
+  lip's edge shows the cliff's rock all along, as the line in the artwork does, also where trees
+  stand on the lower ground (`lip_over_ground`).
 - the mesh follows the outline of the shelves, on land and over water alike
   (`terrain_contours.hpp`). Only on level ground does the face footprint determine the turn. At
   each turn three quadrants meet one, and the shared corner moves toward the lone quadrant by a
@@ -467,7 +477,8 @@ The mesh is then shaped like this:
   above the waterline. A submerged corner stores the water surface height and
   a separate flag. Only the foot sinks below that plane after shaping,
   so the seabed depth cannot steepen the exposed wall. The exporter
-  joins blocked faces, lips, corners and rock tops where their height roles connect.
+  joins blocked faces, lips, corners and rock tops where their height roles connect. A lip
+  that shows ground of its own (a lawn above a lake) is that ground, not part of the rock.
   It samples open water and shallows on the outward sides. Blocked water
   contributes where its facing edge explicitly depicts a beach.
   When the samples agree on a water level,
@@ -527,7 +538,7 @@ of adjoining segments.
 Dry faces and wet banks share one rock material. Ground blends into the face
 between 0.04 and 0.38 tile from the nearest adjoining floor, with vertical
 separation counting twice. An intermediate row of wall has no floor to sample,
-even where a facet points upward. Stone floors carry their grain across the
+even where a facet points upward. The ground a boulder stands on is a floor too. Stone floors carry their grain across the
 join. The shader receives rock coverage in UV2.x and a wall marker of −2 in
 UV.y. Normals control light and facets. Layered cliffs follow the same outline,
 floor blend and colours; only their ribs and bands differ, and their UV.y holds

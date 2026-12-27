@@ -19,6 +19,7 @@
 #include <vector>
 
 #include "map_grid.hpp"
+#include "terrain_opening.hpp"
 
 namespace emerald {
 
@@ -93,12 +94,17 @@ struct ObjectType {
     /// Water and Shallow: draw the water the object stands in. Bridge: water follows the
     /// adjacent water level while the model stands at the tile's own height.
     /// Recess: continue the cliff along the tile edges with a level opening to the south.
+    /// Cliff: cut into a rock face, which stays the terrain's (`opening`).
     /// Overpass: a bridge people also pass under. The ground beside it carries on below, and
     /// the model stands on a deck with a height of its own (Heights::deck_at).
-    enum class Ground { Level, Free, Water, Shallow, Bridge, Boulder, Recess, Overpass };
+    enum class Ground { Level, Free, Water, Shallow, Bridge, Boulder, Recess, Overpass, Cliff };
     Ground ground = Ground::Level;
+    /// Cliff only: what the terrain cuts into its face.
+    Opening opening = Opening::None;
     /// A part of it found alone (a forest's edge, past the trunks) draws nothing; else a crate.
     bool hide_fragments = false;
+    /// It is water people walk through (a puddle): their rings spread on it.
+    bool wet = false;
     /// How far above its tiles' ground people stand on it, in tiles: halfway up a flight of
     /// stairs, whose tiles are the foot of the cliff they climb. 0 for most things.
     float stand_height = 0;

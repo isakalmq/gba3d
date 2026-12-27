@@ -1,4 +1,4 @@
-"""The plants a secret base can be made in: the big pointed tree and the wide shrub.
+"""What a secret base can be made in: the big pointed tree and the wide shrub.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/secret_base.py \\
         [-- OUTDIR] [--variant NAME] [--blend FILE]
@@ -12,7 +12,9 @@ writes both to godot/assets/overworld, or only --variant's:
                 the row behind), on Routes 119 and 120: a long mound of the same leaves, a mesh per
                 width, `three` and `four`
 
-The game draws both in the colours of the small evergreens they stand among, so they are built of the
+The third, the niche in a cliff, is cut into the terrain's own rock (native/src/terrain_opening.hpp).
+
+The game draws the plants in the colours of the small evergreens they stand among, so they are built of the
 same sprays (evergreen.py). The pale patches on the shrub's top are light on the lumps there, one to
 each tile between the ends.
 

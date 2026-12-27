@@ -51,6 +51,18 @@ The generator reads all of these from the decomp. The ripple lies at the mover's
 pixels below the middle of their tile (`DoRippleFieldEffect`). The real-ROM tests walk and
 ride the Mach Bike over Route 104's beach and surf Petalburg's pond.
 
+## Clouds in the water
+
+`WEATHER_SUNNY_CLOUDS` (Route 120 from y 61 on, and Faraway Island's entrance) mirrors three clouds in the
+ponds and puddles (`src/field_weather_effect.c`): sprites made from `sCloudSpriteTemplate`, behind the
+ground's tiles, so they show only where those are see-through. `read_clouds` finds them by that
+template and places them on the map like the marks above. `UpdateCloudSprite` moves them a pixel
+west every other frame, for ever: the hardware keeps 9 bits of a sprite's x and 8 of its y, so
+each comes round again every 512 by 256 pixels, 32 by 16 tiles. The weather fades them in and out through
+the blend register (`Weather_SetTargetBlendCoeffs`), which gives their opacity: 12 of 16 at most.
+The template and the step are generated from the decomp (`bpee.json`'s `clouds`). A real-ROM
+test flies to Lilycove and walks to Route 120.
+
 ## Doors
 
 The game draws a door opening and closing itself (`src/field_door.c`), in the tiles of the

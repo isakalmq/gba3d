@@ -1117,6 +1117,113 @@ TEST_SUITE("data") {
         CHECK(highest(shelf, 2, 2) == doctest::Approx(highest(dry, 2, 2)));
     }
 
+    TEST_CASE("a cliff beside a boulder blends into the ground they both stand on") {
+        auto in = input({"....", "####", "....", "...."}, {"3333", "1111", "1111", "1111"});
+        for (int x = 0; x < 4; ++x) in.tiles[4 + x].role = SurfaceRole::Face;
+        auto coverage = [](const TerrainMesh& mesh, float x, float z) {
+            std::vector<float> rock;
+            for (size_t i = 0; i < mesh.vertex_count(); ++i) {
+                auto [px, py, pz] = at(mesh, i);
+                if (std::fabs(px - x) < 1e-4f && std::fabs(pz - z) < 1e-4f) rock.push_back(mesh.attributes[4 * i + 2]);
+            }
+            REQUIRE_FALSE(rock.empty());
+            return *std::min_element(rock.begin(), rock.end());
+        };
+        const auto open = build_terrain(in);
+        auto& boulder = in.tiles[2 * 4 + 1];
+        boulder.surface = Surface::Boulder;
+        boulder.rock_edges = RockEdgeN | RockEdgeE | RockEdgeS | RockEdgeW;
+        const auto beside = build_terrain(in);
+        CHECK(coverage(open, 1.5f, 2) == 0);
+        CHECK(coverage(beside, 1.5f, 2) == 0);
+    }
+
+    TEST_CASE("an opening is cut into a cliff's face, with nothing standing out of it") {
+        auto in = input({".....", "#####", "....."}, {"22222", "11111", "11111"});
+        for (int x = 0; x < 5; ++x) in.tiles[5 + x].role = SurfaceRole::Face;
+        auto plain = styles();
+        for (auto& style : plain) style.relief = 0;
+        for (auto kind : {Opening::Niche, Opening::Burrow}) {
+            CAPTURE(static_cast<int>(kind));
+            // The face it is cut into, as it lies without relief: the rock is 1 high at the back and 0 in front.
+            in.styles = &plain;
+            in.tiles[7].opening = Opening::None;
+            const auto face = build_terrain(in);
+            auto surface = [&](float z) { // the height of the face in the middle of the tile
+                const float at = (z - 1) * in.detail, row = std::clamp(std::floor(at), 0.f, in.detail - 1.f);
+                auto height = [&](float r) { return heights_at(face, 2.5f, 1 + r / in.detail).at(0); };
+                return std::lerp(height(row), height(row + 1), at - row);
+            };
+            in.tiles[7].opening = kind;
+            const auto cut = build_terrain(in);
+            // the tiles beside it share its edges
+            for (float x : {2.f, 3.f})
+                for (int k = 0; k <= in.detail; ++k) {
+                    const auto h = heights_at(cut, x, 1 + static_cast<float>(k) / in.detail);
+                    REQUIRE(h.size() >= 2);
+                    for (float y : h) CHECK(y == doctest::Approx(h[0]));
+                }
+            float west = 9, east = 0, low = 9, high = 0, darkest = 0;
+            for (auto [i, dark] : cut.shadows) {
+                const auto [x, y, z] = at(cut, i);
+                CHECK(y <= surface(z) + 0.12f); // the grid of the face is that coarse
+                west = std::min(west, x), east = std::max(east, x);
+                low = std::min(low, y), high = std::max(high, y), darkest = std::max(darkest, dark);
+            }
+            CHECK(darkest == 1);
+            // As the game draws them, of 16 pixels: a square of 8 in the middle of the face, and a hole
+            // 14 wide whose top is 13 up (General 0x1b0 and 0x1b1), open here down to the ground.
+            const bool niche = kind == Opening::Niche;
+            CHECK(east - west == doctest::Approx(niche ? 8 / 16.f : 14 / 16.f).epsilon(0.1));
+            CHECK(high == doctest::Approx(1 + (niche ? 12 / 16.f : 13 / 16.f)).epsilon(0.04));
+            CHECK(low == doctest::Approx(niche ? 1 + 4 / 16.f : 1.f).epsilon(0.04));
+        }
+    }
+
+    TEST_CASE("a lip shows its rock over trees on the ground below as over the open ground") {
+        auto in = input({"....", "....", "...."}, {"1111", "2222", "2222"});
+        for (int x = 0; x < 4; ++x) in.tiles[4 + x].role = SurfaceRole::Lip;
+        auto rock = [&](const TerrainMesh& m, float x) {
+            float most = 0;
+            for (size_t i = 0; i < m.vertex_count(); ++i)
+                if (auto [px, py, pz] = at(m, i); std::fabs(px - x) < 1e-4f && std::fabs(pz - 1) < 1e-4f && py > 1.9f)
+                    most = std::max(most, m.attributes[4 * i + 2]);
+            return most;
+        };
+        const auto open = build_terrain(in);
+        in.tiles[1].surface = in.tiles[2].surface = Surface::Slope;
+        const auto trees = build_terrain(in);
+        for (float x : {0.5f, 1.5f, 2.5f, 3.5f}) {
+            CAPTURE(x);
+            CHECK(rock(open, x) > 0.9f);
+            CHECK(rock(trees, x) > 0.9f);
+        }
+    }
+
+    TEST_CASE("a lip's rock starts with the wall that ends at it, also beside a tree") {
+        // Route 120 by the puddle: the wall falls to the east, and trees stand on the lawn west of it
+        auto in = input({"..#..", "..#..", "....."}, {"22111", "22111", "22222"});
+        for (int y = 0; y < 2; ++y) in.tiles[5 * y + 2].role = SurfaceRole::Face;
+        for (int x = 2; x < 5; ++x) in.tiles[10 + x].role = SurfaceRole::Lip;
+        // how much rock the ground shows there, not the drop below its edge
+        auto rock = [&](const TerrainMesh& m, float x, float z) {
+            float most = -1;
+            for (size_t i = 0; i < m.vertex_count(); ++i)
+                if (auto [px, py, pz] = at(m, i); std::fabs(px - x) < 0.02f && std::fabs(pz - z) < 0.02f &&
+                                                  std::fabs(py - 2) < 0.05f && m.normals[3 * i + 1] > 0.5f)
+                    most = std::max(most, m.attributes[4 * i + 2]);
+            return most;
+        };
+        for (bool tree : {false, true}) {
+            CAPTURE(tree);
+            for (int y = 0; tree && y < 2; ++y) in.tiles[5 * y + 1].surface = Surface::Slope;
+            const auto mesh = build_terrain(in);
+            CHECK(rock(mesh, 2, 2) >= 0);
+            CHECK(rock(mesh, 2, 2) < 0.1f);
+            CHECK(rock(mesh, 2.5f, 2) > 0.9f);
+        }
+    }
+
     TEST_CASE("diagonal stone lips slope to the path without exposing vertical triangles") {
         auto in = input({"..##", ".###", "####", "####"}, {"0001", "0011", "0111", "1111"});
         for (auto& tile : in.tiles) tile.stone_ground = true;
@@ -1308,7 +1415,7 @@ TEST_SUITE("data") {
     }
 
     TEST_CASE("free tiles that blend share their edges exactly") {
-    // two face tiles side by side: every vertex on their shared edge is at the same place in both
+        // two face tiles side by side: every vertex on their shared edge is at the same place in both
         auto in = input({"..", "##", ".."}, {"11", "00", "00"});
         in.detail = 6;
         auto m = build_terrain(in);
@@ -1318,7 +1425,7 @@ TEST_SUITE("data") {
             (void)y;
             if (z > 1 + 1e-4f && z < 2 - 1e-4f && std::fabs(x - 1) < 0.5f) on_edge.insert(at(m, i));
         }
-    // the shared edge's inner vertices: once from each tile, at the very same spot
+        // the shared edge's inner vertices: once from each tile, at the very same spot
         std::map<P, int> count;
         for (const auto& p : on_edge) count[p]++;
         int pairs = 0;
@@ -1328,18 +1435,18 @@ TEST_SUITE("data") {
     }
 
     TEST_CASE("a drop to lower ground gets a rounded rim and a wall down to it") {
-    // a free block one unit above flat ground on every side
+        // a free block one unit above flat ground on every side
         auto m = build_terrain(input({"...", ".#.", "..."}, {"000", "010", "000"}));
         auto walls = 0;
         for (size_t i = 0; i < m.vertex_count(); i++) walls += m.normals[i * 3 + 1] == 0.f;
-        CHECK(walls >= 4 * 4);   // a wall on each side, at least a quad each
-    // the rim sinks below the block's top, the wall reaches the ground
-        auto rim = heights_at(m, 2, 1.5f);   // the middle of the block's east edge
+        CHECK(walls >= 4 * 4); // a wall on each side, at least a quad each
+        // the rim sinks below the block's top, the wall reaches the ground
+        auto rim = heights_at(m, 2, 1.5f); // the middle of the block's east edge
         REQUIRE(!rim.empty());
         CHECK(*std::max_element(rim.begin(), rim.end()) < 1.f);
         CHECK(*std::max_element(rim.begin(), rim.end()) > 0.5f);
         CHECK(*std::min_element(rim.begin(), rim.end()) <= 0.f);
-    // the block's middle stays at its height
+        // the block's middle stays at its height
         auto top = heights_at(m, 1.5f, 1.5f);
         REQUIRE(!top.empty());
         CHECK(top[0] == doctest::Approx(1));
@@ -1365,7 +1472,7 @@ TEST_SUITE("data") {
         CHECK(a.indices == b.indices);
     }
 
-/// The colour of the highest vertex at a point (x, z).
+    /// The colour of the highest vertex at a point (x, z).
     std::tuple<float, float, float> colour_at(const TerrainMesh& m, float x, float z) {
         float best = -1e9f;
         std::tuple<float, float, float> c{-1, -1, -1};
@@ -1377,7 +1484,7 @@ TEST_SUITE("data") {
         return c;
     }
 
-/// Ground colours per quarter for `in`: the left `split` quarter columns red, the rest blue.
+    /// Ground colours per quarter for `in`: the left `split` quarter columns red, the rest blue.
     void split_ground(TerrainInput & in, int split) {
         in.ground.clear();
         for (int qy = 0; qy < 2 * in.height; qy++)
@@ -1387,7 +1494,7 @@ TEST_SUITE("data") {
 
     TEST_CASE("a low beach does not colour the cliff rim or the plateau") {
         auto in = input({".#."}, {"001"});
-        split_ground(in, 4);   // red below the cliff, blue above
+        split_ground(in, 4); // red below the cliff, blue above
         auto mesh = build_terrain(in);
         bool rim = false;
         for (size_t i = 0; i < mesh.vertex_count(); ++i) {
@@ -1424,19 +1531,19 @@ TEST_SUITE("data") {
 
     TEST_CASE("ground takes its quarters' colours, blended between their centres") {
         auto in = input({"..."}, {"000"});
-        split_ground(in, 3);   // the middle tile's west quarter is red, its east one blue
+        split_ground(in, 3); // the middle tile's west quarter is red, its east one blue
         auto m = build_terrain(in);
-        CHECK(std::get<0>(colour_at(m, 0, 0)) == doctest::Approx(1));   // all red around: one quad
-        CHECK(std::get<2>(colour_at(m, 3, 1)) == doctest::Approx(1));   // all blue around
-        auto [r, g, b] = colour_at(m, 1.5f, 0.5f);   // on the boundary: half each
+        CHECK(std::get<0>(colour_at(m, 0, 0)) == doctest::Approx(1)); // all red around: one quad
+        CHECK(std::get<2>(colour_at(m, 3, 1)) == doctest::Approx(1)); // all blue around
+        auto [r, g, b] = colour_at(m, 1.5f, 0.5f); // on the boundary: half each
         CHECK(r == doctest::Approx(0.5f));
         CHECK(b == doctest::Approx(0.5f));
     }
 
     TEST_CASE("a shaped tile's level parts take the ground's colour, not its rock's") {
-    // A tree by level water keeps its ground all the way to the waterline.
+        // A tree by level water keeps its ground all the way to the waterline.
         auto in = input({"#~"}, {"11"});
-        split_ground(in, 4);   // all red
+        split_ground(in, 4); // all red
         auto m = build_terrain(in);
         auto edge = heights_at(m, 1, 0.5f);
         REQUIRE(!edge.empty());
@@ -1506,4 +1613,4 @@ TEST_SUITE("data") {
         CHECK(test::mesh_gaps(in, build_terrain(in)).empty());
     }
 
-}  // TEST_SUITE
+} // TEST_SUITE

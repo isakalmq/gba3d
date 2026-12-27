@@ -2,6 +2,9 @@ shader_type spatial;
 
 #include "res://assets/terrain/ground.gdshaderinc"
 #include "res://assets/terrain/bank.gdshaderinc"
+#include "res://assets/terrain/clouds.gdshaderinc"
+varying float dry;   // how much of the pixel is land, for the light
+#define WATER_DRY dry
 #include "res://assets/lighting/sun.gdshaderinc"
 
 uniform sampler2D shore : filter_linear, repeat_disable;
@@ -58,20 +61,6 @@ float glint(vec2 p, float t) {
 	return pulse * (1.0 - smoothstep(0.15, 0.30, star));
 }
 
-// A low ledge of the wall's rock along its foot, with a broken pale rim: the game draws it in the
-// water's tiles. The dark water it draws beyond is the wall's shadow, which is left to the light.
-vec3 wall_ledge(vec3 surface, float edge, float aa, float amount) {
-	float cut = vnoise(vec3(pos * 2.6, 3.1));
-	float grain = vnoise(vec3(pos * 9.0, 5.2));
-	float width = 0.20 + 0.08 * cut + 0.03 * (grain - 0.5);
-	float face = edge / width;
-	vec3 rock = mix(vec3(0.17, 0.085, 0.10), vec3(0.36, 0.20, 0.205), smoothstep(0.0, 0.45, face));
-	rock *= 0.78 + 0.44 * vnoise(vec3(pos * 5.0, 8.3));
-	float rim = smoothstep(0.56, 0.72, face + 0.3 * (grain - 0.5)) * (1.0 - smoothstep(0.86, 0.96, face));
-	rock = mix(rock, vec3(0.74, 0.50, 0.45), 0.8 * rim);
-	return mix(surface, mix(rock, surface, smoothstep(width - aa, width + aa, edge)), amount);
-}
-
 void fragment() {
 	// Signed distance to the drawn coast (negative on a beach's land), and depth.
 	vec2 bank_distances = texture(shore, shore_uv).rg * vec2(reach + inland, reach) - vec2(inland, 0.0);
@@ -118,14 +107,20 @@ void fragment() {
 	// Break up the bright rim where waves meet steep stone.
 	float steep = smoothstep(0.15, 0.8, bank_distances.g - d);
 	breaking *= mix(1.0, 0.34 + 0.5 * irregular, steep);
-	// The sea in a cut bank, where it isn't a wall's foot.
-	float bank = smoothstep(0.3, 0.7, texture(water_banks, uv_style).r / max(style.b, 0.001)) * (1.0 - steep);
+	// Where the nearest shore is a wall's foot.
+	float wall = smoothstep(0.03, 0.2, bank_distances.g - d);
+	// The sea in a cut bank.
+	float bank = smoothstep(0.3, 0.7, texture(water_banks, uv_style).r / max(style.b, 0.001));
 	float light = max(0.235 * ripple, breaking * (1.0 - max(pond, bank)));
 	vec3 surface = mix(water, vec3(0.68, 0.86, 0.83), light * top);
 	surface *= 1.0 - 0.16 * cover * (1.0 - smoothstep(0.0, 0.095, edge));
-	// The people mirrored where the game draws reflections, on the level of the water mirrored.
-	// Under the bank and the land a coast carries over the water.
-	float mirrored = reflecting * top * clamp(style.a / max(style.b, 0.001), 0.0, 1.0)
+	// Clouds and people mirrored where the game draws reflections, under the bank and the land a
+	// coast carries over the water.
+	float mirror = top * clamp(style.a / max(style.b, 0.001), 0.0, 1.0);
+	vec4 sky = mirrored_clouds(local_pos.xz + vec2(0.02 * sin(pos.y * 5.0 + TIME * 1.1), 0.012 * wave));
+	surface = mix(surface, sky.rgb, sky.a * mirror);
+	// The people on the level of the water mirrored, in front of the clouds.
+	float mirrored = reflecting * mirror
 	               * (1.0 - smoothstep(0.02, 0.08, abs(local_pos.y - reflection_height)));
 	if (mirrored > 0.0) {
 		vec2 at = vec2(1.0 - SCREEN_UV.x, SCREEN_UV.y);
@@ -134,25 +129,25 @@ void fragment() {
 		vec3 tinted = mix(image.rgb, image.rgb * vec3(0.55, 0.8, 1.05) + water * 0.25, 0.35);
 		surface = mix(surface, tinted, image.a * mirrored * 0.75);
 	}
-	// The cut bank follows the pond even where a sand path meets it.
-	if (pond * top > 0.0 && edge < 0.49) {
-		surface = cut_bank(surface, pos, edge, aa, pond * top);
-	}
-	if (bank * top > 0.0 && edge < 0.49) {
-		surface = cut_bank(surface, pos, edge, aa, bank * top);
-	}
-	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001)) * steep * top;
-	if (ledge > 0.0 && edge < 0.65) {
+	// One bank runs all round: along level land where the water lies in a cut bank, and on along a
+	// wall's foot where the game draws a ledge of its rock.
+	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001));
+	if (wall * ledge > 0.0) {
 		// None in front of a wall to the south: its lip hides the foot.
 		vec2 step_z = vec2(0.0, 0.125 * samples_per_tile / float(textureSize(shore, 0).y));
 		float southward = (texture(shore, shore_uv - step_z).r - texture(shore, shore_uv + step_z).r)
 		                * (reach + inland) / 0.25;
 		ledge *= 1.0 - smoothstep(0.35, 0.75, southward);
-		surface = wall_ledge(surface, edge, aa, ledge);
-		shine *= mix(1.0, smoothstep(0.4, 0.65, edge), ledge);
+	}
+	float cut = mix(max(pond, bank), ledge, wall) * top;
+	if (cut > 0.0 && edge < 0.49) {
+		surface = cut_bank(surface, pos, edge, aa, cut);
+		shine *= mix(1.0, smoothstep(0.3, 0.49, edge), cut);
 	}
 	land *= 1.0 - 0.24 * smoothstep(-0.05, 0.018, edge);
 	float ground = cover * (1.0 - smoothstep(-aa, aa, edge));
+	// Shadows end with the land: the drawn coast, or the bank's foot where the water is cut in.
+	dry = max(ground, cut * (1.0 - smoothstep(0.12, 0.24, edge)));
 	ALBEDO = mix(surface, land, ground);
 	NORMAL = normalize(mix(NORMAL, land_normal, ground));
 	EMISSION = vec3(0.86, 0.95, 1.0) * shine * top;

@@ -52,6 +52,7 @@ import roles as RO
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "mapviewer"))  # bridge.py, rom.py
 
 GROUNDS_JSON = Path(__file__).resolve().parent / "grounds_bpee.json"
+LOOKS_JSON = Path(__file__).resolve().parents[2] / "native/data/ground_looks.json"
 COVERED = "covered"  # something stands on it: its ground is its surroundings'
 NONE = "none"  # no ground known anywhere near
 QUARTERS = 4  # nw, ne, sw, se
@@ -79,6 +80,8 @@ class GroundTable:
         self.fades = {
             c: {tuple(bytes.fromhex(v.removeprefix("#"))) for v in colours} for c, colours in d.get("fades", {}).items()
         }
+        looks = json.loads(LOOKS_JSON.read_text(encoding="utf-8"))["looks"]
+        self.stone = {c for c, look in looks.items() if look.get("stone")}  # bare rock
         self.fill_last: set[str] = set(d.get("fill_last", []))
         # Sides of a water metatile whose artwork includes a strip of beach.
         self.sand_edges = {
@@ -136,8 +139,8 @@ class GroundTable:
 def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = None) -> list[str | None]:
     """Each quarter's class as the table says, before resolve(): a grid twice the map's size
     each way, row-major. None where the ground isn't known: a blocked tile the table's
-    "blocked" doesn't list, a cliff (a tile with a cliff role in `roles`, the height
-    solver's), something covering the ground, or a metatile the table doesn't list (its
+    "blocked" doesn't list, a cliff's face or corner (by the tile's role in `roles`, the height
+    solver's; a lip has the ground on top of the cliff), something covering the ground, or a metatile the table doesn't list (its
     behaviour's class then, if it has one)."""
     import rom as R
 
@@ -147,10 +150,11 @@ def tile_quarters(table: GroundTable, maps, m, roles: list[str | None] | None = 
     for y in range(h):
         for x in range(w):
             i = y * w + x
-            if roles and RO.is_cliff(roles[i]):
+            lip = bool(roles) and RO.surface_class(roles[i]) == RO.LIP
+            if roles and RO.is_cliff(roles[i]) and not lip:
                 continue
             mid = m.metatile(x, y)
-            if maps.classify(m, x, y) == R.BLOCKED:
+            if maps.classify(m, x, y) == R.BLOCKED and not lip:
                 qs = table.blocked.get(m.name, {}).get(mid, [None] * QUARTERS)
             else:
                 qs = table.of_metatile(pri if mid < R.METATILES_IN_PRIMARY else sec, mid, m.name)
@@ -225,8 +229,13 @@ def layered_grounds(table, maps, m, result, tops, sides=None):
 
     grid = result.grid
     known, classes = map_grounds(table, maps, m, grid.roles, result.heights, sides)
-    coast = dict(P.coastal_rocks(maps, m, result, tops, table.sand_edges))
     tileset = P.tileset_of(maps, m)
+
+    def on_top(mid):
+        """What grows or lies on a cliff's lip: None where it is bare rock, as the rest of the cliff."""
+        return [None if c in table.stone else c for c in table.of_metatile(tileset(mid), mid, m.name) or [None]]
+
+    coast = dict(P.coastal_rocks(maps, m, result, tops, table.sand_edges, on_top))
     for y in range(m.height):
         for x in range(m.width):
             mid = m.metatile(x, y)

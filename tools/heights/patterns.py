@@ -254,10 +254,12 @@ def walled_in(m, x, y):
     )
 
 
-def coastal_rocks(maps, m, result, tops, sand_edges):
+def coastal_rocks(maps, m, result, tops, sand_edges, ground=lambda mid: None):
     """Match the exposed sides of blocked cliff pieces to the facing edges of
     water tiles. Keep the land solver's profile, with a separate lower surface.
     Sea formations already have their own profile and water plane.
+    A lip with something on it, such as a lawn, is that ground up to its edge, and no part
+    of the rock: `ground` gives a metatile's class per quarter, or None for bare rock.
     """
     tileset = tileset_of(maps, m)
     grid = result.grid
@@ -270,6 +272,8 @@ def coastal_rocks(maps, m, result, tops, sand_edges):
             mid = m.metatile(x, y)
             role = grid.roles[grid.at(x, y)]
             if not m.collision(x, y) and not (corner(role) and walled_in(m, x, y)):
+                continue
+            if RO.surface_class(role) == RO.LIP and all(ground(mid) or [None]):
                 continue
             if RO.is_cliff(role) or mid in tops.get(tileset(mid), ()):
                 cells[x, y] = open_sides(role)

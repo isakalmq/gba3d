@@ -25,6 +25,9 @@ MARK_TEMPLATES = {
     "gFieldEffectObjectTemplate_Ripple": "ripple",
 }
 
+# The sprite template of the clouds mirrored in still water (src/field_weather_effect.c)
+CLOUD_TEMPLATE = "sCloudSpriteTemplate"
+
 # Symbols the snapshot reader needs. A (name, size) pair picks one of several
 # statics that share a name.
 SYMBOLS = [
@@ -161,6 +164,8 @@ SYMBOLS = [
     # Sprite's template), placed in the field's pixels (coordOffsetEnabled), which follow the
     # camera: gFieldCamera's sub-tile offset and gTotalCameraPixelOffset (SetSpritePosToMapCoords)
     *MARK_TEMPLATES,
+    # the clouds mirrored in still water (src/field_weather_effect.c): sprites placed the same way
+    CLOUD_TEMPLATE,
     "gFieldCamera",
     "gTotalCameraPixelOffsetX",
     "gTotalCameraPixelOffsetY",
@@ -595,6 +600,23 @@ def parse_ground_marks(root: Path) -> dict:
     }
 
 
+def parse_clouds(root: Path) -> dict:
+    """The clouds mirrored in still water: which sprites they are, and how UpdateCloudSprite moves
+    them, a pixel to the left each time its count comes round to an odd number."""
+    source = (root / "src/field_weather_effect.c").read_text()
+    template = re.search(rf"SpriteTemplate {CLOUD_TEMPLATE} =\s*{{(.*?)}};", source, re.S)
+    if not template or "UpdateCloudSprite" not in template[1]:
+        raise SystemExit("the clouds' sprite template: not found")
+    step = re.search(
+        r"void UpdateCloudSprite\(struct Sprite \*sprite\)\s*{[^}]*?data\[(\d+)\] = \(sprite->data\[\1\] \+ 1\) & 1;"
+        r"\s*if \(sprite->data\[\1\]\)\s*sprite->x--;",
+        source,
+    )
+    if not step:
+        raise SystemExit("UpdateCloudSprite: its step not found")
+    return {"template": CLOUD_TEMPLATE, "step_timer": int(step[1]), "step_frames": 2, "step_pixels": -1}
+
+
 def parse_hoenn_dex(root: Path) -> list[int]:
     """National dex numbers in Hoenn dex order (sHoennToNationalOrder in src/pokemon.c), up to
     HOENN_DEX_COUNT, the last Hoenn dex entry."""
@@ -718,6 +740,8 @@ def main() -> None:
         "hoenn_dex": parse_hoenn_dex(root),
         # footprints, tire tracks and ripples (Snapshot::marks)
         "ground_marks": parse_ground_marks(root),
+        # the clouds in still water (Snapshot::clouds)
+        "clouds": parse_clouds(root),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
         "keypad_icons": {f"{k:02X}": v for k, v in sorted(parse_keypad_icons(root / "charmap.txt").items())},
     }

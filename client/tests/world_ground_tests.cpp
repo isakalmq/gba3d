@@ -35,6 +35,26 @@ TEST_CASE("people walk up onto an object little by little, and swim below it") {
     CHECK(ground.under(grid, {2, 2}, true) == doctest::Approx(low));
 }
 
+TEST_CASE("rings spread on ponds and puddles, not on the soggy ground the game calls a puddle") {
+    MapGrid grid = flat();
+    auto set = [&](int x, int y, const char* behavior) {
+        grid.behaviors[static_cast<size_t>(y + grid.offset) * grid.width + x + grid.offset] =
+            static_cast<uint8_t>(grid.data->behavior(behavior));
+    };
+    set(1, 1, "MB_POND_WATER");
+    set(2, 2, "MB_PUDDLE");
+    set(4, 2, "MB_PUDDLE");
+    WorldPlan plan;
+    plan.puddles.insert({2, 2});
+    WorldGround ground;
+    ground.set_plan(&plan);
+    CHECK(ground.wet(grid, 4, 2));   // the plan doesn't know the ground: it may well be water
+    plan.ground_textures = true;
+    CHECK(ground.wet(grid, 1, 1));
+    CHECK(ground.wet(grid, 2, 2));
+    CHECK_FALSE(ground.wet(grid, 4, 2));
+}
+
 TEST_CASE("who surfs a waterfall is as high as its slope, down to the level water") {
     const MapGrid grid = flat();
     WorldPlan plan;

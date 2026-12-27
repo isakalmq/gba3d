@@ -406,6 +406,10 @@
    "addr": 139512584,
    "size": 24
   },
+  "sCloudSpriteTemplate": {
+   "addr": 139787128,
+   "size": 24
+  },
   "gFieldCamera": {
    "addr": 50355664,
    "size": 24
@@ -2725,6 +2729,12 @@
   "track_timer": 1,
   "track_flicker_from": 41,
   "track_frames": 57
+ },
+ "clouds": {
+  "template": "sCloudSpriteTemplate",
+  "step_timer": 0,
+  "step_frames": 2,
+  "step_pixels": -1
  },
  "charmap": {
   "00": " ",

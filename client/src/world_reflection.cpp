@@ -1,7 +1,9 @@
 #include "world_reflection.hpp"
 
 #include <algorithm>
+#include <cstddef>
 
+#include <godot_cpp/classes/rendering_server.hpp>
 #include <godot_cpp/classes/viewport.hpp>
 
 using namespace godot;
@@ -89,6 +91,20 @@ void WorldReflection::update(const Camera3D* camera, const DirectionalLight3D* s
     sun_->set_param(Light3D::PARAM_ENERGY, sun->get_param(Light3D::PARAM_ENERGY));
     water_->set_shader_parameter("reflecting", 1.f);
     water_->set_shader_parameter("reflection_height", h);
+}
+
+void WorldReflection::set_clouds(const CloudReflections& clouds, float since) {
+    // one in each column: its middle in world units (a tile's middle is half a unit in), its strength
+    Projection places{Vector4(), Vector4(), Vector4(), Vector4()};
+    for (size_t i = 0; i < std::min<size_t>(clouds.clouds.size(), 4); i++) {
+        const auto& c = clouds.clouds[i];
+        places.columns[i] = Vector4(c.x + clouds.speed * since + 0.5f, c.y + 0.5f, clouds.opacity, 0);
+    }
+    if (places == clouds_) return;
+    clouds_ = places;
+    auto* rs = RenderingServer::get_singleton();
+    rs->global_shader_parameter_set("clouds", places);
+    rs->global_shader_parameter_set("cloud_repeat", Vector2(clouds.repeat_x, clouds.repeat_y));
 }
 
 }  // namespace gba3d

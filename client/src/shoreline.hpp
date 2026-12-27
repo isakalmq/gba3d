@@ -54,17 +54,29 @@ struct Shoreline {
             return surfaces.empty() ? Surface::Default : surfaces[y * grid.width + x].surface;
         };
         auto water = [&](int x, int y) {
-            if (!grid.defined(x, y)) return false;
+            if (!grid.defined(x, y)) return false;   // the open sea past the map has no coast of its own
             auto kind = surface(x, y);
             return kind == Surface::Water || (kind == Surface::Default && surfable.contains(grid.behavior_at(x, y)));
         };
-        // Stamp only land touching water. Undefined cells beyond the map
-        // buffer must not create artificial coastlines on the open sea.
+        // Past the map the game draws its border block. Its land is a bank to water in a cut bank (a pond
+        // at the map's edge), whose tiles draw one there; the open sea just stops at it.
+        auto land_past_map = [&](int x, int y) {
+            if (surfaces.empty() || !grid.has_border() || surfable.contains(grid.drawn_behavior(x, y))) return false;
+            bool banked = false;
+            for (int j = std::max(y - 1, 0); j <= std::min(y + 1, grid.height - 1); ++j)
+                for (int i = std::max(x - 1, 0); i <= std::min(x + 1, grid.width - 1); ++i) {
+                    if (!water(i, j)) continue;
+                    if (!surfaces[size_t(j) * grid.width + i].banked) return false;
+                    banked = true;
+                }
+            return banked;
+        };
+        // Stamp only land touching water.
         std::vector<uint8_t> gentle(size_t(grid.width) * grid.height, 0), wet(gentle.size(), 0);
         bool any = false;
         for (int y = 0; y < grid.height; ++y)
             for (int x = 0; x < grid.width; ++x) {
-                if (!grid.defined(x, y)) continue;
+                if (!grid.defined(x, y) && !land_past_map(x, y)) continue;
                 if (water(x, y)) {
                     wet[size_t(y) * grid.width + x] = 1;
                     continue;

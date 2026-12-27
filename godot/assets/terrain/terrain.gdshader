@@ -137,7 +137,8 @@ void fragment() {
 	}
 	// Vertex alpha is the fraction of daylight reaching the passage. Its end is the game's dark
 	// grey, not black: a cave goes on in there.
-	daylight = COLOR.a;
+	// A pixel on the edge of a triangle can lie outside it, where the share runs past its ends.
+	daylight = clamp(COLOR.a, 0.0, 1.0);
 	ALBEDO = to_linear(clamp(base * k, 0.0, 1.0) * daylight) * contact(world_pos);
 	EMISSION = vec3(0.22, 0.17, 0.23) * (1.0 - daylight);
 	ROUGHNESS = 1.0;

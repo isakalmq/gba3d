@@ -109,6 +109,8 @@ struct WorldPlan {
     GroundHeights ground;
     /// Where people stand above the ground (ObjectType::stand_height), by tile.
     std::map<std::pair<int, int>, float> stand_heights;
+    /// The tiles of puddles (ObjectType::wet).
+    std::set<std::pair<int, int>> puddles;
     /// The tiles of waterfalls: a surfer is as high on their slope as `stand_heights` says, where
     /// other water is level under them.
     std::set<std::pair<int, int>> falls;

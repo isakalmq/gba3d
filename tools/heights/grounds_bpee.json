@@ -100,7 +100,7 @@
  "behaviors": {
   "MB_TALL_GRASS": "grass.tall",
   "MB_LONG_GRASS": "grass.long",
-  "MB_LONG_GRASS_SOUTH_EDGE": "grass.long",
+  "MB_LONG_GRASS_SOUTH_EDGE": "grass",
   "MB_SHORT_GRASS": "grass.short",
   "MB_ASHGRASS": "grass.ash",
   "MB_SAND": "sand",
@@ -1218,7 +1218,7 @@
     null,
     null
    ],
-   "0x208": "grass.long",
+   "0x208": "grass",
    "0x209": [
     "grass",
     "grass",
@@ -1231,6 +1231,7 @@
     null,
     null
    ],
+   "0x20e": "grass",
    "0x210": "wood.bridge",
    "0x211": null,
    "0x213": "grass",
@@ -1256,6 +1257,8 @@
    "0x21e": "wood.bridge",
    "0x21f": "wood.bridge",
    "0x235": null,
+   "0x231": "rock",
+   "0x239": "grass",
    "0x23b": null,
    "0x23c": "wood.deck",
    "0x23d": "wood.deck",
@@ -1292,7 +1295,7 @@
     "grass.litter",
     "grass"
    ],
-   "0x26c": null,
+   "0x26c": "grass",
    "0x26e": "water",
    "0x26f": "water",
    "0x274": "covered",
@@ -1483,6 +1486,7 @@
    "0x0d0": "covered",
    "0x0d1": "covered",
    "0x0d2": "covered",
+   "0x0d3": "grass",
    "0x0d4": "grass",
    "0x0d5": [
     "grass",
@@ -1620,6 +1624,7 @@
    "0x12c": "water",
    "0x12d": "water",
    "0x130": "grass",
+   "0x134": "grass",
    "0x13d": "sand",
    "0x13e": "sand",
    "0x145": "water",

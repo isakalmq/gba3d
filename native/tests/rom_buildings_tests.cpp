@@ -619,6 +619,42 @@ TEST_SUITE("rom") {
         CHECK(rails.size() == 51); // in map.bin
     }
 
+    TEST_CASE("objects: Route 120 has no crates, and a cave mouth in its lake") {
+        for (const auto& o : objects_on("ROUTE120", true)) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            CHECK_FALSE(o.type.starts_with("unknown"));
+        }
+        CHECK(type_at("ROUTE120", {19, 23}) == "cave_entrance"); // the warp to SCORCHED_SLAB
+    }
+
+    TEST_CASE("objects: the niches in the cliffs that secret bases are made in") {
+        // the secret_base bg events of each map.json whose base is a cave (SECRET_BASE_RED_CAVE...);
+        // the ones in ash rock are on the routes with Fallarbor's tileset
+        using At = std::set<Pos>;
+        const std::map<std::string, At> caves = {
+            {"ROUTE111", {{24, 36}, {27, 27}, {33, 34}, {34, 50}, {35, 1}, {35, 31}}},
+            {"ROUTE116", {{55, 15}, {56, 6}, {71, 4}, {79, 11}}},
+            {"ROUTE118", {{29, 5}, {47, 14}, {67, 6}}},
+            {"ROUTE119", {{16, 28}, {16, 81}, {26, 81}}},
+            {"ROUTE120", {{18, 12}, {28, 62}, {30, 62}}},
+            {"ROUTE121", {{18, 13}, {40, 11}}},
+            {"ROUTE123", {{47, 3}, {49, 3}, {57, 5}}},
+            {"ROUTE125", {{7, 25}, {24, 32}, {53, 10}, {55, 11}}},
+            {"ROUTE127", {{45, 24}, {59, 67}, {59, 72}, {61, 21}, {67, 63}}},
+            {"ROUTE113", {{49, 8}}},
+            {"ROUTE114", {{9, 47}, {11, 62}, {19, 70}, {30, 51}, {32, 57}}},
+            {"ROUTE115", {{8, 30}, {20, 53}, {21, 18}, {23, 8}, {25, 24}, {26, 15}, {32, 6}, {32, 39}, {32, 46}}},
+        };
+        for (const auto& [map, at] : caves) {
+            CAPTURE(map);
+            CHECK(doors(objects_on(map, true), "cave.secret", 0) == at);
+        }
+        CHECK(type_at("ROUTE113", {49, 8}) == "cave.secret"); // 0x1a0, 0x1a8 or 0x1b0
+        CHECK(type_at("ROUTE114", {9, 47}) == "cave.secret"); // 0x208
+    }
+
     TEST_CASE("objects: the Petalburg houses that stand in other tilesets' maps") {
         using Doors = std::set<Pos>;
         CHECK(doors(objects_on("LAVARIDGE_TOWN"), "house.petalburg", 1) == Doors{{12, 15}, {16, 15}});
@@ -702,6 +738,58 @@ TEST_SUITE("rom") {
         CHECK(type_at("ROUTE120", {11, 28}) == ""); // 0x291
     }
 
+    TEST_CASE("objects: every bed of soft soil has all its tiles, also where it lies lower in them") {
+        // the rows of each bed in the map.bins, a piece for each of its tiles
+        struct Bed {
+            const char* map;
+            int x, y;
+            std::vector<std::vector<const char*>> rows;
+        };
+        const std::vector<const char*> top{"nw_low", "n_low", "n_low", "ne_low"},
+            foot{"sw_low", "s_low", "s_low", "se_low"};
+        const std::vector<Bed> beds = {
+            {"ROUTE120",
+             3,
+             78,
+             {{"nw_low", "n_low", "n_low", "n_low", "n_low", "ne_low"},
+              {"sw_low", "s_low", "s_low", "s_low", "s_low", "se_low"}}},
+            {"ROUTE119", 7, 22, {top, foot}}, // 0x103 over 0x29b
+            {"ROUTE121",
+             63,
+             13,
+             {{"nw_low", "n_low", "n_low", "n_low", "n_low", "ne_low"},
+              {"sw_low", "s_low", "s_low", "s_low", "s_low", "se_low"}}}, // 0x103 over 0x2d5
+            {"ROUTE121", 14, 2, {{"nw", "n", "n", "ne"}, {"sw", "s", "s", "se"}}}, // 0x273 over 0x27b
+            {"ROUTE102", 23, 2, {{"nw", "n", "n", "ne"}, {"sw", "s", "s", "se"}}}, // 0x28c over 0x113
+            {"ROUTE115",
+             30,
+             63,
+             {{"nw_low", "n_low", "ne_low"}, {"w", "middle", "e"}, {"w", "middle", "e"}, {"sw", "s", "se"}}},
+            {"ROUTE114",
+             30,
+             42,
+             {{"nw_low", "n_low", "ne_low"},
+              {"w", "middle", "e"},
+              {"w", "middle", "e"},
+              {"w", "middle", "e"},
+              {"sw", "s", "se"}}},
+        };
+        for (const auto& bed : beds) {
+            CAPTURE(bed.map);
+            const auto objects = objects_on(bed.map);
+            for (size_t j = 0; j < bed.rows.size(); ++j)
+                for (size_t i = 0; i < bed.rows[j].size(); ++i) {
+                    const int x = bed.x + static_cast<int>(i), y = bed.y + static_cast<int>(j);
+                    CAPTURE(x);
+                    CAPTURE(y);
+                    const auto on = std::ranges::find_if(objects, [&](const auto& o) { return o.covers(x, y); });
+                    REQUIRE(on != objects.end());
+                    CHECK(on->type == "soil_bed");
+                    CHECK(on->piece == bed.rows[j][i]);
+                }
+        }
+    }
+
     TEST_CASE("objects: a tree whose trunk something in front hides is a tree all the same") {
         // where the map.bins have a canopy (0x1D4 or 0x1D6) over a metatile without its trunk
         auto behind = [](const std::string& map, const std::string& type) {
@@ -711,27 +799,35 @@ TEST_SUITE("rom") {
             return out;
         };
         using Trees = std::set<Pos>;
-        const std::string evergreens_in_front = "tree.behind.evergreens";
-        CHECK(behind("ROUTE104", evergreens_in_front) ==
-              Trees{{32, 25}, {34, 25}, {36, 27}, {2, 28}, {4, 28}, {0, 30}, {38, 31}});
-        CHECK(behind("ROUTE116", evergreens_in_front) == Trees{{23, 2}, {33, 2}, {31, 4}, {35, 4}});
-        // the flower shop's roof, and a house's (an evergreen hides half of the tree at 35, 4)
-        CHECK(behind("ROUTE104", "tree.behind") == Trees{{4, 14}, {6, 14}});
-        CHECK(behind("ROUTE116", "tree.behind") == Trees{{37, 4}, {39, 4}});
-        // the evergreens in front stay
-        CHECK(type_at("ROUTE104", {0, 32}) == "evergreen");
-        int evergreens = 0;
-        for (const auto& o : objects_on("ROUTE104"))
-            evergreens += o.type == "evergreen" && o.y == 29 && o.x >= 2 && o.x <= 5;
-        CHECK(evergreens == 4);
+        // behind the flower shop's roof, and behind evergreens
+        CHECK(behind("ROUTE104", "tree.behind") ==
+              Trees{{4, 14}, {6, 14}, {32, 25}, {34, 25}, {36, 27}, {2, 28}, {4, 28}, {0, 30}, {38, 31}});
+        // behind a house's roof (37 and 39, 4), and evergreens
+        CHECK(behind("ROUTE116", "tree.behind") == Trees{{23, 2}, {33, 2}, {31, 4}, {35, 4}, {37, 4}, {39, 4}});
+        // the evergreens in front stay: their crowns (0x1ec, 0x1ed) are over the trees' feet
+        for (int x : {2, 3, 4, 5}) {
+            CHECK(type_at("ROUTE104", {x, 29}) == "evergreen.crown");
+            CHECK(type_at("ROUTE104", {x, 30}) == "evergreen");
+        }
+    }
+
+    TEST_CASE("objects: an evergreen is two tiles tall and stands on the lower one") {
+        // Route 120's lawn above the lake, x = 33: a crown (0x00f), two tiles with the foot of one tree and
+        // the crown of the next (0x0c6), and a trunk (0x017). Three trees.
+        CHECK(type_at("ROUTE120", {33, 79}) == "evergreen.crown");
+        for (int y : {80, 81, 82}) CHECK(type_at("ROUTE120", {33, y}) == "evergreen");
+        // two tiles, one tree, whose crown hides the foot of the cliff (0x0ce)
+        CHECK(type_at("ROUTE120", {34, 85}) == "evergreen.crown");
+        CHECK(type_at("ROUTE120", {34, 86}) == "evergreen");
+        CHECK_FALSE(Game::of(bpee()).objects.type("evergreen.crown")->drawn);
     }
 
     TEST_CASE("objects: evergreens on other ground are evergreens, other tilesets' own trees are not") {
-        // the General tileset's one-tile tree (0x00e) redrawn over other ground:
-        CHECK(type_at("ROUTE112", {0, 22}) == "evergreen"); // 0x211: red rock behind it
+        // the General tileset's small tree (0x00e over 0x017) redrawn over other ground:
+        CHECK(type_at("ROUTE112", {0, 22}) == "evergreen.crown"); // 0x211: red rock behind it
         CHECK(type_at("ROUTE112", {9, 11}) == "evergreen"); // 0x218: volcanic ground under it
-        CHECK(type_at("ROUTE117", {2, 13}) == "evergreen"); // 0x040: a fence behind it
-        CHECK(type_at("ROUTE119", {11, 15}) == "evergreen"); // 0x207: water behind it
+        CHECK(type_at("ROUTE119", {11, 15}) == "evergreen.crown"); // 0x207: water behind it
+        CHECK(type_at("ROUTE117", {2, 13}) == "fence"); // 0x040: a fence with a crown before it
         // trees of another shape
         CHECK(type_at("DEWFORD_TOWN", {0, 0}) == "tree.dewford"); // 0x243
         CHECK(type_at("MOSSDEEP_CITY", {31, 6}) == "tree.mossdeep"); // 0x322

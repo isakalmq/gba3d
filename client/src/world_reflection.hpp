@@ -1,6 +1,7 @@
 // Still water mirrors the world where the game draws reflections (WorldPlan::reflections):
 // a second camera, mirrored in the water's surface, draws the people into a picture for the
-// water's shader. Only while such water is near what the camera looks at.
+// water's shader. Only while such water is near what the camera looks at. In some weather the
+// game mirrors clouds there too, which the water's shaders draw themselves.
 #pragma once
 
 #include <cstdint>
@@ -13,6 +14,7 @@
 #include <godot_cpp/classes/sub_viewport.hpp>
 #include <godot_cpp/classes/viewport_texture.hpp>
 
+#include "snapshot.hpp"
 #include "world_plan.hpp"
 
 namespace gba3d {
@@ -36,6 +38,9 @@ public:
     godot::Ref<godot::Texture2D> texture() const { return view_->get_texture(); }
     /// Follows the view's camera, at its zoom, and its sun.
     void update(const godot::Camera3D* camera, const godot::DirectionalLight3D* sun, float zoom);
+    /// The clouds the game mirrors in still water (assets/terrain/clouds.gdshaderinc draws them),
+    /// `since` frames after the snapshot.
+    void set_clouds(const emerald::CloudReflections& clouds, float since);
     /// The view isn't on screen: draw no picture until the next update.
     void pause() { view_->set_update_mode(godot::SubViewport::UPDATE_DISABLED); }
 
@@ -46,6 +51,8 @@ private:
     std::vector<WorldPlan::Reflection> spots_;
     godot::Ref<godot::ShaderMaterial> water_;
     godot::Ref<godot::Environment> env_;
+    /// What the shaders have now: none, as the project's settings start them.
+    godot::Projection clouds_{godot::Vector4(), godot::Vector4(), godot::Vector4(), godot::Vector4()};
 };
 
 }  // namespace gba3d
