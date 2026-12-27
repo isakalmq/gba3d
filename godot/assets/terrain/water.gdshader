@@ -58,20 +58,6 @@ float glint(vec2 p, float t) {
 	return pulse * (1.0 - smoothstep(0.15, 0.30, star));
 }
 
-// A low ledge of the wall's rock along its foot, with a broken pale rim: the game draws it in the
-// water's tiles. The dark water it draws beyond is the wall's shadow, which is left to the light.
-vec3 wall_ledge(vec3 surface, float edge, float aa, float amount) {
-	float cut = vnoise(vec3(pos * 2.6, 3.1));
-	float grain = vnoise(vec3(pos * 9.0, 5.2));
-	float width = 0.20 + 0.08 * cut + 0.03 * (grain - 0.5);
-	float face = edge / width;
-	vec3 rock = mix(vec3(0.17, 0.085, 0.10), vec3(0.36, 0.20, 0.205), smoothstep(0.0, 0.45, face));
-	rock *= 0.78 + 0.44 * vnoise(vec3(pos * 5.0, 8.3));
-	float rim = smoothstep(0.56, 0.72, face + 0.3 * (grain - 0.5)) * (1.0 - smoothstep(0.86, 0.96, face));
-	rock = mix(rock, vec3(0.74, 0.50, 0.45), 0.8 * rim);
-	return mix(surface, mix(rock, surface, smoothstep(width - aa, width + aa, edge)), amount);
-}
-
 void fragment() {
 	// Signed distance to the drawn coast (negative on a beach's land), and depth.
 	vec2 bank_distances = texture(shore, shore_uv).rg * vec2(reach + inland, reach) - vec2(inland, 0.0);
@@ -120,8 +106,6 @@ void fragment() {
 	breaking *= mix(1.0, 0.34 + 0.5 * irregular, steep);
 	// Where the nearest shore is a wall's foot.
 	float wall = smoothstep(0.03, 0.2, bank_distances.g - d);
-	// A cut bank keeps to level land: it runs straight on to a wall's foot and doesn't turn along it.
-	float bank_edge = max(d, bank_distances.g) - rim;
 	// The sea in a cut bank.
 	float bank = smoothstep(0.3, 0.7, texture(water_banks, uv_style).r / max(style.b, 0.001));
 	float light = max(0.235 * ripple, breaking * (1.0 - max(pond, bank)));
@@ -138,22 +122,20 @@ void fragment() {
 		vec3 tinted = mix(image.rgb, image.rgb * vec3(0.55, 0.8, 1.05) + water * 0.25, 0.35);
 		surface = mix(surface, tinted, image.a * mirrored * 0.75);
 	}
-	// The cut bank follows the pond even where a sand path meets it, up to a wall's foot.
-	if (pond * top > 0.0 && bank_edge < 0.49) {
-		surface = cut_bank(surface, pos, bank_edge, aa, pond * top);
-	}
-	if (bank * top > 0.0 && bank_edge < 0.49) {
-		surface = cut_bank(surface, pos, bank_edge, aa, bank * top);
-	}
-	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001)) * wall * top;
-	if (ledge > 0.0 && edge < 0.65) {
+	// One bank runs all round: along level land where the water lies in a cut bank, and on along a
+	// wall's foot where the game draws a ledge of its rock.
+	float ledge = smoothstep(0.3, 0.7, texture(water_ledges, uv_style).r / max(style.b, 0.001));
+	if (wall * ledge > 0.0) {
 		// None in front of a wall to the south: its lip hides the foot.
 		vec2 step_z = vec2(0.0, 0.125 * samples_per_tile / float(textureSize(shore, 0).y));
 		float southward = (texture(shore, shore_uv - step_z).r - texture(shore, shore_uv + step_z).r)
 		                * (reach + inland) / 0.25;
 		ledge *= 1.0 - smoothstep(0.35, 0.75, southward);
-		surface = wall_ledge(surface, edge, aa, ledge);
-		shine *= mix(1.0, smoothstep(0.4, 0.65, edge), ledge);
+	}
+	float cut = mix(max(pond, bank), ledge, wall) * top;
+	if (cut > 0.0 && edge < 0.49) {
+		surface = cut_bank(surface, pos, edge, aa, cut);
+		shine *= mix(1.0, smoothstep(0.3, 0.49, edge), cut);
 	}
 	land *= 1.0 - 0.24 * smoothstep(-0.05, 0.018, edge);
 	float ground = cover * (1.0 - smoothstep(-aa, aa, edge));

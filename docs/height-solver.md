@@ -407,7 +407,8 @@ The mesh is then shaped like this:
 - so are blocked tiles whose role is plain ground (`flat` in the role table): the tops of
   cliffs people can't climb are as level as the ground they walk on. A lawn stays level up to its
   lip. Bare rock (a ground class whose look is `stone`) rounds off at its lip instead, so that
-  someone standing right behind it shows in the view from the south;
+  someone standing right behind it shows in the view from the south. Trees on a lawn's lip don't
+  change that;
 - other blocked tiles (rock, waterfalls) and what stands on free ground (trees) are *slopes*: each
   corner takes the highest tile meeting there, and the tile blends between its corners along its style's steepness, so
   a cliff face rises across the blocked tile below the higher ground, where the GBA draws
@@ -423,7 +424,9 @@ The mesh is then shaped like this:
   the ground beyond meets there too: brought down to it, the outline would have a notch.
 - a floor that drops to the north has no face in the artwork, only its lip. The mesh stands a
   narrow slope behind it, in the last third of the lower tile (`terrain_lips.hpp`). The lip hides
-  it from the game's view; without it the edge would cut notches into the faces beside it.
+  it from the game's view; without it the edge would cut notches into the faces beside it. The
+  lip's edge shows the cliff's rock all along, as the line in the artwork does, also where trees
+  stand on the lower ground (`lip_over_ground`).
 - the mesh follows the outline of the shelves, on land and over water alike
   (`terrain_contours.hpp`). Only on level ground does the face footprint determine the turn. At
   each turn three quadrants meet one, and the shared corner moves toward the lone quadrant by a

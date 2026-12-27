@@ -225,6 +225,39 @@ TEST_CASE("cave mouths replace only their own door and stand on the walkable war
     }
 }
 
+TEST_CASE("a secret base in a cliff is cut into the terrain, lower than a cave's mouth when it is open") {
+    // sSecretBaseEntranceMetatiles in secret_base.c: the closed metatiles and the open ones
+    // Route 120's map.json has a place for a base at (28, 62).
+    const int x = 28, y = 62;
+    const auto* map = bpee().heights.map("ROUTE120");
+    REQUIRE(map);
+    auto g = grid_of(map->width, map->height);
+    for (const auto& [addr, name] : bpee().data.tileset_names) {
+        if (name == "gTileset_General") g.primary_tileset = addr;
+        if (name == "gTileset_Fallarbor") g.secondary_tileset = addr;
+    }
+    using emerald::Opening;
+    for (auto [metatile, opening] : {std::pair{0x1a0, Opening::Niche},
+                                     {0x1a8, Opening::Niche},
+                                     {0x1b0, Opening::Niche},
+                                     {0x208, Opening::Niche},
+                                     {0x1a1, Opening::Burrow},
+                                     {0x1a9, Opening::Burrow},
+                                     {0x1b1, Opening::Burrow},
+                                     {0x210, Opening::Burrow}}) {
+        CAPTURE(metatile);
+        auto i = static_cast<size_t>(y + g.offset) * g.width + x + g.offset;
+        g.blocks[i] = static_cast<uint16_t>(metatile | 1 << 10);   // blocked
+        auto plan = gba3d::plan_world(g, bpee(), "ROUTE120");
+        const auto& tile = plan.terrain_input.at(x - plan.terrain_input.x0, y - plan.terrain_input.y0);
+        CHECK((tile.surface == Surface::Slope || tile.surface == Surface::Bank));   // rock, by the lake
+        CHECK(tile.opening == opening);
+        for (const char* model :
+             {"identified", "blocked", "overworld/cave_entrance#rock", "overworld/cave_entrance#ash"})
+            CHECK(count(plan, model) == 0);
+    }
+}
+
 TEST_CASE("the way into a wood is a door to the game, but there is no door to draw") {
     // Route 104's openings into Petalburg Woods: shaded grass between the trees
     auto g = grid_of(8, 8);

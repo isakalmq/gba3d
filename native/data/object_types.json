@@ -24,12 +24,10 @@
    "label": "Shrub a secret base can be made in", "fragments": "hide", "model": {"props": ["overworld/secret_shrub"]}
   },
   "cave.secret": {
-   "label": "Recess in a cliff that a secret base can be made in", "ground": "cliff", "flat": true,
-   "model": {"props": ["overworld/secret_cave#rock"], "at": [0.5, 0.5]}
+   "label": "Niche in a cliff that a secret base can be made in", "ground": "cliff", "opening": "niche"
   },
-  "cave.secret.ash": {
-   "label": "Recess in ash rock that a secret base can be made in", "ground": "cliff", "flat": true,
-   "model": {"props": ["overworld/secret_cave#ash"], "at": [0.5, 0.5]}
+  "cave.secret.open": {
+   "label": "Way into a secret base in a cliff", "ground": "cliff", "opening": "burrow"
   },
   "tree.fallarbor": {
    "label": "Fallarbor's clipped tree", "ground": "free", "fragments": "hide",
@@ -166,7 +164,7 @@
    "model": {"props": ["overworld/bridge"], "connected": true, "across": "planks", "waterline": "ripples", "across_low": "planks_low", "low_clearance": 0.5}
   },
   "bridge.logs": {
-   "label": "Log bridge", "ground": "overpass", "stand_height": 0.1,
+   "label": "Log bridge", "ground": "overpass", "stand_height": 0.37,
    "model": {"props": ["overworld/log_bridge"], "connected": true, "across": "logs"}
   },
   "bridge.cycling": {

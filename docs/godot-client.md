@@ -534,14 +534,14 @@ within a tile, so rock segments only need to contribute within that radius.
 A second texture holds pond, ocean and total water coverage per metatile.
 The shader divides the filtered style channels by water coverage to keep
 land from diluting a style along the shore. Pond tiles have slow, sparse
-ripples and a continuous bank of exposed brown soil, up to the foot of a wall. The soil darkens
+ripples and a continuous bank of exposed brown soil (`cut_bank`). The soil darkens
 at the waterline. The game also paints the banks' and walls' shadows on the water; ours doesn't,
 shadows are left to the light. Ocean tiles
 have travelling swells and breaking foam. Other surfable behaviours retain
-the base water treatment. Along some walls the game's water tiles draw a low rock ledge
-(`water_ledges` in the tile table); a third texture marks them and `wall_ledge`
-draws it over the first half tile, except where the wall is to the south. Beside level land
-the sea gets the ponds' brown bank instead (`cut_bank`, marked by a fourth texture). The [tile table](game-data.md#tile-table) selects
+the base water treatment. The sea has the ponds' bank where it lies in a cut bank, which a
+third texture marks. Along a wall's foot the bank carries on where the game's water tiles draw a low
+ledge (`water_ledges` in the tile table, a fourth texture), except where the wall is to the south.
+All of it is one line at the same distance from the shore. The [tile table](game-data.md#tile-table) selects
 styles on each tile, including on routes with both kinds of water.
 
 `assets/terrain/water.gdshader` samples that distance in map coordinates for

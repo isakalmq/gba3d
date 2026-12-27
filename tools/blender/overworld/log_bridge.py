@@ -12,11 +12,13 @@ as they lie before the turn.
 
 The GBA lays two logs a tile across the bridge, #bf9187 along the top and #7d5652 at the sides,
 #633f52 between them. Near each open end a band is cut round the log (#deb4a4 with a dark line
-behind it). Seen from below or beside, two beams along the bridge carry the logs; the game
-shows none, but a deck two tiles up in the air needs something to hold it.
+behind it). The logs are round, the two of them not quite as thick, and show the wood's rings
+where they are sawn off. Seen from below or beside, two beams along the bridge carry them; the
+game shows none, but a deck two tiles up in the air needs something to hold it.
 
 The logs' top is DECK above the origin, the bridge type's stand_height: the origin is as high
-as the land the bridge is walked onto from.
+as the land the bridge is walked onto from. They lie on that land's edge with no more than their
+underside in it, so people step up onto them.
 """
 
 import itertools
@@ -27,12 +29,18 @@ import sys
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "interior"))
 import kit  # noqa: E402
 
-DECK = 0.1  # the logs' top above the origin: the bridge type's stand_height
+DECK = 0.37  # the logs' top above the origin: the bridge type's stand_height
 LOGS = (-0.25, 0.25)  # the logs' middles
-WIDE, TALL = 0.246, 0.15  # half a log's width and height: flattened, to walk on
+RADIUS = (0.246, 0.238)  # of the west log and the east one
 BAND = (0.13, 0.21)  # where the band lies, in from an open end
-ROUND = 0.05  # how far an open end rounds in
-SEGMENTS = 12
+ROUND = 0.03  # how far an open end rounds in
+RINGS = (
+    (0.90, "ring"),
+    (0.82, "face"),
+    (0.50, "ring"),
+    (0.43, "face"),
+)  # the sawn end: share of the girth, colour inside
+SEGMENTS = 16
 BEAM = (0.17, 0.2)  # the beams under the logs, width and height
 BEAM_Y = 0.3
 
@@ -43,21 +51,26 @@ COLOURS = {
     "bark_alt": kit.wood("#a97a70"),
     "band": "#e2bbab",
     "cut": "#7a5350",
+    "face": "#d3a996",
+    "ring": "#a87a6c",
     "beam": kit.wood("#6a4850"),
 }
 palette = kit.Palette("log_bridge", COLOURS, rough=0.9)
-bark, bark_alt, band, cut, beam = (palette[colour] for colour in COLOURS)
+bark, bark_alt, band, cut, beam = (palette[c] for c in ("bark", "bark_alt", "band", "cut", "beam"))
 
-CENTRE = DECK - TALL
+
+def radius(x):
+    return RADIUS[x > 0]
 
 
 def tube(name, x, stations, mat, cap=()):
     """A stretch of log along Y through (y, share of the full girth), closed at the ends in cap."""
+    r = radius(x)
     verts, faces = [], []
     for y, girth in stations:
         for k in range(SEGMENTS):
             a = math.tau * (k + 0.5) / SEGMENTS
-            verts.append((x + WIDE * girth * math.cos(a), y, CENTRE + TALL * girth * math.sin(a)))
+            verts.append((x + r * girth * math.cos(a), y, DECK - r + r * girth * math.sin(a)))
     for i in range(len(stations) - 1):
         for k in range(SEGMENTS):
             j, n = i * SEGMENTS, (k + 1) % SEGMENTS
@@ -89,13 +102,17 @@ def log(x, edges):
         inner, outer = 0.5 - BAND[1], 0.5 - BAND[0]
         yield run("cut", [(inner, 1), (inner + 0.012, 0.9), (inner + 0.03, 0.9)], cut)
         yield run("band", [(inner + 0.03, 0.9), (inner + 0.03, 1.02), (outer, 1.02), (outer, 0.98)], band)
-        yield run("end", [(outer, 0.98), (0.5 - ROUND, 0.98), (0.49, 0.82)], mat, cap=True)
+        yield run("end", [(outer, 0.98), (0.492 - ROUND, 0.98), (0.492, RINGS[0][0])], mat)
+        for i, (girth, colour) in enumerate(RINGS):
+            inner_girth = RINGS[i + 1][0] if i + 1 < len(RINGS) else None
+            stations = [(0.492, girth), (0.492, inner_girth or 0.001)]
+            yield run("sawn", stations, palette[colour], cap=not inner_girth)
 
 
 def tile(edges):
     parts = [part for x in LOGS for part in log(x, edges)]
     for y in (-BEAM_Y, BEAM_Y):
-        at = (0, y, CENTRE - TALL * 0.85 - BEAM[1] / 2)
+        at = (0, y, DECK - 1.9 * RADIUS[0] - BEAM[1] / 2)
         parts.append(kit.box("beam", (1.0, *BEAM), at, beam))
     mesh = kit.join(parts, "logs_" + edges if edges else "logs")
     kit.apply_transforms(mesh)

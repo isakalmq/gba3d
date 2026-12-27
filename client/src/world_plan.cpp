@@ -458,8 +458,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         f.bank_lip = tiles.bank_lip(mt, primary, secondary);
         f.waterfall = cls == TileClass::Waterfall;
         if (f.waterfall) plan.falls.insert({x, y});
-        // What is set in a cliff leaves the tile to the terrain.
-        if (object && object->ground == ObjectType::Ground::Cliff) f.inset = true;
+        // An opening in a cliff leaves the tile to the terrain, which cuts it.
+        if (object && object->ground == ObjectType::Ground::Cliff) f.opening = object->opening;
         else if (object) f.object = object->ground;
         f.raised = object && object->stand_height != 0;
         f.ledge = ledges.contains({x, y});
@@ -707,7 +707,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         const ObjectInstance& o = *object;
         const ObjectType* type = objects.type(o.type);
         if (!type || !type->drawn || type->ground == ObjectType::Ground::Boulder ||
-            (o.fragment && type->hide_fragments))
+            type->ground == ObjectType::Ground::Cliff || (o.fragment && type->hide_fragments))
             continue;
         if (!type->model || o.fragment) {
             // nothing modelled yet: a crossed-out crate over its footprint, green when we know what it is

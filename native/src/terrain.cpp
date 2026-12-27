@@ -618,8 +618,8 @@ private:
         // the lip looks like a corner cut off the wall.
         const float settled = v * lerp(corners_.at(x, y + 1).wall_ends, corners_.at(x + 1, y + 1).wall_ends, u);
         a *= std::pow(1 - settled, 3.f);
-        // Smooth under what is set in the face, and as rough as ever at the tile's edges.
-        if (t.inset) a *= smoothstep(0.3f, 0.5f, std::max(std::abs(u - 0.5f), std::abs(v - 0.5f)));
+        // Smooth round an opening in the face, and as rough as ever at the tile's edges.
+        if (t.opening != Opening::None) a *= smoothstep(0.3f, 0.5f, std::max(std::abs(u - 0.5f), std::abs(v - 0.5f)));
         // Settle toward the waterline. blends() only joins tiles that stand in the
         // same water, so both sides of a joined edge fade by the same amount.
         if (auto water = t.standing_water()) a *= smoothstep(0.f, 0.4f, h - *water);
@@ -958,6 +958,55 @@ private:
         }
     }
 
+    /// A tile of a cliff's face with an opening cut into it.
+    void open_face(int x, int y, int n, size_t first, std::vector<Sample>& samples) {
+        const auto& tile = in_.at(x, y);
+        auto add = [&](const Sample& s) {
+            samples.push_back(s);
+            return vertex(s.pos, {}, {}, tile, s.crease, s.face_height);
+        };
+        const float foot = surface(x, y, 0.5f, 1).pos.y, top = surface(x, y, 0.5f, 0).pos.y;
+        auto height = [&](OpeningPoint p) { return lerp(foot, top, p.up); };
+        // where the face, which rises to the north, is as high as a point of the outline
+        auto uv = [&](OpeningPoint p) {
+            const float u = 0.5f + p.across;
+            float low = 1, high = 0;
+            for (int i = 0; i < 12; ++i) {
+                const float v = (low + high) / 2;
+                (surface(x, y, u, v).pos.y <= height(p) ? low : high) = v;
+            }
+            return std::pair{u, low};
+        };
+        // It is cut straight into the face, whichever way the rock leans on either side.
+        auto z = [&](float up) {
+            float sum = 0;
+            for (float across : {-0.25f, 0.f, 0.25f}) {
+                const auto [u, v] = uv({across, up});
+                sum += surface(x, y, u, v).pos.z;
+            }
+            return sum / 3;
+        };
+        // A niche goes in square to the slope, a burrow level into the cliff.
+        V3 in{0, 0, -1};
+        if (tile.opening == Opening::Niche) {
+            const float bottom = 0.3f, up = 0.75f;
+            const float run = z(bottom) - z(up), rise = height({0, up}) - height({0, bottom});
+            in = V3{0, -run, -rise} * (1 / std::hypot(run, rise));
+        }
+        opening_patch(
+            tile.opening, n, [&](float u, float v) { return add(surface(x, y, u, v)); },
+            [&](float u, float v) { return add(surface(x, y, u, v)); }, uv,
+            [&](OpeningPoint p, float depth, float dark) {
+                Sample s = surface(x, y, 0.5f + p.across, uv(p).second);
+                s.pos = V3{x + 0.5f + p.across, height(p), z(p.up)} + in * depth;
+                const auto i = add(s);
+                out_.shadows.push_back({i, dark});
+                return i;
+            },
+            [&](uint32_t a, uint32_t b, uint32_t c) { triangle(a, b, c); });
+        surface_tiles_.push_back({x, y, first, n, static_cast<size_t>(4 * n), std::move(samples)});
+    }
+
     /// The surface of one tile: a grid of quads (one quad if nothing shapes it).
     void tile(int x, int y) {
         int n = detailed_[index(x, y)] ? subdivisions(x, y) : varied_[index(x, y)] ? GroundQuads : 1;
@@ -981,6 +1030,10 @@ private:
                 [&](float u, float v) { return add(surface(x, y, u, v)); }, inside,
                 [&](uint32_t a, uint32_t b, uint32_t c) { triangle(a, b, c); });
             surface_tiles_.push_back({x, y, first, n, static_cast<size_t>(4 * n), std::move(samples)});
+            return;
+        }
+        if (tile.opening != Opening::None) {
+            open_face(x, y, n, first, samples);
             return;
         }
         samples.reserve(static_cast<size_t>(n + 1) * static_cast<size_t>(n + 1));

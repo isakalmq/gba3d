@@ -138,14 +138,15 @@ private:
             t.rock_edges = f.rock_edges;
         } else if (f.object == ObjectGround::Recess) t.surface = Surface::Recess;
         else if (shallow(f) || f.water || watered) t.surface = Surface::Water;
-        else if (f.waterfall || (f.blocked && !modelled(f) && !plateau(f)) || f.object == ObjectGround::Free)
+        else if (f.waterfall || (f.blocked && !modelled(f) && !plateau(f)) ||
+                 (f.object == ObjectGround::Free && !(f.role == SurfaceRole::Lip && plateau(f))))
             t.surface = Surface::Slope;
         else t.surface = Surface::Floor;
 
         // Only geometry that replaces ground pins the outline. Props occupy the terrain
         // without claiming its material.
         t.pinned = f.ledge || f.raised || t.surface == Surface::Recess;
-        t.inset = f.inset;
+        t.opening = f.opening;
         // A floor can be a cliff's lip. The other roles belong to rock.
         const bool rock = t.surface == Surface::Slope || t.surface == Surface::Bank;
         if (t.sea_rock() || (!t.pinned && (rock || (t.surface == Surface::Floor && f.role == SurfaceRole::Lip))))

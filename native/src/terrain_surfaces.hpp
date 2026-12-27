@@ -55,7 +55,10 @@ public:
                     int i = x + dx[e], j = y + dy[e];
                     const auto& n = in.at(i, j);
                     if (n.surface == Surface::None || n.height >= t.height || n.pinned) continue;
-                    if (wall(i, j) && (e != 0 || !wall_ends_at_lip(in, x, y))) continue;
+                    // The rock along a lip shows whatever stands beyond it: a wall that ends there, or
+                    // ground the terrain may shape (under trees).
+                    const bool beyond = e == 0 && (wall_ends_at_lip(in, x, y) || lip_over_ground(in, x, y));
+                    if (wall(i, j) && !beyond) continue;
                     auto& cell = cells_[index(x, y)];
                     cell.edges |= 1u << e;
                     // The wall comes down from ground as high as the lip: the rock starts with it.
@@ -135,10 +138,15 @@ private:
     /// How far along a lip its rock takes to start, beside ground that carries on past the wall: as far as
     /// the wall's own rock does.
     static constexpr float Start = 0.4f;
-    /// Whether the ground is level across the corner between tile (x, y) and the one north of it.
+    /// Whether the ground, also under a tree, is level across the corner between tile (x, y) and the one
+    /// north of it.
     bool ground_beside(int x, int y, float level) const {
-        const auto &a = in_.at(x, y), &b = in_.at(x, y - 1);
-        return a.surface == Surface::Floor && b.surface == Surface::Floor && a.height == level && b.height == level;
+        auto ground = [&](int j) {
+            const auto& t = in_.at(x, j);
+            const bool under_tree = t.surface == Surface::Slope && t.role == SurfaceRole::Ground && !wall(x, j);
+            return (t.surface == Surface::Floor || under_tree) && t.height == level;
+        };
+        return ground(y) && ground(y - 1);
     }
     float rim_level(int x, int y) const {
         const auto& far = far_.at(x, y);
