@@ -4,6 +4,7 @@ import math
 
 import bmesh
 from mathutils import Vector
+from mathutils.bvhtree import BVHTree
 
 
 def signed_pow(x, p):
@@ -122,3 +123,65 @@ class Part:
                 row.append(p)
             rows.append(row)
         self.surface(rows)
+
+    def taper(self, path, n=12, *, flat=1.0, facing=None, crease=0.0):
+        """A cone or leaf along (centre, radius) samples, free to point in any direction.
+        flat thins it along the side it turns to `facing`; crease folds it down the middle.
+        """
+        centres = [Vector(c) for c, _ in path]
+        rows = []
+        for i, (c, (_, r)) in enumerate(zip(centres, path)):
+            t = (centres[min(i + 1, len(path) - 1)] - centres[max(0, i - 1)]).normalized()
+            up = Vector(facing) if facing else Vector((0, 0, 1) if abs(t.z) < 0.8 else (0, 1, 0))
+            normal = (up - t * up.dot(t)).normalized()
+            across = t.cross(normal)
+            row = []
+            for a in angles(n):
+                fold = crease * r * (abs(math.sin(a)) - 0.5)
+                row.append(c + across * (r * math.sin(a)) + normal * (flat * r * math.cos(a) + fold))
+            rows.append(row)
+        self.surface(rows)
+
+    def ribbon(self, points, width, thickness, cyclic=False):
+        """A flat strap along (position, outward normal) samples, lying on a surface."""
+        at, count = [Vector(p) for p, _ in points], len(points)
+        rows = []
+        for i, (c, (_, normal)) in enumerate(zip(at, points)):
+            before = at[i - 1] if i or cyclic else c
+            after = at[(i + 1) % count] if i < count - 1 or cyclic else c
+            across = (after - before).cross(normal).normalized()
+            section = ((-1, -0.6), (-1, 0.55), (-0.86, 1), (0, 1.1), (0.86, 1), (1, 0.55), (1, -0.6), (0, -0.8))
+            rows.append([c + across * (u * width / 2) + normal * (v * thickness) for u, v in section])
+        self.surface(rows, cyclic=cyclic)
+
+
+class Surface:
+    """Finds places on garments that are already built, to lay straps and trim on them."""
+
+    def __init__(self, *parts):
+        self.trees = [BVHTree.FromBMesh(p.bm) for p in parts]
+
+    def hit(self, inside, direction):
+        """The outermost (position, normal) seen from `inside`, looking along `direction`."""
+        inside, d = Vector(inside), Vector(direction).normalized()
+        best = None
+        for tree in self.trees:
+            p, n, _, distance = tree.ray_cast(inside + d * 4, -d, 4)
+            if p is not None and (best is None or distance < best[2]):
+                best = (p, n if n.dot(d) > 0 else -n, distance)
+        if best is None:
+            raise ValueError(f"no garment along {tuple(d)} from {tuple(inside)}")
+        return best[:2]
+
+    def front(self, x, z):
+        return self.hit((x, 0, z), (0, -1, 0))
+
+
+def smooth_normals(points, cyclic=False):
+    """Facets give each hit its own normal: average the neighbours so a strap lies even."""
+    count = len(points)
+    out = []
+    for i, (p, n) in enumerate(points):
+        near = [(i + k) % count if cyclic else min(count - 1, max(0, i + k)) for k in (-2, -1, 1, 2)]
+        out.append((p, (n + sum((points[k][1] for k in near), Vector())).normalized()))
+    return out

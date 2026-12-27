@@ -1,13 +1,14 @@
 # Character generator: plan and proof of concept
 
-Status: in use for six sprites (tools/blender/characters). This page is the plan for taking
+Status: in use for the player, the rival and six residents (tools/blender/characters). This page is the plan for taking
 it to every person sprite in Emerald, and later in other games.
 
 ## Why a generator
 
 The game shows about 100 different people sprites (`graphics/object_events/pics/people` in
 the decomp: townsfolk, trainer classes, gym leaders, Elite Four, Frontier Brains, Team
-Aqua/Magma). The default 3D view uses generated models for six resident sprites.
+Aqua/Magma). The default 3D view uses generated models for the player, the rival
+(`BRENDAN_NORMAL`, `MAY_NORMAL` and their `RIVAL_` twins) and six resident sprites.
 Littleroot uses `TWIN`, `FAT_MAN` and `BOY_2`. Oldale uses `GIRL_3`, `MART_EMPLOYEE`
 and `MANIAC`. The client matches these by graphics name in `godot/assets/characters/looks_bpee.json`
 wherever they appear. The game controls their positions and visibility. For example,
@@ -35,6 +36,12 @@ The recipes aim for soft vinyl figures with round cheeks, large inset eyes,
 short limbs and mitten hands. Neutral faces have no mouth. The five close-up references
 correspond to `FAT_MAN`, `WOMAN_4`, `SCIENTIST_1`, `MOM` and `TWIN`. The girl in the pink
 dress is `WOMAN_4`. `LASS` uses the same hairstyle with a different part and palette.
+
+`BRENDAN_NORMAL` and `MAY_NORMAL` follow Emerald's own pictures: the walking and running
+sprites (`graphics/object_events/pics/people/brendan` and `may` in the decomp) decide what reads
+at game size, and the trainer pictures (`graphics/trainers/front_pics`, `back_pics`) and the
+official Emerald artwork settle the details, such as the half Poké Ball on Brendan's band and the
+pockets on May's tunic. Emerald's outfits differ from Ruby and Sapphire's and from the remakes'.
 
 ## Regenerate and review
 
@@ -88,13 +95,15 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 | Parameter | Options |
 |---|---|
 | build | child, teen, adult, woman, stout, elder |
-| hair | short, spiky, swept, long, bob, ponytail, twintails, bun, afro, receding, bald |
+| hair | short, spiky, swept, long, bob, flared (centre parting, chin-length side locks), ponytail, twintails, bun, afro, receding, bald |
 | hair details | colour, part (left/right), dip, sides, ties, clip |
-| hat | beanie, cap, sunhat, band, bow |
+| hat | beanie, cap, sunhat, band, bow, knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind) |
 | eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour |
-| top | tshirt, longsleeve, tank, dress, sleeves (none/short/long), hem colours, collar, cuffs, apron (uses trim colour) |
-| bottom | pants, shorts, skirt, longskirt |
-| extras | glasses, blush, brows, beard, coat, belt, pouch, trainers, accent and trim colours |
+| top | tshirt, longsleeve, tank, dress, tunic (short dress over shorts), sleeves (none/short/long), hem colours, collar (true, `stand`, `points`, with `collar_colour`), cuffs, `panels` (a jersey's second colour), `zip` colour, `pockets`, apron (uses trim colour) |
+| bottom | pants, shorts, bikeshorts, cropped (`side` and `leggings` colours), skirt, longskirt, `socks` colour |
+| gloves | `colour`, `fingers` colour (left out: fingerless), `wrist` (a wristband's two colours) |
+| bag | backpack (with a strap across the chest), hippack (on the belt), with `lid`, `buckle` and `strap` colours |
+| extras | glasses, blush, brows, beard, coat, belt (true or a colour), pouch, trainers (true, or `sole`, `toe`, `tongue` and `strap` colours), accent and trim colours, rides (see Rig) |
 
 ## How the models work
 
@@ -109,17 +118,25 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 - **Clothing.** `wardrobe.py` builds sleeves and wrists on one continuous arm.
   Stripes follow the same surface as the hem. Lab coats have a folded opening,
   lapels and raised patch pockets.
+- **Hats.** `headwear.py` makes a cap and its band as one surface between two sloping
+  edges. The knit cap's points are drawn out of the cloth itself, and the emblem is a raised
+  patch that follows the band.
+- **Gear.** `gear.py` lays straps, zips and pocket piping on the finished garment by
+  looking for its surface (`shapes.Surface`), so they fit any build and bend with it.
+  Smaller pieces of the same colour share a material, as each one is a draw call.
 - **Rig.** The Quaternius armature retains Idle, Walk, Run, Jump and SitDown.
   The generator scales leg length and clip translations together, then offsets
   shoulders and stance per build. Sleeves blend across the elbow. Skirts and
-  coats blend between the hips and both thighs, using up to three weights.
+  coats blend between the hips and both thighs, using up to three weights. The mittens sit
+  partway down the forearm bone; `"rides": true` brings the wrist bone to them, so that the
+  client's `BikeRider` puts the hands on a handlebar.
 - **Shading.** `contact.py` samples nearby surfaces in Idle and stores short-range
   occlusion in vertex colours. Materials use the same linear exposure as other
   Blender assets. The lineup reverses that exposure for studio lights.
   `CharacterModel` enables vertex colours, wrapped diffuse light and a faint rim
   for generated models. `--generated-characters` previews the remaining generated models.
-- **Cost.** The current set ranges from 23,928 to 44,680 triangles and about
-  1.0–1.8 MB per GLB including animation. For a cheaper mesh, use `--subdiv 0`
+- **Cost.** The current set ranges from 23,928 to 57,888 triangles and about
+  1.0–2.3 MB per GLB including animation. For a cheaper mesh, use `--subdiv 0`
   with a separate output directory. This keeps the rig and expressions.
 
 ## Known limitations
@@ -137,12 +154,11 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
    the palette slot each region uses), then adjusted by eye. A contact sheet, sprite above
    model, is the review step (`lineup.py` already does the model half).
 2. **More parts, as the recipes need them.** Each new part is a function of a few lines:
-   more hats (nurse cap, Team Aqua bandana, Team Magma hood, swim caps), hair (Wallace,
-   Steven, Winona's long hair), outfits (swimsuits, triathlete gear, kimono, uniforms,
-   backpacks for hikers and campers), props held in a hand bone (fishing rod, bug net,
+   more hats (nurse cap, Team Magma hood, swim caps), hair (Wallace,
+   Steven, Winona's long hair), outfits (swimsuits, triathlete gear, kimono, uniforms), props held in a hand bone (fishing rod, bug net,
    clipboard). Add them only when a sprite needs them.
 3. **Feed the looks data.** A look in `godot/assets/characters/looks_bpee.json` names a
-   generated model like any other (`"model": "characters/generated/twin"`); six do so far.
+   generated model like any other (`"model": "characters/generated/twin"`); eight do so far.
    Once every sprite with a generated model has a look, the `--generated-characters`
    switch goes away. The recipes stay a build input, keyed by the same graphics names, so
    the looks data says which model a sprite uses and the recipe says what that model looks

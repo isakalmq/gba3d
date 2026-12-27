@@ -2,20 +2,26 @@
   "about": "Recipes for tools/blender/characters/generate.py: one character per Emerald object graphics name (OBJ_EVENT_GFX_*, no prefix). Colours follow the GBA sprites, softened toward pastel.",
   "characters": {
     "BRENDAN_NORMAL": {
-      "build": "teen", "skin": "#F2C8A8",
-      "hair": {"style": "short", "colour": "#4a4a52"},
-      "hat": {"style": "beanie", "colour": "#F4F4F0"}, "accent": "#4a4a52",
-      "eyes": {"style": "round", "colour": "#2a2a40"},
-      "top": {"style": "tshirt", "colour": "#E04A40", "collar": true, "cuffs": true}, "bottom": {"style": "shorts", "colour": "#3a3a48"},
-      "shoes": "#E04A40", "belt": true, "trim": "#65B856", "pouch": true, "trainers": true
+      "build": "teen", "rides": true, "skin": "#F6C8A4",
+      "hair": {"style": "short", "colour": "#2B3040"},
+      "hat": {"style": "knit", "colour": "#F2F3F6", "band": "#68BE70", "emblem": "#DDF2D8", "points": true},
+      "eyes": {"style": "round", "colour": "#4A3A28"},
+      "top": {"style": "tshirt", "colour": "#EC6550", "panels": "#454B5E", "collar": "stand", "collar_colour": "#454B5E"},
+      "bottom": {"style": "cropped", "colour": "#4A4F5E", "side": "#6B7080", "leggings": "#2F3340"},
+      "gloves": {"colour": "#EC6550", "wrist": ["#3A3F4E", "#68BE70"]},
+      "bag": {"style": "backpack", "colour": "#4FA358", "lid": "#68BE70", "buckle": "#F2F3F6", "strap": "#68BE70"},
+      "shoes": "#EC6550", "trainers": {"sole": "#2F3340", "toe": "#F2F3F6", "tongue": "#68BE70", "strap": "#3A3F4E"}
     },
     "MAY_NORMAL": {
-      "build": "teen", "skin": "#F7C59D",
-      "hair": {"style": "bob", "colour": "#8A5A34"},
-      "hat": {"style": "band", "colour": "#5CC06A"},
-      "eyes": {"style": "lashes", "colour": "#2a3a6a"},
-      "top": {"style": "tshirt", "colour": "#E04A48"}, "bottom": {"style": "shorts", "colour": "#4A72D0"},
-      "shoes": "#E04A48", "belt": true, "trim": "#F3F4EF", "pouch": true, "trainers": true, "accent": "#F0F0F0"
+      "build": "teen", "rides": true, "skin": "#FAD2BB",
+      "hair": {"style": "flared", "colour": "#A06B4C"},
+      "hat": {"style": "bandana", "colour": "#5DB84F", "band": "#F2F3F6"},
+      "eyes": {"style": "lashes", "colour": "#3E5A7C"},
+      "top": {"style": "tunic", "colour": "#EC6550", "collar": "points", "collar_colour": "#3A3F4A", "zip": "#F2F3F6", "pockets": true},
+      "bottom": {"style": "bikeshorts", "colour": "#33363F", "socks": "#3A3F4A"},
+      "gloves": {"colour": "#F2F3F6", "fingers": "#4A4F5C", "wrist": ["#3A3F4A", "#5DB84F"]},
+      "belt": "#5DB84F", "bag": {"style": "hippack", "colour": "#4AA044", "lid": "#5DB84F"},
+      "shoes": "#EC6550", "trainers": {"sole": "#F2F3F6", "toe": "#F2F3F6", "tongue": "#EC6550", "strap": "#4A4F5C"}
     },
     "MOM": {
       "build": "woman", "skin": "#F7C59D",

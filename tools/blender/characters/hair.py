@@ -3,6 +3,7 @@
 import math
 
 
+from headwear import bandana, knit_cap
 from shapes import Part, angles, signed_pow, step
 
 
@@ -54,6 +55,8 @@ def hair_parts(recipe, build, centre):
         temple = -0.20 + hair.get("sides", 0)
         if style in ("long", "twintails", "bob"):
             temple = -0.60 if style != "bob" else -0.76
+        elif style == "flared":
+            temple = -0.45
         if v > 0:
             return temple + (-0.77 - temple) * step(0, 0.9, v)
         front = {
@@ -64,6 +67,7 @@ def hair_parts(recipe, build, centre):
             "spiky": 0.40,
             "twintails": 0.578,
             "long": 0.583,
+            "flared": 0.60,
         }.get(style, 0.42)
         if style == "short":
             front += 0.21 * side * u
@@ -216,6 +220,32 @@ def hair_parts(recipe, build, centre):
                 s,
                 8,
             )
+        elif style == "flared":
+            # Chin-length locks in front of the ears that kick out into split ends. Each
+            # is (sideways, back, how low it ends, thickness) from the first one.
+            for dx, dy, low, k in ((0, 0, 0, 1), (0.10, 0.26, 0.10, 1), (-0.03, 0.48, 0.20, 0.9)):
+                lock(
+                    [
+                        (0.70, -0.22 + dy, 0.62, 0.17 * k, 0.24),
+                        (0.96, -0.18 + dy, 0.28, 0.25 * k, 0.29),
+                        (1.09 + dx * 0.5, -0.12 + dy, -0.12, 0.28 * k, 0.29),
+                        (1.19 + dx, -0.08 + dy, -0.46 + low * 0.5, 0.29 * k, 0.29),
+                        (1.32 + dx, -0.06 + dy, -0.74 + low, 0.22 * k, 0.22),
+                        (1.45 + dx, -0.05 + dy, -0.91 + low, 0.10 * k, 0.11),
+                        (1.53 + dx, -0.04 + dy, -0.98 + low, 0.012, 0.016),
+                    ],
+                    s,
+                    5,
+                )
+            lock(
+                [
+                    (1.05, -0.18, -0.30, 0.17, 0.20),
+                    (1.10, -0.20, -0.62, 0.21, 0.21),
+                    (1.10, -0.20, -0.88, 0.14, 0.15),
+                    (1.15, -0.19, -1.06, 0.012, 0.016),
+                ],
+                s,
+            )
         elif style == "swept":
             lock(
                 [
@@ -246,6 +276,30 @@ def hair_parts(recipe, build, centre):
             32,
             y=0.56,
             warp=wave,
+        )
+    elif style == "flared":
+        # Two swept bangs from the parting, a short lock between them, and the nape's ends.
+        for s, reach in ((side or 1, 0.10), (-(side or 1), 0)):
+            lock(
+                [
+                    (0.02, -0.50, 0.84, 0.16, 0.14),
+                    (0.16 - reach, -0.76, 0.64, 0.27, 0.18),
+                    (0.42, -0.86, 0.42, 0.29, 0.22),
+                    (0.68, -0.77, 0.20, 0.24, 0.21),
+                    (0.86, -0.62, -0.01, 0.15, 0.16),
+                    (0.95, -0.50, -0.18, 0.02, 0.03),
+                ],
+                s,
+                6,
+            )
+        lock(
+            [
+                (0.02, -0.72, 0.68, 0.12, 0.13),
+                (0.05, -0.93, 0.45, 0.17, 0.13),
+                (0.02, -1.0, 0.25, 0.12, 0.11),
+                (-0.05, -1.0, 0.09, 0.015, 0.02),
+            ],
+            side or 1,
         )
     elif style == "bob":
         # Overlapping tapered bangs with a common sweep and varied tips.
@@ -303,6 +357,10 @@ def hair_parts(recipe, build, centre):
             grooves=6,
         )
 
+    if hat == "knit":
+        knit_cap(part, recipe["hat"], height)
+    elif hat == "bandana":
+        bandana(part, recipe["hat"], height)
     if hat in ("beanie", "cap", "sunhat"):
         shell("Hat", lambda u, v: 0.23, 1.19, 1.13, height + 0.33)
         if hat == "cap":

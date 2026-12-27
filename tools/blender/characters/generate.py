@@ -223,6 +223,48 @@ def build(recipe):
     return head + clothing_parts(recipe, b), hc, R
 
 
+def trim_colours(recipe):
+    """Colours of the smaller pieces, by material name. Only outfits that have them use them."""
+    hat, top, bottom, gloves, bag, trainers = (
+        value if isinstance(value := recipe.get(key), dict) else {}
+        for key in ("hat", "top", "bottom", "gloves", "bag", "trainers")
+    )
+    wrist = gloves.get("wrist") or [None, None]
+    found = {
+        "Band": hat.get("band"),
+        "Emblem": hat.get("emblem"),
+        "Panel": top.get("panels"),
+        "Collar": top.get("collar_colour"),
+        "Zip": top.get("zip"),
+        "Belt": recipe.get("belt") if isinstance(recipe.get("belt"), str) else None,
+        "Bag": bag.get("colour"),
+        "BagLid": bag.get("lid", bag.get("colour")),
+        "BagBuckle": bag.get("buckle", bag.get("colour")),
+        "Strap": bag.get("strap", bag.get("colour")),
+        "Glove": gloves.get("colour"),
+        "Fingers": gloves.get("fingers"),
+        "Wrist": wrist[0],
+        "Wristband": wrist[1],
+        "Side": bottom.get("side"),
+        "Leggings": bottom.get("leggings"),
+        "Socks": bottom.get("socks"),
+        "Sole": trainers.get("sole"),
+        "Toe": trainers.get("toe"),
+        "Tongue": trainers.get("tongue"),
+        "Lace": trainers.get("strap"),
+    }
+    return {name: colour for name, colour in found.items() if colour}
+
+
+def share_materials(parts, trim):
+    """Trim in one colour becomes one material: every material is a draw call in the game."""
+    first = {}
+    shared = {name: first.setdefault(colour.lower(), name) for name, colour in trim.items()}
+    for p in parts:
+        p.material = shared.get(p.material, p.material)
+        p.face_mat = {f: shared.get(m, m) for f, m in p.face_mat.items()}
+
+
 def assemble(recipe, name, arm, parts, hc, R):
     colours = {
         "Skin": recipe.get("skin", "#F2C8A8"),
@@ -239,12 +281,16 @@ def assemble(recipe, name, arm, parts, hc, R):
         "Pupil": "#0d0604",
         "Trim": recipe.get("trim", "#eee7da"),
         "Glasses": recipe.get("glasses") or "#b0aaa0",
+        **trim_colours(recipe),
     }
     for i, col in enumerate(recipe.get("top", {}).get("hem") or recipe.get("bottom", {}).get("hem") or []):
         colours[f"Hem{i}"] = col
+    share_materials(parts, trim_colours(recipe))
     mats = {k: material(k, hexc(v)) for k, v in colours.items()}
     mats["Face"] = material("Face", (1, 1, 1), image=draw_face(recipe))
     used = {p.material for p in parts} | {m for p in parts for m in p.face_mat.values()}
+    if missing := used - mats.keys():
+        raise ValueError(f"{name}: the recipe gives no colour for {', '.join(sorted(missing))}")
     order = [key for key in mats if key in used]
 
     # one cage mesh; each face remembers its part
@@ -377,7 +423,10 @@ def reshape(p, k, arm_dx, region):
     return Vector((x, y, z))
 
 
-def reproportion_rig(arm, k, arm_dx, stance):
+WRIST_X = 1.08  # where a mitten starts on the arm of the slimmer builds (wardrobe.arm_parts)
+
+
+def reproportion_rig(arm, k, arm_dx, stance, grips=False):
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode="EDIT")
     for eb in arm.data.edit_bones:
@@ -392,6 +441,12 @@ def reproportion_rig(arm, k, arm_dx, stance):
             dx = arm_dx
         if n.startswith(("UpperLeg", "LowerLeg", "Foot", "PoleTarget")):
             dx = stance
+        if grips and n.startswith("Fist"):
+            # The mitten sits partway down the forearm. Bring the wrist there, so that a
+            # client that puts the wrist on a handlebar puts the hand on it.
+            back = eb.head.x - side * WRIST_X
+            eb.head.x -= back
+            eb.tail.x -= back
         region = "feet" if n.startswith(("Foot", "PoleTarget")) else ""
         eb.head = reshape(eb.head, k, 0, region) + Vector((side * dx, 0, 0))
         eb.tail = reshape(eb.tail, k, 0, region) + Vector((side * dx, 0, 0))
@@ -439,7 +494,7 @@ def main():
     for name in names:
         recipe = chars[name]
         arm = load_rig()
-        reproportion_rig(arm, *proportions(recipe.get("build", "teen")))
+        reproportion_rig(arm, *proportions(recipe.get("build", "teen")), grips=recipe.get("rides", False))
         parts, hc, R = build(recipe)
         obj, tris = assemble(recipe, name, arm, parts, hc, R)
         bake_contact(obj, arm)
