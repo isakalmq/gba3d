@@ -43,6 +43,9 @@ common/max_physics_steps_per_frame=8
 
 renderer/rendering_method="gl_compatibility"
 renderer/rendering_method.mobile="gl_compatibility"
+; the sun's shadow map: 4096 px, but half that in a browser, which may be a phone's (Godot's own
+; "mobile" setting doesn't reach those). Fitted to the view, it is still as sharp as before.
+lights_and_shadows/directional_shadow/size.web=2048
 textures/canvas_textures/default_texture_filter=0
 
 [importer_defaults]

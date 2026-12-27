@@ -621,6 +621,12 @@ void Gba3dMain::_process(double) {
     bool screen = s.mode == emerald::Mode::Screen || error_;
     big_screen_->set_visible(screen);
     backdrop_->set_visible(screen);
+    // Behind the game's own screen (battles, menus) the 3D view would be drawn for nothing: a
+    // hidden container's viewport isn't.
+    if (view3d_) {
+        world_->on_screen = use3d_ && !screen;
+        view3d_->set_visible(world_->on_screen);
+    }
     if (screen && big_screen_->get_texture().is_null()) big_screen_->set_texture(session_->screen());
     // in 2D the map is the view itself; the touch buttons over the 3D view in landscape need its corner
     bool no_minimap = hide_minimap_ || (touch_->active() && (gameplay() || !portrait_));

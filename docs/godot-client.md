@@ -89,6 +89,9 @@ views (_process, any frame rate)
     keyboard shortcuts (Space, 0-9) -> intents
 ```
 
+While the game's own screen covers the view (battles, full-screen menus), or in the 2D view, the 3D
+view is hidden and not drawn (`WorldView3D::on_screen`). It keeps following the game.
+
 Views never touch the emulator or keep game state. `Presentation` is the only
 client-side state and it's purely visual: it turns tile changes into smooth movement
 timed to the game's step lengths: each object's `step_frames` from the snapshot (16 frames
@@ -398,8 +401,9 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | log bridge | `overworld/log_bridge`: a tile of logs across the bridge's run, at the deck's height; people on the bridge stand on it, others pass under |
 | cycling road (Route 110) | `overworld/cycling_road`: a tile of deck with rails where it stops, slanted on its ramps, and pillars |
 
-Each model's mesh (the first mesh in its GLB) goes into one MultiMesh, so hundreds of trees
-and flowers are a few draw calls, one per material. Rotation, scale and offset come from a
+Each model's mesh (the first mesh in its GLB) goes into a MultiMesh per 8x8 tile chunk of the
+map (`ChunkTiles`), so hundreds of trees and flowers are a few draw calls and those out of view
+are left out. The terrain's mesh is cut into the same chunks. Rotation, scale and offset come from a
 hash of the object's bottom-left tile, so the town looks the same every time.
 
 To try other models, drop GLB files into `assets/` and change the type's model (paths under
@@ -481,6 +485,9 @@ light. Games without a height table default to daylight outside modelled rooms.
   litter ends. Seen from too far away for single leaves they become a tint.
 - `stones` in the look (Fallarbor's soil and dug fields) strews small flat stones and clods over it
   in the soil's own colour (`small_stones`), for the dashes the games draw there.
+- The sun has one shadow map, fitted to the ground in view (`WorldView3D::shadow_reach`): it
+  reaches a little past the top of the view and no further, since everything in its reach is drawn
+  a second time for it. In a browser it is 2048 px, else 4096.
 - Actors share a soft multiply patch underfoot. It stays on the ground during
   a ledge hop, widens on the bike and hides while flying.
 
