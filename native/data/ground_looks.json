@@ -47,7 +47,7 @@
    "edges": {"grass": {"rim": [1.05, 1.05, 1.04]}}
   },
   "paving.tile.beige": {
-   "pattern": "diamond_setts", "colour": [0.764, 0.788, 0.701],
+   "pattern": "diamond_setts", "lawn": 1, "colour": [0.764, 0.788, 0.701],
    "edges": {"grass": {}}
   },
   "paving.brick": {"colour": [0.80, 0.71, 0.64], "edges": {"grass": {"rim": [0.95, 0.92, 0.80]}}},

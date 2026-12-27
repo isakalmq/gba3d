@@ -239,7 +239,9 @@ vec3 diamond_setts(vec3 base, vec2 point, float pixel, float diamonds, inout flo
 	// A shallow contact shadow beds each stone into the turf.
 	float contact_shadow = max(0.0, 1.0 - smoothstep(0.46, 0.58 + feather, distance_to_centre) - face);
 	float stone = mix(0.42, face, visible);
-	lawn_weight += diamonds * (1.0 - stone);
+	// Both sides of the paving outline start with full lawn coverage.
+	// Only the area occupied by stone replaces grass.
+	lawn_weight = max(0.0, lawn_weight - diamonds * stone);
 	vec3 stone_detail = vec3(0.034, 0.022, 0.024) + vec3(0.021, 0.021, 0.014) * grooves;
 	return base + diamonds * (stone * (sett_tint + stone_detail) - 0.026 * visible * contact_shadow);
 }
