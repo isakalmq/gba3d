@@ -1141,20 +1141,10 @@ TEST_SUITE("data") {
     TEST_CASE("an opening is cut into a cliff's face, with nothing standing out of it") {
         auto in = input({".....", "#####", "....."}, {"22222", "11111", "11111"});
         for (int x = 0; x < 5; ++x) in.tiles[5 + x].role = SurfaceRole::Face;
-        const auto closed = build_terrain(in);
         auto plain = styles();
         for (auto& style : plain) style.relief = 0;
         for (auto kind : {Opening::Niche, Opening::Burrow}) {
             CAPTURE(static_cast<int>(kind));
-            in.styles = &styles();
-            in.tiles[7].opening = kind;
-            const auto open = build_terrain(in);
-            // the tiles beside it keep their rock, and share its edges with it
-            for (float x : {2.f, 3.f})
-                for (int k = 0; k <= in.detail; ++k) {
-                    const float z = 1 + static_cast<float>(k) / in.detail;
-                    CHECK(heights_at(open, x, z) == heights_at(closed, x, z));
-                }
             // The face it is cut into, as it lies without relief: the rock is 1 high at the back and 0 in front.
             in.styles = &plain;
             in.tiles[7].opening = Opening::None;
@@ -1166,6 +1156,13 @@ TEST_SUITE("data") {
             };
             in.tiles[7].opening = kind;
             const auto cut = build_terrain(in);
+            // the tiles beside it share its edges
+            for (float x : {2.f, 3.f})
+                for (int k = 0; k <= in.detail; ++k) {
+                    const auto h = heights_at(cut, x, 1 + static_cast<float>(k) / in.detail);
+                    REQUIRE(h.size() >= 2);
+                    for (float y : h) CHECK(y == doctest::Approx(h[0]));
+                }
             float west = 9, east = 0, low = 9, high = 0, darkest = 0;
             for (auto [i, dark] : cut.shadows) {
                 const auto [x, y, z] = at(cut, i);
@@ -1174,12 +1171,12 @@ TEST_SUITE("data") {
                 low = std::min(low, y), high = std::max(high, y), darkest = std::max(darkest, dark);
             }
             CHECK(darkest == 1);
-            CHECK(west > 2.1f);
-            CHECK(east < 2.9f);
-            CHECK(high < 1.85f);
-            // a niche is up in the face, and the way in is level with the ground
-            if (kind == Opening::Niche) CHECK(low > 1.1f);
-            else CHECK(low == doctest::Approx(1).epsilon(0.02));
+            // As the game draws them, of 16 pixels: a square of 8 in the middle of the face, and a hole
+            // 14 wide and 9 high, above the rubble at the foot (General 0x1b0 and 0x1b1).
+            const bool niche = kind == Opening::Niche;
+            CHECK(east - west == doctest::Approx(niche ? 8 / 16.f : 14 / 16.f).epsilon(0.1));
+            CHECK(high - low == doctest::Approx(niche ? 8 / 16.f : 9 / 16.f).epsilon(0.1));
+            CHECK((high + low) / 2 == doctest::Approx(1.5f).epsilon(0.05));
         }
     }
 

@@ -50,8 +50,8 @@ holds each type's label and model:
   Only the loose stones at the threshold come from the object model.
 - **`ground: "cliff"`** is for an opening the terrain cuts into a rock face, with no model of its
   own (`terrain_opening.hpp`). `opening` says which: `niche`, the square hole that a secret base can be
-  made in, or `burrow`, the low way into one. The rock lies smooth around it, and it is as deep and
-  dark on every kind of cliff.
+  made in, or `burrow`, the wide, low hole it becomes with a base in it. The rock lies smooth around it,
+  and it is as deep and dark on every kind of cliff.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate by default. **`fragments: "terrain"`** leaves isolated parts in the terrain, as
   with boulder corners that also occur in cliff faces.
