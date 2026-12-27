@@ -20,16 +20,16 @@
   "grass.litter": {"lawn": 0.8, "litter": 1, "colour": [0.65, 0.775, 0.665]},
   "grass.ash": {"colour": [0.72, 0.71, 0.66]},
   "sand": {
-   "sand": 1, "colour": [0.845, 0.815, 0.66],
+   "pattern": "fine_gravel", "sand": 0.18, "colour": [0.830, 0.805, 0.66],
    "edges": {"*": {"rim": [0.965, 0.92, 0.86], "band": [0.99, 0.975, 0.95]}}
   },
   "sand.path": {
    "pattern": "fine_gravel", "sand": 0.18, "colour": [0.830, 0.805, 0.66],
    "edges": {"grass": {"rim": [0.97, 0.95, 0.91]}}
   },
-  "sand.deep": {"colour": [0.835, 0.80, 0.64]},
+  "sand.deep": {"pattern": "fine_gravel", "sand": 0.18, "colour": [0.835, 0.80, 0.64]},
   "sand.hot": {
-   "sand": 1, "colour": [0.835, 0.78, 0.605],
+   "pattern": "fine_gravel", "sand": 0.18, "colour": [0.835, 0.78, 0.605],
    "edges": {"*": {"rim": [0.955, 0.91, 0.85], "band": [0.99, 0.975, 0.95]}}
   },
   "earth": {"sand": 1, "stones": 0.5, "colour": [0.765, 0.705, 0.68]},
