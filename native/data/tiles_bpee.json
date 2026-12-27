@@ -74,6 +74,7 @@
   "gTileset_Petalburg": ["0x250", "0x251"]
  },
  "ledge_corners": {
-  "gTileset_General": {"0x06e": "nw", "0x06f": "ne"}
+  "gTileset_General": {"0x06e": "nw", "0x06f": "ne"},
+  "gTileset_Lavaridge": {"0x2f8": "nw"}
  }
 }

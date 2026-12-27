@@ -427,11 +427,16 @@ per shape, batched like the props) and turns it to the drop. The pieces are one
 cross-section swept along the ridge line, shaped as the edge of a step down, the way the
 GBA draws a ledge: the grass of the high side hangs unevenly over a rock lip, a sloping
 face of mauve-brown rocks about half a tile wide, each running from the lip to the foot, drops
-half a tile (half a terrain step), and a soft shadow lies on the ground below it. The game keeps
-both sides at one height, so behind the lip the high ground slopes back down to the ground
+half a tile (half a terrain step), and a soft shadow lies on the ground below it. Mostly the solved
+heights are the same on both sides, so behind the lip the high ground slopes back down to the ground
 over a tile, lit like flat ground so the game's camera can't see it. At the ends of a ledge
 the step comes down into the ground. As on the GBA, the ledge runs through the half of the
-tile it drops to. Each piece holds whole repeats of the rocks, so the
+tile it drops to. Where the solved ground
+behind a ledge really is higher (Route 112's terraces, Lilycove), its tile is a step
+(`TerrainTile::step`): the terrain draws it at the level it drops to, in that ground's colours, and
+ends the high ground at its edge, and a `ledge_step` piece as tall as the drop fills the tile
+between them. A ledge is the same rock as the cliffs around it, so it takes the colours of its
+tile's terrain style (`WorldPlan::Batch::rock`). Each piece holds whole repeats of the rocks, so the
 pieces join without a seam. The shadow is a see-through black, so it darkens whatever
 ground it lies on and overlapping shadows at a corner don't fight. A ledge hop peaks at
 3/4 of a tile (`HopHeight`, as on the GBA), which clears the lip. The kit is built from

@@ -37,6 +37,8 @@ struct TerrainFacts {
     bool waterfall = false;
     std::optional<ObjectType::Ground> object;  // the ground an object on it asks for
     bool ledge = false;
+    /// The way from a ledge to the tile it drops to: a step each way for a corner.
+    int drops_x = 0, drops_y = 0;
     bool raised = false;                 // the object is stood on above the ground (stairs)
     Opening opening = Opening::None;     // cut into the cliff face here
     /// The level of the water below a bridge. A cliff that meets the bridge on both sides runs

@@ -24,6 +24,13 @@ namespace {
 /// terrain's ground under them (ground.gdshader) instead, so they run into it.
 const std::set<std::string> GroundSurfaces = {"ledge_grass"};
 
+/// Materials of models that are the rock of the cliffs around, in the colours of their style.
+const std::set<std::string> RockSurfaces = {"ledge_rock"};
+
+std::string material_name(const Ref<Material>& m) {
+    return m.is_valid() ? std::string(m->get_name().utf8().get_data()) : std::string();
+}
+
 }  // namespace
 
 void WorldProps::build(const WorldPlan& plan, const WorldTerrain& terrain, Node3D* parent) {
@@ -62,18 +69,21 @@ std::optional<WorldProps::Look> WorldProps::look_of(const WorldPlan::Batch& batc
 Ref<Mesh> WorldProps::painted(const WorldPlan::Batch& batch, const Ref<Mesh>& mesh, const Ref<ShaderMaterial>& ground) {
     bool grounded = ground.is_valid();
     auto& cache = painted_[grounded];
-    if (auto it = cache.find(batch.name); it != cache.end()) return it->second;
+    const std::string key = batch.rock ? batch.name + " of " + batch.rock->name : batch.name;
+    if (auto it = cache.find(key); it != cache.end()) return it->second;
     Ref<ArrayMesh> copy = mesh->duplicate();
     if (copy.is_null()) return mesh;
     for (int i = 0; i < copy->get_surface_count(); i++) {
         Ref<Material> m = copy->surface_get_material(i);
-        if (grounded && m.is_valid() && GroundSurfaces.contains(std::string(m->get_name().utf8().get_data())))
-            copy->surface_set_material(i, ground);
+        const std::string name = material_name(m);
+        if (grounded && GroundSurfaces.contains(name)) copy->surface_set_material(i, ground);
+        else if (batch.rock && RockSurfaces.contains(name))
+            copy->surface_set_material(i, lighting_.rock(mesh, m, *batch.rock));
         else
             copy->surface_set_material(
                 i, batch.sway ? lighting_.sway(mesh, m, *batch.sway, batch.sways_from) : lighting_.paint(mesh, m));
     }
-    cache[batch.name] = copy;
+    cache[key] = copy;
     return copy;
 }
 

@@ -594,6 +594,16 @@
   "mirage_tower": {
    "label": "Mirage Tower", "model": {"scene": "overworld/mirage_tower", "at": [1.5, 5.5]}
   },
+  "cable_car.station": {
+   "label": "Cable car station",
+   "model": {"scene": "overworld/cable_car_station", "at": [3, 3.5],
+             "cable": {"mesh": "overworld/cable_car#cable", "at": [-2.8, 3.05, 0.3]}}
+  },
+  "cable_car.pylon": {
+   "label": "Cable car pylon",
+   "model": {"props": ["overworld/cable_car#pylon"], "at": [0.5, 2.81],
+             "cable": {"mesh": "overworld/cable_car#cable", "at": [0, 3.05, 0]}}
+  },
   "trainer_hill": {
    "label": "Trainer Hill", "ground": "free", "model": {"scene": "overworld/trainer_hill", "at": [2.5, 4.5]}
   },

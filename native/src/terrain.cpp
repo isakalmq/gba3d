@@ -199,7 +199,7 @@ private:
                 int ax = qx + i, az = qz + j;
                 const auto& t = in_.at(static_cast<int>(std::floor(ax / 2.f)), static_cast<int>(std::floor(az / 2.f)));
                 if (t.is_water() || t.surface == Surface::None || t.bare()) continue;
-                if (std::abs(t.height - point.y) > GroundTolerance) continue;
+                if (std::abs(t.drawn_level() - point.y) > GroundTolerance) continue;
                 float wgt = (i ? tx : 1 - tx) * (j ? tz : 1 - tz) + 1e-4f;
                 const Colour& c = ground_quarter(ax, az);
                 sum = {sum.r + c.r * wgt, sum.g + c.g * wgt, sum.b + c.b * wgt};
@@ -216,6 +216,8 @@ private:
     }
 
     float floor_height(const TerrainTile& t) const { return t.is_water() ? t.height - in_.water_depth : t.height; }
+    /// The same as it is drawn: a step's model stands on a lower floor than the ground it ends.
+    float drawn_floor(const TerrainTile& t) const { return t.step ? t.drawn_level() : floor_height(t); }
 
     bool rising(int x, int y) const {
         auto [lo, hi] = std::minmax({corner(x, y), corner(x + 1, y), corner(x, y + 1), corner(x + 1, y + 1)});
@@ -250,7 +252,7 @@ private:
         const auto& t = in_.at(x, y);
         if (!t.shaped() && t.surface != Surface::Shoulder) {
             if (gx) *gx = *gz = 0;
-            return floor_height(t);
+            return drawn_floor(t);
         }
         if (const auto& far = far_.at(x, y); far.side) {
             const float low = corner(far.side > 0 ? x + 1 : x, y), drop = low - far.level;
@@ -802,7 +804,7 @@ private:
         if (peak >= 0) return small_rock(peaks_[peak], px, pz, t);
         if (t.sea_rock()) return outcrop(px, pz, t);
         Sample s;
-        s.pos = {px, floor_height(t), pz};
+        s.pos = {px, drawn_floor(t), pz};
         if (behind_lip(x, y)) {
             // up to the lip as it is drawn, with its rounded corners
             const float up = lip_rise(x, y, u, v);

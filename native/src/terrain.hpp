@@ -65,7 +65,8 @@ struct TerrainTile {
     int style = 0;     // index into TerrainInput::styles
     Colour top;        // its ground colour: a floor's, or a slope's where it is level
     /// The level a bank or a rock in the sea rises from. A bank as high as its foot is the foot
-    /// of the wall, the taller ones are the wall above it. Other surfaces have no foot.
+    /// of the wall, the taller ones are the wall above it. A step's is the
+    /// ground below it. Other surfaces have no foot.
     float foot = 0;
     Foot meets = Foot::Ground;  // banks only
     uint8_t sand = 0;           // sandy quarters of a bank's foot, NW NE SW SE
@@ -77,6 +78,7 @@ struct TerrainTile {
     bool cut_bank = false;      // water whose level land ends in a cut bank, on the tile's edge (ShoreCell::banked)
     bool stone_ground = false;  // exposed rock continues across level ground
     Opening opening = Opening::None;  // cut into the rock face, which lies smooth around it
+    bool step = false;          // a floor that ends in a modelled step down to its foot, which stands on that
     bool pinned = false;        // a structure or an opening must meet the tile's exact outline
     SurfaceRole role = SurfaceRole::Ground;
     bool operator==(const TerrainTile&) const = default;
@@ -92,6 +94,8 @@ struct TerrainTile {
     bool shaped() const { return surface != Surface::None && !walkable() && !is_water(); }
     /// The level its ground lies at: a bank's foot, else its height.
     float ground_level() const { return surface == Surface::Bank ? foot : height; }
+    /// The level the terrain draws a floor at: the ground a step's model stands on.
+    float drawn_level() const { return step ? foot : height; }
     /// The water its rock goes down into.
     std::optional<float> waterline() const {
         if (sea_rock() || (surface == Surface::Bank && (meets == Foot::Water || meets == Foot::WetStone))) return foot;
