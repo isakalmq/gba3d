@@ -50,9 +50,9 @@ float grass_height(vec2 point) {
 }
 
 // GroundLook::Pattern is categorical. Decode before interpolating at an outline.
-vec3 pattern_weights(float index) {
+vec4 pattern_weights(float index) {
 	int pattern = int(index * 255.0 + 0.5);
-	return vec3(float(pattern == 1), float(pattern == 2), float(pattern == 3));
+	return vec4(float(pattern == 1), float(pattern == 2), float(pattern == 3), float(pattern == 4));
 }
 
 // Some grounds end in a crisp, slightly ragged line with a darker rim, as in the games (sand, a
@@ -60,7 +60,7 @@ vec3 pattern_weights(float index) {
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
 // `base` holds the ground's blend already. Where it doesn't, the terrain has coloured the spot
 // itself (a cliff, a bank), and the line would be drawn over that: leave it.
-vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec3 patterns) {
+vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec4 patterns) {
 	ivec2 size = textureSize(ground_edges, 0);
 	vec2 at = ground_uv(p) * vec2(size) - 0.5;
 	float aa = max(0.12 * length(fwidth(at)), 0.02);   // before any return: derivatives need every pixel
@@ -178,9 +178,20 @@ float herringbone(vec2 point, float pixel) {
 	vec2 edge = min(local, vec2(2.0, 1.0) - local);
 	float aa = max(pixel * 1.4, 0.001);
 	float joint = 1.0 - smoothstep(0.048 - aa, 0.048 + aa, min(edge.x, edge.y));
-	vec2 start = cell - (across ? vec2(band, 0.0) : vec2(0.0, 3.0 - band));
-	float shade = 0.035 * (hash(vec3(start, 1.0)) - 0.5);
-	return (shade - 0.075 * joint) * (1.0 - smoothstep(0.08, 0.2, pixel));
+	return -0.075 * joint * (1.0 - smoothstep(0.08, 0.2, pixel));
+}
+
+// Flat grains about two pixels wide at map zoom. Scatter them in world space
+// so dirt can cross a joint without tinting the entire brick.
+float grit(vec2 point, float pixel, float density) {
+	vec2 grid = point * 4.0;
+	vec3 cell = vec3(floor(grid), 7.0);
+	if (hash(cell) >= density) return 0.0;
+	vec2 centre = 0.23 + 0.54 * vec2(hash(cell + 3.1), hash(cell + 9.7));
+	float radius = 0.10 + 0.06 * hash(cell + 5.3);
+	float d = length((fract(grid) - centre) * vec2(0.9, 1.25));
+	float aa = max(pixel * 1.5, 0.001);
+	return (1.0 - smoothstep(radius - aa, radius + aa, d)) * (1.0 - smoothstep(0.05, 0.12, pixel));
 }
 
 // Small rounded cobbles set in pale mortar, with narrower stones between rows.
@@ -210,7 +221,7 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec4 weights = texture(coverage, ground_uv(p));
 	ivec2 size = textureSize(ground_colours, 0);
 	ivec2 cell = clamp(ivec2(ground_uv(p) * vec2(size)), ivec2(0), size - 1);
-	vec3 patterns = pattern_weights(texelFetch(ground_colours, cell, 0).a);
+	vec4 patterns = pattern_weights(texelFetch(ground_colours, cell, 0).a);
 	base = ground_edge(base, p, weights, patterns);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
@@ -218,6 +229,10 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	if (patterns.x > 0.0) base += vec3(patterns.x * herringbone(p.xz, pixel));
 	if (patterns.y > 0.0) base += vec3(patterns.y * cobbles(p.xz, pixel));
 	if (patterns.z > 0.0) base += vec3(patterns.z * quay(p.xz, pixel));
+	if (patterns.x + patterns.w > 0.0) {
+		float dirt = grit(p.xz, pixel, mix(0.045, 0.24, patterns.w));
+		base -= vec3(0.042 * dirt * (patterns.x + patterns.w));
+	}
 	vec2 uv = meadow_uv(p.xz);
 	vec2 dx = vec2(0.045, 0.0);
 	vec2 slope = vec2(grass_height(p.xz - dx) - grass_height(p.xz + dx),
@@ -231,6 +246,7 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec3 grass_detail = vec3(blades * 0.16);   // the lawn's colour is its class's (ground_looks.json)
 	// the painted sand's light and dark patches and its pebbles, without its orange
 	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
-	base = base * ground_mottle(p) + weights.r * grass_detail + weights.g * sand_detail;
+	float mottle = mix(ground_mottle(p), 1.0, patterns.x + 0.75 * patterns.w);
+	base = base * mottle + weights.r * grass_detail + weights.g * sand_detail;
 	return fallen_leaves(small_stones(base, p.xz, weights.a), p.xz, weights.b);
 }
