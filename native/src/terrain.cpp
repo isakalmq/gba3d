@@ -526,9 +526,9 @@ private:
         for (int j = y - 1; j <= y + 1; ++j)
             for (int i = x - 1; i <= x + 1; ++i) {
                 const auto& floor = in_.at(i, j);
+                if (floor.is_water() || floor.surface == Surface::None || floor.pinned) continue;
                 // The ground runs on around a boulder's foot.
-                const bool rock = surfaces_.wall(i, j) && floor.surface != Surface::Boulder;
-                if (floor.is_water() || floor.surface == Surface::None || floor.pinned || rock) continue;
+                if (surfaces_.wall(i, j) && floor.surface != Surface::Boulder) continue;
                 V3 q{std::clamp(p.x, i + 0.f, i + 1.f), floor.height, std::clamp(p.z, j + 0.f, j + 1.f)};
                 V3 d = p - q;
                 const bool top = far.side && floor.height == far.level;
