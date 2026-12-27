@@ -2,6 +2,8 @@ shader_type spatial;
 
 #include "res://assets/terrain/ground.gdshaderinc"
 #include "res://assets/terrain/bank.gdshaderinc"
+varying float dry;   // how much of the pixel is land, for the light
+#define WATER_DRY dry
 #include "res://assets/lighting/sun.gdshaderinc"
 
 uniform sampler2D shore : filter_linear, repeat_disable;
@@ -139,6 +141,8 @@ void fragment() {
 	}
 	land *= 1.0 - 0.24 * smoothstep(-0.05, 0.018, edge);
 	float ground = cover * (1.0 - smoothstep(-aa, aa, edge));
+	// Shadows end with the land: the drawn coast, or the bank's foot where the water is cut in.
+	dry = max(ground, cut * (1.0 - smoothstep(0.12, 0.24, edge)));
 	ALBEDO = mix(surface, land, ground);
 	NORMAL = normalize(mix(NORMAL, land_normal, ground));
 	EMISSION = vec3(0.86, 0.95, 1.0) * shine * top;

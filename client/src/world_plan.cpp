@@ -353,6 +353,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             for (int i = 0; i < o.width; i++)
                 if (object_on.try_emplace({o.x + i, o.y + j}, &o).second)
                     if (const ObjectType* t = objects.type(o.type)) {
+                        if (t->wet) plan.puddles.insert({o.x + i, o.y + j});
                         if (t->stand_height != 0) plan.stand_heights[{o.x + i, o.y + j}] = t->stand_height;
                         if (!t->risers.empty()) plan.risers[{o.x + i, o.y + j}] = t->risers;
                     }
@@ -684,6 +685,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                                                                              cell.shallow << 1 | water))
                                                  : 0);
             }
+        for (int i = 0; i < 4; i++)
+            key.push_back(grid.has_border() ? 1 + d.surfable.contains(grid.border_behaviors[i]) : 0);
         // the waterlines come from the terrain mesh: the same mesh, the same lines
         if (previous && previous->water && previous->shore_input == key &&
             previous->terrain_mesh == plan.terrain_mesh) {

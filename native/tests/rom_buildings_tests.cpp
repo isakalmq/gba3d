@@ -738,6 +738,58 @@ TEST_SUITE("rom") {
         CHECK(type_at("ROUTE120", {11, 28}) == ""); // 0x291
     }
 
+    TEST_CASE("objects: every bed of soft soil has all its tiles, also where it lies lower in them") {
+        // the rows of each bed in the map.bins, a piece for each of its tiles
+        struct Bed {
+            const char* map;
+            int x, y;
+            std::vector<std::vector<const char*>> rows;
+        };
+        const std::vector<const char*> top{"nw_low", "n_low", "n_low", "ne_low"},
+            foot{"sw_low", "s_low", "s_low", "se_low"};
+        const std::vector<Bed> beds = {
+            {"ROUTE120",
+             3,
+             78,
+             {{"nw_low", "n_low", "n_low", "n_low", "n_low", "ne_low"},
+              {"sw_low", "s_low", "s_low", "s_low", "s_low", "se_low"}}},
+            {"ROUTE119", 7, 22, {top, foot}}, // 0x103 over 0x29b
+            {"ROUTE121",
+             63,
+             13,
+             {{"nw_low", "n_low", "n_low", "n_low", "n_low", "ne_low"},
+              {"sw_low", "s_low", "s_low", "s_low", "s_low", "se_low"}}}, // 0x103 over 0x2d5
+            {"ROUTE121", 14, 2, {{"nw", "n", "n", "ne"}, {"sw", "s", "s", "se"}}}, // 0x273 over 0x27b
+            {"ROUTE102", 23, 2, {{"nw", "n", "n", "ne"}, {"sw", "s", "s", "se"}}}, // 0x28c over 0x113
+            {"ROUTE115",
+             30,
+             63,
+             {{"nw_low", "n_low", "ne_low"}, {"w", "middle", "e"}, {"w", "middle", "e"}, {"sw", "s", "se"}}},
+            {"ROUTE114",
+             30,
+             42,
+             {{"nw_low", "n_low", "ne_low"},
+              {"w", "middle", "e"},
+              {"w", "middle", "e"},
+              {"w", "middle", "e"},
+              {"sw", "s", "se"}}},
+        };
+        for (const auto& bed : beds) {
+            CAPTURE(bed.map);
+            const auto objects = objects_on(bed.map);
+            for (size_t j = 0; j < bed.rows.size(); ++j)
+                for (size_t i = 0; i < bed.rows[j].size(); ++i) {
+                    const int x = bed.x + static_cast<int>(i), y = bed.y + static_cast<int>(j);
+                    CAPTURE(x);
+                    CAPTURE(y);
+                    const auto on = std::ranges::find_if(objects, [&](const auto& o) { return o.covers(x, y); });
+                    REQUIRE(on != objects.end());
+                    CHECK(on->type == "soil_bed");
+                    CHECK(on->piece == bed.rows[j][i]);
+                }
+        }
+    }
+
     TEST_CASE("objects: a tree whose trunk something in front hides is a tree all the same") {
         // where the map.bins have a canopy (0x1D4 or 0x1D6) over a metatile without its trunk
         auto behind = [](const std::string& map, const std::string& type) {

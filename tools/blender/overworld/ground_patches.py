@@ -5,7 +5,9 @@
 
   puddle     (0x0c8-0x0da) rounded, filling its tiles inside a thin bank of brown soil
   soil_bed   (0x14b-0x14d, 0x10b-0x10d, 0x113-0x115) where berries grow: a low bed that starts
-             a little over half a tile in at the sides and ends in the south row's upper half
+             a little over half a tile in at the sides and ends in the south row's upper half.
+             The game also has it half a tile lower (0x103-0x105 and Fortree's 0x293-0x29c):
+             `nw_low` ... start in the lower half of their tiles, `sw_low` ... end there
 
 Neither has a straight edge in the game: the puddle's bank steps in for a stretch of every tile,
 and the bed's fringe is ragged. Each tile's edge starts and ends on its line, so tiles still join.
@@ -191,9 +193,12 @@ def soil_bed():
     profile = [(-0.03, -0.01, 1.0), (0.02, 0.035, 1.0), (0.10, 0.06, 0.2), (0.16, 0.06, 0.0)]
     shades = [colours["fringe"], colours["soil"], colours["soil"], colours["soil"]]
     pieces = []
-    for row, tiles in enumerate(NAMES):
+    # (row, its names, how far in from the north and the south the bed's edge is, where its crumbs are)
+    rows = [(row, NAMES[row], 0.12, 0.60, crumbs) for row, crumbs in enumerate((-0.18, 0.0, 0.2))]
+    rows += [(row, [name + "_low" for name in NAMES[row]], 0.62, 0.12, y) for row, y in ((0, -0.33), (2, 0.05))]
+    for row, tiles, north, south, middle in rows:
         for column, name in enumerate(tiles):
-            patch = Patch(row, column, (0.64, 0.12, 0.62, 0.60), 0.34, ragged_fringe(row, column))
+            patch = Patch(row, column, (0.64, north, 0.62, south), 0.34, ragged_fringe(row, column))
             parts = build(patch, profile, lambda k: shades[k])
             x0 = patch.x[1] + 0.12 if column == 0 else -0.5
             x1 = patch.x[1] - 0.12 if column == 2 else 0.5
@@ -201,7 +206,7 @@ def soil_bed():
             y1 = patch.y[1] - 0.12 if row == 0 else 0.5
             rng = random.Random(3 * row + column)
             # the sprites' marks: a patch of dark crumbs, and a few pale ones by themselves
-            cx, cy = rng.uniform(-0.12, 0.12), (-0.18, 0.0, 0.2)[row] + rng.uniform(-0.06, 0.06)
+            cx, cy = rng.uniform(-0.12, 0.12), middle + rng.uniform(-0.06, 0.06)
             crumbs = [(cx + dx * 0.115, cy + dy * 0.105, "furrow") for dx, dy in CRUMBS]
             crumbs += [(cx + dx, cy + dy, "clod") for dx, dy in ((-0.30, 0.24), (0.31, 0.10), (0.20, -0.30))]
             for x, y, colour in crumbs:

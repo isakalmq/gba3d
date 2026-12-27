@@ -25,7 +25,7 @@ sign.py       the metal signboard (metatile 0x003)           -> godot/assets/ove
 wood_sign.py  the wooden board of the trainer tips (0x01b)   -> godot/assets/overworld/wood_sign.glb
 tall_grass.py  tall grass, long grass and grass under ash, a tile's worth each
                                                              -> godot/assets/overworld/tall_grass.glb
-ground_patches.py  puddles and beds of soft soil, nine tiles each
+ground_patches.py  puddles and beds of soft soil, nine tiles each (a bed also with lower rows)
                                                              -> godot/assets/overworld/puddle.glb, soil_bed.glb
 sea_rock.py   the grey rock in the sea, a 2x2 block (0x150 0x151 / 0x158 0x159 and its variants)
                                                              -> godot/assets/overworld/sea_rock.glb
@@ -250,7 +250,7 @@ buildings. Room files can stage an outdoor preview.
 | `fence`, `iron_fence`, `blue_fence`, `log_fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
 | `wood_sign` | one per trainer-tips board (General 0x01b), facing south | the tile's centre |
-| `puddle`, `soil_bed` | one of nine meshes (`nw`, `n` ... `se`) per tile of a puddle or berry bed, by the `piece` of its pattern; people walk over them | the tile's centre |
+| `puddle`, `soil_bed` | one of nine meshes (`nw`, `n` ... `se`) per tile of a puddle or berry bed, or of the bed's lower rows (`nw_low` ...), by the `piece` of its pattern; people walk over them | the tile's centre |
 | `flower_shop`, `briney_cottage` | their blocks on Route 104, 6x4 and 5x4; the top row is roof | the middle of the width, 1.5 tiles north of the block's south edge |
 | `sea_rock` | one per 2x2 rock block in the sea, where its four tiles meet; its tiles are drawn as water (`ground: "water"`); any turn, size 0.91-1.09, height varied independently by up to 21% | the block's middle, at the water's surface |
 | `shallow_rock` | the same rock and foam without the darker water (`sea_rock#sea_rock_shallow`), at the same size, on each one-tile rock drawn into shallow water (General 0x194); its tile is drawn as shallow water (`ground: "shallow"`) | the tile's centre, at the water's surface |
@@ -365,7 +365,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | briney_cottage | 6,070 | 2 | a palette of plain colours |
 | wood_sign | 780 | 2 | a palette of plain colours |
 | puddle | at most 110 per piece, 490 across nine meshes | 2 | a palette of plain colours |
-| soil_bed | at most 898 per piece, 2,914 across nine meshes | 1 | a palette of plain colours |
+| soil_bed | at most 729 per piece, 4,600 across fifteen meshes | 1 | a palette of plain colours |
 | verdanturf_house | 10,448 | 5 | a palette of plain colours |
 | verdanturf_house_wide | 12,620 | 5 | a palette of plain colours |
 | battle_tent | 10,682 | 3 | a palette of plain colours |

@@ -69,7 +69,7 @@
    "label": "Small crater", "model": {"props": ["overworld/crater"], "at": [1.5, 1.5], "flat": true}
   },
   "puddle": {
-   "label": "Puddle",
+   "label": "Puddle", "wet": true,
    "model": {"props": ["overworld/puddle"], "flat": true}
   },
   "soil_bed": {

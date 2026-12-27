@@ -4,6 +4,7 @@
 // (tools/blender/overworld/ground_patches.py).
 shader_type spatial;
 
+#define WATER_DRY 0.0
 #include "res://assets/lighting/sun.gdshaderinc"
 
 const vec3 EDGE = vec3(0.28, 0.51, 0.68), MIDDLE = vec3(0.25, 0.48, 0.66), PALE = vec3(0.52, 0.70, 0.80);

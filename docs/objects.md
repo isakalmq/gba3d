@@ -28,6 +28,8 @@ holds each type's label and model:
   its value in either direction. A grey sea rock keeps its origin at the waterline
   while its height varies independently of its footprint. Connected kits must keep
   both jitter values at zero.
+- **`wet`** marks water people walk through (a puddle): their rings spread on it. Where the game calls
+  other ground a puddle, as Route 120's marsh, there are none.
 - **`flat`** is for what lies on the ground (a puddle, a bed of soil) or is open underneath (an
   arch): the ground round it isn't shaded as at the foot of something that stands there.
 - **`sways_from`** is for a plant that the game sways in the wind (`sways` below): the height
@@ -50,7 +52,7 @@ holds each type's label and model:
   Only the loose stones at the threshold come from the object model.
 - **`ground: "cliff"`** is for an opening the terrain cuts into a rock face, with no model of its
   own (`terrain_opening.hpp`). `opening` says which: `niche`, the square hole that a secret base can be
-  made in, or `burrow`, the wide, low hole it becomes with a base in it. The rock lies smooth around it,
+  made in, or `burrow`, the wide, rough hole down to the ground it becomes with a base in it. The rock lies smooth around it,
   and it is as deep and dark on every kind of cliff.
 - **`fragments: "hide"`** draws nothing for a part found alone. Otherwise a lone part gets
   a crate by default. **`fragments: "terrain"`** leaves isolated parts in the terrain, as

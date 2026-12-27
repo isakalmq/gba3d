@@ -121,6 +121,18 @@ TEST_SUITE("data") {
         CHECK(material("ROUTE105", 10, 30) == "rock");
     }
 
+    TEST_CASE("the ground of long grass ends with the grass") {
+        const auto& h = shipped();
+        auto material = [&](const char* map, int x, int y) {
+            return h.ground_classes.at(h.ground_class_at(map, 2 * x, 2 * y).value()).name;
+        };
+        // Route120/map.bin: 0x015 is MB_LONG_GRASS, and 0x208 (MB_LONG_GRASS_SOUTH_EDGE) the lawn south of it
+        CHECK(material("ROUTE120", 29, 59) == "grass.long");
+        CHECK(material("ROUTE120", 29, 60) == "grass");
+        CHECK(material("ROUTE119", 31, 24) == "grass.long");
+        CHECK(material("ROUTE119", 31, 25) == "grass");
+    }
+
     TEST_CASE("the white crater is pale rock, inside and out") {
         const auto& h = shipped();
         auto material = [&](const char* map, int x, int y) {

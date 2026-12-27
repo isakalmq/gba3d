@@ -1,14 +1,20 @@
 // The same broad steps of light on painted surfaces, terrain and props. Keep
 // a little continuous falloff for bevels and for the normal maps on the floor.
+// A shader of water defines WATER_DRY as how much of the pixel is land (0-1): no shadows fall on the
+// water itself, as the game keeps it clear.
 void light() {
 	float facing = dot(NORMAL, LIGHT);
 	float mid = smoothstep(-0.15, 0.26, facing);
 	float bright = smoothstep(0.52, 0.80, facing);
 	float diffuse = 0.44 * mid + 0.32 * bright + 0.24 * max(facing, 0.0);
-	vec3 sun = LIGHT_COLOR * ATTENUATION / PI;
+	float lit = ATTENUATION;
+#ifdef WATER_DRY
+	if (LIGHT_IS_DIRECTIONAL) lit = mix(1.0, lit, WATER_DRY);
+#endif
+	vec3 sun = LIGHT_COLOR * lit / PI;
 	DIFFUSE_LIGHT += sun * diffuse;
 	// A trace of cool sky in the shadows also reaches dark, saturated pigments.
-	float shade = 1.0 - diffuse * ATTENUATION;
+	float shade = 1.0 - diffuse * lit;
 #ifdef TERRAIN_DAYLIGHT
 	shade *= daylight;
 #endif

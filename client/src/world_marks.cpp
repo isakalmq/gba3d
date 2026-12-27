@@ -38,6 +38,7 @@ void WorldMarks::update(const std::vector<GroundMark>& marks, float since, const
         MarkDraw d = mark_draw(m, since);
         if (d.opacity <= 0) continue;
         bool ripple = d.kind == emerald::MarkKind::Ripple;
+        if (ripple && !ground.wet(below, static_cast<int>(d.at.x), static_cast<int>(d.at.y))) continue;
         Vector2 at(d.at.x, d.at.y);
         Transform3D xf;
         if (ripple) xf.basis.scale(Vector3(RippleTiles, 1, RippleTiles));

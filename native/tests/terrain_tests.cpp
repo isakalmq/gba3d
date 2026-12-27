@@ -1172,11 +1172,11 @@ TEST_SUITE("data") {
             }
             CHECK(darkest == 1);
             // As the game draws them, of 16 pixels: a square of 8 in the middle of the face, and a hole
-            // 14 wide and 9 high, above the rubble at the foot (General 0x1b0 and 0x1b1).
+            // 14 wide whose top is 13 up (General 0x1b0 and 0x1b1), open here down to the ground.
             const bool niche = kind == Opening::Niche;
             CHECK(east - west == doctest::Approx(niche ? 8 / 16.f : 14 / 16.f).epsilon(0.1));
-            CHECK(high - low == doctest::Approx(niche ? 8 / 16.f : 9 / 16.f).epsilon(0.1));
-            CHECK((high + low) / 2 == doctest::Approx(1.5f).epsilon(0.05));
+            CHECK(high == doctest::Approx(1 + (niche ? 12 / 16.f : 13 / 16.f)).epsilon(0.04));
+            CHECK(low == doctest::Approx(niche ? 1 + 4 / 16.f : 1.f).epsilon(0.04));
         }
     }
 

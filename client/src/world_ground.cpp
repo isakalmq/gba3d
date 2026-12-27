@@ -14,6 +14,11 @@ float WorldGround::at(const MapGrid& grid, int x, int y) const {
     return (plan_ ? plan_->ground : elevations).at(grid, x, y);
 }
 
+bool WorldGround::wet(const MapGrid& grid, int x, int y) const {
+    if (!plan_ || !plan_->ground_textures || plan_->puddles.contains({x, y})) return true;
+    return grid.data->surfable.contains(grid.behavior_at(x + grid.offset, y + grid.offset));
+}
+
 float WorldGround::under(const MapGrid& grid, TileVec pos, bool afloat, std::optional<int> level, bool at_rest) const {
     int x0 = static_cast<int>(std::floor(pos.x)), y0 = static_cast<int>(std::floor(pos.y));
     float fx = pos.x - x0, fy = pos.y - y0;

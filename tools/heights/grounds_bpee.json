@@ -74,7 +74,7 @@
  "behaviors": {
   "MB_TALL_GRASS": "grass.tall",
   "MB_LONG_GRASS": "grass.long",
-  "MB_LONG_GRASS_SOUTH_EDGE": "grass.long",
+  "MB_LONG_GRASS_SOUTH_EDGE": "grass",
   "MB_SHORT_GRASS": "grass.short",
   "MB_ASHGRASS": "grass.ash",
   "MB_SAND": "sand",
@@ -1188,7 +1188,7 @@
     null,
     null
    ],
-   "0x208": "grass.long",
+   "0x208": "grass",
    "0x209": [
     "grass",
     "grass",

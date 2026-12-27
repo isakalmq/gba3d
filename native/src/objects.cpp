@@ -131,6 +131,7 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
         if (ground == "overpass") ty.ground = ObjectType::Ground::Overpass;
         if (ground == "cliff") ty.ground = ObjectType::Ground::Cliff;
         if (ground == "boulder") ty.ground = ObjectType::Ground::Boulder;
+        ty.wet = t.value("wet", false);
         const std::string opening = t.value("opening", "");
         if (opening == "niche") ty.opening = Opening::Niche;
         if (opening == "burrow") ty.opening = Opening::Burrow;
