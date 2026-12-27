@@ -2,6 +2,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <map>
+#include <utility>
 
 #include <godot_cpp/classes/image_texture.hpp>
 
@@ -18,56 +20,83 @@ Ref<StandardMaterial3D> plain_material(Color c) {
     return m;
 }
 
-Ref<ArrayMesh> terrain_mesh(const TerrainMesh& t) {
-    size_t n = t.vertex_count();
-    PackedVector3Array pos, nrm;
-    PackedColorArray col;
-    PackedVector2Array uv, uv2;
-    PackedInt32Array idx;
-    pos.resize(static_cast<int64_t>(n));
-    nrm.resize(static_cast<int64_t>(n));
-    col.resize(static_cast<int64_t>(n));
-    uv.resize(static_cast<int64_t>(n));
-    uv2.resize(static_cast<int64_t>(n));
-    for (size_t i = 0; i < n; i++) {
-        auto k = static_cast<int64_t>(i);
-        pos.set(k, Vector3(t.positions[i * 3], t.positions[i * 3 + 1], t.positions[i * 3 + 2]));
-        nrm.set(k, Vector3(t.normals[i * 3], t.normals[i * 3 + 1], t.normals[i * 3 + 2]));
-        col.set(k, Color(t.colours[i * 3], t.colours[i * 3 + 1], t.colours[i * 3 + 2]));
-        uv.set(k, Vector2(t.attributes[i * 4], t.attributes[i * 4 + 1]));
-        uv2.set(k, Vector2(t.attributes[i * 4 + 2], t.attributes[i * 4 + 3]));
+std::vector<Ref<ArrayMesh>> terrain_meshes(const TerrainMesh& t) {
+    // the triangles of each chunk, by where their first corner lies
+    std::map<std::pair<int, int>, std::vector<size_t>> chunks;
+    for (size_t i = 0; i + 2 < t.indices.size(); i += 3) {
+        const float* p = &t.positions[size_t{3} * t.indices[i]];
+        auto chunk = [&](float at) { return static_cast<int>(std::floor(at / ChunkTiles)); };
+        chunks[{chunk(p[0]), chunk(p[2])}].push_back(i);
     }
-    for (auto [i, depth] : t.shadows) {
-        Color c = col[i];
-        c.a = 1.f - depth;
-        col.set(i, c);
-    }
-    PackedFloat32Array crisp;
-    if (!t.crisp.empty()) {
-        crisp.resize(static_cast<int64_t>(4 * n));
-        crisp.fill(0);
-        float* out = crisp.ptrw();
-        for (const auto& f : t.crisp) {
-            const float v[] = {f.colour.r, f.colour.g, f.colour.b, f.share};
-            for (int k = 0; k < 4; k++) out[4 * f.vertex + k] = v[k];
+    constexpr uint32_t None = UINT32_MAX;
+    // what only some vertices have, by vertex
+    std::vector<uint32_t> crisp_of(t.crisp.empty() ? 0 : t.vertex_count(), None);
+    for (size_t i = 0; i < t.crisp.size(); i++) crisp_of[t.crisp[i].vertex] = static_cast<uint32_t>(i);
+    std::vector<float> daylight(t.shadows.empty() ? 0 : t.vertex_count(), 1.f);
+    for (auto [i, depth] : t.shadows) daylight[i] = 1.f - depth;
+
+    std::vector<Ref<ArrayMesh>> meshes;
+    std::vector<uint32_t> in_chunk(t.vertex_count(), None);   // a vertex's number in the chunk being made
+    std::vector<uint32_t> vertices;                           // and the chunk's vertices, by that number
+    for (const auto& [at, triangles] : chunks) {
+        vertices.clear();
+        PackedInt32Array idx;
+        idx.resize(static_cast<int64_t>(3 * triangles.size()));
+        int32_t* to = idx.ptrw();
+        for (size_t first : triangles)
+            for (size_t k = first; k < first + 3; k++) {
+                uint32_t& number = in_chunk[t.indices[k]];
+                if (number == None) {
+                    number = static_cast<uint32_t>(vertices.size());
+                    vertices.push_back(t.indices[k]);
+                }
+                *to++ = static_cast<int32_t>(number);
+            }
+        const auto n = static_cast<int64_t>(vertices.size());
+        PackedVector3Array pos, nrm;
+        PackedColorArray col;
+        PackedVector2Array uv, uv2;
+        PackedFloat32Array crisp;
+        pos.resize(n), nrm.resize(n), col.resize(n), uv.resize(n), uv2.resize(n);
+        // filled through pointers: each set() of a packed array is a call into Godot
+        Vector3 *pos_to = pos.ptrw(), *nrm_to = nrm.ptrw();
+        Color* col_to = col.ptrw();
+        Vector2 *uv_to = uv.ptrw(), *uv2_to = uv2.ptrw();
+        for (size_t i = 0; i < vertices.size(); i++) {
+            const size_t v = vertices[i];
+            const float *p = &t.positions[3 * v], *m = &t.normals[3 * v], *c = &t.colours[3 * v],
+                        *a = &t.attributes[4 * v];
+            pos_to[i] = Vector3(p[0], p[1], p[2]);
+            nrm_to[i] = Vector3(m[0], m[1], m[2]);
+            col_to[i] = Color(c[0], c[1], c[2], daylight.empty() ? 1.f : daylight[v]);
+            uv_to[i] = Vector2(a[0], a[1]);
+            uv2_to[i] = Vector2(a[2], a[3]);
+            in_chunk[v] = None;
+            if (crisp_of.empty() || crisp_of[v] == None) continue;
+            if (crisp.is_empty()) {
+                crisp.resize(4 * n);
+                crisp.fill(0);
+            }
+            const auto& f = t.crisp[crisp_of[v]];
+            const float share[] = {f.colour.r, f.colour.g, f.colour.b, f.share};
+            std::copy_n(share, 4, crisp.ptrw() + 4 * i);
         }
+        Array arrays;
+        arrays.resize(Mesh::ARRAY_MAX);
+        arrays[Mesh::ARRAY_VERTEX] = pos;
+        arrays[Mesh::ARRAY_NORMAL] = nrm;
+        arrays[Mesh::ARRAY_COLOR] = col;
+        arrays[Mesh::ARRAY_TEX_UV] = uv;
+        arrays[Mesh::ARRAY_TEX_UV2] = uv2;
+        if (!crisp.is_empty()) arrays[Mesh::ARRAY_CUSTOM0] = crisp;
+        arrays[Mesh::ARRAY_INDEX] = idx;
+        const auto floats = static_cast<int64_t>(Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
+        Ref<ArrayMesh> mesh;
+        mesh.instantiate();
+        mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, {}, {}, crisp.is_empty() ? 0 : floats);
+        meshes.push_back(mesh);
     }
-    idx.resize(static_cast<int64_t>(t.indices.size()));
-    for (size_t i = 0; i < t.indices.size(); i++) idx.set(static_cast<int64_t>(i), static_cast<int32_t>(t.indices[i]));
-    Array arrays;
-    arrays.resize(Mesh::ARRAY_MAX);
-    arrays[Mesh::ARRAY_VERTEX] = pos;
-    arrays[Mesh::ARRAY_NORMAL] = nrm;
-    arrays[Mesh::ARRAY_COLOR] = col;
-    arrays[Mesh::ARRAY_TEX_UV] = uv;
-    arrays[Mesh::ARRAY_TEX_UV2] = uv2;
-    if (!crisp.is_empty()) arrays[Mesh::ARRAY_CUSTOM0] = crisp;
-    arrays[Mesh::ARRAY_INDEX] = idx;
-    Ref<ArrayMesh> mesh;
-    mesh.instantiate();
-    const auto floats = static_cast<int64_t>(Mesh::ARRAY_CUSTOM_RGBA_FLOAT) << Mesh::ARRAY_FORMAT_CUSTOM0_SHIFT;
-    if (n) mesh->add_surface_from_arrays(Mesh::PRIMITIVE_TRIANGLES, arrays, {}, {}, crisp.is_empty() ? 0 : floats);
-    return mesh;
+    return meshes;
 }
 
 Ref<ArrayMesh> marker_box(float size) {

@@ -1,6 +1,8 @@
 #include "world_terrain.hpp"
 
 #include <godot_cpp/classes/image.hpp>
+#include <godot_cpp/classes/mesh_instance3d.hpp>
+#include <godot_cpp/classes/node3d.hpp>
 #include <godot_cpp/classes/resource_loader.hpp>
 #include <godot_cpp/classes/shader.hpp>
 
@@ -98,12 +100,15 @@ void WorldTerrain::build(const WorldPlan& plan, const MapGrid& grid, Vector3 wor
             }
         }
         if (!node_) {
-            auto* mi = memnew(MeshInstance3D);
-            mi->set_name("terrain");
-            mi->set_mesh(terrain_mesh(*plan.terrain_mesh));
-            mi->set_material_override(terrain_);
-            parent->add_child(mi);
-            node_ = mi;
+            node_ = memnew(Node3D);
+            node_->set_name("terrain");
+            for (const auto& mesh : terrain_meshes(*plan.terrain_mesh)) {
+                auto* mi = memnew(MeshInstance3D);
+                mi->set_mesh(mesh);
+                mi->set_material_override(terrain_);
+                node_->add_child(mi);
+            }
+            parent->add_child(node_);
         }
     }
 

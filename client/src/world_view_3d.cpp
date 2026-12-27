@@ -42,11 +42,11 @@ constexpr float CameraFovDeg = 40.f;
 /// How far past the game's map buffer the connected maps are drawn on (GridReader::widen),
 /// on top of its gen3::MapOffset tiles: enough that the camera doesn't see where they stop.
 constexpr int WideDepth = 20;
-/// How far from the camera the sun casts shadows at zoom 1, in two cascades. Godot's default
-/// (four cascades to 100 units) drew every tree up to five times a frame. At zoom 1 the top of
-/// the view is about 20 (portrait) to 36 units (landscape) from the camera; zooming out
-/// reaches further.
+/// How far from the camera the sun casts shadows at most, at zoom 1; zooming out reaches further.
 constexpr float ShadowReach = 40.f;
+/// How far below the player the ground at the top of the view may lie and still get shadows, in
+/// tiles, and where they start to fade, as a share of their reach.
+constexpr float ShadowDrop = 4.f, ShadowFade = 0.9f;
 /// The ground the GBA screen shows around the player: 240x160 px = 15x10 tiles.
 constexpr float GbaTilesAcross = 15.f, GbaTilesDown = 10.f;
 
@@ -68,8 +68,12 @@ void WorldView3D::_ready() {
     add_child(camera_);
     sun_ = memnew(DirectionalLight3D);
     sun_->set_shadow(true);
-    sun_->set_shadow_mode(DirectionalLight3D::SHADOW_PARALLEL_2_SPLITS);
+    // One shadow map fitted to the view (shadow_reach). Godot's cascades sharpen what is near a
+    // camera that looks along the ground; this one looks down from a dozen tiles away, so the
+    // first cascade would have nothing in it.
+    sun_->set_shadow_mode(DirectionalLight3D::SHADOW_ORTHOGONAL);
     sun_->set_param(Light3D::PARAM_SHADOW_MAX_DISTANCE, ShadowReach);
+    sun_->set_param(Light3D::PARAM_SHADOW_FADE_START, ShadowFade);
     sun_->set_layer_mask(ViewSun);
     add_child(sun_);
     camera_->set_cull_mask(camera_->get_cull_mask() & ~(ReflectionPass | ReflectionSun));
@@ -220,15 +224,25 @@ void WorldView3D::_process(double delta) {
         if (!camera_ready_ || camera_focus_.distance_squared_to(target) > 1.5f * 1.5f) camera_focus_ = target;
         else camera_focus_ = camera_focus_.lerp(target, 1.0 - std::exp(-24.0 * delta));
         camera_ready_ = true;
-        camera_->set_position(camera_focus_ + camera_offset() * zoom);
-        sun_->set_param(Light3D::PARAM_SHADOW_MAX_DISTANCE, ShadowReach * std::max(1.f, zoom));
+        const Vector3 offset = camera_offset() * zoom;
+        camera_->set_position(camera_focus_ + offset);
+        sun_->set_param(Light3D::PARAM_SHADOW_MAX_DISTANCE, shadow_reach(offset));
         camera_->look_at(camera_focus_, Vector3(0, 1, 0));
     } else {
         camera_ready_ = false;
     }
     update_pick_mark();
     update_layer(delta);
-    reflection_.update(camera_, sun_, zoom);
+    if (on_screen) reflection_.update(camera_, sun_, zoom);
+    else reflection_.pause();
+}
+
+float WorldView3D::shadow_reach(Vector3 offset) const {
+    // as deep as the ground at the top of the view lies, from a camera that far from the player
+    const float most = ShadowReach * std::max(1.f, zoom), half_fov = Math::deg_to_rad(CameraFovDeg) / 2;
+    const float top = std::asin(offset.y / offset.length()) - half_fov;   // the top edge's angle below the horizon
+    if (top <= 0) return most;
+    return std::min(most, (offset.y + ShadowDrop) / std::sin(top) * std::cos(half_fov));
 }
 
 Vector3 WorldView3D::camera_offset() const {

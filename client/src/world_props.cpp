@@ -20,9 +20,6 @@ namespace gba3d {
 
 namespace {
 
-/// The side, in tiles, of the square chunks props are drawn in (one MultiMesh each), so
-/// Godot can leave out those the camera and each shadow cascade don't see.
-constexpr float ChunkTiles = 16.f;
 /// Materials of models (by name, as their glb has them) that are ground: drawn with the
 /// terrain's ground under them (ground.gdshader) instead, so they run into it.
 const std::set<std::string> GroundSurfaces = {"ledge_grass"};
@@ -107,9 +104,9 @@ void WorldProps::build_batches(const WorldPlan& plan, const WorldTerrain& terrai
     // Each batch is cut into square chunks of the world: Godot culls a MultiMesh as a whole,
     // by its bounds, so one MultiMesh for all of a map's trees (over a thousand where a forest
     // rings the map and its widened neighbours) is drawn whole every frame, and again for
-    // every shadow cascade, however few of them the camera sees. The camera looks north, so
-    // the chunks drawn reach about twice as far north of the player as south. Finer or
-    // non-square chunks were at most about 10% faster, with up to 65% more draw calls.
+    // the shadows, however few of them the camera sees. The view is some 15 tiles across:
+    // chunks of 16 tiles drew twice the triangles of a dense forest, and chunks of 4 save a
+    // fifth more for a third more draw calls.
     for (const auto& b : plan.batches) {
         if (b.xf.empty()) continue;
         auto look = look_of(b, ground);
@@ -129,13 +126,23 @@ void WorldProps::build_batches(const WorldPlan& plan, const WorldTerrain& terrai
             mm->set_use_custom_data(b.sway.has_value());
             mm->set_mesh(look->mesh);
             mm->set_instance_count(static_cast<int>(xfs.size()));
-            for (size_t i = 0; i < xfs.size(); i++) {
-                mm->set_instance_transform(static_cast<int>(i), xform(*xfs[i]) * look->local);
-                if (b.sway) {
-                    const float later = static_cast<float>(b.later_of(static_cast<size_t>(xfs[i] - b.xf.data())));
-                    mm->set_instance_custom_data(static_cast<int>(i), Color(later, 0, 0, 0));
+            // all at once: a call into Godot for each of a forest's trees takes longer than planning them.
+            // An instance is its transform's three rows, then its custom data.
+            const size_t stride = b.sway ? 16 : 12;
+            PackedFloat32Array instances;
+            instances.resize(static_cast<int64_t>(stride * xfs.size()));
+            instances.fill(0);
+            float* to = instances.ptrw();
+            for (const Xform* xf : xfs) {
+                const Transform3D at_tile = xform(*xf) * look->local;
+                for (int row = 0; row < 3; row++) {
+                    for (int k = 0; k < 3; k++) to[4 * row + k] = at_tile.basis.rows[row][k];
+                    to[4 * row + 3] = at_tile.origin[row];
                 }
+                if (b.sway) to[12] = static_cast<float>(b.later_of(static_cast<size_t>(xf - b.xf.data())));
+                to += stride;
             }
+            mm->set_buffer(instances);
             auto* mmi = memnew(MultiMeshInstance3D);
             mmi->set_name(gstr(name));
             mmi->set_multimesh(mm);
