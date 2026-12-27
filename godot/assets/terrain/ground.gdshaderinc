@@ -12,7 +12,7 @@ vec3 to_linear(vec3 c) {
 float ground_mottle(vec3 p) {
 	return 0.965 + 0.07 * vnoise(vec3(p.x * 1.8, 0.0, p.z * 1.8));
 }
-// one texel per quarter tile, sRGB; texel (0, 0) is the quarter at ground_origin
+// one texel per quarter tile, sRGB with pattern index in alpha; texel (0, 0) is the quarter at ground_origin
 uniform sampler2D ground_colours : filter_linear, repeat_disable;
 uniform vec3 world_offset; // map origin in the connected world
 uniform vec2 ground_origin;   // world X and Z of the region's north-west corner
@@ -49,12 +49,18 @@ float grass_height(vec2 point) {
 	return dot(texture(meadow, meadow_uv(point), 1.5).rgb, vec3(0.55, 0.35, 0.10));
 }
 
+// GroundLook::Pattern is categorical. Decode before interpolating at an outline.
+vec3 pattern_weights(float index) {
+	int pattern = int(index * 255.0 + 0.5);
+	return vec3(float(pattern == 1), float(pattern == 2), float(pattern == 3));
+}
+
 // Some grounds end in a crisp, slightly ragged line with a darker rim, as in the games (sand, a
 // pale path in the grass: ground_looks.json's "edges"). ground_edges (client/src/ground_edges.hpp)
 // has the line's shape: which two classes meet at a texel, the first one's share, and which line.
 // `base` holds the ground's blend already. Where it doesn't, the terrain has coloured the spot
 // itself (a cliff, a bank), and the line would be drawn over that: leave it.
-vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights) {
+vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights, inout vec3 patterns) {
 	ivec2 size = textureSize(ground_edges, 0);
 	vec2 at = ground_uv(p) * vec2(size) - 0.5;
 	float aa = max(0.12 * length(fwidth(at)), 0.02);   // before any return: derivatives need every pixel
@@ -85,7 +91,10 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights) {
 	float ragged = vnoise(vec3(fixed_p.x * 8.0, 0.0, fixed_p.z * 8.0)) - 0.5;
 	float inside = smoothstep(0.5 - aa, 0.5 + aa, line + 0.16 * ragged);
 	int over = int(here.r * 255.0 + 0.5), other = int(here.g * 255.0 + 0.5), number = int(here.a * 255.0 + 0.5);
-	vec3 colour = texelFetch(ground_palette, ivec2(over, 0), 0).rgb;
+	vec4 front = texelFetch(ground_palette, ivec2(over, 0), 0);
+	vec4 back = texelFetch(ground_palette, ivec2(other, 0), 0);
+	patterns = mix(mix(pattern_weights(back.a), pattern_weights(front.a), inside), patterns, own);
+	vec3 colour = front.rgb;
 	if (over != other && number < 255) {
 		// the rim, and a softer band behind it
 		vec4 rim_texel = texelFetch(ground_palette, ivec2(number - 1, 2), 0);
@@ -94,7 +103,7 @@ vec3 ground_edge(vec3 base, vec3 p, inout vec4 weights) {
 		colour *= mix(rim, vec3(1.0), smoothstep(0.62 - aa, 0.70 + aa, line + 0.16 * ragged));
 		colour *= mix(band, vec3(1.0), smoothstep(0.75, 1.0, line + 0.1 * ragged));
 	}
-	colour = mix(texelFetch(ground_palette, ivec2(other, 0), 0).rgb, colour, inside);
+	colour = mix(back.rgb, colour, inside);
 	vec4 look = mix(texelFetch(ground_palette, ivec2(other, 1), 0), texelFetch(ground_palette, ivec2(over, 1), 0), inside);
 	weights = mix(look, weights, own);
 	return mix(colour, base, own);
@@ -156,11 +165,59 @@ vec3 small_stones(vec3 base, vec2 point, float thick) {
 	return seen;
 }
 
+// On a diagonal grid, each pair of adjacent bands forms a row of 2:1 bricks.
+// Turn the next pair across the first and stagger their ends by one cell.
+float herringbone(vec2 point, float pixel) {
+	vec2 grid = vec2(point.x + point.y, point.y - point.x) * 2.0;
+	vec2 cell = floor(grid);
+	float band = mod(cell.x - cell.y, 4.0);
+	bool across = band < 2.0;
+	vec2 local = fract(grid);
+	if (!across) local = local.yx;
+	local.x += across ? band : 3.0 - band;
+	vec2 edge = min(local, vec2(2.0, 1.0) - local);
+	float aa = max(pixel * 1.4, 0.001);
+	float joint = 1.0 - smoothstep(0.048 - aa, 0.048 + aa, min(edge.x, edge.y));
+	vec2 start = cell - (across ? vec2(band, 0.0) : vec2(0.0, 3.0 - band));
+	float shade = 0.035 * (hash(vec3(start, 1.0)) - 0.5);
+	return (shade - 0.075 * joint) * (1.0 - smoothstep(0.08, 0.2, pixel));
+}
+
+// Small rounded cobbles set in pale mortar, with narrower stones between rows.
+float cobbles(vec2 point, float pixel) {
+	vec2 grid = point * 4.0;
+	vec2 offset = abs(fract(grid) - 0.5);
+	float stone = length(offset * vec2(1.0, 0.91));
+	float inset = length((0.5 - offset) * vec2(0.86, 1.45));
+	float aa = max(pixel * 1.5, 0.001);
+	float face = 1.0 - smoothstep(-aa, aa, min(stone - 0.39, inset - 0.29));
+	float shade = 0.022 * (hash(vec3(floor(grid), 2.0)) - 0.5);
+	return (0.038 - 0.050 * face + shade) * (1.0 - smoothstep(0.08, 0.18, pixel));
+}
+
+// The quay has light rectangular stones in staggered courses, with darker joints.
+float quay(vec2 point, float pixel) {
+	vec2 grid = point * vec2(2.0, 4.0);
+	grid.x += 0.5 * mod(floor(grid.y), 2.0);
+	vec2 edge = (0.5 - abs(fract(grid) - 0.5)) * vec2(0.5, 0.25);
+	float aa = max(pixel * 0.38, 0.001);
+	float joint = 1.0 - smoothstep(0.028 - aa, 0.028 + aa, min(edge.x, edge.y));
+	float shade = 0.024 * (hash(vec3(floor(grid), 3.0)) - 0.5);
+	return (shade - 0.040 * joint) * (1.0 - smoothstep(0.08, 0.18, pixel));
+}
+
 vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	vec4 weights = texture(coverage, ground_uv(p));
-	base = ground_edge(base, p, weights);
+	ivec2 size = textureSize(ground_colours, 0);
+	ivec2 cell = clamp(ivec2(ground_uv(p) * vec2(size)), ivec2(0), size - 1);
+	vec3 patterns = pattern_weights(texelFetch(ground_colours, cell, 0).a);
+	base = ground_edge(base, p, weights, patterns);
 	// Coverage belongs to this map. Keep the pattern fixed across map transitions.
 	p += world_offset;
+	float pixel = length(fwidth(p.xz));
+	if (patterns.x > 0.0) base += vec3(patterns.x * herringbone(p.xz, pixel));
+	if (patterns.y > 0.0) base += vec3(patterns.y * cobbles(p.xz, pixel));
+	if (patterns.z > 0.0) base += vec3(patterns.z * quay(p.xz, pixel));
 	vec2 uv = meadow_uv(p.xz);
 	vec2 dx = vec2(0.045, 0.0);
 	vec2 slope = vec2(grass_height(p.xz - dx) - grass_height(p.xz + dx),

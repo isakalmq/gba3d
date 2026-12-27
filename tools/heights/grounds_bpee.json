@@ -53,13 +53,24 @@
   "sand.hot": "#debd63",
   "rock.pale": "#f5f5ee",
   "chasm": "#423142",
-  "paving.tile.blue": "#c4d1e8"
+  "paving.tile.blue": "#c4d1e8",
+  "paving.herringbone": "#eeeed5",
+  "path.silver": "#dee6ee",
+  "paving.quay": "#d6d6e4"
  },
  "maps": {
+  "RUSTBORO_CITY": {
+   "0x05e,0x110,0x112,0x2f8-0x2fa,0x300,0x302,0x308-0x30a": "path.silver",
+   "0x212-0x213,0x220-0x226,0x23f,0x256-0x257,0x25e-0x25f,0x267,0x2b5,0x2bb,0x2bd,0x2c3-0x2c4,0x2cb-0x2cc,0x2d8-0x2db,0x2e0-0x2e1,0x2e8,0x2ea,0x2f1-0x2f2,0x325-0x326": "paving.herringbone"
+  },
   "ROUTE114": {"0x208,0x220-0x222,0x228,0x22a,0x233-0x265": "rock.olive"},
   "ROUTE115": {"0x0e8,0x208,0x233-0x265,0x32a-0x32b,0x332-0x333": "rock.olive"},
   "ROUTE109": {"0x2c0-0x2c2": "covered"},
-  "SLATEPORT_CITY": {"0x275-0x276,0x27e,0x2b8-0x2bc,0x2c4": "sand"},
+  "SLATEPORT_CITY": {
+   "0x275-0x276,0x27e,0x2b8-0x2bc,0x2c4": "sand",
+   "0x216,0x21e,0x285-0x287": "paving.cobble.pale",
+   "0x33b": "paving.quay"
+  },
   "LILYCOVE_CITY": {"0x003-0x004,0x1ce-0x1f3,0x212-0x213,0x261-0x262,0x2a2": "grass"},
   "SOOTOPOLIS_CITY": {"0x2cd-0x2dc,0x2e0-0x2ec,0x2f3-0x2fd": "rock.pale"},
   "ROUTE126": {"0x33f": "chasm", "0x274,0x2a4-0x2bb,0x338-0x33a,0x340-0x344,0x346-0x352": "rock.pale"},
@@ -67,6 +78,15 @@
   "BATTLE_FRONTIER_OUTSIDE_EAST": {"0x05e,0x100-0x102,0x108-0x10a,0x110-0x112": "paving.slab.pale", "0x004,0x03e,0x3b3": "grass", "0x055-0x057,0x05d,0x05f,0x065-0x067,0x398,0x3bb-0x3bc,0x3c3": "paving.slab.pale", "0x3c0-0x3c2,0x3f9": "sand"}
  },
  "blocked": {
+  "SLATEPORT_CITY": {
+   "0x234,0x23c,0x245,0x24d,0x255,0x25d,0x2c7,0x2cf,0x2fe-0x2ff,0x32d": "paving.quay",
+   "0x243,0x256-0x257,0x25e-0x25f": "grass",
+   "0x21b,0x23d,0x23f,0x28d,0x32e-0x32f,0x33e-0x33f": "paving.cobble.pale"
+  },
+  "RUSTBORO_CITY": {
+   "0x003,0x21a,0x22f,0x240-0x243,0x2a7,0x2b7,0x2be-0x2bf,0x2e9,0x2fc,0x318-0x31b,0x320-0x321,0x32c-0x32d,0x352": "paving.herringbone",
+   "0x004,0x1ce-0x1ef,0x2de-0x2df": "grass"
+  },
   "LAVARIDGE_TOWN": {"0x248-0x24a,0x24d": "grass"},
    "BATTLE_FRONTIER_OUTSIDE_WEST": {"0x007,0x00e-0x00f,0x016-0x017,0x0c6,0x0ce,0x138-0x14a": "grass"},
    "BATTLE_FRONTIER_OUTSIDE_EAST": {"0x007,0x00e-0x00f,0x016-0x017,0x0c6,0x0ce,0x138-0x14a,0x202-0x203": "grass"}
@@ -117,6 +137,9 @@
   "MB_BIKE_BRIDGE_OVER_BARRIER": "metal"
  },
  "edges": {
+  "paving.quay": ["grass"],
+  "paving.herringbone": ["grass"],
+  "path.silver": ["paving.herringbone", "grass"],
   "sand": [
    "grass"
   ],
@@ -147,6 +170,7 @@
   ]
  },
  "fades": {
+  "path.silver": ["#bdbd83"],
   "earth.dug": [
    "#9c7373"
   ]
@@ -156,6 +180,8 @@
   "seabed"
  ],
  "examples": {
+  "paving.herringbone": ["gTileset_Rustboro 0x2bb"],
+  "path.silver": ["gTileset_General 0x05e"],
   "grass": [
    "gTileset_General 0x001",
    "gTileset_Petalburg 0x289",
@@ -167,8 +193,7 @@
    "gTileset_Fortree 0x291"
   ],
   "path": [
-   "gTileset_General 0x05e",
-   "gTileset_Rustboro 0x2bb"
+   "gTileset_General 0x05e"
   ],
   "path.dirt": [
    "gTileset_Fallarbor 0x2f9"
@@ -190,8 +215,8 @@
   "paving.cobble.pale": [
    "gTileset_Slateport 0x211"
   ],
+  "paving.quay": ["gTileset_Slateport 0x202"],
   "paving.slab.pale": [
-   "gTileset_Slateport 0x202",
    "gTileset_BattleFrontierOutsideWest 0x370"
   ],
   "paving.cobble": [
@@ -2767,7 +2792,7 @@
    "0x357": "wood.deck"
   },
   "gTileset_Slateport": {
-   "0x202": "paving.slab.pale",
+   "0x202": "paving.quay",
    "0x205": "paving.cobble.pale",
    "0x207": "paving.cobble.pale",
    "0x208": [
@@ -2855,8 +2880,8 @@
     "paving.cobble.pale",
     "paving.cobble.pale"
    ],
-   "0x246": "paving.slab.pale",
-   "0x247": "paving.slab.pale",
+   "0x246": "paving.quay",
+   "0x247": "paving.quay",
    "0x24b": [
     null,
     null,
@@ -2966,11 +2991,11 @@
    "0x2c2": "grass",
    "0x2c4": "sand",
    "0x2c6": null,
-   "0x2d5": "paving.slab.pale",
-   "0x2d6": "paving.slab.pale",
+   "0x2d5": "paving.quay",
+   "0x2d6": "paving.quay",
    "0x2db": null,
-   "0x2dd": "paving.slab.pale",
-   "0x2de": "paving.slab.pale",
+   "0x2dd": "paving.quay",
+   "0x2de": "paving.quay",
    "0x2e0": [
     "sand",
     "sand",
@@ -3060,26 +3085,26 @@
     "grass"
    ],
    "0x33b": null,
-   "0x33c": "paving.slab.pale",
+   "0x33c": "paving.quay",
    "0x33d": [
-    "paving.slab.pale",
+    "paving.quay",
     null,
-    "paving.slab.pale",
-    "paving.slab.pale"
+    "paving.quay",
+    "paving.quay"
    ],
-   "0x343": "paving.slab.pale",
-   "0x345": "paving.slab.pale",
+   "0x343": "paving.quay",
+   "0x345": "paving.quay",
    "0x34b": [
-    "paving.slab.pale",
-    "paving.slab.pale",
+    "paving.quay",
+    "paving.quay",
     null,
-    "paving.slab.pale"
+    "paving.quay"
    ],
-   "0x34c": "paving.slab.pale",
+   "0x34c": "paving.quay",
    "0x34d": [
-    "paving.slab.pale",
-    "paving.slab.pale",
-    "paving.slab.pale",
+    "paving.quay",
+    "paving.quay",
+    "paving.quay",
     null
    ],
    "0x351": null,

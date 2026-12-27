@@ -1,7 +1,8 @@
-// The lines between grounds (ground_edges.hpp), on hand-made ground.
+// The lines between grounds (ground_edges.hpp).
 #include <vector>
 
 #include "doctest/doctest.h"
+#include "game.hpp"
 #include "ground_edges.hpp"
 
 using emerald::GroundEdge;
@@ -99,4 +100,39 @@ TEST_CASE("a rim lighter than its ground is stored as a share, its inverse in al
     CHECK(rim[1] == 204);   // 1 / 1.25
     CHECK(rim[2] == 102);
     CHECK(rim[3] == 204);
+}
+
+TEST_CASE("Rustboro's silver path turns on paving and ends in grass") {
+    const auto& game = *emerald::Game::find("BPEE");
+    const auto& heights = game.heights;
+    // The top left of the bend by the Mart (0x2f8) and the southern end (0x110).
+    const auto* bend = heights.outline_at("RUSTBORO_CITY", 15, 47);
+    const auto* end = heights.outline_at("RUSTBORO_CITY", 15, 57);
+    REQUIRE(bend);
+    REQUIRE(end);
+    const auto path = bend->classes[8 * 16 + 8];
+    const auto plaza = bend->classes.front();
+    const auto grass = end->classes[15 * 16];
+    CHECK(heights.ground_classes[path].name == "path.silver");
+    CHECK(heights.ground_classes[plaza].name == "paving.herringbone");
+    CHECK(heights.ground_classes[grass].name == "grass");
+    CHECK(end->classes[8 * 16 + 8] == path);
+    CHECK(game.ground_looks[path].edges.contains(plaza));
+    CHECK(game.ground_looks[path].edges.contains(grass));
+    CHECK(game.ground_looks[plaza].pattern == GroundLook::Pattern::Herringbone);
+}
+
+TEST_CASE("Slateport's cobbled street meets the staggered quay at the shipyard") {
+    const auto& game = *emerald::Game::find("BPEE");
+    // The last cobble (0x277) and first quay slab (0x202) on the eastward walk.
+    auto street = game.heights.ground_class_at("SLATEPORT_CITY", 39, 78);
+    auto dock = game.heights.ground_class_at("SLATEPORT_CITY", 40, 78);
+    REQUIRE(street);
+    REQUIRE(dock);
+    const auto& cobbles = game.ground_looks.at(static_cast<size_t>(*street));
+    const auto& quay = game.ground_looks.at(static_cast<size_t>(*dock));
+    CHECK(cobbles.pattern == GroundLook::Pattern::Cobbles);
+    CHECK(quay.pattern == GroundLook::Pattern::Quay);
+    CHECK(cobbles.edges.contains(*dock));
+    CHECK(game.heights.ground_class_at("SLATEPORT_CITY", 18, 62) == street);
 }

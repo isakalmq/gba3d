@@ -1,6 +1,14 @@
 {
- "_doc": "How the 3D view draws each ground class (tools/heights/grounds_<game>.json names them), for any game: 'lawn' and 'sand' are how much of the terrain shader's meadow and sand look a quarter tile of the class gets (0-1), 'litter' how thickly fallen leaves lie on it (0-1) and 'stones' how thickly small stones do, 'stone' carries a continuous rock texture over the ground and cliffs, 'colour' an RGB (0-1) that replaces the class's plain colour from the game's file. 'edges' says which grounds it ends against in a crisp line, by class, by family (the part before the dot) or '*' for any: 'rim' and 'band' are factors (RGB, 0-1.5) on its colour in a narrow rim along the line and a softer band behind it. Where neither ground has an edge against the other, they blend. A class not listed is drawn in its plain colour alone. docs/game-data.md.",
+ "_doc": "How the 3D view draws each ground class (tools/heights/grounds_<game>.json names them), for any game: 'lawn' and 'sand' are how much of the terrain shader's meadow and sand look a quarter tile of the class gets (0-1), 'litter' how thickly fallen leaves lie on it (0-1) and 'stones' how thickly small stones do, 'pattern' selects herringbone, cobbles or quay masonry, 'stone' carries a continuous rock texture over the ground and cliffs, 'colour' an RGB (0-1) that replaces the class's plain colour from the game's file. 'edges' says which grounds it ends against in a crisp line, by class, by family (the part before the dot) or '*' for any: 'rim' and 'band' are factors (RGB, 0-1.5) on its colour in a narrow rim along the line and a softer band behind it. Where neither ground has an edge against the other, they blend. A class not listed is drawn in its plain colour alone. docs/game-data.md.",
  "looks": {
+  "paving.herringbone": {
+   "pattern": "herringbone", "colour": [0.849, 0.853, 0.793],
+   "edges": {"grass": {"rim": [1.035, 1.035, 1.025]}}
+  },
+  "path.silver": {
+   "sand": 0.3, "stones": 0.24, "colour": [0.820, 0.834, 0.829],
+   "edges": {"paving.herringbone": {"rim": [0.94, 0.96, 0.99]}, "grass": {"rim": [0.96, 0.97, 1.0]}}
+  },
   "grass": {"lawn": 1, "colour": [0.64, 0.785, 0.705]},
   "grass.short": {"lawn": 1, "colour": [0.60, 0.77, 0.66]},
   "grass.path": {
@@ -26,7 +34,14 @@
   "rock": {"stone": true, "colour": [0.86, 0.735, 0.60]},
   "rock.olive": {"stone": true},
   "rock.pale": {"stone": true, "colour": [0.88, 0.868, 0.755]},
-  "paving.cobble.pale": {"colour": [0.825, 0.825, 0.82], "edges": {"grass": {"rim": [1.06, 1.06, 1.05]}}},
+  "paving.cobble.pale": {
+   "pattern": "cobbles", "colour": [0.816, 0.820, 0.818],
+   "edges": {"grass": {"rim": [1.05, 1.05, 1.04]}, "paving.quay": {}}
+  },
+  "paving.quay": {
+   "pattern": "quay", "colour": [0.823, 0.827, 0.829],
+   "edges": {"grass": {"rim": [1.05, 1.05, 1.04]}}
+  },
   "paving.tile.beige": {"colour": [0.80, 0.80, 0.69], "edges": {"grass": {"rim": [1.05, 1.05, 1.05]}}},
   "paving.brick": {"colour": [0.80, 0.71, 0.64], "edges": {"grass": {"rim": [0.95, 0.92, 0.80]}}},
   "paving.slab.pale": {"colour": [0.825, 0.825, 0.82], "edges": {"grass": {"rim": [1.06, 1.06, 1.05]}}},
