@@ -193,16 +193,18 @@ on the silhouette, entrances and roof edges first.
 
 ### Shared finishes
 
-`kit.glass("#6fb6ee")` is a material of its own. The other three mark a colour of a
+`kit.glass("#6fb6ee")` is a material of its own, and `kit.stone(name, top, side)` is what `kit.rock` makes
+loose rocks of, in the colours of the sprite's lit top and dark sides. The other three mark a colour of a
 `kit.Palette`, which keeps them in one material per finish:
 
     COLOURS = {"wall": "#cad8ee", "log": kit.wood("#f4e19a"), "rail": kit.painted_metal("#4e5878")}
     p = kit.Parts(kit.Palette(NAME, COLOURS), glass=kit.glass("#6db4f0"))
 
-The glb holds only the colours, in materials named `set_glass`, `set_wood`, `set_metal` and
-`set_painted_metal`. The client draws those with their own shaders
+The glb holds only the colours, in materials named `set_glass`, `set_wood`, `set_metal`,
+`set_painted_metal` and `set_stone`. The client draws those with their own shaders
 (`godot/assets/lighting/paint_<finish>.gdshader`, the looks in `finishes.gdshaderinc`): grain in
-wood, a sheen on what is round in metal. Glass is its plain colour with a reflection of a bright sky
+wood, a sheen on what is round in metal, and on stone the cliffs' painted look: a pale top that breaks off
+into dark sides, broad planes and a few cracks, from the world position, so no two rocks look the same. Glass is its plain colour with a reflection of a bright sky
 on it (`glass.gdshaderinc`), soft slanting patches that slide over the pane as the camera moves.
 Glass and screens in rooms use it too. To change how glass looks, change its shader, and every
 window follows with nothing exported again. Blender's own previews show the plain colours. Each
@@ -394,14 +396,14 @@ another, so only the chimney carries the UVs its cement texture needs.
 | fallarbor_house_telescope | 7,780 | 8 | a palette of plain colours |
 | fallarbor_tree | 1,330 | 1 | a palette of plain colours |
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
-| olive_stone | 136 across two meshes | 1 | none, one plain colour |
+| olive_stone | 2,383 across two meshes | 1 | a palette of its two colours |
 | crater | 751 | 1 | a palette of plain colours |
 | mossdeep_house | 6,780 | 6 | a palette of plain colours |
 | mossdeep_house_wide | 7,024 | 6 | a palette of plain colours |
 | space_center | 14,286 | 4 | two palettes of plain colours |
 | mossdeep_tree | 1,469 | 1 | a palette of plain colours |
 | mossdeep_tree_big | 2,310 | 1 | a palette of plain colours |
-| white_rock | 44 | 1 | none, one plain colour |
+| white_rock | 920 | 1 | a palette of its two colours |
 | slateport_house, _wide | 2,694–3,654 | 3 | a palette of plain colours |
 | seashore_house | 3,028 | 2 | a palette of plain colours |
 | slateport_harbor, _museum, _shipyard, _fan_club, _lighthouse | 1,796–4,994 | 2–3 | a palette of plain colours |
@@ -414,7 +416,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | round_bush | 2,117 | 1 | a palette of plain colours |
 | dewford_house, _hall | 6,012–6,956 | 3 | a palette of plain colours |
 | dewford_tree | 685 | 1 | a palette of plain colours |
-| brown_rock | 48 | 1 | none, one plain colour |
+| brown_rock | 920 | 1 | a palette of its two colours |
 | lilycove_house, _wide | 3,456–4,124 | 3 | a palette of plain colours |
 | lilycove_museum | 7,590 | 3 | a palette of plain colours |
 | lilycove_museum_steps | 824 across two meshes | 1 | a palette of plain colours |
@@ -575,7 +577,10 @@ the whole way up to a rim round a hole.
 The trees are domes of plump round lobes in tiers (`tier` in `mossdeep_nature.py`), four on the small one
 and six on the big one. The leaves are one colour, and each lobe has a dark lower lip, which draws the
 scallops as the sprite's outlines do. The small tree stands in woods like Fallarbor's, so its mesh is small. Those in shallow water are their own object type, with
-shallow water as their ground. The white rock is cut like Fallarbor's (`kit.rock`), into one boulder.
+shallow water as their ground. The white rock is made like Fallarbor's (`kit.rock`).
+
+Loose rocks are round boulders worn flatter along a few planes that ease into each other. Flat faces with
+sharp edges in one colour look like a low-poly game's, beside cliffs that are smooth and painted.
 
 ## Slateport City
 

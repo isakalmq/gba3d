@@ -28,7 +28,7 @@ sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."
 import kit  # noqa: E402
 
 SPROUT = {"leaf": "#97bd5a", "tip": "#ccf79c", "heart": "#5f7430"}
-STONE = "#b3b088"
+STONE = ("#bdba90", "#74724e")  # its sunlit top and its sides
 CRATER = {"rim": "#bf968e", "slope": "#966b69", "floor": "#a07674", "scorch": "#684857", "pebble": "#c9a69d"}
 
 
@@ -95,8 +95,7 @@ def sprouts():
 
 
 # -- rocks -------------------------------------------------------------------------------------
-# A rock is a block cut by a few planes into large flat faces with sharp edges, all in one colour:
-# which faces are pale and which dark is left to the light. A cut is (direction, distance from the
+# Round boulders worn flatter along a few planes (kit.rock). A cut is (direction, distance from the
 # middle) in a rock whose half size is 1 each way.
 BOULDER = (
     ((-0.12, 0.22, 1.0), 0.72),  # the blunt top
@@ -109,11 +108,11 @@ BOULDER = (
     ((-0.50, 1.0, 0.35), 0.86),
 )
 CHIP = (
-    ((0.35, -0.20, 1.0), 0.70),
-    ((-1.0, -0.50, 0.10), 0.72),
-    ((0.50, -1.0, 0.25), 0.74),
-    ((1.0, 0.50, 0.30), 0.80),
-    ((-0.35, 1.0, 0.40), 0.78),
+    ((0.35, -0.20, 1.0), 0.80),
+    ((-1.0, -0.50, 0.10), 0.86),
+    ((0.50, -1.0, 0.25), 0.88),
+    ((1.0, 0.50, 0.30), 0.90),
+    ((-0.35, 1.0, 0.40), 0.88),
 )
 # each piece's rocks: (middle, half its size each way, its cuts, turn)
 ROCKS = {
@@ -128,7 +127,7 @@ ROCKS = {
 
 def stones():
     kit.reset()
-    mat = kit.material("stone", base=STONE, rough=0.8)
+    mat = kit.stone("olive_stone", *STONE)
     pieces = []
     for name, lumps in ROCKS.items():
         piece = kit.rock(lumps, mat)

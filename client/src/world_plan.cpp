@@ -673,9 +673,19 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
             const WorldPlan* same = previous && previous->terrain_mesh == plan.terrain_mesh ? previous : nullptr;
             std::vector<float> levels;
             for (const auto& t : tin.tiles) levels.push_back(t.height);
-            auto edges = [&](const std::vector<int>& cells) {
+            auto edges = [&](std::vector<int> cells) {
                 if (same && same->ground_cells == cells) return same->ground_edges;
                 if (same && same->shore_cells == cells) return same->shore_edges;
+                // The half of a cliff's tile toward the higher ground is that ground's rim: a line
+                // on the level of the cliff's foot has no part there.
+                for (size_t i = 0; i < cells.size(); i++) {
+                    const int qx = static_cast<int>(i) % (2 * tin.width), qy = static_cast<int>(i) / (2 * tin.width);
+                    const int x = qx / 2, y = qy / 2, dx = qx % 2 ? 1 : -1, dy = qy % 2 ? 1 : -1;
+                    const auto& t = tin.at(x, y);
+                    if (!t.shaped()) continue;
+                    for (auto [i2, j2] : {std::pair{x + dx, y}, {x, y + dy}, {x + dx, y + dy}})
+                        if (tin.at(i2, j2).height > t.height) cells[i] = -1;
+                }
                 auto outline = [&](int x, int y) { return heights.outline_at(heights_map, x + x0, y + y0); };
                 return ground_edges(tin.width, tin.height, cells, levels, outline, game.ground_looks);
             };

@@ -8,7 +8,7 @@ writes both to godot/assets/overworld, or only --variant's:
   dewford_tree  one tile wide and two tall (0x239 over 0x23a, and the same crown over sea, rock and
                 other trees), in Dewford and on Routes 105 to 107: a column of drooping leaves in
                 three whorls, each a star seen from above, on a thin trunk with its roots spread
-  brown_rock    one boulder (General 0x0e2) in a few large faces, one colour
+  brown_rock    one boulder (General 0x0e2), worn flatter in a few places: pale on top, dark brown below
 
 In a wood the trees stand a tile apart both ways and close together, so the mesh is kept small. The
 pale middle and tips of each whorl in the drawing are light on leaves that arch up and droop; the
@@ -35,7 +35,7 @@ COLOURS = {
     "bark": "#9c8670",
     "root": "#c07c70",
 }
-ROCK = "#cfa492"
+ROCK = ("#deaa98", "#865a64")  # its sunlit top and its sides
 # the whorls from the bottom up: their colour, how far the leaves reach, the height they grow from, how far their
 # tips hang below that, how many, and their turn in steps
 WHORLS = (
@@ -168,7 +168,7 @@ def tree():
 def brown_rock():
     kit.reset()
     lumps = (((0.0, 0.0), (0.50, 0.47, 0.64), BOULDER, 0.0),)
-    model = kit.rock(lumps, kit.material("brown_stone", base=ROCK, rough=0.85))
+    model = kit.rock(lumps, kit.stone("brown_rock", *ROCK))
     model.name = model.data.name = "brown_rock"
     return model
 

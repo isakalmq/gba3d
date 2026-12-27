@@ -33,7 +33,7 @@ import tempfile
 import bmesh
 import bpy
 import numpy as np
-from mathutils import Matrix, Vector
+from mathutils import Matrix, Vector, noise
 
 import finish
 
@@ -343,6 +343,12 @@ class Palette:
         return ob
 
 
+def stone(name, top, side):
+    """What rock() is made of: the shared stone (finish.py) in the colours of its sunlit top and of its
+    sides. Its shader finds both in the palette and paints where one gives way to the other."""
+    return Palette(name, {"top": finish.stone(top), "side": finish.stone(side)})
+
+
 class _PaletteSlot:
     def __init__(self, pal, key):
         self.pal, self.key = pal, key
@@ -455,29 +461,43 @@ def lathe(name, profile, loc=(0, 0, 0), mat=None, segments=48, axis="Z"):
     return ob
 
 
-def rock(lumps, mat):
-    """Faceted rocks: each of `lumps` is (middle, half its size each way, its cuts, turn), a block
-    whose foot is on the ground, cut by a few planes into large flat faces with sharp edges. A cut
-    is (direction, distance from the middle) in a block whose half size is 1 each way. Give them
-    one colour: which faces are pale and which dark is left to the light."""
+def rock(lumps, stone):
+    """Weathered rocks: each of `lumps` is (middle, half its size each way, its cuts, turn), a round
+    boulder with its foot in the ground, worn flatter along a few planes that ease into each other. A cut
+    is (direction, distance from the middle) in a boulder whose half size is 1 each way. `stone` is
+    a kit.stone: its shader paints their pale tops, dark sides and cracks."""
     whole = bmesh.new()
-    for middle, half, planes, turn in lumps:
+    middle_at, sharp, foot = 0.22, 22, -0.05  # how high its widest part is, how hard the cuts' edges are
+    for number, (middle, half, planes, turn) in enumerate(lumps):
         bm = bmesh.new()
-        bmesh.ops.create_cube(bm, size=2)
-        for direction, distance in (*planes, ((0, 0, -1), 0.06)):  # the last is the foot, in the soil
-            normal = Vector(direction).normalized()
-            geom = [*bm.verts, *bm.edges, *bm.faces]
-            cut = bmesh.ops.bisect_plane(bm, geom=geom, plane_co=normal * distance, plane_no=normal, clear_outer=True)
-            edges = [e for e in cut["geom_cut"] if isinstance(e, bmesh.types.BMEdge)]
-            if edges:
-                bmesh.ops.contextual_create(bm, geom=edges)
+        bmesh.ops.create_icosphere(bm, subdivisions=4 if half[0] > 0.25 else 3, radius=1)
+        cuts = [(Vector(direction).normalized(), distance) for direction, distance in planes]
+        for v in bm.verts:
+            out = v.co.normalized()
+            # the nearest of the cuts and the ball round them, eased where two are as near
+            reach = [max(0.0, out.dot(normal)) / (0.92 * distance) for normal, distance in cuts]
+            r = (1 + sum(k**sharp for k in reach)) ** (-1 / sharp)
+            seed = Vector((number * 3.7, 0, 0))
+            split = abs(noise.noise(out * 1.5 + seed + Vector((0, 5, 0))))  # where the stone has cracked
+            worn = 0.035 * noise.noise(out * 2.4 + seed) - 0.05 * max(0.0, 1 - split / 0.07) ** 2
+            v.co = out * r * (1 + worn)
+            v.co.z = middle_at + v.co.z * (1 - middle_at if v.co.z > 0 else 1)
+        bmesh.ops.bisect_plane(
+            bm,
+            geom=[*bm.verts, *bm.edges, *bm.faces],
+            plane_co=(0, 0, foot / half[2]),
+            plane_no=(0, 0, -1),
+            clear_outer=True,
+        )
         place = Matrix.Translation((*middle, 0)) @ Matrix.Rotation(turn, 4, "Z") @ Matrix.Diagonal((*half, 1))
         bmesh.ops.transform(bm, matrix=place, verts=bm.verts)
         bmesh.ops.recalc_face_normals(bm, faces=bm.faces)
         mesh = bpy.data.meshes.new("rock")
         bm.to_mesh(mesh)
         whole.from_mesh(mesh)
-    return from_bmesh("rock", whole, mat)
+    ob = stone.paint(from_bmesh("rock", whole), "top")
+    smooth(ob, 180)
+    return ob
 
 
 def foam_line(points, mat, seed=0, dash=0.4, gap=0.1, width=0.05):

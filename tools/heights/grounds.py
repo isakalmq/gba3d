@@ -214,12 +214,15 @@ def beside_edges(quarters: list[str | None], w: int, sides, levels=None) -> list
 
 
 def map_grounds(
-    table: GroundTable, maps, m, roles: list[str | None] | None = None, heights=None, sides=None
+    table: GroundTable, maps, m, roles: list[str | None] | None = None, heights=None, sides=None, drawn=None
 ) -> tuple[list[str | None], list[str]]:
     """A map's ground classes per quarter (2w x 2h, row-major): as the table knows them
     (None: unknown), and resolved. With each tile's outer sides (beside_edges), what stands
-    beside a path stands on the ground the path ends in."""
+    beside a path stands on the ground the path ends in. `drawn`: what their outlines say of the
+    quarters the table leaves out (edges.Outlines.drawn), a path's edge mostly."""
     known = tile_quarters(table, maps, m, roles)
+    if drawn is not None:
+        known = [c or d for c, d in zip(known, drawn)]
     levels = None
     if heights is not None:
         levels = [heights[y // 2 * m.width + x // 2] for y in range(2 * m.height) for x in range(2 * m.width)]
@@ -227,12 +230,12 @@ def map_grounds(
     return known, resolve(seeds, 2 * m.width, 2 * m.height, table.fill_last, levels)
 
 
-def layered_grounds(table, maps, m, result, tops, sides=None):
+def layered_grounds(table, maps, m, result, tops, sides=None, drawn=None):
     """Use the same solved layers for the map viewer and the game data."""
     import patterns as P
 
     grid = result.grid
-    known, classes = map_grounds(table, maps, m, grid.roles, result.heights, sides)
+    known, classes = map_grounds(table, maps, m, grid.roles, result.heights, sides, drawn)
     tileset = P.tileset_of(maps, m)
 
     def on_top(mid):

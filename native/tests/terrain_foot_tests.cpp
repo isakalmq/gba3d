@@ -117,4 +117,27 @@ TEST_SUITE("data") {
         }
         CHECK(part);
     }
+
+    TEST_CASE("the ground at a wall's foot is what its own tile says, unless that is only its stone") {
+        // sand before the wall, and a strip of grass between the two on the wall's own tiles
+        const Colour sand{0.8f, 0.7f, 0.5f}, grass{0.2f, 0.8f, 0.4f};
+        auto in = input({"...", "###", "..."}, {"111", "000", "000"});
+        in.ground.assign(in.tiles.size() * 4, sand);
+        std::fill_n(in.ground.begin() + 4 * in.width, 4 * in.width, grass);
+        in.crisp.assign(in.ground.size(), 1);
+        for (bool stone : {false, true}) {
+            CAPTURE(stone);
+            for (auto& t : in.tiles)
+                if (t.surface == Surface::Slope) t.stone_ground = stone;
+            auto mesh = build_terrain(in);
+            int seen = 0;
+            for (const auto& c : mesh.crisp) {
+                if (const float z = mesh.positions[3 * c.vertex + 2]; z < 1.7f || z > 1.9f) continue;
+                seen++;
+                if (stone) CHECK(c.colour.r == doctest::Approx(sand.r * c.share));
+                else CHECK(c.colour.g > 1.5f * c.colour.r);
+            }
+            CHECK(seen > 0);
+        }
+    }
 }
