@@ -49,7 +49,7 @@ vec3 finish(vec3 colour, vec2 uv, vec3 at, vec3 normal) {
 // Drawn from the world position, so no two rocks of one model look the same.
 
 float stone_height(vec3 p) {
-	return 0.68 * vnoise(p * 7.0) + 0.32 * vnoise(p * 15.0 + 3.7);
+	return 0.70 * vnoise(p * 6.5) + 0.30 * vnoise(p * 15.0 + 3.7);
 }
 
 // The world normal of the rough surface, on which the light breaks up. `pixel`: a pixel's size there.
@@ -66,12 +66,12 @@ vec3 stone_normal(vec3 p, vec3 normal, float pixel) {
 vec3 finish(vec3 colour, vec2 uv, vec3 at, vec3 normal) {
 	float near = 1.0 - smoothstep(0.03, 0.08, length(fwidth(at)));
 	float broad = vnoise(at * 5.0), chip = vnoise(at * 13.0 + 2.3), grit = vnoise(at * 24.0);
-	float top = smoothstep(0.34, 0.56, normal.y + 0.20 * (broad - 0.5) + 0.22 * (chip - 0.5) + 0.14 * (grit - 0.5));
+	float top = smoothstep(0.42, 0.72, normal.y + 0.16 * (broad - 0.5) + 0.20 * (chip - 0.5) + 0.20 * (grit - 0.5));
 	vec3 sides = colour * textureLod(paint_map, vec2(0.75, 0.5), 0.0).rgb / textureLod(paint_map, vec2(0.25, 0.5), 0.0).rgb;
 	vec3 stone = mix(sides, colour, 0.12 + 0.80 * top);
 	// worn patches a shade darker, pits and pale grains
 	stone *= 1.0 - 0.09 * smoothstep(0.50, 0.62, vnoise(at * 8.0 + 11.0));
-	stone *= 1.0 - near * 0.16 * smoothstep(0.66, 0.76, 0.6 * chip + 0.4 * grit);
+	stone *= 1.0 - near * 0.14 * smoothstep(0.67, 0.77, 0.6 * chip + 0.4 * grit);
 	return stone * (1.0 + near * 0.09 * smoothstep(0.62, 0.74, 0.35 * broad + 0.65 * vnoise(at * 19.0 + 5.0)));
 }
 #endif
