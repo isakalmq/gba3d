@@ -75,6 +75,8 @@ using Json = nlohmann::json;
 Json to_json(const ScreenFade& f) { return {{"amount", f.amount}, {"r", f.r}, {"g", f.g}, {"b", f.b}}; }
 
 Json to_json(const ObjectInfo& o) {
+    Json plant;   // null unless it is one
+    if (o.plant) plant = {{"kind", o.plant->kind}, {"stage", o.plant->stage}};
     return {{"slot", o.slot},
             {"localId", o.local_id},
             {"gfxId", o.gfx_id},
@@ -95,7 +97,8 @@ Json to_json(const ObjectInfo& o) {
             {"isPlayer", o.is_player},
             {"jumping", o.jumping},
             {"mounting", o.mounting},
-            {"stepFrames", o.step_frames}};
+            {"stepFrames", o.step_frames},
+            {"plant", plant}};
 }
 
 Json to_json(const PlayerInfo& p) {

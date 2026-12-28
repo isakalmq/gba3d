@@ -96,6 +96,12 @@ Data Data::parse(std::string_view text) {
         d.surf_mount.interval = m.at("interval").get<int>();
         for (auto& v : m.at("interval_masks")) d.surf_mount.interval_masks.push_back(v.get<int>());
     }
+    {
+        const Json& p = root.at("plants");
+        d.plants.movement_type = p.at("movement_type").get<int>();
+        for (auto& v : p.at("stages")) d.plants.stages.push_back(v.get<std::string>());
+        for (auto& [kind, address] : p.at("images").items()) d.plants.kinds[address.get<uint32_t>()] = kind;
+    }
     for (auto& [name, v] : root.at("symbols").items()) {
         uint32_t addr = v.at("addr").get<uint32_t>();
         if (addr >= 0x08000000 && addr < 0x0A000000) d.code_names_.try_emplace(addr, name);

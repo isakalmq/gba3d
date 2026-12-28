@@ -145,7 +145,8 @@ constexpr Dir dir_from_byte(int v) { return v >= 1 && v <= 4 ? static_cast<Dir>(
     X(MAP_CONNECTIONS_LIST) X(MAP_CONNECTION_SIZE) X(MAP_CONNECTION_DIRECTION) X(MAP_CONNECTION_OFFSET) \
     X(MAP_CONNECTION_GROUP) X(MAP_CONNECTION_NUM) X(TILESET_METATILE_ATTRIBUTES) X(BACKUP_MAP_LAYOUT_WIDTH) \
     X(BACKUP_MAP_LAYOUT_HEIGHT) X(BACKUP_MAP_LAYOUT_MAP) \
-    X(SAVEBLOCK1_POS) X(FIELD_CAMERA_X) X(FIELD_CAMERA_Y) X(SPRITE_TEMPLATE) X(SPRITE_ANIM)
+    X(SAVEBLOCK1_POS) X(FIELD_CAMERA_X) X(FIELD_CAMERA_Y) X(SPRITE_TEMPLATE) X(SPRITE_ANIM) \
+    X(OBJECT_EVENT_SPRITE_ID) X(SPRITE_IMAGES)
 // clang-format on
 
 /// Resolved symbol addresses (Data::symbols.gMain...).
@@ -200,6 +201,13 @@ struct SurfMountData {
     std::vector<int> interval_masks;        // it moves when the count has none of these bits
 };
 
+/// The plants that grow where they stand, as the game draws them: berry trees.
+struct PlantData {
+    int movement_type = 0;                          // the objects that are one
+    std::map<uint32_t, std::string> kinds;          // by the address of their sprite's pictures
+    std::vector<std::string> stages;                // by their sprite's animation
+};
+
 /// The game's data. Where a value has several names, the by-value lookups keep the first
 /// one in the file.
 class Data {
@@ -242,6 +250,7 @@ public:
     MarkData marks;
     CloudData clouds;
     SurfMountData surf_mount;
+    PlantData plants;
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
     Symbols symbols;
     /// Their sizes in bytes (0 for code), for arrays whose length the bridge works out.

@@ -62,11 +62,15 @@ public:
     /// Step until pred holds for a frame's result; nothing if it never did.
     std::optional<FrameResult> run_until(const std::function<bool(const FrameResult&)>& pred, int max_frames = 600);
 
+    /// Move the cartridge's clock on, as if the game had been left alone for that long.
+    void advance_clock(int minutes);
+
     std::vector<uint8_t> save_state();
     void load_state(const std::vector<uint8_t>& state);
 
 private:
     ::gh* gh_ = nullptr;
+    int64_t clock_ms_ = 0;   ///< what the cartridge's clock started at
     std::unique_ptr<MgbaCore> core_;
     std::unique_ptr<Host> host_;
 };

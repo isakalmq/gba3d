@@ -40,7 +40,8 @@ GameHost::GameHost(const std::string& rom, bool check_rom, const std::string& sa
     if (!gh_) throw std::runtime_error("mGBA can't open " + rom);
     // The game reads the time from the cartridge's clock (Match Call, berries, tides): run it
     // on emulated time from a fixed moment, so a test doesn't depend on when it runs.
-    gh_set_clock(gh_, test_clock_ms());
+    clock_ms_ = test_clock_ms();
+    gh_set_clock(gh_, clock_ms_);
     core_ = std::make_unique<MgbaCore>(gh_);
     host_ = std::make_unique<Host>(*core_, bpee(), check_rom);
     if (!host_->error().empty()) throw std::runtime_error("the host can't start: " + host_->error());
@@ -50,6 +51,11 @@ GameHost::~GameHost() {
     host_.reset();
     core_.reset();
     if (gh_) gh_close(gh_);
+}
+
+void GameHost::advance_clock(int minutes) {
+    clock_ms_ += int64_t{minutes} * 60'000;
+    gh_set_clock(gh_, clock_ms_);
 }
 
 const MapGrid& GameHost::grid() const {
