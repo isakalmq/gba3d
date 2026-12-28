@@ -22,6 +22,7 @@ from tailoring import (
     lapel_parts,
     neckwear_parts,
     striped,
+    vneck_parts,
 )
 
 
@@ -107,6 +108,8 @@ def clothing_parts(recipe, build):
         bands = ["Shirt"] * (len(profile) - 1)
         if top.get("collar") is True:
             bands[0:2] = ["Accent", "Accent"]
+        if top.get("vneck"):
+            bands[0:2] = ["Inside", "Inside"]
         if top.get("panels"):
             # Rows along the panel's edges keep its cut crisp.
             profile[4:6] = [
@@ -120,6 +123,12 @@ def clothing_parts(recipe, build):
         if top.get("stripe"):
             profile, bands = striped(profile, bands, top.get("stripes", 2), waist)
         panels = shirt.loft(profile, 20, warp=shape, mats=bands)
+        if top.get("vneck"):
+            # The lip of the neckline, between the points of the collar.
+            for face in panels:
+                c = face.calc_center_median()
+                if abs(c.x) < 0.12 and c.y < 0 and c.z > 1.78:
+                    shirt.face_mat[face] = "Inside"
         if top.get("panels"):
             for face in panels:
                 x, _, z = face.calc_center_median()
@@ -186,13 +195,15 @@ def clothing_parts(recipe, build):
         parts += apron_parts(Surface(shirt, *layers), apron, waist, z0, flare)
     if top.get("crossed"):
         parts += crossed_collar(fabric, waist)
+    if top.get("vneck"):
+        parts += vneck_parts(fabric)
     if top.get("buttons"):
         parts += button_parts(fabric, [(0, 1.62), (0, 1.42), (0, 1.22)])
     if jacket:
         made = jacket_parts(width, depth, jacket, waist - 0.05 if skirt else jacket.get("hem", 0.93))
         parts += made + lapel_parts(Surface(shirt, *made), jacket.get("style") == "suit")
     if top.get("collar") in ("stand", "points"):
-        parts.append(collar_part(top["collar"], neck))
+        parts.append(collar_part(top["collar"], neck * (1.32 if body == "plump" else 1)))
     if recipe.get("neckwear"):
         parts += neckwear_parts(fabric, recipe["neckwear"]["style"])
     if recipe.get("holds") == "console":

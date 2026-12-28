@@ -208,6 +208,26 @@ def face_parts(recipe, build, centre):
                 row.append(point(w * k * math.sin(a), y - d * k * math.cos(a), z))
             rows.append(row)
         part("Hair").surface(rows)
+    elif recipe.get("beard") == "goatee":
+        # A tuft on the chin only.
+        rows = []
+        for f, w, d in (
+            (0.70, 0.10, 0.03),
+            (0.73, 0.22, 0.08),
+            (0.84, 0.30, 0.13),
+            (0.98, 0.27, 0.16),
+            (1.14, 0.17, 0.14),
+            (1.30, 0.07, 0.07),
+            (1.36, 0.01, 0.01),
+        ):
+            z = -f * height
+            y = face_y(0, max(z, -0.80 * height))
+            row = []
+            for a in angles(30):
+                k = 1 + 0.09 * math.cos(6 * a)
+                row.append(point(w * k * math.sin(a), y - d * k * math.cos(a), z))
+            rows.append(row)
+        part("Hair").surface(rows)
     elif recipe.get("beard"):
         beard = part("Hair")
         # Follow the cheeks down to the chin. Keep the eyes clear, even under a brim.

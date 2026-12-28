@@ -4,7 +4,7 @@ import math
 
 from mathutils import Matrix, Vector
 
-from shapes import angles, step
+from shapes import Surface, angles, smooth_normals, step
 
 
 class Cap:
@@ -145,8 +145,17 @@ def straw_hat(part, hat, height):
     for i in range(1, 10):
         b = math.pi / 2 * i / 9
         crown.append((base + (top - base) * math.cos(b), 1.17 * math.sin(b) ** 0.72, 1.13 * math.sin(b) ** 0.72))
-    part("Hat").loft(crown + [(base - 0.05, 1.14, 1.10)], 28)
+    shell = part("Hat")
+    shell.loft(crown + [(base - 0.05, 1.14, 1.10)], 28)
     brim(part, base, 1.56, 1.50, 0.07)
+    if hat.get("seams"):
+        # Two seams over the crown, crossing at the top, sew it together from four pieces.
+        cloth = Surface(shell)
+        for turn in (-1, 1):
+            across = Vector((math.sin(math.pi / 4), turn * math.cos(math.pi / 4), 0))
+            path = [math.radians(-88 + 176 * i / 24) for i in range(25)]
+            points = [cloth.hit((0, 0.02, base), across * math.sin(b) + Vector((0, 0, math.cos(b)))) for b in path]
+            part("Seam").ribbon(smooth_normals(points), 0.05, 0.014)
     ribbon(part, hat, base + 0.05, 0.19, 1.175, 1.135)
 
 
@@ -261,7 +270,7 @@ def nurse_cap(part, hat, height):
 
 
 def sailor_scarf(part, hat, height):
-    """A bandana pulled low over the brow and knotted at the side, with a skull on the front."""
+    """A bandana pulled low over the brow and knotted at the side, with the team's mark on the front."""
     cap = Cap(1.17, 1.14, height + 0.24, lambda v: 0.14 - 0.10 * v, lambda v: 0.80 - 0.36 * step(-0.6, 0.8, v))
     cap.surface(part("Hat"), "Hat", "Hat", rim=1.012)
     knot = cap.point(2.35, 0.34, 1.05)
@@ -272,21 +281,40 @@ def sailor_scarf(part, hat, height):
             path.append((knot + Vector((dx * t * k, 0.42 * t * k, dz * t + 0.10 * math.sin(math.pi * t))), w * k))
         part("Hat").taper(path, 12, flat=0.32, facing=(0.4, -0.9, 0.2), crease=0.3)
     if hat.get("emblem"):
-        # Crossed bones, then the skull over them, with a jaw and two sockets.
-        for s in (-1, 1):
-            bone = [
-                (s * (u * 0.42 + v * 0.075), 0.50 - u * 0.30 + v * 0.10)
-                for u, v in ((-1, -1), (-1.08, 0), (-1, 1), (0, 0.6), (1, 1), (1.08, 0), (1, -1), (0, -0.6))
+        aqua_logo(part, cap)
+
+
+def aqua_logo(part, cap):
+    """Team Aqua's mark: an A made of a spike, a ring and two legs that end like bones.
+
+    Traced from the logo that fills the screen before a battle with them
+    (graphics/battle_transitions/team_aqua in the decomp). There it is 144 pixels wide and
+    152 tall; x is from the middle and y from the top.
+    """
+    size, top = 0.66, -0.24
+
+    def at(x, y):
+        return x / 152 * size / 1.10, top + y / 152 * size / 0.56
+
+    def disc(x, y, rx, ry, n=12):
+        return [at(x + rx * math.cos(b), y + ry * math.sin(b)) for b in angles(n)]
+
+    rows = []
+    for outer, inner in zip(disc(0, 75, 74, 43, 28), disc(0, 75, 36, 17, 28)):
+        rows.append(
+            [
+                cap.on_band(*(o + (i - o) * t for o, i in zip(outer, inner)), puff)
+                for t, puff in ((0, 1.0), (0, 1.05), (0.12, 1.066), (0.5, 1.068), (0.88, 1.066), (1, 1.05), (1, 1.0))
             ]
-            cap.decal(part("Emblem"), bone)
-        skull = [(0.20 * math.cos(b), 0.40 - 0.30 * math.sin(b)) for b in angles(16)]
-        cap.decal(part("Emblem"), skull, lift=0.022)
-        cap.decal(
-            part("Emblem"), [(x, z) for x, z in ((-0.11, 0.6), (-0.11, 0.84), (0.11, 0.84), (0.11, 0.6))], lift=0.018
         )
-        for s in (-1, 1):
-            socket = [(s * 0.085 + 0.05 * math.cos(b), 0.42 - 0.075 * math.sin(b)) for b in angles(10)]
-            cap.decal(part("Hat"), socket, lift=0.04)
+    part("Emblem").surface(rows, cyclic=True)
+    cap.decal(
+        part("Emblem"), [at(x, y) for x, y in ((-3, 0), (3, 0), (13, 21), (24, 44), (0, 48), (-24, 44), (-13, 21))]
+    )
+    for s in (-1, 1):
+        cap.decal(part("Emblem"), [at(s * x, y) for x, y in ((40, 104), (18, 108), (24, 132), (50, 132))])
+        cap.decal(part("Emblem"), disc(s * 51, 135, 15, 14))
+        cap.decal(part("Emblem"), disc(s * 27, 141, 14, 13))
 
 
 def tip_back(parts):

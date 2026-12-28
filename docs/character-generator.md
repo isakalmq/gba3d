@@ -101,16 +101,16 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 | build | child, teen, adult, woman, plump, stout, elder |
 | hair | short, spiky, swept, long, bob, flared (one carved piece: a fringe swept to one side, chin-length sides that kick out, covers the ears), and more carved cuts: bowl, shaggy, tousled, quiff, slicked, straight, full, flipped, waved, pigtails, loops, lowtail, bows, buntails, tonsure (bald on top); ponytail, twintails, bun, afro, receding, bald |
 | hair details | colour, part (left/right), dip, sides, ties, clip |
-| hat | beanie, cap, band, bow, straw, felt, uniform (flat, with a brim all round), visor (a cap; `backwards` lets hair out of the gap), scarf (a sailor's, with a skull), nurse (with a cross), knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind) |
+| hat | beanie, cap, band, bow, straw (`seams` colour), felt, uniform (flat, with a brim all round), visor (a cap; `backwards` lets hair out of the gap), scarf (a sailor's, with Team Aqua's mark), nurse (with a cross), knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind) |
 | eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour |
-| neckwear | tie, cravat, ribbon, with `colour` |
+| neckwear | tie, skinny, tucked (into a sweater), cravat, ribbon, with `colour` |
 | jacket | `colour`, `style` (open, or `suit`: buttoned at the waist), `sleeves` (long/short), `hem` height |
-| top | tshirt, longsleeve, tank, dress, tunic (short dress over shorts), sleeves (none/short/long), hem colours, collar (true, `stand`, `points`, with `collar_colour`), cuffs, `panels` (a jersey's second colour), `zip` colour, `pockets`, `stripe` colour and number of `stripes`, `buttons` colour, `crossed` (a robe's collar), `apron` on a dress (`full` or `half`; uses trim colour) |
+| top | tshirt, longsleeve, tank, dress, tunic (short dress over shorts), sleeves (none/short/long), hem colours, collar (true, `stand`, `points`, with `collar_colour`), cuffs, `panels` (a jersey's second colour), `zip` colour, `pockets`, `stripe` colour and number of `stripes`, `buttons` colour, `crossed` (a robe's collar), `vneck` (the colour of the shirt inside a sweater, with a `rib` colour), `apron` on a dress (`full` or `half`; uses trim colour) |
 | bottom | pants, wide, shorts, bikeshorts, cropped (`side` and `leggings` colours), skirt (`apron`: `half`), longskirt, `socks` colour, `leggings` under a skirt |
 | gloves | `colour`, `fingers` colour (left out: fingerless), `wrist` (a wristband's two colours) |
 | bag | backpack (with a strap across the chest), hippack (on the belt), with `lid`, `buckle` and `strap` colours |
 | arms | `front` (hands folded), `back` (hands behind the back), `hold` (in front of the chest); the same in every clip |
-| extras | holds (`console`), glasses, `lenses` (dark glasses), blush, brows, moustache, beard (true or `long`), coat, belt (true or a colour), pouch, trainers (true, or `sole`, `toe`, `tongue` and `strap` colours), accent and trim colours, rides (see Rig) |
+| extras | holds (`console`), glasses, `lenses` (dark glasses), blush, brows, moustache, beard (true, `long` or `goatee`), coat, belt (true or a colour), pouch, trainers (true, or `sole`, `toe`, `tongue` and `strap` colours), accent and trim colours, rides (see Rig) |
 
 ## How the models work
 

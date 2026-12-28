@@ -97,6 +97,30 @@ def lapel_parts(cloth, suit):
 def neckwear_parts(cloth, style):
     """A tie, a cravat or a ribbon, hung from the front of the collar."""
     top = 1.80
+    if style == "skinny":
+        # Narrow all the way down, over the buttons of the shirt.
+        knot = panel(cloth, "Tie", [(top + 0.03, 0.040), (top + 0.01, 0.044), (top - 0.05, 0.030)], 0.045, 4)
+        outline = [
+            (top - 0.04, 0.024),
+            (top - 0.2, 0.032),
+            (top - 0.50, 0.040),
+            (top - 0.55, 0.036),
+            (top - 0.60, 0.006),
+        ]
+        return [knot, panel(cloth, "Tie", outline, 0.030, 4)]
+    if style == "tucked":
+        # Only the top shows: the rest is inside a sweater.
+        knot = panel(cloth, "Tie", [(top + 0.04, 0.050), (top + 0.02, 0.056), (top - 0.06, 0.038)], 0.05, 4)
+        return [
+            knot,
+            panel(
+                cloth,
+                "Tie",
+                [(top - 0.05, 0.033), (top - 0.15, 0.046), (top - 0.27, 0.040), (top - 0.34, 0.012)],
+                0.032,
+                4,
+            ),
+        ]
     if style == "tie":
         knot = panel(cloth, "Tie", [(top + 0.04, 0.055), (top + 0.02, 0.062), (top - 0.06, 0.042)], 0.05, 4)
         outline = [
@@ -187,6 +211,18 @@ def apron_parts(cloth, style, waist, hem, width):
             )
             parts.append(leaf)
     return parts
+
+
+def vneck_parts(cloth):
+    """A sweater's V neck: the shirt that shows inside it, edged with a ribbed band."""
+    deep, high, wide = 1.44, 1.88, 0.18
+    inside = [(z, wide * (z - deep) / (high - deep)) for z in (high, 1.84, 1.78, 1.70, 1.62, 1.54, 1.48)]
+    parts = [panel(cloth, "Inside", inside, 0.012, 7)]
+    points = [cloth.hit((x, 0.02, z), FRONT) for z, x in inside] + [cloth.hit((0, 0.02, deep), FRONT)]
+    points += [cloth.hit((-x, 0.02, z), FRONT) for z, x in inside[::-1]]
+    edge = Part(TORSO, "Rib", "hem")
+    edge.ribbon(smooth_normals(points), 0.06, 0.028)
+    return parts + [edge]
 
 
 def crossed_collar(cloth, waist):
