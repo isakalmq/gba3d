@@ -1,6 +1,7 @@
 #include "world_plan.hpp"
 
 #include <algorithm>
+#include <array>
 #include <cmath>
 #include <map>
 #include <numbers>
@@ -37,15 +38,20 @@ const char* const Boxes[] = {"floor", "floor_dark", "wall", "water", "door", "cl
 
 float floor_height(int elev) { return elev == 0 || elev == 15 ? 0 : (elev - 3) * 0.5f; }
 
-/// The kit's mesh for a ledge shape; each is modelled dropping south and turned by yaw.
-std::string ledge_piece(LedgeShape shape) {
-    const char* name = "ledge_straight";
+/// The terrain style whose colours the ledge kit is painted in (tools/blender/overworld/ledges.py).
+constexpr const char* LedgeStyle = "rock";
+
+/// The kit's mesh for a ledge shape; each is modelled dropping south and turned by yaw. A step has
+/// ground behind it that really is higher.
+std::string ledge_piece(LedgeShape shape, bool step) {
+    const char* name = step ? "ledge_step" : "ledge_straight";
     switch (shape) {
-        case LedgeShape::EndLeft: name = "ledge_end_left"; break;
-        case LedgeShape::EndRight: name = "ledge_end_right"; break;
-        case LedgeShape::Single: name = "ledge_single"; break;
-        case LedgeShape::OuterCorner: name = "ledge_corner_outer"; break;
-        case LedgeShape::InnerCorner: name = "ledge_corner_inner"; break;
+        case LedgeShape::OuterCorner: name = step ? "ledge_step_outer" : "ledge_corner_outer"; break;
+        case LedgeShape::InnerCorner: name = step ? "ledge_step_inner" : "ledge_corner_inner"; break;
+        // a step ends at the cliff or the higher ground beside it, as straight as it runs
+        case LedgeShape::EndLeft: name = step ? name : "ledge_end_left"; break;
+        case LedgeShape::EndRight: name = step ? name : "ledge_end_right"; break;
+        case LedgeShape::Single: name = step ? name : "ledge_single"; break;
         default: break;
     }
     return std::string("overworld/ledges#") + name;
@@ -179,6 +185,17 @@ Xform Xform::place(float x, float y, float z, float yaw, float scale) {
     return t;
 }
 
+Xform Xform::between(const float (&a)[3], const float (&b)[3]) {
+    const float along[3] = {b[0] - a[0], b[1] - a[1], b[2] - a[2]};
+    const float flat = std::hypot(along[0], along[2]), length = std::hypot(flat, along[1]);
+    // z stays level, square to the way it goes, and y is square to both
+    const float side[3] = {-along[2] / flat, 0, along[0] / flat};
+    const float up[3] = {-along[0] * along[1] / (flat * length), flat / length, -along[2] * along[1] / (flat * length)};
+    Xform t = translate(a[0], a[1], a[2]);
+    for (int i = 0; i < 3; i++) t.basis[i][0] = along[i], t.basis[i][1] = up[i], t.basis[i][2] = side[i];
+    return t;
+}
+
 FloatParts float_parts(const WorldPlan::Float& f, size_t log, FloatPose pose) {
     const FloatingBody& b = f.body;
     const float r = b.buoyancy.girth, across = b.buoyancy.logs[log];
@@ -303,9 +320,9 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         plan.batches.push_back({name, {}});
     }
     auto at = [&](const char* name) -> std::vector<Xform>& { return plan.batches[index[name]].xf; };
-    auto prop = [&](const std::string& name, const Xform& xf) {
-        auto [it, added] = index.try_emplace(name, plan.batches.size());
-        if (added) plan.batches.push_back({name, {}});
+    auto prop = [&](const std::string& name, const Xform& xf, const TerrainStyle* rock = nullptr) {
+        auto [it, added] = index.try_emplace(rock ? name + " of " + rock->name : name, plan.batches.size());
+        if (added) plan.batches.push_back({.name = name, .xf = {}, .rock = rock});
         plan.batches[it->second].xf.push_back(xf);
     };
     auto translate = [](float x, float y, float z) { return Xform::translate(x, y, z); };
@@ -318,10 +335,10 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
     int x0 = -drawn.offset - Margin, y0 = -drawn.offset - Margin;
     int x1 = mw + drawn.offset + 1 + Margin, y1 = mh + drawn.offset + Margin;
     auto found = features::find(drawn, Margin);
-    // ledge tiles: a ridge piece instead of a wall box (dressed below)
-    std::set<std::pair<int, int>> ledges;
+    // ledge tiles, and the way to each one's foot: a ridge piece instead of a wall box (dressed below)
+    std::map<std::pair<int, int>, std::pair<int, int>> ledges;
     for (const auto& f : found)
-        if (f.kind == FeatureKind::Ledge) ledges.insert({f.x, f.y});
+        if (f.kind == FeatureKind::Ledge) ledges[{f.x, f.y}] = ledges::to_foot(f.ledge, f.facing);
     // objects (objects.hpp: trees, signs, buildings, ...), and which one stands on each tile
     const ObjectMap& objects = game.objects;
     const Tiles& tiles = game.tiles;
@@ -463,7 +480,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         if (object && object->ground == ObjectType::Ground::Cliff) f.opening = object->opening;
         else if (object) f.object = object->ground;
         f.raised = object && object->stand_height != 0;
-        f.ledge = ledges.contains({x, y});
+        if (const auto ledge = ledges.find({x, y}); ledge != ledges.end())
+            f.ledge = true, std::tie(f.drops_x, f.drops_y) = ledge->second;
         if (auto deck = decks.find({x, y}); deck != decks.end()) f.under_bridge = deck->second.water;
         if (auto coast = heights.coastal_at(heights_map, x, y)) {
             f.coast = coast->base * HalfStep;
@@ -527,12 +545,13 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
                     at(inside && defined ? "floor" : "floor_dark").push_back(translate(cx, h - 0.1f, cz));
             }
             // water, and what is dressed below, or shaped by the terrain
-            if (!defined || t.is_water() || f.object || f.ledge ||
-                (terrain && t.surface != TerrainTile::Surface::Floor))
-                continue;
+            if (!defined || t.is_water() || f.object || f.ledge) continue;
+            const bool shaped = terrain && t.surface != TerrainTile::Surface::Floor;
+            if (shaped && f.blocked) continue;
             if (tiles.of_behavior(grid.behavior_at(x + grid.offset, y + grid.offset)) == TileClass::Door &&
                 !objects.plain_ground(grid, x + grid.offset, y + grid.offset))
                 at("door").push_back(translate(cx, h + 0.5f, cz + 0.4f));
+            else if (shaped) continue;
             else if (!terrain && f.blocked) at("wall").push_back(translate(cx, h + 0.6f, cz));
             else if (features::is_plain_grass(grid, x, y) && wh(x, y, 7) < 0.12f)
                 grass_tuft(x, y, cx, h, cz); // a little greenery
@@ -730,6 +749,7 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
 
     plan.shaded = terrain && !heights.ground_classes.empty();
     if (plan.shaded) plan.shade = GroundShade(x0, y0, tin.width, tin.height);
+    std::map<const ObjectInstance*, std::array<float, 3>> fastened; // where cables are, on what they hang from
     std::vector<const ObjectInstance*> standing;
     for (const auto& o : placed) standing.push_back(&o);
     for (const auto& [tile, o] : below_decks) standing.push_back(&o);
@@ -787,6 +807,8 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         if (m.height_jitter) xf = xf.scaled(1, 1.f + (wh(hx, hy, 5) - 0.5f) * m.height_jitter, 1);
         // a mirrored object (May's house is Brendan's) is its model mirrored; Godot flips culling for that
         if (o.mirrored) xf = xf.scaled_local(-1, 1, 1);
+        if (m.cable)
+            fastened[object] = {px + (o.mirrored ? -m.cable->x : m.cable->x), fh + m.cable->up, pz + m.cable->z};
         if (!m.props.empty()) {
             size_t pick = std::min(m.props.size() - 1, static_cast<size_t>(wh(hx, hy, 2) * m.props.size()));
             if (m.connected) {
@@ -844,15 +866,40 @@ WorldPlan plan_world(const MapGrid& drawn, const Game& game, const std::string& 
         }
     }
 
+    for (const auto& span : objects.cables(drawn, placed)) {
+        const ObjectInstance& from = placed[span.from];
+        const auto a = fastened.find(&from);
+        if (a == fastened.end()) continue;
+        const auto& hung = *objects.type(from.type)->model->cable;
+        auto [x, y, z] = a->second;
+        if (span.to) {
+            const auto b = fastened.find(&placed[*span.to]);
+            if (b == fastened.end()) continue;
+            x = b->second[0], y = b->second[1], z = b->second[2];
+        } else { // off the map: as high over the ground there as where it comes from
+            x += span.east, z += span.south;
+            y = ground_of(static_cast<int>(std::floor(x)), static_cast<int>(std::floor(z))) + hung.up;
+        }
+        const auto [ax, ay, az] = a->second;
+        prop(hung.mesh, Xform::between({ax, ay, az}, {x, y, z}));
+    }
+
     for (const auto& f : found) {
         int x = f.x, y = f.y;
         float h = ground_of(x, y);
         float cx = x + 0.5f, cz = y + 0.5f;
         switch (f.kind) {
-            case FeatureKind::Ledge:
+            case FeatureKind::Ledge: {
                 // the kit's pieces stand on the tile's centre and drop south; turn them to the ledge's drop
-                prop(ledge_piece(f.ledge), Xform::place(cx, h, cz, yaw_of(f.facing), 1.f));
+                const float foot = terrain ? ground.tiles[window(x, y)].drawn_level() : h;
+                const bool step = foot < h;
+                const auto& style =
+                    heights.styles[static_cast<size_t>(heights.style_at(heights_map, x, y).value_or(0))];
+                prop(ledge_piece(f.ledge, step),
+                     Xform::place(cx, foot, cz, yaw_of(f.facing), 1.f).scaled(1, step ? (h - foot) / HalfStep : 1.f, 1),
+                     terrain && style.name != LedgeStyle ? &style : nullptr);
                 break;
+            }
             // one to a tile, as the games draw it, but no two neighbours quite alike
             case FeatureKind::TallGrass:
             case FeatureKind::AshGrass:

@@ -41,6 +41,10 @@ struct Port {
 /// south) and south (dropping east).
 std::vector<Port> ports(LedgeShape shape, Dir f);
 
+/// The way from a piece's tile to the low ground at its foot: a tile the way a run drops, one
+/// each way diagonally from a corner.
+std::pair<int, int> to_foot(LedgeShape shape, Dir f);
+
 /// Every ledge tile in the map buffer, in map coordinates, with its shape and facing.
 std::vector<MapFeature> find(const MapGrid& g);
 

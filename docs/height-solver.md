@@ -576,7 +576,8 @@ The ribs turn with the slope around corners. Volcanic ridges
 take their shadows from the mesh's own grooves. Ash hills soften the same facets.
 Waterfalls keep their animated streaks.
 
-Still to do: ledge pieces still assume level ground on both sides, and Route 114's
+Still to do: Route 118's lawn is solved level with the beach below its ledge, with only a rim of it half
+a step up, and Route 114's
 ash hills and other tilesets without roles come out flat.
 
 ## Sources
@@ -649,8 +650,6 @@ it). Each map page then has:
 
 1. Fill in the cliff roles of `gTileset_General` and the secondary tilesets, a route at
    a time, until the bends left are real contradictions.
-2. Ledge pieces that follow the ground when it isn't level on both sides (cliffs, faces
-   and corners are already shaped by the terrain mesh).
-3. Close the loops of maps whose heights don't add up, by fixing roles where a seam
+2. Close the loops of maps whose heights don't add up, by fixing roles where a seam
    bends, or by solving the overworld as one program with a faster solver (min-cost
    flow).

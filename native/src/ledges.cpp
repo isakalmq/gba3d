@@ -50,6 +50,15 @@ std::vector<Port> ports(LedgeShape shape, Dir f) {
     }
 }
 
+std::pair<int, int> to_foot(LedgeShape shape, Dir f) {
+    auto [x, y] = dir_vec(f);
+    if (shape == LedgeShape::OuterCorner || shape == LedgeShape::InnerCorner) {
+        const auto [dx, dy] = dir_vec(ccw(f));
+        x += dx, y += dy;
+    }
+    return {x, y};
+}
+
 std::vector<MapFeature> find(const MapGrid& g) {
     const Tiles& tiles = Game::of(*g.data).tiles;
     const std::string primary = g.data->tileset_name(g.primary_tileset);

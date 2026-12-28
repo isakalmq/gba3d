@@ -301,6 +301,38 @@ TEST_SUITE("data") {
         CHECK(classify_terrain(m).shore[1].surface == ShoreSurface::Default);
     }
 
+    TEST_CASE("a ledge with higher ground behind it is a step, standing on the ground it drops to") {
+        auto m = map_of({"...", "..."}, {"110", "111"});
+        for (int y : {0, 1}) facts(m, 1, y).ledge = true, facts(m, 1, y).drops_x = 1;
+        for (int& g : facts(m, 2, 0).ground) g = Sand;
+        auto p = classify_terrain(m);
+        const auto &step = p.tiles[1], &mound = p.tiles[4];
+        CHECK(step.step);
+        CHECK(step.height == 1);   // the ground around still ends at it as high as before
+        CHECK(step.drawn_level() == 0);
+        CHECK_FALSE(mound.step);
+        CHECK(mound.drawn_level() == 1);
+        // below its rock is the ground it drops to, behind that its own
+        auto ground = [&](int qx, int qy) { return p.ground[static_cast<size_t>(qy) * 2 * m.width + qx]; };
+        CHECK(ground(2, 0) == Grass);
+        CHECK(ground(3, 0) == Sand);
+        CHECK(ground(3, 2) == Grass);
+        // nothing is known past the map's edge
+        facts(m, 1, 0).drops_x = 0, facts(m, 1, 0).drops_y = -1;
+        CHECK_FALSE(classify_terrain(m).tiles[1].step);
+    }
+
+    TEST_CASE("the front of a cliff is rock also where the game leaves it open") {
+        // over Fiery Path's entrance, Route 112 (11, 35): 0x256, not blocked, between two face tiles
+        auto m = map_of({"...", "#.#", "..."}, {"111", "000", "000"});
+        for (int x : {0, 1, 2}) facts(m, x, 1).role = SurfaceRole::Face;
+        CHECK(classify_terrain(m).tiles[4].surface == Surface::Slope);
+        facts(m, 1, 0).height = 0;   // level with it: a floor
+        CHECK(classify_terrain(m).tiles[4].surface == Surface::Floor);
+        facts(m, 1, 0).height = 1, facts(m, 2, 1).role = SurfaceRole::Ground;
+        CHECK(classify_terrain(m).tiles[4].surface == Surface::Floor);
+    }
+
     TEST_CASE("the ground beside a dry foot carries on up to the wall") {
         // sand to the south of the middle wall, sea to the west one
         auto m = map_of({"www", "~.."}, {"000", "000"});

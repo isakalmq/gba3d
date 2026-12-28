@@ -46,7 +46,7 @@ rustboro_building.py  Rustboro's seven brick buildings and Devon's headquarters 
 rustboro_fountain.py  Rustboro's fountain: a stone pool, a bowl, and water the game animates
                                                              -> godot/assets/overworld/rustboro_*.glb, devon.glb
 cave_entrance.py  loose stones at cave entrances       -> godot/assets/overworld/cave_entrance.glb
-ledges.py     the ledge kit: one mesh per LedgeShape          -> godot/assets/overworld/ledges.glb
+ledges.py     the ledge kit: one mesh per LedgeShape, and steps -> godot/assets/overworld/ledges.glb
 stairs.py     a tile of the stone stairs cut into cliffs (0x0AF, 0x0CF) -> godot/assets/overworld/stairs.glb
 bridge.py     a wooden bridge or dock over water: a tile of planks for each set of open edges, with and without posts, and ripples
                                                              -> godot/assets/overworld/bridge.glb
@@ -122,6 +122,7 @@ weather_institute.py  Route 119's Weather Institute: a hall between two round to
 trainer_hill.py  Route 111's Trainer Hill: the hall behind the rocks and the gate in the cliff
                                                              -> godot/assets/overworld/trainer_hill.glb, trainer_hill_gate.glb
 mirage_tower.py  Mirage Tower in the desert                  -> godot/assets/overworld/mirage_tower.glb
+cable_car.py  the cable car's station (Route 112, Mt. Chimney), its pylons and the cable -> godot/assets/overworld/cable_car_station.glb, cable_car.glb
 rock_stairs.py  a tile of the worn steps in brown rock (0x0E8) -> godot/assets/overworld/rock_stairs.glb
 secret_base.py  the big pointed tree and the long shrub that Secret Power opens into a secret base
               (all, or --variant NAME)                       -> godot/assets/overworld/secret_tree.glb, secret_shrub.glb
@@ -273,7 +274,7 @@ buildings. Room files can stage an outdoor preview.
 | `rustboro_*`, `devon` | each its own block in Rustboro, 5x5 to 10x9; the top row is roof | the middle of the width, 1.5 tiles north of the block's south edge |
 | `rustboro_fountain` | its 3x3 block in Rustboro | the block's middle |
 | `cave_entrance` | loose stones in rock and ash finishes. The terrain mesh forms the entire passage. Single-cell patterns select the cave artwork because shops also use non-animated doors | the warp tile’s centre at floor level |
-| `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops | the tile's centre |
+| `ledges` | one piece per ledge tile (`native/src/ledges.cpp`), the one for its `LedgeShape`, turned to the way it drops; a `ledge_step` where the solved ground behind it is higher | the tile's centre |
 | `stairs` | one per stairs tile, found as `stairs` objects (0x0AF and 0x0CF in `native/data/objects_bpee.json`); people stand half a tile up them (`stand_height`) | the tile's centre, at the foot of the cliff |
 | `bridge` | one `planks_<edges>` per bridge tile (Route 104's dock and pond bridge), turned across the bridge's run and picked by the edges where it stops, and `ripples_<edges>` at the water's surface under it; the tiles are drawn as water below (`ground: "bridge"`) and people stand on the planks (`stand_height` 0.2, `DECK` in the script) | the tile's centre, at the tile's ground |
 | `treehouse` | a kit for Fortree's six houses: `house` on the door's tile, `back`, `middle` and `front` per row of the platform, `ramp` for the ladder | `house` the door tile's centre; the platform the middle of its row; the ladder its upper tile's centre; all at the deck's height, two tiles up |
@@ -335,6 +336,8 @@ buildings. Room files can stage an outdoor preview.
 | `trainer_hill` | its 5x5 block (0x39d-0x3fc) in a hollow behind the rocks; the tip of the roof on the tile north of it (0x39f) is left to the cliff | the middle of the bottom row |
 | `trainer_hill_gate` | the door (0x397) in the cliff below, which the terrain cuts a way into (`"ground": "recess"`); the tiles round it (0x3ad-0x3cf) stay rock | the door tile's centre |
 | `mirage_tower` | its 3x6 block (0x3d8-0x3f2), the door (0x3e4) in the middle of the bottom row. The game changes the metatiles when the tower comes and goes, and the model with them | the door tile's centre |
+| `cable_car_station` | its 6x5 block (0x220-0x245), on Route 112 and, mirrored, on Mt. Chimney | the middle of its six columns, 1.5 tiles north of its south edge |
+| `cable_car` | `pylon`: three tiles, the head (0x254 or 0x255) over the shaft and the foot. `cable`: lies along x from 0 to 1, drawn out between the fastenings (`cables` in `objects_bpee.json`) | the pylon's foot; the cable's start |
 | `rock_stairs` | one per 0x0E8, on Routes 111, 115 and 119, in Granite Cave and the Safari Zone, set back into its cliff like `stairs` | the tile's centre, at the foot of the cliff it climbs |
 | `secret_tree` | the 2x2 block of the General tileset's 0x01e, 0x01f over 0x026, 0x027 (0x036, 0x037 with a base in it), on seven routes | the middle of the width, over the trunk |
 | `secret_shrub` | `three` or `four` tiles in a row (0x270-0x272; 0x278 with a base in it), on Routes 119 and 120 | the centre of its first tile |
@@ -388,7 +391,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | gym | 10,922 | 12 | none |
 | gym_sign | 1,088 | 5 | none |
 | cave_entrance | 324 per finish | 1 per finish | a 4x64 px gradient per finish from shaded to sunlit stone |
-| ledges | about 9,200 for the six pieces (260 KiB) | 3 | the 512x256 px rock texture and a 4x64 px shadow gradient |
+| ledges | about 12,400 for the nine pieces (350 KiB) | 3 | the 512x256 px rock texture and a 4x64 px shadow gradient |
 | stairs | 68, 5 KiB | 1 | a palette of plain colours |
 | lamppost | 2,612, 58 KiB | 2 | none |
 | bridge | 7,680 across 32 plank tiles (16 without posts) and 12 ripple tiles (planks 40, planks_ns 312, planks_low_ns 240, ripples_ns 152), 314 KiB | 4 | none |
@@ -453,6 +456,8 @@ another, so only the chimney carries the UVs its cement texture needs.
 | weather_institute | 13,860 | 4 | a palette of plain colours |
 | trainer_hill, trainer_hill_gate | 1,416, 318 | 3, 2 | a palette of plain colours |
 | mirage_tower | 9,792 | 2 | a palette of plain colours |
+| cable_car_station | 1,786 | 4 | a palette of plain colours |
+| cable_car | 1,052 for the pylon and the cable | 1 each | a palette of plain colours |
 | rock_stairs | 412 | 1 | a palette of plain colours |
 | secret_tree | 2,112 | 1 | a palette of plain colours |
 | secret_shrub | 6,620 across two meshes | 1 | a palette of plain colours |
@@ -703,6 +708,13 @@ blender -b --factory-startup -P tools/blender/overworld/ledges_preview.py -- /tm
 
 `ledges_preview.py` lays the pieces out as WorldView3D does: Route 101's two ledges, the upper
 one's corners up close, or every piece side by side.
+
+Where the solved heights put the ground behind a ledge higher than the ground it drops to (all of
+Route 112's), WorldView3D takes `ledge_step`, `ledge_step_outer` or `ledge_step_inner` instead: the
+same rock, with level grass from its lip to the tile's edges, where the high ground takes over, and
+closed where the run ends. A step of a whole tile is the same piece twice as tall. The rock's shades are
+the kit's own mauve on the `rock` terrain style; on others `paint_rock.gdshader` gives it the style's
+colours (Lavaridge's dark red, Fallarbor's olive).
 
 Each piece is the same cross-section (`PROFILE` in `ledges.py`) swept along the tile's
 ridge line, so the pieces join into a ledge of any length and shape. They are modelled

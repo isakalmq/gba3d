@@ -1,7 +1,9 @@
 #include "objects.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <map>
+#include <set>
 #include <sstream>
 #include <stdexcept>
 #include <unordered_set>
@@ -43,6 +45,10 @@ ObjectModel parse_model(const std::string& type, const Json& m) {
     if (!out.across.empty() && !out.connected)
         throw std::runtime_error("object type " + type + ": only a connected kit lays a mesh across its run");
     out.turned = m.value("turned", true);
+    if (auto c = m.find("cable"); c != m.end()) {
+        const auto& at = c->at("at");
+        out.cable = {at.at(0).get<float>(), at.at(1).get<float>(), at.at(2).get<float>(), c->at("mesh")};
+    }
     out.carries = m.value("carries", "");
     if (!out.carries.empty() && out.across.empty())
         throw std::runtime_error("object type " + type + ": only a tile of an across mesh carries a prop");
@@ -214,6 +220,9 @@ ObjectMap ObjectMap::parse(std::string_view types_json, std::string_view game_js
                                              ": an empty metatile can't be an object tile");
                 out.empty_[ts][mt] = "";
             }
+    if (auto cables = game.find("cables"); cables != game.end())
+        for (const auto& [ts, ids] : cables->items())
+            for (const auto& id : ids) out.cables_[ts][std::stoi(id.get<std::string>(), nullptr, 16)] = "";
     if (auto limits = game.find("connection_limits"); limits != game.end())
         for (const auto& [ts, ids] : limits->items())
             for (const auto& [id, value] : ids.items()) {
@@ -353,6 +362,64 @@ std::vector<ObjectInstance> ObjectMap::find(const MapGrid& g, const std::string&
         join(pos.first + 1, pos.second, 'E', 'W', ObjectInstance::East, ObjectInstance::West);
         join(pos.first, pos.second + 1, 'S', 'N', ObjectInstance::South, ObjectInstance::North);
     }
+    return out;
+}
+
+std::vector<CableSpan> ObjectMap::cables(const MapGrid& g, const std::vector<ObjectInstance>& objects) const {
+    using Tile = std::pair<int, int>;
+    std::vector<CableSpan> out;
+    if (!g.data || cables_.empty()) return out;
+    std::map<Tile, size_t> held;   // the tiles of what cables are fastened to
+    for (size_t i = 0; i < objects.size(); i++) {
+        const auto& o = objects[i];
+        const ObjectType* t = type(o.type);
+        if (!t || !t->model || !t->model->cable || o.fragment) continue;
+        for (int y = 0; y < o.height; y++)
+            for (int x = 0; x < o.width; x++) held.emplace(Tile{o.x + x, o.y + y}, i);
+    }
+    auto drawn = [&](Tile t) {
+        const int bx = t.first + g.offset, by = t.second + g.offset;
+        return g.defined(bx, by) && !held.contains(t) && lookup(cables_, g, g.metatile(bx, by));
+    };
+    auto around = [](Tile t) {
+        std::vector<Tile> tiles;
+        for (int dy = -1; dy <= 1; dy++)
+            for (int dx = -1; dx <= 1; dx++)
+                if (dx || dy) tiles.push_back({t.first + dx, t.second + dy});
+        return tiles;
+    };
+    // follow each run of cable tiles once, from an object it touches
+    std::set<Tile> seen;
+    for (const auto& [start, from] : held)
+        for (Tile first : around(start)) {
+            if (!drawn(first) || !seen.insert(first).second) continue;
+            std::vector<Tile> run{first};
+            std::set<size_t> reached;
+            for (size_t k = 0; k < run.size(); k++)
+                for (Tile next : around(run[k])) {
+                    if (auto h = held.find(next); h != held.end() && h->second != from) reached.insert(h->second);
+                    else if (drawn(next) && seen.insert(next).second) run.push_back(next);
+                }
+            for (size_t to : reached) out.push_back({from, to});
+            if (!reached.empty()) continue;
+            // its far end: the last column (or row) of tiles it is drawn on, out to their edge
+            auto far = [&](auto along, int at) {
+                int most = 0;
+                for (Tile t : run)
+                    if (int d = along(t) - at; std::abs(d) > std::abs(most)) most = d;
+                return most;
+            };
+            const int east = far([](Tile t) { return t.first; }, start.first);
+            const int south = far([](Tile t) { return t.second; }, start.second);
+            const bool wide = std::abs(east) >= std::abs(south);
+            float side = 0, count = 0;
+            for (Tile t : run)
+                if (wide ? t.first - start.first == east : t.second - start.second == south)
+                    side += static_cast<float>(wide ? t.second - start.second : t.first - start.first), count++;
+            const float reach = static_cast<float>(wide ? east : south), grown = 1 + 0.5f / std::abs(reach);
+            out.push_back(
+                {from, std::nullopt, (wide ? reach : side / count) * grown, (wide ? side / count : reach) * grown});
+        }
     return out;
 }
 

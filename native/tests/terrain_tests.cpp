@@ -88,6 +88,20 @@ std::vector<float> heights_at(const TerrainMesh& m, float x, float z) {
 }  // namespace
 
 TEST_SUITE("data") {
+    TEST_CASE("a step's own ground lies at its foot, and the ground behind it stays level to the edge") {
+        auto in = input({"#..", "#..", "#.."}, {"110", "110", "110"});
+        for (int i : {1, 4, 7}) {
+            auto& t = in.tiles[i];
+            t.step = t.pinned = true;
+            t.foot = 0;
+        }
+        auto mesh = build_terrain(in);
+        for (float h : heights_at(mesh, 2, 1.5f)) CHECK(h == doctest::Approx(0).epsilon(0.03));
+        // the slope beside it (the ground under trees) keeps its height, as beside any level ground
+        const auto edge = heights_at(mesh, 1, 1);
+        CHECK(*std::max_element(edge.begin(), edge.end()) == doctest::Approx(1));
+    }
+
     TEST_CASE("exposed rims borrow the connected face palette and keep their floor") {
         auto in = input({"....", "#...", "...."}, {"0000", "0111", "1111"});
         auto palette = styles();

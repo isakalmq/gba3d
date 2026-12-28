@@ -220,6 +220,16 @@ TEST_SUITE("data") {
         }
     }
 
+    TEST_CASE("a ledge's foot is where it drops to, diagonally from a corner") {
+        using To = std::pair<int, int>;
+        CHECK(ledges::to_foot(LedgeShape::Straight, Dir::South) == To{0, 1});
+        CHECK(ledges::to_foot(LedgeShape::EndLeft, Dir::West) == To{-1, 0});
+        // the south-east corner of the high ground, and the north-west one of the low ground
+        CHECK(ledges::to_foot(LedgeShape::OuterCorner, Dir::South) == To{1, 1});
+        CHECK(ledges::to_foot(LedgeShape::InnerCorner, Dir::South) == To{1, 1});
+        CHECK(ledges::to_foot(LedgeShape::OuterCorner, Dir::West) == To{-1, 1});
+    }
+
     TEST_CASE("the tile table gives behaviors their classes by the game's names") {
         const Data& d = bpee();
         const Tiles& t = Game::of(d).tiles;

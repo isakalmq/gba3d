@@ -32,6 +32,10 @@ holds each type's label and model:
   other ground a puddle, as Route 120's marsh, there are none.
 - **`flat`** is for what lies on the ground (a puddle, a bed of soil) or is open underneath (an
   arch): the ground round it isn't shaded as at the foot of something that stands there.
+- **`cable`** is where a cable is fastened to the model (a pylon's head, the wall of a cable car's
+  station): `at`, from the model's origin (`[x, up, z]`), and the `mesh` of the cable, which lies along x
+  from 0 to 1. The view draws it out from one fastening to the next, wherever the ground puts them. Which
+  objects it joins is in the game's drawing: see `cables` below.
 - **`sways_from`** is for a plant that the game sways in the wind (`sways` below): the height
   in tiles up to which it stands still. Above it, the lean grows to the model's top.
 - **`ground: "free"`** lets the terrain shape the ground under it like rock (trees on a
@@ -118,6 +122,9 @@ still needs naming. A lone part of a known object (a fragment) is green too.
   route's edge, the border block around a map, water by a cliff. A blocked tile with an
   empty metatile is no object, so the 3D view draws just its ground and no crate. `seed`
   leaves them out. Add a metatile here when a crate stands on tiles that show nothing.
+- **`cables`**: tileset → metatile ids drawn with a cable across them. A run of them (corners count as
+  touching) from one object whose model has a `cable` to another joins the two; one that leads to no
+  other object, off the map's edge, goes as far as it is drawn (`ObjectMap::cables`).
 - **`connection_limits`** optionally restricts which edges of a single-tile object can join
   its neighbours. Use tileset → metatile id → allowed directions. General `0x140` uses
   `"NS"` to keep the parallel fences on Route 123 separate. By default all sides can join.
