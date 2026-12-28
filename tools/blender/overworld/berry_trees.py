@@ -30,7 +30,7 @@ COLOURS = {
     "peach": ("#a85e48", "#dc8c68", "#f7b888", "#ffd2aa"),
     "cream": ("#b87052", "#f0b284", "#ffd6ac", "#ffeed6"),
     "red": ("#66001c", "#b40c30", "#d83244", "#ee6a5e"),
-    "scarlet": ("#66001c", "#b00c2c", "#cc1c30", "#dc3a34", "#f08058"),
+    "aspear": ("#5c0018", "#a80830", "#cc1438", "#dc3450", "#ffc49c"),
     "flame": ("#6a0820", "#b81c38", "#de4450", "#ec6a60", "#ffc498"),
     "crimson": ("#4c0016", "#7a0c24", "#981a34", "#ae2c40"),
     "plum": ("#2c0a18", "#481626", "#622436", "#7a3444"),
@@ -149,17 +149,21 @@ def rawst(p, stage):
 
 
 def aspear(p, stage):
-    pot(p, "plum", 0.27, 0.13)
-    p.whorl(8, 0.22, 0.34, 0.30, "scarlet", r=0.06, lift=4, droop=-34, shape="round")
-    petal = {"thick": 0.24, "cup": 0.25, "shade": (0.35, 1)}
-    p.whorl(5, 0.24, 0.86, 0.50, "scarlet", r=0.08, lift=28, droop=-92, turn=36, **petal)
-    p.whorl(5, 0.28, 1.14, 0.50, "scarlet", r=0.05, lift=42, droop=-94, **petal)
-    p.ball((0, 0, 0.72), (0.22, 0.22, 0.44), "scarlet", shade=(0, 0.3))
-    spots = [(-0.25, 0.50), (0.25, 0.50)]
+    foot(p, "plum", 0.35, 0.10)
+    p.stem([(0, 0, 0.02), (0, 0, 0.45)], [0.13, 0.085], "brown")
+    p.ball((0, 0, 0.80), (0.20, 0.20, 0.42), "crimson", shade=(0, 0.4))
+    # leaves hang over each other in rows, each pale at its tip
+    leaf = {"shape": "round", "thick": 0.34, "droop": 78, "shade": (0.1, 1)}
+    rows = ((0.51, 0.12, 8, 0.32, 4), (0.66, 0.14, 8, 0.36, 10), (0.82, 0.13, 7, 0.36, 16), (0.97, 0.10, 6, 0.34, 24))
+    for k, (z, r, count, length, lift) in enumerate(rows):
+        p.whorl(count, z, length, 0.27, "aspear", r=r, turn=(k % 2) * 180 / count, lift=lift, **leaf)
+    p.whorl(5, 1.10, 0.28, 0.23, "aspear", r=0.05, lift=40, **leaf)
+    p.whorl(3, 1.16, 0.20, 0.19, "aspear", r=0.01, turn=30, lift=52, **leaf)
+    spots = [(-0.27, 0.54), (0.27, 0.54)]
     if stage == "flowering":
         p.flowers(spots, 0.27, "white", "gold", heart_size=0.42)
     if stage == "berries":
-        p.berries(spots, (0.105, 0.105, 0.095), "gold")
+        p.berries(spots, (0.115, 0.115, 0.105), "gold")
 
 
 def leppa(p, stage):
