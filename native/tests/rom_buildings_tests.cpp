@@ -611,6 +611,17 @@ TEST_SUITE("rom") {
         CHECK(down[0].south > 5);
     }
 
+    TEST_CASE("objects: Route 121's Safari Zone entrance, no crates left") {
+        const auto objects = objects_on("ROUTE121", true);
+        CHECK(doors(objects, "safari_entrance", 2) == std::set<Pos>{{37, 5}}); // ROUTE121_SAFARI_ZONE_ENTRANCE
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            CHECK_FALSE(o.type.starts_with("unknown"));
+        }
+    }
+
     TEST_CASE("objects: Route 119's Weather Institute and rails, the secret bases' trees and shrubs, no crates left") {
         using Doors = std::set<Pos>;
         auto objects = objects_on("ROUTE119", true);
@@ -847,7 +858,9 @@ TEST_SUITE("rom") {
              13,
              {{"nw_low", "n_low", "n_low", "n_low", "n_low", "ne_low"},
               {"sw_low", "s_low", "s_low", "s_low", "s_low", "se_low"}}}, // 0x103 over 0x2d5
-            {"ROUTE121", 14, 2, {{"nw", "n", "n", "ne"}, {"sw", "s", "s", "se"}}}, // 0x273 over 0x27b
+            // Lilycove's corners (0x273 over 0x27b) fill their tiles
+            {"ROUTE121", 14, 2, {{"nw_wide", "n", "n", "ne_wide"}, {"sw_wide", "s", "s", "se_wide"}}},
+            {"ROUTE123", 11, 3, {{"nw_wide", "ne_wide"}, {"sw_wide", "se_wide"}}},
             {"ROUTE102", 23, 2, {{"nw", "n", "n", "ne"}, {"sw", "s", "s", "se"}}}, // 0x28c over 0x113
             {"ROUTE115",
              30,

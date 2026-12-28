@@ -25,7 +25,7 @@ sign.py       the metal signboard (metatile 0x003)           -> godot/assets/ove
 wood_sign.py  the wooden board of the trainer tips (0x01b)   -> godot/assets/overworld/wood_sign.glb
 tall_grass.py  tall grass, long grass and grass under ash, a tile's worth each
                                                              -> godot/assets/overworld/tall_grass.glb
-ground_patches.py  puddles and beds of soft soil, nine tiles each (a bed also with lower rows)
+ground_patches.py  puddles and beds of soft soil, nine tiles each (a bed also with lower rows and full corners)
                                                              -> godot/assets/overworld/puddle.glb, soil_bed.glb
 sea_rock.py   the grey rock in the sea, a 2x2 block (0x150 0x151 / 0x158 0x159 and its variants)
                                                              -> godot/assets/overworld/sea_rock.glb
@@ -122,6 +122,10 @@ weather_institute.py  Route 119's Weather Institute: a hall between two round to
 trainer_hill.py  Route 111's Trainer Hill: the hall behind the rocks and the gate in the cliff
                                                              -> godot/assets/overworld/trainer_hill.glb, trainer_hill_gate.glb
 mirage_tower.py  Mirage Tower in the desert                  -> godot/assets/overworld/mirage_tower.glb
+safari_entrance.py  the Safari Zone's entrance on Route 121 -> godot/assets/overworld/safari_entrance.glb
+field_things.py  the rock to smash and the item ball, which the game draws as sprites
+                                                             -> godot/assets/overworld/breakable_rock.glb, item_ball.glb
+cut_tree.py  the small tree of round balls that Cut fells, a sprite too -> godot/assets/overworld/cut_tree.glb
 cable_car.py  the cable car's station (Route 112, Mt. Chimney), its pylons and the cable -> godot/assets/overworld/cable_car_station.glb, cable_car.glb
 rock_stairs.py  a tile of the worn steps in brown rock (0x0E8) -> godot/assets/overworld/rock_stairs.glb
 secret_base.py  the big pointed tree and the long shrub that Secret Power opens into a secret base
@@ -260,7 +264,7 @@ buildings. Room files can stage an outdoor preview.
 | `fence`, `iron_fence`, `blue_fence`, `log_fence` | one connected piece per blocked fence tile, turned to meet adjacent sections | the tile’s centre |
 | `sign` | one per sign tile, facing south | the tile's centre |
 | `wood_sign` | one per trainer-tips board (General 0x01b), facing south | the tile's centre |
-| `puddle`, `soil_bed` | one of nine meshes (`nw`, `n` ... `se`) per tile of a puddle or berry bed, or of the bed's lower rows (`nw_low` ...), by the `piece` of its pattern; people walk over them | the tile's centre |
+| `puddle`, `soil_bed` | one of nine meshes (`nw`, `n` ... `se`) per tile of a puddle or berry bed, or of the bed's lower rows (`nw_low` ...) or its full corners (`nw_wide` ...), by the `piece` of its pattern; people walk over them | the tile's centre |
 | `flower_shop`, `briney_cottage` | their blocks on Route 104, 6x4 and 5x4; the top row is roof | the middle of the width, 1.5 tiles north of the block's south edge |
 | `sea_rock` | one per 2x2 rock block in the sea, where its four tiles meet; its tiles are drawn as water (`ground: "water"`); any turn, size 0.91-1.09, height varied independently by up to 21% | the block's middle, at the water's surface |
 | `shallow_rock` | the same rock and foam without the darker water (`sea_rock#sea_rock_shallow`), at the same size, on each one-tile rock drawn into shallow water (General 0x194); its tile is drawn as shallow water (`ground: "shallow"`) | the tile's centre, at the water's surface |
@@ -336,6 +340,8 @@ buildings. Room files can stage an outdoor preview.
 | `trainer_hill` | its 5x5 block (0x39d-0x3fc) in a hollow behind the rocks; the tip of the roof on the tile north of it (0x39f) is left to the cliff | the middle of the bottom row |
 | `trainer_hill_gate` | the door (0x397) in the cliff below, which the terrain cuts a way into (`"ground": "recess"`); the tiles round it (0x3ad-0x3cf) stay rock | the door tile's centre |
 | `mirage_tower` | its 3x6 block (0x3d8-0x3f2), the door (0x3e4) in the middle of the bottom row. The game changes the metatiles when the tower comes and goes, and the model with them | the door tile's centre |
+| `cut_tree`, `breakable_rock`, `item_ball` | no tile: the object with that sprite (`godot/assets/characters/looks_bpee.json`), wherever the game has one | the tile's centre |
+| `safari_entrance` | its 5x6 block (0x324-0x345), up to the map's north edge; the sliding door (0x32d) in the middle of the bottom row | the door tile's centre |
 | `cable_car_station` | its 6x5 block (0x220-0x245), on Route 112 and, mirrored, on Mt. Chimney | the middle of its six columns, 1.5 tiles north of its south edge |
 | `cable_car` | `pylon`: three tiles, the head (0x254 or 0x255) over the shaft and the foot. `cable`: lies along x from 0 to 1, drawn out between the fastenings (`cables` in `objects_bpee.json`) | the pylon's foot; the cable's start |
 | `rock_stairs` | one per 0x0E8, on Routes 111, 115 and 119, in Granite Cave and the Safari Zone, set back into its cliff like `stairs` | the tile's centre, at the foot of the cliff it climbs |
@@ -381,7 +387,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | briney_cottage | 6,070 | 2 | a palette of plain colours |
 | wood_sign | 780 | 2 | a palette of plain colours |
 | puddle | at most 110 per piece, 490 across nine meshes | 2 | a palette of plain colours |
-| soil_bed | at most 729 per piece, 4,600 across fifteen meshes | 1 | a palette of plain colours |
+| soil_bed | at most 729 per piece, 6,336 across nineteen meshes | 1 | a palette of plain colours |
 | verdanturf_house | 6,284 | 4 | a palette of plain colours |
 | verdanturf_house_wide | 7,526 | 4 | a palette of plain colours |
 | battle_tent | 10,682 | 3 | a palette of plain colours |
@@ -456,6 +462,9 @@ another, so only the chimney carries the UVs its cement texture needs.
 | weather_institute | 13,860 | 4 | a palette of plain colours |
 | trainer_hill, trainer_hill_gate | 1,416, 318 | 3, 2 | a palette of plain colours |
 | mirage_tower | 9,792 | 2 | a palette of plain colours |
+| cut_tree | 2,853 | 1 | two colour ramps, 256x256 |
+| breakable_rock, item_ball | 3,754, 1,376 | 1 each | a palette or a colour ramp |
+| safari_entrance | 2,550 | 3 | a palette of plain colours |
 | cable_car_station | 1,786 | 4 | a palette of plain colours |
 | cable_car | 1,052 for the pylon and the cable | 1 each | a palette of plain colours |
 | rock_stairs | 412 | 1 | a palette of plain colours |
