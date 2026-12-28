@@ -1,20 +1,18 @@
-"""The things the game puts on a map as objects of their own, like its people: they go when they are cut,
-smashed or picked up.
+"""The things the game puts on a map as objects of their own, like its people: they go when they are smashed
+or picked up (the tree that is cut is cut_tree.py).
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/field_things.py \\
         [-- OUTDIR] [--variant NAME] [--blend FILE]
 
 writes all to godot/assets/overworld, or only --variant's:
 
-  cut_tree        (misc/cuttable_tree.png) the small tree Cut fells: a low wide crown of leaves in two storeys,
-                  pale at the top and at the tips of the lower one, on a short trunk with its roots spread
   breakable_rock  (misc/breakable_rock.png) the rock Rock Smash breaks: four boulders grown together, the
                   highest at the back
   item_ball       (misc/item_ball.png) a Poké Ball with an item in it, ten pixels across. The game looks down on
                   it, so its band is drawn below the middle; it lies tipped back, its button to the player
 
 Which sprite each is drawn for is data (godot/assets/characters/looks_bpee.json). The white spot on the ball
-is light, and the dark green round the tree's foot its shadow.
+is light.
 
 Units are tiles, the front faces -Y, and the origin is on the ground in the middle of the tile.
 """
@@ -23,15 +21,8 @@ import math
 import sys
 from pathlib import Path
 
-HERE = Path(__file__).resolve().parent
-sys.path[:0] = [str(HERE), str(HERE.parent / "interior")]
-import evergreen  # noqa: E402
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import kit  # noqa: E402
-
-# as evergreen.TIERS: height of the branches' foot, radius, drop to the tips, sprays, light at the tips
-CROWN = ((0.82, 0.50, 0.33, 10, 0.60), (1.08, 0.42, 0.38, 9, 0.80))
-LEAVES = ("#103900", "#285a00", "#417b00", "#5a9c00", "#73bd00", "#8ad01c")
-BARK = ("#521000", "#6a2a20", "#7b4141", "#945a50")
 
 STONE = ("#b4a462", "#5b5530")  # the rock's sunlit top and its sides
 # as kit.rock's lumps
@@ -55,10 +46,6 @@ BOULDERS = (
 BALL = {"red": "#c4503c", "white": "#f4f4f8", "black": "#24222c", "button": "#a9a9c6"}
 RADIUS, BAND = 0.31, 0.035  # the ball's radius, and half its band's width
 TIPPED = math.radians(24)
-
-
-def cut_tree():
-    return evergreen.build("cut_tree", CROWN, blunt=0.3, trunk=1.15, mat=evergreen.material("cut_tree", LEAVES, BARK))
 
 
 def breakable_rock():
@@ -93,7 +80,7 @@ def item_ball():
     return ball
 
 
-MODELS = {"cut_tree": cut_tree, "breakable_rock": breakable_rock, "item_ball": item_ball}
+MODELS = {"breakable_rock": breakable_rock, "item_ball": item_ball}
 
 if __name__ == "__main__":
     out, blend = kit.cli(kit.OVERWORLD_OUT)

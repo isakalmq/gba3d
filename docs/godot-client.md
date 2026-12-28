@@ -350,7 +350,7 @@ and Professor Birch's lab, and a few people in Oldale:
 | `GIRL_3`, `MART_EMPLOYEE`, `MANIAC` | Oldale's girl, Mart guide and footprint man | generated |
 
 The game draws some things as objects too, because they can go. They have looks marked `still`: a model
-from `tools/blender/overworld/field_things.py`, never turned or animated, and left out of the
+from `field_things.py` or `cut_tree.py` in `tools/blender/overworld/`, never turned or animated, and left out of the
 water's reflections.
 
 | Sprite | What | Model |
