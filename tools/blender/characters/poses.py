@@ -1,0 +1,74 @@
+"""Arm poses that a character keeps in every clip, such as hands folded behind the back.
+
+The clips' own arm motion is replaced by one fixed rotation per bone, relative to the
+torso, so the arms still breathe and turn with the body.
+"""
+
+import bpy
+from mathutils import Quaternion, Vector
+
+# Where the left hand's middle goes: (across, back from the spine, height), and where the
+# elbow points. The right hand mirrors it. `roll` turns the hand about the forearm.
+POSES = {
+    "front": dict(hand=(0.06, -0.48, 1.29), elbow=(1.0, 0.25, -0.55), roll=0.6),
+    "back": dict(hand=(0.09, 0.44, 1.28), elbow=(1.0, 0.55, -0.35), roll=-0.4),
+    "hold": dict(hand=(0.30, -0.58, 1.50), elbow=(0.9, 0.35, -0.7), roll=0.9),
+}
+# The mitten's middle, along the arm and off the bone's axis (wardrobe.arm_parts).
+HAND = Vector((1.20, 0.125, 0.076))
+# The rig's shoulder before re-proportioning. A build moves it out and down.
+REST_SHOULDER, REST_HEIGHT = 0.32, 1.87
+
+
+def two_bones(shoulder, target, upper, lower, pole):
+    """Where the elbow goes when the arm reaches from the shoulder to the target."""
+    reach = target - shoulder
+    d = min(reach.length, (upper + lower) * 0.999)
+    along = reach.normalized()
+    x = (upper * upper - lower * lower + d * d) / (2 * d)
+    side = (pole - along * pole.dot(along)).normalized()
+    return shoulder + along * x + side * max(0.0, upper * upper - x * x) ** 0.5
+
+
+def pose_arms(arm, name):
+    pose = POSES[name]
+    bones = arm.data.bones
+    for s, side in ((1, "L"), (-1, "R")):
+        upper, lower = bones["UpperArm." + side], bones["LowerArm." + side]
+        shoulder, elbow = upper.head_local.copy(), lower.head_local.copy()
+        shift = shoulder.x - s * REST_SHOULDER
+        drop = shoulder.z - REST_HEIGHT
+        hand = Vector((s * HAND.x + shift, shoulder.y + HAND.y, shoulder.z + HAND.z))
+        x, y, z = pose["hand"]
+        goal = Vector((s * x, y, z + drop))
+        pole = Vector((s * pose["elbow"][0], *pose["elbow"][1:]))
+        axis = (elbow - shoulder).normalized()
+        grip = hand - elbow
+        roll = Quaternion(axis, s * pose["roll"])
+        bent = two_bones(shoulder, goal, (elbow - shoulder).length, grip.length, pole)
+        first = axis.rotation_difference(bent - shoulder)
+        second = (roll @ grip).rotation_difference(goal - bent) @ roll
+        turns = {
+            "Shoulder." + side: Quaternion(),
+            "UpperArm." + side: first,
+            "LowerArm." + side: first.inverted() @ second,
+            "Fist." + side: Quaternion(),
+        }
+        for bone, turn in turns.items():
+            if bone in bones:
+                hold(bone, turn, bones[bone].matrix_local)
+
+
+def hold(bone, turn, rest):
+    """Key one rotation, given in armature space, over the whole of every clip."""
+    rest = rest.to_quaternion()
+    local = rest.inverted() @ turn @ rest
+    path = f'pose.bones["{bone}"].rotation_quaternion'
+    for action in bpy.data.actions:
+        start, end = action.frame_range
+        for curve in [c for c in action.fcurves if c.data_path == path]:
+            action.fcurves.remove(curve)
+        for i in range(4):
+            curve = action.fcurves.new(path, index=i)
+            for frame in (start, end):
+                curve.keyframe_points.insert(frame, local[i])

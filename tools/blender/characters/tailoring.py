@@ -1,0 +1,307 @@
+"""Jackets, aprons, neckwear and other pieces sewn over a shirt or dress.
+
+Everything here is laid on a garment that is already built (shapes.Surface), so it fits
+any build. Positions are across the body and up from the ground, before re-proportioning.
+"""
+
+import math
+
+from mathutils import Vector
+
+from gear import TORSO
+from shapes import Part, angles, smooth_normals, step
+
+# An apron strap, from the bib up to where it goes under the collar.
+STRAP = ((0.185, 1.62), (0.18, 1.70), (0.17, 1.78), (0.15, 1.85), (0.125, 1.89))
+FRONT, BACK = Vector((0, -1, 0)), Vector((0, 1, 0))
+
+
+def panel(cloth, material, outline, thickness=0.022, n=9, side=FRONT, centre=0.0):
+    """Cloth lying on cloth. outline lists (height, half width) from the top down."""
+    piece = Part(TORSO, material, "hem")
+    rows = []
+    for z, half in outline:
+        outer, inner = [], []
+        for i in range(n):
+            x = centre + half * (2 * i / (n - 1) - 1)
+            p, normal = cloth.hit((x, 0.02, z), side)
+            outer.append(p + (side + normal).normalized() * thickness)
+            inner.append(p - side * 0.02)
+        rows.append(outer + inner[::-1])
+    piece.surface(rows, folded=True)
+    return piece
+
+
+def jacket_parts(width, depth, jacket, hem):
+    """An open jacket, or a suit that is buttoned at the waist and opens into lapels."""
+    suit = jacket.get("style") == "suit"
+    coat = Part(TORSO, "Coat", "hem")
+    chest = 1.44
+    # (height, width, depth, half of the front opening)
+    profile = [
+        (hem, 1.12, 1.17, 0.06 if suit else 0.17),
+        (hem + 0.01, 1.17, 1.24, 0.04 if suit else 0.16),
+        (hem + 0.06, 1.17, 1.25, 0.03 if suit else 0.15),
+        (hem + 0.5 * (chest - hem), 1.13, 1.24, 0.012 if suit else 0.14),
+        (chest, 1.12, 1.24, 0.012 if suit else 0.14),
+        (1.62, 1.12, 1.23, 0.085 if suit else 0.15),
+        (1.78, 1.12, 1.22, 0.15 if suit else 0.17),
+        (1.93, 0.96, 1.10, 0.21),
+        (1.99, 0.65, 0.92, 0.20),
+    ]
+    rows = []
+    for z, w, d, gap in profile:
+        rx, ry = w * width, d * depth
+        start = math.asin(min(0.9, gap / rx))
+        samples = [start, start + 0.07] + [start + (math.tau - 2 * start) * i / 20 for i in range(1, 20)]
+        samples += [math.tau - start - 0.07, math.tau - start]
+        row = []
+        for offset, path in ((0, samples), (0.045, reversed(samples))):
+            for a in path:
+                row.append(((rx - offset) * math.sin(a), 0.02 - (ry - offset) * math.cos(a), z))
+        rows.append(row)
+    coat.surface(rows, folded=True)
+    return [coat]
+
+
+def lapel_parts(cloth, suit):
+    """Folded collar and lapels along the opening of a jacket."""
+    parts = []
+    low = 1.44 if suit else 1.56
+    for s in (-1, 1):
+        fold = Part(TORSO, "Coat", "hem")
+        rows = []
+        # Inner edge along the opening, outer edge a notch further out.
+        for z, a, b in (
+            (1.93, 0.215, 0.30),
+            (1.86, 0.19, 0.345),
+            (1.79, 0.165, 0.315),
+            (1.77, 0.16, 0.335),
+            (1.64, 0.105 if suit else 0.165, 0.265),
+            (low + 0.05, 0.035 if suit else 0.16, 0.10 if suit else 0.19),
+            (low, 0.02 if suit else 0.155, 0.03 if suit else 0.165),
+        ):
+            outer, inner = [], []
+            for i in range(4):
+                x = s * (a + (b - a) * i / 3)
+                p, _ = cloth.hit((x, 0.02, z), FRONT)
+                # Flat at the neck, where a shirt collar lies over it.
+                outer.append(p + FRONT * (0.004 + 0.026 * step(1.90, 1.80, z)))
+                inner.append(p - FRONT * 0.02)
+            rows.append(outer + inner[::-1])
+        fold.surface(rows, folded=True)
+        parts.append(fold)
+    return parts
+
+
+def neckwear_parts(cloth, style):
+    """A tie, a cravat or a ribbon, hung from the front of the collar."""
+    top = 1.80
+    if style == "skinny":
+        # Narrow all the way down, over the buttons of the shirt.
+        knot = panel(cloth, "Tie", [(top + 0.03, 0.040), (top + 0.01, 0.044), (top - 0.05, 0.030)], 0.045, 4)
+        outline = [
+            (top - 0.04, 0.024),
+            (top - 0.2, 0.032),
+            (top - 0.50, 0.040),
+            (top - 0.55, 0.036),
+            (top - 0.60, 0.006),
+        ]
+        return [knot, panel(cloth, "Tie", outline, 0.030, 4)]
+    if style == "tucked":
+        # Only the top shows: the rest is inside a sweater.
+        knot = panel(cloth, "Tie", [(top + 0.04, 0.050), (top + 0.02, 0.056), (top - 0.06, 0.038)], 0.05, 4)
+        return [
+            knot,
+            panel(
+                cloth,
+                "Tie",
+                [(top - 0.05, 0.033), (top - 0.15, 0.046), (top - 0.27, 0.040), (top - 0.34, 0.012)],
+                0.032,
+                4,
+            ),
+        ]
+    if style == "tie":
+        knot = panel(cloth, "Tie", [(top + 0.04, 0.055), (top + 0.02, 0.062), (top - 0.06, 0.042)], 0.05, 4)
+        outline = [
+            (top - 0.05, 0.036),
+            (top - 0.17, 0.056),
+            (top - 0.33, 0.074),
+            (top - 0.40, 0.066),
+            (top - 0.47, 0.01),
+        ]
+        return [knot, panel(cloth, "Tie", outline, 0.034, 4)]
+    parts = []
+    at = cloth.front(0, top - 0.02)[0]
+
+    def oval(x, z, rx, ry, rz, out=0.03):
+        p = Part(["Torso", "Neck"], "Tie")
+        p.oval((at.x + x, at.y - out, z), (rx, ry, rz), 12, 8)
+        parts.append(p)
+
+    if style == "cravat":
+        # Soft folds that puff out of the collar.
+        oval(0, top - 0.03, 0.07, 0.06, 0.05)
+        oval(-0.02, top - 0.09, 0.115, 0.07, 0.085)
+        oval(0.02, top - 0.19, 0.085, 0.055, 0.07, 0.035)
+        return parts
+    for s in (-1, 1):
+        # A ribbon: two loops, two tails and the knot between them.
+        loop = Part(["Torso", "Neck"], "Tie")
+        loop.taper(
+            [
+                (at + Vector((s * u, -0.045, dz)), w)
+                for u, dz, w in (
+                    (0, 0, 0.03),
+                    (0.05, 0.01, 0.065),
+                    (0.13, 0.03, 0.095),
+                    (0.19, 0.035, 0.08),
+                    (0.21, 0.035, 0.03),
+                )
+            ],
+            10,
+            flat=0.45,
+            facing=FRONT,
+        )
+        parts.append(loop)
+        parts.append(
+            panel(
+                cloth,
+                "Tie",
+                [(top - 0.03, 0.02), (top - 0.12, 0.036), (top - 0.25, 0.045), (top - 0.26, 0.03)],
+                0.035,
+                3,
+                centre=s * 0.055,
+            )
+        )
+    oval(0, at.z, 0.045, 0.05, 0.05, 0.05)
+    return parts
+
+
+def apron_parts(cloth, style, waist, hem, width):
+    """The white front of a dress or skirt: "full" has a bib and straps, "half" hangs from the waist."""
+    skirt = [(waist - 0.02, width * 0.50), (waist - 0.2, width * 0.66), (waist - 0.42, width * 0.76)]
+    low = hem + 0.09
+    skirt += [(z, width * 0.80) for z in (waist - 0.56, low + 0.03) if z > low] + [(low, width * 0.70)]
+    parts = [panel(cloth, "Trim", skirt, 0.034, 11)]
+    if style == "full":
+        parts.append(panel(cloth, "Trim", [(1.70, 0.17), (1.68, 0.20), (1.50, 0.215), (waist - 0.03, 0.235)], 0.026, 9))
+        for s in (-1, 1):
+            for side in (FRONT, BACK):
+                # At the back the straps run down to the bow.
+                path = STRAP if side is FRONT else ((0.10, waist + 0.04), (0.14, 1.45), *STRAP)
+                points = [cloth.hit((s * x, 0.02, z), side) for x, z in path]
+                strap = Part(TORSO, "Trim", "hem")
+                strap.ribbon(smooth_normals(points), 0.085, 0.026)
+                parts.append(strap)
+    # Tied in a bow at the back.
+    at = cloth.hit((0, 0.02, waist + 0.02), BACK)[0]
+    for s in (-1, 1):
+        for end, w in (((0.30, 0.05, 0.07), 0.115), ((0.17, 0.05, -0.30), 0.06)):
+            leaf = Part(["Hips", "Abdomen"], "Trim")
+            tip = at + Vector((s * end[0], end[1], end[2]))
+            leaf.taper(
+                [
+                    (at.lerp(tip, t) + Vector((0, 0.035, 0)), w * k)
+                    for t, k in ((0, 0.3), (0.25, 0.75), (0.6, 1), (0.92, 0.85), (1.0, 0.3))
+                ],
+                10,
+                flat=0.4,
+                facing=BACK,
+            )
+            parts.append(leaf)
+    return parts
+
+
+def vneck_parts(cloth):
+    """A sweater's V neck: the shirt that shows inside it, edged with a ribbed band."""
+    deep, high, wide = 1.44, 1.88, 0.18
+    inside = [(z, wide * (z - deep) / (high - deep)) for z in (high, 1.84, 1.78, 1.70, 1.62, 1.54, 1.48)]
+    parts = [panel(cloth, "Inside", inside, 0.012, 7)]
+    points = [cloth.hit((x, 0.02, z), FRONT) for z, x in inside] + [cloth.hit((0, 0.02, deep), FRONT)]
+    points += [cloth.hit((-x, 0.02, z), FRONT) for z, x in inside[::-1]]
+    edge = Part(TORSO, "Rib", "hem")
+    edge.ribbon(smooth_normals(points), 0.06, 0.028)
+    return parts + [edge]
+
+
+def crossed_collar(cloth, waist):
+    """The overlapping edges of a training robe."""
+    parts = []
+    # The edges meet on the chest, and the upper one carries on to the belt.
+    low = waist + 0.10
+    neck = ((0.215, 1.92), (0.13, 1.72), (0.02, 1.54))
+    for s, lift, path in ((1, 0.020, neck), (-1, 0.034, (*neck, (-0.10, (1.54 + low) / 2), (-0.17, low)))):
+        edge = Part(TORSO, "Collar", "hem")
+        line = [path[-1]]
+        for (x0, z0), (x1, z1) in zip(path, path[1:]):
+            line[-1:-1] = [(x0 + (x1 - x0) * t, z0 + (z1 - z0) * t) for t in (0, 0.25, 0.5, 0.75)]
+        points = [cloth.hit((s * x, 0.02, z), FRONT) for x, z in line]
+        edge.ribbon(smooth_normals(points), 0.085, lift)
+        parts.append(edge)
+    return parts
+
+
+def button_parts(cloth, spots):
+    parts = []
+    for x, z in spots:
+        p, _ = cloth.hit((x, 0.02, z), FRONT)
+        button = Part(TORSO, "Buttons", "hem")
+        button.oval(p + FRONT * 0.012, (0.034, 0.024, 0.034), 10, 6)
+        parts.append(button)
+    return parts
+
+
+def striped(profile, mats, count, waist):
+    """Split the chest of a shirt's profile into bands: `count` stripes, evenly spaced."""
+    top, bottom = 1.70, waist + 0.10
+    size = (top - bottom) / (2 * count + 1)
+    cuts = [top - size * (i + 1) for i in range(2 * count)]
+    out, bands = [], []
+    for i, row in enumerate(profile):
+        out.append(row)
+        if i == len(profile) - 1:
+            break
+        z0, z1 = row[0], profile[i + 1][0]
+        inside = [z for z in cuts if z1 + 0.004 < z < z0 - 0.004] if i >= 2 else []
+        for z in inside:
+            t = (z - z0) / (z1 - z0)
+            mixed = tuple(a + (b - a) * t for a, b in zip(row, profile[i + 1]))
+            # Two rows close together keep the edge crisp through the subdivision.
+            out += [(z + 0.004, *mixed[1:]), (z - 0.004, *mixed[1:])]
+        bands += [mats[i]] * (1 + 2 * len(inside))
+    for i in range(len(bands)):
+        z = (out[i][0] + out[i + 1][0]) / 2
+        for j in range(count):
+            if i >= 2 and cuts[2 * j + 1] < z < cuts[2 * j]:
+                bands[i] = "Stripe"
+    return out, bands
+
+
+def console_parts(depth):
+    """A handheld console in front of the chest, screen towards the face."""
+    parts = []
+    middle, tilt = Vector((0, 0.02 - depth - 0.31, 1.52)), 0.5
+    across = Vector((1, 0, 0))
+    # The screen looks up and back at the player who holds it.
+    out = Vector((0, math.cos(tilt), math.sin(tilt)))
+    up = Vector((0, -math.sin(tilt), math.cos(tilt)))
+
+    def slab(material, centre, half, low, high, n=16):
+        p = Part(["Torso"], material)
+        rows = []
+        for k, h in ((0.86, low), (1, low + 0.012), (1, high - 0.012), (0.88, high)):
+            row = []
+            for a in angles(n):
+                u = math.copysign(abs(math.cos(a)) ** 0.5, math.cos(a)) * half[0] * k
+                v = math.copysign(abs(math.sin(a)) ** 0.5, math.sin(a)) * half[1] * k
+                row.append(middle + across * (centre[0] + u) + up * (centre[1] + v) + out * h)
+            rows.append(row)
+        p.surface(rows)
+        parts.append(p)
+
+    slab("Console", (0, 0), (0.29, 0.165), -0.045, 0.045)
+    slab("Screen", (0, 0.012), (0.135, 0.10), 0.03, 0.058)
+    for x, y in ((-0.215, 0.02), (0.195, -0.01), (0.24, 0.035)):
+        slab("Screen", (x, y), (0.026, 0.026), 0.03, 0.062, 10)
+    return parts

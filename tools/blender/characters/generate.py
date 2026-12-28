@@ -41,8 +41,9 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from contact import bake_contact
 from faces import eye_layout, face_parts
 from hair import hair_parts
+from poses import pose_arms
 from wardrobe import clothing_parts
-from shapes import step
+from shapes import hexc, step
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 RIG = os.path.join(ROOT, "godot/assets/quaternius_characters/Casual2_Male.glb")
@@ -80,17 +81,13 @@ BUILDS = {
     "teen": dict(head=0.675, aspect=1.00, jaw=1.99, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
     "adult": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.10, stance=0.010),
     "woman": dict(head=0.640, aspect=1.02, jaw=1.98, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
+    "plump": dict(head=0.690, aspect=0.94, jaw=1.95, jowl=0.09, legs=0.70, shoulder=0.18, stance=0.045),
     "stout": dict(head=0.795, aspect=0.80, jaw=1.79, jowl=0.08, legs=0.724, shoulder=0.374, stance=0.172),
     "elder": dict(head=0.650, aspect=0.95, jaw=1.95, jowl=0.09, legs=0.65, shoulder=0.04, stance=0.010),
 }
 
 
 # ---------------------------------------------------------------------------- helpers
-
-
-def hexc(s):
-    s = s.lstrip("#")
-    return tuple(int(s[i : i + 2], 16) / 255 for i in (0, 2, 4))
 
 
 def lin(c):
@@ -177,15 +174,28 @@ def draw_face(recipe):
         elif recipe.get("mouth"):
             arc(o, my + 4, 6, 4, math.pi + 0.5, 2 * math.pi - 0.5, 3, mouth)
 
-    im = bpy.data.images.new("face", W, H, alpha=False)
-    im.pixels.foreach_set(img.ravel())
+    return packed_image("face", img)
+
+
+def packed_image(name, pixels):
+    im = bpy.data.images.new(name, pixels.shape[1], pixels.shape[0], alpha=False)
+    im.pixels.foreach_set(pixels.ravel())
     im.pack()
     return im
 
 
 # ---------------------------------------------------------------------------- materials
 
-ROUGH = {"Eyes": 0.38, "Iris": 0.29, "Pupil": 0.13, "Glasses": 0.32, "Shoes": 0.5, "Hair": 0.55}
+ROUGH = {
+    "Eyes": 0.38,
+    "Iris": 0.29,
+    "Pupil": 0.13,
+    "Glasses": 0.32,
+    "Shoes": 0.5,
+    "Hair": 0.55,
+    "Lenses": 0.2,
+    "Screen": 0.25,
+}
 
 
 def material(name, rgb, image=None):
@@ -223,6 +233,56 @@ def build(recipe):
     return head + clothing_parts(recipe, b), hc, R
 
 
+def trim_colours(recipe):
+    """Colours of the smaller pieces, by material name. Only outfits that have them use them."""
+    hat, top, bottom, gloves, bag, trainers, neckwear = (
+        value if isinstance(value := recipe.get(key), dict) else {}
+        for key in ("hat", "top", "bottom", "gloves", "bag", "trainers", "neckwear")
+    )
+    wrist = gloves.get("wrist") or [None, None]
+    found = {
+        "Band": hat.get("band"),
+        "Emblem": hat.get("emblem"),
+        "Panel": top.get("panels"),
+        "Collar": top.get("collar_colour"),
+        "Zip": top.get("zip"),
+        "Inside": top.get("vneck"),
+        "Rib": top.get("rib", top.get("colour")) if top.get("vneck") else None,
+        "Stripe": top.get("stripe"),
+        "Buttons": top.get("buttons"),
+        "Tie": neckwear.get("colour"),
+        "Lenses": recipe.get("lenses"),
+        "Console": "#F1EFF6" if recipe.get("holds") == "console" else None,
+        "Screen": "#4C5C74" if recipe.get("holds") == "console" else None,
+        "Belt": recipe.get("belt") if isinstance(recipe.get("belt"), str) else None,
+        "Bag": bag.get("colour"),
+        "BagLid": bag.get("lid", bag.get("colour")),
+        "BagBuckle": bag.get("buckle", bag.get("colour")),
+        "Strap": bag.get("strap", bag.get("colour")),
+        "Glove": gloves.get("colour"),
+        "Fingers": gloves.get("fingers"),
+        "Wrist": wrist[0],
+        "Wristband": wrist[1],
+        "Side": bottom.get("side"),
+        "Leggings": bottom.get("leggings"),
+        "Socks": bottom.get("socks"),
+        "Sole": trainers.get("sole"),
+        "Toe": trainers.get("toe"),
+        "Tongue": trainers.get("tongue"),
+        "Lace": trainers.get("strap"),
+    }
+    return {name: colour for name, colour in found.items() if colour}
+
+
+def share_materials(parts, trim):
+    """Trim in one colour becomes one material: every material is a draw call in the game."""
+    first = {}
+    shared = {name: first.setdefault(colour.lower(), name) for name, colour in trim.items()}
+    for p in parts:
+        p.material = shared.get(p.material, p.material)
+        p.face_mat = {f: shared.get(m, m) for f, m in p.face_mat.items()}
+
+
 def assemble(recipe, name, arm, parts, hc, R):
     colours = {
         "Skin": recipe.get("skin", "#F2C8A8"),
@@ -233,23 +293,33 @@ def assemble(recipe, name, arm, parts, hc, R):
         "Hat": (recipe.get("hat") or {}).get("colour", "#ffffff"),
         "Accent": recipe.get("accent", "#d04040"),
         "Clip": recipe.get("hair", {}).get("clip") or "#6080c0",
-        "Coat": (recipe.get("coat") or {}).get("colour", "#ece8f2"),
+        "Coat": (recipe.get("coat") or recipe.get("jacket") or {}).get("colour", "#ece8f2"),
         "Eyes": "#fff9f0",
         "Iris": recipe.get("eyes", {}).get("colour", "#392319"),
         "Pupil": "#0d0604",
         "Trim": recipe.get("trim", "#eee7da"),
         "Glasses": recipe.get("glasses") or "#b0aaa0",
+        **trim_colours(recipe),
     }
     for i, col in enumerate(recipe.get("top", {}).get("hem") or recipe.get("bottom", {}).get("hem") or []):
         colours[f"Hem{i}"] = col
-    mats = {k: material(k, hexc(v)) for k, v in colours.items()}
+    share_materials(parts, trim_colours(recipe))
+    # Stitched seams are painted on their piece's own colour (stitching.py).
+    stitched = {p.material: p.stitching for p in parts if p.stitching}
+    mats = {}
+    for k, v in colours.items():
+        stitches = packed_image("stitches", stitched[k].draw(hexc(v))) if k in stitched else None
+        mats[k] = material(k, hexc(v), image=stitches)
     mats["Face"] = material("Face", (1, 1, 1), image=draw_face(recipe))
     used = {p.material for p in parts} | {m for p in parts for m in p.face_mat.values()}
+    if missing := used - mats.keys():
+        raise ValueError(f"{name}: the recipe gives no colour for {', '.join(sorted(missing))}")
     order = [key for key in mats if key in used]
 
     # one cage mesh; each face remembers its part
     big = bmesh.new()
     part_layer = big.faces.layers.int.new("part")
+    paint_layer = big.loops.layers.uv.new("paint") if stitched else None
     for pi, p in enumerate(parts):
         vmap = {v: big.verts.new(v.co) for v in p.bm.verts}
         for f in p.bm.faces:
@@ -257,6 +327,9 @@ def assemble(recipe, name, arm, parts, hc, R):
             nf.material_index = order.index(p.face_mat.get(f, p.material))
             nf[part_layer] = pi
             nf.smooth = True
+            if p.stitching:
+                for loop, uv in zip(nf.loops, p.stitching.corners(f)):
+                    loop[paint_layer].uv = uv
         p.bm.free()
     cage = bpy.data.meshes.new(name + "_cage")
     big.to_mesh(cage)
@@ -280,7 +353,12 @@ def assemble(recipe, name, arm, parts, hc, R):
         poly.use_smooth = True
 
     # UVs: the face is planar-mapped from the front across the first atlas cell; everything
-    # else points at a plain skin corner of it (only the Face material has the texture)
+    # else points at a plain skin corner of it (only Face and stitched pieces have a texture)
+    paint = None
+    if stitched:
+        paint = [tuple(corner.uv) for corner in me.uv_layers["paint"].data]
+        me.uv_layers.remove(me.uv_layers["paint"])
+    painted = {order.index(k) for k in stitched}
     uv = me.uv_layers.new(name="UVMap")
     face_i = order.index("Face") if "Face" in order else -1
     for poly in me.polygons:
@@ -288,6 +366,8 @@ def assemble(recipe, name, arm, parts, hc, R):
             co = me.vertices[me.loops[li].vertex_index].co
             if poly.material_index == face_i:
                 uv.data[li].uv = (((co.x - hc.x) / R * 0.5 + 0.5) / len(EXPRESSIONS), (co.z - hc.z) / R * 0.5 + 0.5)
+            elif poly.material_index in painted:
+                uv.data[li].uv = paint[li]
             else:
                 uv.data[li].uv = (0.5 / len(EXPRESSIONS), 0.02)
 
@@ -377,7 +457,10 @@ def reshape(p, k, arm_dx, region):
     return Vector((x, y, z))
 
 
-def reproportion_rig(arm, k, arm_dx, stance):
+WRIST_X = 1.08  # where a mitten starts on the arm of the slimmer builds (wardrobe.arm_parts)
+
+
+def reproportion_rig(arm, k, arm_dx, stance, grips=False):
     bpy.context.view_layer.objects.active = arm
     bpy.ops.object.mode_set(mode="EDIT")
     for eb in arm.data.edit_bones:
@@ -392,6 +475,12 @@ def reproportion_rig(arm, k, arm_dx, stance):
             dx = arm_dx
         if n.startswith(("UpperLeg", "LowerLeg", "Foot", "PoleTarget")):
             dx = stance
+        if grips and n.startswith("Fist"):
+            # The mitten sits partway down the forearm. Bring the wrist there, so that a
+            # client that puts the wrist on a handlebar puts the hand on it.
+            back = eb.head.x - side * WRIST_X
+            eb.head.x -= back
+            eb.tail.x -= back
         region = "feet" if n.startswith(("Foot", "PoleTarget")) else ""
         eb.head = reshape(eb.head, k, 0, region) + Vector((side * dx, 0, 0))
         eb.tail = reshape(eb.tail, k, 0, region) + Vector((side * dx, 0, 0))
@@ -439,8 +528,10 @@ def main():
     for name in names:
         recipe = chars[name]
         arm = load_rig()
-        reproportion_rig(arm, *proportions(recipe.get("build", "teen")))
+        reproportion_rig(arm, *proportions(recipe.get("build", "teen")), grips=recipe.get("rides", False))
         parts, hc, R = build(recipe)
+        if recipe.get("arms"):
+            pose_arms(arm, recipe["arms"])
         obj, tris = assemble(recipe, name, arm, parts, hc, R)
         bake_contact(obj, arm)
         obj["game_exposure"] = GAME_EXPOSURE

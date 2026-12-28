@@ -1,0 +1,339 @@
+"""Caps, bandanas and hats worn over the hair. Dimensions are fractions of head radius."""
+
+import math
+
+from mathutils import Matrix, Vector
+
+from shapes import angles, hexc, step
+from stitching import Stitching
+
+
+class Cap:
+    """A cloth cap over the skull, with a band between two sloping edges.
+
+    low(v) and high(v) give the band's edges by direction: v is -1 at the front, 1 at the
+    back. The crown and the band are one surface, so the band can't float off the cloth.
+    """
+
+    def __init__(self, width, depth, crown, low, high, slouch=0.0, points=()):
+        self.width, self.depth, self.crown = width, depth, crown
+        self.low, self.high, self.slouch = low, high, slouch
+        # Soft points drawn out of the cloth: (longitude, height, pull, radius).
+        self.pulls = [(self.point(a, z), Vector(pull), r) for a, z, pull, r in points]
+
+    def point(self, a, z, puff=1.0):
+        """On the cap at longitude a (0 is the front) and height z, puffed out from it."""
+        c = max(-0.99, min(0.995, z / self.crown))
+        r = (1 - abs(c) ** 2.4) ** (1 / 2.4)
+        y = -self.depth * math.cos(a) * r * puff + 0.035 + self.slouch * step(0.2, self.crown, z)
+        return Vector((self.width * math.sin(a) * r * puff, y, z + (puff - 1) * c * self.crown))
+
+    def on_band(self, a, t, puff=1.0):
+        """t runs from the band's top edge (0) to its bottom edge (1)."""
+        v = -math.cos(a)
+        return self.point(a, self.high(v) + (self.low(v) - self.high(v)) * t, puff)
+
+    def drawn(self, p):
+        """Cloth near a point follows it, more and more steeply towards the tip."""
+        q = p.copy()
+        for foot, pull, r in self.pulls:
+            q += pull * max(0.0, 1 - (p - foot).length / r) ** 1.5
+        return q
+
+    def surface(self, part, crown_material, band_material, rim=1.035, band_end=math.tau):
+        """band_end is how far round from the front (in longitude) the band shows."""
+        rows, mats = [], []
+        longitudes, crown_rows = angles(40), 8
+        if self.pulls:
+            # Finer where the points are, at the back.
+            longitudes = [math.pi * (i / 24 - 0.28 * math.sin(math.tau * i / 24) / math.pi) for i in range(48)]
+            crown_rows = 20
+        for i in range(1, crown_rows + 1):
+            row = []
+            for a in longitudes:
+                top = math.acos(min(0.99, self.high(-math.cos(a)) / self.crown))
+                row.append(self.point(a, self.crown * math.cos(top * i / crown_rows)))
+            rows.append([self.drawn(p) for p in row])
+            mats.append(crown_material)
+        # The band is a second layer of cloth: a small step out, then a rolled hem.
+        for t, puff in ((0.02, rim), (0.35, rim + 0.012), (0.7, rim + 0.012), (0.97, rim), (1.0, 0.98), (0.93, 0.90)):
+            rows.append([self.drawn(self.on_band(a, t, puff)) for a in longitudes])
+            mats.append(band_material)
+        for f in part.surface(rows, mats[:-1]):
+            c = f.calc_center_median()
+            if abs(math.atan2(c.x, -c.y)) > band_end:
+                part.face_mat[f] = crown_material
+
+    def decal(self, part, outline, lift=0.0):
+        """A raised patch on the band. outline is (longitude, t) around the patch."""
+        ca, ct = (sum(q) / len(q) for q in zip(*outline))
+        rows = []
+        for scale, puff in ((0.9, 0.99), (1, 1.0), (1, 1.022), (0.93, 1.03), (0.6, 1.03), (0.3, 1.03)):
+            rows.append(
+                [
+                    self.on_band(ca + (a - ca) * scale, ct + (t - ct) * scale, 1.035 + lift + puff - 1)
+                    for a, t in outline
+                ]
+            )
+        part.surface(rows)
+
+
+def half_disc(width, drop, n=14):
+    """The lower half of a disc that hangs from the band's top edge."""
+    arc = [math.pi * i / n for i in range(n + 1)]
+    return [(width * math.cos(b), 0.05 + drop * math.sin(b)) for b in arc] + [
+        (width * x, 0.05) for x in (-0.6, -0.2, 0.2, 0.6)
+    ]
+
+
+# Where a knit cap's points sit: one on top, a pair behind it and a ragged row at the hem.
+KNIT_POINTS = (
+    (2.35, 1.16, (0.12, 0.12, 0.56), 0.50),
+    (-2.70, 0.86, (-0.16, 0.50, 0.38), 0.50),
+    (2.62, 0.55, (0.26, 0.58, 0.16), 0.48),
+    (-2.35, 0.36, (-0.36, 0.44, 0.08), 0.46),
+    (3.10, 0.12, (0.02, 0.56, -0.10), 0.44),
+    (2.12, 0.05, (0.22, 0.20, -0.20), 0.36),
+    (-1.95, 0.02, (-0.16, 0.14, -0.20), 0.34),
+    (2.65, -0.12, (0.10, 0.26, -0.30), 0.34),
+    (-2.62, -0.12, (-0.10, 0.26, -0.30), 0.34),
+)
+
+
+def knit_cap(part, hat, height):
+    """A slouchy knit cap whose back ends in soft points, with a broad band on the brow."""
+    cap = Cap(
+        1.15,
+        1.13,
+        height + 0.30,
+        lambda v: 0.09 - 0.14 * v,
+        lambda v: 0.80 - 0.74 * step(-0.85, 0.72, v),
+        slouch=0.06,
+        points=KNIT_POINTS if hat.get("points") else (),
+    )
+    cap.surface(part("Hat"), "Hat", "Band", band_end=1.95)
+    if hat.get("emblem"):
+        # Half a Poké Ball, cut off by the top of the band.
+        cap.decal(part("Emblem"), half_disc(0.60, 0.70))
+        cap.decal(part("Band"), half_disc(0.27, 0.32), lift=0.022)
+
+
+def bandana(part, hat, height):
+    """Cloth tied over the crown: a striped front edge and a knot with two tails behind."""
+    cap = Cap(
+        1.12,
+        1.09,
+        height + 0.20,
+        lambda v: 0.55 - 0.14 * v,
+        lambda v: 0.87 - 0.28 * step(-0.6, 0.8, v),
+    )
+    cap.surface(part("Hat"), "Hat", "Band" if hat.get("band") else "Hat", rim=1.02, band_end=1.9)
+    knot = cap.point(math.pi, 0.86, 1.05)
+    part("Hat").oval(knot, (0.21, 0.16, 0.18), 14, 8)
+    for s, k in ((-1, 0.82), (1, 0.96)):
+        # Broad leaves, folded once along the middle. No tie leaves them quite even.
+        path = []
+        for t, w in ((0, 0.14), (0.12, 0.23), (0.35, 0.35), (0.62, 0.36), (0.84, 0.23), (0.97, 0.06), (1, 0.01)):
+            rise = 0.04 + 0.26 * t + 0.26 * t * t
+            path.append((knot + Vector((s * (0.06 + 1.04 * t), 0.02 - 0.04 * t, rise)) * k, w * k))
+        part("Hat").taper(path, 12, flat=0.34, facing=(0, 0.88, -0.48), crease=0.35)
+
+
+def straw_hat(part, hat, height):
+    """A round crown on a wide brim, with a ribbon round it."""
+    base, top = 0.24, height + 0.34
+    crown = []
+    # Seams need more rings at the top, where they meet.
+    for i in ([0.1, 0.35] if hat.get("seams") else []) + list(range(1, 10)):
+        b = math.pi / 2 * i / 9
+        crown.append((base + (top - base) * math.cos(b), 1.17 * math.sin(b) ** 0.72, 1.13 * math.sin(b) ** 0.72))
+    crown.append((base - 0.05, 1.14, 1.10))
+    shell = part("Hat")
+    shell.loft(crown, 28)
+    edge, profile = brim(part, base, 1.56, 1.50, 0.07)
+    if hat.get("seams"):
+        # Four panels with a stitched seam between each two, and rows of stitches round the brim.
+        stitching = Stitching(hexc(hat["seams"]))
+        stitching.cover(shell, crown, seams=True, pole=True)
+        rows = [0.07 + 0.055 * i for i in range(5)]
+        stitching.cover(edge, profile, rings=[-d for d in rows] + rows)
+    ribbon(part, hat, base + 0.05, 0.19, 1.175, 1.135)
+
+
+def brim(part, z, width, depth, curl):
+    profile = [
+        (z + 0.03, 0.94, 0.90),
+        (z - 0.03, width * 0.84, depth * 0.84),
+        (z + curl - 0.03, width * 0.97, depth * 0.97),
+        (z + curl + 0.03, width, depth),
+        (z + curl + 0.05, width * 0.96, depth * 0.96),
+        (z + 0.06, width * 0.84, depth * 0.84),
+        (z + 0.08, 1.05, 1.01),
+    ]
+    edge = part("Hat")
+    edge.loft(profile, 28)
+    return edge, profile
+
+
+def ribbon(part, hat, z, tall, width, depth):
+    if hat.get("band"):
+        part("Band").loft(
+            [
+                (z, width - 0.1, depth - 0.1),
+                (z, width + 0.045, depth + 0.045),
+                (z + tall / 2, width + 0.04, depth + 0.04),
+                (z + tall, width + 0.015, depth + 0.015),
+                (z + tall, width - 0.15, depth - 0.15),
+            ],
+            28,
+        )
+
+
+def felt_hat(part, hat, height):
+    """A tall crown over a brim: pinched and dented for a gentleman, flat for a uniform."""
+    flat = hat["style"] == "uniform"
+    base, top = 0.30, height + (0.20 if flat else 0.42)
+
+    def dent(p, a, i):
+        if not flat and p.z > base + 0.45:
+            # A crease from front to back, and a pinch at either side of the front.
+            k = step(base + 0.45, top, p.z)
+            p.z -= 0.24 * k * math.exp(-((p.x / 0.24) ** 2))
+            p.x *= 1 - 0.16 * k * max(0, math.cos(a))
+
+    w = 1.16
+    crown = [(base - 0.03, w * 0.98, w * 0.95), (base + 0.20, w, w * 0.97), (base + 0.42, w * 0.97, w * 0.94)]
+    if flat:
+        crown += [(top - 0.10, w * 1.0, w * 0.97), (top - 0.02, w * 0.97, w * 0.94), (top, w * 0.86, w * 0.84)]
+        crown += [(top, w * 0.5, w * 0.48)]
+    else:
+        crown += [(top - 0.18, w * 0.86, w * 0.86), (top - 0.03, w * 0.76, w * 0.78), (top, w * 0.62, w * 0.66)]
+        crown += [(top, w * 0.30, w * 0.36)]
+    part("Hat").loft(crown, 32, warp=dent)
+    brim(part, base - 0.03, 1.46, 1.44, 0.02 if flat else 0.10)
+    ribbon(part, hat, base + 0.05, 0.21, w, w * 0.97)
+    if hat.get("emblem"):
+        part("Emblem").oval((0, -w * 0.97 - 0.01, base + 0.40), (0.15, 0.06, 0.17), 12, 8)
+
+
+def visor_cap(part, hat, height):
+    """A cap with a visor. Worn backwards, hair shows through the gap over the strap."""
+    turned = hat.get("backwards")
+    slope = -0.02 if turned else -0.22
+    cap = Cap(1.17, 1.15, height + 0.29, lambda v: 0.25 + slope * v, lambda v: 0.44 + slope * v)
+    cap.surface(part("Hat"), "Hat", "Hat", rim=1.012)
+    facing = math.pi if turned else 0.0
+    rows = []
+    span = 1.08
+    for t, drop in ((-0.10, 0.02), (0.15, 0.03), (0.55, 0.02), (0.88, -0.01), (1.0, -0.04)):
+        upper, lower = [], []
+        for i in range(17):
+            q = -1 + i / 8
+            root = cap.on_band(facing + span * q, 0.86, 1.02)
+            reach = (0.60 if turned else 0.46) * t * math.cos(q * math.pi / 2) ** 0.55
+            out = Vector((0.30 * math.sin(facing + span * q), -math.cos(facing), 0)) * reach
+            p = root + out + Vector((0, 0, drop + 0.05 * (1 - q * q) * t))
+            thick = 0.035 if abs(q) < 0.99 and t < 0.99 else 0.012
+            upper.append(p + Vector((0, 0, thick)))
+            lower.append(p - Vector((0, 0, thick)))
+        rows.append(upper + lower[::-1])
+    part("Band" if hat.get("band") else "Hat").surface(rows, folded=True)
+    part("Hat").oval((0, 0.035, height + 0.29), (0.10, 0.10, 0.05), 10, 6)
+    if turned:
+        # A half round gap, with a tuft falling out of it.
+        gap = [(0.42 * math.cos(b), 1.0 - 0.95 * math.sin(b)) for b in (math.pi * i / 12 for i in range(13))]
+        cap.decal(part("Hair"), gap)
+    elif hat.get("emblem"):
+        disc = [(0.24 * math.cos(b), -0.35 + 0.62 * math.sin(b)) for b in angles(16)]
+        cap.decal(part("Emblem"), disc)
+
+
+def nurse_cap(part, hat, height):
+    """A stiff folded cap on top of the head, with a cross on the front."""
+    z0, front = height - 0.02, -0.66
+
+    def box(name, centre, half, lean=0.0, power=0.5):
+        x, y, z = centre
+        w, d, h = half
+        part(name).loft(
+            [
+                (z + h * t, w * k, d * k, x, y + lean * t)
+                for t, k in ((-1, 0.88), (-0.92, 0.98), (0, 1.04), (0.9, 1.10), (1, 1.0))
+            ],
+            20,
+            power=power,
+        )
+
+    box("Hat", (0, front + 0.18, z0 + 0.16), (0.50, 0.26, 0.24), lean=0.06)
+    y = front - 0.10
+    for half in ((0.06, 0.035, 0.16), (0.16, 0.035, 0.06)):
+        box("Emblem", (0, y, z0 + 0.19), half, lean=0.03 * half[2] / 0.16)
+
+
+def sailor_scarf(part, hat, height):
+    """A bandana pulled low over the brow and knotted at the side, with the team's mark on the front."""
+    cap = Cap(1.17, 1.14, height + 0.24, lambda v: 0.14 - 0.10 * v, lambda v: 0.80 - 0.36 * step(-0.6, 0.8, v))
+    cap.surface(part("Hat"), "Hat", "Hat", rim=1.012)
+    knot = cap.point(2.35, 0.34, 1.05)
+    part("Hat").oval(knot, (0.20, 0.17, 0.18), 12, 8)
+    for dx, dz, k in ((0.62, 0.30, 1.0), (0.66, -0.16, 0.9)):
+        path = []
+        for t, w in ((0, 0.12), (0.2, 0.22), (0.5, 0.27), (0.8, 0.20), (0.96, 0.06), (1, 0.01)):
+            path.append((knot + Vector((dx * t * k, 0.42 * t * k, dz * t + 0.10 * math.sin(math.pi * t))), w * k))
+        part("Hat").taper(path, 12, flat=0.32, facing=(0.4, -0.9, 0.2), crease=0.3)
+    if hat.get("emblem"):
+        aqua_logo(part, cap)
+
+
+def aqua_logo(part, cap):
+    """Team Aqua's mark: an A made of a spike, a ring and two legs that end like bones.
+
+    Traced from the logo that fills the screen before a battle with them
+    (graphics/battle_transitions/team_aqua in the decomp). There it is 144 pixels wide and
+    152 tall; x is from the middle and y from the top.
+    """
+    size, top = 0.66, -0.24
+
+    def at(x, y):
+        return x / 152 * size / 1.10, top + y / 152 * size / 0.56
+
+    def disc(x, y, rx, ry, n=12):
+        return [at(x + rx * math.cos(b), y + ry * math.sin(b)) for b in angles(n)]
+
+    rows = []
+    for outer, inner in zip(disc(0, 75, 74, 43, 28), disc(0, 75, 36, 17, 28)):
+        rows.append(
+            [
+                cap.on_band(*(o + (i - o) * t for o, i in zip(outer, inner)), puff)
+                for t, puff in ((0, 1.0), (0, 1.05), (0.12, 1.066), (0.5, 1.068), (0.88, 1.066), (1, 1.05), (1, 1.0))
+            ]
+        )
+    part("Emblem").surface(rows, cyclic=True)
+    cap.decal(
+        part("Emblem"), [at(x, y) for x, y in ((-3, 0), (3, 0), (13, 21), (24, 44), (0, 48), (-24, 44), (-13, 21))]
+    )
+    for s in (-1, 1):
+        cap.decal(part("Emblem"), [at(s * x, y) for x, y in ((40, 104), (18, 108), (24, 132), (50, 132))])
+        cap.decal(part("Emblem"), disc(s * 51, 135, 15, 14))
+        cap.decal(part("Emblem"), disc(s * 27, 141, 14, 13))
+
+
+def tip_back(parts):
+    """Push a hat with a brim up from the forehead: the camera looks down on the face."""
+    turn = Matrix.Rotation(math.radians(-13), 3, "X")
+    for p in parts:
+        for v in p.bm.verts:
+            v.co = turn @ v.co
+
+
+BRIMMED = {"straw", "felt", "uniform"}
+HATS = {
+    "knit": knit_cap,
+    "bandana": bandana,
+    "straw": straw_hat,
+    "felt": felt_hat,
+    "uniform": felt_hat,
+    "visor": visor_cap,
+    "nurse": nurse_cap,
+    "scarf": sailor_scarf,
+}
