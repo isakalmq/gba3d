@@ -8,6 +8,53 @@ from headwear import HATS, TIPPED, tip_back
 from shapes import Part, angles, signed_pow, step
 
 
+# The back of long hair, by height: how far it stands from the middle of the head.
+# It starts under the roots of the fringe.
+LONG_BACK = (
+    (1.21, 0.02),
+    (1.20, 0.16),
+    (1.17, 0.33),
+    (1.11, 0.61),
+    (1.00, 0.88),
+    (0.78, 1.07),
+    (0.45, 1.19),
+    (0.05, 1.24),
+    (-0.40, 1.23),
+    (-0.85, 1.23),
+    (-1.25, 1.27),
+    (-1.50, 1.22),
+    (-1.64, 1.08),
+)
+# Its locks, by longitude from the middle of the back. No two are equally wide.
+LONG_LOCKS = (-106, -64, -26, 16, 54, 106)
+
+
+def long_back(part):
+    """One sheet from the crown down over the shoulders. Its locks part only on the way down."""
+    columns = []
+    for a0, a1 in zip(LONG_LOCKS, LONG_LOCKS[1:]):
+        for i in range(8):
+            q = 0.5 - 0.5 * math.cos(math.pi * i / 8)
+            columns.append((math.radians(a0 + (a1 - a0) * q), math.sin(math.pi * q) ** 0.6))
+    columns.append((math.radians(LONG_LOCKS[-1]), 0.0))
+
+    def at(a, hill, z, r, inward):
+        loose = step(0.55, -0.90, z)
+        r = r * (0.96 + 0.06 * hill * loose + 0.04 * (1 - loose)) - inward
+        # Full enough at the back of the crown to cover the roots of the fringe.
+        z += 0.15 * step(0.50, 1.00, z) * step(-0.20, 0.40, r * math.cos(a))
+        # The ends of the locks hang lower than the grooves between them.
+        z -= 0.17 * (hill - 0.6) * step(-0.60, -1.60, z)
+        return r * signed_pow(math.sin(a), 0.92), 0.03 + 0.95 * r * signed_pow(math.cos(a), 0.92), z
+
+    rows = []
+    for z, r in LONG_BACK:
+        outer = [at(a, hill, z, r, 0) for a, hill in columns]
+        inner = [at(a, hill, z + 0.02 - 0.16 * step(0.5, 1.1, z), r, min(0.16, 0.5 * r)) for a, hill in columns]
+        rows.append(outer + inner[::-1])
+    part.surface(rows, folded=True)
+
+
 def hair_parts(recipe, build, centre):
     hair = recipe.get("hair", {})
     style = hair.get("style", "short")
@@ -236,25 +283,7 @@ def hair_parts(recipe, build, centre):
                 s,
             )
     if style == "long":
-
-        def wave(p, a, i):
-            p.y += 0.045 * math.cos(10 * a + i * 0.66)
-            p.z += 0.055 * math.sin(8 * a) if i < 2 else 0
-
-        part().loft(
-            [
-                (-1.62, 0.82, 0.20),
-                (-1.56, 1.07, 0.45),
-                (-1.20, 1.21, 0.54),
-                (-0.84, 1.06, 0.49),
-                (-0.40, 1.11, 0.57),
-                (0.10, 1.00, 0.48),
-                (0.57, 0.77, 0.31),
-            ],
-            32,
-            y=0.56,
-            warp=wave,
-        )
+        long_back(part())
     elif style == "bob":
         # Overlapping tapered bangs with a common sweep and varied tips.
         for x in (-0.78, -0.49, -0.19, 0.12, 0.43, 0.72):
