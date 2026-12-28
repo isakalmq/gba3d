@@ -321,7 +321,8 @@ CUTS = {
             (34, 52, 0.62, 0.26, 0.34, 0.65),
             (52, 72, 0.34, -0.02, 0.10, 0.55),
         ],
-        side=CROPPED_SIDE,
+        # Short behind the ears, where the mop on top reaches down to the nape.
+        side=[(72, 104, 0.12, -0.03, 0.00, 0.5), (104, 140, 0.00, 0.10, 0.20, 0.6), (140, 180, 0.20, 0.18, 0.20, 0.5)],
         lift=0.10,
         bulge=0.08,
     ),
@@ -621,22 +622,41 @@ def flicked(new, height):
 
 
 def parted(new, height):
-    """A thick mop on top, in two waves with a parting between them, and points behind the ears."""
+    """A thick mop on top, in two waves with a parting between them, and points behind the ears.
+    At the back it runs on in one piece, down to the nape.
+    """
     crown = height + 0.27
+    # The locks at the back, by longitude. No two are equally wide.
+    locks = (104, 146, 208, 256)
+
+    def lock(a):
+        """0 in a groove between two locks and 1 in the middle of one."""
+        for a0, a1 in zip(locks, locks[1:]):
+            if a0 < a < a1:
+                return math.sin(math.pi * (a - a0) / (a1 - a0)) ** 0.6
+        return 0
 
     def hem(a):
-        a = abs(math.degrees(math.remainder(a, math.tau)))
-        # Clear of the forehead, down over the temples, and lower still at the back.
-        return 0.70 - 0.42 * step(34, 62, a) - 0.34 * step(100, 160, a)
+        # Clear of the forehead, down over the temples, and to the nape behind the ears.
+        side = min(a, 360 - a)
+        return 0.70 - 0.42 * step(34, 62, side) - step(94, 114, side) * (0.80 + 0.14 * lock(a))
+
+    def behind(a, z):
+        """How much thicker it is at the back, to cover the hair below it."""
+        side = step(94, 114, min(a, 360 - a))
+        return side * (
+            0.05 * step(0.8, 0.2, z) + 0.06 * (lock(a) - 0.6) * step(0.5, -0.4, z) - 0.13 * step(0.0, -0.75, z)
+        )
 
     rows = []
-    longitudes = [math.tau * i / 48 for i in range(48)]
-    for i in range(1, 13):
+    longitudes = [math.tau * i / 60 for i in range(60)]
+    for i in range(1, 15):
         row = []
         for a in longitudes:
-            b = math.acos(hem(a) / crown) * i / 12
+            turn = math.degrees(a)
+            b = math.acos(hem(turn) / crown) * i / 14
             z = crown * math.cos(b)
-            r = 1.17 * (1 - max(0, z / crown) ** 2.8) ** (1 / 2.8)
+            r = 1.17 * (1 - max(0, z / crown) ** 2.8) ** (1 / 2.8) * (1 + behind(turn, z))
             x, y = r * signed_pow(math.sin(a), 0.86), -0.97 * r * signed_pow(math.cos(a), 0.86) + 0.02
             split = math.exp(-((x / 0.13) ** 2)) * step(0.75, -0.35, y)
             wave = math.exp(-(((abs(x) - 0.52) / 0.34) ** 2)) * step(0.55, 1.05, z)
@@ -644,7 +664,7 @@ def parted(new, height):
         rows.append(row)
     # Roll the edge under.
     for puff, rise in ((0.95, -0.04), (0.88, 0.02), (0.84, 0.14)):
-        rows.append([(x * puff, y * puff, z + rise) for x, y, z in rows[11]])
+        rows.append([(x * puff, y * puff, z + rise) for x, y, z in rows[13]])
     new().surface(rows)
     for s in (-1, 1):
         tuft(new, (s * 0.90, 0.16, -0.12), (s * 1.50, 0.12, -0.20), 0.20, bend=(0, 0, -0.05))
