@@ -209,6 +209,28 @@ TEST_SUITE("rom") {
         }
     }
 
+    TEST_CASE("objects: what lies on Route 109's beach") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("ROUTE109", true);
+        // map.bin: the left of a parasol's bottom row, 0x2f2, 0x2f4 and 0x2f6
+        std::map<std::string, Doors> parasols;
+        for (const auto& o : objects)
+            if (o.type == "parasol") parasols[o.piece].insert({o.x, o.y + 2});
+        CHECK(parasols["blue"] == Doors{{24, 5}, {18, 6}, {11, 10}, {16, 57}});
+        CHECK(parasols["red"].size() == 7);
+        CHECK(parasols["red"].contains({27, 31}));
+        CHECK(parasols["green"] == Doors{{13, 16}, {27, 17}, {20, 19}});
+        // 0x2e9 and 0x2e8, the middle of the three tiles
+        CHECK(doors(objects, "sun_lounger", 0).size() == 17);
+        CHECK(doors(objects, "sun_lounger", 0).contains({17, 9}));
+        CHECK(doors(objects, "air_mat", 0) ==
+              Doors{{9, 10}, {31, 11}, {29, 16}, {26, 20}, {29, 32}, {16, 53}, {17, 53}});
+        // 0x294, the trainer tips
+        CHECK(doors(objects, "sign.wood", 0) == Doors{{29, 10}});
+        CHECK(Game::of(bpee()).objects.type("sun_lounger")->stand_height > 0);
+        CHECK(Game::of(bpee()).objects.type("air_mat")->stand_height > 0);
+    }
+
     TEST_CASE("objects: Slateport's buildings, market, boats and sea wall, and no crates left") {
         using Doors = std::set<Pos>;
         auto objects = objects_on("SLATEPORT_CITY", true);
