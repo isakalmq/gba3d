@@ -30,6 +30,14 @@ into `~/.local/share/godot/export_templates/4.7.2.stable`) and the assets import
 `godot/gba3d.gdextension` lists for `web.wasm32`. The export preset is `godot/export_presets.cfg`
 ("Web").
 
+The export isn't made from `godot/` itself but from a copy, `build/web-project`, in which every
+generated character has about 40% of its triangles (`tools/web_project.py`). That needs
+Blender on PATH; `make web WEB_CHARACTERS=full` exports the full models without it, for a
+download about 40 MB larger. `tools/blender/characters/lighten.py` makes the light models: it
+keeps the parts of the face, the edges between colours and the rings an elbow or knee bends at,
+and thins out the rest, with more points left where the painted soft shadows change. The repository, `make godot` and `make desktop` keep the full models, so
+a new character needs nothing extra for the web.
+
 Any static host serves `build/web` (GitHub Pages, itch.io, a plain web server). The
 build is single-threaded, so it needs no SharedArrayBuffer and no cross-origin isolation
 (COOP/COEP) headers.
@@ -101,13 +109,13 @@ preset's `html/head_include`). The launcher also shows each step of loading a RO
 
 ## Known gaps and next steps
 
-- Download size: about 45 MB uncompressed, 30 MB gzipped. The engine (`index.side.wasm`,
-  44 MB, 11 MB gzipped) compresses well; the pack (`index.pck`, 21 MB) barely does. The pack
-  was 90 MB while the models' 1024 px textures were imported at full size (each model also
-  has its own copy of a shared texture, such as the desk wood); they are now limited to 256 px,
-  which looks the same at the game's camera distance. Lossy WebP shrank them further but
-  showed blocks on plain walls. Loading assets per zone (resource packs fetched as the player
-  nears them) is possible but not worth it at this size.
+- Download size: about 92 MB gzipped (December 2026). The engine (`index.side.wasm`, 44 MB,
+  11 MB gzipped) compresses well; the pack (`index.pck`, 81 MB) barely does. The generated
+  characters are 35 MB of the pack, down from 75 MB as full models. Textures are imported at
+  256 px at most, which looks the same at the game's camera distance (each model has its own
+  copy of a shared texture, such as the desk wood, so full size came to 90 MB). Lossy WebP
+  shrank them further but showed blocks on plain walls. Next would be loading assets per zone
+  (resource packs fetched as the player nears them).
 - Savestates: the debug panel's Save state and Load state buttons (and F5/F9) write next to the
   ROM in `user://`, and the client then flushes it to IndexedDB (`RomLauncher::sync_storage`),
   so a state outlives a reload. The page may still take F5 as a reload: use the panel.

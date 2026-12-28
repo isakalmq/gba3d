@@ -14,7 +14,7 @@ builds.
 | `data` | PRs, main, tags | `make rom`, `make check-data` (the generated game data must match its generators) and `make tools-test` (the Python tools' tests) |
 | `sanitize` | PRs, main, tags | `make rom` and `make test-sanitize` (the bridge tests under ASan and UBSan) |
 | `desktop` | PRs, main, tags | `make rom`, `make desktop`, a smoke run (the exported game boots the `RunningShoes` savestate in the 3D view under Xvfb for 300 frames and must exit cleanly with a picture on screen), the ROM check, and `gba3d-linux-x86_64.tar.gz` as an artifact (7 days) |
-| `web` | PRs, main, tags | `make godot`, `make web`, the ROM check, and the export as an artifact: `gba3d-web` (kept 90 days) or, on a PR, `gba3d-web-preview` (30 days, exported with the "Web preview" preset) |
+| `web` | PRs, main, tags | `make godot`, `make web` (with Blender, for the lighter characters: [web.md](web.md)), the ROM check, and the export as an artifact: `gba3d-web` (kept 90 days) or, on a PR, `gba3d-web-preview` (30 days, exported with the "Web preview" preset) |
 | `renders` | PRs that change `client/`, `native/`, `host/` or `godot/` | renders a set of outdoor maps in the 3D view with the PR's base and with the PR, both at once (`tools/render_diff.py`, three Godots a side, with the shaders' clock stopped so the pictures repeat exactly), compares them, uploads `gba3d-renders` (30 days) and comments the changed maps on the PR, linking the side-by-side pictures at `pr-N/renders/`. For information only: it never fails a PR for a changed picture |
 | `already` | main | looks up whether the merged files already passed on their PR (below) |
 | `passed` | PRs | when every job but `renders` passed, notes the files that did, as the artifact `passed-<git tree>` |
@@ -99,7 +99,7 @@ checks its SHA-1). It must never be published:
 | Emscripten (`web` only) | emsdk version | |
 | agbcc | `tools/build_rom.sh` | the decomp's compiler builds on one core |
 | apt packages | the runner image, `tools/setup_cloud.sh` | the package lists and `.deb`s, so a stalled Ubuntu mirror doesn't hold up a job |
-| Blender (`models` only) | Blender version | |
+| Blender (`models` and `web`, `.github/actions/blender`) | Blender version | |
 | `build/rom-states` | `native/tests/rom.*`, `tools/build_rom.sh` | the real-ROM tests' starting states; the first run without them plays a new game |
 | ccache, one for each job that compiles | the job's name, then the commit | compiled objects of godot-cpp, mGBA and our own sources, found by content |
 | the asset import (`renders` only) | the git tree of `godot/` | `tools/import_state.sh`: saved by `web`, loaded by `renders` for both sides, so Godot imports only what differs |
