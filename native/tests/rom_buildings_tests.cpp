@@ -188,6 +188,27 @@ TEST_SUITE("rom") {
         CHECK(doors(south, "tree.mossdeep.water", 0).contains({12, 17}));
     }
 
+    TEST_CASE("objects: Route 108's Abandoned Ship, its steps, and no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("ROUTE108", true);
+        // map.bin: the left of the hull's bottom row (0x360), and the tile of ABANDONED_SHIP_DECK's warp
+        CHECK(doors(objects, "abandoned_ship", 0) == Doors{{27, 5}});
+        CHECK(doors(objects, "abandoned_ship.steps", 0) == Doors{{29, 6}});
+        // the shoal behind it, under the edge of its roofs (0x351), and the rock at its stern (0x194)
+        CHECK(doors(objects, "water.shallow", 0) == Doors{{28, 3}});
+        CHECK(doors(objects, "shallow_rock", 0).contains({32, 3}));
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || type->ground != ObjectType::Ground::Level));
+            CHECK(!o.fragment);
+        }
+    }
+
     TEST_CASE("objects: Slateport's buildings, market, boats and sea wall, and no crates left") {
         using Doors = std::set<Pos>;
         auto objects = objects_on("SLATEPORT_CITY", true);

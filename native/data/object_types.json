@@ -202,6 +202,9 @@
   "water": {
    "label": "Water that is plain ground to the game", "ground": "water", "drawn": false
   },
+  "water.shallow": {
+   "label": "Shallow water under the edge of an object that stands beside it", "ground": "shallow", "drawn": false
+  },
   "raft": {
    "label": "Raft of reeds", "ground": "water", "stand_height": 0.4,
    "model": {"props": ["overworld/raft"], "connected": true, "across": "reeds", "turned": false}
@@ -415,6 +418,13 @@
   },
   "sailboat.pair": {
    "label": "Two sailing boats", "ground": "water", "fragments": "hide", "model": {"props": ["overworld/sailboat#pair"], "at": [1.66, 3.42]}
+  },
+  "abandoned_ship": {
+   "label": "Abandoned Ship", "ground": "shallow", "model": {"props": ["overworld/abandoned_ship#ship"], "at": [2.75, 1.0]}
+  },
+  "abandoned_ship.steps": {
+   "label": "Steps up to the Abandoned Ship", "ground": "shallow", "stand_height": 0.14,
+   "model": {"props": ["overworld/abandoned_ship#steps"], "at": [0.5, 0.0]}
   },
   "rowboat": {
    "label": "Rowing boat on trestles", "model": {"props": ["overworld/rowboat"], "at": [1.5, 1.25]}

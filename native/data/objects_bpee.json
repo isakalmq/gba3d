@@ -1272,6 +1272,21 @@
    "rows": ["348 349 34a"]
   },
   {
+   "type": "abandoned_ship",
+   "secondary": "gTileset_Slateport",
+   "rows": ["358 359 35a 35b 35c 35d", "360 361 362 363 364 365"]
+  },
+  {
+   "type": "water.shallow",
+   "secondary": "gTileset_Slateport",
+   "rows": ["351 352 353 354"]
+  },
+  {
+   "type": "abandoned_ship.steps",
+   "secondary": "gTileset_Slateport",
+   "rows": ["36a"]
+  },
+  {
    "type": "rowboat",
    "secondary": "gTileset_Slateport",
    "rows": ["220 221 222", "228 229 22a"]
@@ -2167,19 +2182,7 @@
   },
   "gTileset_Slateport": {
    "0x243": "bush.round",
-   "0x32d": "bollard",
-   "0x358": "unknown",
-   "0x359": "unknown",
-   "0x35a": "unknown",
-   "0x35b": "unknown",
-   "0x35c": "unknown",
-   "0x35d": "unknown",
-   "0x360": "unknown",
-   "0x361": "unknown",
-   "0x362": "unknown",
-   "0x363": "unknown",
-   "0x364": "unknown",
-   "0x365": "unknown"
+   "0x32d": "bollard"
   },
   "gTileset_Sootopolis": {
    "0x2b0": "water",
