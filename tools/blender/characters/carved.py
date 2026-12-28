@@ -32,9 +32,11 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
     across the lobe that sits. flare(longitude) is how far the ends kick out, and
     sweep(longitude) how far round the head a lock leans on its way down. Hair that is tied up
     lies flat against the head along the hairline, with no ends that hang over it. roll is
-    (height, radius, out(longitude)): the hair swells there into a thick curl round the head.
+    (height, above, below, out(longitude)): the hair widens to there from that far above, and
+    curls in under it.
     """
     crown = height + lift + 0.03
+    square = 2.9 if roll else 2.4  # hair that widens is broader over the crown too
     columns = []
     for a0, a1, start, tip, end, peak in lobes:
         n = max(6, int((a1 - a0) / 5))
@@ -50,23 +52,29 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
             hill = math.sin(math.pi * q) ** 0.6 * min(1.0, 40 / (a1 - a0))
             columns.append((a, hem, hill))
 
+    def widened(a, z):
+        middle, above, below, thick = roll
+        across = max(0, 1 - ((z - middle) / (above if z > middle else below)) ** 2)
+        return thick(a) * across ** (0.85 if z > middle else 0.6)
+
     def out(a, hill, z, t):
         kick = flare(a) * step(0.25, -0.95, z) ** 1.2 * (0.8 + 0.2 * hill)
         if tied:
             grown = 1 - t**3
             return (lift + bulge * hill * step(0, 0.3, t)) * grown - 0.045 * (1 - grown)
         if roll:
-            middle, radius, thick = roll
-            across = max(0, 1 - ((z - middle) / radius) ** 2)
-            kick += thick(a) * (0.85 + 0.15 * hill) * across**0.6
+            kick += widened(a, z) * (0.85 + 0.15 * hill)
         return lift + bulge * hill * step(0, 0.55, t) + kick
 
     def point(a, z, puff):
-        r = (1 - max(0, z / crown) ** 2.4) ** (1 / 2.4) * (1 + puff)
+        r = (1 - max(0, z / crown) ** square) ** (1 / square) * (1 + puff)
         return r * math.sin(a), -r * math.cos(a) * 0.98 + 0.02, z
 
     # Over the crown first, then down each lobe to its own end.
-    rows = [[point(a, z * crown, lift) for a, _, _ in columns] for z in (0.998, 0.98, 0.93, 0.85)]
+    rows = [
+        [point(a, z * crown, lift + (widened(a, z * crown) * 0.85 if roll else 0)) for a, _, _ in columns]
+        for z in (0.998, 0.98, 0.93, 0.85)
+    ]
     top = 0.76 * crown
     steps = 22 if roll else 10
     for i in range(steps + 1):
@@ -93,8 +101,9 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll
 #   bulge    how far each lobe swells
 #   flare    how far the ends kick out: everywhere, and extra at the sides
 #   sweep    degrees that the fringe leans to one side
-#   roll     a thick curl round the head: its height, its radius, and how far it stands out
-#            at the sides and at the back
+#   roll     hair that widens all the way down to a thick curl: the height of the curl, how far
+#            above it the widening starts, how far it goes below, and how far it stands out at
+#            the sides and at the back
 #   tied     True for hair that is pulled up from the hairline
 #   ears     False when the hair covers them
 CUTS = {
@@ -392,15 +401,14 @@ def cut_hair(style, new, height, covered=False):
 
     roll = None
     if "roll" in cut:
-        middle, radius, beside, behind = cut["roll"]
-        begins = math.radians(side[0][0])
+        middle, above, below, beside, behind = cut["roll"]
 
         def thick(a):
-            # Rounded off at the front, where the curl begins beside the face.
-            begun = max(0, min(1, (abs(math.remainder(a, math.tau)) - begins) / 0.45))
-            return (behind + (beside - behind) * step(-0.85, -0.1, math.cos(a))) * math.sqrt(1 - (1 - begun) ** 2)
+            # Nothing over the forehead, where it would hide the eyes.
+            begun = step(0.95, 0.10, math.cos(a))
+            return (behind + (beside - behind) * step(-0.95, -0.1, math.cos(a))) * begun
 
-        roll = middle, radius, thick
+        roll = middle, above, below, thick
     lift, bulge = cut.get("lift", 0.09), cut.get("bulge", 0.115)
     if covered:
         lift, bulge = 0.7 * lift, 0.7 * bulge

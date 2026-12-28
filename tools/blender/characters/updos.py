@@ -66,7 +66,7 @@ MORE_CUTS = {
         sweep=14,
         ears=False,
     ),
-    # Set hair from the sixties: a high crown, a short fringe, and ends in one thick curl.
+    # Set hair from the sixties: a short fringe, and a round shape that widens down to a thick curl.
     "bouffant": dict(
         fringe=[(-58, -14, -0.16, 0.14, 0.34, 0.6), (-14, 24, 0.34, 0.24, 0.38, 0.5), (24, 58, 0.38, 0.14, -0.16, 0.4)],
         side=[
@@ -75,7 +75,7 @@ MORE_CUTS = {
         ],
         lift=0.24,
         bulge=0.06,
-        roll=(-0.32, 0.40, 0.44, 0.18),
+        roll=(-0.24, 1.28, 0.48, 0.45, 0.26),
         sweep=4,
         ears=False,
     ),
