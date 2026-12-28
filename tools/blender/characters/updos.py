@@ -52,18 +52,29 @@ MORE_CUTS = {
         lift=0.11,
         bulge=0.08,
     ),
-    # Short, with one thick lock that stands up on the crown.
+    # Soft and chin-length beside the face, with one thick lock that stands up on the crown.
     "cowlick": dict(
-        fringe=JAGGED_FRINGE,
+        fringe=[(-66, 10, 0.04, 0.06, 0.56, 0.24), (10, 66, 0.56, 0.08, 0.04, 0.72)],
         side=[
-            (72, 104, 0.12, -0.30, -0.10, 0.5),
-            (104, 140, -0.10, -0.60, -0.40, 0.55),
-            (140, 180, -0.40, -0.70, -0.56, 0.6),
+            (66, 104, 0.04, -0.92, -0.56, 0.4),
+            (104, 142, -0.56, -0.94, -0.72, 0.55),
+            (142, 180, -0.72, -0.96, -0.84, 0.6),
         ],
         lift=0.12,
-        bulge=0.12,
-        flare=(0.08, 0.08),
-        sweep=12,
+        bulge=0.10,
+        flare=(0.12, 0.10),
+        sweep=14,
+        ears=False,
+    ),
+    # A smooth, round bob: one piece all the way round, and a fringe that is part of it.
+    "pageboy": dict(
+        fringe=[(-56, 16, 0.06, 0.12, 0.46, 0.35), (16, 56, 0.46, 0.14, 0.06, 0.7)],
+        side=[(56, 112, 0.06, -0.80, -0.74, 0.55), (112, 180, -0.74, -0.80, -0.79, 0.6)],
+        lift=0.17,
+        bulge=0.07,
+        flare=(-0.06, -0.02),
+        sweep=6,
+        ears=False,
     ),
     # Two big puffs that stand up from the corners of the head.
     "puffs": dict(
@@ -234,8 +245,6 @@ def cowlick(new, height):
             (-0.44, -0.18, height + 0.62, 0.015),
         ),
     )
-    for s in (-1, 1):
-        tuft(new, (s * 0.80, 0.02, 0.34), (s * 1.34, 0.0, 0.16), 0.30, bend=(0, 0, 0.08), flat=0.8)
 
 
 def puffs(new, height):

@@ -640,7 +640,7 @@
       "build": "woman", "skin": "#FAD6BE",
       "hair": {"style": "ringlets", "colour": "#F2D65C"},
       "eyes": {"style": "lashes", "colour": "#5A6AB0"},
-      "top": {"style": "dress", "sleeves": "long", "colour": "#8E4A9C", "sleeve_colour": "#F0EEF8", "collar": "ruff", "collar_colour": "#FAFAFE"},
+      "top": {"style": "dress", "sleeves": "long", "colour": "#CE2440", "sleeve_colour": "#F0EEF8", "collar": "ruff", "collar_colour": "#FAFAFE"},
       "bottom": {"style": "longskirt"},
       "belt": "#D8B84C", "shoes": "#D8C46A"
     },
@@ -672,11 +672,11 @@
     },
     "FLANNERY": {
       "build": "woman", "skin": "#F7C59D",
-      "hair": {"style": "fountain", "colour": "#F0722C"}, "accent": "#5AA0E0",
+      "hair": {"style": "fountain", "colour": "#E0607E"}, "accent": "#5AA0E0",
       "eyes": {"style": "lashes", "colour": "#B0483A"}, "brows_always": "stern",
       "top": {"style": "tshirt", "colour": "#3A3640", "crop": true},
       "bottom": {"style": "wide", "colour": "#5E9ADA"},
-      "belt": "#F0722C", "buckle": "#F6F6FA", "shoes": "#33303A"
+      "belt": "#C24A68", "buckle": "#F6F6FA", "shoes": "#33303A"
     },
     "WINONA": {
       "build": "woman", "skin": "#F7C59D",
@@ -723,12 +723,12 @@
       "belt": "#33303A", "buckle": "#D4D4DE", "shoes": "#9A6440"
     },
     "ANABEL": {
-      "build": "teen", "skin": "#F8CDB4",
+      "build": "woman", "blush": "#F49AA8", "skin": "#F8CDB4",
       "hair": {"style": "cowlick", "colour": "#9A62CC"},
-      "eyes": {"style": "round", "colour": "#5A3A8A"},
+      "eyes": {"style": "big", "colour": "#5A3A8A"},
       "top": {"style": "longsleeve", "colour": "#F8F6FC", "collar": "points", "collar_colour": "#F6F6FC", "zip": "#F4C24A"},
-      "jacket": {"colour": "#D690F4"},
-      "bottom": {"style": "pants", "colour": "#A866CE"},
+      "jacket": {"colour": "#D690F4", "hem": 1.04},
+      "bottom": {"style": "wide", "colour": "#A866CE"},
       "shoes": "#7A4498"
     },
     "TUCKER": {
@@ -742,7 +742,7 @@
     },
     "GRETA": {
       "build": "teen", "skin": "#F7C59D",
-      "hair": {"style": "bob", "colour": "#F2D250"},
+      "hair": {"style": "pageboy", "colour": "#F2D250"},
       "eyes": {"style": "round", "colour": "#3A72C0"},
       "top": {"style": "longsleeve", "colour": "#3A3944", "sleeve_colour": "#4C6CAC", "crossed": true, "collar_colour": "#E04A5C"},
       "bottom": {"style": "pants", "colour": "#6C9CDA"},
@@ -820,7 +820,7 @@
     "BARD": {
       "build": "elder", "arms": "back", "skin": "#F6C8A4",
       "hair": {"style": "frizz", "colour": "#4F9A2A"}, "beard": "goatee", "moustache": true,
-      "glasses": "#5A5A84",
+      "glasses": "#F8F8FC",
       "eyes": {"style": "round", "colour": "#2E4A20"},
       "top": {"style": "longsleeve", "colour": "#6CBA34", "collar": "points", "collar_colour": "#F0F0F4"},
       "bottom": {"style": "pants", "colour": "#A2482E"},
