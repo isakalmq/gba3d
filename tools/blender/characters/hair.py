@@ -4,7 +4,7 @@ import math
 
 
 from carved import CUTS, cut_hair, side_locks, tonsure
-from headwear import BRIMMED, HATS, tip_back
+from headwear import HATS, TIPPED, tip_back
 from shapes import Part, angles, signed_pow, step
 
 
@@ -314,7 +314,7 @@ def hair_parts(recipe, build, centre):
     if hat in HATS:
         under = len(parts)
         HATS[hat](part, recipe["hat"], height)
-        if hat in BRIMMED:
+        if hat in TIPPED:
             tip_back(parts[under:])
     if hat in ("beanie", "cap"):
         shell("Hat", lambda u, v: 0.23, 1.19, 1.13, height + 0.33)

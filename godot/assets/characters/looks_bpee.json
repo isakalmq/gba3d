@@ -12,11 +12,11 @@
   "RIVAL_BRENDAN_NORMAL": {"model": "characters/generated/brendan_normal"},
   "MAY_NORMAL": {"note": "the girl: green bandana, red tunic over shorts, green bag on the belt; the player or the rival", "model": "characters/generated/may_normal"},
   "RIVAL_MAY_NORMAL": {"model": "characters/generated/may_normal"},
-  "MOM": {"note": "the player's mom (house, bedroom, outside on moving day): auburn hair, pink top", "model": "Casual2_Female", "colours": {"Skin": "light", "Hair": "9c4a2e", "Shirt": "e88aa6", "Pants": "8c2e3b", "Belt": "f0f0f0"}, "height": 1.65},
+  "MOM": {"note": "the player's mom (house, bedroom, outside on moving day): brown hair with a blue clip, pink top", "model": "characters/generated/mom", "height": 1.65},
   "WOMAN_4": {"note": "the rival's mom: dark hair, green top", "model": "characters/generated/woman_4", "height": 1.65},
   "NORMAN": {"note": "Dad: slicked black hair, red jacket over a black shirt", "model": "characters/generated/norman", "height": 1.7},
   "NINJA_BOY": {"note": "the rival's little brother or sister, and other small children: cropped pink hair, khaki suit", "model": "characters/generated/ninja_boy", "height": 1.0},
-  "PROF_BIRCH": {"note": "Professor Birch: brown hair and beard, lab coat over a green shirt", "model": "Doctor_Male_Old", "colours": {"Skin": "tan", "Hair": "5a3a22", "Main": "f2f2ee", "Black": "2f4f3a", "Brown": "6b4a2e"}, "height": 1.75},
+  "PROF_BIRCH": {"note": "Professor Birch: red-brown hair and beard, lab coat over a green shirt, shorts and sandals", "model": "characters/generated/prof_birch", "height": 1.75},
   "SCIENTIST_1": {"note": "Birch's aide in the lab, and Devon's researchers in Rustboro", "model": "characters/generated/scientist_1", "height": 1.65},
   "TWIN": {"note": "the little girl by Littleroot's sign (and at the Route 101 exit)", "model": "characters/generated/twin", "height": 1.05},
   "FAT_MAN": {"note": "the man who talks about Birch", "model": "characters/generated/fat_man", "height": 1.65},
@@ -73,6 +73,14 @@
   "BOY_3": {"note": "a boy with navy hair and a pink vest", "model": "characters/generated/boy_3", "height": 1.35},
   "PSYCHIC_M": {"note": "a psychic with windswept pink hair", "model": "characters/generated/psychic_m", "height": 1.4},
   "HEX_MANIAC": {"note": "a hex maniac: long black hair, pink dress", "model": "characters/generated/hex_maniac", "height": 1.65},
-  "STEVEN": {"note": "Steven Stone: silver hair, dark suit with purple lapels", "model": "characters/generated/steven", "height": 1.75}
+  "STEVEN": {"note": "Steven Stone: silver hair, dark suit with purple lapels", "model": "characters/generated/steven", "height": 1.75},
+  "SAILOR": {"note": "a sailor: small blue and white hat, wide blue collar", "model": "characters/generated/sailor", "height": 1.7},
+  "ARCHIE": {"note": "Archie, Team Aqua's leader: bandana with the team's mark, black beard, gold chain", "model": "characters/generated/archie", "height": 1.8},
+  "MAXIE": {"note": "Maxie, Team Magma's leader: red hair, long red coat", "model": "characters/generated/maxie", "height": 1.75},
+  "WALLACE": {"note": "Wallace: white beret, blue hair over one eye", "model": "characters/generated/wallace", "height": 1.75},
+  "LINK_RECEPTIONIST": {"note": "an attendant in the link rooms and Battle Pike: green hair, headdress and apron", "model": "characters/generated/link_receptionist", "height": 1.65},
+  "REPORTER_F": {"note": "Gabby and other reporters: short navy hair, a microphone in one hand", "model": "characters/generated/reporter_f", "height": 1.65},
+  "CAMERAMAN": {"note": "Ty, the cameraman: cap on backwards, camera on his shoulder", "model": "characters/generated/cameraman", "height": 1.7},
+  "COOK": {"note": "a cook: chef's hat, white jacket and apron", "model": "characters/generated/cook", "height": 1.65}
  }
 }

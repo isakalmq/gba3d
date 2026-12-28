@@ -272,10 +272,13 @@ def buckle_part(belt, waist):
     return plate
 
 
-def chest_mark(cloth, waist):
+def chest_mark(cloth, waist, jacket=False):
     """Team Magma's mark on the front of a shirt, above the belt."""
     mark = Part(TORSO, "Mark", "hem")
     size, top = (0.46, 1.70) if waist < 1.1 else (0.37, 1.74)
+    if jacket:
+        # Small enough to show between the edges of an open coat.
+        size, top = 0.25, 1.66
     magma_mark(mark, lambda x, y, lift: cloth.hit((x * size, 0.02, top - y * size), FRONT)[0] + FRONT * (0.018 * lift))
     return mark
 
@@ -346,6 +349,120 @@ def vest_pockets(cloth):
         for z, tall in ((1.60, 0.16), (1.24, 0.19)):
             pocket = [(z, 0.085), (z - 0.02, 0.092), (z - tall + 0.03, 0.092), (z - tall, 0.075)]
             parts.append(panel(cloth, "Pocket", pocket, 0.024, 5, centre=s * 0.30))
+    return parts
+
+
+def sailor_collar(cloth, tie):
+    """A wide flat collar: a V in front, a square on the back, with a pale line along its edge."""
+    parts = []
+    for s in (-1, 1):
+        fold = Part(TORSO, "Collar", "hem")
+        rows = []
+        # Inner and outer edge, from the neck down to where the two sides meet.
+        for z, a, b in (
+            (1.89, 0.235, 0.36),
+            (1.85, 0.21, 0.375),
+            (1.74, 0.115, 0.34),
+            (1.62, 0.06, 0.23),
+            (1.50, 0.0, 0.05),
+        ):
+            outer, inner = [], []
+            for i in range(5):
+                p, _ = cloth.hit((s * (a + (b - a) * i / 4), 0.02, z), FRONT)
+                outer.append(p + FRONT * 0.026)
+                inner.append(p - FRONT * 0.02)
+            rows.append(outer + inner[::-1])
+        fold.surface(rows, folded=True)
+        parts.append(fold)
+        line = Part(TORSO, "Shirt", "hem")
+        path = ((0.325, 1.90), (0.335, 1.82), (0.30, 1.73), (0.19, 1.62), (0.06, 1.535))
+        line.ribbon(smooth_normals([cloth.hit((s * x, 0.02, z), FRONT) for x, z in path]), 0.034, 0.036)
+        parts.append(line)
+    square = [(1.95, 0.35), (1.90, 0.41), (1.75, 0.44), (1.47, 0.44), (1.45, 0.41)]
+    parts.append(panel(cloth, "Collar", square, 0.028, 11, side=BACK))
+    path = [(-0.37, 1.90), (-0.39, 1.75), (-0.39, 1.515), (-0.20, 1.505), (0, 1.505)]
+    path += [(-x, z) for x, z in path[-2::-1]]
+    line = Part(TORSO, "Shirt", "hem")
+    line.ribbon(smooth_normals([cloth.hit((x, 0.02, z), BACK) for x, z in path]), 0.034, 0.038)
+    parts.append(line)
+    if tie:
+        at = cloth.hit((0, 0.02, 1.50), FRONT)[0]
+        knot = Part(["Torso", "Abdomen"], "Tie")
+        knot.oval(at + FRONT * 0.04, (0.065, 0.055, 0.06), 12, 8)
+        for s in (-1, 1):
+            tip = Vector((s * 0.13, -0.05, -0.24))
+            leaf = [(at + FRONT * 0.03 + tip * t, w) for t, w in ((0, 0.03), (0.3, 0.06), (0.75, 0.075), (1, 0.03))]
+            knot.taper(leaf, 10, flat=0.36, facing=FRONT)
+        parts.append(knot)
+    return parts
+
+
+def long_apron(width, depth, waist, hem):
+    """A cook's apron over trousers, tied round the waist and open behind."""
+    apron = Part(TORSO, "Trim", "hem")
+    rows = []
+    for z, wide, reach in (
+        (waist + 0.09, 1.09, 100),
+        (waist + 0.08, 1.12, 104),
+        (waist - 0.02, 1.13, 104),
+        (waist - 0.05, 1.12, 96),
+        (0.72, 1.17, 84),
+        (hem + 0.03, 1.22, 78),
+        (hem, 1.21, 74),
+    ):
+        row = []
+        turns = [math.radians(reach * (i / 10 - 1)) for i in range(21)]
+        for thickness, path in ((0, turns), (0.03, reversed(turns))):
+            for a in path:
+                rx, ry = width * wide - thickness, depth * wide * 1.07 - thickness
+                row.append((rx * math.sin(a), 0.02 - ry * math.cos(a), z))
+        rows.append(row)
+    apron.surface(rows, folded=True)
+    return [apron]
+
+
+def microphone_parts():
+    """A microphone in the right hand, held up to the mouth."""
+    foot, head = Vector((-0.12, -0.70, 1.60)), Vector((-0.05, -0.80, 2.03))
+    handle = Part(["Torso"], "Mic")
+    handle.taper([(foot.lerp(head, t), r) for t, r in ((0, 0.035), (0.06, 0.05), (0.7, 0.062), (0.9, 0.08))], 12)
+    ball = Part(["Torso"], "MicHead")
+    ball.oval(head, (0.105, 0.105, 0.115), 14, 8)
+    return [handle, ball]
+
+
+def camera_parts():
+    """A television camera on the left shoulder, in front of the eye that looks through it."""
+    parts = []
+    x, z = 0.30, 2.46
+
+    def tube(material, sections, power=1.0, n=20):
+        """Cross sections from the back to the front: (y, half width, half height[, up])."""
+        piece = Part(["Torso"], material)
+        rows = []
+        for y, w, h, *up in sections:
+            row = []
+            for a in angles(n):
+                u, v = signed_pow(math.cos(a), power), signed_pow(math.sin(a), power)
+                row.append((x + w * u, y, z + (up[0] if up else 0) + h * v))
+            rows.append(row)
+        piece.surface(rows)
+        parts.append(piece)
+
+    body = ((-0.56, 0.13, 0.15), (-0.58, 0.17, 0.19), (-0.80, 0.18, 0.20), (-1.02, 0.17, 0.19), (-1.04, 0.13, 0.15))
+    tube("Camera", body, 0.4)
+    tube(
+        "Camera",
+        ((-1.00, 0.12, 0.12), (-1.16, 0.12, 0.12), (-1.17, 0.155, 0.155), (-1.28, 0.165, 0.165), (-1.28, 0.12, 0.12)),
+    )
+    tube("Lens", ((-1.24, 0.12, 0.12), (-1.285, 0.118, 0.118), (-1.30, 0.07, 0.07)))
+    # The grip on top.
+    tube(
+        "Grip",
+        ((-0.64, 0.10, 0.03, 0.23), (-0.66, 0.12, 0.05, 0.23), (-0.96, 0.12, 0.05, 0.23), (-0.98, 0.10, 0.03, 0.23)),
+        0.6,
+        12,
+    )
     return parts
 
 

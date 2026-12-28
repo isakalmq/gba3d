@@ -338,11 +338,11 @@ and Professor Birch's lab, and a few people in Oldale:
 |---|---|---|
 | `RIVAL_BRENDAN_NORMAL`, `BRENDAN_NORMAL` | the rival (or player) Brendan | generated |
 | `RIVAL_MAY_NORMAL`, `MAY_NORMAL` | the rival (or player) May | generated |
-| `MOM` | the player's mom | `Casual2_Female` |
+| `MOM` | the player's mom | generated |
 | `WOMAN_4` | the rival's mom | `Casual3_Female` |
 | `NORMAN` | Dad | `Suit_Male` |
 | `NINJA_BOY` | the rival's sibling | `Ninja_Male` (child height) |
-| `PROF_BIRCH` | Professor Birch | `Doctor_Male_Old` |
+| `PROF_BIRCH` | Professor Birch | generated |
 | `SCIENTIST_1` | Birch's aide | `Doctor_Male_Young` |
 | `TWIN` | the little girl in town | generated |
 | `FAT_MAN` | the man in town | generated |

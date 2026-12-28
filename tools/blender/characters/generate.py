@@ -199,6 +199,7 @@ ROUGH = {
     "Hair": 0.55,
     "Lenses": 0.2,
     "Screen": 0.25,
+    "Lens": 0.2,
 }
 
 
@@ -280,6 +281,12 @@ def trim_colours(recipe):
         "Lenses": recipe.get("lenses") or goggles.get("lenses"),
         "Console": "#F1EFF6" if recipe.get("holds") == "console" else None,
         "Screen": "#4C5C74" if recipe.get("holds") == "console" else None,
+        "Mic": "#34363F" if recipe.get("holds") == "microphone" else None,
+        "MicHead": "#C4C8D4" if recipe.get("holds") == "microphone" else None,
+        "Camera": "#3C3F4A" if recipe.get("holds") == "camera" else None,
+        "Grip": "#9A9CA6" if recipe.get("holds") == "camera" else None,
+        "Lens": "#8FA6C8" if recipe.get("holds") == "camera" else None,
+        "Earring": recipe.get("earrings"),
         "Belt": recipe.get("belt") if isinstance(recipe.get("belt"), str) else None,
         "Bag": bag.get("colour"),
         "BagLid": bag.get("lid", bag.get("colour")),

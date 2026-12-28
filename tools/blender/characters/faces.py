@@ -92,6 +92,8 @@ def face_parts(recipe, build, centre):
                     )
                 ]
             )
+        if recipe.get("earrings"):
+            part("Earring").oval(point(s * 1.10, -0.10, ez - 0.42), (0.09 * R, 0.09 * R, 0.10 * R), 10, 6)
         if style in ("closed", "narrow"):
             continue
 
@@ -263,6 +265,8 @@ def face_parts(recipe, build, centre):
         part("Hair").surface(rows, cyclic=True)
     elif recipe.get("beard"):
         beard = part("Hair")
+        # Along the jaw it leaves the mouth clear.
+        front, rise, corner = (-0.84, 0.98, 2.2) if recipe["beard"] == "jaw" else (-0.54, 0.64, 4)
         # Follow the cheeks down to the chin. Keep the eyes clear, even under a brim.
         rows = []
         for t, r in (
@@ -277,7 +281,7 @@ def face_parts(recipe, build, centre):
         ):
             row = []
             for a in angles(28):
-                z0 = -0.54 + 0.64 * abs(math.sin(a)) ** 4
+                z0 = front + rise * abs(math.sin(a)) ** corner
                 z = z0 * (1 - t) - height * 1.06 * t
                 q = r * radius(max(-height * 0.91, z))
                 row.append(point(q * math.sin(a), -q * depth * math.cos(a), z))

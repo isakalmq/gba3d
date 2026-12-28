@@ -394,15 +394,132 @@ def swim_cap(part, hat, height):
     cap.surface(part("Hat"), "Hat", "Hat", rim=1.012)
 
 
+def beret(part, hat, height):
+    """A wide, soft disc of felt on a narrow band, pulled back and to one side."""
+    cloth = part("Hat")
+    top = height + 0.24
+    rows = [
+        (0.44, 1.00, 1.00),
+        (0.42, 1.12, 1.09),
+        (0.48, 1.16, 1.13),
+        (0.56, 1.17, 1.14),
+        (0.62, 1.32, 1.28),
+        (0.74, 1.50, 1.44),
+        (0.90, 1.54, 1.48),
+        (top - 0.16, 1.44, 1.38),
+        (top - 0.03, 1.10, 1.06),
+        (top + 0.02, 0.60, 0.58),
+        (top + 0.03, 0.20, 0.20),
+    ]
+
+    def slouch(p, a, i):
+        k = step(0.56, 0.90, p.z)
+        p.y += 0.16 * k
+        p.x += 0.12 * k
+        p.z += 0.03 * k * math.sin(3 * a + 0.6)
+
+    cloth.loft(rows, 32, warp=slouch)
+    cloth.taper([(Vector((0.10, 0.16, top - 0.02)), 0.07), (Vector((0.12, 0.18, top + 0.16)), 0.05)], 8)
+    lean = Matrix.Rotation(math.radians(7), 3, "Y")
+    for v in cloth.bm.verts:
+        v.co = lean @ v.co
+
+
+def sailor_hat(part, hat, height):
+    """A small round cap that sits on top of the head, inside a stiff brim that is turned up all round."""
+    top = height + 0.44
+    part("Hat").loft(
+        [
+            (0.60, 0.90, 0.90),
+            (0.60, 1.06, 1.03),
+            (0.95, 1.10, 1.07),
+            (top - 0.12, 1.07, 1.04),
+            (top - 0.02, 0.92, 0.90),
+            (top + 0.02, 0.50, 0.50),
+        ],
+        28,
+    )
+    part("Band").loft(
+        [
+            (0.62, 0.98, 0.95),
+            (0.55, 1.10, 1.07),
+            (0.60, 1.17, 1.14),
+            (0.86, 1.24, 1.21),
+            (0.91, 1.22, 1.19),
+            (0.90, 1.16, 1.13),
+            (0.74, 1.06, 1.03),
+        ],
+        28,
+    )
+
+
+def chef_hat(part, hat, height):
+    """A tall straight band under a puffed crown, gathered in soft pleats."""
+    part("Hat").loft(
+        [(0.46, 0.96, 0.94), (0.44, 1.10, 1.07), (0.48, 1.13, 1.10), (0.94, 1.10, 1.07), (0.98, 1.05, 1.02)], 28
+    )
+    top = height + 0.66
+
+    def pleat(p, a, i):
+        k = 1 + 0.045 * math.cos(8 * a) * step(top, 0.96, p.z)
+        p.x *= k
+        p.y *= k
+
+    part("Hat").loft(
+        [
+            (0.92, 0.96, 0.93),
+            (0.96, 1.08, 1.05),
+            (1.08, 1.26, 1.22),
+            (1.28, 1.33, 1.29),
+            (top - 0.14, 1.24, 1.20),
+            (top - 0.02, 0.98, 0.95),
+            (top + 0.03, 0.50, 0.48),
+        ],
+        48,
+        warp=pleat,
+    )
+
+
+def headdress(part, hat, height):
+    """A maid's band over the front of the hair, with a frill that stands up."""
+    crown = height + 0.20
+    rows = []
+    count = 45
+    for i in range(count):
+        b = math.radians(-66 + 132 * i / (count - 1))
+        x, z = 1.10 * math.sin(b), crown * 0.97 * math.cos(b) ** 0.72
+        foot, out = Vector((x, -0.50 + 0.30 * abs(math.sin(b)), z - 0.07)), Vector((math.sin(b), -0.30, math.cos(b)))
+        ends = min(1.0, 0.25 + min(i, count - 1 - i) / 5)
+        tall = (0.30 + 0.045 * math.cos(math.tau * i / 5)) * ends
+        ripple = 0.035 * math.sin(math.tau * i / 5) * ends
+        rows.append(
+            [
+                foot + Vector((0, y, 0)) + out * tall * t
+                for t, y in (
+                    (0, -0.09),
+                    (0.42, -0.10),
+                    (0.50, -0.045),
+                    (0.95, -0.06 + ripple),
+                    (1.0, -0.02 + ripple),
+                    (0.95, 0.02 + ripple),
+                    (0.5, 0.03),
+                    (0, 0.09),
+                )
+            ]
+        )
+    part("Hat").surface(rows)
+
+
 def tip_back(parts):
-    """Push a hat with a brim up from the forehead: the camera looks down on the face."""
+    """Push a hat up from the forehead: the camera looks down on the face."""
     turn = Matrix.Rotation(math.radians(-13), 3, "X")
     for p in parts:
         for v in p.bm.verts:
             v.co = turn @ v.co
 
 
-BRIMMED = {"straw", "felt", "uniform"}
+# Hats that would hide the face from the game camera if they sat level.
+TIPPED = {"straw", "felt", "uniform", "beret", "sailor", "chef"}
 HATS = {
     "knit": knit_cap,
     "bandana": bandana,
@@ -415,4 +532,8 @@ HATS = {
     "headband": headband,
     "swimcap": swim_cap,
     "hood": hood,
+    "beret": beret,
+    "sailor": sailor_hat,
+    "chef": chef_hat,
+    "headdress": headdress,
 }

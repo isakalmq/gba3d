@@ -311,6 +311,38 @@ CUTS = {
     ),
     # Two round bunches beside the face.
     "bunches": dict(fringe=JAGGED_FRINGE, side=GATHERED_SIDE, lift=0.10, bulge=0.08),
+    # Combed back from a peak on the forehead, down to the jaw beside the face.
+    "sleek": dict(
+        fringe=[
+            (-74, -30, 0.06, 0.02, 0.74, 0.12),
+            (-30, 0, 0.74, 0.62, 0.66, 0.6),
+            (0, 30, 0.66, 0.62, 0.74, 0.4),
+            (30, 74, 0.74, 0.02, 0.06, 0.88),
+        ],
+        side=[
+            (74, 106, 0.06, -0.66, -0.52, 0.45),
+            (106, 142, -0.52, -0.86, -0.74, 0.5),
+            (142, 180, -0.74, -0.92, -0.82, 0.6),
+        ],
+        lift=0.09,
+        bulge=0.09,
+        flare=(0.05, 0.16),
+        ears=False,
+    ),
+    # One long lock that falls over half of an eye, and ends that curl up beside the jaw.
+    "veil": dict(
+        fringe=[(-74, -26, 0.04, -0.02, 0.52, 0.22), (-26, 74, 0.52, -0.24, 0.02, 0.70)],
+        side=[
+            (74, 106, 0.02, -0.56, -0.40, 0.5),
+            (106, 142, -0.40, -0.80, -0.66, 0.5),
+            (142, 180, -0.66, -0.86, -0.74, 0.6),
+        ],
+        lift=0.08,
+        bulge=0.10,
+        flare=(0.05, 0.14),
+        sweep=12,
+        ears=False,
+    ),
     # Short, with ends that flick out beside the cheeks.
     "flicked": dict(
         fringe=JAGGED_FRINGE,
@@ -574,6 +606,30 @@ def flicked(new, height):
         tuft(new, (s * 0.94, 0.16, -0.42), (s * 1.50, 0.16, -0.44), 0.21, bend=(0, 0, -0.08))
 
 
+def sleek(new, height):
+    """The ends turn out at the jaw."""
+    for s in (-1, 1):
+        tuft(new, (s * 0.96, -0.10, -0.36), (s * 1.46, -0.22, -0.66), 0.22, bend=(0, 0, -0.10))
+        tuft(new, (s * 0.90, 0.24, -0.52), (s * 1.40, 0.24, -0.86), 0.25, bend=(0, 0, -0.10))
+
+
+def veil(new, height):
+    """A curl on each side that turns up at its end, over a shorter one."""
+    for s in (-1, 1):
+        new().taper(
+            [
+                (Vector((s * 0.98, -0.16, -0.14)), 0.12),
+                (Vector((s * 1.12, -0.22, -0.40)), 0.17),
+                (Vector((s * 1.30, -0.26, -0.54)), 0.15),
+                (Vector((s * 1.50, -0.28, -0.50)), 0.09),
+                (Vector((s * 1.60, -0.28, -0.36)), 0.015),
+            ],
+            10,
+            flat=0.8,
+        )
+        tuft(new, (s * 0.92, 0.22, -0.46), (s * 1.40, 0.24, -0.74), 0.23, bend=(0, 0, -0.12))
+
+
 def windswept(new, height):
     """Long points that all lean the same way."""
     for foot, tip, w in (
@@ -679,6 +735,8 @@ def side_locks(new, height):
 
 
 EXTRAS = {
+    "sleek": sleek,
+    "veil": veil,
     "windswept": windswept,
     "crested": crested,
     "curtain": curtain,
