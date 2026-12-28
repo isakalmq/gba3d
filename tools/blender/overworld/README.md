@@ -433,8 +433,8 @@ another, so only the chimney carries the UVs its cement texture needs.
 | market_stall | at most 1,428 per piece, 3,584 across three meshes | 2 | a palette of plain colours |
 | market_goods | at most 1,724 per piece, 11,878 across twelve meshes | 2 | a palette of plain colours |
 | sailboat | 1,742 for one, 3,484 for the pair | 2 | a palette of plain colours |
-| parasol | 2,280–2,776 | 1 | a palette of plain colours |
-| sun_lounger, air_mat | 1,932, 1,992 | 1 | a palette of plain colours |
+| parasol | 3,688–4,536 | 1 | a palette of plain colours |
+| sun_lounger, air_mat | 5,536, 5,300 | 1 | a palette of plain colours |
 | abandoned_ship | 5,995 for the ship, 320 for the ramp | 3 | a palette of plain colours |
 | rowboat | 1,156 | 2 | a palette of plain colours |
 | sea_wall | 56 for a side, 112 for a corner | 1 | a palette of plain colours |

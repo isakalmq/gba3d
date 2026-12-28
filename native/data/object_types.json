@@ -423,10 +423,10 @@
    "label": "Beach parasol", "model": {"props": ["overworld/parasol"], "at": [1.0, 2.42], "flat": true}
   },
   "sun_lounger": {
-   "label": "Sun lounger", "stand_height": 0.23, "model": {"props": ["overworld/sun_lounger"], "at": [0.47, 0.5], "flat": true}
+   "label": "Sun lounger", "stand_height": 0.28, "model": {"props": ["overworld/sun_lounger"], "at": [0.47, 0.5], "flat": true}
   },
   "air_mat": {
-   "label": "Air mat", "stand_height": 0.14, "model": {"props": ["overworld/air_mat"], "at": [0.47, 0.5], "flat": true}
+   "label": "Air mat", "stand_height": 0.18, "model": {"props": ["overworld/air_mat"], "at": [0.47, 0.5], "flat": true}
   },
   "abandoned_ship": {
    "label": "Abandoned Ship", "ground": "shallow", "model": {"props": ["overworld/abandoned_ship#ship"], "at": [2.75, 1.0]}
