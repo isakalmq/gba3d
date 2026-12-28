@@ -1,16 +1,17 @@
-"""Verdanturf Town's log houses: yellow boards, two round posts and a roof of green half-round tiles.
+"""Verdanturf Town's log houses: yellow boards, round posts and a roof of green barrel tiles.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/verdanturf_house.py \
         [-- OUTDIR] [--variant verdanturf_house|verdanturf_house_wide] [--blend FILE]
 
 writes both sizes to godot/assets/overworld, or only --variant's. Read off the Mauville
 tileset (0x388-0x3a1, 16 px a tile): four tiles wide with the door in the second column and
-a window right of it, or five with the door in the middle between two windows. The roof is
-columns of wide tiles with a narrow one between each pair, two pairs to a map tile, under a
-yellow log along the ridge. Units are tiles and the front faces -Y. The origin is the middle
-of the footprint's width, 1.5 tiles north of its south edge, as for the Petalburg houses,
-whose depth, pitch and door height these share. The footprint's top row is roof the player
-walks behind.
+a window right of it, or five with the door in the middle between two windows. The shapes the
+drawing leaves open come from a generated reference picture: a
+symmetric gable on thick brown beams, three rolls of tiles to a map tile with darker tiles
+lying between them, and a post at each corner, front and back. The yellow log along the ridge
+is the drawing's. Units are tiles and the front faces -Y. The origin is the middle of the
+footprint's width, 1.5 tiles north of its south edge, as for the Petalburg houses. The
+footprint's top row is roof the player walks behind.
 """
 
 import math
@@ -26,193 +27,231 @@ HOUSES = {
     "verdanturf_house_wide": (5, 0.0, (-1.0, 1.0)),
 }
 COLOURS = {
-    "navy": "#474f6e",
-    "slate": "#6b6b80",
-    "board": kit.wood("#ecd68a"),
-    "seam": "#cb9450",
-    "log": kit.wood("#f4e19a"),
-    "log_end": "#c08f50",
-    "trim": "#f8ecb4",
-    "frame": kit.wood("#dcb068"),
+    "roll": "#55b069",
+    "pan": "#3a9152",
+    "seam": "#b57c3a",
     "plinth": "#cad8ee",
-    "plinth_top": "#a9bce4",
-    "tile": "#48aa66",
-    "tile_low": "#3a9559",
-    "deck": "#2f4a5c",
-    "steel": "#9aa3bd",
+    "grey": "#8b8a94",
+    "steel": "#b9c0d6",
+    "foot": "#7d5547",
+    "board": kit.wood("#f1d47c"),
+    "post": kit.wood("#e8c063"),
+    "beam": kit.wood("#d2974f"),
+    "log": kit.wood("#f4e19a"),
+    "frame": kit.wood("#dcab5a"),
+    "trim": kit.wood("#f5e6a6"),
 }
-# the wall's face, the back wall's, the ridge, the eaves' reach from it and their height
-FRONT, BACK, RIDGE, RUN, EAVE, RISE = -1.36, 1.0, -0.2, 1.42, 2.6, 0.82
-PITCH = math.atan2(RISE, RUN)
-LENGTH = math.hypot(RUN, RISE)
-TOP = EAVE + RISE
-POST_IN = 0.72  # posts stand this far inside the footprint's ends
-DOOR = (0.86, 2.0)  # the opening
+# the wall's face and the back wall's, with the ridge midway between them
+FRONT, BACK = -1.36, 0.96
+RIDGE = (FRONT + BACK) / 2
+# the roof beams: their underside's height at the walls, slope, reach from the ridge and thickness
+WALL_TOP, PITCH, RUN, BEAM = 2.68, math.radians(34.5), 1.42, 0.17
+SLOPE = math.tan(PITCH)
+TOP = WALL_TOP + (BACK - RIDGE) * SLOPE + BEAM / math.cos(PITCH)  # the beams' upper side at the ridge
+LENGTH = RUN / math.cos(PITCH) - 0.08  # of the tiled slope
+PLINTH, BOARDS, BOARD = 0.55, 5, 0.41  # the footing's height, the boards of a wall and a board's height
+SEAM, ROUND = 0.06, 0.055  # between two boards, and how far a board swells out of the wall
+LAP = ROUND + 0.015  # how far the front and back boards reach over the ends of the end walls' boards
+SKIN = 0.14  # the front wall in front of the house's core, as deep as the windows go
+POST, POST_IN = 0.2, 0.72  # a post's radius, and how far inside the footprint's ends it stands
+DOOR, JAMB = (0.86, 2.0), 0.07  # the opening, and the frame round it
+BACKSET = 0.1  # how far behind the wall's face the door stands
 INSIDE = 1.0  # how far the dark behind the door goes in
+WINDOW = 0.42  # half a window's width; it is three boards high
+ROLLS, COURSES = 3, 5  # rolls of tiles to a map tile, tiles in a roll
 
 
-class House:
-    def __init__(self, name):
-        self.name = name
-        self.width, self.door_x, self.windows = HOUSES[name]
-        self.end = self.width / 2 - 0.13  # the end walls' faces
-        kit.reset()
-        self.palette = kit.Palette("verdanturf_house", COLOURS, rough=0.75)
-        self.glass = {
-            "glass": kit.glass("#6db4f0"),
-        }
-        self.inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
-        self.parts = []
-
-    def mat(self, colour):
-        return self.glass.get(colour) or self.palette[colour]
-
-    def box(self, colour, lo, hi, bevel=0.0, segments=1):
-        self.parts.append(kit.box_minmax("box", lo, hi, self.mat(colour), bevel, segments))
-        return self.parts[-1]
-
-    def profile(self, colour, outline, x, depth, bevel=0.0):
-        """A (y, z) outline extruded along x, centred on x."""
-        ob = kit.extrude("profile", outline, depth, loc=(x, 0, 0), mat=self.mat(colour), bevel=bevel, segments=1)
-        ob.rotation_euler.z = math.pi / 2
-        self.parts.append(ob)
-        return ob
+def seam(i):
+    """The height of the seam under board `i`."""
+    return PLINTH + i * BOARD
 
 
 def underside(y):
-    return TOP - abs(y - RIDGE) * RISE / RUN - 0.06
+    return TOP - abs(y - RIDGE) * SLOPE - BEAM / math.cos(PITCH)
 
 
-def walls(h):
-    end, d0, d1 = h.end, h.door_x - DOOR[0] / 2, h.door_x + DOOR[0] / 2
-    gable = [(FRONT, 0.02), (BACK, 0.02), (BACK, underside(BACK)), (RIDGE, underside(RIDGE)), (FRONT, underside(FRONT))]
-    shell = h.profile("seam", gable, 0, 2 * end - 0.06)
-    kit.cut(shell, (d0, FRONT - 0.5, -0.2), (d1, FRONT + INSIDE, DOOR[1]), h.inside)
-    # the pale footing, in front of the lowest board, with a gap for the door
-    for x0, x1 in ((-end - 0.02, d0 - 0.07), (d1 + 0.07, end + 0.02)):
-        h.box("plinth", (x0, FRONT - 0.05, 0), (x1, FRONT + 0.1, 0.4), 0.012)
-        h.box("plinth_top", (x0, FRONT - 0.045, 0.4), (x1, FRONT + 0.1, 0.5), 0.012)
-    for s in (-1, 1):
-        x0, x1 = sorted((s * (end - 0.1), s * (end + 0.016)))
-        h.box("plinth", (x0, FRONT + 0.05, 0), (x1, BACK + 0.05, 0.4), 0.012)
-        h.box("plinth_top", (x0, FRONT + 0.05, 0.4), (x1, BACK + 0.045, 0.5), 0.012)
-    h.box("plinth", (-end, BACK - 0.1, 0), (end, BACK + 0.05, 0.4), 0.012)
-    # round-edged boards, with the darker wall showing in the seams
-    n, z0 = 7, 0.5
-    step = (2.72 - z0) / n
-    for i in range(n):
-        lo, hi = z0 + i * step + 0.012, z0 + (i + 1) * step - 0.022
-        for x0, x1 in ((-end, d0 - 0.07), (d1 + 0.07, end)) if lo < DOOR[1] else ((-end, end),):
-            h.box("board", (x0, FRONT - 0.035, lo), (x1, FRONT + 0.05, min(hi, 2.66)), 0.022)
-        h.box("board", (-end, BACK - 0.05, lo), (end, BACK + 0.035, min(hi, 2.66)), 0.022)
-    # the gable ends' boards run on up under the roof, cut to its slope
-    zs = [z0 + i * step for i in range(20)]
-    for a, b in zip(zs, zs[1:]):
-        lo, hi = a + 0.012, b - 0.022
-        reach = lambda z: (TOP - 0.08 - z) * RUN / RISE  # noqa: E731 - half the gable's width at z
-        y = [(max(FRONT, RIDGE - reach(z)), min(BACK, RIDGE + reach(z))) for z in (lo, hi)]
-        if y[0][1] - y[0][0] < 0.2:
+def board(p, lo, hi, place, ends):
+    """A board with a rounded face from `lo` to `hi`. `place(along, out, z)` puts a point of it in space,
+    `ends(z)` says where along the wall it starts and stops at that height."""
+    lo, hi = lo + SEAM / 2, hi - SEAM / 2
+    tall = hi - lo
+    face = [(-0.02, 0), (ROUND * 0.55, 0), (ROUND, 0.22), (ROUND, 0.78), (ROUND * 0.55, 1), (-0.02, 1)]
+    n = len(face)
+    verts = [place(ends(lo + t * tall)[k], out, lo + t * tall) for k in (0, 1) for out, t in face]
+    faces = [tuple(range(n)), tuple(range(2 * n - 1, n - 1, -1))]
+    faces += [(i, n + i, n + (i + 1) % n, (i + 1) % n) for i in range(n)]
+    ob = kit.from_pydata("board", verts, faces, p.mat("board"))
+    kit._fix_normals(ob)
+    p.add(ob, 50)
+
+
+def walls(p, width, door_x, windows):
+    end = width / 2 - 0.13 - ROUND  # the end walls' faces
+    gable = [(FRONT + SKIN, 0.02), (BACK, 0.02), (BACK, underside(BACK) + 0.05)]
+    gable += [(RIDGE, underside(RIDGE) + 0.05), (FRONT + SKIN, underside(FRONT + SKIN) + 0.05)]
+    core = p.side("seam", gable, -end, end)
+    half = DOOR[0] / 2 + JAMB
+    kit.cut(core, (door_x - DOOR[0] / 2, FRONT, -0.2), (door_x + DOOR[0] / 2, FRONT + INSIDE, DOOR[1]), p.mat("inside"))
+
+    # the front wall row by row, leaving out the door and the windows
+    door_hole = (door_x - half, door_x + half)
+    window_holes = [(x - WINDOW, x + WINDOW) for x in windows]
+
+    def row(holes):
+        edges = [-end, *(x for hole in sorted(holes) for x in hole), end]
+        return list(zip(edges[::2], edges[1::2]))
+
+    for x0, x1 in row([door_hole]):
+        p.box("plinth", (x0, FRONT, 0), (x1, FRONT + SKIN + 0.01, PLINTH), 0.012)
+    for i in range(BOARDS):
+        holes = [door_hole] if i < BOARDS - 1 else []
+        holes += window_holes if 0 < i < BOARDS - 1 else []
+        for x0, x1 in row(holes):
+            p.box("seam", (x0, FRONT, seam(i)), (x1, FRONT + SKIN + 0.01, seam(i + 1)))
+            # the outer ends reach over the end walls' boards
+            x0, x1 = x0 - LAP * (x0 == -end), x1 + LAP * (x1 == end)
+            board(p, seam(i), seam(i + 1), lambda x, out, z: (x, FRONT - out, z), lambda z, a=x0, b=x1: (a, b))
+    p.box("frame", (-end, FRONT - 0.03, seam(BOARDS)), (end, FRONT + SKIN, underside(FRONT) + 0.06))
+
+    p.box("plinth", (-end - 0.02, FRONT + 0.02, 0), (-end + 0.1, BACK, PLINTH), 0.012)
+    p.box("plinth", (end - 0.1, FRONT + 0.02, 0), (end + 0.02, BACK, PLINTH), 0.012)
+    p.box("plinth", (-end, BACK - 0.1, 0), (end, BACK + 0.02, PLINTH), 0.012)
+    p.box("frame", (-end, BACK - 0.1, seam(BOARDS)), (end, BACK + 0.03, underside(BACK) + 0.06))
+    for i in range(BOARDS):
+        reach = end + LAP
+        board(p, seam(i), seam(i + 1), lambda x, out, z: (x, BACK + out, z), lambda z: (-reach, reach))
+
+    # the end walls' boards run on up between the beams, cut to their slope
+    def across(z):
+        far = min(BACK - RIDGE, (underside(RIDGE) + 0.04 - z) / SLOPE)
+        return RIDGE - far, RIDGE + far
+
+    for i in range(20):
+        if across(seam(i + 1))[1] - RIDGE < 0.12:
+            peak = [(y, seam(i) + SEAM / 2) for y in across(seam(i))] + [(RIDGE, underside(RIDGE) + 0.04)]
+            for s in (-1, 1):
+                p.side("board", peak, *sorted((s * (end - 0.02), s * (end + ROUND))))
             break
-        outline = [(y[0][0], lo), (y[0][1], lo), (y[1][1], hi), (y[1][0], hi)]
-        if y[1][1] - y[1][0] < 0.1:  # the last one is a triangle under the ridge
-            outline[2:] = [(RIDGE, TOP - 0.1)]
         for s in (-1, 1):
-            h.profile("board", outline, s * (end - 0.03), 0.1, 0.015)
-    # posts stand in front of the wall and carry the eaves
+            board(p, seam(i), seam(i + 1), lambda y, out, z, s=s: (s * (end + out), y, z), across)
+
+    # a post near each corner carries the eaves
+    for x in (POST_IN - width / 2, width / 2 - POST_IN):
+        for y in (FRONT - 0.04, BACK + 0.04):
+            top = underside(y) + 0.1
+            p.add(kit.cylinder("post", POST, top - 0.05, (x, y, (top + 0.05) / 2), p.mat("post"), 20), 40)
+            foot = kit.cylinder(
+                "foot", POST + 0.015, 0.12, (x, y, 0.06), p.mat("foot"), 20, bevel=0.012, bevel_segments=1
+            )
+            p.add(foot, 40)
+
+
+def frame(p, colour, x, z, half, tall, y, wide, back, bevel=0.0):
+    """A square frame standing on `z`, its face at `y` and `wide` broad."""
     for s in (-1, 1):
-        x = s * (h.width / 2 - POST_IN)
-        h.parts.append(
-            kit.cylinder("post", 0.17, 2.72, (x, FRONT - 0.07, 1.36), h.mat("log"), 18, bevel=0.02, bevel_segments=1)
-        )
-        kit.smooth(h.parts[-1], 40)
-        h.parts.append(kit.cylinder("foot", 0.2, 0.09, (x, FRONT - 0.07, 0.045), h.mat("slate"), 18))
-    h.box("frame", (-end, FRONT - 0.08, 2.5), (end, FRONT, 2.64), 0.012)
+        a, b = sorted((x + s * half, x + s * (half - wide)))
+        p.box(colour, (a, y, z), (b, back, z + tall), bevel)
+    for z0 in (z, z + tall - wide):
+        p.box(colour, (x - half + wide, y, z0), (x + half - wide, back, z0 + wide), bevel)
 
 
-def window(h, x):
-    y, z0, z1, w = FRONT - 0.035, 1.12, 2.2, 0.38
-    h.box("slate", (x - w, y - 0.02, z0), (x + w, y + 0.03, z1), 0.01)
-    h.box("frame", (x - w + 0.04, y - 0.045, z0 + 0.04), (x + w - 0.04, y + 0.03, z1 - 0.04), 0.012)
-    h.box("trim", (x - w + 0.09, y - 0.055, z0 + 0.1), (x + w - 0.09, y + 0.03, z1 - 0.1), 0.008)
-    mid = (z0 + z1) / 2 + 0.01
-    for lo, hi in ((z0 + 0.17, mid - 0.04), (mid + 0.04, z1 - 0.17)):
-        h.box("slate", (x - w + 0.14, y - 0.06, lo - 0.02), (x + w - 0.14, y, hi + 0.02))
-        h.box("glass", (x - w + 0.16, y - 0.066, lo), (x + w - 0.16, y, hi))
-    h.box("frame", (x - w + 0.09, y - 0.075, mid - 0.025), (x + w - 0.09, y, mid + 0.025), 0.008)
-    h.box("trim", (x - w - 0.02, y - 0.085, z0 - 0.02), (x + w + 0.02, y + 0.02, z0 + 0.06), 0.012)
+def window(p, x):
+    """Two panes in a pale sash, each frame set further back than the one round it."""
+    z, tall, back = seam(1), seam(BOARDS - 1) - seam(1), FRONT + SKIN + 0.01
+    frame(p, "grey", x, z, WINDOW, tall, FRONT - 0.02, 0.06, back)
+    frame(p, "frame", x, z + 0.06, WINDOW - 0.06, tall - 0.12, FRONT + 0.03, 0.075, back, 0.008)
+    frame(p, "trim", x, z + 0.135, WINDOW - 0.135, tall - 0.27, FRONT + 0.06, 0.055, back, 0.008)
+    half, mid = WINDOW - 0.18, z + tall / 2
+    p.box("glass", (x - half, FRONT + 0.1, z + 0.18), (x + half, back, z + tall - 0.18))
+    p.box("frame", (x - WINDOW + 0.13, FRONT + 0.045, mid - 0.045), (x + WINDOW - 0.13, back, mid + 0.045), 0.008)
 
 
-def door(h):
+def door(p, x):
     """A yellow door round one big pane, hinged on the right as in the game's own frames."""
-    x, w, top = h.door_x, DOOR[0] / 2, DOOR[1]
-    y = FRONT
-    for x0, x1 in ((x - w - 0.08, x - w), (x + w, x + w + 0.08)):
-        h.box("navy", (x0, y - 0.06, 0), (x1, y + 0.1, top + 0.08), 0.01)
-    h.box("navy", (x - w, y - 0.06, top), (x + w, y + 0.1, top + 0.08), 0.01)
-    h.box("steel", (x - w, y - 0.05, 0), (x + w, y + INSIDE, 0.03))
-    fixed, h.parts = h.parts, []
-    h.box("log", (x - w + 0.005, y, 0.035), (x + w - 0.005, y + 0.05, top - 0.005), 0.01)
-    h.box("frame", (x - w + 0.1, y - 0.01, 0.3), (x + w - 0.1, y + 0.02, top - 0.13), 0.008)
-    h.box("slate", (x - w + 0.13, y - 0.014, 0.36), (x + w - 0.13, y + 0.02, top - 0.16))
-    h.box("glass", (x - w + 0.17, y - 0.02, 0.42), (x + w - 0.17, y + 0.02, top - 0.2))
-    h.parts.append(kit.sphere("knob", 0.05, (x - w + 0.065, y - 0.03, 0.93), h.mat("steel"), segments=10, rings=6))
-    leaf = kit.door_leaf(h.parts, "swing_right", (x + w - 0.005, y, 0))
-    h.parts = fixed
+    w, top, y = DOOR[0] / 2, DOOR[1], FRONT + BACKSET
+    for x0, x1 in ((x - w - JAMB, x - w), (x + w, x + w + JAMB)):
+        p.box("frame", (x0, FRONT - 0.04, 0), (x1, FRONT + SKIN + 0.01, top), 0.01)
+    p.box("frame", (x - w - JAMB, FRONT - 0.04, top), (x + w + JAMB, FRONT + SKIN + 0.01, seam(BOARDS - 1)), 0.01)
+    p.box("plinth", (x - w, FRONT - 0.03, 0), (x + w, FRONT + INSIDE, 0.03))
+    fixed = p.take()
+    p.box("trim", (x - w + 0.005, y, 0.035), (x + w - 0.005, y + 0.05, top - 0.005), 0.01)
+    frame(p, "grey", x, 0.36, w - 0.12, top - 0.52, y - 0.025, 0.055, y + 0.02, 0.006)
+    p.box("glass", (x - w + 0.17, y - 0.008, 0.41), (x + w - 0.17, y + 0.02, top - 0.21))
+    p.box("grey", (x - w + 0.02, y - 0.02, 0.76), (x - w + 0.12, y + 0.02, 1.0), 0.006)
+    p.add(kit.sphere("knob", 0.045, (x - w + 0.075, y - 0.045, 0.88), p.mat("steel"), segments=10, rings=6), 40)
+    leaf = kit.door_leaf(p.take(), "swing_right", (x + w - 0.005, y, 0))
+    p.made = fixed
     return leaf
 
 
-def roof(h):
-    half = h.width / 2 - 0.02
-    t = 0.07 / math.cos(PITCH)
-    a, b = RIDGE - RUN, RIDGE + RUN
-    deck = [(a, EAVE - t), (RIDGE, TOP - t), (b, EAVE - t), (b, EAVE + t), (RIDGE, TOP + t), (a, EAVE + t)]
-    h.profile("deck", deck, 0, 2 * half)
+def roof(p, width):
+    half = width / 2 - 0.02
+    out, up = math.sin(PITCH), math.cos(PITCH)
 
-    def tile(colour, side, x, d0, d1, w, height):
-        """A half-round tile on one slope, from d0 to d1 down from the ridge."""
-        n = 6
-        arc = [(w * math.cos(math.pi * i / n), height * math.sin(math.pi * i / n) ** 0.6) for i in range(n + 1)]
-        ob = kit.extrude("tile", arc, d1 - d0, mat=h.mat(colour), bevel=0.01, segments=1)
-        kit.smooth(ob, 35)
-        d = (d0 + d1) / 2
-        ob.rotation_euler.x = -side * PITCH
-        nz, ny = math.cos(PITCH), side * math.sin(PITCH)
-        ob.location = (x, RIDGE + side * d * math.cos(PITCH) + ny * 0.065, TOP - d * math.sin(PITCH) + nz * 0.065)
-        h.parts.append(ob)
+    def on_slope(side, x, down, high):
+        """A point `down` the slope from the ridge and `high` off the beams."""
+        return (x, RIDGE + side * (down * up + high * out), TOP - down * out + high * up)
 
-    count = h.width * 2
-    pitch = 2 * half / count
+    # the beams: a plate under the tiles, and a board along each gable a little in front of it
+    tip = RUN / up
+    for x0, x1, foot, d in (
+        (-half, half, 0.0, tip),
+        (-half - 0.02, -half + 0.1, 0.02, tip + 0.02),
+        (half - 0.1, half + 0.02, 0.02, tip + 0.02),
+    ):
+        low = BEAM + foot
+        for side in (-1, 1):
+            outline = [on_slope(side, 0, d, 0)[1:], on_slope(side, 0, d, -low)[1:]]
+            outline += [(RIDGE, TOP - low / up), (RIDGE, TOP)]
+            p.side("beam", outline if side < 0 else outline[::-1], x0, x1, 0.012)
+
+    # the darker tiles between the rolls: courses right across, half a tile out of step with them
+    long = LENGTH / COURSES
+    downs = [0.0, *((i + 0.5) * long for i in range(COURSES)), LENGTH]
     for side in (-1, 1):
-        start, stop = 0.1, LENGTH + 0.04
-        for col in range(count):
-            x = (col + 0.5) * pitch - half
-            step = (stop - start) / 3
-            for row in range(3):
-                tile("tile", side, x, start + row * step, start + (row + 1) * step - 0.022, 0.175, 0.1)
-            if col + 1 < count:
-                short = (stop - 0.05 - start) / 4
-                for row in range(4):
-                    d = start + row * short
-                    tile("tile_low", side, x + pitch / 2, d, d + short - 0.022, 0.065, 0.045)
+        for d0, d1 in zip(downs, downs[1:]):
+            corners = [(-half + 0.01, d0), (half - 0.01, d0), (half - 0.01, d1), (-half + 0.01, d1)]
+            foot = [on_slope(side, x, d, 0) for x, d in corners]
+            upper = [on_slope(side, x, d, 0.012 if d == d0 else 0.045) for x, d in corners]
+            faces = [(0, 1, 2, 3), (4, 5, 6, 7), (2, 3, 7, 6), (1, 2, 6, 5), (3, 0, 4, 7), (0, 1, 5, 4)]
+            ob = kit.from_pydata("pan", foot + upper, faces, p.mat("pan"))
+            kit._fix_normals(ob)
+            p.add(ob)
+
+    # the rolls, each tile's wider foot lying over the head of the next
+    n, count = 8, width * ROLLS
+    turn = [(math.cos(math.pi * i / n), math.sin(math.pi * i / n)) for i in range(n + 1)]
+    for side in (-1, 1):
+        for column in range(count):
+            x = (half - 0.115) * (2 * column / (count - 1) - 1)
+            verts, faces = [], []
+            for i in range(COURSES):
+                k = len(verts)
+                for d, r in ((i * long, 0.092), ((i + 1) * long, 0.108)):
+                    verts += [on_slope(side, x + r * c, d, r * 1.15 * s) for c, s in turn]
+                faces += [(k + j, k + j + 1, k + n + 2 + j, k + n + 1 + j) for j in range(n)]
+                faces += [tuple(range(k + n + 1, k + 2 * n + 2))]
+                if side > 0:
+                    faces[-n - 1 :] = [f[::-1] for f in faces[-n - 1 :]]
+            p.add(kit.from_pydata("roll", verts, faces, p.mat("roll")), 40)
+
     # the log along the ridge, its ends showing past the tiles
-    log = kit.cylinder(
-        "ridge", 0.15, 2 * half + 0.1, (0, RIDGE, TOP + 0.13), h.mat("log"), 16, axis="X", bevel=0.02, bevel_segments=1
-    )
-    kit.smooth(log, 40)
-    h.parts.append(log)
-    for s in (-1, 1):
-        x = s * (half + 0.055)
-        h.parts.append(kit.cylinder("end", 0.1, 0.02, (x, RIDGE, TOP + 0.13), h.mat("log_end"), 16, axis="X"))
+    at = (0, RIDGE, TOP + 0.07)
+    log = kit.cylinder("ridge", 0.155, 2 * half + 0.12, at, p.mat("log"), 20, axis="X", bevel=0.02, bevel_segments=1)
+    p.add(log, 40)
 
 
 def build(name, out, blend):
-    h = House(name)
-    walls(h)
-    for x in h.windows:
-        window(h, x)
-    leaf = door(h)
-    roof(h)
-    model = kit.join(h.parts, name)
+    width, door_x, windows = HOUSES[name]
+    kit.reset()
+    inside = kit.material("inside", base=kit.DOOR_INSIDE, rough=0.9)
+    p = kit.Parts(kit.Palette("verdanturf_house", COLOURS, rough=0.75), glass=kit.glass("#6db4f0"), inside=inside)
+    walls(p, width, door_x, windows)
+    for x in windows:
+        window(p, x)
+    leaf = door(p, door_x)
+    roof(p, width)
+    model = kit.join(p.take(), name)
     kit.apply_transforms(model)
     kit.export([model, leaf], name, out, blend)
 
