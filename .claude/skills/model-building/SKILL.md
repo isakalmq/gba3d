@@ -34,17 +34,21 @@ sides. It costs about $0.01. Skip this when only a detail changes.
      above. Emblems, panels and crystals there lie on the roof: they are not a sign on the front.
    - **Roofs are generally symmetric, and either flat or gabled.** A thin strip above the ridge is the back
      half of a gable. Choose another shape only when the drawing clearly shows one.
-2. **Make the turnaround** from those notes, with Muse Image 2, the script's default:
+2. **Make the turnaround** with Muse Image 2, the script's default. Say in a sentence or two what the building
+   is, and leave the details to the drawing: a long list of parts makes the result plainer and less like it.
+   Only spell out what isn't clear from the drawing, such as "its roof is flat and level, and the panels and the
+   crystal lie on it", or walls that go on behind rocks. Runs of the same words differ: make two, with different file names, and keep
+   the one closest to the drawing.
 
 ```bash
-python3 tools/blender/building_reference.py ROUTE111 28,105,35,114 $SCRATCH/trainer_hill.png   # the drawing
-python3 tools/blender/building_reference.py ROUTE111 28,105,35,114 $SCRATCH/trainer_hill.png \
-    --roof "..." --walls "..." --doors "..." --hidden "..."   # adds trainer_hill_reference.png
+python3 tools/blender/building_reference.py VERDANTURF_TOWN 7.75,10.75,13.25,15.25 $SCRATCH/house.png   # the drawing
+python3 tools/blender/building_reference.py VERDANTURF_TOWN 7.75,10.75,13.25,15.25 $SCRATCH/house.png \
+    --about "It is a small log house with a green tiled gabled roof, ..."   # adds house_reference.png
 ```
 
 3. **Check it against the drawing before modelling.** Look for doors, windows and ornaments that were added
-   or lost, the wrong roof, and views that disagree. If something is wrong, make that note clearer and run it
-   again, at most twice.
+   or lost, the wrong roof, and views that disagree. If something is wrong, add a short note on it to
+   `--about` and run it again, at most twice.
 
 The drawing decides, the picture only helps with the shape. Take sizes, colours and the number of parts from
 the tiles: the picture tends to change the height, and it invents the sides and the back. Keep both

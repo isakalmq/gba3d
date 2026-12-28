@@ -3,15 +3,17 @@
 reference for modelling it. The images are made by a model on OpenRouter, about $0.01 each.
 
     # 1. cut the building out of its map, enlarged, and read it (X0,Y0,X1,Y1 in tiles)
-    python3 tools/blender/building_reference.py ROUTE111 28,105,35,114 $SCRATCH/trainer_hill.png
+    python3 tools/blender/building_reference.py VERDANTURF_TOWN 7.75,10.75,13.25,15.25 $SCRATCH/verdanturf_house.png
 
-    # 2. say what the drawing shows, and get the turnaround in $SCRATCH/trainer_hill_reference.png
-    python3 tools/blender/building_reference.py ROUTE111 28,105,35,114 $SCRATCH/trainer_hill.png \\
-        --roof "flat and level. The white rim, the panels and the green crystal lie on it" \\
-        --walls "turquoise with white bays at the sides and slanting blue windows" \\
-        --doors "none visible" --hidden "the foot of the walls, behind rocks. Leave the rocks out"
+    # 2. say in a sentence or two what it is, and get the turnaround in $SCRATCH/verdanturf_house_reference.png
+    python3 tools/blender/building_reference.py VERDANTURF_TOWN 7.75,10.75,13.25,15.25 $SCRATCH/verdanturf_house.png \\
+        --about "It is a small log house with a green tiled gabled roof, pale log walls, one door and two windows."
+
+Keep --about short. A long list of parts takes over from the drawing, and the result gets plainer and less like
+it. Only spell out what the model gets wrong by itself: a flat roof with things lying on it, or what rocks hide.
 
     --model ID    another image model on OpenRouter, such as google/gemini-nano-banana-3 (about $0.06)
+    --resolution  768 by default, which other models may not have (1K)
     --rom PATH    default build/emerald.gba (`make rom`); reading maps needs `make data-tool`
 
 The drawing stays the authority: the model guesses what it can't see and may add a door. Keep the images
@@ -37,24 +39,27 @@ ROOT = Path(__file__).resolve().parents[2]
 API = "https://openrouter.ai/api/v1/images"
 TILE = 16
 
-# Learnt by trying it on several buildings: without the lines on the roof the models take a flat roof for a
-# sloped sign on the front, and without the one on pixels they build the drawing's square steps.
-DRAWING = (
-    "The image is the original pixel drawing of a building in a Game Boy Advance game, enlarged. "
-    "Design a 3D model of that building with clean shapes, matte solid colours and soft light.\n"
-    "- Do not copy the pixels literally. Square steps, jagged edges, dark outlines and patches of light or shadow "
-    "come from the low resolution: they are not shapes. Work out the real form they stand for.\n"
-    "- The drawing looks down from the front, so the roof is drawn above the front wall and is seen from above. "
-    "What is drawn on the roof lies on the roof: it is not a sign or a wall standing up at the front.\n"
-    "- Roofs are generally symmetric, and either flat or gabled. The back half of a gabled roof mirrors the front "
-    "half, with the ridge in the middle of the building.\n"
-    "- Keep the proportions, the colours, and the number and place of the doors, windows and ornaments. "
-    "Do not add a door, a window or an ornament that is not in the drawing. Keep the sides and the back plain.\n"
+# building_reference_style.jpg is our own 3D view, Route 121 with the Safari Zone's entrance.
+STYLE = Path(__file__).with_name("building_reference_style.jpg")
+
+# The wording is tried out on several buildings, and the look depends on it: compare the pictures before and
+# after a change. Without the lines on the roof, a house gets a roof with one slope.
+DESIGN = (
+    "Image 1 is the original pixel drawing of a building in a Game Boy Advance game, enlarged. "
+    "Image 2 only shows the 3D style of the remake it belongs in: clean, matte solid colours, soft light. "
+    "Design a 3D model of the building in image 1 for that world. "
+    "Do not copy the pixels literally: square steps, jagged edges, outlines and patches of light or shadow come from "
+    "the low resolution, they are not shapes. Work out the real form they stand for and model that. "
+    "The drawing looks down from the front, so the roof or top is drawn above the front wall. "
+    "Keep the building's proportions, colours, and the number and place of its doors, windows and ornaments. "
+    "Do not add anything that is not in the drawing. "
+    "Roofs are generally symmetric, and either flat or gabled: the back half of a gabled roof mirrors the front half, "
+    "with the ridge in the middle. "
 )
 SHEET = (
-    "Make a model sheet with four views of the same building at the same scale, in a 2x2 grid: front at eye level, "
-    "side at eye level, three-quarter from above, and straight down from the top. All views show the same building "
-    "with matching details. Only the building, without ground, plants or rocks. "
+    " Make a model sheet with four views of the same building at the same scale, in a 2x2 grid: front, side, "
+    "three-quarter from above, and straight from the top. Every view shows the same building with matching details. "
+    "Only the building, without ground, plants or rocks. "
     "Plain light grey background, no text, no labels, no pixel art."
 )
 
@@ -64,15 +69,11 @@ def parse_args() -> argparse.Namespace:
     ap.add_argument("map", help="the map's name, as in bpee.json (ROUTE111)")
     ap.add_argument("tiles", help="X0,Y0,X1,Y1 in map tiles; fractions are allowed")
     ap.add_argument("out", type=Path, help="where the enlarged drawing goes (.png)")
-    for part in ("roof", "walls", "doors", "hidden"):
-        ap.add_argument(f"--{part}", help=f"what the drawing shows: {part}")
+    ap.add_argument("--about", help="what the building is, in a sentence or two")
     ap.add_argument("--model", default="meta/muse-image-2")
+    ap.add_argument("--resolution", default="768")
     ap.add_argument("--rom", type=Path, default=ROOT / "build/emerald.gba")
-    args = ap.parse_args()
-    given = [p for p in ("roof", "walls", "doors", "hidden") if getattr(args, p)]
-    if given and len(given) < 4:
-        ap.error("describe all four: --roof, --walls, --doors and --hidden (say 'nothing' where that is so)")
-    return args
+    return ap.parse_args()
 
 
 def cut_out(rom: Path, name: str, tiles: str) -> Image.Image:
@@ -99,13 +100,14 @@ def data_url(image: Image.Image) -> str:
     return "data:image/png;base64," + base64.b64encode(png.getvalue()).decode()
 
 
-def generate(model: str, prompt: str, drawing: Image.Image) -> tuple[Image.Image, float | None]:
+def generate(model: str, resolution: str, prompt: str, images: list[Image.Image]) -> tuple[Image.Image, float | None]:
     body = {
         "model": model,
         "prompt": prompt,
         "aspect_ratio": "1:1",
+        "resolution": resolution,
         "response_format": "b64_json",
-        "input_references": [{"type": "image_url", "image_url": {"url": data_url(drawing)}}],
+        "input_references": [{"type": "image_url", "image_url": {"url": data_url(i)}} for i in images],
     }
     headers = {
         "Authorization": "Bearer " + os.environ.get("OPENROUTER_API_KEY", "sk-or-from-proxy"),
@@ -127,12 +129,11 @@ def main() -> int:
     args.out.parent.mkdir(parents=True, exist_ok=True)
     drawing.save(args.out)
     print("wrote", args.out)
-    if not args.roof:
-        print("now read it, and describe it with --roof, --walls, --doors and --hidden to get the turnaround")
+    if not args.about:
+        print("now read it, and say what the building is with --about to get the turnaround")
         return 0
-    prompt = DRAWING + f"This building:\n- Roof: {args.roof}\n- Walls: {args.walls}\n- Doors: {args.doors}\n"
-    prompt += f"- Hidden in the drawing: {args.hidden}\n" + SHEET
-    turnaround, cost = generate(args.model, prompt, drawing)
+    images = [drawing, Image.open(STYLE).convert("RGB")]
+    turnaround, cost = generate(args.model, args.resolution, DESIGN + args.about + SHEET, images)
     path = args.out.with_name(args.out.stem + "_reference.png")
     turnaround.save(path)
     print("wrote", path, f"({args.model}, ${cost:.3f})" if cost is not None else f"({args.model})")
