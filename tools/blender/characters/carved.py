@@ -10,12 +10,13 @@ import math
 from shapes import step
 
 
-def carved_hair(part, lobes, height, flare, lift=0.09, bulge=0.115):
+def carved_hair(part, lobes, height, flare, sweep, lift=0.09, bulge=0.115):
     """Each lobe is (from, to, start, tip, end, peak), in order round the head.
 
     from and to are longitudes in degrees (0 is the front), start and end are the heights of
     the hairline at the grooves on either side, tip is its lowest point and peak is how far
-    across the lobe that sits. flare(longitude) is how far the ends kick out.
+    across the lobe that sits. flare(longitude) is how far the ends kick out, and
+    sweep(longitude) how far round the head a lock leans on its way down.
     """
     crown = height + lift + 0.03
     columns = []
@@ -49,22 +50,25 @@ def carved_hair(part, lobes, height, flare, lift=0.09, bulge=0.115):
         row = []
         for a, hem, hill in columns:
             z = top + (hem - top) * t
-            row.append(point(a, z, out(a, hill, z, t)))
+            row.append(point(a + sweep(a) * step(0, 1, t), z, out(a, hill, z, t)))
         rows.append(row)
     # Roll the ends under and run back up inside, against the head.
     for rise, k in ((-0.025, 0.72), (0.03, 0.35), (0.16, 0.12), (0.34, 0.02)):
         rows.append(
-            [point(a, min(top, hem + rise), out(a, hill, hem, 1) * k - 0.03 * (1 - k)) for a, hem, hill in columns]
+            [
+                point(a + sweep(a), min(top, hem + rise), out(a, hill, hem, 1) * k - 0.03 * (1 - k))
+                for a, hem, hill in columns
+            ]
         )
     part.surface(rows)
 
 
 def flared_hair(part, height):
-    """A short tuft in the middle of a parted fringe, and chin-length sides that flare out."""
+    """A fringe swept to the left from a parting, and chin-length sides that flare out."""
     fringe = [
-        (-74, -16, 0.06, 0.04, 0.42, 0.14),
-        (-16, 10, 0.42, 0.17, 0.44, 0.62),
-        (10, 74, 0.44, 0.04, 0.06, 0.86),
+        (-74, -34, 0.06, 0.04, 0.46, 0.18),
+        (-34, 8, 0.46, 0.14, 0.32, 0.80),
+        (8, 74, 0.32, 0.04, 0.06, 0.86),
     ]
     side = [
         (74, 104, 0.06, -0.84, -0.46, 0.50),
@@ -73,4 +77,13 @@ def flared_hair(part, height):
         (156, 180, -0.50, -0.70, -0.54, 0.60),
     ]
     other = [(360 - b, 360 - a, end, tip, start, 1 - peak) for a, b, start, tip, end, peak in reversed(side)]
-    carved_hair(part, fringe + side + other, height, lambda a: 0.10 + 0.40 * math.sin(a) ** 2)
+
+    def flare(a):
+        return 0.10 + 0.40 * math.sin(a) ** 2
+
+    def sweep(a):
+        # Only the fringe leans. The sides hang straight.
+        a = math.remainder(a, math.tau)
+        return math.radians(24) * math.exp(-((a / math.radians(38)) ** 2))
+
+    carved_hair(part, fringe + side + other, height, flare, sweep)

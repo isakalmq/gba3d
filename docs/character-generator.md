@@ -95,7 +95,7 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 | Parameter | Options |
 |---|---|
 | build | child, teen, adult, woman, stout, elder |
-| hair | short, spiky, swept, long, bob, flared (one carved piece: a parted fringe, chin-length sides that kick out, covers the ears), ponytail, twintails, bun, afro, receding, bald |
+| hair | short, spiky, swept, long, bob, flared (one carved piece: a fringe swept to one side, chin-length sides that kick out, covers the ears), ponytail, twintails, bun, afro, receding, bald |
 | hair details | colour, part (left/right), dip, sides, ties, clip |
 | hat | beanie, cap, sunhat, band, bow, knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind) |
 | eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour |
