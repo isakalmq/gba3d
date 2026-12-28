@@ -1271,6 +1271,11 @@
    "secondary": "gTileset_Slateport",
    "rows": ["348 349 34a"]
   },
+  {"type": "parasol", "secondary": "gTileset_Slateport", "piece": "blue", "rows": ["2e2 2e3", "2ea 2eb", "2f2 2f3"]},
+  {"type": "parasol", "secondary": "gTileset_Slateport", "piece": "red", "rows": ["2e4 2e5", "2ec 2ed", "2f4 2f5"]},
+  {"type": "parasol", "secondary": "gTileset_Slateport", "piece": "green", "rows": ["2e6 2e7", "2ee 2ef", "2f6 2f7"]},
+  {"type": "sun_lounger", "secondary": "gTileset_Slateport", "rows": ["2e9"]},
+  {"type": "air_mat", "secondary": "gTileset_Slateport", "rows": ["2e8"]},
   {
    "type": "abandoned_ship",
    "secondary": "gTileset_Slateport",
@@ -2182,6 +2187,7 @@
   },
   "gTileset_Slateport": {
    "0x243": "bush.round",
+   "0x294": "sign.wood",
    "0x32d": "bollard"
   },
   "gTileset_Sootopolis": {
