@@ -246,13 +246,15 @@ float WorldView3D::shadow_reach(Vector3 offset) const {
     return std::min(most, (offset.y + ShadowDrop) / std::sin(top) * std::cos(half_fov));
 }
 
+float WorldView3D::camera_pitch() const { return indoors_ ? RoomPitchDeg : CameraPitchDeg; }
+
 Vector3 WorldView3D::camera_offset() const {
     // Outdoors, frames the same 15x10 tiles as the GBA screen (at least that much in both directions,
     // whatever the window's shape). Fov is vertical; seen at a pitch, the ground's depth is
     // foreshortened by sin(pitch).
     Vector2 size = get_viewport()->get_visible_rect().size;
     float aspect = size.y > 0 ? size.x / size.y : 1.5f;
-    float pitch_deg = indoors_ ? RoomPitchDeg : CameraPitchDeg, turn = 0;
+    float pitch_deg = camera_pitch(), turn = 0;
     if (session) {   // the debug mode's camera (DebugOptions::camera_turn, camera_tilt)
         pitch_deg = std::clamp(pitch_deg + session->debug.camera_tilt, MinPitchDeg, MaxPitchDeg);
         turn = Math::deg_to_rad(session->debug.camera_turn);
@@ -390,7 +392,7 @@ void WorldView3D::_unhandled_input(const Ref<InputEvent>& event) {
             return;
         Vector2 move = mm->get_relative();
         debug.camera_turn = std::fmod(debug.camera_turn - move.x * DragDegPerPixel, 360.f);
-        float base = indoors_ ? RoomPitchDeg : CameraPitchDeg;
+        float base = camera_pitch();
         debug.camera_tilt =
             std::clamp(debug.camera_tilt + move.y * DragDegPerPixel, MinPitchDeg - base, MaxPitchDeg - base);
         get_viewport()->set_input_as_handled();
