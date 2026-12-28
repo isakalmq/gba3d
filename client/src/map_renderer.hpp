@@ -2,8 +2,9 @@
 // built from the ROM's map data the way the game builds it when the map loads
 // (GridReader::load), shown with WorldView3D's own ground, terrain and props, and drawn
 // through an orthographic camera:
-//  - game: as the GBA shows it, from the south, where a tile's top and a one-tile cliff are
-//    both square (45° down, the picture stretched √2 upwards), at 32 px a tile (2x the GBA's);
+//  - game: from the south, looking down as steeply as the game's own camera does, so things
+//    have the proportions they have in play, at 32 px a tile across (2x the GBA's). Level
+//    ground is foreshortened: outdoors a tile is 25 px deep;
 //  - se, sw, ne, nw: a 2:1 dimetric projection (30° down, turned 45°) from each side.
 // No game runs: there are no people, and what map scripts change once a map is loaded
 // isn't there.
@@ -19,6 +20,7 @@
 
 #include <map>
 #include <memory>
+#include <optional>
 #include <string>
 #include <vector>
 
@@ -54,8 +56,7 @@ private:
     struct View {
         std::string name;
         float yaw_deg;         // where the camera stands, round from the south (+Z), towards the east
-        float elevation_deg;   // how far down it looks
-        float stretch;         // how much taller than wide the picture's pixels are drawn
+        std::optional<float> elevation_deg;   // how far down it looks; none: as the game's camera does
         float scale;           // pixels per world unit across
     };
     void start_map();
@@ -70,7 +71,6 @@ private:
     std::unique_ptr<emerald::RomImage> rom_;
     std::unique_ptr<emerald::GridReader> reader_;
     size_t job_ = 0, view_ = 0;
-    godot::Vector2i image_size_;   // the current view's picture
     int map_w_ = 0, map_h_ = 0;   // the current map's size
     std::vector<float> ground_;   // and each of its tiles' ground height, row by row
     int wait_ = 0;
