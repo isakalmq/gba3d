@@ -407,7 +407,8 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | brown rock on beaches and in the desert | `overworld/brown_rock` |
 | sprouts, rocks and crater of Fallarbor and its routes | `overworld/sprout` (a mesh per quarter tile it grows in), `overworld/olive_stone`, `overworld/crater` |
 | sign, wooden notice board | `overworld/sign`, `overworld/wood_sign`, facing south |
-| puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles, and for a bed's north and south rows where it lies lower in them |
+| Safari Zone's entrance | `overworld/safari_entrance` |
+| puddle, bed of soft soil | `overworld/puddle`, `overworld/soil_bed`, a mesh for each of a patch's nine tiles, and for a bed's north and south rows where it lies lower in them and its corners where they fill their tiles |
 | tall grass, long grass, ash-covered grass | `overworld/tall_grass` (meshes `long`, and `tuft_0` and `ash_0` to `_3`, picked and turned per tile), one per tile |
 | plain grass | occasional `kenney_nature/grass` tufts |
 | planter, hedge, fence | `overworld/planter`, `overworld/flower_box` in Verdanturf, `overworld/hedge`, `overworld/fence`, `overworld/iron_fence` in Rustboro, `overworld/blue_fence` around Lilycove, `overworld/log_fence` around Mauville (hedges and fences join their neighbours) |
