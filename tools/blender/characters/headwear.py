@@ -4,6 +4,7 @@ import math
 
 from mathutils import Matrix, Vector
 
+from emblems import magma_mark
 from shapes import angles, hexc, step
 from stitching import Stitching
 
@@ -344,6 +345,49 @@ def headband(part, hat, height):
         part("Hat").taper(path, 10, flat=0.3, facing=(0.3 * s, 1, 0.2))
 
 
+def hood(part, hat, height):
+    """Team Magma's hood: down to the shoulders round the face, with two horns and the team's mark."""
+    cap = Cap(1.21, 1.19, height + 0.27, lambda v: 0, lambda v: 0)
+    edge = math.radians(60)
+
+    def hem(a):
+        a = abs(math.remainder(a, math.tau))
+        # An arch over the brow, straight down beside the cheeks, and lower at the back.
+        if a < edge:
+            return -0.20 + 0.60 * math.sqrt(1 - (a / edge) ** 2)
+        return -0.92 - 0.10 * step(edge, math.pi, a)
+
+    half = [edge * q for q in (0, 0.2, 0.4, 0.58, 0.73, 0.85, 0.94, 0.985, 1.001, 1.03, 1.15)]
+    half += [math.radians(d) for d in range(78, 180, 12)] + [math.pi]
+    longitudes = half + [math.tau - a for a in half[-2:0:-1]]
+    rows = []
+    for i in range(1, 15):
+        rows.append([cap.point(a, cap.crown * math.cos(math.acos(hem(a) / cap.crown) * i / 14)) for a in longitudes])
+    for puff, rise in ((1.02, -0.02), (0.97, -0.03), (0.90, 0.0), (0.87, 0.10)):
+        rows.append([cap.point(a, hem(a) + rise, puff) for a in longitudes])
+    part("Hat").surface(rows)
+    for s in (-1, 1):
+        # Thick horns that bend up and forward.
+        root = cap.point(s * 1.75, 0.74 * height, 0.95)
+        path = []
+        for x, y, z, r in (
+            (0.0, 0.0, 0.0, 0.25),
+            (0.16, 0.0, 0.05, 0.25),
+            (0.33, -0.03, 0.15, 0.21),
+            (0.43, -0.08, 0.32, 0.15),
+            (0.45, -0.14, 0.47, 0.07),
+            (0.44, -0.17, 0.54, 0.012),
+        ):
+            path.append((root + Vector((s * x, y, z)), r))
+        part("Horns").taper(path, 14)
+    if hat.get("emblem"):
+        size = 0.62
+        magma_mark(
+            part("Emblem"),
+            lambda x, y, lift: cap.point(x * size / 1.05, height * 0.98 - 0.02 - y * size * 1.05, 1 + 0.028 * lift),
+        )
+
+
 def swim_cap(part, hat, height):
     """Smooth rubber, pulled down to the brow and the nape."""
     cap = Cap(1.10, 1.08, height + 0.15, lambda v: 0.10 - 0.22 * v, lambda v: 0.20 - 0.22 * v)
@@ -370,4 +414,5 @@ HATS = {
     "scarf": sailor_scarf,
     "headband": headband,
     "swimcap": swim_cap,
+    "hood": hood,
 }

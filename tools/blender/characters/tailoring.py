@@ -8,8 +8,9 @@ import math
 
 from mathutils import Vector
 
+from emblems import magma_mark
 from gear import TORSO
-from shapes import Part, angles, smooth_normals, step
+from shapes import Part, angles, signed_pow, smooth_normals, step
 
 # An apron strap, from the bib up to where it goes under the collar.
 STRAP = ((0.185, 1.62), (0.18, 1.70), (0.17, 1.78), (0.15, 1.85), (0.125, 1.89))
@@ -64,12 +65,12 @@ def jacket_parts(width, depth, jacket, hem):
     return [coat]
 
 
-def lapel_parts(cloth, suit):
+def lapel_parts(cloth, suit, material="Coat"):
     """Folded collar and lapels along the opening of a jacket."""
     parts = []
     low = 1.44 if suit else 1.56
     for s in (-1, 1):
-        fold = Part(TORSO, "Coat", "hem")
+        fold = Part(TORSO, material, "hem")
         rows = []
         # Inner edge along the opening, outer edge a notch further out.
         for z, a, b in (
@@ -254,6 +255,74 @@ def knot_parts(belt, material, waist):
         ]
         knot.taper(path, 10, flat=0.36, facing=FRONT)
     return [knot]
+
+
+def buckle_part(belt, waist):
+    """A square plate on the front of a belt."""
+    at = belt.hit((0, 0.02, waist), FRONT)[0]
+    plate = Part(["Hips", "Abdomen"], "Buckle")
+    rows = []
+    for k, out in ((0.9, -0.02), (1, 0.0), (1, 0.022), (0.86, 0.034)):
+        row = []
+        for a in angles(16):
+            u, v = signed_pow(math.cos(a), 0.45), signed_pow(math.sin(a), 0.45)
+            row.append(at + Vector((0.085 * k * u, -out, 0.072 * k * v)))
+        rows.append(row)
+    plate.surface(rows)
+    return plate
+
+
+def chest_mark(cloth, waist):
+    """Team Magma's mark on the front of a shirt, above the belt."""
+    mark = Part(TORSO, "Mark", "hem")
+    size, top = (0.46, 1.70) if waist < 1.1 else (0.37, 1.74)
+    magma_mark(mark, lambda x, y, lift: cloth.hit((x * size, 0.02, top - y * size), FRONT)[0] + FRONT * (0.018 * lift))
+    return mark
+
+
+def cowl_part():
+    """The loose foot of a hood, in folds round the neck and over the shoulders."""
+    cowl = Part(["Torso", "Neck"], "Hat")
+    cowl.loft(
+        [
+            (1.90, 0.20, 0.20),
+            (2.06, 0.25, 0.25),
+            (2.09, 0.34, 0.31),
+            (2.03, 0.42, 0.36),
+            (1.95, 0.46, 0.38),
+            (1.88, 0.47, 0.385),
+            (1.83, 0.44, 0.36),
+            (1.86, 0.30, 0.27),
+        ],
+        24,
+    )
+    return cowl
+
+
+def kerchief_parts():
+    """A cloth rolled round the neck and knotted in front, with two short ends."""
+    parts = []
+    roll = Part(["Torso", "Neck"], "Tie")
+    rows = []
+    for a in angles(24):
+        drop = 0.10 * max(0, math.cos(a)) ** 2
+        r = 0.075
+        ring = []
+        for b in angles(8):
+            q = 0.285 + r * math.cos(b)
+            ring.append((q * math.sin(a), 0.02 - q * 0.98 * math.cos(a), 1.985 - drop + r * 0.8 * math.sin(b)))
+        rows.append(ring)
+    roll.surface(rows, cyclic=True)
+    parts.append(roll)
+    at = Vector((0, -0.335, 1.86))
+    knot = Part(["Torso", "Neck"], "Tie")
+    knot.oval(at, (0.07, 0.06, 0.065), 12, 8)
+    for s in (-1, 1):
+        tip = Vector((s * 0.15, -0.035, -0.24))
+        path = [(at + tip * t, w) for t, w in ((0, 0.03), (0.25, 0.075), (0.6, 0.085), (0.9, 0.045), (1, 0.01))]
+        knot.taper(path, 10, flat=0.35, facing=FRONT)
+    parts.append(knot)
+    return parts
 
 
 def necklace_parts(cloth):

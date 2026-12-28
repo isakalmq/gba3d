@@ -65,6 +65,14 @@
   "BEAUTY": {"note": "a beauty: long green waves, white dress", "model": "characters/generated/beauty", "height": 1.65},
   "GIRL_2": {"note": "a girl with long red-brown hair and a green bow", "model": "characters/generated/girl_2", "height": 1.35},
   "SWIMMER_M": {"note": "a swimmer with a cap and goggles; the height is what shows above the water", "model": "characters/generated/swimmer_m", "height": 0.95},
-  "SWIMMER_F": {"note": "a swimmer with short red hair; the height is what shows above the water", "model": "characters/generated/swimmer_f", "height": 0.95}
+  "SWIMMER_F": {"note": "a swimmer with short red hair; the height is what shows above the water", "model": "characters/generated/swimmer_f", "height": 0.95},
+  "MAGMA_MEMBER_M": {"note": "a Team Magma grunt (m): red hood with horns", "model": "characters/generated/magma_member_m", "height": 1.7},
+  "MAGMA_MEMBER_F": {"note": "a Team Magma grunt (f): red hood with horns, long brown hair", "model": "characters/generated/magma_member_f", "height": 1.7},
+  "AQUA_MEMBER_F": {"note": "a Team Aqua grunt (f): blue bandana, pink hair", "model": "characters/generated/aqua_member_f", "height": 1.65},
+  "PICNICKER": {"note": "a picnicker: green cap and shorts, orange neckerchief", "model": "characters/generated/picnicker", "height": 1.35},
+  "BOY_3": {"note": "a boy with navy hair and a pink vest", "model": "characters/generated/boy_3", "height": 1.35},
+  "PSYCHIC_M": {"note": "a psychic with windswept pink hair", "model": "characters/generated/psychic_m", "height": 1.4},
+  "HEX_MANIAC": {"note": "a hex maniac: long black hair, pink dress", "model": "characters/generated/hex_maniac", "height": 1.65},
+  "STEVEN": {"note": "Steven Stone: silver hair, dark suit with purple lapels", "model": "characters/generated/steven", "height": 1.75}
  }
 }

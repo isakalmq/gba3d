@@ -15,10 +15,14 @@ from gear import (
 from shapes import Part, Surface, angles, step
 from tailoring import (
     apron_parts,
+    buckle_part,
     button_parts,
+    chest_mark,
     console_parts,
+    cowl_part,
     crossed_collar,
     jacket_parts,
+    kerchief_parts,
     lapel_parts,
     knot_parts,
     necklace_parts,
@@ -103,12 +107,25 @@ def clothing_parts(recipe, build):
             for i, (z, rx, ry) in enumerate(profile)
         ]
     if not dress:
-        profile += [
-            (waist + 0.08, width * 1.03, depth * 1.10),
-            (waist, width * 1.04, depth * 1.10),
-            (waist - 0.01, width * 0.93, depth * 0.98),
-        ]
+        crop = 1.34
+        if top.get("crop"):
+            # It ends above the waist.
+            profile += [
+                (crop, width * 1.02, depth * 1.08),
+                (crop - 0.012, width * 0.94, depth * 0.99),
+                (crop, width * 0.87, depth * 0.92),
+                (crop - 0.08, width * 0.88, depth * 0.92),
+                (waist, width * 0.90, depth * 0.94),
+            ]
+        else:
+            profile += [
+                (waist + 0.08, width * 1.03, depth * 1.10),
+                (waist, width * 1.04, depth * 1.10),
+                (waist - 0.01, width * 0.93, depth * 0.98),
+            ]
         bands = ["Shirt"] * (len(profile) - 1)
+        if top.get("crop"):
+            bands[-2:] = ["Skin"] * 2
         if top.get("collar") is True:
             bands[0:2] = ["Accent", "Accent"]
         if top.get("vneck"):
@@ -124,7 +141,7 @@ def clothing_parts(recipe, build):
             ]
             bands = bands[:2] + ["Shirt"] * (len(profile) - 3)
         if top.get("stripe"):
-            profile, bands = striped(profile, bands, top.get("stripes", 2), waist)
+            profile, bands = striped(profile, bands, top.get("stripes", 2), crop - 0.06 if top.get("crop") else waist)
         panels = shirt.loft(profile, 20, warp=shape, mats=bands)
         if top.get("vneck"):
             # The lip of the neckline, between the points of the collar.
@@ -208,12 +225,19 @@ def clothing_parts(recipe, build):
         made = jacket_parts(width, depth, jacket, waist - 0.05 if skirt else jacket.get("hem", 0.93))
         parts += made
         if jacket.get("sleeves") != "none":
-            parts += lapel_parts(Surface(shirt, *made), jacket.get("style") == "suit")
+            lapel = "Lapel" if jacket.get("lapels") else "Coat"
+            parts += lapel_parts(Surface(shirt, *made), jacket.get("style") == "suit", lapel)
         if jacket.get("pockets"):
             parts += vest_pockets(Surface(*made))
     if top.get("collar") in ("stand", "points"):
         parts.append(collar_part(top["collar"], neck * (1.32 if body == "plump" else 1)))
-    if recipe.get("neckwear"):
+    if top.get("mark"):
+        parts.append(chest_mark(fabric, waist))
+    if (recipe.get("hat") or {}).get("cowl"):
+        parts.append(cowl_part())
+    if recipe.get("neckwear", {}).get("style") == "kerchief":
+        parts += kerchief_parts()
+    elif recipe.get("neckwear"):
         parts += neckwear_parts(fabric, recipe["neckwear"]["style"])
     if recipe.get("holds") == "console":
         parts += console_parts(depth)
@@ -234,6 +258,8 @@ def clothing_parts(recipe, build):
             18,
         )
         parts.append(band)
+        if recipe.get("buckle"):
+            parts.append(buckle_part(Surface(band), waist))
         if recipe.get("belt_knot"):
             parts += knot_parts(Surface(band), band.material, waist)
         if recipe.get("pouch"):
@@ -300,12 +326,23 @@ def arm_parts(s, side, sleeve, coat, body, top, gloves):
         cloth = "Coat" if coat else ("Panel" if top.get("panels") else "Shirt")
         mats = [cloth] * (len(rows) - 1)
         if top.get("cuffs"):
-            mats[-3:] = ["Accent"] * 3
+            mats[-3:] = ["Cuffs" if top.get("cuff_colour") else "Accent"] * 3
     else:
         cuff = 0.35
     for x, r in ((0.55, 0.115), (0.76, 0.11), (0.91, 0.115)):
         if x > cuff + 0.035 and x < end - (0.45 if gloves else 0.23):
             rows.append(ring(x, reach * step(0.43, end - 0.17, x), r))
+    extra = []
+    if coat and coat.get("bands"):
+        # A metal band round the upper arm.
+        band = Part(arm.bones, "Armband", "arm")
+        band.surface(
+            [
+                ring(x, reach * step(0.43, end - 0.17, x), r)
+                for x, r in ((0.50, 0.14), (0.50, 0.170), (0.515, 0.178), (0.585, 0.178), (0.60, 0.170), (0.60, 0.14))
+            ]
+        )
+        extra.append(band)
     if gloves:
         return [arm, *gloved_hand(arm, ring, rows, mats, end, reach, gloves, cuff + 0.02)]
     rows += [
@@ -328,7 +365,7 @@ def arm_parts(s, side, sleeve, coat, body, top, gloves):
             )
         ]
     )
-    return [arm]
+    return [arm, *extra]
 
 
 def gloved_hand(arm, ring, rows, mats, end, reach, gloves, start):
@@ -460,6 +497,14 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False):
         )
 
     extra = []
+    if bottom.get("warmers"):
+        # Thick knitted tubes, in three rolls.
+        tube = Part(["LowerLeg." + side], "Warmers")
+        rolls = [(0.17, 0.12)]
+        for z in (0.19, 0.28, 0.37):
+            rolls += [(z, 0.176), (z + 0.03, 0.196), (z + 0.06, 0.196), (z + 0.085, 0.178)]
+        tube.loft([(z, r, r * 1.03) for z, r in [*rolls, (0.46, 0.12)]], x=x)
+        extra.append(tube)
     if bottom.get("socks"):
         # On the shin, so that the ankle can bend out of it. The shoe's collar hides the end.
         sock = Part(["LowerLeg." + side], "Socks")

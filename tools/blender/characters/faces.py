@@ -66,7 +66,7 @@ def face_parts(recipe, build, centre):
     ex, ez, w, h, iw, ih = eye_layout(recipe)
     style = recipe.get("eyes", {}).get("style", "round")
     for s in (-1, 1):
-        if not covers_ears(recipe.get("hair", {}).get("style")):
+        if not covers_ears(recipe.get("hair", {}).get("style")) and (recipe.get("hat") or {}).get("style") != "hood":
             # A shallow cup and a soft rolled ear rim.
             ear = part("Skin")
             ear_size = 0.22 if recipe.get("build") == "stout" else 0.27

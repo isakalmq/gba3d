@@ -3,7 +3,7 @@
 import math
 
 
-from carved import CUTS, cut_hair, tonsure
+from carved import CUTS, cut_hair, side_locks, tonsure
 from headwear import BRIMMED, HATS, tip_back
 from shapes import Part, angles, signed_pow, step
 
@@ -73,9 +73,11 @@ def hair_parts(recipe, build, centre):
         return temple + (front - temple) * step(0.24, 0.65, -v)
 
     if style in CUTS:
-        cut_hair(style, part, height)
+        cut_hair(style, part, height, covered=hat == "scarf")
     elif style == "tonsure":
         tonsure(part, height)
+    elif style == "sidelocks":
+        side_locks(part, height)
     elif style != "bald":
         width = {"afro": 1.30, "short": 1.055, "bob": 1.17, "long": 1.17, "twintails": 1.14}.get(style, 1.10)
         lift = 0.095 if style == "short" else 0.18

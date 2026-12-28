@@ -139,7 +139,7 @@ if STUDIO:  # soft key light from the front left, like a product shot
 scene.world = world
 
 cx = (x - gap) / 2
-tallest = max(1.5, *HEIGHTS.values())
+tallest = max([1.5, *HEIGHTS.values()])
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 cam.data.type = "ORTHO"

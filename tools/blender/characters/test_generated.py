@@ -73,6 +73,8 @@ class CharacterAssets(unittest.TestCase):
             required.add("Foam")
         else:
             required.update({"Shirt"} if recipe.get("barefoot") else {"Shirt", "Shoes"})
+        if recipe.get("buckle"):
+            required.add("Buckle")
         if recipe.get("goggles"):
             required.update(("Goggles", "Lenses"))
         if recipe.get("top", {}).get("apron"):
@@ -90,10 +92,16 @@ class CharacterAssets(unittest.TestCase):
             ("hat", "band", {"Band"}),
             ("hat", "emblem", {"Emblem"}),
             ("hat", "front", {"Front", "Band"}),
+            ("hat", "horns", {"Horns", "Emblem"}),
+            ("top", "mark", {"Mark", "Emblem"}),
+            ("top", "cuff_colour", {"Cuffs"}),
+            ("jacket", "lapels", {"Lapel"}),
+            ("jacket", "bands", {"Armband"}),
+            ("bottom", "warmers", {"Warmers", "Wristband"}),
             ("top", "necklace", {"Necklace"}),
             ("jacket", "pockets", {"Pocket"}),
             ("top", "panels", {"Panel"}),
-            ("gloves", "colour", {"Glove", "Band", "Zip"}),
+            ("gloves", "colour", {"Glove", "Band", "Zip", "Emblem"}),
             ("bag", "colour", {"Bag"}),
             ("bottom", "leggings", {"Leggings", "Accent"}),
             ("top", "stripe", {"Stripe"}),

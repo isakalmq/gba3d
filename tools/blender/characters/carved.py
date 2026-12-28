@@ -258,6 +258,59 @@ CUTS = {
         bulge=0.07,
         tied=True,
     ),
+    # Short and neat: two broad locks from a parting on one side.
+    "neat": dict(
+        fringe=[(-72, -16, 0.10, 0.10, 0.48, 0.30), (-16, 72, 0.48, 0.12, 0.10, 0.50)],
+        side=CROPPED_SIDE,
+        lift=0.10,
+        bulge=0.08,
+    ),
+    # Blown to one side, with points on both sides of the face.
+    "windswept": dict(
+        fringe=[
+            (-72, -30, 0.10, 0.02, 0.36, 0.3),
+            (-30, 6, 0.36, 0.04, 0.34, 0.35),
+            (6, 40, 0.34, 0.06, 0.28, 0.35),
+            (40, 72, 0.28, 0.02, 0.10, 0.4),
+        ],
+        side=[
+            (72, 104, 0.10, -0.28, -0.10, 0.5),
+            (104, 140, -0.10, -0.60, -0.42, 0.55),
+            (140, 180, -0.42, -0.68, -0.56, 0.6),
+        ],
+        lift=0.12,
+        bulge=0.13,
+        flare=(0.10, 0.12),
+        sweep=22,
+    ),
+    # Layered points that stand off the head, and one lock that curls up on top.
+    "crested": dict(
+        fringe=[(-74, 16, 0.06, 0.00, 0.54, 0.24), (16, 46, 0.54, 0.16, 0.36, 0.55), (46, 74, 0.36, 0.02, 0.08, 0.6)],
+        side=[
+            (74, 104, 0.08, -0.36, -0.14, 0.5),
+            (104, 140, -0.14, -0.62, -0.40, 0.5),
+            (140, 180, -0.40, -0.70, -0.56, 0.6),
+        ],
+        lift=0.12,
+        bulge=0.13,
+        flare=(0.12, 0.16),
+        sweep=12,
+    ),
+    # Very long and straight, parted in the middle, with two curtains in front of the shoulders.
+    "curtain": dict(
+        fringe=[(-74, -20, 0.02, -0.06, 0.34, 0.3), (-20, 4, 0.34, 0.14, 0.46, 0.4), (4, 74, 0.46, -0.06, 0.02, 0.76)],
+        side=[
+            (74, 106, 0.02, -1.46, -1.30, 0.45),
+            (106, 142, -1.30, -1.66, -1.56, 0.5),
+            (142, 180, -1.56, -1.72, -1.62, 0.5),
+        ],
+        lift=0.11,
+        bulge=0.08,
+        flare=(0.06, 0.18),
+        ears=False,
+    ),
+    # Two round bunches beside the face.
+    "bunches": dict(fringe=JAGGED_FRINGE, side=GATHERED_SIDE, lift=0.10, bulge=0.08),
     # Short, with ends that flick out beside the cheeks.
     "flicked": dict(
         fringe=JAGGED_FRINGE,
@@ -279,9 +332,12 @@ def covers_ears(style):
     return style in CUTS and not CUTS[style].get("ears", True)
 
 
-def cut_hair(style, new, height):
-    """Everything of a carved haircut: the piece itself, then its tufts, tails and ties."""
+def cut_hair(style, new, height, covered=False):
+    """Everything of a carved haircut: the piece itself, then its tufts, tails and ties.
+    A fringe that is covered, by a cloth over the brow, is left out.
+    """
     cut = CUTS[style]
+    fringe = OPEN_FRINGE if covered else cut["fringe"]
     side = cut["side"]
     other = [(360 - b, 360 - a, end, tip, start, 1 - peak) for a, b, start, tip, end, peak in reversed(side)]
     everywhere, sides = cut.get("flare", (0.0, 0.0))
@@ -296,7 +352,9 @@ def cut_hair(style, new, height):
         return lean * math.exp(-((a / math.radians(38)) ** 2))
 
     lift, bulge = cut.get("lift", 0.09), cut.get("bulge", 0.115)
-    carved_hair(new(), cut["fringe"] + side + other, height, flare, sweep, lift, bulge, cut.get("tied", False))
+    if covered:
+        lift, bulge = 0.7 * lift, 0.7 * bulge
+    carved_hair(new(), fringe + side + other, height, flare, sweep, lift, bulge, cut.get("tied", False))
     if style in EXTRAS:
         EXTRAS[style](new, height)
 
@@ -516,7 +574,115 @@ def flicked(new, height):
         tuft(new, (s * 0.94, 0.16, -0.42), (s * 1.50, 0.16, -0.44), 0.21, bend=(0, 0, -0.08))
 
 
+def windswept(new, height):
+    """Long points that all lean the same way."""
+    for foot, tip, w in (
+        ((-0.10, -0.34, height - 0.06), (-0.84, -0.52, height + 0.24), 0.34),
+        ((0.44, -0.16, height - 0.12), (-0.02, -0.24, height + 0.34), 0.34),
+        ((0.05, 0.38, height - 0.10), (-0.60, 0.52, height + 0.28), 0.38),
+        ((0.62, 0.44, 0.62), (0.98, 0.72, height + 0.04), 0.34),
+        ((-0.84, -0.02, 0.26), (-1.52, -0.10, 0.20), 0.30),
+        ((-0.86, 0.20, -0.06), (-1.42, 0.24, -0.26), 0.27),
+        ((0.86, 0.02, 0.10), (1.50, 0.06, -0.06), 0.30),
+        ((0.56, 0.70, 0.34), (0.94, 1.08, -0.26), 0.40),
+        ((-0.44, 0.80, 0.40), (-0.92, 1.12, -0.16), 0.40),
+        ((0.10, 0.84, 0.30), (-0.14, 1.28, -0.30), 0.42),
+    ):
+        tuft(new, foot, tip, w, bend=(0, 0, 0.08), flat=0.8)
+
+
+def crested(new, height):
+    new().taper(
+        [
+            (Vector((0.16, -0.10, height - 0.12)), 0.42),
+            (Vector((0.00, -0.18, height + 0.20)), 0.35),
+            (Vector((-0.26, -0.26, height + 0.44)), 0.24),
+            (Vector((-0.54, -0.32, height + 0.56)), 0.12),
+            (Vector((-0.76, -0.36, height + 0.54)), 0.015),
+        ],
+        12,
+        flat=0.7,
+    )
+    for foot, tip, w in (
+        ((0.36, -0.10, height - 0.10), (0.92, -0.20, height + 0.16), 0.32),
+        ((0.10, 0.46, height - 0.16), (0.26, 0.98, height + 0.16), 0.38),
+        ((-0.40, 0.36, height - 0.14), (-0.88, 0.66, height + 0.10), 0.34),
+        ((-0.86, 0.02, 0.22), (-1.50, 0.00, 0.10), 0.29),
+        ((0.86, 0.02, 0.22), (1.52, 0.02, 0.12), 0.29),
+        ((-0.84, 0.22, -0.12), (-1.36, 0.28, -0.40), 0.27),
+        ((0.84, 0.22, -0.12), (1.38, 0.28, -0.38), 0.27),
+        ((0.46, 0.76, 0.40), (0.84, 1.12, -0.20), 0.40),
+        ((-0.46, 0.76, 0.40), (-0.86, 1.12, -0.22), 0.40),
+        ((0.0, 0.86, 0.28), (0.04, 1.28, -0.34), 0.42),
+    ):
+        tuft(new, foot, tip, w, bend=(0, 0, 0.07), flat=0.8)
+
+
+def curtain(new, height):
+    for s in (-1, 1):
+        new().taper(
+            [
+                (Vector((s * 0.84, -0.26, 0.12)), 0.16),
+                (Vector((s * 1.00, -0.34, -0.30)), 0.25),
+                (Vector((s * 1.02, -0.42, -0.80)), 0.27),
+                (Vector((s * 0.96, -0.46, -1.24)), 0.22),
+                (Vector((s * 0.90, -0.46, -1.52)), 0.10),
+                (Vector((s * 0.87, -0.46, -1.62)), 0.02),
+            ],
+            12,
+            flat=0.62,
+            facing=(s * 0.7, -0.7, 0),
+        )
+
+
+def bunches(new, height):
+    for s in (-1, 1):
+        new("Accent").oval((s * 0.96, 0.24, 0.24), (0.17, 0.21, 0.20), 12, 8)
+        profile = [
+            (z, w, w * 0.92, s * x, 0.22)
+            for z, w, x in (
+                (0.40, 0.16, 1.10),
+                (0.33, 0.28, 1.16),
+                (0.12, 0.38, 1.26),
+                (-0.10, 0.38, 1.28),
+                (-0.30, 0.28, 1.20),
+                (-0.44, 0.15, 1.10),
+                (-0.52, 0.03, 1.02),
+            )
+        ]
+        new().loft(profile, 16)
+
+
+def side_locks(new, height):
+    """Long hair that shows only where it falls out of a hood, on both sides of the face."""
+    # (across, back, height, radius), the long lock first and then a shorter one in front of it.
+    long = (
+        (0.90, -0.28, 0.30, 0.08),
+        (0.94, -0.28, -0.10, 0.17),
+        (0.90, -0.20, -0.60, 0.25),
+        (0.86, -0.16, -1.00, 0.30),
+        (0.89, -0.17, -1.35, 0.29),
+        (0.93, -0.18, -1.66, 0.18),
+        (0.95, -0.18, -1.84, 0.03),
+    )
+    short = (
+        (0.86, -0.46, 0.20, 0.06),
+        (0.87, -0.48, -0.20, 0.13),
+        (0.82, -0.46, -0.65, 0.19),
+        (0.78, -0.46, -1.00, 0.20),
+        (0.78, -0.47, -1.26, 0.13),
+        (0.80, -0.48, -1.42, 0.02),
+    )
+    for s in (-1, 1):
+        for lock in (long, short):
+            new().taper([(Vector((s * x, y, z)), r) for x, y, z, r in lock], 14, flat=0.8, facing=(s, 0, 0))
+
+
 EXTRAS = {
+    "windswept": windswept,
+    "crested": crested,
+    "curtain": curtain,
+    "bunches": bunches,
     "upright": upright,
     "spiked": spiked,
     "sidewave": sidewave,

@@ -1,7 +1,7 @@
 # Character generator: plan and proof of concept
 
-Status: in use for the player, the rival and 52 other sprites, among them everyone in Rustboro
-and Petalburg and the most common trainers elsewhere (tools/blender/characters). This page is the plan for taking
+Status: in use for the player, the rival and 60 other sprites, among them everyone in Rustboro
+and Petalburg, both evil teams' grunts and the most common trainers elsewhere (tools/blender/characters). This page is the plan for taking
 it to every person sprite in Emerald, and later in other games.
 
 ## Why a generator
@@ -11,7 +11,7 @@ the decomp: townsfolk, trainer classes, gym leaders, Elite Four, Frontier Brains
 Aqua/Magma). The default 3D view uses generated models for the player, the rival
 (`BRENDAN_NORMAL`, `MAY_NORMAL` and their `RIVAL_` twins) and every person on the maps of
 Rustboro and Petalburg, indoors and out, as well as the Black Belts, fishermen, beauties,
-swimmers and others that most routes and towns share. The client matches these by graphics name in `godot/assets/characters/looks_bpee.json`
+swimmers, Team Aqua's and Magma's grunts and others that most routes and towns share. The client matches these by graphics name in `godot/assets/characters/looks_bpee.json`
 wherever they appear. The game controls their positions and visibility. For example,
 the Mart employee starts at (13, 14) before the Potion event and returns to (13, 7).
 Other looks still use the Quaternius pack or a fallback capsule by default.
@@ -100,18 +100,18 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 | Parameter | Options |
 |---|---|
 | build | child, teen, adult, broad (an adult with a wider body), woman, plump, stout, elder |
-| hair | short, spiky, swept, long, bob, flared (one carved piece: a fringe swept to one side, chin-length sides that kick out, covers the ears), and more carved cuts: bowl, shaggy, tousled, quiff, slicked, straight, full, flipped, waved, pigtails, loops, lowtail, bows, buntails, upright (tufts straight up), spiked, sidewave (long waves swept to one side), halfup (long, with a bow at the back), topbun (all of it tied up), flicked, tonsure (bald on top); ponytail, twintails, bun, afro, receding, bald |
+| hair | short, spiky, swept, long, bob, flared (one carved piece: a fringe swept to one side, chin-length sides that kick out, covers the ears), and more carved cuts: bowl, shaggy, tousled, quiff, slicked, straight, full, flipped, waved, pigtails, loops, lowtail, bows, buntails, upright (tufts straight up), spiked, sidewave (long waves swept to one side), halfup (long, with a bow at the back), topbun (all of it tied up), flicked, neat, windswept, crested, curtain, bunches, sidelocks (only what falls out of a hood), tonsure (bald on top); ponytail, twintails, bun, afro, receding, bald |
 | hair details | colour, part (left/right), dip, sides, ties, clip |
-| hat | beanie, cap, band, bow, straw (`seams`: the thread colour of its stitching), felt, uniform (flat, with a brim all round), visor (a cap; `backwards` lets hair out of the gap; `front` is the colour of the front panel), headband (knotted behind), swimcap, scarf (a sailor's, with Team Aqua's mark), nurse (with a cross), knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind) |
+| hat | beanie, cap, band, bow, straw (`seams`: the thread colour of its stitching), felt, uniform (flat, with a brim all round), visor (a cap; `backwards` lets hair out of the gap; `front` is the colour of the front panel), headband (knotted behind), swimcap, hood (Team Magma's, with `horns` and `emblem` colours and `cowl`, its loose foot round the neck), scarf (a sailor's, with Team Aqua's mark), nurse (with a cross), knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind) |
 | eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour |
-| neckwear | tie, skinny, tucked (into a sweater), cravat, ribbon, with `colour` |
-| jacket | `colour`, `style` (open, or `suit`: buttoned at the waist), `sleeves` (long/short, or `none` for a vest), `pockets` colour (a vest's), `hem` height |
-| top | tshirt, longsleeve, tank, dress, tunic (short dress over shorts), sleeves (none/short/long), hem colours, collar (true, `stand`, `points`, with `collar_colour`), cuffs, `panels` (a jersey's second colour), `zip` colour, `pockets`, `stripe` colour and number of `stripes`, `buttons` colour, `crossed` (a robe's collar), `vneck` (the colour of the shirt inside a sweater, with a `rib` colour), `necklace` colour, `swimsuit` (a swimmer's; leave the top out for a bare chest), `apron` on a dress (`full` or `half`; uses trim colour) |
-| bottom | pants, wide, shorts, bikeshorts, cropped (`side` and `leggings` colours), skirt (`apron`: `half`), longskirt, `socks` colour, `leggings` under a skirt |
+| neckwear | tie, skinny, tucked (into a sweater), cravat, ribbon, kerchief, with `colour` |
+| jacket | `colour`, `style` (open, or `suit`: buttoned at the waist), `sleeves` (long/short, or `none` for a vest), `pockets` colour (a vest's), `lapels` colour, `bands` colour (metal rings round the arms), `hem` height |
+| top | tshirt, longsleeve, tank, dress, tunic (short dress over shorts), sleeves (none/short/long), hem colours, collar (true, `stand`, `points`, with `collar_colour`), cuffs (with `cuff_colour`), `crop` (ends above the waist), `mark` colour (Team Magma's mark on the chest), `panels` (a jersey's second colour), `zip` colour, `pockets`, `stripe` colour and number of `stripes`, `buttons` colour, `crossed` (a robe's collar), `vneck` (the colour of the shirt inside a sweater, with a `rib` colour), `necklace` colour, `swimsuit` (a swimmer's; leave the top out for a bare chest), `apron` on a dress (`full` or `half`; uses trim colour) |
+| bottom | pants, wide, shorts, bikeshorts, cropped (`side` and `leggings` colours), skirt (`apron`: `half`), longskirt, `socks` colour, `warmers` colour (leg warmers), `leggings` under a skirt |
 | gloves | `colour`, `fingers` colour (left out: fingerless), `wrist` (a wristband's two colours) |
 | bag | backpack (with a strap across the chest), hippack (on the belt), with `lid`, `buckle` and `strap` colours |
 | arms | `front` (hands folded), `back` (hands behind the back), `hold` (in front of the chest), `swim` (on the water); the same in every clip |
-| extras | holds (`console`), glasses, `lenses` (dark glasses), `goggles` (`colour` and `lenses`), blush, brows (`brows_always`: true or `stern`), moustache, beard (true, `long` or `circle`), coat, belt (true or a colour), `belt_knot`, pouch, `barefoot`, `swims` (see Swimmers), trainers (true, or `sole`, `toe`, `tongue` and `strap` colours), accent and trim colours, rides (see Rig) |
+| extras | holds (`console`), glasses, `lenses` (dark glasses), `goggles` (`colour` and `lenses`), blush, brows (`brows_always`: true or `stern`), moustache, beard (true, `long` or `circle`), coat, belt (true or a colour), `belt_knot`, `buckle` colour, pouch, `barefoot`, `swims` (see Swimmers), trainers (true, or `sole`, `toe`, `tongue` and `strap` colours), accent and trim colours, rides (see Rig) |
 
 ## How the models work
 
@@ -177,7 +177,7 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
    the palette slot each region uses), then adjusted by eye. A contact sheet, sprite above
    model, is the review step (`lineup.py` already does the model half).
 2. **More parts, as the recipes need them.** Each new part is a function of a few lines:
-   more hats (Team Magma hood), hair (Wallace,
+   hair (Wallace,
    Steven, Winona's long hair), outfits (triathlete gear, kimono), props held in a hand bone (fishing rod, bug net,
    clipboard). Add them only when a sprite needs them.
 3. **Feed the looks data.** A look in `godot/assets/characters/looks_bpee.json` names a
