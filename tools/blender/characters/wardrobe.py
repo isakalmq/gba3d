@@ -20,8 +20,11 @@ from tailoring import (
     crossed_collar,
     jacket_parts,
     lapel_parts,
+    knot_parts,
+    necklace_parts,
     neckwear_parts,
     striped,
+    vest_pockets,
     vneck_parts,
 )
 
@@ -197,11 +200,17 @@ def clothing_parts(recipe, build):
         parts += crossed_collar(fabric, waist)
     if top.get("vneck"):
         parts += vneck_parts(fabric)
+    if top.get("necklace"):
+        parts += necklace_parts(fabric)
     if top.get("buttons"):
         parts += button_parts(fabric, [(0, 1.62), (0, 1.42), (0, 1.22)])
     if jacket:
         made = jacket_parts(width, depth, jacket, waist - 0.05 if skirt else jacket.get("hem", 0.93))
-        parts += made + lapel_parts(Surface(shirt, *made), jacket.get("style") == "suit")
+        parts += made
+        if jacket.get("sleeves") != "none":
+            parts += lapel_parts(Surface(shirt, *made), jacket.get("style") == "suit")
+        if jacket.get("pockets"):
+            parts += vest_pockets(Surface(*made))
     if top.get("collar") in ("stand", "points"):
         parts.append(collar_part(top["collar"], neck * (1.32 if body == "plump" else 1)))
     if recipe.get("neckwear"):
@@ -225,6 +234,8 @@ def clothing_parts(recipe, build):
             18,
         )
         parts.append(band)
+        if recipe.get("belt_knot"):
+            parts += knot_parts(Surface(band), band.material, waist)
         if recipe.get("pouch"):
             bag = Part(["Hips", "Abdomen"], "Trim")
             bag.loft(
@@ -247,7 +258,9 @@ def clothing_parts(recipe, build):
 
     for s, side in ((1, "L"), (-1, "R")):
         parts += arm_parts(s, side, sleeve, coat or jacket, body, top, recipe.get("gloves"))
-        parts += leg_parts(s, side, build["stance"], body, skirt and not tunic, bottom, recipe.get("trainers"))
+        parts += leg_parts(
+            s, side, build["stance"], body, skirt and not tunic, bottom, recipe.get("trainers"), recipe.get("barefoot")
+        )
     if coat:
         parts += coat_parts(width, depth)
     return parts
@@ -272,6 +285,9 @@ def arm_parts(s, side, sleeve, coat, body, top, gloves):
             f = front + size * r * thickness * math.sin(a)
             row.append((s * x, 0.018 + 0.84 * out - 0.54 * f, 1.87 + 0.54 * out + 0.84 * f))
         return row
+
+    if coat and coat.get("sleeves") == "none":
+        coat = None  # a vest, over the shirt's own sleeves
 
     rows = [ring(0.189, 0, 0.049), ring(0.248, 0, 0.122), ring(0.35, 0, 0.152)]
     mats = []
@@ -361,7 +377,7 @@ def gloved_hand(arm, ring, rows, mats, end, reach, gloves, start):
     return [thumb]
 
 
-def leg_parts(s, side, stance, body, skirt, bottom, trainers):
+def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False):
     stout = body == "stout"
     shorts = bottom.get("style")
     x = s * (0.255 + stance)
@@ -458,6 +474,8 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers):
             x=x,
         )
         extra.append(sock)
+    if barefoot:
+        return [leg, *extra, foot_part(side, x)]
     pieces = isinstance(trainers, dict)
     shoe = Part(["Foot." + side], "Shoes", "feet")
     w = 0.294 if stout else (0.213 if not skirt else 0.18)
@@ -500,6 +518,31 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers):
         )
         extra.append(strap)
     return [leg, shoe, *extra]
+
+
+def foot_part(side, x):
+    """A bare foot, with a big toe on the inside."""
+    foot = Part(["Foot." + side], "Skin", "feet")
+    foot.loft(
+        [
+            (h, 0.185 * r, 0.25 * d, x, y)
+            for h, r, d, y in (
+                (-0.015, 0.74, 0.76, -0.05),
+                (0.0, 0.94, 0.95, -0.05),
+                (0.05, 1, 1, -0.05),
+                (0.10, 0.93, 0.90, -0.03),
+                (0.16, 0.82, 0.70, 0.02),
+                (0.24, 0.72, 0.50, 0.01),
+                (0.30, 0.66, 0.44, 0.01),
+            )
+        ],
+        16,
+        power=0.88,
+    )
+    inside = -math.copysign(1, x)
+    for u, y, r in ((0.105, -0.285, 0.062), (0.025, -0.300, 0.048), (-0.050, -0.285, 0.044), (-0.115, -0.250, 0.040)):
+        foot.oval((x + inside * u, y, 0.045), (r, r * 1.15, r), 8, 6)
+    return foot
 
 
 def coat_parts(w, d):

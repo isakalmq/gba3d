@@ -242,6 +242,44 @@ def crossed_collar(cloth, waist):
     return parts
 
 
+def knot_parts(belt, material, waist):
+    """The knot of a cloth belt, with its two ends hanging down in front."""
+    at = belt.hit((0, 0.02, waist), FRONT)[0]
+    knot = Part(["Hips", "Abdomen"], material)
+    knot.oval(at + FRONT * 0.02, (0.075, 0.055, 0.075), 12, 8)
+    for s, long in ((-1, 0.30), (1, 0.25)):
+        tip = Vector((s * 0.20, -0.06, -long))
+        path = [
+            (at + FRONT * 0.03 + tip * t, w) for t, w in ((0, 0.03), (0.2, 0.05), (0.6, 0.06), (0.95, 0.062), (1, 0.03))
+        ]
+        knot.taper(path, 10, flat=0.36, facing=FRONT)
+    return [knot]
+
+
+def necklace_parts(cloth):
+    """A chain of beads that hangs over the shirt, with a bigger one at the lowest point."""
+    parts = []
+    for i in range(-6, 7):
+        q = i / 6
+        x, z = 0.27 * math.sin(q * math.pi / 2), 1.86 - 0.31 * math.cos(q * math.pi / 2) ** 0.8
+        p, _ = cloth.hit((x, 0.02, z), FRONT)
+        r = 0.058 if i == 0 else 0.036
+        bead = Part(TORSO, "Necklace", "hem")
+        bead.oval(p + FRONT * 0.012, (r, r * 0.8, r), 8, 6)
+        parts.append(bead)
+    return parts
+
+
+def vest_pockets(cloth):
+    """Two flapped pockets on either side of an open vest."""
+    parts = []
+    for s in (-1, 1):
+        for z, tall in ((1.60, 0.16), (1.24, 0.19)):
+            pocket = [(z, 0.085), (z - 0.02, 0.092), (z - tall + 0.03, 0.092), (z - tall, 0.075)]
+            parts.append(panel(cloth, "Pocket", pocket, 0.024, 5, centre=s * 0.30))
+    return parts
+
+
 def button_parts(cloth, spots):
     parts = []
     for x, z in spots:

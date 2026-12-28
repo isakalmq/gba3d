@@ -12,6 +12,8 @@ from mathutils import Quaternion, Vector
 POSES = {
     "front": dict(hand=(0.06, -0.48, 1.29), elbow=(1.0, 0.25, -0.55), roll=0.6),
     "back": dict(hand=(0.09, 0.44, 1.28), elbow=(1.0, 0.55, -0.35), roll=-0.4),
+    # Resting on the water, on either side of the chest.
+    "swim": dict(hand=(0.47, -0.50, 1.69), elbow=(1.0, 0.45, 0.10), roll=0.2),
     "hold": dict(hand=(0.30, -0.58, 1.50), elbow=(0.9, 0.35, -0.7), roll=0.9),
 }
 # The mitten's middle, along the arm and off the bone's axis (wardrobe.arm_parts).

@@ -57,6 +57,14 @@
   "WOMAN_2": {"note": "a woman with a low ponytail and an apron over a green dress", "model": "characters/generated/woman_2", "height": 1.65},
   "WOMAN_3": {"note": "a woman in a yellow jacket and red skirt", "model": "characters/generated/woman_3", "height": 1.65},
   "WOMAN_5": {"note": "a woman with long brown hair, red jacket and yellow trousers", "model": "characters/generated/woman_5", "height": 1.65},
-  "YOUNGSTER": {"note": "a youngster with his blue cap on backwards", "model": "characters/generated/youngster", "height": 1.35}
+  "YOUNGSTER": {"note": "a youngster with his blue cap on backwards", "model": "characters/generated/youngster", "height": 1.35},
+  "BLACK_BELT": {"note": "a black belt in a white gi, with a white headband", "model": "characters/generated/black_belt", "height": 1.7},
+  "MAN_5": {"note": "a man with spiky blond hair and a gold chain", "model": "characters/generated/man_5", "height": 1.7},
+  "EXPERT_F": {"note": "a martial arts expert: grey hair in a bun, pink robe", "model": "characters/generated/expert_f", "height": 1.5},
+  "FISHERMAN": {"note": "a fisherman in a red cap and vest", "model": "characters/generated/fisherman", "height": 1.65},
+  "BEAUTY": {"note": "a beauty: long green waves, white dress", "model": "characters/generated/beauty", "height": 1.65},
+  "GIRL_2": {"note": "a girl with long red-brown hair and a green bow", "model": "characters/generated/girl_2", "height": 1.35},
+  "SWIMMER_M": {"note": "a swimmer with a cap and goggles; the height is what shows above the water", "model": "characters/generated/swimmer_m", "height": 0.95},
+  "SWIMMER_F": {"note": "a swimmer with short red hair; the height is what shows above the water", "model": "characters/generated/swimmer_f", "height": 0.95}
  }
 }

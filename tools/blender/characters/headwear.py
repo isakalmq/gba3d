@@ -59,10 +59,12 @@ class Cap:
         for t, puff in ((0.02, rim), (0.35, rim + 0.012), (0.7, rim + 0.012), (0.97, rim), (1.0, 0.98), (0.93, 0.90)):
             rows.append([self.drawn(self.on_band(a, t, puff)) for a in longitudes])
             mats.append(band_material)
-        for f in part.surface(rows, mats[:-1]):
+        faces = part.surface(rows, mats[:-1])
+        for f in faces:
             c = f.calc_center_median()
             if abs(math.atan2(c.x, -c.y)) > band_end:
                 part.face_mat[f] = crown_material
+        return faces
 
     def decal(self, part, outline, lift=0.0):
         """A raised patch on the band. outline is (longitude, t) around the patch."""
@@ -217,11 +219,19 @@ def felt_hat(part, hat, height):
 
 
 def visor_cap(part, hat, height):
-    """A cap with a visor. Worn backwards, hair shows through the gap over the strap."""
+    """A cap with a visor. Worn backwards, hair shows through the gap over the strap.
+    `front` is the colour of the panel over the forehead and of the top.
+    """
     turned = hat.get("backwards")
     slope = -0.02 if turned else -0.22
     cap = Cap(1.17, 1.15, height + 0.29, lambda v: 0.25 + slope * v, lambda v: 0.44 + slope * v)
-    cap.surface(part("Hat"), "Hat", "Hat", rim=1.012)
+    cloth = part("Hat")
+    faces = cap.surface(cloth, "Hat", "Hat", rim=1.012)
+    # The faces come in rows from the top down: seven of crown before the band, 40 to a row.
+    for i, f in enumerate(faces[:280] if hat.get("front") else ()):
+        c = f.calc_center_median()
+        if i < 120 or abs(math.atan2(c.x, -c.y)) < 0.94:
+            cloth.face_mat[f] = "Front"
     facing = math.pi if turned else 0.0
     rows = []
     span = 1.08
@@ -318,6 +328,28 @@ def aqua_logo(part, cap):
         cap.decal(part("Emblem"), disc(s * 27, 141, 14, 13))
 
 
+def headband(part, hat, height):
+    """A strip of cloth round the forehead, knotted behind with two long tails."""
+    band = Cap(1.15, 1.12, height + 0.42, lambda v: 0.20 - 0.10 * v, lambda v: 0.50 - 0.10 * v)
+    rows = []
+    for t, puff in ((0.0, 0.94), (0.0, 1.0), (0.12, 1.035), (0.5, 1.045), (0.88, 1.035), (1.0, 1.0), (1.0, 0.94)):
+        rows.append([band.on_band(a, t, puff) for a in angles(36)])
+    part("Hat").surface(rows)
+    knot = band.point(math.pi, 0.26, 1.07)
+    part("Hat").oval(knot, (0.17, 0.13, 0.15), 12, 8)
+    for s, drop in ((-1, 0.62), (1, 0.80)):
+        path = []
+        for t, w in ((0, 0.08), (0.2, 0.13), (0.6, 0.17), (0.94, 0.18), (1.0, 0.10)):
+            path.append((knot + Vector((s * 0.52 * t, 0.10 + 0.18 * t, -drop * t * (0.5 + 0.5 * t))), w))
+        part("Hat").taper(path, 10, flat=0.3, facing=(0.3 * s, 1, 0.2))
+
+
+def swim_cap(part, hat, height):
+    """Smooth rubber, pulled down to the brow and the nape."""
+    cap = Cap(1.10, 1.08, height + 0.15, lambda v: 0.10 - 0.22 * v, lambda v: 0.20 - 0.22 * v)
+    cap.surface(part("Hat"), "Hat", "Hat", rim=1.012)
+
+
 def tip_back(parts):
     """Push a hat with a brim up from the forehead: the camera looks down on the face."""
     turn = Matrix.Rotation(math.radians(-13), 3, "X")
@@ -336,4 +368,6 @@ HATS = {
     "visor": visor_cap,
     "nurse": nurse_cap,
     "scarf": sailor_scarf,
+    "headband": headband,
+    "swimcap": swim_cap,
 }

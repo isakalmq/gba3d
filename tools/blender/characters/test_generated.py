@@ -37,6 +37,8 @@ class CharacterAssets(unittest.TestCase):
             self.check_wrist(data)
         if recipe.get("arms"):
             self.check_arms(data)
+        if recipe.get("swims"):
+            self.check_waterline(data, body)
         for part in data["meshes"][body["mesh"]]["primitives"]:
             self.assertTrue({"NORMAL", "COLOR_0", "WEIGHTS_0", "JOINTS_0"} <= part["attributes"].keys())
 
@@ -46,6 +48,12 @@ class CharacterAssets(unittest.TestCase):
         for side in "LR":
             forearm = nodes["Fist." + side]["translation"]
             self.assertAlmostEqual(forearm[1], 0.23, delta=0.03)
+
+    def check_waterline(self, data, body):
+        """The origin is on the water: hardly anything is below it, and the head and arms are above."""
+        parts = [data["accessors"][p["attributes"]["POSITION"]] for p in data["meshes"][body["mesh"]]["primitives"]]
+        self.assertGreater(min(p["min"][1] for p in parts), -0.1)
+        self.assertGreater(max(p["max"][1] for p in parts), 1.5)
 
     def check_arms(self, data):
         """Folded hands stay folded: one rotation from the first to the last key of every clip."""
@@ -59,8 +67,15 @@ class CharacterAssets(unittest.TestCase):
 
     def check_appearance(self, data, recipe):
         materials = {m["name"]: m["pbrMetallicRoughness"] for m in data["materials"]}
-        required = {"Skin", "Face", "Shirt", "Shoes"}
-        if recipe["top"].get("apron"):
+        required = {"Skin", "Face"}
+        if recipe.get("swims"):
+            # Only what shows above the water, and foam.
+            required.add("Foam")
+        else:
+            required.update({"Shirt"} if recipe.get("barefoot") else {"Shirt", "Shoes"})
+        if recipe.get("goggles"):
+            required.update(("Goggles", "Lenses"))
+        if recipe.get("top", {}).get("apron"):
             required.add("Trim")
         if recipe["hair"]["style"] == "bun" and recipe["hair"].get("ties"):
             required.update(("Accent", "Trim"))
@@ -74,6 +89,10 @@ class CharacterAssets(unittest.TestCase):
         for piece, colour, names in (
             ("hat", "band", {"Band"}),
             ("hat", "emblem", {"Emblem"}),
+            ("hat", "front", {"Front", "Band"}),
+            ("hair", "under", {"Under"}),
+            ("top", "necklace", {"Necklace"}),
+            ("jacket", "pockets", {"Pocket"}),
             ("top", "panels", {"Panel"}),
             ("gloves", "colour", {"Glove", "Band", "Zip"}),
             ("bag", "colour", {"Bag"}),

@@ -42,6 +42,7 @@ from contact import bake_contact
 from faces import eye_layout, face_parts
 from hair import hair_parts
 from poses import pose_arms
+from swimming import WATERLINE, swimmer_parts
 from wardrobe import clothing_parts
 from shapes import hexc, step
 
@@ -163,6 +164,8 @@ def draw_face(recipe):
                 line(cx - s * 11, ey + 21, cx + s * 9, ey + 15, 4.5, brow)
             elif expr == "surprised":
                 arc(cx, ey + 20, 9, 4, 0.3, math.pi - 0.3, 3.5, brow)
+            elif recipe.get("brows_always") == "stern":
+                line(cx - s * 11, ey + 16, cx + s * 9, ey + 21, 4.5, brow)
             elif recipe.get("brows_always"):
                 arc(cx, ey + 19, 10, 3, 0.4, math.pi - 0.4, 4, brow)
         if expr == "happy":
@@ -230,19 +233,37 @@ def build(recipe):
     R = b["head"]
     hc = Vector((0, -0.10 if recipe.get("build") == "elder" else -0.035, b["jaw"] + R * b["aspect"]))
     head = face_parts(recipe, b, hc) + hair_parts(recipe, b, hc)
-    return head + clothing_parts(recipe, b), hc, R
+    body = swimmer_parts if recipe.get("swims") else clothing_parts
+    return head + body(recipe, b), hc, R
 
 
 def trim_colours(recipe):
     """Colours of the smaller pieces, by material name. Only outfits that have them use them."""
-    hat, top, bottom, gloves, bag, trainers, neckwear = (
+    hat, hair, top, jacket, bottom, gloves, bag, trainers, neckwear, goggles = (
         value if isinstance(value := recipe.get(key), dict) else {}
-        for key in ("hat", "top", "bottom", "gloves", "bag", "trainers", "neckwear")
+        for key in (
+            "hat",
+            "hair",
+            "top",
+            "jacket",
+            "bottom",
+            "gloves",
+            "bag",
+            "trainers",
+            "neckwear",
+            "goggles",
+        )
     )
     wrist = gloves.get("wrist") or [None, None]
     found = {
         "Band": hat.get("band"),
         "Emblem": hat.get("emblem"),
+        "Front": hat.get("front"),
+        "Under": hair.get("under"),
+        "Necklace": top.get("necklace"),
+        "Pocket": jacket.get("pockets"),
+        "Goggles": goggles.get("colour"),
+        "Foam": "#F4FAFF" if recipe.get("swims") else None,
         "Panel": top.get("panels"),
         "Collar": top.get("collar_colour"),
         "Zip": top.get("zip"),
@@ -251,7 +272,7 @@ def trim_colours(recipe):
         "Stripe": top.get("stripe"),
         "Buttons": top.get("buttons"),
         "Tie": neckwear.get("colour"),
-        "Lenses": recipe.get("lenses"),
+        "Lenses": recipe.get("lenses") or goggles.get("lenses"),
         "Console": "#F1EFF6" if recipe.get("holds") == "console" else None,
         "Screen": "#4C5C74" if recipe.get("holds") == "console" else None,
         "Belt": recipe.get("belt") if isinstance(recipe.get("belt"), str) else None,
@@ -534,6 +555,9 @@ def main():
             pose_arms(arm, recipe["arms"])
         obj, tris = assemble(recipe, name, arm, parts, hc, R)
         bake_contact(obj, arm)
+        if recipe.get("swims"):
+            # The origin is on the surface of the water, where the game puts a swimmer.
+            arm.location.z -= reshape((0, 0, WATERLINE), proportions(recipe.get("build", "teen"))[0], 0, "").z
         obj["game_exposure"] = GAME_EXPOSURE
         path = os.path.join(OUT, name.lower() + ".glb")
         bpy.ops.object.select_all(action="SELECT")

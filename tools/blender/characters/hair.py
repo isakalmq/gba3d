@@ -73,7 +73,7 @@ def hair_parts(recipe, build, centre):
         return temple + (front - temple) * step(0.24, 0.65, -v)
 
     if style in CUTS:
-        cut_hair(style, part, height)
+        cut_hair(style, part, height, under=bool(hair.get("under")))
     elif style == "tonsure":
         tonsure(part, height)
     elif style != "bald":

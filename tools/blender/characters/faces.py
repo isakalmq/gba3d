@@ -175,6 +175,40 @@ def face_parts(recipe, build, centre):
                 rows.append(row)
             part("Lenses").surface(rows)
 
+    if recipe.get("goggles"):
+        # Swimming goggles: a thick rubber rim round each lens, on a strap round the head.
+        for s in (-1, 1):
+            rim, lens = [], []
+            for a in angles(20):
+                u, v = signed_pow(math.cos(a), 0.7), signed_pow(math.sin(a), 0.7)
+                row = []
+                for r, d in ((1.0, 0.0), (1.06, 0.07), (0.98, 0.12), (0.84, 0.115), (0.78, 0.06)):
+                    x, z = s * ex + 0.36 * r * u, ez + 0.02 + 0.27 * r * v
+                    row.append(point(x, max(-0.98, face_y(min(0.8, abs(x)), z)) - d, z))
+                rim.append(row)
+            part("Goggles").surface(rim, cyclic=True)
+            for r, d in ((0.84, 0.05), (0.82, 0.085), (0.55, 0.105), (0.25, 0.11)):
+                row = []
+                for a in angles(20):
+                    u, v = signed_pow(math.cos(a), 0.7), signed_pow(math.sin(a), 0.7)
+                    x, z = s * ex + 0.36 * r * u, ez + 0.02 + 0.27 * r * v
+                    row.append(point(x, max(-0.98, face_y(min(0.8, abs(x)), z)) - d, z))
+                lens.append(row)
+            part("Lenses").surface(lens)
+        strap = []
+        for a in angles(36):
+            z = ez + 0.03 + 0.16 * (1 - math.cos(a)) / 2
+            q = radius(z)
+            # Over the tops of the ears.
+            z += 0.17 * abs(math.sin(a)) ** 6
+            strap.append(
+                [
+                    point(q * cheek(z) * k * math.sin(a), -q * depth * k * math.cos(a), z + dz)
+                    for k, dz in ((1.0, 0.055), (1.08, 0.05), (1.08, -0.05), (1.0, -0.055))
+                ]
+            )
+        part("Goggles").surface(strap, cyclic=True)
+
     if recipe.get("moustache"):
         # Two fat brushes under where the nose would be, drooping to the sides.
         for s in (-1, 1):

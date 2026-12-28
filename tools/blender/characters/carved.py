@@ -62,7 +62,7 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge):
                 for a, hem, hill in columns
             ]
         )
-    part.surface(rows)
+    return part.surface(rows)
 
 
 # Haircuts by style name. Lobes are listed from the middle of the forehead round to the back:
@@ -204,6 +204,63 @@ CUTS = {
     "loops": dict(fringe=STRAIGHT_FRINGE, side=GATHERED_SIDE, lift=0.11, bulge=0.08),
     "lowtail": dict(fringe=PARTED_FRINGE, side=GATHERED_SIDE, lift=0.11, bulge=0.07),
     "bows": dict(fringe=JAGGED_FRINGE, side=GATHERED_SIDE, bulge=0.07),
+    # Short, with every tuft standing straight up.
+    "upright": dict(fringe=OPEN_FRINGE, side=CROPPED_SIDE, lift=0.07, bulge=0.06),
+    # Long spikes on top, over hair that can have a second colour (`under`).
+    "spiked": dict(fringe=JAGGED_FRINGE, side=CROPPED_SIDE, lift=0.10, bulge=0.10, flare=(0.05, 0.0)),
+    # Long and wavy: most of it is swept across the forehead to one side.
+    "sidewave": dict(
+        fringe=[(-74, 22, 0.02, -0.10, 0.58, 0.16), (22, 74, 0.58, 0.02, 0.04, 0.82)],
+        side=[
+            (74, 102, 0.03, -0.96, -0.66, 0.5),
+            (102, 128, -0.66, -1.18, -0.80, 0.5),
+            (128, 154, -0.80, -1.30, -0.90, 0.5),
+            (154, 180, -0.90, -1.34, -1.06, 0.6),
+        ],
+        lift=0.13,
+        bulge=0.13,
+        flare=(0.12, 0.30),
+        sweep=10,
+        ears=False,
+    ),
+    # Long and straight, half of it tied up at the back with a bow.
+    "halfup": dict(
+        fringe=[
+            (-74, -28, 0.02, -0.02, 0.32, 0.25),
+            (-28, 14, 0.32, 0.10, 0.36, 0.42),
+            (14, 74, 0.36, -0.02, 0.02, 0.78),
+        ],
+        side=[
+            (74, 104, 0.02, -1.20, -1.04, 0.5),
+            (104, 142, -1.04, -1.46, -1.36, 0.5),
+            (142, 180, -1.36, -1.52, -1.30, 0.5),
+        ],
+        lift=0.11,
+        bulge=0.09,
+        flare=(0.05, 0.20),
+        ears=False,
+    ),
+    # Combed up into a bun on top of the head.
+    "topbun": dict(
+        fringe=[(-70, 0, 0.08, 0.34, 0.60, 0.45), (0, 70, 0.60, 0.34, 0.08, 0.55)],
+        side=CROPPED_SIDE,
+        lift=0.09,
+        bulge=0.05,
+    ),
+    # Short, with ends that flick out beside the cheeks.
+    "flicked": dict(
+        fringe=JAGGED_FRINGE,
+        side=[
+            (72, 104, 0.10, -0.52, -0.34, 0.5),
+            (104, 140, -0.34, -0.72, -0.52, 0.5),
+            (140, 180, -0.52, -0.74, -0.62, 0.6),
+        ],
+        lift=0.12,
+        bulge=0.11,
+        flare=(0.08, 0.16),
+        sweep=10,
+        ears=False,
+    ),
 }
 
 
@@ -211,8 +268,10 @@ def covers_ears(style):
     return style in CUTS and not CUTS[style].get("ears", True)
 
 
-def cut_hair(style, new, height):
-    """Everything of a carved haircut: the piece itself, then its tufts, tails and ties."""
+def cut_hair(style, new, height, under=False):
+    """Everything of a carved haircut: the piece itself, then its tufts, tails and ties.
+    With `under`, the lower half at the sides and back is in the material "Under".
+    """
     cut = CUTS[style]
     side = cut["side"]
     other = [(360 - b, 360 - a, end, tip, start, 1 - peak) for a, b, start, tip, end, peak in reversed(side)]
@@ -228,7 +287,13 @@ def cut_hair(style, new, height):
         return lean * math.exp(-((a / math.radians(38)) ** 2))
 
     lift, bulge = cut.get("lift", 0.09), cut.get("bulge", 0.115)
-    carved_hair(new(), cut["fringe"] + side + other, height, flare, sweep, lift, bulge)
+    part = new()
+    faces = carved_hair(part, cut["fringe"] + side + other, height, flare, sweep, lift, bulge)
+    if under:
+        for f in faces:
+            x, y, z = f.calc_center_median()
+            if y > -0.30 and z < 0.16:
+                part.face_mat[f] = "Under"
     if style in EXTRAS:
         EXTRAS[style](new, height)
 
@@ -374,7 +439,87 @@ def bun_tails(new, height):
         )
 
 
+def upright(new, height):
+    """Tufts that stand straight up, the outer ones leaning out a little."""
+    for x, y, rise, w in (
+        (-0.62, -0.30, 0.44, 0.38),
+        (-0.20, -0.50, 0.56, 0.38),
+        (0.24, -0.50, 0.48, 0.38),
+        (0.64, -0.30, 0.54, 0.38),
+        (-0.56, 0.26, 0.50, 0.42),
+        (0.02, 0.12, 0.60, 0.46),
+        (0.58, 0.28, 0.46, 0.42),
+        (-0.24, 0.62, 0.40, 0.42),
+        (0.30, 0.62, 0.46, 0.42),
+    ):
+        foot = height * (1 - math.hypot(x, y) ** 2.4) ** (1 / 2.4) - 0.14
+        blunt(new, (x, y, foot), (x * 1.16, y * 1.12, height + rise), w)
+
+
+def blunt(new, foot, tip, width):
+    """A thick tuft that narrows late, like a brush."""
+    a, b = Vector(foot), Vector(tip)
+    path = [
+        (a.lerp(b, t), width * w) for t, w in ((0, 1), (0.35, 0.94), (0.6, 0.76), (0.8, 0.50), (0.94, 0.24), (1, 0.07))
+    ]
+    new().taper(path, 10, flat=0.9)
+
+
+def spiked(new, height):
+    """Two tall spikes at the corners, and shorter ones between, behind and beside them."""
+    for foot, tip, w in (
+        ((-0.50, -0.20, height - 0.16), (-0.98, -0.34, height + 0.42), 0.36),
+        ((0.50, -0.20, height - 0.16), (0.98, -0.30, height + 0.46), 0.36),
+        ((-0.10, -0.42, height - 0.08), (-0.26, -0.70, height + 0.34), 0.32),
+        ((0.20, -0.30, height - 0.04), (0.34, -0.50, height + 0.40), 0.32),
+        ((-0.34, 0.34, height - 0.16), (-0.62, 0.70, height + 0.34), 0.42),
+        ((0.38, 0.38, height - 0.16), (0.66, 0.78, height + 0.28), 0.42),
+        ((-0.82, 0.02, 0.44), (-1.42, 0.06, 0.62), 0.30),
+        ((0.82, 0.02, 0.44), (1.42, 0.10, 0.58), 0.30),
+        ((-0.56, 0.62, 0.56), (-1.02, 1.12, 0.50), 0.38),
+        ((0.56, 0.62, 0.56), (0.98, 1.16, 0.44), 0.38),
+        ((0.02, 0.76, 0.62), (0.04, 1.40, 0.46), 0.42),
+    ):
+        tuft(new, foot, tip, w, bend=(0, 0, 0.05), flat=0.8)
+
+
+def sidewave(new, height):
+    """The ends curl out and up again."""
+    for x, y, z, dx, dy, dz, w in (
+        (0.94, 0.10, -0.62, 0.78, -0.08, 0.10, 0.27),
+        (0.84, 0.50, -0.92, 0.70, 0.24, 0.02, 0.30),
+        (0.40, 0.84, -1.04, 0.42, 0.62, -0.04, 0.32),
+    ):
+        for s, k in ((-1, 0.9), (1, 1.0)):
+            tip = (s * (x + dx * k), y + dy * k, z + dz)
+            tuft(new, (s * x, y, z), tip, w, bend=(0, 0, -0.20), flat=0.75)
+
+
+def half_up(new, height):
+    bow(new, (0.0, 1.06, 0.66), 0.58, "Accent", tails=0.9)
+
+
+def top_bun(new, height):
+    new().loft(
+        [(height + z, r, r) for z, r in ((-0.06, 0.28), (0.04, 0.38), (0.20, 0.45), (0.38, 0.38), (0.48, 0.20))],
+        16,
+        y=0.20,
+    )
+
+
+def flicked(new, height):
+    for s in (-1, 1):
+        tuft(new, (s * 0.96, 0.02, -0.16), (s * 1.52, -0.04, -0.12), 0.20, bend=(0, 0, -0.07))
+        tuft(new, (s * 0.94, 0.16, -0.42), (s * 1.50, 0.16, -0.44), 0.21, bend=(0, 0, -0.08))
+
+
 EXTRAS = {
+    "upright": upright,
+    "spiked": spiked,
+    "sidewave": sidewave,
+    "halfup": half_up,
+    "topbun": top_bun,
+    "flicked": flicked,
     "quiff": quiff,
     "tousled": tousled,
     "shaggy": shaggy,
