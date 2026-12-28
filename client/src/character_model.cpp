@@ -248,7 +248,7 @@ void CharacterModel::update_from(const Presentation::Track& t, double frame, dou
         }
         for (auto* w : wheels_)
             if (w) w->set_rotation(Vector3(wheel_turn_, 0, 0));
-        rider_.pedal(crank_turn_);
+        rider_.pose(crank_turn_);
         flap_time_ += delta;
         flap_wings(mount_, flap_time_);
         return;

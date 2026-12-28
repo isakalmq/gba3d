@@ -560,6 +560,55 @@ TEST_SUITE("rom") {
               MapFeature{FeatureKind::Ledge, 46, 16, Dir::West, LedgeShape::InnerCorner});
         CHECK(ledge_at("ROUTE118", {19, 2}) ==
               MapFeature{FeatureKind::Ledge, 19, 2, Dir::South, LedgeShape::InnerCorner});
+        // Lavaridge's red copy of 0x06e, over Route 112's ledge that drops east
+        CHECK(ledge_at("ROUTE112", {12, 42}) ==
+              MapFeature{FeatureKind::Ledge, 12, 42, Dir::South, LedgeShape::InnerCorner});
+    }
+
+    TEST_CASE("objects: Route 112's cable car, from its station up the mountain, no crates left") {
+        using Doors = std::set<Pos>;
+        auto objects = objects_on("ROUTE112", true);
+        CHECK(doors(objects, "cable_car.station", 1) == Doors{{28, 27}}); // ROUTE112_CABLE_CAR_STATION
+        const ObjectMap& table = Game::of(bpee()).objects;
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = table.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || !type->drawn || type->ground == ObjectType::Ground::Boulder));
+            CHECK((!o.fragment || type->hide_fragments));
+        }
+        // blocked grass between the trees (0x209): nothing stands there
+        for (int x : {6, 7}) CHECK(type_at("ROUTE112", {x, 46}).empty());
+
+        // The heads of the pylons are 0x254 and 0x255. The cable leaves the map at its west edge, (0, 13)
+        // and (0, 14), four tiles from the last of them.
+        using Spans = std::set<std::pair<Pos, Pos>>;
+        auto spans = [&](const std::string& map) {
+            Spans out;
+            std::vector<CableSpan> loose;
+            const auto on = objects_on(map, true);
+            for (const auto& s : table.cables(grid_of(map), on)) {
+                const Pos from{on[s.from].x, on[s.from].y};
+                if (s.to) out.insert(std::minmax(from, Pos{on[*s.to].x, on[*s.to].y}));
+                else loose.push_back(s), out.insert({from, from});
+            }
+            return std::pair{out, loose};
+        };
+        auto [joined, loose] = spans("ROUTE112");
+        CHECK(joined == Spans{{{4, 15}, {4, 15}}, {{4, 15}, {12, 19}}, {{12, 19}, {24, 24}}, {{24, 24}, {27, 23}}});
+        REQUIRE(loose.size() == 1);
+        CHECK(loose[0].east == doctest::Approx(-4.5));
+        CHECK(loose[0].south < -1);
+        CHECK(loose[0].south > -2);
+        // the other end, on Mt. Chimney: the same station mirrored, and one pylon
+        CHECK(doors(objects_on("MT_CHIMNEY"), "cable_car.station", 3) == Doors{{17, 36}});
+        auto [there, down] = spans("MT_CHIMNEY");
+        CHECK(there == Spans{{{14, 32}, {28, 33}}, {{28, 33}, {28, 33}}});
+        REQUIRE(down.size() == 1);
+        CHECK(down[0].east == doctest::Approx(11.5));
+        CHECK(down[0].south > 5);
     }
 
     TEST_CASE("objects: Route 119's Weather Institute and rails, the secret bases' trees and shrubs, no crates left") {

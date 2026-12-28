@@ -116,7 +116,7 @@ intent and the ones queued behind it (`aborted: user_input`).
 ## What the snapshot carries
 
 Besides the map, the player and the objects (each with its facing, `step_frames` while it
-steps, `jumping` over a ledge, `invisible` when the game hides it, and its `level`: the
+steps, `jumping` over a ledge, `mounting` as the player jumps onto the Pokémon they surf on or off it, `invisible` when the game hides it, and its `level`: the
 elevation it came from, which tells who is on a bridge from who is under it), the mode and the screen
 `fade`, the snapshot has a field for each thing on screen that a view draws itself:
 
@@ -126,6 +126,8 @@ elevation it came from, which tells who is on a bridge from who is under it), th
 - `save_info`: the info window beside the save dialog;
 - `map_popup`: the location name sliding in on entering a map;
 - `fly`: Fly's animation, the bird and whether the player rides it;
+- `surf_mount`: the Pokémon the player surfs on: its tile, which way it faces, whether the player sits on it, and how
+  high it bobs;
 - `field_move_banner`: the part of the screen a field move's banner covers;
 - `field_composite`: during a battle transition, which pixels of the game's screen still show
   the field, and how far the field has faded (`field_fade`);

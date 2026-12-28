@@ -1,5 +1,5 @@
 // The people of the 3D view: the player and the NPCs, from the Presentation's tracks, what they
-// ride, and the bird of Fly.
+// ride, the bird of Fly and the Pokémon of Surf.
 #pragma once
 
 #include <map>
@@ -61,12 +61,16 @@ private:
     void update_person(Person& p, const GameSession& session, const Presentation::Track& t,
                        const emerald::MapGrid* grid, const WorldGround& ground, double frame, double delta,
                        godot::Node* parent);
-    /// What the object rides (a model under assets/: the player's bike), or nothing.
+    /// What the object rides (a model under assets/: the player's bike, say), or nothing.
     std::string mount_for(const GameSession& session, const Presentation::Track& t) const;
     std::optional<CharacterLook> look_for(const GameSession& session, const Presentation::Track& t) const;
     /// Fly's bird (Snapshot::fly): drawn where the game shows it, or carrying the player.
     void update_fly_bird(const GameSession& session, Person& player, godot::Vector3 at, double delta,
                          godot::Node* parent);
+    /// The Pokémon the player surfs on (Snapshot::surf_mount) while they jump onto it or off it.
+    /// Ridden, it is their mount.
+    void update_surf_mount(const GameSession& session, const emerald::MapGrid* grid, const WorldGround& ground,
+                           double frame, godot::Node* parent);
 
     WorldModels& models_;
     WorldLighting& lighting_;
@@ -77,6 +81,7 @@ private:
     bool bird_last_set_ = false;
     float bird_yaw_ = 0;
     double bird_time_ = 0;
+    godot::Node3D* surf_mount_ = nullptr;
 };
 
 }  // namespace gba3d

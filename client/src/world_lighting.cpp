@@ -151,6 +151,18 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
     return paint;
 }
 
+Ref<Material> WorldLighting::rock(const Ref<Mesh>& mesh, const Ref<Material>& source,
+                                  const emerald::TerrainStyle& style) {
+    Ref<ShaderMaterial> paint = this->paint(mesh, source);
+    if (paint.is_null()) return source;
+    // the paint is shared by every style
+    paint = paint->duplicate();
+    paint->set_shader(ResourceLoader::get_singleton()->load("res://assets/lighting/paint_rock.gdshader"));
+    paint->set_shader_parameter("rock_dark", Color(style.crease.r, style.crease.g, style.crease.b));
+    paint->set_shader_parameter("rock_light", Color(style.top.r, style.top.g, style.top.b));
+    return paint;
+}
+
 Ref<Material> WorldLighting::sway(const Ref<Mesh>& mesh, const Ref<Material>& source, const emerald::Sway& sway,
                                   float from) {
     Ref<ShaderMaterial> paint = this->paint(mesh, source);

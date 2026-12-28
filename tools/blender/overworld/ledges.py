@@ -5,7 +5,9 @@
 #
 # writes godot/assets/overworld/ledges.glb: one mesh per shape the bridge reports
 # (native/src/ledges.cpp, LedgeShape), named ledge_straight, ledge_end_left, ledge_end_right,
-# ledge_single, ledge_corner_outer and ledge_corner_inner, sharing one rock texture. WorldView3D
+# ledge_single, ledge_corner_outer and ledge_corner_inner, sharing one rock texture. Those are for
+# ground that is level on both sides; where the solved ground really is higher behind the ledge,
+# ledge_step, ledge_step_outer and ledge_step_inner take their place. WorldView3D
 # places one per ledge tile, turned to the way it drops. tools/blender/overworld/ledges_preview.py lays
 # them out like the game for review.
 #
@@ -13,7 +15,8 @@
 # slope of rocks half a tile wide drops to the low side, as the GBA draws it (a band of rock with grass right up
 # to its top). The game keeps both sides at one height, so behind the lip the high ground comes
 # down again in a long, gentle slope that is lit like flat ground and so can't be seen from the
-# game's camera. On the GBA the ledge runs through the half of the tile it drops to (the lower
+# game's camera. A step's piece has no such slope: its grass is level to the tile's edges, where
+# the high ground takes over. On the GBA the ledge runs through the half of the tile it drops to (the lower
 # half of a south ledge), so here the ridge line runs a quarter tile from the tile's centre
 # towards the drop. Every piece is the same cross-section swept along its ridge line, so
 # pieces meet without a seam:
@@ -83,6 +86,9 @@ PROFILE = _high_ground() + [
     (-0.49, 0.004),
     (-0.56, 0.004),  # shade on the ground
 ]
+# A real step's rock starts a little further back: the ground's class changes to what lies below
+# halfway across the tile (terrain_plan.cpp), and the grass must end before that.
+STEP_PROFILE = PROFILE[:7] + [(0.33, HEIGHT), (0.275, HEIGHT - 0.030), (0.215, 0.422), (0.150, 0.370)] + PROFILE[11:]
 # what each band between two profile points is
 PARTS = ["grass"] * 7 + ["top"] * 2 + ["face"] * 7 + ["shade"] * 5
 ROCK = range(7, 17)  # the points on the rock, which get its bumps
@@ -240,12 +246,15 @@ def ramp(x, tip, length):
 
 
 # -- building a piece ----------------------------------------------------------------------
-def sweep(name, ridge, mats, taper=None, ports=()):
+def sweep(name, ridge, mats, taper=None, ports=(), high=None):
     """The profile swept along `ridge`. taper(j) gives a factor per sample for the ends, where
     the step comes down into the ground: the rock's height and how far it and its shadow reach
     towards the drop shrink with it; points at ground level stay put. Ports are the sample
     indices (0 or -1) where the ridge leaves the tile, which get a cross-section face (hidden
-    inside the neighbour's ridge when there is one)."""
+    inside the neighbour's ridge when there is one). `high` makes it the edge of a real step: the
+    tile's corners on the high side, in order from the ridge's end back to its start, which the
+    grass reaches level instead of sloping down."""
+    profile = STEP_PROFILE if high else PROFILE
     bm = bmesh.new()
     uv = bm.loops.layers.uv.new("UVMap")
     # a piece holds whole repeats of the bumps and of the texture, so both carry on into the
@@ -266,7 +275,7 @@ def sweep(name, ridge, mats, taper=None, ports=()):
         s = along * n_lumps
         h = taper(j) if taper else 1.0
         row = []
-        for i, (d, z) in enumerate(PROFILE):
+        for i, (d, z) in enumerate(profile):
             out, up = lumps(s, i)
             dd = d - out
             if dd < LIP or i in ROCK:
@@ -291,7 +300,7 @@ def sweep(name, ridge, mats, taper=None, ports=()):
     # its gradient. Both are kept off the edges, which wrap.
     part_of = {}
     for j in range(len(rows) - 1):
-        for i in range(len(PROFILE) - 1):
+        for i in range(ROCK[0] if high else 0, len(PROFILE) - 1):
             q = [rows[j][i], rows[j][i + 1], rows[j + 1][i + 1], rows[j + 1][i]]
             if len({tuple(round(c, 6) for c in v.co) for v in q}) < 3:
                 continue
@@ -305,8 +314,20 @@ def sweep(name, ridge, mats, taper=None, ports=()):
                 ii = rows[jj].index(loop.vert)
                 loop[uv].uv = (us[jj], rock_v(ii)) if rock else (0.5, 0.03 + 0.94 * SHADE[ii])
             part_of[f] = PARTS[i]
+    back = [bm.verts.new((x, y, HEIGHT)) for x, y in high or ()]
+    if high:
+        lawn = bm.faces.new([row[ROCK[0]] for row in rows] + back)
+        lawn.normal_update()
+        if lawn.normal.z < 0:
+            lawn.normal_flip()
+        part_of[lawn] = "grass"
+        for loop in lawn.loops:
+            loop[uv].uv = (0.5, 0.97)
     for j in ports:
-        ring = rows[j][: FOOT + 1]  # the ridge's cross-section; the shade is flat
+        ring = rows[j][ROCK[0] if high else 0 : FOOT + 1]  # the ridge's cross-section; the shade is flat
+        if high:
+            corner = back[-1 if j == 0 else 0]
+            ring += [bm.verts.new((corner.co.x, corner.co.y, 0.0)), corner]
         k = 1 if j == 0 else -2
         outwards = ring[0].co - rows[k][0].co  # away from the piece, along the ridge
         outwards.z = 0
@@ -322,6 +343,7 @@ def sweep(name, ridge, mats, taper=None, ports=()):
         part_of[f] = "face"
     for f, part in part_of.items():
         f.material_index = MATERIALS[part]
+    bmesh.ops.delete(bm, geom=[v for v in bm.verts if not v.link_faces], context="VERTS")
     bmesh.ops.remove_doubles(bm, verts=bm.verts, dist=1e-5)
     bmesh.ops.dissolve_degenerate(bm, dist=1e-6, edges=bm.edges)
     ob = kit.from_bmesh(name, bm)
@@ -417,6 +439,16 @@ def build(mats):
     )
     pieces["corner_inner"] = sweep(
         "ledge_corner_inner", Ridge(_v(x, W), _v(E, y), corner=_v(x, y)), ports=(0, -1), mats=mats
+    )
+    # the same where the ground behind the ledge really is higher. A run ends at whatever stands
+    # beside it, a cliff or higher ground, so its ends are straight too.
+    nw, ne, sw = (W, E), (E, E), (W, W)
+    pieces["step"] = sweep("ledge_step", Ridge(_v(W, y), _v(E, y)), ports=(0, -1), mats=mats, high=(ne, nw))
+    pieces["step_outer"] = sweep(
+        "ledge_step_outer", Ridge(_v(W, y), _v(x, E), corner=_v(x, y)), ports=(0, -1), mats=mats, high=(nw,)
+    )
+    pieces["step_inner"] = sweep(
+        "ledge_step_inner", Ridge(_v(x, W), _v(E, y), corner=_v(x, y)), ports=(0, -1), mats=mats, high=(ne, nw, sw)
     )
     return pieces
 

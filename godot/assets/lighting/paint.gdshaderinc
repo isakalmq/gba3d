@@ -29,6 +29,19 @@ uniform vec3 glow = vec3(0.0); // light from inside, behind the glass
 uniform float reflection_lift = 0.0;
 #endif
 
+#ifdef ROCK
+// The colours of a cliff's style, from its creases to the light on its top. The kit's own shades
+// only say how light the rock is (tools/blender/overworld/ledges.py, ROCK_SHADES).
+uniform vec3 rock_dark : source_color;
+uniform vec3 rock_light : source_color;
+const vec2 KIT_SHADES = vec2(0.33, 0.83); // the brightness of its darkest and lightest
+
+vec3 rock_colour(vec3 kit) {
+	float shade = dot(kit, vec3(0.299, 0.587, 0.114));
+	return mix(rock_dark, rock_light, smoothstep(KIT_SHADES.x, KIT_SHADES.y, shade));
+}
+#endif
+
 #ifdef SWAY
 // The steps of the game's own animation: where the plant's top stands in each, in tiles from
 // upright, to the east and down the screen (emerald::Sway).
@@ -81,6 +94,9 @@ void fragment() {
 #endif
 #else
 	ALBEDO = pigment * texture(paint_map, UV).rgb;
+#endif
+#ifdef ROCK
+	ALBEDO = pigment * rock_colour(texture(paint_map, UV).rgb);
 #endif
 	if (height_range.y > 0.0) {
 		float sky = smoothstep(0.05, 0.95, elevation);

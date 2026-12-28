@@ -40,6 +40,8 @@ struct ObjectInfo {
     int movement_type = 0, trainer_type = 0;
     bool moving = false, invisible = false, offscreen = false, is_player = false;
     bool jumping = false;   // mid ledge jump (see read_object)
+    /// Mid jump of one tile, as high as a ledge jump: onto the Pokémon the player surfs on, or off it.
+    bool mounting = false;
     /// How many frames the step under way takes (from its movement action: 16 walking, 8
     /// running, 4 at a Mach Bike's top speed...), or 0 when it isn't taking a step.
     int step_frames = 0;
@@ -132,6 +134,17 @@ struct Fly {
     float bird_x = 0, bird_y = 0;
     /// The player rides the bird (drawn on it, wherever it is).
     bool rider = false;
+};
+
+/// The Pokémon the player surfs on. It is there from when the player jumps onto it until they have
+/// landed ashore. The game draws the same one whichever Pokémon knows the move.
+struct SurfMount {
+    /// The tile it floats on (map coordinates). While ridden it goes where the player goes.
+    float x = 0, y = 0;
+    Dir facing = Dir::None;
+    bool ridden = false;   // the player sits on it (not still jumping on, or off already)
+    /// It bobs: how far above its lowest it is, in tiles, and how much that changes each frame.
+    float rise = 0, rise_speed = 0;
 };
 
 /// The banner a field move (Fly, Surf, Cut...) shows the Pokémon using it in: a band across
@@ -235,6 +248,7 @@ struct Snapshot {
     /// The map name pop-up, while any of it is on screen.
     std::optional<MapPopup> map_popup;
     std::optional<Fly> fly;
+    std::optional<SurfMount> surf_mount;
     /// Footprints, tire tracks and ripples on the field.
     std::vector<GroundMark> marks;
     CloudReflections clouds;

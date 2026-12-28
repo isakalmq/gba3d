@@ -51,6 +51,47 @@ TEST_CASE("a transform turns and scales as Godot's does") {
     CHECK(m.basis[0][2] == doctest::Approx(1));   // its Z column kept
 }
 
+TEST_CASE("a cable reaches from one end to the other, no thicker for its length") {
+    const float a[3] = {1, 2, 3}, b[3] = {4, 6, 3};
+    Xform t = Xform::between(a, b);
+    auto at = [&](float x, float y, float z, int row) {
+        return t.basis[row][0] * x + t.basis[row][1] * y + t.basis[row][2] * z + t.origin[row];
+    };
+    for (int row = 0; row < 3; row++) {
+        CHECK(at(0, 0, 0, row) == doctest::Approx(a[row]));
+        CHECK(at(1, 0, 0, row) == doctest::Approx(b[row]));
+    }
+    for (int column : {1, 2}) {
+        const float x = t.basis[0][column], y = t.basis[1][column], z = t.basis[2][column];
+        CHECK(std::sqrt(x * x + y * y + z * z) == doctest::Approx(1));
+        CHECK(x * 3 + y * 4 == doctest::Approx(0));   // square to it
+    }
+}
+
+TEST_CASE("a ledge is a step where the solved ground behind it is higher, in the colours of its rock") {
+    const auto* map = bpee().heights.map("ROUTE112");
+    REQUIRE(map);
+    auto plan = [&](const char* name) {
+        auto g = grid_of(map->width, map->height);
+        auto& ledge = g.behaviors[static_cast<size_t>(43 + g.offset) * g.width + 13 + g.offset];
+        ledge = static_cast<uint8_t>(bpee().data.behavior("MB_JUMP_EAST"));
+        return gba3d::plan_world(g, bpee(), name);
+    };
+    // Route 112's first ledge, (13, 43): half a step down to the grass at (14, 43)
+    WorldPlan p = plan("ROUTE112");
+    REQUIRE(count(p, "overworld/ledges#ledge_step") == 1);
+    const auto* step = p.batch("overworld/ledges#ledge_step");
+    CHECK(step->xf[0].origin[1] == p.ground.at(grid_of(map->width, map->height), 14, 43));
+    CHECK(step->xf[0].origin[1] == p.ground.at(grid_of(map->width, map->height), 13, 43) - gba3d::HalfStep);
+    CHECK(step->xf[0].basis[1][1] == 1);
+    REQUIRE(step->rock);
+    CHECK(step->rock->name == "volcanic");
+    // without solved heights both sides are level and the kit keeps its own paint
+    p = plan("NO_SUCH_MAP");
+    REQUIRE(count(p, "overworld/ledges#ledge_single") == 1);
+    CHECK_FALSE(p.batch("overworld/ledges#ledge_single")->rock);
+}
+
 TEST_CASE("a map without solved heights is drawn in boxes, water where the game has it") {
     // no map of this name has heights: level floor boxes over the map, darker past it
     auto g = grid_of(4, 3);

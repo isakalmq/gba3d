@@ -97,7 +97,8 @@ client-side state and it's purely visual: it turns tile changes into smooth move
 timed to the game's step lengths: each object's `step_frames` from the snapshot (16 frames
 walking, 8 running, 8 to 4 on a bike), or 16/8 when it has none, and 32 for a ledge jump.
 A ledge jump is the step an object takes while it reports `jumping`: it goes on to the
-landing tile, a tile past the one the game moves it to first.
+landing tile, a tile past the one the game moves it to first. The jump onto the Pokémon the player surfs on,
+or off it (`mounting`), looks the same but goes one tile.
 Whether the player's step is a run comes from the snapshot's `PlayerInfo::running` (the game's
 `PLAYER_AVATAR_FLAG_DASH`), not from B being held: the game walks where running isn't
 allowed, indoors for one.
@@ -131,7 +132,7 @@ On a bike (`PlayerInfo::on_bike`) the 3D player rides the bike model
 (`godot/assets/overworld/bike.glb`, `tools/blender/overworld/bike.py`): `CharacterModel`
 puts it under the character, sits the character on it in the last frame of the pack's
 `SitDown` clip with its hips on the bike's `saddle` mark, and turns the wheels as far as the
-player moved. The cranks turn with them, 0.4 times for each turn of the wheels, and `BikeRider`
+player moved. The cranks turn with them, 0.4 times for each turn of the wheels, and `MountRider`
 bends the legs and arms so that the feet follow the pedals and the hands hold the handlebar. Getting on or off rebuilds the player's
 model, like a change of sprite.
 
@@ -288,6 +289,21 @@ the ground at the player's tile. It faces the way it flies and flaps its wings. 
 player rides it (`rider`), the player is drawn on it instead, seated like on the bike (the
 bird is the player's mount, with a `saddle` mark), and faces where it flies.
 
+## Surf
+
+`WorldPeople` draws the Pokémon the player surfs on (`Snapshot::surf_mount`,
+`godot/assets/overworld/surf_pokemon.glb` from `tools/blender/overworld/surf_pokemon.py`): the round, dark
+blue one the game draws whichever Pokémon knows the move. It waits on its tile while the player jumps
+onto its back or off it. Ridden, it is the player's mount, as the bike is: it goes and turns with
+them, and `MountRider` rests their hands and feet on its `hand_` and `foot_` marks. A foot goes only as far towards its mark as the
+leg is long, so that riders of any build fit. It bobs when the
+GBA's does, half as high as the GBA's screen shows (`SurfBob`), and the player with it. It and its rider are mirrored in ponds like
+other people.
+
+The jump on and off is a step while the player reports `mounting`: as high and as long as a ledge
+jump, but one tile. The player's sprite changes as it starts, so `Presentation` keeps the player's
+track through a change of sprite.
+
 ## Field move banner
 
 ![A field move's banner over the 3D view](godot-field-move-banner.png)
@@ -427,11 +443,16 @@ per shape, batched like the props) and turns it to the drop. The pieces are one
 cross-section swept along the ridge line, shaped as the edge of a step down, the way the
 GBA draws a ledge: the grass of the high side hangs unevenly over a rock lip, a sloping
 face of mauve-brown rocks about half a tile wide, each running from the lip to the foot, drops
-half a tile (half a terrain step), and a soft shadow lies on the ground below it. The game keeps
-both sides at one height, so behind the lip the high ground slopes back down to the ground
+half a tile (half a terrain step), and a soft shadow lies on the ground below it. Mostly the solved
+heights are the same on both sides, so behind the lip the high ground slopes back down to the ground
 over a tile, lit like flat ground so the game's camera can't see it. At the ends of a ledge
 the step comes down into the ground. As on the GBA, the ledge runs through the half of the
-tile it drops to. Each piece holds whole repeats of the rocks, so the
+tile it drops to. Where the solved ground
+behind a ledge really is higher (Route 112's terraces, Lilycove), its tile is a step
+(`TerrainTile::step`): the terrain draws it at the level it drops to, in that ground's colours, and
+ends the high ground at its edge, and a `ledge_step` piece as tall as the drop fills the tile
+between them. A ledge is the same rock as the cliffs around it, so it takes the colours of its
+tile's terrain style (`WorldPlan::Batch::rock`). Each piece holds whole repeats of the rocks, so the
 pieces join without a seam. The shadow is a see-through black, so it darkens whatever
 ground it lies on and overlapping shadows at a corner don't fight. A ledge hop peaks at
 3/4 of a tile (`HopHeight`, as on the GBA), which clears the lip. The kit is built from

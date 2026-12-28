@@ -97,6 +97,33 @@ TEST_SUITE("client") {
         CHECK(pres.player()->start_frame == 1);
     }
 
+    TEST_CASE("the jump onto the surfing Pokémon hops one tile, whatever sprite the player changes to") {
+        Presentation pres;
+        pres.reset(field(0, 4, 13));
+        auto s = field(1, 4, 14);   // the game moves the player and changes their sprite at once
+        s.objects[0].mounting = true;
+        s.objects[0].step_frames = 32;
+        s.objects[0].gfx_id = 2;
+        pres.update(s);
+        const auto& t = *pres.player();
+        CHECK(t.gfx_id == 2);
+        CHECK(t.jump);
+        CHECK(t.from == TileVec(4, 13));
+        CHECK(t.to == TileVec(4, 14));
+        CHECK(t.duration == 32);
+        CHECK(t.hop(1 + 16) > 0.9f);
+        CHECK(t.at(1 + 32) == TileVec(4, 14));
+        // someone else in an object's slot starts where they are
+        auto other = field(40, 4, 14);
+        other.objects.push_back(object(1, 2, 2, false));
+        pres.update(other);
+        other = field(41, 4, 14);
+        other.objects.push_back(object(1, 3, 2, false));
+        other.objects[1].gfx_id = 8;
+        pres.update(other);
+        CHECK(pres.tracks().at(1).from == TileVec(3, 2));
+    }
+
     TEST_CASE("crossing a connection moves the tracks with the coordinates") {
         Presentation pres;
         pres.reset(field(0, 10, 0));

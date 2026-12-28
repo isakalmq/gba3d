@@ -138,7 +138,7 @@ private:
             t.rock_edges = f.rock_edges;
         } else if (f.object == ObjectGround::Recess) t.surface = Surface::Recess;
         else if (shallow(f) || f.water || watered) t.surface = Surface::Water;
-        else if (f.waterfall || (f.blocked && !modelled(f) && !plateau(f)) ||
+        else if (f.waterfall || (f.blocked && !modelled(f) && !plateau(f)) || unblocked_wall(x, y) ||
                  (f.object == ObjectGround::Free && !(f.role == SurfaceRole::Lip && plateau(f))))
             t.surface = Surface::Slope;
         else t.surface = Surface::Floor;
@@ -146,11 +146,30 @@ private:
         // Only geometry that replaces ground pins the outline. Props occupy the terrain
         // without claiming its material.
         t.pinned = f.ledge || f.raised || t.surface == Surface::Recess;
+        if (f.ledge) step(x, y);
         t.opening = f.opening;
         // A floor can be a cliff's lip. The other roles belong to rock.
         const bool rock = t.surface == Surface::Slope || t.surface == Surface::Bank;
         if (t.sea_rock() || (!t.pinned && (rock || (t.surface == Surface::Floor && f.role == SurfaceRole::Lip))))
             t.role = role_of(f);
+    }
+
+    /// Where the ground behind a ledge really is higher, its model is the whole step, from the edge
+    /// of that ground down to what it drops to.
+    void step(int x, int y) {
+        const auto& f = map_.at(x, y);
+        const auto& below = map_.at(x + f.drops_x, y + f.drops_y);
+        auto& t = tile(x, y);
+        if (t.surface != Surface::Floor || below.source != Source::Map || below.height >= f.height) return;
+        t.step = true, t.foot = below.height;
+    }
+
+    /// The front of a cliff that the game forgot to block, over the cave on Route 112: rock like the
+    /// rest of its row, though a tile people could stand on is a floor.
+    bool unblocked_wall(int x, int y) const {
+        const auto& f = map_.at(x, y);
+        return !f.blocked && !modelled(f) && f.role == SurfaceRole::Face && map_.at(x, y - 1).height > f.height &&
+               map_.at(x - 1, y).role == SurfaceRole::Face && map_.at(x + 1, y).role == SurfaceRole::Face;
     }
 
     /// Its part in a cliff. One nobody has named has none.
@@ -444,18 +463,20 @@ void Classifier::ground() {
     each([&](int x, int y) {
         auto& t = tile(x, y);
         // At a dry foot, sample the material of the adjoining level ground on both sides of
-        // the seam. The upper slope stays stone.
-        if (t.surface == Surface::Bank && !t.waterline() && t.height == t.foot)
+        // the seam. The upper slope stays stone. So does a step's foot: its rock comes down
+        // halfway across the tile, and what shows below it is the low ground.
+        const bool dry_foot = t.surface == Surface::Bank && !t.waterline() && t.height == t.foot;
+        if (dry_foot || t.step)
             for (int q = 0; q < 4; ++q)
                 for (int flip : {1, 2}) {
                     int across = (flip == 1 ? q % 2 : q / 2) ? 1 : -1;
                     int nx = x + (flip == 1 ? across : 0), ny = y + (flip == 2 ? across : 0);
                     const auto& land = at(nx, ny);
-                    if (land.surface != Surface::Floor || land.height != t.height) continue;
+                    if (land.surface != Surface::Floor || land.step || land.height != t.foot) continue;
                     int c = quarter(nx, ny, q ^ flip);
                     if (!ground_class(c) || ground_class(c)->fill_last) continue;
                     quarter(x, y, q) = c;
-                    t.meets = Foot::Ground;
+                    if (dry_foot) t.meets = Foot::Ground;
                     break;
                 }
         // The ground on top reaches out over a far corner.

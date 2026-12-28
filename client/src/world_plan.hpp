@@ -35,6 +35,9 @@ struct Xform {
     static Xform translate(float x, float y, float z);
     /// Turned `yaw` radians about Y and scaled evenly, at (x, y, z).
     static Xform place(float x, float y, float z, float yaw, float scale);
+    /// What lies along x from 0 to 1, drawn out from `a` to `b` (not straight above it) without getting
+    /// thicker.
+    static Xform between(const float (&a)[3], const float (&b)[3]);
     /// The basis scaled along the world's axes (Godot's Basis::scaled): its rows times (sx, sy, sz).
     Xform scaled(float sx, float sy, float sz) const;
     /// The basis scaled along its own axes (basis * Basis::from_scale): its columns times (sx, sy, sz).
@@ -89,6 +92,8 @@ struct WorldPlan {
         std::optional<emerald::Sway> sway = {};
         float sways_from = 0;
         std::vector<int> later = {};   // with sway: how many steps late each instance is (Sway::later)
+        /// The terrain style whose colours its rock takes; its own where null.
+        const emerald::TerrainStyle* rock = nullptr;
         int later_of(size_t i) const { return i < later.size() ? later[i] : 0; }
     };
     /// A whole scene under assets/ (a building), placed once.

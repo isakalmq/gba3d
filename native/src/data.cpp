@@ -30,11 +30,12 @@ Data Data::parse(std::string_view text) {
     for (auto& v : root.at("reflective_behaviors")) d.reflective.insert(v.get<int>());
     for (auto& [name, v] : root.at("object_gfx").items()) d.gfx_names.try_emplace(v.get<int>(), name);
     for (auto& [name, v] : root.at("movement_actions").items()) d.movement_actions[name] = v.get<int>();
-    const std::pair<const char*, Dir> jumps[] = {{"JUMP_2_DOWN", Dir::South},
-                                                 {"JUMP_2_UP", Dir::North},
-                                                 {"JUMP_2_LEFT", Dir::West},
-                                                 {"JUMP_2_RIGHT", Dir::East}};
-    for (auto& [name, dir] : jumps) d.ledge_jumps[d.movement_actions.at(name)] = dir;
+    const std::pair<const char*, Dir> ways[] = {
+        {"DOWN", Dir::South}, {"UP", Dir::North}, {"LEFT", Dir::West}, {"RIGHT", Dir::East}};
+    for (auto& [name, dir] : ways) {
+        d.ledge_jumps[d.movement_actions.at(std::string("JUMP_2_") + name)] = dir;
+        d.mount_jumps[d.movement_actions.at(std::string("JUMP_SPECIAL_") + name)] = dir;
+    }
     for (auto& [id, frames] : root.at("step_frames").items()) d.step_frames[std::stoi(id)] = frames.get<int>();
     for (auto& [key, v] : root.at("maps").items()) {
         auto dot = key.find('.');
@@ -83,6 +84,17 @@ Data Data::parse(std::string_view text) {
         d.clouds.step_timer = c.at("step_timer").get<int>();
         d.clouds.step_frames = std::max(1, c.at("step_frames").get<int>());
         d.clouds.step_pixels = c.at("step_pixels").get<int>();
+    }
+    {
+        const Json& m = root.at("surf_mount");
+        d.surf_mount.sprite_template = d.symbol(m.at("template").get<std::string>());
+        d.surf_mount.state = m.at("state").get<int>();
+        d.surf_mount.ridden_state = m.at("ridden_state").get<int>();
+        d.surf_mount.alone_state = m.at("alone_state").get<int>();
+        d.surf_mount.velocity = m.at("velocity").get<int>();
+        d.surf_mount.timer = m.at("timer").get<int>();
+        d.surf_mount.interval = m.at("interval").get<int>();
+        for (auto& v : m.at("interval_masks")) d.surf_mount.interval_masks.push_back(v.get<int>());
     }
     for (auto& [name, v] : root.at("symbols").items()) {
         uint32_t addr = v.at("addr").get<uint32_t>();

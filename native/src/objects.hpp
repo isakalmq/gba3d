@@ -58,6 +58,14 @@ struct ObjectModel {
     bool flat = false;                    // lies on the ground (a puddle), with no foot to shade the ground round
     float sways_from = 0;                 // where the game sways it (Sway): the height its still foot ends, in tiles
 
+    /// Where a cable is fastened to it (a pylon's head, the wall of a cable car's station), and the
+    /// mesh of the cable, which lies along x from 0 to 1.
+    struct Fastening {
+        float x = 0, up = 0, z = 0;   // from the model's origin
+        std::string mesh;
+    };
+    std::optional<Fastening> cable;
+
     std::pair<int, int> ground(int width, int height) const;
 };
 
@@ -150,6 +158,15 @@ struct ObjectInstance {
     bool operator==(const ObjectInstance&) const = default;
 };
 
+/// A cable from one object to the next, by their places in ObjectMap::find's list, or off to where its
+/// drawing ends: `east` and `south` of the object, in tiles.
+struct CableSpan {
+    size_t from = 0;
+    std::optional<size_t> to;
+    float east = 0, south = 0;
+    bool operator==(const CableSpan&) const = default;
+};
+
 class ObjectMap {
 public:
     /// An object of several tiles, found where its whole block of metatiles is.
@@ -201,12 +218,18 @@ public:
     /// apply to the objects whose top-left is on it. Map coordinates.
     std::vector<ObjectInstance> find(const MapGrid& g, const std::string& map, int margin = 0) const;
 
+    /// The cables between `objects` (what find() returned): each object with a fastening is joined to those
+    /// that the metatiles drawing a cable (the table's "cables") lead to. A cable that leads to no other
+    /// object, off the map's edge, goes as far as it is drawn.
+    std::vector<CableSpan> cables(const MapGrid& g, const std::vector<ObjectInstance>& objects) const;
+
 private:
     std::unordered_map<std::string, ObjectType> types_;
     std::vector<Pattern> patterns_;
     /// tileset -> metatile id -> type: single tiles, then pattern parts (parts_); empty_
-    /// maps its metatiles to ""
-    std::unordered_map<std::string, std::unordered_map<int, std::string>> tiles_, parts_, connection_limits_, empty_;
+    /// and cables_ map their metatiles to ""
+    std::unordered_map<std::string, std::unordered_map<int, std::string>> tiles_, parts_, connection_limits_, empty_,
+        cables_;
     std::vector<Override> overrides_;
     int metatiles_in_primary_ = 0;
 

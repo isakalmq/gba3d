@@ -189,6 +189,17 @@ struct CloudData {
     int step_pixels = 0;   // how far it goes, west negative
 };
 
+/// The Pokémon the player surfs on (bpee.json's surf_mount): a sprite made from one template. Which
+/// of the sprite's data[] hold what, and how it bobs.
+struct SurfMountData {
+    uint32_t sprite_template = 0;
+    int state = 0;                          // data[]: in its low 4 bits, one of the states below or still
+    int ridden_state = 0, alone_state = 0;  // it bobs with the player on it, or on its own
+    int velocity = 0, timer = 0;            // data[]: the pixels it moves next, and the frames it counts
+    int interval = 0;                       // data[]: which of the masks it uses now
+    std::vector<int> interval_masks;        // it moves when the count has none of these bits
+};
+
 /// The game's data. Where a value has several names, the by-value lookups keep the first
 /// one in the file.
 class Data {
@@ -216,6 +227,7 @@ public:
     std::map<int, std::string> gfx_names;
     std::unordered_map<std::string, int> movement_actions;
     std::map<int, Dir> ledge_jumps;
+    std::map<int, Dir> mount_jumps;   // the jumps of one tile onto what the player rides and off it
     std::map<int, int> step_frames;   // frames a step takes, by movement action id
     std::map<std::pair<int, int>, std::string> maps;
     Charset charset;
@@ -229,6 +241,7 @@ public:
     std::vector<int> regional_dex;
     MarkData marks;
     CloudData clouds;
+    SurfMountData surf_mount;
     /// Every symbol and constant the bridge reads (EMERALD_SYMBOLS, EMERALD_CONSTANTS).
     Symbols symbols;
     /// Their sizes in bytes (0 for code), for arrays whose length the bridge works out.

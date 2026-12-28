@@ -13,6 +13,7 @@
 #include <godot_cpp/classes/texture2d.hpp>
 #include <godot_cpp/variant/vector4.hpp>
 
+#include "heights.hpp"
 #include "objects.hpp"
 
 namespace gba3d {
@@ -26,6 +27,9 @@ public:
     void shade(godot::Node* node, bool character = false, bool person = false);
     godot::Ref<godot::Material> paint(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
                                       bool character = false, bool person = false);
+    /// The paint of rock in the colours of a cliff's style (paint_rock.gdshader).
+    godot::Ref<godot::Material> rock(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
+                                     const emerald::TerrainStyle& style);
     /// The paint of a plant that sways in the wind as the game's frames of it do, above the
     /// height `from` (paint_sway.gdshader). How many steps late a plant is, is its instance's custom data. Its materials are single-sided and painted.
     godot::Ref<godot::Material> sway(const godot::Ref<godot::Mesh>& mesh, const godot::Ref<godot::Material>& source,
