@@ -110,7 +110,7 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 | gloves | `colour`, `fingers` colour (left out: fingerless), `wrist` (a wristband's two colours) |
 | bag | backpack (with a strap across the chest), hippack (on the belt), with `lid`, `buckle` and `strap` colours |
 | arms | `front` (hands folded), `back` (hands behind the back), `hold` (in front of the chest); the same in every clip |
-| extras | holds (`console`), glasses, `lenses` (dark glasses), blush, brows, moustache, beard (true, `long` or `goatee`), coat, belt (true or a colour), pouch, trainers (true, or `sole`, `toe`, `tongue` and `strap` colours), accent and trim colours, rides (see Rig) |
+| extras | holds (`console`), glasses, `lenses` (dark glasses), blush, brows, moustache, beard (true, `long` or `circle`), coat, belt (true or a colour), pouch, trainers (true, or `sole`, `toe`, `tongue` and `strap` colours), accent and trim colours, rides (see Rig) |
 
 ## How the models work
 

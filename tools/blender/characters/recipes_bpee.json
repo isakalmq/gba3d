@@ -98,7 +98,7 @@
     },
     "HIKER": {
       "build": "stout", "skin": "#E2AE88",
-      "hair": {"style": "short", "colour": "#5A3A24"}, "beard": "goatee",
+      "hair": {"style": "short", "colour": "#5A3A24"}, "beard": "circle",
       "hat": {"style": "straw", "colour": "#EE9AB0", "seams": "#C9647F"},
       "eyes": {"style": "narrow", "colour": "#412617"},
       "top": {"style": "longsleeve", "colour": "#6A9AE0"}, "bottom": {"style": "pants", "colour": "#7A6A44"},
