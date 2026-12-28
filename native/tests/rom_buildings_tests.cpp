@@ -158,6 +158,34 @@ TEST_SUITE("rom") {
         CHECK(doors(east, "stone.olive.pair", 0).size() == 11);
     }
 
+    TEST_CASE("objects: Route 114's log bridge and pale rocks, and no crates left") {
+        using Doors = std::set<Pos>;
+        const Game& game = Game::of(bpee());
+        auto objects = objects_on("ROUTE114", true);
+        Doors bridge;  // map.bin: 0x2c0 0x28b 0x28b 0x2c1 and twelve rows of 0x2c8 0x293 0x293 0x2c9
+        for (int y = 21; y <= 33; y++)
+            for (int x = 19; x <= 22; x++) bridge.insert({x, y});
+        CHECK(doors(objects, "bridge.logs", 0) == bridge);
+        for (auto [x, y] : bridge) {
+            auto deck = game.heights.deck_at("ROUTE114", x, y);
+            REQUIRE(deck);
+            CHECK(deck->height == game.heights.at("ROUTE114", x, 34));  // level with the grass it leads to
+        }
+        // 0x26f on the grass, 0x255 on the pale stone
+        CHECK(doors(objects, "stone.pale", 0) ==
+              Doors{{15, 42}, {29, 47}, {20, 57}, {27, 62}, {12, 63}, {25, 63}, {15, 72}});
+        CHECK(doors(objects_on("ROUTE115", true), "stone.pale", 0) ==
+              Doors{{19, 7}, {27, 7}, {25, 17}, {19, 20}, {20, 21}, {16, 33}, {19, 38}, {28, 38}});
+        for (const auto& o : objects) {
+            CAPTURE(o.type);
+            CAPTURE(o.x);
+            CAPTURE(o.y);
+            const ObjectType* type = game.objects.type(o.type);
+            REQUIRE(type);
+            CHECK((type->model || !type->drawn || type->ground != ObjectType::Ground::Level));
+        }
+    }
+
     TEST_CASE("objects: Mossdeep's houses, Space Center, trees and white rock, and no crates left") {
         using Doors = std::set<Pos>;
         auto objects = objects_on("MOSSDEEP_CITY", true);

@@ -50,7 +50,7 @@ ledges.py     the ledge kit: one mesh per LedgeShape, and steps -> godot/assets/
 stairs.py     a tile of the stone stairs cut into cliffs (0x0AF, 0x0CF) -> godot/assets/overworld/stairs.glb
 bridge.py     a wooden bridge or dock over water: a tile of planks for each set of open edges, with and without posts, and ripples
                                                              -> godot/assets/overworld/bridge.glb
-log_bridge.py  the log bridge people also pass under (Routes 119, 120): a tile of logs for each set of open edges
+log_bridge.py  the log bridge people also pass under (Routes 119, 120; also over Route 114's lake): a tile of logs for each set of open edges
                                                              -> godot/assets/overworld/log_bridge.glb
 cycling_road.py  Route 110's raised Cycling Road: a tile of deck for each set of open edges, its ramps and pillars
                                                              -> godot/assets/overworld/cycling_road.glb
@@ -63,7 +63,8 @@ fallarbor_house.py  Fallarbor's plank house, plain, with Cozmo's telescope and u
 fallarbor_tree.py   the clipped tree of Fallarbor and Routes 113 and 114
                                                              -> godot/assets/overworld/fallarbor_tree.glb
 fallarbor_ground.py  the sprouts, grey-green rocks and small crater on the soil there (all, or --variant NAME)
-                                                             -> godot/assets/overworld/sprout.glb, olive_stone.glb, crater.glb
+                                                             -> godot/assets/overworld/sprout.glb, olive_stone.glb, pale_stone.glb,
+                                                                crater.glb
 mossdeep_house.py  both sizes of Mossdeep's house (both, or --variant NAME)
                                                              -> godot/assets/overworld/mossdeep_house.glb, mossdeep_house_wide.glb
 space_center.py  Mossdeep's Space Center, with the rocket on its pad behind it
@@ -295,6 +296,7 @@ buildings. Room files can stage an outdoor preview.
 | `fallarbor_tree` | one per pair of trunk halves, also where only part of the crown shows; always the same way round, as drawn, size 0.94-1.06 | between the two trunk tiles, a little south of their middle |
 | `sprout` | `ne`, `sw` or `both` for the quarters of the tile it grows in (0x29f or 0x2fc, 0x2a7 or 0x2ec, 0x29b) | the tile's centre |
 | `olive_stone` | `stone` (0x219, 0x223) or `pair` (0x21a) | the tile's centre |
+| `pale_stone` | one per tile, on Routes 114 and 115's pale stone (0x255) or on grass (0x26f) | the tile's centre |
 | `crater` | its 3x3 block (0x325-0x337); people walk over it | the block's middle |
 | `mossdeep_house`, `mossdeep_house_wide` | their 4x4 and 5x5 blocks (0x290-0x2a7, 0x358-0x36e); the door in the second column of the bottom row | the middle of the width, 1.5 tiles north of the block's south edge |
 | `space_center` | its 9x8 block (0x3a0-0x3c5 over 0x2da-0x2ef), the door in the middle of the bottom row; the block's back rows are the launch pad | the middle of the width, 1.5 tiles north of the block's south edge |
@@ -419,6 +421,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | fallarbor_house_telescope | 7,780 | 8 | a palette of plain colours |
 | fallarbor_tree | 1,330 | 1 | a palette of plain colours |
 | sprout | 864 across three meshes | 1 | a palette of plain colours |
+| pale_stone | 920 | 1 | a palette of its two colours |
 | olive_stone | 2,383 across two meshes | 1 | a palette of its two colours |
 | crater | 751 | 1 | a palette of plain colours |
 | mossdeep_house | 6,780 | 6 | a palette of plain colours |

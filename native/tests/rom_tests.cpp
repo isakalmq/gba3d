@@ -1234,8 +1234,9 @@ TEST_SUITE("rom") {
             REQUIRE(grid);
             auto found = objects.find(*grid, d.maps.at({0, map}));
             if (map == 30) {
-                // The one-tile rock beside the Route 115 sign is drawn by the terrain.
-                CHECK(std::none_of(found.begin(), found.end(), [](const auto& o) { return o.covers(28, 38); }));
+                // the one-tile rock beside it, 0x255, is no part of a boulder
+                for (const auto& o : found)
+                    if (o.covers(28, 38)) CHECK(o.type == "stone.pale");
             }
             int covering = 0;
             for (const auto& o : found) {
