@@ -50,12 +50,20 @@ def clothing_parts(recipe, build):
     stout, child = body == "stout", body == "child"
     shorts = bottom.get("style") == "shorts"
     sleeve = top.get("sleeves", {"tank": "none", "tunic": "none", "longsleeve": "long"}.get(style, "short"))
-    width = {"adult": 0.44, "broad": 0.525, "elder": 0.43, "woman": 0.386, "stout": 0.84, "plump": 0.56}.get(body, 0.37)
-    depth = {"stout": 0.57, "plump": 0.40, "broad": 0.345}.get(body, 0.29)
+    width = {
+        "adult": 0.44,
+        "broad": 0.525,
+        "wide": 0.605,
+        "elder": 0.43,
+        "woman": 0.386,
+        "stout": 0.84,
+        "plump": 0.56,
+    }.get(body, 0.37)
+    depth = {"stout": 0.57, "plump": 0.40, "broad": 0.345, "wide": 0.33}.get(body, 0.29)
     if shorts:
         width = max(width, 0.402)
     waist = 0.963 if stout else (1.285 if skirt else 0.97)
-    neck = 0.24 if stout or child or body == "broad" else 0.210
+    neck = 0.24 if stout or child or body in ("broad", "wide") else 0.210
     skin = Part(["Torso", "Neck"], "Skin")
     skin.loft(
         [
@@ -132,7 +140,9 @@ def clothing_parts(recipe, build):
             bands[-2:] = ["Skin"] * 2
         if top.get("collar") is True:
             bands[0:2] = ["Accent", "Accent"]
-        if top.get("vneck"):
+        # On wide shoulders, and under a wide collar, only the V itself shows what is inside.
+        bare = top.get("vneck") and (body == "wide" or top.get("collar") == "sailor")
+        if top.get("vneck") and not bare:
             bands[0:2] = ["Inside", "Inside"]
         if top.get("panels"):
             # Rows along the panel's edges keep its cut crisp.
@@ -151,7 +161,7 @@ def clothing_parts(recipe, build):
             # The lip of the neckline, between the points of the collar.
             for face in panels:
                 c = face.calc_center_median()
-                if abs(c.x) < 0.12 and c.y < 0 and c.z > 1.78:
+                if abs(c.x) < (0.20 if bare else 0.12) and c.y < 0 and c.z > (1.70 if bare else 1.78):
                     shirt.face_mat[face] = "Inside"
         if top.get("panels"):
             for face in panels:
@@ -224,8 +234,10 @@ def clothing_parts(recipe, build):
     if top.get("necklace"):
         parts += necklace_parts(fabric)
     if top.get("buttons"):
-        columns = (-0.12, 0.12) if top.get("breasted") else (0,)
-        parts += button_parts(fabric, [(x, z) for x in columns for z in (1.62, 1.42, 1.22)])
+        columns = (-0.27 * width, 0.27 * width) if top.get("breasted") else (0,)
+        parts += button_parts(
+            fabric, [(x, z) for x in columns for z in ((1.68, 1.51, 1.34) if stout else (1.62, 1.42, 1.22))]
+        )
     if jacket:
         made = jacket_parts(width, depth, jacket, waist - 0.05 if skirt else jacket.get("hem", 0.93))
         parts += made
@@ -241,7 +253,7 @@ def clothing_parts(recipe, build):
     if top.get("collar") == "sailor":
         parts += sailor_collar(fabric, recipe.get("neckwear"))
     if bottom.get("apron") and not skirt:
-        parts += long_apron(width, depth, waist, 0.42)
+        parts += long_apron(width, depth, waist, 0.42, 0.06 if stout else 0)
     if (recipe.get("hat") or {}).get("cowl"):
         parts.append(cowl_part())
     if recipe.get("neckwear", {}).get("style") == "kerchief":
@@ -317,7 +329,7 @@ def arm_parts(s, side, sleeve, coat, body, top, gloves):
     """The rig's X axis points down the arm. Turn the thumb in toward the hip."""
     arm = Part(["UpperArm." + side, "LowerArm." + side], "Skin", "arm")
     stout = body == "stout"
-    size = 1.42 if stout else (1.14 if coat or body in ("plump", "broad") else 1.0)
+    size = 1.42 if stout else (1.14 if coat or body in ("plump", "broad", "wide") else 1.0)
     end = 1.30 if not stout else 1.326
     if body == "child":
         end = 1.16
@@ -496,7 +508,7 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sa
             mats=["Skin"] * 2 + ["Pants"] * 4,
         )
     else:
-        r = {"stout": 0.301, "plump": 0.245, "broad": 0.236}.get(body, 0.211)
+        r = {"stout": 0.301, "plump": 0.245, "broad": 0.236, "wide": 0.245}.get(body, 0.211)
         # Wide trousers gather over the shoe.
         wide = 0.16 if shorts == "wide" else 0.0
         leg.loft(

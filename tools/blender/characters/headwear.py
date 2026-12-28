@@ -458,7 +458,8 @@ def chef_hat(part, hat, height):
     part("Hat").loft(
         [(0.46, 0.96, 0.94), (0.44, 1.10, 1.07), (0.48, 1.13, 1.10), (0.94, 1.10, 1.07), (0.98, 1.05, 1.02)], 28
     )
-    top = height + 0.66
+    # A low, wide head gets no lower a hat.
+    top = max(height + 0.66, 1.66)
 
     def pleat(p, a, i):
         k = 1 + 0.045 * math.cos(8 * a) * step(top, 0.96, p.z)

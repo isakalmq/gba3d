@@ -353,57 +353,79 @@ def vest_pockets(cloth):
 
 
 def sailor_collar(cloth, tie):
-    """A wide flat collar: a V in front, a square on the back, with a pale line along its edge."""
-    parts = []
-    for s in (-1, 1):
-        fold = Part(TORSO, "Collar", "hem")
-        rows = []
-        # Inner and outer edge, from the neck down to where the two sides meet.
-        for z, a, b in (
-            (1.89, 0.235, 0.36),
-            (1.85, 0.21, 0.375),
-            (1.74, 0.115, 0.34),
-            (1.62, 0.06, 0.23),
-            (1.50, 0.0, 0.05),
-        ):
-            outer, inner = [], []
-            for i in range(5):
-                p, _ = cloth.hit((s * (a + (b - a) * i / 4), 0.02, z), FRONT)
-                outer.append(p + FRONT * 0.026)
-                inner.append(p - FRONT * 0.02)
-            rows.append(outer + inner[::-1])
-        fold.surface(rows, folded=True)
-        parts.append(fold)
-        line = Part(TORSO, "Shirt", "hem")
-        path = ((0.325, 1.90), (0.335, 1.82), (0.30, 1.73), (0.19, 1.62), (0.06, 1.535))
-        line.ribbon(smooth_normals([cloth.hit((s * x, 0.02, z), FRONT) for x, z in path]), 0.034, 0.036)
-        parts.append(line)
-    square = [(1.95, 0.35), (1.90, 0.41), (1.75, 0.44), (1.47, 0.44), (1.45, 0.41)]
-    parts.append(panel(cloth, "Collar", square, 0.028, 11, side=BACK))
-    path = [(-0.37, 1.90), (-0.39, 1.75), (-0.39, 1.515), (-0.20, 1.505), (0, 1.505)]
-    path += [(-x, z) for x, z in path[-2::-1]]
-    line = Part(TORSO, "Shirt", "hem")
-    line.ribbon(smooth_normals([cloth.hit((x, 0.02, z), BACK) for x, z in path]), 0.034, 0.038)
-    parts.append(line)
+    """A sailor's wide collar: from a V in front, over the shoulders, to a square on the back.
+    Two stripes follow its edge, and a scarf comes out from under it and is knotted below the V.
+    """
+    middle = Vector((0, 0.02, 1.72))
+    # The neckline and the outer edge, from the V round one shoulder to the middle of the back.
+    # The last number is how far the edge stands up there, to lie over the sleeve.
+    pairs = (
+        ((0.015, -0.40, 1.49), (0.05, -0.40, 1.44), 0),
+        ((0.060, -0.38, 1.59), (0.23, -0.38, 1.515), 0),
+        ((0.115, -0.35, 1.71), (0.42, -0.34, 1.61), 0),
+        ((0.205, -0.28, 1.86), (0.54, -0.25, 1.74), 0.02),
+        ((0.285, -0.17, 1.97), (0.575, -0.12, 1.87), 0.13),
+        ((0.300, -0.02, 2.00), (0.575, 0.04, 1.90), 0.16),
+        ((0.275, 0.15, 2.00), (0.570, 0.19, 1.86), 0.13),
+        ((0.215, 0.24, 2.00), (0.520, 0.32, 1.74), 0.02),
+        ((0.175, 0.28, 2.00), (0.455, 0.37, 1.58), 0),
+        ((0.135, 0.30, 2.00), (0.420, 0.39, 1.435), 0),
+        ((0.090, 0.31, 2.00), (0.260, 0.40, 1.42), 0),
+        ((0.000, 0.32, 2.00), (0.000, 0.40, 1.42), 0),
+    )
+    line = [(Vector(a), Vector(b), rise) for a, b, rise in pairs]
+
+    def flip(v):
+        return Vector((-v.x, v.y, v.z))
+
+    line = [(flip(a), flip(b), rise) for a, b, rise in line] + line[-2::-1]
+
+    def lay(t):
+        """The collar's course at t: 0 is the neckline and 1 the outer edge."""
+        course = smooth_normals([cloth.hit(middle, a.lerp(b, t) - middle) for a, b, _ in line])
+        return [(p + Vector((0, 0, rise * step(0.2, 0.9, t))), n) for (p, n), (_, _, rise) in zip(course, line)]
+
+    collar = Part(TORSO, "Collar", "hem")
+    courses = [(lay(t), 0.036 + 0.028 * t) for t in (0, 0.25, 0.5, 0.75, 0.94, 1.0)]
+    rows = []
+    for i in range(len(line)):
+        top = [course[i][0] + course[i][1] * lift for course, lift in courses]
+        under = [course[i][0] - course[i][1] * 0.02 for course, _ in courses]
+        rows.append(top + under[::-1])
+    collar.surface(rows, folded=True)
+    parts = [collar]
+    for t in (0.62, 0.85):
+        stripe = Part(TORSO, "Piping", "hem")
+        # It lies on the collar, which is a little thicker towards its edge.
+        points = [(p + n * (0.036 + 0.028 * t), n) for p, n in lay(t)]
+        stripe.ribbon(points, 0.036, 0.012)
+        parts.append(stripe)
     if tie:
-        at = cloth.hit((0, 0.02, 1.50), FRONT)[0]
-        knot = Part(["Torso", "Abdomen"], "Tie")
-        knot.oval(at + FRONT * 0.04, (0.065, 0.055, 0.06), 12, 8)
         for s in (-1, 1):
-            tip = Vector((s * 0.13, -0.05, -0.24))
-            leaf = [(at + FRONT * 0.03 + tip * t, w) for t, w in ((0, 0.03), (0.3, 0.06), (0.75, 0.075), (1, 0.03))]
-            knot.taper(leaf, 10, flat=0.36, facing=FRONT)
+            band = Part(TORSO, "Tie", "hem")
+            path = ((0.34, 1.68), (0.255, 1.58), (0.14, 1.475), (0.0, 1.405))
+            band.ribbon(smooth_normals([cloth.hit((s * x, 0.02, z), FRONT) for x, z in path]), 0.105, 0.034)
+            parts.append(band)
+        at = cloth.hit((0, 0.02, 1.415), FRONT)[0]
+        knot = Part(TORSO, "Tie", "hem")
+        knot.oval(at + FRONT * 0.045, (0.068, 0.055, 0.066), 12, 8)
+        for s, long in ((-1, 0.24), (1, 0.30)):
+            tip = Vector((s * 0.15, -0.05, -long))
+            leaf = [(at + FRONT * 0.035 + tip * t, w) for t, w in ((0, 0.03), (0.3, 0.075), (0.8, 0.105), (1, 0.05))]
+            knot.taper(leaf, 10, flat=0.34, facing=FRONT)
         parts.append(knot)
     return parts
 
 
-def long_apron(width, depth, waist, hem):
+def long_apron(width, depth, waist, hem, forward=0.0):
     """A cook's apron over trousers, tied round the waist and open behind."""
     apron = Part(TORSO, "Trim", "hem")
     rows = []
+    # Over a big belly it is tied higher and lies closer.
+    rise = 0.13 if forward else 0
     for z, wide, reach in (
-        (waist + 0.09, 1.09, 100),
-        (waist + 0.08, 1.12, 104),
+        (waist + 0.09 + rise, 1.05 if forward else 1.09, 100),
+        (waist + 0.08 + rise, 1.08 if forward else 1.12, 104),
         (waist - 0.02, 1.13, 104),
         (waist - 0.05, 1.12, 96),
         (0.72, 1.17, 84),
@@ -411,11 +433,15 @@ def long_apron(width, depth, waist, hem):
         (hem, 1.21, 74),
     ):
         row = []
+        if forward:
+            reach *= 0.84
         turns = [math.radians(reach * (i / 10 - 1)) for i in range(21)]
         for thickness, path in ((0, turns), (0.03, reversed(turns))):
             for a in path:
-                rx, ry = width * wide - thickness, depth * wide * 1.07 - thickness
-                row.append((rx * math.sin(a), 0.02 - ry * math.cos(a), z))
+                # A big belly needs no more flare below it.
+                flare = min(wide, 1.13) if forward else wide
+                rx, ry = width * flare - thickness, depth * flare * (1.03 if forward else 1.07) - thickness
+                row.append((rx * math.sin(a), 0.02 - forward - ry * math.cos(a), z))
         rows.append(row)
     apron.surface(rows, folded=True)
     return [apron]

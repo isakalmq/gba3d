@@ -5,7 +5,7 @@ import math
 from mathutils import Vector
 
 from carved import covers_ears
-from shapes import Part, angles, signed_pow
+from shapes import Part, angles, signed_pow, step
 
 
 def eye_layout(recipe):
@@ -17,6 +17,7 @@ def eye_layout(recipe):
         "stout": (0.375, -0.07, 0.147, 0.129, 0.62, 0.69),
         "adult": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
         "broad": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
+        "wide": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
         "elder": (0.415, -0.15, 0.20, 0.20, 0.67, 0.80),
         "woman": (0.408, -0.269, 0.202, 0.195, 0.68, 0.88),
     }.get(recipe.get("build"), default)
@@ -32,6 +33,7 @@ def face_parts(recipe, build, centre):
     """Construct on a superellipsoid. Reuse its depth function for close-fitting lenses."""
     R, height = build["head"], build["aspect"]
     fullness, power, depth = build["jowl"], 0.82, 0.92
+    square = recipe.get("head") == "square"
     parts = []
 
     def part(material):
@@ -43,21 +45,36 @@ def face_parts(recipe, build, centre):
         return centre + Vector((x, y, z)) * R
 
     def radius(z):
+        if square and z < 0:
+            # Straight down past the cheeks, and round again only at the chin.
+            return max(0.001, 1 - abs(z / height) ** 3.6) ** 0.29
         return max(0.001, 1 - abs(z / height) ** (2 / power)) ** (power / 2)
 
     def cheek(z):
         return 1 - fullness * z / height
 
+    def corner(z):
+        """How square the head is from above: 1 is round."""
+        return 1 - 0.24 * step(0.30, -0.30, z) if square else 1
+
+    def around(a, z, scale=1.0):
+        """On the skin at longitude a (0 is the front), or a little off it."""
+        r, k = radius(z), corner(z)
+        x, y = r * cheek(z) * signed_pow(math.sin(a), k), -r * depth * signed_pow(math.cos(a), k)
+        return point(x * scale, y * scale, z * scale)
+
     def face_y(x, z):
+        if square:
+            n = 2 / corner(z)
+            r = radius(z)
+            return -depth * r * max(0.001, 1 - abs(x / (cheek(z) * r)) ** n) ** (1 / n)
         return -depth * math.sqrt(max(0.001, radius(z) ** 2 - (x / cheek(z)) ** 2))
 
     head = part("Skin")
     rows = []
     for i in range(1, 16):
         z = height * signed_pow(-math.cos(math.pi * i / 16), power)
-        rows.append(
-            [point(radius(z) * cheek(z) * math.sin(a), -radius(z) * depth * math.cos(a), z) for a in angles(32)]
-        )
+        rows.append([around(a, z) for a in angles(32)])
     for f in head.surface(rows):
         c = (f.calc_center_median() - centre) / R
         if c.y < -0.30 and abs(c.x) < 0.88:
@@ -263,6 +280,38 @@ def face_parts(recipe, build, centre):
                 row.append(point(x, y, z))
             rows.append(row)
         part("Hair").surface(rows, cyclic=True)
+    elif recipe.get("beard") == "thin":
+        # A narrow strip along the jaw from ear to ear, a little broader on the chin.
+        # (longitude in degrees, upper and lower edge)
+        path = (
+            (0, -0.76, -1.00),
+            (8, -0.82, -1.00),
+            (22, -0.85, -0.99),
+            (38, -0.81, -0.96),
+            (51, -0.72, -0.89),
+            (63, -0.58, -0.76),
+            (74, -0.41, -0.58),
+            (82, -0.24, -0.39),
+            (87, -0.10, -0.23),
+        )
+        rows = []
+        for d, high, low in [(-d, high, low) for d, high, low in path[:0:-1]] + list(path):
+            middle, half = (high + low) / 2, (high - low) / 2
+            rows.append(
+                [
+                    around(math.radians(d), middle + half * t, k)
+                    for t, k in (
+                        (0.9, 0.97),
+                        (1.0, 1.005),
+                        (0.7, 1.035),
+                        (0, 1.045),
+                        (-0.7, 1.035),
+                        (-1.0, 1.005),
+                        (-0.9, 0.97),
+                    )
+                ]
+            )
+        part("Hair").surface(rows)
     elif recipe.get("beard"):
         beard = part("Hair")
         # Along the jaw it leaves the mouth clear.

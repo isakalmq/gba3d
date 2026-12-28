@@ -8,7 +8,7 @@ mitten hands, glossy 3D eyes, chunky hair with a fringe, matte pastel colours.
 Profiles, sweeps and fitted surfaces form the control meshes for a single subdivision pass.
 
 A recipe (tools/blender/characters/recipes_bpee.json) names a build (child, teen, adult,
-broad, woman, plump, stout, elder), a skin colour, hair, an optional hat, eyes, a top, a bottom, shoes and
+broad, wide, woman, plump, stout, elder), a skin colour, hair, an optional hat, eyes, a top, a bottom, shoes and
 extras (glasses, belt, hem stripes, a hair clip, a beard). The body is skinned to the rig of
 Quaternius's Ultimate Animated Character Pack (CC0, already in
 godot/assets/quaternius_characters) and keeps that pack's clips, so a generated character
@@ -82,6 +82,7 @@ BUILDS = {
     "teen": dict(head=0.675, aspect=1.00, jaw=1.99, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
     "adult": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.10, stance=0.010),
     "broad": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.185, stance=0.035),
+    "wide": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.265, stance=0.060),
     "woman": dict(head=0.640, aspect=1.02, jaw=1.98, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
     "plump": dict(head=0.690, aspect=0.94, jaw=1.95, jowl=0.09, legs=0.70, shoulder=0.18, stance=0.045),
     "stout": dict(head=0.795, aspect=0.80, jaw=1.79, jowl=0.08, legs=0.724, shoulder=0.374, stance=0.172),
@@ -272,6 +273,7 @@ def trim_colours(recipe):
         "Foam": "#F4FAFF" if recipe.get("swims") else None,
         "Panel": top.get("panels"),
         "Collar": top.get("collar_colour"),
+        "Piping": top.get("collar_stripes"),
         "Zip": top.get("zip"),
         "Inside": top.get("vneck"),
         "Rib": top.get("rib", top.get("colour")) if top.get("vneck") else None,

@@ -311,6 +311,20 @@ CUTS = {
     ),
     # Two round bunches beside the face.
     "bunches": dict(fringe=JAGGED_FRINGE, side=GATHERED_SIDE, lift=0.10, bulge=0.08),
+    # Parted in the middle and combed out to both sides, with points in front of the ears.
+    "parted": dict(
+        fringe=[
+            (-72, -52, 0.10, -0.02, 0.34, 0.45),
+            (-52, -34, 0.34, 0.26, 0.62, 0.35),
+            (-34, 0, 0.62, 0.60, 0.70, 0.4),
+            (0, 34, 0.70, 0.60, 0.62, 0.6),
+            (34, 52, 0.62, 0.26, 0.34, 0.65),
+            (52, 72, 0.34, -0.02, 0.10, 0.55),
+        ],
+        side=CROPPED_SIDE,
+        lift=0.10,
+        bulge=0.08,
+    ),
     # Combed back from a peak on the forehead, down to the jaw beside the face.
     "sleek": dict(
         fringe=[
@@ -606,6 +620,37 @@ def flicked(new, height):
         tuft(new, (s * 0.94, 0.16, -0.42), (s * 1.50, 0.16, -0.44), 0.21, bend=(0, 0, -0.08))
 
 
+def parted(new, height):
+    """A thick mop on top, in two waves with a parting between them, and points behind the ears."""
+    crown = height + 0.27
+
+    def hem(a):
+        a = abs(math.degrees(math.remainder(a, math.tau)))
+        # Clear of the forehead, down over the temples, and lower still at the back.
+        return 0.70 - 0.42 * step(34, 62, a) - 0.34 * step(100, 160, a)
+
+    rows = []
+    longitudes = [math.tau * i / 48 for i in range(48)]
+    for i in range(1, 13):
+        row = []
+        for a in longitudes:
+            b = math.acos(hem(a) / crown) * i / 12
+            z = crown * math.cos(b)
+            r = 1.17 * (1 - max(0, z / crown) ** 2.8) ** (1 / 2.8)
+            x, y = r * signed_pow(math.sin(a), 0.86), -0.97 * r * signed_pow(math.cos(a), 0.86) + 0.02
+            split = math.exp(-((x / 0.13) ** 2)) * step(0.75, -0.35, y)
+            wave = math.exp(-(((abs(x) - 0.52) / 0.34) ** 2)) * step(0.55, 1.05, z)
+            row.append((x, y * (1 - 0.13 * split) - 0.05 * wave * step(0.2, -0.8, y), z - 0.17 * split + 0.10 * wave))
+        rows.append(row)
+    # Roll the edge under.
+    for puff, rise in ((0.95, -0.04), (0.88, 0.02), (0.84, 0.14)):
+        rows.append([(x * puff, y * puff, z + rise) for x, y, z in rows[11]])
+    new().surface(rows)
+    for s in (-1, 1):
+        tuft(new, (s * 0.90, 0.16, -0.12), (s * 1.50, 0.12, -0.20), 0.20, bend=(0, 0, -0.05))
+        tuft(new, (s * 0.84, 0.26, -0.34), (s * 1.36, 0.24, -0.46), 0.19, bend=(0, 0, -0.05))
+
+
 def sleek(new, height):
     """The ends turn out at the jaw."""
     for s in (-1, 1):
@@ -735,6 +780,7 @@ def side_locks(new, height):
 
 
 EXTRAS = {
+    "parted": parted,
     "sleek": sleek,
     "veil": veil,
     "windswept": windswept,

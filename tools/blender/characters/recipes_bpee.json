@@ -38,8 +38,8 @@
       "shoes": "#8B8141"
     },
     "PROF_BIRCH": {
-      "build": "broad", "skin": "#F2BE98",
-      "hair": {"style": "shaggy", "colour": "#A5402C"}, "beard": "jaw",
+      "build": "wide", "skin": "#F2BE98",
+      "head": "square", "hair": {"style": "parted", "colour": "#A5402C"}, "beard": "thin",
       "eyes": {"style": "round", "colour": "#4A2A1C"}, "brows_always": true,
       "top": {"style": "tshirt", "colour": "#62B02C"},
       "jacket": {"colour": "#F4F4FA", "sleeves": "short", "hem": 0.7},
@@ -125,9 +125,9 @@
       "hair": {"style": "neat", "colour": "#7A6E3E"},
       "hat": {"style": "sailor", "colour": "#86B8F2", "band": "#F6F6FA"},
       "eyes": {"style": "narrow", "colour": "#33282A"},
-      "top": {"style": "tshirt", "colour": "#F6F6FA", "collar": "sailor", "collar_colour": "#5B8AD0"},
+      "top": {"style": "tshirt", "colour": "#F6F6FA", "collar": "sailor", "collar_colour": "#F6F6FA", "collar_stripes": "#34508C", "vneck": "#F2BE98", "rib": "#F6F6FA"},
       "bottom": {"style": "wide", "colour": "#8A8048"},
-      "neckwear": {"style": "sailor", "colour": "#D8485A"},
+      "neckwear": {"style": "sailor", "colour": "#34508C"},
       "shoes": "#2E3038"
     },
     "AQUA_MEMBER_M": {
@@ -556,7 +556,7 @@
       "shoes": "#6A4A7E"
     },
     "ARCHIE": {
-      "build": "broad", "skin": "#EDB48C",
+      "build": "wide", "skin": "#EDB48C",
       "hair": {"style": "short", "colour": "#2B2A33"}, "beard": "jaw", "moustache": true,
       "hat": {"style": "scarf", "colour": "#6A7FD0", "emblem": "#F6F6F8"},
       "eyes": {"style": "round", "colour": "#33405A"}, "brows_always": "stern",
@@ -565,7 +565,7 @@
       "belt": "#7A6A34", "buckle": "#F0C23E", "shoes": "#23252F"
     },
     "MAXIE": {
-      "build": "adult", "skin": "#F2BE98",
+      "build": "wide", "skin": "#F2BE98",
       "hair": {"style": "sleek", "colour": "#D22F42"},
       "eyes": {"style": "round", "colour": "#7A2A2A"}, "brows_always": "stern",
       "top": {"style": "longsleeve", "colour": "#3C3B47", "collar": "stand", "collar_colour": "#3C3B47", "mark": "#E04A56"},
@@ -610,8 +610,8 @@
       "shoes": "#2E3038"
     },
     "COOK": {
-      "build": "broad", "arms": "front", "skin": "#F2BE98",
-      "hair": {"style": "bowl", "colour": "#9A3E2C"},
+      "build": "stout", "skin": "#F2BE98",
+      "hair": {"style": "short", "colour": "#9A3E2C"},
       "hat": {"style": "chef", "colour": "#FAFAFC"},
       "eyes": {"style": "narrow", "colour": "#33282A"},
       "top": {"style": "longsleeve", "colour": "#F4F4FA", "buttons": "#5A5A8A", "breasted": true, "collar": "stand", "collar_colour": "#F4F4FA"},

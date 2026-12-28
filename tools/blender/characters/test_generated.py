@@ -108,7 +108,7 @@ class CharacterAssets(unittest.TestCase):
             ("top", "stripe", {"Stripe"}),
             ("top", "buttons", {"Buttons", "Trim", "Collar"}),
             ("jacket", "colour", {"Coat"}),
-            ("neckwear", "colour", {"Tie", "Accent", "Band", "Collar"}),
+            ("neckwear", "colour", {"Tie", "Accent", "Band", "Collar", "Piping"}),
         ):
             if isinstance(recipe.get(piece), dict) and recipe[piece].get(colour):
                 self.assertTrue(names & materials.keys(), f"no material for the {piece}'s {colour}")
