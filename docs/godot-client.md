@@ -359,7 +359,12 @@ water's reflections.
 | `BREAKABLE_ROCK` | the rock Rock Smash breaks | `overworld/breakable_rock` |
 | `ITEM_BALL` | an item to pick up | `overworld/item_ball` |
 
-Other sprites (Pokémon such as the movers' Vigoroth, berry trees, dolls, the truck, and
+A berry tree is a still thing too, but its sprite's name doesn't say what grows there. Its model comes from what the
+bridge reads (`ObjectInfo::plant`): the looks file's `plants` table has a model for each stage, with `{kind}` where
+the plant's kind goes (`"overworld/berry_{kind}#berries"`), so when a tree grows, its model is exchanged. The models
+are from `tools/blender/overworld/berry_trees.py`.
+
+Other sprites (Pokémon such as the movers' Vigoroth, dolls, the truck, and
 most people from later towns) are still capsules: purple for NPCs, orange for trainers. To give
 another sprite a look, add an entry to the table of looks above; the GLBs are binary conversions
 of the pack's glTF files, and any other model from the pack can be dropped in the same way.

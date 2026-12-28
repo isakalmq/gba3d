@@ -19,8 +19,8 @@ namespace gba3d {
 
 /// A model path relative to assets (bare names use quaternius_characters), material tints
 /// (generated models carry their own colours), height in tiles, and a sideways stretch for
-/// heavier builds. A `still` look is a thing: a model under assets drawn at its own size, never
-/// turned or animated.
+/// heavier builds. A `still` look is a thing: a model under assets (or one mesh of it, "file#mesh")
+/// drawn at its own size, never turned or animated.
 struct CharacterLook {
     std::string model;
     std::map<std::string, godot::Color> colours;
@@ -41,12 +41,15 @@ public:
     const CharacterLook* for_gfx(const std::string& gfx) const;
     /// The player's look by gPlayerAvatar.gender, or null (a capsule).
     const CharacterLook* for_player(int gender) const;
+    /// The look of a berry tree of this kind at this stage (ObjectInfo::plant), or nothing.
+    std::optional<CharacterLook> for_plant(const std::string& kind, const std::string& stage) const;
     /// The object graphics name of the player's look by gender ("" if none).
     std::string player_gfx(int gender) const;
 
 private:
     std::map<std::string, CharacterLook> by_gfx_;
-    std::vector<std::string> player_;   // a look's name by gender
+    std::vector<std::string> player_;             // a look's name by gender
+    std::map<std::string, std::string> plants_;   // a model by stage, with {kind} for the plant's kind
 };
 
 }  // namespace gba3d

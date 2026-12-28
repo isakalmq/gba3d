@@ -3,10 +3,18 @@
   "Which 3D character stands in for which of Emerald's sprites (docs/game-data.md). Hand-written.",
   "looks: object graphics name (bpee.json object_gfx, OBJ_EVENT_GFX_ without the prefix) -> model (a path under assets without .glb, e.g. characters/generated/twin; a bare name is a file in assets/quaternius_characters), colours by material name (Quaternius models; generated ones carry their own) (hex, or a name from palette), height in tiles (default 1.5: the player, whose sprite is two tiles tall), width (a sideways stretch for heavier builds, default 1), still (true for a thing rather than a person: a model under assets drawn as it is, never turned or animated, without height or width). note is for people. Sprites without a look stay capsules.",
   "player: the player's look by gPlayerAvatar.gender (0, 1), as a name from looks.",
+  "plants: a berry tree's model by how far it has grown (bpee.json plants.stages), {kind} standing for what grows on it (plants.images); #name is one mesh of the file.",
   "The pack's own Skin material is near-black in these exports, so every look sets it."
  ],
  "palette": {"fair": "edba99", "light": "f2c2a0", "tan": "d9a07a"},
  "player": ["BRENDAN_NORMAL", "MAY_NORMAL"],
+ "plants": {
+  "planted": "overworld/berry_early#planted",
+  "sprouted": "overworld/berry_early#sprouted",
+  "taller": "overworld/berry_{kind}#taller",
+  "flowering": "overworld/berry_{kind}#flowering",
+  "berries": "overworld/berry_{kind}#berries"
+ },
  "looks": {
   "BRENDAN_NORMAL": {"note": "the boy: white knit cap with a green band, red and grey jersey, green backpack; the player or the rival", "model": "characters/generated/brendan_normal"},
   "RIVAL_BRENDAN_NORMAL": {"model": "characters/generated/brendan_normal"},

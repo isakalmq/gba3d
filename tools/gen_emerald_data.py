@@ -244,6 +244,7 @@ CONSTANTS = {
     # symbols' sizes (gObjectEvents, gTasks...); check_layouts holds them to these strides.
     # include/global.fieldmap.h: struct ObjectEvent (a u32 of flags at 0)
     "OBJECT_EVENT_SIZE": 0x24,
+    "OBJECT_EVENT_SPRITE_ID": 0x04,
     "OBJECT_EVENT_GRAPHICS_ID": 0x05,
     "OBJECT_EVENT_MOVEMENT_TYPE": 0x06,
     "OBJECT_EVENT_TRAINER_TYPE": 0x07,
@@ -325,6 +326,7 @@ CONSTANTS = {
     "TRANSITION_DATA_BG0HOFS_UPPER": 0x1A,
     # include/sprite.h: struct Sprite
     "SPRITE_SIZE": 0x44,
+    "SPRITE_IMAGES": 0x0C,
     "SPRITE_CALLBACK": 0x1C,
     "SPRITE_POS": 0x20,  # s16 x, y, x2, y2
     "SPRITE_DATA": 0x2E,  # s16 data[8]
@@ -651,6 +653,34 @@ def parse_surf_mount(root: Path) -> dict:
     }
 
 
+def parse_plants(root: Path, syms: dict[str, list[tuple[int, int]]]) -> dict:
+    """The berry trees: the movement type that marks one, what its animations stand for (one a stage, in
+    order), and the picture table of each kind of tree. Several berries share a tree."""
+    graphics = (root / "src/data/object_events/berry_tree_graphics_tables.h").read_text()
+    pointers = re.search(r"gBerryTreePicTablePointers\[\] = \{(.*?)\};", graphics, re.S)
+    if not pointers:
+        raise SystemExit("gBerryTreePicTablePointers: not found")
+    kinds = dict.fromkeys(re.findall(r"= sPicTable_(\w+)BerryTree,", pointers[1]))
+    images = {}
+    for kind in kinds:
+        cands = syms.get(f"sPicTable_{kind}BerryTree", [])
+        if len(cands) != 1:
+            raise SystemExit(f"sPicTable_{kind}BerryTree: expected exactly one match, found {cands}")
+        images[kind.lower()] = cands[0][0]
+    anims = (root / "src/data/object_events/object_event_anims.h").read_text()
+    table = re.search(r"sAnimTable_BerryTree\[\] = \{(.*?)\};", anims, re.S)
+    stages = re.findall(r"\[BERRY_STAGE_(\w+) - 1\]", table[1]) if table else []
+    values = parse_defines(root / "include/constants/berry.h", "BERRY_STAGE_")
+    if [values[f"BERRY_STAGE_{s}"] for s in stages] != list(range(1, len(stages) + 1)) or not stages:
+        raise SystemExit("sAnimTable_BerryTree: not an animation a stage, in order")
+    types = parse_defines(root / "include/constants/event_object_movement.h", "MOVEMENT_TYPE_")
+    return {
+        "movement_type": types["MOVEMENT_TYPE_BERRY_TREE_GROWTH"],
+        "stages": [s.lower() for s in stages],
+        "images": images,
+    }
+
+
 def parse_hoenn_dex(root: Path) -> list[int]:
     """National dex numbers in Hoenn dex order (sHoennToNationalOrder in src/pokemon.c), up to
     HOENN_DEX_COUNT, the last Hoenn dex entry."""
@@ -780,6 +810,8 @@ def main() -> None:
         "clouds": parse_clouds(root),
         # the Pokémon the player surfs on (Snapshot::surf_mount)
         "surf_mount": parse_surf_mount(root),
+        # the berry trees (ObjectInfo::plant)
+        "plants": parse_plants(root, syms),
         "charmap": {f"{k:02X}": v for k, v in sorted(parse_charmap(root / "charmap.txt").items())},
         "keypad_icons": {f"{k:02X}": v for k, v in sorted(parse_keypad_icons(root / "charmap.txt").items())},
     }
