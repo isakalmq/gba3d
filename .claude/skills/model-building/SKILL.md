@@ -24,7 +24,7 @@ For rooms and furniture use [model-location](../model-location/SKILL.md).
 ## Get a reference picture
 
 Before modelling a new building, or rebuilding one from scratch, have an image model draw it from all
-sides. It costs about $0.01. Skip this when only a detail changes.
+sides. It costs about $0.02. Skip this when only a detail changes.
 
 1. **Cut out the drawing and read it.** [building_reference.py](../../../tools/blender/building_reference.py)
    enlarges the building's tiles from the map. Write down four things: what is **roof**, what is **wall**,
@@ -37,8 +37,8 @@ sides. It costs about $0.01. Skip this when only a detail changes.
 2. **Make the turnaround** with Muse Image 2, the script's default. Say in a sentence or two what the building
    is, and leave the details to the drawing: a long list of parts makes the result plainer and less like it.
    Only spell out what isn't clear from the drawing, such as "its roof is flat and level, and the panels and the
-   crystal lie on it", or walls that go on behind rocks. Runs of the same words differ: make two, with different file names, and keep
-   the one closest to the drawing.
+   crystal lie on it", or walls that go on behind rocks. Runs of the same
+   words differ: make two, with different file names, and pick the one closest to the drawing.
 
 ```bash
 python3 tools/blender/building_reference.py VERDANTURF_TOWN 7.75,10.75,13.25,15.25 $SCRATCH/house.png   # the drawing
@@ -49,10 +49,14 @@ python3 tools/blender/building_reference.py VERDANTURF_TOWN 7.75,10.75,13.25,15.
 3. **Check it against the drawing before modelling.** Look for doors, windows and ornaments that were added
    or lost, the wrong roof, and views that disagree. If something is wrong, add a short note on it to
    `--about` and run it again, at most twice.
+4. **Show the user the picture and wait for their go-ahead before modelling.** Send it beside the drawing, with
+   the one you would pick if there are several, and say what is wrong or made up in it. Don't start on the model
+   until they have approved a picture. If they want changes, make a new one and ask again.
 
 The drawing decides, the picture only helps with the shape. Take sizes, colours and the number of parts from
 the tiles: the picture tends to change the height, and it invents the sides and the back. Keep both
-images out of the repository. If OpenRouter can't be reached, model from the drawing and say so.
+images out of the repository. If OpenRouter can't be reached, say so and ask whether to
+model from the drawing alone.
 
 ## Build and review
 
