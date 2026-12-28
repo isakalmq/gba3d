@@ -14,7 +14,7 @@ kit.py        shared helpers: materials (with generated textures), boxes, cylind
               extrusions, tubes, bevels, UVs, joining and the GLB export
 preview.py    renders one GLB for review: the game's camera, a three-quarter view and
               elevations, on a tile grid with the player for scale, next to a reference crop
-texgen.py     generates a texture with OpenAI's image API, optionally following reference
+texgen.py     generates a texture with an image model (Muse Image 2), optionally following reference
               images, and writes the prompt beside it (textures/<name>.json)
 sunlit.py     the palette, wood and export of the sunlit rooms' pieces (see "Sunlit rooms")
 room.py       puts a room together from a room file and renders it next to the GBA screen

@@ -21,6 +21,35 @@ For rooms and furniture use [model-location](../model-location/SKILL.md).
    pattern and model in data. Keep ground details such as sand at a doorstep on
    their own metatiles. Avoid map-specific placement code.
 
+## Get a reference picture
+
+Before modelling a new building, or rebuilding one from scratch, have an image model draw it from all
+sides. It costs about $0.01. Skip this when only a detail changes.
+
+1. **Cut out the drawing and read it.** [building_reference.py](../../../tools/blender/building_reference.py)
+   enlarges the building's tiles from the map. Write down four things: what is **roof**, what is **wall**,
+   where the **doors** are, and what is **hidden** (by rocks, by the view, at the back). The light and paint
+   rules under "Build and review" apply here too.
+   - The game looks down from the front, so whatever is drawn above the front wall is roof, seen from
+     above. Emblems, panels and crystals there lie on the roof: they are not a sign on the front.
+   - **Roofs are generally symmetric, and either flat or gabled.** A thin strip above the ridge is the back
+     half of a gable. Choose another shape only when the drawing clearly shows one.
+2. **Make the turnaround** from those notes, with Muse Image 2, the script's default:
+
+```bash
+python3 tools/blender/building_reference.py ROUTE111 28,105,35,114 $SCRATCH/trainer_hill.png   # the drawing
+python3 tools/blender/building_reference.py ROUTE111 28,105,35,114 $SCRATCH/trainer_hill.png \
+    --roof "..." --walls "..." --doors "..." --hidden "..."   # adds trainer_hill_reference.png
+```
+
+3. **Check it against the drawing before modelling.** Look for doors, windows and ornaments that were added
+   or lost, the wrong roof, and views that disagree. If something is wrong, make that note clearer and run it
+   again, at most twice.
+
+The drawing decides, the picture only helps with the shape. Take sizes, colours and the number of parts from
+the tiles: the picture tends to change the height, and it invents the sides and the back. Keep both
+images out of the repository. If OpenRouter can't be reached, model from the drawing and say so.
+
 ## Build and review
 
 - Adapt the closest script in `tools/blender/overworld/` using the shared Blender
@@ -51,7 +80,9 @@ For rooms and furniture use [model-location](../model-location/SKILL.md).
   frame, the bars, a curtain or a blind. If the pixels could be either, it is a reflection.
 - Leave out drawn shadows in the same way: the engine casts them.
 - Apply the guide's bevels and palette. Start with solid materials and let the
-  renderer shade overhangs. Check the [overworld budget](../../../tools/blender/overworld/README.md#budget)
+  renderer shade overhangs. When a surface does need a texture, reuse one or generate it with Muse Image 2
+  ([texgen.py](../../../tools/blender/interior/texgen.py)'s default), and follow
+  [Keeping texture costs down](../model-location/SKILL.md#keeping-texture-costs-down). Check the [overworld budget](../../../tools/blender/overworld/README.md#budget)
   and record triangles, surfaces and texture sizes for the exported GLB.
 - Run the commands from the repository root. This example previews the Petalburg
   house. Substitute the target script, variant, model and grid offset as needed.
