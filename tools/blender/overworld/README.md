@@ -128,7 +128,7 @@ field_things.py  the rock to smash and the item ball, which the game draws as sp
 cut_tree.py  the small tree of round balls that Cut fells, a sprite too -> godot/assets/overworld/cut_tree.glb
 berry_trees.py  the thirty plants berries grow on, each in three stages, and the two all share (`--only KIND,...`)
                                                              -> godot/assets/overworld/berry_<kind>.glb, berry_early.glb
-plants.py     what they are made of: leaves in whorls, balls, stems and flowers (not a model of its own)
+                (made of the leaves, balls, stems and flowers in ../interior/plants.py)
 cable_car.py  the cable car's station (Route 112, Mt. Chimney), its pylons and the cable -> godot/assets/overworld/cable_car_station.glb, cable_car.glb
 rock_stairs.py  a tile of the worn steps in brown rock (0x0E8) -> godot/assets/overworld/rock_stairs.glb
 secret_base.py  the big pointed tree and the long shrub that Secret Power opens into a secret base

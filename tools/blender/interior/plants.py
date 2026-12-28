@@ -1,4 +1,4 @@
-"""What the berry trees (berry_trees.py) are made of: thick smooth leaves, balls, stems and flowers.
+"""What the berry trees (overworld/berry_trees.py) are made of: thick smooth leaves, balls, stems and flowers.
 
 A `Plant` collects them as one mesh. The colour of every spot is a place on a ramp from dark to light, so
 that leaves are darker where they meet and paler at their tips, as the sprites draw them.
@@ -15,9 +15,9 @@ from pathlib import Path
 import bpy
 import numpy as np
 
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "interior")]
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 import kit  # noqa: E402
-from cut_tree import Clump  # noqa: E402
+from clump import Clump  # noqa: E402
 
 UP = np.array([0.0, 0.0, 1.0])
 # the outline of a leaf: how wide it is at its stalk, how far along it is widest, and where it is cut across
@@ -29,7 +29,7 @@ SHAPES = {
 # round a leaf's cross-section: across (-1 to 1) and through (1 its upper side)
 RING = [(-1, 0), (-0.55, 0.8), (0, 1), (0.55, 0.8), (1, 0), (0, -0.8)]
 # the same for a leaf with a narrow edge of another colour
-RIMMED = [(-1, 0), (-0.76, 0.6), (0, 1), (0.76, 0.6), (1, 0), (0.76, -0.5), (0, -0.8), (-0.76, -0.5)]
+RIMMED = [(-1, 0), (-0.58, 0.75), (0, 1), (0.58, 0.75), (1, 0), (0.58, -0.6), (0, -0.8), (-0.58, -0.6)]
 
 
 def outline(shape, s):
@@ -189,7 +189,7 @@ class Plant:
         self.grid(rings, places, self.paint.row(ramp))
 
     def clump(self, balls, ramp, *, melt=0.03, shade=(0.15, 0.95), turns=28, rows=16):
-        """Balls that melt into each other (cut_tree.Clump): (middle, size) each."""
+        """Balls that melt into each other (clump.Clump): (middle, size) each."""
         made = Clump(balls, melt, shade, turns, rows)
         points = made.surface()
         normals = made.normals(points)

@@ -7,7 +7,7 @@ One GLB per kind with a mesh for each stage the game draws differently: `taller`
 berry_early.glb has the two stages all kinds share: `planted`, a heap of soil, and `sprouted`.
 
 Several berries share a kind's picture (NANAB grows on an Iapapa tree): the kinds are the pictures' names. What a
-plant is made of comes from plants.py. Flowers and berries are given by where they are in the sprite, seen from the
+plant is made of comes from interior/plants.py. Flowers and berries are given by where they are in the sprite, seen from the
 front, and lie on whatever is there. Units are tiles, the front faces -Y, the origin is the plant's foot.
 """
 
@@ -16,7 +16,7 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path[:0] = [str(Path(__file__).resolve().parent), str(Path(__file__).resolve().parents[1] / "interior")]
+sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "interior"))
 import kit  # noqa: E402
 from plants import UP, Paint, Plant, way  # noqa: E402
 
