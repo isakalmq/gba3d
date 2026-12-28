@@ -75,10 +75,14 @@ def hair_parts(recipe, build, centre):
         return temple + (front - temple) * step(0.24, 0.65, -v)
 
     if style != "bald":
-        width = {"afro": 1.30, "short": 1.055, "bob": 1.17, "long": 1.17, "twintails": 1.14}.get(style, 1.10)
+        width = {"afro": 1.30, "short": 1.055, "bob": 1.17, "long": 1.17, "twintails": 1.14, "flared": 1.06}.get(
+            style, 1.10
+        )
         lift = 0.095 if style == "short" else 0.18
         if style == "afro":
             lift = 0.35
+        elif style == "flared":
+            lift = 0.13
         shell("Hair", cut, width, width * 0.95, height + lift, 0 if style == "short" else 10)
 
     if style in ("long", "twintails"):
@@ -221,13 +225,18 @@ def hair_parts(recipe, build, centre):
                 8,
             )
         elif style == "flared":
-            # Chin-length locks in front of the ears that kick out into split ends. Each
-            # is (sideways, back, how low it ends, thickness) from the first one.
-            for dx, dy, low, k in ((0, 0, 0, 1), (0.10, 0.26, 0.10, 1), (-0.03, 0.48, 0.20, 0.9)):
+            # Chin-length locks swept back over the ears that kick out into split ends, so
+            # the cheek shows from the side. Each is (sideways, back, how low it ends,
+            # thickness) from the first one, and how far in its root sits under a hat.
+            for dx, dy, low, k, tuck in (
+                (0, 0.36, 0, 0.92, 0.02),
+                (0.08, 0.56, 0.10, 0.93, 0.10),
+                (-0.05, 0.73, 0.20, 0.86, 0.17),
+            ):
                 lock(
                     [
-                        (0.70, -0.22 + dy, 0.62, 0.17 * k, 0.24),
-                        (0.96, -0.18 + dy, 0.28, 0.25 * k, 0.29),
+                        (0.70 - tuck, -0.22 + dy - tuck, 0.58, 0.17 * k, 0.22),
+                        (0.93 - tuck, -0.18 + dy - tuck, 0.28, 0.25 * k, 0.28),
                         (1.09 + dx * 0.5, -0.12 + dy, -0.12, 0.28 * k, 0.29),
                         (1.19 + dx, -0.08 + dy, -0.46 + low * 0.5, 0.29 * k, 0.29),
                         (1.32 + dx, -0.06 + dy, -0.74 + low, 0.22 * k, 0.22),
@@ -239,10 +248,10 @@ def hair_parts(recipe, build, centre):
                 )
             lock(
                 [
-                    (1.05, -0.18, -0.30, 0.17, 0.20),
-                    (1.10, -0.20, -0.62, 0.21, 0.21),
-                    (1.10, -0.20, -0.88, 0.14, 0.15),
-                    (1.15, -0.19, -1.06, 0.012, 0.016),
+                    (1.02, 0.18, -0.30, 0.16, 0.19),
+                    (1.06, 0.17, -0.62, 0.19, 0.20),
+                    (1.07, 0.18, -0.86, 0.13, 0.14),
+                    (1.12, 0.20, -1.03, 0.012, 0.016),
                 ],
                 s,
             )
@@ -282,22 +291,22 @@ def hair_parts(recipe, build, centre):
         for s, reach in ((side or 1, 0.10), (-(side or 1), 0)):
             lock(
                 [
-                    (0.02, -0.50, 0.84, 0.16, 0.14),
-                    (0.16 - reach, -0.76, 0.64, 0.27, 0.18),
-                    (0.42, -0.86, 0.42, 0.29, 0.22),
-                    (0.68, -0.77, 0.20, 0.24, 0.21),
-                    (0.86, -0.62, -0.01, 0.15, 0.16),
-                    (0.95, -0.50, -0.18, 0.02, 0.03),
+                    (0.04, -0.46, 0.80, 0.15, 0.13),
+                    (0.20 - reach, -0.72, 0.62, 0.25, 0.17),
+                    (0.47, -0.80, 0.43, 0.27, 0.20),
+                    (0.74, -0.67, 0.23, 0.23, 0.20),
+                    (0.91, -0.49, 0.02, 0.15, 0.16),
+                    (0.99, -0.36, -0.16, 0.02, 0.03),
                 ],
                 s,
                 6,
             )
         lock(
             [
-                (0.02, -0.72, 0.68, 0.12, 0.13),
-                (0.05, -0.93, 0.45, 0.17, 0.13),
-                (0.02, -1.0, 0.25, 0.12, 0.11),
-                (-0.05, -1.0, 0.09, 0.015, 0.02),
+                (0.02, -0.68, 0.66, 0.12, 0.13),
+                (0.05, -0.88, 0.47, 0.17, 0.13),
+                (0.02, -0.97, 0.28, 0.12, 0.11),
+                (-0.05, -0.99, 0.13, 0.015, 0.02),
             ],
             side or 1,
         )

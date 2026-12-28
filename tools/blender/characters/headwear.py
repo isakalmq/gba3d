@@ -120,16 +120,16 @@ def knit_cap(part, hat, height):
 def bandana(part, hat, height):
     """Cloth tied over the crown: a striped front edge and a knot with two tails behind."""
     cap = Cap(
-        1.19,
-        1.15,
-        height + 0.27,
-        lambda v: 0.47 - 0.17 * v,
-        lambda v: 0.84 - 0.33 * step(-0.6, 0.8, v),
+        1.12,
+        1.09,
+        height + 0.20,
+        lambda v: 0.55 - 0.14 * v,
+        lambda v: 0.87 - 0.28 * step(-0.6, 0.8, v),
     )
     cap.surface(part("Hat"), "Hat", "Band" if hat.get("band") else "Hat", rim=1.02, band_end=1.9)
     knot = cap.point(math.pi, 0.86, 1.05)
-    part("Hat").oval(knot, (0.24, 0.18, 0.21), 14, 8)
-    for s, k in ((-1, 0.92), (1, 1.08)):
+    part("Hat").oval(knot, (0.21, 0.16, 0.18), 14, 8)
+    for s, k in ((-1, 0.82), (1, 0.96)):
         # Broad leaves, folded once along the middle. No tie leaves them quite even.
         path = []
         for t, w in ((0, 0.14), (0.12, 0.23), (0.35, 0.35), (0.62, 0.36), (0.84, 0.23), (0.97, 0.06), (1, 0.01)):
