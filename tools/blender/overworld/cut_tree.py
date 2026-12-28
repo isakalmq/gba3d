@@ -6,8 +6,7 @@
 A tile across, and all of it smooth round balls:
 
   - the cap, one big pale puff of balls that melt into each other
-  - four large dark green balls under it, one at each corner of the tile, the front right one the largest
-  - a small pale ball at the left side alone, between the front one and the back one
+  - a large dark green ball under it at each side, the right one larger
   - the underside, a ring of darker balls round a short red trunk
   - four pale buds on the ground at the trunk's foot
 
@@ -84,15 +83,13 @@ def crown():
     cap += [((side * 0.185, 0.0, 0.765), (0.185, 0.225, 0.215)) for side in (-1, 1)]
     cap += [((0, 0.13, 0.78), (0.22, 0.20, 0.21))]
     made = [Clump(cap, 0.026, (0.16, 0.90), 40, 20)]
-    made.append(ball((-0.255, -0.200, 0.53), (0.200, 0.195, 0.185), (0.18, 0.48)))
-    made.append(ball((0.240, -0.165, 0.54), (0.250, 0.245, 0.230), (0.18, 0.50), 24, 14))
-    made += [ball((side * 0.250, 0.215, 0.55), (0.200, 0.195, 0.185), (0.18, 0.48)) for side in (-1, 1)]
-    made.append(ball((-0.415, 0.01, 0.56), (0.080, 0.110, 0.095), (0.50, 0.92), 14, 9))
+    made.append(ball((-0.285, -0.03, 0.53), (0.205, 0.215, 0.190), (0.18, 0.48)))
+    made.append(ball((0.250, -0.03, 0.54), (0.240, 0.245, 0.225), (0.18, 0.50), 24, 14))
     under = [((0, 0, 0.42), (0.27, 0.27, 0.17))]
     for turn in range(8):
         angle = math.radians(45 * turn + 22.5)
         under.append(((0.215 * math.cos(angle), 0.215 * math.sin(angle), 0.385), (0.145, 0.145, 0.125)))
-    made.append(Clump(under, 0.012, (0.06, 0.36), 32, 12))
+    made.append(Clump(under, 0.012, (0.06, 0.36), 48, 18))
     return made
 
 
