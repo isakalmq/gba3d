@@ -110,30 +110,8 @@ jobs:
             echo "run=true" >> "$GITHUB_OUTPUT"
           fi
 
-      - name: Blender version
+      - uses: ./.github/actions/blender
         if: steps.changed.outputs.run == 'true'
-        run: |
-          grep -E '^BLENDER_VERSION=' tools/setup_cloud.sh >> "$GITHUB_ENV"
-          sudo mkdir -p /opt/blender && sudo chown "$USER" /opt/blender   # the cache restores into it
-
-      - uses: actions/cache@v4
-        if: steps.changed.outputs.run == 'true'
-        with:
-          path: /opt/blender
-          key: blender-${{ env.BLENDER_VERSION }}
-
-      - name: Install Blender
-        if: steps.changed.outputs.run == 'true'
-        run: |
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq --no-install-recommends libgl1 libegl1 libxi6 libxxf86vm1 libxfixes3 \
-            libxrender1 libxkbcommon0 libsm6 libice6
-          dir=/opt/blender/blender-$BLENDER_VERSION-linux-x64
-          if [ ! -x "$dir/blender" ]; then
-            curl -sSL "https://download.blender.org/release/Blender${BLENDER_VERSION%.*}/blender-$BLENDER_VERSION-linux-x64.tar.xz" |
-              tar -xJ -C /opt/blender
-          fi
-          echo "$dir" >> "$GITHUB_PATH"
 
       - name: Re-export the models and compare
         if: steps.changed.outputs.run == 'true'
@@ -322,6 +300,9 @@ jobs:
         with:
           path: build/import.tar
           key: ${{ steps.imported.outputs.key }}
+
+      # For the web build's lighter characters (tools/web_project.py).
+      - uses: ./.github/actions/blender
 
       # A PR's build is its preview: the "preview" feature keeps its stored ROM and save
       # apart from the main build's, which shares the site (godot/project.godot).

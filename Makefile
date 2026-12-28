@@ -54,7 +54,7 @@ tools-test: data-tool
 	cd tools/heights && python3 -m unittest discover -s . -q
 	cd tools/mapviewer && python3 -m unittest discover -s . -q
 	python3 -m unittest -q tools.blender.characters.test_generated tools.blender.interior.test_finishes \
-		tools.blender.test_berry_trees
+		tools.blender.test_berry_trees tools.test_web_project
 
 # Regenerate the generated game data from the decomp that `make rom` built and fail if any of
 # it differs from what is committed (bpee.json, heights_bpee.json, windows_bpee.json). The
@@ -122,9 +122,17 @@ web-client:
 
 # WEB_PRESET="Web preview" exports a PR preview (docs/ci.md), whose saves are kept apart.
 WEB_PRESET ?= Web
+# The export is made from a copy of the project whose characters have fewer triangles
+# (tools/web_project.py, needs Blender); WEB_CHARACTERS=full exports godot/ as it is.
+WEB_CHARACTERS ?= light
+WEB_PROJECT = $(if $(filter full,$(WEB_CHARACTERS)),godot,build/web-project)
 web: web-client
+ifneq ($(WEB_CHARACTERS),full)
+	python3 tools/web_project.py $(WEB_PROJECT)
+	$(GODOT) --headless --path $(WEB_PROJECT) --import || $(GODOT) --headless --path $(WEB_PROJECT) --import
+endif
 	mkdir -p build/web
-	$(GODOT) --headless --path godot --export-release "$(WEB_PRESET)" ../build/web/index.html
+	$(GODOT) --headless --path $(WEB_PROJECT) --export-release "$(WEB_PRESET)" $(CURDIR)/build/web/index.html
 
 # The desktop release for Linux x86_64 (docs/ci.md): the client with mGBA built from source and
 # linked in (no libmgba needed to run it), then Godot's Linux export into build/linux. Needs
@@ -147,6 +155,6 @@ maps: data-tool
 	python3 tools/mapviewer/mapviewer.py $(if $(ROM),--rom $(ROM)) $(if $(MAPS),--map $(MAPS)) $(if $(OUTDOOR),--outdoor) $(if $(3D),--3d) $(if $(RERENDER),--rerender) $(if $(JOBS),--jobs $(JOBS)) --out build/maps
 
 clean:
-	rm -rf build/native build/native-sanitize build/check-data build/client build/web-client build/web build/desktop-client build/linux godot/bin
+	rm -rf build/native build/native-sanitize build/check-data build/client build/web-client build/web build/web-project build/web-characters build/desktop-client build/linux godot/bin
 
 .PHONY: all rom test test-sanitize data-tool tools-test check-data client-test lint check-fast check hooks client web-client web desktop-client desktop godot maps clean
