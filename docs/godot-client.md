@@ -402,6 +402,7 @@ The models are our own, of the General tileset's sprites (`assets/overworld/`,
 | tree of Fallarbor and Routes 113 and 114 | `overworld/fallarbor_tree`, on its pair of trunk halves, always the same way round |
 | tree of Mossdeep and Route 127, big tree, white rock | `overworld/mossdeep_tree`, any turn; `overworld/mossdeep_tree_big`; `overworld/white_rock` |
 | Slateport's market | `overworld/market_stall` (`wide`, `narrow`, and `gate` over the ways in), `overworld/market_goods` (a mesh per kind) |
+| Abandoned Ship, its ramp | `overworld/abandoned_ship` (`ship`, `ramp`) |
 | sailing boat, rowing boat, bollard, round bush | `overworld/sailboat` (`one`, `pair`), `overworld/rowboat`, `overworld/bollard`, `overworld/round_bush` |
 | low white wall (Slateport, Routes 110, 122 and 123, Battle Frontier) | `overworld/sea_wall`, a mesh per side or corner of the tile it runs along |
 | Dewford's houses and Town Hall | `overworld/dewford_house`, `overworld/dewford_hall` |
