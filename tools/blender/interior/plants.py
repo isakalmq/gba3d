@@ -253,6 +253,38 @@ class Plant:
             places.append([(0.35 + 0.6 * j / 5, 0)] * len(ring))
         self.grid(rings, places, self.paint.row(ramp))
 
+    def bowl(self, profile, ramp, *, shade=(0.1, 0.95), turns=28):
+        """A round shape about the plant's middle: (radius, height) from its foot, up over the rim and in."""
+        lows, highs = min(z for _, z in profile), max(z for _, z in profile)
+        rings, places = [], []
+        for r, z in profile:
+            rings.append([UP * z + way(360 * k / turns) * r for k in range(turns)] if r else [UP * z])
+            light = shade[0] + (shade[1] - shade[0]) * (z - lows) / (highs - lows)
+            places.append([(light, 0)] * len(rings[-1]))
+        self.grid(rings, places, self.paint.row(ramp))
+
+    def skirt(self, top, hem, wide, ramp, edge, *, narrow=0.02, lobes=7, turn=0.0, shade=(0.15, 1), flare=1.3):
+        """A tier of a fir tree in one piece: from a point (or `narrow`) at `top` out to `wide` at `hem`, ending
+        in soft round lobes with a rim of the ramp `edge`. A higher `flare` keeps it narrow for longer."""
+        row, each = self.paint.row(ramp, edge), 8
+        turns = lobes * each
+        # how far down the tier, how far in from its outside, how light, and whether it is the rim
+        cuts = [(0, 0, 0.95, 0), (0.3, 0, 1, 0), (0.55, 0, 0.92, 0), (0.75, 0, 0.8, 0), (0.86, 0, 0.75, 0)]
+        cuts += [(0.89, 0, 0.8, 1), (0.97, 0, 0.7, 1), (1, 0.03, 0.4, 1), (0.95, 0.10, 0.2, 1), (0.80, 0.24, 0, 1)]
+        rings, places = [], []
+        for down, inside, light, rim in cuts:
+            ring, us = [], []
+            for k in range(turns):
+                lobe = abs(math.cos(math.pi * k / each)) ** 0.6  # 0 between two lobes, 1 on one
+                r = narrow + (wide - narrow) * math.sin(math.pi / 2 * down) ** flare
+                r = max(r * (1 - 0.13 * (1 - lobe) * down**4) - inside, 0.01)
+                z = top - (top - hem) * down + 0.22 * (top - hem) * (1 - lobe) * down**3
+                ring.append(UP * z + way(turn + 360 * k / turns) * r)
+                us.append((shade[0] + (shade[1] - shade[0]) * light * (1 - 0.28 * (1 - lobe) * down**3), rim))
+            rings.append(ring)
+            places.append(us)
+        self.grid(rings, places, row)
+
     # -- placing and finishing -------------------------------------------------------------------
 
     def spot(self, x, z, sink=0.0):
@@ -287,6 +319,12 @@ class Plant:
         wide = size if np.isscalar(size) else size[0]
         for at, _ in [self.spot(x, z, -0.85 * wide) for x, z in spots]:
             self.ball(at, size, ramp, **ball)
+
+    def tilt(self, first, pivot, degrees):
+        """Tips what was added since there were `first` vertices over towards the front, about `pivot`."""
+        a, pivot = math.radians(degrees), np.asarray(pivot, float)
+        turned = np.array([[1, 0, 0], [0, math.cos(a), -math.sin(a)], [0, math.sin(a), math.cos(a)]])
+        self.verts[first:] = [pivot + turned @ (v - pivot) for v in self.verts[first:]]
 
     def scale(self, by):
         self.verts = [v * by for v in self.verts]

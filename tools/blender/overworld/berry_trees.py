@@ -167,20 +167,25 @@ def aspear(p, stage):
 
 
 def leppa(p, stage):
-    foot(p, "crimson", 0.28, 0.12, lobes=5)
-    p.stem([(0, 0, 0.05), (0, 0, 0.3), (0, 0, 0.62)], [0.11, 0.075, 0.09], "cream", shade=(0.2, 0.6))
-    leaf = {"shape": "round", "thick": 0.3}
-    p.whorl(7, 0.52, 0.48, 0.34, "cream", r=0.03, lift=12, droop=62, turn=26, **leaf)
-    p.whorl(7, 0.64, 0.50, 0.34, "cream", r=0.03, lift=38, droop=88, **leaf)
-    p.whorl(5, 0.76, 0.36, 0.32, "cream", r=0.02, lift=66, droop=96, turn=36, **leaf)
-    p.ball((0, 0, 0.98), (0.12, 0.12, 0.07), "cream")
-    if stage == "flowering":
-        p.flowers([(-0.15, 0.80), (0.16, 0.74)], 0.27, "white", "gold")
-    if stage == "berries":
-        for x, z in ((-0.09, 0.90), (0.12, 0.76)):
-            (at, _) = p.spot(x, z, -0.05)
-            p.ball(at, 0.125, "red")
-            p.ball(at + (-0.03, -0.085, 0.075), 0.03, "gold", turns=8, rows=6)
+    foot(p, "crimson", 0.29, 0.09, lobes=5)
+    petal = {"shape": "round", "thick": 0.32, "shade": (0.25, 1)}
+    if stage == "taller":  # still closed, its petals curled in over each other
+        p.stem([(0, 0, 0.05), (0, 0, 0.36)], [0.12, 0.10], "cream", shade=(0.2, 0.5))
+        p.ball((0, 0, 0.66), (0.29, 0.29, 0.27), "crimson")
+        p.whorl(7, 0.38, 0.86, 0.40, "cream", r=0.06, lift=0, droop=-165, uneven=0.4, **petal)
+        return
+    p.stem([(0, 0, 0.05), (0, 0, 0.3), (0, 0, 0.72)], [0.13, 0.08, 0.11], "cream", shade=(0.2, 0.7))
+    middle, first = (0, 0, 0.80), len(p.verts)
+    p.whorl(7, 0.78, 0.46, 0.40, "cream", r=0.05, lift=24, droop=62, turn=26, **petal)
+    p.ball(middle, (0.17, 0.17, 0.08), "crimson", shade=(0.2, 0.9))
+    p.tilt(first, middle, 24)
+    up = (0, -0.45, 0.9)
+    for x, y, z in ((-0.10, -0.03, 0.93), (0.10, -0.13, 0.89)):
+        if stage == "flowering":
+            p.flower((x, y, z), up, 0.27, "white", "gold", heart_size=0.42)
+        else:
+            p.ball((x, y, z), 0.115, "red")
+            p.ball((x - 0.03, y - 0.05, z + 0.095), 0.028, "gold", turns=8, rows=6)
 
 
 def oran(p, stage):
@@ -251,19 +256,15 @@ def lum(p, stage):
 
 
 def sitrus(p, stage):
-    foot(p, "brown", 0.24, 0.10, lobes=5)
-    p.stem([(0, 0, 0.03), (0, 0, 0.45)], [0.11, 0.08], "brown")
-    leaf = {"edge": "forest", "thick": 0.2, "shade": (0.2, 1)}
-    for z, count, length, wide, lift in (
-        (0.44, 9, 0.50, 0.36, 2),
-        (0.66, 8, 0.46, 0.36, 10),
-        (0.88, 7, 0.38, 0.34, 22),
-    ):
-        p.whorl(count, z, length, wide, "silver", r=0.02, lift=lift, droop=52, turn=z * 100, **leaf)
-    p.whorl(4, 0.97, 0.50, 0.46, "silver", r=0.07, lift=64, droop=-62, **leaf)
-    spots = [(-0.13, 0.82), (0.23, 0.58)]
+    foot(p, "brown", 0.27, 0.09, lobes=4)
+    p.stem([(0, 0, 0.03), (0, 0, 0.25), (0, 0, 0.6)], [0.13, 0.095, 0.08], "brown")
+    p.skirt(0.88, 0.44, 0.47, "lavender", "forest", narrow=0.16)
+    p.skirt(1.14, 0.68, 0.43, "silver", "forest", narrow=0.12, turn=26, shade=(0.1, 0.85))
+    p.skirt(1.42, 0.92, 0.38, "silver", "forest", narrow=0.075, flare=1.9)
+    p.ball((0, 0, 1.415), (0.078, 0.078, 0.075), "silver", shade=(0.9, 1))
+    spots = [(-0.16, 0.88), (0.20, 0.66)]
     if stage == "flowering":
-        p.flowers(spots, 0.27, "white", "coral", count=4, heart_size=0.42)
+        p.flowers(spots, 0.30, "white", "coral", heart_size=0.5)
     if stage == "berries":
         p.berries(spots, 0.115, "lime")
 
@@ -360,15 +361,15 @@ def iapapa(p, stage):
         p.ball((0, 0, 0.55), (0.07, 0.07, 0.20), "red")
         return
     if stage == "flowering":
-        foot(p, "plum", 0.27, 0.12)
-        p.whorl(9, 0.12, 0.38, 0.22, "plum", r=0.05, lift=26, droop=30, shape="round", shade=(0.2, 1))
-        p.whorl(9, 0.28, 0.46, 0.22, "gold", r=0.04, lift=22, droop=60, shape="round")
-        p.whorl(8, 0.36, 0.44, 0.22, "gold", r=0.04, lift=50, droop=66, turn=22, shape="round")
-        p.whorl(6, 0.42, 0.34, 0.19, "gold", r=0.03, lift=74, droop=60, shape="round")
-        p.whorl(3, 0.55, 0.34, 0.15, "red", r=0.02, lift=84, droop=-10, shade=(0.2, 1))
-        for x, z in ((-0.26, 0.52), (-0.20, 0.38)):
-            at, _ = p.spot(x, z)
-            p.ball(at, (0.07, 0.06, 0.05), "white", turns=10, rows=7)
+        foot(p, "plum", 0.32, 0.09)
+        p.stem([(0, 0, 0.03), (0, 0, 0.45)], [0.13, 0.10], "brown")
+        petal = {"shape": "round", "thick": 0.3, "cup": 0.15}
+        p.whorl(7, 0.42, 0.48, 0.36, "gold", r=0.05, lift=16, droop=52, shade=(0, 0.75), **petal)
+        p.whorl(6, 0.48, 0.45, 0.36, "gold", r=0.05, lift=44, droop=58, turn=30, **petal)
+        # the red spike, tapering and bent over to its pale tip
+        bend = [(0, 0, 0.44), (0, 0, 0.72), (-0.04, 0, 0.90), (-0.13, -0.01, 1.03)]
+        p.stem(bend, [0.15, 0.14, 0.105, 0.05], "red", shade=(0.1, 0.9))
+        p.ball((-0.135, -0.01, 1.035), (0.054, 0.05, 0.05), "peach", facing=(-0.7, 0, 0.7))
         return
     p.stem([(0, 0, 0), (0, 0, 0.45)], [0.07, 0.05], "brown")
     for azimuth in (20, 160, 90):
@@ -431,25 +432,22 @@ def wepear(p, stage):
 
 
 def pomeg(p, stage):
-    pot(p, "plum", 0.25, 0.13)
-    petal = {"shape": "round", "thick": 0.3}
-    if stage == "taller":
-        p.whorl(8, 0.24, 0.42, 0.28, "red", r=0.04, lift=2, droop=20, **petal)
-        p.whorl(7, 0.32, 0.38, 0.27, "red", r=0.04, lift=30, droop=20, turn=25, **petal)
-        p.whorl(5, 0.36, 0.30, 0.24, "red", r=0.04, lift=60, droop=-10, **petal)
-        p.whorl(5, 0.40, 0.24, 0.17, "gold", r=0.01, lift=66, droop=-30, turn=36)
-        p.ball((0, 0, 0.50), 0.09, "gold")
+    foot(p, "crimson", 0.31, 0.07)
+    low = stage == "taller"
+    p.stem([(0, 0, 0.03), (0, 0, 0.14), (0, 0, 0.36)], [0.15, 0.085, 0.10], "peach", shade=(0.35, 0.9))
+    wide, rim = (0.36, 0.60) if low else (0.45, 0.66)
+    sides = [(0, 0.28), (0.12, 0.285), (wide * 0.62, 0.33), (wide * 0.90, 0.43), (wide, 0.53)]
+    inside = [(wide * 0.97, rim - 0.03), (wide * 0.88, rim), (wide * 0.76, rim - 0.02), (wide * 0.5, 0.55), (0, 0.52)]
+    p.bowl([*sides, *inside], "red", shade=(0.05, 0.75))
+    if low:
+        p.ball((0, 0, 0.66), (0.20, 0.20, 0.22), "gold", shade=(0, 0.95))
         return
-    p.whorl(7, 0.24, 0.32, 0.24, "red", r=0.06, lift=10, droop=-10, **petal)
-    p.whorl(5, 0.26, 0.66, 0.42, "red", r=0.07, lift=36, droop=-40, turn=36, cup=0.3, shape="round", thick=0.24)
-    p.whorl(4, 0.28, 0.70, 0.36, "red", r=0.05, lift=58, droop=-30, turn=45, cup=0.3, thick=0.24)
-    p.leaf((0, -0.06, 0.42), -90, 0.50, 0.17, "gold", lift=88, droop=-14, thick=0.7, shade=(0.1, 0.9))
-    p.stem([(0, 0, 0.35), (0, -0.02, 0.7), (0, 0, 0.95)], [0.10, 0.10, 0.06], "gold")
-    p.whorl(6, 0.92, 0.10, 0.09, "brown", r=0.03, lift=10, droop=30)
+    p.ball((0, 0, 0.70), (0.17, 0.17, 0.30), "gold", shade=(0, 0.9))
+    p.stem([(0, 0, 0.90), (0, 0, 1.06)], [0.06, 0.05], "crimson")
     if stage == "flowering":
-        p.flower((0, -0.03, 1.08), (0, -0.6, 0.8), 0.34, "white", "gold", count=4, heart_size=0.42, deep=0.45)
+        p.flower((0, -0.03, 1.10), (0, -0.6, 0.8), 0.40, "white", "gold", count=4, heart_size=0.45, deep=0.45)
     else:
-        p.ball((0, -0.01, 1.08), (0.115, 0.115, 0.17), "red", shade=(0.3, 1))
+        p.ball((0, 0, 1.14), (0.14, 0.14, 0.15), "red", shade=(0.3, 1))
 
 
 def kelpsy(p, stage):
@@ -569,27 +567,24 @@ def nomel(p, stage):
 
 
 def spelon(p, stage):
-    foot(p, "plum", 0.22, 0.15)
-    p.whorl(7, 0.16, 0.46, 0.20, "plum", r=0.03, lift=34, droop=20, turn=26, shade=(0.2, 1))
-    p.whorl(7, 0.14, 0.50, 0.27, "peach", r=0.04, lift=18, droop=24, shape="round", cup=0.15, shade=(0.1, 1))
+    foot(p, "plum", 0.25, 0.13)
+    leaf = {"shape": "round", "thick": 0.42, "cup": 0.12, "shade": (0.1, 1)}
+    for azimuth in (-38, -142):  # spread at the foot
+        p.leaf((0, 0, 0.14), azimuth, 0.52, 0.30, "peach", lift=22, droop=46, **leaf)
+    for azimuth in (28, 152):  # and up behind the flower
+        p.leaf((0, 0, 0.16), azimuth, 0.54, 0.30, "peach", lift=58, droop=26, **leaf)
+    p.whorl(5, 0.16, 0.26, 0.17, "plum", r=0.05, lift=38, droop=20, turn=36, shade=(0.2, 1))
     if stage == "taller":
         p.whorl(3, 0.18, 0.46, 0.17, "crimson", r=0.05, lift=74, droop=-8, shade=(0.2, 1))
-        p.ball((0, 0, 0.50), (0.105, 0.105, 0.30), "red", shade=(0.1, 0.9))
+        p.ball((0, 0, 0.50), (0.12, 0.12, 0.32), "red", shade=(0.1, 0.9))
     if stage == "flowering":
-        p.stem([(0, 0, 0.15), (0, 0, 0.45)], [0.09, 0.09], "crimson")
-        p.ball((0, 0, 0.47), (0.17, 0.17, 0.11), "white")
-        p.ball((0, 0, 0.70), (0.21, 0.21, 0.15), "white")
-        p.ball((0, 0, 0.77), (0.17, 0.17, 0.11), "rose", shade=(0, 0.45))
-        for z, y, size in ((0.47, -0.16, 0.045), (0.69, -0.20, 0.06)):
-            p.ball((0, y, z), (size * 1.3, 0.03, size * 0.8), "gold", turns=10, rows=7)
+        p.stem([(0, 0, 0.12), (0, 0, 0.5), (0, 0.03, 0.84)], [0.09, 0.065, 0.05], "crimson")
+        for y, z, size, facing in ((0.02, 0.88, 0.46, (0, -0.55, 0.85)), (-0.13, 0.50, 0.42, (0, -0.65, 0.75))):
+            p.flower((0, y, z), facing, size, "white", "gold", count=6, heart_size=0.40)
     if stage == "berries":
         p.stem([(0, 0, 0.15), (0, 0, 0.42)], [0.09, 0.08], "red")
-        cone = [
-            ((0, 0, 0.45), (0.20, 0.20, 0.12)),
-            ((0, 0, 0.60), (0.15, 0.15, 0.15)),
-            ((0, 0, 0.78), (0.09, 0.09, 0.13)),
-        ]
-        p.clump(cone, "brown", melt=0.03, shade=(0.05, 0.75))
+        cone = [((0, 0, 0.45), (0.20, 0.20, 0.12)), ((0, 0, 0.60), (0.15, 0.15, 0.15))]
+        p.clump([*cone, ((0, 0, 0.78), (0.09, 0.09, 0.13))], "brown", melt=0.03, shade=(0.05, 0.75))
         for k in range(14):
             tall = k / 13
             n = way(-90 + 137.5 * k)
