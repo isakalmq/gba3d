@@ -125,7 +125,7 @@ mirage_tower.py  Mirage Tower in the desert                  -> godot/assets/ove
 safari_entrance.py  the Safari Zone's entrance on Route 121 -> godot/assets/overworld/safari_entrance.glb
 field_things.py  the rock to smash and the item ball, which the game draws as sprites
                                                              -> godot/assets/overworld/breakable_rock.glb, item_ball.glb
-cut_tree.py  the small bulging tree that Cut fells, a sprite too -> godot/assets/overworld/cut_tree.glb
+cut_tree.py  the small round tree that Cut fells, a sprite too -> godot/assets/overworld/cut_tree.glb
 cable_car.py  the cable car's station (Route 112, Mt. Chimney), its pylons and the cable -> godot/assets/overworld/cable_car_station.glb, cable_car.glb
 rock_stairs.py  a tile of the worn steps in brown rock (0x0E8) -> godot/assets/overworld/rock_stairs.glb
 secret_base.py  the big pointed tree and the long shrub that Secret Power opens into a secret base
@@ -462,7 +462,8 @@ another, so only the chimney carries the UVs its cement texture needs.
 | weather_institute | 13,860 | 4 | a palette of plain colours |
 | trainer_hill, trainer_hill_gate | 1,416, 318 | 3, 2 | a palette of plain colours |
 | mirage_tower | 9,792 | 2 | a palette of plain colours |
-| cut_tree, breakable_rock, item_ball | 3,240, 3,754, 1,376 | 1 each | a palette or a colour ramp |
+| cut_tree | 4,010 | 1 | painted by its script, 1024x576 |
+| breakable_rock, item_ball | 3,754, 1,376 | 1 each | a palette or a colour ramp |
 | safari_entrance | 2,550 | 3 | a palette of plain colours |
 | cable_car_station | 1,786 | 4 | a palette of plain colours |
 | cable_car | 1,052 for the pylon and the cable | 1 each | a palette of plain colours |

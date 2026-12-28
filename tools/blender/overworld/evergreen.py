@@ -28,14 +28,13 @@ TIERS = (
 )
 
 
-LEAVES = ("#103f26", "#166329", "#318b29", "#63b42a", "#9edb38", "#d0f464")
-BARK = ("#402619", "#6e4024", "#a36735", "#cb894c")
-
-
-def material(name="evergreen", leaves=LEAVES, bark=BARK):
+def material():
     # A continuous colour ramp for UV interpolation along the branches, and
     # another for bark. Keep the two rows well apart even in lower mip levels.
-    ramps = [leaves, bark]
+    ramps = [
+        ["#103f26", "#166329", "#318b29", "#63b42a", "#9edb38", "#d0f464"],
+        ["#402619", "#6e4024", "#a36735", "#cb894c"],
+    ]
     pixels = np.ones((64, 128, 4), dtype=np.float32)
     for row, colours in enumerate(ramps):
         for c in range(3):
@@ -43,13 +42,13 @@ def material(name="evergreen", leaves=LEAVES, bark=BARK):
             pixels[32 * row : 32 * (row + 1), :, c] = np.interp(
                 np.arange(128), np.linspace(8, 120, len(values)), values
             )
-    image = bpy.data.images.new(name, 128, 64)
+    image = bpy.data.images.new("evergreen", 128, 64)
     image.pixels.foreach_set(pixels.ravel())
-    image.filepath_raw = os.path.join(kit._TMP, name + ".png")
+    image.filepath_raw = os.path.join(kit._TMP, "evergreen.png")
     image.save()
     path = image.filepath_raw
     bpy.data.images.remove(image)
-    return kit.material(name, tex=path, rough=0.85, double_sided=True)
+    return kit.material("evergreen", tex=path, rough=0.85, double_sided=True)
 
 
 def radial(angle):
