@@ -741,10 +741,10 @@
       "belt": "#F4F2FC", "belt_knot": true, "shoes": "#A83E8C"
     },
     "GRETA": {
-      "build": "teen", "skin": "#F7C59D",
+      "build": "woman", "blush": "#F2988E", "skin": "#F7C59D",
       "hair": {"style": "bouffant", "colour": "#F2D250"},
-      "eyes": {"style": "round", "colour": "#3A72C0"},
-      "top": {"style": "longsleeve", "colour": "#3A3944", "sleeve_colour": "#4C6CAC", "crossed": true, "collar_colour": "#E04A5C"},
+      "eyes": {"style": "big", "flicks": true, "colour": "#3A72C0"},
+      "top": {"style": "longsleeve", "colour": "#3A3944", "sleeve_colour": "#4C6CAC", "fitted": true, "crossed": true, "collar_colour": "#E04A5C"},
       "bottom": {"style": "pants", "colour": "#6C9CDA"},
       "belt": "#F2F4FC", "belt_knot": true, "belt_bow": true, "shoes": "#E04A5C",
       "trainers": {"sole": "#F6F6FA", "toe": "#F6F6FA", "tongue": "#F6F6FA", "strap": "#F6F6FA"}

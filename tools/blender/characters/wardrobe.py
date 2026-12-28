@@ -125,6 +125,10 @@ def clothing_parts(recipe, build):
     def shape(p, a, i):
         if i in (0, 1, 2):
             p.z -= (0.11 if i == 2 else 0.224) * max(0, math.cos(a)) ** 2
+        if top.get("fitted"):
+            k = 1 - 0.17 * step(1.62, 1.26, p.z) * step(0.98, 1.16, p.z)
+            p.x *= k
+            p.y *= 1 - 0.6 * (1 - k)
         if stout:
             p.y -= 0.06 * step(1.84, 1.10, p.z)
             p.z -= 0.075 * step(1.4, 0.955, p.z) * math.cos(a)
@@ -155,8 +159,8 @@ def clothing_parts(recipe, build):
                 (waist, width * 1.04, depth * 1.10),
                 (waist - 0.01, width * 0.93, depth * 0.98),
             ]
-        if body == "potbelly":
-            # Rows for the curve of the belly.
+        if body == "potbelly" or top.get("fitted"):
+            # Rows for the curve of the belly, or of the waist.
             profile[5:6] = [(z, width, depth * 1.06) for z in (1.58, 1.46, 1.34, 1.23, 1.13)]
         bands = ["Shirt"] * (len(profile) - 1)
         if cropped:

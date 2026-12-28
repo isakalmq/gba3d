@@ -146,6 +146,16 @@ def face_parts(recipe, build, centre):
             rows.append(row)
             mats.append(mat)
         eye.surface(rows, mats)
+        if recipe.get("eyes", {}).get("flicks"):
+            # Long lashes at the outer corner.
+            for degrees, long in ((14, 0.075), (38, 0.095), (62, 0.075)):
+                a = math.radians(degrees)
+                path = []
+                for t, r in ((-0.3, 0.040), (0.2, 0.036), (0.65, 0.022), (1, 0.005)):
+                    x = s * (ex + w * 1.03 * math.cos(a) + long * t * math.cos(a * 0.8))
+                    z = ez + h * 1.05 * math.sin(a) + long * (0.75 * t + 0.25 * t * t) * math.sin(a * 0.8 + 0.25)
+                    path.append((point(x, face_y(x, z) - 0.030 - 0.045 * t, z), r * R))
+                part("Pupil").taper(path, 8)
         glint = part("Eyes")
         x, z = s * ex + shift + w * iw * 0.27, ez + h * ih * 0.48
         r = w * iw * 0.245
