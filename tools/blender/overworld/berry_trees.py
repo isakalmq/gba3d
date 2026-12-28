@@ -580,13 +580,13 @@ def spelon(p, stage):
     if stage == "flowering":
         p.stem([(0, 0.02, 0.12), (0, 0.12, 0.5), (0, 0.06, 0.84)], [0.09, 0.065, 0.05], "crimson")
         p.stem([(0, 0.02, 0.15), (0, -0.10, 0.42)], [0.08, 0.05], "crimson")
-        # each flower is one smooth bowl with a thick rim, its heart down inside
-        sides = [(0, -0.13), (0.07, -0.125), (0.15, -0.07), (0.205, 0.0), (0.22, 0.06)]
-        inside = [(0.21, 0.10), (0.18, 0.115), (0.155, 0.10), (0.14, 0.05), (0.12, 0.02), (0, 0.01)]
-        for at, tip in (((0, 0.04, 0.92), 18), ((0, -0.14, 0.52), 22)):
+        # each flower is one plump, smooth ring with its small heart down in the middle
+        sides = [(0, -0.13), (0.08, -0.13), (0.16, -0.10), (0.215, -0.04), (0.235, 0.03), (0.22, 0.09)]
+        inside = [(0.18, 0.135), (0.135, 0.145), (0.095, 0.125), (0.07, 0.085), (0.06, 0.05), (0, 0.04)]
+        for at, tip in (((0, 0.04, 0.92), 18), ((0, -0.14, 0.50), 22)):
             first = len(p.verts)
             p.bowl([*sides, *inside], "white", at=at, shade=(0, 1))
-            p.ball(np.add(at, (0, 0, 0.02)), (0.12, 0.12, 0.055), "gold", shade=(0, 0.9))
+            p.ball(np.add(at, (0, 0, 0.075)), (0.07, 0.07, 0.045), "gold", shade=(0, 0.9))
             p.tilt(first, at, tip)
     if stage == "berries":
         p.stem([(0, 0, 0.15), (0, 0, 0.42)], [0.09, 0.08], "red")
