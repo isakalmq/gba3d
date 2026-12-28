@@ -21,6 +21,19 @@ length of the movement action it is running (`gObjectEvents[i].movementActionId`
 game's per-action step speeds (`step_frames` in `bpee.json`; 16 walking, 8 running, 4 on the
 Mach Bike at full speed, 2 sliding on ice, 32 for a ledge jump). It is 0 standing.
 
+## Berry trees
+
+A berry tree is an object with one of the graphics `BERRY_TREE`, `BERRY_TREE_EARLY_STAGES` and
+`BERRY_TREE_LATE_STAGES` and the movement type `MOVEMENT_TYPE_BERRY_TREE_GROWTH`, which tell neither what grows
+there nor how far it has grown. The reader takes both from the object's sprite, as `ObjectInfo::plant`: the
+picture table it draws from (`images`, one of `gBerryTreePicTablePointers`) is its kind, and its animation
+(`animNum`) its stage, `planted`, `sprouted`, `taller`, `flowering` or `berries`. The save has them too
+(`berryTrees`), but the sprite changes in step with the screen: a tree that grows in view sparkles first.
+
+The kinds are the pictures' names. Some berries share one (NANAB grows on an Iapapa tree), so there are 30 kinds
+for 43 berries. Bare soil is a hidden object (`invisible`). The table of pictures, the stages and the movement
+type are `plants` in `bpee.json`.
+
 ## Ledge jumps
 
 A ledge jump takes 32 frames, but the game doesn't move the jumper's coordinates two tiles at

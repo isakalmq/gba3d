@@ -100,6 +100,7 @@ void Presentation::sync(const Snapshot& s, bool snap) {
         t.slot = o.slot;
         t.local_id = o.local_id;
         t.gfx_id = o.gfx_id;
+        t.plant = o.plant;
         t.trainer_type = o.trainer_type;
         t.is_player = o.is_player;
         t.facing = o.facing;

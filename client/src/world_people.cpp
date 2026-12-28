@@ -185,8 +185,11 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
     p.look = look;
     p.mount = mount;
     if (look && look->still) {
-        p.thing = models_.instance(look->model);
-        if (p.thing) {
+        if (const auto* model = models_.mesh(look->model)) {
+            auto* m = memnew(MeshInstance3D);
+            m->set_mesh(model->mesh);
+            m->set_transform(model->local);
+            p.thing = m;
             lighting_.shade(p.thing);
             p.root->add_child(p.thing);
         }
@@ -227,6 +230,8 @@ WorldPeople::Person WorldPeople::make_person(const std::optional<CharacterLook>&
 
 std::optional<CharacterLook> WorldPeople::look_for(const GameSession& session, const Presentation::Track& t) const {
     if (!t.is_player) {
+        if (t.plant)
+            if (auto l = session.looks.for_plant(t.plant->kind, t.plant->stage)) return l;
         const auto& names = session.data().gfx_names;
         auto it = names.find(t.gfx_id);
         if (it == names.end()) return std::nullopt;

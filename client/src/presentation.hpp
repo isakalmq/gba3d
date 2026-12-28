@@ -51,6 +51,7 @@ public:
         /// game holds it on the ledge tile until halfway while `to` is the landing tile.
         TileVec game_tile;
         int level = 0;   // which of a bridge's two levels it is on (ObjectInfo::level)
+        std::optional<emerald::PlantInfo> plant;   // what grows there, for a berry tree
         uint32_t start_frame = 0;
         int duration = 16;
         bool jump = false;
