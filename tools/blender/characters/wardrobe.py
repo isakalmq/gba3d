@@ -185,7 +185,6 @@ def clothing_parts(recipe, build):
     if apron := (top if dress else bottom).get("apron") if skirt else None:
         parts += apron_parts(Surface(shirt, *layers), apron, waist, z0, flare)
     if top.get("crossed"):
-        parts.append(collar_part("points", neck)) if top.get("collar_colour") is None else None
         parts += crossed_collar(fabric, waist)
     if top.get("buttons"):
         parts += button_parts(fabric, [(0, 1.62), (0, 1.42), (0, 1.22)])

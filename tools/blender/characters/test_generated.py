@@ -35,6 +35,8 @@ class CharacterAssets(unittest.TestCase):
         self.assertTrue({"Head", "Hips", "Foot.L", "Foot.R"} <= joints)
         if recipe.get("rides"):
             self.check_wrist(data)
+        if recipe.get("arms"):
+            self.check_arms(data)
         for part in data["meshes"][body["mesh"]]["primitives"]:
             self.assertTrue({"NORMAL", "COLOR_0", "WEIGHTS_0", "JOINTS_0"} <= part["attributes"].keys())
 
@@ -44,6 +46,16 @@ class CharacterAssets(unittest.TestCase):
         for side in "LR":
             forearm = nodes["Fist." + side]["translation"]
             self.assertAlmostEqual(forearm[1], 0.23, delta=0.03)
+
+    def check_arms(self, data):
+        """Folded hands stay folded: one rotation from the first to the last key of every clip."""
+        bones = {i for i, n in enumerate(data["nodes"]) if n["name"].startswith(("UpperArm.", "LowerArm."))}
+        for clip in data["animations"]:
+            for channel in clip["channels"]:
+                target = channel["target"]
+                if target.get("node") in bones and target["path"] == "rotation":
+                    keys = data["accessors"][clip["samplers"][channel["sampler"]]["input"]]["count"]
+                    self.assertLessEqual(keys, 2, clip["name"])
 
     def check_appearance(self, data, recipe):
         materials = {m["name"]: m["pbrMetallicRoughness"] for m in data["materials"]}
@@ -56,6 +68,8 @@ class CharacterAssets(unittest.TestCase):
             required.add("Coat")
         if recipe.get("glasses"):
             required.add("Glasses")
+        if recipe.get("holds") == "console":
+            required.update(("Console", "Screen"))
         # Trim in a colour that another piece already has shares that piece's material.
         for piece, colour, names in (
             ("hat", "band", {"Band"}),
@@ -63,7 +77,11 @@ class CharacterAssets(unittest.TestCase):
             ("top", "panels", {"Panel"}),
             ("gloves", "colour", {"Glove", "Band", "Zip"}),
             ("bag", "colour", {"Bag"}),
-            ("bottom", "leggings", {"Leggings"}),
+            ("bottom", "leggings", {"Leggings", "Accent"}),
+            ("top", "stripe", {"Stripe"}),
+            ("top", "buttons", {"Buttons", "Trim", "Collar"}),
+            ("jacket", "colour", {"Coat"}),
+            ("neckwear", "colour", {"Tie", "Accent", "Band", "Collar"}),
         ):
             if isinstance(recipe.get(piece), dict) and recipe[piece].get(colour):
                 self.assertTrue(names & materials.keys(), f"no material for the {piece}'s {colour}")

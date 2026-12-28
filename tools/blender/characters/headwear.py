@@ -2,7 +2,7 @@
 
 import math
 
-from mathutils import Vector
+from mathutils import Matrix, Vector
 
 from shapes import angles, step
 
@@ -146,7 +146,7 @@ def straw_hat(part, hat, height):
         b = math.pi / 2 * i / 9
         crown.append((base + (top - base) * math.cos(b), 1.17 * math.sin(b) ** 0.72, 1.13 * math.sin(b) ** 0.72))
     part("Hat").loft(crown + [(base - 0.05, 1.14, 1.10)], 28)
-    brim(part, base, 1.68, 1.62, 0.07)
+    brim(part, base, 1.56, 1.50, 0.07)
     ribbon(part, hat, base + 0.05, 0.19, 1.175, 1.135)
 
 
@@ -200,7 +200,7 @@ def felt_hat(part, hat, height):
         crown += [(top - 0.18, w * 0.86, w * 0.86), (top - 0.03, w * 0.76, w * 0.78), (top, w * 0.62, w * 0.66)]
         crown += [(top, w * 0.30, w * 0.36)]
     part("Hat").loft(crown, 32, warp=dent)
-    brim(part, base - 0.03, 1.52, 1.50, 0.02 if flat else 0.10)
+    brim(part, base - 0.03, 1.46, 1.44, 0.02 if flat else 0.10)
     ribbon(part, hat, base + 0.05, 0.21, w, w * 0.97)
     if hat.get("emblem"):
         part("Emblem").oval((0, -w * 0.97 - 0.01, base + 0.40), (0.15, 0.06, 0.17), 12, 8)
@@ -209,7 +209,7 @@ def felt_hat(part, hat, height):
 def visor_cap(part, hat, height):
     """A cap with a visor. Worn backwards, hair shows through the gap over the strap."""
     turned = hat.get("backwards")
-    slope = -0.02 if turned else -0.12
+    slope = -0.02 if turned else -0.22
     cap = Cap(1.17, 1.15, height + 0.29, lambda v: 0.25 + slope * v, lambda v: 0.44 + slope * v)
     cap.surface(part("Hat"), "Hat", "Hat", rim=1.012)
     facing = math.pi if turned else 0.0
@@ -220,7 +220,7 @@ def visor_cap(part, hat, height):
         for i in range(17):
             q = -1 + i / 8
             root = cap.on_band(facing + span * q, 0.86, 1.02)
-            reach = 0.60 * t * math.cos(q * math.pi / 2) ** 0.55
+            reach = (0.60 if turned else 0.46) * t * math.cos(q * math.pi / 2) ** 0.55
             out = Vector((0.30 * math.sin(facing + span * q), -math.cos(facing), 0)) * reach
             p = root + out + Vector((0, 0, drop + 0.05 * (1 - q * q) * t))
             thick = 0.035 if abs(q) < 0.99 and t < 0.99 else 0.012
@@ -289,6 +289,15 @@ def sailor_scarf(part, hat, height):
             cap.decal(part("Hat"), socket, lift=0.04)
 
 
+def tip_back(parts):
+    """Push a hat with a brim up from the forehead: the camera looks down on the face."""
+    turn = Matrix.Rotation(math.radians(-13), 3, "X")
+    for p in parts:
+        for v in p.bm.verts:
+            v.co = turn @ v.co
+
+
+BRIMMED = {"straw", "felt", "uniform"}
 HATS = {
     "knit": knit_cap,
     "bandana": bandana,
