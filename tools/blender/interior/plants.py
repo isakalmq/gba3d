@@ -253,12 +253,13 @@ class Plant:
             places.append([(0.35 + 0.6 * j / 5, 0)] * len(ring))
         self.grid(rings, places, self.paint.row(ramp))
 
-    def bowl(self, profile, ramp, *, shade=(0.1, 0.95), turns=28):
-        """A round shape about the plant's middle: (radius, height) from its foot, up over the rim and in."""
+    def bowl(self, profile, ramp, *, at=(0, 0, 0), shade=(0.1, 0.95), turns=28):
+        """A round shape standing at `at`: (radius, height) from its foot, up over the rim and in."""
+        at = np.asarray(at, float)
         lows, highs = min(z for _, z in profile), max(z for _, z in profile)
         rings, places = [], []
         for r, z in profile:
-            rings.append([UP * z + way(360 * k / turns) * r for k in range(turns)] if r else [UP * z])
+            rings.append([at + UP * z + way(360 * k / turns) * r for k in range(turns)] if r else [at + UP * z])
             light = shade[0] + (shade[1] - shade[0]) * (z - lows) / (highs - lows)
             places.append([(light, 0)] * len(rings[-1]))
         self.grid(rings, places, self.paint.row(ramp))

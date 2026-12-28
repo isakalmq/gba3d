@@ -578,9 +578,16 @@ def spelon(p, stage):
         p.whorl(3, 0.18, 0.46, 0.17, "crimson", r=0.05, lift=74, droop=-8, shade=(0.2, 1))
         p.ball((0, 0, 0.50), (0.12, 0.12, 0.32), "red", shade=(0.1, 0.9))
     if stage == "flowering":
-        p.stem([(0, 0, 0.12), (0, 0, 0.5), (0, 0.03, 0.84)], [0.09, 0.065, 0.05], "crimson")
-        for y, z, size, facing in ((0.02, 0.88, 0.46, (0, -0.55, 0.85)), (-0.13, 0.50, 0.42, (0, -0.65, 0.75))):
-            p.flower((0, y, z), facing, size, "white", "gold", count=6, heart_size=0.40)
+        p.stem([(0, 0.02, 0.12), (0, 0.12, 0.5), (0, 0.06, 0.84)], [0.09, 0.065, 0.05], "crimson")
+        p.stem([(0, 0.02, 0.15), (0, -0.10, 0.42)], [0.08, 0.05], "crimson")
+        # each flower is one smooth bowl with a thick rim, its heart down inside
+        sides = [(0, -0.13), (0.07, -0.125), (0.15, -0.07), (0.205, 0.0), (0.22, 0.06)]
+        inside = [(0.21, 0.10), (0.18, 0.115), (0.155, 0.10), (0.14, 0.05), (0.12, 0.02), (0, 0.01)]
+        for at, tip in (((0, 0.04, 0.92), 18), ((0, -0.14, 0.52), 22)):
+            first = len(p.verts)
+            p.bowl([*sides, *inside], "white", at=at, shade=(0, 1))
+            p.ball(np.add(at, (0, 0, 0.02)), (0.12, 0.12, 0.055), "gold", shade=(0, 0.9))
+            p.tilt(first, at, tip)
     if stage == "berries":
         p.stem([(0, 0, 0.15), (0, 0, 0.42)], [0.09, 0.08], "red")
         cone = [((0, 0, 0.45), (0.20, 0.20, 0.12)), ((0, 0, 0.60), (0.15, 0.15, 0.15))]
