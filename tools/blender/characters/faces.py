@@ -4,6 +4,7 @@ import math
 
 from mathutils import Vector
 
+from carved import covers_ears
 from shapes import Part, angles, signed_pow
 
 
@@ -64,8 +65,7 @@ def face_parts(recipe, build, centre):
     ex, ez, w, h, iw, ih = eye_layout(recipe)
     style = recipe.get("eyes", {}).get("style", "round")
     for s in (-1, 1):
-        # Flared hair is one solid piece that covers the ears.
-        if recipe.get("hair", {}).get("style") != "flared":
+        if not covers_ears(recipe.get("hair", {}).get("style")):
             # A shallow cup and a soft rolled ear rim.
             ear = part("Skin")
             ear_size = 0.22 if recipe.get("build") == "stout" else 0.27
@@ -163,7 +163,52 @@ def face_parts(recipe, build, centre):
             )
         g.sweep([(*point(x, y, ez + 0.048 - 1.6 * x * x), 0.03 * R, 0.035 * R) for x in (-0.15, -0.1, 0, 0.1, 0.15)], 8)
 
-    if recipe.get("beard"):
+    if recipe.get("lenses"):
+        # Dark glasses: solid lenses in front of the eyes, set in the frame.
+        for s in (-1, 1):
+            rows = []
+            for r, d in ((0.9, 0.02), (1.0, 0.0), (0.97, -0.035), (0.7, -0.055), (0.3, -0.065)):
+                row = []
+                for a in angles(20):
+                    u, v = signed_pow(math.cos(a), 0.75), signed_pow(math.sin(a), 0.75)
+                    row.append(point(s * ex + 0.31 * r * u, face_y(ex, ez) - 0.125 + d, ez + 0.27 * r * v))
+                rows.append(row)
+            part("Lenses").surface(rows)
+
+    if recipe.get("moustache"):
+        # Two fat brushes under where the nose would be, drooping to the sides.
+        for s in (-1, 1):
+            z0 = ez - 0.30
+            path = []
+            for x, dz, w, d in (
+                (0.00, 0.02, 0.085, 0.06),
+                (0.10, 0.02, 0.115, 0.10),
+                (0.24, -0.02, 0.11, 0.10),
+                (0.38, -0.09, 0.075, 0.075),
+                (0.48, -0.17, 0.012, 0.015),
+            ):
+                path.append((*point(s * x, face_y(x, z0 + dz) - 0.045, z0 + dz), w * R, d * R))
+            part("Hair").sweep(path, 10)
+
+    if recipe.get("beard") == "long":
+        # It grows from the chin and hangs down over the chest.
+        rows = []
+        for z, w, d, y in (
+            (-0.50, 0.10, 0.06, -0.80),
+            (-0.56, 0.34, 0.14, -0.78),
+            (-0.72, 0.42, 0.20, -0.72),
+            (-0.98, 0.37, 0.19, -0.72),
+            (-1.26, 0.26, 0.15, -0.76),
+            (-1.50, 0.13, 0.09, -0.78),
+            (-1.64, 0.02, 0.02, -0.78),
+        ):
+            row = []
+            for a in angles(20):
+                k = 1 + 0.07 * math.cos(5 * a)
+                row.append(point(w * k * math.sin(a), y - d * k * math.cos(a), z))
+            rows.append(row)
+        part("Hair").surface(rows)
+    elif recipe.get("beard"):
         beard = part("Hair")
         # Follow the cheeks down to the chin. Keep the eyes clear, even under a brim.
         rows = []

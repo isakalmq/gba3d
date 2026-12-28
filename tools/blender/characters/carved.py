@@ -7,10 +7,12 @@ looking like fluted wood.
 
 import math
 
-from shapes import step
+from mathutils import Vector
+
+from shapes import signed_pow, step
 
 
-def carved_hair(part, lobes, height, flare, sweep, lift=0.09, bulge=0.115):
+def carved_hair(part, lobes, height, flare, sweep, lift, bulge):
     """Each lobe is (from, to, start, tip, end, peak), in order round the head.
 
     from and to are longitudes in degrees (0 is the front), start and end are the heights of
@@ -63,27 +65,347 @@ def carved_hair(part, lobes, height, flare, sweep, lift=0.09, bulge=0.115):
     part.surface(rows)
 
 
-def flared_hair(part, height):
-    """A fringe swept to the left from a parting, and chin-length sides that flare out."""
-    fringe = [
-        (-74, -34, 0.06, 0.04, 0.46, 0.18),
-        (-34, 8, 0.46, 0.14, 0.32, 0.80),
-        (8, 74, 0.32, 0.04, 0.06, 0.86),
-    ]
-    side = [
-        (74, 104, 0.06, -0.84, -0.46, 0.50),
-        (104, 124, -0.46, -0.92, -0.44, 0.55),
-        (124, 156, -0.44, -0.80, -0.50, 0.45),
-        (156, 180, -0.50, -0.70, -0.54, 0.60),
-    ]
+# Haircuts by style name. Lobes are listed from the middle of the forehead round to the back:
+# "fringe" runs from temple to temple, "side" is one side and is mirrored for the other.
+#   lift     how far the hair stands off the head
+#   bulge    how far each lobe swells
+#   flare    how far the ends kick out: everywhere, and extra at the sides
+#   sweep    degrees that the fringe leans to one side
+#   ears     False when the hair covers them
+OPEN_FRINGE = [(-72, -40, 0.12, 0.02, 0.60, 0.16), (-40, 40, 0.60, 0.57, 0.60, 0.5), (40, 72, 0.60, 0.02, 0.12, 0.84)]
+STRAIGHT_FRINGE = [
+    (-74, -36, 0.10, 0.06, 0.14, 0.4),
+    (-36, -8, 0.14, 0.08, 0.15, 0.55),
+    (-8, 30, 0.15, 0.08, 0.14, 0.5),
+    (30, 74, 0.14, 0.06, 0.10, 0.6),
+]
+PARTED_FRINGE = [(-74, -4, 0.06, 0.04, 0.52, 0.18), (-4, 74, 0.52, 0.04, 0.06, 0.84)]
+JAGGED_FRINGE = [
+    (-72, -46, 0.12, 0.00, 0.30, 0.4),
+    (-46, -16, 0.30, 0.06, 0.34, 0.65),
+    (-16, 16, 0.34, 0.03, 0.36, 0.7),
+    (16, 44, 0.36, 0.08, 0.28, 0.65),
+    (44, 72, 0.28, 0.00, 0.12, 0.6),
+]
+# Short at the back, clear of the ears.
+CROPPED_SIDE = [
+    (72, 104, 0.12, -0.03, 0.00, 0.5),
+    (104, 138, 0.00, -0.44, -0.42, 0.6),
+    (138, 180, -0.42, -0.60, -0.54, 0.5),
+]
+# Gathered back into tails: it hugs the head down to the nape.
+GATHERED_SIDE = [
+    (74, 104, 0.06, -0.04, -0.02, 0.5),
+    (104, 140, -0.02, -0.52, -0.56, 0.7),
+    (140, 180, -0.56, -0.70, -0.66, 0.6),
+]
+
+CUTS = {
+    # A fringe swept to the left from a parting, and chin-length sides that flare out.
+    "flared": dict(
+        fringe=[(-74, -34, 0.06, 0.04, 0.46, 0.18), (-34, 8, 0.46, 0.14, 0.32, 0.80), (8, 74, 0.32, 0.04, 0.06, 0.86)],
+        side=[
+            (74, 104, 0.06, -0.84, -0.46, 0.50),
+            (104, 124, -0.46, -0.92, -0.44, 0.55),
+            (124, 156, -0.44, -0.80, -0.50, 0.45),
+            (156, 180, -0.50, -0.70, -0.54, 0.60),
+        ],
+        flare=(0.10, 0.40),
+        sweep=24,
+        ears=False,
+    ),
+    "bowl": dict(fringe=STRAIGHT_FRINGE, side=CROPPED_SIDE, lift=0.11, bulge=0.08),
+    "shaggy": dict(
+        fringe=JAGGED_FRINGE,
+        side=[
+            (72, 102, 0.12, -0.05, 0.00, 0.5),
+            (102, 124, 0.00, -0.66, -0.40, 0.55),
+            (124, 150, -0.40, -0.78, -0.48, 0.5),
+            (150, 180, -0.48, -0.72, -0.62, 0.6),
+        ],
+        flare=(0.10, 0.10),
+        sweep=8,
+    ),
+    "tousled": dict(
+        fringe=JAGGED_FRINGE,
+        side=[
+            (72, 102, 0.12, -0.08, 0.02, 0.5),
+            (102, 128, 0.02, -0.46, -0.20, 0.55),
+            (128, 154, -0.20, -0.58, -0.34, 0.5),
+            (154, 180, -0.34, -0.60, -0.46, 0.6),
+        ],
+        lift=0.12,
+        bulge=0.13,
+        flare=(0.12, 0.10),
+        sweep=16,
+    ),
+    "quiff": dict(fringe=OPEN_FRINGE, side=CROPPED_SIDE, bulge=0.05),
+    # Combed back from a widow's peak, with sideburns.
+    "slicked": dict(
+        fringe=[(-64, -20, 0.20, 0.68, 0.60, 0.6), (-20, 20, 0.60, 0.42, 0.60, 0.5), (20, 64, 0.60, 0.68, 0.20, 0.4)],
+        side=[
+            (64, 84, 0.20, -0.36, -0.02, 0.5),
+            (84, 104, -0.02, -0.03, -0.02, 0.5),
+            (104, 140, -0.02, -0.52, -0.52, 0.7),
+            (140, 180, -0.52, -0.66, -0.60, 0.5),
+        ],
+        lift=0.08,
+        bulge=0.05,
+    ),
+    "straight": dict(
+        fringe=STRAIGHT_FRINGE,
+        side=[
+            (74, 100, 0.10, -1.02, -0.90, 0.5),
+            (100, 132, -0.90, -1.42, -1.40, 0.7),
+            (132, 180, -1.40, -1.50, -1.46, 0.6),
+        ],
+        lift=0.10,
+        bulge=0.05,
+        flare=(0.02, 0.04),
+        ears=False,
+    ),
+    "full": dict(
+        fringe=STRAIGHT_FRINGE,
+        side=[
+            (74, 106, 0.10, -0.96, -0.74, 0.5),
+            (106, 138, -0.74, -1.18, -0.92, 0.5),
+            (138, 180, -0.92, -1.22, -1.06, 0.6),
+        ],
+        lift=0.18,
+        bulge=0.15,
+        flare=(0.10, 0.12),
+        ears=False,
+    ),
+    # Shoulder length, with ends that turn up.
+    "flipped": dict(
+        fringe=JAGGED_FRINGE,
+        side=[
+            (72, 104, 0.12, -0.94, -0.70, 0.5),
+            (104, 134, -0.70, -1.04, -0.74, 0.5),
+            (134, 180, -0.74, -0.94, -0.80, 0.5),
+        ],
+        flare=(0.12, 0.26),
+        ears=False,
+    ),
+    # Short waves that flip out wide beside the face.
+    "waved": dict(
+        fringe=PARTED_FRINGE,
+        side=[
+            (74, 106, 0.06, -0.50, -0.26, 0.5),
+            (106, 136, -0.26, -0.66, -0.40, 0.5),
+            (136, 180, -0.40, -0.74, -0.60, 0.5),
+        ],
+        lift=0.15,
+        bulge=0.13,
+        flare=(0.16, 0.62),
+        ears=False,
+    ),
+    "pigtails": dict(fringe=PARTED_FRINGE, side=GATHERED_SIDE, bulge=0.07),
+    "loops": dict(fringe=STRAIGHT_FRINGE, side=GATHERED_SIDE, lift=0.11, bulge=0.08),
+    "lowtail": dict(fringe=PARTED_FRINGE, side=GATHERED_SIDE, lift=0.11, bulge=0.07),
+    "bows": dict(fringe=JAGGED_FRINGE, side=GATHERED_SIDE, bulge=0.07),
+}
+
+
+def covers_ears(style):
+    return style in CUTS and not CUTS[style].get("ears", True)
+
+
+def cut_hair(style, new, height):
+    """Everything of a carved haircut: the piece itself, then its tufts, tails and ties."""
+    cut = CUTS[style]
+    side = cut["side"]
     other = [(360 - b, 360 - a, end, tip, start, 1 - peak) for a, b, start, tip, end, peak in reversed(side)]
+    everywhere, sides = cut.get("flare", (0.0, 0.0))
+    lean = math.radians(cut.get("sweep", 0))
 
     def flare(a):
-        return 0.10 + 0.40 * math.sin(a) ** 2
+        return everywhere + sides * math.sin(a) ** 2
 
     def sweep(a):
         # Only the fringe leans. The sides hang straight.
         a = math.remainder(a, math.tau)
-        return math.radians(24) * math.exp(-((a / math.radians(38)) ** 2))
+        return lean * math.exp(-((a / math.radians(38)) ** 2))
 
-    carved_hair(part, fringe + side + other, height, flare, sweep)
+    lift, bulge = cut.get("lift", 0.09), cut.get("bulge", 0.115)
+    carved_hair(new(), cut["fringe"] + side + other, height, flare, sweep, lift, bulge)
+    if style in EXTRAS:
+        EXTRAS[style](new, height)
+
+
+def tuft(new, foot, tip, width, bend=(0, 0, 0), flat=0.55, material="Hair"):
+    """A soft point that grows out of the hair at foot. bend pushes its middle sideways."""
+    a, b, c = Vector(foot), Vector(tip), Vector(bend)
+    path = []
+    for t, w in ((0, 0.8), (0.2, 1), (0.45, 0.88), (0.7, 0.58), (0.9, 0.24), (1, 0.03)):
+        path.append((a.lerp(b, t) + c * (4 * t * (1 - t)), width * w))
+    out = Vector((a.x, a.y, 0.25 * a.z))
+    new(material).taper(path, 10, flat=flat, facing=out)
+
+
+def bow(new, at, size, material, tails=0.0):
+    """Two loops and a knot, facing sideways and back from where it is tied."""
+    at = Vector(at)
+    out = Vector((at.x, at.y * 0.6, 0)).normalized()
+    along = Vector((-out.y, out.x, 0))
+    for s in (-1, 1):
+        loop = [
+            (at + along * (s * size * u) + Vector((0, 0, size * v)), size * w)
+            for u, v, w in (
+                (0.0, 0, 0.14),
+                (0.25, 0.08, 0.34),
+                (0.62, 0.20, 0.50),
+                (0.92, 0.26, 0.42),
+                (1.02, 0.27, 0.16),
+            )
+        ]
+        new(material).taper(loop, 10, flat=0.45, facing=out)
+        if tails:
+            end = at + along * (s * size * 0.45) + Vector((0, 0, -size * tails))
+            tuft(new, at, end, size * 0.20, material=material)
+    new(material).oval(at + out * size * 0.12, (size * 0.22, size * 0.22, size * 0.24), 10, 6)
+
+
+def quiff(new, height):
+    """The front rolls up and over to the right, and ends in a point."""
+    new().sweep(
+        [
+            (0.70, -0.50, 0.52, 0.12, 0.16),
+            (0.45, -0.72, 0.72, 0.21, 0.22),
+            (0.05, -0.76, 0.88, 0.27, 0.27),
+            (-0.38, -0.66, 0.98, 0.27, 0.30),
+            (-0.72, -0.50, 1.08, 0.20, 0.27),
+            (-0.94, -0.38, 1.22, 0.02, 0.05),
+        ],
+        12,
+        flutes=4,
+    )
+
+
+def tousled(new, height):
+    for foot, tip, w in (
+        ((0.05, -0.30, height), (0.62, -0.42, height + 0.62), 0.27),
+        ((0.42, 0.05, height - 0.08), (1.06, -0.02, height + 0.34), 0.27),
+        ((-0.35, 0.05, height), (-0.42, 0.10, height + 0.40), 0.25),
+        ((-0.72, 0.05, height - 0.35), (-1.24, 0.12, height - 0.16), 0.24),
+        ((0.84, 0.18, height - 0.55), (1.40, 0.30, height - 0.55), 0.24),
+        ((-0.10, 0.62, height - 0.20), (-0.20, 1.06, height + 0.14), 0.27),
+        ((0.35, 0.78, height - 0.55), (0.52, 1.36, height - 0.48), 0.26),
+        ((-0.52, 0.72, height - 0.70), (-0.80, 1.26, height - 0.78), 0.25),
+    ):
+        tuft(new, foot, tip, w, bend=(0, 0, 0.07))
+
+
+def shaggy(new, height):
+    for s in (-1, 1):
+        tuft(new, (s * 0.88, 0.12, 0.26), (s * 1.44, 0.10, 0.02), 0.22, bend=(0, 0, 0.09))
+
+
+def pigtails(new, height):
+    for s in (-1, 1):
+        new("Accent").oval((s * 1.02, 0.34, -0.30), (0.13, 0.17, 0.17), 10, 6)
+        tuft(new, (s * 1.0, 0.36, -0.30), (s * 1.62, 0.40, -0.66), 0.27, bend=(0.0, 0, 0.12), flat=0.9)
+
+
+def side_bows(new, height):
+    for s in (-1, 1):
+        bow(new, (s * 1.08, 0.18, 0.12), 0.42, "Accent")
+        tuft(new, (s * 0.98, 0.34, 0.02), (s * 1.44, 0.46, -0.58), 0.27, bend=(s * 0.12, 0, 0), flat=0.9)
+
+
+def loops(new, height):
+    """Hair tied back in two big rings."""
+    for s in (-1, 1):
+        ring = []
+        for i in range(16):
+            a = math.tau * i / 16
+            # Thicker below, where the hair hangs.
+            r = 0.215 + 0.045 * math.cos(a)
+            centre = Vector((s * (1.10 + 0.31 * math.sin(a)), 0.46 + 0.06 * math.sin(a), -0.44 - 0.33 * math.cos(a)))
+            out = Vector((s * math.sin(a), 0.2 * math.sin(a), -math.cos(a))).normalized()
+            row = []
+            for j in range(9):
+                b = math.tau * j / 9
+                row.append(centre + out * (r * math.cos(b)) + Vector((0, 1.15 * r * math.sin(b), 0)))
+            ring.append(row)
+        new().surface(ring, cyclic=True)
+
+
+def low_tail(new, height):
+    """A broad tail tied at the nape, wide enough to show on both sides of the face."""
+    rows = []
+    for z, w, d, y in (
+        (-0.22, 0.20, 0.14, 0.98),
+        (-0.32, 0.34, 0.20, 1.06),
+        (-0.52, 0.98, 0.30, 0.98),
+        (-0.78, 1.26, 0.34, 0.94),
+        (-1.00, 1.22, 0.32, 0.94),
+        (-1.16, 0.92, 0.24, 0.96),
+        (-1.24, 0.40, 0.12, 0.98),
+    ):
+        row = []
+        for i in range(28):
+            a = math.tau * i / 28
+            k = 1 + 0.05 * math.cos(7 * a) * step(-0.3, -0.8, z)
+            u, v = signed_pow(math.sin(a), 0.85), signed_pow(math.cos(a), 0.85)
+            row.append((w * k * u, y - d * k * v - 0.20 * u * u * step(-0.3, -0.8, z), z))
+        rows.append(row)
+    new().surface(rows)
+    new("Accent").oval((0, 1.10, -0.22), (0.38, 0.22, 0.13), 14, 8)
+
+
+def bun_tails(new, height):
+    """Two round buns on top, and a long tail in a big bow behind each ear."""
+    for s in (-1, 1):
+        new().oval((s * 0.70, 0.10, height - 0.10), (0.36, 0.38, 0.34), 14, 8)
+        bow(new, (s * 1.06, 0.34, -0.02), 0.52, "Accent")
+        new().taper(
+            [
+                (Vector((s * 1.02, 0.44, -0.02)), 0.14),
+                (Vector((s * 1.16, 0.50, -0.24)), 0.26),
+                (Vector((s * 1.26, 0.52, -0.58)), 0.29),
+                (Vector((s * 1.26, 0.50, -0.94)), 0.24),
+                (Vector((s * 1.20, 0.46, -1.24)), 0.13),
+                (Vector((s * 1.16, 0.44, -1.38)), 0.02),
+            ],
+            12,
+            flat=0.8,
+            facing=(s, 0.3, 0),
+        )
+
+
+EXTRAS = {
+    "quiff": quiff,
+    "tousled": tousled,
+    "shaggy": shaggy,
+    "pigtails": pigtails,
+    "bows": side_bows,
+    "loops": loops,
+    "lowtail": low_tail,
+    "buntails": bun_tails,
+}
+CUTS["buntails"] = dict(fringe=PARTED_FRINGE, side=GATHERED_SIDE, bulge=0.07)
+
+
+def tonsure(new, height):
+    """Bald on top: a fringe of hair from temple to temple round the back."""
+    rows = []
+    for t, out in ((0, -0.03), (0.0, 0.05), (0.14, 0.13), (0.5, 0.17), (0.86, 0.14), (1, 0.06), (1, -0.03)):
+        row = []
+        for i in range(29):
+            a = math.radians(54 + 252 * i / 28)
+            back = step(100, 125, 180 - abs(180 - math.degrees(a)))
+            # Clear of the ears, down to the nape, and higher at the back of the crown.
+            hem = 0.0 - 0.56 * back
+            top = 0.62 - 0.04 * back
+            # Round off the two ends at the temples.
+            q = min(1, 0.02 + min(i, 28 - i) / 6)
+            ends = math.sqrt(1 - (1 - q) ** 2)
+            middle = 0.24 if back < 0.5 else (top + hem) / 2
+            top, hem = middle + (top - middle) * ends, middle + (hem - middle) * ends
+            z = top + (hem - top) * t
+            r = (1 - max(0, z / height) ** 2.4) ** (1 / 2.4) + out * ends
+            row.append((r * math.sin(a), 0.02 - r * 0.98 * math.cos(a), z))
+        rows.append(row)
+    # Close the strip into a tube: down the outside and up the inside.
+    new().surface([[row[i] for row in rows] for i in range(29)])

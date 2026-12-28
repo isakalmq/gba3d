@@ -41,6 +41,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from contact import bake_contact
 from faces import eye_layout, face_parts
 from hair import hair_parts
+from poses import pose_arms
 from wardrobe import clothing_parts
 from shapes import step
 
@@ -80,6 +81,7 @@ BUILDS = {
     "teen": dict(head=0.675, aspect=1.00, jaw=1.99, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
     "adult": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.10, stance=0.010),
     "woman": dict(head=0.640, aspect=1.02, jaw=1.98, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
+    "plump": dict(head=0.690, aspect=0.94, jaw=1.95, jowl=0.09, legs=0.70, shoulder=0.18, stance=0.045),
     "stout": dict(head=0.795, aspect=0.80, jaw=1.79, jowl=0.08, legs=0.724, shoulder=0.374, stance=0.172),
     "elder": dict(head=0.650, aspect=0.95, jaw=1.95, jowl=0.09, legs=0.65, shoulder=0.04, stance=0.010),
 }
@@ -185,7 +187,16 @@ def draw_face(recipe):
 
 # ---------------------------------------------------------------------------- materials
 
-ROUGH = {"Eyes": 0.38, "Iris": 0.29, "Pupil": 0.13, "Glasses": 0.32, "Shoes": 0.5, "Hair": 0.55}
+ROUGH = {
+    "Eyes": 0.38,
+    "Iris": 0.29,
+    "Pupil": 0.13,
+    "Glasses": 0.32,
+    "Shoes": 0.5,
+    "Hair": 0.55,
+    "Lenses": 0.2,
+    "Screen": 0.25,
+}
 
 
 def material(name, rgb, image=None):
@@ -225,9 +236,9 @@ def build(recipe):
 
 def trim_colours(recipe):
     """Colours of the smaller pieces, by material name. Only outfits that have them use them."""
-    hat, top, bottom, gloves, bag, trainers = (
+    hat, top, bottom, gloves, bag, trainers, neckwear = (
         value if isinstance(value := recipe.get(key), dict) else {}
-        for key in ("hat", "top", "bottom", "gloves", "bag", "trainers")
+        for key in ("hat", "top", "bottom", "gloves", "bag", "trainers", "neckwear")
     )
     wrist = gloves.get("wrist") or [None, None]
     found = {
@@ -236,6 +247,12 @@ def trim_colours(recipe):
         "Panel": top.get("panels"),
         "Collar": top.get("collar_colour"),
         "Zip": top.get("zip"),
+        "Stripe": top.get("stripe"),
+        "Buttons": top.get("buttons"),
+        "Tie": neckwear.get("colour"),
+        "Lenses": recipe.get("lenses"),
+        "Console": "#F1EFF6" if recipe.get("holds") == "console" else None,
+        "Screen": "#4C5C74" if recipe.get("holds") == "console" else None,
         "Belt": recipe.get("belt") if isinstance(recipe.get("belt"), str) else None,
         "Bag": bag.get("colour"),
         "BagLid": bag.get("lid", bag.get("colour")),
@@ -275,7 +292,7 @@ def assemble(recipe, name, arm, parts, hc, R):
         "Hat": (recipe.get("hat") or {}).get("colour", "#ffffff"),
         "Accent": recipe.get("accent", "#d04040"),
         "Clip": recipe.get("hair", {}).get("clip") or "#6080c0",
-        "Coat": (recipe.get("coat") or {}).get("colour", "#ece8f2"),
+        "Coat": (recipe.get("coat") or recipe.get("jacket") or {}).get("colour", "#ece8f2"),
         "Eyes": "#fff9f0",
         "Iris": recipe.get("eyes", {}).get("colour", "#392319"),
         "Pupil": "#0d0604",
@@ -496,6 +513,8 @@ def main():
         arm = load_rig()
         reproportion_rig(arm, *proportions(recipe.get("build", "teen")), grips=recipe.get("rides", False))
         parts, hc, R = build(recipe)
+        if recipe.get("arms"):
+            pose_arms(arm, recipe["arms"])
         obj, tris = assemble(recipe, name, arm, parts, hc, R)
         bake_contact(obj, arm)
         obj["game_exposure"] = GAME_EXPOSURE
