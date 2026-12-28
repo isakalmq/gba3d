@@ -8,7 +8,7 @@ mitten hands, glossy 3D eyes, chunky hair with a fringe, matte pastel colours.
 Profiles, sweeps and fitted surfaces form the control meshes for a single subdivision pass.
 
 A recipe (tools/blender/characters/recipes_bpee.json) names a build (child, teen, adult,
-broad, wide, woman, plump, stout, elder), a skin colour, hair, an optional hat, eyes, a top, a bottom, shoes and
+broad, wide, woman, plump, stout, elder, potbelly), a skin colour, hair, an optional hat, eyes, a top, a bottom, shoes and
 extras (glasses, belt, hem stripes, a hair clip, a beard). The body is skinned to the rig of
 Quaternius's Ultimate Animated Character Pack (CC0, already in
 godot/assets/quaternius_characters) and keeps that pack's clips, so a generated character
@@ -87,6 +87,7 @@ BUILDS = {
     "plump": dict(head=0.690, aspect=0.94, jaw=1.95, jowl=0.09, legs=0.70, shoulder=0.18, stance=0.045),
     "stout": dict(head=0.795, aspect=0.80, jaw=1.79, jowl=0.08, legs=0.724, shoulder=0.374, stance=0.172),
     "elder": dict(head=0.650, aspect=0.95, jaw=1.95, jowl=0.09, legs=0.65, shoulder=0.04, stance=0.010),
+    "potbelly": dict(head=0.650, aspect=0.95, jaw=1.95, jowl=0.09, legs=0.65, shoulder=0.12, stance=0.035),
 }
 
 

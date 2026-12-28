@@ -818,9 +818,9 @@
       "shoes": "#5A5A78"
     },
     "BARD": {
-      "build": "elder", "arms": "back", "skin": "#F6C8A4",
+      "build": "potbelly", "arms": "back", "skin": "#F6C8A4",
       "hair": {"style": "frizz", "colour": "#4F9A2A"}, "beard": "goatee", "moustache": true,
-      "glasses": "#F8F8FC",
+      "glasses": "#5A5A84", "lenses": "#F8F8FC", "round_lenses": true,
       "eyes": {"style": "round", "colour": "#2E4A20"},
       "top": {"style": "longsleeve", "colour": "#6CBA34", "collar": "points", "collar_colour": "#F0F0F4"},
       "bottom": {"style": "pants", "colour": "#A2482E"},

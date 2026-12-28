@@ -39,6 +39,19 @@ from tailoring import (
 )
 
 
+def pot_belly(parts):
+    """Push the front of the finished clothes out over the belt, trim and all."""
+    for part in parts:
+        if not set(part.bones) & {"Torso", "Abdomen", "Hips"}:
+            continue
+        for v in part.bm.verts:
+            x, y, z = v.co
+            full = step(0.86, 1.16, z) * step(1.88, 1.36, z)
+            v.co.x *= 1 + 0.14 * full
+            # The sides turn into the belly, and the back stays straight.
+            v.co.y -= 0.32 * full * step(0.10, -0.32, y) * (1 - 0.35 * min(1, abs(x) / 0.5) ** 2)
+
+
 def clothing_parts(recipe, build):
     parts = []
     top, bottom = recipe.get("top", {}), recipe.get("bottom", {})
@@ -59,11 +72,12 @@ def clothing_parts(recipe, build):
         "broad": 0.525,
         "wide": 0.605,
         "elder": 0.43,
+        "potbelly": 0.46,
         "woman": 0.386,
         "stout": 0.84,
         "plump": 0.56,
     }.get(body, 0.37)
-    depth = {"stout": 0.57, "plump": 0.40, "broad": 0.345, "wide": 0.33}.get(body, 0.29)
+    depth = {"stout": 0.57, "plump": 0.40, "broad": 0.345, "wide": 0.33, "potbelly": 0.33}.get(body, 0.29)
     if shorts:
         width = max(width, 0.402)
     waist = 0.963 if stout else (1.285 if skirt else 0.97)
@@ -141,6 +155,9 @@ def clothing_parts(recipe, build):
                 (waist, width * 1.04, depth * 1.10),
                 (waist - 0.01, width * 0.93, depth * 0.98),
             ]
+        if body == "potbelly":
+            # Rows for the curve of the belly.
+            profile[5:6] = [(z, width, depth * 1.06) for z in (1.58, 1.46, 1.34, 1.23, 1.13)]
         bands = ["Shirt"] * (len(profile) - 1)
         if cropped:
             bands[-2:] = ["Skin"] * 2
@@ -331,6 +348,8 @@ def clothing_parts(recipe, build):
             )
             parts.append(bag)
 
+    if body == "potbelly":
+        pot_belly(parts)
     for s, side in ((1, "L"), (-1, "R")):
         parts += arm_parts(s, side, sleeve, coat or jacket, body, top, recipe.get("gloves"))
         parts += leg_parts(

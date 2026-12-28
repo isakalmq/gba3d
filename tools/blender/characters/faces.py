@@ -19,6 +19,7 @@ def eye_layout(recipe):
         "broad": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
         "wide": (0.442, -0.213, 0.235, 0.215, 0.62, 0.69),
         "elder": (0.415, -0.15, 0.20, 0.20, 0.67, 0.80),
+        "potbelly": (0.415, -0.15, 0.20, 0.20, 0.67, 0.80),
         "woman": (0.408, -0.269, 0.202, 0.195, 0.68, 0.88),
     }.get(recipe.get("build"), default)
     style = recipe.get("eyes", {}).get("style")
@@ -184,14 +185,15 @@ def face_parts(recipe, build, centre):
         g.sweep([(*point(x, y, ez + 0.048 - 1.6 * x * x), 0.03 * R, 0.035 * R) for x in (-0.15, -0.1, 0, 0.1, 0.15)], 8)
 
     if recipe.get("lenses"):
-        # Dark glasses: solid lenses in front of the eyes, set in the frame.
+        # Solid lenses in front of the eyes, set in the frame. Dark glasses have squarer ones.
+        corners, high = (1.0, 0.31) if recipe.get("round_lenses") else (0.75, 0.27)
         for s in (-1, 1):
             rows = []
             for r, d in ((0.9, 0.02), (1.0, 0.0), (0.97, -0.035), (0.7, -0.055), (0.3, -0.065)):
                 row = []
                 for a in angles(20):
-                    u, v = signed_pow(math.cos(a), 0.75), signed_pow(math.sin(a), 0.75)
-                    row.append(point(s * ex + 0.31 * r * u, face_y(ex, ez) - 0.125 + d, ez + 0.27 * r * v))
+                    u, v = signed_pow(math.cos(a), corners), signed_pow(math.sin(a), corners)
+                    row.append(point(s * ex + 0.31 * r * u, face_y(ex, ez) - 0.125 + d, ez + high * r * v))
                 rows.append(row)
             part("Lenses").surface(rows)
 
