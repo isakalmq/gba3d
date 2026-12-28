@@ -1,7 +1,8 @@
 // Which 3D character stands in for which GBA sprite, from the game's data
 // (assets/characters/looks_<game code>.json, by hand; docs/game-data.md). Keys are object
 // graphics names (bpee.json "object_gfx"), so the same look appears wherever the game uses
-// that sprite. Sprites without a look stay capsules.
+// that sprite. Sprites without a look stay capsules. Things the game draws as objects (an item ball,
+// a tree to cut) have looks too: `still` ones, which don't move.
 //
 // Models are generated ones (assets/characters/generated, tools/blender/characters) or from
 // Quaternius's Ultimate Animated Character Pack (CC0). Heights are in tiles.
@@ -18,11 +19,13 @@ namespace gba3d {
 
 /// A model path relative to assets (bare names use quaternius_characters), material tints
 /// (generated models carry their own colours), height in tiles, and a sideways stretch for
-/// heavier builds.
+/// heavier builds. A `still` look is a thing: a model under assets drawn at its own size, never
+/// turned or animated.
 struct CharacterLook {
     std::string model;
     std::map<std::string, godot::Color> colours;
     float height = 1.5f, width = 1.f;
+    bool still = false;
     bool operator==(const CharacterLook&) const = default;
 };
 

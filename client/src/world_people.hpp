@@ -40,10 +40,11 @@ public:
 
 private:
     /// One drawn person: an animated character when their sprite has a look in characters,
-    /// else a capsule with a nose. The label shows an NPC's local id.
+    /// a thing that stays as it is modelled (a still look), else a capsule with a nose. The label shows an NPC's local id.
     struct Person {
         godot::Node3D* root = nullptr;
         CharacterModel* model = nullptr;
+        godot::Node3D* thing = nullptr;
         godot::MeshInstance3D* shadow = nullptr;
         godot::MeshInstance3D* body = nullptr;
         godot::Label3D* label = nullptr;
@@ -84,4 +85,4 @@ private:
     godot::Node3D* surf_mount_ = nullptr;
 };
 
-}  // namespace gba3d
+} // namespace gba3d

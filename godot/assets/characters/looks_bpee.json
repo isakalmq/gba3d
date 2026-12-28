@@ -1,7 +1,7 @@
 {
  "_doc": [
   "Which 3D character stands in for which of Emerald's sprites (docs/game-data.md). Hand-written.",
-  "looks: object graphics name (bpee.json object_gfx, OBJ_EVENT_GFX_ without the prefix) -> model (a path under assets without .glb, e.g. characters/generated/twin; a bare name is a file in assets/quaternius_characters), colours by material name (Quaternius models; generated ones carry their own) (hex, or a name from palette), height in tiles (default 1.5: the player, whose sprite is two tiles tall), width (a sideways stretch for heavier builds, default 1). note is for people. Sprites without a look stay capsules.",
+  "looks: object graphics name (bpee.json object_gfx, OBJ_EVENT_GFX_ without the prefix) -> model (a path under assets without .glb, e.g. characters/generated/twin; a bare name is a file in assets/quaternius_characters), colours by material name (Quaternius models; generated ones carry their own) (hex, or a name from palette), height in tiles (default 1.5: the player, whose sprite is two tiles tall), width (a sideways stretch for heavier builds, default 1), still (true for a thing rather than a person: a model under assets drawn as it is, never turned or animated, without height or width). note is for people. Sprites without a look stay capsules.",
   "player: the player's look by gPlayerAvatar.gender (0, 1), as a name from looks.",
   "The pack's own Skin material is near-black in these exports, so every look sets it."
  ],
@@ -23,6 +23,9 @@
   "BOY_2": {"note": "the boy in the south of Littleroot", "model": "characters/generated/boy_2", "height": 1.15},
   "GIRL_3": {"note": "an Oldale resident", "model": "characters/generated/girl_3", "height": 1.35},
   "MART_EMPLOYEE": {"note": "the Mart guide in Oldale", "model": "characters/generated/mart_employee", "height": 1.65},
-  "MANIAC": {"note": "the man looking for footprints in Oldale", "model": "characters/generated/maniac", "height": 1.65}
+  "MANIAC": {"note": "the man looking for footprints in Oldale", "model": "characters/generated/maniac", "height": 1.65},
+  "CUTTABLE_TREE": {"note": "the small tree Cut fells", "model": "overworld/cut_tree", "still": true},
+  "BREAKABLE_ROCK": {"note": "the rock Rock Smash breaks", "model": "overworld/breakable_rock", "still": true},
+  "ITEM_BALL": {"note": "an item lying about, on routes and in caves", "model": "overworld/item_ball", "still": true}
  }
 }

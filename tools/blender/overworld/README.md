@@ -123,6 +123,8 @@ trainer_hill.py  Route 111's Trainer Hill: the hall behind the rocks and the gat
                                                              -> godot/assets/overworld/trainer_hill.glb, trainer_hill_gate.glb
 mirage_tower.py  Mirage Tower in the desert                  -> godot/assets/overworld/mirage_tower.glb
 safari_entrance.py  the Safari Zone's entrance on Route 121 -> godot/assets/overworld/safari_entrance.glb
+field_things.py  the small tree to cut, the rock to smash and the item ball, which the game draws as sprites
+                                                             -> godot/assets/overworld/cut_tree.glb, breakable_rock.glb, item_ball.glb
 cable_car.py  the cable car's station (Route 112, Mt. Chimney), its pylons and the cable -> godot/assets/overworld/cable_car_station.glb, cable_car.glb
 rock_stairs.py  a tile of the worn steps in brown rock (0x0E8) -> godot/assets/overworld/rock_stairs.glb
 secret_base.py  the big pointed tree and the long shrub that Secret Power opens into a secret base
@@ -337,6 +339,7 @@ buildings. Room files can stage an outdoor preview.
 | `trainer_hill` | its 5x5 block (0x39d-0x3fc) in a hollow behind the rocks; the tip of the roof on the tile north of it (0x39f) is left to the cliff | the middle of the bottom row |
 | `trainer_hill_gate` | the door (0x397) in the cliff below, which the terrain cuts a way into (`"ground": "recess"`); the tiles round it (0x3ad-0x3cf) stay rock | the door tile's centre |
 | `mirage_tower` | its 3x6 block (0x3d8-0x3f2), the door (0x3e4) in the middle of the bottom row. The game changes the metatiles when the tower comes and goes, and the model with them | the door tile's centre |
+| `cut_tree`, `breakable_rock`, `item_ball` | no tile: the object with that sprite (`godot/assets/characters/looks_bpee.json`), wherever the game has one | the tile's centre |
 | `safari_entrance` | its 5x6 block (0x324-0x345), up to the map's north edge; the sliding door (0x32d) in the middle of the bottom row | the door tile's centre |
 | `cable_car_station` | its 6x5 block (0x220-0x245), on Route 112 and, mirrored, on Mt. Chimney | the middle of its six columns, 1.5 tiles north of its south edge |
 | `cable_car` | `pylon`: three tiles, the head (0x254 or 0x255) over the shaft and the foot. `cable`: lies along x from 0 to 1, drawn out between the fastenings (`cables` in `objects_bpee.json`) | the pylon's foot; the cable's start |
@@ -458,6 +461,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | weather_institute | 13,860 | 4 | a palette of plain colours |
 | trainer_hill, trainer_hill_gate | 1,416, 318 | 3, 2 | a palette of plain colours |
 | mirage_tower | 9,792 | 2 | a palette of plain colours |
+| cut_tree, breakable_rock, item_ball | 744, 3,754, 1,376 | 1 each | a palette or a colour ramp |
 | safari_entrance | 2,550 | 3 | a palette of plain colours |
 | cable_car_station | 1,786 | 4 | a palette of plain colours |
 | cable_car | 1,052 for the pylon and the cable | 1 each | a palette of plain colours |

@@ -349,7 +349,17 @@ and Professor Birch's lab, and a few people in Oldale:
 | `BOY_2` | the boy in town | generated |
 | `GIRL_3`, `MART_EMPLOYEE`, `MANIAC` | Oldale's girl, Mart guide and footprint man | generated |
 
-Other sprites (Pokémon such as the movers' Vigoroth, item balls, dolls, the truck, and
+The game draws some things as objects too, because they can go. They have looks marked `still`: a model
+from `tools/blender/overworld/field_things.py`, never turned or animated, and left out of the
+water's reflections.
+
+| Sprite | What | Model |
+|---|---|---|
+| `CUTTABLE_TREE` | the small tree Cut fells | `overworld/cut_tree` |
+| `BREAKABLE_ROCK` | the rock Rock Smash breaks | `overworld/breakable_rock` |
+| `ITEM_BALL` | an item to pick up | `overworld/item_ball` |
+
+Other sprites (Pokémon such as the movers' Vigoroth, berry trees, dolls, the truck, and
 most people from later towns) are still capsules: purple for NPCs, orange for trainers. To give
 another sprite a look, add an entry to the table of looks above; the GLBs are binary conversions
 of the pack's glTF files, and any other model from the pack can be dropped in the same way.
