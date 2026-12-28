@@ -195,11 +195,16 @@ def apron_parts(cloth, style, waist, hem, width):
                 strap = Part(TORSO, "Trim", "hem")
                 strap.ribbon(smooth_normals(points), 0.085, 0.026)
                 parts.append(strap)
-    # Tied in a bow at the back.
+    return parts + back_bow(cloth, "Trim", waist)
+
+
+def back_bow(cloth, material, waist):
+    """An apron or a sash, tied in a bow at the back."""
+    parts = []
     at = cloth.hit((0, 0.02, waist + 0.02), BACK)[0]
     for s in (-1, 1):
         for end, w in (((0.30, 0.05, 0.07), 0.115), ((0.17, 0.05, -0.30), 0.06)):
-            leaf = Part(["Hips", "Abdomen"], "Trim")
+            leaf = Part(["Hips", "Abdomen"], material)
             tip = at + Vector((s * end[0], end[1], end[2]))
             leaf.taper(
                 [

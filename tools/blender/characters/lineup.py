@@ -143,8 +143,8 @@ tallest = max([1.5, *HEIGHTS.values()])
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 cam.data.type = "ORTHO"
-if VIEW == "game":  # roughly WorldView3D's angle: from the south, looking down
-    pitch = math.radians(30)
+if VIEW == "game":  # WorldView3D's angle outdoors: from the south, looking 52 degrees down
+    pitch = math.radians(90 - 52)
 else:
     pitch = math.radians(78)
 cam.rotation_euler = (pitch, 0, 0)

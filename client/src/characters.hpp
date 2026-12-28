@@ -20,12 +20,14 @@ namespace gba3d {
 /// A model path relative to assets (bare names use quaternius_characters), material tints
 /// (generated models carry their own colours), height in tiles, and a sideways stretch for
 /// heavier builds. A `still` look is a thing: a model under assets drawn at its own size, never
-/// turned or animated.
+/// turned or animated. `mount` is a model under assets that this person always rides (a cyclist's
+/// bike); what the player rides comes from the game.
 struct CharacterLook {
     std::string model;
     std::map<std::string, godot::Color> colours;
     float height = 1.5f, width = 1.f;
     bool still = false;
+    std::string mount;
     bool operator==(const CharacterLook&) const = default;
 };
 

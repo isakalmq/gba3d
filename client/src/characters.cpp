@@ -54,6 +54,7 @@ std::optional<CharacterLooks> CharacterLooks::parse(const std::string& text, std
         if (auto h = l.find("height"); h != l.end() && h->is_number()) look.height = h->get<float>();
         if (auto w = l.find("width"); w != l.end() && w->is_number()) look.width = w->get<float>();
         if (auto s = l.find("still"); s != l.end() && s->is_boolean()) look.still = s->get<bool>();
+        if (auto m = l.find("mount"); m != l.end() && m->is_string()) look.mount = m->get<std::string>();
         out.by_gfx_[gfx] = std::move(look);
     }
     if (auto p = f.find("player"); p != f.end() && p->is_array())

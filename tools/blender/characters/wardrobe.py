@@ -12,9 +12,11 @@ from gear import (
     shoe_material,
     zip_part,
 )
+from props import bow_tie, edge_parts, ring_part, ruff_part, staff_parts, wing_parts
 from shapes import Part, Surface, angles, signed_pow, step
 from tailoring import (
     apron_parts,
+    back_bow,
     buckle_part,
     button_parts,
     camera_parts,
@@ -49,7 +51,9 @@ def clothing_parts(recipe, build):
     body = recipe.get("build", "teen")
     stout, child = body == "stout", body == "child"
     shorts = bottom.get("style") == "shorts"
-    sleeve = top.get("sleeves", {"tank": "none", "tunic": "none", "longsleeve": "long"}.get(style, "short"))
+    sleeve = top.get(
+        "sleeves", {"tank": "none", "tunic": "none", "bandeau": "none", "longsleeve": "long"}.get(style, "short")
+    )
     width = {
         "adult": 0.44,
         "broad": 0.525,
@@ -119,8 +123,10 @@ def clothing_parts(recipe, build):
             for i, (z, rx, ry) in enumerate(profile)
         ]
     if not dress:
-        crop = 1.34
-        if top.get("crop"):
+        # Above a skirt, which starts higher, the cloth ends higher too.
+        crop = 1.51 if style == "bandeau" and skirt else 1.34
+        cropped = top.get("crop") or style == "bandeau"
+        if cropped:
             # It ends above the waist.
             profile += [
                 (crop, width * 1.02, depth * 1.08),
@@ -136,8 +142,12 @@ def clothing_parts(recipe, build):
                 (waist - 0.01, width * 0.93, depth * 0.98),
             ]
         bands = ["Shirt"] * (len(profile) - 1)
-        if top.get("crop"):
+        if cropped:
             bands[-2:] = ["Skin"] * 2
+        if style == "bandeau":
+            # Bare shoulders: the cloth starts below the arms.
+            profile[4:4] = [(1.725, width * 0.975, depth * 0.995)]
+            bands = ["Skin"] * 4 + bands[3:]
         if top.get("collar") is True:
             bands[0:2] = ["Accent", "Accent"]
         # On wide shoulders, and under a wide collar, only the V itself shows what is inside.
@@ -246,6 +256,10 @@ def clothing_parts(recipe, build):
             parts += lapel_parts(Surface(shirt, *made), jacket.get("style") == "suit", lapel)
         if jacket.get("pockets"):
             parts += vest_pockets(Surface(*made))
+        if jacket.get("edge"):
+            parts += edge_parts(Surface(*made), jacket.get("hem", 0.93))
+    if top.get("collar") == "ruff":
+        parts.append(ruff_part(neck))
     if top.get("collar") in ("stand", "points"):
         parts.append(collar_part(top["collar"], neck * (1.32 if body == "plump" else 1)))
     if top.get("mark"):
@@ -258,6 +272,8 @@ def clothing_parts(recipe, build):
         parts.append(cowl_part())
     if recipe.get("neckwear", {}).get("style") == "kerchief":
         parts += kerchief_parts()
+    elif recipe.get("neckwear", {}).get("style") == "bow":
+        parts += bow_tie(fabric)
     elif recipe.get("neckwear") and top.get("collar") != "sailor":
         parts += neckwear_parts(fabric, recipe["neckwear"]["style"])
     if recipe.get("holds") == "console":
@@ -266,6 +282,12 @@ def clothing_parts(recipe, build):
         parts += microphone_parts()
     elif recipe.get("holds") == "camera":
         parts += camera_parts()
+    elif recipe.get("holds") == "staff":
+        parts += staff_parts()
+    if recipe.get("wings"):
+        parts += wing_parts(depth)
+    if recipe.get("ring"):
+        parts.append(ring_part(1.28))
     if top.get("zip"):
         parts.append(zip_part(fabric, 1.80, 0.83 if dress else waist + 0.02))
         if top.get("pockets"):
@@ -287,6 +309,8 @@ def clothing_parts(recipe, build):
             parts.append(buckle_part(Surface(band), waist))
         if recipe.get("belt_knot"):
             parts += knot_parts(Surface(band), band.material, waist)
+        if recipe.get("belt_bow"):
+            parts += back_bow(Surface(band), band.material, waist)
         if recipe.get("pouch"):
             bag = Part(["Hips", "Abdomen"], "Trim")
             bag.loft(
@@ -356,7 +380,7 @@ def arm_parts(s, side, sleeve, coat, body, top, gloves):
         cuff = end - 0.26 if sleeve == "long" else 0.621
         for x, r in ((0.48, 0.154), (cuff - 0.05, 0.152), (cuff, 0.147), (cuff + 0.01, 0.136), (cuff + 0.012, 0.115)):
             rows.append(ring(x, reach * step(0.43, end - 0.17, x), r))
-        cloth = "Coat" if coat else ("Panel" if top.get("panels") else "Shirt")
+        cloth = "Coat" if coat else "Panel" if top.get("panels") else "Sleeves" if top.get("sleeve_colour") else "Shirt"
         mats = [cloth] * (len(rows) - 1)
         if top.get("cuffs"):
             mats[-3:] = ["Cuffs" if top.get("cuff_colour") else "Accent"] * 3
@@ -493,6 +517,20 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sa
             x=x,
             mats=["Skin"] * 2 + ["Pants"] * 4,
         )
+    elif shorts == "briefs":
+        leg.loft(
+            [
+                (0.16, 0.144, 0.15),
+                (0.44, 0.15, 0.158),
+                (0.66, 0.158, 0.172),
+                (0.665, 0.180, 0.196),
+                (0.69, 0.186, 0.206),
+                (0.80, 0.180, 0.210),
+                (0.96, 0.144, 0.179, x * 0.81, 0.02),
+            ],
+            x=x,
+            mats=["Skin"] * 2 + ["Pants"] * 4,
+        )
     elif shorts == "shorts":
         leg.loft(
             [
@@ -527,6 +565,7 @@ def leg_parts(s, side, stance, body, skirt, bottom, trainers, barefoot=False, sa
             ],
             x=x,
             power=0.90,
+            mats=["Ankles"] * 3 + ["Pants"] * 4 if bottom.get("cuff_colour") else None,
         )
 
     extra = []

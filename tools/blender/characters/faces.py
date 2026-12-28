@@ -229,7 +229,21 @@ def face_parts(recipe, build, centre):
             )
         part("Goggles").surface(strap, cyclic=True)
 
+    if recipe.get("beard") == "goatee":
+        # A small tuft on the chin.
+        rows = []
+        for z, w, d in (
+            (-0.62, 0.05, 0.03),
+            (-0.66, 0.13, 0.07),
+            (-0.80, 0.17, 0.10),
+            (-0.98, 0.13, 0.10),
+            (-1.12, 0.03, 0.03),
+        ):
+            y = face_y(0, max(z, -0.84 * height)) - 0.02
+            rows.append([point(w * math.sin(a), y - d * math.cos(a), z * height) for a in angles(14)])
+        part("Hair").surface(rows)
     if recipe.get("moustache"):
+        thin = 0.55 if recipe["moustache"] == "thin" else 1
         # Two fat brushes under where the nose would be, drooping to the sides.
         for s in (-1, 1):
             z0 = ez - 0.30
@@ -241,7 +255,7 @@ def face_parts(recipe, build, centre):
                 (0.38, -0.09, 0.075, 0.075),
                 (0.48, -0.17, 0.012, 0.015),
             ):
-                path.append((*point(s * x, face_y(x, z0 + dz) - 0.045, z0 + dz), w * R, d * R))
+                path.append((*point(s * x, face_y(x, z0 + dz) - 0.045, z0 + dz), w * thin * R, d * R))
             part("Hair").sweep(path, 10)
 
     if recipe.get("beard") == "long":
@@ -312,7 +326,7 @@ def face_parts(recipe, build, centre):
                 ]
             )
         part("Hair").surface(rows)
-    elif recipe.get("beard"):
+    elif recipe.get("beard") and recipe["beard"] != "goatee":
         beard = part("Hair")
         # Along the jaw it leaves the mouth clear.
         front, rise, corner = (-0.84, 0.98, 2.2) if recipe["beard"] == "jaw" else (-0.54, 0.64, 4)

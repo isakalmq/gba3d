@@ -4,8 +4,10 @@ import math
 
 
 from carved import CUTS, cut_hair, side_locks, tonsure
+from headgear import HEADGEAR
 from headwear import HATS, TIPPED, tip_back
 from shapes import Part, angles, signed_pow, step
+from updos import frizz, lone_curl, mohawk
 
 
 # The back of long hair, by height: how far it stands from the middle of the head.
@@ -121,8 +123,12 @@ def hair_parts(recipe, build, centre):
 
     if style in CUTS:
         cut_hair(style, part, height, covered=hat == "scarf")
-    elif style == "tonsure":
+    elif style in ("tonsure", "tufted", "frizz"):
         tonsure(part, height)
+        if style != "tonsure":
+            {"tufted": lone_curl, "frizz": frizz}[style](part, height)
+    elif style == "mohawk":
+        mohawk(part, height)
     elif style == "sidelocks":
         side_locks(part, height)
     elif style != "bald":
@@ -340,9 +346,9 @@ def hair_parts(recipe, build, centre):
             grooves=6,
         )
 
-    if hat in HATS:
+    if hat in HATS or hat in HEADGEAR:
         under = len(parts)
-        HATS[hat](part, recipe["hat"], height)
+        (HATS.get(hat) or HEADGEAR[hat])(part, recipe["hat"], height)
         if hat in TIPPED:
             tip_back(parts[under:])
     if hat in ("beanie", "cap"):

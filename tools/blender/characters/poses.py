@@ -22,6 +22,10 @@ POSES = {
         "L": dict(hand=(0.44, -0.82, 2.22), elbow=(1.0, 0.1, -0.8), roll=0.6),
         "R": dict(hand=(-0.06, -0.90, 2.30), elbow=(1.0, 0.1, -0.7), roll=0.9),
     },
+    # The right hand on a staff that stands beside the body.
+    "staff": {"R": dict(hand=(0.62, -0.44, 1.56), elbow=(1.0, 0.3, -0.7), roll=0.9)},
+    # Both hands on a swimming ring round the waist.
+    "ring": dict(hand=(0.66, -0.26, 1.50), elbow=(0.5, 1.0, -0.2), roll=0.3),
     "hold": dict(hand=(0.30, -0.58, 1.50), elbow=(0.9, 0.35, -0.7), roll=0.9),
 }
 # The mitten's middle, along the arm and off the bone's axis (wardrobe.arm_parts).

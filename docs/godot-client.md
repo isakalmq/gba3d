@@ -359,8 +359,11 @@ water's reflections.
 | `BREAKABLE_ROCK` | the rock Rock Smash breaks | `overworld/breakable_rock` |
 | `ITEM_BALL` | an item to pick up | `overworld/item_ball` |
 
-Other sprites (Pokémon such as the movers' Vigoroth, berry trees, dolls, the truck, and
-most people from later towns) are still capsules: purple for NPCs, orange for trainers. To give
+A look can name a `mount`, a model that this person always rides: the triathletes on Route 110 and
+the rival sit on the player's bike. What the player rides comes from the game.
+
+Every person in the game has a look. Other sprites (Pokémon such as the movers' Vigoroth, berry
+trees, dolls and the truck) are still capsules: purple for NPCs, orange for trainers. To give
 another sprite a look, add an entry to the table of looks above; the GLBs are binary conversions
 of the pack's glTF files, and any other model from the pack can be dropped in the same way.
 

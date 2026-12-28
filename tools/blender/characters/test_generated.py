@@ -36,8 +36,8 @@ class CharacterAssets(unittest.TestCase):
         if recipe.get("rides"):
             self.check_wrist(data)
         if recipe.get("arms"):
-            # Only the right hand holds a microphone. The other arm swings.
-            self.check_arms(data, "R" if recipe["arms"] == "microphone" else "LR")
+            # Only the right hand holds a microphone or a staff. The other arm swings.
+            self.check_arms(data, "R" if recipe["arms"] in ("microphone", "staff") else "LR")
         if recipe.get("swims"):
             self.check_waterline(data, body)
         for part in data["meshes"][body["mesh"]]["primitives"]:
@@ -78,6 +78,9 @@ class CharacterAssets(unittest.TestCase):
             required.update({"Shirt"} if recipe.get("barefoot") else {"Shirt", "Shoes"})
         if recipe.get("goggles"):
             required.update(("Goggles", "Lenses"))
+        for extra, name in (("ring", "Ring"), ("wings", "Wings")):
+            if recipe.get(extra):
+                required.add(name)
         if recipe.get("top", {}).get("apron"):
             required.add("Trim")
         if recipe["hair"]["style"] == "bun" and recipe["hair"].get("ties"):
@@ -86,7 +89,12 @@ class CharacterAssets(unittest.TestCase):
             required.add("Coat")
         if recipe.get("glasses"):
             required.add("Glasses")
-        held = {"console": ("Console", "Screen"), "microphone": ("Mic", "MicHead"), "camera": ("Camera", "Lens")}
+        held = {
+            "console": ("Console", "Screen"),
+            "microphone": ("Mic", "MicHead"),
+            "camera": ("Camera", "Lens"),
+            "staff": ("Staff", "Stone"),
+        }
         required.update(held.get(recipe.get("holds"), ()))
         # Trim in a colour that another piece already has shares that piece's material.
         for piece, colour, names in (
@@ -98,12 +106,13 @@ class CharacterAssets(unittest.TestCase):
             ("top", "cuff_colour", {"Cuffs"}),
             ("jacket", "lapels", {"Lapel"}),
             ("jacket", "bands", {"Armband"}),
+            ("jacket", "edge", {"Edge", "Emblem"}),
             ("bottom", "warmers", {"Warmers", "Wristband"}),
             ("top", "necklace", {"Necklace"}),
             ("jacket", "pockets", {"Pocket"}),
-            ("top", "panels", {"Panel"}),
-            ("gloves", "colour", {"Glove", "Band", "Zip", "Emblem"}),
-            ("bag", "colour", {"Bag"}),
+            ("top", "panels", {"Panel", "Band"}),
+            ("gloves", "colour", {"Glove", "Band", "Zip", "Emblem", "Collar", "Cuffs"}),
+            ("bag", "colour", {"Bag", "Belt"}),
             ("bottom", "leggings", {"Leggings", "Accent"}),
             ("top", "stripe", {"Stripe"}),
             ("top", "buttons", {"Buttons", "Trim", "Collar"}),
@@ -113,7 +122,7 @@ class CharacterAssets(unittest.TestCase):
             if isinstance(recipe.get(piece), dict) and recipe[piece].get(colour):
                 self.assertTrue(names & materials.keys(), f"no material for the {piece}'s {colour}")
         if recipe.get("buckle"):
-            self.assertTrue({"Buckle", "Necklace"} & materials.keys())
+            self.assertTrue({"Buckle", "Necklace", "Emblem"} & materials.keys())
         self.assertLessEqual(required, materials.keys())
         if (recipe.get("hat") or {}).get("seams"):
             self.assertIn("baseColorTexture", materials["Hat"])

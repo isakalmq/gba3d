@@ -219,6 +219,26 @@ def felt_hat(part, hat, height):
         part("Emblem").oval((0, -w * 0.97 - 0.01, base + 0.40), (0.15, 0.06, 0.17), 12, 8)
 
 
+def peak(shade, cap, length, turned=False, drop=0.0):
+    """The visor of a cap: it grows out of the lower edge of the band, over the forehead."""
+    facing = math.pi if turned else 0.0
+    rows = []
+    span = 1.08
+    for t, low in ((-0.10, 0.02), (0.15, 0.03), (0.55, 0.02), (0.88, -0.01), (1.0, -0.04)):
+        upper, lower = [], []
+        for i in range(17):
+            q = -1 + i / 8
+            root = cap.on_band(facing + span * q, 0.86, 1.02)
+            reach = length * t * math.cos(q * math.pi / 2) ** 0.55
+            out = Vector((0.30 * math.sin(facing + span * q), -math.cos(facing), 0)) * reach
+            p = root + out + Vector((0, 0, low + 0.05 * (1 - q * q) * t - drop * t))
+            thick = 0.035 if abs(q) < 0.99 and t < 0.99 else 0.012
+            upper.append(p + Vector((0, 0, thick)))
+            lower.append(p - Vector((0, 0, thick)))
+        rows.append(upper + lower[::-1])
+    shade.surface(rows, folded=True)
+
+
 def visor_cap(part, hat, height):
     """A cap with a visor. Worn backwards, hair shows through the gap over the strap.
     `front` is the colour of the panel over the forehead and of the top.
@@ -230,25 +250,10 @@ def visor_cap(part, hat, height):
     faces = cap.surface(cloth, "Hat", "Hat", rim=1.012)
     # The faces come in rows from the top down: seven of crown before the band, 40 to a row.
     for i, f in enumerate(faces[:280] if hat.get("front") else ()):
-        c = f.calc_center_median()
-        if i < 120 or abs(math.atan2(c.x, -c.y)) < 0.94:
+        # Three rows of the top go with it, unless only the front panel has the colour.
+        if (i < 120 and not hat.get("panel")) or (i >= 40 and abs((i % 40 - 0.5 + 20) % 40 - 20) < 6):
             cloth.face_mat[f] = "Front"
-    facing = math.pi if turned else 0.0
-    rows = []
-    span = 1.08
-    for t, drop in ((-0.10, 0.02), (0.15, 0.03), (0.55, 0.02), (0.88, -0.01), (1.0, -0.04)):
-        upper, lower = [], []
-        for i in range(17):
-            q = -1 + i / 8
-            root = cap.on_band(facing + span * q, 0.86, 1.02)
-            reach = (0.60 if turned else 0.46) * t * math.cos(q * math.pi / 2) ** 0.55
-            out = Vector((0.30 * math.sin(facing + span * q), -math.cos(facing), 0)) * reach
-            p = root + out + Vector((0, 0, drop + 0.05 * (1 - q * q) * t))
-            thick = 0.035 if abs(q) < 0.99 and t < 0.99 else 0.012
-            upper.append(p + Vector((0, 0, thick)))
-            lower.append(p - Vector((0, 0, thick)))
-        rows.append(upper + lower[::-1])
-    part("Band" if hat.get("band") else "Hat").surface(rows, folded=True)
+    peak(part("Band" if hat.get("band") else "Hat"), cap, 0.60 if turned else 0.46, turned)
     part("Hat").oval((0, 0.035, height + 0.29), (0.10, 0.10, 0.05), 10, 6)
     if turned:
         # A half round gap, with a tuft falling out of it.
@@ -520,7 +525,7 @@ def tip_back(parts):
 
 
 # Hats that would hide the face from the game camera if they sat level.
-TIPPED = {"straw", "felt", "uniform", "beret", "sailor", "chef"}
+TIPPED = {"straw", "felt", "uniform", "beret", "sailor", "chef", "captain", "newsboy", "bucket"}
 HATS = {
     "knit": knit_cap,
     "bandana": bandana,
