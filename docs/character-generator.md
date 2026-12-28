@@ -101,7 +101,7 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 | build | child, teen, adult, woman, plump, stout, elder |
 | hair | short, spiky, swept, long, bob, flared (one carved piece: a fringe swept to one side, chin-length sides that kick out, covers the ears), and more carved cuts: bowl, shaggy, tousled, quiff, slicked, straight, full, flipped, waved, pigtails, loops, lowtail, bows, buntails, tonsure (bald on top); ponytail, twintails, bun, afro, receding, bald |
 | hair details | colour, part (left/right), dip, sides, ties, clip |
-| hat | beanie, cap, band, bow, straw (`seams` colour), felt, uniform (flat, with a brim all round), visor (a cap; `backwards` lets hair out of the gap), scarf (a sailor's, with Team Aqua's mark), nurse (with a cross), knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind) |
+| hat | beanie, cap, band, bow, straw (`seams`: the thread colour of its stitching), felt, uniform (flat, with a brim all round), visor (a cap; `backwards` lets hair out of the gap), scarf (a sailor's, with Team Aqua's mark), nurse (with a cross), knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind) |
 | eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour |
 | neckwear | tie, skinny, tucked (into a sweater), cravat, ribbon, with `colour` |
 | jacket | `colour`, `style` (open, or `suit`: buttoned at the waist), `sleeves` (long/short), `hem` height |
@@ -133,6 +133,9 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
   edges. The knit cap's points are drawn out of the cloth itself, and the emblem is a raised
   patch that follows the band. Hats with a brim are tipped back, and the visor is short:
   the game camera looks down from above, and a level brim hides the eyes.
+- **Stitching.** `stitching.py` draws seams and rows of stitches in a texture: a flat line on
+  the cloth is no reason for geometry. A hat's texture is unrolled, one panel that repeats four
+  times, and the rows keep their true width on the cloth up to the top of the crown.
 - **Layers.** `tailoring.py` lays jackets, lapels, neckwear and aprons over a finished shirt or
   dress by finding its surface, so they fit any build.
 - **Arm poses.** `poses.py` replaces the arms' motion in every clip with one fixed bend, solved

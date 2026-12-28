@@ -43,7 +43,7 @@ from faces import eye_layout, face_parts
 from hair import hair_parts
 from poses import pose_arms
 from wardrobe import clothing_parts
-from shapes import step
+from shapes import hexc, step
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", "..", ".."))
 RIG = os.path.join(ROOT, "godot/assets/quaternius_characters/Casual2_Male.glb")
@@ -88,11 +88,6 @@ BUILDS = {
 
 
 # ---------------------------------------------------------------------------- helpers
-
-
-def hexc(s):
-    s = s.lstrip("#")
-    return tuple(int(s[i : i + 2], 16) / 255 for i in (0, 2, 4))
 
 
 def lin(c):
@@ -179,8 +174,12 @@ def draw_face(recipe):
         elif recipe.get("mouth"):
             arc(o, my + 4, 6, 4, math.pi + 0.5, 2 * math.pi - 0.5, 3, mouth)
 
-    im = bpy.data.images.new("face", W, H, alpha=False)
-    im.pixels.foreach_set(img.ravel())
+    return packed_image("face", img)
+
+
+def packed_image(name, pixels):
+    im = bpy.data.images.new(name, pixels.shape[1], pixels.shape[0], alpha=False)
+    im.pixels.foreach_set(pixels.ravel())
     im.pack()
     return im
 
@@ -249,7 +248,6 @@ def trim_colours(recipe):
         "Zip": top.get("zip"),
         "Inside": top.get("vneck"),
         "Rib": top.get("rib", top.get("colour")) if top.get("vneck") else None,
-        "Seam": hat.get("seams"),
         "Stripe": top.get("stripe"),
         "Buttons": top.get("buttons"),
         "Tie": neckwear.get("colour"),
@@ -306,7 +304,12 @@ def assemble(recipe, name, arm, parts, hc, R):
     for i, col in enumerate(recipe.get("top", {}).get("hem") or recipe.get("bottom", {}).get("hem") or []):
         colours[f"Hem{i}"] = col
     share_materials(parts, trim_colours(recipe))
-    mats = {k: material(k, hexc(v)) for k, v in colours.items()}
+    # Stitched seams are painted on their piece's own colour (stitching.py).
+    stitched = {p.material: p.stitching for p in parts if p.stitching}
+    mats = {}
+    for k, v in colours.items():
+        stitches = packed_image("stitches", stitched[k].draw(hexc(v))) if k in stitched else None
+        mats[k] = material(k, hexc(v), image=stitches)
     mats["Face"] = material("Face", (1, 1, 1), image=draw_face(recipe))
     used = {p.material for p in parts} | {m for p in parts for m in p.face_mat.values()}
     if missing := used - mats.keys():
@@ -316,6 +319,7 @@ def assemble(recipe, name, arm, parts, hc, R):
     # one cage mesh; each face remembers its part
     big = bmesh.new()
     part_layer = big.faces.layers.int.new("part")
+    paint_layer = big.loops.layers.uv.new("paint") if stitched else None
     for pi, p in enumerate(parts):
         vmap = {v: big.verts.new(v.co) for v in p.bm.verts}
         for f in p.bm.faces:
@@ -323,6 +327,9 @@ def assemble(recipe, name, arm, parts, hc, R):
             nf.material_index = order.index(p.face_mat.get(f, p.material))
             nf[part_layer] = pi
             nf.smooth = True
+            if p.stitching:
+                for loop, uv in zip(nf.loops, p.stitching.corners(f)):
+                    loop[paint_layer].uv = uv
         p.bm.free()
     cage = bpy.data.meshes.new(name + "_cage")
     big.to_mesh(cage)
@@ -346,7 +353,12 @@ def assemble(recipe, name, arm, parts, hc, R):
         poly.use_smooth = True
 
     # UVs: the face is planar-mapped from the front across the first atlas cell; everything
-    # else points at a plain skin corner of it (only the Face material has the texture)
+    # else points at a plain skin corner of it (only Face and stitched pieces have a texture)
+    paint = None
+    if stitched:
+        paint = [tuple(corner.uv) for corner in me.uv_layers["paint"].data]
+        me.uv_layers.remove(me.uv_layers["paint"])
+    painted = {order.index(k) for k in stitched}
     uv = me.uv_layers.new(name="UVMap")
     face_i = order.index("Face") if "Face" in order else -1
     for poly in me.polygons:
@@ -354,6 +366,8 @@ def assemble(recipe, name, arm, parts, hc, R):
             co = me.vertices[me.loops[li].vertex_index].co
             if poly.material_index == face_i:
                 uv.data[li].uv = (((co.x - hc.x) / R * 0.5 + 0.5) / len(EXPRESSIONS), (co.z - hc.z) / R * 0.5 + 0.5)
+            elif poly.material_index in painted:
+                uv.data[li].uv = paint[li]
             else:
                 uv.data[li].uv = (0.5 / len(EXPRESSIONS), 0.02)
 

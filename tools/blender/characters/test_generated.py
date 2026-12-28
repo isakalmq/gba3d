@@ -86,6 +86,8 @@ class CharacterAssets(unittest.TestCase):
             if isinstance(recipe.get(piece), dict) and recipe[piece].get(colour):
                 self.assertTrue(names & materials.keys(), f"no material for the {piece}'s {colour}")
         self.assertTrue(required <= materials.keys())
+        if (recipe.get("hat") or {}).get("seams"):
+            self.assertIn("baseColorTexture", materials["Hat"])
         # The textured face must receive the same exposure as the skin around it.
         body = next(n for n in data["nodes"] if "mesh" in n)
         exposure = body["extras"]["game_exposure"]

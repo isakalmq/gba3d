@@ -4,7 +4,8 @@ import math
 
 from mathutils import Matrix, Vector
 
-from shapes import Surface, angles, smooth_normals, step
+from shapes import angles, hexc, step
+from stitching import Stitching
 
 
 class Cap:
@@ -142,36 +143,36 @@ def straw_hat(part, hat, height):
     """A round crown on a wide brim, with a ribbon round it."""
     base, top = 0.24, height + 0.34
     crown = []
-    for i in range(1, 10):
+    # Seams need more rings at the top, where they meet.
+    for i in ([0.1, 0.35] if hat.get("seams") else []) + list(range(1, 10)):
         b = math.pi / 2 * i / 9
         crown.append((base + (top - base) * math.cos(b), 1.17 * math.sin(b) ** 0.72, 1.13 * math.sin(b) ** 0.72))
+    crown.append((base - 0.05, 1.14, 1.10))
     shell = part("Hat")
-    shell.loft(crown + [(base - 0.05, 1.14, 1.10)], 28)
-    brim(part, base, 1.56, 1.50, 0.07)
+    shell.loft(crown, 28)
+    edge, profile = brim(part, base, 1.56, 1.50, 0.07)
     if hat.get("seams"):
-        # Two seams over the crown, crossing at the top, sew it together from four pieces.
-        cloth = Surface(shell)
-        for turn in (-1, 1):
-            across = Vector((math.sin(math.pi / 4), turn * math.cos(math.pi / 4), 0))
-            path = [math.radians(-88 + 176 * i / 24) for i in range(25)]
-            points = [cloth.hit((0, 0.02, base), across * math.sin(b) + Vector((0, 0, math.cos(b)))) for b in path]
-            part("Seam").ribbon(smooth_normals(points), 0.05, 0.014)
+        # Four panels with a stitched seam between each two, and rows of stitches round the brim.
+        stitching = Stitching(hexc(hat["seams"]))
+        stitching.cover(shell, crown, seams=True, pole=True)
+        rows = [0.07 + 0.055 * i for i in range(5)]
+        stitching.cover(edge, profile, rings=[-d for d in rows] + rows)
     ribbon(part, hat, base + 0.05, 0.19, 1.175, 1.135)
 
 
 def brim(part, z, width, depth, curl):
-    part("Hat").loft(
-        [
-            (z + 0.03, 0.94, 0.90),
-            (z - 0.03, width * 0.84, depth * 0.84),
-            (z + curl - 0.03, width * 0.97, depth * 0.97),
-            (z + curl + 0.03, width, depth),
-            (z + curl + 0.05, width * 0.96, depth * 0.96),
-            (z + 0.06, width * 0.84, depth * 0.84),
-            (z + 0.08, 1.05, 1.01),
-        ],
-        28,
-    )
+    profile = [
+        (z + 0.03, 0.94, 0.90),
+        (z - 0.03, width * 0.84, depth * 0.84),
+        (z + curl - 0.03, width * 0.97, depth * 0.97),
+        (z + curl + 0.03, width, depth),
+        (z + curl + 0.05, width * 0.96, depth * 0.96),
+        (z + 0.06, width * 0.84, depth * 0.84),
+        (z + 0.08, 1.05, 1.01),
+    ]
+    edge = part("Hat")
+    edge.loft(profile, 28)
+    return edge, profile
 
 
 def ribbon(part, hat, z, tall, width, depth):

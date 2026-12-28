@@ -11,6 +11,11 @@ def signed_pow(x, p):
     return math.copysign(abs(x) ** p, x)
 
 
+def hexc(s):
+    s = s.lstrip("#")
+    return tuple(int(s[i : i + 2], 16) / 255 for i in (0, 2, 4))
+
+
 def step(a, b, x):
     t = min(1.0, max(0.0, (x - a) / (b - a)))
     return t * t * (3 - 2 * t)
@@ -29,6 +34,7 @@ class Part:
         self.material = material
         self.face_mat = {}
         self.region = region
+        self.stitching = None
 
     def surface(self, rows, mats=None, folded=False, cyclic=False):
         """Bridge rings of matching samples. End fans are hidden inside rounded lips."""
