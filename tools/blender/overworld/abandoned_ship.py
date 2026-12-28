@@ -1,11 +1,11 @@
 """The Abandoned Ship on Route 108, an old liner lying in the shallows with its bow to the west, and the
-steps at its side where the player goes aboard.
+ramp at its side where the player goes aboard.
 
     blender -b --factory-startup --python-exit-code 1 -P tools/blender/overworld/abandoned_ship.py \\
         [-- OUTDIR] [--blend FILE]
 
 Two meshes: `ship`, 0x358-0x365, six tiles by two with its roofs drawn on the row behind (0x351-0x354), and
-`steps`, 0x36a, whose sides are drawn on the tiles beside it.
+`ramp`, 0x36a, whose sides are drawn on the tiles beside it.
 
 Read off the Slateport tileset, whose sun stands in the north west. The hull is one dull colour with a green
 band at the water, and a solid bulwark with a pale cap stands round the low decks at the bow and the stern.
@@ -14,7 +14,7 @@ behind it. The cabin roof is boarded, sunk inside a pale rim, and broken in two 
 the sides have no shadow: they are dirt, painted on.
 
 Units are tiles. The ship's origin is the water's surface amidships, on the line between its two rows of
-tiles, that of the steps the middle of their tile's far edge.
+tiles, that of the ramp the middle of its tile's far edge.
 """
 
 import math
@@ -32,8 +32,8 @@ COLOURS = {
     "olive": "#84845a",
     "board": kit.wood("#ab9f84"),
     "dark": kit.DOOR_INSIDE,
-    "tread": "#dedcea",
-    "riser": "#63637b",
+    "slat": "#dedcea",
+    "bed": "#63637b",
     "navy": "#424a6b",
 }
 BOW, STERN, HALF = -2.72, 2.70, 0.77  # the ends at the bulwark, and half the beam
@@ -293,20 +293,27 @@ def decks(p):
         p.box("pale", (-2.45, y - 0.06, DECK - 0.01), (-2.33, y + 0.06, DECK + 0.10), 0.02)
 
 
-def steps(p):
-    """Up from the shallows to the ship's side, between two pale strings with dark outsides. The lowest is a
-    landing, where people stand on their way in."""
-    side, near, far = 0.5, -0.82, 1 + FACE + 0.02
-    treads = [(near, 0.14), (-0.28, 0.21), (-0.10, 0.28), (0.07, 0.35), (far, 0.35)]
-    for (a, z), (b, _) in zip(treads, treads[1:]):
-        p.box("riser", (-side, a, -0.1), (side, far, z - 0.02))
-        p.box("tread", (-side, a - 0.015, z - 0.025), (side, b, z), 0.008)
-    string = [(near - 0.03, -0.1), (far, -0.1), (far, 0.46), (0.07, 0.46), (-0.34, 0.24), (near - 0.03, 0.24)]
+def ramp(p):
+    """A short, low ramp out of the shallows to the ship's side: pale slats across a dark bed, between two
+    thin sides."""
+    half, near, far = 0.5, -0.60, 1 + FACE + 0.02
+
+    def up(y):
+        return 0.03 + 0.10 * (y - near) / (far - near)
+
+    p.side("bed", [(near, -0.1), (far, -0.1), (far, up(far)), (near, up(near))], -half, half)
+    count = 3
+    pitch = (far - near) / count
+    for k in range(count):
+        a = near + pitch * (k + 0.42)
+        b = a + pitch * 0.5
+        p.side(
+            "slat", [(a, up(a) - 0.02), (b, up(b) - 0.02), (b, up(b) + 0.022), (a, up(a) + 0.022)], -half, half, 0.008
+        )
     for s in (-1, 1):
-        a, b = sorted((s * side, s * (side + 0.10)))
-        p.side("pale", string, a, b, 0.012)
-        a, b = sorted((s * (side + 0.09), s * (side + 0.15)))
-        p.side("navy", [(y, z - 0.03 if z > 0 else z) for y, z in string], a, b, 0.012)
+        for colour, x0, x1, top in (("pale", 0.0, 0.07, 0.045), ("navy", 0.065, 0.10, 0.03)):
+            a, b = sorted((s * (half + x0), s * (half + x1)))
+            p.side(colour, [(near, -0.1), (far, -0.1), (far, up(far) + top), (near, up(near) + top)], a, b, 0.01)
 
 
 if __name__ == "__main__":
@@ -324,8 +331,8 @@ if __name__ == "__main__":
     dirt(parts)
     decks(parts)
     models = [kit.join(parts.take(), "ship")]
-    steps(parts)
-    models.append(kit.join(parts.take(), "steps"))
+    ramp(parts)
+    models.append(kit.join(parts.take(), "ramp"))
     for ob in models:
         kit.apply_transforms(ob)
     kit.export(models, "abandoned_ship", out, blend)

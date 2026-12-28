@@ -76,7 +76,7 @@ slateport_harbor.py, slateport_museum.py, slateport_shipyard.py, slateport_fan_c
               Slateport's big buildings, one each          -> godot/assets/overworld/<script's name>.glb
 market.py     the market's stalls and gate, and its goods (both, or --variant NAME)
                                                              -> godot/assets/overworld/market_stall.glb, market_goods.glb
-abandoned_ship.py  Route 108's Abandoned Ship and the steps up to it
+abandoned_ship.py  Route 108's Abandoned Ship and the ramp up to it
                                                              -> godot/assets/overworld/abandoned_ship.glb
 boats.py      the sailing boats and the rowing boat on its trestles (both, or --variant NAME)
                                                              -> godot/assets/overworld/sailboat.glb, rowboat.glb
@@ -305,7 +305,7 @@ buildings. Room files can stage an outdoor preview.
 | `market_stall` | `wide` and `narrow` for the blue stalls, `gate` for the orange canopies over the ways in; people walk under all three | the middle of the width, between the front posts |
 | `market_goods` | a mesh per kind of goods, `stack` and `stack_marked` for the crates two tiles tall | the tile's centre, for a stack the lower one's |
 | `sailboat` | `one` (0x338-0x342) or `pair` (0x346-0x380), in the water | the middle of the hull, for a pair of the front one's |
-| `abandoned_ship` | `ship`, its 6x2 block (0x358-0x365), in the shallows; `steps`, the tile with the way in (0x36a), where people stand on the landing | the ship amidships, between its two rows; the steps the middle of their tile's far edge |
+| `abandoned_ship` | `ship`, its 6x2 block (0x358-0x365), in the shallows; `ramp`, the tile with the way in (0x36a), which people stand on | the ship amidships, between its two rows; the ramp the middle of its tile's far edge |
 | `rowboat` | its 3x2 block (0x220-0x22a) | the middle of the trestles |
 | `sea_wall` | one per wall tile, with a mesh per side of the tile it runs along (`n`, `e`, `s`, `w`) and per corner (`nw`, `ne`, `sw`, `se`); above the beach the wall and the cliff share a tile, so it stands at the height of the tile north of it | the tile's centre |
 | `bollard`, `round_bush` | one per tile (0x32d, 0x243) | the tile's centre |
@@ -429,7 +429,7 @@ another, so only the chimney carries the UVs its cement texture needs.
 | market_stall | at most 1,428 per piece, 3,584 across three meshes | 2 | a palette of plain colours |
 | market_goods | at most 1,724 per piece, 11,878 across twelve meshes | 2 | a palette of plain colours |
 | sailboat | 1,742 for one, 3,484 for the pair | 2 | a palette of plain colours |
-| abandoned_ship | 5,995 for the ship, 464 for the steps | 3 | a palette of plain colours |
+| abandoned_ship | 5,995 for the ship, 320 for the ramp | 3 | a palette of plain colours |
 | rowboat | 1,156 | 2 | a palette of plain colours |
 | sea_wall | 56 for a side, 112 for a corner | 1 | a palette of plain colours |
 | bollard | 516 | 2 | a palette of plain colours |

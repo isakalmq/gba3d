@@ -422,9 +422,9 @@
   "abandoned_ship": {
    "label": "Abandoned Ship", "ground": "shallow", "model": {"props": ["overworld/abandoned_ship#ship"], "at": [2.75, 1.0]}
   },
-  "abandoned_ship.steps": {
-   "label": "Steps up to the Abandoned Ship", "ground": "shallow", "stand_height": 0.14,
-   "model": {"props": ["overworld/abandoned_ship#steps"], "at": [0.5, 0.0]}
+  "abandoned_ship.ramp": {
+   "label": "Ramp up to the Abandoned Ship", "ground": "shallow", "stand_height": 0.06,
+   "model": {"props": ["overworld/abandoned_ship#ramp"], "at": [0.5, 0.0]}
   },
   "rowboat": {
    "label": "Rowing boat on trestles", "model": {"props": ["overworld/rowboat"], "at": [1.5, 1.25]}

@@ -416,7 +416,7 @@ TEST_SUITE("data") {
                               "sailboat.pair",
                               "rowboat",
                               "abandoned_ship",
-                              "abandoned_ship.steps",
+                              "abandoned_ship.ramp",
                               "sea_wall",
                               "sea_wall.cliff",
                               "bollard",

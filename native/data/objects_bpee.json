@@ -1282,7 +1282,7 @@
    "rows": ["351 352 353 354"]
   },
   {
-   "type": "abandoned_ship.steps",
+   "type": "abandoned_ship.ramp",
    "secondary": "gTileset_Slateport",
    "rows": ["36a"]
   },
