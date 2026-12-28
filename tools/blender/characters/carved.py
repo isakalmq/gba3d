@@ -24,14 +24,15 @@ from shapes import signed_pow, step
 from updos import MORE_CUTS, MORE_EXTRAS
 
 
-def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False):
+def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False, roll=None):
     """Each lobe is (from, to, start, tip, end, peak), in order round the head.
 
     from and to are longitudes in degrees (0 is the front), start and end are the heights of
     the hairline at the grooves on either side, tip is its lowest point and peak is how far
     across the lobe that sits. flare(longitude) is how far the ends kick out, and
     sweep(longitude) how far round the head a lock leans on its way down. Hair that is tied up
-    lies flat against the head along the hairline, with no ends that hang over it.
+    lies flat against the head along the hairline, with no ends that hang over it. roll is
+    (height, radius, out(longitude)): the hair swells there into a thick curl round the head.
     """
     crown = height + lift + 0.03
     columns = []
@@ -54,6 +55,10 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False):
         if tied:
             grown = 1 - t**3
             return (lift + bulge * hill * step(0, 0.3, t)) * grown - 0.045 * (1 - grown)
+        if roll:
+            middle, radius, thick = roll
+            across = max(0, 1 - ((z - middle) / radius) ** 2)
+            kick += thick(a) * (0.85 + 0.15 * hill) * across**0.6
         return lift + bulge * hill * step(0, 0.55, t) + kick
 
     def point(a, z, puff):
@@ -63,8 +68,9 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False):
     # Over the crown first, then down each lobe to its own end.
     rows = [[point(a, z * crown, lift) for a, _, _ in columns] for z in (0.998, 0.98, 0.93, 0.85)]
     top = 0.76 * crown
-    for i in range(11):
-        t = i / 10
+    steps = 22 if roll else 10
+    for i in range(steps + 1):
+        t = i / steps
         row = []
         for a, hem, hill in columns:
             z = top + (hem - top) * t
@@ -87,6 +93,8 @@ def carved_hair(part, lobes, height, flare, sweep, lift, bulge, tied=False):
 #   bulge    how far each lobe swells
 #   flare    how far the ends kick out: everywhere, and extra at the sides
 #   sweep    degrees that the fringe leans to one side
+#   roll     a thick curl round the head: its height, its radius, and how far it stands out
+#            at the sides and at the back
 #   tied     True for hair that is pulled up from the hairline
 #   ears     False when the hair covers them
 CUTS = {
@@ -382,10 +390,21 @@ def cut_hair(style, new, height, covered=False):
         a = math.remainder(a, math.tau)
         return lean * math.exp(-((a / math.radians(38)) ** 2))
 
+    roll = None
+    if "roll" in cut:
+        middle, radius, beside, behind = cut["roll"]
+        begins = math.radians(side[0][0])
+
+        def thick(a):
+            # Rounded off at the front, where the curl begins beside the face.
+            begun = max(0, min(1, (abs(math.remainder(a, math.tau)) - begins) / 0.45))
+            return (behind + (beside - behind) * step(-0.85, -0.1, math.cos(a))) * math.sqrt(1 - (1 - begun) ** 2)
+
+        roll = middle, radius, thick
     lift, bulge = cut.get("lift", 0.09), cut.get("bulge", 0.115)
     if covered:
         lift, bulge = 0.7 * lift, 0.7 * bulge
-    carved_hair(new(), fringe + side + other, height, flare, sweep, lift, bulge, cut.get("tied", False))
+    carved_hair(new(), fringe + side + other, height, flare, sweep, lift, bulge, cut.get("tied", False), roll)
     if style in EXTRAS:
         EXTRAS[style](new, height)
 

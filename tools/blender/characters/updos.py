@@ -66,14 +66,17 @@ MORE_CUTS = {
         sweep=14,
         ears=False,
     ),
-    # A smooth, round bob: one piece all the way round, and a fringe that is part of it.
-    "pageboy": dict(
-        fringe=[(-56, 16, 0.06, 0.12, 0.46, 0.35), (16, 56, 0.46, 0.14, 0.06, 0.7)],
-        side=[(56, 112, 0.06, -0.80, -0.74, 0.55), (112, 180, -0.74, -0.80, -0.79, 0.6)],
-        lift=0.17,
-        bulge=0.07,
-        flare=(-0.06, -0.02),
-        sweep=6,
+    # Set hair from the sixties: a high crown, a short fringe, and ends in one thick curl.
+    "bouffant": dict(
+        fringe=[(-58, -14, -0.16, 0.14, 0.34, 0.6), (-14, 24, 0.34, 0.24, 0.38, 0.5), (24, 58, 0.38, 0.14, -0.16, 0.4)],
+        side=[
+            (58, 112, -0.16, -0.70, -0.66, 0.42),
+            (112, 180, -0.64, -0.70, -0.68, 0.5),
+        ],
+        lift=0.24,
+        bulge=0.06,
+        roll=(-0.32, 0.40, 0.44, 0.18),
+        sweep=4,
         ears=False,
     ),
     # Two big puffs that stand up from the corners of the head.

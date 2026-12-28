@@ -742,7 +742,7 @@
     },
     "GRETA": {
       "build": "teen", "skin": "#F7C59D",
-      "hair": {"style": "pageboy", "colour": "#F2D250"},
+      "hair": {"style": "bouffant", "colour": "#F2D250"},
       "eyes": {"style": "round", "colour": "#3A72C0"},
       "top": {"style": "longsleeve", "colour": "#3A3944", "sleeve_colour": "#4C6CAC", "crossed": true, "collar_colour": "#E04A5C"},
       "bottom": {"style": "pants", "colour": "#6C9CDA"},
