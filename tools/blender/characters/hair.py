@@ -3,6 +3,8 @@
 import math
 
 
+from carved import CUTS, cut_hair, tonsure
+from headwear import BRIMMED, HATS, tip_back
 from shapes import Part, angles, signed_pow, step
 
 
@@ -70,7 +72,11 @@ def hair_parts(recipe, build, centre):
         front -= hair.get("dip", 0) * math.exp(-((u / 0.34) ** 2))
         return temple + (front - temple) * step(0.24, 0.65, -v)
 
-    if style != "bald":
+    if style in CUTS:
+        cut_hair(style, part, height)
+    elif style == "tonsure":
+        tonsure(part, height)
+    elif style != "bald":
         width = {"afro": 1.30, "short": 1.055, "bob": 1.17, "long": 1.17, "twintails": 1.14}.get(style, 1.10)
         lift = 0.095 if style == "short" else 0.18
         if style == "afro":
@@ -303,22 +309,15 @@ def hair_parts(recipe, build, centre):
             grooves=6,
         )
 
-    if hat in ("beanie", "cap", "sunhat"):
+    if hat in HATS:
+        under = len(parts)
+        HATS[hat](part, recipe["hat"], height)
+        if hat in BRIMMED:
+            tip_back(parts[under:])
+    if hat in ("beanie", "cap"):
         shell("Hat", lambda u, v: 0.23, 1.19, 1.13, height + 0.33)
         if hat == "cap":
             part("Hat").oval((0, -0.96, 0.23), (0.85, 0.56, 0.085), 20)
-        elif hat == "sunhat":
-            part("Hat").loft(
-                [
-                    (0.19, 0.94, 0.90),
-                    (0.16, 1.40, 1.36),
-                    (0.23, 1.63, 1.57),
-                    (0.30, 1.65, 1.58),
-                    (0.30, 1.44, 1.40),
-                    (0.27, 1.08, 1.03),
-                ],
-                28,
-            )
     if hat in ("beanie", "band"):
         r = 1.40 if hat == "band" else 1.205
         part("Hat" if hat == "band" else "Accent").loft(

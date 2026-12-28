@@ -1,0 +1,97 @@
+"""Stitched seams, drawn in a texture instead of modelled.
+
+A hat is a lathe shape, so its texture is unrolled: u runs round it and v along the profile,
+from the top of the crown down and out over the brim. One panel, a quarter of the way round,
+is drawn and repeats four times. The rows are drawn at their true width on the cloth: a double
+row beside a seam stays parallel to it up to the top of the crown.
+"""
+
+import math
+
+import numpy as np
+
+PANELS = 4
+SIZE = (512, 1024)
+# In head radii: the thread, one stitch and the gap after it.
+THREAD, STITCH, GAP = 0.013, 0.075, 0.045
+# How far the rows run from the seam between two panels.
+BESIDE = 0.075
+
+
+class Stitching:
+    def __init__(self, thread):
+        self.thread = thread
+        self.pieces, self.length = [], 0.0
+        self.uv = {}
+
+    def cover(self, part, profile, seams=False, rings=(), pole=False):
+        """Lay the pattern on a loft. rings are distances from the profile's widest point."""
+        points = [(z, (rx + ry) / 2) for z, rx, ry in profile]
+        along = [points[0][1] if pole else 0.0]
+        for (z0, r0), (z1, r1) in zip(points, points[1:]):
+            along.append(along[-1] + math.hypot(z1 - z0, r1 - r0))
+        start = self.length
+        edge = along[max(range(len(points)), key=lambda i: points[i][1])]
+        s, r = ([0.0, *along], [0.0, *(p[1] for p in points)]) if pole else (along, [p[1] for p in points])
+        self.pieces.append((start, s, r, seams, [edge + d for d in rings]))
+        self.length += along[-1] + 0.1
+
+        part.stitching = self
+        part.bm.verts.ensure_lookup_table()
+        n = (len(part.bm.verts) - 2) // len(profile)
+        place = {}
+        for i, v in enumerate(part.bm.verts):
+            if i < n * len(profile):
+                _, rx, ry = profile[i // n]
+                turn = math.atan2(v.co.x / rx, -(v.co.y - 0.02) / ry) / math.tau % 1.0
+                place[v] = turn * PANELS, start + along[i // n]
+            else:
+                # The middle of an end: it has no longitude of its own.
+                place[v] = None, start + (0.0 if pole and i == n * len(profile) else along[-1])
+        for f in part.bm.faces:
+            turns = [place[v][0] for v in f.verts if place[v][0] is not None]
+            wraps = max(turns) - min(turns) > PANELS / 2
+            turns = [t + PANELS if wraps and t < PANELS / 2 else t for t in turns]
+            middle = sum(turns) / len(turns)
+            turns = iter(turns)
+            self.uv[f] = [(middle if place[v][0] is None else next(turns), place[v][1]) for v in f.verts]
+
+    def corners(self, face):
+        return [(u, v / self.length) for u, v in self.uv[face]]
+
+    def draw(self, cloth):
+        """The texture as rows of sRGB pixels, from the bottom up."""
+        width, tall = SIZE
+        u = ((np.arange(width) + 0.5) / width)[None, :]
+        v = ((np.arange(tall) + 0.5) / tall * self.length)[:, None]
+        thread, dimple, fold = (np.zeros((tall, width)) for _ in range(3))
+        pixel = self.length / tall
+
+        def row(across, along, here):
+            # Round-ended stitches, and the cloth that they pull in.
+            beyond = np.maximum(0, np.abs(along - STITCH / 2) - (STITCH / 2 - THREAD))
+            cover = np.clip((THREAD - np.hypot(across, beyond)) / pixel + 0.5, 0, 1)
+            np.maximum(thread, cover * here, out=thread)
+            np.maximum(dimple, np.exp(-((across / 0.026) ** 2)) * here, out=dimple)
+
+        for start, s, r, seams, rings in self.pieces:
+            here = (v >= start - 0.05) & (v < start + s[-1] + 0.05)
+            radius = np.interp(v - start, s, r)
+            quarter = math.tau / PANELS * radius
+            if seams:
+                # The seam runs down the middle of the drawn panel, between two of the cloth's.
+                across = np.abs(u - 0.5) * quarter
+                np.maximum(fold, np.clip((0.007 - across) / pixel + 0.5, 0, 1) * here, out=fold)
+                np.maximum(dimple, 0.8 * np.exp(-((across / 0.02) ** 2)) * here, out=dimple)
+                row(across - BESIDE, (v - start) % (STITCH + GAP), here)
+            for ring in rings:
+                round_ = math.tau / PANELS * np.interp(ring, s, r)
+                step = round_ / round(round_ / (STITCH + GAP))
+                row(v - start - ring, (u * round_) % step, here)
+
+        img = np.ones((tall, width, 4), np.float32)
+        cloth, dark = np.array(cloth), np.array(self.thread)
+        shade = cloth + (dark - cloth) * (0.38 * dimple)[..., None]
+        shade += (dark * 0.8 - shade) * (0.85 * fold)[..., None]
+        img[..., :3] = shade + (dark - shade) * thread[..., None]
+        return img

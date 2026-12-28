@@ -142,7 +142,7 @@ bool CharacterModel::load(const CharacterLook& look, WorldLighting& lighting, co
     model_->set_scale(Vector3(k * look.width, k, k * look.width));
 
     apply_materials(model_, look.colours, look.model.starts_with("characters/generated/"));
-    // WorldLighting preserves generated materials with baked vertex colours.
+    // WorldLighting keeps the look of generated materials, with their baked vertex colours.
     lighting.shade(model_, true);
     player_ = find_first<AnimationPlayer>(model_);
     if (player_) {

@@ -85,6 +85,22 @@ Ref<Material> WorldLighting::paint(const Ref<Mesh>& mesh, const Ref<Material>& s
             return slot;
         }
     }
+    // A generated character's contact shade is in its vertex colours, and its look in the material
+    // CharacterModel made. Keep both, on a shader that the water's reflection can lift.
+    if (character && base.is_valid() && base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR)) {
+        Ref<ShaderMaterial> figure;
+        figure.instantiate();
+        figure->set_shader(ResourceLoader::get_singleton()->load("res://assets/lighting/paint_figure.gdshader"));
+        figure->set_shader_parameter("pigment", base->get_albedo());
+        if (auto texture = base->get_texture(M::TEXTURE_ALBEDO); texture.is_valid())
+            figure->set_shader_parameter("paint_map", texture);
+        figure->set_shader_parameter("surface_roughness", base->get_roughness());
+        if (base->get_feature(M::FEATURE_RIM)) {
+            figure->set_shader_parameter("rim", base->get_rim());
+            figure->set_shader_parameter("rim_tint", base->get_rim_tint());
+        }
+        return figure;
+    }
     // Leave light sources, decals and custom shaders on their own rendering paths. Lit glass still mirrors the sky.
     if (base.is_null() || (base->get_feature(M::FEATURE_EMISSION) && finish_name(base) != "set_glass") ||
         base->get_flag(M::FLAG_ALBEDO_FROM_VERTEX_COLOR) || base->get_transparency() != M::TRANSPARENCY_DISABLED ||

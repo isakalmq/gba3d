@@ -132,7 +132,7 @@ The sub-agent's loop for its piece:
 1. Build it with `kit.py` and export it.
 2. Start with solid colours. When a pattern matters at gameplay zoom, reuse a
    suitable texture or follow “Keeping texture costs down” below. For new images,
-   pass the crop as `--ref`, use `--tileable` for repeating materials and keep the
+   pass the crop as `--ref` only for artwork such as a picture, use `--tileable` for repeating materials and keep the
    prompt JSON beside the texture.
 3. Render it with `preview.py` (`--wall` for pieces against or on a wall), and look at the
    sheet next to the sprite crop.
@@ -214,21 +214,24 @@ render from the reference photo's angle.
 
 ## Keeping texture costs down
 
-Image generation is paid per image, by quality and size; Brendan's house cost about $5,
-mostly in retries, variants and medium/high quality. For each room:
+Image generation is paid per image. Use **Muse Image 2**, `texgen.py`'s default, at about $0.01 each;
+Brendan's house cost about $5 with another model, mostly in retries, variants and medium/high quality.
+For each room:
 
 - **Reuse textures first.** Look in `tools/blender/interior/textures/` (each has its
   prompt beside it) before generating. Wood grain, plastic, fabric and plaster can be
   shared between pieces and recoloured with `kit.material(..., tint=...)`.
-- **If a new generic texture is needed, generate it once**, at `--quality low` (texgen's default) and 1024x1024,
+- **If a new generic texture is needed, generate it once**, at 1024x1024 (texgen's default),
   under a generic name (`wood_light.jpg`, not `desk_wood.jpg`), so later rooms reuse them.
-- **Medium or high quality only for art the player looks at**: a painting, a poster, a
-  screen image. One image, no `--n` variants unless the user asks.
+  Describe the material and its colours in words, without the sprite as `--ref`: Muse copies its pixels.
+- **One image, no `--n` variants** unless the user asks. An OpenAI model at medium or high quality
+  (`--model gpt-image-2.6-flare --quality medium`) is only for art the player looks at, such as a
+  painting or a poster, that Muse doesn't get right, or for a transparent background.
 - **Fix models, not textures.** When a piece looks wrong, change its shape and colours
   before generating new images. Don't regenerate a texture more than once without asking.
 - **Use plain colours where a texture wouldn't show**: small parts, metal, glossy plastic.
 - **If images were generated, report the spend.** At the end, sum the room's lines in `textures/usage.jsonl` and tell
-  the user how many images were generated, and at what quality.
+  the user how many images were generated, and with which model.
 
 ## Sequence or parallel
 

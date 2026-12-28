@@ -316,11 +316,11 @@ goes on to the stage's, its edge column stretched (the streaks run sideways).
 
 ## Characters
 
-In 3D the player and the people of Littleroot are rigged, animated characters from
-Quaternius's
+In 3D the player and the people of Littleroot are rigged, animated characters: models from our
+own [character generator](character-generator.md) and from Quaternius's
 [Ultimate Animated Character Pack](https://quaternius.com/packs/ultimatedanimatedcharacter.html)
-(CC0, `assets/quaternius_characters/`). The player is `Casual2_Male` for the boy and
-`Casual_Female` for the girl, picked from `gPlayerAvatar.gender` in the save (the
+(CC0, `assets/quaternius_characters/`). The player is the generated `brendan_normal` for the
+boy and `may_normal` for the girl, picked from `gPlayerAvatar.gender` in the save (the
 looks file's `player` list).
 
 NPCs get a model by their sprite (`OBJ_EVENT_GFX_*`), so a character looks the same
@@ -336,8 +336,8 @@ and Professor Birch's lab, and a few people in Oldale:
 
 | Sprite | Who | Model |
 |---|---|---|
-| `RIVAL_BRENDAN_NORMAL`, `BRENDAN_NORMAL` | the rival (or player) Brendan | `Casual2_Male` |
-| `RIVAL_MAY_NORMAL`, `MAY_NORMAL` | the rival (or player) May | `Casual_Female` |
+| `RIVAL_BRENDAN_NORMAL`, `BRENDAN_NORMAL` | the rival (or player) Brendan | generated |
+| `RIVAL_MAY_NORMAL`, `MAY_NORMAL` | the rival (or player) May | generated |
 | `MOM` | the player's mom | `Casual2_Female` |
 | `WOMAN_4` | the rival's mom | `Casual3_Female` |
 | `NORMAN` | Dad | `Suit_Male` |
@@ -634,7 +634,8 @@ no one is mirrored. Water at another level than the mirror's shows no reflection
 The GBA draws a person's reflection whole on the tile below them, but at the camera's pitch a
 true mirror shows only the top of the head of someone standing a tile north of the water. So
 people on land stand `ReflectionLift` (1.5) higher in the reflection's pass: the paint shader
-(`assets/lighting/paint.gdshaderinc`) lifts them by `reflection_lift`, set on their own materials,
+(`assets/lighting/paint.gdshaderinc`, and `paint_figure.gdshader` for generated characters) lifts
+them by `reflection_lift`, set on their own materials,
 when the camera sees layer 20 (`ReflectionPass`, on no node) but not the view's sun (layer 18;
 the shadow passes see every layer). Someone on the water (the player surfing) isn't lifted,
 so their reflection stays under them; the lift eases as they jump on or off.
@@ -808,7 +809,7 @@ Arguments after `--`:
 | `--camera TURN,TILT` | turn the 3D camera round the player (degrees, clockwise seen from above) and tilt it up or down from the game's angle, as the debug panel's drag does |
 | `--zoom F` | 3D camera distance (1 = default framing for the current map, based on 15×10 tiles outdoors; the mouse wheel changes it too) |
 | `--window-frame N` | draw windows with frame N (Emerald: 1-20) instead of the one chosen in the game's options |
-| `--player-model NAME` | use another character from `assets/quaternius_characters/` |
+| `--player-model NAME` | use another character from `assets/quaternius_characters/`, or a generated one (`characters/generated/may_normal`) |
 | `--generated-characters` | use the generated model (`assets/characters/generated/`) for every sprite that has one, instead of its look (see `docs/character-generator.md`) |
 | `--intents "hold:right,40;hold:up+b,16;face:left;interact:1;text;choose:0;press:l;press:a+r,4;wait:60;view3d"` | scripted input in order: `hold:BUTTONS,FRAMES` holds GBA buttons (a, b, l, r, start, select, up, down, left, right) as raw input; `face:up\|down\|left\|right`, `interact:ID` or `interact:X,Y`, `text`, `choose:N` and `press:BUTTONS[,FRAMES]` are intents; `wait:FRAMES`, `view3d`, `view2d`, `debug-panel` (opens or closes it), `pick:X,Y` (shows tile X,Y in the inspector), `layer:NAME` (the tile colours by the panel's name for them), `state-save:NAME`, `state-load:NAME` and `states` (the debug panel's savestate list) (scripting, tests) |
 | `--frames N --screenshot PATH` | quit after N frames, saving a screenshot (the game stops stepping at N) |
