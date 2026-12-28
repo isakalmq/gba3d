@@ -338,11 +338,11 @@ and Professor Birch's lab, and a few people in Oldale:
 |---|---|---|
 | `RIVAL_BRENDAN_NORMAL`, `BRENDAN_NORMAL` | the rival (or player) Brendan | generated |
 | `RIVAL_MAY_NORMAL`, `MAY_NORMAL` | the rival (or player) May | generated |
-| `MOM` | the player's mom | `Casual2_Female` |
+| `MOM` | the player's mom | generated |
 | `WOMAN_4` | the rival's mom | `Casual3_Female` |
 | `NORMAN` | Dad | `Suit_Male` |
 | `NINJA_BOY` | the rival's sibling | `Ninja_Male` (child height) |
-| `PROF_BIRCH` | Professor Birch | `Doctor_Male_Old` |
+| `PROF_BIRCH` | Professor Birch | generated |
 | `SCIENTIST_1` | Birch's aide | `Doctor_Male_Young` |
 | `TWIN` | the little girl in town | generated |
 | `FAT_MAN` | the man in town | generated |
@@ -364,8 +364,11 @@ bridge reads (`ObjectInfo::plant`): the looks file's `plants` table has a model 
 the plant's kind goes (`"overworld/berry_{kind}#berries"`), so when a tree grows, its model is exchanged. The models
 are from `tools/blender/overworld/berry_trees.py`.
 
-Other sprites (Pokémon such as the movers' Vigoroth, dolls, the truck, and
-most people from later towns) are still capsules: purple for NPCs, orange for trainers. To give
+A look can name a `mount`, a model that this person always rides: the triathletes on Route 110 and
+the rival sit on the player's bike. What the player rides comes from the game.
+
+Every person in the game has a look. Other sprites (Pokémon such as the movers' Vigoroth, dolls
+and the truck) are still capsules: purple for NPCs, orange for trainers. To give
 another sprite a look, add an entry to the table of looks above; the GLBs are binary conversions
 of the pack's glTF files, and any other model from the pack can be dropped in the same way.
 

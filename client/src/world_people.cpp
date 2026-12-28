@@ -68,7 +68,7 @@ std::optional<CharacterLook> generated(const std::string& gfx, const CharacterLo
     if (!ResourceLoader::get_singleton()->exists(String("res://assets/") + model.c_str() + ".glb")) return std::nullopt;
     CharacterLook look;
     look.model = model;
-    if (hand_made) look.height = hand_made->height;
+    if (hand_made) look.height = hand_made->height, look.mount = hand_made->mount;
     return look;
 }
 
@@ -113,7 +113,7 @@ void WorldPeople::update(const GameSession& session, const MapGrid* grid, const 
 WorldPeople::Person& WorldPeople::person_for(int slot, const GameSession& session, const Presentation::Track& t,
                                              Node* parent) {
     auto look = look_for(session, t);
-    auto mount = mount_for(session, t);
+    auto mount = t.is_player ? player_mount(session) : look ? look->mount : std::string();
     if (auto it = people_.find(slot); it != people_.end() && (it->second.look != look || it->second.mount != mount)) {
         // sprite changed (or the player's gender, or they got on or off the bike): rebuild
         it->second.root->queue_free();
@@ -253,8 +253,7 @@ std::optional<CharacterLook> WorldPeople::look_for(const GameSession& session, c
     return look;
 }
 
-std::string WorldPeople::mount_for(const GameSession& session, const Presentation::Track& t) const {
-    if (!t.is_player) return "";
+std::string WorldPeople::player_mount(const GameSession& session) const {
     if (const auto& fly = session.snapshot().fly; fly && fly->bird && fly->rider) return FlyBirdModel;
     if (const auto& surf = session.snapshot().surf_mount; surf && surf->ridden) return SurfModel;
     const auto& player = session.snapshot().player;

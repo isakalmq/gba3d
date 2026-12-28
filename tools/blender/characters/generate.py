@@ -8,7 +8,7 @@ mitten hands, glossy 3D eyes, chunky hair with a fringe, matte pastel colours.
 Profiles, sweeps and fitted surfaces form the control meshes for a single subdivision pass.
 
 A recipe (tools/blender/characters/recipes_bpee.json) names a build (child, teen, adult,
-woman, stout, elder), a skin colour, hair, an optional hat, eyes, a top, a bottom, shoes and
+broad, wide, woman, plump, stout, elder, potbelly), a skin colour, hair, an optional hat, eyes, a top, a bottom, shoes and
 extras (glasses, belt, hem stripes, a hair clip, a beard). The body is skinned to the rig of
 Quaternius's Ultimate Animated Character Pack (CC0, already in
 godot/assets/quaternius_characters) and keeps that pack's clips, so a generated character
@@ -42,6 +42,7 @@ from contact import bake_contact
 from faces import eye_layout, face_parts
 from hair import hair_parts
 from poses import pose_arms
+from swimming import WATERLINE, swimmer_parts
 from wardrobe import clothing_parts
 from shapes import hexc, step
 
@@ -80,10 +81,13 @@ BUILDS = {
     "child": dict(head=0.761, aspect=0.925, jaw=1.82, jowl=0.13, legs=0.57, shoulder=0.00, stance=0.015),
     "teen": dict(head=0.675, aspect=1.00, jaw=1.99, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
     "adult": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.10, stance=0.010),
+    "broad": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.185, stance=0.035),
+    "wide": dict(head=0.575, aspect=1.03, jaw=2.045, jowl=0.06, legs=0.74, shoulder=0.265, stance=0.060),
     "woman": dict(head=0.640, aspect=1.02, jaw=1.98, jowl=0.06, legs=0.70, shoulder=0.00, stance=0.010),
     "plump": dict(head=0.690, aspect=0.94, jaw=1.95, jowl=0.09, legs=0.70, shoulder=0.18, stance=0.045),
     "stout": dict(head=0.795, aspect=0.80, jaw=1.79, jowl=0.08, legs=0.724, shoulder=0.374, stance=0.172),
     "elder": dict(head=0.650, aspect=0.95, jaw=1.95, jowl=0.09, legs=0.65, shoulder=0.04, stance=0.010),
+    "potbelly": dict(head=0.650, aspect=0.95, jaw=1.95, jowl=0.09, legs=0.65, shoulder=0.12, stance=0.035),
 }
 
 
@@ -163,6 +167,8 @@ def draw_face(recipe):
                 line(cx - s * 11, ey + 21, cx + s * 9, ey + 15, 4.5, brow)
             elif expr == "surprised":
                 arc(cx, ey + 20, 9, 4, 0.3, math.pi - 0.3, 3.5, brow)
+            elif recipe.get("brows_always") == "stern":
+                line(cx - s * 11, ey + 16, cx + s * 9, ey + 21, 4.5, brow)
             elif recipe.get("brows_always"):
                 arc(cx, ey + 19, 10, 3, 0.4, math.pi - 0.4, 4, brow)
         if expr == "happy":
@@ -195,6 +201,7 @@ ROUGH = {
     "Hair": 0.55,
     "Lenses": 0.2,
     "Screen": 0.25,
+    "Lens": 0.2,
 }
 
 
@@ -230,30 +237,65 @@ def build(recipe):
     R = b["head"]
     hc = Vector((0, -0.10 if recipe.get("build") == "elder" else -0.035, b["jaw"] + R * b["aspect"]))
     head = face_parts(recipe, b, hc) + hair_parts(recipe, b, hc)
-    return head + clothing_parts(recipe, b), hc, R
+    body = swimmer_parts if recipe.get("swims") else clothing_parts
+    return head + body(recipe, b), hc, R
 
 
 def trim_colours(recipe):
     """Colours of the smaller pieces, by material name. Only outfits that have them use them."""
-    hat, top, bottom, gloves, bag, trainers, neckwear = (
+    hat, top, jacket, bottom, gloves, bag, trainers, neckwear, goggles = (
         value if isinstance(value := recipe.get(key), dict) else {}
-        for key in ("hat", "top", "bottom", "gloves", "bag", "trainers", "neckwear")
+        for key in (
+            "hat",
+            "top",
+            "jacket",
+            "bottom",
+            "gloves",
+            "bag",
+            "trainers",
+            "neckwear",
+            "goggles",
+        )
     )
     wrist = gloves.get("wrist") or [None, None]
     found = {
         "Band": hat.get("band"),
         "Emblem": hat.get("emblem"),
+        "Front": hat.get("front"),
+        "Horns": hat.get("horns"),
+        "Necklace": top.get("necklace"),
+        "Mark": top.get("mark"),
+        "Cuffs": top.get("cuff_colour"),
+        "Sleeves": top.get("sleeve_colour"),
+        "Lapel": jacket.get("lapels"),
+        "Armband": jacket.get("bands"),
+        "Edge": jacket.get("edge"),
+        "Buckle": recipe.get("buckle"),
+        "Pocket": jacket.get("pockets"),
+        "Goggles": goggles.get("colour"),
+        "Foam": "#F4FAFF" if recipe.get("swims") else None,
+        "Ring": recipe.get("ring"),
+        "Wings": recipe.get("wings"),
+        "Staff": "#5A668E" if recipe.get("holds") == "staff" else None,
+        "Stone": "#E8703A" if recipe.get("holds") == "staff" else None,
         "Panel": top.get("panels"),
         "Collar": top.get("collar_colour"),
+        "Piping": top.get("collar_stripes"),
         "Zip": top.get("zip"),
         "Inside": top.get("vneck"),
         "Rib": top.get("rib", top.get("colour")) if top.get("vneck") else None,
         "Stripe": top.get("stripe"),
         "Buttons": top.get("buttons"),
         "Tie": neckwear.get("colour"),
-        "Lenses": recipe.get("lenses"),
+        "Lenses": recipe.get("lenses") or goggles.get("lenses"),
         "Console": "#F1EFF6" if recipe.get("holds") == "console" else None,
         "Screen": "#4C5C74" if recipe.get("holds") == "console" else None,
+        "Mic": "#34363F" if recipe.get("holds") == "microphone" else None,
+        "MicHead": "#C4C8D4" if recipe.get("holds") == "microphone" else None,
+        "Camera": "#3C3F4A" if recipe.get("holds") == "camera" else None,
+        "Grip": "#9A9CA6" if recipe.get("holds") == "camera" else None,
+        "Lens": "#8FA6C8" if recipe.get("holds") == "camera" else None,
+        "Earring": recipe.get("earrings"),
         "Belt": recipe.get("belt") if isinstance(recipe.get("belt"), str) else None,
         "Bag": bag.get("colour"),
         "BagLid": bag.get("lid", bag.get("colour")),
@@ -266,6 +308,8 @@ def trim_colours(recipe):
         "Side": bottom.get("side"),
         "Leggings": bottom.get("leggings"),
         "Socks": bottom.get("socks"),
+        "Warmers": bottom.get("warmers"),
+        "Ankles": bottom.get("cuff_colour"),
         "Sole": trainers.get("sole"),
         "Toe": trainers.get("toe"),
         "Tongue": trainers.get("tongue"),
@@ -534,6 +578,9 @@ def main():
             pose_arms(arm, recipe["arms"])
         obj, tris = assemble(recipe, name, arm, parts, hc, R)
         bake_contact(obj, arm)
+        if recipe.get("swims"):
+            # The origin is on the surface of the water, where the game puts a swimmer.
+            arm.location.z -= reshape((0, 0, WATERLINE), proportions(recipe.get("build", "teen"))[0], 0, "").z
         obj["game_exposure"] = GAME_EXPOSURE
         path = os.path.join(OUT, name.lower() + ".glb")
         bpy.ops.object.select_all(action="SELECT")

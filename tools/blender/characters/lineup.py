@@ -100,7 +100,8 @@ for path in files:
     h = max(zs) - min(zs)
     k = HEIGHTS.get(name, 1.5) / h
     root.scale = (k * root.scale[0], k * root.scale[1], k * root.scale[2])
-    root.location = (x, 0, -min(zs) * k)
+    # A swimmer's origin is on the water, not on the ground.
+    root.location = (x, 0, (root.location.z - min(zs)) * k)
     root.rotation_mode = "XYZ"
     root.rotation_euler.z += YAW
     x += gap
@@ -138,12 +139,12 @@ if STUDIO:  # soft key light from the front left, like a product shot
 scene.world = world
 
 cx = (x - gap) / 2
-tallest = max(HEIGHTS.values(), default=1.5)
+tallest = max([1.5, *HEIGHTS.values()])
 cam = bpy.data.objects.new("cam", bpy.data.cameras.new("cam"))
 scene.collection.objects.link(cam)
 cam.data.type = "ORTHO"
-if VIEW == "game":  # roughly WorldView3D's angle: from the south, looking down
-    pitch = math.radians(30)
+if VIEW == "game":  # WorldView3D's angle outdoors: from the south, looking 52 degrees down
+    pitch = math.radians(90 - 52)
 else:
     pitch = math.radians(78)
 cam.rotation_euler = (pitch, 0, 0)

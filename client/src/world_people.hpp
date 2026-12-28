@@ -63,8 +63,9 @@ private:
     void update_person(Person& p, const GameSession& session, const Presentation::Track& t,
                        const emerald::MapGrid* grid, const WorldGround& ground, double frame, double delta,
                        godot::Node* parent);
-    /// What the object rides (a model under assets/: the player's bike, say), or nothing.
-    std::string mount_for(const GameSession& session, const Presentation::Track& t) const;
+    /// What the player rides (a model under assets/: the bike, say), or nothing. What someone
+    /// else rides is in their look.
+    std::string player_mount(const GameSession& session) const;
     std::optional<CharacterLook> look_for(const GameSession& session, const Presentation::Track& t) const;
     /// Fly's bird (Snapshot::fly): drawn where the game shows it, or carrying the player.
     void update_fly_bird(const GameSession& session, Person& player, godot::Vector3 at, double delta,

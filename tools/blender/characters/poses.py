@@ -8,10 +8,24 @@ import bpy
 from mathutils import Quaternion, Vector
 
 # Where the left hand's middle goes: (across, back from the spine, height), and where the
-# elbow points. The right hand mirrors it. `roll` turns the hand about the forearm.
+# elbow points. The right hand mirrors it. `roll` turns the hand about the forearm. A pose with
+# "L" and "R" bends each arm in its own way, and leaves an arm that it doesn't name to the clips.
 POSES = {
     "front": dict(hand=(0.06, -0.48, 1.29), elbow=(1.0, 0.25, -0.55), roll=0.6),
     "back": dict(hand=(0.09, 0.44, 1.28), elbow=(1.0, 0.55, -0.35), roll=-0.4),
+    # Resting on the water, on either side of the chest.
+    "swim": dict(hand=(0.47, -0.50, 1.69), elbow=(1.0, 0.45, 0.10), roll=0.2),
+    # A microphone in the right hand, in front of the chin.
+    "microphone": {"R": dict(hand=(0.13, -0.66, 1.66), elbow=(1.0, 0.25, -0.7), roll=0.9)},
+    # A camera on the left shoulder: one hand under it, the other on its lens.
+    "camera": {
+        "L": dict(hand=(0.44, -0.82, 2.22), elbow=(1.0, 0.1, -0.8), roll=0.6),
+        "R": dict(hand=(-0.06, -0.90, 2.30), elbow=(1.0, 0.1, -0.7), roll=0.9),
+    },
+    # The right hand on a staff that stands beside the body.
+    "staff": {"R": dict(hand=(0.62, -0.44, 1.56), elbow=(1.0, 0.3, -0.7), roll=0.9)},
+    # Both hands on a swimming ring round the waist.
+    "ring": dict(hand=(0.66, -0.26, 1.50), elbow=(0.5, 1.0, -0.2), roll=0.3),
     "hold": dict(hand=(0.30, -0.58, 1.50), elbow=(0.9, 0.35, -0.7), roll=0.9),
 }
 # The mitten's middle, along the arm and off the bone's axis (wardrobe.arm_parts).
@@ -31,9 +45,13 @@ def two_bones(shoulder, target, upper, lower, pole):
 
 
 def pose_arms(arm, name):
-    pose = POSES[name]
     bones = arm.data.bones
     for s, side in ((1, "L"), (-1, "R")):
+        pose = POSES[name]
+        if "hand" not in pose:
+            if side not in pose:
+                continue
+            pose = pose[side]
         upper, lower = bones["UpperArm." + side], bones["LowerArm." + side]
         shoulder, elbow = upper.head_local.copy(), lower.head_local.copy()
         shift = shoulder.x - s * REST_SHOULDER

@@ -36,7 +36,10 @@ class CharacterAssets(unittest.TestCase):
         if recipe.get("rides"):
             self.check_wrist(data)
         if recipe.get("arms"):
-            self.check_arms(data)
+            # Only the right hand holds a microphone or a staff. The other arm swings.
+            self.check_arms(data, "R" if recipe["arms"] in ("microphone", "staff") else "LR")
+        if recipe.get("swims"):
+            self.check_waterline(data, body)
         for part in data["meshes"][body["mesh"]]["primitives"]:
             self.assertTrue({"NORMAL", "COLOR_0", "WEIGHTS_0", "JOINTS_0"} <= part["attributes"].keys())
 
@@ -47,9 +50,17 @@ class CharacterAssets(unittest.TestCase):
             forearm = nodes["Fist." + side]["translation"]
             self.assertAlmostEqual(forearm[1], 0.23, delta=0.03)
 
-    def check_arms(self, data):
+    def check_waterline(self, data, body):
+        """The origin is on the water: hardly anything is below it, and the head and arms are above."""
+        parts = [data["accessors"][p["attributes"]["POSITION"]] for p in data["meshes"][body["mesh"]]["primitives"]]
+        self.assertGreater(min(p["min"][1] for p in parts), -0.1)
+        self.assertGreater(max(p["max"][1] for p in parts), 1.5)
+
+    def check_arms(self, data, sides):
         """Folded hands stay folded: one rotation from the first to the last key of every clip."""
-        bones = {i for i, n in enumerate(data["nodes"]) if n["name"].startswith(("UpperArm.", "LowerArm."))}
+        names = {bone + side for bone in ("UpperArm.", "LowerArm.") for side in sides}
+        bones = {i for i, n in enumerate(data["nodes"]) if n["name"] in names}
+        self.assertEqual(len(bones), len(names))
         for clip in data["animations"]:
             for channel in clip["channels"]:
                 target = channel["target"]
@@ -59,8 +70,18 @@ class CharacterAssets(unittest.TestCase):
 
     def check_appearance(self, data, recipe):
         materials = {m["name"]: m["pbrMetallicRoughness"] for m in data["materials"]}
-        required = {"Skin", "Face", "Shirt", "Shoes"}
-        if recipe["top"].get("apron"):
+        required = {"Skin", "Face"}
+        if recipe.get("swims"):
+            # Only what shows above the water, and foam.
+            required.add("Foam")
+        else:
+            required.update({"Shirt"} if recipe.get("barefoot") else {"Shirt", "Shoes"})
+        if recipe.get("goggles"):
+            required.update(("Goggles", "Lenses"))
+        for extra, name in (("ring", "Ring"), ("wings", "Wings")):
+            if recipe.get(extra):
+                required.add(name)
+        if recipe.get("top", {}).get("apron"):
             required.add("Trim")
         if recipe["hair"]["style"] == "bun" and recipe["hair"].get("ties"):
             required.update(("Accent", "Trim"))
@@ -68,24 +89,41 @@ class CharacterAssets(unittest.TestCase):
             required.add("Coat")
         if recipe.get("glasses"):
             required.add("Glasses")
-        if recipe.get("holds") == "console":
-            required.update(("Console", "Screen"))
+        held = {
+            "console": ("Console", "Screen"),
+            "microphone": ("Mic", "MicHead"),
+            "camera": ("Camera", "Lens"),
+            "staff": ("Staff", "Stone"),
+        }
+        required.update(held.get(recipe.get("holds"), ()))
         # Trim in a colour that another piece already has shares that piece's material.
         for piece, colour, names in (
             ("hat", "band", {"Band"}),
             ("hat", "emblem", {"Emblem"}),
-            ("top", "panels", {"Panel"}),
-            ("gloves", "colour", {"Glove", "Band", "Zip"}),
-            ("bag", "colour", {"Bag"}),
+            ("hat", "front", {"Front", "Band"}),
+            ("hat", "horns", {"Horns", "Emblem"}),
+            ("top", "mark", {"Mark", "Emblem"}),
+            ("top", "cuff_colour", {"Cuffs"}),
+            ("jacket", "lapels", {"Lapel"}),
+            ("jacket", "bands", {"Armband"}),
+            ("jacket", "edge", {"Edge", "Emblem"}),
+            ("bottom", "warmers", {"Warmers", "Wristband"}),
+            ("top", "necklace", {"Necklace"}),
+            ("jacket", "pockets", {"Pocket"}),
+            ("top", "panels", {"Panel", "Band"}),
+            ("gloves", "colour", {"Glove", "Band", "Zip", "Emblem", "Collar", "Cuffs"}),
+            ("bag", "colour", {"Bag", "Belt"}),
             ("bottom", "leggings", {"Leggings", "Accent"}),
             ("top", "stripe", {"Stripe"}),
             ("top", "buttons", {"Buttons", "Trim", "Collar"}),
             ("jacket", "colour", {"Coat"}),
-            ("neckwear", "colour", {"Tie", "Accent", "Band", "Collar"}),
+            ("neckwear", "colour", {"Tie", "Accent", "Band", "Collar", "Piping"}),
         ):
             if isinstance(recipe.get(piece), dict) and recipe[piece].get(colour):
                 self.assertTrue(names & materials.keys(), f"no material for the {piece}'s {colour}")
-        self.assertTrue(required <= materials.keys())
+        if recipe.get("buckle"):
+            self.assertTrue({"Buckle", "Necklace", "Emblem"} & materials.keys())
+        self.assertLessEqual(required, materials.keys())
         if (recipe.get("hat") or {}).get("seams"):
             self.assertIn("baseColorTexture", materials["Hat"])
         # The textured face must receive the same exposure as the skin around it.
