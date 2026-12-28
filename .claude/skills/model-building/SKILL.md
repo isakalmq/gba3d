@@ -21,6 +21,43 @@ For rooms and furniture use [model-location](../model-location/SKILL.md).
    pattern and model in data. Keep ground details such as sand at a doorstep on
    their own metatiles. Avoid map-specific placement code.
 
+## Get a reference picture
+
+Before modelling a new building, or rebuilding one from scratch, have an image model draw it from all
+sides. It costs about $0.02. Skip this when only a detail changes.
+
+1. **Cut out the drawing and read it.** [building_reference.py](../../../tools/blender/building_reference.py)
+   enlarges the building's tiles from the map. Write down four things: what is **roof**, what is **wall**,
+   where the **doors** are, and what is **hidden** (by rocks, by the view, at the back). The light and paint
+   rules under "Build and review" apply here too.
+   - The game looks down from the front, so whatever is drawn above the front wall is roof, seen from
+     above. Emblems, panels and crystals there lie on the roof: they are not a sign on the front.
+   - **Roofs are generally symmetric, and either flat or gabled.** A thin strip above the ridge is the back
+     half of a gable. Choose another shape only when the drawing clearly shows one.
+2. **Make the turnaround** with Muse Image 2, the script's default. Say in a sentence or two what the building
+   is, and leave the details to the drawing: a long list of parts makes the result plainer and less like it.
+   Only spell out what isn't clear from the drawing, such as "its roof is flat and level, and the panels and the
+   crystal lie on it", or walls that go on behind rocks. Runs of the same
+   words differ: make two, with different file names, and pick the one closest to the drawing.
+
+```bash
+python3 tools/blender/building_reference.py VERDANTURF_TOWN 7.75,10.75,13.25,15.25 $SCRATCH/house.png   # the drawing
+python3 tools/blender/building_reference.py VERDANTURF_TOWN 7.75,10.75,13.25,15.25 $SCRATCH/house.png \
+    --about "It is a small log house with a green tiled gabled roof, ..."   # adds house_reference.png
+```
+
+3. **Check it against the drawing before modelling.** Look for doors, windows and ornaments that were added
+   or lost, the wrong roof, and views that disagree. If something is wrong, add a short note on it to
+   `--about` and run it again, at most twice.
+4. **Show the user the picture and wait for their go-ahead before modelling.** Send it beside the drawing, with
+   the one you would pick if there are several, and say what is wrong or made up in it. Don't start on the model
+   until they have approved a picture. If they want changes, make a new one and ask again.
+
+The drawing decides, the picture only helps with the shape. Take sizes, colours and the number of parts from
+the tiles: the picture tends to change the height, and it invents the sides and the back. Keep both
+images out of the repository. If OpenRouter can't be reached, say so and ask whether to
+model from the drawing alone.
+
 ## Build and review
 
 - Adapt the closest script in `tools/blender/overworld/` using the shared Blender
@@ -51,7 +88,9 @@ For rooms and furniture use [model-location](../model-location/SKILL.md).
   frame, the bars, a curtain or a blind. If the pixels could be either, it is a reflection.
 - Leave out drawn shadows in the same way: the engine casts them.
 - Apply the guide's bevels and palette. Start with solid materials and let the
-  renderer shade overhangs. Check the [overworld budget](../../../tools/blender/overworld/README.md#budget)
+  renderer shade overhangs. When a surface does need a texture, reuse one or generate it with Muse Image 2
+  ([texgen.py](../../../tools/blender/interior/texgen.py)'s default), and follow
+  [Keeping texture costs down](../model-location/SKILL.md#keeping-texture-costs-down). Check the [overworld budget](../../../tools/blender/overworld/README.md#budget)
   and record triangles, surfaces and texture sizes for the exported GLB.
 - Run the commands from the repository root. This example previews the Petalburg
   house. Substitute the target script, variant, model and grid offset as needed.
