@@ -95,7 +95,7 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 | Parameter | Options |
 |---|---|
 | build | child, teen, adult, woman, stout, elder |
-| hair | short, spiky, swept, long, bob, flared (centre parting, chin-length side locks), ponytail, twintails, bun, afro, receding, bald |
+| hair | short, spiky, swept, long, bob, flared (one carved piece: a parted fringe, chin-length sides that kick out, covers the ears), ponytail, twintails, bun, afro, receding, bald |
 | hair details | colour, part (left/right), dip, sides, ties, clip |
 | hat | beanie, cap, sunhat, band, bow, knit (`band` and `emblem` colours, `points` at the back), bandana (`band` colour, knotted behind) |
 | eyes | round, lashes, big, dot (3D), narrow, closed (drawn), iris colour |
@@ -118,6 +118,9 @@ to `godot/assets/characters/generated/<gfx>.glb`. This example shows the main fi
 - **Clothing.** `wardrobe.py` builds sleeves and wrists on one continuous arm.
   Stripes follow the same surface as the hem. Lab coats have a folded opening,
   lapels and raised patch pockets.
+- **Carved hair.** `carved.py` makes a hairstyle as one surface, like a vinyl figure's hair
+  part. List its lobes round the head, each with its own width, length and tip. Keep them
+  uneven: equal grooves look like fluted wood. `flared` is the first style made this way.
 - **Hats.** `headwear.py` makes a cap and its band as one surface between two sloping
   edges. The knit cap's points are drawn out of the cloth itself, and the emblem is a raised
   patch that follows the band.

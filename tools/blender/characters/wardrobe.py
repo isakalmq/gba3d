@@ -174,7 +174,8 @@ def clothing_parts(recipe, build):
     if top.get("zip"):
         parts.append(zip_part(fabric, 1.80, 0.83 if dress else waist + 0.02))
         if top.get("pockets"):
-            parts += pocket_parts(fabric, waist - 0.23)
+            # A stout build's low waist would put them below the hem.
+            parts += pocket_parts(fabric, max(waist - 0.23, z0 + 0.125) if dress else waist - 0.23)
     if recipe.get("bag"):
         parts += bag_parts(recipe["bag"]["style"], fabric, depth, waist)
     if recipe.get("belt"):

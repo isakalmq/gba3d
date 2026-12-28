@@ -64,31 +64,33 @@ def face_parts(recipe, build, centre):
     ex, ez, w, h, iw, ih = eye_layout(recipe)
     style = recipe.get("eyes", {}).get("style", "round")
     for s in (-1, 1):
-        # A shallow cup and a soft rolled ear rim.
-        ear = part("Skin")
-        ear_size = 0.22 if recipe.get("build") == "stout" else 0.27
-        ear_y = -0.30 if recipe.get("hair", {}).get("style") in ("twintails", "long") else -0.09
-        ear.surface(
-            [
+        # Flared hair is one solid piece that covers the ears.
+        if recipe.get("hair", {}).get("style") != "flared":
+            # A shallow cup and a soft rolled ear rim.
+            ear = part("Skin")
+            ear_size = 0.22 if recipe.get("build") == "stout" else 0.27
+            ear_y = -0.30 if recipe.get("hair", {}).get("style") in ("twintails", "long") else -0.09
+            ear.surface(
                 [
-                    point(
-                        s * (0.99 + ear_size * (r * math.cos(a) + d * 0.28)),
-                        ear_y + d * ear_size,
-                        ez - 0.07 + ear_size * r * 1.04 * math.sin(a),
+                    [
+                        point(
+                            s * (0.99 + ear_size * (r * math.cos(a) + d * 0.28)),
+                            ear_y + d * ear_size,
+                            ez - 0.07 + ear_size * r * 1.04 * math.sin(a),
+                        )
+                        for a in angles(12)
+                    ]
+                    for r, d in (
+                        (0.35, 0.59),
+                        (0.88, 0.42),
+                        (1.05, 0),
+                        (0.96, -0.45),
+                        (0.66, -0.58),
+                        (0.41, -0.39),
+                        (0.14, -0.32),
                     )
-                    for a in angles(12)
                 ]
-                for r, d in (
-                    (0.35, 0.59),
-                    (0.88, 0.42),
-                    (1.05, 0),
-                    (0.96, -0.45),
-                    (0.66, -0.58),
-                    (0.41, -0.39),
-                    (0.14, -0.32),
-                )
-            ]
-        )
+            )
         if style in ("closed", "narrow"):
             continue
 
