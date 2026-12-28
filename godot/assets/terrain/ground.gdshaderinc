@@ -293,11 +293,16 @@ vec3 ground_detail(vec3 base, vec3 p, inout vec3 normal, mat3 view_rotation) {
 	normal = normalize(normal + view_rotation * vec3(slope.x, 0.0, slope.y) * amount);
 	vec3 leaf = texture(meadow, uv, 0.65).rgb;
 	vec3 sand = texture(meadow, uv + vec2(0.5, 0.0), 0.65).rgb;
-	float blades = dot(leaf - vec3(0.61, 0.82, 0.28), vec3(0.78, 0.52, 0.32));
+	// Of the painted grass keep the blades and tufts, and most of its broad light and dark patches out:
+	// the game's lawn is even.
+	vec3 patches = textureLod(meadow, uv, 5.0).rgb - vec3(0.61, 0.82, 0.28);
+	float blades = dot(leaf - vec3(0.61, 0.82, 0.28) - 0.7 * patches, vec3(0.78, 0.52, 0.32));
 	vec3 grass_detail = vec3(blades * 0.16);   // the lawn's colour is its class's (ground_looks.json)
 	// the painted sand's light and dark patches and its pebbles, without its orange
 	vec3 sand_detail = vec3(dot(sand - vec3(0.97, 0.78, 0.46), vec3(0.3, 0.5, 0.2)) * 0.30);
-	float mottle = mix(ground_mottle(p), 1.0, patterns.x + 0.75 * patterns.w);
+	// grass has its blades, and the mottle would only blotch it
+	float even = patterns.x + 0.75 * patterns.w + more.y + 2.0 * weights.r;
+	float mottle = mix(ground_mottle(p), 1.0, min(even, 1.0));
 	base = base * mottle + weights.r * grass_detail + weights.g * sand_detail;
 	return fallen_leaves(small_stones(base, p.xz, weights.a), p.xz, weights.b);
 }
